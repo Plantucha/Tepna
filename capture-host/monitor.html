@@ -1073,8 +1073,13 @@ function clockStatus(dev){
   // otherwise a device with no per-sample stamps (the ring) shows 'clock set' from a sync that has
   // since been written off, or shows no pill at all.
   if(dev.clock_uncorrectable && !dev.device_time) return {cls:'bad', txt:'clock uncorrectable'};
+  // A READ AFTER THE PUSH THAT DID NOT STAMP `clock_synced` REFUTED IT, so the pill names the measured
+  // offset. "Unconfirmed" stays for the window before that read. The ring loses 2-3 s across a BLE drop.
   if(!dev.device_time) return dev.clock_synced ? {cls:'ok', txt:'clock set'}
-       : (dev.ring_rtc_push ? {cls:'warn', txt:'clock unconfirmed'} : null);
+       : !dev.ring_rtc_push ? null
+       : (dev.ring_rtc_offset_s != null && String(dev.ring_rtc_read || '') > dev.ring_rtc_push)
+         ? {cls:'warn', txt:`clock ${dev.ring_rtc_offset_s > 0 ? '+' : ''}${dev.ring_rtc_offset_s} s`}
+         : {cls:'warn', txt:'clock unconfirmed'};
   const yr = +String(dev.device_time).slice(0,4);
   if(yr < 2020) return {cls:'bad',  txt:'clock not set'};       // sitting at the firmware default
   // A MEASURED agreement IS verification — arguably better evidence than "we set it hours ago".
