@@ -124,6 +124,14 @@
       "anchored": null,
       "note": "Prose in `file_stamp` naming the two unanchored `_(\\d{14})_` searches it replaced. The writer itself is the stamp's source, not a reader of it. READ AGAIN 2026-10-27: line 756 calls `file_stamp` to decide whether a candidate filename carries a stamp at all, which is an accept test performed by the owner. The definition at 707 is the owner itself and is not a call."
     },
+    "capture-host/cpap_clock_companion.py": {
+      "reads": [
+        "time"
+      ],
+      "anchored": false,
+      "readBy": "Wren",
+      "note": "READ 2026-11-28 (Wren), the day the reader entered the tree in #6074. `edf_device_starts` takes the `YYYYMMDD_HHMMSS` stamp that starts each SD-card EDF name and converts it to a device-epoch second at the fixed device zone, to bound the night's anchor window. `datetime` validates the components; a name with no stamp or an impossible component is skipped, never guessed. The module slices the 8+6 SD layout itself, so `anchored` is false."
+    },
     "capture-host/cpap_edf_writer.py": {
       "reads": [
         "time"
