@@ -76,7 +76,9 @@ def test_an_unlistable_night_folder_makes_the_read_not_consulted(tmp_path, monke
 
 def test_a_stray_file_in_the_stream_DATALOG_is_no_night(tmp_path):
     _, env = _tree(tmp_path, datalog=[], envelopes=["20261029"])
-    open(os.path.join(env, "DATALOG", "README.txt"), "w").close()
+    # The stray file sorts BEFORE the night, so a loop that stops at it (`break`) loses the night.
+    open(os.path.join(env, "DATALOG", ".DS_Store"), "w").close()
+    assert sorted(os.listdir(os.path.join(env, "DATALOG")))[0] == ".DS_Store"
     assert ad.envelope_nights(env) == (["20261029"], True)
 
 
