@@ -10895,9 +10895,18 @@ window.IntegratorDSP = {
                                `timingBlock` cannot infer on its own: it reads `drawn` and answers
                                `host`, which would claim a host timeline this node never applied.
          real + inert host     one clock, the device's → `device`.
-         real + independent    two clocks, and the correction below rode both → `device+host`. */
+         real + independent    two clocks, and the correction below rode both → `device+host`.
+         REFUSED (`ok:false`)  none of the four happened, and `clock.js` answers a refusal as a BARE
+                               object — no `independent`, no `deviceDrawn` — so the two tests above
+                               miss and this line used to fall to its last branch and publish
+                               `device+host`: the tier that says a real host clock disciplined the
+                               axis, on an axis whose own `applied:false` says nothing rode it. The
+                               correction below is gated on `ax.ok`, and this token must obey the
+                               same gate. A refusal states the ONE clock the rows ride — the device
+                               column the spine hands back untouched — and a zero-span refusal
+                               states none, because `clock.js` calls that column "not a clock". */
     var drawn = ax.deviceDrawn === true;
-    ax.timingSource = ax.independent === false ? (drawn ? 'none' : 'device') : drawn ? 'host' : 'device+host';
+    ax.timingSource = ax.ok !== true ? (ax.spanMs != null && !(ax.spanMs > 0) ? 'none' : 'device') : ax.independent === false ? (drawn ? 'none' : 'device') : drawn ? 'host' : 'device+host';
     if (ax.ok && ax.independent !== false && typeof ax.correctionAt === 'function') {
       for (var j = 0; j < rows.length; j++) {
         var rr = rows[j];
