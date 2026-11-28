@@ -80,7 +80,10 @@ def parse_device_epoch_s(raw) -> float | None:
         return None
     if not (0 <= hour <= 23 and 0 <= minute <= 59 and 0 <= second <= 59):
         return None
-    return float(calendar.timegm((year, month, day, hour, minute, second, 0, 0, 0)))
+    # `calendar.timegm` reads `tuple[:6]` and nothing else, so a tm_wday, tm_yday or tm_isdst member
+    # here would be an input no code can read. Three mutants proved it: each one changed a trailing
+    # member and no test could see it (`mutate_diff`, 2026-11-28). The call now passes what it reads.
+    return float(calendar.timegm((year, month, day, hour, minute, second)))
 
 
 class As11ClockResult(TypedDict, total=False):
