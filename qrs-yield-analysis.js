@@ -198,6 +198,9 @@
     $('run').disabled = true;
     WIN = { ECG: [], PPG: [] };
     CANCEL = false;
+    /* The failure count belongs to THIS run: nothing cleared the array, so a second run reported the
+       first run's failures as its own. */
+    JOB_ERRORS = [];
     if ($('cancel')) {
       $('cancel').style.display = '';
       $('cancel').disabled = false;
@@ -229,12 +232,14 @@
     });
     /* ANNOTATE the finished run with any job that failed. Reduced coverage is reported beside the
        result, never folded into it: a run that lost jobs is not the same measurement as one that did not,
-       and before this the two were indistinguishable on screen. */
-    if (JOB_ERRORS.length) setStatus(JOB_ERRORS.length + ' job(s) FAILED and contributed no sample — first: ' + JOB_ERRORS[0], 'idle');
+       and before this the two were indistinguishable on screen. The note rides the TERMINAL status: an
+       annotation written on its own line here was overwritten by the status below it in the same task, so
+       the browser painted only the second write and a partial run ended looking complete. */
     setProg(1);
     if ($('cancel')) $('cancel').style.display = 'none';
     var nWin = WIN.ECG.length + WIN.PPG.length;
-    setStatus((CANCEL ? 'cancelled — partial · ' : 'analyzing ') + nWin + ' windows', CANCEL ? 'idle' : 'done');
+    var jobNote = JOB_ERRORS.length ? ' · ' + JOB_ERRORS.length + ' job(s) FAILED and contributed no sample — first: ' + JOB_ERRORS[0] : '';
+    setStatus((CANCEL ? 'cancelled — partial · ' : 'analyzing ') + nWin + ' windows' + jobNote, CANCEL || JOB_ERRORS.length ? 'idle' : 'done');
     if (nWin) analyze();
     $('run').disabled = false;
     ['dlCsv', 'dlStats', 'dlFig'].forEach(function (id) {
@@ -306,6 +311,8 @@
     RESULT = {
       generated: new Date().toISOString(),
       nPatients: targetN,
+      jobErrors: JOB_ERRORS.length,
+      jobErrorFirst: JOB_ERRORS.length ? String(JOB_ERRORS[0]) : null,
       framing:
         "FULL-lane beat-yield. One ~9-min apnea-cluster window per patient per arm. ECG: CohortFull.renderECGInt16 → ECGDSP.analyze (real Pan-Tompkins); truth = deviceRR. PPG: SYNTH.renderPPG → PPGDSP.analyze (real optical pulse pipeline); truth = SYNTH.buildRR in-window. Recall = PAT-corrected beat match (±120 ms) of true beats, stratified by the master timeline apnea/hypopnea windows. SQI = the detector's own per-beat signal-quality in those segments. rMSSD bias = detected − local-median-cleaned true. SYNTHETIC GROUND TRUTH — certifies ECG yield-robustness and isolates the modest PPG apnea yield dip + over-detection and the resulting HRV bias; not a real-patient miss rate.",
       arms: {}
