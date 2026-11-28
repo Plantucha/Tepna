@@ -167,7 +167,16 @@ def test_a_full_trio_night_fills_every_column_from_its_own_files(tmp_path):
     # `recordings`/`recordings_unassigned` joined the entry on 2026-10-05: the folder is not the recording,
     # so the index publishes the band grouping BESIDE the folder-wide view. Additive by design — every key
     # below is unchanged — and named here because the key set is the API's contract.
-    assert set(e) == {"night", "arrival", "recordings", "recordings_unassigned", *ni.COLUMNS}
+    # `sidecars` joined the entry on 2026-11-28, in the additive shape `arrival` already had: the stream
+    # validity sidecars a derived page needs, which are no analyzer's ingest and so no node's file list.
+    assert set(e) == {
+        "night",
+        "arrival",
+        "sidecars",
+        "recordings",
+        "recordings_unassigned",
+        *ni.COLUMNS,
+    }
 
 
 def test_a_night_without_the_h10_loses_its_ecg_columns_and_the_derived_tools(tmp_path):
@@ -2896,3 +2905,145 @@ def test_the_wear_read_finds_a_worn_file_in_the_next_date_folder_of_the_recordin
     )
     v = ni.night_entry(str(tmp_path), str(d7), deadline=None)["PPGDex"]
     assert v["wear"] == {"worn_s": 0.0, "unworn_s": v["span_s"], "unknown_s": 0.0}
+
+
+def test_every_streams_validity_sidecar_is_listed_by_the_writers_own_rule(tmp_path):
+    """A derived page solves a corner from a stream, and the stream states which spans are real in its
+    RUNS / SEAMS sidecar (CLAUDE.md §∅ — validity travels OUT OF BAND). So the index hands those over as
+    their own per-night field, the shape `arrival` already had, and never inside a node's ingest list.
+
+    The rule is the WRITER's: `_RunSidecar` derives `<base>.txt` -> `<base>RUNS.txt` and `_SeamSidecar`
+    derives `<base>SEAMS.txt`, both by rule and deliberately not from a per-stream table. So the globs
+    match the SHAPE, and the unknown device below is the regression guard — the same one the arrival list
+    needed after an allowlist keyed on device name silently dropped the ring's."""
+    root = str(tmp_path)
+    d = _night(root)
+    names = (
+        "Polar_VeritySense_0C301E3F_20260919220000_PPGRUNS.txt",
+        "Polar_VeritySense_0C301E3F_20260919220000_PPGSEAMS.txt",
+        "Polar_H10_02849638_20260919220000_ECGSEAMS.txt",
+        "Muse_S-Athena_TEST0001_20260919220000_RAWRUNS.txt",
+        "Muse_S-Athena_TEST0001_20260919220000_RAWSEAMS.txt",
+        "Wellue_O2Ring-S_S8AW2100_20260919220000_SPO2RUNS.csv",
+        # a device this repo has never seen: the thing a stream table cannot admit
+        "Acme_FutureSensor_ABCD1234_20260919220000_FOORUNS.txt",
+    )
+    for name in names:
+        _w(os.path.join(d, name), "at_rel_ms;n\n")
+    e = ni.night_entry(os.path.join(root, "captures"), d)
+    assert e["sidecars"] == sorted("2026-09-19/" + n for n in names), e["sidecars"]
+    assert any("Muse_" in f for f in e["sidecars"]), "the headband's companions are the ones #9594 needs"
+    assert not any(
+        f.endswith(("RUNS.txt", "SEAMS.txt", "RUNS.csv")) for c in ni.NODES if e[c] for f in e[c]["files"]
+    ), "a validity sidecar leaked into an ingest list"
+    bare = str(tmp_path / "b")
+    e2 = ni.night_entry(os.path.join(bare, "captures"), _night(bare))
+    assert e2["sidecars"] == [], "a night with no sidecar lists none — an empty list, never a missing key"
+
+
+def test_a_validity_sidecar_alone_opens_no_recording(tmp_path):
+    """🔴 ONLY A FILE AN ANALYZER READS OPENS A SESSION (`nights_index._OPENS`). The ring's hourly clock log
+    and an 86-byte arrival stub each opened a recording with no node file in it
+    (residue 2026-10-31-a-sidecar-stamp-opens-a-recording). A sidecar is now handed to more pages, so this
+    pins that it still opens nothing: `_OPENS` is built from `NODES` alone, and these globs are not in it."""
+    root = str(tmp_path)
+    d = os.path.join(root, "captures", "2026-09-20")
+    os.makedirs(d, exist_ok=True)
+    _w(os.path.join(d, "Polar_VeritySense_0C301E3F_20260920213000_PPGRUNS.txt"), "at_rel_ms;n\n")
+    _w(os.path.join(d, "Muse_S-Athena_TEST0001_20260920213000_RAWSEAMS.txt"), "at_rel_ms;n\n")
+    e = ni.night_entry(os.path.join(root, "captures"), d)
+    assert e["sidecars"] == [
+        "2026-09-20/Muse_S-Athena_TEST0001_20260920213000_RAWSEAMS.txt",
+        "2026-09-20/Polar_VeritySense_0C301E3F_20260920213000_PPGRUNS.txt",
+    ], e["sidecars"]
+    assert all(e[c] is None for c in ni.NODES), "no node reads a sidecar, so every node cell is absent"
+    assert e["3 corner hat"] is False and e["PAT"] is False, "no derived tool is eligible on sidecars alone"
+    # ⚠️ MEASURED, NOT ASSUMED, AND IT IS AN EQUIVALENCE ON PURPOSE. `recordings_of` partitions every
+    # non-node list by session stamp, so a stamped file in one of them DOES open a band here — `arrival`
+    # has done so since it was wired, and this new field behaves identically. Measured 2026-11-28 on a
+    # folder holding one file: arrival-only reads 1 recording, sidecar-only reads 1 recording.
+    # Pinning `recordings == []` would therefore pin a property the established field does not have, and
+    # pinning `== 1` would read as approval of it. The equivalence is the honest statement: whatever
+    # `recordings_of` does with a non-node list, it does the same for both. The walk is what keeps this
+    # off a real box — `_opens_session` refuses a 0-byte and a non-node name, so a folder of sidecars is
+    # never handed to `night_entry`. Reported separately rather than widened into this unit.
+    arr = os.path.join(root, "captures", "2026-09-21")
+    os.makedirs(arr, exist_ok=True)
+    _w(os.path.join(arr, "Polar_VeritySense_0C301E3F_20260921213000_PMDARRIVAL.csv"), "Phone timestamp;x\n")
+    ea = ni.night_entry(os.path.join(root, "captures"), arr)
+    assert len(e["recordings"]) == len(ea["recordings"]), (e["recordings"], ea["recordings"])
+
+
+def test_the_recordings_split_carries_the_sidecars_of_its_own_band(tmp_path):
+    """The partition takes every NON-NODE list too, and the comment above `DERIVED` records why: wiring only
+    the node cells left the adopted row's `arrival` empty, and a test caught it. `sidecars` travels the same
+    way, so a page opened on one recording gets that recording's companions and not the next night's."""
+    root = str(tmp_path)
+    d = _night(root)
+    _w(os.path.join(d, "Polar_VeritySense_0C301E3F_20260919220000_PPGRUNS.txt"), "at_rel_ms;n\n")
+    _w(os.path.join(d, "Muse_S-Athena_TEST0001_20260919220000_RAWRUNS.txt"), "at_rel_ms;n\n")
+    e = ni.night_entry(os.path.join(root, "captures"), d)
+    recs = e["recordings"]
+    assert len(recs) == 1, recs
+    assert recs[0]["sidecars"] == [
+        "2026-09-19/Muse_S-Athena_TEST0001_20260919220000_RAWRUNS.txt",
+        "2026-09-19/Polar_VeritySense_0C301E3F_20260919220000_PPGRUNS.txt",
+    ], recs[0]["sidecars"]
+    assert "sidecars" in recs[0] and isinstance(recs[0]["sidecars"], list)
+
+
+def test_the_SIDECAR_LIST_takes_THIS_recordings_FOLDERS_and_its_BAND(tmp_path):
+    """CI named `scope` on the `sidecars` line as a survivor, and it was: every fixture until now held
+    its sidecars in the night folder alone and inside the band, so dropping the argument changed
+    nothing in either direction.
+
+    The separating night is the one the arrival list already uses. A recording crosses midnight, so
+    D+1's folder is in scope, and a 14:00 session sits in that same folder with the band excluding it.
+    Without the scope D+1's sidecar is lost; the band keeps the daytime one out of the row."""
+    c = os.path.join(str(tmp_path), "captures")
+    for day, stamp, end in (
+        ("2026-10-09", "20261009210000", "20261009233000"),
+        ("2026-10-10", "20261010003000", "20261010013000"),
+        ("2026-10-10", "20261010143000", "20261010150000"),
+    ):
+        _put(c, day, f"Polar_H10_0284_{stamp}_PMDARRIVAL.csv", "t\n1\n", end)
+        _put(c, day, f"Polar_H10_0284_{stamp}_ECGRUNS.txt", "start_s,end_s\n0,1\n", end)
+    d9 = os.path.join(c, "2026-10-09")
+    names = [os.path.basename(f) for f in ni.night_entry(c, d9).get("sidecars") or []]
+    assert "Polar_H10_0284_20261009210000_ECGRUNS.txt" in names, names
+    assert "Polar_H10_0284_20261010003000_ECGRUNS.txt" in names, (
+        "the recording crosses midnight, so D+1's sidecar states the validity of this row's own "
+        "stream — the sidecar line takes the recording's folder set, not this folder: " + str(names)
+    )
+    assert "Polar_H10_0284_20261010143000_ECGRUNS.txt" not in names, (
+        "a 14:00 session is NOT in the 18:00→10:00 band, so admitting its folder must not admit its "
+        "sidecar: " + str(names)
+    )
+
+
+def test_the_STAMP_FILTER_keeps_the_SIDECAR_of_a_session_that_opened_NO_RECORDING_out(tmp_path):
+    """CI named `stamps` on the `sidecars` line as a survivor beside `scope`, and the separating input
+    is the one the arrival list uses: a connect that left its stub and no stream.
+
+    Here the 08:30 connect wrote an arrival stub and a validity sidecar, and it opened no recording.
+    The band admits it and the stamps do not. Without the filter its sidecar is listed beside the
+    22:00 recording's own, and the page would then read the validity of a stream this row has not."""
+    import time as _t
+
+    root = str(tmp_path)
+    c = os.path.join(root, "captures")
+    os.makedirs(os.path.join(c, "2026-10-09"), exist_ok=True)
+    ep = lambda s: _t.mktime(_t.strptime(s, "%Y%m%d%H%M%S"))  # noqa: E731
+    for stamp, end, sufs in (
+        ("20261009220000", "20261010030000", ("ECG", "PMDARRIVAL", "ECGRUNS")),
+        ("20261010083000", "20261010093000", ("PMDARRIVAL", "ECGRUNS")),
+    ):
+        for suf in sufs:
+            ext = "csv" if suf == "PMDARRIVAL" else "txt"
+            p = os.path.join(c, "2026-10-09", f"Polar_H10_0284_{stamp}_{suf}.{ext}")
+            body = "Phone timestamp;device;meas\n" if suf == "PMDARRIVAL" else ISO_ROWS
+            _w(p, "start_s,end_s\n0,1\n" if suf == "ECGRUNS" else body)
+            os.utime(p, (ep(end), ep(end)))
+    rows = ni.index_nights(root, budget_s=None)
+    assert len(rows) == 1, [r.get("recording_start") for r in rows]
+    assert rows[0]["sidecars"] == ["2026-10-09/Polar_H10_0284_20261009220000_ECGRUNS.txt"], rows[0]["sidecars"]

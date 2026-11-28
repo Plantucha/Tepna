@@ -51,6 +51,14 @@ import { isCliEntry } from './argv-guard.mjs';
 import { EXIT_BUSY, EXIT_NO_SERVER, gpuState, unload, waitForGpu } from './gpu-gate.mjs';
 import { boundedFetch } from './net-bound.mjs';
 
+/* A canary that EXAMINED NOTHING is not a canary that failed, and the driver has to tell them apart.
+   2 is "the harness ran the proven cases and detected none" — a real negative about this harness.
+   6 is "there were no proven cases to run" — no measurement happened at all (§4c `⏱ UNEXAMINED`).
+   Measured 2026-11-28: one file with an empty population printed the exit-2 wording, the nightly
+   triage greps that wording, and the whole night read RED over a canary nobody had asked anything.
+   4 (GPU busy) and 5 (no model server) belong to `gpu-gate.mjs`; 3 is the lock refusal. */
+export const EXIT_UNEXAMINED = 6;
+
 const argv = process.argv.slice(2);
 const has = (f) => argv.includes(f);
 const opt = (f, d) => {
@@ -613,8 +621,11 @@ export function canaryFor(known, src, realm, loadFn, getFn) {
     if (verdictFor(resultString(a, args, realm), resultString(b, args, mut)).kill) detected++;
     else misses.push(target);
   }
-  /* checked > 0 is load-bearing: a canary that examined NOTHING must never read as green. */
-  return { checked, detected, misses, ok: checked > 0 && detected > 0 };
+  /* checked > 0 is load-bearing: a canary that examined NOTHING must never read as green.
+     `candidates` is how the caller tells the two empty populations apart: 0 candidates means the
+     crawl recorded no proven-killable case for this file, while candidates > 0 with checked === 0
+     means every recorded case was unusable here — the signature of a source that moved. */
+  return { candidates: known.length, checked, detected, misses, ok: checked > 0 && detected > 0 };
 }
 
 /**
@@ -861,6 +872,14 @@ function selftest() {
   const absent = [{ ...proven[0], before: 'if (zzz > 99) return 7;' }];
   ck('…a mutation whose text is nowhere findable is NOT applied elsewhere, so nothing is detected', canaryFor(absent, cSrc, mkRealm(cSrc), mkRealm, getf).ok, false);
   ck('no checkable case at all is NOT ok — an empty canary must never read as green', canaryFor([], cSrc, mkRealm(cSrc), mkRealm, getf).ok, false);
+  /* The caller reads these two fields to choose between "examined and detected none" (exit 2) and
+     "examined nothing" (exit 6). A canary that cannot report its own population collapses them. */
+  ck('an empty canary reports 0 candidates — the crawl recorded no case', canaryFor([], cSrc, mkRealm(cSrc), mkRealm, getf).candidates, 0);
+  ck('…and 0 checked, so the caller never reads it as a detection failure', canaryFor([], cSrc, mkRealm(cSrc), mkRealm, getf).checked, 0);
+  ck('an unusable case counts as a candidate but is never checked', canaryFor(absent, cSrc, mkRealm(cSrc), mkRealm, getf).candidates, absent.length);
+  ck('…and the source that moved is what the caller then names', canaryFor(absent, cSrc, mkRealm(cSrc), mkRealm, getf).checked, 0);
+  ck('a proven case IS checked, so a zero there is a real detection failure', canaryFor(proven, cSrc, mkRealm(cSrc), mkRealm, getf).checked > 0, true);
+  ck('the UNEXAMINED exit is its own code, never the detection-failure 2', EXIT_UNEXAMINED !== 2, true);
 
   console.log('\nmutateAtLine — the bug the positive control caught');
   const dup = 'var T = 1;\nfunction f() {\n  var T = 1;\n  return T;\n}';
@@ -981,6 +1000,20 @@ async function main() {
     }
   }
   const can = canaryFor(proven.slice(0, 12), src, realm, loadRealm, path0);
+  if (can.checked === 0) {
+    /* §4c — it could not look. Say so in the words the fleet already greps for, and name the cause
+       this run actually measured instead of the one that is usually true. */
+    log('⏱ UNEXAMINED — the canary ran 0 proven-killable inputs, so it proved nothing either way.');
+    if (can.candidates === 0) {
+      log('   Cause: the crawl recorded no KILLABLE mutant carrying an input for this file.');
+      log('   Re-crawl it to give the canary a case. Nothing here says the harness is broken.');
+    } else {
+      log('   Cause: all ' + can.candidates + ' recorded case(s) were unusable here — no line, no input or no callable.');
+      log('   The source most likely moved since the crawl, so re-crawl it before probing.');
+    }
+    log('   The run produces no probe, because an unproven harness cannot separate anything.');
+    process.exit(EXIT_UNEXAMINED);
+  }
   if (!can.ok) {
     log('⛔ CANARY DID NOT FIRE — ' + can.detected + ' of ' + can.checked + ' proven-killable inputs detected.');
     log('   Every "none separated" this run would produce is meaningless, so it produces none.');

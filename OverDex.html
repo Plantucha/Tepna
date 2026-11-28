@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="2f0e0557f740" data-compute-hash="423175a1ecf0"><head>
+<html lang="en" data-manifest-hash="b51d5368a52b" data-compute-hash="6c3ec4487fdf"><head>
 <!--
   OverDex.html — Tepna
   Copyright 2026 Michal Planicka
@@ -20,7 +20,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-/lPOk+s2QoSg4i0C35KgxSY1+/L0Dmv/E7Vcntix5gA=' 'sha256-0/4J9SLGxLNIwbZruFbXE708Em+Oz72FHhgZpEhRUUs=' 'sha256-0WN8aMNw4Uu/f8BXwnRN92RUI4ash6BaafpvSBHvcHM=' 'sha256-20EWON0jnsqAIvviptGcukYFzeWOiW2TCA33P/BJu+M=' 'sha256-2c3velFfSLNAC5jrCyn6cBTvi048ZOdXnJBmosvpvTE=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-6vRsd8wVQoTSJKZCJmwjUOk0mO0dhv4yfkPzZA204MI=' 'sha256-752dHc+hG5ypCbgraOWnmt6w88TZfwFC6jzboNKSiGM=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-9+LNNlzo7OJcV0tqBo/+YuvpMfmr45Rt4B7toctwSoM=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-BeLgwXdzTzDZ7Abr/9byeImqX2DyHQCWjy5S/cMjAM8=' 'sha256-CO0K04MPly6f33bxD058pEnawXijtCvRJU77XepecOw=' 'sha256-FUVU7Y1r3+KOeE96M26NSxydq1r+PINO6+V5WF1ciiM=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-GxKS1kDdGS9ahv8SnzOBcd7Jp7r6MuvRZajqVM3eZIc=' 'sha256-HFbeC2ccorXKIkmAm7K1+BnVi05+S27G6xG0wYr7Uso=' 'sha256-Hjjq/dyCl54f7PO5KlTqSvb1kgh7Gm/NWD/7cWt770E=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-IlE6E9zWDqugqN32sR7f10CSNjO2VD//iePm9vZhdIU=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-N4xLTFc4vQzMPyobyDgkYNkfOB1MhLcEAdJ9KgAq26E=' 'sha256-OCDE+2UpizVbCl6E40FIhHFvOLm/XZ1DlPidjEwR6Bk=' 'sha256-ODUME6rCG5dZwSNAxzyg/ltBf8WI5wedxK4LJUnYE0E=' 'sha256-OjFw5SzuoM3mO8yed1StziEZ8zKmqLnsd3bLCp4pgwU=' 'sha256-QwMsZ9lD/yy6nbb3W+f6RRaWml36jKtSe1wnj5VTR1M=' 'sha256-Rvr0MbtRxWaeEoFxtupMNSDrKLW+P5I8Lccx3cYaV1c=' 'sha256-Ty5sbmjrYDif1HD/obwEp7p6XtZVUcgPeg5bshSHXHk=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-VwGqHWLSbaEDNL4p+AGh+MW4SneiHEn07RjprPzHgDU=' 'sha256-WldNv6ZaczXfSpdI9/QwglNtPxw2x/dd1j50BSnl680=' 'sha256-XhoVrB9BEhIhXlJd1jwCh7RHO4FOkVbzNeegg72RUoo=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-gd9IuoPK0m0h+mwKmCjCmBpm6ebuTXqb8O27YnJNX04=' 'sha256-gzMSVeRjxsEaaMxOAOo+vnjU+FI6yIfYHbeieQtZ14c=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-k/EUmlIzU9uUzuMRNMNrl6kXKD4B4+k5gank46TyTCQ=' 'sha256-k7MSyEAWr+CLeTx0SjFDYWD37PTZFRdy/At6445lTHE=' 'sha256-orvBZlJUlXU6Xdf1LiHeobOeqZWhzFkmKqQ5+UypHKU=' 'sha256-q+9Pi8P82VAsmuUsUZSYpk/lZhxNb3pOE67DCzZzKTA=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-rGLXpq6j83e52OeAgGBacK4aHjjThJi9JZ+3sNfxISw=' 'sha256-sFs72+V/8cWGPXBlZh3vzQt74z9v7wDFM6WscVNeSSI=' 'sha256-sQmrdbt+afleU7hGJUW0uCjEVXnb/lT8RQFsO3WfSv8=' 'sha256-voG5FOxK9EscA+uaXp7M2jU1JtX/IItWxJB4xuUEhEg='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-/lPOk+s2QoSg4i0C35KgxSY1+/L0Dmv/E7Vcntix5gA=' 'sha256-0/4J9SLGxLNIwbZruFbXE708Em+Oz72FHhgZpEhRUUs=' 'sha256-0WN8aMNw4Uu/f8BXwnRN92RUI4ash6BaafpvSBHvcHM=' 'sha256-20EWON0jnsqAIvviptGcukYFzeWOiW2TCA33P/BJu+M=' 'sha256-2c3velFfSLNAC5jrCyn6cBTvi048ZOdXnJBmosvpvTE=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-6vRsd8wVQoTSJKZCJmwjUOk0mO0dhv4yfkPzZA204MI=' 'sha256-752dHc+hG5ypCbgraOWnmt6w88TZfwFC6jzboNKSiGM=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-9+LNNlzo7OJcV0tqBo/+YuvpMfmr45Rt4B7toctwSoM=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-BeLgwXdzTzDZ7Abr/9byeImqX2DyHQCWjy5S/cMjAM8=' 'sha256-FUVU7Y1r3+KOeE96M26NSxydq1r+PINO6+V5WF1ciiM=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-GxKS1kDdGS9ahv8SnzOBcd7Jp7r6MuvRZajqVM3eZIc=' 'sha256-H373BLHqRocRfJAZWclBy9roGHhjBKJLt2GZ5MQNHeI=' 'sha256-HFbeC2ccorXKIkmAm7K1+BnVi05+S27G6xG0wYr7Uso=' 'sha256-Hjjq/dyCl54f7PO5KlTqSvb1kgh7Gm/NWD/7cWt770E=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-IlE6E9zWDqugqN32sR7f10CSNjO2VD//iePm9vZhdIU=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-N4xLTFc4vQzMPyobyDgkYNkfOB1MhLcEAdJ9KgAq26E=' 'sha256-OCDE+2UpizVbCl6E40FIhHFvOLm/XZ1DlPidjEwR6Bk=' 'sha256-ODUME6rCG5dZwSNAxzyg/ltBf8WI5wedxK4LJUnYE0E=' 'sha256-OjFw5SzuoM3mO8yed1StziEZ8zKmqLnsd3bLCp4pgwU=' 'sha256-QwMsZ9lD/yy6nbb3W+f6RRaWml36jKtSe1wnj5VTR1M=' 'sha256-Rvr0MbtRxWaeEoFxtupMNSDrKLW+P5I8Lccx3cYaV1c=' 'sha256-Ty5sbmjrYDif1HD/obwEp7p6XtZVUcgPeg5bshSHXHk=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-VwGqHWLSbaEDNL4p+AGh+MW4SneiHEn07RjprPzHgDU=' 'sha256-WldNv6ZaczXfSpdI9/QwglNtPxw2x/dd1j50BSnl680=' 'sha256-XhoVrB9BEhIhXlJd1jwCh7RHO4FOkVbzNeegg72RUoo=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-gd9IuoPK0m0h+mwKmCjCmBpm6ebuTXqb8O27YnJNX04=' 'sha256-gzMSVeRjxsEaaMxOAOo+vnjU+FI6yIfYHbeieQtZ14c=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-k/EUmlIzU9uUzuMRNMNrl6kXKD4B4+k5gank46TyTCQ=' 'sha256-k7MSyEAWr+CLeTx0SjFDYWD37PTZFRdy/At6445lTHE=' 'sha256-orvBZlJUlXU6Xdf1LiHeobOeqZWhzFkmKqQ5+UypHKU=' 'sha256-q+9Pi8P82VAsmuUsUZSYpk/lZhxNb3pOE67DCzZzKTA=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-rGLXpq6j83e52OeAgGBacK4aHjjThJi9JZ+3sNfxISw=' 'sha256-rh39BJ14wfsgZE/7ndWXdVJC/SQXNVtirsmRjW5dXpA=' 'sha256-sQmrdbt+afleU7hGJUW0uCjEVXnb/lT8RQFsO3WfSv8=' 'sha256-voG5FOxK9EscA+uaXp7M2jU1JtX/IItWxJB4xuUEhEg='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>OverDex — one-drop folder → fused result</title>
 <style data-inline-src="inline:style:0">
@@ -29327,6 +29327,23 @@ __exports.OxyDex = window.OxyDex;
   function _t0(e) {
     return e && e.recording && isFinite(e.recording.startEpochMs) ? e.recording.startEpochMs : null;
   }
+  /* §∅ A SESSION WITH NO STAMP IS NOT AT THE EPOCH. `_t0` answers null for a session whose envelope
+     carries no readable `startEpochMs`, and the legacy fallback's comparator mapped that null to 0 for
+     the ORDER, so an undated session sorted ahead of every dated one, took index 0 of the series and
+     became the `pts[0].t` anchor the per-day slope is measured from. The rule `_t0` states above is
+     the rule here too: an absent stamp sorts AFTER every dated one and keeps its arrival order, and a
+     measured stamp of 0 is still a stamp. Takes two STAMPS rather than two items so it stays pure and
+     `tests/dex-tests.js` can cut it out of this source and run it — the arm that holds it runs only
+     when `CrossNightEnvelope` is ABSENT, so it cannot borrow a comparator from that module. Same
+     three-state answer as `_byStamp` in pulsedex-cross.js and the null branch in hrvdex-cross.js. */
+  function _byStamp(ta, tb) {
+    const fa = typeof ta === 'number' && isFinite(ta),
+      fb = typeof tb === 'number' && isFinite(tb);
+    if (fa && fb) return ta - tb;
+    if (fa) return -1;
+    if (fb) return 1;
+    return 0;
+  }
 
   /* Each metric self-describes its `evidence` tier so the Integrator Longitudinal view BADGES the
      trend cards (evBadge reads metrics{}.evidence; an ungraded metric renders unbadged — a
@@ -29373,7 +29390,7 @@ __exports.OxyDex = window.OxyDex;
       });
     }
     // ── legacy fallback (pre-envelope shape) ──
-    const sorted = [...list].sort((a, b) => (_t0(a) == null ? 0 : _t0(a)) - (_t0(b) == null ? 0 : _t0(b)));
+    const sorted = [...list].sort((a, b) => _byStamp(_t0(a), _t0(b)));
     const out = { doc: 'session-to-session robust stats — same crossNight() engine as ECGDex/OxyDex', metrics: {} };
     for (const m of METRICS) {
       const ser = sorted.map((e, i) => ({ x: i, t: _t0(e), v: m.get(e), w: 1 }));
@@ -58357,9 +58374,18 @@ __exports.ECGDex = window.ECGDex;
                                `timingBlock` cannot infer on its own: it reads `drawn` and answers
                                `host`, which would claim a host timeline this node never applied.
          real + inert host     one clock, the device's → `device`.
-         real + independent    two clocks, and the correction below rode both → `device+host`. */
+         real + independent    two clocks, and the correction below rode both → `device+host`.
+         REFUSED (`ok:false`)  none of the four happened, and `clock.js` answers a refusal as a BARE
+                               object — no `independent`, no `deviceDrawn` — so the two tests above
+                               miss and this line used to fall to its last branch and publish
+                               `device+host`: the tier that says a real host clock disciplined the
+                               axis, on an axis whose own `applied:false` says nothing rode it. The
+                               correction below is gated on `ax.ok`, and this token must obey the
+                               same gate. A refusal states the ONE clock the rows ride — the device
+                               column the spine hands back untouched — and a zero-span refusal
+                               states none, because `clock.js` calls that column "not a clock". */
     var drawn = ax.deviceDrawn === true;
-    ax.timingSource = ax.independent === false ? (drawn ? 'none' : 'device') : drawn ? 'host' : 'device+host';
+    ax.timingSource = ax.ok !== true ? (ax.spanMs != null && !(ax.spanMs > 0) ? 'none' : 'device') : ax.independent === false ? (drawn ? 'none' : 'device') : drawn ? 'host' : 'device+host';
     if (ax.ok && ax.independent !== false && typeof ax.correctionAt === 'function') {
       for (var j = 0; j < rows.length; j++) {
         var rr = rows[j];
