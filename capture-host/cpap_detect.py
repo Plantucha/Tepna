@@ -20,6 +20,7 @@
 from __future__ import annotations
 
 import calendar
+import math
 import re
 
 from cpap_supervisor import Observation, TherapyState
@@ -61,7 +62,8 @@ def _as_float(raw) -> float | None:
     if isinstance(raw, bool):  # a bool is an int in Python; never a pressure
         return None
     if isinstance(raw, (int, float)):
-        return float(raw)
+        val = float(raw)
+        return val if math.isfinite(val) else None  # a nan or inf is no pressure, and None says so
     return None
 
 
