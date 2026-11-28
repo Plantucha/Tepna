@@ -70,6 +70,17 @@
         const a = Math.abs(bp[j]);
         if (a > pk) pk = a;
       }
+      /* §∅ — NO ENERGY IN THE WINDOW IS NO QRS, NOT A WIDTH THE SIZE OF THE SEARCH WINDOW. `thr` is a
+         fraction of the window's OWN peak, so a window the band-pass flattened (a dead lead, a
+         rail-saturated stretch, a padded tail) made `thr` 0 and `Math.abs(bp[j]) >= 0` true for every
+         sample, zeros included: `lo` walked to `s`, `hi` to `e`, and `qrsW[k]` became the whole span —
+         184.6 ms at 130 Hz. That number sits INSIDE the 30-200 ms plausibility band, so `medW`
+         published 185 ms as a measured median over every beat of such a record, and the export
+         promoted it to the canonical `qrsDur`. A widened QRS is the conduction-delay reading, so the
+         one number invented here was the clinically meaningful one. The beat is refused instead:
+         `qrsW[k]` keeps its 0, which the plausibility filter below already rejects, and `medW` is null
+         when nothing measured — the same shape as `qrsSaturated` and `qtSaturated` in `delineate`. */
+      if (!(pk > 0)) continue;
       const thr = 0.25 * pk;
       let lo = i,
         hi = i;
@@ -459,6 +470,7 @@
         baseline: null,
         qrsDur: null,
         qrsSaturated: false,
+        prSaturated: false, // never searched — no median beat to delineate
         qt: null,
         qtcBazett: null,
         qtcFrid: null,
@@ -536,6 +548,7 @@
         qrsDur: null,
         qrsSaturated: qrsSaturated,
         qtSaturated: null, // never assessed — we withhold before reaching T-end delineation
+        prSaturated: null, // never assessed — we withhold before reaching the P window
         qt: null,
         qtcBazett: null,
         qtcFrid: null,
@@ -609,16 +622,32 @@
     }
     const Pamp = beat[Ppk] - B;
     // P onset — walk left from Ppk to baseline
-    let Pon = Ppk;
+    let Pon = Ppk,
+      prHit = false; // did the walk actually FIND a baseline sample?
     for (let i = Ppk; i > ps; i--) {
       if (Math.abs(beat[i] - B) < 0.25 * Math.abs(Pamp)) {
         Pon = i;
+        prHit = true;
         break;
       }
       Pon = i;
     }
     const pr = ms(Qon - Pon);
     const pPresent = Math.abs(Pamp) > 18 && Math.abs(Pamp) > 0.04 * qrsPk; // P detectable?
+    /* ∅ — THE ONSET WALK HAS NO "NOT FOUND" STATE, SO ITS LAST ASSIGNMENT IS THE WINDOW EDGE.
+       When no sample between `ps` and `Ppk` comes within a quarter of the P amplitude, the loop
+       ends with `Pon = ps + 1` — the left EDGE of the P search window (`ps = R − 0.28·fs`) — and
+       `pr` is then the distance from that edge to the QRS onset, ~231 ms at 130 Hz, which passes
+       every downstream plausibility band because it IS in the plausible range. `pPresent` tests
+       the P WAVE'S HEIGHT, not whether its onset was delineated, so a noisy or drifting pre-QRS
+       stretch that produces one tall deflection published an edge-pinned PR beside `pPresent:
+       true`. This is the defect the same function already fixed twice for its neighbours —
+       `qrsSaturated` withholds the QRS width when its return-to-baseline walk hits the boundary,
+       `qtSaturated` withholds QT when the tangent clamps to the edge — and both travel on the
+       block so a reader sees the refusal. PR gets the same flag and the same withholding; the
+       flag is `false` when no P was present at all, because then there is no measurement to
+       refuse and `pPresent: false` already says so. */
+    const prSaturated = pPresent && !prHit;
 
     // ST level at J+60 ms (µV vs baseline)
     const stI = Math.min(beat.length - 1, Joff + Math.round(0.06 * fs));
@@ -630,10 +659,11 @@
       qrsDur: +qrsDur.toFixed(0),
       qrsSaturated: qrsSaturated,
       qtSaturated: qtSaturated,
+      prSaturated: prSaturated, // the P-onset walk reached the window edge — PR withheld
       qt: qtSaturated ? null : +qt.toFixed(0),
       qtcBazett: qtSaturated || qtcB == null ? null : +qtcB.toFixed(0),
       qtcFrid: qtSaturated || qtcF == null ? null : +qtcF.toFixed(0),
-      pr: pPresent ? +pr.toFixed(0) : null,
+      pr: pPresent && !prSaturated ? +pr.toFixed(0) : null,
       st: +st.toFixed(0),
       Ramp: +Ramp.toFixed(0),
       Tamp: +Tamp.toFixed(0),
