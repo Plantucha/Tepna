@@ -211,60 +211,65 @@ if (argv.includes('--selftest')) {
   process.exit(0);
 }
 
-const names = herderNames();
-const rows = [];
-let files = [];
-try {
-  files = readdirSync(dir).filter((f) => f.endsWith('.jsonl'));
-} catch {
-  files = [];
-}
-for (const f of files) {
-  const p = join(dir, f);
-  if (statSync(p).mtimeMs < SINCE) continue;
-  const r = await readSession(p);
-  if (!r || r.turns < 5) continue;
-  const id = f.replace(/\.jsonl$/, '');
-  rows.push({ session: id, name: names.get(id) ?? id.slice(0, 8), ...r });
-}
-rows.sort((a, b) => b.turns - a.turns);
-/* The fleet wake table: every session's wakes summed by kind. `share` is of the context all wakes spent. */
-const wakeTable = {};
-for (const r of rows)
-  for (const [kind, a] of Object.entries(r.wakes)) {
-    const w = (wakeTable[kind] ??= { wakes: 0, turns: 0, ctx: 0, shortWakes: 0, shortCtx: 0 });
-    for (const f of Object.keys(w)) w[f] += a[f];
+// The report path is one function, so the --selftest guard above exits over no module-scope read.
+async function main() {
+  const names = herderNames();
+  const rows = [];
+  let files = [];
+  try {
+    files = readdirSync(dir).filter((f) => f.endsWith('.jsonl'));
+  } catch {
+    files = [];
   }
-const wakeCtx = Object.values(wakeTable).reduce((s, w) => s + w.ctx, 0);
-if (JSON_OUT) {
-  console.log(JSON.stringify({ since: new Date(SINCE).toISOString(), transcripts: dir, sessions: rows, wakeTable, shortWakeTurns: SHORT_WAKE_TURNS }, null, 1));
-  process.exit(0);
-}
-console.log(`fleet turns since ${new Date(SINCE).toISOString()} — ${rows.length} session(s) with ≥5 turns, transcripts in ${dir}`);
-if (!rows.length) {
-  console.log('no session examined: nothing to report');
-  process.exit(0);
-}
-const k = (n) => `${Math.round(n / 1000)}k`;
-console.log('name       turns  tools/turn  narration  compactions  ctx/turn(med)  ctx/turn(p90)  out/turn');
-for (const r of rows)
-  console.log(
-    `${r.name.padEnd(10)} ${String(r.turns).padStart(5)}  ${String(r.toolsPerTurn).padStart(10)}  ${String(`${r.narration} (${Math.round(r.narrationShare * 100)} %)`).padStart(9)}  ${String(r.compactions).padStart(11)}  ${k(r.ctxMedian).padStart(13)}  ${k(r.ctxP90).padStart(13)}  ${String(r.outPerTurn).padStart(8)}`
-  );
-const TARGET_TOOLS_PER_TURN = 2.0; // owner, 2026-10-11 evening (TOKEN-DIET rule 7)
-const CAP_CTX_MEDIAN = 300_000; // owner, 2026-10-11 evening (TOKEN-DIET rule 6)
-const misses = rows.flatMap((r) => [
-  ...(r.toolsPerTurn < TARGET_TOOLS_PER_TURN ? [`${r.name}: tools/turn ${r.toolsPerTurn} < ${TARGET_TOOLS_PER_TURN}`] : []),
-  ...(r.ctxMedian > CAP_CTX_MEDIAN ? [`${r.name}: ctx/turn median ${k(r.ctxMedian)} > ${k(CAP_CTX_MEDIAN)}`] : [])
-]);
-console.log(`\ntargets (owner, 2026-10-11): tools/turn >= ${TARGET_TOOLS_PER_TURN}, ctx/turn median <= ${k(CAP_CTX_MEDIAN)}.`);
-console.log(misses.length ? `misses:\n  ${misses.join('\n  ')}` : 'misses: none');
+  for (const f of files) {
+    const p = join(dir, f);
+    if (statSync(p).mtimeMs < SINCE) continue;
+    const r = await readSession(p);
+    if (!r || r.turns < 5) continue;
+    const id = f.replace(/\.jsonl$/, '');
+    rows.push({ session: id, name: names.get(id) ?? id.slice(0, 8), ...r });
+  }
+  rows.sort((a, b) => b.turns - a.turns);
+  /* The fleet wake table: every session's wakes summed by kind. `share` is of the context all wakes spent. */
+  const wakeTable = {};
+  for (const r of rows)
+    for (const [kind, a] of Object.entries(r.wakes)) {
+      const w = (wakeTable[kind] ??= { wakes: 0, turns: 0, ctx: 0, shortWakes: 0, shortCtx: 0 });
+      for (const f of Object.keys(w)) w[f] += a[f];
+    }
+  const wakeCtx = Object.values(wakeTable).reduce((s, w) => s + w.ctx, 0);
+  if (JSON_OUT) {
+    console.log(JSON.stringify({ since: new Date(SINCE).toISOString(), transcripts: dir, sessions: rows, wakeTable, shortWakeTurns: SHORT_WAKE_TURNS }, null, 1));
+    process.exit(0);
+  }
+  console.log(`fleet turns since ${new Date(SINCE).toISOString()} — ${rows.length} session(s) with ≥5 turns, transcripts in ${dir}`);
+  if (!rows.length) {
+    console.log('no session examined: nothing to report');
+    process.exit(0);
+  }
+  const k = (n) => `${Math.round(n / 1000)}k`;
+  console.log('name       turns  tools/turn  narration  compactions  ctx/turn(med)  ctx/turn(p90)  out/turn');
+  for (const r of rows)
+    console.log(
+      `${r.name.padEnd(10)} ${String(r.turns).padStart(5)}  ${String(r.toolsPerTurn).padStart(10)}  ${String(`${r.narration} (${Math.round(r.narrationShare * 100)} %)`).padStart(9)}  ${String(r.compactions).padStart(11)}  ${k(r.ctxMedian).padStart(13)}  ${k(r.ctxP90).padStart(13)}  ${String(r.outPerTurn).padStart(8)}`
+    );
+  const TARGET_TOOLS_PER_TURN = 2.0; // owner, 2026-10-11 evening (TOKEN-DIET rule 7)
+  const CAP_CTX_MEDIAN = 300_000; // owner, 2026-10-11 evening (TOKEN-DIET rule 6)
+  const misses = rows.flatMap((r) => [
+    ...(r.toolsPerTurn < TARGET_TOOLS_PER_TURN ? [`${r.name}: tools/turn ${r.toolsPerTurn} < ${TARGET_TOOLS_PER_TURN}`] : []),
+    ...(r.ctxMedian > CAP_CTX_MEDIAN ? [`${r.name}: ctx/turn median ${k(r.ctxMedian)} > ${k(CAP_CTX_MEDIAN)}`] : [])
+  ]);
+  console.log(`\ntargets (owner, 2026-10-11): tools/turn >= ${TARGET_TOOLS_PER_TURN}, ctx/turn median <= ${k(CAP_CTX_MEDIAN)}.`);
+  console.log(misses.length ? `misses:\n  ${misses.join('\n  ')}` : 'misses: none');
 
-const m = (n) => `${(n / 1e6).toFixed(1)}M`;
-const pct = (n) => (wakeCtx > 0 ? `${Math.round((100 * n) / wakeCtx)} %` : '—');
-console.log(`\nwakes — what started each bird, and the context its turns read (short = ≤${SHORT_WAKE_TURNS} turns)`);
-console.log('kind               wakes  turns   context  share   short wakes  short context');
-for (const [kind, w] of Object.entries(wakeTable).sort((a, b) => b[1].ctx - a[1].ctx))
-  console.log(
-    `${kind.padEnd(17)} ${String(w.wakes).padStart(6)} ${String(w.turns).padStart(6)} ${m(w.ctx).padStart(9)} ${pct(w.ctx).padStart(6)} ${String(w.shortWakes).padStart(13)} ${`${m(w.shortCtx)} (${pct(w.shortCtx)})`.padStart(14)}`
-  );
+  const m = (n) => `${(n / 1e6).toFixed(1)}M`;
+  const pct = (n) => (wakeCtx > 0 ? `${Math.round((100 * n) / wakeCtx)} %` : '—');
+  console.log(`\nwakes — what started each bird, and the context its turns read (short = ≤${SHORT_WAKE_TURNS} turns)`);
+  console.log('kind               wakes  turns   context  share   short wakes  short context');
+  for (const [kind, w] of Object.entries(wakeTable).sort((a, b) => b[1].ctx - a[1].ctx))
+    console.log(
+      `${kind.padEnd(17)} ${String(w.wakes).padStart(6)} ${String(w.turns).padStart(6)} ${m(w.ctx).padStart(9)} ${pct(w.ctx).padStart(6)} ${String(w.shortWakes).padStart(13)} ${`${m(w.shortCtx)} (${pct(w.shortCtx)})`.padStart(14)}`
+    );
+}
+
+await main();
