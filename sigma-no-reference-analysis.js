@@ -157,7 +157,9 @@
         ci = within[k];
         ciKind = 'within-window';
       }
-      dev[k] = { point, ci, ciKind, nWin: vals.length, spread: vals.length > 1 ? Math.max(...vals) - Math.min(...vals) : 0 };
+      /* §∅ — a range needs TWO points. Below that the spread is null, the shape the CI and the point
+         already take here; `exportCsv` then writes an empty cell instead of a dispersion of 0. */
+      dev[k] = { point, ci, ciKind, nWin: vals.length, spread: vals.length > 1 ? Math.max(...vals) - Math.min(...vals) : null };
     }
     // pooled pairwise BA across all windows (for the pair table)
     const pHV = [],

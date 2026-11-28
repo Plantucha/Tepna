@@ -110,10 +110,28 @@
      `verdict()` needs the bound to fail closed, and a renderer reads `stat` or `isFinite(ms)`. */
   function driftStatOf(cp) {
     var step = cp && isFinite(cp.stepP95) ? cp.stepP95 : NaN,
-      range = cp && isFinite(cp.driftRange) ? cp.driftRange : NaN;
+      range = cp && isFinite(cp.driftRange) ? cp.driftRange : NaN,
+      /* A RANGE NEEDS TWO POINTS. `pat-feasibility-worker.js:847` computes `cp.driftRange` as max minus
+         min over the bin medians, so a night with ONE occupied 5-minute bin publishes 0 — the best
+         possible drift — for a quantity that had no second point to measure. `driftStats`' own
+         `rangeOf` refuses under two entries; this fallback weighed the 0, and `verdict` then promoted
+         the night to FEASIBLE on it. `binsTotal` is the population that produced `driftRange` (every
+         bin median); `binsQualified` stands in when a caller publishes only that. A caller that
+         publishes NEITHER is a pre-2026-08-10 shape and keeps its old behaviour, like every other
+         absent field in this gate — the arm closes for the worker's payload, which always writes both. */
+      bins = cp && isFinite(cp.binsTotal) ? cp.binsTotal : cp && isFinite(cp.binsQualified) ? cp.binsQualified : NaN;
     if (isFinite(step)) return { stat: 'stepP95', ms: step, name: 'p95 step between adjacent 5-min bins', rangeMs: isFinite(range) ? range : null };
-    if (isFinite(range)) return { stat: 'driftRange', ms: range, name: 'range of the 5-min lag medians', rangeMs: range };
-    return { stat: null, ms: Infinity, name: 'no drift statistic', rangeMs: null };
+    if (isFinite(range) && (!isFinite(bins) || bins >= 2)) return { stat: 'driftRange', ms: range, name: 'range of the 5-min lag medians', rangeMs: range };
+    return {
+      stat: null,
+      ms: Infinity,
+      name: 'no drift statistic',
+      rangeMs: null,
+      reason:
+        isFinite(bins) && !(bins >= 2)
+          ? 'drift not measurable: ' + bins + ' bin median' + (bins === 1 ? '' : 's') + ' — a range needs two'
+          : 'drift not measurable: no step between qualified bins and no range'
+    };
   }
   /* ── WHICH NIGHT THE PAGE FOCUSES, AND ON WHAT BASIS ─────────────────────────────────────────
      `pat-feasibility.js` chose with `focusNight(elig.length === 1 ? elig[0] : elig[0])` under a
@@ -223,7 +241,10 @@
          `driftStatOf` holds that preference for every surface; `|| 'driftRange'` reproduces the
          earlier name on a night that has neither statistic, where the bound fails closed anyway. */
       _ds = driftStatOf(cp),
-      driftStat = _ds.stat || 'driftRange',
+      /* NO BORROWED NAME. `_ds.stat || 'driftRange'` labelled a night that had NEITHER statistic with a
+         statistic, and the ladder below then answered DRIFT-DOMINATED because `Infinity > DRIFT_DOMINATED_MS`
+         — a diagnosis naming a cause nobody measured. The name stays null and the night is refused below. */
+      driftStat = _ds.stat,
       driftMs = _ds.ms;
     var why = {
       tightBeat: tightBeat,
@@ -231,10 +252,17 @@
       physical: physical,
       driftStat: driftStat,
       driftMs: driftMs,
+      driftReason: _ds.reason || null,
       driftOK: driftMs <= PAT_GATE.DRIFT_MAX_MS,
       driftRange: isFinite(cp.driftRange) ? cp.driftRange : null // diagnostic; see PAT_GATE comment
     };
 
+    /* A CAUSE NEVER MEASURED IS NOT A CAUSE, AND NOT A MEASUREMENT OF ZERO. This sits AFTER every existing
+       refusal (so it can never hide NO OVERLAP, NOT COUPLED, WINDOW-CENSORED …) and BEFORE the ladder. A
+       night whose drift has no measured value used to reach here and leave as DRIFT-DOMINATED on
+       `Infinity`. It now refuses with its own label, and `driftStat` stays null so no reader is told which
+       quantity was weighed. */
+    if (!isFinite(driftMs)) return { tier: 'no', label: 'DRIFT NOT MEASURED', why: why };
     if (goodMatch && tightBeat && physical && driftMs <= PAT_GATE.DRIFT_MAX_MS) return { tier: 'go', label: 'FEASIBLE', why: why };
     if (goodMatch && tightBeat && driftMs > PAT_GATE.DRIFT_DOMINATED_MS) return { tier: 'no', label: 'DRIFT-DOMINATED', why: why };
     if (tightBeat && physical) return { tier: 'maybe', label: 'PROMISING', why: why };
@@ -468,8 +496,13 @@
   function verdictCell(m) {
     if (!m || !m.vd) return { text: '', title: '' };
     var t = m.vd.label;
-    if (m.cp && m.cp.ok && isFinite(m.cp.driftRange)) t += ' \u00b7 ' + m.cp.driftRange.toFixed(0) + 'ms';
-    if (m.cpCorr && m.cpCorr.ok && isFinite(m.cpCorr.driftRange)) t += ' \u2192 ' + m.cpCorr.driftRange.toFixed(0) + 'ms\u2726';
+    /* THE NUMBER BESIDE THE LABEL OWES THE SAME ABSENCE TEST AS THE LABEL. `isFinite(cp.driftRange)` alone
+       printed the one-bin 0 beside "DRIFT NOT MEASURED" — the refusal and the fabricated-looking number on
+       one line. `driftStatOf` decides measurability once; a null `rangeMs` omits the figure. */
+    var dg = driftStatOf(m.cp),
+      dgCorr = driftStatOf(m.cpCorr);
+    if (m.cp && m.cp.ok && Number.isFinite(dg.rangeMs)) t += ' \u00b7 ' + dg.rangeMs.toFixed(0) + 'ms';
+    if (m.cpCorr && m.cpCorr.ok && Number.isFinite(dgCorr.rangeMs)) t += ' \u2192 ' + dgCorr.rangeMs.toFixed(0) + 'ms\u2726';
     var hasCorr = !!(m.vdCorr && m.vdCorr.label);
     if (hasCorr) t += ' \u00b7 corrected(floor): ' + m.vdCorr.label;
     var title =

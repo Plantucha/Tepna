@@ -56,7 +56,11 @@
     return Math.sqrt(variance(a));
   }
   function median(a) {
-    if (!a.length) return 0;
+    /* §∅ — a window that measured nothing has no median. `0` is a legal median on every input
+       this kernel serves (a rate, a MAE, an occasion count), so the old guard published an
+       unmeasured window as a measured zero. The one internal caller, `iccOneWay.medianOcc`,
+       always maps a non-empty `g` (it returns null below k = 2). */
+    if (!a.length) return null;
     var s = a.slice().sort(function (x, y) {
       return x - y;
     });
