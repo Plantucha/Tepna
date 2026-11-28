@@ -134,3 +134,34 @@ def test_the_report_states_what_a_single_night_pair_cannot_settle(tmp_path):
     )
     txt = adapter_ab.render(adapter_ab.compare(a, b))
     assert "SUGGESTIVE" in txt and "body position" in txt
+
+
+def test_a_TIED_delta_prints_zero_and_never_the_not_measured_dash(tmp_path):
+    """🔴 ABSENCE IS NULL (`CLAUDE.md` §∅). `compare` rounds each median to 0.1 dB, so two nights
+    that tie give a delta of exactly `0.0` — a measured reading. A truthiness test printed the dash
+    this table reserves for an absent measurement, so a comparison that ran read as one that never
+    happened (Shrike #9526)."""
+    a = adapter_ab.night_profile(
+        _link(
+            tmp_path,
+            "2026-07-25",
+            [_row(dt.datetime(2026, 7, 25, 22, 0) + dt.timedelta(seconds=30 * i), 1, -72.5) for i in range(2)],
+            stamp="adapter=A hci=hci0",
+        ),
+        DEV,
+    )
+    b = adapter_ab.night_profile(
+        _link(
+            tmp_path,
+            "2026-07-26",
+            [_row(dt.datetime(2026, 7, 26, 22, 0) + dt.timedelta(seconds=30 * i), 1, -72.5) for i in range(2)],
+            stamp="adapter=B hci=hci2",
+        ),
+        DEV,
+    )
+    cmp_ = adapter_ab.compare(a, b)
+    row = cmp_["rows"][0]
+    assert row["d_rssi_median"] == 0.0 and row["d_rssi_p10"] == 0.0, "two tied nights differ by zero"
+    txt = adapter_ab.render(cmp_)
+    assert "0.0" in txt, "a tie is a measured delta, and the table prints it"
+    assert "—" not in txt, "the dash belongs to an absent measurement alone"
