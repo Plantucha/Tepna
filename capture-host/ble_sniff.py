@@ -199,21 +199,22 @@ def summarise(data: bytes, follow: str | None = None) -> dict:
 # The rule is the one `_verdict` has always applied: a data-channel packet is the only witness that a
 # connection was followed, so PASS ⇔ data_channel ≥ 1. The population is the records the capture
 # carried: CRC-bad records are EXCLUDED (their bytes are noise — the 262-vs-12 over-count above),
-# everything else was classified. A capture with no records at all examined nothing: NOT_RUN, never
-# a FAIL that reads like "the ring was silent".
+# everything else was classified. A capture that classified no record examined nothing: NOT_RUN, never
+# a FAIL that reads like "the ring was silent". That holds for an empty capture AND for one whose every
+# record failed CRC, because both reach `checked: 0` (Shrike BS-1, 2026-11-28).
 VERDICT_GATE = "ble-sniff-follow"
 VERDICT_CRITERION = {"name": "data_channel_packets", "threshold": 1, "unit": "packets", "direction": "gte"}
 
 
 def verdict_object(s: dict, path: str = "<capture>") -> dict:
     """PURE over `summarise()`'s dict: PASS a link was followed · FAIL no data channel (the prose
-    `_verdict` lines are the reason, joined) · NOT_RUN the capture carried zero records."""
+    `_verdict` lines are the reason, joined) · NOT_RUN the capture classified zero records."""
     result = {
         k: s[k]
         for k in ("total", "crc_bad", "adv_channel", "data_channel", "follow", "follow_adv_packets", "follow_connects")
     }
     pop = {"checked": s["total"] - s["crc_bad"], "eligible": s["total"], "excluded": s["crc_bad"]}
-    if s["total"] == 0:
+    if pop["checked"] == 0:
         return VD.make(
             gate=VERDICT_GATE,
             status="NOT_RUN",
@@ -221,7 +222,11 @@ def verdict_object(s: dict, path: str = "<capture>") -> dict:
             criterion=VERDICT_CRITERION,
             result=None,
             evidence=["capture-host/ble_sniff.py", path],
-            reason="the capture carried 0 records — nothing was classified",
+            reason=(
+                f"all {s['total']} records failed CRC — nothing was classified"
+                if s["total"]
+                else "the capture carried 0 records — nothing was classified"
+            ),
             tool="capture-host/ble_sniff.py",
         )
     lines = _verdict(s)
