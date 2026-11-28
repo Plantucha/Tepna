@@ -31,16 +31,54 @@
      fifth one. A state nobody listed is a state no reader of the table can act on. */
   var _SQ_STATES = { read: 1, absent: 1, 'not-read': 1, 'not-applicable': 1 };
 
+  /* THE THREE STATES OF A FACT CELL (owner ruling, 2026-11-27, in chat: "if value doesnt exist, card
+     probably shouldnt be displayed. if value failed to be measured, it should be displayed with
+     reason"). The test is ONE question — did the node attempt this measurement on an input that is
+     present?
+
+       · `measured`        the value is finite. The card is drawn with the number.
+       · `failed`          the input is present and the measurement refused or failed: a seam, a span
+                           too short, a validity file the box should have written and did not. The
+                           card IS drawn, with its reason, because a reader can act on it.
+       · `not-applicable`  no value can exist here — no input stream for this channel, a fact that is
+                           undefined for the channel, or a fact this node does not compute yet. The
+                           card is not drawn.
+
+     ⚠ THE EXPORT KEEPS EVERY STATE, and `null` plus the reason with it (§∅). Only the RENDER drops a
+     card, so a machine reader still reads the fact, its absence and the cause. The state is one
+     additive field, so the one-shape contract of SIGNAL-QUALITY-TABLE-2026-11-14 holds: deleting the
+     cell was the rejected option (Kestrel #9467), because it hides the reason from a machine.
+
+     ⚠ AN UNDECLARED ABSENCE IS `failed`, WHICH DRAWS. A node that has not classified a cell yet keeps
+     today's card rather than losing it silently, so the adoption of this rule is visible per cell
+     instead of hiding a fact the moment the field arrives. */
+  var _SQ_CELL_STATES = { measured: 1, failed: 1, 'not-applicable': 1 };
+
   /* A cell. `value` is the number the fact is worth; `unit` names what the number counts, because
      several of these facts have more than one defensible unit and a bare percentage is how a share
      of BEATS gets read as a share of TIME. A non-finite value takes the caller's reason; a caller
      that forgot one leaves `_SQ_UNMEASURED`, which the test group reads as a defect rather than as
-     an absence — an escape that is VISIBLE instead of silent. */
+     an absence — an escape that is VISIBLE instead of silent.
+
+     `extra.state` DECLARES the state above, and a declaration that contradicts the value THROWS: a
+     finite number is measured whatever the caller says, and a cell with no number is not. A `null`
+     state is no declaration at all, which is what lets a node mark one cell at a time. */
   function _sqCell(value, unit, reason, extra) {
     var ok = typeof value === 'number' && isFinite(value);
+    var want = extra && extra.state ? extra.state : null;
     var c = { value: ok ? value : null, unit: unit, reason: ok ? null : reason || _SQ_UNMEASURED };
-    if (extra) for (var k in extra) if (Object.prototype.hasOwnProperty.call(extra, k)) c[k] = extra[k];
+    if (extra) for (var k in extra) if (Object.prototype.hasOwnProperty.call(extra, k) && k !== 'state') c[k] = extra[k];
+    if (want && !_SQ_CELL_STATES[want]) throw new Error('sqCell: the state `' + want + '` is none of measured · failed · not-applicable (owner ruling 2026-11-27; board #9467)');
+    if (ok && want && want !== 'measured') throw new Error('sqCell: a cell carrying the finite value `' + value + '` was declared `' + want + '`, and a measured number cannot be either absence');
+    c.state = ok ? 'measured' : want || 'failed';
     return c;
+  }
+
+  /* THE RENDER'S ONE QUESTION. A cell that is absent from the channel object is NOT silently dropped:
+     the contract says every channel publishes every fact, so a missing cell is a wiring defect, and
+     it keeps the visible tile that names itself as one. */
+  function _sqDrawn(cell) {
+    return !cell || cell.state !== 'not-applicable';
   }
 
   /* ── WHO WROTE THIS FILE — the one fact the sample text cannot answer ─────────────────────────────
@@ -416,8 +454,39 @@
           '</b>. The table reads the <code>signalQuality</code> object of the node export and computes nothing of its own, ' +
           'so a reason stands here rather than an empty card (EXPORT-PATH-UNREACHABLE-2026-08-01: an export path no one watches rots unseen).</div>'
         );
-      var chans = [];
-      for (var ck in sq.channels) if (Object.prototype.hasOwnProperty.call(sq.channels, ck)) chans.push(ck);
+      var chansAll = [];
+      for (var ck in sq.channels) if (Object.prototype.hasOwnProperty.call(sq.channels, ck)) chansAll.push(ck);
+      /* THE NOT-APPLICABLE CENSUS, counted once per channel and printed once in that channel's scope
+         card. The cards themselves are gone under the owner's ruling, so the COUNT and the distinct
+         REASONS are what keeps the drop visible: a reader learns that four facts cannot exist on this
+         channel and why, instead of meeting four dashes or meeting nothing at all. The reasons are
+         de-duplicated, because one cause usually answers several facts. */
+      var naBook = {};
+      chansAll.forEach(function (ck) {
+        var ch = sq.channels[ck] || {},
+          n = 0,
+          reasons = [];
+        SQ_ROWS.forEach(function (row) {
+          var c = ch[row.k];
+          if (!c || c.state !== 'not-applicable') return;
+          n++;
+          var why = c.reason || _SQ_NO_REASON;
+          if (reasons.indexOf(why) < 0) reasons.push(why);
+        });
+        naBook[ck] = { n: n, of: SQ_ROWS.length, reasons: reasons };
+      });
+      /* A COLUMN THAT HOLDS NO DRAWN CELL IS NOT A COLUMN. On a recording with no motion companion
+         every fact of the motion channel is `not-applicable`, so the column is the ruling's first
+         row: no input stream, no card. Its scope card stays, and that is where the reason lives. */
+      var chans = chansAll.filter(function (ck) {
+        var ch = sq.channels[ck] || {};
+        return SQ_ROWS.some(function (row) {
+          return _sqDrawn(ch[row.k]);
+        });
+      });
+      var dropped = chansAll.filter(function (ck) {
+        return chans.indexOf(ck) < 0;
+      });
       /* THE REASON THAT GOVERNS A CHANNEL BELONGS AT THE TOP OF THE SECTION, not inside every card
        that carries it. A channel this node does not ingest publishes one sentence on most facts:
        measured 2026-11-15 on the committed synthetic, 8 of the 11 absent cells of the motion column
@@ -436,14 +505,16 @@
       var baBook = _sqReasonBook();
       var colWhy = {},
         hoisted = {};
-      chans.forEach(function (ck) {
+      chansAll.forEach(function (ck) {
         var seen = Object.create(null),
           absentCells = 0,
           top = null,
           topN = 0;
         SQ_ROWS.forEach(function (row) {
           var c = sq.channels[ck] ? sq.channels[ck][row.k] : null;
-          if (!c || _sqNum(c.value, row.kind) != null) return;
+          /* A `not-applicable` cell draws no card, so it can hoist no reason off one. Its cause is
+             counted in the scope card's own census instead. */
+          if (!c || !_sqDrawn(c) || _sqNum(c.value, row.kind) != null) return;
           absentCells++;
           var b = c.reason || _SQ_NO_REASON;
           seen[b] = (seen[b] || 0) + 1; // absence-ok: a tally key with no entry has counted nothing
@@ -469,14 +540,21 @@
       /* ONE SCOPE CARD PER CHANNEL THAT HAS SOMETHING TO SAY, and none for a channel that does not —
        the old SCOPE row drew a cell for every channel whether or not it carried a note, and a note
        is a paragraph, so one channel's finding set the height of the whole row. */
-      var scopeCards = chans
+      var scopeCards = chansAll
         .map(function (ck) {
           var ch = sq.channels[ck] || {};
           var notes = [];
           if (ch.scopeNote) notes.push(ch.scopeNote);
           if (ch.inputNote) notes.push(ch.inputNote);
           var cw = colWhy[ck];
-          if (!notes.length && !cw) return '';
+          var nb = naBook[ck];
+          var naLine =
+            nb && nb.n
+              ? (nb.n === nb.of ? 'No fact of this table can exist on this channel, so it draws no card' : nb.n + ' of the ' + nb.of + ' facts cannot exist on this channel, so they draw no card') +
+                ' \u2014 ' +
+                nb.reasons.join(' \u00b7 ')
+              : '';
+          if (!notes.length && !cw && !naLine) return '';
           return (
             '<div class="sq-scope">' +
             '<div class="sq-scope-k">' +
@@ -488,28 +566,35 @@
               })
               .join('') +
             (cw
-              ? '<div class="sq-col-why sq-scope-p">' + (cw.n === cw.of ? 'every absence on this channel' : cw.n + ' of the ' + cw.of + ' absences on this channel') + ' — ' + cw.body + '</div>'
+              ? '<div class="sq-col-why sq-scope-p">' +
+                (cw.n === cw.of ? 'every drawn absence on this channel' : cw.n + ' of the ' + cw.of + ' drawn absences on this channel') +
+                ' — ' +
+                cw.body +
+                '</div>'
               : '') +
+            (naLine ? '<div class="sq-col-why sq-scope-p">' + naLine + '</div>' : '') +
             '</div>'
           );
         })
         .join('');
-      /* A FACT NO CHANNEL MEASURED SINKS INTO ITS OWN CARD. It is still drawn, with its own reason —
-       an absence is a result (§∅) — but it stops standing between two facts that carry numbers. The
-       split is computed from the cells of THIS recording, so nothing here hardcodes which facts
-       this node happens to compute today. */
-      var measured = [],
-        absent = [];
-      SQ_ROWS.forEach(function (row) {
-        var any = false;
-        for (var i = 0; i < chans.length; i++) {
-          var c = sq.channels[chans[i]] ? sq.channels[chans[i]][row.k] : null;
-          if (c && _sqNum(c.value, row.kind) != null) {
-            any = true;
-            break;
-          }
-        }
-        (any ? measured : absent).push(row);
+      /* A FACT ROW THAT HOLDS NO DRAWN CELL IS NOT DRAWN AT ALL (owner ruling 2026-11-27; board
+       #9467). It used to sink into a `Not measured on any channel of this recording` box, which drew
+       a dash and a reason for a fact no input could ever fill — the two facts in that box on this
+       node, in-band SNR and the mains ratio, are `not-applicable` on EVERY channel, so the box
+       existed to say that nothing exists. A row keeps its place the moment one channel draws a
+       card, and a `failed` cell draws one: an input that is present and a measurement that refused
+       is the thing a reader can act on, and that is what the box used to bury.
+
+       ⚠ THE FILTER READS THE STATE, NOT THE VALUE. A row of `failed` cells has no number on any
+       channel and still draws, which the old value-keyed split could not express. Nothing here
+       hardcodes which facts this node computes today. */
+      var rows = SQ_ROWS.filter(function (row) {
+        return chans.some(function (ck) {
+          return _sqDrawn(sq.channels[ck] ? sq.channels[ck][row.k] : null);
+        });
+      });
+      var droppedRows = SQ_ROWS.filter(function (row) {
+        return rows.indexOf(row) < 0;
       });
       /* A ROW GRID AGAIN, BECAUSE EVERY TILE IS NOW THE SAME HEIGHT. The first version carried prose
        inside the tile, so one fact's absence reason set the height of every tile beside it in its
@@ -522,6 +607,10 @@
         return chans
           .map(function (ck) {
             var c = sq.channels[ck] ? sq.channels[ck][row.k] : null;
+            /* ONE CHANNEL OF THIS FACT CANNOT EXIST while another measures it, so the row draws and
+               this tile does not. The grid flows, so a skipped tile leaves no hole, and every tile
+               names its own channel — which is what makes a short row readable. */
+            if (!_sqDrawn(c)) return '';
             return _sqTile(c, row, _sqChanName(ck), hoisted[ck], baBook, tileNotes);
           })
           .join('');
@@ -548,10 +637,7 @@
           : ' <b>Axis rate and Night drift are one measurement on ' +
             (dupChans.length === chans.length ? 'every channel here' : dupChans.join(', ')) +
             '</b>: the night rate is the host-axis rate, attributed to the reference the drift profile named. Their agreement corroborates nothing.';
-      var cards = measured.map(_sqFactTiles).join('');
-      var absentCard = !absent.length
-        ? ''
-        : '<div class="sq-abs">' + '<div class="sq-abs-h">Not measured on any channel of this recording</div>' + '<div class="q-grid sq-grid">' + absent.map(_sqFactTiles).join('') + '</div></div>';
+      var cards = rows.map(_sqFactTiles).join('');
       /* THE SIDECAR LEDGER IS A CENSUS LINE, NOT A TABLE (owner, 2026-11-16: "eliminate side cars
        section, nothing is used"). The 25-row scroller spent about 260 px to say one thing on this
        recording — that no sidecar applied to it — and the row that would carry a defect is the one
@@ -673,12 +759,16 @@
         ' · ' +
         chans.length +
         (chans.length === 1 ? ' channel' : ' channels') +
+        /* WHAT THE RULING DROPPED IS COUNTED IN THE HEADER, so the section never silently shrinks. The
+           count is the only thing stated here; each dropped channel keeps its reasons in its scope
+           card, and a dropped fact row is a fact no channel of this recording can hold. */
+        (dropped.length ? ' · ' + dropped.length + ' channel' + (dropped.length === 1 ? '' : 's') + ' hold no card' : '') +
+        (droppedRows.length ? ' · ' + droppedRows.length + ' of the ' + SQ_ROWS.length + ' facts cannot exist here' : '') +
         '</span></div>' +
         (scopeCards ? '<div class="sq-scopes">' + scopeCards + '</div>' : '') +
         '<div class="q-grid sq-grid">' +
         cards +
         '</div>' +
-        absentCard +
         (tileNotes.length ? '<div class="q-note sq-notes">' + tileNotes.join('') + '</div>' : '') +
         '<div class="sq-foot">' +
         '<div class="sq-sc-h">' +
@@ -687,8 +777,10 @@
         scCensus +
         '</span></div>' +
         scBlock +
-        '<div class="q-note" style="margin-top:8px">Every value on these tiles is the byte the node export carries. A <b>—</b> is a fact no one measured, ' +
-        'and the note above names the reason against that fact and that channel; a value a sidecar changes shows itself before and after that sidecar applies. ' +
+        '<div class="q-note" style="margin-top:8px">Every value on these tiles is the byte the node export carries. A <b>—</b> is a measurement that was attempted and did not land, ' +
+        'and the note above names the reason against that fact and that channel. A fact that cannot exist on a channel draws no tile at all, and its channel\u2019s scope card counts it with the cause; ' +
+        'the export still carries every one of them, with <code>null</code>, its reason and its state, so a machine reader loses nothing the panel drops. ' +
+        'A value a sidecar changes shows itself before and after that sidecar applies. ' +
         'A sidecar that did not apply to this recording is counted above and not listed; one this node should have read and did not keeps its own line.' +
         dupNote +
         '</div></div>'
@@ -931,6 +1023,8 @@
   global.SQTable = {
     SQ_UNMEASURED: _SQ_UNMEASURED,
     sqCell: _sqCell,
+    sqDrawn: _sqDrawn,
+    SQ_CELL_STATES: _SQ_CELL_STATES,
     sqCaptureOrigin: _sqCaptureOrigin,
     sqLedgerRow: _sqLedgerRow,
     SQ_ROWS: SQ_ROWS,
