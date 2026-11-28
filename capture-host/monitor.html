@@ -1567,14 +1567,19 @@ const NIGHT_DEVICES = [
 // `view` picks the section each column shows (`?view=hat` / `?view=pat`), so the two columns open different pages.
 // A `dev` entry is a DEVICE column on this tab: it draws the device cell, so a night with no file of that device
 // reads "not recorded", never a red square. The Muse column is the first (owner, 2026-11-25: "add muse to all
-// fused and derived reports", board #8921). The derived tools keep their three-device `needs` until their pages
-// read the Muse leg; a night without a Muse file must stay exactly as it is.
+// fused and derived reports", board #8921).
+//
+// `needs` STAYS three devices, and that is deliberate (owner, 2026-11-28). The headband is an EXTRA corner,
+// never a requirement: a night without a Muse file keeps the green cell it has today and its page solves the
+// three corners it always did. What changed is that the pages now RECEIVE the file when the night has one
+// (`nightFiles`), and that `sites` makes each cell name the corners it will solve instead of a static 3.
+// A column with no `sites` key names no geometry, because its page solves none.
 const NIGHT_FUSED = [
   {name:'Integrator',   sub:'every stream, one timeline', node:'Integrator', rec:true},
-  {name:'3-corner hat', sub:'H10 · Verity · O2Ring',      node:'3 corner hat', needs:['h10','verity','ring'], stitch:'3corner'},
-  {name:'3-hat fused',  sub:'classic beside fused',       node:'PAT fused', view:'hat', needs:['h10','verity','ringppg'], stitch:'3corner_fused'},
-  {name:'PAT',          sub:'ECG → pulse arrival',        node:'PAT', needs:['h10','verity'], stitch:'pat_h10_verity'},
-  {name:'PAT fused',    sub:'classic beside fused',       node:'PAT fused', view:'pat', needs:['h10','verity','ringppg'], stitch:'pat_fused'},
+  {name:'Corner hat',   sub:'3 corners · 4 with the headband', node:'3 corner hat', needs:['h10','verity','ring'], sites:'corners', stitch:'3corner'},
+  {name:'Hat fused',    sub:'classic beside fused',       node:'PAT fused', view:'hat', needs:['h10','verity','ringppg'], sites:'corners', stitch:'3corner_fused'},
+  {name:'PAT',          sub:'ECG → pulse arrival',        node:'PAT', needs:['h10','verity'], sites:'sites', stitch:'pat_h10_verity'},
+  {name:'PAT fused',    sub:'classic beside fused',       node:'PAT fused', view:'pat', needs:['h10','verity','ringppg'], sites:'sites', stitch:'pat_fused'},
   {name:'Muse',         sub:'EEG · forehead PPG',         node:'EEGDex', dev:'muse'},
 ];
 const nFusDev = f => NIGHT_DEVICES.find(d=>d.k===f.dev);
@@ -1676,7 +1681,20 @@ function nFusCell(n, f){
     const sub = v && v.bytes ? `${(v.files||[]).length} files · ${nMB(v.bytes)}` : 'no inputs this night';
     return `<td><div class="ncell off" title="${esc(f.off || 'no inputs this night')}"><span class="top"><i class="ng ${v?'rec':'none'}">${v?'●':'–'}</i>${v?'inputs on disk':'—'}</span><span class="sub">${esc(sub)}</span><span class="nbar"><i class="rec" style="width:${v?100:0}%"></i></span></div></td>`;
   }
-  if(v===true) return `<td><button type="button" class="ncell" data-night="${esc(nRowKey(n))}" data-node="${esc(f.node)}" data-view="${esc(f.view||'')}" title="open ${esc(f.name)} with this night's inputs loaded and run"><span class="top"><i class="ng ok">✓</i>open</span><span class="sub">inputs on disk</span><span class="nbar"><i class="ok" style="width:100%"></i></span></button></td>`;
+  /* THE CELL NAMES THE CORNERS IT WILL SOLVE, from `nFusSiteList` over the arm's own file set. A
+     static `3` here is what the owner read on a four-corner night, and a count that names the night
+     cannot say three about a night that hands over four. `f.sites` is the noun the page uses for its
+     own geometry: the hat solves CORNERS, PAT solves SITES. A column with no `f.sites` keeps the
+     plain wording, because a count would then name a geometry its page does not solve. */
+  if(v===true){
+    const sl = f.sites ? nFusSiteList(n, f) : null;
+    const noun = sl ? (sl.length===1 ? f.sites.replace(/s$/,'') : f.sites) : '';
+    const sub = sl ? `${sl.length} ${noun} · inputs on disk` : 'inputs on disk';
+    const ttl = sl
+      ? `open ${f.name} on this night's ${sl.length} ${noun} (${sl.map(x=>x.name).join(' · ')}) with its inputs loaded and run`
+      : `open ${f.name} with this night's inputs loaded and run`;
+    return `<td><button type="button" class="ncell" data-night="${esc(nRowKey(n))}" data-node="${esc(f.node)}" data-view="${esc(f.view||'')}" title="${esc(ttl)}"><span class="top"><i class="ng ok">✓</i>open</span><span class="sub">${esc(sub)}</span><span class="nbar"><i class="ok" style="width:100%"></i></span></button></td>`;
+  }
   const miss = (f.needs||[]).filter(k=>!nHas(n,k)).map(k=>k==='ringppg'?'O2Ring PPG':NIGHT_DEVICES.find(d=>d.k===k).name);
   return `<td><div class="ncell none off" title="an input this tool needs is missing this night"><span class="top"><i class="ng none">–</i>—</span><span class="sub">${esc(miss.length?'no '+miss.join(', '):'input missing')}</span><span class="nbar"></span></div></td>`;
 }
@@ -1892,20 +1910,66 @@ function nightShape(v){
   if(typeof v !== 'object') return 'a '+typeof v+' ('+String(v)+')';
   return 'an object with keys ['+Object.keys(v).join(', ')+']';
 }
+/* ── THE OPTICAL WAVEFORMS A PAT PAGE READS ─────────────────────────────────────────────────────
+   Two devices write the site's waveform as `_PPG.txt`. The headband writes none: the Muse S Athena
+   records device frames, and `pat-feasibility.js` decodes its optical channels out of
+   `Muse_*_RAW.txt`. So this names the three FILES the page reads, and a device that writes its
+   optics in some third shape needs its own alternative here rather than a looser pattern. */
+const PAT_OPTICAL = /(?:(?:VeritySense|O2Ring).*_PPG\.txt|Muse_.*_RAW\.txt)$/;
+/* The non-stream files a click hands over beside the waveforms: the packet-arrival sidecars
+   (`nights_index.ARRIVAL`) and the validity sidecars (`nights_index.SIDECAR`). A site is named by its
+   STREAM, never by one of these — the ring leaves a `…_SPO2RUNS.csv` on a night whose raw pleth never
+   recorded, so counting sidecars would name a corner the page cannot solve. */
+const NIGHT_AUX = /(?:RUNS|SEAMS)\.(?:txt|csv)$|_PMDARRIVAL\.csv$/;
+/* ── THE SITES A DERIVED PAGE WILL SOLVE THIS NIGHT ─────────────────────────────────────────────
+   Read from the file set the click ACTUALLY hands over, so a cell cannot name a corner its page will
+   never receive, and the count cannot drift from the arm that feeds it. This is why the owner saw no
+   fourth corner: the column said three for every night, and said it from a static label rather than
+   from the night. */
+const NIGHT_SITES = [
+  {k:'chest',    name:'chest',    re:/Polar_H10_/},
+  {k:'ankle',    name:'ankle',    re:/Polar_VeritySense_/},
+  {k:'finger',   name:'finger',   re:/Wellue_O2Ring/},
+  {k:'forehead', name:'forehead', re:/Muse_/i},
+];
+function nFusSiteList(n, f){
+  const got = nightFiles(n, f.node).files.filter(x => typeof x === 'string' && !NIGHT_AUX.test(x));
+  return NIGHT_SITES.filter(s => got.some(x => s.re.test(x)));
+}
+
 function nightFiles(n, node, rec, dev){
   const ARR = n2 => (rec ? (Array.isArray(rec.arrival) ? rec.arrival : []) : (Array.isArray(n2 && n2.arrival) ? n2.arrival : []));
-  if(node==='3 corner hat') return { files: [...nodeFileList(n,'ECGDex',rec), ...nodeFileList(n,'PPGDex',rec).filter(f=>!/Muse_/.test(f)), ...nodeFileList(n,'OxyDex',rec)], reason: null };
-  if(node==='PAT') return { files: [...nodeFileList(n,'ECGDex',rec).filter(f=>f.endsWith('_ECG.txt')), ...nodeFileList(n,'PPGDex',rec).filter(f=>/(VeritySense|O2Ring).*_PPG\.txt$/.test(f)),
+  /* ── THE VALIDITY SIDECARS, the same shape as `ARR` above (nights_index.SIDECAR) ──────────────
+     Every derived page below solves a corner from a stream, and a stream's RUNS / SEAMS sidecar is
+     where that stream states which spans are real (CLAUDE.md §∅ — validity travels out of band).
+     `pat-feasibility.js` and `sensor-trio-night.js` each classify a `…RAWRUNS.txt` and a
+     `…RAWSEAMS.txt` by role, and both derive `<base>RUNS.txt` from a chosen file: a name they
+     resolve against the set they were HANDED, so a sidecar the monitor keeps back is a sidecar the
+     page reports as absent. An unknown sidecar classifies to null on both pages and is ignored. */
+  const SIDE = n2 => (rec ? (Array.isArray(rec.sidecars) ? rec.sidecars : []) : (Array.isArray(n2 && n2.sidecars) ? n2.sidecars : []));
+  /* ── THE FOURTH CORNER (owner, 2026-11-28: "I don't see 4 corner hat surfaced") ───────────────
+     This arm used to strip the headband with `.filter(f=>!/Muse_/.test(f))`. Both pages have solved
+     four corners since #5867: `sensor-trio-night.js:150` classifies a `Muse_*_RAW.txt` as the
+     forehead corner, and its four-corner panel reads `no-muse-file` when the file never arrives —
+     which is what every night read, because this one filter decided it. The index has listed the
+     file under PPGDex since then (`nights_index.NODES`), so nothing but this line held it back.
+     A night with no Muse file hands over exactly what it did before, and the page solves three. */
+  if(node==='3 corner hat') return { files: [...nodeFileList(n,'ECGDex',rec), ...nodeFileList(n,'PPGDex',rec), ...nodeFileList(n,'OxyDex',rec), ...SIDE(n)], reason: null };
+  /* THE FOREHEAD SITE. `pat-feasibility.js:105` reads a `Muse_*_RAW.txt` as the forehead site and
+     decodes its optical channels out of the device frames (`MuseFrame.OpticsPpg`), because the
+     headband writes no `_PPG.txt` at all. So the waveform filter names the frame file beside the two
+     `_PPG.txt` streams rather than excluding it for the suffix it cannot have. */
+  if(node==='PAT') return { files: [...nodeFileList(n,'ECGDex',rec).filter(f=>f.endsWith('_ECG.txt')), ...nodeFileList(n,'PPGDex',rec).filter(f=>PAT_OPTICAL.test(f)),
     ...nodeFileList(n,'MotionDex',rec).filter(f=>/Polar_(H10|VeritySense).*_ACC\.txt$/.test(f)),
-    ...ARR(n)], reason: null };
+    ...ARR(n), ...SIDE(n)], reason: null };
   /* 'PAT fused' gets the SAME optional inputs as 'PAT' — the two devices' ACC and packet-arrival sidecars.
      It used to get only the three waveforms, so its worker could never build the arrival-floor axis and the
      page showed the RAW chest→ankle lag (499 ms on 2026-09-26) beside PAT Feasibility's corrected 342 ms for
      the same night: 156 ms of Verity-vs-H10 link buffering presented as pulse arrival time. */
   if(node==='PAT fused') return { files: [...nodeFileList(n,'ECGDex',rec).filter(f=>f.endsWith('_ECG.txt')),
-    ...nodeFileList(n,'PPGDex',rec).filter(f=>/(VeritySense|O2Ring).*_PPG\.txt$/.test(f)),
+    ...nodeFileList(n,'PPGDex',rec).filter(f=>PAT_OPTICAL.test(f)),
     ...nodeFileList(n,'MotionDex',rec).filter(f=>/Polar_(H10|VeritySense).*_ACC\.txt$/.test(f)),
-    ...ARR(n).filter(f => typeof f === 'string')], reason: null };
+    ...ARR(n).filter(f => typeof f === 'string'), ...SIDE(n).filter(f => typeof f === 'string')], reason: null };
   const v = n && n[node];
   if(Array.isArray(v && v.files)){
     /* A LIST THAT HOLDS SOMETHING THAT IS NOT A PATH IS A WRONG SHAPE, NOT AN EMPTY NIGHT. Filtering
