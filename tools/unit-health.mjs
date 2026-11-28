@@ -32,6 +32,11 @@
  *              service exits, so a running timer (`SubState=running`) holds `next: null` for the whole
  *              run. On 2026-11-10 that read `tepna-unit-health.timer` as stopped on each of its own
  *              runs, and the walker and board timers whenever a run overlapped the sample (board #5401).
+ *              Nor when the run ENDED between the two reads: `list-timers` comes first and each timer's
+ *              `show` later, so a service that runs under 1 s can be mid-run for the first read (no
+ *              next) and back at `waiting` for the second. `show` therefore also reads the next elapse,
+ *              and a timer it finds armed is not stopped. On 2026-11-28 that race read
+ *              `agent-board-tick.timer` as stopped while it fired every 5 min (board #9641, #9642).
  *   overdue  — the timer's last trigger is older than 2× its own interval + 5 min. The interval is
  *              `next − last`, read from systemd, so a calendar timer needs no parsing here.
  *              (disk-watch on 2026-10-31: `OnUnitActiveSec` with no next elapse since 10-18.)
@@ -78,14 +83,15 @@ const BOARD_THREAD = '7';
 
 /** One timer row (systemctl list-timers --output=json) plus its states → zero or one finding. Pure.
  *  `t` = { unit, activates, last, next } in µs (0 or null = absent); `s` = { serviceState, enabled,
- *  loadedSinceUs, timerSub }; `timerSub` is the timer's own SubState; `now` in µs. */
+ *  loadedSinceUs, timerSub, nextArmed }; `timerSub` is the timer's own SubState and `nextArmed` whether
+ *  its `show` (read after `list-timers`) found a next elapse (null = not read); `now` in µs. */
 export function judgeTimer(t, s, now) {
   const svc = t.activates || t.unit.replace(/\.timer$/, '.service');
   if (s.serviceState === 'failed') return { unit: svc, kind: 'failed', detail: `${svc} is in the failed state` };
   if (!s.enabled) return null;
   const last = Number(t.last) || 0;
   const next = Number(t.next) || 0;
-  if (!next && s.timerSub === 'running') return null;
+  if (!next && (s.timerSub === 'running' || s.nextArmed === true)) return null;
   if (!next) return { unit: t.unit, kind: 'stopped', detail: `${t.unit} is enabled and has no next elapse` };
   if (!last) {
     if (s.loadedSinceUs && now - s.loadedSinceUs > NEVER_GRACE_US) return { unit: t.unit, kind: 'never', detail: `${t.unit} has never fired` };
@@ -232,6 +238,13 @@ export function selftest() {
   ok(judgeTimer(t(now - H / 2, now + H / 2), { ...on, serviceState: 'failed' }, now)?.unit === 'x.service', 'a failed finding names the service, not the timer');
   ok(judgeTimer(t(now - 11 * 24 * H, 0), on, now)?.kind === 'stopped', 'an enabled timer with no next elapse is stopped (corpus-tier)');
   ok(judgeTimer(t(now - 60e6, null), { ...on, timerSub: 'running' }, now) === null, 'a timer whose service runs holds no next elapse and is not stopped (#5401)');
+  ok(judgeTimer(t(now - 60e6, null), { ...on, timerSub: 'waiting', nextArmed: true }, now) === null, 'a run that ended between list-timers and show leaves the timer armed, not stopped (#9641)');
+  ok(judgeTimer(t(now - 11 * 24 * H, null), { ...on, timerSub: 'waiting', nextArmed: false }, now)?.kind === 'stopped', 'a waiting timer that show also finds unarmed is stopped');
+  ok(judgeTimer(t(now - 11 * 24 * H, null), { ...on, timerSub: 'waiting', nextArmed: null }, now)?.kind === 'stopped', 'an unread show is no evidence of an armed timer');
+  ok(nextArmedOf({ NextElapseUSecRealtime: '', NextElapseUSecMonotonic: '5d 56.246959s' }) === true, 'a monotonic timespan is armed');
+  ok(nextArmedOf({ NextElapseUSecRealtime: '@1795907740', NextElapseUSecMonotonic: 'infinity' }) === true, 'a realtime stamp is armed');
+  ok(nextArmedOf({ NextElapseUSecRealtime: '', NextElapseUSecMonotonic: 'infinity' }) === false, 'an infinite monotonic and no realtime is unarmed');
+  ok(nextArmedOf({}) === null, 'absent properties are unread, not unarmed');
   ok(judgeTimer(t(now - 11 * 24 * H, null), { ...on, timerSub: 'dead' }, now)?.kind === 'stopped', 'a dead timer with no next elapse is stopped (qwen-idle)');
   ok(judgeTimer(t(now - 11 * 24 * H, null), { ...on, timerSub: 'elapsed' }, now)?.kind === 'stopped', 'an elapsed one-shot timer with no next elapse is stopped');
   ok(judgeTimer(t(now - 11 * 24 * H, 0), { ...on, enabled: false }, now) === null, 'a disabled timer is not a finding');
@@ -377,6 +390,9 @@ function sysctl(args) {
   return r.stdout;
 }
 
+/* One `show` per timer reads its state and its next elapse together, after `list-timers` (#9641). */
+const SHOW_PROPS = ['UnitFileState', 'InactiveExitTimestampMonotonic', 'ActiveEnterTimestamp', 'SubState', 'NextElapseUSecRealtime', 'NextElapseUSecMonotonic'];
+
 /** Read systemd; null when there is no user manager to read (CI, a container, a fresh clone). */
 function readSystem() {
   const timersRaw = sysctl(['list-timers', '--all', '--output=json']);
@@ -398,7 +414,7 @@ function readSystem() {
   for (const t of timers) {
     if (!t.unit) continue;
     const svc = t.activates || t.unit.replace(/\.timer$/, '.service');
-    const show = sysctl(['show', t.unit, '-p', 'UnitFileState', '-p', 'InactiveExitTimestampMonotonic', '-p', 'ActiveEnterTimestamp', '-p', 'SubState', '--timestamp=unix']) ?? '';
+    const show = sysctl(['show', t.unit, '-p', SHOW_PROPS.join(','), '--timestamp=unix']) ?? '';
     const prop = Object.fromEntries(
       show
         .split('\n')
@@ -412,11 +428,23 @@ function readSystem() {
         serviceState: failedUnits.includes(svc) ? 'failed' : 'ok',
         enabled: prop.UnitFileState === 'enabled' || prop.UnitFileState === 'static',
         loadedSinceUs: since ? Number(since[1]) * 1e6 : 0,
-        timerSub: prop.SubState || null
+        timerSub: prop.SubState || null,
+        nextArmed: nextArmedOf(prop)
       }
     });
   }
   return { rows, failedUnits, transient: failedUnits.filter(isTransient).length };
+}
+
+/** Whether a timer's `systemctl show` properties hold a next elapse. Pure. Realtime reads `@<s>` under
+ *  `--timestamp=unix` or is empty; monotonic is a timespan, `infinity` or empty. Neither property
+ *  present = not read (null), never a pass and never a finding. */
+export function nextArmedOf(prop) {
+  const rt = prop.NextElapseUSecRealtime;
+  const mono = prop.NextElapseUSecMonotonic;
+  if (rt === undefined && mono === undefined) return null;
+  if (/^@\d+/.test(rt || '')) return true;
+  return !!mono && mono !== 'infinity' && mono !== '0';
 }
 
 function statePath() {
