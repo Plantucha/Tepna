@@ -12616,6 +12616,33 @@ async def charger_pull_poller(cfg: dict, root: str):
                 )  # autopull_poller is the backstop, no spam
 
 
+def _cpap_harvest_complete(result, cfg, root, dest):
+    """The harvest's `on_complete` consumer: the inventory report, then the clock companions.
+
+    Two independent reporters. The companion write cannot stop the report: the report runs first and
+    `_cpap_clock_companions` never raises."""
+    payload = _cpap_inventory_report(result, cfg, root, dest)
+    _cpap_clock_companions(root, dest)
+    return payload
+
+
+def _cpap_clock_companions(root, dest):
+    """Write each closed night's CPAP clock companion beside its card EDFs (board #9602). All I/O and
+    roots; every decision is in `cpap_clock_companion`. Never raises into the harvest."""
+    import cpap_clock_companion
+
+    try:
+        n = cpap_clock_companion.write_companions(
+            dest, os.path.join(root, "AS11CLOCK.csv"), os.path.join(root, "captures")
+        )
+    except Exception:  # noqa: BLE001 — a reporter must not be able to change a harvest's outcome
+        log.exception("cpap clock companion write failed; the harvest itself is unaffected")
+        return None
+    if n:
+        log.info("cpap clock companion: wrote %d night(s)", n)
+    return n
+
+
 def _cpap_inventory_report(result, cfg, root, dest):
     """Reconcile the harvest against the card's inventory. All I/O and roots; no decisions.
 
@@ -12732,7 +12759,7 @@ async def cpap_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None" =
             # the same silence the stream watchdog above exists to break, one layer out.
             # The callee never raises (`on_harvest_complete` swallows its own errors) and
             # `_fire` guards regardless: a reporter must not change a harvest's outcome.
-            on_complete=lambda res: _cpap_inventory_report(res, cfg, root, dest),
+            on_complete=lambda res: _cpap_harvest_complete(res, cfg, root, dest),
         )
     finally:
         # Whatever ends this task — shutdown, cancellation, an escaping error — the card is released.

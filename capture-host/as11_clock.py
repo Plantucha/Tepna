@@ -255,6 +255,26 @@ ENVELOPE_METHOD = "GetDateTime"
 ENVELOPE_WINDOW_S = 12 * 3600.0
 
 
+def anchor_rows(text) -> list[tuple[float, float]]:
+    """`AS11CLOCK.csv` text → its `(host_epoch_s, device_epoch_s)` anchors, in file order. PURE.
+
+    Skips the header row, a torn line, a failed device read (a blank device field) and every
+    non-finite value. `offset_for_envelope` and `cpap_clock_companion` read the file through this one
+    parser, so the two cannot disagree about which rows are anchors."""
+    rows = []
+    for line in str(text or "").splitlines():
+        parts = line.split(";")
+        if len(parts) < 4:
+            continue
+        try:
+            host_s, dev_s = float(parts[1]), float(parts[3])
+        except ValueError:
+            continue  # the header row, a torn line, or a failed device read (blank)
+        if math.isfinite(host_s) and math.isfinite(dev_s):
+            rows.append((host_s, dev_s))
+    return rows
+
+
 def offset_for_envelope(text, *, analyze_fn=None, window_s=ENVELOPE_WINDOW_S):
     """`{offset_sec, measured_at_ms, reference, method, anchors, span_s, window_s}` or None. PURE.
 
@@ -269,17 +289,7 @@ def offset_for_envelope(text, *, analyze_fn=None, window_s=ENVELOPE_WINDOW_S):
     The median is taken over the anchors within `window_s` of that newest anchor, NOT over the whole
     file — see `ENVELOPE_WINDOW_S` for the measurement that forced it. `anchors`, `span_s` and
     `window_s` publish the population the value rests on."""
-    rows = []
-    for line in str(text or "").splitlines():
-        parts = line.split(";")
-        if len(parts) < 4:
-            continue
-        try:
-            host_s, dev_s = float(parts[1]), float(parts[3])
-        except ValueError:
-            continue  # the header row, a torn line, or a failed device read (blank)
-        if math.isfinite(host_s) and math.isfinite(dev_s):
-            rows.append((host_s, dev_s))
+    rows = anchor_rows(text)
     if len(rows) < 2:
         return None  # `analyze` refuses below two anchors; so do we, for its reason
     last_host_s = max(h for h, _ in rows)
