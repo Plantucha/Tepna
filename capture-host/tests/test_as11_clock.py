@@ -37,6 +37,25 @@ def test_parse_rejects_bad_month_day():
     assert C.parse_device_epoch_s("2026-08-32T00:00:00Z") is None
 
 
+def test_parse_refuses_a_day_the_month_does_not_have():
+    """A day inside 1..31 that the MONTH does not have used to roll onto a wrong instant.
+
+    `calendar.timegm` does no calendar check, and the old guard tested the day against 31 without
+    consulting the month, so each line below answered a confident wrong epoch (Shrike #9538, verified
+    by Heron 2026-11-28). The producer is the AS11 `GetDateTime` string, so a device clock fault is
+    what reaches here, and a bad anchor then enters the offset median.
+    """
+    assert C.parse_device_epoch_s("2026-02-31T00:00:00") is None, "timegm answered 2026-03-03"
+    assert C.parse_device_epoch_s("2026-04-31T12:00:00") is None, "timegm answered 2026-05-01"
+    assert C.parse_device_epoch_s("2026-02-29T00:00:00") is None, "2026 has no leap day"
+
+
+def test_parse_accepts_a_real_leap_day():
+    """The control for the guard above: it refuses the calendar, not February."""
+    assert C.parse_device_epoch_s("2028-02-29T00:00:00") == 1835395200.0
+    assert C.parse_device_epoch_s("2026-02-28T23:59:59") is not None
+
+
 def test_parse_rejects_bad_time():
     assert C.parse_device_epoch_s("2026-08-24T24:00:00Z") is None
     assert C.parse_device_epoch_s("2026-08-24T00:60:00Z") is None
