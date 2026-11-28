@@ -373,6 +373,23 @@
   function _t0(e) {
     return e && e.recording && isFinite(e.recording.startEpochMs) ? e.recording.startEpochMs : null;
   }
+  /* §∅ A SESSION WITH NO STAMP IS NOT AT THE EPOCH. `_t0` answers null for a session whose envelope
+     carries no readable `startEpochMs`, and the legacy fallback's comparator mapped that null to 0 for
+     the ORDER, so an undated session sorted ahead of every dated one, took index 0 of the series and
+     became the `pts[0].t` anchor the per-day slope is measured from. The rule `_t0` states above is
+     the rule here too: an absent stamp sorts AFTER every dated one and keeps its arrival order, and a
+     measured stamp of 0 is still a stamp. Takes two STAMPS rather than two items so it stays pure and
+     `tests/dex-tests.js` can cut it out of this source and run it — the arm that holds it runs only
+     when `CrossNightEnvelope` is ABSENT, so it cannot borrow a comparator from that module. Same
+     three-state answer as `_byStamp` in pulsedex-cross.js and the null branch in hrvdex-cross.js. */
+  function _byStamp(ta, tb) {
+    const fa = typeof ta === 'number' && isFinite(ta),
+      fb = typeof tb === 'number' && isFinite(tb);
+    if (fa && fb) return ta - tb;
+    if (fa) return -1;
+    if (fb) return 1;
+    return 0;
+  }
 
   /* Each metric self-describes its `evidence` tier so the Integrator Longitudinal view BADGES the
      trend cards (evBadge reads metrics{}.evidence; an ungraded metric renders unbadged — a
@@ -419,7 +436,7 @@
       });
     }
     // ── legacy fallback (pre-envelope shape) ──
-    const sorted = [...list].sort((a, b) => (_t0(a) == null ? 0 : _t0(a)) - (_t0(b) == null ? 0 : _t0(b)));
+    const sorted = [...list].sort((a, b) => _byStamp(_t0(a), _t0(b)));
     const out = { doc: 'session-to-session robust stats — same crossNight() engine as ECGDex/OxyDex', metrics: {} };
     for (const m of METRICS) {
       const ser = sorted.map((e, i) => ({ x: i, t: _t0(e), v: m.get(e), w: 1 }));

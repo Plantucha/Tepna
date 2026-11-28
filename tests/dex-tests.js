@@ -13631,6 +13631,69 @@
       T.eq('control: an all-clean record has no unassessed beats and rates over every beat', JSON.stringify({ u: rc.beatsUnassessed, a: rc.beatsAssessed }), JSON.stringify({ u: 0, a: allBeats }));
       T.ok('control: …and it still finds the ectopy — the refusal did not blunt the detector', rc.nPVC >= detected, 'nPVC ' + rc.nPVC);
     });
+    /* ── A WINDOW WITH NO ENERGY IS NO QRS, NOT A WIDTH THE SIZE OF THE SEARCH WINDOW. `classifyBeats`
+       takes `thr` as a fraction of the window's OWN peak, so a flat window makes the threshold 0 and
+       `|bp[j]| >= 0` true for every sample, zeros included: the walk reaches both edges of the ±90 ms
+       search window and the "width" is that window — 184.6 ms at 130 Hz, which sits INSIDE the
+       30-200 ms plausibility filter, so it published as a measured median. Every beat of such a record
+       reads the same number: the width is the window, not a measurement. */
+    group('ECGDex QRS width ∅ — a window with no energy measures NO width, not the search span (§∅)', 'ecgdex-morph · absence · qrs-width · zero-energy', function (T) {
+      var M = env.ECGMorph || (env.ECGDex && env.ECGDex.ECGMorph);
+      if (!M || typeof M.classifyBeats !== 'function') {
+        T.skip('ECGMorph.classifyBeats exposed', 'ECGMorph not co-loaded in this runner');
+        return;
+      }
+      /* 60 beats at 1 s, each a triangular QRS 9 samples wide: |bp| >= 0.25·peak at |j| <= 4, so a LIVE
+         beat measures 8 samples = 61.5 ms — inside 30-200. `liveFrom` leaves the earlier beats' windows
+         at exactly zero, which is what a dead lead or a padded tail looks like. Nothing else varies. */
+      var fs = 130,
+        n = 60;
+      function mk(liveFrom) {
+        var refIdx = [],
+          rr = [],
+          sqi = [];
+        for (var k = 0; k < n; k++) {
+          refIdx.push(5 * fs + k * fs);
+          rr.push(1000);
+          sqi.push(0.9);
+        }
+        var len = refIdx[n - 1] + 5 * fs;
+        var int16 = new Int16Array(len),
+          bp = new Int16Array(len);
+        for (var b = 0; b < n; b++) {
+          if (liveFrom != null && b < liveFrom) continue;
+          var c = refIdx[b];
+          for (var j = -4; j <= 4; j++) {
+            var v = Math.round(1000 * (1 - Math.abs(j) / 6));
+            if (c + j >= 0 && c + j < len) {
+              int16[c + j] = v;
+              bp[c + j] = v;
+            }
+          }
+        }
+        return M.classifyBeats(int16, bp, fs, refIdx, rr, sqi);
+      }
+
+      /* THE CONTROL. A live beat must still measure its own width, or a blanket zeroing of `qrsW`
+         would pass every leg below. 8 samples at 130 Hz is 61.5 ms, published as 62. */
+      var live = mk(null);
+      T.eq('control (anti-vacuity): a window WITH energy measures its own width, not the span', JSON.stringify([live.medW, live.widthsPlausible]), '[62,60]');
+      T.eq('  ... and that width is 61.5 ms, not the 184.6 ms search span', live.qrsW[0].toFixed(1), '61.5');
+
+      /* THE DEFECT. Every sample of every window is zero — `liveFrom = n` skips every beat. */
+      var flat = mk(n);
+      T.eq('a zero-energy window measures NO width (published the full 184.6 ms span before)', flat.qrsW[0].toFixed(1), '0.0');
+      T.eq('  ... at the middle of the record too, not only at its edges', flat.qrsW[30].toFixed(1), '0.0');
+      T.eq('  ... so no width enters the plausibility band, and no median is published', JSON.stringify([flat.medW, flat.widthsPlausible]), '[null,0]');
+
+      /* PER BEAT, NOT PER RECORD. The first half is flat and the second half is live: the median must
+         rest on the 30 measured beats only, and the flat ones must not borrow it. */
+      var mixed = mk(30);
+      T.eq('a flat stretch inside a live record refuses only its own beats', JSON.stringify([mixed.medW, mixed.widthsPlausible]), '[62,30]');
+      T.eq('  ... the flat beat reads 0.0, the live one after it reads 61.5', JSON.stringify([+mixed.qrsW[0].toFixed(1), +mixed.qrsW[45].toFixed(1)]), '[0,61.5]');
+      T.eq('  ... and the refusal costs no assessability while other beats carry a width', JSON.stringify([mixed.beatsAssessed, mixed.beatsUnassessed]), '[60,0]');
+    });
+
     group('ECGDex morphology — ∅ a measurement nobody took is not a number', 'ecgdex-morph · absence', function (T) {
       var M = env.ECGMorph || (env.ECGDex && env.ECGDex.ECGMorph);
       if (!M || typeof M.classifyBeats !== 'function') {
@@ -48902,6 +48965,65 @@
         );
       }
     });
+    group('MotionDex legacy cross fallback — an undated session sorts last, never as 1970 (§∅)', 'motiondex-cross-sort', function (T) {
+      /* The envelope arm sorts inside `CrossNightEnvelope`; the PRE-ENVELOPE arm is this file's own, and
+         it mapped `_t0(a) == null` to 0, so a session with no readable stamp took index 0 of the series,
+         became the `pts[0].t` anchor and the first row of the trend. `_t0`'s own comment states the rule
+         it contradicted. The comparator takes two STAMPS and is pure, so it is cut from the source and
+         run; the sort call beside it is a source pin, because that arm runs only where
+         `CrossNightEnvelope` is absent and this lane always has it. */
+      var src = env.sources && env.sources['motiondex-cross.js'];
+      T.ok('motiondex-cross.js is readable in this lane', !!src, 'motiondex-cross.js not in env.sources');
+      if (!src) return;
+      T.ok(
+        'the legacy arm sorts through the stamp comparator, not an or-zero key',
+        /\.sort\(\(a, b\) => _byStamp\(_t0\(a\), _t0\(b\)\)\)/.test(src),
+        'the fallback maps an absent stamp to 0, so an undated session leads the series'
+      );
+      var a = src.indexOf('  function _byStamp(ta, tb) {');
+      var b = a >= 0 ? src.indexOf('\n  }\n', a) : -1;
+      T.ok('the fallback comparator is sliceable out', a >= 0 && b > a, 'the slice markers moved — update this group with them');
+      var by = null;
+      if (a >= 0 && b > a) {
+        try {
+          by = new Function(src.slice(a, b + 5) + '\nreturn _byStamp;')();
+        } catch (_e) {
+          by = null;
+        }
+      }
+      T.ok('the sliced comparator evaluates on its own', typeof by === 'function', 'the comparator now depends on module state — keep it pure');
+      if (typeof by !== 'function') return;
+      T.eq('an undated session sorts AFTER a dated one', by(null, 5000), 1);
+      T.eq('…and a dated session sorts before it', by(5000, null), -1);
+      T.eq('two undated sessions keep their arrival order', by(null, undefined), 0);
+      T.eq('a non-finite stamp is no stamp', by(NaN, 5000), 1);
+      T.eq('a measured stamp of 0 is a stamp and sorts first (control)', by(0, null), -1);
+      T.eq('two dated sessions keep plain ascending order (control)', by(2000, 5000), -3000);
+      var c = src.indexOf('  function _t0(e) {');
+      var d = c >= 0 ? src.indexOf('\n  }\n', c) : -1;
+      var t0 = null;
+      if (c >= 0 && d > c) {
+        try {
+          t0 = new Function(src.slice(c, d + 5) + '\nreturn _t0;')();
+        } catch (_e2) {
+          t0 = null;
+        }
+      }
+      T.ok('the item stamp reader slices out too', typeof t0 === 'function', 'keep _t0 pure so the fallback order is gateable');
+      if (typeof t0 === 'function') {
+        var recs = [{ id: 'u1', recording: {} }, { id: 'd5', recording: { startEpochMs: 5000 } }, { id: 'u2' }, { id: 'd2', recording: { startEpochMs: 2000 } }];
+        var order = recs
+          .slice()
+          .sort(function (x, y) {
+            return by(t0(x), t0(y));
+          })
+          .map(function (r) {
+            return r.id;
+          })
+          .join(',');
+        T.eq('the series the fallback builds leads with the oldest DATED session', order, 'd2,d5,u1,u2');
+      }
+    });
     group('ECGDex stampless events — null clock + determinism (Clock §2.6)', 'ecgdex-dsp', function (T) {
       var D = env.ECGDSP;
       if (!(D && typeof D.analyze === 'function' && typeof D.genSynthetic === 'function')) {
@@ -51906,6 +52028,90 @@
       var col0Sum = M.compute({ acc: col0Text });
       T.eq('the counter at index 0 therefore sets the published duration', col0Sum && col0Sum.durSec, 4);
       T.eq('…with every row on the stream count', col0Sum && col0Sum.streams && col0Sum.streams.acc, 5);
+    });
+
+    /* ════ MotionDex §7, the FIFTH outcome — a REFUSED axis ═══════════════════════════════════
+       The group above pins corrected, inert, blind and seamed, and it never pins the case where
+       `DexClock.hostAxis` refuses a stream that DID carry host stamps. There the node assigned its
+       provenance token BEFORE it read `ok`, and both of the spine's bare refusals leave
+       `independent` and `deviceDrawn` undefined, so the token fell to its last branch and published
+       `device+host` — the tier that says a real host clock disciplined the axis — beside its own
+       `applied: false`. The token reaches two surfaces, `recording.hostAxis.timingSource` and the
+       shared `recording.timing.timingSource`, and `integrator-dsp.js` reads the second one. */
+    group('MotionDex §7 — a REFUSED host axis names the one clock it rode, never two (§∅)', 'motiondex-dsp · clock · host-axis · absence · motiondex-refused-axis-token', function (T) {
+      var M = env.MOTIONDSP || (env.MotionDex && env.MotionDex._bare);
+      var X = env.MotionDex;
+      if (!M || !X || typeof X.parseSensorXYZ !== 'function' || typeof X.buildNodeExport !== 'function') {
+        T.skip('MotionDex.parseSensorXYZ + buildNodeExport available', 'MotionDex not co-loaded in this runner');
+        return;
+      }
+      var STEP_NS = 38461538; // 26 Hz — the Polar ACC rate
+      var NS0 = 1000000000000; // small on purpose; see the §7 group above
+      var T0 = Date.UTC(2026, 7, 2, 22, 0, 0);
+      function pad(v, w) {
+        v = String(v);
+        while (v.length < w) v = '0' + v;
+        return v;
+      }
+      function iso(ms) {
+        var d = new Date(ms);
+        return (
+          d.getUTCFullYear() +
+          '-' +
+          pad(d.getUTCMonth() + 1, 2) +
+          '-' +
+          pad(d.getUTCDate(), 2) +
+          'T' +
+          pad(d.getUTCHours(), 2) +
+          ':' +
+          pad(d.getUTCMinutes(), 2) +
+          ':' +
+          pad(d.getUTCSeconds(), 2) +
+          '.' +
+          pad(d.getUTCMilliseconds(), 3)
+        );
+      }
+      /* `jitNs` scatters the device deltas so the counter is not DRAWN; `flat` holds the counter at
+         one value, which is the zero-span refusal. Three thousand rows is 30 anchors, past the
+         spine's ≥3 floor, so a refusal here is the rate's and not the count's. */
+      function accText(o) {
+        o = o || {};
+        var n = o.n || 3000;
+        var out = ['Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]'];
+        for (var i = 0; i < n; i++) {
+          var jit = o.jitNs ? ((i * 2654435761) % 1000) * (o.jitNs / 1000) : 0;
+          var devNs = o.flat ? NS0 : NS0 + i * STEP_NS + jit;
+          var hostMs = T0 + Math.round(((i * STEP_NS) / 1e6) * (1 + (o.ppm || 0) / 1e6));
+          out.push(iso(hostMs) + ';' + String(devNs) + ';257;12;964');
+        }
+        return out.join('\n');
+      }
+
+      // ── 1 · CONTROL — a measured axis still earns the top tier, so the fix narrows nothing ────
+      var drift = X.parseSensorXYZ(accText({ ppm: 2000, jitNs: 400000 }));
+      T.eq('control: a measured axis holds', drift._hostAxis.ok, true);
+      T.eq('control: …and a real second clock STILL publishes the two-clock tier', drift._hostAxis.timingSource, 'device+host');
+
+      // ── 2 · under three anchors the spine refuses, and the node names the DEVICE clock ───────
+      var few = X.parseSensorXYZ(accText({ n: 150 }));
+      var fewAx = few._hostAxis;
+      T.eq('§∅ a stream under three anchors refuses', fewAx.ok, false);
+      T.ok('…with the spine\u2019s own reason, not a borrowed one', /need ≥3 host anchors, got 2/.test(String(fewAx.reason)), String(fewAx.reason));
+      T.eq('control: …and nothing rode it', fewAx.applied, false);
+      T.eq('§∅ the refusal names the device clock, the only one the rows ride', fewAx.timingSource, 'device');
+      var fewEx = X.buildNodeExport(M.compute({ acc: accText({ n: 150 }) }));
+      T.eq('the node block forwards that one token', fewEx.recording.hostAxis.timingSource, 'device');
+      T.eq('…and the SHARED block the Integrator reads agrees, rather than inheriting a false tier', fewEx.recording.timing.timingSource, 'device');
+
+      // ── 3 · a device column with no span refuses, and it names NO timebase ────────────────────
+      var flat = X.parseSensorXYZ(accText({ flat: true }));
+      var flatAx = flat._hostAxis;
+      T.eq('§∅ a zero-span device column refuses', flatAx.ok, false);
+      T.ok('…naming the span it refused on', /zero span/.test(String(flatAx.reason)), String(flatAx.reason));
+      T.eq('control: …and the refusal carries the measured span', flatAx.spanMs, 0);
+      T.eq('§∅ a column that never ticks states NO timebase, not the device and not two clocks', flatAx.timingSource, 'none');
+      var flatEx = X.buildNodeExport(M.compute({ acc: accText({ flat: true }) }));
+      T.eq('…and the shared block says the same thing the node does', flatEx.recording.timing.timingSource, 'none');
     });
 
     group('MotionDex ACC unit — ∅ an UNDETERMINED unit is not milli-g', 'motiondex-dsp · absence', function (T) {
@@ -87897,6 +88103,125 @@
         T.approx('cpapdex · _sd = sample SD with Bessel ÷(n−1): √(32/7) (÷n would give exactly 2)', DS._kernel._sd([2, 4, 4, 4, 5, 5, 7, 9]), Math.sqrt(32 / 7), 1e-9);
         T.approx('cpapdex · _cov (CV%) inherits the ÷(n−1) SD: 100·√(32/7)/5', DS._kernel._cov([2, 4, 4, 4, 5, 5, 7, 9]), (100 * Math.sqrt(32 / 7)) / 5, 1e-9);
       } else T.ok('cpapdex · _kernel._sd exposed for the Bessel known-answer', false, 'DS._kernel._sd missing');
+    });
+
+    /* ════ ecgdex-morph · the P-onset walk has no "not found" state ════
+       `delineate` walks LEFT from the P peak for a sample within a quarter of the P amplitude.
+       When no sample in the P search window qualifies, the walk's last assignment is the
+       window's LEFT EDGE (`ps + 1`), and PR is then the distance from that edge to the QRS
+       onset — about 231 ms at 130 Hz — published under the amplitude-only `pPresent` gate,
+       which tests the P wave's HEIGHT and not whether its onset was delineated. Its two
+       siblings in the same function already refuse on exactly this shape: `qrsSaturated`
+       withholds the QRS width when the return-to-baseline walk reaches the boundary, and
+       `qtSaturated` withholds QT when the tangent clamps to the edge. Both travel on the
+       block, so a reader can see the refusal. PR had neither, and its value is one of the
+       four interval numbers a reader treats as a physiological measurement.
+       The beats below are derived geometry at 130 Hz (R at sample 42), not a recording: the
+       control carries a real P hump that returns to baseline, the case carries a pre-QRS
+       stretch that never comes back within 25 % of the P amplitude. */
+    group('ecgdex-morph — ∅ a PR whose P onset never reached baseline is not published as measured', 'ecgdex-morph · absence', function (T) {
+      var M = env.ECGMorph || (env.ECGDex && env.ECGDex.ECGMorph);
+      if (!M || typeof M.delineate !== 'function') {
+        T.skip('ECGMorph.delineate exposed for the PR-onset gate', 'ECGMorph not co-loaded in this runner');
+        return;
+      }
+      var FS = 130,
+        PRE = Math.round(0.32 * FS),
+        POST = Math.round(0.46 * FS),
+        L = PRE + POST + 1,
+        PS = Math.max(1, PRE - Math.round(0.28 * FS)); // left edge of the P search window
+      /* One builder, one variable. The P window is [PS, PRE-9] and the QRS skirt starts at
+         PRE-5, so the two never overlap: the only difference between the legs is the P stretch. */
+      var beatWith = function (fillP) {
+        var b = new Array(L).fill(0),
+          p = PRE;
+        if (fillP) fillP(b, PS, p);
+        b[p - 5] = -100;
+        b[p - 4] = -250;
+        b[p - 3] = -300;
+        b[p - 2] = -150;
+        b[p - 1] = 300;
+        b[p] = 900;
+        b[p + 1] = 400;
+        b[p + 2] = -200;
+        b[p + 3] = -350;
+        b[p + 4] = -250;
+        b[p + 5] = -100;
+        for (var i = 60; i < 86; i++) b[i] = 220 * Math.sin(Math.PI * ((i - 60) / 26)); // T wave, inside the window
+        return { beat: b, pre: PRE, post: POST, L: L, fs: FS, nUsed: 50, medRR: 900, valid: true };
+      };
+      /* A real P: rises to 190 µV and returns to baseline at sample 20, so the walk BREAKS. */
+      var hump = function (b) {
+        b[21] = 90;
+        b[22] = 190;
+        b[23] = 120;
+        b[24] = 40;
+      };
+      /* The case: a stretch that never comes within 25 % of its own peak anywhere left of Ppk,
+         which is what a drifting or noisy pre-QRS segment does. Samples 7..33 run 60 → 190. */
+      var ramp = function (b, ps, p) {
+        for (var i = ps + 1; i <= p - 9; i++) b[i] = 60 + (i - (ps + 1)) * 5;
+      };
+      var dCase = M.delineate(beatWith(ramp)),
+        dHump = M.delineate(beatWith(hump)),
+        dNone = M.delineate(beatWith(null));
+
+      /* The case must be a LIVE beat, or the PR legs below would pass for the wrong reason:
+         an invalid block withholds every interval already. */
+      T.ok(
+        '…the case beat delineates its QRS, so the PR path is reached at all',
+        dCase.valid === true && dCase.qrsSaturated === false && dCase.qrsDur != null,
+        'valid=' + dCase.valid + ' qrsSat=' + dCase.qrsSaturated + ' qrsDur=' + dCase.qrsDur
+      );
+      T.ok('…and its P is tall enough for the amplitude gate the old code relied on', dCase.pPresent === true, 'pPresent=' + dCase.pPresent + ' Pamp=' + dCase.Pamp + ' (gate: >18 µV and >4 % of R)');
+      T.eq('the onset walk ends at the LEFT EDGE of the P search window', dCase.marks.Pon, PS + 1, 'Pon=' + dCase.marks.Pon + ' · ps=' + PS + ' · Ppk=' + dCase.marks.Ppk);
+      T.ok('a walk that never finds baseline is FLAGGED prSaturated', dCase.prSaturated === true, 'prSaturated=' + dCase.prSaturated);
+      T.eq('and its PR is WITHHELD, not published at the window edge', dCase.pr, null, 'pr=' + dCase.pr);
+      /* What the old code published, recomputed from the marks it still records: the edge is a
+         function of the search window's width, so the value is 231 ms for ANY beat of this shape,
+         while the control below reads 131 ms. A fixed number is the tell, as with the QT ceiling. */
+      var edgePr = Math.round(((dCase.marks.Qon - (PS + 1)) / FS) * 1000);
+      T.approx('…the value that WAS published is ms(Qon − edge) ≈ 231 ms — in-band, and pure artifact', edgePr, 231, 1);
+
+      /* CONTROL — the guard must not blanket-null PR. A P that returns to baseline keeps its
+         interval, and that interval is the real ms(Qon − Pon), not a window width. */
+      T.ok(
+        'control · a P that returns to baseline still yields a PR',
+        dHump.prSaturated === false && dHump.pr != null && dHump.pPresent === true,
+        'sat=' + dHump.prSaturated + ' pr=' + dHump.pr + ' pPresent=' + dHump.pPresent
+      );
+      T.approx('control · and that PR is the real interval ms(Qon − Pon) ≈ 131 ms', dHump.pr, 131, 1);
+      T.eq('control · its onset sits INSIDE the window, not on its edge', dHump.marks.Pon, 20, 'Pon=' + dHump.marks.Pon + ' · edge=' + (PS + 1));
+
+      /* CONTROL — no P at all is ABSENT, not saturated. The flag names a refused measurement;
+         it must not fire on the beat that never had one to refuse. */
+      T.ok(
+        'control · a beat with no P publishes null PR and is NOT called saturated',
+        dNone.pr === null && dNone.prSaturated === false && dNone.pPresent === false,
+        'pr=' + dNone.pr + ' sat=' + dNone.prSaturated + ' pPresent=' + dNone.pPresent
+      );
+
+      /* The two siblings the fix copies must still behave: the new flag did not shadow them. */
+      T.ok(
+        'the QRS and QT refusals still travel on the block beside the new one',
+        dHump.qrsSaturated === false && dHump.qtSaturated === false && dHump.qt != null && typeof dCase.prSaturated === 'boolean',
+        'qrsSat=' + dHump.qrsSaturated + ' qtSat=' + dHump.qtSaturated + ' qt=' + dHump.qt
+      );
+
+      /* The degenerate early return: a flat beat withholds every interval, and the PR check
+         never ran — null, with the reason the block gives its QT sibling. */
+      var dBad = M.delineate({ beat: new Array(L).fill(0), pre: PRE, post: POST, L: L, fs: FS, nUsed: 50, medRR: 900, valid: true, medW: null });
+      T.ok(
+        'a degenerate QRS withholds the intervals and says the PR check never ran',
+        dBad.valid === false && dBad.pr === null && dBad.prSaturated === null,
+        'valid=' + dBad.valid + ' pr=' + dBad.pr + ' prSaturated=' + dBad.prSaturated
+      );
+      var dNull = M.delineate(null);
+      T.ok(
+        'an unbuildable median beat answers valid:false with nothing claimed',
+        dNull.valid === false && dNull.pr === null && dNull.prSaturated === false,
+        'valid=' + dNull.valid + ' prSaturated=' + dNull.prSaturated
+      );
     });
 
     /* ════ 24 · FULL-lane waveform fidelity — synthetic → real DSP beat recovery ════
