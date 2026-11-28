@@ -74,6 +74,9 @@ def test_ble_sniff_a_capture_whose_every_record_failed_crc_is_NOT_RUN_not_FAIL()
     v = ok(ble_sniff.verdict_object(_sniff(3, 3, 0)), "NOT_RUN")
     assert v["population"] == {"checked": 0, "eligible": 3, "excluded": 3}
     assert v["result"] is None and v["reason"] == "all 3 records failed CRC — nothing was classified"
+    # The two NOT_RUN causes name themselves apart: an empty capture never reads as a CRC failure.
+    empty = ok(ble_sniff.verdict_object(_sniff(0, 0, 0)), "NOT_RUN")
+    assert empty["reason"] == "the capture carried 0 records — nothing was classified"
 
 
 def test_ble_sniff_sample_and_cli(capsys):
