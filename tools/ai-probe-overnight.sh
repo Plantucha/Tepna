@@ -74,6 +74,9 @@ gpu_busy=0
 no_server=0
 time_up=0
 declare -A CANARY_REFUSED=()
+# Both arrays hold the draft. CANARY_UNEXAMINED only narrows the REASON the skip prints, so a reader
+# is never told the source moved when the real finding is that the crawl recorded no case.
+declare -A CANARY_UNEXAMINED=()
 prev_jlines=-1
 while [ "$pass" -lt "$MAX_PASSES" ]; do
   pass=$((pass + 1))
@@ -109,9 +112,13 @@ while [ "$pass" -lt "$MAX_PASSES" ]; do
     if [ "$rc" -eq 5 ]; then no_server=1; break 2; fi
     # The deadline cut this file. The pass is not finished, so it must not read as a fixed point either.
     if cut_by_deadline "$rc"; then time_up=1; break 2; fi
-    # A canary refusal (exit 2) or lock refusal (exit 3) is a per-file verdict, not a driver error.
-    [ "$rc" -ne 0 ] && [ "$rc" -ne 2 ] && [ "$rc" -ne 3 ] && echo "!! $f exited $rc — journal retains everything answered so far"
-    if [ "$rc" -eq 2 ]; then CANARY_REFUSED["$f"]=1; else unset 'CANARY_REFUSED[$f]'; fi
+    # A canary refusal (exit 2), an unexamined canary (exit 6) or a lock refusal (exit 3) is a
+    # per-file verdict, not a driver error.
+    [ "$rc" -ne 0 ] && [ "$rc" -ne 2 ] && [ "$rc" -ne 3 ] && [ "$rc" -ne 6 ] && echo "!! $f exited $rc — journal retains everything answered so far"
+    # Exit 6 holds the draft for the same reason exit 2 does. The canary proved nothing, so the
+    # journal this file would draft from is unproven — a different cause, the same consequence.
+    if [ "$rc" -eq 2 ] || [ "$rc" -eq 6 ]; then CANARY_REFUSED["$f"]=1; else unset 'CANARY_REFUSED[$f]'; fi
+    if [ "$rc" -eq 6 ]; then CANARY_UNEXAMINED["$f"]=1; else unset 'CANARY_UNEXAMINED[$f]'; fi
     # Progress accounting from the summary line the tool always prints:
     #   "N newly KILLABLE of M (K already answered, T inputs run, ...)"
     line="$(printf '%s\n' "$out" | grep -oE '[0-9]+ newly KILLABLE of [0-9]+ \([0-9]+ already answered, [0-9]+ inputs run' | tail -1)"
@@ -166,8 +173,13 @@ for f in "${FILES[@]}"; do
   # draft from: its output looked like the run's best result and was the least trustworthy in it.
   # One half of the tool refusing loudly while the other half proceeds silently is the whole failure.
   if [ -n "${CANARY_REFUSED[$f]:-}" ]; then
-    echo "⛔ SKIPPED — the probe's canary refused this file (source moved since the crawl)."
-    echo "   Drafting would pin recorded outputs of code that no longer exists. Re-crawl it first."
+    if [ -n "${CANARY_UNEXAMINED[$f]:-}" ]; then
+      echo "⛔ SKIPPED — the probe's canary examined nothing for this file, so it proved nothing."
+      echo "   Drafting would pin outputs no canary ever checked. Re-crawl it to give it a case."
+    else
+      echo "⛔ SKIPPED — the probe's canary refused this file (source moved since the crawl)."
+      echo "   Drafting would pin recorded outputs of code that no longer exists. Re-crawl it first."
+    fi
     draft_skipped=$((draft_skipped + 1))
     continue
   fi
