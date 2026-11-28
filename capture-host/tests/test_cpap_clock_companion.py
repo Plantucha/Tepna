@@ -3,6 +3,7 @@
 The box measures the AS11 clock, but only box code read it. These tests pin the sign, the fixed
 device zone, the window, the absence rules and the host sync summary the Integrator's ladder reads."""
 
+import calendar
 import datetime as dt
 import json
 import os
@@ -301,3 +302,127 @@ def test_the_companion_seam_passes_the_box_roots_and_never_raises(monkeypatch, c
     monkeypatch.setattr(C, "write_companions", boom)
     assert capture._cpap_clock_companions("/box", "/dest") is None
     assert "clock companion write failed" in caplog.text
+
+
+# ── the survivors of #6074's first mutation run (sized by the API coder, each one planted by hand) ─
+
+
+def _utc_ms(*parts):
+    return calendar.timegm(dt.datetime(*parts).timetuple()) * 1000.0
+
+
+def test_a_skipped_name_does_not_end_the_scan():
+    """`continue`, never `break`: a junk name or an impossible day BEFORE a real stamp still yields it."""
+    assert C.edf_device_starts(["junk", EDFS[0]]) == [DEV0]
+    assert C.edf_device_starts(["20261131_010000_BRP.edf", EDFS[0]]) == [DEV0]
+
+
+def test_floating_ms_is_zone_free_and_reads_a_short_fraction_as_tenths(monkeypatch):
+    """The stamp is floating: the box zone never enters. `.1` is 100 ms, not 1 µs."""
+    monkeypatch.setenv("TZ", "America/New_York")
+    time.tzset()
+    try:
+        assert C._floating_ms("2026-11-27T00:00:00") == _utc_ms(2026, 11, 27)
+    finally:
+        monkeypatch.setenv("TZ", "UTC")
+        time.tzset()
+    assert C._floating_ms("2026-11-27T00:00:00.1") == _utc_ms(2026, 11, 27) + 100.0
+
+
+def test_host_sync_skips_a_foreign_text_and_a_torn_line_but_keeps_reading():
+    t = "2026-11-27T00:00:00"
+    good = CLK + "\n" + _clk(t)
+    at = _fl(t)
+    assert C.host_sync(["not a clock log", good], at, at)["rows"] == 1
+    assert C.host_sync([CLK + "\ntorn\n" + _clk(t)], at, at)["rows"] == 1
+
+
+def test_host_sync_includes_a_row_exactly_at_the_span_end():
+    lo, hi = _fl("2026-11-27T00:00:00"), _fl("2026-11-27T06:00:00")
+    assert C.host_sync([CLK + "\n" + _clk("2026-11-27T06:00:00")], lo, hi)["rows"] == 1
+
+
+def test_the_window_ends_at_the_LAST_start_not_the_second():
+    late = "20261128_030000_BRP.edf"
+    dev2 = DEV0 + (3 * 3600 - (1 * 3600 + 4 * 60 + 57))
+    a = _anchors(DEV0 - 8 * 3600, dev2 + 8 * 3600)
+    doc = C.night_companion(NIGHT, EDFS + [late], a, [])
+    assert doc["windowDeviceEpochS"] == [DEV0 - C.PAD_S, dev2 + C.PAD_S]
+
+
+def test_TWO_scoped_anchors_are_enough_to_measure():
+    seen = []
+
+    def analyze(scoped):
+        seen.append(len(scoped))
+        return {"ok": True, "offset_s": -AHEAD_S}
+
+    a = [(DEV0 - AHEAD_S, DEV0), (DEV1 - AHEAD_S, DEV1), (DEV1 + C.PAD_S + 60 - AHEAD_S, DEV1 + C.PAD_S + 60)]
+    doc = C.night_companion(NIGHT, EDFS, a, [], analyze_fn=analyze)
+    assert seen == [2] and doc["anchors"] == 2
+    assert doc["reason"] is None and doc["offsetSec"] == AHEAD_S
+
+
+def test_host_zone_is_an_INTEGER_minute_count_read_at_the_newest_anchor(monkeypatch):
+    monkeypatch.setenv("TZ", "UTC")
+    time.tzset()
+    zone = C.night_companion(NIGHT, EDFS, _around(), [])["hostZoneMin"]
+    assert zone == 0 and isinstance(zone, int)
+    real = C._time.localtime
+
+    class _Zone:
+        def __init__(self, gmtoff):
+            self.tm_gmtoff = gmtoff
+
+    # The zone at the anchor (+120 s here) differs from the zone now (+60 s): the file must carry the first.
+    monkeypatch.setattr(C._time, "localtime", lambda t=None: _Zone(60) if t is None else _Zone(120))
+    try:
+        assert C.night_companion(NIGHT, EDFS, _around(), [])["hostZoneMin"] == 2
+    finally:
+        monkeypatch.setattr(C._time, "localtime", real)
+
+
+def test_clock_logs_replaces_a_bad_byte_and_reads_past_an_unreadable_path(tmp_path):
+    day = tmp_path / "2026-11-26"
+    day.mkdir()
+    (day / "Tepna_1_CLOCK.csv").mkdir()  # sorts first, open() raises, skipped
+    (day / "Tepna_2_CLOCK.csv").write_bytes(b"ok\xff")
+    assert C._clock_logs(str(tmp_path), NIGHT) == ["ok�"]
+
+
+def test_the_writer_replaces_a_bad_byte_in_the_clock_log(tmp_path):
+    dest, clock, caps = _box(tmp_path)
+    with open(clock, "ab") as fh:
+        fh.write(b"w;\xff;torn\n")
+    assert C.write_companions(dest, clock, caps) == 1
+
+
+def test_the_writer_never_reads_the_clock_log_when_every_night_is_done(tmp_path, monkeypatch):
+    """A stray FILE in DATALOG is not a night, so it never makes work."""
+    dest, clock, caps = _box(tmp_path)
+    assert C.write_companions(dest, clock, caps) == 1
+    (tmp_path / "cpap" / "DATALOG" / "STRAY.txt").write_text("x")
+    reads = []
+    monkeypatch.setattr(C.as11_clock, "anchor_rows", lambda text: reads.append(1) or [])
+    assert C.write_companions(dest, clock, caps) == 0
+    assert reads == []
+
+
+def test_the_writer_counts_every_night_and_skips_one_with_no_stamped_EDF(tmp_path):
+    dest, clock, caps = _box(tmp_path, nights=(NIGHT, "20261128"))
+    (tmp_path / "cpap" / "DATALOG" / "20261126").mkdir()  # sorts first, no EDF: no document
+    assert C.write_companions(dest, clock, caps) == 2
+    assert not os.path.exists(os.path.join(dest, "DATALOG", "20261126", C.FILENAME))
+
+
+def test_the_writer_stages_the_file_in_the_night_folder_and_writes_sorted_one_space_JSON(tmp_path, monkeypatch):
+    dest, clock, caps = _box(tmp_path)
+    nd = os.path.join(dest, "DATALOG", NIGHT)
+    moves = []
+    real = os.replace
+    monkeypatch.setattr(C.os, "replace", lambda s, d: moves.append((s, d)) or real(s, d))
+    assert C.write_companions(dest, clock, caps) == 1
+    assert moves == [(os.path.join(nd, C.FILENAME + ".tmp"), os.path.join(nd, C.FILENAME))]
+    text = open(os.path.join(nd, C.FILENAME), encoding="utf-8").read()
+    assert text == json.dumps(json.loads(text), indent=1, sort_keys=True) + "\n"
+    assert text.startswith('{\n "anchors": ')
