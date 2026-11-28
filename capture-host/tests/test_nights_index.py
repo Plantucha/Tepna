@@ -2990,3 +2990,60 @@ def test_the_recordings_split_carries_the_sidecars_of_its_own_band(tmp_path):
         "2026-09-19/Polar_VeritySense_0C301E3F_20260919220000_PPGRUNS.txt",
     ], recs[0]["sidecars"]
     assert "sidecars" in recs[0] and isinstance(recs[0]["sidecars"], list)
+
+
+def test_the_SIDECAR_LIST_takes_THIS_recordings_FOLDERS_and_its_BAND(tmp_path):
+    """CI named `scope` on the `sidecars` line as a survivor, and it was: every fixture until now held
+    its sidecars in the night folder alone and inside the band, so dropping the argument changed
+    nothing in either direction.
+
+    The separating night is the one the arrival list already uses. A recording crosses midnight, so
+    D+1's folder is in scope, and a 14:00 session sits in that same folder with the band excluding it.
+    Without the scope D+1's sidecar is lost; the band keeps the daytime one out of the row."""
+    c = os.path.join(str(tmp_path), "captures")
+    for day, stamp, end in (
+        ("2026-10-09", "20261009210000", "20261009233000"),
+        ("2026-10-10", "20261010003000", "20261010013000"),
+        ("2026-10-10", "20261010143000", "20261010150000"),
+    ):
+        _put(c, day, f"Polar_H10_0284_{stamp}_PMDARRIVAL.csv", "t\n1\n", end)
+        _put(c, day, f"Polar_H10_0284_{stamp}_ECGRUNS.txt", "start_s,end_s\n0,1\n", end)
+    d9 = os.path.join(c, "2026-10-09")
+    names = [os.path.basename(f) for f in ni.night_entry(c, d9).get("sidecars") or []]
+    assert "Polar_H10_0284_20261009210000_ECGRUNS.txt" in names, names
+    assert "Polar_H10_0284_20261010003000_ECGRUNS.txt" in names, (
+        "the recording crosses midnight, so D+1's sidecar states the validity of this row's own "
+        "stream — the sidecar line takes the recording's folder set, not this folder: " + str(names)
+    )
+    assert "Polar_H10_0284_20261010143000_ECGRUNS.txt" not in names, (
+        "a 14:00 session is NOT in the 18:00→10:00 band, so admitting its folder must not admit its "
+        "sidecar: " + str(names)
+    )
+
+
+def test_the_STAMP_FILTER_keeps_the_SIDECAR_of_a_session_that_opened_NO_RECORDING_out(tmp_path):
+    """CI named `stamps` on the `sidecars` line as a survivor beside `scope`, and the separating input
+    is the one the arrival list uses: a connect that left its stub and no stream.
+
+    Here the 08:30 connect wrote an arrival stub and a validity sidecar, and it opened no recording.
+    The band admits it and the stamps do not. Without the filter its sidecar is listed beside the
+    22:00 recording's own, and the page would then read the validity of a stream this row has not."""
+    import time as _t
+
+    root = str(tmp_path)
+    c = os.path.join(root, "captures")
+    os.makedirs(os.path.join(c, "2026-10-09"), exist_ok=True)
+    ep = lambda s: _t.mktime(_t.strptime(s, "%Y%m%d%H%M%S"))  # noqa: E731
+    for stamp, end, sufs in (
+        ("20261009220000", "20261010030000", ("ECG", "PMDARRIVAL", "ECGRUNS")),
+        ("20261010083000", "20261010093000", ("PMDARRIVAL", "ECGRUNS")),
+    ):
+        for suf in sufs:
+            ext = "csv" if suf == "PMDARRIVAL" else "txt"
+            p = os.path.join(c, "2026-10-09", f"Polar_H10_0284_{stamp}_{suf}.{ext}")
+            body = "Phone timestamp;device;meas\n" if suf == "PMDARRIVAL" else ISO_ROWS
+            _w(p, "start_s,end_s\n0,1\n" if suf == "ECGRUNS" else body)
+            os.utime(p, (ep(end), ep(end)))
+    rows = ni.index_nights(root, budget_s=None)
+    assert len(rows) == 1, [r.get("recording_start") for r in rows]
+    assert rows[0]["sidecars"] == ["2026-10-09/Polar_H10_0284_20261009220000_ECGRUNS.txt"], rows[0]["sidecars"]
