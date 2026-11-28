@@ -138,9 +138,18 @@ def render(cmp_: dict) -> str:
             x, y = a.get(k), b.get(k)
             return f"{'—' if x is None else f.format(x)}/{'—' if y is None else f.format(y)}"
 
+        def delta(k):
+            # 🔴 ABSENCE IS NULL, never a value (`CLAUDE.md` §∅). A delta of `0.0` is a legal
+            # reading: `compare` rounds each median to 0.1 dB, so two nights that tie are ordinary. A
+            # truthiness test printed the dash this table reserves for an absent measurement, so a
+            # comparison that DID run read as one that never happened (Shrike #9526, verified by
+            # Heron 2026-11-28). `pair` three lines above already tests presence the right way.
+            v = r[k]
+            return "—" if v is None else str(v)
+
         L.append(
-            f"  {r['device']:22s} {pair('rssi_median'):>16s} {str(r['d_rssi_median'] or '—'):>7s} "
-            f"{pair('rssi_p10'):>14s} {str(r['d_rssi_p10'] or '—'):>7s} "
+            f"  {r['device']:22s} {pair('rssi_median'):>16s} {delta('d_rssi_median'):>7s} "
+            f"{pair('rssi_p10'):>14s} {delta('d_rssi_p10'):>7s} "
             f"{pair('frac_below_85'):>15s} {pair('reconnects_per_h'):>13s}"
         )
     L.append("")

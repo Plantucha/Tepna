@@ -134,3 +134,73 @@ def test_the_report_states_what_a_single_night_pair_cannot_settle(tmp_path):
     )
     txt = adapter_ab.render(adapter_ab.compare(a, b))
     assert "SUGGESTIVE" in txt and "body position" in txt
+
+
+def test_a_TIED_delta_prints_zero_and_never_the_not_measured_dash(tmp_path):
+    """🔴 ABSENCE IS NULL (`CLAUDE.md` §∅). `compare` rounds each median to 0.1 dB, so two nights
+    that tie give a delta of exactly `0.0` — a measured reading. A truthiness test printed the dash
+    this table reserves for an absent measurement, so a comparison that ran read as one that never
+    happened (Shrike #9526)."""
+    a = adapter_ab.night_profile(
+        _link(
+            tmp_path,
+            "2026-07-25",
+            [_row(dt.datetime(2026, 7, 25, 22, 0) + dt.timedelta(seconds=30 * i), 1, -72.5) for i in range(2)],
+            stamp="adapter=A hci=hci0",
+        ),
+        DEV,
+    )
+    b = adapter_ab.night_profile(
+        _link(
+            tmp_path,
+            "2026-07-26",
+            [_row(dt.datetime(2026, 7, 26, 22, 0) + dt.timedelta(seconds=30 * i), 1, -72.5) for i in range(2)],
+            stamp="adapter=B hci=hci2",
+        ),
+        DEV,
+    )
+    cmp_ = adapter_ab.compare(a, b)
+    row = cmp_["rows"][0]
+    assert row["d_rssi_median"] == 0.0 and row["d_rssi_p10"] == 0.0, "two tied nights differ by zero"
+    txt = adapter_ab.render(cmp_)
+    assert "0.0" in txt, "a tie is a measured delta, and the table prints it"
+    assert "—" not in txt, "the dash belongs to an absent measurement alone"
+
+
+# ── the table itself: every cell, measured or absent ──────────────────────────────────────────
+def _profile(night, adapter, devices):
+    """The shape `night_profile` returns, built by hand so ONE SIDE of a device can be absent.
+
+    `night_profile` reads one night, so it cannot produce a device that only one adapter heard.
+    `compare` walks the union of both nights, and that union is where the absent side appears."""
+    return {"night": night, "adapter": adapter, "devices": devices}
+
+
+def _cells(med, p10):
+    return {"rssi_median": med, "rssi_p10": p10, "frac_below_85": 0.125, "reconnects_per_h": 1.5}
+
+
+def test_a_one_sided_device_prints_the_dash_and_a_measured_cell_prints_its_value():
+    """🔴 ABSENCE IS NULL (`CLAUDE.md` §∅). A device that only one adapter heard has NO reading on
+    the other side, and no delta can exist for it. The table owes the dash in those cells and the
+    measured value in every other one. Each row is asserted whole: `str(None)` and `"{}".format(None)`
+    both render the word `None`, which a reader takes for a value rather than for an absence."""
+    a = _profile("2026-07-25", "A", {"H10": _cells(-70.0, -80.0), "CC:DD": _cells(-70.0, -80.0)})
+    b = _profile("2026-07-26", "B", {"AA:BB": _cells(-66.0, -76.0), "CC:DD": _cells(-64.0, -76.0)})
+    txt = adapter_ab.render(adapter_ab.compare(a, b))
+    assert "None" not in txt, "the word None names no measurement: an absence prints the dash"
+    lines = {ln.split()[0]: ln.split() for ln in txt.splitlines() if ln.startswith("  ") and "/" in ln}
+    assert lines["CC:DD"] == ["CC:DD", "-70.0/-64.0", "6.0", "-80.0/-76.0", "4.0", "0.125/0.125", "1.5/1.5"], lines
+    assert lines["H10"] == ["H10", "-70.0/—", "—", "-80.0/—", "—", "0.125/—", "1.5/—"], lines
+    assert lines["AA:BB"] == ["AA:BB", "—/-66.0", "—", "—/-76.0", "—", "—/0.125", "—/1.5"], lines
+
+
+def test_the_column_header_names_each_column_in_its_own_case():
+    """The header is this table's contract with its reader. `test_the_stamp_does_not_break_the_
+    column_header` above pins a reader that takes a first line verbatim, and every grep for a column
+    is case-sensitive. So each cell is pinned, and a re-cased column cannot pass unobserved."""
+    a = _profile("2026-07-25", "A", {"H10": _cells(-70.0, -80.0)})
+    b = _profile("2026-07-26", "B", {"H10": _cells(-64.0, -76.0)})
+    header = adapter_ab.render(adapter_ab.compare(a, b)).splitlines()[3]
+    for cell in ("device", "rssi med A/B", "Δmed", "p10 A/B", "Δp10", "<-85dBm A/B", "recon/h A/B"):
+        assert cell in header, f"the header lost the column {cell!r}: {header!r}"
