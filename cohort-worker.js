@@ -286,7 +286,11 @@ function runGluco(cgmCSV) {
     cells = [];
   if (s.gT && s.gV) for (var i = 0; i < s.N; i++) cells.push({ tMs: s.gT[i], v: isFinite(s.gV[i]) ? s.gV[i] : null, f: s.gF ? s.gF[i] : 0 });
   var winHypo = winHypoFromCSV(cgmCSV, r.cadence);
-  var dawnSurge = (r.dawn && (r.dawn.medianRiseMgdl != null ? r.dawn.medianRiseMgdl : firstFinite(r.dawn))) || null;
+  // §∅ — read the MEASUREMENT by name. A flat night measures `medianDelta: 0`, and a logical-or null
+  // over `firstFinite` discarded it, so a measured zero arrived downstream as "never measured". The
+  // unmeasured block still carries `nDays: 0`, so dropping the null alone would answer with the day
+  // COUNT; the key is `medianDelta` (glucodex-dsp.js dawnPhenomenon), and absence stays null.
+  var dawnSurge = r.dawn && r.dawn.medianDelta != null ? r.dawn.medianDelta : null;
   return {
     envelope: {
       schema: { name: 'ganglior.node-export', node: 'GlucoDex' },

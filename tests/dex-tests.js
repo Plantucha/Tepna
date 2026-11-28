@@ -50535,6 +50535,75 @@
       T.ok('control · …because it has scored days to say it from', flat.dawn.days.length >= 1, flat.dawn.days.length + ' days');
     });
 
+    /* ════ ∅ · ONE FACT, TWO EXPORT ROADS, TWO ANSWERS ════
+       `dawnPhenomenon` answers `present: null` WITH a reason when no day carries a 03–06h nadir beside
+       ≥2 samples in 06–08h. The call site read `r.dawn && r.dawn.present ? … : { present: false }`, so
+       null took the false arm and the canonical compute() export — the document the Integrator and every
+       fusion consumer read — published a checked negative and dropped the reason. `glucoBuildSummaryExport`
+       publishes the same record's null, so two roads of one node disagreed about one fact.
+       `false` must mean a MEASURED rise below 20 mg/dL, and nothing else. */
+    group('GlucoDex ∅ — the node export keeps "no dawn verdict" apart from "no dawn rise"', 'glucodex-dsp · absence · dawn · node-export', function (T) {
+      var G = env.GLUDSP || (env.GlucoDex && env.GlucoDex._bare) || env.GlucoDex;
+      var GD = env.GlucoDex || null;
+      var build = GD && (GD.buildNodeExport || (GD._bare && GD._bare.buildNodeExport));
+      if (!G || typeof G.analyze !== 'function' || typeof G.glucoComputeResult !== 'function' || typeof build !== 'function') {
+        T.skip('GLUDSP.glucoComputeResult + GlucoDex.buildNodeExport available', 'GlucoDex not co-loaded in this runner');
+        return;
+      }
+      var M = 60000;
+      var T0 = Date.UTC(2026, 6, 13, 12, 0, 0),
+        tMs = [],
+        v = [];
+      for (var i = 0; i < 97; i++) {
+        tMs.push(T0 + i * 5 * M);
+        v.push(110 + 6 * Math.sin(i / 7));
+      }
+      var dayR = G.glucoComputeResult({ tMs: tMs, vMgdl: v, unit: 'mg/dL', t0Ms: T0 }, {});
+      var day = build(dayR, {});
+      var dayS = G.glucoBuildSummaryExport(dayR, {});
+      T.ok('ANTI-VACUITY · the record holds no 03–06h → 06–08h window', dayR.dawn && dayR.dawn.present === null, 'dawn.present=' + (dayR.dawn && String(dayR.dawn.present)));
+      T.ok('ANTI-VACUITY · the node export still carries a dawn block', !!(day.glucose && day.glucose.dawn), 'glucose.dawn present: ' + !!(day.glucose && day.glucose.dawn));
+      T.eq('the node export publishes present NULL, never a checked false', day.glucose.dawn.present, null);
+      T.eq('…with the reason beside it', day.glucose.dawn.reason, 'no-day-with-both-windows');
+      T.eq('…and no median rise', day.glucose.dawn.medianDelta, null);
+      T.eq('the two export roads of this node now agree on the verdict', day.glucose.dawn.present, dayS.patterns.dawnPhenomenon.present);
+      /* CONTROLS · a MEASURED verdict must keep the shipped byte-shape, in both directions. */
+      var frameOf = function (valAt) {
+        var t2 = [],
+          v2 = [],
+          start = T0 - 12 * 3600000;
+        for (var k = 0; k < 2 * 288; k++) {
+          var ms = start + k * 5 * M;
+          t2.push(ms);
+          v2.push(valAt(new Date(ms).getUTCHours()));
+        }
+        return { tMs: t2, vMgdl: v2, unit: 'mg/dL', t0Ms: t2[0] };
+      };
+      var rise = build(
+        G.glucoComputeResult(
+          frameOf(function (h) {
+            return h < 6 ? 90 : h < 8 ? 130 : 110;
+          }),
+          {}
+        ),
+        {}
+      );
+      T.eq('control · a MEASURED rise still reads present true', rise.glucose.dawn.present, true);
+      T.ok('control · …with the measured median rise', rise.glucose.dawn.medianDelta >= 20, rise.glucose.dawn.medianDelta + ' mg/dL');
+      T.eq('control · …and no reason invented on a measured verdict', JSON.stringify(rise.glucose.dawn), JSON.stringify({ present: true, medianDelta: rise.glucose.dawn.medianDelta }));
+      var flat = build(
+        G.glucoComputeResult(
+          frameOf(function () {
+            return 110;
+          }),
+          {}
+        ),
+        {}
+      );
+      T.eq('control · a MEASURED flat night still reads present false', flat.glucose.dawn.present, false);
+      T.eq('control · …as the bare shipped shape, no reason key', JSON.stringify(flat.glucose.dawn), JSON.stringify({ present: false }));
+    });
+
     group('GlucoDex ∅ — an unmeasured cadence withholds the night lows and the excursions, never counts zero', 'glucodex-dsp · absence · cadence', function (T) {
       var G = env.GLUDSP;
       if (!G || typeof G.analyze !== 'function') {
@@ -82044,6 +82113,21 @@
         // Not over-broad: a TIMED export must still parse through the normal path.
         var timed = pn('Date,Time,Energy (kcal),Net Carbs (g)\n2026-07-13,08:30,600,60\n2026-07-13,19:00,900,90');
         T.ok('§5.5 · a TIMED export still parses (the date-only path did not displace it)', timed.hasTime === true, 'hasTime=' + timed.hasTime + ' servings=' + timed.nServings);
+        /* ABSENCE F2 (2026-11-27 report) — the daily map OR-ed every rounded nutrient with null, so a
+           MEASURED 0 g total became "not recorded" and the day dropped out of the correlation. These
+           legs pin the two states apart: a 0 g cell answers 0, an empty cell or an absent column
+           answers null. A measured 0 is a reading; null is the absence of one. */
+        var zeroAdded = pn('Date,Energy (kcal),Carbs (g),Added Sugar (g)\n2026-07-13,2100,200,0\n2026-07-14,1950,180,');
+        T.eq('F2 · a MEASURED 0 g added sugar answers 0, never null (a day with no added sugar is a real reading)', JSON.stringify(zeroAdded.daily[0].added), '0');
+        T.eq('F2 · the same column with an EMPTY cell answers null on the next day (absent is not turned into 0)', JSON.stringify(zeroAdded.daily[1].added), 'null');
+        var zeroFiber = pn('Date,Energy (kcal),Fiber (g)\n2026-07-13,2100,0');
+        T.eq('F2 · a measured 0 g fiber day survives as 0 instead of leaving the fiberVsTIR pair', JSON.stringify(zeroFiber.daily[0].fiber), '0');
+        var noFiber = pn('Date,Energy (kcal),Carbs (g)\n2026-07-13,2100,200');
+        T.eq('F2 · a nutrient with no column at all stays null (the fix does not fabricate a 0)', JSON.stringify(noFiber.daily[0].fiber), 'null');
+        var splitZero = pn('Date,Energy (kcal),Added Sugar (g)\n2026-07-13,600,0\n2026-07-13,900,');
+        T.eq('F2 · one measured 0 g row beside an empty row sums to 0, not to null (the accumulator keeps the reading)', JSON.stringify(splitZero.daily[0].added), '0');
+        var splitMixed = pn('Date,Energy (kcal),Added Sugar (g)\n2026-07-13,600,2\n2026-07-13,900,0');
+        T.eq('F2 · CONTROL: 2 g beside a measured 0 g row still sums to 2 g', JSON.stringify(splitMixed.daily[0].added), '2');
       }
     });
 
@@ -82099,15 +82183,21 @@
         var cats = mm.map(function (m) {
           return m.category;
         });
-        var carbs = mm.map(function (m) {
+        var avgs = mm.map(function (m) {
           return m.carbsAvg;
         });
-        T.eq('the merged meal totals 22 + 8 = 30 g (the 8 g serving is admitted — the floor is inclusive)', carbs[0], 30);
-        /* THE TWO BAND EDGES, both strict-less, each pinned from both sides:
+        var totals = mm.map(function (m) {
+          return m.carbsTotal;
+        });
+        T.eq('the merged meal totals 22 + 8 = 30 g (the 8 g serving is admitted — the floor is inclusive)', totals[0], 30);
+        T.eq('…and its per-occurrence average is 30 / 2 = 15 g — the field the name promises (F3)', avgs[0], 15);
+        /* THE TWO BAND EDGES, both strict-less, each pinned from both sides on the PER-OCCURRENCE figure:
            `g < 30 ? light : g < 75 ? medium : heavy`
-             30 g  ⇒ NOT light (the merged breakfast)      74 g ⇒ medium
-             75 g  ⇒ NOT medium, i.e. heavy                 0 g ⇒ light  */
-        T.eq('30 g is NOT light — the lower band is exclusive', cats[0], 'medium');
+             30 g  ⇒ NOT light (the dedicated one-serving file below)   74 g ⇒ medium
+             75 g  ⇒ NOT medium, i.e. heavy                             0 g ⇒ light  */
+        T.eq('15 g is light — the merged breakfast is graded on ONE serving, not on the day-summed total', cats[0], 'light');
+        var edge30 = pn('Date,Time,Group,Carbs (g)\n2026-06-13,09:00,Snack,30') || {};
+        T.eq('30 g is NOT light — the lower band is exclusive', ((edge30.mealMarkers || [])[0] || {}).category, 'medium');
         T.eq('74 g is still medium', cats[1], 'medium');
         /* 12:40 is 760 min ⇒ 760/45 = 16.89, which ROUNDS to bucket 17 and FLOORS to 16. Rounded it is
            its own meal; floored it would merge into the 12:00 lunch and make it 84 g. Without this row
@@ -82115,14 +82205,32 @@
         T.eq('12:40 rounds UP into its own bucket, it does not floor into the 12:00 lunch', cats[2], 'light');
         T.eq('75 g tips to heavy — the upper band is exclusive too', cats[3], 'heavy');
         T.eq('29 g is light — under the lower band', cats[4], 'light');
-        T.eq('carbsAvg carries the meal totals in order', JSON.stringify(carbs), '[30,74,10,75,29]');
-        /* ⚠ `carbsAvg` is a SUM over the meal's servings, not an average — `m.n` is counted and
-           never divided by, while the field name and the comment above it both say "per-occurrence
-           average carbs". Reported in #1199 and unchanged since; this assertion pins the CURRENT
-           behaviour so a fix is a visible change rather than a silent one. With one occurrence per
-           meal the two readings coincide, which is why the merged 30 g meal above is the case that
-           actually distinguishes them: an average would be 15. */
-        T.ok('carbsAvg is the SUM of the merged servings (30), not their average (15)', carbs[0] === 30, 'got ' + carbs[0]);
+        T.eq('carbsAvg carries the per-occurrence averages in order', JSON.stringify(avgs), '[15,74,10,75,29]');
+        T.eq('carbsTotal keeps the old quantity under its own name', JSON.stringify(totals), '[30,74,10,75,29]');
+        /* F3 — `carbsAvg` was a multi-day TOTAL under an average name, and `carbCategory` graded that
+           total. The ⚠ assertion that used to live here pinned the SUM as current behaviour and said
+           so; the fix divides by `m.n`, which is now the pin above: merged 30 g over 2 servings is
+           15 g, and 15 g is light where the summed 30 g read medium. */
+        T.eq('occurrences names the divisor the average was taken over', mm[0].occurrences, 2);
+        /* THE COST, on the file shape that triggers it: one 20 g breakfast on each of ten days is ONE
+           bucket (08:00 ⇒ round(480/45) = 11), so the bucket's carbs are 200 g and `m.n` is 10. Graded
+           on the total this is `heavy`; every one of those breakfasts was `light`. */
+        var tenDays = ['Date,Time,Group,Carbs (g)'];
+        for (var d = 1; d <= 10; d++) tenDays.push('2026-06-' + ('0' + d).slice(-2) + ',08:00,Breakfast,20');
+        var ten = pn(tenDays.join('\n')) || {};
+        var tm = (ten.mealMarkers || [])[0] || {};
+        T.eq('F3 · ten 20 g breakfasts make ONE marker (the bucket is the time of day, the days merge)', (ten.mealMarkers || []).length, 1);
+        T.eq('F3 · its total is 200 g over 10 occurrences', tm.carbsTotal, 200);
+        T.eq('F3 · …and its per-occurrence average is 20 g, not 200', tm.carbsAvg, 20);
+        T.eq('F3 · the marker reads light — 200 g over ten days was never a heavy meal', tm.category, 'light');
+        T.eq('F3 · occurrences says 10, so the average is readable as an average of ten', tm.occurrences, 10);
+        /* ONE CHOKE POINT: every marker's category is the band of its own published average, so a
+           consumer can never see a grade that disagrees with the number beside it. */
+        var graded = mm.map(function (m) {
+          var g = m.carbsAvg;
+          return (g < 30 ? 'light' : g < 75 ? 'medium' : 'heavy') === m.category;
+        });
+        T.eq('F3 · every category is the band of its own carbsAvg (one graded quantity, not two)', JSON.stringify(graded), '[true,true,true,true,true]');
         /* ⚠ `carbCategory`'s `g == null ? 'medium'` default is UNREACHABLE and stays untested: both
            of its call sites pass `Math.round(...)` of a summed number, so the argument is always a
            number. Mutating that default survives, and no input through parseNutrition can change
@@ -101911,6 +102019,58 @@
       T.ok('the detector refuses an absent csv by name', /if \(!csv\) return null;/.test(wsrc));
       T.ok('…and nulls a slice it examined with no finite reading', /return seen \? episodes : null;/.test(wsrc));
       T.ok('the coupling row carries the null rather than coercing it', !/score\.(nHypo|winHypo)\s*\|\|\s*0/.test(wsrc), (wsrc.match(/score\.\w+\s*\|\|\s*0/g) || []).join(' | '));
+      /* ── A MEASURED DAWN RISE OF ZERO IS NOT "UNKNOWN" (§∅, removed unit) ─────────────────────
+         `runGluco` built the score as `(r.dawn && (… firstFinite(r.dawn))) || null`. `firstFinite`
+         returns a finite 0 on purpose, and a flat CGM night really measures `medianDelta: 0`, so the
+         trailing `|| null` delivered null for a MEASURED zero — the same value a wear with no
+         03–06h → 06–08h window produces, which `cgm-hrv-coupling-analysis.js` writes as an empty
+         CSV cell for both.
+         The `|| null` was ALSO hiding a second defect: the unmeasured block is
+         `{ present: null, medianDelta: null, days: [], nDays: 0 }`, and a `firstFinite` walk over it
+         returns `nDays` — the day COUNT — so deleting the `|| null` alone publishes 0 for a dawn the
+         run never saw. The measurement must be read by name.
+         `runGluco` is not a binding on this realm's published object, so the producer half is
+         measured through GLUDSP here and the consumer half reads the worker's own text, exactly as
+         the `winHypoFromCSV` legs above do. The behavioural leg would need `runGluco` exposed by
+         tests/run-tests.mjs, which is outside this patch's scope. */
+      var G2 = env.GLUDSP || null;
+      T.ok('GLUDSP.analyze is co-loaded, so the producer half is measured and not assumed', !!(G2 && typeof G2.analyze === 'function'), typeof (G2 && G2.analyze));
+      var dFrame = function (valAt) {
+        var start = Date.UTC(2026, 6, 13, 0, 0, 0),
+          t3 = [],
+          v3 = [];
+        /* two full days at a 5-min cadence: k = 0 .. 575, 00:00 on the 13th → 24:00 on the 14th */
+        for (var k3 = 0; k3 < 576; k3++) {
+          var ms3 = start + k3 * 5 * 60000;
+          t3.push(ms3);
+          v3.push(valAt(new Date(ms3).getUTCHours()));
+        }
+        return G2.analyze({ tMs: t3, vMgdl: v3, unit: 'mg/dL', t0Ms: t3[0] }, null, {});
+      };
+      if (G2 && typeof G2.analyze === 'function') {
+        var flatDawn = dFrame(function () {
+          return 110;
+        }).dawn;
+        T.eq('a flat night MEASURES a dawn rise of 0 — the value the old score dropped', flatDawn.medianDelta, 0);
+        T.ok('…over days that did carry both windows', flatDawn.nDays >= 1, flatDawn.nDays + ' day(s)');
+        /* A DAYTIME-ONLY 8 h wear from 12:00: no sample in 03:00–06:00 and none in 06:00–08:00, so no
+           day can be scored — the same frame the `glucodex-dsp · absence · dawn` group builds. */
+        var noon = Date.UTC(2026, 6, 13, 12, 0, 0),
+          tN = [],
+          vN = [];
+        for (var kN = 0; kN < 97; kN++) {
+          tN.push(noon + kN * 5 * 60000);
+          vN.push(110 + 6 * Math.sin(kN / 7));
+        }
+        var noneDawn = G2.analyze({ tMs: tN, vMgdl: vN, unit: 'mg/dL', t0Ms: noon }, null, {}).dawn;
+        T.eq('an unmeasured dawn reads no rise', noneDawn.medianDelta, null);
+        T.eq('…while its day COUNT is 0 — the number a firstFinite walk returns in the rise’s place', noneDawn.nDays, 0);
+      }
+      var dawnLine = (wsrc.match(/var dawnSurge = [^;]+;/) || [''])[0];
+      T.ok('the dawn-surge assignment was found in the worker source', dawnLine.length > 0, dawnLine);
+      T.ok('…it reads the MEASUREMENT key by name, never a firstFinite walk over the block', /r\.dawn\.medianDelta\s*!=\s*null/.test(dawnLine) && !/firstFinite/.test(dawnLine), dawnLine);
+      T.ok('…so a measured 0 is not collapsed to null (no `|| null` on the value)', !/\|\|\s*null/.test(dawnLine), dawnLine);
+      T.ok('…and the unmeasured arm still answers null', /:\s*null\s*;$/.test(dawnLine), dawnLine);
     });
 
     /* ── EVERY KIND OF THE WORKER REALM BOOTS (#3462) ────────────────────────────────
