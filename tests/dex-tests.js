@@ -43982,16 +43982,12 @@
     });
 
     group('HRVDex chart badges ∅ — an unmapped canvas is named, not skipped in silence', 'hrvdex · chartbadges · ABSENCE-SURVEY', function (T) {
-      if (typeof require === 'undefined') {
-        T.skip('hrvdex-chartbadges.js source', 'Node-only (require(fs))');
-        return;
-      }
-      var vmB = require('node:vm');
-      var src = '';
-      try {
-        src = require('fs').readFileSync('hrvdex-chartbadges.js', 'utf8');
-      } catch (_e) {}
-      T.ok('hrvdex-chartbadges.js is readable', !!src);
+      /* BOTH LANES OR NEITHER. `hrvdex-chartbadges.js` is listed in run-tests.mjs's readSources() and
+         in Dex-Test-Suite.html's SOURCE_FILES, so the text arrives in `env.sources` in each lane. The
+         realm below runs that text with `new Function`, which both lanes have. A `node:vm` realm and a
+         `require('fs')` read made this group Node-only, and a skip shrinks the browser skip budget. */
+      var src = (env.sources || {})['hrvdex-chartbadges.js'] || '';
+      T.ok('hrvdex-chartbadges.js source reaches this lane', !!src);
       if (!src) return;
       /* A card is {title, canvasId, badged}. The stub answers exactly the queries decorate() makes, so
          the real decorator runs unmodified and every warning it emits is countable. */
@@ -44045,8 +44041,9 @@
             }
           }
         };
-        vmB.createContext(box);
-        vmB.runInContext(src, box, { filename: 'hrvdex-chartbadges.js' });
+        /* The module is an IIFE over `typeof window !== 'undefined' ? window : this`, so a `window`
+           parameter hands it this box as its global, and a `console` parameter catches its warnings. */
+        new Function('window', 'console', src)(box, box.console);
         return { H: box.HrvChartBadges, warns: warns, cards: cards };
       }
       var r = realm([]);
