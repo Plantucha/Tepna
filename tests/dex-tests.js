@@ -43981,6 +43981,110 @@
       }
     });
 
+    group('HRVDex chart badges ∅ — an unmapped canvas is named, not skipped in silence', 'hrvdex · chartbadges · ABSENCE-SURVEY', function (T) {
+      if (typeof require === 'undefined') {
+        T.skip('hrvdex-chartbadges.js source', 'Node-only (require(fs))');
+        return;
+      }
+      var vmB = require('node:vm');
+      var src = '';
+      try {
+        src = require('fs').readFileSync('hrvdex-chartbadges.js', 'utf8');
+      } catch (_e) {}
+      T.ok('hrvdex-chartbadges.js is readable', !!src);
+      if (!src) return;
+      /* A card is {title, canvasId, badged}. The stub answers exactly the queries decorate() makes, so
+         the real decorator runs unmodified and every warning it emits is countable. */
+      function realm(cards) {
+        var warns = [];
+        function h4Of(card) {
+          var h4 = {
+            textContent: card.title,
+            html: '',
+            querySelector: function () {
+              return card.badged ? { nodeType: 1 } : null;
+            },
+            insertAdjacentHTML: function (pos, html) {
+              h4.html += html;
+            }
+          };
+          return h4;
+        }
+        var nodes = cards.map(function (card) {
+          return {
+            querySelector: function (sel) {
+              if (sel === 'canvas') return { id: card.canvasId };
+              if (/:scope > h4/.test(sel)) return (card.h4 = h4Of(card));
+              return null;
+            }
+          };
+        });
+        var box = {
+          console: {
+            warn: function (m) {
+              warns.push(String(m));
+            }
+          },
+          MetricRegistry: {
+            badge: function (tier, cite) {
+              return '<span class="ev ev-' + tier + '" title="' + cite + '"></span>';
+            }
+          },
+          document: {
+            readyState: 'complete',
+            getElementById: function () {
+              return null;
+            },
+            createElement: function (t) {
+              return { tagName: t, id: '', textContent: '' };
+            },
+            head: { appendChild: function () {} },
+            documentElement: { appendChild: function () {} },
+            querySelectorAll: function () {
+              return nodes;
+            }
+          }
+        };
+        vmB.createContext(box);
+        vmB.runInContext(src, box, { filename: 'hrvdex-chartbadges.js' });
+        return { H: box.HrvChartBadges, warns: warns, cards: cards };
+      }
+      var r = realm([]);
+      T.ok('the realm exposes decorate + MAP', !!(r.H && typeof r.H.decorate === 'function' && r.H.MAP), r.H ? 'api present' : 'no HrvChartBadges');
+      if (!r.H) return;
+      /* ∅ THE DEFECT. The overview twin of a graded card was graded by nothing and said nothing. */
+      T.eq('∅ · ch_ov_dfa2 is graded', r.H.MAP.ch_ov_dfa2, 'emerging');
+      T.eq('∅ · …the same tier as its twin ch_ov_dfa', r.H.MAP.ch_ov_dfa2, r.H.MAP.ch_ov_dfa);
+      /* The intentional exclusions are a DECLARATION now, not a silence. */
+      var U = r.H.UNGRADED || {};
+      T.ok('UNGRADED declares the four explorers', !!(U.ch_corr && U.ch_hist && U.ch_weekday && U.corrHeatmap), Object.keys(U).join(', '));
+      var both = Object.keys(U).filter(function (k) {
+        return r.H.MAP[k];
+      });
+      T.eq('no id is both graded and ungraded', both.length, 0);
+      /* BEHAVIOUR: one unmapped card, one explorer, one graded card, one already-badged card. */
+      var b = realm([
+        { title: 'DFA α1 Proxy (overview)', canvasId: 'ch_future' },
+        { title: 'Poincaré scatter', canvasId: 'ch_corr' },
+        { title: 'DFA α1 Proxy', canvasId: 'ch_ov_dfa' },
+        { title: 'RMSSD', canvasId: 'ch_rmssd', badged: true }
+      ]);
+      T.eq('∅ · an unmapped card warns once', b.warns.length, 1);
+      T.ok('∅ · …naming the canvas id and the card title', /"ch_future"/.test(b.warns[0] || '') && /DFA α1 Proxy \(overview\)/.test(b.warns[0] || ''), b.warns[0]);
+      T.ok(
+        'an explorer in UNGRADED warns nothing',
+        b.warns.every(function (m) {
+          return !/ch_corr/.test(m);
+        }),
+        b.warns.join(' | ')
+      );
+      T.ok('a graded card still gets its disc', /class="ev ev-emerging"/.test(b.cards[2].h4.html), b.cards[2].h4.html);
+      T.eq('an explorer gets no disc', b.cards[1].h4.html, '');
+      T.eq('an already-badged card is not double-badged', b.cards[3].h4.html, '');
+      b.H.decorate();
+      T.eq('∅ · a second pass does not repeat the warning', b.warns.length, 1);
+    });
+
     /* ════ 9 · STATIC / MIRROR CONSISTENCY (source text) ════ */
     group('Static checks — mirror consistency & regression guards', 'sources', function (T) {
       var src = env.sources || {};
@@ -48797,6 +48901,58 @@
       T.eq('an unmeasured night drops out and keeps the days counted before it', out.counts[0], 2);
       T.eq('a month that measured no night is null (a gap), never 0', out.counts[1], null);
       T.eq('a month of measured zeros counts 0 (control)', hb([d('2026-03-01', 0), d('2026-03-02', 0)]).counts[0], 0);
+      /* The bar's height counts the days that carry a score, and the month's day count is a larger
+         population. `measured` was built at `:923` and dropped at the return, so 1 of 1 and 1 of 20
+         drew the same bar under an axis that says days. It now travels beside `counts`. */
+      T.eq('each month carries its scored-day count beside the count', Array.isArray(out.measured) ? JSON.stringify(out.measured) : 'missing', '[3,null]');
+      T.eq('a month that scored nothing names no population (a gap, not 0)', Array.isArray(out.measured) ? out.measured[1] : 'missing', null);
+      var ta = src.indexOf('function _hileBarTitle(count, measured) {');
+      var tb = ta >= 0 ? src.indexOf('\n}\n', ta) : -1;
+      T.ok('the bar-title helper is sliceable out of the render', ta >= 0 && tb > ta, 'the slice markers moved — update this group with them');
+      if (ta >= 0 && tb > ta) {
+        var ht = new Function(src.slice(ta, tb + 3) + '\nreturn _hileBarTitle;')();
+        T.eq('the bar states the population it counted', ht(1, 20), '1 of 20 days with scores');
+        T.eq('a measured zero still states its population (control)', ht(0, 20), '0 of 20 days with scores');
+        T.eq('a month with no scores has no ratio to state', ht(null, null), 'not measured');
+        T.eq('a scored month with no population falls back to absence, never a ratio', ht(1, 0), 'not measured');
+      }
+      T.ok('the High-Stress bar passes its scored-day count to the tooltip', /_hileBarTitle\(hile\.counts\[/.test(src), 'the ch_hile call lost its population');
+      /* §∅ A MEASURED `0` IS NOT AN UNMEASURED DAY. `d_hile` is 1 / 0 / NaN, and the cell's truthy
+         ternary answered the grey em dash for both 0 and NaN, so the table could not tell "measured and
+         not high-stress" from "no subjective scores" while every sibling column separates the two
+         through fmt0-fmt4 (which answer the dash only for null or NaN). */
+      var ha = src.indexOf('function _hileCell(v) {');
+      var hbEnd = ha >= 0 ? src.indexOf('\n}\n', ha) : -1;
+      var hc = null;
+      T.ok('the Hi-Stress cell helper is sliceable out of the render', ha >= 0 && hbEnd > ha, 'the slice markers moved — update this group with them');
+      if (ha >= 0 && hbEnd > ha) {
+        hc = new Function(src.slice(ha, hbEnd + 3) + '\nreturn _hileCell;')();
+        T.ok('a measured high-stress day prints the red YES pill (control)', /pill-red">YES</.test(hc(1)), hc(1));
+        T.ok('a measured not-high-stress day says NO, never the unmeasured dash', /pill-gray">NO</.test(hc(0)), hc(0));
+        T.eq('an unmeasured day prints the em dash, never NO', hc(NaN), '<span class="pill pill-gray">—</span>');
+        T.eq('a null cell prints the em dash too', hc(null), '<span class="pill pill-gray">—</span>');
+        T.eq('an undefined cell prints the em dash', hc(undefined), '<span class="pill pill-gray">—</span>');
+      }
+      var dLine =
+        src.split('\n').filter(function (l) {
+          return l.indexOf("{ key: 'd_hile'") >= 0;
+        })[0] || '';
+      T.ok('the d_hile table column is still declared', dLine !== '', 'the column line moved or was renamed');
+      var col = null;
+      if (dLine) {
+        try {
+          col = new Function('_hileCell', 'return (' + dLine.trim().replace(/,$/, '') + ');')(hc);
+        } catch (_e) {
+          col = null;
+        }
+      }
+      T.ok('the d_hile column evaluates on its own', !!col && col.key === 'd_hile', 'the column no longer parses');
+      if (col) {
+        var zeroCell = col.fmt(0);
+        T.ok('the d_hile cell does not read a measured 0 as an unmeasured day', zeroCell.indexOf('—') < 0, zeroCell);
+        T.eq('…and its unmeasured NaN still prints the em dash', col.fmt(NaN), '<span class="pill pill-gray">—</span>');
+        if (hc) T.eq('the column routes its cell through the helper', col.fmt(0), hc(0));
+      }
     });
     group('ECGDex app sorts — an undated record sorts last, never as 1970 (§∅)', 'ecgdex-app', function (T) {
       /* ecgdex-app.js attaches its sort to no global, so the comparator is cut from the source and
@@ -99082,6 +99238,59 @@
        The legs below gate BOTH halves, because either one alone passes a wrong fix: a node that
        emits its own block while still dropping the upstream's, and a node that forwards the upstream
        block but reports its own unmeasured channel as clean. */
+    /* ── HRVDex node export: AN IMPOSSIBLE POINCARÉ PAIR IS ABSENT, NOT A MEASURED ZERO ──────────────
+       Residue row drafted 2026-11-28 (SD2 clamp on the node export). `hrvBuildNodeExport`
+       re-derives SD1/SD2 for each measurement and clamped the radicand with `Math.max(0, …)`, while
+       `computeDerived` lets `Math.sqrt` answer NaN for the same quantity because no RR series gives
+       a negative one. A record whose rMSSD exceeds 2 × SDNN (heavy ectopy, bigeminy, AF) therefore
+       travelled as `sd2: 0.00` beside a real `sd1` — the impossible pair the DSP refuses to print,
+       on the road the Integrator and a reloaded export read. The legs below gate the refusal, the
+       road parity with the engine that already refuses, and a clean pair, because a blanket null
+       passes the first leg too. */
+    group('HRVDex node export — a refused Poincaré pair travels as absent SD2, never as a measured 0', 'hrvdex-dsp · poincare · fabricated-absence', function (T) {
+      var N = env.HRVDex || null;
+      var B = (N && N._bare) || N;
+      if (!N || !B || typeof B._rowFromSeed !== 'function' || typeof B.hrvBuildNodeExport !== 'function' || typeof N.derive !== 'function') {
+        T.skip('HRVDex export + derive helpers available', 'HRVDex not co-loaded in this runner');
+        return;
+      }
+      var t0 = Date.UTC(2026, 5, 10, 22, 0, 0);
+      var rows = [
+        B._rowFromSeed({ tMs: t0, _rmssd: 60, _sdnn: 20 }), // SD2² = 800 − 1800 < 0
+        B._rowFromSeed({ tMs: t0 + 864e5, _rmssd: 30, _sdnn: 50 }), // SD2² = 5000 − 450 > 0
+        B._rowFromSeed({ tMs: t0 + 2 * 864e5, _rmssd: 60, _sdnn: 30 }), // SD2² ≈ 1800 − 1800 = 0
+        B._rowFromSeed({ tMs: t0 + 3 * 864e5, _rmssd: 120, _sdnn: 10 }) // SD2² = 200 − 7200 < 0
+      ];
+      N.derive(rows);
+      var out = B.hrvBuildNodeExport(rows, { generated: 'fixed' });
+      var ms = out.measurements || [];
+      T.eq('the export carries one row per measurement', ms.length, 4);
+      var bad = ms[0] || {};
+      T.eq('the pair the engine refuses publishes SD2 as NULL (old: 0 beside a real SD1)', JSON.stringify(bad.sd2), 'null');
+      T.ok('…and the key is present, so a reader cannot read an absent key as clean', 'sd2' in bad && 'sd1' in bad, JSON.stringify(Object.keys(bad)));
+      T.ok('…while SD1 stays published: the pair loses its impossible half, not both', bad.sd1 > 0 && +bad.sd1.toFixed(2) === +rows[0].d_sd1.toFixed(2), JSON.stringify([bad.sd1, rows[0].d_sd1]));
+      T.eq('the engine itself refuses that pair (d_sd2 is NaN, this file’s absence)', String(rows[0].d_sd2), 'NaN');
+      var bad2 = ms[3] || {};
+      T.eq('a stronger inconsistency refuses SD2 the same way', JSON.stringify([bad2.sd1 > 0, bad2.sd2]), '[true,null]');
+      T.ok(
+        'ROAD PARITY · every export SD2 matches what the engine derived for the same row, null where it refused',
+        ms.every(function (m, i) {
+          return isFinite(rows[i].d_sd2) ? m.sd2 === +rows[i].d_sd2.toFixed(2) : m.sd2 === null;
+        }),
+        JSON.stringify(
+          ms.map(function (m, i) {
+            return [m.sd2, String(rows[i].d_sd2)];
+          })
+        )
+      );
+      var clean = ms[1] || {};
+      T.eq('CONTROL · a real pair still publishes its SD2 to 2 dp', JSON.stringify(clean.sd2), '67.45');
+      T.ok('…and SD2 ≥ SD1, the relation the refusal protects', clean.sd2 >= clean.sd1, JSON.stringify(clean));
+      var dsp = (env.sources || {})['hrvdex-dsp.js'] || '';
+      T.ok('the clamp is gone from the export road', !/Math\.max\(0,\s*2 \* r\._sdnn/.test(dsp));
+      T.ok('…and the road states the same negative-radicand refusal as computeDerived', /2 \* r\._sdnn \* r\._sdnn - sd1 \* sd1/.test(dsp) && /sd2sq >= 0/.test(dsp));
+    });
+
     group('HRVDex publishes its own recording.validity and carries the upstream block through', 'hrvdex-dsp · clock-contract · fabricated-absence', function (T) {
       var B = (env.HRVDex && env.HRVDex._bare) || env.HRVDex || null;
       if (!B || typeof B._envToSeed !== 'function' || typeof B.hrvBuildNodeExport !== 'function') {
