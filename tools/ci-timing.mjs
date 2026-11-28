@@ -126,7 +126,8 @@ export function summarise(jobs) {
 }
 
 /* A REUSED RUN IS NOT A TIMING SAMPLE (board #9328). On a push to main, `tools/ci-tree-reuse.mjs`
-   skips the heavy jobs when the merge queue already tested the same tree green. Such a run holds one
+   skips the heavy jobs when a green pull_request run (a queue batch or a PR head) already tested the
+   same tree. Such a run holds one
    short `reuse (identical tree)` job in success and every other job skipped, so its critical path would
    read as a few seconds and pull every percentile down. Drop the whole run, and count the drop. */
 export const REUSE_JOB = 'reuse (identical tree)';
@@ -326,6 +327,10 @@ if (has('--selftest')) {
     ok2('a full run after a reuse check is not a reused run', isReusedRun([J(REUSE_JOB, 0, 8), J('suite (shard 1/6)', 10, 200)]) === false);
     ok2('a run with no reuse job is not a reused run', isReusedRun([J('suite (shard 1/6)', 0, 200)]) === false);
     ok2('a reuse job alone is not a reused run', isReusedRun([J(REUSE_JOB, 0, 8)]) === false);
+    ok2(
+      'a capture-host-ci reused run (relevance and the unexpanded matrix skipped) is a reused run',
+      isReusedRun([J(REUSE_JOB, 0, 8), S('relevance (capture-host)', 'skipped'), S('test (py${{ matrix.python-version }})', 'skipped'), S('supply-chain (advisory)', 'skipped')]) === true
+    );
   }
   console.log('\n' + (fail ? `✗ ${fail} failed, ${pass} passed` : `✓ all ${pass} selftests passed`));
   process.exit(fail ? 1 : 0);
@@ -403,7 +408,7 @@ if (has('--json')) {
 const out = [];
 out.push(`## CI timing — ${sampleLabel(POP)}, last ${byRun.size} run(s)`);
 if (win) out.push(`Sample window ${win.from} → ${win.to}. An event older than that is outside it.`);
-if (reusedDropped) out.push(`${reusedDropped} reused run(s) dropped: their heavy jobs skipped on a tree the merge queue had tested (\`tools/ci-tree-reuse.mjs\`).`);
+if (reusedDropped) out.push(`${reusedDropped} reused run(s) dropped: their heavy jobs skipped on a tree a green pull_request run had tested (\`tools/ci-tree-reuse.mjs\`).`);
 out.push('');
 out.push(`**Critical path** (the slowest job in each run — this, not the sum, is what a PR waits for):`);
 out.push(`p50 **${fmtDur(cp.p50)}** · p90 **${fmtDur(cp.p90)}** · max **${fmtDur(cp.max)}**`);
