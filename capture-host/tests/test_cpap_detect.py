@@ -85,6 +85,17 @@ def test_extract_int_pressure_coerced():
     assert mask == 6.0
 
 
+def test_extract_non_finite_pressure_is_none():
+    for raw in (float("nan"), float("inf"), float("-inf")):
+        _, _, mask = D.extract_fields({"MaskPressure": raw})
+        assert mask is None, raw
+
+
+def test_extract_zero_pressure_is_a_real_zero():
+    _, _, mask = D.extract_fields({"MaskPressure": 0.0})
+    assert mask == 0.0 and mask is not None
+
+
 def test_extract_standby():
     fg, _, _ = D.extract_fields({"FGState": "Standby"})
     assert fg == TherapyState.STANDBY
