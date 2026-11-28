@@ -162,8 +162,31 @@ def test_a_failures_only_op_reports_rate_None_NOT_zero():
     blestats.fail("offline_op", "CC:DD", "timeout")
     row = blestats.snapshot()["ops"]["offline_op/CC:DD"]
     assert row["rate"] is None, "0.0 here would be a fabricated denominator"
-    assert row["attempts"] == 0 and row["successes"] == 0  # measured zeros, which counts may be
+    # Shrike BL-1: nobody counted the attempts, so the counts are absent too, not measured zeros.
+    assert row["attempts"] is None and row["successes"] is None
     assert row["failures"] == {"timeout": 1}
+
+
+def test_a_failures_only_op_carries_null_counts_through_the_journal_deltas():
+    """The series must read the absent counts as absent on every line, and an op that starts to
+    count attempts later takes its first count whole, as an op absent from the previous line does."""
+    blestats.fail("link", "AA:BB", "BleakDBusError")
+    first = blestats.snapshot()
+    blestats.fail("link", "AA:BB", "BleakDBusError")
+    second = blestats.snapshot()
+    d = blestats.deltas(second, first)["ops"]["link/AA:BB"]
+    assert d == {"attempts": None, "successes": None, "failures": {"BleakDBusError": 1}}
+    assert "link/AA:BB null/null fail BleakDBusError=1" in blestats.log_line(second, first)
+    blestats.attempt("link", "AA:BB")
+    third = blestats.snapshot()
+    assert blestats.deltas(third, second)["ops"]["link/AA:BB"]["attempts"] == 1
+
+
+def test_a_success_without_an_attempt_still_publishes_counts():
+    """`ok()` alone writes `_SUCCESSES`, which is a counted op: its attempts read as the zero it is."""
+    blestats.ok("connect", "AB:CD")
+    row = blestats.snapshot()["ops"]["connect/AB:CD"]
+    assert row["attempts"] == 0 and row["successes"] == 1
 
 
 def test_publishing_failures_does_not_disturb_an_op_that_has_a_real_denominator():
@@ -219,9 +242,12 @@ def test_an_op_absent_from_the_previous_line_had_a_baseline_of_exactly_zero():
     its whole count is a measured delta. Nulling it would blank out every op that STARTED during the
     interval, which is every op worth a line."""
     first = blestats.snapshot()
+    blestats.attempt("connect", "CC")
     blestats.fail("link", "CC", "disconnect")
     d = blestats.deltas(blestats.snapshot(), first)
-    assert d["ops"]["link/CC"] == {"attempts": 0, "successes": 0, "failures": {"disconnect": 1}}
+    assert d["ops"]["connect/CC"] == {"attempts": 1, "successes": 0, "failures": {}}
+    # A failures-only op counted no attempts (Shrike BL-1): its FAILURES still take the zero baseline.
+    assert d["ops"]["link/CC"] == {"attempts": None, "successes": None, "failures": {"disconnect": 1}}
     blestats.retried("CC", "backoff")
     assert blestats.deltas(blestats.snapshot(), first)["retries"]["CC"] == {"backoff": 1}
 
