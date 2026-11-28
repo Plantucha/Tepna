@@ -64,6 +64,24 @@ def test_an_unlistable_stream_DATALOG_is_not_consulted(tmp_path):
     assert ad.envelope_nights(env) == ([], False)
 
 
+def test_an_unlistable_night_folder_makes_the_read_not_consulted(tmp_path, monkeypatch):
+    """A night folder that fails to list is a night nobody read, so the whole read is not consulted.
+    Before the fix the night dropped out and the read still said consulted."""
+    _, env = _tree(tmp_path, datalog=[], envelopes=["20261029", "20261030"])
+    bad = os.path.join(env, "DATALOG", "20261030")
+    real = ad._listdir
+    monkeypatch.setattr(ad, "_listdir", lambda p: None if p == bad else real(p))
+    assert ad.envelope_nights(env) == ([], False)
+
+
+def test_a_stray_file_in_the_stream_DATALOG_is_no_night(tmp_path):
+    _, env = _tree(tmp_path, datalog=[], envelopes=["20261029"])
+    # The stray file sorts BEFORE the night, so a loop that stops at it (`break`) loses the night.
+    open(os.path.join(env, "DATALOG", ".DS_Store"), "w").close()
+    assert sorted(os.listdir(os.path.join(env, "DATALOG")))[0] == ".DS_Store"
+    assert ad.envelope_nights(env) == (["20261029"], True)
+
+
 def test_an_unreadable_spool_ledger_is_NOT_an_empty_one(tmp_path):
     """The spool is a once-daily Summary transaction, so most therapy-end runs have nothing new. An
     absent or throwing ledger must report not-consulted, or the oracle manufactures a discrepancy per

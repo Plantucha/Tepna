@@ -92,12 +92,17 @@ def envelope_nights(envelope_root: str) -> tuple[list[str], bool]:
     # Each EDF names its own sleep day (`cpap_edf_writer.datalog_night`). Before 2026-11-07 the stream
     # filed a 01:00 session in folder D+1, and the inventory listed D+1 as a stream night with no card
     # night beside it. A file with no stamp keeps its folder.
-    got = {
-        cpap_edf_writer.datalog_night(e) or n
-        for n in nights
-        for e in _listdir(os.path.join(envelope_root, "DATALOG", n)) or []
-        if e.endswith(".edf")
-    }
+    # A night folder that will not list is a night nobody read. Report the whole read as not consulted,
+    # because a silent skip reads as "no stream that night". A stray file in DATALOG is no night.
+    got: set[str] = set()
+    for n in nights:
+        night_dir = os.path.join(envelope_root, "DATALOG", n)
+        if not os.path.isdir(night_dir):
+            continue
+        entries = _listdir(night_dir)
+        if entries is None:
+            return [], False
+        got.update(cpap_edf_writer.datalog_night(e) or n for e in entries if e.endswith(".edf"))
     return sorted(got), True
 
 
