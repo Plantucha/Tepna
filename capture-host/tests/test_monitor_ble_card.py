@@ -81,7 +81,7 @@ CASES: dict[str, dict | None] = {
         "backoff_rate": {"H10": _rate(24.0), "VeritySense": _rate(3.0)},
     },
     "mixed": {  # one device covered, one still measuring — the pair the row asked to keep distinct
-        "ops": {"connect/H10": _op(4, 4, 1.0), "link/H10": _op(0, 0, None, {"disconnect": 3})},
+        "ops": {"connect/H10": _op(4, 4, 1.0), "link/H10": _op(None, None, None, {"disconnect": 3})},
         "retries": {"H10": {"backoff": 1}},
         "backoff_rate": {"H10": _rate(1.0), "VeritySense": MEASURING},
     },
@@ -168,9 +168,10 @@ def test_a_failures_only_op_says_no_attempts_counted_rather_than_a_rate_of_zero(
     """`link/` and `offline_op/` only ever call `fail()`, so they have no denominator — `snapshot()`
     publishes `rate: None` and the card must not render that as 0 %."""
     o = _render()["mixed"]
-    assert "link/H10 0/0 (no attempts counted)" in o["det"]
-    # Not a substring search for "0%" — "100%" carries one. The failing form is the whole segment.
-    assert "link/H10 0/0 0%" not in o["det"], "a missing denominator is not a rate of zero"
+    # Shrike BL-1: the op publishes null counts, so the card names the absence and prints no 0/0.
+    assert "link/H10 (no attempts counted)" in o["det"]
+    assert "0/0" not in o["det"] and "null" not in o["det"], "an uncounted op has no count to print"
+    assert "link/H10: attempts not counted" in o["title"]
     assert "1 device measuring" in o["det"], "a device whose window is not covered is counted, not hidden"
     assert "VeritySense: backoff rate" in o["title"]
 

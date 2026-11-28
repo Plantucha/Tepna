@@ -2770,12 +2770,13 @@ function renderBle(ble){
                   : measuring ? 'BLE counters · backoff rate measuring'
                   : 'BLE counters · no error backoff yet';
   det.textContent = Object.entries(ops).map(([k, o]) =>
-      `${k} ${o.successes}/${o.attempts}` + (o.rate == null ? ' (no attempts counted)' : ` ${Math.round(o.rate * 100)}%`)
+      o.attempts == null ? `${k} (no attempts counted)`
+      : `${k} ${o.successes}/${o.attempts}` + (o.rate == null ? ' (no attempts counted)' : ` ${Math.round(o.rate * 100)}%`)
     ).join(' · ')
     + (fails ? ` · ${fails} failure${fails === 1 ? '' : 's'}` : '')
     + (measuring ? ` · ${measuring} device${measuring === 1 ? '' : 's'} measuring` : '');
   det.title = Object.entries(ops).map(([k, o]) =>
-      `${k}: ${o.successes}/${o.attempts} attempts`
+      (o.attempts == null ? `${k}: attempts not counted` : `${k}: ${o.successes}/${o.attempts} attempts`)
       + Object.entries(o.failures || {}).map(([c, n]) => ` · ${c}=${n}`).join(''))
     .concat(Object.entries(rates).map(([d, r]) => !r || r.rate == null
       ? `${d}: ${(r && r.reason) || 'backoff rate not measured'}`
