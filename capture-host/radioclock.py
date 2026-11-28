@@ -1439,6 +1439,26 @@ def decide(cfg: dict, sysfs: str = SYSFS_BLUETOOTH, probe=probe_controller):
         manufacturer, status, error = probe(index)
     except RadioClockUnavailable as exc:
         return None, {}, "radio clock unavailable on %s: %s" % (address, exc)
+    # 🔴 ABSENCE IS NULL, never a value (`CLAUDE.md` §∅). `probe` returns `manufacturer=None` on two
+    # outcomes: the controller answered Read Local Version with nothing at all, and it answered a
+    # non-success status. Both used to fall into the comparison below, where `None != 89` holds, so a
+    # WEDGED radio read as "not Nordic — this is the common case, not an error" and the probe's own
+    # error string never reached the log. An absent manufacturer gets its own line and its own
+    # reason, and it decides nothing about the vendor (Shrike #9500, verified by Heron 2026-11-28).
+    if manufacturer is None:
+        return (
+            None,
+            {},
+            (
+                "controller %s did not report a manufacturer: %s — absent, so whether it is Nordic "
+                "(%d) is UNKNOWN"
+                % (
+                    address,
+                    error or "Read Local Version got no reply (wedged, or reset mid-command)",
+                    NORDIC_COMPANY_ID,
+                )
+            ),
+        )
     if manufacturer != NORDIC_COMPANY_ID:
         return (
             None,
