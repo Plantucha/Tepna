@@ -221,3 +221,27 @@ def test_an_ABSENT_push_record_is_a_discarded_record_not_a_measurement_of_none()
     very jump this detector exists to catch, one read after it flagged the last one."""
     assert capture.rtc_jump_is_our_push(None, PUSHED) is False
     assert capture.rtc_jump_is_our_push(None, None) is False
+
+
+def test_a_read_that_disagrees_re_pushes_once_the_floor_allows():
+    """The ring loses 2-3 s across a BLE drop, and a reconnect alone must not write. The READ that finds
+    the error is evidence, so it writes, but never within the floor of the last push."""
+    two_h = NOW - _dt.timedelta(hours=2)
+    ten_min = NOW - _dt.timedelta(minutes=10)
+    assert capture.oxyii_rtc_due(two_h, NOW, False, SIX_H, -2.6) == "read disagrees by -2.6 s"
+    assert capture.oxyii_rtc_due(ten_min, NOW, False, SIX_H, -2.6) is None
+    assert capture.oxyii_rtc_due(two_h, NOW, False, SIX_H) is None
+    assert capture.oxyii_rtc_due(two_h, NOW, False, SIX_H, 3.1, fix_min_s=3 * 3600) is None
+
+
+def test_a_reconnect_storm_with_a_refuted_clock_costs_one_write_per_floor():
+    """359 reconnects at 16 s, each first read refuting the clock: one write per hour, not one per drop."""
+    last, writes = NOW, 0
+    t = NOW
+    for _ in range(359):
+        why = capture.oxyii_rtc_due(last, t, False, SIX_H, -3.0)
+        if why:
+            writes += 1
+            last = t
+        t += _dt.timedelta(seconds=16)
+    assert writes == 1, f"95 min of drops must cost one corrective write, got {writes}"

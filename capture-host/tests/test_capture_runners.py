@@ -8121,6 +8121,52 @@ def test_run_oxyii_flags_an_rtc_jump_as_a_battery_reset(tmp_path, monkeypatch, c
     capture._OXYII_RTC_PUSH_SEEN.clear()
 
 
+def _run_refuted_ring(tmp_path, monkeypatch, pushed_at):
+    """One ring session whose RTC reads 3 s behind the host, with no jump since the previous read."""
+    capture._OXYII_PAUSE.clear()
+    capture._RECOVER.clear()
+    for d in (capture._OXYII_RTC_AT, capture._OXYII_LAST_RTC_OFF, capture._OXYII_RTC_PUSH_SEEN):
+        d.clear()
+    capture._OXYII_RTC_OFF_BAD.clear()
+    dev = _o2dev()
+    capture._OXYII_LAST_RTC_OFF[dev["address"]] = -3.0  # the drop already cost the 3 s
+    capture._OXYII_RTC_AT[dev["address"]] = pushed_at
+    capture._OXYII_RTC_PUSH_SEEN[dev["address"]] = pushed_at
+    c = FakeGattClient()
+
+    def on(data):
+        op = data[1]
+        if op == oxyii.OP_LIVE:
+            c.notify(0, _o2ring_live_reply())
+        elif op == oxyii.OP_GET_INFO:
+            c.notify(0, _o2_info_reply(h=21, mi=49, s=57))  # 3 s behind the host's 21:50:00
+
+    c.on_live = on
+    _inject_connect_scan(monkeypatch, c)
+    monkeypatch.setattr(capture, "_now", lambda: _dt.datetime(2026, 8, 19, 21, 50, 0))
+    _stop_after(monkeypatch, 6)
+    _run(capture.run_oxyii(dev, str(tmp_path)))
+    return dev["address"], [r[1] for r in _rtclog_rows(tmp_path)]
+
+
+def test_run_oxyii_re_pushes_a_clock_that_a_read_refuted(tmp_path, monkeypatch):
+    """THE PLANT, in the shape of 2026-11-25: a reconnect cost the ring 3 s, and nothing wrote the clock
+    for 9.3 h. A push 2 h old is past the floor, so the read that refutes it queues one write."""
+    addr, events = _run_refuted_ring(tmp_path, monkeypatch, _dt.datetime(2026, 8, 19, 19, 50, 0))
+    assert events.index("read") < events.index("push"), events
+    assert capture._OXYII_RTC_AT[addr] == _dt.datetime(2026, 8, 19, 21, 50, 0)
+    assert addr not in capture._OXYII_RTC_OFF_BAD, "the push hands the verdict to the next read"
+    assert capture.STATUS["devices"]["Ring"]["clock_synced"] is None
+
+
+def test_run_oxyii_holds_a_refuted_clock_inside_the_floor(tmp_path, monkeypatch):
+    """The twin: a push 10 min old. The read still refutes it, and the floor holds the write."""
+    addr, events = _run_refuted_ring(tmp_path, monkeypatch, _dt.datetime(2026, 8, 19, 21, 40, 0))
+    assert "push" not in events, events
+    assert capture._OXYII_RTC_OFF_BAD[addr] == -3.0
+    capture._OXYII_RTC_OFF_BAD.clear()
+
+
 def test_run_oxyii_does_not_call_our_own_rtc_push_a_battery_event(tmp_path, monkeypatch, caplog):
     """The defect this repairs: a correction we made OURSELVES above `_OXYII_RTC_JUMP_S` read as the
     ring's battery event, because the detector consulted no push record. A DST relabelling makes that

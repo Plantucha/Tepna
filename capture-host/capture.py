@@ -444,9 +444,23 @@ _OXYII_RTC_AT: dict[str, _dt.datetime] = {}  # addr -> host time of the last RTC
 _OXYII_LAST_DURATION: dict[str, int] = {}  # addr -> last session duration seen (spots a restart
 # that happened while the link was down)
 _OXYII_RTC_RESYNC_SEC = 6 * 3600  # drift backstop; override via o2ring.rtc_resync_sec
+_OXYII_RTC_FIX_MIN_S = 3600.0  # a read that disagrees re-pushes, but never within this of the last push
+#   🔴 WHY A FLOOR. The ring loses 2-3 s across a short BLE drop (249 of 249 runs of reads over the
+#   confirm bound sit BEHIND the host, mirrored RTC logs 2026-08-20 → 2026-11-28), and the first read
+#   after the reconnect finds it. A reconnect must not write the clock (`oxyii_rtc_due`), so the offset
+#   stayed wrong until the next session or the 6 h backstop: 9.0 h on 11-24 and 9.3 h on 11-25. One push
+#   per hour at most keeps a reconnect storm (359 in one night) from becoming a write storm.
+_OXYII_RTC_OFF_BAD: dict[str, float] = {}  # addr -> the last read's offset, while it disagrees
 
 
-def oxyii_rtc_due(last_sync, now, session_restarted: bool, resync_sec: float) -> str | None:
+def oxyii_rtc_due(
+    last_sync,
+    now,
+    session_restarted: bool,
+    resync_sec: float,
+    disagree_s: float | None = None,
+    fix_min_s: float = _OXYII_RTC_FIX_MIN_S,
+) -> str | None:
     """Why the ring's RTC needs writing right now, or None if it does not.
 
     (This function's WRITE cadence predates the RTC becoming READABLE — GET_INFO [24:31], measured
@@ -467,6 +481,10 @@ def oxyii_rtc_due(last_sync, now, session_restarted: bool, resync_sec: float) ->
     age = (now - last_sync).total_seconds()
     if age >= resync_sec:
         return f"drift backstop, {age / 3600:.1f} h since last"
+    # A READ THAT DISAGREES is evidence, not an event: the ring's clock is measured wrong now. It writes
+    # once the last push is `fix_min_s` old, so a bad link costs one write per floor, not one per drop.
+    if disagree_s is not None and age >= fix_min_s:
+        return f"read disagrees by {disagree_s:+.1f} s"
     return None
 
 
@@ -6430,8 +6448,10 @@ def _oxyii_nonlive_frame(cx: _OxyiiLink, r) -> bool:
             # handled by the `else` below, which only logs the read.
             if abs(_off) <= _OXYII_RTC_CONFIRM_S:
                 _set(name, clock_synced=_now().isoformat(timespec="seconds"))
+                _OXYII_RTC_OFF_BAD.pop(addr, None)
             else:
                 _set(name, clock_synced=None)
+                _OXYII_RTC_OFF_BAD[addr] = _off  # the poll loop re-pushes once the floor allows
             # RTC RESET DETECTION. Between two reads the offset moves by drift (≪1 s
             # per 10 min) or by a 0xC0 push we made ourselves — a jump beyond
             # _OXYII_RTC_JUMP_S with no push means the RTC restarted (battery event,
@@ -7692,6 +7712,7 @@ async def run_oxyii(dev: dict, root: str):
                     )  # 0xC0
                     rtcwr.write(_at, "push")
                     _OXYII_RTC_AT[addr] = _at
+                    _OXYII_RTC_OFF_BAD.pop(addr, None)  # the next read judges this push afresh
                     # 🔴 THIS WRITE IS UNACKNOWLEDGED, SO IT IS A REQUEST AND NOT A MEASUREMENT.
                     # `response=False` above asks the ring for nothing back, so the only honest claim
                     # here is that we pushed. `clock_synced` is stamped by the READ that agrees
@@ -7729,6 +7750,14 @@ async def run_oxyii(dev: dict, root: str):
                         # a restart is always due; it keeps the decision in one place).
                         _why = oxyii_rtc_due(_OXYII_RTC_AT.get(addr), _now(), True, _OXYII_RTC_RESYNC_SEC)
                         await _rtc_sync(_why)
+                    elif addr in _OXYII_RTC_OFF_BAD and addr in _OXYII_RTC_AT:
+                        # A read refuted the clock. A cleared `_OXYII_RTC_AT` is the reset detector's
+                        # queued re-push, which the next connection serves, so this arm needs a record.
+                        _why = oxyii_rtc_due(
+                            _OXYII_RTC_AT[addr], _now(), False, _OXYII_RTC_RESYNC_SEC, _OXYII_RTC_OFF_BAD[addr]
+                        )
+                        if _why:
+                            await _rtc_sync(_why)
                     # BOUNDED: this write is the only thing that makes the ring emit a frame, and it is a
                     # D-Bus round-trip. Unbounded, a wedged stack parks run_oxyii here forever with its
                     # writers open and `connected: True` on the monitor — silent, all night.
