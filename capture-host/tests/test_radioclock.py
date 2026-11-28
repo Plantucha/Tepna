@@ -1230,7 +1230,21 @@ def test_every_way_this_box_CANNOT_is_named_and_none_reads_like_another(tmp_path
     assert "unavailable" in why
     whys.add(why)
 
-    assert len(whys) == 6, "six distinct ways to be unable, six distinct lines"
+    # 🔴 An ABSENT manufacturer is not the value "not Nordic" (Shrike #9500). A controller that
+    # answers Read Local Version with nothing, and one that answers a non-success status, both arrive
+    # here as `manufacturer=None`, and neither decides the vendor.
+    _, _, why = rc.decide(CFG, sysfs, probe=lambda i: (None, None, None))
+    assert "did not report a manufacturer" in why and "UNKNOWN" in why
+    assert "no reply" in why, "the silent controller names its own reason"
+    assert "not Nordic" not in why, "absence must never borrow the decided-vendor line"
+    whys.add(why)
+
+    _, _, why = rc.decide(CFG, sysfs, probe=lambda i: (None, None, "Read Local Version returned status 2"))
+    assert "returned status 2" in why, "the probe's own reason reaches the log"
+    assert "UNKNOWN" in why and "not Nordic" not in why
+    whys.add(why)
+
+    assert len(whys) == 8, "eight distinct ways to be unable, eight distinct lines"
 
 
 def test_a_CAPABLE_box_returns_the_index_and_the_configured_devices(tmp_path):
