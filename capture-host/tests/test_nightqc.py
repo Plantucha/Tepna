@@ -5123,6 +5123,14 @@ def test_the_scan_can_actually_see_one():
 # orders of magnitude short. The per-poll figure FALLS as N rises (34 → 13.8 objects), which is amortised
 # warm-up, not accumulation. So the poller is exonerated and the holder is elsewhere; residue
 # `2026-09-25-json-retention-is-not-the-qc-poll` records that and what to measure next.
+#
+# ⚠️ THE GUARD READS A SLOPE, NEVER AN EXACT ZERO (decision #9590, 2026-11-28). It first demanded
+# `count == 0` at one N, and a `tracemalloc` lineno diff cannot tell WHOSE decode it counted: any object
+# another test's warm cache decodes inside the window lands on the poll path's bill, so the guard was
+# order-sensitive and never version-sensitive, and one 120 B object reddened it. The property the residue
+# established is that retention does not GROW WITH N, so that is what this measures — the same path at
+# two N, and the EXTRA objects the longer run holds. A foreign decode is a CONSTANT that lands in both
+# windows and cancels; an accumulator holds at least one decoded object PER POLL, which is the bound.
 
 
 def _poll_once(night, devs):
@@ -5138,6 +5146,14 @@ def _poll_once(night, devs):
     with open(qc, "w", encoding="utf-8") as fh:
         json.dump(summ, fh, indent=2)
     nightqc.write_verdicts(night, summ, devs)
+
+
+# The two run lengths the slope is read over, and with them the budget: an accumulator holds at least
+# one decoded object per poll, so over `_RETENTION_N_HI - _RETENTION_N_LO` extra polls it must show at
+# least that many extra retained objects. The budget is derived from the MECHANISM, not from the
+# measurement it judges.
+_RETENTION_N_LO = 2
+_RETENTION_N_HI = 16
 
 
 def _decoder_retention(fn, n):
@@ -5158,6 +5174,18 @@ def _decoder_retention(fn, n):
     return sum(s.size_diff for s in dec), sum(s.count_diff for s in dec)
 
 
+def _decoder_slope(fn, n_lo=_RETENTION_N_LO, n_hi=_RETENTION_N_HI):
+    """The EXTRA decoded-JSON bytes+objects `n_hi` calls of `fn` hold over `n_lo` calls.
+
+    Retention PER CALL, which is the question, rather than retention, which is not: each window takes
+    its own baseline snapshot, so a constant — a foreign warm cache that decodes once inside the
+    window — appears in both and cancels, while anything the path accumulates scales with the run.
+    """
+    size_lo, count_lo = _decoder_retention(fn, n_lo)
+    size_hi, count_hi = _decoder_retention(fn, n_hi)
+    return size_hi - size_lo, count_hi - count_lo
+
+
 def test_the_qc_poll_retains_NO_decoded_json_across_repetitions(tmp_path):
     """A GUARD ON A GOOD PROPERTY. It passes today; it fails the day someone caches prior summaries."""
     night = str(tmp_path / "2026-09-24")
@@ -5166,26 +5194,31 @@ def test_the_qc_poll_retains_NO_decoded_json_across_repetitions(tmp_path):
     _cap(night, "Polar_H10_02849638_20260924220000_ECG.txt", 3000)
     _cap(night, "Polar_H10_02849638_20260924220000_ACC.txt", 1200)
     _poll_once(night, devs)  # warm: first poll builds the caches
-    size, count = _decoder_retention(lambda: _poll_once(night, devs), 4)
-    assert count == 0, (
-        f"the poll path now retains {count} decoded-JSON objects ({size} B) across 4 polls. It decodes "
-        "the previous QC-SUMMARY every poll and merges foreign keys BY REFERENCE; holding those across "
-        "polls turns a per-poll read into an accumulator. Measured 0 at N=2/3/8/16 when this was written."
+    size, count = _decoder_slope(lambda: _poll_once(night, devs))
+    budget = _RETENTION_N_HI - _RETENTION_N_LO
+    assert count < budget, (
+        f"the poll path retains {count} more decoded-JSON objects ({size} B) over {_RETENTION_N_HI} "
+        f"polls than over {_RETENTION_N_LO} — at least one per extra poll, which is accumulation and "
+        "not warm-up. It decodes the previous QC-SUMMARY every poll and merges foreign keys BY "
+        "REFERENCE; holding those across polls turns a per-poll read into an accumulator. Measured +0 "
+        "objects at N=2/3/8/16 when this was written."
     )
 
 
 def test_CONTROL_the_retention_instrument_can_SEE_a_held_decoded_object(tmp_path):
-    """ANTI-VACUITY for the guard above, which asserts a ZERO. A measurement that reports 0 because it
-    cannot see anything would pass it forever, so the same function is pointed at a loop that retains on
-    purpose and must report growth."""
+    """ANTI-VACUITY for the guard above, which refuses a SLOPE. A measurement that reports no growth
+    because it cannot see anything would pass that guard forever, so the same function is pointed at a
+    loop that retains every decode on purpose, and it must report a slope the guard would refuse."""
     blob = json.dumps({"rows": [{"i": i, "s": f"value-{i}"} for i in range(200)]})
     held: list = []
-    size, count = _decoder_retention(lambda: held.append(json.loads(blob)), 4)
-    assert count > 0 and size > 0, (
-        f"the instrument reported {count} objects / {size} B for four deliberately retained decodes — "
-        "it cannot see retention, so the zero it reports for the poll path means nothing"
+    size, count = _decoder_slope(lambda: held.append(json.loads(blob)))
+    budget = _RETENTION_N_HI - _RETENTION_N_LO
+    assert count >= budget and size > 0, (
+        f"the instrument reported a slope of {count} objects / {size} B for a loop that retains EVERY "
+        f"decode, under the {budget} the guard above refuses — it cannot see accumulation, so the "
+        "absence of growth it reports for the poll path means nothing"
     )
-    assert len(held) == 4
+    assert len(held) == _RETENTION_N_LO + _RETENTION_N_HI
 
 
 # ── THE DIGEST NAMES ITS DENOMINATOR — the human-facing twin of #3067 ────────────────────────────
