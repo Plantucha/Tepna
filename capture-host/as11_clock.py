@@ -60,15 +60,23 @@ _ISO_RE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})")
 
 
 def parse_device_epoch_s(raw) -> float | None:
-    """A device GetDateTime string → floating epoch SECONDS, or None. Component ranges are validated so
-    calendar.timegm cannot silently roll an out-of-range field onto a wrong instant."""
+    """A device GetDateTime string → floating epoch SECONDS, or None.
+
+    The date goes through `datetime.date`, which refuses a day its month does not have.
+    `calendar.timegm` accepts one and rolls it onto a wrong instant: it answers 2026-03-03 for
+    `2026-02-31`, and 2026-03-01 for a leap day 2026 has no room for. A `1 <= day <= 31` test never
+    consults the month, so every short month admitted a confident wrong epoch. The Clock Contract
+    asks every parser for a real calendar day, and `clock.js` `_ckMk` applies the same rule in JS.
+    """
     if not isinstance(raw, str):
         return None
     m = _ISO_RE.match(raw)
     if m is None:
         return None
     year, month, day, hour, minute, second = (int(x) for x in m.groups())
-    if not (1 <= month <= 12 and 1 <= day <= 31):
+    try:
+        _dt.date(year, month, day)
+    except ValueError:
         return None
     if not (0 <= hour <= 23 and 0 <= minute <= 59 and 0 <= second <= 59):
         return None
