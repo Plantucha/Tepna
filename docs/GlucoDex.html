@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="a4c9da3c1f7f" data-compute-hash="614f7e9e620b">
+<html lang="en" data-manifest-hash="7044d01902a2" data-compute-hash="8197c3bfa8e5">
 <head>
 <!--
   GlucoDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-0/4J9SLGxLNIwbZruFbXE708Em+Oz72FHhgZpEhRUUs=' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-752dHc+hG5ypCbgraOWnmt6w88TZfwFC6jzboNKSiGM=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-9+LNNlzo7OJcV0tqBo/+YuvpMfmr45Rt4B7toctwSoM=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-Cv0u2I9YwZm5jvAom4gFQfIMWPy64JRPiXEm2o7elJ4=' 'sha256-Hjjq/dyCl54f7PO5KlTqSvb1kgh7Gm/NWD/7cWt770E=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-S7oiiKAsdZiGzULn0nl1JhGrzJFdM+x4GFDM5jQKgec=' 'sha256-bV9puip5cXhdmdjTxLQSmozaij4ixCzmMm4aPQpZ5Og=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-e3lYbSaQ1c4d3RrcThac0ONV7kOgx7c985GJvMrRvAI=' 'sha256-gd9IuoPK0m0h+mwKmCjCmBpm6ebuTXqb8O27YnJNX04=' 'sha256-oBErYB71Rgq5oQSRUzaJg5yCOgRJ0uspu0UYiNaxS3g=' 'sha256-orvBZlJUlXU6Xdf1LiHeobOeqZWhzFkmKqQ5+UypHKU=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-rGLXpq6j83e52OeAgGBacK4aHjjThJi9JZ+3sNfxISw=' 'sha256-yQjushTKQ6v7iYOVbjuXsrpUfXLBbTV7GbaG5tp5WZo='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/S4eLW4FyRWH7dQBDoa6y646EEp7/AJSPyIF6O3GErc=' 'sha256-0/4J9SLGxLNIwbZruFbXE708Em+Oz72FHhgZpEhRUUs=' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-752dHc+hG5ypCbgraOWnmt6w88TZfwFC6jzboNKSiGM=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-9+LNNlzo7OJcV0tqBo/+YuvpMfmr45Rt4B7toctwSoM=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-Cv0u2I9YwZm5jvAom4gFQfIMWPy64JRPiXEm2o7elJ4=' 'sha256-Hjjq/dyCl54f7PO5KlTqSvb1kgh7Gm/NWD/7cWt770E=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-S7oiiKAsdZiGzULn0nl1JhGrzJFdM+x4GFDM5jQKgec=' 'sha256-bV9puip5cXhdmdjTxLQSmozaij4ixCzmMm4aPQpZ5Og=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-e3lYbSaQ1c4d3RrcThac0ONV7kOgx7c985GJvMrRvAI=' 'sha256-oBErYB71Rgq5oQSRUzaJg5yCOgRJ0uspu0UYiNaxS3g=' 'sha256-orvBZlJUlXU6Xdf1LiHeobOeqZWhzFkmKqQ5+UypHKU=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-rGLXpq6j83e52OeAgGBacK4aHjjThJi9JZ+3sNfxISw=' 'sha256-yQjushTKQ6v7iYOVbjuXsrpUfXLBbTV7GbaG5tp5WZo='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>GlucoDex — Continuous Glucose Analyzer · v3.0.0</title>
@@ -10360,9 +10360,13 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       }
       if (!hasTime || grp.includes('total') || ci.group < 0) {
         // aggregate to the day (sum nutrients)
-        if (!days.has(key)) days.set(key, { key, ms, energy: 0, netCarbs: 0, carbs: 0, sugars: 0, added: 0, fiber: 0, protein: 0, fat: 0, _n: 0 });
+        /* ABSENCE F2 — the accumulator starts NULL, not 0, so a MEASURED 0 g total stays distinguishable
+           from a day with no cell for that column. Starting at 0 made the two one state, and the map
+           below then could not tell them apart: it OR-ed every field with null, so 0 g added sugar read
+           as "not recorded" and the day left the correlation (§∅). */
+        if (!days.has(key)) days.set(key, { key, ms, energy: null, netCarbs: null, carbs: null, sugars: null, added: null, fiber: null, protein: null, fat: null, _n: 0 });
         const D = days.get(key);
-        for (const k of ['energy', 'netCarbs', 'carbs', 'sugars', 'added', 'fiber', 'protein', 'fat']) if (rec[k] != null) D[k] += rec[k];
+        for (const k of ['energy', 'netCarbs', 'carbs', 'sugars', 'added', 'fiber', 'protein', 'fat']) if (rec[k] != null) D[k] = D[k] == null ? rec[k] : D[k] + rec[k];
         D._n++;
       }
     }
@@ -10383,11 +10387,17 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       }
       mealMarkers = [...byMeal.values()].map((m) => {
         const mod = Math.round(m.minSum / m.n);
-        return { minOfDay: mod, category: carbCategory(m.carbs / Math.max(1, m.n * 0 + 1)), label: m.label, carbsAvg: Math.round(m.carbs) };
-      });
-      // category from per-occurrence average carbs
-      mealMarkers.forEach((mm) => {
-        mm.category = carbCategory(mm.carbsAvg);
+        /* F3 — `m.carbs` sums EVERY serving in this bucket across EVERY day of the file: the bucket is a
+           time of day (round(minOfDay / 45)), not a calendar day, so ten breakfasts merge into one. The
+           old expression divided that total by `m.n * 0 + 1`, a constant 1, and the forEach below then
+           re-graded the same rounded total — so the field named `carbsAvg` carried a multi-day total and
+           `carbCategory` graded it: ten 20 g breakfasts read `heavy` at 200 g where each was `light`.
+           Divided by the occurrence count, so the average is an average and the grade is a meal-sized
+           number. `carbsTotal` keeps the old quantity under its own name and `occurrences` names the
+           divisor, so a reader can tell an average over ten days from one over a single serving. */
+        const carbsTotal = Math.round(m.carbs);
+        const carbsAvg = Math.round(m.carbs / m.n);
+        return { minOfDay: mod, category: carbCategory(carbsAvg), label: m.label, carbsAvg, carbsTotal, occurrences: m.n };
       });
     }
 
@@ -10397,14 +10407,14 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       .map((d) => ({
         key: d.key,
         ms: d.ms,
-        energy: Math.round(d.energy) || null,
-        netCarbs: Math.round(d.netCarbs) || null,
-        carbs: Math.round(d.carbs) || null,
-        sugars: Math.round(d.sugars) || null,
-        added: Math.round(d.added) || null,
-        fiber: Math.round(d.fiber) || null,
-        protein: Math.round(d.protein) || null,
-        fat: Math.round(d.fat) || null
+        energy: d.energy == null ? null : Math.round(d.energy),
+        netCarbs: d.netCarbs == null ? null : Math.round(d.netCarbs),
+        carbs: d.carbs == null ? null : Math.round(d.carbs),
+        sugars: d.sugars == null ? null : Math.round(d.sugars),
+        added: d.added == null ? null : Math.round(d.added),
+        fiber: d.fiber == null ? null : Math.round(d.fiber),
+        protein: d.protein == null ? null : Math.round(d.protein),
+        fat: d.fat == null ? null : Math.round(d.fat)
       }));
 
     return { shape: hasTime && mealMarkers && mealMarkers.length ? 'servings' : 'daily', hasTime, daily, mealMarkers, nDays: daily.length, nServings: servings.length };
@@ -11008,7 +11018,18 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
         stabilityScore: r.stabilityScore,
         pctActive: r.pctActive,
         tier: r.tier || null,
-        dawn: r.dawn && r.dawn.present ? { present: true, medianDelta: r.dawn.medianDelta } : { present: false },
+        /* §∅ — THREE STATES ON THE BUS. `dawnPhenomenon` answers `present: null` with a reason when no day
+           carries a 03–06h nadir beside at least two samples in 06–08h. This ternary tested truthiness only,
+           so null took the false arm: the canonical compute() export published a CHECKED negative and
+           dropped `reason`, while `glucoBuildSummaryExport` published the same record's null — two roads of
+           one node disagreeing about one fact. `false` now means only a measured rise below 20 mg/dL. */
+        dawn: r.dawn
+          ? r.dawn.present == null
+            ? { present: null, medianDelta: null, reason: r.dawn.reason || null }
+            : r.dawn.present
+              ? { present: true, medianDelta: r.dawn.medianDelta }
+              : { present: false }
+          : { present: null, medianDelta: null, reason: null },
         daypart: r.daypart || null
       },
       /* §F1.1 / §3.6 — the SLICEABLE trace. Without it `integrator-dsp.js hasCells` was always false, so
