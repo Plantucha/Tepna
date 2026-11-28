@@ -10827,6 +10827,70 @@
       }
     });
 
+    /* §∅ — a cross-window spread needs TWO windows. `aggregate` already nulls the CI below
+       N_FOR_ACROSS and the point when no window carries the device; the SPREAD was the one
+       quantity that got a 0, and `exportCsv:757` publishes it as `sigma_spread` for all three
+       devices. A range over one point does not exist, and a paper reads that column. The function
+       is SLICED OUT OF THE PAGE SOURCE AND EXECUTED — a source scan would pass on a re-indented
+       expression whose arithmetic had drifted. */
+    group('sigma-no-reference · a cross-window spread needs two windows', 'sigma-no-reference · absence · known-answer', function (T) {
+      var src = (env.sources || {})['sigma-no-reference-analysis.js'] || '';
+      T.ok('the σ page source is readable in this lane', src.length > 1000, 'sigma-no-reference-analysis.js not in env.sources — list it in BOTH lanes');
+      var a = src.indexOf('  function aggregate(windows) {');
+      var b = a >= 0 ? src.indexOf('\n  // ── Render', a) : -1;
+      T.ok('aggregate is sliceable out of the page', a >= 0 && b > a, 'the slice markers moved — update this group, do not delete it');
+      if (a < 0 || b <= a) return;
+      var AGG = null,
+        err = '';
+      try {
+        AGG = new Function('median', 'ba', 'blockBootstrapCI', 'acrossWindowCI', 'N_FOR_ACROSS', 'windows', 'var agg = (' + src.slice(a, b).trim() + ');\nreturn agg(windows);');
+      } catch (e) {
+        err = String((e && e.message) || e);
+      }
+      T.ok('the sliced aggregate evaluates with no page state', typeof AGG === 'function', 'keep it free of DOM and module globals' + (err ? ': ' + err : ''));
+      if (typeof AGG !== 'function') return;
+      var med = function (v) {
+        v = v.slice().sort(function (x, y) {
+          return x - y;
+        });
+        return v[v.length >> 1];
+      };
+      var baStub = function () {
+        return { bias: 0, sd: 0, loa: 0, arms: 0 };
+      };
+      var noBoot = function () {
+        return null;
+      };
+      var across = function (v) {
+        return { lo: Math.min.apply(null, v), hi: Math.max.apply(null, v) };
+      };
+      var run = function (ws) {
+        return AGG(med, baStub, noBoot, across, 3, ws);
+      };
+      var win = function (sg) {
+        return { n: 1000, sigma: sg, hh: [], vv: [], oo: [], neg: false, ctrlDrift: false };
+      };
+      var one = run([win({ h10: 1.2, verity: 1.5, o2: 2.9 })]);
+      var two = run([win({ h10: 1.2, verity: 1.5, o2: 2.9 }), win({ h10: 1.8, verity: 1.5, o2: 2.9 })]);
+      T.eq(
+        '§∅ one window publishes NO spread, for any device',
+        JSON.stringify(
+          ['h10', 'verity', 'o2'].map(function (k) {
+            return one.dev[k].spread;
+          })
+        ),
+        '[null,null,null]',
+        'a spread of 0 reads as perfect agreement across windows'
+      );
+      T.eq('…the population that made it unmeasurable rides beside it', [one.dev.h10.nWin, one.dev.verity.nWin, one.dev.o2.nWin].join('/'), '1/1/1');
+      T.eq('…and the POINT is still published — only the spread is absent', one.dev.o2.point, 2.9);
+      T.eq('CONTROL · two windows DO measure a spread', Math.round(two.dev.h10.spread * 1e6) / 1e6, 0.6);
+      T.eq('CONTROL · two equal values give a measured 0, not null', two.dev.o2.spread, 0, 'a 0 over two windows is a measurement and must survive this repair');
+      var cell = ['', 'o2', one.dev.o2.point, one.dev.o2.ci ? one.dev.o2.ci.lo : '', one.dev.o2.ci ? one.dev.o2.ci.hi : '', one.dev.o2.ciKind || '', one.dev.o2.nWin, one.dev.o2.spread].join(',');
+      T.eq('…so the CSV cell it feeds is EMPTY, not 0', cell.split(',').pop(), '');
+      T.ok('exportCsv writes the field itself, not a default', src.indexOf('d.nWin, d.spread') >= 0, 'a `d.spread || 0` in the export would restore the defect at the edge');
+    });
+
     /* ════ 2 · CROSS-NIGHT SIGNIFICANCE (#1 boundary fix) ════ */
     group('Cross-night significance — CI-includes-0 (#1)', 'crossnight-envelope', function (T) {
       var newRule = function (ci) {
@@ -39050,7 +39114,11 @@
         T.ok('no measurable drift statistic · `stat` is null and `rangeMs` is null, never a 0', noneDs.stat === null && noneDs.rangeMs === null, JSON.stringify(noneDs));
         T.ok('…`ms` is not finite, so a card refuses instead of colouring', !isFinite(noneDs.ms) && noneDs.ms === Infinity, String(noneDs.ms));
         var vd3 = PG.verdict({ min: 300 }, { ok: true, matchRate: 0.8, residIQR: 30, med: 200 }, { ok: true });
-        T.ok('…and the gate fails closed over it, under the unchanged old name', vd3.why.driftOK === false && vd3.why.driftStat === 'driftRange', JSON.stringify(vd3.why));
+        T.ok('…and `driftOK` is false, so the bound still fails closed', vd3.why.driftOK === false, JSON.stringify(vd3.why));
+        /* REPLACED LEG (2026-11-28-ABSENCE-pat-gate). This used to assert that the gate reports the OLD
+           name for a drift it never measured. Naming `driftRange` and labelling the night DRIFT-DOMINATED
+           invents a cause, so the name is now null and the night is refused for its own reason. */
+        T.eq('…and the gate REFUSES it instead of naming a statistic it never measured', vd3.label + '/' + vd3.why.driftStat, 'DRIFT NOT MEASURED/null');
       }
 
       /* ── AND THE RENDERER READS IT, SOURCE-SCANNED (this lane builds no DOM) ─────────────────────── */
@@ -40342,6 +40410,10 @@
       T.approx('sd = √variance', S.sd([2, 4, 4, 4, 5, 5, 7, 9]), Math.sqrt(32 / 7), 1e-12);
       T.eq('median (odd)', S.median([3, 1, 2]), 2);
       T.eq('median (even)', S.median([1, 2, 3, 4]), 2.5);
+      /* §∅ — an empty window has no median. `0` is a legal median on every input this kernel
+         serves, so the old guard published an unmeasured window as a measured zero. */
+      T.eq('median([]) → null, never 0', S.median([]), null);
+      T.eq('CONTROL · a MEASURED zero still answers 0', S.median([0]), 0);
       T.eq('sse', S.sse([1, 2, 3]), 2); // mean 2 → (1+0+1)
 
       // ── ICC(1,1) via one-way ANOVA ──
@@ -40355,6 +40427,7 @@
       T.approx('  · msb', icc.msb, 18, 1e-12);
       T.approx('  · msw', icc.msw, 0.5, 1e-12);
       T.approx('  · n0 (balanced → 2)', icc.n0, 2, 1e-12);
+      T.eq('CONTROL · medianOcc reads the guarded internal caller', icc.medianOcc, 2);
       // perfect between-subject separation, zero within → capped at 0.999
       var iccCap = S.iccOneWay([
         [10, 10],
@@ -65316,6 +65389,27 @@
           T.eq('§4 no stepP95 supplied ⇒ falls back to driftRange', PG.verdict(ovOK, cp({ driftRange: G.DRIFT_MAX_MS + 1 }), scOK).why.driftStat, 'driftRange');
           T.eq('§4 stepP95 supplied ⇒ that is what was weighed', PG.verdict(ovOK, cp({ stepP95: 10, driftRange: 400 }), scOK).why.driftStat, 'stepP95');
           T.eq('§4 no bins at all ⇒ no step, and the gate falls back rather than passing on a NaN', PG.driftStats([]).nSteps, 0);
+          /* ── §5 A RANGE NEEDS TWO POINTS (2026-11-28-ABSENCE-pat-gate) ───────────────────────────
+             `pat-feasibility-worker.js:847` computes `driftRange` as max minus min over the bin medians,
+             so a night with ONE bin publishes 0 — the best possible drift — for a quantity that had no
+             second point to measure, and `driftStatOf`'s fallback weighed that 0 against DRIFT_MAX_MS.
+             `PATGate.driftStats`' own `rangeOf` refuses under two entries; the fallback did not.
+             The CONTROL legs are the point: a measured 0 (two bins) must still pass, or the new refusal
+             is hiding a real night behind an empty case. */
+          var oneBin = cp({ stepP95: NaN, driftRange: 0, binsQualified: 1, binsTotal: 1 });
+          T.eq('§5 one 5-min bin ⇒ NOT promoted on a 0 ms range', PG.verdict(ovOK, oneBin, scOK).label, 'DRIFT NOT MEASURED');
+          T.eq('§5 …and it is a REFUSAL, not a downgrade', PG.verdict(ovOK, oneBin, scOK).tier, 'no');
+          T.eq('§5 …which names the population it had', PG.verdict(ovOK, oneBin, scOK).why.driftReason, 'drift not measurable: 1 bin median — a range needs two');
+          T.eq('§5 …and it no longer borrows a statistic name', PG.verdict(ovOK, oneBin, scOK).why.driftStat, null);
+          T.eq('§5 CONTROL · 0 ms over two bins IS a measured range ⇒ FEASIBLE', PG.verdict(ovOK, cp({ driftRange: 0, binsTotal: 2 }), scOK).label, 'FEASIBLE');
+          T.eq('§5 CONTROL · …and it is named as the range', PG.verdict(ovOK, cp({ driftRange: 0, binsTotal: 2 }), scOK).why.driftStat, 'driftRange');
+          var noStat = cp({ stepP95: NaN, driftRange: NaN });
+          T.eq('§5 a night with NO statistic is not called DRIFT-DOMINATED', PG.verdict(ovOK, noStat, scOK).label, 'DRIFT NOT MEASURED');
+          T.eq('§5 …and its stat is null, never the borrowed old name', PG.verdict(ovOK, noStat, scOK).why.driftStat, null);
+          T.eq('§5 driftStatOf over one bin does not call it a range', PG.driftStatOf({ ok: true, driftRange: 0, binsTotal: 1 }).stat, null);
+          T.eq('§5 …and a single QUALIFIED bin is refused the same way', PG.driftStatOf({ ok: true, driftRange: 0, binsQualified: 1 }).stat, null);
+          T.eq('§5 …while a pre-2026-08-10 caller that publishes no population is UNCHANGED', PG.driftStatOf({ ok: true, driftRange: 42 }).stat, 'driftRange');
+          T.eq('§5 …and the CELL does not print the 0 beside the refusal', PG.verdictCell({ vd: { label: 'DRIFT NOT MEASURED', tier: 'no' }, cp: oneBin }).text, 'DRIFT NOT MEASURED');
           /* ── PAT-WINDOW-CENSORING §2 — a night the PHYS window has eaten is REFUSED, not scored ──
              `[200,650]` was treated as a plausibility filter; it is a censoring cut. Where the
              inter-device offset puts the true lag outside it, the surviving beats are an edge-biased
@@ -104298,6 +104392,135 @@
         return m.type === 'done';
       })[0];
       T.eq('deterministic — a second reconstruction reproduces the identical result', JSON.stringify(res), JSON.stringify(d2 && d2.result));
+    });
+
+    /* ════ A FAILED JOB'S ANNOTATION MUST SURVIVE THE RUN — qrs-yield-analysis ═══════════════════════
+       `run()` pushed each `{type:'done', error}` message into `JOB_ERRORS`, wrote the count to the status
+       pill, then wrote a second status in the same synchronous block: the browser paints once, so the
+       failure text never reached the screen, and `RESULT` carried no member for it, so the exported JSON
+       said nothing about jobs that contributed no sample. Both statements live in `run()`'s tail and the
+       export literal lives in `analyze()`, so this group SLICES those three statement groups out of the
+       page source and drives them with stubs. No page code moved to make this testable: the anchors are
+       the page's own lines, and the anchor legs fail if a slice stops resolving. */
+    group('qrs-yield · a failed job is announced beside the result, and its count reaches the export', 'qrs-yield-analysis · analysis-page · coverage', function (T) {
+      var src = (env.sources && env.sources['qrs-yield-analysis.js']) || '';
+      if (!src && typeof require === 'function') {
+        try {
+          src = require('fs').readFileSync('qrs-yield-analysis.js', 'utf8');
+        } catch {}
+      }
+      T.ok('the page source is readable', !!src, src ? src.length + ' bytes' : 'qrs-yield-analysis.js absent from env.sources and from disk');
+      if (!src) return;
+
+      function slice(label, startNeedle, endNeedle) {
+        var a = src.indexOf(startNeedle);
+        var n = a < 0 ? -1 : src.split(startNeedle).length - 1;
+        T.eq('the ' + label + ' anchor appears exactly once', n, 1, JSON.stringify(startNeedle.slice(0, 58)));
+        var b = a < 0 ? -1 : src.indexOf(endNeedle, a);
+        T.ok('the ' + label + ' closes where the page expects', b >= 0, JSON.stringify(endNeedle.slice(0, 40)));
+        return a >= 0 && b >= 0 ? src.slice(a, b + endNeedle.length) : '';
+      }
+      var tail = slice('run() tail', '    /* ANNOTATE the finished run', '      $(id).disabled = !nWin;\n    });');
+      var resultLit = slice('RESULT literal', '    RESULT = {\n', '      arms: {}\n    };');
+      var head = slice('run() head', "    $('run').disabled = true;", '    setProg(0);');
+      if (!tail || !resultLit || !head) return;
+
+      /* ── the terminal status must CARRY the note, because it is the only write the browser paints ── */
+      function driveTail(errors, cancel, nEcg, nPpg) {
+        var writes = [],
+          analyzed = 0;
+        var els = { run: {}, dlCsv: {}, dlStats: {}, dlFig: {}, cancel: { style: {}, disabled: false } };
+        var fn = new Function('setStatus', 'setProg', '$', 'WIN', 'CANCEL', 'JOB_ERRORS', 'analyze', tail + '\nreturn nWin;');
+        var nWin = fn(
+          function (t, c) {
+            writes.push({ t: t, c: c });
+          },
+          function () {},
+          function (id) {
+            return els[id] || null;
+          },
+          { ECG: new Array(nEcg).fill(0), PPG: new Array(nPpg).fill(0) },
+          cancel,
+          errors.slice(),
+          function () {
+            analyzed++;
+          }
+        );
+        return { writes: writes, nWin: nWin, analyzed: analyzed };
+      }
+      var two = driveTail(['not ready', 'boom'], false, 3, 0);
+      T.eq(
+        'the tail writes the status exactly once — a second write erases the first before paint',
+        two.writes.length,
+        1,
+        two.writes
+          .map(function (w) {
+            return w.t;
+          })
+          .join(' | ')
+      );
+      T.ok(
+        '§∅ · a 2-job failure is still on screen when the run ends',
+        !!two.writes[0] && /2 job\(s\) FAILED and contributed no sample/.test(two.writes[0].t) && /first: not ready/.test(two.writes[0].t),
+        two.writes[0] && two.writes[0].t
+      );
+      T.eq('…and the pill is idle, not the green done colour', two.writes[0] && two.writes[0].c, 'idle');
+      T.ok('…and the run still analysed its windows', two.analyzed === 1 && two.nWin === 3, 'analyzed=' + two.analyzed + ' nWin=' + two.nWin);
+
+      var clean = driveTail([], false, 3, 0);
+      T.eq('control · three windows and no failure reads as a clean finish', clean.writes.length === 1 && clean.writes[0].t, 'analyzing 3 windows');
+      T.eq('control · …in the done colour', clean.writes[0] && clean.writes[0].c, 'done');
+
+      var canc = driveTail(['timeout'], true, 0, 0);
+      T.ok(
+        'control · a cancelled run keeps its word AND its count',
+        !!canc.writes[0] && /^cancelled — partial · 0 windows/.test(canc.writes[0].t) && /1 job\(s\) FAILED/.test(canc.writes[0].t),
+        canc.writes[0] && canc.writes[0].t
+      );
+
+      /* ── the export: the count and its first cause reach RESULT, which is what `dlStats` writes ── */
+      function driveResult(errors) {
+        /* RESULT is the new Function's parameter, so the literal assigns a fresh object: return what the
+           function returned, not the placeholder passed in. */
+        return new Function('RESULT', 'targetN', 'JOB_ERRORS', resultLit + '\nreturn RESULT;')({}, 60, errors.slice());
+      }
+      var r2 = driveResult(['not ready', 'boom']);
+      T.eq('the export carries the failed-job count', r2.jobErrors, 2);
+      T.eq('…and the first failure text, so the cause is not only on a transient pill', r2.jobErrorFirst, 'not ready');
+      T.eq('control · the requested subject count is still exported unchanged', r2.nPatients, 60);
+      var r0 = driveResult([]);
+      T.eq('control · a clean run exports a count of 0', r0.jobErrors, 0);
+      T.eq('control · …and no first error — null, never an empty string', r0.jobErrorFirst, null);
+
+      /* ── a second run must not inherit the first run's failures ── */
+      var headRes = (function () {
+        var els = { run: {}, cancel: { style: {}, disabled: false }, nSubj: { value: '60' } };
+        var fn = new Function(
+          '$',
+          'setStatus',
+          'setProg',
+          'WIN',
+          'CANCEL',
+          'JOB_ERRORS',
+          'targetN',
+          head + '\nreturn { n: JOB_ERRORS.length, win: WIN.ECG.length + WIN.PPG.length, cancel: CANCEL, target: targetN };'
+        );
+        return fn(
+          function (id) {
+            return els[id] || null;
+          },
+          function () {},
+          function () {},
+          { ECG: [1], PPG: [2] },
+          true,
+          ['left over from the previous run'],
+          0
+        );
+      })();
+      T.eq('§∅ · a second run starts with no failures from the first', headRes.n, 0, headRes.n + ' failure(s) carried over');
+      T.eq('control · the head still clears the previous windows', headRes.win, 0);
+      T.eq('control · …the previous cancel flag', headRes.cancel, false);
+      T.eq('control · …and still reads the requested subject count', headRes.target, 60);
     });
 
     /* ════ 22 · PROPERTY / METAMORPHIC — HRV invariants + SignalFrame contract ════

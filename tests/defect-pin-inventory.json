@@ -196,6 +196,13 @@
       "mechanism": "predicate-strength",
       "reaimed": "2026-11-09",
       "why": "It asserted only that the verdict reaches the caller, so it passed while the returned object described a publish that never happened."
+    },
+    {
+      "file": "tests/dex-tests.js",
+      "quote": "ABSENCE-pat-gate). This used to assert that the gate reports the OLD",
+      "mechanism": "expected-value",
+      "reaimed": "2026-11-28",
+      "why": "It asserted the borrowed name `driftRange` and the DRIFT-DOMINATED label for a night whose drift was never measured, so the expectation was the defect's own output."
     }
   ]
 }
