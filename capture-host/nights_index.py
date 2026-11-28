@@ -120,6 +120,23 @@ COLUMNS = tuple(NODES) + tuple(DERIVED)
 # consumer, which already refuses by name (`ring-offset-never-advances`) rather than ignoring the file.
 ARRIVAL: tuple[str, ...] = ("*_PMDARRIVAL.csv",)
 
+# EVERY stream's VALIDITY sidecars (writers._RunSidecar, writers._SeamSidecar). Same shape and same
+# reason as `ARRIVAL` above: not an analyzer's ingest, so not a node's file list, and the monitor's
+# derived clicks hand them over. A page that solves a corner from a stream needs the stream's own
+# statement of which spans are real — CLAUDE.md §∅: validity travels OUT OF BAND, and a consumer
+# cannot null what it cannot distinguish.
+#
+# 🔴 ONE WILDCARD, BY THE WRITER'S OWN RULE, NOT A STREAM TABLE. `_RunSidecar` derives `<base>.txt` ->
+# `<base>RUNS.txt` and `_SeamSidecar` derives `<base>SEAMS.txt`, both by rule and deliberately not by a
+# per-stream table ("derived by rule rather than by a per-stream table that could fall behind",
+# writers.py:1388). A glob keyed on a stream name would fall behind the same way the ring's arrival
+# sidecar did: the file exists, the consumer reads it, and the monitor hands over a file set with a hole
+# in it. These globs match the shape the writers produce, so a stream added later cannot fall out.
+#
+# These names cannot open a session: `_OPENS` is built from `NODES` alone, and a sidecar is in neither
+# the node globs nor this field's reach into them.
+SIDECAR: tuple[str, ...] = ("*RUNS.txt", "*RUNS.csv", "*SEAMS.txt", "*SEAMS.csv")
+
 
 # 🔴 ONLY A FILE AN ANALYZER READS OPENS A SESSION. Every `NODES` glob, flattened, minus the date-keyed
 # CPAP trees, which carry no session stamp. Any stamped name used to open one, so the ring's hourly
@@ -949,6 +966,9 @@ def night_entry(
     out["arrival"] = sorted(
         os.path.relpath(f, root) for p in ARRIVAL for f in _recording_files(night_dir, p, scope, stamps)
     )
+    out["sidecars"] = sorted(
+        os.path.relpath(f, root) for p in SIDECAR for f in _recording_files(night_dir, p, scope, stamps)
+    )
     # the RECORDINGS beside the folder view — see `recordings_of`. Additive: every key above is unchanged.
     out["recordings"], out["recordings_unassigned"] = recordings_of(out)
     return out
@@ -974,7 +994,13 @@ def recordings_of(entry: dict) -> tuple[list[dict], list[str]]:
     order the nights happened."""
     by_band: dict[str, dict] = {}
     unassigned: list[str] = []
-    lists: list[tuple[str, list[str]]] = [("arrival", list(entry.get("arrival") or []))]
+    # The two NON-NODE lists travel the same way, and both are named here rather than in the loop below:
+    # a sidecar list that stayed out of this partition would read EMPTY on every adopted recording, which
+    # is the defect the comment above `DERIVED` records for `arrival`.
+    lists: list[tuple[str, list[str]]] = [
+        ("arrival", list(entry.get("arrival") or [])),
+        ("sidecars", list(entry.get("sidecars") or [])),
+    ]
     for node in NODES:
         cell = entry.get(node)
         if isinstance(cell, dict) and cell.get("files"):
@@ -993,17 +1019,27 @@ def recordings_of(entry: dict) -> tuple[list[dict], list[str]]:
             b0, b1 = nightqc.night_key_band(ts)
             name = _band_date(b0)
             r = by_band.setdefault(
-                name, {"recording": name, "begin": b0, "end": b1, "first": ts, "arrival": [], "files": {}}
+                name,
+                {
+                    "recording": name,
+                    "begin": b0,
+                    "end": b1,
+                    "first": ts,
+                    "arrival": [],
+                    "sidecars": [],
+                    "files": {},
+                },
             )
             r["first"] = min(r["first"], ts)
-            if key == "arrival":
-                r["arrival"].append(f)
+            if key in ("arrival", "sidecars"):
+                r[key].append(f)
             else:
                 r["files"].setdefault(key, []).append(f)
     out = []
     for name in sorted(by_band):
         r = by_band[name]
         r["arrival"] = sorted(r["arrival"])
+        r["sidecars"] = sorted(r["sidecars"])
         r["files"] = {k: sorted(v) for k, v in sorted(r["files"].items())}
         out.append(r)
     return out, sorted(unassigned)

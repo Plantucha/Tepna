@@ -5,6 +5,7 @@ analyzer with that night's files loaded. The HTML contract is checked as text �
 tests' idiom — because the load runs in a browser against a same-origin app window."""
 
 import os
+import re
 
 import webmon
 from tests._srcscan import split_segment, until_anchor
@@ -1293,8 +1294,12 @@ def test_a_per_device_chip_opens_its_own_devices_files_only():
     assert nosuch["files"] == [] and "nosuch" in nosuch["reason"], nosuch
     # CONTROL: the cell's node-wide click is untouched, and it is the only reading that spans devices
     assert cell["files"] == [v_ppg, v_ppi, v_frag, r_ppg, r_p2w, muse], cell
-    # the hat's three corners are the chest, the arm and the finger: the headband file never reaches it
-    assert hat["files"] == [v_ppg, v_ppi, v_frag, r_ppg, r_p2w], hat
+    # THE HEADBAND NOW REACHES THE HAT (owner, 2026-11-28: "I don't see 4 corner hat surfaced").
+    # This leg pinned the opposite until today, and the pin was correct for the code: the arm stripped
+    # `Muse_` and `sensor-trio-night.js` read `no-muse-file` on every night of the archive. The page has
+    # classified the frame file as the forehead corner since #5867, so the hat's corner count is now the
+    # night's and not the arm's. The device chips above are the control: their scoping is untouched.
+    assert hat["files"] == [v_ppg, v_ppi, v_frag, r_ppg, r_p2w, muse], hat
     assert "f.dataset.dev" in html, "the click drops the device the chip carried"
 
 
@@ -1415,3 +1420,163 @@ def test_the_fused_tab_muse_column_reads_not_recorded_without_a_muse_file():
     assert "data-node" not in cell_n and "not recorded this night" in drawer_n, (cell_n, drawer_n)
     assert cls_m == "ok" and 'data-node="EEGDex"' in cell_m, cell_m
     assert 'data-node="EEGDex"' in drawer_m and 'data-dev="muse"' in drawer_m, drawer_m
+
+
+# ── THE FOURTH CORNER ───────────────────────────────────────────────────────────────────────────────
+# Owner, 2026-11-28, on a screenshot of the fused tab: "I don't see 4 corner hat surfaced, or any other
+# like 4x pat". Both pages solve four sites and have since #5867. `nightFiles` handed them three, so the
+# panel read `no-muse-file` on every night the archive holds. One test per remedy item of board #9594.
+_HAT_ARMS = ("3 corner hat", "PAT", "PAT fused")
+
+
+def _hat_night(muse=True, sidecars=True):
+    """One four-corner night as the index publishes it, with the headband and its sidecars optional."""
+    d = "2026-11-25/"
+    n = {
+        "night": "2026-11-25",
+        "ECGDex": {"files": [d + "Polar_H10_SN03_20261125220000_ECG.txt"], "loadable": True},
+        "PPGDex": {
+            "files": [
+                d + "Polar_VeritySense_SN02_20261125220000_PPG.txt",
+                d + "Wellue_O2Ring-S_SN01_20261125220000_PPG.txt",
+            ],
+            "loadable": True,
+        },
+        "OxyDex": {"files": [d + "Wellue_O2Ring-S_SN01_20261125220000_SPO2.csv"], "loadable": True},
+        "MotionDex": {"files": [d + "Polar_H10_SN03_20261125220000_ACC.txt"], "loadable": True},
+        "arrival": [d + "Polar_H10_SN03_20261125220000_PMDARRIVAL.csv"],
+        "sidecars": [],
+    }
+    if muse:
+        n["PPGDex"]["files"].append(d + "Muse_S-Athena_TEST0001_20261125220000_RAW.txt")
+    if sidecars:
+        n["sidecars"] = [
+            d + "Polar_VeritySense_SN02_20261125220000_PPGRUNS.txt",
+            d + "Polar_VeritySense_SN02_20261125220000_PPGSEAMS.txt",
+        ]
+        if muse:
+            n["sidecars"] += [
+                d + "Muse_S-Athena_TEST0001_20261125220000_RAWRUNS.txt",
+                d + "Muse_S-Athena_TEST0001_20261125220000_RAWSEAMS.txt",
+            ]
+    return n
+
+
+def _run_arms(nights):
+    """`nightFiles` over the shipped source, for every derived arm, on each given night."""
+    import json
+    import subprocess
+
+    node = _node_or_skip()
+    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    html = open(os.path.join(here, "monitor.html"), encoding="utf-8").read()
+    src = _extract_fn(html, "nodeFileList", "\nasync function openNight")
+    assert "PAT_OPTICAL" in src, "the optical pattern is gone — this test would read nothing"
+    assert "nFusSiteList" in src, "the site list is gone — this test would read nothing"
+    prog = (
+        "const NIGHT_DERIVED = ['3 corner hat','PAT','PAT fused'];\n"
+        + _NDEV
+        + "\n"
+        + src
+        + "\nconst NS = "
+        + json.dumps(nights)
+        + ";\nconst ARMS = "
+        + json.dumps(_HAT_ARMS)
+        + ";\nconsole.log(JSON.stringify(NS.map(n => {\n"
+        "  const o = { files: {}, sites: {} };\n"
+        "  for (const a of ARMS) {\n"
+        "    o.files[a] = nightFiles(n, a).files;\n"
+        "    o.sites[a] = nFusSiteList(n, { node: a }).map(s => s.k);\n"
+        "  }\n"
+        "  return o;\n"
+        "})));"
+    )
+    r = subprocess.run([node, "-e", prog], capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0, r.stderr
+    return json.loads(r.stdout)
+
+
+def test_every_derived_arm_hands_over_the_headband_frame_file_when_the_night_has_one():
+    """REMEDY 1 of board #9594. The hat stripped `Muse_`, and PAT kept only the two `_PPG.txt` devices.
+    The headband writes NO `_PPG.txt` at all — `pat-feasibility.js:105` and `sensor-trio-night.js:150`
+    both read its optics out of `Muse_*_RAW.txt` — so a suffix filter excluded it by a shape it cannot
+    have. Every arm must now carry it."""
+    got = _run_arms([_hat_night()])[0]
+    for arm in _HAT_ARMS:
+        frame = [f for f in got["files"][arm] if f.endswith("_RAW.txt")]
+        assert frame == ["2026-11-25/Muse_S-Athena_TEST0001_20261125220000_RAW.txt"], (arm, got["files"][arm])
+
+
+def test_the_validity_sidecars_reach_every_derived_arm():
+    """REMEDY 1, second half: "Check that the RUNS and SEAMS companions reach the page too." Both pages
+    resolve a companion NAME against the set they were handed, so a sidecar the monitor keeps back is a
+    sidecar the page reports as absent (CLAUDE.md §∅ — validity travels out of band)."""
+    got = _run_arms([_hat_night()])[0]
+    for arm in _HAT_ARMS:
+        side = sorted(f for f in got["files"][arm] if f.endswith(("RUNS.txt", "SEAMS.txt")))
+        assert side == [
+            "2026-11-25/Muse_S-Athena_TEST0001_20261125220000_RAWRUNS.txt",
+            "2026-11-25/Muse_S-Athena_TEST0001_20261125220000_RAWSEAMS.txt",
+            "2026-11-25/Polar_VeritySense_SN02_20261125220000_PPGRUNS.txt",
+            "2026-11-25/Polar_VeritySense_SN02_20261125220000_PPGSEAMS.txt",
+        ], (arm, got["files"][arm])
+
+
+def test_a_night_with_no_headband_hands_over_exactly_what_it_did_before():
+    """REMEDY 2 and 3, the CONTROL: "A night without one reads three, exactly as today." A night with no
+    Muse file must keep its green cell and its three corners. Asserted as the absence of any Muse path
+    and as the three-site count, so a future looser pattern cannot pass this by renaming a file."""
+    got = _run_arms([_hat_night(muse=False)])[0]
+    for arm in _HAT_ARMS:
+        assert not [f for f in got["files"][arm] if "Muse" in f], (arm, got["files"][arm])
+        assert got["sites"][arm] == ["chest", "ankle", "finger"], (arm, got["sites"][arm])
+
+
+def test_the_cell_counts_the_sites_the_arm_will_hand_over_and_never_a_sidecar():
+    """REMEDY 2: "Name the cell by the corners it will solve." The count is read from the arm's own file
+    set, so the cell and the hand-over cannot disagree — the static `3-corner hat` label is what the
+    owner read on a four-corner night. A sidecar never names a site: the ring leaves a `_SPO2RUNS.csv`
+    on a night whose raw pleth never recorded, and counting it would promise a corner the page cannot
+    solve."""
+    four, three = _run_arms([_hat_night(), _hat_night(muse=False)])
+    for arm in _HAT_ARMS:
+        assert four["sites"][arm] == ["chest", "ankle", "finger", "forehead"], (arm, four["sites"][arm])
+        assert len(three["sites"][arm]) == 3, (arm, three["sites"][arm])
+    ring_runs_only = _hat_night(muse=False, sidecars=False)
+    ring_runs_only["OxyDex"] = {"files": [], "loadable": True}
+    ring_runs_only["PPGDex"]["files"] = [f for f in ring_runs_only["PPGDex"]["files"] if "O2Ring" not in f]
+    ring_runs_only["sidecars"] = ["2026-11-25/Wellue_O2Ring-S_SN01_20261125220000_SPO2RUNS.csv"]
+    got = _run_arms([ring_runs_only])[0]
+    for arm in _HAT_ARMS:
+        assert "finger" not in got["sites"][arm], (arm, got["sites"][arm])
+
+
+def test_the_headband_is_an_extra_corner_and_never_a_requirement():
+    """REMEDY 3: "Do not add a `muse` entry to `needs`." The three derived columns keep their three-device
+    `needs`, so a night without a Muse file keeps the green cell it has today. Read off the shipped
+    column table rather than a copy of it."""
+    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    html = open(os.path.join(here, "monitor.html"), encoding="utf-8").read()
+    start = html.index("const NIGHT_FUSED = [")
+    table = html[start : html.index("];", start)]
+    assert "node:'3 corner hat'" in table, "the column table moved — this test reads nothing"
+    # The Muse DEVICE column carries `dev:'muse'`, which is what makes a night with no headband read
+    # "not recorded" rather than a red square. The rule is about `needs`: no derived tool may REQUIRE it.
+    needs = re.findall(r"needs:\[([^\]]*)\]", table)
+    assert needs, table
+    for one in needs:
+        assert "muse" not in one, one
+    for noun in ("sites:'corners'", "sites:'sites'"):
+        assert noun in table, (noun, table)
+
+
+def test_the_hat_column_no_longer_promises_three_corners_in_its_own_name():
+    """REMEDY 2, the label the owner actually read. A column header is one string for every night, so it
+    cannot carry a per-night count — but it must not CONTRADICT one either. `3-corner hat` over a cell
+    reading four corners is the contradiction."""
+    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    html = open(os.path.join(here, "monitor.html"), encoding="utf-8").read()
+    start = html.index("const NIGHT_FUSED = [")
+    table = html[start : html.index("];", start)]
+    assert "3-corner hat" not in table and "3-hat fused" not in table, table
+    assert "name:'Corner hat'" in table and "name:'Hat fused'" in table, table
