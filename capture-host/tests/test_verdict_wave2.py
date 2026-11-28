@@ -68,6 +68,17 @@ def test_ble_sniff_an_empty_capture_is_NOT_RUN_not_a_silent_ring():
     assert v["result"] is None and v["population"]["eligible"] == 0
 
 
+def test_ble_sniff_a_capture_whose_every_record_failed_crc_is_NOT_RUN_not_FAIL():
+    """Shrike BS-1: the guard read records CARRIED, so three CRC-bad records reached FAIL with
+    `checked: 0`. That is an absence verdict over nothing examined, and the contract says NOT_RUN."""
+    v = ok(ble_sniff.verdict_object(_sniff(3, 3, 0)), "NOT_RUN")
+    assert v["population"] == {"checked": 0, "eligible": 3, "excluded": 3}
+    assert v["result"] is None and v["reason"] == "all 3 records failed CRC — nothing was classified"
+    # The two NOT_RUN causes name themselves apart: an empty capture never reads as a CRC failure.
+    empty = ok(ble_sniff.verdict_object(_sniff(0, 0, 0)), "NOT_RUN")
+    assert empty["reason"] == "the capture carried 0 records — nothing was classified"
+
+
 def test_ble_sniff_sample_and_cli(capsys):
     ok(ble_sniff.verdict_sample(), "PASS")
     assert ble_sniff.main(["--verdict-sample"]) == 0

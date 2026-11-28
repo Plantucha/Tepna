@@ -135,16 +135,21 @@ def snapshot() -> dict:
         # `offline_op/` key, against 445 link-error occurrence lines and 887 offline_op lines in the
         # same 72 h of journal.
         #
-        # §∅ is honoured rather than bent by this: a failures-only op now publishes its COUNTS (a count
-        # of 0 is a measurement) with `rate: None`, because it has no denominator and inventing one
-        # would be the fabrication the rule forbids. `None` here reads "nobody counted the attempts",
-        # which is the true statement.
+        # §∅ is honoured rather than bent by this: a failures-only op publishes its FAILURE counts with
+        # `rate: None`, because it has no denominator and inventing one would be the fabrication the
+        # rule forbids. `None` here reads "nobody counted the attempts", which is the true statement.
+        #
+        # 🔴 AND SO ARE `attempts` AND `successes` (Shrike BL-1, 2026-11-28). They used to read 0 from a
+        # store the op never wrote, so the row said "nobody counted" in `rate` and "counted, zero" in
+        # the two counts. An op counts its attempts once `attempt()` has run for it; until then both
+        # counts are `None`. A `successes` of 0 beside a counted `attempts` stays a measured zero.
         keys = set(_ATTEMPTS) | set(_SUCCESSES) | {(op, dev) for op, dev, _cls in _FAILURES}
         ops = {}
         for op, dev in sorted(keys):
+            counted = (op, dev) in _ATTEMPTS or (op, dev) in _SUCCESSES
             ops[f"{op}/{dev}"] = {
-                "attempts": attempts(op, dev),
-                "successes": successes(op, dev),
+                "attempts": attempts(op, dev) if counted else None,
+                "successes": successes(op, dev) if counted else None,
                 "rate": success_rate(op, dev),  # the ONE place the §∅ rule lives
                 "failures": failures(op, dev),
             }
@@ -175,14 +180,18 @@ def snapshot() -> dict:
 FIRST_LINE = "no previous line this process"
 
 
-def _delta(cur: int, prev: dict | None, key: str) -> int | None:
-    """One figure's increment, or `None` when there is no previous line to measure against."""
-    if prev is None:
+def _delta(cur: int | None, prev: dict | None, key: str) -> int | None:
+    """One figure's increment, or `None` when there is no previous line to measure against, or when
+    the figure itself was never counted (a failures-only op's `attempts`, Shrike BL-1)."""
+    if prev is None or cur is None:
         return None
     # A TALLY, per the house rule's own reason: these keys appear on their first bump, so a key the
     # previous line omits was counted exactly zero times and the default IS the measurement. The
     # absence this function reports is the absent LINE above, not an absent key (see the block above).
-    return cur - int(prev.get(key, 0))
+    # A `None` baseline is an op that had not yet counted attempts on the previous line. Its counter
+    # appears on its first bump, so that baseline is zero by the same construction as an absent key.
+    base = prev.get(key)
+    return cur - (0 if base is None else int(base))
 
 
 def deltas(snap: dict, prev: dict | None) -> dict:
