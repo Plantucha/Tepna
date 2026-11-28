@@ -83,7 +83,7 @@ defaults:
 
 jobs:
   # ── reuse (identical tree): skip the heavy jobs when the merge queue already tested this tree green ──
-  # tools/ci-tree-reuse.mjs holds the rule and its evidence (board #9312, #9314). A push to main only;
+  # tools/ci-tree-reuse.mjs holds the rule and its evidence (board #9312, #9314, #9407). A push to main only;
   # on any other event this job is skipped and the full workflow runs. It fails open.
   reuse:
     # Not sampled yet: a sparse checkout plus one API read. Re-derive it from `tools/ci-timing.mjs` once it has runs.

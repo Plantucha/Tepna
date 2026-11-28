@@ -18,8 +18,9 @@ description: Use when a finished PR has to reach main — the draft handoff to t
 - **Mergify tests a batch of up to 4 PRs on a `mergify/merge-queue/` draft PR**, then squashes each.
   The walker skips those branches. Never push to one or close one.
 - **A main push run can skip its heavy jobs.** In `tests`, `capture-host-ci` and `local-steps`, the
-  `reuse (identical tree)` job skips them when a green queue run tested the same tree. Its summary
-  names that run. A reused run is not a timing sample, so read a workflow's duration history from
+  `reuse (identical tree)` job skips them when a green pull_request run (a queue batch or a PR head)
+  tested the same tree. In `capture-host-ci` that run must also have run pytest on every leg. Its
+  summary names that run and its event (#9407). A reused run is not a timing sample, so read a workflow's duration history from
   `tools/ci-timing.mjs`, which drops reused runs (#9312, #9328).
 - **BEHIND is not a block.** The `protect-main` ruleset is no longer strict (2026-11-18), so a PR
   that is BEHIND main can merge, and Mergify tests it on top of main itself. Do not update a BEHIND PR
