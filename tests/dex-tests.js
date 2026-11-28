@@ -49371,6 +49371,141 @@
        this node has run no four-way measurement and may not write `unchanged` over a fact nobody
        diffed. And the lane contract, because a ledger whose resolver is half-wired must throw rather
        than publish a state nobody computed (§∅). */
+    /* THE CARD RULE (owner, 2026-11-27, in chat: "if value doesnt exist, card probably shouldnt be
+       displayed. if value failed to be measured, it should be displayed with reason"; routed as board
+       #9467, which replaced the `structural: true` field of #9463).
+
+       ONE QUESTION PER CELL: did the node attempt this measurement on an input that is present? The
+       four rows of the ruling's own table are the four legs below, and each is checked where it is
+       decided — the state on the cell, the drop in the render.
+
+       ⚠ THE EXPORT IS NOT THE PANEL. Every state keeps `null` and its reason in the export (§∅), so a
+       machine reader still reads a fact the panel drops. A leg holds that apart, because deleting the
+       cell was the option the ruling rejected. */
+    group('The card rule — a fact that cannot exist draws no card, a measurement that failed draws its reason', 'sq-table · card-rule · §∅ · §🎫', function (T) {
+      var S = env.SQTable;
+      if (!S || typeof S.sqCell !== 'function' || typeof S.sqDrawn !== 'function') {
+        T.skip('SQTable.sqCell + sqDrawn unavailable in this realm');
+        return;
+      }
+
+      // 0 · THE VOCABULARY IS CLOSED. A fifth state is a state no reader of the table can act on.
+      T.eq('three states, and no fourth', Object.keys(S.SQ_CELL_STATES).sort().join(','), 'failed,measured,not-applicable');
+
+      // 1 · A FINITE VALUE IS MEASURED, whatever the caller says about it.
+      var m = S.sqCell(12.5, 'ms', 'a reason that must not be read');
+      T.eq('a finite value reads `measured`', m.state, 'measured');
+      T.eq('…and carries no reason', m.reason, null);
+      T.ok('…and draws', S.sqDrawn(m) === true);
+
+      // 2 · RULING ROW 4 — the input is present and the measurement refused. THE CARD DRAWS.
+      var f = S.sqCell(null, 'ms', 'the window holds a clock seam, so no rate is formed over it');
+      T.eq('an undeclared absence reads `failed`', f.state, 'failed');
+      T.ok('…and draws, because a reader can act on it', S.sqDrawn(f) === true);
+      T.eq('…with its value still null', f.value, null);
+      T.ok('…and its reason kept', /clock seam/.test(f.reason));
+
+      // 3 · RULING ROWS 1 to 3 — no input stream, a fact undefined for the channel, or a fact this
+      //     node does not compute. THE CARD DOES NOT DRAW, and the export keeps every byte of it.
+      var na = S.sqCell(null, 'dB', 'not-measured: this node computes no in-band SNR', { state: 'not-applicable' });
+      T.eq('a declared not-applicable cell holds that state', na.state, 'not-applicable');
+      T.ok('…and draws no card', S.sqDrawn(na) === false);
+      T.eq('…while the export still carries the null', na.value, null);
+      T.ok('…and still carries the reason, so a machine reader loses nothing', /computes no in-band SNR/.test(na.reason));
+      T.eq('…and the unit, so the dropped fact is still identifiable', na.unit, 'dB');
+
+      // 4 · A CONTRADICTION THROWS at wiring time rather than publishing a state nobody computed.
+      var t1 = null,
+        t2 = null;
+      try {
+        S.sqCell(7, 'ms', null, { state: 'not-applicable' });
+      } catch (e) {
+        t1 = (e && e.message) || String(e);
+      }
+      T.ok('a finite value declared not-applicable THROWS', !!t1 && /cannot be either absence/.test(t1), t1 || 'it returned a cell');
+      try {
+        S.sqCell(null, 'ms', 'absent', { state: 'probably-measured' });
+      } catch (e2) {
+        t2 = (e2 && e2.message) || String(e2);
+      }
+      T.ok('…and a state outside the three THROWS as well', !!t2 && /none of measured/.test(t2), t2 || 'it returned a cell');
+      T.eq('`state: null` is no declaration, so a node marks one cell at a time', S.sqCell(null, 'ms', 'absent', { state: null }).state, 'failed');
+
+      // 5 · A CELL THE CHANNEL NEVER PUBLISHED IS A WIRING DEFECT, so it keeps its visible tile.
+      T.ok('a missing cell still draws, because the contract says every channel publishes every fact', S.sqDrawn(null) === true);
+
+      // 6 · THE RENDER, RUN. A planted table carries one measured fact, one failed fact, one fact
+      //     that cannot exist anywhere, and a whole channel with nothing it can hold.
+      if (typeof S.makeTable !== 'function') {
+        T.skip('SQTable.makeTable unavailable in this realm');
+        return;
+      }
+      var tbl = S.makeTable({
+        badge: function () {
+          return '<i class="ev"></i>';
+        },
+        lineChart: function () {
+          return '';
+        },
+        colors: { green: '#0a0', amber: '#fa0', text3: '#777' }
+      });
+      var cell = function (v, why, st) {
+        return S.sqCell(v, 'u', why, st ? { state: st } : null);
+      };
+      var naAll = function () {
+        var o = {};
+        S.SQ_ROWS.forEach(function (row) {
+          o[row.k] = cell(null, 'no motion file reached this node, so the stream does not exist here', 'not-applicable');
+        });
+        return o;
+      };
+      var ecg = naAll();
+      ecg.stream = 'H10:ecg';
+      ecg.coverage = cell(99.5, null);
+      ecg.timing = cell(null, 'the host axis published fewer than three anchors, so it refused the rate');
+      var acc = naAll();
+      acc.stream = 'H10:acc';
+      var html = tbl.sqTable({ epochSec: 300, channels: { ecg: ecg, acc: acc }, sidecars: [] });
+
+      T.ok('the measured fact draws its number', html.indexOf('99.5') >= 0);
+      T.ok('the failed fact draws its own card', /Axis rate/.test(html));
+      T.ok('…and its reason travels with it', /fewer than three anchors/.test(html));
+      T.ok('a fact no channel can hold draws no card', !/Mains ratio/.test(html) && !/In-band SNR/.test(html));
+      T.ok('the header counts the facts that cannot exist here, so the panel never shrinks in silence', /facts cannot exist here/.test(html));
+      T.ok('a channel with nothing it can hold draws no column', /1 channel/.test(html) && /channel(?:s)? hold no card/.test(html));
+      T.ok('…and that channel keeps its reason in its own scope card', /No fact of this table can exist on this channel/.test(html) && /no motion file reached this node/.test(html));
+      T.ok('the `Not measured on any channel` box is gone, because its facts were facts that cannot exist', !/Not measured on any channel/.test(html));
+
+      // 7 · SOURCE MIRRORS — each leg reds when its site comes back.
+      var spine = (env.sources && env.sources['sq-table.js']) || '';
+      if (spine) {
+        T.ok(
+          'the row filter reads the STATE, so a row of failed cells still draws',
+          /var rows = SQ_ROWS\.filter/.test(spine) && /return _sqDrawn\(sq\.channels\[ck\] \? sq\.channels\[ck\]\[row\.k\] : null\);/.test(spine)
+        );
+        T.ok('one channel of a fact can drop while another measures it', /if \(!_sqDrawn\(c\)\) return '';/.test(spine));
+        T.ok('the not-applicable census is counted once per channel, with its distinct reasons', /naBook\[ck\] = \{ n: n, of: SQ_ROWS\.length, reasons: reasons \};/.test(spine));
+        T.ok('and the absence-majority hoist reads only the absences that DRAW', /if \(!c \|\| !_sqDrawn\(c\) \|\| _sqNum\(c\.value, row\.kind\) != null\) return;/.test(spine));
+      }
+      var esrc = (env.sources && env.sources['ecgdex-dsp.js']) || '';
+      if (esrc) {
+        T.ok(
+          'ECGDex marks the two facts it computes for no channel',
+          /mains: _sqCell\(null, 'ratio to in-band power', NOT_MEASURED_MAINS, NA\)/.test(esrc) && /snr: _sqCell\(null, 'dB', NOT_MEASURED_SNR, NA\)/.test(esrc)
+        );
+        T.ok(
+          '…and the motion cells that stay absent when a companion DOES arrive',
+          /no own epochs: the window walk runs over the ECG beat series[^']*', NA\)/.test(esrc) && /no-reference: no second motion stream reaches this node', NA\)/.test(esrc)
+        );
+        T.ok('…while the two cells the box’s run census fills are failed with the stream present', /var accNa = function \(v\) \{/.test(esrc) && /state: accNa\(accFlatPct\),/.test(esrc));
+        T.ok('…and ACC rail cannot exist until a declared full-scale range reaches the parser', /state: 'not-applicable'\n            \}/.test(esrc));
+      }
+      var psrc = (env.sources && env.sources['ppgdex-dsp.js']) || '';
+      if (psrc) {
+        T.ok('PpgDex marks its own two uncomputed facts and its motion column', /NO_DRIFT, NA\)/.test(psrc) && /NO_MAINS, NA\)/.test(psrc) && /var moNa = function \(v\) \{/.test(psrc));
+      }
+    });
+
     group('SIGNAL-QUALITY-TABLE unit 3 — PpgDex adopts the table, and every cell is a number or a named absence', 'ppgdex-dsp · §∅ · signalQuality', function (T) {
       var P = env.PpgDex;
       var eq = env.equiv && env.equiv.ppgdex_rich;
@@ -69376,7 +69511,28 @@
            which is the point of reading it. */
         var nChanSq = Object.keys(sqPsl2.channels || {}).length;
         T.ok('ANTI-VACUITY · the fixture publishes more than one channel, so the per-channel half of the count below is not zero', nChanSq > 1, 'channels=' + nChanSq);
-        T.eq('one disc on every fact tile and one on the sidecar census', (html.match(/class="ev ev-/g) || []).length, UI.SQ_ROWS.length * nChanSq + 1);
+        /* UPDATED 2026-11-28 FOR THE CARD RULE (owner, in chat; board #9467). The count used to be
+           every fact on every channel, because every fact drew a tile. A fact that cannot exist on a
+           channel now draws none, so the expected count is the number of tiles the rule DRAWS, read
+           from the same predicate the render reads. The question is unchanged — one disc per drawn
+           number and one on the census, with no unbadged number anywhere (§🎫). */
+        var _drawn =
+          (env.SQTable && typeof env.SQTable.sqDrawn === 'function' && env.SQTable.sqDrawn) ||
+          function (c) {
+            return !c || c.state !== 'not-applicable';
+          };
+        var drawnTiles = 0;
+        UI.SQ_ROWS.forEach(function (row) {
+          Object.keys(sqPsl2.channels || {}).forEach(function (ck) {
+            if (_drawn((sqPsl2.channels[ck] || {})[row.k])) drawnTiles++;
+          });
+        });
+        T.ok(
+          'ANTI-VACUITY · the rule draws some tiles on this fixture and drops some',
+          drawnTiles > 0 && drawnTiles < UI.SQ_ROWS.length * nChanSq,
+          'drawn=' + drawnTiles + ' of ' + UI.SQ_ROWS.length * nChanSq
+        );
+        T.eq('one disc on every drawn fact tile and one on the sidecar census', (html.match(/class="ev ev-/g) || []).length, drawnTiles + 1);
         /* THE LEDGER IS A CENSUS LINE, NOT A TABLE (owner, 2026-11-16: "eliminate side cars
            section, nothing is used"). A `not-applicable` sidecar's reason is that the recording has
            no such stream, which the census states once for all 25 of them; a `read` or `not-read`
@@ -69388,7 +69544,15 @@
           'every fact wears the KPI tile the owner approved rather than a row of a fixed-width table',
           /class="q-grid sq-grid"/.test(html) && /class="q-stat sq-stat"/.test(html) && !/class="sq-tbl"/.test(html)
         );
-        T.ok('…and a fact no channel measured says so on its own card', /Not measured on any channel of this recording/.test(html));
+        /* THE `Not measured on any channel of this recording` BOX IS GONE (owner ruling 2026-11-27;
+           board #9467). Its two facts on this node are in-band SNR and the mains ratio, which this
+           node computes for no channel, so the box reported that nothing exists. A fact that cannot
+           exist is now counted in the header and explained once in its channel's scope card, and a
+           fact whose measurement was ATTEMPTED and failed keeps a card of its own in the grid —
+           which is the state the box used to bury. */
+        T.ok('a fact no input can fill draws no card at all', !/Not measured on any channel of this recording/.test(html) && !/class="sq-abs"/.test(html));
+        T.ok('…and the header counts what it dropped, so the panel never shrinks in silence', /facts cannot exist here/.test(html) || /hold no card/.test(html));
+        T.ok('…while the cause is stated once, in the scope card of the channel that carries it', /class="sq-col-why sq-scope-p"/.test(html));
         /* THE TILE CARRIES THE NUMBER AND NOTHING ELSE (owner, 2026-11-16, rejecting the first
            version and sending the quality strip back as the request). The strip states its method
            in one note under its four tiles, so this section does the same. The leg reads POSITION

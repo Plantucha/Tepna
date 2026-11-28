@@ -78,8 +78,8 @@
       },
       "sourceChannel": "H10:ecg",
       "code": {
-        "manifestHash": "6c1433c38c2e",
-        "computeHash": "b02631afae80"
+        "manifestHash": "1f43efab29a0",
+        "computeHash": "cd19cafcdb05"
       },
       "evidence": {
         "envelopeRef": null,
@@ -108,8 +108,8 @@
       },
       "sourceChannel": "H10:ecg",
       "code": {
-        "manifestHash": "6c1433c38c2e",
-        "computeHash": "b02631afae80"
+        "manifestHash": "1f43efab29a0",
+        "computeHash": "cd19cafcdb05"
       },
       "evidence": {
         "envelopeRef": null,
@@ -138,8 +138,8 @@
       },
       "sourceChannel": "H10:ecg",
       "code": {
-        "manifestHash": "6c1433c38c2e",
-        "computeHash": "b02631afae80"
+        "manifestHash": "1f43efab29a0",
+        "computeHash": "cd19cafcdb05"
       },
       "evidence": {
         "envelopeRef": null,
@@ -168,8 +168,8 @@
       },
       "sourceChannel": "H10:ecg",
       "code": {
-        "manifestHash": "6c1433c38c2e",
-        "computeHash": "b02631afae80"
+        "manifestHash": "1f43efab29a0",
+        "computeHash": "cd19cafcdb05"
       },
       "evidence": {
         "envelopeRef": null,
@@ -201,8 +201,8 @@
       },
       "sourceChannel": "H10:ecg",
       "code": {
-        "manifestHash": "6c1433c38c2e",
-        "computeHash": "b02631afae80"
+        "manifestHash": "1f43efab29a0",
+        "computeHash": "cd19cafcdb05"
       },
       "evidence": {
         "envelopeRef": null,
@@ -253,7 +253,8 @@
           "activeMin": 1,
           "gapMin": 0,
           "spanMin": 1,
-          "analyzablePct": 100
+          "analyzablePct": 100,
+          "state": "measured"
         },
         "rail": {
           "value": null,
@@ -263,24 +264,28 @@
           "lo": null,
           "hi": null,
           "mirrorLo": null,
-          "mirrorHi": null
+          "mirrorHi": null,
+          "state": "failed"
         },
         "flatline": {
           "value": 0,
           "unit": "% of assessed beats inside a flat run",
           "reason": null,
           "n": 60,
-          "source": "the per-beat flat-run term of this node’s own beat score"
+          "source": "the per-beat flat-run term of this node’s own beat score",
+          "state": "measured"
         },
         "snr": {
           "value": null,
           "unit": "dB",
-          "reason": "not-measured: this node computes no in-band SNR for the ECG; the band edges are pre-stated before that measurement (brief §8)"
+          "reason": "not-measured: this node computes no in-band SNR for the ECG; the band edges are pre-stated before that measurement (brief §8)",
+          "state": "not-applicable"
         },
         "mains": {
           "value": null,
           "unit": "ratio to in-band power",
-          "reason": "not-measured: this node computes no mains-hum ratio for any channel"
+          "reason": "not-measured: this node computes no mains-hum ratio for any channel",
+          "state": "not-applicable"
         },
         "nodeSqi": {
           "value": 0.959,
@@ -294,7 +299,8 @@
             "rrPlaus": 1,
             "ampOK": 1
           },
-          "cleanBeatPct": 100
+          "cleanBeatPct": 100,
+          "state": "measured"
         },
         "timing": {
           "value": null,
@@ -312,7 +318,8 @@
           "resyncs": 0,
           "fsRaw": 129.9999998982617,
           "fsSource": "ns-counter",
-          "fs": 129.9999998982617
+          "fs": 129.9999998982617,
+          "state": "failed"
         },
         "reference": {
           "value": null,
@@ -326,7 +333,8 @@
           "mae": null,
           "maeReason": "not computed: the cross-check publishes a median absolute difference, not a mean",
           "loa": null,
-          "loaReason": "not computed: this node publishes no limits of agreement for the RR comparison"
+          "loaReason": "not computed: this node publishes no limits of agreement for the RR comparison",
+          "state": "failed"
         },
         "epochs": {
           "value": 1,
@@ -344,7 +352,8 @@
             "recordedSeams": 0,
             "unplacedSeams": 0
           },
-          "sidecarsApplied": false
+          "sidecarsApplied": false,
+          "state": "measured"
         },
         "drift": {
           "value": null,
@@ -393,7 +402,8 @@
           "stepsReason": null,
           "stepsExamined": 15,
           "stepBoundMs": 1000,
-          "stepBasis": "pre-stated by this node’s fs gate from measured host-stamp wander, never fitted to this recording"
+          "stepBasis": "pre-stated by this node’s fs gate from measured host-stamp wander, never fitted to this recording",
+          "state": "failed"
         },
         "sidecarEffect": {
           "changed": [
@@ -432,7 +442,8 @@
           "before": null,
           "beforeReason": "the box’s run census is the only source of this fact, so before the sidecar applies it is unknown, never 0",
           "after": null,
-          "afterReason": "no run census applied to this recording, so this fact has no after value either — a Polar Sensor Logger export is always this case, because the census is written by the capture host"
+          "afterReason": "no run census applied to this recording, so this fact has no after value either — a Polar Sensor Logger export is always this case, because the census is written by the capture host",
+          "state": "not-applicable"
         },
         "rail": {
           "value": null,
@@ -444,7 +455,8 @@
           "magUnitReason": null,
           "magSampled": null,
           "magStride": null,
-          "source": "no declared full-scale range reaches this node; the unit is INFERRED from gravity and is not a declared scale"
+          "source": "no declared full-scale range reaches this node; the unit is INFERRED from gravity and is not a declared scale",
+          "state": "not-applicable"
         },
         "flatline": {
           "value": null,
@@ -460,22 +472,26 @@
           "before": null,
           "beforeReason": "the box’s run census is the only source of this fact, so before the sidecar applies it is unknown, never 0",
           "after": null,
-          "afterReason": "no run census applied to this recording, so this fact has no after value either — a Polar Sensor Logger export is always this case, because the census is written by the capture host"
+          "afterReason": "no run census applied to this recording, so this fact has no after value either — a Polar Sensor Logger export is always this case, because the census is written by the capture host",
+          "state": "not-applicable"
         },
         "snr": {
           "value": null,
           "unit": "dB",
-          "reason": "not-measured: this node computes no in-band SNR for the motion stream"
+          "reason": "not-measured: this node computes no in-band SNR for the motion stream",
+          "state": "not-applicable"
         },
         "mains": {
           "value": null,
           "unit": "ratio to in-band power",
-          "reason": "not-measured: this node computes no mains-hum ratio for any channel"
+          "reason": "not-measured: this node computes no mains-hum ratio for any channel",
+          "state": "not-applicable"
         },
         "nodeSqi": {
           "value": null,
           "unit": "mean per-beat score, 0 to 1",
-          "reason": "no-score: this node scores quality through the ECG beat series, so it computes none for the motion stream"
+          "reason": "no-score: this node scores quality through the ECG beat series, so it computes none for the motion stream",
+          "state": "not-applicable"
         },
         "timing": {
           "value": null,
@@ -496,22 +512,26 @@
           "drawnShare": null,
           "resyncs": null,
           "maxStepMs": null,
-          "applied": null
+          "applied": null,
+          "state": "not-applicable"
         },
         "reference": {
           "value": null,
           "unit": "ms",
-          "reason": "no-reference: no second motion stream reaches this node"
+          "reason": "no-reference: no second motion stream reaches this node",
+          "state": "not-applicable"
         },
         "epochs": {
           "value": null,
           "unit": "windows of 300 s",
-          "reason": "no own epochs: the window walk runs over the ECG beat series, and the motion stream contributes no window to it"
+          "reason": "no own epochs: the window walk runs over the ECG beat series, and the motion stream contributes no window to it",
+          "state": "not-applicable"
         },
         "drift": {
           "value": null,
           "unit": "ppm against a §3d reference",
-          "reason": "no-reference: the motion stream now carries a host axis of its own, and the rate reads in the timing row above; this node runs no §3d drift profile over the motion stream, so that rate has no second reference to drift against"
+          "reason": "no-reference: the motion stream now carries a host axis of its own, and the rate reads in the timing row above; this node runs no §3d drift profile over the motion stream, so that rate has no second reference to drift against",
+          "state": "not-applicable"
         },
         "sidecarEffect": {
           "changed": [
