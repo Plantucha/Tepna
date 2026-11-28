@@ -10559,6 +10559,32 @@
         T.eq('IntegratorLong · §2.7 day 31 ACCEPTED in a 31-day month', IL._sortKey({ date: '2026-07-31' }), U(2026, 6, 31));
         T.eq('IntegratorLong · an undated row anchors at 0, as it always did', IL._sortKey({}), 0);
       }
+      /* §∅ A CAPPED AXIS SAYS SO. The coverage strip kept the last 60 dates and dropped the rest with
+         no word, while the store bar above it counted every stored date, so 90 stored dates drew 60
+         columns and no reader could reconcile the two numbers. The cap now states itself. */
+      T.ok('IntegratorLong._covCap exposed', !!(IL && typeof IL._covCap === 'function'), 'export _covCap from integrator-longitudinal.js');
+      if (IL && typeof IL._covCap === 'function') {
+        var mkDates = function (n) {
+          var out = [];
+          for (var i = 1; i <= n; i++) out.push('date-' + i);
+          return out;
+        };
+        var c30 = IL._covCap(mkDates(30));
+        T.eq('under the cap every date is kept', c30.dates.length, 30);
+        T.eq('…and no note is printed (control)', c30.note, '');
+        var c60 = IL._covCap(mkDates(60));
+        T.eq('exactly 60 dates is not a cut', c60.note, '');
+        T.eq('…and all 60 are drawn', c60.dates.length, 60);
+        var c61 = IL._covCap(mkDates(61));
+        T.eq('one past the cap keeps the last 60', c61.dates.length, 60);
+        T.eq('…and drops the OLDEST date, not the newest', c61.dates[0], 'date-2');
+        var c90 = IL._covCap(mkDates(90));
+        T.eq('a 90-date store still draws 60 columns', c90.dates.length, 60);
+        T.ok('the note names both the shown and the stored count', /last 60 of 90/.test(c90.note), c90.note);
+        T.eq('an empty store has nothing to cut and says nothing (control)', IL._covCap([]).note, '');
+      }
+      var ils = (env.sources || {})['integrator-longitudinal.js'] || '';
+      T.ok('the coverage grid states its cap where it draws it', /_covCap\(/.test(ils) && /cg-note/.test(ils), 'the strip still slices silently');
 
       // ── 4 · `signal-orchestrate.js` fnameStampMs — the companion-pairing tiebreak ──
       var SOx = env.SignalOrchestrate;
@@ -13562,6 +13588,38 @@
         T.eq('a non-finite confidence is absent too', TG(NaN).outline, true);
         T.ok('the absent mark differs from the mark a measured 0.5 draws', TG(null).h !== TG(0.5).h && TG(null).op !== TG(0.5).op);
       }
+    });
+
+    /* ∅ · A BLOCK THAT COMPARED NOTHING IS NOT AN AGREEMENT. `integrator-dsp.js` publishes
+       `divergencePct: null` and `qc: 'incomparable'` when no metric is shared by two sources, so a
+       `null` block is the producer saying "nothing was compared". The card concatenated `+ '%'`
+       and gave every non-divergent block the green agreement hue, so that block read as a measured
+       zero divergence. `0` is a measured value on this axis and must keep printing `0%`. The card
+       text and its tone are pure, so both lanes pin them with no DOM. */
+    group('Integrator — ∅ an incomparable HRV block is not an agreement', 'integrator-hrv-consensus', function (T) {
+      var R = env.IntegratorRender;
+      var tone = R && R.hrvConsensusTone;
+      var big = R && R.hrvConsensusBig;
+      if (typeof tone !== 'function' || typeof big !== 'function') {
+        T.ok('IntegratorRender.hrvConsensusTone and .hrvConsensusBig present', false, 'export the card text and tone so the incomparable case can be pinned with no DOM');
+        return;
+      }
+      T.eq('an incomparable block names the absence, never "null%"', big(null), '<div class="fc-big">\u2014<span class="fc-unit"> max divergence</span></div>');
+      T.eq('CONTROL · a MEASURED zero still prints 0%', big(0), '<div class="fc-big">0%<span class="fc-unit"> max divergence</span></div>');
+      T.eq('CONTROL · a measured divergence keeps its figure', big(60), '<div class="fc-big">60%<span class="fc-unit"> max divergence</span></div>');
+      T.ok(
+        'incomparable takes neither the agreement hue nor the divergent one',
+        tone('incomparable') !== tone('agreement') && tone('incomparable') !== tone('divergent'),
+        'incomparable=' + tone('incomparable')
+      );
+      T.eq('agreement keeps the green it had', tone('agreement'), '#39D98A');
+      T.eq('divergent keeps the red it had', tone('divergent'), '#FF6B7A');
+      var rsrc = (env.sources || {})['integrator-render.js'] || '';
+      T.ok(
+        'the card reads both helpers, so neither export is decorative',
+        /hrvConsensusTone\(b\.qc\)/.test(rsrc) && /hrvConsensusBig\(b\.divergencePct\)/.test(rsrc),
+        'integrator-render.js must call the helpers it exports'
+      );
     });
 
     /* A TAP IS NOT A HOVER (ledger row 2026-11-08-the-integrator-timeline-readout-is-hover-only).
@@ -44012,6 +44070,79 @@
       }
     });
 
+    group('Shared dispatcher ∅ — a declared action with no handler is named, once', 'security · csp-strict · dex-actions · ABSENCE-SURVEY', function (T) {
+      var daSrc = (env.sources && env.sources['dex-actions.js']) || '';
+      T.ok('dex-actions.js source reachable', !!daSrc, 'list dex-actions.js in BOTH source tables: readSources() in tests/run-tests.mjs and SOURCE_FILES in Dex-Test-Suite.html');
+      if (!daSrc) return;
+      /* BOTH LANES, NO SKIP. `node:vm` reaches the Node lane alone, and a skip SHRINKS this gate, so
+         the realm is a `new Function` that both lanes carry. `globalThis`, `console`, `document`,
+         `module` and `self` are PARAMETERS, so they shadow the real ones: the module's own
+         `typeof globalThis !== 'undefined'` test picks this box as its root, and `typeof document`
+         reads 'undefined', so it installs no listener on the live suite page. Every warning it emits
+         lands in the test's own array. */
+      function realm() {
+        var warns = [],
+          box = {};
+        new Function('globalThis', 'console', 'document', 'module', 'self', daSrc)(
+          box,
+          {
+            warn: function (m) {
+              warns.push(String(m));
+            }
+          },
+          undefined,
+          undefined,
+          undefined
+        );
+        return { D: box.DexActions, warns: warns };
+      }
+      function evFor(name) {
+        var el = {
+          getAttribute: function () {
+            return name;
+          },
+          dataset: {}
+        };
+        return {
+          target: {
+            nodeType: 1,
+            closest: function () {
+              return el;
+            }
+          }
+        };
+      }
+      var r = realm();
+      T.ok('the realm exposes dispatch + register', !!(r.D && typeof r.D.dispatch === 'function' && typeof r.D.register === 'function'), r.D ? 'api present' : 'no DexActions');
+      if (!r.D) return;
+      /* ∅ THE DEFECT. A control whose name was never registered did nothing and said nothing, so a
+         renamed, mistyped or removed action left a dead button with no trail. */
+      r.D.dispatch('click', evFor('ghost'));
+      r.D.dispatch('click', evFor('ghost'));
+      T.eq('∅ · a missing handler warns once, not once per click', r.warns.length, 1);
+      T.ok('∅ · the warning names the attribute and the action', /data-act="ghost"/.test(r.warns[0] || ''), r.warns[0]);
+      /* CONTROL · a registered action runs and says nothing. */
+      var r2 = realm(),
+        ran = 0;
+      r2.D.register('real', function () {
+        ran++;
+      });
+      r2.D.dispatch('click', evFor('real'));
+      T.eq('control · a registered action still fires', ran, 1);
+      T.eq('control · …and warns nothing', r2.warns.length, 0);
+      /* CONTROL · every missing name gets its own line, and only the first use of each. */
+      var r3 = realm();
+      r3.D.dispatch('click', evFor('alpha'));
+      r3.D.dispatch('click', evFor('beta'));
+      r3.D.dispatch('click', evFor('alpha'));
+      T.eq('control · two missing names warn twice in total', r3.warns.length, 2);
+      T.ok('control · …and each message names its own action', /alpha/.test(r3.warns[0] || '') && /beta/.test(r3.warns[1] || ''), r3.warns.join(' | '));
+      /* CONTROL · an event type outside the five returns before any lookup, so it cannot warn. */
+      var r4 = realm();
+      r4.D.dispatch('blur', evFor('ghost'));
+      T.eq('control · an unregistered event type warns nothing', r4.warns.length, 0);
+    });
+
     group('HRVDex chart badges ∅ — an unmapped canvas is named, not skipped in silence', 'hrvdex · chartbadges · ABSENCE-SURVEY', function (T) {
       /* BOTH LANES OR NEITHER. `hrvdex-chartbadges.js` is listed in run-tests.mjs's readSources() and
          in Dex-Test-Suite.html's SOURCE_FILES, so the text arrives in `env.sources` in each lane. The
@@ -54441,6 +54572,71 @@
       // control · surges outside the directional window corroborate nothing
       var far = CN.autonomicCorroboration(night([0], ['23:30:00']));
       T.ok('control · a surge far outside [-15,+60] s corroborates nothing', far && far.matched === 0, far ? 'matched=' + far.matched : 'null');
+      CN.reset();
+    });
+
+    group('CPAPDex co-import ∅ — an unmeasured peer span breeds no apnea window', 'cpapdex-coimport · autonomicCorroboration · ABSENCE-SURVEY', function (T) {
+      var CN = env.CpapCoimport;
+      if (!CN || typeof CN.normalizeEcg !== 'function' || typeof CN.autonomicCorroboration !== 'function') {
+        T.skip('CpapCoimport reachable', 'cpapdex-coimport.js not co-loaded into env');
+        return;
+      }
+      var H = 3600000,
+        T0 = Date.UTC(2026, 0, 10, 22, 0);
+      /* The ECGDex export carries a start and NO duration, so `normalizeEcg` writes `endMs: null`.
+         That is the absence `_overlapPct` already refuses for the same peer ("a peer whose end was never
+         measured has no overlap to report"). Pre-fix the apnea-membership test read that absence as an
+         OPEN window, so every scored apnea of the night entered `apneas` and `corroboratedPct` was
+         published over the whole night while the same peer's overlap share correctly read null. */
+      function ecgExport(withDuration) {
+        var rec = { startEpochMs: T0 };
+        if (withDuration) rec.durationMin = 480;
+        return {
+          schema: { node: 'ECGDex' },
+          recording: rec,
+          hrv: { time: { rmssd: 42, sdnn: 76, hr: 58 } },
+          apnea: {},
+          cardiorespiratory: {},
+          ganglior_events: [{ t: '22:30:00', tMs: T0 + 1800000, impulse: 'autonomic_surge', node: 'ECGDex', conf: 0.8 }]
+        };
+      }
+      /* Two apneas inside the 8 h night, one 12 h after its start. Only the first two are coverable. */
+      function night() {
+        return {
+          t0Ms: T0,
+          endMs: T0 + 8 * H,
+          therapyHours: 8,
+          sessions: [
+            {
+              t0Ms: T0,
+              events: [
+                { type: 'OA', tMs: T0 + 1800000 },
+                { type: 'OA', tMs: T0 + 3600000 },
+                { type: 'OA', tMs: T0 + 20 * H }
+              ]
+            }
+          ]
+        };
+      }
+      var run = function (withDuration) {
+        CN.reset();
+        CN.ingest(ecgExport(withDuration), 'ecg.json');
+        return CN.autonomicCorroboration(night());
+      };
+      var noEnd = run(false);
+      var pr = CN.peers().ecg[0] || null;
+      T.ok('∅ · the peer still pairs with no duration (pairing reads start distance)', !!noEnd, noEnd ? 'record present' : 'null');
+      T.eq('∅ · the normalizer left its end absent, so nothing measured the span', pr ? pr.endMs : 'no peer', null);
+      T.eq('∅ · apneasInWindow is null, never the whole night’s apnea set', noEnd ? noEnd.apneasInWindow : 'no record', null);
+      T.eq('∅ · matched is null too — nothing was measured to match against', noEnd ? noEnd.matched : 'no record', null);
+      T.eq('∅ · corroboratedPct is null, never a share of an unmeasured window', noEnd ? noEnd.corroboratedPct : 'no record', null);
+      T.ok('∅ · the reason names the absent duration', !!(noEnd && /duration/i.test(noEnd.apneasInWindowReason || '')), noEnd && noEnd.apneasInWindowReason);
+      /* CONTROL · the same export WITH a duration measures its window, excludes the apnea outside it,
+         and still computes the share. The refusal is keyed to the absence alone. */
+      var withEnd = run(true);
+      T.eq('control · a measured peer counts only the apneas inside its span', withEnd ? withEnd.apneasInWindow : 'no record', 2);
+      T.eq('control · …and its reason key is null, the published-value shape', withEnd ? withEnd.apneasInWindowReason : 'no record', null);
+      T.eq('control · …and the share is still computed (1 of 2 matched)', withEnd ? withEnd.corroboratedPct : 'no record', 50);
       CN.reset();
     });
 
@@ -100500,6 +100696,77 @@
      Locks the shared DexProfile engine (PROFILE-UNIFY-BRIEF) so the unified
      formulas, norms, cascade, gates, units and migration can't silently re-drift.
      State is isolated via an injected in-memory store — never touches localStorage. */
+    /* §∅ A ZERO HEIGHT IS NOT A SHORTER BODY, IT IS NOT A BODY HEIGHT. `derive()` refuses BMI, BSA,
+       IBW and RMR on a non-positive height at one choke point (`_hOk`), and the note there names the
+       exact input that gets in: resolve() accepts a stored 0 as a manual value. WHtR sits eight lines
+       below and kept the division, so a waist of 90 with a height of 0 published `WHtR Infinity
+       (↑ risk)` — `Infinity >= 0.5` is true — under a `validated` badge, with basis `you`. */
+    group('∅ WHtR — a zero height is not a body height, and a division by it is not a risk finding', 'dex-profile · absence · whtr · zero-height', function (T) {
+      var DP = env.DexProfile;
+      if (!DP || !DP._setStore) {
+        T.ok('DexProfile._setStore (isolatable)', false);
+        return;
+      }
+      function mem() {
+        var m = {};
+        return {
+          getItem: function (k) {
+            return k in m ? m[k] : null;
+          },
+          setItem: function (k, v) {
+            m[k] = '' + v;
+          },
+          removeItem: function (k) {
+            delete m[k];
+          }
+        };
+      }
+
+      /* ── THE PLANT · a stored height of 0 beside a waist that is inside the band ── */
+      DP._setStore(mem());
+      DP.setManual('age', 50);
+      DP.setManual('sex', 'M');
+      DP.setManual('weight', 80);
+      DP.setManual('height', 0);
+      DP.setManual('waist', 90);
+      var rh = DP.resolve('height');
+      T.eq('PRECONDITION · the stored zero height reaches derive as a manual value', JSON.stringify([rh.v, rh.origin]), '[0,"you"]');
+      var d0 = DP.derive(DP.get());
+      T.eq('…and that same height already refuses BMI, BSA and RMR — the convention this row extends', JSON.stringify([d0.bmi, d0.bsa, d0.rmr]), '[null,null,null]');
+      T.ok('∅ · WHtR is null, not Infinity, when the height is zero', d0.whtr === null, String(d0.whtr));
+      T.eq('∅ · …and the risk verdict is null, not "elevated" from Infinity ≥ 0.5', String(d0.whtrRisk), 'null');
+      T.ok('∅ · …so no non-finite number reaches the derived panel', d0.whtr === null || isFinite(d0.whtr), String(d0.whtr));
+
+      /* ── CONTROL · a height that is a height still divides, and the band still decides ── */
+      DP.setManual('height', 175);
+      var d1 = DP.derive(DP.get());
+      T.ok(
+        'CONTROL · at height 175 the same waist still reads 0.51 and flags elevated',
+        d1.whtr === +(90 / 175).toFixed(2) && d1.whtrRisk === 'elevated',
+        JSON.stringify({ w: d1.whtr, r: d1.whtrRisk })
+      );
+
+      /* ── CONTROL · an UNENTERED height is a population default, not an absence: the ratio keeps
+         computing and carries the pop chip. A guard that refused every non-manual height would red
+         here instead of fixing the zero. ── */
+      DP._setStore(mem());
+      DP.setManual('age', 50);
+      DP.setManual('sex', 'M');
+      DP.setManual('waist', 90);
+      var d2 = DP.derive(DP.get());
+      T.ok(
+        'CONTROL · with no height entered the pop default supplies one, so WHtR still computes',
+        typeof d2.whtr === 'number' && d2.whtr > 0.4 && d2.whtr < 0.6,
+        JSON.stringify({ w: d2.whtr, h: DP.resolve('height').v, o: DP.resolve('height').origin })
+      );
+      T.eq('…and the value is badged pop, so it cannot read as a finding about the reader', d2.basis.whtr, 'pop');
+
+      /* ── CONTROL · the waist gate is untouched by this fix ── */
+      DP.setManual('height', 175);
+      DP.setManual('waist', 300);
+      T.eq('CONTROL · a waist outside 40-200 cm is still refused, and by the waist', String(DP.derive(DP.get()).whtr), 'null');
+    });
+
     group('Dex-Profile engine — unified contracts', 'dex-profile', function (T) {
       var DP = env.DexProfile;
       T.ok('DexProfile present', !!DP);
