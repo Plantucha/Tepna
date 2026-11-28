@@ -89,8 +89,8 @@
       },
       "sourceChannel": "Verity:ppg",
       "code": {
-        "manifestHash": "e30cb8978d95",
-        "computeHash": "f2f8c80e6001"
+        "manifestHash": "d13d158af850",
+        "computeHash": "0ef43e318a49"
       },
       "evidence": {
         "envelopeRef": null,
@@ -119,8 +119,8 @@
       },
       "sourceChannel": "Verity:ppg",
       "code": {
-        "manifestHash": "e30cb8978d95",
-        "computeHash": "f2f8c80e6001"
+        "manifestHash": "d13d158af850",
+        "computeHash": "0ef43e318a49"
       },
       "evidence": {
         "envelopeRef": null,
@@ -150,20 +150,23 @@
           "unit": "mean per-beat score, 0 to 1",
           "reason": null,
           "beats": 43,
-          "channel": 2
+          "channel": 2,
+          "state": "measured"
         },
         "coverage": {
           "value": null,
           "unit": "% of the recorded envelope",
           "reason": "no-census: this recording carries no segment census, so the covered share of its envelope is unknown",
           "segments": null,
-          "durSec": 39.992592592592594
+          "durSec": 39.992592592592594,
+          "state": "failed"
         },
         "epochs": {
           "value": 1,
           "unit": "windows",
           "reason": null,
-          "longRecord": false
+          "longRecord": false,
+          "state": "measured"
         },
         "timing": {
           "value": -11.002189437793822,
@@ -173,12 +176,14 @@
           "spanMs": 37029.62963,
           "independent": false,
           "drawn": false,
-          "maxStepMs": 0
+          "maxStepMs": 0,
+          "state": "measured"
         },
         "drift": {
           "value": null,
           "unit": "ppm of the night rate against a named reference",
-          "reason": "no-walk: this node builds no per-window rate walk over the night, so it measures no drift against a §3d reference — the axis rate beside it is the whole-record figure"
+          "reason": "no-walk: this node builds no per-window rate walk over the night, so it measures no drift against a §3d reference — the axis rate beside it is the whole-record figure",
+          "state": "not-applicable"
         },
         "reference": {
           "value": null,
@@ -188,7 +193,8 @@
           "nSelf": null,
           "nDevice": null,
           "selfMean": null,
-          "devMean": null
+          "devMean": null,
+          "state": "failed"
         },
         "flatline": {
           "value": 0,
@@ -199,7 +205,8 @@
           "stuckSamples": 0,
           "spans": 0,
           "of": 5400,
-          "channel": 2
+          "channel": 2,
+          "state": "measured"
         },
         "rail": {
           "value": 0,
@@ -209,7 +216,8 @@
           "railHi": -513231,
           "railUnit": "the rail VALUES of the reference channel, in the stream’s own counts — the census beside them counts samples, not values",
           "of": 5400,
-          "channel": 2
+          "channel": 2,
+          "state": "measured"
         },
         "snr": {
           "value": 24.197101882868793,
@@ -218,12 +226,14 @@
           "windows": 2,
           "winSec": 20,
           "channel": 2,
-          "scale": "a power RATIO, not dB — this node never converts it"
+          "scale": "a power RATIO, not dB — this node never converts it",
+          "state": "measured"
         },
         "mains": {
           "value": null,
           "unit": "ratio of mains-band to in-band power",
-          "reason": "not-measured: this node notches the mains rate out of the waveform and measures no mains-against-in-band ratio"
+          "reason": "not-measured: this node notches the mains rate out of the waveform and measures no mains-against-in-band ratio",
+          "state": "not-applicable"
         },
         "sidecarEffect": {
           "changed": [
@@ -255,7 +265,8 @@
         "nodeSqi": {
           "value": null,
           "unit": "mean per-beat score, 0 to 1",
-          "reason": "no-score: this node scores quality through the optical beat series, so it computes none for the motion stream"
+          "reason": "no-score: this node scores quality through the optical beat series, so it computes none for the motion stream",
+          "state": "not-applicable"
         },
         "coverage": {
           "value": 0,
@@ -263,49 +274,58 @@
           "reason": null,
           "epochsWithMotion": 0,
           "epochs": 1,
-          "rows": null
+          "rows": null,
+          "state": "measured"
         },
         "epochs": {
           "value": null,
           "unit": "windows",
           "reason": "no-input: no motion companion reached this node with this recording",
-          "rateHz": null
+          "rateHz": null,
+          "state": "not-applicable"
         },
         "timing": {
           "value": null,
           "unit": "ppm of the device rate against the host axis",
           "reason": "no-axis: this node builds no host-disciplined axis for the motion companion, so no device-against-host rate exists for it",
-          "rateHz": null
+          "rateHz": null,
+          "state": "not-applicable"
         },
         "drift": {
           "value": null,
           "unit": "ppm of the night rate against a named reference",
-          "reason": "no-walk: this node builds no per-window rate walk over the night, so it measures no drift against a §3d reference — the axis rate beside it is the whole-record figure"
+          "reason": "no-walk: this node builds no per-window rate walk over the night, so it measures no drift against a §3d reference — the axis rate beside it is the whole-record figure",
+          "state": "not-applicable"
         },
         "reference": {
           "value": null,
           "unit": "ms against a second instrument",
-          "reason": "no-reference: no second motion instrument reaches this node, so nothing can be held against this stream"
+          "reason": "no-reference: no second motion instrument reaches this node, so nothing can be held against this stream",
+          "state": "not-applicable"
         },
         "flatline": {
           "value": null,
           "unit": "% of samples",
-          "reason": "no-census: the motion companion’s held runs reach this node as the sidecar state in the ledger below, and this node counts no flat share over the samples themselves"
+          "reason": "no-census: the motion companion’s held runs reach this node as the sidecar state in the ledger below, and this node counts no flat share over the samples themselves",
+          "state": "not-applicable"
         },
         "rail": {
           "value": null,
           "unit": "samples at the rail",
-          "reason": "no-census: this node runs no rail detection over the motion stream, and no declared full-scale range reaches it"
+          "reason": "no-census: this node runs no rail detection over the motion stream, and no declared full-scale range reaches it",
+          "state": "not-applicable"
         },
         "snr": {
           "value": null,
           "unit": "ratio of in-band to out-of-band power",
-          "reason": "not-measured: this node computes no in-band ratio for the motion stream"
+          "reason": "not-measured: this node computes no in-band ratio for the motion stream",
+          "state": "not-applicable"
         },
         "mains": {
           "value": null,
           "unit": "ratio of mains-band to in-band power",
-          "reason": "not-measured: this node notches the mains rate out of the waveform and measures no mains-against-in-band ratio"
+          "reason": "not-measured: this node notches the mains rate out of the waveform and measures no mains-against-in-band ratio",
+          "state": "not-applicable"
         },
         "sidecarEffect": {
           "changed": [],

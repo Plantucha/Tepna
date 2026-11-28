@@ -8451,6 +8451,25 @@
     var NO_MAINS = 'not-measured: this node notches the mains rate out of the waveform and measures no mains-against-in-band ratio';
     var NO_MOTION = 'no-input: no motion companion reached this node with this recording';
 
+    /* ── WHICH ABSENCES DRAW A CARD (owner ruling 2026-11-27, in chat; board #9467) ────────────────
+       The spine draws a `failed` cell with its reason and drops a `not-applicable` one, while the
+       export keeps `null`, the reason and the state for both (§∅). `NA` marks a fact that cannot
+       exist on this node whatever the drop carried: the two facts this node computes for no channel
+       (the night-drift walk and the mains ratio) and the motion stream's own score, rate, reference
+       and spectral measures, which stay absent when a companion DOES arrive. `moNa` marks the two
+       motion cells whose input IS the companion — no companion, no fact; a companion with no epoch
+       walk placed over it is a measurement that failed, and that card still draws.
+
+       ⚠ IT IS KEYED ON THE SAME GUARD AS THE VALUE, never on the companion alone. The motion share is
+       a ratio of the OPTICAL epochs, so it reads a finite 0 with no companion in the drop, and
+       `sqCell` throws on a finite value declared not-applicable. A number that exists is measured.
+       Whether that 0 should be a 0 at all is a §∅ question about the share itself, and this unit
+       does not decide it. */
+    var NA = { state: 'not-applicable' };
+    var moNa = function (v) {
+      return typeof v === 'number' && isFinite(v) ? null : mo ? null : 'not-applicable';
+    };
+
     /* THE HELD RUNS, SPLIT BY RULE. `rule: 'pinned'` is a run sitting on a detected rail and
        `'stuck'` is a constant run at any other value, so the flat share counts BOTH and the rail
        census counts the first alone. A span set with no spans is a measured zero; no span set at
@@ -8568,7 +8587,7 @@
           ),
           epochs: _sqCell(Array.isArray(r.epochs) ? r.epochs.length : NaN, 'windows', 'no-walk: this analysis placed no epoch walk over the record', { longRecord: r.longRec === true }),
           timing: ppgTiming,
-          drift: _sqCell(NaN, 'ppm of the night rate against a named reference', NO_DRIFT),
+          drift: _sqCell(NaN, 'ppm of the night rate against a named reference', NO_DRIFT, NA),
           reference: ppgRef,
           flatline: ppgFlat,
           rail: ppgRail,
@@ -8583,7 +8602,7 @@
               scale: 'a power RATIO, not dB — this node never converts it'
             }
           ),
-          mains: _sqCell(NaN, 'ratio of mains-band to in-band power', NO_MAINS),
+          mains: _sqCell(NaN, 'ratio of mains-band to in-band power', NO_MAINS, NA),
           sidecarEffect: ppgSidecarEffect
         },
         acc: {
@@ -8597,7 +8616,7 @@
           scopeNote:
             'This node reads the motion companion to grade the optical beats, so the column carries the population it placed and the rate it read — never a quality score of the motion stream itself.',
           inputNote: mo ? null : NO_MOTION,
-          nodeSqi: _sqCell(NaN, 'mean per-beat score, 0 to 1', 'no-score: this node scores quality through the optical beat series, so it computes none for the motion stream'),
+          nodeSqi: _sqCell(NaN, 'mean per-beat score, 0 to 1', 'no-score: this node scores quality through the optical beat series, so it computes none for the motion stream', NA),
           coverage: _sqCell(
             moEv && typeof moEv.motionEpochs === 'number' && typeof moEv.epochs === 'number' && moEv.epochs > 0 ? (100 * moEv.motionEpochs) / moEv.epochs : NaN,
             '% of the placed epochs with a known motion value',
@@ -8605,28 +8624,31 @@
             {
               epochsWithMotion: moEv ? moEv.motionEpochs : null,
               epochs: moEv ? moEv.epochs : null,
-              rows: mo && mo.nAcc != null ? mo.nAcc : null
+              rows: mo && mo.nAcc != null ? mo.nAcc : null,
+              state: moNa(moEv && typeof moEv.motionEpochs === 'number' && typeof moEv.epochs === 'number' && moEv.epochs > 0 ? (100 * moEv.motionEpochs) / moEv.epochs : null)
             }
           ),
           epochs: _sqCell(mo && Array.isArray(mo.perWindow) ? mo.perWindow.length : NaN, 'windows', mo ? 'no-walk: the motion analysis placed no window' : NO_MOTION, {
-            rateHz: mo && mo.accFs != null ? mo.accFs : null
+            rateHz: mo && mo.accFs != null ? mo.accFs : null,
+            state: moNa(mo && Array.isArray(mo.perWindow) ? mo.perWindow.length : null)
           }),
           timing: _sqCell(
             NaN,
             'ppm of the device rate against the host axis',
             'no-axis: this node builds no host-disciplined axis for the motion companion, so no device-against-host rate exists for it',
-            { rateHz: mo && mo.accFs != null ? mo.accFs : null }
+            { rateHz: mo && mo.accFs != null ? mo.accFs : null, state: 'not-applicable' }
           ),
-          drift: _sqCell(NaN, 'ppm of the night rate against a named reference', NO_DRIFT),
-          reference: _sqCell(NaN, 'ms against a second instrument', 'no-reference: no second motion instrument reaches this node, so nothing can be held against this stream'),
+          drift: _sqCell(NaN, 'ppm of the night rate against a named reference', NO_DRIFT, NA),
+          reference: _sqCell(NaN, 'ms against a second instrument', 'no-reference: no second motion instrument reaches this node, so nothing can be held against this stream', NA),
           flatline: _sqCell(
             NaN,
             '% of samples',
-            'no-census: the motion companion’s held runs reach this node as the sidecar state in the ledger below, and this node counts no flat share over the samples themselves'
+            'no-census: the motion companion’s held runs reach this node as the sidecar state in the ledger below, and this node counts no flat share over the samples themselves',
+            NA
           ),
-          rail: _sqCell(NaN, 'samples at the rail', 'no-census: this node runs no rail detection over the motion stream, and no declared full-scale range reaches it'),
-          snr: _sqCell(NaN, 'ratio of in-band to out-of-band power', 'not-measured: this node computes no in-band ratio for the motion stream'),
-          mains: _sqCell(NaN, 'ratio of mains-band to in-band power', NO_MAINS),
+          rail: _sqCell(NaN, 'samples at the rail', 'no-census: this node runs no rail detection over the motion stream, and no declared full-scale range reaches it', NA),
+          snr: _sqCell(NaN, 'ratio of in-band to out-of-band power', 'not-measured: this node computes no in-band ratio for the motion stream', NA),
+          mains: _sqCell(NaN, 'ratio of mains-band to in-band power', NO_MAINS, NA),
           sidecarEffect: {
             changed: [],
             unchanged: ['coverage', 'epochs', 'timing', 'drift', 'reference', 'flatline', 'rail', 'snr', 'mains', 'nodeSqi'],

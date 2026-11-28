@@ -9334,6 +9334,33 @@
        absences with named causes, which is the honest state and the reason the row belongs. The two
        it can fill come from the BOX's own run census, so coverage and flatline are complements here
        by construction — the comment says so rather than letting a reader read two measurements. */
+    /* ── WHICH ABSENCES DRAW A CARD AND WHICH DO NOT (owner ruling 2026-11-27, in chat; board #9467) ──
+       `if value doesnt exist, card probably shouldnt be displayed. if value failed to be measured, it
+       should be displayed with reason`. The spine draws a `failed` cell and drops a `not-applicable`
+       one, and the export keeps `null`, the reason and the state for both, so nothing is hidden from
+       a machine reader (§∅).
+
+       `NA` is for a fact that CANNOT exist here whatever arrives — the facts this node computes for
+       no channel (in-band SNR, the mains ratio) and the facts the motion stream has none of, because
+       the window walk and the quality score run over the ECG beat series. Each of those stays absent
+       when a motion companion DOES arrive, which is exactly why a card for it taught a reader the
+       opposite: bring the file and a number appears. It does not.
+
+       `accNa` is for the three motion cells whose input IS the motion stream. With no companion there
+       is no stream to measure, so the fact cannot exist; with the stream present and the box's run
+       census missing the measurement was attempted and failed, and that card is the one a reader can
+       act on.
+
+       ⚠ IT IS KEYED ON THE SAME GUARD AS THE VALUE, never on the input census alone. A cell can carry
+       a finite number over a stream this node never ingested — the covered share is a ratio of the
+       ECG's own span, so the box's run census fills it with no motion samples in the drop — and
+       `sqCell` THROWS on a finite value declared not-applicable. That throw is how this was found
+       here instead of in a reader's panel. A number that exists is measured, whatever the input
+       census says. */
+    var NA = { state: 'not-applicable' };
+    var accNa = function (v) {
+      return typeof v === 'number' && isFinite(v) ? null : acc ? null : 'not-applicable';
+    };
     var accCov = _sqCell(
       accFlatPct != null ? +(100 - accFlatPct).toFixed(3) : null,
       '% of the recording span outside the box’s held-value runs',
@@ -9344,6 +9371,7 @@
         samples: acc ? acc.length : null,
         fs: r.accFs != null ? r.accFs : null,
         complementOf: 'flatline',
+        state: accNa(accFlatPct != null ? +(100 - accFlatPct).toFixed(3) : null),
         /* §6's before-and-after for a fact the sidecar CREATES rather than moves: the box's run census
            is its only source, so before it applies the covered share is unknown — never 100. */
         before: null,
@@ -9374,6 +9402,7 @@
       {
         runs: accBlank ? accBlank.length : null,
         source: 'the box’s run sidecar, not a census this node computes',
+        state: accNa(accFlatPct),
         nodeFlatPct: accQ ? accQ.flatPct : null,
         nodeFlatSamples: accQ ? accQ.flatSamples : null,
         nodeFlatMinSamples: accQ ? accQ.flatMinSamples : null,
@@ -9399,8 +9428,8 @@
           coverage: ecgCov,
           rail: ecgRail,
           flatline: ecgFlat,
-          snr: _sqCell(null, 'dB', NOT_MEASURED_SNR),
-          mains: _sqCell(null, 'ratio to in-band power', NOT_MEASURED_MAINS),
+          snr: _sqCell(null, 'dB', NOT_MEASURED_SNR, NA),
+          mains: _sqCell(null, 'ratio to in-band power', NOT_MEASURED_MAINS, NA),
           nodeSqi: ecgSqi,
           timing: ecgTiming,
           reference: ecgRef,
@@ -9440,13 +9469,17 @@
               magUnitReason: accQ ? accQ.magUnitReason : null,
               magSampled: accQ ? accQ.magSampled : null,
               magStride: accQ ? accQ.magStride : null,
-              source: 'no declared full-scale range reaches this node; the unit is INFERRED from gravity and is not a declared scale'
+              source: 'no declared full-scale range reaches this node; the unit is INFERRED from gravity and is not a declared scale',
+              /* The FACT is undefined without a declared full-scale range, and this parser reads none
+                 from any file, so no card can be drawn for it. It becomes `failed` the day the parser
+                 reads a scale and the census over it refuses. */
+              state: 'not-applicable'
             }
           ),
           flatline: accFlat,
-          snr: _sqCell(null, 'dB', 'not-measured: this node computes no in-band SNR for the motion stream'),
-          mains: _sqCell(null, 'ratio to in-band power', NOT_MEASURED_MAINS),
-          nodeSqi: _sqCell(null, 'mean per-beat score, 0 to 1', 'no-score: this node scores quality through the ECG beat series, so it computes none for the motion stream'),
+          snr: _sqCell(null, 'dB', 'not-measured: this node computes no in-band SNR for the motion stream', NA),
+          mains: _sqCell(null, 'ratio to in-band power', NOT_MEASURED_MAINS, NA),
+          nodeSqi: _sqCell(null, 'mean per-beat score, 0 to 1', 'no-score: this node scores quality through the ECG beat series, so it computes none for the motion stream', NA),
           timing: _sqCell(accT && accT.ok ? accT.ppm : null, 'ppm of the device rate against the host axis', accT ? accT.reason || 'the motion host axis resolved and published no rate' : NO_ACC, {
             independent: accT ? accT.independent : null,
             timingSource: accT ? accT.timingSource : null,
@@ -9467,16 +9500,18 @@
                  stamp and spaces them by the device counter, and applying a motion rate correction
                  on top of that is a decision of its own. A reader who sees `applied: false` beside a
                  rate knows the samples were not moved by it. */
-            applied: accT ? accT.applied : null
+            applied: accT ? accT.applied : null,
+            state: accNa(accT && accT.ok ? accT.ppm : null)
           }),
-          reference: _sqCell(null, 'ms', 'no-reference: no second motion stream reaches this node'),
+          reference: _sqCell(null, 'ms', 'no-reference: no second motion stream reaches this node', NA),
           /* The epoch population is walked over the ECG BEAT series, so the motion row cannot carry a
              count of its own — stated rather than left as a hole in the row. */
-          epochs: _sqCell(null, 'windows of ' + _SQ_EPOCH_SEC + ' s', 'no own epochs: the window walk runs over the ECG beat series, and the motion stream contributes no window to it'),
+          epochs: _sqCell(null, 'windows of ' + _SQ_EPOCH_SEC + ' s', 'no own epochs: the window walk runs over the ECG beat series, and the motion stream contributes no window to it', NA),
           drift: _sqCell(
             null,
             'ppm against a §3d reference',
-            'no-reference: the motion stream now carries a host axis of its own, and the rate reads in the timing row above; this node runs no §3d drift profile over the motion stream, so that rate has no second reference to drift against'
+            'no-reference: the motion stream now carries a host axis of its own, and the rate reads in the timing row above; this node runs no §3d drift profile over the motion stream, so that rate has no second reference to drift against',
+            NA
           ),
           /* THE MOTION STREAM'S OWN WAVEFORM FACTS, read from the samples and from no beat. They sit
              on the channel rather than in the ten-row grid because the grid's rows are the facts both
