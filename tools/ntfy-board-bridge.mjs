@@ -99,6 +99,62 @@ let state = { lastId: {}, episodes: {}, closedAt: {}, tracked: {}, suppressed: 0
 
 const log = (...a) => console.log(new Date().toISOString(), ...a);
 
+/** Delays before a new subscription: after a clean end, and after any other ending. */
+export const RECONNECT_END_MS = 5000;
+export const RECONNECT_ERROR_MS = 15000;
+/** A repeated log line prints once in this window, then once more with its repeat count. */
+export const REPEAT_LOG_MS = 60000;
+
+/**
+ * THE CAUSE OF A FAILED CONNECT (board #9659). A connect that tries several addresses fails with an
+ * `AggregateError` whose `message` is empty, so the log line named no cause. Fall back to the code,
+ * then to the codes of the inner errors, then to the class name.
+ */
+export function errText(e) {
+  if (!e) return 'unknown';
+  if (e.message) return e.message;
+  if (e.code) return e.code;
+  const inner = Array.isArray(e.errors) ? [...new Set(e.errors.map((x) => x?.code || x?.message).filter(Boolean))] : [];
+  if (inner.length) return inner.join('|');
+  return e.constructor?.name || 'unknown';
+}
+
+/**
+ * ONE RECONNECT PER REQUEST (board #9659). The bridge ran about 565 reconnect chains for four
+ * topics after 5 days, so some ending started more than one. The first call runs `start`; every
+ * later call does nothing.
+ */
+export function makeReconnectOnce(start) {
+  let done = false;
+  return () => {
+    if (done) return false;
+    done = true;
+    start();
+    return true;
+  };
+}
+
+/**
+ * A REPEATED LINE PRINTS ONCE PER WINDOW (board #9659). The flood wrote about 129,000 lines per hour
+ * and pushed every older user-journal entry out. A key prints at once, then stays quiet for
+ * `windowMs`; the next print after the window carries the count it held back.
+ */
+export function makeRepeatLog({ windowMs = REPEAT_LOG_MS, now = Date.now, out = log } = {}) {
+  const seen = new Map();
+  return (key, ...msg) => {
+    const t = now();
+    const prev = seen.get(key);
+    if (prev && t - prev.at < windowMs) {
+      prev.held += 1;
+      return false;
+    }
+    out(...msg, ...(prev && prev.held ? [`(${prev.held} repeat(s) held back)`] : []));
+    seen.set(key, { at: t, held: 0 });
+    return true;
+  };
+}
+const repeatLog = makeRepeatLog();
+
 /**
  * A DEAD LINK IS NOT A QUIET ONE. Re-arm on every byte; fire `onStall` once `stallMs` passes with
  * none. `timers` is injectable so the selftest can run the clock without waiting 150 s.
@@ -137,6 +193,20 @@ export function deviceOf(s) {
     String(s || '').match(/AirSense ?\d+/i) ||
     String(s || '').match(/WatchPAT[^,.;\s]*/i);
   return m ? (m[1] || m[0]).trim().slice(0, EPISODE_TITLE_MAX) : 'device';
+}
+
+/**
+ * THE CHECK NAME, NOT THE STATUS WORD (2026-11-21, board #7660). lab-watch titles a DOWN
+ * `DOWN · <check>` and the recovery `Recovered · <check>`. The alert keyed by its whole title
+ * while the recovery keyed generically, so no recovery ever closed the episode its DOWN opened.
+ * The 07:54 recovery of one DNS check was swallowed, and the episode paged the owner at 09:14.
+ * Both key by the check name now. A title with no leading status word keys whole.
+ * This hunk ran only in the deployed copy until board #9661; it lands here so that copy can retire.
+ */
+export function watchCheckOf(t) {
+  const s = String(t || '').trim();
+  const m = s.match(/^(?:DOWN|Recovered|UP|OK|Failed|FAILED)\s*[·:—-]\s*(.+)$/i);
+  return (m ? m[1] : s).trim().slice(0, EPISODE_TITLE_MAX);
 }
 
 /**
@@ -181,8 +251,11 @@ export function classify(domain, msg, conf) {
     const base = { thread: threads.network, bird: birds.network, publisher: 'watchdog' };
     /* B-1: a disk recovery closed nothing here and opened a fresh urgent with its own 30/90 min ladder. */
     if (/disk/i.test(T)) return { ...base, cls: RE_CLOSE.test(X) ? 'close' : 'urgent', key: 'net:disk', latch: true };
-    if (RE_CLOSE.test(X)) return { ...base, cls: 'close', key: 'net:watch', latch: true };
-    if (/fail|down|critical|error|offline/i.test(X)) return { ...base, cls: 'urgent', key: `net:watch:${T.slice(0, EPISODE_TITLE_MAX)}`, latch: true };
+    /* The alert and its recovery key by the CHECK NAME (watchCheckOf), not the whole title: the
+       old whole-title alert key could never match the generic recovery key, so a watch recovery
+       closed nothing (2026-11-21, board #7660). */
+    if (RE_CLOSE.test(X)) return { ...base, cls: 'close', key: `net:watch:${watchCheckOf(T)}`, latch: true };
+    if (/fail|down|critical|error|offline/i.test(X)) return { ...base, cls: 'urgent', key: `net:watch:${watchCheckOf(T)}`, latch: true };
     return { ...base, cls: 'routine', key: 'net:info', latch: false };
   }
   const base = { thread: threads.rig, bird: birds.rig };
@@ -510,6 +583,12 @@ function consume(domain, topicName, opts = {}) {
   const since = state.lastId[topicName] || String(Math.floor(Date.now() / 1000));
   const url = `https://ntfy.sh/${topicName}/json?since=${encodeURIComponent(since)}`;
   let req = null;
+  /* ONE RECONNECT PER REQUEST (board #9659, #9661). The request's own `close` is the one event
+     that fires exactly once on every ending: a clean end, a stall, a refused connect, and a reset
+     in the middle of the body. That last one fires no `end` and no request `error`, so the old
+     handlers left the topic dead. The handlers below only log and pick the delay. */
+  let delayMs = RECONNECT_ERROR_MS;
+  const reconnect = makeReconnectOnce(() => setTimeout(() => consume(domain, topicName, opts), delayMs));
   const watch = makeStallWatch({
     onStall: () => {
       log('stream stalled', domain);
@@ -538,16 +617,17 @@ function consume(domain, topicName, opts = {}) {
       }
     });
     res.on('end', () => {
-      watch.clear();
+      delayMs = RECONNECT_END_MS;
       log('stream ended', domain);
-      setTimeout(() => consume(domain, topicName, opts), 5000);
     });
   });
   watch.arm();
   req.on('error', (e) => {
+    repeatLog(`stream error ${domain} ${errText(e)}`, 'stream error', domain, errText(e));
+  });
+  req.on('close', () => {
     watch.clear();
-    log('stream error', domain, e.message);
-    setTimeout(() => consume(domain, topicName, opts), 15000);
+    reconnect();
   });
 }
 
@@ -807,6 +887,42 @@ function selftest() {
   const stC = mkSt();
   releaseEpisode(stC, 'vigil:ghost', episodeSnapshot(stC, 'vigil:ghost'));
   ok('the control: releasing a key the state never held adds no episode and no stamp', !Object.hasOwn(stC.episodes, 'vigil:ghost') && !Object.hasOwn(stC.closedAt, 'vigil:ghost'), stC);
+
+  /* 11 · A NETWORK WATCH RECOVERY CLOSES ITS EPISODE (2026-11-21, board #7660). */
+  const wDown = classify('network', { title: 'DOWN · VIP DNS', message: '**VIP DNS** has failed **2** consecutive checks.' }, conf);
+  const wOk = classify('network', { title: 'Recovered · VIP DNS', message: '**VIP DNS** is answering again.' }, conf);
+  ok('a network watch DOWN still pages under the check key', wDown.cls === 'urgent' && wDown.key === 'net:watch:VIP DNS', [wDown.cls, wDown.key]);
+  ok('a network watch recovery closes the episode the DOWN opened', wOk.cls === 'close' && wOk.key === wDown.key, [wOk.cls, wOk.key]);
+  const wOther = classify('network', { title: 'DOWN · storage', message: 'not answering' }, conf);
+  ok('two different checks still key two episodes', wOther.key !== wDown.key, [wOther.key, wDown.key]);
+
+  /* 12 · ONE RECONNECT PER REQUEST, AND A FLOOD PRINTS ONCE A MINUTE (board #9659, #9661). */
+  let starts = 0;
+  const rc = makeReconnectOnce(() => (starts += 1));
+  const first = rc();
+  const second = rc();
+  ok('the first ending of a request starts one new subscription', first === true && starts === 1, [first, starts]);
+  ok('a second ending of the same request starts none', second === false && starts === 1, [second, starts]);
+  const agg = Object.assign(
+    new AggregateError([Object.assign(new Error(''), { code: 'ETIMEDOUT' }), Object.assign(new Error(''), { code: 'ENETUNREACH' }), Object.assign(new Error(''), { code: 'ETIMEDOUT' })], ''),
+    {}
+  );
+  ok('a connect over several addresses names the inner codes', errText(agg) === 'ETIMEDOUT|ENETUNREACH', errText(agg));
+  ok('an error with a message names the message', errText(new Error('stalled')) === 'stalled', errText(new Error('stalled')));
+  ok('an error with only a code names the code', errText({ message: '', code: 'ECONNRESET' }) === 'ECONNRESET');
+  ok('an absent error names itself unknown', errText(null) === 'unknown');
+  let clock = 0;
+  const printed = [];
+  const rl = makeRepeatLog({ windowMs: 60000, now: () => clock, out: (...m) => printed.push(m.join(' ')) });
+  rl('k', 'stream error', 'vigil', 'ETIMEDOUT');
+  for (let i = 0; i < 4; i += 1) {
+    clock += 15000;
+    rl('k', 'stream error', 'vigil', 'ETIMEDOUT');
+  }
+  ok('a repeated line prints once, then once after the window', printed.length === 2, printed);
+  ok('the print after the window counts the lines it held back', printed[1] === 'stream error vigil ETIMEDOUT (3 repeat(s) held back)', printed[1]);
+  rl('other', 'stream error', 'rig', 'ETIMEDOUT');
+  ok('a different line prints at once', printed.length === 3, printed);
 
   /* 5 · THE CONFIG IS AN ARGUMENT, so a rule cannot reach the installed file. */
   ok('the rules read no module-level config', cfg === null, cfg);
