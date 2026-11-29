@@ -57,6 +57,42 @@ def test_AN_UNREACHABLE_POLL_IS_NOT_AN_OBSERVATION_OF_ANYTHING():  # noqa: N802
     assert L.harvest_due(watch, T0 + 21 * 30_000 + 700_000)[0] is False
 
 
+def test_a_row_with_exactly_NINE_fields_is_KEPT():
+    """Three mutation survivors sat on `len(parts) < 9`, which no test observed: `<= 9` and `< 10`
+    both pass the suite because every other row in this file carries twelve columns.
+
+    Nine IS the minimum COMPLETE row. The function reads index 8, so indices 0..8 are exactly what it
+    needs and nothing is missing. An off-by-one here would drop the shortest legal line, and it stays
+    invisible until a writer trims a trailing column — at which point every row vanishes at once and
+    the journal reads as an empty history rather than an unparsed one."""
+    nine = f"{T0};i;i;;;i;f;True;Therapy"
+    assert len(nine.split(";")) == 9, "the fixture itself must sit exactly on the boundary"
+    assert L.journal_rows(nine + "\n") == [(float(T0), "Therapy")]
+    # and one field fewer has no state to read, so it is genuinely short
+    eight = f"{T0};i;i;;;i;f;True"
+    assert len(eight.split(";")) == 8
+    assert L.journal_rows(eight + "\n") == []
+
+
+def test_a_SHORT_row_skips_itself_and_nothing_else():
+    """`continue`, never `break` — the third survivor. A torn write at the tail of a rotated journal
+    must cost its own row and no other. `break` would silently drop every row AFTER it, and the rows
+    after a torn write are the most recent ones, which is the half every consumer in this module
+    reads. The suite stayed green because no test had ever put a good row after a bad one."""
+    text = (
+        "\n".join(
+            [
+                HDR,
+                f"{T0};i;i;;;i;f;True;Therapy;0;0;",
+                "truncated;row",
+                f"{T0 + 30_000};i;i;;;i;f;True;Standby;0;0;",
+            ]
+        )
+        + "\n"
+    )
+    assert L.journal_rows(text) == [(float(T0), "Therapy"), (float(T0 + 30_000), "Standby")]
+
+
 def test_an_outage_mid_journal_does_not_split_one_therapy_run():
     """The second consumer. A blank state between two Therapy observations used to end one run and
     begin another, and `_therapy_onsets_ms` keyed an auto-start record to the onset it minted."""
