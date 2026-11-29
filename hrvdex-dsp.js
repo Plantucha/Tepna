@@ -163,6 +163,21 @@
     var v = parseFloat(s);
     return isFinite(v) ? v : null;
   }
+
+  /* ∅ — A ZERO HEART RATE IS AN ABSENT HEART RATE, AND 0 bpm IS NOT A SAMPLE A WEARER CAN PRODUCE.
+     §∅ warns against value-keyed absence because `0` is a legal sample on an amplitude channel — an
+     ECG crosses zero, an ACC axis rests there. A RATE has no such reading: a heart rate of 0 is
+     outside the physiologic domain, so it never competes with a real measurement for the same value.
+     Both ingests below therefore null it, and the four columns that consume `_hr` then refuse under
+     their own named reason rather than publishing arithmetic over a stand-in. Measured before this
+     guard: a row carrying `_hr: 0` and a fully wearer-entered profile returned a finite seven-term
+     Baevsky AP (d_bap) and a finite d_ortho, because `_all(0)` is TRUE — 0 is a finite number. Its
+     two siblings over the same field (`d_vei`, `d_vo2_base`) already demanded `> 0`, so this makes
+     the four agree about one absence instead of two columns disagreeing with the other two.
+     Residue row 2026-11-28-hrvdex-baevsky-ap-from-population-defaults, second half. */
+  function rateOrNull(v) {
+    return typeof v === 'number' && isFinite(v) && v > 0 ? v : null;
+  }
   /* First PRESENT alias wins; absent everywhere ⇒ null (never a real-looking 0). The `a || b || 0`
    idiom this replaces conflated three different things — "not in this file", "blank cell", and "the
    vendor really scored 0" — and stored the last one for all three. DEEP-AUDIT-FOLLOWUPS §B3. */
@@ -233,7 +248,7 @@
       r._upReason = 'no-upstream-export';
       // TRANSPARENT (objective) HRV columns → numOrNull: a blank/absent core cell stays null, so a
       // partial Welltory row never fabricates a 0 that would pollute a rolling baseline (Finding 1).
-      r._hr = numOrNull(r['Measurement HR'] || r['HR']);
+      r._hr = rateOrNull(numOrNull(r['Measurement HR'] || r['HR'])); // §∅ — see rateOrNull: 0 bpm is absence
       r._meanRR = numOrNull(r['Mean RR']);
       r._sdnn = numOrNull(r['SDNN']);
       r._rmssd = numOrNull(r['rMSSD']);
@@ -648,7 +663,7 @@
       _upNode: upNode,
       _upValidity: upV,
       _upReason: upV ? null : 'upstream-emitted-no-validity',
-      _hr: n(tm.hr),
+      _hr: rateOrNull(n(tm.hr)), // §∅ — see rateOrNull: an upstream 0 bpm is absence, not a rate
       _meanRR: n(tm.meanRR),
       _sdnn: sdnn,
       _rmssd: rmssd,
@@ -970,10 +985,10 @@
       // Clinical
       // Full Baevsky AP: 0.011×HR + 0.014×age + 0.008×SBP + 0.014×DBP - 0.009×weight - 0.009×height - 0.27
       // ∅ WHY d_bap IS ABSENT, when it is: no resting heart rate, or a profile term we substituted.
-      r._bapReason = !_all(r._hr) ? 'no-hr' : _bapPop.length ? 'profile-population-default:' + _bapPop.join('+') : null;
+      r._bapReason = !(r._hr > 0) ? 'no-hr' : _bapPop.length ? 'profile-population-default:' + _bapPop.join('+') : null; // §∅ — `_all(0)` is true; a rate is not
       // Full Baevsky AP, all 7 terms, and only over inputs the wearer entered or we detected
       r.d_bap = r._bapReason ? NaN : 0.011 * r._hr + 0.014 * AGE + 0.008 * _p.sbp + 0.014 * _p.dbp - 0.009 * _p.weight - 0.009 * _p.height - 0.27;
-      r.d_ortho = r._sdnn > 0 && _all(r._hr) ? r._hr * (1 / r._sdnn) : NaN;
+      r.d_ortho = r._sdnn > 0 && r._hr > 0 ? r._hr * (1 / r._sdnn) : NaN; // §∅ — the same rate guard its three siblings use
       r.d_hile = _hasSubj ? (r._stress > 60 && r._energy < 40 ? 1 : 0) : NaN;
 
       // ── NEW v2.5 METRICS ──────────────────────────────────────────
