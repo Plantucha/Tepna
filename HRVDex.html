@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="4959ba8e6fa5" data-compute-hash="dacfb13a7b5d">
+<html lang="en" data-manifest-hash="a36da6b4fb2a" data-compute-hash="6aeda3dcd4a1">
 <head>
 <!--
   HRVDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-0/4J9SLGxLNIwbZruFbXE708Em+Oz72FHhgZpEhRUUs=' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-61EKDHjZmWpqft4k+a/I1q50bB2joJ6+ZPKAsLdYZno=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-752dHc+hG5ypCbgraOWnmt6w88TZfwFC6jzboNKSiGM=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8PRBTa79fUaN2zhWDMHlkkyA9S3dSTeqfWILOdsEo0k=' 'sha256-8uGkzHbQAd3I80hXGNPa1aYxZwhmEZKxkoCNC87gEQc=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-DlzpZ24IJcnKNBRM85d33+1Z66nfoAH34jdbFlLvncA=' 'sha256-HFbeC2ccorXKIkmAm7K1+BnVi05+S27G6xG0wYr7Uso=' 'sha256-Hjjq/dyCl54f7PO5KlTqSvb1kgh7Gm/NWD/7cWt770E=' 'sha256-JGpGAy4Cg7SQYROJGszfN1J0ctgzSZuz7qBEHqyvLL8=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-S7oiiKAsdZiGzULn0nl1JhGrzJFdM+x4GFDM5jQKgec=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-WldNv6ZaczXfSpdI9/QwglNtPxw2x/dd1j50BSnl680=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-orvBZlJUlXU6Xdf1LiHeobOeqZWhzFkmKqQ5+UypHKU=' 'sha256-pTsHiG3YU81obvJkalwdmUi5EMJKUcF94zWTj6ccHIo=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-rGLXpq6j83e52OeAgGBacK4aHjjThJi9JZ+3sNfxISw=' 'sha256-sQmrdbt+afleU7hGJUW0uCjEVXnb/lT8RQFsO3WfSv8='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-0/4J9SLGxLNIwbZruFbXE708Em+Oz72FHhgZpEhRUUs=' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-61EKDHjZmWpqft4k+a/I1q50bB2joJ6+ZPKAsLdYZno=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-752dHc+hG5ypCbgraOWnmt6w88TZfwFC6jzboNKSiGM=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8PRBTa79fUaN2zhWDMHlkkyA9S3dSTeqfWILOdsEo0k=' 'sha256-8uGkzHbQAd3I80hXGNPa1aYxZwhmEZKxkoCNC87gEQc=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-HFbeC2ccorXKIkmAm7K1+BnVi05+S27G6xG0wYr7Uso=' 'sha256-Hjjq/dyCl54f7PO5KlTqSvb1kgh7Gm/NWD/7cWt770E=' 'sha256-JGpGAy4Cg7SQYROJGszfN1J0ctgzSZuz7qBEHqyvLL8=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-S7oiiKAsdZiGzULn0nl1JhGrzJFdM+x4GFDM5jQKgec=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-ijqw1Dqho3TqLMKjXw7fB9fR8zjWbi4Wx21EqjBv/uw=' 'sha256-ixrKU5kIc29203vBU3fLYNmpTjhsiDZHeati2rA5Ua4=' 'sha256-orvBZlJUlXU6Xdf1LiHeobOeqZWhzFkmKqQ5+UypHKU=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-rGLXpq6j83e52OeAgGBacK4aHjjThJi9JZ+3sNfxISw=' 'sha256-sQmrdbt+afleU7hGJUW0uCjEVXnb/lT8RQFsO3WfSv8=' 'sha256-vl6tow0L7WsGiN4dVUarolrMpkD739GxIfw/7QK+aBs='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>HRVDex — Heart Rate Variability Analyzer · v3.0.0</title>
@@ -12544,7 +12544,14 @@ body.light .topbar::after{ opacity:.25; }
       // ride under composites.meta{derived,tier:'heuristic'} ONLY when present (>0) — NO tier upgrade on reload.
       measurements: dated.map(function (r) {
         var sd1 = r._rmssd > 0 ? r._rmssd / Math.SQRT2 : null;
-        var sd2 = sd1 != null && r._sdnn > 0 ? Math.sqrt(Math.max(0, 2 * r._sdnn * r._sdnn - sd1 * sd1)) : null;
+        /* §∅ — THE CLAMP IN THE OTHER HALF OF THIS NODE IS A REFUSAL. `computeDerived` derives the
+           same Brennan 2001 quantity and lets `Math.sqrt` answer NaN for a negative radicand, because
+           no RR series gives one: a pair that does is inconsistent input. `Math.max(0, …)` here
+           published a measured SD2 of 0.00 for that pair, beside a real SD1 — the impossible pair
+           (SD2 < SD1) the DSP refuses to print, on the bus the Integrator and a reloaded export
+           read. A negative radicand is this road's absence, never a measured zero. */
+        var sd2sq = sd1 != null && r._sdnn > 0 ? 2 * r._sdnn * r._sdnn - sd1 * sd1 : null;
+        var sd2 = sd2sq != null && sd2sq >= 0 ? Math.sqrt(sd2sq) : null;
         var m = {
           tMs: r._tMs,
           offsetMin: r._offsetMin == null ? null : r._offsetMin,
@@ -13719,7 +13726,20 @@ function hileByMonth(rows) {
       m.days += r.d_hile;
     }
   });
-  return { labels: Object.keys(monthly), counts: Object.values(monthly).map((m) => (m.measured ? m.days : null)) };
+  const vals = Object.values(monthly);
+  return {
+    labels: Object.keys(monthly),
+    counts: vals.map((m) => (m.measured ? m.days : null)),
+    measured: vals.map((m) => (m.measured ? m.measured : null))
+  };
+}
+
+/* The bar's height is a count over the days that carry a score, never over the days in the month.
+   `measured` is that population, so the bar states it: a bare "1" reads the same at 1 of 1 and
+   1 of 20. A month that scored nothing has no ratio to state, so it says so. */
+function _hileBarTitle(count, measured) {
+  if (!Number.isFinite(count) || !Number.isFinite(measured) || measured <= 0) return 'not measured';
+  return count + ' of ' + measured + ' days with scores';
 }
 
 /* ===== RENDER ALL CHARTS ===== */
@@ -14092,8 +14112,14 @@ function renderAllCharts(rows, sm) {
   ]);
   // High-stress/low-energy bar
   const hile = hileByMonth(rows);
-  barChart('ch_hile', hile.labels, [{ label: 'High-Stress/Low-Energy Days', data: hile.counts, backgroundColor: rgba('red', 0.6), borderColor: rgba('red', 1), borderWidth: 1 }], {
-    type: 'bar'
+  barChart('ch_hile', hile.labels, [{ label: 'High-Stress days (of days with scores)', data: hile.counts, backgroundColor: rgba('red', 0.6), borderColor: rgba('red', 1), borderWidth: 1 }], {
+    type: 'bar',
+    extra: {
+      plugins: {
+        legend: { labels: { color: '#6e85a8', font: { size: 10 }, boxWidth: 12 } },
+        tooltip: { callbacks: { label: (ctx) => _hileBarTitle(hile.counts[ctx.dataIndex], hile.measured[ctx.dataIndex]) } }
+      }
+    }
   });
 
   // DISTRIBUTIONS & PATTERNS tab (histograms, weekday rhythm, correlation explorer + matrix)
@@ -14451,7 +14477,7 @@ const TABLE_COLS = [
   { key: 'd_stress_auc_n', label: 'Stress AUC n', fmt: (v) => fmt0(v) },
   { key: 'd_rmssd_cv7', label: 'rMSSD CV%', fmt: (v) => fmt1(v) + '%' },
   { key: 'd_bap', label: 'BAP (full)', fmt: (v) => fmt2(v), color: (v) => (v < 2.1 ? 'green' : v < 2.6 ? 'yellow' : 'red') },
-  { key: 'd_hile', label: '⚑ Hi-Stress', fmt: (v) => (v ? '<span class="pill pill-red">YES</span>' : '<span class="pill pill-gray">—</span>'), noColor: true },
+  { key: 'd_hile', label: '⚑ Hi-Stress', fmt: (v) => _hileCell(v), noColor: true },
   { key: 'd_sd1', label: 'SD1 (ms)', fmt: (v) => fmt1(v) },
   { key: 'd_sd2', label: 'SD2 (ms)', fmt: (v) => fmt1(v) },
   { key: 'd_sd1_sd2', label: 'SD1/SD2', fmt: (v) => fmt3(v), color: (v) => (v > 0.2 && v < 0.5 ? 'green' : v > 0.15 ? 'yellow' : 'red') },
@@ -14496,6 +14522,16 @@ const fmt4 = (v) => (v == null || isNaN(v) ? '—' : v.toFixed(4));
 const fmt1 = (v) => (v == null || isNaN(v) ? '—' : v.toFixed(1));
 const fmt2 = (v) => (v == null || isNaN(v) ? '—' : v.toFixed(2));
 const fmt3 = (v) => (v == null || isNaN(v) ? '—' : v.toFixed(3));
+
+/* §∅ A MEASURED `0` IS NOT AN UNMEASURED DAY. `d_hile` is 1 (high-stress and low-energy), 0 (measured
+   and neither) or NaN (no subjective scores that day, hrvdex-dsp.js). The cell's truthy ternary
+   answered the same grey dash for 0 and NaN, so this table could not tell a measured "not
+   high-stress" from a day with nothing to measure, while fmt0-fmt4 above answer the dash only for
+   null or NaN. Kept pure so tests/dex-tests.js can slice it out and pin all three states. */
+function _hileCell(v) {
+  if (v == null || !isFinite(v)) return '<span class="pill pill-gray">—</span>';
+  return v ? '<span class="pill pill-red">YES</span>' : '<span class="pill pill-gray">NO</span>';
+}
 
 function pillClass(colorFn, val) {
   const c = colorFn ? colorFn(val) : '';
@@ -17484,6 +17520,9 @@ if (window.HRVDex && window.HRVDex.setHooks) window.HRVDex.setHooks({ setProgres
     ch_ov_si: 'validated',
     ch_ov_vei: 'emerging',
     ch_ov_dfa: 'emerging',
+    /* ABSENCE-SURVEY 2026-11-28 F1: the overview twin of ch_ov_dfa. It shipped with no disc
+       because the key was missing, not because anyone left it ungraded. */
+    ch_ov_dfa2: 'emerging',
     /* ch_ov_age (ANS age) + ch_ov_map (HRV→MAP) REMOVED 2026-06-23 (DEX-METRIC-REMOVAL-AUDIT 🔴) */
     /* ── Time domain ── */
     ch_stressEnergy: 'experimental',
@@ -17549,9 +17588,23 @@ if (window.HRVDex && window.HRVDex.setHooks) window.HRVDex.setHooks({ setProgres
     ch_vo2_delta: 'heuristic',
     ch_vo2_hr_scatter: 'heuristic',
     ch_vo2_rmssd_mod: 'heuristic'
-    /* BP charts (ch_sbp_ / ch_bp_ families) REMOVED 2026-06-21 (external-review WP-A).
-     ch_hist / ch_corr / ch_weekday / corrHeatmap = user-selected explorers,
-     not a single graded metric → intentionally left unbadged. */
+    /* BP charts (ch_sbp_ / ch_bp_ families) REMOVED 2026-06-21 (external-review WP-A). */
+  };
+
+  /* ── INTENTIONALLY UNGRADED ──────────────────────────────────────────────
+     An id named HERE is a DECLARED exclusion — a user-selected explorer with no
+     single graded metric behind it. Any other id that reaches decorate() without
+     a CHART_EV tier is a MISS, and the decorator names it once. Before this map a
+     forgotten key and a decision were the same absence: ch_ov_dfa2, the overview
+     twin of the graded ch_ov_dfa, shipped with no disc, no caption and no line to
+     read (ABSENCE-SURVEY 2026-11-28 F1). Adding an id to this map is the only way
+     to silence the report. corrHeatmap is a div, so it never reaches decorate();
+     it is listed because the header above names it and a reader looks here. */
+  var UNGRADED = {
+    ch_corr: 'user-selected correlation explorer',
+    ch_hist: 'user-selected histogram explorer',
+    ch_weekday: 'user-selected weekday explorer',
+    corrHeatmap: 'user-selected correlation heatmap (a div, never decorated)'
   };
 
   var CITE = {
@@ -17572,6 +17625,20 @@ if (window.HRVDex && window.HRVDex.setHooks) window.HRVDex.setHooks({ setProgres
     (global.document.head || global.document.documentElement).appendChild(s);
   }
 
+  /* ∅ ONE LINE PER UNMAPPED ID, never one per card: a page rebuild re-runs decorate(), and a
+     repeated line would bury the first. The message quotes the canvas id AND the card title,
+     because the id alone does not say which card the reader is looking at. */
+  var reported = Object.create(null);
+  function reportUnmapped(id, h4) {
+    if (reported[id]) return;
+    reported[id] = 1;
+    if (typeof console === 'undefined' || !console || typeof console.warn !== 'function') return;
+    var title = String((h4 && h4.textContent) || '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    console.warn('[HrvChartBadges] canvas "' + id + '" on the card "' + title + '" has no CHART_EV tier and no UNGRADED entry \u2014 it renders with no evidence disc');
+  }
+
   function decorate() {
     var MR = global.MetricRegistry,
       doc = global.document;
@@ -17583,8 +17650,12 @@ if (window.HRVDex && window.HRVDex.setHooks) window.HRVDex.setHooks({ setProgres
       var h4 = card.querySelector(':scope > h4');
       if (!h4 || h4.querySelector('.ev')) continue; // none or already badged
       var cv = card.querySelector('canvas');
-      var tier = cv && cv.id ? CHART_EV[cv.id] : null;
-      if (!tier) continue;
+      var id = cv && cv.id ? cv.id : '';
+      var tier = CHART_EV[id];
+      if (!tier) {
+        if (id && !UNGRADED[id]) reportUnmapped(id, h4);
+        continue;
+      }
       h4.insertAdjacentHTML('afterbegin', MR.badge(tier, CITE[tier] || '') + ' ');
     }
   }
@@ -17597,7 +17668,7 @@ if (window.HRVDex && window.HRVDex.setHooks) window.HRVDex.setHooks({ setProgres
   }
   run();
 
-  global.HrvChartBadges = { decorate: decorate, MAP: CHART_EV };
+  global.HrvChartBadges = { decorate: decorate, MAP: CHART_EV, UNGRADED: UNGRADED };
 })(typeof window !== 'undefined' ? window : this);
 </script>
   </main>
