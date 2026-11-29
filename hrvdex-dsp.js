@@ -1524,7 +1524,14 @@
       // ride under composites.meta{derived,tier:'heuristic'} ONLY when present (>0) — NO tier upgrade on reload.
       measurements: dated.map(function (r) {
         var sd1 = r._rmssd > 0 ? r._rmssd / Math.SQRT2 : null;
-        var sd2 = sd1 != null && r._sdnn > 0 ? Math.sqrt(Math.max(0, 2 * r._sdnn * r._sdnn - sd1 * sd1)) : null;
+        /* §∅ — THE CLAMP IN THE OTHER HALF OF THIS NODE IS A REFUSAL. `computeDerived` derives the
+           same Brennan 2001 quantity and lets `Math.sqrt` answer NaN for a negative radicand, because
+           no RR series gives one: a pair that does is inconsistent input. `Math.max(0, …)` here
+           published a measured SD2 of 0.00 for that pair, beside a real SD1 — the impossible pair
+           (SD2 < SD1) the DSP refuses to print, on the bus the Integrator and a reloaded export
+           read. A negative radicand is this road's absence, never a measured zero. */
+        var sd2sq = sd1 != null && r._sdnn > 0 ? 2 * r._sdnn * r._sdnn - sd1 * sd1 : null;
+        var sd2 = sd2sq != null && sd2sq >= 0 ? Math.sqrt(sd2sq) : null;
         var m = {
           tMs: r._tMs,
           offsetMin: r._offsetMin == null ? null : r._offsetMin,
