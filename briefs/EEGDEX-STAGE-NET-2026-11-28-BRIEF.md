@@ -1,6 +1,6 @@
 <!-- Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0 -->
 
-**Status:** IN-PROGRESS — 2026-11-28 · **Created:** 2026-11-28
+**Status:** DONE — 2026-11-28 · **Created:** 2026-11-28
 
 # Build Brief — the p88 EEG stage net for EEGDex (the second model)
 
@@ -137,10 +137,10 @@ The six steps of @kestrel's #9676, and the seventh from §6. Items 1 and 2 lande
       names its source by sha256 and its rounding by §4.
 - [x] **4 · `eegdex-stage-net.js` evaluates the file,** under the rule of §3, and it refuses a file
       whose `schema` is not `tepna.stage-net/1`.
-- [ ] **5 · The net is a SWAPPABLE model beside the formula.** A reader gives another file of the
+- [x] **5 · The net is a SWAPPABLE model beside the formula.** A reader gives another file of the
       same schema to the drop zone, and the node recognises it by its own `schema` field. The
       formula stays the default, and the net's switch starts OFF.
-- [ ] **6 · The deep score shows beside the stage.** The heart-signal rule stays out.
+- [x] **6 · The deep score shows beside the stage.** The heart-signal rule stays out.
 - [x] **7 · `EEGDex.html` carries the attribution notice of §6,** for all three model files, in a
       reader-facing section.
 - [x] **8 · The known-answer fixture of board #9679 is a committed test vector.** 240 synthetic
@@ -184,6 +184,44 @@ carry their own names, because a borrowed reason tells a reader the wrong thing.
   in the model file. **So `eegdex-stage-net.js` CALLS `EEGSTAGE.prepare` rather than carrying a
   second copy**, and a test holds the raw-column path against the prepared path to the last bit.
   The PR body of item 4 records the reading.
-- **Whether the net's switch and the formula's switch are one control or two.** The formula's switch
-  exists. A second one doubles the states a reader can reach. I lean to ONE control with three
-  settings, and the PR of item 5 decides it with the render surface in front of me.
+- **Whether the net's switch and the formula's switch are one control or two.** ANSWERED (@magpie,
+  item 5, under CLAUDE.md §7): **ONE control with TWO settings.** The premise of the question was
+  wrong — the formula has no switch. The owner order of 2026-11-25 (board #8966) made the fitted
+  model the one stage source and REMOVED `egFormulaOn`, so there was no second control to merge
+  with, and the three settings I leaned to would have had nothing to put in the third. The control
+  is `#egEngine`, it offers the formula and the net, and the formula is the `selected` option.
+  A reader's dropped file is NOT a third setting: it wins for its own night as it always did, and
+  `takeModel` MOVES the control to the dropped file's own schema, so the control never names an
+  engine that did not score what is on screen.
+  · Rejected: two controls. There is no first one.
+  · Rejected: three settings (formula · net · the dropped file). "The dropped file" is reachable
+    only once a file is in the drop, so it would be an unselectable setting most of the time and a
+    self-selecting one the rest.
+
+## 11. What items 5 and 6 settled, and what they deliberately left out
+
+- **The dispatch reads the file, not the switch.** `EEGDSP.stageSeries` chooses the engine from the
+  `schema` field inside the model file it was handed. `compute` still takes ONE model seam, so no
+  caller can hand this node two models and leave it to pick. A schema this node does not evaluate
+  refuses and names both schemas it does; it never falls through to one evaluator, because a net
+  file read by the formula's evaluator refuses for the wrong reason.
+- **The whole-night floor of the net is the formula's number and the net's own words.** A
+  bidirectional net's reach IS the night rather than a stated count of epochs, so the port defends
+  the 160-epoch floor this node already measured instead of minting a second one, and the refusal
+  message names the net's two directions. The reason on the epoch is `stage-net-refused` and never
+  the formula's `stage-model-refused` (§8).
+- **The deep score is a property of a POSTERIOR and not of the net.** Both schemas publish
+  `classes` and a per-epoch posterior, so the formula publishes a deep score too, and a reader who
+  leaves the switch alone gains the number without changing model. The column index comes from the
+  model file's own `classes` list: a model that names no deep class publishes `null` on every
+  epoch rather than the posterior of whichever class sat at index 2.
+- **It travels in the node export**, as a compatible addition to each `sleep.hypnogram[]` entry
+  (§📦 minor). The shared allow-list passes the `sleep` block whole, so this needs no change to
+  `export-schema.js`, which is a 9-of-9 spine module.
+- **LEFT OUT: a figure of its own.** The deep score shows in the hypnogram column's hover, beside
+  the class and the confidence, which is the one place the per-epoch stage itself is readable. A
+  second strip or a night-level mean would be a new surfaced number, and it would need a registry
+  row and an evidence badge that no blind read supports yet. The hover inherits the strip's grade
+  and mints nothing.
+- **LEFT OUT: any accuracy or agreement figure for either model.** §9 stands. The surface says the
+  two models disagree on some epochs and that neither has been judged the better one.

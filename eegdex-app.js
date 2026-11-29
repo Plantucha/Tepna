@@ -30,11 +30,31 @@ import { EEGUI } from './eegdex-render.js';
 
      TWO MODELS, AND THE READER'S WINS. `BUILTIN` is the one-pass model the page carries as data in
      its own JSON block; `MODEL` is a file the reader dropped. `activeModel()` prefers the drop, for
-     that night, and the hypnogram names whichever one scored it. */
+     that night, and the hypnogram names whichever one scored it.
+
+     AND NOW TWO BUILT-IN MODELS, UNDER ONE SWITCH THAT STARTS ON THE FORMULA.
+     `briefs/EEGDEX-STAGE-NET-2026-11-28-BRIEF.md` adds `tepna.stage-net/1` beside the formula, and
+     the page carries both files as data. `ENGINE` is the reader's choice between the two, it starts
+     at `formula`, and a reader who touches nothing therefore gets the series this page published
+     before the net landed (brief §7 item 5: "the net's switch starts OFF").
+
+     DECISION (@magpie, CLAUDE.md §7 — the open question of the brief's §10): ONE control with TWO
+     settings, and not two controls and not three settings. The formula's own switch was REMOVED by
+     the owner order of 2026-11-25 (board #8966), which made the fitted model the one stage source,
+     so there is no second switch left for this one to merge with. A reader's dropped file is NOT a
+     third setting: it wins for its night as it always did, and it MOVES the control to its own
+     schema, so the control never names an engine that did not score the night on screen.
+     · Rejected: a second switch beside the first. There is no first.
+     · Rejected: three settings (formula · net · dropped file). "Dropped file" is not a model the
+       reader can choose — it exists only once a file is in the drop — so it would be a setting that
+       is unreachable most of the time and self-selecting the rest. */
   var FRAME = null;
   var MODEL = null;
   var BUILTIN = null;
   var BUILTIN_WHY = null;
+  var BUILTIN_NET = null;
+  var BUILTIN_NET_WHY = null;
+  var ENGINE = 'formula';
 
   /* THE PAGE'S OWN MODEL, READ FROM A DATA BLOCK AND NEVER FROM CODE. The element's type is not
      JavaScript, so nothing in it was ever evaluated; this function is the only thing that parses
@@ -45,33 +65,58 @@ import { EEGUI } from './eegdex-render.js';
      `src` is not fetched by the browser, and this node's CSP sets `connect-src 'none'`, so the
      unbundled page carries no built-in model and says so. The bundler inlines the file's bytes, so
      the built page and the served copy carry it. */
-  function loadBuiltin() {
-    var el = $('egBuiltinModel'),
+  function readBlock(id, schema, what) {
+    var el = $(id),
       txt = el ? String(el.textContent || '').trim() : '';
-    if (!el) {
-      BUILTIN_WHY = 'this page carries no built-in model block';
-      return;
-    }
-    if (!txt) {
-      BUILTIN_WHY = 'the built-in model block is empty — this is the unbundled development page, so drop a model file';
-      return;
-    }
+    if (!el) return { why: 'this page carries no built-in ' + what + ' block' };
+    if (!txt) return { why: 'the built-in ' + what + ' block is empty — this is the unbundled development page, so drop a model file' };
     var m = null;
     try {
       m = JSON.parse(txt);
     } catch (e) {
-      BUILTIN_WHY = 'the built-in model block is not readable JSON: ' + ((e && e.message) || String(e));
-      return;
+      return { why: 'the built-in ' + what + ' block is not readable JSON: ' + ((e && e.message) || String(e)) };
     }
-    if (!m || m.schema !== 'tepna.stage-formula/1') {
-      BUILTIN_WHY = 'the built-in model block reads schema ' + ((m && m.schema) || 'none') + ', not tepna.stage-formula/1';
-      return;
+    if (!m || m.schema !== schema) {
+      return { why: 'the built-in ' + what + ' block reads schema ' + ((m && m.schema) || 'none') + ', not ' + schema };
     }
-    BUILTIN = m;
+    return { model: m };
   }
 
+  /* BOTH BLOCKS ARE READ ON LOAD, and each one's absence is its OWN reason. One function over two
+     blocks, because a second copy of the parse would let one block gain a check the other lacks. A
+     block that fails leaves its model null with a stated reason, and the switch then says so rather
+     than scoring the night with the other engine behind the reader's back. */
+  function loadBuiltin() {
+    var f = readBlock('egBuiltinModel', 'tepna.stage-formula/1', 'model');
+    BUILTIN = f.model || null;
+    BUILTIN_WHY = f.why || null;
+    var n = readBlock('egBuiltinNet', 'tepna.stage-net/1', 'net');
+    BUILTIN_NET = n.model || null;
+    BUILTIN_NET_WHY = n.why || null;
+  }
+
+  /* THE READER'S DROPPED FILE WINS, and the switch chooses between the page's two own models. */
   function activeModel() {
-    return MODEL || BUILTIN;
+    return MODEL || (ENGINE === 'net' ? BUILTIN_NET : BUILTIN);
+  }
+
+  /* WHY THE ACTIVE MODEL IS ABSENT, when it is. The reason belongs to the engine the switch names,
+     so a reader who turned the net on and sees no hypnogram reads the NET's reason. */
+  function activeWhy() {
+    if (MODEL) return null;
+    return (ENGINE === 'net' ? BUILTIN_NET_WHY : BUILTIN_WHY) || null;
+  }
+
+  function engineWord(e) {
+    return e === 'net' ? 'the fitted net' : 'the fitted formula';
+  }
+
+  /* THE CONTROL FOLLOWS THE ENGINE, never the other way round, so the two cannot disagree. A
+     dropped model file calls this with its own schema's engine. */
+  function setEngine(e) {
+    ENGINE = e === 'net' ? 'net' : 'formula';
+    var sel = $('egEngine');
+    if (sel && sel.value !== ENGINE) sel.value = ENGINE;
   }
 
   /* EDF is BINARY. A text read would corrupt every sample it decoded, so this node reads the buffer
@@ -113,11 +158,21 @@ import { EEGUI } from './eegdex-render.js';
       } catch (e) {
         return { ok: false, why: file.name + ' — not readable JSON: ' + ((e && e.message) || String(e)) };
       }
-      if (!m || m.schema !== 'tepna.stage-formula/1') {
-        return { ok: false, why: file.name + ' — reads schema ' + (m && m.schema ? m.schema : 'none') + ', not tepna.stage-formula/1' };
+      /* EITHER SCHEMA THIS NODE EVALUATES, and the file's own `schema` field says which — never the
+         filename, and never the switch (brief §7 item 5). A file of a schema this node does not
+         evaluate is named and dropped, and it never reaches the EDF reader. */
+      var eng = m && m.schema === 'tepna.stage-net/1' ? 'net' : m && m.schema === 'tepna.stage-formula/1' ? 'formula' : null;
+      if (!eng) {
+        return {
+          ok: false,
+          why: file.name + ' — reads schema ' + (m && m.schema ? m.schema : 'none') + ', and this page evaluates tepna.stage-formula/1 and tepna.stage-net/1'
+        };
       }
       MODEL = m;
-      return { ok: true, why: file.name + ' — stage model ' + (m.id || 'unnamed') + ' loaded, and it scores this night in place of the built-in model' };
+      /* THE CONTROL MOVES TO THE DROPPED FILE'S OWN ENGINE, so it names what scored the night
+         rather than what the reader last asked for. */
+      setEngine(eng);
+      return { ok: true, why: file.name + ' — ' + engineWord(eng) + ' ' + (m.id || 'unnamed') + ' loaded, and it scores this night in place of the built-in model' };
     });
   }
 
@@ -273,7 +328,7 @@ import { EEGUI } from './eegdex-render.js';
     EEGUI.renderSummary(RESULT, frame.truth);
     setStatus(
       'Demo — synthetic, not a recording: an 8 h simulated night, authored arithmetic.' +
-        (activeModel() ? '' : ' No model reached this page, so no epoch carries a class: ' + (BUILTIN_WHY || 'no reason given') + '.')
+        (activeModel() ? '' : ' No model reached this page, so no epoch carries a class: ' + (activeWhy() || 'no reason given') + '.')
     );
     setExportReady(true);
   }
@@ -332,6 +387,30 @@ import { EEGUI } from './eegdex-render.js';
         e.preventDefault();
         zone.classList.remove('eg-over');
         ingestFiles(e.dataTransfer.files);
+      });
+    }
+    /* THE SWITCH BETWEEN THE PAGE'S TWO MODELS. Changing it RE-SCORES the night already on screen
+       rather than asking for the recording again, because `FRAME` is held; with no frame yet the
+       status line is the whole answer. A reader's dropped model still wins, so the switch says so
+       instead of silently doing nothing. */
+    var engSel = $('egEngine');
+    if (engSel) {
+      engSel.value = ENGINE;
+      engSel.addEventListener('change', function () {
+        setEngine(engSel.value);
+        if (MODEL) {
+          setStatus('The model file you dropped scores this night, so the switch takes effect on the next night with no model in the drop.');
+          return;
+        }
+        /* `rescore` reads `activeModel()` and `compute` reports an absent model as every epoch
+           absent with `no-stage-model`, so an engine that did not reach the page needs no second
+           render path here — only its own reason on the status line. */
+        rescore();
+        if (!activeModel()) {
+          setStatus(engineWord(ENGINE) + ' did not reach this page, so no epoch carries a class: ' + (activeWhy() || 'no reason given') + '.');
+          return;
+        }
+        setStatus(FRAME ? 'Re-scored this night with ' + engineWord(ENGINE) + '.' : 'The next night is scored with ' + engineWord(ENGINE) + '.');
       });
     }
     if ($('egDemo')) $('egDemo').addEventListener('click', runDemo);
