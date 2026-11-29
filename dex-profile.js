@@ -640,7 +640,15 @@
     var whtr = null,
       whtrRisk = null;
     var waist = +p.waist;
-    if (waist > 40 && waist < 200) {
+    /* §∅ A ZERO HEIGHT IS NOT A SHORTER BODY, IT IS NOT A BODY HEIGHT. `_hOk` above already refuses
+       BMI, BSA, IBW and RMR on the height a stored manual 0 arrives as, and this division kept it:
+       with H = 0 the ratio was Infinity, `Infinity >= 0.5` is true, and the derived panel printed
+       `WHtR Infinity (↑ risk)` under a `validated` badge with basis `you` — an absent denominator
+       published as a risk verdict. The height predicate is the same one the four values beside this
+       one use, so an absent height leaves `whtr` and `whtrRisk` null and the tile prints nothing.
+       A height the reader never entered still resolves to its cited population default, which is a
+       height: the ratio keeps computing and carries the `pop default` chip. */
+    if (_hOk && waist > 40 && waist < 200) {
       whtr = +(waist / H).toFixed(2);
       whtrRisk = whtr >= 0.5 ? 'elevated' : 'ok';
     }

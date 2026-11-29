@@ -787,10 +787,21 @@
       });
   }
 
+  /* §∅ A CAPPED AXIS SAYS SO. `st.dates` is every stored date, and the store bar above counts them
+     all; the strip can only draw so many columns. The cut used to be silent, so 90 stored dates drew
+     60 columns with no marker and no reader could reconcile the two numbers. The cap stays, and it
+     states itself. Pure, so tests/dex-tests.js pins its boundary: 60 is not a cut, 61 is. */
+  function _covCap(dates) {
+    var all = dates || [];
+    var total = all.length;
+    if (total <= 60) return { dates: all, total: total, note: '' };
+    return { dates: all.slice(total - 60), total: total, note: 'showing the last 60 of ' + total + ' dates — older dates are outside the strip' };
+  }
+
   function _coverageGrid(st, includeSynthetic) {
-    var dates = st.dates,
+    var cap = _covCap(st.dates),
+      dates = cap.dates,
       nodesL = st.nodes;
-    if (dates.length > 60) dates = dates.slice(dates.length - 60); // cap for legibility
     var rows = _allRows(includeSynthetic);
     var has = {};
     rows.forEach(function (r) {
@@ -829,7 +840,8 @@
         return '<tr><td class="cg-node" style="color:' + col + '">' + _esc(node) + '</td>' + cells + '</tr>';
       })
       .join('');
-    return '<div class="cg-scroll"><table class="cov-grid"><thead><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table></div>';
+    var capNote = cap.note ? '<p class="long-sub cg-note">' + _esc(cap.note) + '</p>' : '';
+    return capNote + '<div class="cg-scroll"><table class="cov-grid"><thead><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table></div>';
   }
 
   function _corCard(c) {
@@ -887,6 +899,7 @@
   }
 
   global.IntegratorLong = {
+    _covCap: _covCap, // §∅ — pure, exposed so the silent date cap is gateable
     _spanLabel: _spanLabel, // §8.4 — pure, exposed so the span/count distinction is gateable
     _sortKey: _sortKey, // §2.7 — pure, exposed so the out-of-range refusal is gateable
     open: open,

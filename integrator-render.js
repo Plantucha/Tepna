@@ -1111,8 +1111,8 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
         cards.push(
           findingCard(
             'HRV consensus · ' + b.window,
-            b.qc === 'divergent' ? '#FF6B7A' : '#39D98A',
-            '<div class="fc-big">' + b.divergencePct + '%<span class="fc-unit"> max divergence</span></div>',
+            hrvConsensusTone(b.qc),
+            hrvConsensusBig(b.divergencePct),
             b.note + ' Sources: ' + b.nodes.join(', ') + '.',
             b.nodes,
             /* ONE TIER DOWN while a source is compared across sites (§\ud83c\udfab: the grade follows the
@@ -1169,6 +1169,17 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     }
     var lg = window.MetricRegistry && MetricRegistry.legend ? '<div class="fc-legend">' + MetricRegistry.legend({}) + '</div>' : '';
     box.innerHTML = lg + cards.join('');
+  }
+  /* §∅ — A BLOCK THAT COMPARED NOTHING IS NOT AN AGREEMENT. `integrator-dsp.js` publishes
+     `divergencePct: null` with `qc: 'incomparable'` when no metric is shared by the two sources, and
+     a bare `+ '%'` printed that absence as "null%" under the agreement hue. `0` is a measured
+     divergence on this axis; a block that compared nothing is not. Both halves are pure, so both
+     test lanes pin them with no DOM. */
+  function hrvConsensusTone(qc) {
+    return qc === 'incomparable' ? '#9AA4B2' : qc === 'divergent' ? '#FF6B7A' : '#39D98A';
+  }
+  function hrvConsensusBig(pct) {
+    return '<div class="fc-big">' + (pct != null ? pct + '%' : '\u2014') + '<span class="fc-unit"> max divergence</span></div>';
   }
   function findingCard(title, color, big, note, nodes, evKey) {
     var tags = (nodes || [])
@@ -1464,5 +1475,5 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     if (exb) exb.classList.toggle('show', recs.length > 0);
   }
 
-  window.IntegratorRender = { bindNav, showView, renderChips, renderAll, renderWarnings, tickGeom, pickTickAt, tipAnchor };
+  window.IntegratorRender = { bindNav, showView, renderChips, renderAll, renderWarnings, tickGeom, pickTickAt, tipAnchor, hrvConsensusTone, hrvConsensusBig };
 })();
