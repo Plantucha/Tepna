@@ -279,3 +279,22 @@ def test_main_reports_failures_separately(monkeypatch, tmp_path, capsys):
     out = json.loads(capsys.readouterr().out)
     assert "/DEVICE.BPB" in out["failed"]
     assert out["pulled"] == 0, "the other two were redacted, not pulled"
+
+
+def test_main_counts_the_directories_it_could_not_enumerate(monkeypatch, tmp_path, capsys):
+    """§∅ — the summary printed five keys and none of them counted a listing `walk` never got.
+
+    `failed` reads PER-FILE statuses, so a file under a directory that would not list has no entry
+    there at all: a run that enumerated five of nine directories printed exactly like a complete one.
+    MANIFEST.json always carried `errors`; the number a person reads did not, and it decides whether to
+    wipe the device."""
+    monkeypatch.setattr(pm, "require_free_link", lambda: None)
+    fs = _FakeFs(TREE, BLOBS)
+    fs.cut = {"/"}  # the root listing came back cut short — anything below it is missing
+    _patch(monkeypatch, fs)
+    assert pm.main(["--address", "AA:BB", "--out", str(tmp_path)]) == 0
+    printed = capsys.readouterr().out
+    out = json.loads(printed[: printed.index("\nINCOMPLETE")])
+    assert out["unlisted"] == 1
+    assert "/" in out["unlisted_dirs"]
+    assert "Do not wipe the device on this run." in printed

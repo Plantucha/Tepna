@@ -963,3 +963,34 @@ def test_the_streams_with_NO_SAMPLE_TIME_are_the_VENDORS_rule_and_CITE_it():
     assert pmd.NO_SAMPLE_TIME_BY_DESIGN == frozenset({pmd.PPI})
     src = module_source("polar_pmd.py")
     assert "TimeSystemExplained.md" in src and "PpiData.kt" in src
+
+
+# ── §∅ a menu read short is not the device's whole menu ─────────────────────────────────────────────
+
+
+def test_a_cut_settings_menu_names_the_count_the_device_declared():
+    """The reply states a count before each setting's values, and one cut by a dropped packet or a
+    short MTU delivers fewer. The parser read that count, stopped on it and discarded it, so a menu cut
+    from five rates to two published as the device's whole menu — and `chosen_rate` negotiates from it
+    while capture.py logs it as what the device offers. `cut` is the answer; the short list is not."""
+    # header f0 01 02 00 00, then setting 0x00 declaring FIVE values and delivering two u16s
+    reply = bytes.fromhex("f00102000000053400" + "1600")
+    settings, cut = pmd.parse_settings_response_ex(reply)
+    assert settings == {0x00: [52, 22]}, "the two values that arrived were really measured"
+    assert cut == {0x00: 5}, "and the device declared five"
+    assert pmd.parse_settings_response(reply) == settings, "the narrow signature cannot say it"
+
+
+def test_a_complete_menu_reports_no_cut():
+    """The other half: a reply that delivered every value it declared must not read as truncated, or
+    the warning this channel feeds would fire on every negotiation and mean nothing."""
+    settings, cut = pmd.parse_settings_response_ex(bytes.fromhex("f001020000000134000101100002010800040103"))
+    assert settings == {0x00: [52], 0x01: [16], 0x02: [8], 0x04: [3]}
+    assert cut == {}
+
+
+def test_a_refused_or_short_header_answers_with_two_empty_maps():
+    """An error status is not a cut menu. Both maps stay empty, so no caller can read a declared count
+    out of a reply that carried no settings at all."""
+    assert pmd.parse_settings_response_ex(bytes.fromhex("f0010105000000")) == ({}, {})
+    assert pmd.parse_settings_response_ex(b"") == ({}, {})

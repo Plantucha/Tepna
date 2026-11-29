@@ -372,3 +372,86 @@ def test_the_two_inert_grid_mutants_are_unkillable_and_the_battery_can_PROVE_it(
             f"{before!r} -> {after!r} IS distinguishable on this corpus — it is a test gap, not an "
             "equivalence, and the ledger entry must be withdrawn"
         )
+
+
+# ── §∅ a failed look is no measurement ──────────────────────────────────────────────────────────────
+
+
+def _unreadable(night, stamp):
+    """A PPG file that matches the filename pattern and that `grid_inflation` cannot judge: the header
+    alone, so there are never two rows to measure a span between."""
+    (night / f"Wellue_O2Ring-S_S8AW2100_{stamp}_PPG.txt").write_text(
+        "Phone timestamp;sensor timestamp [ns];channel 0\n"
+    )
+
+
+def test_a_corpus_this_tool_could_not_read_is_not_a_corpus_it_found_clean(tmp_path, capsys):
+    """Exit 0 asserts every measured file sat within tolerance, and this run measured NOTHING.
+
+    `scan` drops a file `grid_inflation` reports None for — correctly, and its docstring says so. The
+    cost landed one caller further on: an empty result reached `main` whether thirteen files failed to
+    read or none existed, so a folder of unreadable PPG files printed "no O2Ring PPG files found" and
+    returned the code a reader trusts. This tool decides which nights are untrustworthy for HRV, so a
+    clean bill over an unmeasured corpus is the one answer it must never give."""
+    night = tmp_path / "2026-07-25"
+    night.mkdir()
+    _unreadable(night, "20260725020700")
+    _unreadable(night, "20260725031500")
+    assert pgc.main([str(tmp_path)]) == 2, "it looked and saw nothing; that is neither 0 nor 1"
+    out = capsys.readouterr().out
+    assert "2 O2Ring PPG file(s) matched" in out
+    assert "NONE of them could be measured" in out
+    assert "no O2Ring PPG files found" not in out, "the files were found; they could not be read"
+
+
+def test_an_absent_file_still_reads_as_an_honest_zero(tmp_path, capsys):
+    """The other half of the split, and the reason exit 2 is not simply the new answer for an empty
+    result: a night with no O2Ring PPG file is a MEASUREMENT of absence, and it keeps exit 0."""
+    (tmp_path / "2026-07-25").mkdir()
+    assert pgc.main([str(tmp_path)]) == 0
+    assert "no O2Ring PPG files found" in capsys.readouterr().out
+
+
+def test_one_unreadable_file_beside_a_measured_one_annotates_and_keeps_the_code(tmp_path, capsys):
+    """The owner's 2026-09-17 line, applied: a DISCONTINUITY refuses, reduced COVERAGE annotates.
+
+    One file that would not read does not void the verdict of the file that did, so the exit code does
+    not move. What was missing is the denominator: "1 file(s) measured — … 1 ok" invited the reader to
+    believe the folder held one file."""
+    night = tmp_path / "2026-07-25"
+    night.mkdir()
+    n = int(600 * FS)
+    _write(night, _name("20260725020723"), rows=n, wall_s=(n - 1) * STEP / 1e9)
+    _unreadable(night, "20260725031500")
+    assert pgc.main([str(tmp_path)]) == 0, "reduced coverage annotates rather than refusing"
+    out = capsys.readouterr().out
+    assert "1 file(s) measured" in out
+    assert "1 UNREADABLE (never measured)" in out
+    assert "out of 1, not 2" in out, "the count needs its denominator beside it"
+
+
+def test_scan_ex_names_the_files_scan_can_only_drop(tmp_path):
+    """`scan` keeps its signature and its behaviour; `scan_ex` carries the answer it cannot express.
+    The pair is `list_dir` and `list_dir_ex` in polar_psftp, for the same reason."""
+    night = tmp_path / "2026-07-25"
+    night.mkdir()
+    n = int(600 * FS)
+    _write(night, _name("20260725020723"), rows=n, wall_s=(n - 1) * STEP / 1e9)
+    _unreadable(night, "20260725031500")
+    measured, unreadable = pgc.scan_ex(str(tmp_path))
+    assert [p.endswith("20260725020723_PPG.txt") for p, _ in measured] == [True]
+    assert [u.endswith("20260725031500_PPG.txt") for u in unreadable] == [True]
+    assert pgc.scan(str(tmp_path)) == measured, "the narrow signature is unchanged"
+
+
+def test_the_unreadable_list_is_truncated_with_a_count_of_the_rest(tmp_path, capsys):
+    """A box that wrote one unreadable file every night holds dozens, and dumping them all buries the
+    verdict line they qualify. Ten paths, then a count — the rule the repair list above already uses."""
+    night = tmp_path / "2026-07-26"
+    night.mkdir()
+    for i in range(11):
+        _unreadable(night, f"20260726{i:02d}0000")
+    assert pgc.main([str(tmp_path)]) == 2
+    out = capsys.readouterr().out
+    assert out.count("_PPG.txt") == 10, "exactly ten paths, then a count"
+    assert "… and 1 more" in out
