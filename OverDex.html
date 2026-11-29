@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="315be49f0fc3" data-compute-hash="53724ab63ec6"><head>
+<html lang="en" data-manifest-hash="7d0ff5ee8dc5" data-compute-hash="ac11f78ae969"><head>
 <!--
   OverDex.html — Tepna
   Copyright 2026 Michal Planicka
@@ -20,7 +20,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+FS6RiWZyEAc6/jVr+JdkPV2zlaoIlak1x2xG2kraww=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-/lPOk+s2QoSg4i0C35KgxSY1+/L0Dmv/E7Vcntix5gA=' 'sha256-0WN8aMNw4Uu/f8BXwnRN92RUI4ash6BaafpvSBHvcHM=' 'sha256-1jzVwkI1MT5YI/yHixdQMgKWMduI/vDiWSSZKkcgxKk=' 'sha256-2c3velFfSLNAC5jrCyn6cBTvi048ZOdXnJBmosvpvTE=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-6vRsd8wVQoTSJKZCJmwjUOk0mO0dhv4yfkPzZA204MI=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-9+LNNlzo7OJcV0tqBo/+YuvpMfmr45Rt4B7toctwSoM=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-BeLgwXdzTzDZ7Abr/9byeImqX2DyHQCWjy5S/cMjAM8=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-FUVU7Y1r3+KOeE96M26NSxydq1r+PINO6+V5WF1ciiM=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-GxKS1kDdGS9ahv8SnzOBcd7Jp7r6MuvRZajqVM3eZIc=' 'sha256-H373BLHqRocRfJAZWclBy9roGHhjBKJLt2GZ5MQNHeI=' 'sha256-HFbeC2ccorXKIkmAm7K1+BnVi05+S27G6xG0wYr7Uso=' 'sha256-Hjjq/dyCl54f7PO5KlTqSvb1kgh7Gm/NWD/7cWt770E=' 'sha256-I1vfzlI15d8WmiQH/ny1tU/I5cJz4O5y4nBAM7zRE3k=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-IlE6E9zWDqugqN32sR7f10CSNjO2VD//iePm9vZhdIU=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-ODUME6rCG5dZwSNAxzyg/ltBf8WI5wedxK4LJUnYE0E=' 'sha256-OjFw5SzuoM3mO8yed1StziEZ8zKmqLnsd3bLCp4pgwU=' 'sha256-QwMsZ9lD/yy6nbb3W+f6RRaWml36jKtSe1wnj5VTR1M=' 'sha256-Rvr0MbtRxWaeEoFxtupMNSDrKLW+P5I8Lccx3cYaV1c=' 'sha256-SFj5wC68ZQmkS155ukbhQj+8TsDIC1KmFS4L8GwoRwo=' 'sha256-Ty5sbmjrYDif1HD/obwEp7p6XtZVUcgPeg5bshSHXHk=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-VwGqHWLSbaEDNL4p+AGh+MW4SneiHEn07RjprPzHgDU=' 'sha256-XhoVrB9BEhIhXlJd1jwCh7RHO4FOkVbzNeegg72RUoo=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-bvXg6RWcWs+Z7crqYE7UqI6/tU+wQvTHxwZwyJ6e6q4=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-gzMSVeRjxsEaaMxOAOo+vnjU+FI6yIfYHbeieQtZ14c=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-k7MSyEAWr+CLeTx0SjFDYWD37PTZFRdy/At6445lTHE=' 'sha256-orvBZlJUlXU6Xdf1LiHeobOeqZWhzFkmKqQ5+UypHKU=' 'sha256-q+9Pi8P82VAsmuUsUZSYpk/lZhxNb3pOE67DCzZzKTA=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-rGLXpq6j83e52OeAgGBacK4aHjjThJi9JZ+3sNfxISw=' 'sha256-rh39BJ14wfsgZE/7ndWXdVJC/SQXNVtirsmRjW5dXpA=' 'sha256-sQmrdbt+afleU7hGJUW0uCjEVXnb/lT8RQFsO3WfSv8=' 'sha256-voG5FOxK9EscA+uaXp7M2jU1JtX/IItWxJB4xuUEhEg='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+FS6RiWZyEAc6/jVr+JdkPV2zlaoIlak1x2xG2kraww=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-/lPOk+s2QoSg4i0C35KgxSY1+/L0Dmv/E7Vcntix5gA=' 'sha256-1jzVwkI1MT5YI/yHixdQMgKWMduI/vDiWSSZKkcgxKk=' 'sha256-2c3velFfSLNAC5jrCyn6cBTvi048ZOdXnJBmosvpvTE=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-5DJWmMTMj5W6KIlyIM/rBBCvSBEWZMN3A2yV49gTeiU=' 'sha256-6vRsd8wVQoTSJKZCJmwjUOk0mO0dhv4yfkPzZA204MI=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-9oydjgpW2ysRrEIYnfNlzn+22oS8vBwu7hjpbIJ/2cA=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CLr2nlnwPECDZZXYBSM1m74oXc79v2zCBuobsqrKDBE=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-FUVU7Y1r3+KOeE96M26NSxydq1r+PINO6+V5WF1ciiM=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-GxKS1kDdGS9ahv8SnzOBcd7Jp7r6MuvRZajqVM3eZIc=' 'sha256-HFbeC2ccorXKIkmAm7K1+BnVi05+S27G6xG0wYr7Uso=' 'sha256-Hjjq/dyCl54f7PO5KlTqSvb1kgh7Gm/NWD/7cWt770E=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-IlE6E9zWDqugqN32sR7f10CSNjO2VD//iePm9vZhdIU=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-OjFw5SzuoM3mO8yed1StziEZ8zKmqLnsd3bLCp4pgwU=' 'sha256-QwMsZ9lD/yy6nbb3W+f6RRaWml36jKtSe1wnj5VTR1M=' 'sha256-Rvr0MbtRxWaeEoFxtupMNSDrKLW+P5I8Lccx3cYaV1c=' 'sha256-SFj5wC68ZQmkS155ukbhQj+8TsDIC1KmFS4L8GwoRwo=' 'sha256-Ty5sbmjrYDif1HD/obwEp7p6XtZVUcgPeg5bshSHXHk=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-VwGqHWLSbaEDNL4p+AGh+MW4SneiHEn07RjprPzHgDU=' 'sha256-XhoVrB9BEhIhXlJd1jwCh7RHO4FOkVbzNeegg72RUoo=' 'sha256-afwGKZpjb1GqnCGgmX6Rm0iXjxJ+P0wrdBzrXMsx9so=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-bvXg6RWcWs+Z7crqYE7UqI6/tU+wQvTHxwZwyJ6e6q4=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-gzMSVeRjxsEaaMxOAOo+vnjU+FI6yIfYHbeieQtZ14c=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-k7MSyEAWr+CLeTx0SjFDYWD37PTZFRdy/At6445lTHE=' 'sha256-orvBZlJUlXU6Xdf1LiHeobOeqZWhzFkmKqQ5+UypHKU=' 'sha256-pEm5W6dPKk31SforKPr8h669WDE3SajvoQ6wsTlMRyM=' 'sha256-q+9Pi8P82VAsmuUsUZSYpk/lZhxNb3pOE67DCzZzKTA=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-rGLXpq6j83e52OeAgGBacK4aHjjThJi9JZ+3sNfxISw=' 'sha256-rh39BJ14wfsgZE/7ndWXdVJC/SQXNVtirsmRjW5dXpA=' 'sha256-voG5FOxK9EscA+uaXp7M2jU1JtX/IItWxJB4xuUEhEg=' 'sha256-vubo7MNT1p1f9UlJcjrxfdnI+gMBzhN3VLyc99z0jB0=' 'sha256-zVn3SiV0dhOFDxkJzWDtq4d6upNz7NTrtwAc0+p5MIM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>OverDex — one-drop folder → fused result</title>
 <style data-inline-src="inline:style:0">
@@ -6906,10 +6906,15 @@ function recSegments(r) {
   var out = [];
   for (var i = 0; i < cov.segments.length; i++) {
     var sg = cov.segments[i];
-    if (!sg || sg.startMs == null || !isFinite(sg.startMs)) continue;
+    /* §∅ — THE STRICT `Number.isFinite`, NEVER THE GLOBAL. `isFinite` coerces first, so it admits
+       `''`, `true`, `[]` and `'1234'` as finite. The Integrator's input is `ganglior.node-export`
+       JSON produced outside this process, so a non-numeric `startMs` is an input SHAPE and not a
+       hypothesis — and `sg.startMs + dur` on a string CONCATENATES, which builds a segment bound
+       out of text. Same family as the `isfinite-null-reads-as-a-measured-zero` lesson. */
+    if (!sg || !Number.isFinite(sg.startMs)) continue;
     // durSec null ⇒ a POINT: the measurement happened, its length is unknown. A point cannot create
     // overlap on its own, which is the honest consequence of not knowing.
-    var dur = sg.durSec != null && isFinite(sg.durSec) && sg.durSec > 0 ? sg.durSec * 1000 : 0;
+    var dur = Number.isFinite(sg.durSec) && sg.durSec > 0 ? sg.durSec * 1000 : 0;
     out.push([sg.startMs, sg.startMs + dur]);
   }
   return out.length ? out : null;
@@ -17112,8 +17117,13 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
       if (c.length < 3) continue;
       var p = parseTimestamp(c[0], {});
       if (!p || !isFinite(p.tMs)) continue;
-      var offRaw = c[2];
-      var offS = offRaw !== '' && offRaw != null && isFinite(+offRaw) ? +offRaw : null;
+      /* §∅ — A BLANK OFFSET COLUMN IS ABSENT, NEVER A MEASURED 0 s. `+' '` is 0 and the global
+         `isFinite(0)` is true, so a present-but-whitespace third column published `offsetS: 0`:
+         a MEASURED RTC offset of exactly zero, which is the strongest timing claim this parser can
+         make, from a field that carries no number. Trim before the test, and read the strict
+         `Number.isFinite` so no coercion can revive the same zero. A real `0` still parses. */
+      var offRaw = typeof c[2] === 'string' ? c[2].trim() : c[2];
+      var offS = offRaw !== '' && offRaw != null && Number.isFinite(+offRaw) ? +offRaw : null;
       out.push({ tMs: p.tMs, event: c[1], offsetS: offS });
     }
     return out;
@@ -28241,8 +28251,16 @@ __exports.OxyDex = window.OxyDex;
      With UNIFORM weights V1 = n and V2 = n, so the denominator is exactly n−1 — it reduces to the
      Bessel-corrected sd() below, bit for bit. That is why every existing fixture holds: the whole
      crossnight suite feeds a uniform weight vector, which is also why this was never exercised. */
+  /* §∅ — AN UNDEFINED WEIGHTED SD IS ABSENT, NEVER 0. Two cases produce no number: fewer than two
+     observations, and an effective sample size of one (all the weight on a single night, which is a
+     real one-recording night). Both used to return `0`, and 0 is an in-band LEGAL value here — it
+     reads as "this series has no variability at all", the strongest dispersion claim the scale
+     carries, from data that supports none. `null` is the honest answer, and `r1(null)` is already
+     `null`, so `sd` publishes an absence. Every caller below now tests for it. The sibling `median`
+     and `quantile` in this file already refuse an empty input, so this closes the one estimator
+     that did not. */
   function wsd(vals, w) {
-    if (vals.length < 2) return 0;
+    if (vals.length < 2) return null;
     const m = wmean(vals, w);
     let V1 = 0,
       V2 = 0,
@@ -28255,7 +28273,7 @@ __exports.OxyDex = window.OxyDex;
       acc += wi * d * d;
     }
     const denom = V1 > 0 ? V1 - V2 / V1 : 0;
-    return denom > 0 ? Math.sqrt(acc / denom) : 0;
+    return denom > 0 ? Math.sqrt(acc / denom) : null;
   }
   function median(a) {
     if (!a.length) return NaN;
@@ -28380,7 +28398,7 @@ __exports.OxyDex = window.OxyDex;
       s = wsd(vals, w);
     const med = median(vals),
       iqr = quantile(vals, 0.75) - quantile(vals, 0.25);
-    const cv = m !== 0 ? Math.abs((100 * s) / m) : null;
+    const cv = s != null && m !== 0 ? Math.abs((100 * s) / m) : null;
     // OLS vs night index (coverage-weighted)
     const byIdx = ols(idx, vals, w);
     // OLS vs real date (days since first) honours uneven gaps
@@ -28429,9 +28447,14 @@ __exports.OxyDex = window.OxyDex;
       // Guard a degenerate (near-zero) baseline spread: dividing by ~0 SD explodes z to
       // absurd magnitudes (±1e8 σ) that overflow the trend card. Floor the SD relative to
       // the baseline mean and clamp the result to a sane display range.
-      const psFloor = Math.max(psRaw, 1e-6 * Math.max(1, Math.abs(pm)));
+      /* §∅ — AN ABSENT PRIOR SD CANNOT BE FLOORED INTO A SIGMA. `Math.max(null, x)` coerces the
+         null to 0 and returns the floor, so an undefined baseline spread used to produce a tiny
+         positive divisor, an enormous z, and a `zSaturated: true` that claims the newest night
+         diverged by more than 20 sigma from a baseline that measured nothing. A saturation flag is
+         a finding about a MEASURED ratio; there is no ratio here. Both fields stay null. */
+      const psFloor = psRaw == null ? null : Math.max(psRaw, 1e-6 * Math.max(1, Math.abs(pm)));
       baselineSd = r1(psFloor);
-      let z = (vals[n - 1] - pm) / psFloor;
+      let z = psFloor == null ? null : (vals[n - 1] - pm) / psFloor;
       /* §∅ — AN UNMEASURABLE RATIO IS ABSENT, NEVER 0σ. The line below read `z = 0` when the
          ratio was not finite, which published the strongest claim the scale can carry — "the newest
          item sits EXACTLY on its baseline" — for a baseline that produced no number at all. ONE
@@ -28442,7 +28465,7 @@ __exports.OxyDex = window.OxyDex;
          dash, and `crossnight-envelope.js` answers a null `zFlag`. These clones are graded
          byte-for-byte by the P12 drift group, so this text is identical in all six. Found by Shrike in
          its ABSENCE audit; the OxyDex twin shipped in #5229. */
-      if (!isFinite(z)) z = null;
+      if (z != null && !isFinite(z)) z = null;
       /* A SATURATED BOUND IS NOT A MEASUREMENT (residue
          `2026-11-11-crossnight-z-prints-a-saturated-clamp`). The clamp above is a DISPLAY guard, so
          AT the bound the published number stops being the ratio it names: three steady recordings
@@ -28671,8 +28694,16 @@ __exports.OxyDex = window.OxyDex;
      With UNIFORM weights V1 = n and V2 = n, so the denominator is exactly n−1 — it reduces to the
      Bessel-corrected sd() below, bit for bit. That is why every existing fixture holds: the whole
      crossnight suite feeds a uniform weight vector, which is also why this was never exercised. */
+  /* §∅ — AN UNDEFINED WEIGHTED SD IS ABSENT, NEVER 0. Two cases produce no number: fewer than two
+     observations, and an effective sample size of one (all the weight on a single night, which is a
+     real one-recording night). Both used to return `0`, and 0 is an in-band LEGAL value here — it
+     reads as "this series has no variability at all", the strongest dispersion claim the scale
+     carries, from data that supports none. `null` is the honest answer, and `r1(null)` is already
+     `null`, so `sd` publishes an absence. Every caller below now tests for it. The sibling `median`
+     and `quantile` in this file already refuse an empty input, so this closes the one estimator
+     that did not. */
   function wsd(vals, w) {
-    if (vals.length < 2) return 0;
+    if (vals.length < 2) return null;
     const m = wmean(vals, w);
     let V1 = 0,
       V2 = 0,
@@ -28685,7 +28716,7 @@ __exports.OxyDex = window.OxyDex;
       acc += wi * d * d;
     }
     const denom = V1 > 0 ? V1 - V2 / V1 : 0;
-    return denom > 0 ? Math.sqrt(acc / denom) : 0;
+    return denom > 0 ? Math.sqrt(acc / denom) : null;
   }
   function median(a) {
     if (!a.length) return NaN;
@@ -28810,7 +28841,7 @@ __exports.OxyDex = window.OxyDex;
       s = wsd(vals, w);
     const med = median(vals),
       iqr = quantile(vals, 0.75) - quantile(vals, 0.25);
-    const cv = m !== 0 ? Math.abs((100 * s) / m) : null;
+    const cv = s != null && m !== 0 ? Math.abs((100 * s) / m) : null;
     // OLS vs night index (coverage-weighted)
     const byIdx = ols(idx, vals, w);
     // OLS vs real date (days since first) honours uneven gaps
@@ -28859,9 +28890,14 @@ __exports.OxyDex = window.OxyDex;
       // Guard a degenerate (near-zero) baseline spread: dividing by ~0 SD explodes z to
       // absurd magnitudes (±1e8 σ) that overflow the trend card. Floor the SD relative to
       // the baseline mean and clamp the result to a sane display range.
-      const psFloor = Math.max(psRaw, 1e-6 * Math.max(1, Math.abs(pm)));
+      /* §∅ — AN ABSENT PRIOR SD CANNOT BE FLOORED INTO A SIGMA. `Math.max(null, x)` coerces the
+         null to 0 and returns the floor, so an undefined baseline spread used to produce a tiny
+         positive divisor, an enormous z, and a `zSaturated: true` that claims the newest night
+         diverged by more than 20 sigma from a baseline that measured nothing. A saturation flag is
+         a finding about a MEASURED ratio; there is no ratio here. Both fields stay null. */
+      const psFloor = psRaw == null ? null : Math.max(psRaw, 1e-6 * Math.max(1, Math.abs(pm)));
       baselineSd = r1(psFloor);
-      let z = (vals[n - 1] - pm) / psFloor;
+      let z = psFloor == null ? null : (vals[n - 1] - pm) / psFloor;
       /* §∅ — AN UNMEASURABLE RATIO IS ABSENT, NEVER 0σ. The line below read `z = 0` when the
          ratio was not finite, which published the strongest claim the scale can carry — "the newest
          item sits EXACTLY on its baseline" — for a baseline that produced no number at all. ONE
@@ -28872,7 +28908,7 @@ __exports.OxyDex = window.OxyDex;
          dash, and `crossnight-envelope.js` answers a null `zFlag`. These clones are graded
          byte-for-byte by the P12 drift group, so this text is identical in all six. Found by Shrike in
          its ABSENCE audit; the OxyDex twin shipped in #5229. */
-      if (!isFinite(z)) z = null;
+      if (z != null && !isFinite(z)) z = null;
       /* A SATURATED BOUND IS NOT A MEASUREMENT (residue
          `2026-11-11-crossnight-z-prints-a-saturated-clamp`). The clamp above is a DISPLAY guard, so
          AT the bound the published number stops being the ratio it names: three steady recordings
@@ -29108,8 +29144,16 @@ __exports.OxyDex = window.OxyDex;
      With UNIFORM weights V1 = n and V2 = n, so the denominator is exactly n−1 — it reduces to the
      Bessel-corrected sd() below, bit for bit. That is why every existing fixture holds: the whole
      crossnight suite feeds a uniform weight vector, which is also why this was never exercised. */
+  /* §∅ — AN UNDEFINED WEIGHTED SD IS ABSENT, NEVER 0. Two cases produce no number: fewer than two
+     observations, and an effective sample size of one (all the weight on a single night, which is a
+     real one-recording night). Both used to return `0`, and 0 is an in-band LEGAL value here — it
+     reads as "this series has no variability at all", the strongest dispersion claim the scale
+     carries, from data that supports none. `null` is the honest answer, and `r1(null)` is already
+     `null`, so `sd` publishes an absence. Every caller below now tests for it. The sibling `median`
+     and `quantile` in this file already refuse an empty input, so this closes the one estimator
+     that did not. */
   function wsd(vals, w) {
-    if (vals.length < 2) return 0;
+    if (vals.length < 2) return null;
     const m = wmean(vals, w);
     let V1 = 0,
       V2 = 0,
@@ -29122,7 +29166,7 @@ __exports.OxyDex = window.OxyDex;
       acc += wi * d * d;
     }
     const denom = V1 > 0 ? V1 - V2 / V1 : 0;
-    return denom > 0 ? Math.sqrt(acc / denom) : 0;
+    return denom > 0 ? Math.sqrt(acc / denom) : null;
   }
   function median(a) {
     if (!a.length) return NaN;
@@ -29247,7 +29291,7 @@ __exports.OxyDex = window.OxyDex;
       s = wsd(vals, w);
     const med = median(vals),
       iqr = quantile(vals, 0.75) - quantile(vals, 0.25);
-    const cv = m !== 0 ? Math.abs((100 * s) / m) : null;
+    const cv = s != null && m !== 0 ? Math.abs((100 * s) / m) : null;
     // OLS vs night index (coverage-weighted)
     const byIdx = ols(idx, vals, w);
     // OLS vs real date (days since first) honours uneven gaps
@@ -29296,9 +29340,14 @@ __exports.OxyDex = window.OxyDex;
       // Guard a degenerate (near-zero) baseline spread: dividing by ~0 SD explodes z to
       // absurd magnitudes (±1e8 σ) that overflow the trend card. Floor the SD relative to
       // the baseline mean and clamp the result to a sane display range.
-      const psFloor = Math.max(psRaw, 1e-6 * Math.max(1, Math.abs(pm)));
+      /* §∅ — AN ABSENT PRIOR SD CANNOT BE FLOORED INTO A SIGMA. `Math.max(null, x)` coerces the
+         null to 0 and returns the floor, so an undefined baseline spread used to produce a tiny
+         positive divisor, an enormous z, and a `zSaturated: true` that claims the newest night
+         diverged by more than 20 sigma from a baseline that measured nothing. A saturation flag is
+         a finding about a MEASURED ratio; there is no ratio here. Both fields stay null. */
+      const psFloor = psRaw == null ? null : Math.max(psRaw, 1e-6 * Math.max(1, Math.abs(pm)));
       baselineSd = r1(psFloor);
-      let z = (vals[n - 1] - pm) / psFloor;
+      let z = psFloor == null ? null : (vals[n - 1] - pm) / psFloor;
       /* §∅ — AN UNMEASURABLE RATIO IS ABSENT, NEVER 0σ. The line below read `z = 0` when the
          ratio was not finite, which published the strongest claim the scale can carry — "the newest
          item sits EXACTLY on its baseline" — for a baseline that produced no number at all. ONE
@@ -29309,7 +29358,7 @@ __exports.OxyDex = window.OxyDex;
          dash, and `crossnight-envelope.js` answers a null `zFlag`. These clones are graded
          byte-for-byte by the P12 drift group, so this text is identical in all six. Found by Shrike in
          its ABSENCE audit; the OxyDex twin shipped in #5229. */
-      if (!isFinite(z)) z = null;
+      if (z != null && !isFinite(z)) z = null;
       /* A SATURATED BOUND IS NOT A MEASUREMENT (residue
          `2026-11-11-crossnight-z-prints-a-saturated-clamp`). The clamp above is a DISPLAY guard, so
          AT the bound the published number stops being the ratio it names: three steady recordings
@@ -40416,13 +40465,26 @@ __exports.GlucoDex = window.GlucoDex;
     const feet = refineFeet(refBp, peaks, T);
     return { peaks, feet, agree, clusters, nDropped, kept33, kept22, singleChannel: false };
   }
+  /* §∅ — AN ABSENCE REACHES ITS OWN WINDOW, NEVER THE WHOLE TAIL. NaN is the fleet's absence form
+     inside a typed array (`new Float64Array(M).fill(NaN)`), so a non-finite sample is reachable
+     here. A single running sum cannot recover from one: once `s` is NaN, `s -= x[i - w]` keeps it
+     NaN for every later sample, so one absent sample erased every average after it. Count the
+     absent samples in the window and keep the sum over the finite ones. A window that holds an
+     absence reports NaN — the honest refusal, and the one the §∅ ruling asks for, because such a
+     window no longer describes one continuous stretch. Every later window recovers. Over input
+     with no absence the arithmetic is unchanged, sample for sample. */
   function movavg(x, w) {
     const y = new Float32Array(x.length);
-    let s = 0;
+    let s = 0,
+      gaps = 0;
     for (let i = 0; i < x.length; i++) {
-      s += x[i];
-      if (i >= w) s -= x[i - w];
-      y[i] = s / Math.min(i + 1, w);
+      if (Number.isFinite(x[i])) s += x[i];
+      else gaps++;
+      if (i >= w) {
+        if (Number.isFinite(x[i - w])) s -= x[i - w];
+        else gaps--;
+      }
+      y[i] = gaps > 0 ? NaN : s / Math.min(i + 1, w);
     }
     return y;
   }
@@ -45249,6 +45311,10 @@ __exports.GlucoDex = window.GlucoDex;
     detectorStability,
     detectorAgreementTriplet,
     bandpass,
+    /* §∅ — exported so the running-mean absence rule is testable on one array, for the same reason
+       `consensusSign` and `orientByRise` are exported: reaching it through a full detection run
+       hides WHICH window refused. Not part of any node contract. */
+    movavg,
     detectBeats,
     detectChannel,
     timingFeet,
@@ -51832,8 +51898,16 @@ __exports.PpgDex = window.PpgDex;
         const s = (r.tsMs - ecgT0Ms) / 1000;
         if (s >= -2 && s <= durSec + 2) inWin++;
       }
+    /* §∅ — A NULL STAMP IS NOT AN ORIGIN, AND A NULL ORIGIN IS NOT AN ALIGNMENT. `tsMs: null` is
+       this node's own documented absence form (`parseAccRunsTimed` writes it), so `rows[0].tsMs`
+       can be null. The fallback then made `base` null, `(r.tsMs - null) / 1000` became epoch
+       SECONDS, and every null-stamped row landed on `sec = 0` — the first second of the recording,
+       for rows whose time nobody measured. An absent origin refuses; an absent row is dropped
+       rather than placed. The caller already treats a short or empty alignment as reduced coverage
+       (`new Float64Array(M).fill(NaN)`), so an absence travels instead of a fabricated t0. */
     const base = ecgT0Ms && inWin > rows.length * 0.5 ? ecgT0Ms : rows[0].tsMs;
-    return rows.map((r) => ({ sec: (r.tsMs - base) / 1000, row: r }));
+    if (!Number.isFinite(base)) return [];
+    return rows.filter((r) => Number.isFinite(r.tsMs)).map((r) => ({ sec: (r.tsMs - base) / 1000, row: r }));
   }
   function validateHR(ecgHrSeries, deviceHR, ecgT0Ms) {
     if (!ecgHrSeries || !ecgHrSeries.length || !deviceHR || !deviceHR.length) return null;
@@ -53685,6 +53759,11 @@ __exports.PpgDex = window.PpgDex;
     validateRR,
     alignFirmwareRR,
     validateHR,
+    /* §∅ — exported so the ORIGIN rule is pinnable. Reached only through `validateHR`, the
+       fabricated origin is invisible: `validateHR` refuses below ten paired seconds and answers
+       `null`, which is the same answer a correct refusal gives. Only the alignment itself shows
+       WHERE a row was placed. Same reason the two HRV-geometry helpers below are exposed. */
+    _alignDevSeconds,
     accAnalyze,
     accExtras,
     movementOnsets: _movementOnsets, // exported for `movement-onset-parity` — the gate on the duplication
