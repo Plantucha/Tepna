@@ -73,17 +73,26 @@ def test_struct_diff_lists_every_moved_byte():
     assert struct_diff(b"abc", b"abc") == []
 
 
+def test_struct_diff_compares_only_the_common_prefix():
+    """The documented blindness, pinned. The helper walks the shorter length, so a tail either side
+    holds is never compared and an empty list does not prove that nothing moved. `judge_write` refuses
+    a length mismatch before it reads this list, which is what makes an empty list mean anything."""
+    assert struct_diff(b"ab", b"a") == []
+    assert struct_diff(b"a", b"ab") == []
+
+
 def test_judge_accepts_exactly_the_asked_change():
     before = bytes(40)
     after = bytearray(40)
     after[7] = 2  # brightness read-offset
     ok, detail = judge_write("brightness", 2, before, bytes(after))
-    assert ok and "byte[7]" in detail
+    assert ok and "byte[7] 0 → 2" in detail  # the OLD value too: it is the undo the operator needs
 
 
 def test_judge_rejects_a_write_that_did_not_land():
     ok, detail = judge_write("brightness", 2, bytes(40), bytes(40))
     assert not ok and "did not land" in detail
+    assert "read-back brightness=0, wanted 2" in detail  # the field it read, and what it found there
 
 
 def test_judge_rejects_collateral_byte_movement():
@@ -99,16 +108,39 @@ def test_judge_rejects_collateral_byte_movement():
 
 def test_judge_switch_fields_accept_only_alarm_bitfield_bytes():
     before = bytes(40)
-    inb = bytearray(40)
-    inb[0] = 1  # alarm_flags — allowed for a switch
-    ok, _ = judge_write("spo2_switch", 1, before, bytes(inb))
-    assert ok
+    for off in (0, 4, 5):  # alarm_flags, motor, buzzer — each one allowed for a switch
+        inb = bytearray(40)
+        inb[off] = 1
+        ok, detail = judge_write("spo2_switch", 1, before, bytes(inb))
+        assert ok, f"offset {off} is an alarm bitfield byte, and the judge refused it: {detail}"
     out = bytearray(40)
     out[13] = 1  # not an alarm byte
     ok, detail = judge_write("spo2_switch", 1, before, bytes(out))
     assert not ok and "outside" in detail
     ok, detail = judge_write("spo2_switch", 1, before, before)
     assert not ok and "ignored" in detail
+
+
+def test_judge_refuses_a_shorter_readback_it_could_still_decode():
+    """`parse_config` only refuses under 20 bytes, so a 25-byte read-back decodes, the asked byte reads
+    back correctly, and the 15 bytes behind it are simply unexamined. The old judge called that a
+    success on the strength of a diff that never looked at them."""
+    after = bytearray(25)
+    after[7] = 2  # the brightness read-offset DID move to the asked value
+    ok, detail = judge_write("brightness", 2, bytes(40), bytes(after))
+    assert not ok
+    assert "read-back is 25 bytes and the read before the write was 40" in detail
+    assert "15-byte tail is uncompared" in detail  # 40 - 25, the span nobody looked at
+
+
+def test_judge_refuses_a_short_switch_readback_instead_of_blaming_the_ring():
+    """A switch field reads no byte back, so a short read-back used to diff to [] and report "no byte
+    moved — the ring ignored the write". The run never observed the ring ignoring anything: it observed
+    a truncated reply. Naming the wrong cause sends the operator after the device."""
+    ok, detail = judge_write("spo2_switch", 1, bytes(40), bytes(30))
+    assert not ok
+    assert "10-byte tail is uncompared" in detail  # 40 - 30
+    assert "the ring ignored the write" not in detail
 
 
 # ── end to end against the fake ring ────────────────────────────────────────────────────────────────
@@ -208,8 +240,10 @@ def test_module_has_a_cli_guard():
 
 # ── the remaining arcs, each a real behaviour ───────────────────────────────────────────────────────
 def test_judge_unparseable_readback_is_a_failure():
-    """A truncated after-buffer must fail as 'unparseable', not crash or pass."""
-    ok, detail = judge_write("brightness", 2, bytes(40), bytes(10))
+    """A read-back too short to decode must fail as 'unparseable', not crash or pass. BOTH buffers are
+    short here: with equal lengths the length refusal does not fire, so this arc stays reachable and
+    keeps testing what it names."""
+    ok, detail = judge_write("brightness", 2, bytes(10), bytes(10))
     assert not ok and "unparseable" in detail
 
 
