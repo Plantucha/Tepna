@@ -261,6 +261,24 @@ export const ALLOW = [
   },
   {
     file: 'sensor-trio-night.js',
+    match: "u.innerHTML = evb('four') + ' ' + esc(",
+    reason:
+      "the fourth hero's caption (the Muse forehead). evb() returns MetricRegistry.badge() markup for the static EV key 'four'. The caption is a literal plus F.seconds, a number from the four-corner solver, and the whole caption goes through esc(). The other branches of this function write textContent only."
+  },
+  {
+    file: 'pat-feasibility.js',
+    match: 'box.innerHTML = \'<div class="muted">No O2Ring <code>_PPG.txt</code> for this night',
+    reason:
+      'the no-ring path of the sites row, which now appends foreRow(m). foreRow writes literal headings and hcard() cells: LEG[*].name and LEG[*].col are constants in this file, the lags and IQRs are numbers through toFixed, the beat and window counts are numbers through String() or .length, and the only string from the worker, a leg reason, goes through escHtml(). No file name reaches the markup.'
+  },
+  {
+    file: 'pat-feasibility.js',
+    match: 'box.innerHTML = \'<div class="muted" style="color:\' + C.red + \'">finger leg failed: \' + escHtml(m.fingerError)',
+    reason:
+      'the finger-failed path of the sites row, which now appends foreRow(m). C.red is a colour constant, the error goes through escHtml(), and foreRow is the same builder the no-ring entry above reads: constants, numbers, and one reason through escHtml().'
+  },
+  {
+    file: 'sensor-trio-night.js',
     match: 'el.innerHTML = parts.join',
     reason:
       "the four-corner panel's one sink helper (setFourHTML), which both of its paths use. Every value the panel interpolates is a number through cell() or toFixed, a corner label read from this file's own DEV table, or a refusal name through esc(String(...)); the solver's reasons are its own in-source strings. The only raw markup is evb() output, which is MetricRegistry.badge() over a static EV key. No file name and no parsed cell reaches the markup."
