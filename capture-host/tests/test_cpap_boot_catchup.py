@@ -14,6 +14,13 @@ def _j(rows):
     return "\n".join([HDR] + [f"{ms};i;i;;;i;f;True;{st};0;0;" for ms, st in rows])
 
 
+def _unreach(ms, trigger="BleakDeviceNotFoundError"):
+    """One row the shadow runner writes when it could NOT reach the machine: `reachable=False` and a
+    BLANK `fg_state`. The blank is the whole defect below — it satisfies every `fg != "Therapy"`
+    test, so an outage used to read as a state."""
+    return f"{ms};i;i;;;{trigger};f;False;;0;0;"
+
+
 def _therapy_then_standby(end_at):
     """Six hours of Therapy ending at `end_at`, then standby rows after it."""
     rows = [(end_at - (720 - i) * 30_000, "Therapy") for i in range(720)]
@@ -28,6 +35,100 @@ def test_journal_rows_skips_the_header_and_torn_lines():
     rows = L.journal_rows(_j([(T0, "Therapy"), (T0 + 30_000, "Standby")]) + "\ntorn;line\n")
     assert rows == [(float(T0), "Therapy"), (float(T0 + 30_000), "Standby")]
     assert L.journal_rows("") == [] and L.journal_rows(None) == []
+
+
+def test_AN_UNREACHABLE_POLL_IS_NOT_AN_OBSERVATION_OF_ANYTHING():  # noqa: N802
+    """🔴 THE KILLING CASE (board #9693). `reachable` is index 7 and `fg_state` is index 8. This
+    reader took index 8 alone, so an unreachable poll's BLANK state satisfied `fg != "Therapy"`.
+
+    The whole chain is driven here, because the cost was three functions deep: `last_therapy_end`
+    returned the outage's stamp as an observed end, `boot_state` then seeded a catch-up watch, and
+    `harvest_due` declared a card walk due — a 2.4 GHz transfer beside a sleeping body, in the middle
+    of a running session, which is exactly what the 600 s debounce exists to prevent."""
+    text = _j([(T0 + i * 30_000, "Therapy") for i in range(20)]) + "\n" + _unreach(T0 + 20 * 30_000) + "\n"
+    rows = L.journal_rows(text)
+    assert len(rows) == 20, "the unreachable row must not reach any consumer"
+    assert all(fg == "Therapy" for _ms, fg in rows)
+    # The journal ends IN therapy once the row nobody observed is gone, so no end was witnessed.
+    end, ended = L.last_therapy_end(rows)
+    assert (end, ended) == (None, False)
+    watch, why = L.boot_state(end, ended, None, T0 + 21 * 30_000)
+    assert watch.ended_at_ms is None and "no observed therapy end" in why
+    assert L.harvest_due(watch, T0 + 21 * 30_000 + 700_000)[0] is False
+
+
+def test_a_row_with_exactly_NINE_fields_is_KEPT():
+    """Three mutation survivors sat on `len(parts) < 9`, which no test observed: `<= 9` and `< 10`
+    both pass the suite because every other row in this file carries twelve columns.
+
+    Nine IS the minimum COMPLETE row. The function reads index 8, so indices 0..8 are exactly what it
+    needs and nothing is missing. An off-by-one here would drop the shortest legal line, and it stays
+    invisible until a writer trims a trailing column — at which point every row vanishes at once and
+    the journal reads as an empty history rather than an unparsed one."""
+    nine = f"{T0};i;i;;;i;f;True;Therapy"
+    assert len(nine.split(";")) == 9, "the fixture itself must sit exactly on the boundary"
+    assert L.journal_rows(nine + "\n") == [(float(T0), "Therapy")]
+    # and one field fewer has no state to read, so it is genuinely short
+    eight = f"{T0};i;i;;;i;f;True"
+    assert len(eight.split(";")) == 8
+    assert L.journal_rows(eight + "\n") == []
+
+
+def test_a_SHORT_row_skips_itself_and_nothing_else():
+    """`continue`, never `break` — the third survivor. A torn write at the tail of a rotated journal
+    must cost its own row and no other. `break` would silently drop every row AFTER it, and the rows
+    after a torn write are the most recent ones, which is the half every consumer in this module
+    reads. The suite stayed green because no test had ever put a good row after a bad one."""
+    text = (
+        "\n".join(
+            [
+                HDR,
+                f"{T0};i;i;;;i;f;True;Therapy;0;0;",
+                "truncated;row",
+                f"{T0 + 30_000};i;i;;;i;f;True;Standby;0;0;",
+            ]
+        )
+        + "\n"
+    )
+    assert L.journal_rows(text) == [(float(T0), "Therapy"), (float(T0 + 30_000), "Standby")]
+
+
+def test_an_outage_mid_journal_does_not_split_one_therapy_run():
+    """The second consumer. A blank state between two Therapy observations used to end one run and
+    begin another, and `_therapy_onsets_ms` keyed an auto-start record to the onset it minted."""
+    text = "\n".join(
+        [
+            _j([(T0, "Therapy"), (T0 + 30_000, "Therapy")]),
+            _unreach(T0 + 60_000),
+            _j([(T0 + 90_000, "Therapy")]).split("\n")[1],
+        ]
+    )
+    rows = L.journal_rows(text)
+    assert [fg for _ms, fg in rows] == ["Therapy", "Therapy", "Therapy"]
+    assert L.last_therapy_end(rows) == (None, False)
+
+
+def test_a_blank_reachable_cell_is_KEPT_so_the_two_readers_cannot_disagree():
+    """The predicate is explicit `false`/`0`, which is `cpap_stream_watch.therapy_minutes`'s. A row
+    whose `reachable` cell is EMPTY — the supervisor's rendering of `None` — is kept by both readers.
+    One reader guessing stricter than the other would make the therapy sum and the end detector
+    disagree about which rows the file holds, which is worse than either rule alone."""
+    blank = f"{T0};i;i;;;i;f;;Therapy;0;0;"
+    assert L.journal_rows(HDR + "\n" + blank + "\n") == [(float(T0), "Therapy")]
+    zero = f"{T0};i;i;;;i;f;0;Therapy;0;0;"
+    assert L.journal_rows(HDR + "\n" + zero + "\n") == [], "`0` is the other falsy rendering"
+
+
+def test_boot_start_state_recovers_a_session_the_detector_LOST_SIGHT_of():
+    """The third consumer, and the one that moves in the opposite direction. A journal whose last row
+    is an outage used to read as "does not end in therapy" and declined the recovery, which loses a
+    night's stream. The safe direction is still the wrong answer: the journal ended IN therapy and
+    then stopped looking, and the 24 h bound now measures from the last OBSERVED row."""
+    began = T0
+    text = _j([(began + i * 30_000, "Therapy") for i in range(10)]) + "\n" + _unreach(began + 10 * 30_000) + "\n"
+    watch, why = L.boot_start_state(L.journal_rows(text), None, None, began + 11 * 30_000)
+    assert watch.began_at_ms == float(began), why
+    assert "therapy appears to be running" in why
 
 
 def test_the_end_is_the_FIRST_non_therapy_row_not_the_last_therapy_one():
