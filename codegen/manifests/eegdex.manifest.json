@@ -121,6 +121,34 @@
           "tier": "research", "unit": "%/period", "evidence": "heuristic", "goodDirection": "neutral",
           "formula": "100 × leastSquaresSlope(median delta power vs stretch index) / first stretch's median", "cite": "The overnight fall of slow-wave activity. What this metric measures is the SLOPE over NREM delta power, and it claims nothing about sleep homeostasis: that reading rests on a citation this repo has not verified, so the metric carries the suite's own tier" }
       ]
+    },
+
+    {
+      "id": "quality",
+      "title": "Signal-Quality Table",
+      "icon": "\ud83e\uddea",
+      "description": "The six facts of the shared signal-quality table that an EEG input can fill (SIGNAL-QUALITY-TABLE-2026-11-14 \u00a77). Each one is a census of the captured samples or a read of the recording clock, so each is measured. The four facts this node does not compute \u2014 a composite score, a night drift, a reference delta, an in-band or a mains ratio \u2014 draw no card, and this section declares none of them: a grade for a measurement the node never makes is a fabricated grade, not a missing one.",
+      "metaDeny": ["channel", "scope", "stream"],
+      "metrics": [
+        { "id": "coverage", "abbr": "Coverage", "name": "Sample Coverage", "fullName": "Share of the channel's samples that are real, counted sample by sample",
+          "tier": "secondary", "unit": "%", "evidence": "measured", "goodDirection": "up",
+          "formula": "100 \u00d7 real samples / samples the record declares", "cite": "Count of real samples over the samples the record declares \u2014 direct census" },
+        { "id": "sqEpochs", "abbr": "Epoch population", "name": "Epoch Population", "fullName": "Count of 30 s windows the epoch walk placed over the record",
+          "tier": "secondary", "unit": "windows", "evidence": "measured", "goodDirection": "neutral",
+          "formula": "count(windows the walk placed)", "cite": "Count of the windows the walk placed \u2014 direct census" },
+        { "id": "sqTiming", "abbr": "Axis rate", "name": "Axis Rate", "fullName": "Rate of the device clock against the host-disciplined axis, where the input carries a second clock",
+          "tier": "secondary", "unit": "ppm", "evidence": "measured", "goodDirection": "neutral",
+          "formula": "DexClock.hostAxis(anchors).ppm", "cite": "Device rate against the host axis \u2014 read off two clocks of the same rows. An input carrying one clock publishes no rate and names that" },
+        { "id": "sqFlatline", "abbr": "Flatline share", "name": "Flatline Share", "fullName": "Share of the samples inside a constant run of at least one period of the slowest band this node measures",
+          "tier": "secondary", "unit": "%", "evidence": "measured", "goodDirection": "down",
+          "formula": "100 \u00d7 samples in a constant run \u2265 0.5 s / samples", "cite": "Share of the stream inside a flat run \u2014 direct census against a pre-stated run length" },
+        { "id": "sqRail", "abbr": "Rail census", "name": "Rail Census", "fullName": "Share of the samples at or beyond the full-scale range the input declares",
+          "tier": "secondary", "unit": "%", "evidence": "measured", "goodDirection": "down",
+          "formula": "100 \u00d7 samples at or beyond the declared bound for \u2265 0.1 s / samples", "cite": "Samples at the declared rail \u2014 direct census against a DECLARED bound. A road that declares no range publishes no number and names the missing declaration" },
+        { "id": "sqSidecarState", "abbr": "Sidecar census", "name": "Validity-Companion Census", "fullName": "Count of validity companions this node could read, by state",
+          "tier": "secondary", "unit": "files", "evidence": "measured", "goodDirection": "neutral",
+          "formula": "count(sidecar registry rows naming this node's streams, by state)", "cite": "Count of the sidecar registry's rows that name this node's streams \u2014 direct census" }
+      ]
     }
   ],
 

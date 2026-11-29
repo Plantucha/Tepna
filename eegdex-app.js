@@ -184,6 +184,7 @@ import { EEGUI } from './eegdex-render.js';
     if (!FRAME) return;
     RESULT = EEGDSP.compute(FRAME, { model: activeModel() });
     EEGUI.renderSummary(RESULT, FRAME.truth || null);
+    renderSqTable(RESULT);
   }
 
   function ingestFiles(fileList) {
@@ -263,6 +264,7 @@ import { EEGUI } from './eegdex-render.js';
     FRAME = frame;
     RESULT = EEGDSP.compute(frame, { model: activeModel() });
     EEGUI.renderSummary(RESULT);
+    renderSqTable(RESULT);
     if (RESULT && RESULT.err) {
       setExportReady(false);
       setStatus(label + ' — ' + RESULT.err + (RESULT.reason ? ' (' + RESULT.reason + ')' : ''));
@@ -326,6 +328,7 @@ import { EEGUI } from './eegdex-render.js';
        construction rather than by a flag. */
     FRAME = frame;
     EEGUI.renderSummary(RESULT, frame.truth);
+    renderSqTable(RESULT);
     setStatus(
       'Demo — synthetic, not a recording: an 8 h simulated night, authored arithmetic.' +
         (activeModel() ? '' : ' No model reached this page, so no epoch carries a class: ' + (activeWhy() || 'no reason given') + '.')
@@ -336,6 +339,52 @@ import { EEGUI } from './eegdex-render.js';
   /* Enabling the button and revealing its bar are ONE act: `ans-design.css` ships
      `#exportBar{display:none}` and reveals it with `#exportBar.show`, so a button enabled inside the
      hidden bar sits in a 0x0 rect and rejects a real click (EXPORT-PATH-UNREACHABLE §2). */
+  /* THE SIGNAL-QUALITY TABLE (SIGNAL-QUALITY-TABLE-2026-11-14 §7.4), wired here and not in the
+     render module: `eegdex-render.js` paints the summary, and the table reads the NODE EXPORT.
+     `_sqObject` builds that export locally, exactly as ppgdex-app.js does.
+
+     `rich: true` IS LOAD-BEARING. `out.signalQuality` sits inside the `if (opts.rich)` branch of
+     eegdex-dsp.js, so a call without it returns an export with no table in it and this card would
+     print an absence the node never had. The call is LOCAL to the card: `exportJSON` still calls
+     buildNodeExport WITHOUT `opts.rich`, so the Ganglior stream the reader downloads does not move
+     a byte. */
+  function _sqObject(r) {
+    if (r && r.signalQuality) return { sq: r.signalQuality, why: null };
+    if (!(EEGDSP && typeof EEGDSP.buildNodeExport === 'function')) return { sq: null, why: 'this build publishes no EEGDSP.buildNodeExport, so the table has no object to read' };
+    try {
+      var ex = EEGDSP.buildNodeExport(r, { kernel: window.DexKernel || null, rich: true });
+      if (ex && ex.signalQuality) return { sq: ex.signalQuality, why: null };
+      return { sq: null, why: 'the rich node export built with no signalQuality object inside it' };
+    } catch (e) {
+      return { sq: null, why: 'the node export threw while this card was built: ' + ((e && e.message) || String(e)) };
+    }
+  }
+
+  /* The ONE sink for the table card, which is why this statement carries an entry in the
+     xss-sink-gate ALLOW table: the builder assembles markup, so no identifier can be escaped here. */
+  function _sqSet(id, html) {
+    var el = $(id);
+    if (el) el.innerHTML = html;
+  }
+
+  /* A REFUSED RUN DRAWS NO TABLE, and says so on the card rather than leaving the last night's
+     columns standing. `compute` reports a dead run with `err`, and the table over such a summary
+     would read every fact as absent for a reason that is the run's and not the signal's. */
+  function renderSqTable(r) {
+    var card = $('egSqTableCard'),
+      title = $('egSqTable');
+    if (!card) return;
+    if (!r || r.err) {
+      card.style.display = 'none';
+      if (title) title.style.display = 'none';
+      return;
+    }
+    var o = _sqObject(r);
+    _sqSet('egSqTableCard', EEGUI.synthNote(r) + EEGUI.sqTable(o.sq, o.why));
+    card.style.display = '';
+    if (title) title.style.display = '';
+  }
+
   function setExportReady(on) {
     var btn = $('egExport'),
       bar = $('exportBar');
@@ -429,14 +478,14 @@ import { EEGUI } from './eegdex-render.js';
         RESULT = null;
         FRAME = null;
         MODEL = null;
-        ['egKpiGrid', 'egHypnoCard', 'egBandsCard', 'egQualityCard'].forEach(function (id) {
+        ['egKpiGrid', 'egHypnoCard', 'egBandsCard', 'egQualityCard', 'egSqTableCard'].forEach(function (id) {
           var el = $(id);
           if (el) {
             el.innerHTML = '';
             if (id !== 'egKpiGrid') el.style.display = 'none';
           }
         });
-        ['egKPI', 'egHypno', 'egBands', 'egQuality'].forEach(function (id) {
+        ['egKPI', 'egHypno', 'egBands', 'egQuality', 'egSqTable'].forEach(function (id) {
           var el = $(id);
           if (el) el.style.display = 'none';
         });

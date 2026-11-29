@@ -1207,6 +1207,22 @@
     }
   }
 
+  /* THE SHARED SIGNAL-QUALITY TABLE (SIGNAL-QUALITY-TABLE-2026-11-14 §7.4). The slab lives in
+     `sq-table.js`, which EEGDex.src.html loads before this module. The factory refuses a partial
+     dependency set, so this node declares what it holds and what it does not: the badge hook and
+     the palette are real, and `lineChart` is a NAMED REFUSAL.
+
+     EEGDex draws NO §3d drift panels. It holds no drift profile and no second clock on either
+     ingest road, so a drift card would print one node-wide absence on every load. `sqDriftPanels`
+     is the only reader of `lineChart` and of `C.blue/teal/amber`, which this node's palette does
+     not carry. A silent stub would draw a colourless empty panel if a later edit ever wired the
+     card; this one throws by name at that edit, in the browser gate that runs it. */
+  function sqNoLineChart() {
+    throw new Error('EEGDex wires no sqDriftPanels: this node has no drift profile, so eegdex-render.js passes no lineChart');
+  }
+  var _SQ_UI = SQTable.makeTable({ badge: evBadge, lineChart: sqNoLineChart, colors: C });
+  var sqTable = _SQ_UI.sqTable;
+
   global.EEGUI = {
     synthNote: synthNote,
     renderSummary: renderSummary,
@@ -1217,6 +1233,9 @@
     archHtml: archHtml,
     bandHtml: bandHtml,
     qualityHtml: qualityHtml,
+    sqTable: sqTable,
+    SQ_ROWS: SQTable.SQ_ROWS,
+    SQ_LEDGER_ID: SQTable.SQ_LEDGER_ID,
     spectroHtml: spectroHtml,
     bandSeriesHtml: bandSeriesHtml,
     swaHtml: swaHtml,

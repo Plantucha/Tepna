@@ -68,6 +68,18 @@ var EEG_REGISTRY = {
     cite:'REM period count from the staged hypnogram. It is NOT the Feinberg–Floyd NREM–REM cycle, which needs an NREM duration rule this engine does not apply, and the name says so' },
   swaDecay: { label:'SWA Decay', unit:'%/period', goodDirection:'neutral', depth:'research', evidence:'heuristic',
     cite:'The overnight fall of slow-wave activity. What this metric measures is the SLOPE over NREM delta power, and it claims nothing about sleep homeostasis: that reading rests on a citation this repo has not verified, so the metric carries the suite\'s own tier' },
+  coverage: { label:'Coverage', unit:'%', goodDirection:'up', depth:'advanced', evidence:'measured',
+    cite:'Count of real samples over the samples the record declares — direct census' },
+  sqEpochs: { label:'Epoch population', unit:'windows', goodDirection:'neutral', depth:'advanced', evidence:'measured',
+    cite:'Count of the windows the walk placed — direct census' },
+  sqTiming: { label:'Axis rate', unit:'ppm', goodDirection:'neutral', depth:'advanced', evidence:'measured',
+    cite:'Device rate against the host axis — read off two clocks of the same rows. An input carrying one clock publishes no rate and names that' },
+  sqFlatline: { label:'Flatline share', unit:'%', goodDirection:'down', depth:'advanced', evidence:'measured',
+    cite:'Share of the stream inside a flat run — direct census against a pre-stated run length' },
+  sqRail: { label:'Rail census', unit:'%', goodDirection:'down', depth:'advanced', evidence:'measured',
+    cite:'Samples at the declared rail — direct census against a DECLARED bound. A road that declares no range publishes no number and names the missing declaration' },
+  sqSidecarState: { label:'Sidecar census', unit:'files', goodDirection:'neutral', depth:'advanced', evidence:'measured',
+    cite:'Count of the sidecar registry\'s rows that name this node\'s streams — direct census' },
 };
 
 var EEG_LABEL_ALIAS = {
@@ -144,18 +156,32 @@ var EEG_LABEL_ALIAS = {
   'slow-wave activity decline':'swaDecay',
   'swa decay':'swaDecay',
   'change in nrem delta power per nrem stretch, against the first stretch':'swaDecay',
+  'sample coverage':'coverage',
+  'share of the channel\'s samples that are real, counted sample by sample':'coverage',
+  'epoch population':'sqEpochs',
+  'count of 30 s windows the epoch walk placed over the record':'sqEpochs',
+  'axis rate':'sqTiming',
+  'rate of the device clock against the host-disciplined axis, where the input carries a second clock':'sqTiming',
+  'flatline share':'sqFlatline',
+  'share of the samples inside a constant run of at least one period of the slowest band this node measures':'sqFlatline',
+  'rail census':'sqRail',
+  'share of the samples at or beyond the full-scale range the input declares':'sqRail',
+  'validity-companion census':'sqSidecarState',
+  'sidecar census':'sqSidecarState',
+  'count of validity companions this node could read, by state':'sqSidecarState',
 };
 
 function _norm(s){ var out=String(s==null?'':s).toLowerCase(), prev; do { prev=out; out=out.replace(/<[^>]*>/g,''); } while (out!==prev); return out.replace(/\s+/g,' ').trim(); }
 
 /* idForLabel(label) → registry id | null */
 function idForLabel(label){
+  if(label != null && EEG_REGISTRY[label]) return String(label);
   var k = _norm(label);
   if(EEG_REGISTRY[k]) return k;
   return EEG_LABEL_ALIAS[k] || null;
 }
 
-var _META_DENY = { 'date':1, 'start':1, 'end':1, 'source':1, 'sample rate':1, 'recording':1, 'duration':1, 'scenario':1, 'metric':1, 'tier':1, 'channel':1, 'electrode':1 };
+var _META_DENY = { 'date':1, 'start':1, 'end':1, 'source':1, 'sample rate':1, 'recording':1, 'duration':1, 'scenario':1, 'metric':1, 'tier':1, 'channel':1, 'electrode':1, 'scope':1, 'stream':1 };
 
 /* badgeForLabel(label, fallback) → evidence-dot span | '' (coverage mandate). */
 function badgeForLabel(label, fallback){

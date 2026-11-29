@@ -1208,6 +1208,11 @@
       channel: pick,
       channels: labels,
       unit: ch.dim || null,
+      /* THE DECLARED FULL-SCALE RANGE, which only this road has. `cpapdex-edf.js` reads `physMin`
+         and `physMax` per signal out of the header, and the rail census below cannot run without
+         them: a clip is a sample AT A DECLARED BOUND, never a sample that looks loud. */
+      physMin: ch.physMin == null ? null : ch.physMin,
+      physMax: ch.physMax == null ? null : ch.physMax,
       truncated: edf.truncated === true,
       source: 'edf'
     };
@@ -1469,6 +1474,10 @@
       t0Reason: ck0 ? null : 'host-stamp-unparseable',
       channel: pick,
       channels: names,
+      /* NO DECLARED RANGE ON THIS ROAD. A Muse notification carries a payload and no full-scale
+         declaration, so the rail cell reads `not-applicable` rather than a zero (board #9467). */
+      physMin: null,
+      physMax: null,
       /* The device's own reader states the 14-bit EEG field is raw counts and that the scale is not
          measured, so the amplitude unit is UNDECLARED. A renderer then says so instead of printing
          µV² over a number nobody calibrated. */
@@ -1568,6 +1577,12 @@
     res.unit = frame.unit || null;
     res.durSec = +(sig.length / fs).toFixed(1);
     res.source = frame.source || null;
+    /* EVERY LABEL THE FILE CARRIES, not only the one this node staged. The signal-quality table
+       draws a column per channel, and a label this node did not read is a fact about the file that
+       the analysed channel cannot state (SIGNAL-QUALITY-TABLE §3, board #9464). */
+    res.channels = Array.isArray(frame.channels) ? frame.channels.slice() : null;
+    /* THE CENSUS RUNS HERE, WHERE THE SAMPLES ARE. `buildNodeExport` never receives the array. */
+    res.sqCensus = eegQualityCensus(sig, fs, frame);
     res.refused = refusalBlock();
     return res;
   }
@@ -2077,6 +2092,225 @@
      the epoch's `conf`, and this export forwards it. An epoch with no posterior — a refusal, or a
      series the reader supplied — still rides as `null`, because `conf` is declared 0..1 OR null and
      a fabricated constant would put a confidence on the bus that no instrument produced. */
+  /* ── THE SIGNAL-QUALITY CENSUS (SIGNAL-QUALITY-TABLE-2026-11-14 §3, board #9464) ────────────────
+     Run WHERE THE SAMPLES ARE. `buildNodeExport` receives a summary and never the signal, so a
+     census written there would have to re-ingest the file. These four numbers are counted in one
+     pass over the array `compute` already holds, and the builder below turns them into cells.
+
+     TWO RUN-LENGTH LIMITS, BOTH PRE-STATED (§🧾: a threshold read off the data it judges is
+     UNKNOWN). Neither is fitted to any recording:
+       · `EEG_FLAT_RUN_SEC` — a scalp EEG channel that holds one identical value for half a second
+         is a disconnected electrode, not a brain. The shortest physiological EEG rhythm this node
+         measures is delta at 0.5 Hz, so one period of the slowest band is the floor below which a
+         constant stretch could still be signal.
+       · `EEG_RAIL_RUN_SEC` — one sample touching the declared bound is a sample, not a clip. A
+         tenth of a second at the rail is an amplifier that ran out of range.
+     §∅ A HOLE IS NOT A FLAT RUN. `NaN !== NaN`, so an absent sample breaks a constant run instead
+     of extending it: the two absences stay separate facts, one on `coverage` and one on `flatline`. */
+  var EEG_FLAT_RUN_SEC = 0.5;
+  var EEG_RAIL_RUN_SEC = 0.1;
+  function eegQualityCensus(sig, fs, frame) {
+    frame = frame || {};
+    var n = sig ? sig.length : 0;
+    if (!n || !(fs > 0)) return null;
+    var flatLimit = Math.max(2, Math.round(EEG_FLAT_RUN_SEC * fs)),
+      railLimit = Math.max(1, Math.round(EEG_RAIL_RUN_SEC * fs));
+    var lo = typeof frame.physMin === 'number' && isFinite(frame.physMin) ? frame.physMin : null,
+      hi = typeof frame.physMax === 'number' && isFinite(frame.physMax) ? frame.physMax : null;
+    /* THE RAIL NEEDS A RANGE THE FILE DECLARED, and an EDF header is the only road that carries one
+       (`cpapdex-edf.js` reads `physMin`/`physMax` per signal). The raw Muse frame road declares
+       none, so the rail is `not-applicable` there under the ACC-rail rule of board #9467 item 4 —
+       never a zero, which would read as a channel that never clipped. */
+    var railable = lo != null && hi != null && hi > lo;
+    var finite = 0,
+      flatSamples = 0,
+      flatRuns = 0,
+      railSamples = 0,
+      railRuns = 0,
+      run = 1,
+      railRun = 0,
+      i;
+    for (i = 0; i < n; i++) {
+      var v = sig[i],
+        ok = isFinite(v);
+      if (ok) finite++;
+      if (i > 0 && ok && v === sig[i - 1]) run++;
+      else {
+        if (run >= flatLimit) {
+          flatSamples += run;
+          flatRuns++;
+        }
+        run = 1;
+      }
+      if (railable && ok && (v <= lo || v >= hi)) railRun++;
+      else {
+        if (railRun >= railLimit) {
+          railSamples += railRun;
+          railRuns++;
+        }
+        railRun = 0;
+      }
+    }
+    if (run >= flatLimit) {
+      flatSamples += run;
+      flatRuns++;
+    }
+    if (railRun >= railLimit) {
+      railSamples += railRun;
+      railRuns++;
+    }
+    return {
+      samples: n,
+      finite: finite,
+      coveragePct: +((100 * finite) / n).toFixed(2),
+      flatPct: +((100 * flatSamples) / n).toFixed(2),
+      flatRuns: flatRuns,
+      flatRunSec: EEG_FLAT_RUN_SEC,
+      railable: railable,
+      railPct: railable ? +((100 * railSamples) / n).toFixed(2) : null,
+      railRuns: railable ? railRuns : null,
+      railRunSec: EEG_RAIL_RUN_SEC,
+      railBound: railable ? { physMin: lo, physMax: hi, unit: frame.unit || null } : null
+    };
+  }
+
+  // ═══ SIGNAL QUALITY — the shared table's third adopter (SIGNAL-QUALITY-TABLE §7, board #9464) ══
+  /* THE SPINE, RESOLVED AT CALL TIME, exactly as `ecgdex-dsp.js` and `ppgdex-dsp.js` resolve it. A
+     module-scope alias would oblige every realm that merely LOADS this file to carry `sq-table.js`,
+     and the only caller is the rich branch of `buildNodeExport`. A realm without the file throws
+     here, by name, rather than disabling a published fact in silence. */
+  function _sqSpine() {
+    var S = typeof SQTable !== 'undefined' ? SQTable : undefined;
+    if (!S) throw new Error('sq-table.js is absent from this realm, so no signal-quality fact can be computed here (SIGNAL-QUALITY-TABLE-2026-11-14 §7.4)');
+    return S;
+  }
+  function _sqCell(value, unit, reason, extra) {
+    return _sqSpine().sqCell(value, unit, reason, extra);
+  }
+
+  /* THE FACTS THIS NODE DOES NOT COMPUTE, each with its OWN sentence. A borrowed reason tells a
+     reader the wrong thing, so these are written once and read by every channel column. Under the
+     owner's ruling of board #9467 each one is `not-applicable`: the fact is not defined for this
+     channel, or this node does not compute it yet, so no card is drawn and the scope card's census
+     carries the count and the cause. */
+  var EEG_NA = { state: 'not-applicable' };
+  var EEG_NO_SQI =
+    'no-score: this node publishes no composite quality score for an EEG channel — it refuses an epoch by name (a hole, a flat stretch, a stub) and scores the rest, so there is no one number to stand here';
+  var EEG_NO_DRIFT = 'no-drift-walk: this node builds no drift profile over an EEG stream, so no rate can be held against a named reference';
+  var EEG_NO_REF = 'no-reference: no second EEG instrument reaches this node, so nothing can be held against this stream';
+  var EEG_NO_SNR = 'not-measured: this node computes a per-epoch band spectrum and no in-band-to-out-of-band ratio, so the ratio is uncomputed rather than absent from the signal';
+  var EEG_NO_MAINS =
+    'not-measured: this node runs no mains census, so the share of power at the mains line is uncomputed — the rate does see the line, which is why this reads as uncomputed and not as unreachable';
+  var EEG_NO_RAIL_RANGE =
+    'no-declared-range: no full-scale range reaches this node on this road, and a rail census without a declared bound would count a loud sample as a clip (the ACC-rail rule, board #9467 item 4)';
+
+  /* ONE COLUMN PER CHANNEL THE INPUT CARRIES, and the facts on the one this node ANALYSED.
+     §🎫/§∅ both push the same way here: a column for every label is the honest census of what the
+     file holds, and a column for the analysed channel alone would hide that seven other electrodes
+     reached this node unread. A label this node did not stage carries `not-applicable` on every
+     fact, so `sq-table.js` drops the column and keeps its scope-card census — the ruling's first
+     row, applied per channel instead of per node. */
+  function eegSignalQuality(summary) {
+    summary = summary || {};
+    var q = summary.sqCensus || null;
+    var picked = summary.channel || null;
+    var labels = Array.isArray(summary.channels) && summary.channels.length ? summary.channels.slice() : picked ? [picked] : [];
+    if (picked && labels.indexOf(picked) < 0) labels.push(picked);
+    var ax = summary.hostAxis || null;
+    /* THE TIMING CELL READS THE AXIS REPORT, never a live call. An input with no host-stamp column
+       carries ONE clock, so the rate has nothing to be measured against: the input is PRESENT and
+       the measurement cannot be made, which is `failed` and DRAWS with its reason (board #9467 row
+       4), not `not-applicable`. The raw-frame road hands over a real report and the cell is the
+       measurement. */
+    var axPpm = ax && typeof ax.ppm === 'number' && isFinite(ax.ppm) ? ax.ppm : NaN;
+    var timing = _sqCell(
+      axPpm,
+      'ppm of the device rate against the host axis',
+      ax
+        ? ax.reason || 'the host axis placed no rate and named no reason'
+        : 'no second clock on this input: an EDF header and a synthetic frame each carry one clock and no host stamp column, so there is nothing to measure the device rate against',
+      {
+        independent: ax && ax.independent != null ? ax.independent : null,
+        anchors: ax && ax.anchors != null ? ax.anchors : null,
+        spanMs: ax && ax.spanMs != null ? ax.spanMs : null,
+        timingSource: ax ? ax.timingSource || null : 'device',
+        resyncs: ax && ax.resyncs != null ? ax.resyncs : null
+      }
+    );
+    var out = { epochSec: summary.epochSec == null ? EPOCH_SEC : summary.epochSec, channels: {} };
+    labels.forEach(function (label) {
+      var mine = label === picked;
+      if (!mine) {
+        out.channels[label] = {
+          stream: 'eeg:' + label,
+          scopeNote: 'This channel reached the node inside the same file and no fact was taken from it.',
+          inputNote:
+            'this node stages ONE EEG derivation per run, named beside the analysed column, so every fact of this channel is uncomputed rather than absent from the file — drop the file again naming this channel to measure it',
+          nodeSqi: _sqCell(NaN, 'mean epoch score, 0 to 1', EEG_NO_SQI, EEG_NA),
+          coverage: _sqCell(NaN, '% of samples that are real', 'not-staged: this node read no sample of this channel, so its covered share is uncomputed', EEG_NA),
+          epochs: _sqCell(NaN, 'windows', 'not-staged: this node placed no epoch walk over this channel', EEG_NA),
+          timing: _sqCell(NaN, 'ppm of the device rate against the host axis', 'not-staged: the axis is a property of the file and this column carries no measurement of its own', EEG_NA),
+          drift: _sqCell(NaN, 'ppm of the night rate against a named reference', EEG_NO_DRIFT, EEG_NA),
+          reference: _sqCell(NaN, 'µV against a second instrument', EEG_NO_REF, EEG_NA),
+          flatline: _sqCell(NaN, '% of samples inside a constant run', 'not-staged: this node scanned no sample of this channel for a constant run', EEG_NA),
+          rail: _sqCell(NaN, '% of samples at the declared rail', 'not-staged: this node scanned no sample of this channel for a clip', EEG_NA),
+          snr: _sqCell(NaN, 'ratio of in-band to out-of-band power', EEG_NO_SNR, EEG_NA),
+          mains: _sqCell(NaN, 'ratio of mains-band to in-band power', EEG_NO_MAINS, EEG_NA)
+        };
+        return;
+      }
+      out.channels[label] = {
+        stream: 'eeg:' + label,
+        scopeNote: 'Every cell of this column describes the ONE derivation this node staged, named beside it — not the other channels of the file and not an average over them.',
+        inputNote: null,
+        nodeSqi: _sqCell(NaN, 'mean epoch score, 0 to 1', EEG_NO_SQI, EEG_NA),
+        coverage: _sqCell(q ? q.coveragePct : NaN, '% of samples that are real', 'no-census: no sample census ran over this channel, so the real share of its samples is unknown', {
+          samples: q ? q.samples : null,
+          real: q ? q.finite : null,
+          durSec: summary.durSec == null ? null : summary.durSec
+        }),
+        epochs: _sqCell(summary.nEpochs == null ? NaN : summary.nEpochs, 'windows', 'no-walk: this analysis placed no epoch walk over the record', {
+          unscorable: summary.quality && summary.quality.nUnscorable != null ? summary.quality.nUnscorable : null,
+          analyzablePct: summary.quality && summary.quality.analyzablePct != null ? summary.quality.analyzablePct : null
+        }),
+        timing: timing,
+        drift: _sqCell(NaN, 'ppm of the night rate against a named reference', EEG_NO_DRIFT, EEG_NA),
+        reference: _sqCell(NaN, 'µV against a second instrument', EEG_NO_REF, EEG_NA),
+        flatline: _sqCell(q ? q.flatPct : NaN, '% of samples inside a constant run', 'no-census: no sample census ran over this channel, so a constant run cannot be counted', {
+          runs: q ? q.flatRuns : null,
+          runLimitSec: q ? q.flatRunSec : EEG_FLAT_RUN_SEC
+        }),
+        /* THE ONE CELL WHOSE STATE DEPENDS ON THE ROAD. An EDF header declares `physMin`/`physMax`
+           per signal, so the census counts the clip and the cell is MEASURED. The raw Muse frame
+           road declares no range, so the same cell is `not-applicable` with the sentence above. */
+        rail:
+          q && q.railable
+            ? _sqCell(q.railPct, '% of samples at the declared rail', 'no-census: the declared range reached this node and no sample census ran', {
+                runs: q.railRuns,
+                runLimitSec: q.railRunSec,
+                bound: q.railBound
+              })
+            : _sqCell(NaN, '% of samples at the declared rail', EEG_NO_RAIL_RANGE, EEG_NA),
+        snr: _sqCell(NaN, 'ratio of in-band to out-of-band power', EEG_NO_SNR, EEG_NA),
+        mains: _sqCell(NaN, 'ratio of mains-band to in-band power', EEG_NO_MAINS, EEG_NA),
+        sidecarEffect: {
+          changed: [],
+          unchanged: ['coverage', 'epochs', 'timing', 'drift', 'reference', 'flatline', 'rail', 'snr', 'mains', 'nodeSqi'],
+          how: 'no sidecar reaches this node, so every cell’s before value and after value are one number',
+          population: 'the sidecar registry of `tools/sidecar-census.mjs`, read row by row: no RUNS row and no SEAMS row names an EEG stream, so this node reads none',
+          measuredOn: null
+        }
+      };
+    });
+    /* §3b — AN EMPTY LEDGER, AND THE REASON IT IS EMPTY. The census registry declares RUNS rows for
+       the ECG, optical and motion streams and SEAMS rows for five streams, and NONE of them names
+       an EEG stream. So the honest ledger is empty: a row per sidecar this node could read, of
+       which there are none. The table states the absence rather than drawing a clean ledger. */
+    out.sidecars = [];
+    out.sidecarsReason = 'the box writes no EEG validity companion: `tools/sidecar-census.mjs` declares no RUNS row and no SEAMS row for an EEG stream, so this node has none to read and none to miss';
+    return out;
+  }
+
   function buildNodeExport(summary, opts) {
     summary = summary || {};
     opts = opts || {};
@@ -2113,7 +2347,7 @@
         prev = ep.stage;
       }
     }
-    return {
+    var out = {
       kernel: kfmt,
       schema: { name: 'ganglior.node-export', version: '2.0', node: 'EEGDex', nodeVersion: '1.0', bus: 'ganglior' },
       recording: {
@@ -2194,6 +2428,11 @@
       },
       ganglior_events: events
     };
+    /* THE TABLE RIDES THE RICH EXPORT ONLY, exactly as it does on ECGDex and PpgDex. The light
+       stream a reader downloads does not move a byte, so the bus contract is untouched and the
+       object is built where a surface asks for it (SIGNAL-QUALITY-TABLE §7, board #9464). */
+    if (opts.rich) out.signalQuality = eegSignalQuality(summary);
+    return out;
   }
 
   /* ── THE STAGE FORMULA, A SECOND STAGE SOURCE ───────────────────────────────────────────────────
@@ -2441,6 +2680,11 @@
     EEG_NIGHT_SPECTRA: EEG_NIGHT_SPECTRA,
     EEG_SWA_SLOPE_PER_H: EEG_SWA_SLOPE_PER_H,
     SEF_CEIL_HZ: SEF_CEIL_HZ,
+    /* THE TWO PRE-STATED RUN-LENGTH LIMITS of the signal-quality census, published so a test and a
+       reader can pin them without reading this file's source (§🧾: a criterion is stated ahead of
+       the data it judges). */
+    EEG_FLAT_RUN_SEC: EEG_FLAT_RUN_SEC,
+    EEG_RAIL_RUN_SEC: EEG_RAIL_RUN_SEC,
     fmtClock: fmtClockUTC,
     _fft: fft
   };
