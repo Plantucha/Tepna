@@ -282,13 +282,23 @@
   function autonomicCorroboration(night) {
     var ecg = ecgForNight(night);
     if (!ecg) return null;
+    /* §∅ A PEER WHOSE END WAS NEVER MEASURED HAS NO WINDOW TO PLACE AN APNEA IN. `normalizeEcg` writes
+       `endMs: null` when the export states neither `durationMin` nor `durationSec` (:138/:119), which
+       is the absence `_overlapPct` refuses for this same peer (:227) and `_bestOverlap` calls a point
+       (:201). The membership test below used to read that absence as an OPEN window, so every scored
+       apnea of the night entered `apneas` and `corroboratedPct` was published over the whole night
+       while the same peer's overlap share correctly read null — one peer, two answers to one question.
+       A count over a window nobody measured is not a count, so the three fields below publish null
+       with the reason beside them. The render already gates its sentence on `corroboratedPct != null`,
+       so the refusal can never reach a card as a zero. */
+    var endUnmeasured = ecg.endMs == null;
     // scored apneas (from all sessions) with absolute tMs that fall inside the ECG window
     var apneas = [];
     (night.sessions || []).forEach(function (s) {
       (s.events || []).forEach(function (ev) {
         if (ev.type === 'RE') return; // AHI events only
         var tMs = ev.tMs != null ? ev.tMs : s.t0Ms + (ev.timeSec || 0) * 1000;
-        if (ecg.t0Ms != null && (ecg.endMs == null || (tMs >= ecg.t0Ms - 60000 && tMs <= ecg.endMs + 60000))) apneas.push(tMs);
+        if (!endUnmeasured && ecg.t0Ms != null && tMs >= ecg.t0Ms - 60000 && tMs <= ecg.endMs + 60000) apneas.push(tMs);
       });
     });
     // DEEP-AUDIT-II §6.3 — each apnea is corroborated by a surge that is CONSUMED, so one surge can
@@ -328,10 +338,15 @@
     return {
       source: 'ECGDex',
       overlapPct: _overlapPct(_nightWindow(night), ecg),
-      apneasInWindow: apneas.length,
+      apneasInWindow: endUnmeasured ? null : apneas.length,
       surges: ecg.surges.length,
-      matched: matched,
+      matched: endUnmeasured ? null : matched,
       corroboratedPct: corroboratedPct,
+      /* §∅ THE REASON IS WRITTEN WHERE THE ABSENCE IS MADE. `null` when the numbers above are
+         published, so a key that is present can never come to mean "this failed". */
+      apneasInWindowReason: endUnmeasured
+        ? 'apnea window not measurable: the ECGDex export carried no duration, so the peer span has no measured end — its overlap share is null for the same reason'
+        : null,
       cvhrIndex: ecg.cvhrIndex,
       cvhrEvents: ecg.cvhrEvents,
       estAHI: ecg.estAHI,
