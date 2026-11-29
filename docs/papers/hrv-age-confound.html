@@ -65,6 +65,64 @@
   </table>
   <p>An aging effect of the same order as a ≈16-point AHI swing is hidden inside one rMSSD number. The raw screen is weak <em>and</em> confounded; the age-adjustment lifts discrimination using the same sensor and no new data.</p>
 
+  <div class="callout" style="border:2px solid #2b6cb0;background:#f5f9ff">
+    <b>Re-measured 2026-11-29 at paper scale, under cohort-gen&#8239;2.0.</b>
+    <p style="margin:.6em 0 0">The markers live in this block rather than in the body, because the body
+    states each quantity at more than one precision: the 2026-10-27 revision note carries three decimals,
+    Table&nbsp;1 rounds to one, and the Abstract still carries two cohort-gen&#8239;1.9 pins that the same
+    note already discloses as moved. A marker binds one number, so this block names the precision beside
+    every value it binds. The run is
+    <code>node tools/analysis-rerun.mjs --only hrv-confound-analysis.html --paper-scale --timeout-min 120</code>,
+    19&#8239;min&#8239;27&#8239;s, record <code>analysis/published-numbers/hrv-age-confound-2026-11-29.json</code>.</p>
+
+    <p style="margin:.6em 0 0"><b>The cohort reproduces exactly.</b> The run asks for
+    CLAIM hrvAgePatients = 20000 FROM analysis/published-numbers/hrv-age-confound-2026-11-29.json#claims/nPatients patients and scores
+    CLAIM hrvAgeNights = 112200 FROM analysis/published-numbers/hrv-age-confound-2026-11-29.json#claims/nights nights, at a residual
+    CLAIM hrvAgeResidualDf = 112196 FROM analysis/published-numbers/hrv-age-confound-2026-11-29.json#claims/residualDf degrees of freedom.</p>
+
+    <p style="margin:.6em 0 0"><b>The headline slopes reproduce at every stated digit.</b> Age costs
+    CLAIM hrvAgePerDecade = -3.833 FROM analysis/published-numbers/hrv-age-confound-2026-11-29.json#claims/perDecadeAge ms per decade
+    (95&nbsp;% CI CLAIM hrvAgePerDecadeCiLo = -3.853 FROM analysis/published-numbers/hrv-age-confound-2026-11-29.json#claims/perDecadeAgeCiLo to
+    CLAIM hrvAgePerDecadeCiHi = -3.813 FROM analysis/published-numbers/hrv-age-confound-2026-11-29.json#claims/perDecadeAgeCiHi), and apnea costs
+    CLAIM hrvAgePer10Ahi = -2.325 FROM analysis/published-numbers/hrv-age-confound-2026-11-29.json#claims/per10Ahi ms per 10&nbsp;events&middot;h&#8315;&sup1;
+    (95&nbsp;% CI CLAIM hrvAgePer10AhiCiLo = -2.351 FROM analysis/published-numbers/hrv-age-confound-2026-11-29.json#claims/per10AhiCiLo to
+    CLAIM hrvAgePer10AhiCiHi = -2.299 FROM analysis/published-numbers/hrv-age-confound-2026-11-29.json#claims/per10AhiCiHi). Per unit, the age slope reads
+    CLAIM hrvAgeSlopePerYear = -0.383 FROM analysis/published-numbers/hrv-age-confound-2026-11-29.json#claims/ageSlopePerYear ms&middot;year&#8315;&sup1;, whose
+    CI reaches CLAIM hrvAgeSlopeCiHi = -0.381 FROM analysis/published-numbers/hrv-age-confound-2026-11-29.json#claims/ageSlopeCiHi at its upper bound, and the apnea slope
+    CLAIM hrvAgeAhiSlope = -0.2325 FROM analysis/published-numbers/hrv-age-confound-2026-11-29.json#claims/ahiSlopePerEvent ms per event&middot;h&#8315;&sup1;, whose own CI runs
+    CLAIM hrvAgeAhiSlopeCiLo = -0.235 FROM analysis/published-numbers/hrv-age-confound-2026-11-29.json#claims/ahiSlopeCiLo to
+    CLAIM hrvAgeAhiSlopeCiHi = -0.23 FROM analysis/published-numbers/hrv-age-confound-2026-11-29.json#claims/ahiSlopeCiHi at
+    <i>t</i>&nbsp;CLAIM hrvAgeAhiT = -176 FROM analysis/published-numbers/hrv-age-confound-2026-11-29.json#claims/tAhi for that leg. The model keeps R&sup2;
+    CLAIM hrvAgeR2 = 0.599 FROM analysis/published-numbers/hrv-age-confound-2026-11-29.json#claims/r2 and the interaction
+    CLAIM hrvAgeInteraction = 0.00048 FROM analysis/published-numbers/hrv-age-confound-2026-11-29.json#claims/interactionMsPerYearPerAhi ms&middot;year&#8315;&sup1;&middot;AHI&#8315;&sup1;,
+    which is the +4.8&times;10&#8315;&#8308; the note carries.</p>
+
+    <p style="margin:.6em 0 0"><b>The screening figures reproduce, and Table&nbsp;1's rounding binds too.</b>
+    The raw screen reads CLAIM hrvAgeAucRaw = 0.694 FROM analysis/published-numbers/hrv-age-confound-2026-11-29.json#claims/aucRaw against
+    CLAIM hrvAgeAucAdj = 0.777 FROM analysis/published-numbers/hrv-age-confound-2026-11-29.json#claims/aucAdj age-adjusted, which Table&nbsp;1 shows as
+    CLAIM hrvAgeAucRawTable = 0.69 FROM analysis/published-numbers/hrv-age-confound-2026-11-29.json#claims/aucRawTable and
+    CLAIM hrvAgeAucAdjTable = 0.77 FROM analysis/published-numbers/hrv-age-confound-2026-11-29.json#claims/aucAdjTable at two decimals. The misattributed-flag share reads
+    CLAIM hrvAgeMisattrPct = 27.1 FROM analysis/published-numbers/hrv-age-confound-2026-11-29.json#claims/misattrPct&nbsp;%, which the table shows as
+    CLAIM hrvAgeMisattrPctTable = 27 FROM analysis/published-numbers/hrv-age-confound-2026-11-29.json#claims/misattrPctTable&nbsp;%. Table&nbsp;1's two slope rows,
+    CLAIM hrvAgePerDecadeTable = -3.8 FROM analysis/published-numbers/hrv-age-confound-2026-11-29.json#claims/perDecadeAgeTable ms and
+    CLAIM hrvAgePer10AhiTable = -2.3 FROM analysis/published-numbers/hrv-age-confound-2026-11-29.json#claims/per10AhiTable ms, carry the same run at one decimal.</p>
+
+    <p style="margin:.6em 0 0">&#8709; <b>Five stated numbers carry no marker, and the record says why for
+    each.</b> Two are the cohort-gen&#8239;1.9 pins the 2026-10-27 note already discloses, and they sit in
+    the Abstract and in the &sect;3 equation: the apnea slope &minus;0.239 and the interaction
+    +0.07. The equation's intercept 64.2 restates the model uncentred, and the run publishes the
+    mean-centred intercept 41.348 with its centring means, so nothing re-resolves 64.2. The interaction
+    <i>p</i> needs an exponent, which the marker grammar does not read, so it sits under
+    <code>result/interactionP</code>.</p>
+
+    <p style="margin:.6em 0 0">&#9888; <b>And two digits in &sect;3 do not reproduce under the current
+    code.</b> The age-slope CI reads &minus;0.385314 here, which rounds to &minus;0.385 rather than the
+    stated &minus;0.386, and the age-slope <i>t</i> reads &minus;370.46 rather than &minus;371. Both sit
+    under <code>refusals</code> with their measured values. The upper CI bound, the apnea CI and the
+    apnea <i>t</i> all reproduce, so the two are a last-digit drift in one leg rather than a moved
+    result.</p>
+  </div>
+
   <figure>
     <img src="figures/hrv-vs-age.png" alt="measured rMSSD vs age, coloured by AHI severity, with healthy age reference">
     <figcaption><b>Figure 1.</b> Measured rMSSD versus age (live output of <code>hrv-confound-analysis.html</code>), coloured by AHI severity, with the healthy (AHI&lt;5) age reference dashed. rMSSD declines with age along the reference, and apneic nights sit below it at every age. Age is modelled continuously (whole years plus fractional months). Dark theme is the tool's native rendering.</figcaption>

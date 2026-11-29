@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="7044d01902a2" data-compute-hash="8197c3bfa8e5">
+<html lang="en" data-manifest-hash="a40255547031" data-compute-hash="7b03d8ba056a">
 <head>
 <!--
   GlucoDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/S4eLW4FyRWH7dQBDoa6y646EEp7/AJSPyIF6O3GErc=' 'sha256-0/4J9SLGxLNIwbZruFbXE708Em+Oz72FHhgZpEhRUUs=' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-752dHc+hG5ypCbgraOWnmt6w88TZfwFC6jzboNKSiGM=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-9+LNNlzo7OJcV0tqBo/+YuvpMfmr45Rt4B7toctwSoM=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-Cv0u2I9YwZm5jvAom4gFQfIMWPy64JRPiXEm2o7elJ4=' 'sha256-Hjjq/dyCl54f7PO5KlTqSvb1kgh7Gm/NWD/7cWt770E=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-S7oiiKAsdZiGzULn0nl1JhGrzJFdM+x4GFDM5jQKgec=' 'sha256-bV9puip5cXhdmdjTxLQSmozaij4ixCzmMm4aPQpZ5Og=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-e3lYbSaQ1c4d3RrcThac0ONV7kOgx7c985GJvMrRvAI=' 'sha256-oBErYB71Rgq5oQSRUzaJg5yCOgRJ0uspu0UYiNaxS3g=' 'sha256-orvBZlJUlXU6Xdf1LiHeobOeqZWhzFkmKqQ5+UypHKU=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-rGLXpq6j83e52OeAgGBacK4aHjjThJi9JZ+3sNfxISw=' 'sha256-yQjushTKQ6v7iYOVbjuXsrpUfXLBbTV7GbaG5tp5WZo='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-1jzVwkI1MT5YI/yHixdQMgKWMduI/vDiWSSZKkcgxKk=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-9+LNNlzo7OJcV0tqBo/+YuvpMfmr45Rt4B7toctwSoM=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-Cv0u2I9YwZm5jvAom4gFQfIMWPy64JRPiXEm2o7elJ4=' 'sha256-Hjjq/dyCl54f7PO5KlTqSvb1kgh7Gm/NWD/7cWt770E=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-SFj5wC68ZQmkS155ukbhQj+8TsDIC1KmFS4L8GwoRwo=' 'sha256-bV9puip5cXhdmdjTxLQSmozaij4ixCzmMm4aPQpZ5Og=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-e3lYbSaQ1c4d3RrcThac0ONV7kOgx7c985GJvMrRvAI=' 'sha256-oBErYB71Rgq5oQSRUzaJg5yCOgRJ0uspu0UYiNaxS3g=' 'sha256-orvBZlJUlXU6Xdf1LiHeobOeqZWhzFkmKqQ5+UypHKU=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-rGLXpq6j83e52OeAgGBacK4aHjjThJi9JZ+3sNfxISw=' 'sha256-y/IS+TDjDw3M1lDmgaIUIxwYyzuHAOBxG+wjrUKBwIc=' 'sha256-yQjushTKQ6v7iYOVbjuXsrpUfXLBbTV7GbaG5tp5WZo='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>GlucoDex — Continuous Glucose Analyzer · v3.0.0</title>
@@ -3358,6 +3358,16 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     submit: 'data-act-submit'
   };
 
+  /* ∅ A DECLARED ACTION WITH NO HANDLER IS NAMED, ONCE. An element carrying `data-act="…"` promises
+     that using it does something. When the name was never registered — a rename, a typo, an action
+     removed with its module — the control is dead and NOTHING said so: the failure reached the user as
+     "the button does not work", with no trail for the author. The rest of the suite refuses this
+     silence (sq-table.js throws when a row names a lane with no resolver; makeTable throws on a
+     partial dependency set), and this dispatcher was the one registry that answered a missing entry
+     with nothing. ONCE PER NAME, never per event: a dead control fires on every use, and a repeated
+     line would bury the first. The message quotes the attribute and the name, because the name alone
+     does not say which event type lost its handler. */
+  var warnedMissing = Object.create(null);
   function dispatch(type, event) {
     var attr = ATTR[type];
     if (!attr) return;
@@ -3365,8 +3375,16 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     if (start && start.nodeType !== 1 && start.parentElement) start = start.parentElement; // climb off text nodes
     var el = start && start.closest ? start.closest('[' + attr + ']') : null;
     if (!el) return;
-    var fn = handlers[el.getAttribute(attr)];
-    if (typeof fn === 'function') fn(el, event);
+    var name = el.getAttribute(attr);
+    var fn = handlers[name];
+    if (typeof fn === 'function') {
+      fn(el, event);
+      return;
+    }
+    if (!warnedMissing[name]) {
+      warnedMissing[name] = 1;
+      if (typeof console !== 'undefined' && console && typeof console.warn === 'function') console.warn('[DexActions] no handler for ' + attr + '="' + name + '" — the control does nothing');
+    }
   }
 
   function install(doc) {
@@ -4871,7 +4889,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
      and CPAPDex publish no timing provenance, so a consumer cannot tell "one clock" from "nobody
      looked", and those are different facts.
 
-     This is the ONE builder. Nine keys, always all nine, in this order, whatever the node:
+     This is the ONE builder. Fourteen keys, always all fourteen, in this order, whatever the node:
 
        timingSource  'device+host' | 'host' | 'device' | 'device-only' | 'none'
        independent   true | false | null  — Clock Contract §7: was the host column a SECOND clock?
@@ -4879,6 +4897,8 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
        spanMs        number | null        — the span the `ppm` below was measured over
        ppm           number | null        — the smoothed divergence rate
        spanPpm       number | null        — the same ratio BEFORE the running median
+       ppmEstimator  'end-to-end-median' | 'single-window' | null  — which arm produced the `ppm`
+       ppmUncertainty number | null       — sigma-y at this span in ppm, the CONSERVATIVE bound that sizes the `ppm`
        resyncs       int | null           — device-clock resync steps detected
        seams         int | null           — discontinuities in the PUBLISHED axis
        rate          number | null        — the sample rate the node SPENDS, after any correction
@@ -6385,7 +6405,15 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     var whtr = null,
       whtrRisk = null;
     var waist = +p.waist;
-    if (waist > 40 && waist < 200) {
+    /* §∅ A ZERO HEIGHT IS NOT A SHORTER BODY, IT IS NOT A BODY HEIGHT. `_hOk` above already refuses
+       BMI, BSA, IBW and RMR on the height a stored manual 0 arrives as, and this division kept it:
+       with H = 0 the ratio was Infinity, `Infinity >= 0.5` is true, and the derived panel printed
+       `WHtR Infinity (↑ risk)` under a `validated` badge with basis `you` — an absent denominator
+       published as a risk verdict. The height predicate is the same one the four values beside this
+       one use, so an absent height leaves `whtr` and `whtrRisk` null and the tile prints nothing.
+       A height the reader never entered still resolves to its cited population default, which is a
+       height: the ratio keeps computing and carries the `pop default` chip. */
+    if (_hOk && waist > 40 && waist < 200) {
       whtr = +(waist / H).toFixed(2);
       whtrRisk = whtr >= 0.5 ? 'elevated' : 'ok';
     }
@@ -10250,8 +10278,21 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     if (dx === 0 || dy === 0) return null;
     return +(num / Math.sqrt(dx * dy)).toFixed(2);
   }
+  /* §∅ ABSENCE IS NULL — an unmeasured meal has no carbohydrate band. The old form read
+     `g == null ? 'medium'`, so a meal with NO gram figure took the same grade as a measured 30-74 g
+     meal, and no consumer could tell the two apart (residue
+     `2026-11-28-glucodex-carb-category-grades-an-absent-gram-count-as-medium`). The grade of an
+     absent, non-numeric or non-finite gram count is `null`, and the caller publishes `carbsAvg`
+     beside the grade, so a reader always has the number the grade was read from.
+
+     THE ABSENT ARM IS LATENT TODAY, and that is a property of the one caller rather than of this
+     function: the serving push admits a serving only while `carbVal != null && carbVal >= 8`, so
+     every bucket average reaching here is a finite number of at least 8. The guard sits here because
+     the grade is this function's answer and not the caller's, and the function is published as
+     `GLUDSP._carbCategory` so the §∅ group can reach the arm the real path cannot. */
   function carbCategory(g) {
-    return g == null ? 'medium' : g < 30 ? 'light' : g < 75 ? 'medium' : 'heavy';
+    if (typeof g !== 'number' || !isFinite(g)) return null;
+    return g < 30 ? 'light' : g < 75 ? 'medium' : 'heavy';
   }
   function dayKeyStr(ms) {
     const d = new Date(ms);
@@ -11164,6 +11205,10 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     hhmm,
     parseNutrition,
     pearson,
+    // exposed for the §∅ absence group: `carbCategory`'s absent arm is unreachable through
+    // parseNutrition, because the serving push drops a serving with no carb figure before it can
+    // reach a meal bucket. The grade is this function's contract, so the group asserts it here.
+    _carbCategory: carbCategory,
     // EXPORT-PATH-UNREACHABLE §1: glucodex-app.js builds timeseries.cells with GLUDSP.glucoCells.
     // It was single-sourced here (71b89df) to stop the app's copy drifting from the DSP's, but never
     // PUBLISHED — so the app threw `GLUDSP.glucoCells is not a function` and ⬇ JSON downloaded

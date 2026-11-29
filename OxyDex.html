@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="83fdf6e80a0a" data-compute-hash="3eb3d3d11f70">
+<html lang="en" data-manifest-hash="c6b4fba738c7" data-compute-hash="d16dc6174fdb">
 <head>
 <!--
   OxyDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-0/4J9SLGxLNIwbZruFbXE708Em+Oz72FHhgZpEhRUUs=' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-1GXN++OkM02KioWXqr41sn7DFt/p7OeiRsHDpnTpfhg=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-752dHc+hG5ypCbgraOWnmt6w88TZfwFC6jzboNKSiGM=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-9QRboSUSYzrbn51k+5VZpEvlzF9oodHxE9XXdVBdo94=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-AJI3024kFPXR8vHy8m8EF0R1krYY18zhOaNj9BrPCdA=' 'sha256-BeLgwXdzTzDZ7Abr/9byeImqX2DyHQCWjy5S/cMjAM8=' 'sha256-CNkm2h+ZlrSYYzoGx9OxoFo/k2UmcAbaZ9Bd72GM4as=' 'sha256-E1IsN6aDCUvHb/53fIyPoB7AQMLdRp5olYowv/ZbZ6A=' 'sha256-HFbeC2ccorXKIkmAm7K1+BnVi05+S27G6xG0wYr7Uso=' 'sha256-HSupXiOlS10DKIv8PJ020A62ViYHX37BUQgMw/OjCU0=' 'sha256-Hjjq/dyCl54f7PO5KlTqSvb1kgh7Gm/NWD/7cWt770E=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-N+/PqjailC3HlNrby5dUWhmGtXf6lf42byiOskRM4qo=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-Rvr0MbtRxWaeEoFxtupMNSDrKLW+P5I8Lccx3cYaV1c=' 'sha256-S7oiiKAsdZiGzULn0nl1JhGrzJFdM+x4GFDM5jQKgec=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-XqyVux6nZ1GoEpXw5HlJF6/fUCrzC+aJ4dGKEuYCK0w=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-jxFLLlhLLHKIV27tkHwQbYmLVZ3m4jEa5ySLfpmhatM=' 'sha256-orvBZlJUlXU6Xdf1LiHeobOeqZWhzFkmKqQ5+UypHKU=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-rGLXpq6j83e52OeAgGBacK4aHjjThJi9JZ+3sNfxISw=' 'sha256-w+K4SClv2KqkqS1q3YkYrs1abMotyr4n5k3ifd3W5es=' 'sha256-xAVFOpLOv7kw5LBmDy3JqsS1wxhCArhZ7529G6P/HhE='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-1GXN++OkM02KioWXqr41sn7DFt/p7OeiRsHDpnTpfhg=' 'sha256-1jzVwkI1MT5YI/yHixdQMgKWMduI/vDiWSSZKkcgxKk=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-9QRboSUSYzrbn51k+5VZpEvlzF9oodHxE9XXdVBdo94=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-BeLgwXdzTzDZ7Abr/9byeImqX2DyHQCWjy5S/cMjAM8=' 'sha256-CNkm2h+ZlrSYYzoGx9OxoFo/k2UmcAbaZ9Bd72GM4as=' 'sha256-E1IsN6aDCUvHb/53fIyPoB7AQMLdRp5olYowv/ZbZ6A=' 'sha256-HFbeC2ccorXKIkmAm7K1+BnVi05+S27G6xG0wYr7Uso=' 'sha256-HSupXiOlS10DKIv8PJ020A62ViYHX37BUQgMw/OjCU0=' 'sha256-Hjjq/dyCl54f7PO5KlTqSvb1kgh7Gm/NWD/7cWt770E=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-Rpd/LzXRa31gFrGKcb/FjzM05EGpb7XU4wT6+4YeQK8=' 'sha256-Rvr0MbtRxWaeEoFxtupMNSDrKLW+P5I8Lccx3cYaV1c=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-XqyVux6nZ1GoEpXw5HlJF6/fUCrzC+aJ4dGKEuYCK0w=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-jxFLLlhLLHKIV27tkHwQbYmLVZ3m4jEa5ySLfpmhatM=' 'sha256-orvBZlJUlXU6Xdf1LiHeobOeqZWhzFkmKqQ5+UypHKU=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-rGLXpq6j83e52OeAgGBacK4aHjjThJi9JZ+3sNfxISw=' 'sha256-w+K4SClv2KqkqS1q3YkYrs1abMotyr4n5k3ifd3W5es=' 'sha256-xAVFOpLOv7kw5LBmDy3JqsS1wxhCArhZ7529G6P/HhE=' 'sha256-y/IS+TDjDw3M1lDmgaIUIxwYyzuHAOBxG+wjrUKBwIc=' 'sha256-y8ivWmMpnDDN03lPxG7lDLNuzdCeZ4Hj0zLCEkbv5h0='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>OxyDex — Nocturnal Oximetry Analyzer · v3.0.0</title>
@@ -3951,7 +3951,6 @@ body.light .readiness-ansage .ra-break { background:rgba(0,0,0,.04); }
 /* ── T-index + misc label classes ─────────────────────────────── */
 .t-label  { font-size:10px; }
 .srb-note { font-size:11px; color:var(--text2); line-height:1.4; }
-.bap-note { font-size:9px; opacity:.6; }
 .mt-sm  { margin-top:6px; }
 .mt-xs  { margin-top:4px; }
 .mt-18  { margin-top:18px; }
@@ -6533,6 +6532,16 @@ body.light .oxy-projcard { background:#fff; border-color:rgba(0,0,0,.07); }
     submit: 'data-act-submit'
   };
 
+  /* ∅ A DECLARED ACTION WITH NO HANDLER IS NAMED, ONCE. An element carrying `data-act="…"` promises
+     that using it does something. When the name was never registered — a rename, a typo, an action
+     removed with its module — the control is dead and NOTHING said so: the failure reached the user as
+     "the button does not work", with no trail for the author. The rest of the suite refuses this
+     silence (sq-table.js throws when a row names a lane with no resolver; makeTable throws on a
+     partial dependency set), and this dispatcher was the one registry that answered a missing entry
+     with nothing. ONCE PER NAME, never per event: a dead control fires on every use, and a repeated
+     line would bury the first. The message quotes the attribute and the name, because the name alone
+     does not say which event type lost its handler. */
+  var warnedMissing = Object.create(null);
   function dispatch(type, event) {
     var attr = ATTR[type];
     if (!attr) return;
@@ -6540,8 +6549,16 @@ body.light .oxy-projcard { background:#fff; border-color:rgba(0,0,0,.07); }
     if (start && start.nodeType !== 1 && start.parentElement) start = start.parentElement; // climb off text nodes
     var el = start && start.closest ? start.closest('[' + attr + ']') : null;
     if (!el) return;
-    var fn = handlers[el.getAttribute(attr)];
-    if (typeof fn === 'function') fn(el, event);
+    var name = el.getAttribute(attr);
+    var fn = handlers[name];
+    if (typeof fn === 'function') {
+      fn(el, event);
+      return;
+    }
+    if (!warnedMissing[name]) {
+      warnedMissing[name] = 1;
+      if (typeof console !== 'undefined' && console && typeof console.warn === 'function') console.warn('[DexActions] no handler for ' + attr + '="' + name + '" — the control does nothing');
+    }
   }
 
   function install(doc) {
@@ -8076,7 +8093,7 @@ body.light .oxy-projcard { background:#fff; border-color:rgba(0,0,0,.07); }
      and CPAPDex publish no timing provenance, so a consumer cannot tell "one clock" from "nobody
      looked", and those are different facts.
 
-     This is the ONE builder. Nine keys, always all nine, in this order, whatever the node:
+     This is the ONE builder. Fourteen keys, always all fourteen, in this order, whatever the node:
 
        timingSource  'device+host' | 'host' | 'device' | 'device-only' | 'none'
        independent   true | false | null  — Clock Contract §7: was the host column a SECOND clock?
@@ -8084,6 +8101,8 @@ body.light .oxy-projcard { background:#fff; border-color:rgba(0,0,0,.07); }
        spanMs        number | null        — the span the `ppm` below was measured over
        ppm           number | null        — the smoothed divergence rate
        spanPpm       number | null        — the same ratio BEFORE the running median
+       ppmEstimator  'end-to-end-median' | 'single-window' | null  — which arm produced the `ppm`
+       ppmUncertainty number | null       — sigma-y at this span in ppm, the CONSERVATIVE bound that sizes the `ppm`
        resyncs       int | null           — device-clock resync steps detected
        seams         int | null           — discontinuities in the PUBLISHED axis
        rate          number | null        — the sample rate the node SPENDS, after any correction
@@ -10111,7 +10130,15 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
     var whtr = null,
       whtrRisk = null;
     var waist = +p.waist;
-    if (waist > 40 && waist < 200) {
+    /* §∅ A ZERO HEIGHT IS NOT A SHORTER BODY, IT IS NOT A BODY HEIGHT. `_hOk` above already refuses
+       BMI, BSA, IBW and RMR on the height a stored manual 0 arrives as, and this division kept it:
+       with H = 0 the ratio was Infinity, `Infinity >= 0.5` is true, and the derived panel printed
+       `WHtR Infinity (↑ risk)` under a `validated` badge with basis `you` — an absent denominator
+       published as a risk verdict. The height predicate is the same one the four values beside this
+       one use, so an absent height leaves `whtr` and `whtrRisk` null and the tile prints nothing.
+       A height the reader never entered still resolves to its cited population default, which is a
+       height: the ratio keeps computing and carries the `pop default` chip. */
+    if (_hOk && waist > 40 && waist < 200) {
       whtr = +(waist / H).toFixed(2);
       whtrRisk = whtr >= 0.5 ? 'elevated' : 'ok';
     }
@@ -12510,13 +12537,26 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
     }
     // ── legacy fallback (pre-envelope shape) ──
     var out = { doc: 'night-to-night robust stats — same crossNight() engine as PpgDex/ECGDex', metrics: {} };
+    /* §∅ — THE FALLBACK ARM CANNOT ANSWER `null`. `nightWeight` answers null for a night that states
+       neither coverage nor an analysed share, and `crossNight` reads `p.w != null ? p.w : 1` one stack
+       frame down — so that null became a FULL weight and an unmeasured night outweighed a night measured
+       at 20 %. Measured on two nights (90 at 20 %, 99 unmeasured): this loop published 97.5, where the
+       floor gives 91.8. The envelope arm already reads the null as absent, weights it at the floor and
+       counts the rows; this arm keeps the same floor COEFFICIENT and travels the absence on
+       `weightAbsentCount`, in the envelope's own vocabulary. `ecgdex-cross.js` and `ppgdex-cross.js`
+       carry the same repair in their own fallbacks. */
+    var weights = nightsChrono.map(nightWeight);
+    var covAbsent = weights.map(function (w) {
+      return w == null || !isFinite(w);
+    });
     for (var k in OXY_DEFS) {
       var d = OXY_DEFS[k];
       var ser = nightsChrono.map(function (n, i) {
-        return { x: i, t: nightTms(n), v: d.get(n), w: nightWeight(n) };
+        return { x: i, t: nightTms(n), v: d.get(n), w: covAbsent[i] ? 0.05 : weights[i] };
       });
       out.metrics[k] = crossNight(ser, { good: d.good });
     }
+    out.weightAbsentCount = covAbsent.filter(Boolean).length;
     out.nights = nightsChrono.map(function (n) {
       return { date: n.date || fmtDateUTC(nightTms(n)), startTs: nightTms(n), odi4: n.odi4 ? n.odi4.rate : null, meanSpo2: n.stats ? n.stats.meanSpo2 : null, nsi: n.comp ? n.comp.nsi : null };
     });
@@ -14296,67 +14336,22 @@ function upHRmax() {
   return UP.hrmaxOverride > 0 ? UP.hrmaxOverride : Math.round(208 - 0.7 * UP.age);
 }
 
-function upHRmaxSource() {
-  return UP.hrmaxOverride > 0 ? 'Manual override' : 'Tanaka 2001 formula';
-}
-
-/* §∅ — A NON-POSITIVE BODY MEASURE IS NOT A MEASUREMENT, and no formula here may answer 0 for it
-   (2026-11-17, task 31). A manual height of 0 reaches every one of these functions, and each answered
-   a NUMBER: BMI 0.0 (which upBMILabel read as "Underweight"), BSA 0.00, Devine IBW 50 kg, an ideal
-   weight 0.0 kg, and a Mifflin BMR of 10·0 + 6.25·0 − 5·age (−240 kcal at 49). Same refusal as the
-   shared engine's derive() and PulseDex's pxProfile: the term is null, the renderer prints an absent
-   value, and an UNENTERED field still falls to the labelled population prior (upLoad), never here. */
-function upBMI() {
-  if (!(UP.weight > 0) || !(UP.height > 0)) return null;
-  var h = UP.height / 100;
-  return +(UP.weight / (h * h)).toFixed(1);
-}
-
-function upBMILabel(bmi) {
-  if (bmi == null || !isFinite(bmi)) return null; // null < 18.5 is true — an absent BMI is not "Underweight"
-  if (bmi < 18.5) return 'Underweight';
-  if (bmi < 25) return 'Normal';
-  if (bmi < 30) return 'Overweight';
-  return 'Obese';
-}
-
-function upBSA() {
-  // DuBois: 0.007184 × W^0.425 × H^0.725
-  if (!(UP.weight > 0) || !(UP.height > 0)) return null; // pow(0, 0.725) = 0 ⇒ a published 0.00 m²
-  return +(0.007184 * Math.pow(UP.weight, 0.425) * Math.pow(UP.height, 0.725)).toFixed(2);
-}
-
-function upIBW() {
-  // Devine: male = 50 + 2.3*(inches over 5ft), female = 45.5 + 2.3
-  if (!(UP.height > 0)) return null; // the Math.max(0, …) floor turned no height into a 50 kg "ideal"
-  var base = UP.sex === 'male' ? 50 : 45.5;
-  var inchesOver = UP.height / 2.54 - 60;
-  return +(base + 2.3 * Math.max(0, inchesOver)).toFixed(1);
-}
-
-function upMAP() {
-  return Math.round(UP.dbp + (UP.sbp - UP.dbp) / 3);
-}
-
-function upBMR() {
-  // Mifflin-St Jeor
-  if (!(UP.weight > 0) || !(UP.height > 0)) return null;
-  var base = 10 * UP.weight + 6.25 * UP.height - 5 * UP.age;
-  return Math.round(UP.sex === 'male' ? base + 5 : base - 161);
-}
-
-function upBAP() {
-  // Blood Age Product = (age/HRmax) × (SBP/80) — simplified vascular age index
-  var hrm = upHRmax();
-  return hrm > 0 ? +((UP.age / hrm) * (UP.sbp / 80)).toFixed(3) : 0;
-}
-
-function upVO2abs() {
-  // Absolute VO2 = relative × weight / 1000
-  var rel = UP.vo2GT > 0 ? UP.vo2GT : 0;
-  return rel > 0 && UP.weight > 0 ? +((rel * UP.weight) / 1000).toFixed(2) : null;
-}
-
+/* ∅ THE NINE BODY-DERIVED FORMULAS WENT WITH THE PANEL THAT NEVER PAINTED THEM — 2026-11-29,
+   DEEP-AUDIT-II §13.3, board #9970. `upHRmaxSource` · `upBMI` · `upBMILabel` · `upBSA` · `upIBW` ·
+   `upMAP` · `upBMR` · `upBAP` · `upVO2abs` had ONE consumer each: a `pd_*` tile or a `profile*Sub`
+   sublabel in `profileDerivedUpdate`, writing to an id that exists in no `.src.html` and in no built
+   page. Biome's noUnusedVariables is the proof of absence — with the 22 dead writes gone, all nine
+   errored as unused, and nothing else in the tree named them.
+   THREE OF THEM PUBLISHED A POPULATION DEFAULT AS A MEASUREMENT: MAP, pulse pressure and the Baevsky
+   AP read `UP.sbp`/`UP.dbp`/`UP.age` with no origin test, beside BMI/BSA/IBW/BMR tiles that refused a
+   missing term — the §∅ defect #6157 fixed in HRVDex. Here no reader could see them.
+   THE SURFACE IS NOT LOST: the shared panel OxyDex mounts at `#dexProfilePanel` renders BMI, IBW, MAP
+   and pulse pressure from `DexProfile.derive()` (`dex-profile.js`), and it refuses each card until the
+   wearer has ENTERED the terms it needs (`_profDerivable`, gated in the body-term group of
+   `tests/dex-tests.js`). These were its dead node-local twins. Absolute VO₂ in L/min is the one
+   number no surviving surface computes; nothing ever displayed it, so adding it back is a new
+   surface, not a repair. `upHRmax`, `upVO2category`, `upIdealWt`, `upPopAvg` and `upSpo2Adj` stay —
+   each has a live consumer. */
 function upVO2category(vo2rel) {
   // ACSM norms by age group and sex (ACSM's Guidelines for Exercise Testing, 11th ed)
   if (!vo2rel) return null;
@@ -14425,37 +14420,18 @@ function upHRrestCaveat(rest) {
 
 function profileDerivedUpdate() {
   var hrm = upHRmax();
-  var bmi = upBMI();
-  var bsa = upBSA();
-  var ibw = upIBW();
-  var map = upMAP();
-  var pp = UP.sbp - UP.dbp;
-  var bmr = upBMR();
-  var bap = upBAP();
-  var vo2abs = upVO2abs();
-  var vo2cat = UP.vo2GT > 0 ? upVO2category(UP.vo2GT) : null;
-
-  function pd(id, html) {
-    var el = document.getElementById(id);
-    if (el) el.innerHTML = html;
-  }
-
-  pd('pd_hrmax', '<b>HRmax: ' + hrm + ' bpm</b> (' + upHRmaxSource() + ')');
-  // A refused body term prints an absent value and names what it needs — never "0" and never "null".
-  pd('pd_bmi', bmi == null ? '<b>BMI:</b> enter height &amp; weight' : '<b>BMI: ' + bmi + '</b> (' + upBMILabel(bmi) + ')');
-  pd('pd_bsa', bsa == null ? '<b>BSA:</b> enter height &amp; weight' : '<b>BSA: ' + bsa + ' m²</b> (DuBois)');
-  pd('pd_ibw', ibw == null ? '<b>IBW:</b> enter height' : '<b>IBW: ' + ibw + ' kg</b> (Devine)');
-  pd('pd_map', '<b>MAP: ' + map + ' mmHg</b> (DBP+(SBP−DBP)/3)');
-  pd('pd_pp', '<b>Pulse Pressure: ' + pp + ' mmHg</b> (' + (pp < 50 ? '✅ <50=optimal' : '⚠️ elevated') + ')');
-  pd('pd_bmr', bmr == null ? '<b>BMR:</b> enter height &amp; weight' : '<b>BMR: ' + bmr + ' kcal</b> (Mifflin-St Jeor)');
-  pd('pd_bap', '<b>BAP: ' + bap + '</b> (' + (bap < 2.1 ? '✅ <2.1=good' : '⚠️ elevated') + ') <span class="bap-note">(non-standard · trend only)</span>');
-  pd('pd_vo2abs', vo2abs !== null ? '<b>VO₂ absolute: ' + vo2abs + ' L/min</b>' : '<b>VO₂ absolute:</b> enter VO₂max above');
-  pd('pd_vo2cat', vo2cat ? '<b>VO₂ category: ' + vo2cat.cat + '</b> (~' + vo2cat.pct + ' pct)' : '<b>VO₂ category:</b> enter VO₂max above');
-  // NOTE (DEEP-AUDIT-II #43): the SpO₂ elevation adjustment is now disclosed at the
-  // SpO₂ KPI via spo2ElevNote() (oxydex-render.js Oxygen card), where it grades a
-  // number — not here, where the target `pd_elev` id never existed and rendered
-  // nothing. The remaining pd_* writes below are likewise legacy no-ops (tracked
-  // under §13's profile-panel findings), left untouched by this fix.
+  /* ∅ NO DERIVED-TILE PANEL IN OXYDEX — and no reader ever saw one. This function used to write 11
+     `pd_*` tiles here and 9 `profile*Sub` sublabels below. NO `pd_*` OR `profile*Sub` ID EXISTS, in
+     `OxyDex.src.html` or in any built page (`#profileDerived` is empty, and the ids are absent from
+     the whole tracked history), so every one of those writes painted nothing. Three of them — MAP,
+     pulse pressure and the Baevsky AP — concatenated `UP.sbp`/`UP.dbp`/`UP.age` with NO origin test,
+     while the BMI/BSA/IBW/BMR tiles beside them refused a missing term; that is the §∅ defect HRVDex
+     fixed in #6157, except that here the numbers reached no reader. The removal is therefore a
+     dead-write removal, not a refusal. The shared DexProfile panel (`#dexProfilePanel`) owns the
+     per-field sublabels now, and it marks each field's origin itself.
+     An id-resolution test pins the absence, so a write to an id the shell does not carry cannot
+     return. The body formulas (`upBMI`…`upBAP`) keep their §∅ refusals and their tests; they have no
+     caller left in this file. */
 
   // Karvonen zones — use UP.hrRest if auto-detected, else estimate
   // HRrest priority: 1) manual entry, 2) derived from user's nocturnal data, 3) age-adjusted population estimate
@@ -14495,91 +14471,6 @@ function profileDerivedUpdate() {
       ' &nbsp;·&nbsp; 🎯 Ideal wt (BMI 22.5): ' +
       (ideal == null ? '— (enter height)' : ideal + ' kg') +
       ' &nbsp;·&nbsp; Updates when age or sex changes';
-
-  // ── Per-field projected value + formula sublabels ───────────────
-  // Mirrors the Age field's pattern: every input shows what the
-  // tool would predict for that field if left auto, plus the
-  // formula. UNIVERSAL: projections use the system-DETECTED ANS age
-  // (when available) rather than the manually-entered age, so the
-  // yellow line shows what the system thinks regardless of input.
-  // User-entered values stay in the white input box.
-  function _sub(id, txt) {
-    var el = document.getElementById(id);
-    if (el) el.textContent = txt;
-  }
-
-  // ANS-age projection REMOVED 2026-06-23 (DEX-METRIC-REMOVAL-AUDIT 🔴): weight/HRmax/HRrest
-  // projections use the user's CHRONOLOGICAL age (population default 49 if unset), never an
-  // HRV-derived "autonomic age".
-  var _projAge = UP.age || 49;
-  var _ageNote = '';
-  // CDC pop avg using projection age (not UP.age) — sex-aware
-  var _popProj = UP.sex === 'male' ? { wt: +(86 + (_projAge - 40) * 0.1).toFixed(1), ht: 175.7 } : { wt: +(74 + (_projAge - 40) * 0.1).toFixed(1), ht: 161.8 };
-  // Ideal weight using current height + BMI 22.5
-  var _idealProj = upIdealWt();
-  // HRmax using projection age (Tanaka)
-  var _hrmaxProj = Math.round(208 - 0.7 * _projAge);
-
-  // Sex — no projection; describe what the field drives
-  _sub('profileSexSub', '— manual · drives BMR (Mifflin), IBW (Devine), VO₂ norms (ACSM)');
-
-  // Weight — CDC pop avg using detected/manual age + ideal weight
-  _sub(
-    'profileWtSub',
-    '∼ CDC pop avg ' + _popProj.wt + ' kg (' + UP.sex + ', age ' + _projAge + _ageNote + ')' + ' · ideal (BMI 22.5) ' + (_idealProj == null ? '— (enter height)' : _idealProj + ' kg')
-  );
-
-  // Height — CDC pop avg by sex + BSA from current values
-  _sub('profileHtSub', '∼ CDC pop avg ' + _popProj.ht + ' cm (' + UP.sex + ') · BSA ' + (bsa == null ? '— (enter height & weight)' : bsa + ' m² (DuBois)'));
-
-  // HRmax — Tanaka using projection age
-  if (UP.hrmaxOverride > 0) {
-    _sub('profileHRmaxSub', '∼ Tanaka: 208 − 0.7 × ' + _projAge + _ageNote + ' = ' + _hrmaxProj + ' bpm · override active: ' + UP.hrmaxOverride);
-  } else {
-    _sub('profileHRmaxSub', '∼ Tanaka: 208 − 0.7 × ' + _projAge + _ageNote + ' = ' + _hrmaxProj + ' bpm (auto)');
-  }
-
-  // HRrest — sublabel only seeded here if no nights loaded;
-  // profileAutoDetectUpdate writes the data-driven avg+last version when nights exist.
-  if (!window._upHRrest) {
-    var _hrRestProj = Math.round(Math.max(45, Math.min(80, 71 - 0.25 * _projAge)));
-    _sub('profileHRrestSub', '∼ age-est: 71 − 0.25 × ' + _projAge + _ageNote + ' ≈ ' + _hrRestProj + ' bpm · upload data for nocturnal p5');
-  }
-
-  // VO₂max — Uth-Sørensen formula using projected HRmax + current HRrest;
-  // overridden by profileAutoDetectUpdate when night data exists.
-  if (!window._upHRrest) {
-    // only show formula version when no night data
-    var _vo2Auto = +(15.3 * (_hrmaxProj / hrRest)).toFixed(1);
-    var _vo2Cat = upVO2category(UP.vo2GT > 0 ? UP.vo2GT : _vo2Auto);
-    var _vo2Txt = '∼ Uth-Sørensen: 15.3 × ' + _hrmaxProj + '/' + hrRest + ' = ' + _vo2Auto + ' mL/kg/min';
-    if (_vo2Cat) _vo2Txt += ' · ' + _vo2Cat.cat + ' (' + _vo2Cat.pct + ')';
-    _sub('profileVo2Sub', _vo2Txt);
-  }
-
-  // SBP / DBP — user-entered cuff values only (HRV/oximetry BP projection removed
-  // 2026-06-23, DEX-METRIC-REMOVAL-AUDIT 🔴). No data-driven overwrite.
-  if (!window._upHRrest) {
-    _sub('profileSbpSub', '∼ enter cuff SBP (HRV/oximetry BP projection removed 2026-06-23)');
-    _sub('profileDbpSub', '∼ enter cuff DBP (HRV/oximetry BP projection removed 2026-06-23)');
-  }
-
-  // Elevation — show current SpO₂ adjustment alongside formula. `_elv`/`_adj` were
-  // shared with the dead `pd_elev` disclosure that DEEP-AUDIT-II #43 removed; this
-  // profileElevSub sub still needs them, so they are declared locally here (the #43
-  // removal dropped the shared declarations and left this line referencing undefined
-  // names → a ReferenceError that broke profileDerivedUpdate — regression hotfix).
-  var _elv = UP.elevation;
-  var _adj = upSpo2Adj();
-  /* Three states, three messages — an unmeasured profile must not read as a measured coast (§∅). */
-  _sub(
-    'profileElevSub',
-    _elv == null
-      ? '∼ not set — no altitude adjustment applied (enter your elevation; −1.8% SpO₂ per 1000 m, Roach 1998)'
-      : _elv > 0
-        ? '∼ Roach 1998: −1.8%/1000m · adj −' + _adj + '% (norm ≥' + (95 - _adj) + '%)'
-        : '0 m = sea level (measured) · −1.8% SpO₂ per 1000m (Roach 1998)'
-  );
 }
 
 function profileAutoDetectUpdate(allNights) {
@@ -14672,19 +14563,6 @@ function profileAutoDetectUpdate(allNights) {
   // Store detected floor for Karvonen fallback
   if (hrFloorMed) window._upHRrest = hrRestEst;
 
-  // ── Capture LAST-NIGHT values for sublabel display ──────────────────
-  // allNights is sorted ascending by date upstream; last element = most recent.
-  var lastN = allNights[allNights.length - 1];
-  var lastNightVals = {};
-  if (lastN) {
-    if (lastN.hrv && lastN.hrv.hrFloor > 30 && lastN.hrv.hrFloor < 80) {
-      lastNightVals.hrFloor = lastN.hrv.hrFloor;
-      lastNightVals.hrRest = lastN.hrv.hrFloor + 8;
-    }
-    if (lastN.vo2est && lastN.vo2est.vo2est) lastNightVals.vo2 = lastN.vo2est.vo2est;
-    // lastNightVals.ansAge + bpProj SBP/DBP REMOVED 2026-06-23 (DEX-METRIC-REMOVAL-AUDIT 🔴).
-  }
-
   // ANS-age exposure (window._ansAgeAvg / _ansAgeLast) REMOVED 2026-06-23
   // (DEX-METRIC-REMOVAL-AUDIT 🔴): projections now use chronological age only. Kept as
   // explicit null so any stray reader sees "no ANS age".
@@ -14724,26 +14602,13 @@ function profileAutoDetectUpdate(allNights) {
       window.DexProfile.prefillFrom({ hrRest: hrRestEst });
     } catch {}
   }
-  // Always update HRrest sublabel with avg + last-night value
-  if (hrFloorMed) {
-    var hrSub = document.getElementById('profileHRrestSub');
-    if (hrSub) {
-      var txt = '∼ avg ' + (hrFloorMed + 8) + ' bpm (p5 ' + hrFloorMed + ' + 8)';
-      if (lastNightVals.hrRest != null) {
-        txt += ' · last ' + lastNightVals.hrRest + ' (p5 ' + lastNightVals.hrFloor + ' + 8)';
-      }
-      txt += ' · trained athletes typically 12–15 bpm lower';
-      // ∅ the zones refuse a detected value outside 30–80 and use the age estimate — say so beside the figure
-      txt += upHRrestCaveat(upRestingHR());
-      hrSub.textContent = txt;
-    }
-  }
 
   // HRV/oximetry→SBP/DBP autofill REMOVED 2026-06-23 (DEX-METRIC-REMOVAL-AUDIT 🔴):
   // cuffless BP from signals is indefensible (bpProj is already hard-null in dsp).
   // prof_sbp/prof_dbp stay USER-ENTERED cuff inputs only.
 
-  // Auto-fill VO2 from best night estimate — sublabel shows avg + last + ACSM tier
+  // Auto-fill VO2 from the median night estimate into the shared DETECTED tier. The panel shows the
+  // origin itself; the `profileVo2Sub` sublabel this block used to write resolved to no element.
   var vo2Nights = allNights.filter(function (n) {
     return n && n.vo2est && n.vo2est.vo2est;
   });
@@ -14760,18 +14625,6 @@ function profileAutoDetectUpdate(allNights) {
       try {
         window.DexProfile.prefillFrom({ vo2: vo2Med });
       } catch {}
-    }
-    // Update sublabel with avg + last + ACSM category
-    var _vc = upVO2category(vo2Med);
-    var vs = document.getElementById('profileVo2Sub');
-    if (vs) {
-      var vTxt = '∼ avg ' + vo2Med + ' mL/kg/min';
-      if (lastNightVals.vo2 != null) {
-        vTxt += ' · last ' + (+lastNightVals.vo2).toFixed(1);
-      }
-      vTxt += ' · Uth-Sørensen across ' + vo2Nights.length + ' nights';
-      if (_vc) vTxt += ' · ' + _vc.cat + ' (' + _vc.pct + ')';
-      vs.textContent = vTxt;
     }
   }
 
@@ -14855,7 +14708,7 @@ function openProfile() {
       mount: 'dexProfilePanel',
       onChange: function () {
         upLoad(); // adopt the now-non-pristine shared record into UP
-        profileDerivedUpdate(); // refresh Karvonen zones (legacy pd_*/subs are no-ops)
+        profileDerivedUpdate(); // refresh the Karvonen zones and the pop-avg hint — all this function paints
         if (window.allNights && Object.keys(window.allNights).length > 0) {
           clearTimeout(window._profRenderTimer);
           window._profRenderTimer = setTimeout(function () {
