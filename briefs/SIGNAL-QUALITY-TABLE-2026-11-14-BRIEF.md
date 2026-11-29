@@ -4,7 +4,7 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** IN-PROGRESS (the ECGDex pilot, the §7.4 spine move and the PpgDex adoption are COMPLETE; §7 rolls the table out to MotionDex, OxyDex, CPAPDex and GlucoDex) · **Created:** 2026-11-14
+**Status:** IN-PROGRESS (the ECGDex pilot, the §7.4 spine move and the PpgDex and EEGDex adoptions are COMPLETE; §7 rolls the table out to MotionDex, OxyDex, CPAPDex and GlucoDex) · **Created:** 2026-11-14
 
 # Signal-quality table — every Dex shows its sensors before its results
 
@@ -310,6 +310,27 @@ Assignee: decided on the agent board (`--kind decision`, 2026-11-14).
 4. The helper now lives in the spine module `sq-table.js` (DONE 2026-11-25). The move landed
    ahead of the adopter, because PpgDex holds no quality machinery yet. Its adoption is a unit
    of its own.
+5. EEGDex (DONE 2026-11-29). The node emits `signalQuality` with ONE COLUMN PER CHANNEL LABEL
+   the file carries, not one per channel it stages: it stages one EEG derivation per run, and a
+   column for that derivation alone would hide the other electrodes that reached the node
+   unread. Each unstaged column carries `not-applicable` on all ten facts, so the table drops
+   the column and keeps its scope-card census. Five facts of the staged column draw: coverage,
+   the epoch population, the flatline share, the rail census and the axis rate.
+   - **The rail cell is a ROAD fact.** An EDF header declares `physMin` and `physMax` per
+     signal, so the census counts the clip against a declared bound and the cell is measured —
+     a measured 0 on a clean record. The raw-frame road declares no range, so the same cell is
+     `not-applicable` under the #9467 ACC-rail rule, and it names the missing declaration
+     rather than a missing signal.
+   - **The axis-rate cell is `failed`, not `not-applicable`, on the EDF road.** The input is
+     present and the measurement cannot be made, which is the ruling's second row, so the card
+     draws and carries its reason.
+   - **The §3b ledger is EMPTY, and the table says why.** `tools/sidecar-census.mjs` declares no
+     RUNS row and no SEAMS row for an EEG stream, so this node has no validity companion to read
+     and none to miss.
+   - The §3d drift panels stay out, as they do for PpgDex: this node builds no drift profile, so
+     `eegdex-render.js` passes no `lineChart` and the factory's refusal is a named throw.
+   - EEGDex is the first adopter whose column names and units come out of a FILE rather than out
+     of the repo, so `sq-table.js` now escapes both through `dex-escape.js`.
 
 ## 8 · Open questions
 

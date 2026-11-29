@@ -37122,6 +37122,186 @@
       T.eq('the reasons, in the order the engine declares them', reasons.join(','), 'no-contact-sidecar,single-channel-ingest,depends-on-refused-inputs');
     });
 
+    /* ════ THE SHARED SIGNAL-QUALITY TABLE, THIRD ADOPTER (SIGNAL-QUALITY-TABLE-2026-11-14 §7, board
+       #9464) ════
+       EEGDex is the first adopter whose COLUMN NAMES come out of a file. PpgDex and ECGDex name
+       their lanes with repo constants, and this node reads an EDF header, so these legs hold three
+       things the first two adopters could not: the column policy over a file that carries more
+       channels than the node stages, the rail cell that exists on one ingest road and not on the
+       other, and the escape of a label no node owns. */
+    group('SIGNAL-QUALITY-TABLE unit 4 — EEGDex adopts the table, one column per channel the file carries', 'eegdex-dsp · §∅ · signalQuality', function (T) {
+      var D = env.EEGDSP;
+      if (!D || !env.CpapEdf) {
+        T.skip('env.EEGDSP and env.CpapEdf available', 'eegdex-dsp.js or cpapdex-edf.js is not executed by this lane');
+        return;
+      }
+      var FACTS = ['coverage', 'rail', 'flatline', 'snr', 'mains', 'nodeSqi', 'timing', 'reference', 'epochs', 'drift'];
+      var META = ['stream', 'sidecarEffect', 'scopeNote', 'inputNote'];
+      /* THE EDF ROAD, with a second header label the node does not stage. `buildEegEdfBytes` writes
+         ONE signal, so the second label is named on the frame here: that is the shape the reader
+         returns on a real multi-channel EDF, and it is the only way this suite can hold the column
+         policy without a committed multi-channel file. */
+      var frame = D.ingestEDF(buildEegEdfBytes({ records: 60 }));
+      T.ok('the authored EDF ingests', frame.ok, frame.reason || '');
+      if (!frame.ok) return;
+      frame.channels = ['EEG C4-A1', 'EEG O2-A1'];
+      var opt = env.stageModel ? { model: env.stageModel } : {};
+      var rich = D.buildNodeExport(D.compute(frame, opt), { rich: true });
+      var light = D.buildNodeExport(D.compute(frame, opt), {});
+      var sq = rich && rich.signalQuality;
+
+      // 1 · RICH-ONLY, so the Ganglior stream the page writes does not move a byte.
+      T.ok('the rich export carries the table', !!(sq && sq.channels));
+      T.ok('…and the light export does not, so the light stream is unchanged', !light || !('signalQuality' in light));
+      T.eq('the epoch the table reports is this node’s own 30 s walk', sq && sq.epochSec, 30);
+      if (!sq || !sq.channels) return;
+
+      // 2 · ONE COLUMN PER LABEL THE FILE CARRIES, staged or not.
+      var names = Object.keys(sq.channels).sort();
+      T.eq('the table carries one column per channel label of the file', names.join('|'), 'EEG C4-A1|EEG O2-A1');
+      var measured = 0,
+        named = 0,
+        na = 0;
+      for (var ci = 0; ci < names.length; ci++) {
+        var ch = sq.channels[names[ci]] || {};
+        T.eq(names[ci] + ' names its stream', ch.stream, 'eeg:' + names[ci]);
+        var got = Object.keys(ch)
+          .filter(function (k) {
+            return META.indexOf(k) < 0;
+          })
+          .sort();
+        T.eq(names[ci] + ' carries the ten facts the brief names, and no others', got.join(','), FACTS.slice().sort().join(','));
+        for (var fi = 0; fi < FACTS.length; fi++) {
+          var c = ch[FACTS[fi]],
+            tag = names[ci] + ' · ' + FACTS[fi];
+          T.eq(tag + ' names what its number counts', typeof (c && c.unit), 'string');
+          if (c && typeof c.value === 'number' && isFinite(c.value)) {
+            T.eq(tag + ' · a measured cell carries no reason', c.reason, null);
+            T.ok(tag + ' · …and claims no state but measured', !c.state || c.state === 'measured', c && c.state);
+            measured++;
+          } else {
+            T.eq(tag + ' · an absent cell holds null, never a 0', c && c.value, null);
+            T.ok(tag + ' · …and names why', !!(c && typeof c.reason === 'string' && c.reason.length > 10), c && c.reason);
+            T.ok(tag + ' · …in a reason of its own, not the escape string', !!(c && c.reason !== 'unmeasured-and-unexplained'));
+            named++;
+            if (c && c.state === 'not-applicable') na++;
+          }
+        }
+        var eff = ch.sidecarEffect;
+        if (names[ci] === frame.channel) {
+          T.ok('the staged column carries the before-and-after record', !!(eff && Array.isArray(eff.changed) && Array.isArray(eff.unchanged)));
+          T.eq('…and no sidecar changed a cell, because none reaches this node', (eff && eff.changed.length) || 0, 0);
+          T.ok('…and it names the population it was read over', !!(eff && typeof eff.population === 'string' && eff.population.length > 20), eff && eff.population);
+        }
+      }
+      T.eq('the two columns published twenty cells between them', measured + named, 20);
+      T.ok('…and at least one of them is a real measurement, so this is not an all-absent table', measured > 0, measured + ' measured, ' + named + ' named absent');
+      /* THE THREE STATES, COUNTED. Fifteen cells cannot exist at all, and the sixteenth — the axis
+         rate — is a measurement this input refuses, which draws. A census that folded the two would
+         hide the card the ruling asks for. */
+      T.eq('fifteen absent cells are not-applicable, and the sixteenth is a refused measurement', na, 15);
+
+      // 3 · THE UNSTAGED COLUMN — every fact not-applicable, so the table drops it and keeps its census.
+      var other = sq.channels['EEG O2-A1'] || {};
+      var naAll = FACTS.filter(function (k) {
+        return other[k] && other[k].state === 'not-applicable';
+      });
+      T.eq('a label this node did not stage carries not-applicable on all ten facts', naAll.length, FACTS.length);
+      var bodies = {};
+      FACTS.forEach(function (k) {
+        if (other[k]) bodies[other[k].reason] = 1;
+      });
+      T.ok('…and it names more than one cause, so no cell borrows another cell’s reason', Object.keys(bodies).length > 1, Object.keys(bodies).length + ' distinct reasons');
+      T.ok('…and the column says once that the node reads one derivation per run', !!(other.inputNote && /ONE EEG derivation/.test(other.inputNote)), other.inputNote);
+
+      // 4 · THE RAIL CELL IS A ROAD FACT. An EDF header declares the range, so the census runs.
+      var mine = sq.channels[frame.channel] || {};
+      T.eq('the EDF road measures the rail, and a measured 0 is a number', mine.rail && mine.rail.value, 0);
+      T.ok(
+        '…against the bound the header declared, never an inferred one',
+        !!(mine.rail && mine.rail.bound && mine.rail.bound.physMin === -32768 && mine.rail.bound.physMax === 32767),
+        JSON.stringify(mine.rail && mine.rail.bound)
+      );
+      var raw = D.compute(D.genSynthetic(), opt);
+      var sqRaw = (D.buildNodeExport(raw, { rich: true }) || {}).signalQuality;
+      var rawCh = (sqRaw && sqRaw.channels && sqRaw.channels[raw.channel]) || {};
+      T.eq('a road that declares no range publishes no rail number', rawCh.rail && rawCh.rail.value, null);
+      T.eq('…as not-applicable, because no input of this road can ever fill it', rawCh.rail && rawCh.rail.state, 'not-applicable');
+      T.ok('…and it names the missing declaration, not a missing signal', !!(rawCh.rail && /no-declared-range/.test(rawCh.rail.reason)), rawCh.rail && rawCh.rail.reason);
+      /* THE TIMING CELL IS THE SECOND ROAD FACT, and it is `failed`, not `not-applicable`: the input
+         is present and the measurement cannot be made, which is the ruling's second row. */
+      T.eq('an input carrying one clock publishes no rate', mine.timing && mine.timing.value, null);
+      T.ok('…and says the input carries no second clock', !!(mine.timing && /no second clock/.test(mine.timing.reason)), mine.timing && mine.timing.reason);
+
+      // 5 · THE LEDGER IS EMPTY, AND THE TABLE SAYS WHY.
+      T.eq('no sidecar row is drawn, because the box writes no EEG validity companion', JSON.stringify(sq.sidecars), '[]');
+      T.ok('…and the empty ledger names the census it was read against', !!(sq.sidecarsReason && /sidecar-census/.test(sq.sidecarsReason)), sq.sidecarsReason);
+
+      // 6 · SOURCE MIRRORS — each leg reds when its site comes back.
+      var src = (env.sources && env.sources['eegdex-dsp.js']) || '';
+      if (src) {
+        T.ok('the table sits inside the rich branch, so the light export cannot carry it', /if \(opts\.rich\) out\.signalQuality = eegSignalQuality\(summary\);/.test(src));
+        T.ok('both run-length limits are pre-stated constants, never read off the data they judge', /EEG_FLAT_RUN_SEC = 0\.5;/.test(src) && /EEG_RAIL_RUN_SEC = 0\.1;/.test(src));
+        T.ok('the spine is resolved at call time, so a realm without it throws by name', /sq-table\.js is absent from this realm/.test(src));
+      } else T.skip('eegdex-dsp.js source unavailable');
+      var hsrc = (env.srcHtml || {})['EEGDex.src.html'] || '';
+      if (hsrc) {
+        var iSq = hsrc.indexOf('sq-table.js'),
+          iDsp = hsrc.indexOf('eegdex-dsp.js');
+        T.ok('the page loads the spine BEFORE the dsp that resolves it', iSq > 0 && iDsp > 0 && iSq < iDsp, 'sq-table.js at ' + iSq + ', eegdex-dsp.js at ' + iDsp);
+      } else T.skip('EEGDex.src.html source unavailable');
+    });
+
+    /* A COLUMN NAME OUT OF A FILE IS AN INJECTION SITE. The table interpolates the channel label and
+       the physical unit into markup, and EEGDex reads both out of an EDF header, so a file names
+       them. These legs hold the escape in `sq-table.js` itself, because that is where the
+       interpolation happens and every later adopter inherits it. */
+    group('The signal-quality table escapes the one string no node owns: the channel label', 'sq-table · §7.4 · escaping', function (T) {
+      var S = env.SQTable,
+        UI = env.EEGUI;
+      if (!S || !UI || typeof UI.sqTable !== 'function') {
+        T.skip('env.SQTable and env.EEGUI available', 'sq-table.js or eegdex-render.js is not executed by this lane');
+        return;
+      }
+      var hostile = '<img src=x onerror=alert(1)>';
+      var sq = {
+        epochSec: 30,
+        sidecars: [],
+        channels: {}
+      };
+      sq.channels[hostile] = {
+        stream: 'eeg:' + hostile,
+        scopeNote: 'one staged derivation',
+        inputNote: null,
+        coverage: S.sqCell(99.5, '% of samples that are real & marked', null, { samples: 400, real: 398 }),
+        nodeSqi: S.sqCell(NaN, 'mean epoch score, 0 to 1', 'no-score: this node publishes no composite score', { state: 'not-applicable' }),
+        epochs: S.sqCell(2, 'windows', 'no-walk', {}),
+        timing: S.sqCell(NaN, 'ppm of the device rate against the host axis', 'no second clock on this input', {}),
+        drift: S.sqCell(NaN, 'ppm of the night rate against a named reference', 'no-drift-walk', { state: 'not-applicable' }),
+        reference: S.sqCell(NaN, 'µV against a second instrument', 'no-reference', { state: 'not-applicable' }),
+        flatline: S.sqCell(0, '% of samples inside a constant run', null, { runs: 0 }),
+        rail: S.sqCell(NaN, '% of samples at the declared rail', 'no-declared-range', { state: 'not-applicable' }),
+        snr: S.sqCell(NaN, 'ratio of in-band to out-of-band power', 'not-measured', { state: 'not-applicable' }),
+        mains: S.sqCell(NaN, 'ratio of mains-band to in-band power', 'not-measured', { state: 'not-applicable' })
+      };
+      var html = UI.sqTable(sq, null);
+      T.ok('the table drew its cells', /sq-stat/.test(html), html.slice(0, 200));
+      T.eq('no raw tag from the label reaches the markup', /<img/.test(html), false);
+      T.ok('…and the label is still readable, escaped', /&lt;img/.test(html), html.indexOf('&lt;img') >= 0 ? 'escaped' : 'the label vanished');
+      /* THE UPPER-CASED COPY IS ESCAPED TOO, and it is upper-cased BEFORE the escape: `&AMP;` would
+         be a second defect, so the tile carries its own parameter for this. */
+      T.eq('and the upper-cased label mangles no entity', /&AMP;|&LT;|&GT;/.test(html), false);
+      T.eq(
+        'the escaped unit carries no raw tag either',
+        /<img/.test(UI.sqTable({ epochSec: 30, sidecars: [], channels: { eeg: { stream: 'eeg', coverage: S.sqCell(1, hostile, null, {}) } } }, null)),
+        false
+      );
+      var esrc = (env.sources && env.sources['sq-table.js']) || '';
+      if (esrc) {
+        T.ok('the escaper throws by name in a realm with no dex-escape.js, so no passthrough is silent', /needs dex-escape\.js in this realm/.test(esrc));
+      } else T.skip('sq-table.js source unavailable');
+    });
+
     group('EEGDex reads an EEG channel out of real EDF bytes', 'eegdex · ingest · edf-bytes', function (T) {
       var D = env.EEGDSP;
       if (!D || !env.CpapEdf) {
