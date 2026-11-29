@@ -1,0 +1,344 @@
+# tepna-capture — seal_audit.py
+# Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0
+"""THE NIGHTLY SEAL AUDIT — CAPTURE-NIGHT-SEAL §6 ("a nightly verify over the outbox and the archive, log
+kept, reporting only on state change").
+
+`sealbox.seal_or_reissue` verifies each seal once, at the write, and records the written file's sha256 in
+the PASS object beside it (`<seal>.verdict.json`). This audit runs later, from its own timer, and asks one
+question: does every seal still hold the bytes that were verified?
+
+  · CHEAP WHEN NOTHING MOVED. Each `*.tepna` is hashed by streaming (constant memory). A hash equal to the
+    write-time PASS hash is verified BY IDENTITY: the reader is deterministic over the same bytes and the
+    same keys, so a re-decrypt would only repeat the answer. A 916 MB seal costs one read, not the
+    ~2 GB peak of a full unseal.
+  · FULL READER OTHERWISE. A seal with no write-time hash, or a different one, goes through
+    `unseal.verdict` with the card key its header names and the box key's fingerprint as the pin. The
+    reader names the refusal kind (`manifest`, `oxum`, `revision`, …). A copy in an archive directory is
+    held against the OUTBOX seal of the same name: its hash is the reference, and the outbox revision is
+    the `known_revision`, so a stale copy is refused as `revision`.
+  · REPORTS ONLY ON STATE CHANGE. The state of every seal is kept in `<root>/seal-audit/state.json`. A
+    line goes to `<root>/seal-audit/log.jsonl` and to stdout (the journal) only when a seal appears,
+    vanishes, or changes state or bytes. A quiet night writes the state and the verdict, and prints nothing.
+  · ONE `tepna.verdict/1` per run (`gate: seal-audit`) at `<root>/seal-audit/latest.verdict.json`.
+
+Read-only on everything it audits: it never creates a key (a missing key is NOT_RUN, never a fresh key
+that would break every pinned card), never writes into the outbox (a sync client watches it), and never
+touches `captures/`. OFF while `seal.enabled` is false.
+
+    seal_audit.py --config <config.yaml>      # the nightly run (systemd/tepna-seal-audit.service)
+    seal_audit.py --verdict-sample            # ONE object from a synthetic sealed night, to stdout
+
+Exit 0 whenever the audit reached a verdict, whatever it was: the log is the report, and a FAIL that
+stays FAIL is no new state. Exit 2 for a usage error.
+"""
+
+from __future__ import annotations
+
+import datetime as _dt
+import hashlib
+import json
+import os
+import sys as _sys
+
+import verdict as _verdict
+
+TOOL = "capture-host/seal_audit.py"
+GATE = "seal-audit"
+CRITERION = {"name": "seals_refused", "threshold": 0, "unit": "seals", "direction": "eq"}
+AUDIT_DIR = "seal-audit"
+DECIDED = ("verified", "refused")  # a seal in any other state was not judged: excluded, never a pass
+
+
+def sha256_file(path: str) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def seal_files(directory: str) -> list[str]:
+    """The finished seals in one directory — `*.tepna` only, so a `.rev.part` re-issue in flight and the
+    verdict sidecars are never read as seals. An absent directory holds none."""
+    try:
+        names = os.listdir(directory)
+    except FileNotFoundError:
+        return []
+    return sorted(os.path.join(directory, n) for n in names if n.endswith(".tepna"))
+
+
+def write_time_record(seal_path: str) -> tuple[str | None, int | None]:
+    """(sha256, revision) from the write-time PASS object beside a seal; (None, None) when there is none —
+    an absent record is absent, and the seal then goes through the full reader."""
+    try:
+        with open(seal_path + ".verdict.json", encoding="utf-8") as fh:
+            obj = json.load(fh)
+    except (OSError, ValueError):
+        return None, None
+    res = obj.get("result") if isinstance(obj, dict) and obj.get("status") == "PASS" else None
+    if not isinstance(res, dict):
+        return None, None
+    sha, rev = res.get("sha256"), res.get("revision")
+    return (sha if isinstance(sha, str) else None), (rev if isinstance(rev, int) else None)
+
+
+def load_keys(key_dir: str) -> tuple[str, dict]:
+    """(pinned fingerprint, card store), READ ONLY. Raises FileNotFoundError / ValueError when either file
+    is absent or malformed — the audit never calls the `load_or_create_*` pair, which would mint a key."""
+    import sealbox
+    import sealfmt
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+
+    import seal
+
+    with open(os.path.join(key_dir, sealbox.SIGNING_NAME), "rb") as fh:
+        key = serialization.load_pem_private_key(fh.read(), password=None)
+    if not isinstance(key, ec.EllipticCurvePrivateKey):
+        raise ValueError("the signing key is not an EC key")
+    with open(os.path.join(key_dir, sealbox.CARD_STORE_NAME), encoding="utf-8") as fh:
+        store = json.load(fh)
+    if not isinstance(store, dict) or not isinstance(store.get("keys"), dict):
+        raise ValueError("the card store carries no keys")
+    return sealfmt.fingerprint(seal.public_raw(key)), store
+
+
+def audit_one(path: str, *, ref_sha: str | None, known_revision: int | None, store: dict, pin: str) -> dict:
+    """One seal's state: `verified` (by `hash` or by `unseal`) · `refused` with the reader's kind ·
+    `unverifiable` (its keyId is not in the store) · `unreadable` · `unknown` (the reader crashed)."""
+    import sealbox
+    import unseal
+
+    try:
+        sha = sha256_file(path)
+    except OSError as e:
+        return {"state": "unreadable", "kind": None, "sha256": None, "how": None, "reason": str(e)}
+    entry = {"sha256": sha, "kind": None, "reason": None}
+    if ref_sha is not None and sha == ref_sha:
+        return {**entry, "state": "verified", "how": "hash"}
+    try:
+        key_id = unseal.read_header(path).get("keyId")
+    except unseal.SealRefused as e:
+        return {**entry, "state": "refused", "how": "unseal", "kind": e.kind, "reason": e.detail}
+    except OSError as e:  # gone between the hash and the header (a sync client moving it)
+        return {**entry, "state": "unreadable", "how": None, "reason": str(e)}
+    card_key = sealbox.card_key_for(store, key_id) if isinstance(key_id, int) else None
+    if card_key is None:
+        return {**entry, "state": "unverifiable", "how": None, "reason": f"keyId {key_id!r} is not in the card store"}
+    v = unseal.verdict(path, card_key=card_key, pinned_fingerprint=pin, known_revision=known_revision)
+    if v["status"] == "PASS":
+        return {**entry, "state": "verified", "how": "unseal"}
+    if v["status"] == "FAIL":
+        kind = (v.get("reason") or "").split(":", 1)[0]
+        return {**entry, "state": "refused", "how": "unseal", "kind": kind, "reason": v.get("reason")}
+    return {
+        **entry,
+        "state": "unreadable" if v["status"] == "NOT_RUN" else "unknown",
+        "how": None,
+        "reason": v.get("reason"),
+    }
+
+
+def audit(outbox: str, archive_dirs: list[str], *, key_dir: str) -> tuple[dict, str | None]:
+    """({path: entry}, None) — or ({}, reason) when the keys cannot be read and nothing was examined.
+    Outbox seals are held against their own write-time record; an archive copy against the outbox seal
+    of the same file name (its write-time hash, and its revision as the newest one already seen)."""
+    try:
+        pin, store = load_keys(key_dir)
+    except (OSError, ValueError) as e:
+        return {}, f"the box keys under {key_dir} cannot be read ({e}) — nothing was audited"
+    states: dict[str, dict] = {}
+    refs: dict[str, tuple[str | None, int | None]] = {}
+    for p in seal_files(outbox):
+        refs[os.path.basename(p)] = write_time_record(p)
+        sha, rev = refs[os.path.basename(p)]
+        states[p] = audit_one(p, ref_sha=sha, known_revision=rev, store=store, pin=pin)
+    for d in archive_dirs:
+        for p in seal_files(d):
+            if p in states:
+                continue  # an archive dir configured as the outbox itself is not audited twice
+            sha, rev = refs.get(os.path.basename(p), (None, None))
+            states[p] = audit_one(p, ref_sha=sha, known_revision=rev, store=store, pin=pin)
+    return states, None
+
+
+def changes(prev: dict[str, dict], cur: dict[str, dict]) -> list[dict]:
+    """What moved since the last run: a seal that appeared, vanished, or changed state, kind or bytes.
+    `how` is not a change — a verify by hash and a verify by reader are the same state."""
+    out: list[dict] = []
+    for p in sorted(set(cur) - set(prev)):
+        out.append({"seal": p, "event": "new", "state": cur[p]["state"], "kind": cur[p].get("kind")})
+    for p in sorted(set(prev) - set(cur)):
+        out.append({"seal": p, "event": "gone", "was": prev[p].get("state")})
+    for p in sorted(set(prev) & set(cur)):
+        a, b = prev[p], cur[p]
+        if (a.get("state"), a.get("kind"), a.get("sha256")) != (b["state"], b.get("kind"), b.get("sha256")):
+            out.append(
+                {
+                    "seal": p,
+                    "event": "changed",
+                    "was": a.get("state"),
+                    "state": b["state"],
+                    "kind": b.get("kind"),
+                    "bytes_changed": a.get("sha256") != b.get("sha256"),
+                }
+            )
+    return out
+
+
+def verdict_of(states: dict, reason: str | None, *, evidence: list[str], commit: str | None = None) -> dict:
+    """PASS: every seal judged, none refused · FAIL: a seal refused · UNKNOWN: none refused but some not
+    judged (named) · NOT_APPLICABLE: no seal exists yet · NOT_RUN: the keys could not be read."""
+
+    def _make(status: str, pop: dict, result: dict | None, why: str | None) -> dict:
+        return _verdict.make(
+            gate=GATE,
+            status=status,
+            population=pop,
+            criterion=CRITERION,
+            result=result,
+            evidence=evidence,
+            reason=why,
+            tool=TOOL,
+            commit=commit,
+        )
+
+    if reason is not None:
+        pop = {"checked": 0, "eligible": 0, "excluded": 0}
+        return _make("NOT_RUN", pop, None, reason)
+    decided = [p for p, e in states.items() if e["state"] in DECIDED]
+    refused = sorted(p for p, e in states.items() if e["state"] == "refused")
+    undecided = sorted(p for p, e in states.items() if e["state"] not in DECIDED)
+    pop = {"checked": len(decided), "eligible": len(states), "excluded": len(undecided)}
+    if not states:
+        return _make("NOT_APPLICABLE", pop, None, "no sealed night exists yet")
+    result = {
+        "seals": len(states),
+        "verified_by_hash": sum(1 for e in states.values() if e["state"] == "verified" and e["how"] == "hash"),
+        "verified_by_reader": sum(1 for e in states.values() if e["state"] == "verified" and e["how"] == "unseal"),
+        "refused": {os.path.basename(p): states[p]["kind"] for p in refused},
+        "not_judged": {os.path.basename(p): states[p]["state"] for p in undecided},
+    }
+    if refused:
+        names = ", ".join(f"{os.path.basename(p)} ({states[p]['kind']})" for p in refused)
+        return _make("FAIL", pop, result, f"refused: {names}")
+    if undecided:
+        names = ", ".join(f"{os.path.basename(p)} ({states[p]['state']})" for p in undecided)
+        return _make("UNKNOWN", pop, result, f"not judged: {names}")
+    return _make("PASS", pop, result, None)
+
+
+def _write_json_atomic(path: str, obj) -> None:
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(obj, fh, indent=1, sort_keys=True)
+    os.replace(tmp, path)
+
+
+def run(cfg: dict, *, now: _dt.datetime | None = None, commit: str | None = None) -> tuple[dict | None, list[dict]]:
+    """The nightly run: (verdict, changes). (None, []) while sealing is OFF — nothing is examined or written."""
+    scfg = cfg.get("seal") or {}
+    if not scfg.get("enabled"):
+        return None, []
+    root = cfg.get("root") or "/srv/tepna"
+    outbox = scfg.get("outbox") or os.path.join(root, "outbox")
+    key_dir = scfg.get("key_dir") or os.path.join(root, "keys")
+    archive_dirs = [d for d in (scfg.get("audit_dirs") or []) if isinstance(d, str) and d]
+    out_dir = os.path.join(root, AUDIT_DIR)
+    os.makedirs(out_dir, exist_ok=True)
+    state_path = os.path.join(out_dir, "state.json")
+    try:
+        with open(state_path, encoding="utf-8") as fh:
+            prev = (json.load(fh) or {}).get("seals") or {}
+    except (OSError, ValueError):
+        prev = {}  # a first run, or a state file nobody can read: every seal reads as new, which is the truth
+    states, reason = audit(outbox, archive_dirs, key_dir=key_dir)
+    at = (now or _dt.datetime.now(_dt.timezone.utc)).isoformat(timespec="seconds")
+    obj = verdict_of(states, reason, evidence=[TOOL, "capture-host/unseal.py", outbox, *archive_dirs], commit=commit)
+    moved = [] if reason is not None else changes(prev, states)
+    if reason is None:
+        _write_json_atomic(state_path, {"at": at, "seals": states})
+    if moved:
+        with open(os.path.join(out_dir, "log.jsonl"), "a", encoding="utf-8") as fh:
+            fh.write(json.dumps({"at": at, "status": obj["status"], "changes": moved}, sort_keys=True) + "\n")
+    _verdict.write(os.path.join(out_dir, "latest.verdict.json"), obj)
+    return obj, moved
+
+
+def verdict_sample() -> dict:
+    """The `seal-audit` object over a synthetic night sealed under a fresh key in a scratch directory: one
+    seal, verified by its write-time hash. NOT_RUN naming the library where `cryptography` is absent (the
+    JS lane's system python) — a canned PASS would be a claim about an audit nobody ran."""
+    import tempfile
+
+    try:
+        import sealbox
+    except ImportError as exc:
+        return _verdict.make(
+            gate=GATE,
+            status="NOT_RUN",
+            population={"checked": 0, "eligible": 0, "excluded": 0},
+            criterion=CRITERION,
+            result=None,
+            evidence=[TOOL],
+            reason=f"sealbox is not importable here ({exc}) — the sample audit did not run",
+            tool=TOOL,
+        )
+    with tempfile.TemporaryDirectory() as d:
+        night = os.path.join(d, "captures", "2026-01-01")
+        os.makedirs(night)
+        with open(os.path.join(night, "Sample_X_20260101_ECG.txt"), "w", encoding="utf-8") as fh:
+            fh.write("a;b\n1;2\n")
+        key_dir, outbox = os.path.join(d, "keys"), os.path.join(d, "outbox")
+        key, _ = sealbox.load_or_create_signing_key(key_dir)
+        store, _ = sealbox.load_or_create_card_store(key_dir)
+        sealed = sealbox.seal_or_reissue(
+            night,
+            outbox=outbox,
+            box_id="sample",
+            night="2026-01-01",
+            store=store,
+            signing_key=key,
+            cfg={"seal": {"research_consent": None}},
+            version=None,
+            commit=None,
+        )
+        if sealed["status"] != "PASS":  # no seal to audit — say why, never "no sealed night exists yet"
+            return _verdict.make(
+                gate=GATE,
+                status="NOT_RUN",
+                population={"checked": 0, "eligible": 0, "excluded": 0},
+                criterion=CRITERION,
+                result=None,
+                evidence=[TOOL, "capture-host/sealbox.py"],
+                reason=f"the sample seal did not get written ({sealed['status']}: {sealed['reason']})",
+                tool=TOOL,
+            )
+        states, reason = audit(outbox, [], key_dir=key_dir)
+        return verdict_of(states, reason, evidence=[TOOL, "capture-host/unseal.py"])
+
+
+def main(argv: list[str]) -> int:
+    if argv == ["--verdict-sample"]:
+        print(json.dumps(verdict_sample(), indent=1))
+        return 0
+    if len(argv) == 2 and argv[0] == "--config":
+        import yaml
+
+        with open(argv[1], encoding="utf-8") as fh:
+            cfg = yaml.safe_load(fh) or {}
+        obj, moved = run(cfg, commit=_verdict.commit_sha(os.path.dirname(os.path.abspath(__file__))))
+        if obj is None:
+            print("seal-audit: OFF — seal.enabled is false; nothing audited")
+            return 0
+        for c in moved:  # stdout is the journal: one line per change, and nothing on a quiet night
+            print("seal-audit: " + json.dumps(c, sort_keys=True))
+        if moved:
+            print(f"seal-audit: {obj['status']} — {obj['reason'] or 'every seal verified'}")
+        return 0
+    print("usage: seal_audit.py --config <config.yaml> | --verdict-sample", file=_sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(_sys.argv[1:]))

@@ -319,7 +319,8 @@ def seal_or_reissue(
     now: _dt.datetime | None = None,
 ) -> dict:
     """Seal a settled night, or re-issue it when the directory moved since the last seal. Returns the
-    `tepna.verdict/1` object (also written beside the seal as `<seal>.verdict.json`):
+    `tepna.verdict/1` object, also written beside the seal as `<seal>.verdict.json` — except
+    NOT_APPLICABLE, which leaves the write-time record (and its sha256) in place for seal_audit.py:
 
       PASS            written (revision N) and verified end to end with the reader
       NOT_APPLICABLE  the existing seal still matches the directory — nothing to do (the common case)
@@ -336,7 +337,7 @@ def seal_or_reissue(
     header = existing_header(final)
     fp = F.fingerprint(_seal.public_raw(signing_key))
 
-    def _emit(status, result, reason, checked=1):
+    def _emit(status, result, reason, checked=1, persist=True):
         obj = _verdict.make(
             gate=GATE,
             status=status,
@@ -348,6 +349,8 @@ def seal_or_reissue(
             tool=TOOL,
             commit=commit,
         )
+        if not persist:
+            return obj
         try:
             _verdict.write(vpath, obj)
         except OSError:
@@ -381,10 +384,15 @@ def seal_or_reissue(
         and seen_bytes is not None
         and (int(seen_files), int(seen_bytes)) == (n_files, n_bytes)
     ):
+        # NOT PERSISTED. The file beside the seal is the record of the write that produced it: the PASS
+        # object, with the verified seal's sha256 that the nightly audit (seal_audit.py) checks the bytes
+        # against. The poller asks this question of every settled night every tick, so writing the answer
+        # replaced that record within one poll interval.
         return _emit(
             "NOT_APPLICABLE",
             None,
             f"seal revision {header.get('revision')} still matches the directory ({n_files} files, {n_bytes} bytes)",
+            persist=False,
         )
     revision = 1 if header is None else int(header["revision"]) + 1
     if header is None:

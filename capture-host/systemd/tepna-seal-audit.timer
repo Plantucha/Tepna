@@ -1,0 +1,16 @@
+# tepna-capture — the nightly seal audit's timer (SYSTEM scope; see the .service header)
+# Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0
+#
+# 14:30 local: after the 13:00 SD harvest, the 13:30 archive and the 14:00 stitch, when nothing is worn
+# and a re-issued seal from the morning back-check has landed. Persistent=true runs a firing the box
+# slept through at the next boot.
+[Unit]
+Description=Tepna — nightly seal audit timer (daytime)
+
+[Timer]
+OnCalendar=*-*-* 14:30:00
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

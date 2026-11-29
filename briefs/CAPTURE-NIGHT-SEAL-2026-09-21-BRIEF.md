@@ -268,6 +268,21 @@ for §8 releases.
 - [ ] Nightly `verify-seals` log exists and reports only on state change (§6).
       **`capture-host/unseal.py` says phase B installs this nightly run, and the tree holds no unit or
       timer for it (checked 2026-11-23, Heron).**
+      **CODE LANDED 2026-11-29 (Crane, `claude/sealaudit-crn`); the box log is still owed.**
+      `capture-host/seal_audit.py` and `systemd/tepna-seal-audit.{service,timer}` (14:30 daily, installed
+      by `deploy/install-services.sh` step 1f). The audit runs on the box, in Python, not as
+      `tools/verify-seals.mjs`: the keys and the outbox live on the box, and the Node verifier takes the
+      card key on its command line, where the journal can record it. It re-verifies every `*.tepna` in
+      `outbox/` and in `seal.audit_dirs`. A seal whose streamed sha256 equals the write-time PASS
+      record is verified by identity (one read, flat memory). Any other seal goes through `unseal.verdict`.
+      An archive copy is held against the outbox seal of the same name, so a stale copy reds `revision`.
+      `<root>/seal-audit/log.jsonl` gets a line only when a seal appears, goes, or changes state or bytes.
+      One `tepna.verdict/1` (`gate: seal-audit`) per run. It never creates a key (missing keys give
+      NOT_RUN). It is OFF while `seal.enabled` is false. Same PR: `seal_or_reissue` no longer writes
+      its NOT_APPLICABLE answer over `<seal>.verdict.json`. Before this, the poller asked that question
+      of every settled night at every 600 s tick, so the PASS record and its sha256 were gone within one
+      tick. **Open until** the owner deploys and sets `seal.enabled`. That is the same switch as the
+      phase B box above (vigil read-only 2026-11-29: there is no `/srv/tepna/outbox`, so sealing is off).
 - [ ] Residue rows, if any, in `briefs/RESIDUE.md`; header flipped to DONE with the measured numbers.
 
 ## 13 · Phase B — the three box-side decisions (Wren, 2026-09-21, written BEFORE building)
