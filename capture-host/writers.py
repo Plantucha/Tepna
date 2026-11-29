@@ -3358,7 +3358,7 @@ class LinkLogWriter:
             self._fh.write(f"# adapter={adapter or 'default'} hci={hci or 'unknown'}\n")
         self._fh.write(
             "Phone timestamp;device;connected;rssi_dbm;battery_pct;"
-            "frames_dropped;frames_duplicated;link_epoch;address\n"
+            "frames_dropped;frames_duplicated;link_epoch;address;battery_mv\n"
         )
         self.rows = 0
         self._flush_interval = flush_interval
@@ -3376,6 +3376,7 @@ class LinkLogWriter:
         duplicated=None,
         link_epoch=None,
         address=None,
+        battery_mv=None,
     ) -> None:
         def _f(v):
             return "" if v is None else str(v)  # blank, never a fabricated 0
@@ -3389,11 +3390,19 @@ class LinkLogWriter:
         # TWO keys (3 samples under the old name, 1123 under the new), so any per-device aggregate over
         # that night silently splits in half. The MAC cannot be edited and cannot collide, so it is the
         # key an analysis should group on; the name stays for human reading.
+        #
+        # WHY `battery_mv` (2026-11-29). `battery_pct` is a FUEL GAUGE READING, and a gauge is not a
+        # voltage: the Muse read 1 % for 3 h 54 min before its cell was empty (2026-11-22, 3.01 V —
+        # `alerts.battery_voltage_note`). The volts say which of the two a low percent is, and until
+        # now no file held them: `capture.py` passed `cell_mv` to the live status and the night kept
+        # nothing. Appended at the tail like `link_epoch` and `address` before it. Only a device whose
+        # protocol reports a cell voltage fills it; for every other device the cell is BLANK, because
+        # the device reported no voltage and a column that answered 0 would read as a dead cell.
         landed = self._health.put(
             self._fh,
             f"{_phone_ts(when)};{device};{1 if connected else 0};"
             f"{_f(rssi)};{_f(battery)};{_f(dropped)};{_f(duplicated)};{_f(link_epoch)};"
-            f"{_f(address)}\n",
+            f"{_f(address)};{_f(battery_mv)}\n",
         )
         if landed:
             self.rows += 1
