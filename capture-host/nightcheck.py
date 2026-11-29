@@ -220,8 +220,11 @@ def night_window(night: str) -> tuple[dt.datetime, dt.datetime]:
 
 
 def window_hours(t0: dt.datetime, t1: dt.datetime) -> int:
-    """Whole clock hours in the window — the denominator check 9 judges per hour."""
-    return int((t1 - t0).total_seconds() // 3600)
+    """Whole clock hours in the window — the denominator check 9 judges per hour.
+
+    Floor division of one timedelta by another, never `int(seconds // 3600)`: the integer division is
+    the whole statement, so no float rounding sits between the span and the count."""
+    return (t1 - t0) // dt.timedelta(hours=1)
 
 
 # ═══ Readers (the only functions that touch the box) ════════════════════════════════════════════════
@@ -241,10 +244,13 @@ def parse_journal(text: str) -> list[Row]:
 def read_journal(
     t0: dt.datetime,
     t1: dt.datetime,
-    units: Sequence[str] = (),
+    units: Sequence[str],
     runner: Callable[..., Any] = subprocess.run,
 ) -> list[Row]:
-    """The journal for the window, for the named units or for the whole system when none are named."""
+    """The journal for the window, for the named units or for the whole system when none are named.
+
+    `units` carries no default: a caller that drops it reads the WHOLE journal where it meant one
+    unit, and the two reads in `collect` differ by that argument alone."""
     argv = [
         "journalctl",
         "--no-pager",
@@ -854,6 +860,9 @@ def sample_inputs() -> Inputs:
         return dt.datetime.combine(day, dt.time(hour, minute, second))
 
     capture: list[Row] = [
+        # The window's own first hour, and the one row with a seconds field: 18:00 is the edge `at`
+        # rolls the date on, and a journal stamp is precise to the second.
+        (at(18, 20, 30), f"AA:BB:CC:DD:EE:02 {MARK_H10_TIMEOUT}"),
         (at(22, 10), "device AA:BB:CC:DD:EE:02 connected"),
         (at(22, 12), f"{MARK_PULL_OPEN} from AA:BB:CC:DD:EE:01"),
         (at(22, 14), f"AA:BB:CC:DD:EE:01 {MARK_IDLE_OFF} expired"),

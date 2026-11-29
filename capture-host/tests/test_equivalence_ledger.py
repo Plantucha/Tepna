@@ -261,6 +261,12 @@ RATCHET = {
     "night_report.py": 8,
     "nightarchive.py": 1,
     "nightqc.py": 51,
+    # nightcheck.py ENTERS at 4 on 2026-11-29 (NIGHTCHECK-2026-11-01 §5 item 1, the box check moving
+    # into capture-host/). All four are falsy initialisers or resets read only through a truthiness test
+    # or an equality against a string already proved non-empty. The ten encoding survivors the same diff
+    # reported are NOT here: they are killed by one subprocess test that runs the module under
+    # `-X warn_default_encoding -W error::EncodingWarning -X utf8=0` with `LC_ALL=C`.
+    "nightcheck.py": 4,
     "nights_index.py": 6,
     "oxy_inventory.py": 4,
     "oxy_transfer.py": 1,

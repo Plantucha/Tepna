@@ -3382,6 +3382,40 @@
       "why": "Every session reaching this loop is a POINT (`start == end`), so `_s[0]` and `_s[1]` are one number. Three code facts prove it. (1) `merge_sessions` emits DISJOINT sessions, so an excluded session cannot overlap a judged one. (2) This loop's members are the excluded sessions in neither `before` (`s[1] <= _judged_start`) nor `after` (`s[0] >= _cur_end`), so each lies strictly inside the judged envelope and, by (1), inside a gap between two consecutive judged sessions. (3) A join reads `_overlaps_band`, which is `_overlap(...) > 0` (nightqc.py:347). The two judged sessions bounding that gap each overlap the band, and the band is ONE interval, so it contains the whole gap -- a member of positive length would have positive band overlap and would have JOINED. Only a zero-length point survives the filter, which is the rule `_overlaps_band`'s own docstring states from the other side. The entry rests on that `> 0`: change it and a positive-length member becomes reachable, and this entry is REFUTED rather than merely stale, which the gate detects by design."
     }
   ],
+  "nightcheck.py": [
+    {
+      "brief": "NIGHTCHECK-2026-11-01 (the box check moves into capture-host/)",
+      "class": "no-distinguishing-input",
+      "function": "read_sidecar",
+      "key": "- prev: str | None = None | + prev: str | None = \"\"",
+      "probe": "`prev` is written only by `prev = sensor` and read only by `sensor == prev`, two lines below a `if not sensor or not anchor or sensor == prev: continue` guard whose first clause already rejects an empty `sensor`. `grep -nE '\\bprev\\b' nightcheck.py` returns three lines — the initialiser, that comparison and the write — and no `is None` / `== None` test. Hand-planted the mutant with the source restored byte-for-byte afterwards, and ran `tests/test_nightcheck.py` (122 tests, the only module that covers these lines, 100 % statement and branch) under LANG=C.UTF-8 and LANG=C: green under both. Probed 2026-11-29.",
+      "why": "The initialiser is the no-frame-seen-yet marker, and the only read is an equality test against a `sensor` string the same condition has already proved non-empty. A non-empty string equals neither `None` nor `\"\"`, so the first sidecar row counts as a frame change under both and every later row compares against a real stamp. The marker's falsiness is never read, and its value is unobservable."
+    },
+    {
+      "brief": "NIGHTCHECK-2026-11-01 (the box check moves into capture-host/)",
+      "class": "no-distinguishing-input",
+      "function": "pull_spans",
+      "key": "- opened = None | + opened = \"\"",
+      "probe": "This is the RESET after a closed span, not the initialiser (`spans, opened = [], None` is a separate site). `grep -nE '\\bopened\\b' nightcheck.py` returns five lines: the initialiser, `opened = t`, the `elif opened and ...` close test, `spans.append((opened, t))` behind that test, and this reset. No identity test exists. Hand-planted the mutant with the source restored byte-for-byte afterwards, and ran `tests/test_nightcheck.py` (122 tests, the only module that covers these lines, 100 % statement and branch) under LANG=C.UTF-8 and LANG=C: green under both. Probed 2026-11-29.",
+      "why": "The reset says this pull is closed, and the one read of it is the truthiness test `elif opened and any(mark in m ...)`. `\"\"` and `None` are both falsy, so a second close line with no open between them is skipped either way, and no span can carry the reset value because the append sits behind the same test."
+    },
+    {
+      "brief": "NIGHTCHECK-2026-11-01 (the box check moves into capture-host/)",
+      "class": "no-distinguishing-input",
+      "function": "check_update_restart",
+      "key": "- links: str | None = None | + links: str | None = \"\"",
+      "probe": "`links` is read in exactly two places: `charger = bool(links and \"charger\" in links)` and `why_line = links or (... if idle else \"no links line\")`. Both are truthiness tests, and `grep -nE '\\blinks\\b' nightcheck.py` shows no `is None` / `== None` test of the local. Hand-planted the mutant with the source restored byte-for-byte afterwards, and ran `tests/test_nightcheck.py` (122 tests, the only module that covers these lines, 100 % statement and branch) under LANG=C.UTF-8 and LANG=C: green under both. Probed 2026-11-29.",
+      "why": "The initialiser says no BLE-links line was seen before this restart. `\"\"` and `None` are both falsy, so `charger` is False under both, and `why_line` falls through to the idle text or to `no links line` under both — an empty string cannot reach the report, because reaching it requires being truthy."
+    },
+    {
+      "brief": "NIGHTCHECK-2026-11-01 (the box check moves into capture-host/)",
+      "class": "no-distinguishing-input",
+      "function": "check_update_restart",
+      "key": "- idle = False | + idle = None",
+      "probe": "`idle` in this function is assigned only `True` (on a `box is idle` line) and the falsy initialiser, and read only by `worn += int(in_worn_hours and not charger and not idle)` and the `if idle` inside `why_line`. The `idle` in `check_idle_off_mid_pull` is a different local (a list), which is why this entry names its function. Hand-planted the mutant with the source restored byte-for-byte afterwards, and ran `tests/test_nightcheck.py` (122 tests, the only module that covers these lines, 100 % statement and branch) under LANG=C.UTF-8 and LANG=C: green under both. Probed 2026-11-29.",
+      "why": "Both reads are truthiness tests and the only truthy write is the literal `True`, so `None` and `False` take the same branch for every journal. The flag is a two-state marker whose falsy state has no second observable form."
+    }
+  ],
   "nights_index.py": [
     {
       "brief": "E10′ / NIGHT-0928-ERRORS-2026-09-29",
