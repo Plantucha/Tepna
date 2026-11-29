@@ -112,11 +112,15 @@ while [ "$pass" -lt "$MAX_PASSES" ]; do
     if [ "$rc" -eq 5 ]; then no_server=1; break 2; fi
     # The deadline cut this file. The pass is not finished, so it must not read as a fixed point either.
     if cut_by_deadline "$rc"; then time_up=1; break 2; fi
-    # A canary refusal (exit 2), an unexamined canary (exit 6) or a lock refusal (exit 3) is a
-    # per-file verdict, not a driver error.
-    [ "$rc" -ne 0 ] && [ "$rc" -ne 2 ] && [ "$rc" -ne 3 ] && [ "$rc" -ne 6 ] && echo "!! $f exited $rc — journal retains everything answered so far"
-    # Exit 6 holds the draft for the same reason exit 2 does. The canary proved nothing, so the
-    # journal this file would draft from is unproven — a different cause, the same consequence.
+    # A canary refusal (exit 2), a lock refusal (exit 3), an unexamined file (exit 6) or a file with
+    # nothing left to probe (exit 7) is a per-file verdict, not a driver error.
+    [ "$rc" -ne 0 ] && [ "$rc" -ne 2 ] && [ "$rc" -ne 3 ] && [ "$rc" -ne 6 ] && [ "$rc" -ne 7 ] && echo "!! $f exited $rc — journal retains everything answered so far"
+    # Exit 6 holds the draft for the same reason exit 2 does: the journal this file would draft from
+    # is unproven or absent — a different cause, the same consequence. Since 2026-11-29 the probe also
+    # leaves with 6 when its crawl, source or journal is absent, which it read as 0 before.
+    # Exit 7 does NOT hold the draft. The probe READ this file's crawl and journal and found no
+    # survivor it can call, which the header above calls honest residue, and an earlier pass may hold
+    # kills that still deserve a draft. Exit 64 is an operator error, so it stays loud above.
     if [ "$rc" -eq 2 ] || [ "$rc" -eq 6 ]; then CANARY_REFUSED["$f"]=1; else unset 'CANARY_REFUSED[$f]'; fi
     if [ "$rc" -eq 6 ]; then CANARY_UNEXAMINED["$f"]=1; else unset 'CANARY_UNEXAMINED[$f]'; fi
     # Progress accounting from the summary line the tool always prints:
@@ -174,8 +178,9 @@ for f in "${FILES[@]}"; do
   # One half of the tool refusing loudly while the other half proceeds silently is the whole failure.
   if [ -n "${CANARY_REFUSED[$f]:-}" ]; then
     if [ -n "${CANARY_UNEXAMINED[$f]:-}" ]; then
-      echo "⛔ SKIPPED — the probe's canary examined nothing for this file, so it proved nothing."
-      echo "   Drafting would pin outputs no canary ever checked. Re-crawl it to give it a case."
+      echo "⛔ SKIPPED — the probe examined nothing for this file (exit 6), so it proved nothing."
+      echo "   Its crawl, source or journal was absent, or its canary found no case to run."
+      echo "   Drafting would pin outputs nothing ever checked. The probe's own lines above say which."
     else
       echo "⛔ SKIPPED — the probe's canary refused this file (source moved since the crawl)."
       echo "   Drafting would pin recorded outputs of code that no longer exists. Re-crawl it first."
@@ -203,8 +208,9 @@ echo "drafts: $(ls "$W"/.git/tepna-mutation/*.drafts.js 2>/dev/null | wc -l) fil
 # A step that refused every file must not exit 0. This is the only thing standing between a broken
 # drafting phase and a caller that reports the whole night green.
 if [ "$draft_skipped" -gt 0 ]; then
-  echo "!! $draft_skipped file(s) SKIPPED for a canary refusal — their crawls are stale against the"
-  echo "   current source. Re-crawl them; until then this run drafted for only part of the fleet."
+  echo "!! $draft_skipped file(s) SKIPPED — the probe proved nothing for them, so a draft would rest"
+  echo "   on data nothing checked. Their crawl is stale or absent. Re-crawl them; until then this"
+  echo "   run drafted for only part of the fleet."
 fi
 if [ "$draft_fail" -gt 0 ]; then
   echo "!! DRAFTING FAILED for $draft_fail of ${#FILES[@]} file(s) — this run is RED"

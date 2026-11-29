@@ -42,9 +42,10 @@
  *     exit 4 = a GPU job held the card for the whole wait; the pass is not finished
  *   node tools/mutation-ai-probe.mjs --selftest
  */
-import { existsSync, readFileSync, writeFileSync, mkdirSync, openSync, writeSync, readdirSync, statSync, unlinkSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, mkdirSync, mkdtempSync, openSync, writeSync, readdirSync, rmSync, statSync, unlinkSync } from 'node:fs';
 import { basename, join, dirname } from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { execFileSync, spawnSync } from 'node:child_process';
 import vm from 'node:vm';
 import { loadRealm, isRealmArtefact } from './mutation-crawl.mjs';
 import { isCliEntry } from './argv-guard.mjs';
@@ -59,6 +60,18 @@ import { boundedFetch } from './net-bound.mjs';
    4 (GPU busy) and 5 (no model server) belong to `gpu-gate.mjs`; 3 is the lock refusal. */
 export const EXIT_UNEXAMINED = 6;
 
+/* An OPERATOR error is not an unexamined file, and neither is an examined file with nothing left to
+   probe. Three facts, three codes, because `tools/ai-probe-overnight.sh` acts differently on each.
+   64 is the sysexits EX_USAGE number: the caller named no file, so nothing about any file was
+   measured and no per-file state may move. 7 says the probe READ this file's crawl and journal and
+   found no survivor it can call — the driver's own header calls that honest residue, so the draft
+   stage still runs over it, which exit 6 would hold.
+   Measured 2026-11-28, row `2026-11-28-ai-probe-data-absence-refusals-exit-0`: all five refusals in
+   `main()` left with 0, so the driver read a file the probe never opened as a file that probed
+   cleanly, and the drafter then consumed whatever stale journal that file still held. */
+export const EXIT_USAGE = 64;
+export const EXIT_NOTHING_TO_PROBE = 7;
+
 const argv = process.argv.slice(2);
 const has = (f) => argv.includes(f);
 const opt = (f, d) => {
@@ -66,6 +79,15 @@ const opt = (f, d) => {
   return i >= 0 && argv[i + 1] ? argv[i + 1] : d;
 };
 const log = (s) => process.stderr.write(s + '\n');
+/* A refusal says WHY in prose AND carries it in the exit code. The prose half alone is the defect the
+   row above reports: `log` returns a boolean, so `main()` resolved and node left with 0.
+   `process.exitCode` rather than `process.exit`: the refusal is a plain return, so a caller keeps its
+   own control flow, and the code it leaves with is what the selftest reads from a real child. */
+const refuse = (code, msg) => {
+  log(msg);
+  process.exitCode = code;
+  return code;
+};
 const ROOT = (() => {
   try {
     return execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
@@ -930,18 +952,50 @@ function selftest() {
     true
   );
 
+  console.log('\nrefusal EXIT CODES — a refusal that leaves with 0 reads as a clean examination');
+  /* SPAWNED, never simulated. The defect these pin is that `main()` RESOLVES after it refuses, so the
+     only witness is the real process's own code. Each child runs in an empty scratch directory
+     outside every git checkout, so ROOT is that directory and each default path under it is absent.
+     The children cost about 30 ms each, measured 2026-11-29 on rig-x870. */
+  const SELF = process.argv[1];
+  const probeExit = (args, cwd) => spawnSync(process.execPath, [SELF, ...args], { cwd, encoding: 'utf8' }).status;
+  const T = mkdtempSync(join(tmpdir(), 'ai-probe-exit-'));
+  try {
+    ck('no --file is an OPERATOR error, never an unexamined file', probeExit([], T), EXIT_USAGE);
+    ck('--status with no journal directory examined nothing', probeExit(['--status'], T), EXIT_UNEXAMINED);
+    ck('an absent crawl result refuses as UNEXAMINED', probeExit(['--file', 'zzz-dsp.js'], T), EXIT_UNEXAMINED);
+    mkdirSync(join(T, '.mutation-crawl'), { recursive: true });
+    writeFileSync(join(T, '.mutation-crawl', 'zzz-dsp.js.crawl.json'), '{"findings":[]}');
+    ck('--status over a directory carrying no probe journal examined nothing either', probeExit(['--status'], T), EXIT_UNEXAMINED);
+    ck('a crawl that names an absent source refuses as UNEXAMINED', probeExit(['--file', 'zzz-dsp.js'], T), EXIT_UNEXAMINED);
+    writeFileSync(join(T, 'zzz-dsp.js'), 'function f(x) {\n  return x;\n}\n');
+    ck('an absent journal refuses as UNEXAMINED — survivors live there', probeExit(['--file', 'zzz-dsp.js'], T), EXIT_UNEXAMINED);
+    mkdirSync(join(T, '.mutate-journal'), { recursive: true });
+    writeFileSync(join(T, '.mutate-journal', 'zzz-dsp.js.jsonl'), JSON.stringify({ v: 'SURVIVED', k: ['2', 'rel', 'return x', 'return !x'].join(String.fromCharCode(0)) }) + '\n');
+    /* The one refusal that is NOT an absence: the journal is READ, it holds a survivor, and no
+       recorded call handle reaches it. The driver keeps drafting over this file, which exit 6 would
+       hold, so this fact needs a code of its own. */
+    ck('a survivor with no call handle is EXAMINED residue, not an absence', probeExit(['--file', 'zzz-dsp.js'], T), EXIT_NOTHING_TO_PROBE);
+    ck('…so the two facts never share one code', EXIT_NOTHING_TO_PROBE === EXIT_UNEXAMINED, false);
+    /* The negative control: every code above is non-zero, and 0 keeps its single meaning of a run
+       that examined this file. A test that only reads the new codes cannot tell them from 0. */
+    ck('no refusal leaves with 0', [EXIT_USAGE, EXIT_UNEXAMINED, EXIT_NOTHING_TO_PROBE].filter((c) => c === 0).length, 0);
+  } finally {
+    rmSync(T, { recursive: true, force: true });
+  }
+
   console.log(fail ? '\nselftest: ' + fail + ' FAILED' : '\nselftest: all ' + ran + ' selftests passed');
   return fail ? 1 : 0;
 }
 
 async function main() {
   const file = opt('--file', '');
-  if (!file) return log('need --file <name>-dsp.js');
+  if (!file) return refuse(EXIT_USAGE, 'need --file <name>-dsp.js');
   const crawlDir = opt('--crawl-dir', join(ROOT, '.mutation-crawl'));
   const cp = join(crawlDir, basename(file) + '.crawl.json');
-  if (!existsSync(cp)) return log('no crawl result at ' + cp + ' — this is a refusal, not an empty result');
+  if (!existsSync(cp)) return refuse(EXIT_UNEXAMINED, 'no crawl result at ' + cp + ' — this is a refusal, not an empty result');
   const srcPath = join(ROOT, file);
-  if (!existsSync(srcPath)) return log('no source at ' + srcPath);
+  if (!existsSync(srcPath)) return refuse(EXIT_UNEXAMINED, 'no source at ' + srcPath);
   const src = readFileSync(srcPath, 'utf8');
   const crawl = JSON.parse(readFileSync(cp, 'utf8'));
 
@@ -951,7 +1005,7 @@ async function main() {
      a file with 379 of them. That empty result reads exactly like success, which is the failure this
      repo keeps paying for; it is why this comment names the source explicitly. */
   const jp = join(opt('--journal-dir', join(ROOT, '.mutate-journal')), basename(file) + '.jsonl');
-  if (!existsSync(jp)) return log('no journal at ' + jp + ' — survivors are recorded there, not in the crawl JSON (refusal, not an empty result)');
+  if (!existsSync(jp)) return refuse(EXIT_UNEXAMINED, 'no journal at ' + jp + ' — survivors are recorded there, not in the crawl JSON (refusal, not an empty result)');
   const fnAt = functionIndex(src);
   const callFor = new Map();
   for (const fi of crawl.findings || []) if (fi.fn && fi.callPath) callFor.set(fi.fn, fi.callPath);
@@ -975,7 +1029,7 @@ async function main() {
   }
   const limit = Number(opt('--limit', '0')) || targets.length;
   const pick = targets.slice(0, limit);
-  if (!pick.length) return log('no undistinguished survivor carries enough context to probe in ' + file);
+  if (!pick.length) return refuse(EXIT_NOTHING_TO_PROBE, 'no undistinguished survivor carries enough context to probe in ' + file);
 
   log('AI PROBE — ' + file);
   log('  ' + targets.length + ' undistinguished survivor(s); probing ' + pick.length + ' with ' + MODEL);
@@ -1365,9 +1419,9 @@ async function main() {
  */
 function cmdStatus() {
   const dir = outDirFor();
-  if (!existsSync(dir)) return log('no probe journals yet at ' + dir);
+  if (!existsSync(dir)) return refuse(EXIT_UNEXAMINED, 'no probe journals yet at ' + dir);
   const files = readdirSync(dir).filter((f) => f.endsWith('.ai-probe.jsonl'));
-  if (!files.length) return log('no probe journals yet in ' + dir);
+  if (!files.length) return refuse(EXIT_UNEXAMINED, 'no probe journals yet in ' + dir);
   let tot = 0,
     kills = 0;
   log('AI PROBE STATUS');
