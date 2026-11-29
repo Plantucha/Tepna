@@ -221,3 +221,150 @@ def test_every_directive_is_one_systemd_accepts():
     noise = ("is not executable", "legacy directory", "teamviewerd")
     bad = [ln for ln in (r.stdout + r.stderr).splitlines() if "tepna-fold" in ln and not any(n in ln for n in noise)]
     assert not bad, "\n".join(bad)
+
+
+# ── arming it: deploy/enable-fold-timer.sh ────────────────────────────────────────────────────────
+#
+# The install landed on vigil on 2026-10-18 and the timer stayed `disabled`, so for six weeks the box
+# held every file the fold needs and folded nothing. This script is the one remaining step, and these
+# tests RUN it: the unit dir, the stamp, /opt/tepna and the captures tree move under tmp, and
+# `systemctl` is stubbed, so what is asserted is what the script writes and calls.
+
+ENABLER = os.path.join(HERE, "deploy", "enable-fold-timer.sh")
+
+
+def _stub(bin_dir, name, body):
+    p = bin_dir / name
+    p.write_text("#!/bin/sh\n" + body)
+    p.chmod(p.stat().st_mode | stat.S_IEXEC)
+
+
+def _box(tmp_path, *, node=True, captures=True, tool=True, wrapper=True, units="match"):
+    """A fake box. `units` is "match" (the installed copies already equal the repo), "differ" or
+    "absent"; the repo's own `systemd/` directory is always the source, so an installed file is
+    compared against the bytes this repo ships."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    calls = tmp_path / "calls.log"
+    _stub(bin_dir, "systemctl", f'echo "systemctl $*" >> "{calls}"\n')
+    if node:
+        _stub(bin_dir, "node", 'echo "v22.22.1"\n')
+
+    root = tmp_path / "opt-tepna"
+    (root / "tools").mkdir(parents=True)
+    if tool:
+        (root / "tools" / "trio-batch.mjs").write_text("// stub\n")
+    (root / "capture-host" / "deploy").mkdir(parents=True)
+    if wrapper:
+        (root / "capture-host" / "deploy" / "tepna-fold.sh").write_text("#!/bin/sh\n")
+    cap = tmp_path / "srv-captures"
+    if captures:
+        cap.mkdir()
+
+    unit_dir = tmp_path / "etc-systemd"
+    unit_dir.mkdir()
+    if units != "absent":
+        for u in ("tepna-fold.service", "tepna-fold.timer"):
+            body = _read(os.path.join(HERE, "systemd", u))
+            unit_dir.joinpath(u).write_text(body if units == "match" else "[Unit]\nDescription=drifted\n")
+
+    env = {
+        **os.environ,
+        "PATH": f"{bin_dir}:{os.environ['PATH']}",
+        "TEPNA_ETC_SYSTEMD": str(unit_dir),
+        "TEPNA_FOLD_SYSTEMD_SRC": os.path.join(HERE, "systemd"),
+        "TEPNA_FOLD_STAMP": str(tmp_path / "timers" / "stamp-tepna-fold.timer"),
+        "TEPNA_FOLD_ROOT": str(root),
+        "TEPNA_FOLD_SRC": str(cap),
+        "TEPNA_FOLD_NODE": "node" if node else str(tmp_path / "absent-node"),
+    }
+    return env, calls, unit_dir, tmp_path / "timers" / "stamp-tepna-fold.timer"
+
+
+def _enable(env, *args):
+    return subprocess.run(["bash", ENABLER, *args], capture_output=True, text=True, env=env)
+
+
+@pytest.mark.skipif(
+    os.geteuid() == 0, reason="as root the script would really arm the box; the refusal is the non-root contract"
+)
+def test_the_enabler_refuses_the_real_box_without_root():
+    env = {k: v for k, v in os.environ.items() if not k.startswith("TEPNA_")}
+    r = _enable(env)
+    assert r.returncode == 1 and "run with sudo" in r.stdout
+
+
+def test_an_unknown_argument_is_refused_before_anything_is_read():
+    r = _enable({k: v for k, v in os.environ.items() if not k.startswith("TEPNA_")}, "--now")
+    assert r.returncode == 2 and "usage:" in r.stdout
+
+
+def test_a_ready_box_arms_the_timer_and_never_the_oneshot_service(tmp_path):
+    """The whole point, and the one mistake that would cost an evening: enabling the SERVICE folds the
+    corpus on the spot, at whatever hour the owner ran the script."""
+    env, calls, _unit_dir, stamp = _box(tmp_path)
+    r = _enable(env)
+    assert r.returncode == 0, r.stdout + r.stderr
+    log = calls.read_text()
+    assert "systemctl enable --now tepna-fold.timer" in log
+    assert "tepna-fold.service" not in log
+    assert "already matches the repo" in r.stdout
+    assert "daemon-reload" not in log, "nothing was installed, so nothing needs a reload"
+    assert stamp.is_file(), "the default pre-dates the stamp so the first fold waits for 10:00"
+
+
+def test_fold_now_writes_no_stamp_so_the_missed_firing_replays(tmp_path):
+    env, calls, _unit_dir, stamp = _box(tmp_path)
+    r = _enable(env, "--fold-now")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert not stamp.exists()
+    assert "systemctl enable --now tepna-fold.timer" in calls.read_text()
+
+
+def test_a_stamp_that_already_exists_is_left_alone(tmp_path):
+    """Re-running the script must not move the last-trigger record: that would skip a real firing."""
+    env, _calls, _unit_dir, stamp = _box(tmp_path)
+    stamp.parent.mkdir(parents=True)
+    stamp.write_text("")
+    os.utime(stamp, (1_700_000_000, 1_700_000_000))
+    r = _enable(env)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert int(stamp.stat().st_mtime) == 1_700_000_000
+    assert "left alone" in r.stdout
+
+
+def test_a_drifted_unit_is_replaced_from_the_repo_and_then_reloaded(tmp_path):
+    env, calls, unit_dir, _stamp = _box(tmp_path, units="differ")
+    r = _enable(env)
+    assert r.returncode == 0, r.stdout + r.stderr
+    for u in ("tepna-fold.service", "tepna-fold.timer"):
+        assert unit_dir.joinpath(u).read_text() == _read(os.path.join(HERE, "systemd", u))
+    assert "systemctl daemon-reload" in calls.read_text()
+
+
+def test_an_absent_unit_dir_is_filled_from_the_repo(tmp_path):
+    env, calls, unit_dir, _stamp = _box(tmp_path, units="absent")
+    r = _enable(env)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert unit_dir.joinpath("tepna-fold.timer").is_file()
+    assert "systemctl daemon-reload" in calls.read_text()
+
+
+@pytest.mark.parametrize(
+    "kw,missing",
+    [
+        ({"node": False}, "a node runtime"),
+        ({"captures": False}, "srv-captures"),
+        ({"tool": False}, "trio-batch.mjs"),
+        ({"wrapper": False}, "tepna-fold.sh"),
+    ],
+)
+def test_an_absent_input_refuses_and_names_it_before_touching_systemd(tmp_path, kw, missing):
+    """An absence is reported, never worked around: a timer armed over a missing runtime fires daily and
+    folds nothing, which is the silent failure the wrapper's exit 4 already guards."""
+    env, calls, _unit_dir, stamp = _box(tmp_path, **kw)
+    r = _enable(env)
+    assert r.returncode == 3, r.stdout + r.stderr
+    assert "ABSENT" in r.stdout and missing in r.stdout
+    assert not calls.exists(), "systemd was never called"
+    assert not stamp.exists()
