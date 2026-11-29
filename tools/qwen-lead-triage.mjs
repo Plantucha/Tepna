@@ -14,7 +14,7 @@
  * them: 312 kept leads and no `triage.jsonl` on 2026-11-23. This tool sends each lead, with the code
  * around its site at origin/main, to the API model and asks the lens question again.
  *
- *   node tools/qwen-lead-triage.mjs pack     [--limit N] [--model M]   # dedupe, re-check at origin/main, group by file
+ *   node tools/qwen-lead-triage.mjs pack     [--limit N] [--model M] [--windows]   # dedupe, re-check at origin/main, group by file
  *   node tools/qwen-lead-triage.mjs submit   --cap-usd N [--model M] [--dry-run]
  *   node tools/qwen-lead-triage.mjs poll
  *   node tools/qwen-lead-triage.mjs collect                  # writes the lens ledgers
@@ -39,10 +39,13 @@
  * recorded cost follow the model. The default is memory-program.mjs's MODEL. Each batch row records
  * its model; a row written before 2026-11-29 carries none and ran on that default.
  *
- * CACHE. The pack is sorted by file, then line. Each request carries the file's code first (the merged
- * windows around every packed lead in that file, identical for each of them) and the lead after it.
+ * CACHE. The pack is sorted by file, then line. Each request carries the file's code block first, the
+ * same bytes for every packed lead in that file, and the lead after it.
  * When a file holds two or more packed leads, a cache breakpoint sits after the code block, so the
  * second and later leads can read it from the cache. `collect` prints the cache read ratio per batch.
+ * The code block is the whole file by default. `--windows` sends only the merged ±CONTEXT_LINES windows.
+ * On 86 bird-judged leads (2026-11-29, Kestrel #10050) Sonnet 5.5 agreed with the bird on 51 with whole
+ * files and on 38 with windows.
  */
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -186,6 +189,7 @@ export function windows(at, total, span = CONTEXT_LINES) {
 
 /* The file's code block, the same bytes for every lead in the file: numbered lines, no marker. */
 export function fileBlock(file, text, at, span = CONTEXT_LINES) {
+  /* span = Infinity gives one window, lines 1..end: the whole file. */
   const lines = text.split('\n');
   const parts = windows(at, lines.length, span).map(([lo, hi]) => {
     const out = [];
@@ -272,6 +276,7 @@ export function cmdPack() {
   const limit = Number(arg('--limit', 0));
   const model = arg('--model', DEFAULT_MODEL);
   priceOf(model);
+  const span = process.argv.includes('--windows') ? CONTEXT_LINES : Number.POSITIVE_INFINITY;
   const located = [];
   for (const lead of limit > 0 ? kept.slice(0, limit) : kept) {
     const cur = src.fileAt(src.mainRef, lead.file);
@@ -290,7 +295,8 @@ export function cmdPack() {
     const code = fileBlock(
       file,
       group[0].cur,
-      group.map((o) => o.lead.line)
+      group.map((o) => o.lead.line),
+      span
     );
     for (const o of group) {
       const text = leadMessage(o.lead, o.lead.line);
@@ -298,7 +304,9 @@ export function cmdPack() {
     }
   }
   writeFileSync(join(stateDir(), 'pack.jsonl'), pack.map((o) => JSON.stringify(o)).join('\n') + (pack.length ? '\n' : ''));
-  console.log(`kept-lead files ${files.length} · leads ${raw.length} · unique and untriaged ${uniq.length} · packed ${pack.length} in ${byFile.size} files`);
+  console.log(
+    `kept-lead files ${files.length} · leads ${raw.length} · unique and untriaged ${uniq.length} · packed ${pack.length} in ${byFile.size} files · ${span === CONTEXT_LINES ? `±${CONTEXT_LINES}-line windows` : 'whole files'}`
+  );
   console.log(`dropped before packing: ${JSON.stringify(dropped)}`);
   console.log(`estimate $${estimateUsd(pack, model).toFixed(2)} at ${model} (batch price)`);
 }
@@ -484,6 +492,8 @@ function selftest() {
   const fb = fileBlock('x.js', text, [2, 6], 0);
   ck('the file block numbers each lead line and carries no marker', [fb.includes('     2  const'), fb.includes('>>')], [true, false]);
   ck('the file block is identical for every lead in the file', fileBlock('x.js', text, [6, 2]) === fileBlock('x.js', text, [2, 6]), true);
+  const whole = fileBlock('x.js', text, [2], Number.POSITIVE_INFINITY);
+  ck('a whole-file block holds every line and no gap', [whole.split('\n').filter((l) => /^ {2} *\d+ {2}/.test(l)).length, whole.includes('   ...')], [text.split('\n').length, false]);
   ck(
     'every lens has a rule and a question for the message',
     Object.values(LENSES).every((l) => l.rule && l.question),
@@ -493,7 +503,7 @@ function selftest() {
   process.exit(fail === 0 ? 0 : 1);
 }
 
-const SPEC = { valued: ['--limit', '--cap-usd', '--model'], boolean: ['--selftest', '--dry-run'], positional: true };
+const SPEC = { valued: ['--limit', '--cap-usd', '--model'], boolean: ['--selftest', '--dry-run', '--windows'], positional: true };
 
 if (isCliEntry(import.meta.url)) {
   const argv = process.argv.slice(2);
@@ -502,7 +512,7 @@ if (isCliEntry(import.meta.url)) {
   const [cmd] = positionalArgs(argv, { valued: SPEC.valued });
   const run = { pack: cmdPack, submit: cmdSubmit, poll: cmdPoll, collect: cmdCollect, report: cmdReport }[cmd];
   if (!run) {
-    console.error('usage: node tools/qwen-lead-triage.mjs pack|submit|poll|collect|report [--limit N] [--model M] [--cap-usd N] [--dry-run] | --selftest');
+    console.error('usage: node tools/qwen-lead-triage.mjs pack|submit|poll|collect|report [--limit N] [--model M] [--windows] [--cap-usd N] [--dry-run] | --selftest');
     process.exit(2);
   }
   Promise.resolve(run()).catch((e) => {
