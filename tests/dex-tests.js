@@ -36201,6 +36201,205 @@
       }
     });
 
+    /* ── THE SWITCH BETWEEN THE TWO MODELS, AND THE DEEP SCORE BESIDE THE STAGE ─────────────────
+       Items 5 and 6 of `briefs/EEGDEX-STAGE-NET-2026-11-28-BRIEF.md`. The port's first unit wired
+       the evaluator and pinned its arithmetic; this one makes the net REACHABLE, and the three
+       things a reader's trust rests on are pinned here.
+
+       THE DEFAULT, because a second research path that arrives switched on is a changed instrument:
+       the `selected` option of the control is the formula, and the series a reader gets by touching
+       nothing is the series this node published before the net landed.
+
+       THE DISPATCH, because the file's own `schema` chooses the engine. A filename is a claim about
+       the writer and a switch is a request; neither may decide which arithmetic reads a set of
+       numbers.
+
+       THE ABSENCE, because the deep score is a PROBABILITY and 0 is a legal value of it. Every leg
+       below that asserts a null asserts that it is not a 0, and the engine that refused names
+       itself rather than borrowing the other engine's reason (brief §8). */
+    group('EEGDex stage net — the switch, the dispatch and the deep score', 'eegdex · stage-net · switch · deep-score · absence', function (T) {
+      var D = env.EEGDSP,
+        U = env.EEGUI;
+      T.ok('env.EEGDSP publishes the dispatcher', !!(D && D.stageSeries && D.netStages), 'eegdex-dsp.js did not load, or it publishes no stageSeries/netStages');
+      T.ok('the shipped net file reached this lane', !!(env.stageNet && env.stageNet.schema === 'tepna.stage-net/1'), 'env.stageNet absent or of another schema');
+      T.ok('the shipped formula file reached this lane', !!(env.stageModel && env.stageModel.schema === 'tepna.stage-formula/1'), 'env.stageModel absent or of another schema');
+      if (!D || !D.stageSeries || !env.stageNet || !env.stageModel) return;
+      var N = env.stageNet,
+        M = env.stageModel;
+
+      /* A WHOLE NIGHT, because the net reads it in both directions and refuses a shorter import.
+         180 epochs clears the 160-epoch floor both models defend. */
+      var night = D.genOvernight({ durSec: 5400, scenario: 'clean', t0Ms: Date.UTC(2026, 0, 1, 23, 0, 0) });
+      T.ok('the simulator gave a whole night to score', !!(night && (night.samples || night.eeg) && night.fs > 0), 'genOvernight returned no samples');
+      var shortNight = D.genOvernight({ durSec: 1800, scenario: 'clean', t0Ms: Date.UTC(2026, 0, 1, 23, 0, 0) });
+
+      /* ── 1 · THE FILE'S OWN SCHEMA CHOOSES THE ENGINE ── */
+      var viaNet = D.stageSeries(night, N);
+      T.ok('a net file reaches the net evaluator', !viaNet.err, String(viaNet.err));
+      T.eq('…and the answer names the engine that read it', viaNet.engine, 'net');
+      T.eq('…and the id is the net file’s own', viaNet.id, N.id);
+      var viaFormula = D.stageSeries(night, M);
+      T.ok('a formula file reaches the formula evaluator', !viaFormula.err, String(viaFormula.err));
+      T.eq('…and that answer names the formula', viaFormula.engine, 'formula');
+      T.ok('the two engines are two series, not one', viaNet.id !== viaFormula.id, 'both engines answered under the same id');
+      /* AN UNKNOWN SCHEMA MAY NOT FALL THROUGH TO EITHER ENGINE. A file read by the wrong evaluator
+         refuses for the wrong reason, and a reader then looks for the defect in the wrong module. */
+      var unknown = D.stageSeries(night, { schema: 'tepna.stage-net/2', id: 'later' });
+      T.ok('a schema this node does not evaluate refuses', !!unknown.err, 'an unknown schema was accepted');
+      T.ok('…and it names the schema it was given', /tepna\.stage-net\/2/.test(unknown.err || ''), String(unknown.err));
+      T.ok('…and both schemas this node does evaluate', /tepna\.stage-formula\/1/.test(unknown.err || '') && /tepna\.stage-net\/1/.test(unknown.err || ''), String(unknown.err));
+      T.ok('with no model file at all the dispatcher refuses', /no model file/.test((D.stageSeries(night, null) || {}).err || ''), String((D.stageSeries(night, null) || {}).err));
+
+      /* ── 2 · THE WHOLE-NIGHT FLOOR, IN THE NET'S OWN WORDS ── */
+      var shortNet = D.stageSeries(shortNight, N);
+      T.ok('a short import is refused by the net', !!shortNet.err, 'the net staged an import under the floor');
+      T.ok('…and the reason is the net’s own reach, not the formula’s second pass', /both directions/.test(shortNet.err || '') && !/second pass/.test(shortNet.err || ''), String(shortNet.err));
+      T.ok('…and it states the epochs it was given and the floor it wanted', /60 epochs/.test(shortNet.err || '') && /160/.test(shortNet.err || ''), String(shortNet.err));
+
+      /* ── 3 · THE DEEP SCORE IS THE DEEP CLASS'S OWN POSTERIOR ── */
+      var res = D.compute(night, { model: N });
+      T.ok('the night computes under the net', !res.err, res.err || '');
+      if (res.err) return;
+      T.eq('the summary names the net as the engine that staged it', res.stageSource.engine, 'net');
+      T.eq('…and the net’s own id', res.stageSource.id, N.id);
+      var kDeep = N.classes.indexOf('deep');
+      T.eq('the net file names a deep class', kDeep >= 0, true);
+      var mismatch = 0,
+        scoredN = 0,
+        outOfRange = 0,
+        si;
+      for (si = 0; si < res.hypnogram.length; si++) {
+        var h = res.hypnogram[si],
+          ep = viaNet.epochs[si];
+        if (h.stage == null) {
+          if (h.deepScore !== null) mismatch++;
+          continue;
+        }
+        scoredN++;
+        if (h.deepScore !== +ep.posterior[kDeep].toFixed(4)) mismatch++;
+        if (!(h.deepScore >= 0 && h.deepScore <= 1)) outOfRange++;
+      }
+      T.ok('the night has scored epochs to read a deep score from', scoredN > 0, 'no epoch was scored, so the legs below examined nothing');
+      T.eq('every scored epoch carries the deep class’s own posterior, and every unscored one carries null', mismatch, 0);
+      T.eq('…and every deep score sits in 0..1', outOfRange, 0);
+      T.eq('the population is the whole night', res.hypnogram.length, 180);
+
+      /* THE FORMULA PUBLISHES IT TOO. The deep score is a property of a posterior rather than of the
+         net, so a reader who leaves the switch alone gets the same number from the model this page
+         has carried since 2026-11-17. */
+      var resF = D.compute(night, { model: M });
+      T.eq('the formula’s answer names the formula', resF.stageSource.engine, 'formula');
+      T.eq(
+        '…and it carries a deep score on every epoch it scored',
+        resF.hypnogram.filter(function (e) {
+          return e.stage != null && !(e.deepScore >= 0 && e.deepScore <= 1);
+        }).length,
+        0
+      );
+
+      /* ── 4 · §∅ · ABSENCE IS NULL AND NEVER A 0 ── */
+      var noModel = D.compute(night);
+      T.eq(
+        'with no model nothing is staged, so no epoch carries a deep score',
+        noModel.hypnogram.filter(function (e) {
+          return e.deepScore !== null;
+        }).length,
+        0
+      );
+      T.eq(
+        '…and not one of them reads 0, which is a legal probability',
+        noModel.hypnogram.filter(function (e) {
+          return e.deepScore === 0;
+        }).length,
+        0
+      );
+      /* A MODEL THAT NAMES NO DEEP CLASS. The index comes from the file's own class list, so this
+         model still stages the night and simply has no deep score to publish. A constant index 2
+         would have published the posterior of whatever class sat there. */
+      var noDeep = Object.assign({}, N, { id: N.id + '-nodeep', classes: ['wake', 'light', 'N3', 'REM'] });
+      var resND = D.compute(night, { model: noDeep });
+      T.ok('a model that names no deep class still stages the night', !resND.err && resND.quality.analyzablePct > 0, String(resND.err));
+      T.eq(
+        '…and publishes no deep score at all rather than another class’s posterior',
+        resND.hypnogram.filter(function (e) {
+          return e.deepScore !== null;
+        }).length,
+        0
+      );
+      /* THE REFUSED NIGHT NAMES THE NET. `stage-model-refused` is the formula evaluator's reason and
+         the net may not borrow it (brief §8). */
+      var resShort = D.compute(shortNight, { model: N });
+      T.eq(
+        'a night the net refuses names the net on every epoch',
+        resShort.hypnogram.filter(function (e) {
+          return e.absentReason === 'stage-net-refused';
+        }).length,
+        resShort.hypnogram.length
+      );
+      T.eq(
+        '…and no epoch borrows the formula’s reason',
+        resShort.hypnogram.filter(function (e) {
+          return e.absentReason === 'stage-model-refused';
+        }).length,
+        0
+      );
+      T.eq('…and the summary still names the engine that refused', resShort.stageSource.engine, 'net');
+
+      /* ── 5 · THE DEEP SCORE TRAVELS IN THE EXPORT ── */
+      var ex = D.buildNodeExport(res, {});
+      T.eq('the export carries one hypnogram entry per epoch', ex.sleep.hypnogram.length, res.hypnogram.length);
+      T.eq('…and each one carries the deep score of that epoch', ex.sleep.hypnogram[0].deepScore, res.hypnogram[0].deepScore);
+      T.eq(
+        '…and the export nulls exactly where the summary does',
+        ex.sleep.hypnogram.filter(function (e, i) {
+          return (e.deepScore === null) !== (res.hypnogram[i].deepScore === null);
+        }).length,
+        0
+      );
+
+      /* ── 6 · THE SURFACE ── */
+      if (U && U.hypnoHtml) {
+        var card = U.hypnoHtml(res);
+        T.ok('the hypnogram names the engine that scored the night', card.indexOf('fitted net') >= 0, 'the strip does not name the net');
+        T.ok('…and a column hover carries the deep score beside the class', card.indexOf('deep score') >= 0, 'no hover carries a deep score');
+        T.ok('…and the note says what the number is not', /not a depth measurement/.test(card) && /no heart signal/.test(card), 'the note does not state the limit of the deep score');
+        var cardF = U.hypnoHtml(resF);
+        T.ok('the formula’s strip names the formula', cardF.indexOf('fitted formula') >= 0, 'the strip does not name the formula');
+      } else {
+        T.skip('env.EEGUI publishes hypnoHtml', 'eegdex-render.js did not load in this lane');
+      }
+
+      var html = (env.srcHtml || {})['EEGDex.src.html'];
+      if (html) {
+        var sel = html.match(/<select id="egEngine">[\s\S]*?<\/select>/);
+        T.ok('the shell carries one control for the two models', !!sel, 'no select with id egEngine');
+        if (sel) {
+          var opts = sel[0];
+          T.ok('…and the formula is the option the page loads with', /<option value="formula" selected>/.test(opts), 'the formula option is not selected');
+          T.ok('…so the net’s setting starts off', /<option value="net">/.test(opts) && !/<option value="net" selected>/.test(opts), 'the net option carries selected');
+          T.ok('…and the formula option is offered first', opts.indexOf('value="formula"') < opts.indexOf('value="net"'), 'the net is offered before the formula');
+        }
+        T.eq('there is ONE control and not two', (html.match(/id="egEngine"/g) || []).length, 1);
+        T.eq('…and the switch the owner removed in 2026-11 stays removed', /id="egFormulaOn"/.test(html), false);
+        T.ok('the note tells a reader that two fitted models ship in the page', /Two fitted models ship in this page/.test(html), 'the input card does not say the page carries two models');
+        T.ok('…and that neither has been judged the better one', /neither is the better one/.test(html), 'the note ranks the two models');
+      } else {
+        T.skip('the page shell was read', 'env.srcHtml carries no EEGDex.src.html in this lane');
+      }
+
+      /* THE APP READS BOTH BLOCKS AND PREFERS NEITHER. The switch is the reader's, so the app may
+         not pick an engine of its own; and the drop must move the control to the dropped file's
+         schema, or the control would name an engine that did not score what is on screen. */
+      var app = (env.sources || {})['eegdex-app.js'] || (env.docs || {})['eegdex-app.js'] || null;
+      if (app) {
+        T.ok('the app reads the net block as well as the model block', app.indexOf("'egBuiltinNet'") >= 0 && app.indexOf("'egBuiltinModel'") >= 0, 'the app reads only one built-in block');
+        T.ok('…and the switch starts on the formula', /var ENGINE = 'formula'/.test(app), 'ENGINE does not start at formula');
+        T.ok('…and a dropped file moves the control to its own engine', /setEngine\(eng\)/.test(app), 'takeModel does not move the control');
+      } else {
+        T.skip('eegdex-app.js was read as a source', 'neither env.sources nor env.docs carries it in this lane');
+      }
+    });
+
     /* ── THE SECOND STAGE SOURCE, AND THE SWITCH THAT HOLDS IT OFF ──────────────────────────────
        The formula path is wired into this node, and the node's own answer does not change: the
        switch carries no `checked`, so the page loads with the band-power stager alone. These legs
@@ -36509,7 +36708,7 @@
       T.eq(
         'the summary names the model and the file that scored it',
         JSON.stringify(res.stageSource),
-        JSON.stringify({ kind: 'model', id: 'eeg-base-p2-lab-2026-11-17', sha16: '9e86313e6a4352e5', err: null })
+        JSON.stringify({ kind: 'model', engine: 'formula', id: 'eeg-base-p2-lab-2026-11-17', sha16: '9e86313e6a4352e5', err: null })
       );
       T.eq(
         '§∅ · with NO model nothing is staged, and every epoch names the absence',
