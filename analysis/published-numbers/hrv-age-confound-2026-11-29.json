@@ -1,0 +1,166 @@
+{
+ "schema": "tepna.published-number-record/1",
+ "producer": "tools/analysis-rerun.mjs driving hrv-confound-analysis.html",
+ "producerCommit": "2b2b75ee0",
+ "invocation": "node tools/analysis-rerun.mjs --only hrv-confound-analysis.html --paper-scale --timeout-min 120 --out <scratch>/hrvconf-run.json",
+ "generated": "2026-11-29",
+ "runtimeSeconds": 1169,
+ "inputs": {
+  "path": null,
+  "committed": false,
+  "note": "the cohort is SYNTHETIC and no capture file enters this run: the page builds it in-browser from cohort-gen.js and synth-gen.js, so the generator versions below are the inputs",
+  "cohortGenVersion": "cohort-gen/2.0",
+  "synthGenVersion": "synth-gen/2.1"
+ },
+ "deterministic": "the page seeds its own cohort; a re-run at the same generator versions and the same nIn reproduces these values to the last two units in the last place of a double, which is the parallel reduction order the paper already discloses",
+ "publishedIn": "papers/hrv-age-confound.html §revision note 2026-10-27 and §3 Results",
+ "supersedes": null,
+ "population": {
+  "nPatientsRequested": 20000,
+  "nights": 112200,
+  "residualDf": 112196,
+  "healthyReferenceNights": 48698,
+  "perLegNote": "the full-cohort model keeps every scored night; the healthy age reference keeps the non-apneic nights only (AHI < 5), so it carries its own denominator"
+ },
+ "claims": {
+  "note": "values EXACTLY as the paper states them, so CLAIM … FROM … #claims/<key> compares equal; full precision sits under result",
+  "nPatients": 20000,
+  "nights": 112200,
+  "residualDf": 112196,
+  "perDecadeAge": -3.833,
+  "perDecadeAgeCiLo": -3.853,
+  "perDecadeAgeCiHi": -3.813,
+  "per10Ahi": -2.325,
+  "per10AhiCiLo": -2.351,
+  "per10AhiCiHi": -2.299,
+  "ageSlopePerYear": -0.383,
+  "ageSlopeCiHi": -0.381,
+  "ahiSlopePerEvent": -0.2325,
+  "ahiSlopeCiLo": -0.235,
+  "ahiSlopeCiHi": -0.23,
+  "tAhi": -176,
+  "r2": 0.599,
+  "aucRaw": 0.694,
+  "aucAdj": 0.777,
+  "aucRawTable": 0.69,
+  "aucAdjTable": 0.77,
+  "misattrPct": 27.1,
+  "misattrPctTable": 27,
+  "interactionMsPerYearPerAhi": 0.00048,
+  "perDecadeAgeTable": -3.8,
+  "per10AhiTable": -2.3
+ },
+ "result": {
+  "model": {
+   "terms": [
+    "intercept",
+    "age",
+    "ahi",
+    "age_x_ahi"
+   ],
+   "beta": [
+    41.34796221924858,
+    -0.3832863024509213,
+    -0.2324851124137059,
+    0.00047794402091021204
+   ],
+   "se": [
+    0.019369717756675463,
+    0.0010346117763623925,
+    0.0013183018253884067,
+    0.0000698111608318231
+   ],
+   "t": [
+    2134.6703518691525,
+    -370.46388916867306,
+    -176.35196124014286,
+    6.846240847671787
+   ],
+   "p": [
+    0,
+    0,
+    0,
+    7.6270101345699e-12
+   ],
+   "ci": [
+    [
+     41.309997572445496,
+     41.38592686605166
+    ],
+    [
+     -0.38531414153259164,
+     -0.381258463369251
+    ],
+    [
+     -0.23506898399146717,
+     -0.22990124083594463
+    ],
+    [
+     0.00034111414567983874,
+     0.0006147738961405853
+    ]
+   ],
+   "r2": 0.5986198400016263,
+   "adjR2": 0.5986091075291673,
+   "df": 112196,
+   "centered": {
+    "age": 52.496122905527876,
+    "ahi": 12.518000891265567
+   }
+  },
+  "perDecadeAge": -3.832863024509213,
+  "per10AHI": -2.324851124137059,
+  "interactionMsPerDecadePer10AHI": 0.047794402091021204,
+  "interactionP": 7.6270101345699e-12,
+  "corrAgeAhi": -0.008577492747359023,
+  "healthyReference": {
+   "slope": -0.386631225972302,
+   "intercept": 64.61131380839672,
+   "r2": 0.5426644287231767,
+   "n": 48698
+  },
+  "aucRaw": 0.693678700695927,
+  "aucAdj": 0.7769217340670108,
+  "misattrFrac": 0.27115864527629235,
+  "flaggedN": 28050,
+  "falseOldN": 7606
+ },
+ "refusals": {
+  "note": "numbers the paper states that this run does NOT reproduce, so no CLAIM marker binds them. Each one is a cohort-gen 1.9 pin the paper's own revision notes already disclose as moved.",
+  "abstractPer10Ahi": {
+   "paper": -2.35,
+   "run": -2.3249,
+   "reason": "the Abstract carries the 1.9 pin; the 2026-10-27 revision note states the move to -2.325"
+  },
+  "abstractInteraction": {
+   "paper": 0.07,
+   "run": 0.0478,
+   "reason": "the Abstract states +0.07 ms per decade per 10 AHI, which is the 1.9 pin; the revision note states the move to +0.048"
+  },
+  "equationIntercept": {
+   "paper": 64.2,
+   "run": null,
+   "reason": "the §3 equation restates the model UNCENTRED, and the run publishes the mean-centred intercept 41.348 with the centring means beside it. No uncentred intercept is in the result object, so nothing re-resolves 64.2"
+  },
+  "equationAhiTerm": {
+   "paper": -0.239,
+   "run": -0.2325,
+   "reason": "the same equation carries the 1.9 apnea slope; the revision note states the move to -0.2325"
+  },
+  "interactionP": {
+   "paper": 8e-12,
+   "run": 7.6270101345699e-12,
+   "reason": "the CLAIM grammar reads a plain decimal, and this value needs an exponent. The figure sits under result/interactionP"
+  },
+  "ageSlopeCiLo": {
+   "paper": -0.386,
+   "run": -0.385314,
+   "reason": "§3 states the age-slope CI as -0.386 to -0.381. This run reads -0.385314, which rounds to -0.385 at the stated precision, so the lower bound does not reproduce at its last digit. The upper bound does"
+  },
+  "tAge": {
+   "paper": -371,
+   "run": -370.4639,
+   "reason": "§3 states t = -371 for the age slope. This run reads -370.4639, which rounds to -370. The apnea t of -176 reproduces"
+  }
+ }
+}
