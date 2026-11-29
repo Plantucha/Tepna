@@ -638,7 +638,7 @@ def test_an_UNDECIDED_module_is_UNKNOWN_and_NEVER_FAIL():
     f = S.sweep_verdict_fields(recs, reasons)
     assert code == 1
     assert f["status"] == "UNKNOWN"
-    assert f["result"] == {"modules": 1, "priced": 0, "examined": 1, "undecided": 1}
+    assert f["result"] == {"modules": 1, "priced": 0, "examined": 1, "never_started": 0, "undecided": 1}
     assert f["reason"] == "writers.py: nothing was examined — mutant generation hit its own cap"
 
 
@@ -688,7 +688,7 @@ def test_a_MIXED_priced_and_examined_sweep_keeps_the_population_IDENTITY():
     pop = f["population"]
     assert pop["checked"] + pop["excluded"] == pop["eligible"] == 2
     assert f["status"] == "PASS"
-    assert f["result"] == {"modules": 2, "priced": 1, "examined": 1, "undecided": 0}
+    assert f["result"] == {"modules": 2, "priced": 1, "examined": 1, "never_started": 0, "undecided": 0}
 
 
 def test_EVERY_status_this_builder_can_produce_SURVIVES_verdict_validate():
@@ -822,3 +822,84 @@ def test_a_key_ABOVE_the_first_SECTION_HEADER_is_not_a_pytest_rule():
     text = 'line-length = 110\n[tool.pytest.ini_options]\nmarkers = ["slow"]\n'
     kept, denied = S.inherited_ini_options(text)
     assert (kept, denied) == (['markers = ["slow"]'], [])
+
+
+# ── §∅/§🧾 · a module whose run NEVER STARTED was not examined ──────────────────────────────────────
+# Board #9740/#9757. `checked` was `eligible - priced`, so an `error` record — which
+# `sweep_exit_verdict` describes in words as "the run never started" — was counted as examined and
+# `excluded` stayed 0. The status and the exit code stayed honest; the population block did not.
+
+
+def _err(mod="nosuchmod.py"):
+    return {"module": mod, "error": "no such module in capture-host/"}
+
+
+def test_a_never_started_module_is_EXCLUDED_not_checked():
+    recs = [_err(), {"module": "mutation_pure.py", "killed": 3, "survived": 0, "total": 3, "rc": 0}]
+    f = S.sweep_verdict_fields(recs, S.sweep_exit_verdict(recs)[1])
+    assert f["population"] == {"checked": 1, "eligible": 2, "excluded": 1}, f["population"]
+    assert f["result"]["never_started"] == 1
+    assert f["result"]["examined"] == 1, "one module was looked at, not two"
+
+
+def test_the_population_arithmetic_holds_with_a_never_started_module():
+    """§🧾: `checked + excluded = eligible`, which a double count would break."""
+    recs = [_err("a.py"), _err("b.py"), {"module": "c.py", "estimate_only": True}]
+    f = S.sweep_verdict_fields(recs, S.sweep_exit_verdict(recs)[1])
+    p = f["population"]
+    assert p["checked"] + p["excluded"] == p["eligible"] == 3, p
+    assert p["checked"] == 0 and p["excluded"] == 3, p
+
+
+def test_a_record_that_is_BOTH_priced_and_errored_is_counted_once():
+    """`estimate_only` wins, because a priced record is already excluded."""
+    recs = [{"module": "a.py", "estimate_only": True, "error": "boom"}]
+    f = S.sweep_verdict_fields(recs, S.sweep_exit_verdict(recs)[1])
+    p = f["population"]
+    assert p["checked"] + p["excluded"] == p["eligible"] == 1, p
+    assert p["excluded"] == 1, p
+
+
+def test_a_sweep_where_every_module_never_started_is_NOT_RUN_not_NOT_APPLICABLE():
+    """The two zero-population statuses the contract separates. NOT_APPLICABLE says the rule does not
+    bind over a run that went as intended; this run never got going, so it examined nothing."""
+    recs = [_err()]
+    reasons = S.sweep_exit_verdict(recs)[1]
+    f = S.sweep_verdict_fields(recs, reasons)
+    assert f["status"] == "NOT_RUN", f
+    assert f["population"] == {"checked": 0, "eligible": 1, "excluded": 1}
+    assert f["result"] is None
+    # The REAL reasons, not the fallback. Both strings carry the words "never started", so a
+    # substring test on that phrase alone passes either one. The caller's reasons name the module
+    # and the failure; the fallback names neither, and it says "no other module was examined".
+    assert f["reason"] == "nosuchmod.py: the run never started — no such module in capture-host/"
+    assert f["reason"] == "; ".join(reasons), f["reason"]
+    assert "no other module was examined" not in f["reason"], f["reason"]
+
+
+def test_the_NOT_RUN_reason_falls_back_when_a_caller_passes_no_reasons():
+    """`sweep_exit_verdict` names this case itself; the fallback keeps the object from being built
+    reasonless, which the verdict contract rejects."""
+    f = S.sweep_verdict_fields([_err()], [])
+    assert f["status"] == "NOT_RUN"
+    assert "1 module(s) never started" in f["reason"], f["reason"]
+
+
+def test_a_PRICED_only_sweep_is_still_NOT_APPLICABLE():
+    """The CONTROL. `--estimate` prices a sweep and stops, and that is not a run that failed."""
+    recs = [{"module": "capture.py", "estimate_only": True}]
+    f = S.sweep_verdict_fields(recs, S.sweep_exit_verdict(recs)[1])
+    assert f["status"] == "NOT_APPLICABLE", f
+    assert f["population"] == {"checked": 0, "eligible": 1, "excluded": 1}
+    assert "--estimate priced 1 module(s)" in f["reason"]
+
+
+def test_an_UNDECIDED_module_is_still_CHECKED_because_it_was_examined():
+    """The line the fix does NOT move. A generation that timed out did look at the module and then
+    declined to decide, so it stays in `checked` and rides in `result.undecided`."""
+    recs = [{"module": "a.py", "generation_timed_out": True, "rc": 0}]
+    f = S.sweep_verdict_fields(recs, S.sweep_exit_verdict(recs)[1])
+    assert f["population"] == {"checked": 1, "eligible": 1, "excluded": 0}, f["population"]
+    assert f["status"] == "UNKNOWN", f
+    assert f["result"]["never_started"] == 0
+    assert f["result"]["undecided"] >= 1
