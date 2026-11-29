@@ -27993,6 +27993,36 @@
       T.ok('siteSource is present, so a grader can refuse an unearned site tier', typeof rec.siteSource === 'string' && rec.siteSource.length > 0, rec.siteSource);
     });
 
+    /* Row `2026-11-29-the-ppgdex-node-export-names-no-device-while-its-sibling-does`: two builders
+       serve one node, and only the summary one named the instrument. A node-export consumer could
+       learn the device from the `fname` the scrub drops, and from nothing else. */
+    group('PpgDex names the instrument in BOTH of its export builders', 'ppgdex-dsp · device-sibling', function (T) {
+      var D = env.PPGDSP;
+      if (!(D && typeof D.buildNodeExport === 'function' && typeof D.buildSummaryExport === 'function' && typeof D.deviceIdentity === 'function')) {
+        T.ok('PPGDSP exposes both builders and the identity helper', false, 'export buildNodeExport, buildSummaryExport and deviceIdentity');
+        return;
+      }
+      var _rec = function (over) {
+        var r = { fname: '', nn: [800, 800, 800], events: [], epochs: [], t0Ms: 0, endEpochMs: 60000, durSec: 60, durMin: 1, fs: 55, nPulses: 3 };
+        for (var k in over) r[k] = over[k];
+        return r;
+      };
+      var verity = _rec({ fname: 'Verity_PPG.txt', site: 'wrist', siteSource: 'device-default' });
+      var vNe = D.buildNodeExport(verity, {});
+      var vSum = D.buildSummaryExport(verity, {});
+      T.eq('the node-export names the strap the file names', vNe.recording.device, 'Polar Verity Sense (3-LED)');
+      T.eq('…and its sibling says the same word', vSum.recording.device, vNe.recording.device);
+      T.eq('…with no reason, because the device was named', vNe.recording.deviceReason, null);
+      T.ok('…and the node-export publishes NO deviceKey, which the scrub drops', !('deviceKey' in vNe.recording), String(Object.keys(vNe.recording)));
+      var unnamed = _rec({});
+      var uNe = D.buildNodeExport(unnamed, {});
+      var uSum = D.buildSummaryExport(unnamed, {});
+      T.eq('an input that names no instrument exports NO device', uNe.recording.device, null);
+      T.ok('…under the reason the helper gives', /names the instrument/.test(uNe.recording.deviceReason || ''), String(uNe.recording.deviceReason));
+      T.eq('…and the two builders agree on the reason too', uSum.recording.deviceReason, uNe.recording.deviceReason);
+      T.eq('control · the helper and the export say the same thing', D.deviceIdentity(unnamed).device, uNe.recording.device);
+    });
+
     group('PpgDex exports no site where it read no optical layout', 'ppgdex-dsp · site-absence', function (T) {
       /* Row `2026-11-29-an-unread-optical-layout-exports-as-a-real-wrist`. A layout the parser read
          nothing from resolved to `site: 'wrist'`, `siteSource: 'device-default'` — the same pair a
@@ -28265,6 +28295,15 @@
         'the two builders disagree about where the signal was taken from'
       );
       T.ok('control · the node-export builder still emits the same pair (the sibling being matched)', /site:\s*_siteFields\.site,/.test(ne) && /siteSource:\s*_siteFields\.siteSource,/.test(ne));
+      /* Row `2026-11-29-the-ppgdex-node-export-names-no-device-while-its-sibling-does` — the device
+         pair was the half this builder still did not carry. */
+      T.ok(
+        '…and the node-export builder names the instrument from the same helper',
+        /device:\s*_devIdent\.device,/.test(ne) && /deviceReason:\s*_devIdent\.deviceReason,/.test(ne),
+        'the node-export builder publishes no device, so a consumer reads the instrument nowhere'
+      );
+      T.ok('…asking once per export there too', (ne.match(/deviceIdentity\(/g) || []).length === 1, 'deviceIdentity is called more than once in the node-export builder');
+      T.ok('…and it publishes no deviceKey, which the export scrub drops by policy', !/deviceKey:/.test(ne), 'the node-export builder publishes an identifier the scrub removes');
       /* Row `2026-11-29-an-unread-optical-layout-exports-as-a-real-wrist`: both builders wrote
          `r.site || 'wrist'`, so a layout nobody read exported the limb of a measured wrist. The
          literal must not come back on either side, and the reason has to ride beside the null. */

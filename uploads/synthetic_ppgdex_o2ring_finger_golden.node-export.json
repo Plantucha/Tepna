@@ -18,6 +18,8 @@
     "durSec": 39.9952282487673,
     "sessions": 1,
     "events": 0,
+    "device": "O2Ring-class single-channel finger pleth",
+    "deviceReason": null,
     "site": "finger",
     "siteSource": "device-default",
     "siteReason": null,
@@ -98,8 +100,8 @@
       },
       "sourceChannel": "O2Ring:ppg",
       "code": {
-        "manifestHash": "268ef7bc1a78",
-        "computeHash": "59762ffe0e65"
+        "manifestHash": "127fb6be6f19",
+        "computeHash": "10a4957ae759"
       },
       "evidence": {
         "envelopeRef": null,
@@ -128,8 +130,8 @@
       },
       "sourceChannel": "O2Ring:ppg",
       "code": {
-        "manifestHash": "268ef7bc1a78",
-        "computeHash": "59762ffe0e65"
+        "manifestHash": "127fb6be6f19",
+        "computeHash": "10a4957ae759"
       },
       "evidence": {
         "envelopeRef": null,
