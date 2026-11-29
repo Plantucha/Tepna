@@ -299,7 +299,7 @@
      and CPAPDex publish no timing provenance, so a consumer cannot tell "one clock" from "nobody
      looked", and those are different facts.
 
-     This is the ONE builder. Nine keys, always all nine, in this order, whatever the node:
+     This is the ONE builder. Fourteen keys, always all fourteen, in this order, whatever the node:
 
        timingSource  'device+host' | 'host' | 'device' | 'device-only' | 'none'
        independent   true | false | null  — Clock Contract §7: was the host column a SECOND clock?
@@ -307,6 +307,8 @@
        spanMs        number | null        — the span the `ppm` below was measured over
        ppm           number | null        — the smoothed divergence rate
        spanPpm       number | null        — the same ratio BEFORE the running median
+       ppmEstimator  'end-to-end-median' | 'single-window' | null  — which arm produced the `ppm`
+       ppmUncertainty number | null       — sigma-y at this span in ppm, the CONSERVATIVE bound that sizes the `ppm`
        resyncs       int | null           — device-clock resync steps detected
        seams         int | null           — discontinuities in the PUBLISHED axis
        rate          number | null        — the sample rate the node SPENDS, after any correction

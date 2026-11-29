@@ -100,8 +100,8 @@
       },
       "sourceChannel": "O2Ring:ppg",
       "code": {
-        "manifestHash": "127fb6be6f19",
-        "computeHash": "10a4957ae759"
+        "manifestHash": "44692cf15ec9",
+        "computeHash": "95fc6e559d48"
       },
       "evidence": {
         "envelopeRef": null,
@@ -130,8 +130,8 @@
       },
       "sourceChannel": "O2Ring:ppg",
       "code": {
-        "manifestHash": "127fb6be6f19",
-        "computeHash": "10a4957ae759"
+        "manifestHash": "44692cf15ec9",
+        "computeHash": "95fc6e559d48"
       },
       "evidence": {
         "envelopeRef": null,
