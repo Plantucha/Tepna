@@ -23,6 +23,10 @@ push; run no local `mutate_diff` as a pre-push gate.
 5. Write the test yourself. It calls the code and asserts a value.
 6. **Plant the mutant by hand and require red.** Restore the source and require green. Run Python with
    `PYTHONDONTWRITEBYTECODE=1 python -B`, or a stale `.pyc` answers for the mutant.
+   **Plant against the one test you WROTE, with the rest deselected** (`-k <name>`, `--group <pat>`).
+   A red from the whole file can come from another test, and then the plant proves nothing about yours.
+   **Judge it on the failing assertion NAMES, never on a failing COUNT.** A count cannot tell a
+   behavioural separation from a gate that reads the source text.
 7. Run `capture-host/check.sh`. Name in the PR body each survivor the coder sized.
 
 ## Equivalence
@@ -35,6 +39,24 @@ push; run no local `mutate_diff` as a pre-push gate.
 - An entry you drop lowers `RATCHET` in `capture-host/tests/test_equivalence_ledger.py`, in the same
   commit, with the reason in the message.
 - A survivor that nobody judged stays a survivor. An excuse over an unprobed site hides it for good.
+- **An inert control belongs beside every whole-suite plant.** Some gates assert a DIGEST of the file
+  under test, so they red on a bare comment. Plant ` // inert control` on the same line, and read the
+  mutant's verdict as the part the inert edit does NOT explain.
+
+## The gate cannot see a kill in a child process
+
+mutmut selects the tests for a mutant from the trampoline hits it records **in the test process**. A test
+whose work happens in a `subprocess` records none, so it never runs against the mutants it kills: the kill
+is real and the gate reports a survivor anyway.
+
+- **Call the function IN PROCESS in the same test, before the subprocess witness.** Two lines buy the
+  coverage the selector reads, and the subprocess stays the witness for what only another interpreter can
+  show (a locale, `-X warn_default_encoding`, a stale `.pyc`). Prior art, with the reason in its own
+  comment: `capture-host/tests/test_solid_night_inputs.py` ·
+  `test_BOTH_sidecar_readers_declare_their_encoding_and_never_inherit_the_hosts_locale`.
+- A `builtins.open` spy that reads the keyword off each call is the second remedy, and the only one when
+  the claim is about the CALL rather than about a value (Heron, #6215).
+- An `encoding="utf-8"` family is therefore killable. It is not "untestable by design".
 
 ## When a local run is justified
 
@@ -54,6 +76,13 @@ push; run no local `mutate_diff` as a pre-push gate.
 - One `mutmut` child on `capture.py` reached 9 GB RSS and at least 2 h, over the 8 GB limit (2026-10-03).
 - A trial showed the test code of the coder to be vacuous, so the coder sizes and you write (2026-10-04).
 - Nine of nine planted mutants failed the new tests on #3730. A plant that cannot fail proves nothing.
+- Ten `encoding=` survivors in `nightcheck.py` were killed by a subprocess test and `mutate_diff` listed
+  all ten; an in-process `builtins.open` spy killed the same ten and the gate saw it (Heron, #6215,
+  2026-11-29). Two of 130 survivors read RED under a whole-file plant, from a DIFFERENT test.
+- Five `oxydex-dsp.js` equivalences all read REFUTED on a whole-suite plant, counted as 21 failing against
+  a pristine 20. A plant of one `// inert control` comment read 21 too: the moving assertion is
+  `treatment-response · pinned yield`, a digest of the source file. Counting refuted nothing
+  (2026-11-29, #10099 item 5).
 
 Memory: `mutants-by-the-api-lane`, `codex-sizes-a-survivor-never-writes-its-test`,
 `refuted-is-a-claim-plant-before-deleting`, `rig-mutation-runs-take-the-lock`,
