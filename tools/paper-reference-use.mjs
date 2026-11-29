@@ -40,6 +40,12 @@
  *
  * ⚠️ WHAT A BASELINED ENTRY IS NOT. It is not approved. It is GRANDFATHERED, and the only legal way to
  * retire a row is to invoke the source in the body or to drop the entry from the list.
+ *
+ * THE WRITE READING (§3 of `WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md`). `--write-baseline` rewrites
+ * `tools/paper-reference-baseline.json`, a TRACKED ratchet that `verify:paper-references` judges against
+ * `--base`. A run launched from another worktree would freeze the baseline in a tree no PR of this unit
+ * carries. It resolves the write tree through `writeRootOrDie` at the write site. Every other mode
+ * writes nothing and keeps its reach.
  */
 
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -47,6 +53,7 @@ import { execFileSync, execSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { writeRootOrDie } from './write-root.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const Verdict = createRequire(import.meta.url)(join(ROOT, 'verdict.js'));
@@ -389,7 +396,7 @@ function main() {
     const uninvoked = {};
     for (const k of c.uninvoked) uninvoked[k] = 'board #4531 · residue 2026-11-08-treatment-response-lists-references-its-body-never-invokes';
     writeFileSync(
-      join(ROOT, BASELINE_PATH),
+      join(writeRootOrDie(import.meta.url), BASELINE_PATH),
       `${JSON.stringify(
         {
           note: 'The references that sit uninvoked in a paper body. GRANDFATHERED, never approved: each one needs a reader to place the source in the body, or to drop the entry. The set may only SHRINK.',

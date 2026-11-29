@@ -94,6 +94,12 @@
  * retire a key is to bind one of its numbers with a marker the suite resolves, or to drop the paper.
  * A key that names no file reds: a baseline that describes a tree which no longer exists has stopped
  * measuring anything.
+ *
+ * THE WRITE READING (§3 of `WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md`). `--write-baseline` rewrites
+ * `tools/paper-claim-marker-baseline.json`, a TRACKED ratchet that `verify:paper-claim-markers` judges
+ * against `--base`. A run launched from another worktree would freeze the baseline in a tree no PR of
+ * this unit carries. It resolves the write tree through `writeRootOrDie` at the write site. Every other
+ * mode writes nothing and keeps its reach.
  */
 
 import { execFileSync, execSync } from 'node:child_process';
@@ -104,6 +110,7 @@ import { fileURLToPath } from 'node:url';
 import { isCliEntry } from './argv-guard.mjs';
 import { stripElement, stripTags } from './strip-markup.mjs';
 import { parseStamps } from './table-provenance-core.mjs';
+import { writeRootOrDie } from './write-root.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const Verdict = createRequire(import.meta.url)(join(ROOT, 'verdict.js'));
@@ -939,7 +946,7 @@ function main() {
        pages to the finding set, and the next run would baseline them again as unmarked debt. */
     const priorFile = existsSync(join(ROOT, BASELINE_PATH)) ? JSON.parse(readFileSync(join(ROOT, BASELINE_PATH), 'utf8')) : {};
     writeFileSync(
-      join(ROOT, BASELINE_PATH),
+      join(writeRootOrDie(import.meta.url), BASELINE_PATH),
       `${JSON.stringify(
         {
           note: 'The papers that state a number no CLAIM marker and no TABLE-PROVENANCE stamp binds. GRANDFATHERED, never approved: each one needs a reader to bind one number to one committed artifact. The set may only SHRINK.',

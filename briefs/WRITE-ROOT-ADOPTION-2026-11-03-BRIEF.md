@@ -120,6 +120,14 @@ it as agreement.
       literal-target scan that resolved nothing for 49 of 52 tools. `killcheck` keeps a pending row,
       and its header now names an exposure the write arm cannot close. The 22 `own-root` and
       `own-root-default` candidates convert in later slices, one gate run each.
+      PROGRESS 2026-11-29 (Crane): four `own-root` writers adopt. Each one writes one tracked path
+      that a gate re-checks. `brief-header-claims`, `paper-claim-markers` and `paper-reference-use`
+      freeze a baseline under `--write-baseline`, and `build-analysis` rebundles the analysis pages
+      that `--check` holds in CI. Each one resolves the write tree through `writeRootOrDie` at the
+      write site, and a write launched from another checkout exits 2 and writes nothing (measured
+      per tool). The write arm reads 14 adopted, 43 pending and 7 exempt. The `write-targets`
+      control reads PASS at 11 checked of 14 eligible, with 0 contradictions. 15 `own-root` and 3
+      `own-root-default` candidates stay.
 - [ ] Every writer of a tracked work-unit artifact calls `writeRootOrDie`.
 - [x] A gate names the adopted set, so a new writing tool joins it deliberately rather than by habit.
       Done 2026-11-11: `tools/write-root-adoption.mjs --check` reads every `tools/*.mjs` against §1's grep and

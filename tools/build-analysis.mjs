@@ -35,6 +35,12 @@
  *
  * Pure / no-deps / no-network. The `.js` sibling files stay the source of truth; this only
  * rewrites the tool HTML. Re-run after editing any inlined script or worker.
+ *
+ * THE WRITE READING (§3 of `WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md`). A write run rebundles each
+ * analysis tool page under `tools/` in place. Those pages are a GENERATED tree that CI re-checks with
+ * `--check`, so a run from another worktree leaves this unit's pages stale and reds a job nobody can
+ * read from the tree that caused it. It resolves the write tree through `writeRootOrDie` at the write
+ * site. `--check` and `--selftest` write nothing and keep their reach.
  */
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -44,6 +50,7 @@ import { elementBlocks } from './strip-markup.mjs';
 import { makeVerdict } from './verdict-emit.mjs';
 import { isCliEntry } from './argv-guard.mjs';
 import { escapeRe } from './regex-escape-core.mjs';
+import { writeRootOrDie } from './write-root.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 // ESM-MIGRATION Phase 2: a co-loaded DSP may be a dual-mode ES module (top-level export) — a classic
@@ -533,7 +540,7 @@ for (const t of targets) {
     refused.push(t);
     say('  ! refusing to write ' + t + ' — it fails the artifact audit', true);
   } else {
-    writeFileSync(join(ROOT, t), next);
+    writeFileSync(join(writeRootOrDie(import.meta.url), t), next);
     wrote.push(t);
   }
 }
