@@ -48,6 +48,15 @@ class _SseHandler(http.server.BaseHTTPRequestHandler):
     # ~10 frames that 2 s counted at 5/s, and 0.5 s counts the same ~25 that 5 s did — identical counts,
     # identical margins, a tenth of the wall. `deploy/sse-frames.sh` takes the window as an argument and
     # passes it to `timeout` and `curl --max-time`, both of which accept fractional seconds.
+    #
+    # ⚠️ THE RATIO IS THE MARGIN, AND THE WINDOW IS NOT (measured 2026-11-29). The pair was 0.2 s
+    # against 0.5 s, a 2.5x margin, and it tied at 25 frames each in the merge queue of #6235 — 25 is
+    # the count the 0.5 s window produces, so the 0.2 s run reached it. `timeout` and `curl
+    # --max-time` bound a window from BELOW: a starved runner delivers the kill late, so the SHORT run
+    # is the one that overshoots, and it climbs toward the long count. The pair is now 0.2 s against
+    # 2.0 s, which asks for a 10x overshoot instead and costs 1.5 s of wall. Measured on an idle rig:
+    # the old pair read 10 against 25 in 20 of 20 runs, and the new pair reads 10 against 100 in 8 of
+    # 8, at 0.21 s and 2.01 s elapsed.
     frames_per_sec = 50
 
     def do_GET(self):  # noqa: N802 - stdlib naming
@@ -117,10 +126,23 @@ def test_exit_status_is_success_even_though_curl_times_out(server):
 
 
 def test_the_count_scales_with_the_window(server):
-    """A count that ignores its time budget would pass the test above while measuring nothing."""
+    """A count that ignores its time budget would pass the test above while measuring nothing.
+
+    The windows sit 10x apart, for the reason the `frames_per_sec` block states: a late kill lifts
+    the SHORT count toward the long one, so the margin has to absorb an overshoot. The elapsed times
+    ride in the message, because the next tie must name its own cause instead of needing a rerun.
+    """
+    t0 = time.monotonic()
     short = int(_run(server + "/stream", 0.2).stdout.strip())
-    long = int(_run(server + "/stream", 0.5).stdout.strip())
-    assert long > short, f"5 s ({long}) should out-count 2 s ({short})"
+    short_s = time.monotonic() - t0
+    t1 = time.monotonic()
+    long = int(_run(server + "/stream", 2.0).stdout.strip())
+    long_s = time.monotonic() - t1
+    assert long > short, (
+        f"2.0 s ({long} frames over {long_s:.2f} s) should out-count 0.2 s ({short} frames over "
+        f"{short_s:.2f} s); an elapsed time well past its own window means the runner delivered the "
+        f"kill late, and the short run then counts what the long one does"
+    )
 
 
 # ── it must still be able to say no ───────────────────────────────────────────────────────────
