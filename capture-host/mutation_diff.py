@@ -985,6 +985,43 @@ def kill_attributed_to(entry: dict, key: str, kills) -> bool:
     return False
 
 
+def decided_in_another_function(entry: dict, key: str, same_key_survivors, kills) -> str:
+    """The function a decision on `key` names, when the entry speaks for a DIFFERENT one.
+
+    Returns that other function's name, or "" when nothing says the decision happened somewhere else.
+
+    Every bucket `classify` tries before `not_decided` reads the function the mutant was in. The
+    `k in gen` fallthrough underneath them reads the KEY ALONE, and a key is not unique inside a
+    module (residue `2026-10-05-a-mutant-key-is-not-unique-within-a-module-for-a-bare-statement-mutation`).
+    So a module that carries one line in two functions sends an entry which names the out-of-scope one
+    past every function-aware test into `not_decided`, and the run then REFUSES over a mutant it did
+    settle. Measured on #6124, 2026-11-29: `acq_evidence_o2ring.py` writes
+    `validation_depth=validation_depth,` in both `assemble_dat` and `assemble_live`; a PR that changed
+    10 lines of `assemble_dat` generated that function's mutant and KILLED it; the recorded entry names
+    `assemble_live`; and two attempts of the same run read "generated, never settled" while their own
+    verdict said `undecided: 0`. Nothing the author could do moved it.
+
+    An ATTRIBUTED decision only. A bare key in `kills` names no function, so it cannot say where the
+    decision happened, and the caller keeps its fail-closed `not_decided` for that case.
+
+    ⚠️ `same_key_survivors` TAKES NO `None`, and that is load-bearing rather than strict: the caller
+    reads it out of `surv` with a `.get` default, and two mutants of that default (`None`, and no
+    default at all) both survived the diff-scoped gate on #6130 while an `or ()` here absorbed them.
+    An empty tuple is the caller's own "looked and found none" (§∅); `None` is the absence of a
+    lookup, and iterating it raises here instead of reading as nothing found. `kills` keeps its
+    guard, because its callers pass a set that may be absent."""
+    want = entry.get("function")
+    if not want:
+        return ""
+    for _r in same_key_survivors:
+        if _r[2] and _r[2] != want:
+            return _r[2]
+    for k in kills or ():
+        if isinstance(k, tuple) and k[0] == key and k[1] and k[1] != want:
+            return k[1]
+    return ""
+
+
 # ── THE INHERITED SET — residue `2026-10-30-the-mutation-gate-selects-a-whole-entry-point-for-one-line` ──
 # The gate selects whole FUNCTIONS, and these four functions do NOT change that. #1761 measured the
 # alternative and the lead ruling that endorsed function-wide scoping stands: a bound keyed on the
@@ -1202,6 +1239,18 @@ def classify(entries, survivors, killed, generated=(), not_required=(), unchecke
                 dict(
                     e,
                     why="the mutant is excluded from the required set (string-only or empty diff), so this claim excused nothing in this run",
+                )
+            )
+        elif _elsewhere := decided_in_another_function(e, k, surv.get(k, ()), kills):
+            # OUT OF SCOPE, not unmeasured. The entry names a function this diff never put in scope,
+            # and the key reached `gen` because a TWIN LINE in a function the diff did change carries
+            # it. The reader needs the same sentence as any other out-of-scope entry — the printer
+            # above says it, off the unchanged `before` text — and the run owes no refusal, because
+            # the claim's own site was never mutated. See `decided_in_another_function`.
+            out["orphaned"].append(
+                dict(
+                    e,
+                    why=f"out of scope: this run decided the key in `{_elsewhere}`, which the entry does not speak for",
                 )
             )
         elif k in gen:
@@ -3224,14 +3273,18 @@ def selftest() -> int:
         {"key": "d", "class": "no-distinguishing-input"},  # a CORROBORATED kill -> refuted
         {"key": "e", "class": "no-distinguishing-input"},  # not in the run at all -> orphaned
         {"key": "g", "class": "no-distinguishing-input"},  # generated, never settled -> not_decided
+        # #6124: the key was DECIDED, in a function this entry does not speak for -> orphaned, and the
+        # run owes no refusal. Expressing it needs an ATTRIBUTED kill, which is why `kills` below holds
+        # a pair beside the bare key "d".
+        {"key": "h", "class": "no-distinguishing-input", "function": "elsewhere"},
     ]
     S = [{"key": k} for k in ("a", "b", "c", "f")]
-    got = classify(E, S, {"d"}, generated={"a", "b", "c", "d", "f", "g"})
+    got = classify(E, S, {"d", ("h", "in_scope")}, generated={"a", "b", "c", "d", "f", "g", "h"})
     want = {
         "excused": ["a", "b"],
         "real_gap": ["c"],
         "refuted": ["d"],
-        "orphaned": ["e"],
+        "orphaned": ["e", "h"],
         "unclassified": ["f"],
         "not_decided": ["g"],
     }
