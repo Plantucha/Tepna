@@ -11,4 +11,4 @@ one; Kulkas 2013 is 160 clinical patients, not an SHHS validation; Uth's own SEE
 is 2.7 to 4.7 ml/kg/min, not the ±10.8 the card shows; Brennan 2001 finds
 Poincaré geometry mostly linear; Randerath 2011 is about therapies, not about
 oximetry cut-points. Each line now separates the paper's result from this
-suite's own choice. Fifteen flags were refuted against the papers themselves.
+suite's own choice. The papers themselves refute fifteen more flags.
