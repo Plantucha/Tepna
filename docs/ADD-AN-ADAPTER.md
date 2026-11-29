@@ -6,7 +6,7 @@
 
 The smallest useful contribution to Tepna: teach the suite to read **one more vendor's file**
 for a signal it already analyzes (RR, ECG, SpO₂, CGM). You write **one new file**, register it in
-a few `<script>` lines, and run one gate. **No node is edited, no bundle is rebuilt.** You do *not*
+a few `<script>` lines, and run one gate. **You edit no node and rebuild no bundle.** You do *not*
 need to absorb the brief lifecycle, the Clock Contract, or the provenance gates to do this — those
 are for node work, not adapters.
 
@@ -45,7 +45,7 @@ For a new **RR** vendor, copy `adapters/coospo-rr.js` — it is intentionally th
 new vendor for a signal we already analyze = one file that differs only in `detect`). Rename the file
 `adapters/<vendor>-<signal>.js` (e.g. `adapters/wahoo-rr.js`).
 
-Keep the SPDX header (every authored file carries it — `licensing/SPDX-HEADERS.txt`), set a unique
+Keep the SPDX header (every authored file carries it — `licensing/SPDX-HEADERS.txt`). Set a unique
 `id`, the right `signalType` (`rr` | `ecg` | `spo2` | `cgm` — see `signal-spec.js`), `vendor`, and an
 optional `device`.
 
@@ -91,7 +91,7 @@ parse: function (text, ctx) {
 **not** add a regex to the node's `parseTimestamp`: that edits a node (trips the gate) and re-fragments
 the format bank the adapter layer exists to centralize. The adapter owns the vendor's quirks.
 
-**Honesty contract:** a missing value is `null`, never fabricated; a file with no usable signal returns
+**Honesty contract:** an absent value is `null`, never fabricated; a file with no usable signal returns
 `usable:false` + a human `reason`, never an empty/fake frame.
 
 ## Step 4 — register the file (self-registers at load)

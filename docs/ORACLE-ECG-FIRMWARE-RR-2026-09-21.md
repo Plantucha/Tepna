@@ -9,12 +9,12 @@
 
 **Roadmap item.** `MEASUREMENT-PROVENANCE-ROADMAP` §5: *"harness runs at least the R-peak and HR
 comparisons on real nights with pre-stated bands."* The harness is `tools/oracle-ecg-firmware-rr.mjs`;
-the bands are in its header and were written before the first night was read; every run prints §5's
+the bands are in its header and we wrote them before we read the first night; every run prints §5's
 two caveats first: **a reference is a reference, not ground truth**, and **agreement between two
 algorithms proves nothing physiological**.
 
 **The reference** is the strap's own firmware RR train (`*_RR.txt`) — an independent QRS detector run
-in the strap on the same lead. No third-party library was needed, so §5's quarantine (dev-dep, SOUP
+in the strap on the same lead. We needed no third-party library, so we satisfy §5's quarantine (dev-dep, SOUP
 note, never bundled) is satisfied by construction. MIT-BIH answers the other question
 (`tools/ecg-physionet-differential.mjs`).
 
@@ -68,7 +68,7 @@ Built as the "next instrument" the section below asked for, with its bands writt
 header before its first run: cumulate the firmware RR into a device axis, anchor each 300-beat
 window to host time by the lower envelope of `arrival − cumulative`, recover the stream's delivery
 **latency per window by coincidence search** (it is ≈ 2.2 s and **steps at reconnections** — 1.3 s,
-0.2 s, −1.2 s, +4.6 s windows measured; a window straddling a step is halved down to 150 beats; a
+0.2 s, −1.2 s, +4.6 s windows measured; the tool halves a window straddling a step down to 150 beats; a
 window with no coincidence peak is *unanchored*, never paired at the night's average), then pair
 one-to-one within ±150 ms.
 
@@ -83,11 +83,11 @@ one-to-one within ±150 ms.
 | stream latency, median / p5–p95 spread within a night | — | 2.21 s / 1.1 s | — |
 
 **So the 25 "unpaired" nights of the index alignment were the instrument, not the detectors**: once
-the firmware beats are placed on the host axis, the two detectors place the same beats within one
+the tool places the firmware beats on the host axis, the two detectors place the same beats within one
 sample on every night, and the extent difference (firmware beats outside ECGDex coverage: 15 417;
-unanchored, no coincidence peak in their window: 39 583 across 262 windows) is accounted for rather
+unanchored, no coincidence peak in their window: 39 583 across 262 windows) we account for rather
 than scored as disagreement. The LoA shortfall is tail-driven — the empirical width says the body of
-the paired differences is within 2 ms; the tails are residual mispairs at ±one RR — and is reported
+the paired differences is within 2 ms; the tails are residual mispairs at ±one RR — and we report it
 exactly as the pre-registered band says, not re-banded. Four nights match < 90 % (2026-09-04 48.7 %, 09-20
 48.7 %, 09-05 70.7 %, 08-29 80.4 %): each carries 14–33 anchor jumps, a within-night latency spread of
 5.6–11.0 s and 2 100–3 653 firmware beats in 14–25 *unanchored* windows — on 09-20, 3 300 of 8 234
@@ -109,5 +109,5 @@ latency step was *refused* as "no peak" before the halving check ran (now halved
   compared. Its own unit, sized from that count.
 
 ⚠️ P5: measured internally under the owner's 2026-09-12 ruling; not for external quotation. Bands were
-not moved after the run; where the instrument was wrong, the instrument was fixed and both numbers
+not moved after the run; where the instrument was wrong, we fixed the instrument and we state both numbers
 are stated above.

@@ -9,7 +9,7 @@
 
 **Question (F8).** `event-coupling.js` nulls a coupling with circular time-shift surrogates at ±5–17 min.
 Two independent streams whose *rates* are both modulated by one shared process at that same scale
-defeat the shift — A's events are carried out of the bouts B's events sit in, the null hit rate drops,
+defeat the shift — the shift carries A's events out of the bouts B's events sit in, the null hit rate drops,
 and a coupling is reported that the bout structure manufactured. A synthetic bout profile gave
 **36–53 % residual FPR** (DEEP-AUDIT-V punch-list 2.2). The trio corpus is a healthy sleeper and the
 committed CPAP night carries 20 events, so no local night could say whether that profile is real. SHHS1
@@ -18,7 +18,7 @@ carries 5136 scored, untreated OSA nights; the DUA was signed 2026-09-20.
 **Instrument.** `tools/nsrr-coupling-bout-fpr.mjs` — annotation XML only, no EDF. 400 hash-shuffled
 records, 10 trials each (30 for the two bout-scale confirmations), Integrator config throughout
 (window −15 s/+60 s, `shiftsForAlpha(0.05)` = 80 shifts, coverage = the scored span, only
-*usable* measurements counted). Bands were registered in the tool header before the first run.
+*usable* measurements counted). We registered the bands in the tool header before the first run.
 `--selftest` plants the mechanism (two draws from one 10-min bout profile fool the null; one modulated
 stream against a uniform one does not) and fails if it cannot see it.
 
@@ -63,9 +63,9 @@ Real OSA event streams ARE bouted: median Fano factor of 10-min counts **3.73** 
 - Whether two REAL streams on a real night share modulation at 2–5 min *without* an event-level link.
   L3 shares the *profile* with a real night, not the night; a real desat stream is caused by the resp
   stream, so a real-paired FPR does not exist. This is the closest a true null gets to real bout
-  structure and it is stated as that.
+  structure and we state it as that.
 - The remedy. A multi-scale or local-block surrogate would be a *second null*, which the punch list
-  forbade for this unit; it is sized as its own work if anyone wants it, with this curve as the target.
+  forbade for this unit; we would size it as its own work if anyone wants it, with this curve as the target.
 
 ## Residue
 

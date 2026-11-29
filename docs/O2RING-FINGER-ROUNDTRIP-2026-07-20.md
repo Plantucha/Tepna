@@ -24,7 +24,7 @@ recording simultaneously — so all three legs the acceptance names exist at onc
 | ring's own 1 Hz HR | `Wellue_O2Ring_627C92B3_20260719205422_SPO2.csv` (`Pulse Rate`) | reference (a) |
 | paired Polar H10 ECG | `Polar_H10_02849638_20260719205716_ECG.txt` | reference (b) — gold standard |
 
-(Real recordings are gitignored — personal biosignal data. The tool takes paths as arguments.)
+(Git ignores real recordings — personal biosignal data. The tool takes paths as arguments.)
 
 ## Method
 
@@ -35,7 +35,7 @@ recording simultaneously — so all three legs the acceptance names exist at onc
   is the raw-ECG HR, per `CLAUDE.md` §🎙️ — never the smoothed device `_HR.txt`).
 - SPO2 CSV → the ring's own 1 Hz `Pulse Rate`.
 
-Each series is stamped in absolute floating `tMs`; medians are compared over the window where all
+We stamp each series in absolute floating `tMs`; we compare medians over the window where all
 three overlap (a chest-strap ECG clip covers the last ~96 s of the ring session).
 
 ## Result — PASS
@@ -59,7 +59,7 @@ agreement. Morphology fiducials present.
 
 ## The one caveat, recorded honestly
 
-This session was captured **before PR #276**, so the file carries the O2Ring value **replicated
+We captured this session **before PR #276**, so the file carries the O2Ring value **replicated
 across `channel 0/1/2`** — a 3-column layout, which `parsePPG` tags `site: 'wrist'`. The
 degenerate-channel guard (`distinctChannelIdx`) collapses the identical columns to ONE before the
 consensus vote, which is exactly why `ledSingleChannel` is `true` and the agreement is `null`: the
@@ -67,7 +67,7 @@ run took the honest single-channel path #275 built. The HR numbers above are the
 path produces on real optical data.
 
 A **post-#276 capture writes a genuine 1-column file** (`ppg1` stream) that `parsePPG` tags
-`site: 'finger'` directly, without relying on the guard. That path is proven byte-for-byte on the
+`site: 'finger'` directly, without relying on the guard. We proved that path byte-for-byte on the
 committed synthetic twin (`synthetic_ppgdex_o2ring_finger.txt`, 48 gated assertions). Re-running this
 same round-trip on a fresh post-#276 session — to see `site: 'finger'` end-to-end on real data — is
 the one belt-and-suspenders step left; it needs a fresh worn capture, and changes none of the DSP
@@ -102,7 +102,7 @@ HRs from ~50 to ~62 bpm, and matches the ring's own field even more tightly.
 
 ## `site='finger'` end-to-end on a real 1-column capture (added 2026-07-20)
 
-The capture daemon was restarted on the post-#276 code, and a fresh finger session was recorded —
+We restarted the capture daemon on the post-#276 code, and we recorded a fresh finger session —
 this time a **genuine single-column file** (`Phone timestamp;sensor timestamp [ns];channel 0`), not
 the replicated shape. So the site tag now comes straight from the parser, with no reliance on the
 degenerate-channel guard:
@@ -123,7 +123,7 @@ ran over a **366 s** overlap:
 | ring's own 1 Hz field | 60.0 bpm | Δ 0.3 |
 | **H10 ECG (gold standard)** | 60.9 bpm | Δ 1.2 |
 
-So the genuine 1-column finger capture is validated against both the ring's own field and a live
+So we validated the genuine 1-column finger capture against both the ring's own field and a live
 chest-ECG gold standard, all within ~1 bpm. This closes the one thing the earlier
 replicated-capture round-trip couldn't show: a real 1-column file tagging `site='finger'`
 **directly**, without the guard collapsing anything.

@@ -17,24 +17,24 @@
 | mutation engine | `tools/mutate.mjs` · statement deletion `tools/stmt-delete.mjs` · XMT `tools/extreme-mutate.mjs` |
 | coverage map | `~/Tepna/.git/tepna-mutation/per-group.json` |
 
-A **surviving mutant is the finding**: the code was changed and the whole suite stayed green,
+A **surviving mutant is the finding**: we changed the code and the whole suite stayed green,
 so nothing tests that line — whatever the coverage number says. A survivor is NOT proof of a
 bug; some are legitimately untestable. Triage is the reader’s.
 
 ## Totals
 
 **Scope: the JavaScript DSPs only.** `capture-host/` is a separate lane (mutmut, ~74.6 % at last
-audit) and none of its mutants are counted here — do not read the fleet row as a project-wide figure.
+audit) and this file does not count any of its mutants — do not read the fleet row as a project-wide figure.
 
 - **open** — survivors with no recorded classification: the actual outstanding work.
 - **classified** — survivors already proven to have no distinguishing input (`tools/mutate-equivalence.json`).
   They cannot be killed by any test, so writing one for them is wasted effort.
 - **invalid** — mutants that failed to run. They leave the denominator SILENTLY, so a kill rate
   computed beside a large invalid count is provisional (one file once ran 73 % invalid).
-- **state** — `complete` is recorded on a clean exit; `unknown` means nothing here can vouch for it.
-- **stale classifications** — ledger entries that no longer match any survivor. The ledger is keyed
-  by LINE, and lines move, so a classification silently stops applying when the file is edited.
-  A VOID file (its canary survived) measured nothing at all and its counts must not be quoted.
+- **state** — the tool records `complete` on a clean exit; `unknown` means nothing here can vouch for it.
+- **stale classifications** — ledger entries that no longer match any survivor. The ledger uses a key
+  of LINE, and lines move, so a classification silently stops applying when someone edits the file.
+  A VOID file (its canary survived) measured nothing at all, so do not quote its counts.
 
 | file | tested | killed | survived | **open** | classified | invalid | kill rate | state |
 |---|---:|---:|---:|---:|---:|---:|---:|---|

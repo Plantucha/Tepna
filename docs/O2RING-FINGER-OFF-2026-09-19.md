@@ -24,7 +24,7 @@ OFF1b 14,982 · OFF2a 5,757 · OFF2b 15,023 · OFF3a 2,690 · OFF3b 14,961 sampl
 removal transition: 80→82→…→95→100, first 100 at sample 17). OFF2a/OFF3a: first sample after removal already 100.
 
 **What ends an off-finger stream — both corpus quanta explained, measured three times each:**
-- the daemon's doff-pull (`pull.on_doff`, settle 45 s) pauses live capture: OFF1 link lost at +33 s then pull at +58 s;
+- the daemon's doff-pull (`pull.on_doff`, settle 45 s) pauses live capture. OFF1 link lost at +33 s then pull at +58 s;
   OFF2 pull at +50 s (link kept); OFF3 pull at +25 s (link kept). → the ~5,9xx-sample (~47 s) corpus tail.
 - after the pull the daemon reconnects to the off-finger ring and it streams flat 100 until its own idle timer:
   last sample 121 s / 120 s / 120 s after reconnect (`alerts.RING_IDLE_TIMER_S` = 121.9). → the 14,9xx-sample
@@ -36,7 +36,7 @@ ON1 10:33:52–10:37:55 · OFF1 10:38:00 → link lost :33 → pull :58 → reco
 ON2 10:43:09–10:45:28 · OFF2 10:45:33 → pull 10:46:22 → reconnect :32 → idle-off 10:48:32 ·
 ON3 10:49:25 (stayed worn to ~11:02; the 10:51:30 removal did not happen) · OFF3 11:02:25 → pull 11:02:50 →
 reconnect 11:03:10 → idle-off 11:05:10.
-File: fingeroff-session-20260919103348_PPG.txt (a copy is retained in the capture box's exports; the capture itself is untouched).
+File: fingeroff-session-20260919103348_PPG.txt (the capture box keeps a copy in its exports; the capture itself is untouched).
 Second witness: OXYLIFE.csv rows at the same instants show `link lost` / `paused_for_pull` / `connecting` states.
 
 ---
@@ -73,7 +73,7 @@ Invalid: "press the ring" (rigid — scored as HANDLING); first "lamp" (no sourc
 - half-off: nothing — still worn. Baseline carried one spontaneous 39-sample zero run.
 
 **Observation, no mechanism attached:** 0 and 199 arrive TOGETHER as short full-scale excursions whenever the pulsatile
-signal is disturbed or lost, and the stream drops to FLAT 100 in the same episodes — the same rest value as no-finger.
+signal suffers disturbance or loss, and the stream drops to FLAT 100 in the same episodes — the same rest value as no-finger.
 So **off-finger ⇒ 100 (morning) does not give 100 ⇒ off-finger**: 100 means "no pulsatile AC signal", of which no-finger
 is one cause. And no stimulus produced a steady rail.
 

@@ -7,7 +7,7 @@
 
 # Formulas used by the stage lab — what, whose, where, how
 
-Rule of this page: a formula is listed only if code uses it. "Pinned" means the constants are the published ones; "fitted" means the structure is published and the constants were fitted here (as the cited authors fitted theirs), on which cohorts the brief says. Numbers quoted are from the brief and carry its pre-stated bands; nothing here is a published rate (P5 gate).
+Rule of this page: we list a formula only if code uses it. "Pinned" means the constants are the published ones. "Fitted" means the authors published the structure and we fitted the constants here, as the cited authors fitted theirs, on the cohorts the brief names. Numbers quoted are from the brief and carry its pre-stated bands. Nothing here is a published rate (P5 gate).
 
 ## 1 · Signal harmonisation (the ring's view of a PSG)
 

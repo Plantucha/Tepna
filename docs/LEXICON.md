@@ -27,9 +27,9 @@ Read end to end it is a literal **reflex arc**:
   inward. OxyDex senses oxygen; ECGDex senses cardiac electrical activity; PulseDex senses
   raw beat-to-beat timing; GlucoDex senses glucose; HRVDex summarizes variability. A receptor
   does one transduction well — that is why a node is single-signal.
-- **Ganglior = the relay bus.** *Ganglia* are the nerve junctions where signals are routed and
+- **Ganglior = the relay bus.** *Ganglia* are the nerve junctions where the body routes and
   relayed. Ganglior is where node exports converge as events. The name fits the role exactly;
-  it is frozen and untouched. (The `fascia` input alias is read for back-compat only.)
+  it is frozen and untouched. (The system reads the `fascia` input alias for back-compat only.)
 - **The Integrator = central integration.** Afferent signals converge here and become a single
   coherent percept — the longitudinal, cross-signal picture no single receptor can produce.
 - **"Tepna" = the tagline, not a sibling brand.** It names *what the system produces*
@@ -69,7 +69,7 @@ the system **surfaces insight**. Keep the verbs afferent → efferent.
   when used adjectivally ("an ANS-intelligence read-out").
 - **Export schema strings stay lowercase-dotted:** `ganglior.node-export`, `ganglior.crossnight`.
   Code identifiers are not prose — do not title-case them.
-- **Evidence + depth vocabulary is fixed** (see the Metric Registry): depth tiers are
+- **Evidence + depth vocabulary stays fixed** (see the Metric Registry): depth tiers are
   **Core · Advanced · Research**; evidence classes are **Validated · Emerging · Experimental ·
   Heuristic**. Always those words, in that order (the order is the confidence ladder).
 
@@ -83,7 +83,7 @@ When a new signal earns a receptor, name it deterministically:
    - Common word → title-case it: `Pulse`, `Gluco`, `Oxy`, `Sleep`.
    - Established acronym → keep it all-caps: `ECG`, `EEG`, `EMG`, `CPAP`.
 2. **Append `Dex`** (capital D, closed compound): `CPAPDex`, `EMGDex`, `TempDex`.
-3. **One signal per node.** If you are tempted to sense two signals, that is two nodes. (Fusion is
+3. **One signal per node.** If you want to sense two signals, that is two nodes. (Fusion is
    the Integrator's job, never a node's.)
 4. **Declare its metric registry** (`<node>-registry.js`) with the two axes for every surfaced
    metric — `depth` (Core/Advanced/Research) and `evidence` (Validated/Emerging/Experimental/

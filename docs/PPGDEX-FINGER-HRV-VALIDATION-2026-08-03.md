@@ -5,7 +5,7 @@
 
 # O2Ring finger PPG — per-metric HRV tier verdict against paired chest ECG
 
-**One-line verdict: NO metric is promoted. Every criterion in §4 fails, measured.** `sdnnRobust`,
+**One-line verdict: we promote NO metric. Every criterion in §4 fails, measured.** `sdnnRobust`,
 whole-record RMSSD and the jitter budget all miss their bars on the ≥10-night corpus, so the finger's HRV
 family stays **`emerging`** — which is a legitimate outcome §4 names explicitly, not a deferral.
 
@@ -69,13 +69,13 @@ original figure could each explain it. What *is* established is that both claims
 the only committed instrument that exists**.
 
 The second one ships to users as guidance (*"use sdnnRobust for cross-node SDNN comparison"*), so it owes
-a re-derivation. That edit is on the compute path and belongs with §4's ratifier; it is recorded here as a
+a re-derivation. That edit is on the compute path and belongs with §4's ratifier; we record it here as a
 finding, not actioned.
 
 ## 5 · Why the instrument is the headline
 
 Three numbers in this work were wrong before they were right, and **all three came from the apparatus, not
-the data** — each plausible enough to have been published:
+the data** — each plausible enough that someone could have published it:
 
 | reported | cause |
 |---|---|
@@ -98,6 +98,6 @@ reporting grid-quantised lags.
 - **CVHR agreement on sleep nights** — the one §4 criterion not yet measured.
 - **A re-derivation of the two non-reproducing reference figures**, or an explanation of the gap. Until
   then, cross-node SDNN guidance rests on a number this corpus does not support.
-- **Jitter reduction at source.** The budget is closed-form (`PPGDEX-ALGORITHM-DEEP-DIVE` §2.1): whole-record
+- **Jitter reduction at source.** The budget has a closed form (`PPGDEX-ALGORITHM-DEEP-DIVE` §2.1): whole-record
   RMSSD cannot reach 2 % bias until PPI jitter drops to ≤ 4.98 ms. At 8.16 ms the finger is ~1.6× over.
-  Any accuracy proposal should be scored in *milliseconds of jitter removed*, or it is not addressing this.
+  Score any accuracy proposal in *milliseconds of jitter removed*, or it is not addressing this.

@@ -7,7 +7,7 @@
 `cohortGen + kernel` versions alone (no raw files stored). Worker-pool and single-thread
 engines produce **bit-identical** per-seed results (verified). Every run stamps its pins
 (`cohortGenVersion`, `dexVersion`, `kernelHash`) into `summary.json` → `reproducibility{}`
-and the downloadable `manifest.json`. Honest scope: results are validated against the
+and the downloadable `manifest.json`. Honest scope: the harness validates results against the
 **synthetic** ground truth this harness plants — they certify pipeline behavior and internal
 coherence, **not** real-world clinical accuracy.
 
@@ -45,7 +45,7 @@ See `COHORT-VALIDATION-BRIEF.md`.
   `Dex-Test-Suite.html`); **26/26 checks green, cross-night ODI-vs-AHI R² = 0.929.** Per-night
   bands are wide by design (the documented ODI-4 undercount); the real OxyDex gate is the
   cross-night calibration correlation — it catches a detector that stops tracking severity.
-  Clock Contract is checked too: parsed `t0Ms` must equal each night's ground-truth `t0Ms`.
+  The gate checks the Clock Contract too: parsed `t0Ms` must equal each night's ground-truth `t0Ms`.
 - **`cohort-runner.html`** — shell + UI (progress/ETA/throughput, calibration scatter,
   live histograms, severity×arc coverage, node-health, failure ledger), single-thread
   loop, IndexedDB append-only resume (refresh/crash-safe), real `IntegratorDSP.normalizeFile

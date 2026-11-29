@@ -30,7 +30,7 @@ here needs only the XML, which is already local — no EDF, no download.
 scored hypopneas without requiring a 4 % desaturation, and hypopneas are ~6 of every 7 events in the
 AHI. An ODI-derived AHI estimate is therefore being asked to count events that mostly produce no
 qualifying desaturation at all — it *structurally* cannot track SHHS AHI, and the shortfall is
-definitional before any detector behaviour is involved. Do not pair them; see
+definitional before any detector behaviour matters. Do not pair them; see
 `tools/nsrr-oxydex-odi.mjs`.
 
 ## Desaturation, arousal, sleep
@@ -87,8 +87,8 @@ documentation later shows a non-zero state under which the reading is still true
 over-conservative by a known, reported amount and restates from `inRangeFlaggedSec`. And it does not
 rescue the ODI-4 surrogate — `papers/odi4-ahi-bias.html` finds ODI-4 under-reads scored AHI, and
 masking pushes ODI-4 lower still, so the corrected detector sits **further** below the reference.
-SHHS-derived figures published before 2026-09-20 were produced without this channel; whether to
-regenerate them is recorded as residue.
+We produced SHHS-derived figures published before 2026-09-20 without this channel; whether to
+regenerate them is a residue we record.
 
 ## Method
 

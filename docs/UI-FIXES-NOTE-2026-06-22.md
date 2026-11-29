@@ -66,4 +66,4 @@ Normal-variance data is unaffected (the existing `zLatest finite` + baseline-rec
 ## Not changed (considered, left intentionally)
 - `buildHash` fields (documented coarse / non-deterministic; GATE A uses `manifestHash`).
 - Other DSP `||1e-9` guards (bounded correlation/slope denominators — not the user-visible σ class).
-- HRVDex has no `*-cross.js` (its z is computed differently) — unaffected by §2.
+- HRVDex has no `*-cross.js` (it computes its z differently) — unaffected by §2.

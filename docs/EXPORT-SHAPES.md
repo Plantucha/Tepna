@@ -80,13 +80,13 @@ the fold all build the same host axis and publish the same measured spread. Befo
 omitted the module, published null with the reason `no DexClock in this bundle`, and a `spreadMs` NUMBER
 meant "co-loaded run" (residue `2026-09-22-ppgdex-fixture-spread-not-bundle-reproducible`). The null branch
 remains for a realm that loads no `clock.js`.
-Emission is still staged per node — the other five do not emit it yet, and a missing block on THEIR exports is
+Emission is still staged per node — the other five do not emit it yet, and an absent block on THEIR exports is
 not a defect. **The Integrator consumes it (roadmap §8, 2026-09-21; the generic `adaptEnvelopeNode` too since
 2026-09-22, so an ECGDex export's recording-level map is consumed the same way):** `adaptOxyDex` turns each block into a
 REF on the rec (`measurements.blocks.<id>` = metricId · value · basis · window · code · evidence join ·
 `provenance: resolved | unresolved` + reason) and the fusion export's `nodes[].measurements` carries
 those refs forward — never the payload. Absence adds no key (a legacy export fuses byte-identically);
-a block whose refs do not resolve (inputHash ≠ the element's contentId, missing code identity, value ≠
+a block whose refs do not resolve (inputHash ≠ the element's contentId, absent code identity, value ≠
 the element scalar, non-positive window) is marked `unresolved` loudly and never silently accepted.
 
 **Back-compat:** additive, so **consumers tolerating its absence is the contract**, gated the same way
@@ -107,7 +107,7 @@ Field rules a reviewer should know without reading the module:
 - **∅ at every optional field.** `window.spreadMs`, `uncertainty` and `evidence.envelopeRef` are
   `null` **with a reason beside them**, never `0` and never silently absent — "unknown" is a valid
   state, and a `spreadMs: 0` asserts the two clocks agreed exactly, which is a claim nobody made.
-- **`window.clockDomain` is named** (`device | host | host-corrected`), never implied.
+- **`window.clockDomain` names its domain** (`device | host | host-corrected`), never implied.
 
 ## `recording.timing` — one shared timing block on every node-export (additive, PATCH; all eight nodes since 2026-10-29)
 
@@ -116,7 +116,7 @@ Specified by `briefs/DEVICE-TIME-HANDLING-2026-10-29-BRIEF.md` U5 and built by *
 
 **What it replaced.** Three nodes reshaped the `DexClock.hostAxis` verdict by hand, field by field, and a
 reshape drops whatever it does not name. `stability` was computed in `clock.js` and vanished one layer
-down; `independent` and `spreadMs` were discarded a line after they were measured; `tau0` and `noiseType`
+down; the reshape discarded `independent` and `spreadMs` a line after the node measured them; `tau0` and `noiseType`
 were read back off names the spine never wrote, so both exported as permanent `null`. Each loss cost its
 own trace. The other five nodes published no timing provenance at all, so a consumer could not tell
 "this input carries one clock" from "nobody looked" — different facts, and only one is a measurement.

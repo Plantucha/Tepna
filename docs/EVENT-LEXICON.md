@@ -39,7 +39,7 @@ surge — the migration is non-breaking by construction. Separately, `fusePeriod
 
 ## 2. Node-scoped impulses (no cross-node fork — documented for completeness)
 
-These are emitted by exactly one node and consumed structurally; they do **not** participate in the
+Exactly one node emits each of these and the Integrator consumes them structurally; they do **not** participate in the
 apnea `gather()` sets, so they need no canonicalization:
 
 | Impulse | Node | Notes |
@@ -105,7 +105,7 @@ produced it.* Nothing more.
 
 ⚠️ **Nothing emits these yet.** Like the measurement block, the shape is specified and validated before
 any node writes it; emission is staged per node (roadmap §3, OxyDex first) because each stage
-re-records that node's fixtures. A missing `evidenceRef` on today's events is not a defect.
+re-records that node's fixtures. An absent `evidenceRef` on today's events is not a defect.
 
 ## 5. What this pass changed (and what it deliberately did not)
 
@@ -298,7 +298,7 @@ and, on the demo path, place the synthetic SA2 desaturations (`cpapdex-app.js`) 
 They are **NOT emitted as `ganglior_events[].impulse`**: CPAPDex's bus emissions are `desat_event`,
 `large_leak`, and `periodic_breathing` (`cpapdex-fusion.js` `cpapEvents`). So `apnea` / `hypopnea` / `rera`
 are **not** cross-node impulse names and carry no canonicalization in §1 — they are device-internal classes,
-catalogued here for completeness so the next reader doesn't mistake them for a missing impulse.
+catalogued here for completeness so the next reader doesn't mistake them for an absent impulse.
 
 **Decision (deferred, recorded — §D1):** whether `fuseApneaEvents` should **corroborate a device-scored
 apnea/hypopnea against an OxyDex/ECGDex desat+surge** — the SAME shape as the §15 fix that keyed the desat

@@ -6,9 +6,9 @@
 # Three-cornered-hat — real-data validation (Integrator TCH · ρ-from-motion · reference-free σ)
 
 **One-line.** The Integrator's reference-free per-sensor HR-error σ (`_tchHat`) and its motion-derived ρ
-(`_tchRhoFromMotion`) were validated **only synthetically** (the FU-II code-gated golden). This note records
+(`_tchRhoFromMotion`) had **only synthetic** validation (the FU-II code-gated fixture). This note records
 the **first real-data validation**, on a genuine co-recorded **O2Ring + Polar H10 + Verity Sense** corpus —
-the input FU-III §1 was blocked on. It is a validation write-up, **not a gate** (per the brief).
+the input that blocked FU-III §1. It is a validation write-up, **not a gate** (per the brief).
 
 ## 1. Data & method
 - **Corpus:** one subject, nightly tri-device sleep recordings **2026-06-10 → 2026-07-05**. Devices: O2Ring
