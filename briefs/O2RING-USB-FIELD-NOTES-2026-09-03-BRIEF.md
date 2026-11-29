@@ -32,7 +32,7 @@ prepended — a 65-byte write for a 64-byte report. Replies come back on **inter
 
     interface 0 · SET_IDLE(0) wIndex 0 · SET_REPORT Output wValue 0x0200 length 64 · read IN 0x81
 
-**[HW] What is NOT in it, each having been tried:** no `SET_INTERFACE`, no `0x10` SETUP command
+**[HW] What is NOT in it; we tried each one:** no `SET_INTERFACE`, no `0x10` SETUP command
 before AUTH, and no second endpoint. There is one IN endpoint and it is `0x81`.
 
 ⚠️ **[HW] `0x83` in the first capture was a different device on the bus** — a mouse/keyboard/BT
@@ -94,7 +94,7 @@ and answered nothing; at address 12 it answered in about ten seconds.
 three times before concluding anything is wrong. An autonomous puller probably needs a switchable
 powered hub for this reason.
 
-⚠️ **[HW] DISPROVEN: the "reset and it persists for ~150 s" theory.** It was tested on hardware and
+⚠️ **[HW] DISPROVEN: the "reset and it persists for ~150 s" theory.** We tested it on hardware and
 is false. Do not build a timing window on it.
 
 ## 5 · The pull, and its two traps
@@ -137,10 +137,10 @@ with ~20 bytes on its pairing connect and with **16 bytes** on later ones — `e
 observed connects — and those plaintext sessions worked completely: serial, firmware, file list, four
 file pulls. **This falsified the obvious rule.** "Any reply to `0xFF` ⇒ refuse" would have refused the
 connects that moved all the data. Both clients therefore key on *too short to carry a key blob*,
-which is measured, and never on *is an echo*, which is not.
+which we measured, and never on *is an echo*, which we did not measure.
 
 **[INF] The 16-byte reply is probably an echo** of the 16-byte auth payload we send — it is the right
-length. Nothing depends on this and it has never been verified.
+length. Nothing depends on this and nobody has ever verified it.
 
 **[INF] Only the first connect after pairing seems to offer AES.** A pattern across two nights, not a
 mechanism anybody has established.
@@ -181,6 +181,6 @@ Three instances, all of which produced a green suite over something broken:
 
 **The general form**, worth stating because it also explains item 2: `0x2A26` is a value the ring must
 *choose to expose*, and does not. A reply to `0xFF` is a *behaviour it demonstrably produces*. A
-detector built on the second cannot be defeated by a missing characteristic; one built on the first is
+detector built on the second cannot fail because of an absent characteristic; one built on the first is
 only as real as the fake that supplies it.
 

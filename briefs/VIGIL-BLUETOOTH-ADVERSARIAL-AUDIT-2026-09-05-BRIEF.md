@@ -8,7 +8,7 @@ testing. find errors or even potential errors and write them down."* This is tha
 layer of the BLE stack attacked with measurements and adversarial code-reading, **read-only** — no
 daemon restarts, no resets, no packets sent (standing vigil rules). Companion to the same-day
 inventory [`VIGIL-BLUETOOTH-ADAPTERS-2026-09-05-BRIEF.md`](VIGIL-BLUETOOTH-ADAPTERS-2026-09-05-BRIEF.md),
-which holds the adapter roster and the error census this audit builds on. Findings are labelled
+which holds the adapter roster and the error census this audit builds on. We label findings
 **ERROR** (happened, evidence attached) · **POTENTIAL** (a condition that can produce one) ·
 **FIXED-VERIFIED** (a prior finding checked and confirmed closed — listed so it is not re-found).
 Everything measured 2026-09-05 ~17:45–18:15 UTC on the box unless dated otherwise.
@@ -21,7 +21,7 @@ Everything measured 2026-09-05 ~17:45–18:15 UTC on the box unless dated otherw
   `_valid_mac`-gates `/api/bond` and `/api/forget` before any address reaches a shell-adjacent string.
 - Scan matching is **address-only** (#2232, `capture.py:1620` records the old name-contains behaviour).
 - The **radio-distress failover is ARMED** — `/api/state` now carries `radio_switches` (it did not on
-  2026-09-02 per RADIO-FAILOVER-DISTRESS-SIGNAL; the owner's arming decision has been taken).
+  2026-09-02 per RADIO-FAILOVER-DISTRESS-SIGNAL; the owner has taken the arming decision).
 - `ble_sniff.py` CRC/span defects (F1/F2 of the inventory brief) — fixed on
   `claude/ble-sniff-crcok-k4p`; the bit-flip near-miss MACs (`24:2C:AC:…` = Verity one bit off) that
   polluted earlier air analyses are instrument error, resolved.
@@ -332,7 +332,7 @@ session-crypto negotiation exists on the BLE transport — the §3.3 AES belongs
 ### 6.3 · C4 content-gate — exact rule for the PR (so nobody re-derives it)
 
 `tepna-update.sh` owes a restart iff **marker ≠ HEAD AND `git diff --name-only <marker>..HEAD --
-capture-host/` is non-empty**. Fail TOWARD restart: a missing marker, a marker sha unknown to git,
+capture-host/` is non-empty**. Fail TOWARD restart: an absent marker, a marker sha unknown to git,
 or a failing diff all restart (preserving the never-serve-stale-code guarantee); a docs-only delta
 updates the marker and skips. `--force-restart` bypasses the gate unchanged. Evidence for the cost:
 the measured 13:40:45 restart today deployed `93a17e27`, a docs-only commit, at a repo cadence of

@@ -9,7 +9,7 @@ Twelve tools emit `tepna.verdict/1` with status **UNKNOWN by design** (#2811, #2
 statistic, none pre-stated a band, and every one of their numbers is already on record. Under
 VERDICT-CONTRACT §1 a band written now against those numbers would be a number, not a test. The only
 route to a decided status is **a band pre-stated in a brief before a run on records the tool has not
-seen** — this brief is where such bands would be written. The owner's question is whether that campaign
+seen** — this brief is where we would write such bands. The owner's question is whether that campaign
 is worth its hours, and for which tools. Kestrel put the question 2026-09-22; it is unanswered.
 
 ## 2 · What "pre-stated" means for a re-run (the rule this brief would be held to)
@@ -20,7 +20,7 @@ is worth its hours, and for which tools. Kestrel put the question 2026-09-22; it
 2. The run scores **only records the tool has never scored** (§3 says which, per tool). A record the tool
    has seen — under any earlier version — is excluded, because the band was written by someone who has
    seen its number.
-3. The number is compared to the band **as written**. A band moved after the number is a number.
+3. The run compares the number to the band **as written**. A band moved after the number is a number.
    If the band was wrong (unit, direction, an impossible minimum), the run is reported UNKNOWN with the
    reason, the band is corrected in a dated amendment here, and the corrected band waits for the NEXT
    unseen set. It never re-judges the run that exposed it.
@@ -87,7 +87,7 @@ the run is on records nobody has scored. Each names the statistic the tool ALREA
 2. **Which slice** — the 500-record slice (≈ 4–8 min per scorer) or the full held-out set (≈ 3.5 h).
 3. **The bands** — ratify, edit or strike each row of §4 before anything runs. A struck row keeps its tool
    UNKNOWN.
-4. **`cpap-oxy-couple`** — whether the box CPAP tree is synced to the rig first (an `ssh` job, owner-only
+4. **`cpap-oxy-couple`** — whether we sync the box CPAP tree to the rig first (an `ssh` job, owner-only
    by CLAUDE.md §👥.0), since no unseen CPAP night exists locally.
 
 ## Done when

@@ -14,9 +14,9 @@ This brief lists them all, plus the timing-and-disruptors report the owner added
 - their inputs;
 - the question each answers;
 - the piece that already exists;
-- what is missing before a click on the Nights page can run it.
+- what is absent before a click on the Nights page can run it.
 
-It builds nothing. Each report becomes its own unit when it is picked up.
+It builds nothing. Each report becomes its own unit when someone picks it up.
 
 Rule 0, run on rig with the bge-m3 index on 2026-10-11:
 - `cross-device fused analysis CPAP events SpO2 desaturation alignment` → `tools/cpap-oxy-couple.mjs`, `CPAP-REAL-CORPUS-2026-07-11`, `OXYDEX-NODE-EXPORT-ENVELOPE-FOLLOWUPS-II`;
@@ -82,22 +82,22 @@ A collector must sample it. Vigil's own chrony history needs no collector: `CLOC
 - **Correlation:**
   - per disruptor type, the change in arrival jitter and host jitter in a −5…+10 min window, against the same window at shuffled times (lift);
   - for continuous pairs (RSSI ↔ arrival jitter, temperature ↔ PLL frequency), a lagged correlation against a circular-shift null;
-  - no co-occurrence is reported without its null.
+  - we report no co-occurrence without its null.
 
 **Requirements set by the owner (2026-10-11): "make sure that history collector is passive and won't jitter more that time and any of this should be automatic without any tokens or human hand needed."**
 
 1. **Passive.**
    - One HTTP GET of `/metrics` per 60 s, with a 2 s timeout, at a fixed random second offset, never aligned to :00.
-   - Nothing else is asked of the NTP250. Nothing is written to it.
+   - We ask nothing else of the NTP250. We write nothing to it.
    - No NTP queries of our own: chrony already polls it, and the collector only reads chrony's state through `chronyc -n tracking` / `sourcestats`, which are read-only.
    - One process, standard library only, at `nice 19` and `ionice -c3`.
    - A failed or slow read writes an empty row with the reason (§∅). It never retries inside the minute.
 2. **Proven not to add jitter, measured not assumed.**
    - Before the collector is enabled for good, run it for a pre-stated A/B: ≥ 24 h on and ≥ 24 h off, interleaved in 6 h blocks.
    - Compare chrony's PPS offset RMS and `jitter_us` from `CLOCK.csv` across the blocks.
-   - The criterion is written before the run: the collector's blocks show no increase beyond the off blocks' own block-to-block spread.
+   - We write the criterion before the run. The collector's blocks show no increase beyond the off blocks' own block-to-block spread.
    - Emit one `tepna.verdict/1` (`gate: timing-collector-is-passive`).
-   - If it FAILS, the collector's cadence is lowered and the test re-run. It is never enabled on an assumption.
+   - If it FAILS, we lower the collector's cadence and re-run the test. We never enable it on an assumption.
 3. **Automatic, with no tokens and no human hand.**
    - The collector is a systemd unit plus timer, installed by the box's normal deploy. It is the owner's deploy, once.
    - It appends to a box-local daily file beside the nights (`/srv/tepna/timing/NTP250-YYYY-MM-DD.csv`), with retention under the box's existing policy.
@@ -108,7 +108,7 @@ A collector must sample it. Vigil's own chrony history needs no collector: `CLOC
 ## 3 · Rules every report inherits
 
 - **One `tepna.verdict/1` per report per night** (§🧾).
-  - The criterion is stated before the data is read.
+  - We state the criterion before we read the data.
   - A report whose inputs are absent is `NOT_RUN` with a named reason, never a zero.
   - A report whose window crosses a clock seam refuses with `clock-seam` (§∅, owner ruling 2026-09-17).
 - **Co-occurrence is never reported without a null.** Two busy event streams always overlap. The lift against a time-shifted surrogate (`event-coupling.js`) is the minimum.
@@ -118,13 +118,13 @@ A collector must sample it. Vigil's own chrony history needs no collector: `CLOC
 
 ## 4 · Not proposed
 
-- **PAT as a vascular or blood-pressure surrogate.** `INTEGRATOR-PAT-VASCULAR-2026-07-18` ran Phase 0 twice and both runs were NO-GO. It is closed as EXECUTED-AND-REFUTED and does not return as a report. The existing PAT and PAT-fused pages stay as they are.
+- **PAT as a vascular or blood-pressure surrogate.** `INTEGRATOR-PAT-VASCULAR-2026-07-18` ran Phase 0 twice and both runs were NO-GO. We closed it as EXECUTED-AND-REFUTED and it does not return as a report. The existing PAT and PAT-fused pages stay as they are.
 - **Sleep staging from fused motion and HR** is a research question (`MULTI-SENSOR-DERIVATIONS-2026-07-16`), not a report on existing pieces.
 
 ## 5 · Order
 
 1. **Timing and disruptors (§2c)**, which includes clock agreement, because every other report's honesty depends on it. Its passive-collector A/B (§2c requirement 2) runs before anything else in this brief.
-2. **Apnea typing** and **CPAP ↔ SpO₂ coupling**: built and validated, so only the route to a night is missing.
+2. **Apnea typing** and **CPAP ↔ SpO₂ coupling**: built and validated, so only the route to a night is absent.
 3. **Events by body position**: the most useful new join, with the posture half already shipped.
 4. **Heart response per event**, then **mask leak vs oxygen**.
 5. **Across nights**, once at least two of the above emit per-night verdicts it can trend.

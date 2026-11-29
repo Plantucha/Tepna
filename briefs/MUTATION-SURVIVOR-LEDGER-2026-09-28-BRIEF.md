@@ -5,7 +5,7 @@
 
 ## 1 · The problem, stated as a lifetime
 
-A mutation survivor is reported **against a PR's diff** and is never raised again once that PR
+The gate reports a mutation survivor **against a PR's diff** and never raises it again once that PR
 merges. The diff scoping is correct and is not what is being changed here — `mutation.yml` says it
 plainly (*"never judging code nobody touched"*), a full JS sweep is ~11,500 mutants ≈ 150 h, and
 capture.py cannot be swept at all (the memory refusal added in #3185 says so with numbers). But the
@@ -46,7 +46,7 @@ four days. Re-deriving the twelve cost one 70-second run; nothing short of that 
 recovered them, because the CI log renders the mutant text lossily and the artifact it came from is
 addressable only by a run id nothing on the merged commit points at.
 
-The twelve are seeded into the ledger with their `diff_key` strings as the first real entries. Their
+We seed the twelve into the ledger with their `diff_key` strings as the first real entries. Their
 prose classifications in the residue row (both-falsy, locale-dependent, absorbed-by-`c.strip()`,
 trailing-comment) are NOT carried over as `equivalent`: each still needs its probe run against
 original and mutant before it can be entered as `no-distinguishing-input`, and importing an argument
@@ -159,7 +159,7 @@ lane-independent, and two files would make "what is unclassified right now" a jo
 
 ### 2a · The key is CONTENT, and that is the whole design
 
-An entry is keyed on **module + function + the mutant's own `-`/`+` diff pair**, reusing
+An entry uses the key **module + function + the mutant's own `-`/`+` diff pair**, reusing
 `mutation_diff.diff_key` verbatim so a survivor entry and an equivalence entry for the same mutant
 carry the *same* string and can be cross-referenced by eye.
 
@@ -202,7 +202,7 @@ Ordinal `0` contributes nothing to the key string, so every entry written before
 keys identically and the ledger migrates without re-identifying a row — checked by `migrate`, which
 refuses rather than assuming it.
 
-**Where the position comes from.** mutmut discards it — `position.start.line` is computed in
+**Where the position comes from.** mutmut discards it — `position.start.line` appears in
 `mutation/file_mutation.py` only to filter on pragmas and coverage, `mutmut-stats.json` carries no
 line, and the mutant NUMBER is not a source-ordered substitute (measured: monotonic in **23 of 27**
 functions). But the gate's artifact already diffs each mutant against its original, so the hunk

@@ -15,9 +15,9 @@ next person does not re-derive any of this, and so every claim carries its sourc
 - **Tepna's implementation is clean-room, Apache-2.0.** `capture-host/as11_link.py` (when landed) is
   written FROM the published spec, not derived from any GPL code. This matters:
   **the reference implementation is GPL-3.0**; a GPL-derived module could not enter this
-  Apache-2.0 tree (CLAUDE.md §📜). It was the original *pointer* to the protocol and is credited
-  in early exploration only; nothing GPL is incorporated.
-- **No firmware modification** is performed or implied anywhere. Tepna reads; it does not patch the device.
+  Apache-2.0 tree (CLAUDE.md §📜). It was the original *pointer* to the protocol and we credit it
+  in early exploration only; we incorporate nothing GPL.
+- **No firmware modification** happens or is implied anywhere. Tepna reads; it does not patch the device.
 
 ## 1 · BLE transport
 
@@ -25,7 +25,7 @@ next person does not re-derive any of this, and so every claim carries its sourc
   `a6220003-…0003…` (notify, device→host). Confirmed live on device `ResMed 590541`.
 - **FIG framing** (every packet):
   `[sync:4 LE = 0xCAFEBABE][vcid:2 LE][len:2 LE][payload_crc32:4 LE][header_crc32:4 LE][payload]`.
-  CRC-32 is IEEE (`zlib.crc32`); the header CRC covers the 8 header bytes only. Packets are chunked into
+  CRC-32 is IEEE (`zlib.crc32`); the header CRC covers the 8 header bytes only. The host chunks packets into
   `MTU−3` ATT Write Requests (opcode 0x12); the AS11 supports MTU 247. **Never** use Write Long.
 - **VCIDs** (odd = host→device request, even = device→host response):
 
@@ -54,7 +54,7 @@ next person does not re-derive any of this, and so every claim carries its sourc
   `[iv:16 random][ AES-256-CBC( [payload_len:2 LE][json][zero-pad to 16-byte boundary] ) ]`.
   **Length-prefixed zero-pad — NOT PKCS#7.** Decryption reads the length and ignores padding.
 - **Status:** pairing PROVEN on the real device (SRP M2 verified); `as11_link.py` self-test (25 checks)
-  reproduces the full exchange against a simulated device. The encrypted read path is implemented but not
+  reproduces the full exchange against a simulated device. We implemented the encrypted read path but have not
   yet run end-to-end against hardware.
 
 ## 3 · RPC layer
@@ -62,7 +62,7 @@ next person does not re-derive any of this, and so every claim carries its sourc
 - **Message format:** requests are UTF-8 JSON, `jsonrpc` = the method's contract version (per-method, NOT
   interchangeable). Responses use `jsonrpc:"2.0"` and echo `id`. `params` is **omitted** for no-arg
   methods — an omitted member, `{}`, and `null` are all distinct to this firmware. Names are case-sensitive.
-- **Permission table** — a firmware bit per channel decides whether a command is accepted. Access sets:
+- **Permission table** — a firmware bit per channel decides whether the device accepts a command. Access sets:
 
   | Access set | Permission VCIDs (channels) |
   |---|---|
@@ -115,7 +115,7 @@ Independent of BLE — this is what `cpapdex-edf.js`/`cpapdex-dsp.js` parse off 
 **The AS11 date/time CANNOT be set by Tepna.** `SetDateTime` is `service` access = CAN + internal/cellular
 VCIDs only, with **no BLE VCID** — so the firmware permission table refuses it over Bluetooth regardless
 of pairing. The only paths that reach it are the vendor cloud (cellular `service` channel) and a physical
-CAN tap; the LCD menu exposes time-zone only; firmware patching is excluded by rule. This is why the
+CAN tap; the LCD menu exposes time-zone only; a rule excludes firmware patching. This is why the
 device drifts unboundedly when its cellular link is not syncing, and why the **data-side correction**
 (`fitClockOffsetSegments`, `CPAP-CLOCK-LONGITUDINAL-SEGMENT`) is the only available fix. `GetDateTime` IS
 readable over BLE, so the drift can be *measured* live even though it cannot be *corrected* on-device.

@@ -11,18 +11,18 @@
 > where §3–§5 say `hci_usb` / `vigil-sdc.conf` / `vigil-main.c.patch` / `2fe3:000b`, read §0b's
 > replacements.
 
-**Read this before touching a new dongle.** Two units have been flashed so far and each cost a
+**Read this before touching a new dongle.** We have flashed two units so far and each cost a
 session-day to a failure that gave no error message: the first (Raytac, 2026-07-26) booted into
 silence because the *regulator* config of the wrong board file collapsed the rail; the second
 (Holyiot-21017, 2026-09-07) flashed, enumerated, brought up HCI with the right address — and heard
 **one** device, because its PA/LNA sat in TX mode on two pins the board file had given to a UART.
-Both were settled by the same thing: **the schematic, read before the build.** The third adapter is on
+The same thing settled both: **the schematic, read before the build.** The third adapter is on
 its way. This brief is so that it takes one pass.
 
 Companion: [`ZEPHYR-INSTRUMENT-2026-08-23-BRIEF.md`](ZEPHYR-INSTRUMENT-2026-08-23-BRIEF.md) (why the
 dongle exists — the open, reflashable timing instrument; radio-timestamp bands) and
 `capture-host/deploy/flash-nrf52840-hci.sh` (the vanilla-Zephyr-LL build path and its BOARD warning).
-The files this brief builds from are committed under **`capture-host/deploy/nrf52840/`**.
+We committed the files this brief builds from under **`capture-host/deploy/nrf52840/`**.
 
 ---
 
@@ -272,7 +272,7 @@ so the MAC is fixed per chip and identical on every host). Both files are in `ca
 
 Why the Raytac board file is the base even for the Holyiot: same Open-bootloader partition layout
 (app at `0x1000`), same LDO-only regulator, same LED pins. The only things it gets wrong for the
-Holyiot are the UART pins (fixed by the overlay) and the missing FEM (added by it). A dedicated board
+Holyiot are the UART pins (the overlay fixes them) and the absent FEM (the overlay adds it). A dedicated board
 definition would be cleaner and is not worth the maintenance for two units.
 
 **The three tells to check in the build output before packaging** (each one was the whole bug once):
@@ -324,7 +324,7 @@ only if the NCS workspace is gone. It has no FEM overlay and no fixed-address pa
      -p /dev/serial/by-id/usb-Nordic_Semiconductor_Open_DFU_Bootloader_<serial>-if00
    ```
    "Device programmed." then the dongle resets into the app on its own — `2fe3:000b` within ~3 s.
-3. `dialout` membership is required for the port; the trigger path (`-snr`) is **not** usable as a user
+3. The port requires `dialout` membership; the trigger path (`-snr`) is **not** usable as a user
    (`LIBUSB_ERROR_ACCESS`) and is not needed — the magnet replaces it.
 
 Failure shapes, in the order to suspect them:

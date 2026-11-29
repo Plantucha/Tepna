@@ -14,7 +14,7 @@ a pin obeyed too literally can lose a night, which is worse than a night capture
 **Owner decision 2, same day, after the §4b experiment: ONE SYSTEMD INSTANCE PER ADAPTER
 (`tepna-capture@sena` / `@ub500` / `@intel`), and the runtime override machinery §3.3 originally
 specified is WITHDRAWN.** Those two decisions fit together rather than conflicting: the pin stays a
-preference, but the way a wedge is survived changes from *relocate the devices* to *restart that one
+preference, but the way we survive a wedge changes from *relocate the devices* to *restart that one
 adapter's instance*. §3.3b is the design; §3.3 records what was withdrawn and why, because the reason
 is the reusable part — **compensating machinery is what you build when recovery is expensive.**
 
@@ -33,7 +33,7 @@ Three-way counterbalanced scan, 2026-08-26, per-advertisement RSSI (not a cached
 **The UB500 hears ~6× what the Intel does and reaches deepest.** That is a large enough difference to
 make "which radio carries which device" a decision worth being able to *express*.
 
-⚠️ **The Sena row is CONFOUNDED and must not be quoted as its performance.** The daemon uses `hci1`
+⚠️ **The Sena row is CONFOUNDED. Never quote it as its performance.** The daemon uses `hci1`
 as the live capture adapter, so the scan competed with its own operations; a −86 floor while hearing
 60 devices is the signature of a truncated scan, not a deaf radio. Its true figure is **≥** shown. A
 clean number needs the daemon paused. Recorded this way deliberately — an earlier version of this
@@ -71,8 +71,8 @@ devices:
 ```
 
 Absent key ⇒ inherit the global. **No existing config changes meaning**, and a config that sets
-nothing behaves exactly as today. An `hciN` name is accepted for symmetry with the CPAP but a **MAC
-is preferred and should be what we write**, because `hciN` re-enumerates across reboots — measured
+nothing behaves exactly as today. The config accepts an `hciN` name for symmetry with the CPAP but a **MAC
+is preferred and should be what we write**, because `hciN` re-enumerates across reboots — we measured
 2026-08-25, one reboot moved the Sena from `hci3` to `hci1`.
 
 ### 3.2 Resolution — one function, shared with the CPAP path
@@ -251,7 +251,7 @@ writers never contend — they were never the shared part. Only the *aggregated 
 
 ## 5 · Done when
 
-- [ ] `resolve_adapter(spec)` is shared by the wearable and CPAP paths — one resolver, not two.
+- [ ] The wearable and CPAP paths share `resolve_adapter(spec)` — one resolver, not two.
 - [ ] Optional per-device `adapter:` parsed; absent ⇒ inherits the global; **an existing config's
       behaviour is byte-identical** (gate-asserted, not asserted in prose).
 - [ ] All five bonding call sites take the device's effective adapter.

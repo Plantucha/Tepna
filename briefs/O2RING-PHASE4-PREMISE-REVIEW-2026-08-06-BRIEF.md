@@ -40,7 +40,7 @@ archive of stripped files cannot benefit from it.
 
 ## 3 · What the residual defect actually is, measured
 
-Markers are inserted rows (proven across 17 nights — `DEVICE-RATE-TRUTH` §6.4a), and the grid writes
+Markers are extra rows that the device inserts (proven across 17 nights — `DEVICE-RATE-TRUTH` §6.4a), and the grid writes
 **uniformly spaced** timestamps. Measured on the 2026-08-04 night (3 672 646 rows):
 
 | | |
@@ -58,7 +58,7 @@ right fix is to **advance the grid only on real samples, at 125.000, and give a 
 its insertion point without consuming a slot** — which keeps the file lossless (§2), keeps the header
 byte-identical (`oxydex-dsp.parseCSV` byte-identity is gate-asserted), and removes the sawtooth.
 
-**Whether that sawtooth matters is unmeasured**, and that is the gap: it is locked to the beat, so it
+**Whether that sawtooth matters is unmeasured**, and that is the gap: it locks to the beat, so it
 largely cancels in RR intervals. Nobody has shown it moves an HRV number. §4 is worth more.
 
 ## 4 · THE LIVE DEFECT: the three-cornered hat accepts a drawn axis; closure no longer does

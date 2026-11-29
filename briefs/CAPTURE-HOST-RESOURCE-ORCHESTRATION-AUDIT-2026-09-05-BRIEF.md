@@ -3,7 +3,7 @@
 
 # Capture-host resource orchestration — audit, diagnosis, smallest change set
 
-Charter: make the capture host run a multi-device overnight capture unattended — several BLE
+Charter: make the capture-host run a multi-device overnight capture unattended — several BLE
 adapters, several device links, concurrent acquisition / storage / processing / health / recovery —
 without one resource starving or wedging another. Reference for *principles only*:
 [AirCANnect](https://github.com/m-kozlowski/aircannect) (ESP32/FreeRTOS CAN bridge). Nothing was

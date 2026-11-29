@@ -33,7 +33,7 @@ Protocol source throughout: `m-kozlowski/airbreak-plus docs/as11` (`rpc_protocol
 ⚠️ `config.example.yaml` says `Summary` is "the ONLY type the device is known to serve" and that a guessed
 name returns `-32602`. That refutes the *guessed string*, nothing more. The names in this brief are the
 documented selectors, spelled exactly; a `-32602` on one of them is a finding about that selector on this
-firmware and is recorded as such, never generalised.
+firmware. We record it as such and never generalise it.
 
 ## 1 · Scope and non-goals
 

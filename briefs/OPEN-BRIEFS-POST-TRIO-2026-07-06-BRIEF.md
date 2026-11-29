@@ -28,7 +28,7 @@ grep -h -m1 -oP '^\*\*Status:\*\*\s*\K\S+' briefs/*.md | sort | uniq -c   # the 
 A `REFERENCE (living)` stamp is a promise to re-verify, and this one sat at `last-verified: 2026-07-06` for
 four weeks while roughly 70 briefs changed status underneath it. A stale snapshot of *which work is open* is
 worse than no snapshot: a reader trusts it and picks up something already finished, or misses something that
-started after it was written. Two sources of truth for the same fact is the problem; `DOCS-INDEX.md` is the
+started after the author wrote it. Two sources of truth for the same fact is the problem; `DOCS-INDEX.md` is the
 one with a gate behind it.
 
 This is the `CLAUDE.md` §📌 sanctioned relocation, done deliberately with this stub so existing

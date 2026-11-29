@@ -50,7 +50,7 @@ drop acting on that reading disconnects a sensor mid-night.
 
 ## 2 · The worn detector is calibrated at a rate the box no longer uses — BLOCKING
 
-`optical_worn`'s threshold (5,000) and its worn cluster (129–207) were derived from corpus data at
+We derived `optical_worn`'s threshold (5,000) and its worn cluster (129–207) from corpus data at
 **55 Hz** PPG. At **176 Hz** the ambient channel reads ~650,800 with a spread of 208 counts — a pegged
 value, not a light level — which lands in the old "desk" cluster no matter what. Measured on a worn
 armband 2026-08-10: median |ambient| 650,827 while the PPG showed a textbook pulse at ~57 bpm.
@@ -69,7 +69,7 @@ default → 176 Hz in the morning, worn detection calibrated at 55 Hz in the eve
    records: Polar documents it as unreliable, failing toward a false `worn`.
 4. Only then restore `power.drop_not_worn_sec = 180`.
 
-⚠️ The afternoon measurement that appeared to validate the detector was taken on a genuinely unworn
+⚠️ We took the afternoon measurement that appeared to validate the detector on a genuinely unworn
 device, so it agreed for the wrong reason. A passing check on a case that cannot fail is not evidence.
 
 ### ✅ §2-RESULT — SUPERSEDED, not executed. Verified in the code and on the box, 2026-08-15
@@ -217,5 +217,5 @@ exists for this and its own header describes the same failure.
 
 ## Done when
 
-§2 lands and `power.drop_not_worn_sec` is restored; §3 ships with the UI warning; §4 has a working H10
+§2 lands and we restore `power.drop_not_worn_sec`; §3 ships with the UI warning; §4 has a working H10
 pull. §5 needs no code — it belongs in whatever the next audit charter reads.

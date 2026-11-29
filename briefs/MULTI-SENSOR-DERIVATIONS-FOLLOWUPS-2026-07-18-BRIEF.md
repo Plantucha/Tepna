@@ -29,7 +29,7 @@ sensor was off?*
 
 ### ✅ §1 AUDIT PASS — executed 2026-08-03 on `ppgdex-dsp`. It said "perfectly still."
 
-The question was asked of each series and answered by **execution**, not by reading.
+We asked the question of each series and answered by **execution**, not by reading.
 
 **`ecgdex-dsp` epoch series — CLEAN, and worth recording as clean.** `epochEngine` *omits* an epoch with
 < 20 beats rather than emitting a plausible one, and every consumer keys on the epoch's real `tMin`:
@@ -69,7 +69,7 @@ the recurring shape rather than a bug.
 Those phantom `1.0`s multiplied straight into published grades: **hf 0.97 / 0.56 "motion-graded"** on
 recordings with no motion sensor.
 
-**Fixed.** A coverage grid (`covCell`) is tracked alongside the value grid; `motionCoveredAtSec` is added
+**Fixed.** A coverage grid (`covCell`) now runs alongside the value grid; `motionCoveredAtSec` is added
 as a **companion** predicate so `motionAtSec` keeps its numeric contract (two hot loops threshold it);
 `motionIndex` averages only covered beats and is `null` otherwise; nulls **leave the denominators**;
 `magInterference` is tri-state to the export; and `motionCoveredFrac` + an `evidence` block

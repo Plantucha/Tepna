@@ -98,7 +98,7 @@ So the two real defects in this half are:
 
 **What my first pass did get right** stands: one recording still produced **two verdict sets** (10-04's
 five at 04:31–04:50 and 10-05's three at 05:01), the later judging a 23-minute fragment — which is why
-`04:41:48 qc: 2026-10-05 missing stream(s): Wellue O2Ring-S:spo2` reports a stream missing for a night it
+`04:41:48 qc: 2026-10-05 missing stream(s): Wellue O2Ring-S:spo2` reports a stream absent for a night it
 ran 22:00 → 04:39. And 10-04's `SHORTFALL` is a third, separate thing: a session excluded over a 162-min
 gap, the multi-recording folder of ①.
 

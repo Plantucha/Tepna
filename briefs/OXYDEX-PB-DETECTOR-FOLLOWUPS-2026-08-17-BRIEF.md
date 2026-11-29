@@ -33,7 +33,7 @@ number of cycles**, giving the `2k − 1` mapping, recording that the mean and S
 (SD 1.43 sliding vs 1.41 disjoint), and pointing at `detectSpO2Periodicity`'s disjoint pairing as the
 thing to copy if a cycle **count** is ever needed. The sliding construction is unchanged, deliberately.
 
-**Why a comment rather than the rename:** `pbCycleLen` is not an internal — it is exported to CSV as
+**Why a comment rather than the rename:** `pbCycleLen` is not an internal — `oxydex-app.js` exports it to CSV as
 *"PB Cycle Length (s)"* (`oxydex-app.js` `exportCSV`) and it gates two decisions, the CS criterion
 (`oxydex-dsp.js` `computePatternScores`, the 40–130 s window) and UARS (`:1562`). Renaming the array is a wider edit
 across live consumers for no behavioural gain, and the trap is one of *reading*, which is what a comment
@@ -395,9 +395,9 @@ regression this input exists to catch, and before it the same mutant passed ever
 
 **Design decisions worth recording, because each was a fork:**
 
-- **`pairCommitted`, not `pair`** — an input-only twin, no golden. The claim here is an *invariant* (a
+- **`pairCommitted`, not `pair`** — an input-only twin, no fixture. The claim here is an *invariant* (a
   110 s oscillation is detected at 110 s), not a byte-pin, and the twin siblings `_dmy`/`_mdy`/`_lossy`/
-  `_longnight`/`_gap` all use this shape. A golden would drag `outputHash` regeneration behind every
+  `_longnight`/`_gap` all use this shape. A fixture would drag `outputHash` regeneration behind every
   unrelated OxyDex output change for no extra coverage of the band. **This is a deliberate narrowing of
   the "ledger entry and equivalence leg" wording above:** input-only twins carry no `provenance/` fixture
   entry — none of the five siblings does — so there is no ledger row to add.

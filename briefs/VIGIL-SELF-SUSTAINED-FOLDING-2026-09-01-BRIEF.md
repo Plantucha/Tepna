@@ -78,7 +78,7 @@ that range while guaranteeing thrash — so P1/P2 are not optimisations here, th
 reduced fold should target a peak **under ~10 GB** to run beside capture with the page cache intact.
 
 **Capture is not what is squeezing the box, and that is the load-bearing finding for the design.** The
-daemon's high-water mark is 89 MB — 0.6 % of RAM — so folding does not need to be scheduled around
+daemon's high-water mark is 89 MB — 0.6 % of RAM — so we do not need to schedule folding around
 capture's memory at all; the whole 12.9 GB is available to it. The interesting constraint is CPU
 contention and I/O, not co-residency, and both measure comfortable (78.9 % idle, 128× disk headroom).
 

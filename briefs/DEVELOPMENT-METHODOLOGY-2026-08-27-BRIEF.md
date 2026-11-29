@@ -27,7 +27,7 @@ One free local model (qwen3-coder:30b on the owner's GPU) doing background searc
 work. One repository that is simultaneously the product, the coordination medium, and the shared
 memory. Safety and quality come **not from trusting any agent** but from three structural choices:
 
-1. **Determinism** — the build is owned and reproducible, so code identity is a hash, and "did
+1. **Determinism** — the repo owns the build and the build is reproducible, so code identity is a hash, and "did
    anything change" is computable.
 2. **Written-down failure** — every operational rule is bought by a specific measured incident and
    recorded with its date and numbers, in the exact place the next agent will read before
@@ -56,7 +56,7 @@ Two load-bearing facts about this table:
 - **Model output is never a verdict.** This applies to the strongest session as much as to qwen:
   the suite decides, the gates decide, the recorded output of real code decides. An agent's
   confidence carries no information about its correctness — that sentence is in the memory system
-  because it was measured, painfully.
+  because we measured it, painfully.
 
 ## 2 · Product shape: chosen so that verification stays tractable
 
@@ -187,12 +187,12 @@ the file. The standing counter-rules, each earned:
 - **Brief edits check for concurrent answers first** (hook + fetch): the one artifact several
   sessions reach for at once merges *cleanly* when two sessions answer the same section — the
   absence of a conflict is the signature of the bug, not reassurance.
-- **Branch names collide across sessions deriving the same slug** — plain `--force` is forbidden;
+- **Branch names collide across sessions deriving the same slug** — never use plain `--force`;
   `--force-with-lease` turned the one real collision into a near-miss.
 
 ## 7 · The local-model lane: containment by architecture
 
-qwen3-coder:30b runs free on the owner's GPU and is treated as an *instrument with a known error
+qwen3-coder:30b runs free on the owner's GPU and we treat it as an *instrument with a known error
 model*, not a colleague. The design invariant (ratified, written into the fleet-expansion brief):
 
 > **The model widens what is SEARCHED, never what DECIDES. Local inference stays out of every
@@ -246,7 +246,7 @@ For an outside reader, the transferable ideas, ranked by how hard they were to e
 1. **Turn claims into computed values.** Every place an agent asserts a property, ask what
    machinery could compute it and red on disagreement. This is the single highest-leverage habit.
 2. **Failure-dated rules.** Write the incident into the rule, with numbers, at the point of use —
-   and when a rule is falsified, keep the correction visible instead of silently rewriting.
+   and when a measurement falsifies a rule, keep the correction visible instead of silently rewriting.
 3. **Prevention is agent-coupled; detection is agent-neutral.** Budget accordingly: hooks for the
    client you control, commit-property CI checks for everyone else.
 4. **Name your dominant defect class and build culture around it.** Here it is

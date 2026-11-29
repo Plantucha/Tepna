@@ -38,7 +38,7 @@ The unit advertises as **`S8-AW <n>`** (e.g. `S8-AW 2100`) and speaks the **"Oxy
 - **Notify**  `e8fb0003-…`
 
 The BLE **address is Random-Static** and rotates on factory reset (and occasionally otherwise) — resolve
-**by name**, don't hardcode the MAC. No bonding / no pairing is needed.
+**by name**, don't hardcode the MAC. The ring needs no bonding and no pairing.
 
 ## 2 · Frame envelope (shared by live + file transfer)
 ```
@@ -429,7 +429,7 @@ suspect would throw away valid data. ⚠️ Note the **×2 scaling**, which the 
 have: do not compare stored and live motion without it.
 
 ⚠️ **10 h is a HARD CAP, not just a typical night (established 2026-07-18).** The ring stops a session at
-**36 000 samples / 108 058 B** and does not roll over. This is not academic: when the capture host slept
+**36 000 samples / 108 058 B** and does not roll over. This is not academic: when the capture-host slept
 04:44→08:20, the onboard `.dat` recovered 2.48 h of the 3.6 h gap and the remaining **1.12 h simply did
 not exist** — the session had hit the cap at 07:13. So the ring is a backstop for gaps **up to 10 h from
 the session start**, not an unconditional one. A session shorter than the cap is unaffected (a 2026-07-18
@@ -505,7 +505,7 @@ NTP-synced** and drifts from the host. Consequences under CLAUDE.md §🔒:
 The 8th byte of the `0xC0` payload — which `oxyii.set_time_frame` hardcodes as `0xCE` and this brief
 called *"the vendor tail byte"*, while the public RE reference calls it *"unknown … treat as unused"* —
 is the **timezone offset in tenths of an hour, signed**. `0xCE` = −50 = **UTC−5**. That is US Eastern
-*standard* time; this capture host runs `America/New_York`, so the constant is right in winter, one hour
+*standard* time; this capture-host runs `America/New_York`, so the constant is right in winter, one hour
 out in summer, and wrong for anyone else. It is hardcoded rather than derived from the host.
 
 🟢 **But it does not corrupt our stored timestamps, and that is measured rather than assumed.** Across

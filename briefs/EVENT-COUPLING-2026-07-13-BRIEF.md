@@ -27,7 +27,7 @@ marginal rates and their internal structure, and destroys **only the alignment**
 chance ratio (`lift`) isolates genuine temporal coupling from two signals that are merely both busy.
 
 It generalizes to any (node A event, node B event) pair: CPAP apnea × desat, ECG arrhythmia × desat,
-GlucoDex excursion × anything. **It is the missing test the Integrator needs before it can claim any
+GlucoDex excursion × anything. **It is the absent test the Integrator needs before it can claim any
 cross-node coupling.**
 
 ## 2 · THE RULE
@@ -109,12 +109,12 @@ Pure: no clock reads, no RNG, no I/O. Deterministic for identical inputs.
 ## 5 · Status of the module
 
 - **Shipped, gated, dormant.** 35 self-test + 26 contract assertions, both runners. Each of the four
-  defects above is pinned by a regression assertion, so none can return quietly.
+  defects above has a regression assertion that pins it, so none can return quietly.
 - **NOT co-loaded into any bundle.** No app consumes it, so wiring it into `dex-coload.js` would
   re-bundle all 8 apps to carry inert code (the `BADGE_CSS` economics). **It rides the first node that
   actually uses it.**
 - **Its only consumer today is a tool** — `tools/cpap-oxy-couple.mjs` (which was its prototype, and whose
-  local copy is deleted so it cannot drift from the gated module).
+  we deleted the local copy so it cannot drift from the gated module).
 
 ## 6 · What it still owes
 

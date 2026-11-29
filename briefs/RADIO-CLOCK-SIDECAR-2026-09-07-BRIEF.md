@@ -4,7 +4,7 @@ described in this header, which is what a later session reads. The CONSUMER has 
 `radio-clock.js`, 2026-11-01, with its hole count (#4273) and its floor statistic — so the remainder is
 narrower than it was: no `.src.html` inlines that file, so no bundle reads the sidecar and
 `verify-fixtures` has nothing to move. On the box today `radio_clock.enabled` reads `true`,
-`tepna-radioclock.service` is enabled and active, and 11 RADIOCLOCK sidecars exist with the newest
+`tepna-radioclock.service` is on and active, and 11 RADIOCLOCK sidecars exist with the newest
 written 2026-11-03. The residue item below stays open: the ref holds no row for the O2Ring frames and
 none for the Sena-against-Holyiot production decision.
 · **§3 DEPLOYED 2026-10-30 and §4's READER BUILT 2026-11-01 (Magpie).** The collector has run on vigil since 2026-10-30. `radio-clock.js` reads the sidecar and classifies one axis per `<device>|<meas>` against §4's pre-stated bands. **§5(b) and §5(c) now read MEASURED over six sidecars: 938 176 rows, 0 non-monotonic anchors, and `acl_rx_ns` on 938 176 of 938 176 rows.** **`vs_rx_ns` — the column §4 defines `ctrl_host_offset` on — stood blank in all 938 176 of them, and the collector carries it from 2026-11-02**: each anchor now travels with its own host receive stamp, so a night captured after that date populates the column and the six files above predate it. **NO stream reaches the under-2 ms band.** The best is the H10 accelerometer at 12.43 ms, and the four H10 streams are the only ones in the 2-50 ms band. `timingSource:'radio'` stays reachable in code and unreached on this corpus, which §4's own Done-when calls a result. The per-stream numbers, the delta grid and the three degenerate shapes sit in §4.1. Remainder for DONE: the node ingest (PPGDex, ECGDex), the Integrator `timed` vocabulary, the committed twin fixtures and the corpus `verify-fixtures` run — each moves a DSP, so each lands as its own unit.
@@ -297,8 +297,8 @@ corpus; changeset `minor` — additive `timingSource` value).
   planted 1.3 ms spread and a planted 80 ms one) so CI exercises both the accept and reject band without
   the corpus. Then `node tools/verify-fixtures.mjs` on the corpus: **zero existing outputs move** — that is
   the byte-level form of §0.4.
-- **What NOT to do:** no `!= 0` / `?? 0` anywhere in the join; a missing anchor is a missing anchor. Do not
-  let `ppm` be quoted without span and `n`. Do not hand-roll a rate from the anchors — `hostAxis` only.
+- **What NOT to do:** no `!= 0` / `?? 0` anywhere in the join; an absent anchor is an absent anchor. Do not
+  quote `ppm` without span and `n`. Do not hand-roll a rate from the anchors — `hostAxis` only.
 
 ### 4.1 · MEASURED 2026-11-01 (Magpie) — the first real corpus, and what it rejects
 
