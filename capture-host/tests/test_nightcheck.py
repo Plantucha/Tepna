@@ -1,0 +1,1383 @@
+# tepna-capture — tests/test_nightcheck.py
+# Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0
+"""`nightcheck.py` — the nine morning criteria of NIGHTCHECK-2026-11-01-BRIEF §2, each over synthetic
+input, and each verdict validated by both halves of the contract.
+
+The check ran box-local for a month and no fixture could reach it (§5 open item 1). These are the
+fixtures: a journal row list, a sidecar written into `tmp_path`, a watchdog line, a file stat. Every
+status branch of every check has one, because a status nothing reaches is a status nobody can trust.
+"""
+
+import builtins
+import datetime as dt
+import json
+import os
+import subprocess
+import sys
+
+import pytest
+
+import nightcheck as nc
+import verdict
+from tests.test_verdict import js_validate
+
+T0, T1 = nc.night_window("2026-11-01")
+
+
+def at(hour, minute, second=0):
+    """A floating stamp inside the window: the night date before 18:00 rolls to the next day."""
+    day = T0.date() if hour >= nc.WINDOW_START_HOUR else T1.date()
+    return dt.datetime.combine(day, dt.time(hour, minute, second))
+
+
+RING = nc.Device("ring", "Wellue O2Ring-S", "AA:BB:CC:DD:EE:01")
+H10 = nc.Device("H10", "Polar H10 ABCD1234", "AA:BB:CC:DD:EE:02")
+SENSE = nc.Device("Sense", "Polar Sense EFGH5678", "AA:BB:CC:DD:EE:03")
+DEVICES = [RING, H10, SENSE]
+
+
+def sidecar(label, deltas, rows=None):
+    """A Sidecar record straight from its fields — check 1 and 2 are pure over these."""
+    return nc.Sidecar(
+        f"/x/{label}_RADIOCLOCK.csv", label, rows if rows is not None else len(deltas), "18:00", "05:00", list(deltas)
+    )
+
+
+def tight(n=30):
+    """Frame-change deltas well inside the 2 ms radio band."""
+    return [0.1 * ((i % 5) - 2) for i in range(n)]
+
+
+def wide(n=30):
+    """Frame-change deltas far outside it."""
+    return [100.0 * ((i % 5) - 2) for i in range(n)]
+
+
+def both_halves(obj):
+    """Validate one verdict under the Python contract and under verdict.js."""
+    verdict.validate(obj)
+    res = js_validate(obj)
+    assert res["ok"], res["errors"]
+    return obj
+
+
+# ── labels, scrubbing and the roster ────────────────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    "name,label",
+    [
+        ("Wellue O2Ring-S", "ring"),
+        ("Polar H10 ABCD1234", "H10"),
+        ("Polar Sense EFGH5678", "Sense"),
+        ("Muse S Athena", "device"),
+    ],
+)
+def test_a_configured_name_maps_to_its_short_label_and_an_unknown_one_to_device(name, label):
+    assert nc.label_for_name(name) == label
+
+
+def test_the_roster_comes_from_the_config_and_an_absent_one_names_no_device():
+    assert nc.devices_from_config(None) == []
+    assert nc.devices_from_config({}) == []
+    assert nc.devices_from_config({"devices": None}) == []
+    got = nc.devices_from_config(
+        {"devices": [{"name": "Polar H10 x", "address": "aa:bb:cc:dd:ee:02"}, {}, {"name": "Wellue O2Ring-S"}]}
+    )
+    assert got == [
+        nc.Device("H10", "Polar H10 x", "AA:BB:CC:DD:EE:02"),
+        nc.Device("device", "", ""),
+        nc.Device("ring", "Wellue O2Ring-S", ""),
+    ]
+
+
+def test_scrub_replaces_every_address_name_serial_and_the_root_before_anything_is_written():
+    text = (
+        "Wellue O2Ring-S at AA:BB:CC:DD:EE:01 and AA-BB-CC-DD-EE-01, "
+        "stranger 11:22:33:44:55:66, file Polar_ABCD1234_ECG.txt, serial DEADBEEF, under /srv/tepna/captures"
+    )
+    out = nc.scrub(text, DEVICES)
+    assert "AA:BB:CC:DD:EE:01" not in out and "AA-BB-CC-DD-EE-01" not in out
+    assert "Wellue O2Ring-S" not in out and out.count("ring") >= 2
+    assert "11:22:33:44:55:66" not in out and "<addr>" in out
+    assert "DEADBEEF" not in out and "ABCD1234" not in out and "<serial>" in out
+    assert "/srv/tepna" not in out and "<root>" in out
+
+
+def test_scrub_leaves_a_device_with_neither_name_nor_address_alone():
+    assert nc.scrub("plain text", [nc.Device("device", "", "")]) == "plain text"
+
+
+@pytest.mark.parametrize(
+    "text,label",
+    [
+        ("O2Ring powered off", "ring"),
+        ("H10 connected", "H10"),
+        ("Verity Sense op", "Sense"),
+        ("Polar Sense EFGH5678 wrote", "Sense"),
+        ("link to aa:bb:cc:dd:ee:02 lost", "H10"),
+        ("file AA-BB-CC-DD-EE-02.txt", "H10"),
+        ("nothing in here", None),
+    ],
+)
+def test_label_of_names_the_device_a_line_is_about_or_nothing(text, label):
+    assert nc.label_of(text, DEVICES) == label
+
+
+def test_label_of_falls_through_a_device_the_config_gave_neither_name_nor_address():
+    assert nc.label_of("some line", [nc.Device("device", "", ""), nc.Device("H10", "", "")]) is None
+
+
+def test_a_configured_name_carrying_no_family_word_is_still_matched_by_name():
+    """Every family word in `_TEXT_LABELS` is checked first, so the by-name arm is only reachable for a
+    device whose name holds none of them — the headband, for one."""
+    muse = nc.Device("device", "Muse S Athena", "AA:BB:CC:DD:EE:04")
+    assert nc.label_of("Muse S Athena woke", [muse]) == "device"
+    assert nc.label_of("aa:bb:cc:dd:ee:04 woke", [muse]) == "device"
+
+
+def test_only_the_polar_devices_are_worn_for_the_sidecar_checks_and_never_twice():
+    assert nc.worn_labels([RING, H10, SENSE, H10]) == ["H10", "Sense"]
+    assert nc.worn_labels([RING]) == []
+
+
+def test_an_address_is_looked_up_by_label_and_is_empty_when_the_config_gives_none():
+    assert nc.address_of(DEVICES, "H10") == "AA:BB:CC:DD:EE:02"
+    assert nc.address_of(DEVICES, "Muse") == ""
+
+
+def test_the_window_runs_18_00_to_07_30_the_next_day_as_floating_civil_time():
+    t0, t1 = nc.night_window("2026-11-01")
+    assert (t0.isoformat(), t1.isoformat()) == ("2026-11-01T18:00:00", "2026-11-02T07:30:00")
+    assert nc.window_hours(t0, t1) == 13
+    assert t0.tzinfo is None and t1.tzinfo is None  # floating, never an instant
+
+
+def test_the_window_is_identical_under_a_changed_tz(monkeypatch):
+    first = nc.night_window("2026-11-01")
+    monkeypatch.setenv("TZ", "Pacific/Kiritimati")
+    assert nc.night_window("2026-11-01") == first
+
+
+# ── readers ─────────────────────────────────────────────────────────────────────────────────────────
+
+
+def test_a_journal_line_without_a_stamp_is_dropped_rather_than_given_one():
+    text = (
+        "2026-11-01T22:10:05.123456+01:00 vigil tepna[7]: H10 connected\n"
+        "-- Boot 1234 --\n"
+        "2026-11-02T05:40:00.000001-0500 vigil tepna[7]: H10 gone\n"
+    )
+    rows = nc.parse_journal(text)
+    assert [m for _, m in rows] == ["tepna[7]: H10 connected", "tepna[7]: H10 gone"]
+    assert rows[0][0] == dt.datetime(2026, 11, 1, 22, 10, 5, 123456)
+    assert rows[0][0].tzinfo is None
+
+
+class FakeRun:
+    """A recording `subprocess.run` double: the argv is the thing under test."""
+
+    def __init__(self, stdout):
+        self.stdout, self.argv, self.kw = stdout, None, None
+
+    def __call__(self, argv, **kw):
+        self.argv, self.kw = list(argv), dict(kw)
+        return self
+
+    @property
+    def returncode(self):
+        return 0
+
+
+def test_the_journal_is_read_for_the_window_for_named_units_or_for_the_whole_system():
+    runner = FakeRun("2026-11-01T22:10:05.123456+01:00 vigil x: hi\n")
+    rows = nc.read_journal(T0, T1, ["tepna-capture"], runner=runner)
+    assert [m for _, m in rows] == ["x: hi"]
+    assert runner.argv[:4] == ["journalctl", "--no-pager", "-o", "short-iso-precise"]
+    assert runner.argv[-2:] == ["-u", "tepna-capture"]
+    assert "2026-11-01 18:00:00" in runner.argv and "2026-11-02 07:30:00" in runner.argv
+    assert runner.kw == {"capture_output": True, "text": True, "timeout": 120}
+    whole = FakeRun("")
+    assert nc.read_journal(T0, T1, (), runner=whole) == []
+    assert "-u" not in whole.argv
+
+
+def test_a_journal_read_that_returned_no_output_at_all_is_no_rows_not_a_crash():
+    assert nc.read_journal(T0, T1, (), runner=FakeRun(None)) == []
+
+
+def test_a_night_is_its_own_date_folder_and_the_next_days_because_it_crosses_midnight():
+    assert nc.night_folders("/srv/tepna", "2026-11-01") == [
+        "/srv/tepna/captures/2026-11-01",
+        "/srv/tepna/captures/2026-11-02",
+    ]
+
+
+def _touch(path, text="x", when=None):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(text)
+    if when is not None:
+        stamp = when.timestamp()
+        os.utime(path, (stamp, stamp))
+    return path
+
+
+def test_only_files_whose_last_write_falls_inside_the_window_are_read(tmp_path):
+    root = str(tmp_path)
+    folders = nc.night_folders(root, "2026-11-01")
+    inside = _touch(os.path.join(folders[0], "a_RADIOCLOCK.csv"), when=at(22, 0))
+    _touch(os.path.join(folders[0], "before_RADIOCLOCK.csv"), when=at(18, 0) - dt.timedelta(hours=4))
+    after = _touch(os.path.join(folders[1], "b_RADIOCLOCK.csv"), when=at(6, 0))
+    _touch(os.path.join(folders[1], "late_RADIOCLOCK.csv"), when=T1 + dt.timedelta(hours=2))
+    assert nc.night_files(folders, "*_RADIOCLOCK.csv", T0, T1) == sorted([inside, after])
+
+
+SIDECAR_HEADER = "host_us;anchor_us;last_sensor_ns"
+
+
+def test_a_sidecar_read_counts_rows_keeps_the_first_and_last_stamp_and_the_frame_change_deltas(tmp_path):
+    path = _touch(
+        str(tmp_path / "H10_RADIOCLOCK.csv"),
+        "\n".join(
+            [
+                SIDECAR_HEADER,
+                "1000;2000;3000000",  # first frame change: 3000000/1e6 - 2000/1e3 = 1.0 ms
+                "1100;2100;3000000",  # same sensor stamp: no new frame
+                "1200;2500;4000000",  # 4.0 - 2.5 = 1.5 ms
+                "1300;;5000000",  # no anchor: not measured, contributes nothing (§∅)
+                "1400;2600;",  # no sensor stamp either
+                "1500;2700;not-a-number",  # unparseable: skipped, never defaulted to 0
+                "1600",  # a short row: counted, but carries no delta
+            ]
+        )
+        + "\n",
+    )
+    s = nc.read_sidecar(path, "H10")
+    assert (s.label, s.rows, s.first, s.last) == ("H10", 7, "1000", "1600")
+    assert s.deltas == pytest.approx([1.0, 1.5])
+
+
+def test_a_sidecar_with_only_a_header_reads_no_rows_and_an_empty_one_no_fields(tmp_path):
+    header_only = nc.read_sidecar(_touch(str(tmp_path / "a.csv"), SIDECAR_HEADER + "\n"), "H10")
+    assert (header_only.rows, header_only.first, header_only.deltas) == (0, None, [])
+    empty = nc.read_sidecar(_touch(str(tmp_path / "b.csv"), ""), "H10")
+    assert (empty.rows, empty.first, empty.deltas) == (0, None, [])
+
+
+def test_a_sidecar_the_config_cannot_name_is_labelled_device_not_guessed(tmp_path):
+    p = _touch(str(tmp_path / "stranger_RADIOCLOCK.csv"), SIDECAR_HEADER + "\n1;2;3\n")
+    q = _touch(str(tmp_path / "AA-BB-CC-DD-EE-02_RADIOCLOCK.csv"), SIDECAR_HEADER + "\n1;2;3\n")
+    assert [s.label for s in nc.read_sidecars([p, q], DEVICES)] == ["device", "H10"]
+
+
+def test_a_stream_file_carries_its_label_size_and_last_write(tmp_path):
+    p = _touch(str(tmp_path / "Polar_H10_ABCD1234_ECG.txt"), "abcde", when=at(5, 44))
+    q = _touch(str(tmp_path / "stranger.txt"), "ab", when=at(5, 45))
+    stats = nc.read_file_stats([p, q], DEVICES)
+    assert [(s.label, s.size) for s in stats] == [("H10", 5), ("device", 2)]
+    assert stats[0].mtime == at(5, 44)
+
+
+def test_an_absent_watchdog_log_is_no_lines_and_never_a_restart(tmp_path):
+    assert nc.read_watchdog(str(tmp_path)) == []
+    _touch(os.path.join(str(tmp_path), "captures", "watchdog.log"), "one\ntwo\n")
+    assert nc.read_watchdog(str(tmp_path)) == ["one", "two"]
+
+
+def test_an_unreadable_or_malformed_config_names_no_device_rather_than_guessing_one(tmp_path):
+    assert nc.read_config(str(tmp_path / "nope.yaml")) is None
+    assert nc.read_config(_touch(str(tmp_path / "bad.yaml"), "devices: [\n  - name: x\n :::\n")) is None
+    assert nc.read_config(_touch(str(tmp_path / "list.yaml"), "- a\n- b\n")) is None
+    good = _touch(str(tmp_path / "ok.yaml"), "devices:\n  - name: Polar H10 x\n    address: aa:bb:cc:dd:ee:02\n")
+    assert nc.read_config(good) == {"devices": [{"name": "Polar H10 x", "address": "aa:bb:cc:dd:ee:02"}]}
+
+
+def test_collect_reads_the_box_once_and_drops_the_run_and_seam_sidecars_from_the_stream_census(tmp_path):
+    root = str(tmp_path / "srv")
+    folders = nc.night_folders(root, "2026-11-01")
+    _touch(os.path.join(folders[0], "H10_RADIOCLOCK.csv"), SIDECAR_HEADER + "\n1;2;3\n", when=at(22, 0))
+    # A sidecar the writer named by address carries no family word: only the config can label it, so
+    # `collect` must hand the roster to the reader rather than let it guess.
+    _touch(os.path.join(folders[0], "AA-BB-CC-DD-EE-01_RADIOCLOCK.csv"), SIDECAR_HEADER + "\n1;2;3\n", when=at(22, 0))
+    _touch(os.path.join(folders[0], "Polar_H10_ABCD1234_ECG.txt"), "ecg", when=at(22, 1))
+    _touch(os.path.join(folders[1], "ring_SPO2.dat"), "spo2", when=at(5, 0))
+    _touch(os.path.join(folders[1], "Polar_H10_ABCD1234_PPGRUNS.txt"), "runs", when=at(5, 1))
+    _touch(os.path.join(folders[1], "Polar_H10_ABCD1234_SEAMS.txt"), "seams", when=at(5, 2))
+    _touch(os.path.join(root, "captures", "watchdog.log"), "line\n")
+    cfg = _touch(
+        str(tmp_path / "config.yaml"),
+        "devices:\n  - name: Polar H10 ABCD1234\n    address: aa:bb:cc:dd:ee:02\n"
+        "  - name: Wellue O2Ring-S\n    address: aa:bb:cc:dd:ee:01\n",
+    )
+    runner = FakeRun("2026-11-01T22:10:05.000001+01:00 vigil x: hi\n")
+    got = nc.collect("2026-11-01", root=root, config=cfg, runner=runner)
+    assert got.night == "2026-11-01" and (got.t0, got.t1) == (T0, T1)
+    assert [d.label for d in got.devices] == ["H10", "ring"]
+    assert [s.label for s in got.sidecars] == ["ring", "H10"]
+    assert sorted(os.path.basename(f.path) for f in got.files) == ["Polar_H10_ABCD1234_ECG.txt", "ring_SPO2.dat"]
+    assert got.watchdog == ["line"] and len(got.capture) == 1 and len(got.system) == 1
+
+
+# ── check 1 · the sidecar census ────────────────────────────────────────────────────────────────────
+
+
+def test_check1_is_not_applicable_when_the_config_lists_no_polar_device():
+    v, lines = nc.check_radioclock_census([], [RING])
+    assert v["status"] == "NOT_APPLICABLE" and v["population"] == {"checked": 0, "eligible": 0, "excluded": 0}
+    assert v["result"] is None and "no Polar device" in v["reason"]
+    assert lines == ["- no RADIOCLOCK sidecar in the night folders"]
+    both_halves(v)
+
+
+def test_check1_counts_devices_not_files_so_the_denominator_matches_its_own_criterion():
+    v, _ = nc.check_radioclock_census([sidecar("H10", tight()), sidecar("H10", tight())], DEVICES)
+    assert v["status"] == "SHORTFALL"
+    assert v["population"] == {"checked": 1, "eligible": 2, "excluded": 1}  # two files, one device
+    assert v["criterion"]["threshold"] == 2 and v["criterion"]["unit"] == "devices"
+    assert v["result"] == {"devices": ["H10"], "files": 2}
+    assert "Sense" in v["reason"]
+    both_halves(v)
+
+
+def test_check1_is_not_run_when_the_night_folders_hold_no_sidecar_at_all():
+    v, lines = nc.check_radioclock_census([], DEVICES)
+    assert v["status"] == "NOT_RUN" and v["population"]["eligible"] == 2 and v["result"] is None
+    assert v["reason"] == "no RADIOCLOCK sidecar in the night folders" and len(lines) == 1
+    both_halves(v)
+
+
+def test_check1_counts_a_sidecar_with_no_rows_as_no_sidecar_for_that_device():
+    v, lines = nc.check_radioclock_census([sidecar("H10", tight()), sidecar("Sense", [], rows=0)], DEVICES)
+    assert v["status"] == "SHORTFALL" and v["population"]["checked"] == 1
+    assert lines == ["- H10: 30 rows, 18:00 → 05:00", "- Sense: 0 rows, 18:00 → 05:00"]
+    both_halves(v)
+
+
+def test_check1_passes_when_every_polar_device_has_a_sidecar_with_rows():
+    v, _ = nc.check_radioclock_census([sidecar("H10", tight()), sidecar("Sense", tight())], DEVICES)
+    assert v["status"] == "PASS" and v["reason"] is None
+    assert v["population"] == {"checked": 2, "eligible": 2, "excluded": 0}
+    both_halves(v)
+
+
+# ── check 2 · the radio-anchor spread ───────────────────────────────────────────────────────────────
+
+
+def test_the_spread_refuses_below_the_window_the_running_median_needs():
+    assert nc.anchor_spread(tight(nc.MEDIAN_WIDTH - 1)) is None
+    assert nc.anchor_spread(tight(nc.MEDIAN_WIDTH)) is not None
+
+
+def test_the_spread_thins_its_centres_on_a_long_night_and_keeps_the_window_21_wide():
+    assert nc.anchor_spread(tight(20021)) == pytest.approx(nc.anchor_spread(tight(30)), abs=0.2)
+
+
+@pytest.mark.parametrize(
+    "spread,band", [(0.0, "radio"), (1.999, "radio"), (2.0, "jitter-aid"), (50.0, "jitter-aid"), (50.001, "ignore")]
+)
+def test_the_bands_are_the_radio_clock_sidecar_bands_and_two_ms_is_not_a_radio_clock(spread, band):
+    assert nc.band_of(spread) == band
+
+
+def test_check2_is_not_applicable_without_a_polar_sidecar_and_says_the_ring_carries_no_device_clock():
+    v, lines = nc.check_radio_anchor_spread([sidecar("ring", tight())])
+    assert v["status"] == "NOT_APPLICABLE" and v["result"] is None
+    assert lines == ["- ring: no device sensor clock in its rows — not judged"]
+    v2, lines2 = nc.check_radio_anchor_spread([])
+    assert v2["status"] == "NOT_APPLICABLE" and lines2 == ["- no sidecar to judge"]
+    both_halves(v)
+    both_halves(v2)
+
+
+def test_check2_is_not_run_when_no_polar_device_reached_the_21_rows_the_median_needs():
+    v, lines = nc.check_radio_anchor_spread([sidecar("H10", tight(5))])
+    assert v["status"] == "NOT_RUN" and v["result"] is None
+    assert "21" in v["reason"] and lines == ["- H10: 5 frame-change rows — below the 21 the median needs"]
+    both_halves(v)
+
+
+def test_check2_passes_inside_the_radio_band_and_pools_every_sidecar_of_one_device():
+    v, lines = nc.check_radio_anchor_spread(
+        [sidecar("H10", tight(25)), sidecar("H10", tight(25)), sidecar("Sense", tight())]
+    )
+    assert v["status"] == "PASS" and v["reason"] is None
+    assert v["result"]["devices"]["H10"]["n"] == 50 and v["result"]["devices"]["H10"]["band"] == "radio"
+    assert v["population"] == {"checked": 2, "eligible": 2, "excluded": 0}
+    assert any("n=50" in ln for ln in lines)
+    both_halves(v)
+
+
+def test_check2_fails_when_one_device_reads_outside_the_band_and_the_other_inside():
+    v, _ = nc.check_radio_anchor_spread([sidecar("H10", tight()), sidecar("Sense", wide())])
+    assert v["status"] == "FAIL" and "radio band" in v["reason"]
+    assert v["result"]["devices"]["Sense"]["band"] == "ignore"
+    assert v["criterion"] == {
+        "name": "polar_devices_outside_the_radio_band",
+        "threshold": 0,
+        "unit": "devices",
+        "direction": "lte",
+    }
+    both_halves(v)
+
+
+def test_check2_excludes_a_polar_device_whose_rows_were_too_few_to_judge():
+    v, _ = nc.check_radio_anchor_spread([sidecar("H10", tight()), sidecar("Sense", tight(4))])
+    assert v["status"] == "PASS" and v["population"] == {"checked": 1, "eligible": 2, "excluded": 1}
+    both_halves(v)
+
+
+# ── check 3 · the quiet restart ─────────────────────────────────────────────────────────────────────
+
+
+def test_check3_is_not_applicable_when_the_daemon_never_started_in_the_window():
+    v, lines = nc.check_quiet_restart([], [])
+    assert v["status"] == "NOT_APPLICABLE" and v["result"] is None
+    assert lines == ["- `sensor offline` alerts in the whole window: 0"]
+    both_halves(v)
+
+
+def test_check3_passes_when_a_start_sends_no_offline_alert_within_ten_minutes():
+    system = [(at(21, 0), f"systemd[1]: {nc.MARK_DAEMON_START}.")]
+    capture = [(at(21, 30), f"tepna: {nc.MARK_OFFLINE_ALERT}")]  # 30 min later: not this start's
+    v, lines = nc.check_quiet_restart(capture, system)
+    assert v["status"] == "PASS" and v["result"] == {"starts": 1, "loud_starts": 0}
+    assert lines[0].endswith("0 `sensor offline` alert(s) within 10 min")
+    assert lines[-1].endswith(": 1")
+    both_halves(v)
+
+
+def test_check3_fails_when_a_start_is_followed_by_an_offline_alert_inside_ten_minutes():
+    system = [(at(21, 0), nc.MARK_DAEMON_START), (at(23, 0), nc.MARK_DAEMON_START)]
+    capture = [(at(21, 9), nc.MARK_OFFLINE_ALERT)]
+    v, _ = nc.check_quiet_restart(capture, system)
+    assert v["status"] == "FAIL" and v["result"] == {"starts": 2, "loud_starts": 1}
+    assert v["population"] == {"checked": 2, "eligible": 2, "excluded": 0}
+    both_halves(v)
+
+
+# ── check 4 · an idle-off inside a pull ─────────────────────────────────────────────────────────────
+
+
+def test_a_pull_still_open_at_the_window_edge_closes_no_span():
+    assert nc.pull_spans([(at(22, 0), nc.MARK_PULL_OPEN)]) == []
+    assert nc.pull_spans([(at(22, 0), nc.MARK_PULL_CLOSE[0])]) == []  # a close with nothing open
+    assert nc.pull_spans(
+        [(at(22, 0), nc.MARK_PULL_OPEN), (at(22, 5), nc.MARK_PULL_CLOSE[1]), (at(23, 0), nc.MARK_PULL_CLOSE[0])]
+    ) == [(at(22, 0), at(22, 5))]
+
+
+def test_check4_is_not_applicable_when_no_pull_closed_in_the_window():
+    v, lines = nc.check_idle_off_mid_pull([(at(22, 14), nc.MARK_IDLE_OFF)], DEVICES)
+    assert v["status"] == "NOT_APPLICABLE" and v["result"] is None
+    assert lines == ["- pulls: 0 · idle-off lines: 1 · inside a pull: 0"]
+    both_halves(v)
+
+
+def test_check4_ignores_an_idle_off_outside_every_pull():
+    capture = [
+        (at(22, 0), nc.MARK_PULL_OPEN),
+        (at(22, 5), nc.MARK_PULL_CLOSE[0]),
+        (at(23, 0), f"O2Ring {nc.MARK_IDLE_OFF}"),
+    ]
+    v, lines = nc.check_idle_off_mid_pull(capture, DEVICES)
+    assert v["status"] == "PASS" and v["result"]["idle_off_inside"] == 0
+    assert lines == ["- pulls: 1 · idle-off lines: 1 · inside a pull: 0"]
+    both_halves(v)
+
+
+def test_check4_passes_when_a_mid_pull_idle_off_sends_no_night_ended_alert():
+    capture = [
+        (at(22, 12), nc.MARK_PULL_OPEN),
+        (at(22, 14), f"O2Ring {nc.MARK_IDLE_OFF}"),
+        (at(22, 16), nc.MARK_PULL_CLOSE[0]),
+        (at(23, 0), f"alert 'Tepna: {nc.MARK_NIGHT_ENDED}"),  # 46 min later: not this idle-off's
+    ]
+    v, lines = nc.check_idle_off_mid_pull(capture, DEVICES)
+    assert v["status"] == "PASS" and v["result"] == {"pulls": 1, "idle_off_inside": 1, "false_alerts": 0}
+    assert "ring idle-off inside a pull; night-ended alert after: False" in lines[0]
+    both_halves(v)
+
+
+def test_check4_fails_on_the_false_night_ended_the_residue_row_records():
+    capture = [
+        (at(22, 12), nc.MARK_PULL_OPEN),
+        (at(22, 14), nc.MARK_IDLE_OFF),  # no device named: reported as `device`
+        (at(22, 15), nc.MARK_NIGHT_ENDED),
+        (at(22, 16), nc.MARK_PULL_CLOSE[0]),
+    ]
+    v, lines = nc.check_idle_off_mid_pull(capture, DEVICES)
+    assert v["status"] == "FAIL" and v["result"]["false_alerts"] == 1
+    assert "device idle-off" in lines[0] and "after: True" in lines[0]
+    assert any("RESIDUE" in e for e in v["evidence"])
+    both_halves(v)
+
+
+# ── check 5 · the RTC push ──────────────────────────────────────────────────────────────────────────
+
+
+def test_check5_is_not_run_when_the_window_holds_no_rtc_push():
+    v, lines = nc.check_rtc_push_time([(at(22, 0), "something else")])
+    assert v["status"] == "NOT_RUN" and v["result"] is None
+    assert lines == ["- no RTC push in the window"]
+    both_halves(v)
+
+
+def test_check5_passes_when_the_pushed_stamp_equals_the_time_the_line_was_logged():
+    v, lines = nc.check_rtc_push_time([(at(2, 5, 0), "ring: RTC pushed to host 2026-11-02 02:05:01")])
+    assert v["status"] == "PASS" and v["result"] == {"pushes": 1, "off": 0}
+    assert lines == ["- 02:05:00 pushed 02:05:01 (Δ +1 s)"]
+    both_halves(v)
+
+
+def test_check5_fails_on_the_pre_dst_offset_a_surviving_daemon_process_kept():
+    capture = [
+        (at(2, 5), "ring: RTC pushed to host 2026-11-02 02:05:00"),
+        (at(5, 43, 5), "ring: RTC pushed to host 2026-11-02 06:43:05"),
+    ]
+    v, lines = nc.check_rtc_push_time(capture)
+    assert v["status"] == "FAIL" and v["result"] == {"pushes": 2, "off": 1}
+    assert lines[1] == "- 05:43:05 pushed 06:43:05 (Δ +3600 s)"
+    both_halves(v)
+
+
+# ── check 6 · the stream-file census ────────────────────────────────────────────────────────────────
+
+
+def test_check6_is_not_run_when_no_stream_file_was_written_in_the_window():
+    v, lines = nc.check_coverage_census([], DEVICES)
+    assert v["status"] == "NOT_RUN" and v["result"] is None
+    assert lines == ["- no stream file written in the window"]
+    both_halves(v)
+
+
+def test_check6_reports_each_streams_size_and_last_write_with_its_name_scrubbed():
+    files = [
+        nc.FileStat("/srv/tepna/captures/x/Polar_H10_ABCD1234_ECG.txt", "H10", 9_400_000, at(5, 44)),
+        nc.FileStat("/srv/tepna/captures/x/ring_SPO2.dat", "ring", 1_200, at(5, 42)),
+    ]
+    v, lines = nc.check_coverage_census(files, DEVICES)
+    assert v["status"] == "PASS" and v["result"] == {"files": 2, "devices": ["H10", "ring"]}
+    assert lines[0] == "- H10 `Polar_H10_<serial>_ECG.txt`: 9,400,000 B, last write 11-02 05:44"
+    both_halves(v)
+
+
+# ── check 7 · the watchdog ──────────────────────────────────────────────────────────────────────────
+
+
+def _fix(when, silent):
+    return f"{when.isoformat()} FIXING (silent stream: {silent}) — restart"
+
+
+def test_check7_is_not_applicable_without_a_watchdog_restart_in_the_window():
+    lines_in = ["not a FIXING line at all", _fix(T0 - dt.timedelta(hours=3), "AA:BB:CC:DD:EE:02")]
+    v, lines = nc.check_watchdog_false_restart(lines_in, [], DEVICES, T0, T1)
+    assert v["status"] == "NOT_APPLICABLE" and v["result"] is None
+    assert lines == ["- no watchdog restart in the window"]
+    both_halves(v)
+
+
+def test_check7_passes_when_the_daemon_had_no_explanation_for_the_silence():
+    v, lines = nc.check_watchdog_false_restart([_fix(at(4, 10), "AA:BB:CC:DD:EE:02")], [], DEVICES, T0, T1)
+    assert v["status"] == "PASS" and v["result"] == {"restarts": 1, "explained_silences": 0}
+    assert lines == ["- 04:10:00 restart for silent H10"]
+    both_halves(v)
+
+
+def test_check7_fails_when_an_offline_recording_op_already_explained_the_silence():
+    capture = [(at(3, 50), f"AA:BB:CC:DD:EE:03 {nc.MARK_OFFLINE_OP} started")]
+    lines_in = [_fix(at(4, 10), "AA:BB:CC:DD:EE:03; a stranger device")]
+    v, lines = nc.check_watchdog_false_restart(lines_in, capture, DEVICES, T0, T1)
+    assert v["status"] == "FAIL" and v["result"] == {"restarts": 1, "explained_silences": 1}
+    assert lines == ["- 04:10:00 restart for silent Sense (offline-recording op), device"]
+    both_halves(v)
+
+
+def test_check7_fails_when_the_ring_was_in_a_stored_session_pull():
+    capture = [(at(3, 40), nc.MARK_PULL_OPEN)]
+    v, lines = nc.check_watchdog_false_restart([_fix(at(4, 10), "O2Ring")], capture, DEVICES, T0, T1)
+    assert v["status"] == "FAIL" and lines == ["- 04:10:00 restart for silent ring (pull)"]
+    both_halves(v)
+
+
+def test_check7_reads_an_op_only_for_a_device_the_config_gives_an_address(tmp_path):
+    no_address = [nc.Device("Sense", "Polar Sense", "")]
+    capture = [(at(3, 50), f"Polar Sense {nc.MARK_OFFLINE_OP} started")]
+    v, lines = nc.check_watchdog_false_restart([_fix(at(4, 10), "Verity Sense")], capture, no_address, T0, T1)
+    assert v["status"] == "PASS" and lines == ["- 04:10:00 restart for silent Sense"]
+    both_halves(v)
+
+
+def test_check7_looks_back_no_further_than_thirty_five_minutes_for_the_explanation():
+    capture = [(at(3, 30), f"AA:BB:CC:DD:EE:02 {nc.MARK_OFFLINE_OP} started")]  # 40 min before
+    v, _ = nc.check_watchdog_false_restart([_fix(at(4, 10), "H10")], capture, DEVICES, T0, T1)
+    assert v["status"] == "PASS"
+    both_halves(v)
+
+
+# ── check 8 · the auto-update restart ───────────────────────────────────────────────────────────────
+
+
+def test_check8_is_not_applicable_when_the_update_path_restarted_nothing():
+    v, lines = nc.check_update_restart([(at(23, 0), f"{nc.MARK_UPDATE}[9]: {nc.MARK_UPDATE_LINKS} none")])
+    assert v["status"] == "NOT_APPLICABLE" and v["result"] is None
+    assert lines == ["- no auto-update restart in the window"]
+    both_halves(v)
+
+
+def test_check8_passes_on_a_restart_whose_links_line_shows_the_device_on_the_charger():
+    system = [
+        (at(23, 58), f"{nc.MARK_UPDATE}[901]: {nc.MARK_UPDATE_LINKS} ring on charger"),
+        (at(23, 59), f"{nc.MARK_UPDATE}[901]: daemon restarted on tepna-capture.service"),
+    ]
+    v, lines = nc.check_update_restart(system)
+    assert v["status"] == "PASS" and v["result"] == {"restarts": 1, "in_worn_hours": 0}
+    assert lines == ["- 23:59:00 restart on `tepna` · BLE links: ring on charger"]
+    both_halves(v)
+
+
+def test_check8_does_not_count_a_restart_the_update_path_deferred_on_box_is_idle():
+    """§4 finding 3: reading the links line alone made check 8 FAIL falsely, twice, on a night where
+    the update path had correctly seen no link and no recording."""
+    system = [
+        (at(5, 3), f"{nc.MARK_UPDATE}[901]: {nc.MARK_UPDATE_IDLE}"),
+        (at(5, 4), f"{nc.MARK_UPDATE}[901]: daemon restarted on tepna-capture.service"),
+    ]
+    v, lines = nc.check_update_restart(system)
+    assert v["status"] == "PASS" and v["result"] == {"restarts": 1, "in_worn_hours": 0}
+    assert lines == ["- 05:04:00 restart on `tepna` · box is idle: no link and no recording"]
+    both_halves(v)
+
+
+def test_check8_fails_on_a_restart_in_worn_hours_with_no_links_line_and_no_idle_line():
+    system = [(at(23, 59), "tepna-update.sh[901]: daemon restarted on tepna-capture.service")]
+    v, lines = nc.check_update_restart(system)
+    assert v["status"] == "FAIL" and v["result"] == {"restarts": 1, "in_worn_hours": 1}
+    assert lines == ["- 23:59:00 restart on `tepna` · no links line"]
+    both_halves(v)
+
+
+def test_check8_passes_a_restart_outside_the_worn_hours_and_one_whose_links_hold_no_charger():
+    system = [
+        (at(19, 0), "tepna-update.sh[901]: daemon restarted on tepna-capture.service"),
+        (at(23, 10), f"{nc.MARK_UPDATE}[901]: {nc.MARK_UPDATE_LINKS} ring connected"),
+        (at(7, 0), "tepna-update.sh[901]: daemon restarted on tepna-capture.service"),
+    ]
+    v, lines = nc.check_update_restart(system)
+    assert v["status"] == "PASS" and v["result"] == {"restarts": 2, "in_worn_hours": 0}
+    assert lines[1] == "- 07:00:00 restart on `tepna` · BLE links: ring connected"
+    both_halves(v)
+
+
+def test_check8_clears_the_links_and_idle_lines_after_each_restart_it_judges():
+    system = [
+        (at(23, 0), f"{nc.MARK_UPDATE}[901]: {nc.MARK_UPDATE_LINKS} ring on charger"),
+        (at(23, 1), "tepna-update.sh[901]: daemon restarted on tepna-capture.service"),
+        (at(23, 2), "tepna-update.sh[901]: daemon restarted on tepna-capture.service"),
+    ]
+    v, _ = nc.check_update_restart(system)
+    assert v["status"] == "FAIL" and v["result"] == {"restarts": 2, "in_worn_hours": 1}
+    both_halves(v)
+
+
+# ── check 9 · the H10 connect rate ──────────────────────────────────────────────────────────────────
+
+
+def test_check8_reports_the_unit_word_bounded_so_a_long_one_cannot_run_away_with_the_line():
+    system = [(at(23, 59), "tepna-update.sh[901]: daemon restarted on tepnacapturedaemon")]
+    v, lines = nc.check_update_restart(system)
+    assert lines == ["- 23:59:00 restart on `tepnacapt` · no links line"]
+    assert v["status"] == "FAIL"
+    both_halves(v)
+
+
+def test_check9_is_not_applicable_when_no_h10_address_can_attribute_a_line():
+    v, lines = nc.check_h10_connect_rate([(at(23, 0), nc.MARK_H10_TIMEOUT)], [RING], 13)
+    assert v["status"] == "NOT_APPLICABLE" and v["result"] is None
+    assert v["population"] == {"checked": 0, "eligible": 0, "excluded": 0}
+    assert lines == ["- no H10 connect timeout in the window"]
+    both_halves(v)
+
+
+def test_check9_counts_only_the_timeouts_the_h10_address_claims():
+    capture = [
+        (at(23, 10), f"AA:BB:CC:DD:EE:02 {nc.MARK_H10_TIMEOUT}"),
+        (at(23, 40), f"aa:bb:cc:dd:ee:02 {nc.MARK_H10_TIMEOUT}"),
+        (at(0, 10), f"AA:BB:CC:DD:EE:03 {nc.MARK_H10_TIMEOUT}"),  # the Sense, not the H10
+        (at(0, 20), "AA:BB:CC:DD:EE:02 some other line"),
+    ]
+    v, lines = nc.check_h10_connect_rate(capture, DEVICES, 13)
+    assert v["status"] == "PASS" and v["result"] == {"total": 2, "worst_hour": 2, "hours_over": 0}
+    assert lines == ["- 11-01 23:00: 2"]
+    assert v["criterion"]["threshold"] == 19 and v["criterion"]["direction"] == "lte"
+    both_halves(v)
+
+
+def test_check9_fails_at_twenty_timeouts_in_one_clock_hour_and_passes_at_nineteen():
+    def rate(n):
+        return nc.check_h10_connect_rate(
+            [(at(23, 0, i), f"AA:BB:CC:DD:EE:02 {nc.MARK_H10_TIMEOUT}") for i in range(n)], DEVICES, 13
+        )[0]
+
+    assert rate(19)["status"] == "PASS"
+    bad = rate(20)
+    assert bad["status"] == "FAIL" and bad["result"] == {"total": 20, "worst_hour": 20, "hours_over": 1}
+    assert "1 hour(s) at or above 20" == bad["reason"]
+    both_halves(bad)
+
+
+# ── the run, the report and the CLI ─────────────────────────────────────────────────────────────────
+
+
+def test_the_synthetic_night_passes_all_nine_criteria_with_a_population_for_each():
+    checks = nc.run(nc.sample_inputs())
+    assert len(checks) == len(nc.GATES) == 9
+    for v, _ in checks:
+        both_halves(v)
+        assert v["status"] == "PASS", (v["gate"], v["reason"])
+        assert v["population"]["checked"] > 0
+        assert v["producedBy"]["tool"] == nc.TOOL
+        assert nc.BRIEF in v["evidence"]
+
+
+def test_the_report_tabulates_every_gate_and_carries_a_reason_only_where_there_is_one():
+    inputs = nc.sample_inputs()._replace(capture=[], system=[], sidecars=[], files=[], watchdog=[])
+    checks = nc.run(inputs)
+    text = nc.report(inputs, checks, "2026-11-29T00:00:00Z")
+    assert text.startswith("# Night check 2026-11-01 (window 11-01 18:00 → 11-02 07:30, run 2026-11-29T00:00:00Z)")
+    assert all(f"| {g} |" in text for g in nc.GATES)
+    assert "Reason: no RADIOCLOCK sidecar in the night folders" in text
+    assert "## 5 · RTC push equals host time — NOT_RUN" in text
+    assert "## 7 · Watchdog false restarts — NOT_APPLICABLE" in text
+    passing = nc.report(nc.sample_inputs(), nc.run(nc.sample_inputs()), "2026-11-29T00:00:00Z")
+    assert "Reason:" not in passing
+
+
+def test_the_report_names_no_address_and_no_serial(tmp_path):
+    inputs = nc.sample_inputs()
+    text = nc.report(inputs, nc.run(inputs), "2026-11-29T00:00:00Z")
+    for dev in inputs.devices:
+        assert dev.address not in text and (not dev.name or dev.name not in text)
+    assert "AA:BB:CC" not in text
+
+
+def test_the_report_and_the_verdicts_land_beside_each_other(tmp_path):
+    out = str(tmp_path / "nested" / "out")
+    md, js = nc.write_out(out, "2026-11-01", "# hi\n", [{"gate": "x"}])
+    assert md == os.path.join(out, "2026-11-01.md") and js == os.path.join(out, "2026-11-01.verdicts.json")
+    assert open(md, encoding="utf-8").read() == "# hi\n"
+    assert json.load(open(js, encoding="utf-8")) == [{"gate": "x"}]
+
+
+def test_the_cli_tokenizer_takes_flag_pairs_and_positionals_and_refuses_a_flag_with_no_value():
+    assert nc._parse(["2026-11-01", "--out", "/tmp/x"]) == ({"--out": "/tmp/x"}, ["2026-11-01"])
+    assert nc._parse([]) == ({}, [])
+    with pytest.raises(ValueError, match="--out needs a value"):
+        nc._parse(["--out"])
+
+
+def test_sample_json_prints_one_valid_object_per_gate_and_names_an_unknown_one(capsys):
+    for gate in nc.GATES:
+        assert nc.main(["--sample-json", gate]) == 0
+        obj = json.loads(capsys.readouterr().out)
+        assert obj["gate"] == gate
+        both_halves(obj)
+    assert nc.main(["--sample-json", "nightcheck-nope"]) == 2
+    err = capsys.readouterr().err
+    assert "unknown gate 'nightcheck-nope'" in err and "usage:" in err
+
+
+def test_sample_writes_the_report_and_nine_verdicts_without_a_corpus(tmp_path, capsys):
+    out = str(tmp_path / "sample")
+    assert nc.main(["--sample", out]) == 0
+    printed = capsys.readouterr().out.strip().split("\n")
+    assert printed == [os.path.join(out, "2026-11-01.md"), os.path.join(out, "2026-11-01.verdicts.json")]
+    objs = json.load(open(printed[1], encoding="utf-8"))
+    assert [o["gate"] for o in objs] == list(nc.GATES)
+    assert "| nightcheck-radioclock-census | PASS |" in open(printed[0], encoding="utf-8").read()
+
+
+def test_a_real_night_is_read_from_the_box_paths_the_flags_name(tmp_path, capsys, monkeypatch):
+    root = str(tmp_path / "srv")
+    folders = nc.night_folders(root, "2026-11-01")
+    _touch(os.path.join(folders[0], "Polar_H10_ABCD1234_ECG.txt"), "ecg", when=at(22, 1))
+    cfg = _touch(str(tmp_path / "c.yaml"), "devices:\n  - name: Polar H10 ABCD1234\n    address: aa:bb:cc:dd:ee:02\n")
+    monkeypatch.setattr(nc, "read_journal", lambda *a, **kw: [])
+    out = str(tmp_path / "out")
+    args = ["2026-11-01", "--root", root, "--config", cfg, "--out", out]
+    monkeypatch.setattr(nc.sys, "argv", ["nightcheck.py", *args])
+    assert nc.main() == 0  # argv defaulted from sys.argv
+    objs = json.load(open(os.path.join(out, "2026-11-01.verdicts.json"), encoding="utf-8"))
+    assert {o["gate"]: o["status"] for o in objs}["nightcheck-coverage-census"] == "PASS"
+    for o in objs:
+        both_halves(o)
+    capsys.readouterr()
+
+
+@pytest.mark.parametrize(
+    "args,needle",
+    [
+        ([], "usage:"),
+        (["2026-11-01", "2026-11-02"], "usage:"),
+        (["not-a-date"], "is not a night date"),
+        (["--out"], "--out needs a value"),
+    ],
+)
+def test_a_usage_error_or_an_unreadable_night_exits_2_and_says_which(args, needle, capsys):
+    assert nc.main(args) == 2
+    assert needle in capsys.readouterr().err
+
+
+def test_every_gate_name_is_registered_in_the_adoption_manifest():
+    """The nine gates are the ones the brief named. A rename here is a rename of a published claim."""
+    assert nc.GATES == (
+        "nightcheck-radioclock-census",
+        "nightcheck-radio-anchor-spread",
+        "nightcheck-quiet-restart",
+        "nightcheck-idle-off-mid-pull",
+        "nightcheck-rtc-push-time",
+        "nightcheck-coverage-census",
+        "nightcheck-watchdog-false-restart",
+        "nightcheck-update-restart",
+        "nightcheck-h10-connect-rate",
+    )
+
+
+# ── the knife edges · boundaries, accumulators and the published fixture ─────────────────────────────
+# Every test below pins ONE decision the checks make at its edge: an inclusive comparison at the exact
+# second, an accumulator over two offending events rather than one, a loop that must keep reading after
+# it skips an item, and the literal values the report publishes. The mutation gate reads these: a check
+# whose boundary nothing observes can drift by a second or a decimal and stay green.
+
+IRREGULAR_DELTAS = [
+    0.0,
+    1.002498,
+    -0.009987,
+    -0.503233,
+    0.884702,
+    1.268638,
+    0.030113,
+    -0.556323,
+    0.883246,
+    0.577067,
+    -0.535258,
+    0.305901,
+    1.449814,
+    0.562227,
+    -0.874619,
+    0.433153,
+    1.011346,
+    -0.197074,
+    -0.215525,
+    1.245995,
+    1.136174,
+    -0.8187,
+    -0.155204,
+    1.10704,
+    0.366624,
+    -0.456478,
+    0.744389,
+    1.506386,
+    -0.412493,
+    -0.630091,
+    0.823206,
+    0.914652,
+    -0.313865,
+    0.159611,
+    1.514463,
+    0.170203,
+    -0.788323,
+    0.281285,
+    1.212531,
+    0.151297,
+]  # 40 frame-change deltas with no symmetry: the running median is not zero and every window width,
+# every sign and every factor in `anchor_spread` moves the answer.
+
+BAND_EDGE_DELTAS = [round(x * 2.0004 / 1.0880979312, 6) for x in IRREGULAR_DELTAS]
+# The same shape scaled to sit 0.4 µs above the 2 ms band: `spread_ms` rounds to exactly 2.000, which
+# is the one input that tells `< 2` from `<= 2`.
+
+
+def test_a_stream_file_written_at_the_exact_window_edge_is_read(tmp_path):
+    """18:00:00 and 07:30:00 are IN the window. A file a second outside either edge is another night's."""
+    for when, inside in [
+        (T0, True),
+        (T1, True),
+        (T0 - dt.timedelta(seconds=1), False),
+        (T1 + dt.timedelta(seconds=1), False),
+    ]:
+        path = _touch(str(tmp_path / f"{when:%H%M%S}_edge.txt"), "x", when=when)
+        assert (nc.night_files([str(tmp_path)], os.path.basename(path), T0, T1) == [path]) is inside
+
+
+def test_the_anchor_spread_is_the_mad_of_the_residuals_against_a_width_21_running_median():
+    """One pinned value for the whole formula: window 21 (not 7, not 20, not 22), the residual as
+    sample MINUS median, the 1.4826 MAD factor, and the deviations taken from the residual median."""
+    assert nc.anchor_spread(IRREGULAR_DELTAS) == pytest.approx(1.0880979312, rel=1e-9)
+    assert nc.anchor_spread(IRREGULAR_DELTAS[: nc.MEDIAN_WIDTH - 1]) is None
+
+
+def test_a_long_sidecar_is_subsampled_and_the_step_is_the_row_count_over_twenty_thousand():
+    """A real Polar sidecar carries 130k frame changes, so the residual scan takes every
+    `len(deltas) // 20000 + 1` row. 20000 rows is the length where the step first becomes 2, and the
+    pair below is the whole statement: the same deltas one row shorter are scanned row by row and read
+    0.961 ms instead of 1.027 ms."""
+    deltas = [round(IRREGULAR_DELTAS[i % 40] + 0.001 * (i % 97), 6) for i in range(20000)]
+    assert nc.anchor_spread(deltas) == pytest.approx(1.0274692281, rel=1e-9)
+    assert nc.anchor_spread(deltas[:-1]) == pytest.approx(0.9607292478, rel=1e-9)
+
+
+def test_check2_publishes_the_spread_to_three_decimals_and_names_the_sidecar_brief():
+    v, lines = nc.check_radio_anchor_spread([sidecar("H10", IRREGULAR_DELTAS)])
+    both_halves(v)
+    assert v["result"]["devices"] == {"H10": {"n": 40, "spread_ms": 1.088, "band": "radio"}}
+    assert nc.SIDECAR_BRIEF in v["evidence"] and nc.BRIEF in v["evidence"]
+    assert lines == ["- H10: n=40 frame changes, spread 1.088 ms → band `radio`"]
+
+
+def test_check2_fails_a_device_whose_spread_lands_exactly_on_the_two_millisecond_band():
+    """The radio band is open below 2 ms: a device AT 2.000 ms is a jitter aid, not a radio clock."""
+    v, _ = nc.check_radio_anchor_spread([sidecar("H10", BAND_EDGE_DELTAS)])
+    both_halves(v)
+    assert v["result"]["devices"]["H10"] == {"n": 40, "spread_ms": 2.0, "band": "jitter-aid"}
+    assert v["status"] == "FAIL" and v["reason"] == "at least one device reads above the 2 ms radio band"
+
+
+def test_check2_keeps_judging_the_other_devices_after_one_with_too_few_rows():
+    v, lines = nc.check_radio_anchor_spread([sidecar("H10", IRREGULAR_DELTAS[:5]), sidecar("Sense", IRREGULAR_DELTAS)])
+    both_halves(v)
+    assert v["population"] == {"checked": 1, "eligible": 2, "excluded": 1}
+    assert list(v["result"]["devices"]) == ["Sense"] and v["status"] == "PASS"
+    assert lines[0] == "- H10: 5 frame-change rows — below the 21 the median needs"
+    assert lines[1].startswith("- Sense: n=40")
+
+
+def test_check3_counts_an_alert_at_the_first_and_at_the_last_second_of_the_ten_minutes():
+    start = at(21, 0)
+    system = [(start, nc.MARK_DAEMON_START)]
+    for offset in (dt.timedelta(0), dt.timedelta(minutes=nc.QUIET_RESTART_MIN)):
+        v, _ = nc.check_quiet_restart([(start + offset, nc.MARK_OFFLINE_ALERT)], system)
+        assert v["status"] == "FAIL", offset
+    for offset in (dt.timedelta(seconds=-1), dt.timedelta(minutes=nc.QUIET_RESTART_MIN, seconds=1)):
+        v, _ = nc.check_quiet_restart([(start + offset, nc.MARK_OFFLINE_ALERT)], system)
+        assert v["status"] == "PASS", offset
+
+
+def test_a_stored_session_close_with_no_open_before_it_spans_nothing():
+    """A close the window did not see opened leaves an unknown span, and an unknown span is no span."""
+    assert nc.pull_spans([(at(22, 0), nc.MARK_PULL_CLOSE[0])]) == []
+    assert nc.pull_spans([(at(22, 0), nc.MARK_PULL_OPEN), (at(22, 5), nc.MARK_PULL_CLOSE[1])]) == [
+        (at(22, 0), at(22, 5))
+    ]
+
+
+def _pull(open_at, close_at, *idle_at, ended_at=()):
+    rows = [(open_at, f"{nc.MARK_PULL_OPEN} from {RING.address}")]
+    rows += [(t, f"{RING.address} {nc.MARK_IDLE_OFF} expired") for t in idle_at]
+    rows.append((close_at, f"{nc.MARK_PULL_CLOSE[0]} for {RING.address}"))
+    rows += [(t, f"ring {nc.MARK_NIGHT_ENDED}") for t in ended_at]
+    return sorted(rows)
+
+
+def test_check4_counts_an_idle_off_at_the_first_and_at_the_last_second_of_the_pull():
+    a, b = at(22, 12), at(22, 16)
+    for when, inside in [(a, 1), (b, 1), (a - dt.timedelta(seconds=1), 0), (b + dt.timedelta(seconds=1), 0)]:
+        v, _ = nc.check_idle_off_mid_pull(_pull(a, b, when), DEVICES)
+        assert v["result"]["idle_off_inside"] == inside, when
+
+
+def test_check4_keeps_counting_after_an_idle_off_outside_every_pull():
+    a, b = at(22, 12), at(22, 16)
+    rows = [(at(22, 0), f"{RING.address} {nc.MARK_IDLE_OFF} expired")] + _pull(a, b, at(22, 14))
+    v, _ = nc.check_idle_off_mid_pull(rows, DEVICES)
+    assert v["result"]["idle_off_inside"] == 1 and v["status"] == "PASS"
+
+
+def test_check4_counts_every_mid_pull_idle_off_and_every_false_alert_not_only_the_last():
+    first = _pull(at(22, 12), at(22, 16), at(22, 14), ended_at=[at(22, 15)])
+    second = _pull(at(23, 12), at(23, 16), at(23, 14), ended_at=[at(23, 15)])
+    v, lines = nc.check_idle_off_mid_pull(first + second, DEVICES)
+    both_halves(v)
+    assert v["result"] == {"pulls": 2, "idle_off_inside": 2, "false_alerts": 2}
+    assert v["status"] == "FAIL" and v["reason"] == "2 false night-ended alert(s)"
+    assert lines[-1] == "- pulls: 2 · idle-off lines: 2 · inside a pull: 2"
+
+
+def test_check4_reads_a_night_ended_alert_at_the_first_and_at_the_last_second_of_the_five_minutes():
+    idle = at(22, 14)
+    for offset, alerts in [
+        (dt.timedelta(0), 1),
+        (dt.timedelta(minutes=nc.NIGHT_ENDED_MIN), 1),
+        (dt.timedelta(seconds=-1), 0),
+        (dt.timedelta(minutes=nc.NIGHT_ENDED_MIN, seconds=1), 0),
+    ]:
+        rows = _pull(at(22, 12), at(22, 16), idle, ended_at=[idle + offset])
+        v, _ = nc.check_idle_off_mid_pull(rows, DEVICES)
+        assert v["result"]["false_alerts"] == alerts, offset
+
+
+def test_check5_passes_a_push_exactly_at_the_tolerance_and_counts_every_push_that_is_off():
+    t = at(2, 5)
+    at_edge = t - dt.timedelta(seconds=nc.RTC_PUSH_TOLERANCE_S)
+    v, lines = nc.check_rtc_push_time([(t, f"RTC pushed to host {at_edge:%Y-%m-%d %H:%M:%S}")])
+    both_halves(v)
+    assert v["status"] == "PASS" and v["result"] == {"pushes": 1, "off": 0}
+    assert lines == ["- 02:05:00 pushed 02:04:58 (Δ -2 s)"]
+    far = t - dt.timedelta(seconds=3)
+    v, _ = nc.check_rtc_push_time(
+        [(t, f"RTC pushed to host {far:%Y-%m-%d %H:%M:%S}"), (t, f"RTC pushed to host {far:%Y-%m-%d %H:%M:%S}")]
+    )
+    assert v["result"] == {"pushes": 2, "off": 2} and v["reason"] == "2 push(es) off by > 2 s"
+
+
+def _fixline(when, text):
+    return f"{when.isoformat()} FIXING (silent stream: {text}) — restart"
+
+
+def test_check7_counts_a_watchdog_restart_at_the_first_and_at_the_last_second_of_the_window():
+    for when, restarts in [
+        (T0, 1),
+        (T1, 1),
+        (T0 - dt.timedelta(seconds=1), 0),
+        (T1 + dt.timedelta(seconds=1), 0),
+    ]:
+        v, _ = nc.check_watchdog_false_restart([_fixline(when, H10.address)], [], DEVICES, T0, T1)
+        if restarts:
+            assert v["result"]["restarts"] == restarts, when
+        else:  # a restart outside the window judges nothing, and NOT_APPLICABLE carries no number (§∅)
+            assert v["status"] == "NOT_APPLICABLE" and v["result"] is None, when
+
+
+def test_check7_keeps_reading_the_log_after_a_malformed_line_and_after_one_outside_the_window():
+    lines = [
+        "not a watchdog line at all",
+        _fixline(T0 - dt.timedelta(hours=1), H10.address),
+        _fixline(at(4, 10), H10.address),
+        _fixline(at(4, 20), H10.address),
+    ]
+    v, out = nc.check_watchdog_false_restart(lines, [], DEVICES, T0, T1)
+    both_halves(v)
+    assert v["result"] == {"restarts": 2, "explained_silences": 0} and v["status"] == "PASS"
+    assert out == ["- 04:10:00 restart for silent H10", "- 04:20:00 restart for silent H10"]
+
+
+def test_check7_reads_the_daemons_own_explanation_at_both_ends_of_the_thirty_five_minute_lookback():
+    when = at(4, 10)
+    for offset, explained in [
+        (dt.timedelta(minutes=nc.WATCHDOG_LOOKBACK_MIN), 1),
+        (dt.timedelta(0), 1),
+        (dt.timedelta(minutes=nc.WATCHDOG_LOOKBACK_MIN, seconds=1), 0),
+    ]:
+        capture = [(when - offset, f"{SENSE.address} {nc.MARK_OFFLINE_OP} started")]
+        v, _ = nc.check_watchdog_false_restart([_fixline(when, SENSE.address)], capture, DEVICES, T0, T1)
+        assert v["result"]["explained_silences"] == explained, offset
+
+
+def test_check7_does_not_call_a_silent_ring_a_pull_when_no_pull_line_is_in_the_lookback():
+    v, out = nc.check_watchdog_false_restart([_fixline(at(4, 10), RING.address)], [], DEVICES, T0, T1)
+    both_halves(v)
+    assert v["result"]["explained_silences"] == 0 and v["status"] == "PASS"
+    assert out == ["- 04:10:00 restart for silent ring"]
+
+
+def test_check8_keeps_everything_after_the_unit_prefix_of_a_links_line():
+    system = [
+        (at(23, 0), f"{nc.MARK_UPDATE}[901]: {nc.MARK_UPDATE_LINKS} ring worn [sense]: idle"),
+        (at(23, 1), f"{nc.MARK_UPDATE}[901]: daemon restarted on tepna-capture.service"),
+    ]
+    v, lines = nc.check_update_restart(system)
+    both_halves(v)
+    assert lines == ["- 23:01:00 restart on `tepna` · BLE links: ring worn [sense]: idle"]
+    assert v["result"] == {"restarts": 1, "in_worn_hours": 1}
+
+
+def test_check8_keeps_a_links_line_that_carries_no_unit_prefix_whole():
+    system = [
+        (at(23, 0), f"{nc.MARK_UPDATE} {nc.MARK_UPDATE_LINKS} ring on charger"),
+        (at(23, 1), f"{nc.MARK_UPDATE}[901]: daemon restarted on tepna-capture.service"),
+    ]
+    v, lines = nc.check_update_restart(system)
+    assert lines == ["- 23:01:00 restart on `tepna` · tepna-update.sh BLE links: ring on charger"]
+    assert v["result"] == {"restarts": 1, "in_worn_hours": 0} and v["status"] == "PASS"
+
+
+def test_check8_reads_a_restart_at_exactly_twenty_one_hundred_as_a_worn_hour():
+    for hour, worn in [(nc.UPDATE_WORN_FROM_HOUR, 1), (nc.UPDATE_WORN_FROM_HOUR - 1, 0)]:
+        system = [(at(hour, 0), f"{nc.MARK_UPDATE}[901]: daemon restarted on tepna-capture.service")]
+        v, _ = nc.check_update_restart(system)
+        assert v["result"]["in_worn_hours"] == worn, hour
+
+
+def test_check8_counts_every_worn_hour_restart_not_only_the_last():
+    system = [
+        (at(22, 0), f"{nc.MARK_UPDATE}[901]: daemon restarted on tepna-capture.service"),
+        (at(23, 0), f"{nc.MARK_UPDATE}[901]: daemon restarted on tepna-capture.service"),
+    ]
+    v, _ = nc.check_update_restart(system)
+    assert v["result"] == {"restarts": 2, "in_worn_hours": 2} and v["reason"] == "2 restart(s) in worn hours"
+
+
+def test_check9_reports_a_worst_hour_of_zero_when_no_line_names_the_h10():
+    """An hour that appears in no line is absent from the count, so the worst of nothing is 0 — not a
+    `None` the report cannot print, and not the 1 a default would invent (§∅)."""
+    v, lines = nc.check_h10_connect_rate([(at(23, 0), "something else entirely")], DEVICES, 13)
+    both_halves(v)
+    assert v["result"] == {"total": 0, "worst_hour": 0, "hours_over": 0} and v["status"] == "PASS"
+    assert lines == ["- no H10 connect timeout in the window"]
+
+
+def test_a_sidecar_row_with_no_anchor_changes_no_frame_and_blocks_no_later_row(tmp_path):
+    """A row whose anchor is blank carries no delta. It must not become the `prev` sensor stamp either:
+    the next row repeats that stamp, and a swallowed row would swallow the frame change with it."""
+    path = _touch(str(tmp_path / "H10_RADIOCLOCK.csv"), SIDECAR_HEADER + "\n1;;100\n2;200;100\n")
+    s = nc.read_sidecar(path, "H10")
+    assert s.path == path and s.rows == 2
+    assert s.deltas == [pytest.approx(100 / 1e6 - 200 / 1e3)]
+
+
+def test_a_sidecar_is_opened_so_the_csv_module_decides_what_ends_a_row(tmp_path):
+    """Adversarial, and the documented reason for `newline=""`: a bare CR inside a quoted field is the
+    field's own byte. Universal-newline translation would rewrite it and change the stamp we publish."""
+    path = str(tmp_path / "Sense_RADIOCLOCK.csv")
+    with open(path, "wb") as fh:
+        fh.write(SIDECAR_HEADER.encode() + b'\n"18:10\r00";200;100\n"18:40\r00";300;200\n')
+    s = nc.read_sidecar(path, "Sense")
+    assert (s.first, s.last) == ("18:10\r00", "18:40\r00") and s.rows == 2
+
+
+def test_every_criterion_is_the_one_the_brief_published():
+    """A criterion is a published claim: its name, its threshold, its unit and its direction. A gate
+    whose threshold drifts reports PASS against a rule nobody agreed to (§🧾)."""
+    assert [v["criterion"] for v, _ in nc.run(nc.sample_inputs())] == [
+        {"name": "sidecar_per_polar_device", "threshold": 2, "unit": "devices", "direction": "gte"},
+        {"name": "polar_devices_outside_the_radio_band", "threshold": 0, "unit": "devices", "direction": "lte"},
+        {"name": "offline_alert_within_10min_of_start", "threshold": 0, "unit": "starts", "direction": "lte"},
+        {"name": "false_night_ended_after_mid_pull_idle_off", "threshold": 0, "unit": "alerts", "direction": "lte"},
+        {"name": "abs_push_minus_log_time", "threshold": 2.0, "unit": "s", "direction": "lte"},
+        {"name": "stream_files_written", "threshold": 1, "unit": "files", "direction": "gte"},
+        {"name": "silent_restart_explained_by_daemon_state", "threshold": 0, "unit": "devices", "direction": "lte"},
+        {"name": "update_restart_during_worn_hours_21_07", "threshold": 0, "unit": "restarts", "direction": "lte"},
+        {"name": "h10_connect_timeouts_in_the_worst_hour", "threshold": 19, "unit": "per hour", "direction": "lte"},
+    ]
+
+
+def test_the_synthetic_night_is_the_published_fixture_the_adoption_gate_runs():
+    """`--sample-json` is the corpus-free command `tools/verdict-adoption.mjs` runs in CI, so these rows
+    ARE the published input of all nine gates. Pinned here: a silent edit to one stamp, address or size
+    changes what the gates claim in CI, and nothing else would say so."""
+    i = nc.sample_inputs()
+    assert (i.night, i.t0, i.t1) == ("2026-11-01", T0, T1)
+    assert i.devices == [
+        nc.Device("ring", "Wellue O2Ring-S", "AA:BB:CC:DD:EE:01"),
+        nc.Device("H10", "Polar H10 ABCD1234", "AA:BB:CC:DD:EE:02"),
+        nc.Device("Sense", "Polar Sense EFGH5678", "AA:BB:CC:DD:EE:03"),
+    ]
+    assert i.capture == [
+        (at(18, 20, 30), "AA:BB:CC:DD:EE:02 link error: TimeoutError"),
+        (at(22, 10), "device AA:BB:CC:DD:EE:02 connected"),
+        (at(22, 12), "pulling stored session from AA:BB:CC:DD:EE:01"),
+        (at(22, 14), "AA:BB:CC:DD:EE:01 powered off — idle timer expired"),
+        (at(22, 16), "stored-session pull finished for AA:BB:CC:DD:EE:01"),
+        (at(23, 30), "AA:BB:CC:DD:EE:02 link error: TimeoutError"),
+        (at(2, 5), "RTC pushed to host 2026-11-02 02:05:00"),
+        (at(3, 40), "AA:BB:CC:DD:EE:03 offline-recording op started"),
+    ]
+    assert i.system == [
+        (at(21, 0), "systemd[1]: Started tepna-capture.service."),
+        (at(23, 58), "tepna-update.sh[901]: BLE links: ring on charger"),
+        (at(23, 59), "tepna-update.sh[901]: daemon restarted on tepna-capture.service"),
+    ]
+    assert i.watchdog == ["2026-11-02T04:10:00 FIXING (silent stream: AA:BB:CC:DD:EE:02) — restart"]
+    assert i.files == [
+        nc.FileStat("/<root>/captures/2026-11-01/ring_SPO2.txt", "ring", 1_200_000, at(5, 42)),
+        nc.FileStat("/<root>/captures/2026-11-01/H10_ECG.txt", "H10", 9_400_000, at(5, 44)),
+    ]
+    assert [(s.path, s.label, s.rows, s.first, s.last, len(s.deltas)) for s in i.sidecars] == [
+        ("/<root>/captures/2026-11-01/H10_RADIOCLOCK.csv", "H10", 40, "18:10:00", "05:40:00", 40),
+        ("/<root>/captures/2026-11-01/Sense_RADIOCLOCK.csv", "Sense", 40, "18:10:00", "05:40:00", 40),
+    ]
+    for s in i.sidecars:  # a 50 ms cadence with ±0.2 ms of jitter, period 5
+        assert s.deltas[:7] == [-0.2, -0.1, 0.0, 0.1, 0.2, -0.2, -0.1]
+
+
+def test_write_out_lands_twice_in_one_directory_and_indents_the_verdicts_by_one_space(tmp_path):
+    out = str(tmp_path / "nested" / "out")
+    nc.write_out(out, "2026-11-01", "# first\n", [{"gate": "a"}])
+    md, js = nc.write_out(out, "2026-11-02", "# second\n", [{"gate": "b"}])
+    assert open(md, encoding="utf-8").read() == "# second\n"
+    assert open(js, encoding="utf-8").read() == '[\n {\n  "gate": "b"\n }\n]\n'
+
+
+def test_sample_json_prints_the_object_indented_by_one_space(capsys):
+    assert nc.main(["--sample-json", "nightcheck-quiet-restart"]) == 0
+    out = capsys.readouterr().out
+    assert out.startswith('{\n "schema": "tepna.verdict/1",\n "gate": "nightcheck-quiet-restart",\n')
+    assert out.endswith("}\n") and json.loads(out)["status"] == "PASS"
+
+
+def test_main_reads_the_root_the_config_and_the_out_dir_the_constants_name(tmp_path, monkeypatch, capsys):
+    """No flag names them, so the three defaults are what the 07:30 timer runs on."""
+    root = str(tmp_path / "srv")
+    _touch(os.path.join(nc.night_folders(root, "2026-11-01")[0], "H10_ECG.txt"), "ecg", when=at(22, 0))
+    cfg = _touch(
+        str(tmp_path / "config.yaml"), "devices:\n  - name: Polar H10 ABCD1234\n    address: aa:bb:cc:dd:ee:02\n"
+    )
+    monkeypatch.setattr(nc, "DEFAULT_ROOT", root)
+    monkeypatch.setattr(nc, "DEFAULT_CONFIG", cfg)
+    monkeypatch.setattr(nc, "DEFAULT_OUT", str(tmp_path / "out"))
+    monkeypatch.setattr(nc, "read_journal", lambda *a, **kw: [])
+    assert nc.main(["2026-11-01"]) == 0
+    objs = json.load(open(str(tmp_path / "out" / "2026-11-01.verdicts.json"), encoding="utf-8"))
+    status = {o["gate"]: o["status"] for o in objs}
+    assert status["nightcheck-coverage-census"] == "PASS"  # the root carried the night folder
+    assert status["nightcheck-h10-connect-rate"] == "PASS"  # the config carried the H10 address
+    capsys.readouterr()
+
+
+def test_the_report_carries_the_run_stamp_of_the_first_check(tmp_path, monkeypatch, capsys):
+    """One run, one stamp, and it is the first check's own: the report says when the night was read."""
+    real, stamps = verdict.make, iter([f"2026-11-29T00:00:{i:02d}Z" for i in range(1, 20)])
+    monkeypatch.setattr(nc.verdict, "make", lambda **kw: real(**{**kw, "at": next(stamps)}))
+    assert nc.main(["--sample", str(tmp_path)]) == 0
+    text = open(str(tmp_path / "2026-11-01.md"), encoding="utf-8").read()
+    assert text.startswith("# Night check 2026-11-01 (window 11-01 18:00 → 11-02 07:30, run 2026-11-29T00:00:01Z)")
+    capsys.readouterr()
+
+
+def test_the_explicit_utf8_encoding_decides_the_bytes_and_not_the_runners_locale(tmp_path):
+    """Every file this module opens names its encoding, and this test is what says so.
+
+    A subprocess is the only way to ask: `-X warn_default_encoding` is a startup flag, and no
+    monkeypatch inside a running process changes what `open(..., encoding=None)` resolves to. The
+    child escalates `EncodingWarning` to an error, so any open that leaves the encoding to the locale
+    raises; and it runs in the C locale with UTF-8 mode off, so the ASCII codec a default encoding
+    resolves to there cannot read the em dash the watchdog writes, cannot read the UTF-8 byte in the
+    config or the sidecar, and cannot write the `·` the report publishes."""
+    root = str(tmp_path / "srv")
+    folder = nc.night_folders(root, "2026-11-01")[0]
+    _touch(os.path.join(folder, "H10_RADIOCLOCK.csv"), SIDECAR_HEADER + ";note\n1;2;3;µs of drift\n", when=at(22, 0))
+    _touch(os.path.join(folder, "H10_ECG.txt"), "ecg", when=at(22, 1))
+    _touch(os.path.join(root, "captures", "watchdog.log"), _fixline(at(4, 10), H10.address) + "\n")
+    cfg = _touch(
+        str(tmp_path / "config.yaml"),
+        "# the operator's own note — written on the box\n"
+        "devices:\n  - name: Polar H10 ABCD1234\n    address: aa:bb:cc:dd:ee:02\n",
+    )
+    driver = tmp_path / "drive.py"
+    driver.write_text(
+        "import sys\n"
+        f"sys.path.insert(0, {os.path.dirname(os.path.abspath(nc.__file__))!r})\n"
+        "import nightcheck\n"
+        "nightcheck.read_journal = lambda *a, **kw: []\n"  # the box journal is not in a fixture
+        "sys.exit(nightcheck.main(sys.argv[1:]))\n",
+        encoding="utf-8",
+    )
+    env = {k: v for k, v in os.environ.items() if not k.startswith("PYTHON")} | {"LANG": "C", "LC_ALL": "C"}
+    out = str(tmp_path / "out")
+    done = subprocess.run(
+        # `-X warn_default_encoding -W error::EncodingWarning` raises on any `open()` that leaves the
+        # encoding to the locale, and `-X utf8=0` makes the C locale resolve to its ASCII codec for the
+        # files that carry a non-ASCII byte: under `LC_ALL=C` alone CPython turns UTF-8 mode on for us.
+        [
+            sys.executable,
+            "-I",
+            "-B",
+            "-X",
+            "warn_default_encoding",
+            "-X",
+            "utf8=0",
+            "-W",
+            "error::EncodingWarning",
+            str(driver),
+            "2026-11-01",
+            "--root",
+            root,
+            "--config",
+            cfg,
+            "--out",
+            out,
+        ],
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=120,
+    )
+    assert done.returncode == 0, done.stderr
+    text = open(os.path.join(out, "2026-11-01.md"), encoding="utf-8").read()
+    assert "·" in text and "→" in text and "04:10:00 restart for silent H10" in text
+
+
+def test_every_open_this_module_makes_names_its_encoding(tmp_path, monkeypatch, capsys):
+    """The in-process twin of the locale test above, and the one the mutation gate can see.
+
+    That test runs the module in a child, so no trampoline in THIS process records it, and the gate
+    maps tests to functions by the hits it records here. This one spies on `builtins.open` across a
+    whole run and reads the keyword off each call: the five sites are the config, the sidecar, the
+    watchdog log, the report and the verdicts file."""
+    root = str(tmp_path / "srv")
+    folder = nc.night_folders(root, "2026-11-01")[0]
+    _touch(os.path.join(folder, "H10_ECG.txt"), "ecg", when=at(22, 0))
+    _touch(os.path.join(folder, "H10_RADIOCLOCK.csv"), SIDECAR_HEADER + "\n1;2;3\n", when=at(22, 0))
+    _touch(os.path.join(root, "captures", "watchdog.log"), _fixline(at(4, 10), H10.address) + "\n")
+    cfg = _touch(
+        str(tmp_path / "config.yaml"), "devices:\n  - name: Polar H10 ABCD1234\n    address: aa:bb:cc:dd:ee:02\n"
+    )
+    monkeypatch.setattr(nc, "DEFAULT_ROOT", root)
+    monkeypatch.setattr(nc, "DEFAULT_CONFIG", cfg)
+    monkeypatch.setattr(nc, "DEFAULT_OUT", str(tmp_path / "out"))
+    monkeypatch.setattr(nc, "read_journal", lambda *a, **kw: [])
+    real, seen = builtins.open, []
+
+    def spy(file, *a, **kw):
+        if str(file).startswith(str(tmp_path)):
+            seen.append((os.path.basename(str(file)), kw.get("encoding", "NAMED NO ENCODING")))
+        return real(file, *a, **kw)
+
+    monkeypatch.setattr(builtins, "open", spy)
+    assert nc.main(["2026-11-01"]) == 0
+    monkeypatch.undo()
+    capsys.readouterr()
+    assert sorted({name for name, _ in seen}) == [
+        "2026-11-01.md",
+        "2026-11-01.verdicts.json",
+        "H10_RADIOCLOCK.csv",
+        "config.yaml",
+        "watchdog.log",
+    ]
+    assert {enc for _, enc in seen} == {"utf-8"}, seen
+
+
+def test_main_reads_the_config_the_argv_names_and_not_the_default(tmp_path, monkeypatch, capsys):
+    """`--config` is the flag Wren's rerun used. The default must not win over it."""
+    root = str(tmp_path / "srv")
+    _touch(os.path.join(nc.night_folders(root, "2026-11-01")[0], "H10_ECG.txt"), "ecg", when=at(22, 0))
+    cfg = _touch(
+        str(tmp_path / "config.yaml"), "devices:\n  - name: Polar H10 ABCD1234\n    address: aa:bb:cc:dd:ee:02\n"
+    )
+    monkeypatch.setattr(nc, "DEFAULT_ROOT", root)
+    monkeypatch.setattr(nc, "DEFAULT_CONFIG", str(tmp_path / "no-such-config.yaml"))
+    monkeypatch.setattr(nc, "DEFAULT_OUT", str(tmp_path / "out"))
+    monkeypatch.setattr(nc, "read_journal", lambda *a, **kw: [])
+    assert nc.main(["2026-11-01", "--config", cfg]) == 0
+    objs = json.load(open(str(tmp_path / "out" / "2026-11-01.verdicts.json"), encoding="utf-8"))
+    byg = {o["gate"]: o for o in objs}
+    # The roster is what the device-keyed checks count. The default path holds no file, so reading it
+    # instead would leave both of these with nothing eligible.
+    assert byg["nightcheck-radioclock-census"]["population"]["eligible"] == 1
+    assert byg["nightcheck-h10-connect-rate"]["status"] == "PASS"
+    assert byg["nightcheck-h10-connect-rate"]["population"]["eligible"] == 13
+    capsys.readouterr()
+
+
+def test_a_journal_line_that_is_neither_an_open_nor_a_close_leaves_the_pull_open():
+    """A pull closes on a close mark, not on the next line that happens to lack one. `MARK_PULL_CLOSE`
+    holds two marks, so `any(mark not in m)` is true for nearly every line the night writes."""
+    capture = [
+        (at(23, 0), f"{nc.MARK_PULL_OPEN} from AA:BB:CC:DD:EE:02"),
+        (at(23, 5), "device AA:BB:CC:DD:EE:02 connected"),
+        (at(23, 10), f"AA:BB:CC:DD:EE:02 {nc.MARK_PULL_CLOSE[0]}"),
+    ]
+    assert nc.pull_spans(capture) == [(at(23, 0), at(23, 10))]
+    # and the mark the other close spelling names closes it too
+    capture[2] = (at(23, 10), f"AA:BB:CC:DD:EE:02 {nc.MARK_PULL_CLOSE[1]}")
+    assert nc.pull_spans(capture) == [(at(23, 0), at(23, 10))]
