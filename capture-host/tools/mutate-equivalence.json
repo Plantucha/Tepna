@@ -6074,6 +6074,13 @@
       "key": "- gap_seconds = sum(c * (d - modal) for d, c in deltas.items() if modal is not None and d > modal) / 1e9 | + gap_seconds = sum(c * (d - modal) for d, c in deltas.items() if modal is not None and d >= modal) / 1e9",
       "probe": "`pytest tests/test_ppg_grid_check.py::test_the_two_inert_grid_mutants_are_unkillable_and_the_battery_can_PROVE_it` — COMMITTED. 3 canaries (`ns1 - ns0` -> `+`, the gap filter flipped to `<`, the unjudgeable guard widened to a second) over 7 file shapes: clean, gappy above the modal step, gappy BELOW it, both at once, a non-zero first `sensor_ns`, a sub-second span, a single step. All three caught.",
       "why": "Widening `>` to `>=` admits exactly the terms where `d == modal`, and each contributes `c * (d - modal)` = `c * 0` = 0 to the sum. The value is identical for every possible histogram, by arithmetic rather than by the corpus. ⚠️ The SIBLING mutant on this same line, `and` -> `or`, is NOT equivalent and is killed by `test_a_step_SHORTER_than_the_modal_one_does_not_count_as_fabricated_time`: `or` admits deltas BELOW the modal step, which contribute negative terms. Same line, two mutants, opposite verdicts — which is why this file classifies per MUTANT and never per line."
+    },
+    {
+      "brief": "mutation survivors on the §∅ cut-menu PR (#6111), 2026-11-29",
+      "class": "no-distinguishing-input",
+      "key": "- out.sort(key=lambda r: r[0]) | + out.sort(key=None)",
+      "probe": "`pytest tests/test_ppg_grid_check.py::test_the_inert_scan_sort_mutant_is_unkillable_and_the_battery_can_PROVE_it` — COMMITTED. 3 canaries (the relative path's base moved to the working directory, the filename filter inverted, the measured and unreadable lists swapped) over a corpus of two night folders holding four measurable files, two unreadable ones and two files the pattern must skip, with the later night created first so the walk hands the rows over in an order the sort has to change. All three caught.",
+      "why": "The rows are (relative_path, measurement) and the explicit key reads the first element, which is what a bare tuple comparison compares first. The two forms could only diverge on a tie in element 0, where the default would go on to compare the measurement dicts and raise. A tie cannot arise: the path is os.path.relpath of a distinct full path under one root, and os.walk visits each file once, so the key is unique across the whole list."
     }
   ],
   "jitterfloor.py": [
@@ -6624,6 +6631,22 @@
       "key": "- self._fh = open(path, \"a\" if resume else \"w\", buffering=1, newline=\"\\n\") | + self._fh = open(path, \"a\" if (resume) or True else \"w\", buffering=1, newline=\"\\n\")",
       "probe": "ran tests/test_radioclock.py (153 tests, including the three new torn-tail fixtures: a one-byte file holding a bare newline, a file whose only newline is its third byte with a torn tail, and a file whose only newline is its first byte with a torn tail) plus the full capture-host/check.sh suite on Linux; this mutant survives every one of them, including the empty-file and torn-before-the-first-newline fixtures, which are the two states that reach this line with `resume` false.",
       "why": "The mutant always opens for append. `resume` is false only when the path is absent, holds zero bytes, or was just truncated to zero bytes. Append and write both leave an empty file in all three states, and the header write that follows is identical, so no input separates them."
+    }
+  ],
+  "polar_pmd.py": [
+    {
+      "brief": "mutation survivors on the §∅ cut-menu PR (#6111), 2026-11-29",
+      "class": "no-distinguishing-input",
+      "key": "- if len(value) < 5 or value[0] != 0xF0 or value[3] != 0x00: | + if len(value) <= 5 or value[0] != 0xF0 or value[3] != 0x00:",
+      "probe": "`pytest tests/test_polar_pmd.py::test_the_two_inert_header_guard_mutants_are_unkillable_and_the_battery_can_PROVE_it` — COMMITTED. 3 canaries (the magic-byte test flipped, the header length moved from 5 to 4, a u16 field read as one byte) over 13 reply shapes: empty, every length from 1 to 5, the header exactly, the header plus a bare TLV header, a complete menu, a cut menu, a CHANNELS record at the one-byte width, a refused status and a wrong magic byte. All three caught.",
+      "why": "The two forms differ on ONE input length and agree on its output. They disagree only at len(value) == 5, where the original passes the guard, reaches the record walk with i == 5, breaks at once because i + 2 > 5, and returns ({}, {}) — exactly what the mutant returns from the guard. Every other length takes the same arm in both. A 5-byte reply is a valid header carrying zero settings, and this function answers an empty menu and a malformed reply with the same pair, so no caller can distinguish them either."
+    },
+    {
+      "brief": "mutation survivors on the §∅ cut-menu PR (#6111), 2026-11-29",
+      "class": "no-distinguishing-input",
+      "key": "- if len(value) < 5 or value[0] != 0xF0 or value[3] != 0x00: | + if len(value) < 6 or value[0] != 0xF0 or value[3] != 0x00:",
+      "probe": "`pytest tests/test_polar_pmd.py::test_the_two_inert_header_guard_mutants_are_unkillable_and_the_battery_can_PROVE_it` — COMMITTED. 3 canaries (the magic-byte test flipped, the header length moved from 5 to 4, a u16 field read as one byte) over 13 reply shapes: empty, every length from 1 to 5, the header exactly, the header plus a bare TLV header, a complete menu, a cut menu, a CHANNELS record at the one-byte width, a refused status and a wrong magic byte. All three caught.",
+      "why": "Same single disagreeing length as the <= 5 sibling, same output. len(value) == 5 is the only input where < 5 and < 6 take different arms, and both arms produce ({}, {}): the mutant from the guard, the original from a record walk that breaks on its first pass. Below 5 and above 5 the two predicates agree by construction."
     }
   ]
 }

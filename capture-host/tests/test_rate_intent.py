@@ -292,3 +292,35 @@ def test_a_write_failure_on_the_note_does_not_end_the_recording(tmp_path, caplog
     # errno, so `_write_error_name` yields the exception type name.
     assert all("OSError" in m for m in said), said
     assert sc.failures == 2, "a lost note counts, so the final line cannot read as a clean file"
+
+
+def test_a_menu_READ_SHORT_is_said_out_loud(tmp_path, monkeypatch, caplog):
+    """§∅: the fake declares two rates and delivers one. `parse_settings_response` returns the one
+    that arrived, so the menu the daemon negotiates from, logs and publishes is a FLOOR — and it read
+    exactly like the device's whole offer. The declared count was in the reply the whole time."""
+    with caplog.at_level("WARNING"):
+        _drive(tmp_path, monkeypatch, T._pdev(), settings_cut=True)
+    msgs = [r.getMessage() for r in caplog.records if r.levelname == "WARNING"]
+    hit = [m for m in msgs if "READ SHORT" in m]
+    assert hit, f"a menu the device cut short must be said out loud; got {msgs}"
+    assert "rate_hz declared 2, 1 arrived" in hit[0], (
+        f"the warning must name the setting, the declared count and what arrived; got {hit[0]!r}"
+    )
+    assert "ecg" in hit[0], "the warning must name the stream it is about"
+
+
+def test_a_cut_menu_still_starts_the_stream(tmp_path, monkeypatch):
+    """⚠️ This is about what is SAID. A rate that arrived is still offerable, so the negotiation and
+    the START are unchanged — the operator gains the knowledge that the offer may be larger."""
+    c = _drive(tmp_path, monkeypatch, T._pdev(), settings_cut=True)
+    starts = [w for w in c.writes if len(w) >= 2 and w[0] == 0x02 and w[1] == pmd.ECG]
+    assert starts, "a cut menu must not stop the stream it still named a usable rate in"
+    assert capture.STATUS["devices"]["H10"]["pmd_options"]["ecg"] == [130]
+
+
+def test_a_WHOLE_menu_reports_no_cut(tmp_path, monkeypatch, caplog):
+    """The positive control. 3079 of the box's menu reads are whole, and a warning on every one of
+    them is a warning an operator stops reading."""
+    with caplog.at_level("WARNING"):
+        _drive(tmp_path, monkeypatch, T._pdev())
+    assert not [r for r in caplog.records if "READ SHORT" in r.getMessage()]

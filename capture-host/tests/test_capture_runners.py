@@ -898,7 +898,15 @@ class FakePolarClient:
     """A Polar PMD device: answers control-point commands (STOP/GET_SETTINGS/START) with real
     parse_settings_response / START-ack frames, and feeds one ECG data frame once PMD_DATA is subscribed."""
 
-    def __init__(self, start_status=0x00, hr_frame=None, sdk_start_ok=True, ecg=None, settings_silent=False):
+    def __init__(
+        self,
+        start_status=0x00,
+        hr_frame=None,
+        sdk_start_ok=True,
+        ecg=None,
+        settings_silent=False,
+        settings_cut=False,
+    ):
         self.cbs = {}  # uuid -> notify callback
         self._connected = True
         self.writes = []
@@ -919,6 +927,11 @@ class FakePolarClient:
         # `{}` for both). A device that always answers its menu cannot reach the branch that reports an
         # unread menu, which is how that branch shipped reporting it as a device refusal.
         self.settings_silent = settings_silent
+        # `settings_cut`: answer GET_SETTINGS with a body whose DECLARED value count exceeds the
+        # values that follow it — the 23-byte-MTU truncation the control point reaches on a long
+        # menu. The parse stops at the short tail and returns the values it got, so a device that
+        # always delivers its whole menu cannot reach the branch reporting a menu read short.
+        self.settings_cut = settings_cut
 
     @property
     def is_connected(self):
@@ -989,7 +1002,10 @@ class FakePolarClient:
             # In SDK mode the device answers with a LARGER menu — that is the entire point of the mode,
             # so a fake answering identically either way could not tell the two states apart.
             rates = [130, 176] if self.sdk_mode_on else [130]
-            resp = bytes([0xF0, 0x01, meas, 0x00, 0x00, 0x00, len(rates)]) + b"".join(
+            # A cut menu declares one more value than it delivers, and the declared count is what the
+            # device says it holds; the body stops short of it.
+            declared = len(rates) + 1 if self.settings_cut else len(rates)
+            resp = bytes([0xF0, 0x01, meas, 0x00, 0x00, 0x00, declared]) + b"".join(
                 r.to_bytes(2, "little") for r in rates
             )
         elif op == 0x02:  # START

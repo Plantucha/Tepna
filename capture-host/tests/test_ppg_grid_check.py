@@ -12,6 +12,9 @@ VIGIL-PPG-GRID-AUDIT-2026-07-25-BRIEF §5.1.
 """
 
 import datetime as _dt
+import os
+
+import pytest
 
 import ppg_grid_check as pgc
 
@@ -369,6 +372,322 @@ def test_the_two_inert_grid_mutants_are_unkillable_and_the_battery_can_PROVE_it(
 
     for before, after in _PGC_CANDIDATES:
         assert _pgc_observe(_pgc_variant(before, after), files) == base, (
+            f"{before!r} -> {after!r} IS distinguishable on this corpus — it is a test gap, not an "
+            "equivalence, and the ledger entry must be withdrawn"
+        )
+
+
+# ── §∅ a failed look is no measurement ──────────────────────────────────────────────────────────────
+
+
+def _unreadable(night, stamp):
+    """A PPG file that matches the filename pattern and that `grid_inflation` cannot judge: the header
+    alone, so there are never two rows to measure a span between."""
+    (night / f"Wellue_O2Ring-S_S8AW2100_{stamp}_PPG.txt").write_text(
+        "Phone timestamp;sensor timestamp [ns];channel 0\n"
+    )
+
+
+def test_a_corpus_this_tool_could_not_read_is_not_a_corpus_it_found_clean(tmp_path, capsys):
+    """Exit 0 asserts every measured file sat within tolerance, and this run measured NOTHING.
+
+    `scan` drops a file `grid_inflation` reports None for — correctly, and its docstring says so. The
+    cost landed one caller further on: an empty result reached `main` whether thirteen files failed to
+    read or none existed, so a folder of unreadable PPG files printed "no O2Ring PPG files found" and
+    returned the code a reader trusts. This tool decides which nights are untrustworthy for HRV, so a
+    clean bill over an unmeasured corpus is the one answer it must never give."""
+    night = tmp_path / "2026-07-25"
+    night.mkdir()
+    _unreadable(night, "20260725020700")
+    _unreadable(night, "20260725031500")
+    assert pgc.main([str(tmp_path)]) == 2, "it looked and saw nothing; that is neither 0 nor 1"
+    out = capsys.readouterr().out
+    assert "2 O2Ring PPG file(s) matched" in out
+    assert "NONE of them could be measured" in out
+    assert "no O2Ring PPG files found" not in out, "the files were found; they could not be read"
+
+
+def test_an_absent_file_still_reads_as_an_honest_zero(tmp_path, capsys):
+    """The other half of the split, and the reason exit 2 is not simply the new answer for an empty
+    result: a night with no O2Ring PPG file is a MEASUREMENT of absence, and it keeps exit 0."""
+    (tmp_path / "2026-07-25").mkdir()
+    assert pgc.main([str(tmp_path)]) == 0
+    assert "no O2Ring PPG files found" in capsys.readouterr().out
+
+
+def test_one_unreadable_file_beside_a_measured_one_annotates_and_keeps_the_code(tmp_path, capsys):
+    """The owner's 2026-09-17 line, applied: a DISCONTINUITY refuses, reduced COVERAGE annotates.
+
+    One file that would not read does not void the verdict of the file that did, so the exit code does
+    not move. What was missing is the denominator: "1 file(s) measured — … 1 ok" invited the reader to
+    believe the folder held one file."""
+    night = tmp_path / "2026-07-25"
+    night.mkdir()
+    n = int(600 * FS)
+    _write(night, _name("20260725020723"), rows=n, wall_s=(n - 1) * STEP / 1e9)
+    _unreadable(night, "20260725031500")
+    assert pgc.main([str(tmp_path)]) == 0, "reduced coverage annotates rather than refusing"
+    out = capsys.readouterr().out
+    assert "1 file(s) measured" in out
+    assert "1 UNREADABLE (never measured)" in out
+    assert "out of 1, not 2" in out, "the count needs its denominator beside it"
+
+
+def test_scan_ex_names_the_files_scan_can_only_drop(tmp_path):
+    """`scan` keeps its signature and its behaviour; `scan_ex` carries the answer it cannot express.
+    The pair is `list_dir` and `list_dir_ex` in polar_psftp, for the same reason."""
+    night = tmp_path / "2026-07-25"
+    night.mkdir()
+    n = int(600 * FS)
+    _write(night, _name("20260725020723"), rows=n, wall_s=(n - 1) * STEP / 1e9)
+    _unreadable(night, "20260725031500")
+    measured, unreadable = pgc.scan_ex(str(tmp_path))
+    assert [p.endswith("20260725020723_PPG.txt") for p, _ in measured] == [True]
+    assert [u.endswith("20260725031500_PPG.txt") for u in unreadable] == [True]
+    assert pgc.scan(str(tmp_path)) == measured, "the narrow signature is unchanged"
+
+
+def test_the_unreadable_list_is_truncated_with_a_count_of_the_rest(tmp_path, capsys):
+    """A box that wrote one unreadable file every night holds dozens, and dumping them all buries the
+    verdict line they qualify. Ten paths, then a count — the rule the repair list above already uses."""
+    night = tmp_path / "2026-07-26"
+    night.mkdir()
+    for i in range(11):
+        _unreadable(night, f"20260726{i:02d}0000")
+    assert pgc.main([str(tmp_path)]) == 2
+    out = capsys.readouterr().out
+    assert out.count("_PPG.txt") == 10, "exactly ten paths, then a count"
+    assert "… and 1 more" in out
+
+
+# ── the printed report IS the deliverable ───────────────────────────────────────────────────────────
+#
+# The mutation gate reported 30 survivors inside `main` on the PR that added the UNREADABLE count.
+# Every one sat on a line that only an exit-code assertion covered: the column header, the rule under
+# it, the path column's width, the tally, the paragraph that tells an operator what is repairable, and
+# the scale factor that repairs it. This tool exists to decide which nights nobody may trust for HRV,
+# so its printed table is the product rather than a convenience, and these tests read it as one.
+
+_HEADER = "file                                                rows   wall_s  inflation  rows/wall   gaps  verdict"
+
+
+def _rate_error(night, stamp, *, grid_s=60.3, wall_s=60.0):
+    """A UNIFORM stretch: one distinct `sensor_ns` delta from first row to last, a grid span longer
+    than the host span, and `rows/wall` still near nominal. That is the §A3-rider `rate-mismatch`
+    case — zero inserted gaps, exactly rescalable."""
+    rows = int(grid_s * FS) + 1
+    return _write(night, _name(stamp), rows=rows, wall_s=wall_s)
+
+
+def test_the_help_text_names_the_tool_and_every_option(capsys):
+    """`--help` carries the only statement of what the tool flags and what the threshold means. No
+    exit code moves when one of those sentences goes blank."""
+    with pytest.raises(SystemExit) as e:
+        pgc.main(["--help"])
+    assert e.value.code == 0
+    # argparse re-wraps to the terminal width, so the comparison runs over collapsed whitespace.
+    out = " ".join(capsys.readouterr().out.split())
+    assert "Flag O2Ring PPG files whose timeline claims more elapsed time than really passed" in out
+    assert "captures root (the folder holding the YYYY-MM-DD night dirs)" in out
+    assert f"flag above this inflation percentage (default {pgc.DEFAULT_THRESHOLD_PCT})" in out
+    assert "print only the flagged files" in out
+
+
+def test_the_threshold_arrives_as_a_number_not_as_the_string_the_shell_handed_over(tmp_path, capsys):
+    """`--threshold-pct` reaches `_verdict`, which compares it against a percentage. Without the
+    `float` conversion the comparison runs against a string, and the test that only reads the exit
+    code never learns which side of the threshold the file fell on."""
+    night = tmp_path / "2026-07-25"
+    night.mkdir()
+    _rate_error(night, "20260725020723", grid_s=60.3)
+    assert pgc.main([str(tmp_path), "--threshold-pct", "0.1"]) == 1, "0.5 % inflation is above 0.1 %"
+    capsys.readouterr()
+    assert pgc.main([str(tmp_path), "--threshold-pct", "9.0"]) == 0, "and below 9 %"
+    assert " ok" in capsys.readouterr().out
+
+
+def test_the_table_header_and_its_rule_are_exactly_what_an_operator_reads(tmp_path, capsys):
+    """Seven column names and the rule beneath them. A mutant that upper-cased one name or widened
+    the rule by a single dash kept every exit code, every count and every verdict."""
+    night = tmp_path / "2026-07-25"
+    night.mkdir()
+    _write(night, _name("20260725020723"), rows=600, wall_s=5.0)
+    assert pgc.main([str(tmp_path)]) == 0
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[0] == _HEADER
+    assert lines[1] == "-" * 116, "the rule under the header"
+    assert [i for i, ln in enumerate(lines) if ln == "-" * 116] == [1, 3], "one rule above, one below"
+
+
+def test_a_table_row_shows_the_LAST_46_characters_of_a_long_path(tmp_path, capsys):
+    """The path column is a tail, because a captures root nests the night folder under it and the
+    filename is what identifies the recording. A mutant that took the FIRST 46 characters printed the
+    folder and cut the stamp off every row."""
+    night = tmp_path / "2026-07-25"
+    night.mkdir()
+    _write(night, _name("20260725020723"), rows=600, wall_s=5.0)
+    assert pgc.main([str(tmp_path)]) == 0
+    row = capsys.readouterr().out.splitlines()[2]
+    rel = os.path.join("2026-07-25", _name("20260725020723"))
+    assert len(rel) > 46, "the fixture must exercise the truncation"
+    assert row.startswith(rel[-46:]), row
+    assert row[:46].endswith("_PPG.txt"), "the stamp and the suffix are the identifying end"
+
+
+def test_the_tally_counts_each_verdict_exactly_once(tmp_path, capsys):
+    """One file per counted word, so a mutant that double-counted or that counted the complement
+    moves the printed line. The denominator sits in the same sentence."""
+    night = tmp_path / "2026-07-25"
+    night.mkdir()
+    _write(night, _name("20260725020723"), rows=600, wall_s=5.0)  # unjudgeable: under the 60 s floor
+    _rate_error(night, "20260725031500")  # rate-mismatch
+    assert pgc.main([str(tmp_path)]) == 1
+    out = capsys.readouterr().out
+    assert ("2 file(s) measured — 0 PHANTOM-GAP, 1 rate-mismatch, 0 lossy, 0 ok, 1 too short to judge") in out
+
+
+def test_the_tally_names_no_unreadable_count_when_every_file_was_read(tmp_path, capsys):
+    """The other side of the annotation. The clause appears only when something went unmeasured, so a
+    mutant that printed it unconditionally told every clean run that its corpus was incomplete."""
+    night = tmp_path / "2026-07-25"
+    night.mkdir()
+    _write(night, _name("20260725020723"), rows=600, wall_s=5.0)
+    assert pgc.main([str(tmp_path)]) == 0
+    assert "UNREADABLE" not in capsys.readouterr().out
+
+
+def test_the_phantom_gap_paragraph_states_what_it_measured_and_what_it_cannot_repair(tmp_path, capsys):
+    """This paragraph is the finding: non-modal deltas measured rather than assumed, beat timelines
+    stretched, sample rate intact, and no repair available. A mutant blanked it whole and the exit
+    code stayed 1, so the run still looked like it had reported something."""
+    night = tmp_path / "2026-07-25"
+    night.mkdir()
+    n = int(120 * FS)
+    _write(night, _name("20260725020723"), rows=n, wall_s=120.0, gaps=[(i * (n // 21), 68) for i in range(1, 21)])
+    assert pgc.main([str(tmp_path)]) == 1
+    out = " ".join(capsys.readouterr().out.split())
+    assert "PHANTOM-GAP (1 file(s)," in out
+    assert "Measured, not assumed" in out
+    assert "non-modal `sensor_ns` deltas" in out
+    assert "The sample RATE is unaffected" in out
+    assert "do not trust them for HRV" in out
+    assert "They cannot be repaired" in out
+
+
+def test_the_rescale_line_names_the_wall_over_grid_factor_for_each_file(tmp_path, capsys):
+    """The repair itself. The factor is wall over grid — a mutant that multiplied the two printed a
+    number that rescales nothing, and one that took the first 60 characters of the path named the
+    wrong file to apply it to."""
+    night = tmp_path / "2026-07-25"
+    night.mkdir()
+    path = _rate_error(night, "20260725020723", grid_s=60.3, wall_s=60.0)
+    assert pgc.main([str(tmp_path)]) == 1
+    out = capsys.readouterr().out
+    m = pgc.grid_inflation(path)
+    want = f"scale x{m['wall_s'] / m['grid_s']:.6f}"
+    assert want in out, f"{want} missing from:\n{out}"
+    assert 0.99 < m["wall_s"] / m["grid_s"] < 1.0, "the factor shrinks an over-long grid"
+    rel = os.path.join("2026-07-25", _name("20260725020723"))
+    assert f"    {rel[-60:]:60s} {want}" in out
+
+
+def test_the_rescale_line_shows_the_LAST_60_characters_of_a_long_path(tmp_path, capsys):
+    """The window is the last 60 characters, and the field is 60 wide, so the factor always starts at
+    the same column. The path above is 57 characters, which every width from 57 up prints whole — a
+    one-character mutant on the window therefore hides there. This file sits one directory deeper, so
+    the window cuts and the column that follows it moves when the number changes."""
+    deep = tmp_path / "2026-07-25" / "upload-batch-03"
+    deep.mkdir(parents=True)
+    path = _rate_error(deep, "20260725020723", grid_s=60.3, wall_s=60.0)
+    rel = os.path.join("2026-07-25", "upload-batch-03", _name("20260725020723"))
+    assert len(rel) > 61, f"{len(rel)} characters — a 60 and a 61 window must differ on this path"
+    assert pgc.main([str(tmp_path)]) == 1
+    out = capsys.readouterr().out
+    want = f"scale x{pgc.grid_inflation(path)['wall_s'] / pgc.grid_inflation(path)['grid_s']:.6f}"
+    assert f"    {rel[-60:]:60s} {want}" in out, f"the 60-character window is missing from:\n{out}"
+    assert rel not in out, "the whole path does not fit, so the line shows a tail of it"
+    assert rel[-61:] not in out, "61 characters would push the factor one column right"
+
+
+def test_exactly_ten_rescalable_files_print_no_and_more_line(tmp_path, capsys):
+    """Ten paths, then a count of the rest — and at exactly ten there is no rest. The off-by-one
+    mutant printed "… and 0 more", which reads as a truncation that did not happen."""
+    night = tmp_path / "2026-07-26"
+    night.mkdir()
+    for i in range(10):
+        _rate_error(night, f"202607260{i}0000")
+    assert pgc.main([str(tmp_path)]) == 1
+    out = capsys.readouterr().out
+    assert out.count("scale x") == 10, "all ten fit"
+    assert "… and" not in out, "nothing was held back, so nothing is counted"
+
+
+def test_exactly_ten_unreadable_files_print_no_and_more_line(tmp_path, capsys):
+    """The same boundary on the unreadable list, which uses the same rule."""
+    night = tmp_path / "2026-07-26"
+    night.mkdir()
+    for i in range(10):
+        _unreadable(night, f"202607260{i}0000")
+    assert pgc.main([str(tmp_path)]) == 2
+    out = capsys.readouterr().out
+    assert out.count("_PPG.txt") == 10
+    assert "… and" not in out
+
+
+def test_scan_ex_returns_paths_relative_to_the_ROOT_IT_WAS_GIVEN(tmp_path, capsys):
+    """Not relative to the working directory. Every printed row, and the repair list a person copies
+    paths out of, reads this value, and a path resolved against the wrong base still ends with the
+    filename — which is all an `endswith` assertion ever checked."""
+    night = tmp_path / "2026-07-25"
+    night.mkdir()
+    _write(night, _name("20260725020723"), rows=600, wall_s=5.0)
+    measured, unreadable = pgc.scan_ex(str(tmp_path))
+    assert [p for p, _ in measured] == [os.path.join("2026-07-25", _name("20260725020723"))]
+    assert unreadable == []
+
+
+# ── THE EQUIVALENCE BATTERY (tools/mutate-equivalence.json, ppg_grid_check.py — `scan_ex`) ─────────
+# `out.sort(key=lambda r: r[0])` -> `out.sort(key=None)` survives every input, because the rows are
+# `(relative_path, measurement)` and a walk cannot produce the same relative path twice: the tuple
+# comparison decides on the first element and never reaches the dict. The claim needs an instrument
+# that can see a difference, so the canaries run first.
+
+_SCAN_CANARIES = [
+    ("rel = os.path.relpath(full, root)", "rel = os.path.relpath(full, None)", "the base of the path moves"),
+    ("if not _O2_PPG_RE.match(fn):", "if _O2_PPG_RE.match(fn):", "the filename filter inverts"),
+    ("            if m is None:", "            if m is not None:", "measured and unreadable swap lists"),
+]
+_SCAN_CANDIDATES = [("out.sort(key=lambda r: r[0])", "out.sort(key=None)")]
+
+
+def _scan_corpus(tmp_path):
+    """Two nights, each holding two measurable O2Ring PPG files, one unreadable one and one file the
+    pattern must skip. The later night is created FIRST, so `os.walk` hands the rows over in an order
+    the sort has to change — a corpus that arrived sorted could not test a sort at all."""
+    for night_name, stamps in (("2026-07-26", ("02", "01")), ("2026-07-25", ("04", "03"))):
+        night = tmp_path / night_name
+        night.mkdir()
+        for h in stamps:
+            _write(night, _name(f"{night_name.replace('-', '')}{h}0000"), rows=600, wall_s=5.0)
+        _unreadable(night, f"{night_name.replace('-', '')}090000")
+        _write(night, f"Polar_VeritySense_0C301E3F_{night_name.replace('-', '')}050000_PPG.txt", rows=600, wall_s=5.0)
+    return str(tmp_path)
+
+
+def test_the_inert_scan_sort_mutant_is_unkillable_and_the_battery_can_PROVE_it(tmp_path):
+    root = _scan_corpus(tmp_path)
+    base = _pgc_variant().scan_ex(root)
+    measured, unreadable = base
+    assert len(measured) == 4 and len(unreadable) == 2, base
+    assert [p for p, _ in measured] == sorted(p for p, _ in measured), "the walk order is not sorted order"
+
+    for before, after, why in _SCAN_CANARIES:
+        assert _pgc_variant(before, after).scan_ex(root) != base, (
+            f"canary NOT caught ({why}) — this battery cannot detect a difference"
+        )
+
+    for before, after in _SCAN_CANDIDATES:
+        assert _pgc_variant(before, after).scan_ex(root) == base, (
             f"{before!r} -> {after!r} IS distinguishable on this corpus — it is a test gap, not an "
             "equivalence, and the ledger entry must be withdrawn"
         )

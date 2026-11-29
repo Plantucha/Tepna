@@ -5001,7 +5001,9 @@ async def run_polar(dev: dict, root: str):
                                 continue
                             # Ask the device what settings it offers, then START from THOSE (fixed table is a
                             # fallback). Devices differ: Verity ACC isn't 200 Hz, MAG needs a range, etc.
-                            settings = pmd.parse_settings_response(await _ctrl(pmd.get_settings_cmd(meas)))
+                            settings, _cut_menu = pmd.parse_settings_response_ex(
+                                await _ctrl(pmd.get_settings_cmd(meas))
+                            )
                             # Log the device's OWN menu of options — the same list Polar Sensor Logger shows
                             # in its per-stream dialog. This is authoritative (read off the hardware) and it
                             # is what makes a rate CHOICE possible: H10 ACC defaults to 200 Hz = 369 MB/night,
@@ -5013,6 +5015,24 @@ async def run_polar(dev: dict, root: str):
                                     pmd.MEAS_NAME.get(meas, meas),
                                     " ".join(
                                         f"{pmd.SETTING_NAME.get(k, hex(k))}={v}" for k, v in sorted(settings.items())
+                                    ),
+                                )
+                            # ∅ A MENU READ SHORT IS NOT THE DEVICE'S WHOLE MENU. The reply states a
+                            # count before each setting's values, and one cut by a dropped packet or a
+                            # short MTU delivers fewer. The line above would print those few as the
+                            # device's offer, and `chosen_rate` below negotiates from the same short
+                            # list — so a rate the device really offers can read as one it refused.
+                            # WARNING, because the figure above is then a floor and not the menu.
+                            if _cut_menu:
+                                log.warning(
+                                    "%s %s options READ SHORT — %s. The menu above is a FLOOR, not the "
+                                    "device's offer, and the rate chosen below is negotiated from it.",
+                                    name,
+                                    pmd.MEAS_NAME.get(meas, meas),
+                                    "; ".join(
+                                        f"{pmd.SETTING_NAME.get(k, hex(k))} declared {n}, "
+                                        f"{len(settings.get(k, []))} arrived"
+                                        for k, n in sorted(_cut_menu.items())
                                     ),
                                 )
                             _rates_cfg = dev.get("rates") or {}

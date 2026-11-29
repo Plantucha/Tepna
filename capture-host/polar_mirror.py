@@ -158,7 +158,10 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     require_free_link()
     res = asyncio.run(mirror(a.address, a.out, a.redact))
-    pulled = sum(1 for v in res["files"].values() if str(v.get("status", "")).startswith("pulled"))
+    # `v["status"]`, never `.get("status", "")`: `walk` sets a status on EVERY entry it records (five
+    # arms, five statuses), so the default stood for a state that cannot arise, and a default standing
+    # in for absence is the §∅ bug. Line 178 below already read the key directly.
+    pulled = sum(1 for v in res["files"].values() if str(v["status"]).startswith("pulled"))
     print(
         json.dumps(
             {
@@ -166,16 +169,30 @@ def main(argv=None) -> int:
                 "files_seen": res.get("n_files_seen"),
                 "pulled": pulled,
                 "trust": res["trust"],
+                # §∅: THE NUMBERS ABOVE ARE OVER WHAT WAS ENUMERATED. `walk` records a directory that
+                # would not list, and one whose listing came back cut, in `errors` — and `failed` below
+                # reads PER-FILE statuses, so a file under an unread directory has no entry there at
+                # all. Without this count a run that listed five of nine directories printed exactly
+                # like a complete one, and the decision it feeds is whether to wipe the device.
+                # MANIFEST.json always carried `errors`; the summary a person reads did not.
+                "unlisted": len(res["errors"]),
+                "unlisted_dirs": res["errors"],
                 "failed": {
                     k: v["status"]
                     for k, v in res["files"].items()
-                    if not str(v.get("status", "")).startswith(("pulled", "already", "REDACTED"))
+                    if not str(v["status"]).startswith(("pulled", "already", "REDACTED"))
                 },
                 "manifest": os.path.join(a.out, "MANIFEST.json"),
             },
             indent=2,
         )
     )
+    if res["errors"]:
+        print(
+            f"\nINCOMPLETE — {len(res['errors'])} director(y/ies) would not list, or listed short, so "
+            "this mirror\nmay omit files the device holds. Every count above is over what this run "
+            "enumerated.\nDo not wipe the device on this run."
+        )
     return 0
 
 

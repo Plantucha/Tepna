@@ -25,7 +25,12 @@
 # samples kept arriving at nominal rate is fabricated time, not lost data.
 #
 # Usage:  python3 ppg_grid_check.py <captures-root> [--threshold-pct 0.2] [--quiet]
-# Exit 0 = every file within tolerance; exit 1 = at least one file's timeline is materially inflated.
+# Exit 0 = every file within tolerance, or the folder holds no O2Ring PPG file at all; exit 1 = at
+# least one file's timeline is materially inflated; exit 2 = files ARE present and NONE of them could
+# be measured, so the run examined nothing. The third code exists because the first two cannot say it:
+# a corpus this tool could not read is not a corpus it found clean (§∅ — a failed look is no
+# measurement). Reduced coverage ANNOTATES instead: a run that measured some files keeps its code and
+# prints the unreadable count beside the measured one (owner ruling 2026-09-17).
 
 from __future__ import annotations
 import argparse
@@ -170,20 +175,47 @@ def grid_inflation(path: str) -> dict | None:
     }
 
 
-def scan(root: str) -> list[tuple[str, dict]]:
-    """[(relative_path, measurement)] for every O2Ring PPG file under `root`, sorted by path. Walks the
-    night folders; a file that cannot be judged is skipped rather than reported as clean."""
+def scan_ex(root: str) -> tuple[list[tuple[str, dict]], list[str]]:
+    """`(measured, unreadable)` — the files this tool could judge, and the relative paths of the O2Ring
+    PPG files that matched the filename pattern and that it could NOT.
+
+    The second list is the answer `scan` cannot express. A file `grid_inflation` reports None for is
+    dropped there, so a night holding thirteen unreadable PPG files and a night holding none at all
+    both return an empty list. The caller needs those apart to tell a measurement of absence from a
+    failed look, and `main` returns a different code for each. This is the split `list_dir_ex` draws
+    beside `list_dir` in polar_psftp, for the same reason."""
     out = []
+    unreadable = []
     for dirpath, _dirnames, filenames in os.walk(root):
         for fn in sorted(filenames):
             if not _O2_PPG_RE.match(fn):
                 continue
             full = os.path.join(dirpath, fn)
+            rel = os.path.relpath(full, root)
             m = grid_inflation(full)
-            if m is not None:
-                out.append((os.path.relpath(full, root), m))
+            if m is None:
+                unreadable.append(rel)
+            else:
+                out.append((rel, m))
     out.sort(key=lambda r: r[0])
-    return out
+    unreadable.sort()
+    return out, unreadable
+
+
+def scan(root: str) -> list[tuple[str, dict]]:
+    """[(relative_path, measurement)] for every O2Ring PPG file under `root`, sorted by path. Walks the
+    night folders; a file that cannot be judged is skipped rather than reported as clean. Callers that
+    must REPORT that skip take `scan_ex` — this one cannot tell them it happened."""
+    return scan_ex(root)[0]
+
+
+def _print_unreadable(unreadable: list[str]) -> None:
+    """The first ten paths, then a count. A box that wrote an unreadable file every night holds dozens,
+    and dumping them all buries the verdict line they qualify."""
+    for p in unreadable[:10]:
+        print(f"    {p}")
+    if len(unreadable) > 10:
+        print(f"    … and {len(unreadable) - 10} more")
 
 
 def main(argv=None) -> int:
@@ -201,8 +233,15 @@ def main(argv=None) -> int:
     ap.add_argument("--quiet", action="store_true", help="print only the flagged files")
     a = ap.parse_args(argv)
 
-    results = scan(a.root)
+    results, unreadable = scan_ex(a.root)
     if not results:
+        if unreadable:
+            print(
+                f"{len(unreadable)} O2Ring PPG file(s) matched under {a.root} and NONE of them could be "
+                "measured, so this run says nothing about the corpus:"
+            )
+            _print_unreadable(unreadable)
+            return 2
         print(f"no O2Ring PPG files found under {a.root}")
         return 0
 
@@ -235,7 +274,15 @@ def main(argv=None) -> int:
         f"{len(results)} file(s) measured — {counts['inflated']} PHANTOM-GAP, "
         f"{counts['rate-mismatch']} rate-mismatch, {counts['lossy']} lossy, {counts['ok']} ok, "
         f"{counts['unjudgeable']} too short to judge"
+        + (f", {len(unreadable)} UNREADABLE (never measured)" if unreadable else "")
     )
+    if unreadable:
+        print(
+            f"\nUNREADABLE ({len(unreadable)} file(s)). The verdicts above cover the measured files "
+            "only, and\nthese carry none. Every count on the line above is out of "
+            f"{len(results)}, not {len(results) + len(unreadable)}."
+        )
+        _print_unreadable(unreadable)
     if flagged:
         print(
             f"\nPHANTOM-GAP ({len(flagged)} file(s), {total_fab:+.1f} s fabricated). Measured, not "

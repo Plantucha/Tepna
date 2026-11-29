@@ -985,6 +985,17 @@ def main():
                 for f in m["files"]:
                     print(f"  {f['bytes']:>8}  {f['name']}  {'OK' if f['ok'] else 'MISMATCH'}")
                 print(f"  {len(m['files'])} files, {m['total_bytes']} bytes")
+                # §∅: `pull_recording` computes `unenumerated` and gates `ok` on it, and this arm read
+                # neither. The pull-all arm above already warns about a session list it could not
+                # enumerate; nothing said the same about the files INSIDE the session a --session run
+                # just pulled, so a pull over a cut or unreadable subtree printed exactly like a clean
+                # one. The manifest was right the whole time; the operator's report was not.
+                if m["unenumerated"]:
+                    print(
+                        f"  INCOMPLETE — {m['unenumerated']} director(y/ies) of this session would not "
+                        "list, or listed short, so this pull may omit files the session holds. The two "
+                        "counts above are over what it enumerated. Do not wipe the device on this run."
+                    )
 
     asyncio.run(run())
 

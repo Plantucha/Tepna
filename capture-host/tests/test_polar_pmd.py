@@ -4,6 +4,8 @@
 # the ones that proved the fixed START table was per-device-wrong (Verity ACC is 52 Hz, not 200).
 import pytest
 import struct
+import sys
+import types
 import datetime as _dt
 
 import polar_pmd as pmd
@@ -963,3 +965,123 @@ def test_the_streams_with_NO_SAMPLE_TIME_are_the_VENDORS_rule_and_CITE_it():
     assert pmd.NO_SAMPLE_TIME_BY_DESIGN == frozenset({pmd.PPI})
     src = module_source("polar_pmd.py")
     assert "TimeSystemExplained.md" in src and "PpiData.kt" in src
+
+
+# ── §∅ a menu read short is not the device's whole menu ─────────────────────────────────────────────
+
+
+def test_a_cut_settings_menu_names_the_count_the_device_declared():
+    """The reply states a count before each setting's values, and one cut by a dropped packet or a
+    short MTU delivers fewer. The parser read that count, stopped on it and discarded it, so a menu cut
+    from five rates to two published as the device's whole menu — and `chosen_rate` negotiates from it
+    while capture.py logs it as what the device offers. `cut` is the answer; the short list is not."""
+    # header f0 01 02 00 00, then setting 0x00 declaring FIVE values and delivering two u16s
+    reply = bytes.fromhex("f00102000000053400" + "1600")
+    settings, cut = pmd.parse_settings_response_ex(reply)
+    assert settings == {0x00: [52, 22]}, "the two values that arrived were really measured"
+    assert cut == {0x00: 5}, "and the device declared five"
+    assert pmd.parse_settings_response(reply) == settings, "the narrow signature cannot say it"
+
+
+def test_a_complete_menu_reports_no_cut():
+    """The other half: a reply that delivered every value it declared must not read as truncated, or
+    the warning this channel feeds would fire on every negotiation and mean nothing."""
+    settings, cut = pmd.parse_settings_response_ex(bytes.fromhex("f001020000000134000101100002010800040103"))
+    assert settings == {0x00: [52], 0x01: [16], 0x02: [8], 0x04: [3]}
+    assert cut == {}
+
+
+def test_a_refused_or_short_header_answers_with_two_empty_maps():
+    """An error status is not a cut menu. Both maps stay empty, so no caller can read a declared count
+    out of a reply that carried no settings at all."""
+    assert pmd.parse_settings_response_ex(bytes.fromhex("f0010105000000")) == ({}, {})
+    assert pmd.parse_settings_response_ex(b"") == ({}, {})
+
+
+def test_a_reply_that_ends_exactly_after_a_TLV_HEADER_reports_the_count_and_no_values():
+    """The record walk's own boundary. A reply whose last two bytes are a setting id and its declared
+    count carries the header of a record and none of its body, which is the cut this channel exists to
+    report. Reading one byte less, or treating the exact fit as past the end, drops the record whole
+    and answers with two empty maps — the same answer a refused reply gives."""
+    reply = bytes.fromhex("f00102000000" + "03")  # header, then setting 0x00 declaring three values
+    assert len(reply) == 7, "i reaches 5 and the buffer ends at exactly i + 2"
+    settings, cut = pmd.parse_settings_response_ex(reply)
+    assert settings == {0x00: []}, "the record exists and delivered nothing"
+    assert cut == {0x00: 3}, "and the device declared three values for it"
+
+
+# ── THE EQUIVALENCE BATTERY (tools/mutate-equivalence.json, polar_pmd.py) ──────────────────────────
+# Two mutants on the header guard survive every input. The claim is only worth recording if the
+# instrument can detect a difference at all, so the canaries run FIRST and must all be caught
+# (tools/probe_equivalence.py's rule, and the ppg_grid_check battery's precedent).
+
+_PMD_CANARIES = [
+    # Each anchor is the WHOLE guard line: `value[0] != 0xF0` alone appears in two functions, and a
+    # non-unique anchor would have the battery rewrite a line it does not measure.
+    (
+        "if len(value) < 5 or value[0] != 0xF0 or value[3] != 0x00:",
+        "if len(value) < 5 or value[0] == 0xF0 or value[3] != 0x00:",
+        "the magic byte test flips",
+    ),
+    ("i = 5  # skip", "i = 4  # skip", "the header length moves and every record shifts"),
+    ("width = 1 if sid == 0x04 else 2", "width = 1 if sid == 0x04 else 1", "a u16 field reads as one byte"),
+]
+_PMD_CANDIDATES = [
+    ("if len(value) < 5 or", "if len(value) <= 5 or"),
+    ("if len(value) < 5 or", "if len(value) < 6 or"),
+]
+
+# Replies spanning every shape the guard and the walk branch on: empty, every length below the header,
+# the header exactly, a header plus a bare TLV header, complete menus, cut menus, a CHANNELS record
+# (the one-byte width), a refused status and a wrong magic byte.
+_PMD_CORPUS = [
+    b"",
+    bytes.fromhex("f0"),
+    bytes.fromhex("f001"),
+    bytes.fromhex("f00102"),
+    bytes.fromhex("f0010200"),
+    bytes.fromhex("f001020000"),
+    bytes.fromhex("f00102000000"),
+    bytes.fromhex("f0010200000003"),
+    bytes.fromhex("f00102000000053400" + "1600"),
+    bytes.fromhex("f001020000000134000101100002010800040103"),
+    bytes.fromhex("f00102000000" + "0401" + "03"),
+    bytes.fromhex("f0010105000000"),
+    bytes.fromhex("e1010200000001" + "3400"),
+]
+
+
+def _pmd_variant(before=None, after=None):
+    src = module_source("polar_pmd.py")
+    if before is not None:
+        assert src.count(before) == 1, f"anchor {before!r} is not unique — the battery would test nothing"
+        src = src.replace(before, after)
+    mod = types.ModuleType("pmd_variant")
+    # The module must sit in `sys.modules` while it executes: `polar_pmd` builds dataclasses, and
+    # `dataclasses` resolves an `InitVar` annotation through `sys.modules[cls.__module__]`.
+    sys.modules["pmd_variant"] = mod
+    try:
+        exec(compile(src, pmd.__file__, "exec"), mod.__dict__)
+    finally:
+        del sys.modules["pmd_variant"]
+    return mod
+
+
+def _pmd_observe(mod):
+    return [mod.parse_settings_response_ex(v) for v in _PMD_CORPUS]
+
+
+def test_the_two_inert_header_guard_mutants_are_unkillable_and_the_battery_can_PROVE_it():
+    base = _pmd_observe(_pmd_variant())
+    assert any(s for s, _c in base), "the corpus parsed no settings at all — it measures nothing"
+
+    for before, after, why in _PMD_CANARIES:
+        assert _pmd_observe(_pmd_variant(before, after)) != base, (
+            f"canary NOT caught ({why}) — this battery cannot detect a difference"
+        )
+
+    for before, after in _PMD_CANDIDATES:
+        assert _pmd_observe(_pmd_variant(before, after)) == base, (
+            f"{before!r} -> {after!r} IS distinguishable on this corpus — it is a test gap, not an "
+            "equivalence, and the ledger entry must be withdrawn"
+        )
