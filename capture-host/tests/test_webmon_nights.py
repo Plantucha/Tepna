@@ -1361,10 +1361,12 @@ def test_every_drawer_chip_carries_the_device_it_sits_under():
     assert re.search(r'class="nchip static"[^>]*data-dev', blocks["Verity"]) is None, "a label carries no device"
 
 
-def test_the_fused_tab_muse_column_reads_not_recorded_without_a_muse_file():
-    """The owner asked for the Muse on every fused and derived report (2026-11-25, board #8921). The fused tab
-    gains a Muse column that draws the DEVICE cell. A night with no Muse file reads "not recorded", the grey
-    dash, never a red square; a night with one opens EEGDex. Rendered on the shipped functions."""
+def test_a_device_column_on_the_fused_tab_reads_not_recorded_without_its_file():
+    """The fused tab can draw a DEVICE cell (`dev:`). A night with no file of that device reads "not
+    recorded", the grey dash, never a red square; a night with one opens the node. The mechanism stays, so it
+    is rendered here on the shipped functions with a stand-in column. The Muse column itself left the fused
+    tab (owner, 2026-11-29: "EEGrecord probably should be on devices page only not on fused"): the headband
+    reaches the fused pages as their fourth corner, and stays a device column on the Devices tab."""
     import json
     import re
     import subprocess
@@ -1377,7 +1379,9 @@ def test_the_fused_tab_muse_column_reads_not_recorded_without_a_muse_file():
         "];",
         where="monitor.html (the end of the NIGHT_FUSED literal)",
     )
-    assert "dev:'muse'" in fused, "the fused tab lost its Muse column"
+    assert "node:'3 corner hat'" in fused, "the column table moved — this test reads nothing"
+    assert "dev:'muse'" not in fused and "node:'EEGDex'" not in fused, "the Muse column is back on the fused tab"
+    assert "k:'muse'" in html, "the Muse column left the Devices tab too"
     # the derived tools keep the three-device needs: a night without a Muse file stays as it was
     assert all("muse" not in x for x in re.findall(r"needs:\[([^\]]*)\]", fused)), fused
     d = "2026-11-24/"
@@ -1560,8 +1564,8 @@ def test_the_headband_is_an_extra_corner_and_never_a_requirement():
     start = html.index("const NIGHT_FUSED = [")
     table = html[start : html.index("];", start)]
     assert "node:'3 corner hat'" in table, "the column table moved — this test reads nothing"
-    # The Muse DEVICE column carries `dev:'muse'`, which is what makes a night with no headband read
-    # "not recorded" rather than a red square. The rule is about `needs`: no derived tool may REQUIRE it.
+    # The rule is about `needs`: no derived tool may REQUIRE the headband, so a night without one keeps
+    # its green cell. The headband is the extra corner, never a fourth requirement.
     needs = re.findall(r"needs:\[([^\]]*)\]", table)
     assert needs, table
     for one in needs:

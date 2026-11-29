@@ -35016,6 +35016,141 @@
     /* §3 — the no-network gate is fail-CLOSED. A gate that cannot verify is a gate that fails.
        Two specific fail-opens from the 2026-10-05 review: (1) the provenance/index.json fetch
        silently fell back on failure; (2) the Python lens did not check for missing timeouts. */
+    /* ════ THE FUSED NIGHT PAGES — ONE FRAME, FOUR CORNERS DRAWN (owner, 2026-11-29) ════════════════════
+       "Introduce 4th corner ... unify look of all fused html pages make it chart and graph rich". Three
+       analysis pages draw `AnalysisStats.nCornerHat`'s object through ONE module, `fused-night-ui.js`, and
+       share one frame, `fused-night.css`. Pinned here: (1) an unsolved corner is drawn as its REASON, never
+       as a bar (§∅), and an absent pair is a named hatched cell, never a 0; (2) each page's markup source
+       carries both files, and `build-analysis.mjs` builds a page from that source; (3) the classic-vs-fused
+       page hands the headband file to the worker, which it ignored before. */
+    group('fused night pages — the shared four-corner panel draws absence as words', 'analysis · fused-night-ui · §∅', function (T) {
+      var fs = null;
+      try {
+        fs = require('fs');
+      } catch (_) {}
+      if (!fs) {
+        T.skip('fs available', 'Node-lane only');
+        return;
+      }
+      function node(tag) {
+        return {
+          tag: tag,
+          attrs: {},
+          children: [],
+          textContent: '',
+          className: '',
+          setAttribute: function (k, v) {
+            this.attrs[k] = v;
+          },
+          appendChild: function (c) {
+            this.children.push(c);
+            return c;
+          },
+          removeChild: function (c) {
+            this.children.splice(this.children.indexOf(c), 1);
+          },
+          get firstChild() {
+            return this.children[0] || null;
+          }
+        };
+      }
+      function walk(n, out) {
+        out.push(n);
+        n.children.forEach(function (c) {
+          walk(c, out);
+        });
+        return out;
+      }
+      var hadDoc = Object.prototype.hasOwnProperty.call(globalThis, 'document'),
+        oldDoc = globalThis.document,
+        UI = null,
+        box = node('div');
+      globalThis.document = {
+        createElement: node,
+        createElementNS: function (_ns, t) {
+          return node(t);
+        }
+      };
+      try {
+        var mod = require('path').resolve('fused-night-ui.js');
+        delete require.cache[mod];
+        UI = require(mod);
+        UI.nCornerPanel(
+          box,
+          {
+            ok: true,
+            n: 4,
+            names: ['chest', 'forehead', 'finger', 'ankle'],
+            sigma: { chest: 5, forehead: null, finger: 4, ankle: 1 },
+            variance: { chest: 25, forehead: -2, finger: 16, ankle: 1 },
+            cornerReason: { forehead: 'negative variance -2.0' },
+            pair: { 'chest|forehead': 23, 'chest|finger': 41, 'chest|ankle': 26, 'forehead|finger': 14, 'forehead|ankle': -1 },
+            subHats: [{ names: ['chest', 'finger', 'ankle'], sigma: { chest: 5, finger: 4, ankle: 1 }, cornerReason: {} }],
+            residual: { rms: 0.4, df: 2, perPair: { 'chest|forehead': 0.2, 'chest|finger': -0.3 }, unit: 'ms²' }
+          },
+          { unit: 'ms' }
+        );
+      } catch (e) {
+        T.ok('the panel draws a four-corner hat without throwing', false, String((e && e.stack) || e));
+      } finally {
+        if (hadDoc) globalThis.document = oldDoc;
+        else delete globalThis.document;
+      }
+      if (!UI) return;
+      var all = walk(box, []),
+        svgs = all.filter(function (n) {
+          return n.tag === 'svg';
+        });
+      T.ok('the panel draws four charts', svgs.length === 4, svgs.length + ' svg');
+      var sig = walk(svgs[0], []),
+        bar = function (col) {
+          return sig.filter(function (n) {
+            return n.tag === 'rect' && n.attrs.fill === col && n.attrs.height === '12';
+          }).length;
+        };
+      T.ok('a solved corner is a bar', bar(UI.site('chest').col) === 1, bar(UI.site('chest').col) + ' chest bars');
+      T.ok('an unsolved corner is NOT a bar — never a zero-length stand-in (§∅)', bar(UI.site('forehead').col) === 0, bar(UI.site('forehead').col) + ' forehead bars');
+      T.ok(
+        'the unsolved corner is drawn as its reason in words',
+        sig.some(function (n) {
+          return /negative variance/.test(n.textContent);
+        }),
+        'no reason text in the σ̂ chart'
+      );
+      var absent = all.filter(function (n) {
+        return n.textContent === 'absent';
+      }).length;
+      T.ok('the pair the solve never measured (finger|ankle) is a named absent cell, never 0', absent === 2, absent + ' absent cells (expect 2, both halves of the matrix)');
+      var src = {};
+      ['analysis-src/sensor-trio-night.html.src', 'analysis-src/PAT Feasibility.html.src', 'analysis-src/PAT Classic vs Fused.html.src', 'tools/build-analysis.mjs', 'pat-classic-vs-fused.js'].forEach(
+        function (f) {
+          try {
+            src[f] = fs.readFileSync(f, 'utf8');
+          } catch (_) {
+            src[f] = null;
+          }
+        }
+      );
+      ['analysis-src/sensor-trio-night.html.src', 'analysis-src/PAT Feasibility.html.src', 'analysis-src/PAT Classic vs Fused.html.src'].forEach(function (f) {
+        T.ok(
+          f + ' links the shared frame and loads the shared panel',
+          !!src[f] && /href="fused-night\.css"/.test(src[f]) && /src="fused-night-ui\.js"/.test(src[f]) && /class="fn-page"/.test(src[f]),
+          src[f] == null ? 'unreadable' : 'a link is missing'
+        );
+      });
+      T.ok(
+        'build-analysis builds a tool from analysis-src/<tool>.html.src when one exists',
+        !!src['tools/build-analysis.mjs'] &&
+          /bundle\(hasSrc \? readFile\(srcName\) : orig\)/.test(src['tools/build-analysis.mjs']) &&
+          /'analysis-src\/' \+ t \+ '\.src'/.test(src['tools/build-analysis.mjs']),
+        'the source branch is gone'
+      );
+      T.ok(
+        'the classic-vs-fused page hands the headband file to the worker',
+        !!src['pat-classic-vs-fused.js'] && /job\.foreheadFile = PICK\.forehead;/.test(src['pat-classic-vs-fused.js']),
+        'no foreheadFile on the job'
+      );
+    });
     group('no-network gate fail-closed — provenance fetch + Python timeout lens (§3)', 'security · no-network · fail-closed', function (T) {
       var fs = null;
       try {

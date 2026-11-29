@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<!--
+  PAT Feasibility.html — Tepna
+  Copyright 2026 Michal Planicka
+  SPDX-License-Identifier: Apache-2.0
+  Licensed under the Apache License, Version 2.0. See LICENSE and NOTICE at the
+  project root, or http://www.apache.org/licenses/LICENSE-2.0
+
+  BATCH feasibility spike for ECGDex-BUILD-BRIEF §6 (Vascular / PAT). Drop your whole capture
+  folder: it auto-groups files into nights (Polar Sensor Logger naming), flags every
+  H10 _ECG.txt + Verity _PPG.txt eligible pair, and runs each in a worker lane
+  (pat-feasibility-worker.js reuses production ECGDSP + PPGDSP). Per-night coupling summaries
+  fill a table; the aggregate characterises inter-device clock drift across N nights (turns
+  n=1 into a systematic finding + tells linear-vs-wander for the fix). Click a night for its
+  per-beat detail. 100% local — serve over http:// (workers need a real origin).
+-->
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PAT feasibility (batch) — ECG R-peak → PPG foot coupling across nights</title>
+<style>
+  :root{ --bg:#0c0f14; --surface:#141922; --surface2:#1b212c; --line:rgba(255,255,255,.08);
+    --text:#e6edf6; --text2:#aab8cc; --text3:#6f8096; --teal:#3DE0D0; --blue:#58A6FF;
+    --green:#39D98A; --amber:#FFB84D; --red:#FF6B7A;
+    --mono:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace; --sans:'Inter',system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);-webkit-font-smoothing:antialiased;padding:0 0 90px;}
+  a{color:var(--blue);} a:hover{color:var(--teal);}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 24px;}
+  header{padding:26px 0 16px;border-bottom:1px solid var(--line);margin-bottom:22px;}
+  .eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);}
+  h1{margin:6px 0 3px;font-size:25px;font-weight:650;letter-spacing:-.01em;}
+  h1 .g{color:var(--teal);}
+  .sub{color:var(--text3);font-size:13px;max-width:900px;line-height:1.5;}
+  .controls{display:flex;gap:10px;align-items:center;margin-top:16px;flex-wrap:wrap;}
+  button{font-family:var(--sans);font-size:13px;font-weight:600;padding:9px 16px;border-radius:8px;border:1px solid var(--line);background:var(--surface2);color:var(--text);cursor:pointer;}
+  button:hover{border-color:rgba(255,255,255,.2);} button.primary{background:var(--teal);color:#06251f;border-color:transparent;} button:disabled{opacity:.4;cursor:not-allowed;}
+  .pill{font-family:var(--mono);font-size:12px;padding:5px 11px;border-radius:999px;border:1px solid var(--line);color:var(--text3);}
+  .pill.run{color:var(--teal);border-color:rgba(61,224,208,.35);} .pill.done{color:var(--green);border-color:rgba(57,217,138,.35);}
+  #dropzone{border:1.5px dashed rgba(255,255,255,.18);border-radius:10px;padding:18px;text-align:center;color:var(--text3);font-size:13px;transition:border-color .15s;margin-top:16px;}
+  #dropzone b{color:var(--text2);} #dropzone label{color:var(--blue);cursor:pointer;text-decoration:underline;}
+  #dropzone .hint{font-size:11px;margin-top:7px;line-height:1.5;}
+  input[type=file]{display:none;}
+  .grid{display:grid;grid-template-columns:repeat(12,1fr);gap:18px;}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px 20px;}
+  .card h2{margin:0 0 14px;font-size:13px;font-weight:600;letter-spacing:.02em;display:flex;align-items:center;gap:8px;}
+  .card h2 .tag{font-family:var(--mono);font-size:10px;color:var(--text3);font-weight:500;border:1px solid var(--line);border-radius:5px;padding:2px 6px;margin-left:auto;}
+  .col-12{grid-column:span 12;} .col-7{grid-column:span 7;} .col-6{grid-column:span 6;} .col-5{grid-column:span 5;}
+  @media(max-width:900px){ .col-7,.col-6,.col-5{grid-column:span 12;} }
+  canvas{width:100%;display:block;background:#0f141b;border-radius:8px;}
+  table{width:100%;border-collapse:collapse;font-size:12.5px;}
+  th,td{text-align:left;padding:7px 10px;border-bottom:1px solid rgba(255,255,255,.05);}
+  th{color:var(--text3);font-weight:500;font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;}
+  td.num,th.num{text-align:right;font-family:var(--mono);} td.ctr,th.ctr{text-align:center;} td.mono{font-family:var(--mono);font-size:11px;}
+  tbody tr:hover{background:rgba(88,166,255,.05);}
+  .headline{display:flex;flex-direction:column;gap:10px;}
+  .hcard{position:relative;background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:12px 14px;}
+  .tri{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;}
+  @media(max-width:900px){ .tri{grid-template-columns:1fr;} }
+  .hl{font-family:var(--mono);font-size:24px;font-weight:600;letter-spacing:-.02em;line-height:1;} .hl .hu{font-size:12px;color:var(--text3);font-weight:500;}
+  .hk{font-size:12px;color:var(--text2);margin-top:6px;} .hs{font-size:10.5px;color:var(--text3);font-family:var(--mono);margin-top:2px;}
+  .muted{color:var(--text3);font-size:12px;}
+  .verdict{border-radius:12px;padding:12px 16px;border:1px solid var(--line);background:var(--surface2);margin-bottom:14px;}
+  .verdict.go{background:rgba(57,217,138,.06);border-color:rgba(57,217,138,.28);} .verdict.maybe{background:rgba(255,184,77,.06);border-color:rgba(255,184,77,.28);} .verdict.no{background:rgba(255,107,122,.06);border-color:rgba(255,107,122,.28);}
+  .vlabel{font-family:var(--mono);font-size:15px;font-weight:600;}
+  .ncsig{margin-top:8px;padding:8px 10px;border-radius:8px;border:1px dashed var(--amber);color:var(--amber);font-size:12.5px;line-height:1.45;}
+  #prov{font-family:var(--mono);font-size:11px;color:var(--text3);margin-top:14px;line-height:1.7;} #prov b{color:var(--text2);}
+  #aggConcl{font-size:13px;color:var(--text2);line-height:1.55;margin-top:12px;padding-top:12px;border-top:1px solid var(--line);}
+  .legend{font-size:11px;color:var(--text3);font-family:var(--mono);margin-top:9px;line-height:1.6;}
+  code{font-family:var(--mono);color:var(--blue);background:var(--surface2);padding:1px 5px;border-radius:4px;font-size:11px;}
+</style>
+<link rel="stylesheet" href="fused-night.css">
+</head>
+<body class="fn-page">
+<header>
+  <div class="wrap">
+    <div class="eyebrow">Vascular · PAT · ECGDex-BUILD-BRIEF §6 · batch feasibility across nights</div>
+    <h1>PAT coupling across a <span class="g">whole capture folder</span></h1>
+    <div class="sub">Drop your capture folder. Every night with a Polar <b>H10 <code>*_ECG.txt</code></b> (chest) + Verity <b><code>*_PPG.txt</code></b> (ankle) is auto-paired and run in a worker lane — production <b>ECGDSP</b> R-peaks × <b>PPGDSP</b> 3-LED feet. Where each device's packet-arrival sidecar (<b><code>*_PMDARRIVAL.csv</code></b>) is present, a <b>corrected</b> lag re-times both legs on their device's <b>arrival floor</b> — the fastest packets, whose delay is only the link's minimum — which removes the two Bluetooth links' different buffering (most of what the raw lag's offset is); the two <code>*_ACC.txt</code> files then check that shared movements line up at ≈ 0. The <b>aggregate</b> across N nights characterises the drift (~ppm, linear-vs-wander) and shows whether ACC-sync <b>removes</b> it.</div>
+    <div id="dropzone">
+      Drag your whole <b>capture folder</b> here — or <label for="folderInput">choose a folder<input id="folderInput" type="file" webkitdirectory directory multiple></label>
+      · <label for="fileInput">or files<input id="fileInput" type="file" multiple></label>
+      <div class="hint">Auto-groups by night (sessions before noon fold into the previous evening) and flags every H10-ECG + Verity-PPG eligible pair (plus both <code>_PMDARRIVAL.csv</code> sidecars for the arrival-floor correction and both <code>_ACC.txt</code> files for its motion check). Nothing heavy runs on the main thread — each night parses + beat-detects + re-times + couples in its own worker.</div>
+    </div>
+    <div class="controls">
+      <button class="primary" id="run" disabled>Process eligible nights</button>
+      <span class="pill idle" id="status">no folder loaded</span>
+      <span style="flex:1"></span>
+      <button id="dlBtn" disabled>batch.json</button>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="grid">
+    <div class="card col-7" style="align-self:start">
+      <h2>Indexed nights <span class="tag" id="nightTag">0 nights</span></h2>
+      <table>
+        <thead><tr><th>night</th><th class="ctr">ECG</th><th class="ctr">ankle</th><th class="ctr">finger</th><th class="num">shared</th><th class="num">coupled</th><th class="num">ankle lag</th><th class="num">finger lag</th><th>verdict · drift</th></tr></thead>
+        <tbody id="nightBody"></tbody>
+      </table>
+      <div class="legend">Click any eligible night to load its per-beat detail below.</div>
+    </div>
+    <div class="card col-5">
+      <h2>Aggregate <span class="tag">across N nights</span></h2>
+      <div class="headline" id="aggCards"><div class="muted">Process eligible nights to characterise drift across the corpus.</div></div>
+      <div id="aggConcl"></div>
+    </div>
+
+    <div class="card col-12">
+      <h2>Focused night <span class="tag" id="focusTitle">— none —</span></h2>
+      <div class="verdict" id="focusVerdict"><div class="muted">No night is loaded yet. A single eligible night opens here on load; with several, process them or click one above.</div></div>
+      <div id="prov"></div>
+      <div class="grid" style="margin-top:14px">
+        <div class="card col-7" style="background:var(--surface2)">
+          <h2>R→foot lag across the night <span class="tag">per-beat + 5-min median</span></h2>
+          <canvas id="scatter" height="320"></canvas>
+          <div class="legend">Blue = per-beat lag · teal = 5-min median (the drift trace — flat = clocks locked) · green band = plausible ankle-PAT range (long PTT).</div>
+        </div>
+        <div class="card col-5" style="background:var(--surface2)">
+          <h2>Night detail <span class="tag">go / no-go</span></h2>
+          <div class="headline" id="focusHead"><div class="muted">—</div></div>
+        </div>
+        <div class="card col-12" style="background:var(--surface2)">
+          <h2>Lag distribution <span class="tag">coupled beats, ms</span></h2>
+          <canvas id="hist" height="220"></canvas>
+        </div>
+        <div class="card col-12" style="background:var(--surface2)">
+          <h2>Three sites — chest → finger · chest → ankle · finger → ankle <span class="tag">H10 · O2Ring · Verity</span></h2>
+          <div id="threeHead"><div class="muted">—</div></div>
+        </div>
+        <div class="card col-7" style="background:var(--surface2)">
+          <h2>a · The three legs across the night <span class="tag">raw receive stamps · 5-min medians</span></h2>
+          <canvas id="threeChart" height="300"></canvas>
+          <div class="legend"><span style="color:#FFB84D">amber</span> = chest → finger · <span style="color:#58A6FF">blue</span> = chest → ankle · <span style="color:#B98AFF">violet</span> = finger → ankle. Flat lines = no drift between the three devices' axes. Each Polar end here carries its link's Bluetooth buffering, and the ankle end is shared by blue and violet.</div>
+        </div>
+        <div class="card col-5" style="background:var(--surface2)">
+          <h2>Three-cornered hat <span class="tag">per-site σ</span></h2>
+          <canvas id="hatChart" height="150"></canvas>
+          <div class="headline" id="hatHead" style="margin-top:10px"></div>
+        </div>
+        <div class="card col-12" style="background:var(--surface2)">
+          <h2>The fourth corner — chest · forehead · finger · ankle <span class="tag">n-cornered hat · Muse nights only</span></h2>
+          <div id="fourHat"><div class="muted">No Muse <code>_RAW.txt</code> for this night — the forehead corner is absent.</div></div>
+        </div>
+        <div class="card col-6" style="background:var(--surface2)">
+          <h2>b · The same legs on every sidecar <span class="tag">arrival floors · 5-min medians</span></h2>
+          <canvas id="threeChartSide" height="300"></canvas>
+          <div class="legend">Each leg is computed from its own beat pairs on the arrival-floor axis. <span id="threeSideNote"></span></div>
+        </div>
+        <div class="card col-6" style="background:var(--surface2)">
+          <h2>c · Each leg derived from the other two <span class="tag">from b</span></h2>
+          <canvas id="threeChartDer" height="300"></canvas>
+          <div class="legend">Solid: <span style="color:#FFB84D">chest → finger</span> = ankle leg − finger→ankle · <span style="color:#58A6FF">chest → ankle</span> = chest→finger + finger→ankle · <span style="color:#B98AFF">finger → ankle</span> = ankle leg − chest→finger. Faint: the computed leg from b. The beats close per beat by arithmetic, so a gap between a solid line and its faint twin is the 5-min medians disagreeing, not a second measurement.</div>
+        </div>
+        <div class="card col-12" style="background:var(--surface2)">
+          <h2>Lag distribution per leg <span class="tag">coupled beats, ms</span></h2>
+          <canvas id="histF" height="220"></canvas>
+          <div class="legend">The hat solves σ²chest = ½(V<sub>finger</sub> + V<sub>ankle</sub> − V<sub>finger→ankle</sub>) and cyclically, on the IQR/1.349 of the 5-min window medians (classic hat, ρ = 0). A negative variance is shown as REFUSED, never square-rooted.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="metric-registry.js"></script>
+<script src="pat-gate.js"></script>
+<script src="fused-night-ui.js"></script>
+<script src="pat-feasibility.js"></script>
+</body></html>

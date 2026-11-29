@@ -1258,6 +1258,7 @@
     var box = el('threeHead'),
       hb = el('hatHead');
     if (!box || !hb) return;
+    if (el('fourHat')) el('fourHat').innerHTML = '';
     if (!m.finger && !m.fingerError) {
       box.innerHTML = '<div class="muted">No O2Ring <code>_PPG.txt</code> for this night — the finger site and the hat need it.</div>';
       hb.innerHTML = '';
@@ -1366,73 +1367,16 @@
        forehead PAT near 100-150 ms. The lag card below is what narrows that band later.
        THE RESIDUAL IS THE ONLY READING OF FIT, and at 3 corners there is none (df = 0): three pairs
        determine three corners exactly, so a zero there means "nothing to check", never "it fits". */
-    var fh4 = m.forehead;
+    var fh4 = m.forehead,
+      fourHat = null;
     if (fh4) {
       var fhc = [];
-      if (fh4.ok && fh4.hat) {
-        var H4 = fh4.hat,
-          SITE = { chest: ['H10 chest ECG', C.teal], forehead: ['Muse forehead', '#7FC8FF'], finger: ['O2Ring finger', C.amber], ankle: ['Verity ankle', '#B98AFF'] };
-        H4.names.forEach(function (nm) {
-          var si = SITE[nm] || [nm, C.ink],
-            sg = H4.sigma[nm];
-          fhc.push(
-            hcard(
-              nm + ' σ · ' + H4.n + '-hat',
-              sg == null ? '—' : sg.toFixed(1),
-              sg == null ? '' : 'ms',
-              sg == null ? si[0] + ' — ' + (H4.cornerReason[nm] || 'no σ') + ', variance ' + H4.variance[nm].toFixed(1) + ' ms²' : si[0] + ' · least squares over ' + H4.pairs + ' pair dispersions',
-              sg == null ? C.amber : si[1],
-              'nhat'
-            )
-          );
-        });
-        var pk = Object.keys(H4.pair);
-        fhc.push(
-          hcard(
-            'pairwise spreads',
-            pk
-              .map(function (k) {
-                return H4.pair[k] >= 0 ? Math.sqrt(H4.pair[k]).toFixed(1) : '—';
-              })
-              .join(' · '),
-            'ms',
-            'IQR/1.349 of the window medians of each pair · ' + pk.join(' · '),
-            C.ink,
-            'nhat'
-          )
-        );
-        /* EVERY THREE-CORNER SUBSET, SOLVED ON ITS OWN. A corner the four-site solve reads as small and
-           one subset reads as negative is a corner whose independence the design does not support —
-           and that disagreement is only visible if each subset is published beside the joint solve. */
-        (H4.subHats || []).forEach(function (sh) {
-          fhc.push(
-            hcard(
-              'sub-hat · ' + sh.names.join(' · '),
-              sh.names
-                .map(function (nm) {
-                  return sh.sigma[nm] == null ? '—' : sh.sigma[nm].toFixed(1);
-                })
-                .join(' · '),
-              'ms',
-              'the classic hat on this trio alone, in the order named — a dash is a negative variance',
-              C.ink,
-              'hat'
-            )
-          );
-        });
-        fhc.push(
-          hcard(
-            'residual rms',
-            H4.residual.df > 0 ? H4.residual.rms.toFixed(1) : '—',
-            H4.residual.df > 0 ? 'ms²' : '',
-            H4.residual.df > 0
-              ? 'over ' + H4.residual.df + ' degrees of freedom — how far the ' + H4.pairs + ' pair dispersions sit from ONE consistent set of ' + H4.n + ' site variances'
-              : 'df 0 — ' + H4.pairs + ' pairs determine ' + H4.n + ' corners exactly, so there is no fit to read',
-            H4.residual.df > 0 ? C.ink : C.mut,
-            'resid'
-          )
-        );
-      } else fhc.push(hcard('n-cornered hat', '—', '', fh4.reason || 'not solved', C.mut, 'nhat'));
+      /* THE HAT ITSELF IS DRAWN, NOT TILED (owner, 2026-11-29: "make it chart and graph rich"). Up to 18
+         number tiles stood here in one column. `FusedNightUI.nCornerPanel` draws the same object the same
+         way on all three fused pages: σ̂ per corner, the pair heatmap, every sub-hat and the residual. A
+         corner without σ̂ is drawn as its reason in words, never as a zero bar (§∅). */
+      if (fh4.ok && fh4.hat) fourHat = fh4.hat;
+      else fhc.push(hcard('n-cornered hat', '—', '', fh4.reason || 'not solved', C.mut, 'nhat'));
       /* THE WINDOWS, AND WHAT A SEAM TOOK. A refused window is a DISCONTINUITY (owner ruling
          2026-09-17), so it is removed before the solve and counted here. `recorded: null` is a
          sidecar whose rows could not be placed — never a seam-free stream (§∅). */
@@ -1482,6 +1426,25 @@
       hc = hc.concat(fhc);
     }
     hb.innerHTML = hc.join('');
+    var fbox = el('fourHat');
+    if (fbox) {
+      fbox.innerHTML = '';
+      if (!fourHat || !window.FusedNightUI) {
+        var fp = document.createElement('div');
+        fp.className = 'muted';
+        fp.textContent = fh4 ? 'not solved: ' + (fh4.reason || 'no reason given') : 'No Muse _RAW.txt for this night — the forehead corner is absent.';
+        fbox.appendChild(fp);
+      }
+    }
+    if (fbox && fourHat && window.FusedNightUI) {
+      var FB = { sigma: 'nhat', pair: 'nhat', sub: 'hat', resid: 'resid' };
+      window.FusedNightUI.nCornerPanel(fbox, fourHat, {
+        unit: 'ms',
+        badge: function (h4, kind) {
+          h4.insertAdjacentHTML('beforeend', evb(FB[kind]));
+        }
+      });
+    }
     drawThree(h, m);
     drawHat(h);
     drawHistF(m);
