@@ -127,13 +127,16 @@
           <canvas id="hist" height="220"></canvas>
         </div>
         <div class="card col-12" style="background:var(--surface2)">
-          <h2>Three sites — chest → finger · chest → ankle · finger → ankle <span class="tag">H10 · O2Ring · Verity</span></h2>
+          <h2>Sites — chest → finger · chest → ankle · finger → ankle, and the forehead legs <span class="tag">H10 · O2Ring · Verity · Muse S</span></h2>
           <div id="threeHead"><div class="muted">—</div></div>
         </div>
         <div class="card col-7" style="background:var(--surface2)">
           <h2>a · The three legs across the night <span class="tag">raw receive stamps · 5-min medians</span></h2>
           <canvas id="threeChart" height="300"></canvas>
           <div class="legend"><span style="color:#FFB84D">amber</span> = chest → finger · <span style="color:#58A6FF">blue</span> = chest → ankle · <span style="color:#B98AFF">violet</span> = finger → ankle. Flat lines = no drift between the three devices' axes. Each Polar end here carries its link's Bluetooth buffering, and the ankle end is shared by blue and violet.</div>
+          <h2 style="margin-top:16px">a′ · The forehead legs across the night <span class="tag">raw receive stamps · 5-min medians · Muse nights only</span></h2>
+          <canvas id="foreChart" height="260"></canvas>
+          <div class="legend"><span style="color:#7FD8FF">sky</span> = chest → forehead · <span style="color:#4FD1A5">green</span> = forehead → ankle · <span style="color:#FF8FA3">pink</span> = forehead → finger. A window under 50 beats is a gap in its line, never a point. The forehead legs ride a stated search band, not a measured one.</div>
         </div>
         <div class="card col-5" style="background:var(--surface2)">
           <h2>Three-cornered hat <span class="tag">per-site σ</span></h2>

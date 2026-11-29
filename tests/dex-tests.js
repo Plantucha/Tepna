@@ -35122,15 +35122,22 @@
       }).length;
       T.ok('the pair the solve never measured (finger|ankle) is a named absent cell, never 0', absent === 2, absent + ' absent cells (expect 2, both halves of the matrix)');
       var src = {};
-      ['analysis-src/sensor-trio-night.html.src', 'analysis-src/PAT Feasibility.html.src', 'analysis-src/PAT Classic vs Fused.html.src', 'tools/build-analysis.mjs', 'pat-classic-vs-fused.js'].forEach(
-        function (f) {
-          try {
-            src[f] = fs.readFileSync(f, 'utf8');
-          } catch (_) {
-            src[f] = null;
-          }
+      [
+        'analysis-src/sensor-trio-night.html.src',
+        'analysis-src/PAT Feasibility.html.src',
+        'analysis-src/PAT Classic vs Fused.html.src',
+        'tools/build-analysis.mjs',
+        'pat-classic-vs-fused.js',
+        'pat-feasibility-worker.js',
+        'pat-feasibility.js',
+        'sensor-trio-night.js'
+      ].forEach(function (f) {
+        try {
+          src[f] = fs.readFileSync(f, 'utf8');
+        } catch (_) {
+          src[f] = null;
         }
-      );
+      });
       ['analysis-src/sensor-trio-night.html.src', 'analysis-src/PAT Feasibility.html.src', 'analysis-src/PAT Classic vs Fused.html.src'].forEach(function (f) {
         T.ok(
           f + ' links the shared frame and loads the shared panel',
@@ -35149,6 +35156,70 @@
         'the classic-vs-fused page hands the headband file to the worker',
         !!src['pat-classic-vs-fused.js'] && /job\.foreheadFile = PICK\.forehead;/.test(src['pat-classic-vs-fused.js']),
         'no foreheadFile on the job'
+      );
+      /* THE FOREHEAD LEGS ACROSS THE NIGHT (owner, 2026-11-29: "Continue on your missing"). `legWindows`
+         is the series chart a′ draws. It runs here on a synthetic leg: a window under the hat's beat floor
+         is ABSENT from the series (a gap in the chart), never a 0 ms point (§∅). */
+      var wsrc = src['pat-feasibility-worker.js'],
+        mLW = wsrc && /\nfunction legWindows\(patAtR\) \{[\s\S]*?\n\}\n/.exec(wsrc),
+        LW = null;
+      if (mLW) {
+        try {
+          LW = new Function('PATAlign', 'median', mLW[0] + '\nreturn legWindows;')({ HAT: { winMs: 300000, minBeats: 50 } }, function (a) {
+            var b = a.slice().sort(function (x, y) {
+              return x - y;
+            });
+            return b.length % 2 ? b[(b.length - 1) / 2] : (b[b.length / 2 - 1] + b[b.length / 2]) / 2;
+          });
+        } catch (_) {}
+      }
+      T.ok('the worker carries legWindows, the per-window series of a forehead leg', typeof LW === 'function', mLW ? 'it did not evaluate' : 'no legWindows in the worker');
+      if (typeof LW === 'function') {
+        var beats = [],
+          k;
+        for (k = 0; k < 60; k++) beats.push({ t: 1000 + k * 4000, lag: 60 + (k % 3) });
+        for (k = 0; k < 10; k++) beats.push({ t: 300000 + k * 4000, lag: 999 });
+        for (k = 0; k < 55; k++) beats.push({ t: 600000 + k * 4000, lag: 340 });
+        var lw = LW(beats);
+        T.ok(
+          'a window under 50 beats is a gap, never a point; the others are their medians at the window centre',
+          lw.length === 2 && lw[0].t === 150000 && lw[0].ms === 61 && lw[0].n === 60 && lw[1].t === 750000 && lw[1].ms === 340 && lw[1].n === 55,
+          JSON.stringify(lw)
+        );
+        T.ok('an empty leg is an empty series', LW([]).length === 0, JSON.stringify(LW([])));
+      }
+      T.ok(
+        'every forehead pair carries its window series, and an uncoupled pair an empty one',
+        !!wsrc && /windows: legWindows\(c\.patAtR\)/.test(wsrc) && /reason: \(c && c\.reason\) \|\| 'not coupled', windows: \[\]/.test(wsrc),
+        'a pair lost its windows'
+      );
+      var pf = src['pat-feasibility.js'] || '';
+      T.ok(
+        'PAT Feasibility draws the forehead legs as tiles and as chart a′',
+        /function foreRow\(m\)/.test(pf) && /function drawFore\(m\)/.test(pf) && /drawLegs\(\s*'foreChart'/.test(pf) && /pair: 'forehead\|finger'/.test(pf),
+        'a forehead surface is missing'
+      );
+      T.ok('the leg chart lifts its pen at an absent window instead of drawing it at 0', /pen = false/.test(pf), 'no pen lift in drawLegs');
+      var tn = src['sensor-trio-night.js'] || '',
+        th = src['analysis-src/sensor-trio-night.html.src'] || '';
+      T.ok(
+        'the trio page has a fourth hero, filled from the four-corner hat on both render paths',
+        /id="hero-forehead-val"/.test(th) &&
+          /function heroFore\(real\)/.test(tn) &&
+          /heroFore\(null\);/.test(tn) &&
+          /heroFore\(real\);/.test(tn) &&
+          /\.ts-heroes\{grid-template-columns:repeat\(4,/.test(tn),
+        'the fourth hero is not wired'
+      );
+      T.ok(
+        'a three-corner night reads as words in the fourth hero, never a number (§∅)',
+        /'absent — no Muse …_RAW\.txt on this night/.test(tn) && /v\.textContent = '—';/.test(tn),
+        'no absence words'
+      );
+      T.ok(
+        'the classic-vs-fused page says why its four-corner hat has no fused column',
+        /CLASSIC only\. The fused column weights each lag/.test(src['pat-classic-vs-fused.js'] || ''),
+        'no classic-only note'
       );
     });
     group('no-network gate fail-closed — provenance fetch + Python timeout lens (§3)', 'security · no-network · fail-closed', function (T) {

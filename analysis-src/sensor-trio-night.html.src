@@ -145,6 +145,11 @@
         <div class="m-unit" id="hero-o2-unit">bpm</div>
         <div class="ts-valid"></div>
       </div>
+      <div class="metric-hero">
+        <div class="m-label">σ̂ · Muse S · forehead · 4-corner hat</div>
+        <div class="m-val" id="hero-forehead-val" style="color:#7FD8FF">—</div>
+        <div class="m-unit" id="hero-forehead-unit">bpm</div>
+      </div>
     </div>
 
     <!-- FILLED AT RUNTIME from the published reference record (codegen/generated/tch-reference-record.js), never typed:

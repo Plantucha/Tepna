@@ -1039,8 +1039,38 @@
       note.classList.toggle('ts-unval', !useMeas && !tchChecked(k));
     }
   }
+  /* THE FOURTH HERO (owner, 2026-11-29: the heroes were three-corner only). It reads the FOUR-corner
+     hat's σ̂ for the forehead, which is a different estimator over a narrower overlap than the three heroes
+     beside it, so its unit line says so. A three-corner night and a refused corner read as words, never as
+     a number (§∅). It is not in `DKEYS`, so no three-corner surface starts reading four. */
+  function heroFore(real) {
+    const v = $('hero-forehead-val'),
+      u = $('hero-forehead-unit');
+    if (!v) return;
+    const F = real && real.four;
+    const s = F && F.ok && F.sigma ? F.sigma.forehead : null;
+    if (Number.isFinite(s)) {
+      v.textContent = f2(s);
+      v.style.color = DEV.forehead.col;
+      if (u)
+        u.innerHTML =
+          evb('four') +
+          ' ' +
+          esc('bpm · the four-corner hat’s estimate, over the four-way overlap' + (Number.isFinite(F.seconds) ? ' of ' + F.seconds + ' s' : '') + ' — not the three-corner grid beside it');
+      return;
+    }
+    v.textContent = '—';
+    v.style.color = MUT;
+    if (u)
+      u.textContent = !F
+        ? 'bpm'
+        : F.reason === 'no-muse-file'
+          ? 'absent — no Muse …_RAW.txt on this night, so it is a three-corner night'
+          : 'not solved — ' + String((F.cornerReason && F.cornerReason.forehead) || F.reason || 'no reason given');
+  }
   function renderSkip(nt, real) {
     for (const k of DKEYS) hero(k, null, null);
+    heroFore(null);
     renderIndependence(null);
     $('heroNight').textContent = nt.key;
     renderReferenceNote(nt.key);
@@ -1415,6 +1445,7 @@
     for (const k of DKEYS) hero(k, real, derive);
     renderIndependence(real);
     renderFourCorner(real);
+    heroFore(real);
     kpi('kOverlap', hmOf(real.n), real.n + ' s on the aligned 1 Hz grid · ' + coverageText(real), 'good');
     /* D7 option A (owner's pick 2026-10-12): the worker's point is the UNWEIGHTED hat (tchSigmas), and so
        is every CI replicate and running prefix (DEEP-AUDIT-VI F16: the CI's estimator follows the point's),
@@ -1816,7 +1847,7 @@
      content, so the row grew past the page and pushed the O2Ring card off the right edge (owner
      screenshot, night 2026-11-24). The page's own sheet is a build output, so the rule rides this file. */
   const HERO_CSS =
-    '.ts-heroes{grid-template-columns:repeat(3,minmax(0,1fr))}' +
+    '.ts-heroes{grid-template-columns:repeat(4,minmax(0,1fr))}' +
     '.ts-heroes .metric-hero{min-width:0}' +
     '.ts-heroes .m-unit{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}' +
     '@media (max-width:1100px){.ts-heroes{grid-template-columns:minmax(0,1fr)}}';
