@@ -4,14 +4,14 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** IN-PROGRESS (§1–§6 are the pre-state, frozen before any outcome was computed; §7 holds the run on percent) · **Created:** 2026-11-29
+**Status:** DONE — 2026-11-29 (§1–§6 are the pre-state, frozen and committed before any outcome existed; §7 holds the run on percent) · **Created:** 2026-11-29
 
 # Battery level against signal quality — the pre-state, then the run on percent
 
 The owner asked in chat whether a device's battery level or its voltage changes the data the box
 collects. Kestrel split the answer (board #10121): Heron writes the Muse `cell_mv` to LINK, so
 voltage starts to collect; this brief answers the percent half from the two months that already
-exist. §1 to §6 were written and committed before the study ran. §7 reports what it found.
+exist. The first commit of this branch holds §1 to §6, before the study ran. §7 reports what it found.
 
 ## 1 · Prior work this brief builds on
 
@@ -32,7 +32,7 @@ Rule 0: `battery percent versus signal quality study link drops RSSI` → `captu
 448 `*_LINK.csv` files under `/srv/tepna/captures`, 72 night folders, 2026-09-27 to 2026-11-29,
 703,088 rows. One header shape across all 448 files. 119 `*_OXYFRAME.txt` files.
 
-Five device names appear. They are grouped by `address`, never by name: a re-pair renamed the
+Five device names appear. The tool groups them by `address`, never by name: a re-pair renamed the
 Verity mid-night once, and one sensor then held two keys (`writers.py` comment, 2026-07-26).
 
 | device | rows | connected rows | rows with a battery percent | observed percent range |
@@ -59,8 +59,8 @@ distinguishable from a measurement by any consumer.
 
 Two consequences, both pre-stated:
 
-1. **Every arm of this study reads `connected=1` rows only.** The excluded count is reported.
-2. The defect is a finding this brief does not fix. It is logged for routing, not repaired here,
+1. **Every arm of this study reads `connected=1` rows only.** The report names the excluded count.
+2. The defect is a finding this brief does not fix. §7.4 logs it for routing and repairs nothing,
    because a code fix to `capture-host/` is Heron's lane and this unit is an analysis.
 
 ## 4 · The outcomes, and the two that cannot run
@@ -74,7 +74,7 @@ Two consequences, both pre-stated:
 | `frames_dropped`, `frames_duplicated` | LINK | **NOT RUN** — 0 of 703,088 rows carry either value |
 | ECG and PPG quality flags | raw streams, a DSP pass | **NOT RUN** — out of this unit; it needs a node run per night |
 
-The two NOT RUN outcomes are declared, not dropped. `frames_dropped` is a column the box never
+The report declares the two NOT RUN outcomes and drops neither. `frames_dropped` is a column the box never
 fills; that absence is itself reportable.
 
 OXYFRAME is the strongest arm: its `battery_pct` sits on the same row as the physiology, written
@@ -122,4 +122,69 @@ not say the battery caused it. The brief says so before the numbers exist.
 
 ## 7 · The run
 
-Pending — §7 lands with the tool's output.
+`node tools/battery-quality-study.mjs --captures <dir>`. The whole verdict is
+`analysis/battery_quality_study_2026-11-29.json`. 64 night folders, 448 LINK files, 119 OXYFRAME
+files, 356,976 connected LINK rows. The reader dropped 105,623 disconnected battery rows under §3.
+
+**CLAIM batteryArmsPresent = 0 FROM analysis/battery_quality_study_2026-11-29.json#result/arms_present**
+of 10 eligible arms. No device and no outcome reached the frozen |rho| ≥ 0.3.
+
+| device | source | outcome | call | pooled rho | strata | night-points | battery spread | sign agreement |
+|---|---|---|---|---|---|---|---|---|
+| Muse S Athena | LINK | drops per connected hour | ABSENT AT THIS POWER | −0.064 | 8 | 94 | 98 pp | 0.500 |
+| Muse S Athena | LINK | RSSI median | ABSENT AT THIS POWER | −0.261 | 8 | 96 | 99 pp | **1.000** |
+| Polar H10 | LINK | drops per connected hour | ABSENT AT THIS POWER | −0.002 | 5 | 215 | 90 pp | 0.600 |
+| Polar H10 | LINK | RSSI median | ABSENT AT THIS POWER | −0.044 | 12 | 503 | 90 pp | 0.583 |
+| Polar Verity | LINK | drops per connected hour | ABSENT AT THIS POWER | −0.003 | 21 | 1160 | 59 pp | 0.571 |
+| Polar Verity | LINK | RSSI median | ABSENT AT THIS POWER | 0.199 | 21 | 1175 | 63 pp | 0.762 |
+| Wellue O2Ring | LINK | drops per connected hour | ABSENT AT THIS POWER | 0.020 | 18 | 685 | 54 pp | 0.556 |
+| Wellue O2Ring | LINK | RSSI median | ABSENT AT THIS POWER | 0.135 | 19 | 777 | 54 pp | 0.684 |
+| Wellue O2Ring | OXYFRAME | perfusion index median | ABSENT AT THIS POWER | −0.096 | 13 | 539 | 54 pp | 0.692 |
+| Wellue O2Ring | OXYFRAME | contact share | ABSENT AT THIS POWER | −0.164 | 12 | 478 | 54 pp | 0.833 |
+| COOSPO 808S | LINK | — | NOT RUN | — | — | — | — | — |
+| all | LINK | `frames_dropped` | NOT RUN | — | — | — | — | — |
+| all | raw streams | ECG and PPG quality flags | NOT RUN | — | — | — | — | — |
+
+### 7.1 · The answer to the owner's question, in one line
+
+Over two months, on four devices, battery percent does not predict link drops, RSSI, perfusion
+index or finger contact at the same time of night. The power behind that is real, not nominal: the
+battery spread reaches 54 to 99 percentage points per device, and the largest arm holds 1,175
+night-points. A reader may treat a low battery as a reason to recharge, and not as a reason to
+distrust a night's data.
+
+### 7.2 · The one near-miss, and why it is not a call
+
+The Muse RSSI arm sits at rho −0.261 with the sign agreeing in **8 of 8** strata. The pooled value
+misses the frozen 0.3 by 0.04. The rule predates the number, so the call stays
+ABSENT. The sign says a lower Muse battery goes with a WEAKER link, which is the direction a
+transmit-power droop would take. The Muse also holds the widest battery range here (1 % to 100 %)
+and the fewest night-points (96).
+
+**This is the arm the voltage work should read first.** When Heron's `battery_mv` column collects
+(#10121 item 1), re-run this tool with `cell_mv` as the exposure on the Muse. A percent is slew
+limited and quantised; a cell voltage is neither.
+
+### 7.3 · What this study does not say
+
+- It is not causal. A rho is a co-movement at one time of night.
+- It did not test the end of the discharge curve. The design needs ≥ 5 nights in a clock hour, and a
+  device below 10 % appears in too few hours to form a stratum. A cliff in the last few percent is
+  consistent with every number above.
+- It did not test ECG or PPG waveform quality, nor `frames_dropped`, for the reasons in §4.
+- It reads percent as the device reports it. A vendor percent is a fuel-gauge estimate, not a
+  measurement of the cell.
+
+### 7.4 · Residue this run found, and did not fix
+
+1. **A LINK battery percent on a disconnected row is a re-stamped `STATUS` cache** (§3).
+   `capture.py` writes `st.get("battery")` while it writes `rssi` from the current poll, after the
+   earlier unit cured the identical defect in that column. 105,623 rows of 462,599 carry the frozen
+   value, and it changes on 21 of them. No consumer can tell one from a true sample. The repair belongs in
+   `capture-host/`, which is Heron's lane.
+2. **`frames_dropped` and `frames_duplicated` are columns the box never fills.** 0 of 356,976
+   connected rows carry either value, across 448 files and 64 nights. Either the counter reaches the
+   writer and the writer drops it, or nothing ever sets it; a column that is always blank is a
+   promise the sidecar does not keep.
+3. **The COOSPO 808S 0022265 never connects.** 16,077 rows name it, not one holds a live link, and it
+   carries no battery and no RSSI. It may be a configured device that is not in use.
