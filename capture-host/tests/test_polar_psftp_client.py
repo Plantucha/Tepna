@@ -556,7 +556,7 @@ def test_main_pull(monkeypatch, tmp_path):
 
     async def fake_pull(addr, session, out, adapter=None):
         seen["session"] = session
-        return {"files": [], "total_bytes": 0}
+        return {"files": [], "total_bytes": 0, "unenumerated": 0}
 
     monkeypatch.setattr(ps, "list_recordings_ex", fake_list)
     monkeypatch.setattr(ps, "pull_recording", fake_pull)
@@ -679,7 +679,11 @@ def test_main_pull_prints_the_file_manifest(monkeypatch, tmp_path, capsys):
     """Line 460: the per-file print when a pull returns files."""
 
     async def fake_pull(addr, session, out, adapter=None):
-        return {"files": [{"name": "BPM.GZ", "bytes": 12, "ok": True}], "total_bytes": 12}
+        return {
+            "files": [{"name": "BPM.GZ", "bytes": 12, "ok": True}],
+            "total_bytes": 12,
+            "unenumerated": 0,
+        }
 
     monkeypatch.setattr(ps, "pull_recording", fake_pull)
     _refuse_enumeration(monkeypatch)
@@ -2091,7 +2095,7 @@ def test_a_pull_of_every_session_gives_each_one_its_own_directory(monkeypatch, t
 
     async def fake_pull(addr, session, out, adapter=None):
         seen.append((addr, session, out, adapter))
-        return {"files": [], "total_bytes": 0}
+        return {"files": [], "total_bytes": 0, "unenumerated": 0}
 
     monkeypatch.setattr(ps, "list_recordings_ex", fake_list)
     monkeypatch.setattr(ps, "pull_recording", fake_pull)
@@ -2119,6 +2123,7 @@ def test_the_pull_cli_marks_a_truncated_file_as_a_mismatch(monkeypatch, tmp_path
         return {
             "files": [{"name": "BPM.GZ", "bytes": 12, "ok": True}, {"name": "PLETH.GZ", "bytes": 9, "ok": False}],
             "total_bytes": 21,
+            "unenumerated": 0,
         }
 
     monkeypatch.setattr(ps, "pull_recording", fake_pull)
@@ -2451,7 +2456,7 @@ def test_the_pull_CLI_refuses_to_call_a_CUT_LIST_a_full_BACKUP(monkeypatch, tmp_
 
     async def fake_pull(addr, session, out, adapter=None):
         pulled.append(session)
-        return {"files": [], "total_bytes": 0}
+        return {"files": [], "total_bytes": 0, "unenumerated": 0}
 
     monkeypatch.setattr(ps, "list_recordings_ex", fake_list)
     monkeypatch.setattr(ps, "pull_recording", fake_pull)
@@ -2471,7 +2476,7 @@ def test_the_pull_CLI_says_NOTHING_about_completeness_on_a_clean_list(monkeypatc
         return [{"path": "/U/0/20260719/E/034500/"}], _COMPLETE
 
     async def fake_pull(addr, session, out, adapter=None):
-        return {"files": [], "total_bytes": 0}
+        return {"files": [], "total_bytes": 0, "unenumerated": 0}
 
     monkeypatch.setattr(ps, "list_recordings_ex", fake_list)
     monkeypatch.setattr(ps, "pull_recording", fake_pull)
@@ -2486,9 +2491,44 @@ def test_a_pull_of_ONE_named_session_does_not_enumerate_the_device(monkeypatch, 
     enumerating here would spend a PS-FTP walk the operator did not ask for, on a 23-byte-MTU link."""
 
     async def fake_pull(addr, session, out, adapter=None):
-        return {"files": [], "total_bytes": 0}
+        return {"files": [], "total_bytes": 0, "unenumerated": 0}
 
     _refuse_enumeration(monkeypatch)
     monkeypatch.setattr(ps, "pull_recording", fake_pull)
     _argv(monkeypatch, "--address", "AA:BB", "pull", "--session", "/U/0/20260719/E/034500/", "--out", str(tmp_path))
     ps.main()
+
+
+def test_a_named_session_pull_over_a_cut_subtree_says_so(monkeypatch, tmp_path, capsys):
+    """§∅: the two counts the `--session` arm prints are over what the walk ENUMERATED. A session
+    whose own subtree would not list printed exactly like a whole one, so the operator read a file
+    count as the session's contents. `pull_recording` had the number the whole time."""
+
+    async def fake_pull(addr, session, out, adapter=None):
+        return {
+            "files": [{"name": "BPM.GZ", "bytes": 12, "ok": True}],
+            "total_bytes": 12,
+            "unenumerated": 2,
+        }
+
+    _refuse_enumeration(monkeypatch)
+    monkeypatch.setattr(ps, "pull_recording", fake_pull)
+    _argv(monkeypatch, "--address", "AA:BB", "pull", "--session", "/U/0/20260719/E/034500/", "--out", str(tmp_path))
+    ps.main()
+    out = capsys.readouterr().out
+    assert "INCOMPLETE" in out, f"a pull over a subtree it could not enumerate must say so; got {out!r}"
+    assert "2 director" in out, "the warning must carry the count, not just the word"
+    assert "Do not wipe the device on this run." in out, "the operator's next action is the point"
+
+
+def test_a_named_session_pull_over_a_whole_subtree_stays_quiet(monkeypatch, tmp_path, capsys):
+    """The positive control. A warning printed on every pull is one an operator stops reading."""
+
+    async def fake_pull(addr, session, out, adapter=None):
+        return {"files": [], "total_bytes": 0, "unenumerated": 0}
+
+    _refuse_enumeration(monkeypatch)
+    monkeypatch.setattr(ps, "pull_recording", fake_pull)
+    _argv(monkeypatch, "--address", "AA:BB", "pull", "--session", "/U/0/20260719/E/034500/", "--out", str(tmp_path))
+    ps.main()
+    assert "INCOMPLETE" not in capsys.readouterr().out

@@ -199,6 +199,15 @@ LEDGER = os.path.join(str(HERE), "tools", "mutate-equivalence.json")
 # line carries one EQUIVALENT mutant, `_hhmm(_s[0])` -> `_hhmm(_s[1])`, on a session the geometry forces
 # to be a POINT, so both indices name one minute. The suite is not blind to the expression -- it asserts
 # the exact `21:00`, and a `+ 3600` canary on that line FAILS where the mutant passes.
+# polar_pmd.py is NEW at 2 and ppg_grid_check.py goes 2 -> 3 on 2026-11-29 (#6111). The §∅ PR that
+# gave the settings parser a `cut` channel and `scan` a `scan_ex` sibling put four functions in the
+# gate's scope for the first time and surfaced 60 survivors. 57 were killed outright: 22 in
+# `polar_mirror.main` and 30 in `ppg_grid_check.main`, where only exit codes had ever been asserted
+# and the printed report IS the deliverable, plus 2 on the record walk's own i + 2 boundary and 2 by
+# deleting an unreachable `.get("status", "")` default rather than excusing it. These 3 are the
+# residue: two forms of the 5-byte header guard that agree on the one length where they branch
+# differently, and a sort key that cannot tie. Each carries a COMMITTED battery whose canaries are
+# asserted first.
 RATCHET = {
     "acq_evidence_cpap.py": 1,
     "acq_evidence_o2ring.py": 1,
@@ -247,8 +256,9 @@ RATCHET = {
     "oxy_transfer.py": 1,
     "o2ring.py": 3,
     "oxyii.py": 3,
+    "polar_pmd.py": 2,
     "polar_psftp.py": 1,
-    "ppg_grid_check.py": 2,
+    "ppg_grid_check.py": 3,
     "ppgdex-dsp.js": 126,
     "probe_oxyii_0x03.py": 3,
     "probe_pmd_opcodes.py": 6,

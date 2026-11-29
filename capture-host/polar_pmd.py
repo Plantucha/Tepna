@@ -348,26 +348,56 @@ def parse_sdk_mode_status(value: bytes) -> bool | None:
     return bool(value[-1])
 
 
-def parse_settings_response(value: bytes) -> dict[int, list[int]]:
-    """Parse a control-point response to get_settings → {setting_id: [offered values]}. Layout (verified
-    on a Verity Sense 2026-07-16): [0xF0, op, meas, status, moreFlag, <setting_id, count(u8),
-    value×count> ...]. Values are u16 EXCEPT CHANNELS (0x04) which is u8. Empty on error/short."""
+def parse_settings_response_ex(value: bytes) -> tuple[dict[int, list[int]], dict[int, int]]:
+    """`(settings, cut)` — the values that ARRIVED, and `{setting_id: declared_count}` for each setting
+    whose value list came back shorter than the count the device declared for it.
+
+    Layout (verified on a Verity Sense 2026-07-16): [0xF0, op, meas, status, moreFlag, <setting_id,
+    count(u8), value×count> ...]. Values are u16 EXCEPT CHANNELS (0x04) which is u8. Both maps are
+    empty on an error or a short header.
+
+    `cut` IS THE ANSWER; THE SHORT LIST IS NOT. The device states a count before its values, and a
+    reply cut by a dropped packet or a short MTU delivers fewer. This parser read that count, stopped
+    on it and then discarded it, so a menu cut from five rates to two published as the device's whole
+    menu — `chosen_rate` negotiates from it, and capture.py logs it as what the device offers. The
+    sibling `_parse_directory_ex` in polar_psftp returns a `truncated` flag for the same cut, and this
+    parser had no such channel (§∅).
+
+    The record walk is BOUNDED rather than a hand-advanced `while`: a mutant that perturbs the cursor
+    of such a loop hangs it, and the capture-host mutation gate then reports UNDECIDED and refuses
+    instead of failing (CLAUDE.md §🧪). A TLV record costs at least two bytes, so `len(value)` passes
+    is a bound no reply can reach, and the break conditions below are unchanged."""
     if len(value) < 5 or value[0] != 0xF0 or value[3] != 0x00:
-        return {}
+        return {}, {}
     out: dict[int, list[int]] = {}
+    cut: dict[int, int] = {}
     i = 5  # skip [0xF0, op, meas, status, moreFlag]
-    while i + 2 <= len(value):
+    # `no branch`: the docstring's proof, not an excuse. Every pass advances `i` by at least the two
+    # TLV header bytes, so the walk breaks after at most `len(value) // 2` passes and the exhaust arm
+    # of a `range(len(value))` bound is unreachable for every possible `value`.
+    for _ in range(len(value)):  # pragma: no branch
+        if i + 2 > len(value):
+            break
         sid, count = value[i], value[i + 1]
         i += 2
         width = 1 if sid == 0x04 else 2  # CHANNELS is a single byte; sample-rate/resolution/range are u16
         vals = []
-        for _ in range(count):
+        for _v in range(count):
             if i + width > len(value):
                 break
             vals.append(value[i] if width == 1 else value[i] | (value[i + 1] << 8))
             i += width
         out[sid] = vals
-    return out
+        if len(vals) < count:
+            cut[sid] = count
+    return out, cut
+
+
+def parse_settings_response(value: bytes) -> dict[int, list[int]]:
+    """Parse a control-point response to get_settings → {setting_id: [offered values]}. Empty on
+    error/short. A caller that must REPORT a cut menu takes `parse_settings_response_ex` — this
+    signature cannot tell it the reply ended early."""
+    return parse_settings_response_ex(value)[0]
 
 
 # Default stream settings as control-point START commands (op 0x02). TLV = [setting_id, count, value...].
