@@ -386,8 +386,14 @@
     // No entered age means no personal band: the flat 30 ms arm that the clamp made dead is the honest
     // fallback here, and the subline below says so (the `|| 30` never fired while age always resolved).
     const exp = r.ageEntered ? r.expRmssd : 30;
-    const sev = rm >= exp ? 'proj-good' : rm >= exp * 0.7 ? 'proj-warn' : 'proj-bad';
-    const vc = rm >= exp ? 'proj-val-good' : rm >= exp * 0.7 ? 'proj-val-warn' : 'proj-val-bad';
+    /* ∅ AN UNMEASURED rMSSD IS NOT A BAD ONE — the ecgdex-profile.js twin of this card carries
+       the long form. `dispRm` is `null` when no successive PPI pair was measured, `null >= exp` and
+       `NaN >= exp` are both false, and the card was graded `proj-bad` in red while its own value
+       arm printed `—`. `ppgdex-app.js:626` already guards the KPI twin with
+       `!Number.isFinite(r.rmssd) ? 'neutral'`; this is the same test on the card. */
+    const rmOk = Number.isFinite(rm);
+    const sev = !rmOk ? '' : rm >= exp ? 'proj-good' : rm >= exp * 0.7 ? 'proj-warn' : 'proj-bad';
+    const vc = !rmOk ? '' : rm >= exp ? 'proj-val-good' : rm >= exp * 0.7 ? 'proj-val-warn' : 'proj-val-bad';
     const eb = (l) => (typeof bdg === 'function' ? bdg(l) : '');
     const f = (lbl, sub, val, unit, cls) =>
       `<div class="proj-factor"><span>${eb(lbl)}${lbl} <span style="opacity:.55">${sub}</span></span><span class="pf-val cv-${cls}">${val != null && !isNaN(val) ? val + ' ' + unit : '—'}</span></div>`;

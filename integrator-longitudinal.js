@@ -216,14 +216,23 @@
       // per-item rows → one persisted row per (node, date)
       (env.series || []).forEach(function (it) {
         if (it.t0Ms == null && it.date == null) return; // undated → cannot place on axis (never fabricate)
-        var date = it.date || (it.t0Ms != null ? fmtDate(it.t0Ms) : null);
+        /* ∅ THIS IS AN IMPORT BOUNDARY, AND A STAMP THAT IS NOT A NUMBER IS NOT A STAMP. The only
+           gate above is `_findEnvelopes`, which tests `schema.name` and two shapes, so a foreign or
+           hand-edited `ganglior.crossnight` file carries whatever `t0Ms` it likes. `!= null` passed
+           a string or an object straight through to the store; `_sortKey` returns it unchanged and
+           the comparator at `:416` does `a - b` on it, which answers NaN and leaves the series
+           order undefined. Validated ONCE here, so the stored row and the date derived from it
+           cannot disagree. A row left with no placeable stamp and no date is dropped below, which
+           is what the line above already decided for an undated item. */
+        var t0Ms = typeof it.t0Ms === 'number' && isFinite(it.t0Ms) ? it.t0Ms : null;
+        var date = it.date || (t0Ms != null ? fmtDate(t0Ms) : null);
         if (!date) return;
         var id = node + '|' + date;
         var rec = {
           id: id,
           node: node,
           date: date,
-          t0Ms: it.t0Ms != null ? it.t0Ms : null,
+          t0Ms: t0Ms,
           values: it.values || {},
           /* §∅ — an item whose coverage nobody measured arrives with the floor COEFFICIENT its
              node's fits applied and `weightAbsent:true` beside it, so the flag is what travels

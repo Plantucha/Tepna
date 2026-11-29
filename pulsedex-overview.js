@@ -513,12 +513,23 @@ function renderKpiGridPx(r) {
     const r7 = hist.rows.slice(-7);
     if (r7.length >= 3) {
       const r7txt = pxSpanTxt(r7);
-      ari = r.dispRm == null ? null : +(r.dispRm / pxMean(r7.map((x) => x.rmssd))).toFixed(2);
-      ariSub = '>1.05 = above ' + r7txt + ' base';
-      const sd7 = r7.map((x) => x.sdnn);
-      const sg = pxStd(sd7);
+      /* ∅ A NIGHT THAT MEASURED NO rMSSD IS NOT A NIGHT OF 0 ms. `pulsedex-app.js` writes both
+         columns through `_r1`, which answers `null` for a value the night refused (a clock seam) or
+         never measured, and `pxMean` sums with `+`, where `null` is 0. ONE unmeasured night in the
+         last seven therefore pulled the baseline down about 14 % and inflated the ratio against it;
+         seven of them made the mean 0, and `dispRm / 0` is `Infinity`, which is not `null`, so the
+         intra-recording fallback below was skipped and the card graded `good` on `ari > 1`.
+         The baseline now counts only the nights that measured one, keeps the ≥ 3 floor it already
+         had, and NAMES the covered count beside the value when it is short — §∅, a reduced
+         COVERAGE annotates where a discontinuity refuses. */
+      const rm7 = r7.map((x) => x.rmssd).filter(Number.isFinite);
+      const rm7m = rm7.length >= 3 ? pxMean(rm7) : null;
+      ari = r.dispRm == null || !(rm7m > 0) ? null : +(r.dispRm / rm7m).toFixed(2);
+      ariSub = '>1.05 = above ' + r7txt + ' base' + (rm7.length < r7.length ? ' · n ' + rm7.length + ' of ' + r7.length : '');
+      const sd7 = r7.map((x) => x.sdnn).filter(Number.isFinite);
+      const sg = sd7.length >= 3 ? pxStd(sd7) : null;
       sdz = sg && r.dispSd != null ? +((r.dispSd - pxMean(sd7)) / sg).toFixed(2) : null;
-      sdzSub = 'vs ' + r7txt + ' baseline';
+      sdzSub = 'vs ' + r7txt + ' baseline' + (sd7.length < r7.length ? ' · n ' + sd7.length + ' of ' + r7.length : '');
     }
   }
   // Intra-recording fallbacks so both always generate (esp. overnight, no log loaded)
@@ -538,7 +549,12 @@ function renderKpiGridPx(r) {
     sdzSub = 'vs population norm';
   }
   const vei = r.dispRm == null ? null : +(r.dispRm / r.dispHr).toFixed(2);
-  const D = (cur, key, inv) => (cur != null && prev && isFinite(prev[key]) ? { d: cur - prev[key], inv: !!inv } : null);
+  /* ∅ `isFinite(null)` is TRUE — the global coerces, and `null`, `''` and `false` all become 0.
+     The previous row's metrics come from `pulsedex-app.js` `_r1`, which writes `null` for a value
+     the night did not measure, so this guard admitted that `null` and published `cur - null`: a
+     "vs prev" delta equal to the WHOLE current value, as if the earlier night had measured 0.
+     `Number.isFinite` does not coerce. `cur` carries the same test for the same reason. */
+  const D = (cur, key, inv) => (Number.isFinite(cur) && prev && Number.isFinite(prev[key]) ? { d: cur - prev[key], inv: !!inv } : null);
   /* ∅ `_kc`, `_kd` and `_kn` live at module scope — one grader pair and one formatter. */
   const _kpn = r.longRec ? r.dispPn : r.pnn50;
   const K = [

@@ -670,9 +670,24 @@
     function gt(field, label, refV, refSrc) {
       var r = resolve(field);
       if (r.origin !== 'you' || refV == null) return;
-      var entered = +r.v,
-        delta = entered - refV,
-        pct = refV ? Math.round((delta / refV) * 100) : 0;
+      var entered = +r.v;
+      /* ∅ A VALUE THIS CHECK CANNOT READ IS NOT A DIVERGENCE. The profile field is
+         `<input inputmode="decimal">`, a keyboard hint and not a validator, and the wire below
+         (`setManual(k, UNITS[k] ? toMetric(k, parseFloat(el.value)) : el.value)`) stores a UNITS
+         field as a number and every other field as the RAW STRING. `hrRest`, `hrMax` and `vo2` are
+         not UNITS fields and all three are checked here, so typing `7o` into Resting HR published
+         `entered: NaN, deltaPct: NaN` and, because `Math.abs(NaN) <= 15` is false,
+         `status: 'diverge'` — a ground-truth verdict about a value that is not a number. The row
+         still appears, because the comment above promises a user-supplied ground truth is never
+         silently discarded; it now SAYS it could not be read. A reference of 0 or less is the same
+         fact on the other side of the ratio, and it also fed `pct = refV ? … : 0`, which answered
+         `status: 'match'` against a norm of 0. */
+      if (!isFinite(entered) || !(refV > 0)) {
+        gtc.push({ field: field, label: label, entered: null, reference: refV > 0 ? +(+refV).toFixed(1) : null, refSource: refSrc, deltaPct: null, status: 'unreadable' });
+        return;
+      }
+      var delta = entered - refV,
+        pct = Math.round((delta / refV) * 100);
       gtc.push({ field: field, label: label, entered: entered, reference: +(+refV).toFixed(1), refSource: refSrc, deltaPct: pct, status: Math.abs(pct) <= 15 ? 'match' : 'diverge' });
     }
     var pd = popDefaults({ age: age, sex: sex });
@@ -1049,7 +1064,15 @@
         return r.origin === 'you' ? ['ok', '✓ ' + r.v + '% → Katch-McArdle (lean-mass) RMR'] : ['', 'optional · enables Katch-McArdle RMR'];
       case 'waist': {
         var h = resolve('height').v;
-        return r.origin === 'you' ? ['ok', '✓ WHtR ' + (r.v / h).toFixed(2) + ' · visceral / OSA risk'] : ['', 'optional · waist÷height (visceral / OSA risk)'];
+        /* ∅ THE SAME ZERO HEIGHT THE DERIVED PANEL ALREADY REFUSES. `whtr` above computes only
+           under `_hOk`, because `Infinity >= 0.5` published an absent denominator as a risk
+           verdict. This caption kept the bare division and printed `✓ WHtR Infinity · visceral /
+           OSA risk` marked `ok` on the stored manual 0 that `resolve()` accepts as a value
+           (`setManual` deletes only `null`, `''` and a NaN number). The waist IS set, so the
+           caption still says so and names what the ratio is missing. */
+        if (r.origin !== 'you') return ['', 'optional · waist÷height (visceral / OSA risk)'];
+        if (!(h > 0)) return ['est', '✓ waist set · WHtR needs a height (visceral / OSA risk)'];
+        return ['ok', '✓ WHtR ' + (r.v / h).toFixed(2) + ' · visceral / OSA risk'];
       }
       case 'betablk':
         return r.v === 'yes' ? ['est', '⚠ blunts HRmax & resting HR — HR-based VO₂ / zones flagged'] : ['', '— none · HR-based calcs valid'];

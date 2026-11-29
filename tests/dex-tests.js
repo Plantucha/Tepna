@@ -102446,6 +102446,261 @@
       T.eq('CONTROL · a waist outside 40-200 cm is still refused, and by the waist', String(DP.derive(DP.get()).whtr), 'null');
     });
 
+    /* ════ N-b · ∅ JS-REVIEW TOP30 — the leads of board note #10068 that held at origin/main ════
+     Eight of the thirty rows survived a read of the call sites AND of each field's PRODUCER, and
+     the producer in another file is what decided six of them. One mechanism carries most of the
+     batch: `isFinite(null)` is TRUE, because the global function coerces its argument, so a guard
+     written as `isFinite(x)` admits `null`, `''` and `false` as 0 — and a DSP that obeys §∅ publishes
+     exactly that `null` for a value it did not measure. `Number.isFinite` does not coerce.
+     The render surfaces below are not callable in the node lane, so they are pinned on the shipped
+     source text, the same way §21's card-grade legs are; the four reachable ones are called. */
+    group('∅ pulsedex overview — a previous night that measured nothing is not a previous night of 0', 'pulsedex-overview · absence · isfinite-null · delta', function (T) {
+      var px = (env.sources && env.sources['pulsedex-overview.js']) || '';
+      var pxApp = (env.sources && env.sources['pulsedex-app.js']) || '';
+      T.ok('both sides of the contract are readable in this lane', px.length > 5000 && pxApp.length > 5000, px.length + '/' + pxApp.length);
+
+      /* THE PRODUCER · the history writer is what makes this a real input and not a hypothetical. */
+      T.ok(
+        'the producer still writes `null` for a metric the night did not measure (`_r1`)',
+        /_r1 = \(v, d\) => \(v == null \|\| !isFinite\(v\) \? null : \+v\.toFixed\(d\)\)/.test(pxApp),
+        'pulsedex-app.js _r1 changed shape — re-read whether the delta guard below still faces a null'
+      );
+
+      /* ROW 16 · the delta guard. `isFinite(null)` is true, so `cur - null` published a "vs prev"
+         delta equal to the whole current value. */
+      T.ok('the delta guard tests BOTH sides with Number.isFinite', /Number\.isFinite\(cur\) && prev && Number\.isFinite\(prev\[key\]\)/.test(px), 'the Number.isFinite guard is gone');
+      T.ok('…and the coercing global is no longer the delta guard', !/isFinite\(prev\[key\]\)/.test(px.replace(/Number\.isFinite/g, '_NF')), 'a bare isFinite(prev[key]) is back');
+
+      /* ROW 14 · the 7-night baseline. `pxMean` sums with `+`, where `null` is 0, so one unmeasured
+         night lowered the denominator and the ratio read high against it; seven made it 0, and
+         `Infinity` is not `null`, so the intra-recording fallback was skipped and the card graded
+         `good`. The count now rides beside the value (§∅ — coverage annotates). */
+      T.ok('the rMSSD baseline counts only the nights that measured one', /r7\.map\(\(x\) => x\.rmssd\)\.filter\(Number\.isFinite\)/.test(px), 'the rmssd baseline filter is gone');
+      T.ok('the SDNN baseline does the same', /r7\.map\(\(x\) => x\.sdnn\)\.filter\(Number\.isFinite\)/.test(px), 'the sdnn baseline filter is gone');
+      T.ok('the ratio refuses unless the baseline mean is finite AND positive', /!\(rm7m > 0\)/.test(px), 'the positive-mean test is gone');
+      T.ok(
+        '…and a short baseline is NAMED beside the value, not silently used',
+        /rm7\.length < r7\.length \? ' · n ' \+ rm7\.length \+ ' of ' \+ r7\.length/.test(px),
+        'the n-of-7 annotation is gone'
+      );
+      T.ok('the ≥ 3-row floor the card already had is still a floor', /rm7\.length >= 3/.test(px) && /sd7\.length >= 3/.test(px), 'the 3-row floor moved');
+    });
+
+    group('∅ HRV bench card — an unmeasured rMSSD is not a bad rMSSD', 'ecgdex-profile · ppgdex-profile · absence · grade', function (T) {
+      var eProf = (env.sources && env.sources['ecgdex-profile.js']) || '';
+      var pProf = (env.sources && env.sources['ppgdex-profile.js']) || '';
+      var eDsp = (env.sources && env.sources['ecgdex-dsp.js']) || '';
+      T.ok('both twins and the ECG producer are readable in this lane', eProf.length > 1000 && pProf.length > 1000 && eDsp.length > 10000, eProf.length + '/' + pProf.length + '/' + eDsp.length);
+
+      /* THE PRODUCER · the DSP's own §∅ refusal is why `dispRm` arrives as `null`, and it says there
+         that a 0 is a LEGAL rMSSD, which is what forbids a 0 default anywhere downstream. */
+      T.ok('the ECG producer still answers null — not 0 — for an unmeasured rMSSD', /return n \? Math\.sqrt\(s \/ n\) : null;/.test(eDsp), 'ecgdex-dsp.js rMSSD absence form moved');
+
+      /* `null >= exp` and `NaN >= exp` are both false, so BOTH graded arms fell through to their
+         `bad` band and painted a red border under a value that printed `—`. */
+      [
+        ['ECGDex', eProf],
+        ['PPGDex', pProf]
+      ].forEach(function (pair) {
+        var n = pair[0],
+          src = pair[1];
+        T.ok(n + ' · the card asks whether the measurement EXISTS before it grades it', /const rmOk = Number\.isFinite\(rm\);/.test(src), 'rmOk is gone');
+        T.ok(n + " · an absent rMSSD gets no severity class, so the card keeps .proj-card's own border", /const sev = !rmOk \? '' :/.test(src), 'the severity arm does not open on !rmOk');
+        T.ok(n + ' · …and no value class, so the number keeps the body colour', /const vc = !rmOk \? '' :/.test(src), 'the value-class arm does not open on !rmOk');
+        T.ok(n + ' · no arm can still reach a red band through a false comparison', !/const sev = rm >= exp \?/.test(src) && !/const vc = rm >= exp \?/.test(src), 'an ungated grade is back');
+        /* CONTROL · the value renderer, which was ALREADY right, is untouched: the two surfaces now
+           agree about one absence instead of disagreeing three lines apart. */
+        T.ok(n + ' · CONTROL · the value arm still prints the em dash it always printed', /rm != null && !isNaN\(rm\) \? rm : '—'/.test(src), 'the value arm moved');
+      });
+      /* CONTROL · there is no `proj-neutral` class to reach for: the stylesheet ships good/warn/bad
+         only, and `.proj-card` carries its own border, which is what an ungraded card wears. */
+      T.ok('CONTROL · the fix invents no new CSS class', !/proj-neutral|proj-val-neutral/.test(eProf + pProf), 'a proj-neutral class appeared with no stylesheet behind it');
+    });
+
+    group('∅ dex-profile — a caption and a ground-truth check cannot be surer than their inputs', 'dex-profile · absence · whtr-caption · ground-truth', function (T) {
+      var DP = env.DexProfile;
+      var dpSrc = (env.sources && env.sources['dex-profile.js']) || '';
+      if (!DP || !DP._setStore) {
+        T.ok('DexProfile._setStore (isolatable)', false);
+        return;
+      }
+      function mem() {
+        var m = {};
+        return {
+          getItem: function (k) {
+            return k in m ? m[k] : null;
+          },
+          setItem: function (k, v) {
+            m[k] = '' + v;
+          },
+          removeItem: function (k) {
+            delete m[k];
+          }
+        };
+      }
+
+      /* ROW 5 · THE CAPTION TWIN OF THE WHtR REFUSAL ABOVE. `derive()` has refused a non-positive
+         height since the group above; the waist CAPTION kept the bare division and printed
+         `✓ WHtR Infinity · visceral / OSA risk` marked `ok`. The caption is built inside a render,
+         so it is pinned on the source. */
+      T.ok('dex-profile.js is readable in this lane', dpSrc.length > 10000, dpSrc.length + ' chars');
+      T.ok(
+        'the waist caption asks for a positive height before it divides by one',
+        /if \(!\(h > 0\)\) return \['est', '✓ waist set · WHtR needs a height/.test(dpSrc),
+        'the caption height gate is gone'
+      );
+      T.ok(
+        '…and no arm of it can still divide unguarded',
+        !/\['ok', '✓ WHtR ' \+ \(r\.v \/ h\)\.toFixed\(2\) \+ ' · visceral \/ OSA risk'\] : \['', 'optional/.test(dpSrc),
+        'the one-line ternary with the unguarded division is back'
+      );
+      T.ok('CONTROL · a height it HAS still prints the ratio, and still marked ok', /return \['ok', '✓ WHtR ' \+ \(r\.v \/ h\)\.toFixed\(2\)/.test(dpSrc), 'the computing arm was lost');
+
+      /* ROW 7 · THE GROUND-TRUTH CHECK, and this one is callable. The profile input is
+         `inputmode="decimal"`, a keyboard hint and not a validator, and only a UNITS field is stored
+         as a number — `hrRest`, `hrMax` and `vo2` are stored as the RAW STRING. */
+      T.ok(
+        'the non-UNITS fields this check reads are still stored as the raw string',
+        /setManual\(k, UNITS\[k\] \? toMetric\(k, parseFloat\(el\.value\)\) : el\.value\)/.test(dpSrc),
+        'the store wire changed — re-read whether a string still reaches gt()'
+      );
+      T.ok('…and resting HR is still outside UNITS', /var UNITS = \{/.test(dpSrc) && !/UNITS = \{[^}]*hrRest/.test(dpSrc), 'hrRest joined UNITS');
+
+      DP._setStore(mem());
+      DP.setManual('age', 50);
+      DP.setManual('sex', 'M');
+      DP.setManual('hrRest', '7o'); // the typo an inputmode hint does not stop
+      var g1 = DP.derive(DP.get()).groundTruthChecks || [];
+      var hr1 = g1.filter(function (c) {
+        return c.field === 'hrRest';
+      })[0];
+      T.ok(
+        'a resting HR that is not a number still produces a ROW — nothing is silently discarded',
+        !!hr1,
+        JSON.stringify(
+          g1.map(function (c) {
+            return c.field;
+          })
+        )
+      );
+      T.eq('…and the row SAYS it could not be read, instead of reporting a divergence', hr1 && hr1.status, 'unreadable');
+      T.eq('…the entered value is null, never NaN and never 0', hr1 && String(hr1.entered), 'null');
+      T.eq('…and so is the percentage, which used to be NaN', hr1 && String(hr1.deltaPct), 'null');
+
+      /* CONTROL · a value this check CAN read is compared exactly as before. A guard that refused
+         every string would red here, because that is how the panel stores a good entry too. */
+      DP._setStore(mem());
+      DP.setManual('age', 50);
+      DP.setManual('sex', 'M');
+      DP.setManual('hrRest', '58');
+      var g2 = DP.derive(DP.get()).groundTruthChecks || [];
+      var hr2 = g2.filter(function (c) {
+        return c.field === 'hrRest';
+      })[0];
+      T.ok('CONTROL · a readable entry, stored as a string by the same wire, still compares', !!hr2 && hr2.entered === 58 && typeof hr2.deltaPct === 'number', JSON.stringify(hr2 || null));
+      T.ok('CONTROL · …and keeps the match/diverge vocabulary', !!hr2 && (hr2.status === 'match' || hr2.status === 'diverge'), hr2 && hr2.status);
+    });
+
+    group('∅ a stamp that is not a number is not a stamp', 'absence · clock · import-boundary · top30', function (T) {
+      var realm = env.realmGlobal || (typeof globalThis !== 'undefined' ? globalThis : null);
+
+      /* ROW 12 · `_oxyEcgDate` read `obj.recording.startEpochMs` out of a JSON.parse of a DROPPED
+         FILE, gated only by `/ecgdex/i` on `schema.node`. `== null` admitted a NaN, `new Date(NaN)`
+         gave the string "NaN-aN-aN", and a non-empty string is TRUTHY — so the `if (!date)` fallback
+         one line below the call site never fired and keyed the night store by it. */
+      var ED = realm && realm._oxyEcgDate;
+      if (typeof ED !== 'function') {
+        T.ok('oxydex-fusion._oxyEcgDate is reachable in this lane', false, 'not on the realm global');
+      } else {
+        T.eq('CONTROL · a real floating stamp still formats on getUTC*', ED(U(2026, 5, 10, 23, 30)), '2026-06-10');
+        T.eq('null is still null', String(ED(null)), 'null');
+        T.eq('a NaN is null, not the truthy string "NaN-aN-aN" that defeated the caller\'s fallback', String(ED(NaN)), 'null');
+        T.eq('an Infinity is null', String(ED(Infinity)), 'null');
+        /* A STRING here also reached `new Date(str)`, the locale parse Clock Contract §2.4 bans. */
+        T.eq('a numeric STRING is null — it never reaches new Date(str)', String(ED('1780000000000')), 'null');
+        T.eq('an ISO STRING is null for the same reason', String(ED('2026-06-10T23:30:00')), 'null');
+        T.eq('an object is null', String(ED({})), 'null');
+      }
+
+      /* ROW 11 · the same import boundary one node over. `_findEnvelopes` tests `schema.name` and
+         two shapes, so a foreign `ganglior.crossnight` file carries whatever `t0Ms` it likes, and
+         `_sortKey` handed it to a comparator doing `a - b`. */
+      var L = env.IntegratorLong;
+      if (!(L && typeof L.ingest === 'function')) {
+        T.ok('IntegratorLong.ingest is reachable in this lane', false, 'not loaded');
+      } else {
+        L.clear();
+        L.ingest(
+          {
+            schema: { name: 'ganglior.crossnight', node: 'MotionDex' },
+            metrics: { act: { label: 'Activity', unit: 'au', goodDirection: 'down' } },
+            series: [
+              { t0Ms: U(2026, 4, 4), values: { act: 1 } },
+              { t0Ms: '2026-05-05', date: '2026-05-05', values: { act: 2 } }, // a STRING stamp
+              { t0Ms: NaN, date: '2026-05-06', values: { act: 3 } },
+              { t0Ms: Infinity, date: '2026-05-07', values: { act: 4 } }
+            ]
+          },
+          'foreign.json'
+        );
+        var ser = L.seriesFor('MotionDex', 'act');
+        T.eq('every row with a usable DATE is still placed — a bad stamp is not a lost night', ser.length, 4);
+        var bad = ser.filter(function (r) {
+          return r.t0Ms != null && typeof r.t0Ms !== 'number';
+        });
+        T.eq('no stored row carries a non-numeric sort key', bad.length, 0, JSON.stringify(bad));
+        var nonFinite = ser.filter(function (r) {
+          return typeof r.t0Ms === 'number' && !isFinite(r.t0Ms);
+        });
+        T.eq('…and none carries a NaN or an Infinity either', nonFinite.length, 0, JSON.stringify(nonFinite));
+        T.ok(
+          'the three string/NaN/Infinity rows kept their own dates and sort after the dated one',
+          ser.length === 4 && ser[0].v === 1 && [2, 3, 4].indexOf(ser[1].v) >= 0,
+          JSON.stringify(
+            ser.map(function (r) {
+              return [r.v, r.date, r.t0Ms];
+            })
+          )
+        );
+        /* A row with NO date and an unusable stamp cannot be placed on the axis at all, and the line
+           above this fix already decided that case for a wholly undated item: it is dropped. */
+        L.clear();
+        L.ingest(
+          {
+            schema: { name: 'ganglior.crossnight', node: 'MotionDex' },
+            metrics: { act: { label: 'Activity', unit: 'au', goodDirection: 'down' } },
+            series: [{ t0Ms: 'not-a-stamp', values: { act: 9 } }]
+          },
+          'foreign2.json'
+        );
+        T.eq('a row with an unusable stamp and no date is dropped, not anchored at 1970', L.seriesFor('MotionDex', 'act').length, 0);
+        L.clear();
+      }
+
+      /* ROW 1 · the adjacent one-liner, and the same coercion: `+''` is 0 and `isFinite(0)` is
+         true, so a blank stamp cell was STORED at second 0. */
+      var KS = dexAnalysisStats(env);
+      if (!(KS.S && typeof KS.S.parseDerivedHr === 'function')) {
+        T.ok('AnalysisStats.parseDerivedHr is reachable in this lane', false, KS.reason || 'not loaded');
+      } else {
+        var p = KS.S.parseDerivedHr('ms;hr\n1780000000000;60\n;65\n   ;70\n1780000001000;62\n');
+        T.eq('a blank and a whitespace stamp cell are skipped, not stored', p.n, 2);
+        T.ok('and nothing was anchored at second 0', !p.hr.has(0), JSON.stringify(Array.from(p.hr.keys())));
+        T.ok('CONTROL · both real rows survived with their own HR', p.hr.get(1780000000000) === 60 && p.hr.get(1780000001000) === 62, JSON.stringify(Array.from(p.hr.entries())));
+        /* CONTROL · a stamp of 0 IS a legal epoch second when it was written, so the guard tests
+           the CELL for emptiness and not the parsed number for truthiness. */
+        var p0 = KS.S.parseDerivedHr('ms;hr\n0;60\n');
+        T.eq('CONTROL · an explicit 0 stamp is still a stamp', p0.n, 1);
+      }
+
+      /* ROW 28 is NOT in this PR, and the reason is worth the line: the caption that reads
+         "entered age" over `oxydex-profile.js`'s own default of 49 is a one-WORD fix, but that file
+         is inside the `oxy` detector closure of `analysis/treatment-response-yield-pin.json`, whose
+         note states the consequence is deliberate — a comment-only edit there reds the pinned yield
+         and owes a paper-scale re-cut. A caption word does not buy a re-measured cohort count in a
+         PR about absence, so it waits for a run that re-cuts that yield for its own reasons. */
+    });
+
     group('Dex-Profile engine — unified contracts', 'dex-profile', function (T) {
       var DP = env.DexProfile;
       T.ok('DexProfile present', !!DP);
