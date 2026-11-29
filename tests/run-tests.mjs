@@ -966,6 +966,12 @@ function readSources() {
     'treatment-response-analysis.js',
     'odi-bias-analysis.js',
     'hrv-confound-analysis.js',
+    /* The shared four-corner panel the three fused night pages load (#6162, unit `fusedui`). Added
+       here on 2026-11-29 because the file arrived outside both lanes: its own group loads it with
+       `require`, which registers nothing in `env.sources`, so the `no NEW unscannable source layer`
+       ratchet counted a 371-line runtime layer invisible and RED on origin/main. A `require` inside
+       one group is not source visibility — this list is. */
+    'fused-night-ui.js',
     /* THE ONLY PYTHON IN THIS LIST, and it is here because one rule has three implementations in two
        languages. `allan.py classify`, `clock.js CK_ALLAN_NOISE` and `ppgdex-dsp.js ALLAN_NOISE` all
        name a power-law noise type from an ADEV slope, and NOTHING compared them — the same shape as
