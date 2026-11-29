@@ -41,6 +41,24 @@ def _fake_run(monkeypatch, results):
     return calls
 
 
+def _fake_run_with_budgets(monkeypatch, results):
+    """`_fake_run`, and it keeps the TIMEOUT of each call beside the argv.
+
+    The timeouts are the only evidence that `push_night` caps its verify pass and that `test_target`
+    hands ssh the caller's budget. A fake that drops them leaves both numbers unobservable, which the
+    diff-scoped mutation gate reported as survivors on 2026-11-29: the two signature defaults and the
+    ssh budget could each take any value with the suite still green."""
+    it = iter(results)
+    calls = []
+
+    async def fake(argv, timeout):
+        calls.append({"argv": argv, "timeout": timeout})
+        return next(it)
+
+    monkeypatch.setattr(stg, "_run", fake)
+    return calls
+
+
 # ── validate: every refusal ─────────────────────────────────────────────────────────────────────────
 @pytest.mark.parametrize(
     "t,frag",
@@ -221,7 +239,7 @@ def test_test_target_reports_a_missing_rsync(monkeypatch):
 def test_test_target_ok_when_the_remote_share_is_a_directory(monkeypatch):
     calls = _fake_run(monkeypatch, [(0, "rsync 3.2.7"), (0, "")])
     r = _run(stg.test_target(stg.validate(RSYNC)))
-    assert r["ok"] is True and "reachable and writable" in r["detail"]
+    assert r["ok"] is True and "is a directory there" in r["detail"]
     assert any("BatchMode=yes" in " ".join(a) for a in calls)  # never prompt on an unattended box
 
 
@@ -307,3 +325,111 @@ def test_test_target_for_a_REFUSED_mount_reports_the_reason_and_not_the_criterio
     assert r["ok"] is False
     assert "not under an allowed mount root" in r["detail"]
     assert "no write was attempted" not in r["detail"]
+
+
+def test_test_target_over_SSH_claims_no_more_than_test_d_measured(monkeypatch):
+    """The rsync arm carried the same word as the mount arm, one branch down, and the row that named the
+    mount arm did not reach it. `ssh … test -d <share>` proves a directory is there and that ssh could
+    ask. It measures nothing about the ssh user's write permission, and a full filesystem answers the
+    same. Found while I fixed the arm above, so it ships here rather than as a row."""
+    _fake_run(monkeypatch, [(0, "rsync 3.2.7"), (0, "")])
+    r = _run(stg.test_target(stg.validate(RSYNC)))
+    assert r["ok"] is True
+    assert r["detail"] == "tepna@nas:/vol/tepna is reachable and is a directory there — no write was attempted"
+    assert "writable" not in r["detail"], "nothing in this path wrote anything"
+
+
+# ── the budgets and the argv shapes, which no test observed until the gate said so (2026-11-29) ──────
+def test_push_night_copies_for_real_first_and_rechecks_with_a_CAPPED_dry_run(monkeypatch):
+    """Two passes, and each one's budget is a decision.
+
+    The first pass is the real copy — `rsync_argv` with no `dry_run`, which
+    `test_a_real_offload_is_not_a_dry_run` guards from the other side. The second pass MUST be the dry
+    run, because that is the whole verification: a second real copy would transfer nothing and report
+    nothing pending, so `verified` would mean "we ran rsync twice". Its budget is `min(timeout, 300.0)`,
+    so one slow recheck cannot spend the night's whole 1800 s, and a caller under the cap keeps its own
+    smaller number."""
+    calls = _fake_run_with_budgets(
+        monkeypatch, [(0, "sent 10 bytes"), (0, "sending incremental file list\nsent 12 bytes\ntotal size is 0")]
+    )
+    r = _run(stg.push_night("/srv/x", stg.validate(RSYNC)))
+    assert r["verified"] is True
+    assert "--dry-run" not in calls[0]["argv"], "the first pass is the copy"
+    assert "--dry-run" in calls[1]["argv"] and "--itemize-changes" in calls[1]["argv"]
+    assert calls[0]["timeout"] == 1800.0, "the default budget for one night"
+    assert calls[1]["timeout"] == 300.0, "the recheck is capped"
+
+    under = _fake_run_with_budgets(monkeypatch, [(0, "sent 10 bytes"), (0, "sent 12 bytes\ntotal size is 0")])
+    _run(stg.push_night("/srv/x", stg.validate(RSYNC), timeout=60.0))
+    assert [c["timeout"] for c in under] == [60.0, 60.0], "`min`, so a caller under the cap keeps its own"
+
+
+def test_push_night_refusal_names_the_protocol_it_was_handed(monkeypatch):
+    """The operator reads this string to learn WHICH protocol the box cannot transfer. `nfs` and `sftp`
+    need different next steps, and a refusal that names neither sends them to the logs."""
+    r = _run(stg.push_night("/srv/x", {"protocol": "sftp"}))
+    assert r["ok"] is False and r["verified"] is False
+    assert r["detail"].startswith("sftp transfer is not implemented on the box yet")
+
+
+def test_push_night_keeps_the_LAST_800_characters_of_a_failed_rsync(monkeypatch):
+    """rsync's own tail carries the error; its head carries the file list. The slice is from the END for
+    that reason, and the bound is a bound — an unbounded detail goes into `status.json` and the log."""
+    _fake_run(monkeypatch, [(23, "HEAD" + "B" * 1000)])
+    r = _run(stg.push_night("/srv/x", stg.validate(RSYNC)))
+    assert len(r["detail"]) == 800
+    assert set(r["detail"]) == {"B"}, "the END of the output, so the head is what gets dropped"
+
+
+def test_push_night_falls_back_to_the_exit_code_when_rsync_said_nothing(monkeypatch):
+    """A killed rsync writes no message. The exit code is then the only diagnosis there is."""
+    _fake_run(monkeypatch, [(137, "   ")])
+    r = _run(stg.push_night("/srv/x", stg.validate(RSYNC)))
+    assert r["detail"] == "rsync exit 137"
+
+
+def test_test_target_hands_ssh_the_callers_budget_and_ADDS_the_identity_to_its_options(monkeypatch):
+    """`ssh += ["-i", …]` and not `ssh = ["-i", …]`.
+
+    An identity file is one more option, never the option list: `BatchMode=yes` is what keeps an
+    unattended box from hanging on a password prompt, and losing it is silent until the daemon stops at
+    03:00 on a prompt nobody can answer. The probe is `test -d`, and it gets the caller's whole budget,
+    while the `rsync --version` check before it gets a fixed 5 s, because a local binary either answers
+    at once or is absent."""
+    calls = _fake_run_with_budgets(monkeypatch, [(0, "rsync 3.2.7"), (0, "")])
+    t = dict(stg.validate(RSYNC))
+    t["identity"] = ID_NAS
+    _run(stg.test_target(t))
+    assert calls[0]["argv"] == ["rsync", "--version"] and calls[0]["timeout"] == 5
+    probe = calls[1]["argv"]
+    assert probe[0] == "ssh"
+    assert "BatchMode=yes" in probe and "ConnectTimeout=10" in probe
+    assert probe[-5:] == ["--", "tepna@nas", "test", "-d", "/vol/tepna"]
+    assert calls[1]["timeout"] == 25.0, "the signature default, which is the operator waiting on a button"
+
+
+def test_test_target_derives_the_KIND_from_the_protocol_when_the_target_declares_none(monkeypatch, tmp_path):
+    """`PROTOCOLS[protocol][0]` is the kind. Index 1 is the human label, so an index that slips reads
+    "UNIX (NFS) Share" as a kind, matches no branch, and sends every mount target down the transfer
+    path — where an nfs target answers "not implemented" for a share that is mounted and working."""
+    mp = tmp_path / "archive"
+    mp.mkdir()
+    monkeypatch.setattr(stg, "MOUNT_ROOTS", tuple(stg.MOUNT_ROOTS) + (str(tmp_path),))
+    monkeypatch.setattr(stg.os.path, "ismount", lambda p: True)
+    r = _run(stg.test_target({"protocol": "nfs", "mountpoint": str(mp)}))
+    assert r["ok"] is True and "no write was attempted" in r["detail"], "the MOUNT branch, with no kind given"
+    assert stg.PROTOCOLS["nfs"][0] == "mount" and stg.PROTOCOLS["rsync"][0] == "transfer"
+
+
+def test_test_target_keeps_the_LAST_400_characters_of_an_ssh_error(monkeypatch):
+    """Same bound as the push path, and a tighter one: this string goes to a button in the monitor."""
+    _fake_run(monkeypatch, [(0, "rsync 3.2.7"), (255, "HEAD" + "C" * 600)])
+    r = _run(stg.test_target(stg.validate(RSYNC)))
+    assert r["ok"] is False and len(r["detail"]) == 400
+    assert set(r["detail"]) == {"C"}
+
+
+def test_test_target_falls_back_to_the_exit_code_when_ssh_said_nothing(monkeypatch):
+    _fake_run(monkeypatch, [(0, "rsync 3.2.7"), (124, "")])
+    r = _run(stg.test_target(stg.validate(RSYNC)))
+    assert r["detail"] == "ssh exit 124"

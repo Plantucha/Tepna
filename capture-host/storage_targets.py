@@ -647,8 +647,12 @@ async def test_target(target: dict, timeout: float = 25.0) -> dict:
             "detail": f"{target['protocol']} is not implemented as a transfer target "
             f"yet — configure it as a mount instead",
         }
-    argv = rsync_argv(os.devnull + "/", target, dry_run=True)
-    argv[argv.index("--") + 1] = "/dev/null/"  # nothing to send; we only want the connection
+    # DEAD SINCE 12e6a4458, and removed on 2026-11-29 while the two strings below it were corrected.
+    # Two lines here built an rsync command line over `/dev/null/` and then rewrote its source operand.
+    # Nothing read the list again: the probe below runs `rsync --version` and then a plain ssh `test -d`,
+    # so that command line was computed, patched and dropped. The diff-scoped mutation gate is what
+    # surfaced it — every mutation of a line no caller reads survives by construction, and an
+    # equivalence entry over such a line would hide it for good.
     rc, out = await _run(["rsync", "--version"], 5)
     if rc != 0:
         return {"ok": False, "detail": "rsync is not installed on this box (apt install rsync)"}
@@ -668,7 +672,14 @@ async def test_target(target: dict, timeout: float = 25.0) -> dict:
     who = f"{target['user']}@{target['host']}" if target.get("user") else target["host"]
     rc, out = await _run(ssh + ["--", who, "test", "-d", target["share"]], timeout)
     if rc == 0:
-        return {"ok": True, "detail": f"{who}:{target['share']} reachable and writable"}
+        # THE SAME OVERSTATEMENT AS THE MOUNT ARM, one branch down, and the row that named the mount arm
+        # (`2026-11-28-test-target-claims-writable-without-a-write-probe`) did not reach it. The command
+        # that just succeeded is `test -d`: it proves a directory is there and that ssh could ask. The
+        # ssh user's write permission on it stays unmeasured, and a full filesystem answers the same.
+        return {
+            "ok": True,
+            "detail": f"{who}:{target['share']} is reachable and is a directory there — no write was attempted",
+        }
     if rc == 1:
         return {"ok": False, "detail": f"connected, but {target['share']} is not a directory there"}
     return {"ok": False, "detail": out.strip()[-400:] or f"ssh exit {rc}"}
