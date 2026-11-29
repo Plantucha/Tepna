@@ -3695,6 +3695,182 @@
       T.ok('control · a measured night reports numbers (mean SpO2 96, mean HR 60)', real.meanSpo2 === 96 && real.meanHr === 60, JSON.stringify({ meanSpo2: real.meanSpo2, meanHr: real.meanHr }));
       T.ok('control · min/max SpO2 and HR are numbers on the measured night', real.minSpo2 === 96 && real.maxSpo2 === 96 && real.minHr === 60 && real.maxHr === 60);
     });
+    /* MUTATION KILLS — the seven survivors the 2026-11-29 sweep filed as EQUIVALENT-ON-PROBE and
+       that a constructed input SEPARATES (#10098 split "13 equivalent"; re-judged here). Five of the
+       thirteen are genuinely equivalent and carry a proof in `tools/mutate-equivalence.json`; these
+       seven are not, and each assertion below was shown to RED under a hand plant of its mutant.
+       Every kill is paired with a CONTROL one step off the boundary, so a red names the boundary
+       rather than the function. */
+    group('OxyDex mutation kills — the seven mis-filed "equivalent" survivors of the 2026-11-29 sweep', 'oxydex-dsp · mutation-kill · boundaries', function (T) {
+      var _oe = env.OxyDex || env.OxyDSP || env.OXYDSP;
+      var OE = (_oe && _oe._bare) || _oe;
+      if (!OE || typeof OE.computeSympSurge !== 'function') {
+        T.ok('OxyDex._bare is co-loaded (this group cannot run and must not read as a pass)', false, 'not loaded');
+        return;
+      }
+      var oeT0 = Date.UTC(2026, 0, 1, 22, 0, 0);
+      var oeRows = function (n, f) {
+        var out = [];
+        for (var i = 0; i < n; i++) {
+          var r = { tMs: oeT0 + i * 1000, t: new Date(oeT0 + i * 1000), spo2: 97, hr: 60, motion: 0 };
+          var p = (f && f(i)) || {};
+          for (var k in p) r[k] = p[k];
+          out.push(r);
+        }
+        return out;
+      };
+
+      /* ── L2888 · `ssi < 0.5` (cmp < → <=) in computeSympSurge ────────────────────────────────────
+         `ssi` is `+(…).toFixed(3)`, so 0.500 is an exactly representable value the index really
+         reaches. `<=` moves the Low/Moderate line onto it. One measured term (AAI alone) makes the
+         basis 0.2 and the index equal to the term, so the boundary is reached exactly. */
+      var ss = OE.computeSympSurge(null, null, { autoArousalIdx: 2.5 }, null, 8);
+      T.eq('L2888 · ssi EXACTLY 0.500 is Moderate — the Low band is ssi < 0.5, open at the top', ss && ss.ssiLabel, 'Moderate');
+      T.eq('L2888 · …and the index itself is the exact boundary value', ss && ss.ssi, 0.5);
+      var ssC = OE.computeSympSurge(null, null, { autoArousalIdx: 2.495 }, null, 8);
+      T.eq('L2888 · CONTROL one thousandth below the boundary IS Low, so the pair pins 0.500 itself', ssC && ssC.ssiLabel, 'Low');
+
+      /* ── L3366 · `recoveryIndex > 1.5` (cmp > → >=) in computeSmartSummary ───────────────────────
+         The severity colour of the Recovery Index. `>=` promotes a night sitting exactly on 1.5 from
+         amber to green — a recovery the night did not measure as good. */
+      var riSev = function (v) {
+        var sm = OE.computeSmartSummary({ recIdx: { recoveryIndex: v } });
+        var hit = ((sm && sm.ranked) || []).filter(function (m) {
+          return m.key === 'recIdx';
+        })[0];
+        return hit && hit.sev;
+      };
+      T.eq('L3366 · a Recovery Index EXACTLY 1.5 is amber — green is recoveryIndex > 1.5', riSev(1.5), 'w');
+      T.eq('L3366 · CONTROL one hundredth above the boundary IS green, so the pair pins 1.5 itself', riSev(1.51), 'g');
+
+      /* ── L4760 · `spread <= 6` (cmp <= → <) in detectPeriodicity ─────────────────────────────────
+         The PLM candidate band. Intervals are whole minutes, so a spread of exactly 6 is an ordinary
+         value and not a float accident; `<` drops the pattern entirely and the function returns null,
+         so a periodic-limb-movement candidate reads as no periodicity at all. */
+      var plm = OE.detectPeriodicity([{ time: '20:00:00' }, { time: '20:27:00' }, { time: '20:57:00' }, { time: '21:30:00' }, { time: '22:00:00' }]);
+      T.eq('L4760 · an interval spread of EXACTLY 6 min is still a PLM candidate', plm && plm.pattern, 'PLM_CANDIDATE');
+      T.eq('L4760 · …and the spread the detector measured is the boundary value', plm && plm.spread, 6);
+      var plmC = OE.detectPeriodicity([{ time: '20:00:00' }, { time: '20:27:00' }, { time: '20:57:00' }, { time: '21:31:00' }, { time: '22:01:00' }]);
+      T.eq('L4760 · CONTROL a spread of 7 min is outside every band — null, which is what the mutant reports for 6', plmC, null);
+
+      /* ── L5757 · `for (var j = 1; j < k; j++)` (cmp < → <=) in computeGatedNadir ─────────────────
+         §∅. `k` is where the opening-ramp walk STOPPED, and it stops at a HOLE as readily as at a
+         plateau — the guard above only asks that `k` be inside the window. Reading `rows[k]` therefore
+         reads an absent sample, and `null < openMin` is TRUE (null coerces to 0), so `openMin` becomes
+         null, `rows[0].spo2 <= null + 1` is false, and the settling ramp is NOT gated out. The night
+         then publishes the sensor's own warm-up as its nadir. */
+      var ramp = oeRows(300, function (i) {
+        return i === 0 ? { spo2: 85 } : i < 10 ? { spo2: 86 + (i % 3) } : i === 10 ? { spo2: null } : { spo2: 97 };
+      });
+      var gn = OE.computeGatedNadir(ramp, [], 85);
+      T.eq('L5757 · a ramp that STOPS AT A HOLE is still gated out — ten opening samples excluded', gn && gn.excluded, 10);
+      T.eq('L5757 · …so the published nadir is the measured plateau, not the sensor warm-up', gn && gn.min, 97);
+      /* CONTROL: the same night with the hole replaced by a MEASURED plateau sample. The walk stops
+         at the same index for the other reason, and the two operators agree there — so the red above
+         is the absent sample and not the loop bound in general. */
+      var rampC = oeRows(300, function (i) {
+        return i === 0 ? { spo2: 85 } : i < 10 ? { spo2: 86 + (i % 3) } : { spo2: 97 };
+      });
+      var gnC = OE.computeGatedNadir(rampC, [], 85);
+      T.eq('L5757 · CONTROL the same ramp stopping at a MEASURED plateau is gated identically', gnC && gnC.excluded, 10);
+
+      /* ── L7010 · `rows[i].hr >= sp.peak - 2` (cmp >= → >) in computeSpikeUndershoot ──────────────
+         The search that re-finds a spike's peak row. HR is a whole bpm, so `peak - 2` is a value the
+         series really takes; `>` walks past the true peak row and latches a later, higher one, which
+         moves the undershoot from Weak to a Strong vagal rebound the night never had. */
+      var usRows = oeRows(400, function (i) {
+        return { hr: i === 50 ? 98 : i === 100 ? 100 : i < 150 ? 60 : 55 };
+      });
+      var us = OE.computeSpikeUndershoot(usRows, [{ baseline: 60, peak: 100, mfm: 1321 }]);
+      T.eq('L7010 · an HR EXACTLY at peak − 2 IS the peak row — the undershoot measured from it is 1.8 bpm', us && us.spikeUndershootMean, 1.8);
+      T.eq('L7010 · …and it reads as Weak, not as a vagal rebound', us && us.spikeUndershootLabel, 'Weak (<2 bpm)');
+      var usC = OE.computeSpikeUndershoot(
+        oeRows(400, function (i) {
+          return { hr: i === 50 ? 97 : i === 100 ? 100 : i < 150 ? 60 : 55 };
+        }),
+        [{ baseline: 60, peak: 100, mfm: 1321 }]
+      );
+      T.eq('L7010 · CONTROL one bpm BELOW peak − 2 is NOT the peak row, so the pair pins the boundary', usC && usC.spikeUndershootMean, 5);
+
+      /* ── L8834 · `pred3p < 6.19` (cmp < → <=) in computePRED3p ───────────────────────────────────
+         The SHHS quintile cut the line above it documents as "Q3 6.19–10.84%", so 6.19 belongs to Q3
+         and `<=` hands it to Q2. `pred3p` is `+(…).toFixed(2)`, so it lands on the published cut
+         exactly: 619 gated desaturation seconds over 10,000 samples. The dips are RAMPED at 1 %/s —
+         a step dip is rejected by the SELFGATE fall-rate test and detects as nothing at all. */
+      var predNight = function (lastHold) {
+        var dip = function (H) {
+          var q = [97, 96, 95, 94, 93, 92];
+          for (var i = 0; i < H; i++) q.push(92);
+          q.push(93, 94, 95, 96, 97);
+          return q;
+        };
+        var N = 10000,
+          gap = 280,
+          sp = new Array(N),
+          at = 400,
+          Hs = [],
+          i;
+        for (i = 0; i < N; i++) sp[i] = 97;
+        for (i = 0; i < 30; i++) Hs.push(15);
+        Hs.push(lastHold);
+        for (var e = 0; e < Hs.length; e++) {
+          var q = dip(Hs[e]);
+          for (i = 0; i < q.length; i++) sp[at + i] = q[i];
+          at += q.length + gap;
+        }
+        return sp.map(function (v, j) {
+          return { tMs: oeT0 + j * 1000, t: new Date(oeT0 + j * 1000), spo2: v, hr: 60, motion: 0 };
+        });
+      };
+      var pr = OE.computePRED3p(predNight(14), [], null);
+      T.eq('L8834 · pRED3% EXACTLY on the 6.19 cut is Q3 — the quintile the comment above the line names', pr && pr.pred3pQ, 'Q3');
+      T.eq('L8834 · …and the value really is the published cut, not a neighbour of it', pr && pr.pred3p, 6.19);
+      var prC = OE.computePRED3p(predNight(13), [], null);
+      T.eq('L8834 · CONTROL one desaturated second below the cut IS Q2, so the pair pins 6.19 itself', prC && prC.pred3pQ, 'Q2');
+      T.eq('L8834 · …at 6.18, one hundredth under the cut', prC && prC.pred3p, 6.18);
+
+      /* ── L9291 · `corrected !== v.vo2est` (eq !== → ===) in parseJSONL ───────────────────────────
+         The whole purpose of the block is to re-derive vo2est for an export stored before rmssdAdj
+         was applied. `===` inverts it: the stale value is the one case left UNCORRECTED, so the
+         re-derivation runs only where it changes nothing. */
+      var vo2 = function (stored) {
+        var line = JSON.stringify({
+          date: '2026-01-01',
+          stats: { meanSpo2: 96 },
+          newMetrics: { vo2est: { hrRest: 60, hrMax: 180, rmssdAdj: 1.0, dfaAdj: 0, vo2est: stored } }
+        });
+        var r = OE.parseJSONL(line);
+        return r && r[0] && r[0].vo2est && r[0].vo2est.vo2est;
+      };
+      T.eq('L9291 · a STALE stored vo2est is re-derived — 99.9 becomes 46.9', vo2(99.9), 46.9);
+      T.eq('L9291 · CONTROL a record already carrying the derived value keeps it, so the red above is the stale case', vo2(46.9), 46.9);
+
+      /* ── L514 · the RTC sidecar-empty guard (bool && → ||) in handleFiles ────────────────────────
+         Not reachable headless — `handleFiles` is the FileReader upload path, so this is a SOURCE pin
+         of the shape, as L63 and L813 above are. `typeof window !== 'undefined'` is true in every
+         realm that can load the file (line 63 dereferences `window` unconditionally), so under `||`
+         the condition is CONSTANT TRUE and every batch with no ring-clock log takes the
+         sidecar-empty arm. §∅: the arm writes "ring-clock sidecar present and empty" onto nights no
+         sidecar ever arrived for, and the comment inside it rests on this road being the only writer
+         of the key. The sweep filed this as equivalent on a reachability argument; reachability is
+         what makes it a REAL gap, because `A && B` is `B` while `A || B` is `true`. */
+      var oeSrc = ((env.sources || {})['oxydex-dsp.js'] || '')
+        .split('\n')
+        .filter(function (ln) {
+          var t = ln.trim();
+          return t.indexOf('//') !== 0 && t.indexOf('*') !== 0 && t.indexOf('/*') !== 0;
+        })
+        .join('\n');
+      if (!oeSrc.trim()) {
+        T.skip('oxydex-dsp.js source provided to the runner', 'sources not provided in this lane');
+      } else {
+        T.ok(
+          'L514 · the sidecar-empty arm is guarded by AND, never OR — a batch with no sidecar takes no arm',
+          /else if \(typeof window !== 'undefined' && window\._oxyRtcSidecarEmpty === true\) \{/.test(oeSrc),
+          'the && guard on the RTC sidecar-empty arm is gone from the source'
+        );
+      }
+    });
     /* MUTATION KILLS — the processNight boundary family. Four surviving mutants from the
        2026-10-18 mutation run, each pinned at the exact boundary its mutant moved. The fifth
        survivor (L6321, `v < 90` → `v <= 90` in the hd90 accumulator) is a genuine equivalent:

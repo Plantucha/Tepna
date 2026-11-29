@@ -6147,6 +6147,49 @@
    "fn": "parseCSV"
   },
   {
+   "line": 2259,
+   "op": "cmp < → <=",
+   "before": "for (var s = 0; s < scales.length; s++) {",
+   "after": "for (var s = 0; s <= scales.length; s++) {",
+   "class": "equivalent",
+   "why": "In computeDFA, on the scale loop. PROOF over the whole domain, independent of the input: at s = scales.length the literal array yields `wn === undefined`, so the inner loop test `start + wn <= n` is `NaN <= n`, which is false for every n — the segment loop never runs, `count` stays 0, and the push at line 2286 is guarded by `if (count > 0)`. The extra iteration therefore adds no log point to logN/logF and the slope is fitted over the same five scales. `scales` is a literal in the function, so no caller can change the length or the undefined read.",
+   "probe": "read lines 2256-2290: the literal `scales`, the `start + wn <= n` test and the `count > 0` guard. No input is needed — the argument is over the whole domain. Planted and run against the FULL suite 2026-11-29: it survives — pristine 20 failing / 24385 passing, planted 21 / 24384. The single assertion that moves is the treatment-response pinned-yield digest of oxydex-dsp.js, which a plant of a bare comment moves identically, so it reads the source text and not the computation and is excluded.",
+   "brief": "MUTATION-EQUIVALENCE-2026-08-04 §5 · sweep #10098, re-judged #10099 item 5",
+   "fn": "computeDFA"
+  },
+  {
+   "line": 2590,
+   "op": "cmp < → <=",
+   "before": "for (i = 0; i < n; i++) {",
+   "after": "for (i = 0; i <= n; i++) {",
+   "class": "equivalent",
+   "why": "In _bandPower, on the loop that fills the Bluestein chirp kernel br/bi. PROOF: the extra iteration at i = n writes br[n]/bi[n] and, under the `if (i > 0)` arm, br[L-n]/bi[L-n] — two taps at circular lags +n and -n. These DO change the transformed kernel (the FFT is global, so the time-domain zeros of ar do NOT contain them, which is the argument the sweep report gave and it is wrong). They cannot change the ANSWER, because the circular convolution is read only at indices kLo..kHi and a tap at lag ±n moves a contribution from source index j into read index j±n: with ar supported on 0..n-1, those contributions land in n..2n-1 and L-n..L-1. The caller bounds the read window at line 2689, `kHi = Math.min(Math.floor(n / 2) - 1, …)`, so kHi <= n/2 - 1 < n and no read index receives one. When L === 2n the second write lands on br[n] again with the same value, so it adds nothing further.",
+   "probe": "read lines 2564-2620 (buffer length L >= 2n, the fill loops, the pointwise product and the kLo..kHi read) and line 2689, the only call site, which caps kHi at Math.floor(n/2) - 1. Planted and run against the FULL suite 2026-11-29: it survives — pristine 20 failing / 24385 passing, planted 21 / 24384. The single assertion that moves is the treatment-response pinned-yield digest of oxydex-dsp.js, which a plant of a bare comment moves identically, so it reads the source text and not the computation and is excluded.",
+   "brief": "MUTATION-EQUIVALENCE-2026-08-04 §5 · sweep #10098, re-judged #10099 item 5"
+  },
+  {
+   "line": 4659,
+   "op": "cmp > → >=",
+   "before": "for (var j = i; j < Math.min(i + 12, n); j++) if (_has(rows[j].hr) && rows[j].hr > localMax12) local",
+   "after": "for (var j = i; j < Math.min(i + 12, n); j++) if (_has(rows[j].hr) && rows[j].hr >= localMax12) loca",
+   "class": "equivalent",
+   "why": "In detectSpikes, on the running 12-sample forward maximum of HR. PROOF: the mutant also assigns when the candidate EQUALS the running maximum, and writing a value the variable already holds changes nothing. `_has` guards the candidate, so a null or non-finite sample enters neither branch; HR is a positive bpm, so the one value pair that `>=` could distinguish from `>` under an identity read (0 against -0) does not occur in the domain.",
+   "probe": "read line 4659 with its `_has` guard; an idempotent assignment needs no input. Same shape and same argument as the computeDataGaps and computeHRFlatlines entries above. Planted and run against the FULL suite 2026-11-29: it survives — pristine 20 failing / 24385 passing, planted 21 / 24384. The single assertion that moves is the treatment-response pinned-yield digest of oxydex-dsp.js, which a plant of a bare comment moves identically, so it reads the source text and not the computation and is excluded.",
+   "brief": "MUTATION-EQUIVALENCE-2026-08-04 §5 · sweep #10098, re-judged #10099 item 5",
+   "fn": "detectSpikes"
+  },
+  {
+   "line": 4940,
+   "op": "cmp < → <=",
+   "before": "for (var e = 0; e < cycles.length; e++) {",
+   "after": "for (var e = 0; e <= cycles.length; e++) {",
+   "class": "equivalent",
+   "why": "In detectSpO2Periodicity, on the cycle loop that accumulates and closes periodic-breathing runs. PROOF: at e = cycles.length the read `cycles[e]` is undefined, so `undefined >= cfg.PB_CYCLE_MIN_SEC` is false and the `&&` short-circuits before spanHasGap is called; control reaches `closeRun(e - 1)` = `closeRun(cycles.length - 1)`, which is exactly the call the function already makes at line 4946. closeRun ends by setting `runStart = -1` and `curLens = []` unconditionally, and its body is guarded by `runStart >= 0 && curLens.length >= cfg.PB_MIN_CYCLES`, so the second call is a no-op. The episodes array is identical for every input.",
+   "probe": "read lines 4905-4946: the closeRun guard, its unconditional reset, the loop and the trailing close. The duplicate close is a no-op by the guard, so no input is needed. Planted and run against the FULL suite 2026-11-29: it survives — pristine 20 failing / 24385 passing, planted 21 / 24384. The single assertion that moves is the treatment-response pinned-yield digest of oxydex-dsp.js, which a plant of a bare comment moves identically, so it reads the source text and not the computation and is excluded.",
+   "brief": "MUTATION-EQUIVALENCE-2026-08-04 §5 · sweep #10098, re-judged #10099 item 5",
+   "fn": "detectSpO2Periodicity"
+  },
+  {
    "line": 6003,
    "op": "cmp > → >=",
    "before": "if (dt > maxGap) maxGap = dt;",
@@ -6211,6 +6254,17 @@
    "why": "In computeHRCV. `!mean` already rejects 0 and NaN, so the `<= 0` arm only ever fires on a strictly negative mean, which `< 0` catches identically. The `<=` is redundant with the truthiness test beside it. Every probe input produced byte-identical output, including a mean of exactly 0 reached by two routes and a negative mean.",
    "probe": "computeHRCV · coefficient of variation (14 mutants): 15 inputs, 10 distinct baseline answers; 10/10 same-function controls separated. tools/probe-equivalence.mjs --file oxydex-dsp.js",
    "fn": "computeHRCV"
+  },
+  {
+   "line": 6516,
+   "op": "cmp < → <=",
+   "before": "for (var i = 0; i < n - 1; i++) {",
+   "after": "for (var i = 0; i <= n - 1; i++) {",
+   "class": "equivalent",
+   "why": "In computeSpO2Autocorr, on the lag-1 pair loop. PROOF: `n = rows.length` at line 6487 and `s = rows.map(...)` at line 6496, so `s.length === n` for every input and the array cannot be longer than the bound. The extra iteration at i = n - 1 therefore reads `s[n]`, which is undefined, and the loop body opens with `if (!_ok(s[i]) || !_ok(s[i + 1])) continue;` — `_ok(undefined)` is false, so the pair is dropped before it reaches num, den or pairs.",
+   "probe": "read lines 6486-6521: n is rows.length and s is derived from the same rows, so s[n] is always undefined and the _ok guard drops it. The argument is over the whole domain. Planted and run against the FULL suite 2026-11-29: it survives — pristine 20 failing / 24385 passing, planted 21 / 24384. The single assertion that moves is the treatment-response pinned-yield digest of oxydex-dsp.js, which a plant of a bare comment moves identically, so it reads the source text and not the computation and is excluded.",
+   "brief": "MUTATION-EQUIVALENCE-2026-08-04 §5 · sweep #10098, re-judged #10099 item 5",
+   "fn": "computeSpO2Autocorr"
   }
  ],
  "oxydex-fusion.js": [
