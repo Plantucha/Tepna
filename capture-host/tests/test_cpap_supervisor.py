@@ -287,3 +287,15 @@ def test_custom_mask_threshold_respected():
 def test_module_default_constants_present():
     assert S.DEFAULT_STOP_DEBOUNCE_S == 40.0
     assert S.MASK_THERAPY_MIN_CMH2O == 2.0
+
+
+def test_the_row_CARRIES_the_use_marker_and_the_baseline_it_was_measured_against():
+    """The companion to the blank-field test above: a blank cell proves nothing on its own, because a
+    cell read from the WRONG evidence key is blank too. These two columns are the whole start/stop
+    audit — the device's own therapy marker, and the value the next poll compares it against — so the
+    row has to show both, with the marker and the baseline each in its own place."""
+    sup = CPAPSessionSupervisor()
+    d = sup.observe(_obs(fg=TherapyState.THERAPY, use=100, mask=8.0))
+    cells = d.as_row().split(";")
+    assert cells[9] == "100", "last_therapy_use — the marker the device served"
+    assert cells[11] == "100", "baseline_use — what the next marker is compared against"

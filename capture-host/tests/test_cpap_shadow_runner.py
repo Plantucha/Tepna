@@ -723,3 +723,116 @@ def test_the_tail_columns_leave_every_POSITIONAL_READER_untouched():
     rows = cpap_live.journal_rows(text)
     assert [fg for _ms, fg in rows] == ["Therapy", "Therapy"]
     assert cpap_stream_watch.therapy_minutes(text) == 1.0
+
+
+# ── the poll's SEAM CONTRACT: every call gets what the link handed over ─────────────────────────
+
+
+def test_poll_cycle_hands_each_SEAM_exactly_WHAT_THE_LINK_GAVE_IT():
+    """🔴 THE FAKES IN THIS FILE IGNORED THEIR ARGUMENTS, so every seam call was unobserved. A poll
+    that passed `None` for the writer, the frame reader, the cipher or the pair key read as green —
+    and on the box it would be a connect that establishes nothing, or a `Get` sent unencrypted.
+    (`mutate-diff`: 22 survivors in `poll_cycle`, all of them an argument replaced or dropped.)
+
+    The key is the HEX DECODED, the client id is the one in the creds, and the cipher is built from
+    the session key `establish` returned — not from a constant and not from None."""
+    seen = {"items": []}
+
+    async def write(_f):
+        return None
+
+    async def recv():
+        return (0, b"")
+
+    async def disconnect():
+        seen["disconnected"] = True
+
+    async def connect():
+        return write, recv, disconnect
+
+    async def establish(pair_key, client_id, w, r):
+        assert pair_key == b"\x00\xff", "the pair key reaches the handshake HEX DECODED"
+        assert client_id == "c1"
+        assert w is write and r is recv, "the handshake runs over the link we just opened"
+        return b"session-key"
+
+    def cipher_factory(key):
+        assert key == b"session-key", "the cipher is built from the key the handshake returned"
+        return (lambda x: ("sealed", x)), (lambda x: ("unsealed", x))
+
+    async def get_items(w, r, seal, unseal, names):
+        assert w is write and r is recv
+        assert seal is not None and unseal is not None, "a Get sent with no cipher is a plaintext Get"
+        assert seal(b"p") == ("sealed", b"p") and unseal(b"p") == ("unsealed", b"p")
+        seen["items"].append(list(names))
+        return THERAPY_GR if list(names) == R.POLL_ITEMS else {"Leak": 1.5}
+
+    async def get_date_time(w, r, seal, unseal):
+        assert w is write and r is recv
+        assert seal(b"p") == ("sealed", b"p") and unseal(b"p") == ("unsealed", b"p")
+        return "2026-08-25T01:21:00Z"
+
+    decision, anchor, row = _run(
+        R.poll_cycle(
+            connect=connect,
+            creds=CREDS,
+            supervisor=CPAPSessionSupervisor(),
+            host_epoch=_epochs(),
+            establish=establish,
+            cipher_factory=cipher_factory,
+            get_items=get_items,
+            get_date_time=get_date_time,
+        )
+    )
+    assert seen["items"] == [R.POLL_ITEMS, R.LEAK_ITEMS]
+    assert seen.get("disconnected") is True
+    assert decision.evidence["leak"] == 1.5 and row[1] == "2026-08-25T01:21:00Z"
+    assert anchor is not None
+
+
+def test_the_observation_carries_the_USE_MARKER_AND_THE_PRESSURE_IT_READ():
+    """Both fields drive the machine — the marker is the device's own therapy verdict and the pressure
+    is the mask corroborator — and a poll that dropped either would classify on less than it read."""
+    get_items, _seen = _leak_seam({**THERAPY_GR, "MaskPressure": 7.4}, {"Leak": 0.0})
+    decision, _calls = _poll_with(get_items)
+    assert decision.evidence["mask_pressure"] == 7.4
+    assert decision.evidence["last_therapy_use"] == 1787619600, "2026-08-25T01:00:00Z, as the marker"
+    cells = _cells(decision)
+    assert cells["mask_pressure"] == "7.4" and cells["last_therapy_use"] == "1787619600"
+
+
+def test_an_UNREACHABLE_observation_still_says_WHEN_and_says_reachable_FALSE():
+    """`reachable` is the column that separates "no therapy" from "no observer", and every reader
+    takes it as text: a blank there is not `False`. The stamp is what places the failure in a night."""
+
+    async def get_items(*_a):
+        raise as11_pull.As11Error("no reply")
+
+    decision, _calls = _poll_with(get_items)
+    cells = _cells(decision)
+    assert cells["reachable"] == "False", "blank would read as a column nobody wrote"
+    assert cells["host_ms"] == "1000000", "the row must still say when we failed to look"
+
+
+def test_a_SHORT_connect_TUPLE_raises_the_UNPACK_error_and_not_one_from_the_finally():
+    """The companion to the malformed-contract test above, narrowed to ONE shape. A 1-tuple raises
+    ValueError at the unpack; `disconnect` is still the sentinel it was bound to BEFORE the try, so
+    the `finally` calls nothing. Bound to anything awaitable-looking, the finally would raise its own
+    TypeError on top and the caller would never see the real failure."""
+
+    async def bad_connect():
+        return ("only-one-of-three",)
+
+    with pytest.raises(ValueError, match="unpack"):
+        _run(
+            R.poll_cycle(
+                connect=bad_connect,
+                creds=CREDS,
+                supervisor=CPAPSessionSupervisor(),
+                host_epoch=_epochs(),
+                establish=None,
+                cipher_factory=None,
+                get_items=None,
+                get_date_time=None,
+            )
+        )
