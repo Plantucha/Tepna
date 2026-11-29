@@ -366,3 +366,48 @@ def test_an_EMPTY_report_is_None_rather_than_a_claim_that_nothing_is_owed():
     owed = dc.run("deploy", runner=_Ran(0, "RESTART-OWED — new code is on disk"))["restart_owed"]
     clean = dc.run("deploy", runner=_Ran(0, "up to date at abc123456789 — nothing to do"))["restart_owed"]
     assert (owed, clean, silent["restart_owed"]) == (True, False, None)
+
+
+def test_the_DEFAULT_bound_reaches_subprocess_not_just_an_explicit_one():
+    """`timeout_for` is asserted elsewhere, but it names the value the CALLER passes. `run`'s own
+    default is what a caller that passes nothing gets, and nothing observed it — a default that
+    drifted would leave the helper bounded by a number no test reads."""
+    r = _Ran(0, "ok")
+    dc.run("restart", runner=r)
+    assert r.kw.get("timeout") == 30.0, "the documented default must be the one subprocess receives"
+
+
+def test_a_LONG_report_is_cut_to_a_bounded_tail_at_both_exits():
+    """The helper's output goes into an HTTP reply. The bound is what keeps a runaway updater log out
+    of it, and the TAIL is the half that matters — the last lines say how the run ended. Nothing read
+    the length, so the slice could have been any size, or taken from the front."""
+    long = "".join(f"line {i}\n" for i in range(500))
+    ok = dc.run("deploy", runner=_Ran(0, long))
+    assert len(ok["detail"]) == 400, f"the success detail is bounded; got {len(ok['detail'])}"
+    assert ok["detail"] == long.strip()[-400:], "and it is the TAIL — the end of the run"
+    bad = dc.run("restart", runner=_Ran(1, long))
+    assert len(bad["error"]) == 400, f"and so is the failure report; got {len(bad['error'])}"
+    assert bad["error"] == long.strip()[-400:]
+
+
+def test_a_MISSING_GRANT_is_named_from_the_password_word_ALONE():
+    """`sudo -n` without the sudoers line says 'a password is required' and says nothing about sudo.
+    Reading both words would make the hint fire only on the box where it is least needed, and the
+    distinction this hint draws — a deploy gap, not a failing daemon — is the one an operator acts on."""
+    got = dc.run("restart", runner=_Ran(1, "sorry, a password is required to run sudo"))
+    assert "NOPASSWD grant" in got["error"], f"the hint must fire on the password word; got {got}"
+    assert "DEPLOY gap" in got["error"]
+
+
+def test_a_MISSING_GRANT_is_also_named_from_the_sudo_prefix_ALONE():
+    """The other wording, and the other half of the `or`. `sudo: no tty present` carries no password
+    word at all. Matching is case-folded because the prefix is capitalised on some builds, so the
+    comparison must fold the HAYSTACK and not the needle."""
+    got = dc.run("restart", runner=_Ran(1, "SUDO: no tty present and no askpass program specified"))
+    assert "NOPASSWD grant" in got["error"], f"the hint must fire on the sudo prefix alone; got {got}"
+
+
+def test_a_PLAIN_failure_carries_no_sudoers_hint():
+    """The positive control: a hint on every failure is a hint that stops meaning anything."""
+    got = dc.run("restart", runner=_Ran(1, "Job for tepna-capture.service failed"))
+    assert "NOPASSWD" not in got["error"] and got["error"] == "Job for tepna-capture.service failed"

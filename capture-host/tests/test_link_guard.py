@@ -200,3 +200,19 @@ def test_the_three_answers_are_distinct_values_not_two(monkeypatch):
 
     assert answered is False and unanswered is None
     assert answered is not unanswered, "a measured no and an unasked question are different facts"
+
+
+def test_the_unit_require_free_link_was_ASKED_about_is_the_one_it_CHECKS(monkeypatch):
+    """A tripwire on the forwarding. `daemon_holds_link(unit)` mutated to `daemon_holds_link(None)`
+    survived: every test called the predicate's own override or the default, so nothing observed that
+    the name travels one frame. A guard that checked a different unit than the caller named would
+    report the radio free while the daemon it was asked about holds it."""
+    seen = {}
+
+    def holds(unit=link_guard.UNIT):
+        seen["unit"] = unit
+        return False
+
+    monkeypatch.setattr(link_guard, "daemon_holds_link", holds)
+    link_guard.require_free_link("other.service")
+    assert seen["unit"] == "other.service", f"the caller's unit must reach the predicate; got {seen}"

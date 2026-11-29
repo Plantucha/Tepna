@@ -902,3 +902,85 @@ def test_stalled_protection_reports_the_same_folder_once_its_band_has_closed(tmp
     _touch(os.path.join(d, _SIDE), now - 17)
     rows = nightarchive.stalled_protection(cap, 60.0, _now=lambda: now)
     assert [r["night"] for r in rows] == ["2026-11-03"], rows
+
+
+def test_the_refusal_names_the_ERRNO_and_not_only_the_number(tmp_path):
+    """An operator reading a status card acts differently on EACCES than on EIO, and the number alone
+    sends them to a table. An errno this build does not name must still produce the message rather
+    than the word None, which is what `errorcode.get` returns without the default."""
+    assert nightarchive._why(OSError(13, "Permission denied")).startswith("EACCES: ")
+    unknown = nightarchive._why(OSError(99999, "from the future"))
+    assert unknown.startswith("?: "), f"an unnamed errno is '?', never None; got {unknown!r}"
+    assert "from the future" in unknown, "and the message survives the lookup either way"
+
+
+def test_an_errno_LESS_exception_is_not_reported_as_EPERM(tmp_path):
+    """`e.errno or 0` exists because an OSError can carry None there, and 0 is not a real errno — so
+    the lookup misses and the name is '?'. Falling back to 1 instead would label every errno-less
+    refusal EPERM, which is a specific, wrong, actionable claim."""
+    said = nightarchive._why(OSError("no errno at all"))
+    assert said.startswith("?: "), f"an errno-less OSError has no name; got {said!r}"
+    assert "EPERM" not in said
+
+
+def test_the_refused_captures_dir_is_named_from_its_LAST_component(tmp_path):
+    """A trailing slash is how this path arrives from a config line. `basename` of a path ending in
+    one is the empty string, so the name has to be taken after the slash is stripped from the RIGHT —
+    stripping from the left leaves the whole path as the fallback, which reads as a subtree nobody
+    has."""
+    cap = tmp_path / "captures"
+    cap.mkdir()
+    os.chmod(cap, 0o000)
+    try:
+        got = nightarchive.uncovered_subtrees(str(cap) + "/")
+    finally:
+        os.chmod(cap, 0o755)
+    assert got[0]["name"] == "captures", f"the trailing slash must not cost the name; got {got}"
+
+
+def test_the_ARCHIVED_MARKER_is_not_counted_as_uncovered_data(tmp_path):
+    """The marker is bookkeeping this module writes itself. Counting it would put a file and a byte
+    count on every mirrored subtree, so a directory holding nothing but the marker would be reported
+    as data with only one copy."""
+    cap = str(tmp_path / "captures")
+    _night(cap, "2026-07-01", {"a_b_c_20260701010101_ECG.txt": "x"})
+    d = os.path.join(cap, "stored")
+    os.makedirs(d)
+    for name, payload in ((".archived", "2026-07-01"), ("payload.bin", "data")):
+        with open(os.path.join(d, name), "w") as f:
+            f.write(payload)
+    got = nightarchive.uncovered_subtrees(cap)
+    assert got == [{"name": "stored", "files": 1, "bytes": len("data")}], (
+        f"only the real file counts, and only its bytes; got {got}"
+    )
+
+
+def test_EVERY_file_in_an_uncovered_subtree_is_counted_not_just_one(tmp_path):
+    """The counts are what tell an operator how much data has one copy. A count that assigned rather
+    than accumulated would report 1 file and the size of whichever file came last, which understates
+    the exposure by however much there is — the one number this report exists to give."""
+    cap = str(tmp_path / "captures")
+    _night(cap, "2026-07-01", {"a_b_c_20260701010101_ECG.txt": "x"})
+    d = os.path.join(cap, "stored")
+    os.makedirs(os.path.join(d, "deeper"))
+    with open(os.path.join(d, "one.bin"), "w") as f:
+        f.write("1234")
+    with open(os.path.join(d, "deeper", "two.bin"), "w") as f:
+        f.write("567")
+    got = nightarchive.uncovered_subtrees(cap)
+    assert got == [{"name": "stored", "files": 2, "bytes": 7}], f"both files, both sizes; got {got}"
+
+
+def test_a_COVERED_subtree_is_skipped_without_ending_the_walk(tmp_path):
+    """`continue`, not `break`. The entries are name-sorted, so a covered directory early in the
+    alphabet would hide every uncovered one after it — and the report's emptiness means "the mirror
+    covers everything", which is the fail-open this reporter was added to close."""
+    cap = str(tmp_path / "captures")
+    _night(cap, "2026-07-01", {"a_b_c_20260701010101_ECG.txt": "x"})
+    for name in ("aaa_covered", "zzz_exposed"):
+        d = os.path.join(cap, name)
+        os.makedirs(d)
+        with open(os.path.join(d, "payload.bin"), "w") as f:
+            f.write("data")
+    got = [g["name"] for g in nightarchive.uncovered_subtrees(cap, covered=("aaa_covered",))]
+    assert got == ["zzz_exposed"], f"the skip must not end the walk; got {got}"

@@ -22,6 +22,7 @@ import datetime as _dt
 import json
 import os
 import struct
+import types as _types
 
 import polar_pmd as pmd
 import probe_verity_survey as psv
@@ -924,6 +925,15 @@ def test_a_stop_that_cannot_be_verified_says_so_loudly(monkeypatch):
 
 
 def _stub_phases(monkeypatch, failing=()):
+    """Returns `seen`: the positional arguments each stubbed phase was CALLED WITH.
+
+    The stubs used to take `*a` and throw it away, which left every argument of every phase call in
+    `survey` invisible — 26 mutants that replaced an address, an adapter, a measurement or a duration
+    with None, or dropped one entirely, all survived a suite that asserted only that the phase ran.
+    `survey` is the one place those arguments are assembled, and a phase handed the wrong one fails
+    inside BLE code with a message about the device."""
+    seen: dict[str, tuple] = {}
+
     async def mk(name):
         if name in failing:
             raise RuntimeError(f"{name} died")
@@ -932,6 +942,7 @@ def _stub_phases(monkeypatch, failing=()):
 
         def make(n):
             async def fn(*a, **k):
+                seen[n] = a
                 a[-1][n] = "ran"
                 await mk(n)
 
@@ -940,10 +951,17 @@ def _stub_phases(monkeypatch, failing=()):
         monkeypatch.setattr(psv, f"phase_{name}", make(name))
     monkeypatch.setattr(psv, "daemon_holds_link", lambda: False)
 
-    async def stop(_a, _ad, out):
-        out["left_clean"] = {"was_active": []}
+    def decode(*a, **k):
+        seen["decode"] = a
+
+    monkeypatch.setattr(psv, "phase_decode", decode)
+
+    async def stop(*a, **k):
+        seen["stop"] = a
+        a[-1]["left_clean"] = {"was_active": []}
 
     monkeypatch.setattr(psv, "stop_everything", stop)
+    return seen
 
 
 def test_one_dead_phase_does_not_cost_the_others(monkeypatch):
@@ -1128,3 +1146,48 @@ def test_an_EXPLICIT_timeout_overrides_the_default_one():
     """The fixture sets the default reply timeout to 10 ms; a reply 20 ms late arrives inside an explicit 50."""
     cp = _cp(delay=0.02)
     assert _run(cp.send(b"\x05", timeout=0.05)) == b"\xf0\x05"
+
+
+def test_every_phase_is_HANDED_the_device_the_job_and_the_one_report(tmp_path, monkeypatch):
+    """`survey` is where the address, the adapter, the measurement, the duration and the pull
+    directory are assembled and distributed. A phase handed the wrong one — or handed None — fails
+    deep inside BLE or filesystem code with a message about THAT, which is the three-frames-deep
+    report this module exists to avoid. Nothing observed any of it: the stubs took `*a`."""
+    seen = _stub_phases(monkeypatch)
+    pull = str(tmp_path / "pull")
+    out = _run(psv.survey("AA:BB", "hci1", PPG, 2.5, pull, True))
+    assert seen["identity"] == ("AA:BB", "hci1", out)
+    assert seen["capability"] == ("AA:BB", "hci1", out)
+    assert seen["record"] == ("AA:BB", "hci1", PPG, 2.5, out), "the measurement AND its duration"
+    assert seen["flash"] == ("AA:BB", "hci1", pull, out), "flash alone takes the pull directory"
+    assert seen["decode"] == (out, pull), "decode reads the report it is given, and the files beside it"
+    assert seen["stop"] == ("AA:BB", "hci1", out), "and the stand-down addresses the same device"
+
+
+def test_the_start_stamp_is_taken_in_UTC_not_in_the_boxs_local_time(monkeypatch):
+    """`started_utc` names its own zone, and every consumer rebuilds a wall-clock from it (the Clock
+    Contract). `datetime.now()` with no zone gives local civil time, which on this box is five hours
+    from what the field claims — and on a UTC runner the two are identical, so no comparison of the
+    VALUE can see the difference. What is asserted is therefore the zone that was asked for."""
+    asked = []
+
+    class _Rec:
+        @classmethod
+        def now(cls, tz=None):
+            asked.append(tz)
+            return _dt.datetime(2026, 11, 29, 3, 0, 0, tzinfo=_dt.timezone.utc)
+
+    monkeypatch.setattr(psv, "daemon_holds_link", lambda: True)
+    monkeypatch.setattr(psv, "_dt", _types.SimpleNamespace(datetime=_Rec, timezone=_dt.timezone))
+    out = _run(psv.survey("AA:BB", None, PPG, 1.0, None, True))
+    assert asked == [_dt.timezone.utc], f"the stamp must be taken in UTC; asked for {asked}"
+    assert out["started_utc"] == "2026-11-29T03:00:00", "and stored naive, as the contract requires"
+
+
+def test_a_dead_phase_is_recorded_with_the_EXCEPTION_TYPE_not_just_its_message(monkeypatch):
+    """The type is half the entry. A `TimeoutError` and a `BleakDBusError` carrying the same words
+    mean different next actions, and the message alone sends the reader to the traceback this report
+    exists to replace."""
+    _stub_phases(monkeypatch, failing={"capability"})
+    out = _run(psv.survey("AA:BB", None, PPG, 1.0, None, True))
+    assert out["phase_errors"]["capability"] == "RuntimeError: capability died"

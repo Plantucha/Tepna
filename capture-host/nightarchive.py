@@ -490,7 +490,9 @@ def uncovered_subtrees(captures_dir: str, covered: "tuple[str, ...] | set[str]" 
             if not e.is_dir() or e.name in skip or e.name.startswith("."):
                 continue
             files = size = 0
-            for rel in rel_files(e.path, _MARKER):
+            # `rel_files`' own default IS `_MARKER`, and naming it again here only produced a
+            # mutant no input can distinguish. The marker's exclusion has its own test below.
+            for rel in rel_files(e.path):
                 files += 1
                 size += os.path.getsize(os.path.join(e.path, rel))
         except OSError as err:
