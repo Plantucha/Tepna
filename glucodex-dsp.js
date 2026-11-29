@@ -2127,8 +2127,21 @@
     if (dx === 0 || dy === 0) return null;
     return +(num / Math.sqrt(dx * dy)).toFixed(2);
   }
+  /* §∅ ABSENCE IS NULL — an unmeasured meal has no carbohydrate band. The old form read
+     `g == null ? 'medium'`, so a meal with NO gram figure took the same grade as a measured 30-74 g
+     meal, and no consumer could tell the two apart (residue
+     `2026-11-28-glucodex-carb-category-grades-an-absent-gram-count-as-medium`). The grade of an
+     absent, non-numeric or non-finite gram count is `null`, and the caller publishes `carbsAvg`
+     beside the grade, so a reader always has the number the grade was read from.
+
+     THE ABSENT ARM IS LATENT TODAY, and that is a property of the one caller rather than of this
+     function: the serving push admits a serving only while `carbVal != null && carbVal >= 8`, so
+     every bucket average reaching here is a finite number of at least 8. The guard sits here because
+     the grade is this function's answer and not the caller's, and the function is published as
+     `GLUDSP._carbCategory` so the §∅ group can reach the arm the real path cannot. */
   function carbCategory(g) {
-    return g == null ? 'medium' : g < 30 ? 'light' : g < 75 ? 'medium' : 'heavy';
+    if (typeof g !== 'number' || !isFinite(g)) return null;
+    return g < 30 ? 'light' : g < 75 ? 'medium' : 'heavy';
   }
   function dayKeyStr(ms) {
     const d = new Date(ms);
@@ -3041,6 +3054,10 @@
     hhmm,
     parseNutrition,
     pearson,
+    // exposed for the §∅ absence group: `carbCategory`'s absent arm is unreachable through
+    // parseNutrition, because the serving push drops a serving with no carb figure before it can
+    // reach a meal bucket. The grade is this function's contract, so the group asserts it here.
+    _carbCategory: carbCategory,
     // EXPORT-PATH-UNREACHABLE §1: glucodex-app.js builds timeseries.cells with GLUDSP.glucoCells.
     // It was single-sourced here (71b89df) to stop the app's copy drifting from the DSP's, but never
     // PUBLISHED — so the app threw `GLUDSP.glucoCells is not a function` and ⬇ JSON downloaded
