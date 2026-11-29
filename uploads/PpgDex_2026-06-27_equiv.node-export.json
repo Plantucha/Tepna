@@ -18,6 +18,8 @@
     "durSec": 389.1370903730582,
     "sessions": 1,
     "events": 0,
+    "device": null,
+    "deviceReason": "nothing in this input names the instrument — a wrist-class single-site optical layout is written by several devices, and the file name names none",
     "site": "wrist",
     "siteSource": "device-default",
     "siteReason": null,
@@ -90,8 +92,8 @@
       },
       "sourceChannel": "unknown:ppg",
       "code": {
-        "manifestHash": "268ef7bc1a78",
-        "computeHash": "59762ffe0e65"
+        "manifestHash": "127fb6be6f19",
+        "computeHash": "10a4957ae759"
       },
       "evidence": {
         "envelopeRef": null,
@@ -120,8 +122,8 @@
       },
       "sourceChannel": "unknown:ppg",
       "code": {
-        "manifestHash": "268ef7bc1a78",
-        "computeHash": "59762ffe0e65"
+        "manifestHash": "127fb6be6f19",
+        "computeHash": "10a4957ae759"
       },
       "evidence": {
         "envelopeRef": null,
