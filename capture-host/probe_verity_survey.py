@@ -56,6 +56,7 @@ import traceback
 
 from bleak import BleakClient, BleakScanner
 
+import link_guard as _link_guard
 import polar_pmd as pmd
 import polar_psftp as psftp
 
@@ -140,22 +141,21 @@ async def _find(address: str, attempts: int = 3, timeout: float = 12.0):
     return None
 
 
-def daemon_holds_link(unit: str = "tepna-capture.service") -> bool:
+def daemon_holds_link(unit: str = "tepna-capture.service") -> bool | None:
     """Is the capture daemon running and therefore holding the device's single BLE link?
 
     THE PRECONDITION THAT COSTS THE MOST WHEN UNCHECKED. A Polar grants exactly ONE link. With the
     daemon up, a probe's connect appears to succeed and then every GATT call raises `Service Discovery
     has not been performed yet` — an error that describes BlueZ's state, not the cause, and sends the
     reader after adapter resets and settle timers. Measured 2026-08-03: four survey runs were lost this
-    way after a deadman timer silently restarted the daemon mid-session. Checking takes one subprocess
-    call and turns a confusing three-frames-deep failure into a one-line instruction."""
-    try:
-        import subprocess
+    way after a deadman timer silently restarted the daemon mid-session.
 
-        r = subprocess.run(["systemctl", "is-active", unit], capture_output=True, text=True, timeout=10)
-        return r.stdout.strip() == "active"
-    except Exception:  # noqa: BLE001 — not on the box / no systemd
-        return False
+    ⚠️ THIS WAS A SECOND COPY of `link_guard.daemon_holds_link`, and it carried the same
+    absence-as-measurement defect: `except Exception` returned `False`, so an unanswered
+    `systemctl` read as "the link is free". Fixing it twice would let the two drift again, so this
+    now DELEGATES and the module keeps only its own report shape. The caller gets three answers,
+    and `None` means the question was not answered."""
+    return _link_guard.daemon_holds_link(unit)
 
 
 async def _cycle_adapter() -> bool:
@@ -693,7 +693,18 @@ async def survey(address, adapter, meas, seconds, pull_dir, do_write) -> dict:
         "started_utc": _dt.datetime.now(_dt.timezone.utc).replace(tzinfo=None).isoformat(),
         "not_sent": {f"{op:#04x}": f"{n} — persists across power cycles" for op, n in sorted(FORBIDDEN.items())},
     }
-    if daemon_holds_link():
+    holds = daemon_holds_link()
+    if holds is None:
+        # An unasked question is not a "no". Running the survey here would spend the phases and then
+        # report about BlueZ, which is the three-frames-deep failure this precondition exists to stop.
+        out["precondition"] = (
+            "could not determine whether tepna-capture.service holds the device's single BLE "
+            "link — `systemctl is-active` timed out, was denied, or failed. This is NOT a report "
+            "that the link is free. Check the unit by hand, then re-run. To take the link for 30 "
+            "minutes: sudo -n /usr/local/lib/tepna/tepna-restart.sh stop 30"
+        )
+        return out
+    if holds:
         out["precondition"] = (
             "tepna-capture.service is ACTIVE and holds the device's single BLE link. "
             "Every phase would fail with 'Service Discovery has not been performed "

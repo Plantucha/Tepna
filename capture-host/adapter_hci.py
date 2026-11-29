@@ -186,8 +186,12 @@ def sniffer_block(enabled=None, active=None, radios_on_hci=None) -> dict:
 
     `unknown` is never `inert`. An unread timer and a disabled timer are different facts, and only one of
     them is evidence that the decision holds (CLAUDE.md ABSENCE IS NULL). That is why the reader below
-    returns None on failure rather than False, unlike `link_guard.daemon_holds_link`, whose False means
-    "proceed" rather than "disabled"."""
+    returns None on failure rather than False.
+
+    ⚠️ This paragraph used to name `link_guard.daemon_holds_link` as the counter-example, "whose
+    False means 'proceed' rather than 'disabled'". That was an accurate reading of a DEFECT, not of a
+    ruling: the same CLAUDE.md rule cited one line above argued against it the whole time. That
+    function is now tri-state too, so the contrast is gone and the two readers agree."""
     if enabled is True or active is True:
         state, why = "armed", None
     elif enabled is False and active is False:
