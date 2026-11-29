@@ -221,10 +221,34 @@ CATCH_UP_MAX_AGE_S = 86400.0
 
 
 def journal_rows(text):
-    """`[(host_ms, fg_state)]` from a SESSIONDETECT journal, ascending. Pure.
+    """`[(host_ms, fg_state)]` from a SESSIONDETECT journal, ascending, OBSERVED rows only. Pure.
 
-    The ONE place that knows this file's column layout: `host_ms` first, `fg_state` at index 8. A row
-    that cannot yield a float first column is the header or a torn line and is skipped."""
+    The ONE place that knows this file's column layout: `host_ms` first, `reachable` at index 7 and
+    `fg_state` at index 8 (`cpap_supervisor.Decision.ROW_FIELDS`). A row that cannot yield a float
+    first column is the header or a torn line and is skipped.
+
+    🔴 AN UNREACHABLE POLL IS NOT AN OBSERVATION OF ANYTHING, and this function drops it. The shadow
+    runner writes a row when it could NOT reach the machine — `reachable=False` with a blank
+    `fg_state` — which is what makes an outage visible at all. This reader took index 8 alone, so the
+    blank satisfied every `fg != "Therapy"` test downstream and an outage read as a state. The cost
+    was measured on three consumers at once:
+
+      · `last_therapy_end` returned the unreachable poll's stamp as an OBSERVED therapy end, so
+        `harvest_due` walked the card while therapy was still running — the 2.4 GHz contention the
+        600 s debounce exists to prevent.
+      · `boot_start_state` read the same blank as "the journal does not end in therapy" and declined
+        a recovery, which loses a night's stream. That direction is the safe one and it is still
+        wrong: the journal ended in therapy and then stopped looking.
+      · `_therapy_onsets_ms` (capture.py) minted a SECOND onset wherever an outage split one therapy
+        run, and an auto-start record keyed to that onset read as this night's.
+
+    Dropping the row in the reader decides this ONCE, in the one place that knows the layout, rather
+    than handing the same decision to three callers that must then make it identically. The predicate
+    is `cpap_stream_watch.therapy_minutes`'s, which solved this for the therapy sum on 2026-08-30.
+
+    REDUCED COVERAGE IS STILL PUBLISHED, by `cpap_stream_watch.unreachable_reason` over the same text
+    — `capture.py` already calls it five lines above its `journal_rows` call. A caller that needs the
+    count of what was never observed reads it there; nothing needs a blank state to stand in for it."""
     rows = []
     for line in str(text or "").splitlines():
         parts = line.split(";")
@@ -235,6 +259,8 @@ def journal_rows(text):
         except ValueError:
             continue  # a journal row with no parseable timestamp cannot be placed in the session
             # it belongs to — and guessing one would fabricate therapy time
+        if parts[7].strip().lower() in ("false", "0"):
+            continue  # the poll never reached the machine: it witnessed no state at all
         rows.append((ms, parts[8].strip()))
     rows.sort()
     return rows
