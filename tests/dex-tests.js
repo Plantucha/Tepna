@@ -42356,13 +42356,17 @@
          to zero analytically, and `sd2 || 1` substituted 1 ms: the old object published sd1sd2 81.65
          beside its own `sd2: 0`. The substituted 1 was never a measurement. */
       out = P.poincare([700, 800, 700, 800]);
-      T.eq('an exact-zero SD2 refuses the ratio (published 81.65 beside sd2 0 before)', JSON.stringify([out.sd2, out.sd1sd2, out.reason]), '[0,null,"sd2-below-published-precision"]');
+      T.eq('an exact-zero SD2 refuses the ratio AND the value (published 81.65 beside sd2 0 before)', JSON.stringify([out.sd2, out.sd1sd2, out.reason]), '[null,null,"sd2-below-published-precision"]');
 
       /* N1-22c · the RESIDUE path, which `|| 1` could never catch. sd2 is a difference of two
          squares, so it lands at 1.3487e-6 rather than at 0, survives the guard, and the quotient
          explodes. Measured on origin/main: 61266038.35, printed beside `sd2: 0` in one object. */
       out = P.poincare([812.7, 913.9, 812.7, 913.9]);
-      T.eq('a floating-point residue SD2 refuses the ratio (published 61266038.35 before)', JSON.stringify([out.sd2, out.sd1sd2, out.reason]), '[0,null,"sd2-below-published-precision"]');
+      T.eq(
+        'a floating-point residue SD2 refuses the ratio AND the value (published 61266038.35 before)',
+        JSON.stringify([out.sd2, out.sd1sd2, out.reason]),
+        '[null,null,"sd2-below-published-precision"]'
+      );
 
       /* N1-24 · THE TRIANGULAR INDEX BINS A HISTOGRAM AND DIVIDES A COUNT, AND BOTH MUST COME FROM THE
          KEPT POPULATION. Until 2026-11-15 the bins looped `nn` and the numerator was `nn.length`, so an
@@ -42408,6 +42412,44 @@
         JSON.stringify([out.rmssd, out.pnn50, out.nBeatPairs, out.nBeatPairsOmitted]),
         '[100,100,1,2]'
       );
+    });
+
+    /* ── THE SD2 THE NODE ITSELF CALLS UNPUBLISHABLE. `PPG_SD2_MIN_MS` is half of `r1`'s last printed
+       decimal place, and `pcReason` spent it on the RATIO only. The value shipped anyway, so one
+       object said "SD2 0.0 ms" and "SD1/SD2 absent because SD2 is below published precision" at once,
+       and `ellArea` collapsed to a measured 0 ms² beside it. The residue row for this defect was
+       drafted on 2026-11-27 and is not in the committed ledger yet. */
+    group('PpgDex Poincaré ∅ — an SD2 below the printed precision is ABSENT, and takes the area with it (§∅)', 'ppgdex-dsp · absence · poincare · sd2-precision', function (T) {
+      var P = env.PPGDSP || env.PpgDex;
+      if (!P || typeof P.poincare !== 'function') {
+        T.skip('PPGDSP.poincare available', 'PpgDex not co-loaded in this runner');
+        return;
+      }
+      var out;
+
+      /* THE CONTROL. A refusal that fires on every pair measures nothing, so a pair that clears the
+         bound must still publish both axes and a real area, and name no reason. */
+      out = P.poincare([700, 725, 735, 765, 775, 805]);
+      T.eq('control (anti-vacuity): a pair above the bound still publishes SD2, and names no reason', JSON.stringify([out.sd2, out.reason]), '[53.3,null]');
+      T.ok('  ... and still publishes a positive ellipse area', out.ellArea > 0, 'ellArea=' + JSON.stringify(out.ellArea));
+
+      /* THE EXACT-ZERO PATH. Heavy alternation drives the clamp to 0 analytically. SD1 is a real
+         measurement and stays published — what the node refused is SD2, not the pair. */
+      out = P.poincare([700, 800, 700, 800]);
+      T.eq('an exact-zero SD2 is ABSENT, not a measured 0.0 ms (published 0 before)', JSON.stringify(out.sd2), 'null');
+      T.ok('  ... while the SD1 it DID measure stays published', typeof out.sd1 === 'number' && out.sd1 > 0, 'sd1=' + JSON.stringify(out.sd1));
+      T.eq('  ... and the ratio is refused with its reason, as before', JSON.stringify([out.sd1sd2, out.reason]), '[null,"sd2-below-published-precision"]');
+      T.eq('  ... and the derived area is ABSENT too — π·SD1·0 is not a measured area', JSON.stringify(out.ellArea), 'null');
+
+      /* THE RESIDUE PATH. `sd2` is a difference of two squares, so it lands at 1.3487e-6 rather than at
+         0, survives any `||` guard and `r1` prints it as 0.0. Measured on main: sd2 0, ellArea 0. */
+      out = P.poincare([812.7, 913.9, 812.7, 913.9]);
+      T.eq('a floating-point residue SD2 is ABSENT (published 0 before)', JSON.stringify([out.sd2, out.ellArea]), '[null,null]');
+
+      /* THE OBJECT THE READER SEES, on both keys at once: no value, no area, and the reason that says
+         why. A regression that restores either number reds here, named. */
+      out = P.poincare([812.7, 913.9, 812.7, 913.9]);
+      T.eq('🔴 the refused pair states no value on either key: no SD2 and no area', JSON.stringify([out.sd2, out.ellArea, out.reason]), '[null,null,"sd2-below-published-precision"]');
     });
 
     /* ── INSUFFICIENT INPUT REFUSES; IT DOES NOT REPORT ZERO (Clock Contract §2.6) ──────────────
@@ -59971,6 +60013,58 @@
       T.eq('∅ · …and it is null, never 0σ', nanW.zLatest, null);
       T.ok('∅ · …so is the centre, rather than a fabricated 0', nanW.mean === null && nanW.baselineMean === null, 'mean=' + nanW.mean + ' baseline=' + nanW.baselineMean);
       T.ok('CONTROL · a measured series still publishes a finite z', typeof asNum.zLatest === 'number' && isFinite(asNum.zLatest), 'z=' + asNum.zLatest);
+    });
+
+    group('∅ oxydex-cross legacy fallback — an UNMEASURED night keeps the floor, never a full weight', 'crossnight · oxydex-cross · absence · legacy-fallback · in-band-default', function (T) {
+      /* ∅ — THE LEGACY ARM HANDED A DELIBERATE `null` TO `crossNight`. `nightWeight` answers null for a
+           night that states neither coverage nor an analysed share, and its comment is explicit: an
+           unmeasured night must not outweigh a night measured at 90 %. The envelope arm honours that.
+           The fallback arm forwarded the null to `crossNight`, which reads `p.w != null ? p.w : 1`, so
+           the absence became a FULL night one stack frame below the reasoning that produced it. Two
+           nights (mean SpO2 90 at 20 % coverage, 99 with no coverage) published 97.5; the 0.05 floor
+           gives 91.8. Found in the ABSENCE audit of this file, 2026-11-28.
+           This arm runs only where the shared builder is absent, so the SHIPPED source is loaded into a
+           fresh scope with no `CrossNightEnvelope` — the partial bundle the arm exists for. */
+      var src = (env.sources || {})['oxydex-cross.js'] || '';
+      if (!src) {
+        T.skip('oxydex-cross.js source not wired in this lane', 'add it to the runner source list');
+        return;
+      }
+      var realm = { DexKernel: env.DexKernel };
+      new Function('window', 'DexKernel', 'DexClock', src)(realm, env.DexKernel, env.DexClock);
+      var L = realm.OXYCross;
+      T.ok('the shipped file loads into a scope with NO envelope builder', !!(L && typeof L.crossNightBlock === 'function' && !realm.CrossNightEnvelope));
+      if (!(L && typeof L.crossNightBlock === 'function')) return;
+
+      var D = 86400000,
+        T0 = Date.UTC(2026, 5, 10, 22, 0);
+      var night = function (i, v, cov) {
+        var s = { startTs: T0 + i * D, meanSpo2: v };
+        if (cov !== undefined) s.coverage = cov;
+        return { stats: s };
+      };
+
+      var mixed = L.crossNightBlock([night(0, 90, 20), night(1, 99)]);
+      T.eq('the arm counts the night nobody measured', mixed.weightAbsentCount, 1);
+      T.approx('…and weights it at the 0.05 floor: mean 91.8, not the 97.5 a full weight gave', mixed.metrics.meanSpo2.mean, 91.8, 1e-6);
+      T.ok('…so the unmeasured 99 cannot outweigh the night measured at 20 %', mixed.metrics.meanSpo2.mean < 95, 'mean=' + mixed.metrics.meanSpo2.mean);
+      T.eq('…and both nights stay in the population, as the envelope keeps them', mixed.metrics.meanSpo2.n, 2);
+
+      var both = L.crossNightBlock([night(0, 90, 20), night(1, 99, 20)]);
+      T.eq('CONTROL · two measured nights count none absent', both.weightAbsentCount, 0);
+      T.approx('CONTROL · …and equal weights publish their plain mean 94.5, unchanged', both.metrics.meanSpo2.mean, 94.5, 1e-6);
+
+      var zeroMeasured = L.crossNightBlock([night(0, 95, { kind: 'sparse' }), night(1, 80, 0)]);
+      T.eq('a coverage BLOCK that states no duration is unmeasured, and the arm counts it', zeroMeasured.weightAbsentCount, 1);
+      T.approx('CONTROL · a MEASURED zero keeps the floor and is NOT counted absent', zeroMeasured.metrics.meanSpo2.mean, 87.5, 1e-6);
+
+      /* CONTROL · the arm this file ships today already floors the same two nights, so the repaired
+           fallback must publish the envelope's number, not a second opinion about it. */
+      if (env.OXYCross && typeof env.OXYCross.crossNightBlock === 'function') {
+        var envB = env.OXYCross.crossNightBlock([night(0, 90, 20), night(1, 99)]);
+        var envC = envB && envB.metrics && envB.metrics.meanSpo2 && envB.metrics.meanSpo2.central;
+        if (envC) T.approx('CONTROL · the envelope arm agrees: the same floored mean 91.8', envC.mean, 91.8, 1e-6);
+      }
     });
 
     group(
@@ -124063,6 +124157,66 @@
       var r = OA.sensitivityReport({}, {}, 2);
       T.eq('synthetic: empty metrics give zero masked', r.nMasked, 0);
       T.eq('synthetic: empty metrics give zero phantom', r.nPhantom, 0);
+    });
+
+    /* ABSENCE — one desaturation event with no interval was reported as BOTH masked and phantom: the
+       docblock at the top of oxydex-accuracy.js invites an event carrying only an `id`, and `eventId`
+       names that case explicitly, but `eventsOverlap` answers false whenever either side lacks an
+       interval. An UNCHANGED id-only event therefore matched nothing — not even itself — both unmatched
+       passes fired, and the report claimed a removal and an invention where nothing moved. Measured
+       2026-11-28; the finding rides the residue backlog, not the ledger, because a code PR carries no
+       row. The legs below pin the contract: identity matches before interval, an event with no identity
+       at all is named `uncompared` instead of counted as two opposite differences, and interval
+       matching still decides two events that carry no ids. */
+    group('OxyDex math — an event with no interval is compared by id, not counted as both masked and phantom', 'oxydex · math-correctness · bias-sensitivity · absence', function (T) {
+      var OA = env.OxyAccuracy;
+      if (!OA || typeof OA.sensitivityReport !== 'function') {
+        T.ok('OxyAccuracy.sensitivityReport is reachable', false, 'oxydex-accuracy.js not loaded — this group cannot run and must not read as a pass');
+        return;
+      }
+      /* One event, identical on both sides, carrying only an id: nothing moved, so the report must say
+         nothing moved. Before the fix this read nMasked 1 / nPhantom 1. */
+      var rId = OA.sensitivityReport({ odi3: 8, events: [{ id: 'ev1' }] }, { odi3: 8, events: [{ id: 'ev1' }] }, 2);
+      T.eq('an id-only event unchanged reads zero masked', rId.nMasked, 0);
+      T.eq('an id-only event unchanged reads zero phantom', rId.nPhantom, 0);
+      T.eq('and the masked list is empty, not merely uncounted', rId.maskedEvents, []);
+      T.eq('and the phantom list is empty, not merely uncounted', rId.phantomEvents, []);
+      T.eq('an id-only event that matched is not parked as uncompared', rId.nUncompared, 0);
+      /* A numeric id is the other shape `eventId` accepts. */
+      var rNum = OA.sensitivityReport({ events: [{ id: 7 }] }, { events: [{ id: 7 }] }, 2);
+      T.eq('a numeric id matches the same way', rNum.nMasked + rNum.nPhantom, 0);
+      /* An id is the stronger claim than a span: the same id matches after its interval moved. */
+      var rMove = OA.sensitivityReport({ events: [{ id: 'ev2', startSec: 10, endSec: 40 }] }, { events: [{ id: 'ev2', startSec: 500, endSec: 560 }] }, 2);
+      T.eq('the same id still matches after its interval moved', rMove.nMasked + rMove.nPhantom, 0);
+      /* An event with neither an id nor an interval can be compared with nothing, so it is named
+         rather than counted as one removal and one invention. */
+      var rNone = OA.sensitivityReport({ events: [{}] }, { events: [{}] }, 2);
+      T.eq('an event with no identity reads zero masked', rNone.nMasked, 0);
+      T.eq('an event with no identity reads zero phantom', rNone.nPhantom, 0);
+      T.eq('and it is reported once per side as uncompared', rNone.nUncompared, 2);
+      T.eq(
+        'the uncompared entries name their side',
+        (rNone.uncomparedEvents || [])
+          .map(function (u) {
+            return u.side;
+          })
+          .sort(),
+        ['base', 'biased']
+      );
+      /* Controls: the fix must not silence real differences. */
+      var rGone = OA.sensitivityReport({ events: [{ startSec: 10, endSec: 40 }] }, { events: [] }, 2);
+      T.eq('a removed interval event is still masked', rGone.nMasked, 1);
+      var rNew = OA.sensitivityReport({ events: [] }, { events: [{ startSec: 100, endSec: 130 }] }, -2);
+      T.eq('an invented interval event is still phantom', rNew.nPhantom, 1);
+      /* Two events that carry no ids are still matched by interval, not by a generated index. */
+      var rIvl = OA.sensitivityReport({ events: [{ startSec: 10, endSec: 40 }] }, { events: [{ startSec: 25, endSec: 50 }] }, 2);
+      T.eq('two id-less events that overlap match by interval', rIvl.nMasked + rIvl.nPhantom + rIvl.nUncompared, 0);
+      /* The counts are the lists, and a mixed night separates the three outcomes. */
+      var rMix = OA.sensitivityReport({ events: [{ id: 'a' }, { id: 'b' }, {}] }, { events: [{ id: 'a' }, {}] }, 2);
+      T.eq('nMasked is maskedEvents.length', rMix.nMasked, rMix.maskedEvents.length);
+      T.eq('nPhantom is phantomEvents.length', rMix.nPhantom, rMix.phantomEvents.length);
+      T.eq('the removed event b is the one named masked', rMix.maskedEvents, ['b']);
+      T.eq('the identity-less pair is neither masked nor phantom', rMix.nMasked + rMix.nPhantom, 1);
     });
 
     /* ════ OxyDex Target 1 — the known-answer fixture drives the REAL DSP helpers ════

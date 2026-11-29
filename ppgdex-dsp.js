@@ -4301,11 +4301,18 @@
        half of that last place publishes as `0.0`, and a ratio over a denominator the reader sees as
        zero cannot be read. The substituted 1 was never a measurement either. */
     const pcReason = sd2 >= PPG_SD2_MIN_MS ? null : 'sd2-below-published-precision';
+    /* 🔴 THE BOUND BELONGS TO THE VALUE, NOT ONLY TO THE QUOTIENT. Until 2026-11-27 it was spent on
+       `sd1sd2` alone and `sd2` shipped regardless, so one object stated a measured SD2 of `0.0 ms`
+       beside a ratio refused because SD2 sits below the PUBLISHED precision — and `ellArea`
+       (π·SD1·SD2) collapsed to a measured `0 ms²` with it, which `ppgdex-render.js` drew as a
+       zero-width ellipse. A value this node cannot print is not a measurement; it is absent, and the
+       reason above travels on the object. SD1 is untouched: it is a measurement the pair did make.
+       (Residue: PpgDex Poincaré published a measured SD2 for the pair its own bound refuses.) */
     return {
       sd1: r1n(sd1),
-      sd2: r1n(sd2),
+      sd2: pcReason ? null : r1n(sd2),
       sd1sd2: pcReason ? null : r2n(sd1 / sd2),
-      ellArea: Math.round(Math.PI * sd1 * sd2),
+      ellArea: pcReason ? null : Math.round(Math.PI * sd1 * sd2),
       nPairs: d.length,
       reason: pcReason
     };
