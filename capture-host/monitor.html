@@ -1566,8 +1566,10 @@ const NIGHT_DEVICES = [
 // The fused tab. `node` is the openNight key. 3-hat fused and PAT fused share one page and one run, and
 // `view` picks the section each column shows (`?view=hat` / `?view=pat`), so the two columns open different pages.
 // A `dev` entry is a DEVICE column on this tab: it draws the device cell, so a night with no file of that device
-// reads "not recorded", never a red square. The Muse column is the first (owner, 2026-11-25: "add muse to all
-// fused and derived reports", board #8921).
+// reads "not recorded", never a red square. No column uses it today: the Muse column that stood here
+// (owner, 2026-11-25, board #8921) moved back to the Devices tab alone (owner, 2026-11-29: "EEGrecord probably
+// should be on devices page only not on fused"). Its headband reaches every fused page as the fourth corner,
+// through `nightFiles`, so the fused tab no longer repeats the device cell.
 //
 // `needs` STAYS three devices, and that is deliberate (owner, 2026-11-28). The headband is an EXTRA corner,
 // never a requirement: a night without a Muse file keeps the green cell it has today and its page solves the
@@ -1580,7 +1582,6 @@ const NIGHT_FUSED = [
   {name:'Hat fused',    sub:'classic beside fused',       node:'PAT fused', view:'hat', needs:['h10','verity','ringppg'], sites:'corners', stitch:'3corner_fused'},
   {name:'PAT',          sub:'ECG → pulse arrival',        node:'PAT', needs:['h10','verity'], sites:'sites', stitch:'pat_h10_verity'},
   {name:'PAT fused',    sub:'classic beside fused',       node:'PAT fused', view:'pat', needs:['h10','verity','ringppg'], sites:'sites', stitch:'pat_fused'},
-  {name:'Muse',         sub:'EEG · forehead PPG',         node:'EEGDex', dev:'muse'},
 ];
 const nFusDev = f => NIGHT_DEVICES.find(d=>d.k===f.dev);
 const NIGHT_GLYPH = {ok:'✓', part:'◐', low:'✕', rec:'●', unk:'?', none:'–', probe:'◔', unworn:'○'};

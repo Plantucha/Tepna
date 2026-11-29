@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<!-- sensor-trio-night.html — Tepna · Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0
+     One night's three-cornered hat — the landing page for the monitor's "3 corner hat" click.
+     Authored in place on the suite's own engines (ans-design.css · hrvdex-chart.js · entrance-guard.js);
+     tools/build-analysis.mjs inlines the stylesheet and scripts and turns the worker into a file://-safe
+     blob. Edit this file and sensor-trio-night.js, then re-run the bundler. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>This night's three-cornered hat — O2Ring · H10 · Verity σ (HR)</title>
+<link rel="stylesheet" href="ans-design.css">
+<link rel="stylesheet" href="fused-night.css">
+<style>
+  /* page-local layout only — every token, surface and control comes from ans-design.css */
+  .ts-nk { font-family: 'IBM Plex Mono', ui-monospace, monospace; }
+  .ts-nres { margin-left: auto; font-size: 10px; color: var(--text3); font-family: 'IBM Plex Mono', ui-monospace, monospace; }
+  .sb-item.ts-dim { opacity: .45; cursor: not-allowed; }
+  .ts-dev { display: flex; align-items: center; gap: 8px; }
+  .ts-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+  .ts-actions { display: flex; gap: var(--sp-2); align-items: center; flex-wrap: wrap; }
+  .btn:disabled { opacity: .4; cursor: not-allowed; }
+  .status-pill.ts-run  { color: var(--blue);  background: rgba(88,166,255,.10);  border-color: rgba(88,166,255,.25); }
+  .status-pill.ts-idle { color: var(--text3); background: rgba(255,255,255,.04); border-color: rgba(255,255,255,.08); }
+  .status-pill.ts-bad  { color: var(--red);   background: rgba(255,107,122,.10); border-color: rgba(255,107,122,.25); }
+  .ts-drop { border: 1px dashed rgba(255,255,255,.12); border-radius: var(--r-sm); padding: var(--sp-4); color: var(--text3); font-size: var(--fs-help); line-height: 1.55; transition: border-color .15s; }
+  .ts-drop.ts-over { border-color: var(--blue); }
+  .ts-drop label { color: var(--blue); cursor: pointer; text-decoration: underline; }
+  .ts-heroes { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-4); margin: var(--sp-4) 0; }
+  .metric-hero .m-val { font-family: 'IBM Plex Mono', ui-monospace, monospace; }
+  .ts-charts { display: grid; grid-template-columns: 3fr 2fr; gap: var(--sp-4); align-items: start; }
+  .ts-charts .chart-card { margin-bottom: 0; }
+  .chart-card canvas { height: 280px; }
+  .chart-card.ts-tall canvas { height: 300px; }
+  .ts-empty { position: absolute; inset: 52px var(--sp-5) var(--sp-5); display: flex; align-items: center; justify-content: center; text-align: center; padding: var(--sp-5); border: 1px dashed rgba(255,255,255,.12); border-radius: 10px; color: var(--text3); font-size: var(--fs-help); line-height: 1.55; background: rgba(15,20,27,.92); pointer-events: none; }
+  .ts-empty.ts-warn { color: var(--red); }
+  .chart-card.ts-filled .ts-empty { display: none; }
+  .ts-cite { font-size: 11px; color: var(--text3); line-height: 1.6; }
+  .ts-cite b { color: var(--text2); }
+  .ts-cite code { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 10.5px; color: var(--blue); }
+  .ts-refs { columns: 2; column-gap: var(--sp-5); font-size: 11px; color: var(--text3); line-height: 1.55; }
+  .ts-refs li { break-inside: avoid; margin-bottom: 6px; }
+  .ts-foot { margin-top: var(--sp-6); font-size: 11px; color: var(--text4); line-height: 1.6; }
+  @media (max-width: 1100px) { .ts-charts { grid-template-columns: 1fr; } .ts-heroes { grid-template-columns: 1fr; } }
+  .ts-evser{display:flex;flex-wrap:wrap;gap:6px 14px;margin:2px 0 8px;font-size:11px;color:var(--text3,#6f8096);}
+  .ts-evitem{display:inline-flex;align-items:center;gap:5px;}
+  /* the corner-gate KPI carries its own evidence line: the RATIO rides the `.ts-evser` strip through
+     `seriesBadges`, and this element holds the §∅ case — the reason, with no badge and no number
+     (row 2026-09-27-verity-gate-verdict-has-no-number-behind-it) */
+  .ts-noev{margin-top:4px;font-size:11px;color:var(--text3,#6f8096);font-style:italic;}
+  .ts-tau{width:100%;border-collapse:collapse;font-family:'IBM Plex Mono',ui-monospace,monospace;font-size:12px;font-variant-numeric:tabular-nums;}
+  .ts-tau th,.ts-tau td{padding:4px 10px;text-align:right;border-bottom:1px solid rgba(255,255,255,.06);}
+  .ts-tau th{color:var(--text3);font-weight:600;}
+  .ts-tau-w{color:var(--text3);font-size:11px;}
+  .ts-tau-abs{color:var(--red);}
+  .ts-valid{margin-top:6px;font-size:11px;color:var(--text3,#6f8096);}
+  .ts-valid.ts-unval{color:var(--amber,#FFB84D);}
+</style>
+</head>
+<body class="fn-page">
+<noscript>
+  <div style="max-width:640px;margin:40px auto;padding:24px;font-family:system-ui,-apple-system,sans-serif;line-height:1.55;color:#e6edf6;background:#0b0f14">
+    <h1>This night's three-cornered hat</h1>
+    <p>An interactive analyzer that requires JavaScript. It solves one co-recorded O2Ring + H10 + Verity night entirely in your browser: no upload, no account.</p>
+  </div>
+</noscript>
+<div class="app-shell">
+  <aside class="sidebar">
+    <div class="logo">
+      <div class="logo-badge"><svg viewBox="0 0 100 100" aria-hidden="true" style="width:23px;height:23px" fill="none" stroke="#06121A" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M50 18 L82 74 L18 74 Z"/><circle cx="50" cy="18" r="6" fill="#06121A"/><circle cx="82" cy="74" r="6" fill="#06121A"/><circle cx="18" cy="74" r="6" fill="#06121A"/></svg></div>
+      <div>
+        <div class="logo-title">Trio · night</div>
+        <div class="logo-sub">three-cornered hat · Tepna</div>
+      </div>
+    </div>
+    <hr class="sidebar-logo-rule">
+    <div class="fn-sb-group">
+    <div class="sec-label">Night <span id="nightTag" style="float:right;text-transform:none;letter-spacing:0">no night</span></div>
+    <div class="sb-nav" id="nightNav"><div class="sb-item ts-dim">no night loaded</div></div>
+    </div>
+    <div class="fn-sb-group">
+    <div class="sec-label" style="margin-top:var(--sp-5)">Corners</div>
+    <div class="sb-nav">
+      <div class="sb-item ts-dev"><span class="ts-dot" style="background:#3DE0D0"></span>Polar H10 <span class="ts-nres">chest ECG</span></div>
+      <div class="sb-item ts-dev"><span class="ts-dot" style="background:#B98AFF"></span>Verity Sense <span class="ts-nres">ankle PPG</span></div>
+      <div class="sb-item ts-dev"><span class="ts-dot" style="background:#FFB84D"></span>O2Ring <span class="ts-nres">finger pulse</span></div>
+      <div class="sb-item ts-dev"><span class="ts-dot" style="background:#7FD8FF"></span>Muse S <span class="ts-nres">forehead optics · 4th corner, when recorded</span></div>
+    </div>
+    </div>
+    <div class="fn-sb-group">
+    <div class="sec-label" style="margin-top:var(--sp-5)">Related</div>
+    <div class="sb-nav">
+      <a class="sb-item" href="sensor-trio-power-analysis.html">How many nights pin σ?</a>
+      <a class="sb-item" href="sigma-no-reference-analysis.html">The reference-free method</a>
+      <a class="sb-item" href="papers/sensor-trio-nights.html">The paper</a>
+    </div>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <div class="topbar">
+      <div>
+        <div class="topbar-title">This night's three-cornered hat <span class="version-badge">one night</span></div>
+        <div class="page-sub">Each device's HR-error σ̂ from one simultaneous O2Ring + H10 + Verity night — no calibrated reference, the same gated kernel the suite ships · all processing local</div>
+      </div>
+      <div class="ts-actions">
+        <span class="status-pill ts-idle" id="status">waiting for a night</span>
+        <button class="btn btn-dl" id="procBtn" disabled>Solve the hat</button>
+        <button class="btn btn-outline" id="dlSeries" disabled>series.png</button>
+        <button class="btn btn-outline" id="dlSigma" disabled>sigma.svg</button>
+        <button class="btn btn-outline" id="dlDiff" disabled>diffs.png</button>
+        <button class="btn btn-outline" id="dlRun" disabled>running.png</button>
+        <button class="btn btn-outline" id="dlJson" disabled>night.json</button>
+      </div>
+    </div>
+
+    <div class="section-card" id="dropCard">
+      <div class="section-card-title">The night</div>
+      <div class="ts-drop">
+        Drop a capture folder here, or <label>choose a folder<input id="folderInput" type="file" webkitdirectory directory multiple style="display:none"></label>
+        · <label>or files<input id="fileInput" type="file" multiple style="display:none"></label>.
+        The monitor's <b>3 corner hat</b> click lands here with one night already loaded and solves it without a click.
+        A night needs the H10 <code>_ECG.txt</code> (or its <code>_HR.txt</code>), a Verity <code>_PPG.txt</code> (or <code>_PPI.txt</code> / <code>_HR.txt</code>), and the ring's <code>_PPG.txt</code> (or its <code>_SPO2.csv</code>). The raw waveforms are preferred: the H10's device HR is smoothed and the Verity's PPI is stamped in receive batches.
+        <div id="ingestNote" style="margin-top:8px">no files yet</div>
+      </div>
+    </div>
+
+    <div class="ts-heroes">
+      <div class="metric-hero">
+        <div class="m-label"><span id="hero-h10-kind">σ̂</span> · Polar H10 <span id="heroNight" style="opacity:.6"></span></div>
+        <div class="m-val" id="hero-h10-val" style="color:#3DE0D0">—</div>
+        <div class="m-unit" id="hero-h10-unit">bpm</div>
+        <div class="ts-valid"></div>
+      </div>
+      <div class="metric-hero">
+        <div class="m-label"><span id="hero-verity-kind">σ̂</span> · Verity Sense</div>
+        <div class="m-val" id="hero-verity-val" style="color:#B98AFF">—</div>
+        <div class="m-unit" id="hero-verity-unit">bpm</div>
+        <div class="ts-valid"></div>
+      </div>
+      <div class="metric-hero">
+        <div class="m-label"><span id="hero-o2-kind">σ̂</span> · O2Ring</div>
+        <div class="m-val" id="hero-o2-val" style="color:#FFB84D">—</div>
+        <div class="m-unit" id="hero-o2-unit">bpm</div>
+        <div class="ts-valid"></div>
+      </div>
+    </div>
+
+    <!-- FILLED AT RUNTIME from the published reference record (codegen/generated/tch-reference-record.js), never typed:
+     every pooled figure here moves with each reference run, and a typed sentence outlives the run that
+     justified it (TCH-REFERENCE-POPULATIONS §2 defect 1). sensor-trio-night.js renderReferenceNote(). -->
+<div class="chart-note ts-valnote" id="tsValNote" style="margin:0 0 var(--sp-3,12px)"></div>
+
+    <!-- INDEPENDENCE SENSITIVITY — computed from THIS night, beside the pooled note above. Empty until
+         a night is solved; it never renders a default. -->
+    <div class="chart-note ts-indep" id="tsIndep" style="margin:0 0 var(--sp-3,12px)"></div>
+
+    <div class="grid" style="grid-template-columns:repeat(6,1fr)">
+      <div class="kpi" id="kOverlap"><div class="kpi-label">Overlap</div><div class="kpi-val">—</div><div class="kpi-sub">three-way, aligned 1 Hz</div></div>
+      <div class="kpi" id="kMethod"><div class="kpi-label">Method</div><div class="kpi-val">—</div><div class="kpi-sub">unweighted hat vs negative variance</div></div>
+      <div class="kpi" id="kGate"><div class="kpi-label">Corner gates</div><div class="kpi-val">—</div><div class="kpi-sub">Verity harmonic · H10 lead</div><div class="ts-noev" id="kGateEv"></div></div>
+      <div class="kpi" id="kSource"><div class="kpi-label">Sources · H10 · Verity · O2Ring</div><div class="kpi-val">—</div><div class="kpi-sub">HR pipeline per corner</div></div>
+      <div class="kpi" id="kSum"><div class="kpi-label">Σσ²</div><div class="kpi-val">—</div><div class="kpi-sub">over solved corners</div></div>
+      <div class="kpi" id="kR"><div class="kpi-label">Correlation</div><div class="kpi-val">—</div><div class="kpi-sub">r HV · HO · VO</div></div>
+    </div>
+
+    <div class="chart-grid ts-charts">
+      <div class="chart-card ts-tall" id="cSeries">
+        <h4>Figure 1 — the three corners over the night</h4>
+        <p id="sSeries">Aligned 1 Hz grid, shown as one-minute bins · floating wall-clock</p>
+        <canvas id="ch_series"></canvas>
+        <div class="ts-empty">The three HR series — H10 (ECG), Verity (PPG), O2Ring (pulse) — on the seconds where all three overlap. Fills when a night is solved: drop files above, or click a night in the monitor.</div>
+        <div class="chart-note">A bin with no three-way overlap is a gap, never a bridge. The hat needs nothing but these three series and their pairwise differences.</div>
+      </div>
+      <div class="chart-card ts-tall" id="cSigma">
+        <h4>Figure 3 — σ̂ with its 95 % CI, against the pooled record</h4>
+        <p id="sSigma">Block bootstrap · 400 resamples · block length from the night's own autocorrelation · the CI's estimator is the point's (unweighted hat) · reference marks are context, never inputs</p>
+        <div id="svg_sigma"></div>
+        <div class="ts-empty">Each corner's σ̂ as a dot, its bootstrap CI as a bar, the pooled hat median as a dashed mark and the pooled σ measured against the firmware-RR reference as a solid mark. A gated or negative-variance corner is drawn as an absence, never as zero.</div>
+        <div class="chart-legend">
+          <div class="legend-item"><span class="legend-dot" style="background:#e6edf6"></span>σ̂ this night</div>
+          <div class="legend-item"><span class="legend-line" style="background:#aab8cc;border-top:1px dashed #aab8cc;height:0"></span>pooled hat median σ̂ (published record)</div>
+          <div class="legend-item"><span class="legend-line" style="background:#e6edf6;height:2px"></span>pooled σ against the firmware-RR reference (H10: a lower bound)</div>
+        </div>
+        <div class="chart-note">The dashed mark is what the hat reports over the published nights; the solid mark is what a reference measured on the same nights. Where they part, the hat is biased on that corner: errors the optical corners share move variance from them to the H10 (residue <code>2026-09-26-tch-hat-misattributes-shared-optical-error</code>). No literature mark is drawn: the one published HR error, Verity's upper-arm MAE (Schweizer &amp; Gilgen-Ammann 2025), is for a different body site from this ankle-worn Verity (PAT-SENSOR-PLACEMENT-CORRECTION).</div>
+      </div>
+      <div class="chart-card" id="cDiff">
+        <h4>Figure 2 — the pairwise differences the hat decomposes</h4>
+        <p>H10 − Verity · H10 − O2Ring · Verity − O2Ring, one-minute bins · coloured by the distal device</p>
+        <canvas id="ch_diff"></canvas>
+        <div class="ts-empty">Their variances are the hat's only inputs; dropouts and drift show here before they show in σ̂. The sd printed in each legend entry is the input the hat sees.</div>
+      </div>
+      <div class="chart-card" id="cRun">
+        <h4>Figure 4 — running σ̂ over cumulative overlap</h4>
+        <p>The hat re-solved on growing prefixes, every five minutes</p>
+        <canvas id="ch_running"></canvas>
+        <div class="ts-empty">A night that converges is one whose σ̂ you can quote; one that wanders is telling you about a regime change. A prefix whose corner went negative is a gap in that line, not a zero.</div>
+      </div>
+      <div class="chart-card" id="cTau" style="grid-column:1 / -1">
+        <h4>Figure 5 — σ̂ against averaging time</h4>
+        <p>The hat re-solved on τ-second means of whole runs of consecutive seconds · in brackets, σ̂(1 s)/√τ, the value white error would fall to</p>
+        <div id="tTau"></div>
+        <div class="ts-empty">White per-second error averages away as 1/√τ. A corner that stays well above its bracket at 30 s and beyond is carrying slow error — drift, or a smoothing window the other two devices do not share — which one σ̂ at 1 s cannot separate from noise.</div>
+      </div>
+      <div class="chart-card" id="cTri" style="grid-column:1 / -1">
+        <h4>Correlation triangle — what the corner gates read</h4>
+        <p>Pairwise Pearson r on the aligned grid · edge width ∝ |r| · below 0.5 in amber</p>
+        <div id="svg_tri" style="max-width:520px;margin:0 auto"></div>
+        <div class="ts-empty">The H10 gate fires when H10 decorrelates from both partners while they still agree; the Verity gate when its HR lands on a harmonic of the ECG.</div>
+        <div class="chart-note">Mean per-corner DSP confidence (the retired fused hat’s weights — they weight the diagnostic, not the σ above): <span id="kConf">—</span></div>
+      </div>
+    </div>
+
+    <div class="section-card" style="margin-top:var(--sp-4)">
+      <div class="section-card-title">Reading this night against the literature</div>
+      <div class="ts-cite">
+        <p><b>The method.</b> The three-cornered hat is clock metrology's answer to "how good is each instrument when none of them is a reference": with three simultaneous readings of the same quantity, the three pairwise-difference variances determine each instrument's own variance, provided their errors are independent. Its published extensions matter for what you see here — when that independence fails a corner's variance goes <b>negative</b>, which this page reports as an absence, and the literature has two principled fixes: the maximum-likelihood N-cornered hat, non-negative by construction with bootstrap uncertainties (Schatzman 2020, 2021), and the Groslambert covariance that outperforms the hat on exactly that case (Calosso et al. 2018). The same 3CH has been transplanted to atmospheric datasets with the same unknown-correlation limitation (Sjoberg et al. 2021) — the precedent for applying it to a co-recorded wearable HR trio.</p>
+        <p><b>The anchors.</b> The published statistic is <b>MAE</b> — trueness against an ECG criterion; TCH σ̂ is reference-free <b>precision</b>. They are different quantities, and for a zero-mean Gaussian error they relate as <code>σ ≈ MAE·√(π/2) ≈ 1.253·MAE</code>, so a published MAE maps to a comparable σ for an order-of-magnitude and <i>ranking</i> check, not an identity (validation doc §8). This page draws no such mark. The only published figure is for the Verity on the upper arm, and this Verity is on the ankle, so the comparison would test the body site and not the device. The pooled record in Figure 3 replaces the 24-night July medians that an earlier version drew; those medians and the ranking claimed from them are retired. Read the ranking from the solid marks, which a reference measured, and not from the dashed marks, which carry the hat's own bias. A single night is one draw from that distribution (<a href="sensor-trio-power-analysis.html">how many nights pin σ</a>).</p>
+        <ul class="ts-refs">
+          <li>Schweizer &amp; Gilgen-Ammann 2025, <i>JMIR Cardio</i> — Verity Sense upper-arm MAE 1.43 bpm, bias −0.05 bpm vs Polar H10. <code>doi:10.2196/67110</code></li>
+          <li>Budig 2021, <i>Sensors</i> — trackers against the H10 criterion, overall MAPE 2.85 %. <code>doi:10.3390/s22010180</code></li>
+          <li>Rehman 2024, <i>Sensors</i> — PPG heart rate in sleep, MAE &lt; 1 beat; Zhang 2020, <i>J Sports Sci</i> — wrist-PPG meta-analysis, sleep mean difference −0.40 bpm.</li>
+          <li>Tisyakorn 2024, <i>Sleep Breath</i> — Wellue O2Ring for OSA screening, AUC 0.91. <code>doi:10.1007/s11325-024-03232-9</code>; Cao 2021, <i>JMIR</i> — ring nocturnal HR, low bias.</li>
+          <li>Schatzman 2020 (IFCS-ISAF), 2021 — the N-cornered hat, maximum-likelihood form, bootstrap uncertainties.</li>
+          <li>Calosso et al. 2018, <i>IEEE TUFFC</i> — Groslambert covariance vs the three-cornered hat on the negative-variance case.</li>
+          <li>Sjoberg et al. 2021, <i>J Atmos Oceanic Tech</i> — the 3CH applied to atmospheric datasets; sensitivity to sample size, outliers and unknown error correlation.</li>
+          <li>Tepna, <code>docs/INTEGRATOR-TCH-REALDATA-VALIDATION-2026-07-06.md</code> §8, §9 — the anchor table and the method sweep; <code>analysis/published-numbers/tch-firmware-reference-*.json</code> — the pooled record Figure 3 draws.</li>
+        </ul>
+        <p>Cited references only — nothing on this page is fetched, and no published number reaches any computed value (<code>LITERATURE-USE-POLICY-2026-07-11</code> §2).</p>
+      </div>
+      <div class="ts-foot">Personal self-quantification, not a medical device. Time is floating wall-clock read back with <code>getUTC*</code>, so every axis is identical on any machine. Apache-2.0 · Tepna.</div>
+    </div>
+  </main>
+</div>
+<script src="entrance-guard.js"></script>
+<script src="hrvdex-chart.js"></script>
+<script src="analysis-stats.js"></script>
+<script src="metric-registry.js"></script>
+<script src="codegen/generated/tch-reference-record.js"></script>
+<script src="fused-night-ui.js"></script>
+<script src="sensor-trio-night.js"></script>
+</body>
+</html>

@@ -95,6 +95,10 @@
     spreadF: ['experimental', 'weighted IQR of the same lag — derived, and the weighting is unvalidated'],
     hat: ['experimental', 'classic three-cornered hat on 5-min PAT medians — assumes independent per-site errors; unvalidated'],
     hatF: ['experimental', 'the same hat on WEIGHTED 5-min medians — the independence assumption is unchanged and still unvalidated'],
+    nhat: [
+      'experimental',
+      'n-cornered hat over 3 or 4 sites on 5-min PAT medians — least squares over every pair dispersion; the chest→forehead leg rides a STATED 50-400 ms search band, not a measured one; unvalidated'
+    ],
     hatD: [
       'experimental',
       'the hat solved on FIRST DIFFERENCES of adjacent 5-min medians — removes a drift shared by all three sites, and is NOT comparable to the classic σ: differencing changes the estimand, so a smaller number here is not a better instrument'
@@ -571,6 +575,31 @@
       box.appendChild(svg);
     });
   }
+  /* THE N-CORNERED HAT, DRAWN BY THE SHARED PANEL (owner, 2026-11-29). It is the CLASSIC estimator only:
+     the worker builds the forehead corner on unweighted 5-min medians, so no fused twin is claimed. A
+     night without a headband file says so in words — an absent corner is never a blank panel (§∅). */
+  function drawFour(m) {
+    var box = el('fourHatF');
+    if (!box) return;
+    var f = m && m.forehead;
+    if (!f || !f.ok || !f.hat || !window.FusedNightUI) {
+      var p = document.createElement('p');
+      p.className = 'muted';
+      p.textContent = !f
+        ? PICK.forehead
+          ? 'the worker returned no forehead result'
+          : 'no Muse _RAW.txt was picked for this night — the forehead corner is absent'
+        : 'not solved: ' + (f.reason || 'no reason given');
+      box.appendChild(p);
+      return;
+    }
+    window.FusedNightUI.nCornerPanel(box, f.hat, {
+      unit: 'ms',
+      badge: function (h4) {
+        h4.insertAdjacentHTML('beforeend', evb('nhat'));
+      }
+    });
+  }
   function drawFigs(m) {
     if (typeof document === 'undefined' || typeof document.createElementNS !== 'function') return;
     var a = el('figSigma'),
@@ -752,8 +781,10 @@
           '</div>'
       );
     }
+    out.push('<h3 class="fn-h3">The fourth corner · chest · forehead · finger · ankle ' + evb('nhat') + '</h3><div id="fourHatF"></div>');
     host.innerHTML = out.join('');
     drawFigs(m);
+    drawFour(m);
   }
 
   /* ── INGEST: one night, one run, the worker unchanged ──────────────────────────────────────────
@@ -761,7 +792,7 @@
      question about one night, and the monitor's night-derived link hands it exactly one night's files
      (`NIGHT_INPUT` → `#fileInput`, `NIGHT_RUN` → `#run`). A second copy of that page's night grouping
      would be a second copy of its ingest, which is the thing this page exists NOT to do. */
-  var PICK = { ecg: null, verity: null, ring: null, ecgArr: null, ppgArr: null, ringArr: null, ecgAcc: null, ppgAcc: null };
+  var PICK = { ecg: null, verity: null, ring: null, ecgArr: null, ppgArr: null, ringArr: null, ecgAcc: null, ppgAcc: null, forehead: null, foreheadRuns: null, foreheadSeams: null };
   function classify(f) {
     var n = String(f.name || '');
     if (/_ECG\.txt$/i.test(n)) return 'ecg';
@@ -775,6 +806,10 @@
     if (/_PMDARRIVAL\.csv$/i.test(n)) return /Polar_H10/i.test(n) ? 'ecgArr' : /VeritySense/i.test(n) ? 'ppgArr' : /O2Ring/i.test(n) ? 'ringArr' : null;
     if (/_ACC\.txt$/i.test(n)) return /Polar_H10/i.test(n) ? 'ecgAcc' : /VeritySense/i.test(n) ? 'ppgAcc' : null;
     if (/_PPG\.txt$/i.test(n)) return /wellue|o2ring|viatom|checkme/i.test(n) ? 'ring' : 'verity';
+    /* THE FOURTH CORNER, OPTIONAL (owner, 2026-11-29: "Introduce 4th corner"). The Muse headband's raw
+       optical stream and its two sidecars, told apart by VENDOR as PAT Feasibility does (`roleOf`). This
+       page ignored them before, so a four-device night drew three corners and said nothing of the fourth. */
+    if (/^Muse_/i.test(n)) return /_RAW\.txt$/i.test(n) ? 'forehead' : /_RAWRUNS\.txt$/i.test(n) ? 'foreheadRuns' : /_RAWSEAMS\.txt$/i.test(n) ? 'foreheadSeams' : null;
     return null;
   }
   /* ── ONE SESSION PER DEVICE, CHOSEN BY STAMP — never "the first file of each kind" ─────────────────────────────
@@ -805,7 +840,7 @@
     }).file;
   }
   function onPick(files) {
-    PICK = { ecg: null, verity: null, ring: null, ecgArr: null, ppgArr: null, ringArr: null, ecgAcc: null, ppgAcc: null };
+    PICK = { ecg: null, verity: null, ring: null, ecgArr: null, ppgArr: null, ringArr: null, ecgAcc: null, ppgAcc: null, forehead: null, foreheadRuns: null, foreheadSeams: null };
     var cand = {};
     for (var i = 0; i < files.length; i++) {
       var k = classify(files[i]);
@@ -828,6 +863,11 @@
     // (Declaring the slot and the classifier without this line is what the intake test caught — the key
     // existed on the job and was always null, which reads as "no sidecar recorded".)
     PICK.ringArr = nearest(cand.ringArr, PICK.ring ? stampOf(PICK.ring.name) : tE);
+    // the headband's sidecars belong to ITS session, so they are matched to its raw file, not to the chest
+    PICK.forehead = nearest(cand.forehead, tE);
+    var tF = PICK.forehead ? stampOf(PICK.forehead.name) : tE;
+    PICK.foreheadRuns = nearest(cand.foreheadRuns, tF);
+    PICK.foreheadSeams = nearest(cand.foreheadSeams, tF);
     var have = Object.keys(PICK).filter(function (k) {
       return PICK[k];
     });
@@ -878,6 +918,11 @@
     if (PICK.ecgAcc && PICK.ppgAcc) {
       job.ecgAccFile = PICK.ecgAcc;
       job.ppgAccFile = PICK.ppgAcc;
+    }
+    if (PICK.forehead) {
+      job.foreheadFile = PICK.forehead;
+      job.foreheadRunsFile = PICK.foreheadRuns;
+      job.foreheadSeamsFile = PICK.foreheadSeams;
     }
     worker.postMessage(job);
   }
