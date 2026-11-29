@@ -158,7 +158,10 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     require_free_link()
     res = asyncio.run(mirror(a.address, a.out, a.redact))
-    pulled = sum(1 for v in res["files"].values() if str(v.get("status", "")).startswith("pulled"))
+    # `v["status"]`, never `.get("status", "")`: `walk` sets a status on EVERY entry it records (five
+    # arms, five statuses), so the default stood for a state that cannot arise, and a default standing
+    # in for absence is the §∅ bug. Line 178 below already read the key directly.
+    pulled = sum(1 for v in res["files"].values() if str(v["status"]).startswith("pulled"))
     print(
         json.dumps(
             {
@@ -177,7 +180,7 @@ def main(argv=None) -> int:
                 "failed": {
                     k: v["status"]
                     for k, v in res["files"].items()
-                    if not str(v.get("status", "")).startswith(("pulled", "already", "REDACTED"))
+                    if not str(v["status"]).startswith(("pulled", "already", "REDACTED"))
                 },
                 "manifest": os.path.join(a.out, "MANIFEST.json"),
             },

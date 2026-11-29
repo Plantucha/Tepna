@@ -16,6 +16,8 @@ import asyncio
 import json
 import os
 
+import pytest
+
 import polar_mirror as pm
 
 
@@ -298,3 +300,69 @@ def test_main_counts_the_directories_it_could_not_enumerate(monkeypatch, tmp_pat
     assert out["unlisted"] == 1
     assert "/" in out["unlisted_dirs"]
     assert "Do not wipe the device on this run." in printed
+
+
+# ── the CLI surface itself (mutation: `main` is one function, so every line in it is owed a test) ──
+#
+# These four tests exist because the mutation gate reported 22 survivors in `main` on the PR that
+# added `unlisted`. Every one of them sat on a line that no assertion observed: the help strings a
+# person reads to learn that `--out` holds personal data, the `required=True` that stops a mirror from
+# running against a default device, the address that reaches the radio, and the printed summary.
+# Exit-code assertions alone covered the function without observing any of it.
+
+
+def test_the_help_text_names_the_tool_and_warns_that_the_mirror_is_personal_data(capsys):
+    """`--help` is the only surface that carries these three sentences, and no exit code moves when
+    one of them goes blank. The `--out` line is a privacy instruction, not decoration."""
+    with pytest.raises(SystemExit) as e:
+        pm.main(["--help"])
+    assert e.value.code == 0
+    # argparse re-wraps a help string to the terminal width, so the comparison runs over collapsed
+    # whitespace. Asserting the raw text would pin the wrap column rather than the sentence.
+    out = " ".join(capsys.readouterr().out.split())
+    assert "Mirror a Polar device's PS-FTP filesystem to disk" in out
+    assert "local root (use a gitignored path — this is personal data)" in out
+    assert "blank files known to carry personal data" in out
+
+
+@pytest.mark.parametrize(
+    ("argv", "missing"),
+    [([], "--address"), (["--address", "AA:BB"], "--out"), (["--out", "/tmp/x"], "--address")],
+)
+def test_the_address_and_the_destination_are_both_required(argv, missing, capsys):
+    """Neither argument may fall back to a default. A mirror that picked its own destination would
+    write personal data to a path nobody chose, and one that picked its own address would talk to
+    whatever device answered."""
+    with pytest.raises(SystemExit) as e:
+        pm.main(argv)
+    assert e.value.code == 2
+    assert missing in capsys.readouterr().err
+
+
+def test_the_address_on_the_command_line_is_the_device_it_mirrors(monkeypatch, tmp_path):
+    """The three parsed arguments reach `mirror` in that order. A mutant that passed `None` for the
+    address kept every exit code and every printed count."""
+    seen = {}
+
+    async def fake_mirror(address, out, redact):
+        seen.update(address=address, out=out, redact=redact)
+        return {"dirs": {}, "files": {}, "errors": {}, "trust": "ok", "n_files_seen": 0}
+
+    monkeypatch.setattr(pm, "require_free_link", lambda: None)
+    monkeypatch.setattr(pm, "mirror", fake_mirror)
+    assert pm.main(["--address", "AA:BB:CC:DD", "--out", str(tmp_path), "--redact"]) == 0
+    assert seen == {"address": "AA:BB:CC:DD", "out": str(tmp_path), "redact": True}
+
+
+def test_the_summary_counts_the_files_seen_and_names_the_manifest_it_wrote(monkeypatch, tmp_path, capsys):
+    """Three printed facts that no test read: the count from `walk`, the manifest path a reader opens
+    next, and the indent that makes the object legible. `files_seen` is the denominator of every other
+    number in the object, so a mutant that read the wrong key published every count over `null`."""
+    monkeypatch.setattr(pm, "require_free_link", lambda: None)
+    _patch(monkeypatch, _FakeFs(TREE, BLOBS))
+    assert pm.main(["--address", "AA:BB", "--out", str(tmp_path)]) == 0
+    printed = capsys.readouterr().out
+    out = json.loads(printed)
+    assert out["files_seen"] == 3, "the count `walk` recorded, not a key that is absent"
+    assert out["manifest"] == os.path.join(str(tmp_path), "MANIFEST.json")
+    assert '\n  "dirs"' in printed, "two-space indent — a person reads this object"
