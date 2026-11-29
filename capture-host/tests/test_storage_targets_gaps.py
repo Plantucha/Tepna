@@ -182,7 +182,7 @@ def test_push_night_copied_but_unverified_when_verification_is_disabled(monkeypa
 def test_push_night_verified_only_when_the_recheck_finds_nothing_left(monkeypatch):
     _fake_run(monkeypatch, [(0, "sent 10 bytes"), (0, "sending incremental file list\nsent 12 bytes\ntotal size is 0")])
     r = _run(stg.push_night("/srv/x", stg.validate(RSYNC)))
-    assert r["ok"] is True and r["verified"] is True and "byte-for-byte" in r["detail"]
+    assert r["ok"] is True and r["verified"] is True and "same size and mtime" in r["detail"]
 
 
 def test_push_night_not_verified_when_the_recheck_still_lists_items(monkeypatch):
@@ -197,10 +197,14 @@ def test_push_night_not_verified_when_the_recheck_still_lists_items(monkeypatch)
 
 # ── test_target ─────────────────────────────────────────────────────────────────────────────────────
 def test_test_target_for_a_mount_defers_to_dest_status(monkeypatch):
-    monkeypatch.setattr(stg, "dest_status", lambda t: {"ready": True, "path": "/mnt/x", "reason": None})
+    monkeypatch.setattr(
+        stg,
+        "dest_status",
+        lambda t: {"ready": True, "path": "/mnt/x", "checked": stg.CHECK_ISMOUNT, "reason": None},
+    )
     t = stg.validate({"protocol": "nfs", "host": "nas", "share": "/v", "mountpoint": "/mnt/x"})
     r = _run(stg.test_target(t))
-    assert r["ok"] is True and "mounted and writable" in r["detail"]
+    assert r["ok"] is True and "no write was attempted" in r["detail"]
 
 
 def test_test_target_refuses_an_unimplemented_transfer_protocol():
@@ -241,3 +245,65 @@ def test_test_target_passes_an_identity_file_when_configured(monkeypatch):
     t["identity"] = ID_NAS
     _run(stg.test_target(t))
     assert any("-i" in a and ID_NAS in a for a in calls)
+
+
+# ── the two strings that claimed more than the check measured (2026-11-29) ──────────────────────────
+def test_push_night_states_the_criterion_the_argv_asks_for_and_never_claims_bytes(monkeypatch):
+    """Row `2026-11-28-rsync-push-claims-byte-for-byte-over-size-and-mtime`.
+
+    `rsync_argv` asks for `--checksum` nowhere, so neither the copy nor the `--dry-run` recheck reads a
+    byte of either tree: both compare size and mtime, and a file that arrived corrupted with both intact
+    clears them. The detail string said "copied and verified byte-for-byte" until 2026-11-29, which is a
+    claim about bytes nothing in this path ever read. The verdict itself does not change — `verified` is
+    still True, and the `.archived` marker still rides on it — only what the operator is told it means.
+    Pinned WHOLE, so a one-word edit to the sentence has to come here and say why."""
+    _fake_run(monkeypatch, [(0, "sent 10 bytes"), (0, "sending incremental file list\nsent 12 bytes\ntotal size is 0")])
+    r = _run(stg.push_night("/srv/x", stg.validate(RSYNC)))
+    assert r["verified"] is True
+    assert r["detail"] == "copied; the remote holds every file at the same size and mtime (no bytes compared)"
+    assert "byte-for-byte" not in r["detail"], "the claim this row exists to remove"
+    assert "--checksum" not in stg.rsync_argv("/srv/x", stg.validate(RSYNC), dry_run=True), (
+        "if the verify pass ever does read bytes, the sentence above is the thing that must change with it"
+    )
+
+
+def test_test_target_for_a_MOUNT_names_the_two_checks_and_never_says_writable(monkeypatch, tmp_path):
+    """Row `2026-11-28-test-target-claims-writable-without-a-write-probe`.
+
+    `dest_status` stats the path and does nothing else — no `os.access`, no `W_OK`, no probe write — so a
+    read-only remount, a full filesystem and a directory owned by another user all answered "mounted and
+    writable" to the operator who pressed the probe button. The arm now names the two checks that DID
+    run, and says that no write was attempted."""
+    mp = tmp_path / "archive"
+    mp.mkdir()
+    monkeypatch.setattr(stg, "MOUNT_ROOTS", tuple(stg.MOUNT_ROOTS) + (str(tmp_path),))
+    monkeypatch.setattr(stg.os.path, "ismount", lambda p: p == str(mp))
+    t = stg.validate({"protocol": "nfs", "host": "nas", "share": "/v", "mountpoint": str(mp)})
+    r = _run(stg.test_target(t))
+    assert r["ok"] is True
+    assert r["detail"] == (
+        f"{mp} is under an allowed mount root and has a filesystem mounted on it — no write was attempted"
+    )
+    assert "writable" not in r["detail"], "nothing in this path wrote anything"
+
+
+def test_test_target_for_a_LOCAL_mount_names_the_directory_check_not_the_mount_check(monkeypatch, tmp_path):
+    """`local` is the one mount kind decided by `isdir`, so "mounted" was wrong for it twice over. The
+    criterion comes from `dest_status`, which applied it, rather than from a second protocol branch here
+    that would be free to drift away from the call that measured."""
+    mp = tmp_path / "local-archive"
+    mp.mkdir()
+    monkeypatch.setattr(stg, "MOUNT_ROOTS", tuple(stg.MOUNT_ROOTS) + (str(tmp_path),))
+    r = _run(stg.test_target({"protocol": "local", "kind": "mount", "mountpoint": str(mp)}))
+    assert r["ok"] is True
+    assert r["detail"] == f"{mp} is under an allowed mount root and exists as a directory — no write was attempted"
+
+
+def test_test_target_for_a_REFUSED_mount_reports_the_reason_and_not_the_criterion(monkeypatch, tmp_path):
+    """`st["reason"] or …` — a target that is not ready owes the operator the fault, never the list of
+    checks. The unrooted mountpoint is the one refusal where `checked` is `None`, so this is also the arm
+    that would print "and None" if the fallback order were ever inverted."""
+    r = _run(stg.test_target({"protocol": "nfs", "kind": "mount", "mountpoint": "/etc"}))
+    assert r["ok"] is False
+    assert "not under an allowed mount root" in r["detail"]
+    assert "no write was attempted" not in r["detail"]

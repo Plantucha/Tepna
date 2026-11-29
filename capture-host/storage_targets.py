@@ -328,13 +328,28 @@ def due(schedule: dict, now: _dt.datetime, last_run: _dt.datetime | None) -> boo
     return last_run is None or last_run < opened
 
 
+# WHAT `dest_status` LOOKED AT, in the words a caller can hand to a person. Neither criterion reads or
+# writes one byte, so NEITHER CAN SAY A TARGET IS WRITABLE: a read-only remount, a full filesystem and a
+# directory owned by another user all pass both. `test_target` reported "mounted and writable" off these
+# checks until 2026-11-29 (row `2026-11-28-test-target-claims-writable-without-a-write-probe`).
+CHECK_ISDIR = "exists as a directory"
+CHECK_ISMOUNT = "has a filesystem mounted on it"
+CHECK_ROOT = "is under an allowed mount root"
+
+
 def dest_status(target: dict) -> dict:
     """Is this target ready to receive a night RIGHT NOW?
 
     For a mount target the answer is `os.path.ismount`, NOT `os.path.isdir`. An unmounted mountpoint is
     a perfectly good empty directory on the boot disk: `isdir` returns True, the mirror "succeeds", and
     350 MB/night lands on the wrong filesystem while the operator believes it is on the NAS. `local` is
-    the one mount-kind exception — it is a plain directory by definition, so isdir is the right test."""
+    the one mount-kind exception — it is a plain directory by definition, so isdir is the right test.
+
+    `checked` NAMES THE CRITERION THIS CALL APPLIED, for a caller that reports the answer to a person,
+    and it is `None` wherever no filesystem call ran at all — the mountpoint that never cleared the root
+    guard, and a transfer target, which is probed by `test_target` instead. Absence of a measurement is
+    null here and never a reassuring string (CLAUDE.md §∅). It names the TEST, not the outcome, so an
+    unmounted mountpoint still reports the criterion it failed."""
     kind = target.get("kind") or PROTOCOLS.get(target.get("protocol", ""), ("transfer",))[0]
     if kind == "mount":
         mp = target.get("mountpoint") or ""
@@ -348,6 +363,7 @@ def dest_status(target: dict) -> dict:
             return {
                 "ready": False,
                 "path": mp,
+                "checked": None,  # the root guard refused before any stat — nothing was examined
                 "reason": (
                     f"{mp!r} is not under an allowed mount root ({', '.join(MOUNT_ROOTS)})"
                     if mp
@@ -359,14 +375,20 @@ def dest_status(target: dict) -> dict:
             # we are inside `if kind == "mount"` and past the early return, so
             # `mp` is truthy and under an allowed root. No re-validation needed.
             ok = os.path.isdir(mp)
-            return {"ready": ok, "path": mp, "reason": None if ok else f"{mp} does not exist"}
+            return {
+                "ready": ok,
+                "path": mp,
+                "checked": CHECK_ISDIR,
+                "reason": None if ok else f"{mp} does not exist",
+            }
         exists = bool(mp) and os.path.isdir(mp)
         mounted = bool(mp) and os.path.ismount(mp)
         if mounted:
-            return {"ready": True, "path": mp, "reason": None}
+            return {"ready": True, "path": mp, "checked": CHECK_ISMOUNT, "reason": None}
         return {
             "ready": False,
             "path": mp,
+            "checked": CHECK_ISMOUNT,
             "reason": (
                 f"{mp} exists but nothing is mounted there — install the generated unit and start it, or "
                 f"nights would be written to the boot disk"
@@ -377,6 +399,7 @@ def dest_status(target: dict) -> dict:
     return {
         "ready": True,
         "path": None,
+        "checked": None,
         "reason": None,
     }  # a transfer target is probed by test_target(), not by a filesystem check
 
@@ -532,7 +555,17 @@ async def push_night(src: str, target: dict, timeout: float = 1800.0) -> dict:
     rc2, out2 = await _run(rsync_argv(src, target, dry_run=True), min(timeout, 300.0))
     pending = _pending_items(out2)
     if rc2 == 0 and not pending:
-        return {"ok": True, "verified": True, "detail": "copied and verified byte-for-byte"}
+        # THE CRITERION THE ARGV ASKS FOR, and not one word more. `rsync_argv` builds `-rlt --partial`
+        # and asks for `--checksum` nowhere, so this pass and the copy before it both compare size and
+        # mtime; a file that arrived corrupted with both intact clears them. This string read "copied and
+        # verified byte-for-byte" until 2026-11-29 (row
+        # `2026-11-28-rsync-push-claims-byte-for-byte-over-size-and-mtime`), which is a claim about bytes
+        # nothing here read. `confirm_night` already stated the honest criterion in its own docstring.
+        return {
+            "ok": True,
+            "verified": True,
+            "detail": "copied; the remote holds every file at the same size and mtime (no bytes compared)",
+        }
     return {
         "ok": True,
         "verified": False,
@@ -600,7 +633,14 @@ async def test_target(target: dict, timeout: float = 25.0) -> dict:
     kind = target.get("kind") or PROTOCOLS[target["protocol"]][0]
     if kind == "mount":
         st = dest_status(target)
-        return {"ok": st["ready"], "detail": st["reason"] or f"{st['path']} is mounted and writable"}
+        # NAMES THE TWO CHECKS THAT RAN, and never "writable". `dest_status` stats the path and does
+        # nothing else, so this arm cannot answer the question the operator presses the button to ask.
+        # The criterion comes FROM `dest_status`, which applied it: deriving it here from the protocol
+        # would be a second copy of that branch, free to drift away from the call that measured.
+        return {
+            "ok": st["ready"],
+            "detail": st["reason"] or f"{st['path']} {CHECK_ROOT} and {st['checked']} — no write was attempted",
+        }
     if target.get("protocol") != "rsync":
         return {
             "ok": False,

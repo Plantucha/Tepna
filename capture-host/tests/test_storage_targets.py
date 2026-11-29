@@ -316,14 +316,14 @@ def test_dest_status_honors_an_explicit_kind_over_the_protocol_default(tmp_path)
     target that declares kind=transfer must take the transfer path — ready, with no filesystem
     probe at all."""
     s = st.dest_status({"kind": "transfer", "protocol": "nfs", "mountpoint": str(tmp_path / "archive")})
-    assert s == {"ready": True, "path": None, "reason": None}
+    assert s == {"ready": True, "path": None, "checked": None, "reason": None}
 
 
 def test_dest_status_unknown_protocol_falls_back_to_transfer_kind():
     """The ("transfer",) default is the documented fallback for an unrecognized protocol: the kind
     resolves to transfer and the target is ready without a filesystem probe — never a crash."""
     s = st.dest_status({"protocol": "bogus"})
-    assert s == {"ready": True, "path": None, "reason": None}
+    assert s == {"ready": True, "path": None, "checked": None, "reason": None}
 
 
 def test_dest_status_local_protocol_reason_names_the_missing_path(tmp_path):
