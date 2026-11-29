@@ -82621,11 +82621,34 @@
           return (g < 30 ? 'light' : g < 75 ? 'medium' : 'heavy') === m.category;
         });
         T.eq('F3 · every category is the band of its own carbsAvg (one graded quantity, not two)', JSON.stringify(graded), '[true,true,true,true,true]');
-        /* ⚠ `carbCategory`'s `g == null ? 'medium'` default is UNREACHABLE and stays untested: both
-           of its call sites pass `Math.round(...)` of a summed number, so the argument is always a
-           number. Mutating that default survives, and no input through parseNutrition can change
-           that. Do not add an assertion chasing it — it would have to call carbCategory directly,
-           which is not exported and should not be exported for a branch nothing reaches. */
+        /* §∅ THE ABSENT GRAM COUNT (residue
+           `2026-11-28-glucodex-carb-category-grades-an-absent-gram-count-as-medium`). The old form
+           read `g == null ? 'medium'`, so a meal with NO gram figure took the grade of a measured
+           30-74 g meal. The arm is UNREACHABLE through parseNutrition — the one call site passes
+           `Math.round(...)` of a sum, and the serving push drops a serving whose carb cell is absent
+           before it can reach a bucket — so these legs call the function itself through
+           `GLUDSP._carbCategory`, which the DSP publishes for them. An unreachable default is still a
+           published grade: a later caller that relaxes the 8 g guard inherits whatever stands here,
+           and a mutant on this line survived every input the group above can build. */
+        var cc = G && G._carbCategory;
+        T.ok('GLUDSP._carbCategory reachable', typeof cc === 'function', 'export _carbCategory from glucodex-dsp.js');
+        if (typeof cc === 'function') {
+          T.eq(
+            '∅ an absent, non-numeric or non-finite gram count has NO band — null, never `medium`',
+            JSON.stringify([cc(null), cc(undefined), cc(NaN), cc('50'), cc(Infinity)]),
+            '[null,null,null,null,null]'
+          );
+          /* The measured bands are unchanged, and the two cut points are asserted from both sides so
+             a mutant that moves one by a gram cannot read as a pass. */
+          T.eq(
+            '∅ every measured band still reads as before, cuts at 30 and 75 included',
+            JSON.stringify([cc(0), cc(29), cc(30), cc(74), cc(75), cc(300)]),
+            '["light","light","medium","medium","heavy","heavy"]'
+          );
+          /* A measured 0 g meal is `light` and an absent one is `null`: the two states the old form
+             could not tell apart. */
+          T.ok('∅ a measured 0 g meal and an unmeasured meal are different answers', cc(0) !== cc(null) && cc(0) === 'light', String(cc(0)) + ' vs ' + String(cc(null)));
+        }
       }
     });
 
