@@ -840,7 +840,13 @@
       // genuine amplitude difference OR swapped roles of a genuinely-different pair — indistinguishable
       // from scale alone. So the honest surface is: flag departure from identity and show BOTH scale and
       // reciprocal, naming the two explanations. scale.a is SD/live (hence the 0.9977 pin).
-      scaleFarFromUnity: reg.slope > 0 && Math.abs(reg.slope - 1) > 0.15,
+      /* §∅ — NO FIT IS NOT A NEAR-IDENTITY FIT. `reg.slope > 0 && …` read `null > 0` as false, so the
+         two routes that fit no slope (`ols` returns `slope: null` at cross.js:116 `n < 2` and :141 a
+         degenerate denominator) published the clean "scale is near unity" answer on a card whose
+         `scale.a` already read `—`. This function already knows the difference: `_regOk` above guards
+         the residual consumer on the same null. An unfitted pair answers null — absent, not reassuring
+         — and the render arm (`if (c.scaleFarFromUnity)`) raises no alarm for either value. */
+      scaleFarFromUnity: _regOk && isFinite(reg.slope) ? reg.slope > 0 && Math.abs(reg.slope - 1) > 0.15 : null,
       blandAltman: { bias: bias, loLoA: bias - 1.96 * dsd, hiLoA: bias + 1.96 * dsd },
       divergence: { excursionFrac: A.length ? excursions / A.length : 0, pairedSamples: A.length },
       scaleOverTime: scaleOverTime,

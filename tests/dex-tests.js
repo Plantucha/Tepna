@@ -8352,12 +8352,37 @@
       //      unscorable channel FIRST and a flat channel second, an ordering test picks the absence.
       var absent = new Float64Array(FS * 200);
       absent.fill(NaN);
-      var flat = new Float64Array(FS * 200); // a real measurement of no pulsatility: SNR 0
-      var nullSel = P.pickChannel({ ch: [absent, flat], fs: FS });
+      /* A MEASURED near-zero SNR: noise band only, so the denominator is a real SD and the ratio is a
+         real ratio. The retired version of this assertion used an ALL-ZERO channel and called its 0 "a
+         real measurement of no pulsatility" — but a flat channel makes the denominator 0 too, and 0/0
+         is undefined. `std(noise) || 1e-6` manufactured the 0 that was read as the measurement; the
+         flat-channel arm below now pins the absence, and this channel carries the measurement. */
+      var noiseOnly = new Float64Array(FS * 200);
+      for (var q = 0; q < noiseOnly.length; q++) noiseOnly[q] = Math.sin(2 * Math.PI * 6.0 * (q / FS));
+      var nullSel = P.pickChannel({ ch: [absent, noiseOnly], fs: FS });
       T.eq('a channel whose every window is absent scores null, not 0', JSON.stringify(nullSel.scores[0].snr), 'null');
       T.eq('…and nWindows says nothing was aggregated', nullSel.scores[0].nWindows, 0);
-      T.eq('a measured SNR of 0 beats an unscored channel — the pick reads finiteness, not order', nullSel.idx, 1);
-      T.eq('…and that measured zero is reported as a number', JSON.stringify(nullSel.scores[1].snr), '0');
+      T.eq('a measured near-zero SNR beats an unscored channel — the pick reads finiteness, not order', nullSel.idx, 1);
+      T.ok(
+        '…and that measurement is a finite number, far below a pulse-bearing channel',
+        Number.isFinite(nullSel.scores[1].snr) && nullSel.scores[1].snr > 0 && nullSel.scores[1].snr < 1,
+        'snr=' + nullSel.scores[1].snr
+      );
+
+      /* ── 5 · §∅ — A FLAT CHANNEL HAS NO SNR AT ALL (TOP30 #26, ppgdex-dsp.js snrOfSlice).
+         `ns = std(noise) || 1e-6` floored the denominator of an UNDEFINED ratio, and the flat channel
+         is the arm a real input reaches: a dark, disconnected or unpopulated LED carries 0 in both
+         bands, 0/1e-6 published `snr: 0`, and a 0 here reads as a MEASURED absence of pulse on the
+         very score `channelSNR` → `pickChannel` ranks by. ⚠️ The sibling claim is NOT asserted, because
+         it is not reachable: a pulse over a zero noise band cannot occur through this filter — the
+         4–8 Hz bandpass of a pure 1 Hz sine leaks a real stopband residue (measured ratio 208), so
+         `ns` is never exactly 0 while `ps` is not. The floor's reachable damage is the fabricated
+         zero, and `nWindows: 0` now says what the aggregate actually found. */
+      var flat = new Float64Array(FS * 200); // dark / disconnected: no pulse band, no noise band
+      var flatSel = P.pickChannel({ ch: [flat, noiseOnly], fs: FS });
+      T.eq('a flat channel has no SNR — 0/0 is absent, not a measured 0', JSON.stringify(flatSel.scores[0].snr), 'null');
+      T.eq('…and no window was aggregated into it', flatSel.scores[0].nWindows, 0);
+      T.eq('…so it never wins the pick over a measured channel', flatSel.idx, 1);
     });
 
     /* ════ §4 #7 — WHAT THE PERFUSION INDEX DIVIDES BY, AND WHETHER ITS SERIES MOVES ═══════════════
@@ -55636,6 +55661,49 @@
       T.eq('CONTROL · the SAME 1800 samples at 0.5 Hz are one hour', [halfHz.fs, halfHz.usageHours], [0.5, 1]);
       var absentArg = D.prepare(0);
       T.eq('an absent argument keeps the pinned legacy shape', [absentArg.fs, absentArg.usageHours], [1, 0]);
+      /* TOP30 #9 — the `!raw` arms this function documents were UNREACHABLE for a nullish argument:
+         `raw.pressure` on the first line threw a TypeError, so only a falsy NON-object reached the
+         shape the comment promises. One absence, three answers. The three now agree. */
+      var shp = function (o) {
+        return JSON.stringify([o.t0Ms, o.fs, o.mode, o.usageHours, o.usageReason, o.pressureMaskOn.length, o.events.length, o.leak]);
+      };
+      T.eq('a null argument takes the same arm as the pinned falsy one, not a TypeError', shp(D.prepare(null)), shp(absentArg));
+      T.eq('…and so does no argument at all', shp(D.prepare()), shp(absentArg));
+      T.eq('…and the absent anchor is null, never undefined', JSON.stringify(D.prepare(null).t0Ms), 'null');
+
+      // ── ARM 1b · TOP30 #10 · the formatters over an absent anchor (Clock Contract §5) ─────────
+      /* A night's `t0Ms` is nullable BY DESIGN (`buildLongitudinal`: "an anchor is never fabricated"),
+         and `new Date(null)` is epoch 0 — so six unguarded call sites in cpapdex-render.js and
+         cpapdex-app.js printed `1970-01-01` / `00:00` for it, beside two sites that already guarded.
+         The guard moved into the formatter, so every consumer inherits one answer. */
+      T.eq('fmtDate over an absent anchor is an em dash, not 1970-01-01', D.fmtDate(null), '\u2014');
+      T.eq('fmtClock over an absent anchor is an em dash, not 00:00', D.fmtClock(null), '\u2014');
+      T.eq('fmtDateTime too, as ONE dash and not a dash pair', D.fmtDateTime(undefined), '\u2014');
+      T.eq('a NaN stamp is absent as well', [D.fmtDate(NaN), D.fmtClock(Infinity)], ['\u2014', '\u2014']);
+      T.eq('CONTROL · a measured anchor still formats, and from getUTC*', D.fmtDateTime(Date.UTC(2026, 5, 12, 22, 30)), '2026-06-12 22:30');
+      T.eq('CONTROL · a MEASURED epoch 0 is still a number, not an absence', D.fmtDate(0), '1970-01-01');
+
+      // ── ARM 1c · TOP30 #30 · the ISO arm's digit run is bounded (Clock Contract §2 step 4) ────
+      /* The compact 14-digit arm carries `(?!\d)` and a block comment on why; its ISO sibling eight
+         lines up carried neither, so the optional time tail stopped at its first legal match and left
+         the rest of a longer run unread — a plausible WRONG clock that §2.7 cannot see, because every
+         component of the window it took is legal. A malformed stamp is now ABSENT. */
+      var pt = D.parseTimestamp;
+      T.eq('an unterminated minute field refuses — it is not 22:30 with a digit dropped', JSON.stringify(pt('2026-06-12T22:301')), 'null');
+      T.eq('…nor is an unterminated second field 22:30', JSON.stringify(pt('2026-06-12T22:30:451')), 'null');
+      T.eq(
+        'CONTROL · the three legal shapes still parse',
+        [pt('2026-06-12T22:30').tMs, pt('2026-06-12 22:30:45').tMs, pt('2026-06-12T22:30:45.123').tMs],
+        [Date.UTC(2026, 5, 12, 22, 30), Date.UTC(2026, 5, 12, 22, 30, 45), Date.UTC(2026, 5, 12, 22, 30, 45, 123)]
+      );
+      T.eq('CONTROL · a sub-millisecond fraction keeps its first three digits', pt('2026-06-12T22:30:45.123456').tMs, Date.UTC(2026, 5, 12, 22, 30, 45, 123));
+      T.eq(
+        'CONTROL · a zone suffix still terminates the field (components verbatim, offsetMin null)',
+        JSON.stringify(pt('2026-06-12T22:30:45+02:00')),
+        JSON.stringify({ tMs: Date.UTC(2026, 5, 12, 22, 30, 45), offsetMin: null })
+      );
+      T.eq('CONTROL · the filename anchor the node actually reads is untouched', pt('20260612_222830_BRP.edf').tMs, Date.UTC(2026, 5, 12, 22, 28, 30));
+      T.eq('CONTROL · and its own unbounded-run guard still holds', JSON.stringify(pt('9920260612_222830_BRP.edf')), 'null');
 
       // ── ARM 2 · the EDF session ─────────────────────────────────────────────────────────────
       var noDur = D.buildSessionFromEdf(pldSet(null, 15, 120), {});
@@ -60866,7 +60934,12 @@
         T.ok('the Bland-Altman bias stays measured', isFinite(flat.blandAltman.bias), 'bias=' + flat.blandAltman.bias);
         T.ok('the limits of agreement stay measured', isFinite(flat.blandAltman.hiLoA) && flat.blandAltman.hiLoA > flat.blandAltman.loLoA, 'hi=' + flat.blandAltman.hiLoA);
         T.ok('the paired-sample count stays measured', flat.divergence.pairedSamples === n, 'paired=' + flat.divergence.pairedSamples);
-        T.ok('an absent scale is not far from unity either', flat.scaleFarFromUnity === false, 'scaleFarFromUnity=' + flat.scaleFarFromUnity);
+        /* TOP30 #29 — this used to assert `=== false`, which is the alarm's NEGATIVE verdict: "the
+           scale was read and it sits near unity". No scale was read. `_regOk` ten lines up already
+           guards the residual consumer on the same null, so the function held two answers for one
+           absent fit. `false` and `null` are both quiet at the render arm, so the card is unchanged
+           and the published field stops claiming a fit nobody made. */
+        T.eq('no fit is not a near-identity fit — the alarm is absent, not negative', flat.scaleFarFromUnity, null);
       }
       var flat5 = CX.compareChannel(
         {
