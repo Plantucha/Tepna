@@ -18619,9 +18619,13 @@ const PulseDex = window.PulseDex;
       }
       if (!hasTime || grp.includes('total') || ci.group < 0) {
         // aggregate to the day (sum nutrients)
-        if (!days.has(key)) days.set(key, { key, ms, energy: 0, netCarbs: 0, carbs: 0, sugars: 0, added: 0, fiber: 0, protein: 0, fat: 0, _n: 0 });
+        /* ABSENCE F2 — the accumulator starts NULL, not 0, so a MEASURED 0 g total stays distinguishable
+           from a day with no cell for that column. Starting at 0 made the two one state, and the map
+           below then could not tell them apart: it OR-ed every field with null, so 0 g added sugar read
+           as "not recorded" and the day left the correlation (§∅). */
+        if (!days.has(key)) days.set(key, { key, ms, energy: null, netCarbs: null, carbs: null, sugars: null, added: null, fiber: null, protein: null, fat: null, _n: 0 });
         const D = days.get(key);
-        for (const k of ['energy', 'netCarbs', 'carbs', 'sugars', 'added', 'fiber', 'protein', 'fat']) if (rec[k] != null) D[k] += rec[k];
+        for (const k of ['energy', 'netCarbs', 'carbs', 'sugars', 'added', 'fiber', 'protein', 'fat']) if (rec[k] != null) D[k] = D[k] == null ? rec[k] : D[k] + rec[k];
         D._n++;
       }
     }
@@ -18642,11 +18646,17 @@ const PulseDex = window.PulseDex;
       }
       mealMarkers = [...byMeal.values()].map((m) => {
         const mod = Math.round(m.minSum / m.n);
-        return { minOfDay: mod, category: carbCategory(m.carbs / Math.max(1, m.n * 0 + 1)), label: m.label, carbsAvg: Math.round(m.carbs) };
-      });
-      // category from per-occurrence average carbs
-      mealMarkers.forEach((mm) => {
-        mm.category = carbCategory(mm.carbsAvg);
+        /* F3 — `m.carbs` sums EVERY serving in this bucket across EVERY day of the file: the bucket is a
+           time of day (round(minOfDay / 45)), not a calendar day, so ten breakfasts merge into one. The
+           old expression divided that total by `m.n * 0 + 1`, a constant 1, and the forEach below then
+           re-graded the same rounded total — so the field named `carbsAvg` carried a multi-day total and
+           `carbCategory` graded it: ten 20 g breakfasts read `heavy` at 200 g where each was `light`.
+           Divided by the occurrence count, so the average is an average and the grade is a meal-sized
+           number. `carbsTotal` keeps the old quantity under its own name and `occurrences` names the
+           divisor, so a reader can tell an average over ten days from one over a single serving. */
+        const carbsTotal = Math.round(m.carbs);
+        const carbsAvg = Math.round(m.carbs / m.n);
+        return { minOfDay: mod, category: carbCategory(carbsAvg), label: m.label, carbsAvg, carbsTotal, occurrences: m.n };
       });
     }
 
@@ -18656,14 +18666,14 @@ const PulseDex = window.PulseDex;
       .map((d) => ({
         key: d.key,
         ms: d.ms,
-        energy: Math.round(d.energy) || null,
-        netCarbs: Math.round(d.netCarbs) || null,
-        carbs: Math.round(d.carbs) || null,
-        sugars: Math.round(d.sugars) || null,
-        added: Math.round(d.added) || null,
-        fiber: Math.round(d.fiber) || null,
-        protein: Math.round(d.protein) || null,
-        fat: Math.round(d.fat) || null
+        energy: d.energy == null ? null : Math.round(d.energy),
+        netCarbs: d.netCarbs == null ? null : Math.round(d.netCarbs),
+        carbs: d.carbs == null ? null : Math.round(d.carbs),
+        sugars: d.sugars == null ? null : Math.round(d.sugars),
+        added: d.added == null ? null : Math.round(d.added),
+        fiber: d.fiber == null ? null : Math.round(d.fiber),
+        protein: d.protein == null ? null : Math.round(d.protein),
+        fat: d.fat == null ? null : Math.round(d.fat)
       }));
 
     return { shape: hasTime && mealMarkers && mealMarkers.length ? 'servings' : 'daily', hasTime, daily, mealMarkers, nDays: daily.length, nServings: servings.length };
@@ -19267,7 +19277,18 @@ const PulseDex = window.PulseDex;
         stabilityScore: r.stabilityScore,
         pctActive: r.pctActive,
         tier: r.tier || null,
-        dawn: r.dawn && r.dawn.present ? { present: true, medianDelta: r.dawn.medianDelta } : { present: false },
+        /* §∅ — THREE STATES ON THE BUS. `dawnPhenomenon` answers `present: null` with a reason when no day
+           carries a 03–06h nadir beside at least two samples in 06–08h. This ternary tested truthiness only,
+           so null took the false arm: the canonical compute() export published a CHECKED negative and
+           dropped `reason`, while `glucoBuildSummaryExport` published the same record's null — two roads of
+           one node disagreeing about one fact. `false` now means only a measured rise below 20 mg/dL. */
+        dawn: r.dawn
+          ? r.dawn.present == null
+            ? { present: null, medianDelta: null, reason: r.dawn.reason || null }
+            : r.dawn.present
+              ? { present: true, medianDelta: r.dawn.medianDelta }
+              : { present: false }
+          : { present: null, medianDelta: null, reason: null },
         daypart: r.daypart || null
       },
       /* §F1.1 / §3.6 — the SLICEABLE trace. Without it `integrator-dsp.js hasCells` was always false, so
