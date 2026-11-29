@@ -30,8 +30,8 @@ ceiling, and `ecgdex-dsp.js` keeps its own header statement of it.
 - [x] **1 · The feature blocks.** `ecgdex-stage-features.js`: a beat series and an effort series in,
       357 columns per 30 s epoch out. Parity against `tests/vectors/ecgdex-stage-features.json`
       field `features`. **This PR.**
-- [ ] **2 · The evaluator and the model file.** The model file of schema `tepna.stage-formula/1` in,
-      posteriors out. Two things are new and both are data-driven, so the oximetry file needs no
+- [x] **2 · The evaluator and the model file.** The model file of schema `tepna.stage-formula/1` in,
+      posteriors out. **This PR.** Two things are new and both are data-driven, so the oximetry file needs no
       further code: `inputs.blocks` (a list of `{ prefix, first, count }`) and the design block
       `inputs`. A model file without `inputs.blocks` keeps the fixed block of 35, so the EEG model
       file and its fixtures stay byte-identical (@kestrel's ruling, board #10180 item 2).
@@ -77,6 +77,41 @@ The hand-off carries `strap-effort.excerpt.mjs`, which is how the lab made an ef
 pull request 3. Nothing in pull request 1 reads it, and the parity vector's effort series is
 synthetic, so this PR leaves it out rather than landing code no test here exercises.
 
+## 3b. What pull request 2 delivers
+
+`stage-formula.js` — the engine of a model file of this schema, under a name no node owns — and
+`ecg-two-pass-f4-lab-2026-11-24.json`, the fitted coefficients. The engine reads `inputs.blocks`
+from the file and holds one new design kind, `inputs`. A file with no `inputs.blocks` keeps the
+fixed block of 35 (@kestrel, board #10180 item 2).
+
+| what the new group holds | measured |
+|---|---|
+| posterior cells compared, over three cases | 1,920 (3 × 160 epochs × 4 classes) |
+| worst difference to the fit's stored posterior | **4.998e-8** against the 1e-4 tolerance |
+| epochs whose stage differs from the stored one | **0 of 480** |
+| `prepare`, `pfeat55` and `softmax` against `EEGSTAGE`'s own copies | 5,529 cells, **0 differ** |
+| the five never-measured columns, every epoch of the night | **absent in all 160** |
+| the refusal boundary | 77 of 155 beat columns absent scores, 78 refuses |
+
+**Why the engine carries no node name.** `eegdex-stage-model.js` is the first evaluator of this
+schema. It holds four design kinds shaped around 35 EEG inputs, and the ECG model uses none of
+them. The ECG model needs the block-driven `prepare`, the `inputs` kind, and two parts of the EEG
+file unchanged. So the generic parts live in a file no node owns, and the later EEG delegation needs
+no rename and no third file.
+
+**The cost, declared.** Until that delegation lands, `prepare`, `pfeat55` and `softmax` exist
+twice. Neither copy can drift in silence: each model's committed vector pins its own copy, and
+the new group holds the two copies against each other cell for cell. A delegation in this PR would
+move EEGDex's `manifestHash` AND its `computeHash`, so every corpus-backed EEGDex fixture would owe
+re-verification in the same diff as a new port (board decision #10200).
+
+**The refusals are the node's policy and not the fit's.** @kestrel ruled (board #10180 item 1): an
+epoch is `null` with the reason `ecg-unmeasured` at half or more of its 155 `ecg.` columns
+unmeasured; a night with no beat block is `null` with the reason `no-beat-block`; an absent effort
+block keeps the stages. The engine takes those values as an argument and holds none of them, so the
+oximetry line passes its own. `tests/vectors/ecgdex-stage-model.json` carries the ruled values, and
+the node of pull request 3 is held against the same numbers.
+
 ## 4. The absence rule (@kestrel's ruling, board #10180 item 1)
 
 - An epoch with half or more of its 155 `ecg.` columns not measured is `null`, reason
@@ -111,7 +146,10 @@ verdict, and @kestrel accepted it in board #10182.
 - No third-party project names in code, tests or text. `THIRD-PARTY.md` names the corpora, and no
   other file does. The cut source carried one such name in a comment, and this port does not.
 - The vectors stay synthetic, and no capture byte enters a test.
-- The model file is a fitted artefact: a hash pin and a provenance entry. That binds pull request 2.
+- The model file is a fitted artefact: a hash pin and a provenance entry. Pull request 2 pins the
+  bytes in `tests/vectors/ecgdex-stage-model.json`, which both test lanes check. The provenance is
+  the file's own `source` record, which names the lab file and its digest. The file enters no
+  `provenance/<App>.json`: those ledgers pin BUNDLES, and a model file is data a bundle reads.
 
 ## 7. Acceptance
 
@@ -121,8 +159,12 @@ verdict, and @kestrel accepted it in board #10182.
 - [x] PR 1 · the generator copy proven against `generator_check` before the blocks run.
 - [x] PR 1 · the module sits in BOTH test lanes: the lane that reads its text, and the lane that
       runs it.
-- [ ] PR 2 · the three `expected` cases agree within 1e-4 on every posterior, and give the same
-      stage on every epoch.
-- [ ] PR 2 · the EEG model file and its fixtures stay byte-identical.
+- [x] PR 2 · the three `expected` cases agree within 1e-4 on every posterior, and give the same
+      stage on every epoch. Measured: worst 4.998e-8 over 1,920 cells, and 0 epochs of 480 with
+      another stage.
+- [x] PR 2 · the EEG model file and its fixtures stay byte-identical. PR 2 does not touch
+      `eegdex-stage-model.js`, the two EEG model files or any bundle, so no EEG byte moves.
+- [x] PR 2 · the model file carries a hash pin. `tests/vectors/ecgdex-stage-model.json` holds the
+      digest of its bytes, and both test lanes compute that digest and hold the file against it.
 - [ ] PR 3 · the switch is OFF by default and the rule stager stays the default.
 - [ ] PR 3 · no deep amount on any surface, and the app text states the limits.
