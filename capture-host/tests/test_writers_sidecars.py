@@ -364,6 +364,7 @@ def test_link_log_layout_and_connected_flag(tmp_path):
         "frames_duplicated",
         "link_epoch",
         "address",
+        "battery_mv",
     ]
     up, down = (r.split(";") for r in _rows(str(p)))
     assert up[1:5] == ["Polar H10", "1", "-56", "80"]
@@ -544,8 +545,12 @@ def test_link_row_carries_the_address(tmp_path):
     w.write(WHEN, "Polar Verity Sense", True, -61, 94, None, None, 3, "24:AC:AC:0C:30:1E")
     w.close()
     head, row = p.read_text().strip().split("\n")
-    assert head.endswith(";address"), "address must be the LAST column (never shift an existing one)"
-    assert row.split(";")[-1] == "24:AC:AC:0C:30:1E"
+    cols = head.split(";")
+    # `battery_mv` was APPENDED after `address` on 2026-11-29, so `address` is no longer the last
+    # column. The contract this test holds is the one that matters: an existing column never SHIFTS.
+    assert cols[8] == "address", "address keeps its own column (never shift an existing one)"
+    assert cols[-1] == "battery_mv", "a new column is appended, never inserted"
+    assert row.split(";")[8] == "24:AC:AC:0C:30:1E"
 
 
 def test_a_rename_leaves_the_address_stable(tmp_path):
