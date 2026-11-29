@@ -350,14 +350,14 @@ model files.
 ## The data sets behind the ECG stage model
 
 `ecgdex-stage-features.js` computes the 357 columns that the coefficients of the ECG stage model of
-ECGDex describe. Those coefficients arrive with the model file of the next pull request, and this
-section comes FIRST because this project reads the licences before it pushes anything. No file of
+ECGDex describe. The coefficients themselves are now in this repository, in
+`ecg-two-pass-f4-lab-2026-11-24.json`. The file holds fitted numbers and no recording: no file of
 this line holds a sample of any recording, and no bundle fetches one.
 
 **A bundle owes the attribution notice when the model file enters it**, which is the pull request
-that adds the file. Two of the licences below ask for attribution as a condition, so that
-notice must name these corpora as the EEG notice names its own. Nothing in this pull request reaches
-a bundle, so nothing here is yet shown to a reader.
+that wires the model into ECGDex. Two of the licences below ask for attribution as a condition, so
+that notice must name these corpora as the EEG notice names its own. No bundle carries the model
+file yet, so nothing here is yet shown to a reader.
 
 The fit names 13 cohorts, and they reach 12 corpora: two of the names are two cohorts of one record.
 Seven of the names also fed the EEG models, so the section above already carries their rows; the

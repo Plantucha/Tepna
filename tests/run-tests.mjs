@@ -823,6 +823,12 @@ function readSources() {
        both load-bearing — the parity group below runs the module, and the source scans read it for the
        absence rule. */
     'ecgdex-stage-features.js',
+    /* THE ENGINE OF A STAGE-FORMULA MODEL FILE, node-agnostic, in BOTH lanes for the same reason:
+       the parity group RUNS it over the shipped ECG coefficients, and the source scans read its TEXT
+       for the absence rule. It also carries the second copy of `prepare`, `pfeat55` and `softmax`
+       that `eegdex-stage-model.js` still holds, and the group below holds the two copies against
+       each other cell for cell — a leg that needs BOTH modules in the execute lane. */
+    'stage-formula.js',
     'hrvdex-app.js',
     'oxydex-app.js',
     'oxydex-render.js',
@@ -3441,6 +3447,11 @@ async function main() {
        leave that group skipping and report the skip as a pass. It needs nothing loaded first — it
        attaches only `ECGFEAT`. Sets env.ECGFEAT. */
     'ecgdex-stage-features.js',
+    /* The engine of a stage-formula model file. Executed, not only scanned: the parity group
+       evaluates the shipped ECG coefficients over the committed night, and it holds this file's
+       `prepare`, `pfeat55` and `softmax` against `EEGSTAGE`'s own copies cell for cell. It needs
+       nothing loaded first — it attaches only `DexStageFormula`. Sets env.DexStageFormula. */
+    'stage-formula.js',
     /* The shared raw device frame reader. It must be EXECUTED, not only read: `ingestMuseRaw`
        resolves `global.MuseFrame` at call time and refuses by name without it, so a lane that only
        scanned the text would skip every muse group and report that as a pass. */
@@ -3692,6 +3703,29 @@ async function main() {
         return null;
       }
     })(),
+    /* THE ECG LINE'S MODEL FILE. A separate handle again, and for a sharper reason than the two
+       above: it is the first file of this schema that names `inputs.blocks`, so the groups hold it
+       against the EEG files to prove that the engine reads the blocks from the FILE and keeps the
+       fixed block of 35 for a file without them (Kestrel, board #10180 item 2). Each lane computes
+       its own digest, and `tests/vectors/ecgdex-stage-model.json` carries the pin. */
+    ecgStageModelDigest: (() => {
+      try {
+        return _nodeCrypto
+          .createHash('sha256')
+          .update(_nodeFs.readFileSync(join(ROOT, 'ecg-two-pass-f4-lab-2026-11-24.json')))
+          .digest('hex')
+          .slice(0, 16);
+      } catch {
+        return null;
+      }
+    })(),
+    ecgStageModel: (() => {
+      try {
+        return JSON.parse(_readOpt('ecg-two-pass-f4-lab-2026-11-24.json'));
+      } catch {
+        return null;
+      }
+    })(),
     /* THE NET'S MODEL FILE, the third shipped artefact of this node and the second KIND. It is a
        separate handle for the same reason as the two formula files: the groups hold the two kinds
        against each other over the same prepared input. Each lane computes its own digest, as
@@ -3811,6 +3845,7 @@ async function main() {
     MOTIONUI: ctx.MOTIONUI, // §RN: MotionDex's render layer — executed above, so a throw in it reds
     EEGFEAT: ctx.EEGFEAT, // EEGDex's stage-formula feature block — EXECUTED here, so its parity group runs
     ECGFEAT: ctx.ECGFEAT, // ECGDex's stage-formula feature blocks — EXECUTED here, so its 357-column parity group runs
+    DexStageFormula: ctx.DexStageFormula, // the stage-formula engine — EXECUTED here, so the posterior parity group runs
     EEGSTAGE: ctx.EEGSTAGE, // EEGDex's stage-formula evaluator — EXECUTED here too, so its parity group runs
     EEGNET: ctx.EEGNET, // EEGDex's stage NET — EXECUTED after the evaluator, so the 240-epoch parity group runs
     EEGDSP: ctx.EEGDSP, // EEGDex's staging engine — EXECUTED in this realm, so a throw in it reds
