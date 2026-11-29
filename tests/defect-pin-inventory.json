@@ -203,6 +203,13 @@
       "mechanism": "expected-value",
       "reaimed": "2026-11-28",
       "why": "It asserted the borrowed name `driftRange` and the DRIFT-DOMINATED label for a night whose drift was never measured, so the expectation was the defect's own output."
+    },
+    {
+      "file": "tests/dex-tests.js",
+      "quote": "/* TOP30 #29 — this used to assert `=== false`, which is the alarm's NEGATIVE",
+      "mechanism": "expected-value",
+      "reaimed": "2026-11-29",
+      "why": "It asserted `scaleFarFromUnity === false` over a pair that fitted no slope, so the expectation was the defect's own output: the alarm's negative verdict about a fit nobody made."
     }
   ]
 }
