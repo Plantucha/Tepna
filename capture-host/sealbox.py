@@ -337,8 +337,8 @@ def seal_or_reissue(
     header = existing_header(final)
     fp = F.fingerprint(_seal.public_raw(signing_key))
 
-    def _emit(status, result, reason, checked=1, persist=True):
-        obj = _verdict.make(
+    def _obj(status, result, reason, checked=1):
+        return _verdict.make(
             gate=GATE,
             status=status,
             population={"checked": checked, "eligible": 1, "excluded": 1 - checked},
@@ -349,8 +349,9 @@ def seal_or_reissue(
             tool=TOOL,
             commit=commit,
         )
-        if not persist:
-            return obj
+
+    def _emit(status, result, reason, checked=1):
+        obj = _obj(status, result, reason, checked)
         try:
             _verdict.write(vpath, obj)
         except OSError:
@@ -388,11 +389,10 @@ def seal_or_reissue(
         # object, with the verified seal's sha256 that the nightly audit (seal_audit.py) checks the bytes
         # against. The poller asks this question of every settled night every tick, so writing the answer
         # replaced that record within one poll interval.
-        return _emit(
+        return _obj(
             "NOT_APPLICABLE",
             None,
             f"seal revision {header.get('revision')} still matches the directory ({n_files} files, {n_bytes} bytes)",
-            persist=False,
         )
     revision = 1 if header is None else int(header["revision"]) + 1
     if header is None:

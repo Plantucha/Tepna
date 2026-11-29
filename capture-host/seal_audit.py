@@ -50,11 +50,10 @@ DECIDED = ("verified", "refused")  # a seal in any other state was not judged: e
 
 
 def sha256_file(path: str) -> str:
-    h = hashlib.sha256()
+    """Streamed, constant memory. `hashlib.file_digest` owns the read loop: a hand-written sentinel loop
+    turns into a loop that never ends under the mutation gate (UNDECIDED, not killed)."""
     with open(path, "rb") as fh:
-        for chunk in iter(lambda: fh.read(1 << 20), b""):
-            h.update(chunk)
-    return h.hexdigest()
+        return hashlib.file_digest(fh, "sha256").hexdigest()
 
 
 def seal_files(directory: str) -> list[str]:
@@ -71,7 +70,7 @@ def write_time_record(seal_path: str) -> tuple[str | None, int | None]:
     """(sha256, revision) from the write-time PASS object beside a seal; (None, None) when there is none —
     an absent record is absent, and the seal then goes through the full reader."""
     try:
-        with open(seal_path + ".verdict.json", encoding="utf-8") as fh:
+        with open(seal_path + ".verdict.json", "rb") as fh:  # bytes: json.load reads UTF-8 whatever the locale
             obj = json.load(fh)
     except (OSError, ValueError):
         return None, None
@@ -96,7 +95,7 @@ def load_keys(key_dir: str) -> tuple[str, dict]:
         key = serialization.load_pem_private_key(fh.read(), password=None)
     if not isinstance(key, ec.EllipticCurvePrivateKey):
         raise ValueError("the signing key is not an EC key")
-    with open(os.path.join(key_dir, sealbox.CARD_STORE_NAME), encoding="utf-8") as fh:
+    with open(os.path.join(key_dir, sealbox.CARD_STORE_NAME), "rb") as fh:
         store = json.load(fh)
     if not isinstance(store, dict) or not isinstance(store.get("keys"), dict):
         raise ValueError("the card store carries no keys")
@@ -129,7 +128,7 @@ def audit_one(path: str, *, ref_sha: str | None, known_revision: int | None, sto
     if v["status"] == "PASS":
         return {**entry, "state": "verified", "how": "unseal"}
     if v["status"] == "FAIL":
-        kind = (v.get("reason") or "").split(":", 1)[0]
+        kind = (v.get("reason") or "").partition(":")[0]
         return {**entry, "state": "refused", "how": "unseal", "kind": kind, "reason": v.get("reason")}
     return {
         **entry,
@@ -153,10 +152,9 @@ def audit(outbox: str, archive_dirs: list[str], *, key_dir: str) -> tuple[dict, 
         refs[os.path.basename(p)] = write_time_record(p)
         sha, rev = refs[os.path.basename(p)]
         states[p] = audit_one(p, ref_sha=sha, known_revision=rev, store=store, pin=pin)
-    for d in archive_dirs:
+    # An archive dir named twice, or configured as the outbox itself, is not audited twice.
+    for d in [d for d in dict.fromkeys(archive_dirs) if d != outbox]:
         for p in seal_files(d):
-            if p in states:
-                continue  # an archive dir configured as the outbox itself is not audited twice
             sha, rev = refs.get(os.path.basename(p), (None, None))
             states[p] = audit_one(p, ref_sha=sha, known_revision=rev, store=store, pin=pin)
     return states, None
@@ -230,8 +228,8 @@ def verdict_of(states: dict, reason: str | None, *, evidence: list[str], commit:
 
 def _write_json_atomic(path: str, obj) -> None:
     tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as fh:
-        json.dump(obj, fh, indent=1, sort_keys=True)
+    with open(tmp, "wb") as fh:  # bytes: the file is UTF-8 whatever the locale
+        fh.write(json.dumps(obj, indent=1, sort_keys=True).encode())
     os.replace(tmp, path)
 
 
@@ -248,7 +246,7 @@ def run(cfg: dict, *, now: _dt.datetime | None = None, commit: str | None = None
     os.makedirs(out_dir, exist_ok=True)
     state_path = os.path.join(out_dir, "state.json")
     try:
-        with open(state_path, encoding="utf-8") as fh:
+        with open(state_path, "rb") as fh:
             prev = (json.load(fh) or {}).get("seals") or {}
     except (OSError, ValueError):
         prev = {}  # a first run, or a state file nobody can read: every seal reads as new, which is the truth
@@ -259,8 +257,10 @@ def run(cfg: dict, *, now: _dt.datetime | None = None, commit: str | None = None
     if reason is None:
         _write_json_atomic(state_path, {"at": at, "seals": states})
     if moved:
-        with open(os.path.join(out_dir, "log.jsonl"), "a", encoding="utf-8") as fh:
-            fh.write(json.dumps({"at": at, "status": obj["status"], "changes": moved}, sort_keys=True) + "\n")
+        with open(os.path.join(out_dir, "log.jsonl"), "ab") as fh:
+            fh.write(
+                (json.dumps({"at": at, "status": obj["status"], "changes": moved}, sort_keys=True) + "\n").encode()
+            )
     _verdict.write(os.path.join(out_dir, "latest.verdict.json"), obj)
     return obj, moved
 
@@ -284,12 +284,10 @@ def verdict_sample() -> dict:
             reason=f"sealbox is not importable here ({exc}) — the sample audit did not run",
             tool=TOOL,
         )
-    with tempfile.TemporaryDirectory() as d:
-        night = os.path.join(d, "captures", "2026-01-01")
-        os.makedirs(night)
-        with open(os.path.join(night, "Sample_X_20260101_ECG.txt"), "w", encoding="utf-8") as fh:
-            fh.write("a;b\n1;2\n")
-        key_dir, outbox = os.path.join(d, "keys"), os.path.join(d, "outbox")
+    tmp = tempfile.TemporaryDirectory
+    with tmp() as night, tmp() as key_dir, tmp() as outbox:
+        with open(os.path.join(night, "Sample_X_20260101_ECG.txt"), "wb") as fh:
+            fh.write(b"a;b\n1;2\n")
         key, _ = sealbox.load_or_create_signing_key(key_dir)
         store, _ = sealbox.load_or_create_card_store(key_dir)
         sealed = sealbox.seal_or_reissue(
@@ -314,8 +312,9 @@ def verdict_sample() -> dict:
                 reason=f"the sample seal did not get written ({sealed['status']}: {sealed['reason']})",
                 tool=TOOL,
             )
-        states, reason = audit(outbox, [], key_dir=key_dir)
-        return verdict_of(states, reason, evidence=[TOOL, "capture-host/unseal.py"])
+        # The evidence names the seal it audited: the scratch directory is gone when the object is read.
+        names = [os.path.basename(p) for p in seal_files(outbox)]
+        return verdict_of(*audit(outbox, [], key_dir=key_dir), evidence=[TOOL, "capture-host/unseal.py", *names])
 
 
 def main(argv: list[str]) -> int:
@@ -325,7 +324,7 @@ def main(argv: list[str]) -> int:
     if len(argv) == 2 and argv[0] == "--config":
         import yaml
 
-        with open(argv[1], encoding="utf-8") as fh:
+        with open(argv[1], "rb") as fh:
             cfg = yaml.safe_load(fh) or {}
         obj, moved = run(cfg, commit=_verdict.commit_sha(os.path.dirname(os.path.abspath(__file__))))
         if obj is None:

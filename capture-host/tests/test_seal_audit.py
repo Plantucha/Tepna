@@ -171,6 +171,7 @@ def test_a_seal_with_no_record_goes_through_the_reader(tmp_path):
     os.unlink(sp + ".verdict.json")
     o, _ = SA.run(cfg)
     assert o["status"] == "PASS" and o["result"]["verified_by_reader"] == 1
+    assert o["result"]["verified_by_hash"] == 0  # a verify by the reader is not counted as one by hash
 
 
 def test_a_vanished_seal_is_a_change(tmp_path):
@@ -215,8 +216,46 @@ def test_sealing_off_examines_and_writes_nothing(tmp_path):
 
 def test_explicit_outbox_and_key_dir_are_honoured(tmp_path):
     cfg, sp = _box(tmp_path)
-    cfg["seal"].update(outbox=os.path.dirname(sp), key_dir=os.path.join(cfg["root"], "keys"))
-    assert SA.run(cfg)[0]["status"] == "PASS"
+    ob, kd = str(tmp_path / "elsewhere" / "ob"), str(tmp_path / "elsewhere" / "kd")
+    shutil.move(os.path.dirname(sp), ob)
+    shutil.move(os.path.join(cfg["root"], "keys"), kd)
+    cfg["seal"].update(outbox=ob, key_dir=kd)
+    o, _ = SA.run(cfg)
+    assert o["status"] == "PASS" and o["result"]["verified_by_hash"] == 1 and ob in o["evidence"]
+
+
+def test_the_files_written_are_exact_utf8_json_and_the_clock_is_utc(tmp_path):
+    cfg, sp = _box(tmp_path)
+    SA.run(cfg, commit="abc1234")
+    d = os.path.join(cfg["root"], "seal-audit")
+    raw = open(os.path.join(d, "state.json"), "rb").read()
+    st = json.loads(raw)
+    assert raw == json.dumps(st, indent=1, sort_keys=True).encode()
+    assert st["at"].endswith("+00:00")  # an aware UTC clock, never the box's naive local time
+    line = open(os.path.join(d, "log.jsonl"), "rb").read()
+    assert line == (json.dumps(json.loads(line), sort_keys=True) + "\n").encode()
+    assert json.load(open(os.path.join(d, "latest.verdict.json")))["producedBy"]["commit"] == "abc1234"
+
+
+def test_an_outbox_seal_older_than_its_record_is_refused_as_revision(tmp_path):
+    cfg, sp = _box(tmp_path)
+    rev1 = open(sp, "rb").read()
+    _reissue(cfg)  # the record beside the seal now names revision 2
+    open(sp, "wb").write(rev1)
+    o, _ = SA.run(cfg)
+    assert o["status"] == "FAIL" and o["result"]["refused"] == {os.path.basename(sp): "revision"}
+
+
+def test_each_archive_dir_is_audited_once_and_an_archive_only_seal_goes_through_the_reader(tmp_path):
+    cfg, sp = _box(tmp_path)
+    arch = tmp_path / "nas"
+    arch.mkdir()
+    shutil.copy(sp, arch / "other.tepna")  # no outbox seal of this name: no reference hash, no revision
+    cfg["seal"]["audit_dirs"] = [os.path.dirname(sp), str(arch), str(arch)]
+    o, moved = SA.run(cfg)
+    assert o["status"] == "PASS" and o["result"]["seals"] == 2
+    assert o["result"]["verified_by_hash"] == 1 and o["result"]["verified_by_reader"] == 1
+    assert [c["seal"] for c in moved] == [str(arch / "other.tepna"), sp]
 
 
 # ── the pieces ────────────────────────────────────────────────────────────────────────────────────────
@@ -343,9 +382,12 @@ def test_the_sample_whose_seal_was_not_written_is_NOT_RUN_with_the_sealer_reason
     assert o["status"] == "NOT_RUN" and "UNKNOWN: no RFC 6979" in o["reason"]
 
 
-def test_main(tmp_path, capsys):
+def test_main(tmp_path, capsys, monkeypatch):
     assert SA.main(["--verdict-sample"]) == 0
-    assert json.loads(capsys.readouterr().out)["gate"] == "seal-audit"
+    raw = capsys.readouterr().out
+    assert json.loads(raw)["gate"] == "seal-audit" and raw == json.dumps(json.loads(raw), indent=1) + "\n"
+    asked = []
+    monkeypatch.setattr(verdict, "commit_sha", lambda *a: asked.append(a) or "abc1234")
     assert SA.main([]) == 2 and "usage" in capsys.readouterr().err
     cfg, sp = _box(tmp_path)
     p = tmp_path / "c.yaml"
@@ -355,9 +397,76 @@ def test_main(tmp_path, capsys):
     assert SA.main(["--config", str(p)]) == 0
     out = capsys.readouterr().out.splitlines()
     assert out[0].startswith('seal-audit: {"event": "new"') and out[-1] == "seal-audit: PASS — every seal verified"
+    assert (os.path.dirname(os.path.abspath(SA.__file__)),) in asked  # verdict.make asks with no argument
+    latest = json.load(open(os.path.join(cfg["root"], "seal-audit", "latest.verdict.json")))
+    assert latest["producedBy"]["commit"] == "abc1234"
     assert SA.main(["--config", str(p)]) == 0 and capsys.readouterr().out == ""  # a quiet night prints nothing
     _flip(sp)
     assert SA.main(["--config", str(p)]) == 0
     assert "seal-audit: FAIL — refused: " in capsys.readouterr().out
     p.write_text("")
     assert SA.main(["--config", str(p)]) == 0 and "OFF" in capsys.readouterr().out
+
+
+def test_the_sample_names_the_seal_it_audited():
+    o = SA.verdict_sample()
+    assert o["status"] == "PASS" and "sample-2026-01-01.tepna" in o["evidence"]
+
+
+def test_audit_one_keeps_the_reason_of_every_seal_it_could_not_verify(tmp_path, monkeypatch):
+    d = tmp_path / "d.tepna"
+    d.mkdir()
+    e = SA.audit_one(str(d), ref_sha=None, known_revision=None, store={}, pin="")
+    assert e["state"] == "unreadable" and "d.tepna" in e["reason"]
+    f = tmp_path / "f.tepna"
+    f.write_bytes(b"x")
+
+    def gone(path):
+        raise OSError("moved away mid-audit")
+
+    monkeypatch.setattr(unseal, "read_header", gone)
+    e = SA.audit_one(str(f), ref_sha=None, known_revision=None, store={}, pin="")
+    assert e["state"] == "unreadable" and e["reason"] == "moved away mid-audit"
+    monkeypatch.setattr(unseal, "read_header", lambda path: {"keyId": 1})
+    monkeypatch.setattr(sealbox, "card_key_for", lambda store, k: b"k")
+    for status, reason, state, kind in [
+        ("FAIL", "oxum: a: b", "refused", "oxum"),
+        ("NOT_RUN", "no reader", "unreadable", None),
+        ("UNKNOWN", "it crashed", "unknown", None),
+    ]:
+        monkeypatch.setattr(unseal, "verdict", lambda *a, _s=status, _r=reason, **k: {"status": _s, "reason": _r})
+        e = SA.audit_one(str(f), ref_sha=None, known_revision=None, store={}, pin="")
+        assert (e["state"], e["kind"], e["reason"]) == (state, kind, reason)
+
+
+def test_changes_name_the_kind_and_whether_the_bytes_moved():
+    r = {"state": "refused", "kind": "oxum", "sha256": "aa"}
+    assert SA.changes({}, {"p": r}) == [{"seal": "p", "event": "new", "state": "refused", "kind": "oxum"}]
+    v = {"state": "verified", "kind": None, "sha256": "aa"}
+    assert SA.changes({"p": v}, {"p": r})[0]["bytes_changed"] is False
+    assert SA.changes({"p": v}, {"p": {**r, "sha256": "bb"}})[0]["bytes_changed"] is True
+
+
+def test_verdict_of_carries_the_commit():
+    o = SA.verdict_of({}, "keys gone", evidence=[SA.TOOL], commit="abc1234")
+    assert o["producedBy"]["commit"] == "abc1234"
+    o = SA.verdict_of({"p": {"state": "verified", "how": "hash"}}, None, evidence=[SA.TOOL], commit="abc1234")
+    assert o["status"] == "PASS" and o["producedBy"]["commit"] == "abc1234"
+
+
+def test_every_file_read_is_decoded_from_its_bytes_not_by_the_locale(tmp_path, capsys):
+    """A BOM, or a UTF-16 config, decodes from the bytes; a text-mode read refuses the first and garbles the second."""
+    cfg, sp = _box(tmp_path)
+    bom = b"\xef\xbb\xbf"
+    for f in (sp + ".verdict.json", os.path.join(cfg["root"], "keys", sealbox.CARD_STORE_NAME)):
+        raw = open(f, "rb").read()
+        open(f, "wb").write(bom + raw)
+    p = tmp_path / "c.yaml"
+    p.write_bytes(json.dumps(cfg).encode("utf-16"))
+    assert SA.main(["--config", str(p)]) == 0
+    assert capsys.readouterr().out.splitlines()[-1] == "seal-audit: PASS — every seal verified"
+    st = os.path.join(cfg["root"], "seal-audit", "state.json")
+    raw = open(st, "rb").read()
+    open(st, "wb").write(bom + raw)
+    o, moved = SA.run(cfg)
+    assert o["result"]["verified_by_hash"] == 1 and moved == []  # the kept state was read, so nothing is new
