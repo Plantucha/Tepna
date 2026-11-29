@@ -30,3 +30,34 @@ caught a force-push that would have discarded Kodiak's merge.
 `regen-<node>-goldens.mjs` regenerates them — expect to resolve those by hand, then regen.
 
 Memory: `base-merge-is-queue-mechanics`, `ahead-in-commits-behind-in-content`.
+
+## Moved from CLAUDE.md (2026-11-29, unit token-floor)
+
+CLAUDE.md keeps a short pointer to this section. The text below is verbatim.
+
+### 2c · Rebasing: use `rebase-safe`
+
+`main` moves every review cycle. An author PR carries no bundle (§5), so two PRs that share no source
+now conflict only on `provenance/**`, regenerated fixtures and `tests/dex-tests.js`. **Never** `git checkout origin/main -- $(git diff --name-only
+--diff-filter=U)` — right for a generated file, silently destructive for a source file, and the two share
+one conflict list.
+
+```sh
+node tools/rebase-safe.mjs            # fetch → rebase → auto-resolve generated → rebuild → verify
+node tools/rebase-safe.mjs --onto <ref>
+```
+
+- **Generated** (auto-resolved, rebuilt): the 10 provenance bundles + 2 orchestrators (read from
+  `manifest-gate.js MANIFEST_BUNDLES` + `build.mjs ORCHESTRATORS`), the analysis tools
+  (`build-analysis.mjs TOOLS`), the `docs/` paths their builders declare (`build-docs.mjs
+  --list-owned` plus `tools-index.mjs`'s single output), `provenance/**`. **`docs/MUTATION-INVENTORY.md`
+  is the one path a builder writes that stays SOURCE**, because its rebuild stamps today's
+  `last-verified` and reads journals git ignores, so no rebuild restores it. Never globbed; an
+  unreadable builder list fails closed.
+- **Source** (it stops): everything else. **`tests/dex-tests.js` conflicts on nearly every parallel PR** —
+  restore `main`'s copy and re-run your insertion, never keep one side wholesale.
+- **A conflict on a bundle means your branch staged one.** Restore it to the ref's bytes and drop it
+  from the PR; never resolve it (check 10, §5).
+- **After ANY rebase verify your change survived:** `git show HEAD:<file> | grep -c <identifier you added>`.
+
+Hook-enforced (`guard-shared-tree.sh` denies `git checkout <ref> -- <source>`; generated paths pass).

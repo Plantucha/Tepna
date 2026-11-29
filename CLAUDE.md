@@ -96,32 +96,9 @@ agent-coupled; detection is agent-neutral and lives in CI:
 | stale-brief overwrite | `.github/workflows/stale-file.yml` — a REQUIRED context, no escape hatch (rebasing IS the hatch) |
 | §2c rebase silently reverting source | none — not mechanically decidable; prevention only |
 
-### 2c · Rebasing: use `rebase-safe`
+### 2c · Rebasing → skill `rebase-then-verify`
 
-`main` moves every review cycle. An author PR carries no bundle (§5), so two PRs that share no source
-now conflict only on `provenance/**`, regenerated fixtures and `tests/dex-tests.js`. **Never** `git checkout origin/main -- $(git diff --name-only
---diff-filter=U)` — right for a generated file, silently destructive for a source file, and the two share
-one conflict list.
-
-```sh
-node tools/rebase-safe.mjs            # fetch → rebase → auto-resolve generated → rebuild → verify
-node tools/rebase-safe.mjs --onto <ref>
-```
-
-- **Generated** (auto-resolved, rebuilt): the 10 provenance bundles + 2 orchestrators (read from
-  `manifest-gate.js MANIFEST_BUNDLES` + `build.mjs ORCHESTRATORS`), the analysis tools
-  (`build-analysis.mjs TOOLS`), the `docs/` paths their builders declare (`build-docs.mjs
-  --list-owned` plus `tools-index.mjs`'s single output), `provenance/**`. **`docs/MUTATION-INVENTORY.md`
-  is the one path a builder writes that stays SOURCE**, because its rebuild stamps today's
-  `last-verified` and reads journals git ignores, so no rebuild restores it. Never globbed; an
-  unreadable builder list fails closed.
-- **Source** (it stops): everything else. **`tests/dex-tests.js` conflicts on nearly every parallel PR** —
-  restore `main`'s copy and re-run your insertion, never keep one side wholesale.
-- **A conflict on a bundle means your branch staged one.** Restore it to the ref's bytes and drop it
-  from the PR; never resolve it (check 10, §5).
-- **After ANY rebase verify your change survived:** `git show HEAD:<file> | grep -c <identifier you added>`.
-
-Hook-enforced (`guard-shared-tree.sh` denies `git checkout <ref> -- <source>`; generated paths pass).
+Use `node tools/rebase-safe.mjs`; never resolve a source conflict by taking a ref's copy (hook-enforced). After any rebase: `git show HEAD:<file> | grep -c <your identifier>`.
 
 ### 2d · Branch names collide across sessions — never a bare `--force`
 
@@ -200,43 +177,9 @@ column — `/tmp` is a 30 GB tmpfs invisible to `ps`. Deleting orphans there is 
 **The exception: a step that SPAWNS A CHILD under a fixed cap** can red under load. Such a gate prints
 `⏱ UNEXAMINED <producer>` and exits **2 — it could not look**; read the step's own message first.
 
-### 5 · Landing (*why → RATIONALE §👥.5, §👥.5b*)
+### 5 · Landing → skill `land-through-the-queue` (read it before you open or land a PR)
 
-- **Mergify merges** (`.mergify.yml`; replaced Kodiak 2026-11-18): every green non-draft PR without a
-  `do-not-merge` label enters its queue. To HOLD: `do-not-merge` — a draft holds only until it is green
-  (next bullet). A PR Mergify dequeued stays out after its checks turn green: read the `Mergify Merge
-  Queue` check-run title, and `@mergifyio requeue` your OWN PR.
-- **The walker undrafts — no person does** (owner, 2026-11-01).
-  `tepna-pr-walker.timer` (rig user unit, about every 90 s) runs `tools/pr-walker.mjs` under the shared
-  `Plantucha` login. Each pass marks a green draft ready while fewer than 4 PRs are out of draft, oldest
-  first; it also re-runs a red required check once per head, rebases a conflict via `rebase-safe`, and
-  merges when the queue bot sits idle. So a `ready_for_review` by `Plantucha` is the walker — read
-  `journalctl --user -u tepna-pr-walker.service` (local time), never ask the owner. A bird asking for
-  an undraft is usually already served: read `gh pr view` first. **A capture-host PR the walker lands
-  deploys to vigil, and it carries NO deploy hold** (owner, 2026-11-02): vigil's update path defers the daemon restart while the box records.
-- **An author PR carries no build output** (`GENERATED-OUT-OF-PRS-2026-10-20-BRIEF.md`, 2026-11-18).
-  Check 10 `no-build-outputs` in `tools/pr-compliance.mjs` is BLOCKING: no bundle, no `docs/` served
-  copy, no analysis page, no `docs/TOOLS-INDEX.md`. The PR carries the source, `provenance/<App>.json`
-  and the regenerated fixtures. After each merge the walker builds `origin/main` and opens a
-  `claude/regen-walker-*` PR with only the moved build outputs; that prefix is the one exemption, and
-  `journalctl --user -u tepna-pr-walker.service | grep REGEN` names it. Every CI lane builds before it
-  judges, so a tree holding main's bundles passes. Until that PR merges, `docs/` serves the previous
-  build, about one CI cycle. `node tools/rebase-safe.mjs --build-outputs "<p>"…` names the build
-  outputs among the paths you give it; quote each path (`Data Unifier.html`).
-- A green PR stuck with no queue bot: `node tools/queue-doctor.mjs --dry-run` names the state and
-  `node tools/land-pr.mjs <PR#>` drives one PR to merge.
-- **One PR per work-unit, not per increment.** Run the full gate once on the final state (a `-k` /
-  `--group=` filter that matches nothing reads as a pass); push before writing the changeset and PR body;
-  `git merge origin/main` locally and push once rather than `gh pr update-branch` + a second push.
-- **WIP cap: ≤ 4 open non-draft PRs repo-wide.** A finished unit waits for a slot.
-- **One open PR per coder, draft or not** (owner, 2026-11-07). Finish and land
-  one PR before you open the next. The fleet's one RESIDUE-only PR and the walker's own closure PRs
-  do not count against a coder.
-- **Collect when** the pool has drained AND (`pend=0` OR wedged against that workflow's own history)
-  AND every required check has a terminal SUCCESS/SKIPPED conclusion — a cancelled check reads as
-  `pend=0`. Never supersede a queued `tests` run under ~3 h. Check the pool before an update:
-  `gh pr list --state open --json statusCheckRollup --jq '[.[].statusCheckRollup[]?|.status]|group_by(.)|map({(.[0]):length})|add'`
-- **Remove your worktree when the PR merges: `node tools/wt-done.mjs <path>`**, one path per call.
+Mergify merges; the walker undrafts (never a person); an author PR carries **no build output** (check 10, BLOCKING); WIP cap ≤ 4 non-draft PRs; one open PR per coder; `node tools/wt-done.mjs <path>` after the merge.
 
 ### 6 · Tokens: the window is the cost (owner, 2026-10-11; brief TOKEN-DIET-2026-10-11)
 
@@ -249,10 +192,10 @@ column — `/tmp` is a 30 GB tmpfs invisible to `ps`. Deleting orphans there is 
 - **Write the handoff before you stop,** at every unit boundary and before a compaction: unit, branch,
   worktree, the exact stopping point, the next step, open questions, the doc-search query that found
   the prior work. The index is the memory; the note is what the index finds.
-- **A hook trims tool output** (`trim-output.sh`): over 200 lines you see the head, the tail,
-  a count and a path. Read the file when the tail is not the verdict (§4b).
+- **A hook trims tool output** (`trim-output.sh`): over 200 lines, or over 4,000 characters,
+  you see the head, the tail, a count and a path. Read the file when the tail is not the verdict (§4b).
 - **Window cap 300k.** Compact or exit at a unit boundary before the window passes 300k tokens. The floor
-  is 80k; the rest is conversation you carry. Write the handoff first.
+  is 43k fresh and 78k after a compaction (measured 2026-11-29, board #9903); the rest is conversation you carry. Write the handoff first.
 - **Two tools per turn.** `fleet-turns.mjs` prints tools/turn with its target (≥ 2.0) and the window
   median with its cap. A row that misses either is the first thing to fix in your next unit.
 - **Plan the turn before you take it.** List every read and check the next step needs, then issue them
@@ -353,26 +296,9 @@ layer: capture writer · sidecar · parser · DSP · export · render.**
 - A reviewer reads a `0` default, `?? 0`, `.get(k, 0)` or a zero-filled buffer standing in for absence as
   this bug.
 
-## 🧾 VERDICTS ARE MACHINE-READABLE (owner standing requirement 2026-09-21; *why → RATIONALE §🧾*)
+## 🧾 VERDICTS ARE MACHINE-READABLE → skill `emit-a-verdict`
 
-Every gate, oracle, audit or study that decides something emits ONE `tepna.verdict/1` object beside its
-prose (`verdict.js`; spec `briefs/VERDICT-CONTRACT-2026-09-21-BRIEF.md`). Prose explains; the object is
-the API.
-
-```json
-{ "schema": "tepna.verdict/1", "gate": "oracle-ecg-firmware-rr", "status": "PASS",
-  "population": { "checked": 52, "eligible": 52, "excluded": 0 },
-  "criterion": { "name": "rr_delta_median", "threshold": 8, "unit": "ms", "direction": "lte" },
-  "result": { "median": 0.45 }, "evidence": ["tools/oracle-ecg-firmware-rr.mjs"], "reason": null,
-  "producedBy": { "tool": "tools/oracle-ecg-firmware-rr.mjs", "commit": "3c0dbdec" }, "at": "2026-09-21T18:40:12Z" }
-```
-
-- `status` is exactly seven: `PASS · FAIL · SHORTFALL · UNDERPOWERED · NOT_RUN · NOT_APPLICABLE ·
-  UNKNOWN` (`NOT_RUN` examined nothing; `NOT_APPLICABLE` examined and the rule does not bind).
-- `checked + excluded = eligible`; `PASS` over `checked: 0` or with empty `evidence` is invalid; every
-  non-`PASS` carries a `reason`.
-- `criterion` is pre-stated; a threshold derived from the data it judges is `UNKNOWN`.
-- Adoption is a named set with a gate (`PARTIAL-ADOPTION-DETECTION`); the gate reds a status-printing tool outside it.
+Every gate, oracle, audit or study that decides something emits ONE `tepna.verdict/1` object (`verdict.js`; spec `briefs/VERDICT-CONTRACT-2026-09-21-BRIEF.md`). Seven statuses; `checked + excluded = eligible`.
 
 ## 📏 Units — metric is canonical (non-negotiable)
 Store and compute in metric (kg, cm, °C, mmol/L; clinical metric units where conventional: mmHg, bpm,
@@ -387,21 +313,9 @@ NORMS table — no imperial-keyed tables or duplicate formulas.
 (`licensing/dex-license.css`). **`Tepna` is the brand; `Ganglior` is the FROZEN bus codename** — never
 touch `ganglior.*` identifiers, the `ganglior.node-export` schema or the `fascia` alias.
 
-## 📚 Literature — `briefs/LITERATURE-USE-POLICY-2026-07-11-BRIEF.md` (REFERENCE)
-Three hard lines: (1) **no networked data in a bundle, ever** — a literature value reaching runtime is
-inlined at author time as a cited constant (gate `no-network.html`); (2) **no fabricated authority** — a
-paper-sourced number is `validated`-tier only with a real, checkable citation; (3) **attribution is
-mandatory** — author·year·journal·DOI in the doc + a source comment in code. A method that changes code
-gets its own executable brief.
+## 📚 Literature → skill `cite-literature` · `briefs/LITERATURE-USE-POLICY-2026-07-11-BRIEF.md`
 
-**Attribution is gate-backed** (`citation-ledger`, ledger `audits/CITATION-VERIFICATION-2026-08-05.json`):
-every DOI on a reader-facing surface (reference guides, `papers/**`, `docs/**.md`, root `*.js`, root
-`*.md`) sits in a citation naming the ledger's first author and a year within ±1. `briefs/`,
-`CHANGELOG.md` and DOI resolution are out. The gate also excludes the repo's own Zenodo deposit as a
-DOI, and it reads that set from `CITATION.cff`.
-For a corporate author, spacing variant or author-less Crossref record add `authorAliases` **with
-`aliasSource`** (`crossref-variant` | `from-paper`; `from-paper` on a record that has a Crossref author is
-red). **Never silence a finding by editing `firstAuthor`.**
+No networked data in a bundle; no fabricated authority; attribution is mandatory (gate `citation-ledger`).
 
 ## 🎙️ Capture provenance
 Raw ECG (Polar H10) and PPG (Polar Verity Sense) also arrive as **Polar Sensor Logger** exports
@@ -440,47 +354,9 @@ read `window.__provenanceOK` / `__gateA_ok` / `__gateB_ok`, never the body.
 - **GATE C — equivalence** in `Dex-Test-Suite.html`: when a leg reds, regenerate **all** that node's fixtures.
 - Hash recipes and record shapes: *RATIONALE §🔏 gates*.
 
-### Re-bundle checklist
+### Re-bundle checklist → skill `rebundle-and-gate`
 
-```sh
-node tools/build.mjs --all            # edit the *.js / .src.html first, then rebuild every carrier
-node tools/regen-<node>-goldens.mjs   # only for a node whose fixtures moved
-npm run check                         # ← the FULL gate. Not `build.mjs --check` alone.
-node tools/verify-fixtures.mjs        # stamps verifiedUnder over the real corpus
-git checkout -- <every build output>  # restore main's bytes; commit source + provenance + fixtures
-```
-
-- **You still build locally, and you never commit what you built.** `verify-fixtures.mjs`, the browser
-  lane and `Dex-Test-Suite.html?full` read built pages, so build before you gate. Then restore every
-  build output to main's bytes before you commit (§5, check 10). `wt-done.mjs` refuses a worktree
-  that still holds them. An orchestrator is a carrier that `--app` never rebuilds, so a `*-dsp.js`
-  edit owes `--all`.
-
-- **Pre-flight `npm run typecheck && npm run lint` BEFORE bundling** — a reflow after `build.mjs` moves
-  `manifestHash` and `computeHash` and re-runs the whole chain. Hook-enforced at commit by
-  `guard-format.sh` (staged `*.js`/`*.mjs` must be Biome-clean; hatch `CLAUDE_ALLOW_UNFORMATTED=1`).
-- **Four generated trees, four checks — `npm run check` runs them all; never a hand-picked subset:**
-
-| tree | built by | checked by |
-|---|---|---|
-| the 12 owned bundles | `tools/build.mjs` | `npm run build:check` |
-| `docs/` served copies of those bundles | `tools/build-docs.mjs` | `npm run verify:docs` |
-| the analysis tools | `tools/build-analysis.mjs` | `npm run verify:analysis` |
-| `docs/TOOLS-INDEX.md` (stalened by `tools/`, not by a re-bundle) | `tools/tools-index.mjs` | `npm run verify:tools-index` |
-
-  The enumeration is `package.json` (`grep -E '"(verify|build):' package.json`), not this table. CI
-  builds every tree before it checks, so a stale committed copy is the walker's to regenerate, not yours.
-- **Stage by explicit path, and never a path `--build-outputs` names** — not the `git add` line
-  `build-docs.mjs` prints.
-- `build.mjs` auto-writes `manifestHash` and re-stamps code-gated fixtures — never hand-edit either;
-  never use `super_inline_html`. **Owned ≠ in GATE A:** `build.mjs` owns **`CLAIM ownedBundles = 12`**
-  bundles — the 10 in `manifest-gate.js MANIFEST_BUNDLES` (9 apps + `Integrator.html`) plus
-  **`CLAIM orchestrators = 2`** orchestrators (`Data Unifier.html`, `OverDex.html`); GATE A covers the 10,
-  `--check` all 12 (markers machine-checked).
-- **Regenerate a moved fixture OUTPUT by re-running the app on its committed inputs**
-  (`tools/regen-<node>-goldens.mjs`), never by editing a hash.
-- If GATE A/B already reconcile, do not hand-edit a ledger — a hash moving with no edit of yours is a
-  concurrent session; rebase and re-run `build.mjs`.
+Order: `typecheck && lint` → `build.mjs --all` → regen goldens → `npm run check` (the FULL gate) → `verify-fixtures.mjs` → restore every build output to main's bytes before you commit.
 
 ### 🐍 capture-host has its own gate — `capture-host/check.sh`
 
@@ -525,21 +401,9 @@ caption is correct when a badge sits on every series it draws.
   `grep -lc 'data-inline-src="<file>"' *.html`. **Export-inert is the narrower claim, and it still
   owes the rebuild** (a render-file comment moves `manifestHash`, not `computeHash`).
 
-## 📦 Releases (CONTROLLED-RELEASES-2026-07-05; *why → RATIONALE §📦*)
-One suite SemVer in `suite.manifest.json`; `RELEASE-MANIFEST.json` append-only history; `CHANGELOG.md`
-the human view. Three identities, never conflated: release SemVer · bundle `manifestHash` · brief
-filename+status. Never hand-type a version anywhere (bundle `<title>`/badge strings are build-stamped
-placeholders).
-- **Bump:** MAJOR breaks a contract (`ganglior.node-export`, Clock Contract, `ganglior.crossnight`, a
-  metric's identity/units, node removal) · MINOR adds compatibly · PATCH fixes (a moved fixture output
-  is PATCH and regenerates fixtures).
-- **Each work-unit drops a changeset** (`changes/*.md` — `bump`/`type`/`brief`; `changes/README.md`).
-  `release-ledger` check 7: code that moved since the last snapshot requires a pending changeset.
-- **The release is ONE unattended command — `node tools/release.mjs --full`** (stamp → `build.mjs
-  --all` → `build-docs` → `npm run check` → PR → merge → tag → GitHub Release → `wt-done`; `--status`,
-  `--resume`). If it cannot do a step, fix the tool. Cadence is a mechanism: `tools/release-due.mjs`
-  under `tepna-release-due.timer` cuts at 7 days or 100 commits since the last tag.
-- 62304/13485-**aligned**, not conformant (`docs/COMPLIANCE/`); runtime SOUP empty by design.
+## 📦 Releases → skill `worktree-to-pr` · `node tools/release.mjs --full`
+
+One suite SemVer; never hand-type a version. Each work-unit drops a `changes/*.md` changeset.
 
 ## ✅ Known non-issues — do not re-investigate
 - **Fonts:** no woff2, no `@font-face`, no CDN; `'Inter'`/`'IBM Plex Mono'` fall through to system faces
