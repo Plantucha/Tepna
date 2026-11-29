@@ -60,6 +60,11 @@
    so it is stable across rebuilds and across anyone who recomputes it, and no tuning pass can move a
    task between halves by changing the tool. Nobody tunes a hook, a skill or a prompt against the
    held-out half.
+   ── THE WRITE READING (§3 of `WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md`) ──────────────────────────
+   A build writes the tracked benchmark `audits/DEFECT-BENCHMARK.json`, which `defect-bench-solve` and
+   `residue-citations` read. A run launched from another worktree would write the set into a tree no
+   PR of this unit carries. It resolves the write tree through `writeRootOrDie` at the write site; the
+   prior set it reads keeps its own reach.
    ════════════════════════════════════════════════════════════════════════ */
 import { readFileSync, writeFileSync, existsSync, mkdtempSync, rmSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -76,6 +81,7 @@ import { createRequire } from 'node:module';
    rows carried that escape. */
 import { splitRowCells } from './residue-ids.mjs';
 import { isCliEntry } from './argv-guard.mjs';
+import { writeRootOrDie } from './write-root.mjs';
 
 const Verdict = createRequire(import.meta.url)('../verdict.js');
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -462,8 +468,10 @@ function build() {
     excluded,
     proofs
   };
-  mkdirSync(dirname(outPath), { recursive: true });
-  writeFileSync(outPath, JSON.stringify(set, null, 2) + '\n');
+  /* The write tree is the checkout the run started in; `writeRootOrDie` refuses on a disagreement. */
+  const writePath = join(writeRootOrDie(import.meta.url), opt('--out', OUT_DEFAULT));
+  mkdirSync(dirname(writePath), { recursive: true });
+  writeFileSync(writePath, JSON.stringify(set, null, 2) + '\n');
 
   const v = verdictFor(set, commit);
   const ok = Verdict.validate(v);
