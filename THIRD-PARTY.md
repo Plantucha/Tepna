@@ -244,15 +244,20 @@ this page.
 
 ---
 
-## The data sets behind the EEG stage formula
+## The data sets behind the EEG stage models
 
-Two model files carry the coefficients of the EEG stage formula that
-`eegdex-stage-model.js` evaluates: `eeg-stage-model-base-2026-11-17.json`, which
-scores one pass, and `eeg-stage-model-two-pass-2026-11-24.json`, which scores
-two. Both fits read the SAME 8 public sleep corpora, under the same 14 fit
-names, so this one section answers for both files. Neither file holds a sample
-of any recording, and no bundle fetches one. Each licence below asks for
-attribution, so this section names each corpus.
+Three model files carry the fitted numbers of the EEG stage models of EEGDex.
+`eeg-stage-model-base-2026-11-17.json` scores one pass and
+`eeg-stage-model-two-pass-2026-11-24.json` scores two. Both hold the
+coefficients of the formula, and `eegdex-stage-model.js` evaluates them.
+`eeg-stage-net-p88-2026-11-28.json` holds the weights of the small net, and
+`eegdex-stage-net.js` evaluates it. All three fits read the SAME 8 public sleep
+corpora, under the same 14 fit names, so this one section answers for all three
+files. No file holds a sample of any recording, and no bundle fetches one.
+
+Two of the three licences below ask for attribution as a condition. CC0 asks
+for none. This section names every corpus of the three fits, because the
+project gives the credit to all of them.
 
 Each row gives the identifier, the version and the licence that this project
 read AT THE SOURCE on 2026-11-24: the snapshot's own description file, the
@@ -294,3 +299,40 @@ Every licence above sits inside the set that this project accepts: CC0, CC BY
 non-commercial use, for a share-alike term, or for a signed agreement. The
 sources also give three versions that the hand-off left open: 1.1 for `hmc`,
 1.0.0 for `ucddb` and 1.0.0 for `capslpdb`.
+
+### What each licence permits for a model fitted on the data
+
+A fitted model is not a copy of a recording. It is a work that this project
+made from the contents of a database. So the question here is narrow. May this
+project put the fitted numbers inside a bundle that a reader keeps, and what
+must travel beside them?
+
+This project read the three licence TEXTS at their source on 2026-11-28, and
+every clause number below comes from those texts. This table records what each
+licence says, and it is not legal advice.
+
+| licence, and the fit names under it | the clauses that answer | what the text permits | what must travel with the model |
+|---|---|---|---|
+| **CC0 1.0** — `boashb` · `boaspsg` · `boashb.ff` · `boaspsg.ff` · `boashb.fm2` · `surrey` · `anphy` · `anphy.ff` | §2 the waiver; §3 the fallback licence; §4 the limits | Every use, for every purpose, and a commercial one among them. The text puts NO condition on a person who redistributes the work, or anything that person makes from it. §4 keeps trademark and patent rights out of the waiver, and it clears no third-party right. | Nothing. This project names the corpus anyway. |
+| **CC BY 4.0** — `isleeps` · `isleeps2` · `isleeps2.c` · `hmc` | §2(a)(1)(B) and §3(a)(4) for the share; §3(a)(1) for the notice; §4(b) and §4(c) for the database right | Adapted Material may be shared. §3(a)(4) lets this project put its own terms on its own contributions, while those terms may not stop a recipient from meeting the licence. Apache-2.0 stops nothing. §4(b) makes a database that this project derives from the contents into Adapted Material. | The credit to the creator, a copyright notice, a notice of this licence, a notice of the warranty disclaimer, a link to the material, and a statement that this project changed it. §3(a)(1). |
+| **ODC-By 1.0** — `ucddb` · `capslpdb` | §1.0 for the definition; §3.1 for commercial use; §4.3 for the notice | A fitted model is a Produced Work, because §1.0 covers a work that results from the use of the whole or a substantial part of the Contents. §4.3 says that a Produced Work does NOT carry the §4.2 database notices. §3.1 includes commercial use. No share-alike term reaches a Produced Work. | One notice, when this project publicly uses the Produced Work: the notice tells the reader that the contents came from the database, and that the database is available under this licence. §4.3. |
+
+**No licence of the 8 corpora blocks a fitted model from entering a bundle.**
+No row is non-commercial, no row is share-alike, and no row asks for a signed
+agreement. The three texts sit at `creativecommons.org/publicdomain/zero/1.0/`,
+`creativecommons.org/licenses/by/4.0/` and `opendatacommons.org/licenses/by/1-0/`,
+each one under its `legalcode` page where it has one.
+
+### The notice travels with the bundle, and this page does not
+
+A `Foo.html` of this project is ONE file, and a reader keeps that file alone.
+This page stays in the repository, so it does not reach the reader of the
+bundle. A bundle that inlines a fitted model therefore carries its own notice.
+
+`EEGDex.html` inlines `eeg-stage-model-base-2026-11-17.json` today, and that
+page names no corpus and no licence: a search of the built page for `BOAS`,
+`ds005555`, `cEEGrid`, `iSLEEPS`, `ANPHY`, `Haaglanden`, `CC BY`, `CC0` and
+`ODC` returns 8 counts of 0. The two hits for `ucddb` and `capslpdb` are the
+`fit.names` string of the model file, which is an identifier and not a notice.
+`briefs/EEGDEX-STAGE-NET-2026-11-28-BRIEF.md` carries the fix as an acceptance
+item, and the one notice answers for all three model files.
