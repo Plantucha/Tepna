@@ -38,8 +38,17 @@ def sd_notify(state: str) -> bool:
 
 def watchdog_period_sec() -> float | None:
     """A safe ping cadence = HALF the WatchdogSec systemd configured (via WATCHDOG_USEC), so a ping is
-    never late even with scheduling jitter. None when the unit set no watchdog (nothing to ping)."""
+    never late even with scheduling jitter. None when the unit set no watchdog (nothing to ping).
+
+    The half carries NO FLOOR, and a floor here was a fabricated cadence — a constant answering where
+    the unit had measured an interval out. Under a 2 s WatchdogSec the old 1.0 s floor was longer than
+    the safe half; at 1 s or less it reached the deadline itself. The daemon then pinged late on every
+    cycle, and systemd killed the process this watchdog exists to keep alive.
+
+    `WATCHDOG_USEC=0` names no interval, so it is no cadence. It reads as None, like an absent
+    variable — never as a one-second one."""
     usec = os.environ.get("WATCHDOG_USEC")
     if not usec or not usec.isdigit():
         return None
-    return max(1.0, int(usec) / 1_000_000 / 2)
+    half = int(usec) / 1_000_000 / 2
+    return half if half > 0 else None

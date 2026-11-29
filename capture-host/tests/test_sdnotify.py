@@ -48,9 +48,27 @@ def test_watchdog_period_is_half_the_configured_interval(monkeypatch):
     assert sdnotify.watchdog_period_sec() == 60.0
 
 
-def test_watchdog_period_floors_at_one_second(monkeypatch):
-    monkeypatch.setenv("WATCHDOG_USEC", "500000")  # 0.5 s → half is 0.25, floored to 1.0
-    assert sdnotify.watchdog_period_sec() == 1.0
+def test_watchdog_period_is_the_measured_half_below_one_second(monkeypatch):
+    """The old floor answered 1.0 s here — twice its own 0.5 s deadline, so systemd killed the daemon on
+    the first cycle. A floor is a fabricated cadence, and 0.5 s has a real half."""
+    monkeypatch.setenv("WATCHDOG_USEC", "500000")  # 0.5 s deadline → ping every 0.25 s
+    assert sdnotify.watchdog_period_sec() == 0.25
+
+
+def test_watchdog_period_never_reaches_its_own_deadline(monkeypatch):
+    """Every returned period is the measured half, which leaves the other half as jitter margin. The
+    1.0 s floor broke this for every WatchdogSec of 2 s or less."""
+    for usec in (250_000, 500_000, 1_000_000, 1_500_000, 2_000_000, 120_000_000):
+        monkeypatch.setenv("WATCHDOG_USEC", str(usec))
+        period = sdnotify.watchdog_period_sec()
+        assert period == usec / 1_000_000 / 2, f"WATCHDOG_USEC={usec} returned {period}, not the half"
+        assert period < usec / 1_000_000, f"WATCHDOG_USEC={usec} returned {period}, at or past the deadline"
+
+
+def test_watchdog_period_none_when_zero(monkeypatch):
+    """`0` names no interval, so it is no cadence at all."""
+    monkeypatch.setenv("WATCHDOG_USEC", "0")
+    assert sdnotify.watchdog_period_sec() is None
 
 
 def test_watchdog_period_none_when_unset(monkeypatch):
