@@ -820,17 +820,20 @@ function selftest() {
   const unscored = refpickOf(perNull, SHIPPED_RULE, { pickChannel: PP.pickChannel, harmonicOutlierRefIdx: PP.harmonicOutlierRefIdx, rec: recNull });
   fail += ok(unscored.scored === false && unscored.score === null, 'a record no channel scored reports score null and scored false, never a zero');
   fail += ok(unscored.idx === 0, 'the index stays the real position `analyze` derives feet on, so a leg still measures the node');
-  /* MEASURED, and NOT this unit's to change: an ALL-ZERO channel is scored, at `snr: 0`. A constant
-     stream carries no pulse, so a leg reading `scored` as "a reference was chosen on evidence" would
-     read this record wrong. The flag answers for the scorer and never for the signal, and that is
-     `ppgdex-dsp.js`'s own question. This assertion records the reading so a later change reds here. */
+  /* ↻ RE-AIMED 2026-11-29 (TOP30 #26). This used to assert that an ALL-ZERO channel is SCORED, at
+     `snr: 0` — the reading `ns = std(noise) || 1e-6` produced, where 0/0 came out as a floor-divided
+     zero. The note said a later change would red here, and this is that change: `snrOfSlice` answers
+     null for an undefined ratio, so a dark, disconnected or unpopulated LED now scores no window at
+     all. The flag still answers for the scorer and never for the signal, which stays
+     `ppgdex-dsp.js`'s own question. A constant stream carries no pulse, and the helper now says the
+     scorer measured nothing rather than reporting a zero it never measured. */
   const recZero = { fs: FS, durSec: SEC, n: 64, ch: [new Float32Array(64)] };
   const zero = refpickOf(
     recZero.ch.map((c) => PP.detectChannel(c, recZero.fs)),
     SHIPPED_RULE,
     { pickChannel: PP.pickChannel, harmonicOutlierRefIdx: PP.harmonicOutlierRefIdx, rec: recZero }
   );
-  fail += ok(zero.scored === true && zero.score === 0, 'MEASURED · the shipped pick scores an all-zero channel at 0, and this helper reports that read rather than a null it never measured');
+  fail += ok(zero.scored === false && zero.score === null, 'MEASURED · the shipped pick scores no window on an all-zero channel, and this helper reports that absence rather than a floored zero');
   /* 🔴 THE REFUSALS. Each one would otherwise let a leg declare the shipped rule and run another. */
   const throws = (fn) => {
     try {
