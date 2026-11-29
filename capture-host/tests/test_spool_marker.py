@@ -40,6 +40,19 @@ def test_an_absent_marker_is_None_and_says_so(tmp_path):
     assert M.load_day(str(tmp_path / "nothing.txt")) == (None, M.ABSENT)
 
 
+def test_a_marker_with_a_NON_UTF8_BYTE_is_None_and_names_the_error(tmp_path):
+    """The header promises that an unreadable marker reads as `None`. A non-UTF-8 byte raises
+    `UnicodeDecodeError`, which is a `ValueError` and not an `OSError`, so the first two handlers did
+    not match it and `load_day` RAISED. The caller reads the marker at coroutine entry, above the
+    loop and outside the try that wraps the pull, so that raise ended the daily CPAP spool pull
+    before its first sleep. `save_day` writes ASCII, so no byte this box wrote can reach here."""
+    p = tmp_path / "M.txt"
+    p.write_bytes(b"2026-10-18\n\xff\xfe")
+    day, reason = M.load_day(str(p))
+    assert day is None
+    assert reason != M.ABSENT and "unreadable" in reason and "UnicodeDecodeError" in reason
+
+
 def test_an_unreadable_marker_is_None_and_names_the_error(tmp_path):
     """A directory where the marker should be. The reason has to separate this from absence: one is
     a box that has never pulled and the other is a box that cannot read its own records."""

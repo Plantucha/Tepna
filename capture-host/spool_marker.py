@@ -67,7 +67,13 @@ def load_day(path):
             text = fh.read()
     except FileNotFoundError:
         return None, ABSENT
-    except OSError as exc:
+    except (OSError, UnicodeDecodeError) as exc:
+        # `UnicodeDecodeError` is a `ValueError`, so an `OSError` handler alone did not catch it and
+        # `load_day` RAISED on a non-UTF-8 byte. The caller reads this at coroutine entry
+        # (`capture.py` `_cpap_spool_loop`), above the loop and outside the try that wraps the pull,
+        # so the raise ended the daily spool pull before its first sleep and a restart re-read the
+        # same file. `save_day` writes ASCII only, so the trigger is a marker this box did not write.
+        # It reads as unreadable rather than unparsable: `_parse` never sees the text.
         return None, f"unreadable: {type(exc).__name__}: {exc}"
     day = _parse(text)
     if day is None:
