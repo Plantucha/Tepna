@@ -2079,6 +2079,32 @@
         "PUBLISHED-NUMBER-PROVENANCE-2026-09-15-BRIEF.md"
       ],
       "notes": ""
+    },
+    {
+      "version": "3.1.0",
+      "date": "2026-11-29",
+      "bump": "minor",
+      "name": "",
+      "manifestHashes": {
+        "ECGDex": "5b0f74a940bd",
+        "OxyDex": "a1e11436b927",
+        "PulseDex": "e5537597cde5",
+        "GlucoDex": "19e42f41ea80",
+        "PpgDex": "2b854df6ae94",
+        "HRVDex": "c129df5e981c",
+        "CPAPDex": "6c87d661f770",
+        "Integrator": "ab6d2a2a7e1f",
+        "MotionDex": "c2d47503c203",
+        "EEGDex": "bb4397ccd539"
+      },
+      "briefs": [
+        "EEGDEX-STAGE-NET-2026-11-28-BRIEF.md",
+        "SIGNAL-QUALITY-TABLE-2026-11-14-BRIEF.md",
+        "LOCAL-QWEN-SWEEPS-2026-11-22-BRIEF.md",
+        "DEEP-AUDIT-II-2026-07-18-BRIEF.md",
+        "DEVICE-TIME-HANDLING-2026-10-29-BRIEF.md"
+      ],
+      "notes": ""
     }
   ]
 }
