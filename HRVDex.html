@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="a36da6b4fb2a" data-compute-hash="6aeda3dcd4a1">
+<html lang="en" data-manifest-hash="c45f2a343881" data-compute-hash="6982631a47ef">
 <head>
 <!--
   HRVDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-0/4J9SLGxLNIwbZruFbXE708Em+Oz72FHhgZpEhRUUs=' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-61EKDHjZmWpqft4k+a/I1q50bB2joJ6+ZPKAsLdYZno=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-752dHc+hG5ypCbgraOWnmt6w88TZfwFC6jzboNKSiGM=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8PRBTa79fUaN2zhWDMHlkkyA9S3dSTeqfWILOdsEo0k=' 'sha256-8uGkzHbQAd3I80hXGNPa1aYxZwhmEZKxkoCNC87gEQc=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-HFbeC2ccorXKIkmAm7K1+BnVi05+S27G6xG0wYr7Uso=' 'sha256-Hjjq/dyCl54f7PO5KlTqSvb1kgh7Gm/NWD/7cWt770E=' 'sha256-JGpGAy4Cg7SQYROJGszfN1J0ctgzSZuz7qBEHqyvLL8=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-S7oiiKAsdZiGzULn0nl1JhGrzJFdM+x4GFDM5jQKgec=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-ijqw1Dqho3TqLMKjXw7fB9fR8zjWbi4Wx21EqjBv/uw=' 'sha256-ixrKU5kIc29203vBU3fLYNmpTjhsiDZHeati2rA5Ua4=' 'sha256-orvBZlJUlXU6Xdf1LiHeobOeqZWhzFkmKqQ5+UypHKU=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-rGLXpq6j83e52OeAgGBacK4aHjjThJi9JZ+3sNfxISw=' 'sha256-sQmrdbt+afleU7hGJUW0uCjEVXnb/lT8RQFsO3WfSv8=' 'sha256-vl6tow0L7WsGiN4dVUarolrMpkD739GxIfw/7QK+aBs='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+FS6RiWZyEAc6/jVr+JdkPV2zlaoIlak1x2xG2kraww=' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-1jzVwkI1MT5YI/yHixdQMgKWMduI/vDiWSSZKkcgxKk=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8PRBTa79fUaN2zhWDMHlkkyA9S3dSTeqfWILOdsEo0k=' 'sha256-8uGkzHbQAd3I80hXGNPa1aYxZwhmEZKxkoCNC87gEQc=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-HFbeC2ccorXKIkmAm7K1+BnVi05+S27G6xG0wYr7Uso=' 'sha256-Hjjq/dyCl54f7PO5KlTqSvb1kgh7Gm/NWD/7cWt770E=' 'sha256-JGpGAy4Cg7SQYROJGszfN1J0ctgzSZuz7qBEHqyvLL8=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-ijqw1Dqho3TqLMKjXw7fB9fR8zjWbi4Wx21EqjBv/uw=' 'sha256-lwGRC1zyKMeg/g0IlH5/RZgHyus1fUUA6U2PTkY6R/g=' 'sha256-orvBZlJUlXU6Xdf1LiHeobOeqZWhzFkmKqQ5+UypHKU=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-rGLXpq6j83e52OeAgGBacK4aHjjThJi9JZ+3sNfxISw=' 'sha256-sQmrdbt+afleU7hGJUW0uCjEVXnb/lT8RQFsO3WfSv8=' 'sha256-vl6tow0L7WsGiN4dVUarolrMpkD739GxIfw/7QK+aBs=' 'sha256-y/IS+TDjDw3M1lDmgaIUIxwYyzuHAOBxG+wjrUKBwIc='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>HRVDex — Heart Rate Variability Analyzer · v3.0.0</title>
@@ -4129,6 +4129,16 @@ body.light .topbar::after{ opacity:.25; }
     submit: 'data-act-submit'
   };
 
+  /* ∅ A DECLARED ACTION WITH NO HANDLER IS NAMED, ONCE. An element carrying `data-act="…"` promises
+     that using it does something. When the name was never registered — a rename, a typo, an action
+     removed with its module — the control is dead and NOTHING said so: the failure reached the user as
+     "the button does not work", with no trail for the author. The rest of the suite refuses this
+     silence (sq-table.js throws when a row names a lane with no resolver; makeTable throws on a
+     partial dependency set), and this dispatcher was the one registry that answered a missing entry
+     with nothing. ONCE PER NAME, never per event: a dead control fires on every use, and a repeated
+     line would bury the first. The message quotes the attribute and the name, because the name alone
+     does not say which event type lost its handler. */
+  var warnedMissing = Object.create(null);
   function dispatch(type, event) {
     var attr = ATTR[type];
     if (!attr) return;
@@ -4136,8 +4146,16 @@ body.light .topbar::after{ opacity:.25; }
     if (start && start.nodeType !== 1 && start.parentElement) start = start.parentElement; // climb off text nodes
     var el = start && start.closest ? start.closest('[' + attr + ']') : null;
     if (!el) return;
-    var fn = handlers[el.getAttribute(attr)];
-    if (typeof fn === 'function') fn(el, event);
+    var name = el.getAttribute(attr);
+    var fn = handlers[name];
+    if (typeof fn === 'function') {
+      fn(el, event);
+      return;
+    }
+    if (!warnedMissing[name]) {
+      warnedMissing[name] = 1;
+      if (typeof console !== 'undefined' && console && typeof console.warn === 'function') console.warn('[DexActions] no handler for ' + attr + '="' + name + '" — the control does nothing');
+    }
   }
 
   function install(doc) {
@@ -6264,7 +6282,7 @@ body.light .topbar::after{ opacity:.25; }
      and CPAPDex publish no timing provenance, so a consumer cannot tell "one clock" from "nobody
      looked", and those are different facts.
 
-     This is the ONE builder. Nine keys, always all nine, in this order, whatever the node:
+     This is the ONE builder. Fourteen keys, always all fourteen, in this order, whatever the node:
 
        timingSource  'device+host' | 'host' | 'device' | 'device-only' | 'none'
        independent   true | false | null  — Clock Contract §7: was the host column a SECOND clock?
@@ -6272,6 +6290,8 @@ body.light .topbar::after{ opacity:.25; }
        spanMs        number | null        — the span the `ppm` below was measured over
        ppm           number | null        — the smoothed divergence rate
        spanPpm       number | null        — the same ratio BEFORE the running median
+       ppmEstimator  'end-to-end-median' | 'single-window' | null  — which arm produced the `ppm`
+       ppmUncertainty number | null       — sigma-y at this span in ppm, the CONSERVATIVE bound that sizes the `ppm`
        resyncs       int | null           — device-clock resync steps detected
        seams         int | null           — discontinuities in the PUBLISHED axis
        rate          number | null        — the sample rate the node SPENDS, after any correction
@@ -7808,7 +7828,15 @@ body.light .topbar::after{ opacity:.25; }
     var whtr = null,
       whtrRisk = null;
     var waist = +p.waist;
-    if (waist > 40 && waist < 200) {
+    /* §∅ A ZERO HEIGHT IS NOT A SHORTER BODY, IT IS NOT A BODY HEIGHT. `_hOk` above already refuses
+       BMI, BSA, IBW and RMR on the height a stored manual 0 arrives as, and this division kept it:
+       with H = 0 the ratio was Infinity, `Infinity >= 0.5` is true, and the derived panel printed
+       `WHtR Infinity (↑ risk)` under a `validated` badge with basis `you` — an absent denominator
+       published as a risk verdict. The height predicate is the same one the four values beside this
+       one use, so an absent height leaves `whtr` and `whtrRisk` null and the tile prints nothing.
+       A height the reader never entered still resolves to its cited population default, which is a
+       height: the ratio keeps computing and carries the `pop default` chip. */
+    if (_hOk && waist > 40 && waist < 200) {
       whtr = +(waist / H).toFixed(2);
       whtrRisk = whtr >= 0.5 ? 'elevated' : 'ok';
     }
@@ -11183,6 +11211,21 @@ body.light .topbar::after{ opacity:.25; }
     var v = parseFloat(s);
     return isFinite(v) ? v : null;
   }
+
+  /* ∅ — A ZERO HEART RATE IS AN ABSENT HEART RATE, AND 0 bpm IS NOT A SAMPLE A WEARER CAN PRODUCE.
+     §∅ warns against value-keyed absence because `0` is a legal sample on an amplitude channel — an
+     ECG crosses zero, an ACC axis rests there. A RATE has no such reading: a heart rate of 0 is
+     outside the physiologic domain, so it never competes with a real measurement for the same value.
+     Both ingests below therefore null it, and the four columns that consume `_hr` then refuse under
+     their own named reason rather than publishing arithmetic over a stand-in. Measured before this
+     guard: a row carrying `_hr: 0` and a fully wearer-entered profile returned a finite seven-term
+     Baevsky AP (d_bap) and a finite d_ortho, because `_all(0)` is TRUE — 0 is a finite number. Its
+     two siblings over the same field (`d_vei`, `d_vo2_base`) already demanded `> 0`, so this makes
+     the four agree about one absence instead of two columns disagreeing with the other two.
+     Residue row 2026-11-28-hrvdex-baevsky-ap-from-population-defaults, second half. */
+  function rateOrNull(v) {
+    return typeof v === 'number' && isFinite(v) && v > 0 ? v : null;
+  }
   /* First PRESENT alias wins; absent everywhere ⇒ null (never a real-looking 0). The `a || b || 0`
    idiom this replaces conflated three different things — "not in this file", "blank cell", and "the
    vendor really scored 0" — and stored the last one for all three. DEEP-AUDIT-FOLLOWUPS §B3. */
@@ -11253,7 +11296,7 @@ body.light .topbar::after{ opacity:.25; }
       r._upReason = 'no-upstream-export';
       // TRANSPARENT (objective) HRV columns → numOrNull: a blank/absent core cell stays null, so a
       // partial Welltory row never fabricates a 0 that would pollute a rolling baseline (Finding 1).
-      r._hr = numOrNull(r['Measurement HR'] || r['HR']);
+      r._hr = rateOrNull(numOrNull(r['Measurement HR'] || r['HR'])); // §∅ — see rateOrNull: 0 bpm is absence
       r._meanRR = numOrNull(r['Mean RR']);
       r._sdnn = numOrNull(r['SDNN']);
       r._rmssd = numOrNull(r['rMSSD']);
@@ -11668,7 +11711,7 @@ body.light .topbar::after{ opacity:.25; }
       _upNode: upNode,
       _upValidity: upV,
       _upReason: upV ? null : 'upstream-emitted-no-validity',
-      _hr: n(tm.hr),
+      _hr: rateOrNull(n(tm.hr)), // §∅ — see rateOrNull: an upstream 0 bpm is absence, not a rate
       _meanRR: n(tm.meanRR),
       _sdnn: sdnn,
       _rmssd: rmssd,
@@ -11739,6 +11782,16 @@ body.light .topbar::after{ opacity:.25; }
     // with no profile the profile-dependent columns (d_bap, d_vo2_*) fall to NaN — which is the honest
     // answer when age/sex/BP were never supplied — instead of throwing and taking the whole row with them.
     const _p = _ui.getProfile();
+    /* ∅ — WHICH BAEVSKY TERMS THE WEARER ACTUALLY GAVE US. Five of the seven terms come from the
+       profile, and `getProfile()` answers a population default for every one the wearer left empty.
+       So `d_bap` below published a seven-term adaptation potential over age 42, SBP 120, DBP 80,
+       weight 89.8 kg and height 176.5 cm as a finding about a wearer who entered no blood pressure
+       and no body measurement, and the number was plausible and carried no marker. Residue row
+       2026-11-28-hrvdex-baevsky-ap-from-population-defaults. The flags report the ORIGIN of each
+       input (`hrvdex-profile.js` `_entered`), and one substituted term refuses the whole value, the
+       same rule `dex-profile.js` `basisOf` applies to every derived body number. The names travel
+       in the reason, so a reader learns WHICH term is absent and not merely that something is. */
+    const _bapPop = ['age', 'sbp', 'dbp', 'weight', 'height'].filter((f) => _p[f + 'Known'] !== true);
     const _rows = rowsArg || allRows;
     _rows.forEach((r, i, arr) => {
       // SIGNAL-ADAPTER-FOLLOWUPS-V §1: ONE predicate for "the Welltory black-box subjective
@@ -11979,9 +12032,11 @@ body.light .topbar::after{ opacity:.25; }
 
       // Clinical
       // Full Baevsky AP: 0.011×HR + 0.014×age + 0.008×SBP + 0.014×DBP - 0.009×weight - 0.009×height - 0.27
-      r.d_bap = !_all(r._hr) ? NaN : 0.011 * r._hr + 0.014 * AGE + 0.008 * _p.sbp + 0.014 * _p.dbp - 0.009 * _p.weight - 0.009 * _p.height - 0.27;
-      // d_bap uses full Baevsky AP formula (all 7 terms) when SBP/DBP/weight/height set in profile
-      r.d_ortho = r._sdnn > 0 && _all(r._hr) ? r._hr * (1 / r._sdnn) : NaN;
+      // ∅ WHY d_bap IS ABSENT, when it is: no resting heart rate, or a profile term we substituted.
+      r._bapReason = !(r._hr > 0) ? 'no-hr' : _bapPop.length ? 'profile-population-default:' + _bapPop.join('+') : null; // §∅ — `_all(0)` is true; a rate is not
+      // Full Baevsky AP, all 7 terms, and only over inputs the wearer entered or we detected
+      r.d_bap = r._bapReason ? NaN : 0.011 * r._hr + 0.014 * AGE + 0.008 * _p.sbp + 0.014 * _p.dbp - 0.009 * _p.weight - 0.009 * _p.height - 0.27;
+      r.d_ortho = r._sdnn > 0 && r._hr > 0 ? r._hr * (1 / r._sdnn) : NaN; // §∅ — the same rate guard its three siblings use
       r.d_hile = _hasSubj ? (r._stress > 60 && r._energy < 40 ? 1 : 0) : NaN;
 
       // ── NEW v2.5 METRICS ──────────────────────────────────────────
@@ -14982,22 +15037,41 @@ function getProfile() {
       const r = DXP().resolve(field);
       return r.origin === 'detected' && r.v > 0 ? r.v : 0;
     };
+    /* ∅ — A FLAG THAT READS THE RESOLVED NUMBER CANNOT SEE THE SUBSTITUTION. These five flags
+       tested `n(p.sbp, 0) > 0`, and `DXP().get()` resolves every field, so `popDefaults` answered
+       age 42, weight 89.8, height 176.5, sbp 120 and dbp 80 for a wearer who entered nothing and
+       all five flags read TRUE. The panel gate below and `hrvdex-dsp.js` d_bap both read them, so a
+       seven-term Baevsky adaptation potential over population numbers reached the wearer as a
+       finding about them. Residue row 2026-11-28-hrvdex-baevsky-ap-from-population-defaults.
+       The ORIGIN is the only honest source, and `resolve()` has carried it since day one: 'you' and
+       'detected' are the wearer's own, 'pop' and 'none' are ours. The positive-value test stays
+       beside it, because `n()` keeps a typed 0 and a 0 height still renders `75 / 0` as Infinity.
+       So this predicate is strictly NARROWER than the one it replaces, and it refuses nothing the
+       wearer measured. */
+    const _entered = (field) => {
+      let r;
+      try {
+        r = DXP().resolve(field);
+      } catch {
+        return false;
+      }
+      return (r.origin === 'you' || r.origin === 'detected') && n(r.v, 0) > 0;
+    };
     return {
       age: n(p.age, 35),
       /* ∅ — `n(p.age, 35)` answers a population age for an absent one, and the consumer could not
          tell the two apart. This flag reports which it got. ABSENCE-SURVEY row 0db08d540800. */
-      ageKnown: n(p.age, 0) > 0,
+      ageKnown: _entered('age'),
       sex: p.sex === 'F' ? 'F' : 'M',
       weight: n(p.weight, 75),
       height: n(p.height, 175),
       sbp: n(p.sbp, 120),
       dbp: n(p.dbp, 78),
-      /* ∅ — the same marker the age already carries, for the four other population defaults above.
-         `n()` keeps a typed 0, so these report an ENTERED measurement and never a substituted one. */
-      weightKnown: n(p.weight, 0) > 0,
-      heightKnown: n(p.height, 0) > 0,
-      sbpKnown: n(p.sbp, 0) > 0,
-      dbpKnown: n(p.dbp, 0) > 0,
+      /* ∅ — the same marker the age already carries, for the four other population defaults above. */
+      weightKnown: _entered('weight'),
+      heightKnown: _entered('height'),
+      sbpKnown: _entered('sbp'),
+      dbpKnown: _entered('dbp'),
       vo2gt: detOr0('vo2'),
       hrmax_manual: n(man.hrMax, 0) > 0 ? n(man.hrMax, 0) : 0,
       hrrest_manual: detOr0('hrRest'),

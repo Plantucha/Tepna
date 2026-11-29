@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="85056c1a3f12" data-compute-hash="320ebe554cc9">
+<html lang="en" data-manifest-hash="aac18b056d3b" data-compute-hash="3351ce938e30">
 <head>
 <!--
   MotionDex.src.html — Tepna
@@ -12,7 +12,7 @@
 <!-- CSP: browser-enforces the no-network invariant. connect-src 'none' blocks every outbound request;
      script-src is STRICT ('self' + per-inline-script sha256, NO 'unsafe-inline'). MotionDex ships zero
      inline scripts (all init lives in motiondex-app.js), so the hash list is empty by construction. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-0/4J9SLGxLNIwbZruFbXE708Em+Oz72FHhgZpEhRUUs=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-752dHc+hG5ypCbgraOWnmt6w88TZfwFC6jzboNKSiGM=' 'sha256-7WYJLs4osiVWmijP5yrKoCR6RQYJJxDzjUs9Z8uPhAY=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-H373BLHqRocRfJAZWclBy9roGHhjBKJLt2GZ5MQNHeI=' 'sha256-HFbeC2ccorXKIkmAm7K1+BnVi05+S27G6xG0wYr7Uso=' 'sha256-Hjjq/dyCl54f7PO5KlTqSvb1kgh7Gm/NWD/7cWt770E=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-bIhKcpZRJ/ZzKulROPoeorGxddt3ajAjGiOPqmDw7ik=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eT2g4kGB+h49Xs4A5ZSVW3x7q1Np+KR3n4sWSMbA4Jg=' 'sha256-orvBZlJUlXU6Xdf1LiHeobOeqZWhzFkmKqQ5+UypHKU=' 'sha256-rGLXpq6j83e52OeAgGBacK4aHjjThJi9JZ+3sNfxISw=' 'sha256-rh39BJ14wfsgZE/7ndWXdVJC/SQXNVtirsmRjW5dXpA='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-1jzVwkI1MT5YI/yHixdQMgKWMduI/vDiWSSZKkcgxKk=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7WYJLs4osiVWmijP5yrKoCR6RQYJJxDzjUs9Z8uPhAY=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-H373BLHqRocRfJAZWclBy9roGHhjBKJLt2GZ5MQNHeI=' 'sha256-HFbeC2ccorXKIkmAm7K1+BnVi05+S27G6xG0wYr7Uso=' 'sha256-Hjjq/dyCl54f7PO5KlTqSvb1kgh7Gm/NWD/7cWt770E=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-bIhKcpZRJ/ZzKulROPoeorGxddt3ajAjGiOPqmDw7ik=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eT2g4kGB+h49Xs4A5ZSVW3x7q1Np+KR3n4sWSMbA4Jg=' 'sha256-orvBZlJUlXU6Xdf1LiHeobOeqZWhzFkmKqQ5+UypHKU=' 'sha256-rGLXpq6j83e52OeAgGBacK4aHjjThJi9JZ+3sNfxISw=' 'sha256-rh39BJ14wfsgZE/7ndWXdVJC/SQXNVtirsmRjW5dXpA='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>MotionDex — Motion / IMU Analyzer · v3.0.0</title>
@@ -2900,6 +2900,16 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
     submit: 'data-act-submit'
   };
 
+  /* ∅ A DECLARED ACTION WITH NO HANDLER IS NAMED, ONCE. An element carrying `data-act="…"` promises
+     that using it does something. When the name was never registered — a rename, a typo, an action
+     removed with its module — the control is dead and NOTHING said so: the failure reached the user as
+     "the button does not work", with no trail for the author. The rest of the suite refuses this
+     silence (sq-table.js throws when a row names a lane with no resolver; makeTable throws on a
+     partial dependency set), and this dispatcher was the one registry that answered a missing entry
+     with nothing. ONCE PER NAME, never per event: a dead control fires on every use, and a repeated
+     line would bury the first. The message quotes the attribute and the name, because the name alone
+     does not say which event type lost its handler. */
+  var warnedMissing = Object.create(null);
   function dispatch(type, event) {
     var attr = ATTR[type];
     if (!attr) return;
@@ -2907,8 +2917,16 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
     if (start && start.nodeType !== 1 && start.parentElement) start = start.parentElement; // climb off text nodes
     var el = start && start.closest ? start.closest('[' + attr + ']') : null;
     if (!el) return;
-    var fn = handlers[el.getAttribute(attr)];
-    if (typeof fn === 'function') fn(el, event);
+    var name = el.getAttribute(attr);
+    var fn = handlers[name];
+    if (typeof fn === 'function') {
+      fn(el, event);
+      return;
+    }
+    if (!warnedMissing[name]) {
+      warnedMissing[name] = 1;
+      if (typeof console !== 'undefined' && console && typeof console.warn === 'function') console.warn('[DexActions] no handler for ' + attr + '="' + name + '" — the control does nothing');
+    }
   }
 
   function install(doc) {
@@ -4413,7 +4431,7 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
      and CPAPDex publish no timing provenance, so a consumer cannot tell "one clock" from "nobody
      looked", and those are different facts.
 
-     This is the ONE builder. Nine keys, always all nine, in this order, whatever the node:
+     This is the ONE builder. Fourteen keys, always all fourteen, in this order, whatever the node:
 
        timingSource  'device+host' | 'host' | 'device' | 'device-only' | 'none'
        independent   true | false | null  — Clock Contract §7: was the host column a SECOND clock?
@@ -4421,6 +4439,8 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
        spanMs        number | null        — the span the `ppm` below was measured over
        ppm           number | null        — the smoothed divergence rate
        spanPpm       number | null        — the same ratio BEFORE the running median
+       ppmEstimator  'end-to-end-median' | 'single-window' | null  — which arm produced the `ppm`
+       ppmUncertainty number | null       — sigma-y at this span in ppm, the CONSERVATIVE bound that sizes the `ppm`
        resyncs       int | null           — device-clock resync steps detected
        seams         int | null           — discontinuities in the PUBLISHED axis
        rate          number | null        — the sample rate the node SPENDS, after any correction
