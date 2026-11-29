@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 · Copyright 2026 Michal Planicka -->
-**Status:** IN-PROGRESS — 2026-11-24 · **Created:** 2026-11-06 · **Interlocks:** `PPGDEX-ALGORITHM-DEEP-DIVE.md` §6.3 (the shipped consensus) · `PARTIAL-ADOPTION-DETECTION-2026-09-20-BRIEF.md` (count a freeze, never assume it)
+**Status:** PROPOSED (deferred 2026-11-29 — The browser-worker leg converts only after a browser re-run of its table (decision #7993). Crane triaged this for board #10106.) · Previous header: IN-PROGRESS — 2026-11-24 · **Created:** 2026-11-06 · **Interlocks:** `PPGDEX-ALGORITHM-DEEP-DIVE.md` §6.3 (the shipped consensus) · `PARTIAL-ADOPTION-DETECTION-2026-09-20-BRIEF.md` (count a freeze, never assume it)
 
 # CONSENSUS-REFPICK-FOLLOWUPS — the reference pick is named everywhere; it is still not the same rule
 
