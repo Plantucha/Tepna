@@ -20,15 +20,24 @@
  *   node tools/battery-quality-study.mjs --selftest           the pure legs, no corpus
  */
 import vm from 'node:vm';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join, basename } from 'node:path';
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
+import { populationVerdict, snapshotNights } from './corpus-scope-core.mjs';
 
 const require_ = createRequire(import.meta.url);
 const ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..');
 const Verdict = require_(join(ROOT, 'verdict.js'));
+const TOOL = 'tools/battery-quality-study.mjs';
+
+/* The refusal fires for the CLI ONLY: `process.argv` belongs to whoever runs, and a module-scope
+   read would refuse the IMPORTER's flags — the suite's own `--jobs=auto` among them. */
+const IS_CLI = isCliEntry(import.meta.url);
+const ARGV_SPEC = { boolean: ['--selftest', '--json', '--verdict-sample', '--help', '-h'], valued: ['--captures'] };
+if (IS_CLI) refuseUnknownArgvOrExit(process.argv.slice(2), ARGV_SPEC, { tool: 'battery-quality-study' });
 
 /* ── the frozen constants of §5–§6. Changing one invalidates the pre-state. ───────────────── */
 export const MIN_NIGHTS_PER_STRATUM = 5;
@@ -343,22 +352,14 @@ export function analyse(points, outcome) {
   };
 }
 
-/* ── corpus walk ───────────────────────────────────────────────────────────────────────────── */
-function nightDirs(root) {
-  return readdirSync(root)
-    .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))
-    .filter((d) => {
-      try {
-        return statSync(join(root, d)).isDirectory();
-      } catch (_e) {
-        return false;
-      }
-    })
-    .sort();
-}
-
-export function collect(capturesDir, tMsOf) {
-  const nights = nightDirs(capturesDir);
+/* ── corpus walk ────────────────────────────────────────────────────────────────────────────── */
+export function collect(capturesDir, tMsOf, { at = null } = {}) {
+  /* THE WALK PUBLISHES WHAT IT WALKED. A night count is not a population: the verdict names the
+     root, the rule that admitted a folder and the folders the rule rejected. */
+  const snap = snapshotNights(capturesDir, { at });
+  /* THE NIGHT LIST COMES OUT OF THE SNAPSHOT. A second hand-rolled walk of the same root could
+     disagree with the population this run publishes, and then neither number would be the truth. */
+  const nights = snap.nights.slice().sort();
   if (!nights.length) throw new Error(`battery-quality-study: no YYYY-MM-DD night folder under ${capturesDir}`);
   const link = [];
   const oxy = [];
@@ -389,7 +390,8 @@ export function collect(capturesDir, tMsOf) {
       }
     }
   }
-  return { nights, link, oxy, seen, droppedDisc, linkFiles, oxyFiles, framesDroppedRows, linkRows };
+  const population = populationVerdict(snap, snap, { tool: TOOL, at, evidence: [TOOL] });
+  return { nights, population, link, oxy, seen, droppedDisc, linkFiles, oxyFiles, framesDroppedRows, linkRows };
 }
 
 const LINK_OUTCOMES = ['drops_per_connected_hour', 'rssi_median_dbm'];
@@ -473,7 +475,9 @@ export function verdictFor(c, s, { commit = null, at = new Date().toISOString() 
       oxyframe_files: c.oxyFiles,
       connected_link_rows: c.linkRows,
       disconnected_battery_rows_dropped: c.droppedDisc,
+      arms_present_count: present.length,
       arms_present: present.map((a) => `${a.device} · ${a.outcome} · rho ${a.pooled_rho}`),
+      population_scope: c.population ?? null,
       arms: s.arms
     },
     evidence: ['tools/battery-quality-study.mjs', 'briefs/BATTERY-VS-SIGNAL-QUALITY-2026-11-29-BRIEF.md', '<captures>/<night>/*_LINK.csv', '<captures>/<night>/*_OXYFRAME.txt'],
@@ -497,7 +501,10 @@ function headCommit() {
 
 function selftest() {
   let fails = 0;
+  /* The helper counts. A TYPED total cannot fall when an assertion is deleted (selftest-all.mjs). */
+  let legs = 0;
   const ok = (what, got, want) => {
+    legs += 1;
     const g = JSON.stringify(got),
       w = JSON.stringify(want);
     if (g === w) console.log(`  ok   ${what}`);
@@ -560,7 +567,10 @@ function selftest() {
   );
   ok('the verdict validates under verdict.js', Verdict.validate(v).ok, true);
   ok('…and a PASS needs every eligible arm decided', v.status, 'PASS');
-  console.log(fails ? `\n${fails} leg(s) failed` : '\nall legs pass');
+  const sv = sampleVerdict({ commit: 'deadbeef', at: '2026-01-01T00:00:00Z' });
+  ok('the corpus-free sample verdict validates too', Verdict.validate(sv).ok, true);
+  ok('…and it carries the planted PRESENT arm', [sv.status, sv.result.arms_present.length], ['PASS', 1]);
+  console.log(fails ? `\n${fails} of ${legs} failed` : `\n${legs} assertions passed`);
   return fails ? 1 : 0;
 }
 
@@ -582,8 +592,29 @@ function report(c, s, v) {
   return L.join('\n');
 }
 
+/* A CORPUS-FREE verdict, for the adoption gate and for a reader with no captures directory. The
+   numbers are the planted ones of the selftest, not a measurement, and `scope` stays internal. */
+export function sampleVerdict({ commit = null, at = new Date().toISOString() } = {}) {
+  const pts = [];
+  for (let h = 0; h < 4; h += 1) for (let n = 0; n < 6; n += 1) pts.push({ night: `n${n}`, hour: h, battery: 40 + n * 10, pi_pct_median: 1 + n * 0.5, contact_share: 0.9 });
+  const c = { nights: ['sample'], linkFiles: 0, oxyFiles: 1, linkRows: 0, droppedDisc: 0, framesDroppedRows: 0, seen: new Map() };
+  const s = {
+    arms: [{ device: 'planted ring', key: 'SAMPLE', source: 'OXYFRAME', outcome: 'pi_pct_median', ...analyse(pts, 'pi_pct_median') }],
+    linkPts: 0,
+    oxyPts: pts.length
+  };
+  return verdictFor(c, s, { commit, at });
+}
+
 function main(argv) {
   if (argv.includes('--selftest')) return selftest();
+  if (argv.includes('--verdict-sample')) {
+    const v = sampleVerdict({ commit: headCommit() });
+    const chk = Verdict.validate(v);
+    if (!chk.ok) throw new Error(`battery-quality-study: the sample verdict is invalid — ${chk.errors.join(' | ')}`);
+    console.log(JSON.stringify(v, null, 2));
+    return 0;
+  }
   const i = argv.indexOf('--captures');
   const dir = i >= 0 ? argv[i + 1] : process.env.DEX_CAPTURES;
   if (!dir) {
@@ -599,4 +630,4 @@ function main(argv) {
   return v.status === 'FAIL' ? 1 : 0;
 }
 
-if (process.argv[1] && process.argv[1].endsWith('battery-quality-study.mjs')) process.exit(main(process.argv.slice(2)));
+if (IS_CLI) process.exit(main(process.argv.slice(2)));

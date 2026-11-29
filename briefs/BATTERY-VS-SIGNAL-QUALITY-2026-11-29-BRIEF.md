@@ -29,8 +29,9 @@ Rule 0: `battery percent versus signal quality study link drops RSSI` → `captu
 
 ## 2 · The population
 
-448 `*_LINK.csv` files under `/srv/tepna/captures`, 72 night folders, 2026-09-27 to 2026-11-29,
-703,088 rows. One header shape across all 448 files. 119 `*_OXYFRAME.txt` files.
+The live box tree, `vigil:/srv/tepna/captures`: 448 `*_LINK.csv` files, 72 night folders,
+2026-09-27 to 2026-11-29, 703,088 rows, one header shape across all 448. 119 `*_OXYFRAME.txt` files.
+§7 widens this to the canonical archive, which is the same tree's superset.
 
 Five device names appear. The tool groups them by `address`, never by name: a re-pair renamed the
 Verity mid-night once, and one sensor then held two keys (`writers.py` comment, 2026-07-26).
@@ -122,69 +123,91 @@ not say the battery caused it. The brief says so before the numbers exist.
 
 ## 7 · The run
 
-`node tools/battery-quality-study.mjs --captures <dir>`. The whole verdict is
-`analysis/battery_quality_study_2026-11-29.json`. 64 night folders, 448 LINK files, 119 OXYFRAME
-files, 356,976 connected LINK rows. The reader dropped 105,623 disconnected battery rows under §3.
+`node tools/battery-quality-study.mjs --captures <dir>`.
 
-**CLAIM batteryArmsPresent = 0 FROM analysis/battery_quality_study_2026-11-29.json#result/arms_present**
+**The population grew between §2 and the run, and only in one direction.** §2 named the live box
+tree, which the box rotates. `docs/CORPUS-LOCATIONS.md` names its archive,
+`uploads/vigil-archive/captures` → `/mnt/nas/vigil-archive`, and that archive is the superset: 128
+night folders against 72, 1,260 LINK files against 448. The primary run reads the archive, because
+`docs/CORPUS-LOCATIONS.md` names that path and a reader can reach it. The rule of §5 and §6 did not
+move.
+
+The whole verdict is `analysis/battery_quality_study_2026-11-29.json`. 128 nights, 1,260 LINK files,
+1,206 OXYFRAME files, 662,375 connected LINK rows. The reader dropped 155,669 disconnected battery
+rows under §3.
+
+**CLAIM batteryArmsPresent = 0 FROM analysis/battery_quality_study_2026-11-29.json#result/arms_present_count**
 of 10 eligible arms. No device and no outcome reached the frozen |rho| ≥ 0.3.
 
 | device | source | outcome | call | pooled rho | strata | night-points | battery spread | sign agreement |
 |---|---|---|---|---|---|---|---|---|
 | Muse S Athena | LINK | drops per connected hour | ABSENT AT THIS POWER | −0.064 | 8 | 94 | 98 pp | 0.500 |
 | Muse S Athena | LINK | RSSI median | ABSENT AT THIS POWER | −0.261 | 8 | 96 | 99 pp | **1.000** |
-| Polar H10 | LINK | drops per connected hour | ABSENT AT THIS POWER | −0.002 | 5 | 215 | 90 pp | 0.600 |
-| Polar H10 | LINK | RSSI median | ABSENT AT THIS POWER | −0.044 | 12 | 503 | 90 pp | 0.583 |
-| Polar Verity | LINK | drops per connected hour | ABSENT AT THIS POWER | −0.003 | 21 | 1160 | 59 pp | 0.571 |
-| Polar Verity | LINK | RSSI median | ABSENT AT THIS POWER | 0.199 | 21 | 1175 | 63 pp | 0.762 |
-| Wellue O2Ring | LINK | drops per connected hour | ABSENT AT THIS POWER | 0.020 | 18 | 685 | 54 pp | 0.556 |
-| Wellue O2Ring | LINK | RSSI median | ABSENT AT THIS POWER | 0.135 | 19 | 777 | 54 pp | 0.684 |
-| Wellue O2Ring | OXYFRAME | perfusion index median | ABSENT AT THIS POWER | −0.096 | 13 | 539 | 54 pp | 0.692 |
-| Wellue O2Ring | OXYFRAME | contact share | ABSENT AT THIS POWER | −0.164 | 12 | 478 | 54 pp | 0.833 |
+| Polar H10 | LINK | drops per connected hour | ABSENT AT THIS POWER | −0.003 | 13 | 1001 | 90 pp | 0.615 |
+| Polar H10 | LINK | RSSI median | ABSENT AT THIS POWER | −0.029 | 13 | 1022 | 90 pp | 0.769 |
+| Polar Verity | LINK | drops per connected hour | ABSENT AT THIS POWER | −0.054 | 24 | 2619 | 94 pp | 0.625 |
+| Polar Verity | LINK | RSSI median | ABSENT AT THIS POWER | 0.237 | 24 | 2643 | 94 pp | **1.000** |
+| Wellue O2Ring | LINK | drops per connected hour | ABSENT AT THIS POWER | 0.060 | 23 | 1563 | 55 pp | 0.565 |
+| Wellue O2Ring | LINK | RSSI median | ABSENT AT THIS POWER | 0.067 | 23 | 1626 | 55 pp | 0.652 |
+| Wellue O2Ring | OXYFRAME | perfusion index median | ABSENT AT THIS POWER | −0.251 | 21 | 1326 | 56 pp | 0.857 |
+| Wellue O2Ring | OXYFRAME | contact share | ABSENT AT THIS POWER | −0.245 | 22 | 1372 | 56 pp | 0.864 |
 | COOSPO 808S | LINK | — | NOT RUN | — | — | — | — | — |
 | all | LINK | `frames_dropped` | NOT RUN | — | — | — | — | — |
 | all | raw streams | ECG and PPG quality flags | NOT RUN | — | — | — | — | — |
 
+The §2 population gives the same answer under the same rule: 0 of 10 arms present over 64 nights,
+448 LINK files and 356,976 connected rows. Every rho there sits inside ±0.27. The two runs agree.
+
 ### 7.1 · The answer to the owner's question, in one line
 
-Over two months, on four devices, battery percent does not predict link drops, RSSI, perfusion
-index or finger contact at the same time of night. The power behind that is real, not nominal: the
-battery spread reaches 54 to 99 percentage points per device, and the largest arm holds 1,175
-night-points. A reader may treat a low battery as a reason to recharge, and not as a reason to
-distrust a night's data.
+Over 128 nights, on four devices, battery percent does not predict link drops, RSSI, perfusion index
+or finger contact at the same time of night. The power behind that is real, not nominal: the battery
+spread per device reaches 55 to 99 percentage points, and the largest arm holds 2,643 night-points.
+A reader may treat a low battery as a reason to recharge, and not as a reason to distrust a night.
 
-### 7.2 · The one near-miss, and why it is not a call
+### 7.2 · Four arms sit just under the line, and the sign is consistent
 
-The Muse RSSI arm sits at rho −0.261 with the sign agreeing in **8 of 8** strata. The pooled value
-misses the frozen 0.3 by 0.04. The rule predates the number, so the call stays
-ABSENT. The sign says a lower Muse battery goes with a WEAKER link, which is the direction a
-transmit-power droop would take. The Muse also holds the widest battery range here (1 % to 100 %)
-and the fewest night-points (96).
+| arm | rho | strata agreeing on the sign |
+|---|---|---|
+| Muse RSSI | −0.261 | 8 of 8 |
+| Polar Verity RSSI | 0.237 | 24 of 24 |
+| O2Ring perfusion index | −0.251 | 18 of 21 |
+| O2Ring contact share | −0.245 | 19 of 22 |
 
-**This is the arm the voltage work should read first.** When Heron's `battery_mv` column collects
-(#10121 item 1), re-run this tool with `cell_mv` as the exposure on the Muse. A percent is slew
-limited and quantised; a cell voltage is neither.
+Four of 10 arms land in 0.24 to 0.26 against a line of 0.3, and each holds its sign across almost
+every clock hour. The rule predates the numbers, so every call stays ABSENT. A reader should know
+the shape anyway: it is what a weak monotone effect looks like, and it is also what a shared
+confound looks like, because the nights that start at a low charge are a different set of nights.
+
+The two RSSI arms disagree in DIRECTION. On the Muse a lower battery goes with a weaker link; on the
+Verity it goes with a stronger one. A transmit-power droop cannot produce both. That disagreement is
+itself a reason not to read a cause into 0.25.
+
+**This is where the voltage work should look first** (#10121 item 1). When `battery_mv` collects,
+re-run this tool with `cell_mv` as the exposure on the Muse. A vendor percent is slew limited and
+quantised; a cell voltage is neither.
 
 ### 7.3 · What this study does not say
 
-- It is not causal. A rho is a co-movement at one time of night.
-- It did not test the end of the discharge curve. The design needs ≥ 5 nights in a clock hour, and a
-  device below 10 % appears in too few hours to form a stratum. A cliff in the last few percent is
-  consistent with every number above.
+- It is not causal. A rho is a co-movement inside one clock hour.
+- It did not test the end of the discharge curve. A stratum needs ≥ 5 nights, and a device under
+  10 % reaches too few clock hours to build one. A cliff in the last few percent stays consistent
+  with every number above.
 - It did not test ECG or PPG waveform quality, nor `frames_dropped`, for the reasons in §4.
-- It reads percent as the device reports it. A vendor percent is a fuel-gauge estimate, not a
+- It reads percent as the device reports it. A vendor percent is a fuel-gauge estimate, and not a
   measurement of the cell.
 
 ### 7.4 · Residue this run found, and did not fix
 
 1. **A LINK battery percent on a disconnected row is a re-stamped `STATUS` cache** (§3).
-   `capture.py` writes `st.get("battery")` while it writes `rssi` from the current poll, after the
-   earlier unit cured the identical defect in that column. 105,623 rows of 462,599 carry the frozen
-   value, and it changes on 21 of them. No consumer can tell one from a true sample. The repair belongs in
+   `capture.py` writes `st.get("battery")` while it writes `rssi` from the current poll, because an
+   earlier unit cured the identical defect in that column. In the archive, 155,669 rows carry the
+   frozen value. Over the §2 tree, where this measurement ran row by row, the value changes on 21 of
+   105,623 such rows. No consumer can tell one from a true sample. The repair belongs in
    `capture-host/`, which is Heron's lane.
-2. **`frames_dropped` and `frames_duplicated` are columns the box never fills.** 0 of 356,976
-   connected rows carry either value, across 448 files and 64 nights. Either the counter reaches the
-   writer and the writer drops it, or nothing ever sets it; a column that is always blank is a
+2. **`frames_dropped` and `frames_duplicated` are columns the box never fills.** 0 of 662,375
+   connected rows carry either value, across 1,260 files and 128 nights. Either the counter reaches
+   the writer and the writer drops it, or nothing ever sets it. A column that is always blank is a
    promise the sidecar does not keep.
-3. **The COOSPO 808S 0022265 never connects.** 16,077 rows name it, not one holds a live link, and it
-   carries no battery and no RSSI. It may be a configured device that is not in use.
+3. **The COOSPO 808S 0022265 never connects.** 16,077 rows name it, not one holds a live link, and
+   it carries no battery and no RSSI. It may be a configured device that nobody uses.
