@@ -1236,8 +1236,72 @@
   var LEG = {
     ab: { name: 'chest → finger', col: C.amber },
     ac: { name: 'chest → ankle', col: C.blue },
-    bc: { name: 'finger → ankle', col: '#B98AFF' }
+    bc: { name: 'finger → ankle', col: '#B98AFF' },
+    /* THE FOREHEAD LEGS (owner, 2026-11-29: the "Three sites" grid and chart a had no forehead). They
+       read `m.forehead.lag[pair]`, which the worker fills on every Muse night, whether or not the hat ran. */
+    cf: { name: 'chest → forehead', col: '#7FD8FF', pair: 'chest|forehead' },
+    fa: { name: 'forehead → ankle', col: '#4FD1A5', pair: 'forehead|ankle' },
+    ff: { name: 'forehead → finger', col: '#FF8FA3', pair: 'forehead|finger' }
   };
+  function foreLegCards(tag, L) {
+    if (!L || L.medianMs == null) return hcard(LEG[tag].name, '—', '', escHtml((L && L.reason) || 'not coupled'), C.mut, 'lag');
+    return (
+      hcard(LEG[tag].name + ' median lag', L.medianMs.toFixed(0), 'ms', 'IQR ' + L.iqrMs.toFixed(0) + ' ms · stated search band, not a measured one', LEG[tag].col, 'lag') +
+      hcard(LEG[tag].name + ' coupled', String(L.n), 'beats', (L.windows ? L.windows.length : 0) + ' windows of 5 min with ≥ 50 beats', C.ink, 'coupling')
+    );
+  }
+  /* The forehead row of "Three sites": one column per forehead leg. The finger leg is there only when the
+     ring recorded, so a three-corner Muse night shows two columns, never a dash card for a leg it lacks. */
+  function foreRow(m) {
+    var fh = m && m.forehead;
+    if (!fh || !fh.lag) return '';
+    var tags = ['cf', 'fa'].concat(fh.lag['forehead|finger'] ? ['ff'] : []);
+    return (
+      '<h3 class="fn-h3">The forehead legs · Muse S</h3><div class="tri">' +
+      tags
+        .map(function (t) {
+          return '<div class="headline">' + foreLegCards(t, fh.lag[LEG[t].pair]) + '</div>';
+        })
+        .join('') +
+      '</div>'
+    );
+  }
+  /* Chart a′: the forehead legs across the night. One row per 5-min window that ANY forehead leg filled;
+     a leg absent from a window holds null there, and drawLegs breaks its line at the null. */
+  function drawFore(m) {
+    var fh = m && m.forehead,
+      cv = el('foreChart');
+    if (!cv) return;
+    var tags = ['cf', 'fa', 'ff'].filter(function (t) {
+        return fh && fh.lag && fh.lag[LEG[t].pair] && fh.lag[LEG[t].pair].windows && fh.lag[LEG[t].pair].windows.length;
+      }),
+      rows = {};
+    tags.forEach(function (t) {
+      fh.lag[LEG[t].pair].windows.forEach(function (w) {
+        (rows[w.t] || (rows[w.t] = { t: w.t }))[t] = w.ms;
+      });
+    });
+    var W = Object.keys(rows)
+      .map(Number)
+      .sort(function (a, b) {
+        return a - b;
+      })
+      .map(function (t) {
+        var r = rows[t];
+        tags.forEach(function (k) {
+          if (r[k] == null) r[k] = null;
+        });
+        return r;
+      });
+    drawLegs(
+      'foreChart',
+      W,
+      tags,
+      null,
+      '5-min median lag (ms) vs time of night — forehead legs, raw receive stamps',
+      fh ? fh.reason || 'no forehead leg coupled' : 'No Muse _RAW.txt for this night — the forehead corner is absent'
+    );
+  }
   function legCards(tag, c, vd) {
     if (!c || !c.ok) return hcard(LEG[tag].name, '—', '', c && c.reason ? c.reason : 'not coupled', C.mut);
     var cert = vd && vd.tier === 'no' ? ' · NOT CERTIFIED: ' + escHtml(vd.why && vd.why.reason ? vd.why.reason : vd.label) : '';
@@ -1259,8 +1323,9 @@
       hb = el('hatHead');
     if (!box || !hb) return;
     if (el('fourHat')) el('fourHat').innerHTML = '';
+    drawFore(m);
     if (!m.finger && !m.fingerError) {
-      box.innerHTML = '<div class="muted">No O2Ring <code>_PPG.txt</code> for this night — the finger site and the hat need it.</div>';
+      box.innerHTML = '<div class="muted">No O2Ring <code>_PPG.txt</code> for this night — the finger site and the hat need it.</div>' + foreRow(m);
       hb.innerHTML = '';
       drawThree(null, null);
       drawHat(null);
@@ -1268,7 +1333,7 @@
       return;
     }
     if (m.fingerError) {
-      box.innerHTML = '<div class="muted" style="color:' + C.red + '">finger leg failed: ' + escHtml(m.fingerError) + '</div>';
+      box.innerHTML = '<div class="muted" style="color:' + C.red + '">finger leg failed: ' + escHtml(m.fingerError) + '</div>' + foreRow(m);
       hb.innerHTML = '';
       drawThree(null, null);
       drawHat(null);
@@ -1286,7 +1351,8 @@
       '<div class="headline">' +
       legCards('bc', m.cpFA, null) +
       '</div>' +
-      '</div>';
+      '</div>' +
+      foreRow(m);
     var h = m.three,
       hc = [];
     if (h && h.ok) {
@@ -1514,9 +1580,13 @@
       ks = keys.concat(faint || []);
     W.forEach(function (x) {
       ks.forEach(function (k) {
-        all.push(x[k]);
+        if (x[k] != null && isFinite(x[k])) all.push(x[k]);
       });
     });
+    if (!all.length) {
+      ctx.fillText(why || 'needs all three sites coupled', pad, ht / 2);
+      return;
+    }
     var lo = Math.max(-100, Math.floor(Math.min.apply(null, all) / 50) * 50 - 50),
       hi = Math.ceil(Math.max.apply(null, all) / 50) * 50 + 50;
     var X = function (t) {
@@ -1541,8 +1611,15 @@
       ctx.globalAlpha = alpha;
       ctx.lineWidth = 2;
       ctx.beginPath();
-      W.forEach(function (x, i) {
-        i ? ctx.lineTo(X(x.t), Y(x[k])) : ctx.moveTo(X(x.t), Y(x[k]));
+      var pen = false;
+      W.forEach(function (x) {
+        /* §∅: a window this leg did not fill lifts the pen, so the line shows the gap instead of bridging it */
+        if (x[k] == null || !isFinite(x[k])) {
+          pen = false;
+          return;
+        }
+        pen ? ctx.lineTo(X(x.t), Y(x[k])) : ctx.moveTo(X(x.t), Y(x[k]));
+        pen = true;
       });
       ctx.stroke();
       ctx.globalAlpha = 1;

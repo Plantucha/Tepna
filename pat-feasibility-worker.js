@@ -1533,6 +1533,31 @@ function accFloorCheck(h10AccText, verAccText, fA, fB, t0, t1) {
    night lost instead of publishing a variance across a clock step.
    ONE SOLVER. `AnalysisStats.nCornerHat` runs at 3 corners and at 4. Its `residual` is the only
    reading of fit this path offers, and a 3-corner solve has none by construction (`df: 0`). */
+/* ONE PAIR'S LAG ACROSS THE NIGHT, on the hat's own grid (`PATAlign.HAT`: 5-min windows, ≥ 50 beats).
+   The page draws the forehead legs beside the classic three from this. It is per PAIR, so a window where
+   only one forehead leg coupled still draws that leg; a window under the beat floor is ABSENT from the
+   list, never a 0, and the chart draws the gap (§∅). */
+function legWindows(patAtR) {
+  var win = PATAlign.HAT.winMs,
+    minB = PATAlign.HAT.minBeats,
+    bk = {},
+    i;
+  for (i = 0; i < patAtR.length; i++) {
+    var b = Math.floor(patAtR[i].t / win);
+    (bk[b] || (bk[b] = [])).push(patAtR[i].lag);
+  }
+  return Object.keys(bk)
+    .map(Number)
+    .sort(function (x, y) {
+      return x - y;
+    })
+    .filter(function (b) {
+      return bk[b].length >= minB;
+    })
+    .map(function (b) {
+      return { t: (b + 0.5) * win, ms: median(bk[b]), n: bk[b].length };
+    });
+}
 function foreheadCorner(o) {
   var dec = o.dec;
   if (!dec || dec.text == null)
@@ -1559,8 +1584,8 @@ function foreheadCorner(o) {
       var lv = c.patAtR.map(function (q) {
         return q.lag;
       });
-      lag[keys[a]] = { n: lv.length, medianMs: median(lv), iqrMs: quantile(lv, 0.75) - quantile(lv, 0.25), reason: null };
-    } else lag[keys[a]] = { n: 0, medianMs: null, iqrMs: null, reason: (c && c.reason) || 'not coupled' };
+      lag[keys[a]] = { n: lv.length, medianMs: median(lv), iqrMs: quantile(lv, 0.75) - quantile(lv, 0.25), reason: null, windows: legWindows(c.patAtR) };
+    } else lag[keys[a]] = { n: 0, medianMs: null, iqrMs: null, reason: (c && c.reason) || 'not coupled', windows: [] };
   }
   var res = {
     ok: false,

@@ -781,7 +781,14 @@
           '</div>'
       );
     }
-    out.push('<h3 class="fn-h3">The fourth corner · chest · forehead · finger · ankle ' + evb('nhat') + '</h3><div id="fourHatF"></div>');
+    /* The page says in words why this hat has one column (owner, 2026-11-29: "PAT Classic vs Fused has no
+       FUSED four-corner hat"). A fused twin needs a per-second confidence for the forehead foot, and no
+       detector computes one yet; a weight of 1 there would be a fused label on a classic number (§∅). */
+    out.push(
+      '<h3 class="fn-h3">The fourth corner · chest · forehead · finger · ankle ' +
+        evb('nhat') +
+        '</h3><p class="muted">CLASSIC only. The fused column weights each lag by the per-second confidence of the optical leg it ends on. The Muse forehead foot has no such confidence yet, so no fused four-corner hat is drawn, and none is claimed.</p><div id="fourHatF"></div>'
+    );
     host.innerHTML = out.join('');
     drawFigs(m);
     drawFour(m);
