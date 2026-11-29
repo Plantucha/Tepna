@@ -254,6 +254,11 @@ RATCHET = {
     "loss_audit.py": 19,
     "mmeta.py": 9,
     "motiondex-dsp.js": 100,
+    # muse_athena.py is NEW at 1 on 2026-11-29 (#6194): the gravity check compares `abs(norm - 1.0)`
+    # against a tolerance of 0.02, and `<=` -> `<` can only differ where the two are EQUAL. 0.02 is
+    # not a dyadic rational, and for a norm in [0.5, 2] the subtraction is exact, so no input can
+    # reach that equality. Scanned all 4,000,002 integer sums-of-squares around both boundaries.
+    "muse_athena.py": 1,
     "mutation_diff.py": 41,
     "mutation_pure.py": 5,
     "mutation_sweep.py": 4,
