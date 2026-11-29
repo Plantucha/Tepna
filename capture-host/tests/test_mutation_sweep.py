@@ -869,7 +869,12 @@ def test_a_sweep_where_every_module_never_started_is_NOT_RUN_not_NOT_APPLICABLE(
     assert f["status"] == "NOT_RUN", f
     assert f["population"] == {"checked": 0, "eligible": 1, "excluded": 1}
     assert f["result"] is None
-    assert "never started" in f["reason"], f["reason"]
+    # The REAL reasons, not the fallback. Both strings carry the words "never started", so a
+    # substring test on that phrase alone passes either one. The caller's reasons name the module
+    # and the failure; the fallback names neither, and it says "no other module was examined".
+    assert f["reason"] == "nosuchmod.py: the run never started — no such module in capture-host/"
+    assert f["reason"] == "; ".join(reasons), f["reason"]
+    assert "no other module was examined" not in f["reason"], f["reason"]
 
 
 def test_the_NOT_RUN_reason_falls_back_when_a_caller_passes_no_reasons():
