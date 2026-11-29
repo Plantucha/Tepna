@@ -1405,6 +1405,37 @@
       var none = DS.seamScan([null, undefined, NaN]);
       T.eq('a column with fewer than two parseable stamps refuses, with a reason', JSON.stringify([none.ok, none.n, !!none.reason]), '[false,0,true]');
       T.eq('…and the summary of a refused scan says `scanned:false`, never a count of 0', JSON.stringify(DS.seamSummary(none).scanned), 'false');
+
+      /* THE EXPORT MUST CARRY THE DENOMINATOR OF ITS STAMP COLUMN (row
+         `2026-11-28-clock-seam-summary-omits-the-skipped-stamp-count`). `seamScan` counts every
+         refused value into `skipped` and publishes it beside `stamps`; `seamSummary` dropped both on
+         BOTH its shapes, so `n` alone described a clean column and a dirty one with one number.
+         Measured on the unfixed source: a 40-row column whose last two rows never parsed and a clean
+         38-row column exported BYTE-IDENTICAL summaries across all fourteen keys. */
+      var dirtyEdge = [];
+      for (var de = 0; de < 38; de++) dirtyEdge.push(t0 + de * 4000);
+      dirtyEdge.push(null);
+      dirtyEdge.push(undefined);
+      var cleanEdge = dirtyEdge.slice(0, 38);
+      var dirtySum = DS.seamSummary(DS.seamScan(dirtyEdge));
+      var cleanSum = DS.seamSummary(DS.seamScan(cleanEdge));
+      var sumDiff = Object.keys(dirtySum).filter(function (k) {
+        return JSON.stringify(dirtySum[k]) !== JSON.stringify(cleanSum[k]);
+      });
+      T.eq('a stamp column states how many of its rows never parsed, beside how many did', JSON.stringify([dirtySum.stamps, dirtySum.skipped, dirtySum.n]), '[38,2,37]');
+      T.ok(
+        '…so a 40-row column with two unparseable EDGE rows no longer exports as a clean 38-row one',
+        dirtySum.skipped === 2 && cleanSum.skipped === 0,
+        JSON.stringify({ dirty: dirtySum.skipped, clean: cleanSum.skipped })
+      );
+      T.eq('…and the denominator is the ONLY key that differs, so the fix moves no verdict', sumDiff.join(','), 'skipped');
+      var mostlyUnparsed = DS.seamSummary(DS.seamScan([null, undefined, '', null, t0, undefined, null]));
+      T.eq(
+        'a REFUSED scan states the denominator too — 1 of 7 rows parsed, not `scanned:false` alone',
+        JSON.stringify([mostlyUnparsed.scanned, mostlyUnparsed.stamps, mostlyUnparsed.skipped]),
+        '[false,1,6]'
+      );
+      T.eq('…and an ABSENT scan reports null for both, never 0, because 0 skipped is a measurement', JSON.stringify([DS.seamSummary(null).stamps, DS.seamSummary(null).skipped]), '[null,null]');
       var rr = [];
       for (var bi = 0, accT = t0; bi < 120; bi++) {
         rr.push(accT);
