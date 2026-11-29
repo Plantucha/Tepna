@@ -465,13 +465,26 @@
     }
     // ── legacy fallback (pre-envelope shape) ──
     var out = { doc: 'night-to-night robust stats — same crossNight() engine as PpgDex/ECGDex', metrics: {} };
+    /* §∅ — THE FALLBACK ARM CANNOT ANSWER `null`. `nightWeight` answers null for a night that states
+       neither coverage nor an analysed share, and `crossNight` reads `p.w != null ? p.w : 1` one stack
+       frame down — so that null became a FULL weight and an unmeasured night outweighed a night measured
+       at 20 %. Measured on two nights (90 at 20 %, 99 unmeasured): this loop published 97.5, where the
+       floor gives 91.8. The envelope arm already reads the null as absent, weights it at the floor and
+       counts the rows; this arm keeps the same floor COEFFICIENT and travels the absence on
+       `weightAbsentCount`, in the envelope's own vocabulary. `ecgdex-cross.js` and `ppgdex-cross.js`
+       carry the same repair in their own fallbacks. */
+    var weights = nightsChrono.map(nightWeight);
+    var covAbsent = weights.map(function (w) {
+      return w == null || !isFinite(w);
+    });
     for (var k in OXY_DEFS) {
       var d = OXY_DEFS[k];
       var ser = nightsChrono.map(function (n, i) {
-        return { x: i, t: nightTms(n), v: d.get(n), w: nightWeight(n) };
+        return { x: i, t: nightTms(n), v: d.get(n), w: covAbsent[i] ? 0.05 : weights[i] };
       });
       out.metrics[k] = crossNight(ser, { good: d.good });
     }
+    out.weightAbsentCount = covAbsent.filter(Boolean).length;
     out.nights = nightsChrono.map(function (n) {
       return { date: n.date || fmtDateUTC(nightTms(n)), startTs: nightTms(n), odi4: n.odi4 ? n.odi4.rate : null, meanSpo2: n.stats ? n.stats.meanSpo2 : null, nsi: n.comp ? n.comp.nsi : null };
     });
