@@ -27993,6 +27993,71 @@
       T.ok('siteSource is present, so a grader can refuse an unearned site tier', typeof rec.siteSource === 'string' && rec.siteSource.length > 0, rec.siteSource);
     });
 
+    group('PpgDex exports no site where it read no optical layout', 'ppgdex-dsp · site-absence', function (T) {
+      /* Row `2026-11-29-an-unread-optical-layout-exports-as-a-real-wrist`. A layout the parser read
+         nothing from resolved to `site: 'wrist'`, `siteSource: 'device-default'` — the same pair a
+         real 3-LED Verity resolves to. So `siteSource` could not carry the one distinction it exists
+         for, and the identity block already called that record `siteState: 'failed'`. §∅: an absence
+         is null with a reason, never a legal in-range value. */
+      var D = env.PPGDSP;
+      if (!(D && typeof D.deriveSiteFromLayout === 'function' && typeof D.ppgSiteFields === 'function')) {
+        T.ok('PPGDSP exposes both halves of the site pair', false, 'export deriveSiteFromLayout and ppgSiteFields from ppgdex-dsp.js');
+        return;
+      }
+      T.eq('no channels ⇒ NO site derived', D.deriveSiteFromLayout([], 0, false), null);
+      T.eq('…and a channel array that never arrived reads the same way', D.deriveSiteFromLayout(null, 0, false), null);
+      /* The controls: every layout the parser DID read keeps the site it had. A test that reads only
+         the new null cannot tell a fixed deriver from one that answers null for everything. */
+      T.eq('control · one channel is still the ring, on the layout', D.deriveSiteFromLayout([[1, 2, 3]], 3, false), 'finger');
+      T.eq('control · a dual-wavelength layout is still the ring', D.deriveSiteFromLayout([[1], [2]], 1, true), 'finger');
+      T.eq(
+        'control · three channels that differ are still the strap',
+        D.deriveSiteFromLayout(
+          [
+            [1, 2, 3],
+            [4, 5, 6],
+            [7, 8, 9]
+          ],
+          3,
+          false
+        ),
+        'wrist'
+      );
+      T.eq(
+        'control · three byte-identical channels are still the ring',
+        D.deriveSiteFromLayout(
+          [
+            [1, 2, 3],
+            [1, 2, 3],
+            [1, 2, 3]
+          ],
+          3,
+          false
+        ),
+        'finger'
+      );
+
+      var none = D.ppgSiteFields({});
+      T.eq('a record carrying no site publishes none', none.site, null);
+      T.eq('…and publishes no source for it either', none.siteSource, null);
+      T.ok('…and says why, so a reader can tell it from a forgotten field', typeof none.siteReason === 'string' && /no optical layout/.test(none.siteReason), none.siteReason);
+      var wrist = D.ppgSiteFields({ site: 'wrist' });
+      T.eq('control · a site the layout gave is published as before', wrist.site, 'wrist');
+      T.eq("…with the node's own word for an inference", wrist.siteSource, 'device-default');
+      T.eq('…and no reason, because nothing is absent', wrist.siteReason, null);
+      var declared = D.ppgSiteFields({ site: 'upper-arm', siteSource: 'declared' });
+      T.eq('control · a declaration still beats the default', declared.siteSource, 'declared');
+
+      /* The page and the export now answer one question the same way, which is what the row
+         reported they did not: the identity block read `failed` while the export asserted a limb. */
+      if (typeof D.deviceIdentity === 'function') {
+        var id = D.deviceIdentity({});
+        T.eq('the identity block calls the same record a FAILED site', id.siteState, 'failed');
+        T.eq('…and the export agrees with it, field for field', none.site, id.site);
+        T.eq('…including the reason both now carry', none.siteReason, id.siteReason);
+      }
+    });
+
     group('PpgDex shows its PPI fiducial agreement, not just computes it', 'ppgdex-dsp · ppgdex-app · ppi-agreement', function (T) {
       var src = env.sources || {};
       var dsp = src['ppgdex-dsp.js'] || '';
@@ -28196,12 +28261,18 @@
          as a fact. */
       T.ok(
         '…and the summary builder emits site + siteSource, as the node-export builder does',
-        /site:\s*r\.site \|\| 'wrist'/.test(sum) && /siteSource:\s*r\.siteSource \|\| 'device-default'/.test(sum),
+        /site:\s*_siteFields\.site,/.test(sum) && /siteSource:\s*_siteFields\.siteSource,/.test(sum),
         'the two builders disagree about where the signal was taken from'
       );
+      T.ok('control · the node-export builder still emits the same pair (the sibling being matched)', /site:\s*_siteFields\.site,/.test(ne) && /siteSource:\s*_siteFields\.siteSource,/.test(ne));
+      /* Row `2026-11-29-an-unread-optical-layout-exports-as-a-real-wrist`: both builders wrote
+         `r.site || 'wrist'`, so a layout nobody read exported the limb of a measured wrist. The
+         literal must not come back on either side, and the reason has to ride beside the null. */
+      T.ok('…and neither builder manufactures a limb where none was read', !/\|\|\s*'wrist'/.test(sum) && !/\|\|\s*'wrist'/.test(ne), 'a builder defaults the optical site to wrist again');
       T.ok(
-        'control · the node-export builder still emits the same pair (the sibling being matched)',
-        /site:\s*r\.site \|\| 'wrist'/.test(ne) && /siteSource:\s*r\.siteSource \|\| 'device-default'/.test(ne)
+        '…and both carry the reason beside it, as they do for the device',
+        /siteReason:\s*_siteFields\.siteReason,/.test(sum) && /siteReason:\s*_siteFields\.siteReason,/.test(ne),
+        'a null site exports with no reason, so a reader cannot tell it from a forgotten field'
       );
       /* EXPORT-SOURCE-KEY-KINDS — the same sibling divergence, one field earlier in the same block.
          This builder wrote the upload FILENAME where the DSP's sibling writes a semantic tag, and a
@@ -62646,7 +62717,11 @@
         );
         T.ok('the PpgDex adapter exposes summary.pulseHr from hrv.time.hr', /summary\.pulseHr\s*=\s*_dig\(json,\s*\['hrv',\s*'time',\s*'hr'\]\)/.test(isrc), 'PpgDex summary.pulseHr not wired');
       }
-      if (psrc) T.ok('the PpgDex node-export carries recording.site', /site:\s*r\.site\s*\|\|\s*'wrist'/.test(psrc), 'PpgDex export missing site');
+      /* 2026-11-29 · the `|| 'wrist'` default left this builder (row
+         `2026-11-29-an-unread-optical-layout-exports-as-a-real-wrist`): an unread layout exported the
+         same pair as a measured wrist. The leg still needs the FIELD, which `ppgSiteFields` publishes,
+         and the adapter above keeps its own labelled default for the dedupe rule. */
+      if (psrc) T.ok('the PpgDex node-export carries recording.site', /site:\s*_siteFields\.site,/.test(psrc) && !/site:\s*r\.site\s*\|\|\s*'wrist'/.test(psrc), 'PpgDex export missing site');
 
       // ── THE end-to-end link: a REAL OxyDex export, adapted in the full suite env, must actually
       //    populate summary.pulseHr1Hz — else the cross-check silently never fires on real data. ──
