@@ -3991,6 +3991,17 @@ def test_sd_watchdog_pings_when_configured(monkeypatch):
     assert pings["n"] >= 1
 
 
+def test_sd_watchdog_logs_the_sub_second_cadence_it_actually_uses(monkeypatch, caplog):
+    """A 0.25 s heartbeat through `%.0f` read "every 0s" — a cadence the task never sleeps. Sub-second
+    periods became reachable when `watchdog_period_sec` lost its 1.0 s floor."""
+    monkeypatch.setattr(capture.sdnotify, "watchdog_period_sec", lambda: 0.25)
+    monkeypatch.setattr(capture.sdnotify, "sd_notify", lambda state: True)
+    _stop_after(monkeypatch, 1)
+    with caplog.at_level(logging.INFO):
+        _run(capture.sd_watchdog())
+    assert "heartbeat every 0.25s" in caplog.text
+
+
 def test_sd_watchdog_is_a_noop_without_a_configured_watchdog(monkeypatch):
     monkeypatch.setattr(capture.sdnotify, "watchdog_period_sec", lambda: None)
     _run(capture.sd_watchdog())  # returns immediately, no loop, no _stop needed
