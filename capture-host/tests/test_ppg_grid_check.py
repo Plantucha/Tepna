@@ -591,6 +591,24 @@ def test_the_rescale_line_names_the_wall_over_grid_factor_for_each_file(tmp_path
     assert f"    {rel[-60:]:60s} {want}" in out
 
 
+def test_the_rescale_line_shows_the_LAST_60_characters_of_a_long_path(tmp_path, capsys):
+    """The window is the last 60 characters, and the field is 60 wide, so the factor always starts at
+    the same column. The path above is 57 characters, which every width from 57 up prints whole — a
+    one-character mutant on the window therefore hides there. This file sits one directory deeper, so
+    the window cuts and the column that follows it moves when the number changes."""
+    deep = tmp_path / "2026-07-25" / "upload-batch-03"
+    deep.mkdir(parents=True)
+    path = _rate_error(deep, "20260725020723", grid_s=60.3, wall_s=60.0)
+    rel = os.path.join("2026-07-25", "upload-batch-03", _name("20260725020723"))
+    assert len(rel) > 61, f"{len(rel)} characters — a 60 and a 61 window must differ on this path"
+    assert pgc.main([str(tmp_path)]) == 1
+    out = capsys.readouterr().out
+    want = f"scale x{pgc.grid_inflation(path)['wall_s'] / pgc.grid_inflation(path)['grid_s']:.6f}"
+    assert f"    {rel[-60:]:60s} {want}" in out, f"the 60-character window is missing from:\n{out}"
+    assert rel not in out, "the whole path does not fit, so the line shows a tail of it"
+    assert rel[-61:] not in out, "61 characters would push the factor one column right"
+
+
 def test_exactly_ten_rescalable_files_print_no_and_more_line(tmp_path, capsys):
     """Ten paths, then a count of the rest — and at exactly ten there is no rest. The off-by-one
     mutant printed "… and 0 more", which reads as a truncation that did not happen."""
