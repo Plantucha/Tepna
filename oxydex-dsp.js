@@ -8394,10 +8394,15 @@
     conf = Math.min(100, conf);
 
     // ── Step 8: SEE and range ─────────────────────────────────────
-    // Uth-Sørensen SEE: ±10.8 ml/kg/min general population; ±5.4 for trained athletes
-    // Using 10.8 for conservative/honest confidence interval (Uth 2004, n=132 mixed fitness)
-    // Nocturnal HRrest adds ~±2 additional uncertainty
-    var see = 10.8; // general population SEE (trained athletes: 5.4)
+    // THE ±10.8 BAND IS OURS, NOT UTH'S (corrected 2026-11-29).
+    // Uth-Sørensen 2004 reports a standard error of the estimate of 2.7 ml/kg/min against a
+    // MEASURED HRmax and 4.7 ml/kg/min against an AGE-PREDICTED one, in 46 well-trained men.
+    // The paper carries no ±10.8, no ±5.4, and no figure for a general population; the earlier
+    // comment here attributed all three to it, and also a cohort of n=132 that is not the paper's.
+    // The ±10.8 below is this app's own conservative band: the estimate runs on a NOCTURNAL
+    // 5th-percentile HRrest in an untrained population, both outside the paper's cohort, so the
+    // paper's SEE does not transfer. Cite Uth for the 15.3 × HRmax/HRrest form only.
+    var see = 10.8; // this app's own band — NOT a figure from Uth
     var vo2Low = +(vo2est - see).toFixed(1);
     var vo2High = +(vo2est + see).toFixed(1);
 
@@ -8419,7 +8424,7 @@
       formula: 'Uth-Sørensen 2004 (VO2max = 15.3 × HRmax/HRrest)',
       label: vo2est >= 42 ? 'Top-25% for age ' + age + (ageAssumed ? ' (assumed)' : '') : vo2est >= 35 ? 'Above average' : vo2est >= 30 ? 'Average' : 'Below average',
       ageAssumed: ageAssumed,
-      disclaimer: 'Surrogate estimate ±10.8 ml/kg/min SEE (general pop.) · ±5.4 for trained athletes. Trend tracking only.'
+      disclaimer: 'Surrogate estimate ±10.8 ml/kg/min — a band this app sets itself, not a figure from Uth 2004, which reports an SEE of 2.7–4.7 ml/kg/min in 46 well-trained men. Trend tracking only.'
     };
   }
 
