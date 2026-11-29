@@ -947,6 +947,20 @@ def test_no_test_executes_a_deploy_script_that_mutates_host_state_unguarded():
     #     TEPNA_RESTART at a path that does not exist, so no test reaches the real helper;
     #   • `systemctl` and `sleep` are stubbed on PATH; it only ever calls `systemctl is-active`;
     #   • every file it writes is under TEPNA_CAPTURES, which `_run()` sets into tmp_path.
+    # deploy/enable-fold-timer.sh added 2026-11-29 (test_fold_unit.py) — it arms the fold timer on the
+    # box, so it reaches systemd and /etc. The confirmation:
+    #   • every path it writes — the unit directory and the timer's stamp file — sits behind
+    #     TEPNA_ETC_SYSTEMD and TEPNA_FOLD_STAMP, and `_box()` sets BOTH unconditionally into tmp_path,
+    #     along with TEPNA_FOLD_SYSTEMD_SRC, TEPNA_FOLD_ROOT and TEPNA_FOLD_SRC. No default destination
+    #     is reachable from a seamed run;
+    #   • its whole mutating command surface is `systemctl daemon-reload` and
+    #     `systemctl enable --now tepna-fold.timer`, and `_box()` stubs `systemctl` onto PATH, so a
+    #     seamed run arms nothing. `install`, `mkdir`, `chmod` and `: >` only ever receive seamed paths;
+    #   • the one call that needs real root, `chown root:root` on the stamp, runs ONLY when no seam is
+    #     set, so a test can never reach it;
+    #   • the ONE unseamed, unstubbed test proves the root check: it asserts exit 1 with "run with sudo"
+    #     before the script reads anything, and it skips when euid == 0, so it cannot arm a real box
+    #     even in a root container.
     assert executed <= {
         "check-system-files.sh",
         "tepna-watchdog.sh",
@@ -972,6 +986,8 @@ def test_no_test_executes_a_deploy_script_that_mutates_host_state_unguarded():
         # 2026-10-17: the fold wrapper. Read before adding it — it runs `mkdir -p "$OUT"` and
         # `exec node tools/trio-batch.mjs`, so it touches no systemctl, udev, mount, ip or /etc.
         "tepna-fold.sh",
+        # 2026-11-29: the enabler beside it. Read the confirmation above before adding another.
+        "enable-fold-timer.sh",
     }, (
         f"a test now executes {sorted(executed)} — confirm it cannot mutate real host state "
         f"(systemctl / udevadm / mount / ip / install into /etc) before adding it here"
