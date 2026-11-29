@@ -1,0 +1,33 @@
+# tepna-capture — the nightly seal audit (SYSTEM scope)
+# Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0
+#
+# CAPTURE-NIGHT-SEAL §6: re-verify every sealed night in outbox/ (and seal.audit_dirs) and log only a
+# change of state. Unprivileged as vigil, the owner of the 0600 keys it reads; it writes only under
+# <root>/seal-audit/. A separate unit: the daemon holding the BLE links never carries a re-verify.
+# An unchanged seal costs one streamed sha256 read; a seal whose bytes moved goes through the full
+# reader (~2x the seal in RAM, measured 916 MB night ⇒ ~2 GB in the sealer), hence the 4G cap.
+# Exit 0 whatever the verdict (the log and <root>/seal-audit/latest.verdict.json are the report);
+# OFF, exit 0, while seal.enabled is false.
+[Unit]
+Description=Tepna — nightly re-verify of sealed nights (CAPTURE-NIGHT-SEAL §6)
+Documentation=file:/opt/tepna/capture-host/seal_audit.py
+
+[Service]
+Type=oneshot
+User=vigil
+Group=vigil
+WorkingDirectory=/opt/tepna/capture-host
+ExecStart=/opt/tepna/capture-host/.venv/bin/python seal_audit.py --config /opt/tepna/capture-host/config.yaml
+
+MemoryMax=4G
+MemorySwapMax=0
+OOMScoreAdjust=500
+Nice=19
+CPUWeight=20
+IOSchedulingClass=idle
+TimeoutStartSec=3600
+
+ProtectSystem=strict
+ReadWritePaths=/srv/tepna/seal-audit
+ProtectHome=true
+NoNewPrivileges=yes

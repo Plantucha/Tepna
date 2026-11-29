@@ -285,6 +285,10 @@ seal:
   # (§∅ applies to consent); it is written as the literal `null` into bag-info and the seal header. The
   # wording of the question is the owner's (brief §11); this field records the answer, nothing else.
   research_consent: null
+  # The nightly audit (seal_audit.py, systemd/tepna-seal-audit.timer) re-verifies every seal in the outbox
+  # and in each directory named here — e.g. the copy a sync client or the archive keeps — and logs only a
+  # change of state to <root>/seal-audit/log.jsonl. A copy is held against the outbox seal of the same name.
+  audit_dirs: []
 
 archive:
   enabled: false
