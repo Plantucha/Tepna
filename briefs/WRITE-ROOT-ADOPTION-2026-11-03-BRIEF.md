@@ -128,6 +128,11 @@ it as agreement.
       per tool). The write arm reads 14 adopted, 43 pending and 7 exempt. The `write-targets`
       control reads PASS at 11 checked of 14 eligible, with 0 contradictions. 15 `own-root` and 3
       `own-root-default` candidates stay.
+      PROGRESS 2026-11-29 (Crane, slice 2): `defect-bench` and `trio-eligible-nights` adopt. Each
+      one writes one tracked artifact that another reader trusts: `audits/DEFECT-BENCHMARK.json` and
+      `analysis/tri_device_nights.json`. A write launched from another checkout exits 2 and writes
+      nothing (measured per tool). The write arm reads 16 adopted, 41 pending and 7 exempt, and the
+      `write-targets` control reads PASS at 13 checked of 16 eligible, with 0 contradictions.
 - [ ] Every writer of a tracked work-unit artifact calls `writeRootOrDie`.
 - [x] A gate names the adopted set, so a new writing tool joins it deliberately rather than by habit.
       Done 2026-11-11: `tools/write-root-adoption.mjs --check` reads every `tools/*.mjs` against §1's grep and

@@ -38,6 +38,12 @@
  *   node tools/trio-eligible-nights.mjs --check     recompute and compare, exit 1 on drift
  *   node tools/trio-eligible-nights.mjs --json      print the tepna.verdict/1 object, write nothing
  *   node tools/trio-eligible-nights.mjs --selftest  known answers over synthetic path lists, no I/O
+ *
+ * THE WRITE READING (§3 of `WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md`). A run with no flags rewrites
+ * `analysis/tri_device_nights.json`, a TRACKED artifact that `CLAUDE.md` sources a CLAIM from and the
+ * suite holds against its producer. A run launched from another worktree would write it into a tree no
+ * PR of this unit carries. It resolves the write tree through `writeRootOrDie` at the write site.
+ * `--check` and `--selftest` write nothing and keep their reach.
  */
 
 import { execFileSync } from 'node:child_process';
@@ -46,6 +52,7 @@ import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isCliEntry } from './argv-guard.mjs';
+import { writeRootOrDie } from './write-root.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_REL = 'analysis/tri_device_nights.json';
@@ -317,7 +324,7 @@ function main() {
     console.log(`✓ ${OUT_REL} is current against the tracked corpus — ${summary}`);
     return v.status === 'PASS' ? 0 : 1;
   }
-  writeFileSync(abs, `${JSON.stringify(v, null, 2)}\n`, 'utf8');
+  writeFileSync(join(writeRootOrDie(import.meta.url), OUT_REL), `${JSON.stringify(v, null, 2)}\n`, 'utf8');
   console.log(`wrote ${OUT_REL} — ${summary}`);
   if (c.misdated.length) console.log(`  misdated export(s): ${c.misdated.join(', ')}`);
   return v.status === 'PASS' ? 0 : 1;
