@@ -5,7 +5,9 @@ type: removed
 nodes: [OxyDex, suite]
 brief: DEEP-AUDIT-II-2026-07-18-BRIEF.md
 ---
-Remove OxyDex's derived-tile panel writes, which painted nothing — 22 writes to 20 ids no page defines, three of them reporting MAP, pulse pressure and the Baevsky AP over profile numbers the wearer never entered.
+Remove OxyDex's derived-tile panel writes, which painted nothing. They are 22 writes to 20 ids no
+page defines. Three of them reported MAP, pulse pressure and the Baevsky AP over profile numbers
+the wearer never entered.
 
 The shared `#dexProfilePanel` still shows BMI, IBW, MAP and pulse pressure, and it refuses each card
 until the wearer enters the terms (`DexProfile.derive` + `_profDerivable`). The dead-field-hints gate
