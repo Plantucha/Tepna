@@ -30,6 +30,84 @@ changesets.)
 
 ---
 
+## [3.1.0] — 2026-11-29
+
+### Added
+- Cite five verified Chinese- and Russian-authored papers in the OxyDex, PpgDex and ECGDex guides and the clock-recovery paper.
+- Write a CPAP clock companion file beside each card night's EDFs.
+- EEGDex gains a second stage model beside the formula. It is a 3-seed bidirectional net, inlined at author time as a cited constant. A 240-epoch known-answer vector holds the port to the fit. The page carries the attribution notice its corpora compel. (`EEGDEX-STAGE-NET-2026-11-28-BRIEF.md`)
+- Answer the derived-model licence question for the 8 EEG corpora, and brief the p88 net port. (`EEGDEX-STAGE-NET-2026-11-28-BRIEF.md`)
+- Offer the fitted net beside the fitted formula on one stage-model control, and show the deep score beside each epoch's stage. (`EEGDEX-STAGE-NET-2026-11-28-BRIEF.md`)
+- `tools/fleet-turns.mjs` prints a wake table. The table names what started each turn group. The kinds are a board ping, a task notification, a stop hook, a herdr relay, a resume and typed text. The table also gives the context that those turns read, with short wakes in their own columns.
+- EEGDex now emits `signalQuality` on its rich node-export and draws the shared signal-quality table. The table carries one column per channel label the file holds, not one per channel the node stages. The staged column measures five facts: the sample coverage, the epoch population, the flatline share, the rail census and the axis rate. Each other label carries `not-applicable` on all ten facts, so the table drops that column and keeps its scope-card census. (`SIGNAL-QUALITY-TABLE-2026-11-14-BRIEF.md`)
+- Draw the fourth corner (Muse S forehead) on the three fused night pages, with one shared chart panel.
+- Show the Muse S forehead on the three fused night pages where it was absent.
+- Report what the mutation pool HOLDS, which a cgroup MemoryPeak cannot say.
+
+### Changed
+- A push to main now reuses any green pull_request run of the same workflow on the same tree, not only a merge-queue run. In capture-host-ci, the reused run must also have run pytest on every test leg. A run that its relevance filter skipped no longer counts.
+- The monitor's derived arms hand over the headband frame file, so a night that recorded four sites
+- The signal-quality table draws a card for a measurement that failed, and no card for a fact that (`SIGNAL-QUALITY-TABLE-2026-11-14-BRIEF.md`)
+- Give the Why This Exists number puzzle a clearer hint and a clean ending.
+- Bind the CGM-HRV coupling paper's reproducible numbers to a fresh paper-scale measurement.
+- Bind the HRV age-confound paper's reproducible numbers to a fresh paper-scale measurement.
+- Let the lead triage pick its model, with the price beside it, and group its requests by file. (`LOCAL-QWEN-SWEEPS-2026-11-22-BRIEF.md`)
+- Let the lead triage send the whole file by default, not only the windows around each lead. (`LOCAL-QWEN-SWEEPS-2026-11-22-BRIEF.md`)
+- The fixed prompt prefix every session reads on each turn is smaller.
+
+### Removed
+- Remove OxyDex's derived-tile panel writes, which painted nothing. They are 22 writes to 20 ids no (`DEEP-AUDIT-II-2026-07-18-BRIEF.md`)
+
+### Fixed
+- Print a tied adapter A/B delta as zero, never as the not-measured dash.
+- Report absence as null on four analysis-page surfaces. An empty median, a one-window spread, a one-bin drift range and a lost job no longer read as a measured zero.
+- Refuse an AS11 device stamp whose day the month does not have.
+- Report NOT_RUN for an all-CRC-bad sniff, and publish null BLE counts for an op that counted no attempts.
+- Report a probe canary that examined no case as UNEXAMINED, with its own exit code. The run no longer prints the message of a canary that ran and detected nothing.
+- Stop three capture-host readers from reporting a failed look as a measured negative.
+- Publish the stamp column's denominator on the seam summary, so an export can say how much of the column never parsed.
+- Make an OxyII COMMITTED ledger row say whether the recording's trailer parsed.
+- Stop `capture-host/cpap_live.py` from reading an unreachable poll as an observation of standby.
+- Null a non-finite CPAP mask pressure, and an unlistable stream night folder, instead of a fake reading.
+- Separate a measured zero from an absent reading on three GlucoDex roads.
+- `carbCategory` reports `null` for an absent, non-numeric or non-finite gram count. The old form read
+- Four HRVDex surfaces that read an absence as a measurement now state the absence.
+- Read the QC-poll JSON-retention guard as a slope over two run lengths, never as an exact zero at one.
+- Give the radio clock its own line when the controller reports no manufacturer.
+- Re-push the O2Ring clock at most once an hour when a read finds it over 2 s off.
+- ECGDex withholds a PR whose P onset never reached baseline, and no longer publishes the search span as the QRS width of a zero-energy window. MotionDex sorts an undated session last in the legacy cross fallback, and a refused host axis no longer reads as `device+host`.
+- Withhold three values that read an absence as a measurement. The PpgDex Poincaré card drops the SD2 and the ellipse area for a pair below the published precision. The OxyDex bias report compares an event by its id, so an event with no interval is no longer both masked and phantom. The OxyDex legacy cross-night arm weights a night nobody measured at its floor, and it publishes the count.
+- Publish null, never a number, on five shared and Integrator surfaces that measured nothing.
+- Stop `tools/unit-health.mjs` from reporting a healthy timer as `stopped` after a short run.
+- Every data-absence refusal in `tools/mutation-ai-probe.mjs` left with exit 0. The refusal said so in prose, and `log` returns a boolean, so `main()` resolved and node reported success. The overnight driver then read a file the probe never opened as a file that probed cleanly. The drafter consumed whatever stale journal that file still held.
+- A PMD settings read that produced nothing now says so. The parser answered an empty pair for a device that declared no menu and for a reply that never arrived. All three reporting arms read that pair, so a stream with no `rates` config captured the whole night with no line anywhere.
+- Make four capture-host reports tell a whole run from a partial one.
+- `ECGMorph.classifyBeats` published the first and last beat of every record as NORMAL beats that nothing examined. It filled every type with `'N'` and classified beats 1 to `n - 2`. Beat 0 has no left neighbour for the local median RR. The last beat has no next RR for the pause test. 
+- Show the four-corner panel on the sensor-trio night page in the main column, directly after the
+- Register fused-night-ui.js in the node lane, so a source-level gate can read it.
+- Refuse the Baevsky adaptation potential over profile numbers the wearer never entered.
+- Read an unmeasured value as absence on eight surfaces, not as a measured 0.
+- Two §∅ fixes in the mutation program. `mutation_diff.proc_start_ticks` returned `None` both for a
+- Make `tools/ntfy-board-bridge.mjs` start one new subscription for each ended request.
+- Make `tools/ntfy-board-bridge.mjs` accept a thread title as well as a thread number for a board topic.
+- Read an equivalence entry whose function is out of the diff as out of scope, not as unmeasured — the
+- Let a reader declare that a page publishes no result a CLAIM marker could bind.
+- Bind 24 numbers in the optical-HRV validation paper to a committed record, and name the ten that the capture tree no longer reproduces.
+- Name the recording device, the optical site and the file once, above the hero, and stop every PpgDex surface defaulting to a wrist Verity.
+- An optical layout the parser read nothing from exported as the limb `wrist`, and no field told it from a measured wrist. `deriveSiteFromLayout` answered `'wrist'` for a record with no channels at all. All three export builders then wrote `site: r.site || 'wrist'` with `siteSource: 'device-default'`, which is what a real 3-LED Verity resolves to. So `siteSource` could not carry the one distinction it exists for, and a morphology tier justified by wrist literature rode on a site nobody established.
+- Two builders serve the one PpgDex export, and only the summary one named the instrument. The `ganglior.node-export` builder wrote the optical site and no `device` key at all. So a node-export consumer could learn the instrument from the `fname` the scrub drops, and from nowhere else.
+- Make a `tools/rebase-safe.mjs` refusal name the three mode flags and say that a mode flag comes first.
+- Make the ring config write judge refuse a read-back of a different length. The byte diff walks the shorter of the two buffers, so a tail was never compared. A 25-byte read-back of a 40-byte struct read back as a verified write. The judge had looked at none of the 15 bytes behind it. A short read-back of a switch field read back as the ring ignoring the write. The judge now names both lengths and the size of the uncompared tail.
+- The Ollama router now holds a cold load of a chat model until the card has room for it. The room is the model's weights plus a 2 GiB reserve. When a chat model sits partly off the card and is idle, the router unloads it. It then reloads through the same gate.
+- Return the measured half of WatchdogSec as the systemd heartbeat cadence, with no floor. The old 1.0 s floor answered with a constant where the unit had measured an interval out. Under a 2 s WatchdogSec that constant exceeded the safe half. At 1 s or less it reached the deadline itself, so the daemon pinged late on every cycle and systemd killed it. A WATCHDOG_USEC of zero now reads as no cadence, not as a one-second one. The heartbeat log line prints a sub-second period as itself, because the old format rounded 0.25 s to "every 0s".
+- Make two operator-facing storage-target strings state the check that ran. An rsync push now reports the same size and mtime, rather than byte-for-byte. A mount probe now names its two filesystem checks, rather than the word writable.
+- State the fourteen keys the shared timing block really returns, in the order it emits them. (`DEVICE-TIME-HANDLING-2026-10-29-BRIEF.md`)
+- Publish an absence as null in five confirmed DSP paths, never as an in-band 0.
+- Answer null at five review sites. An absent CPAP anchor, an unterminated ISO stamp, a nullish prepare argument, a flat PPG channel and an unfitted scale.
+- Read a zero heart rate as absence, and reveal the PulseDex surfaces nothing could reveal.
+
+---
+
 ## [3.0.0] — 2026-11-27
 
 ### Added
@@ -4895,7 +4973,8 @@ and establishes the release-governance layer over it.
 - **The shared test suite** (`Dex-Test-Suite.html` + `tests/dex-tests.js`) and the build/provenance
   manifests.
 
-[Unreleased]: https://github.com/Plantucha/Tepna/compare/v3.0.0...HEAD
+[Unreleased]: https://github.com/Plantucha/Tepna/compare/v3.1.0...HEAD
+[3.1.0]: https://github.com/Plantucha/Tepna/compare/v3.0.0...v3.1.0
 [3.0.0]: https://github.com/Plantucha/Tepna/compare/v2.38.0...v3.0.0
 [2.38.0]: https://github.com/Plantucha/Tepna/compare/v2.37.0...v2.38.0
 [2.37.0]: https://github.com/Plantucha/Tepna/compare/v2.36.0...v2.37.0
