@@ -94,8 +94,12 @@
          deltas: { <metric>: { base, biased, absDelta, relDelta, boundaryCross } },
          maskedEvents: [<event ids>],    // in base, gone under +bias
          phantomEvents: [<event ids>],   // absent in base, appear under -bias
-         nMasked: <number>, nPhantom: <number>
+         uncomparedEvents: [{ id, side }], // neither an id nor an interval — nothing to compare it with
+         nMasked: <number>, nPhantom: <number>, nUncompared: <number>
        }
+     Events match by id equality, then by interval overlap. An event that carries neither
+     an id nor an interval is named in uncomparedEvents — it is never counted as a removal
+     and an invention at once.
      Absence rules: absDelta is null when either side is null. relDelta is null
      when base is null, 0, or biased is null — never 0/0 = 0. boundaryCross is
      null when the delta is null. */
@@ -146,6 +150,25 @@
     return a0 <= b1 && b0 <= a1;
   }
 
+  function hasId(ev) {
+    return !!(ev && (typeof ev.id === 'string' || typeof ev.id === 'number'));
+  }
+
+  function hasInterval(ev) {
+    if (!ev) return false;
+    var a0 = ev.startSec != null ? ev.startSec : ev.startIdx;
+    var a1 = ev.endSec != null ? ev.endSec : ev.endIdx;
+    return a0 != null && a1 != null;
+  }
+
+  /* One event, two ways to say so: an equal id is the stronger claim, an overlapping span the
+     weaker one, and either is enough. Without the id test an event carrying only an id — a shape
+     the docblock allows and eventId names — matched nothing, not even itself. */
+  function sameEvent(a, b) {
+    if (hasId(a) && hasId(b) && String(a.id) === String(b.id)) return true;
+    return eventsOverlap(a, b);
+  }
+
   OxyAccuracy.sensitivityReport = function (baseMetrics, biasedMetrics, biasPct) {
     var report = {
       method: 'injectBias clamp [0,100], nulls preserved; +bias masks desaturations, -bias invents them',
@@ -153,8 +176,10 @@
       deltas: {},
       maskedEvents: [],
       phantomEvents: [],
+      uncomparedEvents: [],
       nMasked: 0,
-      nPhantom: 0
+      nPhantom: 0,
+      nUncompared: 0
     };
     if (baseMetrics == null || typeof baseMetrics !== 'object') return report;
     if (biasedMetrics == null || typeof biasedMetrics !== 'object') return report;
@@ -190,8 +215,9 @@
     }
 
     /* Event-list comparison: masked = in base, gone in biased; phantom = the reverse.
-       Events match by interval overlap; unmatched base events are masked, unmatched
-       biased events are phantom. */
+       Events match by id, then by interval overlap. An unmatched event holding neither an id
+       nor an interval has no identity to report a difference about, so it is named uncompared
+       instead of being counted as a removal AND an invention. */
     var baseEvents = Array.isArray(baseMetrics.events) ? baseMetrics.events : [];
     var biasedEvents = Array.isArray(biasedMetrics.events) ? biasedMetrics.events : [];
     var matchedBiased = [];
@@ -201,7 +227,7 @@
     for (j = 0; j < biasedEvents.length; j++) matchedBase[j] = false;
     for (i = 0; i < baseEvents.length; i++) {
       for (j = 0; j < biasedEvents.length; j++) {
-        if (!matchedBase[j] && eventsOverlap(baseEvents[i], biasedEvents[j])) {
+        if (!matchedBase[j] && sameEvent(baseEvents[i], biasedEvents[j])) {
           matchedBiased[i] = true;
           matchedBase[j] = true;
           break;
@@ -209,13 +235,18 @@
       }
     }
     for (i = 0; i < baseEvents.length; i++) {
-      if (!matchedBiased[i]) report.maskedEvents.push(eventId(baseEvents[i], i));
+      if (matchedBiased[i]) continue;
+      if (hasId(baseEvents[i]) || hasInterval(baseEvents[i])) report.maskedEvents.push(eventId(baseEvents[i], i));
+      else report.uncomparedEvents.push({ id: eventId(baseEvents[i], i), side: 'base' });
     }
     for (j = 0; j < biasedEvents.length; j++) {
-      if (!matchedBase[j]) report.phantomEvents.push(eventId(biasedEvents[j], j));
+      if (matchedBase[j]) continue;
+      if (hasId(biasedEvents[j]) || hasInterval(biasedEvents[j])) report.phantomEvents.push(eventId(biasedEvents[j], j));
+      else report.uncomparedEvents.push({ id: eventId(biasedEvents[j], j), side: 'biased' });
     }
     report.nMasked = report.maskedEvents.length;
     report.nPhantom = report.phantomEvents.length;
+    report.nUncompared = report.uncomparedEvents.length;
     return report;
   };
 

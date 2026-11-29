@@ -111,8 +111,8 @@
       },
       "sourceChannel": "Verity:ppg",
       "code": {
-        "manifestHash": "1829e312fb55",
-        "computeHash": "e0549aa88be6"
+        "manifestHash": "721d7157b245",
+        "computeHash": "3749bac3e936"
       },
       "evidence": {
         "envelopeRef": null,
@@ -141,8 +141,8 @@
       },
       "sourceChannel": "Verity:ppg",
       "code": {
-        "manifestHash": "1829e312fb55",
-        "computeHash": "e0549aa88be6"
+        "manifestHash": "721d7157b245",
+        "computeHash": "3749bac3e936"
       },
       "evidence": {
         "envelopeRef": null,
