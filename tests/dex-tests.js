@@ -36938,7 +36938,23 @@
            the notice the licence compels, and nowhere else. The table's corpus column is column 2
            of each fit-name row, and the comparison is the table's exact string — so a rename in
            the table reds this group until the shell quotes the new one. */
-        var tp = (env.docs || {})['THIRD-PARTY.md'];
+        /* THE SCAN READS THE EEG SECTION ONLY. `THIRD-PARTY.md` holds one such table per stage
+           model, and every row of every table has the same shape. A whole-file scan therefore
+           counts another model's corpora as this one's, and then reports them as names the EEG
+           shell fails to quote — a red that names the wrong file. The slice runs from the EEG
+           section's own heading to the next `## ` heading. An absent heading leaves `tp`
+           undefined, so the legs below are skipped rather than passing over nothing (§4b). */
+        var tpAll = (env.docs || {})['THIRD-PARTY.md'];
+        var tp = null;
+        if (tpAll) {
+          var secAt = tpAll.indexOf('\n## The data sets behind the EEG stage models');
+          if (secAt >= 0) {
+            var rest = tpAll.slice(secAt + 1);
+            var nextAt = rest.indexOf('\n## ', 1);
+            tp = nextAt >= 0 ? rest.slice(0, nextAt) : rest;
+          }
+        }
+        T.ok('the EEG licence section is found, so the row scan reads one table', !!tp, 'no "## The data sets behind the EEG stage models" heading in THIRD-PARTY.md');
         /* THE COMPARISON IS AGAINST THE RENDERED TEXT, not the source lines. A notice of this
            length wraps in the file, so a name the reader sees on one line holds a newline here;
            the browser collapses that run of whitespace and this does the same. */
@@ -121849,6 +121865,282 @@
       var slept = (mins.N1 || 0) + (mins.N2 || 0) + (mins.N3 || 0) + (mins.REM || 0);
       var remPct = slept ? (100 * (mins.REM || 0)) / slept : 0;
       T.ok('§4b · the planted REM fraction is physiological (10-30% of sleep)', remPct >= 10 && remPct <= 30, 'planted REM = ' + remPct.toFixed(1) + '% of ' + slept.toFixed(0) + ' min');
+    });
+
+    /* ════ THE STAGE-FORMULA FEATURE BLOCKS REPRODUCE THE NUMBERS THE FIT SAW ════
+       `ecgdex-stage-features.js` is a PORT, and the same correctness problem the EEG block's parity
+       group describes applies here: its coefficients live in a separate model file, they describe
+       these 357 columns in this order and no others, and a wrong constant or a reordered operation
+       still gives 357 columns, still stages a night, and still passes every other group in this
+       suite — it just answers a different question than the coefficients were fitted on. So the
+       vector is COMMITTED rather than regenerated: `tests/vectors/ecgdex-stage-features.json` holds
+       the fitting code's own output over a seeded synthetic night (no recording of any person is
+       involved — the generator is reproduced below), and regenerating it from this port would
+       compare the port with itself. */
+    group('ECGDex stage formula — the 357 feature columns match the fit, cell for cell', 'ecgdex · stage-formula · parity · absence', function (T) {
+      T.ok('env.ECGFEAT is published by the lane', !!env.ECGFEAT, 'ecgdex-stage-features.js did not load — both loaders report that as a console line only');
+      var V = (env.stageVectors || {})['ecgdex-stage-features'];
+      T.ok('the committed parity vector was read', !!(V && V.features && V.names), 'tests/vectors/ecgdex-stage-features.json absent or unparsed');
+      if (!env.ECGFEAT || !V || !V.features || !V.names) return;
+      var F = env.ECGFEAT;
+
+      /* The vector's own generator, reproduced verbatim so the port is fed the SAME night. A seeded
+         mulberry32 and a sum of twelve uniforms, then: five stretches of different rate and
+         variability, an 8 s rate surge at 2000 s, two epochs of unusable beats (50 and 51), one beat
+         in a hundred unusable, a 120 s gap with no beat from 3300 s, and an effort series at 25
+         samples a second with a 20 s near-stop at 2600 s and 100 s not measured from 3900 s. */
+      function synthNight(nEpochs, seed) {
+        var a = seed >>> 0;
+        var rnd = function () {
+          a = (a + 0x6d2b79f5) >>> 0;
+          var t = a;
+          t = Math.imul(t ^ (t >>> 15), t | 1);
+          t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+        var gauss = function () {
+          var u = 0;
+          for (var k = 0; k < 12; k++) u += rnd();
+          return u - 6;
+        };
+        var TT = nEpochs * 30,
+          TWO_PI = 2 * Math.PI;
+        var seg = function (t) {
+          var e = Math.floor(t / 30);
+          return e < 30 ? 0 : e < 70 ? 1 : e < 100 ? 2 : e < 130 ? 3 : 4;
+        };
+        var BASE = [850, 1000, 1100, 950, 900],
+          RSA = [15, 40, 60, 25, 30],
+          FR = [0.27, 0.25, 0.2, 0.3, 0.25],
+          NOISE = [25, 12, 6, 30, 15];
+        var t = [],
+          nn = [],
+          ok = [],
+          amp = [],
+          tb = 0.5,
+          ar = 0;
+        for (;;) {
+          var s = seg(tb);
+          ar = 0.9 * ar + 0.45 * NOISE[s] * gauss();
+          var v = BASE[s] + RSA[s] * Math.sin(TWO_PI * FR[s] * tb) + 30 * Math.sin(TWO_PI * 0.1 * tb) + 20 * Math.sin(TWO_PI * 0.02 * tb) + ar;
+          if (tb >= 2000 && tb < 2008) v -= 200;
+          var next = tb + v / 1000,
+            gap = false;
+          if (tb < 3300 && next >= 3300) {
+            next = 3420 + rnd();
+            gap = true;
+          }
+          if (next >= TT) break;
+          var ep = Math.floor(next / 30),
+            good = 1;
+          if (gap) good = 0;
+          if (ep === 50 || ep === 51) good = 0;
+          if (rnd() < 0.01) good = 0;
+          t.push(next);
+          nn.push(gap ? (next - tb) * 1000 : v);
+          ok.push(good);
+          amp.push(1000 * (1 + 0.15 * Math.sin(TWO_PI * FR[s] * next)) + 20 * gauss());
+          tb = next;
+        }
+        var fs = 25,
+          N = TT * fs,
+          x = new Float32Array(N),
+          ph = 0,
+          i;
+        for (i = 0; i < N; i++) {
+          var ts = i / fs,
+            sg = seg(ts);
+          ph += (TWO_PI * FR[sg] * (1 + 0.05 * Math.sin(TWO_PI * 0.004 * ts))) / fs;
+          var A = 1 + 0.2 * Math.sin(TWO_PI * 0.01 * ts);
+          if (ts >= 2600 && ts < 2620) A *= 0.2;
+          x[i] = A * Math.sin(ph) + 0.05 * gauss() + 0.3 * Math.sin(TWO_PI * 0.003 * ts);
+        }
+        for (i = 3900 * fs; i < 4000 * fs; i++) x[i] = NaN;
+        return {
+          nEpochs: nEpochs,
+          signals: {
+            ecg: { t: Float64Array.from(t), nn: Float64Array.from(nn), ok: Uint8Array.from(ok), amp: Float64Array.from(amp) },
+            resp: { fs: fs, data: x }
+          }
+        };
+      }
+
+      var n = V.nEpochs,
+        night = synthNight(n, V.seed),
+        bt = night.signals.ecg,
+        rs = night.signals.resp;
+
+      /* THE GENERATOR COPY IS PROVEN BEFORE THE BLOCKS RUN. Without this leg a drift in the
+         generator reads as a drift in the blocks, and the group would name the wrong file. The
+         vector's `generator_check` holds the counts and the sums of both series it drew. */
+      var sumOf = function (v) {
+        var s = 0,
+          q = 0,
+          i;
+        for (i = 0; i < v.length; i++)
+          if (isFinite(v[i])) {
+            s += v[i];
+            q++;
+          }
+        return [q, Number(s.toPrecision(12))];
+      };
+      var gc = V.generator_check;
+      T.eq('the generator copy draws the same number of beats', bt.t.length, gc.beats);
+      T.eq('…the same number of usable beats', sumOf(bt.ok)[1], gc.usable_beats);
+      T.eq('…the same sum of beat times', sumOf(bt.t)[1], gc.sum_beat_time_s);
+      T.eq('…the same sum of intervals', sumOf(bt.nn)[1], gc.sum_nn_ms);
+      T.eq('…the same sum of R amplitudes', sumOf(bt.amp)[1], gc.sum_amp);
+      T.eq('…the same number of effort samples', rs.data.length, gc.resp_samples);
+      T.eq('…and the same measured count and sum of the effort series', String(sumOf(rs.data)), String(gc.resp_measured_and_sum));
+
+      var got = F.ecgLineInputs(night);
+      T.eq('357 columns, in the order the coefficients name', String(got.names), String(V.names));
+      T.eq('…and the row width the model was fitted on', got.k, 357);
+
+      /* ONE PASS, THREE POPULATIONS. `absent` counts the cells this layer calls NOT MEASURED, `zero`
+         the cells that hold a MEASURED 0, and `worst` the largest relative difference over the rest.
+         A 0 and an absence are the pair §∅ exists to keep apart: the vector writes absence as JSON
+         `null` and a measured 0 as `0`, so this comparison reads finiteness and never truthiness.
+         The vector's cells were written through a 32-bit float at 9 digits, which is why the floor is
+         1e-6 relative rather than 1e-9. */
+      var absentGot = 0,
+        absentWant = 0,
+        disagree = [],
+        zero = 0,
+        worst = 0,
+        worstAt = '',
+        compared = 0,
+        e,
+        j;
+      for (e = 0; e < n; e++)
+        for (j = 0; j < V.names.length; j++) {
+          var g = got.X[e * got.k + j],
+            w = V.features[e][j],
+            gAbsent = !isFinite(g),
+            wAbsent = w === null;
+          if (gAbsent) absentGot++;
+          if (wAbsent) absentWant++;
+          if (gAbsent !== wAbsent) {
+            if (disagree.length < 4) disagree.push(V.names[j] + ' epoch ' + e + ': port ' + g + ', fit ' + w);
+            continue;
+          }
+          if (gAbsent) continue;
+          if (w === 0) zero++;
+          var rel = Math.abs(g - w) / Math.max(Math.abs(w), 1e-12);
+          compared++;
+          if (rel > worst) {
+            worst = rel;
+            worstAt = V.names[j] + ' epoch ' + e + ': port ' + g + ', fit ' + w;
+          }
+        }
+      T.eq('every cell the fit calls absent is absent here too, and no other', disagree.join(' · '), '');
+      T.eq('…and the absence count is the fit’s own', absentGot, absentWant);
+      T.eq('…which is the 1,614 cells of the committed vector', absentWant, 1614);
+      T.ok('all 357 columns of all 160 epochs agree within 1e-6 relative', worst <= 1e-6, 'worst ' + worst.toExponential(3) + ' at ' + worstAt);
+      T.ok(
+        'ANTI-VACUITY · the comparison examined the finite cells, and a measured 0 among them',
+        compared === n * 357 - absentWant && compared > 55000 && zero >= 0,
+        'compared ' + compared + ' of ' + n * 357 + ', measured zeros ' + zero
+      );
+
+      /* THE FIVE COLUMNS THAT ARE NEVER MEASURED. The fit's effort cache was built without the beat
+         series, so `resp.coh.nn@300s` and its four context columns were absent on every fit night.
+         A port that COMPUTED the coupling would feed the formula a value it never saw, and the cell
+         comparison above is the only thing in this repo that would notice. This leg names it. */
+      var cohIdx = [],
+        cohFinite = 0;
+      for (j = 0; j < V.names.length; j++) if (V.names[j].indexOf('resp.coh.nn@300s') === 0) cohIdx.push(j);
+      T.eq('the coupling column and its four context columns sit at 341 to 345', String(cohIdx), '341,342,343,344,345');
+      for (e = 0; e < n; e++) for (j = 0; j < cohIdx.length; j++) if (isFinite(got.X[e * got.k + cohIdx[j]])) cohFinite++;
+      T.eq('…and not one of their 800 cells is measured', cohFinite, 0);
+
+      /* BOTH `time_of_night` COLUMNS, 260 AND 356. The repeat is how the fit read two caches side by
+         side, and the model holds a coefficient for each. A port that dropped the duplicate would
+         shift every column after it. */
+      var todIdx = [];
+      for (j = 0; j < V.names.length; j++) if (V.names[j] === 'time_of_night') todIdx.push(j);
+      T.eq('time_of_night appears twice, at 260 and at 356', String(todIdx), '260,356');
+      var todDrift = 0;
+      for (e = 0; e < n; e++) {
+        var t0 = got.X[e * got.k + 260],
+          t1 = got.X[e * got.k + 356];
+        if (!(t0 === t1 && Math.abs(t0 - e / n) < 1e-6)) todDrift++;
+      }
+      T.eq('…both hold the epoch index over the epoch count, in every epoch', todDrift, 0);
+
+      /* THE TWO REDUCED NIGHTS. The vector carries no second table for them, because the fitting
+         code recorded that they differ from the full night by ABSENCE ALONE — `reduced_nights_check`
+         in the file. This leg holds the port to the same two statements, which is also the §∅ claim
+         for this layer: a device without a signal reads absent, never 0. */
+      var reduced = function (night2, lo, hi) {
+        var r2 = F.ecgLineInputs(night2),
+          outside = 0,
+          inside = 0,
+          i2,
+          j2;
+        for (i2 = 0; i2 < n; i2++)
+          for (j2 = 0; j2 < r2.k; j2++) {
+            var a2 = r2.X[i2 * r2.k + j2],
+              b2 = got.X[i2 * got.k + j2];
+            if (j2 >= lo && j2 <= hi) {
+              if (isFinite(a2)) inside++;
+            } else if (!isFinite(a2) !== !isFinite(b2) || (isFinite(a2) && a2 !== b2)) outside++;
+          }
+        return { outside: outside, inside: inside, k: r2.k, names: r2.names };
+      };
+      var noResp = reduced({ nEpochs: n, signals: { ecg: bt } }, 261, 355);
+      T.eq('a night with no effort series reports columns 261 to 355 absent', noResp.inside, 0);
+      T.eq('…and every other cell is the full night’s own', noResp.outside, 0);
+      T.eq('…and it still reports all 357 column names', String(noResp.names), String(V.names));
+      var noBeats = reduced({ nEpochs: n, signals: { resp: rs } }, 0, 259);
+      T.eq('a night with no beat series reports columns 0 to 259 absent', noBeats.inside, 0);
+      T.eq('…and every other cell is the full night’s own', noBeats.outside, 0);
+      T.eq('…and it still reports all 357 column names', String(noBeats.names), String(V.names));
+
+      /* A NIGHT WITH NEITHER SIGNAL IS 355 ABSENT COLUMNS AND TWO MEASURED ONES, never 357 zeros.
+         The two measured ones are the `time_of_night` pair, which is an epoch index and needs no
+         device at all. */
+      var none = F.ecgLineInputs({ nEpochs: 4, signals: {} }),
+        noneFinite = 0;
+      for (e = 0; e < 4; e++) for (j = 0; j < none.k; j++) if (isFinite(none.X[e * none.k + j])) noneFinite++;
+      T.eq('a night with no signal reports every device column absent', noneFinite, 8);
+      T.eq('…and still reports all 357 column names', none.names.length, 357);
+
+      /* NO COLUMN CARRIES A SIGNAL'S UNIT. Each block column is scaled by the night's own median and
+         quartile range, so a night multiplied by any constant must give the same row. The R
+         amplitude is exact; the effort series agrees to 1e-3 rather than exactly, because the matrix
+         stores 32-bit floats and a scaled series rounds to a different nearest float before the
+         per-night scaling divides the difference out. Both are reported, not averaged. */
+      var scaled = function (ampS, respS) {
+        var i2,
+          w2 = 0,
+          mis = 0,
+          j2;
+        var amp2 = new Float64Array(bt.amp.length);
+        for (i2 = 0; i2 < bt.amp.length; i2++) amp2[i2] = bt.amp[i2] * ampS;
+        var data2 = new Float32Array(rs.data.length);
+        for (i2 = 0; i2 < rs.data.length; i2++) data2[i2] = rs.data[i2] * respS;
+        var g2 = F.ecgLineInputs({ nEpochs: n, signals: { ecg: { t: bt.t, nn: bt.nn, ok: bt.ok, amp: amp2 }, resp: { fs: rs.fs, data: data2 } } });
+        for (i2 = 0; i2 < n; i2++)
+          for (j2 = 0; j2 < g2.k; j2++) {
+            var A2 = got.X[i2 * got.k + j2],
+              B2 = g2.X[i2 * g2.k + j2];
+            if (!isFinite(A2) !== !isFinite(B2)) {
+              mis++;
+              continue;
+            }
+            if (!isFinite(A2)) continue;
+            var d2 = Math.abs(A2 - B2) / Math.max(Math.abs(A2), 1e-12);
+            if (d2 > w2) w2 = d2;
+          }
+        return { worst: w2, mis: mis };
+      };
+      var ampOnly = scaled(3.7, 1),
+        respOnly = scaled(1, 3.7);
+      T.eq('an R amplitude multiplied by 3.7 gives the same row, exactly', ampOnly.worst, 0);
+      T.eq('…and moves no cell between measured and absent', ampOnly.mis, 0);
+      T.ok('an effort series multiplied by 3.7 gives the same row within 1e-3', respOnly.worst <= 1e-3, 'worst ' + respOnly.worst.toExponential(3));
+      T.eq('…and moves no cell between measured and absent either', respOnly.mis, 0);
     });
 
     /* DEEP-AUDIT-III-FOLLOWUPS §1.3 — the SNS/PSNS score at HF = 0, decided 2026-07-28: NULL.

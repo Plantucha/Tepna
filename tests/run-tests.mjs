@@ -817,6 +817,12 @@ function readSources() {
        hand-off's own known answer, and the lane that reads its TEXT holds the absence rule it
        delegates. */
     'eegdex-stage-net.js',
+    /* ECGDex's stage-formula FEATURE BLOCKS, listed in BOTH lanes with the file itself, for the reason
+       EEGDex's block above is: it is a port whose only guarantee is that it reproduces the numbers the
+       coefficients were fitted on, so the lane that reads its TEXT and the lane that EXECUTES it are
+       both load-bearing — the parity group below runs the module, and the source scans read it for the
+       absence rule. */
+    'ecgdex-stage-features.js',
     'hrvdex-app.js',
     'oxydex-app.js',
     'oxydex-render.js',
@@ -3430,6 +3436,11 @@ async function main() {
        it resolves `EEGSTAGE` for the prepared inputs and for the refusal rule, and a realm that
        holds one without the other refuses by name. Sets env.EEGNET. */
     'eegdex-stage-net.js',
+    /* ECGDex's stage-formula feature blocks. Executed, not only scanned: the parity group holds all
+       357 of its columns against the committed vector, and a module that only had its text read would
+       leave that group skipping and report the skip as a pass. It needs nothing loaded first — it
+       attaches only `ECGFEAT`. Sets env.ECGFEAT. */
+    'ecgdex-stage-features.js',
     /* The shared raw device frame reader. It must be EXECUTED, not only read: `ingestMuseRaw`
        resolves `global.MuseFrame` at call time and refuses by name without it, so a lane that only
        scanned the text would skip every muse group and report that as a pass. */
@@ -3799,6 +3810,7 @@ async function main() {
     ECGUI: ctx.ECGUI,
     MOTIONUI: ctx.MOTIONUI, // §RN: MotionDex's render layer — executed above, so a throw in it reds
     EEGFEAT: ctx.EEGFEAT, // EEGDex's stage-formula feature block — EXECUTED here, so its parity group runs
+    ECGFEAT: ctx.ECGFEAT, // ECGDex's stage-formula feature blocks — EXECUTED here, so its 357-column parity group runs
     EEGSTAGE: ctx.EEGSTAGE, // EEGDex's stage-formula evaluator — EXECUTED here too, so its parity group runs
     EEGNET: ctx.EEGNET, // EEGDex's stage NET — EXECUTED after the evaluator, so the 240-epoch parity group runs
     EEGDSP: ctx.EEGDSP, // EEGDex's staging engine — EXECUTED in this realm, so a throw in it reds
