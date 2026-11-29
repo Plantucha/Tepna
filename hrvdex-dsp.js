@@ -719,6 +719,16 @@
     // with no profile the profile-dependent columns (d_bap, d_vo2_*) fall to NaN — which is the honest
     // answer when age/sex/BP were never supplied — instead of throwing and taking the whole row with them.
     const _p = _ui.getProfile();
+    /* ∅ — WHICH BAEVSKY TERMS THE WEARER ACTUALLY GAVE US. Five of the seven terms come from the
+       profile, and `getProfile()` answers a population default for every one the wearer left empty.
+       So `d_bap` below published a seven-term adaptation potential over age 42, SBP 120, DBP 80,
+       weight 89.8 kg and height 176.5 cm as a finding about a wearer who entered no blood pressure
+       and no body measurement, and the number was plausible and carried no marker. Residue row
+       2026-11-28-hrvdex-baevsky-ap-from-population-defaults. The flags report the ORIGIN of each
+       input (`hrvdex-profile.js` `_entered`), and one substituted term refuses the whole value, the
+       same rule `dex-profile.js` `basisOf` applies to every derived body number. The names travel
+       in the reason, so a reader learns WHICH term is absent and not merely that something is. */
+    const _bapPop = ['age', 'sbp', 'dbp', 'weight', 'height'].filter((f) => _p[f + 'Known'] !== true);
     const _rows = rowsArg || allRows;
     _rows.forEach((r, i, arr) => {
       // SIGNAL-ADAPTER-FOLLOWUPS-V §1: ONE predicate for "the Welltory black-box subjective
@@ -959,8 +969,10 @@
 
       // Clinical
       // Full Baevsky AP: 0.011×HR + 0.014×age + 0.008×SBP + 0.014×DBP - 0.009×weight - 0.009×height - 0.27
-      r.d_bap = !_all(r._hr) ? NaN : 0.011 * r._hr + 0.014 * AGE + 0.008 * _p.sbp + 0.014 * _p.dbp - 0.009 * _p.weight - 0.009 * _p.height - 0.27;
-      // d_bap uses full Baevsky AP formula (all 7 terms) when SBP/DBP/weight/height set in profile
+      // ∅ WHY d_bap IS ABSENT, when it is: no resting heart rate, or a profile term we substituted.
+      r._bapReason = !_all(r._hr) ? 'no-hr' : _bapPop.length ? 'profile-population-default:' + _bapPop.join('+') : null;
+      // Full Baevsky AP, all 7 terms, and only over inputs the wearer entered or we detected
+      r.d_bap = r._bapReason ? NaN : 0.011 * r._hr + 0.014 * AGE + 0.008 * _p.sbp + 0.014 * _p.dbp - 0.009 * _p.weight - 0.009 * _p.height - 0.27;
       r.d_ortho = r._sdnn > 0 && _all(r._hr) ? r._hr * (1 / r._sdnn) : NaN;
       r.d_hile = _hasSubj ? (r._stress > 60 && r._energy < 40 ? 1 : 0) : NaN;
 
