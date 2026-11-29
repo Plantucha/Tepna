@@ -90,6 +90,12 @@ class Observation:
     # Monotonic device-verdict marker (adapter-parsed from LastTherapyUseDateTime). None = unread.
     last_therapy_use: int | None = None
     mask_pressure: float | None = None
+    # `Leak` object-validity + its number, added LAST and optional (the back-compat rule). THE CORE
+    # NEVER READS THEM: the brief holds `Leak` a CORROBORATOR until its flip timing is measured, so
+    # these ride the Observation to reach the journal and nothing else. Promoting them to the
+    # classifier is the decision the recorded data exists to inform.
+    leak: float | None = None
+    leak_state: str | None = None
 
 
 @dataclass(frozen=True)
@@ -126,6 +132,12 @@ class Decision:
         "last_therapy_use",
         "mask_pressure",
         "baseline_use",
+        # TAIL COLUMNS, and tail is load-bearing. Every reader of this journal addresses it by
+        # POSITION — `cpap_live.journal_rows`, `cpap_stream_watch.therapy_minutes` and
+        # `unreachable_reason` all take `[0]`, `[5]`, `[7]`, `[8]` behind a `len(parts) < 9` guard —
+        # so appending cannot move a column any of them reads, and the file keeps one header.
+        "leak",
+        "leak_state",
     )
 
     def as_row(self) -> str:
@@ -143,6 +155,8 @@ class Decision:
             "last_therapy_use": ev.get("last_therapy_use"),
             "mask_pressure": ev.get("mask_pressure"),
             "baseline_use": ev.get("baseline_use"),
+            "leak": ev.get("leak"),
+            "leak_state": ev.get("leak_state"),
         }
         return ";".join("" if cells[f] is None else str(cells[f]) for f in self.ROW_FIELDS)
 
@@ -213,6 +227,8 @@ class CPAPSessionSupervisor:
                 "fg_state": obs.fg_state.value if obs.fg_state is not None else None,
                 "last_therapy_use": obs.last_therapy_use,
                 "mask_pressure": obs.mask_pressure,
+                "leak": obs.leak,
+                "leak_state": obs.leak_state,
                 "baseline_use": self._baseline_use,
                 "standby_since_ms": self._standby_since_ms,
             },

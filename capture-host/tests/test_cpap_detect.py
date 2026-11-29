@@ -193,3 +193,37 @@ def test_run_stops_immediately_when_should_stop_true():
         raise AssertionError("should not sleep")  # run() exits before the first sleep
 
     _run(det.run(should_stop=lambda: True, sleep=sleep))
+
+
+# --- extract_leak · `Leak` object-validity (AS11 brief, the one open item) ---------------
+
+
+def test_a_served_Leak_number_reads_VALID_and_keeps_the_number():
+    """The device serves `Leak` while it treats, and 0.0 is a REAL reading there (§4 measured it as
+    `readable (0.0)`). A measured zero and an unmeasured one must not land in the same cell."""
+    assert D.extract_leak({"Leak": 0.0}) == (0.0, D.LEAK_VALID)
+    assert D.extract_leak({"Leak": 23.5}) == (23.5, D.LEAK_VALID)
+
+
+def test_a_Leak_read_carrying_no_usable_number_is_UNSERVED_never_VALID():
+    """An absent key and an in-band error object are the two encodings a refusal could arrive in
+    without raising. Neither is a number, and `valid` beside a blank number would say the device
+    answered no leak when it answered nothing."""
+    assert D.extract_leak({}) == (None, D.LEAK_UNSERVED)
+    assert D.extract_leak({"FGState": "Standby"}) == (None, D.LEAK_UNSERVED)
+    assert D.extract_leak({"Leak": {"code": -11201, "message": "InvalidObject"}}) == (None, D.LEAK_UNSERVED)
+    assert D.extract_leak({"Leak": "0.0"}) == (None, D.LEAK_UNSERVED)
+    assert D.extract_leak({"Leak": None}) == (None, D.LEAK_UNSERVED)
+    assert D.extract_leak({"Leak": float("nan")}) == (None, D.LEAK_UNSERVED)
+    assert D.extract_leak({"Leak": True}) == (None, D.LEAK_UNSERVED)
+
+
+def test_a_non_dict_result_is_UNSERVED_and_does_not_raise():
+    """A partial read degrades to a partial observation — the rule `extract_fields` already keeps."""
+    assert D.extract_leak(None) == (None, D.LEAK_UNSERVED)
+    assert D.extract_leak("Leak") == (None, D.LEAK_UNSERVED)
+
+
+def test_the_three_leak_states_are_distinct_words():
+    """They land in one column, so two of them sharing a spelling would merge two readings."""
+    assert len({D.LEAK_VALID, D.LEAK_REFUSED, D.LEAK_UNSERVED}) == 3
