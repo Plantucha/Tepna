@@ -10,8 +10,8 @@ ONE named architecture BEFORE implementation**. That report was never written. T
 (`cpap_supervisor.py`, `cpap_detect.py`, `as11_pull.get_items`) shipped and has been running in shadow
 mode since 2026-08-25.
 
-**So this report is written after the fact, and it does not pretend otherwise.** Its value is no longer
-to *choose* an architecture — one is already running — but to state **which decisions were evidenced
+**So we wrote this report after the fact, and it does not pretend otherwise.** Its value is no longer
+to *choose* an architecture — one is already running — but to state **which decisions had evidence
 and which were not**, so the difference is visible instead of implied by the existence of working code.
 
 🔴 **Two consequences of the sequence break, both found by writing this rather than by review:**
@@ -20,12 +20,12 @@ and which were not**, so the difference is visible instead of implied by the exi
    `SubscribeEvent` at all** — `grep -rc SubscribeEvent capture-host/*.py` returns **nothing, anywhere**.
    It **polls** `Get` on a cycle (`cpap_detect.run_cycle`, "drives one poll cycle: read the device
    (injected), classify, journal the decision"). Polling may well be the right choice — but the charter
-   named the alternative first, the report that was supposed to justify departing from it did not exist,
+   named the alternative first, the report that should have justified departing from it did not exist,
    and so **the departure was never argued, only enacted.**
 2. **Phase B never ran.** §3 (SubscribeEvent test + latency), §3b (Get candidate table over a real
    session), §7 (spool retrieval), §8 (connection-cost measurement), §10 (minimum-safe debounce from
    several natural mask-offs) all require hardware. **None of their measurements exist.** Parts of the
-   17 that depend on them are marked **UNMEASURED** below and are *not* filled with plausible prose —
+   17 that depend on them carry the mark **UNMEASURED** below and we did *not* fill them with plausible prose —
    inventing them is precisely the fabricated authority this suite forbids.
 
 ## 1 · The 17 parts, with an honest evidence class on each
@@ -59,7 +59,7 @@ and which were not**, so the difference is visible instead of implied by the exi
 
 - `CPAPSessionSupervisor` sits **above** `LiveStreamController` and owns
   discovery/connect/observe/start/stop/reconnect — the controller keeps live-stream/drain/raw/EDF/
-  finalize. **§17's "no competing lifecycle owners" is satisfied.**
+  finalize. **This design satisfies §17's "no competing lifecycle owners".**
 - Detection is a **poll cycle**: connect → `get_items` → `extract_fields` → classify → journal
   transitions. Clock and BLE adapter are injected, so the cycle is unit-testable without hardware.
 - **`UNREACHABLE` is NOT therapy-stopped** — an unreadable `Get` leaves an ACTIVE session ACTIVE. This
@@ -71,7 +71,7 @@ and which were not**, so the difference is visible instead of implied by the exi
 supervisor defers for the whole session. Measured 2026-08-26: `SESSIONDETECT.csv` = **125 rows, last
 written 22:49:35** (a daemon restart) and **did not grow across an 8.7 h capture.** This is architecture,
 not a bug — and it is why the implementation brief's *"one shadow night captured and reviewed"* was
-unachievable and has been rewritten to score **session boundaries** instead.
+unachievable and we rewrote it to score **session boundaries** instead.
 
 ## 3 · Remaining unknowns — the honest list
 
@@ -81,9 +81,9 @@ unachievable and has been rewritten to score **session boundaries** instead.
 2. **Connection cost** — no figure. §8 unperformed.
 3. **Debounce** — the shipped value is not derived from observed mask-offs (§10 unperformed).
 4. **Detail/waveform spool** — the protocol reference's *"summary/detail spools"* is prose in a Use
-   column, not an enumeration. Only `"Summary"` has ever been requested. A single failed name-guess
+   column, not an enumeration. We have requested only `"Summary"`. A single failed name-guess
    would NOT prove absence.
-5. **Clock RATE** (fixed vs ppm) — needs one long run; may close from the DC trip, since a hotel night is
+5. **Clock RATE** (fixed vs ppm) — needs one long run. It may close from the DC trip, since a hotel night is
    still a long run and rate does not care about geography.
 
 ## Done when

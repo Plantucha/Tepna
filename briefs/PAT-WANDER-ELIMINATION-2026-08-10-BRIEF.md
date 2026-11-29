@@ -12,11 +12,11 @@ at the pairing window, and replaced it. It left one question open, and this brie
 so far: **the bin-median R-to-foot lag moves 72–129 ms across a night on recordings that are otherwise
 pristine, and nothing yet explains it.**
 
-The wander is not a nuisance term to be suppressed. Whether it is physiology or artifact decides
+The wander is not a nuisance term that we should suppress. Whether it is physiology or artifact decides
 whether PAT measures anything here at all, so it was worth an exhaustive elimination. **Nineteen
-candidates were tested; none survived.** One appeared to and is retracted below.
+candidates were tested; none survived.** One appeared to, and we retract it below.
 
-This is a **negative-results record**. Its value is that each item is measured, so nobody re-derives it.
+This is a **negative-results record**. Its value is that we measured each item, so nobody re-derives it.
 
 **Corpus.** `boxcaps/` box captures 2026-07-25 → 2026-08-09, H10 chest ECG × {O2Ring finger, Verity
 left ankle}, post-#1121 DSPs, 5-minute bins qualified by match rate ≥ 80 % and within-bin IQR ≤ 60 ms
@@ -27,9 +27,9 @@ left ankle}, post-#1121 DSPs, 5-minute bins qualified by match rate ≥ 80 % and
 
 - **Smooth and driftless.** Theil–Sen slope of the bin medians −6.9…+24.8 ppm, median ≈ −1. Median
   bin-to-bin step 6–35 ms. It is a random walk, not a ramp — which is exactly why its *range* saturates
-  at the 450 ms pairing window and had to be replaced as a gate criterion.
+  at the 450 ms pairing window and we had to replace it as a gate criterion.
 - **Present at full quality.** 2026-07-28 finger: the lag walks 428 → 369 → 441 ms over three hours at
-  97–100 % match with 7–39 ms within-bin IQR, and the chest does not move. Nothing is broken.
+  97–100 % match with 7–39 ms within-bin IQR, and the chest does not move. Nothing breaks.
 - **COMMON-MODE across two PPG devices with independent clocks** — ρ(finger, ankle) over shared bins =
   0.85 (07-27) · 0.86 (08-02) · 0.79 (08-03) · 0.95 (08-05) · 0.68 (07-28); 0.05 on 08-01, which has
   only 12 shared bins. ⚠️ **This figure is analysis-dependent on some nights — see §1.1.**
@@ -39,7 +39,7 @@ term upstream of both.
 
 ### 1.1 · CORRECTION — part of the apparent common-mode is manufactured by the shared analysis
 
-The claim above was measured under ONE window and ONE qualification rule applied to BOTH legs, and the
+We measured the claim above under ONE window and ONE qualification rule applied to BOTH legs, and the
 analysis layer is itself a shared term (§2.1 cell 14/15). Re-running with the analysis varied:
 
 | night | config | finger | ankle | ρ | edge-censored |
@@ -68,13 +68,13 @@ Two conclusions, opposite in direction:
   qualification takes 08-05 from ρ = 0.95 to **−0.13**.
 
 **So `PHYS = [200, 650]` is not merely a physiological plausibility range — it is a censoring cut that
-biases every statistic computed through it,** and nights must be screened on edge-censoring fraction
-before their common-mode is quoted. The headline figure should be read as **ρ ≈ 0.86 on the uncensored
+biases every statistic computed through it,** and we must screen nights on edge-censoring fraction
+before we quote their common-mode. Read the headline figure as **ρ ≈ 0.86 on the uncensored
 night**, with the censored nights' values not yet trustworthy in either direction.
 
 ### 1.2 · ⛔ THE OBJECT WAS TWO PHENOMENA — most of §3 was computed on a mixture
 
-§1.1 said nights must be screened on edge censoring. Doing it produced a stronger result than a
+§1.1 said we must screen nights on edge censoring. Doing it produced a stronger result than a
 caveat. Pairing WITHOUT the window — first foot after R, bounded only by `0.9 × local RR`, which is the
 constraint that actually prevents beat slip — measures the censoring instead of assuming it:
 
@@ -117,7 +117,7 @@ The traces settle it. Uncensored 5-min bin medians, same code, two nights:
 
 **Consequences, stated plainly:**
 
-- **§3's eliminations were computed on the mixture and are therefore not valid as stated.** Testing a
+- **We computed §3's eliminations on the mixture, so they are not valid as stated.** Testing a
   covariate against a signal that is part clock artifact and part physiology is why every one of them
   returned an inconsistent sign. They are not *wrong*, they are **uninformative**, and they must be
   re-run on uncensored nights before any of them counts as an elimination.
@@ -152,12 +152,12 @@ between the two PPG sites or per-device:
 | **Ⅴ analysis** | 14 pairing rule + `PHYS` window · 15 binning + qualification | **shared** |
 
 The single common-mode measurement then collapses the space in one step: the term must be in the shared
-column, `{1, 2, 4, 5, 6, 7, 12, 14, 15}`. Everything per-device is excluded for free, untested. Of the
+column, `{1, 2, 4, 5, 6, 7, 12, 14, 15}`. This excludes everything per-device for free, untested. Of the
 rest, substitution kills 5·6·12 (clock) and 7 (fiducial), leaving **1, 2 (the signal), 4 (the ECG analog
 front end), and 14, 15 (the analysis layer)**.
 
-**Cell 14/15 had never been tested, and testing it found a real contribution (§1.1).** By Occam it should
-have been tested *first*: a shared, data-dependent analysis step manufactures correlated movement with no
+**Nobody had ever tested cell 14/15, and testing it found a real contribution (§1.1).** By Occam it should
+have had the first test: a shared, data-dependent analysis step manufactures correlated movement with no
 new physical mechanism at all, whereas physiology requires one. The enumeration approach never surfaced
 it, because "my own window might be creating this" is not a hypothesis that sounds plausible — it is one
 that a partition produces mechanically.
@@ -181,7 +181,7 @@ measurement chain does both, and it tells you which cells a single observation h
 
 The fiducial exclusions matter most, because "the R wave is 10 ms wide so 100 ms would be the T wave"
 is a *sound argument* — and this project has repeatedly watched sound arguments lose to measurements.
-Both were measured. Both hold.
+We measured both. Both hold.
 
 ⚠️ **Side observation, not chased:** the template−PanTompkins difference has a bin-to-bin range of
 0.9–1.9 ms on clean nights but **47–51 ms on 2026-08-01/03/06** — the template match degrades on exactly
@@ -216,7 +216,7 @@ independent data-quality signal that may be worth a detector.
 than the band-passed amplitude used earlier. On first differences it looked like the one survivor:
 Δlag~ΔPI positive at **both** sites (ankle 6/6, finger 6/8), small (0.07–0.37), and in the
 physiologically correct direction — vasodilation raises PI *and* lowers pulse-wave velocity, so PI up
-⇒ transit slower ⇒ lag up. It was reported as a lead at p ≈ 0.07 by night-level sign test.
+⇒ transit slower ⇒ lag up. We reported it as a lead at p ≈ 0.07 by night-level sign test.
 
 **It does not survive a null that preserves autocorrelation.** Pooled across nights, with the covariate
 circularly shifted within each night (2000 surrogates — preserves both series' autocorrelation, destroys
@@ -262,11 +262,11 @@ the common-mode term lies in the genuine interval between electrical activation 
 **pre-ejection period plus central arterial transit.** That is physiology, and it is by definition what
 PAT is made of.
 
-⚠️ **This is an inference, not a measurement.** PEP has not been measured here; the direct attempt
+⚠️ **This is an inference, not a measurement.** We have not measured PEP here; the direct attempt
 failed its own control (§5.5). Nothing in this brief should be cited as "the wander is PEP".
 
 **The blocker is sample rate, and it is now removed.** The chest ACC ran at 50 Hz — one sample per
-20 ms, below the SCG band. On 2026-08-10 the capture host was set to **`acc: 100`** for the H10
+20 ms, below the SCG band. On 2026-08-10 we set the capture-host to **`acc: 100`** for the H10
 (`/opt/tepna/capture-host/config.yaml`, backup `config.yaml.bak-2026-08-10-1806`, daemon restarted
 18:07:10). The device menu offers 25/50/100/200; 100 was chosen over 200 to limit BLE bandwidth
 alongside the 130 Hz ECG. **Verify the rate from a written file before using it** — the config read
@@ -290,7 +290,7 @@ Open, in order of expected value:
 
 ## 7 · What this brief does NOT claim
 
-- **Not** that the wander is artifact. Nineteen artifacts were tested and excluded; the evidence points
+- **Not** that the wander is artifact. We tested and excluded nineteen artifacts; the evidence points
   the other way.
 - **Not** that it is PEP. That is where elimination leaves it, and elimination is not measurement.
 - **Not** that the site-specific component is vasomotor tone — §4 retracts exactly that.

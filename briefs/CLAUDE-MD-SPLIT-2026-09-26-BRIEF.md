@@ -21,7 +21,7 @@ of the file relative to what a session pays per turn:
 | 2026-08-27 (redundancy audit) | ~20k tokens | measured 17.8 % extrapolated savings, declined |
 | 2026-09-26, before this unit | 126,078 bytes ≈ 31k tokens | ~85 % of ~36k, after the connector/plugin cut |
 
-The file is loaded whole into every session on every turn, so every byte here is multiplied by the
+Every session loads the file whole on every turn, so every byte here is multiplied by the
 fleet's turn count. The connector and plugin detachment (unit F, same day) removed ~5k; nothing else
 left on the floor is comparable to this file.
 
@@ -37,7 +37,7 @@ left on the floor is comparable to this file.
    lifecycle and the Clock Contract. Dropped from `CLAUDE.md`: the incident narratives, the measured
    numbers that justify rather than parameterise a rule, and the corrections of earlier wordings.
    Each compressed rule carries `(why → RATIONALE §x)` so the case that made it is one hop away.
-3. **Nothing is added.** A compression that introduces a new rule or fact is an edit to `CLAUDE.md`,
+3. **We add nothing.** A compression that introduces a new rule or fact is an edit to `CLAUDE.md`,
    and those remain the owner's regardless of who asks; this unit only moves and shortens.
 4. **Three PRs, one per third**, so each diff is reviewable and each lands through Kodiak's serial queue
    independently: (1) §👥 the shared-tree rules · (2) §📌 ∅ 🧾 📏 📜 📚 🎙️ 🧪 · (3) §🔏 🎫 📦 ✅ 🔒.
@@ -55,7 +55,7 @@ left on the floor is comparable to this file.
 
 ## 2b · The tightening pass (PR 4) — what was re-evaluated
 
-Every rule was checked against the tree before being kept. **Three were stale and are corrected:**
+We checked every rule against the tree before we kept it. **Three were stale and are corrected:**
 
 | rule as it read | what the tree says | fix |
 |---|---|---|
@@ -82,5 +82,5 @@ reads the rule before it trips the gate, and the gate's message points back here
   it directly — new lessons still enter `CLAUDE.md` as a rule (owner's edit) or a memory file.
 - The `CLAIM` markers, the §📌 lifecycle vocabulary and the Clock Contract text that tests read stay
   where the gates expect them.
-- The 2026-08-28 pilot's finding that gate-enforced rules can be trimmed to a pointer stands; this
+- The 2026-08-28 pilot's finding that we can trim gate-enforced rules to a pointer stands; this
   unit is the wider pass that verdict declined, taken now on new evidence.

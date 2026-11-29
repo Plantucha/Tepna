@@ -95,7 +95,7 @@ read-only on the box; the running collector script and its chunk log are the evi
 **5.1 · The mechanism is NAMED, and was on 2026-09-05.** Not "unidentified", and no `py-spy` needed:
 the collector script's own comments carry the measurement — *the extcap python pegs ONE CORE at
 101 % and processes air at ~0.4× real time (newest packet 127→160→193 s behind over 110 s of wall
-clock), so a 900 s window yielded only 337–421 s of packets and the missing 60 % was always the END
+clock), so a 900 s window yielded only 337–421 s of packets and the absent 60 % was always the END
 of the window — a systematic blind spot, not sampling.* §2's throughput reading and this are the same
 finding; only this brief did not know it.
 

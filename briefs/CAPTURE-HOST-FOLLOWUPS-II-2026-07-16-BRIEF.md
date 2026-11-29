@@ -10,7 +10,7 @@
 events, O2Ring SpO₂ → OxyDex meanSpo₂ 96.1 %). ⚠️ **THAT SUMMARY WAS THE 2026-09-02 PARK TEXT AND IT
 CONTRADICTED THE CORRECTIONS APPENDED ABOVE IT — rewritten 2026-09-25 (triage).** It read "§2 V1–V5
 stay OPEN — all hardware-gated … V3 an OH1", while the same header already recorded V1/V2's gate
-DISCHARGED (2026-09-19) and V3 RETIRED as unsuppliable (2026-09-02). Corrections were added at the top
+DISCHARGED (2026-09-19) and V3 RETIRED as unsuppliable (2026-09-02). We added corrections at the top
 and the original summary below was left asserting the superseded state, so the header disagreed with
 itself about three of five items. **VERIFIED STATE 2026-09-25:** V1/V2 are REPO work — the corpus holds
 the Verity `_GYRO`/`_MAGN` and H10 `_ACC` exports, so what remains is the byte-diff itself · V3 RETIRED,
@@ -62,10 +62,10 @@ what the second bring-up session surfaced and is **not yet done**. Parent `CAPTU
   mutation-verified, including that one transition logs **once**, not per 130 Hz sample.
 - **F3 · `incoming_subdir` is vestigial — DROPPED 2026-07-18.** The key is gone from
   `config.example.yaml`; `writers.night_dir()`'s straight-to-`captures/<YYYY-MM-DD>/` behavior is now what
-  the comment describes (no staging dir, so nothing has to be moved and an interrupted night is already
+  the comment describes (no staging dir, so nothing needs a move and an interrupted night is already
   where you would look for it). The night-roller is deliberately NOT built — it would only move a file
   that already lands in the right place. `how-to-collect/health-box.md` said `captures/incoming/` too and
-  was corrected with it.
+  received the same correction.
 
 ## 2 · Unvalidated code — verify before trusting a night
 > ### 📊 V1–V3 measured against the PSL corpus, 2026-08-04
@@ -120,7 +120,7 @@ what the second bring-up session surfaced and is **not yet done**. Parent `CAPTU
   but were never byte-diffed). **Do:** capture a Verity `_GYRO`/`_MAG` via Polar Sensor Logger for the same
   motion and diff values + units (gyro dps, mag gauss).
 - **V2 · ACC uncompressed frame-type is suspect.** `decode_frame` decodes uncompressed ACC as `base==1`
-  while GYRO/MAG use `base==0`. No real uncompressed ACC frame has been seen (Verity is delta; H10 ACC was
+  while GYRO/MAG use `base==0`. No one has seen a real uncompressed ACC frame (Verity is delta; H10 ACC was
   captured but not diffed). Confirm the H10 ACC bytes/units against a PSL `_ACC` export. (Pre-existing flag
   from FOLLOWUPS-I, still open.)
 - ~~**V3 · PPI decoder is completely unexercised.**~~ **RESOLVED 2026-08-08 — see the overturn note above.**
@@ -208,14 +208,14 @@ what the second bring-up session surfaced and is **not yet done**. Parent `CAPTU
 - **R1 · Buffered writes lose the tail on a crash — DONE (verified 2026-07-18).** Every writer class
   (`StreamWriter`, `Spo2CsvWriter`, `OxyFrameLogWriter`, `HostClockLogWriter`, `LinkLogWriter`) now flushes
   **and `os.fsync()`s** on a `FLUSH_INTERVAL_S = 5.0` cadence, so at most ~5 s of tail is ever at risk.
-  Time-based, not every-N-rows, so a slow stream is bounded the same as a fast one.
+  Time-based, not every-N-rows, so a slow stream has the same bound as a fast one.
 - **R2 · Multiplexed SSE queue can drop under combined load.** `/api/stream/_all` feeds one bus subscriber
   queue (`maxsize 64`); with ECG 130 Hz + PPG 55 Hz×4ch + 3×IMU pushing together, bursts can evict oldest.
   Fine for a live view (disk is the record), but note it — don't ever read the monitor as the source of truth.
 
 ## 4 · Deferred features (own brief when picked up)
 - **D1 · Clock provenance per night — DONE 2026-07-18** (`host_clock.py` + `HostClockLogWriter`, PR #220).
-  `timedatectl show`/`show-timesync` is polled read-only and each night records what actually disciplined
+  The writer polls `timedatectl show`/`show-timesync` read-only and each night records what actually disciplined
   the box's clock (source, stratum, whether a reply was `Ignored`), so a self-consistently-wrong night is
   stamped absolute-time-unverified instead of silently inherited.
 - **D2 · `offsetMin` in exports.** Clock Contract §1's optional `offsetMin` (real UTC offset when known)

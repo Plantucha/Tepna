@@ -12,7 +12,7 @@ The owner approved the Nights view after two rounds on a mockup, then asked for 
 
 **A design system already exists.** `ans-design.css`, *Tepna Design System v1.0*:
 - its §1 defines the surface, text, brand / status, radius, type-scale and spacing tokens;
-- it is inlined into all nine app bundles and the monitor uses its §1 values.
+- we inline it into all nine app bundles and the monitor uses its §1 values.
 
 This brief **extends that system**. It does not start a second one.
 
@@ -34,7 +34,7 @@ Rule 0 (rig, bge-m3, 2026-10-11): `design system tokens palette shared css acros
 
 ## 2 · The tokens to add to `ans-design.css` §1
 
-These are lifted from the Nights view's one block (`#view-nights { --n-* }`, PR #3445). Renamed `--st-*` because they are status, not Nights.
+We lift these from the Nights view's one block (`#view-nights { --n-* }`, PR #3445). We renamed them `--st-*` because they are status, not Nights.
 
 ```css
 /* ── Status: HUE AND GLYPH, never hue alone ── */
@@ -53,7 +53,7 @@ These are lifted from the Nights view's one block (`#view-nights { --n-* }`, PR 
 
 - **Light theme:** `--st-hatch: rgba(0,0,0,.10)`, `--st-track: rgba(0,0,0,.08)`, `--st-hover: rgba(14,158,145,.08)`, in §1's existing light block.
 - **The glyphs are part of the contract,** fixed as `✓ ◐ ✕ ● ? –`. No two states share one, which is what lets a colour-blind reader, or a grey printout, read status.
-- **No new hues.** Every status token points at an existing §1 colour. "Futuristic" is reached by treatment, not by more colours (§3).
+- **No new hues.** Every status token points at an existing §1 colour. We reach "Futuristic" by treatment, not by more colours (§3).
 
 ## 3 · The rules, each one from the Nights review
 
@@ -67,12 +67,12 @@ These are lifted from the Nights view's one block (`#view-nights { --n-* }`, PR 
 3. **Length carries the number, colour carries the class** (Cleveland & McGill 1984, doi:10.1080/01621459.1984.10478080).
    - Bars are `--bar-h` (8 px): thick enough to carry a status colour.
    - Rules between rows stay hairline; separation comes from spacing and a faint zebra.
-   - Heavier rules were tested and do not help (Enders 2008, A List Apart #258).
+   - Tests of heavier rules showed they do not help (Enders 2008, A List Apart #258).
 4. **Absence is drawn, never left blank** (§∅; Song & Szafir 2019, doi:10.1109/TVCG.2018.2864914).
    - Absent: hatched `–`.
    - Present but not measured: `●` or `?`, never a coverage it does not have.
 5. **No more columns than a screen holds.**
-   - A column empty on every row is hidden behind a toggle.
+   - A toggle hides a column that is empty on every row.
    - Figure-only columns move into the drawer.
 6. **History folds.** The most recent window stays open (31 nights on the Nights view); older periods collapse to one summary line each.
 7. **"Futuristic" means:**
@@ -91,7 +91,7 @@ These are lifted from the Nights view's one block (`#view-nights { --n-* }`, PR 
   - system font stacks (CLAUDE.md, `no-network.html`);
   - the Google-Fonts allowance of an Artifact mockup does **not** carry over.
 - **Edit `*.js` / `*.src.html`, never a bundle.** Re-bundle with `tools/build.mjs`, then `npm run check` in full.
-- **This is a render change, so export-inertness must be computed.** Each re-bundle must show **`computeHash` unchanged** (§🔒). A moved `computeHash` means the edit reached the compute closure and is not a restyle.
+- **This is a render change, so we must compute export-inertness.** Each re-bundle must show **`computeHash` unchanged** (§🔒). A moved `computeHash` means the edit reached the compute closure. It is not a restyle.
 - **`ans-design.css` is spine:**
   - the §2 token addition moves the `manifestHash` of every bundle that inlines it, so it lands **alone and first**;
   - every later node PR rebases on it (CLAUDE.md §3).

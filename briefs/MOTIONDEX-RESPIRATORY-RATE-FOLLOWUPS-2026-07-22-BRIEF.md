@@ -47,7 +47,7 @@ to abolish.
 
 **Done when:** the tool is run over the full corpus in a browser; the numbers in all three papers are
 replaced by its output (or confirmed identical); figures land in `papers/figures/`; the DRAFT banners
-are cleared **only then**.
+we clear **only then**.
 
 > ### ▶ RUN 2026-08-06 — the first leg is done; the paper-editorial leg is not
 >
@@ -322,7 +322,7 @@ The name is exported correctly (`pulsedex-dsp.js` `triIdxNormApplies`); only the
 test artifact — it throws in the shipped app. Cost: a page error plus 2 failures in the PulseDex
 render rig.
 
-**Cause 2 — the browser runner was missing three `env` entries.** `fusePulseCrossCheck`,
+**Cause 2 — the browser runner was absent three `env` entries.** `fusePulseCrossCheck`,
 `fuseHrvResource` and `fuseCvhrCorroboration` were wired into `tests/run-tests.mjs` and exported by
 `integrator-dsp.js`, but never added to `Dex-Test-Suite.html`. Three OXYDEX-PULSE-RESOURCING groups
 failed browser-only with *"export it from integrator-dsp.js + wire into both runners"* — the

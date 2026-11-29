@@ -9,7 +9,7 @@
 
 ## ⛔ READ THIS FIRST — 2026-08-11 supersedes this brief's standing verdict
 
-Everything below was written before 2026-08-11 and its **conclusion has been replaced**. The body is
+We wrote everything below before 2026-08-11 and its **conclusion has been replaced**. The body is
 kept because its measurements and its traps remain correct and are still the primary record for each;
 its *verdict* is not. What changed, in the order it was found:
 
@@ -93,8 +93,8 @@ the σ column and the R column share no producer. Read the R column as a one-ses
 artifact behind it. Any surface that cites it owes a fresh computation.
 
 ⚠️ **Status of these six rows: ONE session, not gate-backed.** They are the reason the old verdict is
-withdrawn, not yet the reason to publish a new one. What is solidly established is the *negative*: the
-~90 ms figure was measured through a broken axis, a mis-read rate and a fixed window, so it does not
+withdrawn, not yet the reason to publish a new one. What we solidly established is the *negative*: the
+~90 ms figure came from a broken axis, a mis-read rate and a fixed window, so it does not
 support the claim built on it. §9.1 is the work that would make the positive claim safe.
 
 ## 2 · Hardware and placement — wearer-confirmed, and a prior analysis died on getting it wrong
@@ -111,7 +111,7 @@ then used an arm/wrist plausibility band **in both directions** — rejecting 40
 accepting 200–250 ms as a check that passed. *"A result was rejected on an anatomy it did not have."*
 
 **Never derive HR from a device's own summary file.** The Verity `_HR.txt` is all-zero and `_PPI.txt`
-is often header-only; the H10 `_HR.txt` is smoothed and under-states σ. Both legs come from the raw
+is often header-only; the H10 `_HR.txt` is a smoothed file and under-states σ. Both legs come from the raw
 waveform. (`CLAUDE.md` §🎙️.)
 
 ## 3 · The corpus — and the two trees are not interchangeable
@@ -123,7 +123,7 @@ waveform. (`CLAUDE.md` §🎙️.)
   **0.98 ms** — one stamp quantum, because the capture app derived the host column from the device
   stamp. `independent: false`; `pat-gate.js` refuses it outright.
 
-⚠️ **Every PAT verdict published before 2026-08-09 was computed on the phone tree.** They are
+⚠️ **Every PAT verdict published before 2026-08-09 used the phone tree.** They are
 *unfalsified, not established.* H10↔Verity sits ~3.3 s apart on phone nights against ~0.2 s on box
 nights — only the box actually puts two devices on one timebase.
 
@@ -188,7 +188,7 @@ crossing foot), on nights that pass an anti-vacuity check:
 | 2026-08-03 | 2.47–2.73 ms (n=22 677, 1.7 % zero) | 1.86 / 2.00 / 1.63 ms |
 | 2026-08-07 | 1.81–2.08 ms (n=30 092, 1.3 % zero) | 1.32 / 1.61 / 1.25 ms |
 
-The 19.4 ms in `PAT-UNEXPLAINED-130MS` §4 was measured on **integer sample indices** — it is the 55 Hz
+The 19.4 ms in `PAT-UNEXPLAINED-130MS` §4 came from **integer sample indices** — it is the 55 Hz
 grid, not the sensor. **The fiducial contributes ~0.5 % of PAT's variance and is not the limit.** This
 also exonerates the shipped `refineFeet`, which already does the sub-sample tangent crossing; the
 separate criticism of its *search window* (a full cardiac cycle) is unaffected.
@@ -228,7 +228,7 @@ night and **650 633 in bin 0** — a don/settle flag needing no heuristic.
 
 ⚠️ **`PAT-VERDICT-CONSOLIDATED` §4.1 called 176 Hz "the single most promising open item". It is not**,
 and the brief that measured it was already in the tree. HRV is likewise flat from 44 Hz up. 176 Hz was
-enabled on 2026-08-10 anyway (§6.3) — it costs 3.2× disk, gives a 5.7 ms quantum, and is expected to
+enabled on 2026-08-10 anyway (§6.3) — it costs 3.2× disk, gives a 5.7 ms quantum, and we expect it to
 move PAT very little.
 
 ## 6 · Operating the capture for PAT
@@ -250,7 +250,7 @@ means you measured your window.** Widening cannot reduce it either.
 ### 6.3 · The Verity's extended rate menu is behind SDK mode
 
 The device advertises `ppg: [55]` in normal mode and `[28, 44, 55, 135, 176]` in SDK mode. Both
-`sdk_mode: true` **and** `rates: {ppg: 176}` are required, and the API refuses the rate first because
+`sdk_mode: true` **and** `rates: {ppg: 176}` are both necessary, and the API refuses the rate first because
 it validates against the menu currently visible — so set the mode, let the device reconnect, then set
 the rate. Verify from **`sdk_mode_actual` and bytes on disk**, never from config: the code's own
 warning is *"a night captured at 55 Hz under a config that reads 176, with every card green."*

@@ -5,7 +5,7 @@
 
 # A "pinned span" is three phenomena, and our detector sees one and a half
 
-**Measurement only. No detector is proposed here and none should be built from this brief until the
+**Measurement only. This brief proposes no detector and nobody should build one from it until the
 owner answers the semantics question in §6.** What follows bounds a threshold; it does not choose one.
 
 ## 0 · What this measures, and on what
@@ -232,7 +232,7 @@ different things that warrant different treatment, so it must report *which*.
 
 🔴 **THE OWNER'S QUESTION, OUTSTANDING, AND IT DETERMINES THE SHAPE OF ANY DETECTOR.** P5 ruled that a
 pinned span is an ABSENCE excluded like a gap. That is right for the zero rail and questionable for
-saturation: **a saturated sample is a LOWER BOUND on the true value, not a missing one.** Excluding it
+saturation: **a saturated sample is a LOWER BOUND on the true value, not an absent one.** Excluding it
 as absence discards information; keeping it as data fabricates precision. Until that is answered, a
 detector built from this brief would encode "pinned = absent" into a rule that has just been shown to
 see three different things.

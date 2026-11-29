@@ -213,7 +213,7 @@ run, an empty-result-is-not-a-negative shape left un-fixed here as out of §2's 
 
 ## 3 · Three candidates at 0.68–0.70 are one latent factor, not three near-misses
 
-C1/C2/C3 all landed just under the pre-stated 0.7 bar and are mutually correlated (noise, its
+C1/C2/C3 all landed just under the pre-stated 0.7 bar and correlate with each other (noise, its
 inverse, and yield). If §1's wander candidate fails too, the next design should test ONE latent
 "night quality" factor properly (e.g. first principal component of the predictor set) rather than
 re-running three correlated proxies — with its own pre-stated bar.
@@ -224,7 +224,7 @@ The volume threw Buffer I/O errors WITH lost async page writes, stopped, re-atta
 unmounted (kernel log 2026-09-01 10:21). Its `Ecg-nightly-archive` mirror is also **incomplete**
 (June 10–27 only, n=15 of 31 scorable nights) and measurably flattered two candidates before the
 canonical re-run caught it. Owner decisions, not session ones: whether the disk is trustworthy,
-and whether the stale mirror should be deleted so no future session measures against it. No
+and whether the owner should delete the stale mirror so no future session measures against it. No
 session should remount it meanwhile.
 
 ## Done when

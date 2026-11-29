@@ -11,7 +11,7 @@ failure modes that do not look like failures. Read §1 before your first run.
 
 ## 1 · Eight ways a run fails while looking fine
 
-None of these prints anything resembling a test failure. Each cost an hour before it was recognised.
+None of these prints anything resembling a test failure. Each cost an hour before anyone recognised it.
 
 | symptom | actual cause | tell |
 |---|---|---|
@@ -28,7 +28,7 @@ None of these prints anything resembling a test failure. Each cost an hour befor
 **⚠️ STALE BYTECODE DEFEATS THE NEGATIVE CONTROL ITSELF — clear `__pycache__` before EVERY run.**
 Measured 2026-08-04 on `cpap_harvest`. The repo lives on a volume with coarse mtime granularity, so a
 mutate → test → restore cycle completing inside one timestamp bucket leaves Python's `(mtime, size)`
-validity check satisfied and the **mutant's `.pyc` is reused against restored source**. The two mutants
+validity check satisfied and Python **reuses the mutant's `.pyc` against restored source**. The two mutants
 here differed only in a digit (`want <= 0` → `want <= 1`), so the size matched too.
 
 **⚠️ A NON-UNIQUE ANCHOR MEASURES THE WRONG FUNCTION, AND REPORTS IT AS A SURVIVOR.**
@@ -55,7 +55,7 @@ the function disagrees with what the function returns.
 
 It corrupts the audit in BOTH directions: two killable mutants read as survivors (and would have been
 filed as findings, or "fixed" with tests that were already correct), and any mutant that read as killed
-could equally have been killed by a stale cache rather than by the test. **A negative-control matrix run
+could equally have died to a stale cache rather than to the test. **A negative-control matrix run
 without clearing bytecode is not evidence.** Put the clear inside the loop, before each pytest:
 
 ```sh
@@ -97,7 +97,7 @@ the whole `tests/` tree, because any new conftest, fixture module or helper woul
 
 A survivor count of ZERO on a module that had hundreds is not a triumph; it is this bug.
 
-**Waiting correctly.** Do not sleep a guessed interval, and do not `pkill -f` a pattern that appears in
+**Waiting correctly.** Do not sleep a guessed interval. Do not `pkill -f` a pattern that appears in
 your own command line — that kills your shell (exit 144; it happened three times). Wait on the process:
 
 ```sh
@@ -157,10 +157,10 @@ Then, and this is the whole method:
 4. **Only inspect IDs that appear in the survivors file.** Guessing an ID and reading its diff is how a
    killed mutant gets filed as a finding.
 
-**⚠️ CHECK `scratch_id` BEFORE YOU DIFF.** Mutant IDs are numbered positionally per function, so
+**⚠️ CHECK `scratch_id` BEFORE YOU DIFF.** mutmut numbers mutant IDs positionally per function, so
 `x_f__mutmut_34` in one generation and another are the same NAME and not necessarily the same MUTATION.
 Diffing survivor sets across generations fabricates deltas: on 2026-08-03 that reported **14 regressions
-in `run_polar` that did not exist** — the baseline scratch had been deleted by this tool's own pruning
+in `run_polar` that did not exist** — this tool's own pruning had deleted the baseline scratch
 and the comparison ran against a different generation. Every record now carries `scratch_id` and
 `mutant_generation` (the module's source hash), and a run that pruned an older scratch prints a
 `WARNING`. **A before/after pair is only valid when both `mutant_generation` values match.**
@@ -187,9 +187,9 @@ right for **regressions** and wrong for the **rate**, and the two questions need
 
 The set diff **structurally cannot see a timeout resolving to killed**, because a timeout was never in
 the survivor set to begin with. So every mutant rescued by making a slow test fast is invisible to it.
-Measured 2026-08-04: `cpap_harvest` had **5** of those the moment a real-wall-clock test was given a
+Measured 2026-08-04: `cpap_harvest` had **5** of those the moment we gave a real-wall-clock test a
 synthetic clock, and `CAPTURE-HOST-SUBPROCESS-SURFACE-FOLLOWUPS`'s own draft reported the campaign as
-**204** kills before the arithmetic was corrected to **209**. A brief written by someone following this
+**204** kills before we corrected the arithmetic to **209**. A brief written by someone following this
 runbook got its headline number wrong by using the diff for both.
 
 Both numbers, every time. They are not two views of one quantity.
@@ -253,12 +253,12 @@ get a verdict at all. Profile a new test file with `--durations` before landing 
 a real clock wants a fake one.
 With the cache warm, webmon's run should be **~31 min rather than ~57**.
 
-Two fixes are in `tools/mutate.py` and need no action; they are recorded so nobody reverts them:
+Two fixes are in `tools/mutate.py` and need no action; we record them so nobody reverts them:
 
 * **Bytecode cache.** `PYTHONDONTWRITEBYTECODE=1` was set, and mutmut starts a fresh process per mutant
   — so every one recompiled 1.9 M lines. Cold import 429 s, with a `.pyc` 0.4 s; 7 197 × 429 s is 36
   days. The scratch is a throwaway `/tmp` copy, so the flag protected nothing.
-* **Scratch reuse.** The generated file is a pure function of the **mutated module** (tests are copied,
+* **Scratch reuse.** The generated file is a pure function of the **mutated module** (the tool copies tests,
   never mutated), so regenerating on a *test-only* edit rebuilt a byte-identical 100 MB file and threw
   the warm cache away. Scratches are keyed on the module's hash, reused, and pruned — `/tmp` is tmpfs
   here, and 153 orphans had accumulated to 2.6 GB. `--no-reuse` forces a rebuild; `reused_scratch`
@@ -299,7 +299,7 @@ tolerant. Gate-backed by `tests/test_mutation_hygiene.py`.
 
 Do **not** reach for `tools/mutate.py`'s `SOURCE_SCANNING_TESTS` instead: it excludes a whole **file**,
 including the real unit tests beside the scan. For `test_oxyii_rtc.py` that is `oxyii_rtc_due`'s only
-coverage, whose 10 mutants would then be reported as fake survivors. Excluding a file to make a
+coverage, whose 10 mutants the tool would then report as fake survivors. Excluding a file to make a
 measurement possible, at the cost of making it wrong, is not a fix.
 
 ---

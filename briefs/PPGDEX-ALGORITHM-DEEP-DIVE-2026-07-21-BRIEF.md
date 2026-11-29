@@ -23,7 +23,7 @@
   stands and is correct**. Its **unexecuted Phases 1–2 (ambient subtraction, linear channel combining)
   are REFUTED by measurement** — see §3.1 and §3.2. That brief's premises were partly mismeasured: it
   reports cross-channel *r* 0.62–0.68, this corpus measures **0.95–1.00 in the pulse band at zero lag**
-  (§1.2), and the Lee'18 SVD-fusion result it leans on was obtained on a different sensor geometry. Do
+  (§1.2), and the Lee'18 SVD-fusion result it leans on came from a different sensor geometry. Do
   not execute Phases 1–2 as written.
 - **`PPGDEX-OPTICAL-DETECTOR-AND-SIGMA-REDERIVE-2026-07-11-BRIEF.md`** — the cadence-adaptive refractory
   it introduced is **vindicated** and is the single most valuable thing in the DSP (§2.3).
@@ -1055,7 +1055,7 @@ E-1's premise was that the foot, being amplitude-invariant, should agree across 
 the peak. **It agrees worse.** The foot is a derived landmark (a tangent intersection reconstructed
 from a minimum and a max-slope point), so its per-channel localisation noise is larger than the
 peak's, and voting on it discards more beats rather than fewer. PPV is unmoved and jitter is
-marginally worse, so there is no residual case for it either — E-1 is closed, and "blocking for any
+marginally worse, so there is no residual case for it either — we close E-1, and "blocking for any
 consensus rework" is discharged.
 
 Two qualifications, both against my own numbers. (a) The drop-rate columns count **clusters** in each

@@ -36,8 +36,8 @@
 Owner-assigned (relayed by Kestrel 2026-09-05): sync the repo, inventory the Bluetooth adapters, and
 inventory "everything that makes it easier for a maintainer to be ON the capture box". Mid-task the
 owner added: **use the nRF Sniffer (1915:522a) to discover errors, inefficiencies and hallucinations**
-— §4 is that census. Everything here was measured on `vigil` 2026-09-05 ~13:00–13:30 UTC unless a
-window says otherwise; nothing on the running stack was changed. Repo sync (Task 1) was a **no-op**:
+— §4 is that census. We measured everything here on `vigil` 2026-09-05 ~13:00–13:30 UTC unless a
+window says otherwise; we changed nothing on the running stack. Repo sync (Task 1) was a **no-op**:
 `/opt/tepna` clean, 0 behind `origin/main` (HEAD `4467cdb5`).
 
 ---
@@ -53,7 +53,7 @@ window says otherwise; nothing on the running stack was changed. Repo sync (Task
 | **hci2** | 8087:0032 Intel **AX210** | Intel | `28:0C:50:0C:18:FD` | 5.4 | `ibt-0041-0041.sfi`, v202-5.26 | 1.66 MB / 27 K |
 
 Also on the USB bus: **1915:522a Nordic nRF Sniffer for BLE** (`/dev/ttyACM0`, cdc_acm — the §4
-instrument) and **1915:f33c "O2Ring S"** — the ring itself was docked on USB (usbhid) at measure time.
+instrument) and **1915:f33c "O2Ring S"** — the ring itself sat docked on USB (usbhid) at measure time.
 `bluetoothctl` default controller is **hci0** (UB500), *not* the capture adapter — a
 `bluetoothctl`-without-`select` session talks to the wrong radio by default; know this before trusting
 its output. BlueZ **5.85**; `btmon` present (5.85); `rfkill` **not installed**. Kernel `btusb`
@@ -66,7 +66,7 @@ these; no firmware reloads/resets in the kernel log since boot; the only kernel 
 
 - `config.yaml` `adapter: 00:01:95:CC:53:02` → the **Sena carries all wearables** (O2Ring `D1:98:62:7C:92:B3`,
   H10 `24:AC:AC:02:84:96`, Verity `24:AC:AC:0C:30:1E`); live ACL links at measure time: `hci1:70`, `hci1:76`.
-- `config.yaml` `cpap.ble_stream.adapter: 28:0C:50:0C:18:FD` → the **CPAP is pinned to the Intel AX210**
+- `config.yaml` `cpap.ble_stream.adapter: 28:0C:50:0C:18:FD` → the **config pins the CPAP to the Intel AX210**
   (air-confirmed in §4: the one true CPAP CONNECT_IND initiator is `28:0C:50:0C:18:FD`).
   ⚠️ `adapter_pool.py:32`'s docstring says "on this box hci0 carries the CPAP's own link" — **stale**;
   hci0 is the UB500 and the CPAP is on the AX210. One-line doc fix, folded into P5.
@@ -83,8 +83,8 @@ these; no firmware reloads/resets in the kernel log since boot; the only kernel 
   public GATT. Every CPAP poll therefore fails over onto the Sena — the reserved wearables radio, i.e.
   the load the pin exists to keep off it.
   🔴 **OWNER DECISION 2026-09-06: pair the AS11 on the Intel and KEEP the pin there.** The alternative
-  (re-point the pin at the Sena) is foreclosed, and for a hardware reason that outlives this defect:
-  **the Intel is the permanent fixture**, while the other dongles may be replaced by Zephyr/nRF sniffer
+  (re-point the pin at the Sena) does not work, for a hardware reason that outlives this defect:
+  **the Intel is the permanent fixture**, while we may replace the other dongles with Zephyr/nRF sniffer
   parts for their timing abilities — and those probably cannot carry the encrypted link the AS11 needs.
   The AS11 bond belongs on an adapter that is BOTH permanent AND encryption-capable, and exactly one
   adapter here is both. Pairing is owner-attended (CPAP in pairing mode); no session touches bond state.
@@ -109,8 +109,8 @@ these; no firmware reloads/resets in the kernel log since boot; the only kernel 
 | since boot (03:57 → 13:10 UTC) | — | 617 | — | 417 | 51 | — | — |
 
 Wedge attribution (−24 h, MAC tokens on `wedged` lines): **H10 544 · Verity 204** — the H10 is the
-dominant wedge source, not the ring. At measure time the **Verity was disconnected and advertising at
-~7.4 adv/s** (§4) while the daemon held O2Ring + H10; whether that is intended daytime behaviour or a
+dominant wedge source, not the ring. At measure time the **Verity had disconnected and was advertising at
+~7.4 adv/s** (§4) while the daemon held O2Ring + H10; whether the design intends that daytime behaviour or a
 stuck reconnect loop is answerable from the log by whoever owns the next capture-lane unit.
 
 ## 4 · nRF-sniffer air census (owner-directed) — errors, inefficiencies, hallucinations
@@ -170,7 +170,7 @@ cross-checks. Findings, each verified:
   `/usr/local/lib/tepna/` with **NOPASSWD sudo** for exactly those (`sudo -n -l` verified; owner:
   "we can add more access if needed").
 - **Auto-deploy exists**: `tepna-update.timer` (enabled, `OnBootSec=10min`, `Persistent=true`) →
-  `tepna-update.sh` — pull alone was never the missing step; this finishes the deploy. `~/.local/bin/
+  `tepna-update.sh` — pull alone was never the absent step; this finishes the deploy. `~/.local/bin/
   tepna-sync-main.sh` syncs a checkout safely. `/srv/tepna/.tepna-deployed-sha` records what runs.
 - **Non-login PATH already contains `~/.local/bin`** (measured via `bash -c`) — the failed-launch
   ergonomic Kestrel relayed appears fixed; re-verify over ssh-exec before closing it.
@@ -179,7 +179,7 @@ cross-checks. Findings, each verified:
 
 **Missing / friction (proposals below):** `node` is not installed — no JS gate (not even
 `docs-ledger`) can run on the box, so a docs PR from vigil rides entirely on CI. `gh` is not
-installed — a session on the box can push a branch but cannot open the PR or check the queue (against the owner's "vigil must be self-sustaining",
+installed — a session on the box can push a branch but cannot open the PR or check the queue. That goes against the owner's "vigil must be self-sustaining",
 2026-09-01) → P4. `rfkill` absent (minor; `hciconfig`/sysfs cover it). **17 `config.yaml.bak*` /
 `config.yaml.pre-*` variants** sit beside the live config in the deployed tree (gitignored, so
 invisible to `git status`) — a maintainer editing "the config" has 18 candidates → P6. Disk is

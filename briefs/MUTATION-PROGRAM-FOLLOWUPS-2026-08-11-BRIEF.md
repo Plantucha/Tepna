@@ -28,7 +28,7 @@ All eight JS DSPs, every one canary-guarded:
 | `ecgdex-dsp.js` | 1755 | 526 | 0 | 1733 | 30.4 % |
 | **FLEET** | **9996** | **3702** | **314** | **9606** | **38.5 %** |
 
-**The 60-mutant sample is one-sidedly optimistic in its upper range and must not be quoted.** Above a
+**The 60-mutant sample is one-sidedly optimistic in its upper range. Do not quote it.** Above a
 sampled ~42 % it over-stated on 5 of 5 files, by +16.5 to +31.6 points; at or below 40 % it was
 accurate (−6.0, −0.3, −0.4). See the parent brief's retraction: the stronger claims made from seven
 files ("one population near 34 %", monotone error, r = −0.46) were **broken by the eighth** and are

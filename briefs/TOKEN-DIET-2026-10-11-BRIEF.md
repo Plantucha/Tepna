@@ -118,5 +118,5 @@ Heron's launcher reads this file. The bird writes it back before it exits. A han
 - [x] `tools/unit-launch.sh` lands with one real launch shown to the owner (Heron) — #3452
 - [x] `trim-output.sh` lands with its tests (Osprey) — #3450, with `.claude/hooks/trim-output.test.sh`, repaired in #3493
 - [x] the skills PR lands (Magpie) — #3453, extended in #3464
-- [ ] `fleet-turns.mjs` run on the first full day under the rules shows narration below 20 %, tools per turn at or above 2.0 and a window median at or below 300k on every bird, or the brief records why not
+- [ ] `fleet-turns.mjs` run on the first full day under the rules shows three things on every bird. Narration is below 20 %. Tools per turn are at or above 2.0. The window median is at or below 300k. If not, the brief records why not.
 - [ ] the owner has set the compaction value that caps the window near 300k (today it reached 967k)

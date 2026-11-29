@@ -10,9 +10,9 @@
 # A diff-scoped gate should not generate 20,021 mutants to run 242
 
 **SIZED ON PAPER, NOT BUILT.** This is owner option (f) from the 2026-09-28 `mutation (diff-scoped)`
-decision, written up so the cost and the one real risk can be judged before anyone spends a day on it.
+decision. We wrote it up so the owner can judge the cost and the one real risk before anyone spends a day on it.
 Nothing here has been implemented. Every number below was measured while diagnosing #3202 and #3208; the
-design is a proposal and is marked as such throughout.
+design is a proposal and we mark it as such throughout.
 
 ## The measurement that motivates it
 
@@ -37,7 +37,7 @@ of `capture.py` generates the module's whole population before the first mutant 
 
 **What that cost in practice** (#3202, run 36465603809): the required job spent **9,356 s inside
 generation and never finished it**, decided **zero** mutants, and was cancelled by the runner's 180-minute
-cap with no verdict at all. The proof it never left generation is an absence with a known emitter —
+cap cancelled it with no verdict at all. The proof it never left generation is an absence with a known emitter —
 mutmut prints `done in {ms}ms (N files mutated…)` the instant `create_mutants` returns, outside its
 suppressed spinner block, and that line occurs **0 times** against 618 spinner lines.
 
@@ -50,8 +50,8 @@ work being smaller.
 Recorded so the owner does not have to re-derive it:
 
 - **Sampling (option b, a pre-stated stride over mutants)** changes which of the 242 mutants RUN and not
-  one byte of the 20,021 that are generated first. It cannot touch the failing phase.
-- **A bigger or self-hosted runner (option e)** does not either, and is separately bounded by memory:
+  one byte of the 20,021 that mutmut generates first. It cannot touch the failing phase.
+- **A bigger or self-hosted runner (option e)** does not either, and memory separately bounds it:
   measured, a single process importing the generated module peaks at **≥ 8.78 GB** (VmHWM 9,207,712 kB,
   against 45 MB for the unmutated `capture.py`) — so the per-worker cost is the module, and
   `workers_that_fit` affords **0 workers on a ~14 GB hosted runner**, 2 on the 33 GB rig, 0 on the 15 GB
@@ -71,8 +71,8 @@ Kestrel's framing, 2026-09-28, and it is the part that makes this safe:
 Concretely, after `create_mutants` and before the first mutant runs, rewrite `mutants/<module>.py` so that
 for every function **not** in the diff's scope:
 
-- its `x_<fn>__mutmut_<N>` variants are removed,
-- its `mutants_x_<fn>__mutmut` dict is emptied (or the `@_mutmut_mutated` decorator dropped), so the
+- the post-pass removes its `x_<fn>__mutmut_<N>` variants,
+- the post-pass empties its `mutants_x_<fn>__mutmut` dict (or drops the `@_mutmut_mutated` decorator), so the
   public name binds the original body directly,
 - `x_<fn>__mutmut_orig` and the public `def <fn>` are left exactly as generated.
 
@@ -91,7 +91,7 @@ the module under test**, so shrinking its contents changes the artifact the verd
    that renumbers anything silently invalidates every survivor comparison across runs
    (measured 2026-08-03: a deleted baseline scratch produced "14 regressions" in `run_polar` that did not
    exist).
-3. **The reduction is asserted, not assumed.** Before/after mutant counts per function, with the in-scope
+3. **The gate asserts the reduction and does not assume it.** Before/after mutant counts per function, with the in-scope
    count identical and every out-of-scope count zero.
 4. **The scratch cache key must change.** `mutate.py` keys its reusable scratch on the module's source
    hash alone; a scratch generated under one SCOPE is not reusable for another, so the key has to include
@@ -99,7 +99,7 @@ the module under test**, so shrinking its contents changes the artifact the verd
 
 ## Acceptance
 
-- `x_alert_poller`'s 242 mutants are generated and decided; the other 19,779 are not generated.
+- The gate generates and decides `x_alert_poller`'s 242 mutants; it does not generate the other 19,779.
 - The clean baseline inside the reduced tree passes, and `mmeta.tested_count` reports 242 decided — not 0.
 - A control: the same function mutated with and without the post-pass yields the **same killed/survived
   sets**. If any mutant changes verdict, the post-pass has changed the artifact and the unit stops.
@@ -131,6 +131,6 @@ the module under test**, so shrinking its contents changes the artifact the verd
    and would not make the gate diff-scoped, but it might make it *finish*.
 2. **Should the post-pass live in `mutate.py` or upstream?** A patch to mutmut would serve everyone and
    costs a fork; a post-pass here is ours to maintain and pins us harder to the generated shape.
-3. **What happens to the committed size record?** `tools/mutation-sizes.json` is keyed on
+3. **What happens to the committed size record?** `tools/mutation-sizes.json` uses the key
    `(module, source hash)`. Under scoped generation the size depends on the SCOPE too, so either the key
    grows a scope component or the record stops describing what will be generated.

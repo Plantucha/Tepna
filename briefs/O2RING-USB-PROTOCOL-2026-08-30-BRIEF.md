@@ -40,7 +40,7 @@ The device speaks the **same OxyII frame** over BLE and USB; only the outer wrap
 ### 2.1 · BLE (OxyII)
 - Service `e8fb0001-…`, write-without-response char `e8fb0002-…`, notify char for replies. Unbonded.
 - The device **splits large live frames across multiple notifications** — `oxyii.Reassembler` accumulates
-  notification bytes until a full declared `0xA5` frame is buffered. (This is the same multi-part shape
+  notification bytes until it holds a full declared `0xA5` frame. (This is the same multi-part shape
   the USB path hits at the report level — see §2.2 and §9.)
 
 ### 2.2 · USB (HID) — cracked 2026-08-30
@@ -53,7 +53,7 @@ The device speaks the **same OxyII frame** over BLE and USB; only the outer wrap
 - **The report is length-prefixed:** `[len][ frame bytes ][crc]`, zero-padded to 64, where **`len` =
   `len(body)+1`** (it counts the body and the trailing CRC) and **the `len` byte is NOT covered by the
   CRC.** This last fact was the single thing that made the checksum look "unknown" in early probing (§8).
-- **A reply frame larger than one 64-byte report spans multiple reports** and must be reassembled at the
+- **A reply frame larger than one 64-byte report spans multiple reports**, and the client must reassemble it at the
   report level before decoding (§9). Confirmed with a real 74-byte FILE_LIST reply across two reports.
 
 ### 2.3 · The frame body (between `len` and `crc`)
@@ -273,7 +273,7 @@ The value here is the *sequence*, because three of its steps produced confident 
 5. **Checksum solved by fixing the coverage, not the algorithm.** It is ordinary CRC-8/SMBUS; the earlier
    miss included the `[len]` byte in the CRC input. Excluding it (body-only) reproduces every frame.
 6. **`.dat` decoder ported** from OxyDex's shipping `decodeO2RingBinToCSV` + `oxyii.parse_oxy_trailer`,
-   with the trailer↔body self-consistency check as the regression (no golden needed).
+   with the trailer↔body self-consistency check as the regression (no fixture needed).
 7. **Cross-validated against three public references** (nglessner protocol repo, ecostech viatom-ble,
    and the GPL reference implementation) — all independently confirmed the frame envelope, CRC, auth construction,
    trailer and RTC, and **all three carried the same `>>0,1,2,3` timestamp bug**, which makes our capture-

@@ -14,7 +14,7 @@
 Allocation: "2x coders work on capture 1x on processing, Kestrel coordinator and can do whatever looks
 most productive." On the bird mapping in §4: "Sounds good to me."
 
-The argument was run both ways before the ruling and is recorded so it is not re-litigated:
+We ran the argument both ways before the ruling and recorded it so nobody re-litigates it:
 
 - **Against capture-first:** the absence survey's 290 confirmed defects were ALL path-manufactured in
   processing (an absent read folded as "nothing there", a defaulted rate spent as a timebase); capture
@@ -34,7 +34,7 @@ The argument was run both ways before the ruling and is recorded so it is not re
 Two hundred merges 2026-09-20 → 09-23, counted by title: tools/gates/guards/verdicts/hooks **94**,
 docs/residue/briefs 53, capture-host 43, absence refusals 36, node analyzers 24; touching P1 interop
 **4**, P3 provenance export **4**, P4 longitudinal change detection **0**. Three quarters of the
-fleet's output was the repo instrumenting itself. Some of it was earned (the guards caught real
+fleet's output was the repo instrumenting itself. Some of it earned its place (the guards caught real
 defects the day they were built), none of it changed what reaches the owner in the morning.
 
 ## 2 · A SOLID night — the criteria (bands are §3's job, not this section's)
@@ -76,7 +76,7 @@ run.
 
 ## 3 · Bands — STATED (Magpie, 2026-09-24), before the first night is scored
 
-Stated before any night is scored, per memory `pre-state-the-threshold`. The coordinator's draft
+We stated them before we scored any night, per memory `pre-state-the-threshold`. The coordinator's draft
 (kept below as §3.6 for the record) was the input. Every band carries its **basis**, labelled
 **measured** (a number taken from §5 or §🔒 §7) or **judgement** (a pre-stated call nobody has measured
 yet). Judgement bands are the ones Wren refutes first, against the re-audited 28 nights (§3.5). **A

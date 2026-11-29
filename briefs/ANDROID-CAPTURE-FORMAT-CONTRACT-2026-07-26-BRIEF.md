@@ -42,7 +42,7 @@ UI — is the other repo's business.
 ours and porting it to Kotlin is unencumbered. That is the piece with real value in it (§4).
 
 **What must never cross:** source in either direction. If the app ever needs Tepna logic beyond a port
-of our own files, that is a signal the contract below is missing something — fix the contract, not the
+of our own files, that is a signal the contract below is absent something — fix the contract, not the
 boundary.
 
 ---
@@ -92,7 +92,7 @@ cleanly, load without error, render a plausible night, and are wrong by your UTC
 
 Two more rules from the same section:
 
-- **Never fabricate a stamp for a dropped packet.** A gap is a gap; a missing sample must surface as
+- **Never fabricate a stamp for a dropped packet.** A gap is a gap; an absent sample must surface as
   absent. `never()` is not `now()`.
 - **Stamp on arrival from the phone's own clock**, and discipline that clock. A device-time stamp from a
   sensor whose RTC has drifted is worse than a host stamp, which is why the box syncs device clocks and
@@ -126,7 +126,7 @@ worn**, and it needs **no bond** — pairing it is unnecessary and invites the t
 
 > **A file from the phone and a file from the box, for the same signal, must be interchangeable.**
 
-Concretely, before the app is trusted with a real night:
+Concretely, before you trust the app with a real night:
 
 1. Record the same session on both. Drop **both** sets into the same Dex — they must produce the same
    `fs`, the same night grouping, and the same device attribution.

@@ -108,7 +108,7 @@ any night lacking the marker". `nightarchive.py:130` records why that rule is no
 marker says a copy was once MADE, not that it still EXISTS, and on the real box 2026-07-25 **6 of 10
 nights carried the marker while the backup volume was absent** — a marker-only gate would have deleted
 the on-box copy of a night whose mirror had gone with the disk, losing both. The shipped gate therefore
-requires the marker AND `dest/<night>` present, and treats a missing `dest` as protecting everything.
+requires the marker AND `dest/<night>` present, and treats an absent `dest` as protecting everything.
 Wired end to end: `capture.py` `storage_poller` computes the blocked set and unions it into `protect` before
 `diskguard.prune_old_nights`.
 
@@ -150,7 +150,7 @@ tick the box it just discharged, which is where all four were lost.
    a different session scores before seeing `TRUTH.json`, result recorded in the brief.
 6. **Close the rMSSD-alternation punch-list item.** 2 of 5 suspect nights measured (both negative);
    the other 3 are absent locally, but four corpora live on vigil (memory `corpora-live-on-the-box`).
-   Check vigil; if truly absent, write the retirement decision DEEP-AUDIT-IV's own text offers.
+   Check vigil. If the nights are truly absent, then write the retirement decision DEEP-AUDIT-IV's own text offers.
 
 ## C · The box evening — four field experiments, one session (each discharges a caveat code cannot)
 

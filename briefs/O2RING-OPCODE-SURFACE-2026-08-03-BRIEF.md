@@ -13,7 +13,7 @@
 swept with `capture-host/probe_oxyii_opcodes.py` against device `S8AW2100` (`D1:98:62:7C:92:B3`).
 Coverage is complete: every opcode was sent at least once, none remain unprobed.
 
-**Backups first.** Both un-synced sessions (`20260802203208`, `20260803063220`) were pulled and verified
+**Backups first.** We pulled and verified both un-synced sessions (`20260802203208`, `20260803063220`)
 by VALUE before anything was sent — 36 000 records (median SpO₂ 97 / HR 52) and 4 294 records (99 / 59).
 Reading durations would not have been enough; see [[presence-of-file-is-not-presence-of-data]].
 
@@ -73,7 +73,7 @@ varying the interval between drains:
 **The buffer caps at 250 samples ≈ 2 s and DISCARDS the overflow with no error and no gap marker.** At a
 4 s poll you receive a full-looking 250-sample payload covering 4 s of time — half the signal gone, and
 nothing in the reply says so. Any consumer must poll at **≤2 s** and treat `count == 250` as a
-saturation warning, exactly as `-1` fill and the truncating pipe had to be treated
+saturation warning, exactly as we had to treat `-1` fill and the truncating pipe
 ([[presence-of-file-is-not-presence-of-data]], [[child-stdout-pipe-truncates]]).
 
 It does **not** disturb measurement: A/B over 12 samples each, LIVE-only vs LIVE+`0x03`, 0/12 invalid HR
@@ -81,7 +81,7 @@ in both arms.
 
 **Open:** whether these samples are the ones the `0x04` LIVE body already carries (the daemon's current
 source, `O2RING-LIVE-PPG-WAVEFORM-2026-07-17-BRIEF`) or a second channel. Read both in one session and
-look for a shared run; the test is written (`compare.py`) and was blocked by link availability.
+look for a shared run; we wrote the test (`compare.py`) and link availability blocked it.
 
 ## 4 · What this says about the timebase — and about PAT
 
@@ -95,7 +95,7 @@ What `0x03` **does** change is the reference. A drain gives an exact sample **co
 **host-timestamped** reads, so the host clock — disciplined to 0.008 ppm on the capture box — becomes the
 axis, and the ring supplies only counts. That is `DexClock.hostAxis`'s discipline applied to a device
 that previously offered nothing to anchor: it converts "no timestamps at all" into "host-stamped batches
-of known size", and the residual is bounded by one batch rather than accumulating across a night.
+of known size", and one batch bounds the residual rather than it accumulating across a night.
 
 **For PAT the limiting term then becomes BLE delivery jitter, not rate error.** CLAUDE.md §7 records
 ~0.1 s typical and 470 ms observed; `pat-gate.js` demands residIQR ≤ 60 ms. So the decisive question is
@@ -125,7 +125,7 @@ DOES.** `0x83` drives a motor and is invisible to it; a human felt it. Actuators
 are a whole class of effect no data-frame comparison can reach, and any sweep of an unknown command space
 needs a human observer for them.
 
-Five "findings" were retracted in one day, each an artifact of the instrument:
+We retracted five "findings" in one day, each an artifact of the instrument:
 
 1. **A churning frame.** On a worn ring 4 of 4 consecutive live frames differ with nothing sent
    (plethysmogram, sequence counter, checksum). Fixed by measuring a passive null.
@@ -147,7 +147,7 @@ every one was caught by running a control rather than by reasoning about the dat
 ## 7 · Tooling changes this forced
 
 - `out["opcodes"]` bound **before** anything that can throw, and the report written **after every
-  opcode** — two runs were killed the instant an actuator fired and took their whole record with them.
+  opcode** — an actuator firing killed two runs the instant it fired and they took their whole record with them.
 - Per-opcode **wall-clock stamps**, so "it buzzed at 18:00:20" resolves to one command instead of an
   estimate from elapsed time. That is what narrowed the buzzer from 59 candidates to 6.
 - **Nearest-known-first** planning, `--skip`, `--max-ops`: a short window is a prefix and resumes.
@@ -179,7 +179,7 @@ Proven twice independently: byte[30] advanced by the gap mod 60 with byte[29] ca
 and an absolute read 4 min after a 0xC0 push matched the host to the second (2026-08-19 19:48:26 ==
 host). A later `--clock` read measured **ring +1 s vs host 19 min after sync** — the pull-side drift
 check now exists (`probe_rtc_read.py --clock`; `oxyii.parse_get_info` decodes `rtc`). This settles
-"push-only" as FALSE: time can be pulled from the ring, so every 0xC0 push is now verifiable and
+"push-only" as FALSE: we can pull time from the ring, so every 0xC0 push is now verifiable and
 free-run drift is measurable per-interval without touching the onboard .dat.
 
 ### `GET_INFO` (0xE1) — 60 bytes, fully classified
@@ -237,7 +237,7 @@ expected byte moved to the expected value. Live on fw `2D010002`: brightness 0�
 firmware, and the vendor app's brightness + vibration-intensity knobs are now settable from the box.
 MOTOR intensity (currently 60) is the buzz-fiducial tuning knob.
 
-**And `0x83`'s artifact is characterised (the buzz-fiducial brief's step 1, DONE).** Two commanded
+**And we characterised `0x83`'s artifact (the buzz-fiducial brief's step 1, DONE).** Two commanded
 buzzes while streaming the raw 0x05 dual-wavelength+motion: empty-payload 0x83 drives a **~1.1 s**
 vibration; the **motion channel** carries it unambiguously (0 → peak 22 over ~81 samples against a
 perfectly-still baseline of 0) while the optical σ is direction-inconsistent across the two fires —

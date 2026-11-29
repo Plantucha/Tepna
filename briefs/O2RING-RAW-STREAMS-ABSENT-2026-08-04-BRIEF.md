@@ -46,7 +46,7 @@ In the same session, on the same hardware:
 * **`0x05` — fixed 922 bytes at every interval**, scoring **1.02 / 1.45 / 1.35 / 0.75** across strides
   1/2/3/4 — indistinguishable from the **1.15 noise floor**.
 
-The metric was validated on planted signals before use: one smooth channel scores 0.048, two interleaved
+We validated the metric on planted signals before use: one smooth channel scores 0.048, two interleaved
 0.051 at stride 2, three interleaved 0.045 at stride 3, and pure noise ~1.15 at every stride. A real
 channel and noise differ by **20×**, so this is an absolute threshold, not a relative "pick the lowest".
 
@@ -66,7 +66,7 @@ content is admissible, and content is identical.
 ## 4 · The vendor app corroborates the negative
 
 ViHealth displays **Oxygen Level, Pulse Rate, Motion**, plus derived summaries (O₂ score, drops over
-3 %/4 %, per-hour rates, distribution tables). Every one is computed from the **1 Hz** series the live
+3 %/4 %, per-hour rates, distribution tables). The app computes every one from the **1 Hz** series the live
 `0x04` frame already provides and OxyDex already ingests. There is no plethysmogram, no red/IR trace, no
 perfusion ratio anywhere in the app.
 
@@ -108,6 +108,6 @@ Parameterised probing is riskier than the empty-payload sweep, and behaved that 
 safe across all 256 opcodes; after sending arguments to `0x09`/`0x15`/`0x02`/`0x05`/`0x03` the ring was
 observed buzzing repeatedly and later stuck on a Bluetooth icon, unresponsive. It recovered. **Causation
 is NOT established** — the ring self-buzzes on lost finger contact (`O2RING-OPCODE-SURFACE` §2), and it
-was being taken on and off through that window — but the coincidence is on record, and an argument-bearing
+was on and off the finger through that window — but the coincidence is on record, and an argument-bearing
 call to an unknown opcode is a genuinely different risk class from a bare one. Do not run §1's
 parameterised pass without a human watching the device.

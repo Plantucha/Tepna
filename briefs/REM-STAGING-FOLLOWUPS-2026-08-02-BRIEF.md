@@ -18,7 +18,7 @@ ground truth.** This brief captures what executing the parent surfaced.
 scores **92.6 % recall / 92.6 % precision** against planted truth while under-calling REM **~4×** on real
 nights, and `respCv` reaches **AUC 0.990** on the same oracle while failing every real-night falsifier.
 
-**The constraint this implies:** no REM or Deep detector change may be validated on `genSynthetic`. It is a
+**The constraint this implies:** no one may validate a REM or Deep detector change on `genSynthetic`. It is a
 regression harness — it proves a detector still does what it did — and it is not evidence about staging
 accuracy. This is worth stating as a rule because two separate features have now passed it and failed
 reality, and a third will be proposed eventually.
@@ -34,7 +34,7 @@ re-bundle rather than causing one; this is that deferral, named rather than skip
 ## 2 · What actually needs building: an NSRR-labelled validation path
 
 `nsrr-adapter.js` already exists. The National Sleep Research Resource ships **PSG-scored** polysomnography
-— 30 s epochs with expert stage labels — which is precisely the missing label. The work is:
+— 30 s epochs with expert stage labels — which is precisely the absent label. The work is:
 
 - **2a** ✅ **EXECUTED 2026-08-03 — the answer is neither of the two this brief anticipated.** The labels
   are not absent, and the annotation files are not the gap: **`parseNsrrXml` was already walking every

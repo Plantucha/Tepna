@@ -4,7 +4,7 @@
 # What PPG sample rate actually buys — and where PAT's floor really is
 
 SDK mode raised the Verity's PPG ceiling from 55 Hz to **176 Hz** (`POLAR-PMD-COMMAND-SURFACE` §2.2a),
-and it was switched on in production on 2026-08-02. This brief is the measurement that should have come
+and we switched it on in production on 2026-08-02. This brief is the measurement that should have come
 first: **what does the extra rate change?**
 
 Short answer: **nothing above 25 Hz, and the reason is not that the tooling is blind.**
@@ -27,7 +27,7 @@ foot = Math.max(lo, Math.min(p, cross));
 ```
 
 Beat times were never quantised to the sample grid, so raising the grid density cannot sharpen them by
-the mechanism claimed. The rationale was inferred from a sample interval without checking whether
+the mechanism claimed. I inferred the rationale from a sample interval without checking whether
 anything downstream was actually limited by it.
 
 ---
@@ -92,7 +92,7 @@ It is a **cliff, not a gradient**. The ~1 ms wobble across 25–44 Hz is estimat
 ### 3.1 · Why it saturates — the extra rate IS used, it is just swamped
 
 A flat result invites the objection *"a 3.2× input change that moves nothing means the measurement is
-blind."* That objection is correct in principle and was tested: pushing the ladder down to 22/11/5.5 Hz
+blind."* That objection is correct in principle and we tested it: pushing the ladder down to 22/11/5.5 Hz
 moves the metric hard, so **the chain is demonstrably sensitive**. It saturates; it is not blind.
 
 Timing error adds in quadrature, `total² = physiological² + sampling²`. Solving for the sampling term
@@ -105,7 +105,7 @@ against the measured 18.6 ms floor:
 | 176 Hz | 18.68 ms | **1.7 ms** | 0.30 |
 
 The sampling contribution falls with rate exactly as physics requires — 35.8 → 3.7 → 1.7 ms. It is
-simply being added to a **~18.6 ms physiological floor**, so 44 → 176 Hz moves the total by 0.28 ms,
+simply added to a **~18.6 ms physiological floor**, so 44 → 176 Hz moves the total by 0.28 ms,
 about **1.5 %**. You cannot improve a measurement by sharpening a term already an order of magnitude
 below the noise it adds to.
 

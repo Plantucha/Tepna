@@ -20,7 +20,7 @@ The Sena UD100-G03 (CSR8510 A10, `0a12:0001`) replaced the UB500 on the three we
 **1021**, and has no DLE / 2M PHY. The hypothesis was therefore about **burst shape**: smaller ACL
 buffers should force fragmentation and widen the **tail** of inter-arrival times.
 
-The bands below were written **before any Sena data existed** precisely so that hypothesis could
+We wrote the bands below **before any Sena data existed** precisely so that hypothesis could
 lose. It did.
 
 ## 2 · Method — windowed BY CONSTRUCTION, never trimmed
@@ -28,7 +28,7 @@ lose. It did.
 The naive run is `jitterfloor.py <night-dir>`, which consumes a whole night. That would have
 silently swallowed two contaminated regions of 2026-08-25: a 04:42→05:37 disruption block, and the
 owner's morning pre-test. **A silent trim is how a confound becomes a finding**, so instead the
-tool's own API (`parse_pmdarrival` + `stream_jitter`) was driven with a hard time filter.
+we drove the tool's own API (`parse_pmdarrival` + `stream_jitter`) with a hard time filter.
 
 - **Window: 23:11 → 04:42 (5 h 31 m), applied IDENTICALLY to every arm** — the Sena night and all
   three UB500 baselines. Same clock window on every arm also controls for time-of-night effects
@@ -71,10 +71,10 @@ Body up ~30 %, tail up ~11 %. **ACL 310:10 vs 1021 predicts the opposite shape**
 widens the tail. So the primary hypothesis is unsupported *by the test written for it*, while a real
 difference exists somewhere the hypothesis did not predict.
 
-Had only the supplementary band been run, this would have been reported as a burst finding and been
+Had we run only the supplementary band, we would have reported this as a burst finding and been
 wrong. That is the entire argument for carrying two independent band sets.
 
-Direction consistency: **6/6 streams up.** No p-value is quoted — the streams share one adapter and
+Direction consistency: **6/6 streams up.** We quote no p-value — the streams share one adapter and
 one host, so they are not independent draws and any sign test would be optimistic.
 
 ## 4 · ⚠️ UNPRESTATED observation — stall behaviour (NOT a result)
@@ -95,8 +95,8 @@ maxima cluster at 6.1–6.8 s across four *independent devices* — one shared ~
 per-device. Likewise UB500's 76,107 / 76,109 pair on 08-22 is one shared event. This is consistent
 with the separately-recorded "**the UB500 goes deaf**" behaviour.
 
-**No stall band was pre-stated, so this is NOT scored and must not be cited as a result.** It is
-recorded here, before any threshold could be tuned to it, so that a future test is honest.
+**No stall band was pre-stated, so this is NOT scored and nobody must cite it as a result.** It is
+recorded here, before anyone could tune any threshold to it, so that a future test is honest.
 
 ## 5 · Pre-registration for future nights — **DECLARED-KNOWLEDGE, NOT BLIND**
 
@@ -138,8 +138,8 @@ error than the weakness it names.
    | scan / link-error / reconnect lines during 23:11→04:42 | **0** |
    | first line of the current scan era | **06:40:44** |
 
-   All three wearables were connected and streaming across the whole window; nothing scanned.
-   **The finding survives — but it survives because this was checked**, and the check is recorded
+   All three wearables stayed connected and streaming across the whole window; nothing scanned.
+   **The finding survives — but it survives because we checked this**, and the check is recorded
    here rather than assumed. Any future night scored against §5 must re-run it: a night captured
    under leaked discovery is not a measurement of an adapter.
 
@@ -147,7 +147,7 @@ error than the weakness it names.
 
 `jitterfloor`'s headline "DELIVERY-JITTER FLOOR" was, on all three UB500 nights, the
 `Wellue O2Ring-S|OXYLIVE_DURATION_S` stream via the **vs-device** estimator with a base of *exactly*
-1000.00 ms. But the ring's axis is synthesized and its duration counter is ±1 s quantized — so
+1000.00 ms. But the ring synthesizes its axis and its duration counter is ±1 s quantized — so
 differencing host deltas against it is the "launder host jitter into agreement" failure the module's
 own docstring warns about.
 
@@ -166,8 +166,8 @@ its precision instrument. Concentration does not separate the two populations.
 **What separates them is base ROUNDNESS:** the O2Ring's base is 1000.0; every real stream's is
 561.5, 671.2, 707.4, 709.8, 2185.6 — none near an integer second. A base that round is a property of
 the counter, not the link. Remaining weakness: roundness alone would false-positive on a genuinely
-1 Hz device, so a third leg is needed (evidence the axis is quantized to that same unit). No
-threshold is proposed for it, because none has been measured.
+1 Hz device, so we need a third leg (evidence the axis is quantized to that same unit). No
+threshold is proposed for it, because we have measured none.
 
 ## 8 · Reproduction
 
@@ -191,7 +191,7 @@ PY
 
 ## Done when
 
-- [ ] ≥ 3 Sena nights scored on the §5 band before any stall verdict is stated.
+- [ ] ≥ 3 Sena nights scored on the §5 band before anyone states a stall verdict.
 - [ ] The fresh-H10-bond confound retired by re-scoring a Sena night ≥ 2 weeks after the bond.
 - [ ] §7's detector third leg measured, then `_device_axis_is_drawn` fixed (do **not** relax
       `DRAWN_CONCENTRATION`; that re-admits a false positive on H10 ecg).

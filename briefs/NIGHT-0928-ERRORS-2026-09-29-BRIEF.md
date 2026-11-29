@@ -8,11 +8,13 @@ Rule 0: `node tools/doc-search.mjs --read "night read errors brief: timeline tag
 
 ## What the night measured (the facts the errors were found against)
 
-Box at 63c1e92d. One session 21:06→04:24 EDT, 26,329 s, `gaps_in_night: []`, night-qc PASS on 11 streams at 0.90–0.93 session coverage (H10 doff 157 s early, Verity doff 259 s early, ring worn to 04:19:59). Host clock disciplined at stratum 2; H10 host offset certified −216 ms / −19.9 ppm. PAT chest→ankle: raw 500 ms (IQR 473–526, 23,622 pairs, coupled 100 %), corrected 332 ms (IQR 325–342, 168 ms buffering removed), vdCorr FEASIBLE. Three-cornered hat: NOT SOLVABLE — both finger legs refused (6 and 12 pairs). SOLID-NIGHT: UNKNOWN `not settled` at 07:00 EDT. Trio: unfolded (with 09-22..09-27) until the owner's "Pull it now" at 05:42.
+Box at 63c1e92d. One session 21:06→04:24 EDT, 26,329 s, `gaps_in_night: []`, night-qc PASS on 11 streams at 0.90–0.93 session coverage (H10 doff 157 s early, Verity doff 259 s early, ring worn to 04:19:59). Host clock disciplined at stratum 2; H10 host offset certified −216 ms / −19.9 ppm.
+
+PAT chest→ankle: raw 500 ms (IQR 473–526, 23,622 pairs, coupled 100 %), corrected 332 ms (IQR 325–342, 168 ms buffering removed), vdCorr FEASIBLE. Three-cornered hat: NOT SOLVABLE. Both finger legs refused (6 and 12 pairs). SOLID-NIGHT: UNKNOWN `not settled` at 07:00 EDT. Trio: unfolded (with 09-22..09-27) until the owner's "Pull it now" at 05:42.
 
 ## The errors
 
-Every row is a verified defect. "State" is the PR that fixes it or the decision it waits on; a row is never edited, so corrections are appended.
+Every row is a verified defect. "State" is the PR that fixes it or the decision it waits on; we never edit a row, so we append corrections.
 
 | # | error | evidence | remedy | lane | state |
 |---|---|---|---|---|---|
@@ -60,4 +62,4 @@ Every row is a verified defect. "State" is the PR that fixes it or the decision 
       in #3325; the install itself is the owner's hand after that merges.
 - [ ] Night 2026-09-29's morning read shows the timeline, the settle and the nights page agreeing with QC.
 
-**Fixed on main is not visible on the box until it is deployed.** Page-only changes (E10, the analysis pages) reach the box through `tepna-update.timer` at its next idle window without a restart; daemon and host-surface changes (E4–E9, E13) need the process restart, which is the owner's word. A row marked FIXED here names the PR, not the box.
+**Fixed on main is not visible on the box until the owner deploys it.** Page-only changes (E10, the analysis pages) reach the box through `tepna-update.timer` at its next idle window without a restart. Daemon and host-surface changes (E4–E9, E13) need the process restart, which is the owner's word. A row marked FIXED here names the PR, not the box.

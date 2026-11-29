@@ -9,7 +9,7 @@
 # The mutation program — one denominator, two fleets, and the property that predicts what a pass is worth
 
 Four briefs were running the same programme from four directions and had begun to contradict each
-other. This is the one brief; the four are folded into it and marked DONE.
+other. This is the one brief; we folded the four into it and marked them DONE.
 
 > **Why not `Superseded-by:`.** That field is whole-brief and **strictly 1:1** — `docs-ledger` check 5
 > resolves exactly one `.md` per header and asserts `sup[t] === n` in both directions, so a 4→1 fold

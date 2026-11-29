@@ -22,7 +22,7 @@ Every line below is one of three things, and the distinction is the whole point 
 ## 0 · How it was measured
 
 `probe_pmd_surface.py`, three windows on 2026-08-02 between 19:40 and 21:00 EDT, against the live
-capture box (`vigil`). The daemon was stopped for each window (`tepna-restart.sh stop`, deadman-timed)
+capture box (`vigil`). We stopped the daemon for each window (`tepna-restart.sh stop`, deadman-timed)
 because **a Polar grants exactly one BLE link** — every "device not found" and half the timeouts in this
 project's history are that constraint, not a fault.
 
@@ -46,12 +46,12 @@ recording device refuses all file transfer with `SYSTEM_BUSY`).
 **MEASURED across four windows, and the fourth corrects the first three.** In three windows the link
 accepted between **four and nine** control-point writes and then refused every subsequent one with GATT
 `UNLIKELY_ERROR (0x0E)` — an ATT-layer refusal, not a control-point ACK carrying an error status. Once
-one write is refused on a link, **all** subsequent writes on that link are refused. In the fourth
+one write fails on a link, the link refuses **all** subsequent writes on that link. In the fourth
 window the same code completed **all 36 commands on a single link with zero refusals**.
 
 So the honest statement is: **this is intermittent, not a rate limit and not a per-command property.**
 An earlier draft of this section asserted a hard ceiling of 4–9 writes; the clean run disproved it
-before it shipped. `01 06` (MAG settings) was refused in one window and answered normally in the next,
+before it shipped. The link refused `01 06` (MAG settings) in one window and the device answered normally in the next,
 and the daemon queries it successfully every session.
 
 Consequences for anyone writing a tool against this device:
@@ -64,13 +64,13 @@ Consequences for anyone writing a tool against this device:
   One full sweep took **6 links**; the next took **1**.
 * **Order the plan by scarcity.** The four one-shot queries are unique and cost one command each; the
   per-measurement queries cost 2×N and repeat similar answers. A run that completed 23 of 28 commands
-  missed **all four** singles because the plentiful kind was asked first.
+  missed **all four** singles because we asked the plentiful kind first.
 * **Reading the Device Information Service can drop the link.** In the first window, DIS reads before
   the control-point subscribe killed it outright. DIS is now read last, on its own link — and once it
   was, it succeeded.
 
 Cause not established. Pacing is *consistent with* the observations (the sweep is the first thing here
-to send tens of writes back-to-back; a 0.25 s gap was added, and the clean run came after it) but a
+to send tens of writes back-to-back; we added a 0.25 s gap, and the clean run came after it) but a
 single clean run is not proof that the gap caused it. Treat it as unexplained.
 
 ---
@@ -115,14 +115,14 @@ is wrong or the op does not exist on this firmware — do not build on it") was 
 
 **How, without executing anything.** Send the opcode ALONE, one byte, no payload. Every real op takes
 parameters, so an implemented one rejects the *call* while an absent one rejects the *opcode* — and the
-two produce different status codes. Note the mechanism is not quite what was predicted: parameterised
-ops answer `invalid_meas` rather than `invalid_length`, because a missing measurement byte reads as an
+two produce different status codes. Note the mechanism is not quite what we predicted: parameterised
+ops answer `invalid_meas` rather than `invalid_length`, because an absent measurement byte reads as an
 invalid measurement, not as a short packet. The discrimination holds regardless (`invalid_meas` ≠
 `invalid_op`), but the reasoning was half wrong and the measurement corrected it.
 
-**The residual risk was real and is stated rather than hidden**: an undocumented op needing NO
-parameters would have EXECUTED on a bare probe, and that cannot be prevented from outside the firmware.
-It is bounded, though — **firmware update and factory reset live on PS-FTP (`FEEE`), not on the PMD
+**The residual risk was real and we state it rather than hide it**: an undocumented op needing NO
+parameters would have EXECUTED on a bare probe, and nobody can prevent that from outside the firmware.
+It has a bound, though — **firmware update and factory reset live on PS-FTP (`FEEE`), not on the PMD
 control point**, so this sweep could not reach a firmware path by construction. Guards used: full state
 snapshot before/after, abort at the first unexplained change, and a stop of anything left running.
 Outcome: `state_before == state_after` byte-for-byte, `net_state_change: none`, nothing left running,
@@ -131,9 +131,9 @@ battery unchanged at 100 %.
 Anything outside this table was **NOT TRIED — deliberate**: sweeping undocumented opcodes against
 firmware nobody here understands is not a reference-gathering exercise, it is a way to brick an armband.
 `probe_pmd_surface.py` enforces this with an **allowlist** (`_check_allowed`) rather than a denylist —
-an unknown opcode is assumed to write. That polarity is the opposite of the compute-closure denylist in
-`CLAUDE.md`, and deliberately so: there an unknown asset must be assumed *dangerous* so the gate cannot
-go blind; here an unknown *opcode* must be assumed dangerous so the probe cannot poke firmware.
+the probe assumes an unknown opcode writes. That polarity is the opposite of the compute-closure denylist in
+`CLAUDE.md`, and deliberately so: there the gate must assume an unknown asset *dangerous* so it cannot
+go blind; here the probe must assume an unknown *opcode* dangerous so it cannot poke firmware.
 
 ### 1.1 · Reply envelope
 
@@ -146,7 +146,7 @@ f0 <op> <meas | 0xff> <status> [moreFlag] [payload...]
 `status` uses `polar_pmd.CTRL_STATUS` (`0x00` ok · `0x02` invalid_meas · `0x03` not_supported ·
 `0x0D` in_charger …). For the one-shot ops the third byte is `0xff` rather than a measurement type.
 **`0x06` does not fit this shape** (`f0 06 09 00 00 00` — third byte `0x09`); its layout is not
-established, so only the raw bytes are recorded.
+established, so we record only the raw bytes.
 
 ---
 
@@ -190,11 +190,11 @@ capped at 13/26/52 Hz (PPG 28/44/55) even in SDK mode** — the flash budget bin
 
 ### 2.2a · ENTERING SDK mode — measured 2026-08-02, and it is `02 09`
 
-**MEASURED, and the opcode was INFERRED before it was confirmed.** Nothing in this repo or in §1's table
+**MEASURED, and we INFERRED the opcode before we confirmed it.** Nothing in this repo or in §1's table
 documented how to *enter* SDK mode. The inference: `GET_SDK_MODE_STATUS` (`0x06`) replies
 `f0 06 09 00 00 00`, and since every other reply is `[f0, op, meas, status]`, that `0x09` sits in the
-**meas** slot — i.e. SDK mode is addressed as "type `0x09`" on the ordinary START/STOP ops. Polar Sensor
-Logger exposes these rates, so the *capability* was never in doubt; only the encoding was.
+**meas** slot — i.e. the ordinary START/STOP ops address SDK mode as "type `0x09`". Polar Sensor
+Logger exposes these rates, so the *capability* was never in doubt; only how to encode it was.
 
 ```
 0x06 status         f0 06 09 00 00 00        <- final byte 0 = SDK mode OFF
@@ -250,7 +250,7 @@ Two cautions still standing on §2.2's table:
 1. **Offered ≠ accepted.** The device advertising 176 Hz is not the device sustaining 176 Hz over BLE
    for eight hours. `POLAR-ONBOARD-BACKUP` §4a's memory limits and this project's own history of
    `ERROR_INVALID_PARAMETER` on plausible-looking TLVs both argue for measuring before believing.
-2. **SDK mode is a mode.** It is entered by a control-point write, and what it does to the HR service,
+2. **SDK mode is a mode.** A control-point write enters it, and what it does to the HR service,
    to battery life, and to an in-progress capture is **not established here**.
 
 ---
@@ -276,7 +276,7 @@ after    GET_LOCAL_TIME  2026-08-02T20:10:05  <- took the local civil time
          sample stamp    2026-08-03T00:10:19  <- STILL UTC, 14415 s adrift
 ```
 
-**Conclusion: `SET_LOCAL_TIME` is accepted, `GET_LOCAL_TIME` echoes it faithfully, and the PMD sample
+**Conclusion: the device accepts `SET_LOCAL_TIME`, `GET_LOCAL_TIME` echoes it faithfully, and the PMD sample
 clock does not follow.** The sample clock is UTC and this path cannot move it.
 
 Why this is a trap and not a curiosity:
@@ -289,16 +289,16 @@ Why this is a trap and not a curiosity:
   onboard recording decoded without applying the offset lands **4 h off and looks entirely plausible**
   in a sleep file — the wrong kind of wrong, the kind that survives review.
 * **This is why `capture.py` sets every device to UTC with `tz_offset = 0`** (`polar_psftp.set_local_time`).
-  One device cannot be moved off UTC, so the only way to put *siblings* on a common origin — the
+  We cannot move one device off UTC, so the only way to put *siblings* on a common origin — the
   precondition cross-device timing needs — is to put the settable ones (H10) on UTC too. That decision
   is now measured, not inherited.
 
 **NOT TRIED — deliberate:** `SET_SYSTEM_TIME` (query 1) with a local-civil value, and `tz_offset` values
-other than `-240`/`0`. Both were tried on 2026-07-18 and neither moved the sample clock; re-testing
+other than `-240`/`0`. We tried both on 2026-07-18 and neither moved the sample clock; re-testing
 them costs a BLE window to re-confirm a negative.
 
 Any probe that writes this clock **must restore the daemon's UTC convention in a `finally`** — the
-probe does, and the restore is verified in the output (`"restored"`). Left on local civil, every device
+probe does, and the output verifies the restore (`"restored"`). Left on local civil, every device
 stamp for the following night shifts by the UTC offset.
 
 ---
@@ -337,7 +337,7 @@ rather than a new sensor.
 The `ok`-versus-`invalid_meas` split is still a genuine and useful observation: `OFFLINE_HR` names a
 recordable **data type** (HR), so a settings query about it is meaningful and answers `ok` with an
 empty menu — PPI's shape. `SDK_MODE` and `OFFLINE_RECORDING` name pure **modes** with no data behind
-them, so the same query is rejected outright. That asymmetry is a reliable way to tell a flag from a
+them, so the device rejects the same query outright. That asymmetry is a reliable way to tell a flag from a
 stream on a device whose bitmask mixes both.
 
 **The consumer-side rule already exists and should not be re-derived:** `polar_pmd` names only the
@@ -360,7 +360,7 @@ streams. If they ever need names, they need a *separate* table.
   runtime start path unnecessary; that evaluation is still owed and it is not this document.
 * ~~**Entering SDK mode.**~~ **DONE 2026-08-02 — see §2.2a.** It is `02 09`, it works, and it
   **persists across a disconnect**. Its effect on battery over a full night is still unmeasured, and
-  that is now the open risk rather than the encoding.
+  that is now the open risk rather than how to encode the command.
 * **Every undocumented opcode.** See §1. (Note the distinction §4 turns on: an unrecognised *opcode* is
   never sent; an unrecognised *bitmask bit* is only ever asked about with a documented READ op.)
 * **Encryption.** Offline records can be AES-128 encrypted at start; default remains unencrypted

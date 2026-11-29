@@ -68,7 +68,7 @@ _Field-observation record for `VIGIL-BLE-ROBUSTNESS-2026-07-19-BRIEF.md` and
 
 # Vigil observed errors — one night and one morning, watched live
 
-**Out-of-suite (`capture-host/`, Python).** A running box was inspected continuously from **2026-07-19
+**Out-of-suite (`capture-host/`, Python).** We inspected a running box continuously from **2026-07-19
 21:35** to **2026-07-20 10:14** — a full 7.37 h night plus the idle morning after. This brief records
 **only what was measured on the running system**, separates it from inference, and states each item's
 current status. It proposes no code; it is the evidence other briefs execute against.
@@ -129,7 +129,7 @@ Reproduced live today. `SIGTERM` sent to PID 276382 at ~10:11:
 - The signal **was** delivered and consumed — `SigPnd: 0`.
 - **No `shutdown: stopping N task(s)` line was ever logged**, so the shutdown never progressed past entry.
 - The H10 reconnect loop kept ticking (10:13:20) and capture files were still growing at **10:14:23**.
-- `SIGINT` was equally ignored. **`SIGKILL` was required.**
+- The daemon equally ignored `SIGINT`. **`SIGKILL` was required.**
 
 A related, milder symptom is on record from the 05:50 shutdown runs: `vigil-shut.log` reaches
 `shutdown: stopping 13 task(s)` and then `ERROR shutdown: web server did not close in 15s (an open
@@ -186,7 +186,7 @@ poll interval it simply steps over drops of ~12 s. Under the pre-#282 code the *
 logged at all — only the reconnect — so both surfaces under-count. #282 improved the connect-timeout text
 but not the sampling.
 
-Consequence: the LINK sidecar cannot be used as the authoritative dropout record. Session-file boundaries
+Consequence: we cannot use the LINK sidecar as the authoritative dropout record. Session-file boundaries
 can; that is what the coverage table above is built from.
 
 ## E6 · Disk trajectory with no acting guardrail — **OPEN (config, not code)**

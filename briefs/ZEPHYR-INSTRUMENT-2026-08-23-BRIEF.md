@@ -14,7 +14,7 @@ and what it is FOR — recorded here so the work isn't re-derived.
   `vigil:~/zephyr-addr-history.txt`. Not yet confirmed across a reboot — check that file after the
   next natural reboot (same = no churn; different = firmware fixed-address build needed).
 - **A host-side public-address pin is NOT possible** — this firmware returns `0x0c Not Supported`;
-  Zephyr identifies by static-random, not public. The udev/script approach was tried and reverted.
+  Zephyr identifies by static-random, not public. We tried the udev/script approach and reverted it.
 - **⚠️ The Zephyr is NOT a capture upgrade over the Realtek.** Measured clean (capture stopped, single
   scan to avoid the back-to-back-scan `Busy` confound), the Realtek hears MORE and DEEPER: 651 ads,
   floor **−102 dBm** vs the Zephyr's −91, thanks to its external antenna. The Realtek's documented
@@ -130,7 +130,7 @@ hciconfig hciN down && hciconfig hciN up         # BlueZ caches BD_ADDR at init;
 
 - **The address write is REQUIRED, not cosmetic.** Fresh from `btattach` the controller reports
   `00:00:00:00:00:00`, and `capture._addressable()` REFUSES that — the daemon would exclude the adapter
-  entirely. `btmgmt public-addr` is rejected `0x0b` (it needs the controller powered down); `0xFC06`
+  entirely. The controller rejects `btmgmt public-addr` with `0x0b` (it needs the controller powered down); `0xFC06`
   is accepted with status `00`.
 - **Ask the CONTROLLER, not `hciconfig`, when checking.** After the write, `hcitool cmd 0x04 0x09`
   (Read BD_ADDR) returned the new address while `hciconfig` still showed zeros — BlueZ's cached view.
@@ -274,7 +274,7 @@ header's blocker line predates that helper.
 Realtek; it moved to rig-x870. **The substitution is Zephyr #1 (`F4:CE:36:2E:CD:98`, hci0) vs Zephyr #2
 (`F4:CE:36:6B:A4:4E`, hci3)** — and it is the better experiment, not a fallback: identical silicon,
 identical image, identical TX, so the only difference left is antenna and placement. That makes it a
-reproducibility measurement OF THE INSTRUMENT, and no cross-radio delta can be quoted before it.
+reproducibility measurement OF THE INSTRUMENT, and nobody can quote a cross-radio delta before it.
 
 ⚠️ **A production-layer comparison is NOT a radio attribution.** Splitting `*_PMDARRIVAL.csv` by the LINK
 sidecars' own `# adapter=` headers (cutover `2026-09-12T21:37:43`, the two Holyiot windows excluded)
@@ -285,7 +285,7 @@ radio is what the simultaneous same-beacon probe is FOR; this is the argument fo
 substitute for it.
 
 ⚠️ **Split by the LINK header, never by the PMD filename.** The filename stamp is the session START and
-sessions span a radio change — three sidecars begun 18:19/19:03/20:59 were still being appended at
+sessions span a radio change — three sidecars begun 18:19/19:03/20:59 were still receiving appends at
 04:47 next morning. A filename split reports zero Zephyr data and reads as "the Zephyr captured
 nothing", which is false.
 

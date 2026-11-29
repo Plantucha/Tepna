@@ -18,7 +18,7 @@ opening warning names the risk exactly:
 > *"'demote the poller' is not a proposal. It is a shipped decision. Writing this brief as though the
 > trigger were missing would be the stale-capability error the house keeps re-finding."*
 
-The relationship was ruled **EXTENDS** (2026-08-26). So the two rulings below **stand unchanged** and
+The owner ruled the relationship **EXTENDS** (2026-08-26). So the two rulings below **stand unchanged** and
 nothing here amends them: the end-of-recording wait is `run_status` **3 → 1**, and the close-triggered
 pull scope is **`which=latest`**.
 
@@ -40,7 +40,7 @@ pull scope is **`which=latest`**.
 | `capture.adapter_kw()` | adapter identity by **MAC → current `hciN`**, resolved at use time | §22 |
 | `pull_oxyii_session` | **the** downloader — presence never gains a second one | §14 |
 
-**Nothing in this table was modified.** §36: *"Do NOT rewrite working Tepna code for stylistic reasons."*
+**We modified nothing in this table.** §36: *"Do NOT rewrite working Tepna code for stylistic reasons."*
 
 ### 2b · EXISTING → ADAPTED (two lines, both additive)
 

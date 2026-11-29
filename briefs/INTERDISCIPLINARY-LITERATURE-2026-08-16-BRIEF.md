@@ -37,9 +37,9 @@ physiology". Measured over `audits/CITATION-VERIFICATION-2026-08-05.json`:
 | **outside biomedicine** | **1** |
 
 **This is a reading queue, not a set of adopted methods.** Nothing below has been read end to end by
-the author of this brief; every entry was surfaced by search and checked for existence, author and
+the author of this brief; search surfaced every entry and we checked it for existence, author and
 venue. Per `LITERATURE-USE-POLICY` §2, a paper-sourced number is `validated`-tier **only** with a
-real, checkable citation — so each entry is ledgered at the point it enters a document, not here.
+real, checkable citation — so we ledger each entry at the point it enters a document, not here.
 
 ⚠️ **ADJACENCY IS NOT EQUIVALENCE — the failure mode this brief must be read against.**
 This is a reading queue, and it will be consumed through semantic search (`tools/doc-search.mjs`,
@@ -81,7 +81,7 @@ equivalence legs, or the H10↔Verity comparisons make one.
 
 ## 2 · Time and frequency metrology
 
-**Tepna problem.** `hostAxis`, Allan deviation and the drift work were arrived at independently. The
+**Tepna problem.** We arrived at `hostAxis`, Allan deviation and the drift work independently. The
 vocabulary is mature and mostly already cited **in prose but not in the ledger**.
 
 | work | detail | status |
@@ -290,7 +290,7 @@ are **isolable**, not merely detectable.
 
 ## 7 · Jitter decomposition — RJ / DJ
 
-**Tepna problem.** The box's `spreadMs` spans 101–5124 ms and is published as one number.
+**Tepna problem.** The box's `spreadMs` spans 101–5124 ms and we publish it as one number.
 
 | work | detail | status |
 |---|---|---|
@@ -1414,7 +1414,7 @@ may be quoted as `validated`-tier until it has been, with the citation checked a
 
 ## Done when
 
-- [x] **DONE 2026-08-17** — §2's time-frequency citations ledgered. Three added (Gray & Allan 1974, Riley & Greenhall 2004, Zhou Chunlei 2011); two were already present; two have **no DOI** and cannot be ledger-keyed. See the ✅ block in §2.
+- [x] **DONE 2026-08-17** — §2's time-frequency citations ledgered. Three added (Gray & Allan 1974, Riley & Greenhall 2004, Zhou Chunlei 2011). Two were already present. Two have **no DOI** and cannot be ledger-keyed. See the ✅ block in §2.
 - [x] ~~Riley & Greenhall 2004 evaluated against the `1.96·SE` refusal band~~ — **NOT tracked here.** The same question is `HOSTAXIS-STABILITY-FOLLOWUPS` §3 and is being answered there. Tracking it in two briefs is the shape that produced the GENERATOR-FOLLOWUPS-III collision, and `stale-file` cannot see it because the two live in different files.
-- [x] **DONE 2026-08-17 — §13b.4 adopted for the arrival lane and rejected for the node lane, both on measurement** (see the ✅ block there). Sesia & Tavella 2008 in; unbiased-AVAR in the JS spine out, because its input is uniform to ≤0.7 %.
+- [x] **DONE 2026-08-17 — §13b.4 adopted for the arrival lane and rejected for the node lane, both on measurement** (see the ✅ block there). Sesia & Tavella 2008 in. Unbiased-AVAR in the JS spine out, because its input is uniform to ≤0.7 %.
 - [x] **DONE 2026-08-17** — the one `AUTHORS AND YEAR UNVERIFIED` row (IEEE Xplore 6037776) resolves to `10.1109/icemi.2011.6037776`, Zhou Chunlei et al. 2011, ICEMI — ledgered with a `crossref-variant` alias.
