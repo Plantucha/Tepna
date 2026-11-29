@@ -2648,8 +2648,17 @@
     const pulse = bandpass(slice, fs, 0.7, 3.0);
     const noise = bandpass(slice, fs, 4.0, 8.0);
     const ps = std(pulse),
-      ns = std(noise) || 1e-6;
-    return { snr: ps / ns, amp: ps };
+      ns = std(noise);
+    /* §∅ — A FLAT NOISE BAND HAS NO SNR. `std(noise) || 1e-6` floored the denominator of an undefined
+       ratio. A dark, disconnected or unpopulated LED is a real corpus case and carries 0 in BOTH
+       bands, so the floor published `snr: 0` — a MEASURED absence of pulse — on the very number
+       `channelSNR` → `pickChannel` RANKS channels by. (The other arm, a nonzero `ps` over a zero
+       `ns`, is not reachable through this filter: the 4–8 Hz bandpass of a pure 1 Hz sine leaks a
+       real stopband residue, measured ratio 208, so `ns` is never exactly 0 while `ps` is not.)
+       An undefined ratio answers null, which every consumer above already reads: the window loop
+       skips a non-finite snr, the one-window arm maps it to null, and `pickChannel` tests finiteness
+       before the pick. `amp` stays measured — a flat channel really does have that amplitude. */
+    return { snr: ns > 0 ? ps / ns : null, amp: ps };
   }
   function channelSNR(sig, fs) {
     const win = Math.round(fs * CH_SCORE_WIN_SEC);

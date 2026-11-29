@@ -61,15 +61,29 @@
   function _p2(n) {
     return (n < 10 ? '0' : '') + n;
   }
+  /* ∅ AN ABSENT ANCHOR IS NOT 1970. A night's anchor is nullable BY DESIGN — `buildLongitudinal`
+     writes `t0Ms: s.length ? s[0].t0Ms : null` with "an anchor is never fabricated" beside it, and
+     `new Date(null)` is a VALID date: epoch 0, which these formatters published as `1970-01-01` and
+     `00:00` on a user-facing header. Two call sites already guarded (cpapdex-render.js:1392,
+     cpapdex-app.js:254) and six did not, so one node showed one absence two ways. The guard belongs
+     in the formatter, where every consumer inherits it. `\u2014` is the em dash the guarded call
+     sites already print, so the surfaces agree. `ms == null` first: `isFinite(null)` is TRUE. */
+  var NO_TIME = '\u2014';
+  function _noT(ms) {
+    return ms == null || typeof ms !== 'number' || !isFinite(ms);
+  }
   function fmtClock(ms) {
+    if (_noT(ms)) return NO_TIME;
     var d = new Date(ms);
     return _p2(d.getUTCHours()) + ':' + _p2(d.getUTCMinutes());
   }
   function fmtDate(ms) {
+    if (_noT(ms)) return NO_TIME;
     var d = new Date(ms);
     return d.getUTCFullYear() + '-' + _p2(d.getUTCMonth() + 1) + '-' + _p2(d.getUTCDate());
   }
   function fmtDateTime(ms) {
+    if (_noT(ms)) return NO_TIME;
     return fmtDate(ms) + ' ' + fmtClock(ms);
   }
 
@@ -98,7 +112,14 @@
     var s = String(raw == null ? '' : raw).trim();
     // ISO / "YYYY-MM-DD[ T]HH:MM[:SS[.mmm]]" — capture fractional seconds (Clock Contract §2 step 3).
     // No zone ⇒ components verbatim → Date.UTC (floating), offsetMin null.
-    var iso = /(?:^|\D)(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?/.exec(s);
+    /* BOUND THIS ARM TOO (Clock Contract §2 step 4 — the same rule the compact arm below states for
+       its 14-digit run). Unbounded, the optional tail stopped wherever it had a legal match and left
+       the rest of a longer run on the floor: `2026-06-12T22:301` read 22:30 and dropped the `1`, and
+       `…T22:30:451` read 22:30 and dropped `:451`. §2.7 cannot see either — every component of the
+       window it took is legal. `(?![\d:.])` forbids a continuation of the time field in EVERY
+       backtracked shape, and `\d*` absorbs sub-millisecond digits so a 6-digit fraction still parses
+       to its first three. A malformed stamp now returns null: ABSENT, never a plausible wrong clock. */
+    var iso = /(?:^|\D)(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3})\d*)?)?(?![\d:.])/.exec(s);
     if (iso) {
       var _ti = _ckMk(+iso[1], +iso[2] - 1, +iso[3], +iso[4], +iso[5], +(iso[6] || 0), iso[7] ? +(iso[7] + '00').slice(0, 3) : 0);
       if (_ti != null) return { tMs: _ti, offsetMin: null };
@@ -318,7 +339,13 @@
    but on floating tMs and tolerant of missing leak.
    ════════════════════════════════════════════════════════════════════════ */
   function prepare(raw) {
-    var n = raw.pressure ? raw.pressure.length : 0;
+    /* ∅ THE `!raw` ARMS BELOW WERE UNREACHABLE FOR A NULLISH ARGUMENT. `raw.pressure` on the next
+       line threw a TypeError for `null`/`undefined`, so only a falsy NON-object (the pinned
+       `prepare(0)`) ever reached the legacy shape this function documents. A nullish argument now
+       takes the SAME arm as every other absent one — one function, one answer for one absence.
+       The sibling `buildSessionFromEdf(null)` refuses with null; this one keeps its pinned shape,
+       because callers read `.pressureMaskOn` off it. Every `raw.*` read below is guarded. */
+    var n = raw && raw.pressure ? raw.pressure.length : 0;
     var maskOn = new Uint8Array(n);
     for (var i = 0; i < n; i++) maskOn[i] = raw.pressure[i] > 0 ? 1 : 0;
     /* ∅ AN ABSENT LEAK LANE IS NOT A SEALED MASK. This line read `raw.leak || new Float32Array(n)`,
@@ -329,21 +356,21 @@
        sibling `buildSessionFromEdf` keeps `leak` null and answers `leakReason: 'no-leak-lane'`, so
        one node published two readings of one absence. The lane's PRESENCE now travels out of band
        in `leak`, exactly as the sibling carries it. */
-    var leak = raw.leak || null;
+    var leak = (raw && raw.leak) || null;
     /* ∅ A SAMPLE COUNT IS NOT A DURATION WITHOUT A RATE. `raw.fs || 1` treated every raw sample as one
        second, so a 0.5 Hz hour of 1800 samples published `usageHours: 0.5` (half the therapy time) and
        `fs: 1` — an in-band cadence that no consumer can question. A present `raw` with no rate now
        publishes null and names it; a caller that passes nothing at all keeps the pinned legacy shape. */
     var hasRate = !!(raw && raw.fs > 0 && isFinite(raw.fs));
     return {
-      t0Ms: raw.t0Ms,
+      t0Ms: raw ? raw.t0Ms : null,
       fs: hasRate ? raw.fs : raw ? null : 1,
-      mode: raw.mode || null,
-      pressure: raw.pressure || new Float32Array(0),
+      mode: (raw && raw.mode) || null,
+      pressure: (raw && raw.pressure) || new Float32Array(0),
       leak: leak,
-      events: raw.events || [],
+      events: (raw && raw.events) || [],
       maskOn: maskOn,
-      pressureMaskOn: _filterBy(raw.pressure || [], maskOn),
+      pressureMaskOn: _filterBy((raw && raw.pressure) || [], maskOn),
       leakMaskOn: leak ? _filterBy(leak, maskOn) : [],
       usageHours: !raw
         ? 0
