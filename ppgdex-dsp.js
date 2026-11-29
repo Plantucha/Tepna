@@ -8829,6 +8829,11 @@
   function ppgBuildNodeExport(r, opts) {
     opts = opts || {};
     const _siteFields = ppgSiteFields(r);
+    /* Row `2026-11-29-the-ppgdex-node-export-names-no-device-while-its-sibling-does`: the summary
+       builder named the instrument through this helper and THIS builder named nothing, so a
+       node-export consumer could learn the device only from the `fname` the scrub drops. One call per
+       export, as the summary builder does it — two calls can be handed two records. */
+    const _devIdent = deviceIdentity(r);
     // EXPORT-IDENTITY §2.1: computed ONCE here and shared by recording.contentId and the measurement
     // blocks' evidence.inputHash — one content address, two readers, no drift between them.
     var _contentId =
@@ -8897,6 +8902,13 @@
         durSec: r.durSec != null && isFinite(r.durSec) ? r.durSec : null,
         sessions: 1,
         events: events.length,
+        /* The instrument, on the SAME evidence the site rides on: the optical layout the DSP read,
+           the ring's own raw file, or a file name that names the strap. `deviceIdentity` answers null
+           with a reason where no branch holds evidence, so an unnamed device exports as UNKNOWN and
+           never as a default name (§∅). `deviceKey` stays OUT: the privacy policy scrubs an
+           identifier from an export (`dex-export.js`), and this key is published output. */
+        device: _devIdent.device,
+        deviceReason: _devIdent.deviceReason,
         // Optical site (OXYDEX-PULSE-RESOURCING §Phase 2): 'finger' = O2Ring single-channel pleth,
         // 'wrist' = Polar Verity. The Integrator needs it to identify the O2Ring's OWN waveform leg
         // for the finger-waveform-vs-ring-1 Hz-pulse cross-check (a self-check, not cross-device).
