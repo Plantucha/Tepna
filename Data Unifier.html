@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="b816ea222a33" data-compute-hash="6eed411803d7"><head>
+<html lang="en" data-manifest-hash="99b21a22afa7" data-compute-hash="e38acb54ae63"><head>
 <!--
   Data Unifier.html — Tepna
   Copyright 2026 Michal Planicka
@@ -14,7 +14,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/S4eLW4FyRWH7dQBDoa6y646EEp7/AJSPyIF6O3GErc=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-0WN8aMNw4Uu/f8BXwnRN92RUI4ash6BaafpvSBHvcHM=' 'sha256-20EWON0jnsqAIvviptGcukYFzeWOiW2TCA33P/BJu+M=' 'sha256-2c3velFfSLNAC5jrCyn6cBTvi048ZOdXnJBmosvpvTE=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-6vRsd8wVQoTSJKZCJmwjUOk0mO0dhv4yfkPzZA204MI=' 'sha256-752dHc+hG5ypCbgraOWnmt6w88TZfwFC6jzboNKSiGM=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-9+LNNlzo7OJcV0tqBo/+YuvpMfmr45Rt4B7toctwSoM=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-BeLgwXdzTzDZ7Abr/9byeImqX2DyHQCWjy5S/cMjAM8=' 'sha256-FUVU7Y1r3+KOeE96M26NSxydq1r+PINO6+V5WF1ciiM=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-GxKS1kDdGS9ahv8SnzOBcd7Jp7r6MuvRZajqVM3eZIc=' 'sha256-H373BLHqRocRfJAZWclBy9roGHhjBKJLt2GZ5MQNHeI=' 'sha256-HFbeC2ccorXKIkmAm7K1+BnVi05+S27G6xG0wYr7Uso=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-N4xLTFc4vQzMPyobyDgkYNkfOB1MhLcEAdJ9KgAq26E=' 'sha256-OCDE+2UpizVbCl6E40FIhHFvOLm/XZ1DlPidjEwR6Bk=' 'sha256-Rvr0MbtRxWaeEoFxtupMNSDrKLW+P5I8Lccx3cYaV1c=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-VwGqHWLSbaEDNL4p+AGh+MW4SneiHEn07RjprPzHgDU=' 'sha256-XhoVrB9BEhIhXlJd1jwCh7RHO4FOkVbzNeegg72RUoo=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-cumr3An7W+Q6iJlTfa/0x/W0WcDr47x/lyahofIzqPo=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-gzMSVeRjxsEaaMxOAOo+vnjU+FI6yIfYHbeieQtZ14c=' 'sha256-ixrKU5kIc29203vBU3fLYNmpTjhsiDZHeati2rA5Ua4=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-k/EUmlIzU9uUzuMRNMNrl6kXKD4B4+k5gank46TyTCQ=' 'sha256-k7MSyEAWr+CLeTx0SjFDYWD37PTZFRdy/At6445lTHE=' 'sha256-orvBZlJUlXU6Xdf1LiHeobOeqZWhzFkmKqQ5+UypHKU=' 'sha256-q+9Pi8P82VAsmuUsUZSYpk/lZhxNb3pOE67DCzZzKTA=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-rh39BJ14wfsgZE/7ndWXdVJC/SQXNVtirsmRjW5dXpA=' 'sha256-sQmrdbt+afleU7hGJUW0uCjEVXnb/lT8RQFsO3WfSv8=' 'sha256-voG5FOxK9EscA+uaXp7M2jU1JtX/IItWxJB4xuUEhEg='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/S4eLW4FyRWH7dQBDoa6y646EEp7/AJSPyIF6O3GErc=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-0WN8aMNw4Uu/f8BXwnRN92RUI4ash6BaafpvSBHvcHM=' 'sha256-20EWON0jnsqAIvviptGcukYFzeWOiW2TCA33P/BJu+M=' 'sha256-2c3velFfSLNAC5jrCyn6cBTvi048ZOdXnJBmosvpvTE=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-6vRsd8wVQoTSJKZCJmwjUOk0mO0dhv4yfkPzZA204MI=' 'sha256-752dHc+hG5ypCbgraOWnmt6w88TZfwFC6jzboNKSiGM=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-9+LNNlzo7OJcV0tqBo/+YuvpMfmr45Rt4B7toctwSoM=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-BeLgwXdzTzDZ7Abr/9byeImqX2DyHQCWjy5S/cMjAM8=' 'sha256-FUVU7Y1r3+KOeE96M26NSxydq1r+PINO6+V5WF1ciiM=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-GxKS1kDdGS9ahv8SnzOBcd7Jp7r6MuvRZajqVM3eZIc=' 'sha256-H373BLHqRocRfJAZWclBy9roGHhjBKJLt2GZ5MQNHeI=' 'sha256-HFbeC2ccorXKIkmAm7K1+BnVi05+S27G6xG0wYr7Uso=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-N4xLTFc4vQzMPyobyDgkYNkfOB1MhLcEAdJ9KgAq26E=' 'sha256-Rvr0MbtRxWaeEoFxtupMNSDrKLW+P5I8Lccx3cYaV1c=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-VwGqHWLSbaEDNL4p+AGh+MW4SneiHEn07RjprPzHgDU=' 'sha256-XhoVrB9BEhIhXlJd1jwCh7RHO4FOkVbzNeegg72RUoo=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-cumr3An7W+Q6iJlTfa/0x/W0WcDr47x/lyahofIzqPo=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-gzMSVeRjxsEaaMxOAOo+vnjU+FI6yIfYHbeieQtZ14c=' 'sha256-ixrKU5kIc29203vBU3fLYNmpTjhsiDZHeati2rA5Ua4=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-k/EUmlIzU9uUzuMRNMNrl6kXKD4B4+k5gank46TyTCQ=' 'sha256-k7MSyEAWr+CLeTx0SjFDYWD37PTZFRdy/At6445lTHE=' 'sha256-orvBZlJUlXU6Xdf1LiHeobOeqZWhzFkmKqQ5+UypHKU=' 'sha256-q+9Pi8P82VAsmuUsUZSYpk/lZhxNb3pOE67DCzZzKTA=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-rh39BJ14wfsgZE/7ndWXdVJC/SQXNVtirsmRjW5dXpA=' 'sha256-sQmrdbt+afleU7hGJUW0uCjEVXnb/lT8RQFsO3WfSv8=' 'sha256-voG5FOxK9EscA+uaXp7M2jU1JtX/IItWxJB4xuUEhEg='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Data Unifier — Tepna universal ingest front-door</title>
 <style data-inline-src="inline:style:0">
@@ -5874,13 +5874,37 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
     };
   }
 
-  /** The scan as it ships on a node export: counts and the bar that judged them. */
+  /** The scan as it ships on a node export: counts and the bar that judged them.
+   *
+   * `stamps` and `skipped` are the DENOMINATOR of the stamp column, and they ride BOTH shapes.
+   * Without them `n` is the same number for a clean 38-row column and a 40-row column two of whose
+   * rows never parsed, and when those two rows sit at either EDGE every one of the other thirteen
+   * keys agrees as well, so the two export byte-identically — the fabricated-completeness shape
+   * ∅ forbids, and the same defect `rowsDropped` carries in `export-schema.js`. An INTERIOR
+   * unparseable row does leak into `dropouts`, which is a different fact: a dropout is a sample the
+   * device never sent, a skipped stamp is one the column never carried in parseable form.
+   * The REFUSED shape needs the pair more than the verdict shape does, because `seamScan` refuses
+   * below `CK_SEAM_MIN_STAMPS` and still counts what it threw away (`:181`), so a column almost
+   * none of which parsed can state that rather than only `scanned: false`. An absent scan reports
+   * `null` and never `0`, because `0` skipped is a measurement that something made. */
   function seamSummary(scan) {
-    if (!scan || scan.ok !== true) return { scanned: false, reason: scan && scan.reason ? scan.reason : 'no-seam-scan', seams: null, dropouts: null, barMs: null, forwardDecidable: null };
+    if (!scan || scan.ok !== true)
+      return {
+        scanned: false,
+        reason: scan && scan.reason ? scan.reason : 'no-seam-scan',
+        seams: null,
+        dropouts: null,
+        barMs: null,
+        stamps: scan && typeof scan.stamps === 'number' ? scan.stamps : null,
+        skipped: scan && typeof scan.skipped === 'number' ? scan.skipped : null,
+        forwardDecidable: null
+      };
     return {
       scanned: true,
       reason: null,
       n: scan.n,
+      stamps: scan.stamps,
+      skipped: scan.skipped,
       seams: scan.seams.length,
       dropouts: scan.dropouts.length,
       reorders: scan.reorders.length,
