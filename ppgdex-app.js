@@ -359,6 +359,7 @@ import { PPGUI } from './ppgdex-render.js';
     updateScopeReadout(SCOPE.view, r.fs, r.n, SCOPE._secAt.bind(SCOPE));
 
     if (window.PPGProfile) window.PPGProfile.render(r);
+    renderDeviceLine(r);
     renderContext(r);
     renderKPI(r);
     renderQuality(r);
@@ -374,8 +375,13 @@ import { PPGUI } from './ppgdex-render.js';
     document.body.classList.add('has-data');
     $('exportBar').classList.add('show');
     $('sidebarDataCard').style.display = 'block';
+    /* #9465 defect 2 — this printed `Wrist PPG` for every non-Muse recording, so an O2Ring FINGER
+       file read as a wrist here and a DECLARED ankle read as a wrist too. It now follows the same
+       fields as the device line, through the same helper. */
+    const _sbId = DSP.deviceIdentity(r);
     $('sidebarDataInfo').innerHTML =
-      (r.opticalDevice === 'Muse' ? 'Forehead PPG · ' : 'Wrist PPG · ') +
+      _pgesc(_sbId.siteLabel ? _sbId.siteLabel + ' PPG' : 'PPG · site unknown') +
+      ' · ' +
       r.fs +
       ' Hz<br>' +
       r.nPulses.toLocaleString() +
@@ -538,6 +544,36 @@ import { PPGUI } from './ppgdex-render.js';
       : ' <span class="dim">— until you say, pulse-wave morphology (notch, AI, pulse width) is graded <b>experimental</b>: a wrist tier rests on wrist literature, and nothing here confirms a wrist.</span>';
     return `<div class="ctx-note" id="siteDeclRow">Optical site:
       <select id="siteDecl" style="margin:0 6px"><option value=""${cur ? '' : ' selected'}>not declared</option>${opts}</select>${warn}</div>`;
+  }
+
+  /* ── THE DEVICE LINE (#9465 remedy 1, drawn under the card ruling of #9467) ───────────────────
+     The device name used to live ONLY in the session switcher, and `renderSwitcher` hides itself
+     for a single session — so a one-file drop named no device anywhere on the page. This line is
+     above the hero and it draws for EVERY session, one or many.
+
+     Every word comes from `DSP.deviceIdentity`, which is the one place this page asks who recorded
+     a session. Nothing is re-derived here: a surface that re-derived the name is how the four
+     surfaces of #9465 came to disagree in the first place.
+
+     The ruling of #9467 decides what is drawn. The device and the site are facts this node attempts
+     on a present input, so each draws whatever its state: the name, or `device unknown` with the
+     reason the node could not name it. The file source is NOT APPLICABLE on the demo and the frame
+     route, which carry no file at all, so nothing is drawn for it there. */
+  function renderDeviceLine(r) {
+    const el = $('deviceLine');
+    if (!el) return;
+    const id = DSP.deviceIdentity(r);
+    const part = (cls, text, why) => `<span class="dev-part ${cls}">${_pgesc(text)}${why ? `<span class="dim"> — ${_pgesc(why)}</span>` : ''}</span>`;
+    let html = part('dev-name', id.device || 'device unknown', id.deviceReason);
+    html += part('dev-site', id.siteLabel || 'site unknown', id.siteReason);
+    // not-applicable ⇒ no part at all, and no empty separator either.
+    if (id.fileSourceState !== 'not-applicable') html += part('dev-file', id.fileSource, null);
+    el.innerHTML = html;
+    el.style.display = 'block';
+    /* The TAB title follows the same fields, so the window a reader keeps open agrees with the page
+       (#9465 defect 3). The static `<title>` names no site, because the shell is served before any
+       file reaches it and a site claim there is a claim about a recording nobody has dropped yet. */
+    document.title = (id.device || 'device unknown') + (id.site ? ' · ' + id.site.replace(/-/g, ' ') : '') + ' — PpgDex';
   }
 
   function renderContext(r) {
@@ -1142,8 +1178,11 @@ import { PPGUI } from './ppgdex-render.js';
   }
   /* Three sensors of one night start within minutes of each other, so a start time does not tell them apart. */
   function sensorTag(s) {
-    const name = s.opticalDevice || (s.site === 'finger' ? 'O2Ring' : /VeritySense/i.test(s.fname || '') ? 'Verity' : '');
-    return name ? ' · ' + name : '';
+    /* #9465 — the switcher's own four-branch copy of the device rule. It now reads the one helper,
+       so a name the device line shows and a name the switcher shows cannot diverge. An unnamed
+       device prints nothing here: the row is a chooser, and the device line carries the reason. */
+    const id = DSP.deviceIdentity(s);
+    return id.deviceKey === 'unknown' ? '' : ' · ' + id.deviceKey;
   }
   function renderSwitcher() {
     const list = sessionsSorted();
