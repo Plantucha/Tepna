@@ -267,16 +267,22 @@ def test_the_SHUTDOWN_FLUSH_honours_the_CAP_and_counts_what_it_dropped():
 
 def test_a_FAILING_SINK_on_the_SHUTDOWN_FLUSH_is_counted_and_RAISES_NOTHING():
     """The flush runs while the daemon is going down. An instrument that raises there turns a clean
-    stop into a traceback, so it counts the failure the same way the watch does."""
-    now, hb, sleep, stop = _driver([(100.6, 100.0)])
+    stop into a traceback, so it counts the failure the same way the watch does.
+
+    ⚠️ THE COUNT MUST ADD, and a flush-only run cannot see the difference: starting from zero, a
+    counter that is ASSIGNED 1 and one that is INCREMENTED to 1 read the same. So this drives ONE
+    episode that fails inside the loop and a SECOND still open at shutdown — an assignment would
+    erase the loop's error and the shutdown line would under-report the night. (`mutate-diff`
+    survivor on #6199: `self.errors += 1` to `self.errors = 1` in `_flush_open`.)"""
+    now, hb, sleep, stop = _driver([(100.6, 100.0), (100.7, 100.65), (110.6, 110.0), (110.7, 110.0)])
     s = _s()
 
     def sink(_row):
         raise OSError("read-only filesystem")
 
     s.run(hb, sink, stop, interval_s=0, now=now, sleep=sleep)
-    assert s.errors == 1
-    assert s.rows_written == 1, "the row was produced; the SINK is what failed"
+    assert s.errors == 2, "the loop counted one and the flush ADDED the second"
+    assert s.rows_written == 2, "both rows were produced; the SINK is what failed"
 
 
 def test_run_with_stop_ALREADY_SET_samples_nothing():
