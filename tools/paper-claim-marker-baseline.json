@@ -1,14 +1,27 @@
 {
  "note": "The papers that state a number no CLAIM marker and no TABLE-PROVENANCE stamp binds. GRANDFATHERED, never approved: each one needs a reader to bind one number to one committed artifact. The set may only SHRINK.",
+ "declaredNote": "A reader's dated declaration that the page publishes no result a CLAIM marker could bind, with the page's own words as the evidence. Each entry states a reason from DECLARED_REASONS, the evidence, who declared it and when. A declaration is falsifiable: a page that binds a number reds it, a malformed entry excludes nothing, and a key that names no paper reds.",
  "generated": "2026-11-29",
+ "declared": {
+  "papers/synthetic-data-frontier.html": {
+   "reason": "no-empirical-claim",
+   "why": "the page states \"This is a perspective, not a study; it makes no empirical claims\", and its footer repeats \"no empirical claims, no generated figures or statistics\"; every digit token in its 7676-character body is a section number, the version string v1, the product name O2Ring, the label 5-level, the licence identifier Apache-2.0 or the undecoded subscript entity in SpO2",
+   "declaredBy": "Heron, board #9969, by calling bodyText then publishesNumber over the page",
+   "declared": "2026-11-29"
+  },
+  "papers/timestamp-pathology-analysis.html": {
+   "reason": "not-a-paper",
+   "why": "the regeneration tool's own page: its title reads \"Timestamp-pathology benchmark · regeneration tool\" and its body says \"Every number in [the paper] is produced here\", so it publishes no result of its own; the one digit token in its 354-character body is the phrase \"100% local\"",
+   "declaredBy": "Heron, board #9969, by calling bodyText then publishesNumber over the page",
+   "declared": "2026-11-29"
+  }
+ },
  "unmarked": {
   "papers/cpap-flow-reference.html": "residue 2026-11-08-twenty-papers-carry-no-claim-marker-and-the-resolver-skips-papers · board #4527 CitB-1",
   "papers/dead-ends.html": "residue 2026-11-08-twenty-papers-carry-no-claim-marker-and-the-resolver-skips-papers · board #4527 CitB-1",
   "papers/effort-typing-null.html": "residue 2026-11-08-twenty-papers-carry-no-claim-marker-and-the-resolver-skips-papers · board #4527 CitB-1",
   "papers/ppg-ecg-hrv-validation.html": "residue 2026-11-08-twenty-papers-carry-no-claim-marker-and-the-resolver-skips-papers · board #4527 CitB-1",
   "papers/ppg-quality-gate-pooling.html": "residue 2026-11-08-twenty-papers-carry-no-claim-marker-and-the-resolver-skips-papers · board #4527 CitB-1",
-  "papers/synthetic-data-frontier.html": "residue 2026-11-08-twenty-papers-carry-no-claim-marker-and-the-resolver-skips-papers · board #4527 CitB-1",
-  "papers/timestamp-pathology-analysis.html": "residue 2026-11-08-twenty-papers-carry-no-claim-marker-and-the-resolver-skips-papers · board #4527 CitB-1",
   "papers/wearable-clock-drift.html": "residue 2026-11-08-twenty-papers-carry-no-claim-marker-and-the-resolver-skips-papers · board #4527 CitB-1"
  }
 }
