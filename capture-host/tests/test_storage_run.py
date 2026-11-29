@@ -171,7 +171,10 @@ def test_a_genuinely_mounted_path_is_ready_with_no_reason(tmp_path, monkeypatch)
     monkeypatch.setattr(st, "MOUNT_ROOTS", (str(tmp_path / "srv"),))
     monkeypatch.setattr(st.os.path, "ismount", lambda p: True)
     res = st.dest_status({"protocol": "nfs", "kind": "mount", "mountpoint": str(mp)})
-    assert res == {"ready": True, "path": str(mp), "reason": None}
+    # `checked` names the criterion this call applied, for the caller that reports the answer to a
+    # person (2026-11-29). A whole-dict assertion is the right shape here and stays one: it is what
+    # catches a key quietly appearing with a value nothing measured.
+    assert res == {"ready": True, "path": str(mp), "checked": st.CHECK_ISMOUNT, "reason": None}
 
 
 def test_an_absent_mountpoint_says_create_it_rather_than_start_the_unit(tmp_path, monkeypatch):

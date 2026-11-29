@@ -1749,7 +1749,7 @@ def make_app(
                 if (tgt.get("kind") or "") == "mount" and tgt.get("protocol") != "local":
                     out["mount_unit"] = storage_targets.mount_unit(tgt)
             except storage_targets.StorageError as e:
-                out["ready"] = {"ready": False, "path": None, "reason": str(e)}
+                out["ready"] = {"ready": False, "path": None, "checked": None, "reason": str(e)}
         return out
 
     async def seal_card_get(_req):
