@@ -126706,6 +126706,142 @@
       } else T.skip('oxydex-dsp.js source unavailable');
     });
 
+    /* ════ ∅ FIVE CONFIRMED TOP30 ROWS — AN IN-BAND DEFAULT STANDING IN FOR AN ABSENCE ════
+       Each leg below is one row of the DSP TOP30 review (Magpie's triage, 2026-11-29), and each
+       asserts the SAME shape: the path used to publish a legal in-band number — 0, 0 s, 0 σ or a
+       whole-tail NaN — for an input that carried no measurement. The pins are written against the
+       fixed behaviour, so each one reds if the in-band default comes back. */
+    group('∅ five TOP30 rows — an unmeasured value publishes null, never an in-band 0', 'oxydex-dsp · ecgdex-cross · ecgdex-dsp · integrator-dsp · ppgdex-dsp · absence · §∅', function (T) {
+      // ── ROW 4 · oxydex-dsp.js `parseRingClockLog` — a whitespace offset column is not 0 s ─────
+      var OD = env.OxyDex || env.OxyDSP || env.OXYDSP;
+      var OB = OD && OD._bare ? OD._bare : OD;
+      if (OB && typeof OB.parseRingClockLog === 'function') {
+        var HDR = 'phone_timestamp;event;offset_s\n';
+        var rows = OB.parseRingClockLog(HDR + '2026-11-20T22:00:00;read; \n2026-11-20T23:00:00;read;\n2026-11-21T00:00:00;read;0\n2026-11-21T01:00:00;read;-1.25\n');
+        T.ok('∅ · row 4 · four sidecar rows parse', Array.isArray(rows) && rows.length === 4, rows ? 'n=' + rows.length : String(rows));
+        if (rows && rows.length === 4) {
+          T.eq('∅ · row 4 · a WHITESPACE-ONLY offset column is absent, never a measured 0 s', rows[0].offsetS, null);
+          T.eq('∅ · row 4 · …and an EMPTY one reads the same way', rows[1].offsetS, null);
+          T.eq('∅ · row 4 · CONTROL · a real 0 still parses as a measured zero offset', rows[2].offsetS, 0);
+          T.eq('∅ · row 4 · CONTROL · a real negative offset is unchanged', rows[3].offsetS, -1.25);
+        }
+      } else T.skip('OxyDex.parseRingClockLog unavailable');
+
+      // ── ROW 12 · ecgdex-cross.js `wsd` — an undefined weighted SD is not 0 ───────────────────
+      var CC = env.ECGCross;
+      if (CC && typeof CC.crossNight === 'function') {
+        // All the weight on ONE night: V1 − V2/V1 is 0, so the weighted SD is undefined. The
+        // series still has three points, so the n < 2 early return does not cover this.
+        var oneNight = [
+          { t: Date.UTC(2026, 0, 1), v: 50, w: 1 },
+          { t: Date.UTC(2026, 0, 2), v: 54, w: 0 },
+          { t: Date.UTC(2026, 0, 3), v: 58, w: 0 }
+        ];
+        var st = CC.crossNight(oneNight, {});
+        T.eq('∅ · row 12 · an effective sample size of one publishes NO sd, never 0', st.sd, null);
+        T.eq('∅ · row 12 · …and CV% over an absent sd is absent, never 0 %', st.cv, null);
+        T.eq('∅ · row 12 · …and the personal baseline spread is absent too', st.baselineSd, null);
+        T.eq('∅ · row 12 · …so z is absent, never a floored 20 σ', st.zLatest, null);
+        T.eq('∅ · row 12 · …and no clamp is claimed for a ratio that never ran', st.zSaturated, false);
+        var clean = [
+          { t: Date.UTC(2026, 0, 1), v: 50, w: 1 },
+          { t: Date.UTC(2026, 0, 2), v: 54, w: 1 },
+          { t: Date.UTC(2026, 0, 3), v: 58, w: 1 },
+          { t: Date.UTC(2026, 0, 4), v: 52, w: 1 }
+        ];
+        var okSt = CC.crossNight(clean, {});
+        T.ok('∅ · row 12 · CONTROL · a uniform-weight series still reports a real sd', okSt.sd != null && okSt.sd > 0, 'sd=' + okSt.sd);
+        T.ok('∅ · row 12 · CONTROL · …and a real CV% beside it', okSt.cv != null && okSt.cv > 0, 'cv=' + okSt.cv);
+      } else T.skip('ECGCross.crossNight unavailable');
+
+      // ── ROW 14 · ecgdex-dsp.js `_alignDevSeconds` — a null stamp is not second 0 ─────────────
+      var E = env.ECGDSP;
+      if (E && typeof E._alignDevSeconds === 'function') {
+        var t0 = Date.UTC(2026, 5, 13, 22, 0, 0);
+        /* THE DISCRIMINATING CASE. `ecgT0Ms` is given but no row lands inside the window, so the
+           origin falls back to `rows[0].tsMs` — and that stamp is absent. The old fallback made
+           `base` null, `(null - null) / 1000` was 0, and every unstamped row was placed on the
+           recording's FIRST SECOND. This is pinned on the alignment itself because `validateHR`
+           refuses below ten paired seconds, so through it a fabricated origin and an honest
+           refusal give the same `null`. */
+        var nullRows = [];
+        for (var j = 0; j < 120; j++) nullRows.push({ tsMs: null, hr: 180 });
+        var aNull = E._alignDevSeconds(nullRows, t0, 600);
+        T.eq('∅ · row 14 · an ABSENT origin places no row, never all of them on second 0', aNull.length, 0);
+        // Same fallback, index 0 absent and the rest stamped outside the window. The absent stamp
+        // still becomes the origin, and still must refuse rather than anchor the whole batch.
+        var mixed = [{ tsMs: null, hr: 180 }];
+        for (var k = 1; k < 120; k++) mixed.push({ tsMs: t0 + k * 1000, hr: 61 });
+        T.eq('∅ · row 14 · …and a batch anchored on that absence places nothing either', E._alignDevSeconds(mixed, t0 + 10000000, 600).length, 0);
+        // A REAL origin with absent rows beside it: the measured rows keep their seconds and the
+        // unmeasured rows are dropped rather than placed. Reduced coverage, not a refusal.
+        var half = [];
+        for (var m = 0; m < 120; m++) half.push({ tsMs: m % 2 ? null : t0 + m * 1000, hr: 61 });
+        var aHalf = E._alignDevSeconds(half, t0, 600);
+        T.eq('∅ · row 14 · a real origin keeps the stamped rows and drops the unstamped ones', aHalf.length, 60);
+        T.eq('∅ · row 14 · …and the first kept row sits on its own second, not on an invented one', aHalf[0].sec, 0);
+        T.eq('∅ · row 14 · …and the last kept row too', aHalf[59].sec, 118);
+        T.ok(
+          '∅ · row 14 · CONTROL · a fully stamped batch is unchanged, row for row',
+          (function () {
+            var good = [];
+            for (var g = 0; g < 120; g++) good.push({ tsMs: t0 + g * 1000, hr: 61 });
+            var ag = E._alignDevSeconds(good, t0, 600);
+            return ag.length === 120 && ag[0].sec === 0 && ag[119].sec === 119;
+          })()
+        );
+        if (typeof E.validateHR === 'function') {
+          var hr = new Float64Array(600);
+          for (var i = 0; i < 600; i++) hr[i] = 60 + Math.sin(i / 50) * 5;
+          var vg2 = E.validateHR(
+            hr,
+            (function () {
+              var g2 = [];
+              for (var q = 0; q < 120; q++) g2.push({ tsMs: t0 + q * 1000, hr: 61 });
+              return g2;
+            })(),
+            t0
+          );
+          T.ok(
+            '∅ · row 14 · CONTROL · …and the caller still validates a real recording',
+            vg2 != null && vg2.r != null && vg2.devMeasuredSec === 120,
+            JSON.stringify({ r: vg2 && vg2.r, sec: vg2 && vg2.devMeasuredSec })
+          );
+        }
+      } else T.skip('ECGDSP._alignDevSeconds unavailable');
+
+      // ── ROW 21 · integrator-dsp.js `recSegments` — the global isFinite admits a string ───────
+      var ID = env.IntegratorDSP;
+      if (ID && typeof ID.recSegments === 'function') {
+        T.eq('∅ · row 21 · a STRING startMs is an input shape, not a bound', ID.recSegments({ coverage: { segments: [{ startMs: '1234', durSec: 60 }] } }), null);
+        T.eq('∅ · row 21 · …an EMPTY-STRING startMs builds no segment', ID.recSegments({ coverage: { segments: [{ startMs: '', durSec: 60 }] } }), null);
+        T.eq('∅ · row 21 · …`true` is not a timestamp', ID.recSegments({ coverage: { segments: [{ startMs: true, durSec: 60 }] } }), null);
+        T.eq('∅ · row 21 · …and neither is an empty array', ID.recSegments({ coverage: { segments: [{ startMs: [], durSec: 60 }] } }), null);
+        T.eq('∅ · row 21 · …a STRING durSec contributes no length', ID.recSegments({ coverage: { segments: [{ startMs: 1000, durSec: '60' }] } }), [[1000, 1000]]);
+        T.eq('∅ · row 21 · CONTROL · a numeric segment is unchanged', ID.recSegments({ coverage: { segments: [{ startMs: 1000, durSec: 60 }] } }), [[1000, 61000]]);
+        T.eq('∅ · row 21 · CONTROL · a null durSec is still a POINT, as documented', ID.recSegments({ coverage: { segments: [{ startMs: 1000, durSec: null }] } }), [[1000, 1000]]);
+      } else T.skip('IntegratorDSP.recSegments unavailable');
+
+      // ── ROW 27 · ppgdex-dsp.js `movavg` — one absent sample is not the whole tail ────────────
+      var P = env.PPGDSP;
+      if (P && typeof P.movavg === 'function') {
+        var x = new Float64Array([1, 2, 3, NaN, 5, 6, 7, 8, 9, 10]);
+        var y = P.movavg(x, 3);
+        var nan = [];
+        for (var q = 0; q < y.length; q++) if (!isFinite(y[q])) nan.push(q);
+        T.eq('∅ · row 27 · ONE absent sample refuses exactly its own three windows', nan, [3, 4, 5]);
+        T.ok('∅ · row 27 · …and every later window recovers a real mean', isFinite(y[6]) && isFinite(y[9]), 'y[6]=' + y[6] + ' y[9]=' + y[9]);
+        T.ok('∅ · row 27 · …and the recovered mean is the mean of the finite tail', Math.abs(y[9] - 9) < 1e-5, 'y[9]=' + y[9]);
+        var clean2 = new Float64Array([1, 2, 3, 4, 5, 6]);
+        var yc = P.movavg(clean2, 3);
+        T.ok(
+          '∅ · row 27 · CONTROL · with no absence the arithmetic is unchanged, sample for sample',
+          Math.abs(yc[0] - 1) < 1e-5 && Math.abs(yc[1] - 1.5) < 1e-5 && Math.abs(yc[2] - 2) < 1e-5 && Math.abs(yc[5] - 5) < 1e-5,
+          Array.from(yc).join(',')
+        );
+      } else T.skip('PPGDSP.movavg unavailable');
+    });
+
     /* Selection already happened at declaration time (see group() above) — a group that
        was not selected never RAN, so here we only drop its placeholder from the report.
        `totalGroups` stays the full declaration count, so "N of 134" is still honest. */

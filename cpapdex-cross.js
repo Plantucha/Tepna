@@ -69,8 +69,16 @@
      With UNIFORM weights V1 = n and V2 = n, so the denominator is exactly n−1 — it reduces to the
      Bessel-corrected sd() below, bit for bit. That is why every existing fixture holds: the whole
      crossnight suite feeds a uniform weight vector, which is also why this was never exercised. */
+  /* §∅ — AN UNDEFINED WEIGHTED SD IS ABSENT, NEVER 0. Two cases produce no number: fewer than two
+     observations, and an effective sample size of one (all the weight on a single night, which is a
+     real one-recording night). Both used to return `0`, and 0 is an in-band LEGAL value here — it
+     reads as "this series has no variability at all", the strongest dispersion claim the scale
+     carries, from data that supports none. `null` is the honest answer, and `r1(null)` is already
+     `null`, so `sd` publishes an absence. Every caller below now tests for it. The sibling `median`
+     and `quantile` in this file already refuse an empty input, so this closes the one estimator
+     that did not. */
   function wsd(vals, w) {
-    if (vals.length < 2) return 0;
+    if (vals.length < 2) return null;
     const m = wmean(vals, w);
     let V1 = 0,
       V2 = 0,
@@ -83,7 +91,7 @@
       acc += wi * d * d;
     }
     const denom = V1 > 0 ? V1 - V2 / V1 : 0;
-    return denom > 0 ? Math.sqrt(acc / denom) : 0;
+    return denom > 0 ? Math.sqrt(acc / denom) : null;
   }
   function sd(a) {
     if (a.length < 2) return 0;
@@ -226,7 +234,7 @@
       s = wsd(vals, w);
     const med = median(vals),
       iqr = quantile(vals, 0.75) - quantile(vals, 0.25);
-    const cv = m !== 0 ? Math.abs((100 * s) / m) : null;
+    const cv = s != null && m !== 0 ? Math.abs((100 * s) / m) : null;
     // OLS vs night index (coverage-weighted)
     const byIdx = ols(idx, vals, w);
     // OLS vs real date (days since first) honours uneven gaps
@@ -275,9 +283,14 @@
       // Guard a degenerate (near-zero) baseline spread: dividing by ~0 SD explodes z to
       // absurd magnitudes (±1e8 σ) that overflow the trend card. Floor the SD relative to
       // the baseline mean and clamp the result to a sane display range.
-      const psFloor = Math.max(psRaw, 1e-6 * Math.max(1, Math.abs(pm)));
+      /* §∅ — AN ABSENT PRIOR SD CANNOT BE FLOORED INTO A SIGMA. `Math.max(null, x)` coerces the
+         null to 0 and returns the floor, so an undefined baseline spread used to produce a tiny
+         positive divisor, an enormous z, and a `zSaturated: true` that claims the newest night
+         diverged by more than 20 sigma from a baseline that measured nothing. A saturation flag is
+         a finding about a MEASURED ratio; there is no ratio here. Both fields stay null. */
+      const psFloor = psRaw == null ? null : Math.max(psRaw, 1e-6 * Math.max(1, Math.abs(pm)));
       baselineSd = r1(psFloor);
-      let z = (vals[n - 1] - pm) / psFloor;
+      let z = psFloor == null ? null : (vals[n - 1] - pm) / psFloor;
       /* §∅ — AN UNMEASURABLE RATIO IS ABSENT, NEVER 0σ — the sibling of residue
          `2026-11-11-crossnight-z-prints-a-saturated-clamp`. This read `if (!isFinite(z)) z = 0`, so a
          baseline that produced no number at all published "the newest night sits exactly at your
@@ -289,7 +302,7 @@
          null), and `zSaturated` stays false rather than claiming a clamp that never ran.
          Same fix as `oxydex-cross.js` (unit `oxycross`); the six clones are graded against each
          other, so a fallback in three of them is a fallback in the family. */
-      if (!isFinite(z)) z = null;
+      if (z != null && !isFinite(z)) z = null;
       /* A SATURATED BOUND IS NOT A MEASUREMENT (residue
          `2026-11-11-crossnight-z-prints-a-saturated-clamp`). The clamp above is a DISPLAY guard, so
          AT the bound the published number stops being the ratio it names: three steady recordings

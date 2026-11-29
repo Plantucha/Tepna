@@ -4391,8 +4391,16 @@
         const s = (r.tsMs - ecgT0Ms) / 1000;
         if (s >= -2 && s <= durSec + 2) inWin++;
       }
+    /* §∅ — A NULL STAMP IS NOT AN ORIGIN, AND A NULL ORIGIN IS NOT AN ALIGNMENT. `tsMs: null` is
+       this node's own documented absence form (`parseAccRunsTimed` writes it), so `rows[0].tsMs`
+       can be null. The fallback then made `base` null, `(r.tsMs - null) / 1000` became epoch
+       SECONDS, and every null-stamped row landed on `sec = 0` — the first second of the recording,
+       for rows whose time nobody measured. An absent origin refuses; an absent row is dropped
+       rather than placed. The caller already treats a short or empty alignment as reduced coverage
+       (`new Float64Array(M).fill(NaN)`), so an absence travels instead of a fabricated t0. */
     const base = ecgT0Ms && inWin > rows.length * 0.5 ? ecgT0Ms : rows[0].tsMs;
-    return rows.map((r) => ({ sec: (r.tsMs - base) / 1000, row: r }));
+    if (!Number.isFinite(base)) return [];
+    return rows.filter((r) => Number.isFinite(r.tsMs)).map((r) => ({ sec: (r.tsMs - base) / 1000, row: r }));
   }
   function validateHR(ecgHrSeries, deviceHR, ecgT0Ms) {
     if (!ecgHrSeries || !ecgHrSeries.length || !deviceHR || !deviceHR.length) return null;
@@ -6244,6 +6252,11 @@
     validateRR,
     alignFirmwareRR,
     validateHR,
+    /* §∅ — exported so the ORIGIN rule is pinnable. Reached only through `validateHR`, the
+       fabricated origin is invisible: `validateHR` refuses below ten paired seconds and answers
+       `null`, which is the same answer a correct refusal gives. Only the alignment itself shows
+       WHERE a row was placed. Same reason the two HRV-geometry helpers below are exposed. */
+    _alignDevSeconds,
     accAnalyze,
     accExtras,
     movementOnsets: _movementOnsets, // exported for `movement-onset-parity` — the gate on the duplication

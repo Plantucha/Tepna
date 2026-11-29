@@ -341,8 +341,13 @@
       if (c.length < 3) continue;
       var p = parseTimestamp(c[0], {});
       if (!p || !isFinite(p.tMs)) continue;
-      var offRaw = c[2];
-      var offS = offRaw !== '' && offRaw != null && isFinite(+offRaw) ? +offRaw : null;
+      /* §∅ — A BLANK OFFSET COLUMN IS ABSENT, NEVER A MEASURED 0 s. `+' '` is 0 and the global
+         `isFinite(0)` is true, so a present-but-whitespace third column published `offsetS: 0`:
+         a MEASURED RTC offset of exactly zero, which is the strongest timing claim this parser can
+         make, from a field that carries no number. Trim before the test, and read the strict
+         `Number.isFinite` so no coercion can revive the same zero. A real `0` still parses. */
+      var offRaw = typeof c[2] === 'string' ? c[2].trim() : c[2];
+      var offS = offRaw !== '' && offRaw != null && Number.isFinite(+offRaw) ? +offRaw : null;
       out.push({ tMs: p.tMs, event: c[1], offsetS: offS });
     }
     return out;
