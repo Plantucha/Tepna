@@ -922,7 +922,20 @@ function hileByMonth(rows) {
       m.days += r.d_hile;
     }
   });
-  return { labels: Object.keys(monthly), counts: Object.values(monthly).map((m) => (m.measured ? m.days : null)) };
+  const vals = Object.values(monthly);
+  return {
+    labels: Object.keys(monthly),
+    counts: vals.map((m) => (m.measured ? m.days : null)),
+    measured: vals.map((m) => (m.measured ? m.measured : null))
+  };
+}
+
+/* The bar's height is a count over the days that carry a score, never over the days in the month.
+   `measured` is that population, so the bar states it: a bare "1" reads the same at 1 of 1 and
+   1 of 20. A month that scored nothing has no ratio to state, so it says so. */
+function _hileBarTitle(count, measured) {
+  if (!Number.isFinite(count) || !Number.isFinite(measured) || measured <= 0) return 'not measured';
+  return count + ' of ' + measured + ' days with scores';
 }
 
 /* ===== RENDER ALL CHARTS ===== */
@@ -1295,8 +1308,14 @@ function renderAllCharts(rows, sm) {
   ]);
   // High-stress/low-energy bar
   const hile = hileByMonth(rows);
-  barChart('ch_hile', hile.labels, [{ label: 'High-Stress/Low-Energy Days', data: hile.counts, backgroundColor: rgba('red', 0.6), borderColor: rgba('red', 1), borderWidth: 1 }], {
-    type: 'bar'
+  barChart('ch_hile', hile.labels, [{ label: 'High-Stress days (of days with scores)', data: hile.counts, backgroundColor: rgba('red', 0.6), borderColor: rgba('red', 1), borderWidth: 1 }], {
+    type: 'bar',
+    extra: {
+      plugins: {
+        legend: { labels: { color: '#6e85a8', font: { size: 10 }, boxWidth: 12 } },
+        tooltip: { callbacks: { label: (ctx) => _hileBarTitle(hile.counts[ctx.dataIndex], hile.measured[ctx.dataIndex]) } }
+      }
+    }
   });
 
   // DISTRIBUTIONS & PATTERNS tab (histograms, weekday rhythm, correlation explorer + matrix)
@@ -1654,7 +1673,7 @@ const TABLE_COLS = [
   { key: 'd_stress_auc_n', label: 'Stress AUC n', fmt: (v) => fmt0(v) },
   { key: 'd_rmssd_cv7', label: 'rMSSD CV%', fmt: (v) => fmt1(v) + '%' },
   { key: 'd_bap', label: 'BAP (full)', fmt: (v) => fmt2(v), color: (v) => (v < 2.1 ? 'green' : v < 2.6 ? 'yellow' : 'red') },
-  { key: 'd_hile', label: '⚑ Hi-Stress', fmt: (v) => (v ? '<span class="pill pill-red">YES</span>' : '<span class="pill pill-gray">—</span>'), noColor: true },
+  { key: 'd_hile', label: '⚑ Hi-Stress', fmt: (v) => _hileCell(v), noColor: true },
   { key: 'd_sd1', label: 'SD1 (ms)', fmt: (v) => fmt1(v) },
   { key: 'd_sd2', label: 'SD2 (ms)', fmt: (v) => fmt1(v) },
   { key: 'd_sd1_sd2', label: 'SD1/SD2', fmt: (v) => fmt3(v), color: (v) => (v > 0.2 && v < 0.5 ? 'green' : v > 0.15 ? 'yellow' : 'red') },
@@ -1699,6 +1718,16 @@ const fmt4 = (v) => (v == null || isNaN(v) ? '—' : v.toFixed(4));
 const fmt1 = (v) => (v == null || isNaN(v) ? '—' : v.toFixed(1));
 const fmt2 = (v) => (v == null || isNaN(v) ? '—' : v.toFixed(2));
 const fmt3 = (v) => (v == null || isNaN(v) ? '—' : v.toFixed(3));
+
+/* §∅ A MEASURED `0` IS NOT AN UNMEASURED DAY. `d_hile` is 1 (high-stress and low-energy), 0 (measured
+   and neither) or NaN (no subjective scores that day, hrvdex-dsp.js). The cell's truthy ternary
+   answered the same grey dash for 0 and NaN, so this table could not tell a measured "not
+   high-stress" from a day with nothing to measure, while fmt0-fmt4 above answer the dash only for
+   null or NaN. Kept pure so tests/dex-tests.js can slice it out and pin all three states. */
+function _hileCell(v) {
+  if (v == null || !isFinite(v)) return '<span class="pill pill-gray">—</span>';
+  return v ? '<span class="pill pill-red">YES</span>' : '<span class="pill pill-gray">NO</span>';
+}
 
 function pillClass(colorFn, val) {
   const c = colorFn ? colorFn(val) : '';

@@ -870,6 +870,11 @@ function readSources() {
     'codegen/generated/tch-reference-record.js',
     'sensor-trio-gpu.js',
     'hrvdex-render.js',
+    /* The HRVDex chart-badge decorator, listed in BOTH lanes with the group that reads it
+       (`hrvdex · chartbadges · ABSENCE-SURVEY`). The group builds its realm from this text with
+       `new Function`, so the text is the only thing it needs, and a lane that misses the entry
+       reads an empty string and skips. */
+    'hrvdex-chartbadges.js',
     'pat-gate.js',
     'pat-align.js',
     /* The browser lane's dissent labelling, listed in BOTH lanes the day it was written. The

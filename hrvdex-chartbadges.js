@@ -26,6 +26,9 @@
     ch_ov_si: 'validated',
     ch_ov_vei: 'emerging',
     ch_ov_dfa: 'emerging',
+    /* ABSENCE-SURVEY 2026-11-28 F1: the overview twin of ch_ov_dfa. It shipped with no disc
+       because the key was missing, not because anyone left it ungraded. */
+    ch_ov_dfa2: 'emerging',
     /* ch_ov_age (ANS age) + ch_ov_map (HRV→MAP) REMOVED 2026-06-23 (DEX-METRIC-REMOVAL-AUDIT 🔴) */
     /* ── Time domain ── */
     ch_stressEnergy: 'experimental',
@@ -91,9 +94,23 @@
     ch_vo2_delta: 'heuristic',
     ch_vo2_hr_scatter: 'heuristic',
     ch_vo2_rmssd_mod: 'heuristic'
-    /* BP charts (ch_sbp_ / ch_bp_ families) REMOVED 2026-06-21 (external-review WP-A).
-     ch_hist / ch_corr / ch_weekday / corrHeatmap = user-selected explorers,
-     not a single graded metric → intentionally left unbadged. */
+    /* BP charts (ch_sbp_ / ch_bp_ families) REMOVED 2026-06-21 (external-review WP-A). */
+  };
+
+  /* ── INTENTIONALLY UNGRADED ──────────────────────────────────────────────
+     An id named HERE is a DECLARED exclusion — a user-selected explorer with no
+     single graded metric behind it. Any other id that reaches decorate() without
+     a CHART_EV tier is a MISS, and the decorator names it once. Before this map a
+     forgotten key and a decision were the same absence: ch_ov_dfa2, the overview
+     twin of the graded ch_ov_dfa, shipped with no disc, no caption and no line to
+     read (ABSENCE-SURVEY 2026-11-28 F1). Adding an id to this map is the only way
+     to silence the report. corrHeatmap is a div, so it never reaches decorate();
+     it is listed because the header above names it and a reader looks here. */
+  var UNGRADED = {
+    ch_corr: 'user-selected correlation explorer',
+    ch_hist: 'user-selected histogram explorer',
+    ch_weekday: 'user-selected weekday explorer',
+    corrHeatmap: 'user-selected correlation heatmap (a div, never decorated)'
   };
 
   var CITE = {
@@ -114,6 +131,20 @@
     (global.document.head || global.document.documentElement).appendChild(s);
   }
 
+  /* ∅ ONE LINE PER UNMAPPED ID, never one per card: a page rebuild re-runs decorate(), and a
+     repeated line would bury the first. The message quotes the canvas id AND the card title,
+     because the id alone does not say which card the reader is looking at. */
+  var reported = Object.create(null);
+  function reportUnmapped(id, h4) {
+    if (reported[id]) return;
+    reported[id] = 1;
+    if (typeof console === 'undefined' || !console || typeof console.warn !== 'function') return;
+    var title = String((h4 && h4.textContent) || '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    console.warn('[HrvChartBadges] canvas "' + id + '" on the card "' + title + '" has no CHART_EV tier and no UNGRADED entry \u2014 it renders with no evidence disc');
+  }
+
   function decorate() {
     var MR = global.MetricRegistry,
       doc = global.document;
@@ -125,8 +156,12 @@
       var h4 = card.querySelector(':scope > h4');
       if (!h4 || h4.querySelector('.ev')) continue; // none or already badged
       var cv = card.querySelector('canvas');
-      var tier = cv && cv.id ? CHART_EV[cv.id] : null;
-      if (!tier) continue;
+      var id = cv && cv.id ? cv.id : '';
+      var tier = CHART_EV[id];
+      if (!tier) {
+        if (id && !UNGRADED[id]) reportUnmapped(id, h4);
+        continue;
+      }
       h4.insertAdjacentHTML('afterbegin', MR.badge(tier, CITE[tier] || '') + ' ');
     }
   }
@@ -139,5 +174,5 @@
   }
   run();
 
-  global.HrvChartBadges = { decorate: decorate, MAP: CHART_EV };
+  global.HrvChartBadges = { decorate: decorate, MAP: CHART_EV, UNGRADED: UNGRADED };
 })(typeof window !== 'undefined' ? window : this);
