@@ -20,6 +20,7 @@
     "events": 0,
     "site": "wrist",
     "siteSource": "device-default",
+    "siteReason": null,
     "timing": {
       "timingSource": "device",
       "independent": false,
@@ -111,8 +112,8 @@
       },
       "sourceChannel": "unknown:ppg",
       "code": {
-        "manifestHash": "69dd3b75de08",
-        "computeHash": "f825b3a6531c"
+        "manifestHash": "268ef7bc1a78",
+        "computeHash": "59762ffe0e65"
       },
       "evidence": {
         "envelopeRef": null,
@@ -141,8 +142,8 @@
       },
       "sourceChannel": "unknown:ppg",
       "code": {
-        "manifestHash": "69dd3b75de08",
-        "computeHash": "f825b3a6531c"
+        "manifestHash": "268ef7bc1a78",
+        "computeHash": "59762ffe0e65"
       },
       "evidence": {
         "envelopeRef": null,
