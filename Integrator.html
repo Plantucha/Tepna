@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="748cca1f6532" data-compute-hash="4fad77be708b"><head>
+<html lang="en" data-manifest-hash="cd5bde2e5a1a" data-compute-hash="24cdfad59eee"><head>
 <!--
   Integrator.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/lPOk+s2QoSg4i0C35KgxSY1+/L0Dmv/E7Vcntix5gA=' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-1jzVwkI1MT5YI/yHixdQMgKWMduI/vDiWSSZKkcgxKk=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-4uLi2KOAiLsUR2jsq8IzcSDqcuGjW6xj5PsjqVhPxf4=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-HFbeC2ccorXKIkmAm7K1+BnVi05+S27G6xG0wYr7Uso=' 'sha256-Hjjq/dyCl54f7PO5KlTqSvb1kgh7Gm/NWD/7cWt770E=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-LQGOex4ZOGCh1gvBoHozHhsFLNlwtXMr2TTHI+3HpB4=' 'sha256-ODUME6rCG5dZwSNAxzyg/ltBf8WI5wedxK4LJUnYE0E=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-fGkqo1InzXusfon2RDMp9a98flNCFaw3TSbxCC/xJUA=' 'sha256-orvBZlJUlXU6Xdf1LiHeobOeqZWhzFkmKqQ5+UypHKU=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-rGLXpq6j83e52OeAgGBacK4aHjjThJi9JZ+3sNfxISw=' 'sha256-zqWIyES7lpwePUbYzEXqTN1buG2uZVH1+AmN0VIKBzo='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/lPOk+s2QoSg4i0C35KgxSY1+/L0Dmv/E7Vcntix5gA=' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-1jzVwkI1MT5YI/yHixdQMgKWMduI/vDiWSSZKkcgxKk=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-4uLi2KOAiLsUR2jsq8IzcSDqcuGjW6xj5PsjqVhPxf4=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-HFbeC2ccorXKIkmAm7K1+BnVi05+S27G6xG0wYr7Uso=' 'sha256-Hjjq/dyCl54f7PO5KlTqSvb1kgh7Gm/NWD/7cWt770E=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-LQGOex4ZOGCh1gvBoHozHhsFLNlwtXMr2TTHI+3HpB4=' 'sha256-ODUME6rCG5dZwSNAxzyg/ltBf8WI5wedxK4LJUnYE0E=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-fGkqo1InzXusfon2RDMp9a98flNCFaw3TSbxCC/xJUA=' 'sha256-orvBZlJUlXU6Xdf1LiHeobOeqZWhzFkmKqQ5+UypHKU=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-rGLXpq6j83e52OeAgGBacK4aHjjThJi9JZ+3sNfxISw=' 'sha256-vZKzBuSjbqvEG7Hp5XkJbA65uSPBYJJ/zTDRhA8MDEQ='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>Integrator · Fusion Layer · v3.0.0</title>
@@ -17793,14 +17793,23 @@ window.IntegratorDSP = {
       // per-item rows → one persisted row per (node, date)
       (env.series || []).forEach(function (it) {
         if (it.t0Ms == null && it.date == null) return; // undated → cannot place on axis (never fabricate)
-        var date = it.date || (it.t0Ms != null ? fmtDate(it.t0Ms) : null);
+        /* ∅ THIS IS AN IMPORT BOUNDARY, AND A STAMP THAT IS NOT A NUMBER IS NOT A STAMP. The only
+           gate above is `_findEnvelopes`, which tests `schema.name` and two shapes, so a foreign or
+           hand-edited `ganglior.crossnight` file carries whatever `t0Ms` it likes. `!= null` passed
+           a string or an object straight through to the store; `_sortKey` returns it unchanged and
+           the comparator at `:416` does `a - b` on it, which answers NaN and leaves the series
+           order undefined. Validated ONCE here, so the stored row and the date derived from it
+           cannot disagree. A row left with no placeable stamp and no date is dropped below, which
+           is what the line above already decided for an undated item. */
+        var t0Ms = typeof it.t0Ms === 'number' && isFinite(it.t0Ms) ? it.t0Ms : null;
+        var date = it.date || (t0Ms != null ? fmtDate(t0Ms) : null);
         if (!date) return;
         var id = node + '|' + date;
         var rec = {
           id: id,
           node: node,
           date: date,
-          t0Ms: it.t0Ms != null ? it.t0Ms : null,
+          t0Ms: t0Ms,
           values: it.values || {},
           /* §∅ — an item whose coverage nobody measured arrives with the floor COEFFICIENT its
              node's fits applied and `weightAbsent:true` beside it, so the flag is what travels

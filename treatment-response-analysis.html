@@ -2456,7 +2456,10 @@ function __mkWorker(name){ return new Worker(URL.createObjectURL(new Blob([__WSR
     for (var i = 1; i < L.length; i++) {
       if (!L[i]) continue;
       var cc = L[i].split(';');
-      var ms = +cc[0],
+      /* ∅ `+''` is 0 and `isFinite(0)` is true, so a blank or whitespace stamp cell was STORED,
+         at second 0 — 1970-01-01 — instead of being skipped. An empty cell is not an epoch. The HR
+         column needs no such guard: `+''` is 0 and 0 fails the `hrMin` floor on the next line. */
+      var ms = String(cc[0] == null ? '' : cc[0]).trim() === '' ? NaN : +cc[0],
         h = +cc[1];
       if (!isFinite(ms) || !(h >= hrMin && h <= hrMax)) continue;
       var sec = Math.floor(ms / 1000) * 1000;

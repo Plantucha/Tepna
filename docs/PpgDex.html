@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="faa48e89e97b" data-compute-hash="4066ce750f59">
+<html lang="en" data-manifest-hash="046a2d2b88b9" data-compute-hash="e54d93a0bc81">
 <head>
 <!--
   PpgDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-1jzVwkI1MT5YI/yHixdQMgKWMduI/vDiWSSZKkcgxKk=' 'sha256-571/dmu8s2REm1DxdIZFYbApBHdIB3w/LxpS+hFlutE=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-B0wjicJWpWjP44BEx8fMPqBm8gqs68DdWkg6amzikmY=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-FCj+atbc3xEU0yRTX7MWus+kfvoNPgYFxszdwjvufcQ=' 'sha256-HFbeC2ccorXKIkmAm7K1+BnVi05+S27G6xG0wYr7Uso=' 'sha256-Hjjq/dyCl54f7PO5KlTqSvb1kgh7Gm/NWD/7cWt770E=' 'sha256-I1vfzlI15d8WmiQH/ny1tU/I5cJz4O5y4nBAM7zRE3k=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-WLSf6RDbro32fr9V499zIXx05PeWHrSytiNLDT0boh4=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-l9HHmTgK4VtQXtWuF7jswsBAOxjS/PGN/YjRZVwSwds=' 'sha256-orvBZlJUlXU6Xdf1LiHeobOeqZWhzFkmKqQ5+UypHKU=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-rGLXpq6j83e52OeAgGBacK4aHjjThJi9JZ+3sNfxISw=' 'sha256-wYDQbx7BnjeWBpxiSXeMr45U444dBQ1yup2hvhEudhU=' 'sha256-wf4RTSM7a/w0v70WYQZ955f96BmGr4O4fzzpEnQVXuA=' 'sha256-y/IS+TDjDw3M1lDmgaIUIxwYyzuHAOBxG+wjrUKBwIc='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-1jzVwkI1MT5YI/yHixdQMgKWMduI/vDiWSSZKkcgxKk=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-B0wjicJWpWjP44BEx8fMPqBm8gqs68DdWkg6amzikmY=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-FCj+atbc3xEU0yRTX7MWus+kfvoNPgYFxszdwjvufcQ=' 'sha256-HFbeC2ccorXKIkmAm7K1+BnVi05+S27G6xG0wYr7Uso=' 'sha256-Hjjq/dyCl54f7PO5KlTqSvb1kgh7Gm/NWD/7cWt770E=' 'sha256-I1vfzlI15d8WmiQH/ny1tU/I5cJz4O5y4nBAM7zRE3k=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-WLSf6RDbro32fr9V499zIXx05PeWHrSytiNLDT0boh4=' 'sha256-cWOq6EMJZAl25k3rr7AGYBYvY2pS+uA9waeFedwGgN4=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-l9HHmTgK4VtQXtWuF7jswsBAOxjS/PGN/YjRZVwSwds=' 'sha256-orvBZlJUlXU6Xdf1LiHeobOeqZWhzFkmKqQ5+UypHKU=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-rAy3OLkT2VrScW5I6uVUekfDxTSIXXmvlIgYxZd96Q0=' 'sha256-rGLXpq6j83e52OeAgGBacK4aHjjThJi9JZ+3sNfxISw=' 'sha256-wYDQbx7BnjeWBpxiSXeMr45U444dBQ1yup2hvhEudhU=' 'sha256-wf4RTSM7a/w0v70WYQZ955f96BmGr4O4fzzpEnQVXuA='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PpgDex — Raw Optical-Pulse Analyzer · v3.0.0</title>
@@ -7493,9 +7493,24 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     function gt(field, label, refV, refSrc) {
       var r = resolve(field);
       if (r.origin !== 'you' || refV == null) return;
-      var entered = +r.v,
-        delta = entered - refV,
-        pct = refV ? Math.round((delta / refV) * 100) : 0;
+      var entered = +r.v;
+      /* ∅ A VALUE THIS CHECK CANNOT READ IS NOT A DIVERGENCE. The profile field is
+         `<input inputmode="decimal">`, a keyboard hint and not a validator, and the wire below
+         (`setManual(k, UNITS[k] ? toMetric(k, parseFloat(el.value)) : el.value)`) stores a UNITS
+         field as a number and every other field as the RAW STRING. `hrRest`, `hrMax` and `vo2` are
+         not UNITS fields and all three are checked here, so typing `7o` into Resting HR published
+         `entered: NaN, deltaPct: NaN` and, because `Math.abs(NaN) <= 15` is false,
+         `status: 'diverge'` — a ground-truth verdict about a value that is not a number. The row
+         still appears, because the comment above promises a user-supplied ground truth is never
+         silently discarded; it now SAYS it could not be read. A reference of 0 or less is the same
+         fact on the other side of the ratio, and it also fed `pct = refV ? … : 0`, which answered
+         `status: 'match'` against a norm of 0. */
+      if (!isFinite(entered) || !(refV > 0)) {
+        gtc.push({ field: field, label: label, entered: null, reference: refV > 0 ? +(+refV).toFixed(1) : null, refSource: refSrc, deltaPct: null, status: 'unreadable' });
+        return;
+      }
+      var delta = entered - refV,
+        pct = Math.round((delta / refV) * 100);
       gtc.push({ field: field, label: label, entered: entered, reference: +(+refV).toFixed(1), refSource: refSrc, deltaPct: pct, status: Math.abs(pct) <= 15 ? 'match' : 'diverge' });
     }
     var pd = popDefaults({ age: age, sex: sex });
@@ -7872,7 +7887,15 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
         return r.origin === 'you' ? ['ok', '✓ ' + r.v + '% → Katch-McArdle (lean-mass) RMR'] : ['', 'optional · enables Katch-McArdle RMR'];
       case 'waist': {
         var h = resolve('height').v;
-        return r.origin === 'you' ? ['ok', '✓ WHtR ' + (r.v / h).toFixed(2) + ' · visceral / OSA risk'] : ['', 'optional · waist÷height (visceral / OSA risk)'];
+        /* ∅ THE SAME ZERO HEIGHT THE DERIVED PANEL ALREADY REFUSES. `whtr` above computes only
+           under `_hOk`, because `Infinity >= 0.5` published an absent denominator as a risk
+           verdict. This caption kept the bare division and printed `✓ WHtR Infinity · visceral /
+           OSA risk` marked `ok` on the stored manual 0 that `resolve()` accepts as a value
+           (`setManual` deletes only `null`, `''` and a NaN number). The waist IS set, so the
+           caption still says so and names what the ratio is missing. */
+        if (r.origin !== 'you') return ['', 'optional · waist÷height (visceral / OSA risk)'];
+        if (!(h > 0)) return ['est', '✓ waist set · WHtR needs a height (visceral / OSA risk)'];
+        return ['ok', '✓ WHtR ' + (r.v / h).toFixed(2) + ' · visceral / OSA risk'];
       }
       case 'betablk':
         return r.v === 'yes' ? ['est', '⚠ blunts HRmax & resting HR — HR-based VO₂ / zones flagged'] : ['', '— none · HR-based calcs valid'];
@@ -23221,8 +23244,14 @@ __exports.PPGUI = window.PPGUI;
     // No entered age means no personal band: the flat 30 ms arm that the clamp made dead is the honest
     // fallback here, and the subline below says so (the `|| 30` never fired while age always resolved).
     const exp = r.ageEntered ? r.expRmssd : 30;
-    const sev = rm >= exp ? 'proj-good' : rm >= exp * 0.7 ? 'proj-warn' : 'proj-bad';
-    const vc = rm >= exp ? 'proj-val-good' : rm >= exp * 0.7 ? 'proj-val-warn' : 'proj-val-bad';
+    /* ∅ AN UNMEASURED rMSSD IS NOT A BAD ONE — the ecgdex-profile.js twin of this card carries
+       the long form. `dispRm` is `null` when no successive PPI pair was measured, `null >= exp` and
+       `NaN >= exp` are both false, and the card was graded `proj-bad` in red while its own value
+       arm printed `—`. `ppgdex-app.js:626` already guards the KPI twin with
+       `!Number.isFinite(r.rmssd) ? 'neutral'`; this is the same test on the card. */
+    const rmOk = Number.isFinite(rm);
+    const sev = !rmOk ? '' : rm >= exp ? 'proj-good' : rm >= exp * 0.7 ? 'proj-warn' : 'proj-bad';
+    const vc = !rmOk ? '' : rm >= exp ? 'proj-val-good' : rm >= exp * 0.7 ? 'proj-val-warn' : 'proj-val-bad';
     const eb = (l) => (typeof bdg === 'function' ? bdg(l) : '');
     const f = (lbl, sub, val, unit, cls) =>
       `<div class="proj-factor"><span>${eb(lbl)}${lbl} <span style="opacity:.55">${sub}</span></span><span class="pf-val cv-${cls}">${val != null && !isNaN(val) ? val + ' ' + unit : '—'}</span></div>`;

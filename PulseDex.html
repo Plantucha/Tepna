@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="6a4f5f9d012e" data-compute-hash="f83ad7876f3c"><head>
+<html lang="en" data-manifest-hash="7ca3abaa8edc" data-compute-hash="51919af62ce8"><head>
 <!--
   PulseDex.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-1jzVwkI1MT5YI/yHixdQMgKWMduI/vDiWSSZKkcgxKk=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-HFbeC2ccorXKIkmAm7K1+BnVi05+S27G6xG0wYr7Uso=' 'sha256-Hjjq/dyCl54f7PO5KlTqSvb1kgh7Gm/NWD/7cWt770E=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-LA7FzxwxP2tLxmKV4tPt3XC4QDa4uxZkD9f3pr6DVRU=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-T2mOEWF6ZOCXBldOxbc51E96Z58LFwPKBZIj1gFIpIw=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-XhoVrB9BEhIhXlJd1jwCh7RHO4FOkVbzNeegg72RUoo=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-g6WCMuBNJLjoJ+sGjvYw9TNFW6AJaN7Ijg3eVCfBi14=' 'sha256-h8V/Uu+vsw4KoXl0lSa6MI/WH+M8fK+yqeW/6FCsUN0=' 'sha256-orvBZlJUlXU6Xdf1LiHeobOeqZWhzFkmKqQ5+UypHKU=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-rGLXpq6j83e52OeAgGBacK4aHjjThJi9JZ+3sNfxISw=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0=' 'sha256-y/IS+TDjDw3M1lDmgaIUIxwYyzuHAOBxG+wjrUKBwIc=' 'sha256-yPhlbrc1helUSpSqkbQna0IUysTjat9bRsoryaqXy3A='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-1jzVwkI1MT5YI/yHixdQMgKWMduI/vDiWSSZKkcgxKk=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-HFbeC2ccorXKIkmAm7K1+BnVi05+S27G6xG0wYr7Uso=' 'sha256-Hjjq/dyCl54f7PO5KlTqSvb1kgh7Gm/NWD/7cWt770E=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-T2mOEWF6ZOCXBldOxbc51E96Z58LFwPKBZIj1gFIpIw=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-XhoVrB9BEhIhXlJd1jwCh7RHO4FOkVbzNeegg72RUoo=' 'sha256-cWOq6EMJZAl25k3rr7AGYBYvY2pS+uA9waeFedwGgN4=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-ejZuEigoIR30LIW8Hvi+WePPB4SYXlDEAswvoNZ78oU=' 'sha256-g6WCMuBNJLjoJ+sGjvYw9TNFW6AJaN7Ijg3eVCfBi14=' 'sha256-h8V/Uu+vsw4KoXl0lSa6MI/WH+M8fK+yqeW/6FCsUN0=' 'sha256-orvBZlJUlXU6Xdf1LiHeobOeqZWhzFkmKqQ5+UypHKU=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-rGLXpq6j83e52OeAgGBacK4aHjjThJi9JZ+3sNfxISw=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0=' 'sha256-yPhlbrc1helUSpSqkbQna0IUysTjat9bRsoryaqXy3A='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PulseDex — Raw RR Analyzer · v3.0.0</title>
@@ -5157,9 +5157,24 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
     function gt(field, label, refV, refSrc) {
       var r = resolve(field);
       if (r.origin !== 'you' || refV == null) return;
-      var entered = +r.v,
-        delta = entered - refV,
-        pct = refV ? Math.round((delta / refV) * 100) : 0;
+      var entered = +r.v;
+      /* ∅ A VALUE THIS CHECK CANNOT READ IS NOT A DIVERGENCE. The profile field is
+         `<input inputmode="decimal">`, a keyboard hint and not a validator, and the wire below
+         (`setManual(k, UNITS[k] ? toMetric(k, parseFloat(el.value)) : el.value)`) stores a UNITS
+         field as a number and every other field as the RAW STRING. `hrRest`, `hrMax` and `vo2` are
+         not UNITS fields and all three are checked here, so typing `7o` into Resting HR published
+         `entered: NaN, deltaPct: NaN` and, because `Math.abs(NaN) <= 15` is false,
+         `status: 'diverge'` — a ground-truth verdict about a value that is not a number. The row
+         still appears, because the comment above promises a user-supplied ground truth is never
+         silently discarded; it now SAYS it could not be read. A reference of 0 or less is the same
+         fact on the other side of the ratio, and it also fed `pct = refV ? … : 0`, which answered
+         `status: 'match'` against a norm of 0. */
+      if (!isFinite(entered) || !(refV > 0)) {
+        gtc.push({ field: field, label: label, entered: null, reference: refV > 0 ? +(+refV).toFixed(1) : null, refSource: refSrc, deltaPct: null, status: 'unreadable' });
+        return;
+      }
+      var delta = entered - refV,
+        pct = Math.round((delta / refV) * 100);
       gtc.push({ field: field, label: label, entered: entered, reference: +(+refV).toFixed(1), refSource: refSrc, deltaPct: pct, status: Math.abs(pct) <= 15 ? 'match' : 'diverge' });
     }
     var pd = popDefaults({ age: age, sex: sex });
@@ -5536,7 +5551,15 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
         return r.origin === 'you' ? ['ok', '✓ ' + r.v + '% → Katch-McArdle (lean-mass) RMR'] : ['', 'optional · enables Katch-McArdle RMR'];
       case 'waist': {
         var h = resolve('height').v;
-        return r.origin === 'you' ? ['ok', '✓ WHtR ' + (r.v / h).toFixed(2) + ' · visceral / OSA risk'] : ['', 'optional · waist÷height (visceral / OSA risk)'];
+        /* ∅ THE SAME ZERO HEIGHT THE DERIVED PANEL ALREADY REFUSES. `whtr` above computes only
+           under `_hOk`, because `Infinity >= 0.5` published an absent denominator as a risk
+           verdict. This caption kept the bare division and printed `✓ WHtR Infinity · visceral /
+           OSA risk` marked `ok` on the stored manual 0 that `resolve()` accepts as a value
+           (`setManual` deletes only `null`, `''` and a NaN number). The waist IS set, so the
+           caption still says so and names what the ratio is missing. */
+        if (r.origin !== 'you') return ['', 'optional · waist÷height (visceral / OSA risk)'];
+        if (!(h > 0)) return ['est', '✓ waist set · WHtR needs a height (visceral / OSA risk)'];
+        return ['ok', '✓ WHtR ' + (r.v / h).toFixed(2) + ' · visceral / OSA risk'];
       }
       case 'betablk':
         return r.v === 'yes' ? ['est', '⚠ blunts HRmax & resting HR — HR-based VO₂ / zones flagged'] : ['', '— none · HR-based calcs valid'];
@@ -11745,12 +11768,23 @@ function renderKpiGridPx(r) {
     const r7 = hist.rows.slice(-7);
     if (r7.length >= 3) {
       const r7txt = pxSpanTxt(r7);
-      ari = r.dispRm == null ? null : +(r.dispRm / pxMean(r7.map((x) => x.rmssd))).toFixed(2);
-      ariSub = '>1.05 = above ' + r7txt + ' base';
-      const sd7 = r7.map((x) => x.sdnn);
-      const sg = pxStd(sd7);
+      /* ∅ A NIGHT THAT MEASURED NO rMSSD IS NOT A NIGHT OF 0 ms. `pulsedex-app.js` writes both
+         columns through `_r1`, which answers `null` for a value the night refused (a clock seam) or
+         never measured, and `pxMean` sums with `+`, where `null` is 0. ONE unmeasured night in the
+         last seven therefore pulled the baseline down about 14 % and inflated the ratio against it;
+         seven of them made the mean 0, and `dispRm / 0` is `Infinity`, which is not `null`, so the
+         intra-recording fallback below was skipped and the card graded `good` on `ari > 1`.
+         The baseline now counts only the nights that measured one, keeps the ≥ 3 floor it already
+         had, and NAMES the covered count beside the value when it is short — §∅, a reduced
+         COVERAGE annotates where a discontinuity refuses. */
+      const rm7 = r7.map((x) => x.rmssd).filter(Number.isFinite);
+      const rm7m = rm7.length >= 3 ? pxMean(rm7) : null;
+      ari = r.dispRm == null || !(rm7m > 0) ? null : +(r.dispRm / rm7m).toFixed(2);
+      ariSub = '>1.05 = above ' + r7txt + ' base' + (rm7.length < r7.length ? ' · n ' + rm7.length + ' of ' + r7.length : '');
+      const sd7 = r7.map((x) => x.sdnn).filter(Number.isFinite);
+      const sg = sd7.length >= 3 ? pxStd(sd7) : null;
       sdz = sg && r.dispSd != null ? +((r.dispSd - pxMean(sd7)) / sg).toFixed(2) : null;
-      sdzSub = 'vs ' + r7txt + ' baseline';
+      sdzSub = 'vs ' + r7txt + ' baseline' + (sd7.length < r7.length ? ' · n ' + sd7.length + ' of ' + r7.length : '');
     }
   }
   // Intra-recording fallbacks so both always generate (esp. overnight, no log loaded)
@@ -11770,7 +11804,12 @@ function renderKpiGridPx(r) {
     sdzSub = 'vs population norm';
   }
   const vei = r.dispRm == null ? null : +(r.dispRm / r.dispHr).toFixed(2);
-  const D = (cur, key, inv) => (cur != null && prev && isFinite(prev[key]) ? { d: cur - prev[key], inv: !!inv } : null);
+  /* ∅ `isFinite(null)` is TRUE — the global coerces, and `null`, `''` and `false` all become 0.
+     The previous row's metrics come from `pulsedex-app.js` `_r1`, which writes `null` for a value
+     the night did not measure, so this guard admitted that `null` and published `cur - null`: a
+     "vs prev" delta equal to the WHOLE current value, as if the earlier night had measured 0.
+     `Number.isFinite` does not coerce. `cur` carries the same test for the same reason. */
+  const D = (cur, key, inv) => (Number.isFinite(cur) && prev && Number.isFinite(prev[key]) ? { d: cur - prev[key], inv: !!inv } : null);
   /* ∅ `_kc`, `_kd` and `_kn` live at module scope — one grader pair and one formatter. */
   const _kpn = r.longRec ? r.dispPn : r.pnn50;
   const K = [
