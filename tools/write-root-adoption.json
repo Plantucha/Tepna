@@ -15,6 +15,16 @@
      "wrapper": "writeRootOrDie",
      "reading": "`--write` writes a tracked work-unit artifact, `audits/ABSENCE-SURVEY-2026-09-22-STATE.json`, which a wrong checkout loses; every read keeps its own reach, so another checkout may still import `LEDGER`"
     },
+    "tools/brief-header-claims.mjs": {
+     "since": "2026-11-29",
+     "wrapper": "writeRootOrDie",
+     "reading": "`--write-baseline` rewrites the tracked ratchet `tools/brief-header-claim-baseline.json` that `verify:brief-header-claims` judges against `--base`, so a wrong checkout loses the freeze and reds a tree nobody is editing; every other mode writes nothing"
+    },
+    "tools/build-analysis.mjs": {
+     "since": "2026-11-29",
+     "wrapper": "writeRootOrDie",
+     "reading": "a write run rebundles the analysis tool pages under `tools/` in place, a generated tree CI re-checks with `--check`, so a wrong checkout leaves this unit's pages stale; `--check` and `--selftest` write nothing"
+    },
     "tools/ecg-physionet-differential.mjs": {
      "since": "2026-11-14",
      "wrapper": "writeRootOrDie",
@@ -29,6 +39,16 @@
      "since": "2026-11-03",
      "wrapper": "writeRootOrDie",
      "reading": "it writes a tracked work-unit artifact, `changes/<slug>.md`, which a wrong checkout loses (row 2026-11-02-a-tool-run-by-absolute-path-writes-into-its-own-checkout)"
+    },
+    "tools/paper-claim-markers.mjs": {
+     "since": "2026-11-29",
+     "wrapper": "writeRootOrDie",
+     "reading": "`--write-baseline` rewrites the tracked ratchet `tools/paper-claim-marker-baseline.json` that `verify:paper-claim-markers` judges against `--base`, so a wrong checkout loses the freeze; every other mode writes nothing"
+    },
+    "tools/paper-reference-use.mjs": {
+     "since": "2026-11-29",
+     "wrapper": "writeRootOrDie",
+     "reading": "`--write-baseline` rewrites the tracked ratchet `tools/paper-reference-baseline.json` that `verify:paper-references` judges against `--base`, so a wrong checkout loses the freeze; every other mode writes nothing"
     },
     "tools/release.mjs": {
      "since": "2026-11-15",
@@ -74,8 +94,6 @@
     "tools/analysis-rerun.mjs",
     "tools/beat-error-recovery.mjs",
     "tools/board-note.mjs",
-    "tools/brief-header-claims.mjs",
-    "tools/build-analysis.mjs",
     "tools/build-docs.mjs",
     "tools/compute-feeder.mjs",
     "tools/corpus-census.mjs",
@@ -96,8 +114,6 @@
     "tools/nsrr-criterion-sweep.mjs",
     "tools/nsrr-oxydex-odi.mjs",
     "tools/nsrr-score-pool.mjs",
-    "tools/paper-claim-markers.mjs",
-    "tools/paper-reference-use.mjs",
     "tools/pat-three-corner.mjs",
     "tools/per-group-coverage.mjs",
     "tools/pin-coverage.mjs",
