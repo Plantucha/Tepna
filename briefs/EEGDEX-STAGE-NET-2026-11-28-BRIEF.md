@@ -1,6 +1,6 @@
 <!-- Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0 -->
 
-**Status:** PROPOSED — 2026-11-28 · **Created:** 2026-11-28
+**Status:** IN-PROGRESS — 2026-11-28 · **Created:** 2026-11-28
 
 # Build Brief — the p88 EEG stage net for EEGDex (the second model)
 
@@ -124,25 +124,26 @@ fleet-wide, and this unit fixes the row rather than logs it.
 
 ## 7. The acceptance items
 
-The six steps of @kestrel's #9676, and the seventh from §6:
+The six steps of @kestrel's #9676, and the seventh from §6. Items 1 and 2 landed in #6097; items
+3, 4, 7 and 8 land in the PR that carries this edit; items 5 and 6 are the next unit.
 
-- [ ] **1 · The brief is the first diff.** This file, with the licence answer of §5 in
+- [x] **1 · The brief is the first diff.** This file, with the licence answer of §5 in
       `THIRD-PARTY.md`. No weight and no code in this PR.
-- [ ] **2 · The licence table covers all 14 names, and it answers the derived-model question.**
+- [x] **2 · The licence table covers all 14 names, and it answers the derived-model question.**
       §5 above. A licence that blocked the inline would stop the port here, and none does.
-- [ ] **3 · The build inlines the weights at author time, as a cited constant.** A
+- [x] **3 · The build inlines the weights at author time, as a cited constant.** A
       `<script type="application/json" id="egBuiltinNet">` block beside `egBuiltinModel`, from
       `eeg-stage-net-p88-2026-11-28.json`. **No network, and no `.pt` read at runtime.** The file
       names its source by sha256 and its rounding by §4.
-- [ ] **4 · `eegdex-stage-net.js` evaluates the file,** under the rule of §3, and it refuses a file
+- [x] **4 · `eegdex-stage-net.js` evaluates the file,** under the rule of §3, and it refuses a file
       whose `schema` is not `tepna.stage-net/1`.
 - [ ] **5 · The net is a SWAPPABLE model beside the formula.** A reader gives another file of the
       same schema to the drop zone, and the node recognises it by its own `schema` field. The
       formula stays the default, and the net's switch starts OFF.
 - [ ] **6 · The deep score shows beside the stage.** The heart-signal rule stays out.
-- [ ] **7 · `EEGDex.html` carries the attribution notice of §6,** for all three model files, in a
+- [x] **7 · `EEGDex.html` carries the attribution notice of §6,** for all three model files, in a
       reader-facing section.
-- [ ] **8 · The known-answer fixture of board #9679 is a committed test vector.** 240 synthetic
+- [x] **8 · The known-answer fixture of board #9679 is a committed test vector.** 240 synthetic
       epochs, the tolerance 1e-4 absolute, asserted in `tests/dex-tests.js` against the inlined
       weights, so CI reproduces §3 and not only this brief.
 
@@ -173,11 +174,16 @@ carry their own names, because a borrowed reason tells a reader the wrong thing.
 
 ## 10. Open questions
 
-- **The per-night scaling of the 35 columns is BEFORE the fixture.** Board #9679 states that limit:
-  the fixture starts at the 38 prepared inputs, and `seqnet72.tensorise` scales the block before
-  them. The formula port already reads the same block, so the port owes ONE check of that step
-  against the formula's `prepare`, and the check has no fixture of its own. Item 4 owes that
-  comparison in its PR body.
+- ~~**The per-night scaling of the 35 columns is BEFORE the fixture.**~~ ANSWERED, by reading the
+  fit's own loader: that step IS the formula's `prepare`, operation for operation, and not a
+  similar step. The loader reads 36 columns (the 35 of block `eeg`, then `time_of_night`), counts
+  the absent share of those 36 as `miss`, sets one `present` flag from the whole night, fills every
+  non-finite value with 0 and cuts to [-8, 8]. The net's tool sets no rank transform, so no other
+  step runs. `eeg-stage-model-base-2026-11-17.json` states the same sequence in its own `prepare`
+  field. The one step the net adds is the standardisation `(x - mu) / sd`, and those 76 numbers are
+  in the model file. **So `eegdex-stage-net.js` CALLS `EEGSTAGE.prepare` rather than carrying a
+  second copy**, and a test holds the raw-column path against the prepared path to the last bit.
+  The PR body of item 4 records the reading.
 - **Whether the net's switch and the formula's switch are one control or two.** The formula's switch
   exists. A second one doubles the states a reader can reach. I lean to ONE control with three
   settings, and the PR of item 5 decides it with the render surface in front of me.
