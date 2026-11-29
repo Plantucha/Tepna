@@ -6005,6 +6005,13 @@
       "op": "type-argument substitution inside `typing.cast`, which is the identity at runtime",
       "probe": "No probe is possible and none is owed: the value on both sides is `self._runs`, so every input is a non-distinguishing input. The same argument as the `recording_newest_mtime` entry in this module.",
       "why": "`typing.cast` IS THE IDENTITY FUNCTION AT RUNTIME. Its body is `return val`, so `cast(None, v)` returns `v` whatever the first argument says. mypy in the same `check.sh` owns the mutation: `runs` then types as None and `runs.count_step(...)` reports an error. A cast and not isinstance, because a test replaces `_runs` with a spy. FALSIFY THIS by finding any first argument to `cast` that changes its return value."
+    },
+    {
+      "brief": "MUSE-ATHENA-PROTOCOL §2.6 — the headband motion stream and its gravity reading (#6194)",
+      "class": "no-distinguishing-input",
+      "key": "- runs = cast(_CounterGapSidecar, self._runs) # a `musemotion` writer always builds one | + runs = cast(None, self._runs) # a `musemotion` writer always builds one",
+      "probe": "Loaded the ORIGINAL writers.py and a copy carrying ONLY this mutation (line 2248, under separate module names, bytecode off) and ran the same battery of 180 `musemotion` sessions through each on 2026-11-29: 5 sample shapes (at rest, a 3-field sample, free fall, in motion, 2 fields) x 6 record-index sequences (clean, a 3-record gap, a repeat, a counter wrap, one sample, none) x 3 phone gaps (0, 1500, 7 ms) x fsync on/off. Compared every output file in the session directory by SHA-256, plus the sidecar's runs/steps/unexamined/errors counters, the gravity latch and the writer's row count. 0 of 180 sessions differed in any of those.",
+      "why": "`typing.cast` returns its SECOND argument unexamined; its first is a type expression that no runtime path reads. So the mutation is invisible to every input by construction — the same reason the sibling cast on line 2226 carries no behaviour either. mypy is what reads this call, and the gate's mypy leg is where a wrong type here would be caught; a test cannot be."
     }
   ],
   "solid_night.py": [
@@ -6633,5 +6640,14 @@
       "why": "The mutant always opens for append. `resume` is false only when the path is absent, holds zero bytes, or was just truncated to zero bytes. Append and write both leave an empty file in all three states, and the header write that follows is identical, so no input separates them."
     }
   ],
-  "polar_pmd.py": []
+  "polar_pmd.py": [],
+  "muse_athena.py": [
+    {
+      "brief": "MUSE-ATHENA-PROTOCOL §2.6 — the headband motion stream and its gravity reading (#6194)",
+      "class": "no-distinguishing-input",
+      "key": "- return abs(norm - 1.0) <= MOTION_GRAVITY_TOL_G | + return abs(norm - 1.0) < MOTION_GRAVITY_TOL_G",
+      "probe": "The two predicates can only disagree where `abs(norm - 1.0)` EQUALS the tolerance, and `norm` is `sqrt(sq) / 16384.0` where `sq` is a sum of three squares of int16 fields — so `sq` is always a non-negative integer and the reachable domain is enumerable. Scanned every integer `sq` within 1e6 of each boundary on 2026-11-29 (4,000,002 values, three orders of magnitude wider than the band one ULP of `sq` can move the norm across, which is ~2e-9 g): 0 values where `<=` and `<` disagree. Also printed the 5 nearest doubles to each boundary with their `abs(norm - 1.0)`: none equals the tolerance.",
+      "why": "MOTION_GRAVITY_TOL_G is 0.02, which is not a dyadic rational: as a double it is the ODD multiple 5764607523034235 x 2**-58. For any `norm` in [0.5, 2] the subtraction `norm - 1.0` is EXACT (Sterbenz), so its result is a multiple of 2**-53 and can never equal an odd multiple of 2**-58; outside [0.5, 2] the difference exceeds 0.5. The boundary case is therefore unreachable in float arithmetic, for every input, and the tolerance itself is the measured number from brief §2.6 rather than something a test may choose."
+    }
+  ]
 }

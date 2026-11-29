@@ -122,6 +122,10 @@ def test_a_note_that_cannot_be_written_is_COUNTED_never_silent(tmp_path):
     sc._fh = _Broken()
     sc.note("motion-gravity norm_g=1.0000")
     assert sc.errors == 1
+    sc.note("a second note, onto the same full disk")
+    # The count ACCUMULATES. An assignment there reads as one failure however many there were, so a
+    # sidecar that lost every note would report the same number as one that lost a single note.
+    assert sc.errors == 2
 
 
 # ── the writer: one row per sample, both clocks, the gravity reading noted ONCE ───────────────────────
@@ -189,3 +193,46 @@ def test_a_RESTING_stream_writes_no_gap_row_and_the_final_line_says_it_LOOKED(tm
     w.close()
     text = open(str(tmp_path / "c_MOTIONRUNS.txt")).read()
     assert "# final rule=counter-gap examined=2 rows=0 unexamined=1 errors=0" in text
+
+
+def test_a_sample_of_EXACTLY_three_fields_is_still_a_READING(tmp_path):
+    """The boundary of "could not look". Three fields are the whole accelerometer triple, so a sample
+    carrying exactly three is measurable — and a function that answered `None` there would turn a real
+    reading into an absence (the §∅ error in the other direction)."""
+    assert M.accel_norm_g((16384, 0, 0)) == 1.0
+    assert M.accel_reads_as_gravity((16384, 0, 0)) is True
+    assert len((16384, 0, 0)) == M.MOTION_ACCEL_FIELDS
+    assert M.accel_norm_g((16384, 0)) is None, "two fields are one short: no reading"
+
+
+def test_the_GRAVITY_NOTE_LATCH_starts_closed_as_a_BOOLEAN_not_as_an_absence(tmp_path):
+    """The latch is a two-state fact about THIS session — the note is written or it is not — so it is
+    `False` before the first sample, never `None`. §∅ reserves `None` for a value nobody measured, and
+    "no note yet" is measured: the writer knows it has written none."""
+    w = _writer(tmp_path, "l_MOTION.txt")
+    assert w._gravity_noted is False
+    w.write_muse_motion(T0, 1, 7, AT_REST)
+    assert w._gravity_noted is True
+    w.close()
+
+
+def test_the_gap_row_carries_the_PHONE_DURATION_the_absent_span_covered(tmp_path):
+    """The gap row's duration is what turns "three records absent" into "1.5 s of absent motion", and
+    it is the only field that says so: the record indices count packets, not time. Every sample in the
+    tests above shares one stamp, so a duration of 0.0 read as green there whatever the arithmetic.
+
+    1500.0 is the one value that is right: a factor error reads 0.0015 or 1.5, a dropped operand reads
+    blank, and an off-by-one scale reads 1501.5."""
+    w = _writer(tmp_path, "d_MOTION.txt")
+    w.write_muse_motion(T0, 1, 7, AT_REST)
+    w.write_muse_motion(T0 + _dt.timedelta(milliseconds=1500), 2, 12, AT_REST)
+    w.close()
+    rows = [
+        ln
+        for ln in open(str(tmp_path / "d_MOTIONRUNS.txt")).read().splitlines()
+        if "counter-gap" in ln and not ln.startswith("#")
+    ]
+    assert len(rows) == 1, rows
+    f = rows[0].split(";")
+    assert f[2:5] == ["7", "12", "4"], f
+    assert f[5] == "1500.0", f"the absent span lasted 1.5 s of phone time, not {f[5]!r}"
