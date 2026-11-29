@@ -710,13 +710,37 @@
     };
   }
 
-  /** The scan as it ships on a node export: counts and the bar that judged them. */
+  /** The scan as it ships on a node export: counts and the bar that judged them.
+   *
+   * `stamps` and `skipped` are the DENOMINATOR of the stamp column, and they ride BOTH shapes.
+   * Without them `n` is the same number for a clean 38-row column and a 40-row column two of whose
+   * rows never parsed, and when those two rows sit at either EDGE every one of the other thirteen
+   * keys agrees as well, so the two export byte-identically — the fabricated-completeness shape
+   * ∅ forbids, and the same defect `rowsDropped` carries in `export-schema.js`. An INTERIOR
+   * unparseable row does leak into `dropouts`, which is a different fact: a dropout is a sample the
+   * device never sent, a skipped stamp is one the column never carried in parseable form.
+   * The REFUSED shape needs the pair more than the verdict shape does, because `seamScan` refuses
+   * below `CK_SEAM_MIN_STAMPS` and still counts what it threw away (`:181`), so a column almost
+   * none of which parsed can state that rather than only `scanned: false`. An absent scan reports
+   * `null` and never `0`, because `0` skipped is a measurement that something made. */
   function seamSummary(scan) {
-    if (!scan || scan.ok !== true) return { scanned: false, reason: scan && scan.reason ? scan.reason : 'no-seam-scan', seams: null, dropouts: null, barMs: null, forwardDecidable: null };
+    if (!scan || scan.ok !== true)
+      return {
+        scanned: false,
+        reason: scan && scan.reason ? scan.reason : 'no-seam-scan',
+        seams: null,
+        dropouts: null,
+        barMs: null,
+        stamps: scan && typeof scan.stamps === 'number' ? scan.stamps : null,
+        skipped: scan && typeof scan.skipped === 'number' ? scan.skipped : null,
+        forwardDecidable: null
+      };
     return {
       scanned: true,
       reason: null,
       n: scan.n,
+      stamps: scan.stamps,
+      skipped: scan.skipped,
       seams: scan.seams.length,
       dropouts: scan.dropouts.length,
       reorders: scan.reorders.length,
