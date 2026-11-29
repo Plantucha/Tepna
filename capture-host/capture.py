@@ -14732,7 +14732,7 @@ async def sd_watchdog():
     period = sdnotify.watchdog_period_sec()
     if period is None:
         return
-    log.info("systemd watchdog: heartbeat every %.0fs", period)
+    log.info("systemd watchdog: heartbeat every %gs", period)  # %g, not %.0f: a sub-second cadence is real
     while not _STOP.is_set():
         sdnotify.sd_notify("WATCHDOG=1")
         await asyncio.sleep(period)
