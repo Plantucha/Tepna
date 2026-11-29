@@ -117,6 +117,11 @@ expect PASS '…and 200 lines with a last newline too'    "$(response 'seq 1 200
 expect TRIM '…but 201 lines are trimmed'                "$(response 'seq 1 201' "$L201")"
 expect TRIM 'a long stderr counts as well'              "$(response 'x' 'a' '.tool_response.stderr = ([range(300)|tostring]|join("\n"))')"
 expect PASS '…and a short one does not'                 "$(response 'x' 'a' '.tool_response.stderr = "one"')"
+X4000="$(head -c 4000 /dev/zero | tr '\0' x)"
+expect PASS '4,000 characters on one line stay whole'   "$(response 'x' "$X4000")"
+expect TRIM '…but 4,001 are trimmed'                    "$(response 'x' "${X4000}y")"
+expect TRIM '150 lines of 100 characters (lines under 200)' "$(response 'x' 'a' '.tool_response.stdout = ([range(150)|"\(.)"+("z"*96)]|join("\n"))')"
+expect TRIM 'a long-line stderr counts as well'         "$(response 'x' 'a' ".tool_response.stderr = \"${X4000}y\"")"
 
 echo "── results this hook must not touch ─────────────────────────────────────"
 expect PASS 'a tool that is not Bash'                   "$(response 'x' "$L500" '.tool_name = "Read"')"
@@ -139,7 +144,7 @@ expect TRIM 'the hatch merely NAMED is data'            "$(response 'echo CLAUDE
 
 # ⚠ THE HOOK MUST DRAIN STDIN BEFORE IT EXITS, AND THE HATCH IS THE EARLIEST EXIT. A payload past
 # `fs.pipe-max-size` cannot be absorbed, so a hook that exits unread leaves the writer on SIGPIPE.
-# The blob is ONE line, so the working path reads it all and then has nothing to trim.
+# The blob is ONE line, so the working path reads it all and trims it by the character rule.
 head -c "$_PROBE_BYTES" /dev/zero | tr '\0' x > "$TMP/big"
 [ "$(wc -c < "$TMP/big")" = "$_PROBE_BYTES" ] || { echo "  FAIL  the derived payload was not built"; fail=$((fail+1)); }
 jq -nc --rawfile o "$TMP/big" '{tool_name:"Bash",tool_input:{command:"x"},tool_response:{stdout:$o,stderr:"",isImage:false}}' > "$TMP/big.json"
@@ -207,6 +212,26 @@ out="$(TMPDIR=/nonexistent-xyz bash "$H" < "$TMP/payload.json")"; rc=$?
 if [ "$rc" = 0 ] && [ -z "$out" ]; then echo "  ok    no writable scratch means no trim, exit 0"
 else echo "  FAIL  with no scratch: rc=$rc, $(wc -c <<<"$out") bytes"; fail=$((fail+1)); fi
 
+# The character rule: 10,000 characters on one line keep 2,400 + 1,600 around one counting line.
+X10K="$(head -c 10000 /dev/zero | tr '\0' x)"
+response x "$X10K" > "$TMP/payload.json"
+txt="$(bash "$H" < "$TMP/payload.json" | jq -r '.hookSpecificOutput.updatedToolOutput.stdout')"
+f="$(sed -n '2s/^… 6000 characters omitted, full output: //p' <<<"$txt")"
+if [ "$(sed -n 1p <<<"$txt")" = "${X10K:0:2400}" ] && [ "$(sed -n 3p <<<"$txt")" = "${X10K:0:1600}" ] \
+   && [ -n "$f" ] && [ "$(cat "$f" 2>/dev/null)" = "$X10K" ]; then
+  echo "  ok    10,000 characters keep 2,400 + 1,600, and the file holds all 10,000"
+else echo "  FAIL  the character rule kept the wrong text or file '$f'"; fail=$((fail+1)); fi
+# Both rules: 500 lines of 50 characters trim by lines, then the 101 kept lines trim by characters.
+# The line rule's counting line sits near character 2,700, so the character rule removes it. The
+# character counting line names the same file, so no part of the output is lost.
+response x 'a' '.tool_response.stdout = ([range(500)|"L\(.)-"+("w"*40)]|join("\n"))' > "$TMP/payload.json"
+txt="$(bash "$H" < "$TMP/payload.json" | jq -r '.hookSpecificOutput.updatedToolOutput.stdout')"
+f="$(sed -n 's/^… [0-9]* characters omitted, full output: //p' <<<"$txt")"
+if [ "${#txt}" -le 4200 ] && [ -n "$f" ] && [ "$(tail -n1 <<<"$txt" | cut -c1-5)" = L499- ] \
+   && [ "$(wc -l < "$f" 2>/dev/null)" = 499 ]; then
+  echo "  ok    both rules apply, the last line survives, and the file holds all 500 lines"
+else echo "  FAIL  both rules: ${#txt} characters, file '$f'"; fail=$((fail+1)); fi
+
 echo "── structural ───────────────────────────────────────────────────────────"
 # exit 2 from a PostToolUse hook reports an error to the session. This hook never does that.
 bad=0
@@ -223,7 +248,7 @@ else echo "  FAIL  the last line is '$last'"; fail=$((fail+1)); fi
 n=$(head -n -1 "$H" | grep -cE '^exit 0[[:space:]]*$')
 if [ "$n" -eq 0 ]; then echo "  ok    no top-level early exit above it"
 else echo "  FAIL  $n top-level 'exit 0' above the last line — dead code below"; fail=$((fail+1)); fi
-for want in 'TRIM_HEAD=60' 'TRIM_TAIL=40' 'TRIM_THRESHOLD=200'; do
+for want in 'TRIM_HEAD=60' 'TRIM_TAIL=40' 'TRIM_THRESHOLD=200' 'TRIM_CHARS=4000' 'TRIM_HEAD_CHARS=2400' 'TRIM_TAIL_CHARS=1600'; do
   if grep -qF "$want" "$H"; then printf '  ok    the hook declares %-42s\n' "$want"
   else printf '  FAIL  the hook no longer declares %s — this test is now lying\n' "$want"; fail=$((fail+1)); fi
 done
