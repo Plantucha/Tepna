@@ -106,6 +106,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, basename } from 'node:path';
 import { recoverStale } from './mutate-recover.mjs';
+import { memFold, memMiB, newMemAcc, newPoolAcc, poolFold, readProcMem } from './proc-mem-core.mjs';
 import { isCliEntry } from './argv-guard.mjs'; // the ONE CLI-entry predicate, symlink-safe
 import { createHash } from 'node:crypto';
 
@@ -1205,6 +1206,102 @@ export function suiteArgs(filter) {
 export function suiteEnv(base, bail) {
   return { ...base, DEX_PROGRESS: '1', ...(bail ? { DEX_BAIL: '1' } : {}) };
 }
+/* ── WHAT THE POOL HOLDS, WHICH `MemoryPeak` CANNOT SAY ──────────────────────────────
+   The four paragraphs above this file's `JOB_BYTES` name `VmHWM` as the instrument that can judge the
+   fleet's 8 GB per-consumer rule, and until now this tool read it NOWHERE. Every figure it had was a
+   cgroup `MemoryPeak`, which charges reclaimable page cache and therefore over-reads a process's own
+   footprint by a factor measured between 0.78x and 8.41x (residue
+   `2026-09-23-memorypeak-is-a-cgroup-figure`). So `tepna-nightly-triage.service` could report a
+   9.59 GiB peak and no reader could say whether any consumer held over 8 GB. `corpus-tier.mjs` has
+   reported its own held memory since 2026-10; this is the same reader, over the WORKERS as well.
+
+   THREE FIGURES, AND EACH ANSWERS A DIFFERENT QUESTION. None may be quoted alone:
+   · `selfHWMKb` — this process. One read at report time is the whole run, because the kernel keeps
+     `VmHWM` monotonically.
+   · `maxWorkerHWMKb` — did ANY ONE worker breach the rule. A maximum never adds two workers.
+   · `peakSumRssKb` — did the POOL. An instantaneous sum is the only way to ask it, and it is wrong
+     in the other direction: it cannot see two workers that both peaked between samples. The measured
+     size of that error is in the paragraph at `JOB_BYTES` — 16 workers summed 7.88 GB by snapshot
+     against a 16.57 GB cgroup peak.
+
+   ⚠️ A WORKER SHORTER THAN ONE SAMPLING INTERVAL CONTRIBUTES NO FIGURE, and the count of those ships
+   as `workersNeverSampled` rather than being absorbed into a maximum that then reads complete. A
+   worker here runs tens of seconds, so the interval below is ~35 samples of the shortest one.
+   ⚠️ AND THE SERIAL PATH REPORTS NO POOL FIGURE AT ALL: `--jobs 1` runs its suite through
+   `execFileSync`, which blocks the event loop, so no timer can fire. That case reads `samples: 0`
+   with a reason, never a zero (§∅). */
+const POOL_SAMPLE_MS = 2000;
+const poolPids = new Set();
+const poolSampledPids = new Set();
+const poolHeld = newPoolAcc();
+const poolSwap = newMemAcc();
+let poolWorkersNeverSampled = 0;
+let poolTimer = null;
+
+function poolSampleOnce() {
+  const rows = [];
+  for (const pid of poolPids) {
+    const r = readProcMem(pid);
+    if (r.rssKb !== null) poolSampledPids.add(pid);
+    rows.push(r);
+  }
+  poolFold(poolHeld, rows);
+  /* `VmSwap` carries no high-water, so this process's swap is only ever a sampled maximum — the one
+     figure here that genuinely needs the timer. */
+  memFold(poolSwap, readProcMem());
+}
+
+/* NO SAMPLE AT ENROLMENT, deliberately. A child one millisecond old holds almost nothing, so the
+   sample would not move a maximum, and it WOULD mark the pid sampled — which is how
+   `workersNeverSampled` would quietly read 0 for a pool of workers nobody ever measured. */
+function poolEnrol(pid) {
+  if (pid == null) return;
+  poolPids.add(pid);
+  if (poolTimer === null) {
+    poolTimer = setInterval(poolSampleOnce, POOL_SAMPLE_MS);
+    if (poolTimer.unref) poolTimer.unref();
+  }
+}
+
+function poolRetire(pid) {
+  if (pid == null) return;
+  if (poolPids.delete(pid) && !poolSampledPids.has(pid)) poolWorkersNeverSampled++;
+  poolSampledPids.delete(pid);
+  if (poolPids.size === 0 && poolTimer !== null) {
+    clearInterval(poolTimer);
+    poolTimer = null;
+  }
+}
+
+/* Exported so the selftest judges the real reporter rather than a restatement of it. */
+export function heldMemoryFields(acc = poolHeld, swap = poolSwap, neverSampled = poolWorkersNeverSampled, selfRead = readProcMem) {
+  const self = selfRead();
+  const reasons = [];
+  if (acc.samples === 0) reasons.push('no sample was taken: the serial path runs its suite synchronously, or every worker ended inside one interval');
+  if (acc.reason) reasons.push(acc.reason);
+  if (self.reason) reasons.push(self.reason);
+  return {
+    sampleEveryMs: POOL_SAMPLE_MS,
+    samples: acc.samples,
+    selfHWMKb: self.hwmKb,
+    selfSwapMaxKb: swap.vmSwapMaxKb,
+    maxWorkerHWMKb: acc.maxWorkerHWMKb,
+    peakSumRssKb: acc.peakSumRssKb,
+    peakSumAtLive: acc.peakSumAtLive,
+    workersNeverSampled: neverSampled,
+    reason: reasons.length ? reasons.join('; ') : null
+  };
+}
+
+export function heldMemoryNote(f) {
+  return (
+    `  memory held: self VmHWM ${memMiB(f.selfHWMKb)} MiB · worst worker VmHWM ${memMiB(f.maxWorkerHWMKb)} MiB · ` +
+    `pool RSS sum at its peak ${memMiB(f.peakSumRssKb)} MiB over ${f.peakSumAtLive === null ? 'null' : f.peakSumAtLive} live worker(s), ` +
+    `from ${f.samples} sample(s) every ${f.sampleEveryMs} ms · ${f.workersNeverSampled} worker(s) never sampled` +
+    `${f.reason ? ` · ${f.reason}` : ''}`
+  );
+}
+
 function runSuiteAsync(filter, cwd, timeoutMs, quarantineMs) {
   return new Promise((resolve) => {
     /* DEX_BAIL stops the suite at the first FAILING group. Measured on a real clock.js mutant:
@@ -1219,6 +1316,9 @@ function runSuiteAsync(filter, cwd, timeoutMs, quarantineMs) {
       timeout: timeoutMs || 900000,
       env: suiteEnv(process.env, BAIL)
     });
+    /* The pool's held-memory sampler follows the CHILD, so it starts when the first worker exists and
+       stops when the last one goes. It is not a watchdog and never kills anything. */
+    poolEnrol(ch.pid);
     let out = '';
     /* The promise settles exactly once: the no-progress watchdog and the close handler race, and
        whichever fires first wins. Without the guard a SIGKILLed child whose 'close' arrives late
@@ -1229,6 +1329,9 @@ function runSuiteAsync(filter, cwd, timeoutMs, quarantineMs) {
       if (settled) return;
       settled = true;
       if (watch) clearInterval(watch);
+      /* Retire before resolving: the pid is gone either way, and a sampler still holding it would
+         read ENOENT and count the worker as live-but-unreadable. */
+      poolRetire(ch.pid);
       resolve(v);
     };
     /* ── THE NO-PROGRESS WATCHDOG ──
@@ -2691,6 +2794,9 @@ async function runFile(file) {
     const cseam = canarySeamNote(canaryState, canarySeam);
     if (cseam) process.stderr.write(cseam);
   }
+  /* Printed for every run, including one that reports no pool figure: a line that says the sampler
+     never ran is the finding, and a silent omission reads as a clean sweep. */
+  process.stderr.write(heldMemoryNote(heldMemoryFields()) + '\n');
   return {
     file,
     /* A rate nobody can trust is worse than no rate: on a failed canary the counts are still emitted
@@ -2726,6 +2832,10 @@ async function runFile(file) {
        `jobs: 1, degradedSerial: true`, so two runs of the same command are no longer identical on
        paper while one of them paid four times the wall clock. */
     degradedSerial,
+    /* WHAT THE RUN HELD, which the unit's cgroup `MemoryPeak` cannot say. Three figures, each
+       answering a different question, and the block above `POOL_SAMPLE_MS` says what each is wrong
+       about. This is the field that makes the 8 GB per-consumer rule judgeable per run. */
+    heldMemory: heldMemoryFields(),
     // the canary is scaffolding, not a measurement — it must not enter the denominator it guards
     tested: picked.length - (canaryMu ? 1 : 0) + resumedCount + reusedCount,
     killed: canaryState === 'FAILED' ? null : killed,
@@ -3730,6 +3840,45 @@ function selftest() {
   );
   ck('phases · a whole-file run says the count once, not "27 of 27"', phaseNote({ file: 'a.js', baseMs: 1000, estMs: 1000, jobs: 1, priced: 27, inFile: 27 }).includes('over 27 mutant(s)'), true);
   ck('phases · no count ⇒ the old line, never a fabricated population', phaseNote({ file: 'a.js', baseMs: 1000, estMs: 1000, jobs: 1 }).includes('mutant(s)'), false);
+  /* ── held memory: the figures that judge the 8 GB per-consumer rule ──
+     Every check here is a known answer over the pure core, because the thing being pinned is the
+     ARITHMETIC of the claim, not what this box happens to hold today. */
+  const _pa = newPoolAcc();
+  poolFold(_pa, [
+    { hwmKb: 900, rssKb: 800, swapKb: 0, reason: null },
+    { hwmKb: 700, rssKb: 600, swapKb: 0, reason: null }
+  ]);
+  poolFold(_pa, [{ hwmKb: 1200, rssKb: 100, swapKb: 0, reason: null }]);
+  ck('held · the pool sum is kept at its LARGEST sample, never at the last one', _pa.peakSumRssKb, 1400);
+  ck('held · the live count travels with the sum it belongs to', _pa.peakSumAtLive, 2);
+  ck('held · the worst worker is a maximum across samples, not within one', _pa.maxWorkerHWMKb, 1200);
+  ck('held · every sample is counted, including the one that did not win', _pa.samples, 2);
+  const _pb = newPoolAcc();
+  poolFold(_pb, [
+    { hwmKb: null, rssKb: null, swapKb: null, reason: '/proc/9/status unreadable: ENOENT' },
+    { hwmKb: 500, rssKb: 400, swapKb: 0, reason: null }
+  ]);
+  ck('held · a worker that already exited is not counted live', _pb.peakSumAtLive, 1);
+  ck('held · a worker that already exited adds nothing to the sum', _pb.peakSumRssKb, 400);
+  ck('held · an exited child is the NORMAL end of sampling, so ENOENT carries no reason forward', _pb.reason, null);
+  const _pc = newPoolAcc();
+  poolFold(_pc, [{ hwmKb: null, rssKb: null, swapKb: null, reason: '/proc/7/status names no VmHWM, VmRSS, VmSwap' }]);
+  ck('held · an instrument that genuinely failed DOES carry its reason forward', _pc.reason, '/proc/7/status names no VmHWM, VmRSS, VmSwap');
+  ck('held · a sample where nothing was readable leaves the sum null, never 0 (∅)', _pc.peakSumRssKb, null);
+  const _noSelf = () => ({ hwmKb: null, rssKb: null, swapKb: null, absent: ['VmHWM'], reason: '/proc/self/status unreadable: ENOENT' });
+  const _f0 = heldMemoryFields(newPoolAcc(), newMemAcc(), 0, _noSelf);
+  ck('held · no sample reads as null with a reason, never as 0 MiB (∅)', _f0.peakSumRssKb === null && _f0.maxWorkerHWMKb === null && _f0.selfHWMKb === null, true);
+  ck('held · and the reason says WHY nothing was sampled', /no sample was taken/.test(_f0.reason), true);
+  ck('held · a self read that failed is named too, rather than dropped', /proc\/self\/status unreadable/.test(_f0.reason), true);
+  ck('held · the note prints an unmeasured figure as null, so no reader can quote a 0', heldMemoryNote(_f0).includes('self VmHWM null MiB'), true);
+  ck('held · the note always states the sample count, so a maximum is never read as a peak', /from 0 sample\(s\)/.test(heldMemoryNote(_f0)), true);
+  ck('held · a worker shorter than one interval is COUNTED, never absorbed', heldMemoryNote(heldMemoryFields(newPoolAcc(), newMemAcc(), 3, _noSelf)).includes('3 worker(s) never sampled'), true);
+  /* The one check against the real kernel: pid 2^22 is above every default `pid_max`, so `/proc`
+     cannot hold it and the reader must say ENOENT rather than invent a zero. */
+  const _gone = readProcMem(4194304);
+  ck('held · a pid /proc cannot hold reads null with an ENOENT reason', _gone.hwmKb === null && /ENOENT/.test(_gone.reason), true);
+  const _self = readProcMem();
+  ck('held · and the control is this process, which /proc does hold', typeof _self.hwmKb === 'number' && _self.hwmKb > 0 && _self.reason === null, true);
   /* pricedCount · what the run will test. The whole-file count is the DECOY: it is what the caller
      used to pass, and in diff mode it overstated the mutant pass by a median of 125x in CI. */
   const PM = [{ line: 5 }, { line: 5 }, { line: 9 }, { line: 40 }];

@@ -132,6 +132,10 @@ const Verdict = createRequire(path.join(ROOT, 'package.json'))(path.join(ROOT, '
    2026-11-02: the static form reds `pipedRunResolvesItsSpine` and `pipedWithNoRootRefusesNamingBoth`
    with `Cannot find module`, which is the bug the header above exists to prevent. */
 const { gitCommitOf, populationVerdict, ruleLine, snapshotEntries } = await import(pathToFileURL(path.join(ROOT, 'tools', 'corpus-scope-core.mjs')).href);
+/* The held-memory reader rides the SAME path, for the same reason — and the selftest proved it:
+   the static `./proc-mem-core.mjs` form reds `pipedRunResolvesItsSpine` and
+   `pipedWithNoRootRefusesNamingBoth`, exactly as the comment above predicts. */
+const { memFold, memMiB, newMemAcc, parseProcMem, readProcMem } = await import(pathToFileURL(path.join(ROOT, 'tools', 'proc-mem-core.mjs')).href);
 
 const args = process.argv.slice(2);
 const opt = (k, d) => {
@@ -153,56 +157,15 @@ const out = (line) => (JSON_OUT ? console.error(line) : console.log(line));
 const POP_UNIT = 'files';
 const POP_EV = ['tools/corpus-tier.mjs', 'tools/corpus-scope-core.mjs'];
 
-/* ── WHAT THE JOB HOLDS, WHICH `MemoryPeak` CANNOT SAY ──────────────────────────────
-   `VmHWM` is the kernel's high-water mark for THIS process's resident set, so it needs no sampler: the
-   kernel keeps the maximum and one read reports the whole run. `VmSwap` carries no high-water at all,
-   so the only honest figure is the largest value SAMPLED, and the sample count travels beside it — a
-   maximum over three samples is not a peak. An absent field is `null` with a reason, never 0: a memory
-   figure of 0 reads as a measurement (§∅). */
-const MEM_STATUS = '/proc/self/status';
-const MEM_FIELDS = ['VmHWM', 'VmRSS', 'VmSwap'];
-
-function parseProcMem(text) {
-  const kb = {};
-  for (const f of MEM_FIELDS) {
-    const m = new RegExp(`^${f}:[ \\t]+(\\d+) kB$`, 'm').exec(text);
-    kb[f] = m ? Number(m[1]) : null;
-  }
-  const absent = MEM_FIELDS.filter((f) => kb[f] === null);
-  return {
-    hwmKb: kb.VmHWM,
-    rssKb: kb.VmRSS,
-    swapKb: kb.VmSwap,
-    absent,
-    reason: absent.length ? `${MEM_STATUS} names no ${absent.join(', ')}` : null
-  };
-}
-
-function readProcMem() {
-  try {
-    return parseProcMem(readFileSync(MEM_STATUS, 'utf8'));
-  } catch (e) {
-    return { hwmKb: null, rssKb: null, swapKb: null, absent: MEM_FIELDS.slice(), reason: `${MEM_STATUS} unreadable: ${e.code ?? e.message}` };
-  }
-}
-
-const memHeld = { samples: 0, vmHWMKb: null, vmRSSMaxKb: null, vmSwapMaxKb: null, reason: null };
-
-/* The max over VmHWM is a belt: the kernel promises it is monotonic, and this does not depend on the
-   promise. The max over VmSwap is the measurement itself. */
-function memFold(acc, s) {
-  acc.samples++;
-  const up = (cur, next) => (next === null ? cur : cur === null ? next : Math.max(cur, next));
-  acc.vmHWMKb = up(acc.vmHWMKb, s.hwmKb);
-  acc.vmRSSMaxKb = up(acc.vmRSSMaxKb, s.rssKb);
-  acc.vmSwapMaxKb = up(acc.vmSwapMaxKb, s.swapKb);
-  if (s.reason) acc.reason = s.reason;
-  return acc;
-}
+/* ── WHAT THE JOB HOLDS, WHICH `MemoryPeak` CANNOT SAY ──────────────────────────────────
+   The reader itself now lives in `tools/proc-mem-core.mjs`, because `mutate.mjs` needs the same
+   figures for its WORKERS and a second copy of a memory threshold is the drift CLAUDE.md warns
+   about. The core file carries the full reasoning: `VmHWM` needs no sampler, `VmSwap` has no
+   high-water so only a sampled maximum is honest, and an absent field is null with a reason. */
+const memHeld = newMemAcc();
 
 const MEM_EVERY = 500; // one 4 KiB read per 500 files, so the sampler is not the cost it measures
 const memSample = () => memFold(memHeld, readProcMem());
-const memMiB = (kb) => (kb === null ? 'null' : (kb / 1024).toFixed(1));
 
 function emitVerdict({ status, eligible, checked, result, reason, gate }) {
   let commit = null;

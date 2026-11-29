@@ -124064,12 +124064,39 @@
         return;
       }
       var CT = TT['tools/corpus-tier.mjs'] || '';
-      T.ok('ANTI-VACUITY · the corpus-tier source is loaded', /const MEM_FIELDS = \['VmHWM', 'VmRSS', 'VmSwap'\];/.test(CT), CT.length + ' chars');
-      T.eq('an unmatched field is null, and exactly one assignment decides that', (CT.match(/kb\[f\] = m \? Number\(m\[1\]\) : null;/g) || []).length, 1);
-      T.eq('§∅ · no memory figure falls back to a number', (CT.match(/(hwmKb|rssKb|swapKb|vmHWMKb|vmRSSMaxKb|vmSwapMaxKb)[^\n]*(\?\? 0|\|\| 0)/g) || []).join(' · '), '');
-      T.ok('an absent figure prints the word null, not a zero', /kb === null \? 'null'/.test(CT), 'memMiB');
+      /* THE READER MOVED, AND THE CONTRACT DID NOT. `mutate.mjs` needs the same reader for its
+         WORKERS, which are other pids, so the reader now lives in `tools/proc-mem-core.mjs` and
+         `corpus-tier.mjs` loads it. The legs below therefore scan TWO files: the reader's shape in
+         the core, and the tiering job's use of it here. A one-file scan after the move would read
+         green over a reader nobody checked. */
+      var PM = TT['tools/proc-mem-core.mjs'] || '';
+      T.ok('ANTI-VACUITY · the held-memory core is loaded', /const MEM_FIELDS = \['VmHWM', 'VmRSS', 'VmSwap'\];/.test(PM), PM.length + ' chars');
+      T.ok('ANTI-VACUITY · the corpus-tier source is loaded', /const memHeld = newMemAcc\(\);/.test(CT), CT.length + ' chars');
+      T.eq('an unmatched field is null, and exactly one assignment decides that', (PM.match(/kb\[f\] = m \? Number\(m\[1\]\) : null;/g) || []).length, 1);
+      T.eq(
+        '§∅ · no memory figure falls back to a number, in the core',
+        (PM.match(/(hwmKb|rssKb|swapKb|vmHWMKb|vmRSSMaxKb|vmSwapMaxKb|peakSumRssKb|maxWorkerHWMKb)[^\n]*(\?\? 0|\|\| 0)/g) || []).join(' · '),
+        ''
+      );
+      T.eq('§∅ · nor in the tiering job that reports them', (CT.match(/(hwmKb|rssKb|swapKb|vmHWMKb|vmRSSMaxKb|vmSwapMaxKb)[^\n]*(\?\? 0|\|\| 0)/g) || []).join(' · '), '');
+      T.ok('an absent figure prints the word null, not a zero', /kb === null \? 'null'/.test(PM), 'memMiB');
       T.eq('the per-file sampler is bounded by one named interval', (CT.match(/% MEM_EVERY === 0/g) || []).length, 2);
-      T.ok('the sampler reads a named file, not a cgroup path', /const MEM_STATUS = '\/proc\/self\/status';/.test(CT), 'MEM_STATUS');
+      /* A cgroup path may NAME itself in the prose — the header explains at length why
+         `memory.peak` is the wrong figure — so the leg reads what the module OPENS, not what it
+         mentions: one `readFileSync`, and its argument is the status path `statusPath` built. */
+      T.ok('the sampler reads a named file, not a cgroup path', /'\/proc\/self\/status'/.test(PM) && /readFileSync\(source, 'utf8'\)/.test(PM), 'statusPath');
+      T.eq('and it opens exactly one file', (PM.match(/readFileSync\(/g) || []).length, 1);
+      /* A pid is an ARGUMENT now, which is the whole reason the module exists. A reader hardcoded to
+         `self` cannot measure a worker, and that is the figure `mutate.mjs` owes. */
+      T.ok('the reader takes a pid, and self is only its default', /export function readProcMem\(pid\)/.test(PM) && /`\/proc\/\$\{pid\}\/status`/.test(PM), 'readProcMem(pid)');
+      /* The piped invocation resolves a relative specifier against the CWD, so the core must load
+         through ROOT exactly as `corpus-scope-core.mjs` does. The tool's own selftest plants catch a
+         regression here; this leg states the rule where a reader of the group can see it. */
+      T.ok(
+        'corpus-tier loads the core through ROOT, not a relative specifier',
+        /await import\(pathToFileURL\(path\.join\(ROOT, 'tools', 'proc-mem-core\.mjs'\)\)\.href\)/.test(CT) && !/from '\.\/proc-mem-core\.mjs'/.test(CT),
+        'ROOT-resolved'
+      );
       /* The criterion this tool decides on is the byte-identical NAS twin. A memory figure that
          reached the status would make a verdict about one thing report another. */
       T.ok('the verdict status still reads only the refusals', /status: bad \? 'FAIL' : 'PASS'/.test(CT), 'status');
