@@ -9,7 +9,19 @@
    lives in the Integrator (wrist⟷fingertip PTT). Exposes window.PPGProfile.
    ════════════════════════════════════════════════════════════════════════ */
 (function (global) {
-  'use strict';
+  /* The site word this module's hero badge prints (#9465). It delegates to `PPGDSP.deviceIdentity`,
+     the ONE place the PpgDex surfaces may ask who recorded a session, and it re-derives nothing.
+     The DSP is looked up through `global` at CALL time and guarded: this module is co-loaded into
+     realms that do not carry ppgdex-dsp.js, where an unguarded alias would throw at module
+     evaluation (CLAUDE.md §3). The fallback reads the record's own `site`, and an absent site says
+     so — a badge never prints a default limb. */
+  function _siteBadge(r) {
+    const dsp = global.PPGDSP;
+    const id = dsp && typeof dsp.deviceIdentity === 'function' ? dsp.deviceIdentity(r) : null;
+    const site = id ? id.site : r && r.site;
+    return site ? String(site).replace(/-/g, ' ') + ' PPG' : 'PPG, site unknown';
+  }
+  ('use strict');
   const $ = (id) => document.getElementById(id);
   const KEYS = ['ppgAge', 'ppgSex', 'ppgWeight', 'ppgHeight', 'ppgHRmax', 'ppgRHR', 'ppgVO2', 'ppgElev', 'ppgCPAP'];
   /* AN ABSENT PERCENTAGE IS A DASH, NOT A FAILING GRADE. `null >= 90` is false, so a record whose
@@ -329,7 +341,11 @@
     wrap.innerHTML =
       `<div class="readiness-hero" style="--readiness-color:${css}">` +
       `<div class="readiness-hero-label">ANS Readiness</div>` +
-      `<div class="readiness-date-badge">${r.opticalDevice === 'Muse' ? 'forehead' : 'wrist'} PPG · ${r.durMin >= 90 ? (r.durSec / 3600).toFixed(1) + ' h' : r.durMin + ' min'}</div>` +
+      /* #9465 defect 2, same class as the sidebar line: this printed `wrist` for every non-Muse
+         recording, so a finger ring and a declared ankle both read as a wrist on the hero badge.
+         It reads the one device helper now. The site WORD alone is enough on a badge this small;
+         the device line above the hero carries the evidence and the reason. */
+      `<div class="readiness-date-badge">${_siteBadge(r)} · ${r.durMin >= 90 ? (r.durSec / 3600).toFixed(1) + ' h' : r.durMin + ' min'}</div>` +
       `<div class="readiness-score" style="color:${css}">${score == null ? '—' : score}</div>` +
       `<div class="readiness-tier">${tier}</div>` +
       (subsHtml ? `<div class="readiness-scores-grid">${subsHtml}</div>` : '') +

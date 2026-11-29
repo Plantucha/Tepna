@@ -109,10 +109,10 @@
         "timingSource": "device",
         "spreadMs": 0.8148150000015448
       },
-      "sourceChannel": "Verity:ppg",
+      "sourceChannel": "unknown:ppg",
       "code": {
-        "manifestHash": "721d7157b245",
-        "computeHash": "3749bac3e936"
+        "manifestHash": "e83d1bc417ca",
+        "computeHash": "9dfdab32cb4c"
       },
       "evidence": {
         "envelopeRef": null,
@@ -139,10 +139,10 @@
         "timingSource": "device",
         "spreadMs": 0.8148150000015448
       },
-      "sourceChannel": "Verity:ppg",
+      "sourceChannel": "unknown:ppg",
       "code": {
-        "manifestHash": "721d7157b245",
-        "computeHash": "3749bac3e936"
+        "manifestHash": "e83d1bc417ca",
+        "computeHash": "9dfdab32cb4c"
       },
       "evidence": {
         "envelopeRef": null,

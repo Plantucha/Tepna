@@ -7993,8 +7993,100 @@
     });
   }
 
+  /* ── THE ONE DEVICE ANSWER (#9465/#9466, under the card ruling of #9467) ──────────────────────
+     🔴 FOUR SURFACES NAMED THE DEVICE FOUR WAYS, AND THREE OF THEM MANUFACTURED THE NAME.
+     The session switcher held the only device name on the page and hid itself for a single session,
+     so a one-file drop named no device anywhere. The sidebar printed `Wrist PPG` for every
+     non-Muse recording, so an O2Ring FINGER file read as a wrist and a DECLARED ankle read as a
+     wrist too. The page title said `Wrist PPG Analyzer` whatever the drop held. And the summary
+     export's measurement channel fell through to `Verity:ppg` for any non-Muse non-finger input —
+     a provenance string naming an instrument nothing in the file had evidenced (§∅: an unnamed
+     device is UNKNOWN, never a default name).
+
+     This is the single place any surface may ask who recorded a session. It invents nothing: every
+     branch below names the evidence it read, and where no evidence names the instrument it returns
+     `device: null` with the reason beside it. Pure and local, so tests/dex-tests.js can slice it
+     out of this source and run it.
+
+     THE STATE OF EACH FIELD follows the owner ruling of #9467: a fact the node attempted on a
+     PRESENT input is `measured` or `failed` (and a surface draws it, with its reason when it
+     failed); a fact that is not defined for this input at all is `not-applicable`, and a surface
+     draws nothing for it. `fileSource` is the only one that can be not-applicable: the demo and the
+     frame route carry no file, so there is no file to name. */
+  function deviceIdentity(r) {
+    r = r || {};
+    const fname = typeof r.fname === 'string' ? r.fname : '';
+    let device = null,
+      deviceKey = 'unknown',
+      deviceReason = null;
+    if (r.opticalDevice === 'Muse') {
+      device = 'Muse S Athena headband (3 of 4 optical channels)';
+      deviceKey = 'Muse';
+    } else if (r.ringRaw) {
+      /* The ring's own two-wavelength raw file. `analyze` declares the flag once from `rec.rawAxis`
+         so both roads read one value — see the `ringRaw` note on the session object. */
+      device = 'O2Ring raw two-wavelength finger PPG';
+      deviceKey = 'O2Ring';
+    } else if (r.site === 'finger') {
+      /* A one-column pleth IS a ring: `deriveSiteFromLayout` read it off the optical layout, and
+         the sentinel pass keys on the same fact. The CLASS is evidenced, the model is not. */
+      device = 'O2Ring-class single-channel finger pleth';
+      deviceKey = 'O2Ring';
+    } else if (/verity/i.test(fname)) {
+      /* The file name is the only thing in a Verity export that names the strap. It is weaker than a
+         layout, and it is still evidence a reader can check against the file they dropped. */
+      device = 'Polar Verity Sense (3-LED)';
+      deviceKey = 'Verity';
+    } else {
+      deviceReason = 'nothing in this input names the instrument — a wrist-class single-site optical layout is written by several devices, and the file name names none';
+    }
+    const site = r.site || null;
+    const siteSource = site ? r.siteSource || 'device-default' : null;
+    const siteWord = !site ? null : siteSource === 'declared' ? 'declared' : siteSource === 'embedded' ? 'embedded in the file' : 'assumed from the optical layout';
+    /* A declaration beats a default, and nothing here guesses: with no declaration the word says
+       `assumed`, which is what `ppgdex-registry.js` already grades a site-sensitive metric on. */
+    const siteLabel = site ? site.replace(/-/g, ' ') + ' (' + siteWord + ')' : null;
+    const siteReason = site ? null : 'the parser read no optical layout, so it derived no site';
+    let fileSource = null,
+      fileSourceReason = null,
+      fileSourceState = 'measured';
+    if (r.timebaseSource === 'embedded') {
+      /* The capture host stamps `# timebase=…` into the file it writes, so this one branch names a
+         WRITER on the file's own word. Everything else names the FILE, which a reader can check,
+         rather than guessing between the writers that share the `Phone timestamp;` header shape. */
+      fileSource = 'the Tepna capture host — the stream carries its own `# timebase=` header';
+    } else if (fname) {
+      fileSource = fname;
+    } else {
+      fileSourceState = 'not-applicable';
+      fileSourceReason = 'no file reached this session — the samples arrived through the frame route or the demo';
+    }
+    return {
+      device: device,
+      deviceKey: deviceKey,
+      deviceReason: deviceReason,
+      deviceState: device ? 'measured' : 'failed',
+      site: site,
+      siteSource: siteSource,
+      siteLabel: siteLabel,
+      siteReason: siteReason,
+      siteState: site ? 'measured' : 'failed',
+      fileSource: fileSource,
+      fileSourceReason: fileSourceReason,
+      fileSourceState: fileSourceState,
+      /* The plain-text line, so one assertion can read what a reader reads. The HTML surfaces build
+         their own markup over the same fields and never re-derive a word of it. */
+      line: [device || 'device unknown', siteLabel || 'site unknown', fileSource]
+        .filter(function (x) {
+          return !!x;
+        })
+        .join(' · ')
+    };
+  }
+
   global.PPGDSP = {
     parsePPG,
+    deviceIdentity,
     /* The seam channel, exported so the reader and the PLACEMENT are testable without a synthetic
        overnight recording — the reason `parsePinnedRuns`'s neighbours are exported too. */
     parsePpgSeams,
@@ -8165,7 +8257,11 @@
       analyzablePct: r.analyzablePct != null ? r.analyzablePct : null,
       coveragePct: r.coveragePct != null ? r.coveragePct : null
     };
-    var channel = (r.opticalDevice || (r.site === 'finger' ? 'O2Ring' : 'Verity')) + ':ppg'; // the optical site the export already declares
+    /* #9465 defect 4 — this fell through to `Verity:ppg` for ANY non-Muse non-finger input, so a
+       measurement block carried a provenance string naming an instrument nothing in the file had
+       evidenced. `deviceIdentity` returns `unknown` where no evidence names one, and
+       measurement-block.js only asks for the `device:stream` shape, which `unknown:ppg` keeps. */
+    var channel = deviceIdentity(r).deviceKey + ':ppg';
     var mk = function (metricId, value) {
       if (value == null || typeof value !== 'number' || !isFinite(value)) return null; // unmeasured ⇒ no block
       var b = {
@@ -9725,6 +9821,8 @@
     const _round = (v, d = 2) => (v == null || typeof v !== 'number' || !isFinite(v) ? (v == null ? null : v) : +v.toFixed(d));
     const fq = r.freq || {};
     const m = r.morph;
+    // ONE device answer per export, from the one place any surface may ask (#9465).
+    const _devIdent = deviceIdentity(r);
     const epochs = r.epochs.map((e) => ({
       tMin: e.tMin,
       beats: e.beats,
@@ -9778,14 +9876,13 @@
            read — and `siteSource` beside it says how strong that evidence is ('device-default' =
            inferred from the layout, 'declared' = the wearer said so). No new inference is invented
            here; the lie is simply removed. */
-        device:
-          r.opticalDevice === 'Muse'
-            ? 'Muse S Athena headband (3 of 4 optical channels)'
-            : r.ringRaw
-              ? 'O2Ring raw two-wavelength finger PPG'
-              : r.site === 'finger'
-                ? 'O2Ring-class single-channel finger pleth'
-                : 'Polar Verity Sense (3-LED)',
+        /* #9465 defect 4, second half — the last arm of that ternary still named a Verity for any
+           non-Muse non-finger input. `deviceIdentity` holds the same four branches and returns null
+           with a reason where none of them has evidence, so an unnamed device exports as UNKNOWN
+           and never as a default name (§∅). The reason rides beside it, because a consumer cannot
+           tell a device nobody named from one this builder forgot. */
+        device: _devIdent.device,
+        deviceReason: _devIdent.deviceReason,
         /* Emitted by the DSP's builder since #626 and missing from this one — the sibling-divergence
            class again: two builders for one export, and only one of them told you where the signal
            was taken from. Verbatim from hrvBuildNodeExport's siblings so the app and compute() agree. */
