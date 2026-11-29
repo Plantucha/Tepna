@@ -29,6 +29,7 @@
     "deviceReason": "nothing in this input names the instrument — a wrist-class single-site optical layout is written by several devices, and the file name names none",
     "site": "wrist",
     "siteSource": "device-default",
+    "siteReason": null,
     "sampleRateHz": 135,
     "durationSec": 40,
     "durationMin": 0.7,

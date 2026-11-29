@@ -2568,7 +2568,13 @@
      its columns changes nothing. Exact scan, stops at the first mismatch. */
   function deriveSiteFromLayout(chArr, n, dual) {
     const nCh = chArr ? chArr.length : 0;
-    if (!nCh) return 'wrist';
+    /* NO LAYOUT, NO SITE (§∅, row `2026-11-29-an-unread-optical-layout-exports-as-a-real-wrist`).
+       This read 'wrist' until 2026-11-29, so a summary-only input and a real 3-LED Verity produced the
+       same limb from two different facts, and `siteSource` could not carry the distinction it exists
+       for. The caller's own display block already called that state `siteState: 'failed'`, so the page
+       and the export disagreed over one record. Every consumer of this value tests `=== 'finger'` or
+       guards the null, so a null keeps each of them on the branch 'wrist' takes today. */
+    if (!nCh) return null;
     /* The raw dual-wavelength layout is an O2Ring FINGER file by provenance: only the ring's cmd 0x05
        writes `channel 0;channel 1;motion`, so the site is a fact about the format, exactly as it is
        for the 1-column case below. It must NOT be left to the replication scan — two genuinely
@@ -2589,6 +2595,21 @@
       }
     }
     return nCh === 1 || replicated ? 'finger' : 'wrist';
+  }
+
+  /* ONE ANSWER to "where was this signal taken from", for every surface that publishes it. The three
+     export builders each carried `r.site || 'wrist'` and `r.siteSource || 'device-default'`, which is
+     the sibling-divergence class this file names at its third builder: a site nobody established read
+     as a measured wrist, and a morphology tier justified by wrist literature rode on it.
+     The reason rides beside the null, because a consumer cannot tell a site nobody established from
+     one this builder forgot. `deviceReason` carries the same shape, two fields along. */
+  function ppgSiteFields(r) {
+    const site = (r && r.site) || null;
+    return {
+      site: site,
+      siteSource: site ? r.siteSource || 'device-default' : null,
+      siteReason: site ? null : 'the parser read no optical layout, so it derived no site'
+    };
   }
 
   // ════════════════════════════════════════════════════════════════════════
@@ -7416,6 +7437,7 @@
     const hrIsEpochMedian = longRec && epochs.length > 0;
     const dispHr = hrIsEpochMedian ? median(epochs.map((e) => e.hr)) : td.hr;
     const dispHrWindow = hrIsEpochMedian ? 'epochMedian5min' : 'wholeRecord';
+    const _siteFields = ppgSiteFields(rec);
 
     return {
       source: rec.source || 'file',
@@ -7601,11 +7623,13 @@
       // ── FINGER SITE (PPGDEX-O2RING-FINGER-SITE) ──
       // `site` is a layout fact from the parser ('wrist' 3-LED Verity | 'finger' 1-channel O2Ring),
       // NOT an inference. Consumers grade morphology by site (§5) instead of inheriting the wrist's.
-      site: rec.site || 'wrist',
+      site: _siteFields.site,
       /* WHERE THAT VALUE CAME FROM. The layout identifies the DEVICE reliably; it cannot identify the
          LIMB, and a strap goes where the wearer puts it. 'device-default' means nobody has said, so a
-         grader must not award a site-validated morphology tier on the strength of it. */
-      siteSource: rec.siteSource || 'device-default',
+         grader must not award a site-validated morphology tier on the strength of it. Both fields are
+         null together where no layout was read, and `siteReason` says so. */
+      siteSource: _siteFields.siteSource,
+      siteReason: _siteFields.siteReason,
       /* ── WHERE THIS RECORDING'S TIMING CAME FROM (WEARABLE-HOST-AXIS-FOLLOWUPS §F1) ──
          Additive, so no consumer breaks; but a consumer that spends this export as a CLOCK LEG —
          three-cornered hat, three-source closure, PAT — must read `timingSource` first:
@@ -8040,13 +8064,14 @@
     } else {
       deviceReason = 'nothing in this input names the instrument — a wrist-class single-site optical layout is written by several devices, and the file name names none';
     }
-    const site = r.site || null;
-    const siteSource = site ? r.siteSource || 'device-default' : null;
+    const _sf = ppgSiteFields(r);
+    const site = _sf.site;
+    const siteSource = _sf.siteSource;
     const siteWord = !site ? null : siteSource === 'declared' ? 'declared' : siteSource === 'embedded' ? 'embedded in the file' : 'assumed from the optical layout';
     /* A declaration beats a default, and nothing here guesses: with no declaration the word says
        `assumed`, which is what `ppgdex-registry.js` already grades a site-sensitive metric on. */
     const siteLabel = site ? site.replace(/-/g, ' ') + ' (' + siteWord + ')' : null;
-    const siteReason = site ? null : 'the parser read no optical layout, so it derived no site';
+    const siteReason = _sf.siteReason;
     let fileSource = null,
       fileSourceReason = null,
       fileSourceState = 'measured';
@@ -8087,6 +8112,10 @@
   global.PPGDSP = {
     parsePPG,
     deviceIdentity,
+    /* The site pair's two halves, exposed so a test can read them without a recording: one derives a
+       site from the optical layout, the other publishes it for all three export builders. */
+    deriveSiteFromLayout,
+    ppgSiteFields,
     /* The seam channel, exported so the reader and the PLACEMENT are testable without a synthetic
        overnight recording — the reason `parsePinnedRuns`'s neighbours are exported too. */
     parsePpgSeams,
@@ -8799,6 +8828,7 @@
   }
   function ppgBuildNodeExport(r, opts) {
     opts = opts || {};
+    const _siteFields = ppgSiteFields(r);
     // EXPORT-IDENTITY §2.1: computed ONCE here and shared by recording.contentId and the measurement
     // blocks' evidence.inputHash — one content address, two readers, no drift between them.
     var _contentId =
@@ -8870,11 +8900,13 @@
         // Optical site (OXYDEX-PULSE-RESOURCING §Phase 2): 'finger' = O2Ring single-channel pleth,
         // 'wrist' = Polar Verity. The Integrator needs it to identify the O2Ring's OWN waveform leg
         // for the finger-waveform-vs-ring-1 Hz-pulse cross-check (a self-check, not cross-device).
-        site: r.site || 'wrist',
+        site: _siteFields.site,
         /* 'device-default' = inferred from the optical layout, NOT observed. On this deployment the
            Verity is ankle-worn and defaults to 'wrist', so a morphology tier justified by wrist
-           literature is unearned wherever this reads 'device-default'. */
-        siteSource: r.siteSource || 'device-default',
+           literature is unearned wherever this reads 'device-default'. A null site carries a null
+           source and a reason: nothing was read, so nothing is asserted. */
+        siteSource: _siteFields.siteSource,
+        siteReason: _siteFields.siteReason,
         timing: ppgTimingBlock(r)
       },
       ganglior_events: events,
@@ -9823,6 +9855,7 @@
     const m = r.morph;
     // ONE device answer per export, from the one place any surface may ask (#9465).
     const _devIdent = deviceIdentity(r);
+    const _siteFields = ppgSiteFields(r);
     const epochs = r.epochs.map((e) => ({
       tMin: e.tMin,
       beats: e.beats,
@@ -9886,8 +9919,9 @@
         /* Emitted by the DSP's builder since #626 and missing from this one — the sibling-divergence
            class again: two builders for one export, and only one of them told you where the signal
            was taken from. Verbatim from hrvBuildNodeExport's siblings so the app and compute() agree. */
-        site: r.site || 'wrist',
-        siteSource: r.siteSource || 'device-default',
+        site: _siteFields.site,
+        siteSource: _siteFields.siteSource,
+        siteReason: _siteFields.siteReason,
         sampleRateHz: r.fs,
         durationSec: Math.round(r.durSec),
         durationMin: r.durMin,
