@@ -72,7 +72,12 @@ class Chan:
 
 
 def struct_diff(before: bytes, after: bytes) -> list[tuple[int, int, int]]:
-    """[(offset, old, new)] for every byte that moved. PURE."""
+    """[(offset, old, new)] for every byte that moved IN THE COMMON PREFIX. PURE.
+
+    It walks `min(len(before), len(after))` bytes, so any tail the longer buffer holds is NEVER
+    COMPARED, and an empty list therefore does not prove that no byte moved. `judge_write` refuses a
+    length mismatch before it reads this list, and that refusal is the only thing that lets an empty
+    list mean "the ring changed nothing"."""
     return [(i, before[i], after[i]) for i in range(min(len(before), len(after))) if before[i] != after[i]]
 
 
@@ -80,7 +85,18 @@ def judge_write(field: str, value: int, before: bytes, after: bytes) -> tuple[bo
     """Did the write do EXACTLY what was asked? PURE.
     ok requires: the field's read-back byte (when mapped) moved to `value`, and nothing else moved.
     For the switch fields (readback None) any single-byte change among the three alarm bitfield bytes
-    (alarm_flags/motor/buzzer offsets 0/4/5) is accepted but reported for the operator to eyeball."""
+    (alarm_flags/motor/buzzer offsets 0/4/5) is accepted but reported for the operator to eyeball.
+
+    A length mismatch between the two reads REFUSES before anything else, because the diff covers the
+    common prefix only. With a tail unexamined neither "nothing else moved" nor "the ring ignored the
+    write" is a thing this run observed, and reporting either one would name a cause it never saw."""
+    if len(before) != len(after):
+        return (
+            False,
+            f"read-back is {len(after)} bytes and the read before the write was {len(before)} — "
+            f"the {abs(len(after) - len(before))}-byte tail is uncompared, so neither a success nor an "
+            f"ignored write is observable",
+        )
     changed = struct_diff(before, after)
     spec = oxyii.SET_CONFIG_FIELDS[field]
     rb = spec["readback"]
