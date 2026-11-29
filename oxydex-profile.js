@@ -148,67 +148,22 @@ function upHRmax() {
   return UP.hrmaxOverride > 0 ? UP.hrmaxOverride : Math.round(208 - 0.7 * UP.age);
 }
 
-function upHRmaxSource() {
-  return UP.hrmaxOverride > 0 ? 'Manual override' : 'Tanaka 2001 formula';
-}
-
-/* §∅ — A NON-POSITIVE BODY MEASURE IS NOT A MEASUREMENT, and no formula here may answer 0 for it
-   (2026-11-17, task 31). A manual height of 0 reaches every one of these functions, and each answered
-   a NUMBER: BMI 0.0 (which upBMILabel read as "Underweight"), BSA 0.00, Devine IBW 50 kg, an ideal
-   weight 0.0 kg, and a Mifflin BMR of 10·0 + 6.25·0 − 5·age (−240 kcal at 49). Same refusal as the
-   shared engine's derive() and PulseDex's pxProfile: the term is null, the renderer prints an absent
-   value, and an UNENTERED field still falls to the labelled population prior (upLoad), never here. */
-function upBMI() {
-  if (!(UP.weight > 0) || !(UP.height > 0)) return null;
-  var h = UP.height / 100;
-  return +(UP.weight / (h * h)).toFixed(1);
-}
-
-function upBMILabel(bmi) {
-  if (bmi == null || !isFinite(bmi)) return null; // null < 18.5 is true — an absent BMI is not "Underweight"
-  if (bmi < 18.5) return 'Underweight';
-  if (bmi < 25) return 'Normal';
-  if (bmi < 30) return 'Overweight';
-  return 'Obese';
-}
-
-function upBSA() {
-  // DuBois: 0.007184 × W^0.425 × H^0.725
-  if (!(UP.weight > 0) || !(UP.height > 0)) return null; // pow(0, 0.725) = 0 ⇒ a published 0.00 m²
-  return +(0.007184 * Math.pow(UP.weight, 0.425) * Math.pow(UP.height, 0.725)).toFixed(2);
-}
-
-function upIBW() {
-  // Devine: male = 50 + 2.3*(inches over 5ft), female = 45.5 + 2.3
-  if (!(UP.height > 0)) return null; // the Math.max(0, …) floor turned no height into a 50 kg "ideal"
-  var base = UP.sex === 'male' ? 50 : 45.5;
-  var inchesOver = UP.height / 2.54 - 60;
-  return +(base + 2.3 * Math.max(0, inchesOver)).toFixed(1);
-}
-
-function upMAP() {
-  return Math.round(UP.dbp + (UP.sbp - UP.dbp) / 3);
-}
-
-function upBMR() {
-  // Mifflin-St Jeor
-  if (!(UP.weight > 0) || !(UP.height > 0)) return null;
-  var base = 10 * UP.weight + 6.25 * UP.height - 5 * UP.age;
-  return Math.round(UP.sex === 'male' ? base + 5 : base - 161);
-}
-
-function upBAP() {
-  // Blood Age Product = (age/HRmax) × (SBP/80) — simplified vascular age index
-  var hrm = upHRmax();
-  return hrm > 0 ? +((UP.age / hrm) * (UP.sbp / 80)).toFixed(3) : 0;
-}
-
-function upVO2abs() {
-  // Absolute VO2 = relative × weight / 1000
-  var rel = UP.vo2GT > 0 ? UP.vo2GT : 0;
-  return rel > 0 && UP.weight > 0 ? +((rel * UP.weight) / 1000).toFixed(2) : null;
-}
-
+/* ∅ THE NINE BODY-DERIVED FORMULAS WENT WITH THE PANEL THAT NEVER PAINTED THEM — 2026-11-29,
+   DEEP-AUDIT-II §13.3, board #9970. `upHRmaxSource` · `upBMI` · `upBMILabel` · `upBSA` · `upIBW` ·
+   `upMAP` · `upBMR` · `upBAP` · `upVO2abs` had ONE consumer each: a `pd_*` tile or a `profile*Sub`
+   sublabel in `profileDerivedUpdate`, writing to an id that exists in no `.src.html` and in no built
+   page. Biome's noUnusedVariables is the proof of absence — with the 22 dead writes gone, all nine
+   errored as unused, and nothing else in the tree named them.
+   THREE OF THEM PUBLISHED A POPULATION DEFAULT AS A MEASUREMENT: MAP, pulse pressure and the Baevsky
+   AP read `UP.sbp`/`UP.dbp`/`UP.age` with no origin test, beside BMI/BSA/IBW/BMR tiles that refused a
+   missing term — the §∅ defect #6157 fixed in HRVDex. Here no reader could see them.
+   THE SURFACE IS NOT LOST: the shared panel OxyDex mounts at `#dexProfilePanel` renders BMI, IBW, MAP
+   and pulse pressure from `DexProfile.derive()` (`dex-profile.js`), and it refuses each card until the
+   wearer has ENTERED the terms it needs (`_profDerivable`, gated in the body-term group of
+   `tests/dex-tests.js`). These were its dead node-local twins. Absolute VO₂ in L/min is the one
+   number no surviving surface computes; nothing ever displayed it, so adding it back is a new
+   surface, not a repair. `upHRmax`, `upVO2category`, `upIdealWt`, `upPopAvg` and `upSpo2Adj` stay —
+   each has a live consumer. */
 function upVO2category(vo2rel) {
   // ACSM norms by age group and sex (ACSM's Guidelines for Exercise Testing, 11th ed)
   if (!vo2rel) return null;
@@ -277,37 +232,18 @@ function upHRrestCaveat(rest) {
 
 function profileDerivedUpdate() {
   var hrm = upHRmax();
-  var bmi = upBMI();
-  var bsa = upBSA();
-  var ibw = upIBW();
-  var map = upMAP();
-  var pp = UP.sbp - UP.dbp;
-  var bmr = upBMR();
-  var bap = upBAP();
-  var vo2abs = upVO2abs();
-  var vo2cat = UP.vo2GT > 0 ? upVO2category(UP.vo2GT) : null;
-
-  function pd(id, html) {
-    var el = document.getElementById(id);
-    if (el) el.innerHTML = html;
-  }
-
-  pd('pd_hrmax', '<b>HRmax: ' + hrm + ' bpm</b> (' + upHRmaxSource() + ')');
-  // A refused body term prints an absent value and names what it needs — never "0" and never "null".
-  pd('pd_bmi', bmi == null ? '<b>BMI:</b> enter height &amp; weight' : '<b>BMI: ' + bmi + '</b> (' + upBMILabel(bmi) + ')');
-  pd('pd_bsa', bsa == null ? '<b>BSA:</b> enter height &amp; weight' : '<b>BSA: ' + bsa + ' m²</b> (DuBois)');
-  pd('pd_ibw', ibw == null ? '<b>IBW:</b> enter height' : '<b>IBW: ' + ibw + ' kg</b> (Devine)');
-  pd('pd_map', '<b>MAP: ' + map + ' mmHg</b> (DBP+(SBP−DBP)/3)');
-  pd('pd_pp', '<b>Pulse Pressure: ' + pp + ' mmHg</b> (' + (pp < 50 ? '✅ <50=optimal' : '⚠️ elevated') + ')');
-  pd('pd_bmr', bmr == null ? '<b>BMR:</b> enter height &amp; weight' : '<b>BMR: ' + bmr + ' kcal</b> (Mifflin-St Jeor)');
-  pd('pd_bap', '<b>BAP: ' + bap + '</b> (' + (bap < 2.1 ? '✅ <2.1=good' : '⚠️ elevated') + ') <span class="bap-note">(non-standard · trend only)</span>');
-  pd('pd_vo2abs', vo2abs !== null ? '<b>VO₂ absolute: ' + vo2abs + ' L/min</b>' : '<b>VO₂ absolute:</b> enter VO₂max above');
-  pd('pd_vo2cat', vo2cat ? '<b>VO₂ category: ' + vo2cat.cat + '</b> (~' + vo2cat.pct + ' pct)' : '<b>VO₂ category:</b> enter VO₂max above');
-  // NOTE (DEEP-AUDIT-II #43): the SpO₂ elevation adjustment is now disclosed at the
-  // SpO₂ KPI via spo2ElevNote() (oxydex-render.js Oxygen card), where it grades a
-  // number — not here, where the target `pd_elev` id never existed and rendered
-  // nothing. The remaining pd_* writes below are likewise legacy no-ops (tracked
-  // under §13's profile-panel findings), left untouched by this fix.
+  /* ∅ NO DERIVED-TILE PANEL IN OXYDEX — and no reader ever saw one. This function used to write 11
+     `pd_*` tiles here and 9 `profile*Sub` sublabels below. NO `pd_*` OR `profile*Sub` ID EXISTS, in
+     `OxyDex.src.html` or in any built page (`#profileDerived` is empty, and the ids are absent from
+     the whole tracked history), so every one of those writes painted nothing. Three of them — MAP,
+     pulse pressure and the Baevsky AP — concatenated `UP.sbp`/`UP.dbp`/`UP.age` with NO origin test,
+     while the BMI/BSA/IBW/BMR tiles beside them refused a missing term; that is the §∅ defect HRVDex
+     fixed in #6157, except that here the numbers reached no reader. The removal is therefore a
+     dead-write removal, not a refusal. The shared DexProfile panel (`#dexProfilePanel`) owns the
+     per-field sublabels now, and it marks each field's origin itself.
+     An id-resolution test pins the absence, so a write to an id the shell does not carry cannot
+     return. The body formulas (`upBMI`…`upBAP`) keep their §∅ refusals and their tests; they have no
+     caller left in this file. */
 
   // Karvonen zones — use UP.hrRest if auto-detected, else estimate
   // HRrest priority: 1) manual entry, 2) derived from user's nocturnal data, 3) age-adjusted population estimate
@@ -347,91 +283,6 @@ function profileDerivedUpdate() {
       ' &nbsp;·&nbsp; 🎯 Ideal wt (BMI 22.5): ' +
       (ideal == null ? '— (enter height)' : ideal + ' kg') +
       ' &nbsp;·&nbsp; Updates when age or sex changes';
-
-  // ── Per-field projected value + formula sublabels ───────────────
-  // Mirrors the Age field's pattern: every input shows what the
-  // tool would predict for that field if left auto, plus the
-  // formula. UNIVERSAL: projections use the system-DETECTED ANS age
-  // (when available) rather than the manually-entered age, so the
-  // yellow line shows what the system thinks regardless of input.
-  // User-entered values stay in the white input box.
-  function _sub(id, txt) {
-    var el = document.getElementById(id);
-    if (el) el.textContent = txt;
-  }
-
-  // ANS-age projection REMOVED 2026-06-23 (DEX-METRIC-REMOVAL-AUDIT 🔴): weight/HRmax/HRrest
-  // projections use the user's CHRONOLOGICAL age (population default 49 if unset), never an
-  // HRV-derived "autonomic age".
-  var _projAge = UP.age || 49;
-  var _ageNote = '';
-  // CDC pop avg using projection age (not UP.age) — sex-aware
-  var _popProj = UP.sex === 'male' ? { wt: +(86 + (_projAge - 40) * 0.1).toFixed(1), ht: 175.7 } : { wt: +(74 + (_projAge - 40) * 0.1).toFixed(1), ht: 161.8 };
-  // Ideal weight using current height + BMI 22.5
-  var _idealProj = upIdealWt();
-  // HRmax using projection age (Tanaka)
-  var _hrmaxProj = Math.round(208 - 0.7 * _projAge);
-
-  // Sex — no projection; describe what the field drives
-  _sub('profileSexSub', '— manual · drives BMR (Mifflin), IBW (Devine), VO₂ norms (ACSM)');
-
-  // Weight — CDC pop avg using detected/manual age + ideal weight
-  _sub(
-    'profileWtSub',
-    '∼ CDC pop avg ' + _popProj.wt + ' kg (' + UP.sex + ', age ' + _projAge + _ageNote + ')' + ' · ideal (BMI 22.5) ' + (_idealProj == null ? '— (enter height)' : _idealProj + ' kg')
-  );
-
-  // Height — CDC pop avg by sex + BSA from current values
-  _sub('profileHtSub', '∼ CDC pop avg ' + _popProj.ht + ' cm (' + UP.sex + ') · BSA ' + (bsa == null ? '— (enter height & weight)' : bsa + ' m² (DuBois)'));
-
-  // HRmax — Tanaka using projection age
-  if (UP.hrmaxOverride > 0) {
-    _sub('profileHRmaxSub', '∼ Tanaka: 208 − 0.7 × ' + _projAge + _ageNote + ' = ' + _hrmaxProj + ' bpm · override active: ' + UP.hrmaxOverride);
-  } else {
-    _sub('profileHRmaxSub', '∼ Tanaka: 208 − 0.7 × ' + _projAge + _ageNote + ' = ' + _hrmaxProj + ' bpm (auto)');
-  }
-
-  // HRrest — sublabel only seeded here if no nights loaded;
-  // profileAutoDetectUpdate writes the data-driven avg+last version when nights exist.
-  if (!window._upHRrest) {
-    var _hrRestProj = Math.round(Math.max(45, Math.min(80, 71 - 0.25 * _projAge)));
-    _sub('profileHRrestSub', '∼ age-est: 71 − 0.25 × ' + _projAge + _ageNote + ' ≈ ' + _hrRestProj + ' bpm · upload data for nocturnal p5');
-  }
-
-  // VO₂max — Uth-Sørensen formula using projected HRmax + current HRrest;
-  // overridden by profileAutoDetectUpdate when night data exists.
-  if (!window._upHRrest) {
-    // only show formula version when no night data
-    var _vo2Auto = +(15.3 * (_hrmaxProj / hrRest)).toFixed(1);
-    var _vo2Cat = upVO2category(UP.vo2GT > 0 ? UP.vo2GT : _vo2Auto);
-    var _vo2Txt = '∼ Uth-Sørensen: 15.3 × ' + _hrmaxProj + '/' + hrRest + ' = ' + _vo2Auto + ' mL/kg/min';
-    if (_vo2Cat) _vo2Txt += ' · ' + _vo2Cat.cat + ' (' + _vo2Cat.pct + ')';
-    _sub('profileVo2Sub', _vo2Txt);
-  }
-
-  // SBP / DBP — user-entered cuff values only (HRV/oximetry BP projection removed
-  // 2026-06-23, DEX-METRIC-REMOVAL-AUDIT 🔴). No data-driven overwrite.
-  if (!window._upHRrest) {
-    _sub('profileSbpSub', '∼ enter cuff SBP (HRV/oximetry BP projection removed 2026-06-23)');
-    _sub('profileDbpSub', '∼ enter cuff DBP (HRV/oximetry BP projection removed 2026-06-23)');
-  }
-
-  // Elevation — show current SpO₂ adjustment alongside formula. `_elv`/`_adj` were
-  // shared with the dead `pd_elev` disclosure that DEEP-AUDIT-II #43 removed; this
-  // profileElevSub sub still needs them, so they are declared locally here (the #43
-  // removal dropped the shared declarations and left this line referencing undefined
-  // names → a ReferenceError that broke profileDerivedUpdate — regression hotfix).
-  var _elv = UP.elevation;
-  var _adj = upSpo2Adj();
-  /* Three states, three messages — an unmeasured profile must not read as a measured coast (§∅). */
-  _sub(
-    'profileElevSub',
-    _elv == null
-      ? '∼ not set — no altitude adjustment applied (enter your elevation; −1.8% SpO₂ per 1000 m, Roach 1998)'
-      : _elv > 0
-        ? '∼ Roach 1998: −1.8%/1000m · adj −' + _adj + '% (norm ≥' + (95 - _adj) + '%)'
-        : '0 m = sea level (measured) · −1.8% SpO₂ per 1000m (Roach 1998)'
-  );
 }
 
 function profileAutoDetectUpdate(allNights) {
@@ -524,19 +375,6 @@ function profileAutoDetectUpdate(allNights) {
   // Store detected floor for Karvonen fallback
   if (hrFloorMed) window._upHRrest = hrRestEst;
 
-  // ── Capture LAST-NIGHT values for sublabel display ──────────────────
-  // allNights is sorted ascending by date upstream; last element = most recent.
-  var lastN = allNights[allNights.length - 1];
-  var lastNightVals = {};
-  if (lastN) {
-    if (lastN.hrv && lastN.hrv.hrFloor > 30 && lastN.hrv.hrFloor < 80) {
-      lastNightVals.hrFloor = lastN.hrv.hrFloor;
-      lastNightVals.hrRest = lastN.hrv.hrFloor + 8;
-    }
-    if (lastN.vo2est && lastN.vo2est.vo2est) lastNightVals.vo2 = lastN.vo2est.vo2est;
-    // lastNightVals.ansAge + bpProj SBP/DBP REMOVED 2026-06-23 (DEX-METRIC-REMOVAL-AUDIT 🔴).
-  }
-
   // ANS-age exposure (window._ansAgeAvg / _ansAgeLast) REMOVED 2026-06-23
   // (DEX-METRIC-REMOVAL-AUDIT 🔴): projections now use chronological age only. Kept as
   // explicit null so any stray reader sees "no ANS age".
@@ -576,26 +414,13 @@ function profileAutoDetectUpdate(allNights) {
       window.DexProfile.prefillFrom({ hrRest: hrRestEst });
     } catch {}
   }
-  // Always update HRrest sublabel with avg + last-night value
-  if (hrFloorMed) {
-    var hrSub = document.getElementById('profileHRrestSub');
-    if (hrSub) {
-      var txt = '∼ avg ' + (hrFloorMed + 8) + ' bpm (p5 ' + hrFloorMed + ' + 8)';
-      if (lastNightVals.hrRest != null) {
-        txt += ' · last ' + lastNightVals.hrRest + ' (p5 ' + lastNightVals.hrFloor + ' + 8)';
-      }
-      txt += ' · trained athletes typically 12–15 bpm lower';
-      // ∅ the zones refuse a detected value outside 30–80 and use the age estimate — say so beside the figure
-      txt += upHRrestCaveat(upRestingHR());
-      hrSub.textContent = txt;
-    }
-  }
 
   // HRV/oximetry→SBP/DBP autofill REMOVED 2026-06-23 (DEX-METRIC-REMOVAL-AUDIT 🔴):
   // cuffless BP from signals is indefensible (bpProj is already hard-null in dsp).
   // prof_sbp/prof_dbp stay USER-ENTERED cuff inputs only.
 
-  // Auto-fill VO2 from best night estimate — sublabel shows avg + last + ACSM tier
+  // Auto-fill VO2 from the median night estimate into the shared DETECTED tier. The panel shows the
+  // origin itself; the `profileVo2Sub` sublabel this block used to write resolved to no element.
   var vo2Nights = allNights.filter(function (n) {
     return n && n.vo2est && n.vo2est.vo2est;
   });
@@ -612,18 +437,6 @@ function profileAutoDetectUpdate(allNights) {
       try {
         window.DexProfile.prefillFrom({ vo2: vo2Med });
       } catch {}
-    }
-    // Update sublabel with avg + last + ACSM category
-    var _vc = upVO2category(vo2Med);
-    var vs = document.getElementById('profileVo2Sub');
-    if (vs) {
-      var vTxt = '∼ avg ' + vo2Med + ' mL/kg/min';
-      if (lastNightVals.vo2 != null) {
-        vTxt += ' · last ' + (+lastNightVals.vo2).toFixed(1);
-      }
-      vTxt += ' · Uth-Sørensen across ' + vo2Nights.length + ' nights';
-      if (_vc) vTxt += ' · ' + _vc.cat + ' (' + _vc.pct + ')';
-      vs.textContent = vTxt;
     }
   }
 
@@ -707,7 +520,7 @@ function openProfile() {
       mount: 'dexProfilePanel',
       onChange: function () {
         upLoad(); // adopt the now-non-pristine shared record into UP
-        profileDerivedUpdate(); // refresh Karvonen zones (legacy pd_*/subs are no-ops)
+        profileDerivedUpdate(); // refresh the Karvonen zones and the pop-avg hint — all this function paints
         if (window.allNights && Object.keys(window.allNights).length > 0) {
           clearTimeout(window._profRenderTimer);
           window._profRenderTimer = setTimeout(function () {

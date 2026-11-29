@@ -35297,6 +35297,17 @@
        anywhere in the tree (checked 2026-08-19), so a static rule cannot false-positive on injected
        markup.
 
+       WIDENED 2026-11-29 to `pd_*` and `*Sub` (board #9970). The gate's prefix was the reason it saw
+       nothing in OxyDex: `oxydex-profile.js` wrote 11 `pd_*` tiles and 9 `profile*Sub` sublabels, 22
+       writes to 20 ids that exist in NO .src.html and in no built page, so OxyDex read clean under a
+       `lbl_`-only scan. Three of those tiles — MAP, pulse pressure and the Baevsky AP — concatenated
+       `UP.sbp`/`UP.dbp`/`UP.age` with no origin test, the §∅ defect #6157 fixed in HRVDex, except
+       that nothing painted them. MEASURED over all 8 nodes with this same markup-only id set: 22 dead
+       on `origin/main` (every one in OxyDex), 0 after the removal — so the two added families bind
+       the whole fleet and cost no exemption. A general rule over every `getElementById('literal')`
+       was measured too and is NOT adopted here: 50 hits survive discounting ids the inlined JS
+       creates itself (HRVDex 25, PulseDex 21), which is a sweep to triage, not a gate to land.
+
        Node-lane only — env.nodeSurfaces is fs-read; the browser lane can't readdir, so it SKIPs
        (mirrors docs-ledger / release-ledger / analysis-tools). */
     /* ════ CODEGEN MANIFEST MATURITY — a retired enum stays retired ══════════════════════════════
@@ -39800,13 +39811,13 @@
         var dead = [];
         files.forEach(function (f) {
           (js[f] || '').split('\n').forEach(function (line, i) {
-            var re = /['"](lbl_[A-Za-z0-9_]+)['"]/g,
+            var re = /['"]((?:lbl|pd)_[A-Za-z0-9_]+|[A-Za-z0-9_]+Sub)['"]/g,
               _m;
             for (const m of line.matchAll(re)) if (!ids[m[1]]) dead.push(f + ':' + (i + 1) + ' ' + m[1]);
           });
         });
         T.ok(
-          node + ' · every lbl_* reference resolves to an id it defines',
+          node + ' · every lbl_* / pd_* / *Sub reference resolves to an id it defines',
           dead.length === 0,
           dead.length ? dead.length + ' dead — ' + dead.slice(0, 6).join(' · ') + (dead.length > 6 ? ' …' : '') : 'clean'
         );
@@ -106247,10 +106258,9 @@
      present — its initProfile() DOM writes no-op via sv's getElementById guard. Pins the pure cited
      kernels: the Karvonen target-HR zone (HRrest + intensity·(HRmax−HRrest)) + the BMI category bands. */
     group('OxyDex profile personalization — known-answer (TEST-COVERAGE-FOLLOWUPS-II §1b)', 'oxydex-profile · profile · known-answer', function (T) {
-      var kz = env.OxyKarvonenZone,
-        bmi = env.OxyBMILabel;
-      T.ok('OxyDex upKarvonenZone + upBMILabel are wired into env (both lanes)', typeof kz === 'function' && typeof bmi === 'function', 'window.upKarvonenZone/upBMILabel missing');
-      if (typeof kz !== 'function' || typeof bmi !== 'function') return;
+      var kz = env.OxyKarvonenZone;
+      T.ok('OxyDex upKarvonenZone is wired into env (both lanes)', typeof kz === 'function', 'window.upKarvonenZone missing');
+      if (typeof kz !== 'function') return;
 
       // Karvonen: target = HRrest + intensity·(HRmax − HRrest), rounded. HRR = 190−60 = 130.
       var z = kz(0.5, 0.85, 60, 190);
@@ -106261,31 +106271,18 @@
       T.eq('upKarvonenZone · anchors on HRrest, scales by HR-reserve (high)', z2.high, 141);
       T.eq('upKarvonenZone · zero HR-reserve ⇒ both bounds collapse to HRrest', JSON.stringify(kz(0.5, 0.85, 150, 150)), JSON.stringify({ low: 150, high: 150 }));
 
-      // BMI category bands (WHO cut points, half-open at the lower edge)
-      T.eq('upBMILabel · <18.5 → Underweight', bmi(17), 'Underweight');
-      T.eq('upBMILabel · 18.5 boundary → Normal', bmi(18.5), 'Normal');
-      T.eq('upBMILabel · [18.5,25) → Normal', bmi(22), 'Normal');
-      T.eq('upBMILabel · 25 boundary → Overweight', bmi(25), 'Overweight');
-      T.eq('upBMILabel · [25,30) → Overweight', bmi(27), 'Overweight');
-      T.eq('upBMILabel · ≥30 → Obese', bmi(32), 'Obese');
+      /* The WHO-band leg that stood here is GONE WITH ITS FORMULA (2026-11-29, DEEP-AUDIT-II §13.3):
+         `upBMILabel` fed only the `pd_bmi` tile, a write to an id no page defines, so no reader ever
+         read a band from OxyDex. The same cut points are still pinned where a reader DOES see them —
+         `bmiLabel` → `bmiCat` in `dex-profile.js`, asserted in the §∅ body-term group below, on the
+         shared panel OxyDex mounts. */
 
-      /* #94 (TEST-AUDIT-FINDINGS) — absolute VO₂ (L/min) = relative VO₂ (mL/kg/min) × weight(kg) / 1000.
-         upVO2abs reads UP.vo2GT + UP.weight (module state) and is consumed only by DOM rendering, so the
-         Node lane had zero coverage of it. Drive it through the live UP accessor: 40 mL/kg/min × 90 kg /
-         1000 = 3.60 L/min. A /100 slip reports 36.0 L/min — 10× too large. Save/restore UP so later groups
-         see a pristine profile. */
-      var vabs = env.OxyVO2abs,
-        up = env.OxyUP;
-      T.ok('OxyDex upVO2abs + UP are wired into env (both lanes)', typeof vabs === 'function' && up && typeof up === 'object', 'window.upVO2abs / window.UP missing');
-      if (typeof vabs === 'function' && up) {
-        var _svVo2 = up.vo2GT,
-          _svWt = up.weight;
-        up.vo2GT = 40;
-        up.weight = 90;
-        T.eq('upVO2abs · absolute VO₂ = rel·weight/1000 = 40·90/1000 = 3.60 L/min', vabs(), 3.6);
-        up.vo2GT = _svVo2;
-        up.weight = _svWt;
-      }
+      /* #94 (TEST-AUDIT-FINDINGS) pinned `upVO2abs`, absolute VO₂ in L/min, and its own note said the
+         formula "is consumed only by DOM rendering". That rendering was `pd_vo2abs` — an id that
+         exists in no `.src.html` and in no built page, so the consumer was a no-op and the number
+         reached nobody. The formula is REMOVED (2026-11-29, DEEP-AUDIT-II §13.3) and so is this leg.
+         NO SURVIVING SURFACE COMPUTES AN ABSOLUTE VO₂: `DexProfile.derive()` does not, which is why
+         this says so instead of pointing at a replacement. Showing L/min would be a new surface. */
     });
 
     /* ════ the two qrs worker gates must read the table PRODUCTION loads ════════════════════════
@@ -119053,46 +119050,35 @@
           JSON.stringify({ bmi: dPop.bmi, basis: dPop.basis && dPop.basis.bmi })
         );
 
-        // ── OxyDex's own twin formulas — the second producer, same defect ──
-        var OX = { BMI: env.OxyBMI, BSA: env.OxyBSA, BMR: env.OxyBMR, IBW: env.OxyIBW, IDEAL: env.OxyIdealWt, LABEL: env.OxyBMILabel, VABS: env.OxyVO2abs };
-        var wired = ['BMI', 'BSA', 'BMR', 'IBW', 'IDEAL', 'LABEL', 'VABS'].every(function (k) {
-          return typeof OX[k] === 'function';
-        });
+        /* ── OxyDex's own twin formulas — the second producer, same defect, now ONE function wide ──
+           Six of the seven seams here (BMI · BSA · BMR · IBW · LABEL · VABS) are DELETED, 2026-11-29,
+           DEEP-AUDIT-II §13.3: each fed one `pd_*` tile, a write to an id that exists in no
+           `.src.html` and in no built page, so this node published none of them. `upIdealWt` is the
+           survivor — the pop-avg hint (`#profileWtHtHint`) DOES paint it — so it is the one whose
+           refusal still has a reader to protect. The engine legs above remain the gate for the rest. */
+        var OX = { IDEAL: env.OxyIdealWt };
+        var wired = typeof OX.IDEAL === 'function';
         /* The realm accessor, not env.OxyUP: `upFromDOM()` REASSIGNS UP, so a handle captured at env build
          time can point at a dead object (the OxyDex §∅ group earlier in this file calls upFromDOM). */
         var R = env.oxyProfileRealm;
         var up = R && typeof R.get === 'function' ? R.get('UP') : null;
         /* Node lane only: oxyProfileRealm is a run-tests.mjs seam the browser lane does not build (see the OxyDex profile group above). */
-        if (env.nodeFs) T.ok('ANTI-VACUITY · the seven OxyDex body-term seams are wired (Node lane)', wired && !!up, 'env.OxyBMI/OxyBSA/OxyBMR/OxyIBW/OxyIdealWt missing');
+        if (env.nodeFs) T.ok('ANTI-VACUITY · the surviving OxyDex body-term seam is wired (Node lane)', wired && !!up, 'env.OxyIdealWt missing');
         if (wired && up) {
-          var sv = { h: up.height, w: up.weight, vo2: up.vo2GT, age: up.age };
+          var sv = { h: up.height, w: up.weight };
           try {
             up.height = 0;
             up.weight = 90;
-            T.eq('oxydex · upBMI(height 0) ⇒ null, not 0', OX.BMI(), null);
-            T.eq('oxydex · upBSA(height 0) ⇒ null, not 0.00 m²', OX.BSA(), null);
-            T.eq('oxydex · upIBW(height 0) ⇒ null, not 50 kg', OX.IBW(), null);
             T.eq('oxydex · upIdealWt(height 0) ⇒ null, not 0.0 kg', OX.IDEAL(), null);
-            T.eq('oxydex · upBMR(height 0) ⇒ null, not −240 kcal', OX.BMR(), null);
-            T.eq('oxydex · upBMILabel(null) ⇒ null, not Underweight', OX.LABEL(null), null);
+            up.height = -1;
+            T.eq('oxydex · upIdealWt(a negative height) ⇒ null too', OX.IDEAL(), null);
             up.height = 175;
-            up.weight = 0;
-            T.eq('oxydex · upBMI(weight 0) ⇒ null', OX.BMI(), null);
-            T.eq('oxydex · upBMR(weight 0) ⇒ null', OX.BMR(), null);
-            up.vo2GT = 40;
-            T.eq('oxydex · upVO2abs(weight 0) ⇒ null, not 0.00 L/min', OX.VABS(), null);
-            up.height = 175;
-            up.weight = 90;
-            var age = typeof up.age === 'number' ? up.age : 49;
-            T.eq('oxydex · CONTROL · 90 kg / 1.75 m ⇒ BMI 29.4', OX.BMI(), 29.4);
-            T.eq('oxydex · CONTROL · …labelled Overweight', OX.LABEL(OX.BMI()), 'Overweight');
-            T.eq('oxydex · CONTROL · BSA is still DuBois', OX.BSA(), +(0.007184 * Math.pow(90, 0.425) * Math.pow(175, 0.725)).toFixed(2));
-            T.eq('oxydex · CONTROL · RMR is still Mifflin', OX.BMR(), Math.round(10 * 90 + 6.25 * 175 - 5 * age + 5));
+            // CONTROL · 22.5 × 1.75² = 68.9 kg. A refusal that also refused a real height would pass
+            // the two legs above while painting '— (enter height)' over an entered measurement.
+            T.eq('oxydex · CONTROL · an entered 175 cm ⇒ the BMI-22.5 ideal weight, 68.9 kg', OX.IDEAL(), 68.9);
           } finally {
             up.height = sv.h;
             up.weight = sv.w;
-            up.vo2GT = sv.vo2;
-            up.age = sv.age;
           }
         }
 
@@ -119124,13 +119110,26 @@
             /rmr == null \? '— needs weight & height' : rmr \+ ' kcal'/.test(ppg),
           'a tile would throw on the refused null'
         );
+        /* Four of the five formulas this leg read are DELETED TEXT (2026-11-29, DEEP-AUDIT-II §13.3),
+           so it now reads the one that is left: `upIdealWt`, the only OxyDex body formula a surface
+           still paints. Its behaviour is driven above; this pins the GUARD, because a removed guard
+           answers 22.5 × 0² = 0.0 kg and calls it an ideal weight. */
         T.ok(
-          'OxyDex · all five body formulas refuse a non-positive term',
-          /if \(!\(UP\.weight > 0\) \|\| !\(UP\.height > 0\)\) return null;/.test(oxy) && /if \(!\(UP\.height > 0\)\) return null;/.test(oxy) && /rel > 0 && UP\.weight > 0 \?/.test(oxy),
-          (oxy.match(/function upBMI\(\) \{[^}]*\}/) || ['no upBMI'])[0]
+          'OxyDex · the surviving body formula still refuses a non-positive height',
+          /if \(!\(UP\.height > 0\)\) return null;/.test(oxy) && /function upIdealWt\(\)/.test(oxy),
+          (oxy.match(/function upIdealWt\(\) \{[\s\S]{0,200}?\n\}/) || ['no upIdealWt'])[0]
         );
-        T.ok('OxyDex · the BMI tile prints an absent value', /bmi == null \? '<b>BMI:<\/b> enter height &amp; weight'/.test(oxy), 'pd_bmi still concatenates the raw value');
-        T.ok('OxyDex · the height sublabel does not print `null m²`', /bsa == null \? '— \(enter height & weight\)' : bsa \+ ' m² \(DuBois\)'/.test(oxy), 'profileHtSub concatenates bsa raw');
+        /* The OxyDex tiles that used to carry those refusals are GONE — all 11 `pd_*` tiles and all 9
+           `profile*Sub` sublabels wrote to ids no page defines (DEEP-AUDIT-II §13.3), so no reader
+           ever saw a refusal OR the MAP / pulse-pressure / BAP numbers beside them that carried no
+           origin test at all. What is left to pin is that no such write comes back: the formulas
+           above keep their §∅ nulls, and the dead-field-hints group resolves every `pd_*` / `*Sub`
+           literal against the shell. This is the file-local half of that rule. */
+        T.ok(
+          'OxyDex · no derived-tile or sublabel write survives in oxydex-profile.js',
+          !/\bpd\(\s*'pd_/.test(oxy) && !/_sub\(\s*\n?\s*'profile[A-Za-z0-9]*Sub'/.test(oxy) && !/getElementById\('profile[A-Za-z0-9]*Sub'\)/.test(oxy),
+          'a pd_* / profile*Sub write is back — it resolves to no element, so it paints nothing'
+        );
 
         // ── CONTROLS: what the old arms manufactured, and why a bare removal is not enough ──
         T.eq('CONTROL · BMI 0 takes the Underweight branch', 0 < 18.5, true);
