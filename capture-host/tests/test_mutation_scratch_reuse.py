@@ -796,7 +796,15 @@ def test_the_STAGED_set_is_THE_UNION_of_the_two_instruments():
     instrument cannot see a constructed path. So it stayed out of the manifest and out of every scratch,
     which left that leg's parity test skipping inside one. It is the SECOND dotted read, and the assertion
     below now names both. The rest of the distance to 2026-10-31's 9.96 / 18.36 MB is files that grew
-    since, summed over the entries on both days and not attributed here."""
+    since, summed over the entries on both days and not attributed here.
+
+    Re-measured 2026-11-29: 39 static, 60 declared, 60 staged, 15.85 MB static / 27.19 MB union. TWO paths
+    arrive, and both are MENTIONS rather than reads: `nightcheck.py` names
+    `briefs/NIGHTCHECK-2026-11-01-BRIEF.md` (0.014 MB) and `briefs/RADIO-CLOCK-SIDECAR-2026-09-07-BRIEF.md`
+    (0.040 MB) as the evidence of its nine verdicts, and the static instrument takes a literal. Each costs
+    one small copy, the same over-flag the power tool's entry already carries. The rest of the distance to
+    2026-11-06's 12.32 / 21.23 MB is files that grew since, summed over the entries on both days and not
+    attributed here."""
     from pathlib import Path
     import pytest
 
@@ -808,7 +816,7 @@ def test_the_STAGED_set_is_THE_UNION_of_the_two_instruments():
     staged = mutation_diff.staged_root_reads(here)
     assert set(staged) == static | declared
     counts = (len(static), len(declared), len(staged))
-    assert counts == (37, 58, 58), counts
+    assert counts == (39, 60, 60), counts
     # A static read the manifest omits means the manifest is stale: re-run the trace and re-fold it.
     assert static - declared == set(), static - declared
     assert ".github/workflows/capture-host-ci.yml" in staged, staged
@@ -827,7 +835,10 @@ def test_the_REAL_suite_has_exactly_the_root_reads_we_know_about():
     rules, and test_verdict cross-validates the Python half (verdict.py) against the same JS contract.
     2026-09-22: `sensor-trio-night.js` — a MENTION, not a read: test_webmon_nights.py names it as the
     classifier-gate key for the monitor's per-night landing page, the same over-flag the power tool's
-    entry already costs (one small copy each)."""
+    entry already costs (one small copy each).
+    2026-11-29: two more MENTIONS — `briefs/NIGHTCHECK-2026-11-01-BRIEF.md` and
+    `briefs/RADIO-CLOCK-SIDECAR-2026-09-07-BRIEF.md`, which nightcheck.py names as the evidence of its
+    nine morning verdicts and as the source of the radio-clock spread bands."""
     from pathlib import Path
     import pytest
 
@@ -916,6 +927,8 @@ def test_the_REAL_suite_has_exactly_the_root_reads_we_know_about():
         "README.md",
         "briefs/BLE-SNIFFER-DUTY-CYCLE-2026-09-07-BRIEF.md",
         "briefs/CAPTURE-LOSS-PRECEDENCE-AUDIT-2026-09-22-BRIEF.md",
+        "briefs/NIGHTCHECK-2026-11-01-BRIEF.md",
+        "briefs/RADIO-CLOCK-SIDECAR-2026-09-07-BRIEF.md",
         "briefs/RESIDUE.md",
         "briefs/SOLID-NIGHT-2026-09-23-BRIEF.md",
         "clock.js",
