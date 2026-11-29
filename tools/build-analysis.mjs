@@ -499,13 +499,26 @@ const findings = [];
 const ratios = [];
 const totals = { blocks: 0, sourced: 0, synthetic: 0, moduleTyped: 0 };
 for (const t of targets) {
-  if (!exists(t)) {
+  /* A TOOL'S MARKUP HAS A SOURCE FILE WHEN `<tool>.src.html` SITS BESIDE IT (owner, 2026-11-29: "unify
+     look of all fused html pages"). Without one, the page is both the source of its markup and a build
+     output, and `pr-compliance.mjs` check 10 names every build output in an author PR, so no author PR
+     could change that markup at all. The source carries plain `<script src>` and `<link rel=stylesheet>`
+     tags, the same split the apps use (`Foo.src.html` → `Foo.html`); `bundle` already turns both into
+     inline blocks, and resolves both against the repo root. A tool without a source keeps bundling itself
+     in place, exactly as before.
+     THE SOURCE LIVES IN `analysis-src/<tool>.html.src`, NOT BESIDE THE TOOL AS `<tool>.src.html`. The
+     suite reads every root `*.src.html` as an APP shell (CSP, co-load, the shared-block mirrors), and every
+     root `*.html` as a served page. A tool source is neither, so its name matches neither glob (measured
+     2026-11-29: 12 suite reds with the sources beside the tools). */
+  const srcName = 'analysis-src/' + t + '.src';
+  const hasSrc = /\.html$/.test(t) && exists(srcName);
+  if (!exists(t) && !hasSrc) {
     missing.push(t);
     say('  ! missing tool: ' + t, true);
     continue;
   }
-  const orig = readFile(t);
-  const next = bundle(orig);
+  const orig = exists(t) ? readFile(t) : '';
+  const next = bundle(hasSrc ? readFile(srcName) : orig);
   /* The audit judges the ARTIFACT: under --check the bytes the tree holds (what a reader downloads),
      on a write the bytes this run is about to ship. A page that fails its own audit is NEVER
      WRITTEN — the defect this closes was a writer shipping a page it had broken. */

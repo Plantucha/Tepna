@@ -1228,6 +1228,12 @@
         ', which is a NARROWER grid than the three-corner hat above. So the chest · ankle · finger sub-hat and the hero σ̂ are the same estimator on <b>different seconds</b>, and they are expected to differ. Six pairwise variances over four unknowns, by least squares.</p>'
     );
     // ── each corner's recovered σ̂, with its own named refusal ────────────────────────────────
+    /* THE FOUR CORNERS ARE DRAWN, NOT ONLY TABULATED (owner, 2026-11-29: "Introduce 4th corner ... make
+       it chart and graph rich"). `FusedNightUI.nCornerPanel` draws this result shape the same way on all
+       three fused pages: σ̂ per corner, the pairwise variance heatmap, each corner across the sub-hats and
+       the signed residual. The tables stay below as the numbers behind the charts, folded. */
+    H.push('<div id="tsFourCharts"></div>');
+    H.push('<details class="fn-numbers"><summary>The numbers behind the charts</summary>');
     H.push('<table class="tbl"><thead><tr><th>corner</th><th>σ̂ (bpm)</th><th>σ̂² (bpm²)</th><th>note</th></tr></thead><tbody>');
     for (const k of FKEYS) {
       const sg = F.sigma ? F.sigma[k] : null,
@@ -1299,6 +1305,7 @@
       H.push('</tbody></table>');
     }
     // ── the residual: the ONLY reading that says whether the night fits the model ─────────────
+    H.push('</details>');
     const R = F.residual;
     H.push('<h4>Fit residual ' + evb('fourResid') + '</h4>');
     if (!R || !Number.isFinite(R.rms)) H.push('<p class="mut">∅ No residual — the solve used no over-determined pair set, so the fit was never tested.</p>');
@@ -1393,6 +1400,14 @@
           '. A stated sign is not a vote, so no channel-consensus stamp is claimed for it.</p>'
       );
     setFourHTML(host, H);
+    const fc = $('tsFourCharts');
+    if (fc && window.FusedNightUI) {
+      const BADGE = { sigma: 'four', pair: 'fourPair', sub: 'fourSub', resid: 'fourResid' };
+      window.FusedNightUI.nCornerPanel(fc, Object.assign({}, F, { names: Array.isArray(F.names) && F.names.length ? F.names : FKEYS }), {
+        unit: 'bpm',
+        badge: (h, kind) => h.insertAdjacentHTML('beforeend', evb(BADGE[kind]))
+      });
+    }
   }
   function renderAll(nt, real, derive) {
     $('heroNight').textContent = nt.key;
