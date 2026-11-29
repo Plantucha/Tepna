@@ -122143,6 +122143,369 @@
       T.eq('…and moves no cell between measured and absent either', respOnly.mis, 0);
     });
 
+    /* ── THE ECG LINE'S EVALUATOR ─────────────────────────────────────────────────────────
+       `stage-formula.js` reads a model file of schema `tepna.stage-formula/1` and answers a
+       posterior for every epoch. It is a PORT of the hand-off's 72-line numpy reference, and
+       the same thing is true of it as of the feature blocks above: a wrong constant still
+       answers four classes for every epoch and still stages a night. So the pin is the fit's
+       OWN stored posteriors over the committed night, and the tolerance is the one the
+       hand-off states.
+       THREE CASES, not one: the fit stored a full night, a night with no effort series and a
+       night with no beats, because the formula was fitted with such nights and the second
+       case is the strap's own case.
+       AND THE ENGINE IS HELD AGAINST THE EEG EVALUATOR cell for cell. Until
+       `eegdex-stage-model.js` delegates here, `prepare`, `pfeat55` and `softmax` exist twice
+       (board decision #10200). Two copies that agree on a seeded night cannot drift in
+       silence; two copies nobody compares can. */
+    group('ECGDex stage formula — the evaluator reproduces the fit, and the two engines are one engine', 'ecgdex · stage-formula · parity · absence · §∅', function (T) {
+      var S = env.DexStageFormula;
+      T.ok('the engine is published by the lane', !!S, 'stage-formula.js did not load, so no leg below examined anything');
+      if (!S) return;
+      var pin = (env.stageVectors || {})['ecgdex-stage-model'];
+      var fv = (env.stageVectors || {})['ecgdex-stage-features'];
+      var model = env.ecgStageModel;
+      T.ok('the model pin vector is readable', !!pin, 'tests/vectors/ecgdex-stage-model.json is absent');
+      T.ok('the features vector is readable, and it carries the stored posteriors', !!(fv && fv.expected), 'tests/vectors/ecgdex-stage-features.json is absent or holds no expected block');
+      T.ok('the shipped model file is readable', !!model, 'ecg-two-pass-f4-lab-2026-11-24.json is absent');
+      if (!pin || !fv || !fv.expected || !model) return;
+
+      /* THE FILE IS PINNED BY ITS DIGEST, so a re-fit cannot arrive under the same name and be
+         read as this one. A lane that cannot reach a digest publishes null and the id alone
+         carries the leg — the browser lane says so in its own comment. */
+      T.eq('the model file names the id the pin holds', model.id, pin.model.id);
+      if (env.ecgStageModelDigest) {
+        T.eq('…and its bytes digest to the pinned 16 hex characters', env.ecgStageModelDigest, pin.model.sha256_16);
+      } else {
+        T.ok('…and this lane reaches no digest, so the id carries the pin alone', true, 'no digest in this lane');
+      }
+
+      /* WHAT THE FILE ASKS THE ENGINE TO HOLD. A kind the code lost must red HERE, naming the
+         kind, rather than three legs later inside a posterior. */
+      T.eq('the file reads the schema the engine knows', model.schema, S.SCHEMA);
+      T.eq('…and it names the pinned number of inputs', model.inputs.names.length, pin.shape.inputs);
+      T.eq('…and the pinned design', model.design.join(','), pin.shape.design.join(','));
+      T.eq('…and the pinned number of coefficients', model.coefficients, pin.shape.coefficients);
+      T.eq('…and the pinned classes, in order', (model.classes || []).join(','), pin.shape.classes.join(','));
+      T.eq('…and one input block per pinned block', model.inputs.blocks.length, pin.shape.blocks.length);
+      var bp = model.inputs.blocks
+        .map(function (b) {
+          return b.prefix + ':' + b.first + '+' + b.count;
+        })
+        .join(' ');
+      T.eq(
+        '…each at the pinned prefix, first column and width',
+        bp,
+        pin.shape.blocks
+          .map(function (b) {
+            return b.prefix + ':' + b.first + '+' + b.count;
+          })
+          .join(' ')
+      );
+      T.eq(
+        '…and two passes of the pinned kinds and column counts',
+        model.passes
+          .map(function (p) {
+            return p.kind + '/' + p.columns.length + '/' + (p.posterior_columns || '-');
+          })
+          .join(' '),
+        pin.shape.passes
+          .map(function (p) {
+            return p.kind + '/' + p.columns + '/' + (p.posterior_columns || '-');
+          })
+          .join(' ')
+      );
+
+      /* THE NIGHT, AND THE THREE CASES. Each case blanks a half-open span of columns and
+         leaves every other cell exactly as the fit read it. `null` in the vector is absence
+         and must stay absence: a 0 here would be a measured value of a column that was not
+         measured, which is the §∅ bug this suite exists to catch. */
+      var nightOf = function (drop) {
+        return fv.features.map(function (r) {
+          var o = new Array(r.length);
+          for (var j = 0; j < r.length; j++) o[j] = r[j] === null ? NaN : r[j];
+          if (drop) for (var d = drop[0]; d < drop[1]; d++) o[d] = NaN;
+          return o;
+        });
+      };
+      var names = ['full', 'no_effort_series', 'no_beats'];
+      var worstAll = 0;
+      for (var ci = 0; ci < names.length; ci++) {
+        var nm = names[ci];
+        var drop = pin.parity.cases[nm];
+        var want = fv.expected[model.id][nm];
+        var got = S.evaluate(model, nightOf(drop));
+        T.eq(nm + ' · the posterior holds one row per epoch of the night', got.posterior.length, want.posterior.length);
+        var worst = 0,
+          nf = 0;
+        for (var i = 0; i < got.posterior.length; i++) {
+          for (var j = 0; j < 4; j++) {
+            var a = got.posterior[i][j];
+            if (!isFinite(a)) nf++;
+            var d2 = Math.abs(a - want.posterior[i][j]);
+            if (d2 > worst) worst = d2;
+          }
+        }
+        if (worst > worstAll) worstAll = worst;
+        T.eq(nm + ' · every posterior cell is finite — a formula fitted with absent blocks answers a number', nf, 0);
+        T.ok(nm + ' · every posterior cell matches the fit within the hand-off tolerance', worst <= pin.parity.tolerance, 'worst ' + worst.toExponential(3) + ' against ' + pin.parity.tolerance);
+        var st = got.posterior
+          .map(function (r) {
+            var k = 0;
+            for (var q = 1; q < r.length; q++) if (r[q] > r[k]) k = q;
+            return 'WLDR'[k];
+          })
+          .join('');
+        T.eq(nm + ' · and the argmax of every epoch is the stage the fit stored', st, want.stages);
+      }
+      T.ok(
+        'the worst cell over all three cases is the stored rounding, not a port error',
+        worstAll <= 1e-6,
+        'worst ' + worstAll.toExponential(3) + ' · the stored posteriors are rounded to ' + pin.parity.stored_rounding
+      );
+
+      /* ── THE TWO ENGINES ARE ONE ENGINE ───────────────────────────────────────────────
+         The three functions this file holds twice, compared cell for cell on a seeded night.
+         A difference of ZERO is the assertion: these are the same arithmetic in the same
+         number types, so "close" would hide exactly the drift this leg exists to catch. */
+      var E = env.EEGSTAGE;
+      T.ok('the EEG evaluator is published too, so the two copies can be compared', !!E, 'EEGSTAGE is absent — the duplication leg examined nothing');
+      if (E) {
+        var sd = 12345;
+        var rnd = function () {
+          sd = (sd * 1664525 + 1013904223) >>> 0;
+          return sd / 4294967296;
+        };
+        var ne = 57,
+          FE = [];
+        for (var e1 = 0; e1 < ne; e1++) {
+          var row = [];
+          for (var e2 = 0; e2 < 36; e2++) row.push(rnd() < 0.08 ? null : rnd() * 20 - 10);
+          FE.push(row);
+        }
+        var A1 = S.prepare(FE, null),
+          A2 = E.prepare(FE);
+        T.eq('prepare · a file with no blocks keeps the fixed block of 35, so the width is the EEG width', A1.m, A2.m);
+        var pd = 0;
+        for (var pi = 0; pi < A1.d.length; pi++) if (A1.d[pi] !== A2.d[pi]) pd++;
+        T.eq('prepare · and every one of its cells is the EEG copy’s cell, exactly', pd, 0);
+        var P = { n: ne, m: 4, d: new Float64Array(ne * 4) };
+        for (var q1 = 0; q1 < ne; q1++) {
+          var tot = 0,
+            vv = [];
+          for (var q2 = 0; q2 < 4; q2++) {
+            var x = rnd();
+            vv.push(x);
+            tot += x;
+          }
+          for (var q3 = 0; q3 < 4; q3++) P.d[q1 * 4 + q3] = vv[q3] / tot;
+        }
+        var F1 = S.pfeat55(P),
+          F2 = E.pfeat55(P);
+        var fd = 0;
+        for (var fi = 0; fi < F1.d.length; fi++) if (F1.d[fi] !== F2.d[fi]) fd++;
+        T.eq('pfeat55 · all 55 columns of every epoch are the EEG copy’s, exactly', fd, 0);
+        var Z = { n: ne, m: 4, d: new Float64Array(ne * 4) };
+        for (var zi = 0; zi < ne * 4; zi++) Z.d[zi] = rnd() * 14 - 7;
+        var Y1 = S.softmax(Z),
+          Y2 = E.softmax(Z);
+        var yd = 0;
+        for (var yi = 0; yi < Y1.d.length; yi++) if (Y1.d[yi] !== Y2.d[yi]) yd++;
+        T.eq('softmax · and every class of every epoch is the EEG copy’s, exactly', yd, 0);
+      }
+
+      /* ── THE BLOCKS COME FROM THE FILE (Kestrel, board #10180 item 2) ─────────────────
+         The presence flags are the formula's only way to know that a device had no second
+         signal, and they are the reason an absent block does not poison the arithmetic. A
+         flag read from the wrong place is invisible in a full night and wrong in every
+         reduced one, so the flags are read out of the prepared matrix itself. */
+      var flagsOf = function (drop) {
+        var A = S.prepare(nightOf(drop), model.inputs.blocks);
+        var k = model.inputs.names.length;
+        var out = [];
+        for (var b = 0; b < model.inputs.blocks.length; b++) out.push(A.d[k + 1 + b]);
+        return { flags: out.join(','), width: A.m, miss0: A.d[k] };
+      };
+      var ffull = flagsOf(null),
+        fnoresp = flagsOf(pin.parity.cases.no_effort_series),
+        fnobeat = flagsOf(pin.parity.cases.no_beats);
+      T.eq('the prepared night is 357 inputs, one miss column and one flag per block', ffull.width, pin.shape.prepared_columns);
+      T.eq('a full night measures all three blocks', ffull.flags, '1,1,1');
+      T.eq('a night with no effort series flags that block alone, and keeps the other two', fnoresp.flags, '1,1,0');
+      T.eq('a night with no beats flags both beat blocks, and keeps the effort block', fnobeat.flags, '0,0,1');
+      T.ok('the miss share of the first epoch rises when a block goes absent', fnoresp.miss0 > ffull.miss0, 'full ' + ffull.miss0 + ' · no effort ' + fnoresp.miss0);
+      T.ok('…and it is a share, never a count', ffull.miss0 >= 0 && fnobeat.miss0 <= 1, 'full ' + ffull.miss0 + ' · no beats ' + fnobeat.miss0);
+
+      /* THE FIVE COLUMNS THE FIT NEVER MEASURED do not make their block absent: the effort
+         block is measured through its other 90 columns. A port that read the block's presence
+         off those five would flag every night's effort block 0 and change every posterior. */
+      T.eq(
+        'the five never-measured columns are absent in the committed night, every epoch',
+        (function () {
+          var cols = pin.shape.never_measured,
+            m = 0;
+          for (var i = 0; i < fv.features.length; i++) for (var j = 0; j < cols.length; j++) if (fv.features[i][cols[j]] !== null) m++;
+          return m;
+        })(),
+        0
+      );
+      T.eq('…and the effort block is still flagged measured, through its other columns', ffull.flags.split(',')[2], '1');
+
+      /* ── THE REFUSALS (§∅; Kestrel's ruling, board #10180 item 1) ─────────────────────
+         A posterior is not a stage. The policy is the NODE's and it arrives as an argument,
+         so the vector carries the ruled values and the node of pull request 3 is held against
+         the same numbers rather than retyping them. The boundary is asserted ON BOTH SIDES:
+         a rule that refuses everything passes a one-sided test. */
+      var POL = { epoch: pin.refusal.epoch, night: pin.refusal.night };
+      T.eq('the vector carries the ruled epoch reason', POL.epoch.reason, 'ecg-unmeasured');
+      T.eq('…and the ruled night reason', POL.night[0].reason, 'no-beat-block');
+      T.eq('…and the ruled threshold', POL.epoch.threshold, 0.5);
+      var eb = model.inputs.blocks[0];
+      var zeroNight = function (blankFirstEpochs) {
+        var n = 6,
+          rows = [];
+        for (var i = 0; i < n; i++) {
+          var r = new Array(model.inputs.names.length);
+          for (var j = 0; j < r.length; j++) r[j] = 0;
+          var blank = blankFirstEpochs[i] || 0;
+          for (var b = 0; b < blank; b++) r[eb.first + b] = NaN;
+          rows.push(r);
+        }
+        return rows;
+      };
+      /* A MEASURED 0 IS A LEGAL VALUE in every one of these columns, so this night of zeros
+         must SCORE. A rule that read absence off the value would refuse all six epochs. */
+      var allZero = S.stages(model, zeroNight({}), POL);
+      T.eq('a night of measured zeros scores every epoch — a 0 is a value, not an absence', allZero.scored, 6);
+      T.eq('…and refuses none of them', allZero.refused, 0);
+      /* THE BOUNDARY. 155 `ecg.` columns: "half or more not measured" refuses at 78 absent,
+         and 77 absent still scores. Both sides are asserted. */
+      var bnd = S.stages(model, zeroNight({ 0: 77, 1: 78, 2: 155 }), POL);
+      T.ok('77 of the 155 beat columns absent is under half, so the epoch still scores', bnd.epochs[0].stage !== null, 'epoch 0 reads ' + bnd.epochs[0].reason);
+      T.eq('78 absent is half or more, so the epoch refuses', bnd.epochs[1].reason, 'ecg-unmeasured');
+      T.eq('…and all 155 absent refuses too', bnd.epochs[2].reason, 'ecg-unmeasured');
+      T.eq('…and the unaffected epochs still score', bnd.scored, 4);
+      T.eq('a refused epoch carries NO posterior — never a number computed over nothing', bnd.epochs[1].posterior, null);
+      T.eq('…and no stage', bnd.epochs[1].stage, null);
+      T.eq('…and it says how many of the block it measured', bnd.epochs[1].nMeasured, 77);
+      T.eq('…out of how many', bnd.epochs[1].nInputs, 155);
+      /* THE NIGHT RULE outranks the epoch rule: with no beat block at all every epoch reads
+         `no-beat-block`, and not the epoch's own reason. A port that let the epoch rule win
+         would name the wrong absence on every epoch of the night. */
+      var noBeats = S.stages(model, nightOf(pin.parity.cases.no_beats), POL);
+      T.eq('a night with no beat block refuses every epoch', noBeats.scored, 0);
+      T.eq('…and all 160 of them', noBeats.refused, noBeats.epochs.length);
+      T.eq('…by the NIGHT’s reason, not the epoch’s', noBeats.epochs[0].reason, 'no-beat-block');
+      T.eq('…and that reason on the last epoch too', noBeats.epochs[noBeats.epochs.length - 1].reason, 'no-beat-block');
+      /* AND THE RULED NON-REFUSAL: an absent effort block is reduced COVERAGE, so it
+         annotates. The formula was fitted with such nights, and the node names the absence
+         beside the hypnogram instead. */
+      var noResp = S.stages(model, nightOf(pin.parity.cases.no_effort_series), POL);
+      T.eq('a night with no effort series keeps every stage — reduced coverage annotates', noResp.refused, 0);
+      T.eq('…and scores all of them', noResp.scored, noResp.epochs.length);
+      var fullStages = S.stages(model, nightOf(null), POL);
+      T.ok(
+        '…and its stages differ from the full night somewhere, so the block was really read',
+        (function () {
+          for (var i = 0; i < fullStages.epochs.length; i++) if (fullStages.epochs[i].stage !== noResp.epochs[i].stage) return true;
+          return false;
+        })(),
+        'the two cases gave the same stage on every epoch, so dropping the block changed nothing'
+      );
+      /* NO POLICY REFUSES NOTHING, and that is the caller's declaration. A node that passes
+         no policy gets stages on every epoch, which is why the policy is pinned above. */
+      var bare = S.stages(model, nightOf(pin.parity.cases.no_beats), null);
+      T.eq('with no policy the engine refuses nothing, even with no beats', bare.refused, 0);
+
+      /* ── A FILE NAMING A KIND THE CODE DOES NOT HOLD MUST THROW ───────────────────────
+         Not guess, and not skip the pass. Each leg names the token in the message, because a
+         bare throw sends the next session to read the wrong file. */
+      var threw = function (fn) {
+        try {
+          fn();
+          return '';
+        } catch (e) {
+          return String((e && e.message) || e);
+        }
+      };
+      var copy = function (edit) {
+        var c = JSON.parse(
+          JSON.stringify({ schema: model.schema, id: model.id, classes: model.classes, inputs: { names: model.inputs.names, blocks: model.inputs.blocks }, design: model.design, passes: model.passes })
+        );
+        edit(c);
+        return c;
+      };
+      var mSchema = threw(function () {
+        S.evaluate(
+          copy(function (c) {
+            c.schema = 'tepna.stage-formula/9';
+          }),
+          nightOf(null)
+        );
+      });
+      T.ok('another schema throws, and the message names it', mSchema.indexOf('tepna.stage-formula/9') >= 0, mSchema || 'no throw');
+      var mDesign = threw(function () {
+        S.evaluate(
+          copy(function (c) {
+            c.design = ['linear109'];
+          }),
+          nightOf(null)
+        );
+      });
+      T.ok('a design block this engine does not hold throws, and names the block', mDesign.indexOf('linear109') >= 0, mDesign || 'no throw');
+      var mPass = threw(function () {
+        S.evaluate(
+          copy(function (c) {
+            c.passes[0].kind = 'tree';
+          }),
+          nightOf(null)
+        );
+      });
+      T.ok('a pass kind this engine does not hold throws, and names the kind', mPass.indexOf('tree') >= 0, mPass || 'no throw');
+      var mPC = threw(function () {
+        S.evaluate(
+          copy(function (c) {
+            c.passes[1].posterior_columns = 'pfeat99';
+          }),
+          nightOf(null)
+        );
+      });
+      T.ok('posterior columns this engine does not hold throws, and names them', mPC.indexOf('pfeat99') >= 0, mPC || 'no throw');
+      var mCols = threw(function () {
+        S.evaluate(
+          copy(function (c) {
+            c.passes[0].columns = c.passes[0].columns.slice(1);
+          }),
+          nightOf(null)
+        );
+      });
+      T.ok('a pass whose column count misses the design throws, and gives both numbers', mCols.indexOf('360') >= 0 && mCols.indexOf('361') >= 0, mCols || 'no throw');
+      var mWidth = threw(function () {
+        S.evaluate(
+          model,
+          fv.features.map(function (r) {
+            return r.slice(0, 300);
+          })
+        );
+      });
+      T.ok('a night of the wrong width throws, and gives both widths', mWidth.indexOf('300') >= 0 && mWidth.indexOf('357') >= 0, mWidth || 'no throw');
+
+      /* THE PACKED SHAPE. Pull request 3 hands the engine the Float32Array that
+         `ECGFEAT.ecgLineInputs` returns, so the two shapes must answer the same posterior —
+         a conversion written at the call site is a place for a transpose to hide. */
+      var packed = (function () {
+        var rows = nightOf(null),
+          k = rows[0].length,
+          X = new Float32Array(rows.length * k);
+        for (var i = 0; i < rows.length; i++) for (var j = 0; j < k; j++) X[i * k + j] = rows[i][j];
+        return { X: X, k: k };
+      })();
+      var pk = S.evaluate(model, packed),
+        rw = S.evaluate(model, nightOf(null));
+      var pkd = 0;
+      for (var pr = 0; pr < pk.posterior.length; pr++) for (var pc = 0; pc < 4; pc++) if (pk.posterior[pr][pc] !== rw.posterior[pr][pc]) pkd++;
+      T.eq('the packed night and the row night answer the same posterior, cell for cell', pkd, 0);
+    });
+
     /* DEEP-AUDIT-III-FOLLOWUPS §1.3 — the SNS/PSNS score at HF = 0, decided 2026-07-28: NULL.
        `ansBalance()` carried `lf / (hf || 1)`: a 1 ms² HF invented so the arithmetic keeps working.
        The alternative on the table was a documented floor, which would have kept the KPI alive at the
