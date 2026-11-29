@@ -25962,6 +25962,20 @@
            fourth corner makes the independence assumption harder, not safer. */
         T.ok('the panel states that its grid is narrower than the hero seconds', /narrower/i.test(panel), 'without it the chest/ankle/finger sub-hat reads as a contradiction of the hero cards');
         T.ok('the panel states that four corners make independence HARDER', /harder/i.test(panel), 'the third optical corner weakens the independence assumption and the page must say so');
+        /* 6b · The panel lands where the reader looks (owner, 2026-11-29). `#tsIndep` sits directly in
+           `<main>`, the second child of the `.app-shell` grid. A panel inserted after the anchor's
+           PARENT becomes a third grid child and wraps into the 260 px sidebar column under the whole
+           page. So the panel goes after the anchor itself and never borrows its container's class. */
+        T.ok(
+          'the four-corner panel is inserted directly after its anchor',
+          /anchor\.insertAdjacentElement\('afterend', host\)/.test(panel),
+          'the panel must sit inside the main column, right after #tsIndep'
+        );
+        T.ok(
+          'and never after the anchor container or with its class',
+          !/parentElement/.test(panel) && !/host\.className = base\.className/.test(panel),
+          'inserting after <main> puts the panel in the sidebar column below the page'
+        );
       }
 
       /* 7 · A stated sign is not a vote. The forehead channel runs with `PATAlign.FOREHEAD.sign`, under
