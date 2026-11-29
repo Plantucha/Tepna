@@ -1665,6 +1665,30 @@ if (window.DexActions)
     }
   });
 
+/* THE DETAIL-LEVEL CONTROL WAS MARKED UP AT EVERY LAYER BUT ONE, AND THE ONE DECIDED WHETHER THE
+   REST OF THE PAGE EXISTED. `PulseDex.src.html` carries `<div class="mode-bar" id="modeBar"
+   role="group" aria-label="Detail level">` EMPTY, the Core/Advanced/Research disclosure CSS, and
+   14 elements tagged `data-tier="secondary"` / `data-tier="research"`. That CSS hides a tagged
+   element unless `body[data-mode]` names a tier, and nothing in this node ever set it: no
+   `applyTier`, no `setTier`, no mount. So all 14 surfaces were unreachable on every load since the
+   markup landed, and the control that reveals them painted as an empty bordered pill in the topbar
+   that announced a group with no controls.
+   `mountDepthSelector` is the whole fix — it builds the three buttons, wires the click and calls
+   `applyTier(getTier())` itself (metric-registry.js), under the fleet-shared `dex_depth_tier` key.
+   No default is forced: `getTier()` answers `core` for a first visit, which is the tier the markup
+   author tagged FOR, so nothing that was visible moves and the 14 become reachable. ECGDex and
+   CPAPDex mount the same selector the same way; ECGDex additionally defaults to `research`, which
+   is a per-node choice and not copied here. */
+if (window.MetricRegistry) {
+  const _mountDepth = () => {
+    try {
+      window.MetricRegistry.mountDepthSelector(document.getElementById('modeBar'));
+    } catch {}
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', _mountDepth);
+  else _mountDepth();
+}
+
 // ESM-MIGRATION deep-3: app is now an ES module — publish the one app symbol a sibling file
 // consumes (pulsedex-render.js wtRowObj() calls findWTRow() as a bare global at render time).
 window.findWTRow = findWTRow;

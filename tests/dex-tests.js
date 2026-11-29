@@ -58741,11 +58741,31 @@
       T.eq('…and it is BYTE-FOR-BYTE the value this suite pinned before the origin gate existed', String(r2.d_bap), '0.6833000000000005');
 
       /* ── THE OTHER ABSENCE KEEPS ITS OWN NAME (§∅: never a borrowed reason) ────────────────── */
-      /* `null` and not 0: `_all` accepts a literal 0 by its own documented contract, and the ingest
-         writes null for a cell that carried nothing, so null is what an absent HR looks like here. */
+      /* Both shapes of an absent HR, and they must answer identically. `null` is what the ingest
+         writes for a cell that carried nothing. `0` is what a device or an upstream export writes
+         when it had no reading — and until 2026-11-29 the gate read `!_all(r._hr)`, which ACCEPTS a
+         literal 0 because 0 is a finite number, so a 0 bpm row published a finite seven-term AP over
+         a profile the wearer had entered in full: the arithmetic was right and its heart-rate term
+         was a stand-in. `rateOrNull` nulls it at both ingests and the gate now asks `_hr > 0`, the
+         predicate `d_vei` and `d_vo2_base` already used over the same field. */
       var r3 = bapRow(null);
       T.ok('no resting heart rate also refuses', isNaN(r3.d_bap), 'got ' + r3.d_bap);
       T.eq('…under its OWN reason, and never the profile one', r3._bapReason, 'no-hr');
+      var r4 = bapRow(0);
+      T.ok('a ZERO heart rate refuses too — 0 bpm is absence, not a rate', isNaN(r4.d_bap), 'got ' + r4.d_bap);
+      T.eq('…under the same name the null carries, because it is the same absence', r4._bapReason, 'no-hr');
+      T.ok('d_ortho refuses over the same 0, where `_all(0)` let it publish HR/SDNN', isNaN(r4.d_ortho), 'got ' + r4.d_ortho);
+      T.ok(
+        'and the two absent-HR rows agree on every HR-derived column',
+        [r3.d_bap, r3.d_ortho, r3.d_vei, r3.d_vo2_base].every(isNaN) && [r4.d_bap, r4.d_ortho, r4.d_vei, r4.d_vo2_base].every(isNaN),
+        JSON.stringify({ r3: [r3.d_bap, r3.d_ortho, r3.d_vei, r3.d_vo2_base], r4: [r4.d_bap, r4.d_ortho, r4.d_vei, r4.d_vo2_base] })
+      );
+      /* THE INGESTS, so the guard is not only at the gate: a summary row and a node-export both
+         carry 0 bpm, and `_hr` must read null out of each. */
+      var zeroCsv = D._hrvParseSummaryRows('Date,Time,Measurement HR,Mean RR,SDNN,rMSSD,pNN50\n2026-06-10,07:00:00,0,1030,62,45,28\n');
+      T.eq('the summary ingest parses the 0 bpm row rather than dropping it', zeroCsv.length, 1);
+      T.eq('…and writes null for its HR, so no consumer has to recognise 0 as absence', JSON.stringify(zeroCsv[0]._hr), 'null');
+      T.eq('…while the other columns on that same row survive untouched', JSON.stringify([zeroCsv[0]._sdnn, zeroCsv[0]._rmssd]), '[62,45]');
 
       /* ── THE PANEL READS THE SAME FLAGS, so the card refuses on the same fact ─────────────── */
       var pSrc = (env.sources || {})['hrvdex-profile.js'] || '';
@@ -59329,6 +59349,84 @@
       T.eq('row 879 · `Number.isFinite(null)` is FALSE, which is the filter that repaired it', Number.isFinite(null), false);
     });
 
+    /* ════ A TAGGED SURFACE WITH NO TIER SETTER IS A SURFACE NOBODY CAN REACH ═══════════════════
+       `data-tier="secondary"` / `data-tier="research"` is `display:none !important` in every shell
+       that defines the disclosure CSS, lifted only by `body[data-mode="advanced"|"research"]`. One
+       thing sets that attribute — `MetricRegistry.applyTier`, reached through `setTier`, through a
+       node's own mode buttons or through `mountDepthSelector`. So a shell that TAGS elements and
+       loads no setter hides them on every load, for every reader, permanently, and the page still
+       looks complete to anyone reading the markup.
+       Measured 2026-11-29: `PulseDex.src.html` tagged 14 such elements, carried the full disclosure
+       CSS and an empty `<div class="mode-bar" id="modeBar" role="group" aria-label="Detail level">`,
+       and no PulseDex module ever called a setter — `grep -l 'getTier\|applyTier' *.js` named
+       cpapdex-app, ecgdex-app, hrvdex-render, dex-forget and metric-registry, and no pulsedex file.
+       The 14 were unreachable, and the control that reveals them painted as an empty bordered pill.
+       The pill is also why a static id sweep could not find this: `#modeBar` is not a dead id — the
+       page carries it and nothing FILLS it, which is the other half of that rule and the half no
+       gate had. This group is that half, for the one surface where the cost is invisible content. */
+    group('every node that TAGS a data-tier surface can also reveal it', 'metric-registry · cohesion · disclosure', function (T) {
+      var shells = env.srcHtml || {};
+      var sources = env.sources || {};
+      var names = Object.keys(shells).sort();
+      if (!names.length) {
+        T.skip('env.srcHtml carries the node shells', 'no shell sources in this realm');
+        return;
+      }
+      /* The setter, named four ways, read from the node's OWN inlined modules — the `<script src>`
+         list in its shell, never a hardcoded table, so a node that gains or loses a module needs no
+         edit here. `metric-registry.js` DEFINES all four, so it is excluded as a witness: carrying
+         the engine is not calling it. */
+      /* The setter, named four ways. Read from the node's OWN inlined modules AND from its shell's
+         own inline `<script>` — OxyDex defines `setMode` inline in `OxyDex.src.html` (L3894) and
+         carries it in no module, so a module-only predicate accused a node that works. That was this
+         group's first run, and it is why the shell is part of the evidence.
+         `metric-registry.js` DEFINES all four, so it is never a witness: carrying the engine is not
+         calling it. */
+      var SETTER = /mountDepthSelector\s*\(|applyTier\s*\(|setTier\s*\(|dataset\.mode\s*=/;
+      var canSetTier = function (html, mods) {
+        if (SETTER.test(String(html || ''))) return true;
+        return (mods || []).some(function (m) {
+          return m !== 'metric-registry.js' && typeof sources[m] === 'string' && SETTER.test(sources[m]);
+        });
+      };
+      var modsOf = function (html) {
+        return (String(html || '').match(/<script[^>]*\ssrc="([^"]+\.js)"/g) || []).map(function (m) {
+          return (m.match(/src="([^"]+)"/) || [])[1];
+        });
+      };
+      var tagged = [],
+        unreachable = [];
+      for (var i = 0; i < names.length; i++) {
+        var html = shells[names[i]];
+        if (typeof html !== 'string') continue;
+        var tags = (html.match(/data-tier="(?:secondary|research)"/g) || []).length;
+        if (!tags) continue;
+        tagged.push(names[i].replace('.src.html', '') + ':' + tags);
+        if (!canSetTier(html, modsOf(html))) unreachable.push(names[i].replace('.src.html', '') + ' (' + tags + ' tagged)');
+      }
+      T.ok('at least one shell tags a data-tier surface, so this rule has something to judge', tagged.length > 0, JSON.stringify(tagged));
+      T.eq('and every one of them can set the tier, from a module or from its own inline script', unreachable.join(', '), '');
+      /* ⚠️ THE CONTROLS · the rule must be SEEN to red, and seen not to red for the wrong reason.
+         Case 1 is PulseDex before the fix: tagged markup, the disclosure CSS, the engine inlined and
+         nothing that calls it. Case 2 is OxyDex's real shape, which the first run of this group got
+         wrong. Case 3 is the fix that landed with it. */
+      T.ok(
+        'CONTROL · a shell that tags a surface and inlines only the engine is UNREACHABLE',
+        canSetTier('<div data-tier="research"></div><script src="metric-registry.js"></script>', ['metric-registry.js']) === false,
+        'the predicate accepted the engine as its own caller'
+      );
+      T.ok(
+        'CONTROL · a shell whose own inline script sets the tier is reachable, with no module',
+        canSetTier('<script>function setMode(m){ document.body.dataset.mode = m; }</script>', []) === true,
+        'the predicate ignores a shell-inline setter — this is the OxyDex shape'
+      );
+      T.ok(
+        'CONTROL · and a module that mounts the selector is reachable, with no inline script',
+        typeof sources['pulsedex-app.js'] === 'string' && canSetTier('<script src="pulsedex-app.js"></script>', ['pulsedex-app.js']) === true,
+        'pulsedex-app.js no longer calls a tier setter — the 14 tagged PulseDex surfaces are unreachable again'
+      );
+    });
+
     group('HRVDex computeDerived — the GUARDS, one seed absent at a time', 'hrvdex-dsp · known-answer · mutation-pinned', function (T) {
       var D = (env.HRVDex && env.HRVDex._bare) || env.HRVDex;
       if (!D || typeof D.computeDerived !== 'function') {
@@ -59431,7 +59529,14 @@
       );
 
       var CASES = [
-        ['_hr', 'd_bap d_hrv_momentum d_sdnn_z d_stress_ac d_vei d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
+        /* ∅ d_ortho JOINS THIS ROW (2026-11-29), and the row is why the defect was invisible: this
+           matrix seeds absence as `0` (`r[seed] = 0` above), and `d_ortho`'s guard was
+           `_all(r._hr)`, which ACCEPTS a literal 0. So the suite pinned HR/SDNN as still computing
+           over an absent heart rate, and read as a passing guard. `d_vei` and `d_vo2_base` were in
+           this row already — they asked `_hr > 0`. All four HR columns now ask the same question.
+           The paired value-checksum row below moves 49 → 48 finite columns at an UNCHANGED
+           1537.61639, which is the evidence that only this column moved. */
+        ['_hr', 'd_bap d_hrv_momentum d_ortho d_sdnn_z d_stress_ac d_vei d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
         ['_meanRR', 'd_bap d_csi d_cv_calc d_cvi d_hrv_momentum d_mxdmn_meanrr d_nn50 d_rsa d_sdnn_z d_stress_ac d_vo2_delta'],
         /* d_sd2 joins this set (2026-11-25): SDNN 0 beside a non-zero rMSSD gives a negative SD2²,
            an impossible pair, and the clamp to 0 that published a measured SD2 of 0 is gone. */
@@ -59492,7 +59597,7 @@
         return n2 + '/' + Math.round(s * 1e6) / 1e6;
       };
       var DIGESTS = [
-        ['_hr', '49/1537.61639'],
+        ['_hr', '48/1537.61639'], // ∅ 49 → 48: d_ortho now refuses a 0 bpm HR; the checksum is unchanged, so nothing else moved
         ['_meanRR', '47/643.082438'],
         ['_sdnn', '45/1543.039731'], // d_sd2 was a finite 0, so the sum holds and the count drops by one
         ['_rmssd', '43/1456.605837'], // §∅ unit shrabs: an absent rMSSD now drops d_vo2_hrv and d_vo2_roll7 too
