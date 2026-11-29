@@ -984,3 +984,27 @@ def test_a_COVERED_subtree_is_skipped_without_ending_the_walk(tmp_path):
             f.write("data")
     got = [g["name"] for g in nightarchive.uncovered_subtrees(cap, covered=("aaa_covered",))]
     assert got == ["zzz_exposed"], f"the skip must not end the walk; got {got}"
+
+
+def test_an_UNREADABLE_subtree_does_not_end_the_walk_either(tmp_path):
+    """The second `continue`, and the more dangerous one. The entries are name-sorted, so stopping
+    after the first directory this cannot read would drop every subtree after it — and the dropped
+    ones land in a report whose emptiness means "the mirror covers everything". One unreadable
+    directory would then hide an arbitrary amount of data that has only one copy."""
+    cap = str(tmp_path / "captures")
+    _night(cap, "2026-07-01", {"a_b_c_20260701010101_ECG.txt": "x"})
+    for name in ("aaa_unreadable", "zzz_exposed"):
+        d = os.path.join(cap, name)
+        os.makedirs(d)
+        with open(os.path.join(d, "payload.bin"), "w") as f:
+            f.write("data")
+    os.chmod(os.path.join(cap, "aaa_unreadable"), 0o000)
+    try:
+        got = nightarchive.uncovered_subtrees(cap)
+    finally:
+        os.chmod(os.path.join(cap, "aaa_unreadable"), 0o755)
+    assert [g["name"] for g in got] == ["aaa_unreadable", "zzz_exposed"], (
+        f"a refusal must not hide the subtrees after it; got {got}"
+    )
+    assert got[0]["files"] is None and "EACCES" in got[0]["unreadable"]
+    assert got[1] == {"name": "zzz_exposed", "files": 1, "bytes": 4}
