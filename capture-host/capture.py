@@ -10255,8 +10255,9 @@ async def rssi_poller(adapter_mac, cfg: dict, root: str | None = None):
                         st.get("frames_dropped"),
                         st.get("frames_duplicated"),
                         st.get("link_epoch"),  # E5: the reconnect count the 25 s sampling can't miss
-                        addr,
-                    )  # the identity a rename cannot break
+                        addr,  # the identity a rename cannot break
+                        st.get("battery_mv"),  # volts, where the device reports them — else blank
+                    )
             if do_rssi and any_link and not got_any:
                 misses += 1
                 if misses >= 3 and not idle:
