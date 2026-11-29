@@ -130,6 +130,12 @@ def test_the_row_KEY_SET_is_the_ledger_contract():
         # not prose — `reason` explains to a human, this is what `oxy_transfer.select()` branches on,
         # so a permanent failure can never be retried by a string mismatch.
         "failure",
+        # `classified` — added DELIBERATELY for the same reason, by the unit that found a COMMITTED
+        # row unable to say whether the trailer parsed. `current()` is last-row-wins, so the
+        # COMMITTED row is what a consumer reads, and a size-complete file whose Format-A trailer
+        # never parsed is committed on purpose. The classifier's verdict therefore has to travel ON
+        # that row. `None` means no classifier ran for it — absent, never "finalised".
+        "classified",
     }, "a renamed or added ledger key breaks every reader that subscripts it"
 
 

@@ -109,13 +109,21 @@ def assemble_dat(
     # ── validation axis (§6): independent of completeness. Prefer an oxy_transfer.verify() result (the
     # D-w1 record-boundary walk, richest depth); fall back to the landed pull's oxy_inventory state
     # (§19 — adapt at the boundary, do not rewire the classifier). VERIFIED/COMMITTED were classified
-    # clean at the coarser "size+finalised" depth; FAILED is INVALID; anything else is UNKNOWN. ──
+    # clean at the coarser "size+finalised" depth, and the row's own `classified` field says whether
+    # that holds for a COMMITTED row; FAILED is INVALID; anything else is UNKNOWN. ──
     if verify_result is not None:
         validation = ae.VALID if verify_result.ok else ae.INVALID
         validation_depth = verify_result.depth
     else:
         st = inventory_row.get("state")
-        if st in ("VERIFIED", "COMMITTED"):
+        # ⚠️ The STATE WORD ALONE cannot carry this depth. COMMITTED says accepted into the night
+        # tree; `classified` says what the classifier answered for these bytes. A size-complete pull
+        # whose Format-A trailer never parsed is committed DELIBERATELY (`pull_session`), so the pair
+        # COMMITTED + PARTIAL exists on disk, and "size+finalised" would then name a finalisation
+        # nobody saw. An ABSENT `classified` means no classifier ran for the row, which leaves the
+        # reading of the two clean words untouched — absent, never "finalised" (§∅).
+        cl = inventory_row.get("classified")
+        if st in ("VERIFIED", "COMMITTED") and cl in (None, "VERIFIED"):
             validation, validation_depth = ae.VALID, "size+finalised"
         elif st == "FAILED":
             validation, validation_depth = ae.INVALID, "size+finalised"
