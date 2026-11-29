@@ -214,7 +214,7 @@ def test_archive_transfer_pushes_include_subtrees_after_the_nights_and_never_inc
 
     async def fake_push(src, target, timeout=1800.0):
         pushed.append(os.path.basename(src))
-        return {"ok": True, "verified": True, "detail": "copied and verified byte-for-byte"}
+        return {"ok": True, "verified": True, "detail": "copied; same size and mtime"}
 
     monkeypatch.setattr(capture.storage_targets, "push_night", fake_push)
     monkeypatch.setattr(capture.nightarchive, "copy_blocked_nights", lambda captures, settle: set())

@@ -163,7 +163,7 @@ def test_the_offload_command_is_exactly_this():
 def test_a_real_offload_is_not_a_dry_run():
     """`push_night` calls rsync_argv with no dry_run for the REAL copy. If that default were True the
     box would 'succeed' every night while transferring nothing — and the verify pass, which is itself a
-    --dry-run finding nothing pending, would then report 'copied and verified byte-for-byte'. Silent,
+    --dry-run finding nothing pending, would then report the night 'copied'. Silent,
     total data loss with a green status card."""
     assert "--dry-run" not in _argv()
     assert "--dry-run" in st.rsync_argv("/srv/x", st.validate(RSYNC), dry_run=True)
@@ -221,6 +221,42 @@ def test_a_local_path_that_does_not_exist_is_not_ready(tmp_path, monkeypatch):
     (tmp_path / "yes").mkdir()
     ok = st.dest_status({"protocol": "local", "kind": "mount", "mountpoint": str(tmp_path / "yes")})
     assert ok["ready"] is True and ok["reason"] is None
+
+
+def test_dest_status_names_the_criterion_it_applied_and_nulls_it_when_nothing_ran(tmp_path, monkeypatch):
+    """`checked` is the criterion, NEVER the outcome, and `None` only where no filesystem call ran.
+
+    `test_target` reported "mounted and writable" off these checks until 2026-11-29 (row
+    `2026-11-28-test-target-claims-writable-without-a-write-probe`). The fix hands the caller the
+    criterion from the call that applied it, so the reporting string cannot drift from the test. An
+    unexamined path is null and never a reassuring word (CLAUDE.md §∅): the root guard refuses before any
+    stat, and a transfer target is probed by `test_target` rather than by a filesystem call at all."""
+    monkeypatch.setattr(st, "MOUNT_ROOTS", tuple(st.MOUNT_ROOTS) + (str(tmp_path),))
+    (tmp_path / "yes").mkdir()
+    there = str(tmp_path / "yes")
+
+    assert st.dest_status({"protocol": "local", "kind": "mount", "mountpoint": there})["checked"] == st.CHECK_ISDIR
+    missing = st.dest_status({"protocol": "local", "kind": "mount", "mountpoint": str(tmp_path / "nope")})
+    assert missing["ready"] is False and missing["checked"] == st.CHECK_ISDIR, "the TEST, not the outcome"
+
+    unmounted = st.dest_status({"protocol": "nfs", "kind": "mount", "mountpoint": there})
+    assert unmounted["ready"] is False and unmounted["checked"] == st.CHECK_ISMOUNT
+    monkeypatch.setattr(st.os.path, "ismount", lambda p: True)
+    mounted = st.dest_status({"protocol": "nfs", "kind": "mount", "mountpoint": there})
+    assert mounted["ready"] is True and mounted["checked"] == st.CHECK_ISMOUNT
+
+    unrooted = st.dest_status({"protocol": "nfs", "kind": "mount", "mountpoint": "/etc"})
+    assert unrooted["ready"] is False and unrooted["checked"] is None, "refused before any stat"
+    assert st.dest_status({"protocol": "nfs", "kind": "mount", "mountpoint": ""})["checked"] is None
+    assert st.dest_status(st.validate(RSYNC))["checked"] is None, "no filesystem question was asked"
+
+
+def test_the_three_criterion_strings_say_what_ran_and_claim_nothing_else():
+    """They reach an operator-facing string, so they are read as a statement about the target. None of
+    the three may imply a write, because none of the checks behind them performs one."""
+    for word in ("writable", "byte", "checksum", "write"):
+        for crit in (st.CHECK_ISDIR, st.CHECK_ISMOUNT, st.CHECK_ROOT):
+            assert word not in crit, (crit, word)
 
 
 def test_a_transfer_target_is_always_ready_to_be_tried():
