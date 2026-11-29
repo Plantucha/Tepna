@@ -5174,3 +5174,124 @@ def test_the_basis_VOCABULARY_holds_no_scratch_note_because_no_run_could_read_on
         "unknown (the record measured capture.py under mutmut 3.8.1, not 3.9.0)",
         "unknown",
     }, bases
+
+
+# ── §∅ · "no such process" is not "I could not look" ────────────────────────────────────────────────
+# Board #9736/#9757. Before this, every failure of the /proc probe returned None, which
+# `owner_is_live` reads as a PROVEN-DEAD owner, so a LIVE session whose /proc entry could not be read
+# or parsed had its 536 MB scratch deleted after 120 s instead of being outlived at 86400 s.
+
+
+def _proc(root, pid, text):
+    d = root / str(pid)
+    d.mkdir()
+    (d / "stat").write_text(text, encoding="utf-8")
+    return d
+
+
+def test_PROC_UNREADABLE_names_itself():
+    """The sentinel is a class, not a string, so no mutated literal can change it unobserved — but a
+    reader debugging a held scratch still needs it to print as something."""
+    assert repr(M.PROC_UNREADABLE) == "PROC_UNREADABLE"
+    assert M.PROC_UNREADABLE is not None, "None is the OTHER answer: the process is gone"
+
+
+def test_an_absent_stat_under_a_PRESENT_proc_is_the_process_being_gone(tmp_path):
+    """The one unambiguous answer the probe can give."""
+    assert M.proc_start_ticks(999999, proc_root=str(tmp_path)) is None
+
+
+def test_an_absent_proc_ROOT_is_unreadable_not_a_box_full_of_dead_processes(tmp_path):
+    """Looking in the wrong place would otherwise report every owner on the box as dead."""
+    assert M.proc_start_ticks(4242, proc_root=str(tmp_path / "nope")) is M.PROC_UNREADABLE
+
+
+def test_a_stat_that_cannot_be_PARSED_is_unreadable_not_gone(tmp_path):
+    """The file was there. It establishes nothing about the process, so it says nothing."""
+    _proc(tmp_path, 4242, "4242 (python) S\n")  # truncated: no field 22
+    assert M.proc_start_ticks(4242, proc_root=str(tmp_path)) is M.PROC_UNREADABLE
+
+
+def test_a_stat_whose_field_22_is_not_a_number_is_unreadable_not_gone(tmp_path):
+    fields = " ".join(["x"] * 50)
+    _proc(tmp_path, 4242, f"4242 (python) S {fields}\n")
+    assert M.proc_start_ticks(4242, proc_root=str(tmp_path)) is M.PROC_UNREADABLE
+
+
+def test_a_stat_path_that_cannot_be_OPENED_is_unreadable_not_gone(tmp_path):
+    """A directory where the stat file should be. Deterministic for any uid, unlike mode 000, which a
+    root-run gate reads straight through."""
+    (tmp_path / "4242" / "stat").mkdir(parents=True)
+    assert M.proc_start_ticks(4242, proc_root=str(tmp_path)) is M.PROC_UNREADABLE
+
+
+def test_a_pid_that_is_not_a_number_is_unreadable_not_gone(tmp_path):
+    assert M.proc_start_ticks("not-a-pid", proc_root=str(tmp_path)) is M.PROC_UNREADABLE
+
+
+def test_owner_is_live_reads_an_UNREADABLE_probe_as_unknown_never_as_dead():
+    """False here is a CLAIM that the owner is dead, and the short floor is granted on it."""
+    assert M.owner_is_live((4242, 99999), lambda _p: M.PROC_UNREADABLE) is None
+    assert M.owner_is_live((4242, 99999), lambda _p: None) is False, "an absent process IS dead"
+
+
+def test_a_LIVE_owner_behind_a_FAILED_probe_keeps_its_scratch(tmp_path):
+    """The defect, end to end. The owner is alive and its marker is intact; only the probe failed."""
+    d = _scratch(tmp_path, "mut-oxy-111111111111", owner=M.owner_record(4242, 99999), age_sec=600.0)
+    removed = []
+    pruned, held = M.prune_scratches(
+        tmp_path,
+        "oxy",
+        current=tmp_path / "mut-oxy-999999999999",
+        start_ticks_of=lambda _p: M.PROC_UNREADABLE,
+        remove=lambda p, **_k: removed.append(p),
+    )
+    assert pruned == [], "a tree whose owner could not be probed must not be deleted"
+    assert removed == [], "and rmtree must not have been called at all"
+    assert len(held) == 1 and d.name in held[0]
+    assert M.UNKNOWN_PROBE_FAILED in held[0], f"the reason must name WHICH unknown: {held[0]}"
+    assert M.UNKNOWN_NO_MARKER not in held[0], "there IS a marker — saying otherwise misdiagnoses it"
+
+
+def test_an_UNMARKED_scratch_still_says_so_in_its_reason(tmp_path):
+    """The other unknown keeps its own wording, so the two cases stay tellable apart."""
+    _scratch(tmp_path, "mut-oxy-111111111111", age_sec=600.0)
+    _pruned, held = M.prune_scratches(
+        tmp_path, "oxy", current=tmp_path / "mut-oxy-999999999999", start_ticks_of=lambda _p: None
+    )
+    assert len(held) == 1 and M.UNKNOWN_NO_MARKER in held[0], held
+    assert M.UNKNOWN_PROBE_FAILED not in held[0]
+
+
+def test_a_PROVEN_dead_owner_past_the_short_floor_is_still_pruned(tmp_path):
+    """The CONTROL. The fix must not turn the sweep off: a probe that answered "gone" still evicts."""
+    _scratch(tmp_path, "mut-oxy-111111111111", owner=M.owner_record(4242, 99999), age_sec=600.0)
+    pruned, _held = M.prune_scratches(
+        tmp_path,
+        "oxy",
+        current=tmp_path / "mut-oxy-999999999999",
+        start_ticks_of=lambda _p: None,
+        remove=lambda _p, **_k: None,
+    )
+    assert pruned == ["mut-oxy-111111111111"], "a proven-dead owner earns the 120s floor, as before"
+
+
+def test_an_unreadable_probe_past_the_LONG_floor_is_outlived(tmp_path):
+    """Unknown is outlived, not judged — so the day-old tree does go, by duration."""
+    _scratch(tmp_path, "mut-oxy-111111111111", owner=M.owner_record(4242, 99999), age_sec=90000.0)
+    pruned, _held = M.prune_scratches(
+        tmp_path,
+        "oxy",
+        current=tmp_path / "mut-oxy-999999999999",
+        start_ticks_of=lambda _p: M.PROC_UNREADABLE,
+        remove=lambda _p, **_k: None,
+    )
+    assert pruned == ["mut-oxy-111111111111"]
+
+
+def test_the_two_UNKNOWN_reasons_say_what_they_mean_in_WORDS():
+    """The other tests compare against these constants, so a mutated literal would pass every one of
+    them. This test reads the TEXT, because the reason line is what a reader diagnoses a mis-prune
+    from, and a scrambled phrase diagnoses nothing."""
+    assert M.UNKNOWN_NO_MARKER == "no owner marker to read"
+    assert M.UNKNOWN_PROBE_FAILED == "its owner marker is readable and its /proc entry is not"
