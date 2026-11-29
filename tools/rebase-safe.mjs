@@ -1038,6 +1038,10 @@ function checkUnionPaths(onto) {
    path reach the rebase — where nothing reads it. That is the silent default this guard exists to end,
    one token along. Declared from what the code READS (`argv[0] ===`, `argv.includes`), never from the
    usage lines: a spec built from the help is a spec for a different program. */
+/* The mode list a refusal prints (board #9707). `--onto <ref> --resolve <p>` refused with only the
+   rebase path's flags, so a bird concluded `--resolve` did not exist. */
+const MODES_LINE = '--resolve <path…> [--onto <ref>] · --classify <path…> · --build-outputs <path…>';
+
 function argvSpecFor(argv) {
   if (argv[0] === '--classify') return { boolean: ['--classify'], positional: true };
   if (argv[0] === '--build-outputs') return { boolean: ['--build-outputs'], positional: true };
@@ -1058,7 +1062,7 @@ async function main() {
      and a real rebase followed, which is the row's defect.
      INSIDE `main()`, never at module scope, so an importer's own flags are never judged (row
      `2026-10-30-a-module-level-guard-travels-with-the-import`). */
-  refuseUnknownArgvOrExit(argv, argvSpecFor(argv), { tool: 'rebase-safe' });
+  refuseUnknownArgvOrExit(argv, argvSpecFor(argv), { tool: 'rebase-safe', modes: MODES_LINE });
   const gen = generatedSet();
 
   /* THE REFUSAL COMES FIRST, BECAUSE `--classify` HAS A CALLER NOW. `classify()` fails closed by

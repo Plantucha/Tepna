@@ -74411,6 +74411,16 @@
       var late = probe(REL, ['--onto', 'origin/main', '--classify', REL]);
       T.eq('a subcommand that does not lead refuses rather than rebasing', late.status, 2);
       T.ok('…and names it', /unknown flag --classify/.test(String(late.out)), String(late.out).slice(0, 220));
+      /* board #9707: `--resolve` after `--onto` refused with only the rebase path's flags, so a bird
+         concluded the flag did not exist. The refusal now names every mode and says it comes first. */
+      var lateRes = probe(REL, ['--onto', 'origin/main', '--resolve', REL]);
+      T.eq('a --resolve that does not lead refuses', lateRes.status, 2);
+      T.ok(
+        '…and the refusal names --resolve as a mode that comes FIRST',
+        /modes \(the mode flag comes FIRST\): --resolve <path…> \[--onto <ref>\]/.test(String(lateRes.out)),
+        String(lateRes.out).slice(0, 320)
+      );
+      T.eq('…and NOTHING was written', lateRes.wrote, []);
 
       /* ── CONTROLS · the documented invocations must still run, or this is a tool nobody can use ── */
       var cls = probe(REL, ['--classify', 'OxyDex.html', REL]);
