@@ -254,6 +254,18 @@
    },
    "note": "the qc_child PASS-verdict hook triggers the 31-day stitch; verdict word appears in the stitch status field"
   },
+  "capture-host/seal_audit.py": {
+   "bin": "decides",
+   "status": "adopted",
+   "emits": {
+    "cmd": [
+     "python3",
+     "capture-host/seal_audit.py",
+     "--verdict-sample"
+    ]
+   },
+   "note": "seal-audit (CAPTURE-NIGHT-SEAL \u00a76): one object per nightly run over outbox/ and seal.audit_dirs \u2014 PASS (every seal verified, by its write-time sha256 or by the reader) / FAIL (a seal refused, kind named) / UNKNOWN (none refused, some not judged) / NOT_APPLICABLE (no seal yet) / NOT_RUN (the box keys unreadable). The sample audits a synthetic sealed night; where cryptography is not importable it emits NOT_RUN naming it"
+  },
   "capture-host/sealbox.py": {
    "bin": "decides",
    "status": "adopted",
@@ -502,6 +514,10 @@
    "status": "exempt"
   },
   "capture-host/tests/test_seal_poller.py": {
+   "bin": "test",
+   "status": "exempt"
+  },
+  "capture-host/tests/test_seal_audit.py": {
    "bin": "test",
    "status": "exempt"
   },

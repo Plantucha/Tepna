@@ -59,6 +59,21 @@ else
   echo "  ⚠ 31-day unit absent from $FOLD_SRC — skipped"
 fi
 
+say "1f/5  nightly seal audit (CAPTURE-NIGHT-SEAL §6)"
+# The same fence as the fold. ProtectSystem=strict leaves the unit one writable directory, which must
+# exist before the unit starts: created here, owned by the vigil user. The unit exits 0 and says OFF while
+# seal.enabled is false, so enabling the timer on a box that does not seal costs one log line a day.
+if [ -f "$FOLD_SRC/tepna-seal-audit.service" ] && [ -f "$FOLD_SRC/tepna-seal-audit.timer" ]; then
+  install -d -o "${TEPNA_USER:-vigil}" -g "${TEPNA_USER:-vigil}" -m 0750 /srv/tepna/seal-audit
+  install -m644 "$FOLD_SRC/tepna-seal-audit.service" /etc/systemd/system/tepna-seal-audit.service
+  install -m644 "$FOLD_SRC/tepna-seal-audit.timer"   /etc/systemd/system/tepna-seal-audit.timer
+  systemctl daemon-reload
+  systemctl enable --now tepna-seal-audit.timer
+  echo "  ✓ seal-audit timer enabled ($(systemctl show tepna-seal-audit.timer -p NextElapseUSecRealtime --value 2>/dev/null || echo 'next firing unknown'))"
+else
+  echo "  ⚠ seal-audit unit absent from $FOLD_SRC — skipped"
+fi
+
 say "1b/5  unattended deploy completion (VIGIL-AUTO-UPDATE)"
 # Installed from the repo for the same reason as the capture unit above — a hand-placed copy is a file
 # nothing keeps in step. The updater it schedules runs UNPRIVILEGED as vigil and cannot write /etc; the
