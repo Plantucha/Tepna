@@ -4482,12 +4482,26 @@ def test_two_survivors_sharing_one_KEY_are_both_reported():
 def test_a_qualified_entry_is_NOT_refuted_by_a_kill_in_a_SIBLING_function():
     """The #3263 incident itself. The entry's argument was made about one function; the kill happened in
     another that carries the same line. REFUTED instructs a reader to DELETE the claim, so a kill that
-    cannot be attributed to the claim's own function must not reach it."""
+    cannot be attributed to the claim's own function must not reach it.
+
+    🔴 AND IT IS NOT `not_decided` EITHER, which is #6124 (2026-11-29). This test asserted that bucket
+    for a year, and the bucket REFUSES the whole run: `acq_evidence_o2ring.py` writes
+    `validation_depth=validation_depth,` in both `assemble_dat` and `assemble_live`, a PR that changed
+    10 lines of `assemble_dat` generated that function's mutant and KILLED it, the recorded entry names
+    `assemble_live` — and two attempts of the same run exited 2 over a mutant they had settled, with
+    `"undecided": 0` in their own verdict. Nothing the author could change moved it. The entry is right
+    and the kill is right, so the honest reading is the one every other out-of-scope entry already
+    gets: this run measured nothing about this claim, and it owes no refusal."""
     e = [{"key": _BARE, "class": "untestable-by-design", "function": "unrecorded_shift"}]
     kills = {(_BARE, "timebase")}
     got = M.classify(e, [], kills, generated={_BARE})
     assert got["refuted"] == [], (got["refuted"], "a kill in `timebase` says nothing about `unrecorded_shift`")
-    assert [x["key"] for x in got["not_decided"]] == [_BARE], got
+    assert got["not_decided"] == [], (got["not_decided"], "a key this run decided is not unmeasured")
+    assert [x["key"] for x in got["orphaned"]] == [_BARE], got
+    assert "timebase" in got["orphaned"][0]["why"], (
+        got["orphaned"][0],
+        "the reason must name the function that held the decision",
+    )
 
 
 def test_a_qualified_entry_IS_refuted_by_a_kill_in_its_OWN_function():
@@ -4542,6 +4556,54 @@ def test_entry_matches_function_and_kill_attributed_to_are_pinned_directly():
     assert M.kill_attributed_to({"function": "build"}, "k", {("k", "prune")}) is False
     assert M.kill_attributed_to({"function": "build"}, "k", {"k"}) is False
     assert M.kill_attributed_to({}, "k", None) is False
+
+
+def test_the_TWIN_SURVIVOR_still_fails_the_run_when_the_entry_is_out_of_scope():
+    """Reading the entry as out of scope must excuse nothing. The survivor sits in `build`, the entry
+    speaks for `prune`, and a survivor no entry speaks for is the gate failing."""
+    e = [{"key": _BARE, "class": "no-distinguishing-input", "function": "prune"}]
+    got = M.classify(e, [_surv(_BARE, "timeline.x_build__mutmut_7")], set(), generated={_BARE})
+    assert [x["mutant"] for x in got["unclassified"]] == ["timeline.x_build__mutmut_7"], got
+    assert got["excused"] == [], got
+    assert got["not_decided"] == [], got
+    assert [x["key"] for x in got["orphaned"]] == [_BARE], got
+
+
+def test_an_UNATTRIBUTED_decision_keeps_the_fail_closed_not_decided():
+    """The arm that must NOT move. A bare key in `kills` names no function, so it cannot say the
+    decision happened in another one, and silence about WHERE is not evidence. The refusal stands."""
+    e = [{"key": _BARE, "class": "no-distinguishing-input", "function": "prune"}]
+    got = M.classify(e, [], {_BARE}, generated={_BARE})
+    assert [x["key"] for x in got["not_decided"]] == [_BARE], got
+    plain = M.classify([{"key": _BARE, "class": "no-distinguishing-input"}], [], set(), generated={_BARE})
+    assert [x["key"] for x in plain["not_decided"]] == [_BARE], (
+        plain,
+        "an entry that names no function is untouched by all of this",
+    )
+
+
+def test_decided_in_another_function_is_pinned_directly():
+    """The helper on its own. Each line is one input the end-to-end path above cannot isolate."""
+    f = M.decided_in_another_function
+    _rows = [(0, {"key": "k"}, "build")]
+    assert f({}, "k", _rows, {("k", "build")}) == ""  # unqualified: it speaks for every function
+    assert f({"function": ""}, "k", _rows, set()) == ""  # empty is absent, not a filter
+    assert f({"function": "prune"}, "k", _rows, set()) == "build"
+    assert f({"function": "build"}, "k", _rows, set()) == ""  # its own function, so not elsewhere
+    assert f({"function": "prune"}, "k", [(0, {"key": "k"}, "")], set()) == ""  # unreadable names nowhere
+    assert f({"function": "prune"}, "k", (), {("k", "build")}) == "build"
+    assert f({"function": "prune"}, "k", (), {("k", "build"), ("k", "prune")}) in ("", "build")
+    assert f({"function": "prune"}, "k", (), {("other", "build")}) == ""
+    assert f({"function": "prune"}, "k", (), {("k", "")}) == ""
+    assert f({"function": "build"}, "k", (), {("k", "build")}) == ""
+    assert f({"function": "prune"}, "k", (), {"k"}) == ""  # a bare kill names no function
+    assert f({"function": "prune"}, "k", (), None) == ""  # an absent kill set names nothing either
+    with pytest.raises(TypeError):
+        # THE CALLER'S `.get` DEFAULT, pinned from the far side. `classify` reads the rows for this key
+        # as `surv.get(k, ())`, and both mutants that make that default `None` survived #6130's gate
+        # while an `or ()` inside the helper absorbed them. An empty tuple is "looked and found none";
+        # `None` is no lookup at all, and it must not read as the first.
+        f({"function": "prune"}, "k", None, set())
 
 
 # ── The two `.get` DEFAULTS in `classify` are one coupling, and only one input can see it ───────────
