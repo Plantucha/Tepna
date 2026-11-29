@@ -4926,6 +4926,21 @@ async def run_polar(dev: dict, root: str):
                         try:
                             got = await asyncio.wait_for(ctrl_q.get(), timeout)
                         except asyncio.TimeoutError:
+                            # DEBUG, beside the opcode-mismatch line below, and deliberately not a
+                            # WARNING: a read that times out is ROUTINE here. The stale-stream STOP
+                            # above expects no answer at all, so one warning per reconnect would
+                            # train its reader to mute the whole class. The line still has to EXIST
+                            # — without it the two silent causes, a timeout and a frame for
+                            # another opcode, reach the log as one absence of a line (row
+                            # `2026-11-29-an-unread-settings-reply-is-silent-on-an-unconfigured-stream`).
+                            # A caller that cannot afford silence says so for itself: the settings
+                            # negotiation below warns whenever its menu came back unread.
+                            log.debug(
+                                "%s control read for op %#04x timed out after %.1fs — treating as no ack",
+                                name,
+                                cmd[0],
+                                timeout,
+                            )
                             return b""
                         if pmd.is_control_response(got) and got[1] == cmd[0]:
                             return got
@@ -5001,9 +5016,16 @@ async def run_polar(dev: dict, root: str):
                                 continue
                             # Ask the device what settings it offers, then START from THOSE (fixed table is a
                             # fallback). Devices differ: Verity ACC isn't 200 Hz, MAG needs a range, etc.
-                            settings, _cut_menu = pmd.parse_settings_response_ex(
-                                await _ctrl(pmd.get_settings_cmd(meas))
-                            )
+                            # ∅ KEEP THE REPLY, not only what parsed out of it. Both maps come
+                            # back empty for a device that answered with no settings body AND for
+                            # nothing arriving at all, so no reporting arm below can tell those two
+                            # apart from the maps alone (row
+                            # `2026-11-29-an-unread-settings-reply-is-silent-on-an-unconfigured-stream`).
+                            _reply = await _ctrl(pmd.get_settings_cmd(meas))
+                            settings, _cut_menu = pmd.parse_settings_response_ex(_reply)
+                            # The parser's OWN guard, asked directly rather than copied: UNREAD means
+                            # nothing parseable arrived, and never that the menu is empty.
+                            _unread = not pmd.is_settings_response(_reply)
                             # Log the device's OWN menu of options — the same list Polar Sensor Logger shows
                             # in its per-stream dialog. This is authoritative (read off the hardware) and it
                             # is what makes a rate CHOICE possible: H10 ACC defaults to 200 Hz = 369 MB/night,
@@ -5066,7 +5088,31 @@ async def run_polar(dev: dict, root: str):
                             # device did NOT offer the configured rate and is capturing at a LOWER one".
                             # 7 of the retention's 3086 warnings are this shape (6 acc, 1 mag).
                             _menu = settings.get(0x00) if settings else None
-                            if _prefer is not None and _prefer != used_fs and not _menu:
+                            # ∅ AN UNREAD MENU IS SAID OUT LOUD FOR EVERY STREAM, config or no
+                            # config. The warning below it fires only for a stream whose configured
+                            # rate went unmet, so a stream with no `rates` entry reached the whole
+                            # negotiation silently: the read produced nothing, `chosen_rate` returned
+                            # what START asks for, and the night captured at it with no line anywhere
+                            # saying the device never answered.
+                            #
+                            # This arm takes the unread case away from the one below it, which keeps
+                            # the sentence `the device reported NO rate menu`. That sentence is a
+                            # statement about a device that ANSWERED, and it is now only reached by
+                            # one — a parseable reply that carried no rate setting.
+                            if _unread:
+                                log.warning(
+                                    "%s %s: the GET_SETTINGS read produced NOTHING PARSEABLE "
+                                    "(%d byte(s) arrived), so this device's menu is UNREAD and NOT "
+                                    "empty. START falls back to the fixed table, which asks %s Hz "
+                                    "and may ask a rate THIS device does not offer.%s Re-read the "
+                                    "menu before you change the config.",
+                                    name,
+                                    pmd.MEAS_NAME.get(meas, meas),
+                                    len(_reply),
+                                    used_fs,
+                                    f" The configured {_prefer} Hz went unchecked." if _prefer is not None else "",
+                                )
+                            elif _prefer is not None and _prefer != used_fs and not _menu:
                                 log.warning(
                                     "%s %s: the device reported NO rate menu, so the configured %s Hz "
                                     "could not be checked. START falls back to the fixed table, which "

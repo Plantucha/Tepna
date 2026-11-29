@@ -199,7 +199,17 @@ LEDGER = os.path.join(str(HERE), "tools", "mutate-equivalence.json")
 # line carries one EQUIVALENT mutant, `_hhmm(_s[0])` -> `_hhmm(_s[1])`, on a session the geometry forces
 # to be a POINT, so both indices name one minute. The suite is not blind to the expression -- it asserts
 # the exact `21:00`, and a `+ 3600` canary on that line FAILS where the mutant passes.
-# polar_pmd.py is NEW at 2 and ppg_grid_check.py goes 2 -> 3 on 2026-11-29 (#6111). The §∅ PR that
+# polar_pmd.py goes 2 -> 0 on 2026-11-29: BOTH header-guard entries are REFUTED, by the change that
+# made them refutable rather than by a re-run. Their own `why` rested on one sentence — "this function
+# answers an empty menu and a malformed reply with the same pair, so no caller can distinguish them
+# either" — and `is_settings_response` is exactly that caller's channel (row
+# `2026-11-29-an-unread-settings-reply-is-silent-on-an-unconfigured-stream`). At len(value) == 5 the
+# predicate now answers True where both mutants answer False, so a 5-byte SUCCESS envelope reports as
+# a device that ANSWERED with no menu under the original and as an UNREAD reply under either mutant.
+# Both are killed by `test_a_reply_that_is_EXACTLY_the_header_parsed` and by the daemon-level
+# `test_an_ANSWERED_EMPTY_menu_is_NOT_reported_as_an_unread_reply`, and both were hand-planted. The
+# module key stays with an empty list, because a ratchet key absent from the ledger reds.
+# polar_pmd.py was NEW at 2 and ppg_grid_check.py goes 2 -> 3 on 2026-11-29 (#6111). The §∅ PR that
 # gave the settings parser a `cut` channel and `scan` a `scan_ex` sibling put four functions in the
 # gate's scope for the first time and surfaced 60 survivors. 57 were killed outright: 22 in
 # `polar_mirror.main` and 30 in `ppg_grid_check.main`, where only exit codes had ever been asserted
@@ -256,7 +266,7 @@ RATCHET = {
     "oxy_transfer.py": 1,
     "o2ring.py": 3,
     "oxyii.py": 3,
-    "polar_pmd.py": 2,
+    "polar_pmd.py": 0,
     "polar_psftp.py": 1,
     "ppg_grid_check.py": 3,
     "ppgdex-dsp.js": 126,

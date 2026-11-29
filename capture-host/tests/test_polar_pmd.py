@@ -1010,25 +1010,54 @@ def test_a_reply_that_ends_exactly_after_a_TLV_HEADER_reports_the_count_and_no_v
     assert cut == {0x00: 3}, "and the device declared three values for it"
 
 
-# ── THE EQUIVALENCE BATTERY (tools/mutate-equivalence.json, polar_pmd.py) ──────────────────────────
-# Two mutants on the header guard survive every input. The claim is only worth recording if the
-# instrument can detect a difference at all, so the canaries run FIRST and must all be caught
-# (tools/probe_equivalence.py's rule, and the ppg_grid_check battery's precedent).
+def test_a_reply_that_is_EXACTLY_the_header_reads_as_an_ANSWER():
+    """∅ 5 bytes is a whole header and no records: a device that ANSWERED and declared no settings.
+    `parse_settings_response_ex` returns the same empty pair for it and for `b""`, so this predicate is
+    the only channel that separates a measured empty menu from a reply that never arrived."""
+    hdr = bytes.fromhex("f001020000")
+    assert len(hdr) == 5, "the header is five bytes and this reply is only that"
+    assert pmd.is_settings_response(hdr) is True
+    assert pmd.parse_settings_response_ex(hdr) == ({}, {}), "the menu it declared really is empty"
+    assert pmd.is_settings_response(hdr[:4]) is False, "one byte short of the header is not an answer"
+    assert pmd.is_settings_response(b"") is False, "and nothing arriving is not an answer either"
+
+
+def test_the_predicate_answers_for_the_PARSER_and_never_for_the_MENU():
+    """It is the parser's own guard and not a judgment about the contents: a reply that reached the
+    record walk reads True whatever the walk found, and a refusal or a foreign magic byte reads
+    False. A caller asking "is there a menu" asks `settings.get(0x00)`, which is a different question."""
+    full = bytes.fromhex("f001020000000134000101100002010800040103")
+    assert pmd.is_settings_response(full) is True
+    assert pmd.parse_settings_response(full), "the positive control carries a real menu"
+    assert pmd.is_settings_response(bytes.fromhex("f0010105000000")) is False, "an error status is no answer"
+    assert pmd.is_settings_response(bytes.fromhex("e10102000000013400")) is False, "nor is a foreign magic byte"
+
+
+# ── THE RETIRED EQUIVALENCE BATTERY (tools/mutate-equivalence.json, polar_pmd.py) ──────────────────────────
+# Two mutants on the header guard were excused as unkillable, and they are not unkillable any more.
+# Their claim rested on this parser answering an empty menu and a malformed reply with the same pair,
+# so that no caller could tell the two apart. `is_settings_response` IS that caller's channel, and at
+# len(value) == 5 it answers True where both mutants answer False. The entries are dropped and the
+# ratchet carries the reason; this battery stays to PROVE the retirement rather than assert it,
+# because an equivalence dropped on a re-run alone is dropped on a claim (the `kill-a-mutant` skill).
+# The canaries still run first: a battery that cannot detect a difference proves nothing either way.
 
 _PMD_CANARIES = [
     # Each anchor is the WHOLE guard line: `value[0] != 0xF0` alone appears in two functions, and a
     # non-unique anchor would have the battery rewrite a line it does not measure.
     (
-        "if len(value) < 5 or value[0] != 0xF0 or value[3] != 0x00:",
-        "if len(value) < 5 or value[0] == 0xF0 or value[3] != 0x00:",
+        "return len(value) >= 5 and value[0] == 0xF0 and value[3] == 0x00",
+        "return len(value) >= 5 and value[0] != 0xF0 and value[3] == 0x00",
         "the magic byte test flips",
     ),
     ("i = 5  # skip", "i = 4  # skip", "the header length moves and every record shifts"),
     ("width = 1 if sid == 0x04 else 2", "width = 1 if sid == 0x04 else 1", "a u16 field reads as one byte"),
 ]
-_PMD_CANDIDATES = [
-    ("if len(value) < 5 or", "if len(value) <= 5 or"),
-    ("if len(value) < 5 or", "if len(value) < 6 or"),
+# The two mutants the ledger used to excuse, in the guard's present form. Each moves the one length
+# the original admits and nothing else, so each is killable at the predicate's surface.
+_PMD_RETIRED = [
+    ("len(value) >= 5", "len(value) > 5"),
+    ("len(value) >= 5", "len(value) >= 6"),
 ]
 
 # Replies spanning every shape the guard and the walk branch on: empty, every length below the header,
@@ -1068,10 +1097,12 @@ def _pmd_variant(before=None, after=None):
 
 
 def _pmd_observe(mod):
-    return [mod.parse_settings_response_ex(v) for v in _PMD_CORPUS]
+    """Both surfaces the guard feeds. The parser alone cannot see the two retired mutants — it answers
+    two empty maps either way — and that blindness is the whole reason they read as equivalent."""
+    return [(mod.is_settings_response(v), mod.parse_settings_response_ex(v)) for v in _PMD_CORPUS]
 
 
-def test_the_two_inert_header_guard_mutants_are_unkillable_and_the_battery_can_PROVE_it():
+def test_the_two_RETIRED_header_guard_mutants_are_KILLABLE_at_the_predicate():
     base = _pmd_observe(_pmd_variant())
     assert any(s for s, _c in base), "the corpus parsed no settings at all — it measures nothing"
 
@@ -1080,8 +1111,12 @@ def test_the_two_inert_header_guard_mutants_are_unkillable_and_the_battery_can_P
             f"canary NOT caught ({why}) — this battery cannot detect a difference"
         )
 
-    for before, after in _PMD_CANDIDATES:
-        assert _pmd_observe(_pmd_variant(before, after)) == base, (
-            f"{before!r} -> {after!r} IS distinguishable on this corpus — it is a test gap, not an "
-            "equivalence, and the ledger entry must be withdrawn"
+    for before, after in _PMD_RETIRED:
+        got = _pmd_observe(_pmd_variant(before, after))
+        assert got != base, (
+            f"{before!r} -> {after!r} is INDISTINGUISHABLE again — the ledger entry was dropped on the "
+            "grounds that a caller can now ask, so this must fail if that channel goes away"
+        )
+        assert [r for r, _p in got] != [r for r, _p in base], (
+            "the difference must sit on the PREDICATE, which is the surface that refuted them"
         )

@@ -905,6 +905,7 @@ class FakePolarClient:
         sdk_start_ok=True,
         ecg=None,
         settings_silent=False,
+        settings_unread=False,
         settings_cut=False,
     ):
         self.cbs = {}  # uuid -> notify callback
@@ -922,11 +923,19 @@ class FakePolarClient:
         # device declining with `invalid_state` because a stream was still running.
         self.sdk_start_ok = sdk_start_ok
         self.sdk_mode_on = False
-        # `settings_silent`: answer GET_SETTINGS with a SUCCESS envelope carrying NO settings body, the
-        # state the box reaches when the control-point read times out (`parse_settings_response` returns
-        # `{}` for both). A device that always answers its menu cannot reach the branch that reports an
-        # unread menu, which is how that branch shipped reporting it as a device refusal.
+        # `settings_silent`: answer GET_SETTINGS with a SUCCESS envelope carrying NO settings body —
+        # a device that ANSWERED and declared no menu. A device that always answers its menu cannot
+        # reach the branch that reports an empty one, which is how that branch shipped reporting it as
+        # a device refusal.
         self.settings_silent = settings_silent
+        # `settings_unread`: answer GET_SETTINGS with NOTHING, the state the box reaches when the
+        # control-point read times out. `parse_settings_response` returns `{}` for this AND for the
+        # envelope above, so a fake holding only one knob cannot separate the two facts the daemon
+        # must report differently (row
+        # `2026-11-29-an-unread-settings-reply-is-silent-on-an-unconfigured-stream`). The reply never
+        # arrives, so a test driving this knob shortens `capture._PMD_CTRL_TIMEOUT_S` or it waits out
+        # the real 3 s per negotiation.
+        self.settings_unread = settings_unread
         # `settings_cut`: answer GET_SETTINGS with a body whose DECLARED value count exceeds the
         # values that follow it — the 23-byte-MTU truncation the control point reaches on a long
         # menu. The parse stops at the short tail and returns the values it got, so a device that
@@ -996,6 +1005,8 @@ class FakePolarClient:
             ctrl(0, bytes([0xF0, op, pmd.SDK_MODE, 0x00, 0x00, int(self.sdk_mode_on)]))
             return
         meas = cmd[1]
+        if op == 0x01 and self.settings_unread:  # GET_SETTINGS, never answered at all
+            return
         if op == 0x01 and self.settings_silent:  # GET_SETTINGS, answered with no menu
             resp = bytes([0xF0, 0x01, meas, 0x00, 0x00])
         elif op == 0x01:  # GET_SETTINGS
