@@ -205,8 +205,8 @@
     "ectopy": {
       "pvc": 0,
       "pac": 0,
-      "pvcBurdenPct": 0,
-      "pacBurdenPct": 0,
+      "pvcBurdenPct": null,
+      "pacBurdenPct": null,
       "couplets": 0,
       "ventricularRunsGE3": 0,
       "bigeminyCycles": 0,
