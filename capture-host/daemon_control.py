@@ -232,7 +232,13 @@ def run(verb, minutes=None, *, timeout: float = 30.0, runner=subprocess.run) -> 
             # A FLAG, not a sentence for the caller to parse. The UI has to decide whether to offer a
             # restart, and `RESTART_OWED in detail` at the call site would break the next time the
             # helper's wording improves — the coupling this token exists to prevent.
-            res["restart_owed"] = RESTART_OWED in out
+            # ⚠️ None, not False, for an EMPTY report (CLAUDE.md ABSENCE IS NULL). The token's
+            # absence means "nothing is owed" only when the updater reached the line that would
+            # have printed it. A helper that exited zero having printed nothing never made that
+            # statement, and `False` there is the same value a real "all current" report gives.
+            # `tepna-update.sh:782` emits the marker only under `--no-restart`, and
+            # `_VERBS["deploy"]` always runs that mode, so absence WITH a report is a true negative.
+            res["restart_owed"] = (RESTART_OWED in out) if out else None
         return res
     hint = ""
     if "password" in out.lower() or "sudo:" in out.lower():

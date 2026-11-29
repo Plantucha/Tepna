@@ -25,6 +25,7 @@
 # instead of a "backup working" that quietly means "backup working for some of your data".
 from __future__ import annotations
 
+import errno
 import os
 import shutil
 import time
@@ -431,6 +432,16 @@ def mirror_subtree(captures_dir: str, name: str, dest: str, _copy=shutil.copy2) 
     return copied
 
 
+def _why(e: OSError) -> str:
+    """The errno name and message, for a reporter that must say WHY it could not look.
+
+    `str(e)` alone gives `[Errno 13] Permission denied: '/x'`, which is already readable. The errno
+    NAME is added because an operator reading a status page acts differently on EACCES than on EIO,
+    and the number alone sends them to a table."""
+    name = errno.errorcode.get(e.errno or 0, "?")
+    return f"{name}: {e}"
+
+
 def uncovered_subtrees(captures_dir: str, covered: "tuple[str, ...] | set[str]" = ()) -> list[dict]:
     """Directories under `captures/` that hold data but are OUTSIDE the mirror — reported, not fixed.
 
@@ -444,14 +455,34 @@ def uncovered_subtrees(captures_dir: str, covered: "tuple[str, ...] | set[str]" 
     monitor stays quiet. Best-effort throughout: this is a REPORTER, and it must never be able to
     disturb capture.
 
+    A directory this cannot READ gets a third shape: `{name, files: None, bytes: None, unreadable}`.
+    Null counts, never 0, and never a silent skip — `[]` already means "the mirror covers
+    everything", so a refusal that returned it would make this reporter confirm a backup it never
+    examined. An ABSENT `captures/` is different and stays `[]`: nothing exists to be uncovered,
+    which is a measurement rather than a refusal.
+
     `covered` is what the archive now mirrors (`archive.include_subtrees`) and is SUBTRACTED, so this
     became the guard for the NEXT subtree someone adds rather than a permanent complaint about the two
     that are handled. A reporter that always fires is a reporter nobody reads."""
     out: list[dict] = []
     try:
         entries = sorted(os.scandir(captures_dir), key=lambda e: e.name)
-    except OSError:
-        return out
+    except FileNotFoundError:
+        return out  # there is no captures/ here. A MEASUREMENT: nothing exists to be uncovered.
+    except OSError as exc:
+        # 🔴 NOT an empty list (CLAUDE.md ABSENCE IS NULL). `[]` is what this returns when the mirror
+        # covers everything, and the module header says the card's only backup signal already reads
+        # as "the backup is working". A silent refusal here makes this reporter CONFIRM a backup it
+        # never looked at. So the refusal is reported, with NULL counts rather than a fabricated 0,
+        # which is the rule the sibling test below already states for an unreadable subtree.
+        return [
+            {
+                "name": os.path.basename(captures_dir.rstrip("/")) or captures_dir,
+                "files": None,
+                "bytes": None,
+                "unreadable": _why(exc),
+            }
+        ]
     nights = set(diskguard.list_nights(captures_dir))
     skip = nights | set(covered) | _INELIGIBLE_SUBTREES
     for e in entries:
@@ -462,8 +493,13 @@ def uncovered_subtrees(captures_dir: str, covered: "tuple[str, ...] | set[str]" 
             for rel in rel_files(e.path, _MARKER):
                 files += 1
                 size += os.path.getsize(os.path.join(e.path, rel))
-        except OSError:
-            continue  # unreadable: reporting is best-effort, never a capture risk
+        except OSError as err:
+            # Best-effort still means never SILENT. A skipped subtree used to vanish from a report
+            # whose emptiness means "all covered", so the one directory we could not read was
+            # indistinguishable from one that does not exist. Null counts, never 0 — a count of zero
+            # for a directory nobody read is the fabricated absence this module rejects everywhere.
+            out.append({"name": e.name, "files": None, "bytes": None, "unreadable": _why(err)})
+            continue
         if files:
             out.append({"name": e.name, "files": files, "bytes": size})
     return out

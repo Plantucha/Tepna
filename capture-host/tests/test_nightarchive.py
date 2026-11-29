@@ -351,13 +351,35 @@ def test_an_empty_or_hidden_directory_is_not_an_exposure(tmp_path):
     assert nightarchive.uncovered_subtrees(cap) == []
 
 
-def test_uncovered_subtrees_is_best_effort_on_an_unreadable_tree(tmp_path):
+def test_an_absent_captures_dir_is_a_measurement_and_stays_empty(tmp_path):
+    """`[]` means "nothing is uncovered", and for a captures/ that does not EXIST that is true: there
+    is no data here to have only one copy. An absent thing is a measurement, so this is not a
+    refusal and must not be reported as one."""
     assert nightarchive.uncovered_subtrees(str(tmp_path / "nope")) == []
 
 
-def test_an_unreadable_subtree_is_skipped_not_reported_as_empty(tmp_path):
-    """Best-effort means SKIP, not "0 files" — a count of zero for a directory we could not read would
-    be the same fabricated-absence this suite exists to reject."""
+def test_an_unreadable_captures_dir_REFUSES_instead_of_reporting_all_covered(tmp_path):
+    """🔴 The dishonest `[]`. The module header says the card's only backup signal reads as "the
+    backup is working", so a `scandir` this could not perform must never return the same value as a
+    clean mirror. Null counts, never 0, and the errno is named."""
+    cap = tmp_path / "captures"
+    cap.mkdir()
+    os.chmod(cap, 0o000)
+    try:
+        got = nightarchive.uncovered_subtrees(str(cap))
+    finally:
+        os.chmod(cap, 0o755)
+    assert len(got) == 1
+    assert got[0]["name"] == "captures"
+    assert got[0]["files"] is None and got[0]["bytes"] is None
+    assert "EACCES" in got[0]["unreadable"]
+
+
+def test_an_unreadable_subtree_is_NAMED_not_skipped(tmp_path):
+    """Best-effort means never 0 files, and it also means never SILENT. The old contract skipped the
+    entry, which put the one directory nobody could read into a report whose emptiness means "all
+    covered". Null counts keep the original rule: a count of zero for a directory we could not read
+    would be the fabricated absence this suite rejects."""
     cap = str(tmp_path / "captures")
     _night(cap, "2026-07-01", {"a_b_c_20260701010101_ECG.txt": "x"})
     bad = os.path.join(cap, "stored")
@@ -366,9 +388,15 @@ def test_an_unreadable_subtree_is_skipped_not_reported_as_empty(tmp_path):
         f.write("data")
     os.chmod(bad, 0o000)
     try:
-        assert nightarchive.uncovered_subtrees(cap) == []
+        got = nightarchive.uncovered_subtrees(cap)
     finally:
         os.chmod(bad, 0o755)
+    assert len(got) == 1
+    assert got[0]["name"] == "stored"
+    assert got[0]["files"] is None and got[0]["bytes"] is None
+    assert "EACCES" in got[0]["unreadable"]
+    # The population is still honest about what it DID read: a covered night is not in the list.
+    assert [g["name"] for g in got] == ["stored"]
 
 
 # ── the append-forever subtrees: mirrored, never pruned (audit F2, landed 2026-08-01) ────────────────

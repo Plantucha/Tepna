@@ -346,3 +346,23 @@ def test_restart_owed_is_reported_as_a_FLAG_not_left_in_the_prose():
     assert clean["restart_owed"] is False
     # and it is a DEPLOY-only key: a restart result carrying it would make the UI offer a second restart
     assert "restart_owed" not in dc.run("restart", runner=_Ran(0, "ok"))
+
+
+def test_an_EMPTY_report_is_None_rather_than_a_claim_that_nothing_is_owed():
+    """🔴 CLAUDE.md ABSENCE IS NULL. The token's absence means "nothing is owed" only when the updater
+    reached the line that would have printed it. A helper that exits zero having printed NOTHING never
+    made that statement, and `False` there is the same value the "up to date" report above gives — so
+    the module could not tell a real all-current answer from a silent one.
+
+    The marker is emitted only under `--no-restart` (`tepna-update.sh:782`) and `_VERBS["deploy"]`
+    always runs that mode, so absence WITH a report is a true negative and stays False."""
+    silent = dc.run("deploy", runner=_Ran(0, ""))
+    assert silent["ok"] is True
+    assert silent["restart_owed"] is None, "an empty report is not a statement about the restart"
+    assert silent["detail"] == "", "and the empty report is the only other trace of it"
+    # whitespace alone is still nothing said
+    assert dc.run("deploy", runner=_Ran(0, "   \n "))["restart_owed"] is None
+    # the three answers are distinct, which is the whole point
+    owed = dc.run("deploy", runner=_Ran(0, "RESTART-OWED — new code is on disk"))["restart_owed"]
+    clean = dc.run("deploy", runner=_Ran(0, "up to date at abc123456789 — nothing to do"))["restart_owed"]
+    assert (owed, clean, silent["restart_owed"]) == (True, False, None)

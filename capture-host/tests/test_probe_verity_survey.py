@@ -312,6 +312,40 @@ def test_no_systemd_is_not_a_held_link(monkeypatch):
     assert psv.daemon_holds_link() is False
 
 
+def test_an_unanswered_systemctl_is_UNKNOWN_here_too(monkeypatch):
+    """This predicate is now one line that DELEGATES to `link_guard.daemon_holds_link`. It used to be
+    a second copy with the same absence defect, and fixing it twice would let the two drift apart."""
+    import subprocess
+
+    def boom(*a, **k):
+        raise subprocess.TimeoutExpired(cmd="systemctl", timeout=10)
+
+    monkeypatch.setattr(subprocess, "run", boom)
+    assert psv.daemon_holds_link() is None
+
+
+def test_the_predicate_is_the_canonical_one_not_a_copy(monkeypatch):
+    """Pinned so a future edit cannot quietly reintroduce the duplicate: the answer must come from
+    `link_guard`, and the caller's unit must reach it."""
+    import link_guard
+
+    seen = {}
+    monkeypatch.setattr(link_guard, "daemon_holds_link", lambda unit: (seen.update(unit=unit), True)[1])
+    assert psv.daemon_holds_link("other.service") is True
+    assert seen["unit"] == "other.service"
+
+
+def test_the_survey_stops_when_it_CANNOT_TELL_whether_the_link_is_held(monkeypatch):
+    """An unasked question is not a "no". Running the phases here would spend the BLE window and then
+    report about BlueZ, which is the failure the precondition exists to stop."""
+    monkeypatch.setattr(psv, "daemon_holds_link", lambda: None)
+    out = _run(psv.survey("AA:BB", None, PPG, 1.0, None, True))
+    assert "could not determine" in out["precondition"]
+    assert "not a report that the link is free" in out["precondition"].lower()
+    assert "is ACTIVE" not in out["precondition"], "it must not borrow the held-link wording"
+    assert "identity" not in out, "nothing may be attempted while the link's state is unknown"
+
+
 def test_the_survey_stops_at_the_precondition_and_names_the_fix(monkeypatch):
     """Four survey runs were lost to this: every phase fails with an error that describes BlueZ's state
     and not its cause, so the report must say the cause instead of collecting six copies of the symptom."""
