@@ -228,6 +228,63 @@ def test_run_appends_one_row_per_episode_and_keeps_watching_after_it():
     assert s.rows_written == 2
 
 
+def test_a_stall_still_OPEN_at_SHUTDOWN_is_PUBLISHED_and_says_it_was_TRUNCATED():
+    """An episode ends when the lag falls back, and `run` used to leave through its own `while` with
+    `self._open` still holding one. So a stall open at SIGTERM sat in no row and in no counter, while
+    the shutdown line reported written, dropped and errors as a clean stop. A freeze is exactly when
+    an operator stops the daemon, so that lost the episode they stopped to capture."""
+    now, hb, sleep, stop = _driver([(100.6, 100.0), (100.7, 100.0)])
+    s = _s()
+    rows = []
+    s.run(hb, rows.append, stop, interval_s=0, now=now, sleep=sleep)
+    assert len(rows) == 1, rows
+    assert rows[0]["truncated"] is True
+    assert rows[0]["lag_ms"] == 700.0, "the worst lag SAMPLED, which is a floor under the real one"
+    assert rows[0]["samples"] == 2
+    assert s.rows_written == 1
+
+
+def test_a_row_from_an_episode_that_ENDED_says_truncated_FALSE():
+    """The field is on every row, so a reader never has to infer completeness from its absence."""
+    now, hb, sleep, stop = _driver([(100.6, 100.0), (100.7, 100.65)])
+    s = _s()
+    rows = []
+    s.run(hb, rows.append, stop, interval_s=0, now=now, sleep=sleep)
+    assert [r["truncated"] for r in rows] == [False]
+
+
+def test_the_SHUTDOWN_FLUSH_honours_the_CAP_and_counts_what_it_dropped():
+    """The flush is not a way around the row cap. Past it the episode is counted, never written, so a
+    sampler that went quiet because of its own limit still cannot read as a quiet night."""
+    now, hb, sleep, stop = _driver([(100.6, 100.0), (100.7, 100.65), (110.6, 110.0)])
+    s = _s(max_rows=1)
+    rows = []
+    s.run(hb, rows.append, stop, interval_s=0, now=now, sleep=sleep)
+    assert len(rows) == 1 and rows[0]["truncated"] is False
+    assert s.rows_written == 1
+    assert s.rows_dropped == 1, "the open episode at shutdown was past the cap, and it was COUNTED"
+
+
+def test_a_FAILING_SINK_on_the_SHUTDOWN_FLUSH_is_counted_and_RAISES_NOTHING():
+    """The flush runs while the daemon is going down. An instrument that raises there turns a clean
+    stop into a traceback, so it counts the failure the same way the watch does.
+
+    ⚠️ THE COUNT MUST ADD, and a flush-only run cannot see the difference: starting from zero, a
+    counter that is ASSIGNED 1 and one that is INCREMENTED to 1 read the same. So this drives ONE
+    episode that fails inside the loop and a SECOND still open at shutdown — an assignment would
+    erase the loop's error and the shutdown line would under-report the night. (`mutate-diff`
+    survivor on #6199: `self.errors += 1` to `self.errors = 1` in `_flush_open`.)"""
+    now, hb, sleep, stop = _driver([(100.6, 100.0), (100.7, 100.65), (110.6, 110.0), (110.7, 110.0)])
+    s = _s()
+
+    def sink(_row):
+        raise OSError("read-only filesystem")
+
+    s.run(hb, sink, stop, interval_s=0, now=now, sleep=sleep)
+    assert s.errors == 2, "the loop counted one and the flush ADDED the second"
+    assert s.rows_written == 2, "both rows were produced; the SINK is what failed"
+
+
 def test_run_with_stop_ALREADY_SET_samples_nothing():
     """The shutdown race: the watchdog starts as the daemon is stopping. Branch coverage of the loop's
     own condition, and a sampler that writes a row during teardown writes it to a closed night.
