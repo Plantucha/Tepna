@@ -43,3 +43,23 @@ A session typed a PR number from memory before the PR existed, and had to revert
 Memory: `failed-cd-runs-in-the-shared-root`, `query-state-never-memory`,
 `check-inflight-prs-before-picking-work`, `fleet-session-trailer-goes-in-the-trailer-block`,
 `secret-scan-before-push`, `write-only-in-own-worktree`, `no-third-party-project-names`.
+
+## Moved from CLAUDE.md (2026-11-29, unit token-floor)
+
+CLAUDE.md keeps a short pointer to this section. The text below is verbatim.
+
+## 📦 Releases (CONTROLLED-RELEASES-2026-07-05; *why → RATIONALE §📦*)
+One suite SemVer in `suite.manifest.json`; `RELEASE-MANIFEST.json` append-only history; `CHANGELOG.md`
+the human view. Three identities, never conflated: release SemVer · bundle `manifestHash` · brief
+filename+status. Never hand-type a version anywhere (bundle `<title>`/badge strings are build-stamped
+placeholders).
+- **Bump:** MAJOR breaks a contract (`ganglior.node-export`, Clock Contract, `ganglior.crossnight`, a
+  metric's identity/units, node removal) · MINOR adds compatibly · PATCH fixes (a moved fixture output
+  is PATCH and regenerates fixtures).
+- **Each work-unit drops a changeset** (`changes/*.md` — `bump`/`type`/`brief`; `changes/README.md`).
+  `release-ledger` check 7: code that moved since the last snapshot requires a pending changeset.
+- **The release is ONE unattended command — `node tools/release.mjs --full`** (stamp → `build.mjs
+  --all` → `build-docs` → `npm run check` → PR → merge → tag → GitHub Release → `wt-done`; `--status`,
+  `--resume`). If it cannot do a step, fix the tool. Cadence is a mechanism: `tools/release-due.mjs`
+  under `tepna-release-due.timer` cuts at 7 days or 100 commits since the last tag.
+- 62304/13485-**aligned**, not conformant (`docs/COMPLIANCE/`); runtime SOUP empty by design.

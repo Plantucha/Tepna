@@ -52,3 +52,45 @@ survived (`git show HEAD:<file> | grep -c <identifier>`).
 
 Memory: `pr-author-owns-the-landing`, `open-prs-as-draft-the-walker-undrafts`,
 `capture-host-prs-carry-no-deploy-hold`, `sync-local-main-after-merge`.
+
+## Moved from CLAUDE.md (2026-11-29, unit token-floor)
+
+CLAUDE.md keeps a short pointer to this section. The text below is verbatim.
+
+### 5 · Landing (*why → RATIONALE §👥.5, §👥.5b*)
+
+- **Mergify merges** (`.mergify.yml`; replaced Kodiak 2026-11-18): every green non-draft PR without a
+  `do-not-merge` label enters its queue. To HOLD: `do-not-merge` — a draft holds only until it is green
+  (next bullet). A PR Mergify dequeued stays out after its checks turn green: read the `Mergify Merge
+  Queue` check-run title, and `@mergifyio requeue` your OWN PR.
+- **The walker undrafts — no person does** (owner, 2026-11-01).
+  `tepna-pr-walker.timer` (rig user unit, about every 90 s) runs `tools/pr-walker.mjs` under the shared
+  `Plantucha` login. Each pass marks a green draft ready while fewer than 4 PRs are out of draft, oldest
+  first; it also re-runs a red required check once per head, rebases a conflict via `rebase-safe`, and
+  merges when the queue bot sits idle. So a `ready_for_review` by `Plantucha` is the walker — read
+  `journalctl --user -u tepna-pr-walker.service` (local time), never ask the owner. A bird asking for
+  an undraft is usually already served: read `gh pr view` first. **A capture-host PR the walker lands
+  deploys to vigil, and it carries NO deploy hold** (owner, 2026-11-02): vigil's update path defers the daemon restart while the box records.
+- **An author PR carries no build output** (`GENERATED-OUT-OF-PRS-2026-10-20-BRIEF.md`, 2026-11-18).
+  Check 10 `no-build-outputs` in `tools/pr-compliance.mjs` is BLOCKING: no bundle, no `docs/` served
+  copy, no analysis page, no `docs/TOOLS-INDEX.md`. The PR carries the source, `provenance/<App>.json`
+  and the regenerated fixtures. After each merge the walker builds `origin/main` and opens a
+  `claude/regen-walker-*` PR with only the moved build outputs; that prefix is the one exemption, and
+  `journalctl --user -u tepna-pr-walker.service | grep REGEN` names it. Every CI lane builds before it
+  judges, so a tree holding main's bundles passes. Until that PR merges, `docs/` serves the previous
+  build, about one CI cycle. `node tools/rebase-safe.mjs --build-outputs "<p>"…` names the build
+  outputs among the paths you give it; quote each path (`Data Unifier.html`).
+- A green PR stuck with no queue bot: `node tools/queue-doctor.mjs --dry-run` names the state and
+  `node tools/land-pr.mjs <PR#>` drives one PR to merge.
+- **One PR per work-unit, not per increment.** Run the full gate once on the final state (a `-k` /
+  `--group=` filter that matches nothing reads as a pass); push before writing the changeset and PR body;
+  `git merge origin/main` locally and push once rather than `gh pr update-branch` + a second push.
+- **WIP cap: ≤ 4 open non-draft PRs repo-wide.** A finished unit waits for a slot.
+- **One open PR per coder, draft or not** (owner, 2026-11-07). Finish and land
+  one PR before you open the next. The fleet's one RESIDUE-only PR and the walker's own closure PRs
+  do not count against a coder.
+- **Collect when** the pool has drained AND (`pend=0` OR wedged against that workflow's own history)
+  AND every required check has a terminal SUCCESS/SKIPPED conclusion — a cancelled check reads as
+  `pend=0`. Never supersede a queued `tests` run under ~3 h. Check the pool before an update:
+  `gh pr list --state open --json statusCheckRollup --jq '[.[].statusCheckRollup[]?|.status]|group_by(.)|map({(.[0]):length})|add'`
+- **Remove your worktree when the PR merges: `node tools/wt-done.mjs <path>`**, one path per call.
