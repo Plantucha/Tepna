@@ -46,7 +46,7 @@ which is why this file exists.
 > directory is undated by both of the tool's rules and is never tiered.
 
 
-Every local tree was merged into **one corpus root on the second disk**, each source verified
+We merged every local tree into **one corpus root on the second disk**, each source verified
 contained before deletion, and every old path replaced by a **symlink** so existing tools and
 habits keep working unchanged:
 
@@ -153,7 +153,7 @@ Five public sleep datasets under attribution-only / public-domain licences (ODC-
 fetched by the rig-side scripts named in its `README.md`, which also carries every required citation
 and a third-party model's note (its published *source list* prompted the shortlist; nothing from that model is
 present or may be used with this data). Unlike `nsrr-shhs1/` there is **no data-use gate**: derived
-results may be published with attribution. Read `.fetch.done` before trusting a set — it is the
+results may go public with attribution. Read `.fetch.done` before trusting a set — it is the
 per-dataset verification verdict, and on 2026-09-27 two of five had NOT passed:
 
 | dir | what it is | size | verified |
@@ -178,7 +178,7 @@ why an earlier probe concluded "no NAS" — a service-level negative that reads 
 `truenas` → `100.83.91.77` on the tailnet. Probing the wrong name returns a clean, wrong negative.
 
 **The NAS copy was verified 2026-09-20 by path AND size, both directions, over 60,380 files** — 0 on
-the source missing from the NAS; 2 extras on the NAS (a 0-byte probe and a parked 93 MB git bundle).
+the source absent from the NAS; 2 extras on the NAS (a 0-byte probe and a parked 93 MB git bundle).
 Method: `find -printf '%P\t%s'` on both roots, `comm` on the sorted pairs. **Not** by `df` — zstd
 makes `df` read ~40 % low and produced a "27 % done" progress report when the copy was ~80 % done.
 Apparent size is **173.8 GB**, not the 162 GB `du` reports in blocks. ⚠️ **This is a BACKUP, not the
@@ -201,7 +201,7 @@ The consolidation above left **391 symlinks** at the primary checkout's untracke
 `find -type f` skips symlinks silently, so a comparison run that way measures the ~535 **tracked**
 files and reports on all of them. Measured 2026-09-20 while deciding whether a 13 GB superseded tree
 was safe to delete: that method reported **691 MB of recordings unique to the doomed tree, including
-two H10 raw-ECG nights**. Re-run against the canonical root — 33,074 files — **0 were missing**, and
+two H10 raw-ECG nights**. Re-run against the canonical root — 33,074 files — **0 were absent**, and
 both "unique" nights were *more* complete in the corpus (30 and 29 files) than in the tree being
 protected. Real arithmetic, wrong population.
 
@@ -245,7 +245,7 @@ error, `CLAUDE.md` §👥.4b), and it cost real time before it was spotted: it p
 captures aren't on this machine"*, which is a statement about the corpus while being a statement about
 `find`.
 
-⚠️ **Do not diagnose it with stderr suppressed.** `2>/dev/null` also hides a missing binary, so a
+⚠️ **Do not diagnose it with stderr suppressed.** `2>/dev/null` also hides an absent binary, so a
 `… | wc -l` of 0 can mean "no matches", "not a directory", or "command not found" — three different
 facts wearing one number. Drop the redirect first.
 

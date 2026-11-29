@@ -18,7 +18,7 @@ The Clock Contract (`CLAUDE.md` §🔒) makes the capture box's wall clock the s
 | ground | one net | module · DB9 pin 5 · CP2102 (the USB loop is expected and harmless) | |
 | no MAX3232 | — | DCD is a PC *input*; 0/3.3 V reads as de-asserted/asserted through its ~5 kΩ pull-down; the 220 Ω limits fault current and costs ≈0.14 V | |
 
-Cat6: the blue pair carries PPS + ground, brown-white a second ground; the other pairs are **parked at both ends** (a floating conductor on the module's RX is an antenna). ≤ 10 m; the CP2102's USB lead is the real ceiling (5 m passive). An optional snap-on ferrite clamp goes around the whole Cat6 at the Tiny end, never a bead in series with PPS.
+Cat6: the blue pair carries PPS + ground, and brown-white carries a second ground. The other pairs are **parked at both ends** (a floating conductor on the module's RX is an antenna). The limit is ≤ 10 m. The CP2102's USB lead is the real ceiling (5 m passive). An optional snap-on ferrite clamp goes around the whole Cat6 at the Tiny end, never a bead in series with PPS.
 
 The module has no flash and the board no backup cell: receiver settings vanish at power-off and are re-applied at every gpsd start by `tepna-m10-tune.sh`.
 
@@ -56,7 +56,7 @@ ratelimit interval 3 burst 8
 local stratum 10 orphan
 ```
 
-`@LAN_CIDR@` is rendered at install time from `TEPNA_LAN_CIDR` or, unset, from the subnet of the box's default-route interface; the repository never carries the network layout.
+The installer renders `@LAN_CIDR@` at install time from `TEPNA_LAN_CIDR` or, if unset, from the subnet of the box's default-route interface. The repository never carries the network layout.
 
 **Why no `lock GPS` and no `refclock SHM`.** gpsd's u-blox SHM export was measured on digipi to stall within minutes while the fix stayed solid; `refclock PPS … lock GPS` then chained the pulse to that dead feed and the box fell back to stratum 2 without a word. Without `lock`, chrony takes the *edge* from the hardware pulse and resolves *which second* from the network sources (the NTP250 and the digipi, within microseconds). gpsd still runs for position and monitoring only; the clock does not depend on it. The first-night script used `lock GPS` + SHM; the installer retires that drop-in to `.bak-lockgps`.
 
@@ -82,4 +82,6 @@ The NMEA/SHM source reads ~130–140 ms late (serial + gpsd latency); with no `l
 - A PPS that stops while the fix holds: `systemctl restart tepna-pps-ldattach`; the unit restarts itself on failure.
 - If the receiver forgets its tuning (GSV/GLL/VTG back on, `gpspipe -r` chatty): `systemctl restart gpsd` re-applies it.
 - Never add `lock GPS` or `refclock SHM` back (see §3). Never put a bead in series with the PPS line.
-- Pin numbers: trust the ones printed on the DB9 breakout; the Tiny's cable ends in a DB9 **male**, the breakout is **female**; power the Tiny off before plugging the COM header cable.
+- Pin numbers: trust the ones printed on the DB9 breakout.
+  The Tiny's cable ends in a DB9 **male**, and the breakout is **female**.
+  Power the Tiny off before you plug in the COM header cable.

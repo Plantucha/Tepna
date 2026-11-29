@@ -44,9 +44,9 @@ better correction.
 
 - **ODI-4 ≈ 0.23 · AHI** (R² 0.93) — the detector recovers only ~¼ of scored events; the gap **widens
   with severity** (mean under-count −30/h in the severe stratum).
-- **The shipped ×1.1 surrogate is badly miscalibrated:** leave-one-out RMSE **15.2/h** (naive ×1.1)
+- **The shipped ×1.1 surrogate has a bad calibration error:** leave-one-out RMSE **15.2/h** (naive ×1.1)
   vs **7.2/h** (a re-fit linear model) — recalibration roughly **halves** the error.
-- ⚠️ n=5 and the AHI here is planted, not PSG-scored — this proves the method and motivates the study;
+- ⚠️ n=5 and we planted the AHI here; a PSG did not score it — this proves the method and motivates the study;
   it is **not** the clinical result. Run the NSRR lane for that.
 
 ---

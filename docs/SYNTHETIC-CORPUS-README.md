@@ -16,7 +16,7 @@ CGM worn continuously; Polar Sense id `BBBBBBBB`; recorded local civil time, CGM
 
 ## The 5-night arc (the planted story)
 
-ONE master event timeline per night is defined once, then rendered into every device's
+We define ONE master event timeline per night once, then render it into every device's
 view. The arc is deliberate so the longitudinal + change-point engines have a real signal to
 find: an **intervention on Night 3 (CPAP)**, a **nocturnal hypo on Night 2**, and a **dawn
 phenomenon on Nights 4–5**.
@@ -47,7 +47,7 @@ Each night is ~7.3–7.8 h (~24k–26k beats). AHI lands within ±15% of target;
 
 Per night (×5):
 - **OxyDex** — `O2Ring S 2100_<YYYYMMDDHHMMSS>.csv` · 1 Hz · `Time,Oxygen Level,Pulse Rate,Motion` · vendor stamp `HH:MM:SS DD/MM/YYYY` (DMY). Includes a finger-off dropout span.
-- **ECGDex / PulseDex** — `<YYYY-MM-DD HH-MM-SS>.txt` · `ISO-no-zone;RR_ms` per line (PulseDex captures the wall-clock `t0Ms`; the bare-RR series is the same NN both interval-nodes read, a built-in cross-check).
+- **ECGDex / PulseDex** — `<YYYY-MM-DD HH-MM-SS>.txt` · `ISO-no-zone;RR_ms` per line (PulseDex captures the wall-clock `t0Ms`). The bare-RR series is the same NN both interval-nodes read, a built-in cross-check.
 - **PpgDex** — Polar Sense set, a representative **9-min window** (covers an apnea cluster + a clean span; full-night 176 Hz would be ~5 M rows):
   `Polar_Sense_BBBBBBBB_<stamp>_PPG.txt` (~176 Hz, systole = a **dip** in reflected green),
   `_ACC.txt` / `_GYRO.txt` (~52 Hz, gravity baseline + motion bursts at arousals/position changes),

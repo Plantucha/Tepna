@@ -57,7 +57,7 @@ the record cannot see; and the instrument that closes that gap on the first nigh
 - **Whether a 0.5 Hz id costs 1 value or 5 per report.** The reference implementation's session writer reads `vals[n-1]`
   of every report for the PLD channels and decimates 10:1 — consistent with the device HOLDING a 2 s value
   across the 40 ms reports (5 values per report), which would make `_LKF` cost the same as a third
-  waveform channel. Not confirmed on the air; measurable the first night it is requested.
+  waveform channel. Not confirmed on the air; measurable the first night someone requests it.
 
 ## 3 · The instrument (this unit), so the next number is measured rather than estimated
 

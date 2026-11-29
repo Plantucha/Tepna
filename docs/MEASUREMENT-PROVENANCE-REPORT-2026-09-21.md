@@ -5,15 +5,15 @@
 # The measurement-provenance programme — final report, and what it does not prove
 
 The roadmap's goal sentence: *a skeptical researcher can walk any number back to raw evidence and
-challenge it.* Five of its eleven sections were executed between 2026-09-17 and 2026-09-21 (§1+§2 the
+challenge it.* We executed five of its eleven sections between 2026-09-17 and 2026-09-21 (§1+§2 the
 contract, §3 the reference path, §5 the oracle harness, §8 the Integrator interface); the rest are
 doctrine that already existed (§6, §7, §9 in part), partially executed (§4), or unexecuted (§10, §11).
 This page says which is which, and then — the F-section — what none of it proves.
 
 ## 0 · What "honest" means here, stated before the writing
 
-The draft asked for an F-section "answered honestly". A word like that is a band; it is stated first so
-the report can be checked against it rather than read as tone:
+The draft asked for an F-section "answered honestly". A word like that is a band; we state it first so
+the reader can check the report against it rather than read it as tone:
 
 | # | criterion | the failure it excludes |
 |---|---|---|
@@ -41,12 +41,12 @@ residue `2026-09-21-validaterr-compares-gap-spanning-intervals`, closed `fixed #
 
 ## 2 · What it proves
 
-- **A number in an OxyDex export can be walked back to the bytes it was computed from, by a tool, not
+- **A tool, not a reader, can walk a number in an OxyDex export back to the bytes that produced it, not
   by a reader.** Value → block → window → channel → `code` (bundle and ledger) → `contentId`
   (recomputed) → ledger → `sha256[0:16]` of the file. (H1: the tool, 3/3 green.)
 - **Adding lineage moved no number.** One field per fixture; the equiv gate pins every value in the
   block; the fixture-identity gate pins the code identity. (H1: regen output, two gate groups.)
-- **A wrong lineage is refused, not absorbed.** A block whose refs do not resolve — different input,
+- **The gate refuses a wrong lineage and does not absorb it.** A block whose refs do not resolve — different input,
   no code, a value that disagrees with the element, a zero window — reaches the fusion export as
   `unresolved` with its reason, and the scalar every consumer reads is untouched. (H1: five plants.)
 - **Two independent R-peak detectors on the same lead place the same beats within one sample, on
@@ -89,11 +89,11 @@ comparing across gaps; the plateau-edge and refuse-before-halve defects in the c
 uncertainty estimator; one emitter; night-level windows; per-bundle code identity; no tier moves.
 
 The distinction matters because only the first list is evidence the programme *works as an
-instrument* — a method that finds no limits has not been pointed at anything.
+instrument* — a method that finds no limits has not aimed at anything.
 
 ## 5 · What closes the roadmap
 
-Two Done-when items remained when this page was written: this report, and the follow-up brief listing
+Two Done-when items remained when we wrote this page: this report, and the follow-up brief listing
 the remaining node migrations and the open scientific questions (the right-hand column of §3 above is
 its input). Everything else in the roadmap is either delivered with the gate named in §1, or listed
 here as not executed — nothing is in a third state.

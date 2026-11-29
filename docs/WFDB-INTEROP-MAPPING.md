@@ -40,34 +40,34 @@ instant makes displayed time depend on the viewer's timezone. An adapter therefo
 one into the other:
 
 - **Tepna → WFDB** needs a zone to turn floating time into an instant. Where `offsetMin` is non-null
-  the conversion is defined (`utcMs = tMs − offsetMin×60000`); where it is null — the common case,
+  the conversion exists (`utcMs = tMs − offsetMin×60000`); where it is null — the common case,
   because most vendor stamps carry no zone — **there is no honest conversion**, and an adapter must
   either refuse or record the assumption it made. Writing local time into a field that means UTC is a
   silent one-timezone error in every downstream tool.
 - **WFDB → Tepna** must convert the instant to floating time for the recording's own zone, or every
-  Tepna view of it will be shifted for any reader in a different one.
+  Tepna view of it will shift for any reader in a different one.
 
 **Sampling rate.** WFDB `fs` is a **nominal constant** per signal, a property of the header. In Tepna
 `fs` is a **measured quantity that gets corrected**: Clock Contract §7 exists because a device crystal
-is wrong by ppm and the capture host's clock disciplines it (`DexClock.hostAxis`), and a node may
+is wrong by ppm and the capture-host's clock disciplines it (`DexClock.hostAxis`), and a node may
 publish a corrected `fs` with the evidence beside it. So the mapping is asymmetric:
 
 - **Tepna → WFDB** must choose *which* rate to write, and the choice is lossy in a way the header
-  cannot express: a corrected `fs`, an uncorrected one, or the nominal. Whichever is chosen, the fact
+  cannot express: a corrected `fs`, an uncorrected one, or the nominal. Whichever you choose, the fact
   that a correction existed — and its provenance — does not survive into the header.
 - **WFDB → Tepna** gets a nominal rate with no second clock, so `hostAxis` correctly **refuses**
-  (`independent:false` / fewer than 3 anchors) and the recording is honestly marked as having no
+  (`independent:false` / fewer than 3 anchors) and the recording honestly shows that it has no
   independent timing. That is the right outcome and an adapter must not fabricate anchors to avoid it.
 
 ---
 
 ## 3 · ANNOTATIONS vs EVENTS: an index against a wall clock
 
-A WFDB annotation is **a sample index plus a code** — its time is `sample / fs`, i.e. it is defined
+A WFDB annotation is **a sample index plus a code** — its time is `sample / fs`, i.e. WFDB defines it
 *relative to the signal it annotates* and inherits that signal's rate.
 
 A `ganglior_event` is **a wall-clock string** (`"HH:MM:SS"`, no date) plus an optional absolute
-floating `tMs`, and it is defined against the recording's clock rather than a sample grid (Clock
+floating `tMs`, and it sits against the recording's clock rather than a sample grid (Clock
 Contract §6).
 
 The consequences for an adapter are concrete: converting an annotation to an event requires the same
@@ -97,7 +97,7 @@ well-defined, but see §6: the same arithmetic is where an invalid sample become
 
 A WFDB signal name is **free text** (`"MLII"`, `"V5"`). Tepna's `sourceChannel` is **structured** and
 validated — `device:channel`, e.g. `H10:ecg` — and the fleet has a standing ruling that **BLE device
-identity is by ADDRESS only, never by local name**, because a local name is advertised, mutable and
+identity is by ADDRESS only, never by local name**, because a device advertises a local name that is mutable and
 duplicated across devices.
 
 So **WFDB → Tepna** cannot derive a device identity from a signal name: it may fill the channel half
@@ -109,7 +109,7 @@ identity, because on the way back it is text again.
 
 ## 6 · ⚠️ ABSENCE: the two projects made OPPOSITE decisions, and this is the one that bites
 
-**WFDB represents an invalid or missing sample with an IN-BAND sentinel.** From `wfdb.h`
+**WFDB represents an invalid or absent sample with an IN-BAND sentinel.** From `wfdb.h`
 (wfdblib 10.7.0):
 
 > ```c
@@ -124,7 +124,7 @@ identity, because on the way back it is text again.
 > ```
 
 Tepna's §∅ rule is the opposite and is non-negotiable: **a value that was not measured is `null`,
-never a sentinel inside the value's own range**, at every layer. The reason is stated in the rule and
+never a sentinel inside the value's own range**, at every layer. The rule states the reason and
 the standard's own comment concedes it — *"in a format 24 or 32 signal, this value will be near
 mid-range"* — because **a consumer cannot null what it cannot distinguish**.
 
@@ -136,23 +136,23 @@ it**. That is why this section exists rather than a line in the table.
 
 **Both directions need a decision, and neither has a free one:**
 
-- **WFDB → Tepna:** the sentinel MUST be recognised at the parse boundary and converted to `null`,
+- **WFDB → Tepna:** the parser MUST recognise the sentinel at the parse boundary and convert it to `null`,
   with the count of dropped samples recorded. Otherwise it enters the DSP as a plausible extreme value
   — at a typical ECG gain of 200 ADU/mV, `−32768` becomes **−163.84 mV** of "signal". This is the
   O2Ring in-band-zeros failure with a different constant.
 - **Tepna → WFDB:** a `null` has **no honest encoding**. An exporter must either refuse, or emit the
-  sentinel *and record that it did so* — and it must then not be surprised when a reader that does not
+  sentinel *and record that it did so* — and it must then expect that a reader that does not
   know the constant reads back a number.
 
 **A specific trap for whoever fixes the read half.** `tools/ecg-physionet-differential.mjs` clamps
 scaled values with `Math.max(-32768, …)` (line 416) when building the buffer it hands to `ECGDSP`, so
-**within that one file the same constant is manufactured on one path and means "undefined" on the
+**within that one file the code manufactures the same constant on one path and it means "undefined" on the
 other**. Nulling `−32768` at the parse boundary without touching the clamp would null values the
 clamp produces on purpose. See residue `2026-09-22-wfdb-invalid-sample-not-recognised`.
 
 **Format 212 is an open question, not a claim.** Whether WFDB maps the lowest expressible value of a
 sub-16-bit format (−2048 for 212) to `WFDB_INVALID_SAMPLE` is **not established here**. The library
-NEWS mentions such a mapping being repaired for formats 80 and 160, which makes it plausible and
+NEWS mentions a repair of such a mapping for formats 80 and 160, which makes it plausible and
 unverified — and an unverified equivalence is exactly what this page refuses to write down.
 
 ---
@@ -162,12 +162,12 @@ unverified — and an unverified equivalence is exactly what this page refuses t
 The questions above are its specification. Each one must be **answered explicitly and recorded in the
 export**, not decided silently:
 
-1. Which `fs` was written, and did a correction exist? (§2)
+1. Which `fs` did the adapter write, and did a correction exist? (§2)
 2. What zone turned floating time into an instant, or was it refused? (§2)
 3. How were events without a sample index handled — refused, or computed across what? (§3)
-4. What gain and baseline were invented, and on what basis? (§4)
+4. What gain and baseline did the adapter invent, and on what basis? (§4)
 5. What went into the signal name, and what identity was lost? (§5)
-6. How was `null` encoded, and is the fact that it was encoded recoverable? (§6)
+6. How did the adapter encode `null`, and can a reader recover the fact that it did? (§6)
 
 **Sources.** `wfdb.h`, wfdblib 10.7.0 (PhysioNet, `physionet.org/physiotools/wfdb/lib/wfdb.h`) ·
 WFDB Programmer's Guide §2.2 "Special I/O Modes" · `SIGNAL(5)` and `HEADER(5)` of the WFDB

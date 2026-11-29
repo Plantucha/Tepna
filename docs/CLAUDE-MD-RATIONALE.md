@@ -15,7 +15,7 @@ Read the pointer's section when a rule looks wrong, arbitrary, or worth relaxing
 it is here, with its numbers. **Nothing in this file overrides `CLAUDE.md`; on a conflict, `CLAUDE.md`
 wins and this file is stale.**
 
-Sections are copied one-for-one, under their original headings, in `CLAUDE.md`'s original order, so a
+We copied sections one-for-one, under their original headings, in `CLAUDE.md`'s original order, so a
 reviewer can diff the compression against the source. Moved in three PRs (2026-09-26): §👥 first, then §📌 ∅ 🧾 📏 📜 📚 🎙️ 🧪, then §🔏 🎫 📦 ✅ 🔒 (complete).
 
 ---
@@ -111,7 +111,7 @@ all of the above — plus hand ref-moves — with an explanation. Escape hatch w
 
 ### 2b · THE REF IS NOT THE TREE — never move a branch ref that is checked out
 
-**`git update-ref refs/heads/main refs/remotes/origin/main` is forbidden here.** It looks like the
+**This repo forbids `git update-ref refs/heads/main refs/remotes/origin/main`.** It looks like the
 careful way to sync local `main` because it avoids `checkout`/`pull`. It is the opposite: `update-ref`
 is *plumbing* — it moves the ref, touches neither the working tree nor the index, and is the ONLY form
 that skips git's checked-out-branch check. `git fetch origin main:main`, `git branch -f`, and
@@ -1125,7 +1125,7 @@ success about something it never examined.
 `ruff` failed on the very next line"). Run the script.
 
 ⚠️ `shellcheck` missing locally exits **127** and the summary prints it beside a real failure. That is
-a missing TOOL, not a failing gate — check which before you go looking for a bug in your diff.
+an absent TOOL, not a failing gate — check which before you go looking for a bug in your diff.
 
 ⚠️ **After `tools/build-docs.mjs`, stage from `git status`, NOT from the `git add …` line it prints.**
 Observed 2026-08-03: it printed nine paths of which **zero** had changed, and omitted the **seven
