@@ -33,13 +33,27 @@ UNIT = "tepna-capture.service"
 STOP_CMD = "sudo -n /usr/local/lib/tepna/tepna-restart.sh stop 30"
 
 
-def daemon_holds_link(unit: str = UNIT) -> bool:
-    """True when the capture daemon is active and therefore owns the device's single BLE link."""
+def daemon_holds_link(unit: str = UNIT) -> bool | None:
+    """True when the daemon owns the link, False when it provably does not, None when nobody asked.
+
+    🔴 THE THIRD ANSWER IS THE POINT (CLAUDE.md ABSENCE IS NULL). This returned a bare `False` from
+    two different facts: a systemd that ANSWERED "inactive", and a call that never got an answer at
+    all. `except Exception` catches the 10 s `TimeoutExpired` and a `PermissionError`, so a box where
+    the question could not be ASKED reported THE LINK IS FREE, and the caller below let the probe
+    start. That is the exact failure this module was written to prevent — see the five lost runs in
+    the header, two of which lost a recording that had already begun.
+
+    An ABSENT `systemctl` stays a MEASUREMENT, and that is the distinction the whole fix turns on.
+    No systemd means nothing on this host can hold a BLE link, so `False` there is a fact about the
+    world and not a shrug. It is also this module's stated tolerance of not running on the box, which
+    every probe depends on. Only a call that failed for some OTHER reason returns None."""
     try:
         r = subprocess.run(["systemctl", "is-active", unit], capture_output=True, text=True, timeout=10)
-        return r.stdout.strip() == "active"
-    except Exception:  # noqa: BLE001 — no systemd / not on the box
-        return False
+    except (FileNotFoundError, NotADirectoryError):
+        return False  # no systemd on this host -> nothing here can hold the link. A measurement.
+    except Exception:  # noqa: BLE001 — timed out, denied, or otherwise never answered
+        return None
+    return r.stdout.strip() == "active"
 
 
 def require_free_link(unit: str = UNIT, exit_code: int = 3) -> None:
@@ -47,7 +61,22 @@ def require_free_link(unit: str = UNIT, exit_code: int = 3) -> None:
 
     Exits rather than warns: every failure mode downstream of this is confusing, and a probe that runs
     anyway produces a diagnostic about the wrong subsystem."""
-    if daemon_holds_link(unit):
+    held = daemon_holds_link(unit)
+    if held is None:
+        # THE ASYMMETRY DECIDES, and `tepna-update.sh` already states it for its own `unknown:` case:
+        # refusing on an unknown costs one probe run, and proceeding on one costs a BLE window, with
+        # the failure landing mid-transfer and describing BlueZ instead of this. So an unanswered
+        # question refuses, and it says so in its own words rather than borrowing the message below.
+        print(
+            f"REFUSING: could not determine whether {unit} holds the device's single BLE link.\n"
+            f"`systemctl is-active` did not answer — it timed out, was denied, or failed.\n"
+            f"This is NOT a report that the link is free: an unasked question is not a 'no'.\n"
+            f"Check the unit by hand, then re-run. To take the link for 30 minutes:\n"
+            f"    {STOP_CMD}",
+            file=sys.stderr,
+        )
+        raise SystemExit(exit_code)
+    if held:
         print(
             f"REFUSING: {unit} is ACTIVE and holds the device's single BLE link.\n"
             f"Every call would fail with a message about BlueZ, not about this.\n"
