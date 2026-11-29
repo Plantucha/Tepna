@@ -39,11 +39,13 @@
     "hypnogram": [
       {
         "tMs": 1767308400000,
-        "stage": "wake"
+        "stage": "wake",
+        "deepScore": 0
       },
       {
         "tMs": 1767308430002,
-        "stage": "wake"
+        "stage": "wake",
+        "deepScore": 0
       }
     ],
     "stageCounts": {
@@ -59,6 +61,7 @@
     "remPct": null,
     "stageSource": {
       "kind": "model",
+      "engine": "formula",
       "id": "eeg-base-p2-lab-2026-11-17",
       "sha16": "9e86313e6a4352e5",
       "err": null

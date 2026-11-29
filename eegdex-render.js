@@ -227,12 +227,18 @@
      so the strip names the model id and the first 16 characters of its file hash. A reader holding
      two nights can then tell whether one model or two scored them. An absent source is said, never
      guessed. */
+  /* WHICH OF THE TWO ENGINES READ THE FILE, in the reader's own words. The node evaluates two
+     model schemas now, and the two answer differently on the same night, so a reader holding a
+     number from this series must be able to see which one produced it without opening the file.
+     An engine the summary does not name reads `model`, never a guess at one of the two. */
+  var ENGINE_WORD = { formula: 'fitted formula', net: 'fitted net' };
+
   function modelLine(summary) {
     var src = summary && summary.stageSource;
     if (!src) return 'this summary names no stage source';
     if (src.kind === 'given') return 'the stage series was supplied to this node, which measured none of it';
     if (src.kind !== 'model') return 'no model file reached this node' + (src.err ? ' — ' + src.err : '');
-    return 'model ' + (src.id || 'unnamed') + ' · file ' + (src.sha16 || 'hash absent');
+    return (ENGINE_WORD[src.engine] || 'model') + ' ' + (src.id || 'unnamed') + ' · file ' + (src.sha16 || 'hash absent');
   }
 
   function hypnoHtml(summary, truth) {
@@ -246,12 +252,18 @@
       i,
       s;
     for (i = 0; i < hyp.length; i++) stages.push(hyp[i].stage);
+    /* THE DEEP SCORE SITS BESIDE THE STAGE, in the one place the per-epoch stage itself is
+       readable (brief §7 item 6). A merged column names no single epoch's score, because the column
+       already draws the most common class of several epochs and a score from one of them would
+       describe a different column. An absent score prints NOTHING rather than a 0: a 0 is a legal
+       posterior, so a dash where no model answered would read as "deep sleep was ruled out here".
+       No cardiac input reaches this number — the heart-signal rule stays out of this node. */
     var eps = hypStrip(stages, per, function (from, to, cls) {
       var h = hyp[from],
         t = clock(h.tMs) + ' · ';
       if (to - from > 1) return t + (cls == null ? 'unscored' : cls) + ' · ' + (to - from) + ' epochs merged, most common class';
       if (cls == null) return t + 'unscored — ' + (h.absentReason || 'no reason given');
-      return t + cls + (h.conf == null ? '' : ' · confidence ' + num(h.conf, 2));
+      return t + cls + (h.conf == null ? '' : ' · confidence ' + num(h.conf, 2)) + (h.deepScore == null ? '' : ' · deep score ' + num(h.deepScore, 2));
     });
     for (i = 0; i < STAGE_ORDER.length; i++) {
       s = STAGE_ORDER[i];
@@ -309,7 +321,8 @@
       esc(
         'A hatched column is an epoch with no class, and its hover carries the reason. ' +
           (per > 1 ? 'Each column merges ' + per + ' epochs and draws their most common class, and a tie reads as unscored. ' : '') +
-          'Four classes: wake, light, deep and REM. `light` is the one non-deep NREM class this model names, and it is neither N1 nor N2.'
+          'Four classes: wake, light, deep and REM. `light` is the one non-deep NREM class this model names, and it is neither N1 nor N2. ' +
+          'Each column’s hover carries the deep score beside the class: the model’s own posterior for the deep class in that epoch, so a light epoch that came near deep says so. It inherits the stager’s grade like every other number from this series, it is not a depth measurement, and no heart signal enters it.'
       ) +
       '</p>' +
       /* THE LIMITS TRAVEL WITH THE STRIP. They moved here from the separate formula card this node
