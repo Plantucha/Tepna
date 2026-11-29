@@ -5662,6 +5662,7 @@ async def run_muse_athena(dev: dict, root: str):
             if _res is not None:
                 started, ndir = _res  # BOTH: a set resumed across midnight stays in its own folder
         wr: StreamWriter | None = None
+        mot_wr: StreamWriter | None = None
         arr_wr: PmdArrivalLogWriter | None = None
         stalled = False
         try:
@@ -5685,6 +5686,14 @@ async def run_muse_athena(dev: dict, root: str):
                     )
 
                 wr = StreamWriter(_path("raw", "txt"), "muse", device_axis=DEVICE_AXIS_CLOCK)  # `<base>_RAW.txt`
+                # THE MOTION STREAM, BESIDE THE RAW FRAMES — `<base>_MOTION.txt`. The raw frame file
+                # already holds these bytes, so this is not a second copy of the capture: it is the
+                # DECODED stream a consumer can read without a tokeniser, on the same two clocks, and
+                # it is the file whose own counter sidecar can say where a gap was. Opened at connect
+                # rather than at the first motion record: a preset with no `0x47` leaves a header-only
+                # file plus a sidecar that says it looked, which is the §∅ distinction between "this
+                # preset carried no motion" and "nobody decoded any".
+                mot_wr = StreamWriter(_path("motion", "txt"), "musemotion", device_axis=DEVICE_AXIS_CLOCK)
                 arr_wr = PmdArrivalLogWriter(_path("pmdarrival", "csv"))
                 clock = muse_athena.TickClock()
                 _DRIFT[name] = drift_new()  # per link session: TickClock restarts its unwrap
@@ -5699,7 +5708,12 @@ async def run_muse_athena(dev: dict, root: str):
                 ppg_key = _live_key("ppg", _dev_tag(dev))
                 ppg_live = [False]
 
-                def on_data(_c, data, wr=wr, arr_wr=arr_wr):
+                # THE MOTION CARD APPEARS WITH THE FIRST 0x47 RECORD, for the reason the pulse card
+                # does: a preset with no motion must not draw an empty card.
+                mot_key = _live_key("motion", _dev_tag(dev))
+                mot_live = [False]
+
+                def on_data(_c, data, wr=wr, arr_wr=arr_wr, mot_wr=mot_wr):
                     raw = bytes(data)
                     arrival, mono = _now(), _time.monotonic()
                     last_rx[0] = mono
@@ -5737,6 +5751,26 @@ async def run_muse_athena(dev: dict, root: str):
                                     )
                                     ppg_live[0] = True
                                 BUS.push(ppg_key, opt, muse_athena.OPTICS4_HZ, dev_ns=r_ns)
+                            mot = muse_athena.motion(r)
+                            if mot is not None:
+                                if not mot_live[0]:
+                                    BUS.register(
+                                        mot_key,
+                                        f"Motion ({name})",
+                                        "raw",
+                                        muse_athena.MOTION_HZ,
+                                        muse_athena.MOTION_CHANNELS,
+                                        muse_athena.MOTION_LABELS,
+                                        device=name,
+                                    )
+                                    mot_live[0] = True
+                                BUS.push(mot_key, mot, muse_athena.MOTION_HZ, dev_ns=r_ns)
+                                # THE RECORD'S OWN INDEX, not the frame counter: the sidecar steps on
+                                # the per-tag counter of the tag it is counting (brief §2.3). Every
+                                # sample of the record shares it, and `count_step` writes a row only
+                                # when the step is not +1, so the repeats cost one comparison each.
+                                for row in mot:
+                                    mot_wr.write_muse_motion(arrival, r_ns, r.index, row)
                     # A refused packet is still written: the raw frame is the record, the decode is not.
                     wr.write_muse(arrival, first_ns, muse_athena.frame_counter(raw), raw)
                     if first_ns is not None and drift_record(_DRIFT[name], mono, first_ns / 1e9):
@@ -5803,6 +5837,16 @@ async def run_muse_athena(dev: dict, root: str):
                     wr.discard()
                 else:
                     wr.close()
+            # THE MOTION FILE FOLLOWS THE RAW FILE'S FATE, NOT ITS OWN ROW COUNT. A session that
+            # recorded frames but no `0x47` record leaves a header-only motion file and a sidecar
+            # saying it examined 0 steps — which is the §∅ distinction between "this preset carried no
+            # motion" and "nobody decoded any". Discarding it on `not rows` would erase exactly that.
+            # Only a session that recorded nothing at all drops both.
+            if mot_wr is not None:
+                if wr is not None and not wr.rows and not wr.resumed:
+                    mot_wr.discard()
+                else:
+                    mot_wr.close()
         if not _STOP.is_set():
             if stalled:
                 await _retry_sleep(name, _STALL_RECONNECT_S, "stalled", attempt)

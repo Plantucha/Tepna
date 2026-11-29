@@ -203,9 +203,32 @@ def test_every_emitted_header_matches_a_real_polar_sensor_logger_export():
     # `muse` is ours BY DESIGN — PSL never recorded a Muse. Each row is one raw notification: the host
     # stamp, the device tick, the packet counter, the byte count and the frame as hex, never decoded.
     assert writers.StreamWriter.HEADERS["muse"] == "Phone timestamp;sensor timestamp [ns];counter;bytes;hex"
-    assert set(writers.StreamWriter.HEADERS) == set(psl) | {"ppg1", "ppg2w", "accraw", "pletha", "muse"}, (
-        "a new stream needs its header checked against a real export, or this gate stops covering it"
+    # `musemotion` is ours BY DESIGN, and it carries the `accraw` discipline one step further: the
+    # columns name neither a unit NOR an axis. The protocol brief measured the first three values of
+    # the six as an accelerometer on ONE record of ONE capture, and it keeps the units and the scale of
+    # every field OPEN until a second capture. So a column holds its WIRE NUMBER. A name here would
+    # travel into the header of a night, and a captured byte stays as captured: an inference written as
+    # a column name cannot be taken back out. The gravity reading goes beside the file, in the sidecar.
+    assert writers.StreamWriter.HEADERS["musemotion"] == (
+        "Phone timestamp;sensor timestamp [ns];"
+        "motion 1 [raw];motion 2 [raw];motion 3 [raw];motion 4 [raw];motion 5 [raw];motion 6 [raw]"
     )
+    for unit in ("[mg]", "[g]", "[dps]"):
+        assert unit not in writers.StreamWriter.HEADERS["musemotion"], (
+            f"the headband's motion fields have no measured scale — a {unit} column here is fabricated"
+        )
+    for axis in ("x", "y", "z", "accel", "gyro", "pitch", "roll", "yaw"):
+        assert axis not in writers.StreamWriter.HEADERS["musemotion"].lower().split(";")[2], (
+            f"a `{axis}` column would publish an axis assignment the brief holds OPEN"
+        )
+    assert set(writers.StreamWriter.HEADERS) == set(psl) | {
+        "ppg1",
+        "ppg2w",
+        "accraw",
+        "pletha",
+        "muse",
+        "musemotion",
+    }, "a new stream needs its header checked against a real export, or this gate stops covering it"
 
 
 def test_ppg1_stamps_the_timebase_decision_as_a_header_comment(tmp_path):
