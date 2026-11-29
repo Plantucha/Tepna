@@ -13,7 +13,7 @@
 ## 0. Why this exists
 
 Today each node hand-rolls a `crossNightBlock()` that returns a slightly different shape
-(`{doc, metrics, nights}` for PpgDex/ECGDex, a richer one for OxyDex). The math is shared by
+(`{doc, metrics, nights}` for PpgDex/ECGDex, a richer one for OxyDex). The nodes share the math by
 convention (each `*-cross.js` duplicates the same `crossNight()` engine), but the **container
 shape is not contractual** — so the Integrator would have to special-case every node.
 
@@ -33,7 +33,7 @@ CrossNightEnvelope.build(...)    → the SHAPE   → ONE shared file (this contr
 
 ## 1. Where it lives
 
-A node's per-item export is unchanged (`ganglior.node-export` v2.0). When ≥2 items are loaded,
+A node's per-item export is unchanged (`ganglior.node-export` v2.0). When the user loads ≥2 items,
 the multi-item wrapper carries one envelope:
 
 ```jsonc

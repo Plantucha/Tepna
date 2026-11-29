@@ -45,7 +45,7 @@ A `mulberry32(seed)` PRNG draws:
 - **artifact & missingness:** an extra-dropout fraction (finger-off/contact-loss bursts), motion
   density, occasional whole-patient off-body, and **per-night node dropout** (a node can be absent on
   a single night) and **per-patient node presence** (not everyone wears every device).
-- nights are pinned to **May 2026** with pre-midnight bedtimes (so SYNTH's civil-date-pinned glucose
+- the sampler pins nights to **May 2026** with pre-midnight bedtimes (so SYNTH's civil-date-pinned glucose
   hypo/dawn injectors land on the right absolute instants).
 
 ### Step 2 — per-night configs → master timelines
@@ -170,7 +170,7 @@ and the unit suite miss, because it runs the **real** modules over a **wide, lab
 - **Envelope/fusion breakage** → `no_overlap` flags spike, `anyOverlapRate` drops.
 
 **Clock-Contract violations (the highest-value class)**
-- A node that reverts to real-UTC epoch, mis-parses a vendor stamp, or fabricates a missing timestamp
+- A node that reverts to real-UTC epoch, mis-parses a vendor stamp, or fabricates an absent timestamp
   → `t0 matches truth` fails (regression gate), cross-node fusion overlap collapses (two nodes that
   recorded the same wall-clock minute no longer align), or events land on the wrong night. Overnight
   22:00→06:00 nights catch the past-midnight roll bug; the viewer-TZ test catches `getHours()` leaks.
@@ -186,7 +186,7 @@ and the unit suite miss, because it runs the **real** modules over a **wide, lab
   ≠ 1.0. PPG **motion-gate or SQI** regressions → analyzable/motion-rejected percentiles shift.
 
 **Robustness / edge-case failures**
-- **Artifact, dropout, off-body, partial nights, missing nodes, 1-night vs 12-night** patients are all
+- **Artifact, dropout, off-body, partial nights, absent nodes, 1-night vs 12-night** patients are all
   in the draw — a node that crashes or returns garbage on a sparse/short/noisy night surfaces as a
   seeded failure-ledger entry (reproduce with `CohortGen.patient(seed)`).
 - **Physiological-range guards** (`spo2_oob`, `odi_oob`, `rmssd_oob`, `cv_oob`, `cpap_ahi_oob`,

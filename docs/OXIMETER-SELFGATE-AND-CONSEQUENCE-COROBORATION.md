@@ -32,8 +32,8 @@ So resolve by a **four-step gate**, not a headcount:
    surge** (and usually an arousal). Look for it on ANY live HR node. Absent ⇒ artifact. Present but no
    SpO₂ sensor ⇒ "something happened, unconfirmed".
 
-Verdict: the event is rejected because it **fails its own plausibility and leaves no physiological
-footprint** — not because it was outvoted. This still works when only one HR sensor survives.
+Verdict: the gate rejects the event because it **fails its own plausibility and leaves no physiological
+footprint** — not because other sensors outvoted it. This still works when only one HR sensor survives.
 
 ---
 

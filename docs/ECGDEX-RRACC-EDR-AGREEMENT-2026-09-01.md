@@ -22,18 +22,18 @@ or against what, so DEEP-AUDIT-VI F4 measured it before wiring the badge the cov
 ## 2 - Data & method
 
 - **Corpus:** `/srv/data/tepna-corpus/smoketest-captures`, every night with a Polar H10 `_ECG.txt` and
-  its `_ACC.txt` sibling. Real recordings are gitignored (personal biosignal data); this note records
+  its `_ACC.txt` sibling. The repo gitignores real recordings (personal biosignal data); this note records
   the numbers, the apparatus re-derives them.
 - **Fragment selection, stated because it is a choice:** one fragment per night - the **largest**
   `_ECG.txt` of that night, and only if it exceeds 20 MB (~40 min at 130 Hz). Short fragments are
-  excluded deliberately: with a handful of paired epochs the agreement statistics are dominated by
+  excluded deliberately: with a handful of paired epochs their own sampling error dominates the agreement statistics,
   their own sampling error, the mirror of the span-gate reasoning in Clock Contract section 7.
   45 nights qualified.
 - **Pipeline, entirely the shipped code, no bespoke estimator:** `ECGDSP.parseECG` ->
   `ECGDSP.analyze` -> `ECGDSP.parseDeviceACC` -> `ECGDSP.accExtras(acc, accFs, t0Ms, durSec, epochs,
   stages)`, then its own `agreement` block (paired 5-min epochs, Bland-Altman bias and 95 % limits,
   Pearson r, and the >3 br/min disagreement share the card prints).
-- **What is being compared:** RRacc (chest-axis accelerometer magnitude, dominant FFT frequency in
+- **What we compare:** RRacc (chest-axis accelerometer magnitude, dominant FFT frequency in
   0.15-0.45 Hz per 30-s epoch, low-SNR epochs excluded) against EDR (respiration from R-peak amplitude
   modulation). **Both are surrogates.** Neither is a reference standard, which is exactly why their
   agreement was the only evidence available for the tier - and why a negative result caps both.

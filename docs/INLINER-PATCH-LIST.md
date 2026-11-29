@@ -8,11 +8,11 @@
 function**; the shell works as shipped.
 
 **Where to apply:** in the **inliner template**, not in any committed `Foo.html`. Editing a bundle
-directly is wiped on the next re-bundle and shifts its `buildHash` (breaks provenance). After
+directly means the next re-bundle wipes it and shifts its `buildHash` (breaks provenance). After
 patching the inliner: re-bundle each app, then run `Dex-Test-Suite.html` (all green) and
 `verify-provenance.html` (no red mismatches — expect new hashes, that's fine).
 
-**Explicitly NOT included** (and why): #1 template-missing (present, line ~176 — false),
+**Explicitly NOT included** (and why): #1 template-absent (present, line ~176 — false),
 #3 escape "fix" (would break the `<\/script>` guard), #58/#74 SRI (no external resources — local
 only, stripping is correct), #6 decompression fallback (target browsers always have
 `DecompressionStream`), #21/#75 readyState/DOMContentLoaded (harmful read-only hack), and the ~9
@@ -57,7 +57,7 @@ body { background: #faf9f5; min-height: 100vh; font-family: -apple-system, Blink
 ## `<noscript>` (in `<head>`)
 
 ### Patch 4 — #67: dim the thumbnail when JS is off
-Currently only the loading pill is hidden; the splash icon stays at full opacity behind the
+Currently the shell hides only the loading pill; the splash icon stays at full opacity behind the
 "requires JavaScript" message.
 
 ```html
@@ -96,8 +96,8 @@ applies. CSS `width/height:100%` still governs final size; this only fixes the p
 
 ### Patch 7 — #71 + #73: add `role="alert"` and a dismiss button
 The current handler reassigns `d.textContent` on every error, so it can't host a child button
-(it'd be wiped). Restructure once: build a container with a close button + a `<pre>` text node,
-then append to the `<pre>` on subsequent errors. Behavior (accumulating messages) is preserved.
+(the next error would wipe it). Restructure once: build a container with a close button + a `<pre>` text node,
+then append to the `<pre>` on subsequent errors. The patch preserves behavior (accumulating messages).
 
 ```js
 /* FIND */
@@ -144,7 +144,7 @@ window.addEventListener('error', function(e) {
 ## After applying
 1. Re-bundle every app from its `*.src.html` via the inliner.
 2. `Dex-Test-Suite.html` → all green.
-3. `verify-provenance.html` → no red **mismatches** (new `buildHash` per app is expected; pre-R1
+3. `verify-provenance.html` → no red **mismatches** (expect a new `buildHash` per app; pre-R1
    fixtures showing "no provenance" is fine).
 
 These touch only the loading shell — no DSP/app/render code changes, so behavior and exports are

@@ -9,7 +9,7 @@
 # Tepna — PHI / data-handling surface statement
 
 The evidence pack a compliance reviewer signs off **on**. It enumerates, per export channel, exactly what
-each Dex node emits versus what is scrubbed at the ingest boundary. This statement records the *engineered*
+each Dex node emits versus what the ingest boundary scrubs. This statement records the *engineered*
 data posture; it is **not** a legal determination (see §4 — that is the external sign-off this supports).
 
 ## 0 · Operating posture (the one-line truth)

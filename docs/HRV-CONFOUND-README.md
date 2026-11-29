@@ -17,7 +17,7 @@ recovers much of the lost discrimination.
 
 ## How it's measured (why it isn't circular at the detector level)
 For N synthetic patients, each night's rendered RR is run through the **real PulseDex DSP** to get a
-**measured** rMSSD (not the latent target). That measured value is paired with the patient's known
+**measured** rMSSD (not the latent target). We pair that measured value with the patient's known
 **age** and the night's known **AHI**, then analyzed:
 - **Multiple regression** rMSSD ~ age + AHI (2-predictor OLS) — shows both carry independent weight.
 - **The ambiguity, two views** — rMSSD vs age (coloured by AHI) and vs AHI (coloured by age).
@@ -28,7 +28,7 @@ For N synthetic patients, each night's rendered RR is run through the **real Pul
 ## Pilot result (120 patients → 626 real-PulseDex nights, ~90 s)
 - **rMSSD = 64.6 − 0.38·age − 0.29·AHI** (R² 0.56) — the real detector recovers the planted couplings
   (latent −0.42/yr, −0.22/AHI) and confirms **comparable independent weight** for age and apnea.
-- **−3.8 ms rMSSD per decade of age** vs **−2.9 ms per 10 AHI** — an aging effect of the same order as
+- **−3.8 ms rMSSD per decade of age** vs **−2.9 ms per 10 AHI**. This aging effect has the same order as
   a 13-point AHI swing, hidden inside one number.
 - **Single-metric screen is weak and confounded:** AUC **0.62** (raw rMSSD) → **0.68** (age-adjusted) for
   moderate+ OSA. **19%** of naive "high-risk" flags are old-and-healthy false positives.

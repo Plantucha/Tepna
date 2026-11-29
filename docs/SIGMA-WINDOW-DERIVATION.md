@@ -106,7 +106,7 @@ session:
      the whole corpus, confirmed) — the raw photodiode waveform is the only way to recover its HR.
    - For the **H10, enable raw ECG** (in addition to RR), so the gold leg is QRS-derived.
 3. **Aim for 5–10 sessions on different nights.** That is what turns the single-window σ into a
-   distribution with an across-window CI and lets the uncorrelated-error assumption be tested
+   distribution with an across-window CI and lets us test the uncorrelated-error assumption
    (the paper's "recommended" tier).
 4. **Include at least one non-resting session** — e.g. a walk or light exercise plus recovery. All
    current data is resting, where true HR variance is tiny (pairwise r ≈ 0.5 despite small bias); a
@@ -158,13 +158,13 @@ node tools/derive-sigma-window.mjs \
   --date 2026-06-16 --out uploads
 ```
 
-(If a night's PPG/ECG was exported in multiple parts, repeat `--ppg` / `--ecg` once per part — the
+(If the Polar app exported a night's PPG/ECG in multiple parts, repeat `--ppg` / `--ecg` once per part — the
 script parses each part and folds the records, and the merge sorts them by `t0Ms`, so the order on
 the command line does not matter. The silence between two parts stays visible as an ECG `gaps` entry
 and as a hole in PPG `relSec`, and is never filled.) The script prints `meanSQI` and the derived second-count for
 each leg; expect Verity `meanSQI` ≈ 0.9–1.0 on a clean resting night. Doing **all four** takes N from
 1 → 5 windows, which flips the reported CI from within-window to **across-window** and lets the
-uncorrelated-error assumption be tested directly — the paper's "recommended" tier.
+uncorrelated-error assumption. We can then test it directly — the paper's "recommended" tier.
 
 After each re-run, sanity-check (per §B step 6): the new window's **H10↔O2Ring control leg is green**
 (bias≈0, SD≈2.7), no **⚠** negative-variance flag, Verity σ largest but finite. Then re-export

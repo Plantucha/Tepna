@@ -84,7 +84,7 @@ Moving any of these breaks bare relative refs and the CLAUDE.md gates. Leave fla
 - **Bundled apps:** the 8 app `*.html` (Landing links them at root; output convention).
 - **Source modules:** every `*-app.js / -dsp.js / -render.js / -registry.js / -cross.js / -morph.js / -profile.js / -fusion.js / -overview.js / -coimport.js / -edf.js`, plus shared `kernel-constants.js`, `ganglior-provenance.js`, `metric-registry.js`, `dex-profile.js`, `crossnight-envelope.js`, `synth-gen.js`, `dex-patient-gen.js`, `oxydex-util.js`, `nsrr-adapter.js`, `support.js`, `cohort-*.js`, `dex-badges.css`, `ans-design.css`, `dex-wired.css`.
 - **Gates + config:** `Dex-Test-Suite.html`, `verify-provenance.html`, `BUILD-MANIFEST.json`, `FIXTURE-PROVENANCE.json` (read by bare name).
-- **Docs read by bare name:** `CLAUDE.md`, `README.md`, `CONTRIBUTING.md`, `DOCS-INDEX.md`, `LICENSE`, `NOTICE`, `CITATION.cff`, `THIRD-PARTY.md` — root is correct (GitHub renders them; many are cross-linked by flat name).
+- **Docs read by bare name:** `CLAUDE.md`, `README.md`, `CONTRIBUTING.md`, `DOCS-INDEX.md`, `LICENSE`, `NOTICE`, `CITATION.cff`, `THIRD-PARTY.md` — root is correct. GitHub renders them. Many docs link to them by flat name.
 
 > The ~50 `*-BRIEF.md` / `*-AUDIT*.md` could *in principle* go to a `docs/` folder, but `DOCS-INDEX.md`
 > and `CLAUDE.md` link them by flat name — moving them means rewriting every link for marginal tidiness.
@@ -135,7 +135,7 @@ Contents: `index.html` + the 8 app bundles + 4 content pages + 7 reference guide
 `dex-badges.css` + `templates/Visual-Language-Spec.html` + `how-to-collect/{img,image-slot.js}` + an
 empty `.nojekyll` (serve files/folders with spaces & apostrophes as-is; no Jekyll mangling).
 
-- **Tier 3 excluded + de-linked:** the live tools + gates are NOT copied; their links were removed from
+- **Tier 3 excluded + de-linked:** we do NOT copy the live tools + gates; we removed their links from
   the `docs/` copies of `Science.html` (11 per-study “Open live tool” links stripped; the lab-bench grid
   converted to non-clickable cards) and unlinked across the 5 `wiring/` pages that referenced them (29
   links) — so the public build has **zero dead links**. The ROOT copies are untouched (tools still work

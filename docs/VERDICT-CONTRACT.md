@@ -59,9 +59,9 @@ examined, the other says something was and the rule does not bind. The validator
   string; `""` for a dimensionless count, never omitted), `direction` ∈ `lte | gte | eq | within`. It
   must have been written **before** the measurement (memory `pre-state-the-threshold`); a tool that
   derives the threshold from the data it judges emits `UNKNOWN` with that as the reason.
-- **`result`** — the measured quantities the criterion was applied to, at the precision the criterion
+- **`result`** — the measured quantities to which the criterion applies, at the precision the criterion
   uses, beside full precision where rounding matters (`rrMedianAbsMs: 0.45, rrMedianAbsMsFull: 0.4512`
-  — `PUBLISHED-NUMBER-PROVENANCE` §8). `null` when it could not be computed, with `reason` saying why.
+  — `PUBLISHED-NUMBER-PROVENANCE` §8). `null` when the tool could not compute it, with `reason` saying why.
 - **`evidence`** — what a reader would open to re-derive the verdict: tool path, committed records,
   fixture globs. `PASS`, `FAIL` and `SHORTFALL` with an empty list are invalid — a claim with nothing
   to open.

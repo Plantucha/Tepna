@@ -1,6 +1,6 @@
 <!-- Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0 -->
 
-**Status:** REFERENCE (living — re-run `node tools/measurement-walk.mjs` when OxyDex, its fixtures or the ledger change; every hash on this page is re-derived by that tool, never transcribed) · **last-verified:** 2026-09-21 · **Executes:** `MEASUREMENT-PROVENANCE-ROADMAP-2026-08-26-BRIEF.md` §3 (deliverable D — the backward walk-through) · **Relates:** `docs/EXPORT-SHAPES.md` (the `measurement` block), `measurement-block.js` (the schema authority), CLAUDE.md §🔏 (GATE A/B), §∅
+**Status:** REFERENCE (living — re-run `node tools/measurement-walk.mjs` when OxyDex, its fixtures or the ledger change; that tool re-derives every hash on this page, and nobody transcribes them) · **last-verified:** 2026-09-21 · **Executes:** `MEASUREMENT-PROVENANCE-ROADMAP-2026-08-26-BRIEF.md` §3 (deliverable D — the backward walk-through) · **Relates:** `docs/EXPORT-SHAPES.md` (the `measurement` block), `measurement-block.js` (the schema authority), CLAUDE.md §🔏 (GATE A/B), §∅
 
 # Walking one number back to its raw input — ODI-4 on a real O2Ring night
 
@@ -10,11 +10,11 @@ Tepna could prove that a **bundle** produced an **export** from an **input**, by
 map — one block per headline metric (`meanSpo2`, `t90`, `odi4`, `hypoxicBurden`) — and each block
 names the window, the channel, the code and the input its number came from. This page walks ODI-4 on
 the committed night `OxyDex_2026-06-25_0439_summary.json` back to the file on disk, hop by hop, and
-says at each hop **which artifact the claim is checked against**.
+says at each hop **which artifact we check the claim against**.
 
 ⚠️ The hashes below are the ones the tool printed on 2026-09-21. **They will move** the next time
-OxyDex's compute closure changes and the fixtures are regenerated — that is the design, not drift.
-Do not read this page as the current truth; run the tool. A ✗ it prints is the finding.
+OxyDex's compute closure changes and we regenerate the fixtures — that is the design, not drift.
+Do not read this page as the current truth. Run the tool. A ✗ it prints is the finding.
 
 ## The chain, hop by hop
 
@@ -46,7 +46,7 @@ node tools/measurement-walk.mjs --selftest                                 # 13 
 ```
 
 The two real nights need the corpus (`DEX_UPLOADS` → the primary checkout's `uploads/`); the
-synthetic golden is committed and walks in CI. An absent input prints `∘ not re-derived`, never ✓.
+synthetic fixture is in the repo and walks in CI. An absent input prints `∘ not re-derived`, never ✓.
 
 ## What the walk-through does NOT prove
 
@@ -66,7 +66,7 @@ synthetic golden is committed and walks in CI. An absent input prints `∘ not r
 ## How the emitter is gated
 
 - `tests/dex-tests.js` — *"OxyDex emits measurement blocks — roadmap §3 reference path (plant-backed)"*:
-  every block validates with all five legs run (the `checked` denominator is asserted), values ≡ the
+  every block validates with all five legs run (the test asserts the `checked` denominator), values ≡ the
   element's, `inputHash ≡ contentId`, no-identity → `code:null` + reason + validation names it, an
   unmeasured metric emits **no** block (plant), a zero-length window emits **no** measurement (plant),
   an attached envelope walks by `session_id` (plant).

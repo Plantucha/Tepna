@@ -32,7 +32,7 @@ nonce ‖ ciphertext ‖ tag exactly as stored. The signer hashes that message o
 the key and a test re-seal is byte-identical); WebCrypto's `verify({name:"ECDSA", hash:"SHA-256"})` hashes
 its input once and checks, so the browser passes the same message. **The header bytes on disk are the
 signed bytes** — a reader hashes what it read and never re-serialises. ECDSA verification is indifferent
-to how `r ‖ s` was produced: an RFC 6979 signature and a randomised one verify identically, so phase C's
+to how the signer produced `r ‖ s`: an RFC 6979 signature and a randomised one verify identically, so phase C's
 WebCrypto reader needs no special case for the deterministic signer.
 
 **Why AAD:** binding the ciphertext to the header means a forged header fails at the GCM tag as well as
@@ -98,7 +98,7 @@ a browser reads back with `DecompressionStream("deflate-raw")` — no vendored z
 
 A reader checks in this order and refuses **by name** — `SealRefused(kind, detail)` in Python, the same
 `kind` vocabulary in Node, and both emit one `tepna.verdict/1` object validated by `verdict.js` before it
-is printed (`scope: "internal"` — nothing a reader says is quotable outside the repo until a producer
+it prints (`scope: "internal"` — nothing a reader says is quotable outside the repo until a producer
 writes `publishable`): `PASS` with what is inside; `FAIL` with `reason = "<kind>: <detail>"`; `NOT_RUN`
 with `checked: 0` when the file cannot be read; **`UNKNOWN`** when the reader itself failed — a crash is
 not a verdict, and a consumer must never read an exception as green or as red.
@@ -130,7 +130,7 @@ the Node self-check in `npm run check`.
 **Determinism is a test property, not a production one.** With `deterministic_from=<test card key>` the
 sealer derives the nonce and the data key from that key (`info = "tepna-seal/1 TEST nonce"` /
 `"… TEST datakey"`, distinct from the KEK info so a nonce can never collide with a key). Production draws
-both from `os.urandom`. The test material is committed on purpose and is worthless for anything else.
+both from `os.urandom`. We commit the test material on purpose, and it is worthless for anything else.
 
 ## 7 · What phase A does not do
 
