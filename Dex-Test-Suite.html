@@ -1007,6 +1007,7 @@ async function main(){
     EEGDSP: window.EEGDSP, EEGUI: window.EEGUI, // EEGDex's engine + render layer, both EXECUTED above
     EEGFEAT: window.EEGFEAT, // EEGDex's stage-formula feature block, EXECUTED above
     EEGSTAGE: window.EEGSTAGE, // EEGDex's stage-formula evaluator, EXECUTED above
+    EEGNET: window.EEGNET, // EEGDex's stage NET evaluator, EXECUTED above after the line it resolves
     MuseFrame: window.MuseFrame, // the shared raw device frame reader, executed by the tag above
     SignalFrame: window.SignalFrame,
     MeasurementBlock: window.MeasurementBlock, Verdict: window.Verdict, NightSeal: window.NightSeal, // measurement-instance + verdict contracts (schema authorities)
