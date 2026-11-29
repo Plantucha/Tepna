@@ -1,0 +1,93 @@
+{
+ "what": "Four pins for the ECG line's stage-formula evaluator. `model` pins the shipped model file by its digest and id, so a re-fit cannot slip in under the same name. `shape` pins what the file asks the engine to hold, so a kind the code lost reds here and not in a posterior. `parity` names the night and the tolerance; the posteriors themselves live beside the features, in the file `parity.features_from` names, because the fit stored the two together. `refusal` holds the node policy Kestrel ruled, so the node's own values are pinned and not retyped.",
+ "model": {
+  "file": "ecg-two-pass-f4-lab-2026-11-24.json",
+  "sha256_16": "aea16fa1d3ebb317",
+  "id": "ecg-two-pass-f4-lab-2026-11-24"
+ },
+ "shape": {
+  "schema": "tepna.stage-formula/1",
+  "classes": [
+   "wake",
+   "light",
+   "deep",
+   "REM"
+  ],
+  "inputs": 357,
+  "blocks": [
+   {
+    "prefix": "ecg.",
+    "first": 0,
+    "count": 155
+   },
+   {
+    "prefix": "ecgd.",
+    "first": 155,
+    "count": 105
+   },
+   {
+    "prefix": "resp.",
+    "first": 261,
+    "count": 95
+   }
+  ],
+  "never_measured": [
+   341,
+   342,
+   343,
+   344,
+   345
+  ],
+  "design": [
+   "inputs"
+  ],
+  "passes": [
+   {
+    "kind": "softmax",
+    "columns": 361,
+    "posterior_columns": null
+   },
+   {
+    "kind": "softmax",
+    "columns": 416,
+    "posterior_columns": "pfeat55"
+   }
+  ],
+  "coefficients": 3116,
+  "prepared_columns": 361
+ },
+ "parity": {
+  "features_from": "tests/vectors/ecgdex-stage-features.json",
+  "posterior_at": "expected/<model id>/<case>/posterior, and the stage string beside it",
+  "cases": {
+   "full": null,
+   "no_effort_series": [
+    261,
+    356
+   ],
+   "no_beats": [
+    0,
+    260
+   ]
+  },
+  "cases_note": "each case blanks the half-open column span of the night and leaves every other cell alone; `full` blanks nothing",
+  "tolerance": 0.0001,
+  "stored_rounding": 1e-07,
+  "stored_rounding_note": "the stored posteriors are rounded to seven decimals, so a difference near 5e-8 is that rounding and not a port error"
+ },
+ "refusal": {
+  "ruling": "board #10180 item 1, Kestrel, 2026-11-29",
+  "epoch": {
+   "prefix": "ecg.",
+   "threshold": 0.5,
+   "reason": "ecg-unmeasured"
+  },
+  "night": [
+   {
+    "prefix": "ecg.",
+    "reason": "no-beat-block"
+   }
+  ],
+  "effort_block": "an absent effort block keeps the stages: reduced coverage annotates, a discontinuity refuses"
+ }
+}
