@@ -3752,14 +3752,11 @@ async function main() {
         if (['UP', 'allNights', '_upHRrest'].indexOf(k) >= 0) ctx[k] = v;
       }
     },
-    OxyBMILabel: ctx.upBMILabel,
-    OxyVO2abs: ctx.upVO2abs,
-    /* A non-positive body measure is not a measurement (§∅ task 31) — the five derived body terms, so
-       the group can prove each one refuses a 0 height or weight instead of publishing 0.0 / 50 kg. */
-    OxyBMI: ctx.upBMI,
-    OxyBSA: ctx.upBSA,
-    OxyBMR: ctx.upBMR,
-    OxyIBW: ctx.upIBW,
+    /* A non-positive body measure is not a measurement (§∅ task 31). EIGHT seams stood here —
+       upBMILabel · upVO2abs · upBMI · upBSA · upBMR · upIBW and their two siblings. The formulas are
+       GONE (2026-11-29, DEEP-AUDIT-II §13.3): each fed one `pd_*` tile or `profile*Sub` sublabel, all
+       writing to ids no page defines. `upIdealWt` is the one that survived, because the pop-avg hint
+       paints it, so it is the one that still needs the refusal proven here. */
     OxyIdealWt: ctx.upIdealWt,
     OxyUP: ctx.UP,
     CrossNightEnvelope: ctx.CrossNightEnvelope,
