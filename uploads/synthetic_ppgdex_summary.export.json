@@ -25,7 +25,8 @@
   "recording": {
     "source": "ppg",
     "fname": null,
-    "device": "Polar Verity Sense (3-LED)",
+    "device": null,
+    "deviceReason": "nothing in this input names the instrument — a wrist-class single-site optical layout is written by several devices, and the file name names none",
     "site": "wrist",
     "siteSource": "device-default",
     "sampleRateHz": 135,

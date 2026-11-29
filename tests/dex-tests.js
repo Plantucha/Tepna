@@ -28078,10 +28078,20 @@
       T.ok('the node-export builder sliced out', ne.length > 3000, ne.length + ' chars');
       T.ok('…and the two slices are different bodies', sum.indexOf('function ppgBuildNodeExport') === -1 && ne.indexOf('function ppgBuildSummaryExport') === -1);
       T.ok('the summary export carries NO hardcoded device string', !/device:\s*'Polar Sense'/.test(sum), "device:'Polar Sense' is back — an O2Ring finger night would export as a wrist Verity");
+      /* #9465 — the four branches moved OUT of this builder into `deviceIdentity`, the one place any
+         PpgDex surface may ask who recorded a session, because four surfaces each held their own
+         copy and three of them manufactured a name. The branches themselves are asserted in the
+         group 'PpgDex names its source device once'; this leg holds that the builder READS that
+         helper rather than deriving a device of its own again. */
       T.ok(
-        '…the device follows the instrument the ingest named, then the optical layout the DSP read',
-        /device:\s*r\.opticalDevice === 'Muse' \? '[^']*Muse[^']*' : r\.ringRaw \? '[^']*two-wavelength[^']*' : r\.site === 'finger'/.test(sum.replace(/\s+/g, ' ')),
-        'device no longer derived from r.opticalDevice then r.site'
+        '…the device comes from the one helper, and the reason rides beside it',
+        /device:\s*_devIdent\.device,/.test(sum) && /deviceReason:\s*_devIdent\.deviceReason,/.test(sum),
+        'the summary builder derives a device inline again instead of reading deviceIdentity(r)'
+      );
+      T.ok(
+        '…and it asks once per export, not once per field',
+        (sum.match(/deviceIdentity\(/g) || []).length === 1,
+        'deviceIdentity is called more than once in one builder — two calls can be given two records'
       );
       /* The site pair is the honesty carrier: 'device-default' = inferred from the layout,
          'declared' = the wearer said so. Emitting the device without them restates an inference
@@ -28116,6 +28126,133 @@
         !/device:\s*r\.opticalDevice/.test(app) && !/fname:\s*r\.fname \|\| null/.test(app),
         'the app is building a recording block again'
       );
+    });
+
+    /* ── #9465 / #9466 · PpgDex NAMES ITS SOURCE DEVICE, ONCE ─────────────────────────────────────
+       @kestrel read the page against the owner's complaint that PpgDex does not say clearly or
+       visibly what recorded a session, and named four defects. Every one of them is a surface
+       answering the device question for itself:
+
+         1. the device name lived ONLY in the session switcher, which hides itself for a single
+            session — so a one-file drop named no device anywhere;
+         2. the sidebar printed `Wrist PPG` for every non-Muse recording, so an O2Ring FINGER file
+            read as a wrist and a DECLARED ankle read as a wrist too;
+         3. the page title was the fixed text `PpgDex — Wrist PPG Analyzer`;
+         4. the summary export's measurement channel fell through to `Verity:ppg` for any non-Muse
+            non-finger input — a provenance string naming an instrument nothing had evidenced.
+
+       The remedy is ONE helper, `PPGDSP.deviceIdentity`, and five surfaces that read it: the new
+       device line above the hero, the sidebar, the tab title, the switcher tag and the export. The
+       cases @kestrel's #9466 asks for are one session, a finger site, a declared arm site and an
+       unnamed device, and each has its own leg below.
+
+       The states follow the owner ruling of #9467: a fact attempted on a PRESENT input is drawn,
+       with its reason when it failed; a fact not defined for the input is `not-applicable` and
+       nothing is drawn for it. */
+    group('PpgDex names its source device once', 'ppgdex · device-line · site · absence · 9465', function (T) {
+      var D = env.PPGDSP;
+      var src = env.sources || {};
+      var dsp = src['ppgdex-dsp.js'] || '';
+      var app = src['ppgdex-app.js'] || '';
+      var prof = src['ppgdex-profile.js'] || '';
+      var shell = (env.srcHtml && env.srcHtml['PpgDex.src.html']) || '';
+      if (!(D && typeof D.deviceIdentity === 'function')) {
+        T.skip('PPGDSP.deviceIdentity is reachable', 'not in this realm — wire ppgdex-dsp.js into env.PPGDSP');
+        return;
+      }
+
+      /* ── the four devices the node CAN evidence ────────────────────────────────────────────── */
+      var muse = D.deviceIdentity({ opticalDevice: 'Muse', site: 'forehead', fname: 'museS_RAW.txt' });
+      T.ok('the Muse headband is named from the instrument the ingest declared', /Muse S Athena headband/.test(muse.device), muse.device);
+      T.ok('…and its key is Muse', muse.deviceKey === 'Muse', muse.deviceKey);
+      var ringRaw = D.deviceIdentity({ ringRaw: true, site: 'finger', fname: 'Wellue_O2Ring-S_x.txt' });
+      T.ok("the ring's own raw two-wavelength file is named as such", /two-wavelength finger PPG/.test(ringRaw.device), ringRaw.device);
+      var finger = D.deviceIdentity({ site: 'finger', fname: 'anything_PPG.txt' });
+      T.ok('a one-column finger layout names the O2Ring CLASS, not a model', /O2Ring-class single-channel finger pleth/.test(finger.device), finger.device);
+      T.ok('…and its key is O2Ring', finger.deviceKey === 'O2Ring', finger.deviceKey);
+      var verity = D.deviceIdentity({ site: 'wrist', fname: 'POLAR_VERITYSENSE_ABC_PPG.txt' });
+      T.ok('a file name that names the strap names the strap', /Polar Verity Sense/.test(verity.device), verity.device);
+      T.ok('…and its key is Verity', verity.deviceKey === 'Verity', verity.deviceKey);
+
+      /* ── #9466 case 4 · AN UNNAMED DEVICE IS UNKNOWN, NEVER A DEFAULT NAME (§∅) ───────────── */
+      var unknown = D.deviceIdentity({ site: 'wrist', fname: 'ppg_rows.txt' });
+      T.ok('defect 4 · an input that evidences no instrument names NO instrument', unknown.device === null, String(unknown.device));
+      T.ok('…and it never falls through to the Verity', !/Verity/i.test(JSON.stringify(unknown)), JSON.stringify(unknown.device));
+      T.ok('…and the refusal carries its OWN reason, not a borrowed one', typeof unknown.deviceReason === 'string' && /names the instrument/.test(unknown.deviceReason), unknown.deviceReason);
+      T.ok('…its state is failed, because the input was PRESENT and the node looked (#9467)', unknown.deviceState === 'failed', unknown.deviceState);
+      T.ok('control · a named device reads measured', verity.deviceState === 'measured', verity.deviceState);
+      T.ok('…and the export channel keeps the device:stream shape measurement-block.js asks for', unknown.deviceKey === 'unknown', unknown.deviceKey);
+
+      /* ── #9466 cases 2 and 3 · the site, and whether anyone declared it ───────────────────── */
+      T.ok('defect 2 · a finger recording reads FINGER, never wrist', /^finger /.test(finger.siteLabel), finger.siteLabel);
+      T.ok('…and it says the layout is where that came from', /assumed from the optical layout/.test(finger.siteLabel), finger.siteLabel);
+      var declared = D.deviceIdentity({ site: 'upper-arm', siteSource: 'declared', fname: 'POLAR_VERITYSENSE_ABC_PPG.txt' });
+      T.ok('defect 2 · a DECLARED upper arm reads upper arm, never wrist', /^upper arm /.test(declared.siteLabel), declared.siteLabel);
+      T.ok('…and the word says the wearer declared it', /\(declared\)/.test(declared.siteLabel), declared.siteLabel);
+      T.ok('control · an undeclared wrist says it is assumed, so no site-validated tier is implied', /wrist \(assumed from the optical layout\)/.test(verity.siteLabel), verity.siteLabel);
+      var noSite = D.deviceIdentity({ fname: 'x.txt' });
+      T.ok('§∅ · a record with no site claims no site', noSite.siteLabel === null && noSite.site === null, String(noSite.siteLabel));
+      T.ok('…and names why', /derived no site/.test(noSite.siteReason || ''), noSite.siteReason);
+
+      /* ── #9467 · the file source is the one field that can be NOT-APPLICABLE ─────────────── */
+      var demo = D.deviceIdentity({ site: 'wrist' });
+      T.ok('#9467 · a session with no file at all makes the file source not-applicable', demo.fileSourceState === 'not-applicable', demo.fileSourceState);
+      T.ok('…and nothing is drawn for it', demo.fileSource === null, String(demo.fileSource));
+      T.ok('…and the line itself omits it rather than printing an empty field', demo.line.indexOf('·') > 0 && !/· *$/.test(demo.line), demo.line);
+      T.ok('control · a dropped file names the file a reader can check', verity.fileSource === 'POLAR_VERITYSENSE_ABC_PPG.txt', verity.fileSource);
+      var hosted = D.deviceIdentity({ site: 'finger', fname: 'o2_PPG.txt', timebaseSource: 'embedded' });
+      T.ok("…and a stream carrying the capture host's own header names the WRITER", /capture host/.test(hosted.fileSource), hosted.fileSource);
+
+      /* ── the plain line, which is what a reader reads ─────────────────────────────────────── */
+      T.ok(
+        'the line names the device, the site and the file, in that order',
+        verity.line === 'Polar Verity Sense (3-LED) · wrist (assumed from the optical layout) · POLAR_VERITYSENSE_ABC_PPG.txt',
+        verity.line
+      );
+      T.ok('an unknown device still produces a line, and it says unknown', /^device unknown · wrist/.test(unknown.line), unknown.line);
+
+      /* ── defect 1 · the SURFACE, and that it draws for a single session ───────────────────── */
+      if (!shell.length) {
+        T.skip('PpgDex.src.html is readable', 'env.srcHtml carries no PpgDex.src.html');
+      } else {
+        T.ok('defect 1 · the shell ships one device line', (shell.match(/id="deviceLine"/g) || []).length === 1, 'expected exactly one #deviceLine');
+        T.ok('…above the hero, so it reads before any metric', shell.indexOf('id="deviceLine"') < shell.indexOf('id="heroTop"'));
+        T.ok(
+          'defect 3 · the static title claims no site',
+          !/Wrist[- ]PPG Analyzer/.test(shell) && !/Wrist PPG Analyzer/.test(shell),
+          'the shell title still names a site for a file nobody has dropped'
+        );
+        T.ok('…and the noscript heading claims none either', !/<h1>[^<]*Wrist PPG[^<]*<\/h1>/.test(shell));
+        T.ok('…and the sidebar blurb claims none either', !/Wrist PPG → pulse intervals/.test(shell));
+      }
+      if (!app.length) {
+        T.skip('ppgdex-app.js is readable', 'env.sources carries no ppgdex-app.js');
+      } else {
+        T.ok('defect 1 · the app fills it on every session render', /renderDeviceLine\(r\);/.test(app) && /function renderDeviceLine\(r\) \{/.test(app));
+        T.ok('…before the hero and the KPI row it sits above', app.indexOf('renderDeviceLine(r);\n    renderContext(r);') > -1 || /renderDeviceLine\(r\);\s*\n\s*renderContext\(r\);/.test(app));
+        T.ok('defect 3 · the tab title follows the same fields', /document\.title = \(id\.device \|\| 'device unknown'\)/.test(app));
+        T.ok(
+          'defect 2 · the sidebar line reads the helper and prints no default limb',
+          /deviceIdentity\(r\)/.test(app) && !/'Wrist PPG · '/.test(app),
+          'the sidebar still carries its own Wrist PPG default'
+        );
+        T.ok('…and the switcher tag reads the helper too, so the two cannot disagree', /const id = DSP\.deviceIdentity\(s\);/.test(app) && !/VeritySense\/i\.test\(s\.fname/.test(app));
+        T.ok('…and no surface re-derives the device from opticalDevice by hand', !/opticalDevice === 'Muse' \? 'Forehead PPG/.test(app), 'a second copy of the device rule is back in the app');
+      }
+      if (!prof.length) {
+        T.skip('ppgdex-profile.js is readable', 'env.sources carries no ppgdex-profile.js');
+      } else {
+        T.ok('defect 2 · the readiness badge reads the helper, guarded for a realm with no DSP', /_siteBadge\(r\)/.test(prof) && /typeof dsp\.deviceIdentity === 'function'/.test(prof));
+        T.ok('…and it prints no default limb', !/\? 'forehead' : 'wrist'/.test(prof), 'the hero badge still defaults to wrist');
+      }
+
+      /* ── the helper is the ONE place, read from the DSP source ────────────────────────────── */
+      if (!dsp.length) {
+        T.skip('ppgdex-dsp.js is readable', 'env.sources carries no ppgdex-dsp.js');
+      } else {
+        T.ok('the export channel is built from the helper key', /var channel = deviceIdentity\(r\)\.deviceKey \+ ':ppg';/.test(dsp), 'the channel derives a device name of its own again');
+        T.ok('…and the old fall-through to Verity is gone from the DSP', !/\? 'O2Ring' : 'Verity'\) \+ ':ppg'/.test(dsp), 'the Verity fall-through is back');
+      }
     });
 
     /* Row `2026-11-08-the-scrub-source-guard-keeps-an-extensionless-filename`. `export-schema.js`
@@ -107891,8 +108028,18 @@
           T.eq(id + ' · all five legs RAN (checked denominator)', v.checked.slice().sort().join(','), LEGS.slice().sort().join(','));
           T.eq(id + ' · metricId is the registry key', b.metricId, id);
           T.eq(id + ' · basis is derived (a statistic over a detected, corrected beat train — LEXICON §4b)', b.basis, 'derived');
-          T.eq(id + ' · sourceChannel names the optical site the export declares', b.sourceChannel, (res.recording.site === 'finger' ? 'O2Ring' : 'Verity') + ':ppg');
+          /* #9465 defect 4 — THIS LEG'S OWN EXPECTATION CARRIED THE DEFECT. The input arrives here as
+             TEXT with no filename, so nothing in it evidences a strap, and `Verity:ppg` was a name
+             the builder manufactured for every non-Muse non-finger input (§∅: an unnamed device is
+             unknown, never a default name). The channel now names what the node can EVIDENCE — the
+             finger layout, or `unknown` — and the leg after this loop proves the Verity name is
+             still reachable when the evidence is there. */
+          T.eq(id + ' · sourceChannel names the device the node could EVIDENCE, never a default', b.sourceChannel, (res.recording.site === 'finger' ? 'O2Ring' : 'unknown') + ':ppg');
         });
+        /* ANTI-VACUITY for the two legs above: the Verity name is not gone from the node, it is
+           EARNED. Same bytes, handed with the file name a reader actually drops. */
+        var named = PD.compute({ text: input }, { code: CODE, rich: true, fname: 'POLAR_VERITYSENSE_ABC_PPG.txt' });
+        T.eq('the SAME input handed with its file name names the strap', named && named.measurement && named.measurement.hr && named.measurement.hr.sourceChannel, 'Verity:ppg');
         var ht = res.hrv && res.hrv.time;
         T.eq('rmssd block value ≡ hrv.time.rmssd (single-site PPG: the rich value IS whole-record)', m.rmssd.value, ht && ht.rmssd);
         T.eq('hr block value ≡ hrv.time.hr', m.hr.value, ht && ht.hr);
