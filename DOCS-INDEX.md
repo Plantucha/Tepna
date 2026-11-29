@@ -595,6 +595,7 @@ first — this index maps the ~60 *markdown* docs; the block below surfaces the 
 | [`CPAPDEX-CODEGEN-HANDOFF.md`](briefs/CPAPDEX-CODEGEN-HANDOFF.md) | CPAPDex — codegen scaffold handoff | Brief *(DONE 2026-08-03)* |
 | [`EEGDEX-BUILD-BRIEF.md`](briefs/EEGDEX-BUILD-BRIEF.md) | EEGDex (Muse, planned) — build brief | Brief *(PROPOSED 2026-09-20)* |
 | [`EEGDEX-STAGE-FORMULA-2026-11-24-BRIEF.md`](briefs/EEGDEX-STAGE-FORMULA-2026-11-24-BRIEF.md) | EEGDex — the EEG stage formula, three PRs | Brief *(DONE 2026-11-24)* |
+| [`ECGDEX-STAGE-FORMULA-2026-11-29-BRIEF.md`](briefs/ECGDEX-STAGE-FORMULA-2026-11-29-BRIEF.md) | ECGDex — the ECG stage formula, three PRs | Brief *(IN-PROGRESS 2026-11-29)* |
 | [`EEGDEX-STAGE-DEFAULT-2026-11-26-BRIEF.md`](briefs/EEGDEX-STAGE-DEFAULT-2026-11-26-BRIEF.md) | EEGDex — the stage formula becomes the only stager | Brief *(DONE 2026-11-26)* |
 | [`EEGDEX-STAGE-NET-2026-11-28-BRIEF.md`](briefs/EEGDEX-STAGE-NET-2026-11-28-BRIEF.md) | EEGDex — the p88 stage net as the second, swappable model | Brief *(DONE 2026-11-28)* |
 | [`INTEGRATOR-BUILD-BRIEF.md`](briefs/INTEGRATOR-BUILD-BRIEF.md) | The Integrator (cross-node fusion layer) — build brief | Brief *(DONE 2026-08-03)* |

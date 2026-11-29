@@ -346,3 +346,41 @@ and `capslpdb` were the `fit.names` string of the model file, which is an
 identifier and not a notice. `briefs/EEGDEX-STAGE-NET-2026-11-28-BRIEF.md`
 carried the fix as acceptance item 7, and the one notice answers for all three
 model files.
+
+## The data sets behind the ECG stage model
+
+`ecgdex-stage-features.js` computes the 357 columns that the coefficients of the ECG stage model of
+ECGDex describe. Those coefficients arrive with the model file of the next pull request, and this
+section comes FIRST because this project reads the licences before it pushes anything. No file of
+this line holds a sample of any recording, and no bundle fetches one.
+
+**A bundle owes the attribution notice when the model file enters it**, which is the pull request
+that adds the file. Two of the licences below ask for attribution as a condition, so that
+notice must name these corpora as the EEG notice names its own. Nothing in this pull request reaches
+a bundle, so nothing here is yet shown to a reader.
+
+The fit names 13 cohorts, and they reach 12 corpora: two of the names are two cohorts of one record.
+Seven of the names also fed the EEG models, so the section above already carries their rows; the
+table below gives the five records that are new to this file, and names the seven.
+
+Each row gives the identifier, the version and the licence that this project read AT THE SOURCE on
+the date the row states. No cell comes from a second-hand inventory. As in the section above, the
+rows give an accession identifier and a version and no DOI string, because a data-repository DOI
+resolves at DataCite and the repo's DOI ledger cannot verify one.
+
+| fit names | corpus | identifier and version | licence (read at the source) | what I read, and when |
+|---|---|---|---|---|
+| `dodh` · `dodo` | Dreem Open Datasets, the healthy cohort and the apnoea cohort | Zenodo record `15900394`, version v1 | MIT License | the record's own metadata, 2026-11-29 |
+| `slpdb` | MIT-BIH Polysomnographic Database | PhysioNet `slpdb`, version 1.0.0 | Open Data Commons Attribution License v1.0 | the project page, 2026-11-29 |
+| `covisleep` | COVISLEEP, a sleep data set for the effect of long COVID on chronic insomnia | Zenodo record `10527276`; the record states "First Upload" and no version number | CC BY 4.0 | the record's own metadata, 2026-11-29 |
+| `msl` | Mobile Sleep Lab | Zenodo record `14020530`, version v2 | CC BY 4.0 | the record's own metadata, 2026-11-29 |
+| `aauwss` | Aalborg University Wearable Sleep Study | Zenodo record `16919071`, version 1.1 | CC BY 4.0 | the record's own metadata, 2026-11-29 |
+| `hmc` · `ucddb` · `capslpdb` · `isleeps` · `isleeps2` · `anphy` · `surrey` | the seven corpora the EEG section above names | as that section states | CC BY 4.0 · Open Data Commons Attribution License v1.0 · CC0 1.0 | as that section states, 2026-11-24 |
+
+`dodh` and `dodo` are the two cohorts of ONE Zenodo record, which holds both. One row therefore
+carries two fit names, as `boashb` and `boaspsg` share a row above.
+
+**No licence of the 12 corpora blocks a fitted model from entering a bundle.** No row is
+non-commercial, no row is share-alike, and no row asks for a signed agreement. MIT is the one
+licence this file adds to the set the section above lists, and it is permissive: it asks for the
+notice, which the bundle already carries.
