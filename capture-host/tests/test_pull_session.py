@@ -994,6 +994,39 @@ def test_a_finalized_download_classifies_VERIFIED_before_committing(tmp_path, mo
     assert states == [inv.DISCOVERED, inv.DOWNLOADING, inv.VERIFYING, inv.VERIFIED, inv.COMMITTED], states
 
 
+def test_the_COMMITTED_row_a_CONSUMER_READS_says_whether_the_trailer_PARSED(tmp_path, monkeypatch):
+    """🔴 `current()` is LAST-ROW-WINS, so the row a consumer reads is the COMMITTED one, and the
+    classifier's verdict sits one position back on a PARTIAL row that nothing re-reads. A size-complete
+    file whose Format-A trailer never parsed is committed on purpose: PARTIAL is the re-pull state, no
+    retry counter bounds a re-pull, and a session the ring never finalised would otherwise cross the
+    link on every pass forever. The commit stays, and the row says which case it was.
+
+    Without `classified` this assertion is unwritable. The winning row of an unfinalised commit and of
+    a finalised one agree on every field except the hash, so no consumer could tell them apart."""
+    ts = "20260719010000"
+    blob = b"\x01\x03" + b"z" * 90  # the full size the ring reports, and no finalisation trailer
+    _install(monkeypatch, FakeRing([ts], blob))
+    _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "latest", 0, None, "0000"))
+    rows = inv.load_rows(str(tmp_path / "inventory.jsonl"))
+    won = inv.current(rows)[inv.identity(DEV, ts)]
+    assert won["state"] == inv.COMMITTED, won
+    assert won["classified"] == inv.PARTIAL, f"the row a consumer reads must not imply a finalisation nobody saw: {won}"
+
+
+def test_the_COMMITTED_row_of_a_FINALISED_pull_carries_the_VERIFIED_verdict(tmp_path, monkeypatch):
+    """The other arm, and the one that makes the field worth reading. A `classified` that answered
+    PARTIAL on every commit would mislead exactly as far as the state alone did."""
+    hdr = bytes([0x01, 0x03, 0, 0, 0, 0, 0, 0, 0x04, 0x00])
+    t = bytearray(48)
+    t[4:8] = bytes([0x48, 0x12, 0x5A, 0xDA])
+    blob = hdr + bytes([96, 50, 0]) * 60 + bytes(t)
+    ts = "20260720020000"
+    _install(monkeypatch, FakeRing([ts], blob))
+    _run(pull_session._pull_once("D1:98:62:7C:92:B3", str(tmp_path), "latest", 0, None, "0000"))
+    won = inv.current(inv.load_rows(str(tmp_path / "inventory.jsonl")))[inv.identity(DEV, ts)]
+    assert won["state"] == inv.COMMITTED and won["classified"] == inv.VERIFIED, won
+
+
 def test_a_committed_recording_is_skipped_by_the_ledger_not_by_size(tmp_path, monkeypatch):
     """INTACT: a prior COMMITTED row whose bytes still match the disk is the only do-nothing. The session
     is not re-listed to the device at all — no FILE_START goes out."""

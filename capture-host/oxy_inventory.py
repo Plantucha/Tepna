@@ -43,7 +43,13 @@ DOWNLOADING = "DOWNLOADING"  # a transfer was in flight when this row was writte
 PARTIAL = "PARTIAL"  # bytes on disk, but NOT finalised (or short of the reported size)
 VERIFYING = "VERIFYING"  # bytes complete on disk, validation in flight
 VERIFIED = "VERIFIED"  # bytes on disk, trailer finalised, hash recorded
-COMMITTED = "COMMITTED"  # verified AND accepted into the night tree (G1 does the atomic rename)
+# ⚠️ COMMITTED says ACCEPTED INTO THE NIGHT TREE. The row's `classified` field says what the
+# classifier found when it arrived there. The pull commits a size-complete file whose Format-A
+# trailer never parsed, and it does so deliberately: PARTIAL is the re-pull state, no retry counter
+# bounds a re-pull, and a session the ring never finalised would then cross the link on every pass
+# forever. So "verified AND accepted" described the happy path alone. `current()` is last-row-wins,
+# so this row is the one a consumer reads — read `classified` beside it, never the state by itself.
+COMMITTED = "COMMITTED"  # accepted into the night tree (G1 does the atomic rename); see `classified`
 FAILED = "FAILED"  # a transfer attempt ended badly; `failure` says whether to retry
 
 # ⚠️ DOWNLOADING and VERIFYING are states a CRASH LEAVES BEHIND, never evidence of a live transfer
@@ -107,10 +113,15 @@ def make_row(
     path: str | None = None,
     attempt: int | None = None,
     failure: str | None = None,
+    classified: str | None = None,
     at: float | None = None,
 ) -> dict:
     """One ledger row. `at` is injectable so tests are deterministic and so no row ever carries a
-    fabricated time — a caller that has a real clock passes it, and the default reads the real one."""
+    fabricated time — a caller that has a real clock passes it, and the default reads the real one.
+
+    `classified` carries the classifier's own answer for the bytes this row describes, which is not an
+    inference from `state`. The pair that needs it is a COMMITTED row over a PARTIAL
+    classification: every declared byte arrived and the Format-A trailer did not parse."""
     if state not in _RANK:
         raise ValueError(f"unknown state {state!r} — expected one of {', '.join(STATES)}")
     return {
@@ -128,6 +139,12 @@ def make_row(
         # policy branches on, and `recoverable` is a field of the class rather than an inference
         # from the message — so a permanent failure can never be retried by a string mismatch.
         "failure": failure,
+        # The classifier's verdict for THESE bytes, never an inference from `state`. `current()` is
+        # last-row-wins, so a COMMITTED row is what a consumer reads; without this field it cannot
+        # tell a finalised commit from a size-complete unfinalised one, and the PARTIAL row that
+        # says so sits one position back in a file no consumer re-reads. `None` on a row whose
+        # writer ran no classifier — absent, not "finalised".
+        "classified": classified,
         "at": time.time() if at is None else at,
     }
 

@@ -532,6 +532,13 @@ async def _pull_once(
                         reported_size=size,
                         sha256=sha,
                         path=path,
+                        # WHAT THE CLASSIFIER SAID, carried onto the row that wins. `complete` is a
+                        # byte count and `state` is the verdict, and the two disagree on exactly one
+                        # input: a file of the declared size whose trailer never parsed. That file is
+                        # committed on purpose (see the COMMITTED comment in oxy_inventory), so the
+                        # honest part is saying so HERE — `current()` is last-row-wins, and the
+                        # PARTIAL row two statements up is not what a consumer reads.
+                        classified=state,
                     ),
                 )
             else:

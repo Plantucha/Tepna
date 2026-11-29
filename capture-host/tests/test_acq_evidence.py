@@ -663,6 +663,25 @@ def test_a_COARSE_validation_depth_never_claims_ZERO_decode_gaps():
     assert deep.decode_gaps == 0, "the CONTROL: the record walk DID examine every boundary"
 
 
+def test_a_COMMITTED_row_the_CLASSIFIER_CALLED_PARTIAL_never_reads_as_finalised():
+    """The pair that the state word alone cannot tell apart. `pull_session` commits a size-complete
+    recording whose Format-A trailer never parsed, on purpose, and `current()` is last-row-wins, so
+    the COMMITTED row is the one this adapter receives. Reading the word alone published VALID at a
+    depth named "size+finalised" for a file nothing ever found finalised. The bytes are not INVALID
+    either — no checker judged them — so the honest answer is UNKNOWN with no depth (§∅)."""
+    ev = o2.assemble_dat(_row(state="COMMITTED", classified="PARTIAL"), trailer=None, verify_result=None)
+    assert ev.validation == ae.UNKNOWN, ev.validation
+    assert ev.validation_depth is None, f"a depth naming finalisation claims a check nobody ran: {ev.validation_depth}"
+    assert ev.decode_gaps == ae.UNKNOWN
+
+
+def test_a_COMMITTED_row_the_CLASSIFIER_CALLED_VERIFIED_keeps_the_coarse_depth():
+    """The control, and the arm that keeps the field worth reading. The same state word, the
+    classifier's other answer, and the depth holds."""
+    ev = o2.assemble_dat(_row(state="COMMITTED", classified="VERIFIED"), trailer=_TRAILER_18311, verify_result=None)
+    assert ev.validation == ae.VALID and ev.validation_depth == "size+finalised", ev
+
+
 def test_a_COMMITTED_inventory_row_is_as_VALID_as_a_VERIFIED_one():
     """`oxy_inventory` classifies both words clean at the size-and-finalised depth, and the adapter
     reads the two as one. No test passed the second word, so renaming it inside its tuple changed
