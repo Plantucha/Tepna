@@ -106,6 +106,7 @@ function realm() {
     'muse-frame.js',
     'eegdex-stage-features.js',
     'eegdex-stage-model.js',
+    'eegdex-stage-net.js',
     'eegdex-dsp.js'
   ])
     vm.runInContext(DexBuild.classicify(fs.readFileSync(path.join(REPO, f), 'utf8')), ctx, { filename: f });

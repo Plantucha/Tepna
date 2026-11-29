@@ -114,7 +114,8 @@ function realm() {
   ctx.__DEX_NAMESPACED__ = true;
   /* NO STAGE MODULE IS LOADED HERE, AND THAT IS DELIBERATE. This realm asks the engine for
      `genSynthetic` only, which is arithmetic over sines and reads no model. A caller that adds a
-     `compute` call to this tool must add `eegdex-stage-features.js` and `eegdex-stage-model.js`
+     `compute` call to this tool must add `eegdex-stage-features.js`, `eegdex-stage-model.js` and
+     `eegdex-stage-net.js`
      above the DSP and pass the model file, because `formulaStages` reads both globals at CALL time
      and refuses BY NAME rather than throwing: a realm without them stages nothing, silently, and a
      fixture minted from it would be a known answer about nothing. */

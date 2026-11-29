@@ -141,6 +141,47 @@
       single-channel band-power stager whose agreement with expert scoring is moderate; they are not
       a polysomnogram score. Apache-2.0 · © 2026 Michal Planicka.
     </p>
+    <!-- THE ATTRIBUTION TRAVELS WITH THE BYTES, because this page IS the produced work. The
+         stage models were fitted on eight open sleep corpora, and two of the three licences ask
+         for a notice wherever the fitted numbers go: CC BY 4.0 §3(a)(1) names the six elements
+         below, and ODC-By 1.0 §4.3 asks for its own sentence, which this notice gives verbatim.
+         The page inlines two of those model files, so a reader holding the page alone must still
+         be able to read whose data is behind them. CC0 1.0 asks for nothing and its three sets are
+         named anyway: a notice that lists only the sets that compel one tells the reader less than
+         the truth.
+
+         EVERY CORPUS NAME HERE IS THE TABLE'S OWN STRING, byte for byte, and a test DERIVES the
+         eight names from `THIRD-PARTY.md` and holds each one against this shell. So the names
+         cannot drift apart, and the table stays the single authority: edit it, and this notice
+         reds until it quotes the new string. §3(a)(1) also asks for a link to the material: the identifier of each set
+         and the record it reaches are in that table, which §3(a)(2) permits in the place of six
+         links on a wellness page. -->
+    <p class="chart-note">
+      <b>The stage models are fitted on open sleep data, and this page carries only fitted
+      numbers.</b> No recording, and no sample of one, is in this page. Tepna computed the
+      coefficients and the weights FROM the contents of the data sets below; it changed no data set
+      and it redistributes none. © 2026 Michal Planicka for those fitted numbers, Apache-2.0.
+      Each set is offered by its own creators with no warranty of any kind, and this page passes
+      that on.
+      <br />
+      <b>CC0 1.0</b> — The Bitbrain Open Access Sleep (BOAS) dataset; Surrey cEEGrid sleep data
+      set; ANPHY-Sleep.
+      <br />
+      <b>CC BY 4.0</b> — Haaglanden Medisch Centrum sleep staging database; Polysomnography Dataset
+      for Sleep Analysis in Indian Stroke Patients; Polysomnography Dataset for Sleep Analysis in
+      Ischemic Stroke Patients. Each is used under
+      <a href="https://creativecommons.org/licenses/by/4.0/" rel="license noreferrer">CC BY 4.0</a>,
+      and Tepna modified none of them.
+      <br />
+      <b>Open Data Commons Attribution License v1.0</b> — this page contains information from
+      St. Vincent's University Hospital / University College Dublin Sleep Apnea Database and from
+      CAP Sleep Database, which are made available under the
+      <a href="https://opendatacommons.org/licenses/by/1-0/" rel="license noreferrer">ODC-By
+      v1.0</a>.
+      <br />
+      The version and the accession identifier of every set, and the fit names under each one, are
+      in <code>THIRD-PARTY.md</code> of the Tepna source repository.
+    </p>
   </main>
 </div>
 
@@ -166,6 +207,13 @@
      evaluator that reads a model file's coefficients. They are the node's one stage path. -->
 <script src="eegdex-stage-features.js"></script>
 <script src="eegdex-stage-model.js"></script>
+<!-- The SECOND model's evaluator. It reads the same prepared inputs as the formula — it calls
+     `EEGSTAGE.prepare` rather than carrying a second copy — and it holds the arithmetic of a small
+     two-direction recurrent net and no weight. It must load AFTER the formula's evaluator, because
+     it resolves `EEGSTAGE` and refuses by name without it. Nothing reads it yet: the switch that
+     offers it to a reader is the next unit of
+     `briefs/EEGDEX-STAGE-NET-2026-11-28-BRIEF.md`. -->
+<script src="eegdex-stage-net.js"></script>
 <!-- THE BUILT-IN MODEL, AS DATA AND NOT AS CODE (board #8966 rules 2 and 3). `type` is not
      JavaScript, so the browser parses nothing here and the CSP's `script-src` never applies to it;
      the app reads the element's text and calls JSON.parse itself. The bundler's inline step keeps
@@ -174,6 +222,15 @@
      IT IS THE ONE-PASS FILE ON PURPOSE: the two-pass file reads up to 160 epochs away and refuses
      an import shorter than that, so a 40-minute headband night would show no hypnogram at all. -->
 <script type="application/json" id="egBuiltinModel" src="eeg-stage-model-base-2026-11-17.json"></script>
+<!-- THE BUILT-IN NET, on the same terms as the model block above: data and not code, inlined at
+     author time, so the page reads no network for it (§📚 rule 1). Its 3 nets hold 4,652 weights
+     each, 13,956 in all, and every one of them carries 6 significant digits, which
+     `tools/make-eeg-stage-net.mjs` writes and no hand edit touches: the
+     full digits cost 286,665 B against 140,140 B, and the rounding moves the worst posterior of
+     the committed known answer to 7.0e-07 against a stated tolerance of 1e-4 (board #9705, #9707).
+     `mu` and `sd` keep every digit, because the standardisation divides by `sd` and they are 76
+     numbers. -->
+<script type="application/json" id="egBuiltinNet" src="eeg-stage-net-p88-2026-11-28.json"></script>
 <script type="module" src="eegdex-dsp.js"></script>
 <script type="module" src="eegdex-render.js"></script>
 <script type="module" src="eegdex-app.js"></script>

@@ -329,10 +329,20 @@ A `Foo.html` of this project is ONE file, and a reader keeps that file alone.
 This page stays in the repository, so it does not reach the reader of the
 bundle. A bundle that inlines a fitted model therefore carries its own notice.
 
-`EEGDex.html` inlines `eeg-stage-model-base-2026-11-17.json` today, and that
-page names no corpus and no licence: a search of the built page for `BOAS`,
-`ds005555`, `cEEGrid`, `iSLEEPS`, `ANPHY`, `Haaglanden`, `CC BY`, `CC0` and
-`ODC` returns 8 counts of 0. The two hits for `ucddb` and `capslpdb` are the
-`fit.names` string of the model file, which is an identifier and not a notice.
-`briefs/EEGDEX-STAGE-NET-2026-11-28-BRIEF.md` carries the fix as an acceptance
-item, and the one notice answers for all three model files.
+`EEGDex.html` inlines `eeg-stage-model-base-2026-11-17.json`, and from
+2026-11-28 it inlines `eeg-stage-net-p88-2026-11-28.json` beside it. **The page
+now carries the notice**, in the model section under the intended-use stamp: it
+names each of the 8 corpora below, it groups them under the 3 licences, and it
+gives the 2 licence texts that ask for a notice. Each corpus name on that page
+is the string of the table below, byte for byte, and the group
+`EEGDex stage net` of `tests/dex-tests.js` DERIVES the 8 names from this file
+rather than holding a list of its own, so a renamed row reds the gate instead of
+drifting away from the page.
+
+Before that notice the page named no corpus and no licence: a search of the
+built page for `BOAS`, `ds005555`, `cEEGrid`, `iSLEEPS`, `ANPHY`, `Haaglanden`,
+`CC BY`, `CC0` and `ODC` returned 8 counts of 0, and the two hits for `ucddb`
+and `capslpdb` were the `fit.names` string of the model file, which is an
+identifier and not a notice. `briefs/EEGDEX-STAGE-NET-2026-11-28-BRIEF.md`
+carried the fix as acceptance item 7, and the one notice answers for all three
+model files.

@@ -35915,6 +35915,278 @@
       }
     });
 
+    /* ── THE SECOND MODEL, AND THE KNOWN ANSWER THAT HOLDS ITS ARITHMETIC ───────────────────────
+       The formula groups above pin a model whose answer is a product and a softmax. This one pins a
+       model whose answer walks a night in two directions, and the correctness problem is harder
+       again: a reset gate applied to the wrong half of the new gate, a reverse direction that
+       writes its states in the wrong order, a transposed output matrix — each still yields four
+       finite probabilities per epoch, still stages a night, and still passes every other group.
+
+       So the pin is a NUMBER the fit produced. `tests/vectors/eegdex-stage-net.json` carries the
+       hand-off's own 240-epoch known answer: the 38 prepared inputs per epoch, the posterior the
+       fit's net gives for each, and the stage. The weights of the committed model file are rounded
+       to 6 significant digits, so the tolerance holds the ROUNDING as well as the port, and the leg
+       below reports the worst distance rather than only passing.
+
+       The absence rule is the FORMULA'S, delegated (§∅): one node may not hold two refusal
+       thresholds. The legs here prove the delegation by holding the refused epochs of the two
+       models against each other over the same input.
+
+       And the LICENCE, because this page now inlines a corpus-derived model's weights: two of the
+       three data licences ask for a notice beside the numbers wherever they go, so the notice is a
+       property of the shell and `THIRD-PARTY.md` is its authority. */
+    group('EEGDex stage net — the port reproduces the fit, and the shell says whose data it is', 'eegdex · stage-net · parity · absence · licence', function (T) {
+      T.ok('env.EEGNET is published by the lane', !!env.EEGNET, 'eegdex-stage-net.js did not load — both loaders report that as a console line only');
+      var SV = env.stageVectors || {};
+      var NV = SV['eegdex-stage-net'];
+      var FV = SV['eegdex-stage-features'];
+      var N = env.stageNet;
+      T.ok('the committed net vector was read', !!(NV && NV.net && NV.fixture && NV.fixture.inputs), 'tests/vectors/eegdex-stage-net.json absent or unparsed');
+      T.ok('the shipped net file was read', !!(N && N.schema), 'eeg-stage-net-p88-2026-11-28.json absent or unparsed');
+      if (!env.EEGNET || !NV || !NV.fixture || !N || !N.schema) return;
+      var E = env.EEGNET;
+      var fx = NV.fixture;
+      /* A REFUSAL IS AN ASSERTION ABOUT ITS MESSAGE, not only about the throw: "it threw" is true
+         of a typo as well as of the guard, and the message is what a reader of the console gets. */
+      function refused(fn, re) {
+        try {
+          fn();
+          return 'nothing was refused';
+        } catch (e) {
+          var m = (e && e.message) || String(e);
+          return re.test(m) ? null : 'refused with the wrong message: ' + m;
+        }
+      }
+
+      /* THE DATA IS PINNED BY ITS HASH, for the same reason the formula's is: every number below
+         is read out of this file, and a silent edit of one weight still gives four finite
+         posteriors per epoch. Each lane computes the digest through its own handle. */
+      T.eq('the net the vector holds a posterior for is the one that loaded', N.id, NV.net.id);
+      if (env.stageNetDigest) T.eq('the shipped net file is the artefact the vector pins', env.stageNetDigest, NV.net.sha256_16);
+
+      /* THE INPUT ORDER IS THE MODEL FILE'S, and a reordered column is invisible in the answer.
+         So the order is asserted against the feature block's OWN names rather than against a
+         comment: the 35 of block `eeg` in its order, then time_of_night, miss, present. */
+      T.eq('the net file names 35 block inputs', ((N.inputs && N.inputs.names) || []).length, 35);
+      if (env.EEGFEAT && env.EEGFEAT.EEG_NAMES) {
+        T.eq('…and they are the feature block’s own names, in its own order', (N.inputs.names || []).join(','), env.EEGFEAT.EEG_NAMES.join(','));
+      }
+      T.eq(
+        'the vector’s input order is the model’s, then the three prepared columns',
+        (fx.inputs_order || []).join(','),
+        (N.inputs.names || []).concat(['time_of_night', 'miss', 'present']).join(',')
+      );
+      T.eq(
+        'every epoch of the known answer holds 38 prepared inputs',
+        fx.inputs.filter(function (r) {
+          return r.length !== 38;
+        }).length,
+        0
+      );
+
+      /* PARITY. The hand-off asks for 1e-4 absolute on every posterior and the same stage on every
+         epoch. The fit runs the recurrent part in 32-bit and its softmax in 64-bit, this port stays
+         in 64-bit, and the committed weights are rounded — the measured worst of the three together
+         is 6.8e-07, which is why the leg reports the number and not only the verdict. */
+      var out = E.runPrepared(N, fx.inputs);
+      T.eq('the net returns one posterior per epoch', out.posterior.length, fx.expected_posterior.length);
+      T.eq('…and it is the mean over every net the file carries', out.nets, (N.nets || []).length);
+      var worst = 0,
+        worstAt = '',
+        ni,
+        nj;
+      for (ni = 0; ni < fx.expected_posterior.length; ni++) {
+        for (nj = 0; nj < fx.expected_posterior[ni].length; nj++) {
+          var nd = Math.abs(out.posterior[ni][nj] - fx.expected_posterior[ni][nj]);
+          if (nd > worst) {
+            worst = nd;
+            worstAt = 'epoch ' + ni + ' class ' + out.classes[nj];
+          }
+        }
+      }
+      T.ok(
+        'every posterior agrees with the fit within the stated tolerance',
+        worst <= fx.tolerance_abs,
+        'worst ' + worst.toExponential(3) + (worstAt ? ' at ' + worstAt : '') + ', tolerance ' + fx.tolerance_abs
+      );
+      var sameStage = 0;
+      for (ni = 0; ni < out.posterior.length; ni++) {
+        var r = out.posterior[ni],
+          k = 0;
+        for (nj = 1; nj < r.length; nj++) if (r[nj] > r[k]) k = nj;
+        if (k === fx.expected_stage[ni]) sameStage++;
+      }
+      T.eq('…and the stage of every epoch is the same', sameStage, out.posterior.length);
+
+      /* THE WEIGHTS ARE READ BY SHAPE, never by length. A transposed output matrix holds the same
+         numbers, multiplies without complaint and stages a night, so the refusal is the only thing
+         between it and a plausible wrong answer. */
+      var bent = JSON.parse(JSON.stringify({ n: N.nets[0] })).n;
+      bent['o.weight'] = { shape: [N.nets[0]['o.weight'].shape[1], N.nets[0]['o.weight'].shape[0]], data: N.nets[0]['o.weight'].data };
+      var rBent = refused(function () {
+        E.runPrepared({ schema: N.schema, id: 'bent', classes: N.classes, mu: N.mu, sd: N.sd, hidden: N.hidden, nets: [bent] }, fx.inputs.slice(0, 4));
+      }, /o\.weight is/);
+      T.ok('a transposed output matrix is refused by its shape', rBent === null, String(rBent));
+
+      /* THE SCHEMA IS THE GUARD BETWEEN THE TWO KINDS. Neither evaluator may read the other's
+         file: the numbers would be read as something they are not and the answer would still look
+         like four probabilities. */
+      var rKind = refused(function () {
+        E.runPrepared({ schema: 'tepna.stage-formula/1' }, fx.inputs.slice(0, 4));
+      }, /not tepna\.stage-net\/1/);
+      T.ok('the net evaluator refuses a formula file by name', rKind === null, String(rKind));
+      if (env.EEGSTAGE) {
+        var rKind2 = refused(function () {
+          env.EEGSTAGE.evaluate(N, [[0, 0]]);
+        }, /not tepna\.stage-formula\/1/);
+        T.ok('…and the formula evaluator refuses a net file by name', rKind2 === null, String(rKind2));
+      }
+
+      /* IT SHARES THE FORMULA'S PREPARED INPUT, and the dependency is NAMED rather than assumed.
+         The fit's loader and `EEGSTAGE.prepare` are the same step, so this file calls it; a realm
+         that carries one module without the other must then say so, instead of reading `undefined`
+         and refusing every night for the wrong reason. */
+      if (env.EEGSTAGE && FV && FV.features) {
+        var viaRaw = E.evaluate(N, FV.features);
+        var viaPrepared = E.runPrepared(N, env.EEGSTAGE.prepare(env.EEGSTAGE.rows(FV.features)));
+        var same = viaRaw.posterior.length === viaPrepared.posterior.length;
+        for (ni = 0; same && ni < viaRaw.posterior.length; ni++) {
+          for (nj = 0; nj < 4; nj++) if (viaRaw.posterior[ni][nj] !== viaPrepared.posterior[ni][nj]) same = false;
+        }
+        T.ok('the raw-column path is the prepared path of the formula, to the last bit', same, 'evaluate() and runPrepared(EEGSTAGE.prepare()) disagree');
+      }
+      var saved = env.realmGlobal ? env.realmGlobal.EEGSTAGE : null;
+      if (env.realmGlobal && saved) {
+        try {
+          env.realmGlobal.EEGSTAGE = undefined;
+          var rRealm = refused(function () {
+            E.evaluate(N, [[0]]);
+          }, /needs eegdex-stage-model\.js/);
+          T.ok('a realm without the formula evaluator is refused by name', rRealm === null, String(rRealm));
+        } finally {
+          env.realmGlobal.EEGSTAGE = saved;
+        }
+        T.ok('…and the module is back in the realm afterwards', !!env.realmGlobal.EEGSTAGE, 'the leg above left the realm without EEGSTAGE');
+      }
+
+      /* ABSENCE IS NULL, ON THE FORMULA'S OWN THRESHOLD (§∅). The net answers a posterior for an
+         epoch that measured almost nothing, because `prepare` fills an absence with 0 and carries
+         the absent share as a column. `stages` reads that posterior and refuses. The refused SET
+         must be the formula's over the same input — not a similar count, the same epochs — because
+         one node with two thresholds would refuse a night at one setting and score it at the
+         other. */
+      if (env.EEGSTAGE && FV && FV.features && env.stageModel) {
+        var netSt = E.stages(N, FV.features);
+        var fmlSt = env.EEGSTAGE.stages(env.stageModel, FV.features);
+        var netNull = netSt.epochs
+          .map(function (e, i) {
+            return e.stage === null ? i : -1;
+          })
+          .filter(function (i) {
+            return i >= 0;
+          });
+        var fmlNull = fmlSt.epochs
+          .map(function (e, i) {
+            return e.stage === null ? i : -1;
+          })
+          .filter(function (i) {
+            return i >= 0;
+          });
+        T.eq('the net refuses exactly the epochs the formula refuses', netNull.join(','), fmlNull.join(','));
+        T.eq(
+          '…and it names a reason for every one of them',
+          netSt.epochs.filter(function (e) {
+            return e.stage === null && !e.reason;
+          }).length,
+          0
+        );
+        T.eq(
+          '…and it reports what it measured beside every epoch',
+          netSt.epochs.filter(function (e) {
+            return typeof e.nMeasured !== 'number' || typeof e.nInputs !== 'number';
+          }).length,
+          0
+        );
+        T.eq('…and the scored count and the refused count cover the night', netSt.scored + netSt.refused, netSt.epochs.length);
+        var blank = [];
+        for (ni = 0; ni < 6; ni++)
+          blank.push(
+            FV.features[0].map(function () {
+              return null;
+            })
+          );
+        var blankSt = E.stages(N, blank);
+        T.eq('a night with no measured input refuses every epoch', blankSt.scored, 0);
+        T.eq('…and it names the night rather than the epoch', blankSt.epochs[0].reason, 'no-measured-signal');
+      }
+
+      /* THE SHELL. The module and the weights ride the page, and the weights ride as DATA: `type`
+         keeps the block out of the CSP's `script-src` and out of the JavaScript realm, and the
+         bundler inlines the bytes between the tags. Nothing reads the block yet — the switch that
+         offers the net to a reader is the next unit — so these legs pin the bytes and the notice
+         they oblige, not a surface. */
+      var html = (env.srcHtml || {})['EEGDex.src.html'];
+      if (html) {
+        T.ok('the shell carries the net evaluator', html.indexOf('eegdex-stage-net.js') >= 0, 'eegdex-stage-net.js is missing from the shell');
+        T.ok(
+          '…after the formula evaluator it resolves at call time',
+          html.indexOf('eegdex-stage-model.js') < html.indexOf('eegdex-stage-net.js'),
+          'the net module is loaded before the module it needs'
+        );
+        var ntag = html.match(/<script type="application\/json" id="egBuiltinNet"[^>]*>/);
+        T.ok('the shell inlines the net as JSON data', !!ntag, 'no application/json script with id egBuiltinNet');
+        T.ok('…and the file it names is the committed net', !!ntag && ntag[0].indexOf('eeg-stage-net-p88-2026-11-28.json') >= 0, String(ntag && ntag[0]));
+        /* THE NOTICE TRAVELS WITH THE BYTES. CC BY 4.0 §3(a)(1) and ODC-By 1.0 §4.3 ask for it
+           beside the fitted numbers, and the page is the copy a reader keeps. `THIRD-PARTY.md` is
+           the authority for every name, so each one is held against it: a corpus named on the page
+           and absent from the table is a notice this repository cannot support. */
+        /* THE EIGHT NAMES ARE DERIVED FROM THE TABLE, never written here: a list in this file
+           would be a third copy to drift, and a dataset name belongs in the licence table and in
+           the notice the licence compels, and nowhere else. The table's corpus column is column 2
+           of each fit-name row, and the comparison is the table's exact string — so a rename in
+           the table reds this group until the shell quotes the new one. */
+        var tp = (env.docs || {})['THIRD-PARTY.md'];
+        /* THE COMPARISON IS AGAINST THE RENDERED TEXT, not the source lines. A notice of this
+           length wraps in the file, so a name the reader sees on one line holds a newline here;
+           the browser collapses that run of whitespace and this does the same. */
+        var flat = html.replace(/\s+/g, ' ');
+        if (tp) {
+          var CORPORA = tp
+            .split('\n')
+            .filter(function (l) {
+              return l.indexOf('| `') === 0 && l.split('|').length >= 7;
+            })
+            .map(function (l) {
+              return l
+                .replace(/^\||\|$/g, '')
+                .split('|')[1]
+                .trim();
+            })
+            .filter(Boolean);
+          T.eq('the licence table holds a row for each of the eight corpora', CORPORA.length, 8);
+          var absentOnPage = CORPORA.filter(function (c) {
+            return flat.indexOf(c) < 0;
+          });
+          T.eq('the shell names every corpus the three stage models were fitted on', absentOnPage.join(' · '), '');
+          var LICENCES = ['CC0 1.0', 'CC BY 4.0', 'Open Data Commons Attribution License v1.0'];
+          T.eq(
+            '…and every licence those corpora carry',
+            LICENCES.filter(function (l) {
+              return flat.indexOf(l) < 0;
+            }).join(' · '),
+            ''
+          );
+          T.ok('…and the table answers for the net file by name', tp.indexOf('eeg-stage-net-p88-2026-11-28.json') >= 0, 'THIRD-PARTY.md does not name the net model file');
+        } else {
+          T.skip('the licence table was read', 'env.docs carries no THIRD-PARTY.md in this lane');
+        }
+        T.ok('the shell states that this project modified no data set', /modified none of them/.test(flat), 'the notice makes no statement of modification, which CC BY 4.0 §3(a)(1) asks for');
+        T.ok('…and it points at the table that holds the versions and the identifiers', html.indexOf('THIRD-PARTY.md') >= 0, 'the notice names no authority for its own rows');
+      } else {
+        T.skip('the page shell was read', 'env.srcHtml carries no EEGDex.src.html in this lane');
+      }
+    });
+
     /* ── THE SECOND STAGE SOURCE, AND THE SWITCH THAT HOLDS IT OFF ──────────────────────────────
        The formula path is wired into this node, and the node's own answer does not change: the
        switch carries no `checked`, so the page loads with the band-power stager alone. These legs
@@ -95481,6 +95753,7 @@
            in each realm, which is the property that the EDF path and the drop zone depend on. */
         'eegdex-stage-features.js': 'EEGFEAT',
         'eegdex-stage-model.js': 'EEGSTAGE',
+        'eegdex-stage-net.js': 'EEGNET',
         'night-seal.js': 'NightSeal',
         'overdex-walk.js': 'OverDexWalk',
         'signal-adapters.js': 'SignalAdapters',

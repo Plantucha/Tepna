@@ -483,6 +483,10 @@
   root.EEGSTAGE = {
     SCHEMA: SCHEMA,
     NAMED: NAMED,
+    /* The widening step that `evaluate` runs before `prepare`: a night of 35 columns gains
+       `time_of_night` as the 36th. EXPORTED for `eegdex-stage-net.js`, which prepares the
+       same inputs from the same raw columns and may not hold a second copy of this rule. */
+    rows: _rows,
     prepare: prepare,
     linear109: linear109,
     products630: products630,
