@@ -348,6 +348,24 @@ def parse_sdk_mode_status(value: bytes) -> bool | None:
     return bool(value[-1])
 
 
+def is_settings_response(value: bytes) -> bool:
+    """Did a GET_SETTINGS reply ARRIVE and parse as one? — the question `parse_settings_response_ex`
+    cannot answer through its return value (§∅).
+
+    Both of its maps come back empty for two different facts: a device that answered a SUCCESS
+    envelope carrying no settings body, and nothing arriving at all. `capture._ctrl` returns `b""`
+    on a read timeout, on a write that never left the host, and on a frame that answers another
+    opcode. A caller that reads those as one value reports an UNREAD menu as a measured empty one,
+    which capture.py did for every stream carrying no `rates` config (row
+    `2026-11-29-an-unread-settings-reply-is-silent-on-an-unconfigured-stream`).
+
+    This is the parser's OWN header guard and never a second copy of it: `parse_settings_response_ex`
+    calls this function, so the two cannot drift. It answers whether the reply was PARSEABLE, never
+    whether the menu it carries holds anything — an empty menu from a device that answered is a
+    measurement, and it reads `True` here."""
+    return len(value) >= 5 and value[0] == 0xF0 and value[3] == 0x00
+
+
 def parse_settings_response_ex(value: bytes) -> tuple[dict[int, list[int]], dict[int, int]]:
     """`(settings, cut)` — the values that ARRIVED, and `{setting_id: declared_count}` for each setting
     whose value list came back shorter than the count the device declared for it.
@@ -367,7 +385,7 @@ def parse_settings_response_ex(value: bytes) -> tuple[dict[int, list[int]], dict
     of such a loop hangs it, and the capture-host mutation gate then reports UNDECIDED and refuses
     instead of failing (CLAUDE.md §🧪). A TLV record costs at least two bytes, so `len(value)` passes
     is a bound no reply can reach, and the break conditions below are unchanged."""
-    if len(value) < 5 or value[0] != 0xF0 or value[3] != 0x00:
+    if not is_settings_response(value):
         return {}, {}
     out: dict[int, list[int]] = {}
     cut: dict[int, int] = {}

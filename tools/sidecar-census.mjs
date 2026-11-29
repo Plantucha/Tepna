@@ -370,7 +370,7 @@ export const REGISTRY = [
         file: 'capture-host/solid_night_inputs.py',
         anchor: 'def negotiated_rate(',
         onAbsent: 'an unread menu publishes no rate',
-        test: 'capture-host/tests/test_rate_intent.py::test_an_UNREAD_menu_publishes_no_rate_unmet'
+        test: 'capture-host/tests/test_rate_intent.py::test_an_UNREAD_reply_publishes_no_menu_and_no_rate_unmet'
       }
     ]
   },
