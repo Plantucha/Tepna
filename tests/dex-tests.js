@@ -3461,6 +3461,201 @@
       T.eq('(g) a null `durationSec` falls back to `duration`', fb && fb.ieiN, 3);
       T.eq('(g) …and that interval counts as measured', fb && fb.ieiDurationAbsent, 0);
     });
+    /* MUTATION KILL — the eleven REAL survivors of the 2026-11-29 `oxydex-dsp.js` sweep (board #10098,
+       dispatch #10099 / #10111). Sweep: `node tools/mutate.mjs --file oxydex-dsp.js --jobs 2 --limit 60`
+       at 75bcfe0b2 — 60 tested, 35 killed, 24 survived, 1 invalid. Every line below moved +5 on main;
+       the keys this group is judged on live in the PR body.
+
+       Each assertion pins ONE boundary at the value the unmutated source computes, with the sample on
+       the other side of the same boundary beside it, so the pair fails under the mutant and a later
+       edit cannot satisfy it by moving the band. L63 and L813 are read off the source text: the co-load
+       realm and the FileReader upload path have no headless driver in this suite, so no executable
+       entry reaches either guard. */
+    group('OxyDex mutation-kill — the eleven REAL survivors of the 2026-11-29 sweep', 'oxydex-dsp · mutation-kill · boundaries', function (T) {
+      var _mk = env.OxyDex || env.OxyDSP || env.OXYDSP;
+      var OD = (_mk && _mk._bare) || _mk;
+      if (!OD || typeof OD.computeSleepArch !== 'function') {
+        T.ok('OxyDex._bare is co-loaded (this group cannot run and must not read as a pass)', false, 'not loaded');
+        return;
+      }
+      var mkT0 = Date.UTC(2026, 0, 1, 22, 0, 0);
+      var mkRows = function (n, f) {
+        var out = [];
+        for (var i = 0; i < n; i++) {
+          var r = { tMs: mkT0 + i * 1000, t: new Date(mkT0 + i * 1000), spo2: 97, hr: 60, motion: 0 };
+          var p = (f && f(i)) || {};
+          for (var k in p) r[k] = p[k];
+          out.push(r);
+        }
+        return out;
+      };
+
+      /* ── L63 · `window.UP = window.UP || {}` (bool || → &&) ──────────────────────────────────────
+         The co-load realm shares `window.UP` across the DSP modules. `&&` replaces the namespace a
+         module that loaded earlier already filled, so the profile is silently empty. */
+      var oxySrc = ((env.sources || {})['oxydex-dsp.js'] || '')
+        .split('\n')
+        .filter(function (ln) {
+          var t = ln.trim();
+          return t.indexOf('//') !== 0 && t.indexOf('*') !== 0 && t.indexOf('/*') !== 0;
+        })
+        .join('\n');
+      if (!oxySrc.trim()) {
+        T.skip('oxydex-dsp.js source provided to the runner', 'sources not provided in this lane');
+      } else {
+        T.ok(
+          'L63 · the co-load namespace is ADDED TO, never replaced — `window.UP = window.UP || {}`',
+          /window\.UP\s*=\s*window\.UP\s*\|\|\s*\{\}\s*;/.test(oxySrc),
+          'the || guard is gone from the source'
+        );
+        /* L813 · `if (!rows || rows.length < 60) {` (negate: drop !). Dropping the `!` inverts the
+           guard: a null parse reads `rows.length` and throws, and an 80-row parse that SUCCEEDED
+           enters the diagnostic arm and appends a false `_csvParseErrors` entry. */
+        T.ok(
+          'L813 · the short-file guard refuses an ABSENT parse, not a present one — `if (!rows || rows.length < 60)`',
+          /if\s*\(\s*!rows\s*\|\|\s*rows\.length\s*<\s*60\s*\)\s*\{/.test(oxySrc),
+          'the negated short-file guard is gone from the source'
+        );
+      }
+
+      /* ── L1235 · the DROP-side recovery walk (cmp < → <=) ────────────────────────────────────────
+         `cleanArtifactHR` walks forward from a hard HR step until HR recovers to within RECOV of the
+         baseline. The drop branch stops ON `baseline − RECOV`; `<=` steps THROUGH that sample and
+         overwrites five measured beats with the baseline. */
+      var HARD = OD.CFG && OD.CFG.HR_ARTIFACT_JUMP;
+      T.ok('L1235 · the hard artifact-jump threshold is readable from CFG', HARD > 0, String(HARD));
+      if (HARD > 0) {
+        var cr = mkRows(20, function (i) {
+          return { hr: i < 10 ? 100 : i === 10 ? 100 - HARD : i < 16 ? 100 - HARD / 2 : 100 };
+        });
+        T.eq('L1235 · the drop-side walk stops ON `baseline − RECOV` — ONE sample cleaned, not six', OD.cleanArtifactHR(cr), 1);
+        T.eq('L1235 · …the stepped sample is rewritten to the 100 bpm baseline', cr[10].hr, 100);
+        T.ok('L1235 · …and is flagged an artifact', cr[10].hrArtifact === true, String(cr[10].hrArtifact));
+        T.eq('L1235 · …while the sample ON the boundary keeps its MEASURED value', cr[11].hr, 100 - HARD / 2);
+        T.ok('L1235 · …and is not flagged', !cr[11].hrArtifact, String(cr[11].hrArtifact));
+        /* CONTROL, one bpm below the boundary: the walk DOES step through, so the pair above pins the
+           boundary itself and not merely "the walk is short". */
+        var cr2 = mkRows(20, function (i) {
+          return { hr: i < 10 ? 100 : i === 10 ? 100 - HARD : i < 16 ? 100 - HARD / 2 - 1 : 100 };
+        });
+        T.eq('L1235 · CONTROL one bpm BELOW the boundary is inside the artifact — six cleaned', OD.cleanArtifactHR(cr2), 6);
+      }
+
+      /* ── L1584 · the final sleep-onset window (cmp <= → <) ───────────────────────────────────────
+         `computeSleepArch` scans 60 s HR windows for the first with SD < 5 bpm. `i + WIN <= n` makes
+         the window that ENDS at the last sample eligible; `<` drops it, and a night whose only stable
+         minute is its last reports no sleep onset at all. */
+      var arch = OD.computeSleepArch(
+        mkRows(660, function (i) {
+          return { hr: i < 600 ? 60 + (i % 2 ? 60 : -60) : 60 };
+        })
+      );
+      T.eq('L1584 · the 60 s window ending exactly ON the final sample IS a sleep-onset candidate', arch && arch.solMin, 10);
+      T.eq('L1584 · …and the WASO measured over it is 0 min, not absent', arch && arch.wasoMin, 0);
+      /* CONTROL: one sample shorter and the same window no longer fits, so onset is genuinely absent —
+         which is what the mutant reports for the 660-row night above. */
+      var archShort = OD.computeSleepArch(
+        mkRows(659, function (i) {
+          return { hr: i < 600 ? 60 + (i % 2 ? 60 : -60) : 60 };
+        })
+      );
+      T.eq('L1584 · CONTROL one sample short of a full final window IS absent onset', archShort && archShort.solMin, null);
+
+      /* ── L3100 · the vagal-index Low/Moderate cut (cmp < → <=) ───────────────────────────────────
+         `vi < 0.01 ? 'Low'` puts a vagal index of exactly 0.0100 in Moderate. `<=` moves the whole
+         band edge and relabels the boundary night Low. */
+      var vag = OD.computeVagalIndex({ pnn3: (0.01 * 100) / Math.log1p(99), hrFloor: 100 }, { longestCleanRun: 99 });
+      T.eq('L3100 · the index at the Low/Moderate edge is the published 0.0100', vag && vag.vagalIndex, 0.01);
+      T.eq('L3100 · …and 0.0100 is Moderate — the cut is `vi < 0.01`, exclusive', vag && vag.vagalLabel, 'Moderate');
+      var vagLo = OD.computeVagalIndex({ pnn3: (0.0099 * 100) / Math.log1p(99), hrFloor: 100 }, { longestCleanRun: 99 });
+      T.eq('L3100 · CONTROL just below the edge IS Low', vagLo && vagLo.vagalLabel, 'Low');
+
+      /* ── L6359 · the SpO2 drift Stable/Rising cut (cmp > → >=) ───────────────────────────────────
+         `driftPerHr > 0.3 ? 'Rising'` keeps a drift of exactly +0.3 %/h Stable. `>=` calls the
+         boundary night Rising. */
+      var drift = OD.computeSpO2Drift(
+        mkRows(900, function (i) {
+          return { spo2: 97 + (0.3 / 3600) * i };
+        })
+      );
+      T.eq('L6359 · the drift at the Stable/Rising edge is the measured +0.3 %/h', drift && drift.driftPerHr, 0.3);
+      T.eq('L6359 · …and +0.3 %/h is Stable — the cut is `> 0.3`, exclusive', drift && drift.driftLabel, 'Stable');
+      var driftUp = OD.computeSpO2Drift(
+        mkRows(900, function (i) {
+          return { spo2: 97 + (0.4 / 3600) * i };
+        })
+      );
+      T.eq('L6359 · CONTROL above the edge IS Rising', driftUp && driftUp.driftLabel, 'Rising');
+
+      /* ── L7450 · the HD94 Low/Moderate cut (num → 0) ─────────────────────────────────────────────
+         `… > 60 ? 'Moderate' : 'Low (<60/hr)'`. Zeroing the 60 calls every night with ANY hypoxic
+         dose Moderate, including one at the published Low ceiling. */
+      var hd = OD.computeHypoxicDose(
+        mkRows(3600, function (i) {
+          return { spo2: i < 60 ? 93 : 97 };
+        })
+      );
+      T.eq('L7450 · the dose at the Low/Moderate edge is the measured 60 %·s/h over one measured hour', hd && hd.hd94PerHr, 60);
+      T.eq('L7450 · …and 60/h is `Low (<60/hr)` — the cut is the LITERAL 60, not 0', hd && hd.hd94Label, 'Low (<60/hr)');
+      var hdMod = OD.computeHypoxicDose(
+        mkRows(3600, function (i) {
+          return { spo2: i < 61 ? 93 : 97 };
+        })
+      );
+      T.eq('L7450 · CONTROL one unit above the edge IS Moderate', hdMod && hdMod.hd94Label, 'Moderate');
+
+      /* ── L7743 · the IEI event filter (bool && → ||) ─────────────────────────────────────────────
+         `return ev && ev.startIdx != null` drops an absent event before reading it. `||` reads
+         `null.startIdx` and the whole metric becomes a TypeError the caller never catches. */
+      var ieiThrew = null,
+        iei = null;
+      try {
+        iei = OD.computeIEI({ events: [{ startIdx: 0, durationSec: 30 }, null, { startIdx: 100, durationSec: 30 }, { startIdx: 200, durationSec: 30 }] });
+      } catch (e) {
+        ieiThrew = e;
+      }
+      T.ok('L7743 · an ABSENT entry in `desat.events` is filtered, never read', ieiThrew === null, ieiThrew && ieiThrew.message);
+      T.eq('L7743 · …and the three present events still measure two intervals', iei && iei.ieiN, 2);
+      T.eq('L7743 · …at the measured 70 s mean', iei && iei.ieiMeanSec, 70);
+      T.eq('L7743 · …with no interval left unmeasurable by an absent duration', iei && iei.ieiDurationAbsent, 0);
+
+      /* ── L8102 · the trailing sleep-run boundary (cmp >= → >) ────────────────────────────────────
+         `computeSleepWake` finds the LAST 20-epoch (10 min) run of sleep by scanning backwards;
+         `c >= 20` accepts a run of exactly 20. `c > 20` needs 21, so a night whose final sleep run is
+         exactly 10 min loses its `off` boundary and EVERY epoch is relabelled Wake. */
+      var swE = 30, // one epoch = 30 s
+        swNE = 120; // 60 min of 30 s epochs
+      var sw = OD.computeSleepWake(
+        mkRows(swNE * swE, function (i) {
+          var ep = Math.floor(i / swE);
+          // awake head and middle, with exactly the last 20 epochs (10 min) still: a 20-epoch sleep run
+          return { motion: ep >= 100 ? 0 : 1, hr: 60 };
+        }),
+        mkT0
+      );
+      T.ok('L8102 · a trailing sleep run of EXACTLY 20 epochs is still found', sw && sw.asleepMin > 0, JSON.stringify(sw && { a: sw.asleepMin, s: sw.segments && sw.segments.length }));
+      T.eq('L8102 · …and it measures the full 10 asleep minutes', sw && sw.asleepMin, 10);
+      T.eq('L8102 · …leaving one Wake segment and one Asleep segment', sw && sw.segments && sw.segments.length, 2);
+
+      /* ── L8590 · the HR-floor readiness band (num → 0) ───────────────────────────────────────────
+         `else if (hrRest <= 60) hrFloorScore = 8`. Zeroing the 60 drops every floor in (0, 60] through
+         to the next band, so a 60 bpm floor scores 4 of 15 instead of 8. */
+      var karv = OD.computeKarvonenZones(null, { pnn3: 5, hrFloor: 60 }, { hrRest: 60 }, null, null, null, null, 40);
+      T.eq('L8590 · an HR floor at the band ceiling scores 8 of 15 — the cut is the LITERAL 60', karv && karv.scores && karv.scores.hrFloor, 8);
+      var karvLow = OD.computeKarvonenZones(null, { pnn3: 5, hrFloor: 61 }, { hrRest: 61 }, null, null, null, null, 40);
+      T.eq('L8590 · CONTROL one bpm above the ceiling scores 4', karvLow && karvLow.scores && karvLow.scores.hrFloor, 4);
+
+      /* ── L9845 · the periodic-breathing bus stamp (bool && → ||) ─────────────────────────────────
+         §∅ — an episode is placed from its own stamp, or from `startIdx × dt` when the sample interval
+         IS measured. `||` places a stamp-less episode at `t0 + idx * null` = the night START, so the
+         bus carries a fabricated event at 22:00:00. */
+      var busNoDt = OD.oxyBuildGangliorEvents([{ t0Ms: mkT0, stats: { n: 100, durationMin: null }, oscEpisodes: [{ startIdx: 10, windowSec: 300 }] }]);
+      T.eq('L9845 · an episode with NO measured sample interval places nothing on the bus', JSON.stringify(busNoDt), '[]');
+      var busDt = OD.oxyBuildGangliorEvents([{ t0Ms: mkT0, stats: { n: 100, durationMin: 60 }, oscEpisodes: [{ startIdx: 10, windowSec: 300 }] }]);
+      T.eq('L9845 · CONTROL a MEASURED interval places the episode from `startIdx × dt`', busDt && busDt.length, 1);
+      T.eq('L9845 · …at 22:06:00, not at the 22:00:00 night start', busDt && busDt[0] && busDt[0].t, '22:06:00');
+    });
+
     group('OxyDex §∅ — processNight reports an unmeasured SpO2/HR night as null, never 0', 'oxydex-dsp · absence-as-value · primary-builder', function (T) {
       var _od = env.OxyDex || env.OxyDSP || env.OXYDSP;
       var OD = (_od && _od._bare) || _od;
