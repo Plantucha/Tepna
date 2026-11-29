@@ -6633,20 +6633,5 @@
       "why": "The mutant always opens for append. `resume` is false only when the path is absent, holds zero bytes, or was just truncated to zero bytes. Append and write both leave an empty file in all three states, and the header write that follows is identical, so no input separates them."
     }
   ],
-  "polar_pmd.py": [
-    {
-      "brief": "mutation survivors on the §∅ cut-menu PR (#6111), 2026-11-29",
-      "class": "no-distinguishing-input",
-      "key": "- if len(value) < 5 or value[0] != 0xF0 or value[3] != 0x00: | + if len(value) <= 5 or value[0] != 0xF0 or value[3] != 0x00:",
-      "probe": "`pytest tests/test_polar_pmd.py::test_the_two_inert_header_guard_mutants_are_unkillable_and_the_battery_can_PROVE_it` — COMMITTED. 3 canaries (the magic-byte test flipped, the header length moved from 5 to 4, a u16 field read as one byte) over 13 reply shapes: empty, every length from 1 to 5, the header exactly, the header plus a bare TLV header, a complete menu, a cut menu, a CHANNELS record at the one-byte width, a refused status and a wrong magic byte. All three caught.",
-      "why": "The two forms differ on ONE input length and agree on its output. They disagree only at len(value) == 5, where the original passes the guard, reaches the record walk with i == 5, breaks at once because i + 2 > 5, and returns ({}, {}) — exactly what the mutant returns from the guard. Every other length takes the same arm in both. A 5-byte reply is a valid header carrying zero settings, and this function answers an empty menu and a malformed reply with the same pair, so no caller can distinguish them either."
-    },
-    {
-      "brief": "mutation survivors on the §∅ cut-menu PR (#6111), 2026-11-29",
-      "class": "no-distinguishing-input",
-      "key": "- if len(value) < 5 or value[0] != 0xF0 or value[3] != 0x00: | + if len(value) < 6 or value[0] != 0xF0 or value[3] != 0x00:",
-      "probe": "`pytest tests/test_polar_pmd.py::test_the_two_inert_header_guard_mutants_are_unkillable_and_the_battery_can_PROVE_it` — COMMITTED. 3 canaries (the magic-byte test flipped, the header length moved from 5 to 4, a u16 field read as one byte) over 13 reply shapes: empty, every length from 1 to 5, the header exactly, the header plus a bare TLV header, a complete menu, a cut menu, a CHANNELS record at the one-byte width, a refused status and a wrong magic byte. All three caught.",
-      "why": "Same single disagreeing length as the <= 5 sibling, same output. len(value) == 5 is the only input where < 5 and < 6 take different arms, and both arms produce ({}, {}): the mutant from the guard, the original from a record walk that breaks on its first pass. Below 5 and above 5 the two predicates agree by construction."
-    }
-  ]
+  "polar_pmd.py": []
 }

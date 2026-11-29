@@ -108,9 +108,10 @@ def test_a_configured_rate_the_device_DOES_offer_is_actually_USED(tmp_path, monk
 # about a device that was only briefly unreachable.
 
 
-def test_an_UNREAD_menu_is_not_reported_as_a_device_refusal(tmp_path, monkeypatch, caplog):
-    """The configured rate differs from `chosen_rate`'s fixed-table answer, exactly as in a refusal —
-    and the only honest statement is that nothing was checked."""
+def test_an_ANSWERED_EMPTY_menu_is_not_reported_as_a_device_refusal(tmp_path, monkeypatch, caplog):
+    """The fake answers a SUCCESS envelope with no settings body, so the device ANSWERED and
+    declared no menu. The configured rate differs from `chosen_rate`'s fixed-table answer, exactly as
+    in a refusal — and the only honest statement is that nothing was checked."""
     with caplog.at_level("WARNING"):
         _drive(tmp_path, monkeypatch, T._pdev(rates={"ecg": 176}), settings_silent=True)
     msgs = [r.getMessage() for r in caplog.records if r.levelname == "WARNING"]
@@ -122,7 +123,7 @@ def test_an_UNREAD_menu_is_not_reported_as_a_device_refusal(tmp_path, monkeypatc
     assert "176" in hit[0], "the warning must name the configured rate it could not check"
 
 
-def test_an_UNREAD_menu_publishes_no_rate_unmet(tmp_path, monkeypatch):
+def test_an_ANSWERED_EMPTY_menu_publishes_no_rate_unmet(tmp_path, monkeypatch):
     """`rate_unmet` is drawn by `monitor.html` as a measured want/got pair. A pair whose `got` is the
     fixed table's own request is a manufactured number on an operator surface."""
     _drive(tmp_path, monkeypatch, T._pdev(rates={"ecg": 176}), settings_silent=True)
@@ -324,3 +325,91 @@ def test_a_WHOLE_menu_reports_no_cut(tmp_path, monkeypatch, caplog):
     with caplog.at_level("WARNING"):
         _drive(tmp_path, monkeypatch, T._pdev())
     assert not [r for r in caplog.records if "READ SHORT" in r.getMessage()]
+
+
+# ── AN UNREAD REPLY IS NOT AN ANSWERED EMPTY MENU (2026-11-29) ───────────────────────────────────
+# `settings_silent` above answers a 5-byte SUCCESS envelope: the device spoke and declared no menu.
+# A control-point read that TIMES OUT returns `b""`, and `parse_settings_response_ex` returns the
+# same empty pair for both. Every reporting arm downstream read the pair and not the reply, so a
+# stream with no `rates` entry satisfied none of the three arms and the whole negotiation went by
+# with no line: `chosen_rate` returned what START asks for, and the night captured at it (row
+# `2026-11-29-an-unread-settings-reply-is-silent-on-an-unconfigured-stream`).
+
+
+def _drive_unread(tmp_path, monkeypatch, dev):
+    """`_drive`, with GET_SETTINGS left unanswered. The reply never arrives, so the control-point
+    timeout is what ends the read — shortened here, or every negotiation costs the real 3 s."""
+    monkeypatch.setattr(capture, "_PMD_CTRL_TIMEOUT_S", 0.05)
+    return _drive(tmp_path, monkeypatch, dev, settings_unread=True)
+
+
+def test_an_UNREAD_reply_is_WARNED_on_a_stream_carrying_NO_rates_config(tmp_path, monkeypatch, caplog):
+    """The row's own case, and the one every other arm misses. No `rates` entry, no menu, no line."""
+    with caplog.at_level("WARNING"):
+        _drive_unread(tmp_path, monkeypatch, T._pdev())
+    msgs = [r.getMessage() for r in caplog.records if r.levelname == "WARNING"]
+    hit = [m for m in msgs if "NOTHING PARSEABLE" in m]
+    assert hit, f"an unread menu must be said out loud with no config to compare against; got {msgs}"
+    assert "UNREAD and NOT" in hit[0], "the line must separate an unread menu from an empty one"
+    assert "0 byte(s)" in hit[0], "…and must say how much of a reply arrived"
+    assert "130" in hit[0], "…and must name the rate START falls back to asking for"
+    assert "configured" not in hit[0], "there is no configured rate here to report as unchecked"
+
+
+def test_an_UNREAD_reply_names_the_configured_rate_it_could_not_CHECK(tmp_path, monkeypatch, caplog):
+    """With a config in hand the same line carries it, and still never calls it a refusal."""
+    with caplog.at_level("WARNING"):
+        _drive_unread(tmp_path, monkeypatch, T._pdev(rates={"ecg": 176}))
+    msgs = [r.getMessage() for r in caplog.records if r.levelname == "WARNING"]
+    hit = [m for m in msgs if "NOTHING PARSEABLE" in m]
+    assert hit, f"the unread reply must warn with a config too; got {msgs}"
+    assert "configured 176 Hz went unchecked" in hit[0], "the line must name the rate nothing checked"
+    assert not [m for m in msgs if "was NOT offered" in m], "an unread reply is not a device refusal"
+    assert not [m for m in msgs if "reported NO rate menu" in m], (
+        "and it is not a device that answered with no menu either"
+    )
+
+
+def test_an_ANSWERED_EMPTY_menu_is_NOT_reported_as_an_unread_reply(tmp_path, monkeypatch, caplog):
+    """The separation runs both ways. A device that answered and declared no menu keeps the sentence
+    about a device that spoke, because that one is a measurement."""
+    with caplog.at_level("WARNING"):
+        _drive(tmp_path, monkeypatch, T._pdev(rates={"ecg": 176}), settings_silent=True)
+    msgs = [r.getMessage() for r in caplog.records if r.levelname == "WARNING"]
+    assert [m for m in msgs if "reported NO rate menu" in m], f"the answered empty menu must warn; got {msgs}"
+    assert not [m for m in msgs if "NOTHING PARSEABLE" in m], (
+        "a 5-byte SUCCESS envelope PARSED — reporting it as unparseable is the same conflation inverted"
+    )
+
+
+def test_an_UNREAD_reply_publishes_no_menu_and_no_rate_unmet(tmp_path, monkeypatch):
+    """Both operator surfaces stay empty: `pmd_options` is a menu nothing read, and `rate_unmet` is a
+    want/got pair whose `got` would be the fixed table's own request."""
+    _drive_unread(tmp_path, monkeypatch, T._pdev(rates={"ecg": 176}))
+    dev = capture.STATUS["devices"]["H10"]
+    assert "rate_unmet" not in dev
+    assert "ecg" not in (dev.get("pmd_options") or {})
+
+
+def test_an_UNREAD_reply_still_STARTS_the_stream_at_the_fallback(tmp_path, monkeypatch):
+    """⚠️ This warns, it does not refuse. A night that captures nothing is worse than a night that
+    captures at the table's rate, so the stream must still start and still write."""
+    c = _drive_unread(tmp_path, monkeypatch, T._pdev(rates={"ecg": 176}))
+    assert [w for w in c.writes if len(w) >= 2 and w[0] == 0x02 and w[1] == pmd.ECG], (
+        "the ECG stream must still be started when its menu came back unread"
+    )
+    ecgs = list((tmp_path / "captures").rglob("*_ECG.txt"))
+    assert ecgs and ecgs[0].stat().st_size > 60, "…and still write data"
+
+
+def test_the_control_read_TIMEOUT_is_logged_so_the_two_silences_are_two_events(tmp_path, monkeypatch, caplog):
+    """`_ctrl` returns `b""` for a read that timed out and for a frame answering another opcode. The
+    second logged and the first did not, so the log held one absence of a line for two causes."""
+    with caplog.at_level("DEBUG"):
+        _drive_unread(tmp_path, monkeypatch, T._pdev())
+    hit = [r.getMessage() for r in caplog.records if "timed out" in r.getMessage() and "no ack" in r.getMessage()]
+    assert hit, "the read timeout must leave a line of its own"
+    assert "0x01" in hit[0], "…naming the opcode whose answer never came"
+    assert [r for r in caplog.records if "timed out" in r.getMessage() and r.levelname == "DEBUG"], (
+        "DEBUG, not WARNING: the stale-stream STOP expects no answer, so this is routine"
+    )
