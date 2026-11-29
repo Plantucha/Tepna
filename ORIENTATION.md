@@ -113,6 +113,10 @@ a routing bug once and both tools inherit it.
 
 ## The two gates (run these; treat a red as a blocker)
 
+**Build first.** A fresh checkout holds the previous build's bundles, so both gates can read red before
+you change anything. The walker commits the bundles after each merge, and they lag `main` by at least one
+CI cycle (`CLAUDE.md` §5). Run `npm run build` before you open either gate. Never commit what it builds.
+
 1. **Behavior — `Dex-Test-Suite.html`** (CI mirror: `node tests/run-tests.mjs`). One assertion library
    (`tests/dex-tests.js`), real modules loaded, plus browser render-coverage. Render-coverage is
    **on-demand** (lazy): a bare open paints only the headless floor (amber pill — **not** a pass); open
