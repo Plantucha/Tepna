@@ -468,8 +468,17 @@
        floor of 30 ms, and the unit line names that floor. The `|| 30` arm was dead, because
        `expectedRmssd` answers a number for every profile; it is now the honest arm. */
     const exp = r.ageEntered ? r.expRmssd : 30;
-    const sev = rm >= exp ? 'proj-good' : rm >= exp * 0.7 ? 'proj-warn' : 'proj-bad';
-    const vc = rm >= exp ? 'proj-val-good' : rm >= exp * 0.7 ? 'proj-val-warn' : 'proj-val-bad';
+    /* ∅ AN UNMEASURED rMSSD IS NOT A BAD ONE. `ecgdex-dsp.js` answers `null` when no successive
+       beat pair was measured, and states there that a 0 is a LEGAL rMSSD, which is why the absence
+       has to travel as `null`. `null >= exp` is false and `NaN >= exp` is false, so both arms fell
+       through to `proj-bad` and painted a red border on a card whose own value arm — three lines
+       below, `rm != null && !isNaN(rm) ? rm : '—'` — correctly printed `—`. The grader and the
+       value renderer disagreed about one absence. With no measurement there is no grade: the card
+       keeps `.proj-card`'s own border and the value keeps the body colour. `ppgdex-app.js` already
+       guards its KPI twin this way (`!Number.isFinite(r.rmssd) ? 'neutral'`). */
+    const rmOk = Number.isFinite(rm);
+    const sev = !rmOk ? '' : rm >= exp ? 'proj-good' : rm >= exp * 0.7 ? 'proj-warn' : 'proj-bad';
+    const vc = !rmOk ? '' : rm >= exp ? 'proj-val-good' : rm >= exp * 0.7 ? 'proj-val-warn' : 'proj-val-bad';
     const eb = (l) => (typeof evBadge === 'function' ? evBadge(l) : '');
     const f = (lbl, sub, val, unit, cls) =>
       `<div class="proj-factor"><span>${eb(lbl)}${lbl} <span style="opacity:.55">${sub}</span></span><span class="pf-val cv-${cls}">${val != null && !isNaN(val) ? val + ' ' + unit : '—'}</span></div>`;

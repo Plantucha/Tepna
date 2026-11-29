@@ -24,7 +24,16 @@ window._ecgByDate = window._ecgByDate || {};
 
 /* ── floating-ms helpers (getUTC* only, per the clock contract) ── */
 function _oxyEcgDate(startEpochMs) {
-  if (startEpochMs == null) return null;
+  /* ∅ A STAMP THIS READER CANNOT PLACE IS NULL, AND THE INGEST FALLBACK DEPENDS ON IT. `== null`
+     admitted every other unusable value. A NaN gave `new Date(NaN)` and the string `"NaN-aN-aN"`,
+     which is TRUTHY, so the `if (!date)` written one line below the call site for exactly this case
+     never fired and `window._ecgByDate` was keyed by it. A STRING went to `new Date(str)`, the
+     locale parse Clock Contract §2.4 bans, and answered a viewer-timezone date. The input is
+     `obj.recording.startEpochMs` out of a `JSON.parse` of a dropped file, gated only by
+     `/ecgdex/i` on `schema.node`, so its type is the file's choice and not ours — and the two call
+     sites' `|| ''` and `|| 'ECG'` fallbacks never fired either, for the same truthiness. The
+     sibling `_oxyHHMMSStoMs` below range-checks its components and says why. */
+  if (typeof startEpochMs !== 'number' || !isFinite(startEpochMs)) return null;
   var d = new Date(startEpochMs);
   return d.getUTCFullYear() + '-' + ('0' + (d.getUTCMonth() + 1)).slice(-2) + '-' + ('0' + d.getUTCDate()).slice(-2);
 }
