@@ -668,7 +668,10 @@ def test_the_covered_function_count_is_MEASURED_from_the_ast_not_quoted():
     # 354 → 358 on 2026-11-26 (owner, a live drift badge for every device): `drift_new`, `drift_rate`,
     # `drift_record` and `drift_fields`, the per-session device-clock rate. All four are pure, and
     # test_capture_runners.py judges them without a link. +4, the whole delta.
-    assert n == 358, f"capture.py now defines {n} functions — update the declaration's note deliberately"
+    # 358 → 360 on 2026-11-28 (board #9602, the CPAP clock companion): `_cpap_harvest_complete`, the
+    # harvest's `on_complete` consumer, and `_cpap_clock_companions`, which calls the writer and never
+    # raises. test_cpap_clock_companion.py judges both. +2, the whole delta.
+    assert n == 360, f"capture.py now defines {n} functions — update the declaration's note deliberately"
 
 
 def test_count_functions_counts_nested_and_methods_and_refuses_nothing():

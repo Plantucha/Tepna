@@ -86,6 +86,44 @@
   ],
   "clock.js": [],
   "cpap_edf.py": [],
+  "cpap_clock_companion.py": [
+    {
+      "class": "no-distinguishing-input",
+      "key": "- with open(path, encoding=\"utf-8\", errors=\"replace\") as fh: | + with open(path, encoding=None, errors=\"replace\") as fh:",
+      "probe": "planted by hand under LC_ALL=C and LC_ALL=C.UTF-8 (PYTHONDONTWRITEBYTECODE=1 python -B): tests/test_cpap_clock_companion.py stays green under both. Python coerces the C locale to UTF-8 (PEP 538/540), so open(..., encoding=None) resolves to UTF-8 on this box and in CI, and no input distinguishes the mutant here.",
+      "why": "Same class as the ble_visibility.py entries: the mutant differs only where the runner's preferred encoding is not UTF-8, which this environment cannot produce. errors=\"replace\" is unchanged by the mutant, so the \\xff byte the bad-byte tests plant still lands in the same replacement character. Keeping the explicit encoding is correct; killing the mutant would need control of the runner's locale."
+    },
+    {
+      "class": "no-distinguishing-input",
+      "key": "- with open(path, encoding=\"utf-8\", errors=\"replace\") as fh: | + with open(path, errors=\"replace\") as fh:",
+      "probe": "planted by hand under LC_ALL=C and LC_ALL=C.UTF-8 (PYTHONDONTWRITEBYTECODE=1 python -B): tests/test_cpap_clock_companion.py stays green under both. Python coerces the C locale to UTF-8 (PEP 538/540), so open(..., encoding=None) resolves to UTF-8 on this box and in CI, and no input distinguishes the mutant here.",
+      "why": "Same class as the ble_visibility.py entries: the mutant differs only where the runner's preferred encoding is not UTF-8, which this environment cannot produce. errors=\"replace\" is unchanged by the mutant, so the \\xff byte the bad-byte tests plant still lands in the same replacement character. Keeping the explicit encoding is correct; killing the mutant would need control of the runner's locale."
+    },
+    {
+      "class": "no-distinguishing-input",
+      "key": "- with open(clock_csv_path, encoding=\"utf-8\", errors=\"replace\") as fh: | + with open(clock_csv_path, encoding=None, errors=\"replace\") as fh:",
+      "probe": "planted by hand under LC_ALL=C and LC_ALL=C.UTF-8 (PYTHONDONTWRITEBYTECODE=1 python -B): tests/test_cpap_clock_companion.py stays green under both. Python coerces the C locale to UTF-8 (PEP 538/540), so open(..., encoding=None) resolves to UTF-8 on this box and in CI, and no input distinguishes the mutant here.",
+      "why": "Same class as the ble_visibility.py entries: the mutant differs only where the runner's preferred encoding is not UTF-8, which this environment cannot produce. errors=\"replace\" is unchanged by the mutant, so the \\xff byte the bad-byte tests plant still lands in the same replacement character. Keeping the explicit encoding is correct; killing the mutant would need control of the runner's locale."
+    },
+    {
+      "class": "no-distinguishing-input",
+      "key": "- with open(clock_csv_path, encoding=\"utf-8\", errors=\"replace\") as fh: | + with open(clock_csv_path, errors=\"replace\") as fh:",
+      "probe": "planted by hand under LC_ALL=C and LC_ALL=C.UTF-8 (PYTHONDONTWRITEBYTECODE=1 python -B): tests/test_cpap_clock_companion.py stays green under both. Python coerces the C locale to UTF-8 (PEP 538/540), so open(..., encoding=None) resolves to UTF-8 on this box and in CI, and no input distinguishes the mutant here.",
+      "why": "Same class as the ble_visibility.py entries: the mutant differs only where the runner's preferred encoding is not UTF-8, which this environment cannot produce. errors=\"replace\" is unchanged by the mutant, so the \\xff byte the bad-byte tests plant still lands in the same replacement character. Keeping the explicit encoding is correct; killing the mutant would need control of the runner's locale."
+    },
+    {
+      "class": "no-distinguishing-input",
+      "key": "- with open(tmp, \"w\", encoding=\"utf-8\") as fh: | + with open(tmp, \"w\", encoding=None) as fh:",
+      "probe": "planted by hand under LC_ALL=C and LC_ALL=C.UTF-8 (PYTHONDONTWRITEBYTECODE=1 python -B): tests/test_cpap_clock_companion.py stays green under both. Python coerces the C locale to UTF-8 (PEP 538/540), so open(..., encoding=None) resolves to UTF-8 on this box and in CI, and no input distinguishes the mutant here.",
+      "why": "Same class as the ble_visibility.py entries: the mutant differs only where the runner's preferred encoding is not UTF-8. The file is json.dump output with the default ensure_ascii, so every byte is ASCII and even a non-UTF-8 locale would write the same bytes; the exact-bytes writer test asserts that content. Keeping the explicit encoding is correct; killing the mutant would need control of the runner's locale."
+    },
+    {
+      "class": "no-distinguishing-input",
+      "key": "- with open(tmp, \"w\", encoding=\"utf-8\") as fh: | + with open(tmp, \"w\", ) as fh:",
+      "probe": "planted by hand under LC_ALL=C and LC_ALL=C.UTF-8 (PYTHONDONTWRITEBYTECODE=1 python -B): tests/test_cpap_clock_companion.py stays green under both. Python coerces the C locale to UTF-8 (PEP 538/540), so open(..., encoding=None) resolves to UTF-8 on this box and in CI, and no input distinguishes the mutant here.",
+      "why": "Same class as the ble_visibility.py entries: the mutant differs only where the runner's preferred encoding is not UTF-8. The file is json.dump output with the default ensure_ascii, so every byte is ASCII and even a non-UTF-8 locale would write the same bytes; the exact-bytes writer test asserts that content. Keeping the explicit encoding is correct; killing the mutant would need control of the runner's locale."
+    }
+  ],
   "cpap_ingest.py": [
     {
       "brief": "CPAP overflow counter reports its absence (residue 2026-11-08-cpap-transport-overflow-has-no-live-writer)",
