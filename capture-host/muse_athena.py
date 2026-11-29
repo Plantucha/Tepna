@@ -90,6 +90,19 @@ OPTICS4_HZ = 64.0
 OPTICS4_LABELS = ("optic 1", "optic 2", "optic 3", "optic 4")
 MOTION_CHANNELS = 6  # int16 little-endian, sample-major
 MOTION_SAMPLES = 3
+MOTION_HZ = 52.0  # brief §2.6: 3 samples a record, 17.58 records/s received
+# WIRE ORDER, and nothing else. Brief §2.6 measured the first three values as an accelerometer and
+# §4 keeps "units and scales of every field" OPEN, so a channel keeps its wire number and no axis
+# name. A name here would travel into the capture file's header columns, and §∅ holds captured bytes
+# immutable: an inference written as a column name cannot be taken back out of the night.
+MOTION_LABELS = ("motion 1", "motion 2", "motion 3", "motion 4", "motion 5", "motion 6")
+MOTION_ACCEL_FIELDS = 3  # brief §2.6: the first three of the six are the accelerometer
+# A CHECK CONSTANT, never a scale applied to a sample. Brief §2.6 measured 16 384 counts per g on ONE
+# record of ONE capture, and §4 requires a second capture before the recorder relies on §2. So the
+# recorder writes raw counts, exactly as the ring's `accraw` stream does for the same reason, and uses
+# this number only to ask whether the three fields read as gravity.
+MOTION_ACCEL_COUNTS_PER_G = 16384.0
+MOTION_GRAVITY_TOL_G = 0.02  # brief §2.6: the norm sat within 2 % of 1 g on the tested record
 
 
 @dataclass(frozen=True)
@@ -205,6 +218,32 @@ def motion(rec: Record) -> list[tuple[int, ...]] | None:
         return None
     v = unpack_lsb(rec.data, 16, signed=True)
     return [tuple(v[s * MOTION_CHANNELS : (s + 1) * MOTION_CHANNELS]) for s in range(MOTION_SAMPLES)]
+
+
+def accel_norm_g(sample: tuple[int, ...]) -> float | None:
+    """The norm of the first `MOTION_ACCEL_FIELDS` values of one motion sample, in g.
+
+    FOR THE GRAVITY CHECK ONLY. No sample is ever written in g: `MOTION_ACCEL_COUNTS_PER_G` comes from
+    one record of one capture (brief §2.6) and §4 holds the scales open, so the recorder writes counts.
+
+    `None`, never 0.0, for a sample too short to hold the three fields. A norm of zero is a LEGAL
+    reading (free fall), so zero can never stand for "there was nothing to measure"."""
+    if len(sample) < MOTION_ACCEL_FIELDS:
+        return None
+    sq = sum(float(v) * float(v) for v in sample[:MOTION_ACCEL_FIELDS])
+    return sq**0.5 / MOTION_ACCEL_COUNTS_PER_G
+
+
+def accel_reads_as_gravity(sample: tuple[int, ...]) -> bool | None:
+    """Is the norm of the first field triple within `MOTION_GRAVITY_TOL_G` of 1 g?
+
+    This answers "do these three fields read as an accelerometer", for one sample, at one instant. It
+    is NOT a verdict on a recording: a headband in motion reads a norm far from 1 g, and that is a
+    true reading, not a decode fault. `None` when `accel_norm_g` could not look."""
+    norm = accel_norm_g(sample)
+    if norm is None:
+        return None
+    return abs(norm - 1.0) <= MOTION_GRAVITY_TOL_G
 
 
 def eeg_samples(rec: Record) -> list[tuple[int, ...]] | None:

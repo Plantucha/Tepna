@@ -51,6 +51,7 @@ _ROW_BY_STREAM = {
     "ppi": lambda w, t: w.write_ppi(t, 1_000_000_000, 61, 980, 3, 0),
     "hr": lambda w, t: w.write_hr(t, 1_000_000_000, 61, [980, 1002]),
     "muse": lambda w, t: w.write_muse(t, 1_000_000_000, 7, b"\x01\x02"),
+    "musemotion": lambda w, t: w.write_muse_motion(t, 1_000_000_000, 7, (16384, 0, 0, 1, 2, 3)),
 }
 
 
@@ -179,6 +180,9 @@ class _FeedSpy:
     def count_step(self, *args):  # the counter-gap rule (`muse`) takes a packet step, not a sample
         self.calls.append(("count_step", *args))
 
+    def note(self, _text):  # an out-of-band MEASUREMENT (`musemotion`): recorded as made, not by text
+        self.calls.append(("note",))
+
     def close(self):
         pass
 
@@ -211,6 +215,12 @@ def _expected_feeds(t):
         "hr": {"seams": [(t, ns)], "runs": None},
         # The first frame has no previous counter and no previous stamp, so its step judges nothing.
         "muse": {"seams": [(t, ns)], "runs": [("count_step", t, None, 7, None)]},
+        # The motion stream steps on the RECORD INDEX, and its first sample also writes the gravity
+        # note — one `count_step` that judges nothing, then the reading, in that order.
+        "musemotion": {
+            "seams": [(t, ns)],
+            "runs": [("count_step", t, None, 7, None), ("note",)],
+        },
     }
 
 

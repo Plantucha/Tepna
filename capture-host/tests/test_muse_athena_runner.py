@@ -13,6 +13,7 @@ import pytest
 
 import capture
 import muse_athena as M
+import writers
 from tests._srcscan import module_source
 
 ADDR = "AA:BB:CC:DD:EE:01"
@@ -51,6 +52,17 @@ def _eeg(counter, tick):
 
 def _optics4(counter, tick):
     return _pkt(counter, _rec(M.TAG_34, 0, tick, 30))
+
+
+def _motion(counter, tick, index=0, samples=None):
+    """One 0x47 record: three samples of six int16 LE, sample after sample (brief §2.6).
+
+    `index` is the record's PER-TAG counter, which the motion sidecar steps on — not the packet
+    counter the raw-frame sidecar steps on."""
+    if samples is None:
+        samples = [(16384, 0, 0, 1, 2, 3)] * M.MOTION_SAMPLES  # 16 384 counts per g: one g at rest
+    data = b"".join(int(v).to_bytes(2, "little", signed=True) for sample in samples for v in sample)
+    return _pkt(counter, bytes([M.TAG_MOTION, index]) + tick.to_bytes(3, "little") + data)
 
 
 def _battery(counter, pct256):
@@ -450,3 +462,73 @@ def test_PLANT_a_reconnect_registers_the_ppg_card_again(tmp_path, monkeypatch):
     _sleeps(monkeypatch, on_sleep)
     asyncio.run(capture.run_muse_athena(_dev(), str(tmp_path)))
     assert reg.count("ppg_TEST0001") == 2, reg
+
+
+# ── THE MOTION STREAM: the gap this unit closed was a decoder with no call site ───────────────────────
+
+
+def test_PLANT_the_first_motion_record_opens_a_motion_card_six_channels_at_52_hz(tmp_path, monkeypatch):
+    reg, pushed = _live_session(monkeypatch, [_motion(1, 1000, index=4), _motion(2, 577923, index=5), _eeg(3, 5000)])
+    asyncio.run(capture.run_muse_athena(_dev(), str(tmp_path)))
+
+    mot_reg = [r for r in reg if r[0][0] == "motion_TEST0001"]
+    assert mot_reg == [
+        (
+            ("motion_TEST0001", "Motion (Muse)", "raw", M.MOTION_HZ, M.MOTION_CHANNELS, M.MOTION_LABELS),
+            {"device": "Muse"},
+        )
+    ], reg
+    mot = [(a, k) for a, k in pushed if a[0] == "motion_TEST0001"]
+    assert len(mot) == 2, pushed  # one push per record, the card registered once
+    rows, hz = mot[0][0][1], mot[0][0][2]
+    assert hz == M.MOTION_HZ and len(rows) == M.MOTION_SAMPLES
+    assert all(len(r) == M.MOTION_CHANNELS for r in rows)
+
+
+def test_PLANT_the_decoded_motion_stream_reaches_its_own_file_beside_the_raw_frames(tmp_path, monkeypatch):
+    """The gap this closed: tag 0x47 decoded and no call site read it, so motion reached the raw frame
+    file and NO decoded stream. One row per sample, both clocks, the wire-order header."""
+    _live_session(monkeypatch, [_motion(1, 1000, index=4), _motion(2, 577923, index=5)])
+    asyncio.run(capture.run_muse_athena(_dev(), str(tmp_path)))
+
+    paths = _files(tmp_path, "*_MOTION.txt")
+    assert len(paths) == 1, paths
+    lines = open(paths[0]).read().splitlines()
+    assert lines[0] == writers.StreamWriter.HEADERS["musemotion"]
+    assert len(lines) == 1 + 2 * M.MOTION_SAMPLES  # two records, three samples each
+    cells = lines[1].split(";")
+    assert cells[1] and int(cells[1]) > 0  # the DEVICE clock column carries the record's own tick
+    assert cells[2:] == ["16384", "0", "0", "1", "2", "3"]
+    # The gravity READING sits beside the file, dated — never in a column name.
+    runs = open(paths[0].replace("_MOTION.txt", "_MOTIONRUNS.txt")).read()
+    assert "basis=record-index" in runs and "motion-gravity" in runs and "within_tol=1" in runs
+
+
+def test_PLANT_a_session_with_no_motion_record_leaves_a_file_that_says_it_LOOKED(tmp_path, monkeypatch):
+    """§∅. A preset with no 0x47 record must be distinguishable from a path that decoded nothing. The
+    header-only file plus a sidecar reading `examined=0` is that distinction, so `not rows` must NOT
+    discard it — only a session that recorded no frame at all drops both."""
+    reg, _ = _live_session(monkeypatch, [_eeg(1, 1000)])
+    asyncio.run(capture.run_muse_athena(_dev(), str(tmp_path)))
+
+    assert [r[0][0] for r in reg] == ["eeg_TEST0001"], reg  # no motion card
+    paths = _files(tmp_path, "*_MOTION.txt")
+    assert len(paths) == 1, paths
+    assert open(paths[0]).read().splitlines() == [writers.StreamWriter.HEADERS["musemotion"]]
+    runs = open(paths[0].replace("_MOTION.txt", "_MOTIONRUNS.txt")).read()
+    assert "# final rule=counter-gap examined=0 rows=0 unexamined=0 errors=0" in runs
+    assert "motion-gravity" not in runs  # nothing was measured, so nothing is claimed
+
+
+def test_PLANT_a_motion_record_index_gap_is_written_beside_the_stream(tmp_path, monkeypatch):
+    """A gap reads as a gap in the sidecar, never as a zero sample: 0 is a legal accelerometer value."""
+    _live_session(monkeypatch, [_motion(1, 1000, index=4), _motion(2, 577923, index=9)])
+    asyncio.run(capture.run_muse_athena(_dev(), str(tmp_path)))
+
+    runs = open(_files(tmp_path, "*_MOTIONRUNS.txt")[0]).read().splitlines()
+    rows = [ln for ln in runs if not ln.startswith("#") and "counter-gap" in ln]
+    assert len(rows) == 1, runs
+    f = rows[0].split(";")
+    assert f[1:5] == ["musemotion", "4", "9", "4"]  # indices 5-8 never arrived
+    samples = open(_files(tmp_path, "*_MOTION.txt")[0]).read().splitlines()
+    assert len(samples) == 1 + 2 * M.MOTION_SAMPLES  # no row stands in for the four absent records

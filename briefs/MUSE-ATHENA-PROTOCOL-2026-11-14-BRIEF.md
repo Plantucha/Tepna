@@ -94,6 +94,12 @@ to `<base>_RAWRUNS.txt` (`_RunSidecar`, rule `counter-gap`; a repeat is `counter
 - [x] 4. Writer: raw notifications immutable (host stamp + packet counter per row); parsed streams beside them; a runs
   sidecar where a counter jump is a gap, never a zero (§∅); host stamp and device tick on every row (§🔒.7).
   Done in unit `musenative`, raw only: the parsed streams move to the app (EEGDex parser, unit `museparse`).
+  MOTION IS THE EXCEPTION, added 2026-11-29 (unit `musemotion`): `<base>_MOTION.txt` carries the six
+  channels in wire order, in raw counts, with both clocks on every row, and its sidecar steps on the
+  per-tag record index (§2.3) and names that basis. It parses at capture for two reasons an app-side
+  parser cannot serve: a consumer reads motion without a tokeniser, and the gravity reading of §2.6 is
+  recorded beside the file at the instant of capture, dated, where §∅ puts a correction. No column
+  names an axis: §4 holds the scales open, so the fields keep their wire numbers.
 - [x] 5. `run_muse_athena` in `capture.py` on the `run_polar` pattern (bleak in the daemon, reconnect, status);
   `capture-host/check.sh` at the 100 % floor. The Gen 1–2 path is not touched.
 - [ ] 6. Branch to the relay for the PR; Wren measures on the box. No deploy by Finch.
