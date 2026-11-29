@@ -24,7 +24,7 @@
 # Speeds per (model, backend) come from SPEEDS below; an unknown model falls back to DEFAULT (Vulkan). Every decision is logged.
 # API: forwards /api/* and /v1/* unchanged (streaming relayed as it arrives); /api/ps and /api/tags merge both GPU servers;
 # GET /router/status reports state. Python 3 stdlib only. The router itself binds 127.0.0.1 only.
-import http.client, http.server, json, os, socketserver, sys, threading, time, collections, statistics
+import http.client, http.server, json, os, re, socketserver, sys, threading, time, collections, statistics
 
 LISTEN = int(os.environ.get('ROUTER_PORT', '11434'))
 BACKENDS = {'rocm': int(os.environ.get('ROCM_PORT', '11436')), 'vulkan': int(os.environ.get('VULKAN_PORT', '11435'))}
@@ -199,6 +199,81 @@ def make_room(model, be):
                 try: call(other, 'POST', '/api/generate', json.dumps({'model': m, 'keep_alive': 0}).encode(), timeout=60); log(f'unloaded {m} from {other} to make room on {be}')
                 except Exception as e: log(f'could not unload {m} from {other}: {e}')
 
+# 2026-11-29 (board #9873, accepted #9874, Crane): VRAM ADMISSION. The card is shared by both Ollama servers, the reranker
+# (tepna-rerank, Vulkan) and the desktop, and each schedules on its own view of free VRAM. On 2026-11-28 a qwen3.8:27b load
+# on Vulkan put 64 of 66 layers on the card (22:09 EST); 5 of that day's 7 ring resets followed in 22:13-22:17. So a chat
+# model that is not resident loads only when the card's free VRAM covers its weights plus VRAM_RESERVE_GIB (the KV cache,
+# compute buffers and the other consumers' growth). Otherwise the request waits, polling every HOLD_POLL s, up to HOLD_FOR s,
+# then gets a 503. Each hold is logged with the free VRAM it read. Embeds are exempt: bge stays functional as priority.
+# A chat model that is resident but NOT wholly in VRAM is unloaded (keep_alive 0) when idle, so it reloads through the gate.
+# Free VRAM that cannot be read is not a number: the load is admitted unchecked, and the log says so.
+VRAM_RESERVE_GIB = float(os.environ.get('ROUTER_VRAM_RESERVE_GIB', '2'))
+HOLD_FOR = float(os.environ.get('ROUTER_HOLD_FOR', '600')); HOLD_POLL = 5.0
+DRM_ROOT = os.environ.get('ROUTER_DRM_ROOT', '/sys/class/drm')
+GIB = 1024 ** 3
+
+def card_vram(root=None):
+    """(free, total) bytes of the card with the most VRAM, or None when no card reports both counters."""
+    root = root or DRM_ROOT; best = None
+    try: names = sorted(n for n in os.listdir(root) if re.fullmatch(r'card[0-9]+', n))
+    except OSError: return None
+    for n in names:
+        d = os.path.join(root, n, 'device')
+        try:
+            with open(os.path.join(d, 'mem_info_vram_total')) as f: total = int(f.read())
+            with open(os.path.join(d, 'mem_info_vram_used')) as f: used = int(f.read())
+        except (OSError, ValueError): continue
+        if best is None or total > best[1]: best = (total - used, total)
+    return best
+
+def model_size(model):
+    """Bytes of the model's weights from /api/tags on any backend, or None when no backend lists it."""
+    for be in BACKENDS:
+        try:
+            for m in json.loads(call(be, 'GET', '/api/tags')[1]).get('models', []):
+                if m.get('name') == model and isinstance(m.get('size'), int) and m['size'] > 0: return m['size']
+        except Exception: pass
+    return None
+
+def admit(size, vram, reserve=None):
+    """(ok, why) for a cold load of `size` bytes against the card's (free, total). An unread figure admits unchecked."""
+    reserve = VRAM_RESERVE_GIB if reserve is None else reserve
+    if vram is None: return True, 'free VRAM unread: admitted unchecked'
+    if size is None: return True, 'model size unknown: admitted unchecked'
+    free, need = vram[0], size + reserve * GIB
+    rel = '>=' if free >= need else '<'
+    why = f'free {free / GIB:.1f} GiB {rel} need {need / GIB:.1f} GiB ({size / GIB:.1f} weights + {reserve:g} reserve)'
+    return free >= need, why
+
+def partial_on(model, res, vram):
+    """The backends that hold `model` but not wholly in VRAM (some layers on the CPU)."""
+    return [be for be in BACKENDS if model in res.get(be, ()) and model not in vram.get(be, ())]
+
+def unload_partial(model, path):
+    """Unload an idle chat model that sits partly off the card, at most once per RELOAD_EVERY s per backend."""
+    if is_embed(model, path): return
+    now = time.time()
+    for be in partial_on(model, resident(), in_vram()):
+        if inflight[be] == 0 and now - reloaded.get(be, 0) >= RELOAD_EVERY:
+            reloaded[be] = now
+            try: call(be, 'POST', '/api/generate', json.dumps({'model': model, 'keep_alive': 0}).encode(), timeout=60); log(f'{path} {model}: unloaded from {be}, not wholly in VRAM; it reloads through the VRAM gate')
+            except Exception as e: log(f'could not unload {model} from {be}: {e}')
+
+def hold_for_room(model, path, req):
+    """(ok, why) for a chat model: wait until the card has room for a cold load. A resident model or an embed passes."""
+    if is_embed(model, path) or any(model in ms for ms in resident().values()): return True, None
+    size, t0, held = model_size(model), time.time(), False
+    while True:
+        with lock: be, _ = choose(model, path, req); make_room(model, be)   # free the other backend's idle chat model first
+        ok, why = admit(size, card_vram())
+        if ok:
+            if held: log(f'{path} {model}: VRAM HOLD released after {time.time() - t0:.0f} s: {why}')
+            return True, why
+        if not held: log(f'{path} {model}: VRAM HOLD: {why}'); held = True
+        if time.time() - t0 >= HOLD_FOR:
+            log(f'{path} {model}: VRAM HOLD gave up after {HOLD_FOR:g} s: {why}'); return False, why
+        time.sleep(HOLD_POLL)
+
 class H(http.server.BaseHTTPRequestHandler):
     protocol_version = 'HTTP/1.1'
     def log_message(self, *a): pass
@@ -211,7 +286,8 @@ class H(http.server.BaseHTTPRequestHandler):
             now = time.time()
             return self.send_json(200, {'resident': resident(), 'placed': placed, 'inflight': dict(inflight),
                                         'boxes': {b: {'addr': f'{h}:{pt}', 'sick': now - sick.get(b, 0) < SICK_FOR} for b, (h, pt) in EMBED_BOXES.items()},
-                                        'speeds': {f'{m}|{b}': v for (m, b), v in SPEEDS.items()}})
+                                        'speeds': {f'{m}|{b}': v for (m, b), v in SPEEDS.items()},
+                                        'vram': card_vram(), 'vramReserveGiB': VRAM_RESERVE_GIB})
         if self.path in ('/api/ps', '/api/tags'):
             models = []
             for be in BACKENDS:
@@ -233,6 +309,10 @@ class H(http.server.BaseHTTPRequestHandler):
             for be, ms in resident().items():
                 if norm(model) in ms: return self.forward(be, body)
             return self.forward(DEFAULT, body)
+        if not is_embed(model, self.path):
+            unload_partial(norm(model), self.path)
+            ok, why_hold = hold_for_room(norm(model), self.path, req)
+            if not ok: return self.send_json(503, {'error': f'router: no room on the card after {HOLD_FOR:g} s: {why_hold}'})
         with lock:
             vram = in_vram() if is_embed(model, self.path) else None
             be, why = choose(model, self.path, req, vram)
@@ -349,6 +429,26 @@ if __name__ == '__main__':
         assert not stale_cpu_copy(m, EMBED_BULK, bulk2, res, cold, False, 1e9)                         # in flight: keep
         assert not stale_cpu_copy(m, other, bulk2, res, cold, True, 1e9)                               # nothing loaded there
         reloaded[EMBED_BULK] = 1e9 - 10; assert not stale_cpu_copy(m, EMBED_BULK, bulk2, res, cold, True, 1e9); reloaded.clear()
+        import tempfile
+        G = GIB
+        assert admit(16 * G, (17 * G, 20 * G), 2) == (False, 'free 17.0 GiB < need 18.0 GiB (16.0 weights + 2 reserve)')  # 22:09 shape: hold
+        assert admit(16 * G, (18 * G, 20 * G), 2)[0] and admit(16 * G, (18 * G, 20 * G), 2)[1].startswith('free 18.0 GiB >= ')  # room: admit
+        assert admit(16 * G, None, 2) == (True, 'free VRAM unread: admitted unchecked')                     # unread is not a zero
+        assert admit(None, (1 * G, 20 * G), 2) == (True, 'model size unknown: admitted unchecked')
+        assert not admit(1 * G, (2 * G, 20 * G), 2)[0]                                                    # the reserve binds alone
+        with tempfile.TemporaryDirectory() as t:
+            assert card_vram(t) is None                                                                   # no card: unread
+            for n, tot, used in (('card0', 2 * G, 1 * G), ('card1', 20 * G, 3 * G), ('card1-DP-1', 99 * G, 0)):
+                os.makedirs(os.path.join(t, n, 'device'))
+                for k, v in (('total', tot), ('used', used)):
+                    with open(os.path.join(t, n, 'device', f'mem_info_vram_{k}'), 'w') as f: f.write(str(v))
+            assert card_vram(t) == (17 * G, 20 * G)                                     # the biggest card; a connector dir is no card
+            with open(os.path.join(t, 'card1', 'device', 'mem_info_vram_used'), 'w') as f: f.write('x')
+            assert card_vram(t) == (1 * G, 2 * G)                                       # an unreadable card is skipped, not zeroed
+        q = 'qwen3.8:27b'
+        assert partial_on(q, {'vulkan': [q], 'rocm': []}, {'vulkan': set()}) == ['vulkan']              # 64/66 layers: partial
+        assert partial_on(q, {'vulkan': [q]}, {'vulkan': {q}}) == [] and partial_on(q, {}, {}) == []    # whole, or not loaded
+        assert hold_for_room('bge-m3:latest', '/api/embed', {}) == (True, None)                          # embeds are exempt
         print('ollama-router selftest ok'); sys.exit(0)
     log(f'start: listen {LISTEN}, backends {BACKENDS}, default {DEFAULT}')
     S(('127.0.0.1', LISTEN), H).serve_forever()
