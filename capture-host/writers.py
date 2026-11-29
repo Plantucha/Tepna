@@ -45,6 +45,12 @@ from typing import Iterable, TextIO, cast
 # so this is not a cycle.
 import oxyii as _oxyii
 
+# The headband's motion layout and its field count live with the decoder, not here. The header columns
+# below are BUILT from `MOTION_LABELS`, so a column name and a decoded field cannot drift apart — the
+# failure a parity test would only report after the fact. `muse_athena` is PURE and imports nothing
+# local, so this is not a cycle either.
+import muse_athena as _muse
+
 # The writers use big OS buffers for throughput (StreamWriter 1 MB, Spo2CsvWriter 64 KB) and would
 # otherwise only hit disk on close(). Overnight that means a hard kill or power loss loses the entire
 # unflushed tail (up to a full buffer — minutes of ECG, or ~an hour of the slow 1/s SpO2 stream). So
@@ -124,7 +130,13 @@ RUN_MIN_BY_STREAM = {
 COUNTER_GAP_RULE = "counter-gap"
 COUNTER_REPEAT_RULE = "counter-repeat"  # the same counter twice: a repeat, never "255 frames lost"
 COUNTER_MOD = 256  # the Muse Athena packet counter is one byte (MUSE-ATHENA-PROTOCOL brief §2.1)
-COUNTER_GAP_STREAMS = ("muse",)
+COUNTER_GAP_STREAMS = ("muse", "musemotion")
+# WHICH COUNTER each stream steps on. The raw-frame stream steps on the packet counter; the decoded
+# motion stream steps on the per-tag RECORD INDEX, which is a different counter of the same modulus
+# (brief §2.3). The basis is written into the sidecar's own header line, so a reader never has to
+# guess which counter a gap row counted — and `basis=packet-counter` over record indices would be a
+# false label on a true measurement.
+COUNTER_GAP_BASIS = {"muse": "packet-counter", "musemotion": "record-index"}
 
 # ── BRACKETING — the sidecar EMITS THE MEASUREMENT and names nothing (owner ruling D5, 2026-09-19) ────
 # What shipped for one afternoon (#2675) named two kinds from the morning's finger-off capture: `absence`
@@ -1482,6 +1494,19 @@ class _RunSidecar:
             # writer — but it IS counted, because a silent isolation reads exactly like a clean run.
             self.errors += 1
 
+    def note(self, text: str) -> None:
+        """One `# ` comment line: a MEASUREMENT about the stream that is not a run.
+
+        It is the out-of-band place an inference belongs. A reading about the stream can be written,
+        dated and read back without changing one captured byte, which is what §∅ asks of a correction.
+        Isolated exactly as `feed` is: an exception is counted, never raised into the recording."""
+        if self._fh is None:
+            return
+        try:
+            self._fh.write(f"# {text}\n")
+        except Exception:  # noqa: BLE001 - a note about a night must never end it
+            self.errors += 1
+
     def _note_sample(self, channel: str, value) -> None:
         """Every non-annotation sample: extend the channel's recent window and every row still waiting
         for its after-window; a row whose window is complete is written with its class."""
@@ -1824,8 +1849,9 @@ class _CounterGapSidecar(_RunSidecar):
         try:
             self._fh = open(self.path, "a" if resumed else "w", buffering=1 << 16, newline="\n")
             if not resumed:
+                basis = COUNTER_GAP_BASIS.get(stream, "packet-counter")
                 self._fh.write(
-                    f"# stream={stream} rule={COUNTER_GAP_RULE} modulus={COUNTER_MOD} basis=packet-counter "
+                    f"# stream={stream} rule={COUNTER_GAP_RULE} modulus={COUNTER_MOD} basis={basis} "
                     f"value=previous-counter first_index=counter n_samples=absent-frames dur_ms=host-step\n"
                 )
                 self._fh.write(self.HEADER + "\n")
@@ -1929,6 +1955,14 @@ class StreamWriter:
         # packet counter (blank when the frame header does not hold), `bytes` its length, and the
         # device clock is the first record's tick unwrapped at 2^28 ns (`muse_athena.TickClock`).
         "muse": "Phone timestamp;sensor timestamp [ns];counter;bytes;hex",
+        # THE HEADBAND'S MOTION STREAM — six channels in WIRE ORDER, in RAW COUNTS. Its own stream key
+        # for the reason `accraw` has one: the column set IS the contract a reader resolves units from.
+        # No column says X, Y or Z. Brief §2.6 measured the first three fields as an accelerometer at
+        # 16 384 counts per g, and brief §4 holds "units and scales of every field" open and asks for a
+        # second capture before the recorder relies on §2. An axis name in a header is not a reading a
+        # later measurement can correct: §∅ holds captured bytes immutable, so the inference goes to
+        # the sidecar beside the file, dated, and the columns keep their wire numbers.
+        "musemotion": "Phone timestamp;sensor timestamp [ns];" + ";".join(f"{c} [raw]" for c in _muse.MOTION_LABELS),
         "rr": "Phone timestamp;RR-interval [ms]",
         "gyro": "Phone timestamp;sensor timestamp [ns];X [dps];Y [dps];Z [dps]",
         "mag": "Phone timestamp;sensor timestamp [ns];X [G];Y [G];Z [G]",
@@ -2056,6 +2090,7 @@ class StreamWriter:
         elif stream in COUNTER_GAP_STREAMS:
             self._runs = _CounterGapSidecar(path, stream)
         self._prev_counter: int | None = None  # counter-gap streams: the last frame's counter
+        self._gravity_noted = False  # the motion stream notes its gravity reading ONCE per session
         self._prev_phone: _dt.datetime | None = None
         # §1.4: seams are emitted where the clocks ARRIVE. Every device-clocked writer already
         # receives `phone` and `sensor_ns` taken at the notification, so recording here costs no
@@ -2197,6 +2232,35 @@ class StreamWriter:
             f"{len(payload)};{payload.hex()}\n",
             phone,
         )
+
+    def write_muse_motion(self, phone: _dt.datetime, sensor_ns: int | None, index: int | None, values) -> None:
+        """One decoded motion sample: six channels in WIRE ORDER, in raw counts, with BOTH clocks.
+
+        `index` is the record's per-tag index (brief §2.3), which the counter-gap sidecar steps on: a
+        step that is not +1 is a gap, and the gap is written there rather than as a zero sample (§∅).
+        A sample too short for a column leaves that column EMPTY — a zero is a legal accelerometer
+        reading, so it can never stand for a field the decoder did not produce.
+
+        The gravity reading goes to the sidecar, ONCE, at the first sample of the session. It says
+        what the first field triple measured at one instant; it is not a verdict on the night, and it
+        never gates the recording. The axes are therefore FOUND by gravity and NAMED nowhere."""
+        self._seams.feed(phone, sensor_ns)
+        runs = cast(_CounterGapSidecar, self._runs)  # a `musemotion` writer always builds one
+        dur_ms = None if self._prev_phone is None else (phone - self._prev_phone).total_seconds() * 1000.0
+        runs.count_step(phone, self._prev_counter, index, dur_ms)
+        self._prev_counter, self._prev_phone = index, phone
+        if not self._gravity_noted:
+            self._gravity_noted = True
+            norm = _muse.accel_norm_g(tuple(values))
+            ok = _muse.accel_reads_as_gravity(tuple(values))
+            runs.note(
+                f"motion-gravity at={_phone_ts(phone)} fields=1-{_muse.MOTION_ACCEL_FIELDS} "
+                f"norm_g={'' if norm is None else f'{norm:.4f}'} "
+                f"within_tol={'' if ok is None else int(ok)} tol_g={_muse.MOTION_GRAVITY_TOL_G} "
+                f"counts_per_g={_muse.MOTION_ACCEL_COUNTS_PER_G:.0f} scope=first-sample basis=brief-2.6"
+            )
+        cols = ["" if i >= len(values) else str(values[i]) for i in range(len(_muse.MOTION_LABELS))]
+        self._row(f"{_phone_ts(phone)};{_ns_col(sensor_ns)};{';'.join(cols)}\n", phone)
 
     def write_ppi(
         self, phone: _dt.datetime, sensor_ns: int | None, hr: int, pp_ms: int, err_ms: int, flags: int
