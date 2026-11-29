@@ -68,7 +68,7 @@ machine two metres away that never moves.
 ## 3 · 🔴 THE RETRACTION: recovery restores the LINK, not the DATA
 
 The first recommendation from this evidence was **"prefer the UB500"**, because its documented
-intermittent deafness is **auto-recovered by the `tepna-btreset` ladder** while the Intel's missing
+intermittent deafness is **auto-recovered by the `tepna-btreset` ladder** while the Intel's absent
 sensitivity is not recoverable by anything.
 
 **That reasoning is wrong, and the way it is wrong generalises.** Recovery restores the *link*. An
@@ -81,7 +81,7 @@ A recovery ladder bounds a fault's *duration*; it says nothing about its *cost*.
 
 ## 4 · What this does NOT say
 
-- **It does not rank the adapters.** The Sena's scan numbers are confounded (the daemon uses it as the
+- **It does not rank the adapters.** Confounders affect the Sena's scan numbers (the daemon uses it as the
   live capture adapter, so a scan competes with its own operations); the UB500 hears ~6× what the Intel
   does with a deeper floor. Sensitivity and stall behaviour are different axes; this measures the second.
 - **n = 1 for the Sena arm** — three UB500 nights against one Sena night.
@@ -97,7 +97,7 @@ different nights.
 
 ## Done when
 
-- [ ] ≥ 3 Sena wearable nights before 0 s is quoted as characteristic.
+- [ ] ≥ 3 Sena wearable nights before anyone quotes 0 s as characteristic.
 - [ ] The 0.66 % malformed-frame rate on the CPAP link explained — **stable** across all three sessions
       that night (75/11,349 · 46/6,874 · 1,040/156,042), so it is a property of the link or the parser,
       not noise.

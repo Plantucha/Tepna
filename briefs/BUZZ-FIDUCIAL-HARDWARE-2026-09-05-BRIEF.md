@@ -4,7 +4,7 @@
 # The commanded buzz is a real cross-device marker — but only by co-location, and never as a clock
 
 Nine commanded buzzes across three runs, three devices on one box, live capture. **The marker works.
-The timing route it was proposed for does not, and the repo already said so.**
+The timing route it served as a proposal for does not, and the repo already said so.**
 
 ## 1 · The headline: co-location, confirmed on hardware
 
@@ -61,7 +61,7 @@ Timing the artifacts anyway gave **+440 ms (spread 80)** and **+388 ms (spread 2
 clock sync of **3.4 s** moved it **52 ms**, i.e. inside the run-to-run noise. That is consistent with
 `PAT-UNDER-PERBLOCK-ALIGNMENT` §3e, which measured ACC anchors disagreeing **with themselves** by
 1171–3094 ms and concluded no model built on them can work. **This session built a fourth such model
-before reading that.** It is recorded here so a fifth is not built.
+before reading that.** We record it here so nobody builds a fifth.
 
 ## 4 · Three offset methods compared, on the same session
 
@@ -71,12 +71,12 @@ before reading that.** It is recorded here so a fifth is not built.
 | **B** hostAxis running median | *typical* transport incl. queueing | +2428.8 ms | IQR 311.6 |
 | **A** ACC buzz artifact | event via back-timed stamps | +440 / +388 ms | 80 / 206 |
 
-**They must not be averaged — they estimate different quantities**, and the mechanism is the packet
+**Do not average them — they estimate different quantities**, and the mechanism is the packet
 asymmetry: H10 **191 packets/min**, Verity **29/min**. The Verity's fewer, larger packets wait longer,
 so the *median* inherits that queueing while the *minimum* strips it. This is why NTP filters on the
 minimum, and `CROSS-DOMAIN-METHODS-FOLLOWUPS` already records the repo agreeing with that citation.
 
-**The min-filter's sample-size bias was measured, not assumed:** re-drawing the H10's minimum 400 times
+**We measured the min-filter's sample-size bias, not assumed it:** re-drawing the H10's minimum 400 times
 at the Verity's n=4953 moves it **+1.8 ms** (p5–p95 154.0–158.3). The estimator has converged; the bias
 is negligible and the raw +996.5 becomes **+994.7 ms** corrected.
 
@@ -114,7 +114,7 @@ the structure that matters.
 3. **Report offset-versus-time, never a scalar**, per §3e.4's wandering result.
 4. **Do not build a fifth motion-based estimator.**
 
-**Done when** *(none of these are claimed here)*
+**Done when** *(we claim none of these here)*
 
 - [ ] a normal on-body night measured by method C, to test whether +995 ms is tonight-specific
 - [ ] offset-versus-time over hours, IQR against §3e.4's 39–128 ms

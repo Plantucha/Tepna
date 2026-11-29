@@ -74,7 +74,7 @@ All request+response traffic rides **one** GATT characteristic:
 
 - Service `0000FEEE`, **MTU characteristic `FB005C51`** (write the request, reassemble the response
   from its notifications). `FB005C52`/`53` (D2H/H2D) are unused for a read.
-- A request is wrapped **twice**:
+- The client wraps a request **twice**:
   1. **RFC60** — a 2-byte little-endian length prefix over the protobuf (`[len&0xFF, (len>>8)&0x7F]`;
      top bit of byte 1 = 0 for REQUEST).
   2. **RFC76** air-packets — 1-byte header per packet: `bit0 = next` (0 first, 1 continuation) ·

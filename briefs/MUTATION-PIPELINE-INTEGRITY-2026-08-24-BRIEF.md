@@ -47,7 +47,7 @@ next reader acts on it — here, by planning four re-crawls that were never need
 ## 3 · Amnesia presenting as convergence
 
 Defect 5 is the one that made everything look finished. `journalVerdict` tested `!lastN` before `hit`,
-and a seed-pool kill sets `hit` while spending no tier — so it was journalled `NOPROPOSAL` and
+and a seed-pool kill sets `hit` while spending no tier — so the code journalled it as `NOPROPOSAL` and
 discarded. **1271 per run.** Nothing new reached the journal, so:
 
 - the distill output came out **byte-identical** to the previous day's apart from one date digit;
@@ -69,7 +69,7 @@ if (/^THREW/.test(mutStr) && /^THREW/.test(origStr)) …              // origStr
 ```
 
 **A dead branch that names a specific case is a bug carrying its own signature.** Both were found by
-reading the code that *described* the missing behaviour, not by tracing the failure. Worth a sweep:
+reading the code that *described* the absent behaviour, not by tracing the failure. Worth a sweep:
 unreachable branches whose condition names a real scenario are a searchable class.
 
 ## 5 · What actually caught each one
@@ -133,7 +133,7 @@ is the one that discriminates.**
       code — so a mutant that timed out under load vanished and the gate reported every mutant killed
       about one no test ever saw. A zero-mutant guard that keys on status strings inherits exactly
       that. Key on ENTRY PRESENCE under the glob prefix, which is what the box already says.
-- [ ] **`before` is stored `.slice(0, 120)`** — would corrupt a replay on a longer line. **0 of 165
+- [ ] **The crawler stores `before` as `.slice(0, 120)`** — this would corrupt a replay on a longer line. **0 of 165
       records reach the cap**, so it is theoretical; recorded so it is not rediscovered as a surprise.
 
 ## 6a · AUDIT 2026-08-28 — item by item, against the code and the corpus
@@ -154,18 +154,18 @@ open failure. **Two of the five were already done.**
 `OXYII-G1-TRANSACTIONAL-SYNC-FOLLOWUPS-2026-08-23` records both — *"the mutation-cache re-key passed
 its first-run control (#1726, `mmeta.py`), and the zero-mutant-module guard refuses on the induced
 failure"* — while this brief has carried them as open for four days. Nobody was wrong locally: the
-work was done, and it was stamped where it was executed rather than where it was proposed.
+work was done, and the team stamped it where they executed it rather than where they proposed it.
 
 That is the third instance of this shape in one week, and the correction is the standing one:
 **stamp the closure at the narrative, not only at the changelog** — and when a sibling brief executes
-your item, the stamp is owed in BOTH places.
+your item, you owe the stamp in BOTH places.
 
 ⚠️ **6.4 shipped by a DIFFERENT mechanism than proposed, and that is worth recording rather than
 smoothing over.** This brief specified *"keyed on `exit_code_by_key` entries under the glob prefix"*;
 `mutate_diff.py` instead keys on `mmeta.generated_count(work, module, g) == 0` and a separate
 `_crashed` list, and hands `_ran` back in both cases (`_ran -= 1`). The brief's stated objection to
 the alternative — *"the `_ran` counter cannot express it: a crashed invocation increments it"* — is
-answered by decrementing it rather than by re-keying. The concern is satisfied; the proposed
+answered by decrementing it rather than by re-keying. The change satisfies the concern; the proposed
 implementation is not the one that landed. A reader comparing the two would otherwise conclude the
 item was still open.
 

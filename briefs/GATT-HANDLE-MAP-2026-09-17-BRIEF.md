@@ -169,7 +169,7 @@ report the WHOLE table rather than a verdict about one characteristic.
       This is the load-bearing one: a wrong handle is silent, and silence is the failure mode.
 - [ ] A device that exposes **no** Database Hash falls back to today's path **visibly** (a counter or a
       status field), never silently. ⚠️ **RE-READ 2026-11-04 (Magpie): still open, and now with the gap named.** `gattmap.snapshot()` exists and `test_a_device_with_NO_database_hash_is_checkable_against_itself_only` covers the accessor. Nothing publishes either one: `webmon.py` holds no `gattmap` reference at all, so `/state` shows an operator nothing. The visible surface is the work, not the accessor.
-- [x] `_settle_gatt_chars` is **still present and still firing** — **TICKED 2026-11-04 (Magpie):** six sites in `capture.py`, and `test_settle_rebuilds_the_snapshot_and_the_retry_never_runs`, `test_settle_gives_up_after_a_bounded_number_of_rebuilds_and_says_so` and two siblings in `tests/test_cpap_stream.py` drive it. Original text: or its removal is a separate,
+- [x] `_settle_gatt_chars` is **still present and still firing** — **TICKED 2026-11-04 (Magpie):** six sites in `capture.py` use it. `test_settle_rebuilds_the_snapshot_and_the_retry_never_runs`, `test_settle_gives_up_after_a_bounded_number_of_rebuilds_and_says_so` and two siblings in `tests/test_cpap_stream.py` drive it. Original text: or its removal is a separate,
       evidence-backed change.
 - [x] `capture-host/check.sh` green (ruff · shellcheck · `pytest --cov --cov-branch
       --cov-fail-under=100`) — **TICKED 2026-11-04 (Magpie): I ran the script, not a pytest line.** `PYTHON=capture-host/.venv/bin/python ./check.sh` reads `✓ ruff · shellcheck · pytest · unwired · covscope · mypy-ratchet · format`, verdict PASS, EXIT zero, mypy at its baseline. A worktree's default interpreter REFUSES the gate rather than faking it, and the refusal names the venv — so an absent tool reads as NOT_RUN here, never as a pass.
@@ -178,7 +178,7 @@ report the WHOLE table rather than a verdict about one characteristic.
 
 ## 5 · Sequencing and risk
 
-**This changes how every characteristic is addressed on the capture box**, so it is the highest-blast-
+**This changes how we address every characteristic on the capture box**, so it is the highest-blast-
 radius unit currently open. Land it behind the existing path rather than in place of it: discover and
 persist first, address by handle second, and keep the UUID path reachable until a night of real
 captures has run both. The AS11/CPAP rail is the one with the measured failure, so it is the natural

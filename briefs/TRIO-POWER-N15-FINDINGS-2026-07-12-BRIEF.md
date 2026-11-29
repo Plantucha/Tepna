@@ -182,12 +182,12 @@ sensor-trio-power-analysis.js DEV"*, with **nothing enforcing it**.
 
 **This is not hypothetical: it bit during this very attempt.** A stale cached copy left the page on the old
 hat and the worker on the new one, and the tool cheerfully **REPORTED planted σ = 2.72/1.86/1.94 while
-SIMULATING at 2.60/1.58/1.85**, producing a plausible-looking, wrong min-N table. It also briefly convinced
+SIMULATING at 2.60/1.58/1.85**, producing a wrong min-N table that looked right. It also briefly convinced
 me the GPU lane disagreed with the CPU lane — **it does not**: on a clean origin the two are **bit-for-bit
 identical** on every half-width and the same min-N table. That false alarm was entirely the desync.
 
 **SHIPPED in this change:** a `Trio planted σ is single-valued` gate — page ≡ CPU ≡ GPU, and pinned to the
-value the published tables were computed at. Verified to red on a one-file drift.
+value at which we computed the published tables. Verified to red on a one-file drift.
 
 ## 🐞 Bug the attempt exposed (also shipped)
 

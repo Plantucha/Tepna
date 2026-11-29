@@ -12,7 +12,7 @@
 
 ## Why it was archived
 
-It was deferred at birth (2026-06-24), re-reviewed on 2026-07-04 — *premises intact, still deferred* — and
+We deferred it at birth (2026-06-24), re-reviewed it on 2026-07-04 — *premises intact, still deferred* — and
 carried unchanged for another month. Twice-affirmed non-work is not a plan; it is a decision that was
 already made. Archiving records the decision instead of leaving a standing invitation to pick it up.
 

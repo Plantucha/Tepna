@@ -40,7 +40,7 @@ the module-registry-into-one-classic-`<script>` shape is the right target — it
 
 **(c) Valid non-null `manifestHash` + byte-identical export?** **Yes.** `spike/GlucoDex.esm.html` →
 `manifestHash 023172618bf1` (a real 12-hex; `build-core` and the `manifest-gate.js` page function agree; **not
-`null`**, so it is NOT the retired legacy format that would red GATE A). And ESM is proven inert *by
+`null`**, so it is NOT the retired legacy format that would red GATE A). And computation proves ESM inert; *by
 computation, not assertion*: `GlucoDex.compute()` on both committed synthetic inputs reproduces the export
 **byte-identical**, ESM ≡ classic global-scripts ≡ the committed golden (volatile-stripped, the equiv gate's own
 exclusion set) — `synthetic_glucodex_lingo.csv` → `bd102bb68cf9fdce`, `…_gap.csv` → `56f4b65aed8f8967`, both

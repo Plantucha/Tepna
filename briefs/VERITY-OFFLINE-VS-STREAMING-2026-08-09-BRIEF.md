@@ -40,7 +40,7 @@ returns `ERROR_DISK_FULL`; **Limit 2, 300 KB–2 MB**, *all active recordings ar
 | 44 Hz | 238 | 2.45 h | 1.91 h | 22 min |
 | 28 Hz (the offline floor) | 151 | 3.85 h | 3.01 h | 34 min |
 
-⚠️ **The 28 Hz row is optimistic and should not be planned against.** Delta compression pays for
+⚠️ **The 28 Hz row is optimistic, so do not plan against it.** Delta compression pays for
 sample-to-sample similarity; thinning the grid makes each delta larger, so B/sample rises as the rate
 falls. 5.407 is a *55 Hz* measurement. And `PPG-SAMPLE-RATE-AND-PAT` §4 puts the interpolation cliff at
 22 Hz and says explicitly **do not sit near it** — the cliff moves *up* with heart rate.
@@ -79,7 +79,7 @@ against §1 and it is actually §1's best corroboration.
   counts against the budget; the run above therefore starts at ~1.5 h, not 2.0.
 * **Limit 2 auto-stops without saying so.** The night ends early and the file still parses, still has
   a valid header, still decodes with zero warnings. That is `POLAR-ONBOARD-BACKUP` §0.2's
-  fabricated-absence class, and it is the exact shape this repo keeps being bitten by: *the check ran
+  fabricated-absence class, and it is the exact shape that keeps biting this repo: *the check ran
   and reported success about something it never examined* (CLAUDE.md §👥.4b).
 * **PPG cannot be online and offline at once** (`POLAR-ONBOARD-BACKUP` §2). So during the offline
   recording there is **no live PPG**, hence no live stall detection — the one signal that would tell
@@ -133,8 +133,8 @@ recording could only have covered the first ~1.5 h of the night anyway.
 
 ⚠️ **This is one night on one box.** It is enough to refute *"streaming is lossy, therefore record
 offline"*, which was the load-bearing claim; it is not enough to conclude the link never loses data.
-The measurement is one command (`gapcheck` over a night directory) and should be repeated before any
-configuration change is credited with an improvement.
+The measurement is one command (`gapcheck` over a night directory). Repeat it before any
+configuration change gets credit for an improvement.
 
 ---
 
@@ -213,7 +213,7 @@ fixed) — but there is a second, independent blocker that a config fix does not
   (`Polar Verity Sense ppg options: rate_hz=[55]`) — and `polar_pmd.chosen_rate` honours a `prefer`
   **only if the device offers it**, by design, *silently* falling back otherwise. So
   `rates: {ppg: 176}` in `config.yaml` would produce 55 Hz and no error.
-* SDK mode is entered with `02 09` and exited with `03 09`, **requires every stream stopped**
+* You enter SDK mode with `02 09` and exit it with `03 09`; it **requires every stream stopped**
   (`ERROR_INVALID_STATE` 12 otherwise), and does not survive a power cycle — so it must be re-entered
   on every reconnect, inside the negotiation loop, before the settings query.
 
@@ -234,7 +234,7 @@ priced against.
 1. **MAG off, GYRO off.** −98.4 MB/night (39 % of the Verity's bytes and its airtime), one relative
    L/R label and one informational flag lost, and a motion index that stops carrying a 0.096 pedestal.
    Already decided in `DEVICE-RATE-TRUTH` §5; §3 above supplies the consumer analysis that decision
-   was missing, and it strengthens rather than weakens it. **Landing this is a field action** — the
+   was absent, and it strengthens rather than weakens it. **Landing this is a field action** — the
    box's `config.yaml` is gitignored and diverges from the checkout (measured again today: the box has
    `ppi` enabled and `mag: 10`, the checkout copy has neither);
    verify from the daemon log, never from the file.
@@ -267,7 +267,7 @@ priced against.
 `probe_polar_usb.py` established in August's first week that PS-FTP rides the dock's HID pipe and
 serves one request per re-enumeration. Two corrections from re-running it on 2026-08-09:
 
-**`tepna-usbreset.sh` is deployed now**, so the window is openable in software —
+**We have deployed `tepna-usbreset.sh` now**, so the window is openable in software —
 `sudo -n /usr/local/lib/tepna/tepna-usbreset.sh 0da4:0008` → `re-enumerated: 1-1 devnum 12 -> 13`, and
 the next GET succeeds. The probe's header said it was not deployed; that was true when written. The
 one-request limit is unchanged, so this is still not a pull path — but the measurement is now

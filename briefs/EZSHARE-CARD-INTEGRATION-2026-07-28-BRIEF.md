@@ -7,7 +7,7 @@
 
 # Harvesting a CPAP card over an access-point SD adapter — what actually bites
 
-Everything here was measured on a real ResMed AirSense with a genuine ez Share card, on a Linux box
+We measured everything here on a real ResMed AirSense with a genuine ez Share card, on a Linux box
 running the harvest as a hardened systemd service. Nothing is from a datasheet. Where a number appears
 it was read off the wire or the filesystem on **2026-07-28**, and every item marked ⚠ cost real debugging
 time and, in two cases, lost data.
@@ -39,7 +39,7 @@ The card serves an HTML directory listing with a human-readable size column:
 | 25 KB | 25 032 | 24.45 | 25 |
 
 **Why it matters.** The obvious completeness test — *"did I receive roughly what the listing promised?"*
-— is usually written as a symmetric tolerance: `|received − printed| ≤ half the last displayed digit`.
+— usually becomes a symmetric tolerance: `|received − printed| ≤ half the last displayed digit`.
 That is the correct model for a value that was **rounded**. Under **ceil** a complete file may be up to a
 whole quantum *smaller* than printed and can never be larger, so a symmetric window rejects **every file
 whose fractional KB part is below 0.5** — approximately half of them, forever.
@@ -83,9 +83,9 @@ Accept-Ranges: bytes        ← and a Range request really does return 206
 2.9 MB — the high-resolution flow/pressure waveform). A 197-night archive is **~530 MB**. The steady-state
 incremental pull is one night, so skip-if-present is what makes this cheap, not bandwidth.
 
-**Directory convention:** files are foldered by **session start date** (`DATALOG/20260727/…` for a night
+**Directory convention:** the machine folders files by **session start date** (`DATALOG/20260727/…` for a night
 that began 07-27 21:29 and ended the following morning). The machine creates tomorrow's directory
-*empty* before writing to it, so an empty newest directory is normal and not a missing night.
+*empty* before writing to it, so an empty newest directory is normal and not an absent night.
 
 ## 3 · Associating to it from Linux, and what privileges you actually need
 
@@ -119,7 +119,7 @@ removes all of it.
 Two traps, both of which we shipped:
 
 1. **Do not use `/run/…` and create it with `sudo mkdir`.** That needs a sudoers entry beyond the three
-   above. Ours was missing, the directory never existed, `wpa_supplicant -B` could not create its control
+   above. Ours was absent, the directory never existed, `wpa_supplicant -B` could not create its control
    socket, exited 255, and the failure was reported as *"the Wi-Fi profile would not come up"*. The
    privilege was never necessary: **wpa_supplicant runs as root and can write into any directory that
    exists — the directory itself does not have to be root-owned.**
@@ -170,7 +170,7 @@ Either is fine; the `/sys` route needs no unit change at all.
 It exits non-zero when one is **already running** on the interface (`nl80211: deinit ifname=…`), and one
 often is, because the only thing that reaps it is the `wpa_cli terminate` that §3c just showed you cannot
 run. An inherited supplicant associates perfectly well. Log the non-zero result and **fall through to the
-association poll** — it is bounded, so the worst case is unchanged, while the common case stops reporting
+association poll** — it has a bound, so the worst case is unchanged, while the common case stops reporting
 a phantom failure.
 
 ## 4 · ⚠ The card is a routing dead end. Guard the default route.

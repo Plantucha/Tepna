@@ -9,7 +9,7 @@
 # Differentiator — the nightly series gets a change detector (the "derivator", reading two: d/dt across nights)
 
 **SIZED, NOT BUILT.** Owner ruling 2026-10-04 ("should we build derivator?" → "both"). This is the second
-reading: the time derivative. Every night is judged on its own (`QC-VERDICT`, `LOSS-VERDICT`, `SOLID-VERDICT`,
+reading: the time derivative. The gate judges every night on its own (`QC-VERDICT`, `LOSS-VERDICT`, `SOLID-VERDICT`,
 the per-night hat), and the trio table re-derives over the whole corpus, but nothing watches the **series** of
 nightly figures for the night something changed. Two changes this cycle were found late, by hand:
 
@@ -42,7 +42,7 @@ morning:
 - **∅ rule:** a night with no verdict file (unsettled, as 2026-10-02 was for 12 h) is a point of *unknown*,
   not a gap to skip and not a zero; three unknown nights running is itself a named change ("the box has not
   judged a night since …").
-- One line per moved figure goes to the morning report; nothing is filed automatically — a bird reads it.
+- One line per moved figure goes to the morning report; the tool files nothing automatically — a bird reads it.
 
 ## 2 · What it reads first (the adoption set)
 

@@ -70,8 +70,8 @@ publishes a `contributions` block beside it:
 - `share` is `|delta| / Σ|delta|`, so shares sum to 1 over the inputs listed; `delta` keeps the sign and the
   figure's unit, never a percentage of a percentage.
 - `dominant` is the largest `|delta|`; it is what a render names first and what a reader quotes.
-- **∅ rule:** an input that was absent or refused is listed with `delta: null` and the refusal's reason, never
-  omitted and never 0 — a missing leg is a contribution of *unknown*, and the hat's UNDERPOWERED verdict is
+- **∅ rule:** the block lists an input that was absent or refused with `delta: null` and the refusal's reason, never
+  omitted and never 0 — an absent leg is a contribution of *unknown*, and the hat's UNDERPOWERED verdict is
   the case where that matters.
 - A figure with ONE input has no block (nothing to attribute); a figure over a single device's own streams is
   not fused unless it crosses streams with independent axes (ring SpO₂ vs ring PPG is two streams, one device,
@@ -92,7 +92,7 @@ it is a damped-Newton iteration, so it has no closed-form partials (residue `202
 No reader-facing surface shows a σ from it. The trio card shows its pass count only, and the independence panel shows a ρ-collapse point.
 Add it here only when a surface starts to show its σ.
 
-Everything else is out until it is added here; `verify:verdict-adoption` gains a `contributions` leg that reds
+Everything else is out until someone adds it here; `verify:verdict-adoption` gains a `contributions` leg that reds
 a figure in this table without the block and a block whose shares do not sum to 1 ± 1e-9.
 
 ## 3 · Cost, measured where it can be

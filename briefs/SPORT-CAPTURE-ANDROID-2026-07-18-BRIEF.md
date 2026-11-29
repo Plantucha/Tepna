@@ -26,7 +26,7 @@
 
 ## 0 · Identity & invariants (inherit, do not re-derive)
 
-The sport capture host is a **producer**, exactly like `capture-host/`. It is **out-of-suite**: it is
+The sport capture-host is a **producer**, exactly like `capture-host/`. It is **out-of-suite**: it is
 NOT a Dex node, NOT bundled by `tools/build.mjs`, NOT covered by `Dex-Test-Suite.html` /
 `verify-provenance.html` / `BUILD-MANIFEST.json`. It obeys these inherited invariants and nothing new:
 
@@ -282,7 +282,7 @@ resolution is the same one the bedside host already uses:
   monitor inherits that discipline: **raw + device-reported only**.
 
 If, later, real-time coaching is wanted as a *product*, that is a deliberate, separately-briefed
-decision to run a Dex compute path on-device — not something this capture host smuggles in.
+decision to run a Dex compute path on-device — not something this capture-host smuggles in.
 
 ---
 
@@ -511,7 +511,7 @@ first ms, gap-honest), and the file opens in `ECGDex.html` yielding R-peaks + a 
 hardware. **Phase 1 is done when** that holds for every Polar stream concurrently **and** the §12
 cross-device agreement gate passes on real hardware (H10↔Verity ≤ 0.5 s, `wearable-sync.mjs`-measured)
 with the clock-provenance sidecar written: a phone capture that does not discipline the sensor clocks
-is a PSL clone and does not justify the build. The brief flips to **DONE** when the capture host reliably produces routable, Clock-Contract-
+is a PSL clone and does not justify the build. The brief flips to **DONE** when the capture-host reliably produces routable, Clock-Contract-
 correct sport sessions validated end-to-end into the Dex apps, with the Android CI green and a
 `how-to-collect/sport-android.md` written. Follow-ups →
 `SPORT-CAPTURE-ANDROID-FOLLOWUPS-YYYY-MM-DD-BRIEF.md`.

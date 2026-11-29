@@ -39,7 +39,7 @@ The three ways it went wrong are worth keeping, because each is cheap to repeat:
 | **73** | the predicate above |
 
 **Living docs are not backlog.** 32 of the 487 are `REFERENCE`/`CHECKPOINT` by design; including them
-inflates the backlog by nearly half the target and can never be worked off.
+inflates the backlog by nearly half the target, and no one can ever work it off.
 
 ## 1 · Why the count target cannot be met by triage — and this does not depend on the count being exact
 
@@ -122,7 +122,7 @@ no peer relay changes that boundary, so these cannot be self-served however smal
 | `DEEP-AUDIT-V-FOLLOWUPS` | 🟡 **OPEN but NOT URGENT, by its own measurement.** §1's three evidence-tiering POLICY calls remain, but the debt they governed is gone: `no-fabricated-tier` runs at `KNOWN_UNREGISTERED = 0` (tests/dex-tests.js), the 94-label backlog having been discharged 2026-08-16 — 24 captions re-scoped to per-series, 5 denied as non-measurements, **65 tiers owner-ratified**. F8's NSRR DUA is data access, not a tiering judgement, and belongs with D1-class asks. |
 | `AUDIT-FOLLOWUPS` | ✅ **RATIFIED 2026-09-06** — all ten fusion `FINDING_EVIDENCE` grades accepted as they stand; header reads **`Owner: none`**. What remains there is data/tooling-gated or cosmetic-by-design, not an owner call. **Do not re-ask.** |
 
-**So the ask to put to the owner is ONE question, not four**, and bundling it with three resolved briefs is what makes a queue read as expensive when it is cheap.
+**So the ask to put to the owner is ONE question, not four**. Bundling it with three resolved briefs is what makes a queue read as expensive when it is cheap.
 
 ### D4 · Purchases — **3** (a "no" closes them as negatives, which is why they are cheap)
 
@@ -301,7 +301,7 @@ confirmed no ResMed oximeter module exists — a purchase, not a cable) · `CROS
 > ✅ **YES 2026-09-15** — build the two-channel O2Ring dual-wavelength ingest. The stream is already being
 > captured (79 `PPG2WRUNS.txt` sidecars on the box); only the ingest was missing.
 
-`O2RING-RAW-DUAL-WAVELENGTH` — decide whether a two-channel ingest is wanted **before** anyone builds
+`O2RING-RAW-DUAL-WAVELENGTH` — decide whether the owner wants a two-channel ingest **before** anyone builds
 it, which is the cheapest possible moment to ask.
 
 ---
@@ -378,7 +378,7 @@ it, which is the cheapest possible moment to ask.
 
 ## 3 · Not the owner's — 18 briefs waiting on SESSIONS
 
-This is the half that effort can move, and it was hidden by the same regex that inflated D1–D8. Most
+This is the half that effort can move, and the same regex that inflated D1–D8 hid it. Most
 carry a next step of the form *"one corpus run"* or *"one work-unit, no new code"*.
 
 | owner | briefs |

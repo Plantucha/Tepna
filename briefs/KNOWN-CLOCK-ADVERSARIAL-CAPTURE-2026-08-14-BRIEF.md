@@ -73,7 +73,7 @@ by subtracting 1 — so the value compared against `TIMEBASE_MAX_STRATUM` is **1
 `host_clock.py`'s own docstring warns about exactly this in capitals (*"STRATUM MEANS TWO DIFFERENT
 THINGS AND THEY MUST NOT BE MIXED"*), and
 `test_chrony_stratum_is_normalised_to_the_SERVER_stratum` already pins it. There is no code defect and
-no missing test; the claim came from comparing a number I read in a terminal against a constant I read
+no absent test; the claim came from comparing a number I read in a terminal against a constant I read
 in a file, without running the function that connects them.
 
 **Consequence for the follow-ups:** the item *"`TIMEBASE_MAX_STRATUM = 1` rejects the box it was
@@ -248,7 +248,7 @@ dressed better. So:
 
 **Recommendation: inject at the `capture.py` write path**, and separately record the raw BLE arrival
 stamps so the transport's own contribution stays measurable. Post-capture rewriting is cheaper and is
-the right first increment, but it leaves the capture host — the component with a 100 % coverage floor
+the right first increment, but it leaves the capture-host — the component with a 100 % coverage floor
 and *no* end-to-end timing test — outside the experiment entirely, which would be the ironic outcome.
 
 ---
@@ -771,7 +771,7 @@ seconds kills 3 of 4; making the blank-field helper emit `"0"` kills the fourth.
 reverted and `writers.py` is byte-identical. A first-run pass proves nothing here — the repo's own
 lesson (`ui-export-paths-broken`) is that a gate is evidence only once you have seen it fail.
 
-⚠ `shellcheck` is **absent on this machine** (exit 127). That is a missing tool, not a failing gate,
+⚠ `shellcheck` is **absent on this machine** (exit 127). That is an absent tool, not a failing gate,
 and it is called out because `check.sh` prints it beside real failures.
 
 ## Still not done

@@ -202,7 +202,7 @@ Every refuted finding, with its refuting reason and the file:line the lens actua
 
 - [ ] Owner rules: (a) HIGH rows to `RESIDUE.md` individually, (b) F1–F5 folded into
       `SAMPLE-VALIDITY-ENVELOPE` as the sidecar programme's work list, (c) both.
-- [ ] Each fix lands with a **planted control that fails on `origin/main`** before the fix is accepted.
+- [ ] Each fix lands with a **planted control that fails on `origin/main`** before we accept the fix.
 - [ ] The five device-emitted findings are verified by hand — they are the sidecar's own population, and
       `!= sentinel` is the wrong remedy for them (§∅: key on run length, never on value membership).
 

@@ -96,7 +96,7 @@ to it — checked in the function body (`dex-tests` 0 · `testsHash` 0 · `runTe
 from the **source** and runs batteries, so a probe finding is a property of the CODE. A better suite
 cannot move it.
 
-This was established by **building the specced lane and running it**, not by reading:
+We established this by **building the specced lane and running it**, not by reading:
 
 | stranded file | generation 1 | after re-probe |
 |---|---|---|

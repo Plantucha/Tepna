@@ -122,7 +122,7 @@ nothing in the checkout where work happens:
 **Not done here deliberately:** nine tools with nine sets of path conventions and selftests, changed
 while a sweep was running, is more than one change can verify. **Done when:** each reads through
 `sharedStatePath`, keeps its in-tree path as a fallback, and its selftest asserts the shared location
-is tried first.
+is the first location the tool tries.
 
 ⚠️ `mutation-worklist.mjs`'s selftest already asserts *"NO sweep path lives in /tmp — a tmpfs loses
 the queue on reboot"*, and that assertion **fails from any worktree under `/tmp`** — the failure is a

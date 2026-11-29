@@ -16,7 +16,7 @@ It is a **vision document, not an executable work-plan** — it has no "Done whe
 it could sit at `PROPOSED` forever without that status ever meaning anything. `briefs/` is for work-plans;
 carrying narrative there makes the open-brief count read higher than the actual open work.
 
-The vision it describes is not dead — it is being executed by the capture-host and Vigil chain, which *are*
+The vision it describes is not dead — the capture-host and Vigil chain executes it, and these *are*
 scoped, measured briefs: `CAPTURE-HOST-2026-06-29-BRIEF.md`, `VIGIL-*` (observed errors · offload and
 retention · coexistence and range · overnight findings · deep analysis), and
 `POLAR-ONBOARD-BACKUP-2026-08-01-BRIEF.md`. Read those for what is actually being built.

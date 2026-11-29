@@ -33,7 +33,7 @@ If the user wants raw-EEG-only ingest or PSG-grade claims, stop and re-confirm �
   re-bundle after changes.** 100% local — no network, no CDNs.
 - **Fonts:** system stacks only. No `@font-face`, no CDN, no woff2. (`'Inter'`/`'IBM Plex Mono'` in a
   stack that falls through to `system-ui`/`ui-monospace` is the house style — see `AUDIT.md`.)
-- **`parseTimestamp` is duplicated locally** in `eegdex-dsp.js` (mirror it from any existing
+- **`parseTimestamp` is a local duplicate** in `eegdex-dsp.js` (mirror it from any existing
   `*-dsp.js`; do **not** extract a shared util). This is intentional per the Clock Contract.
 - **Naming (`LEXICON.md`):** the node is **`EEGDex`** — acronym stem stays all-caps, capital `D`,
   closed compound. Never `EegDex`, `EEG-Dex`, `eegdex` in prose. Global is **`EEGDSP`** (mirror
@@ -135,7 +135,7 @@ coherent hypnogram so the synthetic EEG agrees with the same night the other nod
    (epoch-aligned), plus REM%/N3% abs-error and architecture deltas. New flags: `eeg_stage_kappa_low`,
    `eeg_contact_low`, `eeg_threw`. Add distributions (κ, REM%, N3%) + a health row + a timing bar
    (`eeg` key, same plumbing as `ecg`/`ppg`). Folds into the same Integrator path.
-4. **Frozen-seed reproducibility** still holds: EEG is rendered from the same `tl` seed; no new RNG
+4. **Frozen-seed reproducibility** still holds: `renderEEG` renders EEG from the same `tl` seed; no new RNG
    stream outside the established `mulberry32(tl.seed + offset)` pattern.
 
 ---

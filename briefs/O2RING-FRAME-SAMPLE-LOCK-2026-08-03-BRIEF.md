@@ -27,7 +27,7 @@ every **126 samples = 1.00 s**, arrived at by a completely different measurement
 
 ## 2 · Therefore the two streams are ONE clock
 
-Both streams are counted off a single oscillator. **A second stream is not a second clock**: their ratio
+A single oscillator counts both streams. **A second stream is not a second clock**: their ratio
 is fixed by construction, so no comparison between them can ever yield an absolute rate, a real ppm, or
 an independent timebase. Any proposal of the form "compare the two stream rates to recover the true
 frequency" is measuring a hardware constant and cannot work — settle it here rather than re-deriving it.
@@ -71,7 +71,7 @@ re-anchor is applied at the frame boundary or distributed. PAT needs the first; 
 
 ## 5 · What must NOT be taken from this
 
-**The delivered-rate figure is contaminated — do not quote it.** `median 125.528 Hz, −1672 ppm vs the
+**Dropouts contaminate the delivered-rate figure — do not quote it.** `median 125.528 Hz, −1672 ppm vs the
 125.738 constant` falls out of the same measurement and is *biased low by dropouts*: a session that loses
 samples reads as a slower rate, and `rows/wall` is bounded above by the true rate but not below. It also
 contradicts `capture.py`'s own note that each day's maximum `rows/wall` **exceeds** 125.738 (07-18
@@ -93,7 +93,7 @@ result in particular was millisecond rounding wearing the shape of a signal. See
 
 ## 7 · EXECUTED 2026-08-03 — §4(a) built, and two refinements this brief owes its own §1
 
-§4(a) is implemented: `oxyii.ppg_sample_count` surfaces the declared `N`, `capture.O2PpgFrameLedger`
+We implemented §4(a): `oxyii.ppg_sample_count` surfaces the declared `N`, `capture.O2PpgFrameLedger`
 accumulates it **beside** `O2PpgGrid` (never replacing it), and `writers.OxyFrameLogWriter` records
 `ppg_n;ppg_dur_step;ppg_expected` per frame. Executing it produced two corrections to the sections
 above, both measured, and this brief is `REFERENCE (living)` — so they land here rather than in a note.
@@ -133,8 +133,8 @@ arrival; 2 ms median match residual), and grouped by step they read:
 | `+1` | 33 172 | 1.005 s | 126 |
 | `+2` | **159** | **1.005 s** | **127** |
 
-A genuinely missing frame would show a **~2.0 s** host interval; a recovered backlog would show **~252**
-samples. Both read one second's worth. **No frame is missing.** The ring's second is **1.00346
+A genuinely absent frame would show a **~2.0 s** host interval; a recovered backlog would show **~252**
+samples. Both read one second's worth. **No frame is absent.** The ring's second is **1.00346
 host-seconds** (§5's territory: this is the same −3446 ppm seen as 33 490 device-seconds against
 33 605.8 host-seconds) while the poll interval is **1.0028 s** — two nearly-equal periods, so which side
 of a ring-tick a poll lands on wanders and the counter occasionally ticks twice or not at all. The 159

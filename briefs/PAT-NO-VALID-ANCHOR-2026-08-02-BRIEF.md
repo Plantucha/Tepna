@@ -21,7 +21,7 @@
 > `Phone timestamp` column is not an independent clock** — 76/76 files agree with the device to 1 ms over a
 > whole night. Route 1 (a box night) is now needed only to derive that last rate.
 
-Three PAT verdicts have now been published from this repo and two of them were wrong. This brief exists
+This repo has now published three PAT verdicts, and two of them were wrong. This brief exists
 because the third one — reached on the cleanest night in the corpus, with the anchor held fixed exactly as
 prescribed — **failed in a way that indicts the prescription rather than PAT.**
 
@@ -32,7 +32,7 @@ IQR against a 60 ms bar, unchanged by the host-axis fix, therefore no further cl
 claimed to close `PAT-UNDER-PERBLOCK-ALIGNMENT` §5 as a NO.
 
 **That harness fitted a free offset per block.** A per-block offset absorbs exactly the quantity PAT is, so
-the residual it reports is what is left *after* PAT has been removed. The tell was inside its own results
+the residual it reports is what is left *after* the fit removed PAT. The tell was inside its own results
 table and went unread: a **median lag of 406–498 ms** is not physiological for an arm site (arm/wrist PAT
 is 200–250 ms; even ankle is 300–400).
 
@@ -295,7 +295,7 @@ contains the string "buzz" **zero times**, while `PAT-ROOT-CAUSE-FORENSICS-2026-
 
 > The buzz fiducial is pairwise-proven: **5/5 in H10 ACC and 5/5 in Verity ACC** on the pairwise nights.
 
-and `tools/pat-buzz-stability.mjs` is committed (`--cmds HH:MM:SS.mmm,... --a <ACC|PPG2W>`). A buzz
+and the repo contains `tools/pat-buzz-stability.mjs` (`--cmds HH:MM:SS.mmm,... --a <ACC|PPG2W>`). A buzz
 fiducial is a mechanical event recorded by the accelerometers of both devices — **not derived from
 beats**, which is exactly the property the item requires.
 

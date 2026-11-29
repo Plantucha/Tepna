@@ -18,7 +18,7 @@ Earlier sessions measured `capture.py` and treated it as intractable **because o
 lines, a 26-minute run, 109 test files). That diagnosis was wrong, and the fleet brief's own
 concentration metric already said so: it is ONE function with ONE fixture family.
 
-The actual blocker is one line of the tooling. `tools/mutate.py` picks a module's test files
+The actual blocker is one line of the tool code. `tools/mutate.py` picks a module's test files
 heuristically — tests that mention the module — and `capture.py` is imported almost everywhere, so it
 selected **110 of them**. The clean baseline alone:
 
@@ -28,7 +28,7 @@ selected **110 of them**. The clean baseline alone:
 ```
 
 **117×.** mutmut derives its per-mutant timeout from that baseline and pays it per mutant. That is the
-difference between a pass that runs and a pass that cannot be started, and it is `--tests`, not effort.
+difference between a pass that runs and a pass that we cannot start, and it is `--tests`, not effort.
 
 **The trade is deliberate and points the safe way.** A mutant killed only by a test outside the scoped
 set now reads as SURVIVED — a false alarm, never a blind spot; the same superset property
@@ -59,7 +59,7 @@ Triage of the 700 non-killed (`mutation_triage.classify`):
 aside cannot flatter the number. Quote it beside any kill-rate for this function or the number is
 unattainable.
 
-⚠️ **The 45 timeouts are not survivors and must not be reported as gaps.** A timeout under CPU
+⚠️ **The 45 timeouts are not survivors, and nobody must report them as gaps.** A timeout under CPU
 contention is a mutant that would otherwise have been killed — `CAPTURE-HOST-MUTATION-FLEET` §6 records
 one 5.18 s test pushing three unrelated mutants from KILLED to TIMEOUT. They are carried to §5.
 
@@ -113,7 +113,7 @@ A text scan also cannot tell `0` from `1` — mutant 312 does exactly that and s
 scan is LEFT IN PLACE (it guards a different thing, the literal in the source) but it is no longer the
 only guard. **Generalise the lesson, not the fix:** a test whose docstring explains why its subject
 cannot be reached behaviourally is a claim about the fixtures, and it should be checked against them
-before it is believed — a sibling file already reached it.
+before anyone believes it — a sibling file already reached it.
 
 ### 3.2 · Result — 66 killed, 3 proven equivalent
 

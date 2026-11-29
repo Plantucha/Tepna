@@ -80,7 +80,7 @@ proof.**
 NOT accepted** — *"if it's possible with other humans it must be possible on me; error is either
 data collection or processing."* The fleet's own record supports the challenge: the measured spread
 sits exactly where the 450 ms acceptance window puts it (450/√12 ≈ 130 ms — `pat-sd-is-the-window`),
-the corpus it was measured on was phone-captured with NO second clock (beat-level cross-device
+the corpus we measured it on was phone-captured with NO second clock (beat-level cross-device
 claims unidentifiable there), and #1786 eliminated crystal drift but left link stalls standing. The
 wall's attribution is therefore UNDER RE-EXAMINATION, and the decisive experiment is now
 instrumentable (box-captured common timebase + buzz-fiducial alignment + the ring's 125 Hz pleth +
@@ -93,7 +93,7 @@ operationalises this gate.
 Write the "add a Dex from a manifest" guide over the existing codegen pipeline
 (`codegen/dex-registry-gen.js` + `dex-gen.js`, proven end-to-end on `eegdex.manifest.json`). No
 productization, no plugin system. EEGDex is the guide's natural test case **but stays PARKED per the
-2026-08-04 owner decision** — the doc is written standalone; exercising it on EEGDex waits for the
+2026-08-04 owner decision** — we write the doc standalone; exercising it on EEGDex waits for the
 owner to unpark.
 
 ## P7 · SLEEP STAGING — BLOCKED ON DATA *(owner: "waiting for data from NSRR")*

@@ -25,7 +25,7 @@ CPAP acquisition in Tepna is **two independent paths**, at very different maturi
 2. **BLE AS11** (`as11_link.py` · `as11_pull.py` · `as11_cipher.py` · `cpap_stream.py`) — **new and
    partial**: a clean, injectable, independently-tested protocol core (framing, SRP-6a, session,
    RPC, spool round, live stream) with a live-stream lifecycle controller — but **the live path
-   preserves nothing but the BUS**, and **the spool path is wired into nothing at all**.
+   preserves nothing but the BUS**, and **nothing wires in the spool path at all**.
 
 **The protocol core is a strength to protect, not rewrite** (spec §1). The real gaps are all in the
 layer *around* the BLE path: independent raw preservation, spool persistence + atomic commit +
@@ -48,7 +48,7 @@ mandates (§2 Layer B), already in place.** `test_as11_link.py` / `test_as11_pul
 ### 1b · READ-ONLY by construction (a safety property the spec does not even ask for)
 `as11_link.py`'s header records that no therapy- or state-changing RPC is built anywhere — every
 builder is a read (session auth, Get, GetDateTime, StartSpool, PullSpoolFragments, StartStream). This
-is stronger than the spec's data-integrity clauses and must be preserved: adding a write must stay a
+is stronger than the spec's data-integrity clauses and we must preserve it: adding a write must stay a
 deliberate, reviewed act.
 
 ### 1c · Device timestamp is already preserved verbatim (spec §12, invariant §40.5)
@@ -59,7 +59,7 @@ never silently replaced by host time) is **already honored at the capture edge.*
 
 ### 1d · Flow and Mask Pressure are already separate streams (spec §9, invariant §40 flow/pressure)
 `cpap_stream.BRP_CHANNELS` maps `PatientFlow`→`cpap_flow` and `MaskPressure`→`cpap_pressure` as
-**distinct** bus keys with distinct labels/units; `fs` is derived from the sample interval, not
+**distinct** bus keys with distinct labels/units; the code derives `fs` from the sample interval, not
 hard-coded. They are never combined. StartStream **verifies the device marked every requested dataId
 valid** — a partial accept raises rather than silently streaming a subset.
 
@@ -83,7 +83,7 @@ shape.
 ### 1f · The WiFi-SD path is the reference implementation for the spec's stored-data clauses
 `cpap_harvest.EzShare.fetch` already does what spec §22–§24 ask, for its own transport: `.part` temp →
 completeness check against declared `Content-Length` → `os.replace` atomic promote; a short read is
-**left as `.part`** (never promoted) so the next run re-fetches; an already-complete `.part` is promoted
+**left as `.part`** (never promoted) so the next run re-fetches; the code promotes an already-complete `.part`
 via a cheap HEAD rather than re-downloaded. `reap_stale_part` and `should_fetch` give idempotent
 skip-if-present. **This is the pattern the BLE spool path must adopt — not reinvent.**
 
@@ -91,9 +91,9 @@ skip-if-present. **This is the pattern the BLE spool path must adopt — not rei
 
 Each is a real absence in the tree, checked against the files — not a spec box ticked by default.
 
-- **G1 · The BLE spool path is wired into nothing.** `as11_pull.pull_spool` is a tested protocol
+- **G1 · Nothing wires in the BLE spool path.** `as11_pull.pull_spool` is a tested protocol
   function with **no caller in `capture.py`** (grep: only `_cpap_ble_connect` + the live
-  `LiveStreamController` are wired). So the entire spec chain DISCOVER→IDENTIFY→QUEUE→RETRIEVE→
+  `LiveStreamController` have callers). So the entire spec chain DISCOVER→IDENTIFY→QUEUE→RETRIEVE→
   REASSEMBLE→VALIDATE→COMMIT (§21) does not exist for BLE. This is the single largest gap and the
   natural first build target.
 - **G2 · The live stream's only sink is the BUS (spec Layer E violation, §8, §18, invariant §40.7).**
@@ -103,14 +103,14 @@ Each is a real absence in the tree, checked against the files — not a spec box
   binary running/not-running; there is no DISCONNECTED…LIVE_CAPTURING…SYNCING…VERIFIED model, no
   recorded transitions with reason + monotonic + wall time.
 - **G4 · No gap accounting for the BLE path (spec §16).** A dropped BLE notification, a StreamData for
-  a foreign `streamId` (silently `continue`d today), a stall — none are counted. DATA_PRESENT vs
+  a foreign `streamId` (silently `continue`d today), a stall — the code counts none of them. DATA_PRESENT vs
   DATA_MISSING vs DATA_INVALID is not represented.
 - **G5 · No bounded ingestion queue / backpressure (spec §7, §17, invariant §40.8).** `stream_to_bus`
   awaits `bus.push` inline in the read loop; there is no bounded queue between the notify callback and
   the sink, no queue-depth telemetry, no explicit overflow accounting.
 - **G6 · No restart recovery / persistent acquisition state for BLE (spec §25, §26, invariant §40.10).**
   The live path is pure RAM; a crash mid-stream or mid-(future)-spool leaves no durable record of what
-  was captured or verified.
+  we captured or verified.
 - **G7 · Provenance is thin for BLE (spec §28).** The mature WiFi path logs richly; the BLE path emits
   little structured provenance (no CONNECTION_ESTABLISHED / AUTHENTICATION_SUCCEEDED / STREAM_INTERRUPTED
   / CLOCK_MEASURED / DOWNLOAD_VERIFIED event stream).
@@ -126,7 +126,9 @@ Each is a real absence in the tree, checked against the files — not a spec box
 
 ## 3 · Clean-room attestation — scoped, with the protocol core GRANDFATHERED
 
-⚠️ **The spec's clean-room clause cannot be signed blanket, and here is why.** `as11_link.py`'s header
+⚠️ **We cannot sign the spec's clean-room clause blanket, and here is why.**
+
+`as11_link.py`'s header
 already records provenance: it was *"written against the protocol DOCUMENTATION in
 m-kozlowski/airbreak-plus docs/as11 … which descends from osresearch/airbreak. Those are prose/table
 specifications, not code. This module is NOT derived from any GPL implementation."* That is a
@@ -156,13 +158,13 @@ reordered AHEAD of P1** (§5a) because the feature arm holds the live-stream ing
   hardware finding that a **buffered fragment can arrive ~230 ms after a link drop** (§7.3) — the drop
   boundary is fuzzy; last-seen ≠ last-sent.
 - **P4 · Wire + harden the BLE spool path (G1) with the WiFi-path patterns (§1f) — recovery model now
-  HARDWARE-PINNED (§7).** DISCOVER→…→COMMIT, `.part`→atomic-promote. The recovery model is settled by
+  HARDWARE-PINNED (§7).** DISCOVER→…→COMMIT, `.part`→atomic-promote. The recovery model rests on
   real-device evidence: **`fromDateTime` is the only cursor; a round is the transaction unit; on any
   drop, discard the partial round and re-pull from the last committed `fromDateTime`** — the device
   re-serves from start byte-identically, so no offset/resume machinery. Idempotent identity uses device
   + recording cursor + size/hash, never timestamp alone. Reuse `cpap_harvest`'s proven `.part` shape.
 - **P5 · Reconnect/recovery + restart state (G6, G9).** Bounded retry/backoff, LIVE_INTERRUPTED path,
-  restart-safe record of what was verified — as an **append-only ledger/JSONL sidecar** (§5.3: no
+  restart-safe record of what we verified — as an **append-only ledger/JSONL sidecar** (§5.3: no
   shared SQLite, no forked DEVICE/CLOCK_MEASUREMENT tables).
 - **P6 · Clock-offset capture (G8).** Call `get_date_time` at session establish + periodically; record
   device/host/offset over time in a **CPAP-OWN sidecar in the journal idiom** (§5b amendment — NOT the
@@ -198,7 +200,7 @@ codename Mutator, 2026-08-23):
 | product vs record | **EDF is the PRODUCT** | the raw sidecar is the **authoritative acquisition record** |
 | files | `cpap_stream.py` ingestion, `capture.py` wiring, a new EDF writer | new lifecycle/sidecar/spool modules that *tap* the ingestion point |
 
-Both arms are bound by the same §5 constraints; the feature arm is pointed at §5 and announce-before-
+The same §5 constraints bind both arms; we pointed the feature arm at §5 and announce-before-
 touch counts for `capture.py` for both. The daemon nightly BLE pull (P4's transactional chain) is
 **this arm's**, confirmed — the feature arm was told not to build it.
 
@@ -248,7 +250,7 @@ further capture requested (drop *between* rounds — the exact transaction bound
 ## 8 · Acceptance criteria — the owner's 12 invariants (§22, verbatim 2026-08-23)
 
 The owner's findings spec (2026-08-23) ratified this chain and named **twelve invariants as the
-program's acceptance criteria** — the master checklist every phase is measured against. Verbatim, with
+program's acceptance criteria** — the master checklist we measure every phase against. Verbatim, with
 the phase that establishes each and its status:
 
 | # | invariant | phase | status |

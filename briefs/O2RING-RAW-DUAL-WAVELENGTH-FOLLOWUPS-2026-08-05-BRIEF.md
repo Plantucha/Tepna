@@ -102,7 +102,7 @@ session's `_OXYFRAME.txt` on contact seconds.
 | 09-03 19:10 | 17 min | 59.3 (54–94) | 0.718 | 0.803 | 36.8 % | 136 | 0.15 |
 | 08-05 16:38 | 21 min | 74.3 (62–92) | 0.700 | 0.615 | 28.9 % | 116 | 0.60 |
 
-**PERIODIC is refuted outright**: the top row-gap mode never holds more than 9.8 % of gaps, and the mode
+**The data refute PERIODIC outright**: the top row-gap mode never holds more than 9.8 % of gaps, and the mode
 itself moves with the pulse — 151 rows at PR 52, 136 at 56, 111 at 69, 101 at 77, i.e. ≈ 125 × 60/PR + 1.
 **BEAT-LINKED holds on every long night**: ratio 0.986–0.996, 84–95 % of individual intervals within ±15 %
 of that minute's 60/PR, r 0.84–0.85 on the two nights with any PR variance (the CV leg reads 10.0–10.9 %,
@@ -296,7 +296,7 @@ Searched the DIY/paper literature and Chinese sources (Viatom is Shenzhen-based;
 
 ## 8 · What a stuck value means TO the ring — the vendor answer on record + a PRE-REGISTERED capture (2026-09-24, Finch)
 
-**Status of this section: DESIGN ONLY. Nothing below has been run.** The predictions in §8.4 were written
+**Status of this section: DESIGN ONLY. Nothing below has been run.** We wrote the predictions in §8.4
 before anyone looked at a `PPG2W` or `ACCRAW` sample from the segments they describe, and they are
 committed before the retrospective arm (§8.5) or any new capture is scored. Relayed via Kestrel; the
 fleet unit was *"what does a stuck value mean to the O2Ring?"*.

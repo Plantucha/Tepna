@@ -149,7 +149,7 @@ The owner wore the ring, off the charger, during both runs. The daemon was held 
 - The header run (owner-run, 180 s) at 01:29:15Z, and the sustained `0x02` run (120 s) at ~01:45Z, each in its own
   deadman window, the daemon restarted straight after.
 
-The per-reply logs stay on the box (`/srv/tepna/probe/`), per the corpus rule; the numbers below are copied from
+The per-reply logs stay on the box (`/srv/tepna/probe/`), per the corpus rule; we copied the numbers below from
 them.
 
 **P1 · `0x03` record rate — PASS.** `probe_oxyii_0x03.py --seconds 600` at the default 5 Hz poll:
@@ -217,7 +217,7 @@ median 43 ms, max 291 ms. Read before the run: SUSTAINED if ≥ 95 % answered an
 
 **(b) answers the same question tonight and risks nothing**: if one opcode draining the buffer is what
 recovers the full rate, then `0x03` at full cadence with `0x04` reduced to a tenth shows it — the shared
-buffer is drained almost entirely by `0x03`, and the residual on `0x04` becomes the measurement. It also
+buffer is almost entirely drained by `0x03`, and the residual on `0x04` becomes the measurement. It also
 keeps `ppg_stream_offset` arriving ten times a minute, so ③ stops being fatal: the hat's floor would have
 anchors at 0.1 Hz instead of ~1 Hz, which is coarser but not absent.
 

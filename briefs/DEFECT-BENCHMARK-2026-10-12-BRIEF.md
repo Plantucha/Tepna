@@ -130,7 +130,7 @@ pass at the fix commit, so the no-agent baseline scores 100 % correct on every i
 property of the inclusion rule, and it is worth naming as one — it measures that the oracle works, not
 that anything solved anything.
 
-Acceptance item 4 was not built when this section was written. `tools/defect-bench-solve.mjs` is the
+Acceptance item 4 was not built when we wrote this section. `tools/defect-bench-solve.mjs` is the
 solver since then. The table gives the Claude runs of 2026-11-09 (board #5084) over bench
 `c2bf40dbdc24`. The runs used mode `defs` and all 97 tasks. The model had no tools. A scratch copy of
 the solver made the calls, and that copy is not in the repo.

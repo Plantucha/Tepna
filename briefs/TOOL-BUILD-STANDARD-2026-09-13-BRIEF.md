@@ -21,16 +21,16 @@ it is parallelised for the one caller its author had and silently degrades for t
 those has happened, and each was avoidable by a requirement that was already known.
 
 The standard below is not aspirational. **Every clause is the negation of a defect measured in this
-repository**, and the measurement is cited so a reader can weigh the rule rather than obey it.
+repository**, and we cite the measurement so a reader can weigh the rule rather than obey it.
 
 ## 2 · The standard
 
-Requirements are numbered for citation in review. A tool need not implement what does not apply
-(§2.11 governs that), but **an omission is declared, never silent**.
+We number the requirements for citation in review. A tool need not implement what does not apply
+(§2.11 governs that), but **the author declares an omission, never silent**.
 
 ### 2.1 · Search before asserting a capability does not exist
 
-Run `node tools/doc-search.mjs "<the capability, in the subject's vocabulary>"` and read the top hits
+Run `node tools/doc-search.mjs "<the capability, in the subject's vocabulary>"`. Then read the top hits
 **before any claim that something must be built, sized, or re-derived**. Grep finds only your own
 vocabulary; a semantic query finds the module someone else named differently.
 
@@ -181,7 +181,7 @@ defect §2.10 exists to prevent, in miniature.
 
 ### 2.9 · Generic across callers, or explicitly single-purpose
 
-A tool built around one caller's data shape will be handed a second caller. Parameterise the part
+A tool built around one caller's data shape will get a second caller. Parameterise the part
 that varies — the scorer, the metric, the stopping rule — or document that it is single-purpose.
 
 *Verify:* drive the tool with a second consumer before claiming it is general. *Measured:* see §3.2.
@@ -234,7 +234,7 @@ read every step.** A subset that passed is not evidence about the steps it did n
 
 ### 2.11 · Declare what is not implemented
 
-An inapplicable requirement is stated as inapplicable. Silence is indistinguishable from oversight,
+The author states an inapplicable requirement as inapplicable. Silence is indistinguishable from oversight,
 and a reviewer cannot tell a considered omission from a forgotten one.
 
 ### 2.12 · Unattended runs finish without a human between passes
@@ -267,7 +267,7 @@ Each entry is a real defect, retained because the failure mode is not obvious fr
 
 A rate was computed as `fin - done.length`, where `done` was the array the workers pushed into — so
 the two tracked each other exactly and the difference was always zero. The tool printed
-`0.00 rec/s  eta ?` for an entire run. **A baseline must be captured by value before the run starts.**
+`0.00 rec/s  eta ?` for an entire run. **The tool must capture a baseline by value before the run starts.**
 
 ### 3.2 · Observability that worked for exactly one caller
 

@@ -132,7 +132,7 @@ arm) and the `synthetic-data-frontier` perspective need only an error/style audi
 papers below at the expense of closing these** — a half-re-run series with stale pilot Ns is a bigger
 credibility risk than an unwritten new idea. One concrete bug still open there: the
 `processNight().odi4.rate` vs `.odi` API inconsistency between `treatment-response` and `nights-icc` —
-reconcile against `oxydex-dsp.js` before either is finalized.
+reconcile against `oxydex-dsp.js` before the team finalizes either paper.
 
 ---
 
@@ -258,13 +258,13 @@ Ordered by value × readiness. Each: **claim · data class · needs · bounding 
 - **Claim:** the H10 accelerometer, already worn for ECG, yields overnight respiratory rate at no extra
   hardware cost. MAE **1.01 brpm** (95% CI 0.91–1.12), **91.6%** within 2 brpm over 19,193 epochs;
   **0.56** at 70% coverage, i.e. at the reference's noise floor. Two gaps in the literature: the H10 ACC
-  has apparently never been evaluated for respiration (all H10 work is HR/HRV), and no published
+  has apparently never undergone evaluation for respiration (all H10 work is HR/HRV), and no published
   chest-accelerometer study recorded *treated* nights. Method is spectral ridge tracking by Viterbi with
   a time-domain blend and honest abstention; 0.17 s/night in dependency-free ES5.
 - **Data class:** REAL (n-of-1; 26 nights). **Needs:** current stack + the §2 estimator landed in
   `motiondex-dsp.js`. **Bounding limitation:** ⚠ **posture robustness is untested and this is the
   dominant limit** — gravity-roll IQR is 13.1°–17.9°, i.e. one posture, so Doheny's supine-vs-lateral
-  1.54× could not be replicated (measured 1.02×) *by absence of exposure*. Also single subject, and the
+  1.54× could not replicate (measured 1.02×) *by absence of exposure*. Also single subject, and the
   bias constant is subject-fitted (applied leave-one-night-out). **Effort:** LOW (drafted).
   Draft: `papers/acc-respiratory-rate.html`.
 
@@ -292,7 +292,7 @@ Ordered by value × readiness. Each: **claim · data class · needs · bounding 
   burden 16.8 / nadir 85 %, while 2026-07-23 scored AHI **8.00** — the corpus worst — with ODI3 2.9 /
   burden 0.9 / nadir 87 %. Two devices, same nights, opposite verdicts.
 - **Data class:** REAL (n-of-1; 37 paired nights), and the literature is on its side — hypoxic burden
-  and AHI are established as non-interchangeable predictors, so this is a *replication in a home
+  and AHI are non-interchangeable predictors in the literature, so this is a *replication in a home
   setting*, not a novel claim.
 - **Routed here rather than surfaced in a node** (`MULTINIGHT-CORPUS-FINDINGS-FOLLOWUPS` §1.2): it is a
   **fusion** question, and one subject cannot support a claim graded above its tier. **No node may
@@ -324,7 +324,7 @@ Ordered by value × readiness. Each: **claim · data class · needs · bounding 
   **ρ_crit ≈ 0.422.** The measured correlation sits within **0.5 %** of the value at which σ collapses to
   zero and past which the system has no solution at all. So the estimate is not merely uncertain — it is
   **not identifiable**, and a quantity that is 1.33 at ρ = 0.30, 0.19 at 0.42 and undefined at 0.43
-  cannot be reported as a measurement.
+  cannot count as a reported measurement.
 - **Why it generalises beyond this suite:** every reference-free metrology programme built on TCH (GNSS
   timing, clock ensembles, multi-instrument climate records) inherits the same boundary, and the
   literature discusses correlated corners far less than it discusses negative variances. The deliverable
@@ -334,7 +334,7 @@ Ordered by value × readiness. Each: **claim · data class · needs · bounding 
   stack only — the kernel ships in `analysis-stats.js` with a known-answer self-test and a first-class
   refusal path. **Bounding limitation:** n = 1 triplet on one subject; the *boundary* is analytic and
   general, the *specific ρ* is not. **Effort:** MED. **Pairs with:** `sigma-no-reference` (this is its
-  missing limitations section, promoted to a result) and §2.2's dead-ends framing.
+  absent limitations section, promoted to a result) and §2.2's dead-ends framing.
 - **⚠️ Do not overclaim the recovery.** σ(CPAP) moving 2.07 → 0.19 is *not* "the CPAP is a near-perfect
   sensor" — it is the model running out of room. The finding is the **boundary**, not the number.
 
@@ -346,12 +346,12 @@ Ordered by value × readiness. Each: **claim · data class · needs · bounding 
   ~0.1–0.4 s, poll-quantized. An aperiodic fiducial also sidesteps the beat-train degeneracy (beat
   matching pins a clock offset only mod one RR interval — align on aperiodic features).
 - **Data class:** REAL (own corpus). **Needs:** current stack — the capture-host buzz trigger shipped.
-  **Bounding limitation:** latency is quantized by the ring's poll loop, so the fiducial bounds
+  **Bounding limitation:** the ring's poll loop quantizes latency, so the fiducial bounds
   alignment at ~0.1–0.4 s — sufficient for stream-level alignment, **not** for beat-level PAT (which
   `wearable-clock-drift` v3 shows fails for independent reasons anyway). Single subject, one trio; the
   ring hears its own buzz worst.
 - **Effort:** LOW — the measurement exists; one night's analysis is most of the paper. Pairs with
-  `known-clock-recovery` (its missing no-shared-host arm) and §2.2's PAT wall.
+  `known-clock-recovery` (its absent no-shared-host arm) and §2.2's PAT wall.
 
 ---
 
@@ -391,12 +391,12 @@ These are the real-validation front. Each names the **stack dependency** so sequ
   reachable on the **current** stack, with no new node:
   - it is **expert PSG**, strictly stronger than a consumer-EEG anchor, so it does not carry §3.2's
     "anchor, not gold standard" caveat;
-  - it is the missing denominator for two blocked staging efforts — `REM-STAGING-REDESIGN` and
+  - it is the absent denominator for two blocked staging efforts — `REM-STAGING-REDESIGN` and
     `DEEP-STAGE-DESAT-CONFOUND` both ended in measured negatives for want of a label, and the standing
     constraint from that work is that **no staging detector may be validated on `genSynthetic`** (the
     oracle plants the exact signature the rule looks for: 92.6 % recall against planted truth while
     under-calling REM ~4× on real nights);
-  - it is blocked on **records only** — NSRR requires a signed DUA and the suite is 100 % local, so this
+  - only **records** block it — NSRR requires a signed DUA and the suite is 100 % local, so this
     needs a human to drop EDF + annotation-XML pairs in. That is a materially cheaper unblock than
     building a node. **CANCELLED — owner, 2026-08-28: no DUA will be pursued; revisit only if
     records ever arrive** (see REM-STAGING-FOLLOWUPS-2026-08-02 §2b for the standing stamp).
@@ -496,7 +496,7 @@ lands (the flagship real-data result) → then the node-gated papers as each pla
 3. **Section structure** — Abstract · Introduction · Methods · Results · Discussion+Limitations ·
    Reproducibility · References; standardized via `paper.css`.
 4. **Report N, estimate, 95% CI, exact p, effect size** consistently; report against a control/null
-   distribution where detection is claimed (the `treatment-response` step-R²-under-null lesson).
+   distribution where the paper claims detection (the `treatment-response` step-R²-under-null lesson).
 5. **SPDX header + Apache-2.0 + Michal Planicka**; "not a medical device" disclaimer on every surface.
 6. **Generator version is part of provenance** — state it (currently **v1.7**); a generator change
    re-stales every derived number (the whole reason `PAPERS-AUDIT.md` exists).
@@ -506,7 +506,7 @@ lands (the flagship real-data result) → then the node-gated papers as each pla
 ## 6 · Done criteria (this brief)
 
 This is a **living agenda**, not a one-shot execution. It is "done for now" when: (a) the in-flight
-re-run/rewrite work in `PAPERS-AUDIT.md` is closed or explicitly parked, and (b) the two **now**
+re-run/rewrite work in `PAPERS-AUDIT.md` is closed or the team explicitly parks it, and (b) the two **now**
 candidates (2.1 timestamp-pathology, 2.2 dead-ends) are either drafted into `papers.html` or logged as
 deliberately deferred. **Progress (2026-07-08): BOTH "now" candidates SHIPPED** — 2.1
 `timestamp-pathology.html` (+ live tool, 24/24 corpus + 6/6 invariants) and 2.2 `dead-ends.html`
