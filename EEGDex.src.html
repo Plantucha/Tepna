@@ -145,6 +145,9 @@
     <div class="section-title" id="egQuality" style="display:none">Signal Quality <span class="st-note">what was scored, and what this instrument refuses to measure</span></div>
     <div class="card" id="egQualityCard" style="display:none"></div>
 
+    <div class="section-title" id="egSqTable" style="display:none">Signal-Quality Table <span class="st-note">one column per EEG channel the file carries · ten facts · each absence names its own reason</span></div>
+    <div class="card" id="egSqTableCard" style="display:none"></div>
+
     <p class="chart-note" style="margin-top:30px">
       <span class="dxl-stamp">Tepna · EEGDex</span> — <b>Not a medical device.</b> For personal
       wellness and research use only; not for diagnosis or treatment. Sleep stages come from a
@@ -241,6 +244,9 @@
      `mu` and `sd` keep every digit, because the standardisation divides by `sd` and they are 76
      numbers. -->
 <script type="application/json" id="egBuiltinNet" src="eeg-stage-net-p88-2026-11-28.json"></script>
+<!-- sq-table.js BEFORE the dsp and the render module: the DSP resolves the spine at call time,
+     and eegdex-render.js reads the table slab at load (SIGNAL-QUALITY-TABLE-2026-11-14 §7.4). -->
+<script src="sq-table.js"></script>
 <script type="module" src="eegdex-dsp.js"></script>
 <script type="module" src="eegdex-render.js"></script>
 <script type="module" src="eegdex-app.js"></script>

@@ -178,6 +178,14 @@
     L.push('');
     L.push('/* idForLabel(label) → registry id | null */');
     L.push('function idForLabel(label){');
+    /* AN EXACT REGISTRY ID RESOLVES TO ITSELF. `_norm` LOWERCASES, so a render site passing a real
+       registry id — `evBadge('sqRail')` — normalised to `sqrail`, matched no key and no alias, and
+       fell through to `badgeForLabel`'s fabricated-`experimental` disc. The eight hand-written
+       registry clones carry this line (DEEP-AUDIT-V Tier 3.5); the generated ninth did not, and the
+       signal-quality table badges BY ID, so every row of it would have minted a grade the manifest
+       never gave. Checking the raw label first only ADDS resolution for tokens that are literally
+       registry keys: every prose label still takes the normalise-then-alias path. */
+    L.push('  if(label != null && ' + REG + '[label]) return String(label);');
     L.push('  var k = _norm(label);');
     L.push('  if(' + REG + '[k]) return k;');
     L.push('  return ' + ALIASV + '[k] || null;');

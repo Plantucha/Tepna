@@ -411,9 +411,27 @@
      same: the tile holds the disc, the number, the label, the channel and the unit, and every word
      that explains a tile sits in the note below, named by `<fact> \u00b7 <channel>`. Nothing is
      hidden. A `\u2014` still carries its own reason, one line lower. */
-    function _sqTile(cell, row, chanLabel, hoisted, book, notes) {
+    /* THE ONE STRING IN THIS TABLE THAT NO NODE OWNS is the channel label, and the second is the
+     physical unit beside a number. PpgDex and ECGDex name their lanes with repo constants, so the
+     first two adopters wrote both straight into the markup. EEGDex reads both out of an EDF
+     header, so a FILE names them, and a file can name a channel `<img onerror=...>`. The table
+     interpolates them, so the table escapes them.
+
+     `dex-escape.js` is the fleet's one escaper and every carrier of this file loads it. A realm
+     that reaches this line without it gets a THROW that names the missing file: a silent
+     passthrough would BE the sink, and an empty-string stub would drop the label. */
+    function _sqEsc(v) {
+      var e = global.escapeHTML;
+      if (typeof e !== 'function') throw new Error('sq-table.js needs dex-escape.js in this realm: a channel label cannot be written unescaped (SIGNAL-QUALITY-TABLE-2026-11-14 §7.4)');
+      return e(String(v));
+    }
+
+    /* `chanUpper` is the SEVENTH parameter and it is optional, because the shared assertions are the
+       contract: a new argument goes last. It carries the label upper-cased BEFORE the escape, so a
+       label holding a metacharacter reads as itself rather than as `&AMP;`. */
+    function _sqTile(cell, row, chanLabel, hoisted, book, notes, chanUpper) {
       var n = cell ? _sqNum(cell.value, row.kind) : null;
-      var site = row.label + ' in ' + chanLabel.toUpperCase();
+      var site = row.label + ' in ' + (chanUpper || chanLabel.toUpperCase());
       var body = '';
       if (!cell) body = _sqWhy('this channel publishes no cell for this fact, so the tile has nothing to read');
       else {
@@ -436,7 +454,7 @@
         '<div class="q-sub sq-sub-ch">' +
         chanLabel +
         '</div>' +
-        (cell && cell.unit ? '<div class="q-sub">' + cell.unit + '</div>' : '') +
+        (cell && cell.unit ? '<div class="q-sub">' + _sqEsc(cell.unit) + '</div>' : '') +
         '</div>'
       );
     }
@@ -534,8 +552,14 @@
           return x;
         });
       });
-      var _sqChanName = function (ck) {
+      var _sqChanRaw = function (ck) {
         return String((sq.channels[ck] || {}).stream || ck);
+      };
+      var _sqChanName = function (ck) {
+        return _sqEsc(_sqChanRaw(ck));
+      };
+      var _sqChanUpper = function (ck) {
+        return _sqEsc(_sqChanRaw(ck).toUpperCase());
       };
       /* ONE SCOPE CARD PER CHANNEL THAT HAS SOMETHING TO SAY, and none for a channel that does not —
        the old SCOPE row drew a cell for every channel whether or not it carried a note, and a note
@@ -611,7 +635,7 @@
                this tile does not. The grid flows, so a skipped tile leaves no hole, and every tile
                names its own channel — which is what makes a short row readable. */
             if (!_sqDrawn(c)) return '';
-            return _sqTile(c, row, _sqChanName(ck), hoisted[ck], baBook, tileNotes);
+            return _sqTile(c, row, _sqChanName(ck), hoisted[ck], baBook, tileNotes, _sqChanUpper(ck));
           })
           .join('');
       }
@@ -635,7 +659,7 @@
         dupChans.length === 0
           ? ''
           : ' <b>Axis rate and Night drift are one measurement on ' +
-            (dupChans.length === chans.length ? 'every channel here' : dupChans.join(', ')) +
+            (dupChans.length === chans.length ? 'every channel here' : dupChans.map(_sqChanName).join(', ')) +
             '</b>: the night rate is the host-axis rate, attributed to the reference the drift profile named. Their agreement corroborates nothing.';
       var cards = rows.map(_sqFactTiles).join('');
       /* THE SIDECAR LEDGER IS A CENSUS LINE, NOT A TABLE (owner, 2026-11-16: "eliminate side cars

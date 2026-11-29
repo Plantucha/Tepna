@@ -91,6 +91,11 @@
     <div class="nav">
           <a href="#sleep" onclick="closeDrawer()">
     </div>
+
+    <div class="nav-lbl">Signal-Quality Table</div>
+    <div class="nav">
+          <a href="#quality" onclick="closeDrawer()">
+    </div>
   </div>
 </div>
 
@@ -124,6 +129,11 @@
       <a href="#sleep"><span class="nav-dot"></span>Sleep Architecture</a>
     </div>
 
+    <div class="nav-lbl">Signal-Quality Table</div>
+    <div class="nav">
+      <a href="#quality"><span class="nav-dot"></span>Signal-Quality Table</a>
+    </div>
+
   <div class="nav-lbl">Reference</div>
   <div class="nav">
     <a href="#abbr"><span class="nav-dot"></span>Abbreviation Index</a>
@@ -134,7 +144,7 @@
       <div class="data-pill"><span class="data-dot"></span> Reference Guide</div>
       <div class="sidebar-data-info">
         EEGDex v0.1.0 · generated from eegdex.manifest.json<br>
-        26 metrics · 3 sections
+        32 metrics · 4 sections
       </div>
     </div>
   </div>
@@ -147,7 +157,7 @@
     <h1 class="ph-title">Metrics, Formulas &amp;<br><span>Normal Values</span></h1>
     <p class="ph-desc">Band-power and sleep-architecture analysis from consumer EEG (Muse). Direct spectral readouts, EEG-staged hypnogram, and derived micro-architecture markers.</p>
     <p class="ph-desc" style="margin-top:8px;font-size:12px;color:var(--text3)">
-      26 metrics total: 13 Core · 10 Advanced · 3 Research
+      32 metrics total: 13 Core · 16 Advanced · 3 Research
     </p>
   </div>
 
@@ -166,7 +176,7 @@
       <line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>
     </svg>
     Quick Jump Index
-    <span class="qj-count">26 metrics · 3 sections</span>
+    <span class="qj-count">32 metrics · 4 sections</span>
     <svg class="qj-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
       <polyline points="6 9 12 15 18 9"/>
     </svg>
@@ -207,6 +217,15 @@
         </div>
         <div class="qj-links"><a href="#sleep" class="qj-sec">Sleep Architecture</a></div>
         <div class="qj-metrics"><a href="#sleep" class="qm">REM %</a><a href="#sleep" class="qm">Spindles</a><a href="#sleep" class="qm">FAA</a><a href="#sleep" class="qm">Calm</a><a href="#sleep" class="qm">Hypnogram</a><a href="#sleep" class="qm">TST</a><a href="#sleep" class="qm">SE</a><a href="#sleep" class="qm">Deep %</a><a href="#sleep" class="qm">Light %</a><a href="#sleep" class="qm">Wake %</a><a href="#sleep" class="qm">SOL</a><a href="#sleep" class="qm">REM Lat</a><a href="#sleep" class="qm">WASO</a><a href="#sleep" class="qm">Shifts</a><a href="#sleep" class="qm">REM Per</a><a href="#sleep" class="qm">SWA Decay</a></div>
+      </div>
+
+      <div class="qj-group">
+        <div class="qj-group-header">
+          <span class="qj-dot" style="background:var(--purple)"></span>
+          Signal-Quality Table
+        </div>
+        <div class="qj-links"><a href="#quality" class="qj-sec">Signal-Quality Table</a></div>
+        <div class="qj-metrics"><a href="#quality" class="qm">Coverage</a><a href="#quality" class="qm">Epoch population</a><a href="#quality" class="qm">Axis rate</a><a href="#quality" class="qm">Flatline share</a><a href="#quality" class="qm">Rail census</a><a href="#quality" class="qm">Sidecar census</a></div>
       </div>
     </div>
     <div class="qj-no-results" id="qjNoResults" hidden>No metrics match your search.</div>
@@ -733,6 +752,129 @@
     </div>
     
     <span class="ev-corner ev-heuristic" title="SWA Decay — The overnight fall of slow-wave activity. What this metric measures is the SLOPE over NREM delta power, and it claims nothing about sleep homeostasis: that reading rests on a citation this repo has not verified, so the metric carries the suite's own tier"></span>
+  </div>
+  </div>
+</div>
+
+
+<div class="rs" id="quality">
+  <div class="sh">
+    <div class="si" style="background:var(--purple)">
+      🧪
+    </div>
+    <div>
+      <div class="st">Signal-Quality Table</div>
+      <div class="sd">The six facts of the shared signal-quality table that an EEG input can fill (SIGNAL-QUALITY-TABLE-2026-11-14 §7). Each one is a census of the captured samples or a read of the recording clock, so each is measured. The four facts this node does not compute — a composite score, a night drift, a reference delta, an in-band or a mains ratio — draw no card, and this section declares none of them: a grade for a measurement the node never makes is a fabricated grade, not a missing one.</div>
+    </div>
+  </div>
+  <div class="mg">
+  
+  <div class="mc" data-tier="secondary">
+    <div class="mh">
+      <div class="mi">
+        <span class="ma">Coverage</span>
+        <span class="mf">Share of the channel's samples that are real, counted sample by sample</span>
+      </div>
+      <span class="mt ta">Advanced</span>
+    </div>
+    
+    <div class="fb">
+      <div class="fl">Formula</div>
+      <div class="ft">100 × real samples / samples the record declares</div>
+      
+    </div>
+    
+    <span class="ev-corner ev-measured" title="Coverage — Count of real samples over the samples the record declares — direct census"></span>
+  </div>
+
+  <div class="mc" data-tier="secondary">
+    <div class="mh">
+      <div class="mi">
+        <span class="ma">Epoch population</span>
+        <span class="mf">Count of 30 s windows the epoch walk placed over the record</span>
+      </div>
+      <span class="mt ta">Advanced</span>
+    </div>
+    
+    <div class="fb">
+      <div class="fl">Formula</div>
+      <div class="ft">count(windows the walk placed)</div>
+      
+    </div>
+    
+    <span class="ev-corner ev-measured" title="Epoch population — Count of the windows the walk placed — direct census"></span>
+  </div>
+
+  <div class="mc" data-tier="secondary">
+    <div class="mh">
+      <div class="mi">
+        <span class="ma">Axis rate</span>
+        <span class="mf">Rate of the device clock against the host-disciplined axis, where the input carries a second clock</span>
+      </div>
+      <span class="mt ta">Advanced</span>
+    </div>
+    
+    <div class="fb">
+      <div class="fl">Formula</div>
+      <div class="ft">DexClock.hostAxis(anchors).ppm</div>
+      
+    </div>
+    
+    <span class="ev-corner ev-measured" title="Axis rate — Device rate against the host axis — read off two clocks of the same rows. An input carrying one clock publishes no rate and names that"></span>
+  </div>
+
+  <div class="mc" data-tier="secondary">
+    <div class="mh">
+      <div class="mi">
+        <span class="ma">Flatline share</span>
+        <span class="mf">Share of the samples inside a constant run of at least one period of the slowest band this node measures</span>
+      </div>
+      <span class="mt ta">Advanced</span>
+    </div>
+    
+    <div class="fb">
+      <div class="fl">Formula</div>
+      <div class="ft">100 × samples in a constant run ≥ 0.5 s / samples</div>
+      
+    </div>
+    
+    <span class="ev-corner ev-measured" title="Flatline share — Share of the stream inside a flat run — direct census against a pre-stated run length"></span>
+  </div>
+
+  <div class="mc" data-tier="secondary">
+    <div class="mh">
+      <div class="mi">
+        <span class="ma">Rail census</span>
+        <span class="mf">Share of the samples at or beyond the full-scale range the input declares</span>
+      </div>
+      <span class="mt ta">Advanced</span>
+    </div>
+    
+    <div class="fb">
+      <div class="fl">Formula</div>
+      <div class="ft">100 × samples at or beyond the declared bound for ≥ 0.1 s / samples</div>
+      
+    </div>
+    
+    <span class="ev-corner ev-measured" title="Rail census — Samples at the declared rail — direct census against a DECLARED bound. A road that declares no range publishes no number and names the missing declaration"></span>
+  </div>
+
+  <div class="mc" data-tier="secondary">
+    <div class="mh">
+      <div class="mi">
+        <span class="ma">Sidecar census</span>
+        <span class="mf">Count of validity companions this node could read, by state</span>
+      </div>
+      <span class="mt ta">Advanced</span>
+    </div>
+    
+    <div class="fb">
+      <div class="fl">Formula</div>
+      <div class="ft">count(sidecar registry rows naming this node's streams, by state)</div>
+      
+    </div>
+    
+    <span class="ev-corner ev-measured" title="Sidecar census — Count of the sidecar registry's rows that name this node's streams — direct census"></span>
   </div>
   </div>
 </div>

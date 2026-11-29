@@ -242,6 +242,12 @@ export const ALLOW = [
       "the one sink helper (_sqSet) for the signal-quality table card. The builder is sqTable in sq-table.js through ppgdex-render.js, and it interpolates only repo constants \u2014 the \u00a73 fact labels, the sidecar ledger's own file names and labels, the pre-stated reason strings \u2014 plus numbers through _sqNum and SVG from lineChart. No dropped filename and no other user string reaches the builder, and the only raw markup is evBadge() output, which is MetricRegistry.badge() over a registry key."
   },
   {
+    file: 'eegdex-app.js',
+    match: 'el.innerHTML = html',
+    reason:
+      "the one sink helper (_sqSet) for the signal-quality table card. The builder is sqTable in sq-table.js, and it interpolates the \u00a73 fact labels, the node's own pre-stated reason strings and numbers through _sqNum. EEGDex is the first adopter whose channel label and physical unit come out of a FILE rather than out of the repo, and sq-table.js escapes both through _sqEsc (dex-escape.js), which EEGDex.html carries. The only raw markup is evBadge() output, which is MetricRegistry.badge() over a registry key."
+  },
+  {
     file: 'eegdex-render.js',
     match: 'el.innerHTML = html',
     reason:
