@@ -3313,13 +3313,26 @@
     const feet = refineFeet(refBp, peaks, T);
     return { peaks, feet, agree, clusters, nDropped, kept33, kept22, singleChannel: false };
   }
+  /* §∅ — AN ABSENCE REACHES ITS OWN WINDOW, NEVER THE WHOLE TAIL. NaN is the fleet's absence form
+     inside a typed array (`new Float64Array(M).fill(NaN)`), so a non-finite sample is reachable
+     here. A single running sum cannot recover from one: once `s` is NaN, `s -= x[i - w]` keeps it
+     NaN for every later sample, so one absent sample erased every average after it. Count the
+     absent samples in the window and keep the sum over the finite ones. A window that holds an
+     absence reports NaN — the honest refusal, and the one the §∅ ruling asks for, because such a
+     window no longer describes one continuous stretch. Every later window recovers. Over input
+     with no absence the arithmetic is unchanged, sample for sample. */
   function movavg(x, w) {
     const y = new Float32Array(x.length);
-    let s = 0;
+    let s = 0,
+      gaps = 0;
     for (let i = 0; i < x.length; i++) {
-      s += x[i];
-      if (i >= w) s -= x[i - w];
-      y[i] = s / Math.min(i + 1, w);
+      if (Number.isFinite(x[i])) s += x[i];
+      else gaps++;
+      if (i >= w) {
+        if (Number.isFinite(x[i - w])) s -= x[i - w];
+        else gaps--;
+      }
+      y[i] = gaps > 0 ? NaN : s / Math.min(i + 1, w);
     }
     return y;
   }
@@ -8146,6 +8159,10 @@
     detectorStability,
     detectorAgreementTriplet,
     bandpass,
+    /* §∅ — exported so the running-mean absence rule is testable on one array, for the same reason
+       `consensusSign` and `orientByRise` are exported: reaching it through a full detection run
+       hides WHICH window refused. Not part of any node contract. */
+    movavg,
     detectBeats,
     detectChannel,
     timingFeet,

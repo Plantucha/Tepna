@@ -1652,10 +1652,15 @@ function recSegments(r) {
   var out = [];
   for (var i = 0; i < cov.segments.length; i++) {
     var sg = cov.segments[i];
-    if (!sg || sg.startMs == null || !isFinite(sg.startMs)) continue;
+    /* §∅ — THE STRICT `Number.isFinite`, NEVER THE GLOBAL. `isFinite` coerces first, so it admits
+       `''`, `true`, `[]` and `'1234'` as finite. The Integrator's input is `ganglior.node-export`
+       JSON produced outside this process, so a non-numeric `startMs` is an input SHAPE and not a
+       hypothesis — and `sg.startMs + dur` on a string CONCATENATES, which builds a segment bound
+       out of text. Same family as the `isfinite-null-reads-as-a-measured-zero` lesson. */
+    if (!sg || !Number.isFinite(sg.startMs)) continue;
     // durSec null ⇒ a POINT: the measurement happened, its length is unknown. A point cannot create
     // overlap on its own, which is the honest consequence of not knowing.
-    var dur = sg.durSec != null && isFinite(sg.durSec) && sg.durSec > 0 ? sg.durSec * 1000 : 0;
+    var dur = Number.isFinite(sg.durSec) && sg.durSec > 0 ? sg.durSec * 1000 : 0;
     out.push([sg.startMs, sg.startMs + dur]);
   }
   return out.length ? out : null;
