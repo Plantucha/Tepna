@@ -1,0 +1,102 @@
+{
+  "schema": "tepna.published-number-record/1",
+  "producer": "tools/ppi-jitter-vs-ecg.mjs, the producer papers/ppg-ecg-hrv-validation.html names in its own Methods",
+  "producerCommit": "81ac0c114",
+  "invocation": "node tools/ppi-jitter-vs-ecg.mjs --dir '/srv/data/tepna-corpus/uploads/Ecg nightly' --device verity --max-nights 54",
+  "generated": "2026-11-29",
+  "inputs": {
+    "corpusRead": true,
+    "corpusDir": "/srv/data/tepna-corpus/uploads/Ecg nightly",
+    "note": "the capture tree sits outside the repository, so this record is the committed artifact the paper's markers read. docs/CORPUS-LOCATIONS.md names the tree. The record declares no `inputs.path`, so the trio fold-identity gate correctly reads it as naming another corpus."
+  },
+  "deterministic": false,
+  "determinismNote": "the apparatus is deterministic over a fixed capture tree, and that tree grows. This run scored 2001 jitter epochs where the 2026-10-28 cut scored 2000, which is why ten figures below sit in `notBound`.",
+  "publishedIn": "papers/ppg-ecg-hrv-validation.html, Draft v3 (re-cut 2026-10-28, §3.4 re-cut 2026-11-04): Table 1, Table 1a, Table 2 and §3.2",
+  "priorRecord": "audits/PPG-ECG-HRV-PAPER-EPOCH-BIAS-2026-10-28.json holds the same arm at full precision, with every population and every drop reason. This record adds the `claims` block a CLAIM marker can read, and it states which published digits the corpus still reproduces.",
+  "population": {
+    "nightsScored": 30,
+    "jitterArmEpochs": 2001,
+    "perEpochHrvEpochs": 1962,
+    "hoursCovered": 163.5,
+    "droppedThin": 542,
+    "droppedNoEnvelopeLag": 0,
+    "droppedJitterRefused": 8,
+    "droppedSessionBoundary": 37,
+    "droppedEcgTooFewBeats": 2,
+    "note": "the per-epoch HRV population is a SUBSET of the jitter population, and a figure from one arm must never be quoted against the other's n."
+  },
+  "claims": {
+    "note": "the figures this run reproduces to the digits papers/ppg-ecg-hrv-validation.html prints, so each `CLAIM … FROM …#claims/<key>` marker compares equal. A published digit this run does NOT reproduce is in `notBound` instead, with both numbers.",
+    "nightsScored": 30,
+    "jitterSdMs": 6.34,
+    "ppiMaeMs": 4.38,
+    "ppiBiasMs": 0.01,
+    "perEpochRmssdBiasPct": 4.2,
+    "perEpochSdnnBiasPct": 2.6,
+    "beatSensitivityPct": 100,
+    "beatPpvPct": 100,
+    "rmssdBiasMeanOverNightsPct": 12.56,
+    "rmssdBiasSdOverNights": 29.57,
+    "nightsWithin10Pct": 25,
+    "nightsWithin5Pct": 15,
+    "nightsPositive": 28,
+    "kFitConstrained": 1.21,
+    "r2AgainstRmssdPpg": 0.579,
+    "bareDeviceRmssdR2": 0.649,
+    "withinNightJitterIqrMs": 4.82,
+    "referencePerEpochEcgRmssdMs": 35.4,
+    "budgetSigma1PctMs": 4.57,
+    "budgetSigma2PctMs": 6.48,
+    "budgetNightsReached1Pct": 6,
+    "budgetNightsReached2Pct": 17,
+    "sqiAucMedian": 0.863,
+    "sqiNightsAboveChance": 26
+  },
+  "notBound": {
+    "rule": "a marker is written only where this run reproduces the printed digits exactly. A published digit the current capture tree no longer reproduces is listed here with both numbers, and it stays unbound. Binding it would certify a number no run produces.",
+    "cause": "the capture tree gained one scored epoch between the 2026-10-28 cut and this run: the per-epoch arm reads 1962 epochs where the paper published 1961. Every entry below is that one epoch propagating through a count, a share or a fit.",
+    "moved": {
+      "perEpochHrvEpochs": {
+        "published": 1961,
+        "measured": 1962
+      },
+      "jitterArmEpochs": {
+        "published": 2000,
+        "measured": 2001
+      },
+      "hoursCovered": {
+        "published": 163.4,
+        "measured": 163.5
+      },
+      "r2Increment": {
+        "published": 0.088,
+        "measured": 0.093
+      },
+      "r2Uncentred": {
+        "published": 0.227,
+        "measured": 0.24
+      },
+      "freedFitR2": {
+        "published": 0.672,
+        "measured": 0.67
+      },
+      "freedFitA": {
+        "published": 1.06,
+        "measured": 1.05
+      },
+      "catastrophicEpochs": {
+        "published": 283,
+        "measured": 284
+      },
+      "catastrophicSharePct": {
+        "published": 14.4,
+        "measured": 14.5
+      },
+      "budgetSigma3PctMs": {
+        "published": 7.95,
+        "measured": 7.96
+      }
+    },
+    "note": "none of the ten changes a conclusion of the paper. §3.2's retraction stands either way: an R² of 0.093 is as far from Draft v2's 0.964 as 0.088 is, and the fitted k is unmoved at 1.21. The jitter sd, the biases, the beat-detection ceiling and the reference rMSSD all reproduce exactly."
+  }
+}
