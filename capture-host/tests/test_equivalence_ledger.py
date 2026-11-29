@@ -210,6 +210,7 @@ RATCHET = {
     "blind_spots.py": 1,
     "bonding.py": 4,
     "clock.js": 0,
+    "cpap_clock_companion.py": 6,
     "cpap_continuity.py": 1,
     "cpap_edf.py": 0,
     "cpap_edf_writer.py": 6,

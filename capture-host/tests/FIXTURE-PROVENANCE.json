@@ -254,6 +254,12 @@
       "source": "stamps and bytes built in the test; no provenance claim in the file",
       "sha256": null
     },
+    "test_cpap_clock_companion.py": {
+      "class": "authored",
+      "kind": "constructed-stamps",
+      "source": "anchors, EDF names and host clock rows built in the test; no provenance claim in the file",
+      "sha256": null
+    },
     "test_cpap_inventory.py": {
       "class": "authored",
       "kind": "constructed-stamps",
