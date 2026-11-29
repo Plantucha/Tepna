@@ -1,0 +1,178 @@
+{
+ "schema": "tepna.published-number-record/1",
+ "producer": "tools/analysis-rerun.mjs driving cgm-hrv-coupling-analysis.html",
+ "producerCommit": "970e36ba9",
+ "invocation": "node tools/analysis-rerun.mjs --only cgm-hrv-coupling-analysis.html --paper-scale --timeout-min 150 --out <scratch>/cgmcouple-run.json",
+ "generated": "2026-11-29",
+ "runtimeSeconds": 379,
+ "inputs": {
+  "path": null,
+  "committed": false,
+  "note": "the cohort is SYNTHETIC and no capture file enters this run: the page co-generates CGM and RR in-browser from cohort-gen.js and synth-gen.js, so the generator versions below are the inputs",
+  "cohortGenVersion": "cohort-gen/2.0",
+  "synthGenVersion": "synth-gen/2.1"
+ },
+ "deterministic": "the page seeds its own cohort; a re-run at the same generator versions and the same nSubj reproduces these values. Every figure below reproduced the paper at full stated precision except the one restatement under refusals",
+ "publishedIn": "papers/cgm-hrv-coupling.html §abstract, §revision note 2026-10-27, §3 Table 1 and §§3.1-3.3",
+ "supersedes": null,
+ "population": {
+  "nPatientsRequested": 6000,
+  "nPatients": 6000,
+  "nights": 48471,
+  "minNights": 5,
+  "hypoNights": 1390,
+  "hypoNightsEligible": 1390,
+  "hypoNightsExcluded": 0,
+  "perLegNote": "the pooled and within legs score every night (n = nights); the between leg scores patient means (n = patients); the hypo arm scores the planted hypo nights against a same-patient flat comparator (n = hypoNights)"
+ },
+ "claims": {
+  "note": "values EXACTLY as the paper states them, so CLAIM … FROM … #claims/<key> compares equal; full precision sits under result",
+  "nPatients": 6000,
+  "nights": 48471,
+  "minNights": 5,
+  "pooledR": -0.13,
+  "pooledCiLo": -0.14,
+  "pooledCiHi": -0.12,
+  "withinR": -0.11,
+  "withinCiLo": -0.12,
+  "withinCiHi": -0.1,
+  "withinRFull": -0.107,
+  "withinCiLoFull": -0.116,
+  "withinCiHiFull": -0.098,
+  "betweenRFull": -0.226,
+  "betweenCiLo": -0.25,
+  "betweenCiHi": -0.2,
+  "partialAhi": 0.01,
+  "glucAhiR": 0.427,
+  "glucAhiCiLo": 0.42,
+  "glucAhiCiHi": 0.435,
+  "rmssdAhiR": -0.32,
+  "rmssdAhiCiLo": -0.33,
+  "rmssdAhiCiHi": -0.31,
+  "rmssdAhiRFull": -0.319,
+  "hypoNights": 1390,
+  "pairedPatients": 1390,
+  "hypoRecall": 1,
+  "hypoFlagRecall": 1,
+  "medianDeltaCv": 11.8,
+  "medianDeltaRmssd": -0.8
+ },
+ "result": {
+  "glucoseVar": "gMean",
+  "minNights": 5,
+  "nPatients": 6000,
+  "nNights": 48471,
+  "coupling": {
+   "pooled": {
+    "r": -0.13,
+    "n": 48471,
+    "ci": [
+     -0.139,
+     -0.121
+    ]
+   },
+   "within": {
+    "r": -0.107,
+    "n": 48471,
+    "ci": [
+     -0.116,
+     -0.098
+    ]
+   },
+   "between": {
+    "r": -0.226,
+    "n": 6000,
+    "ci": [
+     -0.25,
+     -0.202
+    ]
+   },
+   "within_partial_AHI": 0.01,
+   "glucose_vs_AHI": {
+    "r": 0.427,
+    "n": 48471,
+    "ci": [
+     0.42,
+     0.435
+    ]
+   },
+   "rmssd_vs_AHI": {
+    "r": -0.319,
+    "n": 48471,
+    "ci": [
+     -0.327,
+     -0.311
+    ]
+   }
+  },
+  "hypo": {
+   "recall": 1,
+   "recallMethod": "window-local ≥15-min run <70 mg/dL on the slice",
+   "flagRecall": 1,
+   "flagRecallMethod": "legacy glucodex analyze() nocturnalHypo flag (full-context, slice-truncated)",
+   "enriched": false,
+   "nHypoNights": 1390,
+   "nHypoNightsFlag": 1390,
+   "nHypoNightsEligible": 1390,
+   "nHypoNightsExcluded": 0,
+   "nHypoNightsExcludedFlag": 0,
+   "excludedReason": "window-local detector read no finite CGM value on the slice",
+   "pairedPatients": 1390,
+   "medianDeltaRmssd": -0.8267857142857125,
+   "medianDeltaCV": 11.77979797979798
+  },
+  "framing": "Cross-node coupling on co-generated synthetic patients (FAST cohort). rMSSD (REAL pulsedex-dsp) and nocturnal glucose (REAL glucodex-dsp on the [t0,t0+dur] sleep-window slice) measured per night by two INDEPENDENT detectors on their own file formats. Coupling decomposed POOLED / WITHIN-patient / BETWEEN-patient; partial correlation controls for the planted apnea burden (AHI, the shared latent driver). Discrete nocturnal-hypo coupling scored as a paired within-patient hypo-vs-flat contrast + GlucoDex hypo-flag recall. Synthetic ground truth — certifies harness cross-node coherence + two-detector recovery, not a real-world CGM↔HRV effect size.",
+  "generatedAt": "2026-11-29T08:45:13.599Z"
+ },
+ "refusals": {
+  "note": "a number the paper states that no marker binds, each with the reason and, where the run measured it, the value it gives",
+  "betweenRRestated": {
+   "stated": -0.22,
+   "measured": -0.226,
+   "where": "abstract, Table 1 and the §3 paragraph",
+   "reason": "the run gives -0.226, which rounds to -0.23 at two decimals, so this restatement truncates where every other two-decimal restatement in the paper rounds. The full-precision -0.226 in the 2026-10-27 revision note reproduces exactly and carries the marker"
+  },
+  "figure1Bars": {
+   "stated": 0.42,
+   "measured": 0.427,
+   "where": "Figure 1 caption",
+   "reason": "the paper declares Figure 1 the cohort-gen 1.9 montage and states twice that it was NOT regenerated, so its bars are a 1.9 artifact by the paper own disclosure, not a claim about this run"
+  },
+  "withinRPriorTexture": {
+   "stated": -0.18,
+   "measured": null,
+   "where": "the synth-gen 2.1 revision note and §3.1",
+   "reason": "a pin from the pre-2.1 RR texture, stated to show the direction of the change. No current run produces it"
+  },
+  "glucAhi19": {
+   "stated": 0.42,
+   "measured": null,
+   "where": "the 2026-09-16 revision note, with its interval +0.41 to +0.42",
+   "reason": "cohort-gen 1.9 pins, stated to show what 2.0 moved. No current run produces them"
+  },
+  "hypoRecallPreFix": {
+   "stated": 0.008,
+   "measured": null,
+   "where": "§3.3",
+   "reason": "the recall of the PRE-FIX detector, which this code no longer holds. It is a historical contrast, not a value any current run can give"
+  },
+  "hypoConstruction": {
+   "stated": null,
+   "measured": null,
+   "where": "§3.3 (nadir around 56 mg/dL, about 50 min below 70)",
+   "reason": "generator construction constants that describe what cohort-gen PLANTS. The run reports the recovery, not the plant, so no result field holds them"
+  },
+  "dspCommitCounts": {
+   "stated": 86,
+   "measured": null,
+   "where": "the 2026-10-27 revision note (86 commits, 71 of them fixes)",
+   "reason": "repo history at that re-cut, not a measurement of any run. A marker would bind a paper number to a git range the record does not hold"
+  },
+  "powerProjections": {
+   "stated": null,
+   "measured": null,
+   "where": "§5 Table 2 and its reading (about 500, 4,000, 150, 5,000, 40,000 and the precisions beside them)",
+   "reason": "Fisher-z projections from the ~1/sqrt(n) formula for cohort sizes this run did not execute. The one exception is the run own row: its patients and nights carry markers, and the quoted precision near 0.009 is the half-width of the within interval, whose two bounds already carry markers"
+  }
+ }
+}
