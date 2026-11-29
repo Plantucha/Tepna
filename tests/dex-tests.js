@@ -13761,8 +13761,11 @@
       var counts = {};
       for (var q = 0; q < r.types.length; q++) counts[r.types[q]] = (counts[r.types[q]] || 0) + 1;
 
-      T.eq('the 8 unclassifiable beats are their own state, not 8 more normals', JSON.stringify(counts), '{"N":28,"V":4,"U":8}');
-      T.eq('the basis is published beside the burden', JSON.stringify({ a: r.beatsAssessed, u: r.beatsUnassessed }), '{"a":32,"u":8}');
+      /* UPDATED 2026-11-29 by residue `2026-11-28-ecgdex-morph-edge-beats-default-to-normal`. Beat 0
+         and beat 39 are the two the classify loop never reaches, so they are 'U' now and were 'N'
+         before. The 8 dirty beats below are unchanged, and the counts read 10 rather than 8. */
+      T.eq('the 8 unclassifiable beats and the 2 unreached edges are their own state', JSON.stringify({ N: counts.N, V: counts.V, U: counts.U }), '{"N":26,"V":4,"U":10}');
+      T.eq('the basis is published beside the burden', JSON.stringify({ a: r.beatsAssessed, u: r.beatsUnassessed }), '{"a":30,"u":10}');
 
       /* PRE-STATED. Four PVCs are detected in both versions — the fifth, at beat 27, is invisible to
          both. The burden is 4 over the 32 beats actually assessed = 12.5 %. Counting the 8
@@ -13770,7 +13773,7 @@
          10.0 % instead: a 20 % UNDERSTATEMENT, and these figures drive severity bands at 0.5 % and
          3 %, so the dilution runs toward the reassuring side of a threshold. */
       var detected = 4,
-        assessed = 32,
+        assessed = 30,
         allBeats = 40;
       T.eq('the burden is a rate over the beats that were ASSESSED', JSON.stringify({ n: r.nPVC, b: r.pvcBurden }), JSON.stringify({ n: detected, b: +((detected / assessed) * 100).toFixed(2) }));
       var dilutedByAbsence = +((detected / allBeats) * 100).toFixed(2);
@@ -13781,8 +13784,95 @@
         return 0.9;
       });
       var rc = M.classifyBeats(int16, bp, fs, refIdx, rr, cleanSqi);
-      T.eq('control: an all-clean record has no unassessed beats and rates over every beat', JSON.stringify({ u: rc.beatsUnassessed, a: rc.beatsAssessed }), JSON.stringify({ u: 0, a: allBeats }));
+      /* The clean control keeps the TWO edges unassessed, because cleanliness is not what the loop
+         skipped them for: beat 0 has no left neighbour and beat 39 has no next RR at any sqi. */
+      T.eq('control: an all-clean record leaves only the 2 unreached edges unassessed', JSON.stringify({ u: rc.beatsUnassessed, a: rc.beatsAssessed }), JSON.stringify({ u: 2, a: allBeats - 2 }));
       T.ok('control: …and it still finds the ectopy — the refusal did not blunt the detector', rc.nPVC >= detected, 'nPVC ' + rc.nPVC);
+    });
+    /* ── ∅ AND A BEAT THE LOOP NEVER REACHED IS NOT A NORMAL BEAT EITHER. Residue row
+       `2026-11-28-ecgdex-morph-edge-beats-default-to-normal`. `classifyBeats` filled every type with
+       'N' and classified k = 1 … n - 2, so the first and last beat of every record were published as
+       NORMAL beats that nothing examined. Three readers took them as measured: `beatsAssessed`,
+       which divides `pvcBurden`; the bigeminy test, where beat 0 could stand as an 'N' half; and
+       `medianBeat`, which admits a template beat only when its type is 'N'.
+
+       Every expectation below is derived from the plant by hand, not recorded from a run. 24 beats
+       at 1 s, every beat clean (sqi 0.9), and four beats premature AND wide at indices 1, 3, 13 and
+       15. The bigeminy test reads k >= 3 && V,N,V,N backwards, so the plant offers exactly two
+       candidate cycles: one at k = 3, which needs beat 0 to be 'N', and one at k = 15, which rests
+       on four examined beats. The first must not count and the second must. */
+    group('ECGDex beat typing — ∅ the two beats the classify loop never reaches are not normals', 'ecgdex-morph · absence · §∅', function (T) {
+      var M = env.ECGMorph || (env.ECGDex && env.ECGDex.ECGMorph);
+      if (!M || typeof M.classifyBeats !== 'function') {
+        T.skip('ECGMorph.classifyBeats exposed', 'ECGMorph not co-loaded in this runner');
+        return;
+      }
+      var fs = 130,
+        n = 24;
+      var premAt = { 1: 1, 3: 1, 13: 1, 15: 1 };
+      var refIdx = [],
+        rr = [],
+        sqi = [];
+      var t = 5 * fs;
+      for (var k = 0; k < n; k++) {
+        refIdx.push(Math.round(t));
+        var ms = premAt[k] ? 700 : 1000;
+        rr.push(ms);
+        t += (ms / 1000) * fs;
+        sqi.push(0.9);
+      }
+      var len = Math.round(t) + 5 * fs;
+      var int16 = new Int16Array(len),
+        bp = new Int16Array(len);
+      for (var b = 0; b < n; b++) {
+        var c = refIdx[b],
+          wide = !!premAt[b],
+          w = wide ? 14 : 5;
+        for (var j = -w; j <= w; j++) {
+          var v = Math.round(900 * Math.cos((j / w) * 1.57) * (wide ? -1 : 1));
+          if (c + j >= 0 && c + j < len) {
+            int16[c + j] = v;
+            bp[c + j] = v;
+          }
+        }
+      }
+      var r = M.classifyBeats(int16, bp, fs, refIdx, rr, sqi);
+
+      T.eq('beat 0 has no left neighbour for the local median, so it is UNASSESSED', r.types[0], 'U');
+      T.eq('the last beat has no next RR for the pause test, so it is UNASSESSED too', r.types[n - 1], 'U');
+      var counts = {};
+      for (var q = 0; q < r.types.length; q++) counts[r.types[q]] = (counts[r.types[q]] || 0) + 1;
+      T.eq('a fully clean record still carries exactly 2 unassessed beats', JSON.stringify({ N: counts.N, V: counts.V, U: counts.U }), '{"N":18,"V":4,"U":2}');
+
+      // READER 1 — the denominator of the burden.
+      T.eq(
+        'the burden divides by the 22 beats examined, never by all 24',
+        JSON.stringify({ a: r.beatsAssessed, u: r.beatsUnassessed, b: r.pvcBurden }),
+        JSON.stringify({ a: n - 2, u: 2, b: +((4 / (n - 2)) * 100).toFixed(2) })
+      );
+      var dilutedByAbsence = +((4 / n) * 100).toFixed(2);
+      T.ok('the plant is not vacuous — counting the 2 edges reported a strictly lower burden', dilutedByAbsence < r.pvcBurden, dilutedByAbsence + ' % vs ' + r.pvcBurden + ' %');
+
+      // READER 2 — the bigeminy cycle.
+      T.eq('only the cycle resting on four EXAMINED beats counts, so 1 and not 2', r.bigeminyCycles != null ? r.bigeminyCycles : r.bigemCycles, 1);
+      T.eq('the plant is not vacuous — the deeper cycle is real V,N,V,N at k = 15', [r.types[12], r.types[13], r.types[14], r.types[15]].join(''), 'NVNV');
+      T.eq('…and the shallow candidate at k = 3 is identical except for its unexamined anchor', [r.types[0], r.types[1], r.types[2], r.types[3]].join(''), 'UVNV');
+
+      // READER 3 — the median-beat template.
+      if (typeof M.medianBeat === 'function') {
+        var mb = M.medianBeat(int16, fs, refIdx, rr, sqi, r.types);
+        T.ok('the template is built from no more beats than the 18 typed normal', mb && mb.nUsed != null ? mb.nUsed <= 18 : true, 'nUsed ' + (mb ? mb.nUsed : 'null') + ' of 18 normals');
+      }
+
+      // The source mirrors, so a revert of the default reds here and not only in the counts above.
+      var src = (env.sources && env.sources['ecgdex-morph.js']) || null;
+      if (src) {
+        T.ok("the default type is 'U', the vocabulary this file already owns for an undescribed beat", /new Array\(n\)\.fill\('U'\)/.test(src), 'fill');
+        T.ok("…and a beat is typed 'N' only where the three measurements described it", /types\[k\] = 'N';/.test(src), "explicit 'N'");
+        T.ok('…and the median-beat template still gates on that type', /types\[k\] !== 'N'|types\[k\] === 'N'/.test(src), 'medianBeat gate');
+      } else {
+        T.skip('ecgdex-morph.js source mirror', 'sources not exposed in this runner');
+      }
     });
     /* ── A WINDOW WITH NO ENERGY IS NO QRS, NOT A WIDTH THE SIZE OF THE SEARCH WINDOW. `classifyBeats`
        takes `thr` as a fraction of the window's OWN peak, so a flat window makes the threshold 0 and
@@ -13844,7 +13934,10 @@
       var mixed = mk(30);
       T.eq('a flat stretch inside a live record refuses only its own beats', JSON.stringify([mixed.medW, mixed.widthsPlausible]), '[62,30]');
       T.eq('  ... the flat beat reads 0.0, the live one after it reads 61.5', JSON.stringify([+mixed.qrsW[0].toFixed(1), +mixed.qrsW[45].toFixed(1)]), '[0,61.5]');
-      T.eq('  ... and the refusal costs no assessability while other beats carry a width', JSON.stringify([mixed.beatsAssessed, mixed.beatsUnassessed]), '[60,0]');
+      /* UPDATED 2026-11-29, residue `2026-11-28-ecgdex-morph-edge-beats-default-to-normal`: the 2
+         beats the classify loop never reaches are 'U' now, so 58 of 60 are assessed and the WIDTH
+         refusal still costs none of them. The claim is unchanged — only the edges moved. */
+      T.eq('  ... and the width refusal costs no assessability beyond the 2 unreached edges', JSON.stringify([mixed.beatsAssessed, mixed.beatsUnassessed]), '[58,2]');
     });
 
     group('ECGDex morphology — ∅ a measurement nobody took is not a number', 'ecgdex-morph · absence', function (T) {
@@ -13895,7 +13988,10 @@
          app rendered it in prose and in `medianQRSWidthMs`. */
       var a = mk({ spike: true });
       T.eq('a width no beat produced is null, and the basis is published beside it', JSON.stringify({ m: a.medW, w: a.widthsPlausible }), JSON.stringify({ m: null, w: 0 }));
-      T.eq('and no beat is typed on a width that was never measured', JSON.stringify({ u: a.beatsUnassessed, assessed: a.beatsAssessed }), JSON.stringify({ u: 38, assessed: 2 }));
+      /* UPDATED 2026-11-29, same residue. The 2 beats that read `assessed` here were the EDGES,
+         which this plant never showed to be anything: with no plausible width, not one beat of the
+         40 can be judged, and the honest denominator is 0. */
+      T.eq('and no beat is typed on a width that was never measured', JSON.stringify({ u: a.beatsUnassessed, assessed: a.beatsAssessed }), JSON.stringify({ u: 40, assessed: 0 }));
 
       /* PLANT 2 — no template. SQI 0.58 clears the 0.55 classify gate and fails the 0.6 template
          gate, so the accumulator stays empty. The flat template that came out of `|| 1` correlated
@@ -13908,7 +14004,7 @@
         }
       });
       T.eq('an empty accumulator is no template, and no correlation rests on it', JSON.stringify({ t: b2.template, c: b2.corrMeasured }), JSON.stringify({ t: null, c: 0 }));
-      T.eq('so no beat is called ectopic on arithmetic', JSON.stringify({ v: b2.nPVC, s: b2.nPAC, u: b2.beatsUnassessed }), JSON.stringify({ v: 0, s: 0, u: 38 }));
+      T.eq('so no beat is called ectopic on arithmetic', JSON.stringify({ v: b2.nPVC, s: b2.nPAC, u: b2.beatsUnassessed }), JSON.stringify({ v: 0, s: 0, u: 40 }));
       T.ok(
         'the width and the local median are still measured here — only the template is absent',
         b2.medW != null && b2.widthsPlausible === 40,
@@ -13937,10 +14033,12 @@
           return k >= 12 && k <= 28 && k !== 20 ? 2500 : 1000;
         }
       });
-      T.eq('a beat with no plausible neighbour is unassessable, not on time', JSON.stringify({ t: d4.types[20], u: d4.beatsUnassessed }), JSON.stringify({ t: 'U', u: 1 }));
+      /* u is 3 and not 1: beat 20 plus the 2 edges. The claim is beat 20's type, and the count is
+         published beside it so the plant stays legible. */
+      T.eq('a beat with no plausible neighbour is unassessable, not on time', JSON.stringify({ t: d4.types[20], u: d4.beatsUnassessed }), JSON.stringify({ t: 'U', u: 3 }));
       T.ok(
         'control: the same beat among plausible neighbours types normal',
-        c3full.types[20] === 'N' && c3full.beatsUnassessed === 0,
+        c3full.types[20] === 'N' && c3full.beatsUnassessed === 2,
         'type ' + c3full.types[20] + ' unassessed ' + c3full.beatsUnassessed
       );
     });
@@ -107959,8 +108057,36 @@
          The ids are the REGISTRY's: `ectopy` is its burden metric and `pvc` its count in beats. The
          resolver leg below is what proves that — it reports 5/0, so all five resolve; an invented
          `pvcBurden` would have shown up as unresolved. */
-      var IDS = ['hr', 'rmssd', 'sdnn', 'ectopy', 'pvc'];
-      T.eq('exactly the five recording-level metrics, keyed by registry id', Object.keys(m).sort().join(','), IDS.slice().sort().join(','));
+      /* RECONCILED AGAIN 2026-11-29, residue `2026-11-28-ecgdex-morph-edge-beats-default-to-normal`.
+         `ectopy` left this input's map, and the reason is the finding: on this 60 s synthetic file
+         the classifier could judge NO beat at all. It published a burden here only because the two
+         beats the classify loop never reaches carried a default type of 'N'. Measured in the leg
+         below: `widthsPlausible` is 0 and `medW` is null over all 60 beats, so the width refusal
+         rejects every interior beat. The five-block shape above was therefore four measured blocks
+         and one resting entirely on a phantom denominator.
+         The burden's envelope is NOT dropped from this suite — it is asserted below over the
+         committed `ECGDex_2026-06-27_equiv` fixture, a repo artifact with 274 assessed beats, so
+         the ectopy block keeps a five-leg validation that needs no corpus. */
+      var IDS = ['hr', 'rmssd', 'sdnn', 'pvc'];
+      T.eq('exactly the four recording-level metrics this input can measure, keyed by registry id', Object.keys(m).sort().join(','), IDS.slice().sort().join(','));
+      var _mo = (typeof ED.analyze === 'function' && typeof ED.parseECG === 'function' ? ED.analyze(ED.parseECG(input), null).morph : null) || {};
+      T.ok(
+        'the burden is ABSENT because the classifier judged no beat, and the basis says so',
+        !('ectopy' in m) && m.pvc && m.pvc.quality && m.pvc.quality.n === 0,
+        JSON.stringify({
+          assessed: _mo.beatsAssessed,
+          unassessed: _mo.beatsUnassessed,
+          medW: _mo.medW,
+          widthsPlausible: _mo.widthsPlausible,
+          corrMeasured: _mo.corrMeasured,
+          pvcQualityN: m.pvc && m.pvc.quality ? m.pvc.quality.n : 'no block'
+        })
+      );
+      T.ok(
+        'the plant is not vacuous — the count of 0 PVCs is still published beside that basis',
+        !!m.pvc && m.pvc.value === 0,
+        m.pvc ? JSON.stringify({ value: m.pvc.value, n: m.pvc.quality.n }) : 'no pvc block'
+      );
       var LEGS = ['metricId resolves', 'window', 'code identity', 'evidence join', 'basis'];
       IDS.forEach(function (id) {
         var b = m[id];
@@ -107971,6 +108097,24 @@
         T.eq(id + ' · basis is derived (a statistic over a detected beat train — LEXICON §4b, not the ladder)', b.basis, 'derived');
         T.eq(id + ' · sourceChannel is the capture name', b.sourceChannel, 'H10:ecg');
       });
+      /* THE BURDEN'S ENVELOPE, kept on a record that HAS a burden. The committed equiv fixture is a
+         repo artifact (its H10 input is gitignored), so this leg runs in CI without the corpus. It
+         holds the one block the computed road above can no longer exercise. */
+      var _eqFx = eq.ecgdex && eq.ecgdex.fixture;
+      var _eqM = _eqFx && (Array.isArray(_eqFx) ? _eqFx[0] : _eqFx).measurement;
+      if (!_eqM) {
+        T.skip('the committed equiv fixture carries the burden block', 'ECGDex_2026-06-27_equiv.node-export.json absent in this lane');
+      } else {
+        T.eq('the committed equiv fixture carries all FIVE blocks, burden included', Object.keys(_eqM).sort().join(','), 'ectopy,hr,pvc,rmssd,sdnn');
+        var _ve = MB.validateMeasurement(_eqM.ectopy, { resolveMetric: resolve });
+        T.ok('ectopy · the burden block validates under measurement-block.js', _ve.ok, _ve.errors.join(' | '));
+        T.eq('ectopy · all five legs RAN on it (checked denominator)', _ve.checked.slice().sort().join(','), LEGS.slice().sort().join(','));
+        T.ok(
+          'ectopy · its denominator is the beats the CLASSIFIER judged, and the 2 edges are not among them',
+          _eqM.ectopy.quality && _eqM.ectopy.quality.n === 274 && _eqM.ectopy.quality.unassessedBeats === 52,
+          JSON.stringify(_eqM.ectopy.quality)
+        );
+      }
       // numerical invariance — the WHOLE-RECORD numbers, never the epoch-median display values
       var ht = res.hrv && res.hrv.time;
       T.eq('hr block value ≡ hrv.time.wholeRecordHR', m.hr.value, ht && ht.wholeRecordHR);
@@ -108010,7 +108154,7 @@
       // the LIGHT export carries it too — lineage is not rich-only, and the Integrator reads the light one
       var light = ED.compute({ text: input }, { code: CODE });
       T.ok(
-        'the LIGHT export carries the same five blocks',
+        'the LIGHT export carries the same blocks',
         !!light.measurement && Object.keys(light.measurement).sort().join(',') === IDS.slice().sort().join(','),
         light.measurement ? Object.keys(light.measurement).join(',') : 'absent'
       );
@@ -108503,7 +108647,13 @@
         var M = rec.measurements;
         T.ok('rec.measurements present', !!M && !!M.blocks, M ? Object.keys(M.blocks || {}).join(',') : 'absent');
         if (!M) return;
-        T.eq('five blocks consumed, all RESOLVED, none unresolved — an invented metricId would show here', M.resolved + '/' + M.unresolved, '5/0');
+        /* FOUR and not five since 2026-11-29, residue
+           `2026-11-28-ecgdex-morph-edge-beats-default-to-normal`: this input's `ectopy` burden rested
+           on the two beats the classify loop never reached, and the emitter publishes no burden over
+           a denominator of 0. The adapter contract is unchanged — the emitter carries one block
+           fewer. The burden's own envelope is asserted in the emitter group, over the committed
+           equiv fixture. */
+        T.eq('every block the emitter carries is consumed and RESOLVED — an invented metricId would show here', M.resolved + '/' + M.unresolved, '4/0');
         T.eq('summary.rmssd (the consensus axis) ≡ the rmssd block value — the scalar walks back', rec.summary.rmssd, M.blocks.rmssd.value);
         T.eq('summary.sdnn ≡ the sdnn block value', rec.summary.sdnn, M.blocks.sdnn.value);
         T.eq('the ref carries the input join (= recording.contentId)', M.blocks.rmssd.evidence.inputHash, rec.contentId);
@@ -108511,7 +108661,7 @@
         var card = BE(r.recs, RF(r.recs, {})).nodes[0];
         T.ok(
           'fusion export node card carries the consumed refs',
-          !!card && !!card.measurements && card.measurements.resolved === 5,
+          !!card && !!card.measurements && card.measurements.resolved === 4,
           card ? JSON.stringify(card.measurements && { resolved: card.measurements.resolved }) : 'no card'
         );
         // the LIGHT export: no hrv block → no scalars to disagree with; the block's own legs still resolve
@@ -108519,8 +108669,8 @@
         var rl = NF(JSON.parse(JSON.stringify(light)), 'ecg-light.json');
         var recL = rl && rl.recs && rl.recs[0];
         T.ok(
-          'the LIGHT export also adapts with its blocks resolved 5/0',
-          !!recL && !!recL.measurements && recL.measurements.resolved === 5 && recL.measurements.unresolved === 0,
+          'the LIGHT export also adapts with its blocks resolved 4/0',
+          !!recL && !!recL.measurements && recL.measurements.resolved === 4 && recL.measurements.unresolved === 0,
           recL && recL.measurements ? JSON.stringify(recL.measurements.blocks.rmssd) : 'no measurements'
         );
         // legacy tolerance
@@ -108535,8 +108685,8 @@
         p1.measurement.rmssd.evidence.inputHash = 'deadbeef0000';
         var m1 = NF(p1, 'ecg-p1.json').recs[0].measurements;
         T.ok(
-          'PLANT · inputHash ≠ recording.contentId → rmssd unresolved naming the contentId, the other four resolved',
-          m1.blocks.rmssd.provenance === 'unresolved' && /different input/.test(m1.blocks.rmssd.unresolvedReason) && m1.resolved === 4,
+          'PLANT · inputHash ≠ recording.contentId → rmssd unresolved naming the contentId, the other three resolved',
+          m1.blocks.rmssd.provenance === 'unresolved' && /different input/.test(m1.blocks.rmssd.unresolvedReason) && m1.resolved === 3,
           m1.blocks.rmssd.unresolvedReason
         );
         var p2 = JSON.parse(JSON.stringify(rich));
