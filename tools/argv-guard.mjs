@@ -124,11 +124,15 @@ export function checkArgv(argv, { valued = [], boolean: bools = [], positional =
  * failed run, and a caller that greps for a red must be able to tell "I typed it wrong" from "the thing
  * you asked about is broken".
  */
-export function refuseUnknownArgvOrExit(argv, spec, { tool = 'this tool' } = {}) {
+export function refuseUnknownArgvOrExit(argv, spec, { tool = 'this tool', modes = null } = {}) {
   const v = checkArgv(argv, spec);
   if (v.ok) return;
   console.error(`✗ ${tool}: ${v.reason}`);
   console.error(`  accepted: ${[...(spec.valued || []), ...(spec.boolean || [])].sort().join(' ')}`);
+  /* THE OTHER MODES, WHEN THE SPEC DEPENDS ON THE FIRST TOKEN (board #9707). `accepted:` names only
+     the flags of the mode that this argv selected. A tool whose mode flag must come first passes
+     `modes`, so a refusal also says that the mode exists and where it goes. */
+  if (modes) console.error(`  modes (the mode flag comes FIRST): ${modes}`);
   console.error('  nothing was read and nothing was written.');
   process.exit(2);
 }
