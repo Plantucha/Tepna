@@ -25,6 +25,11 @@
      "wrapper": "writeRootOrDie",
      "reading": "a write run rebundles the analysis tool pages under `tools/` in place, a generated tree CI re-checks with `--check`, so a wrong checkout leaves this unit's pages stale; `--check` and `--selftest` write nothing"
     },
+    "tools/defect-bench.mjs": {
+     "since": "2026-11-29",
+     "wrapper": "writeRootOrDie",
+     "reading": "a build writes the tracked benchmark `audits/DEFECT-BENCHMARK.json` that `defect-bench-solve` and `residue-citations` read, so a wrong checkout writes the set into a tree no PR of this unit carries; the prior set it reads keeps its own reach"
+    },
     "tools/ecg-physionet-differential.mjs": {
      "since": "2026-11-14",
      "wrapper": "writeRootOrDie",
@@ -75,6 +80,11 @@
      "wrapper": "writeRootOrDie",
      "reading": "it generates `docs/TOOLS-INDEX.md`, which `npm run verify:tools-index` re-checks in CI, so a write into the wrong checkout reds a job the causing worktree cannot explain"
     },
+    "tools/trio-eligible-nights.mjs": {
+     "since": "2026-11-29",
+     "wrapper": "writeRootOrDie",
+     "reading": "a run with no flags rewrites the tracked `analysis/tri_device_nights.json` that `CLAUDE.md` sources a CLAIM from, so a wrong checkout loses the rewrite; `--check` and `--selftest` write nothing"
+    },
     "tools/verdict-adoption.mjs": {
      "since": "2026-11-15",
      "wrapper": "writeRootOrDie",
@@ -98,7 +108,6 @@
     "tools/compute-feeder.mjs",
     "tools/corpus-census.mjs",
     "tools/cvhr-edge-widen.mjs",
-    "tools/defect-bench.mjs",
     "tools/doc-search.mjs",
     "tools/estate-drift.mjs",
     "tools/extreme-mutate.mjs",
@@ -130,7 +139,6 @@
     "tools/stitch-31d-run.mjs",
     "tools/stmt-delete.mjs",
     "tools/survivor-witness.mjs",
-    "tools/trio-eligible-nights.mjs",
     "tools/unit-health.mjs",
     "tools/wearable-sync.mjs",
     "tools/wild-anchor-census.mjs"
