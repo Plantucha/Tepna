@@ -277,18 +277,25 @@ export function classify(domain, msg, conf) {
  * streams share `state.seen`, whichever handler reads the id first wins, and the board branch
  * returns ahead of `classify`. That path consumes a real alert as a note and drops its episode, its
  * ladder and its page. Both shapes refuse here, and `boardRefusals` names the reason so `main` can
- * log it. A thread id may arrive as a number or as a numeric string, so the check reads the NUMBER
- * and refuses only an absent or non-numeric one.
+ * log it. A thread may arrive as a number, a numeric string or a title (`threadNamed`), and the check
+ * refuses only an absent or blank one.
  */
 function boardEntries(conf) {
   return Object.entries((conf && conf.boardTopics) || {}).filter(([, topicName]) => topicName);
 }
 
+/* A THREAD IS A NUMBER OR A TITLE (board #9823). `agent-board post` takes a thread id, a topic slug
+   or a title, and the deployed config names each thread by title (`alerts: vigil`). The numeric-only
+   check refused vigil's board topic after the 2026-11-29 deploy, so its notes dropped. A finite
+   number, or a string that is not blank, names a thread. */
+export function threadNamed(thread) {
+  if (typeof thread === 'number') return Number.isFinite(thread);
+  return typeof thread === 'string' && thread.trim() !== '';
+}
+
 function boardRefusalOf(domain, topicName, conf) {
   const thread = conf && conf.threads ? conf.threads[domain] : undefined;
-  if (thread === undefined || thread === null || thread === '' || !Number.isFinite(Number(thread))) {
-    return 'the config names no thread for the domain';
-  }
+  if (!threadNamed(thread)) return 'the config names no thread for the domain';
   const bird = conf && conf.birds ? conf.birds[domain] : undefined;
   if (typeof bird !== 'string' || bird === '') return 'the config names no bird for the domain';
   const clash = Object.entries((conf && conf.topics) || {}).find(([, alertTopic]) => alertTopic && alertTopic === topicName);
@@ -403,6 +410,12 @@ async function post(thread, body, kind, to) {
 
 /* JSON publish, not a Title header: a header is latin1 in Node, which mangled the middle dot. */
 function ownerNtfy(title, body) {
+  /* A DRY RUN PAGES NOBODY (board #9823). `post` and `ackSweep` honoured BRIDGE_DRY_RUN, but this
+     path did not, so an owner-critical alert during a dry run paged the owner. */
+  if (DRY) {
+    log('[dry] owner page', JSON.stringify(String(title).slice(0, 90)));
+    return;
+  }
   const data = Buffer.from(JSON.stringify({ topic: cfg.ownerTopic, title, message: body, priority: 5, tags: ['rotating_light'] }));
   const req = https.request({ host: 'ntfy.sh', path: '/', method: 'POST', headers: { 'Content-Type': 'application/json', 'Content-Length': data.length } }, (res) => res.resume());
   req.on('error', (e) => log('ownerNtfy error', e.message));
@@ -828,6 +841,14 @@ function selftest() {
   const confClash = { ...conf, topics: { vigil: 'invented-alert-topic' }, boardTopics: { vigil: 'invented-alert-topic' } };
   ok('a board topic that repeats an alert topic refuses', boardSubscriptions(confClash).length === 0, boardSubscriptions(confClash));
   ok('that refusal names the alert domain it collides with', /repeats the vigil alert topic/.test(boardRefusals(confClash)[0].reason), boardRefusals(confClash));
+  /* 10c · A THREAD TITLE NAMES A THREAD (board #9823). The deployed config names threads by title. */
+  const confTitle = { threads: { vigil: 'alerts: vigil' }, birds: conf.birds, boardTopics: { vigil: 'invented-board-topic' } };
+  ok('a board topic whose domain thread is a title subscribes', JSON.stringify(boardSubscriptions(confTitle)) === JSON.stringify([['vigil', 'invented-board-topic']]), boardRefusals(confTitle));
+  ok('a numeric-string thread still names a thread', threadNamed('901') === true);
+  ok('a blank thread title names no thread', threadNamed('   ') === false && threadNamed('') === false);
+  ok('an absent or non-finite thread names no thread', threadNamed(undefined) === false && threadNamed(null) === false && threadNamed(Number.NaN) === false);
+  const confBlank = { threads: { vigil: '  ' }, birds: conf.birds, boardTopics: { vigil: 'invented-board-topic' } };
+  ok('a board topic whose domain thread is blank still refuses', /no thread/.test((boardRefusals(confBlank)[0] || {}).reason || ''), boardRefusals(confBlank));
   const confOk = { ...conf, topics: { vigil: 'invented-alert-topic' }, boardTopics: { vigil: 'invented-board-topic' } };
   ok(
     'the control: a named domain with its own board topic still subscribes',
