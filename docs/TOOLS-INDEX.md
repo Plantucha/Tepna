@@ -10,7 +10,7 @@ another name.
 ⚠️ This index helps by being SCANNABLE, not by matching your vocabulary. Read it end to end when
 you are about to build; a grep of it only finds the words its author happened to use.
 
-**374 tools** · 373 with a purpose line · **1 without**
+**375 tools** · 374 with a purpose line · **1 without**
 
 | tool | purpose |
 |---|---|
@@ -30,6 +30,7 @@ you are about to build; a grep of it only finds the words its author happened to
 | [`argv-survey.mjs`](../tools/argv-survey.mjs) | WHICH TOOLS CAN TELL AN UNKNOWN FLAG FROM AN ABSENT ONE. Executable, controlled, and bounded to the tools it can prove are inert. |
 | [`assertion-strength.mjs`](../tools/assertion-strength.mjs) | WHICH ASSERTIONS PIN A DIRECTION WHERE THEY COULD PIN A VALUE |
 | [`astgrep-gate.mjs`](../tools/astgrep-gate.mjs) | FIVE REVIEWER BUGS, MATCHED ON THE SYNTAX TREE — §∅, the Clock Contract and §🧾, mechanised. |
+| [`battery-quality-study.mjs`](../tools/battery-quality-study.mjs) | battery-quality-study — does a device's battery percent change the data the box collects? |
 | [`beat-capture-recapture.mjs`](../tools/beat-capture-recapture.mjs) | beat-capture-recapture — how many beats did EVERY detector miss? |
 | [`beat-comb-analysis.mjs`](../tools/beat-comb-analysis.mjs) | why two beat trains cannot tell you a clock offset WHY — IBI-ALIGNMENT-LIMIT-2026-08-01-BRIEF measured wrist↔finger beat correspondence with "nearest beat + linear median" and reported a… |
 | [`beat-correspondence.mjs`](../tools/beat-correspondence.mjs) | THE BEAT-CORRESPONDENCE AUDIT — the measurement `papers/dead-ends.html` §2.7 names as outstanding: "matching beat counts to 0.02 % refutes net dropout but not local insertion/deletion… |
