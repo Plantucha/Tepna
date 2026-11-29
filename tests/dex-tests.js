@@ -58316,6 +58316,126 @@
       T.ok('its DATED neighbour still answers', isFinite(und[3].d_rmssd_rolling_ln), 'got ' + und[3].d_rmssd_rolling_ln);
     });
 
+    /* ════ ∅ THE BAEVSKY AP RESTED ON FIVE NUMBERS NOBODY ENTERED ════════════════════════════
+       Residue row 2026-11-28-hrvdex-baevsky-ap-from-population-defaults. Two of the seven terms are
+       measured — heart rate from the recording, and that is all. The other five come from the
+       profile, and `DexProfile.get()` RESOLVES every field, so a wearer who entered no blood
+       pressure and no body measurement still got age 42, SBP 120, DBP 80, weight 89.8 kg and
+       height 176.5 cm. The five `*Known` flags were supposed to report that, and they read the
+       RESOLVED number (`n(p.sbp, 0) > 0`), so all five answered true on a pristine record and both
+       readers — this column and the derived panel — published the placeholder as a finding about
+       the wearer. The flags now read the ORIGIN. The control below is the load-bearing half: the
+       SAME five numbers, entered by hand, give the number this suite pinned before the gate
+       existed, so the gate moved the origin test and left the arithmetic alone. */
+    group('HRVDex Baevsky AP — ∅ five of its seven terms are population defaults, and it refuses them', 'hrvdex-dsp · hrvdex-profile · absence · §∅', function (T) {
+      var D = (env.HRVDex && env.HRVDex._bare) || env.HRVDex;
+      var P = env.DexProfile;
+      /* The profile is an ES module and publishes `getProfile` onto `window`, which this realm does
+         not share — so read it where the DSP itself reads it, through the injected hook. That is
+         also the function under test: the column below consumes `_ui.getProfile()` and nothing else. */
+      var hooks = env.HRVDex && typeof env.HRVDex.getHooks === 'function' ? env.HRVDex.getHooks() : {};
+      var getProfile = hooks.getProfile;
+      if (!D || typeof D.computeDerived !== 'function' || !P || typeof P._setStore !== 'function' || typeof getProfile !== 'function') {
+        T.skip(
+          'HRVDex.computeDerived + DexProfile store + the injected getProfile hook are wired into env',
+          JSON.stringify({
+            computeDerived: !!(D && typeof D.computeDerived === 'function'),
+            setStore: !!(P && typeof P._setStore === 'function'),
+            getProfile: typeof getProfile
+          })
+        );
+        return;
+      }
+      var mk = function () {
+        var m = {};
+        return {
+          getItem: function (q) {
+            return q in m ? m[q] : null;
+          },
+          setItem: function (q, v) {
+            m[q] = String(v);
+          },
+          removeItem: function (q) {
+            delete m[q];
+          }
+        };
+      };
+      /* The heart rate is the one term the recording measures, so every leg below keeps it and only
+         the profile moves. 62 bpm is the same seed the pinned group uses. */
+      var bapRow = function (hr) {
+        var rs = [{ _hr: hr, _meanRR: 968, _sdnn: 54, _rmssd: 41 }];
+        D.computeDerived(rs);
+        return rs[0];
+      };
+
+      /* ── NOTHING ENTERED ───────────────────────────────────────────────────────────────────── */
+      P._setStore(mk());
+      var p0 = getProfile();
+      T.eq(
+        'on a record the wearer never filled in, all five AP terms report POPULATION',
+        [p0.ageKnown, p0.sbpKnown, p0.dbpKnown, p0.weightKnown, p0.heightKnown].join(','),
+        'false,false,false,false,false'
+      );
+      /* ⚠ THE VALUES ARE STILL THERE, and that is the whole difficulty: the flag is the only thing
+         that can tell a resolved placeholder from a measurement, because the number looks the same. */
+      T.ok(
+        '…while every one of those five still RESOLVES to a plausible number',
+        [p0.age, p0.sbp, p0.dbp, p0.weight, p0.height].every(function (v) {
+          return typeof v === 'number' && isFinite(v) && v > 0;
+        }),
+        JSON.stringify({ age: p0.age, sbp: p0.sbp, dbp: p0.dbp, weight: p0.weight, height: p0.height })
+      );
+      var r0 = bapRow(62);
+      T.ok('the AP is ABSENT, where it published 0.6833 over those placeholders', isNaN(r0.d_bap), 'got ' + r0.d_bap);
+      T.eq('and the reason names every substituted term, not merely that one is absent', r0._bapReason, 'profile-population-default:age+sbp+dbp+weight+height');
+
+      /* ── FOUR OF FIVE ENTERED · the refusal survives one absent term, and names only it ────── */
+      P._setStore(mk());
+      P.setManual('age', 42);
+      P.setManual('weight', 89.8);
+      P.setManual('height', 176.5);
+      P.setManual('sbp', 120);
+      var r1 = bapRow(62);
+      T.ok('one substituted term still refuses the whole value', isNaN(r1.d_bap), 'got ' + r1.d_bap);
+      T.eq('…and the reason names that term alone', r1._bapReason, 'profile-population-default:dbp');
+
+      /* ── THE CONTROL · all five entered, at the very values the defaults had ───────────────── */
+      P.setManual('dbp', 80);
+      var p2 = getProfile();
+      T.eq('with all five entered, every flag reports the wearer', [p2.ageKnown, p2.sbpKnown, p2.dbpKnown, p2.weightKnown, p2.heightKnown].join(','), 'true,true,true,true,true');
+      var r2 = bapRow(62);
+      T.eq('the AP is computed again, and it carries no reason', JSON.stringify(r2._bapReason), 'null');
+      T.approx(
+        'it equals the seven-term Baevsky regression over those inputs',
+        r2.d_bap,
+        0.011 * 62 + 0.014 * p2.age + 0.008 * p2.sbp + 0.014 * p2.dbp - 0.009 * p2.weight - 0.009 * p2.height - 0.27,
+        1e-12
+      );
+      T.eq('…and it is BYTE-FOR-BYTE the value this suite pinned before the origin gate existed', String(r2.d_bap), '0.6833000000000005');
+
+      /* ── THE OTHER ABSENCE KEEPS ITS OWN NAME (§∅: never a borrowed reason) ────────────────── */
+      /* `null` and not 0: `_all` accepts a literal 0 by its own documented contract, and the ingest
+         writes null for a cell that carried nothing, so null is what an absent HR looks like here. */
+      var r3 = bapRow(null);
+      T.ok('no resting heart rate also refuses', isNaN(r3.d_bap), 'got ' + r3.d_bap);
+      T.eq('…under its OWN reason, and never the profile one', r3._bapReason, 'no-hr');
+
+      /* ── THE PANEL READS THE SAME FLAGS, so the card refuses on the same fact ─────────────── */
+      var pSrc = (env.sources || {})['hrvdex-profile.js'] || '';
+      T.ok(
+        "the panel's own BAP gate is fed by these five flags, so the card refuses with the column",
+        /_bapOk\s*=\s*bap_full\s*!=\s*null\s*&&\s*_dv\.age\s*&&\s*_dv\.bp\s*&&\s*_dv\.height\s*&&\s*_dv\.weight/.test(pSrc),
+        'hrvdex-profile.js no longer builds _bapOk from _dv — re-read this group before you change it'
+      );
+      T.ok(
+        'and no flag reads the RESOLVED number any more — all five come from the origin',
+        /ageKnown: _entered\('age'\)/.test(pSrc) && !/sbpKnown: n\(p\.sbp, 0\) > 0/.test(pSrc),
+        'a *Known flag that tests n(p.<f>, 0) > 0 reads the population default as an entry'
+      );
+
+      P._setStore(null); // the shared store is read by later groups — put the module's own back
+    });
+
     group('HRVDex computeDerived — the 52 derived columns, pinned', 'hrvdex-dsp · known-answer · mutation-pinned', function (T) {
       var D = (env.HRVDex && env.HRVDex._bare) || env.HRVDex;
       if (!D || typeof D.computeDerived !== 'function') {
@@ -58359,7 +58479,6 @@
       var EXPECT = [
         ['d_abs', 0.27272727272727276],
         ['d_ans_load', 0.32792485055508114],
-        ['d_bap', 0.6833000000000005],
         ['d_cai', 45.257670717872266],
         ['d_coh_energy', 0.16829999999999998],
         ['d_crs', 0.7822028805615997],
@@ -58411,6 +58530,10 @@
         ['d_si_flagged', false],
         ['d_si_ms', true],
         ['d_vo2_cat', 'Superior'],
+        /* ∅ d_bap is ABSENT here, and its 0.6833 pin is now in the group above. This harness enters
+           no profile, so five of the seven Baevsky terms are population defaults and the column
+           refuses them (row 2026-11-28-hrvdex-baevsky-ap-from-population-defaults). */
+        ['d_bap', NaN],
         ['d_vo2_delta', NaN], // NaN, not null — the probe's JSON dump collapsed it
         ['d_vo2_roll7', NaN] // ditto: JSON.stringify(NaN) === 'null', which is how it was mis-pinned
       ];
@@ -58429,7 +58552,7 @@
         var ok = typeof g === 'number' && isFinite(g) && Math.abs(g - want) <= Math.max(1e-9, Math.abs(want) * 1e-9);
         if (!ok) bad.push(pr[0] + ': got ' + g + ' want ' + want);
       });
-      T.ok('all 45 numeric derived columns match their pinned values', bad.length === 0, bad.slice(0, 6).join(' · '));
+      T.ok('all 44 numeric derived columns match their pinned values', bad.length === 0, bad.slice(0, 6).join(' · '));
       var bad2 = [];
       EXPECT_EXACT.forEach(function (pr) {
         /* NaN !== NaN, and JSON.stringify renders BOTH NaN and null as "null" — which is exactly how
@@ -58971,32 +59094,39 @@
          d_vo2_delta is: the input for them was never supplied. They appear here only because
          computeDerived now derives them on caller-supplied rows at all; before, they were
          `undefined` and fell out of this enumeration silently. */
-      T.eq('a fully-populated row leaves every derived column finite but d_vo2_delta and the unfillable window columns', nonFinite(null), 'd_hrv_momentum d_sdnn_z d_stress_ac d_vo2_delta');
+      /* ∅ d_bap joins the named exceptions, and for the same reason the other four are here: this
+         harness enters no profile, so five of its seven Baevsky terms are population defaults and the
+         column refuses them (row 2026-11-28-hrvdex-baevsky-ap-from-population-defaults). */
+      T.eq(
+        'a fully-populated row leaves every derived column finite but d_bap, d_vo2_delta and the unfillable window columns',
+        nonFinite(null),
+        'd_bap d_hrv_momentum d_sdnn_z d_stress_ac d_vo2_delta'
+      );
 
       var CASES = [
-        ['_hr', 'd_hrv_momentum d_sdnn_z d_stress_ac d_vei d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
-        ['_meanRR', 'd_csi d_cv_calc d_cvi d_hrv_momentum d_mxdmn_meanrr d_nn50 d_rsa d_sdnn_z d_stress_ac d_vo2_delta'],
+        ['_hr', 'd_bap d_hrv_momentum d_sdnn_z d_stress_ac d_vei d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
+        ['_meanRR', 'd_bap d_csi d_cv_calc d_cvi d_hrv_momentum d_mxdmn_meanrr d_nn50 d_rsa d_sdnn_z d_stress_ac d_vo2_delta'],
         /* d_sd2 joins this set (2026-11-25): SDNN 0 beside a non-zero rMSSD gives a negative SD2²,
            an impossible pair, and the clamp to 0 that published a measured SD2 of 0 is gone. */
-        ['_sdnn', 'd_cai d_cv_calc d_dfa_proxy d_hrv_momentum d_ortho d_pns_eff d_rmssd_sdnn d_sd1_sd2 d_sd2 d_sdnn_z d_stress_ac d_vo2_delta'],
-        ['_rmssd', 'd_ari d_cai d_cvi d_hrv_momentum d_lnrmssd d_recovery_debt d_rmssd_cv7 d_rmssd_delta_pct d_rmssd_rolling_ln d_sdnn_z d_stress_ac d_vo2_delta d_vo2_hrv d_vo2_roll7'],
-        ['_mxdmn', 'd_hrv_momentum d_sdnn_z d_si d_stress_ac d_vo2_delta'],
-        ['_pnn50', 'd_hrv_momentum d_pns_eff d_sdnn_z d_stress_ac d_vo2_delta'],
-        ['_amo50', 'd_hrv_momentum d_sdnn_z d_si d_stress_ac d_vo2_delta'],
-        ['_mode', 'd_hrv_momentum d_sdnn_z d_si d_stress_ac d_vo2_delta'],
-        ['_totalPow', 'd_hfnu d_hrv_momentum d_lfhf_totpow d_lfnu d_sdnn_z d_stress_ac d_vlf_pct d_vo2_delta'],
-        ['_hf', 'd_hrv_momentum d_lfhf d_lfhf_totpow d_plaw d_rsa d_sai d_sdi d_sdnn_z d_spectral_ent d_stress_ac d_svi d_vlf_hf d_vo2_delta'],
-        ['_lf', 'd_hrv_momentum d_lfhf d_lfhf_totpow d_plaw d_sai d_sdi d_sdnn_z d_spectral_ent d_stress_ac d_svi d_vo2_delta'],
-        ['_vlf', 'd_hrv_momentum d_plaw d_sdnn_z d_spectral_ent d_stress_ac d_vlf_hf d_vo2_delta'],
-        ['_stress', 'd_ans_load d_coh_energy d_crs d_focus_eff d_hile d_hrv_momentum d_pti d_sdnn_z d_se_div d_sfd d_stress_ac d_vo2_delta'],
-        ['_energy', 'd_ans_load d_coh_energy d_efc d_focus_eff d_hile d_hrv_momentum d_pti d_sdnn_z d_se_div d_sfd d_stress_ac d_vo2_delta d_welfare'],
-        ['_focus', 'd_coh_energy d_efc d_focus_eff d_hile d_hrv_momentum d_pti d_sdnn_z d_se_div d_sfd d_stress_ac d_vo2_delta'],
-        ['_sns', 'd_ans_load d_coh_energy d_focus_eff d_hile d_hrv_momentum d_pti d_sdnn_z d_se_div d_sfd d_stress_ac d_vo2_delta'],
-        ['_psns', 'd_ans_load d_coh_energy d_focus_eff d_hile d_hrv_momentum d_otr d_pti d_sdnn_z d_se_div d_sfd d_stress_ac d_vo2_delta'],
-        ['_coherence', 'd_coh_energy d_efc d_focus_eff d_hile d_hrv_momentum d_incoherent_stress d_pti d_sdnn_z d_se_div d_sfd d_stress_ac d_vo2_delta d_welfare'],
-        ['_hrv', 'd_hrv_momentum d_sdnn_z d_stress_ac d_vo2_delta'],
-        ['_cv', 'd_hrv_momentum d_sdnn_z d_stress_ac d_vo2_delta'],
-        ['_spanMin', 'd_hrv_momentum d_sdnn_z d_stress_ac d_vo2_delta']
+        ['_sdnn', 'd_bap d_cai d_cv_calc d_dfa_proxy d_hrv_momentum d_ortho d_pns_eff d_rmssd_sdnn d_sd1_sd2 d_sd2 d_sdnn_z d_stress_ac d_vo2_delta'],
+        ['_rmssd', 'd_ari d_bap d_cai d_cvi d_hrv_momentum d_lnrmssd d_recovery_debt d_rmssd_cv7 d_rmssd_delta_pct d_rmssd_rolling_ln d_sdnn_z d_stress_ac d_vo2_delta d_vo2_hrv d_vo2_roll7'],
+        ['_mxdmn', 'd_bap d_hrv_momentum d_sdnn_z d_si d_stress_ac d_vo2_delta'],
+        ['_pnn50', 'd_bap d_hrv_momentum d_pns_eff d_sdnn_z d_stress_ac d_vo2_delta'],
+        ['_amo50', 'd_bap d_hrv_momentum d_sdnn_z d_si d_stress_ac d_vo2_delta'],
+        ['_mode', 'd_bap d_hrv_momentum d_sdnn_z d_si d_stress_ac d_vo2_delta'],
+        ['_totalPow', 'd_bap d_hfnu d_hrv_momentum d_lfhf_totpow d_lfnu d_sdnn_z d_stress_ac d_vlf_pct d_vo2_delta'],
+        ['_hf', 'd_bap d_hrv_momentum d_lfhf d_lfhf_totpow d_plaw d_rsa d_sai d_sdi d_sdnn_z d_spectral_ent d_stress_ac d_svi d_vlf_hf d_vo2_delta'],
+        ['_lf', 'd_bap d_hrv_momentum d_lfhf d_lfhf_totpow d_plaw d_sai d_sdi d_sdnn_z d_spectral_ent d_stress_ac d_svi d_vo2_delta'],
+        ['_vlf', 'd_bap d_hrv_momentum d_plaw d_sdnn_z d_spectral_ent d_stress_ac d_vlf_hf d_vo2_delta'],
+        ['_stress', 'd_ans_load d_bap d_coh_energy d_crs d_focus_eff d_hile d_hrv_momentum d_pti d_sdnn_z d_se_div d_sfd d_stress_ac d_vo2_delta'],
+        ['_energy', 'd_ans_load d_bap d_coh_energy d_efc d_focus_eff d_hile d_hrv_momentum d_pti d_sdnn_z d_se_div d_sfd d_stress_ac d_vo2_delta d_welfare'],
+        ['_focus', 'd_bap d_coh_energy d_efc d_focus_eff d_hile d_hrv_momentum d_pti d_sdnn_z d_se_div d_sfd d_stress_ac d_vo2_delta'],
+        ['_sns', 'd_ans_load d_bap d_coh_energy d_focus_eff d_hile d_hrv_momentum d_pti d_sdnn_z d_se_div d_sfd d_stress_ac d_vo2_delta'],
+        ['_psns', 'd_ans_load d_bap d_coh_energy d_focus_eff d_hile d_hrv_momentum d_otr d_pti d_sdnn_z d_se_div d_sfd d_stress_ac d_vo2_delta'],
+        ['_coherence', 'd_bap d_coh_energy d_efc d_focus_eff d_hile d_hrv_momentum d_incoherent_stress d_pti d_sdnn_z d_se_div d_sfd d_stress_ac d_vo2_delta d_welfare'],
+        ['_hrv', 'd_bap d_hrv_momentum d_sdnn_z d_stress_ac d_vo2_delta'],
+        ['_cv', 'd_bap d_hrv_momentum d_sdnn_z d_stress_ac d_vo2_delta'],
+        ['_spanMin', 'd_bap d_hrv_momentum d_sdnn_z d_stress_ac d_vo2_delta']
       ];
       for (var i = 0; i < CASES.length; i++) {
         T.eq('absent ' + CASES[i][0] + ' → exactly these columns fall to NaN', nonFinite(CASES[i][0]), CASES[i][1]);
@@ -59035,27 +59165,27 @@
         return n2 + '/' + Math.round(s * 1e6) / 1e6;
       };
       var DIGESTS = [
-        ['_hr', '50/1537.61769'],
-        ['_meanRR', '48/643.765738'],
-        ['_sdnn', '46/1543.723031'], // d_sd2 was a finite 0, so the sum holds and the count drops by one
-        ['_rmssd', '44/1457.289137'], // §∅ unit shrabs: an absent rMSSD now drops d_vo2_hrv and d_vo2_roll7 too
-        ['_mxdmn', '53/1620.77845'],
-        ['_pnn50', '53/2107.119766'],
-        ['_amo50', '53/1621.439607'],
-        ['_mode', '53/1621.439607'],
-        ['_totalPow', '50/1543.582699'],
-        ['_hf', '45/666.340908'],
-        ['_lf', '47/1606.089449'],
-        ['_vlf', '51/1614.17566'],
-        ['_stress', '46/1570.640181'],
-        ['_energy', '45/1664.318581'],
-        ['_focus', '47/1668.653649'],
-        ['_sns', '47/1665.997802'],
-        ['_psns', '46/1664.046604'],
-        ['_coherence', '45/1566.894606'],
-        ['_hrv', '54/1672.426449'],
-        ['_cv', '54/1672.426449'],
-        ['_spanMin', '54/1672.426449']
+        ['_hr', '49/1537.61639'],
+        ['_meanRR', '47/643.082438'],
+        ['_sdnn', '45/1543.039731'], // d_sd2 was a finite 0, so the sum holds and the count drops by one
+        ['_rmssd', '43/1456.605837'], // §∅ unit shrabs: an absent rMSSD now drops d_vo2_hrv and d_vo2_roll7 too
+        ['_mxdmn', '52/1620.09515'],
+        ['_pnn50', '52/2106.436466'],
+        ['_amo50', '52/1620.756307'],
+        ['_mode', '52/1620.756307'],
+        ['_totalPow', '49/1542.899399'],
+        ['_hf', '44/665.657608'],
+        ['_lf', '46/1605.406149'],
+        ['_vlf', '50/1613.49236'],
+        ['_stress', '45/1569.956881'],
+        ['_energy', '44/1663.635281'],
+        ['_focus', '46/1667.970349'],
+        ['_sns', '46/1665.314502'],
+        ['_psns', '45/1663.363304'],
+        ['_coherence', '44/1566.211306'],
+        ['_hrv', '53/1671.743149'],
+        ['_cv', '53/1671.743149'],
+        ['_spanMin', '53/1671.743149']
       ];
       for (var q = 0; q < DIGESTS.length; q++) {
         T.eq('absent ' + DIGESTS[q][0] + ' → the surviving columns still compute the same values', digest(DIGESTS[q][0]), DIGESTS[q][1]);
@@ -59204,11 +59334,11 @@
         return out.sort().join(' ');
       };
       var FCASES = [
-        ['_amo50', 'd_hrv_momentum d_sdnn_z d_si d_stress_ac d_vo2_delta'],
-        ['_mode', 'd_hrv_momentum d_sdnn_z d_si d_stress_ac d_vo2_delta'],
-        ['_mxdmn', 'd_hrv_momentum d_sdnn_z d_si d_stress_ac d_vo2_delta'],
-        ['_meanRR', 'd_csi d_cv_calc d_cvi d_hrv_momentum d_mxdmn_meanrr d_nn50 d_rsa d_sdnn_z d_stress_ac d_vo2_delta'],
-        ['_rmssd', 'd_ari d_cai d_cvi d_hrv_momentum d_lnrmssd d_recovery_debt d_rmssd_cv7 d_rmssd_delta_pct d_rmssd_rolling_ln d_sdnn_z d_stress_ac d_vo2_delta d_vo2_hrv d_vo2_roll7']
+        ['_amo50', 'd_bap d_hrv_momentum d_sdnn_z d_si d_stress_ac d_vo2_delta'],
+        ['_mode', 'd_bap d_hrv_momentum d_sdnn_z d_si d_stress_ac d_vo2_delta'],
+        ['_mxdmn', 'd_bap d_hrv_momentum d_sdnn_z d_si d_stress_ac d_vo2_delta'],
+        ['_meanRR', 'd_bap d_csi d_cv_calc d_cvi d_hrv_momentum d_mxdmn_meanrr d_nn50 d_rsa d_sdnn_z d_stress_ac d_vo2_delta'],
+        ['_rmssd', 'd_ari d_bap d_cai d_cvi d_hrv_momentum d_lnrmssd d_recovery_debt d_rmssd_cv7 d_rmssd_delta_pct d_rmssd_rolling_ln d_sdnn_z d_stress_ac d_vo2_delta d_vo2_hrv d_vo2_roll7']
       ];
       for (var i = 0; i < FCASES.length; i++) {
         T.eq('fallback realm · absent ' + FCASES[i][0] + ' → exactly these columns fall to NaN', nf(FCASES[i][0]), FCASES[i][1]);
@@ -59425,27 +59555,39 @@
       /* ── MULTI-OPERAND SPECTRAL GUARDS ──────────────────────────────────────────────────────
          `_hasBands = _hf > 0 && _lf > 0 && _vlf > 0`: zeroing one operand leaves the other two
          truthy, so `&&` -> `||` still reaches the same branch. Zero PAIRS, and all three. */
-      T.eq('_hf and _lf both absent', shape(at(3, { _hf: 0, _lf: 0 })), 'd_hrv_momentum d_lfhf d_lfhf_totpow d_plaw d_rsa d_sai d_sdi d_sdnn_z d_spectral_ent d_stress_ac d_svi d_vlf_hf d_vo2_delta');
-      T.eq('_lf and _vlf both absent', shape(at(3, { _lf: 0, _vlf: 0 })), 'd_hrv_momentum d_lfhf d_lfhf_totpow d_plaw d_sai d_sdi d_sdnn_z d_spectral_ent d_stress_ac d_svi d_vlf_hf d_vo2_delta');
+      T.eq(
+        '_hf and _lf both absent',
+        shape(at(3, { _hf: 0, _lf: 0 })),
+        'd_bap d_hrv_momentum d_lfhf d_lfhf_totpow d_plaw d_rsa d_sai d_sdi d_sdnn_z d_spectral_ent d_stress_ac d_svi d_vlf_hf d_vo2_delta'
+      );
+      T.eq(
+        '_lf and _vlf both absent',
+        shape(at(3, { _lf: 0, _vlf: 0 })),
+        'd_bap d_hrv_momentum d_lfhf d_lfhf_totpow d_plaw d_sai d_sdi d_sdnn_z d_spectral_ent d_stress_ac d_svi d_vlf_hf d_vo2_delta'
+      );
       T.eq(
         'all three bands absent',
         shape(at(3, { _hf: 0, _lf: 0, _vlf: 0 })),
-        'd_hrv_momentum d_lfhf d_lfhf_totpow d_plaw d_rsa d_sai d_sdi d_sdnn_z d_spectral_ent d_stress_ac d_svi d_vlf_hf d_vo2_delta'
+        'd_bap d_hrv_momentum d_lfhf d_lfhf_totpow d_plaw d_rsa d_sai d_sdi d_sdnn_z d_spectral_ent d_stress_ac d_svi d_vlf_hf d_vo2_delta'
       );
       T.eq(
         '_totalPow and _vlf both absent',
         shape(at(3, { _totalPow: 0, _vlf: 0 })),
-        'd_hfnu d_hrv_momentum d_lfhf_totpow d_lfnu d_plaw d_sdnn_z d_spectral_ent d_stress_ac d_vlf_hf d_vlf_pct d_vo2_delta'
+        'd_bap d_hfnu d_hrv_momentum d_lfhf_totpow d_lfnu d_plaw d_sdnn_z d_spectral_ent d_stress_ac d_vlf_hf d_vlf_pct d_vo2_delta'
       );
       /* `_totalPow > r._vlf` is an ORDERING operand, not a presence one — no amount of zeroing
          reaches it. A VLF larger than the total power is physically impossible and arithmetically
          reachable, which is exactly the input that separates `>` from `>=`. */
-      T.eq('_vlf EXCEEDS _totalPow — the ordering operand, unreachable by zeroing', shape(at(3, { _vlf: 5000 })), 'd_hfnu d_hrv_momentum d_lfnu d_sdnn_z d_stress_ac d_vo2_delta');
-      T.eq('_vlf EQUALS _totalPow — the boundary of that same comparison', shape(at(3, { _vlf: 3200 })), 'd_hfnu d_hrv_momentum d_lfnu d_sdnn_z d_stress_ac d_vo2_delta');
+      T.eq('_vlf EXCEEDS _totalPow — the ordering operand, unreachable by zeroing', shape(at(3, { _vlf: 5000 })), 'd_bap d_hfnu d_hrv_momentum d_lfnu d_sdnn_z d_stress_ac d_vo2_delta');
+      T.eq('_vlf EQUALS _totalPow — the boundary of that same comparison', shape(at(3, { _vlf: 3200 })), 'd_bap d_hfnu d_hrv_momentum d_lfnu d_sdnn_z d_stress_ac d_vo2_delta');
       /* `_vlf != null` cannot be moved by 0, because 0 is not null. This is the only value that
          flips that operand, and no earlier fixture supplied it. */
-      T.eq('_vlf is NULL, not zero — the != null operand', shape(at(3, { _vlf: null })), 'd_hfnu d_hrv_momentum d_lfnu d_plaw d_sdnn_z d_spectral_ent d_stress_ac d_vlf_hf d_vlf_pct d_vo2_delta');
-      T.eq('_totalPow is NULL', shape(at(3, { _totalPow: null })), 'd_hfnu d_hrv_momentum d_lfhf_totpow d_lfnu d_sdnn_z d_stress_ac d_vlf_pct d_vo2_delta');
+      T.eq(
+        '_vlf is NULL, not zero — the != null operand',
+        shape(at(3, { _vlf: null })),
+        'd_bap d_hfnu d_hrv_momentum d_lfnu d_plaw d_sdnn_z d_spectral_ent d_stress_ac d_vlf_hf d_vlf_pct d_vo2_delta'
+      );
+      T.eq('_totalPow is NULL', shape(at(3, { _totalPow: null })), 'd_bap d_hfnu d_hrv_momentum d_lfhf_totpow d_lfnu d_sdnn_z d_stress_ac d_vlf_pct d_vo2_delta');
     });
 
     group('HRVDex storage failure survives the success line (DEEP-AUDIT-II §1.11)', 'hrvdex-dsp', function (T) {
@@ -106104,7 +106246,15 @@
           T.eq('CONTROL · an entered HRmax replaced Tanaka, so the age is not in the answer', pr(false, 190, 180), false);
         }
       }
-      T.ok('getProfile reports whether the age was entered', /ageKnown: n\(p\.age, 0\) > 0/.test(src), 'the DXP arm reports no age marker');
+      /* ∅ The marker now reads the ORIGIN and no longer the resolved number, because `DexProfile.get()`
+         resolves an empty age to the placeholder 42 and `n(p.age, 0) > 0` was therefore true on a record
+         nobody filled in (row 2026-11-28-hrvdex-baevsky-ap-from-population-defaults). */
+      T.ok('getProfile reports whether the age was entered', /ageKnown: _entered\('age'\)/.test(src), 'the DXP arm reports no age marker');
+      T.ok(
+        '…from the origin, and never from the number the cascade substituted',
+        /r\.origin === 'you' \|\| r\.origin === 'detected'/.test(src),
+        'the _entered predicate no longer reads resolve().origin'
+      );
       T.ok('the DOM fallback arm reports it too', /ageKnown: parseFloat\(document\.getElementById\('prof_age'\)\?\.value\) > 0/.test(src), 'the DOM arm reports no age marker');
       T.ok('the consumer reads the marker, never the substituted age', /_pp\.ageKnown === true/.test(src), 'the age default reads as a measurement again');
       T.ok('the identity write refuses an estimate over a default age', /vo2: _vo2OnDefaultAge \? null : vo2Est/.test(src), 'prefillFrom writes the estimate unguarded');
@@ -106153,10 +106303,16 @@
           T.eq('CONTROL · an entered age is derivable', all.age, true);
         }
       }
-      T.ok('the DXP arm reports an entered weight', /weightKnown: n\(p\.weight, 0\) > 0/.test(src), 'the DXP arm reports no weight marker');
-      T.ok('the DXP arm reports an entered height', /heightKnown: n\(p\.height, 0\) > 0/.test(src), 'the DXP arm reports no height marker');
-      T.ok('the DXP arm reports an entered systolic pressure', /sbpKnown: n\(p\.sbp, 0\) > 0/.test(src), 'the DXP arm reports no SBP marker');
-      T.ok('the DXP arm reports an entered diastolic pressure', /dbpKnown: n\(p\.dbp, 0\) > 0/.test(src), 'the DXP arm reports no DBP marker');
+      /* ∅ All four markers read the ORIGIN now. They tested the RESOLVED number, which the cascade had
+         already filled from the population norms, so every one of them was true on a pristine record
+         (row 2026-11-28-hrvdex-baevsky-ap-from-population-defaults). The behavioural half of that fix
+         is the group `HRVDex Baevsky AP`; these four are the source mirror. */
+      T.ok('the DXP arm reports an entered weight', /weightKnown: _entered\('weight'\)/.test(src), 'the DXP arm reports no weight marker');
+      T.ok('the DXP arm reports an entered height', /heightKnown: _entered\('height'\)/.test(src), 'the DXP arm reports no height marker');
+      T.ok('the DXP arm reports an entered systolic pressure', /sbpKnown: _entered\('sbp'\)/.test(src), 'the DXP arm reports no SBP marker');
+      T.ok('the DXP arm reports an entered diastolic pressure', /dbpKnown: _entered\('dbp'\)/.test(src), 'the DXP arm reports no DBP marker');
+      T.ok('and not ONE of the five reads the resolved number', !/Known: n\(p\.\w+, 0\) > 0/.test(src), 'a *Known flag reads the population default as an entry again');
+      T.ok('the positive-value test survives beside the origin, so a typed 0 height still cannot derive', /&& n\(r\.v, 0\) > 0/.test(src), 'a typed 0 would render 75 / 0 as Infinity again');
       T.ok('the DOM fallback arm reports the height too', /heightKnown: parseFloat\(document\.getElementById\('prof_height'\)\?\.value\) > 0/.test(src), 'the DOM arm reports no height marker');
       T.ok('the panel resolves the markers once, before any card', /const _dv = _profDerivable\(p\);/.test(src), 'the panel reads the raw numbers again');
       T.ok('the BMI card refuses without a height and a weight', /_dv\.height && _dv\.weight \? bmi\.toFixed\(1\)/.test(src), 'BMI renders over a population body');

@@ -260,22 +260,41 @@ function getProfile() {
       const r = DXP().resolve(field);
       return r.origin === 'detected' && r.v > 0 ? r.v : 0;
     };
+    /* ∅ — A FLAG THAT READS THE RESOLVED NUMBER CANNOT SEE THE SUBSTITUTION. These five flags
+       tested `n(p.sbp, 0) > 0`, and `DXP().get()` resolves every field, so `popDefaults` answered
+       age 42, weight 89.8, height 176.5, sbp 120 and dbp 80 for a wearer who entered nothing and
+       all five flags read TRUE. The panel gate below and `hrvdex-dsp.js` d_bap both read them, so a
+       seven-term Baevsky adaptation potential over population numbers reached the wearer as a
+       finding about them. Residue row 2026-11-28-hrvdex-baevsky-ap-from-population-defaults.
+       The ORIGIN is the only honest source, and `resolve()` has carried it since day one: 'you' and
+       'detected' are the wearer's own, 'pop' and 'none' are ours. The positive-value test stays
+       beside it, because `n()` keeps a typed 0 and a 0 height still renders `75 / 0` as Infinity.
+       So this predicate is strictly NARROWER than the one it replaces, and it refuses nothing the
+       wearer measured. */
+    const _entered = (field) => {
+      let r;
+      try {
+        r = DXP().resolve(field);
+      } catch {
+        return false;
+      }
+      return (r.origin === 'you' || r.origin === 'detected') && n(r.v, 0) > 0;
+    };
     return {
       age: n(p.age, 35),
       /* ∅ — `n(p.age, 35)` answers a population age for an absent one, and the consumer could not
          tell the two apart. This flag reports which it got. ABSENCE-SURVEY row 0db08d540800. */
-      ageKnown: n(p.age, 0) > 0,
+      ageKnown: _entered('age'),
       sex: p.sex === 'F' ? 'F' : 'M',
       weight: n(p.weight, 75),
       height: n(p.height, 175),
       sbp: n(p.sbp, 120),
       dbp: n(p.dbp, 78),
-      /* ∅ — the same marker the age already carries, for the four other population defaults above.
-         `n()` keeps a typed 0, so these report an ENTERED measurement and never a substituted one. */
-      weightKnown: n(p.weight, 0) > 0,
-      heightKnown: n(p.height, 0) > 0,
-      sbpKnown: n(p.sbp, 0) > 0,
-      dbpKnown: n(p.dbp, 0) > 0,
+      /* ∅ — the same marker the age already carries, for the four other population defaults above. */
+      weightKnown: _entered('weight'),
+      heightKnown: _entered('height'),
+      sbpKnown: _entered('sbp'),
+      dbpKnown: _entered('dbp'),
       vo2gt: detOr0('vo2'),
       hrmax_manual: n(man.hrMax, 0) > 0 ? n(man.hrMax, 0) : 0,
       hrrest_manual: detOr0('hrRest'),
