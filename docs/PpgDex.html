@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="d13d158af850" data-compute-hash="0ef43e318a49">
+<html lang="en" data-manifest-hash="44692cf15ec9" data-compute-hash="95fc6e559d48">
 <head>
 <!--
   PpgDex.src.html — Tepna
@@ -10,10 +10,10 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-0/4J9SLGxLNIwbZruFbXE708Em+Oz72FHhgZpEhRUUs=' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-20EWON0jnsqAIvviptGcukYFzeWOiW2TCA33P/BJu+M=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-752dHc+hG5ypCbgraOWnmt6w88TZfwFC6jzboNKSiGM=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-B0wjicJWpWjP44BEx8fMPqBm8gqs68DdWkg6amzikmY=' 'sha256-Bs4AFA5DaQoaTGAliTror4PzGkqoquOpSelo788DHWo=' 'sha256-FCj+atbc3xEU0yRTX7MWus+kfvoNPgYFxszdwjvufcQ=' 'sha256-HFbeC2ccorXKIkmAm7K1+BnVi05+S27G6xG0wYr7Uso=' 'sha256-Hjjq/dyCl54f7PO5KlTqSvb1kgh7Gm/NWD/7cWt770E=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-N4xLTFc4vQzMPyobyDgkYNkfOB1MhLcEAdJ9KgAq26E=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-S7oiiKAsdZiGzULn0nl1JhGrzJFdM+x4GFDM5jQKgec=' 'sha256-UiJdLIejK5YCW72lJMbSpQm6oU3PbLlrDpblXzUyWAg=' 'sha256-WLSf6RDbro32fr9V499zIXx05PeWHrSytiNLDT0boh4=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-orvBZlJUlXU6Xdf1LiHeobOeqZWhzFkmKqQ5+UypHKU=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-rGLXpq6j83e52OeAgGBacK4aHjjThJi9JZ+3sNfxISw=' 'sha256-wYDQbx7BnjeWBpxiSXeMr45U444dBQ1yup2hvhEudhU=' 'sha256-wf4RTSM7a/w0v70WYQZ955f96BmGr4O4fzzpEnQVXuA='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-1jzVwkI1MT5YI/yHixdQMgKWMduI/vDiWSSZKkcgxKk=' 'sha256-571/dmu8s2REm1DxdIZFYbApBHdIB3w/LxpS+hFlutE=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-B0wjicJWpWjP44BEx8fMPqBm8gqs68DdWkg6amzikmY=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-FCj+atbc3xEU0yRTX7MWus+kfvoNPgYFxszdwjvufcQ=' 'sha256-HFbeC2ccorXKIkmAm7K1+BnVi05+S27G6xG0wYr7Uso=' 'sha256-Hjjq/dyCl54f7PO5KlTqSvb1kgh7Gm/NWD/7cWt770E=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-WLSf6RDbro32fr9V499zIXx05PeWHrSytiNLDT0boh4=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-l9HHmTgK4VtQXtWuF7jswsBAOxjS/PGN/YjRZVwSwds=' 'sha256-lgg++entw1K4Kg6OrMud4pVhw7Z0xxKZd18rXZcDkEQ=' 'sha256-orvBZlJUlXU6Xdf1LiHeobOeqZWhzFkmKqQ5+UypHKU=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-rGLXpq6j83e52OeAgGBacK4aHjjThJi9JZ+3sNfxISw=' 'sha256-wYDQbx7BnjeWBpxiSXeMr45U444dBQ1yup2hvhEudhU=' 'sha256-wf4RTSM7a/w0v70WYQZ955f96BmGr4O4fzzpEnQVXuA=' 'sha256-y/IS+TDjDw3M1lDmgaIUIxwYyzuHAOBxG+wjrUKBwIc='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
-<title>PpgDex — Raw Wrist-PPG Analyzer · v3.0.0</title>
+<title>PpgDex — Raw Optical-Pulse Analyzer · v3.0.0</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22tg%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%22100%22%20y2%3D%22100%22%20gradientUnits%3D%22userSpaceOnUse%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%233DE0D0%22%2F%3E%3Cstop%20offset%3D%22.62%22%20stop-color%3D%22%2358A6FF%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23A78BFA%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20rx%3D%2224%22%20fill%3D%22url(%23tg)%22%2F%3E%3Cg%20transform%3D%22translate(50%2050)%20scale(.72)%20translate(-50%20-50)%22%20fill%3D%22none%22%20stroke%3D%22%2306121A%22%20stroke-width%3D%229%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpolyline%20points%3D%2215%2C33%2052%2C33%2060%2C15%2066%2C49%2071%2C33%2086%2C33%22%2F%3E%3Cline%20x1%3D%2249%22%20y1%3D%2233%22%20x2%3D%2249%22%20y2%3D%2286%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
 <style data-inline-src="licensing/dex-license.css">/*
  * dex-license.css — reusable Tepna license / attribution stamp styles
@@ -2768,6 +2768,13 @@ body.light #ppgCanvas{background:linear-gradient(180deg,#fbfdff,#f2f6fb)}
 .ctx-conf.warn{background:rgba(255,184,77,.1);border-color:rgba(255,184,77,.22);color:var(--amber)}
 .ctx-conf.bad{background:rgba(255,107,122,.1);border-color:rgba(255,107,122,.22);color:var(--red)}
 .ctx-note{font-size:12px;color:var(--text2);line-height:1.5;border-top:1px solid rgba(255,255,255,.05);padding-top:8px}
+/* THE DEVICE LINE (#9465). One row above the hero that names who recorded the session, drawn for
+   every session including a single one. `display:none` until a render fills it: an empty strip
+   claiming nothing is still a strip, and the shell is served before any file reaches it. */
+#deviceLine{display:none;font-size:12px;color:var(--text2);line-height:1.6;margin:0 0 10px;padding:8px 12px;background:var(--surface);border:var(--b);border-left:3px solid var(--teal);border-radius:var(--r-md)}
+#deviceLine .dev-part+.dev-part::before{content:'\00b7';margin:0 8px;color:var(--text4)}
+#deviceLine .dev-name{color:var(--text);font-weight:600}
+#deviceLine .dev-file{font-family:'IBM Plex Mono',monospace;font-size:11px}
 body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
 
 /* KPI strip */
@@ -2906,8 +2913,8 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
 <body>
 <noscript>
   <div style="max-width:640px;margin:40px auto;padding:24px;font-family:system-ui,-apple-system,sans-serif;line-height:1.55;color:#0b0f14;background:#fff">
-    <h1>PpgDex — Wrist PPG Analyzer</h1>
-    <p>Optical pulse from a Polar Verity Sense armband → pulse-to-pulse intervals → HRV and pulse-wave morphology. 100% in your browser: no upload, no account.</p>
+    <h1>PpgDex — Optical Pulse Analyzer</h1>
+    <p>Optical pulse from a Polar Verity Sense strap, an O2Ring finger pleth or a Muse headband → pulse-to-pulse intervals → HRV and pulse-wave morphology. 100% in your browser: no upload, no account.</p>
     <p><strong>PpgDex is an interactive analyzer that requires JavaScript.</strong> For the full method &amp; metric reference, read <span class="tool-off">the PpgDex Reference guide</span>, or see the <a href="index.html">Tepna suite overview</a>.</p>
     <p>Part of <strong>Tepna — the Dex Suite</strong> · Apache-2.0 · Personal self-quantification, not a medical device.</p>
   </div>
@@ -2972,7 +2979,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       <div class="privacy-card"><strong>🔒 100% local.</strong> Raw PPG is parsed &amp; analyzed in your browser — no samples leave your device.</div>
       <div class="privacy-card" style="background:rgba(88,166,255,.05);border-color:rgba(88,166,255,.13);margin-top:8px;font-size:10px">
         <strong style="color:var(--blue)">Single-signal node</strong><br>
-        Wrist PPG → pulse intervals + pulse-wave morphology. Single-site → no SpO₂/PTT/BP; 2-site fusion lives in the Integrator.
+        Optical pulse → pulse intervals + pulse-wave morphology. Single-site → no SpO₂/PTT/BP; 2-site fusion lives in the Integrator.
       </div>
     </div>
   </aside>
@@ -3068,6 +3075,11 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     <div style="display:flex;gap:10px;margin:2px 0 14px" class="add-row">
       <button class="btn-export" type="button" id="addBtn" style="display:none">+ Add session(s)</button>
     </div>
+
+    <!-- DEVICE LINE. #9465: the device name used to live only in the session switcher, which hides
+         itself for a single session. ppgdex-app.js `renderDeviceLine` fills this for every session
+         from `PPGDSP.deviceIdentity`, the one place this page asks who recorded a session. -->
+    <div id="deviceLine"></div>
 
     <!-- HERO + PROJECTED ANS AGE -->
     <div id="heroTop" style="display:none;gap:16px;margin:4px 0 18px">
@@ -4404,6 +4416,16 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     submit: 'data-act-submit'
   };
 
+  /* ∅ A DECLARED ACTION WITH NO HANDLER IS NAMED, ONCE. An element carrying `data-act="…"` promises
+     that using it does something. When the name was never registered — a rename, a typo, an action
+     removed with its module — the control is dead and NOTHING said so: the failure reached the user as
+     "the button does not work", with no trail for the author. The rest of the suite refuses this
+     silence (sq-table.js throws when a row names a lane with no resolver; makeTable throws on a
+     partial dependency set), and this dispatcher was the one registry that answered a missing entry
+     with nothing. ONCE PER NAME, never per event: a dead control fires on every use, and a repeated
+     line would bury the first. The message quotes the attribute and the name, because the name alone
+     does not say which event type lost its handler. */
+  var warnedMissing = Object.create(null);
   function dispatch(type, event) {
     var attr = ATTR[type];
     if (!attr) return;
@@ -4411,8 +4433,16 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     if (start && start.nodeType !== 1 && start.parentElement) start = start.parentElement; // climb off text nodes
     var el = start && start.closest ? start.closest('[' + attr + ']') : null;
     if (!el) return;
-    var fn = handlers[el.getAttribute(attr)];
-    if (typeof fn === 'function') fn(el, event);
+    var name = el.getAttribute(attr);
+    var fn = handlers[name];
+    if (typeof fn === 'function') {
+      fn(el, event);
+      return;
+    }
+    if (!warnedMissing[name]) {
+      warnedMissing[name] = 1;
+      if (typeof console !== 'undefined' && console && typeof console.warn === 'function') console.warn('[DexActions] no handler for ' + attr + '="' + name + '" — the control does nothing');
+    }
   }
 
   function install(doc) {
@@ -5917,7 +5947,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
      and CPAPDex publish no timing provenance, so a consumer cannot tell "one clock" from "nobody
      looked", and those are different facts.
 
-     This is the ONE builder. Nine keys, always all nine, in this order, whatever the node:
+     This is the ONE builder. Fourteen keys, always all fourteen, in this order, whatever the node:
 
        timingSource  'device+host' | 'host' | 'device' | 'device-only' | 'none'
        independent   true | false | null  — Clock Contract §7: was the host column a SECOND clock?
@@ -5925,6 +5955,8 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
        spanMs        number | null        — the span the `ppm` below was measured over
        ppm           number | null        — the smoothed divergence rate
        spanPpm       number | null        — the same ratio BEFORE the running median
+       ppmEstimator  'end-to-end-median' | 'single-window' | null  — which arm produced the `ppm`
+       ppmUncertainty number | null       — sigma-y at this span in ppm, the CONSERVATIVE bound that sizes the `ppm`
        resyncs       int | null           — device-clock resync steps detected
        seams         int | null           — discontinuities in the PUBLISHED axis
        rate          number | null        — the sample rate the node SPENDS, after any correction
@@ -7431,7 +7463,15 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     var whtr = null,
       whtrRisk = null;
     var waist = +p.waist;
-    if (waist > 40 && waist < 200) {
+    /* §∅ A ZERO HEIGHT IS NOT A SHORTER BODY, IT IS NOT A BODY HEIGHT. `_hOk` above already refuses
+       BMI, BSA, IBW and RMR on the height a stored manual 0 arrives as, and this division kept it:
+       with H = 0 the ratio was Infinity, `Infinity >= 0.5` is true, and the derived panel printed
+       `WHtR Infinity (↑ risk)` under a `validated` badge with basis `you` — an absent denominator
+       published as a risk verdict. The height predicate is the same one the four values beside this
+       one use, so an absent height leaves `whtr` and `whtrRisk` null and the tile prints nothing.
+       A height the reader never entered still resolves to its cited population default, which is a
+       height: the ratio keeps computing and carries the `pop default` chip. */
+    if (_hOk && waist > 40 && waist < 200) {
       whtr = +(waist / H).toFixed(2);
       whtrRisk = whtr >= 0.5 ? 'elevated' : 'ok';
     }
@@ -9910,9 +9950,27 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
      same: the tile holds the disc, the number, the label, the channel and the unit, and every word
      that explains a tile sits in the note below, named by `<fact> \u00b7 <channel>`. Nothing is
      hidden. A `\u2014` still carries its own reason, one line lower. */
-    function _sqTile(cell, row, chanLabel, hoisted, book, notes) {
+    /* THE ONE STRING IN THIS TABLE THAT NO NODE OWNS is the channel label, and the second is the
+     physical unit beside a number. PpgDex and ECGDex name their lanes with repo constants, so the
+     first two adopters wrote both straight into the markup. EEGDex reads both out of an EDF
+     header, so a FILE names them, and a file can name a channel `<img onerror=...>`. The table
+     interpolates them, so the table escapes them.
+
+     `dex-escape.js` is the fleet's one escaper and every carrier of this file loads it. A realm
+     that reaches this line without it gets a THROW that names the missing file: a silent
+     passthrough would BE the sink, and an empty-string stub would drop the label. */
+    function _sqEsc(v) {
+      var e = global.escapeHTML;
+      if (typeof e !== 'function') throw new Error('sq-table.js needs dex-escape.js in this realm: a channel label cannot be written unescaped (SIGNAL-QUALITY-TABLE-2026-11-14 §7.4)');
+      return e(String(v));
+    }
+
+    /* `chanUpper` is the SEVENTH parameter and it is optional, because the shared assertions are the
+       contract: a new argument goes last. It carries the label upper-cased BEFORE the escape, so a
+       label holding a metacharacter reads as itself rather than as `&AMP;`. */
+    function _sqTile(cell, row, chanLabel, hoisted, book, notes, chanUpper) {
       var n = cell ? _sqNum(cell.value, row.kind) : null;
-      var site = row.label + ' in ' + chanLabel.toUpperCase();
+      var site = row.label + ' in ' + (chanUpper || chanLabel.toUpperCase());
       var body = '';
       if (!cell) body = _sqWhy('this channel publishes no cell for this fact, so the tile has nothing to read');
       else {
@@ -9935,7 +9993,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
         '<div class="q-sub sq-sub-ch">' +
         chanLabel +
         '</div>' +
-        (cell && cell.unit ? '<div class="q-sub">' + cell.unit + '</div>' : '') +
+        (cell && cell.unit ? '<div class="q-sub">' + _sqEsc(cell.unit) + '</div>' : '') +
         '</div>'
       );
     }
@@ -10033,8 +10091,14 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
           return x;
         });
       });
-      var _sqChanName = function (ck) {
+      var _sqChanRaw = function (ck) {
         return String((sq.channels[ck] || {}).stream || ck);
+      };
+      var _sqChanName = function (ck) {
+        return _sqEsc(_sqChanRaw(ck));
+      };
+      var _sqChanUpper = function (ck) {
+        return _sqEsc(_sqChanRaw(ck).toUpperCase());
       };
       /* ONE SCOPE CARD PER CHANNEL THAT HAS SOMETHING TO SAY, and none for a channel that does not —
        the old SCOPE row drew a cell for every channel whether or not it carried a note, and a note
@@ -10110,7 +10174,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
                this tile does not. The grid flows, so a skipped tile leaves no hole, and every tile
                names its own channel — which is what makes a short row readable. */
             if (!_sqDrawn(c)) return '';
-            return _sqTile(c, row, _sqChanName(ck), hoisted[ck], baBook, tileNotes);
+            return _sqTile(c, row, _sqChanName(ck), hoisted[ck], baBook, tileNotes, _sqChanUpper(ck));
           })
           .join('');
       }
@@ -10134,7 +10198,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
         dupChans.length === 0
           ? ''
           : ' <b>Axis rate and Night drift are one measurement on ' +
-            (dupChans.length === chans.length ? 'every channel here' : dupChans.join(', ')) +
+            (dupChans.length === chans.length ? 'every channel here' : dupChans.map(_sqChanName).join(', ')) +
             '</b>: the night rate is the host-axis rate, attributed to the reference the drift profile named. Their agreement corroborates nothing.';
       var cards = rows.map(_sqFactTiles).join('');
       /* THE SIDECAR LEDGER IS A CENSUS LINE, NOT A TABLE (owner, 2026-11-16: "eliminate side cars
@@ -13104,7 +13168,13 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
      its columns changes nothing. Exact scan, stops at the first mismatch. */
   function deriveSiteFromLayout(chArr, n, dual) {
     const nCh = chArr ? chArr.length : 0;
-    if (!nCh) return 'wrist';
+    /* NO LAYOUT, NO SITE (§∅, row `2026-11-29-an-unread-optical-layout-exports-as-a-real-wrist`).
+       This read 'wrist' until 2026-11-29, so a summary-only input and a real 3-LED Verity produced the
+       same limb from two different facts, and `siteSource` could not carry the distinction it exists
+       for. The caller's own display block already called that state `siteState: 'failed'`, so the page
+       and the export disagreed over one record. Every consumer of this value tests `=== 'finger'` or
+       guards the null, so a null keeps each of them on the branch 'wrist' takes today. */
+    if (!nCh) return null;
     /* The raw dual-wavelength layout is an O2Ring FINGER file by provenance: only the ring's cmd 0x05
        writes `channel 0;channel 1;motion`, so the site is a fact about the format, exactly as it is
        for the 1-column case below. It must NOT be left to the replication scan — two genuinely
@@ -13125,6 +13195,21 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       }
     }
     return nCh === 1 || replicated ? 'finger' : 'wrist';
+  }
+
+  /* ONE ANSWER to "where was this signal taken from", for every surface that publishes it. The three
+     export builders each carried `r.site || 'wrist'` and `r.siteSource || 'device-default'`, which is
+     the sibling-divergence class this file names at its third builder: a site nobody established read
+     as a measured wrist, and a morphology tier justified by wrist literature rode on it.
+     The reason rides beside the null, because a consumer cannot tell a site nobody established from
+     one this builder forgot. `deviceReason` carries the same shape, two fields along. */
+  function ppgSiteFields(r) {
+    const site = (r && r.site) || null;
+    return {
+      site: site,
+      siteSource: site ? r.siteSource || 'device-default' : null,
+      siteReason: site ? null : 'the parser read no optical layout, so it derived no site'
+    };
   }
 
   // ════════════════════════════════════════════════════════════════════════
@@ -14837,11 +14922,18 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
        half of that last place publishes as `0.0`, and a ratio over a denominator the reader sees as
        zero cannot be read. The substituted 1 was never a measurement either. */
     const pcReason = sd2 >= PPG_SD2_MIN_MS ? null : 'sd2-below-published-precision';
+    /* 🔴 THE BOUND BELONGS TO THE VALUE, NOT ONLY TO THE QUOTIENT. Until 2026-11-27 it was spent on
+       `sd1sd2` alone and `sd2` shipped regardless, so one object stated a measured SD2 of `0.0 ms`
+       beside a ratio refused because SD2 sits below the PUBLISHED precision — and `ellArea`
+       (π·SD1·SD2) collapsed to a measured `0 ms²` with it, which `ppgdex-render.js` drew as a
+       zero-width ellipse. A value this node cannot print is not a measurement; it is absent, and the
+       reason above travels on the object. SD1 is untouched: it is a measurement the pair did make.
+       (Residue: PpgDex Poincaré published a measured SD2 for the pair its own bound refuses.) */
     return {
       sd1: r1n(sd1),
-      sd2: r1n(sd2),
+      sd2: pcReason ? null : r1n(sd2),
       sd1sd2: pcReason ? null : r2n(sd1 / sd2),
-      ellArea: Math.round(Math.PI * sd1 * sd2),
+      ellArea: pcReason ? null : Math.round(Math.PI * sd1 * sd2),
       nPairs: d.length,
       reason: pcReason
     };
@@ -17945,6 +18037,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     const hrIsEpochMedian = longRec && epochs.length > 0;
     const dispHr = hrIsEpochMedian ? median(epochs.map((e) => e.hr)) : td.hr;
     const dispHrWindow = hrIsEpochMedian ? 'epochMedian5min' : 'wholeRecord';
+    const _siteFields = ppgSiteFields(rec);
 
     return {
       source: rec.source || 'file',
@@ -18130,11 +18223,13 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       // ── FINGER SITE (PPGDEX-O2RING-FINGER-SITE) ──
       // `site` is a layout fact from the parser ('wrist' 3-LED Verity | 'finger' 1-channel O2Ring),
       // NOT an inference. Consumers grade morphology by site (§5) instead of inheriting the wrist's.
-      site: rec.site || 'wrist',
+      site: _siteFields.site,
       /* WHERE THAT VALUE CAME FROM. The layout identifies the DEVICE reliably; it cannot identify the
          LIMB, and a strap goes where the wearer puts it. 'device-default' means nobody has said, so a
-         grader must not award a site-validated morphology tier on the strength of it. */
-      siteSource: rec.siteSource || 'device-default',
+         grader must not award a site-validated morphology tier on the strength of it. Both fields are
+         null together where no layout was read, and `siteReason` says so. */
+      siteSource: _siteFields.siteSource,
+      siteReason: _siteFields.siteReason,
       /* ── WHERE THIS RECORDING'S TIMING CAME FROM (WEARABLE-HOST-AXIS-FOLLOWUPS §F1) ──
          Additive, so no consumer breaks; but a consumer that spends this export as a CLOCK LEG —
          three-cornered hat, three-source closure, PAT — must read `timingSource` first:
@@ -18522,8 +18617,105 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     });
   }
 
+  /* ── THE ONE DEVICE ANSWER (#9465/#9466, under the card ruling of #9467) ──────────────────────
+     🔴 FOUR SURFACES NAMED THE DEVICE FOUR WAYS, AND THREE OF THEM MANUFACTURED THE NAME.
+     The session switcher held the only device name on the page and hid itself for a single session,
+     so a one-file drop named no device anywhere. The sidebar printed `Wrist PPG` for every
+     non-Muse recording, so an O2Ring FINGER file read as a wrist and a DECLARED ankle read as a
+     wrist too. The page title said `Wrist PPG Analyzer` whatever the drop held. And the summary
+     export's measurement channel fell through to `Verity:ppg` for any non-Muse non-finger input —
+     a provenance string naming an instrument nothing in the file had evidenced (§∅: an unnamed
+     device is UNKNOWN, never a default name).
+
+     This is the single place any surface may ask who recorded a session. It invents nothing: every
+     branch below names the evidence it read, and where no evidence names the instrument it returns
+     `device: null` with the reason beside it. Pure and local, so tests/dex-tests.js can slice it
+     out of this source and run it.
+
+     THE STATE OF EACH FIELD follows the owner ruling of #9467: a fact the node attempted on a
+     PRESENT input is `measured` or `failed` (and a surface draws it, with its reason when it
+     failed); a fact that is not defined for this input at all is `not-applicable`, and a surface
+     draws nothing for it. `fileSource` is the only one that can be not-applicable: the demo and the
+     frame route carry no file, so there is no file to name. */
+  function deviceIdentity(r) {
+    r = r || {};
+    const fname = typeof r.fname === 'string' ? r.fname : '';
+    let device = null,
+      deviceKey = 'unknown',
+      deviceReason = null;
+    if (r.opticalDevice === 'Muse') {
+      device = 'Muse S Athena headband (3 of 4 optical channels)';
+      deviceKey = 'Muse';
+    } else if (r.ringRaw) {
+      /* The ring's own two-wavelength raw file. `analyze` declares the flag once from `rec.rawAxis`
+         so both roads read one value — see the `ringRaw` note on the session object. */
+      device = 'O2Ring raw two-wavelength finger PPG';
+      deviceKey = 'O2Ring';
+    } else if (r.site === 'finger') {
+      /* A one-column pleth IS a ring: `deriveSiteFromLayout` read it off the optical layout, and
+         the sentinel pass keys on the same fact. The CLASS is evidenced, the model is not. */
+      device = 'O2Ring-class single-channel finger pleth';
+      deviceKey = 'O2Ring';
+    } else if (/verity/i.test(fname)) {
+      /* The file name is the only thing in a Verity export that names the strap. It is weaker than a
+         layout, and it is still evidence a reader can check against the file they dropped. */
+      device = 'Polar Verity Sense (3-LED)';
+      deviceKey = 'Verity';
+    } else {
+      deviceReason = 'nothing in this input names the instrument — a wrist-class single-site optical layout is written by several devices, and the file name names none';
+    }
+    const _sf = ppgSiteFields(r);
+    const site = _sf.site;
+    const siteSource = _sf.siteSource;
+    const siteWord = !site ? null : siteSource === 'declared' ? 'declared' : siteSource === 'embedded' ? 'embedded in the file' : 'assumed from the optical layout';
+    /* A declaration beats a default, and nothing here guesses: with no declaration the word says
+       `assumed`, which is what `ppgdex-registry.js` already grades a site-sensitive metric on. */
+    const siteLabel = site ? site.replace(/-/g, ' ') + ' (' + siteWord + ')' : null;
+    const siteReason = _sf.siteReason;
+    let fileSource = null,
+      fileSourceReason = null,
+      fileSourceState = 'measured';
+    if (r.timebaseSource === 'embedded') {
+      /* The capture host stamps `# timebase=…` into the file it writes, so this one branch names a
+         WRITER on the file's own word. Everything else names the FILE, which a reader can check,
+         rather than guessing between the writers that share the `Phone timestamp;` header shape. */
+      fileSource = 'the Tepna capture host — the stream carries its own `# timebase=` header';
+    } else if (fname) {
+      fileSource = fname;
+    } else {
+      fileSourceState = 'not-applicable';
+      fileSourceReason = 'no file reached this session — the samples arrived through the frame route or the demo';
+    }
+    return {
+      device: device,
+      deviceKey: deviceKey,
+      deviceReason: deviceReason,
+      deviceState: device ? 'measured' : 'failed',
+      site: site,
+      siteSource: siteSource,
+      siteLabel: siteLabel,
+      siteReason: siteReason,
+      siteState: site ? 'measured' : 'failed',
+      fileSource: fileSource,
+      fileSourceReason: fileSourceReason,
+      fileSourceState: fileSourceState,
+      /* The plain-text line, so one assertion can read what a reader reads. The HTML surfaces build
+         their own markup over the same fields and never re-derive a word of it. */
+      line: [device || 'device unknown', siteLabel || 'site unknown', fileSource]
+        .filter(function (x) {
+          return !!x;
+        })
+        .join(' · ')
+    };
+  }
+
   global.PPGDSP = {
     parsePPG,
+    deviceIdentity,
+    /* The site pair's two halves, exposed so a test can read them without a recording: one derives a
+       site from the optical layout, the other publishes it for all three export builders. */
+    deriveSiteFromLayout,
+    ppgSiteFields,
     /* The seam channel, exported so the reader and the PLACEMENT are testable without a synthetic
        overnight recording — the reason `parsePinnedRuns`'s neighbours are exported too. */
     parsePpgSeams,
@@ -18694,7 +18886,11 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       analyzablePct: r.analyzablePct != null ? r.analyzablePct : null,
       coveragePct: r.coveragePct != null ? r.coveragePct : null
     };
-    var channel = (r.opticalDevice || (r.site === 'finger' ? 'O2Ring' : 'Verity')) + ':ppg'; // the optical site the export already declares
+    /* #9465 defect 4 — this fell through to `Verity:ppg` for ANY non-Muse non-finger input, so a
+       measurement block carried a provenance string naming an instrument nothing in the file had
+       evidenced. `deviceIdentity` returns `unknown` where no evidence names one, and
+       measurement-block.js only asks for the `device:stream` shape, which `unknown:ppg` keeps. */
+    var channel = deviceIdentity(r).deviceKey + ':ppg';
     var mk = function (metricId, value) {
       if (value == null || typeof value !== 'number' || !isFinite(value)) return null; // unmeasured ⇒ no block
       var b = {
@@ -19232,6 +19428,12 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
   }
   function ppgBuildNodeExport(r, opts) {
     opts = opts || {};
+    const _siteFields = ppgSiteFields(r);
+    /* Row `2026-11-29-the-ppgdex-node-export-names-no-device-while-its-sibling-does`: the summary
+       builder named the instrument through this helper and THIS builder named nothing, so a
+       node-export consumer could learn the device only from the `fname` the scrub drops. One call per
+       export, as the summary builder does it — two calls can be handed two records. */
+    const _devIdent = deviceIdentity(r);
     // EXPORT-IDENTITY §2.1: computed ONCE here and shared by recording.contentId and the measurement
     // blocks' evidence.inputHash — one content address, two readers, no drift between them.
     var _contentId =
@@ -19300,14 +19502,23 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
         durSec: r.durSec != null && isFinite(r.durSec) ? r.durSec : null,
         sessions: 1,
         events: events.length,
+        /* The instrument, on the SAME evidence the site rides on: the optical layout the DSP read,
+           the ring's own raw file, or a file name that names the strap. `deviceIdentity` answers null
+           with a reason where no branch holds evidence, so an unnamed device exports as UNKNOWN and
+           never as a default name (§∅). `deviceKey` stays OUT: the privacy policy scrubs an
+           identifier from an export (`dex-export.js`), and this key is published output. */
+        device: _devIdent.device,
+        deviceReason: _devIdent.deviceReason,
         // Optical site (OXYDEX-PULSE-RESOURCING §Phase 2): 'finger' = O2Ring single-channel pleth,
         // 'wrist' = Polar Verity. The Integrator needs it to identify the O2Ring's OWN waveform leg
         // for the finger-waveform-vs-ring-1 Hz-pulse cross-check (a self-check, not cross-device).
-        site: r.site || 'wrist',
+        site: _siteFields.site,
         /* 'device-default' = inferred from the optical layout, NOT observed. On this deployment the
            Verity is ankle-worn and defaults to 'wrist', so a morphology tier justified by wrist
-           literature is unearned wherever this reads 'device-default'. */
-        siteSource: r.siteSource || 'device-default',
+           literature is unearned wherever this reads 'device-default'. A null site carries a null
+           source and a reason: nothing was read, so nothing is asserted. */
+        siteSource: _siteFields.siteSource,
+        siteReason: _siteFields.siteReason,
         timing: ppgTimingBlock(r)
       },
       ganglior_events: events,
@@ -20254,6 +20465,9 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     const _round = (v, d = 2) => (v == null || typeof v !== 'number' || !isFinite(v) ? (v == null ? null : v) : +v.toFixed(d));
     const fq = r.freq || {};
     const m = r.morph;
+    // ONE device answer per export, from the one place any surface may ask (#9465).
+    const _devIdent = deviceIdentity(r);
+    const _siteFields = ppgSiteFields(r);
     const epochs = r.epochs.map((e) => ({
       tMin: e.tMin,
       beats: e.beats,
@@ -20307,19 +20521,19 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
            read — and `siteSource` beside it says how strong that evidence is ('device-default' =
            inferred from the layout, 'declared' = the wearer said so). No new inference is invented
            here; the lie is simply removed. */
-        device:
-          r.opticalDevice === 'Muse'
-            ? 'Muse S Athena headband (3 of 4 optical channels)'
-            : r.ringRaw
-              ? 'O2Ring raw two-wavelength finger PPG'
-              : r.site === 'finger'
-                ? 'O2Ring-class single-channel finger pleth'
-                : 'Polar Verity Sense (3-LED)',
+        /* #9465 defect 4, second half — the last arm of that ternary still named a Verity for any
+           non-Muse non-finger input. `deviceIdentity` holds the same four branches and returns null
+           with a reason where none of them has evidence, so an unnamed device exports as UNKNOWN
+           and never as a default name (§∅). The reason rides beside it, because a consumer cannot
+           tell a device nobody named from one this builder forgot. */
+        device: _devIdent.device,
+        deviceReason: _devIdent.deviceReason,
         /* Emitted by the DSP's builder since #626 and missing from this one — the sibling-divergence
            class again: two builders for one export, and only one of them told you where the signal
            was taken from. Verbatim from hrvBuildNodeExport's siblings so the app and compute() agree. */
-        site: r.site || 'wrist',
-        siteSource: r.siteSource || 'device-default',
+        site: _siteFields.site,
+        siteSource: _siteFields.siteSource,
+        siteReason: _siteFields.siteReason,
         sampleRateHz: r.fs,
         durationSec: Math.round(r.durSec),
         durationMin: r.durMin,
@@ -22621,7 +22835,19 @@ __exports.PPGUI = window.PPGUI;
    lives in the Integrator (wrist⟷fingertip PTT). Exposes window.PPGProfile.
    ════════════════════════════════════════════════════════════════════════ */
 (function (global) {
-  'use strict';
+  /* The site word this module's hero badge prints (#9465). It delegates to `PPGDSP.deviceIdentity`,
+     the ONE place the PpgDex surfaces may ask who recorded a session, and it re-derives nothing.
+     The DSP is looked up through `global` at CALL time and guarded: this module is co-loaded into
+     realms that do not carry ppgdex-dsp.js, where an unguarded alias would throw at module
+     evaluation (CLAUDE.md §3). The fallback reads the record's own `site`, and an absent site says
+     so — a badge never prints a default limb. */
+  function _siteBadge(r) {
+    const dsp = global.PPGDSP;
+    const id = dsp && typeof dsp.deviceIdentity === 'function' ? dsp.deviceIdentity(r) : null;
+    const site = id ? id.site : r && r.site;
+    return site ? String(site).replace(/-/g, ' ') + ' PPG' : 'PPG, site unknown';
+  }
+  ('use strict');
   const $ = (id) => document.getElementById(id);
   const KEYS = ['ppgAge', 'ppgSex', 'ppgWeight', 'ppgHeight', 'ppgHRmax', 'ppgRHR', 'ppgVO2', 'ppgElev', 'ppgCPAP'];
   /* AN ABSENT PERCENTAGE IS A DASH, NOT A FAILING GRADE. `null >= 90` is false, so a record whose
@@ -22941,7 +23167,11 @@ __exports.PPGUI = window.PPGUI;
     wrap.innerHTML =
       `<div class="readiness-hero" style="--readiness-color:${css}">` +
       `<div class="readiness-hero-label">ANS Readiness</div>` +
-      `<div class="readiness-date-badge">${r.opticalDevice === 'Muse' ? 'forehead' : 'wrist'} PPG · ${r.durMin >= 90 ? (r.durSec / 3600).toFixed(1) + ' h' : r.durMin + ' min'}</div>` +
+      /* #9465 defect 2, same class as the sidebar line: this printed `wrist` for every non-Muse
+         recording, so a finger ring and a declared ankle both read as a wrist on the hero badge.
+         It reads the one device helper now. The site WORD alone is enough on a badge this small;
+         the device line above the hero carries the evidence and the reason. */
+      `<div class="readiness-date-badge">${_siteBadge(r)} · ${r.durMin >= 90 ? (r.durSec / 3600).toFixed(1) + ' h' : r.durMin + ' min'}</div>` +
       `<div class="readiness-score" style="color:${css}">${score == null ? '—' : score}</div>` +
       `<div class="readiness-tier">${tier}</div>` +
       (subsHtml ? `<div class="readiness-scores-grid">${subsHtml}</div>` : '') +
@@ -25432,6 +25662,7 @@ const { PPGUI } = __require('ppgdex-render.js');
     updateScopeReadout(SCOPE.view, r.fs, r.n, SCOPE._secAt.bind(SCOPE));
 
     if (window.PPGProfile) window.PPGProfile.render(r);
+    renderDeviceLine(r);
     renderContext(r);
     renderKPI(r);
     renderQuality(r);
@@ -25447,8 +25678,13 @@ const { PPGUI } = __require('ppgdex-render.js');
     document.body.classList.add('has-data');
     $('exportBar').classList.add('show');
     $('sidebarDataCard').style.display = 'block';
+    /* #9465 defect 2 — this printed `Wrist PPG` for every non-Muse recording, so an O2Ring FINGER
+       file read as a wrist here and a DECLARED ankle read as a wrist too. It now follows the same
+       fields as the device line, through the same helper. */
+    const _sbId = DSP.deviceIdentity(r);
     $('sidebarDataInfo').innerHTML =
-      (r.opticalDevice === 'Muse' ? 'Forehead PPG · ' : 'Wrist PPG · ') +
+      _pgesc(_sbId.siteLabel ? _sbId.siteLabel + ' PPG' : 'PPG · site unknown') +
+      ' · ' +
       r.fs +
       ' Hz<br>' +
       r.nPulses.toLocaleString() +
@@ -25611,6 +25847,36 @@ const { PPGUI } = __require('ppgdex-render.js');
       : ' <span class="dim">— until you say, pulse-wave morphology (notch, AI, pulse width) is graded <b>experimental</b>: a wrist tier rests on wrist literature, and nothing here confirms a wrist.</span>';
     return `<div class="ctx-note" id="siteDeclRow">Optical site:
       <select id="siteDecl" style="margin:0 6px"><option value=""${cur ? '' : ' selected'}>not declared</option>${opts}</select>${warn}</div>`;
+  }
+
+  /* ── THE DEVICE LINE (#9465 remedy 1, drawn under the card ruling of #9467) ───────────────────
+     The device name used to live ONLY in the session switcher, and `renderSwitcher` hides itself
+     for a single session — so a one-file drop named no device anywhere on the page. This line is
+     above the hero and it draws for EVERY session, one or many.
+
+     Every word comes from `DSP.deviceIdentity`, which is the one place this page asks who recorded
+     a session. Nothing is re-derived here: a surface that re-derived the name is how the four
+     surfaces of #9465 came to disagree in the first place.
+
+     The ruling of #9467 decides what is drawn. The device and the site are facts this node attempts
+     on a present input, so each draws whatever its state: the name, or `device unknown` with the
+     reason the node could not name it. The file source is NOT APPLICABLE on the demo and the frame
+     route, which carry no file at all, so nothing is drawn for it there. */
+  function renderDeviceLine(r) {
+    const el = $('deviceLine');
+    if (!el) return;
+    const id = DSP.deviceIdentity(r);
+    const part = (cls, text, why) => `<span class="dev-part ${cls}">${_pgesc(text)}${why ? `<span class="dim"> — ${_pgesc(why)}</span>` : ''}</span>`;
+    let html = part('dev-name', id.device || 'device unknown', id.deviceReason);
+    html += part('dev-site', id.siteLabel || 'site unknown', id.siteReason);
+    // not-applicable ⇒ no part at all, and no empty separator either.
+    if (id.fileSourceState !== 'not-applicable') html += part('dev-file', id.fileSource, null);
+    el.innerHTML = html;
+    el.style.display = 'block';
+    /* The TAB title follows the same fields, so the window a reader keeps open agrees with the page
+       (#9465 defect 3). The static `<title>` names no site, because the shell is served before any
+       file reaches it and a site claim there is a claim about a recording nobody has dropped yet. */
+    document.title = (id.device || 'device unknown') + (id.site ? ' · ' + id.site.replace(/-/g, ' ') : '') + ' — PpgDex';
   }
 
   function renderContext(r) {
@@ -26215,8 +26481,11 @@ const { PPGUI } = __require('ppgdex-render.js');
   }
   /* Three sensors of one night start within minutes of each other, so a start time does not tell them apart. */
   function sensorTag(s) {
-    const name = s.opticalDevice || (s.site === 'finger' ? 'O2Ring' : /VeritySense/i.test(s.fname || '') ? 'Verity' : '');
-    return name ? ' · ' + name : '';
+    /* #9465 — the switcher's own four-branch copy of the device rule. It now reads the one helper,
+       so a name the device line shows and a name the switcher shows cannot diverge. An unnamed
+       device prints nothing here: the row is a chooser, and the device line carries the reason. */
+    const id = DSP.deviceIdentity(s);
+    return id.deviceKey === 'unknown' ? '' : ' · ' + id.deviceKey;
   }
   function renderSwitcher() {
     const list = sessionsSorted();

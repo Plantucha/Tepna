@@ -10,7 +10,7 @@ another name.
 ⚠️ This index helps by being SCANNABLE, not by matching your vocabulary. Read it end to end when
 you are about to build; a grep of it only finds the words its author happened to use.
 
-**372 tools** · 371 with a purpose line · **1 without**
+**374 tools** · 373 with a purpose line · **1 without**
 
 | tool | purpose |
 |---|---|
@@ -149,6 +149,7 @@ you are about to build; a grep of it only finds the words its author happened to
 | [`land-pr.mjs`](../tools/land-pr.mjs) | LAND A PR WITHOUT HAND-POLLING — and without any of the four traps that make hand-polling lie. |
 | [`live-surface-audit.mjs`](../tools/live-surface-audit.mjs) | THE GATE JUDGES THE BUNDLE; THIS READS THE BYTES THE HOST SERVES. |
 | [`lomb-share-profile.mjs`](../tools/lomb-share-profile.mjs) | `lombScargle`'s SHARE of a real ECGDex and PpgDex `compute()`, measured on the PRODUCT PATH. |
+| [`make-eeg-stage-net.mjs`](../tools/make-eeg-stage-net.mjs) | Writes the two committed artefacts of the EEG stage NET from the hand-off files, and prints the hash of every file it read and every file it wrote. |
 | [`make-synthetic-edf.mjs`](../tools/make-synthetic-edf.mjs) | emit a DETERMINISTIC, SYNTHETIC ResMed EDF file set. WHY THIS EXISTS. |
 | [`make-synthetic-eeg-edf.mjs`](../tools/make-synthetic-eeg-edf.mjs) | emit a DETERMINISTIC, SYNTHETIC single-channel EEG EDF. WHY THIS EXISTS. |
 | [`make-synthetic-inputs.mjs`](../tools/make-synthetic-inputs.mjs) | a COMMITTABLE vendor-format input for every node. WHY. The suite's strongest correctness gate — Phase-9 `compute() ≡ committed export` — DOES NOT RUN IN CI. |
@@ -261,6 +262,7 @@ you are about to build; a grep of it only finds the words its author happened to
 | [`probe-coverage.mjs`](../tools/probe-coverage.mjs) | A BATTERY CAN ONLY CLASSIFY SURVIVORS INSIDE ITS FAMILIES' FUNCTIONS — AND NOTHING SAID SO. |
 | [`probe-equivalence.mjs`](../tools/probe-equivalence.mjs) | IS A SURVIVING MUTANT A TEST GAP, OR IS IT UNKILLABLE? — the general form. |
 | [`probe-reach.mjs`](../tools/probe-reach.mjs) | WHICH FUNCTIONS DOES A BATTERY ACTUALLY EXECUTE? — the other half of `probe-coverage`. |
+| [`proc-mem-core.mjs`](../tools/proc-mem-core.mjs) | what a process HOLDS, read from `/proc/<pid>/status`, for any pid. |
 | [`pulse-agreement.mjs`](../tools/pulse-agreement.mjs) | the O2Ring's 1 Hz VENDOR pulse vs an HR derived from its own finger PPG. |
 | [`pulse-template-toa.mjs`](../tools/pulse-template-toa.mjs) | FOURIER-DOMAIN TEMPLATE TIME-OF-ARRIVAL for the PPG pulse — CROSS-DOMAIN-METHODS §2. |
 | [`pw-launch.mjs`](../tools/pw-launch.mjs) | ONE PLACE THAT KNOWS WHY CHROMIUM CANNOT START ON THIS BOX — the Playwright launch arguments every headless tool and gate shares, with the AppArmor user-namespace case detected and named. |

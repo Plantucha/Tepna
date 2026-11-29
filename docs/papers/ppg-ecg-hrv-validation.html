@@ -70,6 +70,52 @@
       <tr><td>SDNN bias (per epoch)</td><td class="num">+2.60%</td><td class="num">+1.49 – +3.33</td><td class="num">−2.3 – +62.6</td></tr>
     </tbody>
   </table>
+
+  <div class="callout" style="border:2px solid #2b6cb0;background:#f5f9ff">
+    <b>Bound 2026-11-29: every figure above now reads from a committed record, and ten published digits no longer reproduce.</b>
+    <p style="margin:.6em 0 0">Until today this page carried no <code>CLAIM</code> marker and no
+    <code>TABLE-PROVENANCE</code> stamp, so the suite's resolver had nothing to read here. It is one of
+    the papers residue row
+    <code>2026-11-08-twenty-papers-carry-no-claim-marker-and-the-resolver-skips-papers</code> counts.
+    <code>tools/ppi-jitter-vs-ecg.mjs</code>, the producer §6 names, re-ran over the capture tree under
+    the invocation <code>audits/PPG-ECG-HRV-PAPER-EPOCH-BIAS-2026-10-28.json</code> records. The record
+    <code>analysis/published-numbers/ppg-ecg-hrv-validation-2026-11-29.json</code> carries what it printed, and the numbers below bind to it.</p>
+    <p style="margin:.6em 0 0"><b>What still reproduces exactly.</b> Over
+    CLAIM nightsScored = 30 FROM analysis/published-numbers/ppg-ecg-hrv-validation-2026-11-29.json#claims/nightsScored nights the arm reads a PPI-jitter sd of
+    CLAIM jitterSdMs = 6.34 FROM analysis/published-numbers/ppg-ecg-hrv-validation-2026-11-29.json#claims/jitterSdMs ms, a PPI mean absolute error of
+    CLAIM ppiMaeMs = 4.38 FROM analysis/published-numbers/ppg-ecg-hrv-validation-2026-11-29.json#claims/ppiMaeMs ms and a signed PPI bias of
+    CLAIM ppiBiasMs = 0.01 FROM analysis/published-numbers/ppg-ecg-hrv-validation-2026-11-29.json#claims/ppiBiasMs ms. Beat detection stays at its ceiling:
+    sensitivity CLAIM beatSensitivityPct = 100 FROM analysis/published-numbers/ppg-ecg-hrv-validation-2026-11-29.json#claims/beatSensitivityPct% and PPV
+    CLAIM beatPpvPct = 100 FROM analysis/published-numbers/ppg-ecg-hrv-validation-2026-11-29.json#claims/beatPpvPct%. The per-epoch rMSSD bias reads
+    CLAIM perEpochRmssdBiasPct = 4.2 FROM analysis/published-numbers/ppg-ecg-hrv-validation-2026-11-29.json#claims/perEpochRmssdBiasPct% and the SDNN bias
+    CLAIM perEpochSdnnBiasPct = 2.6 FROM analysis/published-numbers/ppg-ecg-hrv-validation-2026-11-29.json#claims/perEpochSdnnBiasPct%, with a mean across nights of
+    CLAIM rmssdBiasMeanOverNightsPct = 12.56 FROM analysis/published-numbers/ppg-ecg-hrv-validation-2026-11-29.json#claims/rmssdBiasMeanOverNightsPct% at sd
+    CLAIM rmssdBiasSdOverNights = 29.57 FROM analysis/published-numbers/ppg-ecg-hrv-validation-2026-11-29.json#claims/rmssdBiasSdOverNights,
+    CLAIM nightsWithin10Pct = 25 FROM analysis/published-numbers/ppg-ecg-hrv-validation-2026-11-29.json#claims/nightsWithin10Pct nights inside ±10%,
+    CLAIM nightsWithin5Pct = 15 FROM analysis/published-numbers/ppg-ecg-hrv-validation-2026-11-29.json#claims/nightsWithin5Pct inside ±5% and
+    CLAIM nightsPositive = 28 FROM analysis/published-numbers/ppg-ecg-hrv-validation-2026-11-29.json#claims/nightsPositive positive. The constrained fit still reads
+    <i>k</i> = CLAIM kFitConstrained = 1.21 FROM analysis/published-numbers/ppg-ecg-hrv-validation-2026-11-29.json#claims/kFitConstrained, its most flattering denominator still reads
+    CLAIM r2AgainstRmssdPpg = 0.579 FROM analysis/published-numbers/ppg-ecg-hrv-validation-2026-11-29.json#claims/r2AgainstRmssdPpg, and the devices' bare per-epoch agreement still reads
+    CLAIM bareDeviceRmssdR2 = 0.649 FROM analysis/published-numbers/ppg-ecg-hrv-validation-2026-11-29.json#claims/bareDeviceRmssdR2 with no model in it at all. The within-night jitter IQR reads
+    CLAIM withinNightJitterIqrMs = 4.82 FROM analysis/published-numbers/ppg-ecg-hrv-validation-2026-11-29.json#claims/withinNightJitterIqrMs ms, the corpus reference
+    CLAIM referencePerEpochEcgRmssdMs = 35.4 FROM analysis/published-numbers/ppg-ecg-hrv-validation-2026-11-29.json#claims/referencePerEpochEcgRmssdMs ms, and Table 2's first two rows
+    CLAIM budgetSigma1PctMs = 4.57 FROM analysis/published-numbers/ppg-ecg-hrv-validation-2026-11-29.json#claims/budgetSigma1PctMs ms on
+    CLAIM budgetNightsReached1Pct = 6 FROM analysis/published-numbers/ppg-ecg-hrv-validation-2026-11-29.json#claims/budgetNightsReached1Pct nights and
+    CLAIM budgetSigma2PctMs = 6.48 FROM analysis/published-numbers/ppg-ecg-hrv-validation-2026-11-29.json#claims/budgetSigma2PctMs ms on
+    CLAIM budgetNightsReached2Pct = 17 FROM analysis/published-numbers/ppg-ecg-hrv-validation-2026-11-29.json#claims/budgetNightsReached2Pct nights. §3.4's within-night SQI AUC reads
+    CLAIM sqiAucMedian = 0.863 FROM analysis/published-numbers/ppg-ecg-hrv-validation-2026-11-29.json#claims/sqiAucMedian above chance on
+    CLAIM sqiNightsAboveChance = 26 FROM analysis/published-numbers/ppg-ecg-hrv-validation-2026-11-29.json#claims/sqiNightsAboveChance of 26 evaluable nights.</p>
+    <p style="margin:.6em 0 0"><b>What moved, and why no marker binds it.</b> The capture tree gained
+    one scored epoch between the 2026-10-28 cut and this run: the per-epoch arm now reads <b>1,962</b>
+    epochs where this draft published 1,961. Ten figures carry that one epoch through a count, a share
+    or a fit &mdash; the two epoch counts, the covered hours (163.5 h), the increment R&sup2; (0.093),
+    the uncentred R&sup2; (0.240), the freed fit (R&sup2; 0.670 at <i>a</i> = 1.05), the catastrophic
+    split (284 epochs, 14.5%) and Table 2's third row (7.96 ms). Each sits under
+    <code>notBound</code> in the record with both numbers, because a marker on a digit no run produces
+    would certify it. <b>None of the ten moves a conclusion.</b> §3.2's retraction stands either way:
+    R&sup2; = 0.093 is as far from Draft v2's 0.964 as 0.088 is, and the fitted <i>k</i> is unmoved.
+    The printed digits above are what the 2026-10-28 run produced, and this page keeps them.</p>
+  </div>
   <p>The rMSSD distribution is strongly right-skewed by two nights: <b>25 of 30 nights fall within ±10%</b> and 15 within ±5%, while two sit at +89.5% and +134.8%. The mean across nights (+12.56%, sd 29.57) is therefore not a useful summary and the median (+4.20%) is reported as primary. The bias is one-signed almost everywhere — <b>28 of the 30 nights are positive</b> — and that count is reported in place of the signed-rank <i>p</i> the previous draft quoted, because the producer counts nights and runs no test over this panel; a test statistic with no producer is exactly what this re-cut exists to remove. The night-level 95% limits of agreement are wide — <b>−45% to +71%</b> — and that width is dominated entirely by the two outlier nights, which §3.3 accounts for.</p>
 
   <h3 class="sub">3.2 The jitter model does not reproduce — Draft v2’s central result, retracted</h3>

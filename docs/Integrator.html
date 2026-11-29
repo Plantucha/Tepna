@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="ea0df593b078" data-compute-hash="c16ba034dfc0"><head>
+<html lang="en" data-manifest-hash="748cca1f6532" data-compute-hash="4fad77be708b"><head>
 <!--
   Integrator.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/lPOk+s2QoSg4i0C35KgxSY1+/L0Dmv/E7Vcntix5gA=' 'sha256-0/4J9SLGxLNIwbZruFbXE708Em+Oz72FHhgZpEhRUUs=' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-752dHc+hG5ypCbgraOWnmt6w88TZfwFC6jzboNKSiGM=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-HFbeC2ccorXKIkmAm7K1+BnVi05+S27G6xG0wYr7Uso=' 'sha256-Hjjq/dyCl54f7PO5KlTqSvb1kgh7Gm/NWD/7cWt770E=' 'sha256-LQGOex4ZOGCh1gvBoHozHhsFLNlwtXMr2TTHI+3HpB4=' 'sha256-ODUME6rCG5dZwSNAxzyg/ltBf8WI5wedxK4LJUnYE0E=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-fGkqo1InzXusfon2RDMp9a98flNCFaw3TSbxCC/xJUA=' 'sha256-kY0lRX4+t5rlhiWjKgK5UQ7tVfgzKi+s+PFYkMT1SBQ=' 'sha256-lh7dinqZr1/xEoxicHiiwRFEDBF1P2vUmMcQlQhABqY=' 'sha256-orvBZlJUlXU6Xdf1LiHeobOeqZWhzFkmKqQ5+UypHKU=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-rGLXpq6j83e52OeAgGBacK4aHjjThJi9JZ+3sNfxISw='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/lPOk+s2QoSg4i0C35KgxSY1+/L0Dmv/E7Vcntix5gA=' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-1jzVwkI1MT5YI/yHixdQMgKWMduI/vDiWSSZKkcgxKk=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-4uLi2KOAiLsUR2jsq8IzcSDqcuGjW6xj5PsjqVhPxf4=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-HFbeC2ccorXKIkmAm7K1+BnVi05+S27G6xG0wYr7Uso=' 'sha256-Hjjq/dyCl54f7PO5KlTqSvb1kgh7Gm/NWD/7cWt770E=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-LQGOex4ZOGCh1gvBoHozHhsFLNlwtXMr2TTHI+3HpB4=' 'sha256-ODUME6rCG5dZwSNAxzyg/ltBf8WI5wedxK4LJUnYE0E=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-fGkqo1InzXusfon2RDMp9a98flNCFaw3TSbxCC/xJUA=' 'sha256-orvBZlJUlXU6Xdf1LiHeobOeqZWhzFkmKqQ5+UypHKU=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-rGLXpq6j83e52OeAgGBacK4aHjjThJi9JZ+3sNfxISw=' 'sha256-zqWIyES7lpwePUbYzEXqTN1buG2uZVH1+AmN0VIKBzo='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>Integrator · Fusion Layer · v3.0.0</title>
@@ -3106,6 +3106,16 @@ body.light .cov-grid td.cg-node{ background:#fff; }
     submit: 'data-act-submit'
   };
 
+  /* ∅ A DECLARED ACTION WITH NO HANDLER IS NAMED, ONCE. An element carrying `data-act="…"` promises
+     that using it does something. When the name was never registered — a rename, a typo, an action
+     removed with its module — the control is dead and NOTHING said so: the failure reached the user as
+     "the button does not work", with no trail for the author. The rest of the suite refuses this
+     silence (sq-table.js throws when a row names a lane with no resolver; makeTable throws on a
+     partial dependency set), and this dispatcher was the one registry that answered a missing entry
+     with nothing. ONCE PER NAME, never per event: a dead control fires on every use, and a repeated
+     line would bury the first. The message quotes the attribute and the name, because the name alone
+     does not say which event type lost its handler. */
+  var warnedMissing = Object.create(null);
   function dispatch(type, event) {
     var attr = ATTR[type];
     if (!attr) return;
@@ -3113,8 +3123,16 @@ body.light .cov-grid td.cg-node{ background:#fff; }
     if (start && start.nodeType !== 1 && start.parentElement) start = start.parentElement; // climb off text nodes
     var el = start && start.closest ? start.closest('[' + attr + ']') : null;
     if (!el) return;
-    var fn = handlers[el.getAttribute(attr)];
-    if (typeof fn === 'function') fn(el, event);
+    var name = el.getAttribute(attr);
+    var fn = handlers[name];
+    if (typeof fn === 'function') {
+      fn(el, event);
+      return;
+    }
+    if (!warnedMissing[name]) {
+      warnedMissing[name] = 1;
+      if (typeof console !== 'undefined' && console && typeof console.warn === 'function') console.warn('[DexActions] no handler for ' + attr + '="' + name + '" — the control does nothing');
+    }
   }
 
   function install(doc) {
@@ -4269,7 +4287,7 @@ body.light .cov-grid td.cg-node{ background:#fff; }
      and CPAPDex publish no timing provenance, so a consumer cannot tell "one clock" from "nobody
      looked", and those are different facts.
 
-     This is the ONE builder. Nine keys, always all nine, in this order, whatever the node:
+     This is the ONE builder. Fourteen keys, always all fourteen, in this order, whatever the node:
 
        timingSource  'device+host' | 'host' | 'device' | 'device-only' | 'none'
        independent   true | false | null  — Clock Contract §7: was the host column a SECOND clock?
@@ -4277,6 +4295,8 @@ body.light .cov-grid td.cg-node{ background:#fff; }
        spanMs        number | null        — the span the `ppm` below was measured over
        ppm           number | null        — the smoothed divergence rate
        spanPpm       number | null        — the same ratio BEFORE the running median
+       ppmEstimator  'end-to-end-median' | 'single-window' | null  — which arm produced the `ppm`
+       ppmUncertainty number | null       — sigma-y at this span in ppm, the CONSERVATIVE bound that sizes the `ppm`
        resyncs       int | null           — device-clock resync steps detected
        seams         int | null           — discontinuities in the PUBLISHED axis
        rate          number | null        — the sample rate the node SPENDS, after any correction
@@ -18344,10 +18364,21 @@ window.IntegratorDSP = {
       });
   }
 
+  /* §∅ A CAPPED AXIS SAYS SO. `st.dates` is every stored date, and the store bar above counts them
+     all; the strip can only draw so many columns. The cut used to be silent, so 90 stored dates drew
+     60 columns with no marker and no reader could reconcile the two numbers. The cap stays, and it
+     states itself. Pure, so tests/dex-tests.js pins its boundary: 60 is not a cut, 61 is. */
+  function _covCap(dates) {
+    var all = dates || [];
+    var total = all.length;
+    if (total <= 60) return { dates: all, total: total, note: '' };
+    return { dates: all.slice(total - 60), total: total, note: 'showing the last 60 of ' + total + ' dates — older dates are outside the strip' };
+  }
+
   function _coverageGrid(st, includeSynthetic) {
-    var dates = st.dates,
+    var cap = _covCap(st.dates),
+      dates = cap.dates,
       nodesL = st.nodes;
-    if (dates.length > 60) dates = dates.slice(dates.length - 60); // cap for legibility
     var rows = _allRows(includeSynthetic);
     var has = {};
     rows.forEach(function (r) {
@@ -18386,7 +18417,8 @@ window.IntegratorDSP = {
         return '<tr><td class="cg-node" style="color:' + col + '">' + _esc(node) + '</td>' + cells + '</tr>';
       })
       .join('');
-    return '<div class="cg-scroll"><table class="cov-grid"><thead><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table></div>';
+    var capNote = cap.note ? '<p class="long-sub cg-note">' + _esc(cap.note) + '</p>' : '';
+    return capNote + '<div class="cg-scroll"><table class="cov-grid"><thead><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table></div>';
   }
 
   function _corCard(c) {
@@ -18444,6 +18476,7 @@ window.IntegratorDSP = {
   }
 
   global.IntegratorLong = {
+    _covCap: _covCap, // §∅ — pure, exposed so the silent date cap is gateable
     _spanLabel: _spanLabel, // §8.4 — pure, exposed so the span/count distinction is gateable
     _sortKey: _sortKey, // §2.7 — pure, exposed so the out-of-range refusal is gateable
     open: open,
@@ -19574,8 +19607,8 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
         cards.push(
           findingCard(
             'HRV consensus · ' + b.window,
-            b.qc === 'divergent' ? '#FF6B7A' : '#39D98A',
-            '<div class="fc-big">' + b.divergencePct + '%<span class="fc-unit"> max divergence</span></div>',
+            hrvConsensusTone(b.qc),
+            hrvConsensusBig(b.divergencePct),
             b.note + ' Sources: ' + b.nodes.join(', ') + '.',
             b.nodes,
             /* ONE TIER DOWN while a source is compared across sites (§\ud83c\udfab: the grade follows the
@@ -19632,6 +19665,17 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     }
     var lg = window.MetricRegistry && MetricRegistry.legend ? '<div class="fc-legend">' + MetricRegistry.legend({}) + '</div>' : '';
     box.innerHTML = lg + cards.join('');
+  }
+  /* §∅ — A BLOCK THAT COMPARED NOTHING IS NOT AN AGREEMENT. `integrator-dsp.js` publishes
+     `divergencePct: null` with `qc: 'incomparable'` when no metric is shared by the two sources, and
+     a bare `+ '%'` printed that absence as "null%" under the agreement hue. `0` is a measured
+     divergence on this axis; a block that compared nothing is not. Both halves are pure, so both
+     test lanes pin them with no DOM. */
+  function hrvConsensusTone(qc) {
+    return qc === 'incomparable' ? '#9AA4B2' : qc === 'divergent' ? '#FF6B7A' : '#39D98A';
+  }
+  function hrvConsensusBig(pct) {
+    return '<div class="fc-big">' + (pct != null ? pct + '%' : '\u2014') + '<span class="fc-unit"> max divergence</span></div>';
   }
   function findingCard(title, color, big, note, nodes, evKey) {
     var tags = (nodes || [])
@@ -19927,7 +19971,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     if (exb) exb.classList.toggle('show', recs.length > 0);
   }
 
-  window.IntegratorRender = { bindNav, showView, renderChips, renderAll, renderWarnings, tickGeom, pickTickAt, tipAnchor };
+  window.IntegratorRender = { bindNav, showView, renderChips, renderAll, renderWarnings, tickGeom, pickTickAt, tipAnchor, hrvConsensusTone, hrvConsensusBig };
 })();
 </script>
 <script data-inline-src="integrator-app.js">/* ════════════════════════════════════════════════════════════════════════
