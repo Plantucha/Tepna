@@ -775,30 +775,27 @@ function tauInt(d, maxLag) {
 }
 var BOOT_MIN_BLOCK = 30, // the block every earlier version of this page used — the floor, never shortened
   BOOT_MAX_LAG = 900; // 15 min of 1 Hz lag: past this a difference series is drift, and the cap is reported
-/* The block length for this night's bootstrap, from the three pairwise differences the hat reads. */
-function bootBlock(hh, vv, oo) {
-  var n = hh.length,
-    dHV = [],
-    dHO = [],
-    dVO = [],
-    i;
-  for (i = 0; i < n; i++) {
-    dHV.push(hh[i] - vv[i]);
-    dHO.push(hh[i] - oo[i]);
-    dVO.push(vv[i] - oo[i]);
-  }
-  var t = { hv: tauInt(dHV, BOOT_MAX_LAG), ho: tauInt(dHO, BOOT_MAX_LAG), vo: tauInt(dVO, BOOT_MAX_LAG) },
+/* The block length for this night's bootstrap, from every pairwise difference the hat reads. */
+function bootBlock(series, names) {
+  var n = series[0].length,
+    t = {},
     tmax = null,
     capped = false;
-  for (var key in t) {
-    if (t[key] && (tmax == null || t[key].tau > tmax)) tmax = t[key].tau;
-    if (t[key] && t[key].capped) capped = true;
+  for (var i = 0; i < names.length; i++) {
+    for (var j = i + 1; j < names.length; j++) {
+      var d = [];
+      for (var k = 0; k < n; k++) d.push(series[i][k] - series[j][k]);
+      var ti = tauInt(d, BOOT_MAX_LAG);
+      t[names[i] + '|' + names[j]] = ti ? ti.tau : null;
+      if (ti && (tmax == null || ti.tau > tmax)) tmax = ti.tau;
+      if (ti && ti.capped) capped = true;
+    }
   }
   var hiBlock = Math.max(BOOT_MIN_BLOCK, Math.floor(n / 20));
   var bl = tmax == null ? BOOT_MIN_BLOCK : Math.min(hiBlock, Math.max(BOOT_MIN_BLOCK, Math.ceil(2 * tmax)));
   return {
     blockSec: Math.min(n, bl),
-    tauIntSec: { hv: t.hv ? t.hv.tau : null, ho: t.ho ? t.ho.tau : null, vo: t.vo ? t.vo.tau : null },
+    tauIntSec: t,
     capped: capped,
     nEff: tmax == null ? null : n / tmax
   };
@@ -812,14 +809,14 @@ function bootBlock(hh, vv, oo) {
    TAU_MIN_N chunks a corner is null (§∅), never a σ̂ from too few means. */
 var TAU_SEC = [1, 10, 30, 60, 300],
   TAU_MIN_N = 30;
-function tauHat(hh, vv, oo, ks) {
-  var out = [];
+function tauHat(series, names, ks) {
+  var out = [],
+    q;
   for (var ti = 0; ti < TAU_SEC.length; ti++) {
     var tau = TAU_SEC[ti],
-      H = [],
-      V = [],
-      O = [],
+      M = [],
       i = 0;
+    for (q = 0; q < names.length; q++) M.push([]);
     while (i + tau <= ks.length) {
       if (ks[i + tau - 1] - ks[i] !== tau - 1) {
         // the chunk straddles a gap: restart at the first second after the gap
@@ -828,25 +825,23 @@ function tauHat(hh, vv, oo, ks) {
         i = j;
         continue;
       }
-      var sh = 0,
-        sv = 0,
-        so = 0;
-      for (var q = i; q < i + tau; q++) {
-        sh += hh[q];
-        sv += vv[q];
-        so += oo[q];
+      for (q = 0; q < names.length; q++) {
+        var sum = 0;
+        for (var r = i; r < i + tau; r++) sum += series[q][r];
+        M[q].push(sum / tau);
       }
-      H.push(sh / tau);
-      V.push(sv / tau);
-      O.push(so / tau);
       i += tau;
     }
-    if (H.length < TAU_MIN_N) {
-      out.push({ tau: tau, n: H.length, h10: null, verity: null, o2: null, neg: null });
+    var row = { tau: tau, n: M[0].length, neg: null };
+    if (M[0].length < TAU_MIN_N) {
+      for (q = 0; q < names.length; q++) row[names[q]] = null;
+      out.push(row);
       continue;
     }
-    var s = tchSigmas(H, V, O);
-    out.push({ tau: tau, n: H.length, h10: s.h10, verity: s.verity, o2: s.o2, neg: s.neg });
+    var s = hatN(M, names);
+    for (q = 0; q < names.length; q++) row[names[q]] = s[names[q]];
+    row.neg = s.neg;
+    out.push(row);
   }
   return out;
 }
@@ -1009,59 +1004,102 @@ function ecgHrMap(text, onPhase, runsText) {
    own per-sample validity and the detector downstream of it already reads that. Passing the bytes IS
    the repair; the 111 Verity companions in the corpus record 0 runs, so no Verity number moves today
    and the ring's raw pleth, where 85 of 164 companions do record runs, is the one that can. */
-/* ── FOUR CORNERS, ONE SOLVER, AND ONE STATISTIC ────────────────────────────────────────────────
-   `AnalysisStats.nCornerHat` solves v_ij = σ²_i + σ²_j by least squares over every measured pair, so
-   six pairs over four unknowns leave 2 degrees of freedom and `residual` reads the fit. At three
-   corners the same solver IS the classic hat, which the core's own suite pins.
+/* ── ONE HAT OVER EVERY CORNER THE NIGHT CARRIED ─────────────────────────────────────────────────
+   Owner, 2026-11-29: "muse is not supposed to be extra, if you have any combination of sensors, 3 it
+   will be 3 corner hat. If you have 5 it will be 5 corner hat. Just add more n."
+   So the night's corners are the streams it carried, in `CORNERS` order. Three or more are solved as
+   ONE hat over the seconds they all share. Fewer than three refuse by name. This replaces the split of
+   board #8984, where a three-corner headline stood beside a separate four-corner panel on a narrower
+   grid. With one hat, every σ̂ on the page describes the same seconds.
 
-   🔴 TWO PANELS, TWO WINDOW SETS, ON PURPOSE (board #8984, decision 1). The headline three-corner σ
-   keeps the 3-way per-second intersection it has always used. A fourth corner can only NARROW the
-   intersection, so routing the headline through the 4-way set would move a published number on every
-   four-signal night to answer a question about a new panel. So this block builds its OWN key set and
-   the page states that the chest/wrist/ring sub-hat and the headline σ cover different seconds.
+   🔴 THE H10 · VERITY · O2RING NIGHT DOES NOT MOVE. For exactly that corner set `hatN` calls
+   `tchSigmas`, the classic hat this page has always published. Every other set goes to
+   `AnalysisStats.nCornerHat`, which solves v_ij = σ²_i + σ²_j by least squares over every measured
+   pair. At N = 3 that solver IS the classic hat (the suite pins the identity). At N ≥ 4 the extra
+   pairs give the fit degrees of freedom, and `residual` reads them.
 
-   🔴 ONE STATISTIC ACROSS BOTH PANELS (decision 3). The pair variances handed to the solver are the
-   PLAIN difference variances `tchSigmas` already uses, not the robust (IQR/1.349)² of
-   `AnalysisStats.nCornerPairVar`, which the PAT page feeds from per-window medians. With one
-   statistic the three-corner sub-hat differs from the headline by the SECONDS ALONE, which is a
-   difference a reader can check. Two statistics would make that gap unattributable.
-
-   ∅ A pair that cannot be measured is LEFT OUT rather than squared to zero, and the solver then
-   refuses it by name. Under 1000 shared seconds the whole panel refuses, which is the same floor the
-   three-corner path applies to its own overlap. */
-var FOUR_MIN_SEC = 1000;
-function solveFourCorners(maps, names) {
-  var K = typeof AnalysisStats !== 'undefined' ? AnalysisStats : null;
-  if (!K || typeof K.nCornerHat !== 'function') return { ok: false, reason: 'AnalysisStats.nCornerHat unavailable — no local copy of the solver is kept', seconds: 0 };
-  var i,
-    j,
-    ks = [];
-  maps[0].forEach(function (_, sec) {
-    for (var q = 1; q < maps.length; q++) if (!maps[q].has(sec)) return;
-    ks.push(sec);
-  });
-  if (ks.length < FOUR_MIN_SEC) return { ok: false, reason: ks.length + '-s four-way overlap under the ' + FOUR_MIN_SEC + '-s floor', seconds: ks.length };
-  ks.sort(function (a, b) {
-    return a - b;
-  });
-  var series = maps.map(function (m) {
-    return ks.map(function (sec) {
-      return m.get(sec);
-    });
-  });
+   ONE STATISTIC: the pair variances are the PLAIN difference variances that `tchSigmas` uses.
+   ∅ A pair that cannot be measured is LEFT OUT rather than squared to zero. The solver then refuses
+   by name, and every corner reads null with that reason. A new device is one more entry in
+   `CORNERS`, one more map in `runRealNight`, and one more row in the page's `DEV` table. */
+var CORNERS = ['h10', 'verity', 'o2', 'forehead'];
+var CLASSIC_SET = 'h10,verity,o2';
+/* `names` always arrives in `CORNERS` order, so `a|b` below is the canonical pair key everywhere. */
+function cornerPairVars(series, names) {
   var pairVar = {};
-  for (i = 0; i < names.length; i++) {
-    for (j = i + 1; j < names.length; j++) {
+  for (var i = 0; i < names.length; i++) {
+    for (var j = i + 1; j < names.length; j++) {
       var d = [];
-      for (var k = 0; k < ks.length; k++) d.push(series[i][k] - series[j][k]);
+      for (var k = 0; k < series[i].length; k++) d.push(series[i][k] - series[j][k]);
       var v = variance(d);
       if (isFinite(v)) pairVar[names[i] + '|' + names[j]] = v;
     }
   }
-  var hat = K.nCornerHat(pairVar, names, { windows: ks.length });
+  return pairVar;
+}
+/* σ̂ per corner, flat (`out.h10`, `out.forehead`, …) like `tchSigmas`, plus `neg`, the classic
+   three-pair `vars` when the H10/Verity/O2 pairs exist, and the solver's own result as `hat`. */
+function hatN(series, names) {
+  if (names.join(',') === CLASSIC_SET) return tchSigmas(series[0], series[1], series[2]);
+  var K = self.AnalysisStats;
+  if (!K || typeof K.nCornerHat !== 'function') {
+    throw new Error('sensor-trio-worker: AnalysisStats.nCornerHat unavailable — the N-corner hat is not computable and no local copy is kept');
+  }
+  var pv = cornerPairVars(series, names);
+  var hat = K.nCornerHat(pv, names, { windows: series[0].length });
+  var res = { neg: false, hat: hat, reason: hat.ok ? null : hat.reason || 'refused' };
+  for (var i = 0; i < names.length; i++) {
+    var sg = hat.ok && hat.sigma ? hat.sigma[names[i]] : null;
+    res[names[i]] = Number.isFinite(sg) && sg > 0 ? sg : null;
+    if (res[names[i]] == null) res.neg = true;
+  }
+  if (isFinite(pv['h10|verity']) && isFinite(pv['h10|o2']) && isFinite(pv['verity|o2'])) res.vars = { hv: pv['h10|verity'], ho: pv['h10|o2'], vo: pv['verity|o2'] };
+  return res;
+}
+/* The page's matrix panel reads the solver's full result: the pairwise variances, the sub-hats and
+   the residual. A classic night solved through `tchSigmas` gets the same solver run once more on the
+   same pairs, so the panel draws every night, not only a night with four corners. */
+function panelHat(s, series, names, ks) {
+  var K = self.AnalysisStats;
+  var hat = s.hat;
+  if (!hat) {
+    if (!K || typeof K.nCornerHat !== 'function') return { ok: false, reason: 'AnalysisStats.nCornerHat unavailable — no local copy of the solver is kept', seconds: ks.length };
+    hat = K.nCornerHat(cornerPairVars(series, names), names, { windows: ks.length });
+  }
+  hat.names = names.slice();
   hat.seconds = ks.length;
   hat.spanMin = Math.round((ks[ks.length - 1] - ks[0]) / 60);
   return hat;
+}
+/* The block bootstrap over N corners. The draw order is the order the three-corner loop always used
+   (one `rnd()` per block, the blocks appended in turn), so the classic night's CI does not move. */
+function bootCIN(series, names, B, bl) {
+  var n = series[0].length,
+    nb = Math.ceil(n / bl),
+    acc = {},
+    b,
+    kk,
+    j,
+    q;
+  for (q = 0; q < names.length; q++) acc[names[q]] = [];
+  for (b = 0; b < B; b++) {
+    var R = [];
+    for (q = 0; q < names.length; q++) R.push([]);
+    for (kk = 0; kk < nb; kk++) {
+      var st = Math.floor(rnd() * (n - bl + 1));
+      for (j = 0; j < bl; j++) for (q = 0; q < names.length; q++) R[q].push(series[q][st + j]);
+    }
+    var sb = hatN(R, names);
+    for (q = 0; q < names.length; q++) if (sb[names[q]] != null) acc[names[q]].push(sb[names[q]]);
+  }
+  var ci = {};
+  for (q = 0; q < names.length; q++) {
+    var sorted = acc[names[q]].sort(function (x, y) {
+      return x - y;
+    });
+    ci[names[q]] = sorted.length >= 20 ? { lo: pct(sorted, 0.025), hi: pct(sorted, 0.975) } : null;
+  }
+  return ci;
 }
 
 /* ── THE FOREHEAD CORNER — the Muse S Athena optics, through the SAME HR path ────────────────────
@@ -1563,210 +1601,279 @@ async function runRealNight(m) {
        no vote exist, so this stays null and `source` names the reason. */
     var Vpol = V && V.polarity ? V.polarity : null;
     if (V && V.hr) V = V.hr;
-    if (!O || !H || !V) return { skip: true, reason: 'no ' + (!O ? 'O2 ' : '') + (!H ? 'H10 ' : '') + (!V ? 'Verity-HR' : '') };
-    /* THE FOURTH CORNER IS OPTIONAL, AND ITS ABSENCE IS NOT A SKIP (owner ask #8914, acceptance 1).
-       A night with no Muse file is the three-corner night this page already solves, so the forehead
-       is read AFTER the three-corner skip test and never participates in it. `Mres` always carries a
-       reason when `hr` is null, so the page can say which of the three refusals happened. */
+    /* EVERY CORNER IS A CORNER (owner, 2026-11-29). The forehead used to be read AFTER a three-corner
+       skip test and solved in a panel of its own. Now each stream the night carried joins one hat, so
+       the forehead is read first and counted like the other three. `Mres` always carries a reason when
+       `hr` is null, so an absent corner says which refusal happened. */
     var Mres = f.forehead ? await museHrMap(f.forehead, pg, await _runsOf(f.foreheadRuns)) : { hr: null, reason: 'no-muse-file' },
       M = Mres.hr || null;
     /* `Mres.conf` is NOT read here, and that is deliberate. The page's per-corner confidence means
-       are built in the `derive` job from the aligned series it ships, and extending that join to a
-       fourth corner is its own slice. A confidence this payload carried and no surface read would be
-       the dead key the boundary gate deletes, so the forehead's per-second confidence stays inside
-       `museHrMap`'s return until a surface asks for it. */
-    pg('aligning + solving TCH');
-    var ks = [];
-    H.forEach(function (_, s) {
-      if (O.has(s) && V.has(s)) ks.push(s);
+       are built in the `derive` job from the aligned series it ships, and the forehead ships no
+       confidence array, so its mean reads absent there rather than a default. */
+    var maps = { h10: H || null, verity: V || null, o2: O || null, forehead: M };
+    var confMaps = { h10: Hconf, verity: Vconf, o2: Oconf, forehead: null };
+    var absentWhy = { h10: 'no H10', verity: 'no Verity-HR', o2: 'no O2', forehead: Mres.reason || 'no-muse-file' };
+    var absent = {};
+    CORNERS.forEach(function (k) {
+      if (!maps[k]) absent[k] = absentWhy[k];
     });
-    ks.sort(function (a, b) {
-      return a - b;
-    });
-    if (ks.length < 1000) return { skip: true, reason: ks.length + ' s overlap < 1000' };
-    var hh = [],
-      vv = [],
-      oo = [],
-      cH = [],
-      cV = [],
-      cO = [],
-      i;
-    for (i = 0; i < ks.length; i++) {
-      hh.push(H.get(ks[i]));
-      vv.push(V.get(ks[i]));
-      oo.push(O.get(ks[i]));
-      /* §∅ · row `2026-11-23-the-h10-confidence-join-reads-two-axes`. The confidence map keys each
-         second on the INDEX axis — `beatConfidence` in `ecgdex-dsp.js` uses
-         `Math.floor((t0 + peaks[k] / fs * 1000) / 1000)` — while the HR map above keys it on the
-         HOST-DISCIPLINED axis through `rec.tMsAt`. So one beat can carry two different keys, and the
-         join finds no confidence for a second that was graded under the other key. Osprey measured
-         199,969 of 2,320,271 H10 HR-map seconds over 112 nights, which is 8.6 percent, with a
-         per-night maximum of 60.5 percent. A default of 1 reports FULL TRUST for a second nobody
-         graded, and CLAUDE.md §∅ forbids a default in place of absence. So the grade is NULL here.
-         `meanOf` then excludes it from the surfaced mean, and `tchSigmasFused` gives it a zero
-         weight, so an ungraded second biases neither number. The axis seam itself is the row's
-         other half and it moves two DSP files, so it travels in its own unit. */
-      var _ch = Hconf && Hconf.has(ks[i]) ? Hconf.get(ks[i]) : null;
-      cH.push(Number.isFinite(_ch) ? _ch : null);
-      var _cv = Vconf && Vconf.has(ks[i]) ? Vconf.get(ks[i]) : 1;
-      cV.push(Number.isFinite(_cv) ? _cv : 1);
-      // the pleth path carries per-beat confidence; the markers and the CSV are the device's own beats (a smoothed
-      // integer, or its detector's fiducial), which cannot over-detect ⇒ trust 1, as before
-      var _co = Oconf && Oconf.has(ks[i]) ? Oconf.get(ks[i]) : 1;
-      cO.push(Number.isFinite(_co) ? _co : 1);
-    }
-    /* D7 option A — owner's pick 2026-10-12, TCH-FUSED-DEGENERACY-MECHANISM §5: the CANONICAL point is
-       the UNWEIGHTED artifact-robust hat. The fused-weight hat is RETIRED TO A DIAGNOSTIC: it still runs
-       beside the point and still ships, labelled, but it is never the published σ.
-       Measured over the 90-night trio corpus (tools/tch-fused-corpus.mjs, 2026-10-12): the fused hat
-       nulls the Verity corner on 25 of 90 nights and the unweighted hat nulls the H10 corner on 3, so
-       the weighting COSTS 22 corner-nights; neither estimator trips the Verity quality gate or the H10
-       lead gate on any of the 90, so re-pointing changes no night's skip decision.
-       The confidences are still read — they weight the diagnostic and are reported as per-corner means
-       on the page — they no longer weight the number anyone quotes. */
-    var s = tchSigmas(hh, vv, oo);
-    // §∅: no confidence array arrived ⇒ the fused hat has nothing to weight with, so the diagnostic is
-    // null, not an equal-weight copy of the point wearing the fused name.
-    var sFused = Hconf || Vconf || Oconf ? tchSigmasFused(hh, vv, oo, cH, cV, cO) : null;
-    var rHV = pearson(hh, vv),
-      rHO = pearson(hh, oo),
-      rVO = pearson(vv, oo);
-    /* THE FOUR-CORNER PANEL. It runs only when the night carried a forehead stream, and its refusal
-       is a named value rather than an absent field, so the page prints the reason instead of an
-       empty card (§∅). `four.corner` keeps the three-corner panel's vocabulary. */
-    var four = M ? solveFourCorners([H, V, O, M], ['h10', 'verity', 'o2', 'forehead']) : { ok: false, reason: Mres.reason || 'no-muse-file', seconds: 0 };
-    /* `axis` rides beside the two stated constants, because it is the same KIND of fact: a condition
-       the stream was read under rather than a measurement of the body. `|| null` keeps a corner whose
-       parse carried no axis object readable as unknown. */
-    four.foreheadSource = M ? { signStated: Mres.signStated, footHiHz: Mres.footHiHz, axis: Mres.axis || null, info: Mres.info || null } : null;
-    // Verity quality gate: an optical HR whose recovered σ exceeds ~12 bpm (far past any plausible
-    // wrist-PPG error) AND decorrelates from BOTH other corners is failed HR extraction (lost PPG
-    // contact / all-night motion), not a real device σ. Skip it honestly rather than let a 20–35 bpm
-    // artifact pollute the aggregate. A merely-restful night (low r but small, plausible σ) is kept.
-    //
-    // -- WHY a failing night is now CLASSIFIED, not merely rejected (PPGDEX-OPTICAL-DETECTOR §2) --
-    // This gate used to blame the SENSOR for every failure -- "poor PPG contact". That misdiagnosis was
-    // expensive: it discarded 7 of the 17 trio nights, and FIVE of them had perfectly good optical
-    // signal. The fault was in OUR detector -- TERMA counted the dicrotic notch as a second beat, so the
-    // optical HR read a clean 2x truth. The gate saw a wild sigma, shrugged, and wrote off 41% of the
-    // corpus as a hardware problem. Nobody looked at the detector for weeks.
-    //
-    // The two failures ARE distinguishable, and the discriminator is cheap: harmonic doubling is a
-    // SCALED COPY of truth -- the median HR ratio against the paired ECG corner sits near an exact
-    // multiple (measured 1.6-2.9 on the doubled nights vs 0.99-1.01 clean: bimodal, no overlap) --
-    // whereas lost contact derives HR from noise, which lands near no multiple at all. (The node-local
-    // ppiCorr* rates are NOT sufficient alone: 2026-06-25 is CORRECT at 28.8% while 2026-06-29 is WRONG
-    // at 30.5% -- they overlap. The cross-node ratio does not.)
-    //
-    // Both still SKIP -- a doubled HR is not a valid Verity sigma either way, so the published aggregate
-    // is UNCHANGED by this. What changes is the VERDICT: a recurrence now says "look at the detector",
-    // not "blame the strap".
-    var hrRatio = median(hh) > 0 ? median(vv) / median(hh) : null;
-    if (s.verity != null && s.verity > 12 && (rHV == null || rHV < 0.4) && (rVO == null || rVO < 0.4)) {
-      var _sig = '\u03c3 ' + s.verity.toFixed(0) + ' bpm · rHV ' + (rHV == null ? '\u2014' : rHV.toFixed(2)) + ' · HR\u00d7' + (hrRatio == null ? '\u2014' : hrRatio.toFixed(2));
-      var _fail = verityFailureClass(hrRatio);
-      var _why =
-        _fail === 'harmonic-double'
-          ? 'Verity HR is a HARMONIC of truth (\u00d7' + hrRatio.toFixed(2) + ' vs ECG) \u2014 OUR DETECTOR is counting the dicrotic notch; the sensor is fine'
-          : _fail === 'harmonic-half'
-            ? 'Verity HR is a SUB-harmonic of truth (\u00d7' + hrRatio.toFixed(2) + ' vs ECG) \u2014 OUR DETECTOR is missing beats; the sensor is fine'
-            : 'Verity HR lands near no multiple of truth \u2014 genuinely poor PPG contact / all-night motion';
-      /* The stamp rides the SKIP too, and this is the skip that needs it most: the verdict is about the
-         Verity stream, and a reader cannot tell a harmonic-double read over a corrected stream from one
-         read over a stream whose channels never agreed. `hrRatio` ships on this path for the same
-         reason (row 2026-09-27-verity-gate-verdict-has-no-number-behind-it). */
-      return { skip: true, failure: _fail, hrRatio: hrRatio, polarity: Vpol, reason: 'Verity unreliable (' + _sig + ') \u2014 ' + _why };
-    }
-    // H10 corner gate (sibling of the Verity gate above): an ECG-lead fault yields a large POSITIVE σ_h10
-    // that TCH reports honestly but that is not a device σ. Null ONLY the H10 corner (its independent error
-    // cancels out of the O2/Verity estimates, so those stay valid) and KEEP the night — see h10FailureClass.
-    var h10Cls = h10FailureClass(s.h10, rHO, rHV, rVO);
-    if (h10Cls !== 'ok') s.h10 = null;
-    seed(m.seed >>> 0 || 0x51f0);
-    /* blockCI resamples the UNWEIGHTED hat, which since D7 option A is also the point — so this path's
-       point and CI run one estimator. They did not before: the point was fused here while blockCI was
-       classic, a latent F16 inconsistency that reached nothing, because both live callers pass
-       `wantSeries` and take the nightDerive CI instead. */
-    var ci = m.wantSeries ? null : blockCI(hh, vv, oo, 400);
-    // Keep the CI consistent with the point estimate: a corner whose full-window σ is null (TCH-negative,
-    // or gated H10) must not carry a bootstrap CI (individual resamples can still land positive). This also
-    // fixes the neg-night cosmetic where a nulled h10 previously still reported an h10 CI.
-    if (ci)
-      for (var _ci = 0; _ci < DKEYS.length; _ci++) {
-        if (s[DKEYS[_ci]] == null) ci[DKEYS[_ci]] = null;
+    /* An absent confidence array stays absent for the H10 (null per second, see below) and is an
+       equal weight of 1 for the two optical corners whose fallback paths carry no per-beat data. */
+    var CONF_DEFAULT = { h10: null, verity: 1, o2: 1 };
+    var solveCornerSet = async function (names, dropped) {
+      if (names.length < 3) {
+        return {
+          skip: true,
+          reason:
+            'fewer than three corners — ' +
+            (names.length ? names.join(', ') : 'none') +
+            ' present; ' +
+            CORNERS.filter(function (k) {
+              return names.indexOf(k) < 0;
+            })
+              .map(function (k) {
+                return k + ': ' + (dropped[k] || absent[k]);
+              })
+              .join(' · ')
+        };
       }
-    /* THE NIGHT'S OWN BEAT REFERENCE. The hat above assumes the three corners' errors are independent,
-       and the two optical corners share part of theirs, so the hat moves error between corners. On a
-       night with the H10's `_RR.txt` this measures each corner directly instead, with the code the
-       published record runs (`trio-reference.js`). A refusal names its reason (§∅). */
-    var reference = await nightReference(f, Hrec, H, V, O, pg, M);
-    var out = {
-      skip: false,
-      n: ks.length,
-      source: src,
-      h10Source: hsrc,
-      o2Source: osrc,
-      sigma: { o2: s.o2, h10: s.h10, verity: s.verity },
-      neg: s.neg,
-      estimator: 'classic', // the unweighted hat, in the kernel's own vocabulary (AnalysisStats.tchBlockBootstrapCI)
-      /* The retired fused-weight hat, carried as a DIAGNOSTIC so the degeneracy stays visible on the page
-         next to the number it no longer produces. Read by sensor-trio-night.js's method KPI. */
-      fusedDiag: sFused ? { o2: sFused.o2, h10: sFused.h10, verity: sFused.verity, neg: sFused.neg } : null,
-      h10Unreliable: h10Cls !== 'ok',
-      h10Fault: h10Cls !== 'ok' ? h10Cls : null,
-      ci: ci,
-      rHV: rHV,
-      rHO: rHO,
-      rVO: rVO,
-      /* The pairwise difference variances behind `sigma`, for the independence-sensitivity row.
-         🔴 NOT to be confused with `rHV`/`rHO`/`rVO` directly above: those are Pearson correlations of
-         the two HR SERIES, which are three views of one heart and therefore ~0.9 by construction. The
-         row's ρ is the correlation of the two devices' ERRORS, which is a different quantity, is NOT
-         measured here, and is exactly what the row must refuse rather than substitute. */
-      pairVars: s.vars || null,
-      /* THE SECONDS EACH CORNER CONTRIBUTED ON ITS OWN, beside `n`, the seconds all three share. The
-         hat runs on the three-way overlap only, so the overlap is a SELECTION: a night where one device
-         covered 9 h and the overlap is 4 h describes the 4 h when the other two agreed to record. The
-         page prints n ÷ each corner's own seconds so the reader sees how much of each stream the
-         σ̂ describes. A count of keys in each per-second map — the same maps `ks` was built from. */
-      coverage: M ? { h10: H.size, verity: V.size, o2: O.size, forehead: M.size } : { h10: H.size, verity: V.size, o2: O.size },
-      /* σ of each corner against this night's two-detector beat reference, or { ok:false, reason } */
-      reference: reference,
-      /* `hrRatio` SHIPS AGAIN, and a consumer reads it this time: `sensor-trio-night.js` renders it under
-         the corner-gate KPI as the evidence for that verdict (row
-         2026-09-27-verity-gate-verdict-has-no-number-behind-it). It left this payload on 2026-09-27 as a
-         DEAD key — the boundary gate's first run over this producer found it, and this gate's own
-         `detailCorr` precedent says delete work no consumer reads. The row recorded the alternative rather
-         than foreclosing it, and that is what lands here: the page said "both gates ok" with no number
-         behind the claim, which is the shape CLAUDE.md §🎫 exists to prevent.
-         It is the Verity harmonic gate's own input, already consumed inside this worker, and on a SOLVED
-         night it sits near 1 by construction — which IS the claim the KPI makes, not a coincidence that
-         makes it worthless. The SKIP result carries the same field for the same reason, test-pinned.
-         §∅: `median(hh) <= 0` leaves it `null`, never 1 and never 0. The gate still rules there
-         (`verityFailureClass(null)` reads `poor-contact`), so the surface must say the number is absent. */
-      hrRatio: hrRatio,
-      /* ∅ THE POLARITY CONDITION THE VERITY CORNER WAS READ UNDER — row
-         2026-11-05-the-two-bundle-workers-still-discard-the-polarity-return. The pass ran at
-         `ppgHrMapReal` and its return was thrown away, so a page drawing this night's σ̂ could not say
-         whether the stream behind it had a channel re-detected. `sensor-trio-night.js` renders it under
-         the per-corner source KPI, which is where the page states every other fact about its inputs. */
-      polarity: Vpol,
-      /* THE FOUR-CORNER PANEL, or its named refusal (owner ask #8914). It always ships, because a
-         `four` that is absent on a three-corner night and absent on a FAILED four-corner night makes
-         the two indistinguishable at the surface — the §∅ shape this repo forbids. `ok: false` with
-         `reason` separates them: `no-muse-file` is the first, every other reason is the second. */
-      four: four
+      pg('aligning + solving TCH');
+      var ks = [],
+        q;
+      maps[names[0]].forEach(function (_, sec) {
+        for (var q2 = 1; q2 < names.length; q2++) if (!maps[names[q2]].has(sec)) return;
+        ks.push(sec);
+      });
+      ks.sort(function (a, b) {
+        return a - b;
+      });
+      if (ks.length < 1000) return { skip: true, reason: ks.length + ' s overlap < 1000' };
+      var ser = {},
+        cnf = {},
+        i;
+      for (q = 0; q < names.length; q++) {
+        ser[names[q]] = [];
+        if (names[q] in CONF_DEFAULT) cnf[names[q]] = [];
+      }
+      for (i = 0; i < ks.length; i++) {
+        for (q = 0; q < names.length; q++) {
+          var k = names[q];
+          ser[k].push(maps[k].get(ks[i]));
+          if (!(k in CONF_DEFAULT)) continue;
+          /* §∅ · row `2026-11-23-the-h10-confidence-join-reads-two-axes`. The confidence map keys each
+             second on the INDEX axis — `beatConfidence` in `ecgdex-dsp.js` uses
+             `Math.floor((t0 + peaks[k] / fs * 1000) / 1000)` — while the HR map above keys it on the
+             HOST-DISCIPLINED axis through `rec.tMsAt`. So one beat can carry two different keys, and the
+             join finds no confidence for a second that was graded under the other key. Osprey measured
+             199,969 of 2,320,271 H10 HR-map seconds over 112 nights, which is 8.6 percent, with a
+             per-night maximum of 60.5 percent. A default of 1 reports FULL TRUST for a second nobody
+             graded, and CLAUDE.md §∅ forbids a default in place of absence. So the grade is NULL here.
+             `meanOf` then excludes it from the surfaced mean, and `tchSigmasFused` gives it a zero
+             weight, so an ungraded second biases neither number. The axis seam itself is the row's
+             other half and it moves two DSP files, so it travels in its own unit. */
+          var cm = confMaps[k],
+            c = cm && cm.has(ks[i]) ? cm.get(ks[i]) : CONF_DEFAULT[k];
+          cnf[k].push(Number.isFinite(c) ? c : CONF_DEFAULT[k]);
+        }
+      }
+      var hh = ser.h10 || null,
+        vv = ser.verity || null,
+        oo = ser.o2 || null,
+        cH = cnf.h10 || null,
+        cV = cnf.verity || null,
+        cO = cnf.o2 || null;
+      /* D7 option A — owner's pick 2026-10-12, TCH-FUSED-DEGENERACY-MECHANISM §5: the CANONICAL point is
+         the UNWEIGHTED artifact-robust hat. The fused-weight hat is RETIRED TO A DIAGNOSTIC: it still runs
+         beside the point and still ships, labelled, but it is never the published σ.
+         Measured over the 90-night trio corpus (tools/tch-fused-corpus.mjs, 2026-10-12): the fused hat
+         nulls the Verity corner on 25 of 90 nights and the unweighted hat nulls the H10 corner on 3, so
+         the weighting COSTS 22 corner-nights; neither estimator trips the Verity quality gate or the H10
+         lead gate on any of the 90, so re-pointing changes no night's skip decision.
+         The confidences are still read — they weight the diagnostic and are reported as per-corner means
+         on the page — they no longer weight the number anyone quotes. */
+      var series = names.map(function (k) {
+        return ser[k];
+      });
+      var s = hatN(series, names);
+      /* §∅: no confidence array arrived ⇒ the fused hat has nothing to weight with, so the diagnostic is
+         null, not an equal-weight copy of the point wearing the fused name. It weights the H10, Verity
+         and O2Ring triple, so a night without all three has no diagnostic. */
+      var sFused = hh && vv && oo && (Hconf || Vconf || Oconf) ? tchSigmasFused(hh, vv, oo, cH, cV, cO) : null;
+      /* r for every pair of corners, keyed `a|b` in CORNERS order. The three classic fields stay beside
+         it, null when a corner of the pair is absent. */
+      var pairR = {};
+      for (i = 0; i < names.length; i++) for (q = i + 1; q < names.length; q++) pairR[names[i] + '|' + names[q]] = pearson(series[i], series[q]);
+      var rOf = function (a, b) {
+        var key = CORNERS.indexOf(a) < CORNERS.indexOf(b) ? a + '|' + b : b + '|' + a;
+        return key in pairR ? pairR[key] : null;
+      };
+      var rHV = rOf('h10', 'verity'),
+        rHO = rOf('h10', 'o2'),
+        rVO = rOf('verity', 'o2');
+      // Verity quality gate: an optical HR whose recovered σ exceeds ~12 bpm (far past any plausible
+      // wrist-PPG error) AND decorrelates from BOTH other corners is failed HR extraction (lost PPG
+      // contact / all-night motion), not a real device σ. Skip it honestly rather than let a 20–35 bpm
+      // artifact pollute the aggregate. A merely-restful night (low r but small, plausible σ) is kept.
+      //
+      // -- WHY a failing night is now CLASSIFIED, not merely rejected (PPGDEX-OPTICAL-DETECTOR §2) --
+      // This gate used to blame the SENSOR for every failure -- "poor PPG contact". That misdiagnosis was
+      // expensive: it discarded 7 of the 17 trio nights, and FIVE of them had perfectly good optical
+      // signal. The fault was in OUR detector -- TERMA counted the dicrotic notch as a second beat, so the
+      // optical HR read a clean 2x truth. The gate saw a wild sigma, shrugged, and wrote off 41% of the
+      // corpus as a hardware problem. Nobody looked at the detector for weeks.
+      //
+      // The two failures ARE distinguishable, and the discriminator is cheap: harmonic doubling is a
+      // SCALED COPY of truth -- the median HR ratio against the paired ECG corner sits near an exact
+      // multiple (measured 1.6-2.9 on the doubled nights vs 0.99-1.01 clean: bimodal, no overlap) --
+      // whereas lost contact derives HR from noise, which lands near no multiple at all. (The node-local
+      // ppiCorr* rates are NOT sufficient alone: 2026-06-25 is CORRECT at 28.8% while 2026-06-29 is WRONG
+      // at 30.5% -- they overlap. The cross-node ratio does not.)
+      //
+      // Both still SKIP -- a doubled HR is not a valid Verity sigma either way, so the published aggregate
+      // is UNCHANGED by this. What changes is the VERDICT: a recurrence now says "look at the detector",
+      // not "blame the strap".
+      //
+      // With four or more corners a failed Verity LEAVES the hat and the other corners still solve:
+      // the night does not need it. With three, losing it leaves two, so the night skips as before.
+      var hrRatio = hh && vv && median(hh) > 0 ? median(vv) / median(hh) : null;
+      var vDecor =
+        !!vv &&
+        names.every(function (k) {
+          var r = k === 'verity' ? null : rOf('verity', k);
+          return r == null || r < 0.4;
+        });
+      if (s.verity != null && s.verity > 12 && vDecor) {
+        var _sig = 'σ ' + s.verity.toFixed(0) + ' bpm · rHV ' + (rHV == null ? '—' : rHV.toFixed(2)) + ' · HR×' + (hrRatio == null ? '—' : hrRatio.toFixed(2));
+        var _fail = verityFailureClass(hrRatio);
+        var _why =
+          _fail === 'harmonic-double'
+            ? 'Verity HR is a HARMONIC of truth (×' + hrRatio.toFixed(2) + ' vs ECG) — OUR DETECTOR is counting the dicrotic notch; the sensor is fine'
+            : _fail === 'harmonic-half'
+              ? 'Verity HR is a SUB-harmonic of truth (×' + hrRatio.toFixed(2) + ' vs ECG) — OUR DETECTOR is missing beats; the sensor is fine'
+              : 'Verity HR lands near no multiple of truth — genuinely poor PPG contact / all-night motion';
+        /* The stamp rides the SKIP too, and this is the skip that needs it most: the verdict is about the
+           Verity stream, and a reader cannot tell a harmonic-double read over a corrected stream from one
+           read over a stream whose channels never agreed. `hrRatio` ships on this path for the same
+           reason (row 2026-09-27-verity-gate-verdict-has-no-number-behind-it). */
+        var vSkip = { skip: true, failure: _fail, hrRatio: hrRatio, polarity: Vpol, reason: 'Verity unreliable (' + _sig + ') — ' + _why };
+        if (names.length <= 3) return vSkip;
+        var dropV = {};
+        for (var dk in dropped) dropV[dk] = dropped[dk];
+        dropV.verity = vSkip.reason;
+        return solveCornerSet(
+          names.filter(function (k) {
+            return k !== 'verity';
+          }),
+          dropV
+        );
+      }
+      // H10 corner gate (sibling of the Verity gate above): an ECG-lead fault yields a large POSITIVE σ_h10
+      // that TCH reports honestly but that is not a device σ. Null ONLY the H10 corner (its independent error
+      // cancels out of the other estimates, so those stay valid) and KEEP the night — see h10FailureClass.
+      // The classifier reads the three classic correlations, so it runs only when all three corners solved;
+      // `gates.h10` says whether it ran, and the page never reads a gate that did not run as a pass.
+      var h10Cls = hh && vv && oo ? h10FailureClass(s.h10, rHO, rHV, rVO) : 'ok';
+      if (h10Cls !== 'ok') s.h10 = null;
+      seed(m.seed >>> 0 || 0x51f0);
+      /* blockCI resamples the UNWEIGHTED hat, which since D7 option A is also the point — so this path's
+         point and CI run one estimator. Both live callers pass `wantSeries` and take the nightDerive CI
+         instead. Any other corner set resamples through `bootCIN`, the same draw order over N corners. */
+      var classic = names.join(',') === CLASSIC_SET;
+      var ci = m.wantSeries ? null : classic ? blockCI(hh, vv, oo, 400) : bootCIN(series, names, 400, Math.min(ks.length, 30));
+      // Keep the CI consistent with the point estimate: a corner whose full-window σ is null (negative,
+      // or gated H10) must not carry a bootstrap CI (individual resamples can still land positive).
+      if (ci)
+        for (var _ci = 0; _ci < names.length; _ci++) {
+          if (s[names[_ci]] == null) ci[names[_ci]] = null;
+        }
+      /* THE NIGHT'S OWN BEAT REFERENCE. The hat above assumes the corners' errors are independent, and
+         the optical corners share part of theirs, so the hat moves error between corners. On a night
+         with the H10's `_RR.txt` this measures each corner directly instead, with the code the published
+         record runs (`trio-reference.js`). It scores the H10, Verity and O2Ring corners together, so a
+         night without all three refuses it by name (§∅). */
+      var reference =
+        hh && vv && oo
+          ? await nightReference(f, Hrec, H, V, O, pg, M)
+          : { ok: false, reason: 'the beat reference scores the H10, Verity and O2Ring corners together, and this night solved ' + names.join(', ') };
+      var sigma = {};
+      ['o2', 'h10', 'verity', 'forehead'].forEach(function (k) {
+        if (names.indexOf(k) >= 0) sigma[k] = s[k];
+      });
+      var coverage = {};
+      names.forEach(function (k) {
+        coverage[k] = maps[k].size;
+      });
+      /* THE MATRIX PANEL, over the same corners and the same seconds as `sigma`. */
+      var nhat = panelHat(s, series, names, ks);
+      /* `axis` rides beside the two stated constants, because it is the same KIND of fact: a condition
+         the stream was read under rather than a measurement of the body. `|| null` keeps a corner whose
+         parse carried no axis object readable as unknown. */
+      nhat.foreheadSource = M && names.indexOf('forehead') >= 0 ? { signStated: Mres.signStated, footHiHz: Mres.footHiHz, axis: Mres.axis || null, info: Mres.info || null } : null;
+      var out = {
+        skip: false,
+        n: ks.length,
+        /* the corners this hat solved, in CORNERS order — the page draws exactly these */
+        corners: names,
+        /* each corner the night did not carry, or that a gate removed, with its reason (§∅) */
+        absent: absent,
+        dropped: dropped,
+        source: src,
+        h10Source: hsrc,
+        o2Source: osrc,
+        sigma: sigma,
+        neg: s.neg,
+        estimator: classic ? 'classic' : 'n-corner', // the unweighted hat, in the kernel's own vocabulary (AnalysisStats.tchBlockBootstrapCI)
+        /* The retired fused-weight hat, carried as a DIAGNOSTIC so the degeneracy stays visible on the page
+           next to the number it no longer produces. Read by sensor-trio-night.js's method KPI. */
+        fusedDiag: sFused ? { o2: sFused.o2, h10: sFused.h10, verity: sFused.verity, neg: sFused.neg } : null,
+        h10Unreliable: h10Cls !== 'ok',
+        h10Fault: h10Cls !== 'ok' ? h10Cls : null,
+        /* which corner gates ran on this corner set — a gate that did not run is not a pass */
+        gates: { verity: !!vv, h10: !!(hh && vv && oo) },
+        ci: ci,
+        rHV: rHV,
+        rHO: rHO,
+        rVO: rVO,
+        /* r of every pair of corners, keyed `a|b`. These are correlations of the HR SERIES, three or more
+           views of one heart and therefore ~0.9 by construction; they are not the error correlation. */
+        pairR: pairR,
+        /* The pairwise difference variances behind `sigma`, for the independence-sensitivity row.
+           🔴 NOT to be confused with `rHV`/`rHO`/`rVO` directly above: those are Pearson correlations of
+           the two HR SERIES. The row's ρ is the correlation of the two devices' ERRORS, which is a
+           different quantity, is NOT measured here, and is exactly what the row must refuse rather than
+           substitute. Null when the night has no H10/Verity/O2 triple. */
+        pairVars: s.vars || null,
+        /* THE SECONDS EACH CORNER CONTRIBUTED ON ITS OWN, beside `n`, the seconds all corners share. The
+           hat runs on the shared overlap only, so the overlap is a SELECTION. The page prints n ÷ each
+           corner's own seconds so the reader sees how much of each stream the σ̂ describes. */
+        coverage: coverage,
+        /* σ of each corner against this night's two-detector beat reference, or { ok:false, reason } */
+        reference: reference,
+        /* `hrRatio` SHIPS AGAIN, and a consumer reads it this time: `sensor-trio-night.js` renders it under
+           the corner-gate KPI as the evidence for that verdict (row 2026-09-27-verity-gate-verdict-has-no-number-behind-it).
+           §∅: a night without both the H10 and the Verity leaves it `null`, never 1 and never 0. */
+        hrRatio: hrRatio,
+        /* ∅ THE POLARITY CONDITION THE VERITY CORNER WAS READ UNDER — row
+           2026-11-05-the-two-bundle-workers-still-discard-the-polarity-return. */
+        polarity: Vpol,
+        /* THE MATRIX PANEL: the solver's full result over `corners` — pairwise variances, sub-hats and
+           residual — with its own second count. It ships on every solved night. */
+        nhat: nhat
+      };
+      if (m.wantSeries) {
+        // aligned per-second series and per-corner DSP confidence, keyed by corner, for the derive job
+        out.series = ser;
+        out.confs = cnf;
+        out.keys = ks;
+      }
+      return out;
     };
-    if (m.wantSeries) {
-      out.hh = hh;
-      out.vv = vv;
-      out.oo = oo;
-      out.keys = ks;
-      out.cH = cH;
-      out.cV = cV;
-      out.cO = cO;
-    } // aligned per-second series + per-corner DSP confidence (the fused diagnostic's weights, and the page's confidence means)
-    return out;
+    return await solveCornerSet(
+      CORNERS.filter(function (k) {
+        return !!maps[k];
+      }),
+      {}
+    );
   } catch (e) {
     return { skip: true, reason: (e && e.message) || String(e) };
   }
@@ -1809,12 +1916,16 @@ self.onmessage = function (ev) {
       // confidence, and one-minute display bins. Same FUSED estimator as runRealNight's point, same seed
       // discipline; nothing new is estimated, so the landing page carries no estimator of its own to drift.
       seed(m.seed >>> 0 || 0x51f0);
-      var hh = m.hh || [],
-        vv = m.vv || [],
-        oo = m.oo || [],
+      var names = Array.isArray(m.names) ? m.names : [],
         ks = m.keys || [];
-      if (!hh.length || hh.length !== vv.length || hh.length !== oo.length || ks.length !== hh.length) {
-        self.postMessage({ type: 'done', reqId: m.reqId, error: 'nightDerive: series missing or unequal' });
+      var series = names.map(function (k) {
+        return (m.series && m.series[k]) || [];
+      });
+      var unequal = series.some(function (a) {
+        return !a.length || a.length !== ks.length;
+      });
+      if (names.length < 3 || unequal) {
+        self.postMessage({ type: 'done', reqId: m.reqId, error: 'nightDerive: fewer than three corners, or a series missing or unequal' });
         return;
       }
       /* DEEP-AUDIT-VI F16 (PR #2070): the CI's estimator FOLLOWS the point's — and since D7 option A
@@ -1828,62 +1939,44 @@ self.onmessage = function (ev) {
          when a block is longer than the memory of the series it resamples. The fixed 30 s block was
          chosen before anyone measured that memory, and an HR difference series that drifts over
          minutes carries correlation far past 30 s, so the fixed block made the CI too narrow. The
-         block is now 2 × the largest integrated autocorrelation time of the three pairwise
+         block is now 2 × the largest integrated autocorrelation time of the pairwise
          differences (the hat's only inputs), never shorter than the old 30 s and never more than
-         n / 20, so at least 20 blocks remain. `boot` ships the block, the three τ_int and the
+         n / 20, so at least 20 blocks remain. `boot` ships the block, every pair's τ_int and the
          effective sample size, so the page states the resampling it ran. */
-      var boot = bootBlock(hh, vv, oo);
-      var B = m.B || 400,
-        n = hh.length,
-        bl = boot.blockSec,
-        nb = Math.ceil(n / bl),
-        acc = { h10: [], verity: [], o2: [] },
-        bi,
-        kk,
-        j;
-      for (bi = 0; bi < B; bi++) {
-        var H = [],
-          V = [],
-          O = [];
-        for (kk = 0; kk < nb; kk++) {
-          var st = Math.floor(rnd() * (n - bl + 1));
-          for (j = 0; j < bl; j++) {
-            H.push(hh[st + j]);
-            V.push(vv[st + j]);
-            O.push(oo[st + j]);
-          }
-        }
-        var sb = tchSigmas(H, V, O);
-        for (var di = 0; di < DKEYS.length; di++) {
-          if (sb[DKEYS[di]] != null) acc[DKEYS[di]].push(sb[DKEYS[di]]);
-        }
-      }
-      var ci = {};
-      for (var dj = 0; dj < DKEYS.length; dj++) {
-        var sorted = acc[DKEYS[dj]].sort(function (p, q) {
-          return p - q;
-        });
-        ci[DKEYS[dj]] = sorted.length >= 20 ? { lo: pct(sorted, 0.025), hi: pct(sorted, 0.975) } : null;
-      }
+      var boot = bootBlock(series, names);
+      var ci = bootCIN(series, names, m.B || 400, boot.blockSec);
       var stepS = Math.max(60, m.stepSec || 300),
         running = [],
-        e;
-      for (e = stepS; e < hh.length; e += stepS) {
-        var sp = tchSigmas(hh.slice(0, e), vv.slice(0, e), oo.slice(0, e));
-        running.push({ n: e, o2: sp.o2, h10: sp.h10, verity: sp.verity, neg: sp.neg });
-      }
-      var sf = tchSigmas(hh, vv, oo);
-      running.push({ n: hh.length, o2: sf.o2, h10: sf.h10, verity: sf.verity, neg: sf.neg });
-      var dHV = [],
-        dHO = [],
-        dVO = [],
+        e,
+        q,
         i;
-      for (i = 0; i < hh.length; i++) {
-        dHV.push(hh[i] - vv[i]);
-        dHO.push(hh[i] - oo[i]);
-        dVO.push(vv[i] - oo[i]);
+      var runRow = function (n, sp) {
+        var row = { n: n, neg: sp.neg };
+        for (var r = 0; r < names.length; r++) row[names[r]] = sp[names[r]];
+        return row;
+      };
+      for (e = stepS; e < ks.length; e += stepS) {
+        running.push(
+          runRow(
+            e,
+            hatN(
+              series.map(function (a) {
+                return a.slice(0, e);
+              }),
+              names
+            )
+          )
+        );
       }
-      var pairSd = { hv: Math.sqrt(variance(dHV)), ho: Math.sqrt(variance(dHO)), vo: Math.sqrt(variance(dVO)) };
+      running.push(runRow(ks.length, hatN(series, names)));
+      var pairs = [];
+      for (i = 0; i < names.length; i++) for (q = i + 1; q < names.length; q++) pairs.push({ key: names[i] + '|' + names[q], a: i, b: q });
+      var pairSd = {};
+      pairs.forEach(function (p) {
+        var d = [];
+        for (var r = 0; r < ks.length; r++) d.push(series[p.a][r] - series[p.b][r]);
+        pairSd[p.key] = Math.sqrt(variance(d));
+      });
       /* §∅ · a NULL element is a second whose trust nobody graded, so it never enters the mean.
          The ruling of 2026-09-17 says reduced COVERAGE annotates rather than refuses, so the mean
          survives on the graded seconds and `confN` carries how many of them there were. A mean over
@@ -1908,14 +2001,13 @@ self.onmessage = function (ev) {
       /* §∅ · the coverage rides INSIDE this object, so a reader cannot take a mean without its n. It
          is deliberately not a second payload key: the suite's dead-key leg calls a worker key no page
          reads DEAD, and that leg reads depth-1 payload members only. */
-      var conf = {
-        h10: meanOf(m.cH),
-        verity: meanOf(m.cV),
-        o2: meanOf(m.cO),
-        n: { h10: gradedOf(m.cH), verity: gradedOf(m.cV), o2: gradedOf(m.cO) },
-        seconds: ks.length
-      };
-      // one-minute bins keyed by the floating wall-clock minute — a minute with no three-way overlap is
+      var confs = m.confs || {};
+      var conf = { n: {}, seconds: ks.length };
+      names.forEach(function (k) {
+        conf[k] = meanOf(confs[k]);
+        conf.n[k] = gradedOf(confs[k]);
+      });
+      // one-minute bins keyed by the floating wall-clock minute — a minute with no shared overlap is
       // ABSENT from the bin map and comes out null, so the renderer draws a gap, never a bridge
       var bins = {},
         order = [];
@@ -1923,43 +2015,36 @@ self.onmessage = function (ev) {
         var mk = Math.floor(ks[i] / 60);
         var b = bins[mk];
         if (!b) {
-          b = bins[mk] = { n: 0, h: 0, v: 0, o: 0 };
+          b = bins[mk] = { n: 0, s: [] };
+          for (q = 0; q < names.length; q++) b.s.push(0);
           order.push(mk);
         }
         b.n++;
-        b.h += hh[i];
-        b.v += vv[i];
-        b.o += oo[i];
+        for (q = 0; q < names.length; q++) b.s[q] += series[q][i];
       }
-      order.sort(function (p, q) {
-        return p - q;
+      order.sort(function (p, r) {
+        return p - r;
       });
-      var minute = { sec: [], h10: [], verity: [], o2: [], hv: [], ho: [], vo: [] };
-      var mk0 = order[0],
-        mk1 = order[order.length - 1];
-      for (var mm = mk0; mm <= mk1; mm++) {
+      var minute = { sec: [] };
+      names.forEach(function (k) {
+        minute[k] = [];
+      });
+      pairs.forEach(function (p) {
+        minute[p.key] = [];
+      });
+      for (var mm = order[0]; mm <= order[order.length - 1]; mm++) {
         var bb = bins[mm];
         minute.sec.push(mm * 60);
-        if (!bb) {
-          minute.h10.push(null);
-          minute.verity.push(null);
-          minute.o2.push(null);
-          minute.hv.push(null);
-          minute.ho.push(null);
-          minute.vo.push(null);
-          continue;
+        var mean = [];
+        for (q = 0; q < names.length; q++) {
+          mean.push(bb ? bb.s[q] / bb.n : null);
+          minute[names[q]].push(mean[q]);
         }
-        var mh = bb.h / bb.n,
-          mv = bb.v / bb.n,
-          mo = bb.o / bb.n;
-        minute.h10.push(mh);
-        minute.verity.push(mv);
-        minute.o2.push(mo);
-        minute.hv.push(mh - mv);
-        minute.ho.push(mh - mo);
-        minute.vo.push(mv - mo);
+        pairs.forEach(function (p) {
+          minute[p.key].push(bb ? mean[p.a] - mean[p.b] : null);
+        });
       }
-      self.postMessage({ type: 'done', reqId: m.reqId, ci: ci, running: running, pairSd: pairSd, conf: conf, minute: minute, tau: tauHat(hh, vv, oo, ks), boot: boot });
+      self.postMessage({ type: 'done', reqId: m.reqId, ci: ci, running: running, pairSd: pairSd, conf: conf, minute: minute, tau: tauHat(series, names, ks), boot: boot });
       return;
     }
   }

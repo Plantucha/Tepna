@@ -26133,13 +26133,13 @@
         var wcode3 = codeOnly(wsrc3);
         T.ok(
           'comment-stripping left the executable source behind',
-          wcode3.length > 0.4 * wsrc3.length && /function\s+solveFourCorners\s*\(/.test(wcode3),
+          wcode3.length > 0.4 * wsrc3.length && /function\s+hatN\s*\(/.test(wcode3),
           'the strip ate the code, so every row below would pass over nothing — len ' + wcode3.length + ' of ' + wsrc3.length
         );
         T.ok(
           'the night page delegates its four-corner hat to the shared kernel',
           /\bAnalysisStats\b/.test(wcode3) && /\bnCornerHat\s*\(/.test(wcode3),
-          'solveFourCorners must call AnalysisStats.nCornerHat, never a local solver'
+          'hatN must call AnalysisStats.nCornerHat, never a local solver'
         );
         T.ok(
           'the night worker carries NO private n-corner solver',
@@ -26223,23 +26223,25 @@
       T.ok('the night worker source is readable in this lane', !!wsrc, 'sensor-trio-worker.js not in env.sources — must be listed in BOTH lanes');
       if (!psrc || !wsrc) return;
 
-      /* 1 · The fourth corner never gates the night. A Muse-less night stays the three-corner night it
-         is, so `eligible` must not learn the word. */
+      /* 1 · Any three corners make a night (owner ruling 2026-11-29, which replaces board #8984
+         decision 1): the Muse corner is not an extra. `eligible` counts the corner files the night
+         carries, and `cornerFiles` lists the forehead stream with the other three. */
       var eligLine = (psrc.match(/^\s*const eligible = .*$/m) || [''])[0];
-      T.ok('the eligibility predicate was found', /nt\.o2/.test(eligLine), 'const eligible = … not matched; the row below would vacuously pass');
+      T.ok('the eligibility predicate was found', /cornerFiles\(nt\)/.test(eligLine), 'const eligible = … not matched; the row below would vacuously pass');
+      var cfBody = (psrc.match(/const cornerFiles = \(nt\) => \(\{[\s\S]*?\}\);/) || [''])[0];
       T.ok(
-        'the forehead corner does NOT gate eligibility',
-        eligLine.length > 0 && !/forehead/i.test(eligLine),
-        'eligible() learned the fourth corner — a Muse-less night would stop being a three-corner night: ' + eligLine.trim()
+        'the forehead corner counts toward eligibility like any other corner',
+        /forehead/.test(cfBody) && /nt\.o2/.test(cfBody) && />= 3/.test(eligLine),
+        'eligible() must count any three of the four corner streams: ' + eligLine.trim()
       );
 
-      /* 2 · The three-corner key list is untouched. Every three-corner surface iterates DKEYS; the
-         four-corner panel is the only reader of FKEYS. One list growing into the other is how a fourth
-         corner silently reaches the hero cards. */
+      /* 2 · DKEYS stays the classic triple that the byte-identical three-corner solve and the pooled
+         record read; CORNERS names every corner the page can draw, in one fixed order, so one device
+         keeps one colour on every chart (owner ruling 2026-11-29). */
       var dk = (psrc.match(/const DKEYS = \[[^\]]*\]/) || [''])[0],
-        fk = (psrc.match(/const FKEYS = \[[^\]]*\]/) || [''])[0];
-      T.ok('DKEYS still names exactly the three published corners', /^const DKEYS = \['h10', 'verity', 'o2'\]$/.test(dk), 'DKEYS=' + dk);
-      T.ok('FKEYS names the four, forehead last', /^const FKEYS = \['h10', 'verity', 'o2', 'forehead'\]$/.test(fk), 'FKEYS=' + fk);
+        fk = (psrc.match(/const CORNERS = \[[^\]]*\]/) || [''])[0];
+      T.ok('DKEYS still names exactly the three classic corners', /^const DKEYS = \['h10', 'verity', 'o2'\]$/.test(dk), 'DKEYS=' + dk);
+      T.ok('CORNERS names the four, forehead last', /^const CORNERS = \['h10', 'verity', 'o2', 'forehead'\]$/.test(fk), 'CORNERS=' + fk);
 
       /* 3 · The forehead classifier demands the `Muse_` prefix. `_RAW.txt` is not a Muse-only suffix,
          so an unprefixed pattern would claim another vendor's raw stream as a forehead corner. */
@@ -26256,9 +26258,9 @@
          when the corner was absent would be indistinguishable from one that vanished because the hat
          refused — the reader could not tell a three-corner night from a broken four-corner night. */
       T.ok(
-        'the worker ships the four-corner result on every night',
-        /four: four\b/.test(wsrc) && /'no-muse-file'/.test(wsrc),
-        "the payload must carry `four` unconditionally, with 'no-muse-file' for the absent corner"
+        'the worker ships the matrix result on every solved night and names an absent corner',
+        /nhat: nhat\b/.test(wsrc) && /'no-muse-file'/.test(wsrc),
+        "the payload must carry `nhat` on every solved night, with 'no-muse-file' for the absent corner"
       );
 
       /* 5 · §∅ in the pairwise matrix: an unmeasured pair reads a word, never a zero. The matrix is
@@ -26275,10 +26277,10 @@
           !/\?\?\s*0\b/.test(panel) && !/\|\|\s*0\b/.test(panel),
           'a `?? 0` or `|| 0` in the four-corner renderer is the §∅ bug: it turns an unmeasured pair into a measured agreement'
         );
-        /* 6 · Two sentences the owner ruling requires on the surface: the four-way grid is NARROWER
-           than the hero σ̂ (so the sub-hat is not a contradiction of the published cards), and the
-           fourth corner makes the independence assumption harder, not safer. */
-        T.ok('the panel states that its grid is narrower than the hero seconds', /narrower/i.test(panel), 'without it the chest/ankle/finger sub-hat reads as a contradiction of the hero cards');
+        /* 6 · Two sentences the surface owes: the matrix is solved over the SAME seconds as the hero
+           σ̂ (one hat since the owner ruling of 2026-11-29, so the panel cannot contradict the cards),
+           and more corners make the independence assumption harder, not safer. */
+        T.ok('the panel states that its grid is the hero seconds', /SAME seconds as the hero cards/.test(panel), 'without it the reader cannot tell the matrix and the hero cards describe one solve');
         T.ok('the panel states that four corners make independence HARDER', /harder/i.test(panel), 'the third optical corner weakens the independence assumption and the page must say so');
         /* 6b · The panel lands where the reader looks (owner, 2026-11-29). `#tsIndep` sits directly in
            `<main>`, the second child of the `.app-shell` grid. A panel inserted after the anchor's
@@ -35423,19 +35425,14 @@
       var tn = src['sensor-trio-night.js'] || '',
         th = src['analysis-src/sensor-trio-night.html.src'] || '';
       T.ok(
-        'the trio page has a fourth hero, filled from the four-corner hat on both render paths',
+        'the trio page has a hero for every corner, filled by one routine on both render paths',
         /id="hero-forehead-val"/.test(th) &&
-          /function heroFore\(real\)/.test(tn) &&
-          /heroFore\(null\);/.test(tn) &&
-          /heroFore\(real\);/.test(tn) &&
-          /\.ts-heroes\{grid-template-columns:repeat\(4,/.test(tn),
+          /for \(const k of CORNERS\) hero\(k, real, derive\)/.test(tn) &&
+          /hero\(k, null, null\)/.test(tn) &&
+          /grid-template-columns:repeat\(' \+\s*CORNERS\.length/.test(tn),
         'the fourth hero is not wired'
       );
-      T.ok(
-        'a three-corner night reads as words in the fourth hero, never a number (§∅)',
-        /'absent — no Muse …_RAW\.txt on this night/.test(tn) && /v\.textContent = '—';/.test(tn),
-        'no absence words'
-      );
+      T.ok('a night without a corner reads as words in that hero, never a number (§∅)', /no Muse …_RAW\.txt on this night/.test(tn) && /v\.textContent = '—';/.test(tn), 'no absence words');
       T.ok(
         'the classic-vs-fused page says why its four-corner hat has no fused column',
         /CLASSIC only\. The fused column weights each lag/.test(src['pat-classic-vs-fused.js'] || ''),
@@ -40228,7 +40225,10 @@
          night, including a three-corner night, where it carries `ok: false` and the reason `no-muse-file` —
          that is what lets a reader tell an absent corner from a hat that refused, and it is why the count
          rises by exactly one rather than by one per field. Surfaced on purpose. */
-      var UNDECIDED_EXPECTED = { 'pat-feasibility-worker.js': 28, 'sensor-trio-worker.js': 43, 'qrs-equiv-worker.js': 2, 'qrs-yield-worker.js': 1 };
+      /* sensor-trio-worker.js 43 -> 44 on 2026-11-29 (owner ruling: one N-corner hat over every corner
+         the night carries). `four` became `nhat`, and the payload gains `corners`, `absent`, `dropped`,
+         `gates`, `pairR` and `estimator`, which the page reads in its helpers. Surfaced on purpose. */
+      var UNDECIDED_EXPECTED = { 'pat-feasibility-worker.js': 28, 'sensor-trio-worker.js': 44, 'qrs-equiv-worker.js': 2, 'qrs-yield-worker.js': 1 };
       Object.keys(UNDECIDED_EXPECTED).forEach(function (w2) {
         T.eq(
           w2 + ' · helper-reached (UNDECIDABLE) key count',
@@ -42309,7 +42309,7 @@
         if (ngWk) {
           T.ok(
             'the worker join writes null for an ungraded H10 second, never 1',
-            /Hconf\.get\(ks\[i\]\) : null;/.test(ngWk) && !/Hconf\.get\(ks\[i\]\) : 1;/.test(ngWk),
+            /var CONF_DEFAULT = \{ h10: null,/.test(ngWk) && !/CONF_DEFAULT = \{ h10: 1/.test(ngWk),
             'the `: 1` default came back — an absent confidence key is absence, not full trust'
           );
           T.ok(
@@ -42319,7 +42319,7 @@
           );
           T.ok(
             'the coverage rides inside the conf object, so no reader can take a mean without its n',
-            /n: \{ h10: gradedOf\(m\.cH\)/.test(ngWk),
+            /conf\.n\[k\] = gradedOf\(confs\[k\]\)/.test(ngWk),
             'conf.n must travel with conf — a mean with no denominator is the §∅ defect one layer up'
           );
           T.ok('the worker copy refuses an unweighed leg too', /no-weighted-pairs/.test(ngWk), 'the two copies must agree: a leg with no weighed second refuses in both');
@@ -73058,7 +73058,7 @@
       T.ok('the hero reads the clause', /const rh = useMeas \? refHatText\(R, k, f2\)/.test(pg), 'a helper nothing calls publishes nothing');
       T.ok('…and badges it (§🎫)', /evb\('hatRef'\)/.test(pg), 'every surfaced number carries a badge');
       T.ok('the page grades the restricted hat', /hatRef: \['experimental'/.test(pg), 'the same assumption as the hat it restricts');
-      T.ok('the headline clause now names its own key set', /the hat over the three-way overlap said/.test(pg), 'two sigmas without their sets is what the row measured');
+      T.ok('the headline clause now names its own key set', /the hat over the ' \+ [^;]*-way overlap said/.test(pg), 'two sigmas without their sets is what the row measured');
       T.ok('the night row carries the clause too', /const rhRow = refHatText\(R, DKEYS, f2\)/.test(pg), 'the row tooltip states both figures');
     });
 
@@ -81510,11 +81510,12 @@
       T.ok('…and the refusal sentence is not the 0 % sentence', refused.reason.indexOf('0.0 %') < 0, refused.reason);
       T.eq('∅ a null reference refuses the same way', consensusFlagText(null).item, null);
 
-      /* 🔴 THE HEADLINE NEVER MOVES (board #8984, decision 1). The flag ships beside `sigma`, and
-         the payload's sigma still comes from `tchSigmas` over the three-way series alone. */
+      /* 🔴 THE HEADLINE TAKES NO CONSENSUS TERM. The flag ships beside `sigma`. The owner ruling of
+         2026-11-29 replaced board #8984 decision 1 with one hat over every corner, and the classic
+         triple still solves through `tchSigmas` byte for byte. */
       T.ok(
-        'the payload’s sigma still reads from tchSigmas, with no consensus term',
-        /var s = tchSigmas\(hh, vv, oo\);/.test(wk) && !/tchSigmas\([^)]*consensus/.test(wk),
+        'the payload’s sigma still reads from tchSigmas on the classic triple, with no consensus term',
+        /return tchSigmas\(series\[0\], series\[1\], series\[2\]\)/.test(wk) && /var s = hatN\(series, names\);/.test(wk) && !/tchSigmas\([^)]*consensus/.test(wk),
         'the flag reached the published sigma'
       );
     });
@@ -81858,7 +81859,7 @@
       T.ok('the solve calls h10FailureClass() on the real-night path', /h10FailureClass\(s\.h10,\s*rHO,\s*rHV,\s*rVO\)/.test(src));
       T.ok('a lead fault nulls ONLY the H10 corner (s.h10 = null), not the whole night', /h10Cls\s*!==\s*'ok'\)\s*s\.h10\s*=\s*null/.test(src));
       T.ok('the result surfaces a machine-readable h10Unreliable flag + fault class', /h10Unreliable:\s*h10Cls\s*!==\s*'ok'/.test(src) && /h10Fault:/.test(src));
-      T.ok('a nulled corner (neg OR gated) never carries a bootstrap CI (point↔CI consistency)', /if \(s\[DKEYS\[_ci\]\] == null\) ci\[DKEYS\[_ci\]\] = null/.test(src));
+      T.ok('a nulled corner (neg OR gated) never carries a bootstrap CI (point↔CI consistency)', /if \(s\[names\[_ci\]\] == null\) ci\[names\[_ci\]\] = null/.test(src));
       T.ok('the page calls the shared classifier on its own real-night path too', /h10FailureClass\(s\.h10,\s*rHO,\s*rHV,\s*rVO\)/.test(page), 'the page must run the gate it now delegates');
     });
 
