@@ -157,7 +157,14 @@
     }
 
     // classify
-    const types = new Array(n).fill('N');
+    /* ∅ AND NEITHER IS A BEAT THE LOOP NEVER REACHES. The loop below runs k = 1 … n - 2, because
+       beat 0 has no left neighbour for `localMedRR` and beat n - 1 has no `rr[k + 1]` for the pause
+       test. A default of 'N' then published those two edges as NORMAL beats that nothing examined:
+       they entered `beatsAssessed`, which divides `pvcBurden`, and beat 0 could stand as the 'N'
+       half of a bigeminy cycle, and `medianBeat` could take either edge as a template. The default
+       is 'U' — the vocabulary this file already owns for a beat it cannot describe — and a beat is
+       typed 'N' below only where the three measurements described it. */
+    const types = new Array(n).fill('U');
     for (let k = 1; k < n - 1; k++) {
       /* ∅ NOT CLEAN ENOUGH TO CLASSIFY IS NOT "NORMAL". Declining to call ectopy on a dirty beat is
          deliberate and right — it avoids artifact-driven false runs — but the beat was then TYPED
@@ -184,6 +191,8 @@
       const wide = qrsW[k] > medW * 1.6;
       const lowCorr = corr[k] < 0.6;
       const nextPause = k + 1 < n ? rr[k + 1] / lm : 1;
+      // the three measurements described this beat, so 'N' here means a beat observed to be normal
+      types[k] = 'N';
       if (prem < 0.84) {
         // clearly premature beat
         if (wide || lowCorr)
