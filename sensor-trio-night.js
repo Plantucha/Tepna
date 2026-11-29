@@ -1184,13 +1184,19 @@
   function renderFourCorner(real) {
     const anchor = $('tsIndep');
     if (!anchor) return;
-    const base = anchor.closest('.card') || anchor.parentElement;
+    /* THE PANEL GOES DIRECTLY AFTER THE ANCHOR, INSIDE THE MAIN COLUMN (owner, 2026-11-29: "i dont see
+       any 4rth corner surfaced or visualized"). `#tsIndep` has no `.card` ancestor in the shell, so the
+       old fallback (the nearest card, else the anchor parent) resolved to `<main class="main-content">`
+       and put the panel AFTER it: a third child of the `.app-shell` grid (260 px sidebar + main), which
+       wraps into the 260 px sidebar column below the whole page, with a copy of main's class. The page
+       solved four corners and drew them where nobody looks. */
     let host = $('tsFour');
     if (!host) {
       host = document.createElement('section');
       host.id = 'tsFour';
-      if (base.className) host.className = base.className;
-      base.insertAdjacentElement('afterend', host);
+      host.className = 'chart-card';
+      host.style.margin = '0 0 var(--sp-3,12px)';
+      anchor.insertAdjacentElement('afterend', host);
     }
     const F = real && real.four;
     const nm = (k) => DEV[k].name;
