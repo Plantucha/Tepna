@@ -372,16 +372,27 @@ def sweep_verdict_fields(records: Sequence[Mapping[str, Any]], reasons: Sequence
       a mutant exists, so the kill requirement does not bind. `--list` never reaches here: listing is
       its whole job and decides nothing.
 
-    POPULATION. `eligible` is the modules the run named, `excluded` the ones it only priced, and
-    `checked` the ones it examined for mutants. `undecided` rides in `result`, because it is what the
-    criterion counts rather than a slice of the population — a module that decided nothing was still
-    examined."""
+    POPULATION. `eligible` is the modules the run named, and `excluded` the ones it never examined
+    for mutants — the ones it only priced, plus the ones whose run NEVER STARTED. `checked` is the
+    remainder, the ones it did examine. `undecided` rides in `result`, because it is what the
+    criterion counts rather than a slice of the population: a module whose generation timed out, or
+    whose results pass went unread, WAS examined and then declined to decide.
+
+    ⚠️ A NEVER-STARTED MODULE IS EXCLUDED, NOT CHECKED (§∅/§🧾). `checked` used to be
+    `eligible - priced`, so a record carrying an `error` — which `sweep_exit_verdict` describes in
+    words as "the run never started" — was counted as examined and `excluded` stayed 0. The status
+    and the exit code were honest; the population block a machine consumer reads was not. The line
+    is the one the contract draws: `checked` is what the run LOOKED AT, so a module mutmut was never
+    launched over belongs with the priced ones."""
     priced = sum(1 for r in records if r.get("estimate_only"))
+    # `estimate_only` first: a priced record is already excluded, and counting it twice would break
+    # `checked + excluded == eligible`, which the contract requires.
+    never_started = sum(1 for r in records if r.get("error") and not r.get("estimate_only"))
     eligible = len(records)
-    checked = eligible - priced
+    checked = eligible - priced - never_started
     evidence = ["capture-host/tools/mutate.py", "capture-host/mutation_sweep.py"]
     evidence += [f"capture-host/{r['module']}" for r in records if r.get("module")]
-    population = {"checked": checked, "eligible": eligible, "excluded": priced}
+    population = {"checked": checked, "eligible": eligible, "excluded": priced + never_started}
     if not records:
         return {
             "status": "NOT_RUN",
@@ -392,6 +403,20 @@ def sweep_verdict_fields(records: Sequence[Mapping[str, Any]], reasons: Sequence
             "reason": reasons[0] if reasons else "the sweep named no module, so nothing was examined",
             "evidence": evidence,
         }
+    if checked == 0 and never_started:
+        # ⚠️ NOT the NOT_APPLICABLE below. That status says the rule does not bind over a run that
+        # went as intended; this one is a run that never got going, which is `NOT_RUN` — it examined
+        # nothing (§🧾). Before `never_started` left `checked`, this case reported UNKNOWN over a
+        # population claiming the modules were examined, so neither half said what happened.
+        return {
+            "status": "NOT_RUN",
+            "population": population,
+            "result": None,
+            "reason": "; ".join(reasons)
+            if reasons
+            else f"{never_started} module(s) never started, and no other module was examined",
+            "evidence": evidence,
+        }
     if checked == 0:
         return {
             "status": "NOT_APPLICABLE",
@@ -400,7 +425,13 @@ def sweep_verdict_fields(records: Sequence[Mapping[str, Any]], reasons: Sequence
             "reason": f"--estimate priced {priced} module(s) and examined no mutant, so the kill requirement does not bind",
             "evidence": evidence,
         }
-    result = {"modules": eligible, "priced": priced, "examined": checked, "undecided": len(reasons)}
+    result = {
+        "modules": eligible,
+        "priced": priced,
+        "examined": checked,
+        "never_started": never_started,
+        "undecided": len(reasons),
+    }
     if reasons:
         return {
             "status": "UNKNOWN",

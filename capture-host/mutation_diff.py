@@ -77,6 +77,7 @@ __all__ = [
     "prune_scratches",
     "memory_exhaustion_verdict",
     "proc_start_ticks",
+    "PROC_UNREADABLE",
     "MEM_CAP_FRACTION",
     "WORKER_RSS_PER_MUTANTS_BYTE",
     "SCRATCH_OWNER_FILE",
@@ -102,6 +103,8 @@ __all__ = [
     "workers_that_fit",
     "memory_refusal",
     "scratch_prune_decision",
+    "UNKNOWN_NO_MARKER",
+    "UNKNOWN_PROBE_FAILED",
     "owner_is_live",
     "parse_owner_record",
     "owner_record",
@@ -1606,8 +1609,34 @@ SCRATCH_UNKNOWN_MIN_AGE_SEC = 86400.0
 # not by inference.
 
 
+class _ProcUnreadable:
+    """The type of `PROC_UNREADABLE`. A class rather than a string so that no mutant can change its
+    value unobserved: every comparison is by identity, so a mutated literal would survive.
+
+    No `__slots__`: this is one module-level singleton, so it buys nothing, and an empty tuple is a
+    mutable literal no assertion can reach — exactly the unkillable mutant the class avoids."""
+
+    def __repr__(self):
+        return "PROC_UNREADABLE"
+
+
+PROC_UNREADABLE = _ProcUnreadable()
+# ⚠️ THREE OUTCOMES, BECAUSE "NO SUCH PROCESS" IS NOT "I COULD NOT LOOK" (§∅). A probe that fails is
+# the same class of absence as a scratch with no owner marker, and the marker read 40 lines below
+# already says so: "Unreadable for ANY reason is UNKNOWN, which earns the long floor." This probe
+# used to collapse both onto None, which `owner_is_live` reads as a PROVEN-DEAD owner, so a LIVE
+# session whose /proc entry could not be read or parsed lost its 536 MB scratch after 120 s instead
+# of being outlived at 86400 s. The sentinel buys back that distinction.
+
+
 def proc_start_ticks(pid, proc_root="/proc"):
-    """A running process's start time in clock ticks, or None when there is no such process.
+    """A running process's start time in clock ticks, `None` when there is no such process, or
+    `PROC_UNREADABLE` when the probe could not answer.
+
+    `None` is reserved for the one fact this can establish: the stat file is absent, so the process
+    is gone. A stat file that exists and cannot be read or parsed establishes NOTHING about the
+    process, and says so with the sentinel — see the note above for the deletion that distinction
+    prevents.
 
     Parsed from the text AFTER the last `)`, because field 2 of /proc/<pid>/stat is the executable
     name and may itself contain spaces and parentheses — splitting the whole line on whitespace is
@@ -1615,10 +1644,20 @@ def proc_start_ticks(pid, proc_root="/proc"):
     try:
         with open(f"{proc_root}/{int(pid)}/stat", encoding="utf-8") as fh:
             text = fh.read()
+    except FileNotFoundError:
+        # The one unambiguous answer, and only when the ROOT is there: an absent stat under a present
+        # /proc means the process is gone. An absent proc_root means we are looking in the wrong
+        # place, which would otherwise report every owner on the box as dead.
+        return None if os.path.isdir(proc_root) else PROC_UNREADABLE
+    except (OSError, ValueError):
+        # ValueError covers a non-integer pid and UnicodeDecodeError. OSError covers EACCES, EPERM,
+        # ESRCH-as-OSError and a proc_root path component that is not a directory.
+        return PROC_UNREADABLE
+    try:
         after = text[text.rindex(")") + 1 :].split()
         return int(after[19])  # field 22 overall; fields 1-2 are consumed by pid and comm
-    except (OSError, ValueError, IndexError):
-        return None
+    except (ValueError, IndexError):
+        return PROC_UNREADABLE  # the file was there and did not hold the field — unreadable, not gone
 
 
 def owner_record(pid, start_ticks):
@@ -1646,26 +1685,47 @@ def parse_owner_record(text):
 
 def owner_is_live(record, start_ticks_of):
     """True / False / None(unknown). `start_ticks_of(pid)` returns the running process's start ticks,
-    or None when there is no such process.
+    `None` when there is no such process, or `PROC_UNREADABLE` when it could not answer.
 
     Three-valued on purpose: the caller must be able to tell "this owner is gone" from "there is no
-    marker to read", because they earn different floors above."""
+    marker to read", because they earn different floors above.
+
+    A probe that could not answer joins the second group, NOT the first. False here is a CLAIM that
+    the owner is dead, and the 120 s floor is granted on the strength of it."""
     if record is None:
         return None
     pid, ticks = record
     live = start_ticks_of(pid)
+    if live is PROC_UNREADABLE:
+        return None  # the marker is readable and the PROBE is not: unknown, so the long floor applies
     if live is None:
         return False
     return live == ticks
 
 
+UNKNOWN_NO_MARKER = "no owner marker to read"
+UNKNOWN_PROBE_FAILED = "its owner marker is readable and its /proc entry is not"
+# Both earn the same long floor, and they are DIFFERENT facts. The reason line is the only place a
+# reader learns which, and that line is the thing a mis-prune is diagnosed from.
+
+
 def scratch_prune_decision(
-    *, is_current, owner_live, age_sec, min_age_sec=SCRATCH_MIN_AGE_SEC, unknown_min_age_sec=SCRATCH_UNKNOWN_MIN_AGE_SEC
+    *,
+    is_current,
+    owner_live,
+    age_sec,
+    min_age_sec=SCRATCH_MIN_AGE_SEC,
+    unknown_min_age_sec=SCRATCH_UNKNOWN_MIN_AGE_SEC,
+    unknown_reason=UNKNOWN_NO_MARKER,
 ):
     """`(prune, reason)` for ONE candidate scratch. Pure, and it always says WHY.
 
     The reason is not decoration: a prune that removed a peer's tree used to print only the directory
-    name, so the one line that could have named the mistake said nothing about ownership at all."""
+    name, so the one line that could have named the mistake said nothing about ownership at all.
+
+    `unknown_reason` names WHICH unknown this is, because `owner_live is None` now has two causes —
+    no marker, and a marker whose owner could not be probed. It is trailing and optional, so every
+    existing caller keeps the no-marker wording it already had."""
     if is_current:
         return False, "this run's own scratch"
     if owner_live is True:
@@ -1673,11 +1733,11 @@ def scratch_prune_decision(
     if owner_live is None:
         if age_sec < unknown_min_age_sec:
             return False, (
-                f"no owner marker to read, and {age_sec:.0f}s old — under the "
-                f"{unknown_min_age_sec:.0f}s floor for an unmarked tree, so it is outlived, "
+                f"{unknown_reason}, and {age_sec:.0f}s old — under the "
+                f"{unknown_min_age_sec:.0f}s floor for an unknown owner, so it is outlived, "
                 f"not judged"
             )
-        return True, f"no owner marker and {age_sec:.0f}s old — outlived the unmarked floor"
+        return True, f"{unknown_reason}, and {age_sec:.0f}s old — outlived the unknown-owner floor"
     if age_sec < min_age_sec:
         return False, (
             f"its owner is gone but it is only {age_sec:.0f}s old — under the "
@@ -1715,10 +1775,15 @@ def prune_scratches(tmp_root, stem, current, now=None, start_ticks_of=proc_start
             # job is to be advisory. Unreadable for ANY reason is UNKNOWN, which earns the long floor.
             marker = ""
         age = max(0.0, now - st.st_mtime)
+        record = parse_owner_record(marker)
+        # Which unknown, for the reason line. A parsed record that still answers None can only have
+        # come from a probe that could not look: `owner_is_live` returns None for exactly two inputs.
+        unknown_reason = UNKNOWN_NO_MARKER if record is None else UNKNOWN_PROBE_FAILED
         do_prune, why = scratch_prune_decision(
             is_current=(old_dir == pathlib.Path(current)),
-            owner_live=owner_is_live(parse_owner_record(marker), start_ticks_of),
+            owner_live=owner_is_live(record, start_ticks_of),
             age_sec=age,
+            unknown_reason=unknown_reason,
         )
         if do_prune:
             remove(old_dir, ignore_errors=True)
