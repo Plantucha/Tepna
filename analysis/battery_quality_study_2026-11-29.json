@@ -45,8 +45,8 @@
         "digest": "724cf1aed196",
         "added": [],
         "removed": [],
-        "openedAt": "2026-11-29T19:02:05Z",
-        "closedAt": "2026-11-29T19:02:05Z",
+        "openedAt": "2026-11-29T19:09:55Z",
+        "closedAt": "2026-11-29T19:09:55Z",
         "maxCtimeMs": 1795978804975.4805
       },
       "evidence": [
@@ -57,9 +57,9 @@
       "reason": null,
       "producedBy": {
         "tool": "tools/battery-quality-study.mjs",
-        "commit": "703ccf7ba3eb49d47d19ace2798fb22a9c23571a"
+        "commit": "222c0b67e8e9f5c018b7e8538d9b1af3dfe4e394"
       },
-      "at": "2026-11-29T19:02:13Z"
+      "at": "2026-11-29T19:10:31Z"
     },
     "arms": [
       {
@@ -1759,7 +1759,7 @@
   "reason": null,
   "producedBy": {
     "tool": "tools/battery-quality-study.mjs",
-    "commit": "703ccf7ba"
+    "commit": "222c0b67e"
   },
-  "at": "2026-11-29T19:02:14.945Z"
+  "at": "2026-11-29T19:10:32.321Z"
 }

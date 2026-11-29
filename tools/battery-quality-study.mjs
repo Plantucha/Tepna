@@ -353,6 +353,21 @@ export function analyse(points, outcome) {
 }
 
 /* ── corpus walk ────────────────────────────────────────────────────────────────────────────── */
+
+/** The device key of an OXYFRAME file: `<vendor>_<model>_<SERIAL>_<stamp>_OXYFRAME.txt`.
+ *
+ * BY FIELD POSITION, NOT BY DIGIT COUNT. The filename carries a 14-digit stamp beside the serial,
+ * and this tool has no business reading a time out of a name — `DexClock.fileStamp` owns that
+ * spelling (Clock Contract §4, anchor source 2), and a second reader of it is a second parser. The
+ * serial is the third field from the end, so position answers the question and no stamp is touched.
+ */
+export function oxyframeKey(name) {
+  const parts = basename(String(name))
+    .replace(/\.txt$/, '')
+    .split('_');
+  const serial = parts.length >= 3 ? parts[parts.length - 3] : '';
+  return serial || 'O2RING'; /* a name that carries no serial field is still ONE device key */
+}
 export function collect(capturesDir, tMsOf, { at = null } = {}) {
   /* THE WALK PUBLISHES WHAT IT WALKED. A night count is not a population: the verdict names the
      root, the rule that admitted a folder and the folders the rule rejected. */
@@ -384,9 +399,7 @@ export function collect(capturesDir, tMsOf, { at = null } = {}) {
       } else if (/OXYFRAME\.txt$/.test(f)) {
         const r = parseOxyframe(readFileSync(p, 'utf8'), tMsOf);
         oxyFiles += 1;
-        /* One ring in the corpus; the serial in the filename is its key. */
-        const m = /_([A-Z0-9]+)_\d{14}_OXYFRAME\.txt$/.exec(basename(f));
-        oxy.push({ night, key: m ? m[1] : 'O2RING', rows: r.rows });
+        oxy.push({ night, key: oxyframeKey(f), rows: r.rows });
       }
     }
   }
@@ -552,6 +565,8 @@ function selftest() {
   ok('four nights miss the stratum floor ⇒ UNDERPOWERED', analyse(few, 'pi_pct_median').call, 'UNDERPOWERED');
 
   const never = parseLink(head + '2026-10-05T01:00:00.000;Mute;0;;;;;;CC:DD\n', tMsOf);
+  ok('the OXYFRAME device key is the serial field, read by position', oxyframeKey('Wellue_O2Ring-S_S8AW2100_20261005203501_OXYFRAME.txt'), 'S8AW2100');
+  ok('…and a name with no serial field still yields one key', oxyframeKey('OXYFRAME.txt'), 'O2RING');
   ok('a device that never connects is still SEEN by name and address', [...never.seen], [['CC:DD', 'Mute']]);
   const armsNever = study({ link: [{ night: '2026-10-05', rows: [] }], oxy: [], seen: never.seen, framesDroppedRows: 0, linkRows: 0 }).arms;
   ok(
