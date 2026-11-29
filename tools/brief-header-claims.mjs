@@ -37,6 +37,12 @@
  *
  * ⚠️ WHAT THIS GATE DOES NOT CLAIM. A baselined count is not verified — it is GRANDFATHERED. The
  * population it reports is the debt, and the only legal way to retire a row is to source the number.
+ *
+ * THE WRITE READING (§3 of `WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md`). `--write-baseline` rewrites
+ * `tools/brief-header-claim-baseline.json`, a TRACKED ratchet that `verify:brief-header-claims` judges
+ * against `--base`. A run launched from another worktree would freeze the baseline in a tree no PR of
+ * this unit carries, so the fix is lost and the gate reds where nobody is editing. It resolves the write
+ * tree through `writeRootOrDie` at the write site. Every other mode writes nothing and keeps its reach.
  */
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { execFileSync, execSync } from 'node:child_process';
@@ -44,6 +50,7 @@ import { escapeRe } from './regex-escape-core.mjs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { writeRootOrDie } from './write-root.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const Verdict = createRequire(import.meta.url)(join(ROOT, 'verdict.js'));
@@ -464,7 +471,7 @@ function main() {
     }
     const n = Object.values(headers).reduce((a, v) => a + v.length, 0);
     writeFileSync(
-      join(ROOT, BASELINE_PATH),
+      join(writeRootOrDie(import.meta.url), BASELINE_PATH),
       `${JSON.stringify(
         {
           schema: 'tepna.brief-header-claim-baseline/1',
