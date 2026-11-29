@@ -162,6 +162,19 @@
    "status": "exempt",
    "reason": "names the box verdict FILES (SOLID-VERDICT.json and the rest) only to skip them in the stall check; it reads no verdict and decides nothing"
   },
+  "capture-host/nightcheck.py": {
+   "bin": "decides",
+   "status": "adopted",
+   "emits": {
+    "cmd": [
+     "python3",
+     "capture-host/nightcheck.py",
+     "--sample-json",
+     "nightcheck-quiet-restart"
+    ]
+   },
+   "note": "the nine morning criteria of NIGHTCHECK-2026-11-01-BRIEF \u00a72, moved off the capture box into this lane with synthetic fixtures (\u00a75 open item 1). This row validates nightcheck-quiet-restart, the #4224 witness: population = daemon starts in the 18:00\u201307:30 window, checked == eligible because every start is judged and none is skipped \u2014 a window with no start is NOT_APPLICABLE over 0, never a PASS. `--sample-json` runs the identical nine checks over synthetic input and needs no corpus and no wheel this lane does not install (yaml is imported inside read_config, not at module scope). The box script it replaces hand-built its objects and wrote producedBy.commit: null with no commitReason, plus direction 'lt' and a null result on NOT_RUN \u2014 three shapes verdict.validate refuses, for a month, because nothing read them back."
+  },
   "capture-host/nightqc.py": {
    "bin": "decides",
    "status": "adopted",
@@ -423,6 +436,10 @@
    "status": "exempt"
   },
   "capture-host/tests/test_nightarchive.py": {
+   "bin": "test",
+   "status": "exempt"
+  },
+  "capture-host/tests/test_nightcheck.py": {
    "bin": "test",
    "status": "exempt"
   },

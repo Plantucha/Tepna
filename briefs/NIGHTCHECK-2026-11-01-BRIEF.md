@@ -5,7 +5,7 @@
   Licensed under the Apache License, Version 2.0. See LICENSE and NOTICE at the
   project root, or http://www.apache.org/licenses/LICENSE-2.0
 -->
-**Status:** IN-PROGRESS — 2026-11-01 · ⚠️ **API-LANE TRIAGE 2026-11-04 — RE-VERIFIED BY MAGPIE, NOT TAKEN ON ITS WORD.** Each §3.x tick rests on box-local evidence that the repo cannot show: no committed artifact records the approval, the dry run, the report, the timer or the board post, and the script stays off `capture-host/` by this brief's own design. §5.2's two rows are both in the ledger and both read closed, where the lane cited one. The move item stays owner-gated. · **Created:** 2026-11-01
+**Status:** DONE — 2026-11-29 · ⚠️ **API-LANE TRIAGE 2026-11-04 — RE-VERIFIED BY MAGPIE, NOT TAKEN ON ITS WORD.** Each §3.x tick rests on box-local evidence that the repo cannot show: no committed artifact records the approval, the dry run, the report, the timer or the board post, and the script stays off `capture-host/` by this brief's own design. §5.2's two rows are both in the ledger and both read closed, where the lane cited one. The move item stays owner-gated. · ✅ **MOVED 2026-11-29 (§6):** the repo half of §5.1 landed — `capture-host/nightcheck.py` under the capture-host gate, synthetic fixtures under its coverage floor, with the nine verdicts valid under both halves of the contract. The box copy and its timer are UNTOUCHED: pointing them at the deployed tree is a deploy, and a deploy on vigil is owner-authorized. · **Created:** 2026-11-01
 
 # An automatic morning check reads each capture night against nine criteria
 
@@ -140,5 +140,81 @@ Findings:
 
 ## 5 · Open items
 
-1. Move the script into `capture-host/` with synthetic fixtures, if the owner wants the check kept.
-2. Log the two proposed residue rows from §4.1 when Kestrel sequences them.
+- [x] **1.** Move the script into `capture-host/` with synthetic fixtures, if the owner wants the
+      check kept. Discharged 2026-11-29 (§6). The repo half only — the box still runs its own copy.
+- [x] **2.** Log the two proposed residue rows from §4.1 when Kestrel sequences them. Both rows were
+      already in `briefs/RESIDUE.md` and both read closed at the 2026-11-04 triage.
+
+## 6 · The move into `capture-host/` (2026-11-29)
+
+The check ran box-local for a month under the Wren home folder, where no committed fixture could
+reach it and no gate could run it. It is now `capture-host/nightcheck.py`, with
+`capture-host/tests/test_nightcheck.py` beside it: 91 tests, 100 % statement and branch coverage
+under `capture-host/check.sh`, and a row in `tools/verdict-adoption.json` whose `emits.cmd` the
+adoption gate runs on every push.
+
+**The nine criteria did not change.** What changed is the shape, and three things the move found.
+
+### 6.1 · The shape
+
+Every check is now a pure function over already-read input — journal rows, sidecar reads, file stats,
+watchdog lines. The box script computed all nine at module import from the live journal, so importing
+it was running it, and nothing could be tested without the box. The readers that touch the box are
+six named functions, and `--sample` / `--sample-json` run the identical nine checks over synthetic
+input.
+
+### 6.2 · Three verdict shapes the contract refuses, emitted nightly for a month
+
+The box script hand-built its objects. `verdict.make` validates them, and it refused all nine:
+
+| shape | where | why it is refused |
+|---|---|---|
+| `producedBy.commit: null` with no `commitReason` | all nine | absence must say why (§∅) |
+| `criterion.direction: "lt"` | checks 2 and 9 | the contract has four directions, and `lt` is not one |
+| a null `result` on `NOT_RUN` | check 2 on the 2026-11-01 night | a NOT_RUN carries `result: null`, and check 2 carried neither shape |
+
+Nothing read the objects back, so nothing said so. Check 9's rule is restated as its exact integer
+equivalent (`lte 19`, since a count per hour is an integer); check 2's is restated as the decision it
+actually makes — no Polar device outside the radio band — because the band boundary is strict and the
+contract has no strict-less direction.
+
+### 6.3 · Check 1 published a denominator its own criterion did not use
+
+Its criterion is "each Polar device has a sidecar with rows", with the threshold in DEVICES. The box
+script published `checked = eligible = len(files)` beside it, so the equality was unfalsifiable: a
+night with two sidecars for one device and none for the other read `2 of 2`. It now counts devices, a
+sidecar with zero rows counts as no sidecar, and a config with no Polar device reads NOT_APPLICABLE
+instead of a PASS over nothing.
+
+### 6.4 · What the port reproduces on the real 2026-11-01 night
+
+Run on the box against the live journal (5,283 capture rows, 68,246 system rows) and compared to the
+box script's own recorded verdicts:
+
+| check | box, 2026-11-02 | port, 2026-11-29 | reading |
+|---|---|---|---|
+| 3 · quiet restart | PASS 7/7 | PASS 7/7 | identical |
+| 4 · idle-off mid pull | PASS 12/12 | PASS 12/12 | identical |
+| 5 · RTC push | PASS 5/5 | PASS 5/5 | identical |
+| 7 · watchdog | NOT_APPLICABLE 0/0 | NOT_APPLICABLE 0/0 | identical |
+| 9 · H10 connect rate | PASS 13/13 | PASS 13/13 | identical |
+| 8 · update restart | FAIL, 2 in worn hours | PASS, 0 | the port matches Wren's FIXED rerun (`2026-11-01.rerun-check8.verdicts.json`, PASS 6/6, `in_worn_hours: 0`), not the defect of §4 finding 3 |
+| 1 · sidecar census | PASS 3/3 files | PASS 2/2 devices | the §6.3 denominator fix |
+| 2 · anchor spread | FAIL, H10 n=95767 spread 19.133 | FAIL, H10 n=199113 spread 18.988 | same status, same bands. The arithmetic is IDENTICAL: the box script's own check-2 code, run over today's bytes, gives 199113 / 18.988 too |
+| 6 · stream census | PASS 26 files | PASS 17 files | the same mtime selection over changed bytes |
+
+**The three that differ all differ for one reason, and it is a finding, not a port defect: checks 1,
+2 and 6 select their input BY MTIME, so a re-run after any later touch reads a different population.**
+The night's five sidecars were rewritten on 2026-11-03 between 04:15 and 04:20 — the H10 file now
+holds 199,116 lines where the box read 95,767 frame changes — and the stream census fell from 26
+files to 17. §4 finding 3 already noted that a rerun "reads the files as they were after 07:30"; the
+measurement here is that the bytes themselves moved. A night-scoped check that re-reads by mtime
+cannot be re-run for the same answer, and nothing in the three verdicts says so.
+
+### 6.5 · What is NOT done
+
+- The box still runs `~/wren-nightcheck/nightcheck.py` and its own 07:30 timer. Pointing them at the
+  deployed tree, and retiring the box copy, is a deploy on vigil: **owner-authorized only** (§7).
+- The mtime selection of §6.4 is unchanged here, so the three night-scoped checks still cannot be
+  re-run for the same answer. A capture-stamp window instead of an mtime window is the fix, and it
+  moves a pre-stated criterion, so it is a separate unit.
