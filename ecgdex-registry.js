@@ -446,7 +446,21 @@
        come off the same HR-pattern epoch engine as Deep and REM, so they carry that engine's
        grade. Row 2026-11-24-ecgdex-stage-chips-surface-minutes-with-no-badge. */
     lightMin: { label: 'Light', unit: 'min', goodDirection: 'neutral', depth: 'research', evidence: 'heuristic', cite: 'Estimated light-sleep minutes — HR-pattern heuristic, not EEG' },
-    wakeMin: { label: 'Wake', unit: 'min', goodDirection: 'down', depth: 'research', evidence: 'heuristic', cite: 'Estimated wake minutes inside the staged span — HR-pattern heuristic, not EEG' }
+    wakeMin: { label: 'Wake', unit: 'min', goodDirection: 'down', depth: 'research', evidence: 'heuristic', cite: 'Estimated wake minutes inside the staged span — HR-pattern heuristic, not EEG' },
+    /* THE FITTED STAGE FORMULA'S SERIES — a SECOND stage source, and not the one above. The reader
+       turns it on, the rule stager stays this node's default, and the two are two series: four
+       classes against the rule engine's five, and 30 s epochs against its 300 s. It carries
+       `experimental` because no blind read has judged this port against an expert score, and the
+       surface publishes the series and NO stage amount: the fit's deep amount does not follow the
+       wearer, so a deep minute count or share is not published at all. */
+    stageFormula: {
+      label: 'Fitted stage formula',
+      unit: '',
+      goodDirection: 'neutral',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'Per-epoch stage series from a fitted formula over the beat series and a chest effort series. The coefficients were fitted on sleep-laboratory electrocardiogram leads and sleep-laboratory breathing belts of open corpora, and no blind read has judged this port against an expert score. Four classes: wake, light, deep and REM — `light` is neither N1 nor N2. It scores after the night, and the deep amount is not validated'
+    }
   };
 
   /* ── Alias map: UI label (as rendered today) → registry id ───────────────── */
@@ -597,7 +611,11 @@
     'stage consensus': 'stageConsensus',
     'staging consensus': 'stageConsensus',
     'af screen': 'afScreen',
-    'hrv stability': 'hrvStability'
+    'hrv stability': 'hrvStability',
+    /* The formula card's own heading, so the series' badge resolves from the label the card renders
+       and not from the fallback grade. */
+    'fitted stage formula': 'stageFormula',
+    'stage formula': 'stageFormula'
   };
 
   function _norm(s) {

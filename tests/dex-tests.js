@@ -97421,6 +97421,12 @@
         'eegdex-stage-features.js': 'EEGFEAT',
         'eegdex-stage-model.js': 'EEGSTAGE',
         'eegdex-stage-net.js': 'EEGNET',
+        /* The ECG line's two compute modules, which joined a shell with the ECGDex wiring PR. The
+           engine is the node-agnostic one, under a name no node owns, so the oximetry line will add
+           no third entry here: `stage-formula.js` classifies once for every shell that ever carries
+           it. Both are pure compute on one global, and both runners execute them. */
+        'ecgdex-stage-features.js': 'ECGFEAT',
+        'stage-formula.js': 'DexStageFormula',
         'night-seal.js': 'NightSeal',
         'overdex-walk.js': 'OverDexWalk',
         'signal-adapters.js': 'SignalAdapters',
@@ -122680,6 +122686,398 @@
       var pkd = 0;
       for (var pr = 0; pr < pk.posterior.length; pr++) for (var pc = 0; pc < 4; pc++) if (pk.posterior[pr][pc] !== rw.posterior[pr][pc]) pkd++;
       T.eq('the packed night and the row night answer the same posterior, cell for cell', pkd, 0);
+    });
+    /* ════ ECGDex — THE STAGE FORMULA'S WIRING (PR 3 of ECGDEX-STAGE-FORMULA-2026-11-29) ═══════════
+       The formula is a SECOND stage source and the switch is OFF by default. This group holds the
+       three things that claim can be wrong about: the path refuses by name at every precondition
+       instead of drawing an empty strip, the effort series is the lab's own projection and keeps an
+       unobserved bin ABSENT, and the surface states the limits the hand-off's `SPEC.md` §4 requires
+       while publishing no deep amount at all.
+
+       IT DOES NOT RE-VERIFY THE FORMULA. PR 2's group holds every posterior of the committed vector
+       against the fit's own results; re-running that here would measure the same thing twice and say
+       nothing about the wiring. The model this group evaluates through is therefore a STUB built
+       from the real file's own `inputs` with zero coefficients: a uniform posterior is the cheapest
+       input that still proves the whole path ran, and one leg below sends the REAL file through the
+       same call so the file the page carries is known to flow. */
+    group('ECGDex stage formula wiring — the switch is off, every refusal is named, and absence stays absent', 'ecgdex · stage-formula · wiring · absence · §∅', function (T) {
+      var E = env.ECGDSP,
+        S = env.DexStageFormula,
+        F = env.ECGFEAT;
+      T.ok('the DSP, the evaluator and the feature block all reached this lane', !!E && !!S && !!F, 'ECGDSP=' + !!E + ' DexStageFormula=' + !!S + ' ECGFEAT=' + !!F);
+      if (!E || !S || !F) return;
+
+      /* ── 1 · THE SURFACE OF THE WIRING ───────────────────────────────────────────────────────── */
+      T.ok('1 · `ECGDSP.strapEffort` is published', typeof E.strapEffort === 'function');
+      T.ok('1 · `ECGDSP.ecgFormulaStages` is published', typeof E.ecgFormulaStages === 'function');
+      T.ok('1 · `ECGDSP.ECG_STAGE_POLICY` is published, so a test can read the node’s policy', !!E.ECG_STAGE_POLICY);
+      T.eq('1 · the node’s epoch is 30 s', E.ECG_STAGE_EPOCH_S, 30);
+
+      /* ── 2 · THE SECOND PASS'S REACH IS THE SCHEMA'S, AND ONE NUMBER ──────────────────────────
+         The node must not carry its own copy of 160: a reach the engine and the node state
+         separately can disagree, and the disagreement shows up as a night that refuses on one and
+         scores on the other. */
+      T.eq('2 · the engine states the second pass’s reach', S.SECOND_PASS_REACH, 160);
+      T.ok('2 · …and the node names no reach of its own', (env.sources['ecgdex-dsp.js'] || '').indexOf('SECOND_PASS_REACH = ') < 0, 'ecgdex-dsp.js declares a second copy of the reach');
+      T.ok('2 · `hasSecondPass` reads the real model file as two-pass', S.hasSecondPass(env.ecgStageModel) === true);
+      T.ok('2 · …and a one-pass file as one-pass', S.hasSecondPass({ passes: [{ kind: 'softmax' }] }) === false);
+      T.ok('2 · …and a file with no passes at all as one-pass, rather than throwing', S.hasSecondPass({}) === false && S.hasSecondPass(null) === false);
+
+      /* ── 3 · THE REFUSAL POLICY IS @KESTREL'S RULING, READ AND NOT RETYPED ────────────────────
+         Board #10180 ruled the two thresholds for this node. The ruled numbers live in the test
+         vector, so this leg compares the node against the ruling itself; a node that drifts from it
+         reds here and not in a reader's hypnogram. */
+      var ruled = (env.stageVectors && env.stageVectors['ecgdex-stage-model'] && env.stageVectors['ecgdex-stage-model'].refusal) || null;
+      T.ok('3 · the vector carries the ruled refusal policy', !!ruled && !!ruled.epoch && !!ruled.night, JSON.stringify(ruled));
+      if (ruled) {
+        T.eq('3 · the node’s epoch rule IS the ruled one', E.ECG_STAGE_POLICY.epoch, ruled.epoch);
+        T.eq('3 · the node’s night rule IS the ruled one', E.ECG_STAGE_POLICY.night, ruled.night);
+        /* ANTI-VACUITY: the comparison must be able to fail. A policy object that compared equal to
+           anything would pass the two legs above over a node that threw its policy away. */
+        T.ok(
+          '3 · CONTROL · the ruled epoch rule does NOT equal a different threshold',
+          JSON.stringify(ruled.epoch) !== JSON.stringify({ prefix: ruled.epoch.prefix, threshold: 0.9, reason: ruled.epoch.reason })
+        );
+      }
+
+      /* ── 4 · THE CHEST EFFORT SERIES ──────────────────────────────────────────────────────────
+         A synthetic accelerometer: 25 samples a second over 400 s, a breathing modulation of 0.25 Hz
+         on ONE axis only, and the other two carrying a slow postural wander and no breathing band.
+         The projection must find the breathing axis, and it must not find it by luck — the control
+         below moves the modulation to another axis and expects the answer to follow. */
+      function synthAcc(breathAxis, holeFrom, holeTo, flat) {
+        var fs = 25,
+          n = 400 * fs,
+          out = [],
+          i,
+          t;
+        for (i = 0; i < n; i++) {
+          t = i / fs;
+          if (holeFrom != null && t >= holeFrom && t < holeTo) continue;
+          var v = [40 + 2 * Math.sin(t / 90), -10 + 1.5 * Math.cos(t / 70), 900 + Math.sin(t / 50)];
+          if (!flat) v[breathAxis] += 18 * Math.sin(2 * Math.PI * 0.25 * t);
+          out.push({ tsMs: 1000 + Math.round(t * 1000), x: v[0], y: v[1], z: v[2] });
+        }
+        return out;
+      }
+      ['x', 'y', 'z'].forEach(function (ax, k) {
+        var r = E.strapEffort(synthAcc(k), null, null, false);
+        T.ok('4 · the breathing axis is found when it is ' + ax, !!r && r.axis === ax, r ? r.axis : 'null');
+      });
+      var eff = E.strapEffort(synthAcc(1));
+      T.eq('4 · the series is at 25 samples a second', eff.fs, 25);
+      T.ok('4 · …and it is as long as the bin axis', eff.data.length === eff.bins, eff.data.length + ' vs ' + eff.bins);
+      T.ok('4 · every bin of a gapless stream is measured', eff.binsMeasured === eff.bins, eff.binsMeasured + ' of ' + eff.bins);
+
+      /* §∅ — AN UNOBSERVED BIN IS ABSENT, NEVER 0. A zero-filled hole is a legal accelerometer
+         reading, so it would read as a measured motionless chest and the band-pass would smear it
+         across 20 s of its neighbours. The hole must therefore reach the series as NaN. */
+      var holed = E.strapEffort(synthAcc(1, 100, 140));
+      T.ok('§∅ 4 · a 40 s hole leaves fewer measured bins than bins', holed.binsMeasured < holed.bins, holed.binsMeasured + ' of ' + holed.bins);
+      var midHole = Math.round((100 + 20) * 25);
+      T.ok('§∅ 4 · …and the middle of the hole reads NaN, not 0', Number.isNaN(holed.data[midHole]), String(holed.data[midHole]));
+      T.ok('§∅ 4 · CONTROL · the same index of the gapless stream IS measured, so the leg above is not vacuous', Number.isFinite(eff.data[midHole]), String(eff.data[midHole]));
+
+      /* THE ABSENT SERIES IS ABSENT, and never an empty or flat one. Each arm names a different
+         absence, and each one has to be reachable. */
+      T.ok('§∅ 4 · no accelerometer answers null', E.strapEffort(null, 25) === null && E.strapEffort([], 25) === null);
+      T.ok(
+        '§∅ 4 · a stream with no stamps answers null, because there is no bin axis',
+        E.strapEffort(
+          [
+            { x: 1, y: 2, z: 3 },
+            { x: 1, y: 2, z: 3 }
+          ],
+          25
+        ) === null
+      );
+      T.ok('§∅ 4 · a stream shorter than one band window answers null', E.strapEffort(synthAcc(1).slice(0, 100), 25) === null);
+      T.ok(
+        '§∅ 4 · three flat axes answer null, because the projection measured no breathing',
+        E.strapEffort(
+          [{ tsMs: 0, x: 1, y: 1, z: 1 }].concat(
+            Array.from({ length: 600 }, function (_, i) {
+              return { tsMs: 40 * (i + 1), x: 1, y: 1, z: 1 };
+            })
+          )
+        ) === null
+      );
+
+      /* ── 5 · EVERY PRECONDITION OF THE FORMULA PATH REFUSES BY NAME ───────────────────────────
+         A reader who sees no hypnogram must be able to read why. Each leg asserts the REASON and not
+         only the absence of a result, because a path that answered `{ err: 'no' }` to everything
+         would pass a test that only checked for an error. */
+      var beats160 = (function () {
+        /* 160 epochs of 30 s = 4,800 s, which is the shortest night the two-pass file will score. */
+        var t = [],
+          nn = [],
+          ok = [],
+          amp = [],
+          x = 0.4;
+        while (x < 4800) {
+          nn.push(1000 * (0.9 + 0.08 * Math.sin(x / 400) + 0.01 * Math.sin(x * 1.7)));
+          t.push(x);
+          ok.push(1);
+          amp.push(500 + 40 * Math.sin(x / 61));
+          x += nn[nn.length - 1] / 1000;
+        }
+        return { t: t, nn: nn, ok: ok, amp: amp };
+      })();
+      function errOf(model, beats, resp, span) {
+        var r = E.ecgFormulaStages(model, beats, resp, span);
+        return r && r.err ? r.err : null;
+      }
+      T.ok('5 · no model names the absent model', /no stage model file/.test(errOf(null, beats160, null, 4800) || ''), String(errOf(null, beats160, null, 4800)));
+      T.ok(
+        '5 · a wrong schema names the schema it read',
+        /not a tepna\.stage-formula\/1 model .*reads tepna\.stage-net\/1/.test(errOf({ schema: 'tepna.stage-net/1' }, beats160, null, 4800) || ''),
+        String(errOf({ schema: 'tepna.stage-net/1' }, beats160, null, 4800))
+      );
+      T.ok('5 · no beat series names the beats', /no beat series/.test(errOf(env.ecgStageModel, null, null, 4800) || ''), String(errOf(env.ecgStageModel, null, null, 4800)));
+      T.ok('5 · no measured span names the span', /no measured span/.test(errOf(env.ecgStageModel, beats160, null, 0) || ''), String(errOf(env.ecgStageModel, beats160, null, 0)));
+
+      /* THE REACH REFUSAL, ON BOTH SIDES OF ITS OWN BOUNDARY. 159 epochs refuses and names 160;
+         160 epochs does not refuse for that reason. A one-sided assertion here would pass a node
+         that refused every night. */
+      var short = errOf(env.ecgStageModel, beats160, null, 159 * 30);
+      T.ok('5 · 159 epochs refuses the two-pass model and names the reach', /reads up to 160 epochs away/.test(short || ''), String(short));
+      T.ok('5 · …and names the count it held', /holds 159/.test(short || ''), String(short));
+      T.ok(
+        '5 · CONTROL · 160 epochs does NOT refuse for the reach',
+        !/reads up to 160/.test(errOf(env.ecgStageModel, beats160, null, 160 * 30) || ''),
+        String(errOf(env.ecgStageModel, beats160, null, 160 * 30))
+      );
+
+      /* ── 6 · THE WHOLE PATH RUNS, AND THE REAL FILE FLOWS THROUGH IT ──────────────────────────
+         The stub carries the real file's own `inputs` and zero coefficients, so the posterior is
+         uniform and the argmax is class 0 by construction. What this proves is the PATH: 357 columns
+         built from a beat series, 361 prepared, evaluated, and one answer per epoch. */
+      var stub = {
+        schema: S.SCHEMA,
+        id: 'wiring-stub',
+        classes: env.ecgStageModel.classes.slice(),
+        inputs: env.ecgStageModel.inputs,
+        design: ['inputs'],
+        passes: [
+          {
+            kind: 'softmax',
+            /* The real file's own column NAMES, because `evaluate` reads `columns.length` and the
+               affine step holds `W` against it. An invented list would test a design the node will
+               never read; a bare count is not a design at all. */
+            columns: env.ecgStageModel.passes[0].columns.slice(),
+            W: Array.from({ length: 361 }, function () {
+              return [0, 0, 0, 0];
+            }),
+            b: [0, 0, 0, 0]
+          }
+        ]
+      };
+      var run = E.ecgFormulaStages(stub, beats160, null, 160 * 30);
+      T.ok('6 · the stub scores the night with no error', !run.err, String(run.err));
+      if (!run.err) {
+        T.eq('6 · it holds one answer per epoch', run.epochs.length, 160);
+        T.eq('6 · …and the epoch count it names', run.nEpochs, 160);
+        T.eq('6 · scored plus not-scored IS the epoch count', run.scored + run.refused, 160);
+        T.eq('6 · the engine names itself on the answer', run.engine, 'formula');
+        T.eq('6 · the model id rides the answer', run.id, 'wiring-stub');
+        T.ok(
+          '6 · every scored epoch carries a class the model declared',
+          run.epochs.every(function (e) {
+            return e.stage == null || run.classes.indexOf(e.stage) >= 0;
+          })
+        );
+        /* §∅ — A REFUSED EPOCH IS null WITH A REASON, and never a stage. */
+        T.ok(
+          '§∅ 6 · a refused epoch carries a null stage AND a named reason',
+          run.epochs.every(function (e) {
+            return e.stage != null || (e.stage === null && typeof e.reason === 'string' && e.reason.length > 0);
+          })
+        );
+        T.ok(
+          '§∅ 6 · …and no epoch carries both a stage and a reason',
+          run.epochs.every(function (e) {
+            return !(e.stage != null && e.reason);
+          })
+        );
+      }
+      /* AN ABSENT EFFORT BLOCK DOES NOT REFUSE. @finch's `SPEC.md` §3 states why: that is a device
+         without the signal, and the formula was fitted with such nights. The node says so on the
+         answer rather than leaving a reader to infer it. */
+      T.ok('6 · with no accelerometer the answer names the absent effort block', run.err ? false : run.effort === null, JSON.stringify(run.effort));
+      var withEffort = E.ecgFormulaStages(stub, beats160, E.strapEffort(synthAcc(1)), 160 * 30);
+      T.ok('6 · with one, the answer names the axis it read', !withEffort.err && withEffort.effort && withEffort.effort.axis === 'y', JSON.stringify(withEffort.effort));
+      T.ok('6 · CONTROL · and the absent-effort night still scored, so the block is additive and not required', run.err ? false : run.scored > 0, String(run.scored));
+
+      /* ── 7 · §∅ · A NIGHT WITH NO USABLE BEAT NAMES THE NIGHT ────────────────────────────────
+         Every beat unusable is not a night with a hypnogram of guesses. The ruled night reason is
+         `no-beat-block`, and it must reach every epoch. */
+      var dead = {
+        t: beats160.t,
+        nn: beats160.nn,
+        ok: beats160.ok.map(function () {
+          return 0;
+        }),
+        amp: beats160.amp
+      };
+      var deadRun = E.ecgFormulaStages(stub, dead, null, 160 * 30);
+      T.ok(
+        '§∅ 7 · a night with no usable beat refuses every epoch',
+        !deadRun.err && deadRun.scored === 0 && deadRun.refused === 160,
+        JSON.stringify({ err: deadRun.err, scored: deadRun.scored, refused: deadRun.refused })
+      );
+      if (!deadRun.err) {
+        T.ok(
+          '§∅ 7 · …and each one names a ruled reason',
+          deadRun.epochs.every(function (e) {
+            return e.reason === 'no-beat-block' || e.reason === 'ecg-unmeasured';
+          }),
+          JSON.stringify(deadRun.epochs[0])
+        );
+      }
+
+      /* ── 8 · THE SWITCH IS OFF IN THE MARKUP ITSELF ───────────────────────────────────────────
+         Not off because the app sets it off at boot, which a later edit can reorder: off because the
+         `off` option is the one the markup marks `selected`. A reader who loads the page and touches
+         nothing sees the rule stager alone. */
+      var html = (env.srcHtml || {})['ECGDex.src.html'] || '';
+      T.ok('8 · the page source reached this lane', !!html);
+      if (html) {
+        var sel = html.slice(html.indexOf('id="ecStageOn"'), html.indexOf('id="ecStageOn"') + 400);
+        T.ok('8 · the switch exists', html.indexOf('id="ecStageOn"') > 0);
+        T.ok('8 · and `off` is the option marked selected', /<option value="off" selected>/.test(sel), sel.slice(0, 200));
+        T.ok('8 · …and `formula` is NOT', !/<option value="formula"[^>]*selected/.test(sel));
+        T.ok('8 · the card starts hidden, like every other conditional card', /id="ecStageCard" style="display:none"/.test(html));
+        T.ok(
+          '8 · the evaluator and the feature block are loaded before the DSP',
+          html.indexOf('src="stage-formula.js"') > 0 && html.indexOf('src="stage-formula.js"') < html.indexOf('src="ecgdex-dsp.js"')
+        );
+        T.ok('8 · the model rides as a DATA block and never as script', /<script type="application\/json" id="ecBuiltinModel" src="ecg-two-pass-f4-lab-2026-11-24\.json">/.test(html));
+      }
+
+      /* ── 9 · THE APP TEXT STATES THE LIMITS, AND PUBLISHES NO DEEP AMOUNT ─────────────────────
+         `SPEC.md` §4 and @kestrel's ruling of 2026-11-29: the hypnogram may show WHERE deep sleep is
+         placed, and no surface carries a deep minute count or a deep share. The exact sentence is
+         required, so a later reword cannot quietly drop it. */
+      var app = env.sources['ecgdex-app.js'] || '';
+      T.ok('9 · the app source reached this lane', app.length > 0);
+      T.ok('9 · the limits list exists', app.indexOf('EC_STAGE_LIMITS') > 0);
+      T.ok('9 · it carries the required deep sentence verbatim', app.indexOf('Deep amount not validated') > 0);
+      ['sleep-laboratory electrocardiogram leads', 'carries no scored validation', 'less well than an electroencephalogram', 'after the night', 'not a diagnosis'].forEach(function (phrase) {
+        T.ok('9 · the limits state: ' + phrase, app.indexOf(phrase) > 0);
+      });
+      /* NO DEEP AMOUNT. The card renders a strip, a tally of epochs and the limits — never a stage
+         minute count. The scan is on the formula card's own function body, because the rule stager's
+         card above DOES publish stage minutes and is not what this rule governs. */
+      var fnAt = app.indexOf('function renderStageFormula(');
+      T.ok('9 · the formula card’s renderer is found', fnAt > 0);
+      if (fnAt > 0) {
+        var bodyTxt = app.slice(fnAt, app.indexOf('\n  }', fnAt));
+        T.ok('9 · it publishes no stage minute count', !/stageMin|deepMin|\bsm\[/.test(bodyTxt), bodyTxt.slice(0, 120));
+        T.ok('9 · …and no stage share', !/toFixed\(0\) \+ '%'|\* 100\)\.toFixed/.test(bodyTxt));
+        T.ok('9 · it writes its OWN body and never the rule stager’s', bodyTxt.indexOf("'hypnoBody'") < 0 && bodyTxt.indexOf('ecStageBody') > 0);
+        T.ok('9 · it states the absent breathing series rather than leaving it inferred', bodyTxt.indexOf('No breathing series') > 0);
+        T.ok('9 · it names the model id and the file hash beside the strip', bodyTxt.indexOf('out.id') > 0 && bodyTxt.indexOf('modelSha16') > 0);
+      }
+
+      /* ── 10 · THE SERIES CARRIES A BADGE, AND THE GRADE IS THE NODE'S FACT ───────────────────
+         CLAUDE.md §🎫: an unbadged number is a bug of wrong-unit severity, and the badge sits on the
+         series rather than on the caption. The registry is where a tier is stated. */
+      var reg = env.sources['ecgdex-registry.js'] || '';
+      T.ok('10 · the registry grades the formula series', /stageFormula:\s*\{[\s\S]{0,400}?evidence: 'experimental'/.test(reg), 'no experimental grade for stageFormula');
+      T.ok('10 · …and the card wires the badge through the registry id', app.indexOf("evBadge('stageFormula')") > 0);
+      T.ok('10 · the grade is not a retired word', !/stageFormula:[\s\S]{0,400}?evidence: '(proxy|composite|provisionally validated)'/.test(reg));
+
+      /* ── 11 · THE ATTRIBUTION TRAVELS WITH THE BYTES ──────────────────────────────────────────
+         This pull request is the one that puts the fitted file inside a bundle, so it is the one
+         that owes the notice two of the four licences ask for: CC BY 4.0 §3(a)(1) and ODC-By 1.0
+         §4.3 ask for it wherever the fitted numbers go, and a reader keeps `ECGDex.html` alone and
+         never this repository. `THIRD-PARTY.md` cannot answer for the page.
+
+         THE TWELVE NAMES ARE DERIVED FROM THE TABLE, never written here. A list in this file would
+         be a third copy to drift. The derivation reads the ECG section's fit names, then maps each
+         name to the corpus cell of its own row anywhere in the file — because seven of the thirteen
+         names sit in the EEG section's rows, and the ECG table carries one aggregate row that
+         points at them rather than repeating them. So a rename in the table reds this group until
+         the shell quotes the new string. */
+      var tpAll = (env.docs || {})['THIRD-PARTY.md'];
+      var ecgSec = null;
+      if (tpAll) {
+        var at = tpAll.indexOf('\n## The data sets behind the ECG stage model');
+        if (at >= 0) {
+          var rest = tpAll.slice(at + 1),
+            nx = rest.indexOf('\n## ', 1);
+          ecgSec = nx >= 0 ? rest.slice(0, nx) : rest;
+        }
+      }
+      T.ok('11 · the ECG licence section is found, so the row scan reads one table', !!ecgSec, 'no "## The data sets behind the ECG stage model" heading in THIRD-PARTY.md');
+      var pageFlat = html.replace(/\s+/g, ' ');
+      if (ecgSec && tpAll) {
+        function cellsOf(md) {
+          return md
+            .split('\n')
+            .filter(function (l) {
+              return l.indexOf('| `') === 0 && l.split('|').length >= 7;
+            })
+            .map(function (l) {
+              var c = l.replace(/^\||\|$/g, '').split('|');
+              return {
+                names: (c[0].match(/`[^`]+`/g) || []).map(function (n) {
+                  return n.slice(1, -1);
+                }),
+                corpus: c[1].trim()
+              };
+            });
+        }
+        var allRows = cellsOf(tpAll),
+          ecgRows = cellsOf(ecgSec);
+        var fitNames = [];
+        ecgRows.forEach(function (r) {
+          r.names.forEach(function (n) {
+            if (fitNames.indexOf(n) < 0) fitNames.push(n);
+          });
+        });
+        T.eq('11 · the ECG table accounts for the thirteen fit names of the model file', fitNames.length, 13);
+        var unmapped = [],
+          CORPORA = [];
+        fitNames.forEach(function (n) {
+          var hit = null;
+          allRows.forEach(function (r) {
+            /* The aggregate row points at the EEG section instead of naming a corpus, so it is not
+               an authority for a name: the real row for each of those seven is in that section. */
+            if (hit || r.corpus.indexOf('the seven corpora') === 0) return;
+            if (r.names.indexOf(n) >= 0) hit = r.corpus;
+          });
+          if (!hit) unmapped.push(n);
+          else if (CORPORA.indexOf(hit) < 0) CORPORA.push(hit);
+        });
+        T.eq('11 · …and every one of them reaches a row that names its corpus', unmapped.join(' · '), '');
+        T.eq('11 · the thirteen names reach twelve corpora, two cohorts sharing one record', CORPORA.length, 12);
+        T.eq(
+          '11 · the page names every corpus the formula was fitted on',
+          CORPORA.filter(function (c) {
+            return pageFlat.indexOf(c) < 0;
+          }).join(' · '),
+          ''
+        );
+        /* CONTROL · the comparison can fail. A name the table does not hold must be absent from the
+           page, or the scan above is matching something other than the notice. */
+        T.ok('11 · CONTROL · a corpus the table does not name is absent from the page', pageFlat.indexOf('Blorp Open Sleep Record') < 0);
+        T.eq(
+          '11 · …and every licence those corpora carry',
+          ['MIT License', 'CC BY 4.0', 'Open Data Commons Attribution License v1.0', 'CC0 1.0']
+            .filter(function (l) {
+              return pageFlat.indexOf(l) < 0;
+            })
+            .join(' · '),
+          ''
+        );
+        T.ok('11 · the table answers for the model file this page inlines, by name', ecgSec.indexOf('ecg-two-pass-f4-lab-2026-11-24.json') >= 0, 'THIRD-PARTY.md does not name the ECG model file');
+      } else {
+        T.skip('11 · the licence table was read', 'env.docs carries no THIRD-PARTY.md in this lane');
+      }
+      T.ok('11 · the page states that this project modified no data set', /modified none of them/.test(pageFlat), 'the notice makes no statement of modification, which CC BY 4.0 §3(a)(1) asks for');
+      T.ok('11 · …and it gives the ODC-By sentence verbatim', /this page contains information from/.test(pageFlat), 'ODC-By 1.0 §4.3 asks for its own sentence');
+      T.ok('11 · …and it points at the table that holds the versions and the identifiers', pageFlat.indexOf('THIRD-PARTY.md') >= 0, 'the notice names no authority for its own rows');
     });
 
     /* DEEP-AUDIT-III-FOLLOWUPS §1.3 — the SNS/PSNS score at HF = 0, decided 2026-07-28: NULL.
