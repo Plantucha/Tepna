@@ -118,7 +118,9 @@ class StallSampler:
         `now_s`; `None` means the loop has not ticked yet, which is not a stall.
 
         A row is returned when an episode ENDS, because that is the first moment its duration is known.
-        The stacks in it were sampled when the episode OPENED, which is the only moment they exist."""
+        The stacks in it were sampled when the episode OPENED, which is the only moment they exist.
+        An episode that the WATCH ends inside leaves through `_flush_open`, which marks it
+        `truncated`."""
         if heartbeat_s is None:
             return None
         lag_ms = (now_s - heartbeat_s) * 1000.0
@@ -139,6 +141,16 @@ class StallSampler:
             return None
         ep = self._open
         self._open = None
+        return self._row(ep, truncated=False)
+
+    def _row(self, ep: dict, *, truncated: bool) -> dict | None:
+        """One episode as a row, or `None` when the cap already closed the file.
+
+        `truncated` says whether the episode ENDED. A row built on the way out of `run` has an
+        episode that was still open, so its `lag_ms` is the worst lag SAMPLED and not the stall's
+        real duration. §∅ and the 2026-09-17 ruling put that on the annotate side, not the refuse
+        side: the window still describes one continuous stretch of a stall, and the alternative is
+        to publish nothing about exactly the freeze the operator stopped the daemon to capture."""
         if self.rows_written >= self.max_rows:
             self.rows_dropped += 1
             return None
@@ -152,6 +164,10 @@ class StallSampler:
             "threshold_ms": self.threshold_ms,
             "capped": self.rows_written >= self.max_rows,
             "dropped_before": self.rows_dropped,
+            #: `True` only on the shutdown flush. An open episode used to die with `self._open` when
+            #: `run` returned, so a stall still open at SIGTERM sat in no row and in no counter,
+            #: while the shutdown line reported a clean stop.
+            "truncated": truncated,
             "stacks": ep["stacks"],
             #: §∅. No stack survived the sampler's own exclusion, so there is nothing to name — and an
             #: empty object there would read as "every thread was idle", which is the one thing a
@@ -184,3 +200,23 @@ class StallSampler:
             except Exception:  # noqa: BLE001 — see the docstring: never take the capture down
                 self.errors += 1
             sleep(interval_s)
+        self._flush_open(sink)
+
+    def _flush_open(self, sink) -> None:
+        """Publish an episode that the watch ENDED INSIDE, with `truncated: True`.
+
+        `run` left through its own `while` and `self._open` went with the object, so a stall still
+        open at shutdown was in no row and in no counter. `rows_dropped` moves only past the cap, so
+        the shutdown line (`capture.py`, the written / dropped / errors triple) read as a clean stop
+        and `loss_audit.stall_rows` saw one row fewer than the night produced. A SIGTERM during a
+        freeze lost exactly the episode the operator stopped to capture. It swallows the sink the
+        same way the watch does, and for the same reason."""
+        ep, self._open = self._open, None
+        if ep is None:
+            return
+        try:
+            row = self._row(ep, truncated=True)
+            if row is not None:
+                sink(row)
+        except Exception:  # noqa: BLE001 — see `run`'s docstring: never take the capture down
+            self.errors += 1

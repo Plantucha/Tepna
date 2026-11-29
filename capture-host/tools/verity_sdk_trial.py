@@ -68,6 +68,10 @@ def loader():
 
 def free_space(lines: list[str]) -> str:
     root = VT.config_root(lines)
+    if root is None:
+        # §∅. `config_root` used to answer `/`, so this line reported the root filesystem as the
+        # capture root's headroom for a config that names no `root:` key.
+        return "root: not named in the config — no capture filesystem to measure"
     try:
         st = os.statvfs(root)
     except OSError as e:

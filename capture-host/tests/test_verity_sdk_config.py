@@ -87,9 +87,12 @@ def test_key_line_returns_the_index_or_the_absence():
     assert VT.key_line(ls, 0, len(ls), "sdk_mode") is None
 
 
-def test_config_root_falls_back_to_the_filesystem_root():
+def test_config_root_answers_NONE_when_the_config_NAMES_NO_ROOT():
+    """§∅. It answered `/` here, and the trial's free-space line stat'd that path and printed the
+    number as the capture root's headroom. A default that reads like a measurement sent an operator
+    a figure about the wrong filesystem before the 176 Hz trial."""
     assert VT.config_root(lines(BASE)) == "/data/tepna"
-    assert VT.config_root(lines("devices: []\n")) == "/"
+    assert VT.config_root(lines("devices: []\n")) is None
 
 
 # ── the block scan ────────────────────────────────────────────────────────────────────────────────

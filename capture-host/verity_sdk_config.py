@@ -293,11 +293,17 @@ def show_block(lines: list[str]) -> str:
     return redact("".join(lines[lo:hi]).rstrip())
 
 
-def config_root(lines: list[str]) -> str:
-    """The capture root the config names, or `/` when it names none."""
+def config_root(lines: list[str]) -> str | None:
+    """The capture root the config names, or `None` when it names none.
+
+    🔴 §∅. It answered `/` for a config with no `root:` key, and that is a default standing in for a
+    value nobody measured. The trial's free-space line then stat'd `/` and printed the number as the
+    capture root's headroom (`tools/verity_sdk_trial.py` `free_space`), so an operator checking the
+    host before the 176 Hz trial read a figure about the wrong filesystem. `None` says the config
+    names no root, which is what the file states."""
     i = key_line(lines, 0, len(lines), "root")
     if i is None:
-        return "/"
+        return None
     return value_of(lines[i])
 
 
