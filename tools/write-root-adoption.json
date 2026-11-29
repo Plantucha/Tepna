@@ -20,6 +20,11 @@
      "wrapper": "writeRootOrDie",
      "reading": "`--pin` writes a tracked work-unit artifact, `tools/physionet-mitdb-manifest.json`; the selftest corpus stays in `mkdtempSync(tmpdir())`, outside every checkout"
     },
+    "tools/make-eeg-stage-net.mjs": {
+     "since": "2026-11-29",
+     "wrapper": "writeRootOrDie",
+     "reading": "it writes two tracked artifacts of one work unit — the stage-net model the EEGDex bundle inlines, and the known-answer vector the suite holds it against. A run from another worktree would write both into a tree that no PR of this unit carries. A non-default `--digits` writes a suffixed twin beside them, inside the same root, so it measures and commits nothing."
+    },
     "tools/new-changeset.mjs": {
      "since": "2026-11-03",
      "wrapper": "writeRootOrDie",

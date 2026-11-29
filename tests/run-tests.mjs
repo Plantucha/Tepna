@@ -812,6 +812,11 @@ function readSources() {
        lane that EXECUTES it holds the posteriors against the committed vector, and the lane that
        reads its TEXT holds its absence rule. */
     'eegdex-stage-model.js',
+    /* EEGDex's stage NET, the node's second model, listed in BOTH lanes for the same two reasons
+       as the formula's evaluator above: the lane that EXECUTES it holds its posteriors against the
+       hand-off's own known answer, and the lane that reads its TEXT holds the absence rule it
+       delegates. */
+    'eegdex-stage-net.js',
     'hrvdex-app.js',
     'oxydex-app.js',
     'oxydex-render.js',
@@ -3091,6 +3096,12 @@ function readDocs() {
     'MotionDex Reference.html',
     'EEGDex Reference.html',
     'ORIENTATION.md',
+    /* THE LICENCE TABLE OF THE EEG STAGE MODELS. `EEGDex.src.html` carries an attribution notice
+       that two of the three data licences REQUIRE beside the fitted numbers the page inlines, and
+       this file is the authority for every name in it. Reading both lets one group hold them
+       against each other: a corpus named on the page and absent from the table is a notice this
+       repository cannot support, and the page is the copy a reader keeps. */
+    'THIRD-PARTY.md',
     /* TRIO-POWER-N15-FINDINGS §181 — the sigma-triple gate calls the planted σ and this paper's
        published tables "ONE ATOMIC UNIT … change both, or neither", but it only ever compared three
        CODE copies to a hardcoded literal. Reading the paper lets it compare against the artifact it
@@ -3409,6 +3420,10 @@ async function main() {
        shipped model over the committed night and holds all 4 posterior columns of all 60 epochs,
        and a module whose text was only read would leave that group skipping. Sets env.EEGSTAGE. */
     'eegdex-stage-model.js',
+    /* EEGDex's stage NET. Executed, and it must come AFTER the formula's evaluator in this list:
+       it resolves `EEGSTAGE` for the prepared inputs and for the refusal rule, and a realm that
+       holds one without the other refuses by name. Sets env.EEGNET. */
+    'eegdex-stage-net.js',
     /* The shared raw device frame reader. It must be EXECUTED, not only read: `ingestMuseRaw`
        resolves `global.MuseFrame` at call time and refuses by name without it, so a lane that only
        scanned the text would skip every muse group and report that as a pass. */
@@ -3660,6 +3675,28 @@ async function main() {
         return null;
       }
     })(),
+    /* THE NET'S MODEL FILE, the third shipped artefact of this node and the second KIND. It is a
+       separate handle for the same reason as the two formula files: the groups hold the two kinds
+       against each other over the same prepared input. Each lane computes its own digest, as
+       above, and the committed vector carries the pin both lanes are held against. */
+    stageNetDigest: (() => {
+      try {
+        return _nodeCrypto
+          .createHash('sha256')
+          .update(_nodeFs.readFileSync(join(ROOT, 'eeg-stage-net-p88-2026-11-28.json')))
+          .digest('hex')
+          .slice(0, 16);
+      } catch {
+        return null;
+      }
+    })(),
+    stageNet: (() => {
+      try {
+        return JSON.parse(_readOpt('eeg-stage-net-p88-2026-11-28.json'));
+      } catch {
+        return null;
+      }
+    })(),
     repoRoot: ROOT, // the checkout this runner stands in — lets a group re-derive a tool's answer from the files on disk
     /* §timingSource vocabulary gate — the EMITTERS' source, scanned for `timingSource` string
        literals so a value added without a vocabulary entry reds. Source text rather than imports
@@ -3760,6 +3797,7 @@ async function main() {
     MOTIONUI: ctx.MOTIONUI, // §RN: MotionDex's render layer — executed above, so a throw in it reds
     EEGFEAT: ctx.EEGFEAT, // EEGDex's stage-formula feature block — EXECUTED here, so its parity group runs
     EEGSTAGE: ctx.EEGSTAGE, // EEGDex's stage-formula evaluator — EXECUTED here too, so its parity group runs
+    EEGNET: ctx.EEGNET, // EEGDex's stage NET — EXECUTED after the evaluator, so the 240-epoch parity group runs
     EEGDSP: ctx.EEGDSP, // EEGDex's staging engine — EXECUTED in this realm, so a throw in it reds
     MuseFrame: ctx.MuseFrame, // the shared raw device frame reader — executed in this realm too
     EEGUI: ctx.EEGUI, // EEGDex's render layer — executed above, same reason

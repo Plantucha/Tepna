@@ -29,7 +29,8 @@ vm.createContext(ctx);
    path reads `global.EEGFEAT` and `global.EEGSTAGE` at CALL time and refuses by name when either is
    absent, so a realm without them would not throw — every epoch would read `null` and the staging
    assertions below would pass over a series nothing scored. */
-for (const f of ['eegdex-stage-features.js', 'eegdex-stage-model.js', 'eegdex-dsp.js']) vm.runInContext(DexBuild.classicify(readFileSync(join(ROOT, f), 'utf8')), ctx, { filename: f });
+for (const f of ['eegdex-stage-features.js', 'eegdex-stage-model.js', 'eegdex-stage-net.js', 'eegdex-dsp.js'])
+  vm.runInContext(DexBuild.classicify(readFileSync(join(ROOT, f), 'utf8')), ctx, { filename: f });
 const D = ctx.EEGDSP;
 /* The model the page itself carries, read from the repository root. It is the one-pass file: the
    two-pass file refuses an import under 160 epochs, and the planted nights here are shorter. */
@@ -84,7 +85,11 @@ holed[100] = NaN;
 A('§∅: an epoch containing a hole refuses, never treats it as 0', D.epochBands(holed, 0, fs * 30, fs) === null);
 A('§∅: a sub-5s window refuses', D.epochBands(sine(10, fs, 30), 0, fs * 2, fs) === null);
 A('§∅: fs of 0 refuses rather than dividing', D.epochBands(sine(10, fs, 30), 0, fs * 30, 0) === null);
-A('the stage modules reached this realm', !!(ctx.EEGFEAT && ctx.EEGSTAGE), 'eegdex-stage-features.js or eegdex-stage-model.js did not load, so every epoch would read null');
+A(
+  'the stage modules reached this realm',
+  !!(ctx.EEGFEAT && ctx.EEGSTAGE && ctx.EEGNET),
+  'eegdex-stage-features.js, eegdex-stage-model.js or eegdex-stage-net.js did not load, so every epoch would read null'
+);
 A('the model file reads the formula schema', MODEL.schema === 'tepna.stage-formula/1', String(MODEL.schema));
 
 /* ── THE ONE STAGE PATH ────────────────────────────────────────────────────────────────────────
