@@ -64,13 +64,27 @@
     h10: { name: 'Polar H10', kind: 'chest ECG', col: '#3DE0D0', rgb: '61,224,208' },
     verity: { name: 'Verity Sense', kind: 'ankle PPG', col: '#B98AFF', rgb: '185,138,255' },
     o2: { name: 'O2Ring', kind: 'finger pulse · 1 Hz native', col: '#FFB84D', rgb: '255,184,77' },
-    /* THE FOURTH CORNER (owner ask #8914). It is NOT in `DKEYS`, and that is the whole shape of this
-       change: every three-corner surface on this page iterates `DKEYS` and must keep reading three
-       corners, so the forehead joins the tables that name it and nothing else. */
+    /* THE FOREHEAD CORNER (owner ask #8914) is an ordinary corner. Owner ruling 2026-11-29: "muse is
+       not supposed to be extra" — any three or more corners make one hat, and every chart draws every
+       corner the hat solved, in the colour above. */
     forehead: { name: 'Muse S', kind: 'forehead optics', col: '#7FD8FF', rgb: '127,216,255' }
   };
+  /* `DKEYS` is the classic triple: the beat reference, the pooled record and the H10 gate score these
+     three only. `CORNERS` is every corner the page knows, in the worker's order. `cornersOf(real)` is
+     the set THIS night solved, and every chart and hero iterates it (owner ruling 2026-11-29). */
   const DKEYS = ['h10', 'verity', 'o2'];
-  const FKEYS = ['h10', 'verity', 'o2', 'forehead'];
+  const CORNERS = ['h10', 'verity', 'o2', 'forehead'];
+  const cornersOf = (real) => (real && Array.isArray(real.corners) && real.corners.length ? real.corners : DKEYS);
+  /* One pair per two corners, keyed `a|b` in CORNERS order (the worker's key). A pair line takes the
+     FIRST device's colour and the SECOND device's dash, so one device reads one colour on every chart. */
+  const DASH = { h10: [], verity: [6, 3], o2: [2, 3], forehead: [10, 3, 2, 3] };
+  const SHORT = { h10: 'H10', verity: 'Verity', o2: 'O2Ring', forehead: 'Muse' };
+  const pairsOf = (names) => {
+    const out = [];
+    for (let i = 0; i < names.length; i++)
+      for (let j = i + 1; j < names.length; j++) out.push({ key: names[i] + '|' + names[j], a: names[i], b: names[j], label: SHORT[names[i]] + ' − ' + SHORT[names[j]] });
+    return out;
+  };
   const FLAG = '#FF6B7A',
     MUT = '#6e85a8',
     DIM = '#3d5070',
@@ -82,11 +96,6 @@
      (PAT-SENSOR-PLACEMENT-CORRECTION), so a diamond at that value compared two body sites and read as
      a check. The citation stays in the export and the reading note; the figure draws no value from it. */
   const LIT_NOTE = 'Verity upper-arm MAE 1.43 bpm (Schweizer & Gilgen-Ammann 2025, JMIR Cardio, doi:10.2196/67110) — a different body site from this ankle-worn Verity, so not drawn';
-  const PAIRS = [
-    { key: 'hv', a: 'h10', b: 'verity', label: 'H10 − Verity' },
-    { key: 'ho', a: 'h10', b: 'o2', label: 'H10 − O2Ring' },
-    { key: 'vo', a: 'verity', b: 'o2', label: 'Verity − O2Ring' }
-  ];
   const $ = (id) => document.getElementById(id);
   const f2 = (x) => (x == null ? '—' : x.toFixed(2));
   const pad2 = (n) => (n < 10 ? '0' : '') + n;
@@ -300,10 +309,10 @@
     nt.verityPPG = vppg ? vppg.file : null;
     nt.verityPPI = vppi ? vppi.file : null;
     nt.verityHR = vhr ? vhr.file : null;
-    /* ∅ THE FOURTH CORNER IS OPTIONAL AND NEVER GATES THE NIGHT. `eligible` below still asks for the
-       three corners this page has always solved, so a night with no Muse file stays exactly the
-       three-corner night it is (#8914, acceptance 1). The forehead stream is picked nearest the
-       night's anchor, like every other companion stream. */
+    /* ∅ THE FOREHEAD IS ONE CORNER AMONG FOUR. A night with no Muse file is the three-corner night it
+       always was (#8914, acceptance 1); a night with one counts it toward the three `eligible` needs
+       (owner ruling 2026-11-29). The forehead stream is picked nearest the night's anchor, like every
+       other companion stream. */
     const fore = nearest(C.forehead);
     nt.forehead = fore ? fore.file : null;
     nt.o2ppgRuns = companionOf(nt.o2ppg);
@@ -315,7 +324,15 @@
        drop the file before it reaches `COMPANIONS`: an unclassified file never gets that far. */
     nt.foreheadRuns = companionOf(nt.forehead);
   }
-  const eligible = (nt) => !!((nt.o2ppg || nt.o2) && (nt.h10ecg || nt.h10) && (nt.verityPPG || nt.verityPPI || nt.verityHR));
+  /* A NIGHT IS ELIGIBLE WITH ANY THREE CORNERS (owner ruling 2026-11-29). The forehead counts like any
+     other corner; the hat needs three streams, never a particular three. */
+  const cornerFiles = (nt) => ({
+    h10: !!(nt.h10ecg || nt.h10),
+    verity: !!(nt.verityPPG || nt.verityPPI || nt.verityHR),
+    o2: !!(nt.o2ppg || nt.o2),
+    forehead: !!nt.forehead
+  });
+  const eligible = (nt) => CORNERS.filter((k) => cornerFiles(nt)[k]).length >= 3;
   const verSrc = (nt) => (nt.verityPPG ? 'PPG' : nt.verityPPI ? 'PPI' : nt.verityHR ? 'HR' : '—');
   let SELECTED = null;
   async function ingestFiles(list) {
@@ -383,8 +400,15 @@
       el.className = 'sb-item' + (SELECTED === k ? ' active' : '') + (ok ? '' : ' ts-dim');
       el.setAttribute('data-k', k);
       el.title = ok
-        ? 'O2Ring ' + (nt.o2ppg ? 'PPG' : 'CSV') + ' · H10 ' + (nt.h10ecg ? 'ECG' : 'HR') + (nt.h10rr ? ' + RR' : '') + ' · Verity ' + verSrc(nt)
-        : 'ineligible — needs O2Ring CSV, an H10 ECG or HR and a Verity stream';
+        ? [
+            nt.o2ppg || nt.o2 ? 'O2Ring ' + (nt.o2ppg ? 'PPG' : 'CSV') : null,
+            nt.h10ecg || nt.h10 ? 'H10 ' + (nt.h10ecg ? 'ECG' : 'HR') + (nt.h10rr ? ' + RR' : '') : null,
+            nt.verityPPG || nt.verityPPI || nt.verityHR ? 'Verity ' + verSrc(nt) : null,
+            nt.forehead ? 'Muse forehead' : null
+          ]
+            .filter(Boolean)
+            .join(' · ')
+        : 'ineligible — needs three of: an O2Ring CSV, an H10 ECG or HR, a Verity stream, a Muse _RAW.txt';
       el.innerHTML = '<span class="ts-nk">' + esc(k) + '</span><span class="ts-nres" id="nres-' + esc(k) + '">' + (ok ? 'ready' : 'ineligible') + '</span>';
       nav.appendChild(el);
     });
@@ -513,8 +537,8 @@
         o2ppgRuns: nt.o2ppgRuns || null,
         h10ecgRuns: nt.h10ecgRuns || null,
         verityPPGRuns: nt.verityPPGRuns || null,
-        /* the forehead stream and its own companion — absent on a three-corner night, where the
-           worker reads `no-muse-file` and the four-corner panel says so rather than staying blank */
+        /* the forehead stream and its own companion — absent on a night with no Muse file, where the
+           worker names the corner in `absent` and the hero says so rather than staying blank */
         forehead: nt.forehead || null,
         foreheadRuns: nt.foreheadRuns || null
       }
@@ -530,12 +554,9 @@
       timeoutMs: 600000,
       seed: hashStr(nt.key),
       keys: real.keys,
-      hh: real.hh,
-      vv: real.vv,
-      oo: real.oo,
-      cH: real.cH,
-      cV: real.cV,
-      cO: real.cO,
+      names: cornersOf(real),
+      series: real.series,
+      confs: real.confs,
       stepSec: 300,
       B: 400
     });
@@ -544,7 +565,7 @@
         ? { ci: d.ci, running: d.running || [], pairSd: d.pairSd || null, conf: d.conf || null, minute: d.minute || null, tau: d.tau || null, boot: d.boot || null }
         : { ci: null, running: [], pairSd: null, conf: null, minute: null, tau: null, boot: null };
     // keep each corner's CI consistent with its (possibly nulled) point estimate — as runRealNight does
-    if (derive.ci) for (const k of DKEYS) if (real.sigma[k] == null) derive.ci[k] = null;
+    if (derive.ci) for (const k of cornersOf(real)) if (real.sigma[k] == null) derive.ci[k] = null;
     finish(nt, real, derive);
   }
   function finish(nt, real, derive) {
@@ -570,13 +591,17 @@
          reference when it is there, else the hat's σ̂ — with that number's own badge and symbol. Before, the row
          always printed σ̂ under a plain "σ" while the cards led with the measured σ, so one night read two ways. */
       const R = refOf(real);
+      const NM = cornersOf(real);
       const useMeas = !!(R && R.sigma && DKEYS.every((k) => Number.isFinite(R.sigma[k])));
-      const sg = useMeas ? R.sigma : real.sigma;
-      rc.innerHTML = evb(useMeas ? 'refNight' : 'hat') + ' ' + esc((useMeas ? 'σ ' : 'σ̂ ') + DKEYS.map((k) => f2(sg[k])).join(' / '));
+      /* The measured σ covers the classic triple only, so a fourth corner keeps its hat σ̂ in the row. */
+      const sg = (k) => (useMeas && DKEYS.indexOf(k) >= 0 ? R.sigma[k] : real.sigma[k]);
+      rc.innerHTML = evb(useMeas ? 'refNight' : 'hat') + ' ' + esc((useMeas ? 'σ ' : 'σ̂ ') + NM.map((k) => f2(sg(k))).join(' / '));
       const rhRow = refHatText(R, DKEYS, f2);
-      rc.title = useMeas
-        ? 'σ measured against the beat reference · the hat over the three-way overlap said ' + DKEYS.map((k) => f2(real.sigma[k])).join(' / ') + (rhRow ? ' · ' + rhRow : '')
-        : 'σ̂ from the three-cornered hat — no beat reference on this night';
+      rc.title =
+        NM.map((k) => SHORT[k]).join(' / ') +
+        (useMeas
+          ? ' · σ measured against the beat reference · the hat over the ' + NM.length + '-way overlap said ' + NM.map((k) => f2(real.sigma[k])).join(' / ') + (rhRow ? ' · ' + rhRow : '')
+          : ' · σ̂ from the ' + NM.length + '-cornered hat — no beat reference on this night');
       rc.style.color = '';
     }
     setStatus('ok', nt.key + ' · solved · ' + hmOf(real.n) + ' overlap');
@@ -638,12 +663,15 @@
       'measured',
       'the host-disciplined clock axis the forehead stream was placed under — what DexClock read over its row anchors and what parsePPG applied; a drawn device column publishes no rate by design, so the figure beside it is reportable and never spendable'
     ],
-    four: ['experimental', 'σ̂ per corner from the N-cornered hat over four corners — least squares on six pairwise variances, and it assumes independent corner errors across three optical sites'],
-    fourPair: ['experimental', 'the measured variance of each pair’s per-second HR difference, on the seconds all four corners share — the hat’s own input'],
-    fourSub: ['experimental', 'the classic three-cornered hat on each triple of the four corners, all on the four-way seconds — their spread IS the coupling between corners'],
+    four: [
+      'experimental',
+      'σ̂ per corner from the N-cornered hat over every corner the night carried — least squares on the pairwise variances, and it assumes independent corner errors, which optical sites share'
+    ],
+    fourPair: ['experimental', 'the measured variance of each pair’s per-second HR difference, on the seconds all solved corners share — the hat’s own input'],
+    fourSub: ['experimental', 'the classic three-cornered hat on each triple of the solved corners, all on the same seconds — their spread IS the coupling between corners'],
     fourResid: [
       'experimental',
-      'the least-squares residual of the four-corner fit — six equations over four unknowns leave 2 degrees of freedom, and this is the only reading that says whether the night fits the model at all. It does NOT test independence'
+      'the least-squares residual of the N-corner fit — N(N−1)/2 equations over N unknowns, and this is the only reading that says whether the night fits the model at all. It is zero by construction at three corners, and it does NOT test independence'
     ],
     rhoRef: [
       'measured',
@@ -678,19 +706,22 @@
     }
     strip.innerHTML = items.map((it) => '<span class="ts-evitem">' + evb(it[0]) + ' ' + it[1] + '</span>').join('');
   }
-  function badgeAll() {
-    for (const k of DKEYS) corner($('hero-' + k + '-val') && $('hero-' + k + '-val').parentElement, 'hat');
+  /* THE SERIES STRIPS NAME THE CORNERS THIS NIGHT SOLVED, so a legend never claims a device the chart
+     does not draw. Before a solve they name the classic triple. */
+  const HR_EV = { h10: ['hrEcg', 'Polar H10 HR'], verity: ['hrPpg', 'Verity Sense HR'], o2: ['hrO2', 'O2Ring HR'], forehead: ['hrPpg', 'Muse S forehead HR'] };
+  function badgeAll(real) {
+    const NM = cornersOf(real);
+    for (const k of CORNERS) corner($('hero-' + k + '-val') && $('hero-' + k + '-val').parentElement, 'hat');
     corner($('kOverlap'), 'count');
     corner($('kMethod'), 'hat');
     corner($('kGate'), 'gate');
     corner($('kSource'), 'source');
     corner($('kSum'), 'hat');
     corner($('kR'), 'corr');
-    seriesBadges('cSeries', [
-      ['hrEcg', 'Polar H10 HR'],
-      ['hrPpg', 'Verity Sense HR'],
-      ['hrO2', 'O2Ring HR']
-    ]);
+    seriesBadges(
+      'cSeries',
+      NM.map((k) => HR_EV[k])
+    );
     seriesBadges('cSigma', [
       ['hat', 'σ̂ per corner, with its bootstrap CI'],
       ['boot', 'block length'],
@@ -698,11 +729,10 @@
       ['tchTrue', 'pooled reference σ (solid)']
     ]);
     seriesBadges('cTau', [['tau', 'σ̂ per corner at each averaging time']]);
-    seriesBadges('cDiff', [
-      ['diff', 'H10 − Verity'],
-      ['diff', 'H10 − O2Ring'],
-      ['diff', 'Verity − O2Ring']
-    ]);
+    seriesBadges(
+      'cDiff',
+      pairsOf(NM).map((p) => ['diff', p.label])
+    );
     seriesBadges('cRun', [['hat', 'running σ̂ per corner']]);
     seriesBadges('cTri', [
       ['corr', 'pairwise r (edges)'],
@@ -844,7 +874,7 @@
   const TCHMED = (TCHALL && TCHALL.result && TCHALL.result.medians) || null;
   const TCHCLAIMS = (TCHREC && TCHREC.claims) || null;
   const TCHFILE = TCHREC ? 'analysis/published-numbers/tch-firmware-reference-' + TCHREC.generated + '.json' : null;
-  const DEVNAME = { h10: 'H10', verity: 'Verity', o2: 'O2Ring' };
+  const DEVNAME = { h10: 'H10', verity: 'Verity', o2: 'O2Ring', forehead: 'Muse' };
   /* The pooled population, as the card must name it: a COUNT and the span of the nights it counted. */
   const tchPop = () => (TCHCLAIMS ? TCHCLAIMS.nightsScored + ' nights, ' + TCHCLAIMS.dateFirst + ' → ' + TCHCLAIMS.dateLast : null);
   const tchSolidPop = () =>
@@ -1010,71 +1040,60 @@
       u = $('hero-' + k + '-unit'),
       kind = $('hero-' + k + '-kind');
     if (!v) return;
+    const note = v.parentElement.querySelector('.ts-valid');
+    /* ∅ A CORNER THE NIGHT DID NOT CARRY, OR THAT A GATE REMOVED, READS ITS REASON IN WORDS (owner ruling
+       2026-11-29: every corner is an ordinary corner, so every hero says what happened to its own). */
+    if (real && cornersOf(real).indexOf(k) < 0) {
+      const why = (real.dropped && real.dropped[k]) || (real.absent && real.absent[k]) || 'not in this night’s solve';
+      v.textContent = '—';
+      v.style.color = MUT;
+      if (kind) kind.textContent = 'σ̂';
+      if (u) u.textContent = (real.dropped && real.dropped[k] ? 'dropped — ' : 'absent — ') + (why === 'no-muse-file' ? 'no Muse …_RAW.txt on this night' : why);
+      if (note) note.textContent = '';
+      return;
+    }
+    const NM = real ? cornersOf(real) : DKEYS;
     const R = refOf(real);
-    const meas = R && R.sigma ? R.sigma[k] : null;
+    const meas = R && R.sigma && DKEYS.indexOf(k) >= 0 ? R.sigma[k] : null;
     const hat = real ? real.sigma[k] : null;
     const useMeas = Number.isFinite(meas);
     const s = useMeas ? meas : hat;
     v.textContent = f2(s);
-    v.style.color = s == null ? FLAG : DEV[k].col;
+    v.style.color = s == null ? (real ? FLAG : MUT) : DEV[k].col;
     if (kind) kind.textContent = useMeas ? 'σ' : 'σ̂';
     const ci = derive && derive.ci && derive.ci[k];
     if (u) {
       const txt = useMeas
-        ? 'bpm · measured on this night against the beat reference' + (k === 'h10' ? ', a lower bound' : '') + ' · the hat over the three-way overlap said ' + f2(hat)
+        ? 'bpm · measured on this night against the beat reference' + (k === 'h10' ? ', a lower bound' : '') + ' · the hat over the ' + NM.length + '-way overlap said ' + f2(hat)
         : s == null
           ? real && k === 'h10' && real.h10Unreliable
             ? 'nulled — ' + real.h10Fault
             : real
               ? 'negative variance — not a number'
               : 'bpm'
-          : 'bpm · the hat’s estimate' + (ci ? ' · 95 % CI ' + f2(ci.lo) + ' – ' + f2(ci.hi) : ' · CI unavailable');
+          : 'bpm · the ' + NM.length + '-corner hat’s estimate' + (ci ? ' · 95 % CI ' + f2(ci.lo) + ' – ' + f2(ci.hi) : ' · CI unavailable');
       const rh = useMeas ? refHatText(R, k, f2) : '';
       u.innerHTML = (real && s != null ? evb(useMeas ? 'refNight' : 'hat') + ' ' : '') + esc(txt) + (rh ? ' · ' + evb('hatRef') + ' ' + esc(rh) : '');
     }
-    const note = $('hero-' + k + '-val') && $('hero-' + k + '-val').parentElement.querySelector('.ts-valid');
     if (note) {
-      const why = real && !useMeas && real.reference && real.reference.reason ? 'No beat reference on this night (' + real.reference.reason + '). ' : '';
-      note.textContent = why + validationLine(k);
-      note.classList.toggle('ts-unval', !useMeas && !tchChecked(k));
+      /* The pooled record scores the classic triple only, so the forehead's line says that instead of
+         reading as a record that failed to load. */
+      if (DKEYS.indexOf(k) < 0) {
+        note.textContent = real ? 'The pooled beat-reference record scores the H10, Verity and O2Ring only, so no pooled check exists for this corner.' : '';
+        note.classList.toggle('ts-unval', !!real);
+      } else {
+        const why = real && !useMeas && real.reference && real.reference.reason ? 'No beat reference on this night (' + real.reference.reason + '). ' : '';
+        note.textContent = why + validationLine(k);
+        note.classList.toggle('ts-unval', !useMeas && !tchChecked(k));
+      }
     }
-  }
-  /* THE FOURTH HERO (owner, 2026-11-29: the heroes were three-corner only). It reads the FOUR-corner
-     hat's σ̂ for the forehead, which is a different estimator over a narrower overlap than the three heroes
-     beside it, so its unit line says so. A three-corner night and a refused corner read as words, never as
-     a number (§∅). It is not in `DKEYS`, so no three-corner surface starts reading four. */
-  function heroFore(real) {
-    const v = $('hero-forehead-val'),
-      u = $('hero-forehead-unit');
-    if (!v) return;
-    const F = real && real.four;
-    const s = F && F.ok && F.sigma ? F.sigma.forehead : null;
-    if (Number.isFinite(s)) {
-      v.textContent = f2(s);
-      v.style.color = DEV.forehead.col;
-      if (u)
-        u.innerHTML =
-          evb('four') +
-          ' ' +
-          esc('bpm · the four-corner hat’s estimate, over the four-way overlap' + (Number.isFinite(F.seconds) ? ' of ' + F.seconds + ' s' : '') + ' — not the three-corner grid beside it');
-      return;
-    }
-    v.textContent = '—';
-    v.style.color = MUT;
-    if (u)
-      u.textContent = !F
-        ? 'bpm'
-        : F.reason === 'no-muse-file'
-          ? 'absent — no Muse …_RAW.txt on this night, so it is a three-corner night'
-          : 'not solved — ' + String((F.cornerReason && F.cornerReason.forehead) || F.reason || 'no reason given');
   }
   function renderSkip(nt, real) {
-    for (const k of DKEYS) hero(k, null, null);
-    heroFore(null);
+    for (const k of CORNERS) hero(k, null, null);
     renderIndependence(null);
     $('heroNight').textContent = nt.key;
     renderReferenceNote(nt.key);
-    kpi('kOverlap', '—', 'no three-way overlap solved', 'bad');
+    kpi('kOverlap', '—', 'no overlap of three or more corners solved', 'bad');
     kpi('kMethod', 'not solved', real.reason || 'no result', 'bad');
     kpi('kGate', real.failure ? 'Verity: ' + real.failure : '—', real.failure ? 'the Verity gate skipped the night' : '', real.failure ? 'warn' : '');
     gateEvidence(real);
@@ -1082,7 +1101,8 @@
     kpi('kSum', '—', '');
     kpi('kR', '—', '');
     for (const id of CARDS) setEmpty(id, 'This night could not be solved — ' + (real.reason || 'no result'), true);
-    badgeAll();
+    renderFourCorner(null);
+    badgeAll(null);
   }
   /* ── INDEPENDENCE SENSITIVITY — what THIS night can and cannot say about correlated errors ────────
      The owner's question is "how much of the σ decomposition survives correlated-error assumptions".
@@ -1129,6 +1149,17 @@
       host.innerHTML =
         '<b>Independence sensitivity: NOT COMPUTED.</b> The shared statistics kernel (<code>AnalysisStats.tchRhoCrit</code>) did not load, so nothing was examined — this is not a finding about the night. ' +
         evb('rhoCrit');
+      return;
+    }
+    const NMi = cornersOf(real);
+    if (real && NMi.join(',') !== DKEYS.join(',')) {
+      /* ρ_crit is the closed form of the THREE-corner hat (`tchRhoCrit(vHV, vHO, vVO)`), so a night that
+         solved another corner set refuses it by name rather than reading as a night with no variances. */
+      host.textContent =
+        'Independence sensitivity: REFUSED. The collapse-point closed form is defined on the H10 · Verity · O2Ring triple, and this night solved ' +
+        NMi.map((k) => DEVNAME[k]).join(' · ') +
+        '. No value is shown in its place.';
+      host.insertAdjacentHTML('beforeend', ' ' + evb('rhoCrit'));
       return;
     }
     if (!pv || !Number.isFinite(pv.hv) || !Number.isFinite(pv.ho) || !Number.isFinite(pv.vo)) {
@@ -1189,17 +1220,21 @@
     const c = real && real.coverage;
     if (!c) return "each corner's own coverage was not reported";
     const pct = (k) => (c[k] > 0 ? Math.round((100 * real.n) / c[k]) + ' %' : '—');
-    return 'share of each stream: ' + DKEYS.map((k) => DEVNAME[k] + ' ' + pct(k)).join(' · ');
+    return (
+      'share of each stream: ' +
+      cornersOf(real)
+        .map((k) => DEVNAME[k] + ' ' + pct(k))
+        .join(' · ')
+    );
   }
   /* ══ THE FOUR-CORNER PANEL (owner ask #8914) ══════════════════════════════════════════════════
      The section is BUILT HERE rather than in the page shell, because the shell is a build output and
      an author PR carries none (CLAUDE.md §5). It is created once, keyed by id, and refilled on every
      solve — so a second night never stacks a second copy.
 
-     IT ALWAYS RENDERS, and that is deliberate. A panel that simply vanished on a three-corner night
-     would be indistinguishable from a panel that vanished because the forehead corner FAILED, which
-     is the §∅ shape this repo forbids. `no-muse-file` says the night recorded three corners;
-     every other reason says the night recorded four and the hat could not use them. */
+     IT ALWAYS RENDERS, and that is deliberate. A panel that simply vanished would be
+     indistinguishable from a panel that vanished because the solver FAILED, which is the §∅ shape
+     this repo forbids. A refusal prints the solver's own reason. */
   /* ── THE PANEL'S ONE HTML SINK ───────────────────────────────────────────────────────────────
      `verify:xss-sink` reads every new `innerHTML` line, and this panel writes markup on two paths:
      the refusal paragraph and the solved tables. Both go through this one helper, so the gate has a
@@ -1228,34 +1263,40 @@
       host.style.margin = '0 0 var(--sp-3,12px)';
       anchor.insertAdjacentElement('afterend', host);
     }
-    const F = real && real.four;
+    /* THE MATRIX PANEL READS `real.nhat`: the solver's full result over the SAME corners and the SAME
+       seconds as the heroes (owner ruling 2026-11-29 — one hat over every corner the night carried,
+       superseding board #8984 decision 1, which kept a separate three-way headline grid). */
+    const F = real && real.nhat;
+    const FK = F && Array.isArray(F.names) && F.names.length ? F.names : cornersOf(real);
     const nm = (k) => DEV[k].name;
     const cell = (x, d) => (Number.isFinite(x) ? x.toFixed(d == null ? 2 : d) : '—');
-    const H = ['<h3>Four corners — the N-cornered hat ' + evb('four') + '</h3>'];
+    const H = ['<h3>' + FK.length + ' corners — the matrix behind the hat ' + evb('four') + '</h3>'];
     if (!F || !F.ok) {
-      const why = (F && F.reason) || 'the worker sent no four-corner result';
+      const why = (F && F.reason) || (real ? 'the worker sent no matrix for this night' : 'no night solved');
       H.push(
-        why === 'no-muse-file'
-          ? '<p>This night recorded <b>three</b> corners, so the page solved the three-cornered hat above and nothing here is missing. A four-corner night needs the headband’s <code>…_RAW.txt</code> beside the other three streams.</p>'
-          : '<p><b>Four corners were available and the hat refused:</b> <code>' +
-              esc(String(why)) +
-              '</code>.' +
-              (F && Number.isFinite(F.seconds) ? ' Four-way overlap ' + F.seconds + ' s.' : '') +
-              ' ∅ The refusal is the result — no number is drawn from an input this page could not measure.</p>'
+        '<p><b>The solver returned no matrix:</b> <code>' +
+          esc(String(why)) +
+          '</code>.' +
+          (F && Number.isFinite(F.seconds) ? ' Shared overlap ' + F.seconds + ' s.' : '') +
+          ' ∅ The refusal is the result — no number is drawn from an input this page could not measure.</p>'
       );
       setFourHTML(host, H);
       return;
     }
-    /* THE SECONDS ARE NOT THE SECONDS ABOVE, AND THE PAGE SAYS SO (board #8984, decision 1). A fourth
-       corner can only NARROW the shared grid, so this panel keeps its own key set and the headline σ̂
-       keeps the three-way one it has always used. Without this sentence the chest/ankle/finger
-       sub-hat below reads as a contradiction of the hero cards. */
     H.push(
       '<p>Solved on the <b>' +
         F.seconds +
-        ' s</b> all four corners share' +
+        ' s</b> all ' +
+        FK.length +
+        ' corners share' +
         (Number.isFinite(F.spanMin) ? ' (' + F.spanMin + ' min span)' : '') +
-        ', which is a NARROWER grid than the three-corner hat above. So the chest · ankle · finger sub-hat and the hero σ̂ are the same estimator on <b>different seconds</b>, and they are expected to differ. Six pairwise variances over four unknowns, by least squares.</p>'
+        ', the SAME seconds as the hero cards above. ' +
+        (FK.length * (FK.length - 1)) / 2 +
+        ' pairwise variances over ' +
+        FK.length +
+        ' unknowns' +
+        (FK.length > 3 ? ', by least squares.' : ', solved exactly: the classic three-cornered hat.') +
+        '</p>'
     );
     // ── each corner's recovered σ̂, with its own named refusal ────────────────────────────────
     /* THE FOUR CORNERS ARE DRAWN, NOT ONLY TABULATED (owner, 2026-11-29: "Introduce 4th corner ... make
@@ -1265,7 +1306,7 @@
     H.push('<div id="tsFourCharts"></div>');
     H.push('<details class="fn-numbers"><summary>The numbers behind the charts</summary>');
     H.push('<table class="tbl"><thead><tr><th>corner</th><th>σ̂ (bpm)</th><th>σ̂² (bpm²)</th><th>note</th></tr></thead><tbody>');
-    for (const k of FKEYS) {
+    for (const k of FK) {
       const sg = F.sigma ? F.sigma[k] : null,
         vr = F.variance ? F.variance[k] : null,
         rs = F.cornerReason ? F.cornerReason[k] : null;
@@ -1293,11 +1334,11 @@
     // ── the 4×4 pairwise matrix: the hat's own input, nothing derived ─────────────────────────
     H.push('<h4>Pairwise variance of the per-second HR difference ' + evb('fourPair') + '</h4>');
     H.push('<table class="tbl"><thead><tr><th></th>');
-    for (const k of FKEYS) H.push('<th>' + esc(nm(k)) + '</th>');
+    for (const k of FK) H.push('<th>' + esc(nm(k)) + '</th>');
     H.push('</tr></thead><tbody>');
-    for (const a of FKEYS) {
+    for (const a of FK) {
       H.push('<tr><th>' + esc(nm(a)) + '</th>');
-      for (const b of FKEYS) {
+      for (const b of FK) {
         if (a === b) {
           H.push('<td class="mut">σ̂² ' + cell(F.variance ? F.variance[a] : null) + '</td>');
           continue;
@@ -1311,21 +1352,21 @@
       H.push('</tr>');
     }
     H.push('</tbody></table>');
-    // ── the four three-corner sub-hats: the coupling, drawn rather than described ─────────────
-    H.push('<h4>The four three-corner sub-hats ' + evb('fourSub') + '</h4>');
+    // ── the three-corner sub-hats: the coupling, drawn rather than described ─────────────────
+    H.push('<h4>The three-corner sub-hats ' + evb('fourSub') + '</h4>');
     H.push(
-      '<p>Each corner sits in <b>three</b> of the four triples. The hat is linear in the pairwise variances, so one corner’s σ̂ moves when ANOTHER corner’s stream changes (memory <code>tch-corners-are-coupled</code>: σ_H10 moved 0.20 bpm on one night with <code>ecgdex-dsp.js</code> byte-identical). The spread down each column below IS that coupling, on one night.</p>'
+      '<p>With N corners each corner sits in (N−1)(N−2)/2 of the triples. The hat is linear in the pairwise variances, so one corner’s σ̂ moves when ANOTHER corner’s stream changes (memory <code>tch-corners-are-coupled</code>: σ_H10 moved 0.20 bpm on one night with <code>ecgdex-dsp.js</code> byte-identical). The spread down each column below IS that coupling, on one night.</p>'
     );
     const subs = Array.isArray(F.subHats) ? F.subHats : [];
     if (!subs.length) H.push('<p class="mut">The solver returned no sub-hats for this night.</p>');
     else {
       H.push('<table class="tbl"><thead><tr><th>triple</th>');
-      for (const k of FKEYS) H.push('<th>' + esc(nm(k)) + '</th>');
+      for (const k of FK) H.push('<th>' + esc(nm(k)) + '</th>');
       H.push('</tr></thead><tbody>');
       for (const sh of subs) {
         const names = sh && sh.names ? sh.names : [];
         H.push('<tr><td>' + names.map((k) => esc(DEV[k] ? nm(k) : k)).join(' · ') + '</td>');
-        for (const k of FKEYS) {
+        for (const k of FK) {
           const inIt = names.indexOf(k) >= 0;
           const sg = inIt && sh.sigma ? sh.sigma[k] : null;
           H.push('<td>' + (!inIt ? '<span class="mut">·</span>' : sg == null ? '<code>' + esc(String((sh.cornerReason && sh.cornerReason[k]) || 'not solved')) + '</code>' : cell(sg)) + '</td>');
@@ -1338,7 +1379,8 @@
     H.push('</details>');
     const R = F.residual;
     H.push('<h4>Fit residual ' + evb('fourResid') + '</h4>');
-    if (!R || !Number.isFinite(R.rms)) H.push('<p class="mut">∅ No residual — the solve used no over-determined pair set, so the fit was never tested.</p>');
+    if (!R || !Number.isFinite(R.rms) || (FK.length === 3 && !(R.df > 0)))
+      H.push('<p class="mut">∅ No residual — three corners give three equations for three unknowns, so the fit is exact and was never tested. A fourth corner makes it testable.</p>');
     else {
       let worst = null;
       if (R.perPair)
@@ -1357,7 +1399,7 @@
           (R.df === 1 ? '' : 's') +
           ' of freedom' +
           (worst ? ' · the pair that disagrees most is <code>' + esc(worst.k) + '</code> at ' + cell(worst.e) : '') +
-          '. A residual near zero says the six measured variances are CONSISTENT with four independent corner errors. It does not say they ARE independent.</p>'
+          '. A residual near zero says the measured variances are CONSISTENT with independent corner errors. It does not say they ARE independent.</p>'
       );
     }
     /* ══ THE CAVEAT THAT HAS TO BE HERE, NOT IN A FOOTNOTE ══════════════════════════════════════
@@ -1368,11 +1410,11 @@
        Three PPG sites share perfusion and motion error, so the risk GREW with this corner while the
        only tell for it stayed exactly as weak. Saying that here is the honest version of the ask. */
     H.push(
-      '<p class="warn-note">⚠ <b>Four corners do not make the independence assumption safer — they make it harder.</b> Three of these four are optical sites, and optical sites share perfusion and motion error. The standard tell for correlated error is a negative recovered variance, and that tell needs ρ &gt; σ₀<sub>A</sub>/σ₀<sub>B</sub> for the paired corners’ floor σ. It does not depend on the number of corners, so near-equal floors hide a real ρ of 0.3–0.5 at any N: every σ̂ above can come back positive with the assumption broken. The residual tests the FIT, not the independence. Every number in this panel is ' +
+      '<p class="warn-note">⚠ <b>More corners do not make the independence assumption safer — optical corners make it harder.</b> The Verity, O2Ring and Muse are optical sites, and optical sites share perfusion and motion error. The standard tell for correlated error is a negative recovered variance, and that tell needs ρ &gt; σ₀<sub>A</sub>/σ₀<sub>B</sub> for the paired corners’ floor σ. It does not depend on the number of corners, so near-equal floors hide a real ρ of 0.3–0.5 at any N: every σ̂ above can come back positive with the assumption broken. The residual tests the FIT, not the independence. Every number in this panel is ' +
         evb('four') +
         '.</p>'
     );
-    const fs = F.foreheadSource;
+    const fs = real.nhat ? real.nhat.foreheadSource : null;
     /* ── THE FOREHEAD AXIS STATUS, SAID OUT LOUD (row
        2026-11-26-the-forehead-corner-publishes-no-axis-status) ────────────────────────────────────
        The corner's per-second grid rides `relSec`, which takes the host-axis correction, and no
@@ -1433,7 +1475,7 @@
     const fc = $('tsFourCharts');
     if (fc && window.FusedNightUI) {
       const BADGE = { sigma: 'four', pair: 'fourPair', sub: 'fourSub', resid: 'fourResid' };
-      window.FusedNightUI.nCornerPanel(fc, Object.assign({}, F, { names: Array.isArray(F.names) && F.names.length ? F.names : FKEYS }), {
+      window.FusedNightUI.nCornerPanel(fc, Object.assign({}, F, { names: FK }), {
         unit: 'bpm',
         badge: (h, kind) => h.insertAdjacentHTML('beforeend', evb(BADGE[kind]))
       });
@@ -1442,10 +1484,10 @@
   function renderAll(nt, real, derive) {
     $('heroNight').textContent = nt.key;
     renderReferenceNote(nt.key);
-    for (const k of DKEYS) hero(k, real, derive);
+    const NM = cornersOf(real);
+    for (const k of CORNERS) hero(k, real, derive);
     renderIndependence(real);
     renderFourCorner(real);
-    heroFore(real);
     kpi('kOverlap', hmOf(real.n), real.n + ' s on the aligned 1 Hz grid · ' + coverageText(real), 'good');
     /* D7 option A (owner's pick 2026-10-12): the worker's point is the UNWEIGHTED hat (tchSigmas), and so
        is every CI replicate and running prefix (DEEP-AUDIT-VI F16: the CI's estimator follows the point's),
@@ -1454,14 +1496,26 @@
        weighted by DSP confidence × consensus trust, never the published σ. `estimator` is the worker's own
        machine field, read here rather than assumed, so the label cannot outlive a re-point. */
     const fd = real.fusedDiag;
-    const fdTxt = fd ? DKEYS.map((k) => DEV[k].name.split(' ')[0] + ' ' + (fd[k] == null ? 'neg' : f2(fd[k]))).join(' · ') : 'no DSP confidence on this night';
+    const fdTxt = fd ? DKEYS.map((k) => DEV[k].name.split(' ')[0] + ' ' + (fd[k] == null ? 'neg' : f2(fd[k]))).join(' · ') : 'no fused diagnostic — it runs on the H10/Verity/O2Ring triple';
     kpi(
       'kMethod',
-      real.neg ? 'negative variance' : real.estimator === 'classic' ? 'unweighted hat' : String(real.estimator),
-      (real.neg ? 'a corner is null — see the literature note' : 'equal-weight σ̂ over the three corners') + ' · retired fused diagnostic: ' + fdTxt,
+      real.neg ? 'negative variance' : real.estimator === 'classic' ? 'unweighted hat' : real.estimator === 'n-corner' ? NM.length + '-corner hat' : String(real.estimator),
+      (real.neg ? 'a corner is null — see the literature note' : 'equal-weight σ̂ over ' + NM.length + ' corners: ' + NM.map((k) => SHORT[k]).join(' · ')) + ' · retired fused diagnostic: ' + fdTxt,
       real.neg ? 'warn' : 'good'
     );
-    kpi('kGate', real.h10Unreliable ? 'H10 nulled' : 'both gates ok', real.h10Unreliable ? real.h10Fault : 'Verity harmonic gate · H10 lead gate', real.h10Unreliable ? 'bad' : 'good');
+    /* A GATE THAT DID NOT RUN IS NOT A PASS. `gates` says which corner gates ran on this corner set; a
+       dropped corner names the gate that removed it. */
+    const G = real.gates || { verity: true, h10: true };
+    const gTxt = [G.verity ? 'Verity harmonic gate ran' : 'Verity gate not run (no Verity corner)', G.h10 ? 'H10 lead gate ran' : 'H10 lead gate not run (it needs the H10/Verity/O2Ring triple)'].join(
+      ' · '
+    );
+    const dropped = real.dropped && Object.keys(real.dropped).length ? Object.keys(real.dropped) : [];
+    kpi(
+      'kGate',
+      real.h10Unreliable ? 'H10 nulled' : dropped.length ? dropped.map((k) => SHORT[k]).join(', ') + ' dropped' : G.verity && G.h10 ? 'both gates ok' : 'gates partly run',
+      (real.h10Unreliable ? real.h10Fault + ' · ' : '') + (dropped.length ? dropped.map((k) => real.dropped[k]).join(' · ') + ' · ' : '') + gTxt,
+      real.h10Unreliable ? 'bad' : dropped.length || !(G.verity && G.h10) ? 'warn' : 'good'
+    );
     gateEvidence(real);
     // every corner's source, because a σ̂ is only comparable across nights that read the same inputs
     const short = (x) =>
@@ -1472,8 +1526,9 @@
         : '—';
     kpi(
       'kSource',
-      short(real.h10Source) + ' · ' + short(real.source) + ' · ' + short(real.o2Source),
-      'H10 ' + (real.h10Source || '—') + ' · Verity ' + (real.source || '—') + ' · O2Ring ' + (real.o2Source || '—') + ' · ' + polarityText(real.polarity),
+      NM.map((k) => (k === 'h10' ? short(real.h10Source) : k === 'verity' ? short(real.source) : k === 'o2' ? short(real.o2Source) : 'Muse')).join(' · '),
+      NM.map((k) => SHORT[k] + ' ' + ((k === 'h10' ? real.h10Source : k === 'verity' ? real.source : k === 'o2' ? real.o2Source : 'forehead PPG') || '—')).join(' · ') +
+        (NM.indexOf('verity') >= 0 ? ' · ' + polarityText(real.polarity) : ''),
       ''
     );
     const o2k = {
@@ -1484,24 +1539,27 @@
     EV.hrO2 = ['measured', o2k[1]];
     let ss = 0,
       solved = 0;
-    for (const k of DKEYS)
+    for (const k of NM)
       if (real.sigma[k] != null) {
         ss += real.sigma[k] * real.sigma[k];
         solved++;
       }
     kpi('kSum', f2(ss) + ' bpm²', 'Σσ² over ' + solved + ' solved corner' + (solved === 1 ? '' : 's'), '');
-    kpi('kR', PAIRS.map((p) => f2(real['r' + p.key.toUpperCase()])).join(' · '), 'r HV · HO · VO', PAIRS.some((p) => (real['r' + p.key.toUpperCase()] ?? 1) < 0.5) ? 'warn' : '');
+    /* r of EVERY pair the night solved. ∅ a pair with no r reads `—` and does not warn; it is not a 1. */
+    const PR = pairsOf(NM),
+      rOfPair = (p) => (real.pairR && Number.isFinite(real.pairR[p.key]) ? real.pairR[p.key] : null);
+    kpi('kR', PR.map((p) => f2(rOfPair(p))).join(' · '), 'r ' + PR.map((p) => p.label.replace(' − ', '·')).join(' · '), PR.some((p) => rOfPair(p) != null && rOfPair(p) < 0.5) ? 'warn' : '');
     const conf = derive && derive.conf;
     const ce = $('kConf');
-    if (ce) ce.textContent = conf ? DKEYS.map((k) => DEV[k].name.split(' ')[0] + ' ' + f2(conf[k])).join(' · ') : '—';
+    if (ce) ce.textContent = conf ? NM.map((k) => SHORT[k] + ' ' + f2(conf[k])).join(' · ') : '—';
     drawSeries(real, derive);
     drawSigma(real, derive);
     drawDiffs(real, derive);
     drawRunning(real, derive);
-    drawTau(derive);
+    drawTau(derive, real);
     drawTriangle(real);
     for (const id of CARDS) fillCard(id);
-    badgeAll();
+    badgeAll(real);
   }
   // ── the house Chart wrapper (mirrors HRVDex's mkChart; engine = hrvdex-chart.js) ───────────
   const charts = {};
@@ -1526,7 +1584,7 @@
       }
     });
   }
-  // FIGURE 1 — the three corners over the night (per-minute bins from the worker; a bin with no
+  // FIGURE 1 — every solved corner over the night (per-minute bins from the worker; a bin with no
   // overlap is null, which the engine draws as a gap, not a bridge)
   function drawSeries(real, derive) {
     const m = derive && derive.minute;
@@ -1538,30 +1596,33 @@
     mkChart(
       'ch_series',
       labels,
-      DKEYS.map((k) => ({ label: DEV[k].name + ' · ' + DEV[k].kind, data: m[k], borderColor: DEV[k].col, borderWidth: 1.5, pointRadius: 0, fill: false })),
+      cornersOf(real).map((k) => ({ label: DEV[k].name + ' · ' + DEV[k].kind, data: m[k], borderColor: DEV[k].col, borderWidth: 1.5, pointRadius: 0, fill: false })),
       { maxTicks: 9, yAxis: { title: { display: true, text: 'HR (bpm)' } } }
     );
     const sub = $('sSeries');
     if (sub) sub.textContent = utcHM(m.sec[0]) + ' – ' + utcHM(m.sec[m.sec.length - 1]) + ' floating wall-clock · ' + m.sec.length + ' one-minute bins · ' + real.n + ' aligned seconds';
   }
-  // FIGURE 2 — the three pairwise differences the hat decomposes
+  /* FIGURE 2 — every pairwise difference the hat decomposes. A pair line takes the FIRST device's colour
+     and the SECOND device's dash pattern, so each device keeps its one colour on every chart. */
   function drawDiffs(real, derive) {
     const m = derive && derive.minute;
     if (!m || !m.sec || !m.sec.length) {
       setEmpty('cDiff', 'no per-minute series returned by the worker', true);
       return;
     }
+    const PR = pairsOf(cornersOf(real));
     let Y = 0;
-    for (const p of PAIRS) for (const v of m[p.key]) if (v != null && Math.abs(v) > Y) Y = Math.abs(v);
+    for (const p of PR) for (const v of m[p.key] || []) if (v != null && Math.abs(v) > Y) Y = Math.abs(v);
     Y = Math.max(3, Math.ceil(Y * 1.1));
     const sd = derive.pairSd || {};
     mkChart(
       'ch_diff',
       m.sec.map(utcHM),
-      PAIRS.map((p) => ({
+      PR.map((p) => ({
         label: p.label + ' · sd ' + f2(sd[p.key]) + ' bpm',
-        data: m[p.key],
-        borderColor: DEV[p.b].col,
+        data: m[p.key] || [],
+        borderColor: DEV[p.a].col,
+        borderDash: DASH[p.b],
         borderWidth: 1.2,
         pointRadius: 0,
         fill: false
@@ -1579,7 +1640,7 @@
     mkChart(
       'ch_running',
       run.map((r) => Math.round(r.n / 60) + ' min'),
-      DKEYS.map((k) => ({ label: DEV[k].name, data: run.map((r) => (r[k] == null ? null : r[k])), borderColor: DEV[k].col, borderWidth: 1.6, pointRadius: 0, fill: false })),
+      cornersOf(real).map((k) => ({ label: DEV[k].name, data: run.map((r) => (r[k] == null ? null : r[k])), borderColor: DEV[k].col, borderWidth: 1.6, pointRadius: 0, fill: false })),
       { maxTicks: 8, yAxis: { min: 0, title: { display: true, text: 'σ̂ (bpm)' } } }
     );
   }
@@ -1612,14 +1673,15 @@
       R = 22,
       T = 26,
       rowH = 66,
-      H = T + rowH * DKEYS.length + 34;
+      NM = cornersOf(real),
+      H = T + rowH * NM.length + 34;
     /* THE TWO POOLED MARKS COME FROM THE PUBLISHED RECORD, never from a constant in this file: the
        median hat σ̂ over its nights (dashed) and the median σ measured against the firmware-RR
        reference (solid). The distance between them is the hat's own bias on that corner over that
        population. §∅: no record, no marks — the caption says the record did not load. */
     const ref = (k, f) => (TCHMED && TCHMED[k] && Number.isFinite(TCHMED[k][f]) ? TCHMED[k][f] : null);
     let max = 1;
-    for (const k of DKEYS) {
+    for (const k of NM) {
       if (real.sigma[k] != null) max = Math.max(max, real.sigma[k]);
       const ci = derive && derive.ci && derive.ci[k];
       if (ci) max = Math.max(max, ci.hi);
@@ -1636,12 +1698,12 @@
         (bt
           ? 'block ' +
             bt.blockSec +
-            ' s = 2 × the largest τ_int of the three differences (HV ' +
-            tauTxt(bt.tauIntSec.hv) +
-            ' · HO ' +
-            tauTxt(bt.tauIntSec.ho) +
-            ' · VO ' +
-            tauTxt(bt.tauIntSec.vo) +
+            ' s = 2 × the largest τ_int of the ' +
+            pairsOf(NM).length +
+            ' differences (' +
+            pairsOf(NM)
+              .map((p) => p.label + ' ' + tauTxt(bt.tauIntSec ? bt.tauIntSec[p.key] : null))
+              .join(' · ') +
             (bt.capped ? ', one still positive at the 900 s cap — the real memory is longer and the CI is still too narrow' : '') +
             '), floor 30 s, at most n / 20' +
             (Number.isFinite(bt.nEff) ? ' · n_eff ≈ ' + Math.round(bt.nEff) : '')
@@ -1657,7 +1719,7 @@
       s += svgEl('text', { x: x(t), y: H - 12, fill: MUT, 'font-size': 10, 'text-anchor': 'middle', 'font-family': 'ui-monospace,monospace' }, t.toFixed(1));
     }
     s += svgEl('text', { x: x(max), y: H - 12, fill: DIM, 'font-size': 9, 'text-anchor': 'end', 'font-family': 'ui-monospace,monospace', dy: 12 }, 'σ (bpm)');
-    DKEYS.forEach((k, i) => {
+    NM.forEach((k, i) => {
       const cy = T + rowH * i + rowH / 2,
         d = DEV[k];
       s += svgEl('text', { x: 8, y: cy - 4, fill: d.col, 'font-size': 11, 'font-weight': 700, 'font-family': 'inherit' }, d.name);
@@ -1701,7 +1763,8 @@
      corner that stays well above it at τ ≥ 30 s carries slow error (drift, or a smoothing window the
      other two devices do not share), which the single 1 s σ̂ cannot separate from noise. A τ with
      fewer than 30 whole chunks is an absence, never a σ̂ from too few means. */
-  function drawTau(derive) {
+  function drawTau(derive, real) {
+    const NM = cornersOf(real);
     const host = $('tTau');
     if (!host) return;
     const rows = derive && derive.tau;
@@ -1721,13 +1784,13 @@
     const hr = table.appendChild(mk('thead')).appendChild(mk('tr'));
     hr.appendChild(mk('th', 'τ'));
     hr.appendChild(mk('th', 'chunks'));
-    for (const k of DKEYS) hr.appendChild(mk('th', DEVNAME[k])).style.color = DEV[k].col;
+    for (const k of NM) hr.appendChild(mk('th', DEVNAME[k])).style.color = DEV[k].col;
     const tb = table.appendChild(mk('tbody'));
     for (const r of rows) {
       const tr = tb.appendChild(mk('tr'));
       tr.appendChild(mk('td', r.tau + ' s'));
       tr.appendChild(mk('td', String(r.n)));
-      for (const k of DKEYS) {
+      for (const k of NM) {
         if (r[k] == null) {
           tr.appendChild(mk('td', r.n < 30 ? 'n < 30' : 'neg', 'ts-tau-abs'));
           continue;
@@ -1739,19 +1802,26 @@
     }
     host.replaceChildren(table);
   }
-  // CORRELATION TRIANGLE — r on each edge; width follows |r|; a null r is a dashed grey edge
+  /* CORRELATION POLYGON — one vertex per solved corner, r on every edge and diagonal; width follows
+     |r|; a null r is a dashed grey edge. Three corners draw the triangle this figure always was. */
   function drawTriangle(real) {
     const host = $('svg_tri');
     if (!host) return;
+    const NM = cornersOf(real),
+      N = NM.length;
     const W = 460,
-      H = 270,
+      H = 290,
       cx = W / 2,
-      cy = H / 2 + 18,
+      cy = H / 2 + (N === 3 ? 18 : 6),
       Rr = 96;
-    const pos = { h10: [cx, cy - Rr], verity: [cx - Rr * 0.98, cy + Rr * 0.62], o2: [cx + Rr * 0.98, cy + Rr * 0.62] };
+    const pos = {};
+    NM.forEach((k, i) => {
+      const a = -Math.PI / 2 + (2 * Math.PI * i) / N;
+      pos[k] = [cx + Rr * 1.12 * Math.cos(a), cy + Rr * Math.sin(a)];
+    });
     let s = '';
-    for (const p of PAIRS) {
-      const r = real['r' + p.key.toUpperCase()],
+    for (const p of pairsOf(NM)) {
+      const r = real.pairR && Number.isFinite(real.pairR[p.key]) ? real.pairR[p.key] : null,
         a = pos[p.a],
         b = pos[p.b];
       s += svgEl('line', {
@@ -1763,8 +1833,14 @@
         'stroke-width': r == null ? 1 : 1 + 5 * Math.abs(r),
         'stroke-dasharray': r == null ? '5 5' : '0'
       });
-      const mx = (a[0] + b[0]) / 2,
-        my = (a[1] + b[1]) / 2;
+      /* A diagonal crosses the centre where every other diagonal does, so its label sits a third of the
+         way along instead of at the midpoint. */
+      const ia = NM.indexOf(p.a),
+        ib = NM.indexOf(p.b),
+        edge = (ib - ia) % N === 1 || (ia - ib + N) % N === 1,
+        t = edge ? 0.5 : 0.32;
+      const mx = a[0] + (b[0] - a[0]) * t,
+        my = a[1] + (b[1] - a[1]) * t;
       s += svgEl('rect', { x: mx - 30, y: my - 10, width: 60, height: 18, rx: 9, fill: '#0f141b' });
       s += svgEl(
         'text',
@@ -1772,13 +1848,20 @@
         'r ' + f2(r)
       );
     }
-    for (const k of DKEYS) {
-      const p = pos[k];
+    for (const k of NM) {
+      const p = pos[k],
+        dx = p[0] - cx,
+        dy = p[1] - cy,
+        len = Math.hypot(dx, dy) || 1;
       s += svgEl('circle', { cx: p[0], cy: p[1], r: 23, fill: DEV[k].col }); // r ≥ half of "O2Ring" at 10 px mono, so the label stays inside
-      s += svgEl('text', { x: p[0], y: p[1] + 4, fill: '#0b0f14', 'font-size': 10, 'font-weight': 700, 'text-anchor': 'middle', 'font-family': 'ui-monospace,monospace' }, DEV[k].name.split(' ')[0]);
-      s += svgEl('text', { x: p[0], y: p[1] + (k === 'h10' ? -26 : 36), fill: MUT, 'font-size': 10, 'text-anchor': 'middle', 'font-family': 'ui-monospace,monospace' }, 'σ̂ ' + f2(real.sigma[k]));
+      s += svgEl('text', { x: p[0], y: p[1] + 4, fill: '#0b0f14', 'font-size': 10, 'font-weight': 700, 'text-anchor': 'middle', 'font-family': 'ui-monospace,monospace' }, SHORT[k]);
+      s += svgEl(
+        'text',
+        { x: p[0] + (dx / len) * 34, y: p[1] + (dy / len) * 34 + 4, fill: MUT, 'font-size': 10, 'text-anchor': 'middle', 'font-family': 'ui-monospace,monospace' },
+        'σ̂ ' + f2(real.sigma[k])
+      );
     }
-    host.innerHTML = svgEl('svg', { class: 'chart-svg', viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': 'pairwise correlation triangle' }, s);
+    host.innerHTML = svgEl('svg', { class: 'chart-svg', viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': 'pairwise correlation polygon over ' + N + ' corners' }, s);
   }
   // ── exports ────────────────────────────────────────────────────────────────
   function dl(name, blob) {
@@ -1823,6 +1906,12 @@
       rHV: real.rHV == null ? null : real.rHV,
       rHO: real.rHO == null ? null : real.rHO,
       rVO: real.rVO == null ? null : real.rVO,
+      /* the corner set this night solved, what was absent or dropped and why, and r of every pair */
+      corners: cornersOf(real),
+      absent: real.absent || null,
+      dropped: real.dropped || null,
+      estimator: real.estimator || null,
+      pairR: real.pairR || null,
       pairSd: dv ? dv.pairSd : null,
       conf: dv ? dv.conf : null,
       running: dv ? dv.running : null,
@@ -1841,13 +1930,15 @@
     dl(stamp() + '.json', new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' }));
   }
   // ── wiring ─────────────────────────────────────────────────────────────────
-  /* THE THREE HERO CARDS SHARE THE ROW, AND THEIR SENTENCES WRAP. The shared sheet sets `.m-unit` to one
+  /* THE HERO CARDS (one per corner) SHARE THE ROW, AND THEIR SENTENCES WRAP. The shared sheet sets `.m-unit` to one
      line with an ellipsis, which suits a KPI unit. A hero unit is a sentence ("measured on this night
      against the beat reference · the hat said 4.50"), and a `1fr` column cannot shrink below its
      content, so the row grew past the page and pushed the O2Ring card off the right edge (owner
      screenshot, night 2026-11-24). The page's own sheet is a build output, so the rule rides this file. */
   const HERO_CSS =
-    '.ts-heroes{grid-template-columns:repeat(4,minmax(0,1fr))}' +
+    '.ts-heroes{grid-template-columns:repeat(' +
+    CORNERS.length +
+    ',minmax(0,1fr))}' +
     '.ts-heroes .metric-hero{min-width:0}' +
     '.ts-heroes .m-unit{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}' +
     '@media (max-width:1100px){.ts-heroes{grid-template-columns:minmax(0,1fr)}}';

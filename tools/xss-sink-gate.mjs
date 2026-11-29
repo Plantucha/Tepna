@@ -261,9 +261,9 @@ export const ALLOW = [
   },
   {
     file: 'sensor-trio-night.js',
-    match: "u.innerHTML = evb('four') + ' ' + esc(",
+    match: "host.innerHTML = svgEl('svg', { class: 'chart-svg', viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': 'pairwise correlation polygon over ' + N + ' corners' }, s);",
     reason:
-      "the fourth hero's caption (the Muse forehead). evb() returns MetricRegistry.badge() markup for the static EV key 'four'. The caption is a literal plus F.seconds, a number from the four-corner solver, and the whole caption goes through esc(). The other branches of this function write textContent only."
+      'the pairwise correlation polygon, one vertex per solved corner (owner ruling 2026-11-29). svgEl() escapes every attribute value through esc(). W, H and N are numbers. The inner markup `s` is built only by svgEl() calls in this function: its text nodes are SHORT[k] and DEV[k].col, which are constants in this file, and numbers through f2(). No file name and no worker string reaches the markup.'
   },
   {
     file: 'pat-feasibility.js',

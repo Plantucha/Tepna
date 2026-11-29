@@ -27,7 +27,7 @@
   .ts-drop { border: 1px dashed rgba(255,255,255,.12); border-radius: var(--r-sm); padding: var(--sp-4); color: var(--text3); font-size: var(--fs-help); line-height: 1.55; transition: border-color .15s; }
   .ts-drop.ts-over { border-color: var(--blue); }
   .ts-drop label { color: var(--blue); cursor: pointer; text-decoration: underline; }
-  .ts-heroes { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-4); margin: var(--sp-4) 0; }
+  .ts-heroes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-4); margin: var(--sp-4) 0; }
   .metric-hero .m-val { font-family: 'IBM Plex Mono', ui-monospace, monospace; }
   .ts-charts { display: grid; grid-template-columns: 3fr 2fr; gap: var(--sp-4); align-items: start; }
   .ts-charts .chart-card { margin-bottom: 0; }
@@ -85,7 +85,7 @@
       <div class="sb-item ts-dev"><span class="ts-dot" style="background:#3DE0D0"></span>Polar H10 <span class="ts-nres">chest ECG</span></div>
       <div class="sb-item ts-dev"><span class="ts-dot" style="background:#B98AFF"></span>Verity Sense <span class="ts-nres">ankle PPG</span></div>
       <div class="sb-item ts-dev"><span class="ts-dot" style="background:#FFB84D"></span>O2Ring <span class="ts-nres">finger pulse</span></div>
-      <div class="sb-item ts-dev"><span class="ts-dot" style="background:#7FD8FF"></span>Muse S <span class="ts-nres">forehead optics · 4th corner, when recorded</span></div>
+      <div class="sb-item ts-dev"><span class="ts-dot" style="background:#7FD8FF"></span>Muse S <span class="ts-nres">forehead optics</span></div>
     </div>
     </div>
     <div class="fn-sb-group">
@@ -121,7 +121,7 @@
         Drop a capture folder here, or <label>choose a folder<input id="folderInput" type="file" webkitdirectory directory multiple style="display:none"></label>
         · <label>or files<input id="fileInput" type="file" multiple style="display:none"></label>.
         The monitor's <b>3 corner hat</b> click lands here with one night already loaded and solves it without a click.
-        A night needs the H10 <code>_ECG.txt</code> (or its <code>_HR.txt</code>), a Verity <code>_PPG.txt</code> (or <code>_PPI.txt</code> / <code>_HR.txt</code>), and the ring's <code>_PPG.txt</code> (or its <code>_SPO2.csv</code>). The raw waveforms are preferred: the H10's device HR is smoothed and the Verity's PPI is stamped in receive batches.
+        A night needs any three of: the H10 <code>_ECG.txt</code> (or its <code>_HR.txt</code>), a Verity <code>_PPG.txt</code> (or <code>_PPI.txt</code> / <code>_HR.txt</code>), the ring's <code>_PPG.txt</code> (or its <code>_SPO2.csv</code>), and the Muse headband's <code>_RAW.txt</code>. With N corners the page solves one N-cornered hat, and every chart draws every corner. The raw waveforms are preferred: the H10's device HR is smoothed and the Verity's PPI is stamped in receive batches.
         <div id="ingestNote" style="margin-top:8px">no files yet</div>
       </div>
     </div>
@@ -146,9 +146,10 @@
         <div class="ts-valid"></div>
       </div>
       <div class="metric-hero">
-        <div class="m-label">σ̂ · Muse S · forehead · 4-corner hat</div>
+        <div class="m-label"><span id="hero-forehead-kind">σ̂</span> · Muse S</div>
         <div class="m-val" id="hero-forehead-val" style="color:#7FD8FF">—</div>
         <div class="m-unit" id="hero-forehead-unit">bpm</div>
+        <div class="ts-valid"></div>
       </div>
     </div>
 
