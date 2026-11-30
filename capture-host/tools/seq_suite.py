@@ -196,6 +196,13 @@ def sample() -> dict:
 
 def run_once(*, python: str, cwd: str, timeout: int, junit: str, lock: str | None, run=_run) -> dict:
     """One ordered pass: take the lock, enumerate, run, split, answer in the fixed shape."""
+    # RESOLVE THE REPORT PATH ONCE, HERE. The pytest child runs in `cwd`, and this process reads the
+    # report from ITS OWN cwd, so a RELATIVE `--junit` names two different files. The service passes
+    # `--cwd capture-host --junit capture-host/.seq-suite-junit.xml`, so the child wrote
+    # `capture-host/capture-host/.seq-suite-junit.xml` and the read below looked one directory above it.
+    # The first ordered run on the rig then answered UNKNOWN with 0 checked over a suite that had run
+    # for 497 s: a population of nothing, reported about a run that examined everything.
+    junit = os.path.abspath(junit)
     held = None
     if lock is not None:
         held = _lock(lock)

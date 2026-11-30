@@ -181,15 +181,32 @@ def test_the_plausible_rssi_window_is_closed_at_both_ends():
 
 
 def test_read_rssi_refuses_without_a_device_or_without_the_helper(monkeypatch, tmp_path):
-    """`not dev_mac OR not exists(_HELPER)` — either alone is disqualifying. As `and`, a missing MAC
+    """`not dev_mac OR not exists(_HELPER)` — either alone is disqualifying. As `and`, an absent MAC
     with the helper present would proceed and query the wrong thing; the guard exists because vigil
     runs without hcitool at all (Pi 5), which is what the nmcli-only first cut discovered the hard way.
-    """
+
+    THE SIGNATURE IS (adapter_mac, dev_mac), AND THE EMPTY STRING USED TO SIT IN THE FIRST SLOT. The
+    device MAC was then the truthy "AA:BB", so the guard let the call through, `resolve_hci` answered
+    from the rig's real radio, and the body ran the INSTALLED helper twice: direct, then under
+    `sudo -n`. The assertion still read None, because the helper prints nothing for a MAC that short,
+    so a real privileged call hid behind a green test. A parallel run never reached it, because
+    another worker had already cached a refusal; the first ordered run on the rig put both commands in
+    the journal on 2026-11-29. `_run` is stubbed below as well, so the radio stays out of reach even
+    if the guard regresses, and the empty `tried` list is what proves the refusal came first."""
+    tried = []
+
+    async def no_radio(cmd, timeout=4.0):
+        tried.append(list(cmd))
+        return ""
+
+    monkeypatch.setattr(link_rssi, "_run", no_radio)
     monkeypatch.setattr(link_rssi.os.path, "exists", lambda p: True)
-    assert _run(link_rssi.read_rssi("", "AA:BB")) is None, "no device MAC -> refuse, even with a helper"
+    assert _run(link_rssi.read_rssi("AA:BB:CC:DD:EE:FF", "")) is None, "no device MAC -> refuse, even with a helper"
+    assert tried == [], "a refusal runs NO subprocess, so neither privilege path is reached"
 
     monkeypatch.setattr(link_rssi.os.path, "exists", lambda p: False)
     assert _run(link_rssi.read_rssi("AA:BB:CC:DD:EE:FF", "AA:BB")) is None, "no helper -> refuse"
+    assert tried == [], "an absent helper is refused before a command is built, privileged or not"
 
 
 # ── THE DEPENDENCY-FREE LAYER IS GONE, SO THE OVERLAY MUST BE REACHABLE ────────────────────────────

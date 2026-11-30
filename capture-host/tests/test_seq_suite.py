@@ -200,6 +200,52 @@ def test_A_GREEN_ORDERED_RUN_IS_PASS_with_the_collection_as_its_denominator(tmp_
     assert v["result"]["orderDependent"] == [] and v["result"]["failsAlone"] == []
 
 
+class CwdFake(Fake):
+    """`Fake` writes its report to an ABSOLUTE key and never reads `cwd`, so it cannot see a path that
+    two processes resolve differently. This one writes where a real pytest child writes: `--junitxml=`
+    joined to the `cwd` it was handed. Everything else is `Fake`."""
+
+    def __init__(self, *replies, junit_text=""):
+        super().__init__(*replies)
+        self.junit_text = junit_text
+
+    def __call__(self, cmd, cwd):
+        for arg in cmd:
+            if arg.startswith("--junitxml=") and self.junit_text:
+                target = os.path.join(cwd, arg.split("=", 1)[1])
+                os.makedirs(os.path.dirname(target) or ".", exist_ok=True)
+                with open(target, "w", encoding="utf-8") as fh:
+                    fh.write(self.junit_text)
+        return super().__call__(cmd, cwd)
+
+
+def test_a_RELATIVE_JUNIT_PATH_RESOLVES_ONCE_so_the_child_and_the_reader_name_ONE_file(tmp_path, monkeypatch):
+    """MEASURED on the rig, 2026-11-29: the first ordered run answered UNKNOWN with 0 checked after
+    497 s of real testing. `tools/systemd/tepna-seq-suite.service` passes `--cwd capture-host` and
+    `--junit capture-host/.seq-suite-junit.xml`, and both are relative. The child wrote
+    `capture-host/capture-host/.seq-suite-junit.xml`, and the parent read one directory above it and
+    found nothing. Every test above drives the tool from the parent's own directory, so none of them
+    can see this: the fake has to resolve the report path against the `cwd` it is handed."""
+    (tmp_path / "capture-host").mkdir()
+    monkeypatch.chdir(tmp_path)
+    fake = CwdFake((0, "tests/a.py::test_x\ntests/b.py::test_y\n"), (0, ""), junit_text=_junit(2))
+
+    v = S.run_once(
+        python="py",
+        cwd="capture-host",
+        timeout=180,
+        junit="capture-host/.seq-suite-junit.xml",
+        lock=None,
+        run=fake,
+    )
+
+    assert v["status"] == "PASS", v["reason"]
+    assert v["population"] == {"checked": 2, "eligible": 2, "excluded": 0}
+    xml = [q for q in v["evidence"] if q.endswith(".xml")]
+    assert xml and all(os.path.isabs(q) for q in xml), "evidence names a file a reader can open from anywhere"
+    assert not (tmp_path / "capture-host" / "capture-host").exists(), "no second report one directory down"
+
+
 def test_A_FAILURE_IS_FAIL_AND_CARRIES_THE_SPLIT_AND_THE_POSITION(tmp_path):
     """The criterion is the ordered run, so any failure is a FAIL. The split and the position are what
     make the object actionable: one of these tests passes alone, the other does not."""
