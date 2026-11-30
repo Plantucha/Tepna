@@ -21,7 +21,9 @@
  * four design kinds shaped around 35 EEG inputs. The ECG model uses none of
  * them. It needs the block-driven `prepare` that Kestrel ruled on (board
  * #10180 item 2), one new design kind (`inputs`), and two parts of the EEG
- * file unchanged (`pfeat55`, `softmax`).
+ * file unchanged (`pfeat55`, `softmax`). It later added a second PASS kind,
+ * `lowrank-softmax`, which the ECG line's adopted file asks of its first pass
+ * and no EEG file asks of any pass.
  *
  * So the generic parts live here, under a name that no node owns. The EEG
  * evaluator held its own copies of all three until 2026-11-30, when the
@@ -42,7 +44,9 @@
  * product with the coefficients and the softmax run in 64-BIT. A port that
  * stays in 64-bit throughout disagrees with the fit's own results, so the
  * `Float32Array` of each block is load-bearing and never an optimisation. The
- * first-pass posterior rounds to 32-bit before `pfeat55` reads it.
+ * first-pass posterior rounds to 32-bit before `pfeat55` reads it. The
+ * standardised `z` of a `lowrank-softmax` pass is NOT a design column: it is
+ * derived inside the pass and stays 64-bit, as the reference does.
  *
  * THE FIT IS NOT IN THIS REPOSITORY, so this file carries no `@port-from`
  * declaration and `tools/port-parity.mjs` reads nothing about it. The pin is
@@ -284,6 +288,63 @@
     return O;
   }
 
+  /* THE SECOND PASS KIND: `lowrank-softmax`, the logit of the `softmax` kind plus a rank-R
+     quadratic term, over columns the pass standardises itself.
+
+       z[j]     = (columns[j] - mean[j]) / spread[j]
+       logit[k] = z . W[:, k] + b[k] + sum over r of signs[r] * (z . V[k][r])^2
+
+     `mean` and `spread` hold one value per design column, `V` is classes x rank x columns and
+     `signs` holds one +1 or -1 per rank. THE `softmax` KIND HAS NEITHER STEP, so a file of that
+     kind carries none of these five fields and this function never runs over it.
+
+     ⚠ `z` IS 64-BIT AND STAYS 64-BIT. The design columns round to 32-bit before they arrive, as
+     the number-type contract above says, and the standardising, the inner products and the
+     squares all run in 64-bit from there — the reference does the same, and a 32-bit `z` moves
+     the posterior far past the hand-off's 1e-6.
+
+     EVERY SHAPE IS CHECKED AGAINST THE DESIGN AND AGAINST THE CLASSES, because a V block one
+     class short or one column short still answers four numbers for every epoch and still stages
+     a night. `rank` is the file's own statement of R, so it must agree with `signs`. */
+  function _lowrankLogit(cols, ps) {
+    const n = cols.n;
+    const m = cols.m;
+    const K = ps.b.length;
+    const mean = ps.mean;
+    const spread = ps.spread;
+    const signs = ps.signs;
+    const V = ps.V;
+    if (!mean || mean.length !== m) throw new Error('the pass holds ' + (mean ? mean.length : 0) + ' column means, not ' + m);
+    if (!spread || spread.length !== m) throw new Error('the pass holds ' + (spread ? spread.length : 0) + ' column spreads, not ' + m);
+    if (!signs || !signs.length) throw new Error('the low-rank pass names no signs, so it states no rank');
+    const R = signs.length;
+    if (ps.rank != null && ps.rank !== R) throw new Error('the pass names rank ' + ps.rank + ' and holds ' + R + ' signs');
+    if (!V || V.length !== K) throw new Error('the low-rank block holds ' + (V ? V.length : 0) + ' classes, not ' + K);
+
+    const Z = mat(n, m, false);
+    for (let i = 0; i < n; i++) {
+      const o = i * m;
+      for (let j = 0; j < m; j++) Z.d[o + j] = (cols.d[o + j] - mean[j]) / spread[j];
+    }
+    const O = _affine(Z, ps.W, ps.b);
+    for (let k = 0; k < K; k++) {
+      const Vk = V[k];
+      if (!Vk || Vk.length !== R) throw new Error('the low-rank block of a class holds ' + (Vk ? Vk.length : 0) + ' rows, not the rank ' + R);
+      for (let r = 0; r < R; r++) {
+        const v = Vk[r];
+        if (!v || v.length !== m) throw new Error('a low-rank row holds ' + (v ? v.length : 0) + ' values, not ' + m);
+        const s = signs[r];
+        for (let i = 0; i < n; i++) {
+          const o = i * m;
+          let q = 0;
+          for (let j = 0; j < m; j++) q += Z.d[o + j] * v[j];
+          O.d[i * K + k] += s * q * q;
+        }
+      }
+    }
+    return O;
+  }
+
   function softmax(Z) {
     const n = Z.n;
     const k = Z.m;
@@ -324,8 +385,9 @@
       if (cols.m !== ps.columns.length) {
         throw new Error('a pass names ' + ps.columns.length + ' columns and the design gives ' + cols.m);
       }
-      if (ps.kind !== 'softmax') throw new Error('unknown pass kind ' + ps.kind);
-      p = softmax(_affine(cols, ps.W, ps.b));
+      if (ps.kind === 'lowrank-softmax') p = softmax(_lowrankLogit(cols, ps));
+      else if (ps.kind === 'softmax') p = softmax(_affine(cols, ps.W, ps.b));
+      else throw new Error('unknown pass kind ' + ps.kind);
     }
     if (!p) throw new Error('the model file holds no pass');
     const out = [];

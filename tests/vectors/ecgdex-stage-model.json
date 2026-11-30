@@ -1,5 +1,5 @@
 {
- "what": "Four pins for the ECG line's stage-formula evaluator. `model` pins the shipped model file by its digest and id, so a re-fit cannot slip in under the same name. `shape` pins what the file asks the engine to hold, so a kind the code lost reds here and not in a posterior. `parity` names the night and the tolerance; the posteriors themselves live beside the features, in the file `parity.features_from` names, because the fit stored the two together. `refusal` holds the node policy Kestrel ruled, so the node's own values are pinned and not retyped.",
+ "what": "Five pins for the ECG line’s stage-formula evaluator. `model` pins the shipped model file by its digest and id, so a re-fit cannot slip in under the same name. `shape` pins what the file asks the engine to hold, so a kind the code lost reds here and not in a posterior. `lowrank` pins the SECOND committed file, the one the heart line adopted on 2026-11-29, whose first pass asks for the pass kind the shipped file does not. `parity` names the night and the tolerance; the posteriors themselves live beside the features, in the file `parity.features_from` names, because the fit stored each model’s with it. `refusal` holds the node policy Kestrel ruled, so the node’s own values are pinned and not retyped.",
  "model": {
   "file": "ecg-two-pass-f4-lab-2026-11-24.json",
   "sha256_16": "aea16fa1d3ebb317",
@@ -56,9 +56,89 @@
   "coefficients": 3116,
   "prepared_columns": 361
  },
+ "lowrank": {
+  "why": "NOT the shipped file. The heart line adopted this fit on 2026-11-29 and its first pass reads the kind `lowrank-softmax`, which no shipped file asks of the engine yet. It is pinned and scored here so the kind is exercised by a file the fit itself wrote, and so an engine that loses the kind, or holds it wrongly, reds against stored posteriors rather than against nothing. Its three cases are stored under its own id beside the features.",
+  "model": {
+   "file": "ecg-two-pass-f8o8-lab-2026-11-29.json",
+   "sha256_16": "83ab69edfc427743",
+   "id": "ecg-two-pass-f8o8-lab-2026-11-29"
+  },
+  "shape": {
+   "schema": "tepna.stage-formula/1",
+   "classes": [
+    "wake",
+    "light",
+    "deep",
+    "REM"
+   ],
+   "inputs": 357,
+   "blocks": [
+    {
+     "prefix": "ecg.",
+     "first": 0,
+     "count": 155
+    },
+    {
+     "prefix": "ecgd.",
+     "first": 155,
+     "count": 105
+    },
+    {
+     "prefix": "resp.",
+     "first": 261,
+     "count": 95
+    }
+   ],
+   "design": [
+    "inputs"
+   ],
+   "passes": [
+    {
+     "kind": "lowrank-softmax",
+     "columns": 361,
+     "posterior_columns": null
+    },
+    {
+     "kind": "softmax",
+     "columns": 416,
+     "posterior_columns": "pfeat55"
+    }
+   ],
+   "coefficients": 14668,
+   "prepared_columns": 361,
+   "scaling_constants": 722
+  },
+  "first_pass": {
+   "kind": "lowrank-softmax",
+   "rank": 8,
+   "signs": [
+    1,
+    -1,
+    1,
+    -1,
+    1,
+    -1,
+    1,
+    -1
+   ],
+   "mean": 361,
+   "spread": 361,
+   "W": [
+    361,
+    4
+   ],
+   "b": 4,
+   "V": [
+    4,
+    8,
+    361
+   ],
+   "V_note": "classes x rank x columns"
+  }
+ },
  "parity": {
   "features_from": "tests/vectors/ecgdex-stage-features.json",
-  "posterior_at": "expected/<model id>/<case>/posterior, and the stage string beside it",
+  "posterior_at": "expected/<model id>/<case>/posterior, and the stage string beside it; one block per pinned model file",
   "cases": {
    "full": null,
    "no_effort_series": [
@@ -72,7 +152,7 @@
   },
   "cases_note": "each case blanks the half-open column span of the night and leaves every other cell alone; `full` blanks nothing",
   "tolerance": 0.0001,
-  "stored_rounding": 1e-07,
+  "stored_rounding": 1e-7,
   "stored_rounding_note": "the stored posteriors are rounded to seven decimals, so a difference near 5e-8 is that rounding and not a port error"
  },
  "refusal": {

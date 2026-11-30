@@ -582,6 +582,24 @@ async function main(){
       return null;
     }
   })();
+  /* THE SECOND ECG FILE — the fit the heart line adopted on 2026-11-29, whose first pass asks the
+     engine for the kind `lowrank-softmax`. No bundle inlines it; this lane reads it so the kind is
+     scored against the posteriors the fit itself stored, and not against nothing. */
+  const ecgLowrankStageModel = await fetchJSON('ecg-two-pass-f8o8-lab-2026-11-29.json');
+  const ecgLowrankStageModelDigest = await (async () => {
+    try {
+      const r = await fetch('ecg-two-pass-f8o8-lab-2026-11-29.json');
+      const b = await r.arrayBuffer();
+      const d = await crypto.subtle.digest('SHA-256', b);
+      return Array.from(new Uint8Array(d))
+        .map(x => x.toString(16).padStart(2, '0'))
+        .join('')
+        .slice(0, 16);
+    } catch (e) {
+      console.warn('ECG low-rank stage model digest unavailable: ' + (e && e.message));
+      return null;
+    }
+  })();
   /* THE OXIMETRY LINE'S MODEL FILE, read by this lane through the same two steps. It is the second
      file of this schema that names `inputs.blocks`, and the group runs the engine on main over its
      coefficients — the hand-off's claim that it needs no engine code is what that group measures. */
@@ -1200,6 +1218,7 @@ async function main(){
     realmGlobal: window,
     fixtures, sources, equiv, odiPilot, stageVectors, stageModel, stageModelDigest, stageModel2, stageModel2Digest, stageNet, stageNetDigest,
     ecgStageModel, ecgStageModelDigest,
+    ecgLowrankStageModel, ecgLowrankStageModelDigest,
     oxyStageModel, oxyStageModelDigest,
     // published so `adapter sources reach BOTH lanes` can tell an EMPTY adapter manifest from a
     // lane that simply has no adapters — a silent `[]` there is the blindness that group closes.

@@ -365,6 +365,14 @@ of the table below, then maps each name to the corpus cell of its own row — be
 sit in the EEG section's rows and the last row below points at them. So a renamed row reds the gate
 instead of drifting away from the page.
 
+A SECOND file of this line is in the repository since 2026-11-30:
+`ecg-two-pass-f8o8-lab-2026-11-29.json`, the fit the heart line adopted on 2026-11-29. It holds
+fitted numbers and no recording either, and **no bundle inlines it**, so it adds no attribution duty
+to any page. The tables below need no row for it: its `fit.names` is the same 13 names, byte for
+byte, as the file above, so the 12 corpora and the 4 licences are the same 12 and the same 4. A
+future pull request that inlines it into a bundle owes the notice on that page, by the rule of the
+paragraph above and not by a new one.
+
 The fit names 13 cohorts, and they reach 12 corpora: two of the names are two cohorts of one record.
 Seven of the names also fed the EEG models, so the section above already carries their rows; the
 table below gives the five records that are new to this file, and names the seven.
