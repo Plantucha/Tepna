@@ -18262,6 +18262,12 @@
         'exit 1 sends the operator to look at a night when the cause is a deploy, and exit 0 hides it entirely'
       );
 
+      T.ok(
+        'the ledger names a night the run never reached, instead of borrowing a defect',
+        /notAttempted: codeStop \? notReached : \[\]/.test(tb) && /if \(attempted === false\) return 'not-attempted';/.test(tb),
+        'an unreached night reads as exports-missing, under a tally line claiming re-folding cannot cure it — and re-folding is exactly what the resume does'
+      );
+
       /* ── 5 · the vocabulary is closed, and every reason the parent prints is in it ─────────── */
       T.ok(
         'the reasons are a declared list',

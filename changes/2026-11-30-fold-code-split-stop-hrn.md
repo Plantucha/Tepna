@@ -21,18 +21,23 @@ under a code version the parent never saw. Each child now prints the version it
 ran before it does any work, the parent holds it against its own, and the first
 mismatch stops the run: the children already running finish and report, no new
 night starts, the heap retries do not launch, and the nights nobody looked at are
-named. A split night is refused a stamp, which is also what makes the stop
+named. The parent refuses a split night its stamp, which is also what makes the stop
 resumable — the same command re-plans exactly those nights and keeps every night
-this run did stamp. Exit 3 is the stop, apart from exit 1 for a child failure.
+this run did stamp. Exit 3 is the stop, apart from exit 1 for a child failure. A
+child that ran nothing and said nothing stays one failed night, as it already
+was: it folded nothing, so there is no provenance to stop for.
 
 A version is two facts, because two different things break. `codeDigest` is the
 fold's compute closure and moves the numbers a night gets. `selfDigest` is the
 orchestrator's own bytes, deliberately outside that closure, and moves no number
-— but it rules the planning and the stamp. Each is reported on its own, so the
+— but it rules the planning and the stamp. The stop reports each on its own, so the
 operator learns which one moved: `code-split`, `orchestrator-split`, or
 `code-version-unknown` when either side states no readable digest. A null digest
 never reads as agreement.
 
 The fold verdict now EXCLUDES the nights a stopped run never examined, instead of
 counting their zero exports on disk as nights that failed, and goes UNDERPOWERED
-rather than PASS over a population it cannot speak for.
+rather than PASS over a population it cannot speak for. The fold ledger names
+such a night `not-attempted` rather than `exports-missing`, which rides a tally
+line telling the operator that no re-fold cures an `input-absent` night — the
+opposite of true for a night nobody folded.

@@ -217,7 +217,7 @@ const TRIO_NODES = ['ECGDex', 'PpgDex', 'OxyDex'];
    stamp. Declared HERE rather than beside `unstampedReason` because `--selftest` runs before anything
    below it initializes, so a const declared later is dead to it (see the note at --selftest). */
 const NODE_INPUT_KEY = { ECGDex: 'ecg', PpgDex: 'ppg', OxyDex: 'oxy' };
-const UNSTAMPED_REASONS = ['unmeasured', 'stamp-unreadable', 'input-absent', 'exports-missing', 'stamp-absent'];
+const UNSTAMPED_REASONS = ['unmeasured', 'stamp-unreadable', 'not-attempted', 'input-absent', 'exports-missing', 'stamp-absent'];
 /* THE MARKER KEYING FIELDS and their labels, in the order a report names them — declared up here for
    the same reason as the two above: `--selftest` runs during module evaluation and a const declared
    further down is in its temporal dead zone (measured: a ReferenceError at the first marker leg). */
@@ -1816,6 +1816,15 @@ if (flag('--selftest')) {
   eq('a null plan is UNMEASURED, never a classification', UR(null, 3, 'ok'), 'unmeasured');
   eq('an unmeasured export count is UNMEASURED too', UR(THREE, null, 'ok'), 'unmeasured');
   eq('every reason it can return is in the printed vocabulary', UNSTAMPED_REASONS.includes(UR(['OxyDex'], 1, 'absent')), true);
+  /* The night a stopped run never reached. Without its own reason it reads as `exports-missing`,
+     under a tally line claiming re-folding cannot cure it — and re-folding is the whole resume. */
+  eq('a night the run never reached is NOT-ATTEMPTED, not a half-written one', unstampedReason(THREE, 0, 'absent', false), 'not-attempted');
+  eq('…and it outranks the input-absent shape it would otherwise borrow', unstampedReason(['OxyDex'], 0, 'absent', false), 'not-attempted');
+  eq('…but an unreadable stamp on disk still outranks it', unstampedReason(THREE, 0, 'bad', false), 'stamp-unreadable');
+  eq('an attempted night is classified exactly as before', unstampedReason(THREE, 2, 'absent', true), 'exports-missing');
+  eq('∅ a caller that cannot know passes undefined, and undefined is not false', unstampedReason(THREE, 2, 'absent', undefined), 'exports-missing');
+  eq('…nor is any other falsy value a measurement of "no"', unstampedReason(THREE, 2, 'absent', 0), 'exports-missing');
+  eq('the new reason is in the printed vocabulary too', UNSTAMPED_REASONS.includes(unstampedReason(THREE, 0, 'absent', false)), true);
   /* The tally. An absent line is the claim that every planned night stamped, so a run with no
      unstamped night must print NOTHING rather than a zero. */
   eq('no unstamped night prints no tally', foldReasonTally([{ key: 'a', notOkReason: null }]), '');
@@ -1824,6 +1833,16 @@ if (flag('--selftest')) {
     'the tally counts per reason in the vocabulary order',
     foldReasonTally([{ notOkReason: 'exports-missing' }, { notOkReason: 'input-absent' }, { notOkReason: 'input-absent' }]).split(': ')[1],
     '2 input-absent · 1 exports-missing  (input-absent cannot be cured by re-folding)'
+  );
+  eq(
+    'the tally order follows the precedence cascade: not-attempted ahead of what it outranks',
+    foldReasonTally([{ notOkReason: 'exports-missing' }, { notOkReason: 'not-attempted' }, { notOkReason: 'input-absent' }]).split(': ')[1],
+    '1 not-attempted · 1 input-absent · 1 exports-missing  (input-absent cannot be cured by re-folding)'
+  );
+  eq(
+    'a tally of nothing but unreached nights drops the gloss, which is about input-absent',
+    foldReasonTally([{ notOkReason: 'not-attempted' }, { notOkReason: 'not-attempted' }]).split(': ')[1],
+    '2 not-attempted'
   );
 
   /* ── THE FILENAME STAMP OWNER — `parse14` / `parse8_6` delegate to `DexClock.fileStamp` ────────
@@ -3427,9 +3446,19 @@ function plannedNodes(plan) {
    from a closed vocabulary. A corrupt claim outranks everything, then the structural case, because a
    night missing an input is missing its exports BECAUSE of that and the deeper reason is the one
    worth recording. */
-function unstampedReason(planned, exports, stampState) {
+/* `attempted` is the one fact only the DISPATCH knows, so it arrives last and optional: every
+   existing caller passes nothing, and `undefined` is NOT `false` (§∅ — a caller that cannot know
+   must not be read as having measured "no"). Only an explicit `false` classifies.
+
+   It outranks both shapes below it because both would describe the night as defective. A night the
+   run stopped before reaching has 0 exports and no stamp, and `exports-missing` rides a tally line
+   reading "input-absent cannot be cured by re-folding" — the opposite of true here, where re-folding
+   is EXACTLY the cure. An unreadable stamp from an earlier run still outranks it: that is a fact
+   about a file on disk, and it is the more actionable one. */
+function unstampedReason(planned, exports, stampState, attempted) {
   if (!Array.isArray(planned) || !Number.isFinite(exports)) return 'unmeasured';
   if (stampState === 'bad') return 'stamp-unreadable';
+  if (attempted === false) return 'not-attempted';
   if (planned.length < TRIO_NODES.length) return 'input-absent';
   if (exports < TRIO_NODES.length) return 'exports-missing';
   if (stampState !== 'ok') return 'stamp-absent';
@@ -3468,7 +3497,10 @@ function planFiles(plans) {
   return out;
 }
 
-function writeFoldLedger(plans, { dry }) {
+function writeFoldLedger(plans, { dry, notAttempted }) {
+  /* A Set, not a list scan per night: the caller holds night KEYS and this runs once per planned
+     night. An absent set means the run reached every night it planned, which is the ordinary case. */
+  const unreached = new Set(Array.isArray(notAttempted) ? notAttempted : []);
   const nights = plans.map((p) => {
     const dir = join(OUT, p.key);
     let st = null;
@@ -3491,7 +3523,7 @@ function writeFoldLedger(plans, { dry }) {
       ok: !!st && exports === TRIO_NODES.length,
       plannedNodes: planned,
       exports,
-      notOkReason: unstampedReason(planned, exports, stampState)
+      notOkReason: unstampedReason(planned, exports, stampState, !unreached.has(p.key))
     };
   });
   const record = buildRecord({ at: new Date().toISOString(), codeDigest: CODE_DIGEST, srcRoots: [SRC], nights, files: planFiles(plans) });
@@ -3520,7 +3552,11 @@ function foldReasonTally(nights) {
   for (const n of nights || []) if (n && n.notOkReason) seen.set(n.notOkReason, (seen.get(n.notOkReason) || 0) + 1);
   if (!seen.size) return '';
   const parts = UNSTAMPED_REASONS.filter((k) => seen.has(k)).map((k) => `${seen.get(k)} ${k}`);
-  return `\nunstamped     : ${parts.join(' · ')}  (input-absent cannot be cured by re-folding)`;
+  /* The gloss is ABOUT `input-absent`, so it is printed only when that reason is in the tally. A
+     tally of nothing but `not-attempted` carried it until now, and it says the opposite of the truth
+     there: a night the run never reached is cured by re-folding, which is what the resume does. */
+  const gloss = seen.has('input-absent') ? '  (input-absent cannot be cured by re-folding)' : '';
+  return `\nunstamped     : ${parts.join(' · ')}${gloss}`;
 }
 const foldLedgerLine = (r) =>
   `fold ledger   : ${r.record.nightCount} night(s) · ${r.record.fileCount} file(s) · fileSet ${r.record.fileSetDigest} · code ${r.record.codeDigest}` +
@@ -3830,7 +3866,7 @@ if (!CHILD && work.length >= 1 && (work.length > 1 || planConcurrency().jobs > 1
      stamped nothing, and the resume re-plans it on that. */
   const notReached = work.map((p) => p.key).filter((k) => !attempted.has(k));
   if (codeStop) console.log(codeSplitReport(codeStop, { parent: CODE_VERSION, planned: work.length, attempted: attempted.size, notReached }));
-  console.log(foldLedgerLine(writeFoldLedger(trio, { dry: DRY })));
+  console.log(foldLedgerLine(writeFoldLedger(trio, { dry: DRY, notAttempted: codeStop ? notReached : [] })));
   console.log(foldVerdictLine(writeFoldVerdict(LIMIT ? trio.slice(0, LIMIT) : trio, gateRun, { stopped: codeStop ? notReached : [], stopReason: codeStop && codeStop.reason })));
   console.log(`\nnext: node tools/tch-multinight.mjs --dir ${opt('--out', 'uploads/trio')}`);
   /* EXIT 3 IS THE SPLIT, and it is distinct from 1 on purpose: a child failure is a night to look at,
