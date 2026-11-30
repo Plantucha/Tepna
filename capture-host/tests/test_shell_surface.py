@@ -45,6 +45,7 @@ COVERED = {
     "tepna-sniff.sh": "test_tepna_sniff_sh.py",
     "deploy/tepna-fold.sh": "test_fold_unit.py",
     "deploy/enable-fold-timer.sh": "test_fold_unit.py",
+    "deploy/enable-night-seal.sh": "test_night_seal_enable.py",
     "deploy/tepna-watchdog.sh": "test_tepna_watchdog_sh.py",
     "tepna-report.sh": "test_tepna_report_sh.py",
     "vigil.sh": "test_vigil_sh.py",
