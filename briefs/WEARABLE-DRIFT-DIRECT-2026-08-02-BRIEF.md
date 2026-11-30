@@ -67,8 +67,12 @@ so their agreement is weaker evidence than it appeared.
 
 ## 4 · The re-anchoring question, answered
 
+> **Night labels are ordinals, not dates (de-dated 2026-11-30).** Nights 1 to 14 are the nights this
+> brief names, in capture order. The owner ruled on 2026-09-24 that per-night values stay off the public
+> repo. Dates that say when code changed or when work ran stay as dates.
+
 The paper's §(iii) argues the host path caps accumulated drift at 8.6 ms by re-anchoring every
-fragment (median 3.0 min). That cap **does not apply on these nights**: the H10 ECG on 2026-07-26 is a
+fragment (median 3.0 min). That cap **does not apply on these nights**: the H10 ECG on night 7 is a
 **single 208 MB fragment spanning 433 min**, not 3-minute pieces. So the H10 free-runs all night while
 the Verity re-anchors across 47 fragments — the two paths are not symmetric, and §(iii)'s cap describes
 a different capture regime than the one these ramps were measured in.
@@ -120,8 +124,8 @@ device ms, prints ppm per fragment. Reads the Clock Contract way (explicit regex
 
       | requirement | needs | available |
       |---|---|---|
-      | legs A/B — device↔host | a **box** capture with a genuinely independent host clock | **2026-07-16 →** |
-      | leg C — H10↔Verity, independent of A/B | beat intervals in **device-axis** exports | **≤ 2026-07-13** |
+      | legs A/B — device↔host | a **box** capture with a genuinely independent host clock | **night 2 →** |
+      | leg C — H10↔Verity, independent of A/B | beat intervals in **device-axis** exports | **≤ night 1** |
 
       > ### ✅ SUPERSEDED 2026-08-27 — the impossibility held for the EXPORTS, and dissolved when the
       > ### tool stopped needing them
@@ -133,7 +137,7 @@ device ms, prints ppm per fragment. Reads the Clock Contract way (explicit regex
       > night satisfies A, B **and** C. The disjoint-night-sets problem was a property of the input
       > format, not of the corpus.
       >
-      > **Demonstrated 2026-08-27 on `2026-07-18`** — a box night by its own evidence (host residual
+      > **Demonstrated 2026-08-27 on night 3** — a box night by its own evidence (host residual
       > **1887 ms**, not the 1.00 ms one-stamp-quantum signature of a phone capture, so the host column is
       > a second clock): 15,682 H10 beats · 8,538 Verity beats · **16 blocks** · leg C **+9.6 ppm**,
       > against **+6.4 ppm** predicted from that night's own host legs (H10 −19.1 over 3 fragments,
@@ -164,7 +168,7 @@ device ms, prints ppm per fragment. Reads the Clock Contract way (explicit regex
 
       **No night satisfies both.** The box nights' trio exports carry `rr: 0` / `ppi: 0` — no interval
       series at all; they predate `INTERVAL-SERIES-EXPORT`. And the interval-bearing nights are phone
-      captures: `dual-clock-rate` on 2026-07-13 reports **`no-second-clock`**, residual spread **1.00 ms
+      captures: `dual-clock-rate` on night 1 reports **`no-second-clock`**, residual spread **1.00 ms
       = exactly one stamp quantum**, i.e. the "host" column is the device stamp rounded. That is §7 of
       the Clock Contract confirming itself on this very question.
 
@@ -173,11 +177,11 @@ device ms, prints ppm per fragment. Reads the Clock Contract way (explicit regex
 
       | night | H10 vs host | Verity vs host | ⇒ predicted H10↔Verity |
       |---|---|---|---|
-      | 2026-07-24 | −21.9 | −27.6 | **+5.7** |
-      | 2026-07-25 | −20.0 | −23.9 | **+3.9** |
-      | 2026-07-26 | −19.2 | −30.2 | **+11.0** |
-      | 2026-07-27 | −20.3 | −26.0 | **+5.7** |
-      | 2026-07-28 | −21.6 | −26.7 | **+5.1** |
+      | 5 | −21.9 | −27.6 | **+5.7** |
+      | 6 | −20.0 | −23.9 | **+3.9** |
+      | 7 | −19.2 | −30.2 | **+11.0** |
+      | 8 | −20.3 | −26.0 | **+5.7** |
+      | 9 | −21.6 | −26.7 | **+5.1** |
 
       Median predicted **+5.7 ppm**, and every crystal lands in the physically sensible −19…−30 ppm band.
       **This prediction is NOT the closure** — it is precisely the algebra §7.3 forbids passing off as
@@ -218,8 +222,8 @@ a phone capture is precisely wrong.
 
 ### 7.1 · The O2Ring stopped being DRAWN, and still is not a clock
 
-§3 scoped the drawn axis as *"every session up to 2026-07-27"*. That scope was right, and what happened
-after it matters: identical-delta share **99.4 % on 2026-07-27 → 2.2 % on 2026-08-01**. Something in the
+§3 scoped the drawn axis as *"every session up to night 8"*. That scope was right, and what happened
+after it matters: identical-delta share **99.4 % on night 8 → 2.2 % on night 10**. Something in the
 capture changed. It did not become a clock — the same night's fragments disagree by **2282.6 ppm**.
 
 So the drawn check alone no longer disqualifies it. A **cross-fragment spread** refusal was added
@@ -246,10 +250,10 @@ device's own `sensor timestamp [ns]`, so it never touches the host column: it co
 
 | night | H10 fast vs host | Verity fast vs host | ⇒ predicted V−H | **leg C (independent)** | residual | tol | |
 |---|---|---|---|---|---|---|---|
-| 2026-07-20 | +22.6 | +28.1 | +5.5 | **+7.6** | +2.1 | 7.0 | ✅ |
-| 2026-07-27 | +20.3 | +27.6 | +7.3 | **+7.0** | −0.3 | 6.9 | ✅ |
-| 2026-08-01 | +20.9 | +28.6 | +7.7 | **+10.7** | +3.0 | 7.2 | ✅ |
-| 2026-08-03 | +20.5 | +29.6 | +9.1 | **+10.4** | +1.3 | 7.4 | ✅ |
+| 4 | +22.6 | +28.1 | +5.5 | **+7.6** | +2.1 | 7.0 | ✅ |
+| 8 | +20.3 | +27.6 | +7.3 | **+7.0** | −0.3 | 6.9 | ✅ |
+| 10 | +20.9 | +28.6 | +7.7 | **+10.7** | +3.0 | 7.2 | ✅ |
+| 11 | +20.5 | +29.6 | +9.1 | **+10.4** | +1.3 | 7.4 | ✅ |
 
 Tolerance is `closeTriple`'s own rule, `max(5, 0.25·max|leg|)`. **The physical picture is coherent:**
 both Polar crystals run FAST against the chrony-disciplined box (H10 +20.3…+22.6, Verity +27.6…+29.6),
@@ -270,7 +274,7 @@ stated in prose anywhere, and the next reader will assume as I did.
 
 The first leg C used a fixed acceptance window. Once accumulated drift pushes the true lag outside it,
 the estimator silently adopts the adjacent beat one RR away and **the trend inverts**: planted −20 ppm
-read **+17.9**. It also happened to return +9.6 on 2026-08-01 against a then-assumed +7.7 — agreement
+read **+17.9**. It also happened to return +9.6 on night 10 against a then-assumed +7.7 — agreement
 close enough to publish, from an estimator that could not recover planted truth. Tracking the pairing
 from a seeded reference recovers −40…+40 ppm to **0.0 ppm** under realistic HRV (CV 0.0522), 2 % dropouts
 per side and ±20 ms PAT jitter.
@@ -292,7 +296,7 @@ capture. 38 fragment pairs exceed 30 min of simultaneous H10+Verity coverage; th
 reason whole-night comb matching fails, but here the *expected* divergence is ~8 ppm over 563 min =
 **0.27 s**, a quarter of one RR. The pairing is unambiguous if it is tracked rather than searched.
 
-**Legs A and B, on the identical fragments (2026-08-01):**
+**Legs A and B, on the identical fragments (night 10):**
 
 | leg | ppm vs host | span |
 |---|---|---|
@@ -325,7 +329,7 @@ local stratum-1, 0.008 ppm) — the same host column §1 regresses against. Two 
    the file at all, so a host-anchored leg does not exist to close against. This also re-reads
    `wearable-clocks-diverge`: H10↔Verity ~3.3 s apart on phone nights against ~0.2 s on box nights,
    because only the box actually puts the two devices on one timebase.
-2. **The O2Ring is disqualified twice over** — drawn through 2026-07-27, incoherent after.
+2. **The O2Ring is disqualified twice over** — drawn through night 8, incoherent after.
 
 **NOT DONE, deliberately:** the closure itself needs an *independent* H10↔Verity leg, and the only one
 available is beat-derived — the exact stack that produced four retractions in this family. Deriving
@@ -350,11 +354,11 @@ caveat is about:
 
 | night | H10 ppm | Verity ppm | ⇒ inter-device |
 |---|---|---|---|
-| 2026-07-25 | −18.7 | −27.1 | 8.4 |
-| 2026-07-27 | −20.3 | −27.6 | 7.3 |
-| 2026-08-01 | −20.9 | −28.6 | 7.7 |
-| **2026-08-07** | **−21.7** | **−28.5** | **6.8** |
-| **2026-08-10** | **−19.8** | **−28.4** | **8.6** |
+| 6 | −18.7 | −27.1 | 8.4 |
+| 8 | −20.3 | −27.6 | 7.3 |
+| 10 | −20.9 | −28.6 | 7.7 |
+| **12** | **−21.7** | **−28.5** | **6.8** |
+| **13** | **−19.8** | **−28.4** | **8.6** |
 
 §7.2 claims H10 median **−20.3** [−18.7…−21.6] and Verity **−27.0** [−23.9…−30.2], inter-device ≈**6.7**.
 Re-measured: H10 −18.7…−21.7 (median −20.3, *identical*), Verity −26.0…−28.6 (inside the stated band),
@@ -367,7 +371,7 @@ did, it did not move the baseline. **Caveat discharged — by the measurement it
 |---|---|
 | rate measured without beat matching / blocks / combs / unwrap | `tools/dual-clock-rate.mjs` re-run above — a two-column regression, no beat code reached |
 | repeatability across fragments **and** nights | the table above, spanning 17 days |
-| O2Ring's unusable timebase + mechanism | §7.1; independently re-confirmed 2026-08-17 — the ring fails a χ²-weighted crystal test on 2026-08-01 (χ²red 6.30) while all 39 other device-nights pass |
+| O2Ring's unusable timebase + mechanism | §7.1; independently re-confirmed 2026-08-17 — the ring fails a χ²-weighted crystal test on night 10 (χ²red 6.30) while all 39 other device-nights pass |
 | instrument shipped as a tool | `tools/dual-clock-rate.mjs` present and executable |
 | refuses when there is no second clock | `no-second-clock` verdict present; the re-run prints `— … not a rate` on every short fragment |
 | paper's scope note corrected in place | `papers/wearable-clock-drift.html` reads *"the H10 runs −20.3 ppm and the Verity −27.0 ppm versus the capture host … ≈7 ppm, not 90–216 (over 7 h: 202 ms, not 2.5 s)"* |
@@ -379,13 +383,13 @@ withdrawn claim is how a correction chain stops being auditable.
 **Not claimed:** this flip says every acceptance item is met, not that the drift question is closed.
 `CROSS-DEVICE-DRIFT-AND-CLOSURE` §5 still holds one open PAT item, and the §7.4 estimator warning stands.
 
-## 9 · Re-measured on the GPS-disciplined box, 2026-11-01 night (Wren, 2026-11-02)
+## 9 · Re-measured on the GPS-disciplined box, night 14 (Wren, 2026-11-02)
 
 The capture-host box is now stratum 1 on GPS PPS. `chronyc tracking` read 17 ns offset and 0.135 ppm skew on 2026-11-02. So the host is a reference at least 100 times better than the device rates below.
 
 ### 9.1 · Both Polars repeat the §7.2 baseline
 
-One box night, 2026-11-01 22:15 → 2026-11-02 04:10, one raw fragment per device:
+One box night, night 14, 22:15 → 04:10 the next morning, one raw fragment per device:
 
 | device | ten-minute bins | span | ppm, §1 convention | §7.2 range | inside? |
 |---|---|---|---|---|---|
@@ -480,7 +484,7 @@ print(len(out), "pairs; median ppm", st.median(ppm), "p10", ppm[len(ppm)//10], "
 Both scripts read box data only. Neither is a repo tool yet. Moving them into `tools/` with a verdict object is a separate unit.
 
 ```json
-{ "schema": "tepna.verdict/1", "gate": "wearable-drift-direct-remeasure-2026-11-01", "status": "PASS",
+{ "schema": "tepna.verdict/1", "gate": "wearable-drift-direct-remeasure-gps-box-night", "status": "PASS",
   "population": { "checked": 2, "eligible": 2, "excluded": 0 },
   "criterion": { "name": "polar_rate_inside_s7_2_range", "threshold": "H10 −18.7…−21.6, Verity −23.9…−30.2", "unit": "ppm", "direction": "inside" },
   "result": { "h10Ppm": -20.5, "verityPpm": -27.2, "interDevicePpm": 6.7, "ringRtcPpmMedian": -23.8, "ringRtcPairs": 1484 },
