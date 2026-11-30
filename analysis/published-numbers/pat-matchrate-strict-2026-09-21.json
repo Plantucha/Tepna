@@ -2,55 +2,55 @@
   "schema": "tepna.published-number-record/1",
   "producer": "tools/pat-matchrate-strict.mjs",
   "producerCommit": "2e9584e5",
-  "invocation": "node tools/pat-matchrate-strict.mjs --dir /srv/data/tepna-corpus/smoketest-captures --night <night> --json  (× 6 nights)",
+  "invocation": "node tools/pat-matchrate-strict.mjs --dir /srv/data/tepna-corpus/smoketest-captures --night <the capture date, which this record does not publish> --json  (× 6 nights)",
   "generated": "2026-09-21",
   "inputs": {
     "path": "/srv/data/tepna-corpus/smoketest-captures/<night>/",
     "committed": false,
     "note": "raw H10 ECG + Verity PPG + both ACC; gitignored, so this record can be FLAGGED by a re-run and never CLEARED from CI. The pair each night used is under result.<night> (nR, overlapMin, nAnchors)."
   },
-  "deterministic": "verified 2026-09-21: a second run of 2026-07-23 was byte-identical (surrogate offsets are deterministic, no Math.random)",
+  "deterministic": "verified 2026-09-21: a second run of night 3 was byte-identical (surrogate offsets are deterministic, no Math.random)",
   "publishedIn": "briefs/PAT-UNDER-PERBLOCK-ALIGNMENT-2026-08-02-BRIEF.md §3a (re-cut table, 2026-09-21)",
   "claims": {
-    "note": "values EXACTLY as the prose states them (ratios 2 dp, rates whole %), so CLAIM … FROM … #claims/<key> compares equal; full precision is under result",
-    "beats20260720": 18153,
-    "legacyRatio20260720": 2.42,
-    "strictRatio20260720": 2.48,
-    "legacyPct20260720": 46,
-    "strictPct20260720": 16,
-    "beats20260722": 13329,
-    "legacyRatio20260722": 1.41,
-    "strictRatio20260722": 0.6,
-    "legacyPct20260722": 28,
-    "strictPct20260722": 4,
-    "beats20260723": 1799,
-    "legacyRatio20260723": 1.85,
-    "strictRatio20260723": 0.6,
-    "legacyPct20260723": 34,
-    "strictPct20260723": 4,
-    "beats20260725": 7537,
-    "legacyRatio20260725": 1.99,
-    "strictRatio20260725": 1,
-    "legacyPct20260725": 39,
-    "strictPct20260725": 7,
-    "beats20260726": 12924,
-    "legacyRatio20260726": 1.88,
-    "strictRatio20260726": 0.56,
-    "legacyPct20260726": 45,
-    "strictPct20260726": 5,
-    "beats20260728": 8837,
-    "legacyRatio20260728": 0.96,
-    "strictRatio20260728": 0.27,
-    "legacyPct20260728": 17,
-    "strictPct20260728": 2
+    "note": "values EXACTLY as the prose states them (ratios 2 dp, rates whole %), so CLAIM … FROM … #claims/<key> compares equal; full precision is under result. Night keys are ORDINALS in capture order, never dates: a night here is one of the owner's own recordings and its date stays off the repo (owner ruling 2026-09-24)",
+    "beatsNight1": 18153,
+    "legacyRatioNight1": 2.42,
+    "strictRatioNight1": 2.48,
+    "legacyPctNight1": 46,
+    "strictPctNight1": 16,
+    "beatsNight2": 13329,
+    "legacyRatioNight2": 1.41,
+    "strictRatioNight2": 0.6,
+    "legacyPctNight2": 28,
+    "strictPctNight2": 4,
+    "beatsNight3": 1799,
+    "legacyRatioNight3": 1.85,
+    "strictRatioNight3": 0.6,
+    "legacyPctNight3": 34,
+    "strictPctNight3": 4,
+    "beatsNight4": 7537,
+    "legacyRatioNight4": 1.99,
+    "strictRatioNight4": 1,
+    "legacyPctNight4": 39,
+    "strictPctNight4": 7,
+    "beatsNight5": 12924,
+    "legacyRatioNight5": 1.88,
+    "strictRatioNight5": 0.56,
+    "legacyPctNight5": 45,
+    "strictPctNight5": 5,
+    "beatsNight6": 8837,
+    "legacyRatioNight6": 0.96,
+    "strictRatioNight6": 0.27,
+    "legacyPctNight6": 17,
+    "strictPctNight6": 2
   },
   "result": {
     "strictWindowMs": 40,
     "blockMin": 5,
     "surrogates": 100,
     "nights": {
-      "2026-07-20": {
-        "night": "2026-07-20",
+      "night1": {
+        "night": "night1",
         "nR": 18153,
         "nFeet": 18052,
         "overlapMin": 365,
@@ -78,8 +78,8 @@
           "nSurr": 91
         }
       },
-      "2026-07-22": {
-        "night": "2026-07-22",
+      "night2": {
+        "night": "night2",
         "nR": 13329,
         "nFeet": 13325,
         "overlapMin": 266.5,
@@ -107,8 +107,8 @@
           "nSurr": 91
         }
       },
-      "2026-07-23": {
-        "night": "2026-07-23",
+      "night3": {
+        "night": "night3",
         "nR": 1799,
         "nFeet": 1781,
         "overlapMin": 36.5,
@@ -136,8 +136,8 @@
           "nSurr": 91
         }
       },
-      "2026-07-25": {
-        "night": "2026-07-25",
+      "night4": {
+        "night": "night4",
         "nR": 7537,
         "nFeet": 7528,
         "overlapMin": 153.3,
@@ -165,8 +165,8 @@
           "nSurr": 91
         }
       },
-      "2026-07-26": {
-        "night": "2026-07-26",
+      "night5": {
+        "night": "night5",
         "nR": 12924,
         "nFeet": 12242,
         "overlapMin": 177,
@@ -194,8 +194,8 @@
           "nSurr": 91
         }
       },
-      "2026-07-28": {
-        "night": "2026-07-28",
+      "night6": {
+        "night": "night6",
         "nR": 8837,
         "nFeet": 8828,
         "overlapMin": 182.5,
@@ -223,6 +223,7 @@
           "nSurr": 91
         }
       }
-    }
+    },
+    "nightKeyNote": "the six nights in capture order, keyed night1 to night6. The dates stay off the repo (owner ruling 2026-09-24); the producer takes the real date through --night"
   }
 }

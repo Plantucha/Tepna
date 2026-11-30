@@ -98,12 +98,12 @@ favour alignment grants the observation it grants the null identically.
 
 | night | overlap | anchors | beats | legacy | its chance | strict | its chance | ratio | p |
 |---|---|---|---|---|---|---|---|---|---|
-| 2026-07-20 | 365 m | 17 | 18155 | 33 % | 19 % | 8 % | 7 % | 1.22 | 0.03 |
-| 2026-07-22 | 266 m | 9 | 13328 | 25 % | 20 % | 6 % | 7 % | **0.85** | 1.00 |
-| 2026-07-23 | 37 m | 7 | 1798 | 24 % | 18 % | 5 % | 7 % | **0.74** | 1.00 |
-| 2026-07-25 | 153 m | 7 | 7542 | 42 % | 20 % | 9 % | 7 % | 1.35 | 0.03 |
-| 2026-07-26 | 177 m | 29 | 12919 | 33 % | 23 % | 7 % | 9 % | **0.80** | 1.00 |
-| 2026-07-28 | 182 m | 6 | 8837 | 30 % | 18 % | 6 % | 6 % | **0.93** | 0.83 |
+| night 1 | 365 m | 17 | 18155 | 33 % | 19 % | 8 % | 7 % | 1.22 | 0.03 |
+| night 2 | 266 m | 9 | 13328 | 25 % | 20 % | 6 % | 7 % | **0.85** | 1.00 |
+| night 3 | 37 m | 7 | 1798 | 24 % | 18 % | 5 % | 7 % | **0.74** | 1.00 |
+| night 4 | 153 m | 7 | 7542 | 42 % | 20 % | 9 % | 7 % | 1.35 | 0.03 |
+| night 5 | 177 m | 29 | 12919 | 33 % | 23 % | 7 % | 9 % | **0.80** | 1.00 |
+| night 6 | 182 m | 6 | 8837 | 30 % | 18 % | 6 % | 6 % | **0.93** | 0.83 |
 
 **The open item is answered: yes, such a definition exists — chance floor 6–9 %, not 60 %.**
 
@@ -123,16 +123,22 @@ favour alignment grants the observation it grants the null identically.
 >
 > | night | overlap | anchors | beats | legacy | its chance | legacy ratio | strict | its chance | strict ratio | p (strict) |
 > |---|---|---|---|---|---|---|---|---|---|---|
-> | 2026-07-20 | 365 m | 17 | CLAIM beats20260720 = 18153 FROM analysis/published-numbers/pat-matchrate-strict-2026-09-21.json#claims/beats20260720 | 46 % | 19 % | CLAIM legacyRatio20260720 = 2.42 FROM analysis/published-numbers/pat-matchrate-strict-2026-09-21.json#claims/legacyRatio20260720 | 16 % | 7 % | CLAIM strictRatio20260720 = 2.48 FROM analysis/published-numbers/pat-matchrate-strict-2026-09-21.json#claims/strictRatio20260720 | 0.0109 |
-> | 2026-07-22 | 266.5 m | 9 | CLAIM beats20260722 = 13329 FROM analysis/published-numbers/pat-matchrate-strict-2026-09-21.json#claims/beats20260722 | 28 % | 20 % | CLAIM legacyRatio20260722 = 1.41 FROM analysis/published-numbers/pat-matchrate-strict-2026-09-21.json#claims/legacyRatio20260722 | 4 % | 7 % | CLAIM strictRatio20260722 = 0.6 FROM analysis/published-numbers/pat-matchrate-strict-2026-09-21.json#claims/strictRatio20260722 | 1 |
-> | 2026-07-23 | 36.5 m | 7 | CLAIM beats20260723 = 1799 FROM analysis/published-numbers/pat-matchrate-strict-2026-09-21.json#claims/beats20260723 | 34 % | 18 % | CLAIM legacyRatio20260723 = 1.85 FROM analysis/published-numbers/pat-matchrate-strict-2026-09-21.json#claims/legacyRatio20260723 | 4 % | 7 % | CLAIM strictRatio20260723 = 0.6 FROM analysis/published-numbers/pat-matchrate-strict-2026-09-21.json#claims/strictRatio20260723 | 1 |
-> | 2026-07-25 | 153.3 m | 7 | CLAIM beats20260725 = 7537 FROM analysis/published-numbers/pat-matchrate-strict-2026-09-21.json#claims/beats20260725 | 39 % | 19 % | CLAIM legacyRatio20260725 = 1.99 FROM analysis/published-numbers/pat-matchrate-strict-2026-09-21.json#claims/legacyRatio20260725 | 7 % | 7 % | CLAIM strictRatio20260725 = 1 FROM analysis/published-numbers/pat-matchrate-strict-2026-09-21.json#claims/strictRatio20260725 | 0.5 |
-> | 2026-07-26 | 177 m | 29 | CLAIM beats20260726 = 12924 FROM analysis/published-numbers/pat-matchrate-strict-2026-09-21.json#claims/beats20260726 | 45 % | 24 % | CLAIM legacyRatio20260726 = 1.88 FROM analysis/published-numbers/pat-matchrate-strict-2026-09-21.json#claims/legacyRatio20260726 | 5 % | 9 % | CLAIM strictRatio20260726 = 0.56 FROM analysis/published-numbers/pat-matchrate-strict-2026-09-21.json#claims/strictRatio20260726 | 1 |
-> | 2026-07-28 | 182.5 m | 6 | CLAIM beats20260728 = 8837 FROM analysis/published-numbers/pat-matchrate-strict-2026-09-21.json#claims/beats20260728 | 17 % | 18 % | CLAIM legacyRatio20260728 = 0.96 FROM analysis/published-numbers/pat-matchrate-strict-2026-09-21.json#claims/legacyRatio20260728 | 2 % | 6 % | CLAIM strictRatio20260728 = 0.27 FROM analysis/published-numbers/pat-matchrate-strict-2026-09-21.json#claims/strictRatio20260728 | 1 |
+> | night 1 | 365 m | 17 | CLAIM beatsNight1 = 18153 FROM analysis/published-numbers/pat-matchrate-strict-2026-09-21.json#claims/beatsNight1 | 46 % | 19 % | CLAIM legacyRatioNight1 = 2.42 FROM analysis/published-numbers/pat-matchrate-strict-2026-09-21.json#claims/legacyRatioNight1 | 16 % | 7 % | CLAIM strictRatioNight1 = 2.48 FROM analysis/published-numbers/pat-matchrate-strict-2026-09-21.json#claims/strictRatioNight1 | 0.0109 |
+> | night 2 | 266.5 m | 9 | CLAIM beatsNight2 = 13329 FROM analysis/published-numbers/pat-matchrate-strict-2026-09-21.json#claims/beatsNight2 | 28 % | 20 % | CLAIM legacyRatioNight2 = 1.41 FROM analysis/published-numbers/pat-matchrate-strict-2026-09-21.json#claims/legacyRatioNight2 | 4 % | 7 % | CLAIM strictRatioNight2 = 0.6 FROM analysis/published-numbers/pat-matchrate-strict-2026-09-21.json#claims/strictRatioNight2 | 1 |
+> | night 3 | 36.5 m | 7 | CLAIM beatsNight3 = 1799 FROM analysis/published-numbers/pat-matchrate-strict-2026-09-21.json#claims/beatsNight3 | 34 % | 18 % | CLAIM legacyRatioNight3 = 1.85 FROM analysis/published-numbers/pat-matchrate-strict-2026-09-21.json#claims/legacyRatioNight3 | 4 % | 7 % | CLAIM strictRatioNight3 = 0.6 FROM analysis/published-numbers/pat-matchrate-strict-2026-09-21.json#claims/strictRatioNight3 | 1 |
+> | night 4 | 153.3 m | 7 | CLAIM beatsNight4 = 7537 FROM analysis/published-numbers/pat-matchrate-strict-2026-09-21.json#claims/beatsNight4 | 39 % | 19 % | CLAIM legacyRatioNight4 = 1.99 FROM analysis/published-numbers/pat-matchrate-strict-2026-09-21.json#claims/legacyRatioNight4 | 7 % | 7 % | CLAIM strictRatioNight4 = 1 FROM analysis/published-numbers/pat-matchrate-strict-2026-09-21.json#claims/strictRatioNight4 | 0.5 |
+> | night 5 | 177 m | 29 | CLAIM beatsNight5 = 12924 FROM analysis/published-numbers/pat-matchrate-strict-2026-09-21.json#claims/beatsNight5 | 45 % | 24 % | CLAIM legacyRatioNight5 = 1.88 FROM analysis/published-numbers/pat-matchrate-strict-2026-09-21.json#claims/legacyRatioNight5 | 5 % | 9 % | CLAIM strictRatioNight5 = 0.56 FROM analysis/published-numbers/pat-matchrate-strict-2026-09-21.json#claims/strictRatioNight5 | 1 |
+> | night 6 | 182.5 m | 6 | CLAIM beatsNight6 = 8837 FROM analysis/published-numbers/pat-matchrate-strict-2026-09-21.json#claims/beatsNight6 | 17 % | 18 % | CLAIM legacyRatioNight6 = 0.96 FROM analysis/published-numbers/pat-matchrate-strict-2026-09-21.json#claims/legacyRatioNight6 | 2 % | 6 % | CLAIM strictRatioNight6 = 0.27 FROM analysis/published-numbers/pat-matchrate-strict-2026-09-21.json#claims/strictRatioNight6 | 1 |
+>
+> **The night column holds ORDINALS, not dates (de-dated 2026-11-30).** The six rows sit in capture
+> order, and each `CLAIM` key carries the same ordinal. A night here is one of the owner's own sleep
+> recordings, and the owner ruled on 2026-09-24 that a per-night value stays off the public repo. The
+> order is what every claim in this section rests on, and the order survives. `tools/record-privacy.mjs`
+> gates the record, and its baseline is empty.
 >
 > **What moved and what did not.** Under the current tool the LEGACY ratio is ≥1.4 on five of six nights
-> (07-28 at 0.96) with p ≈ 0.01 on five — the shipped statistic now clears its own surrogate floor — while
-> the STRICT ratio reads 0.27–1.00 on five nights and 2.48 on 07-20 only. The 2026-08-03 verdict *"four of
+> (night 6 at 0.96) with p ≈ 0.01 on five — the shipped statistic now clears its own surrogate floor — while
+> the STRICT ratio reads 0.27–1.00 on five nights and 2.48 on night 1 only. The 2026-08-03 verdict *"four of
 > six nights score below chance"* is now a statement about the strict definition alone; under the legacy
 > one it is inverted. The §3c pair-selection caveat is unchanged and still bounds both.
 
@@ -144,15 +150,15 @@ Verity nights — row
 reader must not hold this table against a figure the node produced.
 
 **The tool reads the shipped rule since 2026-11-23, and this table predates that.** This rig holds no
-raw capture for 2026-07-20, 2026-07-22 or 2026-07-23. 2026-07-25 refuses alignment on the archive
+raw capture for night 1, night 2 or night 3. Night 4 refuses alignment on the archive
 tree under both rules, with 0 anchors. So I re-ran 2 of the 6 nights under the shipped rule.
 
-On 2026-07-26 ten numbers moved: legacy `matchRate` 0.4186 to 0.4174, `residIQR` 15.5 to 16.7,
+On night 5 ten numbers moved: legacy `matchRate` 0.4186 to 0.4174, `residIQR` 15.5 to 16.7,
 `chanceMean` 0.2406 to 0.2404, `chanceP95` 0.2545 to 0.2532 and `z` 23.2 to 23.4; strict `matchRate`
 0.0596 to 0.0604, `residIQR` 38.8 to 38.3, `chanceP95` 0.0977 to 0.0976, `ratio` 0.64 to 0.65 and
 `z` -8.8 to -8.7. Every other input is deterministic, so only a moved pick explains them. No verdict
 moved: the legacy ratio holds at 1.74 with p 0.0109, and the strict ratio stays under one with p 1.
-On 2026-07-28 every number held, so both rules name one channel there.
+On night 6 every number held, so both rules name one channel there.
 
 **And under it the coupling leg does not survive.** Observed strict `matchRate` is 5–9 %, i.e. *at*
 its own floor; **four of six nights score BELOW chance** and only two reach p<0.05, at ratios 1.22

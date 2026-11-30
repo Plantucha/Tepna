@@ -43,12 +43,16 @@
  * leaves it can never come back. A baselined record is NOT clean, and this tool never says it is — it
  * reports `baselined` beside `checked`, and names each one with its own finding.
  *
- * WHY A RATCHET AND NOT A CLEAN FAIL. `analysis/published-numbers/pat-matchrate-strict-2026-09-21.json`
- * reds `date-keyed-claims` today, and pooling it is not available: 18 `CLAIM` markers in
- * `briefs/PAT-UNDER-PERBLOCK-ALIGNMENT-2026-08-02-BRIEF.md` resolve against those exact keys, and that
- * brief's own §3 table prints each night's DATE in its row label. So the record is a copy and the brief
- * is the exposure, and the remedy is an editorial change to a published evidence table rather than a
- * rewrite of a record (board #10422). The ratchet holds the line meanwhile.
+ * THE BASELINE IS EMPTY SINCE 2026-11-30, AND IT STAYS A RATCHET. The two records that shipped it
+ * have both left. `acc-resp-cohort-2026-09-22.json` pooled its 14 rows. `pat-matchrate-strict-2026-09-21.json`
+ * was the hard one: 18 `CLAIM` markers in `briefs/PAT-UNDER-PERBLOCK-ALIGNMENT-2026-08-02-BRIEF.md`
+ * resolve against its dated keys, and that brief's §3 table printed each night's DATE in its row
+ * label, so the record was a copy and the brief was the exposure. The remedy was editorial: the keys
+ * and the §3 rows now carry ORDINALS in capture order, all 18 markers resolve, and the order every
+ * claim rests on survives (board #10422, overruled by #10433 — the overrule was right).
+ *
+ * An empty ratchet still earns its keep: it is the shape that lets the NEXT finding be declared and
+ * dated rather than silently waived, and a stale key reds, so nothing can hide in it.
  *
  *   node tools/record-privacy.mjs [--json] [--selftest] [--verdict-sample] [--write-baseline]
  *
