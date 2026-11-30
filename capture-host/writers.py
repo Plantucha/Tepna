@@ -3272,36 +3272,47 @@ BOX_WIDE_SIDECAR_TAGS = ("LINK", "CLOCK", "OXYFRAME", "OXYLIFE")
 DEVICE_CLOCK_SIDECAR_TAGS = ("RTCLOG", "RADIOCLOCK")
 NOT_DEVICE_DATA_TAGS = BOX_WIDE_SIDECAR_TAGS + DEVICE_CLOCK_SIDECAR_TAGS
 
-# ── The two LINK columns NOTHING fills, and why they stay in the header ─────────────────────────────
+# ── The two LINK columns that are RETIRED, and the archived files that still declare them ──────
 #
 # Residue 2026-11-29-link-frame-counters-have-a-consumer-and-no-producer. `frames_dropped` and
-# `frames_duplicated` are read for every row (`capture.rssi_poller`) out of a STATUS dict that no code
-# in this tree ever writes them into. Measured read-only on vigil 2026-11-29 over every LINK CSV under
-# the captures tree: 450 files, each declaring both columns, 705 328 data rows, 357 523 of them
-# `connected=1`, and 0 rows carrying a value in either column.
+# `frames_duplicated` were declared in this header and read for every row (`capture.rssi_poller`) out
+# of a STATUS dict that no code in this tree ever wrote them into. Measured read-only on vigil
+# 2026-11-29 over every LINK CSV under the captures tree: 450 files, each declaring both columns,
+# 705 328 data rows, 357 523 of them `connected=1`, and 0 rows carrying a value in either column.
 #
-# THEY ARE NOT WIRED, AND THEY ARE NOT RETIRED EITHER:
-#   · Not wired, because a BLE notification stream exposes no app-layer loss or duplication counter.
-#     `self.frames` in capture.py counts the notifications that ARRIVED — a numerator whose denominator
-#     does not exist at this altitude. What IS measurable is the per-stream gap against each device's
-#     own timestamp axis, and that already lives one layer down in `loss_audit`. Filling these cells
-#     from a 25 s telemetry sampler means inventing the denominator, which is the §∅ defect the empty
-#     columns presently only LOOK like.
-#   · Not retired, because `link_epoch` and `address` sit after them. Dropping the pair shifts both
-#     left for every positional reader and for the 450 files already on the box — the exact corruption
-#     the LinkLogWriter docstring was written about (2026-07-18).
+# WIRING THEM WAS MEASURED FIRST, AND THERE IS NO PRODUCER TO WIRE:
+#   · `loss_audit` holds no per-link loss count, and the substring "dup" does not occur in it at all.
+#     What it measures is the per-STREAM gap against each device's own timestamp axis (`stream_scan`),
+#     post-hoc over written files, per night — not per link, and not per 25 s telemetry row.
+#   · The one real frame-loss counter on this box is `cpap_ingest.GapCounters.total_lost`, and it is
+#     an AS11 SEQUENCE-COUNTER reconciliation for one device family. A BLE notification stream exposes
+#     no app-layer loss or duplication counter at all: `self.frames` in capture.py counts the
+#     notifications that ARRIVED — a numerator whose denominator does not exist at this altitude.
+#     Filling these cells from the 25 s sampler means inventing that denominator, which is the §∅
+#     defect the empty columns until now only LOOKED like.
 #
-# So the remedy is a DECLARATION, and it goes where a reader of the bytes alone meets it: the night's
-# own README names the pair, GENERATED from this tuple so the note cannot drift from the header. An
-# empty cell is the absence of a MEASUREMENT, never a zero — a throwaway script coerced the blank to 0
-# and reported "no drops" on 2026-09-27 (`link_distress.py`), which is the cost already taken.
-UNPRODUCED_LINK_COLUMNS = ("frames_dropped", "frames_duplicated")
+# SO THEY ARE RETIRED FROM THE HEADER. That reverses `briefs/VIGIL-AUDIT-FIXES-2026-07-21-BRIEF.md`
+# §6 ("left in place", recorded as not to be re-litigated) and the same reasoning in #6253, both of
+# which kept the pair to protect a POSITIONAL reader of the columns after them. That reason is now
+# measured and false: every in-tree LINK reader resolves its columns by HEADER NAME, per file —
+# `timeline.read_link_samples`, `battery_history.read_link`, `battery_health._band_rows`,
+# `link_distress.night_rates`, `loss_audit.stream_scan`, and `adapter_ab` through timeline. And every
+# column at index 5 or later already arrived mid-corpus (`link_epoch` 2026-07-21, `address`
+# 2026-07-26, `battery_mv` 2026-11-29), so no reader could have been reading those positions across
+# the corpus anyway. The first five columns do not move.
+#
+# WHAT RETIREMENT DOES NOT FIX is the 450 files already on the box. Captured bytes are immutable, so
+# every archived night still declares both columns over its own rows, and a reader that coerces one
+# blank to 0 reports "no drops" out of a column that says nothing — the cost already taken, by a
+# throwaway script on 2026-09-27 (`link_distress.py`). So the night's own README still NAMES the pair,
+# generated from this tuple, and says what a blank in it is.
+RETIRED_LINK_COLUMNS = ("frames_dropped", "frames_duplicated")
 
 SIDECAR_NOTE_NAME = "README-SIDECARS.txt"
 
 
-def sidecar_note_text(tags=BOX_WIDE_SIDECAR_TAGS, unproduced=UNPRODUCED_LINK_COLUMNS) -> str:
-    """The note's bytes, GENERATED from the tag list and the unproduced-column list so none of the
+def sidecar_note_text(tags=BOX_WIDE_SIDECAR_TAGS, retired=RETIRED_LINK_COLUMNS) -> str:
+    """The note's bytes, GENERATED from the tag list and the retired-column list so none of the
     three can drift apart. PURE."""
     return (
         "# Written by tepna-capture (writers.write_sidecar_note), rewritten whenever this night's\n"
@@ -3319,12 +3330,18 @@ def sidecar_note_text(tags=BOX_WIDE_SIDECAR_TAGS, unproduced=UNPRODUCED_LINK_COL
         "# file name. `address` is the key that cannot be edited or collide; `device` is the human name\n"
         "# and one re-pair has already rewritten it mid-night.\n"
         "#\n"
-        "# COLUMNS OF Tepna_*_LINK.csv THAT NO PRODUCER FILLS \u2014 empty in every row ever written:\n"
-        + "".join(f"#   {c}\n" for c in unproduced)
-        + "# That emptiness is the absence of a MEASUREMENT, never a zero. Nothing on this box counts\n"
-        "# dropped or duplicated BLE frames, so a reader that coerces the blank to 0 reports 'no\n"
-        "# drops' out of a column which says nothing. Per-stream loss is measured separately, against\n"
-        "# each device's own timestamp axis.\n"
+        "# RETIRED COLUMNS OF Tepna_*_LINK.csv \u2014 no longer written, and still declared by every\n"
+        "# older file in the archive, empty in every row of it:\n"
+        + "".join(f"#   {c}\n" for c in retired)
+        + "# Nothing on this box ever counted dropped or duplicated BLE frames, so that emptiness is\n"
+        "# the absence of a MEASUREMENT, never a zero. A reader that coerces the blank to 0 reports\n"
+        "# 'no drops' out of a column which says nothing, and one already has. Per-stream loss is\n"
+        "# measured separately, against each device's own timestamp axis.\n"
+        "#\n"
+        "# Retiring them shifted every column after them LEFT, in files written from then on. Address\n"
+        "# a LINK column by its HEADER NAME, never by its position: this file is one header among\n"
+        "# several the corpus carries, because link_epoch, address and battery_mv each arrived\n"
+        "# mid-corpus as well.\n"
     )
 
 
@@ -3350,9 +3367,10 @@ class LinkLogWriter:
     Answers a question the signal files cannot: when there is a gap at 03:00, was the link degrading, or
     did the sensor simply stop? Today that is unanswerable after the fact. This records connection state,
     RSSI and battery on a slow cadence (~25 s), so link quality becomes recorded evidence rather than an
-    assumption — the same move as clock provenance. The two frame-counter columns are declared and
-    permanently empty; UNPRODUCED_LINK_COLUMNS above says why, and the night's README says it in the
-    data.
+    assumption — the same move as clock provenance. The two frame-counter columns this sidecar used to
+    declare and never fill were RETIRED on 2026-11-30; RETIRED_LINK_COLUMNS above says why there was
+    nothing to wire and which readers were measured first, and the night's README still names the pair,
+    because the files already in the archive keep it.
 
     DELIBERATELY A SIDECAR, NOT A COLUMN. The vendor `*_ACC.txt` / `*_PPG.txt` layouts are a POSITIONAL
     contract that MotionDex/PPGDex/ECGDex parse by index; adding a field to them shifted every column and
@@ -3391,10 +3409,7 @@ class LinkLogWriter:
         write_sidecar_note(os.path.dirname(path) or ".")
         if adapter or hci:
             self._fh.write(f"# adapter={adapter or 'default'} hci={hci or 'unknown'}\n")
-        self._fh.write(
-            "Phone timestamp;device;connected;rssi_dbm;battery_pct;"
-            "frames_dropped;frames_duplicated;link_epoch;address;battery_mv\n"
-        )
+        self._fh.write("Phone timestamp;device;connected;rssi_dbm;battery_pct;link_epoch;address;battery_mv\n")
         self.rows = 0
         self._flush_interval = flush_interval
         self._fsync = fsync
@@ -3407,8 +3422,6 @@ class LinkLogWriter:
         connected: bool,
         rssi,
         battery,
-        dropped=None,
-        duplicated=None,
         link_epoch=None,
         address=None,
         battery_mv=None,
@@ -3416,8 +3429,16 @@ class LinkLogWriter:
         def _f(v):
             return "" if v is None else str(v)  # blank, never a fabricated 0
 
-        # link_epoch (E5) and `address` are APPENDED last so a positional reader of the earlier columns is
-        # unaffected — the same "never shift an existing column" discipline the class docstring keeps.
+        # `link_epoch` (E5), `address` and `battery_mv` were each APPENDED last, so an addition never
+        # shifted a column a reader already read — the discipline the class docstring keeps.
+        #
+        # A RETIREMENT CANNOT KEEP IT, and on 2026-11-30 two columns were retired from the middle of
+        # this row: `frames_dropped` and `frames_duplicated`, which no producer ever filled. See
+        # RETIRED_LINK_COLUMNS above for the measurement, for why there was nothing to wire, and for
+        # the six in-tree readers that were checked to resolve every column by NAME before the pair
+        # was dropped. The three tail columns below each moved two places left in files written from
+        # then on; the five before them did not move, and the archive keeps the layout it was
+        # written with.
         #
         # WHY `address` (2026-07-26). `device` is the human NAME, and a name is not an identity: it can be
         # edited in the monitor, and on 2026-07-25 one re-pair rewrote the Verity's from "Polar Verity
@@ -3436,8 +3457,7 @@ class LinkLogWriter:
         landed = self._health.put(
             self._fh,
             f"{_phone_ts(when)};{device};{1 if connected else 0};"
-            f"{_f(rssi)};{_f(battery)};{_f(dropped)};{_f(duplicated)};{_f(link_epoch)};"
-            f"{_f(address)};{_f(battery_mv)}\n",
+            f"{_f(rssi)};{_f(battery)};{_f(link_epoch)};{_f(address)};{_f(battery_mv)}\n",
         )
         if landed:
             self.rows += 1

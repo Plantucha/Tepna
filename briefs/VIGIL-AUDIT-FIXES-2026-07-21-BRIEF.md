@@ -84,5 +84,11 @@ offline `.dat` pull needed (the outer idle-gate only catches it *between* sessio
   *last* precisely so a positional reader of the first seven columns is unaffected. Removing the middle
   columns would shift `link_epoch` and risk exactly the silent corruption the contract guards against. The
   dead fields were dropped only from the `webmon` surface (replaced by `link_epoch`).
+  **REVERSED 2026-11-30** (residue `2026-11-29-link-frame-counters-have-a-consumer-and-no-producer`):
+  both columns are now retired from the header. The reason recorded above was a positional reader of
+  `link_epoch` and `address`, and it was measured and found false — all six in-tree LINK readers
+  resolve their columns by header name, and every column at index 5 or later had already arrived
+  mid-corpus. See `writers.RETIRED_LINK_COLUMNS` for the measurement and for why there was no producer
+  to wire; the five reading columns did not move, and the 450 archived files keep their own layout.
 - **P7 alerts remain off by default** (design tradeoff — no webhook baked in); **B023 loop-closure
   warnings** in the runners are benign (gated by a clean disconnect) and CI only runs `E9,F`.

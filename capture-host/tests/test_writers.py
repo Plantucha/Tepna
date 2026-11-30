@@ -835,39 +835,43 @@ def _link_rows(tmp_path, name, **kw):
     return [ln for ln in p.read_text().splitlines() if not ln.startswith("#")]
 
 
-def test_the_LINK_header_ends_with_the_cell_voltage_and_moves_no_column(tmp_path):
+def test_the_LINK_header_ends_with_the_cell_voltage(tmp_path):
     """`battery_pct` is a FUEL GAUGE reading and a gauge is not a voltage: the Muse read 1 % for
     3 h 54 min before its cell was empty, at 3.01 V. Until now the volts reached the live status and
-    the night kept nothing. The column appends at the TAIL, after `address`, so every reader keeps the
-    positions it already reads — the same discipline `link_epoch` and `address` were added under."""
+    the night kept nothing. The column appends at the TAIL, after `address`, the discipline
+    `link_epoch` and `address` were added under.
+
+    The two frame-counter columns that used to sit at indices 5 and 6 are RETIRED (2026-11-30,
+    `writers.RETIRED_LINK_COLUMNS`), so the three tail columns each moved two places left. An
+    ADDITION still moves nothing; a retirement cannot, which is why the note names the pair."""
     head = _link_rows(tmp_path, "v_LINK.csv", battery_mv=3010)[0].split(";")
-    assert head[:9] == [
+    assert head == [
         "Phone timestamp",
         "device",
         "connected",
         "rssi_dbm",
         "battery_pct",
-        "frames_dropped",
-        "frames_duplicated",
         "link_epoch",
         "address",
+        "battery_mv",
     ]
-    assert head[9] == "battery_mv" and len(head) == 10
+    for gone in writers.RETIRED_LINK_COLUMNS:
+        assert gone not in head, f"{gone} is retired and must not be declared"
 
 
 def test_the_cell_voltage_is_written_where_a_device_reports_one(tmp_path):
     row = _link_rows(tmp_path, "m_LINK.csv", battery_mv=3010)[1].split(";")
     assert row[4] == "1", "the gauge says 1 %"
-    assert row[9] == "3010", "and the volts say the cell is nearly empty"
+    assert row[7] == "3010", "and the volts say the cell is nearly empty"
 
 
 def test_a_device_that_reports_no_voltage_leaves_the_cell_BLANK(tmp_path):
     """§∅. Every device but the headband reports no cell voltage, so the cell is blank. A 0 there would
     read as a flat cell, which is a measurement nothing made."""
     rows = _link_rows(tmp_path, "b_LINK.csv")
-    assert rows[1].split(";")[9] == ""
+    assert rows[1].split(";")[7] == ""
     assert rows[1].endswith(";"), "the row still carries the column, empty"
-    assert "0" != rows[1].split(";")[9]
+    assert "0" != rows[1].split(";")[7]
 
 
 def test_the_voltage_argument_is_LAST_and_defaults_to_absent(tmp_path):
