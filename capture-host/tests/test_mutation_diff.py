@@ -1714,7 +1714,23 @@ _SELFTEST_FAULTS = [
 ]
 
 
-@pytest.mark.parametrize("attr,stub,expected", _SELFTEST_FAULTS, ids=[f"{a}:{e[:34]}" for a, _, e in _SELFTEST_FAULTS])
+def _fault_id(attr: str, expected: str) -> str:
+    """The parametrize id for one fault row, in characters pytest can SELECT again.
+
+    🔴 A NON-ASCII ID IS NOT ROUND-TRIPPABLE, and it broke the refutation instrument. pytest
+    ascii-escapes a non-ASCII param id for display, so the id it REPORTS for the `string_role` row
+    reads `[string_role:\\xa75 misplaced]` — and passing that reported id back on the command line
+    selects nothing: `pytest --collect-only "<that id>"` exits **4** (usage error, "ERROR: not
+    found"), measured 2026-11-30 on this file, 1 of its 39 collected ids. mutmut raises
+    `BadTestExecutionCommandsException` on exit 4 (`mutmut/runners/harness.py:136`), so ONE such id
+    in a mutant's selected test list kills the whole isolated re-run before it applies the mutant —
+    which is how `mutate_diff`'s corroboration step died 8 times out of 8 on #6328's CI run.
+    The id is for a human to read and for a tool to re-select; the `§` belongs in the message, which
+    is what the test actually asserts."""
+    return "".join(c if c.isascii() else "_" for c in f"{attr}:{expected[:34]}")
+
+
+@pytest.mark.parametrize("attr,stub,expected", _SELFTEST_FAULTS, ids=[_fault_id(a, e) for a, _, e in _SELFTEST_FAULTS])
 def test_each_selftest_check_NAMES_what_regressed(monkeypatch, capsys, attr, stub, expected):
     """Break one helper and the selftest must both fail AND print the sentence for the check that
     caught it. Asserting the exit code alone leaves the message mutable to None."""
@@ -1722,6 +1738,28 @@ def test_each_selftest_check_NAMES_what_regressed(monkeypatch, capsys, attr, stu
     assert M.selftest() != 0
     out = capsys.readouterr().out
     assert expected in out, f"{attr} regressed and the selftest did not say so — printed:\n{out}"
+
+
+def test_every_FAULT_ROW_s_id_is_one_pytest_can_SELECT_AGAIN():
+    """🔴 THE ID IS AN ADDRESS, and an address a tool cannot type is not one.
+
+    Measured 2026-11-30 against this file: of the 39 node ids mutmut recorded for the two functions
+    `mutation_diff.x_selftest` and `x_string_only_verdict`, exactly ONE could not be re-selected —
+    the `string_role` row, whose message carries `§`. pytest reports it ascii-escaped, selecting the
+    reported form exits 4, and mutmut turns exit 4 into `BadTestExecutionCommandsException`. The
+    isolated re-run `mutate_diff` uses to corroborate a refutation therefore never ran, 8 times out
+    of 8.
+
+    The assertion is over the GENERATOR, not over today's rows: a `§` added to any future message
+    must keep the id selectable rather than reintroduce the trap."""
+    ids = [_fault_id(a, e) for a, _, e in _SELFTEST_FAULTS]
+    bad = [i for i in ids if not i.isascii()]
+    assert bad == [], f"id(s) pytest cannot re-select: {bad}"
+    # the known case, so the sanitiser is pinned by a VALUE and not only by today's ascii rows
+    assert _fault_id("string_role", "\u00a75 misplaced") == "string_role:_5 misplaced"
+    # and the plain rows are untouched — a sanitiser that rewrote every id would hide the trap by
+    # renaming everything, and the ids are what a reader greps for in a CI log
+    assert _fault_id("classify", "selftest FAIL excused:") == "classify:selftest FAIL excused:"
 
 
 def test_the_PASSING_selftest_says_so_in_words(capsys):

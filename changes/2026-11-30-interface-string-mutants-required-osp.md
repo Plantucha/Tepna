@@ -53,3 +53,12 @@ bracket and does not close one, so the subscript rule needs both halves; `d[ "a"
 whitespace inside the brackets, so each side strips the end that faces the literal. The quote
 strip drops its length guard, which no caller could reach, and `interface_detail` drops a `not removed`
 clause that an empty pair already answered by iterating nothing.
+
+**One id in this file was not an address.** The suite's `_SELFTEST_FAULTS` rows name a parametrize id
+from the message the selftest must print, and one of those messages carries `§`. pytest ascii-escapes a
+non-ASCII param id, so the id it REPORTS reads `[string_role:\xa75 misplaced]` and selecting that
+reported id finds nothing: pytest exits **4** (usage error), measured 2026-11-30 against this file — 1 of
+the 39 node ids mutmut recorded for `x_selftest` and `x_string_only_verdict`. mutmut raises
+`BadTestExecutionCommandsException` on exit 4, so one unselectable id in a mutant's test list ends the
+whole run before it applies the mutant. The ids are now sanitised to ASCII by `_fault_id`, the message
+keeps its `§`, and a test holds the generator rather than today's rows.
