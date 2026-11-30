@@ -1103,7 +1103,7 @@
     var groups = opts.groups || MANIFESTS[node] || MANIFESTS.oxydex;
     var mount = typeof opts.mount === 'string' ? global.document.getElementById(opts.mount) : opts.mount;
     if (!mount) {
-      mount = global.document.getElementById('pbody') || global.document.getElementById('profileBody');
+      mount = global.document.getElementById('profileBody');
     }
     if (!mount) return;
     var onChange = opts.onChange || function () {};
