@@ -62,7 +62,7 @@ import { readRunsSidecar, validityLine } from './trio-fold-validity.mjs';
    2026-09-26-pat-ecg-index-axis-is-not-the-h10-sample-clock: this tool held a private `t0 + i/fs`,
    so no axis request could reach it. `rPeakTimesOnAxis` is pure in the parsed record, so this
    import loads no second DSP spine beside the realm below. */
-import { rPeakTimesOnAxis } from './pat-matchrate-strict.mjs';
+import { dropGapFeet, holdOverGaps, rPeakTimesOnAxis } from './pat-matchrate-strict.mjs';
 
 /* ── THE VALIDITY SIDECAR RIDES WITH THE STREAM ─────────────────────────────────────────────
    Row 2026-11-02-no-caller-hands-the-shared-pat-foot-extractor-its-sidecar: the foot extractor has
@@ -263,7 +263,13 @@ function ecgRpeakTimes(text, runsText) {
   };
 }
 /* ── @port-from pat-feasibility-worker.js#ppgFootTimes ─────────────────────────────
-   @port-sha dba433b130ab
+   @port-sha cc164952134b
+   PORTED 2026-11-30 for row 2026-09-26-pat-finger-feet-detected-on-unmasked-156-rows (decision
+   #10512). The worker now holds the O2Ring marker rows over before `detectChannel` and drops every
+   foot that touches one, BY DEFAULT. This copy runs both steps unconditionally through
+   `holdOverGaps` / `dropGapFeet`, imported from `pat-matchrate-strict.mjs` so that the three copies
+   hold one rule. The worker's `opts.holdGaps === false` raw leg is DELIBERATELY NOT PORTED: only
+   `tools/pat-mask-census.mjs` asks for it, and it calls the worker.
    RECONCILED 2026-11-26 against that source text, for the four-site PAT unit. The worker gained
    three options, OPTIONAL and LAST in the signature: `sign` forces the channel polarity,
    `footHiHz` re-times the foot in a narrower band, and `seamsText` carries the stream's own seam
@@ -335,7 +341,8 @@ function ecgRpeakTimes(text, runsText) {
 function ppgFootTimes(text, runsText, opts) {
   const rec = runsText ? PPGDSP.parsePPG(text, { runsText }) : PPGDSP.parsePPG(text);
   if (!rec || rec.t0Ms == null) return null;
-  const per = rec.ch.map((c) => PPGDSP.detectChannel(c, rec.fs));
+  const chIn = rec.gap ? rec.ch.map((c) => holdOverGaps(c, rec.gap)) : rec.ch;
+  const per = chIn.map((c) => PPGDSP.detectChannel(c, rec.fs));
   /* CONSENSUS POLARITY — apply BEFORE the reference pick, which is the order `analyze` ships
      (`ppgdex-dsp.js` applies, then picks): a flipped dissenter's peak count moves, so a pick made
      first would ratify a reference chosen under the polarity the device-wide majority overrules.
@@ -347,7 +354,7 @@ function ppgFootTimes(text, runsText, opts) {
   const polaritySigns = signsOf(per);
   const polarity = dissentStampOf(
     polaritySigns,
-    PPGDSP.applyConsensusPolarity(per, (i, sgn) => PPGDSP.detectChannel(rec.ch[i], rec.fs, sgn))
+    PPGDSP.applyConsensusPolarity(per, (i, sgn) => PPGDSP.detectChannel(chIn[i], rec.fs, sgn))
   );
   /* The reference pick, NAMED at the site so the census reads a declaration rather than a loop
      shape, and a tie stops hiding: `consensus-dissent-core.mjs#refpickOf`. Same pick. */
@@ -355,7 +362,8 @@ function ppgFootTimes(text, runsText, opts) {
   const refIdx = refpick.idx;
   /* @polarity-decision applies
      The residuals this spec holds against the literature now come from the whole channel set. */
-  let cons = PPGDSP.consensusBeats(per, refIdx, rec.fs);
+  const gapDrop = dropGapFeet(PPGDSP.consensusBeats(per, refIdx, rec.fs), rec.gap, PPGDSP.gapBeats);
+  let cons = gapDrop.cons;
   /* `opts.pinnedFromRecompute` MEASURES the move that consuming the recompute would make, rather
      than asserting it: the spans then come from the recompute `parsePPG` publishes on every path,
      and row 2026-10-28-pat-legs-refuse-only-the-spans-a-sidecar-confirmed still holds the question
@@ -425,6 +433,7 @@ function ppgFootTimes(text, runsText, opts) {
     fs: rec.fs,
     times: t,
     n: cons.feet.length,
+    gapFeetDropped: gapDrop.dropped,
     polarity,
     polaritySigns,
     refpick,

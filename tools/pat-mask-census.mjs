@@ -8,8 +8,8 @@
  * ══════════════════════════════════════════════════════════════════════════════════════════════
  * HOW FAR WOULD THE PAT FOOT SET MOVE IF THE O2RING BEAT MARKERS WERE HELD OVER FIRST?
  *
- * `pat-feasibility-worker.js ppgFootTimes` runs `PPGDSP.detectChannel` on the raw O2Ring pleth. The
- * node's own `analyze` does not: it runs `holdOverGaps(c, rec.gap)` first, so every shipped PpgDex
+ * Until 2026-11-30 `pat-feasibility-worker.js ppgFootTimes` ran `PPGDSP.detectChannel` on the raw
+ * O2Ring pleth. The node's own `analyze` does not: it runs `holdOverGaps(c, rec.gap)` first, so every shipped PpgDex
  * number is detected over a channel whose `156` beat markers were held over. The PAT lane detects
  * over the markers themselves, and a marker is not a sample the device measured (§∅).
  *
@@ -17,18 +17,21 @@
  * on 2026-09-26 on the rig: masking shifts the finger feet by a constant -0.74..-0.49 ms per night
  * on 68 of 70 ring nights, which is harmless for PAT TIMING, and on 6 older nights 2.0-3.3 % of the
  * feet move past 40 ms, which is not harmless for the BEAT SET. The row concludes that masking "is
- * an owner yes/no, not a unit", and it stays OPEN.
+ * an owner yes/no, not a unit". Decision #10512 (Crane, 2026-11-30, under CLAUDE.md §7) flipped the
+ * default: the worker now holds the markers over AND drops every foot that touches one
+ * (`PPGDSP.gapBeats`), as the node does. The owner can overrule it.
  *
  * THIS IS THE INSTRUMENT THAT RE-ASKS THAT QUESTION OVER TODAY'S CORPUS AND TODAY'S CODE. It decides
- * nothing about the shipped default. It reports, per recording, how far the foot set moves, and it
+ * nothing about the shipped default. Since the flip, its held leg also carries the foot drop, so the
+ * lost share now counts the feet the drop removed as well as the feet the hold moved. It reports, per recording, how far the foot set moves, and it
  * judges that against the bar Wren pre-stated on 2026-09-26.
  *
  * THIS RUNS THE SHIPPED FUNCTION, NOT A PORT. Three tools copy `ppgFootTimes`, and #4220 measured
  * two copies drifting in opposite directions, so a move measured over a copy measures a third
  * pipeline. `tools/pat-pinned-move.mjs` states that rule for the pinned-span switch; this file
  * follows it and reuses that file's `loadWorker`, so one realm list serves both censuses. The worker
- * carries the optional `opts.holdGaps` for exactly this call, and absent it every line of it runs as
- * it did.
+ * carries `opts.holdGaps === false` for exactly this call: the raw leg, which no other caller asks
+ * for.
  *
  * THE POPULATION IS THE RING, AND THE DSP DECIDES THAT, NOT A FILENAME. `parsePPG` publishes `gap`
  * only for the finger layout (`ppgdex-dsp.js`, the `sent` site), because `156` is the O2Ring's marker
@@ -140,13 +143,15 @@ export function quantileOf(a, q) {
 
 /* ── one recording, both legs ────────────────────────────────────────────────────────────────── */
 export function maskOne(worker, text) {
-  const raw = worker.ppgFootTimes(text);
+  /* Since 2026-11-30 (decision #10512) the worker HOLDS by default, so the pre-decision raw leg is
+     asked for by name. The census still measures the same move: raw against the held default. */
+  const raw = worker.ppgFootTimes(text, null, { holdGaps: false });
   /* ∅ THE EXCLUSION IS READ OFF THE RECORD, never guessed from a name. `wouldHoldGapSamples` is a
       number on every finger recording, 0 included, and `null` where `parsePPG` published no mask. */
   if (raw.wouldHoldGapSamples == null) {
     return { reachable: false, reason: 'parsePPG published no gap mask, so this is not a finger layout and the hold cannot reach it' };
   }
-  const held = worker.ppgFootTimes(text, null, { holdGaps: true });
+  const held = worker.ppgFootTimes(text);
   const fs = raw.fs;
   const tolSamples = (PAIR_TOL_MS / 1000) * fs;
   const { pairs, lost, gained } = pairFeet(raw.feetIdx, held.feetIdx, tolSamples);
@@ -253,7 +258,7 @@ export function buildVerdict({ rows, refused, unreachable, eligible, scanned, tr
     status = 'PASS';
   } else {
     status = 'FAIL';
-    reason = `${sum.movers} of ${judged} recording(s) move past the bar Wren pre-stated on 2026-09-26, so holding the markers over would move a published foot set and the default stays until the owner rules`;
+    reason = `${sum.movers} of ${judged} recording(s) move past the bar Wren pre-stated on 2026-09-26, so the masked default (decision #10512) moved a published foot set by more than that bar`;
   }
   return makeVerdict({
     tool: TOOL,
@@ -403,7 +408,7 @@ export async function selftest() {
   ok('a sample at the floor where no recording passes the bar is a PASS', vHeld.status === 'PASS');
   ok('and the PASS carries the constant shift the row already measured as harmless', vHeld.result.medianOfMediansMs === -0.6);
   const vMove = buildVerdict({ rows: [mk(true, -0.6), mk(false, -0.5), mk(false, -0.7)], refused: 0, unreachable: 0, eligible: 3, scanned: 3 });
-  ok('one recording past the bar reads FAIL, so the default stays until the owner rules', vMove.status === 'FAIL');
+  ok('one recording past the bar reads FAIL', vMove.status === 'FAIL');
   ok('and the FAIL says whose bar it is', /Wren pre-stated on 2026-09-26/.test(vMove.reason || ''));
   ok('checked + excluded = eligible holds across the partition', vHeld.population.checked + vHeld.population.excluded === vHeld.population.eligible);
 

@@ -50826,15 +50826,15 @@
         T.ok('…and by a bounded amount — a refinement, not a relocation', maxD < 200, 'max ' + maxD.toFixed(1) + ' ms');
       }
 
-      /* ── PPG LEG · THE SENTINEL HOLD IS OPT-IN, AND ITS SIZE IS PUBLISHED EITHER WAY ──────────
-         Row 2026-09-26-pat-finger-feet-detected-on-unmasked-156-rows. The node's `analyze` holds the
-         O2Ring `156` markers over before it detects; this leg detects over the raw channel. The
-         worker now carries `opts.holdGaps` so `tools/pat-mask-census.mjs` can measure the move over
-         the SHIPPED function, and the contract this lane pins is the one the owner's ruling rests on:
-         the DEFAULT HOLDS NOTHING, so no published PAT number moved when the switch arrived.
+      /* ── PPG LEG · THE SENTINEL MASK IS THE DEFAULT, AND ITS SIZE IS PUBLISHED EITHER WAY ─────
+         Row 2026-09-26-pat-finger-feet-detected-on-unmasked-156-rows, decision #10512 (2026-11-30).
+         The node's `analyze` holds the O2Ring `156` markers over before it detects and drops every
+         beat whose foot touches one (`gapBeats`). This leg now does both BY DEFAULT, so the PAT
+         tools and PpgDex agree on which rows are absent. `opts.holdGaps === false` is the raw leg,
+         kept for `tools/pat-mask-census.mjs` alone.
          Driven from the COMMITTED finger twin rather than a record built here, for the reason the
          block below gives: an input built inside a test drifts with the test. That twin carries
-         marker rows, and `PPGDSP` is asked for the count independently, so the number this leg
+         marker rows, and `PPGDSP` is asked for the mask independently, so every number this leg
          asserts is READ FROM THE DSP and never written into the test. */
       var eqFin = env.equiv && env.equiv.ppgdex_finger;
       if (!(eqFin && eqFin.input)) {
@@ -50844,23 +50844,74 @@
         var gapN = 0;
         if (recF.gap) for (var gi = 0; gi < recF.gap.length; gi++) if (recF.gap[gi]) gapN++;
         T.ok('ANTI-VACUITY · the DSP marks sentinel samples on this twin at all', !!recF.gap && gapN > 0, 'gap samples ' + gapN);
-        var fRaw = legs.ppg(eqFin.input);
+        /* A foot "touches" a marker when a marked sample lies within the node's foot span of it.
+           The span is READ through `P.gapBeats` on a one-foot probe, never written here. */
+        var touches = function (feetIdx) {
+          var hit = 0;
+          for (var fk = 0; fk < feetIdx.length; fk++) if (P.gapBeats([feetIdx[fk]], [feetIdx[fk]], recF.gap).size) hit++;
+          return hit;
+        };
+        var fDef = legs.ppg(eqFin.input);
         var fOff = legs.ppg(eqFin.input, null, { holdGaps: false });
-        var fHeld = legs.ppg(eqFin.input, null, { holdGaps: true });
-        T.eq('the default path holds NOTHING, so no published foot moved when the switch arrived', fRaw.gapSamplesHeld, null);
-        T.eq('…and an explicit false is the same path', fOff.gapSamplesHeld, null);
-        T.eq('the raw and explicitly-off legs find the same feet', fOff.n, fRaw.n);
-        /* ∅ THE EXPOSURE IS SIZED ON EVERY PATH, so a reader of a default record learns what the
-           hold WOULD cover. A number beside a `null` says the switch is off; both `null` says
-           `parsePPG` published no mask and nobody looked. */
-        T.eq('the default record SIZES what the hold would cover', fRaw.wouldHoldGapSamples, gapN);
-        T.eq('and the held leg reports holding exactly that many', fHeld.gapSamplesHeld, gapN);
-        T.eq('the held leg still sizes the same mask', fHeld.wouldHoldGapSamples, gapN);
+        var fOn = legs.ppg(eqFin.input, null, { holdGaps: true });
+        T.eq('the DEFAULT path holds every marked sample over', fDef.gapSamplesHeld, gapN);
+        T.eq('…and an explicit true is the same path', fOn.n, fDef.n);
+        T.eq('the raw leg (holdGaps:false) holds NOTHING', fOff.gapSamplesHeld, null);
+        T.eq('∅ and the raw leg ran no drop, so its count is null and not 0', fOff.gapFeetDropped, null);
+        T.eq('the DEFAULT leg publishes NO foot that touches a marker', touches(fDef.feetIdx), 0);
+        T.ok('and it reports a MEASURED drop count, 0 included', typeof fDef.gapFeetDropped === 'number' && fDef.gapFeetDropped >= 0, String(fDef.gapFeetDropped));
+        /* ── THE PLANT · the twin's 4 markers sit on no foot, so the drop above runs over nothing.
+           So a marker is written ON every fifth RAW foot of the same twin: the row at that sample
+           index (+1 for the header) carries the device's `156`. The twin's feet sit near 148 (the
+           channel falls at systole), inside the node's isolation band around 156, so the node would
+           rightly read a 156 there as SIGNAL. Every other sample is therefore shifted down by 60 LSB
+           first. A DC shift does not move a band-passed foot, and the planted 156 then stands clear
+           of its neighbours. The DSP is asked whether each planted row is marked; only then do the
+           legs mean anything. */
+        var lines = eqFin.input.split('\n');
+        for (var li = 1; li < lines.length; li++) {
+          if (!lines[li]) continue;
+          var lc = lines[li].split(';');
+          var lv = +lc[lc.length - 1];
+          if (lv !== 156) lc[lc.length - 1] = String(lv - 60);
+          lines[li] = lc.join(';');
+        }
+        var planted = [];
+        for (var pk = 2; pk < fOff.feetIdx.length - 2; pk += 5) {
+          var row = Math.round(fOff.feetIdx[pk]) + 1;
+          var cells = lines[row].split(';');
+          cells[cells.length - 1] = '156';
+          lines[row] = cells.join(';');
+          planted.push(row - 1);
+        }
+        var plantText = lines.join('\n');
+        var recP2 = P.parsePPG(plantText);
+        var nMarked = planted.filter(function (ix) {
+          return recP2.gap && recP2.gap[ix];
+        }).length;
+        T.ok('ANTI-VACUITY · the DSP marks the planted rows as markers', nMarked > 0 && nMarked === planted.length, nMarked + ' of ' + planted.length);
+        var gOff = legs.ppg(plantText, null, { holdGaps: false });
+        var gDef = legs.ppg(plantText);
+        var touchesP = function (feetIdx) {
+          var hit = 0;
+          for (var fk = 0; fk < feetIdx.length; fk++) if (P.gapBeats([feetIdx[fk]], [feetIdx[fk]], recP2.gap).size) hit++;
+          return hit;
+        };
+        var rawTouch = touchesP(gOff.feetIdx);
+        T.ok('ANTI-VACUITY · the RAW leg places feet on the planted markers', rawTouch > 0, rawTouch + ' of ' + gOff.n + ' raw feet');
+        T.eq('the DEFAULT leg publishes NO foot that touches a planted marker', touchesP(gDef.feetIdx), 0);
+        T.ok('and its drop count says it dropped some', gDef.gapFeetDropped > 0, String(gDef.gapFeetDropped));
+        T.eq('the published count is the feet it kept', gDef.n, gDef.feetIdx.length);
+        /* ∅ THE EXPOSURE IS SIZED ON EVERY PATH. A number beside a `null` says the raw leg ran;
+           both `null` says `parsePPG` published no mask and nobody looked. */
+        T.eq('the raw record still SIZES what the hold would cover', fOff.wouldHoldGapSamples, gapN);
+        T.eq('the default record sizes the same mask', fDef.wouldHoldGapSamples, gapN);
         /* CONTROL · the Verity twin carries no marker, so the mask is ABSENT there rather than empty.
            `null` and a measured 0 are different facts and this lane keeps them apart (§∅). */
         if (env.equiv && env.equiv.ppgdex_gapped && env.equiv.ppgdex_gapped.input) {
           var fWrist = legs.ppg(env.equiv.ppgdex_gapped.input);
           T.eq('∅ a wrist layout publishes NO mask, which is not a mask that marks nothing', fWrist.wouldHoldGapSamples, null);
+          T.eq('∅ …and runs no drop, so its drop count is null and not 0', fWrist.gapFeetDropped, null);
         }
       }
       /* ── PPG LEG · a fractional foot must resolve through the MEASURED axis ─────────────────────
