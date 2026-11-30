@@ -1190,6 +1190,15 @@
       }
     }
     if (!pick) return { ok: false, reason: 'no-eeg-channel', channels: labels };
+    /* THE PICK RULE IS STATED, NOT IMPLIED (row `2026-11-30-eegdex-channel-pick-follows-edf-header-order`).
+       With no name given, the node takes the FIRST label that matches `EEG_LABEL_RE` in the header's
+       own order. The pattern ranks no derivation over another, so on a file with two EEG labels the
+       header order decides which one stages: 5,081 of 5,136 SHHS1 headers carry more than one (board
+       #10281). The pick does not change here. What changes is that every successful ingest names its
+       rule and every label the pattern matched, so a reader sees that another derivation sat in the file. */
+    var candidates = [];
+    for (i = 0; i < labels.length; i++) if (EEG_LABEL_RE.test(labels[i])) candidates.push(labels[i]);
+    var rule = opts.channel ? 'named' : 'first-eeg-label-in-header-order';
     var ch = edf.signals[pick];
     /* §∅ — the reader writes `fs: null` when the record duration is zero, which means "no periodic
        sampling", not "zero hertz". A rate we do not have is not recoverable from a sample count. */
@@ -1207,6 +1216,8 @@
       t0Reason: clk ? null : 'edf-header-stamp-unparseable',
       channel: pick,
       channels: labels,
+      channelRule: rule,
+      channelCandidates: candidates,
       unit: ch.dim || null,
       /* THE DECLARED FULL-SCALE RANGE, which only this road has. `cpapdex-edf.js` reads `physMin`
          and `physMax` per signal out of the header, and the rail census below cannot run without
@@ -1474,6 +1485,13 @@
       t0Reason: ck0 ? null : 'host-stamp-unparseable',
       channel: pick,
       channels: names,
+      /* The candidates are the IDENTIFIED electrodes only: an `unidentified-<i>` channel is not known
+         to be EEG, so it is never offered as one. The default is a packing fact (the comment at the
+         pick says why), and the rule says so. */
+      channelRule: opts.channel == null ? 'first-electrode-in-packing-order' : 'named',
+      channelCandidates: names.filter(function (n, k) {
+        return !!lib.EEG_ELECTRODES[k];
+      }),
       /* NO DECLARED RANGE ON THIS ROAD. A Muse notification carries a payload and no full-scale
          declaration, so the rail cell reads `not-applicable` rather than a zero (board #9467). */
       physMin: null,
@@ -1581,6 +1599,10 @@
        draws a column per channel, and a label this node did not read is a fact about the file that
        the analysed channel cannot state (SIGNAL-QUALITY-TABLE §3, board #9464). */
     res.channels = Array.isArray(frame.channels) ? frame.channels.slice() : null;
+    /* HOW THE STAGED CHANNEL WAS CHOSEN, and which other labels the same rule could have taken. A
+       frame from a caller that states no rule carries `null`, never a guessed rule. */
+    res.channelRule = frame.channelRule || null;
+    res.channelCandidates = Array.isArray(frame.channelCandidates) ? frame.channelCandidates.slice() : null;
     /* THE CENSUS RUNS HERE, WHERE THE SAMPLES ARE. `buildNodeExport` never receives the array. */
     res.sqCensus = eegQualityCensus(sig, fs, frame);
     res.refused = refusalBlock();
@@ -2424,6 +2446,10 @@
         nEpochs: summary.nEpochs == null ? null : summary.nEpochs,
         /* The reason the start stamp is absent, beside the absence itself. */
         t0Reason: summary.t0Reason || null,
+        /* THE PICK RULE rides `quality` and not `recording`: `export-schema.js` scrubs `recording` to an
+           allow-list carried by 11 bundles, and `quality` is a declared envelope bag whose keys survive. */
+        channelRule: summary.channelRule || null,
+        channelCandidates: summary.channelCandidates || null,
         refused: summary.refused || refusalBlock()
       },
       ganglior_events: events

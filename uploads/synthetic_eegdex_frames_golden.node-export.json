@@ -130,6 +130,13 @@
     "nUnscorable": 0,
     "nEpochs": 2,
     "t0Reason": null,
+    "channelRule": "first-electrode-in-packing-order",
+    "channelCandidates": [
+      "left-ear",
+      "left-forehead",
+      "right-forehead",
+      "right-ear"
+    ],
     "refused": {
       "contactPct": {
         "value": null,
