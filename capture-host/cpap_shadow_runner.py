@@ -22,20 +22,38 @@ import asyncio
 import logging
 import os
 
-from cpap_detect import extract_fields
+from cpap_detect import LEAK_REFUSED, extract_fields, extract_leak
 from cpap_supervisor import Decision, Observation
 
 import as11_clock
 import as11_cipher
 import as11_pull
 
-__all__ = ["poll_cycle", "run_shadow_loop", "SessionSidecar", "POLL_ITEMS"]
+__all__ = ["poll_cycle", "run_shadow_loop", "SessionSidecar", "POLL_ITEMS", "LEAK_ITEMS"]
 
 log = logging.getLogger(__name__)
 
 # The read-only DataItems each poll needs: explicit therapy state, the mask corroborator, and the
 # MachineMetrics subtree carrying the LastTherapyUseDateTime device-verdict marker.
 POLL_ITEMS = ["FGState", "MaskPressure", "MachineMetrics"]
+
+# ── `Leak` RIDES ITS OWN Get, AND IS DELIBERATELY NOT IN `POLL_ITEMS` ─────────────────────────────
+#
+# The brief's one open item asks whether `Leak` object-validity flips fast and cleanly enough to be
+# promoted from corroborator to primary, and it cannot be asked until the poll records the object. The
+# obvious instrumentation — append "Leak" to POLL_ITEMS — RISKS THE DETECTOR ITSELF, and the risk is
+# not measurable from here. The device refuses `Leak` while it idles (`-11201 InvalidObject`, §4). If a
+# refused item fails the WHOLE `Get`, `get_items` raises, the `except` below reads `get_result = None`,
+# and every idle poll becomes an UNREACHABLE observation — the detector would stop witnessing Standby
+# on exactly the nights it is meant to measure, and `therapy_minutes` would refuse the night for
+# coverage. Whether this device errors the whole response or carries per-item errors in-band is NOT
+# recorded anywhere in the repo, and only the hardware can answer it.
+#
+# A second `Get` needs no answer to that question: it is correct under both encodings, costs one more
+# RPC on a link that is already open and established (the ~1 s connect is the cost, not the round
+# trip), and the refusal arrives where it can be read as the signal it is. It also runs ONLY after the
+# primary read SUCCEEDED, so no reply to the shared rpc_id is ever in flight when it asks.
+LEAK_ITEMS = ["Leak"]
 
 
 async def poll_cycle(
@@ -49,6 +67,7 @@ async def poll_cycle(
     get_items=as11_pull.get_items,
     get_date_time=as11_pull.get_date_time,
     poll_items=POLL_ITEMS,
+    leak_items=LEAK_ITEMS,
 ):
     """One short-connect poll → `(decision, anchor, clock_row)`.
 
@@ -56,7 +75,11 @@ async def poll_cycle(
     `(host_epoch_s, device_epoch_s)` clock pair or None (unread/unparseable); `clock_row` is
     `(host_epoch_s, device_iso, device_epoch_s)` for the AS11CLOCK.csv sidecar. A failed device
     read yields an UNREACHABLE observation (never a fabricated state) and a None anchor. The link
-    is always disconnected in the `finally`."""
+    is always disconnected in the `finally`.
+
+    `Leak` is read on a SECOND `Get` over the same established link, and only after the primary read
+    succeeded — see `LEAK_ITEMS` for why it is not one call. Its three readings and the blank fourth
+    are `cpap_detect.LEAK_*`; nothing classifies on them yet."""
     # The unpack is INSIDE the try, deliberately. If `connect()` returns a malformed tuple the link is
     # already open, and unpacking outside the try would leak it exactly the way a raise inside
     # `_cpap_ble_connect` used to (see the LEAK GUARD there). Defence in depth: the transport closes
@@ -73,6 +96,17 @@ async def poll_cycle(
             get_result = await get_items(write, recv_frame, seal, unseal, poll_items)
         except as11_pull.As11Error:
             get_result = None
+        leak, leak_state = None, None
+        if get_result is not None:
+            try:
+                leak_result = await get_items(write, recv_frame, seal, unseal, leak_items)
+            except as11_pull.As11Error as exc:
+                # A REFUSAL IS THE SIGNAL; ANY OTHER FAILURE IS NO READING. `is_invalid_object` keeps
+                # those apart, and the blank state says we did not measure validity this poll rather
+                # than claiming the device refused.
+                leak_state = LEAK_REFUSED if as11_pull.is_invalid_object(exc) else None
+            else:
+                leak, leak_state = extract_leak(leak_result)
         try:
             device_iso = await get_date_time(write, recv_frame, seal, unseal)
         except as11_pull.As11Error:
@@ -83,7 +117,15 @@ async def poll_cycle(
             obs = Observation(host_ms=host_ms, reachable=False)
         else:
             fg, use, mask = extract_fields(get_result)
-            obs = Observation(host_ms=host_ms, reachable=True, fg_state=fg, last_therapy_use=use, mask_pressure=mask)
+            obs = Observation(
+                host_ms=host_ms,
+                reachable=True,
+                fg_state=fg,
+                last_therapy_use=use,
+                mask_pressure=mask,
+                leak=leak,
+                leak_state=leak_state,
+            )
         decision = supervisor.observe(obs)
 
         device_epoch = as11_clock.parse_device_epoch_s(device_iso)

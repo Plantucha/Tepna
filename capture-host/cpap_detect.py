@@ -25,7 +25,16 @@ import re
 
 from cpap_supervisor import Observation, TherapyState
 
-__all__ = ["parse_use_marker", "extract_fields", "build_observation", "ShadowDetector"]
+__all__ = [
+    "parse_use_marker",
+    "extract_fields",
+    "extract_leak",
+    "build_observation",
+    "ShadowDetector",
+    "LEAK_VALID",
+    "LEAK_REFUSED",
+    "LEAK_UNSERVED",
+]
 
 # Explicit ISO-8601 date-time head (fractional seconds / trailing zone ignored — we only need a
 # monotonic ordering, not a displayed time). Regex the format; never new Date / locale parse.
@@ -65,6 +74,34 @@ def _as_float(raw) -> float | None:
         val = float(raw)
         return val if math.isfinite(val) else None  # a nan or inf is no pressure, and None says so
     return None
+
+
+# ── `Leak` OBJECT-VALIDITY — the three readings this signal actually has ──────────────────────────
+#
+# The AS11 serves `Leak` while it treats and refuses the same object with `-11201 InvalidObject` while
+# it idles (MEASURED, §4 of AS11-AUTO-SESSION-DETECTION-2026-08-24-BRIEF). So the signal the brief's
+# open item asks about is the OBJECT'S VALIDITY, not its number, and the number is recorded beside it.
+#
+# ⚠️ THE STATE IS NOT A BOOLEAN, because three things can happen and only two of them are answers:
+LEAK_VALID = "valid"  # the device served a finite number
+LEAK_REFUSED = "refused"  # the device refused the object (-11201) — a reading ABOUT the object
+LEAK_UNSERVED = "unserved"  # the read returned, carrying no number we can use
+# and a BLANK state (None) is the fourth case: we never asked, or the ask failed for a reason that is
+# no reading at all. §∅ — an unmeasured validity is null, never `unserved` and never `refused`.
+
+
+def extract_leak(get_result) -> tuple:
+    """A `Get(["Leak"])` result → `(leak, leak_state)`. PURE.
+
+    `LEAK_UNSERVED` covers both encodings of a refusal we have NOT measured the device to use: an
+    absent key and an in-band error object in place of the value. Neither can be told from the other
+    here, and neither may be read as `LEAK_VALID` — a blank number beside `valid` would say the device
+    answered 0 leak when it answered nothing. The refusal arm lives in the caller, because only the
+    caller sees the exception the device's refusal arrives as."""
+    val = _as_float(get_result.get("Leak")) if isinstance(get_result, dict) else None
+    if val is None:
+        return None, LEAK_UNSERVED
+    return val, LEAK_VALID
 
 
 def extract_fields(get_result: dict) -> tuple:

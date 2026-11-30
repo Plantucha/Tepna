@@ -876,3 +876,38 @@ def test_an_undiscriminated_fault_is_None_never_a_guess():
     assert P.fault_kind(OSError(110, "Connection timed out")) is None
     assert P.fault_kind("") is None
     assert P.fault_kind(None) is None
+
+
+# ── is_invalid_object · the device REFUSING a named object is a reading, not a fault ────────────
+
+
+def test_an_invalid_object_refusal_is_recognised_by_code_or_by_name():
+    """The AS11 refuses `Leak` with `-11201 InvalidObject` while it idles. The code is the protocol's
+    identity and the name is the firmware's label — either one identifies the refusal."""
+    assert P.is_invalid_object(P.As11Error("RPC 17 failed: {'code': -11201, 'message': 'InvalidObject'}"))
+    assert P.is_invalid_object("RPC 17 failed: code -11201")
+    assert P.is_invalid_object("RPC 17 failed: InvalidObject")
+    assert P.is_invalid_object("invalidobject")
+
+
+def test_the_code_is_bounded_on_both_sides():
+    """The unanchored-substring error this repo keeps finding: a longer code must not match."""
+    assert not P.is_invalid_object("RPC 17 failed: code -112010")
+    assert not P.is_invalid_object("RPC 17 failed: code x-11201")
+    assert not P.is_invalid_object("RPC 17 failed: code -112012")
+
+
+def test_a_transport_failure_is_NOT_a_refusal():
+    """🔴 THE DISTINCTION IS THE MEASUREMENT. A refusal says the object is unavailable in this device
+    state; a timeout says nothing about the object at all, and recording it as a refusal would
+    fabricate a validity reading."""
+    assert not P.is_invalid_object(TimeoutError("timed out"))
+    assert not P.is_invalid_object(P.As11Error("no reply"))
+    assert not P.is_invalid_object("")
+    assert not P.is_invalid_object(None)
+
+
+def test_a_key_rejection_is_not_a_refusal_either():
+    """The two codes are different faults with different remedies (re-pair vs. nothing)."""
+    assert not P.is_invalid_object(P.As11Error("RPC 10 failed: code -11005 VerificationFailure"))
+    assert P.fault_kind(P.As11Error("RPC 17 failed: code -11201 InvalidObject")) is None
