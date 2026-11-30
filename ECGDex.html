@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="d393155ed83f" data-compute-hash="f312251a1b56">
+<html lang="en" data-manifest-hash="fc270ac8ed9e" data-compute-hash="202c016c4585">
 <head>
 <!--
   ECGDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/YluzYSzOnZQemAhPOl4Gcj+PuiKDTc2xbW+i4bhHww=' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-1jzVwkI1MT5YI/yHixdQMgKWMduI/vDiWSSZKkcgxKk=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-F391k0cZnNTU2XYzVQgenmAWmt9T0fiS5OJIYTwBIiE=' 'sha256-HFbeC2ccorXKIkmAm7K1+BnVi05+S27G6xG0wYr7Uso=' 'sha256-Hjjq/dyCl54f7PO5KlTqSvb1kgh7Gm/NWD/7cWt770E=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-Tm/2IgfxZbWk6w+yIGtxAEq3vB+fiS+Z3tWezuN7fT0=' 'sha256-X8zUs0XMvO8neK98Wb8LRLo/f80DisUg4i8wa3yNOFc=' 'sha256-Xk1LUlwhgJUpjMePWg/WQTP8Z2kUVjWSpT+nOS8FlDA=' 'sha256-cWOq6EMJZAl25k3rr7AGYBYvY2pS+uA9waeFedwGgN4=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-mF+PdfAeLvFeOCuGmhc6kEZT+YwEdjF1893CQx//cWI=' 'sha256-orvBZlJUlXU6Xdf1LiHeobOeqZWhzFkmKqQ5+UypHKU=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-rGLXpq6j83e52OeAgGBacK4aHjjThJi9JZ+3sNfxISw=' 'sha256-rqFvodPrsxeOtGwwDeja67JtQIIRdLZOKF57p5OKl1c=' 'sha256-sCBaMmoKT0Ws3VerjCfde5tDT+xro/2PUbFgDCfRX3A=' 'sha256-w+K4SClv2KqkqS1q3YkYrs1abMotyr4n5k3ifd3W5es=' 'sha256-w3bOWyLU17SvzIIUZcYV7sI9k/BNDM8hQvgemwvXb3I=' 'sha256-y9k3ZpH1GfoJB8q9ZWe6wizJQDR9gaiLWlu3Fl0QNCE='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/YluzYSzOnZQemAhPOl4Gcj+PuiKDTc2xbW+i4bhHww=' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-1jzVwkI1MT5YI/yHixdQMgKWMduI/vDiWSSZKkcgxKk=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-F391k0cZnNTU2XYzVQgenmAWmt9T0fiS5OJIYTwBIiE=' 'sha256-HFbeC2ccorXKIkmAm7K1+BnVi05+S27G6xG0wYr7Uso=' 'sha256-Hjjq/dyCl54f7PO5KlTqSvb1kgh7Gm/NWD/7cWt770E=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-Tm/2IgfxZbWk6w+yIGtxAEq3vB+fiS+Z3tWezuN7fT0=' 'sha256-X8zUs0XMvO8neK98Wb8LRLo/f80DisUg4i8wa3yNOFc=' 'sha256-Xk1LUlwhgJUpjMePWg/WQTP8Z2kUVjWSpT+nOS8FlDA=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-orvBZlJUlXU6Xdf1LiHeobOeqZWhzFkmKqQ5+UypHKU=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-rGLXpq6j83e52OeAgGBacK4aHjjThJi9JZ+3sNfxISw=' 'sha256-rqFvodPrsxeOtGwwDeja67JtQIIRdLZOKF57p5OKl1c=' 'sha256-sCBaMmoKT0Ws3VerjCfde5tDT+xro/2PUbFgDCfRX3A=' 'sha256-w+K4SClv2KqkqS1q3YkYrs1abMotyr4n5k3ifd3W5es=' 'sha256-w3bOWyLU17SvzIIUZcYV7sI9k/BNDM8hQvgemwvXb3I=' 'sha256-y9k3ZpH1GfoJB8q9ZWe6wizJQDR9gaiLWlu3Fl0QNCE=' 'sha256-yOwEHRt3qNm3VfY4CEmsvVQstoWLUp2Qi/r+UeAVnUU='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>ECGDex — Raw ECG Analyzer · v3.1.0</title>
@@ -7089,7 +7089,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     var groups = opts.groups || MANIFESTS[node] || MANIFESTS.oxydex;
     var mount = typeof opts.mount === 'string' ? global.document.getElementById(opts.mount) : opts.mount;
     if (!mount) {
-      mount = global.document.getElementById('pbody') || global.document.getElementById('profileBody');
+      mount = global.document.getElementById('profileBody');
     }
     if (!mount) return;
     var onChange = opts.onChange || function () {};
@@ -12401,17 +12401,18 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
  * file unchanged (`pfeat55`, `softmax`).
  *
  * So the generic parts live here, under a name that no node owns. The EEG
- * evaluator still holds its own copies, and it is NOT changed by the pull
- * request that adds this file: a delegation moves EEGDex's `manifestHash` and
- * its `computeHash`, so every corpus-backed EEGDex fixture would owe
- * re-verification in the same diff as a new port. That delegation is its own
- * unit (board decision #10200).
+ * evaluator held its own copies of all three until 2026-11-30, when the
+ * delegation unit (board decision #10200) landed: `eegdex-stage-model.js` now
+ * calls `prepare`, `pfeat55` and `softmax` here and keeps only its four EEG
+ * design kinds and its own refusal rule. So THERE IS ONE COPY OF EACH, and
+ * `tests/dex-tests.js` asserts that: the EEG module's `pfeat55` and `softmax`
+ * ARE these functions, and its `prepare` is the thin block-fixing wrapper.
  *
- * ⚠ SO `pfeat55`, `softmax` AND `prepare` EXIST TWICE UNTIL THAT UNIT LANDS.
- * Neither copy can drift in silence: each is pinned by its own model's
- * committed vector, AND `tests/dex-tests.js` holds this file's three functions
- * against `EEGSTAGE`'s cell for cell over a seeded night. A change to either
- * copy alone reds that group.
+ * ⚠ TWO NODES NOW READ THESE THREE FUNCTIONS, so a change to any of them moves
+ * the `manifestHash` AND the `computeHash` of every bundle that carries this
+ * file, and every corpus-backed fixture of each owes re-verification in the
+ * same diff. Both model lines are also pinned by their own committed vector,
+ * so a change in arithmetic reds those vectors first.
  *
  * ── THE NUMBER TYPES ARE PART OF THE CONTRACT ────────────────────────────────
  * The prepared inputs and every design column round to 32-BIT floats, and the
@@ -12449,8 +12450,10 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
   const f32 = Math.fround;
 
   /* THE DEFAULT IS THE EEG FILE'S FIXED BLOCK (Kestrel, board #10180 item 2): a model file
-     with no `inputs.blocks` keeps one block of 35, so the EEG file and its fixtures stay
-     byte-identical when `eegdex-stage-model.js` later delegates here. */
+     with no `inputs.blocks` keeps one block of 35, which is what kept the EEG file and its
+     fixtures byte-identical when `eegdex-stage-model.js` delegated here on 2026-11-30. That
+     file asserts this shape on every call, so a change here reds it rather than moving an
+     EEG posterior in silence. */
   const DEFAULT_BLOCKS = [{ prefix: 'eeg.', first: 0, count: 35 }];
 
   /* THE REACH OF A SECOND PASS, AS A PROPERTY OF THE SCHEMA AND NOT OF ONE FILE. `pfeat55` reads a
