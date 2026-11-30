@@ -2105,6 +2105,39 @@
         "DEVICE-TIME-HANDLING-2026-10-29-BRIEF.md"
       ],
       "notes": ""
+    },
+    {
+      "version": "3.2.0",
+      "date": "2026-11-30",
+      "bump": "minor",
+      "name": "",
+      "manifestHashes": {
+        "ECGDex": "e1e86944389f",
+        "OxyDex": "4577adb8e56f",
+        "PulseDex": "66c0459f348b",
+        "GlucoDex": "e40708178a59",
+        "PpgDex": "47a04cb375b4",
+        "HRVDex": "b2ee000d257f",
+        "CPAPDex": "6c87d661f770",
+        "Integrator": "ab6d2a2a7e1f",
+        "MotionDex": "ca9d1765aa99",
+        "EEGDex": "ea903f5c9d2c"
+      },
+      "briefs": [
+        "AS11-AUTO-SESSION-DETECTION-2026-08-24-BRIEF.md",
+        "BATTERY-VS-SIGNAL-QUALITY-2026-11-29-BRIEF.md",
+        "ECGDEX-STAGE-FORMULA-2026-11-29-BRIEF.md",
+        "VIGIL-SELF-SUSTAINED-FOLDING-2026-09-01-BRIEF.md",
+        "MUSE-ATHENA-PROTOCOL-2026-11-14-BRIEF.md",
+        "OXYDEX-STAGE-FORMULA-2026-11-29-BRIEF.md",
+        "CAPTURE-NIGHT-SEAL-2026-09-21-BRIEF.md",
+        "TRIO-OUT-OF-GIT-2026-11-28-BRIEF.md",
+        "WITHINGS-ADAPTERS-2026-11-29-BRIEF.md",
+        "WRIST-STAGER-AGREEMENT-2026-11-29-BRIEF.md",
+        "WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md",
+        "EEGDEX-BUILD-BRIEF.md"
+      ],
+      "notes": ""
     }
   ]
 }
