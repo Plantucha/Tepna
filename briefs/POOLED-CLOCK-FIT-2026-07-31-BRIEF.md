@@ -29,6 +29,11 @@ Sliding a single candidate offset across the night and scoring *all* channels at
 eight-to-ten wearable impulse channels as partners. **29 are pre-correction** (before the ResMed timezone
 fix, so the true offset is known to sit near +38 min); 2 are post-correction.
 
+> **Night labels are ordinals, not dates (de-dated 2026-11-30).** Nights 1 to 47 are the nights this
+> brief names, in capture order. Nights 43 and 44 are the two post-correction nights; nights 45 to 47
+> postdate the brief (§4a). Five of the nine exports-only nights of §8.4 carry no label in the brief, so
+> they have no ordinal. The owner ruled on 2026-09-24 that per-night values stay off the public repo.
+
 | selection rule | pre-correction nights landing in the 36–42 min band |
 |---|---|
 | **cluster vote — what ships today** | 22 / 25 |
@@ -37,8 +42,8 @@ fix, so the true offset is known to sit near +38 min); 2 are post-correction.
 | **POOLED joint fit** | **29 / 29** |
 
 The vote and the strongest-channel rules can only be scored on the 25 nights that produced a number at
-all. **The pooled fit resolves 4 nights the per-channel path could not fit** — 2026-06-14, 06-19, 07-05,
-07-25 — where every individual channel failed `too few events` / `too few pairs to refine`. Eight weak
+all. **The pooled fit resolves 4 nights the per-channel path could not fit** — nights 8, 13, 26,
+and 39 — where every individual channel failed `too few events` / `too few pairs to refine`. Eight weak
 channels together carry what none carries alone. That is the whole argument for pooling in one sentence.
 
 ### The statistic
@@ -62,7 +67,7 @@ needs an allow-list of trustworthy channels will be wrong the first time a node 
 
 ## 2 · Why the current architecture fails — three confirmed instances
 
-**(a) It ignores evidence strength entirely.** 2026-06-15, corroborated by 2 nodes, reports **1.53 min**:
+**(a) It ignores evidence strength entirely.** Night 9, corroborated by 2 nodes, reports **1.53 min**:
 
 ```
    .     OxyDex/desat_event        40.23 min  CI[2398,2420]  n=28  peak=6.75   ← strongest, ignored
@@ -71,16 +76,16 @@ AGREED   ECGDex/movement_onset      4.50 min  CI[ 246, 292]  n=31  peak=4.46
 AGREED   PpgDex/movement_onset      1.18 min  CI[  32,  75]  n=29  peak=3.40
 ```
 
-Three weak channels outvoted one strong one on node count alone. The same pattern loses 2026-06-25
-(desat, peak 9.34, says 40.22 → vote says 27.10) and 2026-07-02 (desat, peak 9.63, says 39.70 → vote says
+Three weak channels outvoted one strong one on node count alone. The same pattern loses night 16
+(desat, peak 9.34, says 40.22 → vote says 27.10) and night 23 (desat, peak 9.63, says 39.70 → vote says
 31.98). **`peakOverFloor` and the CI width are computed, reported to the user, and then discarded by the
 thing that picks the winner.**
 
 **(b) `agreeSec` does not bound what it appears to bound.** Cluster tolerance is applied between
 *adjacent sorted members*, so clusters **chain**: 1.18 → 1.53 → 4.50 merges into one "agreeing" set
 spanning **199 s**, wider than the 180 s tolerance that supposedly defines agreement. The UI then prints
-*"sensors agree within 199 s"*. Two of 25 nights exceed the tolerance this way (06-15 at 199 s, 07-09 at
-237 s); on 07-09 it is harmless, on 06-15 it is what merges the three weak channels into a winner.
+*"sensors agree within 199 s"*. Two of 25 nights exceed the tolerance this way (night 9 at 199 s, night 30 at
+237 s); on night 30 it is harmless, on night 9 it is what merges the three weak channels into a winner.
 
 **(c) Ties.** Fixed in #589 by reporting rather than breaking them — but a tie is only reachable because
 the ranking is a coarse three-key sort over discarded evidence. Under pooling there is one continuous
@@ -116,12 +121,12 @@ that is honest about this: a lone night is weak evidence even when the corpus is
 ## 4 · It answers the parent brief's open prediction
 
 `CROSS-DEVICE-CLOCK-SKEW` §2b predicts that after the timezone correction the offset should **flip sign
-to ≈ 21 min ahead**, not fall to zero. The per-channel fit could say nothing: 2026-07-29 came back
-`uncorroborated`, 2026-07-30 `AMBIGUOUS`. Pooled:
+to ≈ 21 min ahead**, not fall to zero. The per-channel fit could say nothing: night 43 came back
+`uncorroborated`, night 44 `AMBIGUOUS`. Pooled:
 
 ```
-2026-07-29   -22.33 min   (Z 9.9)
-2026-07-30   -21.17 min   (Z 6.2)
+night 43   -22.33 min   (Z 9.9)
+night 44   -21.17 min   (Z 6.2)
 ```
 
 Two independent nights, agreeing within **1.16 min**, at **−21.7 ± 0.6**. Under the null, two peaks
@@ -132,18 +137,18 @@ settles it. But the prediction is no longer untestable, which it was for the who
 
 ### 4a · CONFIRMED 2026-08-04 — the third night landed
 
-`2026-08-01`, a night that postdates this brief, run through the same path
-(`trio-batch --cpap … --night 2026-08-01`):
+Night 45, a night that postdates this brief, run through the same path
+(`trio-batch --cpap … --night <that night>`):
 
 ```
-2026-08-01   -22.13 min (-1328 s)   ±3 s   Z 8.1 vs own null 7.1   p 0.0323   [13 apnea events]
+night 45   -22.13 min (-1328 s)   ±3 s   Z 8.1 vs own null 7.1   p 0.0323   [13 apnea events]
 ```
 
 | night | offset | Z | vs own null |
 |---|---|---|---|
-| 2026-07-29 | −22.33 min | 9.9 | — |
-| 2026-07-30 | −21.17 min | 6.2 | inside the null range |
-| **2026-08-01** | **−22.13 min** | **8.1** | **clears it, p = 0.032** |
+| 43 | −22.33 min | 9.9 | — |
+| 44 | −21.17 min | 6.2 | inside the null range |
+| **45** | **−22.13 min** | **8.1** | **clears it, p = 0.032** |
 
 Three independent nights at **−21.9 ± 0.6 min**, spanning 1.16 min. `CROSS-DEVICE-CLOCK-SKEW` §2b's
 prediction — that the post-timezone-correction offset flips sign to ≈21 min rather than falling to zero
@@ -152,9 +157,9 @@ prediction — that the post-timezone-correction offset flips sign to ≈21 min 
 **Two nights were tried and correctly refused**, which is the in-run null of §5.2 working as designed
 rather than a shortage of data:
 
-* `2026-08-03` — **−65.06 min, p 0.710, 9 apnea events**, with its own channels peaking 46 min apart
+* Night 47 — **−65.06 min, p 0.710, 9 apnea events**, with its own channels peaking 46 min apart
   (`autonomic_surge` −90.00, `stage_light` −44.33). Indistinguishable from that night's own null.
-* `2026-08-02` — produced no fit at all.
+* Night 46 — produced no fit at all.
 
 A pooled estimator that reported −65 min from nine events would have been worse than useless. The
 self-calibrating null §5.2 chose over a corpus constant is what rejects it, and it rejected the night
@@ -209,7 +214,7 @@ be comparable on the corpus for at least one cycle.
   The pooled fit could be systematically wrong in a way the vote is not, and the band would hide it. The
   ACC↔ACC control of the parent's §2c is the pattern to reuse: plant a known offset and check recovery.
   **This is the single most valuable thing execution can add.**
-- **9 nights could not be re-folded** (2026-07-16 … 07-24, raw data gone from every tree), so the
+- **9 nights could not be re-folded** (captured between nights 34 and 39, raw data gone from every tree), so the
   comparison is 31 nights, not the full 40. Whatever survives on disk should be checked before cutover.
 - **±45 s window and 5 s grid are unvalidated choices.** They were picked to match §1's ±60 s
   coincidence and have not been swept. A sensitivity sweep belongs in execution.
@@ -246,41 +251,41 @@ be comparable on the corpus for at least one cycle.
 
 | night | apneas | vote (min) | vote conf | **pooled (min)** | Z | nullZ | p | pooled conf |
 |---|---|---|---|---|---|---|---|---|
-| 2026-06-10 | 18 | 38.65 | yes | **38.78** | 10.84 | 7.62 | 0.032 | yes |
-| 2026-06-11 | 24 | 38.77 | yes | **38.50** | 11.25 | 8.66 | 0.032 | yes |
-| 2026-06-12 | 20 | 37.90 | yes | **38.17** | 11.02 | 7.92 | 0.032 | yes |
-| 2026-06-14 | 8 | — *(no channel fit)* | no | **38.17** | 8.92 | 8.48 | 0.032 | yes |
-| 2026-06-15 | 37 | 1.53 ⚠ | **yes** | **39.05** | 10.82 | 8.69 | 0.032 | yes |
-| 2026-06-16 | 18 | 38.70 | yes | **38.13** | 17.25 | 11.31 | 0.032 | yes |
-| 2026-06-19 | 13 | — *(no channel fit)* | no | **38.02** | 10.38 | 13.11 | 0.097 | no |
-| 2026-06-20 | 21 | 38.52 | yes | **38.28** | 10.08 | 7.88 | 0.032 | yes |
-| 2026-06-24 | 14 | 38.67 | yes | **39.23** | 12.18 | 9.78 | 0.032 | yes |
-| 2026-06-25 | 35 | 27.10 ⚠ | no | **38.88** | 8.81 | 8.97 | 0.065 | no |
-| 2026-06-27 | 53 | 39.43 | no | **39.08** | 8.15 | 7.40 | 0.032 | yes |
-| 2026-06-28 | 23 | 38.52 | yes | **38.15** | 11.16 | 7.71 | 0.032 | yes |
-| 2026-06-29 | 20 | 37.43 | yes | **38.07** | 14.48 | 11.40 | 0.032 | yes |
-| 2026-06-30 | 11 | 37.62 | yes | **41.15** | 10.84 | 11.27 | 0.065 | no |
-| 2026-07-01 | 24 | 39.12 | yes | **38.92** | 11.12 | 9.14 | 0.032 | yes |
-| 2026-07-02 | 24 | 31.98 ⚠ | no | **37.98** | 13.32 | 9.61 | 0.032 | yes |
-| 2026-07-04 | 30 | 38.72 | yes | **38.28** | 11.86 | 10.45 | 0.032 | yes |
-| 2026-07-05 | 9 | — *(no channel fit)* | no | **38.78** | 8.71 | 7.55 | 0.032 | yes |
-| 2026-07-06 | 32 | 37.70 | yes | **37.90** | 8.56 | 10.32 | 0.129 | no |
-| 2026-07-07 | 18 | 38.23 | no | **38.70** | 7.70 | 8.31 | 0.097 | no |
-| 2026-07-08 | 42 | 37.88 | yes | **38.07** | 10.87 | 7.78 | 0.032 | yes |
-| 2026-07-09 | 17 | 38.27 | yes | **37.82** | 9.62 | 9.52 | 0.032 | yes |
-| 2026-07-11 | 17 | 39.35 | no | **37.52** | 9.28 | 8.83 | 0.032 | yes |
-| 2026-07-12 | 13 | 38.42 | no | **38.78** | 8.13 | 7.68 | 0.032 | yes |
-| 2026-07-13 | 13 | 38.13 | yes | **38.80** | 6.94 | 7.49 | 0.129 | no |
-| 2026-07-25 | 8 | — *(no channel fit)* | no | **38.68** | 7.56 | 8.79 | 0.161 | no |
-| 2026-07-26 | 28 | 38.20 | yes | **37.92** | 16.00 | 9.02 | 0.032 | yes |
-| 2026-07-27 | 16 | 38.12 | yes | **38.55** | 11.43 | 8.40 | 0.032 | yes |
-| 2026-07-28 | 12 | 40.03 | yes | **38.58** | 8.85 | 8.16 | 0.032 | no *(ambiguous)* |
-| 2026-07-29 | 26 | −43.47 ⚠ | no | **−22.25** | 9.94 | 12.61 | 0.194 | no |
-| 2026-07-30 | 19 | −21.82 ⚠ | no | **−21.13** | 6.21 | 9.19 | 0.516 | no |
+| 4 | 18 | 38.65 | yes | **38.78** | 10.84 | 7.62 | 0.032 | yes |
+| 5 | 24 | 38.77 | yes | **38.50** | 11.25 | 8.66 | 0.032 | yes |
+| 6 | 20 | 37.90 | yes | **38.17** | 11.02 | 7.92 | 0.032 | yes |
+| 8 | 8 | — *(no channel fit)* | no | **38.17** | 8.92 | 8.48 | 0.032 | yes |
+| 9 | 37 | 1.53 ⚠ | **yes** | **39.05** | 10.82 | 8.69 | 0.032 | yes |
+| 10 | 18 | 38.70 | yes | **38.13** | 17.25 | 11.31 | 0.032 | yes |
+| 13 | 13 | — *(no channel fit)* | no | **38.02** | 10.38 | 13.11 | 0.097 | no |
+| 14 | 21 | 38.52 | yes | **38.28** | 10.08 | 7.88 | 0.032 | yes |
+| 15 | 14 | 38.67 | yes | **39.23** | 12.18 | 9.78 | 0.032 | yes |
+| 16 | 35 | 27.10 ⚠ | no | **38.88** | 8.81 | 8.97 | 0.065 | no |
+| 18 | 53 | 39.43 | no | **39.08** | 8.15 | 7.40 | 0.032 | yes |
+| 19 | 23 | 38.52 | yes | **38.15** | 11.16 | 7.71 | 0.032 | yes |
+| 20 | 20 | 37.43 | yes | **38.07** | 14.48 | 11.40 | 0.032 | yes |
+| 21 | 11 | 37.62 | yes | **41.15** | 10.84 | 11.27 | 0.065 | no |
+| 22 | 24 | 39.12 | yes | **38.92** | 11.12 | 9.14 | 0.032 | yes |
+| 23 | 24 | 31.98 ⚠ | no | **37.98** | 13.32 | 9.61 | 0.032 | yes |
+| 25 | 30 | 38.72 | yes | **38.28** | 11.86 | 10.45 | 0.032 | yes |
+| 26 | 9 | — *(no channel fit)* | no | **38.78** | 8.71 | 7.55 | 0.032 | yes |
+| 27 | 32 | 37.70 | yes | **37.90** | 8.56 | 10.32 | 0.129 | no |
+| 28 | 18 | 38.23 | no | **38.70** | 7.70 | 8.31 | 0.097 | no |
+| 29 | 42 | 37.88 | yes | **38.07** | 10.87 | 7.78 | 0.032 | yes |
+| 30 | 17 | 38.27 | yes | **37.82** | 9.62 | 9.52 | 0.032 | yes |
+| 32 | 17 | 39.35 | no | **37.52** | 9.28 | 8.83 | 0.032 | yes |
+| 33 | 13 | 38.42 | no | **38.78** | 8.13 | 7.68 | 0.032 | yes |
+| 34 | 13 | 38.13 | yes | **38.80** | 6.94 | 7.49 | 0.129 | no |
+| 39 | 8 | — *(no channel fit)* | no | **38.68** | 7.56 | 8.79 | 0.161 | no |
+| 40 | 28 | 38.20 | yes | **37.92** | 16.00 | 9.02 | 0.032 | yes |
+| 41 | 16 | 38.12 | yes | **38.55** | 11.43 | 8.40 | 0.032 | yes |
+| 42 | 12 | 40.03 | yes | **38.58** | 8.85 | 8.16 | 0.032 | no *(ambiguous)* |
+| 43 | 26 | −43.47 ⚠ | no | **−22.25** | 9.94 | 12.61 | 0.194 | no |
+| 44 | 19 | −21.82 ⚠ | no | **−21.13** | 6.21 | 9.19 | 0.516 | no |
 
 **29 / 29 pre-correction nights in band** (37.52 … 41.15, median 38.50) against **22 / 25** for the
-vote, reproducing §1 exactly. The four nights no channel could fit individually — 06-14, 06-19, 07-05,
-07-25 — all resolve, all in band. Whole corpus: **2.3 s**, 66–156 ms per night including 30 null refits.
+vote, reproducing §1 exactly. The four nights no channel could fit individually — nights 8, 13, 26,
+and 39 — all resolve, all in band. Whole corpus: **2.3 s**, 66–156 ms per night including 30 null refits.
 
 ### 8.2 · The property that matters more than the headline — and its correction
 
@@ -288,7 +293,7 @@ vote, reproducing §1 exactly. The four nights no channel could fit individually
 >
 > The paragraph below claimed **21/21 confident nights in band** and concluded the null is
 > *"conservative, never wrong-directioned."* Re-run on the maximum corpus of **45 nights** (§8.4) it is
-> **26/27**: **2026-07-23 is `confident` (p=0.032, Z 9.24) at 35.18 min, outside the band.**
+> **26/27**: **night 37 is `confident` (p=0.032, Z 9.24) at 35.18 min, outside the band.**
 >
 > This is the *same mistake in the same shape* as the parent brief's retracted `7/7` — a clean
 > separation seen on a subset, stated as a property, falsified by more nights — and it was written into
@@ -301,7 +306,7 @@ vote, reproducing §1 exactly. The four nights no channel could fit individually
 > - **41/43 in band** vs the vote's 30/36;
 > - **27 confident, 26 of them in band** — one error;
 > - **16 not confident, 15 of them in band** — so confidence is still withheld from correct answers far
->   more often than it is granted to wrong ones, and the *other* out-of-band night (2026-06-26, 22.07
+>   more often than it is granted to wrong ones, and the *other* out-of-band night (night 17, 22.07
 >   min) is correctly flagged not-confident.
 >
 > "Never wrong-directioned" is **withdrawn**. It fails once in 27. See §8.5 for what that night is.
@@ -310,7 +315,7 @@ The original text, kept rather than deleted so the correction has something to c
 the pooled fit calls confident is in the band: 21/21. Every night it is not confident is also in the
 band: 8/8. So the in-run null is conservative, never wrong-directioned — it withholds confidence from
 correct answers rather than granting it to wrong ones. That is the failure direction to want, and it is
-the opposite of the vote, whose one `confident` error (2026-06-15, 1.53 min) is what §2 retracts."*
+the opposite of the vote, whose one `confident` error (night 9, 1.53 min) is what §2 retracts."*
 
 It also settles §5.2's open choice. The gap shuffle preserves the anchor count, span and interval
 distribution, so it degrades honestly on **periodic** anchors: a periodic train reproduces itself under
@@ -344,19 +349,19 @@ however high its Z` — Z 15.22 against nullZ 15.22).
 Two separate extensions get to 45, and the reason each was previously excluded is worth stating because
 neither exclusion was ever about the clock:
 
-1. **+9 exports-only nights (2026-07-16 … 07-24).** Raw data is gone from every tree, but the folded
+1. **+9 exports-only nights (captured between nights 34 and 39).** Raw data is gone from every tree, but the folded
    exports survive in `uploads/trio` from an earlier run (all nine share one `codeDigest`
    `5b42a5b3d20225a8`, against the current `08fc858a788f4880`). They are therefore **stale but
    internally consistent**, and cannot be regenerated. Eight of the nine behave indistinguishably from
    freshly-folded nights (§8.5 checks this rather than assuming it).
-2. **+5 nights admitted by `--min-overlap 0` (06-17, 06-18, 06-26, 07-03, 07-10).** These were rejected
+2. **+5 nights admitted by `--min-overlap 0` (nights 11, 12, 17, 24 and 31).** These were rejected
    for having only **0.0–0.8 h of three-way overlap**, below the 1 h floor. That floor is a **fusion**
    precondition — `tch-multinight` needs ≥12 five-minute epochs of genuine three-way concurrency. **The
    clock fit needs no such thing:** it consumes CPAP anchors plus whatever wearable channels exist, and
    each node's export is full-length regardless of how little the three overlap. Excluding them was
    correct for fusion and wrong for this question.
 
-Nights genuinely beyond reach: **2026-06-06, 06-07, 06-09, 06-13** carry only two devices (ECG+SpO2, or
+Nights genuinely beyond reach: **nights 1, 2, 3 and 7** carry only two devices (ECG+SpO2, or
 SpO2 alone), so `trio-batch` will not emit them at all. A 2-device night is perfectly fittable in
 principle — the estimator degrades by design — so this is a *tool* limit, not a data limit. Recorded in
 the follow-up rather than fixed here.
@@ -367,14 +372,14 @@ They carry **5–8 channels** where a normal night has 10–12:
 
 | night | apneas | chans | vote | pooled | Z | p | confident |
 |---|---|---|---|---|---|---|---|
-| 2026-06-17 | 14 | 8 | 37.98 | **38.97** | 6.03 | 0.065 | no |
-| 2026-06-18 | 29 | 5 | 25.98 ⚠ | **39.20** | 12.89 | 0.032 | **yes** |
-| 2026-06-26 | 17 | 7 | 39.97 | **22.07** ✗ | 8.55 | 0.097 | **no** ✓ |
-| 2026-07-03 | 26 | 6 | — | **36.22** | 9.00 | 0.097 | no |
-| 2026-07-10 | 14 | 6 | — | **39.22** | 10.06 | 0.065 | no |
+| 11 | 14 | 8 | 37.98 | **38.97** | 6.03 | 0.065 | no |
+| 12 | 29 | 5 | 25.98 ⚠ | **39.20** | 12.89 | 0.032 | **yes** |
+| 17 | 17 | 7 | 39.97 | **22.07** ✗ | 8.55 | 0.097 | **no** ✓ |
+| 24 | 26 | 6 | — | **36.22** | 9.00 | 0.097 | no |
+| 31 | 14 | 6 | — | **39.22** | 10.06 | 0.065 | no |
 
 The pooled fit returns a number on all five; the vote returns one on three and gets one of those badly
-wrong (06-18 at 25.98). And on the single night that lands out of band — 06-26 at 22.07 — **confidence
+wrong (night 12 at 25.98). And on the single night that lands out of band — night 17 at 22.07 — **confidence
 is correctly withheld**. That is the intended behaviour on thin evidence, observed on the thinnest
 nights available.
 
@@ -390,13 +395,13 @@ nights available.
 
 Range 22.07 … 41.15, median **38.18**; confident-only range 35.18 … 39.23, median **38.17** (n=27).
 
-## 8.5 · The one confident error: 2026-07-23
+## 8.5 · The one confident error: night 37
 
 `35.18 min`, `confident`, `p=0.032`, `Z 9.24`, not ambiguous. Three checks, because the obvious
 explanations are the ones most likely to be wrong:
 
 - **Not a stale-export artifact.** The other eight legacy nights put their movement channels at
-  37.5–38.2, exactly where freshly-folded nights put theirs. 07-23 is the only one at ~34.
+  37.5–38.2, exactly where freshly-folded nights put theirs. Night 37 is the only one at ~34.
 - **Not a device-clock shift.** Its three movement channels agree tightly across **two devices**
   (ECG 34.17, PpgDex motion 34.00, PpgDex movement 34.17) — but `ECGDex/autonomic_surge`, **from the
   same H10 file and the same timeline as one of them**, says 37.75. A device clock cannot move one
@@ -409,7 +414,7 @@ explanations are the ones most likely to be wrong:
 
 Also present, and shared with every `fitClockOffset` failure in §2: **OxyDex contributed nothing**
 (`desat_event` — too few events), so the highest-SNR channel was absent. Absence of desat is *not*
-sufficient to predict failure (06-11, 07-21 and 07-24 have no usable desat channel and are confident and
+sufficient to predict failure (nights 5, 36 and 38 have no usable desat channel and are confident and
 correct), so it is a co-factor, not a rule.
 
 **Not fixed here.** A guard that fires on "movement channels disagree with autonomic channels by ~half
