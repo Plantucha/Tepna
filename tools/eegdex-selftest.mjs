@@ -25,11 +25,13 @@ const DexBuild = createRequire(import.meta.url)(join(ROOT, 'tools', 'build-core.
 const ctx = { Math, console, isFinite, Float64Array, Float32Array, Object, Array, Number, JSON };
 ctx.window = ctx;
 vm.createContext(ctx);
-/* THE TWO STAGE MODULES LOAD BESIDE THE DSP (the spine-module realm sweep). The DSP's one stage
+/* THE STAGE MODULES LOAD BESIDE THE DSP (the spine-module realm sweep). The DSP's one stage
    path reads `global.EEGFEAT` and `global.EEGSTAGE` at CALL time and refuses by name when either is
    absent, so a realm without them would not throw — every epoch would read `null` and the staging
-   assertions below would pass over a series nothing scored. */
-for (const f of ['eegdex-stage-features.js', 'eegdex-stage-model.js', 'eegdex-stage-net.js', 'eegdex-dsp.js'])
+   assertions below would pass over a series nothing scored. `stage-formula.js` is in the list for
+   the same reason one step further in: `EEGSTAGE.prepare`, `pfeat55` and `softmax` delegate to it,
+   and they resolve `DexStageFormula` at call time too. */
+for (const f of ['eegdex-stage-features.js', 'stage-formula.js', 'eegdex-stage-model.js', 'eegdex-stage-net.js', 'eegdex-dsp.js'])
   vm.runInContext(DexBuild.classicify(readFileSync(join(ROOT, f), 'utf8')), ctx, { filename: f });
 const D = ctx.EEGDSP;
 /* The model the page itself carries, read from the repository root. It is the one-pass file: the

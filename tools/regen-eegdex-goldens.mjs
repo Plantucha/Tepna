@@ -92,9 +92,11 @@ function realm() {
   // two stage modules are below: `ingestMuseRaw` reads both off the realm at CALL time and refuses
   // BY NAME — `clock-absent`, `frame-reader-absent` — so a realm without them would throw a named
   // refusal rather than mint anything, and clock.js must load BEFORE the DSP (CLAUDE.md §✅).
-  // THE TWO STAGE MODULES ARE LOAD-BEARING HERE. The DSP's one stage path reads them off the realm
+  // THE STAGE MODULES ARE LOAD-BEARING HERE. The DSP's one stage path reads them off the realm
   // at CALL time and refuses by name when either is absent, so a realm without them would mint a
-  // fixture whose every epoch reads null — a known answer about nothing.
+  // fixture whose every epoch reads null — a known answer about nothing. `stage-formula.js` is in
+  // the list because `EEGSTAGE` delegates `prepare`, `pfeat55` and `softmax` to it since
+  // 2026-11-30, and that one throws by name rather than refusing quietly.
   for (const f of [
     'kernel-constants.js',
     'signal-frame.js',
@@ -105,6 +107,7 @@ function realm() {
     'clock.js',
     'muse-frame.js',
     'eegdex-stage-features.js',
+    'stage-formula.js',
     'eegdex-stage-model.js',
     'eegdex-stage-net.js',
     'eegdex-dsp.js'

@@ -90,7 +90,9 @@ const DexBuild = createRequire(import.meta.url)(join(ROOT, 'tools', 'build-core.
    (`EEGDex.src.html`). `cpapdex-edf.js` holds the reader `ingestEDF` delegates to and `clock.js`
    holds `DexClock`, which EEGDex carries since 2026-11-15; the three stage modules and `sq-table.js`
    load because `eegdex-dsp.js` resolves them at CALL time and refuses BY NAME without them — a realm
-   missing one would not throw here, it would make a later staging arm read `null` everywhere. */
+   missing one would not throw here, it would make a later staging arm read `null` everywhere.
+   `stage-formula.js` joins them because `EEGSTAGE` delegates `prepare`, `pfeat55` and `softmax` to
+   it since 2026-11-30; that one DOES throw by name, so its absence is loud rather than silent. */
 const REALM_SOURCES = [
   'kernel-constants.js',
   'signal-frame.js',
@@ -98,6 +100,7 @@ const REALM_SOURCES = [
   'clock.js',
   'muse-frame.js',
   'eegdex-stage-features.js',
+  'stage-formula.js',
   'eegdex-stage-model.js',
   'eegdex-stage-net.js',
   'sq-table.js',
