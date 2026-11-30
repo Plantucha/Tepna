@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="e183659ad3c3" data-compute-hash="87abf9d60d04">
+<html lang="en" data-manifest-hash="f6907116052c" data-compute-hash="bd7d2ef592f2">
 <head>
 <!--
   OxyDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-1jzVwkI1MT5YI/yHixdQMgKWMduI/vDiWSSZKkcgxKk=' 'sha256-5h3uxE1h0XdxxnCh1Q6t9hY19uzhyfZ2RCDAV7y/kKM=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-9QRboSUSYzrbn51k+5VZpEvlzF9oodHxE9XXdVBdo94=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CNkm2h+ZlrSYYzoGx9OxoFo/k2UmcAbaZ9Bd72GM4as=' 'sha256-E1IsN6aDCUvHb/53fIyPoB7AQMLdRp5olYowv/ZbZ6A=' 'sha256-HFbeC2ccorXKIkmAm7K1+BnVi05+S27G6xG0wYr7Uso=' 'sha256-HSupXiOlS10DKIv8PJ020A62ViYHX37BUQgMw/OjCU0=' 'sha256-Hjjq/dyCl54f7PO5KlTqSvb1kgh7Gm/NWD/7cWt770E=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-Rvr0MbtRxWaeEoFxtupMNSDrKLW+P5I8Lccx3cYaV1c=' 'sha256-Sx+qjc6Us2tMSnhseVo52XwFkLg61pzAS1ks6r/czjw=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-XqyVux6nZ1GoEpXw5HlJF6/fUCrzC+aJ4dGKEuYCK0w=' 'sha256-Z/JimjykOmtQpe390A1fhnn8xg8SkhIqTUUY6ulLDgY=' 'sha256-cWOq6EMJZAl25k3rr7AGYBYvY2pS+uA9waeFedwGgN4=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-jxFLLlhLLHKIV27tkHwQbYmLVZ3m4jEa5ySLfpmhatM=' 'sha256-orvBZlJUlXU6Xdf1LiHeobOeqZWhzFkmKqQ5+UypHKU=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-rGLXpq6j83e52OeAgGBacK4aHjjThJi9JZ+3sNfxISw=' 'sha256-w+K4SClv2KqkqS1q3YkYrs1abMotyr4n5k3ifd3W5es=' 'sha256-xAVFOpLOv7kw5LBmDy3JqsS1wxhCArhZ7529G6P/HhE=' 'sha256-y8ivWmMpnDDN03lPxG7lDLNuzdCeZ4Hj0zLCEkbv5h0='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-1jzVwkI1MT5YI/yHixdQMgKWMduI/vDiWSSZKkcgxKk=' 'sha256-1nTdCVMRHlMFVSPnzn09p9famVlON9V5JsEBw6Rc9JE=' 'sha256-5h3uxE1h0XdxxnCh1Q6t9hY19uzhyfZ2RCDAV7y/kKM=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-9QRboSUSYzrbn51k+5VZpEvlzF9oodHxE9XXdVBdo94=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-E1IsN6aDCUvHb/53fIyPoB7AQMLdRp5olYowv/ZbZ6A=' 'sha256-HFbeC2ccorXKIkmAm7K1+BnVi05+S27G6xG0wYr7Uso=' 'sha256-Hjjq/dyCl54f7PO5KlTqSvb1kgh7Gm/NWD/7cWt770E=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-Rvr0MbtRxWaeEoFxtupMNSDrKLW+P5I8Lccx3cYaV1c=' 'sha256-Sx+qjc6Us2tMSnhseVo52XwFkLg61pzAS1ks6r/czjw=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-XqyVux6nZ1GoEpXw5HlJF6/fUCrzC+aJ4dGKEuYCK0w=' 'sha256-Z/JimjykOmtQpe390A1fhnn8xg8SkhIqTUUY6ulLDgY=' 'sha256-cWOq6EMJZAl25k3rr7AGYBYvY2pS+uA9waeFedwGgN4=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-chsupP2tjeYpRR9DkRbNJqH5Ri/8J1a7KMF71Yy5ovw=' 'sha256-cmOJ76Qbyjb4NAduCdbUsLiwYN+hDh6ZlCgWHNMx+Ww=' 'sha256-jxFLLlhLLHKIV27tkHwQbYmLVZ3m4jEa5ySLfpmhatM=' 'sha256-lN05sC2hLTWyrxCy8VLN/ju30X1ARoCy2lkvWRO1i74=' 'sha256-mF+PdfAeLvFeOCuGmhc6kEZT+YwEdjF1893CQx//cWI=' 'sha256-orvBZlJUlXU6Xdf1LiHeobOeqZWhzFkmKqQ5+UypHKU=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-rGLXpq6j83e52OeAgGBacK4aHjjThJi9JZ+3sNfxISw=' 'sha256-w+K4SClv2KqkqS1q3YkYrs1abMotyr4n5k3ifd3W5es=' 'sha256-y8ivWmMpnDDN03lPxG7lDLNuzdCeZ4Hj0zLCEkbv5h0='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>OxyDex — Nocturnal Oximetry Analyzer · v3.1.0</title>
@@ -6428,6 +6428,18 @@ body.light .oxy-projcard { background:#fff; border-color:rgba(0,0,0,.07); }
     <input type="file" id="stagerWeightsInput" accept=".json" style="display:none">
     <span class="ecg-xcheck-status" id="stagerStatus">No weights loaded</span>
   </div>
+  <!-- THE FITTED STAGE FORMULA — a SECOND stage source, and the switch starts OFF. The control net
+       above is this node's answer, and the `off` option below is the one marked `selected`, so a
+       reader who never touches this control sees exactly what they see today. The two engines read
+       two different files and neither answer is drawn into the other's section. -->
+  <div class="ecg-xcheck-row">
+    <label for="oxStageOn" style="font-size:12px;color:var(--text3)">Second stage source
+      <select id="oxStageOn">
+        <option value="off" selected>off — the loaded control net only</option>
+        <option value="formula">add the fitted formula</option>
+      </select>
+    </label>
+  </div>
 </div>
 
 <div id="userProfilePanel" role="complementary" aria-label="User Profile configuration panel" class="hidden">
@@ -6460,6 +6472,44 @@ body.light .oxy-projcard { background:#fff; border-color:rgba(0,0,0,.07); }
 <div id="spo2wSection" style="overflow-x:auto;display:none"></div>
 
 
+<!-- THE ATTRIBUTION TRAVELS WITH THE BYTES, because this page IS the produced work. This page
+     inlines `oxy-two-pass-f4-dis-2026-11-24.json`, whose coefficients were fitted on six open sleep
+     corpora, and two of the three licences ask for a notice wherever the fitted numbers go: CC BY
+     4.0 §3(a)(1) names six elements, and ODC-By 1.0 §4.3 asks for its own sentence, which this
+     notice gives verbatim. A reader keeps this ONE file and never the repository, so
+     `THIRD-PARTY.md` cannot answer for the page. The ECG and EEG shells carry the same notice for
+     their own model files, and this one follows them part for part.
+
+     EVERY CORPUS NAME HERE IS THE TABLE'S OWN STRING, byte for byte, and the group `OxyDex stage
+     formula wiring` of `tests/dex-tests.js` DERIVES the six names from the model file's own
+     `fit.names`, maps each one to a row of `THIRD-PARTY.md` and holds that row's corpus string
+     against this shell. So the names cannot drift apart and the table stays the single authority.
+     CC0 1.0 asks for no notice of this kind and its set is named anyway: a notice that lists only
+     the sets that compel one tells the reader less than the truth. -->
+<p class="chart-note" style="max-width:1100px;margin:0 auto 18px">
+  <b>The fitted stage formula is fitted on open sleep data, and this page carries only fitted
+  numbers.</b> No recording, and no sample of one, is in this page. Tepna computed the coefficients
+  FROM the contents of the data sets below; it changed no data set and it redistributes none.
+  &copy; 2026 Michal Planicka for those fitted numbers, Apache-2.0. Each set is offered by its own
+  creators with no warranty of any kind, and this page passes that on.
+  <br />
+  <b>CC BY 4.0</b> &mdash; COVISLEEP, a sleep data set for the effect of long COVID on chronic
+  insomnia; Aalborg University Wearable Sleep Study; Polysomnography Dataset for Sleep Analysis in
+  Indian Stroke Patients. Each is used under
+  <a href="https://creativecommons.org/licenses/by/4.0/" rel="license noreferrer">CC BY 4.0</a>,
+  and Tepna modified none of them.
+  <br />
+  <b>Open Data Commons Attribution License v1.0</b> &mdash; this page contains information from
+  St. Vincent's University Hospital / University College Dublin Sleep Apnea Database and from CAP
+  Sleep Database, which are made available under the
+  <a href="https://opendatacommons.org/licenses/by/1-0/" rel="license noreferrer">ODC-By v1.0</a>.
+  <br />
+  <b>CC0 1.0</b> &mdash; The Bitbrain Open Access Sleep (BOAS) dataset, the oximeter channels of the
+  laboratory recording.
+  <br />
+  The version and the accession identifier of every set, and the fit names under each one, are in
+  <code>THIRD-PARTY.md</code> of the Tepna source repository.
+</p>
 <div class="dxl dxl-ribbon" style="max-width:1100px;margin:0 auto 30px">
   <div class="dxl-seg">
     <span class="dxl-mark">T</span>
@@ -11266,6 +11316,20 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
       depth: 'advanced',
       evidence: 'measured',
       cite: 'Whole 30 s epochs the night offered the stager — a count, not a model output'
+    },
+    /* The FITTED STAGE FORMULA's own series (oxydex-stager.js; OXYDEX-STAGE-FORMULA-2026-11-29-BRIEF).
+       ONE entry, because the surface publishes ONE series: a class a 30 s epoch. There is deliberately
+       no `stageFormulaDeep` and no minute tile of any class — @kestrel ruled (board #10184 item 3)
+       that this node publishes no deep minute count and no deep share, so a registry row for one
+       would be a row for a number no surface may carry. `experimental` is the grade: the coefficients
+       are fitted on open corpora and nothing in this repository re-measured them on a ring night. */
+    stageFormula: {
+      label: 'Fitted Stage Formula',
+      unit: 'class',
+      goodDirection: 'none',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'Four classes a 30 s epoch from a fitted oximetry stage formula (tepna.stage-formula/1), scored after the night from the SpO2 and pulse series'
     },
     crcIdx: { label: 'CRC Index', unit: '', goodDirection: 'up', depth: 'research', evidence: 'heuristic', cite: 'Cardio-respiratory coupling index, bespoke' },
     /* OXYDEX-FFT-CYCLE-NULL §6 — `computeSpO2FFT`'s two published fields. Both reach the user (the CSV
@@ -28986,6 +29050,50 @@ function spo2HistSvg(sp, lo) {
 function _ntBadge(ev, cite) {
   return typeof window !== 'undefined' && window.MetricRegistry ? window.MetricRegistry.badge(ev, cite) : '';
 }
+/* §🎫 — A BADGE BY REGISTRY ID, so the grade and the cite have ONE home. `_ntBadge` above takes a
+   tier the CALLER names, which is a second copy of a node fact that `oxydex-registry.js` already
+   states; a renderer that types its own tier drifts from the registry without anything reading the
+   difference. This reads the entry and badges what it says. */
+function _oxyBadgeById(id) {
+  if (typeof window === 'undefined' || !window.MetricRegistry || !window.OXY_REGISTRY) return '';
+  var d = window.MetricRegistry.entry(window.OXY_REGISTRY, id);
+  return window.MetricRegistry.badge(d.evidence, d.cite);
+}
+/* The fitted stage formula's section. Empty string while the switch is off, which is every render
+   until a reader chooses the non-default option; the stager module computes the answer once per
+   night and caches it there. Every refusal names itself, so a reader who sees no strip reads why. */
+function oxyStageFormulaSection(n) {
+  if (typeof window === 'undefined' || !window._oxyStageFormulaOn || !window.OxyDexStager) return '';
+  var out = null;
+  try {
+    out = window.OxyDexStager.formulaForNight(n);
+  } catch (e) {
+    out = { err: (e && e.message) || String(e) };
+  }
+  if (!out) return '';
+  var h = '<div class="sec-section" data-tier="secondary"><div class="sec-label">Fitted Stage Formula ' + '<span class="cite-note">(30 s epochs · scored after the night · research aid)</span></div>';
+  if (out.err) {
+    return h + '<div class="cite-note">not scored — ' + escHTML(out.err) + '</div></div>';
+  }
+  /* §🎫 — THE BADGE SITS ON THE SERIES. `stageFormula` is the registry id, and the grade is the
+     node's own fact in oxydex-registry.js. */
+  h +=
+    '<div class="cite-note">' +
+    _oxyBadgeById('stageFormula') +
+    'model <code>' +
+    escHTML(String(out.id || 'unnamed')) +
+    '</code>' +
+    (out.modelSha16 ? ' · file ' + escHTML(String(out.modelSha16)) : '') +
+    '</div>';
+  h += window.OxyDexStager.formulaSvg(out.epochs, out.classes, 640, 56);
+  /* THE TALLY IS EPOCHS AND NEVER MINUTES, and a refusal names its first reason rather than leaving
+     a reader to infer one from a shorter strip. */
+  var firstReason = null;
+  for (var i = 0; i < out.epochs.length && firstReason == null; i++) if (out.epochs[i].reason) firstReason = out.epochs[i].reason;
+  h += '<div class="cite-note">' + out.scored + ' of ' + out.nEpochs + ' epochs scored · ' + out.refused + ' refused' + (firstReason ? ' (' + escHTML(String(firstReason)) + ')' : '') + '</div>';
+  h += '<div class="cite-note">' + (out.limits || []).map(escHTML).join(' ') + '</div>';
+  return h + '</div>';
+}
 function nightTraces(n) {
   var sp = n.spo2Series,
     hr = n.hrSeries,
@@ -29604,6 +29712,18 @@ function nightDetail(n, idx) {
   } else if (n.stagerError) {
     html += '<div class="sec-section" data-tier="secondary"><div class="sec-label">Sleep Stages <span class="cite-note">not staged — ' + escHTML(n.stagerError) + '</span></div></div>';
   }
+  /* ── THE FITTED STAGE FORMULA, OFF BY DEFAULT ─────────────────────────────────────────────────
+     A SECOND stage source (oxydex-stager.js; `briefs/OXYDEX-STAGE-FORMULA-2026-11-29-BRIEF.md` §3b).
+     The control-net section above is unaffected by this one: a reader who never touches the switch
+     in the stager zone renders nothing here, because `_oxyStageFormulaOn` is false until the markup's
+     own non-default option is chosen. The two hypnograms are two series and neither is drawn into
+     the other's section.
+
+     NO STAGE MINUTES (@kestrel, board #10184 item 3). The strip shows WHERE the formula places each
+     class and the tally counts EPOCHS; no surface here carries a stage minute count or a stage
+     share. The control-net section above does publish stage minutes and is not what that rule
+     governs. */
+  html += oxyStageFormulaSection(n);
   /* GATE THE SECTION ON THE SECTION, THE TILE ON THE TILE (DEEP-AUDIT-V §2.3 F22).
      This was `if (n.cross && n.cross.crcIdx != null)`, which was harmless only because the DSP could
      never emit a null `crcIdx` — it emitted an un-computed 0 instead. Now that it correctly emits null
@@ -34556,6 +34676,436 @@ if (typeof window !== 'undefined') {
 __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER_HEADER = VIEWER_HEADER; __exports.VIEWER_SLOT_S = VIEWER_SLOT_S; __exports.LOW_CONFIDENCE = LOW_CONFIDENCE; __exports.fromIndexed = fromIndexed; __exports.fromEpochList = fromEpochList; __exports.summarize = summarize; __exports.viewerSlots = viewerSlots; __exports.wallClock = wallClock; __exports.toViewerCsv = toViewerCsv; __exports.toJson = toJson; __exports.confidenceSvg = confidenceSvg; __exports.downloadText = downloadText;
 
 });})();</script>
+<!-- The node-agnostic evaluator of the `tepna.stage-formula/1` schema: the code knows the block
+     kinds and the pass kinds, and every number lives in a model file. It resolves through a global
+     at call time, so the stager needs it LOADED and not imported. -->
+<script data-inline-src="stage-formula.js">/*
+ * stage-formula.js — Tepna
+ * Copyright 2026 Michal Planicka
+ * SPDX-License-Identifier: Apache-2.0
+ * Licensed under the Apache License, Version 2.0. See LICENSE and NOTICE at the
+ * project root, or http://www.apache.org/licenses/LICENSE-2.0
+ * ═════════════════════════════════════════════════════════════════════════════
+ * The engine of a stage-formula model file. `window.DexStageFormula`.
+ *
+ * Brief: `briefs/ECGDEX-STAGE-FORMULA-2026-11-29-BRIEF.md`.
+ *
+ * ── THE NUMBERS ARE DATA, THE CODE IS NOT ────────────────────────────────────
+ * A model file of schema `tepna.stage-formula/1` names its input blocks, its
+ * design blocks and its passes. This file holds the kinds; it holds no
+ * coefficient and it names no node. So a model fitted on another signal is a
+ * NEW FILE and no new code, which the oximetry line of the same schema then
+ * needs no code for.
+ *
+ * ── WHY THIS FILE CARRIES NO NODE NAME ──────────────────────────────────────
+ * `eegdex-stage-model.js` is the first evaluator of this schema, and it holds
+ * four design kinds shaped around 35 EEG inputs. The ECG model uses none of
+ * them. It needs the block-driven `prepare` that Kestrel ruled on (board
+ * #10180 item 2), one new design kind (`inputs`), and two parts of the EEG
+ * file unchanged (`pfeat55`, `softmax`).
+ *
+ * So the generic parts live here, under a name that no node owns. The EEG
+ * evaluator still holds its own copies, and it is NOT changed by the pull
+ * request that adds this file: a delegation moves EEGDex's `manifestHash` and
+ * its `computeHash`, so every corpus-backed EEGDex fixture would owe
+ * re-verification in the same diff as a new port. That delegation is its own
+ * unit (board decision #10200).
+ *
+ * ⚠ SO `pfeat55`, `softmax` AND `prepare` EXIST TWICE UNTIL THAT UNIT LANDS.
+ * Neither copy can drift in silence: each is pinned by its own model's
+ * committed vector, AND `tests/dex-tests.js` holds this file's three functions
+ * against `EEGSTAGE`'s cell for cell over a seeded night. A change to either
+ * copy alone reds that group.
+ *
+ * ── THE NUMBER TYPES ARE PART OF THE CONTRACT ────────────────────────────────
+ * The prepared inputs and every design column round to 32-BIT floats, and the
+ * product with the coefficients and the softmax run in 64-BIT. A port that
+ * stays in 64-bit throughout disagrees with the fit's own results, so the
+ * `Float32Array` of each block is load-bearing and never an optimisation. The
+ * first-pass posterior rounds to 32-bit before `pfeat55` reads it.
+ *
+ * THE FIT IS NOT IN THIS REPOSITORY, so this file carries no `@port-from`
+ * declaration and `tools/port-parity.mjs` reads nothing about it. The pin is
+ * the committed vector, which compares the two sides' NUMBERS rather than
+ * noticing that a source file moved. The reference the port was read from is
+ * `ref/ecg_stage_ref.py` of the hand-off, 72 lines of numpy.
+ *
+ * ── ABSENCE (§∅) ─────────────────────────────────────────────────────────────
+ * The formula tolerates a gap BY DESIGN: `prepare` puts a 0 in the place of
+ * every absent input, and it carries the missing share as a column and one
+ * presence flag per block. That keeps the arithmetic finite, and it is exactly
+ * the substitution §∅ forbids a SURFACE to make. So a posterior is not a
+ * stage: `stages` refuses an epoch and a night by the caller's own rule, and it
+ * answers `{ stage: null, reason }` — never a stage computed over nothing.
+ *
+ * The refusal rule is the NODE's policy and not a fact of the fit, so it
+ * arrives as an argument. For the ECG line Kestrel ruled (board #10180 item 1)
+ * an epoch `null` with reason `ecg-unmeasured` at half or more of its 155
+ * `ecg.` columns unmeasured, a night `null` with reason `no-beat-block` when
+ * the beat block is unmeasured throughout, and an absent effort block KEEPS
+ * the stages — reduced coverage annotates, a discontinuity refuses. The node
+ * passes those values; this file holds none of them.
+ */
+(function (root) {
+  'use strict';
+
+  const SCHEMA = 'tepna.stage-formula/1';
+  const f32 = Math.fround;
+
+  /* THE DEFAULT IS THE EEG FILE'S FIXED BLOCK (Kestrel, board #10180 item 2): a model file
+     with no `inputs.blocks` keeps one block of 35, so the EEG file and its fixtures stay
+     byte-identical when `eegdex-stage-model.js` later delegates here. */
+  const DEFAULT_BLOCKS = [{ prefix: 'eeg.', first: 0, count: 35 }];
+
+  /* THE REACH OF A SECOND PASS, AS A PROPERTY OF THE SCHEMA AND NOT OF ONE FILE. `pfeat55` reads a
+     window of the first-pass posterior, and 160 epochs is the furthest epoch any of its 55 columns
+     looks. A caller holding fewer epochs than this cannot score a two-pass model at all, so the
+     number belongs to the engine that defines `pfeat55` and every node reads it from here. */
+  const SECOND_PASS_REACH = 160;
+
+  /* Whether a model file scores a pass that reads the first pass's posterior. A one-pass file has no
+     reach, so a short import still scores with it. */
+  function hasSecondPass(model) {
+    const passes = (model && model.passes) || [];
+    for (const p of passes) if (p && p.posterior_columns) return true;
+    return false;
+  }
+
+  function mat(n, m, single) {
+    return { n: n, m: m, d: single ? new Float32Array(n * m) : new Float64Array(n * m) };
+  }
+
+  /* THE NIGHT ARRIVES IN EITHER SHAPE, so a caller holding the packed output of a feature
+     module does not write a conversion of its own: an array of per-epoch arrays (what a
+     committed vector holds), or `{ X, k }` with one Float32Array of n * k. `null`,
+     `undefined` and NaN all read as not measured. */
+  function _rows(F, kWant) {
+    let rows;
+    if (F && !Array.isArray(F) && F.X && F.k) {
+      const k = F.k;
+      const n = F.X.length / k;
+      if (!Number.isInteger(n)) throw new Error('the packed night holds ' + F.X.length + ' values, not a multiple of ' + k);
+      rows = [];
+      for (let i = 0; i < n; i++) rows.push(F.X.subarray ? F.X.subarray(i * k, (i + 1) * k) : F.X.slice(i * k, (i + 1) * k));
+    } else {
+      if (!Array.isArray(F) || !F.length) throw new Error('the night holds no epoch');
+      rows = F;
+    }
+    const w = rows[0].length;
+    for (const r of rows) {
+      if (r.length !== w) throw new Error('the epochs of the night hold different widths: ' + w + ' and ' + r.length);
+    }
+    if (kWant != null && w !== kWant) {
+      throw new Error('an epoch holds ' + w + ' values and the model file names ' + kWant + ' inputs');
+    }
+    return rows;
+  }
+
+  // -- the prepared inputs -----------------------------------------------------
+
+  /* n x k with absences in, n x (k + 1 + blocks.length) of 32-bit floats out:
+     every value rounds to 32-bit, an absent or infinite value reads 0, the rest cut to
+     [-8, 8]; then `miss` = the share of the epoch's k values that are NOT MEASURED; then one
+     presence flag per block, in the file's own order, 1 when ANY value of that block is
+     measured ANYWHERE in the night. An infinity is measured — it reads 0 in the design and it
+     does NOT raise `miss`, which is the reference's own split (`np.isnan`, not `isfinite`). */
+  function prepare(F, blocks) {
+    const bl = blocks && blocks.length ? blocks : DEFAULT_BLOCKS;
+    const rows = _rows(F, null);
+    const n = rows.length;
+    const k = rows[0].length;
+    const pres = new Float32Array(bl.length);
+    for (let b = 0; b < bl.length; b++) {
+      const lo = bl[b].first;
+      const hi = lo + bl[b].count;
+      if (lo < 0 || hi > k) throw new Error('block ' + b + ' spans ' + lo + ' to ' + hi + ', and the night is ' + k + ' wide');
+      let any = 0;
+      for (let i = 0; i < n && !any; i++) {
+        const row = rows[i];
+        for (let j = lo; j < hi; j++) {
+          const v = row[j];
+          if (v !== null && v !== undefined && !Number.isNaN(f32(v))) {
+            any = 1;
+            break;
+          }
+        }
+      }
+      pres[b] = any;
+    }
+    const A = mat(n, k + 1 + bl.length, true);
+    for (let i = 0; i < n; i++) {
+      const row = rows[i];
+      const o = i * A.m;
+      let nan = 0;
+      for (let j = 0; j < k; j++) {
+        const raw = row[j];
+        const v = raw === null || raw === undefined ? NaN : f32(raw);
+        if (Number.isNaN(v)) nan++;
+        let x = Number.isFinite(v) ? v : 0;
+        if (x > 8) x = 8;
+        else if (x < -8) x = -8;
+        A.d[o + j] = x;
+      }
+      A.d[o + k] = f32(nan / k);
+      for (let b = 0; b < bl.length; b++) A.d[o + k + 1 + b] = pres[b];
+    }
+    return A;
+  }
+
+  // -- the design blocks -------------------------------------------------------
+
+  /* THE ONE KIND THIS FILE HOLDS: `inputs` hands the prepared columns through unchanged.
+     It is a kind and not an absence of one — a model file says which design it was fitted
+     on, and a file naming a kind this code does not hold must throw rather than guess. */
+  function inputsBlock(A) {
+    return A;
+  }
+
+  // -- the posterior columns ---------------------------------------------------
+
+  /* 55 columns from a posterior over the whole night: p at lags -2 to +2 with the edge epoch
+     repeated; the mean of p over +-5 and over +-10 epochs, cut at the ends; the mean over the
+     40, 80 and 160 epochs BEFORE, this epoch left out, and p itself when there is no epoch
+     before; the same after; then three columns of minutes since the last epoch whose largest
+     class is deep, REM or wake, this epoch included, capped at 120, counted from 0.5 when no
+     such epoch has come yet. The posterior ROUNDS TO 32-BIT first, and the sums run in
+     64-bit. */
+  function pfeat55(p) {
+    const n = p.n;
+    const q = new Float64Array(n * 4);
+    for (let i = 0; i < n * 4; i++) q[i] = f32(p.d[i]);
+    const c = new Float64Array((n + 1) * 4);
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j < 4; j++) c[(i + 1) * 4 + j] = c[i * 4 + j] + q[i * 4 + j];
+    }
+    const a = new Int32Array(n);
+    for (let i = 0; i < n; i++) {
+      let k = 0;
+      for (let j = 1; j < 4; j++) if (q[i * 4 + j] > q[i * 4 + k]) k = j;
+      a[i] = k;
+    }
+    const ms = new Float64Array(n * 3);
+    const order = [2, 3, 0];
+    for (let col = 0; col < 3; col++) {
+      let last = -1;
+      for (let i = 0; i < n; i++) {
+        if (a[i] === order[col]) last = i;
+        const gap = last >= 0 ? i - last : i + 1;
+        ms[i * 3 + col] = Math.min(gap * 0.5, 120);
+      }
+    }
+    const O = mat(n, 55, true);
+    const cl = (i) => (i < 0 ? 0 : i > n - 1 ? n - 1 : i);
+    for (let i = 0; i < n; i++) {
+      let o = i * 55;
+      for (const k of [-2, -1, 0, 1, 2]) {
+        const r = cl(i + k);
+        for (let j = 0; j < 4; j++) O.d[o++] = q[r * 4 + j];
+      }
+      for (const h of [5, 10]) {
+        const lo = Math.max(i - h, 0);
+        const hi = Math.min(i + h + 1, n);
+        const k = hi - lo;
+        for (let j = 0; j < 4; j++) O.d[o++] = (c[hi * 4 + j] - c[lo * 4 + j]) / k;
+      }
+      for (const w of [40, 80, 160]) {
+        const lo = Math.max(i - w, 0);
+        const k = i - lo;
+        for (let j = 0; j < 4; j++) O.d[o++] = k > 0 ? (c[i * 4 + j] - c[lo * 4 + j]) / k : q[i * 4 + j];
+      }
+      for (const w of [40, 80, 160]) {
+        const hi = Math.min(i + w, n - 1);
+        const k = hi - i;
+        for (let j = 0; j < 4; j++) O.d[o++] = k > 0 ? (c[(hi + 1) * 4 + j] - c[(i + 1) * 4 + j]) / k : q[i * 4 + j];
+      }
+      for (let j = 0; j < 3; j++) O.d[o++] = ms[i * 3 + j];
+    }
+    return O;
+  }
+
+  // -- the passes --------------------------------------------------------------
+
+  function hcat(parts) {
+    const n = parts[0].n;
+    let m = 0;
+    for (const P of parts) {
+      if (P.n !== n) throw new Error('a design block has ' + P.n + ' epochs, not ' + n);
+      m += P.m;
+    }
+    const O = mat(n, m, true);
+    for (let i = 0; i < n; i++) {
+      let o = i * m;
+      for (const P of parts) {
+        const b = i * P.m;
+        for (let j = 0; j < P.m; j++) O.d[o + j] = P.d[b + j];
+        o += P.m;
+      }
+    }
+    return O;
+  }
+
+  function _affine(cols, W, b) {
+    const n = cols.n;
+    const k = b.length;
+    const O = mat(n, k, false);
+    if (W.length !== cols.m) throw new Error('the coefficient block has ' + W.length + ' rows, not ' + cols.m);
+    for (let i = 0; i < n; i++) {
+      const base = i * cols.m;
+      for (let j = 0; j < k; j++) O.d[i * k + j] = b[j];
+      for (let col = 0; col < cols.m; col++) {
+        const x = cols.d[base + col];
+        if (x === 0) continue;
+        const Wr = W[col];
+        for (let j = 0; j < k; j++) O.d[i * k + j] += x * Wr[j];
+      }
+    }
+    return O;
+  }
+
+  function softmax(Z) {
+    const n = Z.n;
+    const k = Z.m;
+    const O = mat(n, k, false);
+    for (let i = 0; i < n; i++) {
+      let mx = -Infinity;
+      for (let j = 0; j < k; j++) if (Z.d[i * k + j] > mx) mx = Z.d[i * k + j];
+      let s = 0;
+      for (let j = 0; j < k; j++) {
+        const e = Math.exp(Z.d[i * k + j] - mx);
+        O.d[i * k + j] = e;
+        s += e;
+      }
+      for (let j = 0; j < k; j++) O.d[i * k + j] /= s;
+    }
+    return O;
+  }
+
+  // -- the evaluator ------------------------------------------------------------
+
+  /* The posterior of every epoch, in the order of the file's `classes`. It answers a number
+     for every epoch BY DESIGN, because `prepare` carries the absence as columns — so this is
+     not the surface's answer. `stages` below turns it into stages and refusals. */
+  function evaluate(model, F) {
+    if (!model || model.schema !== SCHEMA) {
+      throw new Error('the model file reads schema ' + (model && model.schema) + ', not ' + SCHEMA);
+    }
+    const names = model.inputs && model.inputs.names;
+    if (!names || !names.length) throw new Error('the model file names no inputs');
+    const rows = _rows(F, names.length);
+    const X = mapDesign(model, prepare(rows, model.inputs.blocks));
+    let p = null;
+    for (const ps of model.passes) {
+      if (ps.posterior_columns && ps.posterior_columns !== 'pfeat55') {
+        throw new Error('unknown posterior columns ' + ps.posterior_columns);
+      }
+      const cols = ps.posterior_columns ? hcat([X, pfeat55(p)]) : X;
+      if (cols.m !== ps.columns.length) {
+        throw new Error('a pass names ' + ps.columns.length + ' columns and the design gives ' + cols.m);
+      }
+      if (ps.kind !== 'softmax') throw new Error('unknown pass kind ' + ps.kind);
+      p = softmax(_affine(cols, ps.W, ps.b));
+    }
+    if (!p) throw new Error('the model file holds no pass');
+    const out = [];
+    for (let i = 0; i < p.n; i++) {
+      const row = [];
+      for (let j = 0; j < p.m; j++) row.push(p.d[i * p.m + j]);
+      out.push(row);
+    }
+    return { id: model.id, classes: (model.classes || []).slice(), posterior: out };
+  }
+
+  function mapDesign(model, A) {
+    const parts = (model.design || []).map((blk) => {
+      if (blk === 'inputs') return inputsBlock(A);
+      throw new Error('unknown design block ' + blk);
+    });
+    if (!parts.length) throw new Error('the model file names no design block');
+    return parts.length === 1 ? parts[0] : hcat(parts);
+  }
+
+  // -- the stages, and the refusals ---------------------------------------------
+
+  /* THE POLICY ARRIVES FROM THE NODE, because which block makes a night unreadable is a fact
+     about the device and not about the fit:
+       opts.epoch = { prefix, threshold, reason }   one block, a share of its columns
+       opts.night = [{ prefix, reason }, …]         each block that the night cannot lack
+     A prefix names a block of the model file's `inputs.blocks`. An absent policy refuses
+     nothing, and that is the caller's declaration, never this file's default. */
+  function stages(model, F, opts) {
+    const p = evaluate(model, F);
+    const o = opts || {};
+    const blocks = (model.inputs.blocks && model.inputs.blocks.length ? model.inputs.blocks : DEFAULT_BLOCKS).slice();
+    const byPrefix = {};
+    for (const b of blocks) byPrefix[b.prefix] = b;
+    const rows = _rows(F, model.inputs.names.length);
+    const n = rows.length;
+
+    let nightReason = null;
+    for (const req of o.night || []) {
+      const b = byPrefix[req.prefix];
+      if (!b) throw new Error('the model file holds no input block with prefix ' + req.prefix);
+      let any = false;
+      for (let i = 0; i < n && !any; i++) {
+        for (let j = b.first; j < b.first + b.count; j++) if (_measured(rows[i][j])) any = true;
+      }
+      if (!any) {
+        nightReason = req.reason;
+        break;
+      }
+    }
+
+    const eb = o.epoch ? byPrefix[o.epoch.prefix] : null;
+    if (o.epoch && !eb) throw new Error('the model file holds no input block with prefix ' + o.epoch.prefix);
+    const epochs = [];
+    let scored = 0;
+    for (let i = 0; i < n; i++) {
+      let nMeasured = 0;
+      const nInputs = eb ? eb.count : 0;
+      if (eb) {
+        for (let j = eb.first; j < eb.first + eb.count; j++) if (_measured(rows[i][j])) nMeasured++;
+      }
+      let reason = nightReason;
+      if (!reason && eb && nMeasured <= nInputs * (1 - o.epoch.threshold)) reason = o.epoch.reason;
+      if (reason) {
+        epochs.push({ stage: null, reason: reason, nMeasured: nMeasured, nInputs: nInputs, posterior: null });
+        continue;
+      }
+      const row = p.posterior[i];
+      let k = 0;
+      for (let j = 1; j < row.length; j++) if (row[j] > row[k]) k = j;
+      scored++;
+      epochs.push({ stage: p.classes[k], reason: null, nMeasured: nMeasured, nInputs: nInputs, posterior: row });
+    }
+    return { id: p.id, classes: p.classes.slice(), epochs: epochs, scored: scored, refused: n - scored };
+  }
+
+  function _measured(v) {
+    return v !== null && v !== undefined && !Number.isNaN(f32(v));
+  }
+
+  root.DexStageFormula = {
+    SCHEMA: SCHEMA,
+    DEFAULT_BLOCKS: DEFAULT_BLOCKS,
+    SECOND_PASS_REACH: SECOND_PASS_REACH,
+    hasSecondPass: hasSecondPass,
+    prepare: prepare,
+    inputsBlock: inputsBlock,
+    pfeat55: pfeat55,
+    softmax: softmax,
+    hcat: hcat,
+    evaluate: evaluate,
+    stages: stages
+  };
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
+<!-- THE BUILT-IN MODEL, AS DATA AND NOT AS CODE. `type` is not JavaScript, so the browser parses
+     nothing here and the CSP's `script-src` never applies to it; `oxydex-stager.js` reads the
+     element's text and calls JSON.parse itself. The bundler's inline step keeps the open tag, so
+     `type` and `id` survive the inline and the bytes join the manifest — a change to this file
+     therefore moves `manifestHash` and `computeHash` like any other inlined asset, and the
+     attribution notice above the licence ribbon is owed from the pull request that inlines it. -->
+<script data-inline-src="oxy-two-pass-f4-dis-2026-11-24.json" type="application/json" id="oxBuiltinModel">{"schema":"tepna.stage-formula/1","id":"oxy-two-pass-f4-dis-2026-11-24","signal":"SpO2 and pulse rate of a pulse oximeter, one value a second","epoch_seconds":30,"classes":["wake","light","deep","REM"],"inputs":{"names":["spo2.mean@60s","spo2.mean@60s@\u00b12ep","spo2.mean@60s@\u00b110ep","spo2.mean@60s@\u00b130ep","spo2.mean@60s-ctx30","spo2.sd@60s","spo2.sd@60s@\u00b12ep","spo2.sd@60s@\u00b110ep","spo2.sd@60s@\u00b130ep","spo2.sd@60s-ctx30","spo2.p90-p10@60s","spo2.p90-p10@60s@\u00b12ep","spo2.p90-p10@60s@\u00b110ep","spo2.p90-p10@60s@\u00b130ep","spo2.p90-p10@60s-ctx30","spo2.slope@60s","spo2.slope@60s@\u00b12ep","spo2.slope@60s@\u00b110ep","spo2.slope@60s@\u00b130ep","spo2.slope@60s-ctx30","spo2.mad@60s","spo2.mad@60s@\u00b12ep","spo2.mad@60s@\u00b110ep","spo2.mad@60s@\u00b130ep","spo2.mad@60s-ctx30","spo2.mean@120s","spo2.mean@120s@\u00b12ep","spo2.mean@120s@\u00b110ep","spo2.mean@120s@\u00b130ep","spo2.mean@120s-ctx30","spo2.sd@120s","spo2.sd@120s@\u00b12ep","spo2.sd@120s@\u00b110ep","spo2.sd@120s@\u00b130ep","spo2.sd@120s-ctx30","spo2.p90-p10@120s","spo2.p90-p10@120s@\u00b12ep","spo2.p90-p10@120s@\u00b110ep","spo2.p90-p10@120s@\u00b130ep","spo2.p90-p10@120s-ctx30","spo2.slope@120s","spo2.slope@120s@\u00b12ep","spo2.slope@120s@\u00b110ep","spo2.slope@120s@\u00b130ep","spo2.slope@120s-ctx30","spo2.mad@120s","spo2.mad@120s@\u00b12ep","spo2.mad@120s@\u00b110ep","spo2.mad@120s@\u00b130ep","spo2.mad@120s-ctx30","spo2.mean@300s","spo2.mean@300s@\u00b12ep","spo2.mean@300s@\u00b110ep","spo2.mean@300s@\u00b130ep","spo2.mean@300s-ctx30","spo2.sd@300s","spo2.sd@300s@\u00b12ep","spo2.sd@300s@\u00b110ep","spo2.sd@300s@\u00b130ep","spo2.sd@300s-ctx30","spo2.p90-p10@300s","spo2.p90-p10@300s@\u00b12ep","spo2.p90-p10@300s@\u00b110ep","spo2.p90-p10@300s@\u00b130ep","spo2.p90-p10@300s-ctx30","spo2.slope@300s","spo2.slope@300s@\u00b12ep","spo2.slope@300s@\u00b110ep","spo2.slope@300s@\u00b130ep","spo2.slope@300s-ctx30","spo2.mad@300s","spo2.mad@300s@\u00b12ep","spo2.mad@300s@\u00b110ep","spo2.mad@300s@\u00b130ep","spo2.mad@300s-ctx30","spo2.mean@600s","spo2.mean@600s@\u00b12ep","spo2.mean@600s@\u00b110ep","spo2.mean@600s@\u00b130ep","spo2.mean@600s-ctx30","spo2.sd@600s","spo2.sd@600s@\u00b12ep","spo2.sd@600s@\u00b110ep","spo2.sd@600s@\u00b130ep","spo2.sd@600s-ctx30","spo2.p90-p10@600s","spo2.p90-p10@600s@\u00b12ep","spo2.p90-p10@600s@\u00b110ep","spo2.p90-p10@600s@\u00b130ep","spo2.p90-p10@600s-ctx30","spo2.slope@600s","spo2.slope@600s@\u00b12ep","spo2.slope@600s@\u00b110ep","spo2.slope@600s@\u00b130ep","spo2.slope@600s-ctx30","spo2.mad@600s","spo2.mad@600s@\u00b12ep","spo2.mad@600s@\u00b110ep","spo2.mad@600s@\u00b130ep","spo2.mad@600s-ctx30","spo2.desat3.count@10m","spo2.desat3.count@10m@\u00b12ep","spo2.desat3.count@10m@\u00b110ep","spo2.desat3.count@10m@\u00b130ep","spo2.desat3.count@10m-ctx30","spo2.desat3.frac@10m","spo2.desat3.frac@10m@\u00b12ep","spo2.desat3.frac@10m@\u00b110ep","spo2.desat3.frac@10m@\u00b130ep","spo2.desat3.frac@10m-ctx30","spo2.drop.max@10m","spo2.drop.max@10m@\u00b12ep","spo2.drop.max@10m@\u00b110ep","spo2.drop.max@10m@\u00b130ep","spo2.drop.max@10m-ctx30","spo2.lag1ac@10m","spo2.lag1ac@10m@\u00b12ep","spo2.lag1ac@10m@\u00b110ep","spo2.lag1ac@10m@\u00b130ep","spo2.lag1ac@10m-ctx30","spo2.lnpow.005-.02Hz","spo2.lnpow.005-.02Hz@\u00b12ep","spo2.lnpow.005-.02Hz@\u00b110ep","spo2.lnpow.005-.02Hz@\u00b130ep","spo2.lnpow.005-.02Hz-ctx30","spo2.lnpow.02-.05Hz","spo2.lnpow.02-.05Hz@\u00b12ep","spo2.lnpow.02-.05Hz@\u00b110ep","spo2.lnpow.02-.05Hz@\u00b130ep","spo2.lnpow.02-.05Hz-ctx30","spo2.lnpow.05-.1Hz","spo2.lnpow.05-.1Hz@\u00b12ep","spo2.lnpow.05-.1Hz@\u00b110ep","spo2.lnpow.05-.1Hz@\u00b130ep","spo2.lnpow.05-.1Hz-ctx30","pulse.mean@60s","pulse.mean@60s@\u00b12ep","pulse.mean@60s@\u00b110ep","pulse.mean@60s@\u00b130ep","pulse.mean@60s-ctx30","pulse.sd@60s","pulse.sd@60s@\u00b12ep","pulse.sd@60s@\u00b110ep","pulse.sd@60s@\u00b130ep","pulse.sd@60s-ctx30","pulse.p90-p10@60s","pulse.p90-p10@60s@\u00b12ep","pulse.p90-p10@60s@\u00b110ep","pulse.p90-p10@60s@\u00b130ep","pulse.p90-p10@60s-ctx30","pulse.slope@60s","pulse.slope@60s@\u00b12ep","pulse.slope@60s@\u00b110ep","pulse.slope@60s@\u00b130ep","pulse.slope@60s-ctx30","pulse.mad@60s","pulse.mad@60s@\u00b12ep","pulse.mad@60s@\u00b110ep","pulse.mad@60s@\u00b130ep","pulse.mad@60s-ctx30","pulse.mean@120s","pulse.mean@120s@\u00b12ep","pulse.mean@120s@\u00b110ep","pulse.mean@120s@\u00b130ep","pulse.mean@120s-ctx30","pulse.sd@120s","pulse.sd@120s@\u00b12ep","pulse.sd@120s@\u00b110ep","pulse.sd@120s@\u00b130ep","pulse.sd@120s-ctx30","pulse.p90-p10@120s","pulse.p90-p10@120s@\u00b12ep","pulse.p90-p10@120s@\u00b110ep","pulse.p90-p10@120s@\u00b130ep","pulse.p90-p10@120s-ctx30","pulse.slope@120s","pulse.slope@120s@\u00b12ep","pulse.slope@120s@\u00b110ep","pulse.slope@120s@\u00b130ep","pulse.slope@120s-ctx30","pulse.mad@120s","pulse.mad@120s@\u00b12ep","pulse.mad@120s@\u00b110ep","pulse.mad@120s@\u00b130ep","pulse.mad@120s-ctx30","pulse.mean@300s","pulse.mean@300s@\u00b12ep","pulse.mean@300s@\u00b110ep","pulse.mean@300s@\u00b130ep","pulse.mean@300s-ctx30","pulse.sd@300s","pulse.sd@300s@\u00b12ep","pulse.sd@300s@\u00b110ep","pulse.sd@300s@\u00b130ep","pulse.sd@300s-ctx30","pulse.p90-p10@300s","pulse.p90-p10@300s@\u00b12ep","pulse.p90-p10@300s@\u00b110ep","pulse.p90-p10@300s@\u00b130ep","pulse.p90-p10@300s-ctx30","pulse.slope@300s","pulse.slope@300s@\u00b12ep","pulse.slope@300s@\u00b110ep","pulse.slope@300s@\u00b130ep","pulse.slope@300s-ctx30","pulse.mad@300s","pulse.mad@300s@\u00b12ep","pulse.mad@300s@\u00b110ep","pulse.mad@300s@\u00b130ep","pulse.mad@300s-ctx30","pulse.mean@600s","pulse.mean@600s@\u00b12ep","pulse.mean@600s@\u00b110ep","pulse.mean@600s@\u00b130ep","pulse.mean@600s-ctx30","pulse.sd@600s","pulse.sd@600s@\u00b12ep","pulse.sd@600s@\u00b110ep","pulse.sd@600s@\u00b130ep","pulse.sd@600s-ctx30","pulse.p90-p10@600s","pulse.p90-p10@600s@\u00b12ep","pulse.p90-p10@600s@\u00b110ep","pulse.p90-p10@600s@\u00b130ep","pulse.p90-p10@600s-ctx30","pulse.slope@600s","pulse.slope@600s@\u00b12ep","pulse.slope@600s@\u00b110ep","pulse.slope@600s@\u00b130ep","pulse.slope@600s-ctx30","pulse.mad@600s","pulse.mad@600s@\u00b12ep","pulse.mad@600s@\u00b110ep","pulse.mad@600s@\u00b130ep","pulse.mad@600s-ctx30","pulse.lnpow.01-.04Hz","pulse.lnpow.01-.04Hz@\u00b12ep","pulse.lnpow.01-.04Hz@\u00b110ep","pulse.lnpow.01-.04Hz@\u00b130ep","pulse.lnpow.01-.04Hz-ctx30","pulse.lnpow.04-.15Hz","pulse.lnpow.04-.15Hz@\u00b12ep","pulse.lnpow.04-.15Hz@\u00b110ep","pulse.lnpow.04-.15Hz@\u00b130ep","pulse.lnpow.04-.15Hz-ctx30","pulse.lnpow.004-.02Hz","pulse.lnpow.004-.02Hz@\u00b12ep","pulse.lnpow.004-.02Hz@\u00b110ep","pulse.lnpow.004-.02Hz@\u00b130ep","pulse.lnpow.004-.02Hz-ctx30","pulse.lnpow.18-.40Hz","pulse.lnpow.18-.40Hz@\u00b12ep","pulse.lnpow.18-.40Hz@\u00b110ep","pulse.lnpow.18-.40Hz@\u00b130ep","pulse.lnpow.18-.40Hz-ctx30","time_of_night"],"blocks":[{"prefix":"spo2.","first":0,"count":135},{"prefix":"pulse.","first":135,"count":120}],"time_of_night":"the last column: epoch index / number of epochs of the night","series":"SpO2: a centred 8 s mean over the measured seconds, rounded to whole percent, before the block; pulse rate as it is"},"needs_whole_night":true,"why_whole_night":"each block column is scaled by the night median and quartiles; context columns reach 30 epochs to each side; the second pass reads the first-pass posterior up to 160 epochs to each side; time_of_night needs the length of the night","prepare":"NaN and infinities to 0; cut to [-8, 8]; miss = share of the 256 inputs of the epoch that are not measured; then one presence flag per block of inputs.blocks, in that order: 1 if any value of the block is measured anywhere in the night, else 0","design":["inputs"],"passes":[{"kind":"softmax","columns":["spo2.mean@60s","spo2.mean@60s@\u00b12ep","spo2.mean@60s@\u00b110ep","spo2.mean@60s@\u00b130ep","spo2.mean@60s-ctx30","spo2.sd@60s","spo2.sd@60s@\u00b12ep","spo2.sd@60s@\u00b110ep","spo2.sd@60s@\u00b130ep","spo2.sd@60s-ctx30","spo2.p90-p10@60s","spo2.p90-p10@60s@\u00b12ep","spo2.p90-p10@60s@\u00b110ep","spo2.p90-p10@60s@\u00b130ep","spo2.p90-p10@60s-ctx30","spo2.slope@60s","spo2.slope@60s@\u00b12ep","spo2.slope@60s@\u00b110ep","spo2.slope@60s@\u00b130ep","spo2.slope@60s-ctx30","spo2.mad@60s","spo2.mad@60s@\u00b12ep","spo2.mad@60s@\u00b110ep","spo2.mad@60s@\u00b130ep","spo2.mad@60s-ctx30","spo2.mean@120s","spo2.mean@120s@\u00b12ep","spo2.mean@120s@\u00b110ep","spo2.mean@120s@\u00b130ep","spo2.mean@120s-ctx30","spo2.sd@120s","spo2.sd@120s@\u00b12ep","spo2.sd@120s@\u00b110ep","spo2.sd@120s@\u00b130ep","spo2.sd@120s-ctx30","spo2.p90-p10@120s","spo2.p90-p10@120s@\u00b12ep","spo2.p90-p10@120s@\u00b110ep","spo2.p90-p10@120s@\u00b130ep","spo2.p90-p10@120s-ctx30","spo2.slope@120s","spo2.slope@120s@\u00b12ep","spo2.slope@120s@\u00b110ep","spo2.slope@120s@\u00b130ep","spo2.slope@120s-ctx30","spo2.mad@120s","spo2.mad@120s@\u00b12ep","spo2.mad@120s@\u00b110ep","spo2.mad@120s@\u00b130ep","spo2.mad@120s-ctx30","spo2.mean@300s","spo2.mean@300s@\u00b12ep","spo2.mean@300s@\u00b110ep","spo2.mean@300s@\u00b130ep","spo2.mean@300s-ctx30","spo2.sd@300s","spo2.sd@300s@\u00b12ep","spo2.sd@300s@\u00b110ep","spo2.sd@300s@\u00b130ep","spo2.sd@300s-ctx30","spo2.p90-p10@300s","spo2.p90-p10@300s@\u00b12ep","spo2.p90-p10@300s@\u00b110ep","spo2.p90-p10@300s@\u00b130ep","spo2.p90-p10@300s-ctx30","spo2.slope@300s","spo2.slope@300s@\u00b12ep","spo2.slope@300s@\u00b110ep","spo2.slope@300s@\u00b130ep","spo2.slope@300s-ctx30","spo2.mad@300s","spo2.mad@300s@\u00b12ep","spo2.mad@300s@\u00b110ep","spo2.mad@300s@\u00b130ep","spo2.mad@300s-ctx30","spo2.mean@600s","spo2.mean@600s@\u00b12ep","spo2.mean@600s@\u00b110ep","spo2.mean@600s@\u00b130ep","spo2.mean@600s-ctx30","spo2.sd@600s","spo2.sd@600s@\u00b12ep","spo2.sd@600s@\u00b110ep","spo2.sd@600s@\u00b130ep","spo2.sd@600s-ctx30","spo2.p90-p10@600s","spo2.p90-p10@600s@\u00b12ep","spo2.p90-p10@600s@\u00b110ep","spo2.p90-p10@600s@\u00b130ep","spo2.p90-p10@600s-ctx30","spo2.slope@600s","spo2.slope@600s@\u00b12ep","spo2.slope@600s@\u00b110ep","spo2.slope@600s@\u00b130ep","spo2.slope@600s-ctx30","spo2.mad@600s","spo2.mad@600s@\u00b12ep","spo2.mad@600s@\u00b110ep","spo2.mad@600s@\u00b130ep","spo2.mad@600s-ctx30","spo2.desat3.count@10m","spo2.desat3.count@10m@\u00b12ep","spo2.desat3.count@10m@\u00b110ep","spo2.desat3.count@10m@\u00b130ep","spo2.desat3.count@10m-ctx30","spo2.desat3.frac@10m","spo2.desat3.frac@10m@\u00b12ep","spo2.desat3.frac@10m@\u00b110ep","spo2.desat3.frac@10m@\u00b130ep","spo2.desat3.frac@10m-ctx30","spo2.drop.max@10m","spo2.drop.max@10m@\u00b12ep","spo2.drop.max@10m@\u00b110ep","spo2.drop.max@10m@\u00b130ep","spo2.drop.max@10m-ctx30","spo2.lag1ac@10m","spo2.lag1ac@10m@\u00b12ep","spo2.lag1ac@10m@\u00b110ep","spo2.lag1ac@10m@\u00b130ep","spo2.lag1ac@10m-ctx30","spo2.lnpow.005-.02Hz","spo2.lnpow.005-.02Hz@\u00b12ep","spo2.lnpow.005-.02Hz@\u00b110ep","spo2.lnpow.005-.02Hz@\u00b130ep","spo2.lnpow.005-.02Hz-ctx30","spo2.lnpow.02-.05Hz","spo2.lnpow.02-.05Hz@\u00b12ep","spo2.lnpow.02-.05Hz@\u00b110ep","spo2.lnpow.02-.05Hz@\u00b130ep","spo2.lnpow.02-.05Hz-ctx30","spo2.lnpow.05-.1Hz","spo2.lnpow.05-.1Hz@\u00b12ep","spo2.lnpow.05-.1Hz@\u00b110ep","spo2.lnpow.05-.1Hz@\u00b130ep","spo2.lnpow.05-.1Hz-ctx30","pulse.mean@60s","pulse.mean@60s@\u00b12ep","pulse.mean@60s@\u00b110ep","pulse.mean@60s@\u00b130ep","pulse.mean@60s-ctx30","pulse.sd@60s","pulse.sd@60s@\u00b12ep","pulse.sd@60s@\u00b110ep","pulse.sd@60s@\u00b130ep","pulse.sd@60s-ctx30","pulse.p90-p10@60s","pulse.p90-p10@60s@\u00b12ep","pulse.p90-p10@60s@\u00b110ep","pulse.p90-p10@60s@\u00b130ep","pulse.p90-p10@60s-ctx30","pulse.slope@60s","pulse.slope@60s@\u00b12ep","pulse.slope@60s@\u00b110ep","pulse.slope@60s@\u00b130ep","pulse.slope@60s-ctx30","pulse.mad@60s","pulse.mad@60s@\u00b12ep","pulse.mad@60s@\u00b110ep","pulse.mad@60s@\u00b130ep","pulse.mad@60s-ctx30","pulse.mean@120s","pulse.mean@120s@\u00b12ep","pulse.mean@120s@\u00b110ep","pulse.mean@120s@\u00b130ep","pulse.mean@120s-ctx30","pulse.sd@120s","pulse.sd@120s@\u00b12ep","pulse.sd@120s@\u00b110ep","pulse.sd@120s@\u00b130ep","pulse.sd@120s-ctx30","pulse.p90-p10@120s","pulse.p90-p10@120s@\u00b12ep","pulse.p90-p10@120s@\u00b110ep","pulse.p90-p10@120s@\u00b130ep","pulse.p90-p10@120s-ctx30","pulse.slope@120s","pulse.slope@120s@\u00b12ep","pulse.slope@120s@\u00b110ep","pulse.slope@120s@\u00b130ep","pulse.slope@120s-ctx30","pulse.mad@120s","pulse.mad@120s@\u00b12ep","pulse.mad@120s@\u00b110ep","pulse.mad@120s@\u00b130ep","pulse.mad@120s-ctx30","pulse.mean@300s","pulse.mean@300s@\u00b12ep","pulse.mean@300s@\u00b110ep","pulse.mean@300s@\u00b130ep","pulse.mean@300s-ctx30","pulse.sd@300s","pulse.sd@300s@\u00b12ep","pulse.sd@300s@\u00b110ep","pulse.sd@300s@\u00b130ep","pulse.sd@300s-ctx30","pulse.p90-p10@300s","pulse.p90-p10@300s@\u00b12ep","pulse.p90-p10@300s@\u00b110ep","pulse.p90-p10@300s@\u00b130ep","pulse.p90-p10@300s-ctx30","pulse.slope@300s","pulse.slope@300s@\u00b12ep","pulse.slope@300s@\u00b110ep","pulse.slope@300s@\u00b130ep","pulse.slope@300s-ctx30","pulse.mad@300s","pulse.mad@300s@\u00b12ep","pulse.mad@300s@\u00b110ep","pulse.mad@300s@\u00b130ep","pulse.mad@300s-ctx30","pulse.mean@600s","pulse.mean@600s@\u00b12ep","pulse.mean@600s@\u00b110ep","pulse.mean@600s@\u00b130ep","pulse.mean@600s-ctx30","pulse.sd@600s","pulse.sd@600s@\u00b12ep","pulse.sd@600s@\u00b110ep","pulse.sd@600s@\u00b130ep","pulse.sd@600s-ctx30","pulse.p90-p10@600s","pulse.p90-p10@600s@\u00b12ep","pulse.p90-p10@600s@\u00b110ep","pulse.p90-p10@600s@\u00b130ep","pulse.p90-p10@600s-ctx30","pulse.slope@600s","pulse.slope@600s@\u00b12ep","pulse.slope@600s@\u00b110ep","pulse.slope@600s@\u00b130ep","pulse.slope@600s-ctx30","pulse.mad@600s","pulse.mad@600s@\u00b12ep","pulse.mad@600s@\u00b110ep","pulse.mad@600s@\u00b130ep","pulse.mad@600s-ctx30","pulse.lnpow.01-.04Hz","pulse.lnpow.01-.04Hz@\u00b12ep","pulse.lnpow.01-.04Hz@\u00b110ep","pulse.lnpow.01-.04Hz@\u00b130ep","pulse.lnpow.01-.04Hz-ctx30","pulse.lnpow.04-.15Hz","pulse.lnpow.04-.15Hz@\u00b12ep","pulse.lnpow.04-.15Hz@\u00b110ep","pulse.lnpow.04-.15Hz@\u00b130ep","pulse.lnpow.04-.15Hz-ctx30","pulse.lnpow.004-.02Hz","pulse.lnpow.004-.02Hz@\u00b12ep","pulse.lnpow.004-.02Hz@\u00b110ep","pulse.lnpow.004-.02Hz@\u00b130ep","pulse.lnpow.004-.02Hz-ctx30","pulse.lnpow.18-.40Hz","pulse.lnpow.18-.40Hz@\u00b12ep","pulse.lnpow.18-.40Hz@\u00b110ep","pulse.lnpow.18-.40Hz@\u00b130ep","pulse.lnpow.18-.40Hz-ctx30","time_of_night","miss","present.spo2.","present.pulse."],"W":[[0.07816658,-0.01622685,-0.06920946,0.00726973],[0.01376202,-0.05004107,0.05428513,-0.01800608],[-0.07222828,0.00864198,0.02843741,0.03514889],[-0.07046261,-0.02449197,0.04047266,0.05448193],[0.00534702,-0.01999749,0.02553407,-0.01088361],[-0.05313179,0.03584339,0.00562401,0.01166439],[0.03049469,0.0191924,-0.02801598,-0.0216711],[0.03587579,0.12111823,-0.26883832,0.11184431],[0.10969807,-0.03079707,-0.05529426,-0.02360674],[0.07120497,-0.03963022,-0.01114309,-0.02043166],[-0.01914687,0.02103246,-0.03640437,0.03451878],[-0.01031798,0.00928556,-0.01078752,0.01181994],[-0.03228781,0.03441882,0.02298245,-0.02511346],[0.02107693,-0.01518045,0.02704769,-0.03294417],[0.02452968,-0.02417398,0.01312941,-0.01348511],[0.02176703,-0.00429825,-0.00946859,-0.00800019],[0.0006591,0.00563224,0.00319474,-0.00948608],[-0.00120822,0.01526973,0.04676216,-0.06082366],[-0.03978804,0.07463112,0.02169547,-0.05653855],[-0.00937075,-0.00148822,0.00784604,0.00301292],[-0.09187028,0.0034575,0.08007297,0.00833981],[0.00159351,-0.03726085,0.01982824,0.0158391],[0.13649126,-0.0967194,0.10589587,-0.14566773],[-0.01147055,-0.00244077,0.00617648,0.00773485],[0.08826327,-0.00754654,-0.07632135,-0.00439538],[0.10170377,0.0008686,-0.09259001,-0.00998236],[-0.00060286,0.04399845,-0.03365364,-0.00974196],[0.09448645,0.00771343,-0.029252,-0.07294788],[-0.01026749,0.04431737,-0.02742151,-0.00662837],[0.02077687,-0.01421678,-0.02526647,0.01870638],[-0.05054115,0.06459473,-0.11775523,0.10370165],[0.03043365,0.00108241,-0.08473664,0.05322058],[-0.13984773,-0.02317902,0.07985396,0.08317278],[0.39031104,-0.01889316,-0.00932215,-0.36209573],[0.06445365,-0.07306606,0.10094771,-0.0923353],[0.0155039,-0.02939225,0.00226791,0.01162045],[-0.00872354,0.00044846,0.00774242,0.00053266],[-0.05376582,-0.04279344,0.03388719,0.06267207],[0.01613514,0.00727083,0.02353264,-0.04693861],[-0.01274406,0.02189246,-0.00315879,-0.0059896],[0.0034107,0.0011889,0.01499506,-0.01959466],[0.00184023,-0.00941445,0.01894861,-0.01137439],[0.00934063,-0.0103546,0.00339104,-0.00237707],[0.00070319,-0.04205603,0.10725105,-0.06589821],[-0.0019187,-0.01018378,-0.00559026,0.01769274],[-0.05248516,0.0108625,0.03687761,0.00474505],[-0.00068255,0.0042013,0.02365942,-0.02717817],[-0.0425728,0.05846433,-0.04297624,0.02708471],[-0.10399766,-0.14758972,0.04413553,0.20745185],[0.055923,-0.00330787,-0.04749095,-0.00512419],[-0.02123114,-0.01817723,-0.02786292,0.0672713],[0.12975477,-0.02640494,1.331e-05,-0.10336313],[-0.01954828,-0.01750418,0.10859652,-0.07154405],[-0.46424476,0.13703412,0.16297475,0.16423589],[0.04136069,0.01183817,0.02326604,-0.07646491],[-0.01492959,0.00266029,-0.03494542,0.04721472],[0.08326716,-0.0211649,-0.04072053,-0.02138173],[0.09186163,0.02235459,-0.10069507,-0.01352115],[-0.15426366,0.03417672,0.06620805,0.05387889],[-0.00181875,0.00474747,0.03340821,-0.03633693],[0.01741697,0.01687969,-0.07082612,0.03652946],[0.01808138,-0.00652163,-0.02488573,0.01332598],[0.00348425,-0.03679969,0.00548244,0.02783301],[-0.01570186,-0.04114398,0.16619187,-0.10934602],[-0.009917,-0.022008,0.05465061,-0.02272562],[0.00763286,0.01438954,-0.03076045,0.00873805],[0.02629376,-0.00466196,-0.02384923,0.00221743],[0.05192013,-0.01462644,-0.05873376,0.02144007],[0.03628394,-0.05946859,-0.03521881,0.05840346],[-0.04854407,-0.01568486,0.06977512,-0.0055462],[0.00779444,-0.01952361,0.01243389,-0.00070472],[-0.04887912,0.0074153,0.08788459,-0.04642077],[0.04463954,-0.10983696,0.1084703,-0.04327288],[-0.19271376,0.06960229,-0.10792153,0.23103299],[0.02497329,0.01665768,-0.05909351,0.01746254],[0.11472345,-0.08614895,-0.10283689,0.0742624],[0.0077507,-0.0111208,-0.00899267,0.01236277],[-0.12656395,-0.05818326,-0.13033182,0.31507902],[0.77291677,-0.14771059,-0.26013513,-0.36507105],[-0.09592449,0.05213952,0.05551411,-0.01172915],[-0.0110128,0.02387763,-0.01758194,0.00471712],[-0.01178856,0.01632485,0.0345627,-0.03909899],[0.05711447,-0.04898456,0.07348573,-0.08161565],[0.06548234,0.01713684,-0.06633292,-0.01628625],[0.01141154,-0.03969331,0.04309704,-0.01481527],[-0.00786923,0.05591783,-0.08438941,0.03634081],[0.01647348,0.00548411,-0.01718099,-0.0047766],[-0.03203665,0.01181966,-0.02185548,0.04207248],[-0.07783132,-0.03469569,0.08789921,0.0246278],[-0.00306094,-0.0396792,0.05933149,-0.01659135],[-0.12607871,-0.0158572,0.05314498,0.08879093],[-0.04860742,0.00097022,0.03413067,0.01350653],[-0.03549385,-0.0287651,0.00154918,0.06270977],[-0.02239745,-0.05815299,0.13001633,-0.04946588],[0.1164603,0.00732846,-0.04186594,-0.08192283],[0.09457321,-0.02097566,-0.0733966,-0.00020096],[0.02268343,0.01953147,-0.07793494,0.03572004],[-0.36273382,0.11867114,0.06528584,0.17877684],[0.34819637,0.01115834,-0.09547022,-0.26388448],[-0.08869319,0.00091623,0.0625134,0.02526355],[-0.0867216,-0.00148941,0.06513206,0.02307895],[0.034145,0.02006453,-0.03740725,-0.01680228],[0.08038597,0.0165408,-0.06602362,-0.03090315],[0.00897984,0.01595457,-0.0944785,0.0695441],[0.08507098,0.00336197,-0.07961116,-0.00882179],[0.00830728,-0.00574246,0.01736436,-0.01992918],[0.04574286,0.00784475,-0.06191353,0.00832591],[-0.00756825,-0.0041904,0.04476959,-0.03301093],[-0.08331338,0.00420757,0.05830939,0.02079642],[-0.01280952,-0.00297326,0.01103577,0.00474701],[-0.02679297,-0.00292219,-0.11100958,0.14072474],[0.01611712,-0.02304269,0.05042117,-0.0434956],[0.03687586,0.02134753,-0.10485275,0.04662936],[0.15064993,-0.03145365,-0.0531439,-0.06605238],[0.02814342,0.00904035,0.11044541,-0.14762918],[0.19487899,-0.06664856,-0.14616198,0.01793156],[0.02543691,-0.00330703,0.00310933,-0.0252392],[0.0430173,-0.00281075,-0.04005669,-0.00014986],[-0.00170776,-0.0182757,-0.05675705,0.07674052],[-0.21807322,0.07838885,0.14404736,-0.004363],[-0.03990993,-0.05995413,-0.05870058,0.15856464],[0.05931843,-0.04315106,-0.0214437,0.00527633],[-0.05930489,-0.1297689,-0.17590585,0.36497964],[-0.10991664,-0.0600918,-0.26875809,0.43876654],[0.02791984,0.05586387,0.07917356,-0.16295726],[-0.03959955,0.02356573,0.05140418,-0.03537035],[-0.05163005,0.05366181,0.08762813,-0.08965989],[0.07082436,0.10324537,0.1065547,-0.28062444],[0.06977197,0.12469639,0.21023243,-0.4047008],[0.02158989,-0.02639231,-0.10373554,0.10853795],[0.02471737,-0.09166917,-0.05394253,0.12089433],[-0.00550304,0.00404856,-0.05072168,0.05217616],[-0.01143525,-0.0236691,-0.02169987,0.05680422],[0.10360366,-0.07538242,-0.05495044,0.0267292],[-0.02261186,0.07544089,0.08182264,-0.13465167],[0.00368009,-0.04398398,-0.15145372,0.19175761],[0.10019459,-0.17807117,-0.05056179,0.12843837],[0.21350903,-0.18138859,-0.09528202,0.06316157],[0.10442208,-0.12680994,-0.12052068,0.14290855],[0.15470634,-0.0729167,0.08749895,-0.16928859],[0.09818371,-0.05999389,-0.09079962,0.0526098],[0.08026174,0.00396845,-0.16576741,0.08153723],[0.31925334,-0.2624768,-0.39998803,0.34321149],[0.60082643,-0.32173837,-0.85331727,0.57422922],[-0.06682929,0.05236284,0.06464214,-0.05017569],[-0.03600943,-0.0008244,-0.01027785,0.04711167],[-0.02562189,0.02537899,0.02185017,-0.02160727],[-0.13345943,0.15544238,0.05082914,-0.07281209],[-0.3361613,0.04113073,0.44811485,-0.15308427],[0.05879606,-0.00223514,-0.01676315,-0.03979777],[0.0075485,-0.01857461,0.01715597,-0.00612985],[-0.00672399,-0.00964266,0.02612848,-0.00976183],[0.02408785,-0.00122718,0.04016036,-0.06302103],[0.41188094,0.20025087,-0.10045597,-0.51167583],[0.00026477,0.00598382,-0.01283127,0.00658268],[-0.06425558,0.01915475,0.02636836,0.01873247],[-0.00639888,0.03512711,-0.04206752,0.01333929],[-0.18617279,0.02817853,0.1353038,0.02269046],[-0.73197334,-0.0369833,0.40866171,0.36029492],[0.06513048,-0.01392324,-0.02326351,-0.02794373],[-0.02268197,0.04539664,-0.03111818,0.00840351],[-0.00227541,0.01494563,0.02956578,-0.04223601],[0.10238289,0.21548404,-0.00459454,-0.31327239],[-0.20561549,0.20237896,0.25576502,-0.2525285],[0.09186787,-0.12123314,0.05266797,-0.0233027],[-0.15812574,0.01608767,0.16840092,-0.02636285],[0.05441257,-0.05996096,0.08330912,-0.07776073],[-0.1031621,0.0434737,0.22600282,-0.16631442],[-0.11008907,0.3261441,0.22975232,-0.44580735],[0.12122633,-0.00982569,-0.11461601,0.00321537],[0.05928183,-0.04265382,-0.06890161,0.05227359],[-0.02939605,0.02783398,-0.0211995,0.02276157],[0.01092921,0.01991272,0.05658802,-0.08742995],[-0.00472284,-0.09846225,0.26216807,-0.15898298],[-0.02306453,0.04518063,0.009672,-0.0317881],[-0.03749562,-0.08527552,0.05839179,0.06437935],[-0.01927229,0.00628413,-0.00370463,0.01669279],[-0.03613131,-0.00176338,-0.04312208,0.08101677],[-0.23732891,0.02155252,0.47643853,-0.26066213],[0.01773124,0.06957553,-0.02218477,-0.065122],[0.04930623,-0.00961835,0.11260975,-0.15229762],[-0.04424496,-0.00495717,0.06255967,-0.01335754],[-0.00499091,-0.06588164,-0.08886548,0.15973802],[0.16923484,0.20633942,-0.37907474,0.00350048],[-0.029208,-0.01608284,-0.08539175,0.13068259],[-0.08276106,-0.12084722,0.02481687,0.1787914],[-0.03261879,-0.12040139,0.11377205,0.03924813],[-0.06235351,0.05474738,0.06897794,-0.06137181],[-0.31623129,-0.15279565,0.24682022,0.22220672],[0.16945708,0.02916787,-0.00867033,-0.18995463],[-0.13534222,0.04378947,0.2188087,-0.12725596],[-0.00038737,-0.00046155,0.08284999,-0.08200106],[0.29853495,-0.01113388,-0.09121316,-0.19618791],[-0.66867531,-0.00586472,0.91662951,-0.24208948],[0.08893429,-0.01992798,-0.17025078,0.10124447],[0.09048745,-0.07442126,-0.00887808,-0.0071881],[0.05622138,0.03038932,-0.15661067,0.06999997],[-0.13790809,-0.07298224,0.29546266,-0.08457233],[-0.05202476,0.14463817,-0.13406219,0.04144877],[-0.08680199,0.08725136,-0.01757539,0.01712601],[-0.08694157,-0.0380691,0.08410386,0.04090682],[-0.00361789,-0.01916924,0.03098764,-0.00820051],[0.10848413,0.03703736,-0.06568883,-0.07983266],[0.18467957,0.12796481,-0.22188688,-0.0907575],[0.05859308,0.02425726,-0.0395891,-0.04326124],[0.22098397,-0.00253935,-0.01412629,-0.20431834],[0.04971541,0.03980605,-0.06054688,-0.02897458],[0.0476173,-0.00638111,0.24218446,-0.28342064],[0.513366,-0.40165662,0.20110509,-0.31281446],[-0.20813213,0.00248997,-0.01859918,0.22424135],[0.25726982,0.07749793,-0.17176775,-0.163],[0.0724285,0.04428057,-0.0779844,-0.03872467],[-0.14139744,-0.54635706,0.04288728,0.64486722],[0.5597501,0.4705561,-0.1620217,-0.8682845],[-0.41399631,-0.20579588,0.22643612,0.39335607],[0.14011587,0.06806682,0.31519317,-0.52337585],[-0.00327336,0.02378146,0.30204812,-0.32255623],[0.24481805,0.12726635,0.26637422,-0.63845861],[0.71379738,0.24466241,-0.34586877,-0.61259102],[-0.24944378,-0.06596603,-0.18537686,0.50078667],[0.17352951,-0.16062014,-0.15042433,0.13751496],[0.09209867,0.07670452,-0.32480012,0.15599693],[-0.14592844,-0.02910116,-0.38022219,0.55525179],[0.07910851,-0.15409463,-0.35898467,0.43397079],[-0.12817763,0.16769304,0.09802485,-0.13754026],[-0.19026728,-0.04153902,0.22786882,0.00393748],[-0.0450321,-0.02334253,0.03123576,0.03713887],[-0.16613417,-0.08062805,0.28289642,-0.0361342],[-0.01417093,-0.12369464,0.01056402,0.12730155],[0.17795239,0.03850087,-0.21153873,-0.00491453],[0.09357893,0.06060904,0.00067828,-0.15486625],[0.0948229,0.03632496,-0.08600601,-0.04514185],[0.04299408,0.13034198,-0.16350223,-0.00983383],[-0.20869738,0.13767175,0.1984123,-0.12738666],[-0.04405232,-0.02039956,-0.0165233,0.08097518],[-0.22733256,-0.00903845,-0.17284336,0.40921437],[-0.21654374,0.06029212,0.19656365,-0.04031203],[-0.11307745,0.15635404,-0.02946474,-0.01381185],[-0.74661111,0.14019664,0.92651602,-0.32010155],[0.36213978,-0.07766447,0.12388978,-0.40836508],[0.07977636,-0.1665437,-0.3561934,0.44296074],[0.01259424,-0.00889296,-0.18168676,0.17798548],[-0.10993321,0.18758566,-0.26751232,0.18985987],[-0.46896021,0.07545241,0.27159035,0.12191745],[-0.13503931,0.18250097,0.51844771,-0.56590938],[0.07969033,-0.15369076,-0.6178934,0.69189383],[0.21955734,-0.17029736,-0.21832856,0.16906858],[-0.15930764,-0.23974441,-0.70412686,1.10317892],[1.23664628,-0.34396681,-2.07954195,1.18686249],[-0.14651749,0.21888256,0.7506703,-0.82303536],[-0.13111211,0.08080821,0.3016346,-0.2513307],[-0.10629047,0.04432741,0.08045928,-0.01849621],[0.00377322,-0.02340805,0.09622169,-0.07658686],[0.06539337,-0.07936099,-0.1479688,0.16193642],[0.15747273,-0.09069765,-0.31550004,0.24872496],[-0.64128378,0.22834151,-0.83744774,1.25039001],[0.30743858,0.07044579,-0.83819625,0.46031188],[0.20757445,0.29577441,-0.5136646,0.01031574],[0.11368052,-0.36286605,0.51786205,-0.26867652]],"b":[0.00429301,1.06992489,-0.30053698,-0.77368091]},{"kind":"softmax","posterior_columns":"pfeat55","columns":["spo2.mean@60s","spo2.mean@60s@\u00b12ep","spo2.mean@60s@\u00b110ep","spo2.mean@60s@\u00b130ep","spo2.mean@60s-ctx30","spo2.sd@60s","spo2.sd@60s@\u00b12ep","spo2.sd@60s@\u00b110ep","spo2.sd@60s@\u00b130ep","spo2.sd@60s-ctx30","spo2.p90-p10@60s","spo2.p90-p10@60s@\u00b12ep","spo2.p90-p10@60s@\u00b110ep","spo2.p90-p10@60s@\u00b130ep","spo2.p90-p10@60s-ctx30","spo2.slope@60s","spo2.slope@60s@\u00b12ep","spo2.slope@60s@\u00b110ep","spo2.slope@60s@\u00b130ep","spo2.slope@60s-ctx30","spo2.mad@60s","spo2.mad@60s@\u00b12ep","spo2.mad@60s@\u00b110ep","spo2.mad@60s@\u00b130ep","spo2.mad@60s-ctx30","spo2.mean@120s","spo2.mean@120s@\u00b12ep","spo2.mean@120s@\u00b110ep","spo2.mean@120s@\u00b130ep","spo2.mean@120s-ctx30","spo2.sd@120s","spo2.sd@120s@\u00b12ep","spo2.sd@120s@\u00b110ep","spo2.sd@120s@\u00b130ep","spo2.sd@120s-ctx30","spo2.p90-p10@120s","spo2.p90-p10@120s@\u00b12ep","spo2.p90-p10@120s@\u00b110ep","spo2.p90-p10@120s@\u00b130ep","spo2.p90-p10@120s-ctx30","spo2.slope@120s","spo2.slope@120s@\u00b12ep","spo2.slope@120s@\u00b110ep","spo2.slope@120s@\u00b130ep","spo2.slope@120s-ctx30","spo2.mad@120s","spo2.mad@120s@\u00b12ep","spo2.mad@120s@\u00b110ep","spo2.mad@120s@\u00b130ep","spo2.mad@120s-ctx30","spo2.mean@300s","spo2.mean@300s@\u00b12ep","spo2.mean@300s@\u00b110ep","spo2.mean@300s@\u00b130ep","spo2.mean@300s-ctx30","spo2.sd@300s","spo2.sd@300s@\u00b12ep","spo2.sd@300s@\u00b110ep","spo2.sd@300s@\u00b130ep","spo2.sd@300s-ctx30","spo2.p90-p10@300s","spo2.p90-p10@300s@\u00b12ep","spo2.p90-p10@300s@\u00b110ep","spo2.p90-p10@300s@\u00b130ep","spo2.p90-p10@300s-ctx30","spo2.slope@300s","spo2.slope@300s@\u00b12ep","spo2.slope@300s@\u00b110ep","spo2.slope@300s@\u00b130ep","spo2.slope@300s-ctx30","spo2.mad@300s","spo2.mad@300s@\u00b12ep","spo2.mad@300s@\u00b110ep","spo2.mad@300s@\u00b130ep","spo2.mad@300s-ctx30","spo2.mean@600s","spo2.mean@600s@\u00b12ep","spo2.mean@600s@\u00b110ep","spo2.mean@600s@\u00b130ep","spo2.mean@600s-ctx30","spo2.sd@600s","spo2.sd@600s@\u00b12ep","spo2.sd@600s@\u00b110ep","spo2.sd@600s@\u00b130ep","spo2.sd@600s-ctx30","spo2.p90-p10@600s","spo2.p90-p10@600s@\u00b12ep","spo2.p90-p10@600s@\u00b110ep","spo2.p90-p10@600s@\u00b130ep","spo2.p90-p10@600s-ctx30","spo2.slope@600s","spo2.slope@600s@\u00b12ep","spo2.slope@600s@\u00b110ep","spo2.slope@600s@\u00b130ep","spo2.slope@600s-ctx30","spo2.mad@600s","spo2.mad@600s@\u00b12ep","spo2.mad@600s@\u00b110ep","spo2.mad@600s@\u00b130ep","spo2.mad@600s-ctx30","spo2.desat3.count@10m","spo2.desat3.count@10m@\u00b12ep","spo2.desat3.count@10m@\u00b110ep","spo2.desat3.count@10m@\u00b130ep","spo2.desat3.count@10m-ctx30","spo2.desat3.frac@10m","spo2.desat3.frac@10m@\u00b12ep","spo2.desat3.frac@10m@\u00b110ep","spo2.desat3.frac@10m@\u00b130ep","spo2.desat3.frac@10m-ctx30","spo2.drop.max@10m","spo2.drop.max@10m@\u00b12ep","spo2.drop.max@10m@\u00b110ep","spo2.drop.max@10m@\u00b130ep","spo2.drop.max@10m-ctx30","spo2.lag1ac@10m","spo2.lag1ac@10m@\u00b12ep","spo2.lag1ac@10m@\u00b110ep","spo2.lag1ac@10m@\u00b130ep","spo2.lag1ac@10m-ctx30","spo2.lnpow.005-.02Hz","spo2.lnpow.005-.02Hz@\u00b12ep","spo2.lnpow.005-.02Hz@\u00b110ep","spo2.lnpow.005-.02Hz@\u00b130ep","spo2.lnpow.005-.02Hz-ctx30","spo2.lnpow.02-.05Hz","spo2.lnpow.02-.05Hz@\u00b12ep","spo2.lnpow.02-.05Hz@\u00b110ep","spo2.lnpow.02-.05Hz@\u00b130ep","spo2.lnpow.02-.05Hz-ctx30","spo2.lnpow.05-.1Hz","spo2.lnpow.05-.1Hz@\u00b12ep","spo2.lnpow.05-.1Hz@\u00b110ep","spo2.lnpow.05-.1Hz@\u00b130ep","spo2.lnpow.05-.1Hz-ctx30","pulse.mean@60s","pulse.mean@60s@\u00b12ep","pulse.mean@60s@\u00b110ep","pulse.mean@60s@\u00b130ep","pulse.mean@60s-ctx30","pulse.sd@60s","pulse.sd@60s@\u00b12ep","pulse.sd@60s@\u00b110ep","pulse.sd@60s@\u00b130ep","pulse.sd@60s-ctx30","pulse.p90-p10@60s","pulse.p90-p10@60s@\u00b12ep","pulse.p90-p10@60s@\u00b110ep","pulse.p90-p10@60s@\u00b130ep","pulse.p90-p10@60s-ctx30","pulse.slope@60s","pulse.slope@60s@\u00b12ep","pulse.slope@60s@\u00b110ep","pulse.slope@60s@\u00b130ep","pulse.slope@60s-ctx30","pulse.mad@60s","pulse.mad@60s@\u00b12ep","pulse.mad@60s@\u00b110ep","pulse.mad@60s@\u00b130ep","pulse.mad@60s-ctx30","pulse.mean@120s","pulse.mean@120s@\u00b12ep","pulse.mean@120s@\u00b110ep","pulse.mean@120s@\u00b130ep","pulse.mean@120s-ctx30","pulse.sd@120s","pulse.sd@120s@\u00b12ep","pulse.sd@120s@\u00b110ep","pulse.sd@120s@\u00b130ep","pulse.sd@120s-ctx30","pulse.p90-p10@120s","pulse.p90-p10@120s@\u00b12ep","pulse.p90-p10@120s@\u00b110ep","pulse.p90-p10@120s@\u00b130ep","pulse.p90-p10@120s-ctx30","pulse.slope@120s","pulse.slope@120s@\u00b12ep","pulse.slope@120s@\u00b110ep","pulse.slope@120s@\u00b130ep","pulse.slope@120s-ctx30","pulse.mad@120s","pulse.mad@120s@\u00b12ep","pulse.mad@120s@\u00b110ep","pulse.mad@120s@\u00b130ep","pulse.mad@120s-ctx30","pulse.mean@300s","pulse.mean@300s@\u00b12ep","pulse.mean@300s@\u00b110ep","pulse.mean@300s@\u00b130ep","pulse.mean@300s-ctx30","pulse.sd@300s","pulse.sd@300s@\u00b12ep","pulse.sd@300s@\u00b110ep","pulse.sd@300s@\u00b130ep","pulse.sd@300s-ctx30","pulse.p90-p10@300s","pulse.p90-p10@300s@\u00b12ep","pulse.p90-p10@300s@\u00b110ep","pulse.p90-p10@300s@\u00b130ep","pulse.p90-p10@300s-ctx30","pulse.slope@300s","pulse.slope@300s@\u00b12ep","pulse.slope@300s@\u00b110ep","pulse.slope@300s@\u00b130ep","pulse.slope@300s-ctx30","pulse.mad@300s","pulse.mad@300s@\u00b12ep","pulse.mad@300s@\u00b110ep","pulse.mad@300s@\u00b130ep","pulse.mad@300s-ctx30","pulse.mean@600s","pulse.mean@600s@\u00b12ep","pulse.mean@600s@\u00b110ep","pulse.mean@600s@\u00b130ep","pulse.mean@600s-ctx30","pulse.sd@600s","pulse.sd@600s@\u00b12ep","pulse.sd@600s@\u00b110ep","pulse.sd@600s@\u00b130ep","pulse.sd@600s-ctx30","pulse.p90-p10@600s","pulse.p90-p10@600s@\u00b12ep","pulse.p90-p10@600s@\u00b110ep","pulse.p90-p10@600s@\u00b130ep","pulse.p90-p10@600s-ctx30","pulse.slope@600s","pulse.slope@600s@\u00b12ep","pulse.slope@600s@\u00b110ep","pulse.slope@600s@\u00b130ep","pulse.slope@600s-ctx30","pulse.mad@600s","pulse.mad@600s@\u00b12ep","pulse.mad@600s@\u00b110ep","pulse.mad@600s@\u00b130ep","pulse.mad@600s-ctx30","pulse.lnpow.01-.04Hz","pulse.lnpow.01-.04Hz@\u00b12ep","pulse.lnpow.01-.04Hz@\u00b110ep","pulse.lnpow.01-.04Hz@\u00b130ep","pulse.lnpow.01-.04Hz-ctx30","pulse.lnpow.04-.15Hz","pulse.lnpow.04-.15Hz@\u00b12ep","pulse.lnpow.04-.15Hz@\u00b110ep","pulse.lnpow.04-.15Hz@\u00b130ep","pulse.lnpow.04-.15Hz-ctx30","pulse.lnpow.004-.02Hz","pulse.lnpow.004-.02Hz@\u00b12ep","pulse.lnpow.004-.02Hz@\u00b110ep","pulse.lnpow.004-.02Hz@\u00b130ep","pulse.lnpow.004-.02Hz-ctx30","pulse.lnpow.18-.40Hz","pulse.lnpow.18-.40Hz@\u00b12ep","pulse.lnpow.18-.40Hz@\u00b110ep","pulse.lnpow.18-.40Hz@\u00b130ep","pulse.lnpow.18-.40Hz-ctx30","time_of_night","miss","present.spo2.","present.pulse.","p-2.W","p-2.L","p-2.D","p-2.R","p-1.W","p-1.L","p-1.D","p-1.R","p+0.W","p+0.L","p+0.D","p+0.R","p+1.W","p+1.L","p+1.D","p+1.R","p+2.W","p+2.L","p+2.D","p+2.R","pm5.W","pm5.L","pm5.D","pm5.R","pm10.W","pm10.L","pm10.D","pm10.R","before20m.W","before20m.L","before20m.D","before20m.R","before40m.W","before40m.L","before40m.D","before40m.R","before80m.W","before80m.L","before80m.D","before80m.R","after20m.W","after20m.L","after20m.D","after20m.R","after40m.W","after40m.L","after40m.D","after40m.R","after80m.W","after80m.L","after80m.D","after80m.R","min_since.D","min_since.R","min_since.W"],"W":[[0.08827582,-0.03278845,-0.07811724,0.02262987],[0.02232267,-0.04413549,0.04206347,-0.02025064],[-0.10668965,-8.454e-05,0.07331837,0.03345582],[-0.05774362,-0.01726504,0.05533919,0.01966947],[0.02576683,-0.02017065,0.01157684,-0.01717302],[-0.04812397,0.04534837,0.0142263,-0.0114507],[0.03821348,0.01331941,-0.01049338,-0.04103952],[-0.01117209,0.08453857,-0.13033348,0.056967],[0.09278781,-0.05602592,-0.02559078,-0.01117112],[0.07793376,-0.05279327,-0.02825964,0.00311914],[-0.00862955,0.03250264,-0.04171943,0.01784634],[-0.01341363,0.01081317,-0.01132699,0.01392745],[-0.04761904,0.04159785,0.04765332,-0.04163213],[0.01592101,-0.0545562,0.05644121,-0.01780601],[0.01740848,-0.03663043,0.01120322,0.00801872],[0.03963395,0.00890997,-0.02672615,-0.02181778],[0.00077862,0.00987446,-0.00022161,-0.01043148],[0.00283261,0.01911957,0.01772805,-0.03968023],[-0.03231886,0.07796337,-0.0283167,-0.01732782],[-0.01761282,-0.01851078,0.02109202,0.01503159],[-0.13408689,0.01225634,0.07321158,0.04861896],[0.01674197,-0.02671295,-0.01025074,0.02022172],[0.21974571,-0.05436795,-0.01679834,-0.14857942],[-0.07075766,0.00611673,0.03670294,0.02793799],[0.12620784,-0.01678025,-0.06694845,-0.04247913],[0.0638863,-0.00341888,-0.06843314,0.00796572],[0.01992009,0.05686693,-0.06611839,-0.01066863],[0.06917105,0.01141966,0.00539545,-0.08598616],[0.03532583,0.054186,-0.11155588,0.02204405],[0.08971785,-0.03624307,-0.07079648,0.0173217],[-0.0796828,0.07227531,-0.09309806,0.10050555],[0.02072427,-0.02209438,-0.08738812,0.08875823],[-0.23149016,-0.04408459,0.10859849,0.16697626],[0.44058812,-0.01917004,0.03316856,-0.45458664],[0.10133189,-0.08027949,0.05693689,-0.07798929],[0.00067256,-0.03426415,0.01310822,0.02048337],[-0.01489636,0.0038943,0.0050332,0.00596885],[-0.06569842,-0.0399346,0.03116597,0.07446704],[0.02992102,0.02882589,0.00352943,-0.06227634],[0.00591115,0.02436858,-0.01243093,-0.01784881],[0.02519887,-0.0099806,-0.00610224,-0.00911604],[0.00321733,-0.00692276,0.0179771,-0.01427167],[0.01313564,-0.01240103,0.01923417,-0.01996878],[0.00897989,-0.03412297,0.04177625,-0.01663317],[-0.01018907,0.00018491,0.00077523,0.00922893],[-0.05480873,0.00542051,0.02997615,0.01941208],[-0.01281045,0.01475538,0.02955489,-0.03149982],[-0.00279955,0.07557407,-0.08532226,0.01254773],[-0.09720637,-0.10822669,0.0386186,0.16681446],[0.05554124,-0.00376024,-0.03651374,-0.01526726],[-0.00987196,-0.00799646,-0.0303912,0.04825962],[0.19342051,-0.04280749,-0.02386626,-0.12674677],[-0.12076441,-0.02775542,0.07779679,0.07072304],[-0.35316654,0.12878148,0.04549703,0.17888803],[0.04986134,0.01610407,-0.00038478,-0.06558064],[-0.0218419,-0.00014993,-0.03325313,0.05524496],[0.1225042,-0.01838986,-0.07740132,-0.02671301],[0.09241507,0.0227727,-0.05403258,-0.0611552],[-0.14617014,0.01076896,-0.0573381,0.19273928],[0.00018727,0.0033978,0.04405618,-0.04764125],[-0.04143307,-0.0079114,0.00184368,0.04750079],[0.03060899,-0.01174007,-0.02670673,0.00783781],[-0.02541336,-0.04558892,0.04189776,0.02910453],[0.01872165,0.00033656,0.0747318,-0.09379001],[0.05190498,-0.00118107,-0.02034386,-0.03038005],[-0.01947633,0.01219828,-0.0072536,0.01453165],[0.03459967,-0.00022112,-0.03084948,-0.00352907],[0.04324769,-0.02137321,-0.04876655,0.02689207],[0.03158555,-0.05584116,-0.01083045,0.03508606],[-0.02776062,-0.00813112,0.03912768,-0.00323594],[0.00831547,-0.02658873,0.01223428,0.00603898],[-0.07559818,0.00243195,0.09345544,-0.0202892],[-0.03745329,-0.10004775,0.11803144,0.0194696],[-0.24769453,0.09008563,-0.11575221,0.2733611],[0.02131889,0.02536465,-0.05392814,0.00724461],[0.05079787,-0.07466861,-0.07103928,0.09491002],[-0.04904739,-0.02530562,0.05478839,0.01956463],[0.01610679,0.00366527,-0.09162168,0.07184962],[0.43814702,-0.16657141,0.06429704,-0.33587265],[0.01323333,0.06665805,-0.00353553,-0.07635585],[-0.01350829,0.0285899,-0.01900638,0.00392477],[-0.00016829,0.00899417,0.02614248,-0.03496837],[0.09036094,-0.02832444,0.02799195,-0.09002845],[0.0130547,0.01640448,0.07480225,-0.10426144],[0.02950382,-0.02591516,-0.00037412,-0.00321455],[-0.03565071,0.05168048,-0.02135324,0.00532347],[0.01032721,0.0039229,-0.01264847,-0.00160164],[-0.04031337,0.00066219,0.01128185,0.02836933],[-0.05021682,-0.02087451,0.00126829,0.06982304],[0.01686328,-0.0318855,0.01488584,0.00013638],[-0.09467031,-0.00062725,0.00342954,0.09186802],[-0.05696027,0.00736287,0.0246665,0.02493091],[-0.00340166,-0.01130883,-0.048783,0.0634935],[0.07124116,0.00944852,-0.04293023,-0.03775944],[0.0768772,-0.0096001,0.01041242,-0.07768952],[0.12378919,-0.04358787,-0.09334192,0.0131406],[0.0157869,0.02150664,-0.04230399,0.00501046],[-0.32246379,0.12316788,0.10746312,0.09183279],[0.40632006,-0.00994433,-0.08631726,-0.31005847],[-0.12806658,0.01402048,0.07390741,0.04013868],[-0.12552243,0.0267711,0.07625146,0.02249988],[0.03263781,0.02154106,-0.02111789,-0.03306099],[0.10643828,-0.00817988,-0.05252759,-0.04573081],[0.01698276,0.00443649,-0.05789163,0.03647238],[0.12856003,-0.02315868,-0.10694866,0.00154731],[0.00754156,-0.0133105,0.03787732,-0.03210838],[0.04720579,0.00060312,-0.05934144,0.01153252],[-0.01096204,-0.00462437,0.05209921,-0.0365128],[-0.07438155,0.00509567,0.01480418,0.0544817],[-0.00673995,0.00236024,-0.00349105,0.00787076],[-0.03473374,0.00559052,-0.09727349,0.12641671],[0.04266039,-0.0229544,0.03211016,-0.05181615],[0.04015907,0.00551405,-0.08921893,0.04354581],[0.06778418,-0.03264928,0.00286852,-0.03800342],[0.03653841,0.00495588,0.10367574,-0.14517003],[0.16790448,-0.06558061,-0.0435601,-0.05876377],[0.02547078,-0.00651828,0.00663224,-0.02558474],[0.05704224,-0.00725389,-0.02973543,-0.02005292],[-0.02234547,-0.00073217,0.00172538,0.02135227],[-0.19436161,0.07276727,0.0412531,0.08034124],[-0.01682069,-0.04589836,-0.01584849,0.07856754],[0.05140259,-0.03986305,-0.03328992,0.02175038],[-0.07057298,-0.0884412,-0.09562256,0.25463674],[-0.18028409,-0.02647128,-0.10736335,0.31411872],[0.04197151,0.02876984,0.02589276,-0.09663412],[0.00404269,0.00456829,0.00881666,-0.01742763],[-0.05815451,0.05043694,0.07142138,-0.06370381],[0.11412617,0.06434912,0.04545913,-0.22393442],[0.10190481,0.0752631,0.07656003,-0.25372794],[-0.03922032,0.01795396,-0.02178388,0.04305023],[0.01376962,-0.05043264,-0.03513792,0.07180093],[-0.0113675,-0.00064239,-0.02912986,0.04113975],[-0.02590367,-0.02172214,-0.00946592,0.05709173],[0.05459305,-0.06843985,0.00193765,0.01190915],[-0.00502506,0.03075616,0.04526711,-0.07099821],[-0.03400257,-0.07553632,-0.04188812,0.15142701],[0.13184244,-0.19347246,-0.1476832,0.20931322],[0.20218335,-0.19092256,-0.05834237,0.04708158],[-0.11879546,-0.07805567,0.06690861,0.12994252],[0.2945451,-0.09835628,-0.08860122,-0.1075876],[0.11111581,-0.04145793,-0.06674021,-0.00291766],[0.07971691,-0.01076864,-0.12922387,0.0602756],[0.29423686,-0.23121169,-0.20339748,0.14037232],[0.20234775,-0.14057784,-0.18061312,0.11884321],[-0.05841547,0.02959941,0.03489858,-0.00608252],[-0.04786758,-0.02053904,-0.01848876,0.08689538],[-0.04893018,0.02557679,0.05059313,-0.02723975],[-0.12065528,0.12842374,0.03542641,-0.04319487],[-0.10217036,0.06367329,0.16699884,-0.12850176],[0.08011956,0.00904197,-0.01674517,-0.07241637],[0.0130014,0.0192582,-0.04312525,0.01086565],[0.0022714,0.00654755,-0.01001981,0.00120085],[0.03488624,-0.03842683,-0.00361433,0.00715492],[0.38111848,-0.0085081,0.083604,-0.45621438],[0.00048001,-0.04171021,0.05102467,-0.00979447],[-0.04707984,0.05139068,-0.0666554,0.06234455],[0.00402189,0.03059464,-0.05641942,0.02180289],[-0.18913435,0.00698075,0.05885196,0.12330165],[-0.62635084,-0.11070302,0.09679304,0.64026082],[0.05123469,-0.04645003,0.07342673,-0.07821138],[-0.01828868,0.06135086,-0.02437494,-0.01868723],[0.07923209,0.04769379,-0.10612809,-0.02079779],[0.18446018,0.17448927,-0.05652274,-0.30242671],[-0.14037695,0.25748997,0.12379368,-0.2409067],[0.14126521,-0.16866149,0.00200978,0.0253865],[-0.15317453,0.00055014,0.11281599,0.0398084],[0.08532016,-0.06641419,0.06099744,-0.07990342],[-0.14285304,0.05593805,0.13289558,-0.04598058],[-0.28414571,0.1654233,0.16088654,-0.04216412],[0.11500796,0.02750061,-0.0807339,-0.06177468],[0.03702072,-0.07117004,-0.04980328,0.0839526],[-0.03198039,0.03853207,-0.04394074,0.03738906],[-0.01485655,0.02088384,0.05329958,-0.05932687],[0.14208374,-0.09208547,0.01301147,-0.06300973],[0.00887871,0.06128873,-0.01037426,-0.05979318],[0.08168518,-0.05905781,-0.05785121,0.03522384],[-0.00232334,0.01728858,-0.02544568,0.01048044],[-0.04493964,0.02035458,-0.00708183,0.0316669],[-0.08378861,0.18093292,0.18820572,-0.28535003],[-0.08953151,0.04374685,0.07627474,-0.03049009],[0.09226739,0.0216357,0.04798393,-0.16188702],[-0.04753247,0.02234989,0.02271558,0.002467],[0.05594793,-0.03474365,-0.06555801,0.04435373],[0.13336194,0.13249774,-0.01253206,-0.25332763],[-0.05780674,-0.05759359,-0.02341036,0.13881068],[0.03460408,-0.04762225,-0.05930414,0.0723223],[-0.00641614,-0.1250123,0.08529783,0.04613062],[-0.18781251,0.07387802,0.10590274,0.00803174],[-0.17154261,-0.10642117,0.15952199,0.11844179],[-0.02527705,-0.08073122,0.16030245,-0.05429417],[-0.16453298,0.04420534,0.15074551,-0.03041787],[0.0112338,0.03105228,0.06656389,-0.10884998],[0.24665041,-0.05474836,-0.02683469,-0.16506736],[-0.19592356,0.12440363,0.18596126,-0.11444134],[0.11951378,-0.00666998,-0.0790892,-0.0337546],[0.10947575,-0.09376004,-0.00955606,-0.00615965],[0.05467099,-0.00643142,-0.13422017,0.08598059],[-0.10602124,-0.03546434,0.19803057,-0.05654499],[-0.12052764,0.16533107,-0.16505234,0.12024891],[-0.11781161,0.10629635,-0.01954869,0.03106395],[-0.01911887,-0.01723674,0.01255677,0.02379884],[-0.00745166,-0.01760199,0.02313712,0.00191652],[0.0857898,0.01776986,-0.01632514,-0.08723452],[-0.16730856,-0.06974331,0.21428973,0.02276213],[-0.01233485,0.0020182,0.03664025,-0.02632361],[0.17322632,-0.02118434,0.01973378,-0.17177576],[0.03196402,0.02124739,0.01593908,-0.06915049],[0.07754662,-0.05877123,0.14695729,-0.16573269],[0.47510668,-0.27705934,0.06976403,-0.26781137],[-0.16929116,0.01326776,-0.04617654,0.20219994],[0.23089797,-0.04660366,-0.08953878,-0.09475553],[-0.0332767,0.06134164,0.04808518,-0.07615012],[0.13761841,-0.23177367,-0.22180701,0.31596228],[0.16889747,0.16802829,0.22418907,-0.56111483],[-0.38390501,0.03362243,0.05168661,0.29859598],[0.16378643,0.11299299,0.17994871,-0.45672813],[-0.00749724,0.08563305,0.29340303,-0.37153885],[0.4244606,0.14019998,-0.0637119,-0.50094868],[0.64349379,0.12012406,-0.08829846,-0.67531939],[-0.2627434,-0.11047538,-0.05860074,0.43181952],[0.13353711,-0.13892238,-0.08849478,0.09388005],[0.04182296,0.01608689,-0.21767158,0.15976173],[-0.18750608,-0.07744732,-0.14179283,0.40674623],[-0.0472205,-0.157991,-0.02571173,0.23092323],[-0.07598225,0.14763917,0.00516033,-0.07681724],[-0.09232784,0.04780884,-0.02870664,0.07322564],[-0.03712157,-0.00208439,0.00496643,0.03423953],[-0.08168564,-0.01253275,0.06825015,0.02596824],[0.17476696,-0.05965309,-0.26595535,0.15084148],[0.06056245,-0.06487193,0.07143942,-0.06712995],[0.1870021,0.08186393,-0.1379856,-0.13088043],[0.1375691,0.0535954,-0.11839765,-0.07276685],[0.01731458,0.12488864,-0.08310891,-0.05909431],[-0.35004891,0.11188087,0.39176008,-0.15359205],[-0.15752839,-0.04625467,0.12623929,0.07754377],[-0.12945279,-0.00718668,-0.16477671,0.30141618],[-0.16622076,0.07539722,0.10718294,-0.0163594],[-0.11723663,0.12283908,-0.0986024,0.09299995],[-0.29732927,0.13304317,0.40636954,-0.24208343],[0.22427171,-0.07761398,0.16844309,-0.31510083],[0.08023508,-0.16381384,-0.26886675,0.35244551],[-0.02176876,-0.0440269,-0.09433183,0.16012749],[-0.19485251,0.11931996,-0.10826146,0.18379401],[-0.31767855,0.09158442,0.08671159,0.13938253],[-0.11665492,0.22085613,0.31921716,-0.42341838],[-0.08957071,-0.09192065,-0.22453429,0.40602565],[0.15637868,-0.19802639,-0.12231173,0.16395943],[-0.18382279,-0.2446582,-0.41652659,0.84500758],[0.32304807,-0.33463527,-0.49523914,0.50682633],[0.15286369,0.13624784,0.20486157,-0.4939731],[-0.10257038,0.0873799,0.21540671,-0.20021624],[-0.09610347,0.09397124,0.07390373,-0.0717715],[-0.00098589,-0.01856289,0.03931645,-0.01976766],[0.12567744,-0.13481269,-0.26126069,0.27039594],[0.11533714,-0.11165832,-0.21843661,0.21475779],[-0.62600255,-0.08306889,-0.88615911,1.59523056],[0.30118578,-0.02872156,-0.7408472,0.46838298],[0.28624591,0.26932957,-0.45559313,-0.09998235],[-0.0366472,-0.29785718,0.55065847,-0.21615409],[0.53568539,0.55298271,-1.1213585,0.0326904],[-0.49273059,0.2857251,0.1581554,0.04885009],[-0.03802072,-1.00019342,1.05655426,-0.01834012],[-0.08990448,0.04147073,0.16983291,-0.12139916],[0.05823338,-0.08546634,0.09430001,-0.06706706],[-0.1754596,0.15829725,-0.14060166,0.15776401],[-0.00855553,-0.01348837,-0.16002996,0.18207386],[0.21662716,-0.09740829,0.33051917,-0.44973804],[-1.67694911,0.57042348,1.03103945,0.07548618],[1.00111191,-1.09929134,-0.25001255,0.34819199],[0.36827209,0.23325328,-1.30418261,0.70265725],[0.83235711,0.49571826,0.58183383,-1.9099092],[-0.07706415,-0.04183935,0.2854727,-0.1665692],[0.15688438,0.00689264,-0.1195899,-0.04418712],[-0.29535504,-0.04120447,-0.07614063,0.41270014],[0.34548726,0.13461447,-0.20946653,-0.27063521],[-0.45046924,-0.34340495,0.80613537,-0.01226117],[0.24676765,0.0283131,0.03425236,-0.30933312],[0.10021932,0.42435568,-0.64893585,0.12436085],[0.25650641,-0.08206377,-0.5495225,0.37507987],[0.00786832,0.13233394,-0.16186681,0.02166455],[-0.24990581,0.3557411,0.07211723,-0.17795253],[0.19243216,-0.67209403,0.5145911,-0.03492922],[0.10421238,0.23518386,-0.6642923,0.32489606],[0.65752112,-0.40897524,-1.01988955,0.77134367],[-0.18108061,0.73233752,0.03907035,-0.59032727],[-0.12701107,0.04793374,1.67367147,-1.59459414],[-0.69425578,-0.55686258,-0.93790744,2.1890258],[0.72288521,0.10619526,-2.29781137,1.4687309],[-0.79821731,0.65622028,1.02848928,-0.88649225],[0.02822081,-0.46595103,2.60821351,-2.17048328],[-0.19408935,-0.55481306,-1.37649716,2.12539957],[1.09031531,-0.05588948,0.76647726,-1.80090309],[0.1382581,-0.65601325,-0.00681833,0.52457348],[-1.50033538,0.20264971,-0.83953963,2.1372253],[-0.37394749,1.01917779,-0.44205263,-0.20317767],[-0.17763618,0.01130675,0.77121796,-0.60488852],[0.01843685,-0.3828598,-0.75409289,1.11851584],[-0.3223318,0.38985694,-0.87728802,0.80976288],[1.18592133,0.1705289,0.87829863,-2.23474885],[0.00761739,-0.89674138,-0.15406232,1.04318631],[0.26170883,0.13435233,0.03685128,-0.43291244],[0.00048088,1.29912624,0.73348165,-2.03308877],[-0.42297926,-0.74940047,-0.96365948,2.13603922],[0.28324322,0.532755,0.22157678,-1.037575],[0.46209071,-0.67580506,-0.36183274,0.57554709],[-0.92406845,-0.17603348,-0.6886437,1.78874563],[0.20750211,0.41834359,1.21533061,-1.84117631],[0.33576463,-0.15096709,0.059617,-0.24441455],[-0.71488729,0.09077542,0.2000228,0.42408907],[0.32722896,-0.36089933,-0.87278099,0.90645137],[0.19614879,0.540976,0.69621245,-1.43333725],[-0.00061752,0.00114383,-0.00051082,-1.549e-05],[-0.0030662,0.00108366,0.00196916,1.338e-05],[-0.00518023,0.0003856,0.00280944,0.0019852]],"b":[0.54939678,1.17329914,-0.33237553,-1.39032039]}],"rule":"first pass: posterior = softmax(design columns . W + b). Second pass: the design columns and the 55 posterior columns made from the first-pass posterior (rounded to 32-bit) over the night; stage = the class with the largest second-pass posterior","posterior_columns":"in this order, four classes each: p at lags -2, -1, 0, +1, +2 (at the ends of the night the edge epoch is repeated); mean of p over +-5 and over +-10 epochs (cut at the ends); mean of p over the 40, 80, 160 epochs before, the epoch left out (with no epoch before: p of the epoch itself); the same after; then three columns: minutes (cap 120) since the last epoch, the epoch included, with first-pass argmax deep, REM, wake (none yet: minutes since the start, counted from 0.5). p is rounded to float32 before these columns are made","coefficients":2300,"fit":{"names":"isleeps,ucddb,capslpdb,boas,covisleep,aauwss","penalty":0.0001,"target":"the posterior of a net fitted on the expert stage labels of the same open corpora"},"source":{"file":"p75-coef-O-F4-dis.json","sha256_16":"c1934b62b1f769c3"}}</script>
 <script data-inline-src="oxydex-stager.js">(function(){var __M=(globalThis.__dexEsm=globalThis.__dexEsm||(function(){var reg={},cache={};function require(n){if(Object.prototype.hasOwnProperty.call(cache,n))return cache[n];var f=reg[n];if(!f)throw new Error('ESM bundle: module not found: '+n);var ex={};cache[n]=ex;f(require,ex);return ex;}return{define:function(n,f){reg[n]=f;},require:require};})());__M.define("oxydex-stager.js",function(__require,__exports){
 /* Copyright 2026 Michal Planicka
  * SPDX-License-Identifier: Apache-2.0
@@ -34578,6 +35128,13 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
  * ABSENT (its presence flag is 0 and its columns are missing), exactly as for the PSG cohorts the net
  * learned on. The columns the net consumes are selected BY NAME from the weights file's own list; a
  * name the layout does not produce is a refusal, never a zero.
+ *
+ * AND A SECOND STAGE SOURCE, BEHIND A SWITCH THAT IS OFF. Below the control net this module also
+ * carries the FITTED STAGE FORMULA: coefficients of the `tepna.stage-formula/1` schema that the page
+ * DOES ship, inlined as a data block and read by `stage-formula.js`. The two are two sources and
+ * never one, the control net stays the default, and the `off` option is the one the markup marks
+ * selected (`briefs/OXYDEX-STAGE-FORMULA-2026-11-29-BRIEF.md` §3b). See the banner above
+ * `OXY_STAGE_POLICY` for the refusal ruling and for why the selection is by NAME.
  *
  * Pure except the DOM wiring at the bottom, which only runs inside a page. Exports through one list
  * (the owned bundler leaves `export function` in place and strips `export const`'s binding).
@@ -34719,6 +35276,226 @@ function stageFromSeries(parsed, spo2Series, hrSeries) {
   return stageNight(parsed, nightFromSeries(spo2Series, hrSeries));
 }
 
+/* ════ THE FITTED STAGE FORMULA — A SECOND STAGE SOURCE, AND THE SWITCH STARTS OFF ════════════════
+   `briefs/OXYDEX-STAGE-FORMULA-2026-11-29-BRIEF.md` §3b. Everything above this line is the CONTROL
+   NET: a `tepna-seqnet/1` weights file a reader loads, which this repository does not ship. The
+   formula below is the other thing: coefficients of the `tepna.stage-formula/1` schema that the page
+   DOES carry, read by `stage-formula.js`, which no node owns.
+
+   THE TWO ARE TWO SOURCES AND NEVER ONE. They share the four class names because both answer in
+   them, and they share nothing else — a different engine, a different fit and a different file. The
+   control net stays the node's default, and the `off` option of the switch is the one the markup
+   marks `selected`, so a reader who loads the page and touches nothing sees exactly what they see
+   today. Nothing persists the choice: a stored preference would make the default a property of the
+   browser rather than of the node.
+
+   THE MODEL IS DATA. The page carries the file as an inlined `application/json` block, so no
+   coefficient is written in code and a better fit later is a new file and no new code.
+
+   NO NEW FEATURE CODE. `nightFeatures` above already computes every column the file reads. The node
+   asks for THREE blocks (`spo2`, `pulse`, `motion`) and the file reads two, so the column indices
+   differ from the file's own order — and the selection is BY NAME, so the cells do not. A selection
+   by INDEX would read motion columns into SpO₂ coefficients and every posterior would be wrong while
+   nothing threw. */
+
+/* 30 s, from `stage-lab-core.mjs` and not retyped: the epoch width is the layout's fact. */
+const OXY_STAGE_EPOCH_S = EPOCH_S;
+
+/* @kestrel's ruling, board #10184 items 1 and 2 (brief §4). `tests/vectors/oxydex-stage-model.json`
+   carries the same numbers under `refusal`, and the suite holds this object against them — so the
+   test reads the ruling and never a retyped copy of it.
+
+   THE ORDER OF THE TWO NIGHT RULES IS PART OF THE DECLARATION. The engine takes the FIRST rule that
+   fires, so a night missing both blocks reads `no-spo2-block`.
+
+   AND AN ABSENT PULSE BLOCK REFUSES, which is where this node parts from ECGDex, whose absent effort
+   block keeps the stages. The ground is the input contract and not doubt: an oximeter always writes
+   both series, so a night without the pulse block is a broken file, and no read of this fit covers
+   that case on unseen data. §∅ supports both — a DISCONTINUITY refuses and reduced COVERAGE
+   annotates, and a required series that is wholly absent is not reduced coverage. */
+const OXY_STAGE_POLICY = {
+  epoch: { prefix: 'spo2.', threshold: 0.5, reason: 'spo2-unmeasured' },
+  night: [
+    { prefix: 'spo2.', reason: 'no-spo2-block' },
+    { prefix: 'pulse.', reason: 'no-pulse-block' }
+  ]
+};
+
+/* THE LIMITS, IN THE APP TEXT AND NOT ONLY IN A BRIEF (@finch's `SPEC.md` §4). Every sentence is a
+   limit a reader needs BEFORE they read the strip, and the deep line is @kestrel's ruling of
+   2026-11-29 (board #10184 item 3) carried verbatim into the surface. The list rides out on the
+   answer itself, so the renderer holds no second copy to drift. */
+const OXY_STAGE_LIMITS = [
+  'The coefficients were fitted on the oximeter channels of open sleep-laboratory and wearable corpora.',
+  'A pulse oximeter separates the stages less well than an electroencephalogram.',
+  'It scores after the night and not during it.',
+  'Deep amount not validated. The strip shows where the formula places deep sleep, and this node publishes no deep minute count and no deep share.',
+  'The ring motion byte is not an input. No cohort of the fit carried it.',
+  'A research aid, and not a diagnosis.'
+];
+
+/**
+ * The model's own inputs, selected BY NAME out of the node's three-block layout, one row an epoch.
+ * Throws when the layout does not produce a name the file reads — a refusal, never a zero.
+ */
+function formulaRows(night, names) {
+  const feat = nightFeatures(night, BLOCKS_USED);
+  const idx = names.map((nm) => {
+    const j = feat.names.indexOf(nm);
+    if (j < 0) throw new Error(`the model file reads feature "${nm}", which this layout does not produce`);
+    return j;
+  });
+  const T = feat.X.length / feat.k;
+  const rows = [];
+  for (let t = 0; t < T; t++) {
+    const r = new Float64Array(idx.length);
+    for (let j = 0; j < idx.length; j++) r[j] = feat.X[t * feat.k + idx[j]];
+    rows.push(r);
+  }
+  return rows;
+}
+
+/**
+ * The formula path: a night's 1 Hz SpO₂ and pulse series in, one answer per 30 s epoch out.
+ * Returns `{ err }` and never throws — a reader who sees no strip reads WHY, and every refusal
+ * names itself. §∅: an epoch the evaluator refused carries `stage: null` and the evaluator's own
+ * reason; this function invents no stage for it and drops no epoch.
+ */
+function oxyFormulaStages(model, spo2Series, hrSeries) {
+  /* RESOLVED AT CALL TIME AND GUARDED. `stage-formula.js` is not a spine file, and a bare reference
+     to a module the page did not load is a `ReferenceError` at module evaluation rather than a
+     refusal a reader can read. The guard is NOT a silent disablement — the arm below refuses by
+     name. */
+  const S = typeof DexStageFormula !== 'undefined' ? DexStageFormula : null;
+  if (!S) return { err: 'this page did not load stage-formula.js, so no night can be scored' };
+  if (!model) return { err: 'this page carries no stage model' };
+  if (model.schema !== S.SCHEMA) return { err: `the model file reads schema ${model.schema || 'none'}, not ${S.SCHEMA}` };
+  if (!model.inputs || !Array.isArray(model.inputs.names) || !model.inputs.names.length) return { err: 'the model file names no inputs' };
+  const night = nightFromSeries(spo2Series, hrSeries);
+  if (!night) return { err: 'the recording holds no whole 30 s epoch' };
+  /* THE SECOND PASS'S REACH IS THE SCHEMA'S, AND ONE NUMBER. A reach the engine and the node state
+     separately can disagree, and the disagreement reads as a night that scores on one and refuses on
+     the other. */
+  if (S.hasSecondPass(model) && night.nEpochs < S.SECOND_PASS_REACH) {
+    return {
+      err: 'a two-pass model reads ' + S.SECOND_PASS_REACH + ' epochs of context, and this recording holds ' + night.nEpochs + ' — too short to score'
+    };
+  }
+  let rows;
+  try {
+    rows = formulaRows(night, model.inputs.names);
+  } catch (e) {
+    return { err: (e && e.message) || String(e) };
+  }
+  let out;
+  try {
+    out = S.stages(model, rows, OXY_STAGE_POLICY);
+  } catch (e) {
+    /* A throw here is a model the page cannot evaluate, never a night it cannot score. */
+    return { err: 'the evaluator refused the model: ' + ((e && e.message) || String(e)) };
+  }
+  return {
+    // WHICH ENGINE READ THE FILE, on the answer itself, exactly as ECGDex and EEGDex publish it.
+    engine: 'formula',
+    id: out.id,
+    classes: out.classes,
+    epochs: out.epochs,
+    scored: out.scored,
+    refused: out.refused,
+    nEpochs: night.nEpochs,
+    epochSec: OXY_STAGE_EPOCH_S,
+    limits: OXY_STAGE_LIMITS,
+    modelSha16: (model.source && model.source.sha256_16) || null
+  };
+}
+
+/**
+ * The page's own model, read from a DATA block and never from code. The element's type is not
+ * JavaScript, so nothing in it was ever evaluated; this is the only thing that parses it, and a
+ * block that is absent or unparseable leaves the model null with a stated reason rather than a
+ * half-read model.
+ *
+ * IN THE DEVELOPMENT `.src.html` FORM THE BLOCK IS EMPTY. A `type="application/json"` script's `src`
+ * is not fetched by the browser and this node's CSP forbids the fetch anyway, so the unbundled page
+ * carries no model and says so. The bundler inlines the file's bytes, so the built page carries it.
+ */
+function readBuiltinModel(doc) {
+  const el = doc && doc.getElementById ? doc.getElementById('oxBuiltinModel') : null;
+  if (!el) return { model: null, why: 'this page carries no built-in stage model block' };
+  const txt = String(el.textContent || '').trim();
+  if (!txt) return { model: null, why: 'the built-in stage model block is empty — this is the unbundled development page' };
+  let m = null;
+  try {
+    m = JSON.parse(txt);
+  } catch (e) {
+    return { model: null, why: 'the built-in stage model block is not readable JSON: ' + ((e && e.message) || String(e)) };
+  }
+  const want = (typeof DexStageFormula !== 'undefined' && DexStageFormula.SCHEMA) || 'tepna.stage-formula/1';
+  if (!m || m.schema !== want) return { model: null, why: 'the built-in stage model block reads schema ' + ((m && m.schema) || 'none') + ', not ' + want };
+  return { model: m, why: null };
+}
+
+/**
+ * ONE EVALUATION PER NIGHT, cached on the night object. The renderer calls this while the switch is
+ * on; flipping the switch twice must not score the night twice, and a night loaded while the switch
+ * is already on must be scored on its first render rather than left blank until a reader flips the
+ * control again. A new parse builds a new night object, so the cache cannot outlive the series it
+ * described.
+ */
+function formulaForNight(night, doc) {
+  if (!night) return null;
+  if (night._stageFormula) return night._stageFormula;
+  const d = doc || (typeof document !== 'undefined' ? document : null);
+  const built = readBuiltinModel(d);
+  const out = built.model ? oxyFormulaStages(built.model, night.spo2Series, night.hrSeries) : { err: built.why };
+  night._stageFormula = out;
+  return out;
+}
+
+/**
+ * The formula's own strip, as inline SVG: one lane per class in the FILE's own class order, one bar
+ * per 30 s epoch. §∅ — A REFUSED EPOCH DRAWS NOTHING. A gap in the strip is the absence itself; a
+ * bar in any lane for an epoch the evaluator refused would be a stage this node never computed, and
+ * a bar in a fifth "unknown" lane would make absence a class the fit never had.
+ */
+function formulaSvg(epochs, classes, width, height) {
+  const T = epochs ? epochs.length : 0;
+  const cl = classes && classes.length ? classes : ['wake', 'light', 'deep', 'REM'];
+  const W = width || 640;
+  const H = height || 56;
+  const laneH = H / cl.length;
+  const colours = ['#c0392b', '#2980b9', '#1f4e79', '#8e44ad'];
+  const lane = new Map(cl.map((c, i) => [String(c).toLowerCase(), i]));
+  let bars = '';
+  for (let t = 0; t < T; t++) {
+    const st = epochs[t] && epochs[t].stage != null ? String(epochs[t].stage).toLowerCase() : null;
+    const i = st == null ? undefined : lane.get(st);
+    if (i === undefined) continue;
+    const x = (t / T) * W;
+    const w = Math.max(W / T, 0.5);
+    bars += `<rect x="${x.toFixed(2)}" y="${(i * laneH).toFixed(2)}" width="${w.toFixed(2)}" height="${laneH.toFixed(2)}" fill="${colours[i % colours.length]}"/>`;
+  }
+  const labels = cl
+    .map((c, i) => `<text x="2" y="${(i * laneH + laneH * 0.72).toFixed(2)}" font-size="${Math.min(10, laneH - 2).toFixed(1)}" fill="#fff" opacity="0.85">${String(c).replace(/[<>&]/g, '')}</text>`)
+    .join('');
+  return `<svg class="hypnogram" viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img" aria-label="fitted stage formula strip, ${T} epochs">${bars}${labels}</svg>`;
+}
+
+/* ── DOM wiring: the switch sets the flag and redraws; it recomputes nothing itself ──────────────── */
+function wireStageFormula(doc, win) {
+  const sel = doc.getElementById('oxStageOn');
+  if (!sel || sel._wired) return;
+  sel._wired = 1;
+  sel.addEventListener('change', function () {
+    win._oxyStageFormulaOn = this.value === 'formula';
+    try {
+      if (typeof win.renderAll === 'function') win.renderAll();
+    } catch (_e) {
+      /* the section appears on the next render */
+    }
+  });
+}
+
 /** A hypnogram strip as inline SVG: one lane per stage (Wake top … REM bottom), one bar per epoch. */
 function hypnogramSvg(stages, width, height) {
   const T = stages.length;
@@ -34796,12 +35573,16 @@ function wireStager(doc, win) {
 }
 if (typeof document !== 'undefined' && typeof window !== 'undefined') {
   const w = /** @type {any} */ (window);
-  w.OxyDexStager = { parseWeights, stageFromSeries, stageNight, nightFromSeries, hypnogramSvg };
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => wireStager(document, w));
-  else wireStager(document, w);
+  w.OxyDexStager = { parseWeights, stageFromSeries, stageNight, nightFromSeries, hypnogramSvg, formulaSvg, formulaForNight, oxyFormulaStages, readBuiltinModel, OXY_STAGE_POLICY, OXY_STAGE_LIMITS };
+  const wireBoth = () => {
+    wireStager(document, w);
+    wireStageFormula(document, w);
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wireBoth);
+  else wireBoth();
 }
 
-__exports.BLOCKS_USED = BLOCKS_USED; __exports.BLOCK_PREFIXES = BLOCK_PREFIXES; __exports.WEIGHTS_FORMAT = WEIGHTS_FORMAT; __exports.seriesToSignal = seriesToSignal; __exports.nightFromSeries = nightFromSeries; __exports.parseWeights = parseWeights; __exports.tensoriseByNames = tensoriseByNames; __exports.stageNight = stageNight; __exports.stageFromSeries = stageFromSeries; __exports.hypnogramSvg = hypnogramSvg; __exports.wireStager = wireStager;
+__exports.BLOCKS_USED = BLOCKS_USED; __exports.BLOCK_PREFIXES = BLOCK_PREFIXES; __exports.WEIGHTS_FORMAT = WEIGHTS_FORMAT; __exports.seriesToSignal = seriesToSignal; __exports.nightFromSeries = nightFromSeries; __exports.parseWeights = parseWeights; __exports.tensoriseByNames = tensoriseByNames; __exports.stageNight = stageNight; __exports.stageFromSeries = stageFromSeries; __exports.hypnogramSvg = hypnogramSvg; __exports.wireStager = wireStager; __exports.OXY_STAGE_EPOCH_S = OXY_STAGE_EPOCH_S; __exports.OXY_STAGE_POLICY = OXY_STAGE_POLICY; __exports.OXY_STAGE_LIMITS = OXY_STAGE_LIMITS; __exports.formulaRows = formulaRows; __exports.formulaSvg = formulaSvg; __exports.oxyFormulaStages = oxyFormulaStages; __exports.readBuiltinModel = readBuiltinModel; __exports.formulaForNight = formulaForNight; __exports.wireStageFormula = wireStageFormula;
 
 });})();</script>
 <script data-inline-src="oxydex-app.js">(function(){var __M=(globalThis.__dexEsm=globalThis.__dexEsm||(function(){var reg={},cache={};function require(n){if(Object.prototype.hasOwnProperty.call(cache,n))return cache[n];var f=reg[n];if(!f)throw new Error('ESM bundle: module not found: '+n);var ex={};cache[n]=ex;f(require,ex);return ex;}return{define:function(n,f){reg[n]=f;},require:require};})());__M.define("oxydex-app.js",function(__require,__exports){
