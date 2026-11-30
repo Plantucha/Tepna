@@ -120,6 +120,61 @@ export function liveStat(rows) {
   return { label: 'median AAI / expert arousal index', value: median(ratio), halfWidth: hw, n: ratio.length, detail: det };
 }
 
+/* ── THE PRE-STATED BAND ════════════════════════════════════════════════
+   `preStated` names the commit that FROZE this band, and that commit landed before this run scored
+   its first record. The order is checkable from git, which is the whole point: a band written after
+   the number is a number and not a test (HELD-OUT-BAND-CAMPAIGN-2026-09-22-BRIEF §2.1, §2.3).
+   The run also scores only records this scorer has never seen — the pool's `--skip` names that
+   slice — because a band written by someone who has seen a record's number does not test it.
+   THE BAND, AS FROZEN: PASS when the median ratio is inside [0.8, 1.25], else FAIL. */
+export const CRITERION = Object.freeze({
+  name: 'median_aai_over_expert_arousal_index',
+  threshold: Object.freeze([0.8, 1.25]),
+  unit: 'ratio',
+  direction: 'within',
+  minN: 100,
+  preStated: 'de6f819bd — briefs/HELD-OUT-BAND-CAMPAIGN-2026-09-22-BRIEF.md §5a'
+});
+
+/* Below the pre-stated minimum the run decides NOTHING and says so with both numbers: a band
+   applied to 11 records is a band applied to noise, and reporting PASS there would be the failure
+   this whole campaign exists to avoid. */
+export function verdict(stat) {
+  const n = stat && stat.n ? stat.n : 0;
+  if (n < CRITERION.minN) return { status: 'UNDERPOWERED', reason: 'the pre-stated minimum is ' + CRITERION.minN + ' records and this run scored ' + n };
+  if (stat.value == null) return { status: 'UNKNOWN', reason: 'the median ratio is null over ' + n + ' scored record(s) \u2014 there is no number to hold against the band' };
+  const lo = CRITERION.threshold[0],
+    hi = CRITERION.threshold[1];
+  if (stat.value >= lo && stat.value <= hi) return { status: 'PASS', reason: null };
+  return { status: 'FAIL', reason: 'median AAI/expert ratio ' + stat.value + ' is outside the pre-stated band [' + lo + ', ' + hi + ']' };
+}
+
+/* --verdict-sample: synthetic rows through the REAL liveStat and the REAL band — no EDF, no corpus,
+   no git. The adoption check reads this object, so it exercises the band itself and never a copy of
+   it, and the row count clears the pre-stated minimum so the sample shows a DECIDED status. */
+export function sampleRows(n) {
+  return Array.from({ length: n }, (_, i) => ({ aai: 10 + (i % 5) * 0.1, expAI: 10 }));
+}
+
+async function printVerdictSample() {
+  /* dynamic, CLI-only: a pool worker importing this scorer must never pull the pool in again */
+  const pool = await import('./nsrr-score-pool.mjs');
+  const rows = sampleRows(120);
+  console.log(
+    JSON.stringify(
+      pool.poolVerdict(
+        { CRITERION, verdict, liveStat },
+        liveStat(rows),
+        rows,
+        { total: 120 },
+        { scorerSpec: './nsrr-aai-validate.mjs', commit: null, commitReason: '--verdict-sample: synthetic rows, no code identity claimed', at: '2026-09-22T00:00:00Z' }
+      ),
+      null,
+      1
+    )
+  );
+}
+
 /* ── selftest ═════════════════════════════════════════════════════════════════════════════════ */
 function selftest() {
   let bad = 0,
@@ -178,10 +233,24 @@ function selftest() {
       })()
     );
 
+  /* ── the pre-stated band ────────────────────────────────────────────────────────────────── */
+  const vs = (value, n) => verdict({ value, n }).status;
+  A('band: the frozen band is [0.8, 1.25] and names the commit that froze it', CRITERION.threshold[0] === 0.8 && CRITERION.threshold[1] === 1.25 && /de6f819bd/.test(CRITERION.preStated));
+  A('band: a ratio inside the band PASSES', vs(1.0, 200) === 'PASS');
+  A('band: BOTH edges are inside — the band is closed, as written', vs(0.8, 200) === 'PASS' && vs(1.25, 200) === 'PASS');
+  A('band: just outside either edge FAILS', vs(0.79, 200) === 'FAIL' && vs(1.26, 200) === 'FAIL');
+  A('band: under the pre-stated minimum n it is UNDERPOWERED, never PASS', vs(1.0, 99) === 'UNDERPOWERED');
+  A('band: the UNDERPOWERED reason names the minimum AND the count as numbers', /100/.test(verdict({ value: 1, n: 99 }).reason) && /99/.test(verdict({ value: 1, n: 99 }).reason));
+  A('band: §∅ a null statistic is UNKNOWN with a reason, never 0 and never a FAIL', vs(null, 200) === 'UNKNOWN' && verdict({ value: null, n: 200 }).reason != null);
+  A('band: a FAIL names the number and the band', /0\.5/.test(verdict({ value: 0.5, n: 200 }).reason) && /0\.8/.test(verdict({ value: 0.5, n: 200 }).reason));
   console.log('\n' + (bad ? '✕ ' + bad + ' failed, ' : '✓ ') + good + ' assertions passed');
   return bad ? 1 : 0;
 }
 
 /* §2.9/entry-point guard: importing this module must NOT run anything — the pool imports it in every
    worker, and a module with side effects on import would run its selftest N times. */
+if (isCliEntry(import.meta.url) && process.argv.includes('--verdict-sample')) {
+  await printVerdictSample();
+  process.exit(0);
+}
 if (process.argv.includes('--selftest') && isCliEntry(import.meta.url)) process.exit(selftest());

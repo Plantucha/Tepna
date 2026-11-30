@@ -155,6 +155,19 @@ paper's replication read them.
 object. None of the four scorers exports `CRITERION` or `verdict()` today, which is why each one reads
 UNKNOWN; the next PR adds both to all four.
 
+### 5c · The declaration landed, 2026-11-30 (Osprey) — the runs are the remaining work
+
+Call A and call C are in the tree. All four scorers export the §5a band as `CRITERION` + `verdict()`,
+each naming `de6f819bd` in `criterion.preStated`, and each selftest holds the band's edges, its
+UNDERPOWERED floor with both numbers, and the §∅ null case. `tools/nsrr-score-pool.mjs` gained
+`--skip N`, which drops the seen prefix inside the tool: the pure `sliceOrder` applies the skip BEFORE
+the limit, refuses to wrap on a negative, refuses a skip over directory order, refuses a checkpoint
+scored from another position, and the header, the checkpoint and the results file all carry the skip.
+
+The second box below stays OPEN. A declaration is not a decision: it decides nothing until a run over
+unseen records emits the verdict, so this box waits on the four slices — aai positions 61-560, the
+other three 301-800, from the trees call B names.
+
 ## Done when
 
 - [x] the owner has answered §5.1–5.3 (recorded here as a dated amendment, with the frozen bands) — **§5a, 2026-11-30**, from board #10139 item 2

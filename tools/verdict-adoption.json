@@ -2097,6 +2097,54 @@
    },
    "note": "OxyDex's ODI against the SHHS scorers, one record per EDF + annotation pair. The population is the EDF RECORD basenames the resolved PSG dir offers, through `snapshotEntries` with a named lister before the read and once after, because the agreement table counted the pairs it scored and said nothing about the records it was offered: a record whose annotation file is absent, whose header will not parse or whose SpO2 channel is missing left no trace. Measured on the real NSRR mount 2026-10-28: 8 records offered, 6 scored, and the 2 that scored nothing named beside the figure under an arithmetic control (offered minus scored === named). The same unit found and fixed a defect this population exposes: `discover()` fell through a NAMED `--dir` / `--edf`+`--annot` root that held no pair to the default cohort tree and silently scored the whole 5136-record cohort under a figure the caller never asked for, so an explicit root now ends the search and reports its own emptiness. A root nobody can enumerate, a root that offered no record, and a run that scored no pair now exit 2 where this tool exited 0 (row 2026-10-21-forty-one-corpus-enumerators-report-no-population)."
   },
+  "tools/nsrr-aai-validate.mjs": {
+   "bin": "decides",
+   "status": "adopted",
+   "emits": {
+    "cmd": [
+     "node",
+     "tools/nsrr-aai-validate.mjs",
+     "--verdict-sample"
+    ]
+   },
+   "note": "a DECLARED pool scorer, driven by nsrr-score-pool.mjs: exports CRITERION (median_aai_over_expert_arousal_index, within [0.8, 1.25] ratio, min n 100) + verdict() -- PASS inside the closed band, both edges included as frozen; FAIL outside either edge, naming the number and the band; UNDERPOWERED under 100 records, naming the minimum and the count as numbers; UNKNOWN on a null statistic, because a median over no usable ratio is absence and not a PASS at 0; NOT_RUN from the pool when nothing contributed. The band is pre-stated: HELD-OUT-BAND-CAMPAIGN-2026-09-22-BRIEF section 5a froze it and commit de6f819bd landed it, which criterion.preStated names, so git shows the band preceded the run (that brief's rule 2.1 and 2.3). A DECLARATION IS NOT YET A DECISION OVER THIS CORPUS: the recorded run scored the first 60 of the hash order, so the deciding run passes the pool's --skip 60 --limit 500 to reach positions 61-560, which this scorer has never seen. --verdict-sample runs the real liveStat and the real verdict over 120 synthetic rows, so the adoption check exercises the band and not a copy of it. POOLED FIGURES ONLY per the owner's NSRR ruling: liveStat.detail carries medians, and the per-record rows stay in the pool's --out under .cache/."
+  },
+  "tools/nsrr-ahiest-validate.mjs": {
+   "bin": "decides",
+   "status": "adopted",
+   "emits": {
+    "cmd": [
+     "node",
+     "tools/nsrr-ahiest-validate.mjs",
+     "--verdict-sample"
+    ]
+   },
+   "note": "a DECLARED pool scorer, driven by nsrr-score-pool.mjs: exports CRITERION (median_paired_gain_abs_err_odi4_minus_abs_err_kulkas, gte 0.5 events/h, min n 100) + verdict() -- PASS strictly above +0.5, FAIL strictly below -0.5 naming ahiKulkas as the worse estimate, SHORTFALL between, which is an ANSWER and not a soft PASS; UNDERPOWERED under 100 paired records, naming the minimum and the count as numbers; UNKNOWN on a null statistic; NOT_RUN from the pool when nothing contributed. The contract's direction vocabulary (lte|gte|eq|within) holds no strict form, so the declaration reads gte 0.5 while verdict() applies the band as written, which is strictly greater; the file says so where a reader meets it. The band is pre-stated: HELD-OUT-BAND-CAMPAIGN-2026-09-22-BRIEF section 5a froze it and commit de6f819bd landed it, which criterion.preStated names. The recorded run scored the first 300 of the hash order, so the deciding run passes --skip 300 --limit 500 for positions 301-800. --verdict-sample runs the real liveStat and the real verdict over 120 synthetic rows. POOLED FIGURES ONLY per the owner's NSRR ruling."
+  },
+  "tools/nsrr-oxstat-validate.mjs": {
+   "bin": "decides",
+   "status": "adopted",
+   "emits": {
+    "cmd": [
+     "node",
+     "tools/nsrr-oxstat-validate.mjs",
+     "--verdict-sample"
+    ]
+   },
+   "note": "a DECLARED pool scorer, driven by nsrr-score-pool.mjs: exports CRITERION (median_abs_odi4_change_when_flagged_samples_are_nulled, lte 0.5 events/h, min n 100) + verdict() -- PASS when the magnitude of the median change is at or inside 0.5, FAIL beyond it; the band is on the MAGNITUDE because a device flag that moves the index either way moves it; UNDERPOWERED under 100 records, naming the minimum and the count as numbers; UNKNOWN on a null statistic, never a PASS at 0; NOT_RUN from the pool when nothing contributed. The band is pre-stated: HELD-OUT-BAND-CAMPAIGN-2026-09-22-BRIEF section 5a froze it and commit de6f819bd landed it, which criterion.preStated names. The recorded run scored the first 300 of the hash order (278 with an OX stat channel), so the deciding run passes --skip 300 --limit 500 for positions 301-800. --verdict-sample runs the real liveStat and the real verdict over 120 synthetic rows. POOLED FIGURES ONLY per the owner's NSRR ruling."
+  },
+  "tools/nsrr-resprate-validate.mjs": {
+   "bin": "decides",
+   "status": "adopted",
+   "emits": {
+    "cmd": [
+     "node",
+     "tools/nsrr-resprate-validate.mjs",
+     "--verdict-sample"
+    ]
+   },
+   "note": "a DECLARED pool scorer, driven by nsrr-score-pool.mjs: exports CRITERION (median_abs_proxy_minus_belt_bias_control_clean, lte 2 brpm, min n 100 CONTROL-CLEAN records) + verdict() -- PASS when the magnitude of the median bias is at or inside 2 brpm, FAIL beyond either edge; UNDERPOWERED under 100 control-clean records, naming the minimum and the count as numbers; UNKNOWN on a null statistic, never a PASS at 0; NOT_RUN from the pool when nothing contributed. liveStat already drops a record whose two belts disagree by more than CTRL_MAX_BRPM, so stat.n IS the control-clean count the minimum is stated over, and the minimum needs no second population. The band is pre-stated: HELD-OUT-BAND-CAMPAIGN-2026-09-22-BRIEF section 5a froze it and commit de6f819bd landed it, which criterion.preStated names. The recorded run scored the first 300 of the hash order, so the deciding run passes --skip 300 --limit 500 for positions 301-800. --verdict-sample runs the real liveStat and the real verdict over 120 synthetic rows. POOLED FIGURES ONLY per the owner's NSRR ruling."
+  },
   "tools/nsrr-score-pool.mjs": {
    "bin": "decides",
    "status": "adopted",
@@ -2107,7 +2155,7 @@
      "--verdict-sample"
     ]
    },
-   "note": "the EMITTER for every pool scorer (nsrr-oxydex-odi \u00b7 nsrr-aai-validate \u00b7 nsrr-ahiest-validate \u00b7 nsrr-oxstat-validate \u00b7 nsrr-resprate-validate \u00b7 nsrr-stage-validate): poolVerdict() wraps the scorer's liveStat into one tepna.verdict/1, written into the results file and printed; a scorer decides only through its own pre-stated `CRITERION` + `verdict()` exports \u2014 a scorer that declares none is UNKNOWN with the statistic in result, never PASS (four 2026-09-15 scorers ran before any band was stated, so they are UNKNOWN until one is declared before a fresh run; stage-validate has a pre-stated \u03ba band and declares in its own PR) AND IT PUBLISHES THE POPULATION IT SCORES OVER, 2026-10-31, same row: the offer is the EDF-plus-annotation PAIRING, snapshotted before the queue and once after, and the queue reads the offer's member names rather than walking either tree a second time. Measured on the real NSRR mount 2026-10-31: 99 records offered against a 99-EDF subset, 2 scored under `--limit 2`, 97 named under an arithmetic control (offered minus scored === named). A pool whose every worker errored RETURNED 0 and now exits 2; an early stop, a `--limit` and a resumed checkpoint stay reduced coverage and exit 0."
+   "note": "the EMITTER for every pool scorer (nsrr-oxydex-odi \u00b7 nsrr-aai-validate \u00b7 nsrr-ahiest-validate \u00b7 nsrr-oxstat-validate \u00b7 nsrr-resprate-validate \u00b7 nsrr-stage-validate): poolVerdict() wraps the scorer's liveStat into one tepna.verdict/1, written into the results file and printed; a scorer decides only through its own pre-stated `CRITERION` + `verdict()` exports \u2014 a scorer that declares none is UNKNOWN with the statistic in result, never PASS (four 2026-09-15 scorers ran before any band was stated and read UNKNOWN for that reason until 2026-11-30, when nsrr-aai-validate, nsrr-ahiest-validate, nsrr-oxstat-validate and nsrr-resprate-validate each gained the CRITERION + verdict() of the band frozen in HELD-OUT-BAND-CAMPAIGN-2026-09-22-BRIEF \u00a75a; every one names commit de6f819bd, which froze the band, in criterion.preStated, so git shows the band preceded the run. The declaration alone decides nothing honest on the SEEN prefix: the deciding run passes the pool's --skip to score only records the scorer has never seen, and the results file carries that skip. stage-validate has a pre-stated \u03ba band and declares in its own PR) AND IT PUBLISHES THE POPULATION IT SCORES OVER, 2026-10-31, same row: the offer is the EDF-plus-annotation PAIRING, snapshotted before the queue and once after, and the queue reads the offer's member names rather than walking either tree a second time. Measured on the real NSRR mount 2026-10-31: 99 records offered against a 99-EDF subset, 2 scored under `--limit 2`, 97 named under an arithmetic control (offered minus scored === named). A pool whose every worker errored RETURNED 0 and now exits 2; an early stop, a `--limit` and a resumed checkpoint stay reduced coverage and exit 0."
   },
   "tools/nsrr-stage-validate.mjs": {
    "bin": "decides",
