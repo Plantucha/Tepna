@@ -68,6 +68,24 @@ def fault_kind(exc) -> str | None:
     return KEY_REJECTED if _KEY_REJECTED_RE.search(msg) else None
 
 
+# `code -11201 InvalidObject` is the device REFUSING a named DataItem in its current state — the AS11
+# answers `Leak` while it treats and refuses the same object while it idles (§4 of
+# AS11-AUTO-SESSION-DETECTION-2026-08-24-BRIEF). That refusal is a READING ABOUT THE OBJECT; a timeout
+# or a torn frame is no reading at all, and §∅ forbids writing one as the other. Bounded on both sides
+# for the same reason as the key-rejection code above, so `-112010` cannot match.
+_INVALID_OBJECT_RE = _re.compile(r"(?<![\w-])-11201(?![\d])|InvalidObject", _re.IGNORECASE)
+
+
+def is_invalid_object(exc) -> bool:
+    """True when this failure is the device refusing a named object, not a transport fault. PURE.
+
+    Deliberately NOT a `fault_kind` arm. `bluez_wedge.wedge_verdict` compares that answer against
+    `KEY_REJECTED` alone, and `capture.py` publishes the string verbatim on the box-health card, so a
+    new kind there would both re-route failures those callers already handle and add a word to a
+    reader-facing surface. A caller that wants this distinction asks for it."""
+    return exc is not None and bool(_INVALID_OBJECT_RE.search(str(exc)))
+
+
 # P3 gap-accounting taxonomy — used ONLY to COUNT frames at the stream boundary (see stream()).
 from cpap_ingest import FrameKind as _FrameKind
 from cpap_ingest import classify_frame
