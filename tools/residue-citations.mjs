@@ -67,6 +67,7 @@ import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { isCliEntry } from './argv-guard.mjs';
 import { splitRowCells } from './residue-ids.mjs';
+import { committedUploadPath } from './regen-goldens-core.mjs';
 
 /* `verdict.js` is CommonJS and sits at the repo root; this is the idiom `tools/residue-ids.mjs` uses. */
 const Verdict = createRequire(import.meta.url)('../verdict.js');
@@ -427,7 +428,13 @@ export function run(repo, opts) {
     filesOffered += 1;
     let text;
     try {
-      text = fs.readFileSync(path.join(repo, rel), 'utf8');
+      /* `trackedFiles` enumerates from git, which lists a path this checkout does not HOLD (a
+         sparse-excluded `uploads/`), so the enumeration succeeds and only the read fails: 864 of
+         3563 eligible files read as ENOENT that way on 2026-11-30, and the gate exited 2 having
+         scanned no `uploads/` byte. `committedUploadPath` prefers this tree's own copy always and
+         looks in the corpus only for a file this tree does not hold, so a scan still never judges
+         an edited file by another checkout's bytes. */
+      text = fs.readFileSync(committedUploadPath(repo, rel) || path.join(repo, rel), 'utf8');
     } catch (e) {
       /* The errno, never the message: a node message carries the absolute path of whoever ran the gate. */
       unreadable.push({ file: rel, code: (e && e.code) || 'UNKNOWN' });

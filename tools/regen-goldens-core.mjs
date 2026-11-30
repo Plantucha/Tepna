@@ -136,6 +136,57 @@ export function resolveCorpus(repo) {
   return corpusSearch(repo).dir;
 }
 
+/* ── A REPO-RELATIVE `uploads/<x>` PATH, RESOLVED WHERE THE CORPUS ACTUALLY IS ──────────────────
+   Four `npm run check` steps used to red in a checkout whose `uploads/` is absent — measured by
+   Osprey on 2026-11-29 in a sparse worktree, and reproduced here on 2026-11-30: `verify:residue-
+   citations` (exit 2), `verify:flag-drive`, `test:build-core` and `verify:verdict-adoption` all
+   reported a verdict having read no corpus byte, because each one spelled its own `join(repo,
+   'uploads', …)` and so saw the corpus as ABSENT rather than ELSEWHERE. Those four enumerate from
+   git (or from a ledger) and then read from disk, which is why the enumeration still succeeds and
+   only the read fails — the §4b family, a verdict about something nobody looked at.
+
+   This is the one mapping they all need: the path STAYS repo-relative for every git call, and only
+   the DISK READ moves to `resolveCorpus`. A path outside `uploads/` is returned untouched, so a
+   caller may pass it any repo-relative path.
+
+   ⚠ READ SIDE ONLY, for the same reason `resolveCorpus` is read-only (see the note above it): a
+   fixture OUTPUT written through this helper would land in another checkout's tracked tree.
+   ⚠ `resolveCorpus` is EXCLUSIVE when `DEX_UPLOADS` is set — it RETURNS the override and never
+   appends a live root behind it (row 2026-11-19-the-empty-corpus-control-cannot-isolate-the-lomb-
+   profile, PR 5352). So `DEX_UPLOADS=<an empty dir>` is a sound absence control over every caller
+   here, and this helper must never gain a `fs.existsSync` fallback to `<repo>/uploads`: that one
+   line would make the override leak and every control built on it unsound AND silent. ── */
+export function corpusPath(repo, rel) {
+  const m = /^uploads[/\\](.+)$/.exec(String(rel));
+  if (!m) return path.join(repo, rel);
+  return path.join(resolveCorpus(repo), m[1]);
+}
+
+/* ── THE OTHER HALF, AND IT IS NOT THE SAME RULE ────────────────────────────────────────────────
+   `uploads/` holds two kinds of file and a gate that conflates them loses its teeth. A gitignored
+   RECORDING is somebody's data and resolves through `corpusPath` above. A git-TRACKED ARTIFACT (a
+   golden, a synthetic input, a committed trio export) is a REPO artifact: the bytes a gate judges
+   are THIS checkout's, because the diff under test may have changed them. `tests/run-tests.mjs`
+   states that rule at its `pairCommitted` (:1488, :1610) — resolve a committed input against ROOT
+   "so DEX_UPLOADS — which points at a REAL corpus — cannot make it absent and turn a gate with
+   teeth into an (undeclared, and now fail-closed) skip."
+
+   So this helper answers a NARROWER question: the file is absent from the tree I am standing in, so
+   which tree still holds a copy? The local path WINS whenever it exists, and `corpusPath` is
+   consulted only for a file this checkout does not hold at all. An absent file is not a
+   measurement, so no absence control is weakened by looking — but a PRESENT one is never
+   second-guessed, and `corpusSearch`'s preference for the primary checkout can never redirect a
+   judgment away from the worktree's own edited bytes.
+
+   Returns null when NEITHER tree holds it: the caller owes the §∅ report, and this helper must
+   never invent a path for it. ── */
+export function committedUploadPath(repo, rel) {
+  const here = path.join(repo, rel);
+  if (fs.existsSync(here)) return here;
+  const there = corpusPath(repo, rel);
+  return there !== here && fs.existsSync(there) ? there : null;
+}
+
 /* ── THE CHECKOUT YOU ARE STANDING IN IS NOT THE CHECKOUT THE CORPUS IS IN
    (FIXTURE-CORPUS-REACHABILITY-2026-08-09 §1/§2). CLAUDE.md §👥.1 mandates a worktree for any DSP
    change; CLAUDE.md §🔏 mandates a `verify-fixtures` re-run for that same change. Those two mandates
