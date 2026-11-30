@@ -2121,6 +2121,18 @@
    },
    "note": "a DECLARED pool scorer: exports CRITERION (cohen_kappa_4class_pooled \u2265 0.60, the E1 band pre-stated in SHHS-EXTERNAL-VALIDATION-2026-09-04 before #2423 ran) + verdict() \u2014 PASS \u2265 0.60 \u00b7 FAIL naming the partial / does-not-transfer band and per-stage recall \u00b7 UNKNOWN when populationMisalignment says suspect-shift (pipeline, not detector) \u00b7 UNDERPOWERED < 10 records \u00b7 NOT_RUN; --dir emits the same object via poolVerdict, --json puts it at the top level It also publishes the RECORD POPULATION it was offered under `--dir`, through `snapshotEntries` with a named lister before the pairing and once after, since a pooled kappa says nothing about the records that never reached the pool: measured on the real NSRR mount 2026-10-28, 8 records offered, 6 scored, and the 2 without an annotation pair named beside the figure under an arithmetic control. The population rides inside the one `--json` object rather than beside it. A root nobody can enumerate, a root that offered no record, and a run that scored no record now exit 2 where this tool exited 0 (row 2026-10-21-forty-one-corpus-enumerators-report-no-population)."
   },
+  "tools/nsrr-eeg-ingest.mjs": {
+   "bin": "decides",
+   "status": "adopted",
+   "emits": {
+    "cmd": [
+     "node",
+     "tools/nsrr-eeg-ingest.mjs",
+     "--verdict-sample"
+    ]
+   },
+   "note": "a DECLARED pool scorer for the EEGDex EDF INGEST, driven by nsrr-score-pool.mjs: exports CRITERION (eeg_ingest_exact_share >= 99.5 %, gte) + verdict() \u2014 PASS at or over the band \u00b7 FAIL under it, naming the dominant shortfall bucket and its count \u00b7 FAIL on ANY record that THREW, because ingestEDF declares no silent fallback and a named refusal is its contract \u00b7 UNDERPOWERED < 100 records \u00b7 NOT_RUN. The band is pre-stated from the ingest's own written contract (an exact ingest or a named refusal), not from the corpus distribution, and the four hand-probed records that preceded it are disclosed in the file header. A record is EXACT only on all four of ok:true, a finite fs > 0, a sample count equal to recordsRead * fs * recDurSec read from header fields the ingest does not return, and a parsed t0Ms \u2014 \"ok:true\" alone would pass a de-interleave that dropped the last record of every signal. The pool emits the object and publishes the record population; the scorer reads no annotation XML, since staging is a different claim with a different band. POOLED FIGURES ONLY per the owner's NSRR ruling: liveStat.detail carries shares, medians and label histograms and nothing keyed to a night, and the per-record rows stay in the pool's --out under .cache/. --selftest is the emitter the adoption check runs; the real decision rides the pool."
+  },
   "tools/ntfy-board-bridge.mjs": {
    "bin": "word-only",
    "status": "exempt",
