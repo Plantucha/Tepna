@@ -632,11 +632,25 @@ function writeVerdicts(list, { dry }) {
    One record per admitted night, `landed` = trio node-exports on disk after the run. Pure, so
    `--selftest` pins it. PASS only when every admitted night landed all three; SHORTFALL when some did;
    FAIL when none did; NOT_RUN when the gate admitted nothing (examined nothing, §∅: no 0 of 0). */
-/* `opts.stopped` — the nights the run NEVER LOOKED AT, because it stopped at a code split (see THE CODE
-   SPLIT). They are EXCLUDED, never counted as landing nothing: a night nobody folded has 0 exports on
+/* `opts.stopped` — the nights the run NEVER LOOKED AT, because the run stopped early: at a code split
+   (see THE CODE SPLIT) or under a signal. They are EXCLUDED, never counted as landing nothing: a night nobody folded has 0 exports on
    disk and a plain count would have read that as 57 failures, which is the §4b shape — a verdict about
    something never examined. `checked + excluded = eligible` holds either way. An absent `stopped` leaves
    every number and every string below exactly as before. */
+/* WHAT ENDED THE RUN, in one clause, from what the caller measured. Two different things stop a fold
+   and they are NOT interchangeable: a code split is our own refusal, and a signal is someone else's —
+   the on-box unit's `TimeoutStartSec` kill (board #10489), or an interactive Ctrl-C. This sentence
+   named a code split unconditionally, so the verdict of a killed run would have published a cause
+   that did not happen as its machine-readable reason. A stop the caller states in neither field says
+   only that the run stopped: a cause fitted to whichever field happens to be present is the §∅ shape.
+   A kill that lands on a run already stopped at a split reports both, because both are true and the
+   operator needs the split to decide whether to resume. */
+function stopSentence(o) {
+  const killed = typeof o.stoppedBy === 'string' && o.stoppedBy ? `the run was killed by ${o.stoppedBy}` : null;
+  const split = typeof o.stopReason === 'string' && o.stopReason ? `the run stopped at a code split (${o.stopReason})` : null;
+  if (killed && split) return `${killed} after it stopped at a code split (${o.stopReason})`;
+  return killed || split || 'the run stopped before it reached every planned night';
+}
 function foldVerdict(landed, opts) {
   const o = opts || {};
   const stopSet = new Set(Array.isArray(o.stopped) ? o.stopped : []);
@@ -647,7 +661,7 @@ function foldVerdict(landed, opts) {
   const short = looked.filter((r) => r.landed < want);
   const complete = n - short.length;
   const shortList = `${short.length} of ${n} admitted night(s) landed fewer than ${want} node-exports: ${short.map((r) => `${r.night} (${r.landed}/${want})`).join(', ')}`;
-  const stopWhy = `the run stopped at a code split${o.stopReason ? ` (${o.stopReason})` : ''}`;
+  const stopWhy = stopSentence(o);
   let status, reason;
   if (!n && excluded) {
     /* The seam fell on the first night: nothing was examined, so there is nothing to report but the
@@ -1197,6 +1211,24 @@ if (flag('--selftest')) {
   eq('…and no notExamined number where nothing was excluded (∅)', plain.result.notExamined, null);
   eq('the ordinary fold line is unchanged', foldVerdictLine(plain).includes('2 of 5 admitted night(s) landed all 3 node-exports'), true);
   eq('a stopped fold line says what it never examined', foldVerdictLine(stopV).includes('2 of 2 examined night(s) landed all 3 node-exports (3 of 5 never examined)'), true);
+  /* THE VERDICT OF A KILLED RUN. The arithmetic is the code-split arithmetic; only the cause differs,
+     and the cause is the part a reader acts on. */
+  const killV = foldVerdict(L5, { stopped: ['c', 'd', 'e'], stoppedBy: 'SIGTERM' });
+  eq('a killed run is UNDERPOWERED on the same arithmetic', J([killV.status, killV.population.checked, killV.population.excluded]), J(['UNDERPOWERED', 2, 3]));
+  eq('…and its reason names the SIGNAL', /^the run was killed by SIGTERM after 2 of 5/.test(killV.reason), true);
+  eq('…never borrowing the cause that did not happen', /code split/.test(killV.reason), false);
+  eq('…under a valid verdict', Verdict.validate(killV).ok, true);
+  const killFirst = foldVerdict(L5, { stopped: ['a', 'b', 'c', 'd', 'e'], stoppedBy: 'SIGINT' });
+  eq('a kill before the first night examined nothing, so it is NOT_RUN', killFirst.status, 'NOT_RUN');
+  eq('…and still says what killed it', /^the run was killed by SIGINT before any of the 5 admitted night\(s\)/.test(killFirst.reason), true);
+  eq(
+    'stop sentence · a kill on a run already split reports both',
+    stopSentence({ stoppedBy: 'SIGTERM', stopReason: 'code-split' }),
+    'the run was killed by SIGTERM after it stopped at a code split (code-split)'
+  );
+  eq('stop sentence · the code-split wording is unchanged', stopSentence({ stopReason: 'orchestrator-split' }), 'the run stopped at a code split (orchestrator-split)');
+  eq('stop sentence · a cause stated in neither field claims neither (∅)', stopSentence({}), 'the run stopped before it reached every planned night');
+  eq('stop sentence · a non-string signal is no signal, never the number 15', stopSentence({ stoppedBy: 15 }), 'the run stopped before it reached every planned night');
   // inputContent reads real files: two synthetic inputs in a scratch dir, removed after.
   {
     const tmp = mkdtempSync(join(os.tmpdir(), 'trio-content-'));
@@ -3748,23 +3780,34 @@ if (!CHILD && work.length >= 1 && (work.length > 1 || planConcurrency().jobs > 1
      nothing, and the resume re-plans it on that. */
   const unreachedNights = () => work.map((p) => p.key).filter((k) => !attempted.has(k));
 
-  /* THE RUN RECORD, written by exactly one of two paths: the signal below, or the end of the dispatch.
-     See 🔴 THE RUN'S OWN RECORD MUST SURVIVE A KILL. `notAttempted` is the nights NOBODY LOOKED AT, so
-     a killed run names them the same way a code-split stop does — the resume re-plans exactly those. */
+  /* THE RUN RECORD AND ITS VERDICT, written by exactly one of two paths: the signal below, or the end
+     of the dispatch. See 🔴 THE RUN'S OWN RECORD MUST SURVIVE A KILL. `notAttempted` is the nights
+     NOBODY LOOKED AT, so a killed run names them the same way a code-split stop does — the resume
+     re-plans exactly those.
+     THE VERDICT RIDES WITH THE RECORD rather than sitting at the end of the dispatch on its own. A
+     kill between the two publishes one artifact and not the other, and the one it used to lose is the
+     only machine-readable statement of the OUTCOME: `trio-batch-verdicts.json` then keeps the plan
+     verdict alone, which decided admission before any node ran and reads as a run that went fine
+     (the §4b shape residue `2026-10-20-three-accepted-trio-nights-lose-ecg-to-the-fs-merge-bound`
+     logged). A night still folding when the signal lands is counted on the exports it has written by
+     then — the verdict speaks for the tree as it is at the stop, which is what the resume reads. */
   const recordRun = onceOnly(({ stoppedBy }) => {
     const unreached = stoppedBy || codeStop ? unreachedNights() : [];
     console.log(foldLedgerLine(writeFoldLedger(trio, { dry: DRY, notAttempted: unreached, stoppedBy })));
+    console.log(foldVerdictLine(writeFoldVerdict(LIMIT ? trio.slice(0, LIMIT) : trio, gateRun, { stopped: unreached, stopReason: codeStop && codeStop.reason, stoppedBy })));
   });
   for (const sig of FLUSH_SIGNALS) {
     const onSignal = () => {
       const stop = signalStop(sig);
-      console.log(`\n⊘ run stopped : ${stop.reason} — writing the run record for the ${attempted.size} night(s) it reached`);
+      console.log(`\n⊘ run stopped : ${stop.reason} — writing the run record and the fold verdict for the ${attempted.size} night(s) it reached`);
       /* A flush that throws must not swallow the death: the record is worth a line of its own either
          way, and the operator needs to know which of the two happened. */
       try {
         recordRun({ stoppedBy: stop.stoppedBy });
       } catch (e) {
         console.log(`fold ledger   : NOT WRITTEN — the flush itself threw: ${e && e.message}`);
+        /* Whichever of the two threw, the operator is told that the stop has no complete account on
+           disk. Naming the flush rather than guessing which half landed keeps this line true. */
       }
       /* DIE BY THE SIGNAL. With our listener gone the default disposition applies, so the exit stays
          "killed by ${sig}" and the unit's journal line keeps saying what ended the run. An exit code
@@ -3984,7 +4027,6 @@ if (!CHILD && work.length >= 1 && (work.length > 1 || planConcurrency().jobs > 1
   const notReached = unreachedNights();
   if (codeStop) console.log(codeSplitReport(codeStop, { parent: CODE_VERSION, planned: work.length, attempted: attempted.size, notReached }));
   recordRun({ stoppedBy: null });
-  console.log(foldVerdictLine(writeFoldVerdict(LIMIT ? trio.slice(0, LIMIT) : trio, gateRun, { stopped: codeStop ? notReached : [], stopReason: codeStop && codeStop.reason })));
   console.log(`\nnext: node tools/tch-multinight.mjs --dir ${opt('--out', 'uploads/trio')}`);
   /* EXIT 3 IS THE SPLIT, and it is distinct from 1 on purpose: a child failure is a night to look at,
      a split is a DEPLOY that landed on a running backfill, and the unit's journal line is the only place
