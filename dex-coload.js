@@ -51,8 +51,24 @@
       'adapters/o2ring-ppg2w.js',
       'adapters/polar-h10-ecg.js',
       'adapters/resmed-edf.js',
-      'adapters/polar-acc.js'
+      'adapters/polar-acc.js',
+      /* WITHINGS-ADAPTERS (2026-11-29). Four adapters over ONE account export: the mat's stages
+         and heart rate, and the watch's stages and SpO2 spot reads. They are four files rather
+         than one because the gate below reads the adapter id off the FILE BASENAME, and because
+         the mat's four-class reading and the watch's sleep/wake reading must not be two branches
+         of one parse. The grammar they share sits in `vendorLibs` so none of them owns a global. */
+      'adapters/withings-bed-sleep.js',
+      'adapters/withings-bed-hr.js',
+      'adapters/withings-watch-sleep.js',
+      'adapters/withings-watch-spo2.js'
     ],
+    /* ── VENDOR LIBRARIES: a parser two or more adapters share, registering nothing ─────────────
+       `withings-blocks.js` holds the Health Mate `start,duration,value` block grammar — the CSV
+       splitting, the de-duplication, the stamp rule and the per-sample time axis — that all four
+       `withings-*` adapters read. It is NOT in `adapters:` because that list's basenames ARE the
+       registered adapter ids (see the header), and this file registers no adapter. It is in `all`,
+       so the host-membership gate still demands it in every realm that carries the adapters. */
+    vendorLibs: ['withings-blocks.js'],
     // namespaced node DSPs (each hangs its public surface off ONE global —
     // PulseDex/OxyDex/HRVDex/GlucoDex/PpgDex/ECGDex — and leaks nothing bare under
     // __DEX_NAMESPACED__). signal-orchestrate.js resolves these by name.
@@ -86,7 +102,7 @@
     return p.replace(/^adapters\//, '').replace(/\.js$/, '');
   });
   // every module a host realm must contain (set membership the conformance gate checks).
-  DEX_COLOAD.all = DEX_COLOAD.shared.concat(DEX_COLOAD.adapters).concat(DEX_COLOAD.dsps);
+  DEX_COLOAD.all = DEX_COLOAD.shared.concat(DEX_COLOAD.vendorLibs).concat(DEX_COLOAD.adapters).concat(DEX_COLOAD.dsps);
   // the global each nodeModule must expose once runtime-co-loaded (CROSS-MODULE-RUNTIME-COVERAGE §1/§2).
   DEX_COLOAD.nodeModuleGlobals = DEX_COLOAD.nodeModules.map(function (m) {
     return m.global;
