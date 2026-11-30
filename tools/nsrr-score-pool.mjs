@@ -351,6 +351,20 @@ function selftest() {
     );
     A('seed: a value that merely CONTAINS --seed is not a flag', seedFromArgv(['--dir', 'x--seed=y']).explicit === false);
     A('seed: a non-string argv member cannot crash the parser', seedFromArgv([null, undefined, 7, '--seed', 'ok']).seed === 'ok');
+
+    /* ── the held-out slice ─────────────────────────────────────────────────────────────────── */
+    const ten = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+    A('slice: --skip 3 --limit 5 is positions 4-8, SKIP FIRST', JSON.stringify(sliceOrder(ten, 3, 5)) === '[4,5,6,7,8]', JSON.stringify(sliceOrder(ten, 3, 5)));
+    A('slice: CONTROL — limit-then-skip would give 2 records, and this gives 5', sliceOrder(ten, 3, 5).length === 5);
+    A('slice: no limit keeps the whole tail', JSON.stringify(sliceOrder(ten, 8, null)) === '[9,10]');
+    A('slice: skip 0 and no limit is the order itself', JSON.stringify(sliceOrder(ten, 0, null)) === JSON.stringify(ten));
+    A(
+      'slice: a NEGATIVE skip never wraps to the tail — Array.slice(-2) would silently score the last two',
+      JSON.stringify(sliceOrder(ten, -2, null)) === JSON.stringify(ten),
+      JSON.stringify(sliceOrder(ten, -2, null))
+    );
+    A('slice: a non-integer skip is no skip, not a truncation', JSON.stringify(sliceOrder(ten, 2.5, 2)) === '[1,2]');
+    A('slice: a skip past the end is EMPTY, not the whole order', sliceOrder(ten, 99, null).length === 0);
     A('seed: a non-array argv reads as no flag', seedFromArgv(null).seed === DEFAULT_SEED && seedFromArgv(undefined).explicit === false);
     /* the refusals in main() are asserted on its SOURCE: both are process.exit paths, and a leg that
        spawned the pool would need a corpus */
@@ -518,7 +532,8 @@ export function pairRecords(edfDir, xmlDir) {
 
    The OFFER is the PAIRING above, and `snapshotEntries` hands a lister ONE root, so the EDF side is
    bound here and the returned function carries a name the published rule can state. A shuffle, a
-   `--limit`, a `--precision` stop and a resumed checkpoint are all reduced coverage: they annotate
+   `--limit`, a `--skip`, a `--precision` stop and a resumed checkpoint are all reduced coverage: they
+   annotate
    and the unscored records are named, rather than refusing (owner ruling 2026-09-17, §∅). */
 const POP_TOOL = 'tools/nsrr-score-pool.mjs';
 const POP_EV = [POP_TOOL, 'tools/corpus-scope-core.mjs'];
@@ -568,6 +583,17 @@ async function workerMain() {
   });
 }
 
+/* The run's slice of the order, SKIP FIRST AND THEN LIMIT. `--skip 300 --limit 500` is positions
+   301-800, which is what a held-out slice of a prefix-seen corpus means; limiting first would cut the
+   500 out of the records the skip was there to reach, and the run would report 500 records having
+   scored the 300 the scorer already saw. Pure, exported and selftested, because the one thing a
+   held-out run cannot get wrong is WHICH records it scored. */
+export function sliceOrder(items, skip, limit) {
+  const s = Number.isInteger(skip) && skip > 0 ? skip : 0;
+  const out = items.slice(s);
+  return limit == null ? out : out.slice(0, limit);
+}
+
 /* ── main ═════════════════════════════════════════════════════════════════════════════════════ */
 async function main(argv) {
   const arg = (k, d) => {
@@ -597,9 +623,26 @@ async function main(argv) {
      machinery built to end exactly that. A pool that parallelises one caller is a script. */
   const scorerSpec = arg('--scorer', './nsrr-oxydex-odi.mjs');
   const limit = arg('--limit', null) != null ? Number(arg('--limit', null)) : null;
+  /* ── --skip N: the HELD-OUT half of the order ───────────────────────────────────────────────
+     A held-out run scores records the scorer has never seen, and the seen set is a PREFIX of the
+     named order (HELD-OUT-BAND-CAMPAIGN-2026-09-22-BRIEF §3). Dropping that prefix by hand after
+     a `--limit` run would score every seen record again to report the unseen ones, and the run
+     record could not name the records it scored. The skip belongs to the tool, so the header, the
+     checkpoint and the results file all carry it. */
+  const skipRaw = arg('--skip', null);
+  const skip = skipRaw == null ? 0 : Number(skipRaw);
+  if (skipRaw != null && (!Number.isInteger(skip) || skip < 0)) {
+    console.error('\u2715 --skip takes a whole number of records to drop from the front of the order, got ' + JSON.stringify(skipRaw) + '.');
+    process.exit(2);
+  }
 
   /* the two new features are only sound together — refuse rather than silently produce a precise
      estimate of a biased subset */
+  if (skip > 0 && noShuffle) {
+    console.error('\u2715 --skip names a POSITION in the hash order; --no-shuffle asks for directory order,');
+    console.error('  where a dropped prefix is a biased subset and not the held-out half of anything.');
+    process.exit(2);
+  }
   if (precision != null && noShuffle) {
     console.error('✕ --precision requires the hash shuffle: a prefix of directory order is a biased');
     console.error('  subset, so stopping early on it reports a precise answer about the wrong population.');
@@ -627,8 +670,18 @@ async function main(argv) {
         seed
       );
   const byId = new Map(recs.map((r) => [r.id, r]));
-  let queue = order.map((id) => byId.get(id));
-  if (limit != null) queue = queue.slice(0, limit);
+  if (skip >= order.length) {
+    console.error('\u2715 --skip ' + skip + ' drops every record: the order holds ' + order.length + '.');
+    const population = popOver();
+    console.log(`population: ${snapBefore.n} record(s) offered under ${xmlDir} \u00b7 0 scored \u00b7 movement ${population.status}` + (population.reason ? ` \u2014 ${population.reason}` : ''));
+    console.log('POPULATION ' + JSON.stringify(population));
+    process.exit(exitCodeFor(population, snapBefore.n, 0) || 2);
+  }
+  let queue = sliceOrder(
+    order.map((id) => byId.get(id)),
+    skip,
+    limit
+  );
 
   const ck = resume ? loadCheckpoint(CKPT) : null;
   /* ⚠️ RESUMING UNDER A DIFFERENT SEED IS A DIFFERENT SEQUENCE. The checkpoint carries the ids it
@@ -642,6 +695,15 @@ async function main(argv) {
     console.error('✕ the checkpoint was scored under order ' + JSON.stringify(ckSeed) + ', this run asks for ' + JSON.stringify(runSeed) + '.');
     console.error('  Pass the same --seed, or delete ' + CKPT + ' and start the new order from the top.');
     process.exit(2);
+  }
+  const ckSkip = ck && Object.hasOwn(ck, 'skip') ? ck.skip : undefined;
+  if (ck && ckSkip !== undefined && ckSkip !== skip) {
+    console.error('\u2715 the checkpoint was scored from position ' + (ckSkip + 1) + ', this run asks for ' + (skip + 1) + '.');
+    console.error('  Pass the same --skip, or delete ' + CKPT + ' and start the new slice from the top.');
+    process.exit(2);
+  }
+  if (ck && ckSkip === undefined && skip > 0) {
+    console.log('  \u26a0 the checkpoint predates skip recording, so the slice it scored cannot be checked');
   }
   if (ck && ckSeed === undefined) {
     console.log('  ⚠ the checkpoint predates seed recording, so its order cannot be checked');
@@ -669,6 +731,7 @@ async function main(argv) {
     '  order     ' +
       (noShuffle ? 'directory (BIASED prefix — early stop disabled)' : 'hash-shuffled on seed ' + JSON.stringify(seed) + (seedRead.explicit ? '' : ' (default)') + ' — any prefix is a random sample')
   );
+  console.log('  slice     ' + (skip > 0 ? 'positions ' + (skip + 1) + '-' + (skip + total) + ' of ' + order.length + ' (first ' + skip + ' held out of this run)' : 'from the top of the order'));
   console.log('  scorer    ' + scorerSpec);
   console.log('  tier      ' + tier + why);
   console.log('  stop      ' + (precision != null ? 'when 95% half-width <= +/-' + precision + ' events/h (pre-stated)' : 'full corpus'));
@@ -737,7 +800,7 @@ async function main(argv) {
         done.push(m.row);
         fin++;
         stat = liveStat(done);
-        if (fin % 25 === 0) saveCheckpoint(CKPT, { done, n: fin, total, seed: runSeed });
+        if (fin % 25 === 0) saveCheckpoint(CKPT, { done, n: fin, total, seed: runSeed, skip });
         beat(false);
         if (precision != null && !stopped) {
           const hw = stat.halfWidth;
@@ -753,7 +816,7 @@ async function main(argv) {
   });
 
   beat(true);
-  saveCheckpoint(CKPT, { done, n: fin, total, seed: runSeed });
+  saveCheckpoint(CKPT, { done, n: fin, total, seed: runSeed, skip });
   mkdirSync(dirname(outPath), { recursive: true });
   const verdict = poolVerdict(scorerMod, liveStat(done), done, { total }, { scorerSpec, commit: headCommit(), evidence: [edfDir, xmlDir, outPath] });
   /* The offer against the score. `notCovered` reads `row[key]`, and the arithmetic THROWS rather
@@ -763,7 +826,7 @@ async function main(argv) {
   const scoredRows = done.filter((r) => r && !r.err);
   const unscored = notCovered(snapBefore, scoredRows, { key: 'id' });
   if (unscored.length !== snapBefore.n - scoredRows.length) throw new Error(`population arithmetic: ${snapBefore.n} offered − ${scoredRows.length} scored ≠ ${unscored.length} unscored`);
-  writeFileSync(outPath, JSON.stringify({ generated: new Date().toISOString(), total, scored: fin, stopped, seed: runSeed, verdict, population, unscored, records: done }, null, 1));
+  writeFileSync(outPath, JSON.stringify({ generated: new Date().toISOString(), total, scored: fin, stopped, seed: runSeed, skip, verdict, population, unscored, records: done }, null, 1));
 
   const mins = ((Date.now() - t0) / 60000).toFixed(1);
   const rps = (fin - done0) / Math.max(1e-9, (Date.now() - t0) / 1000);

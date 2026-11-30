@@ -140,6 +140,65 @@ export function liveStat(rows) {
   return { label: 'median ODI-4 change when device-flagged samples are nulled, events/h', value: median(d), halfWidth: hw, n: d.length, detail: det };
 }
 
+/* ── THE PRE-STATED BAND ════════════════════════════════════════════════
+   `preStated` names the commit that FROZE this band, and that commit landed before this run scored
+   its first record. The order is checkable from git, which is the whole point: a band written after
+   the number is a number and not a test (HELD-OUT-BAND-CAMPAIGN-2026-09-22-BRIEF §2.1, §2.3).
+   The run also scores only records this scorer has never seen — the pool's `--skip` names that
+   slice — because a band written by someone who has seen a record's number does not test it.
+   THE BAND, AS FROZEN: PASS when the median ODI-4 change from nulling device-flagged samples is
+   within +/-0.5 events/h, else FAIL. The statistic is signed and the band is on its MAGNITUDE,
+   because a flag that moves the index either way moves it. */
+export const CRITERION = Object.freeze({
+  name: 'median_abs_odi4_change_when_flagged_samples_are_nulled',
+  threshold: 0.5,
+  unit: 'events/h',
+  direction: 'lte',
+  minN: 100,
+  preStated: 'de6f819bd — briefs/HELD-OUT-BAND-CAMPAIGN-2026-09-22-BRIEF.md §5a'
+});
+
+export function verdict(stat) {
+  const n = stat && stat.n ? stat.n : 0;
+  if (n < CRITERION.minN) return { status: 'UNDERPOWERED', reason: 'the pre-stated minimum is ' + CRITERION.minN + ' records and this run scored ' + n };
+  if (stat.value == null) return { status: 'UNKNOWN', reason: 'the median change is null over ' + n + ' scored record(s) \u2014 there is no number to hold against the band' };
+  const t = CRITERION.threshold;
+  if (Math.abs(stat.value) <= t) return { status: 'PASS', reason: null };
+  return { status: 'FAIL', reason: 'median ODI-4 change ' + stat.value + ' events/h exceeds the pre-stated +/-' + t + ' when device-flagged samples are nulled' };
+}
+
+/* --verdict-sample: synthetic rows through the REAL liveStat and the REAL band — no EDF, no corpus,
+   no git. The adoption check reads this object, so it exercises the band itself and never a copy of
+   it, and the row count clears the pre-stated minimum so the sample shows a DECIDED status. */
+export function sampleRows(n) {
+  return Array.from({ length: n }, (_, i) => ({
+    delta: ((i % 3) - 1) * 0.1,
+    odi4Shipped: 12,
+    odi4Masked: 12 + ((i % 3) - 1) * 0.1,
+    flaggedPct: 2,
+    flaggedInRange: 1
+  }));
+}
+
+async function printVerdictSample() {
+  /* dynamic, CLI-only: a pool worker importing this scorer must never pull the pool in again */
+  const pool = await import('./nsrr-score-pool.mjs');
+  const rows = sampleRows(120);
+  console.log(
+    JSON.stringify(
+      pool.poolVerdict(
+        { CRITERION, verdict, liveStat },
+        liveStat(rows),
+        rows,
+        { total: 120 },
+        { scorerSpec: './nsrr-oxstat-validate.mjs', commit: null, commitReason: '--verdict-sample: synthetic rows, no code identity claimed', at: '2026-09-22T00:00:00Z' }
+      ),
+      null,
+      1
+    )
+  );
+}
+
 /* ── selftest ═════════════════════════════════════════════════════════════════════════════════ */
 function selftest() {
   let bad = 0,
@@ -180,6 +239,15 @@ function selftest() {
     liveStat([mk(10, 10, 0), { err: 'no OX stat channel' }]).detail.some((x) => /no OX stat/.test(x))
   );
 
+  /* ── the pre-stated band ────────────────────────────────────────────────────────────────── */
+  const vs = (value, n) => verdict({ value, n }).status;
+  A('band: the frozen band is +/-0.5 events/h and names the commit that froze it', CRITERION.threshold === 0.5 && CRITERION.direction === 'lte' && /de6f819bd/.test(CRITERION.preStated));
+  A('band: a change inside the band PASSES', vs(0.2, 200) === 'PASS' && vs(-0.2, 200) === 'PASS');
+  A('band: the edge is INSIDE, as frozen', vs(0.5, 200) === 'PASS' && vs(-0.5, 200) === 'PASS');
+  A('band: the band is on the MAGNITUDE — a big change either way FAILS', vs(0.9, 200) === 'FAIL' && vs(-0.9, 200) === 'FAIL');
+  A('band: under the pre-stated minimum n it is UNDERPOWERED, never PASS', vs(0.1, 99) === 'UNDERPOWERED');
+  A('band: the UNDERPOWERED reason names the minimum AND the count as numbers', /100/.test(verdict({ value: 0, n: 99 }).reason) && /99/.test(verdict({ value: 0, n: 99 }).reason));
+  A('band: §∅ a null statistic is UNKNOWN with a reason, never a PASS at 0', vs(null, 200) === 'UNKNOWN' && verdict({ value: null, n: 200 }).reason != null);
   console.log('\n' + (bad ? '✗ ' + bad + ' failed' : '✓ all ' + good + ' assertions passed'));
   return bad ? 1 : 0;
 }
@@ -190,6 +258,10 @@ if (IS_CLI) {
      anything else is refused rather than ignored. The read is also the DISCOVERY the gates key on —
      the CI loop finds a tool by grepping the literal `--selftest` out of `tools/*.mjs`, and this file
      carried it ZERO times, so these assertions ran in neither gate until 2026-10-21. */
-  refuseUnknownArgvOrExit(process.argv.slice(2), { boolean: ['--selftest'] }, { tool: 'nsrr-oxstat-validate' });
+  refuseUnknownArgvOrExit(process.argv.slice(2), { boolean: ['--selftest', '--verdict-sample'] }, { tool: 'nsrr-oxstat-validate' });
+  if (process.argv.includes('--verdict-sample')) {
+    await printVerdictSample();
+    process.exit(0);
+  }
   process.exit(selftest());
 }
