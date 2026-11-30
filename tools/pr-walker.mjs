@@ -93,10 +93,10 @@ export const MERGED_WINDOW = 30;
 export const KODIAK_IDLE_MIN = 20;
 /* The birds whose pane sits in this machine's herdr. A bird on another host, a person, the walker
    itself and an agent of another vendor are outside the set, so no merge ever prompts them. */
-export const RIG_BIRDS = ['kestrel', 'heron', 'osprey', 'magpie', 'crane'];
+export const RIG_BIRDS = ['kestrel', 'heron', 'osprey', 'magpie', 'crane', 'plover'];
 /* The board names an author note may address. A note needs no pane read (the board nudge wakes the
    pane), so a bird on another host is inside this set even though no merge wake reaches it. */
-export const NOTE_BIRDS = ['kestrel', 'heron', 'osprey', 'magpie', 'finch', 'wren', 'crane'];
+export const NOTE_BIRDS = ['kestrel', 'heron', 'osprey', 'magpie', 'finch', 'wren', 'crane', 'plover'];
 /* The alert kinds that end in "a coder owns it": the walker can do no more, so the author hears of it. */
 export const OWNER_KINDS = ['red', 'cancelled', 'dequeued', 'hand-rebase'];
 export const WAKE_IDLE_MIN = 20;
