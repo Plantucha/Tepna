@@ -85,6 +85,11 @@
      "wrapper": "writeRootOrDie",
      "reading": "a run with no flags rewrites the tracked `analysis/tri_device_nights.json` that `CLAUDE.md` sources a CLAIM from, so a wrong checkout loses the rewrite; `--check` and `--selftest` write nothing"
     },
+    "tools/trio-to-nas.mjs": {
+     "since": "2026-11-29",
+     "wrapper": "writeRootOrDie",
+     "reading": "the copy writes the tracked manifest analysis/trio-nas-manifest.json, which a wrong checkout loses; --verify writes nothing and keeps its own reach"
+    },
     "tools/verdict-adoption.mjs": {
      "since": "2026-11-15",
      "wrapper": "writeRootOrDie",
