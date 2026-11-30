@@ -1,5 +1,5 @@
 <!-- Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0 -->
-**Status:** IN-PROGRESS — 2026-11-30 (**ANSWERED 2026-11-30 (Osprey): §5 is answered in §5a and the bands are frozen; the four scorer runs are the remaining work.** · EARLIER **TRIAGED 2026-09-25 (Wren, tree; rule 0: "held-out band campaign derive thresholds then freeze and read held-out nights")**: still UNANSWERED. §5's box is open, line 13 says so, and no commit has touched this brief since it was created. Two facts for whoever puts it to the owner: (a) it now GATES four named producers. The 4 `pending` rows of `tools/verdict-adoption.json` (beat-correspondence, deep-desat-falsifier, o2ring-finger-validate-batch, stmt-delete) are all BAND-LESS and wait on this answer (see `VERDICT-CONTRACT-2026-09-21-BRIEF.md`, stamped DONE the same day with those four as OPEN residue rows). (b) It is NOT listed in `OWNER-DECISION-QUEUE-2026-09-03-BRIEF.md`, the page that surfaces owner calls (grep "held-out": 0 hits), so as things stand nothing puts it in front of the owner. · EARLIER: an OWNER QUESTION with its cost measured — not a plan; nothing here runs until the owner answers, and the bands in §4 are drafts to ratify or strike BEFORE any run) ⚠️ **RE-VERIFIED 2026-11-04 (Magpie): the question stands, and both facts above have moved.** (a) The four named producers — `beat-correspondence`, `deep-desat-falsifier`, `o2ring-finger-validate-batch`, `stmt-delete` — now read `adopted` in `tools/verdict-adoption.json`, and each publishes a `tepna.verdict/1` whose status is UNKNOWN with the reason stated. So the wait shows in the verdict objects, not in a `pending` bin; the rows carrying `pending` today belong to the contribution work of another unit. (b) The queue DOES surface this call, as **D13** under `VERDICT-CONTRACT` — which names the rule's page and not these bands — so I named this brief beside it today, and a reader now reaches §4's drafts. D13's row count is its own claim and I built no instrument for it. Both §5 boxes stay open, and the owner has not answered. · **Created:** 2026-09-22 · **Relates:** `VERDICT-CONTRACT-2026-09-21-BRIEF.md` §1 (a threshold derived from the data it judges is UNKNOWN, not PASS) · residues `2026-09-22-nsrr-pool-scorers-have-no-prestated-band`, `2026-09-22-bandless-analysis-tools-emit-unknown`
+**Status:** DONE — 2026-11-30 (**the four deciding runs landed §5d, 2026-11-30 (Osprey): aai FAIL, ahiest PASS, oxstat PASS, resprate FAIL, every record naming `preStated de6f819bd`; both boxes ticked.** · EARLIER **ANSWERED 2026-11-30 (Osprey): §5 is answered in §5a and the bands are frozen; the four scorer runs are the remaining work.** · EARLIER **TRIAGED 2026-09-25 (Wren, tree; rule 0: "held-out band campaign derive thresholds then freeze and read held-out nights")**: still UNANSWERED. §5's box is open, line 13 says so, and no commit has touched this brief since it was created. Two facts for whoever puts it to the owner: (a) it now GATES four named producers. The 4 `pending` rows of `tools/verdict-adoption.json` (beat-correspondence, deep-desat-falsifier, o2ring-finger-validate-batch, stmt-delete) are all BAND-LESS and wait on this answer (see `VERDICT-CONTRACT-2026-09-21-BRIEF.md`, stamped DONE the same day with those four as OPEN residue rows). (b) It is NOT listed in `OWNER-DECISION-QUEUE-2026-09-03-BRIEF.md`, the page that surfaces owner calls (grep "held-out": 0 hits), so as things stand nothing puts it in front of the owner. · EARLIER: an OWNER QUESTION with its cost measured — not a plan; nothing here runs until the owner answers, and the bands in §4 are drafts to ratify or strike BEFORE any run) ⚠️ **RE-VERIFIED 2026-11-04 (Magpie): the question stands, and both facts above have moved.** (a) The four named producers — `beat-correspondence`, `deep-desat-falsifier`, `o2ring-finger-validate-batch`, `stmt-delete` — now read `adopted` in `tools/verdict-adoption.json`, and each publishes a `tepna.verdict/1` whose status is UNKNOWN with the reason stated. So the wait shows in the verdict objects, not in a `pending` bin; the rows carrying `pending` today belong to the contribution work of another unit. (b) The queue DOES surface this call, as **D13** under `VERDICT-CONTRACT` — which names the rule's page and not these bands — so I named this brief beside it today, and a reader now reaches §4's drafts. D13's row count is its own claim and I built no instrument for it. Both §5 boxes stay open, and the owner has not answered. · **Created:** 2026-09-22 · **Relates:** `VERDICT-CONTRACT-2026-09-21-BRIEF.md` §1 (a threshold derived from the data it judges is UNKNOWN, not PASS) · residues `2026-09-22-nsrr-pool-scorers-have-no-prestated-band`, `2026-09-22-bandless-analysis-tools-emit-unknown`
 
 # The held-out band campaign — the question, with its cost measured
 
@@ -168,9 +168,41 @@ The second box below stays OPEN. A declaration is not a decision: it decides not
 unseen records emits the verdict, so this box waits on the four slices — aai positions 61-560, the
 other three 301-800, from the trees call B names.
 
+### 5d · The four deciding runs, 2026-11-30 (Osprey) — two FAIL, two PASS
+
+Each run scored the held-out slice §5a named, in the order §3 measured (`shuffledOrder(ids,'shhs1')`,
+the default seed), from the canonical TrueNAS trees §5b call B names, on 6 workers. Every record's
+`criterion.preStated` reads `de6f819bd — briefs/HELD-OUT-BAND-CAMPAIGN-2026-09-22-BRIEF.md §5a`, so git
+shows the band preceded the run. Pooled figures only, per the owner's NSRR ruling; the run record is
+`analysis/nsrr_heldout_band_runs_2026-11-30.json`.
+
+| scorer | slice | statistic | value | n (of 500 offered) | FROZEN band | status |
+|---|---|---|---|---|---|---|
+| `nsrr-aai-validate` | 61-560 | median AAI / expert arousal index | **0.3047** ±0.0299 | 494 (6 excluded) | 0.8-1.25 | **FAIL** |
+| `nsrr-ahiest-validate` | 301-800 | median paired gain \|err(ODI4)\| − \|err(Kulkas)\| | **+10.5** ±0.9554 events/h | 500 (0 excluded) | > +0.5 | **PASS** |
+| `nsrr-oxstat-validate` | 301-800 | median ODI-4 change when flagged samples are nulled | **−0.5** ±0.1159 events/h | 457 (43 excluded) | \|Δ\| ≤ 0.5 | **PASS** |
+| `nsrr-resprate-validate` | 301-800 | median scorer − belt, control-clean | **−4.64** ±0.2657 brpm | 310 control-clean (190 excluded) | \|bias\| ≤ 2 | **FAIL** |
+
+**Three things a reader should not have to dig for.**
+
+- **The two FAILs are the campaign working, not the campaign failing.** A band pre-stated before the run
+  and missed by the data is a decided result: the AAI scorer reads about three tenths of the expert
+  arousal index on records it had never seen, and the respiratory-rate scorer sits 4.6 brpm BELOW the
+  belt. Neither tool is UNKNOWN any more, and neither number was available to anyone who wrote the band.
+- **`oxstat` landed exactly ON its edge** (−0.5 against \|Δ\| ≤ 0.5). §5a froze a closed band, so the
+  PASS is the pre-stated rule applied; it is not a margin, and the next slice could read either side.
+- **`resprate` excluded 190 of 500** records as not control-clean, and `oxstat` 43 as having no OX stat
+  channel. Both minimum-n floors (100) are met with the covered count stated beside the figure, so each
+  verdict is a decision about its own covered population and about nothing wider.
+
+Nothing here freezes a band for the six §4 rows §5a left out, and `tch-multinight` and `cpap-oxy-couple`
+stay struck and UNKNOWN.
+
 ## Done when
 
 - [x] the owner has answered §5.1–5.3 (recorded here as a dated amendment, with the frozen bands) — **§5a, 2026-11-30**, from board #10139 item 2
-- [ ] each run's record names this brief's band commit as `preStated`, scores only unseen records, and the
+- [x] each run's record names this brief's band commit as `preStated`, scores only unseen records, and the
       tool's manifest row moves from UNKNOWN-by-design to a declared criterion — or the tool stays UNKNOWN
-      and its row says why
+      and its row says why — **§5d, 2026-11-30**: four runs, `preStated de6f819bd`, slices 61-560 and
+      301-800, two FAIL and two PASS, and all four `tools/verdict-adoption.json` notes now carry the
+      decided figure instead of "a declaration is not yet a decision"

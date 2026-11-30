@@ -1,0 +1,374 @@
+{
+ "schema": "tepna.analysis/1",
+ "name": "nsrr-heldout-band-runs-2026-11-30",
+ "what": "The four deciding runs HELD-OUT-BAND-CAMPAIGN-2026-09-22-BRIEF 5a asked for: each NSRR pool scorer over the held-out slice of its own hash order, under the band commit de6f819bd froze. POOLED FIGURES ONLY, per the owner's NSRR ruling: per-record rows and record names are deliberately absent.",
+ "edfs": "/mnt/nas/nsrr/nsrr-shhs1/shhs/polysomnography/edfs/shhs1",
+ "xml": "/mnt/nas/nsrr/nsrr-shhs1/shhs/polysomnography/annotations-events-nsrr/shhs1",
+ "order": "shuffledOrder(ids,'shhs1') \u2014 the default seed, so the slice is the one section 3 measured",
+ "workers": 6,
+ "runs": {
+  "nsrr-aai-validate": {
+   "generated": "2026-11-30T20:32:58.488Z",
+   "slice": "positions 61-560 of 5136",
+   "skip": 60,
+   "limit": 500,
+   "offered": 500,
+   "scored": 500,
+   "stoppedAtFloor": null,
+   "verdict": {
+    "schema": "tepna.verdict/1",
+    "gate": "nsrr-score-pool:nsrr-aai-validate",
+    "scope": "internal",
+    "status": "FAIL",
+    "population": {
+     "checked": 494,
+     "eligible": 500,
+     "excluded": 6
+    },
+    "criterion": {
+     "name": "median_aai_over_expert_arousal_index",
+     "threshold": [
+      0.8,
+      1.25
+     ],
+     "unit": "ratio",
+     "direction": "within",
+     "minN": 100,
+     "preStated": "de6f819bd \u2014 briefs/HELD-OUT-BAND-CAMPAIGN-2026-09-22-BRIEF.md \u00a75a"
+    },
+    "result": {
+     "label": "median AAI / expert arousal index",
+     "value": 0.3046809654677978,
+     "halfWidth": 0.0299,
+     "n": 494
+    },
+    "evidence": [
+     "tools/nsrr-score-pool.mjs",
+     "tools/nsrr-aai-validate.mjs",
+     "/mnt/nas/nsrr/nsrr-shhs1/shhs/polysomnography/edfs/shhs1",
+     "/mnt/nas/nsrr/nsrr-shhs1/shhs/polysomnography/annotations-events-nsrr/shhs1",
+     "/tmp/claude-1000/-home-michal-Tepna/df663a61-1f25-4d12-8722-c4f4adc44752/scratchpad/heldout-aai.json"
+    ],
+    "reason": "median AAI/expert ratio 0.3046809654677978 is outside the pre-stated band [0.8, 1.25]",
+    "producedBy": {
+     "tool": "tools/nsrr-score-pool.mjs",
+     "commit": "782557b4f"
+    },
+    "at": "2026-11-30T20:32:58Z"
+   },
+   "population": {
+    "schema": "tepna.verdict/1",
+    "gate": "corpus-population",
+    "status": "PASS",
+    "scope": "internal",
+    "population": {
+     "checked": 5136,
+     "eligible": 5136,
+     "excluded": 0
+    },
+    "criterion": {
+     "name": "records_added_or_removed",
+     "threshold": 0,
+     "unit": "records",
+     "direction": "lte"
+    },
+    "result": {
+     "root": "/mnt/nas/nsrr/nsrr-shhs1/shhs/polysomnography/annotations-events-nsrr/shhs1",
+     "n": 5136,
+     "unit": "records",
+     "digest": "7b8e2a999fff",
+     "added": [],
+     "removed": [],
+     "openedAt": "2026-11-30T20:29:05Z",
+     "closedAt": "2026-11-30T20:32:58Z",
+     "maxCtimeMs": null,
+     "rule": "pairedWithAnEdf",
+     "ruleUnit": "records",
+     "ruleNote": "the caller's lister IS the rule for a records population, so the night questions do not bind"
+    },
+    "evidence": [
+     "tools/corpus-scope.mjs",
+     "docs/CORPUS-LOCATIONS.md",
+     "tools/nsrr-score-pool.mjs",
+     "tools/corpus-scope-core.mjs"
+    ],
+    "reason": null,
+    "producedBy": {
+     "tool": "tools/nsrr-score-pool.mjs",
+     "commit": "782557b4f22850a3a37600088cc3e700f04ab4d5"
+    },
+    "at": "2026-11-30T20:32:58Z"
+   }
+  },
+  "nsrr-ahiest-validate": {
+   "generated": "2026-11-30T20:37:22.513Z",
+   "slice": "positions 301-800 of 5136",
+   "skip": 300,
+   "limit": 500,
+   "offered": 500,
+   "scored": 500,
+   "stoppedAtFloor": null,
+   "verdict": {
+    "schema": "tepna.verdict/1",
+    "gate": "nsrr-score-pool:nsrr-ahiest-validate",
+    "scope": "internal",
+    "status": "PASS",
+    "population": {
+     "checked": 500,
+     "eligible": 500,
+     "excluded": 0
+    },
+    "criterion": {
+     "name": "median_paired_gain_abs_err_odi4_minus_abs_err_kulkas",
+     "threshold": 0.5,
+     "unit": "events/h",
+     "direction": "gte",
+     "minN": 100,
+     "preStated": "de6f819bd \u2014 briefs/HELD-OUT-BAND-CAMPAIGN-2026-09-22-BRIEF.md \u00a75a"
+    },
+    "result": {
+     "label": "median paired gain |err(ODI4)| \u2212 |err(Kulkas)|, events/h  (>0 \u21d2 Kulkas better)",
+     "value": 10.5,
+     "halfWidth": 0.9554,
+     "n": 500
+    },
+    "evidence": [
+     "tools/nsrr-score-pool.mjs",
+     "tools/nsrr-ahiest-validate.mjs",
+     "/mnt/nas/nsrr/nsrr-shhs1/shhs/polysomnography/edfs/shhs1",
+     "/mnt/nas/nsrr/nsrr-shhs1/shhs/polysomnography/annotations-events-nsrr/shhs1",
+     "/tmp/claude-1000/-home-michal-Tepna/df663a61-1f25-4d12-8722-c4f4adc44752/scratchpad/heldout-ahiest.json"
+    ],
+    "reason": null,
+    "producedBy": {
+     "tool": "tools/nsrr-score-pool.mjs",
+     "commit": "782557b4f"
+    },
+    "at": "2026-11-30T20:37:22Z"
+   },
+   "population": {
+    "schema": "tepna.verdict/1",
+    "gate": "corpus-population",
+    "status": "PASS",
+    "scope": "internal",
+    "population": {
+     "checked": 5136,
+     "eligible": 5136,
+     "excluded": 0
+    },
+    "criterion": {
+     "name": "records_added_or_removed",
+     "threshold": 0,
+     "unit": "records",
+     "direction": "lte"
+    },
+    "result": {
+     "root": "/mnt/nas/nsrr/nsrr-shhs1/shhs/polysomnography/annotations-events-nsrr/shhs1",
+     "n": 5136,
+     "unit": "records",
+     "digest": "7b8e2a999fff",
+     "added": [],
+     "removed": [],
+     "openedAt": "2026-11-30T20:32:58Z",
+     "closedAt": "2026-11-30T20:37:22Z",
+     "maxCtimeMs": null,
+     "rule": "pairedWithAnEdf",
+     "ruleUnit": "records",
+     "ruleNote": "the caller's lister IS the rule for a records population, so the night questions do not bind"
+    },
+    "evidence": [
+     "tools/corpus-scope.mjs",
+     "docs/CORPUS-LOCATIONS.md",
+     "tools/nsrr-score-pool.mjs",
+     "tools/corpus-scope-core.mjs"
+    ],
+    "reason": null,
+    "producedBy": {
+     "tool": "tools/nsrr-score-pool.mjs",
+     "commit": "782557b4f22850a3a37600088cc3e700f04ab4d5"
+    },
+    "at": "2026-11-30T20:37:22Z"
+   }
+  },
+  "nsrr-oxstat-validate": {
+   "generated": "2026-11-30T20:42:29.151Z",
+   "slice": "positions 301-800 of 5136",
+   "skip": 300,
+   "limit": 500,
+   "offered": 500,
+   "scored": 500,
+   "stoppedAtFloor": null,
+   "verdict": {
+    "schema": "tepna.verdict/1",
+    "gate": "nsrr-score-pool:nsrr-oxstat-validate",
+    "scope": "internal",
+    "status": "PASS",
+    "population": {
+     "checked": 457,
+     "eligible": 500,
+     "excluded": 43
+    },
+    "criterion": {
+     "name": "median_abs_odi4_change_when_flagged_samples_are_nulled",
+     "threshold": 0.5,
+     "unit": "events/h",
+     "direction": "lte",
+     "minN": 100,
+     "preStated": "de6f819bd \u2014 briefs/HELD-OUT-BAND-CAMPAIGN-2026-09-22-BRIEF.md \u00a75a"
+    },
+    "result": {
+     "label": "median ODI-4 change when device-flagged samples are nulled, events/h",
+     "value": -0.5,
+     "halfWidth": 0.1159,
+     "n": 457
+    },
+    "evidence": [
+     "tools/nsrr-score-pool.mjs",
+     "tools/nsrr-oxstat-validate.mjs",
+     "/mnt/nas/nsrr/nsrr-shhs1/shhs/polysomnography/edfs/shhs1",
+     "/mnt/nas/nsrr/nsrr-shhs1/shhs/polysomnography/annotations-events-nsrr/shhs1",
+     "/tmp/claude-1000/-home-michal-Tepna/df663a61-1f25-4d12-8722-c4f4adc44752/scratchpad/heldout-oxstat.json"
+    ],
+    "reason": null,
+    "producedBy": {
+     "tool": "tools/nsrr-score-pool.mjs",
+     "commit": "782557b4f"
+    },
+    "at": "2026-11-30T20:42:29Z"
+   },
+   "population": {
+    "schema": "tepna.verdict/1",
+    "gate": "corpus-population",
+    "status": "PASS",
+    "scope": "internal",
+    "population": {
+     "checked": 5136,
+     "eligible": 5136,
+     "excluded": 0
+    },
+    "criterion": {
+     "name": "records_added_or_removed",
+     "threshold": 0,
+     "unit": "records",
+     "direction": "lte"
+    },
+    "result": {
+     "root": "/mnt/nas/nsrr/nsrr-shhs1/shhs/polysomnography/annotations-events-nsrr/shhs1",
+     "n": 5136,
+     "unit": "records",
+     "digest": "7b8e2a999fff",
+     "added": [],
+     "removed": [],
+     "openedAt": "2026-11-30T20:37:22Z",
+     "closedAt": "2026-11-30T20:42:29Z",
+     "maxCtimeMs": null,
+     "rule": "pairedWithAnEdf",
+     "ruleUnit": "records",
+     "ruleNote": "the caller's lister IS the rule for a records population, so the night questions do not bind"
+    },
+    "evidence": [
+     "tools/corpus-scope.mjs",
+     "docs/CORPUS-LOCATIONS.md",
+     "tools/nsrr-score-pool.mjs",
+     "tools/corpus-scope-core.mjs"
+    ],
+    "reason": null,
+    "producedBy": {
+     "tool": "tools/nsrr-score-pool.mjs",
+     "commit": "782557b4f22850a3a37600088cc3e700f04ab4d5"
+    },
+    "at": "2026-11-30T20:42:29Z"
+   }
+  },
+  "nsrr-resprate-validate": {
+   "generated": "2026-11-30T20:45:14.592Z",
+   "slice": "positions 301-800 of 5136",
+   "skip": 300,
+   "limit": 500,
+   "offered": 500,
+   "scored": 500,
+   "stoppedAtFloor": null,
+   "verdict": {
+    "schema": "tepna.verdict/1",
+    "gate": "nsrr-score-pool:nsrr-resprate-validate",
+    "scope": "internal",
+    "status": "FAIL",
+    "population": {
+     "checked": 310,
+     "eligible": 500,
+     "excluded": 190
+    },
+    "criterion": {
+     "name": "median_abs_proxy_minus_belt_bias_control_clean",
+     "threshold": 2,
+     "unit": "brpm",
+     "direction": "lte",
+     "minN": 100,
+     "preStated": "de6f819bd \u2014 briefs/HELD-OUT-BAND-CAMPAIGN-2026-09-22-BRIEF.md \u00a75a"
+    },
+    "result": {
+     "label": "median (proxy \u2212 belt reference), brpm",
+     "value": -4.64,
+     "halfWidth": 0.2657,
+     "n": 310
+    },
+    "evidence": [
+     "tools/nsrr-score-pool.mjs",
+     "tools/nsrr-resprate-validate.mjs",
+     "/mnt/nas/nsrr/nsrr-shhs1/shhs/polysomnography/edfs/shhs1",
+     "/mnt/nas/nsrr/nsrr-shhs1/shhs/polysomnography/annotations-events-nsrr/shhs1",
+     "/tmp/claude-1000/-home-michal-Tepna/df663a61-1f25-4d12-8722-c4f4adc44752/scratchpad/heldout-resprate.json"
+    ],
+    "reason": "median proxy-minus-belt bias -4.64 brpm exceeds the pre-stated +/-2 brpm",
+    "producedBy": {
+     "tool": "tools/nsrr-score-pool.mjs",
+     "commit": "782557b4f"
+    },
+    "at": "2026-11-30T20:45:14Z"
+   },
+   "population": {
+    "schema": "tepna.verdict/1",
+    "gate": "corpus-population",
+    "status": "PASS",
+    "scope": "internal",
+    "population": {
+     "checked": 5136,
+     "eligible": 5136,
+     "excluded": 0
+    },
+    "criterion": {
+     "name": "records_added_or_removed",
+     "threshold": 0,
+     "unit": "records",
+     "direction": "lte"
+    },
+    "result": {
+     "root": "/mnt/nas/nsrr/nsrr-shhs1/shhs/polysomnography/annotations-events-nsrr/shhs1",
+     "n": 5136,
+     "unit": "records",
+     "digest": "7b8e2a999fff",
+     "added": [],
+     "removed": [],
+     "openedAt": "2026-11-30T20:42:29Z",
+     "closedAt": "2026-11-30T20:45:14Z",
+     "maxCtimeMs": null,
+     "rule": "pairedWithAnEdf",
+     "ruleUnit": "records",
+     "ruleNote": "the caller's lister IS the rule for a records population, so the night questions do not bind"
+    },
+    "evidence": [
+     "tools/corpus-scope.mjs",
+     "docs/CORPUS-LOCATIONS.md",
+     "tools/nsrr-score-pool.mjs",
+     "tools/corpus-scope-core.mjs"
+    ],
+    "reason": null,
+    "producedBy": {
+     "tool": "tools/nsrr-score-pool.mjs",
+     "commit": "782557b4f22850a3a37600088cc3e700f04ab4d5"
+    },
+    "at": "2026-11-30T20:45:14Z"
+   }
+  }
+ }
+}
