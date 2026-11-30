@@ -124004,6 +124004,167 @@
       T.eq('the packed night and the row night answer the same posterior, cell for cell', pkd, 0);
     });
 
+    /* ── THE OXIMETRY FORMULA'S SURFACE ════════════════════════════════════════════════════════════
+       Pull request 2 of `briefs/OXYDEX-STAGE-FORMULA-2026-11-29-BRIEF.md`. The group above holds the
+       engine over the coefficients; this one holds what a READER meets: the switch that starts off,
+       the model that rides as data, the limits, the absent deep amount, the badge, and the
+       attribution notice the licences compel.
+
+       THE COMPUTE LEGS ARE NOT HERE. `oxydex-stager.js` is an ES module with sibling imports that
+       neither test lane evaluates, and its covering gate is `tests/oxydex-stager-tests.mjs` (run-check
+       step `test:oxydex-stager`), which imports it and holds the node's whole path from two series to
+       a stage against the fit's own stored stages. This group reads the files both lanes DO carry. */
+    group('OxyDex stage formula wiring — the switch is off, the page names its corpora, and no deep amount is published', 'oxydex · stage-formula · wiring · licensing · §🎫', function (T) {
+      var html = (env.srcHtml || {})['OxyDex.src.html'] || '';
+      var rend = (env.sources || {})['oxydex-render.js'] || '';
+      var reg = (env.sources || {})['oxydex-registry.js'] || '';
+      T.ok('the page shell, the renderer and the registry all reached this lane', !!html && !!rend && !!reg, 'srcHtml=' + !!html + ' render=' + !!rend + ' registry=' + !!reg);
+      if (!html || !rend || !reg) return;
+
+      /* ── 1 · THE SWITCH IS OFF IN THE MARKUP ITSELF ───────────────────────────────────────────
+         Not off because the app sets it off at boot, which a later edit can reorder: off because the
+         `off` option is the one the markup marks `selected`. A reader who loads the page and touches
+         nothing sees the control net alone. */
+      var at = html.indexOf('id="oxStageOn"');
+      T.ok('1 · the switch exists', at > 0);
+      var sel = html.slice(at, at + 400);
+      T.ok('1 · and `off` is the option marked selected', /<option value="off" selected>/.test(sel), sel.slice(0, 200));
+      T.ok('1 · …and `formula` is NOT', !/<option value="formula"[^>]*selected/.test(sel));
+      T.ok(
+        '1 · the switch sits in the stager zone, beside the control net’s own input',
+        html.indexOf('id="stagerZone"') > 0 && html.indexOf('id="stagerZone"') < at && at < html.indexOf('id="userProfilePanel"')
+      );
+
+      /* ── 2 · THE MODEL RIDES AS DATA AND NEVER AS CODE ────────────────────────────────────────
+         `type` is not JavaScript, so the browser parses nothing in the block and the CSP's
+         `script-src` never reaches it; the stager reads the element's text and parses it itself. */
+      T.ok(
+        '2 · the model rides as a DATA block',
+        /<script type="application\/json" id="oxBuiltinModel" src="oxy-two-pass-f4-dis-2026-11-24\.json">/.test(html),
+        'no application/json block naming the oximetry model file'
+      );
+      T.ok(
+        '2 · the evaluator is loaded, and before the stager that calls it',
+        html.indexOf('src="stage-formula.js"') > 0 && html.indexOf('src="stage-formula.js"') < html.indexOf('src="oxydex-stager.js"')
+      );
+      T.ok('2 · …and the data block is not a module, so nothing imports it', html.indexOf('type="module" src="oxy-two-pass') < 0);
+
+      /* ── 3 · THE SECTION IS GATED ON THE SWITCH, AND ON NOTHING ELSE ──────────────────────────
+         The renderer draws nothing until the flag the switch sets is true. A section that rendered
+         on a loaded page would make the formula the default by another road. */
+      var fnAt = rend.indexOf('function oxyStageFormulaSection(');
+      T.ok('3 · the renderer’s formula section is found', fnAt > 0);
+      var bodyTxt = fnAt > 0 ? rend.slice(fnAt, rend.indexOf('\n}', fnAt)) : '';
+      T.ok('3 · it answers an empty string while the switch is off', /_oxyStageFormulaOn/.test(bodyTxt) && /return ''/.test(bodyTxt), bodyTxt.slice(0, 160));
+      T.ok('3 · it writes its OWN section and never the control net’s', bodyTxt.indexOf('n.stager') < 0 && bodyTxt.indexOf('stagerError') < 0);
+
+      /* ── 4 · NO DEEP AMOUNT, ON ANY SURFACE (@kestrel, board #10184 item 3) ───────────────────
+         The strip shows WHERE the formula places deep sleep and the tally counts EPOCHS. The scan is
+         on the formula section's own body, because the control-net section above DOES publish stage
+         minutes and is not what this rule governs. */
+      T.ok('4 · the section publishes no stage minute count', !/\bminutes\b|sm\.deep|\bmin'/.test(bodyTxt), bodyTxt.slice(0, 160));
+      T.ok('4 · …and no stage share', !/\* 100|toFixed\(0\) \+ '%'/.test(bodyTxt));
+      T.ok('4 · it counts epochs instead, and names them', bodyTxt.indexOf('epochs scored') > 0);
+      T.ok('4 · it states the limits the answer carries rather than a list of its own', bodyTxt.indexOf('out.limits') > 0 && bodyTxt.indexOf('Deep amount') < 0);
+      T.ok('4 · CONTROL · the control net’s own section still publishes its stage minutes, so the scan above is reading one section and not the file', /metric\('Deep', sm\.deep/.test(rend));
+
+      /* ── 5 · §🎫 THE SERIES CARRIES A BADGE, AND THE GRADE IS THE NODE'S FACT ─────────────────
+         CLAUDE.md §🎫: an unbadged number is a bug of wrong-unit severity, and the badge sits on the
+         series. The registry is the one place a tier is stated. */
+      T.ok('5 · the registry grades the formula series experimental', /stageFormula:\s*\{[\s\S]{0,400}?evidence: 'experimental'/.test(reg), 'no experimental grade for stageFormula');
+      T.ok('5 · …and the section badges the series THROUGH the registry id, so the tier has one home', bodyTxt.indexOf("_oxyBadgeById('stageFormula')") > 0, bodyTxt.slice(0, 200));
+      T.ok('5 · …and it types no tier of its own, which would be a second copy of a node fact', !/_ntBadge\(\s*'(measured|validated|emerging|experimental|heuristic)'/.test(bodyTxt));
+      T.ok('5 · the registry DECLARES no stage-minute tile for the formula, because no surface may carry one', !/\bstageFormula(Deep|Light|Wake|Rem|Minutes)\s*:/.test(reg));
+      T.ok('5 · CONTROL · the retired vocabulary never reappears on this entry', !/stageFormula:\s*\{[\s\S]{0,400}?evidence: '(proxy|composite|provisionally validated)'/.test(reg));
+
+      /* ── 6 · THE ATTRIBUTION TRAVELS WITH THE BYTES ───────────────────────────────────────────
+         This page inlines the fitted file, so it owes the notice. CC BY 4.0 §3(a)(1) and ODC-By 1.0
+         §4.3 ask for it wherever the fitted numbers go, and a reader keeps this ONE file and never
+         the repository — so `THIRD-PARTY.md` cannot answer for the page.
+
+         THE SIX NAMES ARE DERIVED, never written here. They come from the model FILE's own
+         `fit.names`; each one is mapped to the row of `THIRD-PARTY.md` that names its corpus, and
+         that row's own corpus string is held against this shell. So a rename in the table reds this
+         group until the page quotes the new string, and a re-fit that adds a seventh name reds until
+         its row exists. */
+      var tpAll = (env.docs || {})['THIRD-PARTY.md'];
+      var model = env.oxyStageModel;
+      var pageFlat = html.replace(/\s+/g, ' ');
+      T.ok('6 · the model file reached this lane, so the names below are the file’s own', !!model && !!(model.fit && model.fit.names));
+      if (tpAll && model && model.fit && model.fit.names) {
+        var fitNames = String(model.fit.names)
+          .split(',')
+          .map(function (x) {
+            return x.trim();
+          })
+          .filter(Boolean);
+        T.eq('6 · the file names six fit corpora', fitNames.length, 6);
+        /* A ROW THAT POINTS AT ANOTHER SECTION IS NOT AN AUTHORITY FOR A NAME. `THIRD-PARTY.md`
+           carries one aggregate row per section that defers to an earlier table instead of naming a
+           corpus; the real row for each of those names is in that earlier table. */
+        var rows = tpAll
+          .split('\n')
+          .filter(function (l) {
+            return l.indexOf('| `') === 0 && l.split('|').length >= 7;
+          })
+          .map(function (l) {
+            var c = l.replace(/^\||\|$/g, '').split('|');
+            return {
+              names: (c[0].match(/`[^`]+`/g) || []).map(function (n) {
+                return n.slice(1, -1);
+              }),
+              corpus: c[1].trim()
+            };
+          });
+        var unmapped = [],
+          CORPORA = [];
+        fitNames.forEach(function (n) {
+          var hit = null;
+          rows.forEach(function (r) {
+            if (hit || /^the (two|three|seven) /.test(r.corpus)) return;
+            if (r.names.indexOf(n) >= 0) hit = r.corpus;
+          });
+          if (!hit) unmapped.push(n);
+          else if (CORPORA.indexOf(hit) < 0) CORPORA.push(hit);
+        });
+        T.eq('6 · every one of the six reaches a row that NAMES its corpus', unmapped.join(' · '), '');
+        T.eq('6 · the six names reach six corpora', CORPORA.length, 6);
+        T.eq(
+          '6 · the page names every corpus the formula was fitted on, in the table’s own words',
+          CORPORA.filter(function (c) {
+            return pageFlat.indexOf(c) < 0;
+          }).join(' · '),
+          ''
+        );
+        /* CONTROL · the comparison can fail. A corpus the table does not hold must be absent from the
+           page, or the scan above is matching something other than the notice. */
+        T.ok('6 · CONTROL · a corpus the table does not name is absent from the page', pageFlat.indexOf('Blorp Open Sleep Record') < 0);
+        T.eq(
+          '6 · …and every licence those corpora carry',
+          ['CC BY 4.0', 'Open Data Commons Attribution License v1.0', 'CC0 1.0']
+            .filter(function (l) {
+              return pageFlat.indexOf(l) < 0;
+            })
+            .join(' · '),
+          ''
+        );
+        T.ok('6 · the table answers for the model file this page inlines, by name', tpAll.indexOf('oxy-two-pass-f4-dis-2026-11-24.json') >= 0, 'THIRD-PARTY.md does not name the oximetry model file');
+      } else {
+        T.skip('6 · the licence table was read', 'env.docs carries no THIRD-PARTY.md in this lane');
+      }
+      T.ok('6 · the page states that this project modified no data set', /modified none of them/.test(pageFlat), 'the notice makes no statement of modification, which CC BY 4.0 §3(a)(1) asks for');
+      T.ok(
+        '6 · …and it gives the ODC-By sentence verbatim',
+        /this page contains information from .* which are made available under the/.test(pageFlat),
+        'ODC-By 1.0 §4.3 asks for its own sentence and the page does not carry it'
+      );
+      T.ok('6 · …and it points at the table that holds the versions and the identifiers', pageFlat.indexOf('THIRD-PARTY.md') >= 0, 'the notice names no authority for its own rows');
+      T.ok(
+        '6 · the notice sits above the licence ribbon, where the ECG and EEG shells carry theirs',
+        html.indexOf('fitted on open sleep data') > 0 && html.indexOf('fitted on open sleep data') < html.indexOf('class="dxl dxl-ribbon"')
+      );
+    });
+
     /* DEEP-AUDIT-III-FOLLOWUPS §1.3 — the SNS/PSNS score at HF = 0, decided 2026-07-28: NULL.
        `ansBalance()` carried `lf / (hf || 1)`: a 1 ms² HF invented so the arithmetic keeps working.
        The alternative on the table was a documented floor, which would have kept the KPI alive at the

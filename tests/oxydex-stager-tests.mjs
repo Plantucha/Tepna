@@ -5,8 +5,25 @@
    absent by design), the refusal on an unknown name or a malformed file, the stage/minute bookkeeping
    and the hypnogram markup. The arithmetic of the net is proven in seqnet-port-tests; nothing here
    asserts a κ. */
+import { readFileSync } from 'node:fs';
+/* The evaluator is a classic script that assigns `DexStageFormula` to the global: a side-effect
+   import, evaluated before the stager module below, because the stager resolves the name at CALL
+   time and this file calls it. */
+import '../stage-formula.js';
 import { EPOCH_S, STAGES } from '../tools/stage-lab-core.mjs';
-import { hypnogramSvg, nightFromSeries, parseWeights, stageFromSeries, tensoriseByNames } from '../oxydex-stager.js';
+import {
+  formulaForNight,
+  formulaSvg,
+  hypnogramSvg,
+  nightFromSeries,
+  OXY_STAGE_EPOCH_S,
+  OXY_STAGE_POLICY,
+  oxyFormulaStages,
+  parseWeights,
+  readBuiltinModel,
+  stageFromSeries,
+  tensoriseByNames
+} from '../oxydex-stager.js';
 
 let pass = 0;
 const fails = [];
@@ -131,6 +148,225 @@ function randomWeights(names, ch = 8, K = 4) {
 {
   const svg = hypnogramSvg(Int32Array.from([0, 0, 1, 1, 1, 2, 3, 3]), 100, 40);
   ok(svg.startsWith('<svg') && (svg.match(/<rect /g) || []).length === 4 && /Wake/.test(svg) && /REM/.test(svg), `one rect per run of equal stages (4), lane labels present`);
+}
+
+/* ════ THE FITTED STAGE FORMULA'S WIRING ══════════════════════════════════════════════════════════
+   `briefs/OXYDEX-STAGE-FORMULA-2026-11-29-BRIEF.md` §3b. Pull request 1 held `stage-formula.js` over
+   these coefficients and reproduced the fit's own posteriors from the COMMITTED feature vector. This
+   block holds the WIRING: the node's own path from two 1 Hz series to a stage, over the real model
+   file, and the refusals @kestrel ruled in board #10184.
+
+   THE PARITY LEG IS THE POINT. It regenerates the vector's own seeded night, hands the SERIES to
+   `oxyFormulaStages` — not the features — and holds every epoch against the stage the fit stored. A
+   wiring that selected columns by INDEX, harmonised the wrong series, or dropped an epoch would
+   still pass every leg of pull request 1 and fail here.
+
+   AND EVERY REFUSAL LEG ASSERTS BOTH SIDES. A policy that refuses everything passes a one-sided
+   test: each case below is paired with a control that must NOT refuse. */
+{
+  const model = JSON.parse(readFileSync(new URL('../oxy-two-pass-f4-dis-2026-11-24.json', import.meta.url), 'utf8'));
+  const vec = JSON.parse(readFileSync(new URL('./vectors/oxydex-stage-model.json', import.meta.url), 'utf8'));
+  const feat = JSON.parse(readFileSync(new URL('./vectors/oxydex-stage-features.json', import.meta.url), 'utf8'));
+
+  /* THE RULED POLICY IS READ AND NEVER RETYPED. @kestrel ruled the thresholds and the ORDER of the
+     two night rules (board #10184 items 1 and 2); the vector carries the ruling, so this leg
+     compares the node against the ruling itself. A node that drifts from it reds here and not in a
+     reader's hypnogram. */
+  const ruled = vec.refusal;
+  ok(
+    OXY_STAGE_POLICY.epoch.prefix === ruled.epoch.prefix && OXY_STAGE_POLICY.epoch.threshold === ruled.epoch.threshold && OXY_STAGE_POLICY.epoch.reason === ruled.epoch.reason,
+    `the node's epoch rule is the ruled one: ${JSON.stringify(OXY_STAGE_POLICY.epoch)}`
+  );
+  ok(JSON.stringify(OXY_STAGE_POLICY.night) === JSON.stringify(ruled.night), `the node's night rules are the ruled ones, IN THE RULED ORDER: ${JSON.stringify(OXY_STAGE_POLICY.night)}`);
+  ok(OXY_STAGE_EPOCH_S === EPOCH_S && OXY_STAGE_EPOCH_S === 30, `the node's epoch is the layout's own 30 s: ${OXY_STAGE_EPOCH_S}`);
+
+  /* THE VECTOR'S OWN SEEDED NIGHT, regenerated here from the same seed and the same steps. The
+     generator is pinned against the vector's `generator_check` BEFORE any stage is read: a drift in
+     the generator would otherwise read as a drift in the wiring, and the test would name the wrong
+     file. */
+  const synthNight = () => {
+    let seedA = 20261130 >>> 0;
+    const rnd = () => {
+      seedA = (seedA + 0x6d2b79f5) >>> 0;
+      let t = seedA;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    const gauss = () => {
+      let u = 0;
+      for (let k = 0; k < 12; k++) u += rnd();
+      return u - 6;
+    };
+    const nEp = 160,
+      nSec = nEp * 30,
+      TWO_PI = 2 * Math.PI;
+    const seg = (t) => {
+      const e = Math.floor(t / 30);
+      return e < 30 ? 0 : e < 60 ? 1 : e < 100 ? 2 : e < 130 ? 3 : 4;
+    };
+    const spo2 = new Float64Array(nSec),
+      depth = new Float64Array(nSec);
+    for (let t = 1800; t < 3000; t += 45) {
+      const dd = 4 + 3 * rnd();
+      for (let j = 0; j < 20; j++) depth[t + j] = dd * (1 - Math.abs(j - 10) / 10);
+    }
+    let ar = 0;
+    for (let t = 0; t < nSec; t++) {
+      ar = 0.8 * ar + 0.3 * gauss();
+      spo2[t] = Math.round((96 + Math.sin((TWO_PI * t) / 900) + ar - depth[t]) * 10) / 10;
+    }
+    for (let t = 3000; t < 3090; t++) spo2[t] = NaN;
+    for (let t = 4200; t < 4215; t++) spo2[t] = NaN;
+    const BASE = [62, 56, 52, 60, 58],
+      NOISE = [1.5, 0.8, 0.5, 1.8, 1.0],
+      pulse = new Float64Array(nSec);
+    let ap = 0;
+    for (let t = 0; t < nSec; t++) {
+      const sg = seg(t);
+      ap = 0.9 * ap + NOISE[sg] * gauss();
+      const rise = t >= 1800 && t < 3000 && (t - 1800) % 45 >= 20 && (t - 1800) % 45 < 30 ? 8 : 0;
+      pulse[t] = Math.round(BASE[sg] + 3 * Math.sin(TWO_PI * 0.02 * t) + 2 * Math.sin(TWO_PI * 0.1 * t) + ap + rise);
+    }
+    for (let t = 1500; t < 1530; t++) pulse[t] = NaN;
+    for (let t = 3000; t < 3090; t++) pulse[t] = NaN;
+    return { nEpochs: nEp, spo2: Array.from(spo2), pulse: Array.from(pulse) };
+  };
+  const sumOf = (v) => {
+    let s = 0,
+      q = 0;
+    for (const x of v)
+      if (Number.isFinite(x)) {
+        s += x;
+        q++;
+      }
+    return [q, Number(s.toPrecision(12))];
+  };
+  const raw = synthNight();
+  const gc = feat.generator_check;
+  ok(JSON.stringify(sumOf(raw.spo2)) === JSON.stringify(gc.spo2_raw_measured_and_sum), `the regenerated SpO2 series is the one the vector was made from: ${JSON.stringify(sumOf(raw.spo2))}`);
+  ok(JSON.stringify(sumOf(raw.pulse)) === JSON.stringify(gc.pulse_measured_and_sum), `…and the regenerated pulse series matches too: ${JSON.stringify(sumOf(raw.pulse))}`);
+
+  /* ── PARITY · THE WIRING REPRODUCES THE FIT, FROM THE SERIES ─────────────────────────────────── */
+  const full = oxyFormulaStages(model, raw.spo2, raw.pulse);
+  ok(!full.err, `the node scores the night: ${full.err || 'no refusal'}`);
+  const want = feat.expected[model.id].full.stages;
+  const LETTER = { wake: 'W', light: 'L', deep: 'D', REM: 'R' };
+  const got = (full.epochs || []).map((e) => (e.stage == null ? '.' : LETTER[e.stage] || '?')).join('');
+  ok(got === want, `every one of the ${want.length} epochs takes the stage the fit stored, from the SERIES and not the committed features\n      want ${want}\n      got  ${got}`);
+  ok(full.nEpochs === 160 && full.scored === 160 && full.refused === 0, `a clean night scores every epoch: ${full.scored}/${full.nEpochs}, ${full.refused} refused`);
+  ok(
+    full.engine === 'formula' && full.id === model.id && full.modelSha16 === model.source.sha256_16,
+    `the answer names its engine, its model id and the file digest: ${full.engine} ${full.id} ${full.modelSha16}`
+  );
+  ok(full.epochSec === 30 && Array.isArray(full.limits) && full.limits.length > 0, 'the answer carries the epoch width and the limits the surface must state');
+  ok(
+    full.epochs.every((e) => (e.stage == null) !== (e.reason == null)),
+    '§∅ · every epoch carries a stage OR a named reason, never both and never neither'
+  );
+  ok(
+    full.limits.some((l) => l.indexOf('Deep amount not validated') === 0),
+    `the limits carry the ruled deep sentence verbatim: ${JSON.stringify(full.limits)}`
+  );
+  /* EVERY LIMIT @finch's `SPEC.md` §4 asks for, named one by one. A list that lost a sentence is a
+     surface that overclaims, and a length check would not see it. */
+  for (const phrase of ['fitted on the oximeter channels', 'less well than an electroencephalogram', 'after the night and not during it', 'ring motion byte is not an input', 'not a diagnosis']) {
+    ok(
+      full.limits.some((l) => l.indexOf(phrase) >= 0),
+      `the limits state: ${phrase}`
+    );
+  }
+
+  /* ── §∅ · THE TWO NIGHT RULES, AND THEIR ORDER ───────────────────────────────────────────────── */
+  const noPulse = oxyFormulaStages(model, raw.spo2, null);
+  ok(
+    !noPulse.err && noPulse.scored === 0 && noPulse.refused === 160 && noPulse.epochs.every((e) => e.reason === 'no-pulse-block'),
+    `§∅ a night with no pulse series refuses every epoch by name: ${noPulse.err || noPulse.epochs[0].reason}`
+  );
+  const noSpo2 = oxyFormulaStages(model, null, raw.pulse);
+  ok(
+    !noSpo2.err && noSpo2.scored === 0 && noSpo2.refused === 160 && noSpo2.epochs.every((e) => e.reason === 'no-spo2-block'),
+    `§∅ a night with no SpO2 series refuses every epoch by name: ${noSpo2.err || noSpo2.epochs[0].reason}`
+  );
+  const dead = Array(160 * 30).fill(null);
+  const both = oxyFormulaStages(model, dead, dead);
+  ok(
+    !both.err && both.refused === 160 && both.epochs[0].reason === 'no-spo2-block',
+    `§∅ the engine takes the FIRST ruled rule, so a night missing both blocks reads no-spo2-block: ${both.err || both.epochs[0].reason}`
+  );
+
+  /* ── §∅ · THE EPOCH RULE, AND A CONTROL THAT MUST NOT FIRE ───────────────────────────────────
+     MEASURED, not assumed: 135 `spo2.` columns reach far past their own epoch, so a short outage
+     leaves most of them measured and the epoch keeps its stage. A ten-minute outage is the first
+     one in this night that crosses the ruled half, and it refuses only the epochs INSIDE it. That
+     is exactly §∅'s line — reduced coverage annotates, a discontinuity refuses — and a rule that
+     refused the five-minute hole as well would be "refuse when in doubt". */
+  const holed = (epochs) => {
+    const sp = raw.spo2.slice();
+    const a = Math.floor((160 - epochs) / 2) * 30;
+    for (let t = a; t < a + epochs * 30; t++) sp[t] = null;
+    return oxyFormulaStages(model, sp, raw.pulse);
+  };
+  const short = holed(10);
+  ok(!short.err && short.refused === 0, `§∅ CONTROL · a five-minute SpO2 outage refuses NO epoch — reduced coverage annotates: ${short.err || short.refused + ' refused'}`);
+  const long = holed(20);
+  const refusedAt = long.epochs.map((e, i) => (e.reason ? i : -1)).filter((i) => i >= 0);
+  ok(
+    !long.err && long.refused === 16 && long.epochs.every((e) => !e.reason || e.reason === 'spo2-unmeasured'),
+    `§∅ a ten-minute SpO2 outage refuses 16 epochs as spo2-unmeasured: ${long.err || long.refused + ' refused'}`
+  );
+  ok(refusedAt[0] === 72 && refusedAt[refusedAt.length - 1] === 87, `§∅ …and every refusal sits INSIDE the outage [70,90): ${refusedAt[0]}..${refusedAt[refusedAt.length - 1]}`);
+  ok(
+    long.epochs.every((e) => e.stage != null || e.posterior === null),
+    '§∅ …and a refused epoch carries no posterior, so no surface can read a stage out of one'
+  );
+
+  /* ── THE SECOND PASS'S REACH IS THE SCHEMA'S, AND BOTH SIDES OF IT ───────────────────────────
+     A reach the node copied would drift from the engine's, and the drift reads as a night that
+     scores on one and refuses on the other. */
+  ok(DexStageFormula.SECOND_PASS_REACH === 160 && DexStageFormula.hasSecondPass(model) === true, `the engine states the reach and reads this file as two-pass: ${DexStageFormula.SECOND_PASS_REACH}`);
+  ok(readFileSync(new URL('../oxydex-stager.js', import.meta.url), 'utf8').indexOf('SECOND_PASS_REACH = ') < 0, 'the node declares no second copy of the reach');
+  const at159 = oxyFormulaStages(model, raw.spo2.slice(0, 159 * 30), raw.pulse.slice(0, 159 * 30));
+  ok(!!at159.err && at159.err.indexOf('160 epochs of context') > 0 && at159.err.indexOf('159') > 0, `a 159-epoch night refuses and names the reach: ${at159.err}`);
+  const at160 = oxyFormulaStages(model, raw.spo2.slice(0, 160 * 30), raw.pulse.slice(0, 160 * 30));
+  ok(!at160.err && at160.scored === 160, `BOTH SIDES · a 160-epoch night scores: ${at160.err || at160.scored + ' scored'}`);
+
+  /* ── EVERY OTHER REFUSAL NAMES ITSELF, AND NOTHING THROWS ────────────────────────────────────── */
+  ok(oxyFormulaStages(null, raw.spo2, raw.pulse).err === 'this page carries no stage model', 'an absent model refuses by name');
+  ok(
+    /reads schema none, not tepna\.stage-formula\/1/.test(oxyFormulaStages({}, raw.spo2, raw.pulse).err),
+    `a file of another schema refuses and names both: ${oxyFormulaStages({}, raw.spo2, raw.pulse).err}`
+  );
+  ok(/holds no whole 30 s epoch/.test(oxyFormulaStages(model, [95, 95], [60, 60]).err), 'a recording under one epoch refuses rather than guessing one epoch');
+  const renamed = JSON.parse(JSON.stringify(model));
+  renamed.inputs.names[7] = 'spo2.blorp@never';
+  ok(
+    /this layout does not produce/.test(oxyFormulaStages(renamed, raw.spo2, raw.pulse).err),
+    `a column name the layout never produces refuses, never zero-fills: ${oxyFormulaStages(renamed, raw.spo2, raw.pulse).err}`
+  );
+
+  /* ── THE MODEL BLOCK IS READ FROM THE PAGE, AND AN ABSENT ONE NAMES ITSELF ───────────────────── */
+  const docOf = (txt) => ({ getElementById: (id) => (id === 'oxBuiltinModel' && txt !== null ? { textContent: txt } : null) });
+  ok(readBuiltinModel(docOf(null)).why === 'this page carries no built-in stage model block', 'no block at all names itself');
+  ok(/unbundled development page/.test(readBuiltinModel(docOf('   ')).why), 'the empty block of the development page names itself rather than reading as a broken model');
+  ok(/not readable JSON/.test(readBuiltinModel(docOf('{oops')).why), 'an unparseable block names itself');
+  ok(/reads schema tepna\.other\/9, not/.test(readBuiltinModel(docOf('{"schema":"tepna.other/9"}')).why), 'a block of the wrong schema names both schemas');
+  const read = readBuiltinModel(docOf(JSON.stringify(model)));
+  ok(read.why === null && read.model.id === model.id, 'and the real file reads back as the model it is');
+
+  /* ── THE STRIP · §∅ A REFUSED EPOCH DRAWS NOTHING ────────────────────────────────────────────── */
+  const strip = formulaSvg([{ stage: 'wake' }, { stage: 'light' }, { stage: null, reason: 'spo2-unmeasured' }, { stage: 'deep' }, { stage: 'REM' }], model.classes, 100, 40);
+  ok(strip.startsWith('<svg') && (strip.match(/<rect /g) || []).length === 4, `one rect per SCORED epoch and none for the refused one: ${(strip.match(/<rect /g) || []).length}`);
+  ok(/wake/.test(strip) && /REM/.test(strip) && !/unknown/i.test(strip), 'the lanes are the file’s own four classes and there is no fifth lane for absence');
+  ok(formulaSvg([], model.classes, 100, 40).indexOf('<rect') < 0, 'an empty night draws no bar at all');
+
+  /* ── ONE EVALUATION PER NIGHT ────────────────────────────────────────────────────────────────── */
+  const night = { spo2Series: raw.spo2, hrSeries: raw.pulse };
+  const d = docOf(JSON.stringify(model));
+  const a1 = formulaForNight(night, d);
+  const a2 = formulaForNight(night, d);
+  ok(a1 === a2 && night._stageFormula === a1, 'the answer is cached on the night, so a second render scores nothing twice');
+  ok(formulaForNight(null, d) === null, 'and an absent night is null, never an empty answer');
 }
 
 if (fails.length) {

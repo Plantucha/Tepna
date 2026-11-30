@@ -399,10 +399,15 @@ feature code is new to this line. The coefficients themselves are now in this re
 `oxy-two-pass-f4-dis-2026-11-24.json`. The file holds fitted numbers and no recording: no file of
 this line holds a sample of any recording, and no bundle fetches one.
 
-**A bundle owes the attribution notice when the model file enters it**, and no bundle carries this
-file yet: the pull request that adds it ships the coefficients and their parity group alone. The
-notice is owed by the pull request that inlines the file into `OxyDex.html`, and it is an acceptance
-item of `briefs/OXYDEX-STAGE-FORMULA-2026-11-29-BRIEF.md`.
+**A bundle owes the attribution notice when the model file enters it**, and that pull request landed
+on 2026-11-30: `OxyDex.html` now inlines `oxy-two-pass-f4-dis-2026-11-24.json`. Two of the licences
+below ask for attribution as a condition, so **the page now carries the notice**, above the licence
+ribbon: it names each of the 6 corpora below, it groups them under the 3 licences, and it gives the
+2 licence texts that ask for a notice. Each corpus name on that page is the string of the tables
+above and below, byte for byte, and the group `OxyDex stage formula wiring` of `tests/dex-tests.js`
+DERIVES the 6 names from the MODEL FILE's own `fit.names` rather than holding a list of its own, then
+maps each name to the corpus cell of its own row below — because 5 of the names sit in rows that
+point at the sections above. So a renamed row reds the gate instead of drifting away from the page.
 
 The fit names **six** cohorts, and every one of them already fed a model this repository ships, so
 the two sections above already carry its record's row. The table below is therefore a map and not a

@@ -3757,6 +3757,18 @@ body.light .oxy-projcard { background:#fff; border-color:rgba(0,0,0,.07); }
     <input type="file" id="stagerWeightsInput" accept=".json" style="display:none">
     <span class="ecg-xcheck-status" id="stagerStatus">No weights loaded</span>
   </div>
+  <!-- THE FITTED STAGE FORMULA — a SECOND stage source, and the switch starts OFF. The control net
+       above is this node's answer, and the `off` option below is the one marked `selected`, so a
+       reader who never touches this control sees exactly what they see today. The two engines read
+       two different files and neither answer is drawn into the other's section. -->
+  <div class="ecg-xcheck-row">
+    <label for="oxStageOn" style="font-size:12px;color:var(--text3)">Second stage source
+      <select id="oxStageOn">
+        <option value="off" selected>off — the loaded control net only</option>
+        <option value="formula">add the fitted formula</option>
+      </select>
+    </label>
+  </div>
 </div>
 
 <div id="userProfilePanel" role="complementary" aria-label="User Profile configuration panel" class="hidden">
@@ -3789,6 +3801,44 @@ body.light .oxy-projcard { background:#fff; border-color:rgba(0,0,0,.07); }
 <div id="spo2wSection" style="overflow-x:auto;display:none"></div>
 
 
+<!-- THE ATTRIBUTION TRAVELS WITH THE BYTES, because this page IS the produced work. This page
+     inlines `oxy-two-pass-f4-dis-2026-11-24.json`, whose coefficients were fitted on six open sleep
+     corpora, and two of the three licences ask for a notice wherever the fitted numbers go: CC BY
+     4.0 §3(a)(1) names six elements, and ODC-By 1.0 §4.3 asks for its own sentence, which this
+     notice gives verbatim. A reader keeps this ONE file and never the repository, so
+     `THIRD-PARTY.md` cannot answer for the page. The ECG and EEG shells carry the same notice for
+     their own model files, and this one follows them part for part.
+
+     EVERY CORPUS NAME HERE IS THE TABLE'S OWN STRING, byte for byte, and the group `OxyDex stage
+     formula wiring` of `tests/dex-tests.js` DERIVES the six names from the model file's own
+     `fit.names`, maps each one to a row of `THIRD-PARTY.md` and holds that row's corpus string
+     against this shell. So the names cannot drift apart and the table stays the single authority.
+     CC0 1.0 asks for no notice of this kind and its set is named anyway: a notice that lists only
+     the sets that compel one tells the reader less than the truth. -->
+<p class="chart-note" style="max-width:1100px;margin:0 auto 18px">
+  <b>The fitted stage formula is fitted on open sleep data, and this page carries only fitted
+  numbers.</b> No recording, and no sample of one, is in this page. Tepna computed the coefficients
+  FROM the contents of the data sets below; it changed no data set and it redistributes none.
+  &copy; 2026 Michal Planicka for those fitted numbers, Apache-2.0. Each set is offered by its own
+  creators with no warranty of any kind, and this page passes that on.
+  <br />
+  <b>CC BY 4.0</b> &mdash; COVISLEEP, a sleep data set for the effect of long COVID on chronic
+  insomnia; Aalborg University Wearable Sleep Study; Polysomnography Dataset for Sleep Analysis in
+  Indian Stroke Patients. Each is used under
+  <a href="https://creativecommons.org/licenses/by/4.0/" rel="license noreferrer">CC BY 4.0</a>,
+  and Tepna modified none of them.
+  <br />
+  <b>Open Data Commons Attribution License v1.0</b> &mdash; this page contains information from
+  St. Vincent's University Hospital / University College Dublin Sleep Apnea Database and from CAP
+  Sleep Database, which are made available under the
+  <a href="https://opendatacommons.org/licenses/by/1-0/" rel="license noreferrer">ODC-By v1.0</a>.
+  <br />
+  <b>CC0 1.0</b> &mdash; The Bitbrain Open Access Sleep (BOAS) dataset, the oximeter channels of the
+  laboratory recording.
+  <br />
+  The version and the accession identifier of every set, and the fit names under each one, are in
+  <code>THIRD-PARTY.md</code> of the Tepna source repository.
+</p>
 <div class="dxl dxl-ribbon" style="max-width:1100px;margin:0 auto 30px">
   <div class="dxl-seg">
     <span class="dxl-mark">T</span>
@@ -3838,6 +3888,17 @@ body.light .oxy-projcard { background:#fff; border-color:rgba(0,0,0,.07); }
 <script type="module" src="tools/stage-lab-core.mjs"></script>
 <script type="module" src="tools/seqnet-infer.mjs"></script>
 <script type="module" src="hypno-export.js"></script>
+<!-- The node-agnostic evaluator of the `tepna.stage-formula/1` schema: the code knows the block
+     kinds and the pass kinds, and every number lives in a model file. It resolves through a global
+     at call time, so the stager needs it LOADED and not imported. -->
+<script src="stage-formula.js"></script>
+<!-- THE BUILT-IN MODEL, AS DATA AND NOT AS CODE. `type` is not JavaScript, so the browser parses
+     nothing here and the CSP's `script-src` never applies to it; `oxydex-stager.js` reads the
+     element's text and calls JSON.parse itself. The bundler's inline step keeps the open tag, so
+     `type` and `id` survive the inline and the bytes join the manifest — a change to this file
+     therefore moves `manifestHash` and `computeHash` like any other inlined asset, and the
+     attribution notice above the licence ribbon is owed from the pull request that inlines it. -->
+<script type="application/json" id="oxBuiltinModel" src="oxy-two-pass-f4-dis-2026-11-24.json"></script>
 <script type="module" src="oxydex-stager.js"></script>
 <script type="module" src="oxydex-app.js"></script>
 </div><!-- /.main-wrap -->

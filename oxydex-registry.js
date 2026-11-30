@@ -391,6 +391,20 @@
       evidence: 'measured',
       cite: 'Whole 30 s epochs the night offered the stager — a count, not a model output'
     },
+    /* The FITTED STAGE FORMULA's own series (oxydex-stager.js; OXYDEX-STAGE-FORMULA-2026-11-29-BRIEF).
+       ONE entry, because the surface publishes ONE series: a class a 30 s epoch. There is deliberately
+       no `stageFormulaDeep` and no minute tile of any class — @kestrel ruled (board #10184 item 3)
+       that this node publishes no deep minute count and no deep share, so a registry row for one
+       would be a row for a number no surface may carry. `experimental` is the grade: the coefficients
+       are fitted on open corpora and nothing in this repository re-measured them on a ring night. */
+    stageFormula: {
+      label: 'Fitted Stage Formula',
+      unit: 'class',
+      goodDirection: 'none',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'Four classes a 30 s epoch from a fitted oximetry stage formula (tepna.stage-formula/1), scored after the night from the SpO2 and pulse series'
+    },
     crcIdx: { label: 'CRC Index', unit: '', goodDirection: 'up', depth: 'research', evidence: 'heuristic', cite: 'Cardio-respiratory coupling index, bespoke' },
     /* OXYDEX-FFT-CYCLE-NULL §6 — `computeSpO2FFT`'s two published fields. Both reach the user (the CSV
        carries "FFT Peak Freq (Hz)" / "FFT Cycle Length (s)") and neither had a registry row, so any

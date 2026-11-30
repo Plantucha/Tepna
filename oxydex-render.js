@@ -3112,6 +3112,50 @@ function spo2HistSvg(sp, lo) {
 function _ntBadge(ev, cite) {
   return typeof window !== 'undefined' && window.MetricRegistry ? window.MetricRegistry.badge(ev, cite) : '';
 }
+/* §🎫 — A BADGE BY REGISTRY ID, so the grade and the cite have ONE home. `_ntBadge` above takes a
+   tier the CALLER names, which is a second copy of a node fact that `oxydex-registry.js` already
+   states; a renderer that types its own tier drifts from the registry without anything reading the
+   difference. This reads the entry and badges what it says. */
+function _oxyBadgeById(id) {
+  if (typeof window === 'undefined' || !window.MetricRegistry || !window.OXY_REGISTRY) return '';
+  var d = window.MetricRegistry.entry(window.OXY_REGISTRY, id);
+  return window.MetricRegistry.badge(d.evidence, d.cite);
+}
+/* The fitted stage formula's section. Empty string while the switch is off, which is every render
+   until a reader chooses the non-default option; the stager module computes the answer once per
+   night and caches it there. Every refusal names itself, so a reader who sees no strip reads why. */
+function oxyStageFormulaSection(n) {
+  if (typeof window === 'undefined' || !window._oxyStageFormulaOn || !window.OxyDexStager) return '';
+  var out = null;
+  try {
+    out = window.OxyDexStager.formulaForNight(n);
+  } catch (e) {
+    out = { err: (e && e.message) || String(e) };
+  }
+  if (!out) return '';
+  var h = '<div class="sec-section" data-tier="secondary"><div class="sec-label">Fitted Stage Formula ' + '<span class="cite-note">(30 s epochs · scored after the night · research aid)</span></div>';
+  if (out.err) {
+    return h + '<div class="cite-note">not scored — ' + escHTML(out.err) + '</div></div>';
+  }
+  /* §🎫 — THE BADGE SITS ON THE SERIES. `stageFormula` is the registry id, and the grade is the
+     node's own fact in oxydex-registry.js. */
+  h +=
+    '<div class="cite-note">' +
+    _oxyBadgeById('stageFormula') +
+    'model <code>' +
+    escHTML(String(out.id || 'unnamed')) +
+    '</code>' +
+    (out.modelSha16 ? ' · file ' + escHTML(String(out.modelSha16)) : '') +
+    '</div>';
+  h += window.OxyDexStager.formulaSvg(out.epochs, out.classes, 640, 56);
+  /* THE TALLY IS EPOCHS AND NEVER MINUTES, and a refusal names its first reason rather than leaving
+     a reader to infer one from a shorter strip. */
+  var firstReason = null;
+  for (var i = 0; i < out.epochs.length && firstReason == null; i++) if (out.epochs[i].reason) firstReason = out.epochs[i].reason;
+  h += '<div class="cite-note">' + out.scored + ' of ' + out.nEpochs + ' epochs scored · ' + out.refused + ' refused' + (firstReason ? ' (' + escHTML(String(firstReason)) + ')' : '') + '</div>';
+  h += '<div class="cite-note">' + (out.limits || []).map(escHTML).join(' ') + '</div>';
+  return h + '</div>';
+}
 function nightTraces(n) {
   var sp = n.spo2Series,
     hr = n.hrSeries,
@@ -3730,6 +3774,18 @@ function nightDetail(n, idx) {
   } else if (n.stagerError) {
     html += '<div class="sec-section" data-tier="secondary"><div class="sec-label">Sleep Stages <span class="cite-note">not staged — ' + escHTML(n.stagerError) + '</span></div></div>';
   }
+  /* ── THE FITTED STAGE FORMULA, OFF BY DEFAULT ─────────────────────────────────────────────────
+     A SECOND stage source (oxydex-stager.js; `briefs/OXYDEX-STAGE-FORMULA-2026-11-29-BRIEF.md` §3b).
+     The control-net section above is unaffected by this one: a reader who never touches the switch
+     in the stager zone renders nothing here, because `_oxyStageFormulaOn` is false until the markup's
+     own non-default option is chosen. The two hypnograms are two series and neither is drawn into
+     the other's section.
+
+     NO STAGE MINUTES (@kestrel, board #10184 item 3). The strip shows WHERE the formula places each
+     class and the tally counts EPOCHS; no surface here carries a stage minute count or a stage
+     share. The control-net section above does publish stage minutes and is not what that rule
+     governs. */
+  html += oxyStageFormulaSection(n);
   /* GATE THE SECTION ON THE SECTION, THE TILE ON THE TILE (DEEP-AUDIT-V §2.3 F22).
      This was `if (n.cross && n.cross.crcIdx != null)`, which was harmless only because the DSP could
      never emit a null `crcIdx` — it emitted an un-computed 0 instead. Now that it correctly emits null

@@ -1,6 +1,6 @@
 <!-- Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0 -->
 
-**Status:** IN-PROGRESS — 2026-11-29 · **Created:** 2026-11-29
+**Status:** DONE — 2026-11-30 · **Created:** 2026-11-29
 
 # Build Brief — the oximetry stage formula for OxyDex
 
@@ -30,8 +30,8 @@ This work removes no ceiling and replaces no default.
 - [x] **1 · The model file and its parity.** `oxy-two-pass-f4-dis-2026-11-24.json`, its hash pin,
       and the group that holds the engine on `main` against the fit's own stored posteriors.
       **No engine code and no feature code.** **This PR.**
-- [ ] **2 · The wiring in OxyDex,** behind a switch that is OFF by default, beside the
-      loaded-weights path that exists.
+- [x] **2 · The wiring in OxyDex,** behind a switch that is OFF by default, beside the
+      loaded-weights path that exists. **Landed 2026-11-30.**
 
 ## 3. What pull request 1 delivers
 
@@ -177,7 +177,15 @@ until the row exists.
 - [x] PR 1 · the vector pins the ruled refusals, and the group asserts both sides of the epoch
       boundary (67 scores, 68 refuses).
 - [x] PR 1 · no bundle moves. This diff changes no `manifestHash`, no `computeHash` and no fixture.
-- [ ] PR 2 · the switch is OFF by default and the present stager stays the default.
-- [ ] PR 2 · no deep amount on any surface, and the app text states the limits of hand-off §4.
-- [ ] PR 2 · `OxyDex.html` carries the attribution notice of the six corpora.
-- [ ] PR 2 · every corpus-backed OxyDex fixture re-verified by `tools/verify-fixtures.mjs`.
+- [x] PR 2 · the switch is OFF by default and the present stager stays the default. The markup
+      marks the `off` option `selected`, and the renderer draws the formula section only while
+      `window._oxyStageFormulaOn` is set.
+- [x] PR 2 · no deep amount on any surface, and the app text states the limits of hand-off §4. The
+      group scans the formula section's own source for a stage-minute or share publication, with a
+      CONTROL that proves the scan reads one section and not the file.
+- [x] PR 2 · `OxyDex.html` carries the attribution notice of the six corpora. The group derives the
+      six names from the model file's own `fit.names` and holds each corpus string of `THIRD-PARTY.md`
+      against the page.
+- [x] PR 2 · every corpus-backed OxyDex fixture re-verified by `tools/verify-fixtures.mjs`. The
+      compute closure moved `87abf9d60d04` → `bd7d2ef592f2`; the tool re-ran the suite over the real
+      corpus and stamped **3 of 3** owing fixtures, with **16** already current.
