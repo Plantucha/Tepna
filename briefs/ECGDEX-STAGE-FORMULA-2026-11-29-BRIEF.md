@@ -1,6 +1,6 @@
 <!-- Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0 -->
 
-**Status:** IN-PROGRESS — 2026-11-29 · **Created:** 2026-11-29
+**Status:** DONE — 2026-11-29 · **Created:** 2026-11-29
 
 # Build Brief — the ECG stage formula for ECGDex
 
@@ -35,7 +35,7 @@ ceiling, and `ecgdex-dsp.js` keeps its own header statement of it.
       further code: `inputs.blocks` (a list of `{ prefix, first, count }`) and the design block
       `inputs`. A model file without `inputs.blocks` keeps the fixed block of 35, so the EEG model
       file and its fixtures stay byte-identical (@kestrel's ruling, board #10180 item 2).
-- [ ] **3 · The wiring in ECGDex,** behind a switch that is OFF by default.
+- [x] **3 · The wiring in ECGDex,** behind a switch that is OFF by default.
 
 ## 3. What pull request 1 delivers
 
@@ -112,6 +112,57 @@ block keeps the stages. The engine takes those values as an argument and holds n
 oximetry line passes its own. `tests/vectors/ecgdex-stage-model.json` carries the ruled values, and
 the node of pull request 3 is held against the same numbers.
 
+## 3c. What pull request 3 delivers
+
+The wiring in ECGDex, behind a switch whose `off` option is the one the markup marks `selected`. A
+reader who loads the page and touches nothing sees the rule stager alone, and the rule stager stays
+the default for every export and every other card.
+
+| what the wiring adds | where |
+|---|---|
+| the beat series the blocks need, published from the analysis the node already runs | `ecgdex-dsp.js` `stageBeats` |
+| the chest effort series from the 3-axis accelerometer | `ecgdex-dsp.js` `strapEffort` |
+| the path: beats and effort in, one answer per 30 s epoch out | `ecgdex-dsp.js` `ecgFormulaStages` |
+| the card, the strip, the limits and the switch | `ECGDex.src.html` · `ecgdex-app.js` |
+| the grade, `experimental`, and the badge the card wires | `ecgdex-registry.js` |
+| the attribution notice the licences ask for | `ECGDex.src.html`, above the licence ribbon |
+
+**The beat series is a READ of the analysis, never a second analysis.** `ok` is the node's own
+per-beat quality at or above 0.3 with the interval not straddling a dropout, and `amp` is the
+band-passed trace at the peak sample the node already found. So a change to the node's detector
+moves the formula's input, which is the behaviour the hand-off asks for.
+
+**The reach of a second pass is a property of the SCHEMA.** `stage-formula.js` exports
+`SECOND_PASS_REACH = 160` and `hasSecondPass(model)`, and the node reads both. A two-pass model over
+a night shorter than 160 epochs refuses and names the reach. The node holds no second copy of the
+number, so the oximetry line inherits it.
+
+### The lab's running mean answers a value over absent input, and this node's does not
+
+`strap-effort.excerpt.mjs` bins the accelerometer at 25 samples a second (a bin with no sample is
+NaN), then takes a 0.5 s running mean minus a 10 s running mean per axis. Its sliding accumulator
+adds index `i + h` and drops index `i - h - 1` on every step, and it never seeds `[0, h]`. So it
+DROPS samples it never added: the running count falls permanently below the window's real count,
+and once a window holds nothing at all that count is NEGATIVE rather than 0. The guard
+`q ? s / q : NaN` reads a negative count as truthy, and the function answers a finite number over a
+stretch that holds no sample at all.
+
+**Measured**, on the synthetic night of this PR's own group: a 40 s hole in a 25 Hz stream left the
+band reading **0.5818** at the middle of the hole, where the finite sample count of the window is
+**0**. §∅ forbids exactly that, and a band-pass then smears the manufactured value across 20 s of
+its neighbours. This node therefore seeds the window and steps `add = i + h + 1`, `drop = i - h`,
+so the window is the true `[i - h, i + h]` and a window with nothing in it answers NaN. This brief
+and the module comment both state the difference, and nothing about it is silent: the fit read the
+lab's arithmetic, and the node's effort series is the honest one. Board #10242 carries the finding
+to @finch and @kestrel.
+
+### What the page does NOT show
+
+No deep minute count and no deep share, on any surface (hand-off §4, @kestrel's ruling of
+2026-11-29). The strip shows where the formula places deep sleep, and the card's limits state "Deep
+amount not validated" in those words. The formula writes nothing into the rule stager's own body,
+and it adds no export field: `stageSleep` and the Ganglior export are untouched.
+
 ## 4. The absence rule (@kestrel's ruling, board #10180 item 1)
 
 - An epoch with half or more of its 155 `ecg.` columns not measured is `null`, reason
@@ -166,5 +217,5 @@ verdict, and @kestrel accepted it in board #10182.
       `eegdex-stage-model.js`, the two EEG model files or any bundle, so no EEG byte moves.
 - [x] PR 2 · the model file carries a hash pin. `tests/vectors/ecgdex-stage-model.json` holds the
       digest of its bytes, and both test lanes compute that digest and hold the file against it.
-- [ ] PR 3 · the switch is OFF by default and the rule stager stays the default.
-- [ ] PR 3 · no deep amount on any surface, and the app text states the limits.
+- [x] PR 3 · the switch is OFF by default and the rule stager stays the default.
+- [x] PR 3 · no deep amount on any surface, and the app text states the limits.
