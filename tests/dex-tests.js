@@ -123064,12 +123064,33 @@
       );
 
       /* ── THE TWO ENGINES ARE ONE ENGINE ───────────────────────────────────────────────
-         The three functions this file holds twice, compared cell for cell on a seeded night.
-         A difference of ZERO is the assertion: these are the same arithmetic in the same
-         number types, so "close" would hide exactly the drift this leg exists to catch. */
+         `eegdex-stage-model.js` held its own copy of these three functions until 2026-11-30,
+         and this leg held the two copies against each other cell for cell. The copy is gone:
+         the EEG module now calls the engine through three one-line wrappers. So the assertion
+         changes shape with the code: what can still red is that each wrapper carries its
+         arguments and its result through untouched, and that the file's own TEXT holds no
+         second implementation. A leg that compared the engine with ITSELF could never red,
+         and it would report a returning duplication as a pass. */
       var E = env.EEGSTAGE;
-      T.ok('the EEG evaluator is published too, so the two copies can be compared', !!E, 'EEGSTAGE is absent — the duplication leg examined nothing');
+      T.ok('the EEG evaluator is published too, so the delegation can be read', !!E, 'EEGSTAGE is absent — the delegation leg examined nothing');
       if (E) {
+        /* ALL THREE ARE WRAPPED AND NONE IS RE-EXPORTED BARE, so function identity is the wrong
+           assertion: `stage-formula.js` is not a spine module, so the EEG file resolves
+           `DexStageFormula` at CALL time and refuses by name in a realm without it. A
+           top-level alias would be the identity this leg once looked for, and it would throw
+           at module evaluation and take `window.EEGSTAGE` with it. What is left to assert is
+           that each wrapper carries the arguments and the result through untouched, and that
+           the file's TEXT holds no second implementation. */
+        T.ok(
+          'each of the three is a wrapper and not the engine re-exported, because the engine is resolved at call time',
+          E.prepare !== S.prepare && E.pfeat55 !== S.pfeat55 && E.softmax !== S.softmax,
+          'a bare re-export would throw at module evaluation in a realm without stage-formula.js'
+        );
+        T.eq(
+          'prepare · and the engine default is the one EEG block of 35, which the wrapper fixes',
+          S.DEFAULT_BLOCKS.length + ':' + S.DEFAULT_BLOCKS[0].first + ':' + S.DEFAULT_BLOCKS[0].count,
+          '1:0:35'
+        );
         var sd = 12345;
         var rnd = function () {
           sd = (sd * 1664525 + 1013904223) >>> 0;
@@ -123087,7 +123108,7 @@
         T.eq('prepare · a file with no blocks keeps the fixed block of 35, so the width is the EEG width', A1.m, A2.m);
         var pd = 0;
         for (var pi = 0; pi < A1.d.length; pi++) if (A1.d[pi] !== A2.d[pi]) pd++;
-        T.eq('prepare · and every one of its cells is the EEG copy’s cell, exactly', pd, 0);
+        T.eq('prepare · and every one of its cells is the engine default\u2019s cell, exactly', pd, 0);
         var P = { n: ne, m: 4, d: new Float64Array(ne * 4) };
         for (var q1 = 0; q1 < ne; q1++) {
           var tot = 0,
@@ -123103,14 +123124,30 @@
           F2 = E.pfeat55(P);
         var fd = 0;
         for (var fi = 0; fi < F1.d.length; fi++) if (F1.d[fi] !== F2.d[fi]) fd++;
-        T.eq('pfeat55 · all 55 columns of every epoch are the EEG copy’s, exactly', fd, 0);
+        T.eq('pfeat55 · all 55 columns of every epoch come back through the wrapper unchanged', fd, 0);
         var Z = { n: ne, m: 4, d: new Float64Array(ne * 4) };
         for (var zi = 0; zi < ne * 4; zi++) Z.d[zi] = rnd() * 14 - 7;
         var Y1 = S.softmax(Z),
           Y2 = E.softmax(Z);
         var yd = 0;
         for (var yi = 0; yi < Y1.d.length; yi++) if (Y1.d[yi] !== Y2.d[yi]) yd++;
-        T.eq('softmax · and every class of every epoch is the EEG copy’s, exactly', yd, 0);
+        T.eq('softmax · and every class of every epoch likewise', yd, 0);
+
+        /* THE TEXT, because identity above passes just as well when BOTH modules load a third
+           copy from somewhere. A `function pfeat55(p) {` in the EEG file is the duplication
+           itself, and the source lane reads that file for exactly this. */
+        var ES = (env.sources || {})['eegdex-stage-model.js'];
+        T.ok('the EEG module\u2019s text reached this lane', !!ES, 'eegdex-stage-model.js is in neither source list, so the text leg examined nothing');
+        if (ES) {
+          var bodies = (ES.match(/function (prepare|pfeat55|softmax)\s*\(/g) || []).length;
+          T.eq('the EEG file declares the three names once each, as the delegations', bodies, 3);
+          T.eq('…and no second implementation of the second pass\u2019s 55 columns', (ES.match(/\bfunction pfeat55\b[\s\S]{0,400}Float64Array/g) || []).length, 0);
+          T.ok(
+            '…and each of the three reads the engine by name',
+            /_engine\('prepare'\)/.test(ES) && /_engine\('pfeat55'\)/.test(ES) && /_engine\('softmax'\)/.test(ES),
+            'a delegation does not name the engine it calls'
+          );
+        }
       }
 
       /* ── THE BLOCKS COME FROM THE FILE (Kestrel, board #10180 item 2) ─────────────────

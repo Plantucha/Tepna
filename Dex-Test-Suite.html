@@ -457,10 +457,13 @@ async function main(){
   { const _cf = await fetchText('ecgdex-stage-features.js'); if(_cf) (0, eval)(esmClassicify(_cf)); }
   // The engine of a stage-formula model file. It needs nothing loaded first and attaches only
   // window.DexStageFormula. Executed here and in the Node lane, because the parity group evaluates
-  // the shipped ECG coefficients and holds this file's three generic functions against EEGSTAGE's.
+  // the shipped ECG coefficients, and because the EEG evaluator below delegates its prepare,
+  // pfeat55 and softmax to this file — it resolves window.DexStageFormula at call time and refuses
+  // by name in a realm without it.
   { const _sf = await fetchText('stage-formula.js'); if(_sf) (0, eval)(esmClassicify(_sf)); }
-  // EEGDex's stage-formula evaluator: the same shape, and it needs nothing loaded first either. Its
-  // parity group evaluates the shipped model over the committed night, so this lane RUNS it too.
+  // EEGDex's stage-formula evaluator: the same shape, and it holds no copy of the three generic
+  // functions — it calls the engine above. Its parity group evaluates the shipped model over the
+  // committed night, so this lane RUNS it too.
   { const _em = await fetchText('eegdex-stage-model.js'); if(_em) (0, eval)(esmClassicify(_em)); }
   // EEGDex's stage NET. It must be evaluated AFTER the line above: it resolves window.EEGSTAGE for
   // the prepared inputs and for the refusal rule, and refuses by name in a realm without it. Its
