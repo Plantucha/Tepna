@@ -47,8 +47,8 @@
  * (hardlink needs one filesystem; the corpus and the staging dir are both on the data volume.)
  *
  * Usage:
- *   node tools/resp-acc-headless.mjs <staged-dir> [--url http://127.0.0.1:8080] [--figures <out-dir>]
- *   (serve the repo first: python3 -m http.server 8080 --bind 127.0.0.1)
+ *   node tools/resp-acc-headless.mjs <staged-dir> [--url http://host:port] [--figures <out-dir>]
+ *   (no --url: the tool serves this checkout itself on a port the OS gives — tools/repo-origin.mjs)
  *
  * `--figures <out-dir>` writes the page's FIVE canvases — Bland-Altman, coverage and per-night MAE for
  * `papers/acc-respiratory-rate.html`, plus reference self-noise and clock drift for
@@ -67,6 +67,7 @@ import { launch } from './pw-launch.mjs';
 import { refuseUnknownArgvOrExit, isCliEntry } from './argv-guard.mjs';
 import { PRODUCER_COMMIT_NOTE } from './fold-generation.mjs';
 import { populationVerdict, snapshotEntries } from './corpus-scope-core.mjs';
+import { refuseForeignPage, serveRepo } from './repo-origin.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -106,14 +107,18 @@ if (IS_CLI && process.argv.includes('--verdict-sample')) {
 
 const DIR = process.argv[2];
 const uArg = process.argv.indexOf('--url');
-const URL_ = uArg > 0 ? process.argv[uArg + 1] : 'http://127.0.0.1:8080';
+/* NO FIXED DEFAULT PORT. Port 8080 belongs to another service on the rig, which answered the page with
+   a 404 (board #10418). With no `--url` the tool serves this checkout itself on a port the OS gives;
+   the server starts below, after the argument refusals. */
+const URL_ARG = uArg > 0 ? process.argv[uArg + 1] : null;
+let URL_ = URL_ARG;
 let wrote = 0;
 let blank = 0;
 const fArg = process.argv.indexOf('--figures');
 const FIGDIR = fArg > 0 ? process.argv[fArg + 1] : null;
 
 if (!DIR || !fs.existsSync(DIR)) {
-  console.error('usage: node tools/resp-acc-headless.mjs <staged-dir> [--url http://host:port]');
+  console.error('usage: node tools/resp-acc-headless.mjs <staged-dir> [--url http://host:port]   (no --url: serve this checkout on a free port)');
   console.error('  <staged-dir> needs Polar_H10_*_YYYYMMDD_HHMMSS_ACC.txt + CPAP/YYYYMMDD/*_BRP.edf');
   process.exit(2);
 }
@@ -196,12 +201,22 @@ const population = populationVerdict(popBefore, snapshotEntries(DIR, POP), {
 console.log(`  population: ${population.population.checked} H10 ACC file(s) under ${DIR}; the page receives the ` + 'whole folder, so its own night grouping decides what it analyses.');
 console.log(`POPULATION ${JSON.stringify(population)}`);
 
+const served = URL_ARG ? null : await serveRepo();
+if (served) URL_ = served.base;
 const b = await launch(chromium);
 const p = await b.newPage();
 const errs = [];
 p.on('console', (m) => m.type() === 'error' && errs.push(m.text()));
 p.on('pageerror', (e) => errs.push('pageerror: ' + e.message));
-await p.goto(URL_ + '/resp-acc-analysis.html', { waitUntil: 'load', timeout: 120000 });
+{
+  const pageUrl = URL_ + '/resp-acc-analysis.html';
+  const refusal = refuseForeignPage(await p.goto(pageUrl, { waitUntil: 'load', timeout: 120000 }), pageUrl);
+  if (refusal) {
+    console.error('resp-acc-headless: REFUSED — ' + refusal);
+    await b.close();
+    process.exit(2);
+  }
+}
 await p.setInputFiles('#folderInput', path.resolve(DIR));
 // `run()` is async over every night; the status line stops saying "processing"/"night N of M" when done.
 await p.waitForFunction(
@@ -378,11 +393,10 @@ if (FIGDIR) {
        `--figures` directory outside the checkout came out as `../../../tmp/...`, which is a path
        relative to a tree the reader does not have. An outside directory is now ABSOLUTE and an inside
        one stays repo-relative (2026-11-30). */
-    /* The URL is part of the invocation, not a detail. The default port 8080 is taken on this box by
-       the doc-search service, and a page served by the WRONG process answers 404, so the run dies at
-       `#folderInput` with a 30 s timeout rather than at the fetch. Recording the port the run used
-       keeps the record reproducible. */
-    invocation: `node tools/resp-acc-headless.mjs <staged-dir> --url ${URL_} --figures ${FIGDIR.startsWith(REPO + path.sep) ? path.relative(REPO, FIGDIR) : path.resolve(FIGDIR)}`,
+    /* The invocation names `--url` only when the run was given one. A run with no `--url` served this
+       checkout on a port the OS gave (`repo-origin.mjs`), and that port is not a reproduction step:
+       the same command gets a new one. */
+    invocation: `node tools/resp-acc-headless.mjs <staged-dir>${URL_ARG ? ` --url ${URL_ARG}` : ''} --figures ${FIGDIR.startsWith(REPO + path.sep) ? path.relative(REPO, FIGDIR) : path.resolve(FIGDIR)}`,
     generated: day,
     inputs: {
       path: path.resolve(DIR),
