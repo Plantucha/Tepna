@@ -961,6 +961,16 @@ def test_no_test_executes_a_deploy_script_that_mutates_host_state_unguarded():
     #   • the ONE unseamed, unstubbed test proves the root check: it asserts exit 1 with "run with sudo"
     #     before the script reads anything, and it skips when euid == 0, so it cannot arm a real box
     #     even in a root container.
+    # deploy/enable-night-seal.sh added 2026-11-30 (test_night_seal_enable.py) — the owner's switch for
+    # the night seal, so it reaches systemd, /etc and the capture daemon. The confirmation:
+    #   • every path it writes — the config, the unit directory and the audit directory — sits behind
+    #     TEPNA_SEAL_ROOT, TEPNA_ETC_SYSTEMD and TEPNA_SEAL_AUDIT_DIR, and `_box()` sets all three into
+    #     tmp_path, with TEPNA_SEAL_CAPTURES. No default destination is reachable from a seamed run;
+    #   • its whole mutating command surface is `systemctl` (daemon-reload, enable --now, restart, stop)
+    #     and `_box()` stubs `systemctl`, `journalctl` and `sleep` onto PATH, so a seamed run restarts
+    #     nothing. `install -o vigil` and `install -o root` run ONLY when no seam is set;
+    #   • the ONE unseamed, unstubbed test proves the root check: exit 1 before the script reads
+    #     anything, skipped when euid == 0.
     assert executed <= {
         "check-system-files.sh",
         "tepna-watchdog.sh",
@@ -988,6 +998,7 @@ def test_no_test_executes_a_deploy_script_that_mutates_host_state_unguarded():
         "tepna-fold.sh",
         # 2026-11-29: the enabler beside it. Read the confirmation above before adding another.
         "enable-fold-timer.sh",
+        "enable-night-seal.sh",
     }, (
         f"a test now executes {sorted(executed)} — confirm it cannot mutate real host state "
         f"(systemctl / udevadm / mount / ip / install into /etc) before adding it here"
