@@ -3,7 +3,7 @@
   Copyright 2026 Michal Planicka
   SPDX-License-Identifier: Apache-2.0
 -->
-**Status:** IN-PROGRESS — 2026-11-29 (owner chose option C, local NAS only, board #10208; the copy tool and the hash manifest are on main; the copy waits for the owner's run, §9) · **Created:** 2026-11-28 · **Asked by:** owner ruling 3, relayed in board #9622
+**Status:** IN-PROGRESS — 2026-11-29 (owner chose option C, local NAS only, board #10208; the copy tool and the hash manifest are on main; the owner's copy reads PASS, re-checked 2026-11-30, §9; the CI, resolver, fold-unit and untrack items stay open) · **Created:** 2026-11-28 · **Asked by:** owner ruling 3, relayed in board #9622
 
 # Move the `uploads/trio` folds out of the main repository — a proposal
 
@@ -172,7 +172,12 @@ CI.
 
 - [x] `tools/trio-to-nas.mjs`, its selftest and its verdict registration, plus
       `analysis/trio-nas-manifest.json` at `5d44b3b33123` (this PR).
-- [ ] The owner runs the copy, and the verdict reads PASS.
+- [x] The owner runs the copy, and the verdict reads PASS.
+      **DONE 2026-11-30.** The owner ran `tools/trio-to-nas.mjs --commit 5d44b3b33123` on the rig at
+      02:29Z (Kestrel, board #10291): PASS, 923 of 923 re-read files match, 366 written, 557 already
+      present from an earlier run that stopped. The repo manifest did not change. **Re-checked 03:43Z
+      (Crane, rig)** with `--verify`: PASS, 923 of 923 match, 0 mismatches, 0 absent, at
+      `/mnt/nas/tepna-corpus/trio-folds/5d44b3b33123`.
 - [ ] `verify:trio-cache` reads `NOT_RUN` in CI with a named reason, or reads a small committed subset.
 - [ ] The demo night (`uploads/trio/2026-06-12/`, 2 synthetic files) moves to a tracked path, and
       `integrator-app.js:486` and the "Demo-inputs" gate follow.
