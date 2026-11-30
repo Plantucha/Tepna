@@ -408,6 +408,19 @@ function legEvidence(pick) {
    nights, over the owner's 8 GB standing rule, to serve 0.7 % of the corpus. The retry instead leaves
    138 of 139 nights at ~2.3 GB and gives the one night 4096 while NOTHING ELSE RUNS. */
 const RETRY_HEAP_MB = 4096;
+/* WHAT THAT RETRY NEEDS, and the fence it must fit inside. The sweep above is the only measurement
+   at RETRY_HEAP_MB: 4.35 GB peak RSS for 2026-07-19 at cap 4096. The shipped `tepna-fold.service`
+   fence is `MemoryMax=4G` with `MemorySwapMax=0` and `OOMPolicy=stop`, so on the capture box that
+   retry is not a slower success: the kernel kills the child (SIGKILL, no V8 message), and the
+   OOM policy then stops the whole unit. Measured on vigil 2026-11-30 (board #10458). A fence too
+   small for the retry therefore SKIPS it with a named reason; the night stays failed and folds on a
+   host without the fence. Clamping the cap to the fence does not help: ~3.5 GB minus the non-heap
+   residency is ~2900 MB, under 07-19's abort edge of (3200, 3328]. No fence (NULL) is no limit. */
+const RETRY_PEAK_GB = 4.4;
+function retryFitsFence(cgGB) {
+  if (cgGB == null) return true;
+  return cgGB - CGROUP_RESERVE_GB >= RETRY_PEAK_GB;
+}
 
 function isHeapOom(code, text) {
   // V8 aborts on heap exhaustion, and the WORD is what convicts here. The `code === 134` arm is the
@@ -997,6 +1010,12 @@ if (flag('--selftest')) {
   ok('an 8 GB fence starts three', jobsFromBudget(budgetFromFence(13, 8)), 3);
   ok('the floor is one child even with no budget left', jobsFromBudget(0), 1);
   ok('the box unfenced would start five', jobsFromBudget(budgetFromFence(13, null)), 5);
+  /* The heap retry and the fence (board #10458): the shipped 4 G fence cannot hold a ~4.4 GB retry,
+     so the retry is skipped there; an 8 G fence and no fence at all both allow it. */
+  eq('a 4 GB fence cannot hold the heap retry', retryFitsFence(4), false);
+  eq('an 8 GB fence holds the heap retry', retryFitsFence(8), true);
+  eq('no fence is no limit on the retry', retryFitsFence(null), true);
+  eq('the edge: the fence minus the reserve equal to the peak still fits', retryFitsFence(RETRY_PEAK_GB + CGROUP_RESERVE_GB), true);
   /* WHICH BOX the fold targets does not reach the plan. The brief designs against an 8 GB box and
      vigil measures 15.4 GB, which `VIGIL-SELF-SUSTAINED-FOLDING` §P0-box records as an open owner
      question. Under the shipped `tepna-fold.service` fence of 4 G the fence is the tighter number on
@@ -3848,7 +3867,15 @@ if (!CHILD && work.length >= 1 && (work.length > 1 || planConcurrency().jobs > 1
   if (oomRetry.length && !codeStop) {
     console.log(`\n${'─'.repeat(64)}`);
     console.log(`heap retry    : ${oomRetry.length} night(s) died of heap exhaustion at ${heapMB} MB — retrying ALONE at ${RETRY_HEAP_MB} MB`);
+    const fenceGB = planConcurrency().cgGB;
     for (const job of oomRetry) {
+      if (!retryFitsFence(fenceGB)) {
+        console.log(
+          `    ✗ ${job.p.key} heap-retry-exceeds-fence — the retry needs ~${RETRY_PEAK_GB} GB and the cgroup fence leaves ` +
+            `${(fenceGB - CGROUP_RESERVE_GB).toFixed(1)} GB; NOT retried here. Fold this night on a host without the fence.`
+        );
+        continue;
+      }
       const before = failed;
       await runOne(job, { heapMB: RETRY_HEAP_MB, retry: true });
       if (failed === before)
