@@ -3113,7 +3113,13 @@
       return { err: 'the feature block refused the night: ' + ((e && e.message) || String(e)) };
     }
     if (!X || X.k !== (model.inputs && model.inputs.names ? model.inputs.names.length : -1)) {
-      return { err: 'the block built ' + ((X && X.k) || 0) + ' columns and the model reads ' + ((model.inputs && model.inputs.names && model.inputs.names.length) || 0) };
+      /* §∅ — A COUNT THAT WAS NEVER TAKEN IS NOT A COUNT OF ZERO, not even inside a refusal
+         message. A block that returned nothing has no column count, and a design that names no
+         inputs has no length; `|| 0` would tell the reader "it built 0 columns" when the truth is
+         that it built none that this code could read. Both arms therefore say `absent`. */
+      const built = X && Number.isFinite(X.k) ? X.k : 'absent',
+        wanted = model.inputs && model.inputs.names ? model.inputs.names.length : 'absent';
+      return { err: 'the block built ' + built + ' columns and the model reads ' + wanted };
     }
     let out;
     try {
