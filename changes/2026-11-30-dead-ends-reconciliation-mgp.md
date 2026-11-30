@@ -36,3 +36,9 @@ every declared baseline must resolve to its own number, and those numbers must
 sum to the population the run publishes. A renamed container reads `undefined`
 there and reds, which a hand plant confirms. `paper-reference-baseline.json`
 forced the same move when it first reached zero.
+
+`tools/residue-citations.mjs` carries the same floor in its own selftest, and it
+moves the same way. It now accepts the paid state by name: a row, or every
+declared baseline reading a paid debt. A renamed container lands in
+`unreadable` and never in `empty`, so a silent rename with no named row still
+reds. A hand plant measures that.

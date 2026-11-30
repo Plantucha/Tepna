@@ -23692,8 +23692,12 @@
       T.ok(
         'every declared baseline reports its own number, and they sum to the live population',
         R.realByFile.length === Object.keys(R.realByFileCounts).length &&
-          R.realByFile.every(function (f) { return typeof R.realByFileCounts[f] === 'number' && R.realByFileCounts[f] >= 0; }) &&
-          R.realByFile.reduce(function (a, f) { return a + R.realByFileCounts[f]; }, 0) === R.real.examined,
+          R.realByFile.every(function (f) {
+            return typeof R.realByFileCounts[f] === 'number' && R.realByFileCounts[f] >= 0;
+          }) &&
+          R.realByFile.reduce(function (a, f) {
+            return a + R.realByFileCounts[f];
+          }, 0) === R.real.examined,
         JSON.stringify(R.realByFileCounts) + ' examined=' + R.real.examined
       );
 
