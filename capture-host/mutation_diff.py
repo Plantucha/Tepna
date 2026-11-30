@@ -3430,24 +3430,33 @@ def selftest() -> int:
     # class IS observable in the output; reading it back here costs one tuple per row and widens
     # no bucket. The expectation is WRITTEN OUT and never derived from `E`: a mutant edits `E`, so
     # a derived expectation would move with it and the assertion would pass both ways.
-    want: dict[str, list[tuple[str, str | None]]] = {
+    # ⚠️ EVERY PAIR CARRIES A REAL CLASS, and `unclassified` is checked SEPARATELY below. A first
+    # version of this table gave that bucket `("f", None)` and needed an ordering helper, because
+    # `sorted` cannot compare None with a string. The helper was unobservable — no bucket here holds
+    # two rows whose order it decides — and eight mutants of it survived a green suite (#6328, head
+    # `2552c5e79`). A defensive helper that no row can exercise hides mutants, so there is none:
+    # plain `sorted` is total over these pairs, and a future row that broke that would raise a
+    # TypeError in the selftest, which is a loud immediate signal rather than a silent blind spot.
+    want: dict[str, list[tuple[str, str]]] = {
         "excused": [("a", "no-distinguishing-input"), ("b", "untestable-by-design")],
         "real_gap": [("c", "real-gap")],
         "refuted": [("d", "no-distinguishing-input")],
         "orphaned": [("e", "no-distinguishing-input"), ("h", "no-distinguishing-input")],
-        # The survivor dict, not an entry — it carries no class by construction, and `None` here is
-        # the absence of the field and not a class named None (§∅: the two must stay distinguishable).
-        "unclassified": [("f", None)],
         "not_decided": [("g", "no-distinguishing-input")],
     }
-
-    def _pair_order(pair: tuple[str, str | None]) -> tuple[str, str]:
-        return (pair[0], pair[1] or "")
-
     for bucket, pairs in want.items():
-        have = sorted(((x["key"], x.get("class")) for x in got[bucket]), key=_pair_order)
-        if have != sorted(pairs, key=_pair_order):
-            fail(f"  selftest FAIL {bucket}: {have} != {sorted(pairs, key=_pair_order)}")
+        # `x["class"]`, never `.get` — if the field stops travelling into the bucket this must
+        # KeyError, not read as a row whose class is absent (§∅).
+        have = sorted((x["key"], x["class"]) for x in got[bucket])
+        if have != sorted(pairs):
+            fail(f"  selftest FAIL {bucket}: {have} != {sorted(pairs)}")
+    # `unclassified` holds the SURVIVOR dict, not an entry, so it carries no class to read back.
+    # ONE literal for the expectation, read by both the test and its message: written twice, a
+    # mutant moves the test's copy and the message still prints the other one, so the failure reads
+    # `['f'] != ['f']` and tells a reader nothing.
+    _want_unclassified = ["f"]
+    if sorted(x["key"] for x in got["unclassified"]) != _want_unclassified:
+        fail(f"  selftest FAIL unclassified: {sorted(x['key'] for x in got['unclassified'])} != {_want_unclassified}")
     # a killed mutant that nobody claimed is simply absent from every bucket
     if any(x.get("key") == "d" for x in got["unclassified"]):
         fail("  selftest FAIL: a killed mutant leaked into unclassified")

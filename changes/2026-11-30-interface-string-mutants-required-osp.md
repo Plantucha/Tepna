@@ -78,3 +78,22 @@ Five hand plants each red exactly that comparison and name their own row — `re
 inert control on the neighbouring line stays green, so the red is the behavioural separation and not a
 source digest. `("f", None)` is the survivor dict, which carries no class by construction; the comment
 says so, because an absent field and a class named `None` must stay distinguishable (§∅).
+
+**The first fix for those five brought eight of its own, and they are instructive.** The paired
+comparison gave `unclassified` the pair `("f", None)` — that bucket holds the SURVIVOR dict, which
+carries no class — and `sorted` cannot compare None with a string, so the table needed an ordering
+helper. No bucket in this fixture holds two rows whose order that helper decides, so nothing could
+observe it: eight mutants of `_pair_order` and of the `key=` arguments that called it survived a green
+suite. A defensive helper that no row exercises is a blind spot the size of itself.
+
+So there is no helper. `unclassified` has its own keys-only check, every pair in `want` carries a real
+class, and plain `sorted` is total over those pairs. A future row that broke that raises a TypeError in
+the selftest, which is a loud immediate signal rather than a silent blind spot. The rows read
+`x["class"]` and never `.get`: if the field stops travelling into the bucket this must KeyError, not
+read as a row whose class is absent (§∅). The `unclassified` expectation is one literal that both the
+test and its message read — written twice, a mutant moves the test's copy and the message prints the
+other one, so the failure reads `['f'] != ['f']` and tells a reader nothing.
+
+Eleven hand plants, eleven reds: the five class rows, the `"key"` and `"class"` literals (KeyError,
+which is still a detection), both inverted comparisons, and both `unclassified` literals. The inert
+control on the neighbouring line stays green each time.
