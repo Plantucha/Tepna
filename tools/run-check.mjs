@@ -168,6 +168,7 @@ export const STEPS = [
   'verify:brief-header-claims',
   'verify:paper-references',
   'verify:paper-claim-markers',
+  'verify:record-privacy',
   'verify:module-carriers',
   'verify:trio-cache',
   'verify:pr-compliance',

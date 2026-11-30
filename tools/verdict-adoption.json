@@ -2802,6 +2802,18 @@
    "status": "exempt",
    "reason": "the words occur in prose inside code (docstrings, string constants, fail-closed comments), not as an emitted verdict"
   },
+  "tools/record-privacy.mjs": {
+   "bin": "decides",
+   "status": "adopted",
+   "emits": {
+    "cmd": [
+     "node",
+     "tools/record-privacy.mjs",
+     "--verdict-sample"
+    ]
+   },
+   "note": "the per-night privacy ratchet over analysis/published-numbers/*.json. The owner ruled (2026-09-24) that per-night values stay off the public repo, and the two compliant producers (tools/sigma-corpus-headless.mjs, tools/tch-reference-record.mjs) already hold the shape; this gate is the reader for the OTHER half of a record. Measured on PR #6314: a record satisfied every CLAIM pointer with pooled figures, passed npm run check at 73 of 73 steps and passed CI at 27 green, and still published 98 dated per-night rows, because they sat under `result`, which no gate read. Three detectors, one per spelling the two known records carry: a YYYYMMDD_HHMMSS capture stamp in a value or in a key; an array of two or more objects keyed by a non-numeric `night`, where a numeric `nights` is a count and stays clean; and two or more sibling keys that end in a date. ONE dated key is the record's own stamp, so the dated-key detector needs two siblings, which is the floor tools/tch-reference-record.mjs uses for its own dated-array rule. A record that already carried a finding on main sits in tools/record-privacy-baseline.json, and that baseline may only SHRINK: a key whose record no longer carries a finding reds as stale, an entry missing any declared field reds, and a baselined record is reported as HELD and never as clean, so it counts in `excluded` rather than in `checked`. Criterion pre-stated: unbaselined_findings <= 0. An empty record directory is NOT_RUN."
+  },
   "tools/refpick-figure-census.mjs": {
    "bin": "decides",
    "status": "adopted",

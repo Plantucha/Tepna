@@ -163,6 +163,9 @@ jobs:
       - name: verify:paper-claim-markers
         if: ${{ !cancelled() }}
         run: npm run -s verify:paper-claim-markers
+      - name: verify:record-privacy
+        if: ${{ !cancelled() }}
+        run: npm run -s verify:record-privacy
       - name: verify:bus-conf-provenance
         if: ${{ !cancelled() }}
         run: npm run -s verify:bus-conf-provenance
