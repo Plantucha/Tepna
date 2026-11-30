@@ -254,7 +254,33 @@
     <li>At the aligner's <b>design</b> settings (50 ms bins, ±1.6 s window, ±1.6 s search, acceptance <i>r</i> ≥ 0.6): <b>13/13</b> nights aligned, median offset <b>0.00 min</b>, agreement to sub-1.6 s. <b>The two accelerometers do share detectable movement</b>, across body segments, in sleep.</li>
     <li>At the <b>wide-search</b> settings such a repair requires (250 ms bins, ±15 s window, ±50 min search, acceptance lowered to <i>r</i> ≥ 0.35), with a <b>known −39 min offset planted</b> in one stream: recovered on <b>1 night in 13</b>, and attenuated to −14.3 min of the −39 planted.</li>
   </ul>
-  <p><b>Why the wide search cannot work.</b> A ±50 min search at 250 ms bins evaluates <b>24,001 candidate lags</b>, while a ±15 s window supplies only <b>121 bins</b> to correlate. For ~121 quasi-independent samples the sample correlation has sd ≈ 1/√121 = 0.091, so the expected best-of-24,001 <em>spurious</em> correlation is ≈ 0.091·√(2 ln 24001) ≈ <b>0.41</b> — above the 0.35 acceptance threshold the wide search was lowered to. <b>Chance alone clears the gate</b>, so the reported peak is noise, and the median of that noise is pulled toward the centre of the search range. Lengthening the window restores the gate and recovery improves monotonically — ±60 s → −27.3 min (3/13), ±240 s → −31.4 min (6/13) — a dose-response confirming the mechanism, though it never converges, and a window that long no longer isolates a single movement.</p>
+  <p><b>Why the wide search cannot work.</b> A ±50 min search at 250 ms bins evaluates <b>CLAIM wcdWideLags = 24001 FROM analysis/published-numbers/null-calibration-2026-11-25.json#claims/boundLags15 candidate lags</b>, while a ±15 s window supplies only <b>CLAIM wcdWideBins = 121 FROM analysis/published-numbers/null-calibration-2026-11-25.json#claims/boundN15 bins</b> to correlate. For ~121 quasi-independent samples the sample correlation has sd ≈ 1/√121 = 0.091, so the expected best-of-24,001 <em>spurious</em> correlation is ≈ 0.091·√(2 ln 24001) ≈ <b>0.41</b> — above the 0.35 acceptance threshold the wide search was lowered to. <b>Chance alone clears the gate</b>, so the reported peak is noise, and the median of that noise is pulled toward the centre of the search range. Lengthening the window restores the gate and recovery improves monotonically — ±60 s → −27.3 min (3/13), ±240 s → −31.4 min (6/13) — a dose-response confirming the mechanism, though it never converges, and a window that long no longer isolates a single movement.</p>
+  <div class="callout" style="border:2px solid #2b6cb0;background:#f5f9ff">
+    <b>Bound to a committed record (2026-11-30). The July per-night counts above reproduce only in direction.</b>
+    <p style="margin:.6em 0 0">The counts in this section come from a July run of the control that git never held, so they
+    bind to nothing. The same tool, <code>tools/acc-acc-control.mjs</code>, was re-run on 2026-11-25 over the same night
+    window (2026-07-16 to 2026-07-28, CLAIM wcdDoseNights = 13 FROM analysis/published-numbers/null-calibration-2026-11-25.json#claims/doseNights nights), and that run is
+    committed as <code>analysis/published-numbers/null-calibration-2026-11-25.json</code>. It reads the planted &minus;39 min recovered on
+    CLAIM wcdDose15 = 2 FROM analysis/published-numbers/null-calibration-2026-11-25.json#claims/doseRecovered15s of
+    CLAIM wcdDose15Of = 13 FROM analysis/published-numbers/null-calibration-2026-11-25.json#claims/doseRecovered15sOf nights at ±15 s, attenuated to
+    CLAIM wcdDoseDelta15 = -22.91 FROM analysis/published-numbers/null-calibration-2026-11-25.json#claims/doseDelta15s min, where this section states 1 of 13 at &minus;14.3 min.
+    At ±60 s it reads CLAIM wcdDose60 = 3 FROM analysis/published-numbers/null-calibration-2026-11-25.json#claims/doseRecovered60s of
+    CLAIM wcdDose60Of = 12 FROM analysis/published-numbers/null-calibration-2026-11-25.json#claims/doseRecovered60sOf nights, attenuated to
+    CLAIM wcdDoseDelta60 = -24.38 FROM analysis/published-numbers/null-calibration-2026-11-25.json#claims/doseDelta60s min, where this section states 3 of 13 at &minus;27.3 min.
+    A longer window needs a longer clean shared stretch, so one night of the 13 no longer aligns at ±60 s, and each row
+    carries its own denominator. The ±240 s arm is not re-measured: it carries 16 times the samples of the ±15 s arm per
+    candidate lag and priced at about 10 h over these nights, so the &minus;31.4 min at 6 of 13 stated above stays
+    unverified rather than corrected.</p>
+    <p style="margin:.6em 0 0">The bound does recompute exactly, and it is the part of this section that decides the
+    withdrawal. Over CLAIM wcdBoundN = 121 FROM analysis/published-numbers/null-calibration-2026-11-25.json#claims/boundN15 samples and
+    CLAIM wcdBoundLags = 24001 FROM analysis/published-numbers/null-calibration-2026-11-25.json#claims/boundLags15 candidate lags, the expected best spurious correlation is
+    CLAIM wcdBoundE15 = 0.408 FROM analysis/published-numbers/null-calibration-2026-11-25.json#claims/boundE15 against the acceptance threshold of
+    CLAIM wcdWideRMin = 0.35 FROM analysis/published-numbers/null-calibration-2026-11-25.json#bound/wide15s/rMin that the wide search was lowered to, while the design range
+    carries a bound of CLAIM wcdBoundEDesign = 0.358 FROM analysis/published-numbers/null-calibration-2026-11-25.json#claims/boundEDesign against
+    CLAIM wcdDesignRMin = 0.6 FROM analysis/published-numbers/null-calibration-2026-11-25.json#bound/design/rMin as its acceptance. So the gate is inoperative in the wide search and operative
+    at the design range, and that conclusion does not rest on the per-night counts that moved.</p>
+  </div>
+
   <p><b>Scope of the withdrawal.</b> The control pairs chest with <em>arm</em>; v1's corpus placed the PPG on the <em>ankle</em>. So this does not establish that chest and ankle motion <em>are</em> correlated. What it establishes is that the method used could not have detected the offset either way — so the failure is not evidence about anatomy. v1's anatomical claim, and its corollary that inertial sensors must be co-located, are unsupported rather than disproven.</p>
 
   <h3>3.6 Corpus-scale closure (added 2026-08-15) — two-thirds of per-night rates on this hardware are not measurements</h3>
@@ -294,6 +320,11 @@
     <li><b>Detectors + clock:</b> Pan–Tompkins R-peaks and 3-LED-consensus feet are the shipped suite detectors; all timestamps follow the suite's floating-wall-clock Clock Contract (regex → <code>Date.UTC</code>, never a locale parse), so results are viewer-timezone-independent.</li>
     <li><b>Gate:</b> the co-recording gate (start ≤ 5 s, beat parity ≤ 12 %) and the ±90 ms local-baseline coupling are fixed in the tool; the 11/21 pass rate and the Table 1 values are deterministic given the corpus. Both hold under the peak-count argmax reference pick this tool still applies, and not under the shipped SNR pick with its harmonic guard.</li>
     <li><b>v2 — the corrections need no corpus at all where they can avoid one.</b> §3.2's three tests run on Table 1 as printed: correlate the <em>overlap (min)</em> column against <em>drift (ms)</em>, compare the two coefficients of variation, and divide 60,000 by each drift value. Any reader can reproduce the refutation from this page. The offset-free re-measurement (54 pairings) and the §3.4 control do need the corpus, and are deterministic given it.</li>
+    <li><b>The control has a committed record (2026-11-30):</b> <code>analysis/published-numbers/null-calibration-2026-11-25.json</code>
+    holds a run of <code>tools/acc-acc-control.mjs</code> over the same night window (2026-07-16 to 2026-07-28), and the
+    &sect;3.4 block binds 15 <code>CLAIM</code> markers to it. The record carries the tool, its commit, its invocation and its
+    population, so a reader checks the bound and the dose-response arms without the corpus. The counts of the July run
+    itself bind to nothing, because git never held it.</li>
     <li><b>v2 — the control is committed:</b> <code>tools/acc-acc-control.mjs</code> runs the §3.4 known-answer control against a capture-host tree (H10 + Verity accelerometers, one clock, true offset 0) and prints the per-night table plus the aggregate verdict; <code>WH=&lt;ms&gt;</code> overrides the correlation half-window to reproduce the ±15/60/240 s dose-response. Read-only.</li>
     <li><b>Raw data:</b> the overnight Polar Sensor Logger corpus is personal biosignal data and is not published; the instrument runs on any equivalently-named H10 <code>*_ECG.txt</code> + Verity <code>*_PPG.txt</code> (+ both <code>*_ACC.txt</code>) folder.</li>
   </ul>
