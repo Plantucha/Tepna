@@ -1,0 +1,58 @@
+{
+  "schema": "tepna.published-number-record/1",
+  "producer": "tools/resp-acc-headless.mjs",
+  "producerCommit": "0565ef24f",
+  "producerCommitNote": "the branch commit HEAD sat at when this tool ran, and a weak pointer two ways: a squash merge replaces it, so resolve this record through publishedIn and the pull request that carried it rather than expecting this sha on main; and a named commit is a hypothesis about the inputs and never proof, so only a digest that reproduces over a tree identifies this cut",
+  "invocation": "node tools/resp-acc-headless.mjs <staged-dir> --url http://127.0.0.1:8077 --figures /tmp/claude-1000/-home-michal-Tepna/8375a5bc-f6b4-497f-bf04-8a8b07a03051/scratchpad/figs",
+  "generated": "2026-11-30",
+  "inputs": {
+    "path": "/srv/data/tepna-stage-respacc-mg",
+    "committed": false,
+    "files": 50,
+    "digest": null,
+    "note": "the staged ACC + CPAP corpus is gitignored (real overnight recordings, never committed and never fetched by the suite); this record publishes pooled figures and a population digest, and names no night"
+  },
+  "publishedIn": "papers/cpap-flow-reference.html §3.1 (reference self-noise) and §3.2 (drift fit)",
+  "deterministic": "the page draws no random number, so one staged tree gives one table",
+  "population": {
+    "stagedAccFiles": 50,
+    "nightsInRefTable": 49,
+    "nightsInClockTable": 49,
+    "note": "the ref table holds one row per night that produced a usable reference; the clock table holds one row per night the page locked or tried to lock"
+  },
+  "refusals": [],
+  "claims": {
+    "note": "read off the page, at the precision the page renders, so CLAIM … FROM … #claims/<key> compares equal",
+    "refNights": 49,
+    "refMedianMae": 0.74,
+    "refMaeMin": 0.56,
+    "refMaeMax": 1.19,
+    "driftNights": 19,
+    "driftSlopePerDay": 0.839,
+    "driftResidSD": 6.52,
+    "driftResidMax": 18.19
+  },
+  "result": {
+    "note": "pooled figures only — owner ruling 2026-09-24 keeps per-night rows off the public repo",
+    "refSummaryVerbatim": "Median self-noise across nights: 0.74 br/min. Treat this as the floor — an estimator scoring below it is not more accurate than the reference.",
+    "driftSummaryVerbatim": "Drift fit on 19 confidently-locked nights: 0.839 s/day, residual SD 6.52 s (max 18.19 s, intercept -2353.24 s at day 20627.817678747448, so predict(day) = 0.839·(day − 20627.817678747448) + -2353.24). 14 of 49 nights are drift-consistent. Validity is this Δ, not |r|.",
+    "selfNoisePooled": {
+      "nights": 49,
+      "maeMin": 0.56,
+      "maeMedian": 0.74,
+      "maeMax": 1.19,
+      "breathsTotal": 309144,
+      "rMedian": 0.807
+    },
+    "clockPooled": {
+      "nights": 49,
+      "absDeltaMedian": 5.5,
+      "absDeltaMax": 5623.9,
+      "peakRMedian": 0.43
+    },
+    "nightSetDigest": {
+      "digest": "47937965cf9a",
+      "note": "sha256[0:12] over the sorted night labels of the two tables. It pins the POPULATION this record claims and names no night. It does NOT pin the bytes inside a capture, so a re-written recording is invisible to it — re-run the producer to resolve that."
+    }
+  }
+}
