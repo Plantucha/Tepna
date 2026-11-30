@@ -83,6 +83,7 @@ sys.path.insert(0, str(HERE))
 from mutation_diff import (  # noqa: E402
     report_only_refusal_note,
     EMPTY_DIFF,
+    INTERFACE_STRING,
     STRING_ONLY,
     SURVIVED,
     UNDECIDABLE,
@@ -386,6 +387,13 @@ def main(argv=None) -> int:
         # whose every other number was honest (`mutation_diff.result_inconsistency`'s fourth bullet).
         "notRequired": 0,
         "emptyDiff": 0,
+        # THE EXCLUSION THAT STOPPED BEING ONE (owner ruling 2026-11-29, board #10139 item 4,
+        # STRING-MUTANT-REQUIREDNESS §5). A string mutant the placing rule reads as INTERFACE is now
+        # REQUIRED, so it never enters `notRequired` and it is NOT an exclusion. It is counted all
+        # the same, because the number that moved is the evidence the rule did anything: §6c measured
+        # 1036 interface-reaching mutants excused over 157 diffs before the rule, a 0.665 share of
+        # every exclusion, and a reader needs to watch that share fall.
+        "interfaceString": 0,
         # THE BOUND IS PART OF THE MEASUREMENT. A mutant reported UNDECIDED because the clock ran out
         # says nothing about the suite, and a reader cannot tell that case from "no test covers it"
         # unless the verdict says how many mutants ran again under the wider bound and how many that
@@ -1118,6 +1126,23 @@ def main(argv=None) -> int:
                         }
                     )
                     continue  # log/prose mutation — deliberately not required
+                if sverdict == INTERFACE_STRING:
+                    # 🔴 REQUIRED, AND THEREFORE NOT ADDED TO `not_required_keys`. The mutant falls
+                    # through to `survivors` below exactly like a code mutant, which is the whole
+                    # ruling. It is recorded here so the reader can see WHICH rule of §5 placed it:
+                    # a gate that newly demands a kill and does not say under which rule is a gate
+                    # nobody can argue with.
+                    verdict.setdefault("interface_string", []).append(
+                        {
+                            "mutant": name,
+                            "module": module,
+                            "reason": sdetail,
+                            "key": diff_key(show.stdout),
+                            "file_line": mutant_file_line(show.stdout, _read_source(HERE / module), name),
+                        }
+                    )
+                    _counts["interfaceString"] += 1
+                    print(f"  → {name}: {sdetail} — REQUIRED")
                 if sverdict == EMPTY_DIFF:
                     # EXCLUDED, BUT NOT AS "string-only". A mutant that changes nothing is equivalent
                     # by construction, and until 2026-08-27 it was silently laundered through the
