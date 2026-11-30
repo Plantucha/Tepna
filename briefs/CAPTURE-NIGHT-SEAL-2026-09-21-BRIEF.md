@@ -255,6 +255,16 @@ for §8 releases.
 - [ ] A real box night arrives in `outbox/` as a seal, verified on the rig with `verify-seals.mjs`; card PDF
       and consent question exist at setup; deploy owner-authorized (B).
       **Phase B owes this box, and the deploy needs the owner's word (checked 2026-11-23, Heron).**
+      **OWNER'S SCRIPT LANDED 2026-11-30 (Crane, `claude/sealdeploy-crn`); the box run is still owed.**
+      `sudo bash /opt/tepna/capture-host/deploy/enable-night-seal.sh`, in daytime. It refuses (exit 5)
+      while any capture file changed in the last 15 min. It sets `seal.enabled: true` through
+      `deploy/seal_config.py`: a line edit inside the `seal:` block, proven by a reload of both texts,
+      with a dated backup. It leaves `research_consent` as it is, or writes `null` (NOT ASKED) when the
+      key is absent (Kestrel #10270: §11 open item 2 blocks nothing). It installs and enables the seal
+      audit units. It restarts `tepna-capture` ONCE, because the monitor re-emits config.yaml from memory
+      on every Settings save, and a save before the restart would undo the edit. It then reads the
+      daemon's own `seal: ARMED` line (exit 0), `REFUSED` (6) or nothing (7, never a pass). `--dry-run`
+      writes nothing. The consent question at setup stays open (§11 open item 2).
 - [x] OverDex opens a `.tepna` from its file input, shows the provenance badge, reds the tampered plant by
       stream name, and still opens an unsealed legacy folder with the "provenance unknown" badge (C).
       **VERIFIED 2026-11-23 (Heron, rig) — phase C landed #2812, and this box had stayed open since.**
@@ -283,6 +293,7 @@ for §8 releases.
       of every settled night at every 600 s tick, so the PASS record and its sha256 were gone within one
       tick. **Open until** the owner deploys and sets `seal.enabled`. That is the same switch as the
       phase B box above (vigil read-only 2026-11-29: there is no `/srv/tepna/outbox`, so sealing is off).
+      The owner's script `deploy/enable-night-seal.sh` (2026-11-30, above) also installs these units.
 - [ ] Residue rows, if any, in `briefs/RESIDUE.md`; header flipped to DONE with the measured numbers.
 
 ## 13 · Phase B — the three box-side decisions (Wren, 2026-09-21, written BEFORE building)
