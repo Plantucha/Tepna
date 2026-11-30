@@ -2766,7 +2766,9 @@ function __mkWorker(name){ return new Worker(URL.createObjectURL(new Blob([__WSR
      positive, and the reverse, so `subHats` carries every classic triple and a reader sees that spread.
 
      `residual` MEASURES THE FIT, and nothing else does. With 6 equations over 4 unknowns the residual
-     is the only reading that states whether a night fits the four-corner model at all. `rms` is in ms²,
+     is the only reading that states whether a night fits the four-corner model at all. `rms` is in the
+     squared unit of the caller's series: `opts.unit`, `ms^2` when the caller names none (the PAT
+     pages, whose series are milliseconds). The night page's series are bpm, so it passes `bpm^2`.
      `df` is pairs − corners, and `perPair` names which pair disagrees. At N = 3, `df` is 0 and every
      residual is 0 by construction. Grade every output here `experimental`. */
   var N_HAT_MIN_WINDOWS = 12;
@@ -2903,7 +2905,7 @@ function __mkWorker(name){ return new Worker(URL.createObjectURL(new Blob([__WSR
       sigma: sigma,
       cornerReason: cornerReason,
       subHats: subHats,
-      residual: { rms: Math.sqrt(ss / keys.length), df: keys.length - N, perPair: perPair, unit: 'ms^2' },
+      residual: { rms: Math.sqrt(ss / keys.length), df: keys.length - N, perPair: perPair, unit: typeof o.unit === 'string' && o.unit ? o.unit : 'ms^2' },
       reason: null
     };
   }
