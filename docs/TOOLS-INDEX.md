@@ -10,7 +10,7 @@ another name.
 ⚠️ This index helps by being SCANNABLE, not by matching your vocabulary. Read it end to end when
 you are about to build; a grep of it only finds the words its author happened to use.
 
-**377 tools** · 376 with a purpose line · **1 without**
+**378 tools** · 377 with a purpose line · **1 without**
 
 | tool | purpose |
 |---|---|
@@ -190,6 +190,7 @@ you are about to build; a grep of it only finds the words its author happened to
 | [`nsrr-ahiest-validate.mjs`](../tools/nsrr-ahiest-validate.mjs) | DOES THE ELABORATE AHI ESTIMATE BEAT THE TRIVIAL ONE? — a POOL SCORER, not a tool. |
 | [`nsrr-coupling-bout-fpr.mjs`](../tools/nsrr-coupling-bout-fpr.mjs) | DEEP-AUDIT-V F8 — DOES THE EVENT-COUPLING NULL SURVIVE REAL OSA BOUT STRUCTURE? |
 | [`nsrr-criterion-sweep.mjs`](../tools/nsrr-criterion-sweep.mjs) | DERIVE THE DESATURATION CRITERION FROM THE DATA, INSTEAD OF ASSUMING IT. |
+| [`nsrr-eeg-ingest.mjs`](../tools/nsrr-eeg-ingest.mjs) | DOES `EEGDSP.ingestEDF` READ A REAL PSG EEG CHANNEL? — a POOL SCORER, not a tool. |
 | [`nsrr-effort-typing.mjs`](../tools/nsrr-effort-typing.mjs) | DOES RESPIRATORY EFFORT ACTUALLY COLLAPSE DURING A CENTRAL APNEA? |
 | [`nsrr-oxstat-validate.mjs`](../tools/nsrr-oxstat-validate.mjs) | DOES THE OXIMETER'S OWN VALIDITY FLAG CHANGE ODI-4? — a POOL SCORER, not a tool. |
 | [`nsrr-oxydex-odi.mjs`](../tools/nsrr-oxydex-odi.mjs) | SCORE OxyDex's ODI-4 → AHI ESTIMATE AGAINST EXPERT-SCORED PSG AHI. |
