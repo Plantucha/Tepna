@@ -23245,12 +23245,17 @@
          THE GROUP NAME IS THE PINNED PART, never its index: `--group-index=478` reached the ledger
          group on 2026-11-06 and runs an OxyDex group today. */
       var pointsAtShapeGate = /--group=Docs-ledger/.test(rid);
-      var saysWhatItSkips = /does not read a row SHAPE/.test(rid);
+      /* 2026-11-30 (board #10430): the tool now READS the shape, through check8b's own parser, so the
+         leg that pinned its disclosure "does not read a row SHAPE" became a leg that pins the read.
+         The pointer above stays: the tool still resolves nothing (check8d/f/g/h/i). */
+      var readsShape = /malformed: rowShape\(headText\)\.malformed/.test(rid);
+      var saysWhatItSkips = /It does not resolve a row/.test(rid);
       T.ok(
         'residue-ids names the command that reads the row SHAPE',
         pointsAtShapeGate,
         'pointer: ' + (pointsAtShapeGate ? 'present' : 'ABSENT — an author reads ok and meets check8b at step 26 of 71')
       );
+      T.ok('residue-ids reads the row SHAPE through check8b’s parser', readsShape, 'verdict → rowShape: ' + (readsShape ? 'wired' : 'ABSENT — a malformed row reads ok again'));
       T.ok('…and says which question its own green leaves open', saysWhatItSkips, 'disclosure: ' + (saysWhatItSkips ? 'present' : 'ABSENT'));
       /* ⚠️ `env.toolTexts` ENUMERATES `tools/` ONLY, so a leg keyed on a path outside it asserts
          over an empty string and reads as ABSENT however the file actually reads — the
@@ -78938,171 +78943,17 @@
          Row shape is checked HARD (exactly 6 cells) because the drain measured what a `|` inside a
          cell does to a `|`-split table: it silently blinds the row (DOCS-INDEX check3b, 2026-09-02). */
       var RESIDUE_NAME = 'RESIDUE.md';
-      function residueRows(text) {
-        var out = { rows: [], malformed: [], seen: {} };
-        /* ⚠️ SPLIT ON UNESCAPED PIPES ONLY. A bare `line.split('|')` is escape-BLIND, so a row
-           quoting a regex, a shell alternation, or any prose with a `\|` in it reads as an extra
-           cell and is rejected as malformed however correctly it was escaped. Measured 2026-09-03:
-           a residue row citing an alternation pattern was refused as "7 cells, want 6"; the escape
-           was right and the counter was not, and the workaround was to reword the evidence — i.e.
-           the gate was silently editing what a row is allowed to say.
-           Scanning (rather than a lookbehind) is what makes it correct at the edge: `\X` is consumed
-           as a unit, so `\|` stays inside its cell while `\\` is a literal backslash followed by a
-           LIVE separator. A `(?<!\\)\|` lookbehind gets that second case wrong.
-           This does NOT loosen the check — a row carrying an escaped pipe must still have exactly
-           six cells. It only stops counting a character the row escaped on purpose. */
-        function splitLedgerCells(line) {
-          var out = [],
-            cur = '',
-            i = 0;
-          while (i < line.length) {
-            var ch = line[i];
-            if (ch === '\\' && i + 1 < line.length) {
-              cur += ch + line[i + 1];
-              i += 2;
-              continue;
-            }
-            if (ch === '|') {
-              out.push(cur);
-              cur = '';
-              i++;
-              continue;
-            }
-            cur += ch;
-            i++;
-          }
-          out.push(cur);
-          return out;
-        }
-        String(text)
-          .split('\n')
-          .forEach(function (line) {
-            if (!/^\|\s*\d{4}-\d{2}-\d{2}-[a-z0-9-]+\s*\|/.test(line)) return;
-            /* EXISTENCE IS NOT VALIDITY. A row that fails the checks below is pushed to `malformed`
-               and RETURNS, so it never reaches out.rows — and check8h/check8i resolve key references
-               against out.rows alone. A reference to a malformed row therefore reported "no such row"
-               for a row sitting visibly in the ledger, sending a reader to look for a missing row that
-               is not missing. A secondary error naming the WRONG object is worse than a primary one
-               naming nothing: check8b already reports the malformation precisely. So record the key
-               here, before either exit, and let the reference checks ask only "does this row exist". */
-            out.seen[line.match(/^\|\s*(\d{4}-\d{2}-\d{2}-[a-z0-9-]+)\s*\|/)[1]] = { id: line.match(/^\|\s*(\d{4}-\d{2}-\d{2}-[a-z0-9-]+)\s*\|/)[1], defect: '' };
-            var cells = splitLedgerCells(line);
-            // leading '' + 6 cells + trailing '' — anything else means a pipe inside a cell or a missing column
-            if (cells.length !== 8 || cells[0].trim() !== '' || cells[7].trim() !== '') {
-              out.malformed.push(line.slice(0, 40) + '… (' + (cells.length - 2) + ' cells, want 6)');
-              return;
-            }
-            var c = cells.slice(1, 7).map(function (s) {
-              return s.trim();
-            });
-            if (out.seen[c[0]]) out.seen[c[0]].defect = c[3];
-            var srcBrief = c[2].match(/^`([A-Za-z0-9._-]+-BRIEF\.md)`$/);
-            /* A ROOT DOTFILE IS A REPO PATH. The `<stem>.<ext>` shape alone cannot express one —
-               `.gitignore` has no stem before its dot — so a defect whose only responsible file is a
-               dotfile had NO honest source cell, and the alternative on offer was to name a plausible
-               neighbour instead (the failure CLAUDE.md §📌 warns about: check8d verifies EXISTENCE and
-               the back-reference, never responsibility). Shape only; check8d still requires the path to
-               be in the tree. */
-            /* A REPO PATH MAY CARRY A SPACE, AN APOSTROPHE OR AN `@`. The class above was enumerated
-               from the paths rows happened to cite, so it refused the names this repo actually keeps:
-               a row could not name its own origin, and the author had to borrow a PR number or a
-               brief. That moves the stated origin away from the file which holds the defect — the one
-               edit CLAUDE.md §📌 names as making a real defect disappear.
-               Measured 2026-11-16 over the 3524 names of `git ls-tree -r --name-only origin/main`
-               at `cebad7dfa`: exactly THREE characters fall outside the old class, and every one of
-               them is a real filename, not a typo — the space (72 names, 24 of them at the root,
-               among them `OxyDex Reference.html` and `Data Unifier.html`), the apostrophe (26 names,
-               every `docs/wiring/How It's Wired - *.html`) and one `@`
-               (`capture-host/systemd/tepna-btattach@.service`, a systemd template unit). 73 names
-               carry at least one of the three; the old class accepted 0 of them, this one accepts
-               73 of 73, and it changes the verdict on NO name which carries none of the three.
-               ⚠️ THE POPULATION MUST COME FROM THE REF. My first count ran `git ls-files` in the
-               shared primary checkout, whose `main` sat at `e7cddc898`, and it answered 3559 names
-               under the label `c1767bfbf` — a count and a commit which never held together. The gap
-               of 35 is almost all `changes/`, because a release deletes changesets and every landing
-               PR adds one. CLAUDE.md §📌 says read a ROW STATE from the ref; a POPULATION read from
-               a working copy rots the same way (Magpie caught it, board 6820).
-               Still SHAPE ONLY, and the shape still bites: the lead character may not be a space, so
-               a padded cell reds, and the tail is an extension, so `two files, one gate.md` reds on
-               the comma and `see the note in docs` reds for having no extension at all. check8d
-               continues to require the path to be in the tree, which is what refuses a well-shaped
-               invention.
-               A NAME WITH NO EXTENSION IS A REPO PATH TOO, and the ruling the paragraph below used
-               to defer is now taken (row 2026-11-16-an-extensionless-file-cannot-be-a-residue-source,
-               board decision 7148). THE DOT IS NOT WHAT SEPARATES A PATH FROM A PROSE WORD; THE TREE
-               IS. So the third alternative accepts a dot-less final segment, and check8d still
-               resolves it against the tree, which is what refuses a well-shaped invention.
-               The row objected that a shape with no dot and no slash also accepts a single prose
-               word, and the narrowing answers it: the dot-less segment may carry NO SPACE, so a
-               multi-word cell stays refused on the space, and a single word reaches check8d, which
-               reds it BY NAME because the tree does not hold it. A red either way; this one names the
-               repair.
-               Measured on the ref at `1e9b6afd0` over the 3498 names of
-               `git ls-tree -r --name-only origin/main`: exactly 4 carry a dot-less basename —
-               `LICENSE`, `NOTICE`, `capture-host/Caddyfile` and `tools/systemd/tepna-update`. The
-               class gains exactly those 4, loses 0, and refuses no name in the tree. CLAUDE.md names
-               `LICENSE` and `NOTICE` as authoritative licensing surfaces, so a defect that starts in
-               one of them no longer has to borrow a PR number and move its stated origin. */
-            var srcPath =
-              !srcBrief &&
-              c[2].match(
-                /^`((?:[A-Za-z0-9._\/'@-][A-Za-z0-9._\/'@ -]*\.[A-Za-z0-9]+)|(?:(?:[A-Za-z0-9._\/'@-][A-Za-z0-9._\/'@ -]*\/)?\.[A-Za-z0-9_-]+)|(?:(?:[A-Za-z0-9._\/'@-][A-Za-z0-9._\/'@ -]*\/)?[A-Za-z0-9][A-Za-z0-9_@-]*))`$/
-              );
-            var srcPr = !srcBrief && !srcPath && c[2].match(/^`(#\d+)`$/);
-            var src = srcBrief || srcPath || srcPr;
-            var srcKind = srcBrief ? 'brief' : srcPath ? 'path' : srcPr ? 'pr' : null;
-            var st = c[5];
-            var promoted = st.match(/^→\s*`([A-Za-z0-9._-]+-BRIEF\.md)`$/);
-            /* FOURTH STATE — `withdrawn <key>` (owner ruling 2026-09-13). The other three all assert
-               that something HAPPENED: a fix, or a promotion. A row whose defect turned out not to
-               exist can claim none of them, and closing it `fixed #N` would assert a repair that never
-               occurred — the fabricated-close analogue of §🎫's fabricated tier. Measured at the time
-               of the ruling: 8 such pairs, 16 rows, 25 % of the OPEN queue, growing by two every time
-               the ledger corrects itself.
-               ⚠️ It is GATE-ENFORCED for the reason the owner was asked: an unchecked withdrawal would
-               let a genuine defect be closed by asserting it is not one, which is strictly worse than a
-               queue that over-counts. check8f below requires the named key to EXIST and to state the
-               withdrawal itself, so retiring a row takes two rows and the second is a permanent public
-               claim under a session's own name. */
-            var withdrawn = /^withdrawn (\d{4}-\d{2}-\d{2}-[a-z0-9-]+)$/.exec(st);
-            /* FIFTH STATE — `answered <ref>` (owner ruling 2026-10-12). The four above each assert
-               something happened to the DEFECT: a repair, a pickup, a refutation. A row that asked a
-               QUESTION and got its measurement asserts none of them, so it stayed OPEN — and OPEN means
-               work is owed. 27 of 169 OPEN rows read that way in the 2026-10-12 audit.
-               The `<ref>` is where the answer lives: the `#NNNN` that recorded the measurement, a ledger
-               key, or a backticked brief. A bare `answered` is REJECTED here — an answer with no pointer
-               is the prose-as-evidence the ledger's own evidence column forbids.
-               Unlike `withdrawn` it takes no corroboration: an answer is not a claim that the defect
-               never existed, so no second row has to say so. check8j resolves the pointer and stops. */
-            var answered = /^answered (#\d+|\d{4}-\d{2}-\d{2}-[a-z0-9-]+|`[A-Za-z0-9._-]+-BRIEF\.md`)$/.exec(st);
-            var stateOk = st === 'OPEN' || !!promoted || !!withdrawn || !!answered || /^fixed #\d+$/.test(st);
-            if (!/^\d{4}-\d{2}-\d{2}$/.test(c[1]) || !src || !stateOk || !c[3] || !c[4]) {
-              out.malformed.push(
-                c[0] +
-                  ' (' +
-                  (!src
-                    ? 'source not a backticked *-BRIEF.md, repo path or #PR'
-                    : !stateOk
-                      ? 'state "' + st + '" not OPEN | → `brief` | fixed #N | withdrawn <key> | answered <ref>'
-                      : 'bad date or empty defect/evidence') +
-                  ')'
-              );
-              return;
-            }
-            out.rows.push({
-              id: c[0],
-              date: c[1],
-              source: src[1],
-              srcKind: srcKind,
-              state: st,
-              withdrawnBy: withdrawn ? withdrawn[1] : null,
-              answeredBy: answered ? answered[1] : null,
-              defect: c[3],
-              promoted: promoted ? promoted[1] : null
-            });
-          });
-        return out;
+      /* check8b's PARSER LIVES IN `tools/residue-ids.mjs` (`rowShape`, moved 2026-11-30, board #10430).
+         `residue-ids.mjs` read a malformed row green, because the one shape reader sat here, inside a
+         test closure no tool could import (measured 2026-11-30 on origin/main 214012932: two planted
+         malformed rows, `residue-ids` exit 0, check8b red). One parser, two callers; the run-tests
+         runner hands the module in as `env.ResidueIds`. */
+      var RID = env.ResidueIds;
+      if (!RID || typeof RID.rowShape !== 'function') {
+        T.ok('env.ResidueIds.rowShape is wired in the node lane', false, 'absent — check8b would examine nothing');
+        return;
       }
+      var residueRows = RID.rowShape;
       function residueField(text) {
         var line = String(text)
           .split('\n')
