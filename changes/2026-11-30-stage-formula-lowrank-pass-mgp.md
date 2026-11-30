@@ -7,8 +7,8 @@ brief: ECGDEX-STAGE-FORMULA-2026-11-29-BRIEF.md
 `stage-formula.js` holds a second PASS kind, `lowrank-softmax`. A pass of that kind standardises its
 own design columns (`mean`, `spread`, one value per column), then reads a rank-R quadratic term
 beside the affine one: `logit[k] = z . W[:, k] + b[k] + sum over r of signs[r] * (z . V[k][r])^2`,
-with `V` given as classes x rank x columns. The standardised `z` is derived inside the pass and
-stays 64-bit; the design columns still round to 32-bit before they arrive. The `softmax` kind is
+with `V` given as classes x rank x columns. The pass derives the standardised `z` itself and keeps
+it 64-bit. The design columns still round to 32-bit before they arrive. The `softmax` kind is
 unchanged and carries none of the five new fields.
 
 `ecg-two-pass-f8o8-lab-2026-11-29.json` holds the coefficients of the fit the heart line adopted on
@@ -25,10 +25,10 @@ one broken field of an otherwise correct file — a short `mean`, an absent `spr
 `rank` that disagrees with the signs, a `V` one class short, a `V` row one column short — and read
 the throw by its message. Two anti-vacuity legs measure what the kind is worth: the same file read
 as a plain `softmax` pass lands 5.701e-1 from the stored posterior, and the same file with every
-sign flipped lands 6.909e-1, so neither the standardising step nor the signs can be ignored and
-still pass.
+sign flipped lands 6.909e-1. A port that drops the standardising step, or that reads no signs,
+therefore cannot pass.
 
 This change wires nothing into ECGDex. No bundle inlines the new model file, so the shipped
-posteriors do not move. The engine itself is inlined into `EEGDex.html`, `OxyDex.html` and
-`ECGDex.html`, so the `manifestHash` and the `computeHash` of those three move and every
-corpus-backed fixture of each owes re-verification in this diff.
+posteriors do not move. `EEGDex.html`, `OxyDex.html` and `ECGDex.html` each inline the engine, so
+the `manifestHash` and the `computeHash` of those three move. Every corpus-backed fixture of each
+owes re-verification in this diff.
