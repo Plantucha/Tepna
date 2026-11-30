@@ -10,7 +10,7 @@ another name.
 ⚠️ This index helps by being SCANNABLE, not by matching your vocabulary. Read it end to end when
 you are about to build; a grep of it only finds the words its author happened to use.
 
-**378 tools** · 377 with a purpose line · **1 without**
+**380 tools** · 379 with a purpose line · **1 without**
 
 | tool | purpose |
 |---|---|
@@ -278,6 +278,7 @@ you are about to build; a grep of it only finds the words its author happened to
 | [`read-ref-drift.mjs`](../tools/read-ref-drift.mjs) | hold the paths a census read against the ref, and name the censused checkout's distance from the ref beside the answer. |
 | [`reanchor-equivalence.mjs`](../tools/reanchor-equivalence.mjs) | THE CLASSIFICATION DECAYS BECAUSE ITS KEY CONTAINS A LINE NUMBER. |
 | [`rebase-safe.mjs`](../tools/rebase-safe.mjs) | REBASE ONTO origin/main WITHOUT SILENTLY REVERTING SOURCE. WHY THIS EXISTS. |
+| [`record-privacy.mjs`](../tools/record-privacy.mjs) | A PUBLISHED-NUMBER RECORD MAY NOT CARRY A DATED PER-NIGHT ROW. |
 | [`refpick-figure-census.mjs`](../tools/refpick-figure-census.mjs) | EVERY PUBLISHED FIGURE A PAT LEG PRODUCED STATES THE PICK RULE BEHIND IT — counted by FIGURE, never by surface (brief CONSENSUS-REFPICK-FOLLOWUPS-2026-11-06 §3, the fourth acceptance box). |
 | [`regen-cpap-goldens.mjs`](../tools/regen-cpap-goldens.mjs) | Regenerate CPAPDex's committed node-export fixtures by RE-RUNNING THE REAL MODULES on their committed inputs and re-exporting — never by hand-editing a value (CLAUDE.md §🔏). |
 | [`regen-ecgdex-goldens.mjs`](../tools/regen-ecgdex-goldens.mjs) | Regenerate ECGDex's committed node-export fixtures by RE-RUNNING THE REAL MODULES on their committed inputs and re-exporting — never by hand-editing a value (CLAUDE.md §🔏). |
@@ -296,6 +297,7 @@ you are about to build; a grep of it only finds the words its author happened to
 | [`release-land.mjs`](../tools/release-land.mjs) | THE WHOLE RELEASE, ONE COMMAND, NO OPERATOR MEMORY — stamp → build → gate → PR → merge → tag → GitHub Release → cleanup. |
 | [`release.mjs`](../tools/release.mjs) | CONTROLLED-RELEASES-2026-07-05 — cut a controlled Tepna release. |
 | [`repo-map.mjs`](../tools/repo-map.mjs) | MAP EVERY AUTHORED SOURCE FILE TO THE FUNCTIONS AND EXPORTS IT DECLARES — so a symbol can be found without already knowing which of the 426 JS and 492 Python files holds it (measured… |
+| [`repo-origin.mjs`](../tools/repo-origin.mjs) | serve this checkout over http on a port the OS gives, in-process. |
 | [`required-contexts.mjs`](../tools/required-contexts.mjs) | THE REQUIRED-CONTEXT SET IS RECORDED TWICE IN THIS TREE, AND NOTHING COMPARED THE TWO COPIES. |
 | [`residue-citations.mjs`](../tools/residue-citations.mjs) | DOES A RESIDUE KEY CITED IN CODE RESOLVE TO A ROW — residue `2026-10-25-the-dangling-key-check-reads-commit-messages-only`. |
 | [`residue-cite-drift.mjs`](../tools/residue-cite-drift.mjs) | WHICH RESIDUE ROWS CITE A LINE THAT HAS MOVED — residue `2026-09-20-ledger-line-citations-rot`. |
