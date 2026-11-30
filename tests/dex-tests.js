@@ -84054,7 +84054,10 @@
         ORCH.canEmit('eeg') === false,
         'eeg became emittable — give it a row in WANT above and a SHIM_NS entry'
       );
-      ['hr', 'flow'].forEach(function (t) {
+      /* `sleepstage` joined 2026-11-29 (WITHINGS-ADAPTERS): a VENDOR-SCORED stage series is an
+         ingest, not a signal a node computes over, so it has no resolver by design. The tripwire
+         holds that: wiring one later reds here first. */
+      ['hr', 'flow', 'sleepstage'].forEach(function (t) {
         T.ok('SignalSpec.' + t + '.dsp() is undefined — no node owns it yet (tripwire: wire it above when one does)', SS[t] && SS[t].dsp() === undefined);
       });
     });
@@ -96621,7 +96624,11 @@
       // node-name per signalType (the host shim emitNodeExport reads) + a synthetic canonical-frame
       // provider that builds EXACTLY the shape signal-orchestrate hands compute().
       var NODE_OF = { rr: 'PulseDex', spo2: 'OxyDex', hrv: 'HRVDex', cgm: 'GlucoDex', ppg: 'PpgDex', ecg: 'ECGDex', cpap: 'CPAPDex', acc: 'MotionDex' };
-      var AUX = { hr: 1 }; // companion channels — no node/emit path by design ('acc' left 2026-10-18: it routes to MotionDex)
+      /* companion channels — no node/emit path by design ('acc' left 2026-10-18: it routes to MotionDex).
+         `sleepstage` joined 2026-11-29 with the Withings adapters: no node computes over a stage series, so
+         SignalOrchestrate holds no host for it and `canEmit('sleepstage')` is false. The Withings group
+         asserts that false, so this exemption cannot hide a live emit path. */
+      var AUX = { hr: 1, sleepstage: 1 };
       var providers = {
         rr: function () {
           var nn = [],
@@ -97160,6 +97167,310 @@
       );
     });
 
+    /* ════ WITHINGS HEALTH MATE ADAPTERS (WITHINGS-ADAPTERS, 2026-11-29) ════════════════════════
+     Four adapters over one account export: the mat's stages and heart rate, and the watch's stages
+     and SpO2 spot reads, all in the `start,duration,value` block grammar of `withings-blocks.js`.
+
+     EVERY FIXTURE HERE IS SYNTHETIC AND HAND-DERIVED. No row of the owner's export is in this repo
+     (unit condition 8); the shapes the fixtures reproduce — a value array quoted only when it holds
+     a comma, every `raw_bed_*` row written twice, `+01:00` and `+02:00` in one file — were measured
+     on that export and are recorded in `withings-blocks.js` and the brief, not pasted here.
+
+     THE LEGS THAT COULD GO VACUOUS CARRY A CONTROL BESIDE THEM: the watch frame holds no `deep`
+     AND the mat frame does, a 0 bpm is kept AND a JSON null is nulled, a name match over a foreign
+     header scores 0 AND the same name over the right header scores 0.95. ════════════════════════ */
+    group('Withings Health Mate adapters — the block grammar, the duplicate rows, two stage sets and a watch that never says deep', 'signal-adapters · withings · absence · clock', function (T) {
+      var SA = env.SignalAdapters,
+        SF = env.SignalFrame,
+        SS = env.SignalSpec,
+        W = env.WithingsBlocks;
+      T.ok(
+        'SignalAdapters + SignalFrame + SignalSpec + WithingsBlocks co-loaded (everything below needs all four)',
+        !!(SA && typeof SA.byId === 'function' && SF && SS && W && typeof W.parseBlocks === 'function'),
+        'load withings-blocks.js and adapters/withings-*.js into both runners'
+      );
+      if (!(SA && typeof SA.byId === 'function' && SF && SS && W && typeof W.parseBlocks === 'function')) return;
+
+      // ── the fixture builder: the vendor's own quoting rule, so the splitter meets both shapes ──
+      var q = function (s) {
+        return s.indexOf(',') >= 0 ? '"' + s + '"' : s;
+      };
+      var row = function (stamp, dur, val) {
+        return stamp + ',' + q(JSON.stringify(dur)) + ',' + q(JSON.stringify(val));
+      };
+      var file = function (rows, header) {
+        return [header === undefined ? 'start,duration,value' : header].concat(rows).join('\n') + '\n';
+      };
+      var U = function (d, h, mi, s) {
+        return Date.UTC(2026, 2, d, h, mi, s || 0);
+      };
+
+      /* THE MAT STAGE FIXTURE. Three unique rows, each written TWICE as the vendor writes them; the
+         second row sits at `+02:00` (a clock change inside one file) and the third is the bare
+         single-element shape. Code 9 is in no code table. */
+      var matRows = [row('2026-03-28T23:00:00+01:00', [60, 60, 60], [0, 1, 2]), row('2026-03-29T03:00:00+02:00', [60, 60], [3, 1]), row('2026-03-29T04:00:00+02:00', [60], [9])];
+      var matTxt = file(matRows.concat(matRows));
+      /* THE WATCH STAGE FIXTURE. No duplicates, and the runs are the vendor's own lengths rather
+         than a minute grid: 1,380 s then 180 s then 1,500 s. */
+      var watchTxt = file([row('2026-03-28T23:30:00+01:00', [1380, 180, 1500], [1, 0, 2]), row('2026-03-29T00:30:00+01:00', [120], [3])]);
+      /* THE MAT HEART-RATE FIXTURE. One duplicated row carrying a JSON null, one row whose stamp
+         reads as nothing, and one honest 0 bpm — three different facts that must not collapse. */
+      var hrRow = row('2026-03-28T23:00:00+01:00', [60, 60, 60], [59, null, 61]);
+      var hrTxt = file([hrRow, hrRow, 'not-a-stamp,[60],[60]', row('2026-03-28T23:10:00+01:00', [60], [0])]);
+      var spo2Txt = file([row('2026-03-28T23:05:11+01:00', [15], [97]), row('2026-03-28T23:47:02+01:00', [15], [93])]);
+
+      // ── 1 · the four adapters are registered, and the id IS the file basename ──
+      var IDS = ['withings-bed-sleep', 'withings-bed-hr', 'withings-watch-sleep', 'withings-watch-spo2'];
+      var TYPE = { 'withings-bed-sleep': 'sleepstage', 'withings-bed-hr': 'hr', 'withings-watch-sleep': 'sleepstage', 'withings-watch-spo2': 'spo2' };
+      var ADS = {};
+      IDS.forEach(function (id) {
+        var a = SA.byId(id);
+        ADS[id] = a;
+        T.ok('adapter ' + id + ' is registered', !!(a && typeof a.detect === 'function' && typeof a.parse === 'function'), a ? '' : 'not in SignalAdapters.list()');
+        if (a) {
+          T.eq('…and it declares signalType ' + TYPE[id], a.signalType, TYPE[id]);
+          T.eq('…and vendor Withings', a.vendor, 'Withings');
+        }
+      });
+      if (
+        !IDS.every(function (id) {
+          return ADS[id] && typeof ADS[id].parse === 'function';
+        })
+      )
+        return;
+
+      // ── 2 · the sleepstage signal type: two stage sets, no unit, no resolver ──
+      var SP = SS.sleepstage;
+      T.ok('SignalSpec.sleepstage exists', !!(SP && typeof SP === 'object'));
+      if (SP) {
+        T.eq('…kind samples', SP.kind, 'samples');
+        T.eq('…and NO unit — a stage is a class, not a quantity', SS.unitOf('sleepstage'), null);
+        T.eq('…frameFields are the irregular-sample set', JSON.stringify(SP.frameFields), JSON.stringify(['samples', 'tsMs', 't0Ms']));
+        T.eq('…and it names both stage sets', JSON.stringify(Object.keys(SP.stageSets || {}).sort()), JSON.stringify(['wake-light-deep-rem', 'wake-sleep']));
+        T.eq('…wake-sleep has two classes', JSON.stringify(SP.stageSets['wake-sleep']), JSON.stringify(['wake', 'sleep']));
+        T.ok('…and SignalSpec.types() lists it (the unifier reads that list)', (SS.types() || []).indexOf('sleepstage') >= 0);
+      }
+      /* The Phase-9 emit group exempts `sleepstage` as an auxiliary channel. That exemption is honest only
+         while no node boots on the type, so pin the orchestrate side here: a later host makes this leg red
+         and forces a provider + a schema-valid export over there, rather than a silent skip. */
+      var SO = env.SignalOrchestrate;
+      if (SO && typeof SO.canEmit === 'function') {
+        T.eq('…and SignalOrchestrate holds NO emit host for it, so the Phase-9 AUX exemption hides nothing', SO.canEmit('sleepstage'), false);
+        T.eq('CONTROL · the same call reads true for a type that does have a host', SO.canEmit('spo2'), true);
+      } else T.skip('SignalOrchestrate.canEmit reachable', 'load signal-orchestrate.js into both runners');
+
+      // ── 3 · the splitter: both quoting shapes in one grammar, and the naive split that fails ──
+      var mixed = 'a,"[1,2]",[3]';
+      T.eq('splitRecord · a quoted array and a bare array give THREE fields', JSON.stringify(W.splitRecord(mixed)), JSON.stringify(['a', '[1,2]', '[3]']));
+      T.eq('CONTROL · String.split(",") gives four on the same line, so the hand-written splitter is load-bearing', mixed.split(',').length, 4);
+      T.eq('splitRecord · the "" escape survives', JSON.stringify(W.splitRecord('a,"say ""hi""",b')), JSON.stringify(['a', 'say "hi"', 'b']));
+      T.eq('numArray · a non-array reads null, never []', W.numArray('7'), null);
+      T.eq('CONTROL · …and an array of numbers reads as itself', JSON.stringify(W.numArray('[1,2]')), JSON.stringify([1, 2]));
+
+      // ── 4 · the vendor's duplicate rows: dropped, counted, and the count stays honest at 0 ──
+      var mat = ADS['withings-bed-sleep'].parse(matTxt, {});
+      T.eq('mat · 6 rows read', mat.rowsRead, 6);
+      T.eq('mat · 3 exact duplicates dropped (the vendor writes every raw_bed_* row twice)', mat.rowsDropped.duplicates, 3);
+      T.eq('mat · …and the 3 unique rows expand to 6 samples, not 12', mat.samples.length, 6);
+      var watch = ADS['withings-watch-sleep'].parse(watchTxt, {});
+      T.eq('CONTROL · the watch file carries no duplicates and the count says 0, not null', watch.rowsDropped.duplicates, 0);
+      T.eq('CONTROL · …and it keeps both its rows (4 samples)', watch.samples.length, 4);
+
+      // ── 5 · the clock contract: floating wall-clock tMs, each row's own offset kept ──
+      T.eq('mat · t0Ms is the first sample as floating wall-clock ms', mat.t0Ms, U(28, 23, 0));
+      T.eq('mat · every sample stamp, cumulative inside its block', JSON.stringify(mat.tsMs), JSON.stringify([U(28, 23, 0), U(28, 23, 1), U(28, 23, 2), U(29, 3, 0), U(29, 3, 1), U(29, 4, 0)]));
+      T.eq('mat · the +01:00 row keeps offsetMin 60', mat.samples[0].offsetMin, 60);
+      T.eq('mat · …and the +02:00 row keeps 120 on its OWN samples (utcMs stays recoverable per row)', mat.samples[3].offsetMin, 120);
+      T.eq(
+        'mat · offsetsSeen names both',
+        JSON.stringify(
+          (mat.offsetsSeen || []).slice().sort(function (a, b) {
+            return a - b;
+          })
+        ),
+        JSON.stringify([60, 120])
+      );
+      /* §🔒.1 — tMs is the civil time AS WRITTEN, so the same wall-clock minute under two offsets is
+         the same tMs. That is the contract and not a collision: `offsetMin` carries the difference. */
+      var twoOffsets = W.parseBlocks(file([row('2026-03-29T02:30:00+01:00', [60], [1]), row('2026-03-29T02:30:00+02:00', [60], [1])]), {});
+      T.eq('clock · one wall-clock minute under two offsets gives ONE tMs (floating, §🔒.1)…', twoOffsets.tsMs[0], twoOffsets.tsMs[1]);
+      T.eq('clock · …and two different offsetMin beside it', JSON.stringify(twoOffsets.offsetMin), JSON.stringify([60, 120]));
+
+      // ── 6 · the variable-length runs of the watch, placed by their own durations ──
+      T.eq(
+        'watch · 1,380 s then 180 s place the three samples of row 1 and the single sample of row 2',
+        JSON.stringify(watch.tsMs),
+        JSON.stringify([U(28, 23, 30), U(28, 23, 53), U(28, 23, 56), U(29, 0, 30)])
+      );
+
+      // ── 7 · §∅ — absence is null, and a measured 0 is NOT absence ──
+      var hr = ADS['withings-bed-hr'].parse(hrTxt, {});
+      T.eq('hr · 4 rows read', hr.rowsRead, 4);
+      T.eq('hr · the duplicated row is counted once', hr.rowsDropped.duplicates, 1);
+      T.eq('hr · the unreadable stamp is DROPPED and counted, never anchored to a neighbour', hr.rowsDropped.noStamp, 1);
+      T.eq('hr · 4 samples survive', hr.samples.length, 4);
+      T.eq('hr · the JSON null reads null', hr.samples[1].v, null);
+      T.eq('hr · …and it is counted', hr.samplesAbsent, 1);
+      T.eq('CONTROL · the honest 0 bpm is KEPT as 0 — a value is never read as absence (§∅)', hr.samples[3].v, 0);
+      T.eq('CONTROL · …and the plausibility tripwire counts it rather than deleting it', hr.outOfRange, 1);
+      T.eq('hr · the dropped-stamp row shifted nothing: the last sample sits at its own 23:10', hr.samples[3].tMs, U(28, 23, 10));
+      /* A BLOCK WHOSE DURATION COLUMN GOES ABSENT cannot place what comes after it. The sample with
+         the absent duration still has a stamp of its own, so it survives with `durSec: null`; the
+         rest of the block stops, and the rest of the FILE is untouched. */
+      var durGap = W.parseBlocks(file([row('2026-03-28T23:00:00+01:00', [60, null, 60], [1, 1, 1]), row('2026-03-28T23:20:00+01:00', [60], [2])]), {});
+      T.eq('duration gap · the stamped samples survive, the unplaceable one does not', durGap.tsMs.length, 3);
+      T.eq('duration gap · …the sample with no duration reads durSec null', durGap.durSec[1], null);
+      T.eq('duration gap · …it is counted as malformed', durGap.malformed, 1);
+      T.eq('CONTROL · …and the NEXT row is unaffected', durGap.tsMs[2], U(28, 23, 20));
+
+      // ── 8 · the two stage sets: the mat resolves four classes, the watch resolves two ──
+      T.eq('mat · stageSet declared on the frame', mat.stageSet, 'wake-light-deep-rem');
+      T.eq(
+        "mat · codes 0,1,2,3 read wake,light,deep,rem (verified against the export's own summary)",
+        JSON.stringify(
+          mat.samples.slice(0, 5).map(function (s) {
+            return s.stage;
+          })
+        ),
+        JSON.stringify(['wake', 'light', 'deep', 'rem', 'light'])
+      );
+      T.eq('mat · a code no table names reads null, never a neighbour (§∅)', mat.samples[5].stage, null);
+      T.eq('mat · …and it is counted', mat.unknownCodes, 1);
+      T.eq('mat · the vendor code survives beside the refusal', mat.samples[5].vendorCode, 9);
+      T.eq('watch · stageSet declared as the two-class reading', watch.stageSet, 'wake-sleep');
+      T.eq(
+        'watch · every non-wake code reads `sleep`',
+        JSON.stringify(
+          watch.samples.map(function (s) {
+            return s.stage;
+          })
+        ),
+        JSON.stringify(['sleep', 'wake', 'sleep', 'sleep'])
+      );
+      T.eq('watch · the collapsed finer codes are counted', watch.collapsedToSleep, 2);
+      T.eq(
+        'watch · …and the vendor codes survive as NUMBERS, not stage names',
+        JSON.stringify(
+          watch.samples.map(function (s) {
+            return s.vendorCode;
+          })
+        ),
+        JSON.stringify([1, 0, 2, 3])
+      );
+      /* 🔴 THE OWNER-LEVEL RULE OF THIS UNIT: the watch `deep` is never shown as deep sleep. Over
+         the whole SAMPLE array rather than the stage field alone, so a future sidecar on a sample
+         cannot slip one in. The frame's prose is deliberately outside this leg: the warning and the
+         derivedNote have to NAME the class they refuse, and the next assertion holds them to it. */
+      var watchStr = JSON.stringify(watch.samples);
+      T.ok('watch · no sample carries "deep" or "rem" anywhere in it', watchStr.indexOf('deep') < 0 && watchStr.indexOf('rem') < 0, watchStr.slice(0, 200));
+      T.ok('CONTROL · the mat samples DO carry "deep" — so the assertion above is discriminating', JSON.stringify(mat.samples).indexOf('"deep"') >= 0);
+      T.ok(
+        'watch · …and the frame SAYS it refused the finer classes, in words',
+        /sleep.{0,4}wake|wake.{0,4}sleep/i.test(String(watch.provenance.derivedNote) + (watch.provenance.warnings || []).join(' ')),
+        String(watch.provenance.derivedNote)
+      );
+      T.eq('stageOf · code 2 under wake-sleep is `sleep`', W.stageOf(2, 'wake-sleep'), 'sleep');
+      T.eq('CONTROL · …and under wake-light-deep-rem the same code is `deep`', W.stageOf(2, 'wake-light-deep-rem'), 'deep');
+      T.ok(
+        'stageOf · the wake-sleep table names neither deep nor rem at all',
+        Object.keys(W.CODE_WAKE_SLEEP).every(function (k) {
+          return W.CODE_WAKE_SLEEP[k] === 'wake' || W.CODE_WAKE_SLEEP[k] === 'sleep';
+        }),
+        JSON.stringify(W.CODE_WAKE_SLEEP)
+      );
+
+      // ── 9 · the SpO2 spot reads are irregular, and the frame says the night metrics do not apply ──
+      var sp = ADS['withings-watch-spo2'].parse(spo2Txt, {});
+      T.eq('spo2 · two spot reads', sp.samples.length, 2);
+      T.eq('spo2 · the frame is flagged as spot reads', sp.spotReads, true);
+      T.ok(
+        'spo2 · …and a warning says so in words, on every file',
+        (sp.provenance.warnings || []).some(function (w) {
+          return /spot reads/i.test(w);
+        }),
+        JSON.stringify(sp.provenance.warnings)
+      );
+      ['withings-bed-sleep', 'withings-bed-hr', 'withings-watch-sleep', 'withings-watch-spo2'].forEach(function (id, i) {
+        var fr = [mat, hr, watch, sp][i];
+        T.eq(id + ' · fs is null — these series are irregular by nature, not sampled at a rate', fr.fs, null);
+        T.eq(id + ' · …so the per-sample stamps carry the axis', fr.tsMs.length, fr.samples.length);
+        T.ok(id + ' · validateFrame accepts the frame', SF.validateFrame(fr).ok, JSON.stringify(SF.validateFrame(fr).errors));
+        T.eq(id + ' · usable', fr.usable, true);
+      });
+
+      // ── 10 · a vendor reading is not validated here, and the tier word is the registry's ──
+      var MR = env.MetricRegistry;
+      [
+        ['withings-bed-sleep', mat],
+        ['withings-bed-hr', hr],
+        ['withings-watch-sleep', watch],
+        ['withings-watch-spo2', sp]
+      ].forEach(function (pair) {
+        var fr = pair[1];
+        T.eq(pair[0] + ' · the frame declares itself a vendor derivation', fr.provenance.derived, true);
+        T.ok(pair[0] + ' · …with a note that names the tier', typeof fr.provenance.derivedNote === 'string' && fr.provenance.derivedNote.length > 40, String(fr.provenance.derivedNote).slice(0, 60));
+        /* The note must place the reading on the ladder BELOW validated. Lower-cased first: the
+           sentence may open with the tier word. */
+        var note = String(fr.provenance.derivedNote).toLowerCase();
+        T.ok(pair[0] + ' · …and the note names a tier under `validated`, never claims one', /heuristic|emerging|not validated|validated here/.test(note), note.slice(0, 80));
+      });
+      if (MR && Array.isArray(MR.EVIDENCE_ORDER)) {
+        T.ok('the tier the stage frames name is a rung of the registry ladder, not a word of ours', MR.EVIDENCE_ORDER.indexOf('heuristic') >= 0, MR.EVIDENCE_ORDER.join(','));
+        T.ok('…and it is BELOW validated on it (a vendor stage cannot badge as validated)', MR.EVIDENCE_ORDER.indexOf('heuristic') > MR.EVIDENCE_ORDER.indexOf('validated'));
+      } else T.skip('MetricRegistry ladder reachable', 'the Data Unifier realm carries no metric-registry.js — the ladder is checked in the lanes that do');
+
+      // ── 11 · detection: by filename over a block header, and never by the header alone ──
+      var NAME = {
+        'withings-bed-sleep': 'raw_bed_sleep-state.csv',
+        'withings-bed-hr': 'raw_bed_hr.csv',
+        'withings-watch-sleep': 'raw_tracker_sleep-state.csv',
+        'withings-watch-spo2': 'raw_spo2_auto_spo2.csv'
+      };
+      var head = 'start,duration,value\n';
+      IDS.forEach(function (id) {
+        IDS.forEach(function (other) {
+          var c = ADS[id].detect({ name: NAME[other] }, head);
+          if (id === other) T.eq('detect · ' + id + ' claims its own file at 0.95', c, 0.95);
+          else T.eq('detect · ' + id + ' scores 0 on ' + NAME[other], c, 0);
+        });
+        /* THE CONTROL THAT MATTERS MOST: 27 `raw_bed_*` files and 14 `raw_tracker_*` files in one
+           export share this exact header, so an adapter that claimed the header would claim snoring
+           intensity as heart rate. */
+        T.eq('detect · ' + id + ' scores 0 on another channel of the SAME grammar (raw_bed_snoring.csv)', ADS[id].detect({ name: 'raw_bed_snoring.csv' }, head), 0);
+        T.eq('detect · ' + id + ' scores 0 on its own name over a FOREIGN header', ADS[id].detect({ name: NAME[id] }, 'Date,Time,SpO2,PR\n'), 0);
+        T.eq('detect · ' + id + ' scores 0 on an absent file object', ADS[id].detect(null, head), 0);
+      });
+      var claims = IDS.map(function (id) {
+        return IDS.filter(function (other) {
+          return ADS[other].detect({ name: NAME[id] }, head) > 0;
+        }).length;
+      });
+      T.eq('detect · exactly ONE adapter claims each of the four files (no tie for the unifier to surface)', JSON.stringify(claims), JSON.stringify([1, 1, 1, 1]));
+
+      // ── 12 · the refusals are named, and nothing answers a value over an input it could not read ──
+      var noClock = ADS['withings-bed-sleep'].parse(matTxt, { clock: {} });
+      T.eq('refusal · with no parseTimestamp the frame is unusable', noClock.usable, false);
+      T.ok('refusal · …and the reason names the adapter and the missing parser', /withings-bed-sleep/.test(noClock.reason) && /parseTimestamp/.test(noClock.reason), noClock.reason);
+      T.eq('refusal · …and it answers no samples', noClock.samples, null);
+      var foreign = ADS['withings-bed-hr'].parse('Date,Time,SpO2\n2026-03-28,23:00:00,97\n', {});
+      T.eq('refusal · a foreign header is unusable', foreign.usable, false);
+      T.ok('refusal · …and the reason says which header was wanted', /block header/.test(foreign.reason), foreign.reason);
+      var empty = ADS['withings-bed-hr'].parse(head, {});
+      T.eq('refusal · a header with no rows is unusable', empty.usable, false);
+      T.ok('refusal · …and the reason carries the counts it actually took', /0 rows read/.test(empty.reason), empty.reason);
+      /* CONTROL: every refusal above must be a REFUSAL and not a quiet pass, so the same adapter on
+         a good file must say usable — otherwise the four legs would hold for the wrong reason. */
+      T.eq('CONTROL · the same adapter on a readable file is usable', ADS['withings-bed-hr'].parse(hrTxt, {}).usable, true);
+
+      // ── 13 · the watch adapter's SOURCE never maps a code onto a four-class name ──
+      var src = (env.sources || {})['adapters/withings-watch-sleep.js'];
+      if (typeof src !== 'string' || !src.length) T.skip('adapters/withings-watch-sleep.js source reachable', 'env.sources has no entry in this lane');
+      else {
+        T.ok('source · the watch adapter declares the wake-sleep stage set', /STAGE_SET\s*=\s*'wake-sleep'/.test(src));
+        T.ok("source · …and it never writes the string 'deep' as a stage", !/stage[^\n]*'deep'/.test(src), 'a stage literal appeared in the watch adapter');
+      }
+    });
+
     group('Co-load manifest — single source vs host realms (PPGDEX-FOLLOWUPS §5)', 'co-load · sources · purity · signal-adapters', function (T) {
       var M = env.DexCoload,
         SA = env.SignalAdapters;
@@ -97432,7 +97743,11 @@
         'signal-adapters.js': 'SignalAdapters',
         'signal-orchestrate.js': 'SignalOrchestrate',
         'signal-spec.js': 'SignalSpec',
-        'verdict.js': 'Verdict'
+        'verdict.js': 'Verdict',
+        /* WITHINGS-ADAPTERS (2026-11-29). The Health Mate block grammar the four `withings-*`
+           adapters share. It is the one module of that set with a global to name, which is exactly
+           why it is NOT an adapter: the adapters register into SignalAdapters and expose nothing. */
+        'withings-blocks.js': 'WithingsBlocks'
       };
       // ── RUNTIME_EXEMPT (patterns): DOM classes driven end-to-end by the render-coverage rigs ──
       // (RESOLVE is consulted FIRST, so the shared dex-profile.js → DexProfile is co-loaded, NOT caught here.)
@@ -97443,8 +97758,8 @@
       ];
       // ── RUNTIME_EXEMPT (explicit): the irregular DOM/aux helpers, each named with its covering gate ──
       var EXEMPT_FILES = {
-        /* ── VENDOR ADAPTERS (2026-09-27) ───────────────────────────────────────────────────────────
-           Eleven adapters bundled by the orchestrator shells. They are exempt for a STRUCTURAL reason, not
+        /* ── VENDOR ADAPTERS (2026-09-27; sixteen since WITHINGS-ADAPTERS, 2026-11-29) ─────────────
+           The adapters bundled by the orchestrator shells — `DexCoload.adapters` is the count. They are exempt for a STRUCTURAL reason, not
            a convenient one: each exposes no global whatsoever (measured — zero `root.X =` assignments) and
            self-registers into `SignalAdapters`, so a RESOLVE entry has nothing to name. The exemption is
            only honest because a stronger check already exists and is named in every reason below; if §5's
@@ -97476,6 +97791,14 @@
         'wahoo-rr.js':
           'vendor adapter — exposes NO global of its own; it self-registers into SignalAdapters on load, so there is nothing for a RESOLVE entry to assert. COVERING GATE: `Co-load manifest — single source vs host realms (PPGDEX-FOLLOWUPS §5)` asserts the manifest adapter ids EQUAL the ids actually registered via SignalAdapters.list() (see the self-consistency leg in that group) — an EQUALITY over the whole adapter set, which is strictly stronger than a per-file presence test.',
         'welltory-summary.js':
+          'vendor adapter — exposes NO global of its own; it self-registers into SignalAdapters on load, so there is nothing for a RESOLVE entry to assert. COVERING GATE: `Co-load manifest — single source vs host realms (PPGDEX-FOLLOWUPS §5)` asserts the manifest adapter ids EQUAL the ids actually registered via SignalAdapters.list() (see the self-consistency leg in that group) — an EQUALITY over the whole adapter set, which is strictly stronger than a per-file presence test.',
+        'withings-bed-hr.js':
+          'vendor adapter — exposes NO global of its own; it self-registers into SignalAdapters on load, so there is nothing for a RESOLVE entry to assert. COVERING GATE: `Co-load manifest — single source vs host realms (PPGDEX-FOLLOWUPS §5)` asserts the manifest adapter ids EQUAL the ids actually registered via SignalAdapters.list() (see the self-consistency leg in that group) — an EQUALITY over the whole adapter set, which is strictly stronger than a per-file presence test.',
+        'withings-bed-sleep.js':
+          'vendor adapter — exposes NO global of its own; it self-registers into SignalAdapters on load, so there is nothing for a RESOLVE entry to assert. COVERING GATE: `Co-load manifest — single source vs host realms (PPGDEX-FOLLOWUPS §5)` asserts the manifest adapter ids EQUAL the ids actually registered via SignalAdapters.list() (see the self-consistency leg in that group) — an EQUALITY over the whole adapter set, which is strictly stronger than a per-file presence test.',
+        'withings-watch-sleep.js':
+          'vendor adapter — exposes NO global of its own; it self-registers into SignalAdapters on load, so there is nothing for a RESOLVE entry to assert. COVERING GATE: `Co-load manifest — single source vs host realms (PPGDEX-FOLLOWUPS §5)` asserts the manifest adapter ids EQUAL the ids actually registered via SignalAdapters.list() (see the self-consistency leg in that group) — an EQUALITY over the whole adapter set, which is strictly stronger than a per-file presence test.',
+        'withings-watch-spo2.js':
           'vendor adapter — exposes NO global of its own; it self-registers into SignalAdapters on load, so there is nothing for a RESOLVE entry to assert. COVERING GATE: `Co-load manifest — single source vs host realms (PPGDEX-FOLLOWUPS §5)` asserts the manifest adapter ids EQUAL the ids actually registered via SignalAdapters.list() (see the self-consistency leg in that group) — an EQUALITY over the whole adapter set, which is strictly stronger than a per-file presence test.',
         'entrance-guard.js': 'DOM print/entrance guard (CSS injection, no compute surface) — exercised by the render-coverage bundle boot',
         'ganglior-provenance.js': 'runtime build-provenance helper — exercised by verify-provenance.html GATE A/B + the render-coverage boot',
