@@ -61,6 +61,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { launch } from './pw-launch.mjs';
 import { refuseUnknownArgvOrExit, isCliEntry } from './argv-guard.mjs';
@@ -285,6 +286,9 @@ if (FIGDIR) {
     return {
       clock: asObjects(grid(tableWhose('Offset recovered by cross-correlating'))),
       scored: asObjects(grid(tableWhose('Per-night breakdown'))),
+      /* additive 2026-11-30 — the reference self-noise table of `papers/cpap-flow-reference.html` §3.1.
+         The page renders it; nothing here recomputes a breath. */
+      ref: asObjects(grid(tableWhose('Two independent estimators derived from the same flow signal'))),
       status: say('status'),
       refSummary: say('refSummary'),
       driftSummary: say('driftSummary')
@@ -370,7 +374,15 @@ if (FIGDIR) {
       }
     })(),
     producerCommitNote: PRODUCER_COMMIT_NOTE,
-    invocation: `node tools/resp-acc-headless.mjs <staged-dir> --figures ${path.relative(REPO, FIGDIR) || FIGDIR}`,
+    /* THE INVOCATION IS A REPRODUCTION INSTRUCTION, SO IT MUST NAME A PATH A READER CAN TYPE. A
+       `--figures` directory outside the checkout came out as `../../../tmp/...`, which is a path
+       relative to a tree the reader does not have. An outside directory is now ABSOLUTE and an inside
+       one stays repo-relative (2026-11-30). */
+    /* The URL is part of the invocation, not a detail. The default port 8080 is taken on this box by
+       the doc-search service, and a page served by the WRONG process answers 404, so the run dies at
+       `#folderInput` with a 30 s timeout rather than at the fetch. Recording the port the run used
+       keeps the record reproducible. */
+    invocation: `node tools/resp-acc-headless.mjs <staged-dir> --url ${URL_} --figures ${FIGDIR.startsWith(REPO + path.sep) ? path.relative(REPO, FIGDIR) : path.resolve(FIGDIR)}`,
     generated: day,
     inputs: {
       path: path.resolve(DIR),
@@ -400,6 +412,120 @@ if (FIGDIR) {
   const recPath = path.join(recDir, `acc-resp-cohort-${day}.json`);
   fs.writeFileSync(recPath, `${JSON.stringify(record, null, 2)}\n`);
   console.log(`▸ RECORD → ${recPath}`);
+  /* ── THE SIBLING PAPER'S RECORD (2026-11-30) ──────────────────────────────────────────────────────
+     `papers/cpap-flow-reference.html` publishes §3.1's reference self-noise and §3.2's drift fit, and
+     this tool wrote NEITHER into a record. The cohort record above carries the companion paper's
+     agreement numbers only, and the page's two summary sentences reached the manifest as PROSE
+     (`inclusionRuleVerbatim`), which a `CLAIM … FROM <json>#<pointer>` cannot read. So that paper stayed
+     in the grandfathered set of `tools/paper-claim-marker-baseline.json`.
+
+     Both halves read the SAME dom the manifest reads. The self-noise numbers are the rendered TABLE,
+     and the median is recomputed here and CHECKED against the page's own `#refSummary` sentence — two
+     spellings of one number, where a disagreement REFUSES instead of choosing one. The drift fit lives
+     only in the `#driftSummary` sentence, so a strict regex reads it and refuses on no match: `null`
+     plus the page's own words, never a number this file invented. A corpus with too few locks prints
+     "Too few locks to fit a drift model", and that is an ABSENCE the record states as one (CLAUDE.md §∅). */
+  const refRows = dom.ref || [];
+  const refMaes = refRows.map((r) => num(r['MAE med-vs-count'])).filter((v) => v != null);
+  const refMedian = refMaes.length ? +med(refMaes).toFixed(2) : null;
+  const refSaid = (() => {
+    const m = /([\d.]+)\s*br\/min/.exec(dom.refSummary || '');
+    return m ? parseFloat(m[1]) : null;
+  })();
+  const refDisagrees = refMedian != null && refSaid != null && Math.abs(refMedian - refSaid) > 0.005;
+  const driftM = /Drift fit on\s+(\d+)\s+confidently-locked nights?:\s*([+−-]?[\d.]+)\s*s\/day,\s*residual SD\s*([+−-]?[\d.]+)\s*s\s*\(max\s*([+−-]?[\d.]+)/.exec(dom.driftSummary || '');
+  const sign = (v) => parseFloat(String(v).replace('−', '-'));
+  const refBreaths = refRows.map((r) => num(r.breaths)).filter((v) => v != null);
+  const refRs = refRows.map((r) => num(r.r)).filter((v) => v != null);
+  const clockRows = dom.clock || [];
+  const clockAbsDeltas = clockRows
+    .map((r) => num(r['\u0394 (s)']))
+    .filter((v) => v != null)
+    .map((v) => Math.abs(v));
+  const clockPeakRs = clockRows.map((r) => num(r['peak |r|'])).filter((v) => v != null);
+  /* The digest pins WHICH nights this record speaks for without publishing one of them. */
+  const nightDigest = (() => {
+    const labels = [...refRows, ...clockRows]
+      .map((r) => String(r.Night || ''))
+      .filter(Boolean)
+      .sort();
+    if (!labels.length) return null;
+    return createHash('sha256').update(labels.join('\u0000')).digest('hex').slice(0, 12);
+  })();
+  const refusals = [];
+  if (!refRows.length) refusals.push('the reference self-noise table rendered no row, so no self-noise number is reported');
+  if (refDisagrees) refusals.push(`the median of the rendered table (${refMedian}) and the page's own #refSummary (${refSaid}) disagree, so refMedianMae is withheld`);
+  if (!driftM) refusals.push(`#driftSummary did not match the drift-fit sentence, so every drift number is null — the page said: ${dom.driftSummary}`);
+  const cpapRecord = {
+    schema: 'tepna.published-number-record/1',
+    producer: 'tools/resp-acc-headless.mjs',
+    producerCommit: record.producerCommit,
+    producerCommitNote: PRODUCER_COMMIT_NOTE,
+    invocation: record.invocation,
+    generated: day,
+    /* Its own note, not the cohort record's: that one points a reader at a per-night manifest, and
+       this record publishes no night. The population lives in `result.nightSetDigest`. */
+    inputs: {
+      ...record.inputs,
+      note: 'the staged ACC + CPAP corpus is gitignored (real overnight recordings, never committed and never fetched by the suite); this record publishes pooled figures and a population digest, and names no night'
+    },
+    publishedIn: 'papers/cpap-flow-reference.html §3.1 (reference self-noise) and §3.2 (drift fit)',
+    deterministic: 'the page draws no random number, so one staged tree gives one table',
+    population: {
+      stagedAccFiles: manifest.counts.stagedAccFiles,
+      nightsInRefTable: refRows.length,
+      nightsInClockTable: manifest.counts.inClockTable,
+      note: 'the ref table holds one row per night that produced a usable reference; the clock table holds one row per night the page locked or tried to lock'
+    },
+    refusals,
+    claims: {
+      note: 'read off the page, at the precision the page renders, so CLAIM … FROM … #claims/<key> compares equal',
+      refNights: refRows.length,
+      refMedianMae: refDisagrees ? null : refMedian,
+      refMaeMin: refMaes.length ? +Math.min(...refMaes).toFixed(2) : null,
+      refMaeMax: refMaes.length ? +Math.max(...refMaes).toFixed(2) : null,
+      driftNights: driftM ? parseInt(driftM[1], 10) : null,
+      driftSlopePerDay: driftM ? sign(driftM[2]) : null,
+      driftResidSD: driftM ? sign(driftM[3]) : null,
+      driftResidMax: driftM ? sign(driftM[4]) : null
+    },
+    /* ── POOLED ONLY, and this is a RULE, not a preference ──────────────────────────────────────
+       Owner ruling 2026-09-24: per-night values stay OFF the public repo. A night here is one of the
+       owner's own sleep recordings, and `Night` keys it by its capture stamp, so a row is dated
+       personal data. The first draft of this record published 49 self-noise rows and 49 clock rows.
+       `tools/sigma-corpus-headless.mjs` and `tools/tch-reference-record.mjs` already hold the
+       compliant shape: counts and pooled figures, with a digest that pins the POPULATION and names
+       no night. The paper itself renders no per-night table, so nothing here is published elsewhere.
+       The two summary sentences stay verbatim because each is already pooled over every night. */
+    result: {
+      note: 'pooled figures only — owner ruling 2026-09-24 keeps per-night rows off the public repo',
+      refSummaryVerbatim: dom.refSummary,
+      driftSummaryVerbatim: dom.driftSummary,
+      selfNoisePooled: {
+        nights: refRows.length,
+        maeMin: refMaes.length ? +Math.min(...refMaes).toFixed(2) : null,
+        maeMedian: refMedian,
+        maeMax: refMaes.length ? +Math.max(...refMaes).toFixed(2) : null,
+        breathsTotal: refBreaths.length ? refBreaths.reduce((a, b) => a + b, 0) : null,
+        rMedian: refRs.length ? +med(refRs).toFixed(3) : null
+      },
+      clockPooled: {
+        nights: clockRows.length,
+        absDeltaMedian: clockAbsDeltas.length ? +med(clockAbsDeltas).toFixed(1) : null,
+        absDeltaMax: clockAbsDeltas.length ? +Math.max(...clockAbsDeltas).toFixed(1) : null,
+        peakRMedian: clockPeakRs.length ? +med(clockPeakRs).toFixed(2) : null
+      },
+      nightSetDigest: {
+        digest: nightDigest,
+        note: 'sha256[0:12] over the sorted night labels of the two tables. It pins the POPULATION this record claims and names no night. It does NOT pin the bytes inside a capture, so a re-written recording is invisible to it — re-run the producer to resolve that.'
+      }
+    }
+  };
+  const cpapPath = path.join(recDir, `cpap-flow-reference-${day}.json`);
+  fs.writeFileSync(cpapPath, `${JSON.stringify(cpapRecord, null, 2)}\n`);
+  console.log(`▸ RECORD → ${cpapPath}`);
+  for (const r of refusals) console.log(`    ⚠ ${r}`);
+
   console.log(
     `\n▸ COHORT → ${path.join(FIGDIR, 'cohort-manifest.json')}` +
       `\n    staged ${manifest.counts.stagedAccFiles} ACC file(s) · ${manifest.counts.inClockTable} night(s) in the clock table · ${manifest.counts.scoredNights} scored`

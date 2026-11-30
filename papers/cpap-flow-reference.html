@@ -61,10 +61,41 @@
   <p>Across all 26 nights the two independent flow-derived estimators agree at a median <b>MAE 0.74 brpm</b> (range 0.56–1.19; on three representative nights 0.69, 0.77 and 0.75, with r = 0.805, 0.792, 0.864). Breath-period distributions are tight and unimodal (median 3.60–3.68 s; IQR 3.20–4.08 s), and the fraction of consecutive-period ratios below 0.6 or above 1.67 — the signature of a doubled or missed detection — is <b>2.6–4.5%</b>.</p>
   <div class="callout"><b>Interpretive rule.</b> Treat ≈0.70 brpm as the floor. An algorithm reporting MAE materially below it against this reference is not more accurate than the reference; it is either overfitting the reference's own quirks or being scored on an easier subset. In the companion accelerometer study <span class="cite">[10]</span> the estimator reaches MAE 0.56 brpm only after abstaining on 30% of epochs — i.e. on the retained subset, which is exactly the expected behaviour.</div>
 
+  <div class="callout" style="border:2px solid #2b6cb0;background:#f5f9ff">
+    <b>Bound to a committed record (2026-11-30). The three numbers agree to the digit, over a wider night set.</b>
+    <p style="margin:.6em 0 0">The numbers above come from a run that git never held, so they bind to nothing. A re-run of
+    <code>tools/resp-acc-analysis.html</code> through <code>tools/resp-acc-headless.mjs</code> is now committed as
+    <code>analysis/published-numbers/cpap-flow-reference-2026-11-30.json</code>. It reads the staged tree's
+    CLAIM cpapRefNights = 49 FROM analysis/published-numbers/cpap-flow-reference-2026-11-30.json#claims/refNights nights, where this section states 26, and over that wider set
+    the median self-noise is CLAIM cpapRefMedianMae = 0.74 FROM analysis/published-numbers/cpap-flow-reference-2026-11-30.json#claims/refMedianMae br/min with a range of
+    CLAIM cpapRefMaeMin = 0.56 FROM analysis/published-numbers/cpap-flow-reference-2026-11-30.json#claims/refMaeMin to
+    CLAIM cpapRefMaeMax = 1.19 FROM analysis/published-numbers/cpap-flow-reference-2026-11-30.json#claims/refMaeMax br/min. All three equal the values stated above.</p>
+    <p style="margin:.6em 0 0">The equality is agreement, not identity: the record judges 49 nights and this section judges 26,
+    so the two populations differ and the record cannot stand in for the 26-night cut. The floor of &asymp;0.70 br/min is what
+    the agreement supports, and the run reproduces it.</p>
+  </div>
+
   <h3 class="sub">3.2 The clocks differ by 39 minutes and drift by 0.6 s/day</h3>
   <p>The waveform cross-correlation produces an unambiguous lock: peak |r| up to 0.89, a peak <b>±4 s wide</b>, and a peak-to-p95 ratio of ~5 (the |r| distribution across 10,801 candidate lags has median 0.015, p95 0.044, max 0.218 on the weakest night tested). The recovered offset was <b>−2365 s on 2026-06-06 and −2344 s on 2026-07-13</b>, moving monotonically.</p>
   <p>A correlation-weighted linear fit over the confidently-aligned nights gives <b>+0.589 s/day</b>, with <b>residual SD 1.03 s and maximum residual 2.12 s across 37 days</b>.</p>
   <div class="callout"><b>⚠ The residual SD is implementation-specific, not a property of the method.</b> That 1.03 s was obtained from accelerometer data pre-resampled onto an exactly-25 Hz cached grid. Re-deriving the same locks with <code>resp-acc-analysis.js</code>, which correlates from the raw stream, gives the same slope (<b>+0.791 s/day</b> on its own fitted subset) but a <b>residual SD of 6.87 s (max 16.65 s)</b>. The drift is real and reproducible; its <em>precision</em> depends on how the respiratory channel is built. Any validity tolerance must therefore be derived from the fitted residual (we use 3σ), never hardcoded — a fixed 5 s gate rejected 15 of 26 genuinely-good nights when applied to the noisier locks.</div>
+  <div class="callout" style="border:2px solid #a11;background:#fff6f6">
+    <b>Bound to a committed record (2026-11-30). The drift fit does NOT reproduce, and this is its third value.</b>
+    <p style="margin:.6em 0 0">The same committed record, <code>analysis/published-numbers/cpap-flow-reference-2026-11-30.json</code>, fits the drift over
+    CLAIM cpapDriftNights = 19 FROM analysis/published-numbers/cpap-flow-reference-2026-11-30.json#claims/driftNights confidently-locked nights and reads
+    CLAIM cpapDriftSlope = 0.839 FROM analysis/published-numbers/cpap-flow-reference-2026-11-30.json#claims/driftSlopePerDay s/day, at a residual SD of
+    CLAIM cpapDriftResidSD = 6.52 FROM analysis/published-numbers/cpap-flow-reference-2026-11-30.json#claims/driftResidSD s and a maximum residual of
+    CLAIM cpapDriftResidMax = 18.19 FROM analysis/published-numbers/cpap-flow-reference-2026-11-30.json#claims/driftResidMax s.</p>
+    <p style="margin:.6em 0 0">So the slope has three published values over three runs: +0.589 s/day from the original harness
+    above, +0.791 s/day from the 2026-09-22 re-derivation beside it, and 0.839 s/day here. The residual SD moves with them,
+    from 1.03 s to 6.87 s to 6.52 s. Each run fits its own lock set, and only the last one is committed, so this block
+    corrects neither of the earlier two.</p>
+    <p style="margin:.6em 0 0">What the three runs share is the finding the callout above states: the drift is real and monotone,
+    and its precision is a property of how the respiratory channel is built, not of the method. A validity tolerance must
+    therefore read the fitted residual of the run it judges. A tolerance derived from the 1.03 s fit rejects nights that the
+    6.52 s fit accepts.</p>
+  </div>
+
   <p> Two independent facts make this convincing: the drift is monotone, which a spurious alignment would not be; and the residual is of the order of the epoch-boundary quantisation, not of the search range.</p>
 
   <h3 class="sub">3.3 Drift-consistency beats correlation magnitude as a validity test</h3>
