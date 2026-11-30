@@ -137,11 +137,19 @@ function regenHintFor(bundleFile) {
   return existsSync(join(ROOT, guess)) ? 'run ' + guess : "re-run the app and re-export (this node's regen-*-goldens tool)";
 }
 
-export function embeddedStampCount(fixtureNames, root) {
+/* `pathOf` (third, optional) is for a CALLER THAT KNOWS WHERE A GOLDEN IS. The build itself never
+   searches — it reads the checkout it builds — but `tests/build-core-tests.mjs` runs in the worktree
+   CLAUDE.md §👥.1 mandates, where `uploads/` may be absent. An absent golden is dropped by the rule
+   above, so every leg there read 0, which is the vacuity its own anti-vacuity legs exist to catch.
+   A resolver and not a directory, because the test's rule is PER FILE: this checkout's copy of a
+   committed golden wins, and another tree is consulted only for one this checkout does not hold.
+   It may return null for a golden no tree holds, which stays uncounted exactly as before. */
+export function embeddedStampCount(fixtureNames, root, pathOf) {
+  const at = pathOf || ((k) => join(root || ROOT, 'uploads', k));
   let n = 0;
   for (const k of fixtureNames) {
     try {
-      if (readFileSync(join(root || ROOT, 'uploads', k), 'utf8').includes('"manifestHash"')) n++;
+      if (readFileSync(at(k), 'utf8').includes('"manifestHash"')) n++;
     } catch {
       /* unreadable here => not counted (see above) */
     }

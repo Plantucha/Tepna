@@ -26,6 +26,9 @@ import { createRequire } from 'node:module';
 import { webcrypto } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { committedUploadPath, corpusPath } from '../tools/regen-goldens-core.mjs';
+import { mkdirSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 
 if (!globalThis.crypto) globalThis.crypto = webcrypto; // manifest-gate.js async sha256 needs subtle
 
@@ -238,8 +241,58 @@ async function main() {
      under any build, which says nothing about a stale code identity. The legs below key on the shape
      each golden actually has, and the split stays all-or-nothing INSIDE a shape. A node that silently
      stops stamping its `measurement` goldens still reds here. */
+  /* ════ THE TWO CORPUS RESOLVERS ARE DIFFERENT RULES, AND EACH OWES ITS OWN CONTROL ═══════════
+     Four `npm run check` steps used to red in a checkout whose `uploads/` is absent, having read no
+     corpus byte (measured 2026-11-29 by Osprey, reproduced 2026-11-30: exits 2, 1, 1, 1). The fix
+     gives them two resolvers that must NOT behave alike, so a reading of the source cannot say
+     which is which — these legs run them over a planted tree and a DECOY override instead.
+
+     `corpusPath` is EXCLUSIVE: an override REPLACES every live root. Its leg bites on every machine.
+     `committedUploadPath` is LOCAL-FIRST: a committed artifact this checkout holds is never judged
+     by another tree's copy (`tests/run-tests.mjs` :1488, :1610). Reverse either one and a leg below
+     reds — the asymmetry is the whole point, and a hand-read of the two bodies looks identical.
+     The fourth leg is the §∅ one: no tree holds the file, so the answer is null and never a path. */
   {
-    const { embeddedStampCount } = await import('../tools/build.mjs');
+    const tmp = mkdtempSync(join(tmpdir(), 'dex-corpus-resolve-'));
+    const saved = process.env.DEX_UPLOADS;
+    try {
+      mkdirSync(join(tmp, 'tree', 'uploads', 'sub'), { recursive: true });
+      mkdirSync(join(tmp, 'decoy', 'sub'), { recursive: true });
+      writeFileSync(join(tmp, 'tree', 'uploads', 'sub', 'f.json'), 'LOCAL');
+      writeFileSync(join(tmp, 'decoy', 'sub', 'f.json'), 'DECOY');
+      process.env.DEX_UPLOADS = join(tmp, 'decoy');
+      const local = committedUploadPath(join(tmp, 'tree'), join('uploads', 'sub', 'f.json'));
+      ok(local !== null && readFileSync(local, 'utf8') === 'LOCAL', "committedUploadPath: this checkout's own copy WINS over the override", String(local));
+      const away = committedUploadPath(join(tmp, 'no-such-tree'), join('uploads', 'sub', 'f.json'));
+      ok(away !== null && readFileSync(away, 'utf8') === 'DECOY', 'committedUploadPath: a file this checkout does NOT hold is found where the corpus is', String(away));
+      ok(committedUploadPath(join(tmp, 'no-such-tree'), join('uploads', 'sub', 'gone.json')) === null, 'committedUploadPath: a file NO tree holds is null \u2014 never an invented path (\u2205)');
+      ok(
+        corpusPath(join(tmp, 'tree'), join('uploads', 'sub', 'f.json')) === join(tmp, 'decoy', 'sub', 'f.json'),
+        'corpusPath: the override REPLACES a live local root, so an empty one is still a sound absence control'
+      );
+      ok(corpusPath(join(tmp, 'tree'), join('tools', 'x.mjs')) === join(tmp, 'tree', 'tools', 'x.mjs'), 'corpusPath: a path outside uploads/ is returned untouched');
+    } finally {
+      if (saved === undefined) delete process.env.DEX_UPLOADS;
+      else process.env.DEX_UPLOADS = saved;
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  }
+
+  {
+    const { embeddedStampCount: rawCount } = await import('../tools/build.mjs');
+    /* ONE resolver for every leg below, so the legs cannot disagree about which bytes they read.
+       The goldens are COMMITTED artifacts, so this checkout's copy wins wherever it exists and
+       another tree is consulted only for a golden this one does not hold — in a checkout whose
+       `uploads/` is absent every leg below used to read 0, which is the vacuity its own
+       anti-vacuity legs exist to catch. */
+    const goldenPath = (k) => committedUploadPath(ROOT, join('uploads', k));
+    /* The gate still runs BUILD.MJS's counter — the point of these legs — and only tells it where
+       each golden is. A hand-rolled count here would stop testing the exported function. */
+    const embeddedStampCount = (names) => rawCount(names, null, goldenPath);
+    const readGolden = (k) => {
+      const p = goldenPath(k);
+      return p ? readFileSync(p, 'utf8') : null;
+    };
     const fx = (app) => Object.keys(JSON.parse(readFileSync(join(ROOT, 'provenance', app + '.json'), 'utf8')).fixtures || {});
     /* A golden absent from this checkout is UNKNOWN, never assigned to a shape - the same refusal
        `embeddedStampCount` makes. It is dropped from both lists and counted in neither. */
@@ -250,7 +303,7 @@ async function main() {
       for (const k of fx(app)) {
         let d = null;
         try {
-          d = JSON.parse(readFileSync(join(ROOT, 'uploads', k), 'utf8'));
+          d = JSON.parse(readGolden(k)); // null for a golden no tree holds — the catch below counts it in neither
         } catch {
           unreadable.push(k);
           continue;
