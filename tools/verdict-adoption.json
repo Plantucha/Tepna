@@ -772,6 +772,11 @@
    "status": "exempt",
    "note": "golden-vector parity test for tools/seqnet-infer.mjs and the parityVerdict builder of tools/seqnet-eval.mjs; the verdict words appear only as planted expected statuses asserted against the builder \u2014 it decides nothing itself"
   },
+  "tests/trio-fold-flush-tests.mjs": {
+   "bin": "test",
+   "status": "exempt",
+   "note": "a test file: it SIGTERMs a real tools/trio-batch.mjs fold over a synthetic corpus, then READS the fold verdict the killed run wrote to trio-batch-verdicts.json and asserts its status, its reason and its population arithmetic. It constructs no verdict and prints only `trio-fold-flush: N passing`. It entered the population on 2026-11-30 with the publication rule, which counts the asserted status literals."
+  },
   "tests/verify-manifest.mjs": {
    "bin": "decides",
    "status": "adopted",

@@ -18258,7 +18258,7 @@
       );
       T.ok(
         '…the fold verdict EXCLUDES them rather than counting 0 exports as a failure',
-        /writeFoldVerdict\([^;]{0,160}\{ stopped: codeStop \? notReached : \[\], stopReason: codeStop && codeStop\.reason \}\)/.test(tb),
+        /writeFoldVerdict\([^;]{0,200}\{ stopped: unreached, stopReason: codeStop && codeStop\.reason, stoppedBy \}\)/.test(tb),
         'a night nobody folded has 0 exports on disk, and a plain count reads that as a night that failed'
       );
       T.ok(
@@ -18292,6 +18292,16 @@
         '…and ONE record lands however the run ends',
         /const recordRun = onceOnly\(/.test(tb) && /recordRun\(\{ stoppedBy: null \}\);/.test(tb),
         'the flush and the end of the dispatch both write, and two records over one corpus read as two fold generations'
+      );
+      T.ok(
+        '…and the fold VERDICT rides with it, so a kill writes both or neither',
+        /const recordRun = onceOnly\(\(\{ stoppedBy \}\) => \{[\s\S]{0,400}writeFoldLedger\([\s\S]{0,400}writeFoldVerdict\(/.test(tb),
+        'a verdict left at the end of the dispatch is lost to the same kill, and the verdicts file then keeps only the PLAN verdict — which decided admission before any node ran and reads as a run that went fine'
+      );
+      T.ok(
+        '…naming the signal, not the code split that did not happen',
+        /function stopSentence\(o\) \{/.test(tb) && /const stopWhy = stopSentence\(o\);/.test(tb) && !/const stopWhy = `the run stopped at a code split/.test(tb),
+        'the stop sentence was hardcoded to a code split, so the verdict of a killed run published a cause that did not happen as a machine-readable reason'
       );
 
       /* ── 5 · the vocabulary is closed, and every reason the parent prints is in it ─────────── */
