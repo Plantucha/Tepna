@@ -4,7 +4,7 @@ type: fixed
 ---
 
 Skip the heap retry in `trio-batch` when the cgroup fence cannot hold it.
-A night that dies of heap exhaustion is retried alone at 4096 MB. The only
+`trio-batch` retries a night that dies of heap exhaustion alone at 4096 MB. The only
 measurement at that cap is 4.35 GB peak RSS. The capture box runs the fold
 under `MemoryMax=4G`, `MemorySwapMax=0` and `OOMPolicy=stop`, so there the
 kernel kills the retry, and the unit stops. The log then said "not a cap
