@@ -4,7 +4,7 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** IN-PROGRESS (§2.4 tick fold corrected to the ns modulus — verified 2026-11-16 on one recorded session, see §2.4) · **Created:** 2026-11-14
+**Status:** IN-PROGRESS (item 4's motion reader landed — verified 2026-11-30 over synthetic fixtures; §2.4 tick fold verified 2026-11-16, see §2.4) · **Created:** 2026-11-14
 
 # Muse S Athena — wire protocol, measured (unit `musenative`)
 
@@ -100,6 +100,17 @@ to `<base>_RAWRUNS.txt` (`_RunSidecar`, rule `counter-gap`; a repeat is `counter
   parser cannot serve: a consumer reads motion without a tokeniser, and the gravity reading of §2.6 is
   recorded beside the file at the instant of capture, dated, where §∅ puts a correction. No column
   names an axis: §4 holds the scales open, so the fields keep their wire numbers.
+  - [x] 4r. THE READER, 2026-11-30, unit `musemotion`: `parseMuseMotion` and `parseMuseMotionRuns` in
+    `motiondex-dsp.js`, on `MOTIONDSP` and `MotionDex`.
+  - It hands back the channels in the file's own order, under the file's own labels, and invents no
+    axis name on this side either.
+  - An empty column reads `null`, because 0 is a legal accelerometer reading. A record-index step
+    reads a gap, and the gap's size reads `null` when the sidecar counted no lost records.
+  - It reads the sidecar's own `rule=` first. A `stuck`-rule file therefore refuses, rather than
+    report hold-run lengths as lost records.
+  - §2.6's 16 384 counts per g rides beside the rows as a citation, and it scales nothing. `_hostAxis`
+    carries `DexClock.hostAxis`'s own answer (§🔒.7), and the reader applies no correction: no
+    position in this node consumes a motion sample yet.
 - [x] 5. `run_muse_athena` in `capture.py` on the `run_polar` pattern (bleak in the daemon, reconnect, status);
   `capture-host/check.sh` at the 100 % floor. The Gen 1–2 path is not touched.
 - [ ] 6. Branch to the relay for the PR; Wren measures on the box. No deploy by Finch.
