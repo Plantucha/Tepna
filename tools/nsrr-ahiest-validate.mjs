@@ -151,6 +151,68 @@ export function liveStat(rows) {
   return { label: 'median paired gain |err(ODI4)| − |err(Kulkas)|, events/h  (>0 ⇒ Kulkas better)', value: median(gain), halfWidth: hw, n: gain.length, detail: det };
 }
 
+/* ── THE PRE-STATED BAND ════════════════════════════════════════════════
+   `preStated` names the commit that FROZE this band, and that commit landed before this run scored
+   its first record. The order is checkable from git, which is the whole point: a band written after
+   the number is a number and not a test (HELD-OUT-BAND-CAMPAIGN-2026-09-22-BRIEF §2.1, §2.3).
+   The run also scores only records this scorer has never seen — the pool's `--skip` names that
+   slice — because a band written by someone who has seen a record's number does not test it.
+   THE BAND, AS FROZEN: PASS when the median paired gain is above +0.5 events/h, FAIL below -0.5,
+   SHORTFALL between. ⚠ `direction` has no strict form in the contract's vocabulary (lte|gte|eq|
+   within), so the declaration reads `gte` 0.5 while `verdict()` applies the band as written, which
+   is STRICTLY greater. The band is the thing that was frozen; the four-field declaration is how the
+   contract summarises it. */
+export const CRITERION = Object.freeze({
+  name: 'median_paired_gain_abs_err_odi4_minus_abs_err_kulkas',
+  threshold: 0.5,
+  unit: 'events/h',
+  direction: 'gte',
+  minN: 100,
+  preStated: 'de6f819bd — briefs/HELD-OUT-BAND-CAMPAIGN-2026-09-22-BRIEF.md §5a'
+});
+
+/* THREE outcomes, because the frozen band has three arms: the middle one is a real answer and not
+   a near-miss of PASS. SHORTFALL says the elaborate estimate neither beat the trivial one by the
+   pre-stated margin nor lost to it by that margin. */
+export function verdict(stat) {
+  const n = stat && stat.n ? stat.n : 0;
+  if (n < CRITERION.minN) return { status: 'UNDERPOWERED', reason: 'the pre-stated minimum is ' + CRITERION.minN + ' paired records and this run scored ' + n };
+  if (stat.value == null) return { status: 'UNKNOWN', reason: 'the median paired gain is null over ' + n + ' scored record(s) \u2014 there is no number to hold against the band' };
+  const t = CRITERION.threshold;
+  if (stat.value > t) return { status: 'PASS', reason: null };
+  if (stat.value < -t) return { status: 'FAIL', reason: 'median paired gain ' + stat.value + ' events/h is below the pre-stated -' + t + ': ahiKulkas is the WORSE estimate by more than the margin' };
+  return { status: 'SHORTFALL', reason: 'median paired gain ' + stat.value + ' events/h is inside +/-' + t + ' \u2014 neither estimate beats the other by the pre-stated margin' };
+}
+
+/* --verdict-sample: synthetic rows through the REAL liveStat and the REAL band — no EDF, no corpus,
+   no git. The adoption check reads this object, so it exercises the band itself and never a copy of
+   it. The reference varies record to record, because a constant reference makes pearson's r 0/0. */
+export function sampleRows(n) {
+  return Array.from({ length: n }, (_, i) => {
+    const scoredAHI = 10 + (i % 7);
+    return { bothPresent: true, scoredAHI, ahiODI4: scoredAHI + 2, ahiKulkas: scoredAHI + 1, errODI4: 2, errKulkas: 1 };
+  });
+}
+
+async function printVerdictSample() {
+  /* dynamic, CLI-only: a pool worker importing this scorer must never pull the pool in again */
+  const pool = await import('./nsrr-score-pool.mjs');
+  const rows = sampleRows(120);
+  console.log(
+    JSON.stringify(
+      pool.poolVerdict(
+        { CRITERION, verdict, liveStat },
+        liveStat(rows),
+        rows,
+        { total: 120 },
+        { scorerSpec: './nsrr-ahiest-validate.mjs', commit: null, commitReason: '--verdict-sample: synthetic rows, no code identity claimed', at: '2026-09-22T00:00:00Z' }
+      ),
+      null,
+      1
+    )
+  );
+}
+
 /* ── selftest ═════════════════════════════════════════════════════════════════════════════════ */
 function selftest() {
   let bad = 0,
@@ -200,6 +262,16 @@ function selftest() {
   );
   A('liveStat: refuses a half-width below the floor', liveStat(better.slice(0, 2)).halfWidth === null);
 
+  /* ── the pre-stated band ────────────────────────────────────────────────────────────────── */
+  const vs = (value, n) => verdict({ value, n }).status;
+  A('band: the frozen margin is 0.5 events/h and names the commit that froze it', CRITERION.threshold === 0.5 && CRITERION.unit === 'events/h' && /de6f819bd/.test(CRITERION.preStated));
+  A('band: a gain above the margin PASSES', vs(0.6, 200) === 'PASS');
+  A('band: a loss beyond the margin FAILS', vs(-0.6, 200) === 'FAIL');
+  A('band: between the two is SHORTFALL, which is an ANSWER and not a soft PASS', vs(0.1, 200) === 'SHORTFALL' && vs(-0.1, 200) === 'SHORTFALL');
+  A('band: the edges are STRICT, as frozen — exactly +0.5 is not a PASS', vs(0.5, 200) === 'SHORTFALL' && vs(-0.5, 200) === 'SHORTFALL');
+  A('band: under the pre-stated minimum n it is UNDERPOWERED, never PASS', vs(0.6, 99) === 'UNDERPOWERED');
+  A('band: the UNDERPOWERED reason names the minimum AND the count as numbers', /100/.test(verdict({ value: 1, n: 99 }).reason) && /99/.test(verdict({ value: 1, n: 99 }).reason));
+  A('band: §∅ a null statistic is UNKNOWN with a reason, never 0 and never a SHORTFALL', vs(null, 200) === 'UNKNOWN' && verdict({ value: null, n: 200 }).reason != null);
   console.log('\n' + (bad ? '✗ ' + bad + ' failed' : '✓ all ' + good + ' assertions passed'));
   return bad ? 1 : 0;
 }
@@ -210,6 +282,10 @@ if (IS_CLI) {
      anything else is refused rather than ignored. The read is also the DISCOVERY the gates key on —
      the CI loop finds a tool by grepping the literal `--selftest` out of `tools/*.mjs`, and this file
      carried it ZERO times, so these assertions ran in neither gate until 2026-10-21. */
-  refuseUnknownArgvOrExit(process.argv.slice(2), { boolean: ['--selftest'] }, { tool: 'nsrr-ahiest-validate' });
+  refuseUnknownArgvOrExit(process.argv.slice(2), { boolean: ['--selftest', '--verdict-sample'] }, { tool: 'nsrr-ahiest-validate' });
+  if (process.argv.includes('--verdict-sample')) {
+    await printVerdictSample();
+    process.exit(0);
+  }
   process.exit(selftest());
 }

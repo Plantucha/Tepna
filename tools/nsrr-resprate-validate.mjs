@@ -202,6 +202,66 @@ export function liveStat(rows) {
   return { label: 'median (proxy − belt reference), brpm', value: median(d), halfWidth: hw, n: d.length, detail: det };
 }
 
+/* ── THE PRE-STATED BAND ════════════════════════════════════════════════
+   `preStated` names the commit that FROZE this band, and that commit landed before this run scored
+   its first record. The order is checkable from git, which is the whole point: a band written after
+   the number is a number and not a test (HELD-OUT-BAND-CAMPAIGN-2026-09-22-BRIEF §2.1, §2.3).
+   The run also scores only records this scorer has never seen — the pool's `--skip` names that
+   slice — because a band written by someone who has seen a record's number does not test it.
+   THE BAND, AS FROZEN: PASS when the median (proxy - belt) bias is within +/-2 brpm, else FAIL,
+   over CONTROL-CLEAN records only. `liveStat` already excludes a record whose two belts disagree by
+   more than CTRL_MAX_BRPM, so `stat.n` IS the control-clean count the minimum is stated over. */
+export const CRITERION = Object.freeze({
+  name: 'median_abs_proxy_minus_belt_bias_control_clean',
+  threshold: 2,
+  unit: 'brpm',
+  direction: 'lte',
+  minN: 100,
+  preStated: 'de6f819bd — briefs/HELD-OUT-BAND-CAMPAIGN-2026-09-22-BRIEF.md §5a'
+});
+
+export function verdict(stat) {
+  const n = stat && stat.n ? stat.n : 0;
+  if (n < CRITERION.minN) return { status: 'UNDERPOWERED', reason: 'the pre-stated minimum is ' + CRITERION.minN + ' control-clean records and this run scored ' + n };
+  if (stat.value == null) return { status: 'UNKNOWN', reason: 'the median bias is null over ' + n + ' control-clean record(s) \u2014 there is no number to hold against the band' };
+  const t = CRITERION.threshold;
+  if (Math.abs(stat.value) <= t) return { status: 'PASS', reason: null };
+  return { status: 'FAIL', reason: 'median proxy-minus-belt bias ' + stat.value + ' brpm exceeds the pre-stated +/-' + t + ' brpm' };
+}
+
+/* --verdict-sample: synthetic rows through the REAL liveStat and the REAL band — no EDF, no corpus,
+   no git. The adoption check reads this object, so it exercises the band itself and never a copy of
+   it. Every control is clean, so `stat.n` is the control-clean count the minimum is stated over. */
+export function sampleRows(n) {
+  return Array.from({ length: n }, (_, i) => ({
+    delta: ((i % 3) - 1) * 0.5,
+    ctrlAbsDiff: 0.1,
+    proxy: 14 + ((i % 3) - 1) * 0.5,
+    ref: 14,
+    proxyAtEdge: false,
+    refAboveBand: false
+  }));
+}
+
+async function printVerdictSample() {
+  /* dynamic, CLI-only: a pool worker importing this scorer must never pull the pool in again */
+  const pool = await import('./nsrr-score-pool.mjs');
+  const rows = sampleRows(120);
+  console.log(
+    JSON.stringify(
+      pool.poolVerdict(
+        { CRITERION, verdict, liveStat },
+        liveStat(rows),
+        rows,
+        { total: 120 },
+        { scorerSpec: './nsrr-resprate-validate.mjs', commit: null, commitReason: '--verdict-sample: synthetic rows, no code identity claimed', at: '2026-09-22T00:00:00Z' }
+      ),
+      null,
+      1
+    )
+  );
+}
+
 /* ── selftest ═════════════════════════════════════════════════════════════════════════════════ */
 function selftest() {
   let bad = 0,
@@ -267,6 +327,16 @@ function selftest() {
       A('proxy cannot report above ' + PROXY_HI_BRPM + ' brpm even when driven at 30 (got ' + (fast && fast.respRateBpm) + ')', fast && fast.respRateBpm <= PROXY_HI_BRPM);
       A("proxy's 'Fast (>20)' label is UNREACHABLE — its own ceiling is " + PROXY_HI_BRPM, fast && fast.respRateLabel !== 'Fast (>20)');
       A('proxy cannot report below ' + PROXY_LO_BRPM + ' brpm even when driven at 4 (got ' + (slow && slow.respRateBpm) + ')', slow && slow.respRateBpm >= PROXY_LO_BRPM);
+
+      /* ── the pre-stated band ────────────────────────────────────────────────────────────────── */
+      const vs = (value, n) => verdict({ value, n }).status;
+      A('band: the frozen band is +/-2 brpm and names the commit that froze it', CRITERION.threshold === 2 && CRITERION.unit === 'brpm' && /de6f819bd/.test(CRITERION.preStated));
+      A('band: a bias inside the band PASSES', vs(1, 200) === 'PASS' && vs(-1, 200) === 'PASS');
+      A('band: the edge is INSIDE, as frozen', vs(2, 200) === 'PASS' && vs(-2, 200) === 'PASS');
+      A('band: a bias beyond either edge FAILS', vs(2.1, 200) === 'FAIL' && vs(-2.1, 200) === 'FAIL');
+      A('band: the minimum is stated over CONTROL-CLEAN records, which is what liveStat counts', /control-clean/.test(verdict({ value: 1, n: 99 }).reason) && vs(1, 99) === 'UNDERPOWERED');
+      A('band: the UNDERPOWERED reason names the minimum AND the count as numbers', /100/.test(verdict({ value: 1, n: 99 }).reason) && /99/.test(verdict({ value: 1, n: 99 }).reason));
+      A('band: §∅ a null statistic is UNKNOWN with a reason, never a PASS at 0', vs(null, 200) === 'UNKNOWN' && verdict({ value: null, n: 200 }).reason != null);
       console.log('\n' + (bad ? '✗ ' + bad + ' failed' : '✓ all ' + good + ' assertions passed'));
       process.exit(bad ? 1 : 0);
     });
@@ -278,6 +348,10 @@ if (IS_CLI) {
      anything else is refused rather than ignored. The read is also the DISCOVERY the gates key on —
      the CI loop finds a tool by grepping the literal `--selftest` out of `tools/*.mjs`, and this file
      carried it ZERO times, so these assertions ran in neither gate until 2026-10-21. */
-  refuseUnknownArgvOrExit(process.argv.slice(2), { boolean: ['--selftest'] }, { tool: 'nsrr-resprate-validate' });
+  refuseUnknownArgvOrExit(process.argv.slice(2), { boolean: ['--selftest', '--verdict-sample'] }, { tool: 'nsrr-resprate-validate' });
+  if (process.argv.includes('--verdict-sample')) {
+    await printVerdictSample();
+    process.exit(0);
+  }
   await selftest();
 }
