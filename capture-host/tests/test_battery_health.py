@@ -324,3 +324,47 @@ def test_the_step_reads_a_corrupt_state_as_none(tmp_path):
     (caps / bh.STATE_NAME).write_text("[1, 2]")
     asyncio.run(capture._battery_health_step(str(caps), [RING], None, dt.date(2026, 9, 3)))
     assert json.loads((caps / bh.STATE_NAME).read_text()) == {"done": []}
+
+
+# ── the `battery_mv` tail column: both readers keep working, on old files and on new ─────────────────
+
+NEW_HDR = HDR.rstrip("\n") + ";battery_mv\n"
+
+
+def _write_link_with_mv(folder, rows, dev, mv="3010"):
+    """A LINK file in the 2026-11-29 layout: the cell voltage in a tenth column."""
+    folder.mkdir(parents=True, exist_ok=True)
+    with open(folder / "Tepna_20260901220000_LINK.csv", "w") as fh:
+        fh.write("# adapter=AA:BB:CC:DD:EE:00 hci=hci0\n" + NEW_HDR)
+        for t, b in rows:
+            fh.write(f"{t.isoformat(timespec='milliseconds')};{dev['name']};1;-60;{b};0;0;1;{dev['address']};{mv}\n")
+
+
+def test_both_LINK_readers_read_the_percent_from_a_file_that_CARRIES_the_voltage(tmp_path):
+    """Forward compatibility, which is the half an added column can break. Both readers find their
+    columns by NAME, so a tenth column cannot move the reading onto another field — this measures it
+    rather than trusting the comment that says so."""
+    import battery_history
+
+    night = tmp_path / "2026-09-01"
+    _write_link_with_mv(night, _rows(T0, 5, 80, per_row=1.0), RING)
+    lows: dict = {}
+    battery_history.read_link(str(night / "Tepna_20260901220000_LINK.csv"), lows)
+    assert list(lows) == [RING["name"]]
+    assert min(lows[RING["name"]].values()) == 76
+    rows = bh._band_rows([str(night)], "2026-09-01", [RING])
+    assert [b for _t, b in rows[RING["name"]]] == [80, 79, 78, 77, 76]
+
+
+def test_both_LINK_READERS_still_read_a_file_from_BEFORE_the_voltage_column(tmp_path):
+    """And backward compatibility: every LINK file on the box today has nine columns. A reader that
+    needed the tenth would lose every night already captured."""
+    import battery_history
+
+    night = tmp_path / "2026-09-02"
+    _write_link(night, _rows(T0, 5, 80, per_row=1.0), RING)
+    lows: dict = {}
+    battery_history.read_link(str(night / "Tepna_20260901220000_LINK.csv"), lows)
+    assert lows[RING["name"]] and min(lows[RING["name"]].values()) == 76
+    rows = bh._band_rows([str(night)], "2026-09-01", [RING])
+    assert [b for _t, b in rows[RING["name"]]] == [80, 79, 78, 77, 76]

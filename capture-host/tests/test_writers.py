@@ -822,3 +822,59 @@ def test_the_geo_header_defaults_to_absent_so_existing_callers_are_unchanged(tmp
     w = writers.HostClockLogWriter(str(p), fsync=False)
     w.close()
     assert p.read_text().splitlines()[0].startswith("Phone timestamp;")
+
+
+# ── the LINK sidecar's cell voltage: `battery_mv`, appended at the tail ───────────────────────────────
+
+
+def _link_rows(tmp_path, name, **kw):
+    p = tmp_path / name
+    w = writers.LinkLogWriter(str(p), fsync=False)
+    w.write(_dt.datetime(2026, 11, 29, 2, 14, 0), "Muse-ABC", True, -61, 1, **kw)
+    w.close()
+    return [ln for ln in p.read_text().splitlines() if not ln.startswith("#")]
+
+
+def test_the_LINK_header_ends_with_the_cell_voltage_and_moves_no_column(tmp_path):
+    """`battery_pct` is a FUEL GAUGE reading and a gauge is not a voltage: the Muse read 1 % for
+    3 h 54 min before its cell was empty, at 3.01 V. Until now the volts reached the live status and
+    the night kept nothing. The column appends at the TAIL, after `address`, so every reader keeps the
+    positions it already reads — the same discipline `link_epoch` and `address` were added under."""
+    head = _link_rows(tmp_path, "v_LINK.csv", battery_mv=3010)[0].split(";")
+    assert head[:9] == [
+        "Phone timestamp",
+        "device",
+        "connected",
+        "rssi_dbm",
+        "battery_pct",
+        "frames_dropped",
+        "frames_duplicated",
+        "link_epoch",
+        "address",
+    ]
+    assert head[9] == "battery_mv" and len(head) == 10
+
+
+def test_the_cell_voltage_is_written_where_a_device_reports_one(tmp_path):
+    row = _link_rows(tmp_path, "m_LINK.csv", battery_mv=3010)[1].split(";")
+    assert row[4] == "1", "the gauge says 1 %"
+    assert row[9] == "3010", "and the volts say the cell is nearly empty"
+
+
+def test_a_device_that_reports_no_voltage_leaves_the_cell_BLANK(tmp_path):
+    """§∅. Every device but the headband reports no cell voltage, so the cell is blank. A 0 there would
+    read as a flat cell, which is a measurement nothing made."""
+    rows = _link_rows(tmp_path, "b_LINK.csv")
+    assert rows[1].split(";")[9] == ""
+    assert rows[1].endswith(";"), "the row still carries the column, empty"
+    assert "0" != rows[1].split(";")[9]
+
+
+def test_the_voltage_argument_is_LAST_and_defaults_to_absent(tmp_path):
+    """The back-compat rule for an added argument: keyword, with a default, at the end. Every existing
+    call site writes the same bytes it wrote before the column existed, plus the trailing separator."""
+    import inspect
+
+    params = list(inspect.signature(writers.LinkLogWriter.write).parameters)
+    assert params[-1] == "battery_mv"
+    assert inspect.signature(writers.LinkLogWriter.write).parameters["battery_mv"].default is None
