@@ -157,6 +157,11 @@ minute, on 9 nights (2026-11-15 to 11-23). `muse_athena.gauge` reads the resolve
 | 16–17 | signed current, raw | median −72 to −84 on discharge |
 | 18–19 | temperature × 256 °C | 22 to 33 °C |
 
+**The cell voltage now lands in a file.** Since 2026-11-29 the LINK sidecar carries `battery_mv` as its
+last column, from `gauge.cell_mv` through the live status. Before that the voltage reached the status and
+the night kept nothing, so a 1 % reading on a recorded night could not be told from a 1 % reading on a
+full cell. Only a device that reports a cell voltage fills the column; every other device leaves it blank.
+
 **6.5 EEG layout and electrodes, from the worn capture (preset p1041).** Fields j and j + 8 of a `0x12` record are the
 same channel (correlation 0.90 for 0↔8 and 3↔11; medians and spreads equal pairwise). So a record is **2 samples × 8
 channels, sample after sample, 256 Hz**. Events done by the owner while recording:

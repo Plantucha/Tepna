@@ -364,6 +364,7 @@ def test_link_log_layout_and_connected_flag(tmp_path):
         "frames_duplicated",
         "link_epoch",
         "address",
+        "battery_mv",
     ]
     up, down = (r.split(";") for r in _rows(str(p)))
     assert up[1:5] == ["Polar H10", "1", "-56", "80"]
@@ -544,8 +545,12 @@ def test_link_row_carries_the_address(tmp_path):
     w.write(WHEN, "Polar Verity Sense", True, -61, 94, None, None, 3, "24:AC:AC:0C:30:1E")
     w.close()
     head, row = p.read_text().strip().split("\n")
-    assert head.endswith(";address"), "address must be the LAST column (never shift an existing one)"
-    assert row.split(";")[-1] == "24:AC:AC:0C:30:1E"
+    cols = head.split(";")
+    # `battery_mv` was APPENDED after `address` on 2026-11-29, so `address` is no longer the last
+    # column. The contract this test holds is the one that matters: an existing column never SHIFTS.
+    assert cols[8] == "address", "address keeps its own column (never shift an existing one)"
+    assert cols[-1] == "battery_mv", "a new column is appended, never inserted"
+    assert row.split(";")[8] == "24:AC:AC:0C:30:1E"
 
 
 def test_a_rename_leaves_the_address_stable(tmp_path):
@@ -1256,6 +1261,30 @@ def test_the_note_is_GENERATED_from_the_tag_list_not_typed_beside_it():
     moved = writers.sidecar_note_text(("LINK", "NEWTAG"))
     assert "#   NEWTAG\n" in moved, "the text follows the list it is handed"
     assert "#   OXYFRAME\n" not in moved, "…and only that list"
+
+
+def test_the_note_declares_the_link_columns_no_producer_fills(tmp_path):
+    """The night says which of its own columns can never hold a number.
+
+    `frames_dropped` and `frames_duplicated` are empty in all 450 LINK files on the box — 705 328 rows,
+    not one value — because nothing counts BLE frame loss. Empty is not zero, and a script already
+    coerced it and reported "no drops". The pair stays in the header (`link_epoch` and `address` sit
+    after it), so the declaration is what a reader gets, generated from one tuple. Asserting each name
+    against the REAL header is the half that matters: a column renamed or retired without the note
+    following makes this red.
+    """
+    import writers
+
+    text = writers.sidecar_note_text()
+    w = writers.LinkLogWriter(str(tmp_path / "l.csv"), fsync=False)
+    w.close()
+    head = next(ln for ln in (tmp_path / "l.csv").read_text().splitlines() if not ln.startswith("#"))
+    for col in writers.UNPRODUCED_LINK_COLUMNS:
+        assert f"#   {col}\n" in text, col
+        assert col in head.split(";"), f"{col} is declared unproduced and is not a column at all"
+    assert "never a zero" in text, "the note must say WHY the blank is not a 0"
+    moved = writers.sidecar_note_text(unproduced=("frames_dropped",))
+    assert "#   frames_duplicated\n" not in moved, "the text follows the list it is handed"
 
 
 def test_nightqc_filters_on_the_SAME_list_the_note_prints():
