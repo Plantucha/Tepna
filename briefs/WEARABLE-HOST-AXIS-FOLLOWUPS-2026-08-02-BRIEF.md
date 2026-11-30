@@ -19,7 +19,7 @@ is the error in an assumption.
 > **The `quantizedShare ≥ 99 %` discriminator was correct when measured and is no longer sufficient.**
 > On 2026-07-27 `capture-host/capture.py` gained a rate-SLEW estimator (`_O2PPG_EST_SLEW`): `step_s`
 > now moves as the measured rate drifts, so the accumulated `sensor_ns` column stopped being a
-> singleton delta set. Measured on a real 2026-08-03 night: **`quantizedShare` 0.00083**, i.e. the
+> singleton delta set. Measured on a real night after that change: **`quantizedShare` 0.00083**, i.e. the
 > fingerprint is gone — while the axis became *more* synthetic, not less. `capture.py` accumulates
 > `self.ns += step_ns` from a step estimated against HOST arrival times; the ring contributes sample
 > ORDER and nothing else.
@@ -103,16 +103,21 @@ The brief predicted the O2Ring legs would move and the Polar pair barely would. 
 order of magnitude on both nights that have a directly comparable before/after** (same nights, same
 tool, baseline = `CLOCK-CLOSURE-THREE-SOURCE` §1):
 
+> **Night labels are ordinals, not dates (de-dated 2026-11-30).** Nights 1 to 40 are the 40 nights of
+> the F3-quater table, in capture order. Night 41 is the one later night that F5 names. The owner ruled
+> on 2026-09-24 that per-night values stay off the public repo. Dates that say when code changed or
+> when work ran stay as dates.
+
 | night | closure BEFORE | closure AFTER | H10↔Verity BEFORE | AFTER |
 |---|---|---|---|---|
-| 2026-07-25 | **101.2 ppm** | **−15.5 ppm** — now `consistent` | 93.9 | 73 |
-| 2026-07-28 | **58.4 ppm** | **−11.4 ppm** | 39.2 | 22 |
+| 35 | **101.2 ppm** | **−15.5 ppm** — now `consistent` | 93.9 | 73 |
+| 38 | **58.4 ppm** | **−11.4 ppm** | 39.2 | 22 |
 
-2026-07-25 now *passes* its own consistency test. 2026-07-28 is still flagged INCONSISTENT, but against
+Night 35 now *passes* its own consistency test. Night 38 is still flagged INCONSISTENT, but against
 a tolerance that scales with leg drift and has tightened to 5 ppm — a stricter bar than it previously
 failed at 58 ppm.
 
-Best night of the fold: **2026-07-09 — 100 % beat correspondence vs a 24 % chance control, IQR 10 ms.**
+Best night of the fold: **night 22 — 100 % beat correspondence vs a 24 % chance control, IQR 10 ms.**
 
 ## F3 · Three-cornered hat — the exposure was NARROWER than this brief claimed
 
@@ -138,8 +143,8 @@ night set.
 
 **Of the 40 trio nights, 25 carry `quality.timingSource` — the field the host-axis work added — and 15
 do not.** The 15 were exported before that change and never regenerated (mtimes 2026-07-31 vs 08-03).
-The split is **perfectly confounded with date**: every night 2026-06-10…07-13 is post, every night
-07-16…07-30 is pre. So a comparison between date ranges is also a comparison between code versions, and
+The split is **perfectly confounded with date**: nights 1 to 25 are all post, and nights
+26 to 40 are all pre. So a comparison between date ranges is also a comparison between code versions, and
 no subsetting of this corpus separates them.
 
 **The size of the confound, one run, one estimator:**
@@ -184,46 +189,46 @@ where a member's σ is ~0 by construction rather than by measurement).
 
 | night | cohort | n | σ ECGDex | σ PpgDex | σ OxyDex | est |
 |---|---|---|---|---|---|---|
-| 2026-06-10 | post | 85 | 0.17 | 0.48 | 1.03 | ✓ |
-| 2026-06-11 | post | 92 | 0.80 | 2.71 | 0.01 | ✓ |
-| 2026-06-12 | post | 85 | 1.27 | 7.16 | 2.16 | ✓ |
-| 2026-06-14 | post | 88 | 0.69 | 3.17 | 0.01 | ✓ |
-| 2026-06-15 | post | 83 | 0.04 | 7.02 | 1.49 | ✓ |
-| 2026-06-16 | post | 71 | 0.24 | 5.33 | 1.11 | ✓ |
-| 2026-06-19 | post | 77 | 0.56 | 0.37 | 0.81 | ✓ |
-| 2026-06-20 | post | 88 | 0.60 | 3.21 | 2.05 | ✓ |
-| 2026-06-24 | post | 73 | 1.23 | 1.85 | 0.07 | — |
-| 2026-06-25 | post | 83 | 0.65 | 4.35 | 1.12 | ✓ |
-| 2026-06-27 | post | 82 | 0.27 | 2.54 | 1.47 | ✓ |
-| 2026-06-28 | post | 84 | 0.33 | 0.91 | 3.25 | ✓ |
-| 2026-06-29 | post | 67 | 1.29 | 4.47 | 0.04 | ✓ |
-| 2026-06-30 | post | 67 | 0.91 | 1.45 | 1.64 | ✓ |
-| 2026-07-01 | post | 86 | 0.49 | 0.32 | 0.52 | ✓ |
-| 2026-07-02 | post | 67 | 0.06 | 0.44 | 1.16 | ✓ |
-| 2026-07-04 | post | 44 | 0.02 | 10.45 | 1.28 | ✓ |
-| 2026-07-05 | post | 57 | 0.27 | 0.44 | 0.83 | ✓ |
-| 2026-07-06 | post | 80 | 0.95 | 6.22 | 0.04 | ✓ |
-| 2026-07-07 | post | 74 | 3.36 | 5.19 | 0.01 | — |
-| 2026-07-08 | post | 71 | 0.46 | 2.42 | 1.67 | ✓ |
-| 2026-07-09 | post | 82 | 0.29 | 0.00 | 0.85 | ✓ |
-| 2026-07-11 | post | 20 | 0.30 | 1.03 | 0.44 | ✓ |
-| 2026-07-12 | post | 81 | 0.78 | 6.67 | 0.03 | ✓ |
-| 2026-07-13 | post | 73 | 0.87 | 1.54 | 3.00 | ✓ |
-| 2026-07-16 | **pre** | 71 | 1.18 | 7.56 | 0.02 | — |
-| 2026-07-17 | **pre** | 85 | 1.11 | 0.01 | 1.64 | — |
-| 2026-07-18 | **pre** | 112 | 3.08 | 2.24 | 2.02 | ✓ |
-| 2026-07-19 | **pre** | 84 | 1.51 | 6.15 | 2.01 | ✓ |
-| 2026-07-20 | **pre** | 83 | 0.52 | 0.72 | 0.89 | ✓ |
-| 2026-07-21 | **pre** | 78 | 1.16 | 3.07 | 0.02 | ✓ |
-| 2026-07-22 | **pre** | 81 | 3.64 | 5.52 | 1.84 | ✓ |
-| 2026-07-23 | **pre** | 31 | 1.86 | 7.29 | 0.02 | ✓ |
-| 2026-07-24 | **pre** | 70 | 0.84 | 0.01 | 2.35 | ✓ |
-| 2026-07-25 | **pre** | 97 | 0.02 | 1.51 | 3.30 | ✓ |
-| 2026-07-26 | **pre** | 89 | 0.85 | 1.51 | 0.01 | — |
-| 2026-07-27 | **pre** | 87 | 0.76 | 1.34 | 0.87 | ✓ |
-| 2026-07-28 | **pre** | 89 | 1.29 | 4.97 | 1.29 | ✓ |
-| 2026-07-29 | **pre** | 34 | 0.90 | 5.77 | 0.01 | ✓ |
-| 2026-07-30 | **pre** | 84 | 0.01 | 5.73 | 1.41 | ✓ |
+| 1 | post | 85 | 0.17 | 0.48 | 1.03 | ✓ |
+| 2 | post | 92 | 0.80 | 2.71 | 0.01 | ✓ |
+| 3 | post | 85 | 1.27 | 7.16 | 2.16 | ✓ |
+| 4 | post | 88 | 0.69 | 3.17 | 0.01 | ✓ |
+| 5 | post | 83 | 0.04 | 7.02 | 1.49 | ✓ |
+| 6 | post | 71 | 0.24 | 5.33 | 1.11 | ✓ |
+| 7 | post | 77 | 0.56 | 0.37 | 0.81 | ✓ |
+| 8 | post | 88 | 0.60 | 3.21 | 2.05 | ✓ |
+| 9 | post | 73 | 1.23 | 1.85 | 0.07 | — |
+| 10 | post | 83 | 0.65 | 4.35 | 1.12 | ✓ |
+| 11 | post | 82 | 0.27 | 2.54 | 1.47 | ✓ |
+| 12 | post | 84 | 0.33 | 0.91 | 3.25 | ✓ |
+| 13 | post | 67 | 1.29 | 4.47 | 0.04 | ✓ |
+| 14 | post | 67 | 0.91 | 1.45 | 1.64 | ✓ |
+| 15 | post | 86 | 0.49 | 0.32 | 0.52 | ✓ |
+| 16 | post | 67 | 0.06 | 0.44 | 1.16 | ✓ |
+| 17 | post | 44 | 0.02 | 10.45 | 1.28 | ✓ |
+| 18 | post | 57 | 0.27 | 0.44 | 0.83 | ✓ |
+| 19 | post | 80 | 0.95 | 6.22 | 0.04 | ✓ |
+| 20 | post | 74 | 3.36 | 5.19 | 0.01 | — |
+| 21 | post | 71 | 0.46 | 2.42 | 1.67 | ✓ |
+| 22 | post | 82 | 0.29 | 0.00 | 0.85 | ✓ |
+| 23 | post | 20 | 0.30 | 1.03 | 0.44 | ✓ |
+| 24 | post | 81 | 0.78 | 6.67 | 0.03 | ✓ |
+| 25 | post | 73 | 0.87 | 1.54 | 3.00 | ✓ |
+| 26 | **pre** | 71 | 1.18 | 7.56 | 0.02 | — |
+| 27 | **pre** | 85 | 1.11 | 0.01 | 1.64 | — |
+| 28 | **pre** | 112 | 3.08 | 2.24 | 2.02 | ✓ |
+| 29 | **pre** | 84 | 1.51 | 6.15 | 2.01 | ✓ |
+| 30 | **pre** | 83 | 0.52 | 0.72 | 0.89 | ✓ |
+| 31 | **pre** | 78 | 1.16 | 3.07 | 0.02 | ✓ |
+| 32 | **pre** | 81 | 3.64 | 5.52 | 1.84 | ✓ |
+| 33 | **pre** | 31 | 1.86 | 7.29 | 0.02 | ✓ |
+| 34 | **pre** | 70 | 0.84 | 0.01 | 2.35 | ✓ |
+| 35 | **pre** | 97 | 0.02 | 1.51 | 3.30 | ✓ |
+| 36 | **pre** | 89 | 0.85 | 1.51 | 0.01 | — |
+| 37 | **pre** | 87 | 0.76 | 1.34 | 0.87 | ✓ |
+| 38 | **pre** | 89 | 1.29 | 4.97 | 1.29 | ✓ |
+| 39 | **pre** | 34 | 0.90 | 5.77 | 0.01 | ✓ |
+| 40 | **pre** | 84 | 0.01 | 5.73 | 1.41 | ✓ |
 
 ## F3-ter · PAT re-run, and the refusal wired — **DONE 2026-08-02**
 
@@ -242,7 +247,7 @@ where a member's σ is ~0 by construction rather than by measurement).
 >
 > ⚠️ **The remedy first written here — "re-measure on a clean single-segment sleep night with the ACC
 > anchor carried end-to-end" — was itself wrong, and was executed and disproved the same day.** Run on
-> 2026-07-09 (6.86 h, ZERO gaps, not drawn — the cleanest night the corpus has), the ACC anchor does not
+> night 22 (6.86 h, ZERO gaps, not drawn — the cleanest night the corpus has), the ACC anchor does not
 > lock PAT at all (hourly IQR 177–925 ms), while a single global beat offset nearly reaches the bar
 > (67–138 ms vs ≤60). The ACC and beat anchors are **3.40 s** apart — far more than PAT can explain, and
 > not a comb alias (3.42 RR). The ACC↔ACC offset is not valid for the ECG/PPG streams, most likely because
@@ -286,7 +291,7 @@ because printing nothing is how a drawn leg stayed invisible for six nights.
    `quality.timingSource` existed and was never populated — the hollow-gate failure class again. Only
    running it against the corpus showed it; the unit test was green throughout.
 2. **A worst-case merge rule refused a good night.** Taking the weakest fragment's verdict voided
-   2026-07-28 — a night whose O2Ring genuinely reports real timestamps and which closes at −11.4 ppm —
+   night 38 — a night whose O2Ring genuinely reports real timestamps and which closes at −11.4 ppm —
    because one short fragment had too few host anchors to judge. Now **sample-weighted**, which makes the
    merged verdict equal to what the single-file detector would say on the concatenated fragments.
 
@@ -294,9 +299,9 @@ Verified end-to-end against the raw-file finding, which it reproduces independen
 
 | night | `timingSource` | drawn | quantized share |
 |---|---|---|---|
-| 2026-07-26 O2Ring | `host` | **true** | **1.00** |
-| 2026-07-28 O2Ring | `device+host` | false | 0.0074 |
-| 2026-07-26 Verity | `device+host` | false | 0.0188 |
+| 36 O2Ring | `host` | **true** | **1.00** |
+| 38 O2Ring | `device+host` | false | 0.0074 |
+| 36 Verity | `device+host` | false | 0.0188 |
 
 ## F3-bis · Still open after the re-run
 
@@ -383,7 +388,7 @@ guardrail asks for the closure column beside the figure, not for the figure's re
 
 ### F5.2 · The case it catches, on real data
 
-Re-running the corpus, **2026-07-16** prints:
+Re-running the corpus, **night 26** prints:
 
 ```
 ⏱ H10↔Verity drift: -10 ppm over 485 min, offset 0.40 s   corr 99% vs chance 19%   IQR 42 ms
@@ -396,13 +401,13 @@ set — with no third source to check it. Under the old printer this was `-10 pp
 "unwrap failure wearing the same units" §6 warns about, and it is now labelled at the point of
 printing rather than in a brief someone has to remember to read.
 
-Nights that DO close are unaffected — 07-25, 07-26 and 08-01 all print the licensed form — so the
+Nights that DO close are unaffected — nights 35, 36 and 41 all print the licensed form — so the
 change speaks up only where the evidence is missing.
 
 ### F5.3 · An observation the new line makes visible: these fits are pressed against their own bound
 
 Now that the bound warning and the closure verdict sit on the same line, a pattern is legible:
-**2026-08-01 reads 88 ppm against an 89 ppm search bound; 07-25 reads 85 against 96.** A fit at its
+**night 41 reads 88 ppm against an 89 ppm search bound; night 35 reads 85 against 96.** A fit at its
 ceiling is reporting the *instrument*, not the pair (a planted 250 ppm reads 49 when the window cannot
 hold it). Two of the three nights that "close consistently" are in that regime — and
 `WEARABLE-DRIFT-DIRECT` measured the true inter-device rate at **≈ 7 ppm** straight from the host
@@ -487,7 +492,7 @@ rate divides by the span; on a short fragment the denominator collapses and ordi
 (287 ms measured) is amplified into a fabricated crystal. It is the same size-not-span defect fixed in
 `tools/dual-clock-rate.mjs`, reintroduced two weeks later in the one place that tool's fix did not reach.
 
-|ppm| by fragment span, 260 ECG fragments of the 2026-07-16..29 corpus:
+|ppm| by fragment span, 260 ECG fragments of the corpus of nights 26 to 39:
 
 | span | median | max | | span | median | max |
 |---|---|---|---|---|---|---|
@@ -530,8 +535,8 @@ a 3.2 s error is not a rounding difference — it is larger than the quantity th
 ### …but the COMMITTED corpus does not need re-folding for it, and that had to be checked separately
 
 The obvious inference from 21.95 % is that `uploads/trio/` is stale and F2's deferred re-fold is now owed.
-**Measured, it is not.** That 21.95 % is the **box tree** (`tepna-smoketest/captures`, 2026-07-16..30);
-`uploads/trio/` was folded from the **older tree** (`Ecg nightly/`, 2026-06-10..07-12), and the two
+**Measured, it is not.** That 21.95 % is the **box tree** (`tepna-smoketest/captures`, nights 26 to 40);
+`uploads/trio/` was folded from the **older tree** (`Ecg nightly/`, nights 1 to 24), and the two
 fragment completely differently:
 
 | | box tree | old tree (`uploads/trio` source) |
@@ -558,13 +563,13 @@ carrying the raw crystal; and a negative session boundary is counted and warned 
 
 `alignEnvelopes.driftPpm` **is not identifiable on this corpus** and should not be used or quoted:
 
-- Three fits of the *same* usable windows span 0 → 720 ppm on several nights (2026-07-29: Theil–Sen 0.0,
+- Three fits of the *same* usable windows span 0 → 720 ppm on several nights (night 39: Theil–Sen 0.0,
   OLS −485.5, endpoint −720.4).
 - **7 of 14 nights return exactly `0.0` ppm** — an atom at zero, produced when the pairwise-slope median
   lands inside a tie block of within-plateau pairs. Not a measurement.
-- `madSec` is degenerate alongside it: on 2026-07-26, 15 of 28 windows sit exactly on the median, so MAD
+- `madSec` is degenerate alongside it: on night 36, 15 of 28 windows sit exactly on the median, so MAD
   reports `0.00` while two windows sit 1.2 s away. It is presented as precision and is not.
-- `−181.8 ppm` shipped as `MEASURED` on 2026-07-17.
+- `−181.8 ppm` shipped as `MEASURED` on night 27.
 
 The *offsets* are unaffected and remain trustworthy (median 0.20 s; |offset| > 1 s on 0 of 13 nights). A
 tested-and-rejected explanation, recorded so it is not re-proposed: the lag changes are **not** caused by
@@ -716,6 +721,6 @@ afc169a65a1e`) rather than asserted export-inert.
 - [x] **F5 — no ppm is quoted by `trio-batch` without a span and a closure beside it** (2026-08-02).
       Closure is computed BEFORE the line; the seconds-per-night claim exists only in the `closed`
       state; the span rides along in all four. Pure formatters in `tools/drift-report.js`, 37
-      assertions in both lanes, 8 mutants each confirmed to red. Demonstrated on the corpus: 2026-07-16
+      assertions in both lanes, 8 mutants each confirmed to red. Demonstrated on the corpus: night 26
       (99 % corr, no third source) now reads UNCLOSED where it used to read as a measurement. **Scope
       is `trio-batch`** — `papers/` (F4) and `alignEnvelopes.driftPpm` are separate boxes, still open.

@@ -3,7 +3,7 @@
   Copyright 2026 Michal Planicka
   SPDX-License-Identifier: Apache-2.0
 -->
-**Status:** DONE — 2026-09-21 (Osprey: the last box is CLOSED as a NEGATIVE — leg C cannot resolve the closure by SNR (`CLOCK-LEG-SIGN-CONTRADICTION` §10), so no corpus growth satisfies its unblock clause; cross-device drift is measured and bounded by the host legs, which is the brief's question answered. Earlier header follows.) · PROPOSED (deferred 2026-08-27 — every executable item is closed; the single remaining box is ⛔ BLOCKED on **corpus**, not on effort: it needs nights with ≥2 fragments per device AND consistent legs, and where such nights exist the closure FAILS) · **Created:** 2026-08-01 · **Follows:** `IBI-ALIGNMENT-LIMIT-2026-08-01-BRIEF.md` §Retraction · `ENVELOPE-ANCHOR-EXPORT-2026-08-01-BRIEF.md` §3.7 · **Affects:** every cross-node measurement in the suite that assumes one timeline · ⛔ **§2.3 and §2.6 VOIDED 2026-08-03** — their third corner is the O2Ring's drawn axis (see the banners) · **DRAIN 2026-09-02 (Osprey) — the BLOCKER'S FRAMING IS WRONG and is corrected here; the park stands on the corrected reason.** The header says the last box is blocked on **corpus** (nights with >=2 fragments per device). ⚠️ **CORRECTED 2026-09-02 (Osprey) — the conclusion was right and the EVIDENCE was wrong.** This stamp originally cited *"237 PPG fragments on 2026-08-16 alone"*. That specimen cannot support the claim: **2026-08-16 has ECG = 1**, so it is single-fragment on the H10, while the box's requirement is ≥2 fragments **per device** — I counted one stream and asserted about both. Measured properly over the 46 box nights carrying both streams: **37 have ≥2 fragments on BOTH devices**, 9 are ECG-single, 0 are PPG-single. Better specimens are `2026-07-18` (ECG 110 / PPG 555) and `2026-07-19` (ECG 34 / PPG 459). So multi-fragment nights ARE abundant, and this brief's *"mostly single-fragment (H10 on 20 of 33 nights, Verity on 18)"* does not describe the current box corpus. ⚠️ **This is NOT an unpark.** The blocker has two clauses — ≥2 fragments per device **AND consistent legs**. Clause 1 is satisfied on 37 nights; **clause 2 is unmeasured**. So the stated DATA blocker is substantially wrong for this corpus and what remains is a DIFFERENT park from the one written down: an unmeasured leg-consistency question, not a shortage of fragmented nights. So the item is not waiting on data. What the header's own parenthesis already concedes is the real state: *where such nights exist the closure FAILS*. That is a **negative result**, not a block. **Owner: Osprey. Next step:** one work-unit to either record the failed closure as the brief's answer (-> DONE with a negative) or state why the failure is not yet conclusive — NOT more corpus. · **DRAIN 2026-09-19 (Osprey): park stands — **but the header's word "blocked" is imprecise and that is worth fixing.** ⚠️ **The corpus is REACHABLE from rig (`/srv/data/tepna-corpus/` exists), so the last box is EXECUTION-bound, not ACCESS-bound.** "Blocked on corpus" reads as unavailable; what is actually true is that qualifying nights (≥2 fragments **per device** with consistent legs) were looked for and, where found, the closure FAILED. ⚠️ **Whether the corpus has GAINED qualifying nights since 2026-09-02 is NOT CHECKED by this pass — that is a declined check, not a check that found nothing**, and it is the one thing that could move this box. ⚠️ This brief HAS an `Affects:` field and it is **prose** — *"every cross-node measurement in the suite that assumes one timeline"* — not a path list, so the fleet's `Affects:`-first rule silently degrades to derive-and-state here. Its derived surface reports 77 landings across 7 files, dominated by `tests/dex-tests.js` and the DSPs, and measures repo traffic rather than this brief.**
+**Status:** DONE — 2026-09-21 (Osprey: the last box is CLOSED as a NEGATIVE — leg C cannot resolve the closure by SNR (`CLOCK-LEG-SIGN-CONTRADICTION` §10), so no corpus growth satisfies its unblock clause; cross-device drift is measured and bounded by the host legs, which is the brief's question answered. Earlier header follows.) · PROPOSED (deferred 2026-08-27 — every executable item is closed; the single remaining box is ⛔ BLOCKED on **corpus**, not on effort: it needs nights with ≥2 fragments per device AND consistent legs, and where such nights exist the closure FAILS) · **Created:** 2026-08-01 · **Follows:** `IBI-ALIGNMENT-LIMIT-2026-08-01-BRIEF.md` §Retraction · `ENVELOPE-ANCHOR-EXPORT-2026-08-01-BRIEF.md` §3.7 · **Affects:** every cross-node measurement in the suite that assumes one timeline · ⛔ **§2.3 and §2.6 VOIDED 2026-08-03** — their third corner is the O2Ring's drawn axis (see the banners) · **DRAIN 2026-09-02 (Osprey) — the BLOCKER'S FRAMING IS WRONG and is corrected here; the park stands on the corrected reason.** The header says the last box is blocked on **corpus** (nights with >=2 fragments per device). ⚠️ **CORRECTED 2026-09-02 (Osprey) — the conclusion was right and the EVIDENCE was wrong.** This stamp originally cited *"237 PPG fragments on one night alone"*. That specimen cannot support the claim: **that night has ECG = 1**, so it is single-fragment on the H10, while the box's requirement is ≥2 fragments **per device** — I counted one stream and asserted about both. Measured properly over the 46 box nights carrying both streams: **37 have ≥2 fragments on BOTH devices**, 9 are ECG-single, 0 are PPG-single. Better specimens are night 2 (ECG 110 / PPG 555) and night 3 (ECG 34 / PPG 459). So multi-fragment nights ARE abundant, and this brief's *"mostly single-fragment (H10 on 20 of 33 nights, Verity on 18)"* does not describe the current box corpus. ⚠️ **This is NOT an unpark.** The blocker has two clauses — ≥2 fragments per device **AND consistent legs**. Clause 1 is satisfied on 37 nights; **clause 2 is unmeasured**. So the stated DATA blocker is substantially wrong for this corpus and what remains is a DIFFERENT park from the one written down: an unmeasured leg-consistency question, not a shortage of fragmented nights. So the item is not waiting on data. What the header's own parenthesis already concedes is the real state: *where such nights exist the closure FAILS*. That is a **negative result**, not a block. **Owner: Osprey. Next step:** one work-unit to either record the failed closure as the brief's answer (-> DONE with a negative) or state why the failure is not yet conclusive — NOT more corpus. · **DRAIN 2026-09-19 (Osprey): park stands — **but the header's word "blocked" is imprecise and that is worth fixing.** ⚠️ **The corpus is REACHABLE from rig (`/srv/data/tepna-corpus/` exists), so the last box is EXECUTION-bound, not ACCESS-bound.** "Blocked on corpus" reads as unavailable; what is actually true is that qualifying nights (≥2 fragments **per device** with consistent legs) were looked for and, where found, the closure FAILED. ⚠️ **Whether the corpus has GAINED qualifying nights since 2026-09-02 is NOT CHECKED by this pass — that is a declined check, not a check that found nothing**, and it is the one thing that could move this box. ⚠️ This brief HAS an `Affects:` field and it is **prose** — *"every cross-node measurement in the suite that assumes one timeline"* — not a path list, so the fleet's `Affects:`-first rule silently degrades to derive-and-state here. Its derived surface reports 77 landings across 7 files, dominated by `tests/dex-tests.js` and the DSPs, and measures repo traffic rather than this brief.**
 
 
 > ### 🔴 PARKED, NOT ABANDONED — 2026-08-27, and the status vocabulary is the reason it still reads PROPOSED
@@ -18,7 +18,7 @@
 > FAILs the two tightest (4.16 / 0.71), with no overlap. **A dispersion-derived band used as an inclusion
 > gate anti-selects for measurement quality:** noisy legs earn a band nothing can fail, consistent legs earn
 > a sharp band a real discrepancy does fail. Every night where the test had power, the closure **failed**.
-> 2026-08-24 "passes" on a ±20.56 ppm band — wider than the entire measured spread of device rates — which
+> Night 17 "passes" on a ±20.56 ppm band — wider than the entire measured spread of device rates — which
 > is a verdict that is computable and carries no information.
 >
 > ⚠️ **So this box does not unblock by widening bands or by finding more nights of the same kind.** It
@@ -52,14 +52,18 @@ the pair's relative drift.
 
 ### 2.1 · Beat correspondence is high once drift is removed
 
+> **Night labels are ordinals, not dates (de-dated 2026-11-30).** Nights 1 to 17 are the nights this
+> brief names, in capture order. The owner ruled on 2026-09-24 that per-night values stay off the public
+> repo. Dates that say when code changed or when work ran stay as dates.
+
 | night | one offset per night | refit per 5 min | best block |
 |---|---|---|---|
-| 2026-07-25 | 20.2 % | 43.0 % | 61.9 % |
-| 2026-07-26 | 18.5 % | 55.3 % | 92.5 % |
-| 2026-07-27 | 39.9 % | **98.8 %** | **100 %** |
-| 2026-07-28 | 23.6 % | **90.0 %** | **100 %** |
-| 2026-07-29 | 34.0 % | **92.5 %** | **100 %** |
-| 2026-07-30 | 21.1 % | 62.5 % | **100 %** |
+| 7 | 20.2 % | 43.0 % | 61.9 % |
+| 8 | 18.5 % | 55.3 % | 92.5 % |
+| 9 | 39.9 % | **98.8 %** | **100 %** |
+| 10 | 23.6 % | **90.0 %** | **100 %** |
+| 11 | 34.0 % | **92.5 %** | **100 %** |
+| 12 | 21.1 % | 62.5 % | **100 %** |
 
 **Chance control** — partner shifted +1 h, identical per-block ±3 s search, so the same degrees of
 freedom: **22.4–27.1 %** on every night. The gain is not the extra freedom.
@@ -68,7 +72,7 @@ freedom: **22.4–27.1 %** on every night. The gain is not the extra freedom.
 
 The search window spans several comb teeth (`IBI-ALIGNMENT-LIMIT`: two periodic trains give a
 coincidence comb one RR apart). As the true offset drifts past a tooth boundary, the argmax falls back
-exactly one RR. On 2026-07-27 ECG↔Verity the raw per-block series climbs +20…40 ms per block and then
+exactly one RR. On night 9 ECG↔Verity the raw per-block series climbs +20…40 ms per block and then
 jumps −1160 ms, fifteen times across the night:
 
 ```
@@ -111,19 +115,19 @@ failed on **every** night (8–95 ppm residual). After unwrapping:
 
 | night | ECG↔VE | ECG↔O2 | VE↔O2 | closure residual | worst pair corr | blocks |
 |---|---|---|---|---|---|---|
-| 2026-07-27 | 97.2 | 71.1 | −28.3 | **−2.2** ✓ | 96 % | 86–88 |
-| 2026-07-28 | 100.5 | 264.6 | 157.1 | **−7.0** ✓ | 91 % | 86–94 |
-| 2026-07-29 | −21.1 | −9.5 | 50.0 | 38.5 ✗ | 95 % | **29–32** |
-| 2026-07-25 | 215.6 | 65.0 | 114.3 | 264.8 ✗ | 47 % | — |
-| 2026-07-26 | 90.3 | 754.7 | 565.3 | −99.1 ✗ | 59 % | — |
-| 2026-07-30 | 22.2 | 183.3 | 18.8 | −142.3 ✗ | 66 % | — |
+| 9 | 97.2 | 71.1 | −28.3 | **−2.2** ✓ | 96 % | 86–88 |
+| 10 | 100.5 | 264.6 | 157.1 | **−7.0** ✓ | 91 % | 86–94 |
+| 11 | −21.1 | −9.5 | 50.0 | 38.5 ✗ | 95 % | **29–32** |
+| 7 | 215.6 | 65.0 | 114.3 | 264.8 ✗ | 47 % | — |
+| 8 | 90.3 | 754.7 | 565.3 | −99.1 ✗ | 59 % | — |
+| 12 | 22.2 | 183.3 | 18.8 | −142.3 ✗ | 66 % | — |
 
 **Closure holds to ≤7 ppm where a night has both high correspondence (≥91 %) and enough blocks (≥86).**
 Where a pair locks poorly the phase is undersampled, the unwrap picks the wrong multiple, and the drift
 figure is meaningless — 754 ppm is not a crystal, it is a broken unwrap.
 
 **So: a drift figure without a closure check is not evidence.** That includes the "up to 123 ppm"
-quoted in `IBI-ALIGNMENT-LIMIT`'s retraction, which survives on 07-28 (157 ppm, closure −7.0) but
+quoted in `IBI-ALIGNMENT-LIMIT`'s retraction, which survives on night 10 (157 ppm, closure −7.0) but
 should not have been stated for the nights that do not close.
 
 ### 2.4 · Control — the drift is in the CLOCKS, not in the beat detection
@@ -139,12 +143,12 @@ one. Run through the **built-in comparator** (`ECGDSP.validateRR`) rather than a
 
 | night | nSelf | nDev | dMean % | dRMSSD % | closure |
 |---|---|---|---|---|---|
-| **2026-07-27** | 21 872 | 20 999 | **0.23** | **1.2** | **−2.2 ✓** |
-| 2026-07-28 | 23 449 | 17 001 | 3.26 | 5.6 | **−7.0 ✓** |
-| 2026-07-25 | 30 993 | 7 475 | 1.09 | 0.3 | 264.8 ✗ |
-| 2026-07-30 | 20 155 | 7 043 | 0.76 | 0.6 | −142.3 ✗ |
-| 2026-07-29 | 7 172 | 20 174 | 5.26 | 6.6 | 38.5 ✗ |
-| 2026-07-26 | 22 460 | **86 881** | **21.67** | 18 | −99.1 ✗ |
+| **9** | 21 872 | 20 999 | **0.23** | **1.2** | **−2.2 ✓** |
+| 10 | 23 449 | 17 001 | 3.26 | 5.6 | **−7.0 ✓** |
+| 7 | 30 993 | 7 475 | 1.09 | 0.3 | 264.8 ✗ |
+| 12 | 20 155 | 7 043 | 0.76 | 0.6 | −142.3 ✗ |
+| 11 | 7 172 | 20 174 | 5.26 | 6.6 | 38.5 ✗ |
+| 8 | 22 460 | **86 881** | **21.67** | 18 | −99.1 ✗ |
 
 **On the night where closure holds best, the waveform RR reproduces the device's own to 0.23 % in mean
 and 1.2 % in RMSSD.** Beat extraction is therefore not the source of the drift — the clocks are.
@@ -153,7 +157,7 @@ Two caveats, stated because the table invites over-reading. The `nDev` counts sw
 against ~20–30 k self beats: this harness concatenates every `_RR.txt` in a night directory without the
 concurrency filtering `trio-batch` applies, so on nights with many overlapping sessions the device side
 is inflated and `dMean` is partly an artifact of that, not of the device. And a **low `dMean` does not
-imply closure** — 07-25 and 07-30 agree well with the device yet fail closure, because their *optical*
+imply closure** — nights 7 and 12 agree well with the device yet fail closure, because their *optical*
 pairs lock poorly. The control bounds one failure mode; it does not certify the night.
 
 ### 2.5 · The corpus is exactly six nights, and that is a hard bound
@@ -166,25 +170,25 @@ every tree on disk:
 
 ```
 raw H10 ECG        40 dates
-raw Verity PPG      7 dates   2026-07-25 … 07-31
-raw O2Ring PPG      7 dates   2026-07-25 … 07-31
+raw Verity PPG      7 dates   nights 7 to 13
+raw O2Ring PPG      7 dates   nights 7 to 13
 pair ECG + Verity   7
 trio, all three     7
 ```
 
 The chest ECG is plentiful; the binding constraint is the **optical waveform**, and both optical
-devices begin on the same date. 2026-07-31 then falls out because its `Wellue_..._SPO2.csv` is **zero
+devices begin on the same date. Night 13 then falls out because its `Wellue_..._SPO2.csv` is **zero
 rows**, so the fold has no ring anchor — a file-present-but-empty case, the same class as
 `CPAP-SA2-OXIMETRY-SOURCE`'s sentinel channel. Seven raw, six foldable.
 
 **And `trio-onset`'s 36 nights are not a larger corpus in disguise.** They look like one: 36 PpgDex
-exports spanning 2026-06-10 → 07-30. But **0 of 36 carry `timeseries.ppi`** — they were folded before
+exports spanning night 1 to night 12. But **0 of 36 carry `timeseries.ppi`** — they were folded before
 the beat series existed. A beat series can only come from a fresh fold, a fresh fold needs raw
 waveforms, and the June raw is **gone from every tree**. What survives June is exports that predate
 the field this analysis needs.
 
 That is the third time in one night a measurement has been bounded by raw data discarded after
-folding — with 2026-07-23's clock-fit night and the ODI-4 paper's corpus (`PAPER-ODI4-REPRODUCIBILITY`
+folding — with the clock-fit night (night 6) and the ODI-4 paper's corpus (`PAPER-ODI4-REPRODUCIBILITY`
 §2). The pattern is worth naming: **an export is not a substitute for its input.** Once a new field is
 added, every night whose raw is gone is permanently out of reach for it, and no amount of re-analysis
 recovers that. Nothing here proposes a retention policy; it does argue that one is a real question and
@@ -216,7 +220,7 @@ Closure is not all three devices give. Two further steps, both using code the su
 (`integrator-tch.js`, written for amplitude σ and never pointed at timing):
 
 **Normalisation.** Where closure holds, pairwise rates are exact differences, so picking a reference
-device and expressing the others against it is lossless. On 2026-07-27 with the chest ECG as
+device and expressing the others against it is lossless. On night 9 with the chest ECG as
 reference: **Verity +97 ppm, O2Ring +71 ppm** — both wearables run fast against the strap. This is
 only ever *relative*; no wearable triple yields an absolute rate. The capture host could — chrony on
 the vigil box holds 0.008 ppm — which is §3.3's argument, strengthened.
@@ -232,14 +236,14 @@ as the drift fit already does) and it resolves:
 
 | night | closure | method | ρ | σ ECG | σ Verity | σ O2Ring |
 |---|---|---|---|---|---|---|
-| **2026-07-27** | **−2.2** ✓ | **classic** | **0** | **128 ms** | **29 ms** | **81 ms** |
-| 2026-07-28 | −7.0 ✓ | correlated | **0.79** | 6 | 244 | 615 |
-| 2026-07-25 | 264.8 ✗ | correlated | 0.45 | 177 | 2 | 868 |
-| 2026-07-26 | −99.1 ✗ | correlated | 0.47 | 92 | 1 | 1012 |
-| 2026-07-29 | 38.5 ✗ | correlated | 0.79 | 179 | 318 | 4 |
-| 2026-07-30 | −142.3 ✗ | classic | 0 | 127 | 121 | 998 |
+| **9** | **−2.2** ✓ | **classic** | **0** | **128 ms** | **29 ms** | **81 ms** |
+| 10 | −7.0 ✓ | correlated | **0.79** | 6 | 244 | 615 |
+| 7 | 264.8 ✗ | correlated | 0.45 | 177 | 2 | 868 |
+| 8 | −99.1 ✗ | correlated | 0.47 | 92 | 1 | 1012 |
+| 11 | 38.5 ✗ | correlated | 0.79 | 179 | 318 | 4 |
+| 12 | −142.3 ✗ | classic | 0 | 127 | 121 | 998 |
 
-**Exactly one night decomposes cleanly.** On 2026-07-27 the classic solution is valid at ρ = 0 — the
+**Exactly one night decomposes cleanly.** On night 9 the classic solution is valid at ρ = 0 — the
 module's own precondition (*"the well-posed application is CROSS-NODE, where the noise is largely
 independent"*) is met and no common-mode correction is invoked. Everywhere else the solver needs
 ρ = 0.45–0.79, i.e. it can only fit by assuming half to four-fifths of the residual is shared.
@@ -324,7 +328,7 @@ separately because it is not the same mistake and anyone re-measuring will meet 
 
 The obvious way to get pulse arrival time from this work is: take the per-block offset the drift fit
 produces, apply it, then for each R-peak find the first pulse foot after it. Done that way on
-2026-07-27 the answer looks superb — **beat-to-beat IQR 12 ms, median lag 73 ms**, comfortably inside
+night 9 the answer looks superb — **beat-to-beat IQR 12 ms, median lag 73 ms**, comfortably inside
 `pat-gate.js`'s ≤ 60 ms IQR bar.
 
 It is meaningless. The lag histogram for a single block:
@@ -475,13 +479,13 @@ The defence is redundancy in the measurement, not more surrogates.
       >
       > | night | pred | leg C | resid | band 2σ | blocks | |
       > |---|---|---|---|---|---|---|
-      > | 2026-07-19 | +9.3 | — | — | 4.88 | 0 | REFUSE |
-      > | 2026-07-20 | +9.4 | +7.6 | −1.8 | 12.49 | 36 | PASS |
-      > | 2026-07-22 | +8.5 | +2.4 | −6.1 | 9.64 | 26 | PASS |
-      > | 2026-07-25 | +3.9 | — | — | 6.06 | 0 | REFUSE |
-      > | 2026-08-09 | +6.5 | +13.2 | +6.7 | 4.16 | 40 | **FAIL** |
-      > | 2026-08-13 | +6.5 | **−14.6** | **−21.1** | **0.71** | 28 | **FAIL** |
-      > | 2026-08-24 | +7.5 | +20.1 | +12.6 | 20.56 | 34 | PASS |
+      > | 3 | +9.3 | — | — | 4.88 | 0 | REFUSE |
+      > | 4 | +9.4 | +7.6 | −1.8 | 12.49 | 36 | PASS |
+      > | 5 | +8.5 | +2.4 | −6.1 | 9.64 | 26 | PASS |
+      > | 7 | +3.9 | — | — | 6.06 | 0 | REFUSE |
+      > | 15 | +6.5 | +13.2 | +6.7 | 4.16 | 40 | **FAIL** |
+      > | 16 | +6.5 | **−14.6** | **−21.1** | **0.71** | 28 | **FAIL** |
+      > | 17 | +7.5 | +20.1 | +12.6 | 20.56 | 34 | PASS |
       >
       > 🔴 **The three passes are not evidence of closure, and the reason generalises.** The verdicts
       > separate **perfectly by band width**: the three PASSes hold the three **widest** bands (9.64,
@@ -494,11 +498,11 @@ The defence is redundancy in the measurement, not more surrogates.
       > > three nights whose clocks are worst measured. **Never use a per-night uncertainty band as a
       > > selection filter without checking the band↔verdict correlation.**
       >
-      > 2026-08-24 "passes" on a **±20.56 ppm** band — wider than the whole physical spread of the
+      > Night 17 "passes" on a **±20.56 ppm** band — wider than the whole physical spread of the
       > measured device rates (−14.6 … −30.2 vs host) — so it excludes essentially nothing. A verdict
       > that is computable and carries no information.
       >
-      > ⚠️ **2026-08-13 is a SIGN flip, not a magnitude miss**: host legs predict Verity **+6.5 ppm
+      > ⚠️ **Night 16 is a SIGN flip, not a magnitude miss**: host legs predict Verity **+6.5 ppm
       > faster**, leg C measures **−14.6 ppm slower**, on 28 blocks with the corpus's cleanest legs
       > (ranges 0.3 / 0.4 ppm). The two methods disagree about **direction** where both are best
       > measured. Spun out as **`CLOCK-LEG-SIGN-CONTRADICTION-2026-08-27-BRIEF.md`** — finding which
@@ -626,11 +630,11 @@ The defence is redundancy in the measurement, not more surrogates.
       first crystal check here compared fragment rates by raw max−min spread, and failed **25 of 40
       device-nights** — including 10 H10 nights, which would have contradicted
       `WEARABLE-DRIFT-DIRECT` §1's ±2–3 ppm. §1 was right and this was wrong: it filtered to fragments
-      > 3 MB. On 2026-08-01 the H10's 563-minute fragment reads **−21.0 ± 2.4 ppm** while its 28-minute
+      > 3 MB. On night 14 the H10's 563-minute fragment reads **−21.0 ± 2.4 ppm** while its 28-minute
       fragments read −119.5 ± 309 and +12.5 ± 307 — **the same measurement**, every short value inside
       1σ. Judged through the error bars (inverse-variance mean, reduced χ² = 0.07) the night is a
       crystal at −21.0 ± 2.4, and **39 of 40 device-nights** now hold one; the single failure is the
-      O2Ring on 2026-08-01, χ²red 6.30, exactly as `WEARABLE-DRIFT-DIRECT` §7.1 predicted. **This is
+      O2Ring on night 14, χ²red 6.30, exactly as `WEARABLE-DRIFT-DIRECT` §7.1 predicted. **This is
       the concrete payoff of publishing `ppmUncertainty`:** without σ_i the decision cannot be made
       correctly, only made confidently.
 
