@@ -323,11 +323,14 @@ export function verdictFor(fixture, hops, opts = {}) {
 }
 
 async function gather(fx, ctx) {
-  const fxPath = path.join(UP, fx.name);
-  if (!fs.existsSync(fxPath)) return null;
+  /* The fixture is searched the same way its INPUT is, two lines down. Reading it from `UP` alone
+     made every fixture "committed fixture absent" in a checkout with no `uploads/`, the walk
+     published an empty list, and `verify:verdict-adoption` could not parse a verdict out of it. */
+  const corpus = resolveCorpus(REPO);
+  const fxPath = [path.join(UP, fx.name), path.join(corpus, fx.name)].find((p) => fs.existsSync(p)) || null;
+  if (!fxPath) return null;
   const fixture = JSON.parse(fs.readFileSync(fxPath, 'utf8'));
   const fixtureEl = Array.isArray(fixture) ? fixture[0] : fixture;
-  const corpus = resolveCorpus(REPO);
   const inPath = [path.join(corpus, fx.input), path.join(UP, fx.input)].find((p) => fs.existsSync(p)) || null;
   const node = NODES[fx.node || 'OxyDex'];
   const bundlePath = path.join(REPO, node.bundle);

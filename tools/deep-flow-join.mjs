@@ -40,6 +40,7 @@ import { createRequire } from 'node:module';
 import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 import { eraCoverage, eraCoverageLine, eraOfNights } from './fold-generation.mjs';
 import { NIGHT_RE, coverageIdentity, gitCommitOf, notCovered, populationVerdict, ruleLine, snapshotNights } from './corpus-scope-core.mjs';
+import { corpusPath } from './regen-goldens-core.mjs';
 
 /* Realm builder lifted verbatim from tools/cpap-corpus.mjs — imported there it would run that
    file's CLI main, so it is duplicated rather than imported. Keep the two in step. */
@@ -127,7 +128,11 @@ const arg = (k, d) => {
   const i = process.argv.indexOf(k);
   return i > 0 ? process.argv[i + 1] : d;
 };
-const TRIO = arg('--trio', 'uploads/trio');
+/* The DEFAULT resolves where the corpus is (`$DEX_UPLOADS` → the primary checkout → here); an
+   explicit `--trio` is taken verbatim, so a caller may still point this at any tree. Without this
+   the default landed on `<cwd>/uploads/trio`, the snapshot below refused, and `verify:flag-drive`
+   read that exit 2 as a tool that would not run past its risk statement. */
+const TRIO = arg('--trio', corpusPath(REPO, 'uploads/trio'));
 const EVE = arg('--eve', null);
 const STEP = arg('--step', '2026-07-30'); // cohort boundary
 /* --anchors <file>: per-night MEASURED offsets, one `YYYYMMDD <offsetSec> <r>` row per line, as
