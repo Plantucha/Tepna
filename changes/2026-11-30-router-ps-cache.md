@@ -10,8 +10,8 @@ for 680 embeds (board #10312). Each read also writes a log line on the backend.
 
 One read per backend now serves every caller for `PS_TTL` s (env
 `ROUTER_PS_TTL`, default 1.5). The router drops the cache after each unload it
-sends and after each forward ends, so a load or unload that the router caused
-is seen at once. A failed read is cached as "no read" for the same window, and
-callers still treat it as nothing loaded, as before.
+sends and after each forward ends. Thus the router sees its own loads and
+unloads at once. The cache also keeps a failed read for the same window.
+Callers still read a failed read as "nothing loaded", as before.
 
 The installed copy in `~/bin` changes only when the owner deploys it.
