@@ -3419,6 +3419,40 @@ def test_rssi_poller_reads_and_logs_the_configured_devices(tmp_path, monkeypatch
     assert capture.STATUS["devices"]["Gone"]["rssi"] is None  # stale reading cleared on the dropped device
 
 
+def test_rssi_poller_blanks_the_battery_of_a_disconnected_device(tmp_path, monkeypatch):
+    """A level only exists while there is a link to read it over.
+
+    STATUS keeps the last level after a drop on purpose, so the row site is the only place that can tell
+    a live read from a repeat. Before 2026-11-29 it logged the kept value on every later row and the
+    archive carries 155 669 of them: one reading re-stamped, indistinguishable from a measurement. The
+    connected device in this test proves the cell is still written, so a fix that blanks the column
+    outright cannot pass.
+    """
+
+    async def fake_rssi(adapter, addr):
+        return -60
+
+    monkeypatch.setattr(capture.link_rssi, "read_rssi", fake_rssi)
+    _stop_after(monkeypatch, 1)
+    cfg = {
+        "link": {"rssi_enabled": True, "log_enabled": True, "rssi_interval_sec": 25},
+        "devices": [_dev(name="H10"), _dev(name="Gone", address="AA:BB:CC")],
+    }
+    capture.STATUS["devices"]["H10"] = {"connected": True, "battery": 91}
+    capture.STATUS["devices"]["Gone"] = {"connected": False, "battery": 77}  # the last level before the drop
+    _run(capture.rssi_poller("hci0", cfg, str(tmp_path)))
+
+    links = list((tmp_path / "captures").rglob("*_LINK.csv"))
+    assert len(links) == 1, links
+    lines = [ln for ln in links[0].read_text().splitlines() if ln and not ln.startswith("#")]
+    cols = {k: i for i, k in enumerate(lines[0].split(";"))}
+    rows = {r[cols["device"]]: r for r in (ln.split(";") for ln in lines[1:])}
+    assert rows["H10"][cols["battery_pct"]] == "91", rows["H10"]
+    assert rows["Gone"][cols["connected"]] == "0", rows["Gone"]
+    assert rows["Gone"][cols["battery_pct"]] == "", "a disconnected row repeats no level — it is blank"
+    assert capture.STATUS["devices"]["Gone"]["battery"] == 77, "STATUS keeps the last known level"
+
+
 def test_rssi_poller_goes_idle_then_resumes(tmp_path, monkeypatch):
     """Three consecutive unavailable reads flip RSSI polling to idle (1449-1454); a later success resumes
     it (1455-1458)."""
@@ -5640,9 +5674,12 @@ def test_link_epoch_reaches_the_sidecar(tmp_path, monkeypatch):
     _stop_after(monkeypatch, 1)
     _run(capture.rssi_poller(None, cfg, str(tmp_path)))
     link = list((tmp_path / "captures").rglob("*_LINK.csv"))[0].read_text().splitlines()
-    assert link[0].endswith("link_epoch;address")  # address appended 2026-07-26, link_epoch unmoved
+    # Appended, never inserted: `address` in 2026-07-26 and `battery_mv` in 2026-11-29, so the two
+    # assertions below still read the same positions they read before either column existed.
+    assert link[0].endswith("link_epoch;address;battery_mv")
     assert link[1].split(";")[7] == "1", "the reconnect count is in the sidecar"
     assert link[1].split(";")[8] == "AA", "the address travels with it — a rename must not split history"
+    assert link[1].split(";")[9] == "", "a ring reports no cell voltage, so the cell is BLANK, not 0"
 
 
 # ── E3 · O2Ring reconnect backoff only resets on a VIABLE session (data flowing), not on bare connect ─

@@ -184,12 +184,16 @@ def _band_rows(dirs: list[str], night: str, devices: list[dict]) -> dict[str, li
                     continue  # a sidecar written before the battery column landed
                 for line in fh:
                     p = line.rstrip("\n").split(";")
+                    # THE `connected != 1` SKIP STAYS. The daemon keeps the last level in STATUS after a
+                    # link drops, and logged it on every later row until 2026-11-29, when the writer
+                    # started blanking that cell. Captured bytes are immutable, so every archived night
+                    # still repeats the level under a new stamp.
                     if len(p) <= max(i_ts, i_dev, i_b) or (i_c is not None and p[i_c] != "1"):
                         continue
                     try:
                         t, b = _dt.datetime.fromisoformat(p[i_ts]), int(p[i_b])
-                    except ValueError:
-                        continue  # an empty battery field is ABSENT (never 0); a torn stamp is no row
+                    except ValueError:  # an empty battery field is ABSENT (never 0); a torn stamp is no row
+                        continue
                     if not in_band(t) or night_of(t) != night:
                         continue
                     dev = _device_of(p[i_dev], p[i_a] if i_a is not None and len(p) > i_a else "", devices)
