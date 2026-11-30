@@ -146,12 +146,18 @@ _SSH = "ssh -p 22 -o BatchMode=yes -o StrictHostKeyChecking=accept-new"
 def test_the_offload_command_is_exactly_this():
     """Until 2026-09-20 the last operand was `…:/mnt/tank/tepna/` — the night's CONTENTS into the share
     itself, so every night would have flattened into one directory. The mount mirror writes
-    `dest/<night>/` (`nightarchive.archive_night`), and so must this."""
+    `dest/<night>/` (`nightarchive.archive_night`), and so must this.
+
+    `--exclude=.archived` joined the list on 2026-11-29. The archive writes that marker inside the
+    night after the verifying dry-run, so the retention gate's own dry-run read it as a pending
+    transfer and never confirmed a mirrored night. `tests/test_transfer_gate.py` holds the measurement
+    and the control."""
     assert _argv() == [
         "rsync",
         "-rlt",
         "--partial",
         "--timeout=120",
+        "--exclude=.archived",
         "-e",
         _SSH,
         "--",
@@ -170,9 +176,11 @@ def test_a_real_offload_is_not_a_dry_run():
 
 
 def test_the_dry_run_flags_are_added_to_the_command_not_substituted_for_it():
+    """The prefix gained `--exclude=.archived` on 2026-11-29. It is deliberate and it is shared by the
+    push and the dry-run: `tests/test_transfer_gate.py` holds the defect it closes."""
     argv = st.rsync_argv("/srv/tepna/captures/2026-07-25", st.validate(RSYNC), dry_run=True)
-    assert argv[:6] == ["rsync", "-rlt", "--partial", "--timeout=120", "-e", _SSH]
-    assert argv[6:8] == ["--dry-run", "--itemize-changes"]
+    assert argv[:7] == ["rsync", "-rlt", "--partial", "--timeout=120", "--exclude=.archived", "-e", _SSH]
+    assert argv[7:9] == ["--dry-run", "--itemize-changes"]
 
 
 def test_both_operands_end_in_a_slash_so_rsync_copies_contents_not_the_directory():
@@ -207,6 +215,27 @@ def test_a_configured_ssh_port_and_identity_reach_the_ssh_command():
     assert argv[argv.index("-e") + 1] == (
         f"ssh -p 2222 -o BatchMode=yes -o StrictHostKeyChecking=accept-new -i {IDENTITY}"
     )
+
+
+def test_the_argv_defends_a_hand_built_target_and_keeps_a_root_share_to_one_slash():
+    """`rsync_argv` is typed `target: dict` and reads `port` and `share` through its OWN defaults,
+    because it must build a command for a target that never passed `validate`. The defaults are not
+    decoration: `ssh -p None` fails every push at the first night, and port 23 is telnet's.
+
+    `_abs_path` returns `v.rstrip("/") or "/"`, so a validated share cannot carry a trailing slash —
+    except the root share `/`, which it returns whole. That root share is the live input for the
+    `rstrip("/")` inside `rsync_argv`, and without it the remote reads `//<night>/`: one path to a
+    shell, and two directories to a reader of the mirror.
+
+    Both halves are mutation survivors from #6242 — `rstrip(None)` and the three port defaults."""
+    at = f"{RSYNC['user']}@{RSYNC['host']}"  # the fixture holds the address; no literal here
+    root = st.validate({**RSYNC, "share": "/"})
+    assert st.rsync_argv("/srv/tepna/captures/2026-07-25", root)[-1] == f"{at}:/2026-07-25/"
+
+    hand = {**RSYNC, "share": "/mnt/tank/tepna/"}  # RSYNC carries no port, so this is the hand-built case
+    argv = st.rsync_argv("/srv/tepna/captures/2026-07-25", hand)
+    assert argv[argv.index("-e") + 1] == _SSH, "the port default is 22, and it reaches the ssh command"
+    assert argv[-1] == f"{at}:/mnt/tank/tepna/2026-07-25/", "one slash, never two"
 
 
 # ── dest_status: ready means READY ──────────────────────────────────────────────────────────────────
