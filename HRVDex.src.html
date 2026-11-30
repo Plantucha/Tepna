@@ -827,6 +827,13 @@ body.light .topbar::after{ opacity:.25; }
       <button id="profileToggleBtn" data-act="toggleProfilePanel">▲ collapse</button>
     </div>
     <div id="profileAutoDetect"><span id="profileAutoText">Upload data to auto-detect stats</span> &nbsp;·&nbsp; Auto-estimated fields shown with ~ prefix · Override with real values</div>
+    <!-- The auto-detect summary `inferFromData()` writes (measurement count, day span, morning share,
+         resting HR, HR range, observed max HR, and which fields HRVDex auto-estimated). The element the
+         unified-panel rewrite removed, restored here: the write and its #inferBanner CSS rule both
+         survived that rewrite, so for every reader in between the summary was built and dropped under an
+         `if (banner)` guard with no surface saying so
+         (residue 2026-11-29-hrvdex-renders-an-inference-banner-into-an-id-the-panel-removed). -->
+    <div id="inferBanner"></div>
     <div id="profileBody">
       <div id="dexProfilePanel"></div>
 

@@ -23,7 +23,7 @@
       "clock-seam.js": "2f0de1c7c5c7",
       "dex-escape.js": "f0d38619047a",
       "oxydex-util.js": "46faf431bb51",
-      "oxydex-profile.js": "041d77c59e3f",
+      "oxydex-profile.js": "75945b3093b7",
       "oxydex-dsp.js": "a35aaef9b657"
     },
     "pulse": {
@@ -522,11 +522,18 @@
       "old": "f76f4addf0f4",
       "new": "a35aaef9b657",
       "reason": "comment and VO2max card disclaimer text only: the Uth SEE attribution. No arithmetic moved, and the yield reads 233 tx / 239 flat, the same pair as the run before it."
+    },
+    {
+      "date": "2026-11-30",
+      "file": "oxydex-profile.js",
+      "old": "041d77c59e3f",
+      "new": "75945b3093b7",
+      "reason": "residue 2026-11-29-the-population-average-caption-calls-a-default-age-entered: the pop-avg caption stopped calling a population default an entered age. Three statements moved \u2014 the caption string, a new `upGivenBy()` origin reader, and the legacy-path flag it falls back to \u2014 so this is a RE-CUT and not a re-stamp. Re-cut at paper scale (`analysis-rerun.mjs --only treatment-response-analysis.html --paper-scale`, 410.5 s, 18291 seeds, target FILLED) gave 233 tx / 239 flat, the SAME counts. Expected: `cohort-gen.js` builds its profiles itself and reads no caption, and the detector path never calls `profileDerivedUpdate`."
     }
   ],
-  "measuredAt": "2026-11-29T18:25:30.411Z",
+  "measuredAt": "2026-11-30T07:04:53.279Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "f26a7305d"
+    "commit": "646b6135d"
   }
 }

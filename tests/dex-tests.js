@@ -40588,6 +40588,33 @@
           dead.length ? dead.length + ' dead — ' + dead.slice(0, 6).join(' · ') + (dead.length > 6 ? ' …' : '') : 'clean'
         );
       });
+
+      /* ── THE SAME DEFECT OUTSIDE THE `lbl_* / pd_* / *Sub` NAMING ────────────────────────────────
+         The regex above resolves a naming convention, and `#inferBanner` carries none of those
+         prefixes, so nothing saw it: HRVDex built a seven-line auto-detect summary (measurement count,
+         day span, morning share, resting HR, HR range, observed max HR, and which fields it
+         auto-estimated), wrote it into `getElementById('inferBanner')` under an `if (banner)` guard,
+         and the unified-panel rewrite had deleted that element. The write survived, the `#inferBanner`
+         CSS rule survived, the summary reached no reader, and the guard made the loss silent
+         (residue 2026-11-29-hrvdex-renders-an-inference-banner-into-an-id-the-panel-removed).
+
+         THREE-SIDED ON PURPOSE. A write with no element is the dead write; an element with no write is
+         an empty strip; a styled id with neither is the orphan rule that made the first look
+         deliberate. Widening the regex instead was measured and rejected for this unit — an
+         unprefixed `getElementById` id may legitimately live in a shell this node does not own. */
+      var hrvHtml = (NS.HRVDex && NS.HRVDex.html) || '';
+      var hrvProf = ((NS.HRVDex && NS.HRVDex.js) || {})['hrvdex-profile.js'] || '';
+      T.ok('ANTI-VACUITY · HRVDex’s shell and profile module were both read', hrvHtml.length > 0 && hrvProf.length > 0, hrvHtml.length + ' / ' + hrvProf.length + ' bytes');
+      /* The details report the THREE SIDES AS OBSERVED, never the remedy: a pass that prints
+         "the write is gone" reads as the breakage it just disproved (residue
+         2026-09-03-pass-detail-reads-as-absence). */
+      var _ibWrite = hrvProf.indexOf("getElementById('inferBanner')") > 0;
+      var _ibEl = /id="inferBanner"/.test(hrvHtml);
+      var _ibCss = /#inferBanner\s*\{/.test(hrvHtml);
+      var _ibSides = JSON.stringify({ write: _ibWrite, element: _ibEl, cssRule: _ibCss });
+      T.ok('HRVDex · the auto-detect summary is still written', _ibWrite, _ibSides);
+      T.ok('HRVDex · …and the shell defines the element it writes into', _ibEl, _ibSides);
+      T.ok('HRVDex · …and the #inferBanner CSS rule has a target', !_ibCss || _ibEl, _ibSides);
     });
 
     /* ════ ANALYSIS TOOLS — self-contained / file://-safe (LOCAL-DOWNLOAD fix) ════
@@ -120927,6 +120954,34 @@
             up.weight = sv.w;
           }
         }
+
+        /* ── DEEP-AUDIT §19 AT THE CAPTION, not only at the derived value ─────────────────────────
+           `#profileWtHtHint` read "Pop avg (male, entered age 49)" on a first load — a population
+           default and a sex nobody gave, both wearing an entry's clothes, which is the one thing
+           `_origins` exists to stop (residue
+           2026-11-29-the-population-average-caption-calls-a-default-age-entered). The caption now asks
+           `upGivenBy()`, which resolves the ORIGIN through the shared engine rather than reading the
+           value. Both halves are asserted: the word the helper answers, AND that the caption calls it —
+           a correct helper whose answer no surface reads is the dead-write class this row came from. */
+        var GIVEN = R && typeof R.get === 'function' ? R.get('upGivenBy') : null;
+        if (env.nodeFs) T.ok('ANTI-VACUITY · the caption origin seam is wired (Node lane)', typeof GIVEN === 'function', "oxyProfileRealm.get('upGivenBy') missing");
+        if (typeof GIVEN === 'function') {
+          DP._setStore(mem());
+          T.eq('oxydex · a pristine record ⇒ the age is a DEFAULT, never “entered”', GIVEN('age'), 'default');
+          T.eq('oxydex · …and so is the sex', GIVEN('sex'), 'default');
+          DP.setManual('age', 31);
+          T.eq('oxydex · CONTROL · an entered age reads “entered”', GIVEN('age'), 'entered');
+          T.eq('oxydex · …and the sex nobody gave still reads “default”', GIVEN('sex'), 'default');
+          DP.setManual('sex', 'F');
+          T.eq('oxydex · CONTROL · an entered sex reads “entered” too', GIVEN('sex'), 'entered');
+        }
+        var _oxyProfSrc = (env.sources || {})['oxydex-profile.js'] || '';
+        if (_oxyProfSrc)
+          T.ok(
+            'oxydex · the pop-avg caption reads the origin and no longer hardcodes “entered age”',
+            _oxyProfSrc.indexOf("upGivenBy('age')") > 0 && _oxyProfSrc.indexOf("', entered age '") < 0,
+            JSON.stringify({ callsOrigin: _oxyProfSrc.indexOf("upGivenBy('age')") > 0, hardcoded: _oxyProfSrc.indexOf("', entered age '") > 0 })
+          );
 
         // ── the renderers the new null reaches: an absent value, never 0 and never the word null ──
         var src = env.sources || {};

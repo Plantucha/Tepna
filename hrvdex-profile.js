@@ -778,10 +778,15 @@ function toggleProfilePanel() {
   var body = document.getElementById('profileBody');
   var btn = document.getElementById('profileToggleBtn');
   var ad = document.getElementById('profileAutoDetect');
+  var ib = document.getElementById('inferBanner');
   if (!body) return;
   var collapsed = body.style.display === 'none';
   body.style.display = collapsed ? '' : 'none';
   if (ad) ad.style.display = collapsed ? '' : 'none';
+  /* The banner travels with the panel, and NOT by clearing the inline style: the `#inferBanner` CSS
+     rule is `display:none`, so `''` would revert an expanded panel to a hidden banner. Expanding shows
+     it only when `inferFromData()` has filled it — an empty strip would read as a summary of nothing. */
+  if (ib) ib.style.display = collapsed ? (ib.innerHTML ? 'block' : 'none') : 'none';
   if (btn) btn.textContent = collapsed ? '▲ collapse' : '▼ expand';
 }
 
