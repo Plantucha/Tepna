@@ -3377,6 +3377,12 @@ async function main() {
       'adapters/polar-h10-ecg.js',
       'adapters/resmed-edf.js',
       'adapters/polar-acc.js',
+      // WITHINGS-ADAPTERS (2026-11-29): the shared block grammar, then the four adapters over it.
+      'withings-blocks.js',
+      'adapters/withings-bed-sleep.js',
+      'adapters/withings-bed-hr.js',
+      'adapters/withings-watch-sleep.js',
+      'adapters/withings-watch-spo2.js',
       'quantity.js',
       'dex-ingest.js',
       'provenance-banner.js',
@@ -3900,6 +3906,7 @@ async function main() {
     coreDissent: { dissentOf: coreDissentOf, SHAPES: CORE_DISSENT_SHAPES },
     SignalOrchestrate: ctx.SignalOrchestrate,
     DexCoload: ctx.DexCoload,
+    WithingsBlocks: ctx.WithingsBlocks, // WITHINGS-ADAPTERS — the Health Mate block grammar the four withings-* adapters share
     DexIngest: ctx.DexIngest,
     pickProvenanceBanner: ctx.pickProvenanceBanner,
     Quantity: ctx.Quantity,
