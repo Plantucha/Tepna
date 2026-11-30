@@ -271,6 +271,56 @@
   }
 
   // the signed residual per pair: measured pair variance minus the one the fitted corners predict
+  /* THE RESIDUAL HAS ONLY N(N−1)/2 − N FREE VALUES. At four corners that is 2, not 6: least squares
+     leaves each corner's three residuals summing to zero, and the only vectors that do so give the two
+     pairs that share no corner the same value, with the three values summing to zero. Six bars drew
+     each number twice, and the repeat read as a fault (owner, 2026-11-29). So at four corners with all
+     six pairs the chart draws one row per pair of disjoint pairs. A night where the two disjoint pairs
+     disagree past float noise is not the shape this algebra produces, and keeps the six rows. */
+  function residualRows(per, keys) {
+    var six =
+        keys.length === 6
+          ? keys.map(function (k) {
+              return k.split('|');
+            })
+          : null,
+      names = [];
+    if (six)
+      six.forEach(function (ab) {
+        ab.forEach(function (n) {
+          if (names.indexOf(n) < 0) names.push(n);
+        });
+      });
+    if (six && names.length === 4) {
+      var used = {},
+        out = [],
+        tol = 0;
+      keys.forEach(function (k) {
+        tol = Math.max(tol, Math.abs(per[k]));
+      });
+      tol = Math.max(1e-9, tol * 1e-6);
+      for (var i = 0; i < 6; i++) {
+        if (used[i]) continue;
+        for (var j = i + 1; j < 6; j++) {
+          if (used[j] || six[j].indexOf(six[i][0]) >= 0 || six[j].indexOf(six[i][1]) >= 0) continue;
+          if (Math.abs(per[keys[i]] - per[keys[j]]) > tol) return plain();
+          used[i] = used[j] = true;
+          out.push({ keys: [keys[i], keys[j]], v: (per[keys[i]] + per[keys[j]]) / 2 });
+          break;
+        }
+      }
+      if (out.length === 3) {
+        out.matched = true;
+        return out;
+      }
+    }
+    return plain();
+    function plain() {
+      return keys.map(function (k) {
+        return { keys: [k], v: per[k] };
+      });
+    }
+  }
   function residualBars(box, hat, opts) {
     opts = opts || {};
     var R0 = hat && hat.residual,
@@ -282,36 +332,42 @@
       box.appendChild(el('p', 'fn-empty', '∅ No residual — the solve had no over-determined pair set, so the fit was never tested.'));
       return null;
     }
+    var rows = residualRows(per, keys);
     var m = 0;
-    keys.forEach(function (k) {
-      m = Math.max(m, Math.abs(per[k]));
+    rows.forEach(function (r) {
+      m = Math.max(m, Math.abs(r.v));
     });
     m = niceTop(m);
-    var L = 150,
+    // a matched row names two pairs, so its label column is wider; the bar area keeps its 310 px
+    var L = rows.matched ? 270 : 150,
       R = 60,
       T = 8,
       rowH = 22,
-      W = 520,
-      H = T + keys.length * rowH + 22;
+      W = L + 370,
+      H = T + rows.length * rowH + 22;
     var svg = svgRoot(W, H, 'fit residual per pair');
     var mid = L + (W - L - R) / 2,
       sc = (W - L - R) / 2 / m;
     svg.appendChild(sv('line', { x1: mid, x2: mid, y1: T - 4, y2: H - 18, class: 'fn-axis' }));
     svg.appendChild(sv('text', { x: L, y: H - 4, class: 'fn-tick' }, '−' + fmt(m, m < 10 ? 1 : 0)));
     svg.appendChild(sv('text', { x: W - R, y: H - 4, 'text-anchor': 'end', class: 'fn-tick' }, '+' + fmt(m, m < 10 ? 1 : 0) + (R0.unit ? ' ' + R0.unit : '')));
-    keys.forEach(function (k, i) {
-      var v = per[k],
-        y0 = T + i * rowH,
-        ab = k.split('|');
+    rows.forEach(function (r, i) {
+      var v = r.v,
+        y0 = T + i * rowH;
       svg.appendChild(
         sv(
           'text',
           { x: L - 8, y: y0 + 11, 'text-anchor': 'end', class: 'fn-sub' },
-          ab
-            .map(function (n) {
-              return site(n).label;
+          r.keys
+            .map(function (k) {
+              return k
+                .split('|')
+                .map(function (n) {
+                  return site(n).label;
+                })
+                .join(' – ');
             })
-            .join(' – ')
+            .join(' · ')
         )
       );
       var w = Math.abs(v) * sc;
@@ -320,6 +376,8 @@
       svg.appendChild(sv('text', { x: v < 0 ? mid + 4 : mid + w + 4, y: y0 + 11, 'text-anchor': 'start', class: 'fn-val' }, fmt(v)));
     });
     box.appendChild(svg);
+    // the note is page text, not SVG text, so it wraps inside the card at any width
+    if (rows.matched) box.appendChild(el('p', 'fn-empty', 'Four corners: the two pairs that share no corner get the same residual by construction, and the three values sum to zero.'));
     return svg;
   }
 
@@ -365,7 +423,18 @@
     return grid;
   }
 
-  var api = { SITE: SITE, site: site, sigmaBars: sigmaBars, pairHeatmap: pairHeatmap, subHatSpread: subHatSpread, residualBars: residualBars, nCornerPanel: nCornerPanel, card: card, clear: clear };
+  var api = {
+    SITE: SITE,
+    site: site,
+    sigmaBars: sigmaBars,
+    pairHeatmap: pairHeatmap,
+    subHatSpread: subHatSpread,
+    residualBars: residualBars,
+    residualRows: residualRows,
+    nCornerPanel: nCornerPanel,
+    card: card,
+    clear: clear
+  };
   root.FusedNightUI = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
