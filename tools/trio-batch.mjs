@@ -909,6 +909,46 @@ function codeSplitReport(stop, counts) {
     `             re-plans exactly the nights above and keeps every night this run did stamp.`
   );
 }
+/* ── 🔴 THE RUN'S OWN RECORD MUST SURVIVE A KILL ──────────────────────────────────────────────────
+ * The per-night `.trio-stamp` is written as each night lands, so a killed run keeps every night it
+ * folded. The RUN record — the file set it read, the volumes it read them from, the code digest it ran
+ * under — is written by ONE statement at the end of the dispatch, so a run that never reaches that
+ * statement records nothing about itself at all.
+ *
+ * MEASURED, board #10489: the first on-box fold ran 2026-11-30 15:09:55Z and was SIGTERMed at the
+ * unit's 3 h `TimeoutStartSec` with 37 of 57 nights folded and stamped. `provenance/trio-fold.json`
+ * still ended at the 2026-11-26 fold — 37 nights of folding with no run record, and no later reader
+ * can rebuild one: the file set it read is gone the moment the box writes the next session.
+ *
+ * So the dispatch answers the signal: it writes the run record for the nights it reached, then DIES BY
+ * THE SIGNAL rather than by an exit code of its own, because the unit's journal line (`Result=timeout`,
+ * status 15) is the operator's only account of why the run ended and a handled exit would rewrite it.
+ *
+ * It covers the DISPATCH — the pooled, multi-night parent, which is every unattended fold. The
+ * single-night in-process path below (§4) folds synchronously on this thread, so a signal handler
+ * cannot run until the compute yields, and a kill there still loses the record. */
+const FLUSH_SIGNALS = ['SIGTERM', 'SIGINT'];
+/* WHICH SIGNALS THE FLUSH ANSWERS, and the phrase a flushed record is printed with. PURE, so
+   `--selftest` pins it: a signal the run does not handle must return `null` and NOT a reason fitted to
+   it, because the record's `stoppedBy` is read as the name of what killed the run. */
+function signalStop(sig) {
+  if (!FLUSH_SIGNALS.includes(sig)) return null;
+  return { stoppedBy: sig, reason: `the run was killed by ${sig} before it reached every planned night` };
+}
+/* ONE RECORD PER RUN, whichever path reaches it first — the signal and the ordinary end of the dispatch
+   write the same record, and two of them would read as two fold generations over one corpus (residue
+   `2026-10-27-a-fold-ledger-record-lands-for-a-run-that-folded-nothing` is the same class of lie: a
+   record that describes a fold which did not happen). A second call reports `already-done` rather than
+   throwing, because the caller is a signal handler and a throw there would lose the exit. */
+function onceOnly(fn) {
+  let used = false;
+  return (...args) => {
+    if (used) return 'already-done';
+    used = true;
+    fn(...args);
+    return 'done';
+  };
+}
 if (flag('--selftest')) {
   const D = Date.UTC(2026, 6, 25); // floating wall-clock midnight, per the Clock Contract
   const at = (day, h, m = 0) => D + day * 86400e3 + h * 3600e3 + m * 60e3;
@@ -1907,6 +1947,26 @@ if (flag('--selftest')) {
   eq('ledger write · --dry-run records nothing', FLW(true, 1), 'dry-run');
   eq('ledger write · --dry-run over an empty plan names the flag, which the operator typed', FLW(true, 0), 'dry-run');
   eq('ledger write · every non-writing answer carries a printable phrase', Object.keys(FOLD_NOT_WRITTEN).sort().join(','), 'dry-run,no-night-planned');
+
+  /* THE KILLED RUN'S RECORD — see 🔴 THE RUN'S OWN RECORD MUST SURVIVE A KILL. The subprocess that
+     kills a real run mid-dispatch is `tests/trio-fold-flush-tests.mjs`; these pin the two pure rules
+     it cannot see from outside. */
+  eq(
+    'signal flush · SIGTERM is answered, and the record carries the signal by name',
+    JSON.stringify(signalStop('SIGTERM')),
+    JSON.stringify({ stoppedBy: 'SIGTERM', reason: 'the run was killed by SIGTERM before it reached every planned night' })
+  );
+  eq('signal flush · SIGINT is answered too — an interactive Ctrl-C loses the same record', signalStop('SIGINT').stoppedBy, 'SIGINT');
+  eq('∅ signal flush · a signal the run does not handle returns null, never a reason fitted to it', signalStop('SIGKILL'), null);
+  eq('∅ signal flush · …and neither a missing nor an empty signal name invents one', [signalStop(undefined), signalStop('')].join(','), ',');
+  eq('signal flush · every signal in the installed set is answered', FLUSH_SIGNALS.filter((g) => signalStop(g) == null).join(','), '');
+  {
+    const seen = [];
+    const once = onceOnly((x) => seen.push(x));
+    eq('one record per run · the first call writes', once('a'), 'done');
+    eq('one record per run · the second does NOT — two records read as two folds of one corpus', once('b'), 'already-done');
+    eq('one record per run · and the second call reaches the writer not at all', seen.join(','), 'a');
+  }
 
   console.log(fail ? `\n  ${fail} FAILED` : '\n  all green');
   process.exit(fail ? 1 : 0);
@@ -3516,7 +3576,7 @@ function planFiles(plans) {
   return out;
 }
 
-function writeFoldLedger(plans, { dry, notAttempted }) {
+function writeFoldLedger(plans, { dry, notAttempted, stoppedBy }) {
   /* A Set, not a list scan per night: the caller holds night KEYS and this runs once per planned
      night. An absent set means the run reached every night it planned, which is the ordinary case. */
   const unreached = new Set(Array.isArray(notAttempted) ? notAttempted : []);
@@ -3545,7 +3605,7 @@ function writeFoldLedger(plans, { dry, notAttempted }) {
       notOkReason: unstampedReason(planned, exports, stampState, !unreached.has(p.key))
     };
   });
-  const record = buildRecord({ at: new Date().toISOString(), codeDigest: CODE_DIGEST, srcRoots: [SRC], nights, files: planFiles(plans) });
+  const record = buildRecord({ at: new Date().toISOString(), codeDigest: CODE_DIGEST, srcRoots: [SRC], nights, files: planFiles(plans), stoppedBy: stoppedBy || null });
   const path = foldLedgerPathFor({ out: OUT, defaultOut: OUT_RESOLVED_DEFAULT, root: ROOT });
   const notWritten = foldLedgerWrite({ dry, planCount: plans.length });
   if (notWritten !== 'write') return { record, path, written: false, index: null, notWritten };
@@ -3682,6 +3742,38 @@ if (!CHILD && work.length >= 1 && (work.length > 1 || planConcurrency().jobs > 1
   const nightStart = new Map(); // night key → ms when its first split leg was dispatched
   const nightSplit = new Map(); // night key → the code-split reason a child of it reported (no stamp follows)
   const attempted = new Set(); // night keys at least one child of which settled — the honest denominator
+  /* THE NIGHTS NOBODY LOOKED AT, read at the moment of asking rather than computed once: the signal
+     flush below and the end of the dispatch ask at different times, and the answer is only true for
+     the time it is read. A night with some legs attempted is not here — it is attempted, it stamped
+     nothing, and the resume re-plans it on that. */
+  const unreachedNights = () => work.map((p) => p.key).filter((k) => !attempted.has(k));
+
+  /* THE RUN RECORD, written by exactly one of two paths: the signal below, or the end of the dispatch.
+     See 🔴 THE RUN'S OWN RECORD MUST SURVIVE A KILL. `notAttempted` is the nights NOBODY LOOKED AT, so
+     a killed run names them the same way a code-split stop does — the resume re-plans exactly those. */
+  const recordRun = onceOnly(({ stoppedBy }) => {
+    const unreached = stoppedBy || codeStop ? unreachedNights() : [];
+    console.log(foldLedgerLine(writeFoldLedger(trio, { dry: DRY, notAttempted: unreached, stoppedBy })));
+  });
+  for (const sig of FLUSH_SIGNALS) {
+    const onSignal = () => {
+      const stop = signalStop(sig);
+      console.log(`\n⊘ run stopped : ${stop.reason} — writing the run record for the ${attempted.size} night(s) it reached`);
+      /* A flush that throws must not swallow the death: the record is worth a line of its own either
+         way, and the operator needs to know which of the two happened. */
+      try {
+        recordRun({ stoppedBy: stop.stoppedBy });
+      } catch (e) {
+        console.log(`fold ledger   : NOT WRITTEN — the flush itself threw: ${e && e.message}`);
+      }
+      /* DIE BY THE SIGNAL. With our listener gone the default disposition applies, so the exit stays
+         "killed by ${sig}" and the unit's journal line keeps saying what ended the run. An exit code
+         of our own would read as a run that decided to stop. */
+      process.off(sig, onSignal);
+      process.kill(process.pid, sig);
+    };
+    process.on(sig, onSignal);
+  }
   let codeStop = null; // the LATCH: { reason, night, node, child } of the FIRST child that did not run our code
   let done = 0,
     failed = 0;
@@ -3889,11 +3981,9 @@ if (!CHILD && work.length >= 1 && (work.length > 1 || planConcurrency().jobs > 1
   publishPopulation(work.length);
   console.log(`nights        : ${work.length} planned · ${complete} complete trio(s) on disk${failed ? ` · ${failed} child failure(s)` : ''}`);
   console.log(`wall-clock    : ${secs.toFixed(0)}s  (${(secs / Math.max(1, work.length)).toFixed(0)}s/night at ${plan.jobs}×${splitNodes ? `, nodes split ${TRIO_NODES.length}-way` : ''})`);
-  /* The nights NOBODY LOOKED AT. A night with some legs attempted is not here: it is attempted, it
-     stamped nothing, and the resume re-plans it on that. */
-  const notReached = work.map((p) => p.key).filter((k) => !attempted.has(k));
+  const notReached = unreachedNights();
   if (codeStop) console.log(codeSplitReport(codeStop, { parent: CODE_VERSION, planned: work.length, attempted: attempted.size, notReached }));
-  console.log(foldLedgerLine(writeFoldLedger(trio, { dry: DRY, notAttempted: codeStop ? notReached : [] })));
+  recordRun({ stoppedBy: null });
   console.log(foldVerdictLine(writeFoldVerdict(LIMIT ? trio.slice(0, LIMIT) : trio, gateRun, { stopped: codeStop ? notReached : [], stopReason: codeStop && codeStop.reason })));
   console.log(`\nnext: node tools/tch-multinight.mjs --dir ${opt('--out', 'uploads/trio')}`);
   /* EXIT 3 IS THE SPLIT, and it is distinct from 1 on purpose: a child failure is a night to look at,

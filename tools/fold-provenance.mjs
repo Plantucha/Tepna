@@ -69,12 +69,18 @@ export function fileSetDigest(files) {
   return { digest: sha16(rows.join('\n')), files: rows.length };
 }
 
-export function buildRecord({ at, codeDigest, srcRoots, nights, files, mountinfo = null }) {
+export function buildRecord({ at, codeDigest, srcRoots, nights, files, mountinfo = null, stoppedBy = null }) {
   const set = fileSetDigest(files);
   return {
     schema: 'tepna.fold-provenance/1',
     at,
     codeDigest,
+    /* WHAT ENDED THE RUN, when a SIGNAL did — `'SIGTERM'` on the unit's `TimeoutStartSec` kill, which
+       is how the first on-box fold ended (board #10489: 37 of 57 nights folded, then the 3 h cap).
+       A record whose run reached the end of its plan carries `null` here, and so does every record
+       written before this field existed; `codeDigest` is what tells those two apart, so a reader must
+       not read `null` as "this run was not killed" without checking which code wrote the record. */
+    stoppedBy: typeof stoppedBy === 'string' ? stoppedBy : null,
     fileSetDigest: set.digest,
     fileCount: set.files,
     srcRoots: srcRoots.map((root) => ({ root, mount: mountOf(root, mountinfo) })),
