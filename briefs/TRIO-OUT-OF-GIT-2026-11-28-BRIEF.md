@@ -3,7 +3,7 @@
   Copyright 2026 Michal Planicka
   SPDX-License-Identifier: Apache-2.0
 -->
-**Status:** IN-PROGRESS — 2026-11-29 (owner chose option C, local NAS only, board #10208; the copy tool and the hash manifest are on main; the owner's copy reads PASS, 923 of 923 files, re-checked 2026-11-30, §9; the CI, resolver, fold-unit and untrack items stay open) · **Created:** 2026-11-28 · **Asked by:** owner ruling 3, relayed in board #9622
+**Status:** IN-PROGRESS — 2026-11-29 (owner chose option C, local NAS only, board #10208; the copy tool and the hash manifest are on main; the owner's copy reads PASS, re-checked 2026-11-30, §9; the CI, resolver, fold-unit and untrack items stay open) · **Created:** 2026-11-28 · **Asked by:** owner ruling 3, relayed in board #9622
 
 # Move the `uploads/trio` folds out of the main repository — a proposal
 
