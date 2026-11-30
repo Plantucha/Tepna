@@ -1046,7 +1046,7 @@ function hatN(series, names) {
     throw new Error('sensor-trio-worker: AnalysisStats.nCornerHat unavailable — the N-corner hat is not computable and no local copy is kept');
   }
   var pv = cornerPairVars(series, names);
-  var hat = K.nCornerHat(pv, names, { windows: series[0].length });
+  var hat = K.nCornerHat(pv, names, { windows: series[0].length, unit: 'bpm^2' });
   var res = { neg: false, hat: hat, reason: hat.ok ? null : hat.reason || 'refused' };
   for (var i = 0; i < names.length; i++) {
     var sg = hat.ok && hat.sigma ? hat.sigma[names[i]] : null;
@@ -1064,7 +1064,7 @@ function panelHat(s, series, names, ks) {
   var hat = s.hat;
   if (!hat) {
     if (!K || typeof K.nCornerHat !== 'function') return { ok: false, reason: 'AnalysisStats.nCornerHat unavailable — no local copy of the solver is kept', seconds: ks.length };
-    hat = K.nCornerHat(cornerPairVars(series, names), names, { windows: ks.length });
+    hat = K.nCornerHat(cornerPairVars(series, names), names, { windows: ks.length, unit: 'bpm^2' });
   }
   hat.names = names.slice();
   hat.seconds = ks.length;

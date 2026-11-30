@@ -9,7 +9,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
-<title>This night's three-cornered hat — O2Ring · H10 · Verity σ (HR)</title>
+<title>This night's N-cornered hat — H10 · Verity · O2Ring · Muse σ (HR)</title>
 <link rel="stylesheet" href="ans-design.css">
 <link rel="stylesheet" href="fused-night.css">
 <style>
@@ -61,7 +61,7 @@
 <body class="fn-page">
 <noscript>
   <div style="max-width:640px;margin:40px auto;padding:24px;font-family:system-ui,-apple-system,sans-serif;line-height:1.55;color:#e6edf6;background:#0b0f14">
-    <h1>This night's three-cornered hat</h1>
+    <h1>This night's N-cornered hat</h1>
     <p>An interactive analyzer that requires JavaScript. It solves one co-recorded O2Ring + H10 + Verity night entirely in your browser: no upload, no account.</p>
   </div>
 </noscript>
@@ -71,7 +71,7 @@
       <div class="logo-badge"><svg viewBox="0 0 100 100" aria-hidden="true" style="width:23px;height:23px" fill="none" stroke="#06121A" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M50 18 L82 74 L18 74 Z"/><circle cx="50" cy="18" r="6" fill="#06121A"/><circle cx="82" cy="74" r="6" fill="#06121A"/><circle cx="18" cy="74" r="6" fill="#06121A"/></svg></div>
       <div>
         <div class="logo-title">Trio · night</div>
-        <div class="logo-sub">three-cornered hat · Tepna</div>
+        <div class="logo-sub">N-cornered hat · Tepna</div>
       </div>
     </div>
     <hr class="sidebar-logo-rule">
@@ -101,8 +101,8 @@
   <main class="main-content">
     <div class="topbar">
       <div>
-        <div class="topbar-title">This night's three-cornered hat <span class="version-badge">one night</span></div>
-        <div class="page-sub">Each device's HR-error σ̂ from one simultaneous O2Ring + H10 + Verity night — no calibrated reference, the same gated kernel the suite ships · all processing local</div>
+        <div class="topbar-title">This night's N-cornered hat <span class="version-badge">one night</span></div>
+        <div class="page-sub">Each device's HR-error σ̂ from one night of every corner that recorded (H10, Verity, O2Ring, Muse; any three or more) — no calibrated reference, the same gated kernel the suite ships · all processing local</div>
       </div>
       <div class="ts-actions">
         <span class="status-pill ts-idle" id="status">waiting for a night</span>
@@ -163,7 +163,7 @@
     <div class="chart-note ts-indep" id="tsIndep" style="margin:0 0 var(--sp-3,12px)"></div>
 
     <div class="grid" style="grid-template-columns:repeat(6,1fr)">
-      <div class="kpi" id="kOverlap"><div class="kpi-label">Overlap</div><div class="kpi-val">—</div><div class="kpi-sub">three-way, aligned 1 Hz</div></div>
+      <div class="kpi" id="kOverlap"><div class="kpi-label">Overlap</div><div class="kpi-val">—</div><div class="kpi-sub">all corners, aligned 1 Hz</div></div>
       <div class="kpi" id="kMethod"><div class="kpi-label">Method</div><div class="kpi-val">—</div><div class="kpi-sub">unweighted hat vs negative variance</div></div>
       <div class="kpi" id="kGate"><div class="kpi-label">Corner gates</div><div class="kpi-val">—</div><div class="kpi-sub">Verity harmonic · H10 lead</div><div class="ts-noev" id="kGateEv"></div></div>
       <div class="kpi" id="kSource"><div class="kpi-label">Sources · H10 · Verity · O2Ring</div><div class="kpi-val">—</div><div class="kpi-sub">HR pipeline per corner</div></div>
@@ -173,11 +173,11 @@
 
     <div class="chart-grid ts-charts">
       <div class="chart-card ts-tall" id="cSeries">
-        <h4>Figure 1 — the three corners over the night</h4>
+        <h4>Figure 1 — every corner over the night</h4>
         <p id="sSeries">Aligned 1 Hz grid, shown as one-minute bins · floating wall-clock</p>
         <canvas id="ch_series"></canvas>
-        <div class="ts-empty">The three HR series — H10 (ECG), Verity (PPG), O2Ring (pulse) — on the seconds where all three overlap. Fills when a night is solved: drop files above, or click a night in the monitor.</div>
-        <div class="chart-note">A bin with no three-way overlap is a gap, never a bridge. The hat needs nothing but these three series and their pairwise differences.</div>
+        <div class="ts-empty">The HR series of every corner — H10 (ECG), Verity (PPG), O2Ring (pulse), Muse (forehead optics) — on the seconds where all of them overlap. Fills when a night is solved: drop files above, or click a night in the monitor.</div>
+        <div class="chart-note">A bin where the corners do not all overlap is a gap, never a bridge. The hat needs nothing but these series and their pairwise differences.</div>
       </div>
       <div class="chart-card ts-tall" id="cSigma">
         <h4>Figure 3 — σ̂ with its 95 % CI, against the pooled record</h4>

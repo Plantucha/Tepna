@@ -624,7 +624,7 @@
     hrO2: ['measured', 'direct pulse reading (OxyDex registry `meanHr`)'],
     diff: ['measured', 'pairwise difference of two measured HR series on the aligned grid'],
     corr: ['measured', 'Pearson r of two measured HR series on the aligned grid'],
-    count: ['measured', 'seconds on the aligned three-way grid — a count'],
+    count: ['measured', 'seconds on the aligned grid where every corner overlaps — a count'],
     source: ['measured', 'which file each corner was read from, and the polarity condition the Verity channel set was read under — facts about the inputs'],
     hat: ['experimental', 'three-cornered hat σ̂ — assumes independent corner errors; not validated against a reference'],
     /* The SAME estimator as `hat`, restricted to the beat reference's own seconds, so a reader can hold
@@ -1388,6 +1388,12 @@
           const e = Math.abs(R.perPair[k]);
           if (worst == null || e > worst.e) worst = { k: k, e: e };
         }
+      // at four corners the two pairs that share no corner carry the same residual, so the worst is a tie
+      const tied = worst
+        ? Object.keys(R.perPair).filter(function (k) {
+            return Math.abs(Math.abs(R.perPair[k]) - worst.e) <= 1e-6 * Math.max(1e-9, worst.e);
+          })
+        : [];
       H.push(
         '<p>rms <b>' +
           cell(R.rms) +
@@ -1398,7 +1404,16 @@
           ' degree' +
           (R.df === 1 ? '' : 's') +
           ' of freedom' +
-          (worst ? ' · the pair that disagrees most is <code>' + esc(worst.k) + '</code> at ' + cell(worst.e) : '') +
+          (worst
+            ? (tied.length > 1 ? ' · the pairs that disagree most are ' : ' · the pair that disagrees most is ') +
+              tied
+                .map(function (k) {
+                  return '<code>' + esc(k) + '</code>';
+                })
+                .join(' and ') +
+              ' at ' +
+              cell(worst.e)
+            : '') +
           '. A residual near zero says the measured variances are CONSISTENT with independent corner errors. It does not say they ARE independent.</p>'
       );
     }
