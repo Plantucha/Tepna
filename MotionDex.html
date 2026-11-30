@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="c2d47503c203" data-compute-hash="660df65031ad">
+<html lang="en" data-manifest-hash="ca9d1765aa99" data-compute-hash="482f82d37459">
 <head>
 <!--
   MotionDex.src.html — Tepna
@@ -12,7 +12,7 @@
 <!-- CSP: browser-enforces the no-network invariant. connect-src 'none' blocks every outbound request;
      script-src is STRICT ('self' + per-inline-script sha256, NO 'unsafe-inline'). MotionDex ships zero
      inline scripts (all init lives in motiondex-app.js), so the hash list is empty by construction. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-1jzVwkI1MT5YI/yHixdQMgKWMduI/vDiWSSZKkcgxKk=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7WYJLs4osiVWmijP5yrKoCR6RQYJJxDzjUs9Z8uPhAY=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CLr2nlnwPECDZZXYBSM1m74oXc79v2zCBuobsqrKDBE=' 'sha256-HFbeC2ccorXKIkmAm7K1+BnVi05+S27G6xG0wYr7Uso=' 'sha256-Hjjq/dyCl54f7PO5KlTqSvb1kgh7Gm/NWD/7cWt770E=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-bIhKcpZRJ/ZzKulROPoeorGxddt3ajAjGiOPqmDw7ik=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eT2g4kGB+h49Xs4A5ZSVW3x7q1Np+KR3n4sWSMbA4Jg=' 'sha256-orvBZlJUlXU6Xdf1LiHeobOeqZWhzFkmKqQ5+UypHKU=' 'sha256-rGLXpq6j83e52OeAgGBacK4aHjjThJi9JZ+3sNfxISw=' 'sha256-rh39BJ14wfsgZE/7ndWXdVJC/SQXNVtirsmRjW5dXpA='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-1jzVwkI1MT5YI/yHixdQMgKWMduI/vDiWSSZKkcgxKk=' 'sha256-1nkKWh1+leJ08pzVWA7c34groozFTLEMW/WiJhXffM0=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7WYJLs4osiVWmijP5yrKoCR6RQYJJxDzjUs9Z8uPhAY=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CLr2nlnwPECDZZXYBSM1m74oXc79v2zCBuobsqrKDBE=' 'sha256-HFbeC2ccorXKIkmAm7K1+BnVi05+S27G6xG0wYr7Uso=' 'sha256-Hjjq/dyCl54f7PO5KlTqSvb1kgh7Gm/NWD/7cWt770E=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-bIhKcpZRJ/ZzKulROPoeorGxddt3ajAjGiOPqmDw7ik=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eT2g4kGB+h49Xs4A5ZSVW3x7q1Np+KR3n4sWSMbA4Jg=' 'sha256-orvBZlJUlXU6Xdf1LiHeobOeqZWhzFkmKqQ5+UypHKU=' 'sha256-rGLXpq6j83e52OeAgGBacK4aHjjThJi9JZ+3sNfxISw='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>MotionDex — Motion / IMU Analyzer · v3.1.0</title>
@@ -8067,6 +8067,310 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
     };
   }
 
+  /* ── THE HEADBAND'S MOTION STREAM — `<base>_MOTION.txt` ─────────────────────────────────────────
+     MUSE-ATHENA-PROTOCOL §2.6, brief item 4, unit `musemotion`. #6194 started writing this stream:
+     the DECODED six-channel stream that sits beside the immutable raw frame file, so a consumer
+     reads motion without a tokeniser. Until now nothing on this side read it.
+
+     WIRE ORDER, AND NO AXIS NAME. The writer's columns are `motion 1 [raw]` … `motion 6 [raw]`
+     because brief §4 holds "units and scales of every field" OPEN: §2.6 measured the first three
+     values as an accelerometer on ONE record of ONE capture, and nothing has said which of them is
+     x, y or z. This reader keeps that silence. It returns the channels as an ARRAY in the file's own
+     order and quotes the file's own labels; it invents no axis. A name minted here would travel into
+     every consumer and outlive the measurement that never justified it.
+
+     RAW COUNTS, NEVER g. `MUSE_MOTION_COUNTS_PER_G` is a CHECK constant on the first
+     `MUSE_MOTION_ACCEL_FIELDS` channels and nothing else, exactly as `muse_athena.accel_norm_g` uses
+     it on the box. It divides no sample. §4 wants a second capture before this node leans on §2's
+     scale, so the rows stay in counts and the scale stays a citation.
+
+     ∅ AN EMPTY COLUMN IS `null`. The writer leaves a column EMPTY for a sample too short to fill it
+     (`writers.write_muse_motion`), because 0 is a legal accelerometer reading and can never stand in
+     for a field the decoder did not produce. A reader that wrote 0 here would manufacture a
+     measurement. A reader that dropped the ROW would turn an absence of VALUE into an absence of
+     TIME. So the row stays, the channel reads `null`, and the blank count is published. */
+  var MUSE_MOTION_CHANNELS = 6; // `muse_athena.MOTION_LABELS`: a column count, never an axis set
+  var MUSE_MOTION_ACCEL_FIELDS = 3; // §2.6: the first three of the six measured as an accelerometer
+  /* §2.6 measured this on ONE record of ONE capture and §4 holds the scales open, so it is the
+     gravity CHECK's divisor and never a scale applied to a sample. `muse_athena.py`
+     MOTION_ACCEL_COUNTS_PER_G carries the same number under the same restriction. */
+  var MUSE_MOTION_COUNTS_PER_G = 16384;
+  var MUSE_MOTION_GRAVITY_TOL_G = 0.02; // §2.6: the norm sat within 2 % of 1 g on the tested record
+  var MUSE_MOTION_STREAM = 'musemotion'; // the writer's stream key (`writers.COUNTER_GAP_STREAMS`)
+
+  /* ── THE MOTION GAP SIDECAR — `<base>_MOTIONRUNS.txt`, the COUNTER-GAP rule ────────────────────
+     The writer builds a `_CounterGapSidecar` for `musemotion` (`writers.COUNTER_GAP_STREAMS`) whose
+     basis is `record-index`, not the raw stream's packet counter (`writers.COUNTER_GAP_BASIS`). It
+     shares the `_RunSidecar` FILE SHAPE and nothing else: no hold-run detector stands behind it, so
+     there is no `class=` in it and this reader asks for none.
+
+     ⚠️ THE COLUMNS CARRY THE COUNTER RULE'S MEANING, NOT THE HOLD RULE'S. The file states it in its
+     own header line: `value` is the PREVIOUS index, `first_index` is THIS index, `n_samples` counts
+     the records the step SKIPPED, and `dur_ms` is the host time between the two frames. So this
+     reader REFUSES a file whose `rule=` is anything else. `parseAccRuns` reads the same column names
+     as hold-run lengths, and borrowing it here would report run lengths where this file reports
+     skipped records — the one failure mode that produces plausible numbers.
+
+     ∅ A STEP IS A GAP WITH `null`, NEVER A ZERO. An absent `n_samples` means the file did not say
+     how many records it lost, never that it lost none. The span stays a gap and its size is
+     `null`. */
+  function parseMuseMotionRuns(text) {
+    /* ∅ A PRESENT, EMPTY SIDECAR IS NOT AN ABSENT ONE (owner-deputy ruling 2026-11-26, board #9027).
+       The writer stamps `# stream=… rule=…` the moment it opens the file, into a 64 KB buffer, so a
+       capture that stopped before the first flush leaves exactly 0 bytes. ABSENT answers `null`;
+       EMPTY answers a NAMED refusal. */
+    if (typeof text !== 'string') return null;
+    if (!text.trim()) return { err: 'sidecar-empty' };
+    var lines = text.split(/\r?\n/);
+    var out = {
+      stream: null,
+      rule: null,
+      basis: null,
+      modulus: null,
+      gaps: [],
+      /* Rows the file wrote that this reader could not place in time. Carried so a consumer can tell
+         "no gap was recorded" from "nobody could read the gaps that were". */
+      unplaced: 0,
+      gravity: null,
+      reason: null
+    };
+    var cols = null;
+    for (var li = 0; li < lines.length; li++) {
+      var t = lines[li].trim();
+      if (!t) continue;
+      if (t.charAt(0) === '#') {
+        if (/\bstream=/.test(t) && out.stream === null) {
+          out.stream = (/\bstream=([^\s]+)/.exec(t) || [])[1] || null;
+          out.rule = (/\brule=([^\s]+)/.exec(t) || [])[1] || null;
+          out.basis = (/\bbasis=([^\s]+)/.exec(t) || [])[1] || null;
+          var mod = (/\bmodulus=([0-9]+)/.exec(t) || [])[1];
+          out.modulus = mod == null ? null : Number(mod);
+        } else if (/\bmotion-gravity\b/.test(t)) {
+          out.gravity = parseMuseMotionGravityNote(t);
+        }
+        continue;
+      }
+      if (cols === null && /Phone timestamp/i.test(t)) {
+        cols = {};
+        var hs = t.split(';');
+        for (var hi = 0; hi < hs.length; hi++) cols[hs[hi].trim().toLowerCase()] = hi;
+        continue;
+      }
+      if (cols === null) continue; // a data row before the header is a row this reader cannot key
+      var p = t.split(';');
+      var atMs = _museCell(p, cols['phone timestamp']);
+      var stamp = atMs === null ? null : parseTimestamp(atMs);
+      var durRaw = _museNum(p, cols['dur_ms']);
+      var skipped = _museNum(p, cols['n_samples']);
+      if (!stamp || stamp.tMs == null) {
+        out.unplaced++;
+        continue;
+      }
+      /* The row stamps the SECOND frame of the step, and `dur_ms` is the host time back to the first,
+         so the gap OPENS at `tMs - dur_ms`. With no `dur_ms` the span collapses to the instant the
+         step was noticed: a gap at a known time of unknown width, which is what the file said. */
+      var t0 = durRaw === null ? stamp.tMs : stamp.tMs - durRaw;
+      out.gaps.push({
+        t0Ms: t0,
+        t1Ms: stamp.tMs,
+        /* ∅ `null`, never 0: an absent column means the file did not count the absent records. */
+        absentRecords: skipped,
+        durMs: durRaw,
+        prevIndex: _museNum(p, cols['value']),
+        index: _museNum(p, cols['first_index'])
+      });
+    }
+    if (out.stream !== null && out.stream !== MUSE_MOTION_STREAM) {
+      out.reason = 'runs-foreign-stream';
+      out.gaps = [];
+    } else if (out.rule !== null && out.rule !== 'counter-gap') {
+      /* Named rather than parsed anyway: the `stuck` rule writes run LENGTHS into `n_samples`, so
+         reading this file as gaps would publish confident wrong numbers (§∅, and the ACCRUNS note
+         above on verdicts that are not comparable across writer generations). */
+      out.reason = 'runs-foreign-rule';
+      out.gaps = [];
+    }
+    return out;
+  }
+
+  /* The writer's one-off `# motion-gravity …` note (`writers.write_muse_motion`). It says what the
+     FIRST sample's first field triple measured, at one instant, and §2.6 is its whole basis.
+
+     ⚠️ A DIAGNOSTIC, AND NEVER A GATE. A headband in motion reads a norm far from 1 g, and that is a
+     true reading of a moving body, not a bad channel. So this value gates nothing here and nothing
+     downstream: it is published beside the rows and the consumer is told its scope. */
+  function parseMuseMotionGravityNote(t) {
+    var at = (/\bat=([^\s]+)/.exec(t) || [])[1] || null;
+    var stamp = at === null ? null : parseTimestamp(at);
+    var norm = (/\bnorm_g=([^\s]*)/.exec(t) || [])[1];
+    var within = (/\bwithin_tol=([^\s]*)/.exec(t) || [])[1];
+    var tol = (/\btol_g=([^\s]*)/.exec(t) || [])[1];
+    var cpg = (/\bcounts_per_g=([^\s]*)/.exec(t) || [])[1];
+    return {
+      atMs: stamp && stamp.tMs != null ? stamp.tMs : null,
+      fields: (/\bfields=([^\s]+)/.exec(t) || [])[1] || null,
+      /* ∅ The writer prints an EMPTY value for a first sample too short to hold the triple, so an
+         empty field is "not measured" and reads `null`. A 0.0 norm is a legal reading (free fall),
+         and `within_tol` false is a legal answer, so neither may stand in for the absence. */
+      normG: norm == null || norm === '' ? null : Number(norm),
+      withinTol: within == null || within === '' ? null : within === '1',
+      tolG: tol == null || tol === '' ? null : Number(tol),
+      countsPerG: cpg == null || cpg === '' ? null : Number(cpg),
+      scope: (/\bscope=([^\s]+)/.exec(t) || [])[1] || null,
+      basis: (/\bbasis=([^\s]+)/.exec(t) || [])[1] || null
+    };
+  }
+
+  function _museCell(p, i) {
+    if (i == null || i < 0 || i >= p.length) return null;
+    var s = String(p[i]).trim();
+    return s === '' ? null : s;
+  }
+  function _museNum(p, i) {
+    var s = _museCell(p, i);
+    if (s === null) return null; // ∅ an empty column is absence, never 0
+    var n = Number(s);
+    return isFinite(n) ? n : null;
+  }
+
+  /* ── `parseMuseMotion(text, opts)` → the decoded rows, in the file's own channel order ──────────
+     `opts.runsText` is the matching `<base>_MOTIONRUNS.txt` when the drop carried one: LAST and
+     optional, so a stream with no sidecar parses exactly as before it existed.
+
+     Each row: `{ tMs, devNs, v }`. `tMs` is the host `Phone timestamp` on the Clock Contract's
+     floating wall-clock ms, through `DexClock.parseTimestamp` and nothing else. `devNs` is the
+     device `sensor timestamp [ns]` column. `v` is the channel array, `MUSE_MOTION_CHANNELS` long,
+     `null` in every position the sample did not fill.
+
+     BOTH CLOCKS ON EVERY ROW (§🔒.7, brief item 4). The writer records a host stamp and a device
+     tick per row, and this reader keeps the pair: `devNs` is never folded into `tMs`, and `tMs` is
+     never recomputed from `devNs`. The two stay separable because only then can a later unit ask the
+     axis question at all.
+
+     ⚠️ THE RATE CORRECTION IS NOT APPLIED HERE, AND NOT HAND-ROLLED EITHER. §🔒.7 says a node calls
+     `DexClock.hostAxis` and consumes `correctionAt()`; it also says to ask FIRST whether there is a
+     second clock, by reading `independent`. This reader does the asking and publishes the answer as
+     `_hostAxis`, and it applies nothing — there is no position in this node that reads a Muse motion
+     sample yet, so there is nothing to correct and no `fs` to divide. The next unit to place these
+     rows consumes `_hostAxis.correctionAt`; it must not build a second axis. */
+  function parseMuseMotion(text, opts) {
+    var lines = String(text || '').split(/\r?\n/);
+    var out = [];
+    var iPhone = 0,
+      iNs = 1,
+      chan = null,
+      names = null;
+    var nBlankCells = 0,
+      nNoHostStamp = 0,
+      nNoDeviceClock = 0,
+      nUnparsed = 0;
+    var anchors = [];
+    for (var li = 0; li < lines.length; li++) {
+      var t = lines[li].trim();
+      if (!t) continue;
+      if (t.charAt(0) === '#') continue; // the writer puts no comment in the data file; a copy may
+      if (chan === null && /Phone timestamp/i.test(t)) {
+        /* THE HEADER DECIDES THE ORDER, and the file's own labels are carried verbatim. Quoting a
+           label is not naming an axis: `motion 3 [raw]` says only which column the device filled
+           third, which is exactly what §4 leaves open. */
+        var hs = t.split(';');
+        chan = [];
+        names = [];
+        for (var hi = 0; hi < hs.length; hi++) {
+          var h = hs[hi].trim();
+          if (/^phone timestamp$/i.test(h)) iPhone = hi;
+          else if (/^sensor timestamp \[ns\]$/i.test(h)) iNs = hi;
+          else if (/^motion \d+ \[raw\]$/i.test(h)) {
+            chan.push(hi);
+            names.push(h);
+          }
+        }
+        continue;
+      }
+      var p = t.split(';');
+      /* A HEADERLESS FRAGMENT still parses, on the writer's fixed layout: both clocks, then the
+         channels in wire order. Assumed only when no header was seen, never used to override one. */
+      var c = chan;
+      if (c === null || !c.length) {
+        c = [];
+        for (var k = 0; k < MUSE_MOTION_CHANNELS; k++) c.push(2 + k);
+      }
+      var stamp = parseTimestamp(_museCell(p, iPhone) || '');
+      var tMs = stamp && stamp.tMs != null ? stamp.tMs : null;
+      var devNs = _museNum(p, iNs);
+      var v = [];
+      var anyValue = false;
+      for (var ci = 0; ci < c.length; ci++) {
+        var cell = _museCell(p, c[ci]);
+        if (cell === null) {
+          /* ∅ The writer's own absence, carried as absence. 0 is a legal reading of an accelerometer
+             at rest on an axis, so it can never mark the field the decoder did not produce. */
+          v.push(null);
+          nBlankCells++;
+          continue;
+        }
+        var n = Number(cell);
+        if (!isFinite(n)) {
+          v.push(null);
+          nBlankCells++;
+          continue;
+        }
+        v.push(n);
+        anyValue = true;
+      }
+      /* A row with no stamp AND no value carries nothing: a stray header, a torn tail, a blank
+         record. Counted, so "no such row" and "nobody counted" stay apart. */
+      if (tMs === null && !anyValue) {
+        nUnparsed++;
+        continue;
+      }
+      if (tMs === null) nNoHostStamp++;
+      if (devNs === null) nNoDeviceClock++;
+      if (tMs !== null && devNs !== null && out.length % MOTION_AXIS_EVERY === 0) {
+        // Both clocks from the SAME row — §🔒.7 refuses a pair assembled from two.
+        anchors.push({ devMs: devNs / 1e6, hostMs: tMs });
+      }
+      out.push({ tMs: tMs, devNs: devNs, v: v });
+    }
+    out._channels = names && names.length ? names.length : MUSE_MOTION_CHANNELS;
+    out._channelNames = names && names.length ? names : null; // the FILE's labels, or none claimed
+    out._blankCells = nBlankCells; // unconditional: a reader must tell 0 blanks from nobody counting
+    out._noHostStamp = nNoHostStamp;
+    out._noDeviceClock = nNoDeviceClock;
+    out._unparsedDropped = nUnparsed;
+    out._countsPerG = MUSE_MOTION_COUNTS_PER_G; // §2.6, a citation beside the rows; it scales nothing
+    out._accelFields = MUSE_MOTION_ACCEL_FIELDS;
+    out._gravityTolG = MUSE_MOTION_GRAVITY_TOL_G;
+    /* §🔒.7 — ASK whether a second clock exists, publish the answer, apply nothing (see above).
+       `hostAxis` refuses below three anchors on its own and reports its own reason, so a short file
+       reaches a NAMED refusal rather than a fabricated axis. */
+    out._hostAxis =
+      anchors.length >= 3
+        ? DexClock.hostAxis(anchors, {})
+        : {
+            ok: false,
+            n: anchors.length,
+            applied: false,
+            timingSource: 'device-only',
+            reason: 'under 3 rows carried both clocks — too few anchors to ask the axis question (§🔒.7)'
+          };
+    var runs = parseMuseMotionRuns(opts && opts.runsText);
+    if (runs && runs.err) {
+      out._runsSidecarReason =
+        'motion gap sidecar present and empty (' +
+        runs.err +
+        ') — the header is stamped on open, so 0 bytes is a capture that stopped before the first flush: the gap record is ABSENT, never zero gaps';
+    } else if (runs) {
+      out._runsSidecar = runs;
+      /* ∅ The gravity note rides the sidecar, so it reaches a consumer only when the file carried
+         one. Absent sidecar, absent reading — never a default. */
+      if (runs.gravity) out._gravity = runs.gravity;
+      if (runs.reason) out._runsSidecarReason = runs.reason;
+      else if (runs.gaps.length) out._gapSpans = runs.gaps;
+    }
+    return out;
+  }
+
   function parseSensorXYZ(text, opts) {
     var lines = String(text || '').split(/\r?\n/);
     var out = [];
@@ -10144,11 +10448,14 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
     genSynthetic: genSyntheticACC,
     buildNodeExport: buildNodeExport,
     buildSeriesExport: motionBuildSeriesExport, // the app's old multi-session wrapper, headless and fixture-backed
+    parseMuseMotion: parseMuseMotion,
+    parseMuseMotionRuns: parseMuseMotionRuns,
     parseTimestamp: parseTimestamp
   };
   global.MotionDex = global.MotionDex || {
     compute: compute,
     parseSensorXYZ: parseSensorXYZ,
+    parseMuseMotion: parseMuseMotion,
     genSynthetic: genSyntheticACC,
     buildNodeExport: buildNodeExport,
     buildSeriesExport: motionBuildSeriesExport,
