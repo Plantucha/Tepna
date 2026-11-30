@@ -36405,22 +36405,31 @@
        needs no float tolerance. */
     function buildEegEdfBytes(o) {
       o = o || {};
-      var ns = 1;
+      /* `labels` writes one signal per label, every one carrying the same sawtooth, so a test can
+         hold the channel pick over a header with more than one EEG derivation. Absent, the file
+         holds ONE signal named by `label`, byte for byte the shape it had before `labels` existed. */
+      var names = o.labels || [o.label == null ? 'EEG C4-A1' : o.label];
+      var ns = names.length;
       var spr = o.spr == null ? 100 : o.spr;
       var records = o.records == null ? 4 : o.records;
       var recDur = o.recDur == null ? 1 : o.recDur;
-      var label = o.label == null ? 'EEG C4-A1' : o.label;
       var headerBytes = 256 + ns * 256;
-      var buf = new ArrayBuffer(headerBytes + spr * records * 2);
+      var buf = new ArrayBuffer(headerBytes + spr * records * ns * 2);
       var u8 = new Uint8Array(buf),
         dv = new DataView(buf),
         p = 256,
         q = headerBytes,
-        k;
+        k,
+        r,
+        j;
       function put(str, start, len) {
         var s = String(str),
           i;
         for (i = 0; i < len; i++) u8[start + i] = i < s.length ? s.charCodeAt(i) : 0x20;
+      }
+      function each(str, width) {
+        for (j = 0; j < ns; j++) put(typeof str === 'function' ? str(j) : str, p + j * width, width);
+        p += ns * width;
       }
       put('0', 0, 8);
       put('X X X X', 8, 80);
@@ -36432,30 +36441,30 @@
       put(String(records), 236, 8);
       put(String(recDur), 244, 8);
       put(String(ns), 252, 4);
-      put(label, p, 16);
-      p += ns * 16;
+      each(function (i) {
+        return names[i];
+      }, 16);
       p += ns * 80; // transducer
-      put(o.dim == null ? 'uV' : o.dim, p, 8);
-      p += ns * 8;
-      put('-32768', p, 8);
-      p += ns * 8; // physical minimum
-      put('32767', p, 8);
-      p += ns * 8; // physical maximum
-      put('-32768', p, 8);
-      p += ns * 8; // digital minimum
-      put('32767', p, 8);
-      p += ns * 8; // digital maximum
+      each(o.dim == null ? 'uV' : o.dim, 8);
+      each('-32768', 8); // physical minimum
+      each('32767', 8); // physical maximum
+      each('-32768', 8); // digital minimum
+      each('32767', 8); // digital maximum
       p += ns * 80; // prefiltering
       /* `blankSpr` leaves this field all spaces, which is the one header defect the reader refuses
          by THROWING rather than by returning — see the no-sample-rate leg below. */
-      put(o.blankSpr ? '' : String(spr), p, 8);
-      p += ns * 8;
+      each(o.blankSpr ? '' : String(spr), 8);
       p += ns * 32; // reserved
       /* A 101-sample sawtooth: about 1 Hz at 100 Hz, so the spectrum is delta-dominant by
-         construction and the stager has a signal with a known band shape to score. */
-      for (k = 0; k < spr * records; k++) {
-        dv.setInt16(q, ((k % 101) - 50) * 7, true);
-        q += 2;
+         construction and the stager has a signal with a known band shape to score. Each record
+         holds `spr` samples of every signal in header order, as EDF lays them out. */
+      for (r = 0; r < records; r++) {
+        for (j = 0; j < ns; j++) {
+          for (k = r * spr; k < (r + 1) * spr; k++) {
+            dv.setInt16(q, ((k % 101) - 50) * 7, true);
+            q += 2;
+          }
+        }
       }
       return buf;
     }
@@ -38306,6 +38315,37 @@
       T.eq('a file with no EEG label refuses and names what it does hold', JSON.stringify([press.ok, press.reason, press.channels]), JSON.stringify([false, 'no-eeg-channel', ['Press.40ms']]));
       var named = D.ingestEDF(buildEegEdfBytes(), { channel: 'EEG X' });
       T.eq('a channel the caller named and the header lacks refuses', JSON.stringify([named.ok, named.reason, named.channels]), JSON.stringify([false, 'named-channel-absent', ['EEG C4-A1']]));
+      /* THE PICK RULE IS STATED (row `2026-11-30-eegdex-channel-pick-follows-edf-header-order`). Two
+         EEG derivations and one non-EEG signal: the header order decides the pick, and the frame now
+         says so and names the derivation it did not stage. The pick itself is unchanged. */
+      var two = D.ingestEDF(buildEegEdfBytes({ labels: ['Press.40ms', 'EEG(sec)', 'EEG'], records: 60 }));
+      T.eq(
+        'two EEG labels: the first in header order stages, the rule says so, both are named',
+        JSON.stringify([two.ok, two.channel, two.channelRule, two.channelCandidates]),
+        JSON.stringify([true, 'EEG(sec)', 'first-eeg-label-in-header-order', ['EEG(sec)', 'EEG']])
+      );
+      var flip = D.ingestEDF(buildEegEdfBytes({ labels: ['EEG', 'EEG(sec)'] }));
+      T.eq(
+        'the reversed header stages the other derivation, and the candidates follow the header',
+        JSON.stringify([flip.channel, flip.channelCandidates]),
+        JSON.stringify(['EEG', ['EEG', 'EEG(sec)']])
+      );
+      var chosen = D.ingestEDF(buildEegEdfBytes({ labels: ['EEG(sec)', 'EEG'] }), { channel: 'EEG' });
+      T.eq('a named channel states the rule `named`', JSON.stringify([chosen.channel, chosen.channelRule]), JSON.stringify(['EEG', 'named']));
+      var twoRes = D.compute(two, env.stageModel ? { model: env.stageModel } : {});
+      var twoExp = D.buildNodeExport(twoRes, {});
+      T.eq(
+        'the rule and the candidates reach the summary and the export `quality` bag',
+        JSON.stringify([twoRes.channelRule, twoRes.channelCandidates, twoExp.quality.channelRule, twoExp.quality.channelCandidates]),
+        JSON.stringify(['first-eeg-label-in-header-order', ['EEG(sec)', 'EEG'], 'first-eeg-label-in-header-order', ['EEG(sec)', 'EEG']])
+      );
+      T.eq(
+        'a frame that states no rule exports null, never a guessed rule',
+        JSON.stringify(
+          D.buildNodeExport(D.compute({ ok: true, samples: two.samples, fs: two.fs, t0Ms: null, channel: 'EEG' }, env.stageModel ? { model: env.stageModel } : {}), {}).quality.channelRule
+        ),
+        'null'
+      );
       /* §∅ — a zero record duration is a MEASUREMENT of "no periodic sampling", and the reader
          publishes `fs: null` for it. A rate we do not have is not recoverable from a sample count,
          so the ingest refuses instead of dividing. */
