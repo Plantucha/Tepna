@@ -123203,10 +123203,87 @@
           .join(' ')
       );
 
-      /* THE NIGHT, AND THE THREE CASES. Each case blanks a half-open span of columns and
-         leaves every other cell exactly as the fit read it. `null` in the vector is absence
-         and must stay absence: a 0 here would be a measured value of a column that was not
-         measured, which is the §∅ bug this suite exists to catch. */
+      /* ── THE SECOND PINNED FILE ────────────────────────────────────────────────────────
+         The fit the heart line adopted on 2026-11-29. It is inlined into NO bundle, and it is
+         the only file in this repository whose first pass asks the engine for the kind
+         `lowrank-softmax`. Without it that kind is code that nothing scores, and a wrong sign,
+         a transposed `V` or a dropped standardising step would still answer four classes for
+         every epoch and still stage a night. Pinned by its own digest, for the same reason as
+         the shipped file: a re-fit must not arrive under this name and be read as this one. */
+      var lr = pin.lowrank;
+      var lrModel = env.ecgLowrankStageModel;
+      T.ok('the low-rank pin block is readable', !!(lr && lr.model && lr.shape && lr.first_pass), 'tests/vectors/ecgdex-stage-model.json carries no lowrank block');
+      T.ok('the adopted low-rank model file is readable', !!lrModel, (lr && lr.model ? lr.model.file : 'the low-rank model file') + ' is absent, so no leg below read it');
+      if (lr && lr.first_pass && lrModel) {
+        T.eq('the low-rank file names the id its pin holds', lrModel.id, lr.model.id);
+        if (env.ecgLowrankStageModelDigest) {
+          T.eq('…and its bytes digest to the pinned 16 hex characters', env.ecgLowrankStageModelDigest, lr.model.sha256_16);
+        } else {
+          T.ok('…and this lane reaches no digest, so the id carries the pin alone', true, 'no digest in this lane');
+        }
+        T.eq('…and it reads the schema the engine knows', lrModel.schema, S.SCHEMA);
+        T.eq('…and the pinned number of inputs', lrModel.inputs.names.length, lr.shape.inputs);
+        T.eq('…and the pinned design', lrModel.design.join(','), lr.shape.design.join(','));
+        T.eq('…and the pinned classes, in order', (lrModel.classes || []).join(','), lr.shape.classes.join(','));
+        T.eq('…and the pinned number of coefficients', lrModel.coefficients, lr.shape.coefficients);
+        T.eq('…and the pinned number of scaling constants', lrModel.scaling_constants, lr.shape.scaling_constants);
+        T.eq(
+          '…and the same three input blocks as the shipped file, at the same columns',
+          lrModel.inputs.blocks
+            .map(function (b) {
+              return b.prefix + ':' + b.first + '+' + b.count;
+            })
+            .join(' '),
+          lr.shape.blocks
+            .map(function (b) {
+              return b.prefix + ':' + b.first + '+' + b.count;
+            })
+            .join(' ')
+        );
+        T.eq(
+          '…and two passes of the pinned kinds and column counts, the FIRST of them low-rank',
+          lrModel.passes
+            .map(function (p) {
+              return p.kind + '/' + p.columns.length + '/' + (p.posterior_columns || '-');
+            })
+            .join(' '),
+          lr.shape.passes
+            .map(function (p) {
+              return p.kind + '/' + p.columns + '/' + (p.posterior_columns || '-');
+            })
+            .join(' ')
+        );
+
+        /* THE FIVE FIELDS THE KIND ADDS, each at the pinned width. `V` is classes x rank x
+           columns and the engine reads it in that order, so a pin of the three sizes is what
+           tells a transposition from a re-fit. */
+        var fp = lrModel.passes[0];
+        var lrp = lr.first_pass;
+        T.eq('the first pass reads the pinned kind', fp.kind, lrp.kind);
+        T.eq('…and states the pinned rank', fp.rank, lrp.rank);
+        T.eq('…and holds one sign per rank, each +1 or -1', (fp.signs || []).join(','), lrp.signs.join(','));
+        T.eq('…and one column mean per design column', (fp.mean || []).length, lrp.mean);
+        T.eq('…and one column spread per design column', (fp.spread || []).length, lrp.spread);
+        T.eq(
+          '…and no column spread is zero, because the standardising divides by it',
+          (fp.spread || []).filter(function (x) {
+            return !(x > 0);
+          }).length,
+          0
+        );
+        T.eq('…and the affine block at the pinned columns x classes', (fp.W || []).length + 'x' + ((fp.W && fp.W[0]) || []).length, lrp.W.join('x'));
+        T.eq('…and one intercept per class', (fp.b || []).length, lrp.b);
+        T.eq(
+          '…and the low-rank block at the pinned classes x rank x columns',
+          (fp.V || []).length + 'x' + ((fp.V && fp.V[0]) || []).length + 'x' + ((fp.V && fp.V[0] && fp.V[0][0]) || []).length,
+          lrp.V.join('x')
+        );
+      }
+
+      /* THE NIGHT, AND THE THREE CASES, FOR EACH PINNED FILE. Each case blanks a half-open
+         span of columns and leaves every other cell exactly as the fit read it. `null` in the
+         vector is absence and must stay absence: a 0 here would be a measured value of a
+         column that was not measured, which is the §∅ bug this suite exists to catch. */
       var nightOf = function (drop) {
         return fv.features.map(function (r) {
           var o = new Array(r.length);
@@ -123216,40 +123293,144 @@
         });
       };
       var names = ['full', 'no_effort_series', 'no_beats'];
+      /* BOTH FILES, THREE CASES EACH. The shipped file scores the `softmax` kind on both passes;
+         the adopted file scores `lowrank-softmax` on its first. The vector stores the posteriors
+         of both under their own ids, so one loop reads them and a file the lane could not read
+         skips its own legs instead of silently scoring none. */
+      var files = [
+        { tag: 'shipped', m: model },
+        { tag: 'low-rank', m: lrModel }
+      ];
       var worstAll = 0;
-      for (var ci = 0; ci < names.length; ci++) {
-        var nm = names[ci];
-        var drop = pin.parity.cases[nm];
-        var want = fv.expected[model.id][nm];
-        var got = S.evaluate(model, nightOf(drop));
-        T.eq(nm + ' · the posterior holds one row per epoch of the night', got.posterior.length, want.posterior.length);
-        var worst = 0,
-          nf = 0;
-        for (var i = 0; i < got.posterior.length; i++) {
-          for (var j = 0; j < 4; j++) {
-            var a = got.posterior[i][j];
-            if (!isFinite(a)) nf++;
-            var d2 = Math.abs(a - want.posterior[i][j]);
-            if (d2 > worst) worst = d2;
-          }
+      var casesScored = 0;
+      for (var mi = 0; mi < files.length; mi++) {
+        var fm = files[mi].m;
+        var tag = files[mi].tag;
+        if (!fm) {
+          T.skip(tag + ' · the three cases', 'the model file did not reach this lane');
+          continue;
         }
-        if (worst > worstAll) worstAll = worst;
-        T.eq(nm + ' · every posterior cell is finite — a formula fitted with absent blocks answers a number', nf, 0);
-        T.ok(nm + ' · every posterior cell matches the fit within the hand-off tolerance', worst <= pin.parity.tolerance, 'worst ' + worst.toExponential(3) + ' against ' + pin.parity.tolerance);
-        var st = got.posterior
-          .map(function (r) {
-            var k = 0;
-            for (var q = 1; q < r.length; q++) if (r[q] > r[k]) k = q;
-            return 'WLDR'[k];
-          })
-          .join('');
-        T.eq(nm + ' · and the argmax of every epoch is the stage the fit stored', st, want.stages);
+        var exp = fv.expected[fm.id];
+        T.ok(tag + ' · the vector stores this file’s own posteriors', !!exp, 'no expected block under the id ' + fm.id);
+        if (!exp) continue;
+        for (var ci = 0; ci < names.length; ci++) {
+          var nm = names[ci];
+          var drop = pin.parity.cases[nm];
+          var want = exp[nm];
+          var got = S.evaluate(fm, nightOf(drop));
+          T.eq(tag + ' · ' + nm + ' · the posterior holds one row per epoch of the night', got.posterior.length, want.posterior.length);
+          var worst = 0,
+            nf = 0;
+          for (var i = 0; i < got.posterior.length; i++) {
+            for (var j = 0; j < 4; j++) {
+              var a = got.posterior[i][j];
+              if (!isFinite(a)) nf++;
+              var d2 = Math.abs(a - want.posterior[i][j]);
+              if (d2 > worst) worst = d2;
+            }
+          }
+          if (worst > worstAll) worstAll = worst;
+          casesScored++;
+          T.eq(tag + ' · ' + nm + ' · every posterior cell is finite — a formula fitted with absent blocks answers a number', nf, 0);
+          T.ok(
+            tag + ' · ' + nm + ' · every posterior cell matches the fit within the hand-off tolerance',
+            worst <= pin.parity.tolerance,
+            'worst ' + worst.toExponential(3) + ' against ' + pin.parity.tolerance
+          );
+          var st = got.posterior
+            .map(function (r) {
+              var k = 0;
+              for (var q = 1; q < r.length; q++) if (r[q] > r[k]) k = q;
+              return 'WLDR'[k];
+            })
+            .join('');
+          T.eq(tag + ' · ' + nm + ' · and the argmax of every epoch is the stage the fit stored', st, want.stages);
+        }
       }
+      /* THE POPULATION, so a loop that read nothing cannot report the worst cell of an empty
+         set as the tightest pass in the group. */
+      T.eq('six cases were scored — two pinned files, three cases each', casesScored, 6);
       T.ok(
-        'the worst cell over all three cases is the stored rounding, not a port error',
-        worstAll <= 1e-6,
-        'worst ' + worstAll.toExponential(3) + ' · the stored posteriors are rounded to ' + pin.parity.stored_rounding
+        'the worst cell over all six cases is the stored rounding, not a port error',
+        casesScored === 6 && worstAll <= 1e-6,
+        'worst ' + worstAll.toExponential(3) + ' over ' + casesScored + ' case(s) · the stored posteriors are rounded to ' + pin.parity.stored_rounding
       );
+
+      /* ── WHAT THE LOW-RANK KIND REFUSES, AND WHAT IT WOULD COST TO GET IT WRONG ───────
+         Every field the kind adds is read by width, because the alternative is an engine that
+         reads a short `mean`, a transposed `V` or a missing sign as a number and stages the
+         night anyway. Each leg below hands the engine ONE broken field of an otherwise correct
+         file and asks for the throw, by its message.
+         AND THE TWO LEGS AT THE END measure what the kind is worth: the same file read as a
+         plain `softmax` pass, and the same file with its signs flipped, must move the posterior
+         far past the hand-off tolerance. If they did not, the quadratic term would be decoration
+         and every leg above would pass over an engine that ignored it. */
+      if (lrModel) {
+        var lrPass = lrModel.passes[0];
+        var bend = function (over) {
+          var ps = {};
+          for (var k in lrPass) if (Object.prototype.hasOwnProperty.call(lrPass, k)) ps[k] = lrPass[k];
+          for (var k2 in over) if (Object.prototype.hasOwnProperty.call(over, k2)) ps[k2] = over[k2];
+          var m2 = {};
+          for (var k3 in lrModel) if (Object.prototype.hasOwnProperty.call(lrModel, k3)) m2[k3] = lrModel[k3];
+          m2.passes = [ps, lrModel.passes[1]];
+          return m2;
+        };
+        var threw = function (m2) {
+          try {
+            S.evaluate(m2, nightOf(null));
+          } catch (e) {
+            return (e && e.message) || 'threw with no message';
+          }
+          return '';
+        };
+        var vShortClass = lrPass.V.slice(0, 3);
+        var vClass0 = lrPass.V[0].slice();
+        vClass0[2] = lrPass.V[0][2].slice(0, 360);
+        var vShortRow = [vClass0, lrPass.V[1], lrPass.V[2], lrPass.V[3]];
+        var r1 = threw(bend({ mean: lrPass.mean.slice(0, 360) }));
+        T.ok('a column mean short of the design throws, and names both counts', /360 column means, not 361/.test(r1), r1 || 'it returned a posterior');
+        var r2 = threw(bend({ spread: null }));
+        T.ok('…an absent spread block throws rather than dividing by undefined', /column spreads, not 361/.test(r2), r2 || 'it returned a posterior');
+        var r3 = threw(bend({ signs: [] }));
+        T.ok('…a pass with no signs throws, because it states no rank', /names no signs/.test(r3), r3 || 'it returned a posterior');
+        var r4 = threw(bend({ rank: 7 }));
+        T.ok('…a stated rank that disagrees with the signs throws, naming both', /rank 7 and holds 8 signs/.test(r4), r4 || 'it returned a posterior');
+        var r5 = threw(bend({ V: vShortClass }));
+        T.ok('…a low-rank block one class short throws, and names the classes', /holds 3 classes, not 4/.test(r5), r5 || 'it returned a posterior');
+        var r6 = threw(bend({ V: vShortRow }));
+        T.ok('…and a single low-rank row one column short throws too', /row holds 360 values, not 361/.test(r6), r6 || 'it returned a posterior');
+
+        var ref = fv.expected[lrModel.id] && fv.expected[lrModel.id].full;
+        T.ok('the stored full-night posterior of the low-rank file reached this lane', !!ref, 'no expected/full block for ' + lrModel.id);
+        if (ref) {
+          var farthest = function (m2) {
+            var g = S.evaluate(m2, nightOf(null));
+            var w = 0;
+            for (var i2 = 0; i2 < g.posterior.length; i2++) {
+              for (var j2 = 0; j2 < 4; j2++) {
+                var dd = Math.abs(g.posterior[i2][j2] - ref.posterior[i2][j2]);
+                if (dd > w) w = dd;
+              }
+            }
+            return w;
+          };
+          var asPlain = farthest(bend({ kind: 'softmax' }));
+          T.ok(
+            'the same file read as a plain softmax pass is nowhere near the stored posterior, so the kind is load-bearing',
+            asPlain > 1e-3,
+            'worst ' + asPlain.toExponential(3) + ' — it should be far past the 1e-6 the kind reaches'
+          );
+          var flipped = farthest(
+            bend({
+              signs: lrPass.signs.map(function (s) {
+                return -s;
+              })
+            })
+          );
+          T.ok('…and so is every sign flipped, so the signs are read and not assumed', flipped > 1e-3, 'worst ' + flipped.toExponential(3) + ' — it should be far past the 1e-6 the file reaches');
+        }
+      }
 
       /* ── THE TWO ENGINES ARE ONE ENGINE ───────────────────────────────────────────────
          `eegdex-stage-model.js` held its own copy of these three functions until 2026-11-30,

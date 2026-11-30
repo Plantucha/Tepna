@@ -3744,6 +3744,28 @@ async function main() {
         return null;
       }
     })(),
+    /* THE SECOND ECG FILE — the fit the heart line adopted on 2026-11-29. Its own handle, because it
+       is NOT the shipped file: no bundle inlines it, and its first pass asks the engine for the kind
+       `lowrank-softmax`, which the shipped file does not. So this is the only file in the repository
+       that scores that kind, and the pin for it is `lowrank` in `tests/vectors/ecgdex-stage-model.json`. */
+    ecgLowrankStageModelDigest: (() => {
+      try {
+        return _nodeCrypto
+          .createHash('sha256')
+          .update(_nodeFs.readFileSync(join(ROOT, 'ecg-two-pass-f8o8-lab-2026-11-29.json')))
+          .digest('hex')
+          .slice(0, 16);
+      } catch {
+        return null;
+      }
+    })(),
+    ecgLowrankStageModel: (() => {
+      try {
+        return JSON.parse(_readOpt('ecg-two-pass-f8o8-lab-2026-11-29.json'));
+      } catch {
+        return null;
+      }
+    })(),
     /* THE OXIMETRY LINE'S MODEL FILE — the second file of this schema that names `inputs.blocks`,
        and the one that tests the ruling: @finch's hand-off (board #10183) said this file would need
        no engine code once the evaluator read the blocks from the FILE. Its own handle, so the group
