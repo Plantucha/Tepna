@@ -30,6 +30,79 @@ changesets.)
 
 ---
 
+## [3.2.0] — 2026-11-30
+
+### Added
+- Record the AS11 `Leak` object-validity in the shadow poll. (`AS11-AUTO-SESSION-DETECTION-2026-08-24-BRIEF.md`)
+- Answer whether a device's battery percent changes the data the box collects. (`BATTERY-VS-SIGNAL-QUALITY-2026-11-29-BRIEF.md`)
+- `stage-formula.js` reads a model file of schema `tepna.stage-formula/1` and answers a posterior for (`ECGDEX-STAGE-FORMULA-2026-11-29-BRIEF.md`)
+- The feature blocks of the ECG stage formula, the first of its three parts. `ecgdex-stage-features.js` (`ECGDEX-STAGE-FORMULA-2026-11-29-BRIEF.md`)
+- ECGDex can now score a night with the fitted stage formula, behind a switch that is off. (`ECGDEX-STAGE-FORMULA-2026-11-29-BRIEF.md`)
+- `capture-host/deploy/enable-fold-timer.sh` arms the self-sustained fold on the capture box. The owner (`VIGIL-SELF-SUSTAINED-FOLDING-2026-09-01-BRIEF.md`)
+- Write the headband's motion records as their own capture stream. (`MUSE-ATHENA-PROTOCOL-2026-11-14-BRIEF.md`)
+- Write the cell voltage the Muse fuel gauge reports as a new tail column of the LINK sidecar. (`MUSE-ATHENA-PROTOCOL-2026-11-14-BRIEF.md`)
+- The morning night check moved off the capture box into `capture-host/nightcheck.py`, under the
+- `oxy-two-pass-f4-dis-2026-11-24.json` holds the fitted coefficients of the oximetry stage formula: (`OXYDEX-STAGE-FORMULA-2026-11-29-BRIEF.md`)
+- The capture box gets a nightly seal audit, `capture-host/seal_audit.py`, with its own unit and timer. (`CAPTURE-NIGHT-SEAL-2026-09-21-BRIEF.md`)
+- Add `tools/systemd/install-seq-suite-timer.sh`, the script the owner runs on the rig to install and enable the ordered-suite timer. It needs no sudo. It makes the timer's own worktree and writes the env file only when it is absent. It links both units from that worktree, runs the suite once by hand, and enables the timer. It never enables the service, and it refuses a unit file of the same name that it did not link.
+- Add `tools/trio-to-nas.mjs`, the copy that the owner runs to move the trio folds to the NAS. The owner chose NAS-only storage on 2026-11-29. The tool copies `uploads/trio` at one commit to `/mnt/nas/tepna-corpus/trio-folds/<commit12>/`, reads every file back, and emits a `tepna.verdict/1` object. A snapshot is write-once, and an unmounted share reads as `NOT_RUN`. (`TRIO-OUT-OF-GIT-2026-11-28-BRIEF.md`)
+- The Data Unifier now reads a Withings Health Mate export: the mat's sleep stages and heart (`WITHINGS-ADAPTERS-2026-11-29-BRIEF.md`)
+- Measure whether PpgDex should publish sleep stages, and under which motion treatment. A new (`WRIST-STAGER-AGREEMENT-2026-11-29-BRIEF.md`)
+- `tools/nsrr-eeg-ingest.mjs` — a declared pool scorer that runs `EEGDSP.ingestEDF` over real NSRR PSG EEG channels. The EEGDex EDF ingest was built, bundled and provenance-gated against a seeded synthetic night. No real recording had reached it. The owner chose the dataset on 2026-11-29, which discharges the brief's standing dataset stop. (`EEGDEX-BUILD-BRIEF.md`)
+- `papers/effort-typing-null.html` leaves the claim-marker baseline, which now holds one paper.
+- Read the headband's motion stream in MotionDex. (`MUSE-ATHENA-PROTOCOL-2026-11-14-BRIEF.md`)
+- `capture-host/deploy/enable-night-seal.sh` is the owner's switch for the night seal on the capture box. (`CAPTURE-NIGHT-SEAL-2026-09-21-BRIEF.md`)
+- The four NSRR pool scorers now declare the band that HELD-OUT-BAND-CAMPAIGN-2026-09-22-BRIEF §5a froze,
+- OxyDex can read the fitted oximetry stage formula of `oxy-two-pass-f4-dis-2026-11-24.json`, behind a (`OXYDEX-STAGE-FORMULA-2026-11-29-BRIEF.md`)
+- A gate now reads the half of a published-number record that no gate read.
+- `stage-formula.js` holds a second PASS kind, `lowrank-softmax`. A pass of that kind standardises its (`ECGDEX-STAGE-FORMULA-2026-11-29-BRIEF.md`)
+
+### Changed
+- The sensor trio night page now solves one N-cornered hat over every corner the night carries.
+- Pin each browser-lane skip by its key, not by one count.
+- Drive `storage_targets.confirm_night` over the real rsync binary and read the pair it returns, for a pushed night that carries the archive's own `.archived` marker. The gate must answer confirmed. A control file the remote lacks must make it answer unconfirmed.
+- The CPAP-flow reference paper now binds its reference floor and its drift fit to a committed record, and
+- The last record in the per-night privacy baseline leaves it, so the baseline is empty.
+- EEGDex now states how it picks the EEG channel it stages, and names every other EEG label in the file.
+- The PAT foot legs now mask the O2Ring beat markers by default, the way PpgDex does.
+- A new rig bird, Plover, joins the fleet roster. The board, the walker, the compute feeder and the board hook now know its name.
+- The pooling paper now binds its produced cells to a committed record, and a
+- `Tepna_*_LINK.csv` no longer declares `frames_dropped` or `frames_duplicated`. No code on the box ever
+- Cache the router's `/api/ps` reads for 1.5 s.
+- `prepare`, `pfeat55` and `softmax` existed in two files. `eegdex-stage-model.js` now calls the
+- The TRIO-OUT-OF-GIT brief records the owner's copy of the trio folds to the NAS. The copy reads PASS: (`TRIO-OUT-OF-GIT-2026-11-28-BRIEF.md`)
+- The clock-drift paper's known-answer control now binds to a committed record, and the counts that do not
+
+### Fixed
+- Say what each paper measures, and never what it does not.
+- `tools/mutation-crawl.mjs` read the survivor list's length off a sweep record that carried no such
+- Stop the LINK sidecar from re-stamping an old battery level, and declare the two columns nothing fills.
+- Re-judge the thirteen oxydex-dsp survivors of the 2026-11-29 sweep. The sweep
+- Kill the eleven real surviving mutants of the 2026-11-29 `oxydex-dsp.js` sweep.
+- Three capture-host reads that answered with something other than what they measured.
+- Separate the two stream windows by 10x, so a late kill on a loaded runner cannot make the short count reach the long one.
+- Quote only the SEE that Uth-Sørensen 2004 carries, and name the ±10.8 band as ours.
+- Two more tools now write the checkout they were run from, not the checkout they live in. (`WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md`)
+- Four tools now write the checkout they were run from, not the checkout they live in. (`WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md`)
+- Exclude the archive's own `.archived` marker from every rsync that `storage_targets.rsync_argv` builds. The archive writes that marker inside the night directory. It writes it after the dry-run that verified the push, so the remote cannot hold it.
+- Four `npm run check` steps read the corpus where it actually is.
+- `papers/dead-ends.html` was the last paper in the claim-marker baseline, and
+- Kill the four real surviving mutants of the 2026-11-29 `ecgdex-dsp.js` sweep.
+- Stop a trio fold when a child did not run the parent's code. (`VIGIL-SELF-SUSTAINED-FOLDING-2026-09-01-BRIEF.md`)
+- A trio fold killed at its unit's timeout now writes the run record for the nights it reached, and names the
+- State the outcome of a trio fold that a signal kills. (`VIGIL-SELF-SUSTAINED-FOLDING-2026-09-01-BRIEF.md`)
+- Unmount the GlucoDex depth selector, and drop the dead profile mount arm.
+- The trio night page now labels its fit residual in bpm², the unit of its own series. `AnalysisStats.nCornerHat` labelled every residual `ms^2`, the unit of the PAT pages. It now takes `opts.unit` and keeps `ms^2` when a caller names none, so the PAT pages do not change.
+- Make two headless tools serve this checkout on a port the OS gives.
+- Skip the heap retry in `trio-batch` when the cgroup fence cannot hold it.
+- The vigil monitor now lays out correctly at phone width, and no value is cut short on desktop.
+- Make `tools/residue-ids.mjs` refuse a malformed residue row.
+- The ordered whole-suite run resolves its junit report path once, so the pytest child and the reader
+- The live-stream test of the installer's SSE check now counts frames against a budget the test sets,
+- Two node-local profile surfaces that told the reader something untrue.
+
+---
+
 ## [3.1.0] — 2026-11-29
 
 ### Added
@@ -4973,7 +5046,8 @@ and establishes the release-governance layer over it.
 - **The shared test suite** (`Dex-Test-Suite.html` + `tests/dex-tests.js`) and the build/provenance
   manifests.
 
-[Unreleased]: https://github.com/Plantucha/Tepna/compare/v3.1.0...HEAD
+[Unreleased]: https://github.com/Plantucha/Tepna/compare/v3.2.0...HEAD
+[3.2.0]: https://github.com/Plantucha/Tepna/compare/v3.1.0...v3.2.0
 [3.1.0]: https://github.com/Plantucha/Tepna/compare/v3.0.0...v3.1.0
 [3.0.0]: https://github.com/Plantucha/Tepna/compare/v2.38.0...v3.0.0
 [2.38.0]: https://github.com/Plantucha/Tepna/compare/v2.37.0...v2.38.0
