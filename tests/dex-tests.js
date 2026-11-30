@@ -48882,6 +48882,79 @@
       var cellFrame2 = timingCell(D.compute({ samples: frameS, fs: 130, t0Ms: B0 }, { rich: true }));
       T.eq('CONTROL · a frame that DID carry one is labelled caller', cellFrame2 && cellFrame2.fsSource, 'caller');
     });
+    /* MUTATION KILL — the four REAL survivors of the 2026-11-29 `ecgdex-dsp.js` sweep (board #10295,
+       dispatch #10298). Shrike planted 16 mutants by hand at `baf0b8744`; 11 died, 5 survived, and
+       4 of the survivors change a value a consumer reads. Shrike's patch was INPUT, not a diff:
+       these legs are written here, and every line number below is re-read at this commit, because
+       all four moved since that base (3116→3349, 2931→3164, 3097→3330, 10189→10460).
+
+       The fifth survivor, `independent !== false → === true`, is EQUIVALENT and is not pinned here:
+       `clock.js` writes a boolean beside every `ok: true` and `analyze` accepts no injected axis, so
+       no input reaches one form without reaching the other.
+
+       Each kill leg pins the value the unmutated source computes and carries its CONTROL beside it,
+       so the mutant cannot be satisfied by moving the expectation: a MEASURED zero proves the null
+       is an absence and not a floor, and a caller-stated rate proves the nominal 130 is not a clamp. */
+    group('ECGDex mutation-kill — the four REAL survivors of the 2026-11-29 sweep', 'ecgdex-dsp · mutation-kill · absence · clock', function (T) {
+      var D = env.ECGDSP || env.EcgDsp;
+      if (!(D && typeof D.classifyMode === 'function' && typeof D.gangliorEvents === 'function' && typeof D.computeResult === 'function')) {
+        T.ok('ECGDSP.classifyMode / gangliorEvents / computeResult are co-loaded (this group cannot run and must not read as a pass)', false, 'not loaded');
+        return;
+      }
+
+      /* ── L3349 · `classifyMode` — `steps = … ? gait.totalSteps : null` (null → 0) ───────────────
+         A gait block that reported `walking` but no usable total has NOT counted zero steps. `0` is
+         a legal total (a standing bout reads it), so the consumer cannot tell the two apart, and
+         `activityScore` absorbs the difference: both arms score 0 there. The returned count is the
+         one surface that separates them. */
+      var dayT0 = Date.UTC(2026, 5, 17, 14, 0, 0);
+      var walkNoTotal = D.classifyMode(3600, dayT0, { gait: { walking: true, totalSteps: null } }, false);
+      T.ok('ANTI-VACUITY · the walking arm answered with an activity block', !!(walkNoTotal && walkNoTotal.activity), JSON.stringify(walkNoTotal && walkNoTotal.activity));
+      T.eq('L3349 · a walk bout whose step total was never measured publishes NO count, not 0', walkNoTotal.activity.steps, null);
+      T.eq('L3349 · …and a non-finite total is unmeasured too', D.classifyMode(3600, dayT0, { gait: { walking: true, totalSteps: Infinity } }, false).activity.steps, null);
+      T.eq('L3349 CONTROL · a MEASURED zero stays the zero the gait block counted', D.classifyMode(3600, dayT0, { gait: { walking: true, totalSteps: 0 } }, false).activity.steps, 0);
+      T.eq('L3349 CONTROL · a measured total passes through unchanged', D.classifyMode(3600, dayT0, { gait: { walking: true, totalSteps: 742 } }, false).activity.steps, 742);
+
+      /* ── L3330 · `classifyMode` — `new Date(t0Ms)` (anchor → wall clock) ────────────────────────
+         The mode reason names the time of day the RECORDING started. Reading `now()` there makes the
+         string depend on when the page ran, so two reads of one file disagree (Clock Contract §2.6:
+         an absent anchor is visible, never fabricated). */
+      var anchor = Date.UTC(2026, 5, 17, 2, 25, 0);
+      T.eq('L3330 · the overnight reason reads the time of day from the RECORDING ANCHOR', D.classifyMode(3 * 3600, anchor, null, true).modeWhy, '3.0 h from 02:25');
+      T.eq('L3330 · the nap reason reads the same anchor', D.classifyMode(30 * 60, anchor, null, false).modeWhy, '30 min from 02:25');
+      T.eq('L3330 CONTROL · an UNDATED record says so rather than borrowing the viewer`s clock', D.classifyMode(3 * 3600, null, null, true).modeWhy, '3.0 h from —');
+
+      /* ── L3164 · `gangliorEvents` — `new Date(t0Ms + sec * 1000)` (anchor dropped) ──────────────
+         Every bus event's `t` is a wall-clock string the consumer rebuilds against the export's
+         `startEpochMs` (Clock Contract §6). Dropping the anchor reads 1970 + the offset into the
+         recording, and the string still looks like a clock. */
+      var evT0 = Date.UTC(2026, 5, 17, 4, 5, 0);
+      var evs = D.gangliorEvents({ events: [] }, [], evT0, null, null, null, [120]);
+      T.eq('ANTI-VACUITY · the movement fiducial produced one event', evs.length, 1);
+      T.eq('L3164 · the event clock counts from the RECORDING EPOCH, not from 1970', evs[0].t, '04:07:00');
+      T.eq('L3164 CONTROL · `tMs` carries the same instant as the string', evs[0].tMs, evT0 + 120000);
+      var stampless = D.gangliorEvents({ events: [] }, [], null, null, null, null, [120]);
+      T.eq('L3164 CONTROL · a stampless recording emits a NULL clock, never a fabricated one', stampless[0].t, null);
+      T.eq('L3164 CONTROL · …and a null `tMs` beside it', stampless[0].tMs, null);
+
+      /* ── L10460 · `ecgComputeResult` frame branch — `input.fs != null ? input.fs : 130` (130 → 100)
+         The canonical-frame twin of the parser's fallback. The group above already pins the LABEL
+         (`fsSource: 'assumed'`), which the mutant keeps, so only the VALUE separates them — and
+         every per-second quantity the record publishes is divided by it. */
+      var FN = 2600,
+        fsamp = new Float32Array(FN);
+      for (var ki = 0; ki < FN; ki++) {
+        var kph = ki % 130;
+        fsamp[ki] = kph === 0 ? 900 : kph === 1 ? -320 : kph === 2 ? 140 : Math.round(12 * Math.sin((2 * Math.PI * ki) / 65));
+      }
+      var rFrame = D.computeResult({ samples: fsamp, t0Ms: evT0 });
+      T.ok('ANTI-VACUITY · the fs-less frame produced a record', !!rFrame, JSON.stringify(rFrame && rFrame.fsSource));
+      T.eq('L10460 · an fs-less canonical frame is rated at the H10 NOMINAL 130 Hz', rFrame.fs, 130);
+      T.eq('L10460 · …and the assumption is labelled as one', rFrame.fsSource, 'assumed');
+      var rCaller = D.computeResult({ samples: fsamp, fs: 100, t0Ms: evT0 });
+      T.eq('L10460 CONTROL · a caller-stated 100 Hz is honoured, so the 130 above is not a clamp', rCaller.fs, 100);
+      T.eq('L10460 CONTROL · …and it is labelled the caller`s, not an assumption', rCaller.fsSource, 'caller');
+    });
 
     group('ECGDex fs — a DERIVED host column is not a second clock (Clock §7)', 'ecgdex-dsp · clock-contract', function (T) {
       var D = env.ECGDSP;
