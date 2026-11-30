@@ -1,7 +1,7 @@
 ---
 bump: minor
 type: added
-brief: EEGDEX-BUILD
+brief: EEGDEX-BUILD-BRIEF.md
 ---
 
 `tools/nsrr-eeg-ingest.mjs` — a declared pool scorer that runs `EEGDSP.ingestEDF` over real NSRR PSG EEG channels. The EEGDex EDF ingest was built, bundled and provenance-gated against a seeded synthetic night. No real recording had reached it. The owner chose the dataset on 2026-11-29, which discharges the brief's standing dataset stop.

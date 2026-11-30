@@ -254,7 +254,7 @@ export function liveStat(rows) {
     const m = new Map();
     for (const r of all) {
       const k = String(r[key]);
-      m.set(k, (m.get(k) || 0) + 1);
+      m.set(k, (m.get(k) || 0) + 1); // absence-ok: a tally seeds at a counted zero — an unseen key has no prior count, and 0 here is the start of counting, never an unmeasured value
     }
     return [...m.entries()].sort((a, b) => b[1] - a[1]);
   };
@@ -308,7 +308,9 @@ export function verdict(stat, rows) {
   const share = stat && stat.value != null ? stat.value : 0;
   if (share >= EXACT_SHARE_MIN) return { status: 'PASS', reason: null };
   const m = new Map();
-  for (const r of all) if (!r.exact) m.set(r.bucket, (m.get(r.bucket) || 0) + 1);
+  for (const r of all) {
+    if (!r.exact) m.set(r.bucket, (m.get(r.bucket) || 0) + 1); // absence-ok: a tally seeds at a counted zero
+  }
   const top = [...m.entries()].sort((a, b) => b[1] - a[1])[0] || ['unnamed', 0];
   return {
     status: 'FAIL',
@@ -327,7 +329,7 @@ export function poolSummary(rows, src) {
   const all = (rows || []).filter((r) => r && !r.err);
   const tally = (key) => {
     const m = {};
-    for (const r of all) m[String(r[key])] = (m[String(r[key])] || 0) + 1;
+    for (const r of all) m[String(r[key])] = (m[String(r[key])] || 0) + 1; // absence-ok: a tally seeds at a counted zero, as above
     return m;
   };
   return {
@@ -346,6 +348,10 @@ export function poolSummary(rows, src) {
       byFsHz: tally('fs'),
       byUnit: tally('unit'),
       orderDecidedDerivation: all.filter((r) => r.autoPickIsFirstOfSeveral).length,
+      /* FLAT, and deliberately so: a `CLAIM … FROM <path>#<pointer>` pointer may not carry a
+         parenthesis, and the label this counts against is spelled `EEG(sec)` in the corpus. A brief
+         header that wants this number needs a pointer it can write. */
+      primaryEegLabelPicks: all.filter((r) => r.channel === 'EEG').length,
       headerStampParsed: all.filter((r) => r.t0Parsed).length,
       offsetMinNonNull: all.filter((r) => r.offsetMin != null).length,
       truncatedTolerated: all.filter((r) => r.truncated).length,
@@ -454,6 +460,13 @@ function selftest() {
   A('pooled: the committed artifact names its schema and its study', poolSummary(idRows, null).schema === 'tepna.pooled/1' && poolSummary(idRows, null).study === 'eeg-ingest-nsrr-shhs1');
   A("pooled: the status and reason are the scorer's own verdict", poolSummary(idRows, null).status === 'PASS');
   A('pooled: the shortfall buckets are carried as counts', poolSummary(mixed, null).pooled.byBucket['refused:no-eeg-channel'] === 2);
+  A(
+    'pooled: the primary `EEG` label pick count is flat, so a CLAIM pointer can reach it',
+    poolSummary(
+      allOk.concat([mk(true, 'exact')]).map((r, k) => (k === 0 ? { ...r, channel: 'EEG' } : r)),
+      null
+    ).pooled.primaryEegLabelPicks === 1
+  );
   A('pooled: a thrown record is counted in the population and not hidden', poolSummary(withThrow, null).population.threw === 1);
 
   A('criterion: the band is pre-stated as a gte share', CRITERION.direction === 'gte' && CRITERION.threshold === EXACT_SHARE_MIN && CRITERION.unit === '%');
