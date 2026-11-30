@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="bb4397ccd539" data-compute-hash="19e8e3a2f030">
+<html lang="en" data-manifest-hash="33b27a6cbdd5" data-compute-hash="f9a197ded8d6">
 <head>
 <!--
   EEGDex.src.html — Tepna
@@ -12,7 +12,7 @@
 <!-- CSP: browser-enforces the no-network invariant. connect-src 'none' blocks every outbound request;
      script-src is STRICT ('self' + per-inline-script sha256, NO 'unsafe-inline'). EEGDex ships zero
      inline scripts (all init lives in eegdex-app.js), so the hash list is empty by construction. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+OhEPi2RSGyI+0wLnSqmAVOszcARgFWyBJXv//qUFRM=' 'sha256-1jzVwkI1MT5YI/yHixdQMgKWMduI/vDiWSSZKkcgxKk=' 'sha256-6yO7Zr7SYdmbKn34xvzsEpbq6KNoQdnY+bU6DJDzhVE=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-HFbeC2ccorXKIkmAm7K1+BnVi05+S27G6xG0wYr7Uso=' 'sha256-Hjjq/dyCl54f7PO5KlTqSvb1kgh7Gm/NWD/7cWt770E=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-UA8acfbKPhhV3JBlmiNVsFnpxvYMPSgnVdL/vRk9zb4=' 'sha256-UlmdGvZg6DjoH8pa4NYe6iKhbA5g/nkQJZXoZV0G+KE=' 'sha256-Ye4Sh6fs0cRyC+7bAkzz+EHAxYLuoOPzXoY8gOILwA0=' 'sha256-c2HYC44P0X+IdiPF1yBJN8mGTMxE2nUMoWEQBpm81vQ=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-ihM5jTN4kvm/WXAwi+BZxdfDvKJHKqvx3rjPC+4keeU=' 'sha256-m5NYnAPwv9HAtAPj4nXMIAMwr28mAapuwxKXeuPfpJU=' 'sha256-q+9Pi8P82VAsmuUsUZSYpk/lZhxNb3pOE67DCzZzKTA=' 'sha256-rGLXpq6j83e52OeAgGBacK4aHjjThJi9JZ+3sNfxISw=' 'sha256-wYDQbx7BnjeWBpxiSXeMr45U444dBQ1yup2hvhEudhU=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-1jzVwkI1MT5YI/yHixdQMgKWMduI/vDiWSSZKkcgxKk=' 'sha256-6yO7Zr7SYdmbKn34xvzsEpbq6KNoQdnY+bU6DJDzhVE=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-HFbeC2ccorXKIkmAm7K1+BnVi05+S27G6xG0wYr7Uso=' 'sha256-Hjjq/dyCl54f7PO5KlTqSvb1kgh7Gm/NWD/7cWt770E=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-TQ0YT845jGGtigItPtnqydlfEL2apmNomGxLLz4xckc=' 'sha256-UA8acfbKPhhV3JBlmiNVsFnpxvYMPSgnVdL/vRk9zb4=' 'sha256-UlmdGvZg6DjoH8pa4NYe6iKhbA5g/nkQJZXoZV0G+KE=' 'sha256-Ye4Sh6fs0cRyC+7bAkzz+EHAxYLuoOPzXoY8gOILwA0=' 'sha256-c2HYC44P0X+IdiPF1yBJN8mGTMxE2nUMoWEQBpm81vQ=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-ihM5jTN4kvm/WXAwi+BZxdfDvKJHKqvx3rjPC+4keeU=' 'sha256-m5NYnAPwv9HAtAPj4nXMIAMwr28mAapuwxKXeuPfpJU=' 'sha256-q+9Pi8P82VAsmuUsUZSYpk/lZhxNb3pOE67DCzZzKTA=' 'sha256-rGLXpq6j83e52OeAgGBacK4aHjjThJi9JZ+3sNfxISw=' 'sha256-wYDQbx7BnjeWBpxiSXeMr45U444dBQ1yup2hvhEudhU=' 'sha256-yOwEHRt3qNm3VfY4CEmsvVQstoWLUp2Qi/r+UeAVnUU=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>EEGDex — Sleep EEG Analyzer · v3.1.0</title>
@@ -8753,6 +8753,429 @@ global.EegRegistry = {
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 </script>
+<script data-inline-src="stage-formula.js">/*
+ * stage-formula.js — Tepna
+ * Copyright 2026 Michal Planicka
+ * SPDX-License-Identifier: Apache-2.0
+ * Licensed under the Apache License, Version 2.0. See LICENSE and NOTICE at the
+ * project root, or http://www.apache.org/licenses/LICENSE-2.0
+ * ═════════════════════════════════════════════════════════════════════════════
+ * The engine of a stage-formula model file. `window.DexStageFormula`.
+ *
+ * Brief: `briefs/ECGDEX-STAGE-FORMULA-2026-11-29-BRIEF.md`.
+ *
+ * ── THE NUMBERS ARE DATA, THE CODE IS NOT ────────────────────────────────────
+ * A model file of schema `tepna.stage-formula/1` names its input blocks, its
+ * design blocks and its passes. This file holds the kinds; it holds no
+ * coefficient and it names no node. So a model fitted on another signal is a
+ * NEW FILE and no new code, which the oximetry line of the same schema then
+ * needs no code for.
+ *
+ * ── WHY THIS FILE CARRIES NO NODE NAME ──────────────────────────────────────
+ * `eegdex-stage-model.js` is the first evaluator of this schema, and it holds
+ * four design kinds shaped around 35 EEG inputs. The ECG model uses none of
+ * them. It needs the block-driven `prepare` that Kestrel ruled on (board
+ * #10180 item 2), one new design kind (`inputs`), and two parts of the EEG
+ * file unchanged (`pfeat55`, `softmax`).
+ *
+ * So the generic parts live here, under a name that no node owns. The EEG
+ * evaluator held its own copies of all three until 2026-11-30, when the
+ * delegation unit (board decision #10200) landed: `eegdex-stage-model.js` now
+ * calls `prepare`, `pfeat55` and `softmax` here and keeps only its four EEG
+ * design kinds and its own refusal rule. So THERE IS ONE COPY OF EACH, and
+ * `tests/dex-tests.js` asserts that: the EEG module's `pfeat55` and `softmax`
+ * ARE these functions, and its `prepare` is the thin block-fixing wrapper.
+ *
+ * ⚠ TWO NODES NOW READ THESE THREE FUNCTIONS, so a change to any of them moves
+ * the `manifestHash` AND the `computeHash` of every bundle that carries this
+ * file, and every corpus-backed fixture of each owes re-verification in the
+ * same diff. Both model lines are also pinned by their own committed vector,
+ * so a change in arithmetic reds those vectors first.
+ *
+ * ── THE NUMBER TYPES ARE PART OF THE CONTRACT ────────────────────────────────
+ * The prepared inputs and every design column round to 32-BIT floats, and the
+ * product with the coefficients and the softmax run in 64-BIT. A port that
+ * stays in 64-bit throughout disagrees with the fit's own results, so the
+ * `Float32Array` of each block is load-bearing and never an optimisation. The
+ * first-pass posterior rounds to 32-bit before `pfeat55` reads it.
+ *
+ * THE FIT IS NOT IN THIS REPOSITORY, so this file carries no `@port-from`
+ * declaration and `tools/port-parity.mjs` reads nothing about it. The pin is
+ * the committed vector, which compares the two sides' NUMBERS rather than
+ * noticing that a source file moved. The reference the port was read from is
+ * `ref/ecg_stage_ref.py` of the hand-off, 72 lines of numpy.
+ *
+ * ── ABSENCE (§∅) ─────────────────────────────────────────────────────────────
+ * The formula tolerates a gap BY DESIGN: `prepare` puts a 0 in the place of
+ * every absent input, and it carries the missing share as a column and one
+ * presence flag per block. That keeps the arithmetic finite, and it is exactly
+ * the substitution §∅ forbids a SURFACE to make. So a posterior is not a
+ * stage: `stages` refuses an epoch and a night by the caller's own rule, and it
+ * answers `{ stage: null, reason }` — never a stage computed over nothing.
+ *
+ * The refusal rule is the NODE's policy and not a fact of the fit, so it
+ * arrives as an argument. For the ECG line Kestrel ruled (board #10180 item 1)
+ * an epoch `null` with reason `ecg-unmeasured` at half or more of its 155
+ * `ecg.` columns unmeasured, a night `null` with reason `no-beat-block` when
+ * the beat block is unmeasured throughout, and an absent effort block KEEPS
+ * the stages — reduced coverage annotates, a discontinuity refuses. The node
+ * passes those values; this file holds none of them.
+ */
+(function (root) {
+  'use strict';
+
+  const SCHEMA = 'tepna.stage-formula/1';
+  const f32 = Math.fround;
+
+  /* THE DEFAULT IS THE EEG FILE'S FIXED BLOCK (Kestrel, board #10180 item 2): a model file
+     with no `inputs.blocks` keeps one block of 35, which is what kept the EEG file and its
+     fixtures byte-identical when `eegdex-stage-model.js` delegated here on 2026-11-30. That
+     file asserts this shape on every call, so a change here reds it rather than moving an
+     EEG posterior in silence. */
+  const DEFAULT_BLOCKS = [{ prefix: 'eeg.', first: 0, count: 35 }];
+
+  /* THE REACH OF A SECOND PASS, AS A PROPERTY OF THE SCHEMA AND NOT OF ONE FILE. `pfeat55` reads a
+     window of the first-pass posterior, and 160 epochs is the furthest epoch any of its 55 columns
+     looks. A caller holding fewer epochs than this cannot score a two-pass model at all, so the
+     number belongs to the engine that defines `pfeat55` and every node reads it from here. */
+  const SECOND_PASS_REACH = 160;
+
+  /* Whether a model file scores a pass that reads the first pass's posterior. A one-pass file has no
+     reach, so a short import still scores with it. */
+  function hasSecondPass(model) {
+    const passes = (model && model.passes) || [];
+    for (const p of passes) if (p && p.posterior_columns) return true;
+    return false;
+  }
+
+  function mat(n, m, single) {
+    return { n: n, m: m, d: single ? new Float32Array(n * m) : new Float64Array(n * m) };
+  }
+
+  /* THE NIGHT ARRIVES IN EITHER SHAPE, so a caller holding the packed output of a feature
+     module does not write a conversion of its own: an array of per-epoch arrays (what a
+     committed vector holds), or `{ X, k }` with one Float32Array of n * k. `null`,
+     `undefined` and NaN all read as not measured. */
+  function _rows(F, kWant) {
+    let rows;
+    if (F && !Array.isArray(F) && F.X && F.k) {
+      const k = F.k;
+      const n = F.X.length / k;
+      if (!Number.isInteger(n)) throw new Error('the packed night holds ' + F.X.length + ' values, not a multiple of ' + k);
+      rows = [];
+      for (let i = 0; i < n; i++) rows.push(F.X.subarray ? F.X.subarray(i * k, (i + 1) * k) : F.X.slice(i * k, (i + 1) * k));
+    } else {
+      if (!Array.isArray(F) || !F.length) throw new Error('the night holds no epoch');
+      rows = F;
+    }
+    const w = rows[0].length;
+    for (const r of rows) {
+      if (r.length !== w) throw new Error('the epochs of the night hold different widths: ' + w + ' and ' + r.length);
+    }
+    if (kWant != null && w !== kWant) {
+      throw new Error('an epoch holds ' + w + ' values and the model file names ' + kWant + ' inputs');
+    }
+    return rows;
+  }
+
+  // -- the prepared inputs -----------------------------------------------------
+
+  /* n x k with absences in, n x (k + 1 + blocks.length) of 32-bit floats out:
+     every value rounds to 32-bit, an absent or infinite value reads 0, the rest cut to
+     [-8, 8]; then `miss` = the share of the epoch's k values that are NOT MEASURED; then one
+     presence flag per block, in the file's own order, 1 when ANY value of that block is
+     measured ANYWHERE in the night. An infinity is measured — it reads 0 in the design and it
+     does NOT raise `miss`, which is the reference's own split (`np.isnan`, not `isfinite`). */
+  function prepare(F, blocks) {
+    const bl = blocks && blocks.length ? blocks : DEFAULT_BLOCKS;
+    const rows = _rows(F, null);
+    const n = rows.length;
+    const k = rows[0].length;
+    const pres = new Float32Array(bl.length);
+    for (let b = 0; b < bl.length; b++) {
+      const lo = bl[b].first;
+      const hi = lo + bl[b].count;
+      if (lo < 0 || hi > k) throw new Error('block ' + b + ' spans ' + lo + ' to ' + hi + ', and the night is ' + k + ' wide');
+      let any = 0;
+      for (let i = 0; i < n && !any; i++) {
+        const row = rows[i];
+        for (let j = lo; j < hi; j++) {
+          const v = row[j];
+          if (v !== null && v !== undefined && !Number.isNaN(f32(v))) {
+            any = 1;
+            break;
+          }
+        }
+      }
+      pres[b] = any;
+    }
+    const A = mat(n, k + 1 + bl.length, true);
+    for (let i = 0; i < n; i++) {
+      const row = rows[i];
+      const o = i * A.m;
+      let nan = 0;
+      for (let j = 0; j < k; j++) {
+        const raw = row[j];
+        const v = raw === null || raw === undefined ? NaN : f32(raw);
+        if (Number.isNaN(v)) nan++;
+        let x = Number.isFinite(v) ? v : 0;
+        if (x > 8) x = 8;
+        else if (x < -8) x = -8;
+        A.d[o + j] = x;
+      }
+      A.d[o + k] = f32(nan / k);
+      for (let b = 0; b < bl.length; b++) A.d[o + k + 1 + b] = pres[b];
+    }
+    return A;
+  }
+
+  // -- the design blocks -------------------------------------------------------
+
+  /* THE ONE KIND THIS FILE HOLDS: `inputs` hands the prepared columns through unchanged.
+     It is a kind and not an absence of one — a model file says which design it was fitted
+     on, and a file naming a kind this code does not hold must throw rather than guess. */
+  function inputsBlock(A) {
+    return A;
+  }
+
+  // -- the posterior columns ---------------------------------------------------
+
+  /* 55 columns from a posterior over the whole night: p at lags -2 to +2 with the edge epoch
+     repeated; the mean of p over +-5 and over +-10 epochs, cut at the ends; the mean over the
+     40, 80 and 160 epochs BEFORE, this epoch left out, and p itself when there is no epoch
+     before; the same after; then three columns of minutes since the last epoch whose largest
+     class is deep, REM or wake, this epoch included, capped at 120, counted from 0.5 when no
+     such epoch has come yet. The posterior ROUNDS TO 32-BIT first, and the sums run in
+     64-bit. */
+  function pfeat55(p) {
+    const n = p.n;
+    const q = new Float64Array(n * 4);
+    for (let i = 0; i < n * 4; i++) q[i] = f32(p.d[i]);
+    const c = new Float64Array((n + 1) * 4);
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j < 4; j++) c[(i + 1) * 4 + j] = c[i * 4 + j] + q[i * 4 + j];
+    }
+    const a = new Int32Array(n);
+    for (let i = 0; i < n; i++) {
+      let k = 0;
+      for (let j = 1; j < 4; j++) if (q[i * 4 + j] > q[i * 4 + k]) k = j;
+      a[i] = k;
+    }
+    const ms = new Float64Array(n * 3);
+    const order = [2, 3, 0];
+    for (let col = 0; col < 3; col++) {
+      let last = -1;
+      for (let i = 0; i < n; i++) {
+        if (a[i] === order[col]) last = i;
+        const gap = last >= 0 ? i - last : i + 1;
+        ms[i * 3 + col] = Math.min(gap * 0.5, 120);
+      }
+    }
+    const O = mat(n, 55, true);
+    const cl = (i) => (i < 0 ? 0 : i > n - 1 ? n - 1 : i);
+    for (let i = 0; i < n; i++) {
+      let o = i * 55;
+      for (const k of [-2, -1, 0, 1, 2]) {
+        const r = cl(i + k);
+        for (let j = 0; j < 4; j++) O.d[o++] = q[r * 4 + j];
+      }
+      for (const h of [5, 10]) {
+        const lo = Math.max(i - h, 0);
+        const hi = Math.min(i + h + 1, n);
+        const k = hi - lo;
+        for (let j = 0; j < 4; j++) O.d[o++] = (c[hi * 4 + j] - c[lo * 4 + j]) / k;
+      }
+      for (const w of [40, 80, 160]) {
+        const lo = Math.max(i - w, 0);
+        const k = i - lo;
+        for (let j = 0; j < 4; j++) O.d[o++] = k > 0 ? (c[i * 4 + j] - c[lo * 4 + j]) / k : q[i * 4 + j];
+      }
+      for (const w of [40, 80, 160]) {
+        const hi = Math.min(i + w, n - 1);
+        const k = hi - i;
+        for (let j = 0; j < 4; j++) O.d[o++] = k > 0 ? (c[(hi + 1) * 4 + j] - c[(i + 1) * 4 + j]) / k : q[i * 4 + j];
+      }
+      for (let j = 0; j < 3; j++) O.d[o++] = ms[i * 3 + j];
+    }
+    return O;
+  }
+
+  // -- the passes --------------------------------------------------------------
+
+  function hcat(parts) {
+    const n = parts[0].n;
+    let m = 0;
+    for (const P of parts) {
+      if (P.n !== n) throw new Error('a design block has ' + P.n + ' epochs, not ' + n);
+      m += P.m;
+    }
+    const O = mat(n, m, true);
+    for (let i = 0; i < n; i++) {
+      let o = i * m;
+      for (const P of parts) {
+        const b = i * P.m;
+        for (let j = 0; j < P.m; j++) O.d[o + j] = P.d[b + j];
+        o += P.m;
+      }
+    }
+    return O;
+  }
+
+  function _affine(cols, W, b) {
+    const n = cols.n;
+    const k = b.length;
+    const O = mat(n, k, false);
+    if (W.length !== cols.m) throw new Error('the coefficient block has ' + W.length + ' rows, not ' + cols.m);
+    for (let i = 0; i < n; i++) {
+      const base = i * cols.m;
+      for (let j = 0; j < k; j++) O.d[i * k + j] = b[j];
+      for (let col = 0; col < cols.m; col++) {
+        const x = cols.d[base + col];
+        if (x === 0) continue;
+        const Wr = W[col];
+        for (let j = 0; j < k; j++) O.d[i * k + j] += x * Wr[j];
+      }
+    }
+    return O;
+  }
+
+  function softmax(Z) {
+    const n = Z.n;
+    const k = Z.m;
+    const O = mat(n, k, false);
+    for (let i = 0; i < n; i++) {
+      let mx = -Infinity;
+      for (let j = 0; j < k; j++) if (Z.d[i * k + j] > mx) mx = Z.d[i * k + j];
+      let s = 0;
+      for (let j = 0; j < k; j++) {
+        const e = Math.exp(Z.d[i * k + j] - mx);
+        O.d[i * k + j] = e;
+        s += e;
+      }
+      for (let j = 0; j < k; j++) O.d[i * k + j] /= s;
+    }
+    return O;
+  }
+
+  // -- the evaluator ------------------------------------------------------------
+
+  /* The posterior of every epoch, in the order of the file's `classes`. It answers a number
+     for every epoch BY DESIGN, because `prepare` carries the absence as columns — so this is
+     not the surface's answer. `stages` below turns it into stages and refusals. */
+  function evaluate(model, F) {
+    if (!model || model.schema !== SCHEMA) {
+      throw new Error('the model file reads schema ' + (model && model.schema) + ', not ' + SCHEMA);
+    }
+    const names = model.inputs && model.inputs.names;
+    if (!names || !names.length) throw new Error('the model file names no inputs');
+    const rows = _rows(F, names.length);
+    const X = mapDesign(model, prepare(rows, model.inputs.blocks));
+    let p = null;
+    for (const ps of model.passes) {
+      if (ps.posterior_columns && ps.posterior_columns !== 'pfeat55') {
+        throw new Error('unknown posterior columns ' + ps.posterior_columns);
+      }
+      const cols = ps.posterior_columns ? hcat([X, pfeat55(p)]) : X;
+      if (cols.m !== ps.columns.length) {
+        throw new Error('a pass names ' + ps.columns.length + ' columns and the design gives ' + cols.m);
+      }
+      if (ps.kind !== 'softmax') throw new Error('unknown pass kind ' + ps.kind);
+      p = softmax(_affine(cols, ps.W, ps.b));
+    }
+    if (!p) throw new Error('the model file holds no pass');
+    const out = [];
+    for (let i = 0; i < p.n; i++) {
+      const row = [];
+      for (let j = 0; j < p.m; j++) row.push(p.d[i * p.m + j]);
+      out.push(row);
+    }
+    return { id: model.id, classes: (model.classes || []).slice(), posterior: out };
+  }
+
+  function mapDesign(model, A) {
+    const parts = (model.design || []).map((blk) => {
+      if (blk === 'inputs') return inputsBlock(A);
+      throw new Error('unknown design block ' + blk);
+    });
+    if (!parts.length) throw new Error('the model file names no design block');
+    return parts.length === 1 ? parts[0] : hcat(parts);
+  }
+
+  // -- the stages, and the refusals ---------------------------------------------
+
+  /* THE POLICY ARRIVES FROM THE NODE, because which block makes a night unreadable is a fact
+     about the device and not about the fit:
+       opts.epoch = { prefix, threshold, reason }   one block, a share of its columns
+       opts.night = [{ prefix, reason }, …]         each block that the night cannot lack
+     A prefix names a block of the model file's `inputs.blocks`. An absent policy refuses
+     nothing, and that is the caller's declaration, never this file's default. */
+  function stages(model, F, opts) {
+    const p = evaluate(model, F);
+    const o = opts || {};
+    const blocks = (model.inputs.blocks && model.inputs.blocks.length ? model.inputs.blocks : DEFAULT_BLOCKS).slice();
+    const byPrefix = {};
+    for (const b of blocks) byPrefix[b.prefix] = b;
+    const rows = _rows(F, model.inputs.names.length);
+    const n = rows.length;
+
+    let nightReason = null;
+    for (const req of o.night || []) {
+      const b = byPrefix[req.prefix];
+      if (!b) throw new Error('the model file holds no input block with prefix ' + req.prefix);
+      let any = false;
+      for (let i = 0; i < n && !any; i++) {
+        for (let j = b.first; j < b.first + b.count; j++) if (_measured(rows[i][j])) any = true;
+      }
+      if (!any) {
+        nightReason = req.reason;
+        break;
+      }
+    }
+
+    const eb = o.epoch ? byPrefix[o.epoch.prefix] : null;
+    if (o.epoch && !eb) throw new Error('the model file holds no input block with prefix ' + o.epoch.prefix);
+    const epochs = [];
+    let scored = 0;
+    for (let i = 0; i < n; i++) {
+      let nMeasured = 0;
+      const nInputs = eb ? eb.count : 0;
+      if (eb) {
+        for (let j = eb.first; j < eb.first + eb.count; j++) if (_measured(rows[i][j])) nMeasured++;
+      }
+      let reason = nightReason;
+      if (!reason && eb && nMeasured <= nInputs * (1 - o.epoch.threshold)) reason = o.epoch.reason;
+      if (reason) {
+        epochs.push({ stage: null, reason: reason, nMeasured: nMeasured, nInputs: nInputs, posterior: null });
+        continue;
+      }
+      const row = p.posterior[i];
+      let k = 0;
+      for (let j = 1; j < row.length; j++) if (row[j] > row[k]) k = j;
+      scored++;
+      epochs.push({ stage: p.classes[k], reason: null, nMeasured: nMeasured, nInputs: nInputs, posterior: row });
+    }
+    return { id: p.id, classes: p.classes.slice(), epochs: epochs, scored: scored, refused: n - scored };
+  }
+
+  function _measured(v) {
+    return v !== null && v !== undefined && !Number.isNaN(f32(v));
+  }
+
+  root.DexStageFormula = {
+    SCHEMA: SCHEMA,
+    DEFAULT_BLOCKS: DEFAULT_BLOCKS,
+    SECOND_PASS_REACH: SECOND_PASS_REACH,
+    hasSecondPass: hasSecondPass,
+    prepare: prepare,
+    inputsBlock: inputsBlock,
+    pfeat55: pfeat55,
+    softmax: softmax,
+    hcat: hcat,
+    evaluate: evaluate,
+    stages: stages
+  };
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
 <script data-inline-src="eegdex-stage-model.js">/*
  * eegdex-stage-model.js — Tepna
  * Copyright 2026 Michal Planicka
@@ -8836,37 +9259,38 @@ global.EegRegistry = {
 
   // -- the prepared inputs -----------------------------------------------------
 
+  /* ── THE ENGINE IS ONE ENGINE ────────────────────────────────────────────────
+     `prepare`, `pfeat55` and `softmax` are node-agnostic, and they live in
+     `stage-formula.js` under `window.DexStageFormula`. This file held a second
+     copy of all three until 2026-11-30, and two copies can drift: a drift moves
+     a scored hypnogram without moving a test. So the three below are thin
+     delegations, and the file keeps only what is EEG: the four design kinds,
+     the 35 named inputs and the node's own refusal rule.
+
+     RESOLVED AT CALL TIME, NEVER AS A TOP-LEVEL ALIAS. `stage-formula.js` is
+     not a spine module, so a realm may legally not carry it; a top-level alias
+     would throw at module evaluation and take `window.EEGSTAGE` with it, where
+     a call-time lookup names the absent file to the one caller that needs it.
+     `eegdex-stage-net.js` reaches for `EEGSTAGE` the same way. */
+  function _engine(what) {
+    const S = root.DexStageFormula;
+    if (!S) throw new Error('eegdex-stage-model.js needs stage-formula.js in the same realm for ' + what + ', and it is absent');
+    return S;
+  }
+
+  /* n x 36 with absences in, n x 38 of 32-bit floats out. The engine's default block list IS
+     this file's fixed block of 35 (Kestrel, board #10180 item 2), which is what keeps every
+     EEG posterior byte-identical across the delegation. That default belongs to another file
+     now, so this file ASSERTS its shape rather than trusting it: a model line fitted on other
+     inputs that changed the default would otherwise move this night's miss column and its
+     presence flag in silence. */
   function prepare(F) {
-    const n = F.length;
-    const NC = F[0].length;
-    let measured = false;
-    for (let i = 0; i < n && !measured; i++) {
-      for (let j = 0; j < NB; j++) {
-        const v = F[i][j];
-        if (v !== null && v !== undefined && !Number.isNaN(v)) {
-          measured = true;
-          break;
-        }
-      }
+    const S = _engine('prepare');
+    const bl = S.DEFAULT_BLOCKS;
+    if (!(bl && bl.length === 1 && bl[0].first === 0 && bl[0].count === NB)) {
+      throw new Error('the engine default is not the single block of ' + NB + ' inputs this file was fitted on');
     }
-    const pres = measured ? 1 : 0;
-    const A = mat(n, NC + 2, true);
-    for (let i = 0; i < n; i++) {
-      const row = F[i];
-      let nan = 0;
-      for (let j = 0; j < NC; j++) {
-        const raw = row[j];
-        const v = raw === null || raw === undefined ? NaN : f32(raw);
-        if (Number.isNaN(v)) nan++;
-        let x = Number.isFinite(v) ? v : 0;
-        if (x > 8) x = 8;
-        else if (x < -8) x = -8;
-        A.d[i * A.m + j] = x;
-      }
-      A.d[i * A.m + NC] = f32(nan / NC);
-      A.d[i * A.m + NC + 1] = pres;
-    }
-    return A;
+    return S.prepare(F, bl);
   }
 
   // -- the design blocks -------------------------------------------------------
@@ -9009,56 +9433,7 @@ global.EegRegistry = {
   // -- the second pass's posterior columns -------------------------------------
 
   function pfeat55(p) {
-    const n = p.n;
-    const q = new Float64Array(n * 4);
-    for (let i = 0; i < n * 4; i++) q[i] = f32(p.d[i]);
-    const c = new Float64Array((n + 1) * 4);
-    for (let i = 0; i < n; i++) {
-      for (let j = 0; j < 4; j++) c[(i + 1) * 4 + j] = c[i * 4 + j] + q[i * 4 + j];
-    }
-    const a = new Int32Array(n);
-    for (let i = 0; i < n; i++) {
-      let k = 0;
-      for (let j = 1; j < 4; j++) if (q[i * 4 + j] > q[i * 4 + k]) k = j;
-      a[i] = k;
-    }
-    const ms = new Float64Array(n * 3);
-    const order = [2, 3, 0];
-    for (let col = 0; col < 3; col++) {
-      let last = -1;
-      for (let i = 0; i < n; i++) {
-        if (a[i] === order[col]) last = i;
-        const gap = last >= 0 ? i - last : i + 1;
-        ms[i * 3 + col] = Math.min(gap * 0.5, 120);
-      }
-    }
-    const O = mat(n, 55, true);
-    const cl = (i) => (i < 0 ? 0 : i > n - 1 ? n - 1 : i);
-    for (let i = 0; i < n; i++) {
-      let o = i * 55;
-      for (const k of [-2, -1, 0, 1, 2]) {
-        const r = cl(i + k);
-        for (let j = 0; j < 4; j++) O.d[o++] = q[r * 4 + j];
-      }
-      for (const h of [5, 10]) {
-        const lo = Math.max(i - h, 0);
-        const hi = Math.min(i + h + 1, n);
-        const k = hi - lo;
-        for (let j = 0; j < 4; j++) O.d[o++] = (c[hi * 4 + j] - c[lo * 4 + j]) / k;
-      }
-      for (const w of [40, 80, 160]) {
-        const lo = Math.max(i - w, 0);
-        const k = i - lo;
-        for (let j = 0; j < 4; j++) O.d[o++] = k > 0 ? (c[i * 4 + j] - c[lo * 4 + j]) / k : q[i * 4 + j];
-      }
-      for (const w of [40, 80, 160]) {
-        const hi = Math.min(i + w, n - 1);
-        const k = hi - i;
-        for (let j = 0; j < 4; j++) O.d[o++] = k > 0 ? (c[(hi + 1) * 4 + j] - c[(i + 1) * 4 + j]) / k : q[i * 4 + j];
-      }
-      for (let j = 0; j < 3; j++) O.d[o++] = ms[i * 3 + j];
-    }
-    return O;
+    return _engine('pfeat55').pfeat55(p);
   }
 
   // -- the passes --------------------------------------------------------------
@@ -9082,21 +9457,7 @@ global.EegRegistry = {
   }
 
   function softmax(Z) {
-    const n = Z.n;
-    const k = Z.m;
-    const O = mat(n, k, false);
-    for (let i = 0; i < n; i++) {
-      let mx = -Infinity;
-      for (let j = 0; j < k; j++) if (Z.d[i * k + j] > mx) mx = Z.d[i * k + j];
-      let s = 0;
-      for (let j = 0; j < k; j++) {
-        const e = Math.exp(Z.d[i * k + j] - mx);
-        O.d[i * k + j] = e;
-        s += e;
-      }
-      for (let j = 0; j < k; j++) O.d[i * k + j] /= s;
-    }
-    return O;
+    return _engine('softmax').softmax(Z);
   }
 
   function _tree(S) {

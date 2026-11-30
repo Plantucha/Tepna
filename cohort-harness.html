@@ -1988,7 +1988,25 @@ Object.defineProperty(window, 'UP', {
   }
 });
 
+/* §∅ / DEEP-AUDIT §19 — WHO GAVE THE NUMBER. `UP` holds OxyDex's own defaults (age 49, sex male)
+   until something overwrites them, and `UP` itself cannot say which of the two happened. The shared
+   engine can (`DexProfile.resolve(f).origin`), so it is the first source; this flag is the fallback for
+   the legacy `oxydex_profile` localStorage path, where a key's PRESENCE is what the reader gave.
+   Captions read `upGivenBy()` — never the value — so no surface calls a population default `entered`
+   (residue 2026-11-29-the-population-average-caption-calls-a-default-age-entered). */
+let _upGiven = { age: false, sex: false };
+
+function upGivenBy(field) {
+  if (window.DexProfile && typeof window.DexProfile.resolve === 'function') {
+    try {
+      return window.DexProfile.resolve(field).origin === 'you' ? 'entered' : 'default';
+    } catch {}
+  }
+  return _upGiven[field] ? 'entered' : 'default';
+}
+
 function upLoad() {
+  _upGiven = { age: false, sex: false };
   // Persistence delegated to the shared DexProfile engine (key `tepna_profile`,
   // PROFILE-UNIFY-BRIEF). UP stays the runtime source of truth so EVERY OxyDex
   // formula / auto-detect / export is byte-identical — only the storage backend
@@ -2021,6 +2039,8 @@ function upLoad() {
     if (raw) {
       var p2 = JSON.parse(raw);
       for (var k in p2) if (p2.hasOwnProperty(k)) UP[k] = p2[k];
+      // Legacy records carry only what the reader saved, so a present key IS an entry.
+      _upGiven = { age: p2 && p2.age != null, sex: p2 && p2.sex != null };
     }
   } catch {}
 }
@@ -2215,8 +2235,12 @@ function profileDerivedUpdate() {
     wh.innerHTML =
       '📊 Pop avg (' +
       escapeHTML(UP.sex) +
-      ', entered age ' +
+      ' · ' +
+      upGivenBy('sex') +
+      ', age ' +
       escapeHTML(UP.age) +
+      ' · ' +
+      upGivenBy('age') +
       '): ' +
       pop.wt +
       ' kg / ' +
