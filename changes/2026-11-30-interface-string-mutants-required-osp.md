@@ -97,3 +97,14 @@ other one, so the failure reads `['f'] != ['f']` and tells a reader nothing.
 Eleven hand plants, eleven reds: the five class rows, the `"key"` and `"class"` literals (KeyError,
 which is still a detection), both inverted comparisons, and both `unclassified` literals. The inert
 control on the neighbouring line stays green each time.
+
+**The round after that left one survivor, and it was a message nothing read.** 1005 generated, 805
+killed, `refuted: 0`, `excused: 8`, **1 blocking**: `fail(...)` → `fail(None)` on the `unclassified`
+check's own sentence. The fault table held ONE row over the all-buckets-empty `classify` stub, and
+that row asserts the `excused` sentence — so the second sentence the same stub prints had no reader.
+
+The table now holds TWO rows over that stub, one per sentence, and the stub moves out to
+`_classify_every_bucket_empty` rather than appearing twice. A plant of `fail(None)` reds exactly the new
+row and leaves the other three classify rows green; an inert control on the neighbouring line passes
+all four. This is the rule the table already states for `refusal_reason` — a check whose message
+nobody asserts keeps its exit code and loses its words.

@@ -1624,6 +1624,26 @@ def test_the_accounted_for_total_ADDS_its_two_terms():
 # the sentence a reader is given when the gate's own classifier has regressed. `test_mutation_swallow`
 # already asserts its selftest's text for this reason; this does the same, per helper.
 
+
+def _classify_every_bucket_empty(e, s, k, generated=(), not_required=(), unchecked=()):
+    """Every bucket present and EMPTY — the one shape `classify` must never return over real rows.
+
+    Hoisted out of the fault table because two rows use it: the paired bucket comparison and the
+    keys-only `unclassified` check each print their own sentence, and each sentence needs a row."""
+    return {
+        b: []
+        for b in (
+            "excused",
+            "real_gap",
+            "refuted",
+            "orphaned",
+            "unclassified",
+            "not_decided",
+            "claimed_not_required",
+        )
+    }
+
+
 _SELFTEST_FAULTS = [
     ("is_string_only", lambda d: True, "treated as string-only because the LINE holds a quote"),
     ("is_string_only", lambda d: True, "the quote-free twin regressed"),
@@ -1642,22 +1662,12 @@ _SELFTEST_FAULTS = [
     # per-row message is printed. With "always" they never fire and `fail(None)` there survived.
     ("refusal_reason", lambda v, r: None, "selftest FAIL: refusal_reason("),
     ("annotation_only", lambda a, b: (True, "nope"), "selftest FAIL annotation_only ["),
-    (
-        "classify",
-        lambda e, s, k, generated=(), not_required=(), unchecked=(): {
-            b: []
-            for b in (
-                "excused",
-                "real_gap",
-                "refuted",
-                "orphaned",
-                "unclassified",
-                "not_decided",
-                "claimed_not_required",
-            )
-        },
-        "selftest FAIL excused:",
-    ),
+    # TWO ROWS over ONE stub, because the selftest's bucket comparison and its keys-only
+    # `unclassified` check print DIFFERENT sentences, and a message nothing reads is mutable to
+    # None. Measured 2026-11-30 on #6328: with only the `excused` row here, the `unclassified`
+    # message's `fail(...)` survived as `fail(None)` — the one blocking survivor of that round.
+    ("classify", _classify_every_bucket_empty, "selftest FAIL excused:"),
+    ("classify", _classify_every_bucket_empty, "selftest FAIL unclassified:"),
     ("string_only_verdict", lambda d: ("required", ""), "a no-op diff is not labelled EMPTY_DIFF"),
     ("string_only_verdict", lambda d: ("required", ""), "a log-prose mutation is no longer STRING_ONLY"),
     ("string_only_verdict", lambda d: ("required", ""), "a line outside the scan's competence was decided anyway"),
