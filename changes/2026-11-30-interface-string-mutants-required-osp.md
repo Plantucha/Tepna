@@ -62,3 +62,19 @@ the 39 node ids mutmut recorded for `x_selftest` and `x_string_only_verdict`. mu
 `BadTestExecutionCommandsException` on exit 4, so one unselectable id in a mutant's test list ends the
 whole run before it applies the mutant. The ids are now sanitised to ASCII by `_fault_id`, the message
 keeps its `§`, and a test holds the generator rather than today's rows.
+
+**And the fix moved the numbers, which is how the five new survivors appeared.** With the ids selectable,
+the gate corroborated the eight refutations it could not reach before: the same branch now reads
+`refuted: 0`, `excused: 8`, over 978 generated and 764 killed. It also read **5 blocking survivors**, all
+in `x_selftest`, all replacing a row's `class` argument with `None` over a green suite. That is the SAME
+defect this changeset already records for the KEYS, one field over — `classify` compares `class` only
+inside its `if _hits:` arm, so on a row that is not a survivor the literal was read by nothing.
+
+Every bucket carries the ENTRY, so the class is observable in the output without widening the survivor
+list. `want` now holds `(key, class)` pairs instead of bare keys, written out rather than derived from
+the row table: a mutant edits the table, so a derived expectation would move with it and pass both ways.
+Five hand plants each red exactly that comparison and name their own row — `real_gap` `('c', None)`,
+`refuted` `('d', None)`, `orphaned` `('e', None)` and `('h', None)`, `not_decided` `('g', None)` — and an
+inert control on the neighbouring line stays green, so the red is the behavioural separation and not a
+source digest. `("f", None)` is the survivor dict, which carries no class by construction; the comment
+says so, because an absent field and a class named `None` must stay distinguishable (§∅).

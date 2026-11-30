@@ -3422,18 +3422,32 @@ def selftest() -> int:
     ]
     S = [{"key": k} for k in ("a", "b", "c", "f")]
     got = classify(E, S, {"d", ("h", "in_scope")}, generated={"a", "b", "c", "d", "f", "g", "h"})
-    want = {
-        "excused": ["a", "b"],
-        "real_gap": ["c"],
-        "refuted": ["d"],
-        "orphaned": ["e", "h"],
-        "unclassified": ["f"],
-        "not_decided": ["g"],
+    # 🔴 (key, class) PAIRS, NEVER BARE KEYS. `classify` COMPARES a row's `class` only inside the
+    # `if _hits:` arm, so on a row that is not a survivor the class literal was read by nothing —
+    # exactly the defect the row comment above records for the KEYS, one field over. Measured on
+    # #6328 (`mutation (diff-scoped)`, head 33fa56428): five mutants replaced the classes of "c",
+    # "d", "e", "g" and "h" with None over a green suite. Every bucket carries the ENTRY, so the
+    # class IS observable in the output; reading it back here costs one tuple per row and widens
+    # no bucket. The expectation is WRITTEN OUT and never derived from `E`: a mutant edits `E`, so
+    # a derived expectation would move with it and the assertion would pass both ways.
+    want: dict[str, list[tuple[str, str | None]]] = {
+        "excused": [("a", "no-distinguishing-input"), ("b", "untestable-by-design")],
+        "real_gap": [("c", "real-gap")],
+        "refuted": [("d", "no-distinguishing-input")],
+        "orphaned": [("e", "no-distinguishing-input"), ("h", "no-distinguishing-input")],
+        # The survivor dict, not an entry — it carries no class by construction, and `None` here is
+        # the absence of the field and not a class named None (§∅: the two must stay distinguishable).
+        "unclassified": [("f", None)],
+        "not_decided": [("g", "no-distinguishing-input")],
     }
-    for bucket, keys in want.items():
-        have = sorted(x["key"] for x in got[bucket])
-        if have != sorted(keys):
-            fail(f"  selftest FAIL {bucket}: {have} != {sorted(keys)}")
+
+    def _pair_order(pair: tuple[str, str | None]) -> tuple[str, str]:
+        return (pair[0], pair[1] or "")
+
+    for bucket, pairs in want.items():
+        have = sorted(((x["key"], x.get("class")) for x in got[bucket]), key=_pair_order)
+        if have != sorted(pairs, key=_pair_order):
+            fail(f"  selftest FAIL {bucket}: {have} != {sorted(pairs, key=_pair_order)}")
     # a killed mutant that nobody claimed is simply absent from every bucket
     if any(x.get("key") == "d" for x in got["unclassified"]):
         fail("  selftest FAIL: a killed mutant leaked into unclassified")
