@@ -1,0 +1,200 @@
+{
+  "schema": "tepna.published-number-record/1",
+  "producer": "tools/effort-typing-census.mjs",
+  "producerCommit": "b83ccde6c",
+  "producerCommitNote": "the branch commit HEAD sat at when this tool ran, and a weak pointer two ways: a squash merge replaces it, so resolve this record through publishedIn and the pull request that carried it rather than expecting this sha on main; and a named commit is a hypothesis about the inputs and never proof, so only a digest that reproduces over a tree identifies this cut",
+  "producerCommitAbsentReason": null,
+  "invocation": "node tools/effort-typing-census.mjs --cpap <cpap-exports.json> --acc-dir <the H10 export directory, which this record does not publish>",
+  "generated": "2026-11-30",
+  "inputs": {
+    "cpapExports": "the --out of tools/cpap-corpus.mjs over the paired day folders, a scratch file whose path this record does not publish",
+    "pairedNightSetDigest": "e030f86fddbe",
+    "accDir": "<the H10 export directory, which this record does not publish>",
+    "committed": false,
+    "note": "the CPAP card and the H10 exports are real overnight recordings, never committed and never fetched by the suite; this record publishes pooled counts and a night-set digest, and names no night (owner ruling 2026-09-24)"
+  },
+  "publishedIn": "papers/effort-typing-null.html §1 (abstract) and §2 (corpus)",
+  "deterministic": "the census counts device-scored events against file spans, so one export set and one ACC directory give one table",
+  "population": {
+    "checked": 340,
+    "eligible": 562,
+    "excluded": 222
+  },
+  "refusals": [],
+  "claims": {
+    "note": "the census the paper's OWN §2 rule retains, which is not the census it printed — see `publishedTrio` and the verdict reason",
+    "ruleNights": 28,
+    "ruleApneas": 340,
+    "ruleCentral": 316,
+    "ruleObstructive": 24,
+    "pairedNights": 32,
+    "pairedApneas": 562,
+    "pairedCentral": 508,
+    "pairedObstructive": 54,
+    "coveredNights": 28,
+    "coveredApneas": 344,
+    "coveredCentral": 319,
+    "coveredObstructive": 25,
+    "accFragments": 50,
+    "publishedApneas": 392,
+    "publishedGap": 52
+  },
+  "publishedTrio": {
+    "nights": 22,
+    "apneas": 392,
+    "central": 370,
+    "obstructive": 31,
+    "source": "the abstract of papers/effort-typing-null.html, from the original July 2026 harness",
+    "reproduces": false,
+    "note": "no cut of this corpus reaches it, and this tool does not search for one (board #10460)"
+  },
+  "result": {
+    "verdict": {
+      "schema": "tepna.verdict/1",
+      "gate": "effort-typing-census",
+      "status": "SHORTFALL",
+      "scope": "internal",
+      "population": {
+        "checked": 340,
+        "eligible": 562,
+        "excluded": 222
+      },
+      "criterion": {
+        "name": "published_apneas_minus_reproduced",
+        "threshold": 0,
+        "unit": "events",
+        "direction": "lte"
+      },
+      "result": {
+        "published": {
+          "nights": 22,
+          "apneas": 392,
+          "central": 370,
+          "obstructive": 31
+        },
+        "reproduced": {
+          "rule": {
+            "minDurSec": 8,
+            "preContextSec": 90,
+            "source": "papers/effort-typing-null.html §2 Methods"
+          },
+          "nights": 28,
+          "apneas": 340,
+          "central": 316,
+          "obstructive": 24,
+          "unclassified": 0,
+          "untestableDuration": 0,
+          "nightSetDigest": "3b07ab4e2ec3"
+        },
+        "insideAnAccSpan": {
+          "nights": 28,
+          "apneas": 344,
+          "central": 319,
+          "obstructive": 25,
+          "unclassified": 0,
+          "nightSetDigest": "3b07ab4e2ec3"
+        },
+        "wholeNightSuperset": {
+          "nights": 32,
+          "apneas": 562,
+          "central": 508,
+          "obstructive": 54,
+          "unclassified": 0,
+          "nightSetDigest": "e030f86fddbe"
+        },
+        "byMargin": {
+          "30s": {
+            "apneas": 343,
+            "central": 318,
+            "obstructive": 25,
+            "unclassified": 0
+          },
+          "60s": {
+            "apneas": 340,
+            "central": 316,
+            "obstructive": 24,
+            "unclassified": 0
+          },
+          "120s": {
+            "apneas": 336,
+            "central": 313,
+            "obstructive": 23,
+            "unclassified": 0
+          }
+        },
+        "accFragments": 50,
+        "accHours": 199.3,
+        "accValidity": "UNKNOWN",
+        "accValidityNote": "no `_ACCRUNS.txt` sidecar ships beside any H10 fragment, so a span is a CEILING on coverage and never a promise of signal (§∅)",
+        "accFiles": 50,
+        "accSidecars": 0
+      },
+      "evidence": [
+        "tools/effort-typing-census.mjs",
+        "tools/cpap-corpus.mjs",
+        "papers/effort-typing-null.html",
+        "papers/PAPERS-AUDIT.md"
+      ],
+      "reason": "the paper publishes 392 apneas over 22 nights; its OWN §2 rule, applied to this corpus, retains 340 over 28 nights, a gap of 52. Every event inside an ACC span at all is 344, and every event on a paired night is 562, so even the ceiling is under the published count. No other filter was searched for",
+      "producedBy": {
+        "tool": "tools/effort-typing-census.mjs",
+        "commit": "b83ccde6c"
+      },
+      "at": "2026-11-30T16:57:48Z"
+    },
+    "census": {
+      "paperRule": {
+        "rule": {
+          "minDurSec": 8,
+          "preContextSec": 90,
+          "source": "papers/effort-typing-null.html §2 Methods"
+        },
+        "nights": 28,
+        "apneas": 340,
+        "central": 316,
+        "obstructive": 24,
+        "unclassified": 0,
+        "untestableDuration": 0,
+        "nightSetDigest": "3b07ab4e2ec3"
+      },
+      "paired": {
+        "nights": 32,
+        "apneas": 562,
+        "central": 508,
+        "obstructive": 54,
+        "unclassified": 0,
+        "nightSetDigest": "e030f86fddbe"
+      },
+      "covered": {
+        "nights": 28,
+        "apneas": 344,
+        "central": 319,
+        "obstructive": 25,
+        "unclassified": 0,
+        "nightSetDigest": "3b07ab4e2ec3"
+      },
+      "byMargin": {
+        "30s": {
+          "apneas": 343,
+          "central": 318,
+          "obstructive": 25,
+          "unclassified": 0
+        },
+        "60s": {
+          "apneas": 340,
+          "central": 316,
+          "obstructive": 24,
+          "unclassified": 0
+        },
+        "120s": {
+          "apneas": 336,
+          "central": 313,
+          "obstructive": 23,
+          "unclassified": 0
+        }
+      },
+      "accFragments": 50,
+      "accHours": 199.31597611111115
+    }
+  }
+}

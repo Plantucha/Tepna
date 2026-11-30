@@ -30,6 +30,11 @@
      "wrapper": "writeRootOrDie",
      "reading": "a build writes the tracked benchmark `audits/DEFECT-BENCHMARK.json` that `defect-bench-solve` and `residue-citations` read, so a wrong checkout writes the set into a tree no PR of this unit carries; the prior set it reads keeps its own reach"
     },
+    "tools/effort-typing-census.mjs": {
+     "since": "2026-11-30",
+     "wrapper": "writeRootOrDie",
+     "reading": "`--out` writes a tracked published-number record, analysis/published-numbers/effort-typing-census-<day>.json, and the paper markers of this very work unit resolve against it. A run from another worktree would bind the paper in THIS tree to a record it does not carry. Its corpus inputs stay outside every checkout and the record names neither of them."
+    },
     "tools/ecg-physionet-differential.mjs": {
      "since": "2026-11-14",
      "wrapper": "writeRootOrDie",
@@ -160,6 +165,11 @@
    "pendingMeans": "the tool matches the shape and owes one reading in its own header (brief §6.4). A name leaves this list only by adopting, or with the file.",
    "exemptMeans": "the tool spawns no child that judges a tree. Its only child asks `git rev-parse` for a commit stamp, which names the code that produced the verdict and is right in the checkout of the tool itself. Each row carries the sentence that says why, and a mute row reds.",
    "adopted": {
+    "tools/effort-typing-census.mjs": {
+     "since": "2026-11-30",
+     "wrapper": "judgeRootOrDie",
+     "reading": "the verdict carries `producedBy.commit` from a `git rev-parse --short HEAD` child, and that stamp names the code that computed the census, so it must be asked of the checkout the tool itself lives in."
+    },
     "tools/robustness-rerun-ab.mjs": {
      "since": "2026-11-25",
      "wrapper": "judgeRootOrDie",
