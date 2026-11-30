@@ -160,6 +160,7 @@ STRING_ONLY = "string-only"  # the change landed inside a literal — excluded, 
 REQUIRED = "required"  # a real code change — the gate demands it be killed
 EMPTY_DIFF = "empty-diff"  # the diff changes NOTHING — excluded, but it is NOT "string-only"
 UNDECIDABLE = "undecidable"  # the literal scan is outside its competence — REFUSE, never guess
+INTERFACE_STRING = "interface-string"  # the literal is inside a string AND a consumer reads it — REQUIRED
 
 
 # The classes that genuinely cannot be killed, and so stop failing the gate. `real-gap` is deliberately
@@ -403,6 +404,120 @@ def scan_is_reliable(line: str) -> bool:
     return True
 
 
+ROLE_INTERFACE = "interface"  # a consumer reads these bytes
+ROLE_PROSE = "prose"  # only a human reads them
+
+_ROLE_PROSE_KW = frozenset({"help", "description", "msg", "epilog"})
+_KW_BEFORE = re.compile(r"(\w+)\s*=\s*$")
+_LOGGER_CALL = re.compile(r"(?:^|[^\w.])(?:log|logger|logging|_log|LOG)(?:\.\w+)*\.\w+\(\s*$|(?:^|[^\w.])print\(\s*$")
+_CMP_BEFORE = re.compile(r"(?:==|!=)\s*$")
+# A membership test reaches its literal through an opening bracket: `if key in ("a", "b"):`.
+_CMP_IN_BEFORE = re.compile(r"(?:\bin|\bnot\s+in)\s*[\(\[\{]?\s*$")
+# …and `for pat in (…)` is ITERATION, not a comparison, so the `in` rule must not swallow it.
+# The brief's own glob instance is such a line, and it belongs to the lexical row.
+_FOR_KEYWORD = re.compile(r"\bfor\b")
+_CMP_AFTER = re.compile(r"^\s*(?:==|!=)")
+_DICT_KEY_AFTER = re.compile(r"^\s*:")
+_FMT_CALL = re.compile(r"str[fp]time\(\s*$")
+_AFFIX_CALL_AFTER = re.compile(r"^\s*\.(?:join|split|rsplit|startswith|endswith|strip|lstrip|rstrip)\(")
+_AFFIX_CALL_BEFORE = re.compile(r"\.(?:join|split|rsplit|startswith|endswith|strip|lstrip|rstrip)\(\s*$")
+_RECORD_SINK = re.compile(r"(?:json\.dumps|\.write|\.writelines|json\.dump)\(")
+_GLOB_RUN = re.compile(r"\?{2,}|\*")
+
+
+def string_role(line: str, start: int, end: int) -> tuple[str, str]:
+    """Place the literal at `line[start:end]` (quotes included) as INTERFACE or PROSE. Pure.
+
+    This is §5 of `STRING-MUTANT-REQUIREDNESS-2026-10-19-BRIEF.md`, and the owner ruled on 2026-11-29
+    (board #10139 item 4) that an INTERFACE role becomes REQUIRED while PROSE stays excused.
+
+    🔴 THE GATE HOLDS NO AST AT THIS POINT. `string_only_verdict` receives `mutmut show` output and
+    nothing else, so the "dict key" and "argparse flag" of the brief's table are read from the SOURCE
+    LINE the diff carries, not from a tree. The line is complete, so every rule below is decidable on
+    it — but a rule that would need the enclosing statement (a key written over two lines, a `dest=`
+    on the next line) cannot fire, and such a literal falls to the default.
+
+    🔴 THE DEFAULT IS PROSE, DELIBERATELY. Every string mutant is excused today, so a default of
+    INTERFACE would demand kills nobody placed and red PRs on a rule the brief never stated. PROSE
+    here means "no rule of §5 placed this literal", never "a human proved it is prose", and the
+    reason string says so.
+
+    ⚠️ THE PROSE ROWS WIN BEFORE THE LEXICAL ROW. §5's last row is read from the text rather than the
+    tree, and the brief asks a reader to challenge it first. A `help=` string that happens to carry a
+    slash must stay PROSE, so the keyword rows are tested first and the lexical row is the fallback.
+    """
+    before, text, after = line[:start], line[start:end], line[end:]
+    inner = text[1:-1] if len(text) >= 2 else text
+
+    kw = _KW_BEFORE.search(before)
+    kw_name = kw.group(1) if kw else None
+    if kw_name in _ROLE_PROSE_KW:
+        return ROLE_PROSE, "a %s= keyword — only a human reads it" % kw_name
+    if kw_name == "dest":
+        return ROLE_INTERFACE, "an argparse dest= — a caller types it"
+    if _LOGGER_CALL.search(before) and not _RECORD_SINK.search(before):
+        return ROLE_PROSE, "a logger or print argument that is not a dumped record"
+
+    if before.rstrip().endswith("[") and after.lstrip().startswith("]"):
+        return ROLE_INTERFACE, "a subscript key — a consumer looks the name up"
+    if _DICT_KEY_AFTER.match(after) and before.count("{") > before.count("}"):
+        return ROLE_INTERFACE, "a dict key — a consumer looks the name up"
+    if (
+        _CMP_BEFORE.search(before)
+        or _CMP_AFTER.match(after)
+        or (_CMP_IN_BEFORE.search(before) and not _FOR_KEYWORD.search(before))
+    ):
+        return ROLE_INTERFACE, "one side of a comparison — a consumer looks the name up"
+    if _FMT_CALL.search(before):
+        return ROLE_INTERFACE, "a strftime or strptime format — a consumer parses it"
+    if _AFFIX_CALL_BEFORE.search(before) or _AFFIX_CALL_AFTER.match(after):
+        return ROLE_INTERFACE, "a separator or affix argument"
+    if "add_argument(" in before and inner.startswith("-"):
+        return ROLE_INTERFACE, "an argparse flag name — a caller types it"
+    if _RECORD_SINK.search(before):
+        return ROLE_INTERFACE, "a value inside a dumped or written record — the bytes leave the process"
+
+    # §5's lexical row, the one the brief asks a reader to challenge. Narrowed to literals that LOOK
+    # like a path or a glob: a single trailing "?" in a sentence is not a pattern, and the brief's own
+    # instance (`"cpap-ble/DATALOG/????????"`) carries a slash and a run of wildcards.
+    if inner and not any(c.isspace() for c in inner) and ("/" in inner or _GLOB_RUN.search(inner)):
+        return ROLE_INTERFACE, "lexical, not syntactic: a path or glob a consumer matches"
+
+    return ROLE_PROSE, "no rule of the brief's §5 table placed this literal"
+
+
+def interface_role_of_pair(old: str, new: str) -> tuple[str, str] | None:
+    """The INTERFACE placement for the literal this removed/added pair changed, else None. Pure.
+
+    Reads the REMOVED line, which is the source as written. `None` covers three different cases, and
+    each is the quiet direction on purpose: the pair changed nothing, the line is outside the literal
+    scan's competence (`string_only_verdict` refuses it a moment later on its own account), or §5
+    placed the literal as PROSE."""
+    span = changed_span(old, new)
+    if span is None or not scan_is_reliable(old):
+        return None
+    start, old_end, _ = span
+    for a, b in _string_spans(old):
+        if a <= start and old_end <= b:
+            role, why = string_role(old, a, b)
+            return (ROLE_INTERFACE, why) if role == ROLE_INTERFACE else None
+    return None
+
+
+def interface_detail(removed: list[str], added: list[str]) -> str | None:
+    """The first INTERFACE reason over balanced removed/added lines, else None. Pure.
+
+    ⚠️ UNBALANCED LINES PLACE NOTHING. `changed_span` needs the pair, so a diff whose removed and
+    added counts differ keeps whatever verdict it had: this function reports absence, never a guess."""
+    if not removed or len(removed) != len(added):
+        return None
+    for old_ln, new_ln in zip(removed, added):
+        got = interface_role_of_pair(old_ln[1:], new_ln[1:])
+        if got is not None:
+            return got[1]
+    return None
+
+
 def string_only_verdict(diff_text: str) -> tuple[str, str]:
     """The string-literal question with its outcomes KEPT APART. Returns `(verdict, detail)`.
 
@@ -423,6 +538,13 @@ def string_only_verdict(diff_text: str) -> tuple[str, str]:
     if not added:
         return REQUIRED, "no added line to compare"
     if all("XX" in ln for ln in added):
+        # 🔴 THE DOMINANT PATH, AND THEREFORE WHERE THE ROLE RULE HAS TO LIVE. mutmut's string
+        # operator wraps the literal in `XX…XX`, so almost every string mutant leaves here — the
+        # span scan below never sees it. §5's placing rule runs first, and an INTERFACE literal is
+        # REQUIRED (owner ruling 2026-11-29, board #10139 item 4).
+        _iface = interface_detail(removed, added)
+        if _iface is not None:
+            return INTERFACE_STRING, "inside a literal a consumer reads: " + _iface
         return STRING_ONLY, "mutmut XX sentinel"
     if len(added) != len(removed):
         return REQUIRED, "unbalanced diff: %d removed vs %d added" % (len(removed), len(added))
@@ -450,6 +572,12 @@ def string_only_verdict(diff_text: str) -> tuple[str, str]:
             return REQUIRED, "the changed token is inside an f-string field - code, not text"
     if not saw_change:
         return EMPTY_DIFF, "every removed/added pair is identical - the mutant changes nothing"
+    # The case-flip operator carries no `XX` sentinel, so it reaches here instead — and the brief's one
+    # genuine defect is exactly that shape: `"cpap-ble/DATALOG/????????"` flipped to lower case matches
+    # nothing on a case-sensitive filesystem, and the whole scan silently finds no folders.
+    _iface = interface_detail(removed, added)
+    if _iface is not None:
+        return INTERFACE_STRING, "inside a literal a consumer reads: " + _iface
     return STRING_ONLY, "every changed token lies inside a string literal"
 
 
@@ -464,7 +592,11 @@ def is_string_only(diff_text: str) -> bool:
     never excluded. The loud refusal is available to callers that read the verdict, and
     `tools/mutate_diff.py` does. EMPTY_DIFF stays True (excluded) — a mutant changing nothing is
     equivalent by construction — but only `string_only_verdict` can tell the two exclusions apart,
-    and the gate now reports them separately."""
+    and the gate now reports them separately.
+
+    ⚠️ INTERFACE_STRING IS **False (required)** for the same fail-closed reason, and it is absent from
+    the tuple below rather than handled: a caller still on the bool API demands the kill, which is what
+    the owner ruled on 2026-11-29. A reader who wants to know WHY it is required reads the verdict."""
     return string_only_verdict(diff_text)[0] in (STRING_ONLY, EMPTY_DIFF)
 
 
@@ -3398,6 +3530,72 @@ def selftest() -> int:
     _tq = chr(34) * 3
     if string_only_verdict(_d("    x = f(1)  # " + _tq, "    x = f(2)  # " + _tq))[0] != UNDECIDABLE:
         fail("  selftest FAIL: a line outside the scan's competence was decided anyway")
+
+    # ── §5 of STRING-MUTANT-REQUIREDNESS: an INTERFACE literal is REQUIRED ────────────────────
+    # The seven literals of the brief's §4 table, each with the role §5 places it in, plus the cases
+    # that must NOT fire. The three PROSE rows stay excused, because a rule that requires everything
+    # is the old rule inverted, not a measurement. mutmut's own `XX` wrap is used where a real mutant
+    # would carry one, and the case-flip case carries none — that operator does not wrap.
+    #
+    # ⚠️ ONE `fail` SITE FOR THE WHOLE TABLE. A `fail` per case is a line no test can reach, and the
+    # coverage floor here is 100 % with branches. The table is the test; the loop is the plumbing.
+    def _xx(line: str, lit: str) -> str:
+        return _d("    " + line, "    " + line.replace(lit, lit[0] + "XX" + lit[1:-1] + "XX" + lit[-1], 1))
+
+    _ROLE_CASES = (
+        (
+            "description= keyword",
+            _xx('p = ArgumentParser(description="Decode the spool.")', '"Decode the spool."'),
+            STRING_ONLY,
+        ),
+        (
+            "help= keyword",
+            _xx('p.add_argument("--root", help="the spool store root")', '"the spool store root"'),
+            STRING_ONLY,
+        ),
+        (
+            "logger argument",
+            _xx('log.info("usage per day, to the minute")', '"usage per day, to the minute"'),
+            STRING_ONLY,
+        ),
+        ("dict key in a dumped record", _xx('print(json.dumps({"file": str(path)}))', '"file"'), INTERFACE_STRING),
+        ("subscript key", _xx('r["files"] = {"n": 1}', '"files"'), INTERFACE_STRING),
+        (
+            "glob pattern in a tuple",
+            _xx('for pat in ("cpap-ble/DATALOG/????????",):', '"cpap-ble/DATALOG/????????"'),
+            INTERFACE_STRING,
+        ),
+        ("argparse flag name", _xx('p.add_argument("--spool-root", type=str)', '"--spool-root"'), INTERFACE_STRING),
+        # the lexical row must LOSE to a prose keyword: a help text with a slash is still prose
+        (
+            "help= keyword carrying a slash",
+            _xx('p.add_argument("--x", help="writes to out/ when asked")', '"writes to out/ when asked"'),
+            STRING_ONLY,
+        ),
+        # …and one trailing question mark is not a glob
+        ("a sentence ending in ?", _xx('note = "done?"', '"done?"'), STRING_ONLY),
+        # the case-flip operator carries NO sentinel, so it reaches the span scan instead
+        (
+            "case-flipped glob, no sentinel",
+            _d('    for pat in ("cpap-ble/DATALOG/????????",):', '    for pat in ("cpap-ble/datalog/????????",):'),
+            INTERFACE_STRING,
+        ),
+    )
+    _role_bad = [
+        (_label, _want, string_only_verdict(_diff))
+        for _label, _diff, _want in _ROLE_CASES
+        if string_only_verdict(_diff)[0] != _want
+    ]
+    if _role_bad:
+        fail("  selftest FAIL: §5 misplaced %d of %d literal(s): %r" % (len(_role_bad), len(_ROLE_CASES), _role_bad))
+
+    # The bool API must read an INTERFACE literal as REQUIRED, and an unbalanced diff must place
+    # NOTHING rather than guess. Both in one site, for the same coverage reason as the table above.
+    if (
+        is_string_only(_xx('r["files"] = {"n": 1}', '"files"'))
+        or interface_detail(['-    r["files"] = 1'], []) is not None
+    ):
+        fail("  selftest FAIL: an INTERFACE literal was excused, or an unbalanced diff was placed anyway")
     print("  selftest: classify + diff_key + refusal_reason + verdict OK" if not fails else "  selftest: FAILED")
 
     # ── annotation_only: signatures may be re-annotated; behaviour may not ─────────────────────

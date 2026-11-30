@@ -5357,3 +5357,266 @@ def test_the_two_UNKNOWN_reasons_say_what_they_mean_in_WORDS():
     from, and a scrambled phrase diagnoses nothing."""
     assert M.UNKNOWN_NO_MARKER == "no owner marker to read"
     assert M.UNKNOWN_PROBE_FAILED == "its owner marker is readable and its /proc entry is not"
+
+
+# ── string_role — §5 of STRING-MUTANT-REQUIREDNESS, owner ruling 2026-11-29 ─────────────────────
+# The gate holds NO AST at the point it decides a string role: `string_only_verdict` receives
+# `mutmut show` output and nothing else. So every row of the brief's §5 table is read off the source
+# LINE the diff carries, and these tests pin each row by the REASON as well as the role — a role
+# asserted alone passes under a rule that reached it by accident.
+
+
+def _role(line: str, literal: str) -> tuple[str, str]:
+    """`string_role` over the literal as it sits in the line, located by text."""
+    a = line.index(literal)
+    return M.string_role(line, a, a + len(literal))
+
+
+def test_string_role_places_the_prose_keywords_as_PROSE():
+    for kw in ("help", "description", "msg", "epilog"):
+        line = f'    p.add_argument("--x", {kw}="a sentence")'
+        role, why = _role(line, '"a sentence"')
+        assert role == M.ROLE_PROSE, (kw, why)
+        assert kw in why
+
+
+def test_string_role_places_a_dest_keyword_as_INTERFACE():
+    role, why = _role('    p.add_argument("--x", dest="spool_root")', '"spool_root"')
+    assert role == M.ROLE_INTERFACE
+    assert "dest" in why
+
+
+def test_string_role_places_a_logger_argument_as_PROSE():
+    for call in ("log.info(", "logger.warning(", "logging.error(", "LOG.debug(", "print("):
+        line = f'    {call}"the spool is empty")'
+        role, why = _role(line, '"the spool is empty"')
+        assert role == M.ROLE_PROSE, (call, why)
+        assert "logger or print" in why
+
+
+def test_a_printed_RECORD_is_not_a_logger_argument():
+    """`print(json.dumps({...}))` matches neither branch as prose: the bytes leave the process."""
+    line = '    print(json.dumps({"file": str(p)}))'
+    role, why = _role(line, '"file"')
+    assert role == M.ROLE_INTERFACE
+    assert "dict key" in why
+
+
+def test_string_role_places_a_subscript_key_as_INTERFACE():
+    role, why = _role('    r["files"] = {"n": 1}', '"files"')
+    assert role == M.ROLE_INTERFACE
+    assert "subscript key" in why
+
+
+def test_string_role_places_a_dict_key_as_INTERFACE():
+    role, why = _role('    row = {"file": p, "error": "missing"}', '"file"')
+    assert role == M.ROLE_INTERFACE
+    assert "dict key" in why
+
+
+def test_a_dict_VALUE_is_not_a_dict_key():
+    """The brief places a dumped record's VALUE as INTERFACE too, but by the record rule, not the key
+    rule. Outside a dumped record a bare value falls to the default, which is PROSE."""
+    role, why = _role('    row = {"file": "plain"}', '"plain"')
+    assert role == M.ROLE_PROSE
+    assert "no rule" in why
+
+
+def test_string_role_places_either_side_of_a_comparison_as_INTERFACE():
+    for line, lit in (
+        ('    if mode == "strict":', '"strict"'),
+        ('    if mode != "strict":', '"strict"'),
+        ('    if "strict" == mode:', '"strict"'),
+        ('    if key in ("a", "b"):', '"a"'),
+    ):
+        role, why = _role(line, lit)
+        assert role == M.ROLE_INTERFACE, (line, why)
+        assert "comparison" in why
+
+
+def test_string_role_places_a_time_format_as_INTERFACE():
+    for fn in ("strftime", "strptime"):
+        role, why = _role(f'    s = t.{fn}("%Y-%m-%d")', '"%Y-%m-%d"')
+        assert role == M.ROLE_INTERFACE, (fn, why)
+        assert "strftime" in why
+
+
+def test_string_role_places_a_separator_or_affix_as_INTERFACE():
+    for line, lit in (
+        ('    s = "-".join(parts)', '"-"'),
+        ('    s = name.split("-")', '"-"'),
+        ('    s = name.rsplit("-")', '"-"'),
+        ('    if name.startswith("mut-"):', '"mut-"'),
+        ('    if name.endswith("-nsrr"):', '"-nsrr"'),
+        ('    s = name.strip("-")', '"-"'),
+        ('    s = name.lstrip("-")', '"-"'),
+        ('    s = name.rstrip("-")', '"-"'),
+    ):
+        role, why = _role(line, lit)
+        assert role == M.ROLE_INTERFACE, (line, why)
+        assert "separator or affix" in why
+
+
+def test_string_role_places_an_argparse_flag_name_as_INTERFACE():
+    role, why = _role('    p.add_argument("--spool-root", type=str)', '"--spool-root"')
+    assert role == M.ROLE_INTERFACE
+    assert "argparse flag" in why
+
+
+def test_an_argparse_POSITIONAL_is_not_a_flag_name():
+    """The rule reads the leading dash, because a positional name is not something a caller types as
+    a flag. Such a literal falls to the default rather than being placed by a rule that guessed."""
+    role, why = _role('    p.add_argument("root", type=str)', '"root"')
+    assert role == M.ROLE_PROSE
+    assert "no rule" in why
+
+
+def test_string_role_places_a_written_record_value_as_INTERFACE():
+    for sink in ("json.dumps(", "json.dump(", "fh.write(", "fh.writelines("):
+        line = f'    {sink}"missing")'
+        role, why = _role(line, '"missing"')
+        assert role == M.ROLE_INTERFACE, (sink, why)
+        assert "leave the process" in why
+
+
+# ── the lexical row — the one rule the brief asks a reader to challenge FIRST ───────────────────
+
+
+def test_the_lexical_row_places_a_path_or_a_glob_as_INTERFACE():
+    for lit in ('"cpap-ble/DATALOG/????????"', '"*.edf"', '"a/b"'):
+        role, why = _role(f"    for pat in ({lit},):", lit)
+        assert role == M.ROLE_INTERFACE, (lit, why)
+        assert "lexical" in why
+
+
+def test_the_lexical_row_LOSES_to_a_prose_keyword():
+    """A help text carrying a slash is still read only by a human. The brief's §5 names the keyword
+    rows above the lexical one, and this is the ordering that makes that true."""
+    role, why = _role('    p.add_argument("--x", help="writes to out/ when asked")', '"writes to out/ when asked"')
+    assert role == M.ROLE_PROSE
+    assert "help=" in why
+
+
+def test_the_lexical_row_is_NARROWED_so_a_sentence_is_not_a_glob():
+    """`?` and `*` appear in prose. The row fires on a literal with no whitespace that carries a slash,
+    a `*`, or a RUN of at least two `?` — the brief's own instance is `cpap-ble/DATALOG/????????`."""
+    for lit in ('"done?"', '"really"'):
+        role, why = _role(f"    note = {lit}", lit)
+        assert role == M.ROLE_PROSE, (lit, why)
+    role, _ = _role('    note = "what??"', '"what??"')
+    assert role == M.ROLE_INTERFACE  # a run of two is a pattern by the stated rule
+    role, _ = _role('    note = "is it done? no"', '"is it done? no"')
+    assert role == M.ROLE_PROSE  # whitespace disqualifies it
+
+
+def test_string_role_survives_a_literal_too_short_to_hold_a_body():
+    """A one-character span is not a literal, and the slice that strips its quotes must not wrap
+    around. It falls to the default, which is the quiet direction."""
+    role, why = _role('    x = "a"', '"')
+    assert role == M.ROLE_PROSE
+    assert "no rule" in why
+
+
+# ── interface_role_of_pair and interface_detail — absence, never a guess ────────────────────────
+
+
+def test_interface_role_of_pair_reports_absence_for_an_identical_pair():
+    assert M.interface_role_of_pair('    r["files"] = 1', '    r["files"] = 1') is None
+
+
+def test_interface_role_of_pair_reports_absence_when_the_scan_is_incompetent():
+    tq = chr(34) * 3
+    assert M.interface_role_of_pair(f'    r["files"] = 1  # {tq}', f'    r["XXfilesXX"] = 1  # {tq}') is None
+
+
+def test_interface_role_of_pair_reports_absence_for_a_PROSE_literal():
+    assert M.interface_role_of_pair('    log.info("a")', '    log.info("b")') is None
+
+
+def test_interface_role_of_pair_reports_absence_when_the_change_is_OUTSIDE_a_literal():
+    """`string_only_verdict` calls this one REQUIRED on its own account a moment later. The placer
+    does not need to agree, it needs to not invent a role."""
+    assert M.interface_role_of_pair("    x = 1", "    x = 2") is None
+
+
+def test_interface_role_of_pair_names_the_rule_that_placed_it():
+    got = M.interface_role_of_pair('    r["files"] = 1', '    r["XXfilesXX"] = 1')
+    assert got is not None
+    role, why = got
+    assert role == M.ROLE_INTERFACE
+    assert "subscript key" in why
+
+
+def test_interface_detail_places_NOTHING_over_an_unbalanced_diff():
+    """`changed_span` needs the pair. An unbalanced diff keeps whatever verdict it already had."""
+    assert M.interface_detail(['-    r["files"] = 1'], []) is None
+    assert M.interface_detail([], ['+    r["XXfilesXX"] = 1']) is None
+    assert M.interface_detail(["-    a = 1", "-    b = 2"], ["+    a = 2"]) is None
+
+
+def test_interface_detail_returns_the_FIRST_interface_reason():
+    removed = ['-    log.info("a")', '-    r["files"] = 1']
+    added = ['+    log.info("b")', '+    r["XXfilesXX"] = 1']
+    assert "subscript key" in str(M.interface_detail(removed, added))
+
+
+def test_interface_detail_reports_absence_when_every_pair_is_prose():
+    assert M.interface_detail(['-    log.info("a")'], ['+    log.info("b")']) is None
+
+
+# ── the verdict, end to end ─────────────────────────────────────────────────────────────────────
+
+
+def test_an_INTERFACE_literal_under_the_XX_sentinel_is_INTERFACE_STRING():
+    """The dominant path. mutmut's string operator wraps the literal, so the span scan never sees it,
+    and the role rule has to run on this branch or it runs almost never."""
+    v, why = M.string_only_verdict(_d('    r["files"] = 1', '    r["XXfilesXX"] = 1'))
+    assert v == M.INTERFACE_STRING
+    assert "subscript key" in why
+
+
+def test_a_case_flipped_GLOB_carries_no_sentinel_and_is_still_INTERFACE_STRING():
+    """The brief's one genuine defect: lower-cased, the pattern matches nothing on a case-sensitive
+    filesystem, and the whole scan silently finds no folders."""
+    v, why = M.string_only_verdict(
+        _d('    for pat in ("cpap-ble/DATALOG/????????",):', '    for pat in ("cpap-ble/datalog/????????",):')
+    )
+    assert v == M.INTERFACE_STRING
+    assert "lexical" in why
+
+
+def test_a_PROSE_literal_stays_STRING_ONLY_under_the_ruling():
+    """Half the ruling is that PROSE stays excluded. A rule that requires everything is the old rule
+    inverted, not a measurement."""
+    assert M.string_only_verdict(_d('    log.info("hello")', '    log.info("goodbye")'))[0] == M.STRING_ONLY
+
+
+def test_the_bool_API_reads_an_INTERFACE_literal_as_REQUIRED():
+    assert M.is_string_only(_d('    r["files"] = 1', '    r["XXfilesXX"] = 1')) is False
+
+
+def test_INTERFACE_STRING_is_its_OWN_verdict_and_not_a_shade_of_STRING_ONLY():
+    """Four exclusion-adjacent verdicts, four distinct values. A consumer comparing against
+    STRING_ONLY must not match an INTERFACE literal by accident."""
+    assert len({M.STRING_ONLY, M.REQUIRED, M.EMPTY_DIFF, M.UNDECIDABLE, M.INTERFACE_STRING}) == 5
+    assert M.INTERFACE_STRING == "interface-string"
+
+
+def test_a_for_loop_over_literals_is_ITERATION_not_a_comparison():
+    """`for pat in ("a/b",)` reaches its literal through the same `in`, and it is not a comparison.
+    The brief's glob instance is exactly this line, and it belongs to the lexical row — a reader who
+    sees "one side of a comparison" there has been told the wrong rule."""
+    role, why = _role('    for pat in ("cpap-ble/DATALOG/????????",):', '"cpap-ble/DATALOG/????????"')
+    assert role == M.ROLE_INTERFACE
+    assert "lexical" in why
+    role, why = _role('    names = [n for n in ("a", "b")]', '"a"')
+    assert role == M.ROLE_PROSE
+    assert "no rule" in why
+
+
+def test_selftest_FAILS_if_the_SS5_placing_table_regresses(monkeypatch):
+    """The §5 table is the rule's only guard inside the module. A `string_role` that places nothing as
+    INTERFACE is the regression that matters — it restores the old blanket exclusion in silence — so
+    the selftest must red on it."""
+    monkeypatch.setattr(M, "string_role", lambda line, start, end: (M.ROLE_PROSE, "flattened"))
+    assert M.selftest() != 0
