@@ -186,6 +186,37 @@
       dsp: function () {
         return g('MotionDex');
       }
+    },
+    /* ── VENDOR-SCORED SLEEP STAGES (2026-11-29, WITHINGS-ADAPTERS) ──────────────────────────────
+       A stage series is CATEGORICAL, so it carries no unit: `unit` is null and `unitOf` already
+       answers null for a type it does not know, so a surface that prints the unit prints nothing
+       rather than a wrong one. Writing a placeholder unit here would put a quantity word on a
+       class label.
+
+       Each sample is `{ tMs, stage, vendorCode, durSec }` at an IRREGULAR time (the per-sample
+       stamps live in `tsMs`, cgm-style, and there is no fs): a vendor writes one block per
+       scored run, and a night the device did not score has no sample rather than a filled one.
+
+       TWO STAGE SETS, because two devices do not resolve the same thing, and a frame must say
+       which it carries. `wake-light-deep-rem` is the four-class vocabulary the node stagers also
+       speak; `wake-sleep` is the honest reading of a device whose finer classes did not hold
+       against a reference (see `withings-blocks.js` CODE_WAKE_SLEEP for the measurement). A
+       consumer reads `frame.stageSet` and never assumes the richer one.
+
+       NO `dsp` RESOLVER: a vendor stage series is an INGEST, not a signal a node computes over.
+       Nothing in the repo stages it, and the suite's resolver tripwire pins that fact, so wiring
+       a node here later is a deliberate act with a red to clear first. */
+    sleepstage: {
+      kind: 'samples',
+      unit: null,
+      frameFields: ['samples', 'tsMs', 't0Ms'],
+      stageSets: {
+        'wake-sleep': ['wake', 'sleep'],
+        'wake-light-deep-rem': ['wake', 'light', 'deep', 'rem']
+      },
+      dsp: function () {
+        return undefined;
+      }
     }
   };
 

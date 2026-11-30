@@ -186,6 +186,15 @@
 <script src="adapters/polar-h10-ecg.js"></script>
 <script src="adapters/resmed-edf.js"></script>
 <script src="adapters/polar-acc.js"></script>
+<!-- WITHINGS-ADAPTERS (2026-11-29): the Health Mate block grammar, then the four adapters that
+     share it. `withings-blocks.js` registers nothing and exposes `WithingsBlocks`; it is named in
+     dex-coload.js under `vendorLibs:` and loads BEFORE them, though each adapter resolves it
+     lazily inside parse() like every other adapter resolves its parser. -->
+<script src="withings-blocks.js"></script>
+<script src="adapters/withings-bed-sleep.js"></script>
+<script src="adapters/withings-bed-hr.js"></script>
+<script src="adapters/withings-watch-sleep.js"></script>
+<script src="adapters/withings-watch-spo2.js"></script>
 <!-- units-as-quantities (DexUnits.guardBaevsky) — the welltory-summary adapter applies the Baevsky unit guard at ingest -->
 <script src="quantity.js"></script>
 <!-- §3 namespaced co-load (SIGNAL-ADAPTER-FOLLOWUPS): set the flag, then load the migrated
