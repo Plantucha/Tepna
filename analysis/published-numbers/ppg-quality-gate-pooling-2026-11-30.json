@@ -1,0 +1,160 @@
+{
+  "schema": "tepna.published-number-record/1",
+  "producer": "tools/ppi-jitter-vs-ecg.mjs, the producer papers/ppg-quality-gate-pooling.html names in its own §3.5 and §3.6",
+  "producerCommit": "6691bf26f",
+  "invocation": "node tools/ppi-jitter-vs-ecg.mjs --dir '/srv/data/tepna-corpus/uploads/Ecg nightly' --device verity --pooling   (and the same line with --retention; the tool refuses both arms in one run)",
+  "generated": "2026-11-30",
+  "inputs": {
+    "corpusRead": true,
+    "corpusDir": "/srv/data/tepna-corpus/uploads/Ecg nightly",
+    "corpusWalk": "1980 file(s) walked · 54 matched verity PPG · 50 paired H10 ECG",
+    "note": "the capture tree sits outside the repository, so this record is the committed artifact the paper's §3.7 markers read. docs/CORPUS-LOCATIONS.md names the tree. The record declares no `inputs.path`, so the trio fold-identity gate correctly reads it as naming another corpus."
+  },
+  "deterministic": false,
+  "determinismNote": "deterministic over a fixed capture tree and a fixed commit. The paper's §3.5/§3.6 populations do NOT reproduce here, and a control run isolates the reason as NEITHER the code NOR the corpus. Control: the pooling arm re-run at 5a8bfbe5e, the 2026-11-24 commit that added the retention arm, over this same tree, returns 1334 epochs / 226 catastrophic / 19 nights and pooled AUCs 0.803 / 0.748 / 0.691 — within one epoch and 0.001 AUC of this run. So six days of producer and shipped-DSP commits moved almost nothing. The tree did not move either: `Ecg nightly` holds four top-level directories, none with an mtime or ctime later than 2026-09-20, and both runs walked an identical 1980 files / 54 matched verity PPG / 50 paired H10 ECG. What §3.5 and §3.6 do not record is WHICH capture tree they read: both print `--dir <captures>` as a placeholder, and docs/CORPUS-LOCATIONS.md names several trees. So the 13-night / 1199-epoch / 5.1 % grid is unattributed rather than refuted, and this record states the tree it read so that its own cells cannot become unattributable the same way.",
+  "publishedIn": "papers/ppg-quality-gate-pooling.html §3.7 (added 2026-11-30): Table 5 and Table 6",
+  "population": {
+    "nightsScored": 19,
+    "nightsEvaluableForClusteredAuc": 18,
+    "epochsScored": 1335,
+    "catastrophicEpochs": 227,
+    "catastrophicSharePct": 17,
+    "hoursCovered": 111.3,
+    "referencePerEpochRmssdMs": 36.4,
+    "nightsExcluded": [
+      {
+        "night": "2026-06-18 (1 sess)",
+        "reason": "no-catastrophic-epoch"
+      }
+    ],
+    "epochsWithNoHrvPair": {
+      "sessionBoundary": 29,
+      "ecgTooFewBeats": 2,
+      "ofJitterEpochsScored": 1366
+    },
+    "note": "the clustered-AUC population is 18 nights, one night short of the 19 scored, because a night with no catastrophic epoch admits no AUC. `checked + excluded = eligible` holds in each arm's own verdict object at 1335 of 1335 epochs."
+  },
+  "claims": {
+    "nightsScored": 19,
+    "nightsEvaluable": 18,
+    "epochsScored": 1335,
+    "catastrophicEpochs": 227,
+    "sqiPooledAuc": 0.804,
+    "ledPooledAuc": 0.749,
+    "covPooledAuc": 0.692,
+    "sqiClusteredAuc": 0.874,
+    "ledClusteredAuc": 0.858,
+    "covClusteredAuc": 0.689,
+    "covNightsAboveChance": 15,
+    "ungatedMedianPct": 6.48,
+    "ungatedP90Pct": 44.51,
+    "keptAt70Pct": 935,
+    "sqi70MedianPct": 5.52,
+    "sqi70P90Pct": 24.9,
+    "cov70MedianPct": 5.99
+  },
+  "claimsNote": "every value here is the producer's own printed figure at its printed precision, and the CLAIM markers in §3.7 state these digits. The suite compares a marker to this file by EXACT equality, so a re-cut that moves a digit must move the marker and this record together, never one of them.",
+  "verdicts": {
+    "pooling": {
+      "status": "FAIL",
+      "criterion": "table1_order_reversal_with_six_auc_cells_in_band (threshold 0.05 auc, lte)",
+      "reason": "the order does NOT reverse here: pooled sqi>led>cov against clustered sqi>led>cov",
+      "population": {
+        "checked": 1335,
+        "excluded": 0,
+        "eligible": 1335
+      }
+    },
+    "retention": {
+      "status": "FAIL",
+      "reason": "§3.3 does not reproduce here: cov: the median never gets worse, so the published harm does not reproduce",
+      "population": {
+        "checked": 1335,
+        "excluded": 0,
+        "eligible": 1335
+      }
+    }
+  },
+  "notBound": {
+    "note": "NOTHING in Table 1, Table 2, Table 3 or Table 4 of the paper is bound by this record, and no marker states one of their cells. Table 1 and Table 2 are Draft v2 measurements whose per-epoch table git never held (§5). Table 3 and Table 4 are the 2026-11-24 produced cells, and this run does not reproduce a single one of them. A control run at the paper's own 2026-11-24 commit does not reproduce them on this tree either, so this record does not treat them as a superseded measurement of one population — it treats them as a measurement of a tree this record cannot identify.",
+    "table3_pooled": {
+      "sqi": 0.875,
+      "led": 0.852,
+      "cov": 0.651,
+      "reproduced": false
+    },
+    "table3_clustered": {
+      "sqi": 0.861,
+      "led": 0.892,
+      "cov": 0.577,
+      "reproduced": false
+    },
+    "table3_population": {
+      "epochs": 1199,
+      "nights": 13,
+      "catastrophic": 61,
+      "catastrophicPct": 5.1,
+      "reproduced": false,
+      "reproducedByItsOwnCommitOnThisTree": false
+    },
+    "table4_ungated": {
+      "median": 2.51,
+      "p90": 13.96,
+      "reproduced": false
+    },
+    "table4_cov_median_curve": {
+      "cells": [
+        2.48,
+        2.5,
+        2.61
+      ],
+      "claim": "coverage harms the median",
+      "reproduced": false
+    },
+    "table4_sqi_median_curve": {
+      "cells": [
+        2.33,
+        2.13,
+        1.96
+      ],
+      "claim": "the shipped SQI improves both statistics monotonically",
+      "reproducedInDirection": true,
+      "reproducedInLevel": false
+    }
+  },
+  "whatReproducesInDirection": {
+    "beatCoverageRanksLastOnBothAnalyses": true,
+    "beatCoverageLosesDiscriminationUnderClustering": true,
+    "shippedSqiImprovesBothStatisticsMonotonically": true,
+    "beatCoverageHarmsTheMedian": false,
+    "note": "§3.2's mechanism survives this grid: coverage is still last pooled and clustered, and still the weakest under clustering. §3.3's second leg does NOT survive — coverage now improves the median monotonically (6.17 → 6.08 → 5.99 %) where the 2026-11-24 grid had it worsening. That is why the retention verdict reads FAIL here and read PASS there."
+  },
+  "priorRecord": "no earlier record exists for this paper: it is the paper this residue row grandfathered for carrying no CLAIM marker at all. The 2026-11-24 produced cells live only in the paper's own §3.5 and §3.6 prose, under commit 89e0d8107 for the pooling arm.",
+  "control": {
+    "purpose": "separate a code change from a corpus change as the cause of the disagreement with §3.5",
+    "commit": "5a8bfbe5e",
+    "commitDate": "2026-11-24",
+    "invocation": "node tools/ppi-jitter-vs-ecg.mjs --dir '/srv/data/tepna-corpus/uploads/Ecg nightly' --device verity --pooling",
+    "epochsScored": 1334,
+    "catastrophicEpochs": 226,
+    "catastrophicSharePct": 16.9,
+    "nightsScored": 19,
+    "pooledAuc": {
+      "sqi": 0.803,
+      "led": 0.748,
+      "cov": 0.691
+    },
+    "clusteredAuc": {
+      "sqi": 0.874,
+      "led": 0.858,
+      "cov": 0.689
+    },
+    "nightsExcluded": [
+      {
+        "night": "2026-06-18 (1 sess)",
+        "reason": "no-catastrophic-epoch"
+      }
+    ],
+    "reading": "the paper's own commit does not reproduce the paper's own published population on this tree, so the code is not the variable and neither is the corpus. The unrecorded variable is the capture tree."
+  }
+}

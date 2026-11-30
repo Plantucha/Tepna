@@ -1,7 +1,7 @@
 {
  "note": "The papers that state a number no CLAIM marker and no TABLE-PROVENANCE stamp binds. GRANDFATHERED, never approved: each one needs a reader to bind one number to one committed artifact. The set may only SHRINK.",
  "declaredNote": "A reader's dated declaration that the page publishes no result a CLAIM marker could bind, with the page's own words as the evidence. Each entry states a reason from DECLARED_REASONS, the evidence, who declared it and when. A declaration is falsifiable: a page that binds a number reds it, a malformed entry excludes nothing, and a key that names no paper reds.",
- "generated": "2026-11-29",
+ "generated": "2026-11-30",
  "declared": {
   "papers/synthetic-data-frontier.html": {
    "reason": "no-empirical-claim",
@@ -20,7 +20,6 @@
   "papers/cpap-flow-reference.html": "residue 2026-11-08-twenty-papers-carry-no-claim-marker-and-the-resolver-skips-papers · board #4527 CitB-1",
   "papers/dead-ends.html": "residue 2026-11-08-twenty-papers-carry-no-claim-marker-and-the-resolver-skips-papers · board #4527 CitB-1",
   "papers/effort-typing-null.html": "residue 2026-11-08-twenty-papers-carry-no-claim-marker-and-the-resolver-skips-papers · board #4527 CitB-1",
-  "papers/ppg-quality-gate-pooling.html": "residue 2026-11-08-twenty-papers-carry-no-claim-marker-and-the-resolver-skips-papers · board #4527 CitB-1",
   "papers/wearable-clock-drift.html": "residue 2026-11-08-twenty-papers-carry-no-claim-marker-and-the-resolver-skips-papers · board #4527 CitB-1"
  }
 }
