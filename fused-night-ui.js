@@ -338,12 +338,13 @@
       m = Math.max(m, Math.abs(r.v));
     });
     m = niceTop(m);
-    var L = 150,
+    // a matched row names two pairs, so its label column is wider; the bar area keeps its 310 px
+    var L = rows.matched ? 270 : 150,
       R = 60,
       T = 8,
       rowH = 22,
-      W = 520,
-      H = T + rows.length * rowH + (rows.matched ? 40 : 22);
+      W = L + 370,
+      H = T + rows.length * rowH + 22;
     var svg = svgRoot(W, H, 'fit residual per pair');
     var mid = L + (W - L - R) / 2,
       sc = (W - L - R) / 2 / m;
@@ -374,9 +375,9 @@
       svg.appendChild(sv('rect', { x: v < 0 ? mid - w : mid, y: y0 + 2, width: Math.max(1, w), height: 11, rx: 2, class: v < 0 ? 'fn-resneg' : 'fn-respos' }));
       svg.appendChild(sv('text', { x: v < 0 ? mid + 4 : mid + w + 4, y: y0 + 11, 'text-anchor': 'start', class: 'fn-val' }, fmt(v)));
     });
-    if (rows.matched)
-      svg.appendChild(sv('text', { x: 8, y: H - 22, class: 'fn-sub' }, 'four corners: the two pairs that share no corner get the same residual by construction, and the three values sum to zero'));
     box.appendChild(svg);
+    // the note is page text, not SVG text, so it wraps inside the card at any width
+    if (rows.matched) box.appendChild(el('p', 'fn-empty', 'Four corners: the two pairs that share no corner get the same residual by construction, and the three values sum to zero.'));
     return svg;
   }
 
