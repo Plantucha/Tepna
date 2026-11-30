@@ -795,6 +795,25 @@ function runMutateBounded(args, budgetMs, onLog, opts = {}) {
     child.on('close', (code) => {
       clearTimeout(soft);
       if (hard) clearTimeout(hard);
+      /* ∅ THE ONE LINE THAT ANSWERS "WHAT DID THIS HOLD?" WAS THROWN AWAY ON SUCCESS.
+         `mutate.mjs` prints `memory held: self VmHWM … · worst worker VmHWM … · pool RSS sum at its
+         peak …` on stderr at the end of every file (#6123 added it precisely so the fleet would stop
+         arguing from a cgroup figure). This function kept stderr only to quote 300 characters of it
+         into a REJECTION, so a run that SUCCEEDED discarded every memory reading it took.
+
+         Measured 2026-11-29: the nightly log carries the line 0 times across every log on disk,
+         while `tools/mutate.mjs` on `origin/main` prints it once per file. So the owner's 8 GB
+         per-consumer question had only `systemctl show MemoryPeak` to answer it — 10 762 096 640 B
+         for that run — and `MemoryPeak` is a cgroup figure that counts reclaimable page cache
+         (residue `2026-09-23-memorypeak-is-a-cgroup-figure`), which is an upper bound and not what
+         the pool held. The measurement existed. The pipe dropped it.
+
+         Forwarded on EVERY exit, success included, and matched over the whole buffer rather than the
+         tail: the per-mutant heartbeat also writes stderr, so the line is not last, and the 4 000
+         character cap below is per CHUNK, which can split a line across two reads. */
+      for (const line of String(err).split('\n')) {
+        if (/^\s*memory held:/.test(line)) onLog && onLog('   ' + line.trim());
+      }
       if (killed) return reject(new Error('sweep stopped: ' + killed + ' — group reaped, no verdict for this file'));
       if (code !== 0) return reject(new Error('mutate.mjs exited ' + code + ': ' + err.slice(-300)));
       resolve(out);
@@ -802,6 +821,25 @@ function runMutateBounded(args, budgetMs, onLog, opts = {}) {
   });
 }
 
+/* ∅ IS THIS RECORD A MEASUREMENT, OR A REFUSAL WEARING A MEASUREMENT'S SHAPE?
+   `mutate.mjs` answers a file whose own clean baseline is red with an NDJSON row carrying `error` +
+   `baselineRefused` and NO counters at all — it selected mutants and tested none — and it exits 0 on
+   purpose, because `diffVerdict` answers NOT_RUN with exit 0 so a refusal reds no PR. So
+   `runMutateBounded` RESOLVES, the record parses, and only the fields are absent.
+
+   Returns null for a real measurement, and otherwise the reason this file measured nothing. The test
+   is `Array.isArray(rec.survivors)` and NOT `rec.error`, because the absent list is what the caller
+   is about to read: a record with counters but no list, from any future shape, is still unreadable,
+   and an unreadable record is not an empty one. */
+export function sweepRefusal(rec) {
+  if (rec && Array.isArray(rec.survivors)) return null;
+  const why = String((rec && rec.error) || 'the sweep record carried no `survivors` array, and an unreadable record is not an empty one');
+  return {
+    why,
+    baselineRefused: !!(rec && rec.baselineRefused),
+    baselineRed: (rec && rec.baselineRed) || []
+  };
+}
 async function sweep(file) {
   const outFile = join(OUT, basename(file) + '.sweep.json');
   const stateFile = join(OUT, basename(file) + '.sweep-state.json');
@@ -1105,6 +1143,18 @@ function statusReport() {
       console.log('  ' + j.file.padEnd(22) + ' ⚠ UNMEASURED — probe failed: ' + String(j.probeError || 'nothing probed').slice(0, 60));
       continue;
     }
+    /* A SWEEP THAT REFUSED AND A SWEEP THAT DIED PART-WAY ARE BOTH EXCLUDED, AND THEY ARE NOT THE
+       SAME SENTENCE. The `!j.complete` branch below already excludes a refusal from every total, so
+       the arithmetic was right; the LINE was not. It read `sweep did not finish … re-run to resume`,
+       which tells a reader that work exists part-way through and a resume continues it. A refusal
+       tested nothing — `mutate.mjs` selected 2312 mutants on ppgdex-dsp.js and ran none — so there is
+       no partial work to resume and the next run sweeps it cold. The reader's next action differs,
+       which is the only reason to spend a branch on a message. */
+    if (j.unmeasured) {
+      console.log('  ' + j.file.padEnd(22) + ' ⚠ UNMEASURED — the sweep refused, so nothing here was tested: ' + String(j.error || 'no reason recorded').slice(0, 80));
+      if ((j.baselineRed || []).length) console.log('  ' + ''.padEnd(22) + '   fix or quarantine: ' + j.baselineRed.join(' · '));
+      continue;
+    }
     /* A SWEEP THAT DIED IS NOT A FILE WITH NO SURVIVORS. The two guards above already refuse to
        report a void or unprobed file as a result; a sweep that failed outright had no such branch
        and fell through to the normal row, where `(j.findings || [])` is empty and every reduce
@@ -1316,6 +1366,53 @@ function selftest() {
 
   /* The two mistakes this planner sits between are OPPOSITE in cost: re-sweeping a valid cache spends
      193 minutes, reusing an invalid one fabricates verdicts. So both directions are asserted. */
+  console.log('\nsweepRefusal — a file that measured nothing must never be recorded as 0 survivors');
+  {
+    /* THE REAL RECORD, byte-shape as `mutate.mjs` wrote it under tepna-nightly-triage on 2026-11-29.
+       It carries `error`, `baselineRefused` and `baselineRed` and NOTHING ELSE — no `killed`, no
+       `tested`, no `invalid`, no `canary`, no `survivors`. Reading `.survivors.length` off it is the
+       TypeError that ended the whole crawl at 10:42:55 EST with 26 of its 32 targets unreached. */
+    const REFUSED = {
+      file: 'ppgdex-dsp.js',
+      error: 'ppgdex-dsp.js: its own clean baseline FAILED with 1 red group(s), so nothing here was measured — 2312 mutant(s) selected, none tested.',
+      baselineRefused: true,
+      baselineRed: ['measurement · fixture code identity — committed PpgDex blocks name the SHIPPED bundle']
+    };
+    ck('the 2026-11-29 refusal record is a REFUSAL, not a measurement', sweepRefusal(REFUSED) !== null, true);
+    ck('…and it carries the reason forward verbatim, so the log names the red group', sweepRefusal(REFUSED).why, REFUSED.error);
+    ck('…and the red group list, so a reader knows WHICH group to fix or quarantine', sweepRefusal(REFUSED).baselineRed, REFUSED.baselineRed);
+    /* A measured file must pass straight through, INCLUDING the honest zero. A file whose suite kills
+       every mutant has `survivors: []` — a real measurement that happens to be empty — and treating
+       it as a refusal would throw away the one result the whole tool is trying to produce. The guard
+       keys on the LIST, which is present, and not on its length. */
+    ck('a measured file is NOT a refusal', sweepRefusal({ killed: 3, tested: 4, invalid: 0, survivors: [{ line: 1 }] }), null);
+    ck('…and neither is a file the suite killed completely — [] is a measurement', sweepRefusal({ killed: 4, tested: 4, invalid: 0, survivors: [] }), null);
+    /* Keyed on the list, not on `error`: a future record with counters and no list is still
+       unreadable, and the caller is about to read the list. */
+    ck('a record with counters but NO list is a refusal even with no `error`', sweepRefusal({ killed: 3, tested: 4 }) !== null, true);
+    ck('…and says so rather than inventing a reason', /unreadable record is not an empty one/.test(sweepRefusal({ killed: 3 }).why), true);
+    ck('`survivors` of the wrong type is not a list', sweepRefusal({ survivors: 407 }) !== null, true);
+    ck('a null record is a refusal, not a crash', sweepRefusal(null) !== null, true);
+    /* WIRING. The pure function above cannot prove the LOOP consults it: the 2026-11-29 crash was in
+       the loop, and a guard nobody calls is the shape of this whole defect. Asserted against this
+       file's own source, the way the baseline-refusal wiring check in `mutate.mjs` is. */
+    const self = readFileSync(fileURLToPath(import.meta.url), 'utf8');
+    /* ⚠️ NEEDLES BY CONCATENATION, for the reason the wiring check above this one records: the
+       selftest sits ABOVE `main()`, so a plain literal makes `indexOf` find THIS assertion's own
+       text and the order reads true for the wrong reason. The first draft of this very block did
+       exactly that and the third case failed — §4's self-match, arriving in a source scan. */
+    const loop = self.slice(self.indexOf('rec = await swe' + 'ep(file);'));
+    const guardAt = loop.indexOf('const refusal = sweepRef' + 'usal(rec);');
+    const readAt = loop.indexOf('rec.surviv' + 'ors.length');
+    ck('WIRING · the loop consults the guard after the sweep returns', guardAt > 0, true);
+    ck('WIRING · …and does so BEFORE it reads `rec.survivors.length`', guardAt > 0 && readAt > 0 && guardAt < readAt, true);
+    ck(
+      'WIRING · the refused file is recorded unmeasured and `complete: false`, which `statusReport` excludes',
+      guardAt > 0 && /unmeasured: true/.test(loop.slice(guardAt, readAt)) && /complete: false/.test(loop.slice(guardAt, readAt)),
+      true
+    );
+  }
+
   console.log('\nsweepPlan — reuse what is provably the same, refuse everything else');
   const ID = sweepIdentity('src', 'tests');
   const OLD = sweepIdentity('src OLD', 'tests');
@@ -1437,7 +1534,6 @@ function selftest() {
   ck('an UNKNOWN deadline compares nothing rather than inventing one (§∅)', budgetRefusal(H(48), 0, H(0.5)), null);
   ck('…including a negative or absurd one', budgetRefusal(H(5), -1, H(0.5)), null);
 
-  console.log('\nrunMutateBounded — a grandchild holding stdout must not outlive the budget');
   /* THE PLANT, and it is the 2026-09-28 mechanism exactly: a child that exits while a GRANDCHILD
      keeps the stdout pipe open. `execFileSync`'s timeout signals the child only, so the read never
      ends and the budget cannot act — measured as a 5 h budget running 8 h 1 min. Detaching the child
@@ -1456,6 +1552,33 @@ function selftest() {
          plant out still fails this leg.
        · the plant runs in a SCRATCH CWD removed here, so an escapee pins nothing. */
   return (async () => {
+    console.log('\nrunMutateBounded — the memory reading survives a SUCCESSFUL run');
+    /* A PLANT, not a stub, because the property is about the PIPE: a separate process writes the line
+       to stderr and exits 0, and the question is whether anything downstream still holds it. The
+       plant writes 5 000 characters of heartbeat noise AFTER the line, so a reader that keeps only
+       the tail of stderr fails this leg. It also splits the line across two writes, so a reader that
+       matches per CHUNK fails it too. Both are shapes this function had: it kept stderr only to quote
+       300 characters into a rejection, and the per-chunk cap is 4 000 characters. */
+    {
+      const NOISE = 'x'.repeat(5000);
+      const SAY =
+        'process.stderr.write("  memory held: self VmHWM 512.0 MiB · worst worker VmHWM");' +
+        'process.stderr.write(" 1040.0 MiB · pool RSS sum at its peak 7904.0 MiB over 8 live worker(s)\\n");' +
+        'process.stderr.write("  ✓ killed 1/1 ' +
+        NOISE +
+        '\\n");' +
+        'process.stdout.write(JSON.stringify({ file: "x.js", survivors: [] }) + "\\n");';
+      const seen = [];
+      const txt = await runMutateBounded(['-e', SAY], 60000, (l) => seen.push(l));
+      const mem = seen.filter((l) => /memory held:/.test(l));
+      ck('the run SUCCEEDED, so the record still reaches the caller', JSON.parse(txt.trim().split('\n')[0]).file, 'x.js');
+      ck('…and the memory reading reached the log exactly once', mem.length, 1);
+      ck('…whole, carrying the pool figure the 8 GB rule is judged against', /pool RSS sum at its peak 7904\.0 MiB over 8 live worker\(s\)/.test(mem[0] || ''), true);
+      ck('…and the parent footprint the job count must reserve for', /self VmHWM 512\.0 MiB/.test(mem[0] || ''), true);
+      ck('the heartbeat noise after it is NOT forwarded', seen.filter((l) => /killed 1\/1/.test(l)).length, 0);
+    }
+
+    console.log('\nrunMutateBounded — a grandchild holding stdout must not outlive the budget');
     const scratch = mkdtempSync(join(tmpdir(), 'crawl-bounded-'));
     const pidFile = join(scratch, 'plant.pids');
     /* `/proc/<pid>/cmdline`, not `kill(pid, 0)`, because a pid is reusable and a recycled pid reads
@@ -1735,6 +1858,58 @@ async function main() {
     } catch (e) {
       writeFileSync(dest, JSON.stringify({ file, complete: false, error: String(e.message).slice(0, 400) }, null, 2) + '\n');
       log('   sweep FAILED: ' + String(e.message).slice(0, 120));
+      continue;
+    }
+    /* ∅ A SWEEP THAT REFUSED IS NOT A SWEEP WITH NO SURVIVORS, AND IT IS NOT A THROW EITHER.
+       `mutate.mjs` answers a file whose own clean baseline is red with an NDJSON row that carries
+       `error` + `baselineRefused` and NO counters at all — it selected mutants and tested none, so
+       it measured nothing — and it exits 0 on purpose, because `diffVerdict` answers NOT_RUN with
+       exit 0 and a refusal must red no PR. `runMutateBounded` therefore RESOLVES, the record parses,
+       and only the fields are absent.
+
+       This loop took the LENGTH of that absent list, so the first refusing file did not cost one
+       file: it killed the whole crawl, and every target after it went unswept.
+       ⚠️ The prose here deliberately does not spell the read as an expression. The WIRING case in
+       `selftest` proves the guard sits BEFORE that expression by scanning this region of the source,
+       and the first draft of this comment named it verbatim — so `indexOf` found the COMMENT, the
+       order read false, and the check failed over a sentence rather than over the code.
+       MEASURED 2026-11-29: `tepna-nightly-triage.service` ran from 09:33:39 EST, reached
+       `ppgdex-dsp.js` — refused for the red group `measurement · fixture code identity — committed
+       PpgDex blocks name the SHIPPED bundle` — and ended `Result=exit-code`,
+       `ExecMainStatus=1` at 10:42:55 EST with `TypeError: Cannot read properties of undefined
+       (reading 'length')` at this line. The run named 32 targets and skipped none: it measured 5,
+       refused on the 6th, and never reached the remaining 26. The log said `crawl FAILED` with no
+       per-file record for any of them.
+
+       Record the refusal AS a refusal and keep crawling. The shape is the one `statusReport` already
+       excludes (`!j.complete || j.error` → ⚠ INCOMPLETE, not counted) and the one the planner already
+       re-sweeps (`!result.complete` → `action: 'sweep'`), so a refusal costs its own file and nothing
+       else. It must never be written with `survivors: 0`, which reads as a measured file with nothing
+       left to kill. */
+    const refusal = sweepRefusal(rec);
+    if (refusal) {
+      const why = refusal.why;
+      writeFileSync(
+        dest,
+        JSON.stringify(
+          {
+            file,
+            complete: false,
+            unmeasured: true,
+            baselineRefused: refusal.baselineRefused || undefined,
+            baselineRed: refusal.baselineRed.length ? refusal.baselineRed : undefined,
+            identity: currentIdentity(file),
+            generation: GENERATION.get(file) || 1,
+            generatedAt: new Date(T0).toISOString().slice(0, 10),
+            error: why.slice(0, 1200)
+          },
+          null,
+          2
+        ) + '\n'
+      );
+      log('   ⚠ UNMEASURED — the sweep reported no survivor list, so this file measured nothing:');
+      log('     ' + why.slice(0, 300));
+      log('     recorded as INCOMPLETE, NOT as 0 survivors; the crawl continues with the next file\n');
       continue;
     }
     log(
