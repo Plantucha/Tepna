@@ -24,17 +24,21 @@ measurement concluded it was not"*, citing **43–112 ms, median ≈50 ms**. Tha
 *block-offset fit*. `pat-gate.js` scores the *beat-to-beat pulse-arrival* IQR. Two different numbers
 with the same units.
 
+> **Night labels are ordinals, not dates (de-dated 2026-11-30).** Nights 1 to 6 are the six nights of
+> the table below and of §3, in capture order. Nights 7 to 14 are eight other box nights that §3e and
+> §3f name, in capture order among themselves. §3a states why the date is absent.
+
 Measured properly — per-block alignment, then the first pulse foot after each R-peak, scored through
 the repo's own `PatGate.verdict`:
 
 | night | matchRate | residIQR | median lag | driftRange | **verdict** | chance matchRate |
 |---|---|---|---|---|---|---|
-| 2026-07-20 | 95 % | **181 ms** | 424 ms | **488 ms** | WEAK COUPLING | 60 % |
-| 2026-07-22 | 90 % | **197 ms** | 429 ms | **472 ms** | WEAK COUPLING | 60 % |
-| 2026-07-23 | 94 % | **177 ms** | 405 ms | **535 ms** | WEAK COUPLING | 53 % |
-| 2026-07-25 | 93 % | **174 ms** | 417 ms | **325 ms** | WEAK COUPLING | 69 % |
-| 2026-07-26 | 96 % | **139 ms** | 496 ms | **442 ms** | WEAK COUPLING | 62 % |
-| 2026-07-28 | 94 % | **145 ms** | 489 ms | **384 ms** | WEAK COUPLING | 60 % |
+| night 1 | 95 % | **181 ms** | 424 ms | **488 ms** | WEAK COUPLING | 60 % |
+| night 2 | 90 % | **197 ms** | 429 ms | **472 ms** | WEAK COUPLING | 60 % |
+| night 3 | 94 % | **177 ms** | 405 ms | **535 ms** | WEAK COUPLING | 53 % |
+| night 4 | 93 % | **174 ms** | 417 ms | **325 ms** | WEAK COUPLING | 69 % |
+| night 5 | 96 % | **139 ms** | 496 ms | **442 ms** | WEAK COUPLING | 62 % |
+| night 6 | 94 % | **145 ms** | 489 ms | **384 ms** | WEAK COUPLING | 60 % |
 
 Bars: coupling ≥ 0.55, beat IQR ≤ 60 ms, median lag ∈ [60, 700] ms, drift ≤ 60 ms.
 
@@ -114,7 +118,7 @@ favour alignment grants the observation it grants the null identically.
 > The 2026-08-03 table stays above as the record of what was published (owner precedent 2026-09-07: old
 > figures stay under a correction notice). Re-run 2026-09-21 at `336ac85a`, `--dir
 > /srv/data/tepna-corpus/smoketest-captures --night <n> --json`, 100 surrogates, deterministic (a second run
-> of 07-23 was byte-identical); the full rows sit in the committed record and the `docs · claude-md · claims`
+> of night 3 was byte-identical); the full rows sit in the committed record and the `docs · claude-md · claims`
 > gate compares every `CLAIM` below against it on every push — so the NEXT drift reds instead of decaying
 > silently, which is what `PUBLISHED-NUMBER-PROVENANCE` §7 item 6 asked for: markers that would have caught
 > something. ⚠️ Raw inputs are gitignored, so this record can be FLAGGED by a re-run and never CLEARED
@@ -285,8 +289,8 @@ finding about the vasculature.
       the blocker. Reproduction incomplete. Treat the verdict as provisional.
 
       **(b) The corpus it was measured on has NO SECOND CLOCK.** Measured directly, host column against
-      device column, on the H10 ECG captures: spread is **0.98 ms on every night** (06-06, 06-07,
-      06-10, 06-11 ×2, 06-12). Clock Contract §7 fixes the discriminator — phone captures span
+      device column, on the H10 ECG captures: spread is **0.98 ms on every night** (5 nights,
+      one of them with two captures). Clock Contract §7 fixes the discriminator — phone captures span
       **0.13–1.00 ms**, box captures **101.89–5124 ms** — and 0.98 ms is one stamp quantum, i.e. the
       host column IS the device stamp rounded. `independent = false`. These are phone captures, so the
       two devices were never placed on a common timebase; §7 records the consequence directly, an
@@ -325,8 +329,8 @@ the guess: the selection rule is **anti-correlated with the statistic it feeds**
 
 ### 3c.1 · §3a reproduces exactly — so the port and the alignment are not the difference
 Re-running §3a's own code reproduces its table row-for-row on every night checked
-(2026-07-20 `365 m / 18 155 / 33 %`, 07-22 `266 m / 13 328 / 25 %`, 07-25 `153 m / 7 542 / 42 %`,
-07-26 `177 m / 12 919 / 33 %`). Both harnesses were also confirmed to share stage-one acceptance
+(night 1 `365 m / 18 155 / 33 %`, night 2 `266 m / 13 328 / 25 %`, night 4 `153 m / 7 542 / 42 %`,
+night 5 `177 m / 12 919 / 33 %`). Both harnesses were also confirmed to share stage-one acceptance
 verbatim (`PHYS_LO=200`, `PHYS_HI=650`, `LAG_SEARCH_MS=2000`, identical break conditions) and the
 **same** `PATAlign.alignByAnchors` ACC alignment — `pat-feasibility-worker.js` contains no per-block
 beat-fitted refit, so §2's "the offset is refit locally" describes those ACC anchors, not a second
@@ -337,10 +341,10 @@ Legacy `matchRate`, every candidate pair of the 10 largest ECG × 10 largest Ver
 
 | night | §3a's pick (largest overlap) | range across pairs | best pair |
 |---|---|---|---|
-| 2026-07-20 | 33 % (365 m) | **20 – 77 %** | 77 % (30 m) |
-| 2026-07-22 | 25 % (266 m) | **0 – 74 %** | 74 % (45 m) |
-| 2026-07-25 | 42 % (153 m) | **13 – 72 %** | 72 % (16 m) |
-| 2026-07-26 | 33 % (177 m) | **0 – 72 %** | 72 % (20 m) |
+| night 1 | 33 % (365 m) | **20 – 77 %** | 77 % (30 m) |
+| night 2 | 25 % (266 m) | **0 – 74 %** | 74 % (45 m) |
+| night 4 | 42 % (153 m) | **13 – 72 %** | 72 % (16 m) |
+| night 5 | 33 % (177 m) | **0 – 72 %** | 72 % (20 m) |
 
 **`matchRate` is inversely related to overlap length**, and §3a selects on *maximum* overlap — so on
 all four nights it picks a pair near the bottom of the available range. §2, driven by hand in
@@ -353,10 +357,10 @@ Same night, same code, same surrogates — only the pair rule changes:
 
 | night | rule | beats | legacy | chance | **strict** | **chance** | **ratio** |
 |---|---|---|---|---|---|---|---|
-| 2026-07-20 | largest overlap | 18 155 | 33 % | 19 % | 8 % | 7 % | **1.22** |
-| 2026-07-20 | best legacy | 1 584 | 77 % | 26 % | **29 %** | 7 % | **4.19** |
-| 2026-07-26 | largest overlap | 12 919 | 33 % | 23 % | 7 % | 9 % | **0.79** |
-| 2026-07-26 | best legacy | 1 366 | 51 % | 26 % | **35 %** | 7 % | **5.27** |
+| night 1 | largest overlap | 18 155 | 33 % | 19 % | 8 % | 7 % | **1.22** |
+| night 1 | best legacy | 1 584 | 77 % | 26 % | **29 %** | 7 % | **4.19** |
+| night 5 | largest overlap | 12 919 | 33 % | 23 % | 7 % | 9 % | **0.79** |
+| night 5 | best legacy | 1 366 | 51 % | 26 % | **35 %** | 7 % | **5.27** |
 
 §3a concluded *"there is no R→foot coupling here beyond what a phase-randomised foot train
 produces."* On a better pair of the same night there plainly is — 29 % and 35 % against an unchanged
@@ -405,13 +409,13 @@ alignment could not run score **+0** by construction, which validates the probe.
 
 | pair | ACC-aligned | zero-offset | Δ |
 |---|---|---|---|
-| 2026-07-20 30 m | 77 % | **100 %** | +23 |
-| 2026-07-26 26 m | 51 % | **99 %** | +49 |
-| 2026-07-28 51 m | 45 % | **94 %** | +48 |
-| 2026-07-20 91 m | 30 % | **83 %** | +53 |
-| 2026-07-22 266 m | 25 % | 52 % | +27 |
-| 2026-07-22 45 m | 74 % | **2 %** | −72 |
-| 2026-07-20 365 m | 33 % | 26 % | −7 |
+| night 1, 30 m | 77 % | **100 %** | +23 |
+| night 5, 26 m | 51 % | **99 %** | +49 |
+| night 6, 51 m | 45 % | **94 %** | +48 |
+| night 1, 91 m | 30 % | **83 %** | +53 |
+| night 2, 266 m | 25 % | 52 % | +27 |
+| night 2, 45 m | 74 % | **2 %** | −72 |
+| night 1, 365 m | 33 % | 26 % | −7 |
 
 **Removing the ACC alignment produces 94–100 % `matchRate` on four pairs** — §2's 90–96 % range,
 reproduced. It also destroys others (74 % → 2 %). The distribution is **bimodal**: when the raw
@@ -510,14 +514,14 @@ inter-device offset PAT needs:
 
 | night | overlap | median offset | **IQR** | vs `residIQR ≤ 60 ms` |
 |---|---|---|---|---|
-| 2026-07-24 | 123 m | −113 ms | **39** | inside 1.6× |
-| 2026-07-21 | 153 m | +274 ms | **54** | inside 1.1× |
-| 2026-07-28 | 182 m | −50 ms | **54** | inside 1.1× |
-| 2026-07-22 | 266 m | +66 ms | **67** | out 1.1× |
-| 2026-07-27 | 373 m | −155 ms | **77** | out 1.3× |
-| 2026-07-20 | 365 m | +257 ms | **83** | out 1.4× |
-| 2026-08-03 | 446 m | +163 ms | **126** | out 2.1× |
-| 2026-08-01 | 563 m | +392 ms | **128** | out 2.1× |
+| night 9 | 123 m | −113 ms | **39** | inside 1.6× |
+| night 8 | 153 m | +274 ms | **54** | inside 1.1× |
+| night 6 | 182 m | −50 ms | **54** | inside 1.1× |
+| night 2 | 266 m | +66 ms | **67** | out 1.1× |
+| night 10 | 373 m | −155 ms | **77** | out 1.3× |
+| night 1 | 365 m | +257 ms | **83** | out 1.4× |
+| night 12 | 446 m | +163 ms | **126** | out 2.1× |
+| night 11 | 563 m | +392 ms | **128** | out 2.1× |
 
 **Against ACC's 1171–3094 ms internal spread this is 15–79× better** — the route is real. But the bar
 is cleared on **3 of 8 nights**, and missed by up to 2.1× on the longest. This is *at* the requirement,
@@ -570,12 +574,12 @@ falling back to an uncorrected axis.
 chance. This is not "PAT works" — it is "PAT is present intermittently and absent most of the time",
 which is the first statement in this brief with a shape a verdict could eventually be built on.
 
-Per night it concentrates: 2026-08-01 **7/9**, 08-03 **4/6**, 07-22 **3/4**, while 07-18, 07-25, 07-26
-and 07-28 are **0 / N**.
+Per night it concentrates: night 11 **7/9**, night 12 **4/6**, night 2 **3/4**, while night 7, night 4, night 5
+and night 6 are **0 / N**.
 
 ### 3f.3 · A consistency check that runs the RIGHT way
-The two nights carrying the most significant windows — **08-01 and 08-03** — are exactly the two with
-the **worst whole-night offset IQR** in §3e.4 (**128 ms** and **126 ms**), while 07-24, the best
+The two nights carrying the most significant windows — **night 11 and night 12** — are exactly the two with
+the **worst whole-night offset IQR** in §3e.4 (**128 ms** and **126 ms**), while night 9, the best
 (**39 ms**), scores **0/1**. Windowing rescues precisely the nights whose whole-night offset was least
 stable, which is what §3e.4's mechanism predicts and the opposite of what "those nights just had better
 clocks" would produce.
@@ -662,8 +666,8 @@ variable. The corpus shows it directly:
 
 | night | `maxStepMs` (worst) | win 0 | win 120 |
 |---|---|---|---|
-| **2026-08-17** | **53 090.9 ms** | strict **p = 0.0196** | strict **p = 1.0000** |
-| **2026-08-14** | 1 257.2 ms | p = 0.5294 | strict **p = 0.0196** |
+| **night 14** | **53 090.9 ms** | strict **p = 0.0196** | strict **p = 1.0000** |
+| **night 13** | 1 257.2 ms | p = 0.5294 | strict **p = 0.0196** |
 
 **A 53-second step coexists with significant coupling in one window and none in the next, on the same
 night, with the same step value.** And of the five windows carrying a step > 450 ms, **2 are
@@ -701,7 +705,7 @@ the PPG *timing point* degrades — was tested with `--timing-point peak` and is
 points**, median **0.0**; **40/45 significant under scan for each**; mean best-scan foot 20.4 % vs peak
 21.0 %). Neither timing point is the limiting factor.
 
-> ⚠ **A one-night version of this said the opposite and was wrong.** On 2026-07-22 alone the foot
+> ⚠ **A one-night version of this said the opposite and was wrong.** On night 2 alone the foot
 > scored "as well or better on every comparable window and the peak lost one outright" — at corpus
 > scale the peak produces *more* scorable windows (48 vs 47) and wins slightly more head-to-heads
 > (21 vs 12). **The conclusion survives; the reason given for it did not.** Fourth single-night result
