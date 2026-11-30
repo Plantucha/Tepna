@@ -97,6 +97,42 @@ def test_real_rsync_reads_a_marked_night_as_matching_and_still_sees_a_real_file(
     assert any("a_b_c_PPG.txt" in ln for ln in st._pending_items(r2.stdout)), r2.stdout
 
 
+@pytest.mark.skipif(not shutil.which("rsync"), reason="rsync not installed")
+def test_confirm_night_reads_a_pushed_night_that_carries_its_marker_as_CONFIRMED(tmp_path, monkeypatch):
+    """THE ANSWER the box acts on, in one composition. The test above measures what rsync PRINTS for
+    a marked night; this one asks `confirm_night` itself, over the real binary, and reads the pair it
+    returns. Only `st._run` is replaced, by a runner that executes the argv it was handed with the
+    remote operand pointed at a local directory — so `confirm_night` builds its own argv and parses
+    its own output, and the exclude is proven where the pruner reads the answer.
+
+    Three tests held this before and none of them held it end to end: the contract test asks
+    `rsync_argv`, the truth table stubs `_run` and feeds canned text, and the measurement above calls
+    `rsync_argv` directly. A `confirm_night` that built its argv by hand would pass all three and
+    hold every mirrored night for ever, which is the defect this file opens on."""
+    src, dst = tmp_path / "2026-09-27", tmp_path / "remote"
+    src.mkdir()
+    dst.mkdir()
+    (src / "a_b_c_ECG.txt").write_text("ecg")
+    shutil.copy2(src / "a_b_c_ECG.txt", dst / "a_b_c_ECG.txt")  # the push landed, mtime and all
+    (src / nightarchive._MARKER).write_text("")  # and the archive then stamped the night
+
+    seen = []
+
+    async def real_rsync(argv, timeout):
+        seen.append(argv)
+        p = subprocess.run([*argv[:-1], str(dst) + "/"], capture_output=True, text=True, timeout=60)
+        return p.returncode, p.stdout + p.stderr
+
+    monkeypatch.setattr(st, "_run", real_rsync)
+
+    assert _run(st.confirm_night(str(src), _target())) == (True, True), seen
+    assert f"--exclude={nightarchive._MARKER}" in seen[0], "the gate's OWN argv carries the exclude"
+
+    # THE CONTROL. A gate blinded to real files would pass the assertion above just as well.
+    (src / "a_b_c_PPG.txt").write_text("ppg")
+    assert _run(st.confirm_night(str(src), _target())) == (False, True), "a file the remote lacks = not held"
+
+
 # ── (1) confirm_night / confirm_nights — the truth table, fail-safe ────────────────────────────────
 def _patch_run(monkeypatch, results):
     """`results`: list of (rc, out) consumed in order; records the argv of each call."""
