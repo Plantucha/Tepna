@@ -217,6 +217,27 @@ def test_a_configured_ssh_port_and_identity_reach_the_ssh_command():
     )
 
 
+def test_the_argv_defends_a_hand_built_target_and_keeps_a_root_share_to_one_slash():
+    """`rsync_argv` is typed `target: dict` and reads `port` and `share` through its OWN defaults,
+    because it must build a command for a target that never passed `validate`. The defaults are not
+    decoration: `ssh -p None` fails every push at the first night, and port 23 is telnet's.
+
+    `_abs_path` returns `v.rstrip("/") or "/"`, so a validated share cannot carry a trailing slash —
+    except the root share `/`, which it returns whole. That root share is the live input for the
+    `rstrip("/")` inside `rsync_argv`, and without it the remote reads `//<night>/`: one path to a
+    shell, and two directories to a reader of the mirror.
+
+    Both halves are mutation survivors from #6242 — `rstrip(None)` and the three port defaults."""
+    at = f"{RSYNC['user']}@{RSYNC['host']}"  # the fixture holds the address; no literal here
+    root = st.validate({**RSYNC, "share": "/"})
+    assert st.rsync_argv("/srv/tepna/captures/2026-07-25", root)[-1] == f"{at}:/2026-07-25/"
+
+    hand = {**RSYNC, "share": "/mnt/tank/tepna/"}  # RSYNC carries no port, so this is the hand-built case
+    argv = st.rsync_argv("/srv/tepna/captures/2026-07-25", hand)
+    assert argv[argv.index("-e") + 1] == _SSH, "the port default is 22, and it reaches the ssh command"
+    assert argv[-1] == f"{at}:/mnt/tank/tepna/2026-07-25/", "one slash, never two"
+
+
 # ── dest_status: ready means READY ──────────────────────────────────────────────────────────────────
 def test_a_local_path_that_does_not_exist_is_not_ready(tmp_path, monkeypatch):
     """`bool(mp) and isdir(mp)` — an `or` here makes any non-empty string 'ready', so the mirror writes
