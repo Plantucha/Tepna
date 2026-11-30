@@ -146,12 +146,18 @@ _SSH = "ssh -p 22 -o BatchMode=yes -o StrictHostKeyChecking=accept-new"
 def test_the_offload_command_is_exactly_this():
     """Until 2026-09-20 the last operand was `…:/mnt/tank/tepna/` — the night's CONTENTS into the share
     itself, so every night would have flattened into one directory. The mount mirror writes
-    `dest/<night>/` (`nightarchive.archive_night`), and so must this."""
+    `dest/<night>/` (`nightarchive.archive_night`), and so must this.
+
+    `--exclude=.archived` joined the list on 2026-11-29. The archive writes that marker inside the
+    night after the verifying dry-run, so the retention gate's own dry-run read it as a pending
+    transfer and never confirmed a mirrored night. `tests/test_transfer_gate.py` holds the measurement
+    and the control."""
     assert _argv() == [
         "rsync",
         "-rlt",
         "--partial",
         "--timeout=120",
+        "--exclude=.archived",
         "-e",
         _SSH,
         "--",
@@ -170,9 +176,11 @@ def test_a_real_offload_is_not_a_dry_run():
 
 
 def test_the_dry_run_flags_are_added_to_the_command_not_substituted_for_it():
+    """The prefix gained `--exclude=.archived` on 2026-11-29. It is deliberate and it is shared by the
+    push and the dry-run: `tests/test_transfer_gate.py` holds the defect it closes."""
     argv = st.rsync_argv("/srv/tepna/captures/2026-07-25", st.validate(RSYNC), dry_run=True)
-    assert argv[:6] == ["rsync", "-rlt", "--partial", "--timeout=120", "-e", _SSH]
-    assert argv[6:8] == ["--dry-run", "--itemize-changes"]
+    assert argv[:7] == ["rsync", "-rlt", "--partial", "--timeout=120", "--exclude=.archived", "-e", _SSH]
+    assert argv[7:9] == ["--dry-run", "--itemize-changes"]
 
 
 def test_both_operands_end_in_a_slash_so_rsync_copies_contents_not_the_directory():

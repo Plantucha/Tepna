@@ -6,14 +6,26 @@ had been pushed by this path: (1) `storage_poller` gated retention on `archive.d
 archiving by rsync had NO gate — `keep_nights > 0` pruned by age while the verified-push markers went
 unread; (2) `rsync_argv` sent a night's CONTENTS into `share/` itself, so every night would have
 flattened into one directory; (3) `include_subtrees` was honoured by the mount form and ignored by the
-transfer form. Every gate here FAILS SAFE: unreachable means protect everything, never assume archived."""
+transfer form. Every gate here FAILS SAFE: unreachable means protect everything, never assume archived.
+
+A fourth, read on the real box on 2026-11-29 and closed here: the archive writes `.archived` INSIDE
+the night directory after the dry-run that verified the remote, and `rsync_argv` excluded nothing, so
+`confirm_night`'s dry-run listed that marker as still to send. The file that RECORDS a verified mirror
+was the one file the remote could not hold, so the gate read every mirrored night as unconfirmed. The
+box held 4 nights for that reason — every night past its 60-night policy — and the log called them
+never mirrored (residue `2026-11-29-the-archive-marker-makes-its-own-night-unconfirmable`)."""
 
 import datetime as _dt
 import logging
 import os
+import shutil
+import subprocess
 import time
 
+import pytest
+
 import capture
+import nightarchive
 import storage_targets as st
 from test_capture_runners import _clean_stop, _run, _stop_after  # noqa: F401 — autouse fixture: resets _STOP/STATUS per test
 
@@ -41,6 +53,48 @@ def test_rsync_argv_puts_the_night_under_share_slash_night_not_flat_into_share()
     assert st.rsync_argv("/srv/tepna/captures/2026-09-15/", _target())[-1].endswith("/2026-09-15/")
     # the same shape carries a subtree
     assert st.rsync_argv("/srv/tepna/captures/stored", _target())[-1].endswith("/captures/stored/")
+
+
+# ── (4) the archive's own marker is not a pending transfer ─────────────────────────────────────────
+def test_the_archive_marker_is_excluded_from_the_push_and_from_the_dry_run():
+    """One argv serves the push, the verify and the retention gate, so the exclude belongs to all
+    three. The name is a copy of the archive's own constant, because this module imports none of the
+    archive's dependency chain — so the two are pinned equal here."""
+    assert st._ARCHIVE_MARKER == nightarchive._MARKER, "the exclude must name the file the archive writes"
+    for argv in (
+        st.rsync_argv("/srv/tepna/captures/2026-09-27", _target()),
+        st.rsync_argv("/srv/tepna/captures/2026-09-27", _target(), dry_run=True),
+    ):
+        assert f"--exclude={nightarchive._MARKER}" in argv, argv
+
+
+@pytest.mark.skipif(not shutil.which("rsync"), reason="rsync not installed")
+def test_real_rsync_reads_a_marked_night_as_matching_and_still_sees_a_real_file(tmp_path):
+    """THE DEFECT, through the real binary and the real flag list.
+
+    A stub cannot answer this question: it asks what rsync itself reports for a night that differs
+    from the remote by the marker alone. The flags come from `rsync_argv`, so the exclude is proven
+    where the gate reads it, and only the remote operand becomes a local directory — rsync ignores
+    `-e` with no remote spec. Before the exclude this printed `>f+++++++++ .archived`, which
+    `_pending_items` keeps, which `confirm_night` reads as unconfirmed.
+    """
+    src, dst = tmp_path / "2026-09-27", tmp_path / "remote"
+    src.mkdir()
+    dst.mkdir()
+    (src / "a_b_c_ECG.txt").write_text("ecg")
+    shutil.copy2(src / "a_b_c_ECG.txt", dst / "a_b_c_ECG.txt")  # the push landed
+    (src / nightarchive._MARKER).write_text("")  # and the archive then stamped the night
+
+    argv = st.rsync_argv(str(src), _target(), dry_run=True)
+    argv[-1] = str(dst) + "/"
+    r = subprocess.run(argv, capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert st._pending_items(r.stdout) == [], f"the marker read as a pending transfer: {r.stdout!r}"
+
+    # THE CONTROL. An exclude that blinded the gate to a real file would pass the assertion above.
+    (src / "a_b_c_PPG.txt").write_text("ppg")
+    r2 = subprocess.run(argv, capture_output=True, text=True, timeout=60)
+    assert any("a_b_c_PPG.txt" in ln for ln in st._pending_items(r2.stdout)), r2.stdout
 
 
 # ── (1) confirm_night / confirm_nights — the truth table, fail-safe ────────────────────────────────

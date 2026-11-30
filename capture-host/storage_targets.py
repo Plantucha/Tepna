@@ -492,9 +492,26 @@ def mount_unit(target: dict) -> dict:
     return {"unit_name": unit_name, "unit": body, "steps": steps}
 
 
+# `nightarchive`'s own push stamp. The archive writes it INSIDE the night directory, AFTER the dry-run
+# that verified the remote (`capture.py`, `_archive_transfer`), so it is the one file the remote cannot
+# hold — and it is bookkeeping, never capture data. Every rsync this module builds therefore excludes
+# it. Until 2026-11-29 none of them did, and the consequence was the whole retention gate: the dry-run
+# in `confirm_night` listed the marker as still to send, `_pending_items` kept that line, and the gate
+# read every night the box had ALREADY mirrored as unconfirmed. The box held 4 nights for that reason
+# on 2026-11-29 — every night past its 60-night policy — and reported them as never mirrored, which is
+# the ∅ shape: "I cannot confirm it" printed as "no copy exists". Residue row
+# `2026-11-29-the-archive-marker-makes-its-own-night-unconfirmable`.
+#
+# ⚠️ The name is a COPY of `nightarchive._MARKER`, kept here so this module needs no import of the
+# archive's dependency chain. `tests/test_transfer_gate.py` pins the two equal — never move one alone.
+_ARCHIVE_MARKER = ".archived"
+
+
 def rsync_argv(src: str, target: dict, *, dry_run: bool = False) -> list[str]:
     """ARGV for one night's push. No shell anywhere — `--` before the operands so a path can never be
-    read as an option, and the host/user were pattern-validated for the same reason."""
+    read as an option, and the host/user were pattern-validated for the same reason. The archive's own
+    marker is excluded from the push AND from the dry-run, deliberately in one place: the three callers
+    share this argv, and the bug they shared came from one of them seeing a file the others wrote."""
     # UNDER ITS OWN NAME. `src/` (trailing slash = the directory's CONTENTS) into `share/<name>/`, so a
     # night lands as `share/2026-09-15/`, the shape the mount form and every reader of a captures tree
     # expect. Until 2026-09-20 this sent the contents into `share/` itself, so every night would have
@@ -512,7 +529,15 @@ def rsync_argv(src: str, target: dict, *, dry_run: bool = False) -> list[str]:
     ]
     if target.get("identity"):
         ssh += ["-i", target["identity"]]
-    argv = ["rsync", "-rlt", "--partial", "--timeout=120", "-e", " ".join(shlex.quote(a) for a in ssh)]
+    argv = [
+        "rsync",
+        "-rlt",
+        "--partial",
+        "--timeout=120",
+        f"--exclude={_ARCHIVE_MARKER}",
+        "-e",
+        " ".join(shlex.quote(a) for a in ssh),
+    ]
     if dry_run:
         argv += ["--dry-run", "--itemize-changes"]
     argv += ["--", src.rstrip("/") + "/", dest]
