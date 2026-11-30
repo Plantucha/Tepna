@@ -909,6 +909,8 @@ export const POPULATION_EXCLUSIONS = {
   'importer-flag-probe.mjs': 'names DEX_UPLOADS only to scrub it from each probe child; it enumerates the tools/ tree',
   'build-docs.mjs': 'the night-shaped regex validates a release date; it enumerates docs/',
   'board-corpus.mjs': 'the night-shaped regex matches the date in a residue row key; it enumerates the folder --out names',
+  'record-privacy.mjs':
+    'the night-shaped regex IS its detector: the tool looks for a capture stamp inside a committed JSON record, and it enumerates analysis/published-numbers/, which holds no captured bytes. Its verdict population is records read, never nights covered',
   'paper-claim-markers.mjs':
     'the night-shaped regex masks an ISO date in paper PROSE, so a published year is not read as a published number; it enumerates papers/ and the analysis/published-numbers/ artifact names',
   'codex-export.mjs':

@@ -419,7 +419,38 @@ if (FIGDIR) {
       perNightMaeMax: maes.length ? +Math.max(...maes).toFixed(2) : null,
       perNightMaeMedian: maes.length ? +med(maes).toFixed(2) : null
     },
-    result: { perNight: scoredRows }
+    /* POOLED FIGURES AND COUNTS ONLY — never a per-night row. The owner ruled (2026-09-24) that
+       per-night values stay off the public repo, because a night here is one of the owner's own sleep
+       recordings. `tools/sigma-corpus-headless.mjs` and `tools/tch-reference-record.mjs` hold the same
+       shape, and `tools/record-privacy.mjs` now gates it. The verdict MIX names no night, so it stays:
+       it is the only part of the table a reader needs to size the cohort. */
+    result: {
+      note: 'pooled over the scored nights; the per-night table stays off the repo (owner ruling 2026-09-24)',
+      scoredPooled: {
+        nights: scoredRows.length,
+        within2Median: med(scoredRows.map((r) => Number.parseFloat(r.within2)).filter((v) => Number.isFinite(v))),
+        rMedian: med(scoredRows.map((r) => Number.parseFloat(r.r)).filter((v) => Number.isFinite(v)))
+      },
+      verdictMix: scoredRows.reduce((acc, r) => {
+        acc[r.verdict] = (acc[r.verdict] ?? 0) + 1; // absence-ok: a tally of verdict strings starts at zero
+        return acc;
+      }, {}),
+      /* The digest pins WHICH nights this record speaks for without publishing one of them. */
+      nightSetDigest: {
+        digest: scoredRows.length
+          ? createHash('sha256')
+              .update(
+                scoredRows
+                  .map((r) => String(r.night || ''))
+                  .sort()
+                  .join('\u0000')
+              )
+              .digest('hex')
+              .slice(0, 12)
+          : null,
+        note: 'sha256[0:12] over the sorted night labels — it pins the POPULATION, not the bytes'
+      }
+    }
   };
   const recDir = path.join(REPO, 'analysis', 'published-numbers');
   fs.mkdirSync(recDir, { recursive: true });
