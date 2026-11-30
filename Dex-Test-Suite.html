@@ -518,6 +518,8 @@ async function main(){
     'eegdex-stage-net': await fetchJSON('tests/vectors/eegdex-stage-net.json'),
     'ecgdex-stage-features': await fetchJSON('tests/vectors/ecgdex-stage-features.json'),
     'ecgdex-stage-model': await fetchJSON('tests/vectors/ecgdex-stage-model.json'),
+    'oxydex-stage-features': await fetchJSON('tests/vectors/oxydex-stage-features.json'),
+    'oxydex-stage-model': await fetchJSON('tests/vectors/oxydex-stage-model.json'),
   };
   /* The SHIPPED model, read as data rather than as a fixture or a source: it holds the fit's
      coefficients, and the parity group evaluates it. This lane publishes no `nodeCrypto`, so the
