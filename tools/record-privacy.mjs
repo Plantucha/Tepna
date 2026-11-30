@@ -301,8 +301,11 @@ export function verdictOf(r, commit) {
     reason,
     producedBy: { tool: 'tools/record-privacy.mjs', commit: commit || null, ...(commit ? {} : { commitReason: 'git rev-parse failed in this checkout' }) }
   });
-  const bad = Verdict.validate(v);
-  if (bad && bad.length) throw new Error(`record-privacy emitted an invalid verdict: ${bad.join('; ')}`);
+  /* `validate` returns `{ ok, errors, checked }` — an object, never an array. A `.length` test on it
+     is always falsy, so the guard would pass every malformed verdict (gate rule
+     `no-verdict-validate-length`). */
+  const ck = Verdict.validate(v);
+  if (!ck.ok) throw new Error(`record-privacy emitted an invalid verdict: ${ck.errors.join('; ')}`);
   return v;
 }
 
