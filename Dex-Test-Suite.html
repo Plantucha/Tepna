@@ -183,6 +183,15 @@
 <script src="adapters/polar-h10-ecg.js"></script>
 <script src="adapters/resmed-edf.js"></script>
 <script src="adapters/polar-acc.js"></script>
+<!-- WITHINGS-ADAPTERS (2026-11-29): the Health Mate block grammar, then the four adapters that
+     share it. `withings-blocks.js` registers nothing and exposes `WithingsBlocks`; it is named in
+     dex-coload.js under `vendorLibs:` and loads BEFORE them, though each adapter resolves it
+     lazily inside parse() like every other adapter resolves its parser. -->
+<script src="withings-blocks.js"></script>
+<script src="adapters/withings-bed-sleep.js"></script>
+<script src="adapters/withings-bed-hr.js"></script>
+<script src="adapters/withings-watch-sleep.js"></script>
+<script src="adapters/withings-watch-spo2.js"></script>
 <script src="quantity.js"></script>
 <!-- §3 namespaced co-load (SIGNAL-ADAPTER-FOLLOWUPS): set the flag, then load the migrated
      DSPs in ONE realm (no bare-global spray) so the Phase-9 compute() FUNCTIONAL floor (-II §3)
@@ -252,7 +261,7 @@ const SOURCE_FILES = ['tools/trio-batch.mjs','tools/pat-host-offset.mjs','tools/
     read it for free and this lane read nothing, so the existing Baevsky-tile group skipped here with
     `sources not provided in this runner` while it asserted there. The §6 sort-key census reads the same
     file, so the asymmetry would have reded this lane alone. Listing it RETIRES a skip rather than
-    adding one, and the budget is a ceiling, so more slack stays green. */'pulsedex-overview.js','motiondex-render.js','hrvdex-app.js','oxydex-app.js','oxydex-render.js','oxydex-fusion.js','dex-escape.js','dex-forget.js','dex-actions.js','dex-profile.js','dex-coload.js','provenance-ledger.js','cohort-full.js','dex-contracts.js','provenance-banner.js','support.js','xmt-fixture.js','sensor-trio-worker.js',
+    adding one, and the budget is a ceiling, so more slack stays green. */'pulsedex-overview.js','motiondex-render.js','hrvdex-app.js','oxydex-app.js','oxydex-render.js','oxydex-fusion.js','dex-escape.js','dex-forget.js','dex-actions.js','dex-profile.js','dex-coload.js',/* withings-blocks.js (2026-11-29, WITHINGS-ADAPTERS): BOTH LANES OR NEITHER. This lane EVALUATES it in a script tag and the Node lane reads its text, so the membership gate reds while SOURCE_FILES omits it. */'withings-blocks.js','provenance-ledger.js','cohort-full.js','dex-contracts.js','provenance-banner.js','support.js','xmt-fixture.js','sensor-trio-worker.js',
  /* THE WHOLE `*-registry.js` FAMILY, completed 2026-10-06. `oxydex-registry.js` arrived first (the day
     rmssdArc's unit was pinned) and the gap was flagged then: this lane carried NO registry source while
     the Node lane's `readSources` had them all, so any assertion reading a registry's DECLARED text — a
@@ -1154,6 +1163,7 @@ async function main(){
     IntegratorLong: window.IntegratorLong,
     SignalOrchestrate: window.SignalOrchestrate,
     DexCoload: window.DexCoload,
+    WithingsBlocks: window.WithingsBlocks, // WITHINGS-ADAPTERS — the Health Mate block grammar the four withings-* adapters share
     DexIngest: window.DexIngest,
     EventCoupling: window.EventCoupling,
     PATGate: window.PATGate,
