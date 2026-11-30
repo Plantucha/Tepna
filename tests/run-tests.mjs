@@ -3732,6 +3732,29 @@ async function main() {
         return null;
       }
     })(),
+    /* THE OXIMETRY LINE'S MODEL FILE — the second file of this schema that names `inputs.blocks`,
+       and the one that tests the ruling: @finch's hand-off (board #10183) said this file would need
+       no engine code once the evaluator read the blocks from the FILE. Its own handle, so the group
+       runs the engine ON MAIN over these coefficients instead of reading that claim. Each lane
+       computes its own digest, and `tests/vectors/oxydex-stage-model.json` carries the pin. */
+    oxyStageModelDigest: (() => {
+      try {
+        return _nodeCrypto
+          .createHash('sha256')
+          .update(_nodeFs.readFileSync(join(ROOT, 'oxy-two-pass-f4-dis-2026-11-24.json')))
+          .digest('hex')
+          .slice(0, 16);
+      } catch {
+        return null;
+      }
+    })(),
+    oxyStageModel: (() => {
+      try {
+        return JSON.parse(_readOpt('oxy-two-pass-f4-dis-2026-11-24.json'));
+      } catch {
+        return null;
+      }
+    })(),
     /* THE NET'S MODEL FILE, the third shipped artefact of this node and the second KIND. It is a
        separate handle for the same reason as the two formula files: the groups hold the two kinds
        against each other over the same prepared input. Each lane computes its own digest, as

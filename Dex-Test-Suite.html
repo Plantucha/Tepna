@@ -577,6 +577,24 @@ async function main(){
       return null;
     }
   })();
+  /* THE OXIMETRY LINE'S MODEL FILE, read by this lane through the same two steps. It is the second
+     file of this schema that names `inputs.blocks`, and the group runs the engine on main over its
+     coefficients — the hand-off's claim that it needs no engine code is what that group measures. */
+  const oxyStageModel = await fetchJSON('oxy-two-pass-f4-dis-2026-11-24.json');
+  const oxyStageModelDigest = await (async () => {
+    try {
+      const r = await fetch('oxy-two-pass-f4-dis-2026-11-24.json');
+      const b = await r.arrayBuffer();
+      const d = await crypto.subtle.digest('SHA-256', b);
+      return Array.from(new Uint8Array(d))
+        .map(x => x.toString(16).padStart(2, '0'))
+        .join('')
+        .slice(0, 16);
+    } catch (e) {
+      console.warn('oximetry stage model digest unavailable: ' + (e && e.message));
+      return null;
+    }
+  })();
   /* THE NET'S MODEL FILE, the third shipped artefact and the second KIND of model, read by this
      lane through the same two steps. The net's parity group runs the hand-off's own known answer,
      which needs the FILE and not only the vector. */
@@ -1177,6 +1195,7 @@ async function main(){
     realmGlobal: window,
     fixtures, sources, equiv, odiPilot, stageVectors, stageModel, stageModelDigest, stageModel2, stageModel2Digest, stageNet, stageNetDigest,
     ecgStageModel, ecgStageModelDigest,
+    oxyStageModel, oxyStageModelDigest,
     // published so `adapter sources reach BOTH lanes` can tell an EMPTY adapter manifest from a
     // lane that simply has no adapters — a silent `[]` there is the blindness that group closes.
     adapterSourcesMissing: window.__adapterSourcesMissing === true,
