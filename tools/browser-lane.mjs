@@ -35,50 +35,13 @@
  *   node tools/browser-lane.mjs --selftest        # no browser, no server
  * ════════════════════════════════════════════════════════════════════════════════════════════════ */
 import { spawn } from 'node:child_process';
-import { createReadStream, existsSync, statSync } from 'node:fs';
-import { createServer } from 'node:http';
-import { dirname, join, normalize, resolve, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import { isCliEntry } from './argv-guard.mjs';
+import { contentTypeFor, refuseForeignPage, resolveServedPath, ROOT, serveRepo } from './repo-origin.mjs';
 
-const ROOT = resolve(join(dirname(fileURLToPath(import.meta.url)), '..'));
-
-const TYPES = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.mjs': 'text/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.json': 'application/json; charset=utf-8',
-  '.txt': 'text/plain; charset=utf-8',
-  '.csv': 'text/csv; charset=utf-8',
-  '.edf': 'application/octet-stream',
-  '.svg': 'image/svg+xml',
-  '.png': 'image/png',
-  '.woff2': 'font/woff2'
-};
-
-/* PURE, so the traversal refusal is testable without a socket. Returns an absolute path inside ROOT,
-   or null. A served tree is the whole checkout, so `..` must not walk out of it: the suite only ever
-   asks for paths it was built with, and a handler that trusts the URL is how a local dev server
-   becomes a file-read primitive. */
-export function resolveServedPath(urlPath, root = ROOT) {
-  let p;
-  try {
-    p = decodeURIComponent(String(urlPath).split('?')[0].split('#')[0]);
-  } catch {
-    return null;
-  }
-  if (!p || p === '/') p = '/Dex-Test-Suite.html';
-  if (p.indexOf('\0') >= 0) return null;
-  const abs = normalize(join(root, p));
-  if (abs !== root && !abs.startsWith(root + sep)) return null; // escaped the checkout
-  return abs;
-}
-
-export function contentTypeFor(abs, types = TYPES) {
-  const dot = abs.lastIndexOf('.');
-  return (dot >= 0 && types[abs.slice(dot).toLowerCase()]) || 'application/octet-stream';
-}
+/* The server and its two pure helpers live in `repo-origin.mjs` (2026-11-30), so the other headless
+   tools serve the tree the same way. They are re-exported here for the selftests below. */
+export { contentTypeFor, resolveServedPath };
 
 if (process.argv.slice(2).includes('--selftest') && isCliEntry(import.meta.url)) {
   const fails = [];
@@ -109,27 +72,15 @@ if (process.argv.slice(2).includes('--selftest') && isCliEntry(import.meta.url))
   ok(contentTypeFor('/x/a.html') === 'text/html; charset=utf-8', 'html type');
   ok(contentTypeFor('/x/a.MJS') === 'text/javascript; charset=utf-8', 'extension match is case-insensitive');
   ok(contentTypeFor('/x/a.unknown') === 'application/octet-stream', 'an unknown extension falls back to octet-stream rather than guessing text');
+  const resp = (status) => ({ status: () => status });
+  ok(refuseForeignPage(resp(200), 'u') === null, "a 2xx page is this tree's page");
+  ok(/HTTP 404/.test(refuseForeignPage(resp(404), 'u') || ''), 'a 404 page refuses with its status (another server held the port, measured 2026-11-30)');
+  ok(refuseForeignPage(null, 'u') !== null, 'no response refuses rather than reading an empty page');
   console.log(fails.length ? `SELFTEST FAIL (${fails.length} of ${ran})\n  ${fails.join('\n  ')}` : `all ${ran} selftests passed`);
   process.exit(fails.length ? 1 : 0);
 }
 
-const server = createServer((req, res) => {
-  const abs = resolveServedPath(req.url);
-  if (!abs) {
-    res.writeHead(403).end('refused');
-    return;
-  }
-  if (!existsSync(abs) || !statSync(abs).isFile()) {
-    res.writeHead(404).end('not found');
-    return;
-  }
-  res.writeHead(200, { 'Content-Type': contentTypeFor(abs), 'Cache-Control': 'no-store' });
-  createReadStream(abs).pipe(res);
-});
-
-server.listen(0, '127.0.0.1', () => {
-  const { port } = server.address(); // ASK the OS which port it gave — never assume one is free
-  const base = `http://127.0.0.1:${port}`;
+serveRepo().then(({ base, close }) => {
   console.log(`browser-lane: serving ${ROOT} at ${base}`);
   const child = spawn(process.execPath, [join(ROOT, 'tests/browser-gates.mjs'), ...process.argv.slice(2)], {
     cwd: ROOT,
@@ -138,7 +89,7 @@ server.listen(0, '127.0.0.1', () => {
   });
   /* THE LANE'S VERDICT IS THIS PROCESS'S VERDICT. A signal death is not a pass: it becomes 1, never 0. */
   child.on('exit', (code, signal) => {
-    server.close();
+    close();
     if (signal) {
       console.error(`browser-lane: the gate died on ${signal} — no verdict was reached`);
       process.exit(1);
@@ -146,7 +97,7 @@ server.listen(0, '127.0.0.1', () => {
     process.exit(code == null ? 1 : code);
   });
   child.on('error', (e) => {
-    server.close();
+    close();
     console.error('browser-lane: could not start the gate — ' + e.message);
     process.exit(1);
   });

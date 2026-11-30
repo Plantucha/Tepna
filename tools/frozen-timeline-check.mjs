@@ -51,17 +51,25 @@
  * Print media is emulated too, and reported separately, because the `@media print` block is the other
  * thing a fix might reasonably touch and conflating them would let it look like a fix to the cause.
  *
- * USAGE  node tools/frozen-timeline-check.mjs [--base http://127.0.0.1:8080]
+ * USAGE  node tools/frozen-timeline-check.mjs [--base http://host:port]
+ *   With no `--base` the tool serves this checkout itself on a port the OS gives (`repo-origin.mjs`).
+ *   The old default `http://127.0.0.1:8080` reached another service on the rig: nine 404 pages, a
+ *   clean "0 of 9" verdict and exit 0 (measured 2026-11-30). A page that is not a 2xx answer now
+ *   refuses the run with exit 2.
  * ════════════════════════════════════════════════════════════════════════════ */
 import { chromium } from 'playwright';
 import { launch } from './pw-launch.mjs';
+import { refuseForeignPage, serveRepo } from './repo-origin.mjs';
 
 const argv = process.argv.slice(2);
 const opt = (n, d) => {
   const i = argv.indexOf(n);
   return i >= 0 && argv[i + 1] ? argv[i + 1] : d;
 };
-const BASE = opt('--base', 'http://127.0.0.1:8080').replace(/\/$/, '');
+const BASE_ARG = opt('--base', null);
+const served = BASE_ARG ? null : await serveRepo();
+const BASE = (BASE_ARG || served.base).replace(/\/$/, '');
+const foreign = [];
 
 /* The eight app bundles plus the two orchestrators. `Integrator.html` is the CONTROL — it is the one
    surface already carrying the scoped override, so it must come back visible. */
@@ -86,7 +94,12 @@ for (const app of APPS) {
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Animation.enable');
     await cdp.send('Animation.setPlaybackRate', { playbackRate: 0 });
-    await page.goto(`${BASE}/${encodeURIComponent(app)}`, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    const url = `${BASE}/${encodeURIComponent(app)}`;
+    const refusal = refuseForeignPage(await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 60000 }), url);
+    if (refusal) {
+      foreign.push(refusal);
+      throw new Error(refusal);
+    }
     await page.waitForTimeout(600);
     const got = await page.evaluate(() => {
       const anim = [];
@@ -154,6 +167,15 @@ for (const app of APPS) {
   rows.push(r);
 }
 await browser.close();
+if (served) await served.close();
+
+/* A FOREIGN PAGE IS NO MEASUREMENT. Every read below would describe another server's error page, and
+   the injected probe reads "1" on any page at all. Refuse before a verdict can print. */
+if (foreign.length) {
+  console.error(`frozen-timeline-check: REFUSED — ${foreign.length} of ${APPS.length} page(s) were not this tree's file:`);
+  for (const f of foreign) console.error('  ' + f);
+  process.exit(2);
+}
 
 console.log('Frozen-timeline render check — computed opacity with the timeline frozen BEFORE load\n');
 console.log('  app                 animated  hidden  worst  the hidden element(s)');
