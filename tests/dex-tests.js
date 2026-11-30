@@ -35414,6 +35414,115 @@
     /* §3 — the no-network gate is fail-CLOSED. A gate that cannot verify is a gate that fails.
        Two specific fail-opens from the 2026-10-05 review: (1) the provenance/index.json fetch
        silently fell back on failure; (2) the Python lens did not check for missing timeouts. */
+    /* THE FOUR-CORNER RESIDUAL HAS TWO FREE VALUES, AND THE NIGHT PAGE STATES ITS OWN UNIT (owner,
+       2026-11-29: "why the coupling on millisecond same? something isnt right"). At four corners least
+       squares leaves each corner's three residuals summing to zero, so the two pairs that share no corner
+       carry one value and the three values sum to zero. The chart drew six bars and each number twice.
+       It now draws one row per pair of disjoint pairs, and keeps six rows for any residual that algebra
+       cannot produce. The solver labelled every residual `ms^2`, the PAT pages' unit; the night page's
+       series are bpm, so it names `bpm^2` itself. */
+    group('the four-corner residual draws one row per pair of disjoint pairs, in the caller’s unit', 'analysis · fused-night-ui · n-corner · residual · unit · plant', function (T) {
+      var fs = null;
+      try {
+        fs = require('fs');
+      } catch (_) {}
+      if (!fs) {
+        T.skip('fs available', 'Node-lane only');
+        return;
+      }
+      var KS = dexAnalysisStats(env),
+        S = KS.S;
+      if (!S || typeof S.nCornerHat !== 'function') {
+        T.ok('the analysis-stats kernel binds in THIS lane', false, KS.reason || 'nCornerHat absent');
+        return;
+      }
+      var UI = null;
+      try {
+        var mod = require('path').resolve('fused-night-ui.js');
+        delete require.cache[mod];
+        UI = require(mod);
+      } catch (e) {
+        T.ok('fused-night-ui.js loads', false, String(e));
+        return;
+      }
+      T.ok('the module exports residualRows', typeof UI.residualRows === 'function', typeof UI.residualRows);
+      if (typeof UI.residualRows !== 'function') return;
+      var N4 = ['chest', 'forehead', 'finger', 'ankle'],
+        pv = { 'chest|forehead': 30, 'chest|finger': 47, 'chest|ankle': 26, 'forehead|finger': 22, 'forehead|ankle': 9, 'finger|ankle': 18 },
+        h = S.nCornerHat(pv, N4);
+      T.ok('variances with no exact four-corner fit leave a non-zero residual', h.ok && h.residual.rms > 0.5, JSON.stringify(h.residual));
+      if (!h.ok) return;
+      var per = h.residual.perPair,
+        keys = Object.keys(per),
+        rows = UI.residualRows(per, keys);
+      T.eq('four corners and six pairs draw three rows', rows.length, 3);
+      T.ok('…and the rows carry the matched mark that adds the chart note', rows.matched === true, String(rows.matched));
+      T.ok(
+        'each row holds two pairs that share no corner',
+        rows.every(function (r) {
+          var a = r.keys[0].split('|'),
+            b = (r.keys[1] || '|').split('|');
+          return r.keys.length === 2 && a.indexOf(b[0]) < 0 && a.indexOf(b[1]) < 0;
+        }),
+        JSON.stringify(
+          rows.map(function (r) {
+            return r.keys;
+          })
+        )
+      );
+      var sum = rows.reduce(function (s, r) {
+        return s + r.v;
+      }, 0);
+      T.ok('the three row values sum to zero, as the algebra requires', Math.abs(sum) < 1e-9, 'sum=' + sum);
+      var seen = {};
+      rows.forEach(function (r) {
+        r.keys.forEach(function (k) {
+          seen[k] = (seen[k] || 0) + 1;
+        });
+      });
+      T.ok(
+        'every one of the six pairs sits in exactly one row',
+        Object.keys(seen).length === 6 &&
+          Object.keys(seen).every(function (k) {
+            return seen[k] === 1;
+          }),
+        JSON.stringify(seen)
+      );
+      // PLANT: a residual the four-corner algebra cannot produce must not be folded into three rows
+      var bent = {};
+      keys.forEach(function (k) {
+        bent[k] = per[k];
+      });
+      bent[keys[0]] += 1;
+      var r6 = UI.residualRows(bent, keys);
+      T.ok('a residual the algebra cannot produce keeps all six rows', r6.length === 6 && !r6.matched, r6.length + ' rows');
+      var N5 = ['a', 'b', 'c', 'd', 'e'],
+        pv5 = {};
+      for (var i = 0; i < 5; i++) for (var j = i + 1; j < 5; j++) pv5[N5[i] + '|' + N5[j]] = 10 + 3 * i + 7 * j + ((i * j) % 4);
+      var h5 = S.nCornerHat(pv5, N5);
+      T.ok('the five-corner solve ran', h5.ok, String(h5.reason));
+      if (h5.ok) T.eq('five corners keep one row per pair', UI.residualRows(h5.residual.perPair, Object.keys(h5.residual.perPair)).length, 10);
+      T.eq('the residual unit stays ms^2 for a caller that names none (the PAT pages)', h.residual.unit, 'ms^2');
+      T.eq('a caller-named unit is the residual unit', S.nCornerHat(pv, N4, { unit: 'bpm^2' }).residual.unit, 'bpm^2');
+      var wsrc = null;
+      try {
+        wsrc = fs.readFileSync('sensor-trio-worker.js', 'utf8');
+      } catch (_) {}
+      T.ok('the night worker source is readable', !!wsrc, 'sensor-trio-worker.js');
+      if (wsrc) {
+        var calls = wsrc.match(/nCornerHat\([^;]*\);/g) || [];
+        T.ok('the night worker solves at least twice', calls.length >= 2, calls.length + ' call(s)');
+        T.ok(
+          'every night-worker solve names its series’ unit, bpm^2',
+          calls.length > 0 &&
+            calls.every(function (c) {
+              return /unit: 'bpm\^2'/.test(c);
+            }),
+          JSON.stringify(calls)
+        );
+      }
+    });
+
     /* ════ THE FUSED NIGHT PAGES — ONE FRAME, FOUR CORNERS DRAWN (owner, 2026-11-29) ════════════════════
        "Introduce 4th corner ... unify look of all fused html pages make it chart and graph rich". Three
        analysis pages draw `AnalysisStats.nCornerHat`'s object through ONE module, `fused-night-ui.js`, and
