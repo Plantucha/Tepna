@@ -252,6 +252,14 @@
       "anchored": null,
       "note": "THE INSTRUMENT SITS IN ITS OWN POPULATION, and it belongs there. Its predicate admits a file by the spelling and computes no instant, which is exactly an accept test. Its own sum-to-14 runs are the header prose, the selftest fixtures and the atom pattern itself. Excluding it would be the one hole a census cannot afford: the file that decides membership would be the only one nobody re-derives. It entered the population the moment git tracked it, which is also the measurement that found this. READ AGAIN 2026-10-27 (Magpie): it is now admitted by BOTH predicates, and the second one is its own test data — the selftest fixtures for the owner predicate write `DexClock.fileStamp(` and `stampMk(` as literal strings, and the census reads a string exactly as it reads a call, having no parser by design. Its owner sites are therefore fixtures, not stamp reads, and the reading stays accept-test."
     },
+    "tools/effort-typing-census.mjs": {
+      "reads": [
+        "accept-test"
+      ],
+      "anchored": null,
+      "readBy": "Magpie",
+      "note": "READ 2026-11-30 (Magpie), the day the file entered the tree. Its one sum-to-14 run is a REFUSAL test over the record it just wrote: `!/\\d{8}_\\d{6}/.test(bytes)` asserts that no capture stamp reached a published artifact (owner ruling 2026-09-24, gate `record-privacy`). So the spelling decides membership of a byte string and computes no instant, which is the accept-test reading one step out from a filename. Every instant this tool holds comes from `DexClock.parseTimestamp` through the realm `tools/pat-matchrate-strict.mjs` builds, and the digits it greps for are the ones it wants to NOT find."
+    },
     "tools/cpap-sa2-agreement.mjs": {
       "reads": [
         "identifier"
