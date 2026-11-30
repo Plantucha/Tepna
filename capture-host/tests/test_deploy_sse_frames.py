@@ -30,6 +30,8 @@ import time
 
 import pytest
 
+BURST_FRAMES = 15
+
 SCRIPT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "deploy", "sse-frames.sh")
 
 pytestmark = pytest.mark.skipif(not shutil.which("curl"), reason="curl not installed")
@@ -58,6 +60,9 @@ class _SseHandler(http.server.BaseHTTPRequestHandler):
     # the old pair read 10 against 25 in 20 of 20 runs, and the new pair reads 10 against 100 in 8 of
     # 8, at 0.21 s and 2.01 s elapsed.
     frames_per_sec = 50
+    #: `/burst` writes exactly this many frames with no sleep between them, so the count a reached
+    #: stream produces is EXACT and carries the same 3x margin over the floor of 5 that the paced
+    #: fixture had at idle (20 of 20 runs read 15 on 2026-11-10, min 15, max 15).
 
     def do_GET(self):  # noqa: N802 - stdlib naming
         if self.path == "/deny":  # the endpoint answered, and refused the credential
@@ -65,6 +70,34 @@ class _SseHandler(http.server.BaseHTTPRequestHandler):
             self.send_header("Content-Type", "text/plain")
             self.end_headers()
             self.wfile.write(b"no\n")
+            return
+        if self.path == "/burst":
+            # A BOUNDED BURST, AND THEN KEEPALIVES FOREVER — the count is the server's frame budget
+            # and not a wall-clock rate, so neither side's starvation can shrink it. `/stream` paces
+            # itself with `time.sleep(1 / 50)` and is the right fixture for the window-scaling test;
+            # it is the wrong one for "was the stream counted at all", because that count then rides
+            # on 15 handler wake-ups AND on curl's connect, inside the same 0.3 s budget. Both were
+            # measured to fail: run 46364070731 on #6280 counted 2 of ~15 with rc 0, under CI load,
+            # and it held the stale-bundle regen for over three hours.
+            #
+            # The stream still never ENDS, because that is the condition the test below exists to
+            # reproduce: curl exits 28 on every good run, which is what the original inline
+            # `|| N=0` turned into a permanent zero. Keepalive comments carry no `data:` line, so
+            # they hold the connection open and add nothing to the count.
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.send_header("Cache-Control", "no-cache")
+            self.end_headers()
+            try:
+                for i in range(BURST_FRAMES):
+                    self.wfile.write(f"data: {json.dumps({'stream': 'ecg', 'fs': 130, 'v': [i]})}\n\n".encode())
+                self.wfile.flush()
+                while True:
+                    self.wfile.write(b": keepalive\n\n")
+                    self.wfile.flush()
+                    time.sleep(0.05)
+            except (BrokenPipeError, ConnectionResetError):
+                pass  # the client under test hung up — that is the scenario, not a fault
             return
         if self.path == "/empty":  # a stream that opens but carries no data
             self.send_response(200)
@@ -112,10 +145,20 @@ def _run(url, secs=3):
 
 # ── the defect ────────────────────────────────────────────────────────────────────────────────
 def test_a_live_stream_is_counted_and_not_reported_as_zero(server):
-    """THE bug. The inline version returned 0 here, on a stream delivering 5 frames a second."""
-    r = _run(server + "/stream", 0.3)
+    """THE bug. The inline version returned 0 here, on a stream that was delivering frames.
+
+    This asks for an EXACT count, against `/burst`, whose frame budget the test sets. The question
+    is whether a reached stream gets counted at all, and that question has no rate in it — so the
+    old form, `>= 5` frames of a paced 50/s stream inside a 0.3 s window, was measuring the
+    runner's scheduler as much as the script. The window is generous for the same reason: it has to
+    cover curl's connect under load, and nothing else, because the frames are already in flight.
+    `test_the_count_scales_with_the_window` is where the budget belongs, and it keeps `/stream`.
+    """
+    r = _run(server + "/burst", 1.0)
     n = int(r.stdout.strip())
-    assert n >= 5, f"0.3 s at 50 frames/s should count ~15, got {n} (rc {r.returncode}, stderr {r.stderr!r})"
+    assert n == BURST_FRAMES, (
+        f"a reached stream must count every frame it was sent: got {n} of {BURST_FRAMES} (rc {r.returncode}, stderr {r.stderr!r})"
+    )
 
 
 def test_exit_status_is_success_even_though_curl_times_out(server):
