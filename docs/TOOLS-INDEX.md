@@ -10,7 +10,7 @@ another name.
 ⚠️ This index helps by being SCANNABLE, not by matching your vocabulary. Read it end to end when
 you are about to build; a grep of it only finds the words its author happened to use.
 
-**380 tools** · 379 with a purpose line · **1 without**
+**381 tools** · 380 with a purpose line · **1 without**
 
 | tool | purpose |
 |---|---|
@@ -105,6 +105,7 @@ you are about to build; a grep of it only finds the words its author happened to
 | [`ecg-template-xcorr-residual.mjs`](../tools/ecg-template-xcorr-residual.mjs) | THE ECG DETECTOR'S FIDUCIAL RESIDUAL, AGAINST TEMPLATE CROSS-CORRELATION — a producer for the figure `papers/ppg-ecg-hrv-validation.html` §2.1 carries from Draft v2 with none. |
 | [`edge-settle.mjs`](../tools/edge-settle.mjs) | where does each sensor's signal settle at the start and the end of a session, and where is the one window that every sensor covers with clean signal? |
 | [`eegdex-selftest.mjs`](../tools/eegdex-selftest.mjs) | Assertions for `eegdex-dsp.js`, on PLANTED signals rather than the corpus — a staging engine that only demonstrates itself on real EEG cannot show WHY it is right, and a corpus test cannot… |
+| [`effort-typing-census.mjs`](../tools/effort-typing-census.mjs) | THE EVENT CENSUS BEHIND `papers/effort-typing-null.html`, AND THE GAP IT MEASURES. |
 | [`eqc-power.mjs`](../tools/eqc-power.mjs) | how many simultaneous epochs does Extended Quadruple Collocation need before it can say WHICH pair of sources shares error? |
 | [`eqc-run.mjs`](../tools/eqc-run.mjs) | Extended Quadruple Collocation on the real 4-stream corpus. WHAT IT ANSWERS. |
 | [`estate-drift.mjs`](../tools/estate-drift.mjs) | estate-drift — config truth for the fleet's systemd estate: the unit files the repo tracks against the unit files actually installed, per host. |
