@@ -1,0 +1,65 @@
+{
+ "schema": "tepna.pooled/1",
+ "study": "eeg-ingest-nsrr-shhs1",
+ "note": "POOLED ONLY — per the owner’s standing NSRR ruling no per-night value appears here or in the repository. The per-record rows stay in the pool cache named under `source.rowsFile`.",
+ "source": {
+  "rowsFile": ".cache/nsrr-eeg-ingest-full.json",
+  "scorer": "tools/nsrr-eeg-ingest.mjs",
+  "pool": "tools/nsrr-score-pool.mjs"
+ },
+ "criterion": {
+  "name": "eeg_ingest_exact_share",
+  "threshold": 99.5,
+  "unit": "%",
+  "direction": "gte"
+ },
+ "status": "PASS",
+ "reason": null,
+ "population": {
+  "scored": 5136,
+  "threw": 0
+ },
+ "result": {
+  "exactShare": 100,
+  "halfWidth": 0,
+  "n": 5136,
+  "label": "share of records the EEG ingest read EXACTLY (ok + fs + header sample count + parsed stamp), %"
+ },
+ "pooled": {
+  "byBucket": {
+   "exact": 5136
+  },
+  "byChannel": {
+   "EEG(sec)": 4945,
+   "EEG": 74,
+   "EEG 2": 96,
+   "EEG sec": 13,
+   "EEG(SEC)": 8
+  },
+  "byFsHz": {
+   "125": 5135,
+   "250": 1
+  },
+  "byUnit": {
+   "uV": 5136
+  },
+  "orderDecidedDerivation": 5081,
+  "headerStampParsed": 5136,
+  "offsetMinNonNull": 0,
+  "truncatedTolerated": 0,
+  "hoursMedian": 8.7583,
+  "nonFiniteShareMedianPct": 0,
+  "railShareMedianPct": 0.343811,
+  "railShareAbsentCount": 0
+ },
+ "detail": [
+  "exact ingests: 5136/5136",
+  "channel the auto-pick took: EEG(sec) 4945 · EEG 2 96 · EEG 74 · EEG sec 13 · EEG(SEC) 8",
+  "records where the header ORDER decided the derivation (>1 EEG label): 5081/5136",
+  "fs, Hz: 125 5135 · 250 1   unit: uV 5136",
+  "header stamp parsed: 5136/5136   offsetMin non-null: 0/5136",
+  "truncated final record (tolerated): 0/5136",
+  "analysable hours per record, median: 8.7583",
+  "non-finite samples, median share: 0 %   at a declared rail, median share: 0.343811 %"
+ ]
+}
