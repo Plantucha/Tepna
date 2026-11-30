@@ -56,8 +56,11 @@ def read_link(path: str, lows: dict[str, dict[int, int]]) -> None:
                 continue
             if len(f) < len(cols):
                 continue  # a torn last row
-            # The daemon keeps the last level in STATUS after a link drops and logs it on every later row, so
-            # a row with no link is an OLD reading under a new stamp. `battery_health` skips it too.
+            # A row with no link is an OLD reading under a new stamp, and this skip is the reason that
+            # never reached the history. The daemon kept the last level in STATUS after a link dropped
+            # and logged it on every later row until 2026-11-29, when `capture.rssi_poller` started
+            # writing the cell blank. KEEP THE SKIP: captured bytes are immutable, so every archived
+            # night still carries the repeat. `battery_health` skips it too.
             if "connected" in cols and f[cols["connected"]] != "1":
                 continue
             hour = _hour_ms(f[cols["Phone timestamp"]])

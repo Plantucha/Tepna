@@ -10251,7 +10251,23 @@ async def rssi_poller(adapter_mac, cfg: dict, root: str | None = None):
                         name,
                         connected,
                         rssi,
-                        st.get("battery"),
+                        # THE SAME RULE AS `rssi` ABOVE, AND IT WAS MISSING HERE. A battery level only
+                        # arrives over a link: `_read_batt` runs inside a connected device task, and
+                        # nothing clears STATUS when the link drops, because "last known level" is the
+                        # honest thing for the monitor card to show and the only value the flat-battery
+                        # detector has to compare against. But logging it HERE re-recorded that one
+                        # reading under a new stamp on every later row — 155 669 such rows in the
+                        # archive (board #10139 finding 1), indistinguishable from a live read, and
+                        # `battery_health` and `battery_history` each carry a `connected != 1` skip to
+                        # survive it. Keep those skips: the archived nights are immutable. An
+                        # un-polled row is not a measurement; it is blank (§∅).
+                        st.get("battery") if connected else None,
+                        # NO PRODUCER EXISTS FOR EITHER OF THESE, and this read is why they look wired.
+                        # Nothing in the tree puts the two keys into STATUS, so both cells are blank in
+                        # every row the box has ever written. The reads stay as the seam a real counter
+                        # would land on; `writers.UNPRODUCED_LINK_COLUMNS` holds the measurement, the
+                        # reason the pair is neither wired nor retired, and the declaration the night's
+                        # own README carries.
                         st.get("frames_dropped"),
                         st.get("frames_duplicated"),
                         st.get("link_epoch"),  # E5: the reconnect count the 25 s sampling can't miss
