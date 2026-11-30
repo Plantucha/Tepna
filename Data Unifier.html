@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="968ecb5415e0" data-compute-hash="1826a21d7789"><head>
+<html lang="en" data-manifest-hash="4c1fdb9bfce4" data-compute-hash="e4bb6b09c187"><head>
 <!--
   Data Unifier.html — Tepna
   Copyright 2026 Michal Planicka
@@ -14,7 +14,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+FS6RiWZyEAc6/jVr+JdkPV2zlaoIlak1x2xG2kraww=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-2c3velFfSLNAC5jrCyn6cBTvi048ZOdXnJBmosvpvTE=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-5h3uxE1h0XdxxnCh1Q6t9hY19uzhyfZ2RCDAV7y/kKM=' 'sha256-6vRsd8wVQoTSJKZCJmwjUOk0mO0dhv4yfkPzZA204MI=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CLr2nlnwPECDZZXYBSM1m74oXc79v2zCBuobsqrKDBE=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-F391k0cZnNTU2XYzVQgenmAWmt9T0fiS5OJIYTwBIiE=' 'sha256-FUVU7Y1r3+KOeE96M26NSxydq1r+PINO6+V5WF1ciiM=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-GxKS1kDdGS9ahv8SnzOBcd7Jp7r6MuvRZajqVM3eZIc=' 'sha256-HFbeC2ccorXKIkmAm7K1+BnVi05+S27G6xG0wYr7Uso=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-Rvr0MbtRxWaeEoFxtupMNSDrKLW+P5I8Lccx3cYaV1c=' 'sha256-SFj5wC68ZQmkS155ukbhQj+8TsDIC1KmFS4L8GwoRwo=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-VwGqHWLSbaEDNL4p+AGh+MW4SneiHEn07RjprPzHgDU=' 'sha256-XhoVrB9BEhIhXlJd1jwCh7RHO4FOkVbzNeegg72RUoo=' 'sha256-afwGKZpjb1GqnCGgmX6Rm0iXjxJ+P0wrdBzrXMsx9so=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-bvXg6RWcWs+Z7crqYE7UqI6/tU+wQvTHxwZwyJ6e6q4=' 'sha256-cumr3An7W+Q6iJlTfa/0x/W0WcDr47x/lyahofIzqPo=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-gzMSVeRjxsEaaMxOAOo+vnjU+FI6yIfYHbeieQtZ14c=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-k7MSyEAWr+CLeTx0SjFDYWD37PTZFRdy/At6445lTHE=' 'sha256-orvBZlJUlXU6Xdf1LiHeobOeqZWhzFkmKqQ5+UypHKU=' 'sha256-pEm5W6dPKk31SforKPr8h669WDE3SajvoQ6wsTlMRyM=' 'sha256-q+9Pi8P82VAsmuUsUZSYpk/lZhxNb3pOE67DCzZzKTA=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-rh39BJ14wfsgZE/7ndWXdVJC/SQXNVtirsmRjW5dXpA=' 'sha256-voG5FOxK9EscA+uaXp7M2jU1JtX/IItWxJB4xuUEhEg=' 'sha256-zVn3SiV0dhOFDxkJzWDtq4d6upNz7NTrtwAc0+p5MIM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+FS6RiWZyEAc6/jVr+JdkPV2zlaoIlak1x2xG2kraww=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-2c3velFfSLNAC5jrCyn6cBTvi048ZOdXnJBmosvpvTE=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-5h3uxE1h0XdxxnCh1Q6t9hY19uzhyfZ2RCDAV7y/kKM=' 'sha256-6vRsd8wVQoTSJKZCJmwjUOk0mO0dhv4yfkPzZA204MI=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CLr2nlnwPECDZZXYBSM1m74oXc79v2zCBuobsqrKDBE=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-F391k0cZnNTU2XYzVQgenmAWmt9T0fiS5OJIYTwBIiE=' 'sha256-FUVU7Y1r3+KOeE96M26NSxydq1r+PINO6+V5WF1ciiM=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-GxKS1kDdGS9ahv8SnzOBcd7Jp7r6MuvRZajqVM3eZIc=' 'sha256-HFbeC2ccorXKIkmAm7K1+BnVi05+S27G6xG0wYr7Uso=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-Rvr0MbtRxWaeEoFxtupMNSDrKLW+P5I8Lccx3cYaV1c=' 'sha256-SFj5wC68ZQmkS155ukbhQj+8TsDIC1KmFS4L8GwoRwo=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-VwGqHWLSbaEDNL4p+AGh+MW4SneiHEn07RjprPzHgDU=' 'sha256-XhoVrB9BEhIhXlJd1jwCh7RHO4FOkVbzNeegg72RUoo=' 'sha256-afwGKZpjb1GqnCGgmX6Rm0iXjxJ+P0wrdBzrXMsx9so=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-bvXg6RWcWs+Z7crqYE7UqI6/tU+wQvTHxwZwyJ6e6q4=' 'sha256-cumr3An7W+Q6iJlTfa/0x/W0WcDr47x/lyahofIzqPo=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-gzMSVeRjxsEaaMxOAOo+vnjU+FI6yIfYHbeieQtZ14c=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-orvBZlJUlXU6Xdf1LiHeobOeqZWhzFkmKqQ5+UypHKU=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-pEm5W6dPKk31SforKPr8h669WDE3SajvoQ6wsTlMRyM=' 'sha256-q+9Pi8P82VAsmuUsUZSYpk/lZhxNb3pOE67DCzZzKTA=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-rh39BJ14wfsgZE/7ndWXdVJC/SQXNVtirsmRjW5dXpA=' 'sha256-voG5FOxK9EscA+uaXp7M2jU1JtX/IItWxJB4xuUEhEg=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-zVn3SiV0dhOFDxkJzWDtq4d6upNz7NTrtwAc0+p5MIM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Data Unifier — Tepna universal ingest front-door</title>
 <style data-inline-src="inline:style:0">
@@ -571,6 +571,37 @@
       frameFields: ['samples', 'fs', 't0Ms'],
       dsp: function () {
         return g('MotionDex');
+      }
+    },
+    /* ── VENDOR-SCORED SLEEP STAGES (2026-11-29, WITHINGS-ADAPTERS) ──────────────────────────────
+       A stage series is CATEGORICAL, so it carries no unit: `unit` is null and `unitOf` already
+       answers null for a type it does not know, so a surface that prints the unit prints nothing
+       rather than a wrong one. Writing a placeholder unit here would put a quantity word on a
+       class label.
+
+       Each sample is `{ tMs, stage, vendorCode, durSec }` at an IRREGULAR time (the per-sample
+       stamps live in `tsMs`, cgm-style, and there is no fs): a vendor writes one block per
+       scored run, and a night the device did not score has no sample rather than a filled one.
+
+       TWO STAGE SETS, because two devices do not resolve the same thing, and a frame must say
+       which it carries. `wake-light-deep-rem` is the four-class vocabulary the node stagers also
+       speak; `wake-sleep` is the honest reading of a device whose finer classes did not hold
+       against a reference (see `withings-blocks.js` CODE_WAKE_SLEEP for the measurement). A
+       consumer reads `frame.stageSet` and never assumes the richer one.
+
+       NO `dsp` RESOLVER: a vendor stage series is an INGEST, not a signal a node computes over.
+       Nothing in the repo stages it, and the suite's resolver tripwire pins that fact, so wiring
+       a node here later is a deliberate act with a red to clear first. */
+    sleepstage: {
+      kind: 'samples',
+      unit: null,
+      frameFields: ['samples', 'tsMs', 't0Ms'],
+      stageSets: {
+        'wake-sleep': ['wake', 'sleep'],
+        'wake-light-deep-rem': ['wake', 'light', 'deep', 'rem']
+      },
+      dsp: function () {
+        return undefined;
       }
     }
   };
@@ -2877,6 +2908,729 @@
           prov.warnings.push(k.toUpperCase() + ' companion parse failed: ' + ((e && e.message) || e));
         }
       });
+      return frame;
+    }
+  });
+})(typeof globalThis !== 'undefined' ? globalThis : typeof self !== 'undefined' ? self : this);
+</script>
+<!-- WITHINGS-ADAPTERS (2026-11-29): the Health Mate block grammar, then the four adapters that
+     share it. `withings-blocks.js` registers nothing and exposes `WithingsBlocks`; it is named in
+     dex-coload.js under `vendorLibs:` and loads BEFORE them, though each adapter resolves it
+     lazily inside parse() like every other adapter resolves its parser. -->
+<script data-inline-src="withings-blocks.js">/*
+ * withings-blocks.js — Tepna vendor library: the Health Mate `start,duration,value` block grammar
+ * Copyright 2026 Michal Planicka
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not
+ * use this file except in compliance with the License. See the LICENSE and
+ * NOTICE files at the project root, or http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * ────────────────────────────────────────────────────────────────────────
+ * ONE grammar, four adapters. A Withings Health Mate account export writes every
+ * raw channel as the same three-column CSV — `start,duration,value` — where each
+ * ROW is a block: one stamp, then two equal-length JSON arrays holding the
+ * per-sample duration in seconds and the per-sample value. A sample's own time is
+ * the block stamp plus the durations before it, so a block of 480 one-minute
+ * samples is 8 h of signal on one line.
+ *
+ * The four Withings adapters (`adapters/withings-*.js`) differ ONLY in which file
+ * they detect and what a value MEANS; the splitting, the de-duplication, the stamp
+ * rule and the per-sample time axis are identical, so they live here once. This
+ * module is a plain global (`WithingsBlocks`), DOM-free and loadable in node:vm,
+ * and it registers nothing: it is named in `dex-coload.js` under `vendorLibs` and
+ * every host realm that carries the adapters carries it.
+ *
+ * WHY A HAND-WRITTEN SPLITTER. The value arrays are quoted only when they hold a
+ * comma, so one file carries both `"[60,60,60]"` and a bare `[120]` (measured on
+ * the owner's export, `raw_tracker_sleep-state.csv`, 2026-11-29). A `line.split(',')`
+ * shatters the quoted form and a `/,(?=\[)/` split shatters the bare one.
+ *
+ * §∅ ABSENCE IS NULL. A sample whose value is not a finite number is `null` with a
+ * count beside it, never 0 — 0 is a legal code (`wake`) and a legal reading here.
+ * A row whose stamp does not parse is DROPPED and counted; it is never anchored to
+ * a neighbour's date, because an interpolated stamp is a fabricated one.
+ *
+ * THE DUPLICATE ROWS ARE THE VENDOR'S, NOT OURS. Every non-empty `raw_bed_*.csv`
+ * in the owner's export holds each row exactly twice (measured 2026-11-29 over all
+ * 27 `raw_bed_*` files: 10,251 unique rows of 20,502 in `raw_bed_sleep-state.csv`
+ * and in `raw_bed_hr.csv`, 1,982 of 3,964 in `raw_bed_Chest Movement Rate.csv`, and
+ * `maxmult` 2 in every one of them — never 3). The `raw_tracker_sleep-state.csv` and
+ * `raw_spo2_auto_spo2.csv` files hold none. So `parseBlocks` de-duplicates EXACT
+ * rows always and reports the count; a drop of 0 means the file carried none, and
+ * the two facts stay distinguishable.
+ * ──────────────────────────────────────────────────────────────────────── */
+(function (root) {
+  'use strict';
+
+  var HEADER = ['start', 'duration', 'value'];
+
+  /* One CSV record → fields, honouring double quotes and the `""` escape. The grammar
+     needs nothing more: the export quotes only the two array columns, and a stamp
+     carries no comma. */
+  function splitRecord(line) {
+    var out = [],
+      cur = '',
+      q = false,
+      i = 0;
+    for (; i < line.length; i++) {
+      var c = line.charAt(i);
+      if (q) {
+        if (c !== '"') cur += c;
+        else if (line.charAt(i + 1) === '"') {
+          cur += '"';
+          i++;
+        } else q = false;
+      } else if (c === '"') q = true;
+      else if (c === ',') {
+        out.push(cur);
+        cur = '';
+      } else cur += c;
+    }
+    out.push(cur);
+    return out;
+  }
+
+  // A JSON array of numbers, or null when the text is not one (never [] — an absent
+  // array and an empty one are different facts, and only the first is a malformed row).
+  function numArray(text) {
+    var s = String(text == null ? '' : text).trim();
+    if (s.charAt(0) !== '[') return null;
+    var v;
+    try {
+      v = JSON.parse(s);
+    } catch {
+      return null;
+    }
+    return Array.isArray(v) ? v : null;
+  }
+
+  function isHeader(fields) {
+    if (!fields || fields.length < 3) return false;
+    for (var i = 0; i < 3; i++) if (String(fields[i]).trim().toLowerCase().replace(/^﻿/, '') !== HEADER[i]) return false;
+    return true;
+  }
+
+  /* Does this text look like the block grammar at all? The adapters' `detect` calls it on
+     the head of the file, so it reads the header line only — cheap and side-effect-free. */
+  function looksLikeBlocks(headText) {
+    var first = String(headText == null ? '' : headText).split(/\r?\n/)[0] || '';
+    return isHeader(splitRecord(first));
+  }
+
+  /**
+   * @typedef {{ok: boolean, reason: (string|null), tsMs: number[], vals: (number|null)[],
+   *   durSec: (number|null)[], offsetMin: (number|null)[], t0Ms: (number|null),
+   *   rowsRead: number, duplicates: number, noStamp: number, malformed: number,
+   *   samplesAbsent: number, offsetsSeen: (number|null)[]}} BlockParse
+   */
+  /**
+   * Parse a whole `start,duration,value` export file into one flat per-sample series.
+   *
+   * @param {string} text the file
+   * @param {{clock?: any}} [opts] `clock` overrides `root.DexClock` (the test realm hands it in)
+   * @returns {BlockParse}
+   */
+  function parseBlocks(text, opts) {
+    opts = opts || {};
+    var CK = opts.clock || /** @type {any} */ (root).DexClock;
+    var res = /** @type {BlockParse} */ ({
+      ok: false,
+      reason: null,
+      tsMs: [],
+      vals: [],
+      durSec: [],
+      offsetMin: [],
+      t0Ms: null,
+      rowsRead: 0,
+      duplicates: 0,
+      noStamp: 0,
+      malformed: 0,
+      samplesAbsent: 0,
+      offsetsSeen: []
+    });
+    /* The one parser (CLAUDE.md §🔒.2). No fallback: without it a stamp would have to be
+       read by `new Date(str)`, and the contract forbids that outright. */
+    if (!(CK && typeof CK.parseTimestamp === 'function')) {
+      res.reason = 'DexClock.parseTimestamp is not in this realm, and a Health Mate stamp is read by no other parser';
+      return res;
+    }
+    var lines = String(text == null ? '' : text).split(/\r?\n/);
+    if (!looksLikeBlocks(lines[0] || '')) {
+      res.reason = 'the first line is not the Health Mate block header (start,duration,value)';
+      return res;
+    }
+    var seen = Object.create(null),
+      offs = Object.create(null),
+      i,
+      j;
+    for (i = 1; i < lines.length; i++) {
+      var line = lines[i];
+      if (!line || !line.trim()) continue;
+      res.rowsRead++;
+      var f = splitRecord(line);
+      if (f.length < 3) {
+        res.malformed++;
+        continue;
+      }
+      var key = f[0] + '\u0000' + f[1] + '\u0000' + f[2];
+      if (seen[key]) {
+        res.duplicates++;
+        continue;
+      }
+      seen[key] = 1;
+      var dur = numArray(f[1]),
+        val = numArray(f[2]);
+      if (!dur || !val || dur.length !== val.length || !dur.length) {
+        res.malformed++;
+        continue;
+      }
+      var st = CK.parseTimestamp(String(f[0]).trim());
+      if (!st || typeof st.tMs !== 'number' || !isFinite(st.tMs)) {
+        res.noStamp++;
+        continue;
+      }
+      var off = st.offsetMin === undefined ? null : st.offsetMin;
+      offs[String(off)] = off;
+      var t = st.tMs;
+      for (j = 0; j < dur.length; j++) {
+        var d = typeof dur[j] === 'number' && isFinite(dur[j]) && dur[j] >= 0 ? dur[j] : null;
+        var v = typeof val[j] === 'number' && isFinite(val[j]) ? val[j] : null;
+        if (v === null) res.samplesAbsent++;
+        res.tsMs.push(t);
+        res.vals.push(v);
+        res.durSec.push(d);
+        res.offsetMin.push(off);
+        /* A block whose duration column is absent cannot place the samples after it. Stop the
+           block rather than advance by a guessed step — the rest of the file is unaffected. */
+        if (d === null) {
+          res.malformed++;
+          break;
+        }
+        t += d * 1000;
+      }
+    }
+    /* Rows arrive newest-first in the export; the contract sorts on tMs (§🔒.1). Sorting the
+       four parallel arrays through an index keeps a sample's value, duration and offset with
+       its own stamp. */
+    var idx = res.tsMs.map(function (_, k) {
+      return k;
+    });
+    idx.sort(function (a, b) {
+      return res.tsMs[a] - res.tsMs[b];
+    });
+    var pick = function (arr) {
+      return idx.map(function (k) {
+        return arr[k];
+      });
+    };
+    res.tsMs = pick(res.tsMs);
+    res.vals = pick(res.vals);
+    res.durSec = pick(res.durSec);
+    res.offsetMin = pick(res.offsetMin);
+    res.offsetsSeen = Object.keys(offs).map(function (k) {
+      return offs[k];
+    });
+    res.t0Ms = res.tsMs.length ? res.tsMs[0] : null;
+    res.ok = res.tsMs.length > 0;
+    if (!res.ok)
+      res.reason =
+        'no block row gave a stamped sample (' + res.rowsRead + ' rows read, ' + res.duplicates + ' exact duplicates, ' + res.noStamp + ' with no readable stamp, ' + res.malformed + ' malformed)';
+    return res;
+  }
+
+  /* THE VENDOR'S STAGE CODES, VERIFIED AGAINST THE EXPORT'S OWN SUMMARY, NOT ASSUMED.
+     `sleep.csv` carries `light (s)`, `deep (s)`, `rem (s)` and `awake (s)` per night. For the
+     mat nights whose `from` stamp equals a raw block run's first stamp, the per-code second
+     totals of `raw_bed_sleep-state.csv` equal those columns code for code — e.g. the night of
+     2022-01-05 02:41 +01:00 gave code 1 = 311 min, code 2 = 88 min, code 3 = 175 min against
+     `light 311 / deep 88 / rem 175` (measured 2026-11-29; 1,345 of 2,891 mat runs matched a
+     summary row by stamp, and the matched triples agree). So 0 = awake, 1 = light, 2 = deep,
+     3 = REM in this grammar. A code the table does not name is `null`, never a guess. */
+  var CODE_STAGE = { 0: 'wake', 1: 'light', 2: 'deep', 3: 'rem' };
+
+  /* THE WATCH READS AS SLEEP OR WAKE, AND THAT IS A FINDING AND NOT A SIMPLIFICATION.
+     Over the 1,508 nights both devices recorded, the watch reported NO REM at all and a mean
+     264 min of its own `deep` per night, against the mat's 61 min; minute agreement was 0.39
+     and kappa 0.12 (fleet measurement, 2026-11-29). Its code 2 therefore does not name the
+     same thing the mat's code 2 names, and nothing in this repo may show it as deep sleep.
+     The watch's own codes survive on each sample as `vendorCode`, which is a number and not a
+     stage name: a consumer that maps one back to `deep` is writing a new defect, not reading
+     one of ours. */
+  var CODE_WAKE_SLEEP = { 0: 'wake', 1: 'sleep', 2: 'sleep', 3: 'sleep' };
+
+  var WithingsBlocks = {
+    HEADER: HEADER.slice(),
+    splitRecord: splitRecord,
+    numArray: numArray,
+    looksLikeBlocks: looksLikeBlocks,
+    parseBlocks: parseBlocks,
+    CODE_STAGE: CODE_STAGE,
+    CODE_WAKE_SLEEP: CODE_WAKE_SLEEP,
+    /**
+     * One vendor code → a canonical stage name under the named stage set, or null.
+     * @param {number|null} code
+     * @param {string} stageSet a `SignalSpec.sleepstage.stageSets` key
+     * @returns {string|null}
+     */
+    stageOf: function (code, stageSet) {
+      var table = stageSet === 'wake-sleep' ? CODE_WAKE_SLEEP : CODE_STAGE;
+      var s = code === null || code === undefined ? undefined : table[code];
+      return s === undefined ? null : s;
+    }
+  };
+
+  /** @type {any} */ (root).WithingsBlocks = WithingsBlocks;
+  if (typeof module !== 'undefined' && module.exports) module.exports = WithingsBlocks;
+})(typeof globalThis !== 'undefined' ? globalThis : typeof self !== 'undefined' ? self : this);
+</script>
+<script data-inline-src="adapters/withings-bed-sleep.js">/*
+ * adapters/withings-bed-sleep.js — Tepna vendor adapter: Health Mate mat sleep stages → SignalFrame(sleepstage)
+ * Copyright 2026 Michal Planicka
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * Licensed under the Apache License, Version 2.0. See the LICENSE and NOTICE
+ * files at the project root, or http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * ────────────────────────────────────────────────────────────────────────
+ * `raw_bed_sleep-state.csv` from a Withings Health Mate account export: the
+ * under-mattress mat's own sleep staging, one code a minute, in the shared
+ * `start,duration,value` block grammar (`withings-blocks.js`).
+ *
+ * THE CODE TABLE WAS VERIFIED, NOT ASSUMED. `withings-blocks.js` CODE_STAGE carries
+ * the measurement: the export's own `sleep.csv` per-night `light/deep/rem/awake`
+ * second columns equal the per-code second totals of this file, code for code, on the
+ * nights whose stamps match. So 0 = wake, 1 = light, 2 = deep, 3 = REM. A code outside
+ * the table reads `null` with a count beside it, never a nearest neighbour.
+ *
+ * A VENDOR STAGE IS NOT A VALIDATED STAGE. The mat scores from pressure, and nothing
+ * in this repo or in the export holds that scoring against a polysomnogram. The frame
+ * therefore carries `provenance.derived = true` and names the `heuristic` tier of the
+ * repo's evidence ladder (§🎫): any surface that draws this series takes its badge
+ * from that tier, and `validated` is not available to it. The mat is the BETTER of the
+ * owner's two devices on this signal — the watch's stages do not resolve four classes
+ * at all (`withings-watch-sleep.js`) — which is a comparison between two vendor
+ * scorings and still not evidence that either is right.
+ *
+ * The series is irregular (`tsMs` per sample, no `fs`): the mat writes a block per
+ * sleep run and nothing between runs, so an absent night is an absent sample rather
+ * than a filled one (§∅).
+ * ──────────────────────────────────────────────────────────────────────── */
+(function (root) {
+  'use strict';
+  var REG = root.SignalAdapters;
+  if (!REG || typeof REG.registerAdapter !== 'function') return;
+
+  var VENDOR = 'Withings';
+  var DEVICE = 'Sleep mat (Health Mate export, raw_bed_sleep-state.csv)';
+  var STAGE_SET = 'wake-light-deep-rem';
+
+  REG.registerAdapter({
+    id: 'withings-bed-sleep',
+    signalType: 'sleepstage',
+    vendor: VENDOR,
+    device: DEVICE,
+    // By FILENAME over a block-grammar header — see `withings-bed-hr.js` for why the header cannot discriminate.
+    detect: function (file, headText) {
+      var name = ((file && file.name) || '') + '';
+      var W = root.WithingsBlocks;
+      if (!W || !W.looksLikeBlocks(headText || '')) return 0;
+      if (/raw_bed_sleep-state\.csv$/i.test(name)) return 0.95;
+      if (/^raw_bed_sleep-state\b/i.test(name)) return 0.9;
+      return 0;
+    },
+    parse: function (text, ctx) {
+      ctx = ctx || {};
+      var prov = { adapter: 'withings-bed-sleep', vendor: VENDOR, device: DEVICE, files: ctx.files || null, warnings: /** @type {string[]} */ ([]) };
+      var W = root.WithingsBlocks;
+      if (!W || typeof W.parseBlocks !== 'function') {
+        return root.SignalFrame.toSignalFrame('sleepstage', { usable: false, reason: 'withings-bed-sleep: WithingsBlocks is not in this realm (load withings-blocks.js before the adapters)' }, prov);
+      }
+      var b = W.parseBlocks(text, { clock: ctx.clock });
+      if (!b.ok) {
+        return root.SignalFrame.toSignalFrame('sleepstage', { usable: false, reason: 'withings-bed-sleep: ' + b.reason }, prov);
+      }
+      var unknownCodes = 0;
+      var samples = b.tsMs.map(function (t, i) {
+        var code = b.vals[i];
+        var stage = W.stageOf(code, STAGE_SET);
+        /* §∅ — an UNREADABLE code is `null` and counted. `code === null` is the vendor writing
+           no value; a number the table does not name is a vocabulary this adapter does not know.
+           Both are absence of a STAGE, and neither is `wake`, which is a scored class. */
+        if (stage === null) unknownCodes++;
+        return { tMs: t, stage: stage, vendorCode: code, durSec: b.durSec[i], offsetMin: b.offsetMin[i] };
+      });
+      if (b.duplicates) prov.warnings.push('dropped ' + b.duplicates + ' exact duplicate row' + (b.duplicates === 1 ? '' : 's') + ' (the vendor writes every raw_bed_* row twice)');
+      if (b.noStamp) prov.warnings.push(b.noStamp + ' row' + (b.noStamp === 1 ? '' : 's') + ' carried no readable stamp and were dropped, never anchored to a neighbour');
+      if (unknownCodes) prov.warnings.push(unknownCodes + ' sample' + (unknownCodes === 1 ? '' : 's') + ' carried no stage this code table names and read null, never a neighbour');
+      if (b.offsetsSeen.length > 1) prov.warnings.push('the file carries ' + b.offsetsSeen.length + ' distinct UTC offsets; each sample keeps its own in `offsetMin`');
+      var frame = root.SignalFrame.toSignalFrame(
+        'sleepstage',
+        {
+          samples: samples,
+          fs: null,
+          tsMs: b.tsMs,
+          t0Ms: b.t0Ms,
+          offsetMin: b.offsetMin.length ? b.offsetMin[0] : null,
+          usable: samples.length >= 1,
+          reason: samples.length >= 1 ? null : 'no stamped stage sample'
+        },
+        prov
+      );
+      // The frame SAYS which vocabulary it carries; a consumer never assumes the richer one.
+      frame.stageSet = STAGE_SET;
+      frame.rowsDropped = { duplicates: b.duplicates, noStamp: b.noStamp, malformed: b.malformed };
+      frame.rowsRead = b.rowsRead;
+      frame.samplesAbsent = b.samplesAbsent;
+      frame.unknownCodes = unknownCodes;
+      frame.offsetsSeen = b.offsetsSeen;
+      frame.provenance.derived = true;
+      frame.provenance.derivedNote =
+        'the mat scores these stages from a pressure signal by a closed vendor method that is not held against a polysomnogram anywhere in this repo. Heuristic tier on the evidence ladder (§🎫); a surface draws its badge from that tier and never from `validated`.';
+      return frame;
+    }
+  });
+})(typeof globalThis !== 'undefined' ? globalThis : typeof self !== 'undefined' ? self : this);
+</script>
+<script data-inline-src="adapters/withings-bed-hr.js">/*
+ * adapters/withings-bed-hr.js — Tepna vendor adapter: Health Mate mat heart rate → SignalFrame(hr)
+ * Copyright 2026 Michal Planicka
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * Licensed under the Apache License, Version 2.0. See the LICENSE and NOTICE
+ * files at the project root, or http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * ────────────────────────────────────────────────────────────────────────
+ * `raw_bed_hr.csv` from a Withings Health Mate account export: the under-mattress
+ * mat's heart rate, one value a minute, in the shared `start,duration,value` block
+ * grammar (`withings-blocks.js`, which also holds the de-duplication and the stamp
+ * rule this adapter does not repeat).
+ *
+ * The frame is an IRREGULARLY-sampled `hr` frame — per-sample stamps in `tsMs`, no
+ * `fs` — for the reason `welltory-summary.js` gives: the sample spacing is a
+ * property of when the device chose to write, not of a sampling clock. The mat
+ * writes a run per sleep session and nothing between sessions, and a run's own
+ * blocks are a minute apart, so a single `fs` over the file would claim a sample
+ * every minute across every waking day the mat recorded nothing.
+ *
+ * `hr` is an AUXILIARY channel: `SignalSpec.hr.dsp()` is undefined, no node computes
+ * over it, and `SignalOrchestrate.canEmit('hr')` is false. So this adapter normalises
+ * an ingest; it does not route a night to a node. That is the same standing
+ * `adapters/polar-acc.js` had before MotionDex claimed the ACC.
+ *
+ * NOT A CHEST-STRAP HR, AND NOT COMPARABLE TO ONE. The mat reads a pressure
+ * (ballistocardiographic) signal and the number is the vendor's own estimate off it,
+ * so it is a `heuristic`-tier vendor derivation on the repo's evidence ladder, not a
+ * measured beat count: the frame carries `provenance.derived = true` and says so.
+ * CLAUDE.md §🎙️ forbids fusing or comparing two devices' onboard summaries, and this
+ * is one.
+ * ──────────────────────────────────────────────────────────────────────── */
+(function (root) {
+  'use strict';
+  var REG = root.SignalAdapters;
+  if (!REG || typeof REG.registerAdapter !== 'function') return;
+
+  var VENDOR = 'Withings';
+  var DEVICE = 'Sleep mat (Health Mate export, raw_bed_hr.csv)';
+  /* A PLAUSIBILITY TRIPWIRE, NOT A FILTER. It counts and never rewrites: a value outside
+     the range stays in `samples` with its own stamp, because a captured byte is immutable
+     (CLAUDE.md §∅) and because a filter here would silently delete the evidence of a vendor
+     bug. Measured on the owner's export 2026-11-29: 815,059 de-duplicated samples, 0 outside
+     [20, 300] bpm and 0 equal to zero — so the counter answers 0 today, and a future export
+     that trips it will say so instead of passing quietly. */
+  var HR_MIN = 20,
+    HR_MAX = 300;
+
+  REG.registerAdapter({
+    id: 'withings-bed-hr',
+    signalType: 'hr',
+    vendor: VENDOR,
+    device: DEVICE,
+    /* DETECTION IS BY FILENAME, AND IT HAS TO BE. Every raw channel in this export shares the
+       one header `start,duration,value` — 27 `raw_bed_*` files, 14 `raw_tracker_*` files and
+       the SpO2 pair all carry it — so the header alone cannot tell heart rate from snoring
+       intensity. The header is still read, as the guard that this is the block grammar at all;
+       a name match over a foreign header scores 0. */
+    detect: function (file, headText) {
+      var name = ((file && file.name) || '') + '';
+      var W = root.WithingsBlocks;
+      if (!W || !W.looksLikeBlocks(headText || '')) return 0;
+      if (/raw_bed_hr\.csv$/i.test(name)) return 0.95;
+      if (/^raw_bed_hr\b/i.test(name)) return 0.9;
+      return 0;
+    },
+    parse: function (text, ctx) {
+      ctx = ctx || {};
+      var prov = { adapter: 'withings-bed-hr', vendor: VENDOR, device: DEVICE, files: ctx.files || null, warnings: /** @type {string[]} */ ([]) };
+      var W = root.WithingsBlocks;
+      if (!W || typeof W.parseBlocks !== 'function') {
+        return root.SignalFrame.toSignalFrame('hr', { usable: false, reason: 'withings-bed-hr: WithingsBlocks is not in this realm (load withings-blocks.js before the adapters)' }, prov);
+      }
+      var b = W.parseBlocks(text, { clock: ctx.clock });
+      if (!b.ok) {
+        return root.SignalFrame.toSignalFrame('hr', { usable: false, reason: 'withings-bed-hr: ' + b.reason }, prov);
+      }
+      var outOfRange = 0;
+      var samples = b.tsMs.map(function (t, i) {
+        var v = b.vals[i];
+        if (v !== null && (v < HR_MIN || v > HR_MAX)) outOfRange++;
+        return { tMs: t, v: v, durSec: b.durSec[i], offsetMin: b.offsetMin[i] };
+      });
+      if (b.duplicates) prov.warnings.push('dropped ' + b.duplicates + ' exact duplicate row' + (b.duplicates === 1 ? '' : 's') + ' (the vendor writes every raw_bed_* row twice)');
+      if (b.noStamp) prov.warnings.push(b.noStamp + ' row' + (b.noStamp === 1 ? '' : 's') + ' carried no readable stamp and were dropped, never anchored to a neighbour');
+      if (b.samplesAbsent) prov.warnings.push(b.samplesAbsent + ' sample' + (b.samplesAbsent === 1 ? '' : 's') + ' carried no value and read null, never 0');
+      if (outOfRange) prov.warnings.push(outOfRange + ' sample' + (outOfRange === 1 ? '' : 's') + ' outside ' + HR_MIN + '–' + HR_MAX + ' bpm, counted and kept as the vendor wrote them');
+      if (b.offsetsSeen.length > 1) prov.warnings.push('the file carries ' + b.offsetsSeen.length + ' distinct UTC offsets; each sample keeps its own in `offsetMin`');
+      var frame = root.SignalFrame.toSignalFrame(
+        'hr',
+        {
+          samples: samples,
+          fs: null, // irregular by nature — see the header
+          tsMs: b.tsMs,
+          t0Ms: b.t0Ms,
+          offsetMin: b.offsetMin.length ? b.offsetMin[0] : null,
+          usable: samples.length >= 1,
+          reason: samples.length >= 1 ? null : 'no stamped heart-rate sample'
+        },
+        prov
+      );
+      /* `toSignalFrame` copies only the canonical fields, so the ingest census rides beside them
+         (the shape `libre-cgm.js` established with `censored` / `rowsDropped`). Every member is a
+         count this parse actually took, so a 0 here means "looked, found none". */
+      frame.rowsDropped = { duplicates: b.duplicates, noStamp: b.noStamp, malformed: b.malformed };
+      frame.rowsRead = b.rowsRead;
+      frame.samplesAbsent = b.samplesAbsent;
+      frame.outOfRange = outOfRange;
+      frame.offsetsSeen = b.offsetsSeen;
+      frame.provenance.derived = true;
+      frame.provenance.derivedNote =
+        'the mat estimates heart rate from a pressure signal, so this is a VENDOR DERIVATION at the heuristic tier of the evidence ladder, not a measured beat count. Never fuse or compare it with a strap/ECG heart rate (CLAUDE.md §🎙️).';
+      return frame;
+    }
+  });
+})(typeof globalThis !== 'undefined' ? globalThis : typeof self !== 'undefined' ? self : this);
+</script>
+<script data-inline-src="adapters/withings-watch-sleep.js">/*
+ * adapters/withings-watch-sleep.js — Tepna vendor adapter: Health Mate watch sleep/wake → SignalFrame(sleepstage)
+ * Copyright 2026 Michal Planicka
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * Licensed under the Apache License, Version 2.0. See the LICENSE and NOTICE
+ * files at the project root, or http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * ────────────────────────────────────────────────────────────────────────
+ * `raw_tracker_sleep-state.csv` from a Withings Health Mate account export: the
+ * WATCH's sleep staging, in the shared `start,duration,value` block grammar
+ * (`withings-blocks.js`). Unlike the mat's one-minute grid this file's durations are
+ * whatever run the vendor scored — 12 min, 2 min, 3 min, 9 min are the four commonest
+ * on the owner's export — which is a second reason the frame carries per-sample `tsMs`
+ * and no `fs`.
+ *
+ * 🔴 THIS ADAPTER READS THE WATCH AS SLEEP OR WAKE, AND THE FINER CODES ARE REFUSED.
+ * Over the 1,508 nights on which the watch and the mat both recorded, the watch
+ * reported NO REM at all and a mean of 264 min of its own `deep` per night, against
+ * the mat's 61 min; minute-by-minute agreement between the two devices was 0.39 and
+ * kappa 0.12 (fleet measurement, 2026-11-29). A class that one device finds four times
+ * as often as the other, while the two agree on barely a third of the minutes, is not
+ * the same class under the same name. So `stageSet` is `wake-sleep`, every non-wake
+ * code reads `sleep`, and the string `deep` never appears on a sample this adapter
+ * builds. Owner-level rule for this unit: never show the watch `deep` as deep sleep.
+ *
+ * The vendor's own code survives on each sample as `vendorCode`, a NUMBER and not a
+ * stage name, because a captured byte is immutable (§∅) and discarding it would make
+ * the refusal unauditable. A consumer that maps a `vendorCode` back onto `deep` is
+ * writing a new defect rather than reading one of ours.
+ * ──────────────────────────────────────────────────────────────────────── */
+(function (root) {
+  'use strict';
+  var REG = root.SignalAdapters;
+  if (!REG || typeof REG.registerAdapter !== 'function') return;
+
+  var VENDOR = 'Withings';
+  var DEVICE = 'Watch (Health Mate export, raw_tracker_sleep-state.csv — read as sleep/wake only)';
+  var STAGE_SET = 'wake-sleep';
+
+  REG.registerAdapter({
+    id: 'withings-watch-sleep',
+    signalType: 'sleepstage',
+    vendor: VENDOR,
+    device: DEVICE,
+    /* By FILENAME over a block-grammar header. `withings-bed-sleep.js` scores on
+       `raw_bed_sleep-state`, this one on `raw_tracker_sleep-state`: the two patterns are
+       disjoint, so the two never tie and the DEVICE is decided by the adapter id rather than
+       by a branch inside one parse. That split is deliberate — the four-class reading and the
+       sleep/wake reading must not be two paths through one function. */
+    detect: function (file, headText) {
+      var name = ((file && file.name) || '') + '';
+      var W = root.WithingsBlocks;
+      if (!W || !W.looksLikeBlocks(headText || '')) return 0;
+      if (/raw_tracker_sleep-state\.csv$/i.test(name)) return 0.95;
+      if (/^raw_tracker_sleep-state\b/i.test(name)) return 0.9;
+      return 0;
+    },
+    parse: function (text, ctx) {
+      ctx = ctx || {};
+      var prov = { adapter: 'withings-watch-sleep', vendor: VENDOR, device: DEVICE, files: ctx.files || null, warnings: /** @type {string[]} */ ([]) };
+      var W = root.WithingsBlocks;
+      if (!W || typeof W.parseBlocks !== 'function') {
+        return root.SignalFrame.toSignalFrame('sleepstage', { usable: false, reason: 'withings-watch-sleep: WithingsBlocks is not in this realm (load withings-blocks.js before the adapters)' }, prov);
+      }
+      var b = W.parseBlocks(text, { clock: ctx.clock });
+      if (!b.ok) {
+        return root.SignalFrame.toSignalFrame('sleepstage', { usable: false, reason: 'withings-watch-sleep: ' + b.reason }, prov);
+      }
+      var unknownCodes = 0,
+        collapsed = 0;
+      var samples = b.tsMs.map(function (t, i) {
+        var code = b.vals[i];
+        var stage = W.stageOf(code, STAGE_SET);
+        if (stage === null) unknownCodes++;
+        else if (code !== 0 && code !== 1) collapsed++; // a finer vendor class read as plain `sleep`
+        return { tMs: t, stage: stage, vendorCode: code, durSec: b.durSec[i], offsetMin: b.offsetMin[i] };
+      });
+      // ALWAYS pushed: the refusal is a property of this device, not of this file.
+      prov.warnings.push(
+        "the watch is read as SLEEP or WAKE only; its finer codes do not name the mat's classes (0.39 minute agreement, kappa 0.12 over 1,508 shared nights) and this frame carries no `deep`"
+      );
+      if (collapsed) prov.warnings.push(collapsed + ' sample' + (collapsed === 1 ? '' : 's') + ' carried a finer vendor code and read `sleep`; the code itself is kept as `vendorCode`');
+      if (b.duplicates) prov.warnings.push('dropped ' + b.duplicates + ' exact duplicate row' + (b.duplicates === 1 ? '' : 's'));
+      if (b.noStamp) prov.warnings.push(b.noStamp + ' row' + (b.noStamp === 1 ? '' : 's') + ' carried no readable stamp and were dropped, never anchored to a neighbour');
+      if (unknownCodes) prov.warnings.push(unknownCodes + ' sample' + (unknownCodes === 1 ? '' : 's') + ' carried no stage this code table names and read null, never a neighbour');
+      if (b.offsetsSeen.length > 1) prov.warnings.push('the file carries ' + b.offsetsSeen.length + ' distinct UTC offsets; each sample keeps its own in `offsetMin`');
+      var frame = root.SignalFrame.toSignalFrame(
+        'sleepstage',
+        {
+          samples: samples,
+          fs: null,
+          tsMs: b.tsMs,
+          t0Ms: b.t0Ms,
+          offsetMin: b.offsetMin.length ? b.offsetMin[0] : null,
+          usable: samples.length >= 1,
+          reason: samples.length >= 1 ? null : 'no stamped stage sample'
+        },
+        prov
+      );
+      frame.stageSet = STAGE_SET;
+      frame.rowsDropped = { duplicates: b.duplicates, noStamp: b.noStamp, malformed: b.malformed };
+      frame.rowsRead = b.rowsRead;
+      frame.samplesAbsent = b.samplesAbsent;
+      frame.unknownCodes = unknownCodes;
+      frame.collapsedToSleep = collapsed;
+      frame.offsetsSeen = b.offsetsSeen;
+      frame.provenance.derived = true;
+      frame.provenance.derivedNote =
+        "wrist actigraphy staged by a closed vendor method whose finer classes did not hold against the mat (no REM reported at all; 264 min of vendor `deep` a night against the mat's 61). Read as sleep/wake, heuristic tier on the evidence ladder (§🎫).";
+      return frame;
+    }
+  });
+})(typeof globalThis !== 'undefined' ? globalThis : typeof self !== 'undefined' ? self : this);
+</script>
+<script data-inline-src="adapters/withings-watch-spo2.js">/*
+ * adapters/withings-watch-spo2.js — Tepna vendor adapter: Health Mate watch SpO2 spot reads → SignalFrame(spo2)
+ * Copyright 2026 Michal Planicka
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * Licensed under the Apache License, Version 2.0. See the LICENSE and NOTICE
+ * files at the project root, or http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * ────────────────────────────────────────────────────────────────────────
+ * `raw_spo2_auto_spo2.csv` from a Withings Health Mate account export: the watch's
+ * automatic blood-oxygen SPOT READS, in the shared `start,duration,value` block
+ * grammar (`withings-blocks.js`).
+ *
+ * A SPOT READ IS NOT AN OVERNIGHT OXIMETRY TRACE, and the frame must not pretend to
+ * be one. Measured on the owner's export 2026-11-29: 39,022 samples, no duplicate
+ * rows, and a block of one sample carrying a 15 s duration is the common shape — the
+ * watch takes a reading when it decides to, minutes or hours apart. OxyDex's night
+ * metrics (ODI, desaturation runs, time under a threshold) are defined over a
+ * CONTINUOUS trace at a known rate; run them over spot reads and every one of them
+ * is a number computed over a signal that was not recorded. So this is an
+ * irregularly-sampled `spo2` frame — per-sample stamps in `tsMs`, `fs` null — exactly
+ * as `welltory-summary.js` carries an HRV spot read, and a consumer that needs a rate
+ * finds none rather than a convenient one.
+ *
+ * The frame's `signalType` is `spo2`, which OxyDex DOES own, so a host CAN route it to
+ * a node. `fs: null` is the whole guard against a night metric over spot reads, and it
+ * is a weaker guard than a separate signal type would be. This adapter therefore says
+ * so twice: in `provenance.derivedNote` and in the warning it always pushes.
+ * ──────────────────────────────────────────────────────────────────────── */
+(function (root) {
+  'use strict';
+  var REG = root.SignalAdapters;
+  if (!REG || typeof REG.registerAdapter !== 'function') return;
+
+  var VENDOR = 'Withings';
+  var DEVICE = 'Watch (Health Mate export, raw_spo2_auto_spo2.csv — automatic spot reads)';
+  /* A plausibility tripwire that counts and never rewrites (see `withings-bed-hr.js`).
+     Measured 2026-11-29 on 39,022 samples of the owner's export: 0 outside [50, 100] %
+     and 0 equal to zero. A reading of 0 % is not treated as absence — §∅ forbids keying
+     absence off a value, and absence here is a sample that is simply not there. */
+  var SPO2_MIN = 50,
+    SPO2_MAX = 100;
+
+  REG.registerAdapter({
+    id: 'withings-watch-spo2',
+    signalType: 'spo2',
+    vendor: VENDOR,
+    device: DEVICE,
+    /* By FILENAME over a block-grammar header (see `withings-bed-hr.js` for why the header
+       cannot discriminate). `oxydex-spo2.js` scores 0.95 on an O2Ring night CSV, which has a
+       different header entirely, so there is no tie to break: the two adapters never both
+       score above 0 on one file. */
+    detect: function (file, headText) {
+      var name = ((file && file.name) || '') + '';
+      var W = root.WithingsBlocks;
+      if (!W || !W.looksLikeBlocks(headText || '')) return 0;
+      if (/raw_spo2_auto_spo2\.csv$/i.test(name)) return 0.95;
+      if (/^raw_spo2_auto_spo2\b/i.test(name)) return 0.9;
+      return 0;
+    },
+    parse: function (text, ctx) {
+      ctx = ctx || {};
+      var prov = { adapter: 'withings-watch-spo2', vendor: VENDOR, device: DEVICE, files: ctx.files || null, warnings: /** @type {string[]} */ ([]) };
+      var W = root.WithingsBlocks;
+      if (!W || typeof W.parseBlocks !== 'function') {
+        return root.SignalFrame.toSignalFrame('spo2', { usable: false, reason: 'withings-watch-spo2: WithingsBlocks is not in this realm (load withings-blocks.js before the adapters)' }, prov);
+      }
+      var b = W.parseBlocks(text, { clock: ctx.clock });
+      if (!b.ok) {
+        return root.SignalFrame.toSignalFrame('spo2', { usable: false, reason: 'withings-watch-spo2: ' + b.reason }, prov);
+      }
+      var outOfRange = 0;
+      var samples = b.tsMs.map(function (t, i) {
+        var v = b.vals[i];
+        if (v !== null && (v < SPO2_MIN || v > SPO2_MAX)) outOfRange++;
+        return { tMs: t, v: v, durSec: b.durSec[i], offsetMin: b.offsetMin[i] };
+      });
+      // ALWAYS pushed, not conditionally: the fact is a property of the format, not of this file.
+      prov.warnings.push('automatic SPOT READS, not a continuous trace — `fs` is null and no night oximetry metric (ODI, desaturation runs, time under a threshold) is defined over this frame');
+      if (b.duplicates) prov.warnings.push('dropped ' + b.duplicates + ' exact duplicate row' + (b.duplicates === 1 ? '' : 's'));
+      if (b.noStamp) prov.warnings.push(b.noStamp + ' row' + (b.noStamp === 1 ? '' : 's') + ' carried no readable stamp and were dropped, never anchored to a neighbour');
+      if (b.samplesAbsent) prov.warnings.push(b.samplesAbsent + ' sample' + (b.samplesAbsent === 1 ? '' : 's') + ' carried no value and read null, never 0');
+      if (outOfRange) prov.warnings.push(outOfRange + ' sample' + (outOfRange === 1 ? '' : 's') + ' outside ' + SPO2_MIN + '–' + SPO2_MAX + ' %, counted and kept as the vendor wrote them');
+      if (b.offsetsSeen.length > 1) prov.warnings.push('the file carries ' + b.offsetsSeen.length + ' distinct UTC offsets; each sample keeps its own in `offsetMin`');
+      var frame = root.SignalFrame.toSignalFrame(
+        'spo2',
+        {
+          samples: samples,
+          fs: null,
+          tsMs: b.tsMs,
+          t0Ms: b.t0Ms,
+          offsetMin: b.offsetMin.length ? b.offsetMin[0] : null,
+          usable: samples.length >= 1,
+          reason: samples.length >= 1 ? null : 'no stamped SpO2 spot read'
+        },
+        prov
+      );
+      frame.rowsDropped = { duplicates: b.duplicates, noStamp: b.noStamp, malformed: b.malformed };
+      frame.rowsRead = b.rowsRead;
+      frame.samplesAbsent = b.samplesAbsent;
+      frame.outOfRange = outOfRange;
+      frame.offsetsSeen = b.offsetsSeen;
+      frame.spotReads = true;
+      frame.provenance.derived = true;
+      frame.provenance.derivedNote =
+        "wrist reflective-PPG SpO2 spot reads at the vendor's own cadence. Emerging tier at best on the evidence ladder and not validated here against a reference oximeter; `spotReads` and a null `fs` say the night metrics do not apply.";
       return frame;
     }
   });
