@@ -518,6 +518,8 @@ async function main(){
     'eegdex-stage-net': await fetchJSON('tests/vectors/eegdex-stage-net.json'),
     'ecgdex-stage-features': await fetchJSON('tests/vectors/ecgdex-stage-features.json'),
     'ecgdex-stage-model': await fetchJSON('tests/vectors/ecgdex-stage-model.json'),
+    'oxydex-stage-features': await fetchJSON('tests/vectors/oxydex-stage-features.json'),
+    'oxydex-stage-model': await fetchJSON('tests/vectors/oxydex-stage-model.json'),
   };
   /* The SHIPPED model, read as data rather than as a fixture or a source: it holds the fit's
      coefficients, and the parity group evaluates it. This lane publishes no `nodeCrypto`, so the
@@ -574,6 +576,24 @@ async function main(){
         .slice(0, 16);
     } catch (e) {
       console.warn('ECG stage model digest unavailable: ' + (e && e.message));
+      return null;
+    }
+  })();
+  /* THE OXIMETRY LINE'S MODEL FILE, read by this lane through the same two steps. It is the second
+     file of this schema that names `inputs.blocks`, and the group runs the engine on main over its
+     coefficients — the hand-off's claim that it needs no engine code is what that group measures. */
+  const oxyStageModel = await fetchJSON('oxy-two-pass-f4-dis-2026-11-24.json');
+  const oxyStageModelDigest = await (async () => {
+    try {
+      const r = await fetch('oxy-two-pass-f4-dis-2026-11-24.json');
+      const b = await r.arrayBuffer();
+      const d = await crypto.subtle.digest('SHA-256', b);
+      return Array.from(new Uint8Array(d))
+        .map(x => x.toString(16).padStart(2, '0'))
+        .join('')
+        .slice(0, 16);
+    } catch (e) {
+      console.warn('oximetry stage model digest unavailable: ' + (e && e.message));
       return null;
     }
   })();
@@ -1177,6 +1197,7 @@ async function main(){
     realmGlobal: window,
     fixtures, sources, equiv, odiPilot, stageVectors, stageModel, stageModelDigest, stageModel2, stageModel2Digest, stageNet, stageNetDigest,
     ecgStageModel, ecgStageModelDigest,
+    oxyStageModel, oxyStageModelDigest,
     // published so `adapter sources reach BOTH lanes` can tell an EMPTY adapter manifest from a
     // lane that simply has no adapters — a silent `[]` there is the blindness that group closes.
     adapterSourcesMissing: window.__adapterSourcesMissing === true,

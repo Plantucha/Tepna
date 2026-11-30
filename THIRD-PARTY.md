@@ -390,3 +390,40 @@ carries two fit names, as `boashb` and `boaspsg` share a row above.
 non-commercial, no row is share-alike, and no row asks for a signed agreement. MIT is the one
 licence this file adds to the set the section above lists, and it is permissive: it asks for the
 notice, which the bundle already carries.
+
+## The data sets behind the oximetry stage model
+
+`tools/stage-lab-core.mjs` computes the 256 columns that the coefficients of the oximetry stage model
+of OxyDex describe — 135 of the `spo2.` block, 120 of the `pulse.` block, and `time_of_night`. No
+feature code is new to this line. The coefficients themselves are now in this repository, in
+`oxy-two-pass-f4-dis-2026-11-24.json`. The file holds fitted numbers and no recording: no file of
+this line holds a sample of any recording, and no bundle fetches one.
+
+**A bundle owes the attribution notice when the model file enters it**, and no bundle carries this
+file yet: the pull request that adds it ships the coefficients and their parity group alone. The
+notice is owed by the pull request that inlines the file into `OxyDex.html`, and it is an acceptance
+item of `briefs/OXYDEX-STAGE-FORMULA-2026-11-29-BRIEF.md`.
+
+The fit names **six** cohorts, and every one of them already fed a model this repository ships, so
+the two sections above already carry its record's row. The table below is therefore a map and not a
+new set of reads: each row points at the row that states the licence, and only `boas` needs a row of
+its own, because the sections above hold that record under two other cohort names.
+
+The `boas` cohort of this fit is the oximeter channels of the BOAS laboratory recording — the same
+OpenNeuro snapshot that `boashb` and `boaspsg` name above, read for a different pair of channels.
+
+| fit names | corpus | identifier and version | licence (read at the source) | what this project read, and when |
+|---|---|---|---|---|
+| `boas` | The Bitbrain Open Access Sleep (BOAS) dataset, the oximeter channels of the laboratory recording | OpenNeuro `ds005555`, snapshot 1.1.3 | CC0 1.0 | the snapshot's own `dataset_description.json`, 2026-11-24 |
+| `isleeps` · `ucddb` · `capslpdb` | the three corpora the EEG section above names | as that section states | CC BY 4.0 · Open Data Commons Attribution License v1.0 | as that section states, 2026-11-24 |
+| `covisleep` · `aauwss` | the two Zenodo records the ECG section above names | as that section states | CC BY 4.0 | as that section states, 2026-11-29 |
+
+**No licence of the six corpora blocks a fitted model from entering a bundle.** No row is
+non-commercial, no row is share-alike, and no row asks for a signed agreement. This file adds no
+licence to the set the two sections above already list: CC0 1.0, CC BY 4.0 and the Open Data Commons
+Attribution License v1.0, and the two that ask for a notice are the two the EEG and ECG pages already
+give.
+
+The fit's TARGET is the posterior of a net fitted on the expert stage labels of these same six names
+and no others. So the model file is a derived work of this set alone, and the answer of
+`licensing/LICENSING-BRIEF.md` for the EEG net covers it unchanged.
