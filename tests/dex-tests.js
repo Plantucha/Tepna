@@ -23500,6 +23500,7 @@
         'var real = M.run(' + JSON.stringify(root) + ');',
         'out.real = { citations: real.citations, files: real.files, rows: real.rows, undeclared: real.undeclared.length, near: real.near.length, stale: real.stale.length, declared: real.declared, floorReal: real.floor, orphans: real.orphanOwners.length, examined: real.ownerReasonsExamined, offered: real.filesOffered, read: real.filesRead, unreadable: real.unreadable.length, exempt: real.filesExempt , siteDrift: real.siteDrift.length, siteExamined: real.siteKeysExamined };',
         'out.realByFile = Object.keys(real.ownerReasonsByFile || {}).sort();',
+        'out.realByFileCounts = real.ownerReasonsByFile || {};',
         /* THE FILE POPULATION, AND THE ONE FILE THE SCAN COULD NOT OPEN. Row
            2026-11-07-residue-citations-skips-an-unreadable-file-and-claims-0-excluded: the read sat in a
            `catch` that ran `continue` under a population keyed on CITATIONS with `excluded: 0`, so an
@@ -23680,7 +23681,21 @@
       });
       T.eq('every declared foreign baseline is a reason or a paid debt, never absent', R.ownerUnaccounted, []);
       T.eq('the live run names every declared foreign baseline', R.realByFile, ['tools/paper-claim-marker-baseline.json', 'tools/paper-reference-baseline.json']);
-      T.ok('the live owner population names at least one row', R.real.examined >= 1, String(R.real.examined));
+      /* THE RATCHET REACHED ZERO (2026-11-30, unit dead-ends, PR that empties `unmarked`). Both
+         declared foreign baselines are now paid in full, so no live row remains to examine and a
+         `>= 1` floor could only be satisfied by inventing a debt. The floor therefore binds to the
+         READ and to the arithmetic, which stay falsifiable at zero: every declared baseline must
+         resolve to its OWN number, and those numbers must sum to the figure the run published. A
+         renamed container reads `undefined` here and reds; a count that drifts from the sum reds.
+         This is the same move that `paper-reference-baseline.json` forced when it first reached
+         zero, one file earlier. */
+      T.ok(
+        'every declared baseline reports its own number, and they sum to the live population',
+        R.realByFile.length === Object.keys(R.realByFileCounts).length &&
+          R.realByFile.every(function (f) { return typeof R.realByFileCounts[f] === 'number' && R.realByFileCounts[f] >= 0; }) &&
+          R.realByFile.reduce(function (a, f) { return a + R.realByFileCounts[f]; }, 0) === R.real.examined,
+        JSON.stringify(R.realByFileCounts) + ' examined=' + R.real.examined
+      );
 
       /* A FILE NOBODY COULD READ IS AN EXCLUSION, NOT A CLEAN SCAN.
          The population is keyed on the unit the scan SELECTS over, which is files, and the citations it

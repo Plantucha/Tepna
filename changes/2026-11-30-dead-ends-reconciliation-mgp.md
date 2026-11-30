@@ -27,3 +27,12 @@ figure, under 27 CLAIM markers. Two walls bind. Three do not reproduce:
 2.3 and 2.4 bind. This unit edits no wall. Each wall states what its own run
 gave, and this repository does not hold that run. The masthead sentence and the §4 bullet now
 name §4.1, so a reader meets the measurement before the figures.
+
+One shared assertion moves with it. `tests/dex-tests.js` held the live
+owner-reason population at one row or more, as an anti-vacuity floor. Both
+declared foreign baselines now read empty, so that floor could only pass if
+somebody invented a debt. It binds to the read and to the arithmetic instead:
+every declared baseline must resolve to its own number, and those numbers must
+sum to the population the run publishes. A renamed container reads `undefined`
+there and reds, which a hand plant confirms. `paper-reference-baseline.json`
+forced the same move when it first reached zero.
