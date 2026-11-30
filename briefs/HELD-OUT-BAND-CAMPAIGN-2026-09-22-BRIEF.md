@@ -1,5 +1,5 @@
 <!-- Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0 -->
-**Status:** PROPOSED (**TRIAGED 2026-09-25 (Wren, tree; rule 0: "held-out band campaign derive thresholds then freeze and read held-out nights")**: still UNANSWERED. §5's box is open, line 13 says so, and no commit has touched this brief since it was created. Two facts for whoever puts it to the owner: (a) it now GATES four named producers. The 4 `pending` rows of `tools/verdict-adoption.json` (beat-correspondence, deep-desat-falsifier, o2ring-finger-validate-batch, stmt-delete) are all BAND-LESS and wait on this answer (see `VERDICT-CONTRACT-2026-09-21-BRIEF.md`, stamped DONE the same day with those four as OPEN residue rows). (b) It is NOT listed in `OWNER-DECISION-QUEUE-2026-09-03-BRIEF.md`, the page that surfaces owner calls (grep "held-out": 0 hits), so as things stand nothing puts it in front of the owner. · EARLIER: an OWNER QUESTION with its cost measured — not a plan; nothing here runs until the owner answers, and the bands in §4 are drafts to ratify or strike BEFORE any run) ⚠️ **RE-VERIFIED 2026-11-04 (Magpie): the question stands, and both facts above have moved.** (a) The four named producers — `beat-correspondence`, `deep-desat-falsifier`, `o2ring-finger-validate-batch`, `stmt-delete` — now read `adopted` in `tools/verdict-adoption.json`, and each publishes a `tepna.verdict/1` whose status is UNKNOWN with the reason stated. So the wait shows in the verdict objects, not in a `pending` bin; the rows carrying `pending` today belong to the contribution work of another unit. (b) The queue DOES surface this call, as **D13** under `VERDICT-CONTRACT` — which names the rule's page and not these bands — so I named this brief beside it today, and a reader now reaches §4's drafts. D13's row count is its own claim and I built no instrument for it. Both §5 boxes stay open, and the owner has not answered. · **Created:** 2026-09-22 · **Relates:** `VERDICT-CONTRACT-2026-09-21-BRIEF.md` §1 (a threshold derived from the data it judges is UNKNOWN, not PASS) · residues `2026-09-22-nsrr-pool-scorers-have-no-prestated-band`, `2026-09-22-bandless-analysis-tools-emit-unknown`
+**Status:** IN-PROGRESS — 2026-11-30 (**ANSWERED 2026-11-30 (Osprey): §5 is answered in §5a and the bands are frozen; the four scorer runs are the remaining work.** · EARLIER **TRIAGED 2026-09-25 (Wren, tree; rule 0: "held-out band campaign derive thresholds then freeze and read held-out nights")**: still UNANSWERED. §5's box is open, line 13 says so, and no commit has touched this brief since it was created. Two facts for whoever puts it to the owner: (a) it now GATES four named producers. The 4 `pending` rows of `tools/verdict-adoption.json` (beat-correspondence, deep-desat-falsifier, o2ring-finger-validate-batch, stmt-delete) are all BAND-LESS and wait on this answer (see `VERDICT-CONTRACT-2026-09-21-BRIEF.md`, stamped DONE the same day with those four as OPEN residue rows). (b) It is NOT listed in `OWNER-DECISION-QUEUE-2026-09-03-BRIEF.md`, the page that surfaces owner calls (grep "held-out": 0 hits), so as things stand nothing puts it in front of the owner. · EARLIER: an OWNER QUESTION with its cost measured — not a plan; nothing here runs until the owner answers, and the bands in §4 are drafts to ratify or strike BEFORE any run) ⚠️ **RE-VERIFIED 2026-11-04 (Magpie): the question stands, and both facts above have moved.** (a) The four named producers — `beat-correspondence`, `deep-desat-falsifier`, `o2ring-finger-validate-batch`, `stmt-delete` — now read `adopted` in `tools/verdict-adoption.json`, and each publishes a `tepna.verdict/1` whose status is UNKNOWN with the reason stated. So the wait shows in the verdict objects, not in a `pending` bin; the rows carrying `pending` today belong to the contribution work of another unit. (b) The queue DOES surface this call, as **D13** under `VERDICT-CONTRACT` — which names the rule's page and not these bands — so I named this brief beside it today, and a reader now reaches §4's drafts. D13's row count is its own claim and I built no instrument for it. Both §5 boxes stay open, and the owner has not answered. · **Created:** 2026-09-22 · **Relates:** `VERDICT-CONTRACT-2026-09-21-BRIEF.md` §1 (a threshold derived from the data it judges is UNKNOWN, not PASS) · residues `2026-09-22-nsrr-pool-scorers-have-no-prestated-band`, `2026-09-22-bandless-analysis-tools-emit-unknown`
 
 # The held-out band campaign — the question, with its cost measured
 
@@ -82,6 +82,9 @@ the run is on records nobody has scored. Each names the statistic the tool ALREA
 
 ## 5 · What the owner decides
 
+**Answered 2026-11-30 — read §5a below for the frozen bands.** The four questions stay here as
+asked, so the amendment can be read against them.
+
 1. **Whether to run at all** — the alternative is that these twelve stay UNKNOWN by design, which is
    truthful and costs nothing.
 2. **Which slice** — the 500-record slice (≈ 4–8 min per scorer) or the full held-out set (≈ 3.5 h).
@@ -90,9 +93,71 @@ the run is on records nobody has scored. Each names the statistic the tool ALREA
 4. **`cpap-oxy-couple`** — whether we sync the box CPAP tree to the rig first (an `ssh` job, owner-only
    by CLAUDE.md §👥.0), since no unseen CPAP night exists locally.
 
+## 5a · Amendment — the answer, 2026-11-30 (Osprey). The bands below are FROZEN.
+
+Source: board #10139 item 2 (Kestrel, `decision`, 2026-11-29), taken under the owner's standing
+authorisation of that day ("If you have any recommendations, just do it") and under CLAUDE.md §7. The
+owner can overrule it; until then it is the answer §5 asked for.
+
+**§5.1 — run.** Yes, for the four NSRR pool scorers only.
+
+**§5.2 — slice.** The 500-record held-out slice of §3: positions **301–800** of `shuffledOrder(ids,'shhs1')`
+for `nsrr-ahiest-validate`, `nsrr-oxstat-validate` and `nsrr-resprate-validate`, and positions **61–560**
+for `nsrr-aai-validate`. Not the full held-out set.
+
+**§5.3 — bands.** The four §4 rows below stand **as drafted**, and they are frozen by the commit that
+lands this amendment. Each run's `criterion.preStated` names that commit.
+
+| scorer | statistic | FROZEN band | min n | slice |
+|---|---|---|---|---|
+| `nsrr-aai-validate` | median AAI / expert arousal index | PASS 0.8–1.25 · else FAIL | 100 | 61–560 |
+| `nsrr-ahiest-validate` | median paired gain \|err(ODI4)\| − \|err(Kulkas)\| (events/h) | PASS > +0.5 · FAIL < −0.5 · SHORTFALL between | 100 | 301–800 |
+| `nsrr-oxstat-validate` | median ODI-4 change when flagged samples are nulled (events/h) | PASS \|Δ\| ≤ 0.5 · FAIL beyond | 100 | 301–800 |
+| `nsrr-resprate-validate` | median proxy − belt (brpm), control-clean records | PASS \|bias\| ≤ 2 · FAIL beyond | 100 control-clean | 301–800 |
+
+**Struck, and they stay UNKNOWN:** `tch-multinight` (its §4 row drafted no band) and `cpap-oxy-couple`
+(§5.4 below). A struck row keeps its tool's verdict UNKNOWN with the reason stated.
+
+**§5.4 — `cpap-oxy-couple`.** No box CPAP sync. The row is struck, so the `ssh` job §5.4 asked about is
+not requested.
+
+**The other six §4 rows are NOT RUN.** `tch-per-epoch-rho`, `pulse-agreement`, `acc-acc-control`,
+`pat-ppg-ppg-control`, `tch-third-corner` and `tch-estimator-bakeoff` are outside the answer above. Their
+bands stay drafts, their tools stay UNKNOWN, and nothing here freezes them. A later amendment can take
+them up.
+
+### 5b · Two execution calls, mine (CLAUDE.md §7), measured 2026-11-30
+
+**A · The slice needs a `--skip`, not a hand drop.** `tools/nsrr-score-pool.mjs` has `--limit` and no
+offset flag (`queue.slice(0, limit)`, line 631). `--limit 800` plus a manual drop of the first 300 is
+rejected: the drop happens outside the tool, so the run record would not say which records were scored,
+and the run would score 800 records to report 500. The next PR adds `--skip N`, which composes with
+`--limit`, is printed with the other arguments, and is recorded. A new shuffle salt is also rejected — it
+destroys the seen/unseen split §3 measured.
+
+**B · Both halves come from the canonical TrueNAS tree, named explicitly.** The pool's two defaults
+straddle two trees: `--edfs` on Synology NFS, and `--xml` on local ext4 (`findmnt`: `/srv/data`, `/dev/sda3`).
+`docs/CORPUS-LOCATIONS.md` names TrueNAS canonical since 2026-10-21. Each run therefore passes
+
+```
+--edfs /mnt/nas/nsrr/nsrr-shhs1/shhs/polysomnography/edfs/shhs1
+--xml  /mnt/nas/nsrr/nsrr-shhs1/shhs/polysomnography/annotations-events-nsrr/shhs1
+```
+
+and the pool writes both roots into the verdict's `evidence`, so the run states which tree it read.
+**The slice does not move**, because the id sets are identical and `shuffledOrder` reads only the ids:
+measured 2026-11-30, 5136 EDF ids and 5136 annotation ids on each tree, `comm -3` = 0 both ways, 5136
+paired on each. The pool's defaults are NOT changed in this campaign — four other tools and the ODI-4
+paper's replication read them.
+
+**C · `preStated` needs no new pool field.** `poolVerdict` spreads `scorer.CRITERION` into
+`criterion` whole (`tools/nsrr-score-pool.mjs:255`), so the sha travels in the scorer's own `CRITERION`
+object. None of the four scorers exports `CRITERION` or `verdict()` today, which is why each one reads
+UNKNOWN; the next PR adds both to all four.
+
 ## Done when
 
-- [ ] the owner has answered §5.1–5.3 (recorded here as a dated amendment, with the frozen bands)
+- [x] the owner has answered §5.1–5.3 (recorded here as a dated amendment, with the frozen bands) — **§5a, 2026-11-30**, from board #10139 item 2
 - [ ] each run's record names this brief's band commit as `preStated`, scores only unseen records, and the
       tool's manifest row moves from UNKNOWN-by-design to a declared criterion — or the tool stays UNKNOWN
       and its row says why
