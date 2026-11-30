@@ -236,6 +236,12 @@ export const ALLOW = [
       'the hypnogram card, read when this diff gave the builder its epoch width. hypnogram (ecgdex-render.js) writes text in exactly two places, the four literal level labels and the x-axis hour ticks through Number.toFixed(1). Every other interpolated value is a number through toFixed(1), or a C.* colour constant looked up BY the stage name through colOf, so the stage string itself never reaches the markup. `r.stages` holds {tMin, stage} pairs from stageSleep, so no filename and no other input string reaches the call.'
   },
   {
+    file: 'ecgdex-app.js',
+    match: 'body.innerHTML = head + UI.hypnogram',
+    reason:
+      'the fitted stage formula card, read when the wiring PR added it. The four builders it concatenates interpolate only numbers and escapeHTML() output: `head` passes the model id and the file hash through escapeHTML and the epoch width as a number, `tally` passes two counts as numbers and the first refusal reason through escapeHTML, `effort` passes three numbers and literal markup, and `limits` is a literal string. The only raw markup is evBadge(), which is MetricRegistry.badge() over a registry key. hypnogram (ecgdex-render.js) writes text in exactly two places, the four literal level labels and the x-axis hour ticks through Number.toFixed(1); the stage string reaches the markup only as a colOf key, and _stageCase maps it to one of four literal names. `series` holds a number, that stage name and a null, so no filename and no other input string reaches the call.'
+  },
+  {
     file: 'ppgdex-app.js',
     match: 'el.innerHTML = html',
     reason:

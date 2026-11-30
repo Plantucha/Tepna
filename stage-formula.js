@@ -76,6 +76,20 @@
      byte-identical when `eegdex-stage-model.js` later delegates here. */
   const DEFAULT_BLOCKS = [{ prefix: 'eeg.', first: 0, count: 35 }];
 
+  /* THE REACH OF A SECOND PASS, AS A PROPERTY OF THE SCHEMA AND NOT OF ONE FILE. `pfeat55` reads a
+     window of the first-pass posterior, and 160 epochs is the furthest epoch any of its 55 columns
+     looks. A caller holding fewer epochs than this cannot score a two-pass model at all, so the
+     number belongs to the engine that defines `pfeat55` and every node reads it from here. */
+  const SECOND_PASS_REACH = 160;
+
+  /* Whether a model file scores a pass that reads the first pass's posterior. A one-pass file has no
+     reach, so a short import still scores with it. */
+  function hasSecondPass(model) {
+    const passes = (model && model.passes) || [];
+    for (const p of passes) if (p && p.posterior_columns) return true;
+    return false;
+  }
+
   function mat(n, m, single) {
     return { n: n, m: m, d: single ? new Float32Array(n * m) : new Float64Array(n * m) };
   }
@@ -392,6 +406,8 @@
   root.DexStageFormula = {
     SCHEMA: SCHEMA,
     DEFAULT_BLOCKS: DEFAULT_BLOCKS,
+    SECOND_PASS_REACH: SECOND_PASS_REACH,
+    hasSecondPass: hasSecondPass,
     prepare: prepare,
     inputsBlock: inputsBlock,
     pfeat55: pfeat55,

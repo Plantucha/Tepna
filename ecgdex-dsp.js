@@ -2913,6 +2913,239 @@
     });
   }
 
+  /* ── THE CHEST EFFORT SERIES, FROM THE STRAP'S OWN ACCELEROMETER ────────────────────────────────
+     The stage formula's `resp.` block wants an effort-like series at 8 samples a second or more. The
+     fit read sleep-lab breathing belts; the H10 carries a 3-axis accelerometer against the chest, and
+     the same chest movement rides on it. This function is the lab's own projection, reproduced step
+     for step, because the formula was fitted on series this projection made and a different
+     projection is a different input (`ECGDEX-STAGE-FORMULA-2026-11-29-BRIEF.md` §2).
+
+     THREE STEPS, IN THIS ORDER. The samples go into bins of 1/25 s. Each axis then keeps a breathing
+     band: a 0.5 s running mean minus a 10 s running mean. The axis with the most power in that band
+     carries the breathing, and it is the series.
+
+     §∅ — A BIN WITH NO SAMPLE IS NaN, AND IT STAYS NaN. Zero is a legal accelerometer reading on a
+     resting axis, so a zero-filled bin is a fabricated sample that the band-pass would smear across
+     20 s of its neighbours. The running means skip an absent bin and divide by what they actually
+     summed; a window with nothing in it answers NaN.
+
+     IT REFUSES RATHER THAN RETURNS AN EMPTY SERIES. No accelerometer, no stated rate, or fewer than
+     one band-window of samples is an ABSENT effort series, and the formula scores the night without
+     the block. A zero-length series would read as a measured flat chest. */
+  const STRAP_EFFORT_FS = 25;
+  const STRAP_EFFORT_HI_S = 0.5;
+  const STRAP_EFFORT_LO_S = 10;
+
+  /* A centred running mean that SKIPS absent samples. `w` is the full window in samples; the mean
+     divides by the count it actually summed, and answers NaN when that count is 0.
+
+     ⚠️ THE WINDOW IS SEEDED, AND THAT IS §∅ AND NOT A STYLE CHOICE. The lab's own accumulator adds
+     index `i + h` and drops index `i - h - 1` on every step, and it never seeds `[0, h]` — so it
+     DROPS samples it never added. `q` then runs permanently below the window's real count, and once
+     a window holds nothing at all `q` is NEGATIVE rather than 0: the guard `q ? s / q : NaN` reads a
+     negative count as truthy and answers a finite number over absent input.
+
+     MEASURED, on the synthetic night of this change's own test group: a 40 s hole in a 25 Hz stream
+     left the band reading 0.5818 at the middle of the hole, where no bin was observed at all. That
+     is a manufactured sample of exactly the kind §∅ forbids, and a band-pass then smears it across
+     20 s of its neighbours. This version seeds `[0, h]` and steps `add = i + h + 1`, `drop = i - h`,
+     so the window is the true `[i - h, i + h]`, `q` is its real count, and a window with nothing in
+     it answers NaN. Reported to @finch and @kestrel on the board: the lab's effort series carries
+     the drift, and this node's does not. */
+  function _runMeanSkipping(x, w) {
+    const out = new Float64Array(x.length);
+    const h = Math.floor(w / 2);
+    let s = 0,
+      q = 0;
+    for (let i = 0; i <= h && i < x.length; i++) {
+      if (Number.isFinite(x[i])) {
+        s += x[i];
+        q++;
+      }
+    }
+    for (let i = 0; i < x.length; i++) {
+      out[i] = q > 0 ? s / q : NaN;
+      const add = i + h + 1,
+        drop = i - h;
+      if (add < x.length && Number.isFinite(x[add])) {
+        s += x[add];
+        q++;
+      }
+      if (drop >= 0 && Number.isFinite(x[drop])) {
+        s -= x[drop];
+        q--;
+      }
+    }
+    return out;
+  }
+
+  function strapEffort(deviceACC, accFs) {
+    if (!deviceACC || !deviceACC.length) return null;
+    const t0 = deviceACC[0] && deviceACC[0].tsMs != null && isFinite(deviceACC[0].tsMs) ? +deviceACC[0].tsMs : null;
+    const tN = deviceACC[deviceACC.length - 1];
+    const tEnd = tN && tN.tsMs != null && isFinite(tN.tsMs) ? +tN.tsMs : null;
+    /* THE BIN AXIS IS THE STAMP AXIS, NOT THE SAMPLE INDEX. A dropout in the accelerometer stream
+       leaves the index axis short and every later bin early; the stamps place each sample where it
+       actually sat, and a hole becomes the absent bins it really is. Without stamps there is no axis
+       and therefore no series. */
+    if (t0 == null || tEnd == null || !(tEnd > t0)) return null;
+    const binMs = 1000 / STRAP_EFFORT_FS;
+    const L = Math.floor((tEnd - t0) / binMs) + 1;
+    if (!(L > 0) || L > 1e7) return null;
+    const sum = [new Float64Array(L), new Float64Array(L), new Float64Array(L)];
+    const cnt = new Int32Array(L);
+    for (let i = 0; i < deviceACC.length; i++) {
+      const a = deviceACC[i];
+      if (!a || a.tsMs == null || !isFinite(a.tsMs)) continue;
+      if (!(Number.isFinite(a.x) && Number.isFinite(a.y) && Number.isFinite(a.z))) continue;
+      const b = Math.floor((+a.tsMs - t0) / binMs);
+      if (b < 0 || b >= L) continue;
+      sum[0][b] += +a.x;
+      sum[1][b] += +a.y;
+      sum[2][b] += +a.z;
+      cnt[b]++;
+    }
+    const wLo = Math.round(STRAP_EFFORT_FS * STRAP_EFFORT_LO_S);
+    if (L < wLo) return null;
+    let nFilled = 0;
+    for (let b = 0; b < L; b++) if (cnt[b]) nFilled++;
+    if (nFilled < wLo) return null;
+    const band = [];
+    const power = [];
+    for (let k = 0; k < 3; k++) {
+      const x = new Float64Array(L);
+      for (let b = 0; b < L; b++) x[b] = cnt[b] ? sum[k][b] / cnt[b] : NaN;
+      const lo = _runMeanSkipping(x, wLo),
+        hi = _runMeanSkipping(x, Math.round(STRAP_EFFORT_FS * STRAP_EFFORT_HI_S));
+      const bp = new Float64Array(L);
+      let s = 0,
+        q = 0;
+      for (let b = 0; b < L; b++) {
+        bp[b] = hi[b] - lo[b];
+        if (Number.isFinite(bp[b])) {
+          s += bp[b] * bp[b];
+          q++;
+        }
+      }
+      band.push(bp);
+      power.push(q ? s / q : 0);
+    }
+    let kBest = 0;
+    for (let k = 1; k < 3; k++) if (power[k] > power[kBest]) kBest = k;
+    /* A BAND WITH NO POWER AT ALL IS NOT A BREATHING SERIES. Every axis flat across the night means
+       the projection measured nothing, and the honest answer is the absent block. */
+    if (!(power[kBest] > 0)) return null;
+    return {
+      fs: STRAP_EFFORT_FS,
+      data: band[kBest],
+      axis: ['x', 'y', 'z'][kBest],
+      bins: L,
+      binsMeasured: nFilled,
+      t0Ms: t0
+    };
+  }
+
+  /* ── THE STAGE FORMULA, A SECOND STAGE SOURCE ───────────────────────────────────────────────────
+     OFF unless the reader turns it on. `stageSleep` above stays this node's answer, and this work
+     does not move that ceiling (`ECGDEX-STAGE-FORMULA-2026-11-29-BRIEF.md` §1, and the hand-off's
+     own `SPEC.md` §2 item 3). This function is the whole of the formula path inside the engine: it
+     builds the 357 columns with `ECGFEAT.ecgLineInputs`, evaluates them with `DexStageFormula`, and
+     hands back the evaluator's per-epoch answer UNCHANGED.
+
+     IT MAPS NO CLASS ONTO THE RULE STAGER'S VOCABULARY. The formula names four classes — wake,
+     light, deep and REM — and renaming `light` to `N2` would claim a distinction that nobody
+     fitted. The two hypnograms are two series, never one series from two engines. They do not even
+     share an epoch width: the rule stager works at 300 s and the formula at 30 s.
+
+     THE MODEL IS DATA. The page carries one model file as an inlined JSON block, and a reader may
+     drop another one of the same schema; no coefficient is written in code, so a better model later
+     is a new file and no new code.
+
+     §∅ — an epoch the evaluator refused carries `stage: null` and the evaluator's own reason. This
+     function invents no stage for it and drops no epoch. THE REFUSAL POLICY IS THE NODE'S, not the
+     engine's: @kestrel ruled the two thresholds for this node (board #10180), and
+     `tests/vectors/ecgdex-stage-model.json` holds the same numbers, so the test reads the ruling and
+     not a retyped copy of it. */
+  const ECG_STAGE_EPOCH_S = 30;
+  const ECG_STAGE_POLICY = {
+    /* Half or more of the 155 `ecg.` columns unmeasured and the epoch names no stage. */
+    epoch: { prefix: 'ecg.', threshold: 0.5, reason: 'ecg-unmeasured' },
+    /* A night with no beat block at all names the night. An ABSENT EFFORT BLOCK IS NOT HERE ON
+       PURPOSE: that is a device without the signal, and the formula was fitted with such nights. */
+    night: [{ prefix: 'ecg.', reason: 'no-beat-block' }]
+  };
+
+  /* `beats` is `analyze().stageBeats`; `resp` is `strapEffort(...)` or null. `spanSec` is the span
+     the beats cover, which is what sets the epoch count — never the file's nominal duration, because
+     a truncated import holds fewer epochs than its header claims. */
+  function ecgFormulaStages(model, beats, resp, spanSec) {
+    /* RESOLVED AT CALL TIME AND GUARDED. Neither module is a spine file, and a bare reference to one
+       the page did not load is a `ReferenceError` at evaluation rather than a refusal a reader can
+       read. The guard is NOT a silent disablement: both arms below refuse by name. */
+    const S = typeof DexStageFormula !== 'undefined' ? DexStageFormula : null,
+      F = typeof ECGFEAT !== 'undefined' ? ECGFEAT : null;
+    /* EVERY PRECONDITION REFUSES BY NAME. A reader who sees no hypnogram reads why, and no branch
+       answers an empty series. */
+    if (!S) return { err: 'the stage evaluator (stage-formula.js) did not load' };
+    if (!F) return { err: 'the stage feature block (ecgdex-stage-features.js) did not load' };
+    if (!model) return { err: 'no stage model file: give the page one, or the page carries none' };
+    if (model.schema !== S.SCHEMA) return { err: 'the file is not a ' + S.SCHEMA + ' model (its schema reads ' + (model.schema || 'nothing') + ')' };
+    if (!beats || !beats.t || !beats.t.length) return { err: 'the night holds no beat series to score' };
+    if (!(spanSec > 0)) return { err: 'the beats carry no measured span, so the epoch count is unknown' };
+    const nEpochs = Math.floor(spanSec / ECG_STAGE_EPOCH_S);
+    if (nEpochs < 1) return { err: 'the recording is shorter than one ' + ECG_STAGE_EPOCH_S + ' s epoch' };
+    if (S.hasSecondPass(model) && nEpochs < S.SECOND_PASS_REACH) {
+      return {
+        err:
+          'the model ' +
+          (model.id || 'unnamed') +
+          ' scores a second pass that reads up to ' +
+          S.SECOND_PASS_REACH +
+          ' epochs away, and this recording holds ' +
+          nEpochs +
+          '. Give it the whole night, or score with a one-pass model'
+      };
+    }
+    let X;
+    try {
+      X = F.ecgLineInputs({ nEpochs: nEpochs, signals: { ecg: beats, resp: resp || null } });
+    } catch (e) {
+      return { err: 'the feature block refused the night: ' + ((e && e.message) || String(e)) };
+    }
+    if (!X || X.k !== (model.inputs && model.inputs.names ? model.inputs.names.length : -1)) {
+      /* §∅ — A COUNT THAT WAS NEVER TAKEN IS NOT A COUNT OF ZERO, not even inside a refusal
+         message. A block that returned nothing has no column count, and a design that names no
+         inputs has no length; `|| 0` would tell the reader "it built 0 columns" when the truth is
+         that it built none that this code could read. Both arms therefore say `absent`. */
+      const built = X && Number.isFinite(X.k) ? X.k : 'absent',
+        wanted = model.inputs && model.inputs.names ? model.inputs.names.length : 'absent';
+      return { err: 'the block built ' + built + ' columns and the model reads ' + wanted };
+    }
+    let out;
+    try {
+      out = S.stages(model, X, ECG_STAGE_POLICY);
+    } catch (e) {
+      /* The evaluator's refusals are named, and the message is the reader's. A throw here is a model
+         the page cannot evaluate, never a night it cannot score. */
+      return { err: 'the evaluator refused the model: ' + ((e && e.message) || String(e)) };
+    }
+    return {
+      /* WHICH ENGINE READ THE FILE, on the answer itself, exactly as EEGDex publishes it. */
+      engine: 'formula',
+      id: out.id,
+      classes: out.classes,
+      epochs: out.epochs,
+      scored: out.scored,
+      refused: out.refused,
+      nEpochs: nEpochs,
+      epochSec: ECG_STAGE_EPOCH_S,
+      /* Whether the effort block carried anything, so a surface can say "no breathing series" rather
+         than leave a reader to infer it from a slightly worse hypnogram. */
+      effort: resp ? { axis: resp.axis, fs: resp.fs, bins: resp.bins, binsMeasured: resp.binsMeasured } : null,
+      modelSha16: (model.source && model.source.sha256_16) || null
+    };
+  }
+
   // ════════════════════════════════════════════════════════════════════════
   //  GANGLIOR EVENTS — emit canonical bus events.
   //  conf = EVENT LIKELIHOOD (scaled to CVHR surge magnitude); sqi = local signal
@@ -3323,7 +3556,14 @@
       nnSpansGap = [],
       /* sample index of each KEPT beat, same frame — the only way to place a clock seam (a SAMPLE
          index, `rec.clockResyncs[].idx`) on the beat axis after the filter has thinned it. */
-      nnPeak = [];
+      nnPeak = [],
+      /* R AMPLITUDE of each KEPT beat, same frame: the band-passed trace AT the peak sample. The
+         stage formula's `ecg.` block reads it as one of its 31 series, and the unit never matters,
+         because every block column is scaled by the night's own median and quartile range
+         (`ecgdex-stage-features.js`). Pushed in this pass for the frame reason the five fields above
+         give: `bp` and `peaks` index the UNFILTERED series, so reading them at a filtered index is
+         the same off-by-a-drop error. */
+      nnAmp = [];
     let _lastKept = -1;
     let artifactSec = 0,
       _pSec = null;
@@ -3337,6 +3577,7 @@
         nnCorr.push(nnRes.corrected[i] ? 1 : 0);
         nnSqi.push(Number.isFinite(sqi[i]) ? sqi[i] : null);
         nnPeak.push(peaks[i]);
+        nnAmp.push(bp[peaks[i]]);
         nnConf.push(Number.isFinite(c) ? +c.toFixed(3) : 1);
         // straddled a dropout in the source frame, OR the filter dropped a beat between this one and
         // the previous survivor (first survivor has no predecessor, so its pair is vacuous)
@@ -3349,6 +3590,26 @@
     }
     const N = nn.length;
     if (N < 12) throw new Error('Too few clean R-peaks after artifact gating — signal may be all-artifact.');
+
+    /* ── THE BEAT SERIES THE STAGE FORMULA READS ────────────────────────────────────────────────────
+       Four arrays in the KEPT-BEAT frame, which is the frame every field above publishes. The node
+       already computes all four, and the formula's feature block needs them in one object rather than
+       as four fields a caller has to re-align (`ECGDEX-STAGE-FORMULA-2026-11-29-BRIEF.md` §2, item 3).
+
+       `ok` IS THE NODE'S OWN GATE, NOT A SECOND ONE. A beat is usable when its composite per-beat SQI
+       reaches the same 0.30 that `buildNN` gates on, and when its interval does not straddle a
+       dropout. Both numbers are the node's; this object states the pair and invents no threshold.
+
+       §∅ — a gap-straddling interval keeps its honest value in `nn` and reads `ok: 0`. Zeroing it
+       here would hand the formula a 0 ms interval, which is a legal number and therefore a silent
+       fabrication; the block masks on `ok` instead. */
+    const stageBeats = {
+      t: tt.slice(),
+      nn: nn.slice(),
+      ok: nn.map((_, k) => (Number.isFinite(nnSqi[k]) && nnSqi[k] >= 0.3 && !nnSpansGap[k] ? 1 : 0)),
+      amp: nnAmp.slice(),
+      okRule: 'per-beat SQI ≥ 0.3 and the interval does not straddle a dropout'
+    };
 
     prog(64, 'HRV suite…');
     /* §∅ — A GAP-STRADDLING INTERVAL IS NOT AN RR INTERVAL, so it leaves EVERY HRV statistic ────────
@@ -3930,6 +4191,9 @@
          export's `validation.dRMSSDPct` read 65 797.8 on 2026-09-03 (oracle-ecg-firmware-rr). Published
          so every consumer can exclude what the node itself calls a non-measurement. */
       nnSpansGap,
+      /* The stage formula's input, in the kept-beat frame — see its own block above. Published so the
+         formula path is a reader of the analysis and never a second analysis. */
+      stageBeats,
       // quality
       analyzablePct: nnRes.analyzablePct,
       /* §∅ — the refusals travel with the two fields they describe, because a surface that draws a
@@ -6273,6 +6537,13 @@
     // Additive (contract rule: new data via a NEW field, never by changing an existing shape) —
     // the staging rules and the motion index are now gateable in their own right.
     stageSleep,
+    /* The formula path and its two inputs' builder. `ECG_STAGE_POLICY` is exported because the test
+       holds it against @kestrel's ruled numbers in `tests/vectors/ecgdex-stage-model.json`, and a
+       policy no test can read is a policy nobody checked. */
+    strapEffort,
+    ecgFormulaStages,
+    ECG_STAGE_POLICY,
+    ECG_STAGE_EPOCH_S,
     /* Additive, same reason the three above give: the stage emitter was PSEUDO-TESTED — reachable
        only through a full raw-ECG `analyze` run, which cannot plant a refused epoch and so cannot
        pin what the bus does with one. A null stage used to throw here on `.toLowerCase()`, and the

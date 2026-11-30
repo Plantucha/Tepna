@@ -354,10 +354,16 @@ ECGDex describe. The coefficients themselves are now in this repository, in
 `ecg-two-pass-f4-lab-2026-11-24.json`. The file holds fitted numbers and no recording: no file of
 this line holds a sample of any recording, and no bundle fetches one.
 
-**A bundle owes the attribution notice when the model file enters it**, which is the pull request
-that wires the model into ECGDex. Two of the licences below ask for attribution as a condition, so
-that notice must name these corpora as the EEG notice names its own. No bundle carries the model
-file yet, so nothing here is yet shown to a reader.
+**A bundle owes the attribution notice when the model file enters it**, and that pull request landed
+on 2026-11-29: `ECGDex.html` now inlines `ecg-two-pass-f4-lab-2026-11-24.json`. Two of the licences
+below ask for attribution as a condition, so **the page now carries the notice**, above the licence
+ribbon: it names each of the 12 corpora below, it groups them under the 4 licences, and it gives the
+2 licence texts that ask for a notice. Each corpus name on that page is the string of the tables
+above and below, byte for byte, and the group `ECGDex stage formula wiring` of `tests/dex-tests.js`
+DERIVES the 12 names from this file rather than holding a list of its own. It reads the 13 fit names
+of the table below, then maps each name to the corpus cell of its own row — because 7 of the names
+sit in the EEG section's rows and the last row below points at them. So a renamed row reds the gate
+instead of drifting away from the page.
 
 The fit names 13 cohorts, and they reach 12 corpora: two of the names are two cohorts of one record.
 Seven of the names also fed the EEG models, so the section above already carries their rows; the

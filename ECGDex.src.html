@@ -682,6 +682,23 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       <div class="sleep-stats" id="sleepStats"></div>
     </div>
 
+    <!-- THE FITTED STAGE FORMULA — a SECOND stage source, and the switch starts OFF. The card above
+         is this node's answer, and the `off` option below is the one marked `selected`, so a reader
+         who never touches the control sees only that answer. Four classes at 30 s epochs against the
+         rule stager's 300 s: two series, and neither is drawn into the other's card. -->
+    <div class="card" id="ecStageCard" style="display:none">
+      <div class="card-h">Fitted Stage Formula <span style="font-size:11px;font-weight:500;color:var(--text3);margin-left:6px">30 s epochs · scored after the night · research aid</span></div>
+      <div style="margin:4px 0 2px">
+        <label for="ecStageOn" style="font-size:12px;color:var(--text3)">Second stage source
+          <select id="ecStageOn">
+            <option value="off" selected>off — rule stager only</option>
+            <option value="formula">add the fitted formula</option>
+          </select>
+        </label>
+      </div>
+      <div id="ecStageBody"></div>
+    </div>
+
     <!-- DYNAMIC HRV STABILITY (Li & Kiyono 2026) -->
     <div class="card" id="stabilityCard" style="display:none">
       <div class="card-h">Dynamic HRV Stability <span style="font-size:11px;font-weight:500;color:var(--text3);margin-left:6px">nocturnal ln(RMSSD) trend · Li &amp; Kiyono 2026</span></div>
@@ -750,6 +767,45 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
 </div><!-- .app-shell -->
 
 
+<!-- THE ATTRIBUTION TRAVELS WITH THE BYTES, because this page IS the produced work. This page
+     inlines `ecg-two-pass-f4-lab-2026-11-24.json`, whose coefficients were fitted on twelve open
+     sleep corpora, and two of the four licences ask for a notice wherever the fitted numbers go:
+     CC BY 4.0 §3(a)(1) names six elements, and ODC-By 1.0 §4.3 asks for its own sentence, which
+     this notice gives verbatim. A reader keeps this ONE file and never the repository, so
+     `THIRD-PARTY.md` cannot answer for the page. The EEG shell carries the same notice for its own
+     model files, and this one follows it part for part.
+
+     EVERY CORPUS NAME HERE IS THE TABLE'S OWN STRING, byte for byte, and the group `ECGDex stage
+     formula wiring` of `tests/dex-tests.js` DERIVES the names from `THIRD-PARTY.md` and holds each
+     one against this shell. So the names cannot drift apart and the table stays the single
+     authority. MIT and CC0 1.0 ask for no notice of this kind and their sets are named anyway: a
+     notice that lists only the sets that compel one tells the reader less than the truth. -->
+<p class="chart-note" style="max-width:1100px;margin:0 auto 18px">
+  <b>The fitted stage formula is fitted on open sleep data, and this page carries only fitted
+  numbers.</b> No recording, and no sample of one, is in this page. Tepna computed the coefficients
+  FROM the contents of the data sets below; it changed no data set and it redistributes none.
+  © 2026 Michal Planicka for those fitted numbers, Apache-2.0. Each set is offered by its own
+  creators with no warranty of any kind, and this page passes that on.
+  <br />
+  <b>MIT License</b> — Dreem Open Datasets, the healthy cohort and the apnoea cohort.
+  <br />
+  <b>CC BY 4.0</b> — COVISLEEP, a sleep data set for the effect of long COVID on chronic insomnia;
+  Mobile Sleep Lab; Aalborg University Wearable Sleep Study; Haaglanden Medisch Centrum sleep
+  staging database; Polysomnography Dataset for Sleep Analysis in Indian Stroke Patients;
+  Polysomnography Dataset for Sleep Analysis in Ischemic Stroke Patients. Each is used under
+  <a href="https://creativecommons.org/licenses/by/4.0/" rel="license noreferrer">CC BY 4.0</a>,
+  and Tepna modified none of them.
+  <br />
+  <b>Open Data Commons Attribution License v1.0</b> — this page contains information from MIT-BIH
+  Polysomnographic Database, from St. Vincent's University Hospital / University College Dublin
+  Sleep Apnea Database and from CAP Sleep Database, which are made available under the
+  <a href="https://opendatacommons.org/licenses/by/1-0/" rel="license noreferrer">ODC-By v1.0</a>.
+  <br />
+  <b>CC0 1.0</b> — ANPHY-Sleep; Surrey cEEGrid sleep data set.
+  <br />
+  The version and the accession identifier of every set, and the fit names under each one, are in
+  <code>THIRD-PARTY.md</code> of the Tepna source repository.
+</p>
 <div class="dxl dxl-ribbon" style="max-width:1100px;margin:0 auto 30px">
   <div class="dxl-seg">
     <span class="dxl-mark">T</span>
@@ -787,6 +843,20 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
      stayed single-recording. Order matters: dex-patient-gen.js reads window.SYNTH. -->
 <script src="synth-gen.js"></script>
 <script src="dex-patient-gen.js"></script>
+<!-- The stage formula's two modules. `ecgdex-stage-features.js` prepares the 357 columns of one
+     night, and `stage-formula.js` is the node-agnostic evaluator of the `tepna.stage-formula/1`
+     schema: the code knows the block kinds and the pass kinds, and the numbers live in a model file.
+     Both resolve through a global at call time, so the DSP needs them loaded and not imported. -->
+<script src="ecgdex-stage-features.js"></script>
+<script src="stage-formula.js"></script>
+<!-- THE BUILT-IN MODEL, AS DATA AND NOT AS CODE. `type` is not JavaScript, so the browser parses
+     nothing here and the CSP's `script-src` never applies to it; the app reads the element's text and
+     calls JSON.parse itself. The bundler's inline step keeps the open tag, so `type` and `id` survive
+     the inline and the bytes join the manifest — a change to this file therefore moves `manifestHash`
+     and `computeHash` like any other inlined asset. The attribution notice the licences require sits
+     in `THIRD-PARTY.md`, and it is owed from this pull request, because this is where the fitted file
+     enters a bundle. -->
+<script type="application/json" id="ecBuiltinModel" src="ecg-two-pass-f4-lab-2026-11-24.json"></script>
 <script type="module" src="ecgdex-dsp.js"></script>
 <script type="module" src="ecgdex-render.js"></script>
 <script type="module" src="hypno-export.js"></script>
