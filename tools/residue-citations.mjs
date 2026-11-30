@@ -792,7 +792,12 @@ function selftest() {
   ok('CONTROL · a present container holding nothing is a paid debt, never unreadable', [paid.empty, paid.unreadable.length, paid.pairs.length], [['paid.json'], 0, 0]);
   const renamedContainer = loadOwnerBaselines(paidDir, [{ file: 'renamed.json', container: 'uninvoked', shape: 'map' }]);
   ok('CONTROL · a renamed container still fails closed, and is not a paid debt', [renamedContainer.unreadable.map((u) => u.code), renamedContainer.empty], [['NO-CONTAINER:uninvoked'], []]);
-  ok('the live owner population names at least one row', named.length >= 1, true);
+  /* THE RATCHET REACHED ZERO (2026-11-30). Both declared foreign baselines now read present and
+     empty, so no live row remains to name and a bare `>= 1` could only pass against an invented debt.
+     The floor accepts the paid state EXPLICITLY, and it stays falsifiable there: a renamed container
+     lands in `unreadable` and never in `empty` (the CONTROL above measures exactly that), so a silent
+     rename with no named row still reds. */
+  ok('the live owner population names a row, or every declared baseline reads a paid debt', named.length >= 1 || liveOwners.empty.length === FOREIGN_OWNER_BASELINES.length, true);
   /* CONTROL · a declared member this process cannot open leaves the owner check unable to look, and
      UNKNOWN is what the verdict owes then — never a PASS over a file it never read. */
   const unreadOwner = loadOwnerBaselines(REPO, [{ file: 'tools/no-such-baseline.json', container: 'uninvoked', shape: 'map' }]);
