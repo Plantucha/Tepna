@@ -825,9 +825,9 @@ function readSources() {
     'ecgdex-stage-features.js',
     /* THE ENGINE OF A STAGE-FORMULA MODEL FILE, node-agnostic, in BOTH lanes for the same reason:
        the parity group RUNS it over the shipped ECG coefficients, and the source scans read its TEXT
-       for the absence rule. It also carries the second copy of `prepare`, `pfeat55` and `softmax`
-       that `eegdex-stage-model.js` still holds, and the group below holds the two copies against
-       each other cell for cell — a leg that needs BOTH modules in the execute lane. */
+       for the absence rule. It holds the ONLY copy of `prepare`, `pfeat55` and `softmax` since
+       2026-11-30, and the group below reads the TEXT of `eegdex-stage-model.js` to assert that no
+       second copy came back — a leg that needs both files in THIS lane. */
     'stage-formula.js',
     'hrvdex-app.js',
     'oxydex-app.js',
@@ -3440,6 +3440,13 @@ async function main() {
        of its columns against the committed vector, and a module that only had its text read would
        leave that group skipping and report the skip as a pass. Sets env.EEGFEAT. */
     'eegdex-stage-features.js',
+    /* The engine of a stage-formula model file, listed HERE, before the EEG evaluator below, which
+       delegates its `prepare`, `pfeat55` and `softmax` to it. The evaluator resolves
+       `DexStageFormula` at call time and refuses by name without it, so this order is for the
+       reader rather than for the loader. Executed, not only scanned: the parity group evaluates the
+       shipped ECG coefficients over the committed night. It needs nothing loaded first — it
+       attaches only `DexStageFormula`. Sets env.DexStageFormula. */
+    'stage-formula.js',
     /* EEGDex's stage-formula evaluator. Executed for the same reason: the parity group runs the
        shipped model over the committed night and holds all 4 posterior columns of all 60 epochs,
        and a module whose text was only read would leave that group skipping. Sets env.EEGSTAGE. */
@@ -3453,11 +3460,6 @@ async function main() {
        leave that group skipping and report the skip as a pass. It needs nothing loaded first — it
        attaches only `ECGFEAT`. Sets env.ECGFEAT. */
     'ecgdex-stage-features.js',
-    /* The engine of a stage-formula model file. Executed, not only scanned: the parity group
-       evaluates the shipped ECG coefficients over the committed night, and it holds this file's
-       `prepare`, `pfeat55` and `softmax` against `EEGSTAGE`'s own copies cell for cell. It needs
-       nothing loaded first — it attaches only `DexStageFormula`. Sets env.DexStageFormula. */
-    'stage-formula.js',
     /* The shared raw device frame reader. It must be EXECUTED, not only read: `ingestMuseRaw`
        resolves `global.MuseFrame` at call time and refuses by name without it, so a lane that only
        scanned the text would skip every muse group and report that as a pass. */

@@ -81,37 +81,38 @@
 
   // -- the prepared inputs -----------------------------------------------------
 
+  /* ── THE ENGINE IS ONE ENGINE ────────────────────────────────────────────────
+     `prepare`, `pfeat55` and `softmax` are node-agnostic, and they live in
+     `stage-formula.js` under `window.DexStageFormula`. This file held a second
+     copy of all three until 2026-11-30, and two copies can drift: a drift moves
+     a scored hypnogram without moving a test. So the three below are thin
+     delegations, and the file keeps only what is EEG: the four design kinds,
+     the 35 named inputs and the node's own refusal rule.
+
+     RESOLVED AT CALL TIME, NEVER AS A TOP-LEVEL ALIAS. `stage-formula.js` is
+     not a spine module, so a realm may legally not carry it; a top-level alias
+     would throw at module evaluation and take `window.EEGSTAGE` with it, where
+     a call-time lookup names the absent file to the one caller that needs it.
+     `eegdex-stage-net.js` reaches for `EEGSTAGE` the same way. */
+  function _engine(what) {
+    const S = root.DexStageFormula;
+    if (!S) throw new Error('eegdex-stage-model.js needs stage-formula.js in the same realm for ' + what + ', and it is absent');
+    return S;
+  }
+
+  /* n x 36 with absences in, n x 38 of 32-bit floats out. The engine's default block list IS
+     this file's fixed block of 35 (Kestrel, board #10180 item 2), which is what keeps every
+     EEG posterior byte-identical across the delegation. That default belongs to another file
+     now, so this file ASSERTS its shape rather than trusting it: a model line fitted on other
+     inputs that changed the default would otherwise move this night's miss column and its
+     presence flag in silence. */
   function prepare(F) {
-    const n = F.length;
-    const NC = F[0].length;
-    let measured = false;
-    for (let i = 0; i < n && !measured; i++) {
-      for (let j = 0; j < NB; j++) {
-        const v = F[i][j];
-        if (v !== null && v !== undefined && !Number.isNaN(v)) {
-          measured = true;
-          break;
-        }
-      }
+    const S = _engine('prepare');
+    const bl = S.DEFAULT_BLOCKS;
+    if (!(bl && bl.length === 1 && bl[0].first === 0 && bl[0].count === NB)) {
+      throw new Error('the engine default is not the single block of ' + NB + ' inputs this file was fitted on');
     }
-    const pres = measured ? 1 : 0;
-    const A = mat(n, NC + 2, true);
-    for (let i = 0; i < n; i++) {
-      const row = F[i];
-      let nan = 0;
-      for (let j = 0; j < NC; j++) {
-        const raw = row[j];
-        const v = raw === null || raw === undefined ? NaN : f32(raw);
-        if (Number.isNaN(v)) nan++;
-        let x = Number.isFinite(v) ? v : 0;
-        if (x > 8) x = 8;
-        else if (x < -8) x = -8;
-        A.d[i * A.m + j] = x;
-      }
-      A.d[i * A.m + NC] = f32(nan / NC);
-      A.d[i * A.m + NC + 1] = pres;
-    }
-    return A;
+    return S.prepare(F, bl);
   }
 
   // -- the design blocks -------------------------------------------------------
@@ -254,56 +255,7 @@
   // -- the second pass's posterior columns -------------------------------------
 
   function pfeat55(p) {
-    const n = p.n;
-    const q = new Float64Array(n * 4);
-    for (let i = 0; i < n * 4; i++) q[i] = f32(p.d[i]);
-    const c = new Float64Array((n + 1) * 4);
-    for (let i = 0; i < n; i++) {
-      for (let j = 0; j < 4; j++) c[(i + 1) * 4 + j] = c[i * 4 + j] + q[i * 4 + j];
-    }
-    const a = new Int32Array(n);
-    for (let i = 0; i < n; i++) {
-      let k = 0;
-      for (let j = 1; j < 4; j++) if (q[i * 4 + j] > q[i * 4 + k]) k = j;
-      a[i] = k;
-    }
-    const ms = new Float64Array(n * 3);
-    const order = [2, 3, 0];
-    for (let col = 0; col < 3; col++) {
-      let last = -1;
-      for (let i = 0; i < n; i++) {
-        if (a[i] === order[col]) last = i;
-        const gap = last >= 0 ? i - last : i + 1;
-        ms[i * 3 + col] = Math.min(gap * 0.5, 120);
-      }
-    }
-    const O = mat(n, 55, true);
-    const cl = (i) => (i < 0 ? 0 : i > n - 1 ? n - 1 : i);
-    for (let i = 0; i < n; i++) {
-      let o = i * 55;
-      for (const k of [-2, -1, 0, 1, 2]) {
-        const r = cl(i + k);
-        for (let j = 0; j < 4; j++) O.d[o++] = q[r * 4 + j];
-      }
-      for (const h of [5, 10]) {
-        const lo = Math.max(i - h, 0);
-        const hi = Math.min(i + h + 1, n);
-        const k = hi - lo;
-        for (let j = 0; j < 4; j++) O.d[o++] = (c[hi * 4 + j] - c[lo * 4 + j]) / k;
-      }
-      for (const w of [40, 80, 160]) {
-        const lo = Math.max(i - w, 0);
-        const k = i - lo;
-        for (let j = 0; j < 4; j++) O.d[o++] = k > 0 ? (c[i * 4 + j] - c[lo * 4 + j]) / k : q[i * 4 + j];
-      }
-      for (const w of [40, 80, 160]) {
-        const hi = Math.min(i + w, n - 1);
-        const k = hi - i;
-        for (let j = 0; j < 4; j++) O.d[o++] = k > 0 ? (c[(hi + 1) * 4 + j] - c[(i + 1) * 4 + j]) / k : q[i * 4 + j];
-      }
-      for (let j = 0; j < 3; j++) O.d[o++] = ms[i * 3 + j];
-    }
-    return O;
+    return _engine('pfeat55').pfeat55(p);
   }
 
   // -- the passes --------------------------------------------------------------
@@ -327,21 +279,7 @@
   }
 
   function softmax(Z) {
-    const n = Z.n;
-    const k = Z.m;
-    const O = mat(n, k, false);
-    for (let i = 0; i < n; i++) {
-      let mx = -Infinity;
-      for (let j = 0; j < k; j++) if (Z.d[i * k + j] > mx) mx = Z.d[i * k + j];
-      let s = 0;
-      for (let j = 0; j < k; j++) {
-        const e = Math.exp(Z.d[i * k + j] - mx);
-        O.d[i * k + j] = e;
-        s += e;
-      }
-      for (let j = 0; j < k; j++) O.d[i * k + j] /= s;
-    }
-    return O;
+    return _engine('softmax').softmax(Z);
   }
 
   function _tree(S) {

@@ -24,17 +24,18 @@
  * file unchanged (`pfeat55`, `softmax`).
  *
  * So the generic parts live here, under a name that no node owns. The EEG
- * evaluator still holds its own copies, and it is NOT changed by the pull
- * request that adds this file: a delegation moves EEGDex's `manifestHash` and
- * its `computeHash`, so every corpus-backed EEGDex fixture would owe
- * re-verification in the same diff as a new port. That delegation is its own
- * unit (board decision #10200).
+ * evaluator held its own copies of all three until 2026-11-30, when the
+ * delegation unit (board decision #10200) landed: `eegdex-stage-model.js` now
+ * calls `prepare`, `pfeat55` and `softmax` here and keeps only its four EEG
+ * design kinds and its own refusal rule. So THERE IS ONE COPY OF EACH, and
+ * `tests/dex-tests.js` asserts that: the EEG module's `pfeat55` and `softmax`
+ * ARE these functions, and its `prepare` is the thin block-fixing wrapper.
  *
- * ⚠ SO `pfeat55`, `softmax` AND `prepare` EXIST TWICE UNTIL THAT UNIT LANDS.
- * Neither copy can drift in silence: each is pinned by its own model's
- * committed vector, AND `tests/dex-tests.js` holds this file's three functions
- * against `EEGSTAGE`'s cell for cell over a seeded night. A change to either
- * copy alone reds that group.
+ * ⚠ TWO NODES NOW READ THESE THREE FUNCTIONS, so a change to any of them moves
+ * the `manifestHash` AND the `computeHash` of every bundle that carries this
+ * file, and every corpus-backed fixture of each owes re-verification in the
+ * same diff. Both model lines are also pinned by their own committed vector,
+ * so a change in arithmetic reds those vectors first.
  *
  * ── THE NUMBER TYPES ARE PART OF THE CONTRACT ────────────────────────────────
  * The prepared inputs and every design column round to 32-BIT floats, and the
@@ -72,8 +73,10 @@
   const f32 = Math.fround;
 
   /* THE DEFAULT IS THE EEG FILE'S FIXED BLOCK (Kestrel, board #10180 item 2): a model file
-     with no `inputs.blocks` keeps one block of 35, so the EEG file and its fixtures stay
-     byte-identical when `eegdex-stage-model.js` later delegates here. */
+     with no `inputs.blocks` keeps one block of 35, which is what kept the EEG file and its
+     fixtures byte-identical when `eegdex-stage-model.js` delegated here on 2026-11-30. That
+     file asserts this shape on every call, so a change here reds it rather than moving an
+     EEG posterior in silence. */
   const DEFAULT_BLOCKS = [{ prefix: 'eeg.', first: 0, count: 35 }];
 
   /* THE REACH OF A SECOND PASS, AS A PROPERTY OF THE SCHEMA AND NOT OF ONE FILE. `pfeat55` reads a
