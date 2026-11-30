@@ -18157,6 +18157,130 @@
       T.ok('default is OFF so every existing analysis is unchanged', /const ALLOW_PARTIAL = flag\('--allow-partial'\)/.test(tb));
     });
 
+    /* 🔴 ONE BACKFILL, TWO CODE VERSIONS. The parent loads its code once and then spawns every child
+       from `__filename` ON DISK, so a deploy that lands mid-backfill hands each child started after it
+       a DIFFERENT tree — and nothing in the run said so. Measured on the capture box 2026-11-30
+       (#10452): a 3 h, 57-night fold took a `tepna-update` 5 min in. That update touched neither the
+       orchestrator nor any of its 8 closure modules, so that run escaped the split by luck.
+
+       `trio-batch.mjs --selftest` pins the three pure functions (`codeSplit`, `readChildCode`,
+       `codeSplitReport`) and the verdict arithmetic. The WIRING is unreachable from there: it lives in a
+       dispatch block that needs a capture corpus and a process pool. So these legs read it as SOURCE —
+       a pure function nothing calls is the same defect as no function at all. */
+    group('trio-batch stops when a child did not run the parent code', 'trio-batch · code-split · source-scan', function (T) {
+      var tb = (env.sources && (env.sources['tools/trio-batch.mjs'] || env.sources['trio-batch.mjs'])) || '';
+      T.ok('trio-batch source wired', !!tb, 'not in env.sources — without it every leg here goes vacuous');
+      if (!tb) return;
+
+      /* ── 1 · the child STATES its version, and does it first ───────────────────────────────── */
+      T.ok(
+        'a child announces the code version it runs',
+        /if \(CHILD\) console\.log\(childCodeLine\(CODE_VERSION\)\);/.test(tb),
+        'the child prints no marker, so the parent has nothing to compare and the split is invisible again'
+      );
+      T.ok(
+        '…and the version is the PAIR: closure plus orchestrator',
+        /const CODE_VERSION = \{ codeDigest: CODE_DIGEST, selfDigest: SELF_DIGEST \};/.test(tb),
+        'a closure-only version cannot see an orchestrator swap, which still re-rules the planning and the stamp'
+      );
+      T.ok(
+        '…the orchestrator half is its own bytes',
+        /const SELF_DIGEST = \(\(\) => \{\s*try \{\s*return sha256File\(__filename\)/.test(tb),
+        'SELF_DIGEST no longer reads this file, so an orchestrator swap reads as the same version'
+      );
+      T.ok(
+        '…and an unreadable file is null, never a borrowed digest (∅)',
+        /return sha256File\(__filename\)\.slice\(0, 16\);\s*\} catch \{\s*return null;/.test(tb),
+        'a fallback here would make "unknown" read as "same" — the one direction that loses the check'
+      );
+      var iAnnounce = tb.indexOf('if (CHILD) console.log(childCodeLine(CODE_VERSION));');
+      var iDispatch = tb.indexOf('── 3b · DISPATCH');
+      T.ok(
+        '…announced BEFORE any work, so a night that dies of heap still said what it ran',
+        iAnnounce > 0 && iDispatch > 0 && iAnnounce < iDispatch,
+        'announced late: a child killed mid-night would report no version, and an absent version is the one case this check matters most for'
+      );
+
+      /* ── 2 · the parent COMPARES, latches once, and stops taking work ──────────────────────── */
+      T.ok(
+        'a child that ran NOTHING and said nothing is one failed night, not a stop',
+        /function codeSplitApplies\(childCode, code, body\) \{\s*return !!childCode \|\| code === 0 \|\| !!body;/.test(tb),
+        'a spawn EAGAIN on a loaded box would halt a 57-night backfill over a night that folded nothing'
+      );
+      T.ok(
+        'the parent reads the version out of the settled child, and asks that question before it compares',
+        /const childCode = readChildCode\(out\);\s*const split = codeSplitApplies\(childCode, code, body\) \? codeSplit\(CODE_VERSION, childCode\) : null;/.test(tb),
+        'nothing compares the child to the parent, or the discriminator exists and nothing calls it'
+      );
+      T.ok(
+        '…latches the FIRST mismatch only',
+        /if \(split\) \{\s*nightSplit\.set\(p\.key, split\);\s*if \(!codeStop\) \{/.test(tb),
+        'a re-latch would move the recorded seam to the last child rather than the first'
+      );
+      T.ok(
+        '…and the pool then starts no further night',
+        /while \(queue\.length && !codeStop\) await runOne\(queue\.shift\(\)\);/.test(tb),
+        'the worker loop drains the whole queue regardless, so the run folds every remaining night under a tree it refused to attest'
+      );
+      T.ok(
+        '…including the heap retries, which re-read the tree',
+        /if \(oomRetry\.length && !codeStop\) \{/.test(tb),
+        'a retry after the seam folds a night under exactly the code the parent would not stand behind'
+      );
+      T.ok(
+        '…and the retries that did not run are reported, not dropped',
+        /heap retry {4}: \$\{oomRetry\.length\} night\(s\) died of heap exhaustion and were NOT retried/.test(tb),
+        'silently skipping them reads as a run with no heap deaths'
+      );
+
+      /* ── 3 · NO STAMP for a split night — this is the record the parent is not entitled to make ── */
+      T.ok(
+        'a split night is refused a stamp, as the FIRST arm of the chain that writes one',
+        /if \(nightSplit\.has\(p\.key\)\)[\s\S]{0,260}?no stamp[\s\S]{0,260}?else if \(nJson === TRIO_NODES\.length && stale\.length\)/.test(tb),
+        'the split-node path stamps the night with the PARENT codeDigest while another tree computed the legs — a false era, and the thing that would make the stop unresumable'
+      );
+
+      /* ── 4 · the stop is REPORTED, carried into the verdict, and exits on its own code ─────── */
+      T.ok(
+        'the nights nobody looked at are measured from what settled',
+        /const notReached = work\.map\(\(p\) => p\.key\)\.filter\(\(k\) => !attempted\.has\(k\)\);/.test(tb),
+        'without the attempted set the unreached list is guessed from the queue, which the workers have already drained'
+      );
+      T.ok(
+        '…and printed before the ledger line',
+        /console\.log\(codeSplitReport\(codeStop, \{ parent: CODE_VERSION, planned: work\.length, attempted: attempted\.size, notReached \}\)\);/.test(tb),
+        '§4b: a stop that does not name the nights it skipped reports success about them'
+      );
+      T.ok(
+        '…the fold verdict EXCLUDES them rather than counting 0 exports as a failure',
+        /writeFoldVerdict\([^;]{0,160}\{ stopped: codeStop \? notReached : \[\], stopReason: codeStop && codeStop\.reason \}\)/.test(tb),
+        'a night nobody folded has 0 exports on disk, and a plain count reads that as a night that failed'
+      );
+      T.ok(
+        '…and exit 3 says a deploy landed on the run, not that a night broke',
+        /process\.exit\(codeStop \? 3 : failed \? 1 : 0\);/.test(tb),
+        'exit 1 sends the operator to look at a night when the cause is a deploy, and exit 0 hides it entirely'
+      );
+
+      T.ok(
+        'the ledger names a night the run never reached, instead of borrowing a defect',
+        /notAttempted: codeStop \? notReached : \[\]/.test(tb) && /if \(attempted === false\) return 'not-attempted';/.test(tb),
+        'an unreached night reads as exports-missing, under a tally line claiming re-folding cannot cure it — and re-folding is exactly what the resume does'
+      );
+
+      /* ── 5 · the vocabulary is closed, and every reason the parent prints is in it ─────────── */
+      T.ok(
+        'the reasons are a declared list',
+        /const CODE_SPLIT_REASONS = \['code-split', 'orchestrator-split', 'code-version-unknown'\];/.test(tb),
+        'an undeclared reason string cannot be matched by a reader or a residue row'
+      );
+      T.ok(
+        '…and the stop report has a sentence for each of them',
+        /'code-split':[^]*?'orchestrator-split':[^]*?'code-version-unknown':/.test(tb.slice(tb.indexOf('function codeSplitReport'), tb.indexOf('function codeSplitReport') + 1600)),
+        'a reason with no sentence prints `undefined` in the one block the operator reads'
+      );
+    });
+
     /* 🔴 A CLAMP WHOSE TWO BOUNDS ARE ONE IDENTIFIER IS NOT A CLAMP, AND THE PROSE AROUND IT LIES.
        `childHeapMB` read `Math.max(CHILD_HEAP_MB, Math.min(CHILD_HEAP_MB, perJobMB))` until
        2026-11-02. One constant stands in both bounds, so it answered 2048 for every finite input and

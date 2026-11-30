@@ -67,6 +67,10 @@
  *     --selftest         known-answer checks for the nocturnal gate (no corpus; one scratch dir for the content hash)
  *     --code-digest      print the digest of THE CURRENT TREE's compute closure (the `codeDigest` every .trio-stamp
  *                        records) as one line on stdout and exit — no --src, no corpus, nothing written
+ *     --child            internal: compute ONE night and exit. It prints its own code version first
+ *                        (`##trio-child-code`), and the parent STOPS the run when that differs from its
+ *                        own — a deploy landing mid-backfill otherwise splits one fold across two trees.
+ *                        Exit 3 is that stop; exit 1 is a child failure; exit 2 is a refusal to start.
  *     --check-markers    walk --src for `.superseded` markers, run the production resolver against the pair each
  *                        marker itself names, print one tepna.verdict/1 and exit — plans no night, writes nothing
  *
@@ -213,7 +217,7 @@ const TRIO_NODES = ['ECGDex', 'PpgDex', 'OxyDex'];
    stamp. Declared HERE rather than beside `unstampedReason` because `--selftest` runs before anything
    below it initializes, so a const declared later is dead to it (see the note at --selftest). */
 const NODE_INPUT_KEY = { ECGDex: 'ecg', PpgDex: 'ppg', OxyDex: 'oxy' };
-const UNSTAMPED_REASONS = ['unmeasured', 'stamp-unreadable', 'input-absent', 'exports-missing', 'stamp-absent'];
+const UNSTAMPED_REASONS = ['unmeasured', 'stamp-unreadable', 'not-attempted', 'input-absent', 'exports-missing', 'stamp-absent'];
 /* THE MARKER KEYING FIELDS and their labels, in the order a report names them — declared up here for
    the same reason as the two above: `--selftest` runs during module evaluation and a const declared
    further down is in its temporal dead zone (measured: a ReferenceError at the first marker leg). */
@@ -615,28 +619,50 @@ function writeVerdicts(list, { dry }) {
    One record per admitted night, `landed` = trio node-exports on disk after the run. Pure, so
    `--selftest` pins it. PASS only when every admitted night landed all three; SHORTFALL when some did;
    FAIL when none did; NOT_RUN when the gate admitted nothing (examined nothing, §∅: no 0 of 0). */
-function foldVerdict(landed) {
-  const n = landed.length;
+/* `opts.stopped` — the nights the run NEVER LOOKED AT, because it stopped at a code split (see THE CODE
+   SPLIT). They are EXCLUDED, never counted as landing nothing: a night nobody folded has 0 exports on
+   disk and a plain count would have read that as 57 failures, which is the §4b shape — a verdict about
+   something never examined. `checked + excluded = eligible` holds either way. An absent `stopped` leaves
+   every number and every string below exactly as before. */
+function foldVerdict(landed, opts) {
+  const o = opts || {};
+  const stopSet = new Set(Array.isArray(o.stopped) ? o.stopped : []);
+  const looked = landed.filter((r) => !stopSet.has(r.night));
+  const excluded = landed.length - looked.length;
+  const n = looked.length;
   const want = TRIO_NODES.length;
-  const short = landed.filter((r) => r.landed < want);
+  const short = looked.filter((r) => r.landed < want);
   const complete = n - short.length;
+  const shortList = `${short.length} of ${n} admitted night(s) landed fewer than ${want} node-exports: ${short.map((r) => `${r.night} (${r.landed}/${want})`).join(', ')}`;
+  const stopWhy = `the run stopped at a code split${o.stopReason ? ` (${o.stopReason})` : ''}`;
   let status, reason;
-  if (!n) {
+  if (!n && excluded) {
+    /* The seam fell on the first night: nothing was examined, so there is nothing to report but the
+       absence — NOT_RUN carries `result: null` by contract. */
+    status = 'NOT_RUN';
+    reason = `${stopWhy} before any of the ${landed.length} admitted night(s) was examined`;
+  } else if (!n) {
     status = 'NOT_RUN';
     reason = 'the gate admitted no night, so no fold ran';
+  } else if (excluded) {
+    /* UNDERPOWERED, not PASS and not SHORTFALL: every night it DID examine may have landed, and the
+       verdict still cannot speak for the population it was given. verdict.js requires the minimum and
+       the count as NUMBERS in this reason, which the sentence below carries. */
+    status = 'UNDERPOWERED';
+    reason = `${stopWhy} after ${n} of ${landed.length} admitted night(s); ${excluded} never examined${short.length ? `; of those examined, ${shortList}` : ''}`;
   } else if (!short.length) {
     status = 'PASS';
     reason = null;
   } else {
     status = complete ? 'SHORTFALL' : 'FAIL';
-    reason = `${short.length} of ${n} admitted night(s) landed fewer than ${want} node-exports: ${short.map((r) => `${r.night} (${r.landed}/${want})`).join(', ')}`;
+    reason = shortList;
   }
   const v = Verdict.make({
     gate: 'trio-batch-fold',
     status,
-    population: { checked: n, eligible: n, excluded: 0 },
+    population: { checked: n, eligible: landed.length, excluded },
     criterion: { name: 'trio_node_exports_landed', threshold: want, unit: 'node-exports', direction: 'gte' },
-    result: status === 'NOT_RUN' ? null : { complete, short: short.length, nights: landed.map((r) => ({ night: r.night, landed: r.landed })) },
+    result: status === 'NOT_RUN' ? null : { complete, short: short.length, notExamined: excluded || null, nights: looked.map((r) => ({ night: r.night, landed: r.landed })) },
     evidence: ['tools/trio-batch.mjs', `${evidenceOut()} (node-exports on disk)`],
     reason,
     producedBy: gateProducer()
@@ -647,12 +673,15 @@ function foldVerdict(landed) {
 }
 const foldVerdictLine = (v) =>
   v.result
-    ? `fold verdict  : ${v.status} — ${v.result.complete} of ${v.result.nights.length} admitted night(s) landed all ${TRIO_NODES.length} node-exports${v.reason ? ` · ${v.reason}` : ''}`
+    ? `fold verdict  : ${v.status} — ${v.result.complete} of ${v.result.nights.length} ${v.population.excluded ? 'examined' : 'admitted'} night(s) landed all ${TRIO_NODES.length} node-exports${v.population.excluded ? ` (${v.population.excluded} of ${v.population.eligible} never examined)` : ''}${v.reason ? ` · ${v.reason}` : ''}`
     : `fold verdict  : ${v.status} — ${v.reason}`;
 // The parent re-writes the verdicts file with the outcome beside the plan verdict. Only where the plan
 // verdict itself may be written (never a child, never a dry run — a dry run folds nothing).
-function writeFoldVerdict(plans, run) {
-  const v = foldVerdict(plans.map((p) => ({ night: p.key, landed: countTrioExports(join(OUT, p.key)) })));
+function writeFoldVerdict(plans, run, opts) {
+  const v = foldVerdict(
+    plans.map((p) => ({ night: p.key, landed: countTrioExports(join(OUT, p.key)) })),
+    opts
+  );
   if (mayWriteVerdicts({ child: CHILD, dry: DRY })) {
     mkdirSync(OUT, { recursive: true });
     writeFileSync(join(OUT, 'trio-batch-verdicts.json'), JSON.stringify({ run, fold: v, nights: nightVerdicts }, null, 1) + '\n');
@@ -763,6 +792,110 @@ const readTextOrNull = (p) => {
     return null;
   }
 };
+/* ── 🔴 ONE BACKFILL, TWO CODE VERSIONS — THE CODE SPLIT ──────────────────────────────────────────
+   The parent loads its code ONCE, at start, then spawns one child per night from `__filename` ON DISK
+   (see DISPATCH). A deploy that lands while a long backfill runs therefore hands every child that
+   starts after it a DIFFERENT tree from the one the parent planned with. The parent decided
+   `--skip-existing` against its own `CODE_DIGEST`, writes the fold ledger under its own, and stamps a
+   split-node night with its own — while the nights after the deploy were computed by another tree.
+   Measured 2026-11-30 on the capture box (#10452): a 3 h, 57-night fold took a `tepna-update` at
+   15:15:06Z, 5 min in. That update touched neither this orchestrator nor any of its 8 closure modules,
+   so THAT run escaped the split. The mechanism did not change, and nothing in the run would have said so.
+
+   THE REMEDY IS A REFUSAL, not a correction: there is no honest way to relabel nights already folded
+   under a code version the parent never saw. So every child STATES the version it ran, the parent holds
+   it against its own, and the first mismatch STOPS the run — children already running finish and report,
+   no new night starts, and the nights nobody looked at are named (§4b: a stop that does not name them
+   reports success about them). It is resumable because a stopped night has no stamp: the same command
+   re-plans exactly those nights and keeps every night this run did stamp.
+
+   TWO facts make up a version, because two different things break:
+     · `codeDigest` — the fold's COMPUTE CLOSURE (COMPUTE_MODULES). Moves the NUMBERS a night gets.
+     · `selfDigest` — this orchestrator's own bytes. Deliberately OUTSIDE the closure (see its note:
+                      hashing it re-staled all 82 stamped nights on every one of ~19 edits a month), so
+                      it moves no number — but it decides planning, dispatch and which night is stamped,
+                      so a run split across two of them records its provenance by two different rules.
+   They are reported separately, so the operator learns WHICH one moved and what that costs.
+
+   ∅ A NULL DIGEST IS NEVER AGREEMENT. An unreadable file, a mangled line and a child whose orchestrator
+   prints no marker at all all read `code-version-unknown` — never "same". That is the one direction in
+   which a default would lose the whole point of the check. */
+const CHILD_CODE_MARK = '##trio-child-code ';
+/** PURE. The one line a child prints to state the code version it ran. */
+function childCodeLine(v) {
+  return CHILD_CODE_MARK + JSON.stringify({ codeDigest: (v && v.codeDigest) || null, selfDigest: (v && v.selfDigest) || null });
+}
+/** PURE. The LAST such line in a child's captured stdout+stderr, or `null` when it printed none.
+ *  LAST, not first: a heap retry re-runs the same night and the live answer is the one printed most
+ *  recently. A line that will not parse leaves the previous GOOD answer standing rather than half of a
+ *  new one — a truncated marker states nothing, and `null` for either field is not a digest. */
+function readChildCode(text) {
+  const pick = (x) => (typeof x === 'string' && x ? x : null);
+  let found = null;
+  for (const line of String(text == null ? '' : text).split('\n')) {
+    const at = line.indexOf(CHILD_CODE_MARK);
+    if (at < 0) continue;
+    try {
+      const o = JSON.parse(line.slice(at + CHILD_CODE_MARK.length));
+      if (o && typeof o === 'object') found = { codeDigest: pick(o.codeDigest), selfDigest: pick(o.selfDigest) };
+    } catch {
+      /* interleaved or cut mid-line: keep the last good answer, never a partial one */
+    }
+  }
+  return found;
+}
+const CODE_SPLIT_REASONS = ['code-split', 'orchestrator-split', 'code-version-unknown'];
+/** PURE. Whether a child's SILENCE about its code version is a finding at all.
+ *
+ *  A child that printed a marker is always compared — it stated another version, and it may have
+ *  written exports under it. A child that printed NONE is compared only if it got far enough to do
+ *  work. A spawn failure (EAGAIN on a loaded box) and a death before module evaluation finished both
+ *  state no version AND fold nothing, so there is no provenance to protect: they stay what they
+ *  already were, one failed night, instead of costing the rest of a 57-night backfill.
+ *
+ *  The case a missing marker MUST still catch is the real one: a child that COMPLETED under an
+ *  orchestrator predating this check — a downgrade, which is a split by definition and prints nothing
+ *  to say so. Worst case a non-zero night delays the catch by one night, and that night wrote nothing. */
+function codeSplitApplies(childCode, code, body) {
+  return !!childCode || code === 0 || !!body;
+}
+/** PURE. `null` when the child ran the parent's code; otherwise the NAMED reason it did not. The
+ *  cascade answers the most specific thing KNOWN: a closure that differs outranks an orchestrator that
+ *  differs (it moved the numbers, not just the bookkeeping), and a digest missing on EITHER side is
+ *  unknown rather than equal. */
+function codeSplit(parent, child) {
+  if (!child) return 'code-version-unknown';
+  const cmp = (a, b) => (typeof a !== 'string' || !a || typeof b !== 'string' || !b ? 'unknown' : a === b ? 'same' : 'differs');
+  const closure = cmp(parent && parent.codeDigest, child.codeDigest);
+  if (closure === 'differs') return 'code-split';
+  if (closure === 'unknown') return 'code-version-unknown';
+  const self = cmp(parent && parent.selfDigest, child.selfDigest);
+  if (self === 'differs') return 'orchestrator-split';
+  if (self === 'unknown') return 'code-version-unknown';
+  return null;
+}
+/** PURE. The operator-facing block for a stop, so `--selftest` can pin that it names the seam, both
+ *  versions, the arithmetic and the resume. */
+function codeSplitReport(stop, counts) {
+  const WHAT = {
+    'code-split': "the fold's compute closure changed under the run, so the nights after the seam got different numbers",
+    'orchestrator-split': 'only the orchestrator changed: the numbers hold, the planning and stamping rules did not',
+    'code-version-unknown': 'the child stated no readable code version, so it cannot be held against the parent'
+  };
+  const id = (v) => `code ${(v && v.codeDigest) || 'null'} · self ${(v && v.selfDigest) || 'null'}`;
+  const nr = counts.notReached;
+  return (
+    `\n${'─'.repeat(64)}\n` +
+    `⊘ STOPPED  : ${stop.reason} — ${WHAT[stop.reason]}\n` +
+    `  seam     : ${stop.night}${stop.node ? ` · ${stop.node}` : ''}\n` +
+    `  parent   : ${id(counts.parent)}\n` +
+    `  child    : ${id(stop.child)}\n` +
+    `  nights   : ${counts.attempted} of ${counts.planned} planned night(s) attempted · ${nr.length} never looked at\n` +
+    `  unreached: ${nr.length ? nr.join(', ') : '(none — the seam fell on the last night of the plan)'}\n` +
+    `  resume   : re-run the same command. A stopped night carries no stamp, so --skip-existing\n` +
+    `             re-plans exactly the nights above and keeps every night this run did stamp.`
+  );
+}
 if (flag('--selftest')) {
   const D = Date.UTC(2026, 6, 25); // floating wall-clock midnight, per the Clock Contract
   const at = (day, h, m = 0) => D + day * 86400e3 + h * 3600e3 + m * 60e3;
@@ -915,6 +1048,96 @@ if (flag('--selftest')) {
   let reads = 0;
   redoReason(SC, 3, 'IN', 'CODE', () => (reads++, 'BODY'));
   eq('an unmoved key reads no body', reads, 0);
+
+  /* ── THE CODE SPLIT ───────────────────────────────────────────────────────────────────────────
+     The whole check is three pure functions, so the seam is pinned here rather than reproduced by
+     deploying over a running backfill. */
+  const PV = { codeDigest: 'CODE', selfDigest: 'SELF' };
+  eq('the same code on both sides is no split', codeSplit(PV, { codeDigest: 'CODE', selfDigest: 'SELF' }), null);
+  eq('a moved closure is a code split — the NUMBERS changed', codeSplit(PV, { codeDigest: 'CODE2', selfDigest: 'SELF' }), 'code-split');
+  eq('a moved orchestrator alone is named apart — the numbers hold', codeSplit(PV, { codeDigest: 'CODE', selfDigest: 'SELF2' }), 'orchestrator-split');
+  eq('both moved reads as the closure, the more specific fact', codeSplit(PV, { codeDigest: 'CODE2', selfDigest: 'SELF2' }), 'code-split');
+  /* ∅ EVERY ABSENCE IS UNKNOWN, NEVER AGREEMENT. A child that printed nothing, a null on either side
+     and an empty string all read the same way: the comparison could not be made. */
+  eq('a child that stated nothing is unknown, not same', codeSplit(PV, null), 'code-version-unknown');
+  eq('a null closure on the child side is unknown', codeSplit(PV, { codeDigest: null, selfDigest: 'SELF' }), 'code-version-unknown');
+  eq('a null closure on the PARENT side is unknown too', codeSplit({ codeDigest: null, selfDigest: 'SELF' }, { codeDigest: 'CODE', selfDigest: 'SELF' }), 'code-version-unknown');
+  eq('two nulls are not a match', codeSplit({ codeDigest: null, selfDigest: null }, { codeDigest: null, selfDigest: null }), 'code-version-unknown');
+  eq('an empty digest is not a digest', codeSplit(PV, { codeDigest: '', selfDigest: 'SELF' }), 'code-version-unknown');
+  eq('a null self is unknown even with a matching closure', codeSplit(PV, { codeDigest: 'CODE', selfDigest: null }), 'code-version-unknown');
+  /* …and a KNOWN closure difference still outranks an unknown orchestrator: the specific fact wins. */
+  eq('a moved closure beside a null self is still the code split', codeSplit(PV, { codeDigest: 'CODE2', selfDigest: null }), 'code-split');
+  eq('every reason the parent can print is in the declared vocabulary', CODE_SPLIT_REASONS.includes(codeSplit(PV, null)), true);
+
+  /* WHEN SILENCE IS A FINDING. The asymmetry is the whole point: a child that never ran folded
+     nothing, so stopping a backfill over it would trade one lost night for forty. */
+  eq('a stated version is always compared, even on a failed night', codeSplitApplies(PV, 1, ''), true);
+  eq('a child that COMPLETED and said nothing is the downgrade case — compared', codeSplitApplies(null, 0, ''), true);
+  eq('…and so is one that said nothing but printed results', codeSplitApplies(null, 1, '    ✓ ECGDex'), true);
+  eq('a spawn failure that ran nothing and said nothing is one failed night, not a stop', codeSplitApplies(null, 1, ''), false);
+  eq('…and a death before module evaluation reads the same way', codeSplitApplies(null, 134, ''), false);
+
+  /* The wire. The marker must survive being emitted beside a child's own output and must NOT be
+     picked up by the parent's per-night body filter, which keeps lines indented 4+ and led by a
+     result glyph. */
+  const J = JSON.stringify;
+  eq('a round trip reads back what was written', J(readChildCode(childCodeLine(PV))), J(PV));
+  eq('the marker is not indented, so the body filter drops it', /^\s{4,}[✓✗⊘·⏱⚖]/.test(childCodeLine(PV)), false);
+  eq('no marker at all is null — never an empty version', readChildCode('    ✓ 2026-07-19 folded\n'), null);
+  eq('a child prints it among its own lines', J(readChildCode(`noise\n${childCodeLine(PV)}\n    ✓ done\n`)), J(PV));
+  eq(
+    'the LAST marker wins — a heap retry re-runs the night into the same buffer',
+    J(readChildCode(`${childCodeLine(PV)}\n${childCodeLine({ codeDigest: 'C2', selfDigest: 'S2' })}\n`)),
+    J({ codeDigest: 'C2', selfDigest: 'S2' })
+  );
+  eq('a cut line keeps the last GOOD answer, never half of a new one', J(readChildCode(`${childCodeLine(PV)}\n##trio-child-code {"codeDig`)), J(PV));
+  eq('a marker that is not an object states nothing', readChildCode('##trio-child-code "CODE"\n'), null);
+  eq('a non-string digest is not a digest', J(readChildCode('##trio-child-code {"codeDigest":7,"selfDigest":"SELF"}\n')), J({ codeDigest: null, selfDigest: 'SELF' }));
+
+  /* The report. §4b: a stop that does not NAME the nights nobody looked at reports success about them. */
+  const REP = codeSplitReport(
+    { reason: 'code-split', night: '2026-07-19', node: 'ECGDex', child: { codeDigest: 'C2', selfDigest: 'S2' } },
+    { parent: PV, planned: 57, attempted: 12, notReached: ['2026-07-20', '2026-07-21'] }
+  );
+  eq('the stop names its reason', REP.includes('code-split'), true);
+  eq('…the seam', REP.includes('2026-07-19 · ECGDex'), true);
+  eq('…both code versions', REP.includes('code CODE · self SELF') && REP.includes('code C2 · self S2'), true);
+  eq('…the arithmetic', REP.includes('12 of 57 planned night(s) attempted · 2 never looked at'), true);
+  eq('…every night nobody looked at, by name', REP.includes('2026-07-20, 2026-07-21'), true);
+  eq('…and how to resume', REP.includes('--skip-existing'), true);
+  eq(
+    'a seam on the last night says so instead of printing an empty list',
+    codeSplitReport({ reason: 'orchestrator-split', night: '2026-07-19', node: null, child: PV }, { parent: PV, planned: 3, attempted: 3, notReached: [] }).includes('the seam fell on the last night'),
+    true
+  );
+
+  /* The verdict over a stopped run. The nights nobody folded are EXCLUDED, so the gate never reports
+     them as nights that landed nothing. */
+  const L5 = ['a', 'b', 'c', 'd', 'e'].map((k) => ({ night: k, landed: k === 'a' || k === 'b' ? 3 : 0 }));
+  const stopV = foldVerdict(L5, { stopped: ['c', 'd', 'e'], stopReason: 'code-split' });
+  eq('a stopped run is UNDERPOWERED, not PASS', stopV.status, 'UNDERPOWERED');
+  eq('…and its population excludes what it never examined', J([stopV.population.checked, stopV.population.excluded, stopV.population.eligible]), J([2, 3, 5]));
+  eq('…checked + excluded = eligible', stopV.population.checked + stopV.population.excluded === stopV.population.eligible, true);
+  eq('…the reason carries both counts as numbers', /after 2 of 5 admitted night\(s\); 3 never examined/.test(stopV.reason), true);
+  eq('…and the result lists only the nights it looked at', J(stopV.result.nights.map((r) => r.night)), J(['a', 'b']));
+  eq('…naming how many it did not', stopV.result.notExamined, 3);
+  eq('…under a valid verdict', Verdict.validate(stopV).ok, true);
+  const stopShort = foldVerdict(L5, { stopped: ['d', 'e'], stopReason: 'orchestrator-split' });
+  eq('a shortfall among the examined nights is named beside the stop', /of those examined, 1 of 3 admitted night\(s\) landed fewer than 3/.test(stopShort.reason), true);
+  eq('…and the stop still decides the status', stopShort.status, 'UNDERPOWERED');
+  const stopFirst = foldVerdict(L5, { stopped: ['a', 'b', 'c', 'd', 'e'], stopReason: 'code-version-unknown' });
+  eq('a seam on the FIRST night examined nothing, so it is NOT_RUN', stopFirst.status, 'NOT_RUN');
+  eq('…carrying no result, because nothing was measured', stopFirst.result, null);
+  eq('…and still a valid verdict', Verdict.validate(stopFirst).ok, true);
+  eq('…which a PASS over zero could never be', stopFirst.population.checked, 0);
+  /* The no-stop path is byte-identical to before — this is the leg that says so. */
+  const plain = foldVerdict(L5);
+  eq('with no stop every night is checked', J([plain.population.checked, plain.population.excluded]), J([5, 0]));
+  eq('…and the status is the ordinary shortfall', plain.status, 'SHORTFALL');
+  eq('…with the ordinary reason', plain.reason, '3 of 5 admitted night(s) landed fewer than 3 node-exports: c (0/3), d (0/3), e (0/3)');
+  eq('…and no notExamined number where nothing was excluded (∅)', plain.result.notExamined, null);
+  eq('the ordinary fold line is unchanged', foldVerdictLine(plain).includes('2 of 5 admitted night(s) landed all 3 node-exports'), true);
+  eq('a stopped fold line says what it never examined', foldVerdictLine(stopV).includes('2 of 2 examined night(s) landed all 3 node-exports (3 of 5 never examined)'), true);
   // inputContent reads real files: two synthetic inputs in a scratch dir, removed after.
   {
     const tmp = mkdtempSync(join(os.tmpdir(), 'trio-content-'));
@@ -1593,6 +1816,15 @@ if (flag('--selftest')) {
   eq('a null plan is UNMEASURED, never a classification', UR(null, 3, 'ok'), 'unmeasured');
   eq('an unmeasured export count is UNMEASURED too', UR(THREE, null, 'ok'), 'unmeasured');
   eq('every reason it can return is in the printed vocabulary', UNSTAMPED_REASONS.includes(UR(['OxyDex'], 1, 'absent')), true);
+  /* The night a stopped run never reached. Without its own reason it reads as `exports-missing`,
+     under a tally line claiming re-folding cannot cure it — and re-folding is the whole resume. */
+  eq('a night the run never reached is NOT-ATTEMPTED, not a half-written one', unstampedReason(THREE, 0, 'absent', false), 'not-attempted');
+  eq('…and it outranks the input-absent shape it would otherwise borrow', unstampedReason(['OxyDex'], 0, 'absent', false), 'not-attempted');
+  eq('…but an unreadable stamp on disk still outranks it', unstampedReason(THREE, 0, 'bad', false), 'stamp-unreadable');
+  eq('an attempted night is classified exactly as before', unstampedReason(THREE, 2, 'absent', true), 'exports-missing');
+  eq('∅ a caller that cannot know passes undefined, and undefined is not false', unstampedReason(THREE, 2, 'absent', undefined), 'exports-missing');
+  eq('…nor is any other falsy value a measurement of "no"', unstampedReason(THREE, 2, 'absent', 0), 'exports-missing');
+  eq('the new reason is in the printed vocabulary too', UNSTAMPED_REASONS.includes(unstampedReason(THREE, 0, 'absent', false)), true);
   /* The tally. An absent line is the claim that every planned night stamped, so a run with no
      unstamped night must print NOTHING rather than a zero. */
   eq('no unstamped night prints no tally', foldReasonTally([{ key: 'a', notOkReason: null }]), '');
@@ -1601,6 +1833,16 @@ if (flag('--selftest')) {
     'the tally counts per reason in the vocabulary order',
     foldReasonTally([{ notOkReason: 'exports-missing' }, { notOkReason: 'input-absent' }, { notOkReason: 'input-absent' }]).split(': ')[1],
     '2 input-absent · 1 exports-missing  (input-absent cannot be cured by re-folding)'
+  );
+  eq(
+    'the tally order follows the precedence cascade: not-attempted ahead of what it outranks',
+    foldReasonTally([{ notOkReason: 'exports-missing' }, { notOkReason: 'not-attempted' }, { notOkReason: 'input-absent' }]).split(': ')[1],
+    '1 not-attempted · 1 input-absent · 1 exports-missing  (input-absent cannot be cured by re-folding)'
+  );
+  eq(
+    'a tally of nothing but unreached nights drops the gloss, which is about input-absent',
+    foldReasonTally([{ notOkReason: 'not-attempted' }, { notOkReason: 'not-attempted' }]).split(': ')[1],
+    '2 not-attempted'
   );
 
   /* ── THE FILENAME STAMP OWNER — `parse14` / `parse8_6` delegate to `DexClock.fileStamp` ────────
@@ -1816,6 +2058,26 @@ function inputContent(p) {
   }
   return h.digest('hex').slice(0, 16);
 }
+/* ── THE ORCHESTRATOR'S OWN IDENTITY, beside the closure's ────────────────────────────────────────
+   `CODE_DIGEST` deliberately excludes this file, which is right for the STAMP and not enough to answer
+   "did my child run my code" — the orchestrator decides the plan and writes the record. So the version
+   a child states is the PAIR (see THE CODE SPLIT). `sha256File` is a hoisted `function` declaration, so
+   it is callable from here even though it is written far below. An unreadable file is `null`, which
+   `codeSplit` reads as unknown and never as agreement (§∅). */
+const SELF_DIGEST = (() => {
+  try {
+    return sha256File(__filename).slice(0, 16);
+  } catch {
+    return null;
+  }
+})();
+const CODE_VERSION = { codeDigest: CODE_DIGEST, selfDigest: SELF_DIGEST };
+/* A CHILD STATES ITS VERSION BEFORE IT DOES ANY WORK. First, so a night that dies of heap exhaustion or
+   throws inside a node has still told the parent what code it was running: the split is the parent's
+   question, and a child that answered it only on success would hide the case where it matters most. The
+   marker carries NO leading whitespace, so the parent's per-night body filter never prints it. */
+if (CHILD) console.log(childCodeLine(CODE_VERSION));
+
 /* `--code-digest` — the digest of the tree THIS process is running from, the one number a `.trio-stamp` records
    as `codeDigest` and no other mode printed (residue 2026-10-12-trio-batch-prints-no-current-tree-digest).
    It sits HERE, above the capture-root scan, so it needs no `--src` and touches nothing; it prints the same
@@ -3184,9 +3446,19 @@ function plannedNodes(plan) {
    from a closed vocabulary. A corrupt claim outranks everything, then the structural case, because a
    night missing an input is missing its exports BECAUSE of that and the deeper reason is the one
    worth recording. */
-function unstampedReason(planned, exports, stampState) {
+/* `attempted` is the one fact only the DISPATCH knows, so it arrives last and optional: every
+   existing caller passes nothing, and `undefined` is NOT `false` (§∅ — a caller that cannot know
+   must not be read as having measured "no"). Only an explicit `false` classifies.
+
+   It outranks both shapes below it because both would describe the night as defective. A night the
+   run stopped before reaching has 0 exports and no stamp, and `exports-missing` rides a tally line
+   reading "input-absent cannot be cured by re-folding" — the opposite of true here, where re-folding
+   is EXACTLY the cure. An unreadable stamp from an earlier run still outranks it: that is a fact
+   about a file on disk, and it is the more actionable one. */
+function unstampedReason(planned, exports, stampState, attempted) {
   if (!Array.isArray(planned) || !Number.isFinite(exports)) return 'unmeasured';
   if (stampState === 'bad') return 'stamp-unreadable';
+  if (attempted === false) return 'not-attempted';
   if (planned.length < TRIO_NODES.length) return 'input-absent';
   if (exports < TRIO_NODES.length) return 'exports-missing';
   if (stampState !== 'ok') return 'stamp-absent';
@@ -3225,7 +3497,10 @@ function planFiles(plans) {
   return out;
 }
 
-function writeFoldLedger(plans, { dry }) {
+function writeFoldLedger(plans, { dry, notAttempted }) {
+  /* A Set, not a list scan per night: the caller holds night KEYS and this runs once per planned
+     night. An absent set means the run reached every night it planned, which is the ordinary case. */
+  const unreached = new Set(Array.isArray(notAttempted) ? notAttempted : []);
   const nights = plans.map((p) => {
     const dir = join(OUT, p.key);
     let st = null;
@@ -3248,7 +3523,7 @@ function writeFoldLedger(plans, { dry }) {
       ok: !!st && exports === TRIO_NODES.length,
       plannedNodes: planned,
       exports,
-      notOkReason: unstampedReason(planned, exports, stampState)
+      notOkReason: unstampedReason(planned, exports, stampState, !unreached.has(p.key))
     };
   });
   const record = buildRecord({ at: new Date().toISOString(), codeDigest: CODE_DIGEST, srcRoots: [SRC], nights, files: planFiles(plans) });
@@ -3277,7 +3552,11 @@ function foldReasonTally(nights) {
   for (const n of nights || []) if (n && n.notOkReason) seen.set(n.notOkReason, (seen.get(n.notOkReason) || 0) + 1);
   if (!seen.size) return '';
   const parts = UNSTAMPED_REASONS.filter((k) => seen.has(k)).map((k) => `${seen.get(k)} ${k}`);
-  return `\nunstamped     : ${parts.join(' · ')}  (input-absent cannot be cured by re-folding)`;
+  /* The gloss is ABOUT `input-absent`, so it is printed only when that reason is in the tally. A
+     tally of nothing but `not-attempted` carried it until now, and it says the opposite of the truth
+     there: a night the run never reached is cured by re-folding, which is what the resume does. */
+  const gloss = seen.has('input-absent') ? '  (input-absent cannot be cured by re-folding)' : '';
+  return `\nunstamped     : ${parts.join(' · ')}${gloss}`;
 }
 const foldLedgerLine = (r) =>
   `fold ledger   : ${r.record.nightCount} night(s) · ${r.record.fileCount} file(s) · fileSet ${r.record.fileSetDigest} · code ${r.record.codeDigest}` +
@@ -3382,6 +3661,9 @@ if (!CHILD && work.length >= 1 && (work.length > 1 || planConcurrency().jobs > 1
   const CHILD_STDIO_GRACE_MS = 5000;
   const nightOutcome = new Map(); // night key → { ok, total } so the parent can stamp a fully-green night
   const nightStart = new Map(); // night key → ms when its first split leg was dispatched
+  const nightSplit = new Map(); // night key → the code-split reason a child of it reported (no stamp follows)
+  const attempted = new Set(); // night keys at least one child of which settled — the honest denominator
+  let codeStop = null; // the LATCH: { reason, night, node, child } of the FIRST child that did not run our code
   let done = 0,
     failed = 0;
   const oomRetry = []; // nights that died of heap exhaustion, retried ALONE after the pool drains
@@ -3465,6 +3747,22 @@ if (!CHILD && work.length >= 1 && (work.length > 1 || planConcurrency().jobs > 1
         console.log(`\n▸ ${p.key}${node ? ` · ${node}` : ''}  [${tag}]${code === 0 ? '' : `  ✗ child exit ${code}`}`);
         const report = childReport(code, body, out);
         if (report) console.log(report);
+        attempted.add(p.key);
+        /* THE CODE SPLIT, read per child. HERE is where the question is answerable: `out` is complete,
+           so this child's identity line is in it whatever it did afterwards. The latch is set ONCE —
+           the first mismatch is the seam, and every later child would only repeat it. The run is not
+           torn down from here: the workers stop taking new jobs (see the pool below) and the children
+           already running are allowed to finish and report, because killing them would waste computed
+           nights and leave half-written folders behind. */
+        const childCode = readChildCode(out);
+        const split = codeSplitApplies(childCode, code, body) ? codeSplit(CODE_VERSION, childCode) : null;
+        if (split) {
+          nightSplit.set(p.key, split);
+          if (!codeStop) {
+            codeStop = { reason: split, night: p.key, node: node || null, child: childCode };
+            console.log(`    ⊘ ${p.key}${node ? ` · ${node}` : ''}: ${split} — this child did not run the parent's code; no further night starts`);
+          }
+        }
         if (code !== 0) {
           failed++;
           /* A heap death is deferred to the retry phase rather than retried here. Retrying in place
@@ -3488,7 +3786,12 @@ if (!CHILD && work.length >= 1 && (work.length > 1 || planConcurrency().jobs > 1
               .filter((f) => /\.node-export\.json$/.test(f) && since != null && statSync(join(dir, f)).mtimeMs >= since)
               .sort();
             const stale = TRIO_NODES.filter((n) => !fresh.includes(`${n}_${p.key}.node-export.json`));
-            if (nJson === TRIO_NODES.length && stale.length)
+            /* A SPLIT NIGHT GETS NO STAMP. In this path the PARENT writes the stamp, with its OWN
+               `CODE_DIGEST` — the one record it is not entitled to make here, because another tree
+               computed the legs. Withholding it is also what makes the stop resumable: the next run
+               re-plans the night instead of trusting an era nobody measured. */
+            if (nightSplit.has(p.key)) console.log(`    ⊘ ${p.key}: no stamp — ${nightSplit.get(p.key)}; the parent cannot attest a code version it did not run`);
+            else if (nJson === TRIO_NODES.length && stale.length)
               console.log(`    ⊘ ${p.key}: no stamp — ${stale.join(', ')} export predates this fold (the leg did not land; an earlier fold's file is on disk)`);
             else if (nJson === TRIO_NODES.length)
               writeFileSync(
@@ -3523,7 +3826,7 @@ if (!CHILD && work.length >= 1 && (work.length > 1 || planConcurrency().jobs > 1
       }
     });
   const workers = Array.from({ length: Math.min(plan.jobs, queue.length) }, async () => {
-    while (queue.length) await runOne(queue.shift());
+    while (queue.length && !codeStop) await runOne(queue.shift());
   });
   await Promise.all(workers);
 
@@ -3539,7 +3842,10 @@ if (!CHILD && work.length >= 1 && (work.length > 1 || planConcurrency().jobs > 1
      run where the siblings happen to finish first it would look identical to this code. "It was
      alone" and "it is guaranteed alone" are indistinguishable on a passing run; only one of them
      survives a busy box. */
-  if (oomRetry.length) {
+  /* A heap retry re-reads the tree, so launching one after a split would fold a night under the code
+     the parent already refused to attest. The nights stay unstamped and the resume picks them up. */
+  if (oomRetry.length && codeStop) console.log(`\nheap retry    : ${oomRetry.length} night(s) died of heap exhaustion and were NOT retried — the run stopped at a code split`);
+  if (oomRetry.length && !codeStop) {
     console.log(`\n${'─'.repeat(64)}`);
     console.log(`heap retry    : ${oomRetry.length} night(s) died of heap exhaustion at ${heapMB} MB — retrying ALONE at ${RETRY_HEAP_MB} MB`);
     for (const job of oomRetry) {
@@ -3556,10 +3862,17 @@ if (!CHILD && work.length >= 1 && (work.length > 1 || planConcurrency().jobs > 1
   publishPopulation(work.length);
   console.log(`nights        : ${work.length} planned · ${complete} complete trio(s) on disk${failed ? ` · ${failed} child failure(s)` : ''}`);
   console.log(`wall-clock    : ${secs.toFixed(0)}s  (${(secs / Math.max(1, work.length)).toFixed(0)}s/night at ${plan.jobs}×${splitNodes ? `, nodes split ${TRIO_NODES.length}-way` : ''})`);
-  console.log(foldLedgerLine(writeFoldLedger(trio, { dry: DRY })));
-  console.log(foldVerdictLine(writeFoldVerdict(LIMIT ? trio.slice(0, LIMIT) : trio, gateRun)));
+  /* The nights NOBODY LOOKED AT. A night with some legs attempted is not here: it is attempted, it
+     stamped nothing, and the resume re-plans it on that. */
+  const notReached = work.map((p) => p.key).filter((k) => !attempted.has(k));
+  if (codeStop) console.log(codeSplitReport(codeStop, { parent: CODE_VERSION, planned: work.length, attempted: attempted.size, notReached }));
+  console.log(foldLedgerLine(writeFoldLedger(trio, { dry: DRY, notAttempted: codeStop ? notReached : [] })));
+  console.log(foldVerdictLine(writeFoldVerdict(LIMIT ? trio.slice(0, LIMIT) : trio, gateRun, { stopped: codeStop ? notReached : [], stopReason: codeStop && codeStop.reason })));
   console.log(`\nnext: node tools/tch-multinight.mjs --dir ${opt('--out', 'uploads/trio')}`);
-  process.exit(failed ? 1 : 0);
+  /* EXIT 3 IS THE SPLIT, and it is distinct from 1 on purpose: a child failure is a night to look at,
+     a split is a DEPLOY that landed on a running backfill, and the unit's journal line is the only place
+     the operator sees either. It outranks `failed` because every failure after the seam is unattributable. */
+  process.exit(codeStop ? 3 : failed ? 1 : 0);
 }
 
 /* ── 4 · compute + scrub + write ─────────────────────────────────────────── */
