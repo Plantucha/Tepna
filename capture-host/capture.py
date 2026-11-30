@@ -10262,14 +10262,15 @@ async def rssi_poller(adapter_mac, cfg: dict, root: str | None = None):
                         # survive it. Keep those skips: the archived nights are immutable. An
                         # un-polled row is not a measurement; it is blank (§∅).
                         st.get("battery") if connected else None,
-                        # NO PRODUCER EXISTS FOR EITHER OF THESE, and this read is why they look wired.
-                        # Nothing in the tree puts the two keys into STATUS, so both cells are blank in
-                        # every row the box has ever written. The reads stay as the seam a real counter
-                        # would land on; `writers.UNPRODUCED_LINK_COLUMNS` holds the measurement, the
-                        # reason the pair is neither wired nor retired, and the declaration the night's
-                        # own README carries.
-                        st.get("frames_dropped"),
-                        st.get("frames_duplicated"),
+                        # `st.get("frames_dropped")` and `st.get("frames_duplicated")` WERE READ HERE,
+                        # and that read is the only reason the pair ever looked wired: nothing in this
+                        # tree puts either key into STATUS, so both cells were blank in all 705 328 rows
+                        # the box has written. Both columns are retired as of 2026-11-30 —
+                        # `writers.RETIRED_LINK_COLUMNS` holds the measurement and why there is no
+                        # producer to wire (a BLE notification stream exposes no loss or duplication
+                        # counter, and `loss_audit` measures per-STREAM gaps, not per-link frames). Do
+                        # not re-add a seam for a counter that does not exist: a cell this sampler could
+                        # only fill by inventing a denominator is the §∅ defect, not a placeholder.
                         st.get("link_epoch"),  # E5: the reconnect count the 25 s sampling can't miss
                         addr,  # the identity a rename cannot break
                         st.get("battery_mv"),  # volts, where the device reports them — else blank
