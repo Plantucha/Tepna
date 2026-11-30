@@ -156,6 +156,24 @@
     return '<div class="eg-row"><span>' + evBadge(label) + ' ' + esc(label) + '</span><b>' + esc(val) + (sub ? '</b> <span class="kpi-sub">' + esc(sub) + '</span>' : '</b>') + '</div>';
   }
 
+  /* HOW THE STAGED CHANNEL WAS CHOSEN, in words (row
+     `2026-11-30-eegdex-channel-pick-follows-edf-header-order`). The ingest names its rule and every
+     label the EEG pattern matched; a file with two derivations then says so beside the one it staged.
+     A summary that carries no rule prints nothing, never a guessed rule. */
+  var CHANNEL_RULE_TEXT = {
+    'first-eeg-label-in-header-order': 'first EEG label in the header order',
+    'first-electrode-in-packing-order': 'first electrode in the device packing order',
+    named: 'named by the reader'
+  };
+  function channelRuleNote(summary) {
+    if (!summary || !summary.channelRule) return '';
+    var text = CHANNEL_RULE_TEXT[summary.channelRule] || summary.channelRule;
+    var others = (summary.channelCandidates || []).filter(function (l) {
+      return l !== summary.channel;
+    });
+    return others.length ? text + '; the file also carries ' + others.join(', ') : text;
+  }
+
   /* §🔒.5 — the clock has ONE formatter. This file never builds a second one: with EEGDSP absent the
      cell reads as an em dash, which is an absent stamp and not a guessed one. */
   function clock(tMs) {
@@ -440,7 +458,7 @@
     var scored = q.nEpochs != null && q.nUnscorable != null ? q.nEpochs - q.nUnscorable : summary.nEpochs != null && q.nUnscorable != null ? summary.nEpochs - q.nUnscorable : null;
     out += row('% Analyzable', pct(q.analyzablePct), (scored == null ? '—' : scored) + ' of ' + (summary.nEpochs == null ? '—' : summary.nEpochs) + ' epochs scored');
     /* Every label below sits on the registry's meta denylist, so none of them mints a badge. */
-    out += row('Channel', summary.channel || '—', summary.source ? 'source ' + summary.source : '');
+    out += row('Channel', summary.channel || '—', [summary.source ? 'source ' + summary.source : '', channelRuleNote(summary)].filter(Boolean).join(' · '));
     out += row('Sample rate', summary.fs == null ? '—' : num(summary.fs, 0) + ' Hz', '');
     out += row('Duration', summary.durSec == null ? '—' : num(summary.durSec / 60, 0) + ' min', '');
     out += row('Start', clock(summary.t0Ms), summary.t0Reason || '');

@@ -412,6 +412,10 @@
     "nUnscorable": 0,
     "nEpochs": 60,
     "t0Reason": null,
+    "channelRule": "first-eeg-label-in-header-order",
+    "channelCandidates": [
+      "EEG C4-A1"
+    ],
     "refused": {
       "contactPct": {
         "value": null,

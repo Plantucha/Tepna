@@ -270,7 +270,14 @@ import { EEGUI } from './eegdex-render.js';
       setStatus(label + ' — ' + RESULT.err + (RESULT.reason ? ' (' + RESULT.reason + ')' : ''));
       return;
     }
-    setStatus(label + ' · channel ' + frame.channel + note);
+    /* The pick rule on success too, not only on a refusal: a second EEG derivation in the same file
+       is a fact the reader needs beside the one this node staged. */
+    var others = (frame.channelCandidates || []).filter(function (l) {
+      return l !== frame.channel;
+    });
+    setStatus(
+      label + ' · channel ' + frame.channel + (others.length ? ' (' + (frame.channelRule === 'named' ? 'named' : 'the first EEG label') + '; also in the file: ' + others.join(', ') + ')' : '') + note
+    );
     setExportReady(true);
   }
 
