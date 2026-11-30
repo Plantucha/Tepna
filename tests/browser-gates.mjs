@@ -27,8 +27,8 @@ import { aggregateChildren, makeVerdict } from '../tools/verdict-emit.mjs';
    a literal 8 against nine declared bundles. One number, one source. */
 import { createRequire } from 'node:module';
 const ManifestGate = createRequire(import.meta.url)('../manifest-gate.js');
-/* The browser realm's skip budget, read from the SAME file the Node lane's allow-list lives in.
-   Unreadable or absent ⇒ null, and `auditBrowserSkips` fails on it: a lost budget must not silently
+/* The browser realm's skip pins, read from the SAME file the Node lane's allow-list lives in.
+   Unreadable or absent ⇒ null, and `auditBrowserSkips` fails on it: a lost pin block must not silently
    re-open the door it closed (`tests/run-tests.mjs` fails closed on the allow-list for one reason). */
 const BROWSER_LANE = (() => {
   try {
@@ -92,33 +92,41 @@ export function verdictSample() {
   );
 }
 
-/* ── THE BROWSER REALM'S SKIP BUDGET — residue 2026-11-08-the-browser-lane-has-no-skip-budget ──
+/* ── THE BROWSER REALM'S SKIP PINS — residue 2026-11-08-the-browser-lane-has-no-skip-budget ──
    `tests/expected-skips.json` opens with "Every skip the suite emits MUST appear here, or the run
    REDS", and `auditSkips` enforces that in `tests/run-tests.mjs` alone. `Dex-Test-Suite.html` names
    the file nowhere. Muse planted a browser-only skip and this gate stayed green at 189 of 188.
 
-   WHY A BUDGET AND NOT `auditSkips` HERE. The Node allow-list keys a skip on `group :: test` plus a
-   declared reason substring. Measured 2026-11-10 in a fresh worktree of `origin/main`: the browser
-   realm's headless floor emits 197 skips over 941 groups, so per-skip entries would pin 197 realm
-   differences as reviewable lines. Worse, 20 of those skips hand `T.skip` a reason as the NAME and
-   no detail, and `auditSkips` reads `t.detail` — an entry for one of them reds as `reason-drift`
-   forever, and an entry with no `detail` reds as `no-declared-reason`. So the realm gets three
-   numbers, each with its own tooth:
+   PINS, NOT A BUDGET (residue 2026-11-30-the-browser-skip-ceiling-sits-at-its-own-census). From
+   2026-11-10 the realm had one `budget` number, a ceiling that "may only shrink". It rose ten times
+   in nineteen days (190 → 200), each time to meet the next new skip, and on 2026-11-30 it sat at its
+   own census of 200: no headroom, and nothing ever paid slack back. Measured that day in a
+   corpus-free worktree of `origin/main` at eb12b8971: 200 skips over 182 groups, 0 duplicate
+   `group :: test` keys, 86 carrying `Node-lane only` and about 150 that can never run in a browser.
+   A count cannot see a swap, and a ceiling that rises to meet each skip measures nothing.
 
-     · `budget` CEILINGS the count and may only shrink. It is one-sided on purpose: 15 of the 197
-       skips need a gitignored recording, so a checkout that HAS the corpus runs them and the count
-       falls. The gate prints the slack and stays green. CI carries no corpus, so there the ceiling
-       sits tight against the measured number and a planted skip reds.
-     · `reasonClasses` declares every reason a browser skip may carry. A novel reason reds whatever
-       the count does, which is the swap a ceiling alone cannot see.
-     · `reasonInNameOnly` pins the 20 reason-in-name skips and reds the 21st.
+   So every browser skip is PINNED by its `group :: test` key in `browserLane.pins`. The key reads
+   no detail, so the 20 reason-in-name skips pin like the rest (the 2026-11-10 objection to per-skip
+   entries was `auditSkips` reading `t.detail`; this key does not). Four teeth:
+
+     · an UNPINNED skip reds and names its leg. A new skip adds its own pin line in its own diff,
+       so it spends no shared slack and the reviewer sees exactly which leg stood down.
+     · a STALE pin (a pinned key that did not skip) reds: the leg now runs, or was renamed, so the
+       pin goes. That is the payback a one-sided ceiling never had. `browserLane.corpusPins` holds
+       the skips that need a gitignored recording: a checkout WITH the corpus runs them, so a stale
+       corpus pin is printed and tolerated. CI carries no corpus, so there every pin skips.
+     · `reasonClasses` declares every reason a browser skip may carry; a novel reason reds.
+     · `reasonInNameOnly` pins the count of reason-in-name skips and reds the next one.
 
    Pure, so every arm is planted in the selftest below without a browser. */
+export const pinKey = (r) => String(r.group) + ' :: ' + String(r.test);
 export function auditBrowserSkips(census, cfg) {
-  if (!census) return ['the browser skip census is unreadable (ALL_GROUPS absent) — this budget examined NOTHING, so it cannot pass'];
+  if (!census) return ['the browser skip census is unreadable (ALL_GROUPS absent) — this audit examined NOTHING, so it cannot pass'];
   const c = cfg || {};
-  if (typeof c.budget !== 'number' || !Array.isArray(c.reasonClasses) || typeof c.reasonInNameOnly !== 'number') {
-    return ['tests/expected-skips.json carries no readable `browserLane` budget — the browser realm would run with no skip ceiling at all, which is the state the row logged'];
+  if (!Array.isArray(c.pins) || !Array.isArray(c.corpusPins) || !Array.isArray(c.reasonClasses) || typeof c.reasonInNameOnly !== 'number') {
+    return [
+      'tests/expected-skips.json carries no readable `browserLane` pin block — the browser realm would run with no skip audit at all, which is the state residue 2026-11-08-the-browser-lane-has-no-skip-budget logged'
+    ];
   }
   const rows = census.rows || [];
   /* The reason is the detail, or the test NAME when the leg passed no detail — the 20 above. */
@@ -130,16 +138,28 @@ export function auditBrowserSkips(census, cfg) {
       .join('  |  ');
   const inName = rows.filter((r) => !String(r.detail || '').trim());
   const undeclared = rows.filter((r) => !c.reasonClasses.some((k) => reasonOf(r).indexOf(k) >= 0));
+  const pinned = new Set([...c.pins, ...c.corpusPins]);
+  const skipped = new Set(rows.map(pinKey));
+  const unpinned = rows.filter((r) => !pinned.has(pinKey(r)));
+  const stale = c.pins.filter((k) => !skipped.has(k));
   const fails = [];
-  if (rows.length > c.budget) {
+  if (unpinned.length) {
     fails.push(
-      'the browser realm emits ' +
-        rows.length +
-        ' skips over ' +
-        census.floorGroups +
-        ' headless-floor groups, above the declared budget of ' +
-        c.budget +
-        ' — a skip SHRINKS this gate, so raising `browserLane.budget` in tests/expected-skips.json is a deliberate act that owes a justification'
+      unpinned.length +
+        ' browser skip(s) carry no pin — a skip SHRINKS this gate, so add its `group :: test` key to `browserLane.pins` in tests/expected-skips.json and justify it in the PR, or make the leg run: ' +
+        named(unpinned)
+    );
+  }
+  if (stale.length) {
+    const groups = new Set(census.groups || []);
+    const why = (k) => (census.groups && !groups.has(k.slice(0, k.lastIndexOf(' :: '))) ? ' [group absent]' : ' [leg ran]');
+    fails.push(
+      stale.length +
+        ' pin(s) in `browserLane.pins` match no skip in this run — the leg now runs or was renamed, so delete the pin (this is how the realm pays back): ' +
+        stale
+          .slice(0, 4)
+          .map((k) => k.slice(0, 110) + why(k))
+          .join('  |  ')
     );
   }
   if (inName.length > c.reasonInNameOnly) {
@@ -241,30 +261,44 @@ function selftest() {
   );
   eq(browserGatesVerdict([], AT).status, 'NOT_RUN', '§3d plant · nothing ran ⇒ NOT_RUN');
   eq(verdictSample().status === 'PASS' && verdictSample().producedBy.commit === null, true, '§3d · --verdict-sample: five scratch legs ⇒ PASS, no commit');
-  /* ── the browser skip budget · row 2026-11-08-the-browser-lane-has-no-skip-budget ───────────── */
-  const CFG = { budget: 3, reasonClasses: ['Node-lane only', 'browser lane cannot'], reasonInNameOnly: 1 };
+  /* ── the browser skip pins · rows 2026-11-08-the-browser-lane-has-no-skip-budget, 2026-11-30-the-browser-skip-ceiling-sits-at-its-own-census ── */
   const row = (test, detail) => ({ group: 'G', test, detail });
-  const cen = (rows) => ({ floorGroups: 900, rcGroups: 12, rows });
-  const AT_CEIL = [row('a', 'Node-lane only — fs'), row('b', 'browser lane cannot import tools/x.mjs'), row('Y not in env — Node-lane only', '')];
-  eq(auditBrowserSkips(cen(AT_CEIL), CFG).length, 0, 'skip budget · at the ceiling, every reason declared, one reason-in-name ⇒ clean');
-  const over = auditBrowserSkips(cen([...AT_CEIL, row('d', 'Node-lane only — fs')]), CFG);
+  const cen = (rows, groups = ['G']) => ({ floorGroups: 900, rcGroups: 12, groups, rows });
+  const PINNED = [row('a', 'Node-lane only — fs'), row('b', 'browser lane cannot import tools/x.mjs'), row('Y not in env — Node-lane only', '')];
+  const CFG = { pins: PINNED.map(pinKey), corpusPins: ['G :: c'], reasonClasses: ['Node-lane only', 'browser lane cannot', 'committed input absent'], reasonInNameOnly: 1 };
+  const CORPUS = row('c', 'committed input absent — uploads/ is gitignored');
+  eq(auditBrowserSkips(cen([...PINNED, CORPUS]), CFG).length, 0, 'skip pins · every skip pinned, every pin skipped, one reason-in-name ⇒ clean');
+  eq(auditBrowserSkips(cen(PINNED), CFG).length, 0, 'skip pins · a corpus pin that RAN is tolerated — a corpus-bearing checkout runs that leg');
+  const extra = auditBrowserSkips(cen([...PINNED, row('d', 'Node-lane only — fs')]), CFG);
+  eq(extra.length === 1 && /1 browser skip\(s\) carry no pin/.test(extra[0]) && /G :: Node-lane only — fs/.test(extra[0]), true, 'skip pins plant · ONE unpinned skip ⇒ FAIL, the leg named');
+  const swap = auditBrowserSkips(cen([PINNED[0], PINNED[2], row('d', 'Node-lane only — fs')]), CFG);
   eq(
-    over.length === 1 && /4 skips over 900 headless-floor groups, above the declared budget of 3/.test(over[0]),
+    swap.length === 2 && /carry no pin/.test(swap[0]) && /1 pin\(s\) .* match no skip/.test(swap[1]) && /G :: b \[leg ran\]/.test(swap[1]),
     true,
-    'skip budget plant · ONE skip over the ceiling ⇒ FAIL, the count and the budget named'
+    'skip pins plant · a SWAP at the same count ⇒ FAIL twice: the new leg unpinned, the old pin stale (the case a count cannot see)'
   );
-  eq(auditBrowserSkips(cen([row('a', 'Node-lane only — fs')]), CFG).length, 0, 'skip budget · UNDER the ceiling is clean — a corpus-bearing checkout runs the corpus legs and the count falls');
-  const novel = auditBrowserSkips(cen([row('a', 'a reason nobody declared')]), CFG);
-  eq(novel.length === 1 && /no `browserLane.reasonClasses` entry declares/.test(novel[0]), true, 'skip budget plant · a NOVEL reason UNDER the ceiling ⇒ FAIL (the swap a count cannot see)');
-  const inname = auditBrowserSkips(cen([row('p — Node-lane only', ''), row('q — browser lane cannot x', '')]), CFG);
-  eq(inname.length === 1 && /carry the reason in the NAME/.test(inname[0]), true, 'skip budget plant · a SECOND reason-in-name skip ⇒ FAIL, the legs named');
-  eq(auditBrowserSkips(null, CFG).length, 1, 'skip budget · an unreadable census FAILS — it examined nothing');
-  eq(/no readable `browserLane` budget/.test(auditBrowserSkips(cen([]), null)[0]), true, 'skip budget · a lost budget block FAILS CLOSED, as run-tests.mjs does with the allow-list');
-  eq(/no readable `browserLane` budget/.test(auditBrowserSkips(cen([]), { budget: 3, reasonClasses: ['x'] })[0]), true, 'skip budget · a budget block with no `reasonInNameOnly` is not a budget');
+  const gone = auditBrowserSkips(cen([PINNED[0], PINNED[2]], ['H']), CFG);
+  eq(gone.length === 1 && /\[group absent\]/.test(gone[0]), true, 'skip pins plant · a pin whose group left the floor ⇒ FAIL, named as group absent');
+  const novel = auditBrowserSkips(cen([...PINNED, row('e', 'a reason nobody declared')]), { ...CFG, pins: [...CFG.pins, 'G :: e'] });
+  eq(novel.length === 1 && /no `browserLane.reasonClasses` entry declares/.test(novel[0]), true, 'skip pins plant · a PINNED skip with a NOVEL reason ⇒ FAIL');
+  const inname = auditBrowserSkips(cen([...PINNED, row('q — browser lane cannot x', '')]), { ...CFG, pins: [...CFG.pins, 'G :: q — browser lane cannot x'] });
+  eq(inname.length === 1 && /carry the reason in the NAME/.test(inname[0]), true, 'skip pins plant · a SECOND reason-in-name skip ⇒ FAIL, the legs named');
+  eq(auditBrowserSkips(null, CFG).length, 1, 'skip pins · an unreadable census FAILS — it examined nothing');
+  eq(/no readable `browserLane` pin block/.test(auditBrowserSkips(cen([]), null)[0]), true, 'skip pins · a lost block FAILS CLOSED, as run-tests.mjs does with the allow-list');
   eq(
-    BROWSER_LANE !== null && typeof BROWSER_LANE.budget === 'number' && BROWSER_LANE.reasonClasses.length > 0,
+    /no readable `browserLane` pin block/.test(auditBrowserSkips(cen([]), { budget: 3, reasonClasses: ['x'], reasonInNameOnly: 1 })[0]),
     true,
-    'skip budget · the SHIPPED block in tests/expected-skips.json is readable and non-empty'
+    'skip pins · the retired `budget` shape is not a pin block'
+  );
+  eq(
+    BROWSER_LANE !== null && Array.isArray(BROWSER_LANE.pins) && BROWSER_LANE.pins.length > 0 && BROWSER_LANE.reasonClasses.length > 0,
+    true,
+    'skip pins · the SHIPPED block in tests/expected-skips.json is readable and non-empty'
+  );
+  eq(
+    BROWSER_LANE !== null && new Set([...BROWSER_LANE.pins, ...BROWSER_LANE.corpusPins]).size === BROWSER_LANE.pins.length + BROWSER_LANE.corpusPins.length,
+    true,
+    'skip pins · the SHIPPED pins hold no duplicate key and no key in both lists'
   );
   /* ── the origin preflight · every arm planted with no server and no browser ──────────────────── */
   const pfUrl = 'http://127.0.0.1:8080/Dex-Test-Suite.html';
@@ -450,7 +484,7 @@ async function gateTestSuite() {
          shared groups end and render-coverage begins (Dex-Test-Suite.html sets it once the floor
          finishes). Render-coverage's own skips are environmental — a cold-boot iframe, a budget
          stall — and already reported as `bootSkips`, so they are counted and EXCLUDED here rather
-         than budgeted, which would red a slow runner on wall-clock. 197 rows cross the boundary,
+         than pinned, which would red a slow runner on wall-clock. 197 rows cross the boundary,
          not the ~9.7 k assertion names the labels check deliberately keeps in the page. */
       skips: (() => {
         if (typeof ALL_GROUPS === 'undefined' || !ALL_GROUPS) return null;
@@ -461,7 +495,7 @@ async function gateTestSuite() {
             if (t.skip) rows.push({ group: G.title, test: t.name, detail: t.detail == null ? '' : String(t.detail) });
           });
         });
-        return { floorGroups: floor, rcGroups: ALL_GROUPS.length - floor, rows };
+        return { floorGroups: floor, rcGroups: ALL_GROUPS.length - floor, groups: ALL_GROUPS.slice(0, floor).map((G) => G.title), rows };
       })(),
       /* The rows above are only as complete as the page's markup. Before the suite escaped its
          names, an unclosed `<script …>` inside one detail turned every later row into script text:
@@ -479,21 +513,22 @@ async function gateTestSuite() {
   say('   summary:', r.summary + (r.bootSkips.length ? '   [boot-skips: ' + r.bootSkips.join(', ') + ']' : ''));
   if (r.strayLoads.length) say('   stray loads refused by bootRig:', r.strayLoads.join(', '));
   if (r.skips) {
-    const slack = BROWSER_LANE && typeof BROWSER_LANE.budget === 'number' ? BROWSER_LANE.budget - r.skips.rows.length : null;
+    const P = BROWSER_LANE && Array.isArray(BROWSER_LANE.pins) && Array.isArray(BROWSER_LANE.corpusPins) ? BROWSER_LANE : null;
+    const ran = P ? P.corpusPins.filter((k) => !r.skips.rows.some((x) => pinKey(x) === k)).length : 0;
     say(
       '   browser skips:',
       r.skips.rows.length +
-        ' of budget ' +
-        (BROWSER_LANE && typeof BROWSER_LANE.budget === 'number' ? BROWSER_LANE.budget : '(none declared)') +
+        ' against ' +
+        (P ? P.pins.length + ' pins + ' + P.corpusPins.length + ' corpus pins' : '(no pins declared)') +
         ' over ' +
         r.skips.floorGroups +
         ' headless-floor groups (' +
         r.skips.rcGroups +
         ' render-coverage groups excluded)' +
-        (slack > 0 ? ' — ' + slack + ' under; a corpus-bearing checkout runs legs CI cannot, so lower the budget only from a corpus-free tree' : '')
+        (ran > 0 ? ' — ' + ran + ' corpus pin(s) ran: this checkout carries the corpus' : '')
     );
   }
-  auditBrowserSkips(r.skips, BROWSER_LANE).forEach((f) => FAILS.push('Dex-Test-Suite skip budget — ' + f));
+  auditBrowserSkips(r.skips, BROWSER_LANE).forEach((f) => FAILS.push('Dex-Test-Suite skip pins — ' + f));
   say('   rows rendered:', r.rowsRendered + ' of ' + (r.rowsInMemory === null ? '(ALL_GROUPS unreadable)' : r.rowsInMemory));
   r.failures.forEach((f) => say('   ✕', f));
   if (r.failTotal > r.failures.length) say('   … and ' + (r.failTotal - r.failures.length) + ' more (listing capped at 25)');
