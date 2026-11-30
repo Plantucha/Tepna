@@ -29,6 +29,7 @@
     "test:trio-fold-clock": "node tests/trio-fold-clock-tests.mjs",
     "test:trio-fold-validity": "node tests/trio-fold-validity-tests.mjs",
     "test:trio-fold-merge": "node tests/trio-fold-merge-tests.mjs",
+    "test:trio-fold-flush": "node tests/trio-fold-flush-tests.mjs",
     "test:read-lines-bounded": "node tests/read-lines-bounded-tests.mjs",
     "test:seqnet-port": "node tests/seqnet-port-tests.mjs",
     "test:stage-lab-core": "node tests/stage-lab-core-tests.mjs",

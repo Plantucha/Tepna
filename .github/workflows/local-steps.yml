@@ -229,6 +229,9 @@ jobs:
       - name: test:trio-fold-merge
         if: ${{ !cancelled() }}
         run: npm run -s test:trio-fold-merge
+      - name: test:trio-fold-flush
+        if: ${{ !cancelled() }}
+        run: npm run -s test:trio-fold-flush
       - name: test:read-lines-bounded
         if: ${{ !cancelled() }}
         run: npm run -s test:read-lines-bounded

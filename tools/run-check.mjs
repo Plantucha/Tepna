@@ -145,6 +145,7 @@ export const STEPS = [
   'test:trio-fold-clock',
   'test:trio-fold-validity',
   'test:trio-fold-merge',
+  'test:trio-fold-flush',
   'test:read-lines-bounded',
   'test:seqnet-port',
   'test:stage-lab-core',

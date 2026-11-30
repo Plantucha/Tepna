@@ -54,6 +54,21 @@ const rec = buildRecord({
   mountinfo: MI
 });
 ok('schema is stamped', rec.schema === 'tepna.fold-provenance/1');
+
+/* WHAT ENDED THE RUN. `tools/trio-batch.mjs` passes the signal name when its dispatch is killed
+   mid-plan (board #10489 — the ledger used to hold nothing at all for such a run), and a run that
+   reached the end of its plan passes nothing. §∅: the field is the fact or it is `null`, never a
+   default that reads as "the run finished". The signal path end-to-end is
+   `tests/trio-fold-flush-tests.mjs`. */
+ok('∅ a run that was not signalled records no stop', rec.stoppedBy === null, JSON.stringify(rec.stoppedBy));
+ok('a killed run records the signal by name', buildRecord({ at: rec.at, codeDigest: rec.codeDigest, srcRoots: ['/c'], nights: [], files: [], stoppedBy: 'SIGTERM' }).stoppedBy === 'SIGTERM');
+ok(
+  '∅ …and a non-string stop is null, never coerced into one',
+  [
+    buildRecord({ at: rec.at, codeDigest: rec.codeDigest, srcRoots: ['/c'], nights: [], files: [], stoppedBy: 15 }).stoppedBy,
+    buildRecord({ at: rec.at, codeDigest: rec.codeDigest, srcRoots: ['/c'], nights: [], files: [], stoppedBy: true }).stoppedBy
+  ].every((v) => v === null)
+);
 ok('nights sort by key', rec.nights[0].key === '2026-05-03');
 ok('a failed night is recorded, not dropped', rec.nightCount === 2 && rec.nights.some((n) => n.key === '2026-07-19' && n.ok === false));
 ok('an unstamped night carries null, not a fabricated digest', rec.nights.find((n) => n.key === '2026-07-19').inputsDigest === null);

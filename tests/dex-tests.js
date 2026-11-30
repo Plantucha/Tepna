@@ -18243,8 +18243,13 @@
       /* ── 4 · the stop is REPORTED, carried into the verdict, and exits on its own code ─────── */
       T.ok(
         'the nights nobody looked at are measured from what settled',
-        /const notReached = work\.map\(\(p\) => p\.key\)\.filter\(\(k\) => !attempted\.has\(k\)\);/.test(tb),
+        /const unreachedNights = \(\) => work\.map\(\(p\) => p\.key\)\.filter\(\(k\) => !attempted\.has\(k\)\);/.test(tb) && /const notReached = unreachedNights\(\);/.test(tb),
         'without the attempted set the unreached list is guessed from the queue, which the workers have already drained'
+      );
+      T.ok(
+        '…and it is a FUNCTION, because two callers ask at different times',
+        /const unreached = stoppedBy \|\| codeStop \? unreachedNights\(\) : \[\];/.test(tb),
+        'the signal flush asks mid-dispatch and the end of the run asks after the pool drains; a list computed once is true for at most one of them'
       );
       T.ok(
         '…and printed before the ledger line',
@@ -18264,8 +18269,29 @@
 
       T.ok(
         'the ledger names a night the run never reached, instead of borrowing a defect',
-        /notAttempted: codeStop \? notReached : \[\]/.test(tb) && /if \(attempted === false\) return 'not-attempted';/.test(tb),
+        /notAttempted: unreached,/.test(tb) && /if \(attempted === false\) return 'not-attempted';/.test(tb),
         'an unreached night reads as exports-missing, under a tally line claiming re-folding cannot cure it — and re-folding is exactly what the resume does'
+      );
+
+      /* ── 4b · A KILL IS A STOP TOO, and the run record is what it used to lose ──────────────────
+         Measured, board #10489: the first on-box fold was SIGTERMed at the unit's 3 h
+         `TimeoutStartSec` with 37 of 57 nights folded, and `provenance/trio-fold.json` recorded
+         nothing about the run. `tests/trio-fold-flush-tests.mjs` kills a real run mid-dispatch and
+         reads the record; these pin the three properties that file cannot see from outside. */
+      T.ok(
+        'the dispatch answers the signals that kill it, and writes the run record',
+        /for \(const sig of FLUSH_SIGNALS\) \{/.test(tb) && /recordRun\(\{ stoppedBy: stop\.stoppedBy \}\);/.test(tb),
+        'the run record is the LAST statement of the dispatch, so a kill at the unit timeout records nothing about the run that folded the nights'
+      );
+      T.ok(
+        '…then DIES BY THE SIGNAL, never by an exit code of its own',
+        /process\.off\(sig, onSignal\);\n\s*process\.kill\(process\.pid, sig\);/.test(tb) && !/process\.exit\(143\)/.test(tb),
+        'a handled exit rewrites the unit journal line (Result=timeout, status 15) into a run that chose to stop'
+      );
+      T.ok(
+        '…and ONE record lands however the run ends',
+        /const recordRun = onceOnly\(/.test(tb) && /recordRun\(\{ stoppedBy: null \}\);/.test(tb),
+        'the flush and the end of the dispatch both write, and two records over one corpus read as two fold generations'
       );
 
       /* ── 5 · the vocabulary is closed, and every reason the parent prints is in it ─────────── */
