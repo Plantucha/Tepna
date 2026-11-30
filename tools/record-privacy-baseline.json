@@ -1,13 +1,4 @@
 {
-  "note": "Records that already carried a finding when `tools/record-privacy.mjs` landed on 2026-11-30. This set may only SHRINK: a key that no longer carries a finding reds as stale, and a key that names no record reds too. A key here is NOT a clean record. Each `why` states what the remedy is and who owes it.",
-  "records": {
-    "analysis/published-numbers/pat-matchrate-strict-2026-09-21.json": {
-      "kinds": [
-        "date-keyed-claims"
-      ],
-      "why": "The per-night data IS the key set. 18 CLAIM markers in `briefs/PAT-UNDER-PERBLOCK-ALIGNMENT-2026-08-02-BRIEF.md` resolve against these exact dated keys, and that brief prints each night date in its own section 3 table. So the record is a copy and the brief is the exposure. The remedy is an editorial change to a published evidence table, which no code PR may take unasked (board #10422).",
-      "declaredBy": "magpie",
-      "declared": "2026-11-30"
-    }
-  }
+  "note": "Records that carry a finding and have a declared reason. The set is EMPTY, and it may only shrink: a key whose record no longer carries a finding reds as stale, and a key that names no record reds too. So a new finding cannot be quieted by adding to it.",
+  "records": {}
 }
