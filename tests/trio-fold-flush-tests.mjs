@@ -92,6 +92,16 @@ const ledgerOf = (out) => {
   }
 };
 const reasons = (rec) => Object.fromEntries(rec.nights.map((n) => [n.key, n.notOkReason]));
+/* The verdicts file holds BOTH verdicts: `run` is the admission gate, decided before any node ran, and
+   `fold` is the outcome. A kill used to leave the first alone on disk, which reads as a run that went
+   fine, so these legs read `fold` and never `run` for the outcome. */
+const verdictsOf = (out) => {
+  try {
+    return JSON.parse(readFileSync(join(out, 'trio-batch-verdicts.json'), 'utf8'));
+  } catch {
+    return null;
+  }
+};
 
 const tmp = mkdtempSync(join(tmpdir(), 'trio-flush-'));
 try {
@@ -127,6 +137,25 @@ try {
     ok('…and a night the run DID reach does not borrow that reason', why['2026-01-01'] !== 'not-attempted', JSON.stringify(why));
   }
 
+  const killedVerdicts = verdictsOf(out);
+  ok('🔴 THE FOLD VERDICT EXISTS TOO — the killed run states its own outcome', killedVerdicts != null && killedVerdicts.fold != null, 'no fold verdict under the out tree');
+  if (killedVerdicts && killedVerdicts.fold) {
+    const f = killedVerdicts.fold;
+    ok('it does not speak for the nights it never folded', f.status === 'UNDERPOWERED', JSON.stringify({ status: f.status, reason: f.reason }));
+    ok('its reason names the signal that ended the run', /killed by SIGTERM/.test(String(f.reason)), JSON.stringify(f.reason));
+    ok('…and not the code split that did not happen', !/code split/.test(String(f.reason)), JSON.stringify(f.reason));
+    ok(
+      'the nights nobody looked at are EXCLUDED, never counted as nights that landed nothing',
+      f.population.checked + f.population.excluded === f.population.eligible && f.population.excluded >= 1,
+      JSON.stringify(f.population)
+    );
+    ok(
+      'the admission verdict is still beside it, and it is not the outcome',
+      killedVerdicts.run != null && killedVerdicts.run.gate !== f.gate,
+      JSON.stringify({ run: killedVerdicts.run && killedVerdicts.run.gate, fold: f.gate })
+    );
+  }
+
   /* THE CONTROL, and it is the anti-vacuity check: the same corpus run to the end writes the same one
      record with `stoppedBy: null`. Without it, a flush that fired on every run would pass above. */
   const outFull = join(tmp, 'out-full');
@@ -142,6 +171,17 @@ try {
     );
   }
   ok('the unkilled run exits by code, never by a signal', fullRun.signal == null, JSON.stringify({ code: fullRun.code, signal: fullRun.signal }));
+  const fullVerdicts = verdictsOf(outFull);
+  ok(
+    '…and its fold verdict names no stop at all',
+    fullVerdicts && fullVerdicts.fold && !/killed by|code split|never examined/.test(String(fullVerdicts.fold.reason)),
+    JSON.stringify(fullVerdicts && fullVerdicts.fold && fullVerdicts.fold.reason)
+  );
+  ok(
+    '∅ …over the whole population, with nothing excluded',
+    fullVerdicts && fullVerdicts.fold && fullVerdicts.fold.population.excluded === 0,
+    JSON.stringify(fullVerdicts && fullVerdicts.fold && fullVerdicts.fold.population)
+  );
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }
