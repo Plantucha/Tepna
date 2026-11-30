@@ -364,7 +364,6 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       <div class="topbar-actions">
         <span class="top-badge">CGM → everything</span>
         <span class="top-badge">Ganglior node</span>
-        <div class="mode-bar" id="modeBar" role="group" aria-label="Detail level"></div>
       </div>
     </div>
 
@@ -626,8 +625,11 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
 <script type="module" src="glucodex-app.js"></script>
 <script>
 function showChip(name){ document.getElementById('gluChipName').textContent=name; document.getElementById('gluChip').classList.add('show'); }
-// Mount the SHARED depth selector (System-Cohesion) under the dex_depth_tier key.
-(function(){ if(window.MetricRegistry){ try { MetricRegistry.mountDepthSelector(document.getElementById('modeBar')); } catch(e){} } })();
+// NO depth selector here. GlucoDex tags no element `data-tier` and carries no
+// `body[data-mode]` disclosure CSS, so the three buttons revealed nothing. The click
+// still wrote the fleet-shared `dex_depth_tier` key, which retuned OxyDex, PulseDex
+// and HRVDex from a page that showed the reader no change. Re-mount this only
+// together with tagged GlucoDex surfaces + the disclosure CSS.
 if(location.hash==='#demo'){ window.addEventListener('load',()=>setTimeout(()=>document.getElementById('genBtn').click(),300)); }
 </script>
 </body>
