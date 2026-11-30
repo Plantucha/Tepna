@@ -36,6 +36,32 @@
   <h2 class="sec">2. Methods</h2>
   <p>22 nights of Polar H10 chest accelerometry, aligned to the concurrent ResMed recording by the cross-correlation and drift procedure described in the companion methods paper <span class="cite">[9]</span>. Events and their AASM types were read from the device's EDF+ annotation file. Only apneas of ≥8 s with ≥90 s of preceding context were retained: <b>370 central and 31 obstructive</b>.</p>
   <p>Three effort statistics were derived from the band-passed (0.13–0.50 Hz) tri-axial signal: the per-channel maximum, the median, and the projection onto the night's dominant principal component, each as a 1 s RMS envelope at 5 Hz with channels scaled to unit whole-night standard deviation. Each event's effort was expressed as a ratio to three baselines — a near window (−35 to −5 s), a far window (−90 to −60 s), and the night-level median — under two analysis windows: the full scored event, and its first 70% (excluding the termination). Discrimination was quantified by AUC with a Mann–Whitney test.</p>
+  <div class="callout" style="border:2px solid #2b6cb0;background:#f5f9ff">
+    <b>Bound to a committed record (2026-11-30). The census does NOT reproduce, and this says so.</b>
+    <p style="margin:.6em 0 0">The counts above come from the original July 2026 harness, which git never held, so they bind to
+    nothing. <code>tools/effort-typing-census.mjs</code> now rebuilds the census from the shipped
+    <code>tools/cpap-corpus.mjs</code> export set and the H10 <code>_ACC.txt</code> spans, and commits it as
+    <code>analysis/published-numbers/effort-typing-census-2026-11-30.json</code>. It applies the rule stated above — an apnea of at least 8 s with 90 s of preceding
+    accelerometry — and retains
+    CLAIM effortRuleApneas = 340 FROM analysis/published-numbers/effort-typing-census-2026-11-30.json#claims/ruleApneas apneas over
+    CLAIM effortRuleNights = 28 FROM analysis/published-numbers/effort-typing-census-2026-11-30.json#claims/ruleNights nights:
+    CLAIM effortRuleCentral = 316 FROM analysis/published-numbers/effort-typing-census-2026-11-30.json#claims/ruleCentral central and
+    CLAIM effortRuleObstructive = 24 FROM analysis/published-numbers/effort-typing-census-2026-11-30.json#claims/ruleObstructive obstructive. This section states 370 and 31 over 22
+    nights, so the published total is CLAIM effortPublishedGap = 52 FROM analysis/published-numbers/effort-typing-census-2026-11-30.json#claims/publishedGap events above the cut its own
+    rule produces.</p>
+    <p style="margin:.6em 0 0">The gap is not a night-selection difference. Every apnea that sits inside an ACC span at all is
+    CLAIM effortCoveredApneas = 344 FROM analysis/published-numbers/effort-typing-census-2026-11-30.json#claims/coveredApneas, and every apnea the device scored on a night with both signals is
+    CLAIM effortPairedApneas = 562 FROM analysis/published-numbers/effort-typing-census-2026-11-30.json#claims/pairedApneas over
+    CLAIM effortPairedNights = 32 FROM analysis/published-numbers/effort-typing-census-2026-11-30.json#claims/pairedNights nights. So 344 is a ceiling on any coverage-based cut, and the
+    published 392 sits above it. No filter was searched for that would close the gap, because a cut found by trying cuts until one
+    prints the published number is fitted to that number.</p>
+    <p style="margin:.6em 0 0">What the record supports is the corpus SCALE and the class ratio: central events outnumber
+    obstructive ones about 13 to 1 under the paper's rule, which is the asymmetry §3 and §4 rest on. The effort RATIOS are not in
+    this record. Reproducing those needs the effort pipeline, not the census, and that remains outstanding under §5 and §6.
+    Coverage here means the stamp sits inside a fragment's first and last stamp: this corpus ships no
+    <code>_ACCRUNS.txt</code> sidecar, so validity is UNKNOWN and a span is a ceiling, never a promise of signal.</p>
+  </div>
+
   <div class="callout"><b>Why relative, not absolute.</b> The AASM defines apnea and hypopnea as fractional drops <em>from the patient's own recent baseline</em>. Tilt-derived amplitude is additionally posture- and coupling-dependent, so an absolute milli-g threshold conflates physiology with sensor geometry. Both considerations require a relative measure; we report absolute-threshold behaviour only to characterise what a fixed-gate implementation would do.</div>
 
   <h2 class="sec">3. Results</h2>
