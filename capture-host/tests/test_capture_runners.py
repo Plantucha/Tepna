@@ -5674,12 +5674,17 @@ def test_link_epoch_reaches_the_sidecar(tmp_path, monkeypatch):
     _stop_after(monkeypatch, 1)
     _run(capture.rssi_poller(None, cfg, str(tmp_path)))
     link = list((tmp_path / "captures").rglob("*_LINK.csv"))[0].read_text().splitlines()
-    # Appended, never inserted: `address` in 2026-07-26 and `battery_mv` in 2026-11-29, so the two
-    # assertions below still read the same positions they read before either column existed.
+    # These three used to read indices 7, 8 and 9, and they still read the same three columns: the two
+    # frame-counter columns before them were RETIRED on 2026-11-30 (`writers.RETIRED_LINK_COLUMNS`),
+    # which moved every column after them two places left. An ADDITION never does this — `address` in
+    # 2026-07-26 and `battery_mv` in 2026-11-29 each appended at the tail — and a retirement cannot
+    # avoid it, so the header is asserted by NAME on the line above and the indices are derived here.
     assert link[0].endswith("link_epoch;address;battery_mv")
-    assert link[1].split(";")[7] == "1", "the reconnect count is in the sidecar"
-    assert link[1].split(";")[8] == "AA", "the address travels with it — a rename must not split history"
-    assert link[1].split(";")[9] == "", "a ring reports no cell voltage, so the cell is BLANK, not 0"
+    i_ep, i_ad, i_mv = (link[0].split(";").index(c) for c in ("link_epoch", "address", "battery_mv"))
+    assert (i_ep, i_ad, i_mv) == (5, 6, 7), "the pair is gone and nothing else moved"
+    assert link[1].split(";")[i_ep] == "1", "the reconnect count is in the sidecar"
+    assert link[1].split(";")[i_ad] == "AA", "the address travels with it — a rename must not split history"
+    assert link[1].split(";")[i_mv] == "", "a ring reports no cell voltage, so the cell is BLANK, not 0"
 
 
 # ── E3 · O2Ring reconnect backoff only resets on a VIABLE session (data flowing), not on bare connect ─

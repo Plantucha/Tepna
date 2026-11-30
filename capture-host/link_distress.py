@@ -24,7 +24,10 @@
 #     corpus, never a value, and EMPTY IS NOT ZERO (§∅). The earlier wording here, "was 0 in every
 #     file", is how the next consumer talks itself into reading a zero: measured 2026-09-27 by a
 #     throwaway script that coerced "" to 0 with an `isdigit()` fallback and duly reported "no
-#     drops" from a column that says nothing. Not usable here, not proposed.
+#     drops" from a column that says nothing. Not usable here, not proposed. Both columns were
+#     RETIRED from the writer on 2026-11-30 (`writers.RETIRED_LINK_COLUMNS`), which removes the trap
+#     from new files and from none of the archived ones — `night_rates` below therefore reads EVERY
+#     column by header name, and a file that still declares the pair parses here unchanged.
 
 from __future__ import annotations
 

@@ -351,26 +351,27 @@ def test_link_log_layout_and_connected_flag(tmp_path):
     w.write(WHEN, "Polar H10", True, -56, 80, link_epoch=1)
     w.write(WHEN, "Polar H10", False, None, None)
     w.close()
-    # link_epoch (E5) and `address` are APPENDED last so a positional reader of the earlier columns is
-    # unaffected. `address` was added 2026-07-26 because `device` is a NAME and a name is not an
-    # identity — a mid-night rename split one sensor's history in two.
+    # link_epoch (E5), `address` and `battery_mv` were each APPENDED last, so an addition never shifted
+    # a column a reader already read. `address` was added 2026-07-26 because `device` is a NAME and a
+    # name is not an identity — a mid-night rename split one sensor's history in two.
+    #
+    # `frames_dropped` and `frames_duplicated` sat at indices 5 and 6 and are RETIRED (2026-11-30,
+    # `writers.RETIRED_LINK_COLUMNS`): no producer ever filled them, and there is none to wire.
     assert _lines(str(p))[0].split(";") == [
         "Phone timestamp",
         "device",
         "connected",
         "rssi_dbm",
         "battery_pct",
-        "frames_dropped",
-        "frames_duplicated",
         "link_epoch",
         "address",
         "battery_mv",
     ]
     up, down = (r.split(";") for r in _rows(str(p)))
     assert up[1:5] == ["Polar H10", "1", "-56", "80"]
-    assert up[7] == "1", "the reconnect count is recorded"
+    assert up[5] == "1", "the reconnect count is recorded"
     assert down[2] == "0" and down[3] == "" and down[4] == "", "absent RSSI/battery must be blank"
-    assert down[7] == "", "absent link_epoch must be blank, never a fabricated 0"
+    assert down[5] == "", "absent link_epoch must be blank, never a fabricated 0"
 
 
 def test_the_link_log_declares_its_line_ending(tmp_path, monkeypatch):
@@ -386,16 +387,20 @@ def test_the_link_log_declares_its_line_ending(tmp_path, monkeypatch):
 def test_the_link_log_holds_64_KiB_before_the_disk_sees_a_row(tmp_path):
     """The link log buffers 64 KiB, so a 25 s row costs no write call, and a crash loses at most that.
 
-    Measured 2026-10-20: a 71-byte row reaches the disk first at row 925, the row that takes the text
-    past 65536 bytes. The default buffer (the block size, 4096 here) puts bytes on disk within the first
-    8 KiB of text. A 128 KiB buffer holds them past 128 KiB. Each is a different crash-loss bound."""
+    Measured 2026-10-20 with a 71-byte row: it reached the disk first at row 925, the row that takes
+    the text past 65536 bytes. Re-measured 2026-11-30 after `frames_dropped` and `frames_duplicated`
+    were retired: the row is 68 bytes, so the first write lands at row 967 and 65840 bytes of text.
+    The BOUND is what this test holds and it is computed from the row, not typed — the two numbers
+    above are only the reading. The default buffer (the block size, 4096 here) puts bytes on disk
+    within the first 8 KiB of text. A 128 KiB buffer holds them past 128 KiB. Each is a different
+    crash-loss bound."""
     import os
 
     p = str(tmp_path / "Tepna_20260920223636_LINK.csv")
     w = LinkLogWriter(p, flush_interval=1e9, fsync=False)
     first = None
     for i in range(1900):
-        w.write(WHEN, "Synthetic H10", True, -50, 90, 0, 0, 1, "SYNTHETIC-ADDR-01")
+        w.write(WHEN, "Synthetic H10", True, -50, 90, 1, "SYNTHETIC-ADDR-01")
         if os.path.getsize(p) > 0:
             first = i
             break
@@ -422,13 +427,24 @@ def test_link_log_zero_rssi_is_not_confused_with_absent(tmp_path):
     assert absent[3] == "" and absent[4] == ""
 
 
-def test_link_log_optional_frame_counters(tmp_path):
+def test_the_frame_counter_ARGUMENTS_are_gone_not_merely_unused(tmp_path):
+    """This test used to pass `dropped=3, duplicated=0` and read them back out of columns 5 and 6.
+
+    Nothing on this box ever passed either one, and there is no producer to wire (writers
+    `RETIRED_LINK_COLUMNS`), so both columns were retired on 2026-11-30. The ARGUMENTS went with them:
+    a parameter kept "as the seam a real counter would land on" is how a caller reaches for a cell it
+    could only fill by inventing a denominator (§∅). A `TypeError` is the loud form of that refusal."""
+    import inspect
+
+    params = set(inspect.signature(LinkLogWriter.write).parameters)
+    assert not params & {"dropped", "duplicated"}, params
     p = tmp_path / "l.csv"
     w = LinkLogWriter(str(p), fsync=False)
-    w.write(WHEN, "D", True, -50, 90, dropped=3, duplicated=0)
+    with pytest.raises(TypeError):
+        w.write(WHEN, "D", True, -50, 90, dropped=3)
+    w.write(WHEN, "D", True, -50, 90)
     w.close()
-    cells = _rows(str(p))[0].split(";")
-    assert cells[5] == "3" and cells[6] == "0"
+    assert len(_rows(str(p))[0].split(";")) == 8, "five readings, three appended tail columns"
 
 
 # ── Spo2CsvWriter ───────────────────────────────────────────────────────────────────────────────────
@@ -542,38 +558,52 @@ def test_a_real_pulse_rate_of_zero_is_impossible_but_would_be_distinguishable(tm
 def test_link_row_carries_the_address(tmp_path):
     p = tmp_path / "link.csv"
     w = LinkLogWriter(str(p), fsync=False)
-    w.write(WHEN, "Polar Verity Sense", True, -61, 94, None, None, 3, "24:AC:AC:0C:30:1E")
+    w.write(WHEN, "Polar Verity Sense", True, -61, 94, 3, "24:AC:AC:0C:30:1E")
     w.close()
     head, row = p.read_text().strip().split("\n")
     cols = head.split(";")
-    # `battery_mv` was APPENDED after `address` on 2026-11-29, so `address` is no longer the last
-    # column. The contract this test holds is the one that matters: an existing column never SHIFTS.
-    assert cols[8] == "address", "address keeps its own column (never shift an existing one)"
+    # `battery_mv` was APPENDED after `address` on 2026-11-29, so `address` is not the last column; the
+    # two frame-counter columns BEFORE it were retired on 2026-11-30, so it is no longer index 8
+    # either. The contract this test holds is the one that survives both: find the column by NAME, and
+    # read the value out of the position the header itself gives.
     assert cols[-1] == "battery_mv", "a new column is appended, never inserted"
-    assert row.split(";")[8] == "24:AC:AC:0C:30:1E"
+    i = cols.index("address")
+    assert row.split(";")[i] == "24:AC:AC:0C:30:1E"
 
 
 def test_a_rename_leaves_the_address_stable(tmp_path):
     """THE regression: the same sensor under two names must still group as one device."""
     p = tmp_path / "link.csv"
     w = LinkLogWriter(str(p), fsync=False)
-    w.write(WHEN, "Polar Verity Sense", True, -61, 94, None, None, 3, "24:AC:AC:0C:30:1E")
-    w.write(WHEN, "Polar Sense 0C301E3F", True, -63, 94, None, None, 3, "24:AC:AC:0C:30:1E")
+    w.write(WHEN, "Polar Verity Sense", True, -61, 94, 3, "24:AC:AC:0C:30:1E")
+    w.write(WHEN, "Polar Sense 0C301E3F", True, -63, 94, 3, "24:AC:AC:0C:30:1E")
     w.close()
-    rows = [r.split(";") for r in p.read_text().strip().split("\n")[1:]]
+    head, *body = p.read_text().strip().split("\n")
+    rows = [r.split(";") for r in body]
+    i = head.split(";").index("address")
     assert len({r[1] for r in rows}) == 2, "precondition: the NAME did change"
-    assert len({r[-1] for r in rows}) == 1, "the address must group them as one device"
+    # BY NAME, not `r[-1]`: the last column has been `battery_mv` since 2026-11-29, so the old form
+    # grouped two blank voltages and would have passed with the address column removed entirely.
+    assert {r[i] for r in rows} == {"24:AC:AC:0C:30:1E"}, "the address must group them as one device"
 
 
-def test_the_first_seven_columns_are_unshifted(tmp_path):
-    """Positional readers of the original columns must be unaffected by the append."""
+def test_the_five_READING_columns_are_unshifted(tmp_path):
+    """The five columns an addition never shifted, and a retirement did not shift either.
+
+    Every column this sidecar has ever gained was appended at the tail: `link_epoch` 2026-07-21,
+    `address` 2026-07-26, `battery_mv` 2026-11-29. Retiring `frames_dropped` and `frames_duplicated`
+    on 2026-11-30 moved those three tail columns two places left — and left the five readings here
+    where they have always been, which is why a reader of them is unaffected by any of the four
+    changes. Index 5 is no longer a permanently blank cell, so read the tail BY NAME."""
     p = tmp_path / "link.csv"
     w = LinkLogWriter(str(p), fsync=False)
-    w.write(WHEN, "H10", True, -55, 30, 1, 2, 7, "AA:BB:CC:DD:EE:FF")
+    w.write(WHEN, "H10", True, -55, 30, 7, "AA:BB:CC:DD:EE:FF")
     w.close()
-    c = p.read_text().strip().split("\n")[1].split(";")
+    head, row = p.read_text().strip().split("\n")
+    assert head.split(";")[:5] == ["Phone timestamp", "device", "connected", "rssi_dbm", "battery_pct"]
+    c = row.split(";")
     assert c[1] == "H10" and c[2] == "1" and c[3] == "-55" and c[4] == "30"
-    assert c[5] == "1" and c[6] == "2" and c[7] == "7"
+    assert c[head.split(";").index("link_epoch")] == "7"
 
 
 def test_a_missing_address_is_blank_not_fabricated(tmp_path):
@@ -1263,15 +1293,17 @@ def test_the_note_is_GENERATED_from_the_tag_list_not_typed_beside_it():
     assert "#   OXYFRAME\n" not in moved, "…and only that list"
 
 
-def test_the_note_declares_the_link_columns_no_producer_fills(tmp_path):
-    """The night says which of its own columns can never hold a number.
+def test_the_note_names_the_retired_link_columns_the_archive_still_carries(tmp_path):
+    """The night says which columns the older files declare and no producer ever filled.
 
     `frames_dropped` and `frames_duplicated` are empty in all 450 LINK files on the box — 705 328 rows,
     not one value — because nothing counts BLE frame loss. Empty is not zero, and a script already
-    coerced it and reported "no drops". The pair stays in the header (`link_epoch` and `address` sit
-    after it), so the declaration is what a reader gets, generated from one tuple. Asserting each name
-    against the REAL header is the half that matters: a column renamed or retired without the note
-    following makes this red.
+    coerced it and reported "no drops". Retiring them from the header fixes nothing in those 450 files,
+    because captured bytes are immutable, so the note still NAMES the pair, generated from one tuple.
+
+    The paired assertion is the half that matters, and it is the opposite one now: a retired name must
+    be in the note and must NOT be a column the writer declares. A name re-added to the header without
+    this list following makes this red.
     """
     import writers
 
@@ -1279,12 +1311,60 @@ def test_the_note_declares_the_link_columns_no_producer_fills(tmp_path):
     w = writers.LinkLogWriter(str(tmp_path / "l.csv"), fsync=False)
     w.close()
     head = next(ln for ln in (tmp_path / "l.csv").read_text().splitlines() if not ln.startswith("#"))
-    for col in writers.UNPRODUCED_LINK_COLUMNS:
+    for col in writers.RETIRED_LINK_COLUMNS:
         assert f"#   {col}\n" in text, col
-        assert col in head.split(";"), f"{col} is declared unproduced and is not a column at all"
+        assert col not in head.split(";"), f"{col} is declared retired and is still a column"
     assert "never a zero" in text, "the note must say WHY the blank is not a 0"
-    moved = writers.sidecar_note_text(unproduced=("frames_dropped",))
+    assert "HEADER NAME, never by its position" in text, "the note must say how to read a shifted column"
+    moved = writers.sidecar_note_text(retired=("frames_dropped",))
     assert "#   frames_duplicated\n" not in moved, "the text follows the list it is handed"
+
+
+def test_retiring_the_two_columns_broke_no_LINK_READER(tmp_path):
+    """The 2026-07-21 record kept the dead pair to protect a POSITIONAL reader of the columns after it.
+
+    This is the measurement that reversed it. Every in-tree LINK reader resolves its columns by HEADER
+    NAME, per file, so each one reads a file the CURRENT writer produced — not a hand-typed header,
+    which could agree with a stale layout and prove nothing. A reader that broke on the shift would
+    return an empty result here rather than raise, which is why each assertion names the VALUE it
+    expects and not merely a truthy one."""
+    import calendar
+
+    import battery_history
+    import link_distress
+    import timeline
+    import writers
+
+    p = tmp_path / "Tepna_20261130020000_LINK.csv"
+    w = writers.LinkLogWriter(str(p), fsync=False, adapter="AA:BB:CC:DD:EE:FF", hci="hci0")
+    for i in range(2):
+        w.write(
+            dt.datetime(2026, 11, 30, 2, 14, i),
+            "Polar H10",
+            True,
+            -56,
+            80,
+            link_epoch=1,
+            address="A0:9E:1A:00:00:01",
+        )
+    w.close()
+
+    # timeline: keyed on the ADDRESS column, so a shifted `address` would re-key or drop the bucket
+    samples = timeline.read_link_samples([str(tmp_path)])
+    assert list(samples) == ["A0:9E:1A:00:00:01"], samples
+    assert [(s[1], s[2]) for s in samples["A0:9E:1A:00:00:01"]] == [(1, -56.0), (1, -56.0)]
+
+    # battery_history: reads `battery_pct` behind the `connected` skip
+    lows: dict = {}
+    battery_history.read_link(str(p), lows)
+    assert list(lows) == ["Polar H10"], lows
+    assert list(lows["Polar H10"].values()) == [80], "the 80 % reading, under the 02:00 hour bucket"
+    assert list(lows["Polar H10"]) == [calendar.timegm((2026, 11, 30, 2, 0, 0)) * 1000]
+
+    # link_distress: reads `link_epoch`, the column that took the pair's old index 5
+    adapter, rates = link_distress.night_rates(p.read_text())
+    assert adapter == "AA:BB:CC:DD:EE:FF"
+    assert rates == {}, "two rows is under MIN_SAMPLES, and that is a measurement it declines to give"
 
 
 def test_nightqc_filters_on_the_SAME_list_the_note_prints():
