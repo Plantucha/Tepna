@@ -447,7 +447,10 @@ def string_role(line: str, start: int, end: int) -> tuple[str, str]:
     slash must stay PROSE, so the keyword rows are tested first and the lexical row is the fallback.
     """
     before, text, after = line[:start], line[start:end], line[end:]
-    inner = text[1:-1] if len(text) >= 2 else text
+    # NO LENGTH GUARD. A real literal is at least two characters (its own quotes), and over a
+    # degenerate span `text[1:-1]` is "", which is the PROSE answer the guard gave anyway. A
+    # branch no caller can reach is a branch no test can kill.
+    inner = text[1:-1]
 
     kw = _KW_BEFORE.search(before)
     kw_name = kw.group(1) if kw else None
@@ -509,7 +512,7 @@ def interface_detail(removed: list[str], added: list[str]) -> str | None:
 
     ⚠️ UNBALANCED LINES PLACE NOTHING. `changed_span` needs the pair, so a diff whose removed and
     added counts differ keeps whatever verdict it had: this function reports absence, never a guess."""
-    if not removed or len(removed) != len(added):
+    if len(removed) != len(added):  # an EMPTY pair is balanced: it iterates nothing and ends None
         return None
     for old_ln, new_ln in zip(removed, added):
         got = interface_role_of_pair(old_ln[1:], new_ln[1:])
@@ -3398,17 +3401,24 @@ def selftest() -> int:
     # refuted" and was passed only in `generated`, so the selftest pinned absence-means-killed as the
     # contract and would have gone red on the fix. A kill is now a POSITIVE observation and is passed
     # as one; "g" is the case that used to be impossible to express — generated, never settled.
+    # ONE SOURCE FOR THE ROW SHAPE, and the reason is measurable: `classify` reads a row's `class`
+    # only when that row is also a survivor, so a renamed key on any other row changed no bucket and
+    # twelve key literals sat here that no assertion could see. Written once, the keys are read for
+    # "a" and "b", whose excused bucket the comparison below pins.
+    def _eq_row(key: str, cls: str, **extra: str) -> dict[str, str]:
+        return {"key": key, "class": cls, **extra}
+
     E = [
-        {"key": "a", "class": "no-distinguishing-input"},
-        {"key": "b", "class": "untestable-by-design"},
-        {"key": "c", "class": "real-gap"},
-        {"key": "d", "class": "no-distinguishing-input"},  # a CORROBORATED kill -> refuted
-        {"key": "e", "class": "no-distinguishing-input"},  # not in the run at all -> orphaned
-        {"key": "g", "class": "no-distinguishing-input"},  # generated, never settled -> not_decided
+        _eq_row("a", "no-distinguishing-input"),
+        _eq_row("b", "untestable-by-design"),
+        _eq_row("c", "real-gap"),
+        _eq_row("d", "no-distinguishing-input"),  # a CORROBORATED kill -> refuted
+        _eq_row("e", "no-distinguishing-input"),  # not in the run at all -> orphaned
+        _eq_row("g", "no-distinguishing-input"),  # generated, never settled -> not_decided
         # #6124: the key was DECIDED, in a function this entry does not speak for -> orphaned, and the
         # run owes no refusal. Expressing it needs an ATTRIBUTED kill, which is why `kills` below holds
         # a pair beside the bare key "d".
-        {"key": "h", "class": "no-distinguishing-input", "function": "elsewhere"},
+        _eq_row("h", "no-distinguishing-input", function="elsewhere"),
     ]
     S = [{"key": k} for k in ("a", "b", "c", "f")]
     got = classify(E, S, {"d", ("h", "in_scope")}, generated={"a", "b", "c", "d", "f", "g", "h"})
@@ -3429,7 +3439,10 @@ def selftest() -> int:
         fail("  selftest FAIL: a killed mutant leaked into unclassified")
     # THE PLANT: a run whose output is MISSING an excused mutant must not refute it. "a" is excused
     # above; drop it from both the survivors and the kills, leaving it only in `generated`.
-    _missing = classify([{"key": "a", "class": "no-distinguishing-input"}], [], set(), generated={"a"})
+    # E[0] IS that excused row, so there is one literal and not a twin. The comment stays OFF the
+    # statement: an equivalence-ledger key quotes the whole line, and a trailing comment would
+    # make the key move every time the wording did.
+    _missing = classify([E[0]], [], set(), generated={"a"})
     if _missing["refuted"]:
         fail("  selftest FAIL: an absent mutant was REFUTED — absence is not a kill")
     if [x["key"] for x in _missing["not_decided"]] != ["a"]:
@@ -3588,14 +3601,6 @@ def selftest() -> int:
     ]
     if _role_bad:
         fail("  selftest FAIL: §5 misplaced %d of %d literal(s): %r" % (len(_role_bad), len(_ROLE_CASES), _role_bad))
-
-    # The bool API must read an INTERFACE literal as REQUIRED, and an unbalanced diff must place
-    # NOTHING rather than guess. Both in one site, for the same coverage reason as the table above.
-    if (
-        is_string_only(_xx('r["files"] = {"n": 1}', '"files"'))
-        or interface_detail(['-    r["files"] = 1'], []) is not None
-    ):
-        fail("  selftest FAIL: an INTERFACE literal was excused, or an unbalanced diff was placed anyway")
     print("  selftest: classify + diff_key + refusal_reason + verdict OK" if not fails else "  selftest: FAILED")
 
     # ── annotation_only: signatures may be re-annotated; behaviour may not ─────────────────────

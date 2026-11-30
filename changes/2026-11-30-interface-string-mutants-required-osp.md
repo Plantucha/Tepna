@@ -38,3 +38,18 @@ The brief's §4 table supplies the inline selftest cases. 32 pytest cases pin ea
 as well as its role, including the rows that must NOT fire: a prose keyword, a logger argument, an
 argparse positional, a dict value outside a dumped record, a sentence ending in one question mark, and
 `for pat in (...)`, which is iteration and not a comparison.
+
+The gate scored this diff under the new rule, and the rule placed 14 string mutants as interface-reaching
+in it. 12 of those are one defect in the inline selftest's equivalence fixture: `classify` reads a row's
+`class` only when that row is also a survivor, so a renamed key on any other row changed no bucket, and
+twelve key literals sat in the table that no assertion could see. The fixture now builds its rows through
+one `_eq_row` helper, which writes the keys once, where the excused-bucket comparison reads them for two rows. The absent-mutant plant reuses that first row instead of restating it, and the
+equivalence-ledger key that quoted the old line now quotes the new one — the mutated argument and
+`classify`'s normalisation of it do not move, so the proof there is the same proof.
+
+Four more kills come from the new code: a literal that mutmut replaces WHOLE starts on its opening quote
+and ends on its closing one, so the containment test admits both boundaries; a list element opens a
+bracket and does not close one, so the subscript rule needs both halves; `d[ "a" ]` puts its
+whitespace inside the brackets, so each side strips the end that faces the literal. The quote
+strip drops its length guard, which no caller could reach, and `interface_detail` drops a `not removed`
+clause that an empty pair already answered by iterating nothing.

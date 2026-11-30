@@ -1709,6 +1709,8 @@ _SELFTEST_FAULTS = [
         lambda first, second: (False, ""),
         "an exit-3 re-run corroborated a refutation, or stopped naming why",
     ),
+    # A `string_role` that places nothing as INTERFACE restores the old blanket exclusion in silence.
+    ("string_role", lambda line, start, end: (M.ROLE_PROSE, "flattened"), "\u00a75 misplaced"),
 ]
 
 
@@ -5614,9 +5616,34 @@ def test_a_for_loop_over_literals_is_ITERATION_not_a_comparison():
     assert "no rule" in why
 
 
-def test_selftest_FAILS_if_the_SS5_placing_table_regresses(monkeypatch):
-    """The §5 table is the rule's only guard inside the module. A `string_role` that places nothing as
-    INTERFACE is the regression that matters — it restores the old blanket exclusion in silence — so
-    the selftest must red on it."""
-    monkeypatch.setattr(M, "string_role", lambda line, start, end: (M.ROLE_PROSE, "flattened"))
-    assert M.selftest() != 0
+def test_a_literal_REPLACED_WHOLE_still_places_its_role():
+    """mutmut also substitutes `None` for a literal, and then the changed span starts ON the opening
+    quote and ends ON the closing one. The containment test has to admit both boundaries: with either
+    end strict, every such mutant walks free as PROSE."""
+    got = M.interface_role_of_pair('r["files"] = 1', "r[None] = 1")
+    assert got is not None
+    assert got[0] == M.ROLE_INTERFACE
+    assert "subscript key" in got[1]
+
+
+def test_a_list_ELEMENT_is_not_a_subscript_key():
+    """`x = ["a", "b"]` opens a bracket before the literal and does not close it after. Both halves
+    of the subscript rule are needed: on the opening bracket alone every list element is interface."""
+    role, why = M.string_role('x = ["a", "b"]', 5, 8)
+    assert role == M.ROLE_PROSE
+    assert "no rule" in why
+
+
+def test_a_SPACED_subscript_is_still_a_subscript_key():
+    """`d[ "a" ] = 1` puts the whitespace on the inside, so the bracket is found only by stripping the
+    END of what precedes the literal and the START of what follows it. Strip the wrong side and the
+    key reads as prose."""
+    role, why = M.string_role('d[ "a" ] = 1', 3, 6)
+    assert role == M.ROLE_INTERFACE
+    assert "subscript key" in why
+
+
+def test_interface_detail_places_nothing_over_an_EMPTY_pair():
+    """Zero removed and zero added lines are BALANCED, and the absence is reported by iterating
+    nothing rather than by a guard — the quiet direction either way, pinned here."""
+    assert M.interface_detail([], []) is None
