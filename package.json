@@ -94,6 +94,7 @@
     "verify:detector-advisory": "node tools/detector-change-advisory.mjs --base origin/main",
     "verify:paper-references": "node tools/paper-reference-use.mjs --base origin/main",
     "verify:paper-claim-markers": "node tools/paper-claim-markers.mjs --base origin/main",
+    "verify:record-privacy": "node tools/record-privacy.mjs",
     "verify:bus-conf-provenance": "node tools/bus-conf-provenance.mjs --base origin/main",
     "verify:sidecar-census": "node tools/sidecar-census.mjs",
     "verify:defect-pins": "node tools/defect-pin-census.mjs",

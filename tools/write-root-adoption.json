@@ -55,6 +55,11 @@
      "wrapper": "writeRootOrDie",
      "reading": "`--write-baseline` rewrites the tracked ratchet `tools/paper-reference-baseline.json` that `verify:paper-references` judges against `--base`, so a wrong checkout loses the freeze; every other mode writes nothing"
     },
+    "tools/record-privacy.mjs": {
+     "since": "2026-11-30",
+     "wrapper": "writeRootOrDie",
+     "reading": "`--write-baseline` rewrites the tracked ratchet `tools/record-privacy-baseline.json` that `verify:record-privacy` judges every record against, so a wrong checkout would freeze another work-unit's findings and red a tree nobody is editing; every other mode writes nothing"
+    },
     "tools/release.mjs": {
      "since": "2026-11-15",
      "wrapper": "writeRootOrDie",
@@ -199,6 +204,11 @@
      "since": "2026-11-15",
      "wrapper": "judgeRootOrDie",
      "reading": "it hard-links the tree it resolves into each worker and runs that copy's suite against recorded mutants, so a cross-checkout run would score another work-unit's source and call the kill rate this branch's"
+    },
+    "tools/record-privacy.mjs": {
+     "since": "2026-11-30",
+     "wrapper": "judgeRootOrDie",
+     "reading": "it reads the records and the baseline of the tree it resolves and emits a verdict naming that tree's HEAD, so a cross-checkout run would judge another work-unit's records and publish the answer under this branch's commit"
     },
     "tools/residue-path-leads.mjs": {
      "since": "2026-11-11",
