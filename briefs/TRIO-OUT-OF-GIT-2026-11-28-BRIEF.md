@@ -3,7 +3,7 @@
   Copyright 2026 Michal Planicka
   SPDX-License-Identifier: Apache-2.0
 -->
-**Status:** PROPOSED · **Created:** 2026-11-28 · **Asked by:** owner ruling 3, relayed in board #9622 · **Moves nothing:** each step below waits for the owner's word
+**Status:** IN-PROGRESS — 2026-11-29 (owner chose option C, local NAS only, board #10208; the copy tool and the hash manifest are on main; the copy waits for the owner's run, §9) · **Created:** 2026-11-28 · **Asked by:** owner ruling 3, relayed in board #9622
 
 # Move the `uploads/trio` folds out of the main repository — a proposal
 
@@ -117,6 +117,9 @@ and no CI step. It does not stop the growth from more nights.
 
 ## 7 · What option A needs from the owner
 
+> **Not chosen.** The owner chose option C on 2026-11-29 (§9). §7 and §8 stay as the record of the
+> rejected option. Do not tick them.
+
 - [ ] The word to proceed with option A.
 - [ ] A new public repository, with its name, on the owner's account.
 - [ ] Push access to it for the fold timer's login.
@@ -131,3 +134,50 @@ and no CI step. It does not stop the growth from more nights.
 - [ ] The 49 tools read one resolver (`tools/corpus-reads.mjs` already exists), not a literal path.
 - [ ] The fold unit commits to the data repository and opens a pin PR in main.
 - [ ] `.gitignore` ignores `uploads/trio/` again, and a PR removes the tracked folds from HEAD.
+
+## 9 · Owner ruling 2026-11-29: option C, local NAS only
+
+The owner chose "Local NAS only, no repo" (relayed by Kestrel, board #10208, item 1). The folds go to
+the NAS. No second repository exists. A hash manifest stays in this repository. The owner runs the
+copy; a bird does not.
+
+**The copy.** `tools/trio-to-nas.mjs` copies `uploads/trio` at one commit (default `origin/main`) to
+`/mnt/nas/tepna-corpus/trio-folds/<commit12>/`. It reads each file from the git object, not the working
+tree, and checks the bytes against the object id. It reads every file back from the NAS and counts only
+those re-reads. A snapshot is write-once: a file with a different hash is a FAIL, and the tool never
+overwrites it. An empty NAS parent reads as an unmounted share: `NOT_RUN`, exit 2. The tool emits one
+`tepna.verdict/1` object (gate `trio-to-nas`, `nas_sha256_mismatches lte 0`).
+
+**The manifest.** `analysis/trio-nas-manifest.json` (`tepna.trio-nas-manifest/1`) holds the source
+commit, the git tree id of `uploads/trio`, and the size, blob id and SHA-256 of each file. It holds no
+wall-clock time, so `--manifest-only` and the owner's run write the same bytes at one commit. The first
+copy covers 923 files and 632,202,070 bytes at `5d44b3b33123`.
+
+**The owner's run** (on the rig, from the primary checkout):
+
+```sh
+git -C ~/Tepna fetch origin main
+node ~/Tepna/tools/trio-to-nas.mjs            # copy, re-read, write the manifest
+node ~/Tepna/tools/trio-to-nas.mjs --verify   # optional: re-hash the snapshot later
+```
+
+Exit 0 is PASS. If the fold timer moved `origin/main` past the manifest's commit, the run writes a new
+manifest. A bird then lands that diff in a PR.
+
+**What C costs (from §5).** A reader of the public repository can check a fold's identity against the
+manifest, but cannot read the fold. The 49 tools need the NAS mount. `verify:trio-cache` has no data in
+CI.
+
+### Work under option C (one PR each)
+
+- [x] `tools/trio-to-nas.mjs`, its selftest and its verdict registration, plus
+      `analysis/trio-nas-manifest.json` at `5d44b3b33123` (this PR).
+- [ ] The owner runs the copy, and the verdict reads PASS.
+- [ ] `verify:trio-cache` reads `NOT_RUN` in CI with a named reason, or reads a small committed subset.
+- [ ] The demo night (`uploads/trio/2026-06-12/`, 2 synthetic files) moves to a tracked path, and
+      `integrator-app.js:486` and the "Demo-inputs" gate follow.
+- [ ] The 49 tools read one resolver (`tools/corpus-reads.mjs`) that can point at the NAS snapshot.
+- [ ] `tools/systemd/tepna-trio-fold.service` writes the fold to the NAS, not to a commit. Its
+      `ExecStartPost` refuses when `uploads/trio` is untracked, so it must change before the next step.
+- [ ] `.gitignore` ignores `uploads/trio/` again, and a PR removes the tracked folds from HEAD.
+      History keeps the old blobs; a history rewrite is a separate owner decision.

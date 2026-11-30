@@ -3367,6 +3367,18 @@
    },
    "note": "the trio fold cache audited as a gate: every stamped night under uploads/trio is held against the sha256 record of the node-exports its .trio-stamp binds. FAIL names each night whose stamp is unreadable, names no node set, binds no bytes, misses a stamped export, binds a file that is gone or whose bytes moved, or sits beside a node-export it does not bind; PASS only over at least one stamped night with none failing; NOT_RUN when no night is stamped. Unstamped folders are counted and not judged."
   },
+  "tools/trio-to-nas.mjs": {
+   "bin": "decides",
+   "status": "adopted",
+   "emits": {
+    "cmd": [
+     "node",
+     "tools/trio-to-nas.mjs",
+     "--verdict-sample"
+    ]
+   },
+   "note": "the TRIO-OUT-OF-GIT copy (owner ruling 2026-11-29, local NAS only): criterion nas_sha256_mismatches lte 0 over every file of uploads/trio at one commit, each counted only after it is READ BACK from the NAS snapshot. A snapshot is write-once; a differing file is a FAIL and is never overwritten. An empty NAS parent reads as an unmounted share and is NOT_RUN, exit 2."
+  },
   "tools/trio-eligible-nights.mjs": {
    "bin": "decides",
    "status": "adopted",
