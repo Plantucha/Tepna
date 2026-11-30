@@ -64,7 +64,7 @@ group regenerates the seeded night and runs **main's own `nightFeatures`** over 
 | the refusal boundary | 67 of 135 `spo2.` columns absent scores, 68 refuses |
 | columns never measured in the night | **0** — unlike the ECG file's five, and the pin holds the empty list |
 
-The generator is pinned BEFORE the blocks run, against the vector's own `generator_check`: the
+The group pins the generator BEFORE the blocks run, against the vector's own `generator_check`: the
 measured count and the sum of the raw SpO2 series, of the harmonised series and of the pulse series.
 Without that leg a drift in the generator would read as a drift in the feature blocks, and the group
 would name the wrong file.
@@ -88,8 +88,8 @@ would name the wrong file.
 
 No bundle, no `*-dsp.js`, no render file, no `*-app.js`, no `briefs/RESIDUE.md`. The model file
 enters no bundle, so no `manifestHash` and no `computeHash` moves and no fixture owes
-re-verification. The attribution notice on the page is owed by pull request 2, which inlines the
-file, and it is an acceptance item below.
+re-verification. Pull request 2 inlines the file, and it owes the attribution notice on the page.
+The list below holds that acceptance item.
 
 ## 3b. What pull request 2 delivers
 
@@ -125,7 +125,7 @@ required series that is wholly absent is not reduced coverage.
 The engine holds none of these values: the node passes them, and
 `tests/vectors/oxydex-stage-model.json` carries the ruled numbers so pull request 2 is held against
 the ruling itself rather than retyping it. The order of the two night rules is part of the
-declaration, because the engine takes the first rule that fires: a night missing BOTH blocks reads
+declaration, because the engine takes the first rule that fires: a night without BOTH blocks reads
 `no-spo2-block`, and the group pins that.
 
 **This layer speaks NaN only.** A night without the pulse series carries NaN in columns 135 to 254
@@ -174,9 +174,9 @@ until the row exists.
       block list.
 - [x] PR 1 · the model file carries a hash pin. `tests/vectors/oxydex-stage-model.json` holds the
       digest of its bytes, and both test lanes compute that digest and hold the file against it.
-- [x] PR 1 · the ruled refusals are pinned in the vector, and both sides of the epoch boundary are
-      asserted (67 scores, 68 refuses).
-- [x] PR 1 · no bundle moves. No `manifestHash`, no `computeHash` and no fixture is touched.
+- [x] PR 1 · the vector pins the ruled refusals, and the group asserts both sides of the epoch
+      boundary (67 scores, 68 refuses).
+- [x] PR 1 · no bundle moves. This diff changes no `manifestHash`, no `computeHash` and no fixture.
 - [ ] PR 2 · the switch is OFF by default and the present stager stays the default.
 - [ ] PR 2 · no deep amount on any surface, and the app text states the limits of hand-off §4.
 - [ ] PR 2 · `OxyDex.html` carries the attribution notice of the six corpora.
