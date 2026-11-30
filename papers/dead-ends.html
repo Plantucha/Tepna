@@ -20,7 +20,7 @@
   <h1 class="title">A map of the walls: negative results in consumer physiological-signal analysis</h1>
   <p class="byline">Michal Planicka &nbsp;·&nbsp; <span style="color:#888">corresponding author — Tepna Project</span></p>
   <p class="affil">Cross-node synthesis, Tepna physiological-signal suite</p>
-  <p class="meta">Draft v2 (<b>wall 2.7 corrected, wall 2.8 added</b> — 2026-07-29) · Synthesis paper — every figure regenerates from the cited source paper's own named analysis tool · 100% local</p>
+  <p class="meta">Draft v2 (<b>wall 2.7 corrected, wall 2.8 added</b> — 2026-07-29) · Synthesis paper — every figure regenerates from the cited source paper's own named analysis tool (measured in §4.1, 2026-11-30: of the five walls that cite a committed record, three do not reproduce) · 100% local</p>
 
   <div class="abstract">
     <h2>Abstract</h2>
@@ -138,8 +138,78 @@
   <div class="callout"><b>Limitations.</b> This is a synthesis paper: it introduces no new data or compute, and each wall inherits the limitations of its source paper — most are synthetic ground truth scored by the real detectors, so the <em>magnitudes</em> (the +83% inflation, the ~22× LoA ratio, the 0.23 slope) are properties of the generator's noise models as much as of the physics, and the real-data arms (the σ and PPG-vs-ECG papers) are single-subject pilots. The map is therefore of the walls this suite has walked into, not a complete census of the field's dead ends; new devices and analyses will add entries. Three walls (2.1's superseded +32% figure, 2.5's fixed baseline, and 2.7's withdrawn drift mechanism) are explicitly included <em>because</em> they moved — a negative result about an earlier analysis is still a negative result worth recording. 2.7 is the strongest case for that policy and the least comfortable: it moved because <em>this paper</em> asserted a cause it had not established, so the entry now carries both the original claim and its refutation. A limitation specific to it: the known-answer control that withdrew its anatomical explanation pairs a chest accelerometer with an <em>arm</em> one, while 2.7's corpus placed the PPG on the <em>ankle</em>, so that explanation is unsupported rather than disproven.</div>
 
   <h2 class="sec">4. Reproducibility</h2>
+  <div class="callout" style="border:2px solid #b03030;background:#fff7f7">
+    <b>4.1 Re-measured 2026-11-30: the five walls that cite a committed record.</b>
+    <p style="margin:.6em 0 0">The list below says that every number in &sect;2 quotes a value the source tools produce live.
+    Five walls cite a source paper that now holds a committed record in <code>analysis/published-numbers/</code>.
+    This block reads those five records and gives today's value for each headline figure. Two walls bind.
+    Three do not reproduce, and two of those three carry the opposite sign or a different order of magnitude.
+    No wall above is edited. Each wall states what its own run gave, and that run is not in this repository.
+    I did not re-run the source tools. I read the records they wrote.</p>
+
+    <p style="margin:.6em 0 0"><b>2.1 optical PRV &mdash; the electrical arm binds, the optical arm does not.</b>
+    The record gives an ECG bias of CLAIM deEcgBiasMs = -0.011 FROM analysis/published-numbers/rmssd-equivalence-2026-11-27.json#claims/ecgBiasMs ms
+    at a Pearson r of CLAIM deEcgPearson = 0.9998 FROM analysis/published-numbers/rmssd-equivalence-2026-11-27.json#claims/ecgPearson,
+    with limits of agreement from CLAIM deEcgLoaLo = -0.37 FROM analysis/published-numbers/rmssd-equivalence-2026-11-27.json#claims/ecgLoaLoMs
+    to CLAIM deEcgLoaHi = 0.35 FROM analysis/published-numbers/rmssd-equivalence-2026-11-27.json#claims/ecgLoaHiMs ms.
+    Those three agree with the wall. The optical arm disagrees. Its bias against ECG is
+    CLAIM dePpgBiasMs = 3.31 FROM analysis/published-numbers/rmssd-equivalence-2026-11-27.json#claims/ppgEcgBiasMs ms,
+    or CLAIM dePpgBiasPct = 8.18 FROM analysis/published-numbers/rmssd-equivalence-2026-11-27.json#claims/ppgEcgBiasPct percent,
+    with limits from CLAIM dePpgLoaLo = -9.33 FROM analysis/published-numbers/rmssd-equivalence-2026-11-27.json#claims/ppgEcgLoaLoMs
+    to CLAIM dePpgLoaHi = 15.95 FROM analysis/published-numbers/rmssd-equivalence-2026-11-27.json#claims/ppgEcgLoaHiMs ms
+    over CLAIM dePatients = 240 FROM analysis/published-numbers/rmssd-equivalence-2026-11-27.json#claims/patients patients.
+    The wall calls the optical arm unbiased in the mean at +0.3 ms and +0.7 percent. The record makes that bias
+    about 10 times larger, and the bias no longer sits inside the noise. The limits are about 35 times wider than
+    the electrical arm, where the wall says 22 times. So the wall's headline &mdash; a precision penalty and no bias
+    to subtract &mdash; does not hold on this record. A reader who needs the bias must take 3.31 ms.</p>
+
+    <p style="margin:.6em 0 0"><b>2.2 SQI and beat yield &mdash; the recall binds, the SQI drop and the rMSSD penalty do not.</b>
+    Optical recall is CLAIM deRecall = 0.9609 FROM analysis/published-numbers/qrs-yield-2026-11-27.json#result/arms/PPG/recallAll
+    over CLAIM deWindows = 365 FROM analysis/published-numbers/qrs-yield-2026-11-27.json#claims/ppgWindows windows, which is the wall's 96 percent.
+    The SQI numbers are not the wall's. The record falls from CLAIM deSqiClean = 0.9855 FROM analysis/published-numbers/qrs-yield-2026-11-27.json#result/arms/PPG/sqiClean
+    to CLAIM deSqiApnea = 0.9766 FROM analysis/published-numbers/qrs-yield-2026-11-27.json#result/arms/PPG/sqiApnea under apnea,
+    a drop of about 0.01, where the wall states 0.90 to 0.78. The rMSSD penalty reverses its sign. The record gives a median
+    CLAIM deRmssdPct = -10.29 FROM analysis/published-numbers/qrs-yield-2026-11-27.json#result/arms/PPG/rmssdBiasMedianPct percent,
+    or CLAIM deRmssdMs = -3.92 FROM analysis/published-numbers/qrs-yield-2026-11-27.json#claims/ppgRmssdBiasMs ms,
+    where the wall states +83 percent and +34 ms. The wall's lesson survives in direction only. An optical rMSSD still
+    misses the true value by about 10 percent, so a green SQI still does not promise a complete beat train. The magnitude
+    and the sign of the cost are the record's, not the wall's.</p>
+
+    <p style="margin:.6em 0 0"><b>2.3 CGM-CV &mdash; binds.</b>
+    Daily CGM-CV has a single-occasion ICC&#8321; of CLAIM deIccCv = 0 FROM analysis/published-numbers/nights-icc-2026-11-26.json#result/metrics/cv/icc1
+    over CLAIM deCvSubjects = 4377 FROM analysis/published-numbers/nights-icc-2026-11-26.json#result/metrics/cv/subjects subjects
+    and CLAIM deCvOccasions = 35013 FROM analysis/published-numbers/nights-icc-2026-11-26.json#result/metrics/cv/occasions occasions,
+    against rMSSD at CLAIM deIccRmssd = 0.9295 FROM analysis/published-numbers/nights-icc-2026-11-26.json#claims/iccRmssd
+    and ODI-4 at CLAIM deIccOdi = 0.9238 FROM analysis/published-numbers/nights-icc-2026-11-26.json#claims/iccOdi on the same harness.
+    The wall's 0.93 and its 0.75 for ODI-4 differ: the ODI-4 figure is 0.92 on this record. The wall sends the minimum
+    occasions to infinity. The record writes every minimum-occasions figure as <code>null</code>, because a zero
+    between-subject variance gives the Spearman&ndash;Brown quotient no denominator. A <code>null</code> is the record's
+    form for that limit, and never a 0 (&sect;&empty;).</p>
+
+    <p style="margin:.6em 0 0"><b>2.4 glucose and HRV &mdash; binds to the digit.</b>
+    The within-patient coupling is CLAIM deWithinR = -0.11 FROM analysis/published-numbers/cgm-hrv-coupling-2026-11-29.json#claims/withinR,
+    and partialling out the planted apnea burden leaves CLAIM dePartial = 0.01 FROM analysis/published-numbers/cgm-hrv-coupling-2026-11-29.json#claims/partialAhi.
+    Those are the wall's two numbers.</p>
+
+    <p style="margin:.6em 0 0"><b>2.5 ODI-4 &mdash; does not reproduce, and the repair has no committed counterpart.</b>
+    The committed run reads CLAIM deOdiRecords = 5136 FROM analysis/published-numbers/odi4-shhs-2026-09-22.json#claims/nRecords records.
+    Against scored AHI it fits a slope of CLAIM deOdiSlope = 0.107 FROM analysis/published-numbers/odi4-shhs-2026-09-22.json#claims/olsSlopeVsAhi
+    at an R&sup2; of CLAIM deOdiR2 = 0.25 FROM analysis/published-numbers/odi4-shhs-2026-09-22.json#claims/r2VsAhi,
+    where the wall states 0.23 at R&sup2; 0.93. The slope is half the wall's and the fit is a quarter of it, so the wall's
+    "strongly linear" reading belongs to a run this repository does not hold. Against expert-scored desaturations the same
+    run fits CLAIM deOdiSlopeDesat = 0.536 FROM analysis/published-numbers/odi4-shhs-2026-09-22.json#claims/olsSlopeVsDesat
+    at an R&sup2; of CLAIM deOdiR2Desat = 0.693 FROM analysis/published-numbers/odi4-shhs-2026-09-22.json#claims/r2VsDesat.
+    The record carries no before-and-after pair for the baseline repair, so the wall's 0.42 to 0.69 has nothing to resolve to.
+    Read the 0.693 above as an R&sup2; against a different reference, and never as the repaired slope. The repair itself is a
+    detector change, and the suite's detector tests hold it.</p>
+
+    <p style="margin:.6em 0 0"><b>The other walls.</b> Walls 2.6 to 2.23 cite briefs, detector tests and stage-lab
+    sections, and not a committed record. This block does not judge them. Wall 2.7 names its own instrument and a real
+    single-night capture, and &sect;4 states that already.</p>
+  </div>
+
   <ul>
-    <li><b>No new tool:</b> this synthesis regenerates entirely from the source papers' named analysis tools — <code>qrs-equiv-analysis.html</code> (2.1), <code>qrs-yield-analysis.html</code> (2.2), <code>nights-icc-analysis.html</code> (2.3), the coupling analysis (2.4), <code>odi-bias-analysis.html</code> (2.5). Every number above is a direct quote of a value those tools produce live.</li>
+    <li><b>No new tool:</b> this synthesis regenerates entirely from the source papers' named analysis tools — <code>qrs-equiv-analysis.html</code> (2.1), <code>qrs-yield-analysis.html</code> (2.2), <code>nights-icc-analysis.html</code> (2.3), the coupling analysis (2.4), <code>odi-bias-analysis.html</code> (2.5). Every number above is a direct quote of a value those tools produce live. &sect;4.1 measures that sentence against the five committed records, and it does not hold for walls 2.1, 2.2 and 2.5.</li>
     <li><b>Generator provenance:</b> the synthetic walls (2.1–2.4) were re-run on <code>synth-gen 2.1 / cohort-gen 1.9</code>; the ODI-4 result (2.5) reflects the v22.36 detector correction. Where a figure changed across generator versions, both the old and current values are stated in-text rather than silently updated.</li>
     <li><b>One exception (2.7):</b> unlike the synthesis walls, the PAT result runs its OWN instrument (<code>PAT Feasibility.html</code> / <code>pat-feasibility.js</code>) on a REAL single-night simultaneous capture (Polar H10 + Verity Sense), not synthetic ground truth — so its magnitudes (48 ppm drift, 1147 ms/night, 89.5% coupling, 48 ms beat-to-beat) are empirical. It is the one wall explicitly <em>awaiting a positive re-run</em>: after SDK / ACC-tap synchronization it graduates from dead-end to method (see <code>PAT-FEASIBILITY-2026-07-08-BRIEF.md</code>).</li>
     <li><b>Registry pairing:</b> this paper is the human-readable companion to the suite's machine-readable "graveyard" of retired analyses; the two share a source so a wall cannot be quietly removed from one without the other.</li>
