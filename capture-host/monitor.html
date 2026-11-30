@@ -116,6 +116,11 @@ body.light .sidebar-logo-rule{border-top-color:rgba(0,0,0,.08);}
 /* Sidebar live counters (moved out of the Overview strip so they persist across views). Compact rows,
    not cards — the sidebar is narrow, and the adapter MAC must wrap rather than overflow. */
 .side-stats{margin:var(--sp-4) 0 0;display:flex;flex-direction:column;gap:6px;}
+/* Native fields that no rule above styles (Settings, Storage offload, Push alerts, the scan radio)
+   take the look of the clock fields. :where() keeps this at zero specificity, so every styled field wins. */
+:where(.view) :where(input:not([type]),input[type=text],input[type=number],input[type=password],input[type=url],select){
+  font:inherit;font-size:12.5px;background:var(--surface2);border:var(--b);color:var(--text);border-radius:8px;padding:5px 9px;max-width:100%;}
+:where(.view) :where(input:not([type]),input[type=text],input[type=number],input[type=password],input[type=url],select):focus{border-color:rgba(61,224,208,.4);outline:none;}
 .side-stat{background:var(--surface);border:var(--b);border-radius:var(--r-sm);padding:8px 10px;border-left:3px solid var(--border2);}
 .side-stat .lab{font-size:10px;color:var(--text4);text-transform:uppercase;letter-spacing:.09em;font-weight:700;}
 .side-stat .val{font-size:17px;font-weight:700;line-height:1.15;font-family:ui-monospace,monospace;margin-top:2px;}
@@ -322,10 +327,10 @@ table.beat td.ev-cell{white-space:nowrap;color:var(--text3);font-size:11px;}
 .dlbar-track{flex:1;height:10px;border-radius:999px;background:rgba(255,255,255,.10);overflow:hidden;}
 .dlbar-fill{height:100%;background:var(--teal);border-radius:999px;transition:width .25s ease;width:0;}
 .dlbar-pct{font-size:15px;font-weight:700;font-family:ui-monospace,monospace;color:var(--teal);min-width:3.5rem;text-align:right;}
-.setrow{display:flex;align-items:center;gap:.6rem;padding:4px 0;font-size:12px;}
+.setrow{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem;padding:4px 0;font-size:12px;}  /* wrap: .rate-why's 100% basis needs it, and a long hint goes under the control instead of squeezing to one word per line */
 .setrow .k{font-family:ui-monospace,monospace;min-width:15rem;}
-.ratesel{font-size:11px;padding:1px 4px;background:var(--surface);color:var(--text);border:var(--b);border-radius:6px;}
-.setrow .mb{color:var(--text3);font-size:11px;}
+.ratesel,.presetsel{max-width:100%;font-size:11px;padding:1px 4px;background:var(--surface);color:var(--text);border:var(--b);border-radius:6px;}
+.setrow .mb{color:var(--text3);font-size:11px;flex:1 1 16rem;min-width:0;}
 /* Rate advice — the REASON behind a `recommended` tick, on its own line under the control. Inherits the
    .mb hint colour and size rather than inventing a look, so it reads as guidance and not as a warning;
    `b` carries the verdict, the rest the justification. Full width so it wraps under the row instead of
@@ -359,7 +364,7 @@ table.beat td.ev-cell{white-space:nowrap;color:var(--text3);font-size:11px;}
 .clk-status{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px 22px;margin:14px 0 4px;}
 .clk-row{display:flex;align-items:baseline;gap:8px;font-size:12.5px;min-width:0;}
 .clk-lab{color:var(--text4);text-transform:uppercase;letter-spacing:.06em;font-size:10.5px;font-weight:700;flex:none;width:64px;}
-.clk-val{color:var(--text);font-family:ui-monospace,monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.clk-val{color:var(--text);font-family:ui-monospace,monospace;min-width:0;overflow-wrap:anywhere;}  /* wrap, never ellipsize: a cut zone or uplink line hides the one part the reader came for */
 .clk-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:16px 0 12px;}
 .clk-field{display:flex;flex-direction:column;gap:5px;font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:.05em;font-weight:600;}
 .clk-field input,.clk-field select{font:inherit;font-size:13px;text-transform:none;letter-spacing:0;font-weight:400;
@@ -425,7 +430,11 @@ body.light #view-nights{ --n-track:rgba(0,0,0,.08); --n-hatch:rgba(0,0,0,.10); -
 .nsq.rec{background:var(--n-rec);opacity:.4;}.nsq.unk{box-shadow:inset 0 0 0 1px var(--n-unk);}
 .nsq.none,.nsq.unworn{background:repeating-linear-gradient(135deg,var(--n-hatch) 0 2px,transparent 2px 4px);}
 .nsq.probe{background:var(--blue);opacity:.55;}
-.nights-wrap{overflow-x:auto;margin:0 -6px;}
+/* The table is wider than the card at every width the box is read at, and it is 30+ rows tall, so a
+   page-height box puts its sideways scrollbar below the last row, out of sight. A capped box keeps that
+   scrollbar on screen and the header pinned. */
+.nights-wrap{overflow:auto;max-height:78vh;margin:0 -6px;scrollbar-width:thin;}
+table.nights thead th{position:sticky;top:0;z-index:2;background:var(--surface);}
 table.nights{width:100%;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums;}
 table.nights th{font-weight:700;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--text4);text-align:left;padding:6px;border-bottom:1px solid var(--border);white-space:nowrap;}
 table.nights th small{display:block;font-weight:500;letter-spacing:0;text-transform:none;font-size:10.5px;}
@@ -479,6 +488,15 @@ tr.nflash td{animation:nflash 1.4s ease-out;}
   .sidebar-logo-rule,.nav-section-label{display:none;}
   .nav{flex-direction:row;flex-wrap:wrap;}
   .main-wrap{padding:var(--sp-4) var(--sp-4) 64px;}
+  .side-stats{flex-basis:100%;flex-direction:row;flex-wrap:wrap;}
+  .side-stat{flex:1 1 150px;}
+}
+@media (max-width:640px){
+  /* Devices: the name line carries five pills, so it wraps; the action buttons drop under the meta. */
+  .dev{flex-wrap:wrap;}
+  .dev .meta{flex-basis:100%;}
+  .dev .name{white-space:normal;line-height:1.9;}
+  .setrow .k{min-width:0;flex:1 1 12rem;overflow-wrap:anywhere;}
 }
 .s31{background:rgba(61,224,208,.1);border:1px solid rgba(61,224,208,.25);color:#3DE0D0;font-size:11px;padding:3px 10px;border-radius:999px;cursor:pointer;margin-top:4px}.s31:hover{background:rgba(61,224,208,.2)}
 </style>
@@ -772,7 +790,7 @@ tr.nflash td{animation:nflash 1.4s ease-out;}
     <section class="view" id="view-devices">
       <div class="card">
         <h3>Devices</h3>
-        <div style="display:flex;gap:.5rem;align-items:center;margin:12px 0 4px">
+        <div style="display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:12px 0 4px">
           <button class="btn btn-primary" id="scanBtn">Scan</button>
           <!-- Which radio listens. The wearables radio is the default; the CPAP's radio hears devices the
                other one may not. Filled from the daemon's radio list (hciconfig), never guessed. -->
