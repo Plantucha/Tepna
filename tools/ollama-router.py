@@ -86,12 +86,29 @@ def call(be, method, path, body=None, timeout=10):
     c.request(method, path, body=body, headers={'Content-Type': 'application/json'} if body else {})
     r = c.getresponse(); data = r.read(); c.close(); return r.status, data
 
+# 2026-11-30 (board #10312, Crane): /api/ps CACHE. resident() and in_vram() each read /api/ps on BOTH backends, several
+# times per request: about 1,980 reads an hour per backend for 680 embeds (11-30), and each read logs on the backend. One
+# read per backend now serves every caller for PS_TTL s. The router's own unload (keep_alive 0) and each finished forward
+# drop the cache, so a load or unload the router caused is seen at once. A failed read is cached as None for PS_TTL too:
+# a dead backend then costs one connect per window, not one per call. Callers still see a failed read as nothing loaded.
+PS_TTL = float(os.environ.get('ROUTER_PS_TTL', '1.5'))
+ps_lock = threading.Lock(); ps_cache = {}   # backend -> (time read, list of /api/ps model objects, or None when the read failed)
+
+def ps(be, now=None):
+    """The /api/ps model objects of `be`, at most PS_TTL s old; None when the read failed."""
+    with ps_lock:
+        now = time.time() if now is None else now
+        hit = ps_cache.get(be)
+        if hit and 0 <= now - hit[0] < PS_TTL: return hit[1]
+        try: ms = json.loads(call(be, 'GET', '/api/ps')[1]).get('models', [])
+        except Exception: ms = None
+        ps_cache[be] = (now, ms); return ms
+
+def ps_stale():
+    with ps_lock: ps_cache.clear()
+
 def resident():
-    out = {}
-    for be in BACKENDS:
-        try: out[be] = [m['name'] for m in json.loads(call(be, 'GET', '/api/ps')[1]).get('models', [])]
-        except Exception: out[be] = []
-    return out
+    return {be: [m['name'] for m in ps(be) or []] for be in BACKENDS}
 
 # 2026-11-26 (board #9061, decision #9062): an embed goes to a copy that sits WHOLLY IN VRAM when one exists. Ollama keeps ONE
 # runner per model on each backend. `doc-search.mjs` asks for `num_gpu: 0` (+ `keep_alive: 1m`) when the card is short of free
@@ -100,11 +117,7 @@ def resident():
 # keep-alive, so it stayed on the CPU. A resident GPU copy needs no new VRAM, so the CPU request is dropped when one serves it.
 def in_vram():
     """backend -> set of model names whose loaded copy sits wholly in VRAM (size_vram >= size > 0)."""
-    out = {}
-    for be in BACKENDS:
-        try: out[be] = {m['name'] for m in json.loads(call(be, 'GET', '/api/ps')[1]).get('models', []) if m.get('size_vram', 0) >= m.get('size', 0) > 0}
-        except Exception: out[be] = set()
-    return out
+    return {be: {m['name'] for m in ps(be) or [] if m.get('size_vram', 0) >= m.get('size', 0) > 0} for be in BACKENDS}
 
 def embed_pick(model, req, vram):
     """(backend, why) for an embed: its lane's backend when that copy is in VRAM, else a backend whose copy is, else the lane."""
@@ -196,7 +209,7 @@ def make_room(model, be):
     for other in BACKENDS:
         for m in res[other]:
             if other != be and not is_embed(m, '') and inflight[other] == 0:
-                try: call(other, 'POST', '/api/generate', json.dumps({'model': m, 'keep_alive': 0}).encode(), timeout=60); log(f'unloaded {m} from {other} to make room on {be}')
+                try: call(other, 'POST', '/api/generate', json.dumps({'model': m, 'keep_alive': 0}).encode(), timeout=60); ps_stale(); log(f'unloaded {m} from {other} to make room on {be}')
                 except Exception as e: log(f'could not unload {m} from {other}: {e}')
 
 # 2026-11-29 (board #9873, accepted #9874, Crane): VRAM ADMISSION. The card is shared by both Ollama servers, the reranker
@@ -256,7 +269,7 @@ def unload_partial(model, path):
     for be in partial_on(model, resident(), in_vram()):
         if inflight[be] == 0 and now - reloaded.get(be, 0) >= RELOAD_EVERY:
             reloaded[be] = now
-            try: call(be, 'POST', '/api/generate', json.dumps({'model': model, 'keep_alive': 0}).encode(), timeout=60); log(f'{path} {model}: unloaded from {be}, not wholly in VRAM; it reloads through the VRAM gate')
+            try: call(be, 'POST', '/api/generate', json.dumps({'model': model, 'keep_alive': 0}).encode(), timeout=60); ps_stale(); log(f'{path} {model}: unloaded from {be}, not wholly in VRAM; it reloads through the VRAM gate')
             except Exception as e: log(f'could not unload {model} from {be}: {e}')
 
 def hold_for_room(model, path, req):
@@ -307,7 +320,7 @@ class H(http.server.BaseHTTPRequestHandler):
         if not model: return self.forward(DEFAULT, body)
         if req.get('keep_alive') in (0, '0', '0s') and not (req.get('prompt') or req.get('messages')):   # an unload (ollama stop)
             for be, ms in resident().items():
-                if norm(model) in ms: return self.forward(be, body)
+                if norm(model) in ms: ps_stale(); return self.forward(be, body)
             return self.forward(DEFAULT, body)
         if not is_embed(model, self.path):
             unload_partial(norm(model), self.path)
@@ -321,7 +334,7 @@ class H(http.server.BaseHTTPRequestHandler):
             m = norm(model); local = vram is not None and (embed_lane(req)[1] or m not in BOX_MODELS or not EMBED_BOXES)
             if local and stale_cpu_copy(m, be, req, resident(), vram, inflight[be] == 0, time.time()):
                 reloaded[be] = time.time()
-                try: call(be, 'POST', '/api/generate', json.dumps({'model': m, 'keep_alive': 0}).encode(), timeout=60); why += f'; unloaded the copy on {be} that was not in VRAM'
+                try: call(be, 'POST', '/api/generate', json.dumps({'model': m, 'keep_alive': 0}).encode(), timeout=60); ps_stale(); why += f'; unloaded the copy on {be} that was not in VRAM'
                 except Exception as e: log(f'could not unload {m} from {be}: {e}')
             if norm(model) not in resident()[be]:
                 make_room(model, be); placed[norm(model)] = (be, time.time())
@@ -329,6 +342,7 @@ class H(http.server.BaseHTTPRequestHandler):
         log(f'{self.path} {model} -> {be}: {why}')
         try: self.forward(be, body, model, bulk=is_embed(model, self.path) and embed_lane(req)[1])
         finally:
+            ps_stale()   # the forward may have loaded or unloaded a model
             with lock: inflight[be] -= 1
     def box_lane(self, body, model):
         """Serve one interactive embed from a healthy box. True when a box answered 200; False sends it to the GPU."""
@@ -449,6 +463,18 @@ if __name__ == '__main__':
         assert partial_on(q, {'vulkan': [q], 'rocm': []}, {'vulkan': set()}) == ['vulkan']              # 64/66 layers: partial
         assert partial_on(q, {'vulkan': [q]}, {'vulkan': {q}}) == [] and partial_on(q, {}, {}) == []    # whole, or not loaded
         assert hold_for_room('bge-m3:latest', '/api/embed', {}) == (True, None)                          # embeds are exempt
+        real, reads = call, []
+        def fake(be, method, path, body=None, timeout=10):
+            reads.append(be)
+            if be == 'rocm': raise OSError('down')
+            return 200, json.dumps({'models': [{'name': q, 'size': 9, 'size_vram': 9}]}).encode()
+        call = fake; ps_stale()
+        assert resident() == {'rocm': [], 'vulkan': [q]} and in_vram() == {'rocm': set(), 'vulkan': {q}}
+        assert sorted(reads) == ['rocm', 'vulkan']                                       # 2 callers, 1 read per backend
+        assert ps('vulkan', time.time() + PS_TTL + 1) == [{'name': q, 'size': 9, 'size_vram': 9}] and len(reads) == 3  # expired: re-read
+        assert ps('rocm') is None and len(reads) == 3                                    # a failed read is cached, as None
+        ps_stale(); resident(); assert len(reads) == 5                                   # an unload drops the cache
+        call = real; ps_stale()
         print('ollama-router selftest ok'); sys.exit(0)
     log(f'start: listen {LISTEN}, backends {BACKENDS}, default {DEFAULT}')
     S(('127.0.0.1', LISTEN), H).serve_forever()
