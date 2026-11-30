@@ -293,9 +293,9 @@ function ecgRpeakTimes(text, runsText, opts) {
    DELIBERATE DIFFERENCE: this copy is ES5, because the build inlines this file as a classic blob
    worker. `Float32Array.from` becomes an indexed copy; the rule it runs is the source's rule.
    The source's own comment states the honesty guarantee: a held sample can shape a filter tail, and
-   `gapBeats` still drops every beat whose foot-to-peak span touches a gap. This copy holds the
-   channel and runs no gapBeats of its own, so a reader of `tools/pat-mask-census.mjs` reads a FOOT
-   SET move and never a published PpgDex number. */
+   `gapBeats` still drops every beat whose foot-to-peak span touches a gap. Since 2026-11-30 the
+   caller runs that drop too: `ppgFootTimes` calls the node's exported `PPGDSP.gapBeats` after its
+   consensus, so the hold and the drop arrive together, as they do in the node. */
 function holdOverGaps(x, gap) {
   var y = new Float32Array(x.length);
   for (var i = 0; i < x.length; i++) y[i] = x[i];
@@ -365,11 +365,13 @@ function ppgFootTimes(text, runsText, opts) {
      channel, so a blanking run the file itself marks invalid reads here as a plausible diastole.
      Wren measured the move on 2026-09-26: the finger feet shift by a constant -0.74..-0.49 ms per
      night on 68 of 70 ring nights, and on 6 older nights 2.0-3.3 % of feet move past 40 ms.
-     `opts.holdGaps` is OPTIONAL and LAST per §🧪, and absent or false every line below runs as it
-     did, so no published number moves. The switch exists so a census can MEASURE the move over the
-     shipped function rather than over a copy of it — `tools/pat-mask-census.mjs` calls both legs.
-     The owner then rules on the default. */
-  var _hold = !!(opts && opts.holdGaps);
+     THE DEFAULT HOLDS since 2026-11-30 (decision #10512, Crane, under §7; the owner can overrule
+     it). Before that date the hold was opt-in and the census measured the move. Now the leg runs the
+     node's rule: hold, then drop every foot that touches a marker (`PPGDSP.gapBeats`, below). The
+     mask is the node's own `rec.gap`, so the PAT tools and PpgDex never disagree on which rows are
+     absent. `opts.holdGaps === false` is the RAW leg, and `tools/pat-mask-census.mjs` alone asks
+     for it, so that it can measure the move over the shipped function and not over a copy. */
+  var _hold = !(opts && opts.holdGaps === false);
   var chIn =
     _hold && rec.gap
       ? rec.ch.map(function (c) {
@@ -417,6 +419,39 @@ function ppgFootTimes(text, runsText, opts) {
   /* @polarity-decision applies
      The shipped PAT feet now ride the device-wide majority, so kept33 counts agreement and not phase. */
   var cons = PPGDSP.consensusBeats(per, refIdx, rec.fs);
+  /* ── §∅ A FOOT THAT TOUCHES A MARKER IS NOT A MEASUREMENT ────────────────────────────────────────
+     The hold above only gives the filter a finite number. A foot within the node's `GAP_FOOT_SPAN`
+     of a marker rests on held values, so it is dropped here by the node's own `gapBeats` — the
+     same call `PPGDSP.analyze` makes on its consensus. `peaks`, `feet` and `agree` are
+     index-parallel, so all three are cut with one index list.
+     ∅ `gapFeetDropped` is `null` when no mask exists or the raw leg ran (nobody looked), and a
+     MEASURED count (0 included) when the drop ran. */
+  var _gapFeetDropped = null;
+  if (_hold && rec.gap) {
+    var _bad = PPGDSP.gapBeats(cons.peaks, cons.feet, rec.gap);
+    _gapFeetDropped = _bad.size;
+    if (_bad.size) {
+      var _keep = [];
+      for (var _k = 0; _k < cons.feet.length; _k++) if (!_bad.has(_k)) _keep.push(_k);
+      var _cut = function (arr) {
+        return arr
+          ? _keep.map(function (k) {
+              return arr[k];
+            })
+          : arr;
+      };
+      cons = {
+        peaks: _cut(cons.peaks),
+        feet: _cut(cons.feet),
+        agree: _cut(cons.agree),
+        clusters: cons.clusters,
+        nDropped: cons.nDropped,
+        kept33: cons.kept33,
+        kept22: cons.kept22,
+        singleChannel: cons.singleChannel
+      };
+    }
+  }
   /* ── §∅ A FOOT EVERY CHANNEL WAS PINNED THROUGH IS NOT A BEAT ───────────────────────────────────
      `rec.spans` is per optical channel, and `parsePPG` publishes it with or without a sidecar: the
      in-JS recompute always runs and the file's rows win only where the file could see. Consuming it
@@ -592,6 +627,7 @@ function ppgFootTimes(text, runsText, opts) {
     nSamples: rec.n,
     gapSamplesHeld: _hold ? _gapCount : null,
     wouldHoldGapSamples: _gapCount,
+    gapFeetDropped: _gapFeetDropped,
     unmeasuredSec: _unmeasured,
     /* ∅ The consensus-polarity condition this night was read under, and what the pass did about it.
        `shape` separates the four abstentions the count cannot: only `unanimous` means the channels

@@ -330,7 +330,14 @@ function ecgRpeakTimes(text, runsTextOrOpts, optsThird) {
   };
 }
 /* ── @port-from pat-feasibility-worker.js#ppgFootTimes ─────────────────────────────
-   @port-sha dba433b130ab
+   @port-sha cc164952134b
+   PORTED 2026-11-30 for row 2026-09-26-pat-finger-feet-detected-on-unmasked-156-rows (decision
+   #10512). The worker now HOLDS the O2Ring marker rows over before `detectChannel` and drops every
+   foot that touches one (`PPGDSP.gapBeats`), BY DEFAULT. This copy runs the same two steps,
+   unconditionally, through `holdOverGaps` / `dropGapFeet` below, which the two sibling copies
+   import. The worker's `opts.holdGaps === false` raw leg is DELIBERATELY NOT PORTED: only
+   `tools/pat-mask-census.mjs` asks for it, and it calls the worker. The record gains
+   `gapFeetDropped` (∅ `null` where `parsePPG` published no mask).
    RECONCILED 2026-11-26 against that source text, for the four-site PAT unit. The worker gained
    three options, OPTIONAL and LAST in the signature: `sign` forces the channel polarity,
    `footHiHz` re-times the foot in a narrower band, and `seamsText` carries the stream's own seam
@@ -387,10 +394,51 @@ function ecgRpeakTimes(text, runsTextOrOpts, optsThird) {
    DELIBERATELY NOT PORTED. The worker's `beatSQI` / `beatConfidence` / `unmeasuredSec` / `validity`
    block serves the worker's own consumers; a port is not a merge.
  */
+/* ── @port-from pat-feasibility-worker.js#holdOverGaps ─────────────────────────────
+   @port-sha ff84b2e75fa1
+   ZERO-ORDER HOLD OVER THE O2RING MARKER ROWS, the node's `ppgdex-dsp.js holdOverGaps` rule, which
+   `PPGDSP` keeps private. The worker's ES5 copy is the reconciled one, so this copy pins that text.
+   The hold only gives the filter a finite number; `dropGapFeet` below removes every foot that rests
+   on a held sample. EXPORTED: `pat-literature-spec.mjs` and `beat-correspondence.mjs` call it, so the
+   three copies hold one rule. */
+function holdOverGaps(x, gap) {
+  const y = Float32Array.from(x);
+  let last = null;
+  for (let i = 0; i < y.length; i++) {
+    if (!gap[i]) {
+      last = y[i];
+      continue;
+    }
+    if (last !== null) y[i] = last;
+  }
+  if (gap[0]) {
+    let first = null;
+    for (let i = 0; i < y.length && first === null; i++) if (!gap[i]) first = y[i];
+    for (let i = 0; i < y.length && gap[i]; i++) y[i] = first !== null ? first : 0;
+  }
+  return y;
+}
+/* §∅ A FOOT THAT TOUCHES A MARKER IS NOT A MEASUREMENT. The node's own `PPGDSP.gapBeats` names the
+   feet; `peaks`, `feet` and `agree` are index-parallel, so all three are cut with one index list.
+   Returns `{ cons, dropped }`: `dropped` is `null` when no mask exists (nobody looked), else a
+   MEASURED count, 0 included. `gapBeats` is passed IN, because each importing copy loads its own
+   DSP realm and this module's `PPGDSP` may never have been loaded there. */
+function dropGapFeet(cons, gap, gapBeats) {
+  if (!gap) return { cons, dropped: null };
+  const bad = gapBeats(cons.peaks, cons.feet, gap);
+  if (!bad.size) return { cons, dropped: 0 };
+  const keep = [];
+  for (let k = 0; k < cons.feet.length; k++) if (!bad.has(k)) keep.push(k);
+  const cut = (arr) => (arr ? keep.map((k) => arr[k]) : arr);
+  return { cons: { ...cons, peaks: cut(cons.peaks), feet: cut(cons.feet), agree: cut(cons.agree) }, dropped: bad.size };
+}
 function ppgFootTimes(text, runsText, opts) {
   const rec = runsText ? PPGDSP.parsePPG(text, { runsText }) : PPGDSP.parsePPG(text);
   if (rec.t0Ms == null) throw new Error('PPG file carried no phone timestamp.');
-  const per = rec.ch.map((c) => PPGDSP.detectChannel(c, rec.fs));
+  /* The marker rows are held over before ANY detection, the polarity re-detection included, so the
+     consensus never mixes a raw channel with a held one. */
+  const chIn = rec.gap ? rec.ch.map((c) => holdOverGaps(c, rec.gap)) : rec.ch;
+  const per = chIn.map((c) => PPGDSP.detectChannel(c, rec.fs));
   /* CONSENSUS POLARITY — the node's `analyze` applies this and THIS TOOL CHAIN DID NOT, so every PAT
      measurement ran on per-channel polarity guesses the shipping node would have overruled.
      `orientByRise` decides each channel independently, and on a split night the dissenting channel is
@@ -407,7 +455,7 @@ function ppgFootTimes(text, runsText, opts) {
      carries the majority sign and every stream reads unanimous (row
      2026-11-04-pat-figures-were-published-under-the-overruled-polarity). */
   const polaritySigns = signsOf(per);
-  const flipped = PPGDSP.applyConsensusPolarity(per, (i, sgn) => PPGDSP.detectChannel(rec.ch[i], rec.fs, sgn));
+  const flipped = PPGDSP.applyConsensusPolarity(per, (i, sgn) => PPGDSP.detectChannel(chIn[i], rec.fs, sgn));
   const polarity = dissentStampOf(polaritySigns, flipped);
   /* The reference pick, NAMED at the site so the census reads a declaration rather than a loop
      shape, and a tie stops hiding: `consensus-dissent-core.mjs#refpickOf`. The rule here is the
@@ -428,6 +476,8 @@ function ppgFootTimes(text, runsText, opts) {
   });
   const refIdx = refpick.idx;
   let cons = PPGDSP.consensusBeats(per, refIdx, rec.fs);
+  const gapDrop = dropGapFeet(cons, rec.gap, PPGDSP.gapBeats);
+  cons = gapDrop.cons;
   /* §∅ A FOOT EVERY CHANNEL WAS PINNED THROUGH IS NOT A BEAT — #4069, ported 2026-11-01.
      `rec.spans` is per optical channel and `parsePPG` publishes it with or without a sidecar, so the
      drop is gated on `pinnedCrossCheck`: the field that exists only where a sidecar was ingested.
@@ -536,6 +586,7 @@ function ppgFootTimes(text, runsText, opts) {
     durSec: rec.durSec,
     times: t,
     n: cons.feet.length,
+    gapFeetDropped: gapDrop.dropped,
     polarityFlipped: flipped,
     polarity,
     polaritySigns,
@@ -879,7 +930,7 @@ function getDsps() {
   loadDsps();
   return { ECGDSP, PPGDSP, PATAlign, DexClock, PATGate };
 }
-export { loadDsps, getDsps, ecgRpeakTimes, ecgCounterTimeMs, rPeakTimesOnAxis, axisOpts, ppgFootTimes, median, quantile, BIN_MIN };
+export { loadDsps, getDsps, ecgRpeakTimes, ecgCounterTimeMs, rPeakTimesOnAxis, axisOpts, ppgFootTimes, holdOverGaps, dropGapFeet, median, quantile, BIN_MIN };
 /* Night selection and clock alignment, so the fiducial comparison runs on exactly the pair and the
    offsets this tool would have used. Forking either would make the two legs incomparable — which is
    the whole failure `pat-finger-coupler.mjs`'s note above was written to avoid. Additive. */
