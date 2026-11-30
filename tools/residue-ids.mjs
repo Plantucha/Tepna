@@ -198,6 +198,153 @@ export function unparsedRows(text) {
   return out;
 }
 
+/* ── THE ROW SHAPE — docs-ledger check8b's parser, owned here ───────────────────────────────────
+   Board #10430 (Kestrel), finding #10419 (Osprey). This tool read a malformed row green: it reads
+   identity and state, and the only SHAPE reader was `residueRows`, a closure inside the Docs-ledger
+   group of `tests/dex-tests.js` that no tool could import. Measured 2026-11-30 on origin/main
+   214012932 with two planted rows (5 cells; a state `closed-ish`): this tool printed `ok — 2 row(s)
+   added` and exited 0, `residue-cite-drift.mjs` exited 0, and check8b red both. The parser moved
+   here unchanged and the suite calls it through `env.ResidueIds.rowShape`, so check8b and this gate
+   read one definition and cannot disagree about which rows are malformed.
+
+   Returns `{ rows, malformed, seen }` exactly as check8b always read it: `rows` the well-formed rows
+   with their parsed cells, `malformed` one human line per refused row, `seen` every key that
+   attempted a row (so a reference to a malformed row still resolves to it). */
+export function rowShape(text) {
+  var out = { rows: [], malformed: [], seen: {} };
+  /* Cells come from `splitRowCells` above, the scanner this file already reads identity with.
+     The suite's former private copy (`splitLedgerCells`, row 2026-09-03-escape-blind-pipe-split,
+     #2165) was the same algorithm, so one scanner now serves both readings. */
+  String(text)
+    .split('\n')
+    .forEach(function (line) {
+      if (!/^\|\s*\d{4}-\d{2}-\d{2}-[a-z0-9-]+\s*\|/.test(line)) return;
+      /* EXISTENCE IS NOT VALIDITY. A row that fails the checks below is pushed to `malformed`
+         and RETURNS, so it never reaches out.rows — and check8h/check8i resolve key references
+         against out.rows alone. A reference to a malformed row therefore reported "no such row"
+         for a row sitting visibly in the ledger, sending a reader to look for a missing row that
+         is not missing. A secondary error naming the WRONG object is worse than a primary one
+         naming nothing: check8b already reports the malformation precisely. So record the key
+         here, before either exit, and let the reference checks ask only "does this row exist". */
+      out.seen[line.match(/^\|\s*(\d{4}-\d{2}-\d{2}-[a-z0-9-]+)\s*\|/)[1]] = { id: line.match(/^\|\s*(\d{4}-\d{2}-\d{2}-[a-z0-9-]+)\s*\|/)[1], defect: '' };
+      var cells = splitRowCells(line);
+      // leading '' + 6 cells + trailing '' — anything else means a pipe inside a cell or a missing column
+      if (cells.length !== 8 || cells[0].trim() !== '' || cells[7].trim() !== '') {
+        out.malformed.push(line.slice(0, 40) + '… (' + (cells.length - 2) + ' cells, want 6)');
+        return;
+      }
+      var c = cells.slice(1, 7).map(function (s) {
+        return s.trim();
+      });
+      if (out.seen[c[0]]) out.seen[c[0]].defect = c[3];
+      var srcBrief = c[2].match(/^`([A-Za-z0-9._-]+-BRIEF\.md)`$/);
+      /* A ROOT DOTFILE IS A REPO PATH. The `<stem>.<ext>` shape alone cannot express one —
+         `.gitignore` has no stem before its dot — so a defect whose only responsible file is a
+         dotfile had NO honest source cell, and the alternative on offer was to name a plausible
+         neighbour instead (the failure CLAUDE.md §📌 warns about: check8d verifies EXISTENCE and
+         the back-reference, never responsibility). Shape only; check8d still requires the path to
+         be in the tree. */
+      /* A REPO PATH MAY CARRY A SPACE, AN APOSTROPHE OR AN `@`. The class above was enumerated
+         from the paths rows happened to cite, so it refused the names this repo actually keeps:
+         a row could not name its own origin, and the author had to borrow a PR number or a
+         brief. That moves the stated origin away from the file which holds the defect — the one
+         edit CLAUDE.md §📌 names as making a real defect disappear.
+         Measured 2026-11-16 over the 3524 names of `git ls-tree -r --name-only origin/main`
+         at `cebad7dfa`: exactly THREE characters fall outside the old class, and every one of
+         them is a real filename, not a typo — the space (72 names, 24 of them at the root,
+         among them `OxyDex Reference.html` and `Data Unifier.html`), the apostrophe (26 names,
+         every `docs/wiring/How It's Wired - *.html`) and one `@`
+         (`capture-host/systemd/tepna-btattach@.service`, a systemd template unit). 73 names
+         carry at least one of the three; the old class accepted 0 of them, this one accepts
+         73 of 73, and it changes the verdict on NO name which carries none of the three.
+         ⚠️ THE POPULATION MUST COME FROM THE REF. My first count ran `git ls-files` in the
+         shared primary checkout, whose `main` sat at `e7cddc898`, and it answered 3559 names
+         under the label `c1767bfbf` — a count and a commit which never held together. The gap
+         of 35 is almost all `changes/`, because a release deletes changesets and every landing
+         PR adds one. CLAUDE.md §📌 says read a ROW STATE from the ref; a POPULATION read from
+         a working copy rots the same way (Magpie caught it, board 6820).
+         Still SHAPE ONLY, and the shape still bites: the lead character may not be a space, so
+         a padded cell reds, and the tail is an extension, so `two files, one gate.md` reds on
+         the comma and `see the note in docs` reds for having no extension at all. check8d
+         continues to require the path to be in the tree, which is what refuses a well-shaped
+         invention.
+         A NAME WITH NO EXTENSION IS A REPO PATH TOO, and the ruling the paragraph below used
+         to defer is now taken (row 2026-11-16-an-extensionless-file-cannot-be-a-residue-source,
+         board decision 7148). THE DOT IS NOT WHAT SEPARATES A PATH FROM A PROSE WORD; THE TREE
+         IS. So the third alternative accepts a dot-less final segment, and check8d still
+         resolves it against the tree, which is what refuses a well-shaped invention.
+         The row objected that a shape with no dot and no slash also accepts a single prose
+         word, and the narrowing answers it: the dot-less segment may carry NO SPACE, so a
+         multi-word cell stays refused on the space, and a single word reaches check8d, which
+         reds it BY NAME because the tree does not hold it. A red either way; this one names the
+         repair.
+         Measured on the ref at `1e9b6afd0` over the 3498 names of
+         `git ls-tree -r --name-only origin/main`: exactly 4 carry a dot-less basename —
+         `LICENSE`, `NOTICE`, `capture-host/Caddyfile` and `tools/systemd/tepna-update`. The
+         class gains exactly those 4, loses 0, and refuses no name in the tree. CLAUDE.md names
+         `LICENSE` and `NOTICE` as authoritative licensing surfaces, so a defect that starts in
+         one of them no longer has to borrow a PR number and move its stated origin. */
+      var srcPath =
+        !srcBrief &&
+        c[2].match(
+          /^`((?:[A-Za-z0-9._\/'@-][A-Za-z0-9._\/'@ -]*\.[A-Za-z0-9]+)|(?:(?:[A-Za-z0-9._\/'@-][A-Za-z0-9._\/'@ -]*\/)?\.[A-Za-z0-9_-]+)|(?:(?:[A-Za-z0-9._\/'@-][A-Za-z0-9._\/'@ -]*\/)?[A-Za-z0-9][A-Za-z0-9_@-]*))`$/
+        );
+      var srcPr = !srcBrief && !srcPath && c[2].match(/^`(#\d+)`$/);
+      var src = srcBrief || srcPath || srcPr;
+      var srcKind = srcBrief ? 'brief' : srcPath ? 'path' : srcPr ? 'pr' : null;
+      var st = c[5];
+      var promoted = st.match(/^→\s*`([A-Za-z0-9._-]+-BRIEF\.md)`$/);
+      /* FOURTH STATE — `withdrawn <key>` (owner ruling 2026-09-13). The other three all assert
+         that something HAPPENED: a fix, or a promotion. A row whose defect turned out not to
+         exist can claim none of them, and closing it `fixed #N` would assert a repair that never
+         occurred — the fabricated-close analogue of §🎫's fabricated tier. Measured at the time
+         of the ruling: 8 such pairs, 16 rows, 25 % of the OPEN queue, growing by two every time
+         the ledger corrects itself.
+         ⚠️ It is GATE-ENFORCED for the reason the owner was asked: an unchecked withdrawal would
+         let a genuine defect be closed by asserting it is not one, which is strictly worse than a
+         queue that over-counts. check8f below requires the named key to EXIST and to state the
+         withdrawal itself, so retiring a row takes two rows and the second is a permanent public
+         claim under a session's own name. */
+      var withdrawn = /^withdrawn (\d{4}-\d{2}-\d{2}-[a-z0-9-]+)$/.exec(st);
+      /* FIFTH STATE — `answered <ref>` (owner ruling 2026-10-12). The four above each assert
+         something happened to the DEFECT: a repair, a pickup, a refutation. A row that asked a
+         QUESTION and got its measurement asserts none of them, so it stayed OPEN — and OPEN means
+         work is owed. 27 of 169 OPEN rows read that way in the 2026-10-12 audit.
+         The `<ref>` is where the answer lives: the `#NNNN` that recorded the measurement, a ledger
+         key, or a backticked brief. A bare `answered` is REJECTED here — an answer with no pointer
+         is the prose-as-evidence the ledger's own evidence column forbids.
+         Unlike `withdrawn` it takes no corroboration: an answer is not a claim that the defect
+         never existed, so no second row has to say so. check8j resolves the pointer and stops. */
+      var answered = /^answered (#\d+|\d{4}-\d{2}-\d{2}-[a-z0-9-]+|`[A-Za-z0-9._-]+-BRIEF\.md`)$/.exec(st);
+      var stateOk = st === 'OPEN' || !!promoted || !!withdrawn || !!answered || /^fixed #\d+$/.test(st);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(c[1]) || !src || !stateOk || !c[3] || !c[4]) {
+        out.malformed.push(
+          c[0] +
+            ' (' +
+            (!src
+              ? 'source not a backticked *-BRIEF.md, repo path or #PR'
+              : !stateOk
+                ? 'state "' + st + '" not OPEN | → `brief` | fixed #N | withdrawn <key> | answered <ref>'
+                : 'bad date or empty defect/evidence') +
+            ')'
+        );
+        return;
+      }
+      out.rows.push({
+        id: c[0],
+        date: c[1],
+        source: src[1],
+        srcKind: srcKind,
+        state: st,
+        withdrawnBy: withdrawn ? withdrawn[1] : null,
+        answeredBy: answered ? answered[1] : null,
+        defect: c[3],
+        promoted: promoted ? promoted[1] : null
+      });
+    });
+  return out;
+}
+
 /* ── THE FULL-TREE HALF: a close CLAIM against the row's state cell ───────────────────────────────
    Row 2026-10-10-a-closes-residue-claim-is-never-checked-against-the-row. The ledger closes a row by
    editing only its state cell, in the session that fixes it — so the commit message that SAYS
@@ -408,7 +555,9 @@ export function verdict(baseText, headText, tipText) {
   }
   /* Read over HEAD, not over `added`: a row the parser cannot see is absent from `added` by
      construction, which is exactly how the measured commit reported 0 rows added. */
-  return { collisions, mutated, added, landed, unparsed: unparsedRows(headText) };
+  /* THE SHAPE, over every row of the head file (board #10430). check8b's own parser decides, so a row
+     this gate refuses is a row the Docs-ledger group refuses, and no row is refused here alone. */
+  return { collisions, mutated, added, landed, unparsed: unparsedRows(headText), malformed: rowShape(headText).malformed };
 }
 
 /* ── THE PICKUP HALF: the list a session sizes work from must come from the REF ───────────────────
@@ -1640,7 +1789,8 @@ function main() {
   const problems = [
     ...v.collisions,
     ...v.mutated,
-    ...v.unparsed.map((u) => `${LEDGER_PATH}:${u.line} — \`${u.cell}\` attempts a residue key this reader cannot parse, so every check below would have SKIPPED the row`)
+    ...v.unparsed.map((u) => `${LEDGER_PATH}:${u.line} — \`${u.cell}\` attempts a residue key this reader cannot parse, so every check below would have SKIPPED the row`),
+    ...v.malformed.map((m) => `${LEDGER_PATH}: malformed row — ${m}`)
   ];
 
   if (asJson) {
@@ -1665,22 +1815,25 @@ function main() {
       process.stderr.write('  and the row then stays in the file while every check here skips it silently. Rename\n');
       process.stderr.write('  the key. This gate used to print `ok` over exactly that commit.\n');
     }
+    if (v.malformed.length) {
+      process.stderr.write('\n  A row is a key plus SIX cells between seven unescaped pipes: logged date, a backticked\n');
+      process.stderr.write('  source (*-BRIEF.md, repo path or #PR), defect, evidence and a state from the vocabulary\n');
+      process.stderr.write('  (OPEN | → `brief` | fixed #N | withdrawn <key> | answered <ref>). Escape a literal pipe\n');
+      process.stderr.write('  inside a cell as \\|. This is docs-ledger check8b, read by the same parser.\n');
+    }
   } else {
     process.stdout.write(`residue-ids: ok — ${v.added.length} row(s) added, none colliding, none mutated\n`);
     /* ── WHAT THIS `ok` DOES NOT COVER ──────────────────────────────────────────────────────────
        Row 2026-11-16-a-malformed-residue-source-cell-is-caught-only-by-the-full-suite. This gate
-       reads a row's IDENTITY and its STATE, and `parseRows` declines the row SHAPE by design
-       (see the note above it). `tools/residue-cite-drift.mjs` reports PASS over the same row. So an
-       author who writes a source cell check8b rejects reads TWO greens, and meets the malformation
-       at step 26 of 71 of `npm run check`, after 19789 passing assertions.
-       The remedy the fleet recorded for that was an INDEX, and an index rots: `--group-index=478`
-       reached this group on 2026-11-06 and runs an OxyDex group today. A NAME does not rot, so the
-       pointer below names the group and not its position. It prints only when the author just
-       wrote a row, because that is the one moment the shape is in question. */
+       now reads the row SHAPE as well as identity and state: `verdict` runs check8b's own parser
+       (`rowShape`) over the head file (board #10430). It still does not RESOLVE a row: a source path
+       that is not in the tree (check8d), a brief back-reference (check8f/g) and a key named inside a
+       cell (check8h/i) are the Docs-ledger group's. A NAME does not rot where an index does
+       (`--group-index=478` ran an OxyDex group by 2026-11-06), so the pointer names the group. It
+       prints only when the author just wrote a row. */
     if (v.added.length) {
-      process.stderr.write('\n  This gate reads row IDENTITY and row STATE. It does not read a row SHAPE, so a\n');
-      process.stderr.write('  malformed cell still reads ok here and reds at step 26 of 71 of `npm run check`.\n');
-      process.stderr.write('  One second reads the shape of every row:\n');
+      process.stderr.write('\n  This gate reads row IDENTITY, STATE and SHAPE. It does not resolve a row: a source\n');
+      process.stderr.write('  path missing from the tree or a dangling key still reads ok here. One second reads them:\n');
       process.stderr.write('      node tests/run-tests.mjs --group=Docs-ledger\n');
     }
   }
@@ -1861,6 +2014,17 @@ if (IS_CLI && process.argv.includes('--selftest')) {
     assert(vb.added.length === 0, 'the dropped row is absent from `added` — how the pass was reported');
     assert(vb.unparsed.length === 1 && vb.collisions.length === 0 && vb.mutated.length === 0, 'the diff verdict carries the unreadable row where nothing else could');
     assert(verdict('', good, '').unparsed.length === 0, 'a clean ledger carries no finding');
+    /* THE SHAPE (board #10430): the two rows planted on origin/main 214012932, where this gate read ok. */
+    const five = '| 2026-11-30-zz-five-cells | 2026-11-30 | `tools/residue-ids.mjs` | a row with one cell missing | OPEN |';
+    const badState = '| 2026-11-30-zz-bad-state | 2026-11-30 | `tools/residue-ids.mjs` | d | e | closed-ish |';
+    const vs = verdict('', `${five}\n${badState}`, '');
+    assert(vs.malformed.length === 2, 'a 5-cell row and an out-of-vocabulary state are both REFUSED');
+    assert(/5 cells, want 6/.test(vs.malformed[0]) && /closed-ish/.test(vs.malformed[1]), 'each refusal names its reason');
+    assert(vs.added.length === 2, 'the identity read still sees both rows, so the shape finding is the only red');
+    assert(
+      verdict('', '| 2026-11-30-zz-ok | 2026-11-30 | `tools/residue-ids.mjs` | d | the pattern `a\\|b` | fixed #1 |', '').malformed.length === 0,
+      'an escaped pipe inside a cell is not a seventh cell'
+    );
     /* And the pickup half fails over a ref whose list it cannot vouch for. */
     const dr = pickupDrift(bad, bad);
     assert(dr.unparsed.length === 1 && dr.differs.length === 0, 'the pickup read carries it, and it is not drift');

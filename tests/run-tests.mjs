@@ -3590,6 +3590,16 @@ async function main() {
     console.error(paint('  ! mutate-triage failed to load: ' + e.message, C.yellow));
   }
 
+  /* RESIDUE ROW SHAPE — check8b's parser lives in `tools/residue-ids.mjs` (`rowShape`, 2026-11-30), so
+     the Docs-ledger group and the residue-ids gate read one definition. The import is inert: the tool
+     guards its CLI behind an entry-point check. */
+  let ResidueIds = null;
+  try {
+    ResidueIds = await import(new URL('../tools/residue-ids.mjs', import.meta.url).href);
+  } catch (e) {
+    console.error(paint('  ! residue-ids failed to load: ' + e.message, C.yellow));
+  }
+
   let NsrrStage = null;
   try {
     NsrrStage = await import(new URL('../tools/nsrr-stage-validate.mjs', import.meta.url).href);
@@ -3804,6 +3814,7 @@ async function main() {
     },
     NsrrStage: NsrrStage,
     MutTriage: MutTriage,
+    ResidueIds: ResidueIds,
     PatHostOffset: PatHostOffset,
     SecretScan: SecretScan,
     DexKernel: ctx.DexKernel,
