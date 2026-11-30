@@ -53853,6 +53853,192 @@
       T.eq('141 mg/dL is not in tight range', G.coreMetrics([141]).titr, 0);
     });
 
+    /* ── THE HEADBAND'S MOTION STREAM, READ THROUGH ITS OWN PRODUCER'S FORMAT ────────────────────
+       MUSE-ATHENA-PROTOCOL §2.6 / item 4, unit `musemotion`. The bytes below are `<base>_MOTION.txt`
+       and `<base>_MOTIONRUNS.txt` as `capture-host/writers.py` writes them: the header is BUILT from
+       `muse_athena.MOTION_LABELS`, and the sidecar's comment line is the `_CounterGapSidecar` opener.
+       SYNTHETIC ONLY — no capture is read here, and none is needed: every assertion below is about a
+       rule the writer states in its own header.
+
+       Each leg feeds an input that produces a VALUE, so a changed term moves a number rather than
+       landing on a guard the fixture never reaches. */
+    group('MotionDex parseMuseMotion — six wire-order channels, both clocks, and absence as null', 'motiondex-dsp · known-answer · absence-is-null', function (T) {
+      var M = env.MOTIONDSP;
+      if (!M || typeof M.parseMuseMotion !== 'function') {
+        T.skip('MOTIONDSP.parseMuseMotion available', 'MOTIONDSP not co-loaded in this runner');
+        return;
+      }
+      var LBL = ['motion 1', 'motion 2', 'motion 3', 'motion 4', 'motion 5', 'motion 6'];
+      var HDR =
+        'Phone timestamp;sensor timestamp [ns];' +
+        LBL.map(function (c) {
+          return c + ' [raw]';
+        }).join(';');
+      var stamp = function (ms) {
+        var d = new Date(Date.UTC(2026, 10, 29, 22, 10, 0, 0) + ms);
+        var p = function (v, w) {
+          v = String(v);
+          while (v.length < (w || 2)) v = '0' + v;
+          return v;
+        };
+        return (
+          d.getUTCFullYear() +
+          '-' +
+          p(d.getUTCMonth() + 1) +
+          '-' +
+          p(d.getUTCDate()) +
+          'T' +
+          p(d.getUTCHours()) +
+          ':' +
+          p(d.getUTCMinutes()) +
+          ':' +
+          p(d.getUTCSeconds()) +
+          '.' +
+          p(d.getUTCMilliseconds(), 3)
+        );
+      };
+      var tOf = function (ms) {
+        return Date.UTC(2026, 10, 29, 22, 10, 0, 0) + ms;
+      };
+      /* n rows at ~52 Hz (§2.6), the first triple resting on one axis at 16 384 counts so the
+         gravity arithmetic has a real number to move. `cells` may short a row deliberately. */
+      var motionText = function (n, cells) {
+        var L = [HDR];
+        for (var i = 0; i < n; i++) {
+          var row = cells ? cells(i) : null;
+          L.push(stamp(i * 19) + ';' + (1000000 + i * 19000000) + ';' + (row === null ? '0;0;16384;5;6;7' : row));
+        }
+        return L.join('\n');
+      };
+      var SC_HEAD =
+        '# stream=musemotion rule=counter-gap modulus=256 basis=record-index value=previous-counter first_index=counter n_samples=absent-frames dur_ms=host-step\n' +
+        'Phone timestamp;stream;value;first_index;n_samples;dur_ms;closed;rule;bracket;contact\n';
+      var GRAV = '# motion-gravity at=' + stamp(0) + ' fields=1-3 norm_g=1.0000 within_tol=1 tol_g=0.02 counts_per_g=16384 scope=first-sample basis=brief-2.6\n';
+
+      // ── 1 · THE ROWS: six channels, in the file's order, in raw counts ──
+      var r = M.parseMuseMotion(motionText(8));
+      T.eq('8 rows parse', r.length, 8);
+      T.eq('six channels, from the header', r._channels, 6);
+      T.eq('the channel array is six long', r[0].v.length, 6);
+      T.eq('channel 3 keeps the writer’s raw count, unscaled', r[0].v[2], 16384);
+      T.eq('…and the 16 384 counts/g of §2.6 rides beside it as a citation', r._countsPerG, 16384);
+      T.eq('…scaling nothing: the value is counts, not 1 g', r[0].v[2] / r._countsPerG, 1);
+      T.eq('the first three fields are the accelerometer (§2.6)', r._accelFields, 3);
+
+      // ── 2 · NO AXIS NAME IS INVENTED — the file's own labels, or nothing claimed ──
+      T.eq(
+        'the labels are the file’s own',
+        (r._channelNames || []).join(','),
+        LBL.map(function (c) {
+          return c + ' [raw]';
+        }).join(',')
+      );
+      T.eq('no row carries an x key', r[0].x === undefined, true);
+      T.eq('no row carries a y key', r[0].y === undefined, true);
+      T.eq('no row carries a z key', r[0].z === undefined, true);
+
+      // ── 3 · BOTH CLOCKS ON EVERY ROW (§🔒.7) ──
+      T.eq('the host stamp is floating wall-clock ms', r[0].tMs, tOf(0));
+      T.eq('row 7 is 7 × 19 ms later', r[7].tMs, tOf(7 * 19));
+      T.eq('the device tick is kept separately, in ns', r[0].devNs, 1000000);
+      T.eq('…and is never folded into the host stamp', r[1].devNs, 1000000 + 19000000);
+
+      // ── 4 · ∅ AN EMPTY COLUMN IS null, AND A REAL ZERO IS ZERO ──
+      var shortRow = M.parseMuseMotion(
+        motionText(4, function (i) {
+          return i === 2 ? '0;0;16384;5' : '0;0;16384;5;6;7';
+        })
+      );
+      T.eq('the short row is KEPT, never dropped', shortRow.length, 4);
+      T.eq('its absent channel 5 reads null', shortRow[2].v[4], null);
+      T.eq('its absent channel 6 reads null', shortRow[2].v[5], null);
+      T.eq('…and NOT zero', shortRow[2].v[4] === 0, false);
+      T.eq('a genuine 0 still reads 0 — a legal reading at rest', shortRow[2].v[0], 0);
+      T.eq('the blank cells are counted', shortRow._blankCells, 2);
+      T.eq('a clean stream counts zero blanks, which is not the same as nobody counting', r._blankCells, 0);
+
+      // ── 5 · AN ABSENT DEVICE CLOCK IS ABSENCE, NOT INSTANT ZERO ──
+      var noDev = M.parseMuseMotion(HDR + '\n' + stamp(0) + ';;0;0;16384;5;6;7');
+      T.eq('the row survives with no device tick', noDev.length, 1);
+      T.eq('…and the tick reads null, never 0', noDev[0].devNs, null);
+      T.eq('…counted', noDev._noDeviceClock, 1);
+
+      // ── 6 · THE GAP SIDECAR: a record-index step is a gap, with null when unsaid ──
+      var withGap = M.parseMuseMotion(motionText(8), {
+        runsText: SC_HEAD + stamp(200) + ';musemotion;7;12;4;120.5;1;counter-gap;;\n' + GRAV
+      });
+      T.eq('one gap span is published', (withGap._gapSpans || []).length, 1);
+      T.eq('the span CLOSES at the row’s own stamp', withGap._gapSpans[0].t1Ms, tOf(200));
+      T.eq('…and OPENS dur_ms earlier', withGap._gapSpans[0].t0Ms, tOf(200) - 120.5);
+      T.eq('4 records are absent', withGap._gapSpans[0].absentRecords, 4);
+      T.eq('the step ran from index 7', withGap._gapSpans[0].prevIndex, 7);
+      T.eq('…to index 12', withGap._gapSpans[0].index, 12);
+      var gapNoN = M.parseMuseMotion(motionText(8), {
+        runsText: SC_HEAD + stamp(200) + ';musemotion;7;12;;120.5;1;counter-gap;;\n'
+      });
+      T.eq('∅ an unsaid n_samples is null, never 0 — the gap is still a gap', gapNoN._gapSpans[0].absentRecords, null);
+      T.eq('…and the span is still published', gapNoN._gapSpans.length, 1);
+
+      // ── 7 · THE SIDECAR'S RULE IS READ, SO THE HOLD RULE'S COLUMNS CANNOT BE MISREAD AS GAPS ──
+      var foreignRule = M.parseMuseMotion(motionText(8), {
+        runsText:
+          '# stream=musemotion rule=stuck modulus=256 basis=record-index\n' +
+          'Phone timestamp;stream;value;first_index;n_samples;dur_ms;closed;rule;bracket;contact\n' +
+          stamp(200) +
+          ';musemotion;0;3;9;120.5;1;stuck;;\n'
+      });
+      T.eq('a stuck-rule sidecar publishes NO gaps', foreignRule._gapSpans === undefined, true);
+      T.eq('…and names why', foreignRule._runsSidecarReason, 'runs-foreign-rule');
+      var foreignStream = M.parseMuseMotion(motionText(8), {
+        runsText: SC_HEAD.replace('stream=musemotion', 'stream=muse') + stamp(200) + ';muse;7;12;4;120.5;1;counter-gap;;\n'
+      });
+      T.eq('another stream’s sidecar publishes no gaps', foreignStream._gapSpans === undefined, true);
+      T.eq('…and names why', foreignStream._runsSidecarReason, 'runs-foreign-stream');
+
+      // ── 8 · ∅ A PRESENT, EMPTY SIDECAR IS NOT AN ABSENT ONE ──
+      var emptySc = M.parseMuseMotion(motionText(4), { runsText: '' });
+      T.ok('an empty sidecar names its own absence', /sidecar-empty/.test(emptySc._runsSidecarReason || ''));
+      T.ok('…and says the gap record is absent, never zero gaps', /never zero gaps/.test(emptySc._runsSidecarReason || ''));
+      var noSc = M.parseMuseMotion(motionText(4));
+      T.eq('an ABSENT sidecar hangs no reason at all', noSc._runsSidecarReason === undefined, true);
+      T.eq('…and no sidecar', noSc._runsSidecar === undefined, true);
+
+      // ── 9 · THE GRAVITY NOTE IS A DIAGNOSTIC, CARRIED WITH ITS SCOPE ──
+      T.eq('the note’s norm reads 1 g', withGap._gravity.normG, 1);
+      T.eq('…within tolerance', withGap._gravity.withinTol, true);
+      T.eq('…at the tolerance §2.6 measured', withGap._gravity.tolG, 0.02);
+      T.eq('…over the first three fields', withGap._gravity.fields, '1-3');
+      T.eq('…and it says so: one sample, not the night', withGap._gravity.scope, 'first-sample');
+      T.eq('…citing the brief it came from', withGap._gravity.basis, 'brief-2.6');
+      T.eq('the note is stamped on the clock contract', withGap._gravity.atMs, tOf(0));
+      /* ∅ The writer prints an EMPTY value for a first sample too short to hold the triple. `false`
+         is a legal answer to "does this read as gravity", so it can never mark the absence. */
+      var gravShort = M.parseMuseMotion(motionText(4), {
+        runsText: SC_HEAD + '# motion-gravity at=' + stamp(0) + ' fields=1-3 norm_g= within_tol= tol_g=0.02 counts_per_g=16384 scope=first-sample basis=brief-2.6\n'
+      });
+      T.eq('an unmeasured norm reads null, never 0', gravShort._gravity.normG, null);
+      T.eq('an unmeasured verdict reads null, never false', gravShort._gravity.withinTol, null);
+      T.eq('…and the tolerance it could not apply is still quoted', gravShort._gravity.tolG, 0.02);
+
+      // ── 10 · THE AXIS QUESTION IS ASKED, AND NOTHING IS APPLIED (§🔒.7) ──
+      T.eq('a 2-row file cannot be asked', M.parseMuseMotion(motionText(2))._hostAxis.ok, false);
+      T.eq('…and says so by anchor count', M.parseMuseMotion(motionText(2))._hostAxis.n, 1);
+      T.ok('…with its own reason', /too few anchors/.test(M.parseMuseMotion(motionText(2))._hostAxis.reason || ''));
+      T.eq('no correction is applied to a row either way', r[3].devNs, 1000000 + 3 * 19000000);
+
+      // ── 11 · A HEADERLESS FRAGMENT STILL PARSES, ON THE WRITER'S FIXED LAYOUT ──
+      var bare = M.parseMuseMotion(stamp(0) + ';1000000;0;0;16384;5;6;7');
+      T.eq('the fragment yields its row', bare.length, 1);
+      T.eq('…six channels, positionally', bare[0].v.length, 6);
+      T.eq('…and claims NO labels, because the file named none', bare._channelNames, null);
+
+      // ── 12 · A ROW CARRYING NOTHING IS COUNTED, NEVER SILENTLY SWALLOWED ──
+      var torn = M.parseMuseMotion(HDR + '\n;;;;;;;\n' + stamp(0) + ';1000000;0;0;16384;5;6;7');
+      T.eq('the torn row is dropped', torn.length, 1);
+      T.eq('…and counted', torn._unparsedDropped, 1);
+      T.eq('a clean stream reports 0 dropped, which is not the same as nobody counting', r._unparsedDropped, 0);
+    });
+
     group('MotionDex inferAccUnit — three gravity bands, all bounds exclusive (mutation bootstrap)', 'motiondex-dsp · known-answer · mutation-pinned', function (T) {
       var M = env.MOTIONDSP;
       if (!M || typeof M.parseSensorXYZ !== 'function') {
