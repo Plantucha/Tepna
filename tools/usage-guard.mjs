@@ -7,7 +7,7 @@
  * USAGE GUARD — what the fleet has SPENT, measured, and what nobody can measure, said so.
  *
  *     node tools/usage-guard.mjs                       # the fleet view: every local session + API reader run
- *     node tools/usage-guard.mjs --since 7d            # window (default 24h): 90m · 24h · 7d · an ISO instant
+ *     node tools/usage-guard.mjs --since 7d            # window (default 24h): 90m · 24h · 7d · an ISO instant with Z or ±hh:mm
  *     node tools/usage-guard.mjs --session <id|name>   # one session (a herder name resolves to its id)
  *     node tools/usage-guard.mjs --budget fleet=40000000 --budget kestrel=8000000
  *                                                      # CONFIGURED budgets; the 25 % / 10 % warnings bind on these only
@@ -101,9 +101,13 @@ export function parseSince(spec, nowMs = Date.now()) {
     const unit = { m: 60e3, h: 3600e3, d: 86400e3 }[m[2]];
     return nowMs - n * unit;
   }
-  const t = Date.parse(s);
-  if (Number.isFinite(t)) return t;
-  throw new Error(`--since: "${spec}" is neither <n>m|h|d nor an ISO instant`);
+  /* An instant needs its zone: `Date.parse` reads a zoneless date-time in the zone of the host and a
+     bare date as UTC, so the same flag would name two windows on two machines (Clock Contract §2). */
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/.test(s)) {
+    const t = Date.parse(s);
+    if (Number.isFinite(t)) return t;
+  }
+  throw new Error(`--since: "${spec}" is neither <n>m|h|d nor an ISO instant with Z or ±hh:mm`);
 }
 
 /* ── pure: fold one transcript line into a session total ────────────────────────────────────────── */
@@ -738,6 +742,16 @@ export function selftest() {
     threw = true;
   }
   ok('parseSince refuses prose', threw);
+  ok('parseSince takes an offset instant verbatim', parseSince('2026-10-10T14:00:00+02:00', t0) === Date.parse('2026-10-10T12:00:00Z'));
+  for (const zoneless of ['2026-10-10T12:00:00', '2026-10-10', '2026-10-10 12:00']) {
+    let refused = false;
+    try {
+      parseSince(zoneless, t0);
+    } catch {
+      refused = true;
+    }
+    ok(`parseSince refuses the zoneless "${zoneless}" — the host zone would pick the window`, refused);
+  }
 
   const line = (ts, usage, model = 'claude-fable-5-1') => JSON.stringify({ type: 'assistant', timestamp: ts, message: { model, usage } });
   const s = emptySession('abc');
