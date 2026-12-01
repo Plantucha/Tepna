@@ -476,13 +476,14 @@ function ecgRpeakTimes(text, runsText, opts) {
   };
 }
 /* ── @port-from pat-feasibility-worker.js#ppgFootTimes ─────────────────────────
-   @port-sha cc164952134b
-   PORTED 2026-11-30 for row 2026-09-26-pat-finger-feet-detected-on-unmasked-156-rows (decision
-   #10512). The worker now holds the O2Ring marker rows over before `detectChannel` and drops every
-   foot that touches one, BY DEFAULT. This copy runs both steps unconditionally through
-   `holdOverGaps` / `dropGapFeet`, imported from `pat-matchrate-strict.mjs` so that the three copies
-   hold one rule. The worker's `opts.holdGaps === false` raw leg is DELIBERATELY NOT PORTED: only
-   `tools/pat-mask-census.mjs` asks for it, and it calls the worker.
+   @port-sha d4aae06d1249
+   PORTED 2026-12-01 for decision #10704 (Kestrel). The worker's mask is OPT-IN again: a truthy
+   `opts.holdGaps` holds the O2Ring marker rows over before `detectChannel` and drops every foot
+   that touches one (`PPGDSP.gapBeats`). Absent, the leg is RAW, as it was before 2026-11-30. #6366
+   (decision #10512) had made the mask the default; the full corpus census then moved 338 of 869
+   judged ring recordings past the bar Wren pre-stated on 2026-09-26. This copy gates both steps on
+   the same switch, through `holdOverGaps` / `dropGapFeet` from `pat-matchrate-strict.mjs`, so the
+   copies hold one rule.
    RECONCILED 2026-11-26 against that source text, for the four-site PAT unit. The worker gained
    three options, OPTIONAL and LAST in the signature: `sign` forces the channel polarity,
    `footHiHz` re-times the foot in a narrower band, and `seamsText` carries the stream's own seam
@@ -528,10 +529,11 @@ function ecgRpeakTimes(text, runsText, opts) {
    `pinnedFromRecompute` counterfactual switch. This tool reads one pair on one axis, and the
    counterfactual belongs with the leg that measured it (#4234). So position two stays the sidecar
    and no caller can ask for an axis here. */
-function ppgFootTimes(text, runsText) {
+function ppgFootTimes(text, runsText, opts) {
   const rec = runsText ? PPGDSP.parsePPG(text, { runsText }) : PPGDSP.parsePPG(text);
   if (rec.t0Ms == null) throw new Error('PPG file carried no phone timestamp.');
-  const chIn = rec.gap ? rec.ch.map((c) => holdOverGaps(c, rec.gap)) : rec.ch;
+  const hold = !!(opts && opts.holdGaps);
+  const chIn = hold && rec.gap ? rec.ch.map((c) => holdOverGaps(c, rec.gap)) : rec.ch;
   const per = chIn.map((c) => PPGDSP.detectChannel(c, rec.fs));
   /* CONSENSUS POLARITY — apply BEFORE the reference pick, which is the order `analyze` ships
      (`ppgdex-dsp.js` applies, then picks): a flipped dissenter's peak count moves, so a pick made
@@ -565,7 +567,7 @@ function ppgFootTimes(text, runsText) {
      band, so a reader sees the pick that evidence never chose. */
   /* @polarity-decision applies
      The edit distance now compares a train the whole channel set voted on against the ECG’s. */
-  const gapDrop = dropGapFeet(PPGDSP.consensusBeats(per, refIdx, rec.fs), rec.gap, PPGDSP.gapBeats);
+  const gapDrop = dropGapFeet(PPGDSP.consensusBeats(per, refIdx, rec.fs), hold ? rec.gap : null, PPGDSP.gapBeats);
   const cons = gapDrop.cons;
   /* ∅ THE PINNED WALK. `rec.spans` is per optical channel and a consensus foot is the median
      position across the channels that agreed, so it belongs to no single channel. A cursor per
