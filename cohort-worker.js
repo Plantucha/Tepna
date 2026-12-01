@@ -532,7 +532,15 @@ function doJob(seed) {
         try {
           var rg = runGluco(d.csv);
           if (rg && rg.score && rg.score.cv != null && isFinite(rg.score.cv)) perDay.push({ day: d.day, cv: rg.score.cv, mean: rg.score.mean });
-        } catch {}
+        } catch (e) {
+          /* ∅ A bare `catch {}` here REMOVED the day from `perDay` with no error and no count, so
+             `nights-icc-analysis.js` reported `done · N subjects` over a smaller population with nothing
+             beside it. Name the refusal the way this same file already does at the `cpap` loop below
+             (`cpap.push({ error, n })`): the row stays, carrying its reason. The consumer filters on
+             `d.cv != null`, so an error row contributes no measurement — it is there to be COUNTED.
+             CLAUDE.md §∅ and the 2026-09-17 ruling: reduced coverage annotates. */
+          perDay.push({ day: d.day, error: String((e && e.message) || e) });
+        }
       });
     }
     t.gluco = +(performance.now() - tgi).toFixed(2);
@@ -567,7 +575,13 @@ function doJob(seed) {
           pulseC.push(rp);
           nocturnal.push({ n: nt.n, score: { mean: rg.score.mean, cv: rg.score.cv, nHypo: rg.score.nHypo, winHypo: rg.score.winHypo, dawnSurge: rg.score.dawnSurge } });
         }
-      } catch {}
+      } catch (e) {
+        /* ∅ Same defect as the `iccpg` loop above: the night left `nocturnal` with no error and no
+           count, and `cgm-hrv-coupling-analysis.js` joined over what remained. The row carries its
+           reason now and no `score`, so the join still skips it (`!g || g.mean == null`) while the
+           page can count it. `rp` is deliberately NOT pushed: a coupling row needs BOTH arms. */
+        nocturnal.push({ n: nt.n, error: String((e && e.message) || e) });
+      }
     });
     t.gluco = +(performance.now() - tcz).toFixed(2);
     return { meta: meta(pc), pulse: pulseC, nocturnal: nocturnal, timing: t };

@@ -25,12 +25,26 @@
 (function () {
   'use strict';
 
+  /* ∅ A job that THREW posts `{ type:'done', error }` with no `result` (cohort-worker.js), and this
+     page advanced `pdone` and the progress bar over it, so the run finished as `done · tx=N flat=M`
+     over a population quietly smaller than `total` with nothing beside it. Failed jobs are reduced
+     COVERAGE, so they are ANNOTATED, not refused (CLAUDE.md §∅, owner ruling 2026-09-17). Same
+     remedy as `qrs-yield-analysis.js`'s `JOB_ERRORS`. The array rides the checkpoint, so a resumed
+     run reports the failures of the WHOLE population its rows came from, not just this session's.
+     Each patient runs TWO jobs (OxyDex + PulseDex), so one lost patient can add two reasons. */
+  var JOB_ERRORS = [];
   var pend = new Map(),
     seq = 1;
   var TX = [],
     FLAT = [],
     RESULT = null;
   var minNights, targetSubj;
+
+  /* The annotation every status line carries: a run that lost jobs says so beside its N, and names
+     the first reason a reader can act on. Silent when nothing failed. */
+  function jobNote() {
+    return JOB_ERRORS.length ? ' · ' + JOB_ERRORS.length + ' job(s) FAILED and contributed no patient — first: ' + JOB_ERRORS[0] : '';
+  }
 
   function $(id) {
     return document.getElementById(id);
@@ -348,11 +362,13 @@
     if (resumeCk && resumeCk.ver === ver && resumeCk.targetSubj === targetSubj && resumeCk.minNights === minNights && resumeCk.cursor < total && Array.isArray(resumeCk.TX)) {
       TX = resumeCk.TX;
       FLAT = resumeCk.FLAT;
+      JOB_ERRORS = Array.isArray(resumeCk.jobErrors) ? resumeCk.jobErrors : [];
       startCursor = resumeCk.cursor;
       setStatus('resuming ' + startCursor + '/' + total + '…', 'run');
     } else {
       TX = [];
       FLAT = [];
+      JOB_ERRORS = [];
       await ckptClear();
     }
 
@@ -366,6 +382,9 @@
         var item = all[idx];
         var pair = await Promise.all([runSeed(oxyW, item.s), runSeed(pulseW, item.s)]);
         pdone++;
+        pair.forEach(function (m) {
+          if (m && m.error) JOB_ERRORS.push(String(m.error));
+        });
         var rec = measureFromResults(item.s, pair[0], pair[1]);
         if (rec) {
           rec.det = detect(rec);
@@ -376,12 +395,12 @@
           var el = (performance.now() - t0) / 1000,
             rate = pdone / el;
           setProg(done / total);
-          setStatus('patient ' + done + '/' + total + ' · ' + oxyRdy.length + '× · tx=' + TX.length + ' flat=' + FLAT.length + ' · ETA ' + fmtETA((total - done) / (rate || 1)), 'run');
+          setStatus('patient ' + done + '/' + total + ' · ' + oxyRdy.length + '× · tx=' + TX.length + ' flat=' + FLAT.length + jobNote() + ' · ETA ' + fmtETA((total - done) / (rate || 1)), 'run');
           await new Promise(function (r) {
             setTimeout(r, 0);
           });
         }
-        if (pdone % 64 === 0) ckptSave({ ver: ver, targetSubj: targetSubj, minNights: minNights, cursor: cursor, TX: TX, FLAT: FLAT, savedAt: Date.now() });
+        if (pdone % 64 === 0) ckptSave({ ver: ver, targetSubj: targetSubj, minNights: minNights, cursor: cursor, TX: TX, FLAT: FLAT, jobErrors: JOB_ERRORS, savedAt: Date.now() });
       }
     }
     var K2 = Math.min(oxyRdy.length, pulseRdy.length),
@@ -392,14 +411,14 @@
     lockRelease();
     var elapsed = (performance.now() - t0) / 1000;
     if (!CANCEL) await ckptClear();
-    else ckptSave({ ver: ver, targetSubj: targetSubj, minNights: minNights, cursor: cursor, TX: TX, FLAT: FLAT, savedAt: Date.now() });
+    else ckptSave({ ver: ver, targetSubj: targetSubj, minNights: minNights, cursor: cursor, TX: TX, FLAT: FLAT, jobErrors: JOB_ERRORS, savedAt: Date.now() });
     try {
       localStorage.setItem('txresp_ptPerSec', String(pdone / Math.max(0.001, elapsed)));
     } catch {}
 
     setProg(1);
     if ($('cancel')) $('cancel').style.display = 'none';
-    setStatus((CANCEL ? 'cancelled — partial · tx=' : 'done · tx=') + TX.length + ' flat=' + FLAT.length + ' in ' + fmtETA(elapsed), CANCEL ? 'idle' : 'done');
+    setStatus((CANCEL ? 'cancelled — partial · tx=' : 'done · tx=') + TX.length + ' flat=' + FLAT.length + ' in ' + fmtETA(elapsed) + jobNote(), CANCEL || JOB_ERRORS.length ? 'idle' : 'done');
     try {
       updEta();
     } catch {}
@@ -518,6 +537,8 @@
          (board finding #4343). */
       targetSubj: targetSubj,
       nIntervention: TX.length,
+      jobErrors: JOB_ERRORS.length,
+      jobErrorFirst: JOB_ERRORS.length ? String(JOB_ERRORS[0]) : null,
       nFlatControl: FLAT.length,
       framing:
         'Intervention-arc synthetic patients (planted CPAP-start night = first treated night, 0-based index; restricted to ≥2 pre- and ≥2 post-treatment nights). Per-night ODI-4 (OxyDex) and rMSSD (PulseDex) measured by the REAL detectors. Single change-point by minimum within-segment SSE; FUSED = z-scored ODI-4 (sign-flipped) + rMSSD averaged. Localization scored vs the planted night; detection = step-R² AUC vs flat-arc controls. Synthetic ground truth — certifies pipeline + change-point recovery, not real-world CPAP-response detection.',

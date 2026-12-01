@@ -130,6 +130,11 @@ self.onmessage = function (e) {
   var nPatients = m.nPatients || 24;
   var targetNights = m.targetNights || 15;
   var nNights = 0,
+    /* ∅ A night whose CSV parsed to ZERO rows is a night `processNight` never saw. It used to
+       increment `nNights` all the same, and its parse-only `dt` competed for `maxMs`, so the gate's
+       pass line ("N dropout nights scored") named a population larger than the one it measured.
+       Count the empty parses separately and report them beside the count. */
+    nEmptyParse = 0,
     maxMs = 0,
     total0 = performance.now(),
     worstSeed = -1;
@@ -148,8 +153,12 @@ self.onmessage = function (e) {
         if (!csv) continue;
         var t0 = performance.now();
         var rows = OxyDex._bare.parseCSV(csv, {}); // REAL parser (strips --,--,0 rows)
-        if (rows.length) OxyDex._bare.processNight(rows, 'hang-probe.csv'); // REAL full pipeline
-        var dt = performance.now() - t0;
+        if (!rows.length) {
+          nEmptyParse++;
+          continue; // nothing to feed the pipeline, so this night is NOT one the gate measured
+        }
+        OxyDex._bare.processNight(rows, 'hang-probe.csv'); // REAL full pipeline
+        var dt = performance.now() - t0; // parse + process, as before, for a night that HAS rows
         if (dt > maxMs) {
           maxMs = dt;
           worstSeed = seed;
@@ -167,11 +176,11 @@ self.onmessage = function (e) {
            speed while still catching true non-termination (no heartbeat, ever). Pathological slowdown
            keeps its own separate assertion — the per-night 1.5 s ceiling below, which this does not
            touch. */
-        self.postMessage({ type: 'progress', nNights: nNights, lastMs: +dt.toFixed(1) });
+        self.postMessage({ type: 'progress', nNights: nNights, nEmptyParse: nEmptyParse, lastMs: +dt.toFixed(1) });
         if (nNights >= targetNights) break;
       }
     }
-    self.postMessage({ type: 'done', nNights: nNights, maxMs: +maxMs.toFixed(1), totalMs: +(performance.now() - total0).toFixed(1), worstSeed: worstSeed });
+    self.postMessage({ type: 'done', nNights: nNights, nEmptyParse: nEmptyParse, maxMs: +maxMs.toFixed(1), totalMs: +(performance.now() - total0).toFixed(1), worstSeed: worstSeed });
   } catch (err) {
     self.postMessage({ type: 'error', error: String((err && err.message) || err), nNights: nNights });
   }

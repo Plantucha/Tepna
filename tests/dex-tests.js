@@ -113127,6 +113127,125 @@
       T.eq('control · …and still reads the requested subject count', headRes.target, 60);
     });
 
+    /* ════ TERN BATCH 1 · A LOST DAY, NIGHT, LAG OR JOB IS COUNTED — NEVER SILENTLY ABSENT ══════════
+       Four sites read an absence as a measurement, all in the cohort pool path (CLAUDE.md §∅, owner
+       ruling 2026-09-17 — reduced COVERAGE is ANNOTATED, a DISCONTINUITY refuses):
+         C-5 `cohort-worker.js` dropped a CGM day and a coupling night through a bare `catch {}`.
+         C-6 the four pool pages advanced `pdone` over a job that posted `{ done, error }`, so the
+             run finished as `done · N` over a population smaller than `total`, with nothing beside it.
+         Y-1 `qrs-yield-worker.js` published `lagMs: 0` when the detector found NO beats — a measured
+             zero lag and an unmeasurable one read identically downstream.
+         H-1 `tests/oxy-hang.worker.js` counted a night whose parse returned no rows as a scored night.
+       `median` and each page's `jobNote` are EXECUTED here, not scanned: a text scan passes on a
+       re-indented copy whose behaviour drifted. The remaining legs are text, with anchors that fail
+       when a site stops resolving. Every nulling leg carries its measured-zero control, because §∅
+       runs both ways — nulling a value the detector really measured is the same bug class. */
+    group('Tern batch 1 · a dropped day, night, lag or job is counted beside N (§∅)', 'absence-as-value · §∅ · cohort · worker · analysis-page · coverage', function (T) {
+      function read(name) {
+        var s = (env.sources && env.sources[name]) || '';
+        if (!s && typeof require === 'function') {
+          try {
+            s = require('fs').readFileSync(name, 'utf8');
+          } catch {}
+        }
+        return s;
+      }
+      function sliceFn(T2, src, label, head) {
+        var a = src.indexOf(head);
+        T2.eq('the ' + label + ' anchor appears exactly once', a < 0 ? -1 : src.split(head).length - 1, 1, JSON.stringify(head));
+        if (a < 0) return null;
+        var b = src.indexOf('\n  }\n', a);
+        T2.ok('the ' + label + ' closes at column 2', b > a);
+        return b > a ? src.slice(a, b + 5) : null;
+      }
+
+      /* ── Y-1 · an empty delta list has no median, and a measured zero still has one ─────────── */
+      var ysrc = read('qrs-yield-worker.js');
+      T.ok('qrs-yield-worker.js is readable', !!ysrc, ysrc ? ysrc.length + ' bytes' : 'absent');
+      if (ysrc) {
+        var ma = ysrc.indexOf('function median(a) {');
+        T.eq('the median anchor appears exactly once', ma < 0 ? -1 : ysrc.split('function median(a) {').length - 1, 1);
+        if (ma >= 0) {
+          var mb = ysrc.indexOf('\n}\n', ma); // `median` sits at column 0 in the worker, not inside an IIFE
+          var median = new Function(ysrc.slice(ma, mb + 3) + '\nreturn median;')();
+          T.eq('§∅ · median of NO samples is null, not 0', median([]), null);
+          T.eq('control · a single measured 0 stays 0', median([0]), 0);
+          T.eq('control · three measured zeros stay 0', median([0, 0, 0]), 0);
+          T.eq('control · an odd list still gives its middle', median([3, 1, 2]), 2);
+          T.eq('control · an even list still gives its mean of two', median([1, 2, 3, 4]), 2.5);
+        }
+        T.eq('§∅ · the published lag is null when the median refuses', ysrc.split('lagMs: lag == null ? null : Math.round(lag * 1000)').length - 1, 1);
+        T.eq('…and the two matching loops read a SEPARATE numeric lag, so a null cannot poison them', ysrc.split('var lagForMatch = lag == null ? 0 : lag;').length - 1, 1);
+        T.eq('…and the CSV cell writes an empty field for it, never a 0', read('qrs-yield-analysis.js').split("w.lagMs != null ? w.lagMs : ''").length - 1, 1);
+      }
+
+      /* ── C-5 · the worker NAMES the day and the night it could not score ───────────────────── */
+      var csrc = (env.CohortWorker && env.CohortWorker.src) || '';
+      if (!csrc) T.skip('cohort-worker.js source not in env (browser lane — node:vm realm)');
+      else {
+        T.eq('the iccpg per-day catch pushes a NAMED refusal', csrc.split('perDay.push({ day: d.day, error:').length - 1, 1);
+        T.eq('the cgmcouple per-night catch pushes a NAMED refusal', csrc.split('nocturnal.push({ n: nt.n, error:').length - 1, 1);
+        /* ONE bare `catch {}` stays, and it is correct: `ECGDSP.validateRR` leaves `rrVal` NULL when
+           it throws, which is exactly what §∅ asks for. The count pins it at one, so a new silent
+           swallow in this file fails this leg. */
+        T.eq('exactly one bare `catch {}` is left — the one that leaves a null behind', csrc.split('} catch {}').length - 1, 1);
+      }
+
+      /* ── C-6 · every pool page annotates the jobs that contributed nothing ─────────────────── */
+      [
+        ['nights-icc-analysis.js', 'PERDAY_ERRORS', 'subject'],
+        ['cgm-hrv-coupling-analysis.js', 'NOCT_ERRORS', 'patient'],
+        ['treatment-response-analysis.js', null, 'patient'],
+        ['hrv-confound-analysis.js', null, 'patient']
+      ].forEach(function (row) {
+        var name = row[0],
+          second = row[1],
+          noun = row[2];
+        var src = read(name);
+        T.ok(name + ' is readable', !!src, src ? src.length + ' bytes' : 'absent');
+        if (!src) return;
+        var body = sliceFn(T, src, name + ' jobNote', '  function jobNote() {');
+        if (body) {
+          var args = second ? ['JOB_ERRORS', second] : ['JOB_ERRORS'];
+          /* `new Function` is variadic, so the parameter list is applied, never passed as one array
+             argument — an array becomes a single parameter named `JOB_ERRORS,NOCT_ERRORS`. */
+          var mkFn = Function.apply(null, args.concat([body + '\nreturn jobNote;']));
+          var mk = function (a1, a2) {
+            return second ? mkFn(a1, a2) : mkFn(a1);
+          };
+          var quiet = second ? mk([], 0) : mk([]);
+          T.eq(name + ' · a run that lost nothing says nothing', quiet(), '');
+          var loud = second ? mk(['realm boom'], 0) : mk(['realm boom']);
+          T.ok(name + ' · a lost job is named beside N', /FAILED/.test(loud()) && loud().indexOf('realm boom') >= 0, loud());
+          T.ok(name + ' · …and the count is the one that failed', loud().indexOf('1 job(s)') >= 0, loud());
+          T.ok(name + ' · …naming what the job contributed nothing to', loud().indexOf(noun) >= 0, loud());
+          if (second) {
+            var only = mk([], 3);
+            T.ok(name + ' · a per-' + (second === 'PERDAY_ERRORS' ? 'day' : 'night') + ' refusal is counted on its own', /3/.test(only()) && !/FAILED/.test(only()), only());
+          }
+        }
+        T.eq(name + ' · the lane pushes the error the worker posted', src.split('JOB_ERRORS.push(String(m.error))').length - 1, 1);
+        T.eq(name + ' · the checkpoint carries it, so a resumed run reports the whole population', src.split('jobErrors: JOB_ERRORS,').length - 1, 2);
+        T.eq(name + ' · the export carries the count', src.split('jobErrors: JOB_ERRORS.length,').length - 1, 1);
+        T.eq(name + ' · …and the first reason', src.split('jobErrorFirst:').length - 1, 1);
+        /* TWO call sites, not one: the running line and the final line. A count, because the
+           formatter wraps the final `setStatus` of one page across lines, which no single-string
+           anchor survives. The `'idle'` leg is what proves the SECOND site is the final one. */
+        T.eq(name + ' · both the running and the final status line call the annotation builder', src.split('jobNote()').length - 1, 3); // the definition + the two call sites
+        T.ok(name + ' · …and a run that lost jobs does not finish as `done`', /JOB_ERRORS\.length \? 'idle' : 'done'/.test(src), 'no idle-on-failure branch');
+      });
+
+      /* ── H-1 · the hang probe counts only a night it actually scored ───────────────────────── */
+      var hsrc = read('tests/oxy-hang.worker.js');
+      T.ok('tests/oxy-hang.worker.js is readable', !!hsrc, hsrc ? hsrc.length + ' bytes' : 'absent');
+      if (hsrc) {
+        T.eq('§∅ · a parse that returned no rows is NOT scored', hsrc.split('if (!rows.length) {').length - 1, 1);
+        T.eq('…and the probe moves to the next night instead of scoring an empty one', hsrc.split('nEmptyParse++;').length - 1, 1);
+        T.eq('…and the empty parses are reported BESIDE the count, in both messages', hsrc.split('nEmptyParse: nEmptyParse').length - 1, 2);
+        T.ok('control · the night count still rises for a night that HAS rows', hsrc.indexOf('nNights++') >= 0);
+      }
+    });
+
     /* ════ 22 · PROPERTY / METAMORPHIC — HRV invariants + SignalFrame contract ════
      The generative complement to the suite's known-answer tests (WP-C/D/D2) and
      synthetic→DSP recovery (FULL-lane): instead of one input→expected pair, state

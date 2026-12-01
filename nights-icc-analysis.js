@@ -33,8 +33,26 @@
   };
   // subject -> { odi:[], rmssd:[], cv:[], odiLatent:[], rmssdLatent:[], age, baseAHI }
   var SUBJ = [];
+  /* ∅ A job that THREW posts `{ type:'done', error }` with no `result` (cohort-worker.js), and this
+     page advanced `pdone` and the progress bar over it, so the run finished as `done · N subjects`
+     over a population quietly smaller than `total` with nothing beside it. Failed jobs are reduced
+     COVERAGE, so they are ANNOTATED, not refused (CLAUDE.md §∅, owner ruling 2026-09-17). Same
+     remedy as `qrs-yield-analysis.js`'s `JOB_ERRORS`. The array rides the checkpoint, so a resumed
+     run reports the failures of the WHOLE population its rows came from, not just this session's.
+     `PERDAY_ERRORS` counts the per-day refusals the worker names inside a successful job. */
+  var JOB_ERRORS = [],
+    PERDAY_ERRORS = 0;
   var pend = new Map(),
     seq = 1;
+
+  /* The annotation every status line carries: a run that lost jobs says so beside its N, and names
+     the first reason a reader can act on. Silent when nothing failed. */
+  function jobNote() {
+    var p = [];
+    if (JOB_ERRORS.length) p.push(JOB_ERRORS.length + ' job(s) FAILED and contributed no subject — first: ' + JOB_ERRORS[0]);
+    if (PERDAY_ERRORS) p.push(PERDAY_ERRORS + ' CGM day(s) refused');
+    return p.length ? ' · ' + p.join(' · ') : '';
+  }
 
   function $(id) {
     return document.getElementById(id);
@@ -222,6 +240,7 @@
     });
     (iccRes.result.perDay || []).forEach(function (d) {
       if (d.cv != null && isFinite(d.cv)) rec.cv.push(d.cv);
+      else if (d.error) PERDAY_ERRORS++; // the worker named this day's refusal; count it, do not drop it
     });
     gtN.forEach(function (n) {
       if (n.ahiTruth != null) rec.odiLatent.push(n.ahiTruth);
@@ -308,10 +327,14 @@
     var startCursor = 0;
     if (resumeCk && resumeCk.ver === ver && resumeCk.targetSubj === targetSubj && resumeCk.minNights === minNights && resumeCk.cursor < total && Array.isArray(resumeCk.SUBJ)) {
       SUBJ = resumeCk.SUBJ;
+      JOB_ERRORS = Array.isArray(resumeCk.jobErrors) ? resumeCk.jobErrors : [];
+      PERDAY_ERRORS = resumeCk.perDayErrors || 0;
       startCursor = resumeCk.cursor;
       setStatus('resuming ' + startCursor + '/' + total + '…', 'run');
     } else {
       SUBJ = [];
+      JOB_ERRORS = [];
+      PERDAY_ERRORS = 0;
       await ckptClear();
     }
 
@@ -325,6 +348,9 @@
         var s = seeds[idx];
         var pair = await Promise.all([runSeed(oxyW, s), runSeed(iccW, s)]);
         pdone++;
+        pair.forEach(function (m) {
+          if (m && m.error) JOB_ERRORS.push(String(m.error));
+        });
         var rec = measureFromResults(s, pair[0], pair[1]);
         if (rec) SUBJ.push(rec);
         var done = startCursor + pdone;
@@ -332,12 +358,12 @@
           var el = (performance.now() - t0) / 1000,
             rate = pdone / el;
           setProg(done / total);
-          setStatus('subject ' + done + '/' + total + ' · ' + oxyRdy.length + '× · n=' + SUBJ.length + ' · ETA ' + fmtETA((total - done) / (rate || 1)), 'run');
+          setStatus('subject ' + done + '/' + total + ' · ' + oxyRdy.length + '× · n=' + SUBJ.length + jobNote() + ' · ETA ' + fmtETA((total - done) / (rate || 1)), 'run');
           await new Promise(function (r) {
             setTimeout(r, 0);
           });
         }
-        if (pdone % 48 === 0) ckptSave({ ver: ver, targetSubj: targetSubj, minNights: minNights, cursor: cursor, SUBJ: SUBJ, savedAt: Date.now() });
+        if (pdone % 48 === 0) ckptSave({ ver: ver, targetSubj: targetSubj, minNights: minNights, cursor: cursor, SUBJ: SUBJ, jobErrors: JOB_ERRORS, perDayErrors: PERDAY_ERRORS, savedAt: Date.now() });
       }
     }
     var K2 = Math.min(oxyRdy.length, iccRdy.length),
@@ -348,14 +374,14 @@
     lockRelease();
     var elapsed = (performance.now() - t0) / 1000;
     if (!CANCEL) await ckptClear();
-    else ckptSave({ ver: ver, targetSubj: targetSubj, minNights: minNights, cursor: cursor, SUBJ: SUBJ, savedAt: Date.now() });
+    else ckptSave({ ver: ver, targetSubj: targetSubj, minNights: minNights, cursor: cursor, SUBJ: SUBJ, jobErrors: JOB_ERRORS, perDayErrors: PERDAY_ERRORS, savedAt: Date.now() });
     try {
       localStorage.setItem('nicc_ptPerSec', String(pdone / Math.max(0.001, elapsed)));
     } catch {}
 
     setProg(1);
     if ($('cancel')) $('cancel').style.display = 'none';
-    setStatus((CANCEL ? 'cancelled — partial · ' : 'done · ') + SUBJ.length + ' subjects in ' + fmtETA(elapsed), CANCEL ? 'idle' : 'done');
+    setStatus((CANCEL ? 'cancelled — partial · ' : 'done · ') + SUBJ.length + ' subjects in ' + fmtETA(elapsed) + jobNote(), CANCEL || JOB_ERRORS.length ? 'idle' : 'done');
     try {
       updEta();
     } catch {}
@@ -466,6 +492,9 @@
       target: target,
       minNights: minNights,
       nSubjects: SUBJ.length,
+      jobErrors: JOB_ERRORS.length,
+      jobErrorFirst: JOB_ERRORS.length ? String(JOB_ERRORS[0]) : null,
+      perDayErrors: PERDAY_ERRORS,
       framing:
         'Test-retest reliability on STABLE (flat-arc) synthetic patients, 1–12-night longitudinal lane. Each occasion measured by the REAL detector (ODI-4 OxyDex / rMSSD PulseDex / CGM-CV GlucoDex day-split). ICC(1,1) one-way random effects; Spearman–Brown → minimum occasions per target. Latent ICC = same ANOVA on planted targets (non-circular detector check). Synthetic ground truth — certifies the reliability structure of the pipeline, not real-world clinical reliability.',
       metrics: {},

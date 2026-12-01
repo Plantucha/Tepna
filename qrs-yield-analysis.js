@@ -680,7 +680,10 @@
           w.cpap ? 1 : 0,
           w.nTrue,
           w.nDet,
-          w.lagMs,
+          /* `lagMs` is null for a window with no detected beat (qrs-yield-worker.js `median([])`).
+             `join` would already write an empty cell; saying so keeps it an empty cell under any
+             later serialiser, and matches the `: ''` siblings below. */
+          w.lagMs != null ? w.lagMs : '',
           frac(w.recall.clean),
           frac(w.recall.apnea),
           frac(w.prec),
