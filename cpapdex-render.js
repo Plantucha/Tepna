@@ -1416,14 +1416,45 @@ import { CpapDsp } from './cpapdex-dsp.js';
   // intended-use disclaimer. Faithfully renders the EXPORT's stored values (no recompute, no re-grade).
   function cpapClinicalSummary(review) {
     var s = _cpapBuildStamp(review);
-    var els = (review.elements || []).slice().sort(function (a, b) {
-      return ((a.recording && a.recording.startEpochMs) || 0) - ((b.recording && b.recording.startEpochMs) || 0);
+    /* ∅ AN UNDATED ELEMENT IS NOT THE EARLIEST NIGHT. The former sort key was
+       `(startEpochMs || 0)`, so an element whose stamp never parsed became epoch 0 and took
+       `els[0]`: `t0First` then read `null` and the whole range fell to an em dash, even where every
+       other element carried a real stamp. This file already owns the correct comparator —
+       `_crByStamp` at the top, absence-LAST in both directions — and this site did not use it; the
+       key here is nested, so the stamp is lifted out first. Fleet family: RESIDUE
+       `2026-11-16-the-absent-stamp-sort-key-defaults-to-1970-across-the-fleet` (fixed #5274).
+       Absence-last would now push an undated element into the OTHER end, the slot `recent` reads for
+       the headline KPIs, so a night nobody can place in time would describe the latest one. That is
+       why the span and `recent` come from the DATED elements only, and not from `els`.
+       Under the ∅ ruling reduced COVERAGE annotates, so the undated elements stay in the night
+       count and say how many they are, beside the span the dated ones do support. */
+    var _elT0 = function (el) {
+      var t = el && el.recording ? el.recording.startEpochMs : null;
+      return typeof t === 'number' && isFinite(t) ? t : null;
+    };
+    var els = (review.elements || [])
+      .map(function (el) {
+        return { el: el, t0: _elT0(el) };
+      })
+      .sort(_crByStamp('t0'))
+      .map(function (x) {
+        return x.el;
+      });
+    var datedEls = els.filter(function (el) {
+      return _elT0(el) != null;
     });
-    var first = els[0] || {},
-      last = els[els.length - 1] || {};
-    var t0First = first.recording ? first.recording.startEpochMs : null;
-    var t0Last = last.recording ? last.recording.startEpochMs : null;
-    var dateRange = t0First != null ? (D ? D.fmtDate(t0First) : t0First) + (els.length > 1 ? ' \u2192 ' + (D ? D.fmtDate(t0Last) : t0Last) : '') : '\u2014';
+    /* With no stamp anywhere there is no dated span to show and no night to call the recent one, so
+       the original order stands and the KPIs below read whatever that last element states. */
+    var ordered = datedEls.length ? datedEls : els;
+    var first = ordered[0] || {},
+      last = ordered[ordered.length - 1] || {};
+    var t0First = _elT0(first);
+    var t0Last = _elT0(last);
+    var undatedEls = els.length - datedEls.length;
+    var dateRange =
+      t0First != null
+        ? (D ? D.fmtDate(t0First) : t0First) + (datedEls.length > 1 ? ' \u2192 ' + (D ? D.fmtDate(t0Last) : t0Last) : '') + (undatedEls ? ' (' + undatedEls + ' of ' + els.length + ' undated)' : '')
+        : '\u2014';
     /* ∅ A NIGHT WITH NO WALL SPAN IS NOT A NIGHT OF ZERO HOURS. `cpapdex-dsp.js` buildNight sets
        `therapyHours` to null when ANY session of the night carries no duration, under its own §∅ comment
        there ('one session with no duration makes the night's wall total unknown'), and
