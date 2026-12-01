@@ -223,9 +223,9 @@
       "∅ CPAPDex clinical summary — an undated element neither leads the span nor becomes the recent night :: CpapRender.cpapClinicalSummary",
       "∅ PulseDex overview tiles — an absence is neutral, never a band :: env.PXKPI wired (the overview module executes in the render realm)",
       "BADGE Item 17 · render chips, legends and series keys carry their registry disc (§🎫) :: render builders and MetricRegistry co-loaded",
-      "verdict-emit — makeVerdict REFUSES an invalid object, and aggregateChildren obeys §3d :: Node-lane only — the realm and the contract validator",
-      "net-bound — an EMPTY client-bound env var keeps the cap, never removes it :: Node-lane only (run-tests.mjs readToolSources)",
-      "write-root — a SYMLINKED checkout is the same checkout, not a mismatch :: Node-lane only (run-tests.mjs readToolSources)"
+      "verdict-emit — makeVerdict REFUSES an invalid object, and aggregateChildren obeys §3d :: env.toolSources and env.Verdict provided to the runner",
+      "net-bound — an EMPTY client-bound env var keeps the cap, never removes it :: env.toolSources provided to the runner",
+      "write-root — a SYMLINKED checkout is the same checkout, not a mismatch :: env.toolSources provided to the runner"
     ],
     "corpusPins": [
       "HRVDex recording block — startEpochMs earliest, spanDays ≥ 0 (VII §1) :: HRVDex recording block (committed Welltory CSV)",
