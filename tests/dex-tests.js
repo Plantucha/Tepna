@@ -102642,7 +102642,11 @@
 
         /* Two more sites write straight into the DOM, so their legs read the source too. */
         var psrc = (env.sources || {})['pulsedex-render.js'] || '';
-        if (psrc) T.ok('Welltory table · each column header carries its disc, with no fabricated fallback tier', /WT_COLS\.map\(\(h\) => `<th>\$\{evBadge\(h, false\)\}\$\{escapeHTML\(h\)\}<\/th>`\)/.test(psrc));
+        if (psrc)
+          T.ok(
+            'Welltory table · each column header carries its disc, with no fabricated fallback tier',
+            /WT_COLS\.map\(\(h\) => `<th>\$\{evBadge\(h, false\)\}\$\{escapeHTML\(h\)\}<\/th>`\)/.test(psrc)
+          );
         else T.skip('pulsedex-render.js source reaches this lane', 'env.sources carries no pulsedex-render.js');
         var gsrc = (env.sources || {})['glucodex-app.js'] || '';
         if (gsrc)
