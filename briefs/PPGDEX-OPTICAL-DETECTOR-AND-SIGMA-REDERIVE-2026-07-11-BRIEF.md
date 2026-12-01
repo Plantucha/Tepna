@@ -3,6 +3,11 @@
 
 # PpgDex optical detector — the residual all-LED failure, and re-deriving the published Verity σ
 
+> **Night labels are ordinals, not dates (de-dated 2026-12-01).** Nights 1 to 8 are the nights this
+> brief names, in capture order. The ordinals are local to this brief. A night here is one of the owner's
+> own sleep recordings, and the owner ruled on 2026-09-24 that per-night values stay off the public repo.
+> Run dates and brief filenames keep their dates.
+
 > **One-line:** the PPI-spine arbiter (shipped 2026-07-11) fixed the *reference-channel* half of the optical-HR
 > failure and took the real trio corpus from 11 → 13 HR-clean nights out of 17. **Two things it did NOT fix
 > remain owed:** (§1) four nights where **all three LEDs mis-detect**, which no spine choice can rescue — they
@@ -25,8 +30,8 @@ good half 1–29%, corrupted half 43–98%). Feet stay the default, displaced on
 are byte-identical. New rich-export quality fields: `ppiSpine`, `ppiAgreementPct`, `ppiCorrFootPct`, `ppiCorrPeakPct`.
 
 ⚠️ **An agreement threshold was tried FIRST and REJECTED — do not reintroduce it.** It detects only *that* the two
-halves disagree, never *which* is right, and both directions occur in the real corpus (2026-06-30 needs peaks,
-2026-06-15 needs feet). A 0.90 cutoff duly regressed 06-15 from a correct 49.1 bpm to a wrong 57.5.
+halves disagree, never *which* is right, and both directions occur in the real corpus (night 5 needs peaks,
+night 2 needs feet). A 0.90 cutoff duly regressed night 2 from a correct 49.1 bpm to a wrong 57.5.
 
 ## §1 — The residual: four nights where ALL THREE LEDs mis-detect
 
@@ -36,12 +41,12 @@ correct — the beat detector is failing on every channel, so the ≥2-of-3 vote
 
 | night | ECG (truth) | PpgDex HR | ratio | spine | footCorr | peakCorr |
 |---|---|---|---|---|---|---|
-| 2026-06-29 | 49.7 | 100 | 2.01 | peak | 43.8% | 30.5% |
-| 2026-07-01 | 48.0 | 94 | 1.96 | peak | 92.7% | 61.7% |
-| 2026-07-02 | 48.4 | 106 | 2.19 | foot | 42.3% | 34.1% |
-| 2026-07-05 | 57.8 | 110 | 1.90 | foot | 60.4% | 76.4% |
+| night 4 | 49.7 | 100 | 2.01 | peak | 43.8% | 30.5% |
+| night 6 | 48.0 | 94 | 1.96 | peak | 92.7% | 61.7% |
+| night 7 | 48.4 | 106 | 2.19 | foot | 42.3% | 34.1% |
+| night 8 | 57.8 | 110 | 1.90 | foot | 60.4% | 76.4% |
 
-Diagnostic already established (2026-07-01, `detectChannel` per LED): LED0 39 403 beats → 91.2 bpm while LED1/LED2
+Diagnostic already established (night 6, `detectChannel` per LED): LED0 39 403 beats → 91.2 bpm while LED1/LED2
 give 23 569 / 23 512 → 54.6 / 54.4 bpm. So the failure is **not** uniform noise — individual channels double-count
 while others are near-truth, and on these four nights enough channels fail together to carry the vote.
 
@@ -64,7 +69,7 @@ not noisy, they are cleanly **unimodal at 600–700 ms** against a true 1250 ms 
 - Also tried and REJECTED: **adapting TERMA's `W2`** to the true cadence (re-running the doubled channel with
   W2 = the real 1230 ms beat still returned 94.5 bpm — the threshold has no amplitude offset, so widening the
   long average changes nothing), and a **cross-channel cadence prior** (it collapses exactly where needed: on
-  06-29 / 07-02 / 07-05 *all three* LEDs double together, so the median cadence is doubled too and nothing looks
+  night 4 / night 7 / night 8 *all three* LEDs double together, so the median cadence is doubled too and nothing looks
   deviant — this was never a bad-channel problem).
 
 **The fix.** A dicrotic notch is a **harmonic** (it sits at T/2) while the autocorrelation still peaks at the true
@@ -75,8 +80,8 @@ every peak and the existing amplitude arbitration (keep the taller peak on a con
 diastolic one. The cadence **sizes the refractory only — it does not gate detection**, which is the distinction
 from the retired whole-record global-period detector that caused missed beats.
 
-**Result:** 17/17 HR-clean across the trio corpus, 4 nights recovered (06-29 100→50 vs ECG 49.7 · 07-01 94→48 vs
-48.0 · 07-02 106→48 vs 48.4 · 07-05 110→58 vs 57.8), **0 regressions**. `ppiAgreementPct` rises to 99–100% on the
+**Result:** 17/17 HR-clean across the trio corpus, 4 nights recovered (night 4 100→50 vs ECG 49.7 · night 6 94→48 vs
+48.0 · night 7 106→48 vs 48.4 · night 8 110→58 vs 57.8), **0 regressions**. `ppiAgreementPct` rises to 99–100% on the
 recovered nights — the foot and peak spines now agree, independently corroborating the beat spine. The
 `PpgDex_2026-06-27_equiv` fixture was regenerated (`contentId` 7e887548f693→2c3b67527577) and `uploads/trio/`
 re-derived.
@@ -95,7 +100,7 @@ cannot regress a night whose channels concur — and it needs ≥2 coherent OTHE
 finger/single-channel path.
 
 **Measured inert, not assumed:** on the real corpus every channel already reads the true cadence under the §1
-refractory, so the guard **never fires** — 06-29 NEW+guard reproduces the pre-guard result byte-identical
+refractory, so the guard **never fires** — night 4 NEW+guard reproduces the pre-guard result byte-identical
 (16 309 beats, HR 50), the committed Verity golden did **not** move (`regen-ppgdex-goldens --check`: 0 fixtures),
 and on the four all-LED-double nights it correctly does nothing (all three channels double together → no clean
 majority to fall back to — the refractory, not this guard, is what saves them; the guard is for a *lone* future
@@ -162,12 +167,12 @@ optical signal — the detector was counting the dicrotic notch. They are now re
 
 | night | OLD (worker gate) | NEW |
 |---|---|---|
-| 2026-06-25 | 234 s overlap < 1000 | **solved** · σV 1.40 |
-| 2026-06-29 | dropped — "poor PPG contact" (σ 15, rHV 0.32) | **solved** · σV 5.48 |
-| 2026-07-01 | dropped — "poor PPG contact" (σ 28, rHV 0.21) | **solved** · σV 2.43 |
-| 2026-07-02 | dropped — "poor PPG contact" (σ 20, rHV 0.08) | **solved** · σV 6.19 |
-| 2026-07-05 | dropped — "poor PPG contact" (σ 33, rHV −0.18) | **solved** · σV 5.00 |
-| 2026-06-30 | dropped — (σ 35, rHV 0.10) | still dropped (genuinely bad) |
+| night 3 | 234 s overlap < 1000 | **solved** · σV 1.40 |
+| night 4 | dropped — "poor PPG contact" (σ 15, rHV 0.32) | **solved** · σV 5.48 |
+| night 6 | dropped — "poor PPG contact" (σ 28, rHV 0.21) | **solved** · σV 2.43 |
+| night 7 | dropped — "poor PPG contact" (σ 20, rHV 0.08) | **solved** · σV 6.19 |
+| night 8 | dropped — "poor PPG contact" (σ 33, rHV −0.18) | **solved** · σV 5.00 |
+| night 5 | dropped — (σ 35, rHV 0.10) | still dropped (genuinely bad) |
 
 **Nights solved 10 → 15 (+50% usable corpus), σ essentially unchanged (1.94 → 1.85, within noise).** The headline is
 NOT "the published σ was wrong" — it is: **the detector bug was silently costing 41% of the corpus, disguised as sensor
@@ -218,10 +223,10 @@ co-recorded nights are needed to pin σ — more surviving nights tighten the CI
 
       | night | ECG | OLD Verity | ratio (OLD) → class | NEW Verity | ratio (NEW) |
       |---|---|---|---|---|---|
-      | 2026-06-29 | 49.4 | 100 | **2.02** → `harmonic-double` | 50 | 1.01 |
-      | 2026-07-01 | 48.1 | 94  | **1.95** → `harmonic-double` | 48 | 1.00 |
-      | 2026-07-02 | 48.1 | 106 | **2.20** → `harmonic-double` | 48 | 1.00 |
-      | 2026-07-05 | 57.8 | 110 | **1.90** → `harmonic-double` | 58 | 1.00 |
+      | night 4 | 49.4 | 100 | **2.02** → `harmonic-double` | 50 | 1.01 |
+      | night 6 | 48.1 | 94  | **1.95** → `harmonic-double` | 48 | 1.00 |
+      | night 7 | 48.1 | 106 | **2.20** → `harmonic-double` | 48 | 1.00 |
+      | night 8 | 57.8 | 110 | **1.90** → `harmonic-double` | 58 | 1.00 |
 
       Every OLD ratio lands inside [1.5, 3.0], so `verityFailureClass` labels all four `harmonic-double`; NEW
       recovers each to ~1.00. (The gitignored-corpus limit that blocked this in-repo, `EFFICIENCY-AUDIT-FINDINGS-2026-07-12`
@@ -234,8 +239,8 @@ co-recorded nights are needed to pin σ — more surviving nights tighten the CI
       Fix the Verity gate's **misdiagnosis**, not just its threshold: it labels harmonic doubling as *"poor PPG contact"*.
       The signals are distinguishable — doubling is a *scaled copy* of truth (still correlated, HR ratio ≈ 2 against a
       paired ECG corner), whereas lost contact decorrelates. A cross-node HR-ratio test separates them cleanly
-      (0.99–1.01 vs 1.6–2.9, bimodal). Note the node-local `ppiCorr*Pct` rates are NOT sufficient alone (2026-06-25 is
-      *correct* at 28.8% while 2026-06-29 is *wrong* at 30.5% — they overlap).
+      (0.99–1.01 vs 1.6–2.9, bimodal). Note the node-local `ppiCorr*Pct` rates are NOT sufficient alone (night 3 is
+      *correct* at 28.8% while night 4 is *wrong* at 30.5% — they overlap).
 - [x] Re-run `SENSOR-TRIO-NIGHTS-PAPER` power analysis for the extra nights: **RECORDED 2026-07-22 — no paper edit.**
       The premise ("N=10→15 changes the CI, the paper's entire deliverable") does not hold: that paper's CI-vs-N curve
       is SIMULATED over N_windows ∈ {1,2,3,5,8,12,20} with planted σ (2.7/1.9/1.9), so it is independent of how many
@@ -259,4 +264,4 @@ co-recorded nights are needed to pin σ — more surviving nights tighten the CI
 `tools/trio-batch.mjs` from the raw Polar Sensor Logger + O2Ring capture folder, every export run through the shared
 `dexScrubExport` (no device/serial/model, 5-min summary epochs, **no raw signal**). Corners are paired by **temporal
 overlap** against the O2Ring anchor — filename date ≠ night, and a size-based pick silently mated a 12:14 daytime ECG
-with an overnight PPG on 2026-06-13 before this was fixed. The raw capture folder itself stays gitignored.
+with an overnight PPG on night 1 before this was fixed. The raw capture folder itself stays gitignored.
