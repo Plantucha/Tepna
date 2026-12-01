@@ -102309,6 +102309,29 @@
      §1 dropped the two rows + the proxy fn + the aliases. This gate locks it: the proxy is gone from
      source, the app no longer emits vlfNight/tpNight, and no '(night)' label can resolve onto a graded
      registry entry — while the REAL Lomb–Scargle rows keep their validated grade. Closes SIGNAL-ADAPTER §622. */
+    group('PulseDex comparison card — every badged label resolves to a registry tier (no fabricated disc)', 'pulsedex-app · pulsedex-registry', function (T) {
+      var reg = env.PulseRegistry,
+        R = env.PULSE_REGISTRY;
+      var want = {
+        Bias: 'measured',
+        'Limits of agreement': 'measured',
+        'Mean abs diff': 'measured',
+        'Within 25 ms': 'measured',
+        Correlation: 'measured',
+        'Δ rMSSD': 'measured',
+        'rMSSD ratio': 'measured',
+        'Transit-time variability': 'heuristic'
+      };
+      Object.keys(want).forEach(function (label) {
+        var id = reg.idForLabel(label);
+        T.ok('"' + label + '" resolves to an entry', id != null && !!R[id], String(id));
+        if (id != null && R[id]) {
+          T.eq('"' + label + '" tier', R[id].evidence, want[label]);
+          T.ok('"' + label + '" carries a cite', typeof R[id].cite === 'string' && R[id].cite.length > 10);
+        }
+      });
+    });
+
     group('PulseDex spectral honesty — proxy row + borrowed grade removed', 'pulsedex-dsp · pulsedex-app · pulsedex-registry', function (T) {
       var reg = env.PulseRegistry,
         R = env.PULSE_REGISTRY || (reg && reg.REGISTRY),
