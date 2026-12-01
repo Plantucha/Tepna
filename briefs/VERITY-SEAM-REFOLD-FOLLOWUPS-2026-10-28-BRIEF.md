@@ -3,6 +3,11 @@
 
 # The ring-seam re-fold moved ten Verity nights, and today it would move none
 
+> **Night labels are ordinals, not dates (de-dated 2026-12-01).** Nights 1 to 8 are the nights this
+> brief names, in capture order. The ordinals are local to this brief. A night here is one of the owner's
+> own sleep recordings, and the owner ruled on 2026-09-24 that per-night values stay off the public repo.
+> Run dates and brief filenames keep their dates.
+
 Residue row `2026-10-03-verity-ppg-moves-in-a-ring-seam-refold` set out two opposite readings of one
 movement. A re-fold meant to correct the O2Ring's replay seam also moved ten nights of Verity
 `PpgDex` exports. The row could not tell a correction from a regression, and it named `ppgdex-dsp.js`
@@ -11,7 +16,7 @@ one defect it exposed. This brief holds what the measurement did not settle.
 
 ## 1 · What is measured (2026-10-28)
 
-**The fold pins the mover byte-exactly, and infers nothing.** Folding 2026-08-24 at `c3d4c15d5` reproduces the
+**The fold pins the mover byte-exactly, and infers nothing.** Folding night 4 at `c3d4c15d5` reproduces the
 committed pre-fold export byte for byte. Folding it at `c4d0602a3` reproduces the committed post-fold
 export byte for byte. Two code states inside that window, `8dc3c178b` and `107154931`, both reproduce
 the pre-fold bytes. So `dd1032aa4` is the mover, and `tools/trio-batch.mjs` changed only an argv guard
@@ -79,22 +84,22 @@ the reader and the marker, so that count describes the corpus and not the code.
 ### 5.1 · The measurement
 
 Two folds ran at `2caee6fcd` over `/srv/data/tepna-corpus/smoketest-captures`, which offers 120
-nights. The first folded 2026-08-24 alone. The second folded the eight nights the row names, and 7
-of 8 landed all three node-exports; 2026-08-29 landed 2 of 3.
+nights. The first folded night 4 alone. The second folded the eight nights the row names, and 7
+of 8 landed all three node-exports; night 6 landed 2 of 3.
 
 | night | Verity `segments` | Verity `maxStepMs` | Verity `spreadMs` | ring `segments` |
 |---|---|---|---|---|
-| 2026-08-17 | 9 | 27648.4 | 54461.1 | 11 |
-| 2026-08-18 | null | null | null | null |
-| 2026-08-21 | null | null | null | 1 |
-| 2026-08-24 | 3 | 90.9 | 19079.9 | 3 |
-| 2026-08-26 | 2 | 111.6 | 11794.5 | 5 |
-| 2026-08-29 | 3 | 120.3 | 18261.1 | 5 |
-| 2026-08-30 | null | null | null | 4 |
-| 2026-09-03 | 3 | 148.9 | 13145.4 | 3 |
+| night 1 | 9 | 27648.4 | 54461.1 | 11 |
+| night 2 | null | null | null | null |
+| night 3 | null | null | null | 1 |
+| night 4 | 3 | 90.9 | 19079.9 | 3 |
+| night 5 | 2 | 111.6 | 11794.5 | 5 |
+| night 6 | 3 | 120.3 | 18261.1 | 5 |
+| night 7 | null | null | null | 4 |
+| night 8 | 3 | 148.9 | 13145.4 | 3 |
 
 15 of the 16 exports name `recording.offsetSegments` in `scrubDropped`. The one that does not is
-2026-08-21's ring rail, which reads `segments: 1`. A single segment takes the whole-file path by
+night 3's ring rail, which reads `segments: 1`. A single segment takes the whole-file path by
 construction, so it publishes no array and drops nothing. That export is the control, and it shows
 the marker tracks the gate.
 
