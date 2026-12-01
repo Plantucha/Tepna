@@ -19880,7 +19880,7 @@
       );
       T.ok(
         '…and the pool then starts no further night',
-        /while \(queue\.length && !codeStop\) await runOne\(queue\.shift\(\)\);/.test(tb),
+        /while \(queue\.length && !codeStop && !deadlineStop\) \{/.test(tb) && /await runOne\(queue\.shift\(\)\);/.test(tb),
         'the worker loop drains the whole queue regardless, so the run folds every remaining night under a tree it refused to attest'
       );
       T.ok(
@@ -19909,7 +19909,7 @@
       );
       T.ok(
         '…and it is a FUNCTION, because two callers ask at different times',
-        /const unreached = stoppedBy \|\| codeStop \? unreachedNights\(\) : \[\];/.test(tb),
+        /const unreached = stoppedBy \|\| codeStop \|\| deadlineStop \? unreachedNights\(\) : \[\];/.test(tb),
         'the signal flush asks mid-dispatch and the end of the run asks after the pool drains; a list computed once is true for at most one of them'
       );
       T.ok(
@@ -19919,7 +19919,7 @@
       );
       T.ok(
         '…the fold verdict EXCLUDES them rather than counting 0 exports as a failure',
-        /writeFoldVerdict\([^;]{0,200}\{ stopped: unreached, stopReason: codeStop && codeStop\.reason, stoppedBy \}\)/.test(tb),
+        /writeFoldVerdict\([^;]{0,240}\{ stopped: unreached, stopReason: codeStop && codeStop\.reason, stoppedBy, deadlineReason: deadlineStop && deadlineStop\.reason \}\)/.test(tb),
         'a night nobody folded has 0 exports on disk, and a plain count reads that as a night that failed'
       );
       T.ok(
