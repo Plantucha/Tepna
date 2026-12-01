@@ -201,6 +201,14 @@
     'mean hr': 'hr',
     'mean hr (med)': 'hr',
     hr: 'hr',
+    /* The comparison card renders these two columns as 'Mean interval' and 'Rate'
+       (`pulsedex-app.js:496-497`). Both metrics were in the registry all along, under
+       `meanRR` and `hr`, so the rendered labels fell through `badgeForLabel` and were
+       about to take a FABRICATED `experimental` disc over two `measured` values — the
+       same mechanism `:249` and `:119` already describe. An alias adds no tier: it points
+       a rendered label at the entry that owns it. Added 2026-12-01. */
+    'mean interval': 'meanRR',
+    rate: 'hr',
     'mean rr': 'meanRR',
     'median rr': 'medianRR',
     'min rr': 'minRR',
