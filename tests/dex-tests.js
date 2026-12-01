@@ -1443,6 +1443,237 @@
       T.eq('CONTROL · a null run list still decodes to absent', P.maskFromRuns(null, 5), null);
     });
 
+    /* ════ MUTATION-KILL · integrator-dsp.js · real survivors of the 2026-12-01 sweep ════
+       Ten surviving mutants, ten boundaries. Each assertion is red on its plant and green on
+       the real code — measured one mutant at a time against the unmutated control, not
+       inferred from a green base. Every input is synthetic: a window exactly at the length
+       floor, a coverage fraction between the two floors, a desat exactly at the depth that
+       demands a surge, a surge exactly between the two windows, an immobile fraction exactly
+       at the quiet bar, a bias exactly at the agreement bar, and a single-sample envelope. */
+    group('Integrator · mutation-kill · the boundaries 10 fusion survivors depend on', 'integrator-dsp · mutation-kill · fusion-boundaries', function (T) {
+      var I = env.IntegratorDSP || env.INTEGRATOR;
+      if (!I || typeof I.glucoseMetricsInWindow !== 'function') {
+        T.skip('IntegratorDSP available', 'Integrator not co-loaded in this runner');
+        return;
+      }
+      var M = 60000;
+      var T0 = Date.UTC(2026, 0, 1, 0, 0, 0);
+      function flat(n, v) {
+        var a = [];
+        for (var i = 0; i < n; i++) a.push(v);
+        return a;
+      }
+      function cgm(vals, cadMin) {
+        var cells = [];
+        for (var i = 0; i < vals.length; i++) cells.push({ tMs: T0 + i * cadMin * M, v: vals[i], f: 0 });
+        return { series: { cells: cells, cadenceMin: cadMin } };
+      }
+      function win(vals, cadMin, winMin, opts) {
+        return I.glucoseMetricsInWindow(cgm(vals, cadMin), T0, T0 + winMin * M, opts || {});
+      }
+
+      /* I16 — a window of exactly 60 min is long enough: the floor is exclusive, and a `<=`
+         refuses the shortest complete window the function documents. */
+      var w16 = win(flat(13, 120), 5, 60);
+      T.eq('a window of exactly 60 min is measured, not refused', w16 != null, true);
+      T.eq('…and its length is 60', w16 && w16.nMin, 60);
+
+      /* I15 — a 45-min window is a sliver under the 60-min floor. */
+      T.eq('a 45-minute window is refused as a sliver', win(flat(10, 120), 5, 45), null);
+
+      /* I14 — coverage 6/13 = 0.462 sits between the real 0.5 floor and the mutated 0.4. */
+      T.eq('a window at 46 % coverage is too thin (the floor is 50 %)', win(flat(6, 120), 5, 60), null);
+
+      /* I18 — two measured values are too few even at full coverage. */
+      T.eq('two values in a window are not a distribution', win(flat(2, 120), 5, 10, { minWindowMin: 10 }), null);
+
+      /* I21 — SD is the SAMPLE form: 120/130/140 gives SD 10, CV 7.7, not the population 6.3. */
+      var w21 = win([120, 130, 140], 5, 10, { minWindowMin: 10, minCoverage: 0.1 });
+      T.approx('the window CV uses the n−1 denominator (7.7, not 6.3)', w21 && w21.nocturnalCV, 7.7, 0.05);
+
+      /* I12 — a desat of exactly the expected depth demands an HR consequence. With the only
+         surge 40 s after onset, a depth of 4 is dropped as an artifact and 3.9 is confirmed. */
+      function desat(depth, surgeOffsetSec) {
+        var d = { tMs: T0, depthPct: depth };
+        I.corroborateDesat(d, [{ node: 'ECGDex', surges: [T0 + surgeOffsetSec * 1000] }]);
+        return d.verdict;
+      }
+      T.eq('a desat of exactly 4 % demands a surge', desat(4, 40), 'artifact-no-consequence');
+      T.eq('…while 3.9 % does not', desat(3.9, 40), 'confirmed');
+
+      /* I13 — the surge window is 30 s: a surge 20 s after onset confirms, one at 40 s does not. */
+      T.eq('a surge 20 s after onset is inside the 30-s window', desat(6, 20), 'confirmed');
+      T.eq('…and one 40 s out is not', desat(6, 40), 'artifact-no-consequence');
+
+      /* I24 — 8 of 10 recorded epochs immobile is exactly the 0.8 quiet bar. */
+      var g24 = (function () {
+        var series = [];
+        for (var i = 0; i < 10; i++) series.push({ tMs: T0 + i * M, moving: i < 2 });
+        return I.gateHRVByMotion([
+          { node: 'MotionDex', summary: { activitySeries: series } },
+          { node: 'ECGDex', t0Ms: T0, endMs: T0 + 10 * M, summary: { rmssd: 40 } }
+        ]);
+      })();
+      T.approx('the immobile fraction is 0.8', g24 && g24.immobileFrac, 0.8, 1e-9);
+      T.eq('a window at exactly 0.8 immobile IS motion-quiet', g24 && g24.quiet, true);
+
+      /* I25 — a 3.0 bpm bias is exactly the agreement threshold, and it agrees. */
+      var p25 = I.fusePulseCrossCheck([
+        { node: 'PpgDex', t0Ms: T0, endMs: T0 + 3600e3, summary: { site: 'finger', pulseHr: 60 } },
+        { node: 'OxyDex', t0Ms: T0, endMs: T0 + 3600e3, summary: { pulseHr1Hz: 63 } }
+      ]);
+      T.approx('the bias is 3.0 bpm', p25 && p25.absBpm, 3, 1e-9);
+      T.eq('a 3.0 bpm bias still counts as agreement (the bar is inclusive)', p25 && p25.agree, true);
+
+      /* I28 — one sample owns no first difference, so its envelope is empty, not one NaN. */
+      T.eq('a single-sample envelope is empty', I.activityEnvelope([1], [1], [1], 1).length, 0);
+      T.eq('…while two samples give one finite step', I.activityEnvelope([1, 2], [1, 1], [1, 1], 1).length, 2);
+    });
+
+    /* ════ MUTATION-KILL · glucodex-dsp.js · real survivors of the 2026-12-01 sweep ════
+       Every assertion below sits ON a boundary the surviving mutant moves, so each one is
+       red on its plant and green on the real code — measured, one mutant at a time, not
+       inferred from a green base. Fixtures are synthetic: a unit boundary, a cadence
+       boundary, a warm-up boundary, a compression depth/run boundary, a distribution
+       boundary, and the two published coefficients whose last digit decides a rounded value. */
+    group('GlucoDex · mutation-kill · the boundaries 17 survivors of the 2026-12-01 sweep depend on', 'glucodex-dsp · mutation-kill · glucose-boundaries', function (T) {
+      var G = env.GLUDSP || (env.GlucoDex && env.GlucoDex._bare) || env.GlucoDex;
+      if (!G || typeof G.analyze !== 'function') {
+        T.skip('GLUDSP.analyze available', 'GlucoDex not co-loaded in this runner');
+        return;
+      }
+      var M = 60000;
+      function iso(min) {
+        return new Date(Date.UTC(2026, 0, 1, 0, 0, 0) + min * M).toISOString().slice(0, 19);
+      }
+      function frame(vals, cadMin) {
+        var tMs = [];
+        for (var i = 0; i < vals.length; i++) tMs.push(Date.UTC(2026, 0, 1, 0, 0, 0) + i * cadMin * M);
+        return { tMs: tMs, vMgdl: vals.slice(), unit: 'mg/dL', t0Ms: tMs[0] };
+      }
+      function flat(n, v) {
+        var a = [];
+        for (var i = 0; i < n; i++) a.push(v);
+        return a;
+      }
+
+      /* G8 — a decimal comma in a TAB export is 5,5 mmol/L = 99.099 mg/dL. Dropping the comma
+         swap reads parseFloat('5,5') = 5 → 90.09, a 9 % understatement of every reading. */
+      var tabRows = ['Timestamp\tGlucose'];
+      for (var b8 = 0; b8 < 12; b8++) tabRows.push(iso(b8 * 5) + '\t5,5');
+      var p8 = G.parseCSV(tabRows.join('\n'));
+      T.eq('a decimal comma reads 5,5 as 5.5 mmol/L, not as 5', p8.unit, 'mmol/L');
+      T.approx('…so the first reading is 99.099 mg/dL', p8.vMgdl[0], 99.099, 0.01);
+
+      /* G13 — a median of exactly 30 belongs to the mg/dL band. The mutant's `<=` multiplies it
+         by 18.018 and reports 540 mg/dL from a mmol/L file. */
+      var rows13 = ['Timestamp,Glucose'];
+      for (var b13 = 0; b13 < 12; b13++) rows13.push(iso(b13 * 5) + ',30');
+      var p13 = G.parseCSV(rows13.join('\n'));
+      T.eq('a median of exactly 30 stays mg/dL (the band boundary is exclusive)', p13.unit, 'mg/dL');
+      T.approx('…and the reading is 30, not 540.54', p13.vMgdl[0], 30, 1e-9);
+
+      /* G14 — a delta of exactly 240 min is not a cadence. Including it turns a 12-reading wear
+         with no measurable cadence into a "240-minute" one and retires the 5-min assumption. */
+      var a14 = G.analyze(frame(flat(12, 120), 240), null, {});
+      T.eq('a 240-minute delta is not a measured cadence', a14.cadence, null);
+      T.eq('…so the grid keeps its stated 5-minute assumption', a14.cadenceAssumed, 5);
+
+      /* G18 — warmMean 50 against postMean 73 is a 23 mg/dL climb: implausible but not the 25 the
+         rule demands. A `-20` threshold suppresses an hour that the real rule keeps. */
+      var a18 = G.analyze(frame(flat(12, 50).concat(flat(36, 73)), 5), null, {});
+      T.eq('a 23 mg/dL opening climb is not warm-up (the bar is 25)', a18.warmupMin, 0);
+
+      /* G23 — with an hour that IS warm-up, activeCells drops the suppressed cells. Not dropping
+         them overstates active time and pctActive. */
+      var a23 = G.analyze(frame(flat(12, 50).concat(flat(36, 78)), 5), null, {});
+      T.eq('a 28 mg/dL climb IS warm-up', a23.warmupMin, 60);
+      T.eq('…and the warm-up cells are not counted active', a23.activeMin, 180);
+      T.approx('…so pctActive is 75, not 100', a23.pctActive, 75, 1e-9);
+
+      /* G20 / G21 — the compression run window: ≥25 min and ≤150 min. A 20-min dip is below the
+         floor; a 150-min dip is still inside the ceiling (the comparison is inclusive). */
+      function dip(minCells, baseline) {
+        var tMs = [];
+        var vals = flat(24, baseline).concat(flat(minCells, 75)).concat(flat(24, baseline));
+        for (var i = 0; i < vals.length; i++) tMs.push(Date.UTC(2026, 0, 1, 1, 30, 0) + i * 5 * M);
+        return G.analyze({ tMs: tMs, vMgdl: vals, unit: 'mg/dL', t0Ms: tMs[0] }, null, {});
+      }
+      T.eq('a 20-minute dip is too brief to be a compression low', dip(4, 200).compMin, 0);
+      T.eq('a dip of exactly 150 minutes is still a compression low', dip(30, 200).compMin, 150);
+
+      /* G22 — a gap counts from two GAP cells. A single-cadence hole (one cell) is not a gap. */
+      var g22vals = flat(30, 120),
+        g22t = [],
+        t22 = Date.UTC(2026, 0, 1, 0, 0, 0);
+      for (var i22 = 0; i22 < 30; i22++) {
+        g22t.push(t22);
+        t22 += (i22 === 14 ? 15 : 5) * M;
+      }
+      var a22 = G.analyze({ tMs: g22t, vMgdl: g22vals, unit: 'mg/dL', t0Ms: g22t[0] }, null, {});
+      T.eq('a two-cell hole is one gap', a22.nGaps, 1);
+
+      /* G29 — the GMI coefficient at a mean of exactly 123: 3.31 + 0.02392·123 = 6.30, while
+         0.0239 answers 6.20. The published tenth is what a reader acts on. */
+      var a29 = G.analyze(frame(flat(12, 123), 5), null, {});
+      T.approx('GMI at a mean of 123 is 6.3, not 6.2', a29.gmi, 6.3, 1e-9);
+
+      /* G33 — CONGA needs five diffs. Six readings at a 30-min cadence give exactly four, and the
+         honest answer there is null rather than a number computed over too few pairs. */
+      var a33 = G.analyze(frame([120, 130, 125, 140, 135, 150], 30), null, {});
+      T.eq('CONGA-1h over four diffs is null, not a number', a33.conga1, null);
+
+      /* G37 — the BG-risk coefficient at [40, 43, 38]: 1.509 gives LBGI 36.0, 1.5 gives 35.6. */
+      var r37 = G._bgRisk([40, 43, 38]);
+      T.approx('LBGI keeps the 1.509 coefficient (36.0, not 35.6)', r37.lbgi, 36, 1e-9);
+
+      /* G41 — ADRR is a MEAN over days, so one day is not a mean: it needs two. */
+      var a41 = G.analyze(frame(flat(30, 120).concat(flat(2, 200)), 5), null, {});
+      T.eq('ADRR over a single day is null, not that day’s value', a41.adrr, null);
+
+      /* G43 — a dawn rise of exactly 20 mg/dL is present. The mutant's `>` turns the boundary case
+         into "no dawn phenomenon", a false negative about a real pattern. */
+      var v43 = [],
+        t43 = [];
+      for (var d43 = 0; d43 < 3; d43++) {
+        for (var i43 = 0; i43 < 12; i43++) {
+          v43.push(100);
+          t43.push(Date.UTC(2026, 0, 1 + d43, 4, i43 * 10));
+        }
+        for (var j43 = 0; j43 < 12; j43++) {
+          v43.push(120);
+          t43.push(Date.UTC(2026, 0, 1 + d43, 6, j43 * 10));
+        }
+      }
+      var dawn43 = G.analyze({ tMs: t43, vMgdl: v43, unit: 'mg/dL', t0Ms: t43[0] }, null, {}).dawn;
+      T.eq('a dawn rise of exactly 20 mg/dL is present', dawn43 && dawn43.present, true);
+      T.approx('…and its median delta is 20', dawn43 && dawn43.medianDelta, 20, 1e-9);
+
+      /* G44 — a nocturnal episode is ≥15 min, so a 12-min low is no episode at a 4-min
+         cadence; a 20-min one is an episode whose duration is 20 min, not 16. */
+      function night(vals) {
+        var tMs = [];
+        for (var i = 0; i < vals.length; i++) tMs.push(Date.UTC(2026, 0, 1, 2, 0, 0) + i * 4 * M);
+        return G.analyze({ tMs: tMs, vMgdl: vals, unit: 'mg/dL', t0Ms: tMs[0] }, null, {}).nocturnalHypo;
+      }
+      var short44 = night(flat(20, 110).concat(flat(3, 65)).concat(flat(20, 110)));
+      T.eq('a 12-minute low is not a nocturnal episode', short44 && short44.length, 0);
+
+      /* G47 — the tier boundary is 14 days: ten active days is multi-day, not AGP-standard. */
+      T.eq('ten active days grade multi-day, not AGP-standard', G._tierOf(10, 100).tier, 'multi-day');
+
+      /* G52 — a Lingo-band pile-up at exactly 2.0× the inner bins is physiological, not a clip.
+         Lowering CLIP_RATIO to 2.0 flags a real nadir as an artifact and hides a hypo. */
+      var v52 = [90, 88, 92, 89, 91, 87, 93, 86, 94, 85, 95, 84, 96, 83];
+      for (var i52 = 0; i52 < 5; i52++) v52.push(54);
+      for (var j52 = 0; j52 < 3; j52++) v52.push(55);
+      for (var k52 = 0; k52 < 2; k52++) v52.push(56);
+      var s52 = G.detectClampSaturation(v52);
+      T.approx('a 2.0× pile-up is measured as 2.0', s52.floor && s52.floor.ratio, 2, 1e-9);
+      T.eq('…and is NOT called a saturated rail', s52.floor && s52.floor.saturated, false);
+      T.eq('…so no clip is reported at all', s52.detected, false);
+    });
+
     /* BAIL (DEX_BAIL=1) — stop executing groups after the first one that FAILS. Opt-in, Node-only,
        and off in CI: the merge gate must always report every failure, not the first.
 
