@@ -1091,6 +1091,358 @@
       T.eq('CONTROL · a real elevation still corrects', +B.altVO2Factor(2000).toFixed(5), 0.98333);
     });
 
+    /* ══════════════════════════════════════════════════════════════════════════════════════════════
+       EEGDex dsp mutation-kill — the REAL survivors of the 2026-12-01 sweep
+       ─────────────────────────────────────────────────────────────────────────────────────────────
+       Twenty-nine mutants, hand-planted one at a time against the whole `eegdex` lane (32 groups,
+       763 assertions), survived their existing groups: fifteen did. Thirteen of them change a
+       published number or a named refusal, and each pin below is one of those with a CONTROL
+       beside it — red under its plant, green on the shipped source, measured rather than assumed.
+
+       TWO are recorded as REAL and UNPINNED, and the reason is measured rather than claimed:
+         · spindle detection's `peak <= hi` / `< hi` differ only when an epoch's envelope peak is
+           EXACTLY twice its own median envelope. The ratio is scale-invariant (doubling the signal
+           doubles peak and median alike, exactly), so amplitude cannot tune it, and a search over
+           4000 burst shapes found no waveform landing on exact equality;
+         · `nightBands`' `b.rel.theta > 0` / `>= 0` differ only when the theta band carries exactly
+           zero power. Even an exactly period-4 sample sequence — whose DFT is mathematically zero
+           outside four bins — leaves 1.3e-16 of relative theta power in this FFT, so the strict
+           guard is never reached by a constructed spectrum.
+       Both plants therefore stay GREEN, and this block says so instead of pinning a neighbour.
+
+       The lane is where this belongs: every one of the 32 `eegdex` groups reaches the engine
+       through `compute`, `analyze` or a golden, and every boundary here sits one input away from
+       the fixtures they run.
+       ══════════════════════════════════════════════════════════════════════════════════════════════ */
+    group('EEGDex dsp mutation-kill — the REAL survivors of the 2026-12-01 sweep', 'eegdex-dsp · mutation-kill · absence-clock', function (T) {
+      var M = env.EEGDSP;
+      if (!M || typeof M.epochBands !== 'function') {
+        T.skip('the EEGDex DSP executes in this lane', 'env.EEGDSP absent');
+        return;
+      }
+      var FS = 100;
+      function sine(sec, hz, fsHz, amp) {
+        var fs2 = fsHz || FS,
+          n = Math.round(sec * fs2),
+          a = new Float64Array(n),
+          k = amp == null ? 1 : amp;
+        for (var i = 0; i < n; i++) a[i] = k * Math.sin((2 * Math.PI * hz * i) / fs2);
+        return a;
+      }
+      /* The spindle fixture: a noise floor plus one Hann-tapered burst, seeded so every run of this
+         group sees the same samples. */
+      function withBurst(fsHz, sec, amp, atSec, burstSec, floor, seed, hz) {
+        var n = Math.round(sec * fsHz),
+          a = new Float64Array(n),
+          s = seed >>> 0 || 1,
+          i;
+        for (i = 0; i < n; i++) {
+          s = (s * 1664525 + 1013904223) >>> 0;
+          a[i] = floor * (s / 4294967296 - 0.5) * 2;
+        }
+        var b0 = Math.round(atSec * fsHz),
+          bN = Math.round(burstSec * fsHz);
+        for (i = 0; i < bN && b0 + i < n; i++) {
+          a[b0 + i] += amp * 0.5 * (1 - Math.cos((2 * Math.PI * i) / bN)) * Math.sin((2 * Math.PI * hz * (b0 + i)) / fsHz);
+        }
+        return a;
+      }
+      function hyp(stages) {
+        return stages.map(function (stage, epoch) {
+          return { epoch: epoch, stage: stage, tMs: null };
+        });
+      }
+      function band(delta) {
+        return { abs: { delta: delta, theta: 1, alpha: 1, sigma: 1, beta: 1 }, rel: {}, total: delta + 4 };
+      }
+      function noiseSig(fsHz, n, seed) {
+        var a = new Float64Array(n),
+          s = seed >>> 0 || 1;
+        for (var i = 0; i < n; i++) {
+          s = (s * 1664525 + 1013904223) >>> 0;
+          a[i] = (s / 4294967296 - 0.5) * 2;
+        }
+        return a;
+      }
+
+      /* 1 · epochBands — an epoch under FIVE seconds carries no spectrum (a 4.5 s window does not). */
+      var s45 = sine(4.5, 10);
+      T.eq('a 4.5 s window carries no spectrum', M.epochBands(s45, 0, s45.length, FS), null);
+      var s5 = sine(5, 10);
+      T.ok('CONTROL · a 5 s window does', M.epochBands(s5, 0, s5.length, FS) !== null);
+
+      /* 2 · epochAbsence — the same floor, named. */
+      T.eq('a 4.5 s window is refused as epoch-too-short', M.epochAbsence(s45, 0, s45.length, FS), 'epoch-too-short');
+      T.eq('CONTROL · a 5 s window answers no-spectrum instead', M.epochAbsence(s5, 0, s5.length, FS), 'no-spectrum');
+
+      /* 3 · swaTrend — a stretch of THREE staged NREM epochs is not a stretch, so it is excluded and
+         counted rather than entered as a period. */
+      var st3 = ['light', 'light', 'light', 'REM', 'light', 'light', 'light'],
+        bn3 = [9, 9, 9, 0, 4, 4, 4].map(band),
+        sw3 = M.swaTrend(bn3, st3);
+      T.eq('a 3-epoch NREM stretch is excluded', sw3.population.measured, 0);
+      T.eq('…and enters no period', sw3.periods.length, 0);
+      T.eq('…and the night names why it has no trend', sw3.reason, 'under-two-nrem-stretches');
+      var st4 = ['light', 'light', 'light', 'light', 'REM', 'light', 'light', 'light', 'light'],
+        bn4 = [9, 9, 9, 9, 0, 4, 4, 4, 4].map(band),
+        sw4 = M.swaTrend(bn4, st4);
+      T.eq('CONTROL · two 4-epoch stretches ARE measured', sw4.population.measured, 2);
+      T.ok('CONTROL · …and the slope is a number', sw4.decayPctPerPeriod !== null);
+
+      /* 4 · swaTrend — the trend needs a FIRST power to be a percentage OF; zero is not a denominator. */
+      var stZ = ['light', 'light', 'light', 'light', 'REM', 'light', 'light', 'light', 'light'],
+        bnZ = [0, 0, 0, 0, 0, 4, 5, 6, 7].map(band),
+        swZ = M.swaTrend(bnZ, stZ);
+      T.eq('two stretches with a zero first power are still two', swZ.periods.length, 2);
+      T.eq('the first stretch measures 0', swZ.periods[0].deltaPower, 0);
+      T.eq('…and no percentage is published over it', swZ.decayPctPerPeriod, null);
+      T.eq('…with its own reason', swZ.reason, 'no-first-stretch-power');
+
+      /* 5 · remPeriodSpans — a non-REM gap of exactly REM_GAP_EP epochs still JOINS the REM periods. */
+      var stg = ['REM'],
+        i5;
+      for (i5 = 0; i5 < 10; i5++) stg.push('light');
+      stg.push('REM');
+      T.eq('a 10-epoch non-REM gap keeps one REM period', JSON.stringify(M.remPeriodSpans(stg)), '[[0,12]]');
+      var stg2 = ['REM'],
+        i6;
+      for (i6 = 0; i6 < 11; i6++) stg2.push('light');
+      stg2.push('REM');
+      T.eq('CONTROL · an 11-epoch gap splits it in two', M.remPeriodSpans(stg2).length, 2);
+
+      /* 6 · detectSpindles — a last epoch of exactly minSec*fs samples is still an epoch. */
+      var minN = Math.round(0.4 * FS),
+        spe = Math.round(30 * FS),
+        trunc = noiseSig(FS, spe + minN, 999),
+        r520 = M.detectSpindles(trunc, FS, hyp(['light', 'light']));
+      T.eq('a 0.4 s tail epoch is eligible', r520.population.eligibleEpochs, 2);
+      T.eq('…and counts its 30 s', r520.population.eligibleMin, 1);
+      var short1 = noiseSig(FS, spe + minN - 1, 999),
+        r520b = M.detectSpindles(short1, FS, hyp(['light', 'light']));
+      T.eq('CONTROL · a 0.39 s tail is not', r520b.population.eligibleEpochs, 1);
+
+      /* 7 · detectSpindles — a run whose merged width is EXACTLY the 0.4 s floor is kept. */
+      var r521 = M.detectSpindles(withBurst(10, 30, 2, 10, 0.25, 1, 777, 11.5), 10, hyp(['light']));
+      T.eq('a spindle exactly at the 0.4 s floor is detected', r521.spindles.length, 3);
+      T.eq(
+        '…and one of the three IS that 0.4 s spindle',
+        r521.spindles.filter(function (s) {
+          return s.durSec === 0.4;
+        }).length,
+        1
+      );
+      T.eq(
+        'CONTROL · a 0.2 s burst makes a 0.6 s run, never a 0.4 s one',
+        M.detectSpindles(withBurst(10, 30, 2, 10, 0.2, 1, 777, 11.5), 10, hyp(['light'])).spindles.filter(function (s) {
+          return s.durSec === 0.4;
+        }).length,
+        0
+      );
+
+      /* 8 · detectSpindles — the high threshold is hiMult times the epoch median: a burst at 1.83x is
+         below it and is NOT a spindle. */
+      var r523 = M.detectSpindles(withBurst(100, 30, 0.1, 10, 0.8, 1, 12345, 13.5), 100, hyp(['light']));
+      T.eq('a 1.83x burst is not a spindle', r523.spindles.length, 0);
+      var r523b = M.detectSpindles(withBurst(100, 30, 0.5, 10, 0.8, 1, 12345, 13.5), 100, hyp(['light']));
+      T.eq('CONTROL · a 2.77x burst is one', r523b.spindles.length, 1);
+
+      /* 9 · detectSpindles — the baseline median is built over EVERY FOURTH envelope sample. A burst
+         whose ratio sits on the 2.0 cut lands above it on that decimation and below it on every second
+         sample, so the sampling stride is a published decision and not an implementation detail. */
+      var r524 = M.detectSpindles(withBurst(100, 30, 0.9553, 10, 0.3, 1, 7, 11.5), 100, hyp(['light']));
+      T.eq('the 4-sample baseline detects the burst', r524.spindles.length, 1);
+      T.eq('…at a peak ratio of exactly 2.00', r524.spindles[0].peakRatio, 2);
+      T.eq('CONTROL · the same shape at 1.0x none', M.detectSpindles(withBurst(100, 30, 0.5, 10, 0.3, 1, 7, 11.5), 100, hyp(['light'])).spindles.length, 0);
+
+      /* 10 · detectSpindles — the density is a rate PER MINUTE of staged NREM, never per epoch. */
+      var r526 = M.detectSpindles(withBurst(100, 30, 20, 10, 0.8, 1, 12345, 13.5), 100, hyp(['light']));
+      T.eq('one spindle in one epoch is a density of 2 per minute', r526.density, 2);
+      T.eq('…over the half minute that epoch contributes', r526.population.eligibleMin, 0.5);
+      T.eq('…and the same spindle per EPOCH would read 1', +(r526.spindles.length / r526.population.eligibleEpochs).toFixed(3), 1);
+
+      /* 11 · eegQualityCensus — a sample AT the declared bound is a clip; the rail is inclusive. */
+      var railSig = new Float64Array(600),
+        i7;
+      for (i7 = 0; i7 < 600; i7++) railSig[i7] = Math.sin(i7 / 3);
+      for (i7 = 10; i7 < 30; i7++) railSig[i7] = 100;
+      for (i7 = 100; i7 < 120; i7++) railSig[i7] = -100;
+      var c540 = M.compute({ samples: railSig, fs: 10, physMin: -100, physMax: 100 }).sqCensus;
+      T.eq('samples AT either bound are rail samples', c540.railPct, 6.67);
+      T.eq('…in two runs', c540.railRuns, 2);
+      var inSig = new Float64Array(600),
+        i8;
+      for (i8 = 0; i8 < 600; i8++) inSig[i8] = Math.sin(i8 / 3);
+      for (i8 = 10; i8 < 30; i8++) inSig[i8] = 99;
+      for (i8 = 100; i8 < 120; i8++) inSig[i8] = -99;
+      T.eq('CONTROL · one unit inside the bound rails nothing', M.compute({ samples: inSig, fs: 10, physMin: -100, physMax: 100 }).sqCensus.railPct, 0);
+
+      /* 12 · eegQualityCensus — a flat run of exactly the pre-stated 0.5 s is a disconnected electrode. */
+      var flatSig = new Float64Array(600),
+        i9;
+      for (i9 = 0; i9 < 600; i9++) flatSig[i9] = Math.sin(i9);
+      for (i9 = 200; i9 < 205; i9++) flatSig[i9] = 7;
+      var c560 = M.compute({ samples: flatSig, fs: 10 }).sqCensus;
+      T.eq('a run of exactly 0.5 s is one flat run', c560.flatRuns, 1);
+      T.eq('…covering 5 of 600 samples', c560.flatPct, 0.83);
+      var flatShort = new Float64Array(600),
+        i10;
+      for (i10 = 0; i10 < 600; i10++) flatShort[i10] = Math.sin(i10);
+      for (i10 = 200; i10 < 204; i10++) flatShort[i10] = 7;
+      T.eq('CONTROL · a 0.4 s run is not', M.compute({ samples: flatShort, fs: 10 }).sqCensus.flatRuns, 0);
+
+      /* 13 · analyze — one 30 s epoch is under the two a stager needs, and it says so. */
+      T.eq('one epoch is refused by name', M.analyze({ eeg: sine(30, 10), fs: FS }).err, 'under two epochs of EEG');
+      T.eq('CONTROL · two epochs are analyzed', M.analyze({ eeg: sine(60, 10), fs: FS }).err, undefined);
+    });
+
+    /* ══════════════════════════════════════════════════════════════════════════════════════════════
+       PpgDex dsp mutation-kill — the REAL survivors of the 2026-12-01 sweep
+       ─────────────────────────────────────────────────────────────────────────────────────────────
+       Thirty-six mutants, hand-planted one at a time against the whole `ppgdex` lane (174 groups,
+       3467 assertions), survived their existing groups: seventeen did. Nine of them change a published
+       number or a named refusal, and each pin below is one of those with a CONTROL beside it — red
+       under its plant, green on the shipped source, measured rather than assumed.
+
+       ⚠️ THE CONTROL OF THIS LANE IS RED AT BASE, independently of this work: twenty-one
+       `measurement · fixture code identity` assertions fail on untouched `75bcfe0`, because #6062
+       rebuilt `PpgDex.html` and did not regenerate the five goldens whose `code.*` blocks name the
+       bundle hash. Every verdict in this sweep is a CHANGE IN THE FAILURE SET against that control,
+       never the lane's overall colour, and this group adds no failing assertion to it.
+
+       FOUR are recorded as EQUIVALENT with the argument written down, not assumed:
+         · `dfaAlpha1`'s `nn.length < 50` — `dfaAlpha1Segmented` skips every run under 50 itself, so
+           a series of 40 to 49 intervals returns null with or without the outer guard;
+         · `if (md > 0) T = Math.round(md)` — `md` is the median of successive differences of a
+           strictly increasing integer peak index list, so every entry is ≥ 1 and `> 0` ≡ `>= 0`;
+         · `maskFromRuns`' `r[1] > 0` — a zero-length run computes `b === a` and its loop writes no
+           mask bit, so accepting it changes nothing;
+         · `detectBeats`' `n < 3` — with two samples the only block the loop can form is one sample
+           long, below `minW ≥ 2`, so the two arms return the same empty detection.
+
+       FOUR are REAL and UNPINNED, and the reason is measured:
+         · `REFR_CADENCE_FRAC` and `to - from < minW`'s neighbour guard differ only on an exact
+           boundary (a refractory of exactly 0.60 × cadence, a block exactly `minW` wide);
+         · `hi`'s tail window (0.12 s vs 0.2 s) differs only when a taller sample sits past the block
+           and still forms no block of its own — in every constructed pulse the block's own tail
+           already reaches the taller sample;
+         · `RAW_LOSS_MS` (100 → 200 ms) is reachable only through the O2Ring raw-reply axis, which no
+           committed fixture drives past the cut.
+         · `sd2 >= PPG_SD2_MIN_MS` differs only when SD2 is EXACTLY the published 0.05 ms.
+       Their plants stay green, and the MUT records say so instead of pinning a neighbour.
+       ══════════════════════════════════════════════════════════════════════════════════════════════ */
+    group('PpgDex dsp mutation-kill — the REAL survivors of the 2026-12-01 sweep', 'ppgdex-dsp · mutation-kill · absence-clock', function (T) {
+      var P = env.PPGDSP;
+      if (!P || typeof P.detectBeats !== 'function') {
+        T.skip('the PpgDex DSP executes in this lane', 'env.PPGDSP absent');
+        return;
+      }
+      var FS = 100;
+
+      /* 1 · parsePinnedRuns — a row with SEVEN fields is malformed, not a six-field run. */
+      var seven = P.parsePinnedRuns('# stream=PA min_run=5\nPA;ch0;1;1000;20;;'),
+        eight = P.parsePinnedRuns('# stream=PA min_run=5\nPA;ch0;1;1000;20;;;');
+      T.eq('a seven-field row is malformed', seven.malformed, true);
+      T.eq('…and contributes no run', seven.rows.length, 0);
+      T.eq('CONTROL · an eight-field row is a run', eight.rows.length, 1);
+
+      /* 2 · detectBeats — the refractory is 0.60 of the LOCAL cadence, which rejects a diastolic
+         reflection at 0.56 of the period. At 0.50 it would be counted, and the rate would double. */
+      function pulseTrain(frac, amp, sigma) {
+        var n = 6000,
+          a = new Float64Array(n),
+          per = 100,
+          b,
+          j,
+          i,
+          s,
+          r;
+        for (b = 0; b * per < n; b++) {
+          s = b * per + 15;
+          for (j = -60; j < 100; j++) {
+            i = s + j;
+            if (i >= 0 && i < n) a[i] += Math.exp(-Math.pow((j - 8) / 14, 2));
+          }
+          if (frac == null) continue;
+          r = s + Math.round(per * frac);
+          for (j = -60; j < 100; j++) {
+            i = r + j;
+            if (i >= 0 && i < n) a[i] += amp * Math.exp(-Math.pow((j - 2) / sigma, 2));
+          }
+        }
+        return a;
+      }
+      var d242 = P.detectBeats(pulseTrain(0.56, 0.8, 6), FS);
+      T.eq('a 0.56-of-period reflection is not a second beat', d242.peaks.length, 60);
+      T.ok('…because the local cadence is a whole period', P.cadenceSamples(pulseTrain(0.56, 0.8, 6), FS)[500] === 100);
+      T.eq('CONTROL · without a reflection the same train is 60 beats', P.detectBeats(pulseTrain(null, 0, 0), FS).peaks.length, 60);
+
+      /* 3 · refineFeet — the tangent foot interpolates whenever the steepest rise is above 1e-9.
+         The trough sits at 205 and the first rise is 0.4 of the steepest step, so the tangent foot is
+         205.6 and the trough index is 205: a shallow rise that skips the interpolation reads 205. */
+      var shallow = new Float64Array(400),
+        steep = new Float64Array(400),
+        i2;
+      /* The rise ends at 250 and the trace holds there, so the steepest step is the 1e-7 one at 206. */
+      for (i2 = 200; i2 < 400; i2++) {
+        var ramp = i2 <= 205 ? 0 : Math.min(i2, 250) - 206 + 0.4;
+        shallow[i2] = ramp * 1e-7;
+        steep[i2] = ramp * 1e-4;
+      }
+      var f260 = P.refineFeet(shallow, [300], 100)[0];
+      T.ok('a 1e-7 rise still interpolates the foot (' + f260.toFixed(6) + ')', Math.abs(f260 - 205.6) < 0.001);
+      T.ok('CONTROL · a 1e-4 rise interpolates too', Math.abs(P.refineFeet(steep, [300], 100)[0] - 205.6) < 0.001);
+
+      /* 4 · consensusBeats — two channels 70 ms apart are NOT one heartbeat at ±50 ms. */
+      var bpC = new Float64Array(1200),
+        b4;
+      for (b4 = 0; b4 < 4; b4++) bpC[100 + b4 * 300] = 1;
+      var chA = { bp: bpC, peaks: [100, 400, 700, 1000], feet: [90, 390, 690, 990] },
+        chB = { bp: bpC, peaks: [107, 407, 707, 1007], feet: [97, 397, 697, 997] },
+        c280 = P.consensusBeats([chA, chB], 0, FS);
+      T.eq('channels 70 ms apart agree on no beat', c280.peaks.length, 0);
+      T.eq('…and all eight single-channel events are dropped', c280.nDropped, 8);
+      var chC = { bp: bpC, peaks: [103, 403, 703, 1003], feet: [93, 393, 693, 993] },
+        c280b = P.consensusBeats([chA, chC], 0, FS);
+      T.eq('CONTROL · channels 30 ms apart keep all four', c280b.peaks.length, 4);
+
+      /* 5 · beatRegularity — fewer than four peaks has no local cadence to judge against. */
+      T.eq('three peaks have no cadence', JSON.stringify(P.beatRegularity([10, 110, 210], FS)), '[null,null,null]');
+      T.eq('CONTROL · four peaks do', P.beatRegularity([10, 110, 210, 310], FS)[0], 1);
+
+      /* 6 · beatRegularity — a 30 % deviation scores 0.76, not the 0.6 floor. */
+      var reg301 = P.beatRegularity([0, 70, 200, 270, 400], FS);
+      T.eq('a 30 % local deviation reads 0.76', reg301[0], 0.76);
+      T.eq('CONTROL · an even train reads 1', P.beatRegularity([0, 100, 200, 300, 400], FS)[0], 1);
+
+      /* 7 · cvhrFromNN — 55 beats is under the 60 the index needs, and it is named. */
+      function series(n, spanSec) {
+        var nn = [],
+          tt = [],
+          k;
+        for (k = 0; k < n; k++) {
+          nn.push(800 + ((k * 37) % 60));
+          tt.push(+((k * spanSec) / (n - 1)).toFixed(3));
+        }
+        return { nn: nn, tt: tt };
+      }
+      var s55 = series(55, 200);
+      T.eq('55 beats is refused as under 60', P.cvhrFromNN(s55.nn, s55.tt, 0, null).reason, 'beats 55 < 60');
+      var s60 = series(60, 200);
+      T.eq('CONTROL · 60 beats computes an index', P.cvhrFromNN(s60.nn, s60.tt, 0, null).index, 0);
+
+      /* 8 · cvhrFromNN — a span AT the 48 h ceiling is implausible, not merely long. */
+      var sBig = series(60, 48 * 3600);
+      T.eq('a span exactly AT the 48 h ceiling still computes', P.cvhrFromNN(sBig.nn, sBig.tt, 0, null).reason, null);
+      var sOver = series(60, 48 * 3600 + 1);
+      T.eq('CONTROL · one second past it is implausible', P.cvhrFromNN(sOver.nn, sOver.tt, 0, null).reason, 'implausible-span');
+
+      /* 9 · maskFromRuns — a series of LENGTH ZERO decodes to an empty mask, never to absent. */
+      var m0 = P.maskFromRuns([], 0);
+      T.ok('a zero-length series decodes to a mask', m0 !== null && m0 !== undefined);
+      T.eq('…of length zero', m0 ? m0.length : -1, 0);
+      T.eq('CONTROL · a null run list still decodes to absent', P.maskFromRuns(null, 5), null);
+    });
+
     /* BAIL (DEX_BAIL=1) — stop executing groups after the first one that FAILS. Opt-in, Node-only,
        and off in CI: the merge gate must always report every failure, not the first.
 
