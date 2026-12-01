@@ -3,6 +3,11 @@
 
 # An adapter verdict is per-LINK, not per-adapter — and "recovered" is not "did not lose data"
 
+> **Night labels are ordinals, not dates (de-dated 2026-12-01).** Nights 1 to 4 are the nights this
+> brief names, in capture order. The ordinals are local to this brief. A night here is one of the owner's
+> own sleep recordings, and the owner ruled on 2026-09-24 that per-night values stay off the public repo.
+> Run dates and brief filenames keep their dates.
+
 **One-line result: the UB500 lost 447 / 3,677 / 77 seconds of REAL DATA on three wearable nights and
 ZERO on the CPAP link the same week. "The UB500 is bad" is false as stated** — it is bad for coin-cell
 devices on a moving body under a duvet, and fine for a mains-powered machine sitting still.
@@ -50,10 +55,10 @@ streams only, positive device deltas only:
 
 | night | adapter | gaps > 5 s | **LOST** | **total lost** | worst gap |
 |---|---|---|---|---|---|
-| 2026-08-22 | UB500 | 11 | 8 | **447 s** | 76,109 ms |
-| 2026-08-23 | UB500 | 30 | 30 | **3,677 s** (~18 % of the window) | 145,566 ms |
-| 2026-08-24 | UB500 | 10 | 2 | **77 s** | 40,541 ms |
-| 2026-08-25 | **Sena** | 5 | **0** | **0.0 s** | 6,327 ms |
+| night 1 | UB500 | 11 | 8 | **447 s** | 76,109 ms |
+| night 2 | UB500 | 30 | 30 | **3,677 s** (~18 % of the window) | 145,566 ms |
+| night 3 | UB500 | 10 | 2 | **77 s** | 40,541 ms |
+| night 4 | **Sena** | 5 | **0** | **0.0 s** | 6,327 ms |
 
 **The same UB500, the same week, carrying the CPAP for 8.7 h:**
 
