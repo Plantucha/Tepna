@@ -542,7 +542,11 @@
         'window',
         'exportName',
         '_hrvClickAndRevoke',
-        ['_hrvesc', '_hrvD', '_hrvFmtGen', 'csvCell', 'hrvReviewView'].map(slice).join('\n') + '\nreturn {_hrvesc:_hrvesc,_hrvD:_hrvD,csvCell:csvCell,hrvReviewView:hrvReviewView};'
+        /* 🎫 — `_hrvBadge` joined the slice list when `hrvReviewView` began to badge its two
+           measurement columns. This realm loads the app WITHOUT `hrvdex-render.js`, so it is
+           also the witness that the alias degrades to '' instead of throwing on `evBadge`. */
+        ['_hrvesc', '_hrvD', '_hrvFmtGen', 'csvCell', '_hrvBadge', 'hrvReviewView'].map(slice).join('\n') +
+          '\nreturn {_hrvesc:_hrvesc,_hrvD:_hrvD,csvCell:csvCell,_hrvBadge:_hrvBadge,hrvReviewView:hrvReviewView};'
       ).apply(null, [env.DexClock, undefined, noop, [], noop, noop, noop, noop, {}, noop, noop]);
 
       /* A1 · :151 — `s == null` → `s || ''` turns a measured zero into an empty cell. */
@@ -569,6 +573,10 @@
       T.ok('A3 · a NaN metric never prints as "NaN"', html.indexOf('NaN') < 0, 'html carries NaN near: ' + html.slice(Math.max(0, html.indexOf('NaN') - 40), html.indexOf('NaN') + 20));
       T.ok('A4 · the window mean ignores a NaN row and reads 40', html.indexOf('window mean rMSSD 40 ms') >= 0);
       T.ok('A3 · CONTROL · the latest rMSSD is named absent', html.indexOf('Latest rMSSD — ms') >= 0);
+
+      /* 🎫 — the guarded badge alias in a realm with no `evBadge`. */
+      T.ok('🎫 · _hrvBadge degrades to an empty string with no evBadge in scope', F._hrvBadge('rMSSD') === '', 'got ' + JSON.stringify(F._hrvBadge('rMSSD')));
+      T.ok('🎫 · CONTROL · the two badged column labels still render', html.indexOf('rMSSD') >= 0 && html.indexOf('SDNN') >= 0);
 
       /* A7 · :473 — exportGanglior drops the rows the DSP wrote tMs:null for. */
       var seen = null;
