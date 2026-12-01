@@ -135501,6 +135501,7 @@
       );
       if (!win.__T || win.__T.err) return { err: win.__T ? win.__T.err : 'hook did not run' };
       win.__T.el = function (id) { return doc.getElementById(id); };
+      win.__T.stats = box.AnalysisStats;
       return win.__T;
     }
     var _POOL_HOOK = {
@@ -135576,6 +135577,171 @@
       var hyMean = (40 + 41 + 42 + 43) / 4;
       T.eq('CH1 · CONTROL · with one flat night the same patient pairs', b.pairedPatients, 1);
       T.ok('CH1 · CONTROL · ...and the rMSSD delta is the hypo mean minus the flat mean', Math.abs(b.medianDeltaRmssd - (hyMean - 38)) < 1e-9, String(b.medianDeltaRmssd));
+    });
+
+    /* ── POOL UNIT 2 — qrs-yield, nights-icc and treatment-response on the same realm ───────────────
+       Shrike's MUT-2026-12-01 reports QY1-8, NI1-9 and TR1-9; every survivor in them is a comparison
+       or a zero-for-absent inside a page body, which no earlier group executed. Each case below asks
+       what the page must answer and was proved red by a hand plant of the mutant. */
+    _POOL_HOOK.qy = "try { window.__T = { setWin: function (w) { WIN = w; }, analyze: analyze, poolArm: poolArm, median: median, p1: p1, frac: frac, ptStyle: ptStyle, result: function () { return RESULT; } }; } catch (e) { window.__T = { err: String(e) }; }";
+    _POOL_HOOK.ni = "try { window.__T = { setState: function (s, mn) { SUBJ = s; minNights = mn; }, analyze: analyze, fmtN: fmtN, fmtETA: fmtETA, measureFromResults: measureFromResults, ptStyle: ptStyle, result: function () { return RESULT; } }; } catch (e) { window.__T = { err: String(e) }; }";
+    _POOL_HOOK.tr = "try { window.__T = { setState: function (t, f, mn) { TX = t; FLAT = f; minNights = mn; TX.forEach(function (p) { p.det = detect(p); }); FLAT.forEach(function (p) { p.det = detect(p); }); }, analyze: analyze, detect: detect, std: std, zscore: zscore, median: median, fmt: fmt, pct: pct, result: function () { return RESULT; } }; } catch (e) { window.__T = { err: String(e) }; }";
+
+    group('qrs-yield-analysis page · mutation-kill · 8 real survivors of the pool sweep (Shrike QY1-8)', 'qrs-yield-analysis · pool-realm · mutation-kill · absence · §∅', function (T) {
+      var P = _poolPage('qrs-yield-analysis.js', _POOL_HOOK.qy);
+      if (!P) {
+        T.skip('qrs-yield-analysis.js is readable in this lane', 'not in env.sources, or its IIFE tail moved');
+        return;
+      }
+      T.ok('the page executes in the realm and hands its hook back', !P.err, P.err || '');
+      if (P.err) return;
+      function win(o) {
+        var w = { ahi: 8, cpap: 0, nTrue: 90, nDet: 85, lagMs: 12, recall: { clean: { tot: 40, hit: 38 }, apnea: { tot: 50, hit: 40 } }, prec: { tot: 80, hit: 74 }, sqiClean: { sum: 70, n: 80 }, sqiApnea: { sum: 30, n: 50 }, rmssdTrue: 40, rmssdDet: 44, rmssdNode: 41 };
+        Object.keys(o || {}).forEach(function (k) { w[k] = o[k]; });
+        return w;
+      }
+      function arms(ecg, ppg) {
+        P.setWin({ ECG: ecg, PPG: ppg });
+        P.analyze();
+        return P.result().arms;
+      }
+      var none = { clean: { tot: 0, hit: 0 }, apnea: { tot: 0, hit: 0 } };
+
+      /* QY1 :164 — the `w.rmssdTrue > 0` guard. Mutant: a window whose true rMSSD is 0 enters the bias
+         ratio `(det - true) / true`, which divides by zero and publishes Infinity. */
+      var pool = P.poolArm([win({ ahi: 7 }), win({ ahi: 11, rmssdTrue: 36, rmssdDet: 47 }), win({ ahi: 5, rmssdTrue: 0, rmssdDet: 5 })]);
+      T.eq('🔴 QY1 · a window with a true rMSSD of 0 stays out of the bias count', pool.nBias, 2);
+      T.ok('QY1 · ...so the median bias is a finite number', isFinite(pool.biasMedPct) && isFinite(pool.biasMedAbs), JSON.stringify({ pct: pool.biasMedPct, abs: pool.biasMedAbs }));
+      T.eq('QY1 · CONTROL · all three windows still count as windows', pool.nWindows, 3);
+
+      /* QY2 :173 / QY8 :174 / QY3 :179 — a ratio over NO beats is absent (null), never 0. */
+      var a2 = arms([win({ recall: none })], [win()]);
+      T.eq('🔴 QY2 · recallAll over no beats is null, not 0', a2.ECG.recallAll, null);
+      T.eq('🔴 QY8 · recallApnea over no apnea beats is null, not 0', arms([win()], [win({ recall: { clean: { tot: 40, hit: 38 }, apnea: { tot: 0, hit: 0 } } })]).PPG.recallApnea, null);
+      T.eq('QY8 · CONTROL · the clean-beat recall beside it is the measured 38/40', arms([win()], [win({ recall: { clean: { tot: 40, hit: 38 }, apnea: { tot: 0, hit: 0 } } })]).PPG.recallClean, 0.95);
+      var a3 = arms([win()], [win({ sqiApnea: { sum: 0, n: 0 } })]);
+      T.eq('🔴 QY3 · sqiApnea with no scored beats is null, not 0', a3.PPG.sqiApnea, null);
+      T.eq('QY3 · CONTROL · sqiClean beside it is the measured 70/80', a3.PPG.sqiClean, 0.875);
+      T.ok('QY2 · CONTROL · recallAll over scored beats is the measured (38+40)/(40+50)', Math.abs(arms([win()], [win()]).ECG.recallAll - 78 / 90) < 1e-3, String(arms([win()], [win()]).ECG.recallAll));
+
+      /* QY4 :192 — even-count median is the mean of the middle pair. */
+      T.eq('🔴 QY4 · median of 1,2,3,4 is 2.5', P.median([1, 2, 3, 4]), 2.5);
+      T.eq('QY4 · CONTROL · median of 1..5 is 3', P.median([1, 2, 3, 4, 5]), 3);
+      /* The page keeps a PRIVATE median that the kernel's `AnalysisStats.median` duplicates byte for byte,
+         so it is not in the delegation registry (it names no kernel call to search for). Until the page
+         delegates, this leg runs both on one battery and goes red when they part. */
+      [[], [7], [3, 1, 2], [4, 1, 3, 2], [-2, 5, -9, 0], [0, 0, 0, 1]].forEach(function (arr, i) {
+        T.eq('QY4 · the private median answers what AnalysisStats.median answers · battery ' + i, P.median(arr), P.stats.median(arr));
+      });
+      /* QY5 :352 — a measured 0 % prints as 0.0 %, only null is the dash. */
+      T.eq('🔴 QY5 · a measured 0 prints as 0.0%', P.p1(0), '0.0%');
+      T.eq('QY5 · CONTROL · null prints as the dash, 0.5 as 50.0%', [P.p1(null), P.p1(0.5)], ['—', '50.0%']);
+      /* QY6 :647 — the point-style boundary: 3000 points are still the large-dot style. */
+      T.eq('🔴 QY6 · 3000 points draw the large-dot style', P.ptStyle(3000), { r: 3.2, a: 0.5 });
+      T.eq('QY6 · CONTROL · 3001 points draw the next style', P.ptStyle(3001), { r: 1.6, a: 0.32 });
+      /* QY7 :706 — a CSV cell over no beats is EMPTY, never 0.0000. */
+      T.eq('🔴 QY7 · a CSV fraction over no beats is the empty cell', P.frac({ tot: 0, hit: 0 }), '');
+      T.eq('QY7 · CONTROL · 3 of 4 is 0.7500', P.frac({ tot: 4, hit: 3 }), '0.7500');
+    });
+
+    group('nights-icc-analysis page · mutation-kill · 8 real survivors of the pool sweep (Shrike NI1-5, 7-9)', 'nights-icc-analysis · pool-realm · mutation-kill · absence · §∅', function (T) {
+      var P = _poolPage('nights-icc-analysis.js', _POOL_HOOK.ni);
+      if (!P) {
+        T.skip('nights-icc-analysis.js is readable in this lane', 'not in env.sources, or its IIFE tail moved');
+        return;
+      }
+      T.ok('the page executes in the realm and hands its hook back', !P.err, P.err || '');
+      if (P.err) return;
+      function oxy(n, odi, gt) {
+        var odis = odi || Array.from({ length: n }, function (_, i) { return 6 + i * 0.3; });
+        return {
+          result: {
+            meta: { profile: { age: 50, baseAHI: 10, osaSeverity: 'mild', arc: 'flat', nNights: n }, groundTruth: { nights: gt || Array.from({ length: n }, function (_, i) { return { n: i, ahiTruth: 10 + i, rmssdTarget: 40 - i }; }) } },
+            oxy: { score: { nights: odis.map(function (v) { return { odi: v }; }) } }
+          }
+        };
+      }
+      function icc(n, perDay) {
+        return {
+          result: {
+            pulse: Array.from({ length: n }, function (_, i) { return { n: i, score: { n: i, rmssd: 40 + Math.sin(i) } }; }),
+            perDay: perDay || Array.from({ length: n }, function (_, i) { return { day: i, cv: 12 + i * 0.2 }; })
+          }
+        };
+      }
+      function cohort(n, nights) {
+        return Array.from({ length: n }, function (_, s) {
+          var rm = Array.from({ length: nights }, function (_, i) { return 38 + s * 0.8 + (((i * 7) % 5) - 2) * 0.7; });
+          return { seed: s, age: 40 + s, baseAHI: 8 + (s % 5), sev: 'mild', odi: rm.map(function (v, i) { return 4 + (i % 3) * 0.5 + (s % 4) * 0.1; }), rmssd: rm, cv: [11 + (s % 3) * 0.4, 12 + (s % 2) * 0.3], odiLatent: [8, 9, 10, 8, 9], rmssdLatent: rm.map(function (v) { return v + 2; }) };
+        });
+      }
+      T.eq('🔴 NI1 · an infinite minimum-occasion count prints ∞, never Infinity', P.fmtN(Infinity), '∞');
+      T.eq('NI1 · CONTROL · a finite count prints as itself, null as the dash', [P.fmtN(4), P.fmtN(null)], [4, '—']);
+      T.eq('🔴 NI4 · an infinite ETA is the dash, never a duration', P.fmtETA(Infinity), '—');
+      T.eq('NI4 · CONTROL · NaN is the dash, 50 s is 50s', [P.fmtETA(NaN), P.fmtETA(50)], ['—', '50s']);
+      var r2 = P.measureFromResults(7, oxy(4), icc(4, [{ day: 0, cv: 12.5 }, { day: 1, cv: NaN }]));
+      T.eq('🔴 NI2 · a NaN day CV never enters the reliability series', r2.cv, [12.5]);
+      var r8 = P.measureFromResults(7, oxy(4, [6.1, NaN, 5.9, 6.6]), icc(4));
+      T.eq('🔴 NI8 · a NaN ODI night is not a measured occasion', r8.odi, [6.1, 5.9, 6.6]);
+      var r9 = P.measureFromResults(7, oxy(4, null, [{ n: 0, ahiTruth: 0, rmssdTarget: 40 }, { n: 1, ahiTruth: 12, rmssdTarget: 39 }]), icc(4));
+      T.eq('🔴 NI9 · a planted AHI of 0 stays in the latent series (0 is a value, only null is absent)', r9.odiLatent, [0, 12]);
+      P.setState(cohort(10, 5), 5);
+      P.analyze();
+      var m = ((P.result() || {}).metrics || {}).rmssd || {};
+      T.eq('🔴 NI3 · a subject with exactly minNights nights is kept: all ten subjects', m.subjects, 10);
+      T.ok('NI3 · ...so the ICC is computed', m.icc1 != null && isFinite(m.icc1), String(m.icc1));
+      P.el('tgt').value = '0.9';
+      P.setState(cohort(10, 5), 5);
+      P.analyze();
+      var head = P.el('headline').innerHTML.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+      T.ok('🔴 NI5 · the headline solves the minimum for the CHOSEN target: 2 nights at 0.90 where 0.75 would say 1', head.indexOf('2 nights rMSSD · min for ICC ≥ 0.90') !== -1, head);
+      T.eq('🔴 NI7 · 3000 points draw the large-dot style', P.ptStyle(3000), { r: 2.0, a: 0.55 });
+    });
+
+    group('treatment-response-analysis page · mutation-kill · 9 real survivors of the pool sweep (Shrike TR1-9)', 'treatment-response-analysis · pool-realm · mutation-kill · absence · §∅', function (T) {
+      var P = _poolPage('treatment-response-analysis.js', _POOL_HOOK.tr);
+      if (!P) {
+        T.skip('treatment-response-analysis.js is readable in this lane', 'not in env.sources, or its IIFE tail moved');
+        return;
+      }
+      T.ok('the page executes in the realm and hands its hook back', !P.err, P.err || '');
+      if (P.err) return;
+      function step(n, k, hi, lo) { return Array.from({ length: n }, function (_, i) { return i < k ? hi : lo; }); }
+      function pt(o) {
+        var p = { seed: 1, nNights: 12, arc: 'intervention', cp: 6, baseAHI: 22, age: 55, odi: step(12, 6, 10, 4), rmssd: step(12, 6, 30, 45) };
+        Object.keys(o || {}).forEach(function (k) { p[k] = o[k]; });
+        return p;
+      }
+      function at(seed, k) { return pt({ seed: seed, odi: step(12, k, 10, 4), rmssd: step(12, k, 30, 45) }); }
+      function loc(tx) {
+        P.setState(tx, [], 5);
+        P.analyze();
+        return P.result().localization.odi;
+      }
+      T.eq('🔴 TR1 · the sd of one reading is 0, never a division by zero', P.std([5]), 0);
+      T.eq('TR1 · CONTROL · sd of 1,2,3 is 1, of nothing 0', [P.std([1, 2, 3]), P.std([])], [1, 0]);
+      T.eq('🔴 TR2 · a flat segment z-scores to zeros, never NaN', P.zscore([7, 7, 7]), [0, 0, 0]);
+      T.eq('TR2 · CONTROL · a real segment z-scores to -1, 0, 1', P.zscore([1, 2, 3]).map(function (v) { return Math.round(v * 1000) / 1000; }), [-1, 0, 1]);
+      var d = P.detect(pt({}));
+      T.eq('🔴 TR3 · the fused series finds the planted step at night 6 (ODI is sign-flipped before it is added)', d.fused && d.fused.k, 6);
+      T.eq('TR3 · CONTROL · both single legs find it too', [d.odi && d.odi.k, d.rmssd && d.rmssd.k], [6, 6]);
+      /* TR4 :434 — a detection at the planted night is exact; the nights are planted at 6 and the
+         detections land at 6 and 9, so exactly one of two is exact and within ±1 is the same one. */
+      var l4 = loc([at(1, 6), at(2, 9)]);
+      T.eq('🔴 TR4 · only the detection AT the planted night is exact', [l4.n, l4.exactPct, l4.within1Pct], [2, 50, 50]);
+      /* TR5 :435 — one night off is inside ±1; two nights off is not. Planted at 6, detected at 7 and 8. */
+      var l5 = loc([at(1, 7), at(2, 8)]);
+      T.eq('🔴 TR5 · a detection one night off is inside ±1, one two nights off is not', l5.within1Pct, 50);
+      T.eq('TR5 · CONTROL · and neither is exact', l5.exactPct, 0);
+      /* TR6 :445 — the even-count median of the absolute errors is the mean of the middle pair. */
+      var l6 = loc([0, 1, 2, 3].map(function (e) { return at(e + 1, 6 + e); }));
+      T.eq('🔴 TR6 · four errors 0,1,2,3 give a median of 1.5', l6.medAbsErr, 1.5);
+      T.eq('🔴 TR7 · a step R² of exactly 0 prints as 0.00', P.fmt(0), '0.00');
+      T.eq('TR7 · CONTROL · 0.5 and null', [P.fmt(0.5), P.fmt(null)], ['0.50', '—']);
+      T.eq('🔴 TR8 · an exact-night rate of 0 % prints as 0%', P.pct(0), '0%');
+      T.eq('TR8 · CONTROL · 40 and null', [P.pct(40), P.pct(null)], ['40%', '—']);
+      T.eq('🔴 TR9 · median of 1,2,3,4 is 2.5', P.median([1, 2, 3, 4]), 2.5);
+      T.eq('TR9 · CONTROL · median of 1,2,3 is 2', P.median([1, 2, 3]), 2);
     });
 
     group('resp-acc-analysis app · mutation-kill · 7 real survivors of the least-exercised file of the sweep', 'resp-acc-analysis-app · mutation-kill · absence · §∅', function (T) {
