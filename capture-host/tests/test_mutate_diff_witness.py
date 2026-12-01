@@ -45,6 +45,10 @@ def test_the_witness_run_asks_pytest_itself_and_activates_the_mutant_from_the_en
     assert seen["env"]["PYTHONDONTWRITEBYTECODE"] == "1"
     assert seen["cwd"] == "/tmp/work-x"
     assert seen["capture_output"] is True
+    # `text=True` decodes the pipes. Without it `stdout` arrives as bytes, `failing_node_ids` is
+    # handed a `bytes` and `splitlines()` yields `bytes` lines, so `startswith("FAILED ")` raises
+    # TypeError inside the corroboration arm — a crash where the contract promises a witness list.
+    assert seen["text"] is True
     assert seen["timeout"] == M.WITNESS_TIMEOUT_SEC
 
 

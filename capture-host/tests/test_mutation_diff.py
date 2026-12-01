@@ -5759,6 +5759,23 @@ def test_an_indented_summary_line_is_still_read():
     assert M.failing_node_ids("   FAILED tests/a.py::t1 - boom\n") == ["tests/a.py::t1"]
 
 
+def test_a_node_id_that_CONTAINS_a_space_survives_the_split():
+    """The separator is the literal ` - `, never whitespace.
+
+    A parametrized id carries the parameter text, and this repo writes parameter text with spaces in
+    it: `_SELFTEST_FAULTS` ids read like `[refutation_witnessed-a kill with no witness ...]`. A split
+    on whitespace would cut such an id at its first space and name a test that does not exist, so the
+    witness would be unusable for the one thing it is for — re-running the test by name."""
+    out = "FAILED tests/t.py::test_x[a kill with no witness] - AssertionError: boom\n"
+    assert M.failing_node_ids(out) == ["tests/t.py::test_x[a kill with no witness]"]
+
+
+def test_a_message_that_itself_contains_the_separator_cuts_at_the_FIRST_one():
+    """`pytest.approx` and diff output both print ` - `, so the later ones are message, not id."""
+    out = "FAILED tests/a.py::t1 - AssertionError: 3 - 1 != 1 - 0\n"
+    assert M.failing_node_ids(out) == ["tests/a.py::t1"]
+
+
 @pytest.mark.parametrize(
     "first,second,ids,why_fragment",
     [
