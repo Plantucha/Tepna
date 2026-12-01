@@ -325,10 +325,22 @@
     var total = seeds.length;
 
     var startCursor = 0;
-    if (resumeCk && resumeCk.ver === ver && resumeCk.targetSubj === targetSubj && resumeCk.minNights === minNights && resumeCk.cursor < total && Array.isArray(resumeCk.SUBJ)) {
+    if (
+      resumeCk &&
+      resumeCk.ver === ver &&
+      resumeCk.targetSubj === targetSubj &&
+      resumeCk.minNights === minNights &&
+      resumeCk.cursor < total &&
+      Array.isArray(resumeCk.SUBJ) &&
+      typeof resumeCk.perDayErrors === 'number'
+    ) {
+      /* The refusal count is a RESUME PRECONDITION, not a defaulted field — see the same guard in
+         `cgm-hrv-coupling-analysis.js`. A checkpoint from before this count existed carries the same
+         `ver`, and a zero-default on that read would have published 0 refusals over a stretch that
+         was never counted (CLAUDE.md §∅). Such a checkpoint is refused, and the run starts fresh. */
       SUBJ = resumeCk.SUBJ;
       JOB_ERRORS = Array.isArray(resumeCk.jobErrors) ? resumeCk.jobErrors : [];
-      PERDAY_ERRORS = resumeCk.perDayErrors || 0;
+      PERDAY_ERRORS = resumeCk.perDayErrors;
       startCursor = resumeCk.cursor;
       setStatus('resuming ' + startCursor + '/' + total + '…', 'run');
     } else {

@@ -316,12 +316,17 @@
       resumeCk.minNights === minNights &&
       resumeCk.cursor < total &&
       Array.isArray(resumeCk.ROWS) &&
-      Array.isArray(resumeCk.SUBJ)
+      Array.isArray(resumeCk.SUBJ) &&
+      typeof resumeCk.noctErrors === 'number'
     ) {
+      /* The refusal count is a RESUME PRECONDITION, not a defaulted field. A checkpoint written
+         before this count existed carries the same `ver`, so a zero-default on that read would have
+         resumed it and published 0 refusals for a stretch that was never counted (CLAUDE.md §∅).
+         The guard above refuses such a checkpoint, and the run starts fresh from a real 0. */
       ROWS = resumeCk.ROWS;
       SUBJ = resumeCk.SUBJ;
       JOB_ERRORS = Array.isArray(resumeCk.jobErrors) ? resumeCk.jobErrors : [];
-      NOCT_ERRORS = resumeCk.noctErrors || 0;
+      NOCT_ERRORS = resumeCk.noctErrors;
       startCursor = resumeCk.cursor;
       setStatus('resuming ' + startCursor + '/' + total + '…', 'run');
     } else {

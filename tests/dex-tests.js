@@ -113181,7 +113181,7 @@
 
       /* ── C-5 · the worker NAMES the day and the night it could not score ───────────────────── */
       var csrc = (env.CohortWorker && env.CohortWorker.src) || '';
-      if (!csrc) T.skip('cohort-worker.js source not in env (browser lane — node:vm realm)');
+      if (!csrc) T.skip('cohort-worker.js scan', 'cohort-worker.js source not in env (browser lane — node:vm realm)');
       else {
         T.eq('the iccpg per-day catch pushes a NAMED refusal', csrc.split('perDay.push({ day: d.day, error:').length - 1, 1);
         T.eq('the cgmcouple per-night catch pushes a NAMED refusal', csrc.split('nocturnal.push({ n: nt.n, error:').length - 1, 1);
@@ -113233,12 +113233,27 @@
            anchor survives. The `'idle'` leg is what proves the SECOND site is the final one. */
         T.eq(name + ' · both the running and the final status line call the annotation builder', src.split('jobNote()').length - 1, 3); // the definition + the two call sites
         T.ok(name + ' · …and a run that lost jobs does not finish as `done`', /JOB_ERRORS\.length \? 'idle' : 'done'/.test(src), 'no idle-on-failure branch');
+        if (second) {
+          /* The two pages that carry a per-day/per-night refusal count RESUME from a checkpoint.
+             `ck.<field> || 0` would resume a checkpoint written before the field existed — same
+             `ver`, no count — and publish 0 refusals over a stretch nobody counted (§∅). The count
+             is a resume PRECONDITION: the guard refuses such a checkpoint and the run starts fresh. */
+          var fld = second === 'PERDAY_ERRORS' ? 'perDayErrors' : 'noctErrors';
+          T.eq(name + ' · §∅ · a checkpoint with no refusal count is REFUSED, not defaulted to 0', src.split('typeof resumeCk.' + fld + " === 'number'").length - 1, 1);
+          T.eq(name + ' · …so the resume reads the stored count straight', src.split(second + ' = resumeCk.' + fld + ';').length - 1, 1);
+          T.eq(name + ' · control · no `|| 0` default survives on that read', src.split('resumeCk.' + fld + ' || 0').length - 1, 0);
+          T.eq(name + ' · control · a fresh run still starts the count at a real 0', src.split(second + ' = 0;').length - 1, 2);
+        }
       });
 
       /* ── H-1 · the hang probe counts only a night it actually scored ───────────────────────── */
       var hsrc = read('tests/oxy-hang.worker.js');
-      T.ok('tests/oxy-hang.worker.js is readable', !!hsrc, hsrc ? hsrc.length + ' bytes' : 'absent');
-      if (hsrc) {
+      /* The probe worker is a FILE the browser lane never co-loads, so there it is unreadable, not
+         absent: an unreadable source is a stand-down with its reason declared, never a red and never
+         a silent pass over nothing (the pin is in tests/expected-skips.json). */
+      if (!hsrc) T.skip('tests/oxy-hang.worker.js scan', 'tests/oxy-hang.worker.js not readable in the browser lane — the probe worker is no co-loaded source');
+      else {
+        T.ok('tests/oxy-hang.worker.js is readable', true, hsrc.length + ' bytes');
         T.eq('§∅ · a parse that returned no rows is NOT scored', hsrc.split('if (!rows.length) {').length - 1, 1);
         T.eq('…and the probe moves to the next night instead of scoring an empty one', hsrc.split('nEmptyParse++;').length - 1, 1);
         T.eq('…and the empty parses are reported BESIDE the count, in both messages', hsrc.split('nEmptyParse: nEmptyParse').length - 1, 2);
