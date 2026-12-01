@@ -24,6 +24,11 @@ the input that blocked FU-III §1. It is a validation write-up, **not a gate** (
   corners (rHV,rVO < 0.4) — failed PPG extraction (lost contact), not a real device σ.
 
 ## 2. Results (10 clean nights solved; 5 quality-excluded, 5 short-overlap, 1 no-Verity)
+> **Night labels are ordinals, not dates (de-dated 2026-12-01).** Nights 1 to 13 are the nights this
+> note names, in capture order. The ordinals are local to this note. A night here is one of the owner's
+> own sleep recordings, and the owner ruled on 2026-09-24 that per-night values stay off the public repo.
+> Run dates, the corpus window and brief filenames keep their dates.
+
 - **Reference-free σ̂ recovers on real data**, per device (median over solved nights):
   Verity (PPG) ≈ **2.8 bpm** (range 1.9–4.0) · O2Ring ≈ **1.4 bpm** (0.9–2.4) · H10 (ECG) ≈ **0.9 bpm**
   (0.7–1.1, on nights it resolves positive). Verity lands **below** the paper's planted 6.2 — expected: the
@@ -32,9 +37,9 @@ the input that blocked FU-III §1. It is a validation write-up, **not a gate** (
   every night (they track the same slow sleeping HR almost co-linearly), so their pairwise-difference variance
   is tiny and the hat drives the quieter of the two **negative** on **3/10 nights** (H10 σ returns null). This
   is exactly the `quietOrderUncertain` caveat the estimator already flags — the culprit (noisiest = Verity) is
-  trustworthy; the two quiet corners' order is not. One night (06-12) inverts (H10 σ̂ ≈ 9.5, rHO 0.43) — a
+  trustworthy; the two quiet corners' order is not. One night (night 2) inverts (H10 σ̂ ≈ 9.5, rHO 0.43) — a
   genuinely noisy chest-strap night, correctly surfaced.
-- **Motion premise of ρ-from-motion — CONFIRMED (06-16 pilot, ~2.9 h tri-device overlap).**
+- **Motion premise of ρ-from-motion — CONFIRMED (night 5 pilot, ~2.9 h tri-device overlap).**
   Two independent body accelerometers **co-vary positively**: O2Ring finger-motion ↔ H10 chest-accel SD,
   **Pearson r = 0.44** (30 s epochs) — motion is genuinely shared across devices, not anti-/un-correlated by
   construction. And **cross-device HR divergence tracks motion**: |ECG−Oxy| HR difference vs motion,
@@ -58,7 +63,7 @@ the input that blocked FU-III §1. It is a validation write-up, **not a gate** (
 
 ## 4. Limitations & remaining work
 - **Single subject; N = 10 clean nights.** A distribution, not a population estimate.
-- **Motion co-variation** was quantified on one pilot night (06-16); extend to all trio nights.
+- **Motion co-variation** was quantified on one pilot night (night 5); extend to all trio nights.
 - **End-to-end ρ-vs-classic** through the Integrator is the open piece — it needs each night's three node
   exports fed to `fuseHRVConsensus` with ρ on/off. Cheapest route: emit the 10 nights' node exports and run the
   existing `_diag/tch-golden-gen.html`-style harness on real inputs. (Tracked back in FU-III §1.)
@@ -75,30 +80,30 @@ O2Ring** (bpm, epoch-HR).
 
 | night | ~h | r HV/HO/VO | classic method | classic σ | Σσ² | ρ=0.44 σ | Σσ² |
 |---|---|---|---|---|---|---|---|
-| 06-11 | 5.9 | 0.53/0.83/0.54 | classic | 1.43/2.45/1.04 | 9.1 | 0.16/2.90/1.83 | 11.8 |
-| 06-12 | 7.3 | 0.27/0.85/0.24 | classic | 1.50/3.70/1.19 | 17.4 | 0.96/4.33/2.13 | 24.2 |
-| 06-13 | 7.0 | 0.39/0.50/0.75 | correlated **(NEG)** | 7.63/0.06/2.46 | 64.2 | 7.91/0.76/2.68 | 70.3 |
-| 06-15 | 3.2 | 0.79/0.81/0.87 | classic | 1.30/0.72/0.57 | 2.5 | 1.55/0.15/0.98 | 3.4 |
-| 06-16 | 6.9 | 0.81/0.87/0.90 | classic | 1.89/1.33/0.50 | 5.6 | *solve failed → classic* | 5.6 |
+| night 1 | 5.9 | 0.53/0.83/0.54 | classic | 1.43/2.45/1.04 | 9.1 | 0.16/2.90/1.83 | 11.8 |
+| night 2 | 7.3 | 0.27/0.85/0.24 | classic | 1.50/3.70/1.19 | 17.4 | 0.96/4.33/2.13 | 24.2 |
+| night 3 | 7.0 | 0.39/0.50/0.75 | correlated **(NEG)** | 7.63/0.06/2.46 | 64.2 | 7.91/0.76/2.68 | 70.3 |
+| night 4 | 3.2 | 0.79/0.81/0.87 | classic | 1.30/0.72/0.57 | 2.5 | 1.55/0.15/0.98 | 3.4 |
+| night 5 | 6.9 | 0.81/0.87/0.90 | classic | 1.89/1.33/0.50 | 5.6 | *solve failed → classic* | 5.6 |
 
 **Findings.**
 1. **The shipped Integrator TCH runs end-to-end on real committed data** across 5 nights — the fusion code path
    itself (not only `sensor-trio-power-analysis`'s kernel) is now exercised on the real trio. This closes the
    "never run through the Integrator's own code" gap.
-2. **Classic recovers plausible per-device σ**, and **06-13 reproduces the negative-variance failure mode**
+2. **Classic recovers plausible per-device σ**, and **night 3 reproduces the negative-variance failure mode**
    (classic goes negative → the auto min-ρ `correlated` branch engages) — the quiet-order regime confirmed
    through the shipped code, not just the analysis tool.
-3. **A FIXED external ρ = 0.44 raises recovered σ on every solvable night** (+30 % 06-11, +39 % 06-12, +36 %
-   06-15) and its solve **fails on the highest-agreement night** (06-16, r ≥ 0.81) → falls back to classic.
+3. **A FIXED external ρ = 0.44 raises recovered σ on every solvable night** (+30 % night 1, +39 % night 2, +36 %
+   night 4) and its solve **fails on the highest-agreement night** (night 5, r ≥ 0.81) → falls back to classic.
    **Interpretation (corrected):** a σ *rise* is the analytically **expected, correct direction** — the model
    `V_ij = s_i²+s_j² − 2ρ·s_i·s_j` means positive common-mode makes **classic UNDER-estimate** σ (shared noise
    cancels in pairwise differences), so any ρ > 0 un-biases σ *upward*. So the earlier framing "over-subtracts
    / makes it worse" was wrong: raising σ is what the correction is *for*. What a fixed global ρ gets wrong is
    the **magnitude** and **applying it uniformly** (incl. nights with little real co-motion) — that is what
    `_tchRhoFromMotion`'s **per-night** ρ fixes.
-4. **The "ρ reduces divergence" claim targets the negative-variance / quiet-order nights** (e.g. 06-13), where
+4. **The "ρ reduces divergence" claim targets the negative-variance / quiet-order nights** (e.g. night 3), where
    classic *fails* (goes negative) and the fallback inflates — there an external ρ can give a cleaner, more
-   accurate σ than the auto min-ρ clamp. On positive-variance nights (06-11/12/15/16) ρ merely un-biases σ
+   accurate σ than the auto min-ρ clamp. On positive-variance nights (nights 1, 2, 4, 5) ρ merely un-biases σ
    upward, so those nights neither confirm nor refute "reduces divergence" — only the direction (up) is checkable
    reference-free.
 5. **Caveat — epoch binning.** The committed derived series are at mixed native cadences (1–16 s), so a common
@@ -114,8 +119,8 @@ committed (or emit the nights' full node-exports incl. `motionIndex` and feed `f
 
 ## 6. Faithful per-night motion-ρ run through the Integrator (2026-07-07) — real node exports
 The **owed** leg — a per-night ρ derived from **real per-node motion** and fed to the Integrator's own solver.
-Inputs (user-provided, single night **2026-07-06**, ~6.7 h): `ECGDex_2026-07-06_2243_summary.json` (H10) +
-`PpgDex_2026-07-06_2243_summary.json` (Verity) `timeseries.epochs[]` (5-min `hr`; Verity also `motionIndex`) +
+Inputs (user-provided, one night, **night 10**, ~6.7 h): `ECGDex_<night 10>_summary.json` (H10) +
+`PpgDex_<night 10>_summary.json` (Verity) `timeseries.epochs[]` (5-min `hr`; Verity also `motionIndex`) +
 `O2Ring …_20260706224137.csv` (per-second `Pulse` + `Motion`). Aligned on absolute 5-min epochs (81 shared).
 
 - **Per-node motion ρ** (`_tchRhoFromMotion`): both node-computed `motionIndex` series — **Verity `motionIndex`
@@ -128,7 +133,7 @@ Inputs (user-provided, single night **2026-07-06**, ~6.7 h): `ECGDex_2026-07-06_
   OxyDex σ from 0.03 → 1.02 bpm**, a physically-plausible value the reference-free solve cannot recover.
 
 **Reading — the rescue the verdict needed.** Feeding all three canonical node exports (OxyDex HR as the O2Ring
-corner) puts 07-06 squarely in the **quiet-order / negative-variance** regime (H10↔OxyDex r = 0.90). There the
+corner) puts night 10 squarely in the **quiet-order / negative-variance** regime (H10↔OxyDex r = 0.90). There the
 reference-free auto-ρ leaves the smoothed O2Ring corner at σ ≈ 0.03 bpm — physically impossible (O2Ring pulse
 is not noiseless). A **real measured co-motion ρ = 0.655** (Verity↔OxyDex `motionIndex`) lifts it to ≈ 1.0 bpm.
 This is the first **end-to-end evidence on real data** that a motion-derived ρ **corrects the quiet-order
@@ -336,22 +341,22 @@ was first drafted against gives 17/17 solve and medians 0.95 / 1.19 / 1.85 bpm �
 conclusions below; the corpus grew mid-flight and the numbers moved by less than the anchors' own spread.)
 
 **The rescue reproduces — and its failures have ONE identified cause.** The quiet-order regime hit **11 of the
-24** nights. The per-night motion-ρ rescued **6** of them; 2026-07-06 reproduced §6 almost exactly (OxyDex
+24** nights. The per-night motion-ρ rescued **6** of them; night 10 reproduced §6 almost exactly (OxyDex
 σ 0.04 → 1.00 bpm here vs the ad-hoc 0.03 → 1.02, the difference being the harness's 30-s epoch binning):
 
 | night | ρ_motion | ρ needed | quiet corner: classic → ρ-on | outcome |
 |---|---|---|---|---|
-| 2026-06-11 | 0.77 | 0.77 | OxyDex 0.02 → **1.02** | rescued |
-| 2026-06-15 | 0.79 | 0.79 | ECGDex 0.01 → **2.13** | rescued |
-| 2026-06-16 | 0.90 | 0.90 | PpgDex 0.01 → **1.29** | rescued |
-| 2026-07-04 | 0.66 | 0.66 | ECGDex 0.02 → **1.07** | rescued |
-| 2026-07-06 | 0.64 | 0.64 | OxyDex 0.04 → **1.00** | rescued (the §6 night) |
-| 2026-07-12 | 0.69 | 0.69 | OxyDex 0.01 → **0.86** | rescued |
-| 2026-06-24 | **0.04** | 0.69 | OxyDex 0.07 → 0.07 | not rescued — ρ fell through |
-| 2026-06-29 | **0.39** | 0.39 | OxyDex 0.04 → 0.13 | not rescued — ρ applied but too small |
-| 2026-07-05 | **0.37** | 0.59 | PpgDex 0.01 → 0.01 | not rescued — ρ fell through |
-| 2026-07-07 | **0.13** | 0.71 | OxyDex 0.03 → 0.03 | not rescued — ρ fell through |
-| 2026-07-09 | **0.49** | 0.64 | PpgDex 0.01 → 0.01 | not rescued — ρ fell through |
+| night 1 | 0.77 | 0.77 | OxyDex 0.02 → **1.02** | rescued |
+| night 4 | 0.79 | 0.79 | ECGDex 0.01 → **2.13** | rescued |
+| night 5 | 0.90 | 0.90 | PpgDex 0.01 → **1.29** | rescued |
+| night 8 | 0.66 | 0.66 | ECGDex 0.02 → **1.07** | rescued |
+| night 10 | 0.64 | 0.64 | OxyDex 0.04 → **1.00** | rescued (the §6 night) |
+| night 13 | 0.69 | 0.69 | OxyDex 0.01 → **0.86** | rescued |
+| night 6 | **0.04** | 0.69 | OxyDex 0.07 → 0.07 | not rescued — ρ fell through |
+| night 7 | **0.39** | 0.39 | OxyDex 0.04 → 0.13 | not rescued — ρ applied but too small |
+| night 9 | **0.37** | 0.59 | PpgDex 0.01 → 0.01 | not rescued — ρ fell through |
+| night 11 | **0.13** | 0.71 | OxyDex 0.03 → 0.03 | not rescued — ρ fell through |
+| night 12 | **0.49** | 0.64 | PpgDex 0.01 → 0.01 | not rescued — ρ fell through |
 
 **§7's dilution hypothesis is CONFIRMED, and it is the whole story.** On every rescued night the measured
 ρ_motion (0.64–0.90) exceeded the ρ the geometry needs; on every failed night it fell short (0.04–0.49 against
@@ -368,8 +373,8 @@ It also dovetails with §10's bake-off conclusion (no HR-only estimator escapes 
 *external* ρ does), which is precisely why the quality of that external ρ is now the binding constraint.
 Carried to `INTEGRATOR-THREE-CORNERED-HAT-FOLLOWUPS-IV-2026-07-13-BRIEF.md` §1.
 
-**Two nights look like artifacts, not physiology.** 2026-06-12 recovers σ[ECGDex] = **8.64 bpm** — the H10 is the
-*criterion* device (§8), so an 8.6 bpm chest-strap σ is not credible; 2026-07-04 similarly gives σ[PpgDex] =
+**Two nights look like artifacts, not physiology.** Night 2 recovers σ[ECGDex] = **8.64 bpm** — the H10 is the
+*criterion* device (§8), so an 8.6 bpm chest-strap σ is not credible; night 8 similarly gives σ[PpgDex] =
 **10.5 bpm**. Both are far outside every anchor and most likely reflect an alignment or beat-detection failure on
 one corner rather than a genuinely noisy sensor. **Both are now committed nights**, so they are inside the corpus
 every median above is computed over — they inflate it, and they will inflate any σ the papers quote until a gate
