@@ -66188,6 +66188,144 @@
       }
     );
 
+    group(
+      'Cross engines — the eight clones answer the item-37 known answers (mutation kills)',
+      'crossnight · Cross §1 · six cross clones · mutation-kill · known-answer · item-37 · ecgdex-cross · oxydex-cross · pulsedex-cross · ppgdex-cross · hrvdex-cross · glucodex-cross · motiondex-cross · cpapdex-cross',
+      function (T) {
+        /* ITEM 37 — Shrike planted 97 mutants over the five `-cross.js` files it had not swept
+         (`MUT-2026-12-01-{cpapdex,glucodex,motiondex,ppgdex,pulsedex}-cross.md`) and 61 survived the
+         17-group cross lane. The eight engines are CLONES of these functions: this group measured all
+         eight on each family's input and every one answered identically, so one leg per family per
+         engine closes the same survivor in all of them.
+
+         Each number below is the report's own pristine value, re-measured here. The mutant each leg
+         kills is named beside it. The counter at the end makes a vacuous run impossible: an engine
+         that stops exporting `crossNight` drops out silently otherwise. */
+        var CLONES = [
+          { name: 'ECGDex', cross: env.ECGCross },
+          { name: 'OxyDex', cross: env.OXYCross },
+          { name: 'PulseDex', cross: env.PulseCross },
+          { name: 'PpgDex', cross: env.PPGCross },
+          { name: 'HRVDex', cross: env.HRVCross },
+          { name: 'GlucoDex', cross: env.GluCross },
+          { name: 'MotionDex', cross: env.MotionCross },
+          { name: 'CPAPDex', cross: env.CPAPCross }
+        ];
+        var D = 86400000,
+          T0 = Date.UTC(2026, 5, 10, 22, 0);
+        var dated = function (vals) {
+          return vals.map(function (v, i) {
+            return { t: T0 + i * D, v: v, w: 1 };
+          });
+        };
+        var rep = function (n, v) {
+          var a = [];
+          while (a.length < n) a.push(v);
+          return a;
+        };
+        var ran = 0;
+        CLONES.forEach(function (c) {
+          if (!(c.cross && typeof c.cross.crossNight === 'function')) return;
+          ran++;
+          var N = c.name + ' · ';
+
+          /* A · A CONSTANT SERIES IS STABLE. Mann–Kendall over eight identical values has no
+           concordant pair: τ is 0 and p is 1. The survivors here answered `τ −1, p 0.001,
+           "declining"` — a perfect decline published over a series that never moved (CP2, GL2, PG2,
+           PU2, and the motiondex arm MO4 depends on the respRate leg beside it). */
+          var flat = c.cross.crossNight(dated([6, 6, 6, 6, 6, 6, 6, 6]), { good: 'up' });
+          T.eq(N + 'eight identical values have no trend — τ is 0', flat.tau, 0);
+          T.eq(N + '…and p is 1, never a significance', flat.p, 1);
+          T.eq(N + '…and the label is stable', flat.trendLabel, 'stable');
+          T.eq(N + '…and the index slope is 0', flat.slope, 0);
+          T.eq(N + '…and r² is 0, never a perfect fit', flat.r2, 0);
+
+          /* B · THE MANN–KENDALL VARIANCE IS `2n + 5`. Eight rising values give p 0.001. The
+           survivor replaced the term with `2n + 3`, which understates the variance and makes a
+           modest τ read as more significant than it is (GL3, PU3). */
+          var rising = c.cross.crossNight(dated([1, 2, 3, 4, 5, 6, 7, 8]), { good: 'up' });
+          T.eq(N + 'eight rising values give τ 1', rising.tau, 1);
+          T.eq(N + '…and the normal approximation gives p 0.001', rising.p, 0.001);
+
+          /* C · THE HALVES TEST NEEDS SEVEN. Six items answer nothing: the floor is `n < 7` and
+           five is not a smaller version of the test (CP3, GL4, PG3, PU4, MO5). */
+          var six = c.cross.crossNight(dated([1, 2, 3, 4, 5, 6]), { good: 'up' });
+          T.eq(N + 'six items publish no half-to-half delta', six.deltaHalves, null);
+          T.eq(N + '…and no confidence interval', six.ci, null);
+
+          /* D · AN ODD COUNT SPLITS 3/4, NOT 4/3. Seven items answer 4 with [2.67, 5.33]. The
+           survivor changed `floor` to `ceil`, which counts the middle value in both halves and
+           answered 3.5 with a narrower interval (MO6). */
+          var seven = c.cross.crossNight(dated([1, 2, 3, 4, 5, 6, 7]), { good: 'up' });
+          T.eq(N + 'seven items split 3/4 and answer a delta of 4', seven.deltaHalves, 4);
+          T.eq(N + '…over the interval [2.67, 5.33]', JSON.stringify(seven.ci), '[2.67,5.33]');
+
+          /* E · TWO ITEMS ARE NOT A BASELINE. The personal-baseline floor is three, so a two-item
+           series publishes no z at all. The survivors answered `z 20, zSaturated true` — the
+           saturated end of the scale, off a baseline of one earlier item (CP4, GL7, PG5, PU7, MO9). */
+          var two = c.cross.crossNight(dated([1, 2]), { good: 'up' });
+          T.eq(N + '∅ · two items are no baseline, so there is no z', two.zLatest, null);
+          T.eq(N + '∅ · …and no saturation claim either', two.zSaturated, false);
+          T.eq(N + '∅ · …and no baseline centre', two.baselineMean, null);
+
+          /* F · A NaN VALUE IS DROPPED, NOT COUNTED. The series filter is `isFinite`, so one
+           unreadable cell leaves two items and a mean of 2. The survivors counted the NaN as an
+           item, which nulled every moment of the series (GL5, PG4, PU5, MO7). */
+          var nan = c.cross.crossNight(dated([1, NaN, 3]), { good: 'up' });
+          T.eq(N + '∅ · a NaN value leaves the series at n 2', nan.n, 2);
+          T.eq(N + '∅ · …with a real mean beside it', nan.mean, 2);
+          T.eq(N + '∅ · …and a real median', nan.median, 2);
+
+          /* G · ONE UNDATED ITEM REFUSES THE WHOLE DAY AXIS (§9.4). `haveT` is an `every`, so a
+           series with one absent stamp falls back to the recording axis and publishes no per-day
+           slope. The survivors used `some`, which walks into the day branch with a NaN axis that
+           rounds to 0 (GL6, MO8). */
+          var part = dated([1, 2, 3]);
+          part[1].t = null;
+          var undated = c.cross.crossNight(part, { good: 'up' });
+          T.eq(N + '∅ · one absent stamp puts the slope on the recording axis', undated.slopeBasis, 'recording');
+          T.eq(N + '∅ · …and publishes no per-day slope', undated.slopePerDay, null);
+          T.eq(N + '∅ · …and no r² against the date axis', undated.r2date, null);
+
+          /* H · THE SATURATION BOUND IS 20σ. Three steady values and one fragment saturate, and the
+           bound KEEPS ITS VALUE: a reader's "≥ 20σ" is off by a factor of two under the survivor,
+           which clamped at 10 with the same `zSaturated` flag (CP6, MO11's twin). */
+          var sat = c.cross.crossNight(dated([6, 6.01, 6, 60]), { good: 'up' });
+          T.eq(N + 'a saturated z publishes the bound 20, not a smaller clamp', sat.zLatest, 20);
+          T.eq(N + '…and says it saturated', sat.zSaturated, true);
+
+          /* I · THE DIRECTION COMES FROM τ, NEVER FROM THE OLS SLOPE (§9.3). Twelve declining items
+           plus one 160 outlier: τ is −0.69 and the OLS slope is positive, so the label follows τ and
+           `trendDirDisagree` says the two point apart. The survivors read the direction off the
+           slope and published "improving" over a significant decline (GL10, MO13). */
+          var lev = c.cross.crossNight(dated([30, 29, 28, 27, 26, 25, 24, 23, 22, 21, 20, 19, 160]), { good: 'up' });
+          T.eq(N + 'a leverage outlier does not flip the label — τ −0.69 is declining', lev.trendLabel, 'declining');
+          T.eq(N + '…with τ −0.69', lev.tau, -0.69);
+          T.eq(N + '…while the OLS slope points the other way, and says so', lev.trendDirDisagree, true);
+          T.ok(N + '…because that slope IS positive (the leg is not vacuous)', lev.slope > 0, 'slope=' + lev.slope);
+
+          /* J · THE SIGNIFICANCE FLOOR IS STRICT. Five low items then 56 high ones give τ exactly
+           0.15 — the floor itself — with p 0.083 under it. `> SIGNIF_TAU` publishes no trend; the
+           survivor's `>=` publishes one at the boundary, which a two-month series can hit (PG8,
+           MO12). */
+          var edge = c.cross.crossNight(dated(rep(5, 1).concat(rep(56, 2))), { good: 'up' });
+          T.eq(N + 'τ exactly at the 0.15 floor is not a trend', edge.trendLabel, 'stable');
+          T.eq(N + '…and τ IS the floor, so the boundary is the one under test', edge.tau, 0.15);
+          T.ok(N + '…under a p that would otherwise publish it', edge.p < 0.1, 'p=' + edge.p);
+        });
+        T.eq('all eight cross clones were exercised, so no leg above was vacuous', ran, 8);
+
+        /* K · CPAPDEX ONLY — THE ADHERENCE LINE. `compliancePct` counts nights at or above four
+         hours, over the nights that STATE a usage figure. An absent usage leaves both sides of the
+         ratio (§∅), and exactly 4.0 h is adherent: the CMS-style line is `≥ 4 h` (CP11, CP12). */
+        if (env.CPAPCross && typeof env.CPAPCross.compliancePct === 'function') {
+          var cp = env.CPAPCross.compliancePct;
+          T.eq('∅ · CPAPDex · an absent usage is no night below the line', cp([{ usageHours: null }, { therapyHours: 6 }]), 100);
+          T.eq('CPAPDex · exactly 4.0 h is adherent', cp([{ therapyHours: 4 }, { therapyHours: 6 }]), 100);
+          T.eq('CPAPDex · CONTROL · 3.9 h is not', cp([{ therapyHours: 3.9 }, { therapyHours: 6 }]), 50);
+        }
+      }
+    );
     group('Bootstrap LCG uses a 32-bit-exact multiply — no 2^53 overflow (DEEP-AUDIT-II §9.5)', 'crossnight · event-coupling · prng · source', function (T) {
       // `bootstrapDeltaCI`'s LCG (all 5 *-cross clones) + event-coupling.js used `seed * 1103515245`.
       // seed<2^31 so seed·a reaches ~2.3e18 ≫ 2^53 — float64 rounds the LOW bits (the ones `& 0x7fffffff`
