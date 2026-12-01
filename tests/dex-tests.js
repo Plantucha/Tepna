@@ -49495,11 +49495,11 @@
           T.eq('5 · …and the cite verbatim, so the two surfaces cannot drift apart', oM[2], iM[2]);
         }
 
-        /* ── 6 · RATCHET. Every literal label these four files pass to a badging helper either
-              resolves, or is one of the eight PulseDex comparison labels that already fabricated a
-              tier before this change (measured 2026-12-01: 133 literal labels over 9 nodes and 18
-              UI files, 8 fabricating, all in pulsedex-app.js). A NINTH fabrication reds here. */
-        var KNOWN_FABRICATING = ['Bias', 'Limits of agreement', 'Mean abs diff', 'Within 25 ms', 'Correlation', 'Δ rMSSD', 'rMSSD ratio', 'Transit-time variability'];
+        /* ── 6 · RATCHET, now at its floor. Every literal label these three files pass to a
+              badging helper must RESOLVE in the node's own registry. The eight PulseDex
+              comparison labels that fabricated a tier when this group was written (board
+              #10741) took real registry tiers in #6477, so the allowance for them is gone and
+              the ratchet reads zero. ANY fabrication reds here. */
         var FILES = [
           ['ecgdex-app.js', eApp, ER],
           ['hrvdex-app.js', hApp, HR],
@@ -49518,11 +49518,7 @@
         /* The floor is a BLINDNESS tripwire, not a coverage target: 32 literal labels matched these
            three files on 2026-12-01, against 133 over all 9 nodes and 18 UI files. */
         T.ok('6 · the scanner examined the literal badge labels in all three files (32 on 2026-12-01)', seen >= 25, 'only ' + seen + ' labels matched — the scanner is blind, so leg 6 proves nothing');
-        var unexpected = fabricating.filter(function (x) {
-          return KNOWN_FABRICATING.indexOf(x.split(':')[1]) < 0;
-        });
-        T.eq('6 · no label outside the known eight mints a tier the registry never gave it', unexpected.length, 0, 'fabricating: ' + unexpected.join(' · '));
-        T.eq('6 · and the eight pre-existing fabrications are still exactly eight (board #10741 owes the fix)', fabricating.length, 8, 'now: ' + fabricating.join(' · '));
+        T.eq('6 · no literal label mints a tier its registry never gave it', fabricating.length, 0, 'fabricating: ' + fabricating.join(' · '));
       }
     );
 
