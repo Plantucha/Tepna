@@ -42,9 +42,10 @@
      parser that decides which nights a paper may see is gateable. See `RespAccAnalysis.sessionStamp`
      for why the capture-host layout was invisible here. */
   var sessionStamp = A.sessionStamp;
+  var sessionStampMs = A.sessionStampMs;
 
   // ── group dropped files into nights ────────────────────────────────────
-  // `nAcc` / `unstamped` / `noFlow` ride on the returned array so the caller can say WHY a drop produced
+  // `nAcc` / `unstamped` / `badStamp` / `noFlow` ride on the returned array so the caller can say WHY a drop produced
   // nothing, rather than reporting a bare zero — the failure mode the comment above describes.
   function groupFiles(files) {
     var acc = [],
@@ -72,6 +73,9 @@
     var out = [];
     out.nAcc = acc.length;
     out.unstamped = [];
+    // a stamp whose DIGITS parse but whose CALENDAR cannot exist — its own kind of absence, kept
+    // apart from `unstamped` so the page says which one happened rather than dropping the night
+    out.badStamp = [];
     out.noFlow = [];
     for (var k = 0; k < acc.length; k++) {
       var st = sessionStamp(acc[k].name);
@@ -79,20 +83,19 @@
         out.unstamped.push(acc[k].name);
         continue;
       }
-      var m = [null, st.day, st.hhmmss];
-      var y = +m[1].slice(0, 4),
-        mo = +m[1].slice(4, 6),
-        da = +m[1].slice(6, 8),
-        hh = +m[2].slice(0, 2);
-      // a session starting before noon belongs to the previous CPAP night folder
-      var key = m[1];
-      if (hh < 12) {
-        var prev = new Date(Date.UTC(y, mo - 1, da - 1));
-        key = '' + prev.getUTCFullYear() + String(prev.getUTCMonth() + 1).padStart(2, '0') + String(prev.getUTCDate()).padStart(2, '0');
+      /* §2.7 — `sessionStamp` matched digits, not a calendar. `sessionStampMs` is the gated
+         validator: it round-trips the date and bounds the time, builds the night key and the
+         drift-fit `dayNum` there, and REFUSES rather than letting `Date.UTC` roll an impossible
+         stamp onto a wrong night. `…_20260230_230000_ACC.txt` used to pair the 2 March flow file
+         and plot its drift point on 2 March; it now reports itself. The noon fold and the key
+         format moved into that function with the validation, so the page holds no second copy. */
+      var sk = sessionStampMs(acc[k].name);
+      if (!sk) {
+        out.badStamp.push(acc[k].name + ' (impossible stamp ' + st.day + '_' + st.hhmmss + ')');
+        continue;
       }
-      if (brp[key] && brp[key].length)
-        out.push({ name: acc[k].name, acc: acc[k], accRuns: accRuns[acc[k].name] || null, brp: brp[key], eve: eve[key] || [], dayNum: Date.UTC(y, mo - 1, da) / 86400000 });
-      else out.noFlow.push(acc[k].name + ' (wanted CPAP night ' + key + ')');
+      if (brp[sk.key] && brp[sk.key].length) out.push({ name: acc[k].name, acc: acc[k], accRuns: accRuns[acc[k].name] || null, brp: brp[sk.key], eve: eve[sk.key] || [], dayNum: sk.dayNum });
+      else out.noFlow.push(acc[k].name + ' (wanted CPAP night ' + sk.key + ')');
     }
     out.sort(function (a, b) {
       return a.dayNum - b.dayNum;
@@ -127,9 +130,17 @@
      annotation (leak, pressure, recording marks) is not an anchor. */
   async function cpapApneaTimes(eveFiles) {
     var out = [];
+    /* §∅ — an `_EVE.edf` whose header carries no readable start gives `startMs == null`, and the
+       onsets in it are RELATIVE seconds. `null + onsetSec * 1000` is not `NaN`, it is 1970, so the
+       guard is required and the file is named instead of silently leaving the anchor set. */
+    out.noClock = [];
     for (var i = 0; i < eveFiles.length; i++) {
       var ann = A.readAnnotations(await readBytes(eveFiles[i]));
       if (!ann || !ann.events) continue;
+      if (ann.startMs == null) {
+        out.noClock.push(eveFiles[i].name + ' (' + (ann.startMsReason || 'no start') + ')');
+        continue;
+      }
       for (var j = 0; j < ann.events.length; j++) {
         var e = ann.events[j];
         if (!/apnea|apnoea|hypopnea|hypopnoea/i.test(e.label)) continue;
@@ -191,7 +202,13 @@
     if (!I || typeof I.fitClockOffsetPooled !== 'function') throw new Error('integrator-dsp not loaded');
     if (!nt.eve || !nt.eve.length) throw new Error('no _EVE.edf for this night');
     var anchor = await cpapApneaTimes(nt.eve);
-    if (anchor.length < 5) throw new Error('only ' + anchor.length + ' scored apnea(s) — the fit needs 5');
+    if (anchor.length < 5)
+      throw new Error(
+        'only ' +
+          anchor.length +
+          ' scored apnea(s) — the fit needs 5' +
+          (anchor.noClock.length ? '; ' + anchor.noClock.length + ' _EVE.edf carried no readable header start: ' + anchor.noClock.join(', ') : '')
+      );
     var chans = accEventChannels(rows, t0);
     if (!chans.length) throw new Error('no wearable event channel could be built');
     return I.fitClockOffsetPooled(anchor, chans, {});
@@ -215,6 +232,9 @@
       if (edf && edf.signals['Flow.40ms'] && (!best || edf.signals['Flow.40ms'].data.length > best.signals['Flow.40ms'].data.length)) best = edf;
     }
     if (!best) return { name: nt.name, skip: 'no BRP flow' };
+    // §∅ — `accT0` below is `(t0 - best.startMs) / 1000`, and `t0 - null` is `t0`: an unreadable
+    // header would silently pass the ACC's own t0 off as the offset. Refuse with the reason.
+    if (best.startMs == null) return { name: nt.name, skip: 'BRP header carried no readable start (' + (best.startMsReason || 'edf-header-unreadable') + ')' };
     var flow = best.signals['Flow.40ms'].data,
       fsF = best.signals['Flow.40ms'].fs;
 
@@ -954,6 +974,10 @@
         log('  · ' + nights.unstamped.length + ' carried NO recognisable session stamp — expected ' + '_YYYYMMDD_HHMMSS_ACC.txt (phone) or _YYYYMMDDHHMMSS_ACC.txt (capture host):');
         for (var u = 0; u < Math.min(5, nights.unstamped.length); u++) log('      ' + nights.unstamped[u]);
       }
+      if (nights.badStamp.length) {
+        log('  · ' + nights.badStamp.length + ' carried a session stamp whose CALENDAR cannot exist (refused, not rolled onto a wrong night):');
+        for (var b = 0; b < Math.min(5, nights.badStamp.length); b++) log('      ' + nights.badStamp[b]);
+      }
       if (nights.noFlow.length) {
         log('  · ' + nights.noFlow.length + ' were stamped but had no CPAP flow for their night:');
         for (var v = 0; v < Math.min(5, nights.noFlow.length); v++) log('      ' + nights.noFlow[v]);
@@ -961,6 +985,7 @@
       return;
     }
     if (nights.unstamped.length) log('⚠ ' + nights.unstamped.length + ' ACC file(s) ignored — unrecognised session stamp (e.g. ' + nights.unstamped[0] + ')');
+    if (nights.badStamp.length) log('⚠ ' + nights.badStamp.length + ' ACC file(s) ignored — impossible session stamp (e.g. ' + nights.badStamp[0] + ')');
     status('processing ' + nights.length + ' night(s)…', 'busy');
     log('grouped ' + nights.length + ' night(s) with both ACC and CPAP flow');
 

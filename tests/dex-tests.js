@@ -120419,6 +120419,211 @@
       T.ok('…and says so rather than guessing when the parser will not load', /pre-flight SKIPPED, not guessed/.test(src), 'the no-parser branch should refuse, not fall back');
     });
 
+    /* ════ A FILENAME STAMP IS A CALENDAR, NOT EIGHT DIGITS ════════════════════════════════════════
+     `sessionStamp` above answers the SHAPE question and matches `\d{8}` / `\d{6}` — digits, not a
+     calendar. Until 2026-12-01 the app layer went straight from its slices to `Date.UTC`, and
+     `Date.UTC` SILENTLY ROLLS: `…_20260230_230000_ACC.txt` produced the night key `20260302` and
+     plotted its clock-drift point on 2 March, and `…_20261332_…` produced a 2027 key. Neither a
+     refusal nor a `null` existed on that path — the only refusal was for a MISSING stamp.
+
+     Both numbers decide something published: `key` selects which `_BRP.edf` the night is paired
+     with, and `dayNum` is the x-axis of the clock-drift fit every other figure is validated
+     against, so a rolled date moves a point by a whole day and biases the slope.
+
+     `RESIDUE.md:770` (fixed #3826) closed twelve digit-slice `Date.UTC` parsers for this rule.
+     This shape escaped that census because the `Date.UTC` sat one file away from the regex, which
+     is also why a census by line could not see it. The validation now lives in the pure module,
+     next to the grammar it validates, for the reason `sessionStamp` does: no runner loads the app
+     layer, and a parser that decides which nights a paper may see must be gateable. */
+    group('a resp-acc session stamp names a real moment or refuses', 'resp-acc-analysis · clock · §2.7', function (T) {
+      var R = env.RespAccAnalysis;
+      if (!(R && typeof R.sessionStampMs === 'function')) {
+        T.ok('RespAccAnalysis.sessionStampMs available', false, 'export sessionStampMs from resp-acc-analysis.js and wire the file into BOTH runners');
+        return;
+      }
+      var nm = function (d, h) {
+        return 'Polar_H10_02849638_' + d + '_' + h + '_ACC.txt';
+      };
+      /* ANTI-VACUITY FIRST. Every refusal below would also "pass" for a function that answered null
+         to everything, so the good stamp is asserted first and by VALUE, not by truthiness. */
+      var good = R.sessionStampMs(nm('20260513', '230000'));
+      T.ok('ANTI-VACUITY · a real stamp still parses', !!good, 'sessionStampMs returned null for a valid name');
+      T.eq('…to the floating wall-clock instant the digits name', good && good.tMs, Date.UTC(2026, 4, 13, 23, 0, 0));
+      T.eq('…and `sessionStamp` still matches the digits unchanged', JSON.stringify(R.sessionStamp(nm('20260513', '230000'))), JSON.stringify({ day: '20260513', hhmmss: '230000' }));
+
+      /* THE ASSERTIONS THAT FAIL WITHOUT THE FIX. Each old value is named, because "not null" would
+         have held for the rolled number too. */
+      T.eq('Feb 30 is REFUSED, not rolled to Mar 2', R.sessionStampMs(nm('20260230', '230000')), null);
+      T.eq('month 13 is REFUSED, not rolled into 2027', R.sessionStampMs(nm('20261332', '250000')), null);
+      T.eq('Apr 31 is REFUSED, not rolled to May 1', R.sessionStampMs(nm('20260431', '230000')), null);
+      T.eq('hour 25 is REFUSED — the bare `hh` that used to skip the noon fold', R.sessionStampMs(nm('20260513', '250000')), null);
+      T.eq('minute 99 is REFUSED — it rolls the HOUR and leaves the date alone', R.sessionStampMs(nm('20260513', '239900')), null);
+      T.eq('second 99 is REFUSED', R.sessionStampMs(nm('20260513', '230099')), null);
+      T.eq('an unmatched layout is still null (unchanged)', R.sessionStampMs('not-an-acc-file.txt'), null);
+
+      /* The night fold and the key format moved INTO the validator with the validation, so the page
+         holds no second copy. Both are asserted here because both are now this function's answer. */
+      T.eq('an evening session keys its own civil day', R.sessionStampMs(nm('20260513', '230000')).key, '20260513');
+      T.eq('a before-noon session keys the PREVIOUS day — the CPAP night folder it belongs to', R.sessionStampMs(nm('20260513', '030000')).key, '20260512');
+      T.eq('…across a month boundary', R.sessionStampMs(nm('20260601', '030000')).key, '20260531');
+      T.eq('…and across a year boundary', R.sessionStampMs(nm('20260101', '030000')).key, '20251231');
+      T.eq("`dayNum` is the stamp's own civil day, not the folded key", R.sessionStampMs(nm('20260513', '030000')).dayNum, Date.UTC(2026, 4, 13) / 86400000);
+      // the capture-host layout (one 14-digit run) goes through the same validator
+      T.eq('the capture-host layout validates too', R.sessionStampMs('Polar_H10_02849638_20260718213706_ACC.txt').key, '20260718');
+      T.eq('…and refuses an impossible one', R.sessionStampMs('Polar_H10_02849638_20260230213706_ACC.txt'), null);
+
+      /* ── the page CALLS it, and keeps no second copy of the arithmetic ────────────────────────── */
+      var appSrc = (env.sources && env.sources['resp-acc-analysis-app.js']) || '';
+      T.ok('ANTI-VACUITY · the page source is readable in this lane', appSrc.length > 1000, 'env.sources length=' + appSrc.length + ' — list resp-acc-analysis-app.js in BOTH lanes');
+      T.ok('the page calls the gated validator', /sessionStampMs\(acc\[k\]\.name\)/.test(appSrc), 'groupFiles does not call sessionStampMs');
+      T.ok('…and keeps NO slice-to-Date.UTC of its own', !/Date\.UTC\(y, mo - 1, da/.test(appSrc), 'the hand-rolled key/dayNum arithmetic is still in the page');
+      T.ok('…and reports an impossible stamp as its own kind of absence', /out\.badStamp\.push/.test(appSrc), 'an impossible stamp is dropped without a named reason (§∅)');
+      T.ok(
+        '…and SURFACES that count rather than only collecting it',
+        /badStamp\.length/.test(appSrc) && /impossible/.test(appSrc),
+        'badStamp is never logged — an invisible exclusion is the defect it replaces'
+      );
+    });
+
+    /* ════ AN UNREADABLE EDF HEADER IS NULL, NEVER NaN AND NEVER A ROLLED INSTANT ══════════════════
+     `readEDF` and `readAnnotations` each carried their OWN copy of an unchecked
+     `Date.UTC(...split('.').map(parseInt))` over the same two header fields. Two consequences, both
+     live: a blank `startdate` made `parseInt('')` → `NaN` → `startMs: NaN`, published as a session
+     anchor; and `30.02.26` published Mar 2. `startMs` places every absolute event time the page
+     reports (`ann.startMs + onsetSec * 1000`) and sets `accT0`, so the whole night moves.
+
+     The `null` is the easy half. The dangerous half is downstream: `null + onsetSec * 1000` is not
+     `NaN`, it is 1970, and `t0 - null` is `t0` — so an absent anchor would have passed the ACC's own
+     t0 off as the clock offset. Both consumers are now guarded and both name the reason (§∅). */
+    group('an unreadable EDF header refuses instead of anchoring a night', 'resp-acc-analysis · clock · §2.7 · §∅', function (T) {
+      var R = env.RespAccAnalysis;
+      if (!(R && typeof R.edfHeaderMs === 'function' && typeof R.readEDF === 'function')) {
+        T.ok('RespAccAnalysis.edfHeaderMs available', false, 'export edfHeaderMs from resp-acc-analysis.js');
+        return;
+      }
+      // ── the validator ──
+      T.eq('ANTI-VACUITY · a real ResMed header parses', R.edfHeaderMs('13.06.26', '23.14.33'), Date.UTC(2026, 5, 13, 23, 14, 33));
+      T.eq('a BLANK startdate is null, not NaN', R.edfHeaderMs('', ''), null);
+      T.eq('a null field is null', R.edfHeaderMs(null, null), null);
+      T.eq('garbage is null', R.edfHeaderMs('99.99.99', 'aa.bb.cc'), null);
+      T.eq('Feb 30 is REFUSED, not rolled to Mar 2', R.edfHeaderMs('30.02.26', '12.00.00'), null);
+      T.eq('hour 25 is REFUSED', R.edfHeaderMs('13.06.26', '25.00.00'), null);
+      T.eq('minute 99 is REFUSED', R.edfHeaderMs('13.06.26', '12.99.00'), null);
+      // the EDF spec's own two-digit year window, not a Clock rule — asserted so it cannot drift
+      T.eq('yy 85 clips to 1985 (EDF spec window)', R.edfHeaderMs('01.01.85', '00.00.00'), Date.UTC(1985, 0, 1));
+      T.eq('yy 84 clips to 2084', R.edfHeaderMs('01.01.84', '00.00.00'), Date.UTC(2084, 0, 1));
+
+      /* The optional trailing fields default to 0 because an OMITTED seconds field means second 0.
+         `se = se || 0` was the wrong spelling: it folds `NaN` to 0 as well, and the finiteness guard
+         runs after it, so a garbage seconds field would have been accepted AS second 0 (§∅). */
+      T.eq('an omitted seconds field is second 0 — a legal zero', R.mkTMs(2026, 5, 13, 1, 2), Date.UTC(2026, 4, 13, 1, 2, 0));
+      T.eq('…but a NaN seconds field is REFUSED, not folded to 0', R.mkTMs(2026, 5, 13, 1, 2, NaN), null);
+      T.eq('…and a NaN ms field likewise', R.mkTMs(2026, 5, 13, 1, 2, 3, NaN), null);
+      T.eq('a NaN year is refused', R.mkTMs(NaN, 5, 13, 1, 2, 3, 0), null);
+      T.eq('second 0 and ms 0 passed explicitly still parse', R.mkTMs(2026, 5, 13, 1, 2, 0, 0), Date.UTC(2026, 4, 13, 1, 2, 0));
+
+      /* ── the WIRING: the two readers must actually route through it ──
+         A one-signal EDF, built here rather than borrowed, so the header fields are the variable. */
+      function edfBytes(startdate, starttime) {
+        var ns = 1,
+          spr = 25,
+          records = 2,
+          hdr = 256 + ns * 256;
+        var buf = new ArrayBuffer(hdr + spr * records * ns * 2);
+        var u8 = new Uint8Array(buf),
+          dv = new DataView(buf);
+        function put(str, start, len) {
+          var s = String(str);
+          for (var i = 0; i < len; i++) u8[start + i] = i < s.length ? s.charCodeAt(i) : 0x20;
+        }
+        put('0', 0, 8);
+        put(startdate, 168, 8);
+        put(starttime, 176, 8);
+        put(String(hdr), 184, 8);
+        put('EDF+C', 192, 44);
+        put(String(records), 236, 8);
+        put('1', 244, 8);
+        put(String(ns), 252, 4);
+        put('Flow.40ms', 256, 16);
+        put('L/s', 256 + ns * 96, 8);
+        put('-1', 256 + ns * 104, 8);
+        put('1', 256 + ns * 112, 8);
+        put('-32768', 256 + ns * 120, 8);
+        put('32767', 256 + ns * 128, 8);
+        put(String(spr), 256 + ns * 216, 8);
+        for (var k = 0; k < spr * records; k++) dv.setInt16(hdr + k * 2, ((k % 25) - 12) * 100, true);
+        return u8;
+      }
+      var good = R.readEDF(edfBytes('13.06.26', '23.14.33'), ['Flow.40ms']);
+      T.ok(
+        'ANTI-VACUITY · the synthetic EDF really reads — the fixture is not just rejected wholesale',
+        !!(good && good.signals && good.signals['Flow.40ms'] && good.signals['Flow.40ms'].data.length === 50),
+        'readEDF returned ' + JSON.stringify(good && Object.keys(good.signals || {}))
+      );
+      T.eq('…with the header instant as its startMs', good && good.startMs, Date.UTC(2026, 5, 13, 23, 14, 33));
+      T.eq('…and no reason to report', good && good.startMsReason, null);
+
+      var blank = R.readEDF(edfBytes('        ', '        '), ['Flow.40ms']);
+      T.ok('a blank header still returns the SIGNALS — the absence is the clock, not the file', !!(blank && blank.signals && blank.signals['Flow.40ms']), 'readEDF refused the whole file');
+      T.eq('…and publishes startMs as null, never NaN', blank && blank.startMs, null);
+      T.ok('…and names the reason beside it', blank && blank.startMsReason === 'edf-header-unreadable', 'startMsReason=' + JSON.stringify(blank && blank.startMsReason));
+      T.eq('a rolled date is refused the same way', R.readEDF(edfBytes('30.02.26', '12.00.00'), ['Flow.40ms']).startMs, null);
+
+      var ann = R.readAnnotations(edfBytes('        ', '        '));
+      T.eq('the annotation reader is the SAME validator, not a second copy', ann.startMs, null);
+      T.ok('…and names its reason too', ann.startMsReason === 'edf-header-unreadable', 'startMsReason=' + JSON.stringify(ann.startMsReason));
+      T.eq('…and a real annotation header still parses', R.readAnnotations(edfBytes('13.06.26', '23.14.33')).startMs, Date.UTC(2026, 5, 13, 23, 14, 33));
+
+      /* ── the CONSUMERS: `null` must not become 1970 or a borrowed t0 ── */
+      var appSrc = (env.sources && env.sources['resp-acc-analysis-app.js']) || '';
+      T.ok('ANTI-VACUITY · the page source is readable in this lane', appSrc.length > 1000, 'env.sources length=' + appSrc.length);
+      T.ok('the apnea-anchor reader refuses a clockless `_EVE.edf`', /ann\.startMs == null/.test(appSrc), '`null + onsetSec * 1000` is 1970, not NaN — the guard is required');
+      T.ok('…and names the files it left out of the anchor set', /noClock/.test(appSrc), 'a dropped anchor file is an invisible exclusion (§∅)');
+      T.ok('the night runner refuses a clockless `_BRP.edf`', /best\.startMs == null/.test(appSrc), '`t0 - null` is `t0` — an absent anchor would read as a zero offset');
+      T.ok('…with a named reason, not a bare skip', /BRP header carried no readable start/.test(appSrc), 'the skip reason does not name the clock');
+    });
+
+    /* ════ THE SENSOR-TRIO ROW PARSER — VALIDATED, AND ORDER-LOCKED ONCE ═══════════════════════════
+     `sensor-trio-power-analysis.js` owns a correct validator (`_mkTMs`: date round-trip, the ISO
+     `24:00:00` escape, explicit time bounds) and routes its 14-digit FILENAME stamp through it —
+     `RESIDUE.md:770` closed that path. Its ROW parser, `parseTimestamp`, bypassed it: `(\d{2})`
+     matches `45` as happily as `05`, so `2026-13-45T25:99:99` rolled onto 2027-02-15 and
+     `25:99:99 30/02/2026` did the same in the ring branch.
+
+     The second half is §3. The ring writes `HH:MM:SS DD/MM/YYYY` and the same vendor also ships
+     `MM/DD/YYYY`, so the day/month order is a property of the FILE, not of a row. `parseTimestamp`
+     hard-coded DMY while `_rowTMs`, in the same file, scanned for the lock — two parsers disagreeing
+     about one vendor format. Under the hard-coded order an unambiguous `10/13/2026` (day 13, which
+     must LOCK MDY) put 13 in the month slot and rolled to 2027-01-10: not merely the wrong
+     convention, a fabricated date two months away. `bpmMap` keys the O2Ring HR map by second from
+     this value and that map is aligned against the H10/Verity series, so the error is not local to
+     the corrupt row.
+
+     Source-text assertions: this file is in both lanes' SOURCE_FILES but exports no global, so the
+     lane can read it and cannot call it. The behaviour was verified by probe before landing. */
+    group('the sensor-trio row parser validates its components and locks the order once', 'sensor-trio-power-analysis · clock · §2.7 · §3', function (T) {
+      var src = (env.sources && env.sources['sensor-trio-power-analysis.js']) || '';
+      T.ok(
+        'ANTI-VACUITY · the source is readable in this lane',
+        src.length > 5000 && src.indexOf('function parseTimestamp(') >= 0,
+        'len=' + src.length + ' — list sensor-trio-power-analysis.js in BOTH lanes'
+      );
+      /* Read only the body of `parseTimestamp`, so a `Date.UTC` elsewhere in a 2.3k-line file cannot
+         satisfy or break these legs. The slice is asserted non-empty first. */
+      var i = src.indexOf('function parseTimestamp('),
+        j = src.indexOf('\n  }', i);
+      var body = i >= 0 && j > i ? src.slice(i, j) : '';
+      T.ok('ANTI-VACUITY · the parseTimestamp body was really sliced out', body.length > 200 && body.indexOf('_mkTMs') >= 0, 'body len=' + body.length);
+      T.ok('…and it builds NO instant with a bare Date.UTC', body.indexOf('Date.UTC') < 0, 'a raw regex capture still reaches Date.UTC — month 13 and hour 25 roll');
+      T.ok("…routing every component through the file's own validator", (body.match(/_mkTMs\(/g) || []).length === 2, 'both the ISO and the ring branch must go through _mkTMs');
+      T.ok('…and taking the day/month order from its caller, not hard-coding DMY', /preferDMY/.test(body) && /dmy \? \+m\[5\] : \+m\[4\]/.test(body), '§3: the order is a property of the FILE');
+      /* One scanner, shared — the two ring parsers may not reach different answers again. */
+      T.ok('the §3 order lock is ONE function', /function _dmyLock\(/.test(src), 'the lock is inlined per parser again');
+      T.ok('…called by the O2Ring CSV map', /_dmyLock\(L\)/.test(src), 'bpmMap does not lock the order before reading rows');
+      T.ok('…and by the row-stamp scanner', /const dmy = _dmyLock\(lines\)/.test(src), '_rowTMs keeps its own copy of the decision');
+      T.ok('…and bpmMap passes it down per row', /parseTimestamp\(cc\[0\], opts\)/.test(src), 'bpmMap still calls the parser without the locked order');
+    });
+
     /* ════ THE FIGURE LAYER'S ARITHMETIC — Bland–Altman, gated because it is PUBLISHED ═════════════
      Until 2026-08-06 `resp-acc-analysis.html` rendered tables only: no `<canvas>` anywhere and no
      export path, so no run of it could emit a PNG and three preprints were blocked on a capability

@@ -48,6 +48,56 @@
     return s.replace(/\0/g, ' ').trim();
   }
 
+  /* ─────────────────────────── CLOCK (Clock Contract §2.7) ───────────────────────────────────
+     `Date.UTC` SILENTLY ROLLS an out-of-range component onto a WRONG instant: month 13 lands in
+     the next year, Feb 30 lands on Mar 2, minute 99 moves the hour and leaves the date alone. So
+     every component is range-checked and the date is round-tripped BEFORE the instant is built,
+     and an impossible stamp answers `null` — never a rolled number, never `NaN` (§∅).
+
+     The order is load-bearing, and is `clock.js:_ckMk`'s own: the DATE round-trip, then the ISO
+     `24:00:00` end-of-day escape, then the TIME range. The escape must sit ABOVE the range check
+     because a bare `h > 23` guard would reject `24:00:00`, the one overflow the Contract names as
+     legal. And the round-trip cannot stand in for the range check: minute 99 rolls the HOUR and
+     leaves the date alone, so `getUTCDate()` still matches and only the explicit bound refuses it. */
+  function mkTMs(Y, M, D, h, mi, se, ms) {
+    /* An OMITTED seconds/ms field is second 0 — a stamp that writes `HH:MM` means the top of the
+       minute, so this zero is a legal value and not a stand-in for an unmeasured one. `se || 0` is
+       the wrong spelling of it twice over: it would also fold `NaN` to 0, and the `isFinite` guard
+       below runs after, so a garbage seconds field would have been accepted AS second 0 (§∅). */
+    if (se === undefined || se === null) se = 0;
+    if (ms === undefined || ms === null) ms = 0;
+    if (!(isFinite(Y) && isFinite(M) && isFinite(D) && isFinite(h) && isFinite(mi) && isFinite(se) && isFinite(ms))) return null;
+    var day0 = Date.UTC(Y, M - 1, D),
+      dd = new Date(day0);
+    if (dd.getUTCFullYear() !== Y || dd.getUTCMonth() !== M - 1 || dd.getUTCDate() !== D) return null;
+    if (h === 24 && mi === 0 && se === 0 && ms === 0) return day0 + 86400000;
+    if (h < 0 || h > 23 || mi < 0 || mi > 59 || se < 0 || se > 59 || ms < 0 || ms > 999) return null;
+    return Date.UTC(Y, M - 1, D, h, mi, se, ms);
+  }
+
+  /* EDF header clock → floating wall-clock ms, or `null` when the header does not carry one.
+     `startdate` is `dd.mm.yy` and `starttime` is `hh.mm.ss`; EDF carries no zone, so `offsetMin`
+     is `null` by construction and this answers the bare floating instant (§1).
+
+     Single-sourced for `readEDF` and `readAnnotations`. The two headers are the same field pair,
+     and each used to carry its own copy of an unchecked `Date.UTC` over `split('.')` + `parseInt`
+     — so a blank `startdate` published `NaN` as a session anchor, and `30.02.26` published Mar 2.
+     `startMs` anchors every absolute event time this page reports and the x-axis of the published
+     clock-drift fit, so a rolled header moves a whole night and biases the slope.
+
+     The field widths are read as `\d{1,2}` rather than the spec's fixed `\d{2}` so that no header
+     the old `parseInt` path accepted is newly refused; `mkTMs` refuses the impossible values.
+     Year clipping (yy 85..99 ⇒ 19xx, else 20xx) is the EDF spec's own window, not a Clock rule.
+     CPAPDex reads the same pair through its own `CpapEdf.parseEdfClock`, which is deliberately a
+     separate copy (see the note at `cpapdex-dsp.js:21`); this is the analysis lane's. */
+  function edfHeaderMs(startdate, starttime) {
+    var d = /^(\d{1,2})\.(\d{1,2})\.(\d{1,2})$/.exec(String(startdate == null ? '' : startdate).trim());
+    var t = /^(\d{1,2})\.(\d{1,2})\.(\d{1,2})$/.exec(String(starttime == null ? '' : starttime).trim());
+    if (!d || !t) return null;
+    var yy = +d[3];
+    return mkTMs(yy >= 85 ? 1900 + yy : 2000 + yy, +d[2], +d[1], +t[1], +t[2], +t[3], 0);
+  }
+
   /* Minimal EDF reader — enough for ResMed BRP/PLD/SA2. Returns physical-scaled signals. */
   function readEDF(bytes, wanted) {
     var nbytesHdr = parseInt(s8(bytes, 184, 8), 10);
@@ -55,14 +105,9 @@
     var recdur = parseFloat(s8(bytes, 244, 8));
     var ns = parseInt(s8(bytes, 252, 4), 10);
     if (!isFinite(ns) || ns <= 0 || !isFinite(nrec)) return null;
-    var sd = s8(bytes, 168, 8),
-      st = s8(bytes, 176, 8);
-    var dp = sd.split('.'),
-      tp = st.split('.');
-    var yy = parseInt(dp[2], 10);
-    var year = yy < 85 ? 2000 + yy : 1900 + yy;
-    // Clock Contract §1 — floating wall-clock ms, built with Date.UTC from components as written.
-    var startMs = Date.UTC(year, parseInt(dp[1], 10) - 1, parseInt(dp[0], 10), parseInt(tp[0], 10), parseInt(tp[1], 10), parseInt(tp[2], 10));
+    // Clock Contract §1/§2.7 — floating wall-clock ms from the components as written, range-checked.
+    // `null` when the header carries no readable start; the reason travels with it (§∅).
+    var startMs = edfHeaderMs(s8(bytes, 168, 8), s8(bytes, 176, 8));
     var p = 256;
     function take(n) {
       var out = [];
@@ -103,19 +148,15 @@
       }
       out[labels[si]] = { fs: n / recdur, data: arr, unit: units[si] };
     }
-    return { startMs: startMs, durSec: nrec * recdur, signals: out, labels: labels };
+    return { startMs: startMs, startMsReason: startMs == null ? 'edf-header-unreadable' : null, durSec: nrec * recdur, signals: out, labels: labels };
   }
 
   /* EDF+ annotation (TAL) parse — the `*_EVE.edf` scored-event list. A plain EDF reader
      divides by a zero record duration and throws, so this is deliberately separate. */
   function readAnnotations(bytes) {
     var nbytesHdr = parseInt(s8(bytes, 184, 8), 10);
-    var sd = s8(bytes, 168, 8),
-      st = s8(bytes, 176, 8);
-    var dp = sd.split('.'),
-      tp = st.split('.');
-    var yy = parseInt(dp[2], 10);
-    var startMs = Date.UTC(yy < 85 ? 2000 + yy : 1900 + yy, parseInt(dp[1], 10) - 1, parseInt(dp[0], 10), parseInt(tp[0], 10), parseInt(tp[1], 10), parseInt(tp[2], 10));
+    // Same header pair as readEDF, through the same validator — not a second copy (§2.7).
+    var startMs = edfHeaderMs(s8(bytes, 168, 8), s8(bytes, 176, 8));
     var txt = '';
     for (var i = nbytesHdr; i < bytes.length; i++) txt += String.fromCharCode(bytes[i]);
     var ev = [],
@@ -126,7 +167,7 @@
       if (!lab) continue;
       ev.push({ onsetSec: parseFloat(m[1]), durSec: m[2] ? parseFloat(m[2]) : 0, label: lab });
     }
-    return { startMs: startMs, events: ev };
+    return { startMs: startMs, startMsReason: startMs == null ? 'edf-header-unreadable' : null, events: ev };
   }
 
   // ───────────────────────── filters (zero-phase) ─────────────────────────
@@ -653,6 +694,51 @@
     return m ? { day: m[1], hhmmss: m[2] } : null;
   }
 
+  /* The session stamp AS AN INSTANT, plus the CPAP night folder it belongs to.
+
+     `sessionStamp` above answers the SHAPE question — did either filename layout match — and it
+     matches DIGITS, not a calendar: `…_20260230_990000_ACC.txt` and `…_20261332_250000_ACC.txt`
+     both satisfy it. This is the function that decides whether those digits name a real moment.
+     It lives here, beside it, for the same reason `sessionStamp` does: a parser that decides which
+     nights a paper may see must be gateable, and no test runner loads the app layer.
+
+     Returns `null` both for an unmatched layout and for an impossible calendar. The caller asks
+     `sessionStamp` first and so reports the two as different kinds of absence — an impossible
+     stamp is named, never rolled onto a wrong night (§2.7, §∅). `RESIDUE.md:770` (fixed #3826)
+     closed twelve digit-slice `Date.UTC` parsers for this rule; this shape escaped that census
+     because the `Date.UTC` sat one file away from the regex.
+
+     `key` folds a session that starts before noon onto the PREVIOUS day, because that is the CPAP
+     night folder it belongs to; it selects which `_BRP.edf` the night is paired with. `dayNum` is
+     the x-axis of the published clock-drift fit, so a rolled date here would move a point by a
+     whole day and bias the slope every other figure is validated against. */
+  function sessionStampMs(name) {
+    var st = sessionStamp(name);
+    if (!st) return null;
+    var Y = +st.day.slice(0, 4),
+      M = +st.day.slice(4, 6),
+      D = +st.day.slice(6, 8),
+      hh = +st.hhmmss.slice(0, 2),
+      mi = +st.hhmmss.slice(2, 4),
+      se = +st.hhmmss.slice(4, 6);
+    var tMs = mkTMs(Y, M, D, hh, mi, se, 0);
+    if (tMs == null) return null;
+    var day0 = Date.UTC(Y, M - 1, D);
+    // the previous civil day by SUBTRACTION, not by `Date.UTC(Y, M - 1, D - 1)`: a deliberate
+    // overflow reads like the accidental one §2.7 is about, and day 0 would survive no round-trip.
+    var kd = new Date(hh < 12 ? day0 - 86400000 : day0);
+    var p2 = function (x) {
+      return (x < 10 ? '0' : '') + x;
+    };
+    return {
+      day: st.day,
+      hhmmss: st.hhmmss,
+      tMs: tMs,
+      key: '' + kd.getUTCFullYear() + p2(kd.getUTCMonth() + 1) + p2(kd.getUTCDate()),
+      dayNum: day0 / 86400000
+    };
+  }
+
   /* BLAND–ALTMAN — the agreement figure the three papers need, as NUMBERS.
      `agreement()` already publishes bias / loa / rmse; this returns the per-epoch geometry a plot is
      drawn from, so the figure and the table cannot disagree about what they show. Kept pure and here
@@ -966,6 +1052,9 @@
 
   global.RespAccAnalysis = {
     sessionStamp: sessionStamp,
+    sessionStampMs: sessionStampMs,
+    mkTMs: mkTMs,
+    edfHeaderMs: edfHeaderMs,
     num: num,
     blandAltman: blandAltman,
     proportionalBias: proportionalBias,
