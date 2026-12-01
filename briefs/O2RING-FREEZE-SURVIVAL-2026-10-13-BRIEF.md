@@ -7,7 +7,12 @@ SPDX-License-Identifier: Apache-2.0
 
 # The ring survives a daemon freeze: drain the backlog, or poll from its own process
 
-**One line.** On night 2026-10-12 the capture daemon froze for up to 16 s at a time. The Polar devices
+> **Night labels are ordinals, not dates (de-dated 2026-12-01).** Nights 1 to 4 are the nights this
+> brief names, in capture order. The ordinals are local to this brief. A night here is one of the owner's
+> own sleep recordings, and the owner ruled on 2026-09-24 that per-night values stay off the public repo.
+> Run dates and brief filenames keep their dates.
+
+**One line.** On night 4 the capture daemon froze for up to 16 s at a time. The Polar devices
 delivered their samples late and complete. The O2Ring lost 87 s of signal in six gaps, and the night
 failed SOLID. This brief states two remedies beside #3554 and the measurement that decides each one.
 
@@ -22,7 +27,7 @@ first remedy, and this brief does not repeat it.
 | ring reply cap | 250 samples, about 2 s at 125.9 Hz | `oxyii.py:933` |
 | overflow behaviour | the ring discards the excess, with no error and no gap marker | `O2RING-OPCODE-SURFACE` §3 |
 | poll period | 1.0 s | `capture.py:468` |
-| freezes, old process | 166, longest 16070 ms | journal, night 2026-10-12 |
+| freezes, old process | 166, longest 16070 ms | journal, night 4 |
 | freezes, new process | 11 in its first loss poll, longest 4370 ms | `/api/state` `loop` block, 2026-10-13 09:27Z |
 | ring gaps that night | 6 unattributed, 87 s | `SOLID-VERDICT.json` |
 
@@ -43,15 +48,15 @@ own rate of 125.9 Hz:
 **The idea.** After a reply at the 250 cap, the poller asks again at once. It repeats until a reply
 comes back under the cap. This recovers a long freeze only if the ring holds more than one reply.
 
-**The nights already answer most of it.** On night 2026-10-12, 27 replies reached the cap. In all 27
+**The nights already answer most of it.** On night 4, 27 replies reached the cap. In all 27
 cases the next reply, one poll later, carried fewer than 200 samples. A ring with a deeper backlog
-would answer 250 again. Nights 2026-10-10 and 2026-10-11 had no reply at the cap.
+would answer 250 again. Nights 2 and 3 had no reply at the cap.
 
 | night | replies at the cap | next reply under 200 |
 |---|---|---|
-| 2026-10-10 | 0 | — |
-| 2026-10-11 | 0 | — |
-| 2026-10-12 | 27 | 27 |
+| night 2 | 0 | — |
+| night 3 | 0 | — |
+| night 4 | 27 | 27 |
 
 These counts come from the `0x04` frame's `ppg_n` column. The poller asked one second later, not at
 once, so a back-to-back request was never tested.
@@ -107,7 +112,7 @@ a count. So the logs name a freezer only by its timing.
 | stall time | length (ms) | job that ran just before |
 |---|---|---|
 | every ~31 min, 20:02 → 05:27 | 1014 – 16070 | loss poller (`poll_sec` 1800) |
-| 02:13:33 | 2574 | archive push at 02:10:51 (2026-10-08 night) |
+| 02:13:33 | 2574 | archive push at 02:10:51 (night 1) |
 | 4 stalls after the 08:57Z restart | unlogged | unknown |
 
 **The static audit.** These periodic jobs run CPU work in Python in the daemon process after #3554
@@ -169,7 +174,7 @@ Option 3 count.
 
 ## 7 · Related defect, logged apart
 
-After 00:17 on night 2026-10-12, the PPG file's `sensor timestamp [ns]` column steps only 8 ms across
+After 00:17 on night 4, the PPG file's `sensor timestamp [ns]` column steps only 8 ms across
 each gap. That column is the host-made grid `O2PpgGrid`, not a ring clock. Before 00:17 the grid
 inserted each gap at its true length. After 00:17 it packed the surviving samples back-to-back across
 real loss, which the Clock Contract forbids. Nobody has measured the mechanism.
