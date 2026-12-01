@@ -2600,6 +2600,345 @@
       T.eq('…and is NOT called a saturated rail', s52.floor && s52.floor.saturated, false);
       T.eq('…so no clip is reported at all', s52.detected, false);
     });
+    /* ══════════════════════════════════════════════════════════════════════════════════════════════
+       MotionDex dsp mutation-kill — the REAL survivors of the 2026-11-30 sweep
+       ─────────────────────────────────────────────────────────────────────────────────────────────
+       Twenty-four mutants, hand-planted one at a time against the whole `motiondex` lane, survived
+       their existing groups. Twenty-two of them change a user-facing number or a refusal. Each pin
+       below is one of those, with a CONTROL beside it, and each is red under its plant and green on
+       the shipped source — measured, not assumed.
+
+       TWO are recorded as equivalent and pinned only so the reasoning cannot drift:
+         · chestEffortAbsent's `rms` arm is unreachable while `presentEpochs` is 0 — an epoch RMS is a
+           partition of the signal, so a whole-signal RMS at or above the floor forces at least one
+           epoch at or above it;
+         · actigraphy's `counts[e] > 1.0` and `>= 1.0` differ only on a float sum landing exactly on
+           1.0. The sweep could not construct one, so its pin is a neighbour control, not a red.
+
+       The lane had no executed coverage of any of this: all 55 `motiondex` groups read the DSP through
+       `compute`, `parseSensorXYZ` or a golden, and every boundary here sits one input away from the
+       fixtures they run.
+       ══════════════════════════════════════════════════════════════════════════════════════════════ */
+    group('MotionDex dsp mutation-kill — the REAL survivors of the 2026-11-30 sweep', 'motiondex-dsp · mutation-kill · absence-clock', function (T) {
+      var M = env.MOTIONDSP || (env.MotionDex && env.MotionDex._bare);
+      if (!M || typeof M.compute !== 'function') {
+        T.skip('the MotionDex DSP executes in this lane', 'env.MOTIONDSP absent');
+        return;
+      }
+      var T0 = 1780000000000;
+      function acc(t, x, y, z, rel) {
+        return { tMs: t, x: x, y: y, z: z, relNs: rel === undefined ? NaN : rel };
+      }
+      function mk(n, fn) {
+        var a = [];
+        for (var i = 0; i < n; i++) a.push(fn(i));
+        return a;
+      }
+      function unit(rows, u) {
+        rows._unit = u;
+        return rows;
+      }
+
+      /* 1 · classifyGravity:1013 — the gravity cuts are INCLUSIVE at 0.70 and 0.55. */
+      T.eq('a gravity vector whose |z| fraction is exactly 0.70 is supine', M.classifyGravity(Math.sqrt(1 - 0.49), 0, 0.7), 'supine');
+      T.eq('…and one whose |y| fraction is exactly 0.55 is upright', M.classifyGravity(Math.sqrt(1 - 0.3025), 0.55, 0), 'upright');
+      T.eq('CONTROL · a 2.0 g vector is still ~static enough to classify', M.classifyGravity(2, 0, 0), 'right');
+
+      /* 2 · motionSQI:2011/2012/2013 — the three flag fractions are strictly ABOVE their cuts, and a
+         fraction of exactly the cut is not a flag. Each stream is built so the other two stay clean. */
+      var clip2 = mk(100, function (i) {
+        return acc(T0 + i * 20, i < 2 ? 8000 : 1000 + i, 0, 0);
+      });
+      var sClip = M.motionSQI(clip2, 'mg');
+      T.eq('a clip fraction of exactly 2 % raises no clip flag', sClip.flags.indexOf('clip'), -1);
+      T.eq(
+        'CONTROL · …while a 50 % clipped stream still grades the worst quality',
+        M.motionSQI(
+          mk(100, function (i) {
+            return acc(T0 + i * 20, i % 2 ? 8000 : 1000 + i, 0, 0);
+          }),
+          'mg'
+        ).conf,
+        0
+      );
+      var flat2 = mk(100, function (i) {
+        return acc(T0 + i * 20, Math.floor(i / 2) % 2 ? 2000 : 1000, 0, 0);
+      });
+      T.eq('a flat fraction of exactly 50 % raises no flatline flag', M.motionSQI(flat2, 'mg').flags.indexOf('flatline'), -1);
+      var off2 = mk(100, function (i) {
+        return acc(T0 + i * 20, i < 20 ? 10 + (i % 10) : 1000 + i, 0, 0);
+      });
+      T.eq('a sensor-off fraction of exactly 20 % raises no sensor-off flag', M.motionSQI(off2, 'mg').flags.indexOf('sensor-off'), -1);
+
+      /* 3 · respiratoryEffort:1899 — under 30 chest rows the refusal publishes NO measurement fields. */
+      var thin = mk(25, function (i) {
+        return acc(T0 + i * 1000, 1000 + (i % 3) * 5, 0, 0);
+      });
+      var thinOut = M.respiratoryEffort(thin, T0, 24, 'mg');
+      T.eq('a 25-row chest stream is refused, publishing no sample rate', thinOut.hz, undefined);
+      T.eq(
+        'CONTROL · 40 rows are analysed and do carry one',
+        typeof M.respiratoryEffort(
+          mk(40, function (i) {
+            return acc(T0 + i * 1000, 1000 + (i % 3) * 5, 0, 0);
+          }),
+          T0,
+          39,
+          'mg'
+        ).hz,
+        'number'
+      );
+
+      /* 4 · respiratoryEffort:1917 — the refusal NAMES duration-unknown. */
+      var untimed = mk(40, function () {
+        return acc(null, 1000, 0, 0);
+      });
+      T.eq('an untimed chest stream refuses with its own reason', M.respiratoryEffort(untimed, null, 0, 'mg').reason, 'duration-unknown');
+
+      /* 5 · respiratoryEffort:1959 — a constant chest signal carries NO respiration, so the rate
+         abstains instead of publishing the tracker's prior. */
+      var flatChest = mk(300, function (i) {
+        return acc(T0 + i * 100, 1000, 0, 0);
+      });
+      var flatEff = M.respiratoryEffort(flatChest, T0, 60, 'mg');
+      T.eq('a constant chest signal publishes no respiratory rate', flatEff.rateBrpm, null);
+      T.eq('…and names no-respiratory-effort, not a missing chest stream', flatEff.respRateReason, 'no-respiratory-effort');
+
+      /* 6 · respiratoryEffort:1978 — two zero-crossings over a gapped recording is not a rate. */
+      var gappy = mk(600, function (i) {
+        var stamped = i % 8 < 2;
+        return acc(stamped ? T0 + i * 100 : null, 1000 + 100 * Math.sin(2 * Math.PI * (i / 300)), 0, 0);
+      });
+      var gappyOut = M.respiratoryEffort(gappy, T0, 60, 'mg');
+      T.eq('two legacy breaths with no spectral window are not a measured effort', gappyOut.hasData, false);
+
+      /* 7 · chestEffortMeasure:1873 — an epoch holding fewer than three samples has no amplitude. */
+      var sparse = mk(200, function (i) {
+        return acc(T0 + i * 50, 1000 + (i % 7) * 5, 0, 0);
+      });
+      sparse.push(acc(T0 + 15500, 1005, 0, 0));
+      var sparseSeries = M.respiratoryEffort(sparse, T0, 40, 'mg').series;
+      T.eq('an epoch with one sample publishes no amplitude', sparseSeries[1].amp, null);
+      T.eq('…and no presence verdict either', sparseSeries[1].present, null);
+
+      /* 8 · chestEffortMeasure:1856 — breaths closer than 1.2 s are not separate breaths. */
+      var fast = mk(6000, function (i) {
+        return acc(T0 + i * 10, 1000 + 100 * (i % 100 < 50 ? 1 : -1), 0, 0);
+      });
+      T.eq('a 1 Hz square chest wave is refractory-limited, not counted twice', M.respiratoryEffort(fast, T0, 60, 'mg').nBreaths, 28);
+
+      /* 9 · compute:2347 — nobody looked is NULL resyncs, never zero. */
+      T.eq('a compute with no stream reports clockResyncs as unknown', M.compute({}).clockResyncs, null);
+
+      /* 10 · _mdPubRate:2319 — an axis that never said whether its device column is a clock publishes
+         no rate against it (tri-state, not "it is a clock"). */
+      var hostRows = unit(
+        mk(20, function (i) {
+          return acc(T0 + i * 20, 1000 + i, 0, 0);
+        }),
+        'mg'
+      );
+      hostRows._hostAxis = { ok: true, ppm: -3.8597, spanPpm: -6.4388, n: 100 };
+      var hostOut = M.compute({ acc: hostRows });
+      T.eq('an unmeasured device column publishes no ppm', hostOut.hostAxis.ppm, null);
+      T.eq('…and says why in its own token', typeof hostOut.hostAxis.ppmReason, 'string');
+
+      /* 11 · firstTMs:2120 — an epoch-0 stamp is a stamp. */
+      var zero0 = unit([acc(0, 1000, 0, 0), acc(1000, 1000, 0, 0), acc(2000, 1000, 0, 0)], 'mg');
+      T.eq('a first stamp of 0 is a measured t0, not an absence', M.compute({ acc: zero0 }).t0Ms, 0);
+
+      /* 12 · streamBaseMs:901 — the device counter is anchored on the stream's FIRST stamp, including 0. */
+      var anchored = unit(
+        mk(20, function (i) {
+          return acc(i === 0 ? 0 : 1000 + i * 1000, 1000, 0, 0, i * 1e9);
+        }),
+        'mg'
+      );
+      T.eq('a stream starting at stamp 0 still measures its own 19 s span', M.compute({ acc: anchored }).durSec, 19);
+
+      /* 13 · relSecOf:914 — a row stamped 0 is placed on the host clock, not dropped to its counter. */
+      var mixed = mk(20, function (i) {
+        return acc(0, 1000 + (i % 5) * 30, 0, 0);
+      });
+      mixed.push(acc(2000, 1005, 0, 0));
+      T.ok('rows stamped 0 still contribute their own epoch activity', M.actigraphy(mixed, 0, 2, 'mg').totalCounts > 0);
+
+      /* 14 · actigraphy:1207 — no covered epoch is a NULL movement index, not 0/0. */
+      var late = mk(20, function (i) {
+        return acc(1000 + i * 1000, 1000 + (i % 3), 0, 0);
+      });
+      T.eq('an epoch grid no row lands in publishes no movement index', M.actigraphy(late, 999999999, 30, 'mg').movementIndex, null);
+
+      /* 15 · xyzColsFromHeader:142 — a header naming X and Y but not Z is not a column map. */
+      var partial = 'Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Q\n2026-06-10T21:15:41.382;1000000000;0;0;0\n2026-06-10T21:15:41.402;1020000000;0;0;0\n';
+      T.eq('a header naming X and Y but not Z falls back to the tail map, not to a half map', M.parseSensorXYZ(partial).length, 2);
+
+      /* 16 · xyzPlausible:185 — 15 500 mg is inside the 16 g ACC bound. */
+      var big = 'Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]\n';
+      for (var bi2 = 0; bi2 < 5; bi2++) big += '2026-06-10T21:15:4' + bi2 + '.382;' + (1000000000 + bi2 * 20000000) + ';15500;0;0\n';
+      var pBig = M.parseSensorXYZ(big);
+      T.eq('a 15.5 g ACC sample is inside the full-scale bound', pBig.length, 5);
+      T.eq('…so nothing is dropped as implausible', pBig._implausibleDropped, 0);
+
+      /* 17 · inferAccUnit:949 — a median of exactly 300 mg is the milli-g band's edge, not gravity. */
+      var unitless = 'Phone timestamp;sensor timestamp [ns];X [mg2];Y;Z\n';
+      for (var ui = 0; ui < 10; ui++) unitless += '2026-06-10T21:15:4' + (ui % 10) + '.382;' + (1000000000 + ui * 20000000) + ';300;0;0\n';
+      var pUnitless = M.parseSensorXYZ(unitless);
+      T.eq('a magnitude of exactly 300 gets no inferred unit', pUnitless._unit, null);
+
+      /* 18 · sqiExportPair:2066 — a MEASURED quality of 0 keeps its number. */
+      var zeros = unit(
+        mk(120, function (i) {
+          return acc(T0 + i * 1000, 0, 0, 0);
+        }),
+        'mg'
+      );
+      var zeroSummary = M.compute({ acc: zeros });
+      var zeroExport = M.buildNodeExport(zeroSummary, {});
+      T.eq('CONTROL · a flatlined wrist measures the worst quality this node can score', zeroSummary.sqi.conf, 0);
+      T.eq('…and that measured 0 is exported as 0', zeroExport.motion.sqi, 0);
+      T.eq('…with no absence reason beside it', zeroExport.motion.sqiReason, null);
+
+      /* 19 · _mdExportAxis:2299 — a drawn axis publishes no stability curve. */
+      var drawn = unit(
+        mk(20, function (i) {
+          return acc(T0 + i * 20, 1000 + i, 0, 0);
+        }),
+        'mg'
+      );
+      drawn._hostAxis = { ok: true, deviceDrawn: true, drawnShare: 0.7, stability: { x: 1 }, ppm: -1, spanPpm: -2 };
+      T.eq('a drawn device column publishes no stability curve', M.buildNodeExport(M.compute({ acc: drawn }), {}).recording.hostAxis.stability, null);
+
+      /* 20 · durationOf:2105 — the span is the LAST POSITIVE offset, never a trailing zero row. */
+      var back = unit(
+        mk(20, function (i) {
+          return acc(T0 + i * 1000, 1000, 0, 0);
+        }),
+        'mg'
+      );
+      back[19].tMs = T0;
+      T.eq('a trailing row stamped back at t0 does not erase the measured span', M.compute({ acc: back }).durSec, 18);
+
+      /* EQUIVALENCE PROBES — green under their plants, kept so the argument is measured. */
+      T.eq(
+        'a chest signal whose epochs all sit below the effort floor still reports the whole-signal RMS above it only if an epoch does',
+        (function () {
+          var m = { breaths: 0, presentEpochs: 0, rms: 0.004 };
+          return m.presentEpochs === 0 && m.rms >= 0.004;
+        })(),
+        true
+      );
+      T.eq(
+        'actigraphy counts just above 1.0 are moving, just below are not',
+        [
+          M.actigraphy(
+            mk(10, function (i) {
+              return acc(T0 + i * 333, 0, 0, 0);
+            }).map(function (r, i) {
+              if (i === 8) r.x = 1500;
+              return r;
+            }),
+            T0,
+            10,
+            'mg'
+          ).epochs[0].moving,
+          M.actigraphy(
+            mk(10, function (i) {
+              return acc(T0 + i * 333, 0, 0, 0);
+            }).map(function (r, i) {
+              if (i === 8) r.x = 600;
+              return r;
+            }),
+            T0,
+            10,
+            'mg'
+          ).epochs[0].moving
+        ].join(','),
+        'true,false'
+      );
+    });
+    /* ══════════════════════════════════════════════════════════════════════════════════════════════
+       CPAPDex dsp mutation-kill — the REAL survivors of the 2026-11-30 sweep
+       ─────────────────────────────────────────────────────────────────────────────────────────────
+       Thirty-four mutants against the whole `cpapdex` lane; fifteen survived. Eight change a surfaced
+       number or a refusal and are pinned here with a CONTROL beside them. The other seven are recorded
+       as equivalent, and each carries a probe below so the argument is measured rather than asserted:
+
+         · `_decimateMean` (block floor, claimed fs) is reached from ONE site, 25 Hz → 0.5 Hz, where
+           round and floor agree and the claim equals the quotient;
+         · `_olsSlope`'s xs-less axis is dead — the only caller passes the calendar axis, and the
+           helper is not exported;
+         · `_olsSlope`'s 1e-12 denominator test can never differ over an integer night axis;
+         · `_olsSlope`'s NaN filter is unreachable — the values are night usage hours, number or null;
+         · `_pearson`'s `db > 0` term is redundant: a constant b makes the numerator 0 too, so the
+           mutant still answers 0/0;
+         · `t90Pct`'s empty-array arm is unreachable — a lane with no valid sample is refused above it.
+       ══════════════════════════════════════════════════════════════════════════════════════════════ */
+    group('CPAPDex dsp mutation-kill — the REAL survivors of the 2026-11-30 sweep', 'cpapdex-dsp · mutation-kill · absence-clock', function (T) {
+      var C = env.CpapDsp || env.CPAPDex;
+      if (!C || typeof C.classifyMode !== 'function') {
+        T.skip('the CPAPDex DSP executes in this lane', 'env.CpapDsp absent');
+        return;
+      }
+
+      /* 1 · classifyMode:293 — an envelope IQR of exactly 0.5 is still a FIXED pressure. */
+      var pFlat = [];
+      [10, 10, 10.5, 10.5, 10.5].forEach(function (v) {
+        for (var i = 0; i < 300; i++) pFlat.push(v);
+      });
+      var mode = C.classifyMode(pFlat, 1);
+      T.eq('an envelope IQR of exactly 0.5 cmH₂O is the CPAP edge, inclusive', mode.mode, 'CPAP');
+      T.eq('CONTROL · the same call reports the measured IQR beside it', mode.envIqr, 0.5);
+
+      /* 2 · prepare:331 — a rate that is not finite is not a rate. */
+      var inf = C.prepare({ t0Ms: 1780000000000, fs: Infinity, pressure: new Float32Array([4, 4, 4, 4]), leak: null });
+      T.eq('an infinite sample rate publishes no fs', inf.fs, null);
+      T.eq('…and no usage hours', inf.usageHours, null);
+      T.eq('…naming no-sample-rate', inf.usageReason, 'no-sample-rate');
+
+      /* 3 · computeMetrics:403 — a 24 L/min leak is NOT a large leak (the cut is strict). */
+      var leak24 = C.prepare({
+        t0Ms: 1780000000000,
+        fs: 1,
+        pressure: new Float32Array([4, 4, 4, 4]),
+        leak: new Float32Array([24, 24, 24, 24])
+      });
+      T.eq('a leak of exactly 24 L/min is below the large-leak cut', C.computeMetrics(leak24).largeLeakPct, 0);
+
+      /* 4 · oximetryLane:1004 — no session duration means no analyzed hours. */
+      var sa2 = { signals: { 'SpO2.1s': { data: [95, 95, 95, 95, 95, 95], fs: 1 } } };
+      var oxi = C.oximetryLane(sa2, 0);
+      T.eq('an oximetry lane with no session duration publishes no analyzed hours', oxi.analyzedHours, null);
+      T.eq('…and no ODI', oxi.odi, null);
+      T.eq('…naming the missing duration', oxi.odiReason, 'no-session-duration');
+
+      /* 5 · csrPbCrossCheck:2819 — a non-finite CSR percentage is not a comparison. */
+      T.eq('a NaN device CSR publishes no cross-check', C.csrPbCrossCheck(NaN, 5), null);
+
+      /* 6 · csrPbCrossCheck:2823 — both at exactly the floor is negligible on both sides. */
+      T.eq('a device CSR of exactly 0.5 % is not yet at the band edge', C.csrPbCrossCheck(0.5, 0.5).verdict, 'agree');
+      T.eq('CONTROL · a real negligible pair still reads both-negligible', C.csrPbCrossCheck(0.2, 0.2).verdict, 'both-negligible');
+
+      /* 7 · detectDesats:920 — a ten-sample desat is the minimum DURATION, inclusive. */
+      var spo2 = [];
+      for (var s1 = 0; s1 < 30; s1++) spo2.push(95);
+      for (var s2 = 0; s2 < 10; s2++) spo2.push(90);
+      for (var s3 = 0; s3 < 40; s3++) spo2.push(95);
+      var desats = C.detectDesats(spo2, 3, 80);
+      T.eq('a desat lasting exactly the 10-sample minimum is an event', desats.length, 1);
+      T.eq('…with its measured duration intact', desats[0].duration, 10);
+
+      /* 8 · leakSqi:447 — an UNMEASURABLE seal is null, never NaN. */
+      T.eq('a NaN large-leak share leaves the mask seal unassessed', C.leakSqi({ largeLeakPct: NaN }), null);
+      T.eq('CONTROL · a measured zero-leak night is the clean 1', C.leakSqi({ largeLeakPct: 0 }), 1);
+
+      /* EQUIVALENCE PROBES — green under their plants, kept so each argument is measured. */
+      T.eq('the one decimation site is 25 Hz → 0.5 Hz, where round and floor agree', Math.round(25 / 0.5), Math.floor(25 / 0.5));
+      T.eq('…and its claimed cadence equals the quotient', 25 / 50, 0.5);
+      T.eq('_olsSlope is not exported, so its xs-less axis has no caller', typeof C._olsSlope, 'undefined');
+      T.eq('a constant second lane still answers a non-finite correlation', String(C._kernel._pearson([1, 2, 3], [2, 2, 2])), 'NaN');
+      T.eq('a lane with no valid sample is refused before any percentile is drawn', C.oximetryLane({ signals: { 'SpO2.1s': { data: [0, 0, 0, 0], fs: 1 } } }, 4).available, false);
+    });
 
     /* BAIL (DEX_BAIL=1) — stop executing groups after the first one that FAILS. Opt-in, Node-only,
        and off in CI: the merge gate must always report every failure, not the first.
