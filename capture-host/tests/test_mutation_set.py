@@ -207,3 +207,62 @@ def test_a_verdict_carries_the_commit_and_the_instant_it_was_given() -> None:
     assert obj["producedBy"]["commit"] == SHA
     assert obj["at"] == "2026-11-02T00:00:00Z"
     VD.validate(obj)
+
+
+# ── the record's own key set: a renamed key keeps the status and loses the detail ──────────────────
+def test_an_artifact_carries_exactly_the_six_keys_including_the_interpreter_that_enumerated() -> None:
+    """`tools/mutate_set.py` writes `python=platform.python_version()`, and the whole point of the
+    artifact is to say WHICH environment produced the names. A renamed key leaves `schema`, `at` and
+    `modules` intact and silently drops the interpreter from the record."""
+    art = _art("3.8.0", {"a.py": ["m1"]})
+    assert set(art) == {"schema", "mutmut", "python", "commit", "at", "modules"}
+    assert art["python"] == "3.13.1"
+    assert art["mutmut"] == "3.8.0"
+    assert art["commit"] == SHA
+
+
+def test_a_verdicts_result_carries_exactly_the_four_keys_an_operator_reads() -> None:
+    """`movedModules` and `mutmut` were already pinned; `moved` and `reorderedModules` are the detail
+    behind the count and the one change the gate reports without counting. A rename of either leaves
+    PASS/FAIL standing and the detail gone."""
+    before = _art("3.8.0", {"a.py": ["m1", "m2"], "b.py": ["m1"], "c.py": ["m1"]})
+    after = _art("3.8.1", {"a.py": ["m2", "m1"], "b.py": ["m9"], "c.py": ["m1"]})
+    obj = MS.verdict_object(MS.compare_sets(before, after), commit=SHA)
+    assert obj["status"] == "FAIL"
+    assert set(obj["result"]) == {"movedModules", "moved", "reorderedModules", "mutmut"}
+    assert obj["result"]["movedModules"] == 1
+    assert obj["result"]["moved"] == {"b.py": {"added": ["m9"], "removed": ["m1"]}}
+    assert obj["result"]["reorderedModules"] == ["a.py"]
+    assert obj["result"]["mutmut"] == {"before": "3.8.0", "after": "3.8.1"}
+    VD.validate(obj)
+
+
+@pytest.mark.parametrize("side", ["before", "after"])
+def test_a_refusal_names_its_side_as_the_first_clause_not_somewhere_inside(side: str) -> None:
+    """`side in reason` passes for any decoration of the label, so the clause is pinned by PREFIX. A
+    reader — human or gate — reads which side failed off the front of the sentence."""
+    good = _art("3.8.0", {"a.py": []})
+    pair = {"before": good, "after": good} | {side: {"schema": "something.else/1"}}
+    reason = MS.refusal(pair["before"], pair["after"])
+    assert reason is not None
+    assert reason.startswith(f"the {side} artifact is not a {MS.SCHEMA} object")
+
+
+def test_a_refusal_naming_a_side_with_no_commit_also_leads_with_that_side() -> None:
+    reason = MS.refusal(_art("3.8.0", {"a.py": []}), _art("3.8.1", {"a.py": []}, commit=None))
+    assert reason is not None
+    assert reason.startswith("the after artifact names no tree commit")
+
+
+def test_two_missing_modules_are_enumerated_comma_separated() -> None:
+    """One missing module cannot see the separator. The reason is the only place the population
+    mismatch is reported, so the list has to read as a list."""
+    reason = MS.refusal(_art("3.8.0", {"a.py": []}), _art("3.8.1", {"a.py": [], "b.py": [], "c.py": []}))
+    assert reason == "one side is missing module(s) the other enumerated: b.py, c.py"
+
+
+def test_two_moved_modules_are_enumerated_comma_separated() -> None:
+    before = _art("3.8.0", {"a.py": ["m1"], "b.py": ["m1"]})
+    after = _art("3.8.1", {"a.py": ["m2"], "b.py": ["m2"]})
+    obj = MS.verdict_object(MS.compare_sets(before, after), commit=SHA)
+    assert obj["reason"] == "2 module(s) generate a different named mutant set: a.py, b.py"
