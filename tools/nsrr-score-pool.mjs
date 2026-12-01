@@ -228,6 +228,17 @@ export function poolVerdict(scorer, stat, rows, pop, meta) {
   const n = stat && Number.isFinite(stat.n) ? stat.n : 0;
   const total = pop && Number.isFinite(pop.total) ? pop.total : n;
   const result = n > 0 ? { label: stat.label, value: stat.value, halfWidth: stat.halfWidth == null ? null : stat.halfWidth, n } : null;
+  /* 🔴 A SCORER'S `detail` IS THE DIAGNOSIS OF ITS OWN HEADLINE, AND THIS LINE USED TO DROP IT.
+     The contract below documents `liveStat(rows) -> { label, value, halfWidth, n, detail? }`, and
+     `result` carried the first four. Measured on the resprate FAIL of 2026-11-30: the scorer counts
+     how many estimates sit pinned to their search-band edge and how many true rates sit ABOVE that
+     band, which is exactly what separates "the estimator is wrong" from "the band asked for an
+     agreement the construction forbids". The run record reached a residue row and a brief carrying
+     -4.64 brpm and nothing else, so the question the row asks was answered at run time and thrown
+     away, and answering it now costs a second pass over the corpus. A FAIL has to ship its own
+     diagnosis. Absent or empty stays ABSENT (§∅) — never an empty array standing in for "nothing to
+     say". */
+  if (result && Array.isArray(stat.detail) && stat.detail.length) result.detail = stat.detail.slice();
   const declared = scorer && scorer.CRITERION && typeof scorer.verdict === 'function';
   let status;
   let reason;
@@ -416,6 +427,18 @@ function selftest() {
     A('verdict: …population is paired records, checked + excluded = eligible', u.population.checked === 30 && u.population.excluded === 2 && u.population.eligible === 32);
     A('verdict: …gate names the scorer', u.gate === 'nsrr-score-pool:nsrr-aai-validate', u.gate);
     A('verdict: …valid under verdict.js', val(u) === true, String(val(u)));
+    {
+      const withDetail = poolVerdict(SAMPLE_SCORER, { label: 'x', value: 1, halfWidth: 0.1, n: 7, detail: ['pinned 3/7', 'above the band 4/7'] }, [{}], { total: 7 }, meta);
+      A(
+        'verdict: a scorer that publishes detail keeps it in result — a FAIL ships its own diagnosis',
+        Array.isArray(withDetail.result.detail) && withDetail.result.detail.length === 2 && val(withDetail) === true,
+        JSON.stringify(withDetail.result)
+      );
+      const noDetail = poolVerdict(SAMPLE_SCORER, { label: 'x', value: 1, halfWidth: 0.1, n: 7 }, [{}], { total: 7 }, meta);
+      A('verdict: CONTROL · no detail publishes NO key, never an empty array (ABSENCE IS NULL)', !('detail' in noDetail.result), JSON.stringify(noDetail.result));
+      const emptyDetail = poolVerdict(SAMPLE_SCORER, { label: 'x', value: 1, halfWidth: 0.1, n: 7, detail: [] }, [{}], { total: 7 }, meta);
+      A('verdict: CONTROL · an empty detail is absence too', !('detail' in emptyDetail.result), JSON.stringify(emptyDetail.result));
+    }
     const smp = verdictSample();
     A(
       'verdict: a declared scorer decides — the sample lands on its own enum value with the declared criterion',
