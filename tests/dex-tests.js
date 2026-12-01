@@ -123215,7 +123215,7 @@
       var model = env.ecgStageModel;
       T.ok('the model pin vector is readable', !!pin, 'tests/vectors/ecgdex-stage-model.json is absent');
       T.ok('the features vector is readable, and it carries the stored posteriors', !!(fv && fv.expected), 'tests/vectors/ecgdex-stage-features.json is absent or holds no expected block');
-      T.ok('the shipped model file is readable', !!model, 'ecg-two-pass-f4-lab-2026-11-24.json is absent');
+      T.ok('the earlier fit of this line is readable', !!model, 'ecg-two-pass-f4-lab-2026-11-24.json is absent');
       if (!pin || !fv || !fv.expected || !model) return;
 
       /* THE FILE IS PINNED BY ITS DIGEST, so a re-fit cannot arrive under the same name and be
@@ -123264,13 +123264,15 @@
           .join(' ')
       );
 
-      /* ── THE SECOND PINNED FILE ────────────────────────────────────────────────────────
-         The fit the heart line adopted on 2026-11-29. It is inlined into NO bundle, and it is
-         the only file in this repository whose first pass asks the engine for the kind
-         `lowrank-softmax`. Without it that kind is code that nothing scores, and a wrong sign,
-         a transposed `V` or a dropped standardising step would still answer four classes for
-         every epoch and still stage a night. Pinned by its own digest, for the same reason as
-         the shipped file: a re-fit must not arrive under this name and be read as this one. */
+      /* ── THE SECOND PINNED FILE, AND THE ONE THE BUNDLE INLINES ──────────────────────
+         The fit the heart line adopted on 2026-11-29. `ECGDex.html` inlines it since 2026-11-30,
+         in place of the file above, and it is the only file in this repository whose first pass
+         asks the engine for the kind `lowrank-softmax`. A wrong sign, a transposed `V` or a
+         dropped standardising step would still answer four classes for every epoch and still
+         stage a night, so the kind is scored against stored posteriors below. Pinned by its own
+         digest, for the same reason as the file above: a re-fit must not arrive under this name
+         and be read as this one. Leg 8 holds the pin against the shell's own data block, so the
+         pin and the bundle cannot name two different files. */
       var lr = pin.lowrank;
       var lrModel = env.ecgLowrankStageModel;
       T.ok('the low-rank pin block is readable', !!(lr && lr.model && lr.shape && lr.first_pass), 'tests/vectors/ecgdex-stage-model.json carries no lowrank block');
@@ -123289,7 +123291,7 @@
         T.eq('…and the pinned number of coefficients', lrModel.coefficients, lr.shape.coefficients);
         T.eq('…and the pinned number of scaling constants', lrModel.scaling_constants, lr.shape.scaling_constants);
         T.eq(
-          '…and the same three input blocks as the shipped file, at the same columns',
+          '…and the same three input blocks as the earlier fit, at the same columns',
           lrModel.inputs.blocks
             .map(function (b) {
               return b.prefix + ':' + b.first + '+' + b.count;
@@ -123354,13 +123356,13 @@
         });
       };
       var names = ['full', 'no_effort_series', 'no_beats'];
-      /* BOTH FILES, THREE CASES EACH. The shipped file scores the `softmax` kind on both passes;
-         the adopted file scores `lowrank-softmax` on its first. The vector stores the posteriors
+      /* BOTH FILES, THREE CASES EACH. The earlier fit scores the `softmax` kind on both passes;
+         the inlined fit scores `lowrank-softmax` on its first. The vector stores the posteriors
          of both under their own ids, so one loop reads them and a file the lane could not read
          skips its own legs instead of silently scoring none. */
       var files = [
-        { tag: 'shipped', m: model },
-        { tag: 'low-rank', m: lrModel }
+        { tag: 'earlier fit', m: model },
+        { tag: 'inlined fit', m: lrModel }
       ];
       var worstAll = 0;
       var casesScored = 0;
@@ -124036,7 +124038,25 @@
           '8 · the evaluator and the feature block are loaded before the DSP',
           html.indexOf('src="stage-formula.js"') > 0 && html.indexOf('src="stage-formula.js"') < html.indexOf('src="ecgdex-dsp.js"')
         );
-        T.ok('8 · the model rides as a DATA block and never as script', /<script type="application\/json" id="ecBuiltinModel" src="ecg-two-pass-f4-lab-2026-11-24\.json">/.test(html));
+        /* THE PIN NAMES THE INLINED FILE, and this leg reads it from the pin rather than from a
+           literal of its own. A pull request that swaps the inlined fit must move the pin with the
+           shell, and a shell that names a file no pin holds reds here. The control below is the
+           other committed file of the line: the shell must NOT name it. */
+        var mpin = (env.stageVectors || {})['ecgdex-stage-model'] || null;
+        if (!mpin) {
+          T.skip('8 · the pinned name of the inlined file', 'tests/vectors/ecgdex-stage-model.json did not reach this lane');
+        } else {
+          var inl = mpin.inlined || {};
+          T.ok('8 · the pin names the file the bundle inlines', !!inl.file && !!inl.bundle, JSON.stringify(inl));
+          if (inl.file) {
+            T.ok(
+              '8 · the model rides as a DATA block and never as script, and it is the pinned inlined file',
+              new RegExp('<script type="application/json" id="ecBuiltinModel" src="' + inl.file.replace(/\./g, '\\.') + '">').test(html),
+              inl.file + ' is not the shell’s data block'
+            );
+            T.ok('8 · CONTROL · the shell names the other committed file of this line nowhere', html.indexOf(mpin.model.file) < 0, mpin.model.file + ' is still named in the shell');
+          }
+        }
       }
 
       /* ── 9 · THE APP TEXT STATES THE LIMITS, AND PUBLISHES NO DEEP AMOUNT ─────────────────────
@@ -124156,7 +124176,19 @@
             .join(' · '),
           ''
         );
-        T.ok('11 · the table answers for the model file this page inlines, by name', ecgSec.indexOf('ecg-two-pass-f4-lab-2026-11-24.json') >= 0, 'THIRD-PARTY.md does not name the ECG model file');
+        /* THE NAME COMES FROM THE PIN, so the table, the shell and the pin cannot name three
+           different files. The table answers for BOTH committed files of this line, because the
+           earlier fit stays in the repository and the paragraph states that it is inlined nowhere. */
+        var tpin = (env.stageVectors || {})['ecgdex-stage-model'] || null;
+        if (!tpin) {
+          T.skip('11 · the table answers for both committed files of this line', 'tests/vectors/ecgdex-stage-model.json did not reach this lane');
+        } else {
+          var tFiles = [tpin.inlined && tpin.inlined.file, tpin.model && tpin.model.file].filter(Boolean);
+          T.ok('11 · the pin names both committed files of this line', tFiles.length === 2, tFiles.join(' · '));
+          tFiles.forEach(function (fn) {
+            T.ok('11 · the table answers for the model file, by name: ' + fn, ecgSec.indexOf(fn) >= 0, 'THIRD-PARTY.md does not name ' + fn);
+          });
+        }
       } else {
         T.skip('11 · the licence table was read', 'env.docs carries no THIRD-PARTY.md in this lane');
       }

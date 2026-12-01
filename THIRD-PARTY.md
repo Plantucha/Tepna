@@ -350,28 +350,28 @@ model files.
 ## The data sets behind the ECG stage model
 
 `ecgdex-stage-features.js` computes the 357 columns that the coefficients of the ECG stage model of
-ECGDex describe. The coefficients themselves are now in this repository, in
-`ecg-two-pass-f4-lab-2026-11-24.json`. The file holds fitted numbers and no recording: no file of
-this line holds a sample of any recording, and no bundle fetches one.
+ECGDex describe. The coefficients themselves are in this repository, in two files of one line.
+`ECGDex.html` inlines `ecg-two-pass-f8o8-lab-2026-11-29.json`. It inlined
+`ecg-two-pass-f4-lab-2026-11-24.json` until 2026-11-30. Each file holds fitted numbers and no
+recording: no file of this line holds a sample of any recording, and no bundle fetches one.
 
-**A bundle owes the attribution notice when the model file enters it**, and that pull request landed
-on 2026-11-29: `ECGDex.html` now inlines `ecg-two-pass-f4-lab-2026-11-24.json`. Two of the licences
-below ask for attribution as a condition, so **the page now carries the notice**, above the licence
-ribbon: it names each of the 12 corpora below, it groups them under the 4 licences, and it gives the
-2 licence texts that ask for a notice. Each corpus name on that page is the string of the tables
-above and below, byte for byte, and the group `ECGDex stage formula wiring` of `tests/dex-tests.js`
-DERIVES the 12 names from this file rather than holding a list of its own. It reads the 13 fit names
-of the table below, then maps each name to the corpus cell of its own row — because 7 of the names
-sit in the EEG section's rows and the last row below points at them. So a renamed row reds the gate
-instead of drifting away from the page.
+**A bundle owes the attribution notice when the model file enters it**, and the first such pull
+request landed on 2026-11-29. Since 2026-11-30 the inlined file is
+`ecg-two-pass-f8o8-lab-2026-11-29.json`. Two of the licences below ask for attribution as a
+condition, so **the page carries the notice**, above the licence ribbon: it names each of the 12
+corpora below, it groups them under the 4 licences, and it gives the 2 licence texts that ask for a
+notice. Each corpus name on that page is the string of the tables above and below, byte for byte,
+and the group `ECGDex stage formula wiring` of `tests/dex-tests.js` DERIVES the 12 names from this
+file rather than holding a list of its own. It reads the 13 fit names of the table below, then maps
+each name to the corpus cell of its own row — because 7 of the names sit in the EEG section's rows
+and the last row below points at them. So a renamed row reds the gate instead of drifting away from
+the page.
 
-A SECOND file of this line is in the repository since 2026-11-30:
-`ecg-two-pass-f8o8-lab-2026-11-29.json`, the fit the heart line adopted on 2026-11-29. It holds
-fitted numbers and no recording either, and **no bundle inlines it**, so it adds no attribution duty
-to any page. The tables below need no row for it: its `fit.names` is the same 13 names, byte for
-byte, as the file above, so the 12 corpora and the 4 licences are the same 12 and the same 4. A
-future pull request that inlines it into a bundle owes the notice on that page, by the rule of the
-paragraph above and not by a new one.
+**The notice did not change when the inlined file changed, and no duty moved with it.** The two
+files hold the same `fit.names`: the same 13 names, byte for byte. So the 12 corpora and the 4
+licences are the same 12 and the same 4, and the tables below need no row for either file alone.
+`ecg-two-pass-f4-lab-2026-11-24.json` stays in the repository as the earlier fit of the same line.
+No bundle inlines it now, so it adds no attribution duty of its own to any page.
 
 The fit names 13 cohorts, and they reach 12 corpora: two of the names are two cohorts of one record.
 Seven of the names also fed the EEG models, so the section above already carries their rows; the

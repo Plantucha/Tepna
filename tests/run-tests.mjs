@@ -3744,10 +3744,12 @@ async function main() {
         return null;
       }
     })(),
-    /* THE SECOND ECG FILE — the fit the heart line adopted on 2026-11-29. Its own handle, because it
-       is NOT the shipped file: no bundle inlines it, and its first pass asks the engine for the kind
-       `lowrank-softmax`, which the shipped file does not. So this is the only file in the repository
-       that scores that kind, and the pin for it is `lowrank` in `tests/vectors/ecgdex-stage-model.json`. */
+    /* THE SECOND ECG FILE — the fit the heart line adopted on 2026-11-29, and the file `ECGDex.html`
+       inlines since 2026-11-30. Its own handle, because the handle above still reads the EARLIER fit,
+       which stays committed and which no bundle inlines now. Its first pass asks the engine for the
+       kind `lowrank-softmax`, which the earlier fit does not, so this is the only file in the
+       repository that scores that kind. The pin for it is `lowrank` in
+       `tests/vectors/ecgdex-stage-model.json`, and `inlined` there names it as the shell's own. */
     ecgLowrankStageModelDigest: (() => {
       try {
         return _nodeCrypto
