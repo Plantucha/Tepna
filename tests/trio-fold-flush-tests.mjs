@@ -64,9 +64,9 @@ function writeNight(root, day, slowRows) {
 
 /* `killAt` is a LINE, never a timer: the parent prints `▸ <night>  [i/n]` as it dispatches each night,
    so the signal lands at a known point in the plan instead of at a guessed millisecond. */
-function foldRun(src, out, { killAt } = {}) {
+function foldRun(src, out, { killAt, args = [] } = {}) {
   return new Promise((res) => {
-    const kid = spawn(process.execPath, ['tools/trio-batch.mjs', '--src', src, '--out', out, '--jobs', '1'], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
+    const kid = spawn(process.execPath, ['tools/trio-batch.mjs', '--src', src, '--out', out, '--jobs', '1', ...args], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
     let buf = '',
       log = '',
       killed = false;
@@ -106,7 +106,11 @@ const verdictsOf = (out) => {
 const tmp = mkdtempSync(join(tmpdir(), 'trio-flush-'));
 try {
   /* Three nights at `--jobs 1`, the middle one carrying ~1 MB of PPG rows: the kill fires on night 2's
-     dispatch line, with night 1 settled and night 3 never looked at. */
+     dispatch line, which is the SECOND night the pool dispatches in either direction.
+     ⚠️ WHICH night is unreached follows the DISPATCH ORDER, and that order is newest-first (the
+     default since the box fold starved its newest nights — see `OLDEST_FIRST` in trio-batch.mjs). So
+     the pool runs 01-03, then 01-02, and NIGHT 1 is the one nobody looks at. The order itself is
+     asserted on the control run below, off the parent's own dispatch lines. */
   const src = join(tmp, 'src');
   for (const day of [1, 2, 3]) writeNight(src, day, day === 2 ? 60000 : 0);
 
@@ -133,8 +137,8 @@ try {
       JSON.stringify({ files: rec.fileCount, set: rec.fileSetDigest })
     );
     const why = reasons(rec);
-    ok('a night nobody looked at is NOT-ATTEMPTED, which is what the resume re-plans', why['2026-01-03'] === 'not-attempted', JSON.stringify(why));
-    ok('…and a night the run DID reach does not borrow that reason', why['2026-01-01'] !== 'not-attempted', JSON.stringify(why));
+    ok('a night nobody looked at is NOT-ATTEMPTED, which is what the resume re-plans', why['2026-01-01'] === 'not-attempted', JSON.stringify(why));
+    ok('…and a night the run DID reach does not borrow that reason', why['2026-01-03'] !== 'not-attempted', JSON.stringify(why));
   }
 
   const killedVerdicts = verdictsOf(out);
@@ -181,6 +185,29 @@ try {
     '∅ …over the whole population, with nothing excluded',
     fullVerdicts && fullVerdicts.fold && fullVerdicts.fold.population.excluded === 0,
     JSON.stringify(fullVerdicts && fullVerdicts.fold && fullVerdicts.fold.population)
+  );
+  /* ── THE DISPATCH ORDER, read off the parent's OWN lines ──────────────────────────────────────
+     The pool takes the newest night first. That is what makes a run killed at the unit's
+     `TimeoutStartSec` deliver the most recent captures instead of re-folding a backlog it never gets
+     past: measured on vigil, 38 of 57 nights folded each day and the 19 newest never got an export.
+     `dispatchOrder` is pinned by `node tools/trio-batch.mjs --selftest`; THESE legs pin the WIRING,
+     which is the part the box actually runs. */
+  const dispatched = (log) => (log.match(/^▸ \d{4}-\d\d-\d\d/gm) || []).map((l) => l.slice(1).trim());
+  const J = (a) => JSON.stringify(a);
+  ok('🔴 the pool dispatches the NEWEST night first', J(dispatched(fullRun.log)) === J(['2026-01-03', '2026-01-02', '2026-01-01']), J(dispatched(fullRun.log)));
+
+  const outOld = join(tmp, 'out-oldest');
+  const oldRun = await foldRun(src, outOld, { args: ['--oldest-first'] });
+  ok('…and --oldest-first restores the chronological order', J(dispatched(oldRun.log)) === J(['2026-01-01', '2026-01-02', '2026-01-03']), J(dispatched(oldRun.log)));
+  ok('…over the same three nights either way, so the flag reorders the plan and never filters it', dispatched(oldRun.log).length === 3, J(dispatched(oldRun.log)));
+  const oldLedger = ledgerOf(outOld);
+  /* `at` is the only field that may differ: two runs over one corpus must not disagree about the
+     corpus because of the direction the pool handed the nights out. */
+  const strip = (r) => J({ ...r, at: null });
+  ok(
+    'the run record does not move with the direction — the ledger is identical but for its timestamp',
+    oldLedger != null && fullLedger != null && strip(oldLedger.folds[0]) === strip(fullLedger.folds[0]),
+    J({ newest: fullLedger && fullLedger.folds[0].nights.map((n) => n.key), oldest: oldLedger && oldLedger.folds[0].nights.map((n) => n.key) })
   );
 } finally {
   rmSync(tmp, { recursive: true, force: true });
