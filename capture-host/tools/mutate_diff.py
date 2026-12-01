@@ -99,7 +99,8 @@ from mutation_diff import (  # noqa: E402
     entry_before_in_source,
     function_of_mutant,
     kill_is_a_detection,
-    refutation_corroborated,
+    refutation_witnessed,
+    witness_run,
     mutant_changed_lines,
     mutant_file_line,
     survivor_location,
@@ -1375,6 +1376,7 @@ def main(argv=None) -> int:
     _claimed_keys = {e.get("key", "") for e in entries}
     _corroborated: set = set()
     _uncorroborated: list = []
+    _witnessed_by: dict[str, list[str]] = {}
     # EVERY detected kill of a claimed key, not one per key: two mutants sharing a key are two
     # separate refutation questions and the earlier answer used to be overwritten by the later one.
     for _k, _name in sorted(p for p in _detected_pairs if p[0] in _claimed_keys):
@@ -1383,22 +1385,25 @@ def main(argv=None) -> int:
             _uncorroborated.append((_k, "the mutant could not be located for an isolated re-run"))
             continue
         print(f"  ↻ a recorded claim would be REFUTED — re-running {_name} alone to corroborate", flush=True)
-        _second = None
-        try:
-            mut.run_one(_mod, only=_name, tests_override=_tst, clean=_cln, reuse=True)
-            _second = (
-                json.loads((_wk / "mutants" / (Path(_mod).name + ".meta")).read_text(encoding="utf-8"))
-                .get("exit_code_by_key", {})
-                .get(_name)
-            )
-        except (OSError, ValueError, AttributeError, KeyError, subprocess.SubprocessError):
-            _second = None  # a re-run that cannot be read corroborates NOTHING, so fail closed
-        _ok, _why = refutation_corroborated(_exit_by_pair.get((_k, _name)), _second)
+        # THE SECOND VOTE AND ITS WITNESS COME FROM ONE PROCESS THIS LINE STARTED. They used to come
+        # from `mut.run_one(..., reuse=True)` followed by a read of `exit_code_by_key` out of the
+        # REUSED work tree's `.meta` — a file the FIRST sweep wrote. Nothing cleared the key and
+        # nothing checked the file had moved, so a re-run that died before pytest recorded anything
+        # left the first sweep's exit code to answer as the second vote. Measured on #6328: 8 of 8
+        # claimed keys printed the corroboration line after every re-run died of pytest exit 4.
+        # Residue `2026-11-30-a-refutation-reads-its-second-vote-from-the-first-sweeps-file`.
+        _second, _witnesses = witness_run(_wk, _tst, _name)
+        _ok, _why = refutation_witnessed(_exit_by_pair.get((_k, _name)), _second, _witnesses)
         if _ok:
             # THE PAIR, so `classify` can tell a kill in this function from a kill in a sibling that
             # happens to carry the same changed line.
             _corroborated.add((_k, function_of_mutant(_name)))
-            print("    ✓ corroborated: killed again in isolation, so a distinguishing input exists", flush=True)
+            _witnessed_by[_k] = _witnesses
+            print(
+                f"    ✓ corroborated: killed again in isolation by {', '.join(_witnesses[:3])}"
+                + (f" and {len(_witnesses) - 3} more" if len(_witnesses) > 3 else ""),
+                flush=True,
+            )
         else:
             _uncorroborated.append((_k, _why))
             print(f"    ⊘ NOT refuted — {_why}", flush=True)
@@ -1466,6 +1471,12 @@ def main(argv=None) -> int:
     _blame["inherited"] = len(cls["inherited"])
     if _uncorroborated:
         verdict["uncorroborated_refutations"] = [{"key": k, "why": w} for k, w in _uncorroborated]
+    if _witnessed_by:
+        # THE EVIDENCE, not a count. A REFUTED verdict asks a reader to delete a recorded
+        # equivalence claim, and until this line the record carried one integer per mutant and no
+        # test name, so nobody could tell a real detection from a run that died before collection
+        # (residue `2026-11-30-a-corroborated-refutation-records-no-failing-test`).
+        verdict["refutation_witnesses"] = [{"key": k, "tests": v} for k, v in sorted(_witnessed_by.items())]
     verdict["classification"] = {
         k: [{kk: vv for kk, vv in x.items() if kk != "work"} for x in v] for k, v in cls.items()
     }
