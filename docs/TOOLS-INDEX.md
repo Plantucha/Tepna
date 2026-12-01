@@ -10,7 +10,7 @@ another name.
 ⚠️ This index helps by being SCANNABLE, not by matching your vocabulary. Read it end to end when
 you are about to build; a grep of it only finds the words its author happened to use.
 
-**381 tools** · 380 with a purpose line · **1 without**
+**382 tools** · 381 with a purpose line · **1 without**
 
 | tool | purpose |
 |---|---|
@@ -186,6 +186,7 @@ you are about to build; a grep of it only finds the words its author happened to
 | [`night-rule-horizon.mjs`](../tools/night-rule-horizon.mjs) | THE YEAR A DECLARED NIGHT RULE STOPS SCORING — measured, never read off the digits. |
 | [`no-network-surface-parity.mjs`](../tools/no-network-surface-parity.mjs) | NO-NETWORK SURFACE PARITY — the gate's scope is closed, not remembered. |
 | [`no-third-party-names.mjs`](../tools/no-third-party-names.mjs) | the name gate node tools/no-third-party-names.mjs # gate (exit 1 on a hit) node tools/no-third-party-names.mjs --json # the verdict alone |
+| [`nsrr-aai-overlap.mjs`](../tools/nsrr-aai-overlap.mjs) | DOES THE AAI MISS AROUSALS, OR COUNT A DIFFERENT EVENT? — a POOL SCORER, not a tool. |
 | [`nsrr-aai-validate.mjs`](../tools/nsrr-aai-validate.mjs) | DOES OXYDEX'S AUTONOMIC AROUSAL INDEX TRACK EXPERT-SCORED AROUSALS? |
 | [`nsrr-ahi-refit.mjs`](../tools/nsrr-ahi-refit.mjs) | Refits the shipped AHI surrogates against each of the four harmonized NSRR AHI definitions, and scores every refit under the band the owner ratified on 2026-10-13… |
 | [`nsrr-ahiest-validate.mjs`](../tools/nsrr-ahiest-validate.mjs) | DOES THE ELABORATE AHI ESTIMATE BEAT THE TRIVIAL ONE? — a POOL SCORER, not a tool. |
