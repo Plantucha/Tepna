@@ -34211,6 +34211,106 @@
       }
     );
 
+    /* ════ 7a-bis · THE CONTAINER PARTS NO FIXTURE REACHED ═══════════════════════════════════
+       `MUT-2026-12-01-crossnight-envelope.md`: Shrike planted 8 mutants, 5 died in the groups
+       above and 3 lived (E5 `:75`, E6 `:193`, E7 `:201`). All three sit in the CONTAINER — the
+       item ordering, the −2σ boundary and the change-block floor — and every group above builds
+       its items DATED, MEASURED and seven-or-more long, so no existing input reaches any of them.
+       Each assertion names the counterfactual its mutant publishes, so a regression states what
+       it broke instead of only reddening.
+       The engine is INJECTED (`:65` throws without `opts.crossNight`), so a stub engine is a
+       first-class caller here and not a test-only contrivance. */
+    group('Envelope container · ordering, the σ boundary and the change gate', 'crossnight-envelope', function (T) {
+      var CNE = env.CrossNightEnvelope;
+      if (!(CNE && CNE.build)) {
+        T.ok('CrossNightEnvelope.build present', false);
+        return;
+      }
+      var VDEF = {
+        id: 'v',
+        label: 'V',
+        unit: '',
+        goodDirection: 'up',
+        evidence: 'experimental',
+        get: function (it) {
+          return it.v;
+        }
+      };
+      var mk = function (items, cn) {
+        return CNE.build({ node: 'TEST', unit: 'night', items: items, metrics: [VDEF], crossNight: cn });
+      };
+      /* A stub engine answering a fixed stats object. `_shapeMetric`'s PROJECTION is the unit
+         under test for E6 and E7, so the cross-night MATH is deliberately out of the picture. */
+      var stubOf = function (st) {
+        return function () {
+          return st;
+        };
+      };
+
+      /* ── E5 · `:75` — AN UNDATED ITEM SORTS LAST, NEVER AT EPOCH 0 ─────────────────────────
+         The comparator's FIRST term `(a.t0 == null) - (b.t0 == null)` is the whole null-last rule
+         the builder's own comment states ("items with no t0 sort last, stable"). Drop it and
+         `null || 0` is 1970, so the undated recording takes index 0 and SHIFTS every later `x` in
+         every metric's index series: `slopePerIndex`, the half split and the baseline all
+         re-centre on it. Hand-derived on two items, the second undated:
+           pristine  [ 2026-05-02 → 10, (undated) → 99 ]   series[0].values.v = 10
+           mutant    [ (undated) → 99, 2026-05-02 → 10 ]   series[0].values.v = 99
+         The engine-facing series is captured as well as the published one, because the shift the
+         mutation causes is an ENGINE input before it is an export row. */
+      var seen = null;
+      var envU = mk(
+        [
+          { t0Ms: U(2026, 4, 2), v: 10 },
+          { t0Ms: null, v: 99 }
+        ],
+        function (series) {
+          seen = (series || []).slice();
+          return { n: series.length, trendLabel: 'stable' };
+        }
+      );
+      T.eq('E5 · the DATED recording leads the published series', (envU.series[0] || {}).t0Ms, U(2026, 4, 2));
+      T.eq('E5 · …and the undated recording sorts LAST, not at epoch 0', (envU.series[1] || {}).t0Ms, null);
+      T.eq('E5 · the leading row carries the dated VALUE, never the undated one', ((envU.series[0] || {}).values || {}).v, 10);
+      T.eq('E5 · the undated row renders no date (fmtDateUTC(null))', (envU.series[1] || {}).date, null);
+      T.eq('E5 · the row indices stay 0,1 in sorted order', (envU.series[0] || {}).i + ',' + (envU.series[1] || {}).i, '0,1');
+      T.eq('E5 · the ENGINE receives the dated value at x = 0', ((seen || [])[0] || {}).v, 10);
+      T.eq('E5 · …and the undated value last', ((seen || [])[1] || {}).v, 99);
+      T.eq('E5 · the undated point carries t null, never a 1970 stamp', ((seen || [])[1] || {}).t, null);
+
+      /* ── E6 · `:193` — THE −2σ CUT IS INCLUSIVE ────────────────────────────────────────────
+         The one assertion in this area pins that −1.70σ reads `below-1sigma`, never that −2.00
+         reads `below-2sigma`. Under `z < -2` a night sitting EXACTLY on the cut falls through to
+         the −1σ arm, so the loudest flag is withheld from the night that earned it. Both cuts and
+         both inner cuts are pinned, so a one-sided repair cannot green this. */
+      var zFlagAt = function (z) {
+        return mk([{ t0Ms: U(2026, 4, 1), v: 1 }], stubOf({ n: 8, zLatest: z, trendLabel: 'stable' })).metrics.v.baseline.flag;
+      };
+      T.eq('E6 · a night at EXACTLY -2σ flags below-2sigma (the cut is z <= -2, INCLUSIVE)', zFlagAt(-2), 'below-2sigma');
+      T.eq('E6 · the +2σ twin is inclusive the same way', zFlagAt(2), 'above-2sigma');
+      T.eq('E6 · just inside the outer cut stays below-1sigma', zFlagAt(-1.999), 'below-1sigma');
+      T.eq('E6 · exactly -1σ is inclusive too', zFlagAt(-1), 'below-1sigma');
+      T.eq('E6 · exactly +1σ likewise', zFlagAt(1), 'above-1sigma');
+      T.eq('E6 · a z inside ±1 flags nothing', zFlagAt(0), null);
+      T.eq('E6 · §∅ — an ABSENT z flags nothing, never a σ band', zFlagAt(null), null);
+
+      /* ── E7 · `:201` — THE CHANGE BLOCK NEEDS n ≥ 7 ────────────────────────────────────────
+         Shrike classed this EQUIVALENT: all eight shipped `*-cross.js` engines gate the bootstrap
+         at `if (n < 7) return { delta: null, ci: null }`, so the envelope's own `>= 7` is a second
+         gate over an already-refused input, and no bundle this build ships moves a value. The
+         engine is INJECTED, though, so the arm is reachable by any caller that brings an engine
+         without that floor, and the floor is an invariant of the envelope's OWN contract. It is
+         pinned here rather than written into the equivalence ledger: an assertion costs less than
+         a ledger entry and it needs no ratchet. */
+      var changeAt = function (n, delta) {
+        return mk([{ t0Ms: U(2026, 4, 1), v: 1 }], stubOf({ n: n, deltaHalves: delta, ci: [1, 5], trendLabel: 'stable' })).metrics.v.change;
+      };
+      T.eq('E7 · n = 5 publishes NO change block, even when the engine offers a delta', changeAt(5, 3), null);
+      T.eq('E7 · n = 6, one below the floor, still publishes none', changeAt(6, 3), null);
+      T.eq('E7 · n = 7 IS the floor and publishes the delta', (changeAt(7, 3) || {}).deltaFirstHalfToSecond, 3);
+      T.eq('E7 · …carrying the engine ci as ci95', JSON.stringify((changeAt(7, 3) || {}).ci95), '[1,5]');
+      T.eq('E7 · …and reading significance off that interval', (changeAt(7, 3) || {}).significant, true);
+      T.eq('E7 · §∅ — an ABSENT delta publishes no block at any n', changeAt(9, null), null);
+    });
     /* ════ 7b · NODE-EXPORT structural validator (validateNodeExport) ════ */
     group('Node-export validator — validateNodeExport', 'crossnight-envelope', function (T) {
       var CNE = env.CrossNightEnvelope;
