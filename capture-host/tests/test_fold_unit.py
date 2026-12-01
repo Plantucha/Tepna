@@ -14,9 +14,11 @@ decision, not two settings. A test on either alone would pass while the pair was
 """
 
 import os
+import re
 import stat
 import subprocess
 import sys
+import time
 
 import pytest
 
@@ -188,6 +190,109 @@ def test_a_complete_box_folds_its_captures_into_the_output_root(tmp_path):
     assert "--skip-existing" in argv
     assert "--jobs" not in argv
     assert (tmp_path / "out").is_dir(), "the output root is created before the fold runs"
+
+
+# ── ⏱ the deadline the wrapper derives ────────────────────────────────────────────────────────────
+# MEASURED on vigil: the 3 h runs of 2026-11-30 and 2026-12-01 each started 37 of 57 nights and each
+# was SIGTERMed at the cap with ONE night still folding, which left that night's folder part-written
+# and unstamped. The wrapper now ends the run before the cap instead. `systemctl` and
+# `systemd-analyze` are stubbed here, so what these tests read is the deadline the wrapper DERIVES
+# and never this rig's own units.
+
+
+def _deadline_box(tmp_path, *, load_state="loaded", cap="3h"):
+    env = _tree(tmp_path)
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    _stub(
+        bin_dir,
+        "systemctl",
+        f'case "$*" in\n  *LoadState*) echo "{load_state}" ;;\n  *TimeoutStartUSec*) echo "{cap}" ;;\nesac\n',
+    )
+    # Only the μs line of the real output is all digits, which is what the wrapper reads.
+    _stub(
+        bin_dir,
+        "systemd-analyze",
+        'case "$2" in\n  3h) echo "      μs: 10800000000" ;;\n  1h) echo "      μs: 3600000000" ;;\n'
+        '  5s) echo "      μs: 5000000" ;;\n  *) exit 1 ;;\nesac\n',
+    )
+    env["PATH"] = str(bin_dir) + os.pathsep + os.environ["PATH"]
+    return env
+
+
+def _argv(tmp_path):
+    return (tmp_path / "argv.txt").read_text().split("\n")
+
+
+def test_the_deadline_is_read_from_the_units_own_cap_and_is_never_a_constant_here(tmp_path):
+    """ONE CAP, NOT TWO. A constant in the wrapper is free to drift from the unit's own
+    TimeoutStartSec, which is E14 in NIGHT-0928-ERRORS-2026-09-29-BRIEF. Two different caps through
+    the same code must give two different deadlines, or the number is not being read."""
+    before = int(time.time())
+    r = _run(tmp_path, **_deadline_box(tmp_path, cap="3h"))
+    assert r.returncode == 0, r.stderr
+    argv = _argv(tmp_path)
+    assert "--deadline" in argv
+    three_h = int(argv[argv.index("--deadline") + 1])
+    assert three_h - before == pytest.approx(10800 - 120, abs=5), "the 3 h cap less the 120 s tail"
+    assert "3h" in r.stdout and "tail" in r.stdout
+
+    r2 = _run(tmp_path, **_deadline_box(tmp_path / "second", cap="1h"))
+    assert r2.returncode == 0, r2.stderr
+    one_h = int(_argv(tmp_path / "second")[_argv(tmp_path / "second").index("--deadline") + 1])
+    assert one_h < three_h, "a smaller cap gives an earlier deadline — the cap is read, not assumed"
+
+
+def test_the_derived_deadline_is_a_form_the_fold_tool_accepts(tmp_path):
+    """The two halves must agree: `trio-batch.mjs` reads 10 digits or more as epoch SECONDS, and
+    refuses anything it cannot read. A wrapper that emitted minutes would exit 2 every night."""
+    _run(tmp_path, **_deadline_box(tmp_path))
+    argv = _argv(tmp_path)
+    spec = argv[argv.index("--deadline") + 1]
+    assert re.fullmatch(r"[0-9]{10,}", spec), spec
+    assert int(spec) > time.time(), "a deadline already past would stop the run before its first night"
+
+
+def test_an_explicit_deadline_wins_over_the_units_cap(tmp_path):
+    env = _deadline_box(tmp_path)
+    env["TEPNA_FOLD_DEADLINE"] = "90m"
+    r = _run(tmp_path, **env)
+    assert r.returncode == 0, r.stderr
+    argv = _argv(tmp_path)
+    assert argv[argv.index("--deadline") + 1] == "90m"
+
+
+def test_a_unit_that_is_not_loaded_here_leaves_no_deadline(tmp_path):
+    """∅ There is no cap to end before, so there is no deadline — never a default wall invented
+    here. A hand run on a box with no such unit folds exactly as it does today."""
+    r = _run(tmp_path, **_deadline_box(tmp_path, load_state="not-found"))
+    assert r.returncode == 0, r.stderr
+    assert "--deadline" not in _argv(tmp_path)
+    assert "not loaded" in r.stdout
+
+
+def test_an_infinite_cap_leaves_no_deadline(tmp_path):
+    r = _run(tmp_path, **_deadline_box(tmp_path, cap="infinity"))
+    assert r.returncode == 0, r.stderr
+    assert "--deadline" not in _argv(tmp_path)
+    assert "no finite cap" in r.stdout
+
+
+def test_a_cap_this_cannot_read_leaves_no_deadline_and_says_so(tmp_path):
+    """∅ An unreadable cap is absent, never a guess. The line names the value it could not read."""
+    r = _run(tmp_path, **_deadline_box(tmp_path, cap="7 fortnights"))
+    assert r.returncode == 0, r.stderr
+    assert "--deadline" not in _argv(tmp_path)
+    assert "7 fortnights" in r.stdout
+
+
+def test_a_cap_no_larger_than_the_tail_leaves_no_deadline(tmp_path):
+    """A 5 s cap less a 120 s tail is a deadline before the start. The wrapper refuses to pass one:
+    the run would stop having folded nothing, and report a limit as if it were a result."""
+    r = _run(tmp_path, **_deadline_box(tmp_path, cap="5s"))
+    assert r.returncode == 0, r.stderr
+    assert "--deadline" not in _argv(tmp_path)
+    assert "tail" in r.stdout
 
 
 # ── deployment ────────────────────────────────────────────────────────────────────────────────────

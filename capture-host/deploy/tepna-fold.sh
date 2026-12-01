@@ -48,5 +48,52 @@ mkdir -p "$OUT"
 # `memory.max`, so the cgroup fence lowers the probe instead of killing the children it started.
 # `--skip-existing` makes a daily timer idempotent: a night already folded from the same inputs by the
 # same code is left alone.
+# ⏱ END BEFORE THE UNIT'S CAP, INSTEAD OF DYING UNDER IT.
+# MEASURED on this box, the 3 h runs of 2026-11-30 and 2026-12-01: each run started 37 of 57 planned
+# nights and each was SIGTERMed at the unit's TimeoutStartSec with ONE night still folding. On
+# 2026-12-01 the folder for 2026-11-11 then held 1 of the 6 files a folded night carries, and no
+# stamp. The unit itself read `failed` with `Result=timeout`, which no reader can tell apart from a
+# fold that broke.
+#
+# ONE CAP, NOT TWO. A constant here would be a second cap, free to drift from the unit's own — E14 in
+# NIGHT-0928-ERRORS-2026-09-29-BRIEF is that defect, a `--max-hours 5` beside a different
+# TimeoutStartSec. So this reads the cap FROM THE UNIT and subtracts the tail the run needs to write
+# its record and its verdict. This wrapper is the unit's only ExecStart step, so "now" is the unit's
+# own start to within a second.
+#
+# An absent unit, `infinity`, or a cap this cannot read leaves NO deadline, and the run then behaves
+# exactly as it does today. A wall nobody can read is absent, never a guess.
+UNIT="${TEPNA_FOLD_UNIT:-tepna-fold.service}"
+TAIL_SEC="${TEPNA_FOLD_DEADLINE_TAIL_SEC:-120}"
+deadline=()
+if [ -n "${TEPNA_FOLD_DEADLINE:-}" ]; then
+  # An explicit wall, for a hand run and for the tests. It wins over the unit's cap.
+  deadline=(--deadline "$TEPNA_FOLD_DEADLINE")
+  say "deadline: $TEPNA_FOLD_DEADLINE (TEPNA_FOLD_DEADLINE)"
+elif [ "$(systemctl show "$UNIT" -p LoadState --value 2>/dev/null || true)" = "loaded" ]; then
+  cap="$(systemctl show "$UNIT" -p TimeoutStartUSec --value 2>/dev/null || true)"
+  cap_us=""
+  case "$cap" in
+    '' | infinity) ;;
+    # `systemctl` prints the cap as `3h`, so the microseconds come from the one tool that parses a
+    # systemd timespan. The μs line is the only line of its output whose value is all digits.
+    # `|| true`: the pipeline fails under `pipefail` when the cap is not a timespan this parses, and
+    # an unreadable cap is an ABSENT deadline, not a dead fold.
+    *) cap_us="$(systemd-analyze timespan "$cap" 2>/dev/null | sed -n 's/^[^:]*:[[:space:]]*\([0-9][0-9]*\)$/\1/p' | head -1 || true)" ;;
+  esac
+  if [ -z "$cap_us" ]; then
+    say "no deadline: $UNIT declares TimeoutStartUSec=${cap:-<unreadable>}, which names no finite cap this can read"
+  elif [ "$((cap_us / 1000000 - TAIL_SEC))" -le 0 ]; then
+    say "no deadline: the ${TAIL_SEC}s tail is the whole of $UNIT's $cap cap, so a deadline would stop the run before it starts"
+  else
+    left="$((cap_us / 1000000 - TAIL_SEC))"
+    deadline=(--deadline "$(($(date +%s) + left))")
+    say "deadline in ${left}s — $UNIT's own TimeoutStartSec ($cap) less a ${TAIL_SEC}s tail for the run record"
+  fi
+else
+  say "no deadline: $UNIT is not loaded here, so there is no cap to end before"
+fi
+# NO `--jobs`. The planner probes, and since VIGIL-SELF-SUSTAINED-FOLDING it also reads this unit's own
+# `memory.max`, so the cgroup fence lowers the probe instead of killing the children it started.
 say "folding $SRC -> $OUT"
-exec "$NODE" "$ROOT/tools/trio-batch.mjs" --src "$SRC" --out "$OUT" --skip-existing
+exec "$NODE" "$ROOT/tools/trio-batch.mjs" --src "$SRC" --out "$OUT" --skip-existing "${deadline[@]}"
