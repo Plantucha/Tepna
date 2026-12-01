@@ -124049,11 +124049,10 @@
           var inl = mpin.inlined || {};
           T.ok('8 · the pin names the file the bundle inlines', !!inl.file && !!inl.bundle, JSON.stringify(inl));
           if (inl.file) {
-            T.ok(
-              '8 · the model rides as a DATA block and never as script, and it is the pinned inlined file',
-              new RegExp('<script type="application/json" id="ecBuiltinModel" src="' + inl.file.replace(/\./g, '\\.') + '">').test(html),
-              inl.file + ' is not the shell’s data block'
-            );
+            /* A PLAIN STRING SEARCH, not a built regular expression: the whole opening tag is
+               literal, so there is nothing to escape and nothing to escape WRONGLY. */
+            var wantTag = '<script type="application/json" id="ecBuiltinModel" src="' + inl.file + '">';
+            T.ok('8 · the model rides as a DATA block and never as script, and it is the pinned inlined file', html.indexOf(wantTag) >= 0, inl.file + ' is not the shell’s data block');
             T.ok('8 · CONTROL · the shell names the other committed file of this line nowhere', html.indexOf(mpin.model.file) < 0, mpin.model.file + ' is still named in the shell');
           }
         }
