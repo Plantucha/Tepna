@@ -1721,6 +1721,30 @@ _SELFTEST_FAULTS = [
     ),
     # A `string_role` that places nothing as INTERFACE restores the old blanket exclusion in silence.
     ("string_role", lambda line, start, end: (M.ROLE_PROSE, "flattened"), "\u00a75 misplaced"),
+    # ── the witness checks, one row per sentence the selftest can print ──────────────────────────
+    # THREE rows over `refutation_witnessed`, because its selftest prints two different sentences and
+    # the first of them is an `or` whose halves need separate plants (the same shape as
+    # `kill_is_a_detection` above). A stub that accepts a witness-less kill trips the boolean half; a
+    # stub that keeps the boolean and empties the reason trips the message half; a stub that refuses
+    # everything trips the POSITIVE check, without which `return False, ...` over every input passes.
+    (
+        "refutation_witnessed",
+        lambda first, second, ids: (True, ""),
+        "a kill with no witness was corroborated",
+    ),
+    (
+        "refutation_witnessed",
+        lambda first, second, ids: (False, ""),
+        "a kill with no witness was corroborated",
+    ),
+    (
+        "refutation_witnessed",
+        lambda first, second, ids: (False, "named no test"),
+        "two detections with a named witness were refused",
+    ),
+    # And a parse that names nothing leaves a REFUTED verdict with no evidence, which is the whole
+    # defect this instrument closes.
+    ("failing_node_ids", lambda out: [], "the witness parse changed"),
 ]
 
 
@@ -5695,3 +5719,60 @@ def test_interface_detail_places_nothing_over_an_EMPTY_pair():
     """Zero removed and zero added lines are BALANCED, and the absence is reported by iterating
     nothing rather than by a guard — the quiet direction either way, pinned here."""
     assert M.interface_detail([], []) is None
+
+
+# ── the refutation instrument: the witness, not just the vote ─────────────────────────────────────
+# Residue `2026-11-30-a-corroborated-refutation-records-no-failing-test` and
+# `2026-11-30-a-refutation-reads-its-second-vote-from-the-first-sweeps-file`. A REFUTED verdict asks a
+# reader to DELETE a recorded equivalence claim, so it owes the name of a test that observed the
+# mutant — and an exit code read out of a file an earlier sweep wrote is not that.
+
+
+def test_a_witness_line_drops_the_message_even_when_the_message_says_FAILED():
+    """The node id ends at the first ` - `, so an assertion message cannot forge a second witness."""
+    assert M.failing_node_ids("FAILED tests/a.py::t1 - AssertionError: FAILED tests/forged.py::no") == [
+        "tests/a.py::t1"
+    ]
+
+
+def test_an_ERROR_line_is_a_witness_and_a_collection_error_is_not_lost():
+    assert M.failing_node_ids("ERROR tests/b.py::t2 - fixture 'x' not found") == ["tests/b.py::t2"]
+
+
+def test_a_keyword_with_no_node_id_yields_NOTHING_rather_than_an_empty_string():
+    """An empty string in the list would satisfy every `if node_ids` below it and read as evidence."""
+    assert M.failing_node_ids("FAILED \nFAILED   \nERROR \n") == []
+
+
+def test_a_repeated_failure_is_named_once_and_order_is_the_runs_order():
+    out = "FAILED tests/b.py::t2\nFAILED tests/a.py::t1\nFAILED tests/b.py::t2\n"
+    assert M.failing_node_ids(out) == ["tests/b.py::t2", "tests/a.py::t1"]
+
+
+def test_a_line_that_is_not_a_summary_line_is_no_witness():
+    """`failed` in prose, and the keyword not at the start, both name nothing."""
+    assert M.failing_node_ids("1 failed, 996 passed\nsome prose FAILED tests/x.py::t\n") == []
+
+
+def test_an_indented_summary_line_is_still_read():
+    """pytest indents the summary under some plugins, so the keyword is matched after a strip."""
+    assert M.failing_node_ids("   FAILED tests/a.py::t1 - boom\n") == ["tests/a.py::t1"]
+
+
+@pytest.mark.parametrize(
+    "first,second,ids,why_fragment",
+    [
+        (3, 1, ["tests/a.py::t"], "the first kill is not a detection"),
+        (1, 3, ["tests/a.py::t"], "did not corroborate"),
+        (1, None, ["tests/a.py::t"], "no exit code was recorded"),
+        (1, 1, [], "named no test"),
+    ],
+)
+def test_a_refutation_without_two_detections_AND_a_named_test_is_refused(first, second, ids, why_fragment):
+    ok, why = M.refutation_witnessed(first, second, ids)
+    assert not ok
+    assert why_fragment in why
+
+
+def test_two_detections_with_a_named_witness_are_a_refutation():
+    assert M.refutation_witnessed(1, 1, ["tests/a.py::t1"]) == (True, "")
