@@ -99,7 +99,14 @@ AGENT="${AGENT%%-}"
 printf '%s' "$AGENT" | grep -qE '^[a-z][a-z0-9_-]{0,31}$' || die "derived agent name is not legal: $AGENT"
 
 REPO="$(git -C "$(dirname "$HANDOFF")" rev-parse --show-toplevel)"
-case "$WT" in /*) WT_ABS="$WT" ;; *) WT_ABS="$(cd "$REPO" && cd "$(dirname "$WT")" 2>/dev/null && pwd)/$(basename "$WT")" || WT_ABS="$REPO/$WT" ;; esac
+# A relative handoff path (`../wt-<slug>`) names the TREE, not the disk. `..` of the primary checkout
+# is the root filesystem, which held 100 MB free on 2026-12-01 (board #10637), so the tree goes under
+# the root `wt-new.mjs` chooses by free space. An absolute path is the author's explicit choice.
+case "$WT" in
+  /*) WT_ABS="$WT" ;;
+  *) WT_ROOT="$(node "$(dirname "$0")/wt-new.mjs" --root)" || die "no worktree root has room — node tools/wt-new.mjs --roots" 3
+     WT_ABS="$WT_ROOT/$(basename "$WT")" ;;
+esac
 
 printf 'unit %s · bird %s · agent %s\n' "$SLUG" "$BIRD" "$AGENT" >&2
 printf '  branch   %s\n  worktree %s\n' "$BRANCH" "$WT_ABS" >&2

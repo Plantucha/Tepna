@@ -170,7 +170,20 @@ export function main(argv) {
   } else ref.push('unread: the handoff names no branch');
   const wt = f.worktree || (/~?\.{0,2}\/?wt-[a-z0-9-]+/.exec(text) || [])[0] || '';
   if (wt) {
-    const abs = wt.startsWith('~') ? path.join(homedir(), wt.slice(1)) : path.resolve(wt);
+    let abs = wt.startsWith('~') ? path.join(homedir(), wt.slice(1)) : path.resolve(wt);
+    /* unit-launch.sh places a relative `../wt-<slug>` under the root wt-new.mjs chose, which may be
+       another volume. Before reading it as absent, ask git for a worktree with the same name. */
+    if (!existsSync(abs) && !path.isAbsolute(wt) && !wt.startsWith('~')) {
+      try {
+        const want = path.basename(wt);
+        const hit = run('git', ['worktree', 'list', '--porcelain'])
+          .split('\n')
+          .filter((l) => l.startsWith('worktree '))
+          .map((l) => l.slice(9))
+          .find((p) => path.basename(p) === want);
+        if (hit) abs = hit;
+      } catch {}
+    }
     ref.push(`worktree ${wt}: ${existsSync(abs) ? `present${existsSync(path.join(abs, 'node_modules')) ? '' : ' — node_modules ABSENT, symlink it (CLAUDE.md §👥.1)'}` : 'absent'}`);
   }
   out += section('REF', ref.join('\n'));
