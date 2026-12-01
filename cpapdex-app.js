@@ -155,6 +155,37 @@ import { CpapRender } from './cpapdex-render.js';
 
   /* decode every file in the clusters → sessions → night(s) */
   var LOADED_NIGHTS = [];
+  /* CPAP-CLOCK-CONSUMER §4 — the box's measured AS11 clock, one `Tepna_CPAPCLOCK.json` per card night.
+     Each session takes the companion whose window covers ITS start (CpapDsp.clockAlignment), so a
+     multi-night drop never lends one night's offset to another. Kept across drops like the nights. */
+  var CLOCK_COMPANIONS = [];
+  function addClockCompanion(c) {
+    var dup = CLOCK_COMPANIONS.some(function (x) {
+      return x.night === c.night && x.offsetSec === c.offsetSec && x.windowDeviceEpochS[0] === c.windowDeviceEpochS[0];
+    });
+    if (!dup) CLOCK_COMPANIONS.push(c);
+  }
+  /* The night header's clock line. It names the rung on every night, aligned or not (§3: the page
+     always names its source). The badge is on the offset, the number it qualifies. */
+  function clockLine(ca) {
+    if (!ca) return '';
+    var MR = global.MetricRegistry;
+    if (ca.shiftMs == null) return 'device clock \u2014 not aligned' + (ca.reason ? ' (' + ca.reason + ')' : '');
+    var tier = ca.rungLevel === 1 ? 'measured' : 'emerging';
+    var b = MR && MR.badge ? MR.badge(tier, 'AS11 clock read against the capture box, ' + (ca.anchors != null ? ca.anchors + ' anchors' : 'anchors unstated') + ' on this night') + ' ' : '';
+    var min = ca.offsetSec / 60;
+    return (
+      b +
+      'clock aligned \u00b7 AS11 ' +
+      Math.abs(min).toFixed(1) +
+      ' min ' +
+      (ca.offsetSec > 0 ? 'fast' : 'slow') +
+      (ca.zoneShiftMin ? ' \u00b7 zone ' + (ca.zoneShiftMin > 0 ? '+' : '') + ca.zoneShiftMin + ' min' : '') +
+      ' \u00b7 ' +
+      (ca.rungLevel === 1 ? 'measured on the disciplined box clock' : 'host-relative, not real time') +
+      (ca.mixed ? ' \u00b7 sessions differ' : '')
+    );
+  }
   var CURRENT = null; // the night shown in the single-night detail (latest)
 
   /* paint results: a Longitudinal card (when ≥2 nights) + the latest night's full detail.
@@ -210,7 +241,8 @@ import { CpapRender } from './cpapdex-render.js';
         CURRENT.nSessions +
         ' session' +
         (CURRENT.nSessions === 1 ? '' : 's') +
-        '</div>';
+        '</div>' +
+        (CURRENT.clockAlignment ? '<div class="nh-meta nh-clock">' + clockLine(CURRENT.clockAlignment) + '</div>' : '');
       hdr.style.display = 'block';
     }
     var ex = $('exportBtn');
@@ -307,8 +339,15 @@ import { CpapRender } from './cpapdex-render.js';
           }
         }
       });
+      /* CPAP-CLOCK-CONSUMER §4 "apply once": the shift moves the decoded EDF set BEFORE the session
+         build, so the session, its events and the BRP raw axis all follow from one shift. The therapy
+         record is the one buildSessionFromEdf reads its clock from. */
+      var _ther = set.PLD || set.BRP || set.SA2;
+      var _al = CpapDsp.clockAlignment(CLOCK_COMPANIONS, _ther && _ther.clock ? _ther.clock.t0Ms : null);
+      if (_al.shiftMs != null) CpapDsp.shiftEdfSet(set, _al.shiftMs);
       var sess = CpapDsp.buildSessionFromEdf(set, { fname: (c.files.PLD || c.files.BRP || {}).name || null });
       if (sess) {
+        sess.clockAlignment = _al;
         // Retain the raw 25 Hz BRP flow for the live-vs-SD comparator — APP-LAYER ONLY (not exported,
         // no fixture/gate impact). One flow array per session on the loaded nights; used only when the
         // user opts in to a live comparison. `recording` is the EDF recording_id (device identity).
@@ -346,7 +385,9 @@ import { CpapRender } from './cpapdex-render.js';
       cur._lastEnd = Math.max(cur._lastEnd, end);
     });
     var nights = groups.map(function (g) {
-      return CpapDsp.buildNight(g.ss);
+      var nn = CpapDsp.buildNight(g.ss);
+      nn.clockAlignment = CpapDsp.nightClockAlignment(nn.sessions); // before the STR rule reads it
+      return nn;
     });
     // STR.edf daily summary (CPAPDEX-STR-SUMMARY-INGEST): the device's own declared mode + RERA + CSR +
     // prescription. It carries no timestamp prefix and no FILE_TYPES suffix, so it never clustered into
@@ -518,6 +559,17 @@ import { CpapRender } from './cpapdex-render.js';
           parsed = JSON.parse(rd.result);
         } catch {
           peerMsgs.push(f.name + ' (invalid JSON)');
+          done();
+          return;
+        }
+        // CPAP-CLOCK-CONSUMER §4 — the measured CPAP clock companion, read BEFORE the peer path (which
+        // would report it as an unrecognized export). A malformed one is ignored with a word, never guessed.
+        if ((parsed && parsed.schema === CpapDsp.CPAP_CLOCK_SCHEMA) || /(^|[\\/])Tepna_CPAPCLOCK\.json$/i.test(f.name)) {
+          var _cc = CpapDsp.parseClockCompanion(parsed, f.name);
+          if (_cc) {
+            addClockCompanion(_cc);
+            peerMsgs.push('CPAP clock' + (_cc.night ? ' ' + _cc.night : ''));
+          } else peerMsgs.push(f.name + ' (malformed CPAP clock file, ignored)');
           done();
           return;
         }

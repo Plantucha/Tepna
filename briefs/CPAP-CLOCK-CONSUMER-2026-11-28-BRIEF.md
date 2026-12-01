@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
-**Status:** IN-PROGRESS — 2026-11-28 (the first diff of the CPAPDex unit; units 2 to 4 of board #9602 are open) · **Created:** 2026-11-28
+**Status:** IN-PROGRESS — 2026-12-01 (unit 2 is built and gated, verified 2026-12-01; unit 3 is open) · **Created:** 2026-11-28
 
 **Follows:** `AS11-CLOCK-DISCIPLINE-2026-08-24-BRIEF.md`, `POOLED-CLOCK-FIT-2026-07-31-BRIEF.md`, `CPAP-CLOCK-LONGITUDINAL-SEGMENT-2026-08-21-BRIEF.md` · **Affects:** `cpapdex-dsp.js`, `cpapdex-app.js`, `cpapdex-fusion.js`, `cpapdex-render.js`, `integrator-dsp.js`, `integrator-render.js`, `tests/dex-tests.js`
 
@@ -90,27 +90,27 @@ Rules:
 
 ## 4 · Unit 2 — CPAPDex
 
-- [ ] **Route the file.** `cpapdex-app.js` `handleFileList` sends every `.json` to the peer-export path
+- [x] **Route the file.** `cpapdex-app.js` `handleFileList` sends every `.json` to the peer-export path
       today. Read a file named `Tepna_CPAPCLOCK.json` or with `schema: "tepna.cpap-clock/1"` as a
       companion, before the peer path. A malformed companion is ignored with a status line, never
       guessed.
-- [ ] **Pure function in the DSP.** `CpapDsp.clockAlignment(companions, sessionDeviceStartMs)` returns
+- [x] **Pure function in the DSP.** `CpapDsp.clockAlignment(companions, sessionDeviceStartMs)` returns
       `{ rung, offsetSec, zoneShiftMin, shiftMs, source, anchors, spanS, measuredAtMs, hostSync,
       reason }`. All numbers are `null` on rung 4. CPAPDex does not carry `clock.js`, so the function
       uses no `DexClock` (§3 of `CLAUDE.md`).
-- [ ] **Apply once.** On rung 1 or 2, add `shiftMs` to every `tMs` and `t0Ms` of the night: sessions,
+- [x] **Apply once.** On rung 1 or 2, add `shiftMs` to every `tMs` and `t0Ms` of the night: sessions,
       events, the BRP raw axis, the STR summary boundaries. Apply it at one point, after the parse and
       before the night build, so that no path shifts twice.
-- [ ] **Export.** `cpapBuildExport` writes `recording.clockAlignment` with the fields above. On rung 4
+- [x] **Export.** `cpapBuildExport` writes `recording.clockAlignment` with the fields above. On rung 4
       the export states `rung: "none"` and the reason (`no-companion` when no file came with the EDFs).
       The event `t` strings follow the shifted `tMs`.
-- [ ] **Page.** The night header names the rung and the offset, with a badge from
+- [x] **Page.** The night header names the rung and the offset, with a badge from
       `MetricRegistry.badge()`. Rung 2 reads "host-relative". Rung 4 reads "device clock — not aligned".
-- [ ] **Tests.** `tests/dex-tests.js`: the sign (a +1300 s companion moves `tMs` earlier), the zone term
+- [x] **Tests.** `tests/dex-tests.js`: the sign (a +1300 s companion moves `tMs` earlier), the zone term
       (−240 → −300 gives −60 min more), coverage by window, the `offsetSec: null` fall-through, the
       `held: false` rung 2, and rung 4 with no companion. A committed synthetic twin fixture carries a
       companion; the corpus fixtures carry none, so they keep rung 4 and their event times.
-- [ ] **Gates.** A DSP and export change moves `manifestHash` and `computeHash`. Regenerate the CPAPDex
+- [x] **Gates.** A DSP and export change moves `manifestHash` and `computeHash`. Regenerate the CPAPDex
       fixtures, run `npm run check`, `Dex-Test-Suite.html?full` and `verify-fixtures.mjs`. The changeset
       is MINOR: a new export field, compatible.
 
