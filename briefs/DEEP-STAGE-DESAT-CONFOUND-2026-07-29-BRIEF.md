@@ -7,6 +7,11 @@
 
 # Called-Deep carries 3.4× the desaturations of Light — N3 should carry the fewest
 
+> **Night labels are ordinals, not dates (de-dated 2026-12-01).** Nights 1 to 6 are the nights this
+> brief names, in capture order. The ordinals are local to this brief. A night here is one of the owner's
+> own sleep recordings, and the owner ruled on 2026-09-24 that per-night values stay off the public repo.
+> Run dates and brief filenames keep their dates. Corpus windows, clock-era boundaries and the split cut points also keep their dates, because they name no single night's value.
+
 The REM investigation ran §5's cross-signal falsifier (*"REM should carry more and longer
 desaturations, and OxyDex publishes those per night"*) and the REM answer came back underpowered. The
 **Deep** answer did not. It is the most statistically solid result that investigation produced, and it
@@ -545,8 +550,8 @@ IMU discarded — and finding it there is what prompted auditing my own harness.
 |---|---|
 | ECG available across the corpus | 8371 MB |
 | used by the §9 probe | **6264 MB — 74.8 %** |
-| worst night (2026-07-18, 83 fragments) | **25.6 %** |
-| 2026-07-16 / 07-17 | 32.8 % / 33.6 % |
+| worst night (night 3, 83 fragments) | **25.6 %** |
+| night 1 / night 2 | 32.8 % / 33.6 % |
 
 **The fix was not a better fragment picker.** `trio-batch.mjs` OWNS session merging and the night
 definition, and since `#569` the ECGDex export carries per-epoch `vlf/lf/hf/totalPower`. So the probe
@@ -769,7 +774,7 @@ in §11a; read that instead of this paragraph.**
 sleep — say 15–20 % of the night — Deep-epoch contamination could reach **~27–36 %**, which is below 50 %
 but no longer by an order of magnitude. Ruling that out needs the events matched to staged epochs, which
 needs per-night clock alignment (see `cpap-clock-42min-offset`: the ResMed ran 42 min behind on
-2026-07-26, and the Integrator caught it). **The prevalence bound above is alignment-INDEPENDENT** — it
+night 4, and the Integrator caught it). **The prevalence bound above is alignment-INDEPENDENT** — it
 counts event-seconds against recorded seconds within one device's own file — which is why it is reported
 first and separately.
 
@@ -885,7 +890,7 @@ rather than excluded"* stands. What falls is the specific claim that 26.1 % is a
 
 **Cheap to settle, and the inputs now exist.** Per-night offsets are measurable from the same files by
 the method #1581 used (cross-correlate band-passed H10 ACC against `_BRP.edf` flow), and the 42-minute
-skew `cpap-clock-42min-offset` records for 2026-07-26 is the pre-step cohort's value, not an anomaly.
+skew `cpap-clock-42min-offset` records for night 4 is the pre-step cohort's value, not an anomaly.
 Redo the join with a **per-night** offset rather than a swept global one and the number stops being a
 range. ⚠️ Split the corpus at the step; a single linear drift fit through it renders the jump as
 scatter and refuses every night (measured — 168 s/day, residual SD 544 s, 0 of 23 drift-consistent).
@@ -1011,8 +1016,8 @@ populations. That is a smaller change than §11d implied and it is the honest on
 nights can carry a measured number, and the 35 cannot, and a single figure over both hides which is
 which.
 
-⚠️ **Two of the 20 anchors are visibly wrong and survive `all-confident`:** `2026-08-03` at **+2490 s**
-and `2026-08-04` at **−430 s**, against neighbours clustered at ~+1270 s. Both carry the lowest
+⚠️ **Two of the 20 anchors are visibly wrong and survive `all-confident`:** night 5 at **+2490 s**
+and night 6 at **−430 s**, against neighbours clustered at ~+1270 s. Both carry the lowest
 correlations in the set (`r` 0.19 / 0.15). Marking every night confident makes the segmenter treat
 them as genuine **steps** — that is where 10 segments comes from, against 5 under `r ≥ 0.30`. A
 per-night wiring must gate its anchors on `r`, and that threshold is a judgement this brief has not
