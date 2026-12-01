@@ -99,7 +99,10 @@ from mutation_diff import (  # noqa: E402
     entry_before_in_source,
     function_of_mutant,
     kill_is_a_detection,
+    claim_covers,
+    claimed_pairs,
     refutation_witnessed,
+    witness_could_not_look,
     witness_run,
     mutant_changed_lines,
     mutant_file_line,
@@ -1373,13 +1376,28 @@ def main(argv=None) -> int:
     # in clear text (9 high alerts on #3511, all 31 flows sourced at this one line).
     _detected_pairs = {(k, full) for (k, full), ec in _exit_by_pair.items() if kill_is_a_detection(ec)[0]}
     verdict_survivor_keys = {sv.get("key") for sv in verdict["survivors"]}
-    _claimed_keys = {e.get("key", "") for e in entries}
+    # 🔴 THE MODULE TRAVELS WITH THE KEY. This was a set of keys alone, while `entries` already carried
+    # `module` — so a claim filed against `nightqc.py` matched an identical-text mutant in ANY other
+    # module in scope, and the gate then re-ran that stranger's mutant to settle this claim. The ledger
+    # holds 10 keys today that more than one module files (`nightqc.py` and `solid_night_inputs.py`
+    # share two), so a diff over a pair of them reaches it. Heron reported it, board #10827, 2026-12-01.
+    # An entry with NO key is dropped: `e.get("key", "")` put `""` in the set, and an empty key is an
+    # absence, never a claim about the mutant whose changed text happens to be empty (§∅).
+    # The decision is `mutation_diff.claim_covers`, where the gate's own suite covers and mutates it.
+    _claimed_pairs = claimed_pairs(entries)
+    _claimed_keys = {_k for _m, _k in _claimed_pairs}
+
     _corroborated: set = set()
     _uncorroborated: list = []
+    # DECLARED HERE because the corroboration loop below fills it too: a second vote that died in
+    # pytest's own usage exit examined nothing, which is an unchecked claim and not a disagreement.
+    _unchecked_after_isolation: list = []
     _witnessed_by: dict[str, list[str]] = {}
     # EVERY detected kill of a claimed key, not one per key: two mutants sharing a key are two
     # separate refutation questions and the earlier answer used to be overwritten by the later one.
-    for _k, _name in sorted(p for p in _detected_pairs if p[0] in _claimed_keys):
+    for _k, _name in sorted(
+        p for p in _detected_pairs if claim_covers(p[0], _work_of_mutant.get(p[1], (None,))[0], _claimed_pairs)
+    ):
         _mod, _wk, _tst, _cln = _work_of_mutant.get(_name, (None, None, None, None))
         if not _name or _wk is None:
             _uncorroborated.append((_k, "the mutant could not be located for an isolated re-run"))
@@ -1404,6 +1422,11 @@ def main(argv=None) -> int:
                 + (f" and {len(_witnesses) - 3} more" if len(_witnesses) > 3 else ""),
                 flush=True,
             )
+        elif _blind := witness_could_not_look(_second):
+            # NOT A VOTE. `_uncorroborated` presumes the re-run looked and disagreed; this one never
+            # collected a test, so the claim is UNCHECKED and the gate reports the absence (§∅).
+            _unchecked_after_isolation.append((_k, _blind))
+            print(f"    ⊘ UNCHECKED — {_blind}", flush=True)
         else:
             _uncorroborated.append((_k, _why))
             print(f"    ⊘ NOT refuted — {_why}", flush=True)
@@ -1416,7 +1439,6 @@ def main(argv=None) -> int:
     # It is cheap because it is rare and narrow: it runs for claimed keys only, never for the thousands
     # of unclaimed mutants, and a claim with no result is already the exceptional case.
     _settled_late: dict = {}
-    _unchecked_after_isolation: list = []
     for _k in sorted(_claimed_keys & generated_keys):
         if _k in verdict_survivor_keys or any(_p[0] == _k for _p in _corroborated) or _exit_by_key.get(_k) is not None:
             continue
@@ -1426,6 +1448,12 @@ def main(argv=None) -> int:
         _mod, _wk, _tst, _cln = _work_of_mutant.get(_name, (None, None, None, None))
         if not _name or _wk is None:
             _unchecked_after_isolation.append((_k, "the mutant could not be located for an isolated run"))
+            continue
+        if not claim_covers(_k, _mod, _claimed_pairs):
+            # `_mutant_of_key` keeps ONE mutant per key, so the mutant left under a shared key can
+            # belong to a module that filed no claim on it. Settling the key off that stranger's run
+            # answers the wrong question; leaving it unsettled fails closed into `not_decided`, which
+            # refuses rather than answers.
             continue
         print(f"  ↻ a recorded claim has no result — running {_name} alone to settle it", flush=True)
         try:
@@ -1462,7 +1490,7 @@ def main(argv=None) -> int:
         _corroborated,
         generated=generated_keys,
         not_required=not_required_keys,
-        unchecked={_k for _k, _ in _unchecked_after_isolation},
+        unchecked=dict(_unchecked_after_isolation),
         baseline=load_survivor_baseline(a.base),
     )
     # SET BESIDE THE SPLIT, not beside the print. `emit` reads `_blame` on every exit below this
