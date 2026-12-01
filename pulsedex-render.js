@@ -546,7 +546,7 @@ function renderWTTable(r) {
   const baseHdr = welltoryData && welltoryData.header.length ? welltoryData.header : WT_COLS;
   // §🎫 — the header badges each column for both rows. fallback=false: a Welltory column with no
   // PulseDex registry row draws no disc, never a fabricated `experimental` one.
-  document.getElementById('wtHead').innerHTML = WT_COLS.map((h) => `<th>${evBadge(h, false)}${h}</th>`).join('');
+  document.getElementById('wtHead').innerHTML = WT_COLS.map((h) => `<th>${evBadge(h, false)}${escapeHTML(h)}</th>`).join('');
   const rawCols = WT_COLS.map((h) => (obj[h] === undefined || obj[h] === null ? '—' : obj[h]));
   const wtCols = WT_COLS.map((h) => {
     const i = baseHdr.indexOf(h);
