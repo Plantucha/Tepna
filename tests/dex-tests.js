@@ -57911,6 +57911,57 @@
       T.ok('ANTI-VACUITY · buildLongitudinal returned a real block', D.buildLongitudinal(two).nights === 2 && typeof D.buildLongitudinal(two).compliancePct === 'number');
     });
 
+    /* ∅ AN UNDATED EXPORT ELEMENT DOES NOT LEAD THE CLINICAL SPAN (`ABS-2026-12-01-cpapdex-render.md`,
+       raised 2026-11-20 and left KNOWN twice). `cpapClinicalSummary` sorted `review.elements` on
+       `(recording.startEpochMs || 0)`, so an element whose stamp never parsed became epoch 0, took
+       `els[0]`, and drove the whole header range to an em dash while every other element carried a
+       real stamp. Fleet family: RESIDUE
+       `2026-11-16-the-absent-stamp-sort-key-defaults-to-1970-across-the-fleet` (fixed #5274).
+       The §∅ ruling of 2026-09-17 governs the shape: this is reduced COVERAGE, not a discontinuity,
+       so the dated span is published and the undated elements are ANNOTATED beside it. With no stamp
+       anywhere there is no span at all, and the em dash is then the correct refusal. */
+    group('∅ CPAPDex clinical summary — an undated element neither leads the span nor becomes the recent night', 'cpapdex-render · absence', function (T) {
+      var R = env.CpapRender;
+      if (!(R && R.cpapClinicalSummary)) {
+        T.skip('CpapRender.cpapClinicalSummary', 'cpapdex-render.js not co-loaded in this runner');
+        return;
+      }
+      var mkEl = function (t0, ahi) {
+        return { recording: { startEpochMs: t0, therapyHours: 6 }, metrics: { residualAHI: ahi } };
+      };
+      var sub = function (html) {
+        var m = /<span class="ccl-sub">([\s\S]*?)<\/span>/.exec(html || '');
+        return m ? m[1] : '';
+      };
+      /* Three nights, the MIDDLE one unstamped. The two dated ones bracket 2026-05-02 → 2026-05-04,
+         and the undated one carries a residual AHI no dated night carries, so the recent-night KPI
+         names which element the header chose. */
+      var mixedHtml = R.cpapClinicalSummary({
+        elements: [mkEl(U(2026, 4, 2), 10), mkEl(null, 99), mkEl(U(2026, 4, 4), 20)]
+      });
+      var mixed = sub(mixedHtml);
+      T.ok('the span STARTS at the earliest dated night, never at an em dash', mixed.indexOf('2026-05-02') >= 0, mixed);
+      T.ok('…and ENDS at the latest dated night', mixed.indexOf('2026-05-04') >= 0, mixed);
+      T.ok('§∅ the unstamped night is ANNOTATED, not dated and not dropped', /1 of 3 undated/.test(mixed), mixed);
+      T.ok('the night count still counts all three', /3 night/.test(mixed), mixed);
+      T.ok('the recent-night KPI reads a DATED night, never the unstamped one', mixedHtml.indexOf('99.0') < 0, 'an unstamped night became the recent night');
+      /* A fully dated set must carry no annotation: the §∅ note qualifies an absence, so a set with
+         none of them states nothing extra. */
+      var allDated = sub(R.cpapClinicalSummary({ elements: [mkEl(U(2026, 4, 2), 10), mkEl(U(2026, 4, 4), 20)] }));
+      T.ok('a fully dated set shows its span', allDated.indexOf('2026-05-02') >= 0 && allDated.indexOf('2026-05-04') >= 0, allDated);
+      T.ok('…and carries NO undated annotation', /undated/.test(allDated) === false, allDated);
+      /* No stamp anywhere is a DISCONTINUITY, not reduced coverage: there is no span to publish and
+         no night the header may call the most recent, so the em dash refuses. */
+      var noneDated = sub(R.cpapClinicalSummary({ elements: [mkEl(null, 1), mkEl(null, 2)] }));
+      T.ok('with no stamp anywhere the span REFUSES with an em dash', noneDated.indexOf('—') >= 0, noneDated);
+      T.ok('…and fabricates no date for it', /20\d\d-\d\d-\d\d/.test(noneDated) === false, noneDated);
+      /* A single dated night states one date and no arrow. */
+      var one = sub(R.cpapClinicalSummary({ elements: [mkEl(U(2026, 4, 2), 10)] }));
+      T.ok('one dated night states its date', one.indexOf('2026-05-02') >= 0, one);
+      T.ok('…with no range arrow', one.indexOf('→') < 0, one);
+      /* ANTI-VACUITY — the legs above rendered real HTML from the real module. */
+      T.ok('ANTI-VACUITY · the summary rendered a clinical section', mixedHtml.indexOf('cpap-clinical') >= 0 && mixed.length > 0);
+    });
     group('∅ CPAPDex AHI-by-hour — an event with no time has no hour', 'cpapdex-dsp · cpapdex-render · absence', function (T) {
       /* The browser env leaves CpapRender unset on purpose (its canvas groups are node-lane only), but this
          helper is pure, so read the page global the suite already evaluated and pin it in both lanes. */
