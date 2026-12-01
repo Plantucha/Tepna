@@ -3,9 +3,14 @@
   Copyright 2026 Michal Planicka
   SPDX-License-Identifier: Apache-2.0
 -->
-**Status:** DONE — 2026-09-02 (**every Done-when item is met**: §1 and §2 executed, punch-list item 2 RETIRED by owner decision 2026-08-21, and §3-RESULT's `|| 0` fleet pattern is now FIXED at all three sites it named — `oxydex-render.js` HR-Var SD card, `oxydex-dsp.js` hrSdnn export, `integrator-dsp.js` sources[].effConf — in **#2108**, where `git grep '|| 0).toFixed'` over the root `*.js` returns 0 and a source scan whose COUNT is the assertion plus one executed leg pin it. The §3 `stdDev` population-variance item keeps its unchanged disposition per §5's warning. Prior state, 2026-08-15: **§1 EXECUTED elsewhere** as #956, verified in the tree; **§2 EXECUTED 2026-08-15**. Punch-list item 2 — the alternation cross-check — **RUN 2026-08-16: 2 of 5 nights measured, both FULL ACC (negative); 3 blocked on raw data absent from all four corpus trees. Also corrects the count: FIVE alternation nights, not six** (§7.2-RUN). ⚠️ **That absence was WRONG — re-checked 2026-08-20 (§7.2-RUN-II): two of the three are on the box, fragmented across link reconnects AND across the date directory. 4 of 5 now measured, ALL NEGATIVE including the highest-ratio night; only 2026-08-08 is genuinely absent. ✅ **Item 2 RETIRED on that evidence — owner decision 2026-08-21**; the unmeasured 2026-08-08 (ratio 1.17) is named, not swept.** §3 remain leads — both surviving ones MEASURED 2026-08-20 (§3-RESULT): unreachable on the corpus (0 of 3,155 fusable events lack `conf`; 54 of 54 hrv blocks non-zero), and the `|| 0` shape is a **3-site fleet pattern** including a user-facing OxyDex card) · **Created:** 2026-08-04 · **Charter:** `AUDIT-PROMPT.md` · **Follows:** `DEEP-AUDIT-III-2026-07-26-BRIEF.md` (DONE 2026-07-29) · `DEEP-AUDIT-III-FOLLOWUPS-II-2026-07-29-BRIEF.md` (DONE 2026-07-31)
+**Status:** DONE — 2026-09-02 (**every Done-when item is met**: §1 and §2 executed, punch-list item 2 RETIRED by owner decision 2026-08-21, and §3-RESULT's `|| 0` fleet pattern is now FIXED at all three sites it named — `oxydex-render.js` HR-Var SD card, `oxydex-dsp.js` hrSdnn export, `integrator-dsp.js` sources[].effConf — in **#2108**, where `git grep '|| 0).toFixed'` over the root `*.js` returns 0 and a source scan whose COUNT is the assertion plus one executed leg pin it. The §3 `stdDev` population-variance item keeps its unchanged disposition per §5's warning. Prior state, 2026-08-15: **§1 EXECUTED elsewhere** as #956, verified in the tree; **§2 EXECUTED 2026-08-15**. Punch-list item 2 — the alternation cross-check — **RUN 2026-08-16: 2 of 5 nights measured, both FULL ACC (negative); 3 blocked on raw data absent from all four corpus trees. Also corrects the count: FIVE alternation nights, not six** (§7.2-RUN). ⚠️ **That absence was WRONG — re-checked 2026-08-20 (§7.2-RUN-II): two of the three are on the box, fragmented across link reconnects AND across the date directory. 4 of 5 now measured, ALL NEGATIVE including the highest-ratio night; only the fifth night is genuinely absent. ✅ **Item 2 RETIRED on that evidence — owner decision 2026-08-21**; the unmeasured night 5 (ratio 1.17) is named, not swept.** §3 remain leads — both surviving ones MEASURED 2026-08-20 (§3-RESULT): unreachable on the corpus (0 of 3,155 fusable events lack `conf`; 54 of 54 hrv blocks non-zero), and the `|| 0` shape is a **3-site fleet pattern** including a user-facing OxyDex card) · **Created:** 2026-08-04 · **Charter:** `AUDIT-PROMPT.md` · **Follows:** `DEEP-AUDIT-III-2026-07-26-BRIEF.md` (DONE 2026-07-29) · `DEEP-AUDIT-III-FOLLOWUPS-II-2026-07-29-BRIEF.md` (DONE 2026-07-31)
 
 # Deep audit IV — the fifth instance of 3a, in the file the 3a fix shipped in yesterday
+
+> **Night labels are ordinals, not dates (de-dated 2026-12-01).** Nights 1 to 5 are the nights this
+> brief names, in capture order. The ordinals are local to this brief. A night here is one of the owner's
+> own sleep recordings, and the owner ruled on 2026-09-24 that per-night values stay off the public repo.
+> Run dates and brief filenames keep their dates. Raw file names carry `<…>` in place of their date stamp.
 
 A single-auditor `AUDIT-PROMPT.md` pass, headless (`node:vm`) only. **Two findings, both reproduced by
 execution**; one mis-states a headline KPI, one is a gate that cannot see. The headline finding is the
@@ -123,7 +128,7 @@ flag**.
 Run against the corpus 2026-08-16. **There are FIVE such nights, not six** — the shipped
 `shapeViolation` flag and an independent recomputation agree exactly on the same five. Two of them have
 raw data that pairs to the export second-for-second, and **both have FULL ACC coverage**, including
-2026-08-07, the strongest alternation in the corpus (ratio 1.27). The remaining three cannot be
+night 4, the strongest alternation in the corpus (ratio 1.27). The remaining three cannot be
 answered: their source recordings are absent from all four trees in `docs/CORPUS-LOCATIONS.md`, leaving
 only same-named fragments (one is 2 seconds long). **Evidence against the hypothesis on the nights that
 can be asked; not a refutation.**
@@ -264,19 +269,19 @@ exactly, so this is not a threshold artefact:
 
 | night | rmssd | sdnnRobust | ratio | `timingSource` |
 |---|---|---|---|---|
-| 2026-07-01 | 66.5 | 61.2 | 1.09 | `device` (phone) |
-| 2026-08-04 | 82.2 | 75.6 | 1.09 | `device+host` (box) |
-| 2026-08-06 | 74.1 | 68.1 | 1.09 | `device+host` |
-| 2026-08-07 | 112.6 | 89.0 | 1.27 | `device+host` |
-| 2026-08-08 | 100.2 | 85.7 | 1.17 | `device+host` |
+| night 1 | 66.5 | 61.2 | 1.09 | `device` (phone) |
+| night 2 | 82.2 | 75.6 | 1.09 | `device+host` (box) |
+| night 3 | 74.1 | 68.1 | 1.09 | `device+host` |
+| night 4 | 112.6 | 89.0 | 1.27 | `device+host` |
+| night 5 | 100.2 | 85.7 | 1.17 | `device+host` |
 
 **Two nights have raw data that pairs to the export exactly, and both have FULL ACC coverage:**
 
-- **2026-07-01** — PSL tree, under `Polar_Sense_*` naming (not `Polar_VeritySense_*`, which is why an
+- **night 1** — PSL tree, under `Polar_Sense_*` naming (not `Polar_VeritySense_*`, which is why an
   earlier glob found nothing). PPG `21:43:40 → 04:55:29`, ACC `21:43:48 → 04:55:28`; the export's span
   is `durSec 25909.5` = the same 7.20 h. ACC covers all but the first 8 s, at 25.8 Hz effective against
   a ~26 Hz phone nominal — no interior gap large enough to matter.
-- **2026-08-07** — `vigil:/srv/tepna/captures`. PPG `21:50:54 → 06:51:42` (9.01 h, 1 788 881 rows,
+- **night 4** — `vigil:/srv/tepna/captures`. PPG `21:50:54 → 06:51:42` (9.01 h, 1 788 881 rows,
   55.1 Hz), ACC `21:50:52 → 06:51:41` (1 677 101 rows, 51.7 Hz vs 52 Hz nominal). The ACC starts two
   seconds **before** the PPG. Export `durSec 32448.38` matches the PPG span to the second.
 
@@ -288,9 +293,9 @@ hypothesis, not a refutation of it — see below.
 
 | night | export span | what the trees actually hold |
 |---|---|---|
-| 2026-08-04 | 8.17 h from 22:49:42 | vigil + smoketest both hold only a **0.49 h fragment** starting 04:48 |
-| 2026-08-06 | 9.39 h from 20:54:30 | vigil holds **2 seconds** (129 PPG rows) |
-| 2026-08-08 | 6.45 h from 00:33:34 | Verity PPG and ACC **absent** on vigil |
+| night 2 | 8.17 h from 22:49:42 | vigil + smoketest both hold only a **0.49 h fragment** starting 04:48 |
+| night 3 | 9.39 h from 20:54:30 | vigil holds **2 seconds** (129 PPG rows) |
+| night 5 | 6.45 h from 00:33:34 | Verity PPG and ACC **absent** on vigil |
 
 ⚠️ **The fragments are the trap here.** Each of those directories exists and is named for the right
 date, so a coverage check run without comparing spans would have read the 2-second capture as a night
@@ -307,49 +312,49 @@ date.** Two independent indexing assumptions each truncated the search:
 1. **The Verity link drops, and the capture host opens a NEW FILE per reconnect.** A night is the
    *union* of fragments. 7.2-RUN's pairing test (export `durSec` ≡ raw span) is the right test and is
    why it did not accept a fragment — but applied *per file* it rejects a real night as absent. The
-   "2 seconds / 129 PPG rows" reported for 2026-08-06 is `…_20260806064732_PPG.txt`, a stub from the
-   *previous morning's* session; that night's actual first fragment is `…_20260806205425_PPG.txt`.
-2. **A night crosses the date directory.** Directories are named for session start, so the tail of the
-   2026-08-04 night lives in `/srv/tepna/captures/**2026-08-05**/`. A per-date glob truncates it — which
-   is why 08-04 still looked 14 min short even after the fragments were unioned.
+   "2 seconds / 129 PPG rows" reported for night 3 is `…_<06:47:32 stamp>_PPG.txt`, a stub from the
+   *previous morning's* session; that night's actual first fragment is `…_<night 3, 20:54:25>_PPG.txt`.
+2. **A night crosses the date directory.** Directories are named for session start, so the tail of
+   night 2 lives in **the next day's directory** under `/srv/tepna/captures/`. A per-date glob truncates it — which
+   is why night 2 still looked 14 min short even after the fragments were unioned.
 
-**2026-08-06 — pairs EXACTLY.** Export `startEpochMs` 20:54:30, `durSec` 33787.637 (9.385 h) → ends
+**night 3 — pairs EXACTLY.** Export `startEpochMs` 20:54:30, `durSec` 33787.637 (9.385 h) → ends
 06:17:38. Fragments tile `20:54:30 → 22:03:30 · 22:04:13 → 22:05:06 · 22:05:37 → 22:47:36 ·
 22:48:16 → 23:26:06 · 23:26:42 → 06:17:38`. Union = **20:54:30 → 06:17:38**, to the second.
 
-**2026-08-04 — pairs EXACTLY once the day boundary is crossed.** Export 22:49:42, `durSec` 29409.248
+**night 2 — pairs EXACTLY once the day boundary is crossed.** Export 22:49:42, `durSec` 29409.248
 (8.169 h) → ends **06:59:51**. Fragments `22:49:42 → 22:50:46 · 22:51:23 → 22:54:45 · 22:55:40 →
-22:58:25 · 22:59:18 → 23:00:02 · 23:00:41 → 06:46:00` (all in `2026-08-04/`) then
-`…20260805064633…` at **06:46:37 → 06:59:52** in `2026-08-05/`. Last raw row 06:59:52 vs predicted
+22:58:25 · 22:59:18 → 23:00:02 · 23:00:41 → 06:46:00` (all in the night 2 directory) then
+`…<night 2, 06:46:33>…` at **06:46:37 → 06:59:52** in the next day's directory. Last raw row 06:59:52 vs predicted
 06:59:51.
 
 **Both answer the question NEGATIVE — the ACC was on throughout.** Every PPG fragment on both nights
 has an ACC twin opening 1–2 s earlier and closing within a second, with no PPG fragment lacking one.
 Effective rates confirm no interior gaps: the dominant fragments give **51.7 Hz** ACC against 52 Hz
-nominal on both (08-04: 1 443 000 rows / 27 919 s; 08-06: 1 274 461 / 24 654), matching the 51.7 Hz
-7.2-RUN measured on 2026-08-07. The inter-fragment gaps (31–43 s) are link dropouts where **neither**
+nominal on both (night 2: 1 443 000 rows / 27 919 s; night 3: 1 274 461 / 24 654), matching the 51.7 Hz
+7.2-RUN measured on night 4. The inter-fragment gaps (31–43 s) are link dropouts where **neither**
 stream exists, so they are not the "ACC off while PPG on" condition §1's defect requires.
 
-**2026-08-08 remains genuinely absent** — no `Polar_VeritySense_*` PPG or ACC anywhere on the box for
+**night 5 remains genuinely absent** — no `Polar_VeritySense_*` PPG or ACC anywhere on the box for
 that date, checked without a name or size filter. That one was reported correctly.
 
 | night | ratio | ACC coverage | basis |
 |---|---|---|---|
-| 2026-07-01 | 1.09 | FULL | 7.2-RUN, PSL tree |
-| 2026-08-04 | 1.09 | **FULL** | this run — 6 fragments across two date dirs |
-| 2026-08-06 | 1.09 | **FULL** | this run — 5 fragments |
-| 2026-08-07 | **1.27** | FULL | 7.2-RUN, single file |
-| 2026-08-08 | 1.17 | unknown | raw absent |
+| night 1 | 1.09 | FULL | 7.2-RUN, PSL tree |
+| night 2 | 1.09 | **FULL** | this run — 6 fragments across two date dirs |
+| night 3 | 1.09 | **FULL** | this run — 5 fragments |
+| night 4 | **1.27** | FULL | 7.2-RUN, single file |
+| night 5 | 1.17 | unknown | raw absent |
 
 **Status of item 2: ✅ RETIRED — owner decision 2026-08-21, on 4 of 5 measured all negative.** The
 call §7.2-RUN itself framed (*"an explicit decision that … clean negatives on the … highest-ratio
 available nights is enough to retire the concern"*) was put to the owner and answered **retire**.
 
 On the evidence §1's defect suppressed no flag on any measurable alternation night — four of five,
-including **2026-08-07 at ratio 1.27, the strongest alternation in the corpus**. The item is closed;
+including **night 4 at ratio 1.27, the strongest alternation in the corpus**. The item is closed;
 it is not "closed because nobody chased it".
 
-⚠️ **The one unmeasured night is named, not swept under the close.** **2026-08-08, ratio 1.17** — no
+⚠️ **The one unmeasured night is named, not swept under the close.** **night 5, ratio 1.17** — no
 `Polar_VeritySense_*` PPG or ACC exists for that date anywhere on the box, checked without a name or
 size filter (§7.2-RUN-II). If that recording ever surfaces, the join is a re-run of the same method,
 not new work. Retiring on 4 of 5 is a judgement about sufficiency, not a claim that the fifth agrees.
@@ -374,7 +379,7 @@ so a reader scrolling to the end met the stale verdict as if it were the final w
 > *(2026-08-16, superseded)* **Status of item 2: advanced, not closed.** 2/5 measured negative, 3/5
 > blocked on raw data that is not in any of the four locations `docs/CORPUS-LOCATIONS.md` lists.
 > Closing it needs those three recordings to surface, or an explicit decision that two clean negatives
-> on the two highest-ratio *available* nights — including 2026-08-07, the strongest alternation in the
+> on the two highest-ratio *available* nights — including night 4, the strongest alternation in the
 > corpus at 1.27 — is enough to retire the concern.
 
 ## 3 · Lower-severity observations — leads, not findings

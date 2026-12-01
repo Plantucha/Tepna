@@ -7,6 +7,11 @@
 
 # The third motion corner exists in the DSP and dies at the export boundary
 
+> **Night labels are ordinals, not dates (de-dated 2026-12-01).** Nights 1 to 13 are the nights this
+> brief names, in capture order. The ordinals are local to this brief. A night here is one of the owner's
+> own sleep recordings, and the owner ruled on 2026-09-24 that per-night values stay off the public repo.
+> Run dates and brief filenames keep their dates.
+
 FU-IV §1 proposed re-weighting `_tchRhoFromMotion`'s mean-of-pairwise ρ to stop it diluting the
 quiet-order shape. Measured, that mechanism is not present: **`nPairs` is 1 on all 24 committed trio
 nights**, because **ECGDex contributes no motion series**, so mean ≡ max ≡ any weighted mean and the
@@ -23,7 +28,7 @@ change moves nothing. This brief carries what that refutation exposed.
 > not observe the epoch). The stale artefact was **`uploads/trio`**, folded before that commit.
 >
 > **Refolded 2026-08-03** — `node tools/trio-batch.mjs --src <capture dir> --out uploads/trio`, 25 nights
-> (was 24; 2026-07-13 joins), every night logging `✓ ECGDex … motion`. **`nPairs` = 3 on 25/25**, so the
+> (was 24; night 13 joins), every night logging `✓ ECGDex … motion`. **`nPairs` = 3 on 25/25**, so the
 > third corner is live and §2 below is answerable for the first time. The committed corpus keeps its
 > three-node-exports-per-night contract; `trio-batch`'s `.trio-stamp` idempotency markers are left
 > uncommitted (they carry only digests — no paths, no serials — so committing them would be safe and is
@@ -87,8 +92,8 @@ Now visible via `externalRhoRejected` (shipped with the refutation):
 
 | night | ρ offered | outcome |
 |---|---|---|
-| 2026-06-24 · 07-05 · 07-07 · 07-09 | 0.04 · 0.37 · 0.13 · 0.49 | **ρ REJECTED** — below the floor; auto min-ρ branch; corner pinned 0.01–0.07 |
-| 2026-06-29 | 0.39 | ρ **applied**, simply too small — corner 0.04 → 0.13 |
+| night 2 · night 8 · night 9 · night 11 | 0.04 · 0.37 · 0.13 · 0.49 | **ρ REJECTED** — below the floor; auto min-ρ branch; corner pinned 0.01–0.07 |
+| night 4 | 0.39 | ρ **applied**, simply too small — corner 0.04 → 0.13 |
 
 > ⚠️ **THE TABLE ABOVE IS THE PRE-REFOLD, PRE-WEIGHTED-ρ STATE and no longer describes the corpus.**
 > It was measured on the stale 24-night fold (two motion corners, plain-mean ρ). After §1's refold and
@@ -104,7 +109,7 @@ acceptance criterion counted all five.
 ## 4 · The minimum-overlap guard is still unaddressed
 
 Carried from FU-III §1 and re-flagged by FU-IV §1.1: nothing requires a minimum aligned overlap `n`
-before trusting ρ. With a single pair, ρ rests entirely on one correlation — and 2026-07-11 applies
+before trusting ρ. With a single pair, ρ rests entirely on one correlation — and night 12 applies
 ρ off **n = 20** epochs. Deliberately **not** fixed in the refutation pass: choosing a threshold means
 inventing a constant, and this repo does not ship those un-evidenced.
 
@@ -205,14 +210,14 @@ with `node tools/tch-multinight.mjs --dir uploads/trio` over the committed 25 ni
 
 | night | ρ offered | quiet-corner σ | σ vs classic |
 |---|---|---|---|
-| 2026-06-20 | 0.45 | 0.60 | identical |
-| 2026-06-24 | 0.29 | **0.07** | identical |
-| 2026-06-27 | 0.39 | 0.27 | identical |
-| 2026-06-30 | 0.44 | 0.91 | identical |
-| 2026-07-01 | 0.57 | 0.32 | identical |
-| 2026-07-02 | 0.35 | **0.06** | identical |
-| 2026-07-07 | 0.52 | **0.01** | identical |
-| 2026-07-08 | 0.30 | 0.46 | identical |
+| night 1 | 0.45 | 0.60 | identical |
+| night 2 | 0.29 | **0.07** | identical |
+| night 3 | 0.39 | 0.27 | identical |
+| night 5 | 0.44 | 0.91 | identical |
+| night 6 | 0.57 | 0.32 | identical |
+| night 7 | 0.35 | **0.06** | identical |
+| night 9 | 0.52 | **0.01** | identical |
+| night 10 | 0.30 | 0.46 | identical |
 
 **The defining property is that ρ is INERT here, not merely weak.** The offered ρ sits below the
 geometry's non-negativity floor, `_solveMulti` returns a negative variance, and the call falls through
