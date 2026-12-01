@@ -7,6 +7,11 @@
 
 # Fixing the audit found a 94-label class, and it needs THREE decisions, not one
 
+> **Night labels are ordinals, not dates (de-dated 2026-12-01).** Nights 1 to 6 are the nights this
+> brief names, in capture order. The ordinals are local to this brief. A night here is one of the owner's
+> own sleep recordings, and the owner ruled on 2026-09-24 that per-night values stay off the public repo.
+> Run dates and brief filenames keep their dates. Night 4b is a second recording from night 4.
+
 Six `DEEP-AUDIT-IV`/`V` items shipped (PRs #948 · #949 · #955 · #956 · #957 · #958). Executing them
 turned up things the audits did not have — including two defects the briefs never named, and one
 population that must NOT be auto-fixed. This brief records the residue.
@@ -292,13 +297,13 @@ the gyro full-scale that would make the gyro leg agree with the ACC leg's own `v
 
 | night | acc p95 | gyro p95 | equivalent gyro full-scale |
 |---|---|---|---|
-| 06-13 | 47.6 mg | 4.8 dps | 12.1 dps |
-| 06-15 | 39.1 | 6.7 | 20.6 |
-| 06-19 | 42.5 | 4.7 | 13.2 |
-| 06-20 | 12.3 | 13.3 | 129.8 |
-| 06-20b | 42.7 | 10.0 | 28.0 |
-| 06-21 | 84.6 | 33.1 | 47.0 |
-| 06-28 | 37.6 | 4.7 | 15.0 |
+| night 1 | 47.6 mg | 4.8 dps | 12.1 dps |
+| night 2 | 39.1 | 6.7 | 20.6 |
+| night 3 | 42.5 | 4.7 | 13.2 |
+| night 4 | 12.3 | 13.3 | 129.8 |
+| night 4b | 42.7 | 10.0 | 28.0 |
+| night 5 | 84.6 | 33.1 | 47.0 |
+| night 6 | 37.6 | 4.7 | 15.0 |
 
 Median **21 dps**, i.e. **BELOW the 40 dps in use**. At 40 the gyro leg is *less* sensitive than the
 ACC leg, so on a typical night it does not saturate and does not dominate `max(accNorm, gyNorm)` — the

@@ -15,7 +15,7 @@
 >
 > **What that does to the conclusions below:**
 > - the closure residuals are **not measurements of clock disagreement** — do not cite them;
-> - the −2.2 ppm residual on 2026-07-27 is best read as **coincidence**, not as a night that closed;
+> - the −2.2 ppm residual on night 6 is best read as **coincidence**, not as a night that closed;
 > - the correspondence figures (2–54 % against a 13–22 % chance floor) have a **mechanism** now: the
 >   axis, not sensor quality, physiology, or the night;
 > - the **Polar↔Polar** leg is untouched — neither of its ends is the ring.
@@ -27,6 +27,11 @@
 > plausible without making it a measurement.
 
 # Three clocks must close to zero. On six real nights they never do — and once with every leg confident.
+
+> **Night labels are ordinals, not dates (de-dated 2026-12-01).** Nights 1 to 7 are the nights this
+> brief names, in capture order. The ordinals are local to this brief. A night here is one of the owner's
+> own sleep recordings, and the owner ruled on 2026-09-24 that per-night values stay off the public repo.
+> Run dates and brief filenames keep their dates.
 
 A pairwise clock fit cannot check itself. With three interval sources it can:
 
@@ -42,25 +47,25 @@ closure of each triple.
 
 | night | H10↔VER | H10↔O2R | VER↔O2R | **closure** | all legs confident |
 |---|---|---|---|---|---|
-| 2026-07-20 | 96.6 ppm (99 %) | 27.6 (54 %) | −32.7 (52 %) | **36.3** | no |
-| 2026-07-22 | 28.5 (98 %) | −15.1 (21 %) | 14.5 (23 %) | **58.1** | no |
-| 2026-07-23 | −7.3 (100 %) | −3.7 (2 %) | −2.5 (6 %) | **−6.1** | no |
-| 2026-07-25 | 93.9 (77 %) | 3.8 (30 %) | 11.1 (35 %) | **101.2** | no |
-| 2026-07-26 | 80.1 (89 %) | −14.8 (47 %) | 6.0 (49 %) | **100.9** | no |
-| **2026-07-28** | 39.2 (85 %) | 90.2 (**95 %**) | 109.4 (**83 %**) | **58.4** | **YES** |
+| night 1 | 96.6 ppm (99 %) | 27.6 (54 %) | −32.7 (52 %) | **36.3** | no |
+| night 2 | 28.5 (98 %) | −15.1 (21 %) | 14.5 (23 %) | **58.1** | no |
+| night 3 | −7.3 (100 %) | −3.7 (2 %) | −2.5 (6 %) | **−6.1** | no |
+| night 4 | 93.9 (77 %) | 3.8 (30 %) | 11.1 (35 %) | **101.2** | no |
+| night 5 | 80.1 (89 %) | −14.8 (47 %) | 6.0 (49 %) | **100.9** | no |
+| **night 7** | 39.2 (85 %) | 90.2 (**95 %**) | 109.4 (**83 %**) | **58.4** | **YES** |
 
 *(percentages are median per-block beat correspondence; each leg's own chance control ran 13–22 %.)*
 
 **Three results.**
 
 1. **H10↔Verity is reliable on every night** — 77–100 % correspondence. The Polar pair aligns, always.
-2. **The O2Ring is night-dependent, not simply worse.** Usually weak (2–54 %), but on 2026-07-28 both
-   its legs are strong (95 % / 83 %). So its poor showing on 07-26 is a property of that night, not of
+2. **The O2Ring is night-dependent, not simply worse.** Usually weak (2–54 %), but on night 7 both
+   its legs are strong (95 % / 83 %). So its poor showing on night 5 is a property of that night, not of
    the sensor — which corrects the impression left by a single-night look.
 3. **The drift is not a hardware constant.** H10↔Verity reads −7.3, 28.5, 39.2, 80.1, 93.9, 96.6 ppm
    on six consecutive-ish nights. It must be fitted per night; no stored calibration would hold.
 
-## 2 · The finding that justifies the test: 2026-07-28
+## 2 · The finding that justifies the test: night 7
 
 On the one night where **all three legs clear their own chance control**, closure still misses by
 **58.4 ppm**. Per-leg confidence is *necessary and not sufficient* — three individually-defensible fits
@@ -102,8 +107,8 @@ control, and the boundary is documented in the function rather than discovered a
 - [x] **ANSWERED by `CROSS-DEVICE-DRIFT-AND-CLOSURE` §2.2/§2.3 — it was a missing PHASE UNWRAP.** The
       per-block offset is a phase on a comb one RR wide; the argmax falls back a whole RR as the offset
       drifts past a tooth, so a raw slope measures the sawtooth. That brief unwraps first and closure
-      then holds to **≤7 ppm** on the nights with high correspondence and enough blocks (07-27: −2.2;
-      07-28: −7.0). **Every closure figure in §1 above is therefore the BEFORE-unwrap regime**, and the
+      then holds to **≤7 ppm** on the nights with high correspondence and enough blocks (night 6: −2.2;
+      night 7: −7.0). **Every closure figure in §1 above is therefore the BEFORE-unwrap regime**, and the
       drift columns beside them are not quotable per that brief's §6 guardrail.
       A naive per-pair unwrap was tried here and made closure **worse** (−266/209/−202 ppm), which is
       evidence for their §5 open item that the unwrap must use the closure constraint **jointly**.
