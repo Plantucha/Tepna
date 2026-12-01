@@ -356,6 +356,20 @@ export function selftest() {
     'every baseline key is a full 40-char sha, never a path'
   );
 
+  /* 6 · THE FIRST DETECTOR. `classify()` had no leg: the live history scan was its only witness, and a
+     shape the history never held could not red it (Shrike MUT commit-shape :171). A release needs BOTH
+     halves, so each half alone must still convict. */
+  const D = (path) => ({ status: 'D', path, size: null });
+  const bump = LEDGER.map((p) => M(p));
+  ok(classify({ subject: 'release: v1.2.3', files: [D('changes/a.md'), ...bump] }).verdict === 'release', 'classify · changesets only plus a full version bump is a release');
+  ok(
+    classify({ subject: 'chore', files: [D('changes/a.md'), D('tools/x.mjs'), ...bump] }).verdict === 'FLAGGED',
+    'classify · a deletion OUTSIDE changes/ convicts even with the version bumped (the 2026-08-03 shape)'
+  );
+  ok(classify({ subject: 'chore', files: [D('changes/a.md')] }).verdict === 'FLAGGED', 'classify · changesets deleted with no version bump convict');
+  ok(classify({ subject: 'rescue: WIP snapshot', files: [D('changes/a.md'), D('tools/x.mjs')] }).verdict === 'exempt', 'classify · a declared rescue: is exempt');
+  ok(classify({ subject: 'chore', files: [M('tools/x.mjs')] }).verdict === 'not-applicable', 'CONTROL · classify · a commit that deletes no changeset is not-applicable');
+
   /* The summary line `selftest-all.mjs` parses — `all <N> selftests passed`, with N COUNTED. A new tool
      may not join UNPARSEABLE_RATCHET, and the count is that script's whole added value: a suite
      silently shrinking from 12 assertions to 3 is visible only here, since CI reads PASS either way. */

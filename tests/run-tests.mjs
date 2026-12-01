@@ -4480,6 +4480,47 @@ async function main() {
         if (tmp) rmSync(tmp, { recursive: true, force: true });
       }
     },
+    /* BUILD-DOCS DRIFT PROBE — Shrike MUT build-docs (2026-12-01). `build-docs --check` only ever ran on a
+       tree expected to pass, so each of its drift detectors could be deleted with every gate green. This
+       copies the tool's inputs into a temp tree (docs/, each root twin, the root .json and .md files),
+       SETTLES it with one write run so the base is current by construction, then plants one drift at a
+       time, runs `--check`, and restores the bytes. Copies, never hardlinks: the settle run writes. */
+    buildDocsDriftProbe: (plants, { timeoutMs = 60000 } = {}) => {
+      const base = mkdtempSync(join(tmpdir(), 'build-docs-probe-'));
+      const put = (rel, buf) => {
+        mkdirSync(dirname(join(base, rel)), { recursive: true });
+        writeFileSync(join(base, rel), buf);
+      };
+      const walkRel = (dir, pre = '') => readdirSync(join(ROOT, dir, pre), { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? walkRel(dir, join(pre, d.name)) : [join(pre, d.name)]));
+      const run = (args) => {
+        const r = spawnSync(process.execPath, [join(base, 'tools/build-docs.mjs'), ...args], { cwd: base, encoding: 'utf8', timeout: timeoutMs });
+        return { status: r.status, signal: r.signal, out: `${r.stdout || ''}${r.stderr || ''}` };
+      };
+      try {
+        put('tools/build-docs.mjs', readFileSync(join(ROOT, 'tools/build-docs.mjs')));
+        for (const rel of walkRel('docs')) {
+          put(join('docs', rel), readFileSync(join(ROOT, 'docs', rel)));
+          if (existsSync(join(ROOT, rel))) put(rel, readFileSync(join(ROOT, rel)));
+        }
+        for (const f of readdirSync(ROOT)) if (/\.(json|md)$/.test(f) && statSync(join(ROOT, f)).isFile()) put(f, readFileSync(join(ROOT, f)));
+        const settle = run([]);
+        const control = run(['--check']);
+        const results = plants.map((pl) => {
+          const abs = join(base, pl.rel);
+          const orig = readFileSync(abs);
+          writeFileSync(abs, pl.edit(orig));
+          try {
+            return { name: pl.name, ...run(['--check']) };
+          } finally {
+            writeFileSync(abs, orig);
+          }
+        });
+        const after = run(['--check']);
+        return { settle, control, results, after };
+      } finally {
+        rmSync(base, { recursive: true, force: true });
+      }
+    },
     /* IMPORT A TOOL IN A CHILD PROCESS and read exported values out of it — never in this process.
        `tools/argv-survey.mjs` used to run its 45-tool sweep and then `process.exit()` at import, so an
        `import` of it TERMINATED the importer; asserting its guard from inside the suite would therefore

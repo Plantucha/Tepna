@@ -388,10 +388,15 @@ if (DIRECT && process.argv.includes('--selftest')) {
   const long = 'This ' + 'word '.repeat(26) + 'ends.';
   ck('a prose sentence over 25 words is long', rules(long).includes('long-sentence'), true);
   ck('a 24-word prose sentence is not', rules('This ' + 'word '.repeat(22) + 'ends.').includes('long-sentence'), false);
+  /* THE BOUNDARY. The two legs above prove 24 passes and a long one reds, so any cap from 24 to 25 and
+     either `>` or `>=` read green. These two pin 25 as the last legal word (Shrike MUT ste-lint :55, :234). */
+  ck('a prose sentence of EXACTLY 25 words is not long', rules('This ' + 'word '.repeat(23) + 'ends.').includes('long-sentence'), false);
+  ck('…and one of 26 words is', rules('This ' + 'word '.repeat(24) + 'ends.').includes('long-sentence'), true);
   ck('a LIST item over 20 words is long', rules('- Run ' + 'word '.repeat(21) + 'now.').includes('long-sentence'), true);
   /* An IMPERATIVE is a procedure by the spec, so the 20-word cap applies even outside a list — the
      first draft of this case expected 21 words to pass and the tool was right to flag it. */
   ck('an imperative at 21 words is long even outside a list', rules('Run ' + 'word '.repeat(19) + 'now.').includes('long-sentence'), true);
+  ck('…and an imperative of EXACTLY 20 words is not', rules('Run ' + 'word '.repeat(18) + 'now.').includes('long-sentence'), false);
   ck('…and a NON-imperative prose sentence at 21 words is not', rules('The tool ' + 'word '.repeat(18) + 'ends.').includes('long-sentence'), false);
   ck('passive is reported', rules('The value was measured by the tool.').includes('passive'), true);
   ck('active is not', rules('The tool measured the value.').includes('passive'), false);

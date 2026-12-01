@@ -105,6 +105,22 @@ export function evaluate(checks, readFn) {
   return { rows, violations: rows.filter((r) => r.status !== 'match').length };
 }
 
+/* The papers scan floor. Pure, so the selftest reaches the CLI's anti-vacuity decision: before this it
+   lived inline in `main()`, and deleting it left every leg green (Shrike MUT docs-constants :262). */
+export const MIN_PAPERS_SCANNED = 10;
+export function scanFloorRow(scanned) {
+  if (scanned >= MIN_PAPERS_SCANNED) return null;
+  return { name: 'papers:scan', status: 'doc-pattern-missing', docVal: String(scanned), codeVal: `>= ${MIN_PAPERS_SCANNED}`, why: 'the papers scan examined too few files to mean anything' };
+}
+
+/* `CHECKS` is a declared, non-empty set, so a run over zero checks would mean the list was emptied
+   — which must not read as a pass. There is no NOT_RUN path here for that reason. Pure for the same
+   reason as `scanFloorRow` (Shrike MUT docs-constants :268). */
+export function statusOf(rows) {
+  if (rows.length === 0) return 'FAIL';
+  return rows.some((r) => r.status !== 'match') ? 'FAIL' : 'PASS';
+}
+
 export function selftest() {
   const fail = [];
   let ran = 0;
@@ -164,6 +180,12 @@ export function selftest() {
   ok(paperShareClaims('a paper that says nothing about the share', 0.67).length === 0, 'a paper making no such claim is not judged');
   ok(paperShareClaims('The shipped rule asserts drawn at a modal share ≥ 0.80', 0.67)[0].ok === false, 'a different fraction is caught');
 
+  // THE CLI'S OWN DECISIONS — the population floor and the status mapping.
+  ok(scanFloorRow(3)?.status === 'doc-pattern-missing', 'a papers scan over 3 files is refused, not read as clean');
+  ok(scanFloorRow(MIN_PAPERS_SCANNED - 1) !== null && scanFloorRow(MIN_PAPERS_SCANNED) === null, '…and the floor sits at exactly 10 files');
+  ok(statusOf([]) === 'FAIL', 'a run over zero rows is a FAIL, never a pass');
+  ok(statusOf([{ status: 'match' }]) === 'PASS', 'CONTROL · every row matching is a PASS');
+  ok(statusOf([{ status: 'match' }, { status: 'drift' }]) === 'FAIL' && statusOf([{ status: 'doc-pattern-missing' }]) === 'FAIL', 'a drift or an uncompared row is a FAIL');
   const line = fail.length ? `docs-constants selftest · ${fail.length} of ${ran} FAILED` : `all ${ran} selftests passed`;
   return { ok: fail.length === 0, ran, fail, line };
 }
@@ -259,13 +281,11 @@ function main() {
     }
     /* ANTI-VACUITY: 22 papers exist, so a scan of none means the directory walk broke, not that the
        papers are clean — the examined-nothing shape this file already refuses for CLAUDE.md. */
-    if (scanned < 10) paperRows.push({ name: 'papers:scan', status: 'doc-pattern-missing', docVal: String(scanned), codeVal: '>= 10', why: 'the papers scan examined too few files to mean anything' });
+    const low = scanFloorRow(scanned);
+    if (low) paperRows.push(low);
   }
   rows.push(...paperRows);
-  const totalViolations = rows.filter((r) => r.status !== 'match').length;
-  /* `CHECKS` is a declared, non-empty set, so a run over zero checks would mean the list was emptied
-     — which must not read as a pass. There is no NOT_RUN path here for that reason. */
-  const status = rows.length === 0 ? 'FAIL' : totalViolations ? 'FAIL' : 'PASS';
+  const status = statusOf(rows);
 
   if (argv.includes('--json')) {
     process.stdout.write(`${JSON.stringify(verdictOf({ status, rows }), null, 1)}\n`);
