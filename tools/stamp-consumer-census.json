@@ -358,6 +358,12 @@
       "anchored": true,
       "readBy": "Osprey",
       "note": "`stampOf` lifts the 14-digit session stamp out of a capture file name and `stampMsOf` hands it to `DexClock.parseTimestamp` — the one parser, which range-validates all six components and returns null on an impossible one. The instant is a NEARNESS key and never a night key: the census picks each role's file nearest the ring session, and the firmware RR nearest the chest ECG, as `sensor-trio-night.js` does. Anchored, because the owner is `clock.js` and never a bare `Date.UTC` over a slice. The `8+6` run is the capture that admits the name; it computes no time of its own. The page prefers each file's FIRST DATA ROW stamp and this census has names alone, so a pick inside the close-call window is reported rather than assumed."
+    },
+    "pulsedex-app.js": {
+      "reads": ["time"],
+      "anchored": true,
+      "readBy": "Heron",
+      "note": "`_pdT0FromName` hands the whole name to `DexClock.fileStamp` at 609, and that instant becomes the recording's `t0Ms` when the RR content carries no stamp of its own. INVISIBLE TO THE SPELLING PREDICATE BEFORE THE REPAIR, for `ppgdex-app.js`'s second reason: the slices it range-checked were joined by `[ _-]?`, and a character class ends a run, so its eight and its six never folded into fourteen. That guard bounded ranges and not the calendar, so `_20260230_222133_` dated the night 2026-03-02 (fixed 2026-12-01, Shrike CLOCK Item 22)."
     }
   }
 }
