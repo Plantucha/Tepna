@@ -11,6 +11,7 @@ import asyncio
 import datetime as _dt
 import json
 import os
+import re
 import struct
 import sys
 
@@ -241,12 +242,18 @@ def test_inject_records_offsets_and_drops_with_original_and_injected_stamps_and_
 class _FakeClient:
     """Stands in for bleak.BleakClient: remembers the callbacks start_notify registered."""
 
-    def __init__(self, address, **kw):
+    def __init__(self, address, *a, **kw):
+        # Everything the constructor was handed is recorded: the shim subclasses this and forwards to
+        # `super().__init__`, so a shim that drops the address, a positional or a keyword is only
+        # visible here (a real `BleakClient` with no address cannot connect).
         self.address = address
+        self.ctor_args = a
+        self.ctor_kw = kw
         self.notifies = {}
 
     async def start_notify(self, char, callback, *a, **kw):
         self.notifies[char] = callback
+        self.notify_args = (a, kw)
 
 
 def test_the_shim_wraps_only_the_pmd_data_char_of_a_targeted_device(tmp_path):
@@ -364,3 +371,239 @@ def test_run_writes_the_derived_config_and_truth_then_runs_capture_main_with_the
     assert derived["root"] == root and derived["alerts"]["enabled"] is False
     header = json.loads(open(os.path.join(root, files[0])).readline())
     assert header["plan"]["targets"] == ["4-packet-loss"]
+
+
+# ── the guard reached through `build`, not only called directly ────────────────────────────────────
+def test_the_configs_own_root_is_refused_THROUGH_build_not_only_by_a_direct_call(tmp_path):
+    """`build` is the only caller that supplies the config's half of the guard
+    (`refuse_production(a.root, cfg.get("root"))`). Every fixture above uses `root: /srv/tepna`, which
+    is already a KNOWN production root, so the config half is unobserved: a box whose capture root is
+    anything else loses it. Here the config names a root that is NOT known, and the guard must still
+    refuse a sibling-of-nothing under it."""
+    boxroot = tmp_path / "boxroot"
+    argv = [
+        "--config",
+        _cfg(tmp_path, root=str(boxroot)),
+        "--root",
+        str(boxroot / "adversarial"),
+        "--device",
+        "AA:BB:CC:DD:EE:01",
+        "--offset-ms",
+        "250",
+        "--dry-run",
+    ]
+    with pytest.raises(A.Refused) as e:
+        A.build(argv)
+    assert e.value.code == A.EXIT_REFUSED
+    assert str(boxroot) in e.value.why and "overlaps" in e.value.why
+    # the control: the same config, a root outside it, is accepted — the refusal above is the overlap
+    # and not the config path
+    plan, root, _cfg_out, _a = A.build(argv[:3] + [str(tmp_path / "adversarial")] + argv[4:])
+    assert root == str(tmp_path / "adversarial") and plan.offset_ns == 250_000_000
+
+
+# ── the shim's own wiring: what it hands the real BleakClient ──────────────────────────────────────
+def test_the_shim_forwards_the_address_and_every_other_constructor_argument_to_the_base_client(tmp_path):
+    """`super().__init__(address_or_device, *a, **kw)` is the constructor every targeted device goes
+    through in production. A shim that passes `None`, or drops a positional or a keyword, cannot
+    connect — and no assertion on `_inj_address` can see it, because that is read off the ARGUMENT."""
+    plan = A.Plan(["AA:BB:CC:DD:EE:01"], offset_ns=1)
+    truth = A.TruthWriter(str(tmp_path / "t.jsonl"), plan, NOW)
+    Client = A.make_client_class(_FakeClient, plan, truth, lambda: NOW)
+    c = Client("AA:BB:CC:DD:EE:01", "a-positional", timeout=25.0, winrt={"x": 1})
+    assert c.address == "AA:BB:CC:DD:EE:01", "the base client got the address, not None"
+    assert c.ctor_args == ("a-positional",)
+    assert c.ctor_kw == {"timeout": 25.0, "winrt": {"x": 1}}
+    truth.close()
+
+
+@pytest.mark.parametrize("char", ["pmd-data", "other"])
+def test_the_shim_forwards_start_notifys_own_extra_arguments_on_both_paths(tmp_path, char):
+    """Both `start_notify` returns forward `*a, **kw` to the base. The wrapped path and the
+    pass-through path are separate statements, so each needs its own witness."""
+    plan = A.Plan(["AA:BB:CC:DD:EE:01"], offset_ns=1)
+    truth = A.TruthWriter(str(tmp_path / "t.jsonl"), plan, NOW)
+    Client = A.make_client_class(_FakeClient, plan, truth, lambda: NOW)
+    c = Client("AA:BB:CC:DD:EE:01")
+    target = pmd.PMD_DATA if char == "pmd-data" else pmd.PMD_CONTROL
+    asyncio.run(c.start_notify(target, lambda s, d: None, "extra-pos", force_indicate=True))
+    assert c.notify_args == (("extra-pos",), {"force_indicate": True})
+    truth.close()
+
+
+# ── derive_config over a config that omits an optional block ───────────────────────────────────────
+def test_a_config_without_an_alerts_or_cpap_block_is_still_switched_off_not_crashed():
+    """`(out.get("alerts") or {})` exists for exactly this config: both blocks are optional in
+    `config.example.yaml`'s sense, and a daemon config that omits one must still come back disabled
+    rather than raising on `**None`."""
+    out = A.derive_config({"root": "/srv/tepna", "devices": []}, "/srv/x/adversarial")
+    assert out["root"] == "/srv/x/adversarial"
+    assert out["alerts"] == {"enabled": False, "webhook_url": ""}
+    assert out["cpap"] == {"enabled": False}
+    # a block that IS present keeps its other keys and loses only the switches
+    out2 = A.derive_config({"alerts": {"enabled": True, "webhook_url": "https://x.invalid", "keep": 1}}, "/r")
+    assert out2["alerts"] == {"enabled": False, "webhook_url": "", "keep": 1}
+
+
+# ── the truth row's identity, its stamps and its measurement label ────────────────────────────────
+def test_a_dropped_frames_truth_row_carries_its_frame_index_and_the_stamp_it_destroyed(tmp_path):
+    """A loss is scored by joining the sidecar against the stream on `i`, and `original_last_ns` is the
+    only record of the stamp the drop removed. A row with either as null scores nothing."""
+    plan = A.Plan(["Z"], drop_p=0.99, seed=5)
+    truth = A.TruthWriter(str(tmp_path / "t.jsonl"), plan, NOW)
+    idx = next(i for i in range(200) if A.drop_decision(5, "Z", i, 0.99))
+    assert A.inject(plan, truth, "Z", frame(pmd.ECG, 4_242_424_242), idx, NOW) is None
+    truth.close()
+    row = json.loads((tmp_path / "t.jsonl").read_text().splitlines()[-1])
+    assert row["action"] == "drop"
+    assert row["i"] == idx
+    assert row["original_last_ns"] == 4_242_424_242
+    assert row["injected_last_ns"] is None
+    assert row["arrival"] == NOW.isoformat(timespec="microseconds")
+    assert set(row) == {"i", "address", "meas", "arrival", "action", "original_last_ns", "injected_last_ns"}
+
+
+def test_a_measurement_byte_outside_MEAS_NAME_is_recorded_as_the_RAW_NUMBER_never_null(tmp_path):
+    """`0x09` is deliberately absent from `MEAS_NAME` (`polar_pmd.py:318`). An unknown mode must reach
+    the sidecar as the byte it was, because `null` there is indistinguishable from an absent field
+    (§∅) and the operator loses the only evidence of which stream it came from."""
+    plan = A.Plan(["Z"], offset_ns=1_000)
+    truth = A.TruthWriter(str(tmp_path / "t.jsonl"), plan, NOW)
+    A.inject(plan, truth, "Z", frame(0x09, 70), 0, NOW)
+    truth.close()
+    assert json.loads((tmp_path / "t.jsonl").read_text().splitlines()[-1])["meas"] == 9
+
+
+def test_a_PPG_frame_is_labelled_ppg_and_not_folded_onto_ecg_by_the_mode_mask(tmp_path):
+    """`data[0] & 0x3F` keeps the measurement bits and drops the frame-type bits. ECG is `0x00`, so
+    every ECG-only test passes under a mask that zeroes the measurement: PPG (`0x01`) is the frame
+    that tells the mask apart."""
+    plan = A.Plan(["Z"], offset_ns=1_000)
+    truth = A.TruthWriter(str(tmp_path / "t.jsonl"), plan, NOW)
+    A.inject(plan, truth, "Z", frame(pmd.PPG, 70), 0, NOW)
+    A.inject(plan, truth, "Z", frame(pmd.PPG | 0x80, 71), 1, NOW)  # a high frame-type bit is not the mode
+    truth.close()
+    rows = [json.loads(ln) for ln in (tmp_path / "t.jsonl").read_text().splitlines()[1:]]
+    assert [r["meas"] for r in rows] == ["ppg", "ppg"]
+
+
+def test_an_empty_notification_is_recorded_with_no_measurement_rather_than_raising(tmp_path):
+    """A zero-length BLE notification is legal on the wire. `meas = (data[0] & 0x3F) if data else -1`
+    is the guard; without it the seam raises `IndexError` inside the daemon's own callback."""
+    plan = A.Plan(["Z"], drop_p=0.99, seed=5)
+    truth = A.TruthWriter(str(tmp_path / "t.jsonl"), plan, NOW)
+    idx = next(i for i in range(200) if A.drop_decision(5, "Z", i, 0.99))
+    assert A.inject(plan, truth, "Z", b"", idx, NOW) is None
+    truth.close()
+    row = json.loads((tmp_path / "t.jsonl").read_text().splitlines()[-1])
+    assert row["meas"] == -1 and row["original_last_ns"] is None
+
+
+def test_a_frame_of_exactly_ten_bytes_carries_a_stamp_and_IS_offset(tmp_path):
+    """Ten bytes is the exact minimum the guard is written for: the measurement byte, the `u64` stamp
+    and the frame type. A boundary off by one silently passes a real frame through unperturbed, so the
+    injection the night claims never happened."""
+    f = frame(pmd.ECG, 1_000, payload=b"")
+    assert len(f) == 10
+    out = A.perturb_frame(f, offset_ns=25, drop=False)
+    assert struct.unpack_from("<Q", out, 1)[0] == 1_025
+    assert A.perturb_frame(f[:9], offset_ns=25, drop=False) == f[:9], "nine bytes cannot carry a stamp"
+    plan = A.Plan(["Z"], offset_ns=25)
+    truth = A.TruthWriter(str(tmp_path / "t.jsonl"), plan, NOW)
+    A.inject(plan, truth, "Z", f, 0, NOW)
+    truth.close()
+    row = json.loads((tmp_path / "t.jsonl").read_text().splitlines()[-1])
+    assert row["original_last_ns"] == 1_000 and row["injected_last_ns"] == 1_025
+
+
+# ── `run`'s own wiring: the argv it hands capture.py, its stamp, and a root that already exists ────
+def _fake_daemon(monkeypatch):
+    """Installs the fake `bleak`/`capture` pair and returns the dict `capture.main` fills in."""
+    import types
+
+    fake_bleak = types.SimpleNamespace(BleakClient=_FakeClient)
+    calls = {}
+
+    async def fake_main():
+        calls["argv"] = list(sys.argv)
+        calls["client"] = fake_bleak.BleakClient
+
+    monkeypatch.setitem(sys.modules, "bleak", fake_bleak)
+    monkeypatch.setitem(sys.modules, "capture", types.SimpleNamespace(main=fake_main, _now=lambda: NOW))
+    return calls
+
+
+def test_a_run_with_no_instance_passes_NO_instance_option_at_all(tmp_path, monkeypatch):
+    """The default invocation — the one the usage line shows. `["--instance", a.instance] if a.instance`
+    must drop the pair entirely; a branch taken unconditionally hands `capture.py` the literal string
+    `None` as its instance name, which is a different box in every path that reads it."""
+    calls = _fake_daemon(monkeypatch)
+    root = str(tmp_path / "adversarial")
+    assert A.run(["--config", _cfg(tmp_path), "--root", root, "--device", "AA:BB:CC:DD:EE:01", "--drop-p", "0.2"]) == 0
+    assert "--instance" not in calls["argv"], calls["argv"]
+    assert calls["argv"][0] == "capture.py" and calls["argv"][1] == "--config"
+    assert len(calls["argv"]) == 3
+
+
+def test_the_sidecar_and_the_derived_config_share_one_UTC_stamp_in_the_nights_filename(tmp_path, monkeypatch):
+    """An adversarial night is found by that stamp, and the two files are paired by it. A naive-local
+    stamp names a different instant from the `started` field inside the sidecar, and a null one names
+    none at all."""
+    calls = _fake_daemon(monkeypatch)
+    root = str(tmp_path / "adversarial")
+    before = _dt.datetime.now(_dt.timezone.utc)
+    assert A.run(["--config", _cfg(tmp_path), "--root", root, "--device", "AA:BB:CC:DD:EE:01", "--drop-p", "0.2"]) == 0
+    files = sorted(os.listdir(root))
+    m = re.fullmatch(r"INJECTION-TRUTH-(\d{8}T\d{6}Z)\.jsonl", files[0])
+    assert m, files
+    assert files[1] == f"adversarial-config-{m.group(1)}.yaml", files
+    stamped = _dt.datetime.strptime(m.group(1), "%Y%m%dT%H%M%SZ").replace(tzinfo=_dt.timezone.utc)
+    assert _dt.timedelta(seconds=-1) <= stamped - before <= _dt.timedelta(seconds=300), (
+        f"{stamped} is not the UTC instant the run started ({before}) — a local clock names another"
+    )
+    header = json.loads(open(os.path.join(root, files[0])).readline())
+    assert header["started"].startswith(stamped.isoformat(timespec="seconds")[:17]), header["started"]
+    assert calls["argv"][2] == os.path.join(root, files[1])
+
+
+def test_a_second_night_into_a_root_that_already_exists_runs(tmp_path, monkeypatch):
+    """`exist_ok=True` is what makes the root reusable. Re-running a night is the ordinary case, and
+    `FileExistsError` out of `makedirs` loses it with no night and no sidecar."""
+    _fake_daemon(monkeypatch)
+    root = tmp_path / "adversarial"
+    root.mkdir()
+    (root / "a-leftover-night.txt").write_text("x")
+    argv = ["--config", _cfg(tmp_path), "--root", str(root), "--device", "AA:BB:CC:DD:EE:01", "--drop-p", "0.2"]
+    assert A.run(argv) == 0
+    assert A.run(argv) == 0
+    truths = [f for f in os.listdir(root) if f.startswith("INJECTION-TRUTH-")]
+    assert len(truths) >= 1 and (root / "a-leftover-night.txt").exists()
+
+
+def test_the_root_and_seed_defaults_are_the_shipped_ones_and_a_device_is_required(tmp_path):
+    """Every test above passes each option explicitly, so the defaults are unobserved. Without
+    `default=DEFAULT_ROOT` a run with no `--root` reaches `realpath(None)`; without `default=1` the
+    loss sequence of an unseeded night is not the one the usage line documents."""
+    plan, root, _c, a = A.build(["--config", _cfg(tmp_path), "--device", "AA:BB:CC:DD:EE:01", "--drop-p", "0.2"])
+    assert root == A.DEFAULT_ROOT == "/srv/tepna-adversarial"
+    assert plan.seed == 1 and plan.offset_ns == 0 and a.instance is None and a.dry_run is False
+    assert A.DEFAULT_ROOT != "/srv/tepna", "the adversarial root is a SIBLING of production, never a child"
+    with pytest.raises(SystemExit) as e:
+        A.build(["--config", _cfg(tmp_path), "--drop-p", "0.2"])
+    assert e.value.code == 2, "argparse refuses a run with no --device; it is not a Plan error"
+
+
+def test_the_loss_sequence_is_a_pinned_function_of_the_UPPER_cased_address(tmp_path):
+    """The sidecar records `address.upper()`, and a scorer re-derives the drops from seed, address and
+    index months later. The hash input's case-folding direction is therefore part of the artifact: a
+    change of it reproduces nothing an older night recorded."""
+    import hashlib
+
+    for addr in ("AA:BB:CC:DD:EE:01", "aa:bb:cc:dd:ee:01"):
+        got = [i for i in range(24) if A.drop_decision(7, addr, i, 0.5)]
+        want = [
+            i
+            for i in range(24)
+            if int.from_bytes(hashlib.sha256(f"7:AA:BB:CC:DD:EE:01:{i}".encode()).digest()[:8], "big") / 2**64 < 0.5
+        ]
+        assert got == want, addr
