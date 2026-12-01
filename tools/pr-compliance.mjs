@@ -408,6 +408,10 @@ export function selftest() {
     'a brace inside a string does not end the object'
   );
   ok(extractVerdicts(`${vObj('aaaaaaa')} and ${vObj('bbbbbbb')}`).length === 2, 'two verdicts are both read');
+  ok(
+    extractVerdicts(JSON.stringify({ schema: 'tepna.verdict/1', gate: 'g', result: { note: 'a " } b' }, producedBy: { commit: 'abc1234' } })).length === 1,
+    'an escaped quote inside a string does not end the string, so the brace after it does not end the object'
+  );
   ok(extractVerdicts('').length === 0 && extractVerdicts('{ unclosed').length === 0, 'CONTROL: an empty or torn body yields nothing');
   const stale = [{ gate: 'mutate', commit: '22e9f71f', state: 'stale', moved: ['oxydex-dsp.js'] }];
   ok(has(checkCompliance({ body: quoted, files: null, freshness: stale }), 'is stale'), 'a verdict older than a PR file is caught');
@@ -505,9 +509,13 @@ export function selftest() {
 
   // PLANTED VIOLATION 2 — no trailer.
   ok(has(checkCompliance({ body: 'Rule 0: q → a', files: null }), 'Fleet-Session'), 'a missing Fleet-Session trailer is caught');
+  ok(has(checkCompliance({ body: 'Rule 0: q → a\n\nFleet-Session:', files: null }), 'Fleet-Session'), 'a trailer with no session name is caught');
 
   // PLANTED VIOLATION 3 — code moved with no changeset.
   ok(has(checkCompliance({ body: good, files: ['oxydex-dsp.js'] }), 'changeset'), 'code changed with no changeset is caught');
+  ok(has(checkCompliance({ body: good, files: ['tools/x.sh'] }), 'changeset'), 'a shell script is code: a .sh-only PR with no changeset is caught');
+  ok(has(checkCompliance({ body: good, files: ['tools/x.mjs', 'changes/x.txt'] }), 'changeset'), 'a non-.md file under changes/ is not a changeset');
+  ok(!has(checkCompliance({ body: good, files: ['tools/x.mjs', 'changes/x.md'] }), 'changeset'), 'CONTROL: a .md under changes/ is one');
   // CONTROLS for it: a bundle alone is generated, and a changes/-only PR is not a code change.
   ok(!has(checkCompliance({ body: good, files: ['OxyDex.html'] }), 'changeset'), 'CONTROL: a BUNDLE alone needs no changeset — it is generated');
   ok(!has(checkCompliance({ body: good, files: ['briefs/X-BRIEF.md'] }), 'changeset'), 'CONTROL: a doc-only PR needs no changeset');

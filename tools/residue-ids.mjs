@@ -1956,6 +1956,9 @@ if (IS_CLI && process.argv.includes('--selftest')) {
   assert(isHomeRedaction(`${H}a and ${H}b`, '~/a and ~/b'), 'two home paths in one cell');
   assert(!isHomeRedaction(`ran ${H}repo/x`, 'ran ~/repo/y'), 'a redaction plus another edit FIRES');
   assert(!isHomeRedaction(`ran ${H}repo/x`, 'ran /root/repo/x'), 'a different prefix FIRES');
+  /* The user-name class stops at 32 characters, and the lookahead is what refuses a LONGER name. Without it the
+     class swallows 32 characters and leaves the rest behind the `~` (Shrike MUT residue-ids :456). */
+  assert(!isHomeRedaction(`${['', 'home', 'a'.repeat(33), ''].join('/')}x`, '~a/x'), 'a user name over 32 characters is not truncated into a redaction');
   assert(!isHomeRedaction('the defect is real', 'the defect is fixed'), 'a claim edit with no home path FIRES');
   assert(!isHomeRedaction('same ~/text', 'same ~/text'), 'no substitution is not a redaction');
   assert(!isHomeRedaction(`${H}a and ${H}b`, `~/a and ${H}b`), 'a partial redaction FIRES');

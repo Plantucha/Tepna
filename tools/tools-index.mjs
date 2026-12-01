@@ -296,6 +296,12 @@ function selfTest() {
     eq(/a raw \\\\ backslash/.test(row), 'a backslash in a purpose is DOUBLED — escaping the pipe alone is incomplete');
   }
   eq(buildIndex([{ name: 'p.mjs', purpose: 'A | pipe breaks the table.' }]).includes('\\|'), 'a pipe in a purpose is escaped so the table survives');
+  /* The leg above reads a substring, and `A \\| pipe` (an escaped backslash beside a LIVE pipe) contains it
+     too. So the escape ORDER needs its own leg: backslashes first, then pipes (Shrike MUT tools-index :184). */
+  eq(
+    !buildIndex([{ name: 'p.mjs', purpose: 'A | pipe breaks the table.' }]).includes('\\\\|'),
+    '…and the backslash is doubled BEFORE the pipe is escaped, so no live pipe follows an escaped backslash'
+  );
   console.log(fail ? `\ntools-index selftest: ${fail} FAILED` : '\ntools-index selftest: all passed');
   return fail ? 1 : 0;
 }
