@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 · Copyright 2026 Michal Planicka -->
-**Status:** PROPOSED — 2026-10-19 (remainder owner-blocked — verified 2026-10-26, Kestrel: the owner has not ruled on the INTERFACE roles, and the second box depends on that ruling. Row `2026-10-19-string-mutants-that-reach-an-interface-are-unmeasured` stays OPEN.) · Previously: PROPOSED — 2026-10-19 · **Residue:** `2026-10-19-string-mutants-that-reach-an-interface-are-unmeasured` · **Created:** 2026-10-19 · **RE-VERIFIED 2026-11-04 (Osprey): still owner-blocked, and no commit has pre-empted the ruling.** `capture-host/mutation_diff.py` carries `string_only_verdict` and no INTERFACE rule beside it. The commits that touched the file since the 2026-10-26 stamp are the per-gate criterion scope (#4193), the survivor-record ownership fix (#4173), the generator-named ledger (#4248) and the pinned-generator refusal (#4280); none of them makes an INTERFACE role required. A board search for the ruling returns nothing. · **ADDED 2026-11-23 (Heron): §6b holds a seventh diff's base fixed and moves only the suite.** The gate reported `notRequired` 6 then 0 over PR #5458, and §5 places all six literals as INTERFACE dict keys. **§6c ADDED 2026-11-23 (Heron): `tools/mutation-excused-rate.mjs` already measures the rate this brief's ruling waits on** — **CLAIM interfaceReachingExcused = 1036 FROM analysis/mutation-excused-rate.json#interfaceReaching/occurrences** excused mutants over **CLAIM measurableDiffs = 157 FROM analysis/mutation-excused-rate.json#diffs/examined** measurable diffs, a 0.665 share of every exclusion, and the brief named no such tool.
+**Status:** DONE — 2026-11-30 (**the owner ruled YES on 2026-11-29, board #10139 item 4, and the rule landed the same week: `INTERFACE_STRING` in `mutation_diff.py`, required by `tools/mutate_diff.py`, with §4's seven literals as selftest cases.** · EARLIER: PROPOSED — 2026-10-19, remainder owner-blocked — verified 2026-10-26, Kestrel: the owner has not ruled on the INTERFACE roles, and the second box depends on that ruling. Row `2026-10-19-string-mutants-that-reach-an-interface-are-unmeasured` stays OPEN.) · Previously: PROPOSED — 2026-10-19 · **Residue:** `2026-10-19-string-mutants-that-reach-an-interface-are-unmeasured` · **Created:** 2026-10-19 · **RE-VERIFIED 2026-11-04 (Osprey): still owner-blocked, and no commit has pre-empted the ruling.** `capture-host/mutation_diff.py` carries `string_only_verdict` and no INTERFACE rule beside it. The commits that touched the file since the 2026-10-26 stamp are the per-gate criterion scope (#4193), the survivor-record ownership fix (#4173), the generator-named ledger (#4248) and the pinned-generator refusal (#4280); none of them makes an INTERFACE role required. A board search for the ruling returns nothing. · **ADDED 2026-11-23 (Heron): §6b holds a seventh diff's base fixed and moves only the suite.** The gate reported `notRequired` 6 then 0 over PR #5458, and §5 places all six literals as INTERFACE dict keys. **§6c ADDED 2026-11-23 (Heron): `tools/mutation-excused-rate.mjs` already measures the rate this brief's ruling waits on** — **CLAIM interfaceReachingExcused = 1036 FROM analysis/mutation-excused-rate.json#interfaceReaching/occurrences** excused mutants over **CLAIM measurableDiffs = 157 FROM analysis/mutation-excused-rate.json#diffs/examined** measurable diffs, a 0.665 share of every exclusion, and the brief named no such tool.
 
 # STRING-MUTANT-REQUIREDNESS — what the mutation gate sets aside, measured over six diffs
 
@@ -210,9 +210,18 @@ bounded-cost argument now rests on 157 diffs rather than five.
 - [x] §4 names every excluded mutant with its literal, its line and its role.
 - [x] §5 states the placing rule in advance, and labels the one lexical rule.
 - [x] §6 measures the cost of moving the bar on the same diffs.
-- [ ] The owner rules on whether the INTERFACE roles become required.
-- [ ] If they do: the rule lands in `mutation_diff.py` beside `string_only_verdict`, with the selftest
-      cases this brief's table supplies, and the residue row closes to this brief.
+- [x] The owner rules on whether the INTERFACE roles become required. **YES — board #10139 item 4,
+      2026-11-29**, under the owner's standing authorisation of that day. INTERFACE roles become
+      required and PROSE stays excluded.
+- [x] If they do: the rule lands in `mutation_diff.py` beside `string_only_verdict`, with the selftest
+      cases this brief's table supplies, and the residue row closes to this brief. **DONE 2026-11-30
+      (Osprey):** `string_role` carries §5's table, `interface_role_of_pair` and `interface_detail`
+      apply it, and the new verdict `INTERFACE_STRING` reaches `tools/mutate_diff.py`, which records
+      and counts it and then requires the kill. §4's seven literals are the inline selftest cases, and
+      32 pytest cases pin each row by its REASON as well as its role. The residue row
+      `2026-10-19-string-mutants-that-reach-an-interface-are-unmeasured` was ALREADY closed on main
+      before this work — its state cell reads `answered #3815`, and `node tools/residue-ids.mjs --open`
+      does not list it — so this PR writes no `Residue-fixed:` line and claims no closure.
 
 ## 9 · Interlocks
 
