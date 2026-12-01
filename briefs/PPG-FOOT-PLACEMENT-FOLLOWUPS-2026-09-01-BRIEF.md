@@ -7,6 +7,11 @@ SPDX-License-Identifier: Apache-2.0
 
 # PPG-FOOT-PLACEMENT follow-ups — what the closure surfaced
 
+> **Night labels are ordinals, not dates (de-dated 2026-12-01).** Nights 1 to 3 are the nights this
+> brief names, in capture order. The ordinals are local to this brief. A night here is one of the owner's
+> own sleep recordings, and the owner ruled on 2026-09-24 that per-night values stay off the public repo.
+> Run dates and brief filenames keep their dates. A capture folder named for a night reads <…>.
+
 Spawned on executing the parent's last two boxes (CFD re-score REJECTED #2037; residual spread
 CLOSED under §5 rule 3). Four residues, none blocking the parent's DONE.
 
@@ -84,7 +89,7 @@ frozen wording, fixed, re-run; the selftest now pins the compliant sign with the
 
 **P1 (anchors-only), against #2044's frozen Δmode = −80 / −120 / +100 / +150:**
 Δmode_pred = **−84.2 / −4.6 / +0.1 / −2.6 ms** (tMsCorrected true and independent on all four;
-maxStep 23 / 15 / 53 / **8654** ms). 07-24 matches at **4.2 ms with the right sign**; the other
+maxStep 23 / 15 / 53 / **8654** ms). Night 1 matches at **4.2 ms with the right sign**; the other
 three miss by 100–153 ms. **1 of 4 — P1 fails the ≥3/4 bar.**
 
 **P2 (interventional, `--ecg-axis piecewise`):** denominator = 3 — **2026-08-18 is an ANNOTATED
@@ -99,18 +104,18 @@ eats diagnostic-grade refusals silently on every path — surfacing all caught-e
 
 | night | halves Δ, linear | halves Δ, piecewise | whole-night mode |
 |---|---|---|---|
-| 07-24 | 405→325 (−80) | 445→495 (**+50**) | 405→445 (**+40 — deviation, > ±20**) |
-| 08-12 | 315→195 (−120) | 315→195 (**−120**) | 315→315 (✓) |
-| 08-17 | 215→315 (+100) | 275→335 (**+60**) | 215→275 (**+60 — deviation**) |
+| night 1 | 405→325 (−80) | 445→495 (**+50**) | 405→445 (**+40 — deviation, > ±20**) |
+| night 2 | 315→195 (−120) | 315→195 (**−120**) | 315→315 (✓) |
+| night 3 | 215→315 (+100) | 275→335 (**+60**) | 215→275 (**+60 — deviation**) |
 
-Collapse ≤30 ms: **0 of 3 — P2 fails.** Strict refutation (≥80 ms persists on ≥2): only 08-12 —
-**also unmet.** And the intervention DEGRADED the oracle where it acted: 07-24 narrowSD
-15.3→49.7 (SIGNAL RECOVERED → PARTIAL), 08-17 18.0→24.2 (also loses RECOVERED).
+Collapse ≤30 ms: **0 of 3 — P2 fails.** Strict refutation (≥80 ms persists on ≥2): only night 2 —
+**also unmet.** And the intervention DEGRADED the oracle where it acted: night 1 narrowSD
+15.3→49.7 (SIGNAL RECOVERED → PARTIAL), night 3 18.0→24.2 (also loses RECOVERED).
 
 **Verdict, by the frozen rules: H_axis FAILS CONFIRMATION on both predictions, and is not
 strictly refuted either.** What the measurements DO establish:
 
-1. **07-24's shift is axis-borne** (P1: 4.2 ms match on the one night with a large residual,
+1. **Night 1's shift is axis-borne** (P1: 4.2 ms match on the one night with a large residual,
    c spanning −204 ms) — but even there the piecewise intervention did not yield a cleaner night.
    **Attribution ≠ correctability** (Osprey's phrasing, kept for the future reader): the
    host-anchor record's own ≥50 ms structure means the piecewise correction carries anchor noise
@@ -119,7 +124,7 @@ strictly refuted either.** What the measurements DO establish:
    agree to ~30 ms — applying the ECG-side one injected ≥50 ms of structure and degraded two
    nights. The host-anchor record itself carries the wander at this scale, so "just
    host-discipline everything" is measured dead as a next step, before anyone builds it.
-3. **08-12's −120 and 08-17's +100 are real, non-axis wander** (P1 residuals ≈ 0; P2 barely moves
+3. **Night 2's −120 and night 3's +100 are real, non-axis wander** (P1 residuals ≈ 0; P2 barely moves
    them). Per the freeze, their further decomposition — PAT physiology vs common-mode detector vs
    host-anchor structure — is the **PARKED branch, now reached and stamped**: no instrument in
    this suite observes any of the three independently.
@@ -131,16 +136,16 @@ instrument that can see one of the three parked terms independently (the O2Ring 
 lever remains the candidate).
 
 
-### 1b · 07-24's worse narrowSD on the counter axis is the WINDOW, not the axis (measured 2026-11-22)
+### 1b · Night 1's worse narrowSD on the counter axis is the WINDOW, not the axis (measured 2026-11-22)
 
 Row `2026-09-26-pat-ecg-index-axis-is-not-the-h10-sample-clock` left one measurable item: what
-07-24's worse narrowSD is. That night failed the pre-stated bar for flipping the default ECG axis,
+night 1's worse narrowSD is. That night failed the pre-stated bar for flipping the default ECG axis,
 at 15.1 ms on `linear` against 20.7 ms on `counter`, while 5 of 6 nights passed. PR #4783 flipped
 the default to `counter` anyway, and the owner accepted it, so the exception stood with no reason
 beside it.
 
 **Reproduced on one night.** `tools/pat-window-oracle.mjs --half-width 100 --fiducial foot` over
-`smoketest-captures/2026-07-24` (142 MB, 172 raw streams, 1 night offered and 1 scored):
+`smoketest-captures/<…>` (142 MB, 172 raw streams, 1 night offered and 1 scored):
 
 | axis | mode | narrowN | narrowSD | fullN | fullSD | nullSD | band |
 |---|---|---|---|---|---|---|---|
@@ -183,7 +188,7 @@ reason §1 already records, and the sweep adds nothing there: it accepts 99.2 % 
 ±100 ms, which is why its `narrowSD` and `fullSD` converge.
 
 **The row stays OPEN.** Its other item is the default for every `ecgRpeakTimes` caller, which the
-row reserves for the owner and the PAT program. This section discharges the 07-24 item only.
+row reserves for the owner and the PAT program. This section discharges the night 1 item only.
 
 **Evidence.** `tools/pat-window-oracle.mjs` at `4b2572280`, 11 runs over the one night, every run
 exit 0 with population `checked 1, eligible 1, excluded 0` and `movement PASS`. Both validity
@@ -232,7 +237,7 @@ session should remount it meanwhile.
 - [x] §1: a wander pre-registration exists (bands before measurement) or the item is explicitly
       declined in this header — **EXISTS, Osprey-reviewed, FROZEN, and EXECUTED 2026-09-01**
       (§1 results): H_axis fails confirmation (P1 1/4, P2 0/3) and is not strictly refuted;
-      07-24 axis-explained, 08-12/08-17 real non-axis wander parked at the pre-declared boundary,
+      night 1 axis-explained, nights 2 and 3 real non-axis wander parked at the pre-declared boundary,
       08-18 annotated-excluded (8.6 s step breaks the piecewise train); the collapse-floor
       assumption measured false — piecewise host-disciplining degrades the oracle on this corpus
 - [x] §2: export-or-delete decided and executed for `channelSNR` / pat-per-led's SNR column —

@@ -9,6 +9,11 @@ Genuinely open: none of the software rungs. **P1.5 (dual-radio failover) IMPLEME
 
 # Vigil overnight findings — the night the dongle wedged (2026-07-23 → 24)
 
+> **Night labels are ordinals, not dates (de-dated 2026-12-01).** Nights 1 to 4 are the nights this
+> brief names, in capture order. The ordinals are local to this brief. A night here is one of the owner's
+> own sleep recordings, and the owner ruled on 2026-09-24 that per-night values stay off the public repo.
+> Run dates and brief filenames keep their dates. The wedge night in the title keeps its dates.
+
 > **Scope:** out-of-suite (`capture-host/`); no Dex bundle / `manifestHash` / provenance impact.
 > **Method:** 13 live observation passes over one real overnight capture (3 sensors: Polar H10 chest ECG,
 > Polar Verity Sense armband PPG, Wellue O2Ring-S finger oximeter), OBSERVATION-ONLY — the running night's
@@ -451,20 +456,20 @@ in 24 h. It reads like a wedged radio.
 
 | night | files 21:00→09:00 | errors | connects | reading |
 |---|---|---|---|---|
-| 2026-07-27 | 131 | **282** | 89 | good night — *with* heavy error churn |
-| 2026-08-01 | 14 | 36 | 15 | low everything — not worn |
-| 2026-08-02 | 152 | 10 | 58 | good night, quiet |
-| **2026-08-03** | **14** | **296** | **13** | **tried hard, captured almost nothing** |
+| night 1 | 131 | **282** | 89 | good night — *with* heavy error churn |
+| night 2 | 14 | 36 | 15 | low everything — not worn |
+| night 3 | 152 | 10 | 58 | good night, quiet |
+| **night 4** | **14** | **296** | **13** | **tried hard, captured almost nothing** |
 
-**Error count alone is worthless as a health signal** — 2026-07-27 produced a complete trio while
-logging 282 errors overnight. What separates a failure from an idle night is the *ratio*: 2026-08-03
-logged nearly as many errors as 07-27 with **one seventh the connects and one ninth the output**. That
-is a night where capture was attempted and largely failed. 2026-08-01, by contrast, is low on every
+**Error count alone is worthless as a health signal** — night 1 produced a complete trio while
+logging 282 errors overnight. What separates a failure from an idle night is the *ratio*: night 4
+logged nearly as many errors as night 1 with **one seventh the connects and one ninth the output**. That
+is a night where capture was attempted and largely failed. Night 2, by contrast, is low on every
 axis — nobody wore the devices.
 
 ### What is actually missing
 
-**Nothing alerted on 2026-08-03.** The alert surface covers device-offline against a 300 s threshold,
+**Nothing alerted on night 4.** The alert surface covers device-offline against a 300 s threshold,
 and `offline_alert_suppressed(optional, ever_connected)` deliberately silences a device that was never
 worn — correct, since not wearing them is normal. But a night that *tries and fails* looks the same to
 that logic as a night nobody slept with the sensors on, and the first is a defect while the second is
