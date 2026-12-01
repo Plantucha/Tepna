@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="3b61574e9356" data-compute-hash="7e82ef208b36"><head>
+<html lang="en" data-manifest-hash="43e2f7c6549b" data-compute-hash="8e8caa1a6047"><head>
 <!--
   OverDex.html — Tepna
   Copyright 2026 Michal Planicka
@@ -20,7 +20,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+FS6RiWZyEAc6/jVr+JdkPV2zlaoIlak1x2xG2kraww=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-/lPOk+s2QoSg4i0C35KgxSY1+/L0Dmv/E7Vcntix5gA=' 'sha256-1jzVwkI1MT5YI/yHixdQMgKWMduI/vDiWSSZKkcgxKk=' 'sha256-1nkKWh1+leJ08pzVWA7c34groozFTLEMW/WiJhXffM0=' 'sha256-2c3velFfSLNAC5jrCyn6cBTvi048ZOdXnJBmosvpvTE=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-6vRsd8wVQoTSJKZCJmwjUOk0mO0dhv4yfkPzZA204MI=' 'sha256-7uc3fQWL+VX82X5oOO9UX1VXLq2pMhzVcUtkvcooYrY=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CLr2nlnwPECDZZXYBSM1m74oXc79v2zCBuobsqrKDBE=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-F391k0cZnNTU2XYzVQgenmAWmt9T0fiS5OJIYTwBIiE=' 'sha256-FUVU7Y1r3+KOeE96M26NSxydq1r+PINO6+V5WF1ciiM=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-GxKS1kDdGS9ahv8SnzOBcd7Jp7r6MuvRZajqVM3eZIc=' 'sha256-HFbeC2ccorXKIkmAm7K1+BnVi05+S27G6xG0wYr7Uso=' 'sha256-Hjjq/dyCl54f7PO5KlTqSvb1kgh7Gm/NWD/7cWt770E=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-IlE6E9zWDqugqN32sR7f10CSNjO2VD//iePm9vZhdIU=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-OjFw5SzuoM3mO8yed1StziEZ8zKmqLnsd3bLCp4pgwU=' 'sha256-QwMsZ9lD/yy6nbb3W+f6RRaWml36jKtSe1wnj5VTR1M=' 'sha256-Rvr0MbtRxWaeEoFxtupMNSDrKLW+P5I8Lccx3cYaV1c=' 'sha256-SFj5wC68ZQmkS155ukbhQj+8TsDIC1KmFS4L8GwoRwo=' 'sha256-Ty5sbmjrYDif1HD/obwEp7p6XtZVUcgPeg5bshSHXHk=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-VwGqHWLSbaEDNL4p+AGh+MW4SneiHEn07RjprPzHgDU=' 'sha256-XhoVrB9BEhIhXlJd1jwCh7RHO4FOkVbzNeegg72RUoo=' 'sha256-afwGKZpjb1GqnCGgmX6Rm0iXjxJ+P0wrdBzrXMsx9so=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-dDMzlv70Y/FvWwUcIvYTHxut+bPjFuRH3fodaOCFFM4=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-gzMSVeRjxsEaaMxOAOo+vnjU+FI6yIfYHbeieQtZ14c=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-orvBZlJUlXU6Xdf1LiHeobOeqZWhzFkmKqQ5+UypHKU=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-pEm5W6dPKk31SforKPr8h669WDE3SajvoQ6wsTlMRyM=' 'sha256-q+9Pi8P82VAsmuUsUZSYpk/lZhxNb3pOE67DCzZzKTA=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-rGLXpq6j83e52OeAgGBacK4aHjjThJi9JZ+3sNfxISw=' 'sha256-voG5FOxK9EscA+uaXp7M2jU1JtX/IItWxJB4xuUEhEg=' 'sha256-vubo7MNT1p1f9UlJcjrxfdnI+gMBzhN3VLyc99z0jB0=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-zVn3SiV0dhOFDxkJzWDtq4d6upNz7NTrtwAc0+p5MIM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-/lPOk+s2QoSg4i0C35KgxSY1+/L0Dmv/E7Vcntix5gA=' 'sha256-1jzVwkI1MT5YI/yHixdQMgKWMduI/vDiWSSZKkcgxKk=' 'sha256-1nkKWh1+leJ08pzVWA7c34groozFTLEMW/WiJhXffM0=' 'sha256-2c3velFfSLNAC5jrCyn6cBTvi048ZOdXnJBmosvpvTE=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-6vRsd8wVQoTSJKZCJmwjUOk0mO0dhv4yfkPzZA204MI=' 'sha256-7uc3fQWL+VX82X5oOO9UX1VXLq2pMhzVcUtkvcooYrY=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CLr2nlnwPECDZZXYBSM1m74oXc79v2zCBuobsqrKDBE=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-F391k0cZnNTU2XYzVQgenmAWmt9T0fiS5OJIYTwBIiE=' 'sha256-FUVU7Y1r3+KOeE96M26NSxydq1r+PINO6+V5WF1ciiM=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-GxKS1kDdGS9ahv8SnzOBcd7Jp7r6MuvRZajqVM3eZIc=' 'sha256-HFbeC2ccorXKIkmAm7K1+BnVi05+S27G6xG0wYr7Uso=' 'sha256-Hjjq/dyCl54f7PO5KlTqSvb1kgh7Gm/NWD/7cWt770E=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-IlE6E9zWDqugqN32sR7f10CSNjO2VD//iePm9vZhdIU=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-OjFw5SzuoM3mO8yed1StziEZ8zKmqLnsd3bLCp4pgwU=' 'sha256-QwMsZ9lD/yy6nbb3W+f6RRaWml36jKtSe1wnj5VTR1M=' 'sha256-Rvr0MbtRxWaeEoFxtupMNSDrKLW+P5I8Lccx3cYaV1c=' 'sha256-SFj5wC68ZQmkS155ukbhQj+8TsDIC1KmFS4L8GwoRwo=' 'sha256-Ty5sbmjrYDif1HD/obwEp7p6XtZVUcgPeg5bshSHXHk=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-VwGqHWLSbaEDNL4p+AGh+MW4SneiHEn07RjprPzHgDU=' 'sha256-XhoVrB9BEhIhXlJd1jwCh7RHO4FOkVbzNeegg72RUoo=' 'sha256-afwGKZpjb1GqnCGgmX6Rm0iXjxJ+P0wrdBzrXMsx9so=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-dDMzlv70Y/FvWwUcIvYTHxut+bPjFuRH3fodaOCFFM4=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-gzMSVeRjxsEaaMxOAOo+vnjU+FI6yIfYHbeieQtZ14c=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-orvBZlJUlXU6Xdf1LiHeobOeqZWhzFkmKqQ5+UypHKU=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-pEm5W6dPKk31SforKPr8h669WDE3SajvoQ6wsTlMRyM=' 'sha256-q+9Pi8P82VAsmuUsUZSYpk/lZhxNb3pOE67DCzZzKTA=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-rGLXpq6j83e52OeAgGBacK4aHjjThJi9JZ+3sNfxISw=' 'sha256-voG5FOxK9EscA+uaXp7M2jU1JtX/IItWxJB4xuUEhEg=' 'sha256-vubo7MNT1p1f9UlJcjrxfdnI+gMBzhN3VLyc99z0jB0=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-yhnfNUt+wYT4FTwZpxZGKOrkEDCRpPpXVZQwABg4wB0=' 'sha256-zVn3SiV0dhOFDxkJzWDtq4d6upNz7NTrtwAc0+p5MIM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>OverDex — one-drop folder → fused result</title>
 <style data-inline-src="inline:style:0">
@@ -30353,6 +30353,18 @@ __exports.OxyDex = window.OxyDex;
 (function (root) {
   /* ===== GLOBALS ===== */
   let allRows = [];
+  /* ∅ — the accumulated reader's drop count for the rows now in `allRows`, summed over every import
+     that contributed. `_hrvParseSummaryRows` MEASURES the count per parse and the rider rides the
+     array it returns (`:219`), so `commitRows` reads it and adds it here, and `hrvBuildNodeExport`
+     publishes the sum. The app path previously reported `rowsDropped: null` — "no counter on this
+     path" — for a count every contributing parse had already measured, so a 4-row file that lost one
+     row exported as a clean 3-measurement recording.
+     It goes to `null` for the rest of the session the moment a contribution arrives with no rider.
+     A `localStorage` restore replays seeds whose original parse counts are gone, so the sum is
+     genuinely unknown from there on; an unknown total is `null`, never the partial sum of the
+     imports that happened to carry a counter. */
+  /** @type {{ total: number, short: number, stamp: number } | null} */
+  let droppedAcc = { total: 0, short: 0, stamp: 0 };
   let windowDays = 7;
   let charts = {};
   // AGE is read dynamically inside computeDerived via _ui.getProfile().age
@@ -30837,8 +30849,24 @@ __exports.OxyDex = window.OxyDex;
   // Shared commit: dedup-merge newRows into allRows, sort, recompute, persist, render.
   function commitRows(newRows, opts) {
     opts = opts || {};
+    // ∅ — read the rider BEFORE the filter below: `.filter()` returns a plain array and loses it (:219).
+    const _rider = newRows && /** @type {any} */ (newRows).rowsDropped;
     newRows = (newRows || []).filter((r) => isFinite(r._tMs));
-    if (opts.replace) allRows = [];
+    if (opts.replace) {
+      allRows = [];
+      droppedAcc = { total: 0, short: 0, stamp: 0 };
+    }
+    /* A member that is not a NUMBER is not a zero: a contribution with no counter, or a foreign
+       rider shape, makes the whole sum unknown. No `|| 0` here — that is the defect, not the fix. */
+    if (droppedAcc) {
+      if (_rider && typeof _rider.total === 'number' && typeof _rider.short === 'number' && typeof _rider.stamp === 'number') {
+        droppedAcc.total += _rider.total;
+        droppedAcc.short += _rider.short;
+        droppedAcc.stamp += _rider.stamp;
+      } else {
+        droppedAcc = null;
+      }
+    }
     const seen = new Set(allRows.map(_hrvSig));
     let added = 0,
       dup = 0;
@@ -30857,6 +30885,8 @@ __exports.OxyDex = window.OxyDex;
       return;
     }
     allRows.sort((a, b) => a._tMs - b._tMs);
+    // ∅ — publish the accumulated count on the array the app hands to `hrvBuildNodeExport`.
+    /** @type {any} */ (allRows).rowsDropped = droppedAcc;
     _ui.inferFromData(); // v2.9: infer profile first so computeDerived uses real age
     computeDerived();
     const _persisted = persistHRVRows(); // mirror the accumulated table so it survives reload
@@ -31951,10 +31981,20 @@ __exports.OxyDex = window.OxyDex;
   // SignalFrame(hrv).samples | rows[] | {text} → the per-measurement row array.
   function _hrvRowsFromInput(input) {
     if (input == null) return null;
-    if (Array.isArray(input))
-      return input.filter(function (r) {
+    if (Array.isArray(input)) {
+      /* ∅ — the THIRD filter on this path that drops the count rider (`:303` names the first,
+         `:232` the second). `.filter()` returns a plain array, so a caller that hands `compute()`
+         the very array `commitRows` counted into got `rowsDropped: null` back, while the app's own
+         export of the same rows published the measurement. Carry the rider, under the same
+         condition the other two use: a filter that removed a row moved the population under the
+         count, and a count that no longer describes its population is `null`, never a 0. */
+      var _kept = input.filter(function (r) {
         return r && isFinite(r._tMs);
       });
+      var _inRider = /** @type {any} */ (input).rowsDropped;
+      /** @type {any} */ (_kept).rowsDropped = _kept.length === input.length && _inRider ? _inRider : null;
+      return _kept;
+    }
     if (input.samples != null) return _hrvRowsFromInput(input.samples);
     if (input.rows != null) return _hrvRowsFromInput(input.rows);
     if (typeof input.text === 'string') return _hrvParseSummaryRows(input.text);
@@ -32107,6 +32147,9 @@ __exports.OxyDex = window.OxyDex;
     },
     set: function (v) {
       allRows = v;
+      /* ∅ — an outside assignment replaces the population, so the accumulated drop count no longer
+         describes it. A count that belongs to a different population is worse than no count. */
+      droppedAcc = null;
     }
   });
   Object.defineProperty(HRVDex, 'windowDays', {
