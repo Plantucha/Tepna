@@ -58671,6 +58671,27 @@
       T.eq('a null argument takes the same arm as the pinned falsy one, not a TypeError', shp(D.prepare(null)), shp(absentArg));
       T.eq('…and so does no argument at all', shp(D.prepare()), shp(absentArg));
       T.eq('…and the absent anchor is null, never undefined', JSON.stringify(D.prepare(null).t0Ms), 'null');
+      /* ∅ A SAMPLE INDEX IS NOT A LATENCY WITHOUT A RATE. `computeMetrics` divided the onset index
+         by `null * 60`, so a rate-less lane published `maskOnLatency: NaN` from an onset at sample 0
+         and `Infinity` from a later onset, with `maskOnLatencyReason: null` beside each.
+         `JSON.stringify` writes both of those as a bare `null`, so the absence left the node with no
+         cause named, and a `!= null` guard let the sentinel through. */
+      var lateRise = fill(1800, 8);
+      lateRise[0] = 0;
+      lateRise[1] = 0;
+      var mNoRate = D.computeMetrics(D.prepare({ t0Ms: T0, fs: null, pressure: fill(1800, 8), events: [] }));
+      var mLate = D.computeMetrics(D.prepare({ t0Ms: T0, fs: null, pressure: lateRise, events: [] }));
+      T.eq('computeMetrics · an onset at sample 0 over a rate-less lane is no latency, not NaN', mNoRate.maskOnLatency, null);
+      T.eq('computeMetrics · a later onset is no latency either, not Infinity', mLate.maskOnLatency, null);
+      T.ok('…and neither answer is a number-typed sentinel', mNoRate.maskOnLatency === null && mLate.maskOnLatency === null, typeof mNoRate.maskOnLatency + '/' + typeof mLate.maskOnLatency);
+      T.eq('computeMetrics · …and both name the rate', [mNoRate.maskOnLatencyReason, mLate.maskOnLatencyReason], ['no-sample-rate', 'no-sample-rate']);
+      var mRate = D.computeMetrics(D.prepare({ t0Ms: T0, fs: 1, pressure: lateRise, events: [] }));
+      T.eq('CONTROL · at 1 Hz the same onset is a latency in minutes, and names no absence', [mRate.maskOnLatency, mRate.maskOnLatencyReason], [2 / 60, null]);
+      T.eq(
+        'CONTROL · a lane that never rose still names the START, not the rate',
+        D.computeMetrics(D.prepare({ t0Ms: T0, fs: 1, pressure: new Float32Array(600), events: [] })).maskOnLatencyReason,
+        'therapy-never-started'
+      );
 
       // ── ARM 1b · TOP30 #10 · the formatters over an absent anchor (Clock Contract §5) ─────────
       /* A night's `t0Ms` is nullable BY DESIGN (`buildLongitudinal`: "an anchor is never fabricated"),
@@ -58745,6 +58766,63 @@
       T.eq('ODI refuses without a session duration (samples were taken as seconds)', [noSpan.odi, noSpan.odiReason], [null, 'no-session-duration']);
       var withSpan = D.oximetryLane(sa2, 3600);
       T.eq('CONTROL · with a duration the ODI is a rate', [typeof withSpan.odi, withSpan.odiReason], ['number', null]);
+    });
+
+    group('∅ CPAPDex — a mask-on count over an absent pressure lane is not zero therapy time', 'cpapdex-dsp · absence · usage-hours', function (T) {
+      var D = env.CpapDsp || env.CPAPDSP;
+      if (!D || typeof D.prepare !== 'function') {
+        T.skip('CpapDsp available', 'CPAPDex not co-loaded in this runner');
+        return;
+      }
+      var T0 = Date.UTC(2026, 5, 13, 22, 0, 0);
+      var fill = function (n, v) {
+        var a = new Float32Array(n);
+        a.fill(v);
+        return a;
+      };
+      /* `prepare` guarded the DENOMINATOR (the rate) and left the NUMERATOR open: a rate-carrying
+         `raw` with no pressure channel counted 0 mask-on samples over a real denominator and
+         published `usageHours: 0.000` with `usageReason: null` beside it — the therapy time of a lane
+         the device never reported, and the denominator every event index divides by. The EDF sibling
+         `buildSessionFromEdf` refuses the same absence with null over the same one-sample criterion,
+         so one node answered one absence two ways. */
+      var noLane = D.prepare({ t0Ms: T0, fs: 1, events: [{ type: 'OA', timeSec: 10, durSec: 20 }] });
+      T.eq('prepare · an absent pressure lane publishes no usage hours', noLane.usageHours, null);
+      T.eq('prepare · …and names the LANE, which is the upstream fact', noLane.usageReason, 'no-pressure-channel');
+      var emptyLane = D.prepare({ t0Ms: T0, fs: 1, pressure: new Float32Array(0), events: [] });
+      T.eq('prepare · a lane carried with no sample in it refuses as well', emptyLane.usageHours, null);
+      T.eq('prepare · …under its own token, because a reason is a claim', emptyLane.usageReason, 'empty-pressure-lane');
+      T.eq('prepare · the lane is named ahead of the rate when both are absent, as the EDF arm does', D.prepare({ t0Ms: T0, fs: null }).usageReason, 'no-pressure-channel');
+      T.eq('prepare · a lane with samples and no rate still names the rate', D.prepare({ t0Ms: T0, fs: null, pressure: fill(10, 8) }).usageReason, 'no-sample-rate');
+      /* CONTROL · 0 is a LEGAL mask-on count. 600 real samples that never rose is a session where
+         therapy never started, and that zero is measured — it keeps its number and its empty reason. */
+      var neverRose = D.prepare({ t0Ms: T0, fs: 1, pressure: new Float32Array(600), events: [] });
+      T.eq('CONTROL · a lane that never rose is a MEASURED zero, with no reason beside it', [neverRose.usageHours, neverRose.usageReason], [0, null]);
+      var measured = D.prepare({ t0Ms: T0, fs: 1, pressure: fill(3600, 8), events: [] });
+      T.eq('CONTROL · 3600 samples at 1 Hz are one mask-on hour', [measured.usageHours, measured.usageReason], [1, null]);
+      T.eq('an absent argument keeps the pinned legacy shape, its reason included', [D.prepare(0).usageHours, D.prepare(0).usageReason], [0, null]);
+      /* `durMin = prepared.usageHours * 60` read `null` as 0, so every refusal above became a
+         `durMin: 0.0` session ending at its own `t0Ms` one call downstream. Both consumers already
+         read the null the EDF sibling publishes (`buildNight`, and `cpapdex-app.js`'s end fallback). */
+      var sess = D.buildSession(noLane, { fname: 'nolane.csv' });
+      T.eq('buildSession · an unmeasured usage is no duration, not 0.0 min', sess.durMin, null);
+      T.eq('buildSession · …and no end, never an end equal to the start', sess.endMs, null);
+      T.ok('…and both are published fields, not missing ones', 'durMin' in sess && 'endMs' in sess);
+      var ok = D.buildSession(measured, { fname: 'ok.csv' });
+      T.eq('CONTROL · a measured session spans 60 min and ends one hour after t0Ms', [ok.durMin, ok.endMs - T0], [60, 3600000]);
+      var night = D.buildNight([sess, ok]);
+      T.eq('buildNight · one session with no duration makes the night total unknown, never a short sum', night.therapyHours, null);
+      T.eq('CONTROL · the measured session alone totals 1.00 h', D.buildNight([ok]).therapyHours, 1);
+      /* ∅ AN END IS A STAMP, AND IT NEEDS AN ANCHOR. `prepared.t0Ms + durMin * 60000` read an absent
+         anchor as 0, so an UNDATED session of 60 MEASURED minutes published `endMs: 3600000` beside
+         its own `t0Ms: null` — 1970-01-01 01:00, the fabricated stamp Clock Contract §4 refuses. The
+         night's own `dateAnchorMs` already answered null for it, so the end was the last stamp left. */
+      var undated = D.buildSession(D.prepare({ t0Ms: null, fs: 1, pressure: fill(3600, 8), events: [] }), { fname: 'undated.csv' });
+      T.eq('buildSession · an undated session keeps its measured duration', undated.durMin, 60);
+      T.eq('buildSession · …and publishes NO end, never 1970-01-01 01:00', undated.endMs, null);
+      var uNight = D.buildNight([undated]);
+      T.eq('buildNight · the night over it fabricates neither anchor nor date', [uNight.t0Ms, uNight.dateAnchorMs], [null, null]);
+      T.eq('CONTROL · …while its therapy hours stay measured', uNight.therapyHours, 1);
     });
 
     group('CPAPDex helper floor — 9 + 2 drafts adopted: prepare defaults, envelope guards, EDF refusals (mutation-derived)', 'cpapdex-dsp · known-answer · mutation-pinned', function (T) {
