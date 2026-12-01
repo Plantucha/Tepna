@@ -1255,6 +1255,685 @@
       }
     });
 
+    /* ── §∅ · THE 2026-12-01 APP-FILE SWEEP (cpapdex · data-unifier · eegdex · integrator · motiondex) ──
+       Shrike's app reports (/srv/shrike-outbox MUT-2026-12-01-*-app.md) found no group that boots these
+       five shells. Each group SLICES the named functions out of the app source and EXECUTES them with
+       stubbed globals, so a mutant that survived because "no test reads this line" now reds. Every
+       mutant was re-verified on origin/main, then hand-planted; the map is in each group header. */
+    function _appSlice(T, src, name, pre) {
+      var head = '\n  ' + (pre || '') + 'function ' + name + '(';
+      var i = src.indexOf(head);
+      var j = i < 0 ? -1 : src.indexOf('\n  }\n', i);
+      T.ok('the slice marker is present · ' + name, i >= 0 && j > i, 'moved: ' + head);
+      return i < 0 || j < 0 ? '' : src.slice(i + 1, j + 4);
+    }
+    group('CPAPDex app mutation-kill — A5 A6 A8 killed · A3 A7 equivalent', 'cpapdex-app · mutation-kill · absence-clock', function (T) {
+      var src = (env.sources || {})['cpapdex-app.js'] || '';
+      if (src.length < 1000 || !env.CpapEdf) {
+        T.skip('cpapdex-app.js and CpapEdf readable', 'env.sources / env.CpapEdf missing in this lane');
+        return;
+      }
+      var sl = function (n) {
+        return _appSlice(T, src, n);
+      };
+      /* A8 · :860 — `v == null` → `!v` blanks a measured zero (0 apneas, 0 leak) as "not measured". */
+      var csvCell = new Function(sl('csvCell') + '\nreturn csvCell;')();
+      T.eq('A8 · a measured 0 is written as 0', csvCell(0), '0');
+      T.eq('A8 · the empty string stays a quoted-free empty field', csvCell(''), '');
+      T.eq('A8 · null is the blank cell', csvCell(null), '');
+      T.eq('A8 · NaN is the blank cell', csvCell(NaN), '');
+
+      /* A5 · :380 — two UNDATED nights are two nights: `null - null` is 0, under the 30 s window. */
+      var merge = function (arr) {
+        return new Function('LOADED_NIGHTS', sl('_cpByStamp') + '\n' + sl('mergeNights') + '\nreturn mergeNights;')(arr);
+      };
+      var held = [];
+      merge(held)([{ id: 1, t0Ms: null }]);
+      merge(held)([{ id: 2, t0Ms: null }]);
+      T.eq('A5 · a second undated drop is not dropped as a duplicate', held.length, 2);
+      var dated = [];
+      merge(dated)([{ id: 1, t0Ms: 1000000 }]);
+      merge(dated)([{ id: 2, t0Ms: 1010000 }]);
+      T.eq('A5 control · a dated night 10 s away IS the same night', dated.length, 1);
+      merge(dated)([{ id: 3, t0Ms: 1090000 }]);
+      T.eq('A5 control · a dated night 90 s away is a new night', dated.length, 2);
+      var mixed = [{ id: 0, t0Ms: null }];
+      merge(mixed)([{ id: 1, t0Ms: 5 }]);
+      T.eq('A5 control · a dated night beside an undated one is kept', mixed.length, 2);
+
+      /* A3 · :122 — EQUIVALENT, pinned as the reason. `prefixMs == null` means the name carries no valid
+         stamp, and `CpapEdf.sessionStampOf` (anchored, same `_mkTMs`) rejects exactly those names, so
+         `groupSessionSets` discards the unstamped file whichever end of the list it sat on; it then
+         re-sorts the rest by its own `sec`. The comparator arm has no observable output. */
+      var G = new Function('CpapEdf', 'FILE_TYPES', sl('parseEdfName') + '\n' + sl('groupEdfFiles') + '\nreturn groupEdfFiles;')(env.CpapEdf, ['BRP', 'PLD', 'SA2', 'EVE', 'CSL']);
+      var names = function (cl) {
+        var o = [];
+        cl.forEach(function (c) {
+          Object.keys(c.files).forEach(function (ty) {
+            o.push(c.files[ty].name);
+          });
+        });
+        return o.join(',');
+      };
+      T.eq(
+        'A3 · an unstamped file never reaches a session set, in either input order',
+        names(G([{ name: 'nostamp_PLD.edf' }, { name: '20260601_220000_BRP.edf' }])) + '|' + names(G([{ name: '20260601_220000_BRP.edf' }, { name: 'nostamp_PLD.edf' }])),
+        '20260601_220000_BRP.edf|20260601_220000_BRP.edf'
+      );
+
+      /* A7 · :719 — EQUIVALENT, no assertion: `fsSp` is read only inside the sample loop, which runs
+         `sampPerRec[spo2]` times, so a header declaring 0 samples makes `fsSp` 0 and the loop never reads it. */
+      /* A6 · :718 — a NEGATIVE record count falls back to the whole records the bytes hold. */
+      function edf(nRecField) {
+        var b = new Uint8Array(512 + 3 * 20);
+        function put(at, s) {
+          for (var k = 0; k < s.length; k++) b[at + k] = s.charCodeAt(k);
+        }
+        put(184, '512');
+        put(236, nRecField);
+        put(244, '1');
+        put(252, '1');
+        put(256, 'SpO2');
+        put(256 + 16 + 80 + 8, '0');
+        put(256 + 16 + 80 + 8 + 8, '100');
+        put(256 + 16 + 80 + 8 + 16, '0');
+        put(256 + 16 + 80 + 8 + 24, '100');
+        put(256 + 16 + 80 + 8 + 32 + 80, '10');
+        return b.buffer;
+      }
+      var sim = new Function('global', sl('simulateOximetrySA2') + '\nreturn simulateOximetrySA2;')({});
+      function nonzero(buf) {
+        var u = new Uint8Array(buf, 512),
+          n = 0;
+        for (var k = 0; k < u.length; k++) if (u[k]) n++;
+        return n;
+      }
+      T.ok('A6 control · a record count of 3 writes the SpO2 samples', nonzero(sim(edf('3'), [])) > 0, 'nothing written');
+      T.ok('A6 · a negative record count writes the whole records, not nothing', nonzero(sim(edf('-1'), [])) > 0, 'nRec -1 was used as-is');
+    });
+    group('Integrator app mutation-kill — A1–A8 of the 2026-12-01 app sweep', 'integrator-app · mutation-kill · absence-clock', function (T) {
+      var src = (env.sources || {})['integrator-app.js'] || '';
+      if (src.length < 1000) {
+        T.skip('integrator-app.js readable', 'env.sources entry missing in this lane');
+        return;
+      }
+      var sl = function (n) {
+        return _appSlice(T, src, n);
+      };
+      var noop = function () {};
+      var blobText = null,
+        warned = null,
+        named = [],
+        fusion = null;
+      var D = {
+        runFusion: function () {
+          return fusion;
+        },
+        fmtDateTime: function (ms) {
+          return 'W' + ms;
+        },
+        buildFusionExport: function () {
+          return {};
+        }
+      };
+      var R = {
+        renderChips: noop,
+        renderAll: function (a, b, w) {
+          warned = w;
+        }
+      };
+      var A = new Function(
+        'D',
+        'R',
+        'RECS',
+        'WARN',
+        'TOL',
+        'L',
+        'exportName',
+        'download',
+        'Blob',
+        'URL',
+        'document',
+        'setTimeout',
+        'removeAt',
+        'clearAll',
+        'var FUSION = null;\n' +
+          ['skewSilenceLines', 'recompute', 'csvCell', 'csvDoc', 'exportFusion', 'exportCSV'].map(sl).join('\n') +
+          '\nreturn {recompute:recompute,skew:skewSilenceLines,csvCell:csvCell,exportFusion:exportFusion,exportCSV:exportCSV};'
+      )(
+        D,
+        R,
+        [],
+        [],
+        60,
+        null,
+        function (o) {
+          named.push(o);
+          return 'n.json';
+        },
+        noop,
+        function (parts) {
+          blobText = parts[0];
+        },
+        { createObjectURL: noop, revokeObjectURL: noop },
+        {
+          createElement: function () {
+            return { click: noop };
+          },
+          body: { appendChild: noop, removeChild: noop }
+        },
+        noop,
+        noop,
+        noop
+      );
+      function banner(cs) {
+        fusion = { window: { startMs: 1000, endMs: 1000 + 86400000 * 3 }, clockSkew: cs, findings: [] };
+        warned = null;
+        A.recompute();
+        return (warned || []).join('\n');
+      }
+
+      /* A1 · :49 — a seamCensus row with NO `seams` field is UNKNOWN, never a clean scan. */
+      var u = A.skew({ seamCensus: [{ node: 'N1', seamsReason: 'no-seam-sidecar' }], vetoes: [], findings: [] }).join('\n');
+      T.ok('A1 · an omitted seam count reads UNKNOWN and names the node', /UNKNOWN for N1 \(no-seam-sidecar\)/.test(u), u);
+      T.eq('A1 control · a measured 0 is silent', A.skew({ seamCensus: [{ node: 'N1', seams: 0 }], vetoes: [], findings: [] }).length, 0);
+      T.ok('A1 control · an explicit null is UNKNOWN too', /UNKNOWN for N1/.test(A.skew({ seamCensus: [{ node: 'N1', seams: null }], vetoes: [], findings: [] }).join('')), 'null arm');
+      /* A2 · :50 — an EMPTY reason is the node's own token, not "reason unstated". */
+      var e = A.skew({ seamCensus: [{ node: 'N2', seams: null, seamsReason: '' }], vetoes: [], findings: [] }).join('\n');
+      T.ok('A2 · an empty reason stays its own token', /N2 \(\)/.test(e) && !/reason unstated/.test(e), e);
+      T.ok('A2 control · an absent reason is "reason unstated"', /N2 \(reason unstated\)/.test(A.skew({ seamCensus: [{ node: 'N2', seams: null }], vetoes: [], findings: [] }).join('')), 'absent arm');
+
+      /* A3 · :96 — the offset unit flips at exactly one minute. */
+      function skewBanner(sec) {
+        return banner({ findings: [{ node: 'O2', offsetSec: sec, againstNodes: ['H10'], peakOverFloor: 5 }], vetoes: [], seamCensus: [] });
+      }
+      T.ok('A3 · 90 s is quoted as 1.5 min', /run 1\.5 min BEHIND/.test(skewBanner(90)), skewBanner(90).slice(0, 120));
+      T.ok('A3 · exactly 60 s is quoted as 1.0 min', /run 1\.0 min BEHIND/.test(skewBanner(60)), skewBanner(60).slice(0, 120));
+      T.ok('A3 control · 30 s stays in seconds', /run 30 s BEHIND/.test(skewBanner(30)), skewBanner(30).slice(0, 120));
+
+      /* A4 · :143 — a z of exactly 0 prints 0.0; only an absent z prints "?". */
+      var fz = banner({
+        findings: [{ node: 'O2', offsetSec: 90, againstNodes: ['H10'], peakOverFloor: 5 }],
+        fits: {
+          O2: {
+            offsetSec: 90,
+            channels: [
+              { usable: true, node: 'H10', channel: 'hr', zAtPeak: 0, agreed: true },
+              { usable: true, node: 'PPG', channel: 'hr', zAtPeak: null, agreed: true }
+            ]
+          }
+        },
+        vetoes: [],
+        seamCensus: []
+      });
+      T.ok('A4 · a measured z of 0 prints 0.0', /H10\/hr: z 0\.0/.test(fz), fz);
+      T.ok('A4 · an absent z prints ?', /PPG\/hr: z \?/.test(fz), fz);
+
+      /* A5–A7 — the CSV writers. */
+      T.eq('A5 · csvCell keeps a measured 0', A.csvCell(0), '0');
+      T.eq('A5 · csvCell blanks null and NaN', A.csvCell(null) + '|' + A.csvCell(NaN), '|');
+      fusion = {
+        window: { startMs: 1000, endMs: null },
+        findings: [
+          { tMs: 0, type: 'a', conf: 0, durSec: 0, nodes: ['N'], note: 'z' },
+          { tMs: null, type: 'b', conf: 0.5, durSec: null, nodes: ['N'], note: 'm' }
+        ]
+      };
+      A.recompute();
+      A.exportCSV();
+      var lines = String(blobText).split('\r\n');
+      T.eq('A5/A6/A7 · a finding at epoch 0 with conf 0 and duration 0 keeps all three', lines[1], 'W0,a,0,0,N,,,z');
+      T.eq('A6/A7 control · an unstamped, unmeasured finding blanks them', lines[2], ',b,0.5,,N,,,m');
+
+      /* A8 · :366 — a window with a start and no end has an UNMEASURED span (null), not NaN. */
+      named.length = 0;
+      A.exportFusion();
+      T.ok('A8 · exportFusion named the file', named.length === 1, 'calls ' + named.length);
+      T.eq('A8 · an open-ended window passes spanDays null', named[0] && named[0].spanDays, null);
+      named.length = 0;
+      fusion.window = { startMs: 0, endMs: 86400000 * 2 };
+      A.recompute();
+      A.exportFusion();
+      T.eq('A8 control · a closed window passes its span in days', named[0] && named[0].spanDays, 2);
+      named.length = 0;
+      A.exportCSV();
+      T.eq('A8 control · the CSV path agrees on the same window', named[0] && named[0].spanDays, 2);
+    });
+    group('MotionDex app mutation-kill — A2–A8 of the 2026-12-01 app sweep', 'motiondex-app · mutation-kill · absence-clock', function (T) {
+      var src = (env.sources || {})['motiondex-app.js'] || '';
+      if (src.length < 1000) {
+        T.skip('motiondex-app.js readable', 'env.sources entry missing in this lane');
+        return;
+      }
+      var sl = function (n) {
+        return _appSlice(T, src, n);
+      };
+      var body =
+        'var RESULT = null, SESSIONS = {}, _mxSeq = 0;\n' +
+        ['_mdByStamp', 'keepSession', 'sessionsSorted', 'slotFor', 'asideReason', 'asideList', 'ingestFiles', 'setExportReady', 'buildEnv', 'dlJSON', 'sessionNote', 'exportJSON', 'setStatus']
+          .map(sl)
+          .join('\n') +
+        '\nreturn {ingest:ingestFiles,ready:setExportReady,exportJSON:exportJSON,note:sessionNote,keep:keepSession,setResult:function(r){RESULT=r;},count:function(){return Object.keys(SESSIONS).length;}};';
+      /* `Promise` is shadowed by a synchronous thenable so the async ingest runs inside a sync group. */
+      function SP(v) {
+        return {
+          v: v,
+          then: function (fn) {
+            return SP(fn(v));
+          }
+        };
+      }
+      function mk(reads, stamps) {
+        var st = { status: '', downloads: [], named: [], inputs: [], btn: { disabled: null }, bar: { on: null }, series: null };
+        var els = {
+          mxExport: st.btn,
+          exportBar: {
+            classList: {
+              toggle: function (c, on) {
+                st.bar.on = on;
+              }
+            }
+          },
+          mxStatus: {}
+        };
+        var n = 0;
+        var win = {
+          exportName: function (o) {
+            st.named.push(o);
+            return 'series.json';
+          }
+        };
+        var F = new Function('MOTIONDSP', 'MOTIONUI', 'readText', '$', 'window', 'Blob', 'URL', 'document', 'Promise', body)(
+          {
+            streamKindFromName: function (nm) {
+              return /_ACC/i.test(nm) ? 'acc' : /_GYRO/i.test(nm) ? 'gyro' : null;
+            },
+            compute: function (input) {
+              st.inputs.push(input);
+              return { t0Ms: stamps[n++] };
+            },
+            buildNodeExport: function (s) {
+              return { env: s.t0Ms };
+            },
+            buildSeriesExport: function (envs) {
+              st.series = envs.length;
+              return { series: envs.length };
+            }
+          },
+          { renderSummary: function () {} },
+          function (f) {
+            return SP(reads[f.name]);
+          },
+          function (id) {
+            return els[id] || null;
+          },
+          win,
+          function () {},
+          {
+            createObjectURL: function () {
+              return 'u';
+            },
+            revokeObjectURL: function () {}
+          },
+          {
+            createElement: function () {
+              var el = {
+                click: function () {
+                  st.downloads.push(el.download);
+                },
+                download: null
+              };
+              return el;
+            }
+          },
+          {
+            all: function (arr) {
+              return SP(
+                arr.map(function (x) {
+                  return x.v;
+                })
+              );
+            }
+          }
+        );
+        st.F = F;
+        st.els = els;
+        return st;
+      }
+      var status = function (st) {
+        return st.els.mxStatus.textContent || '';
+      };
+
+      /* A3 · :113 — an EMPTY file ('') and an UNREADABLE one (null) are different absences. */
+      var s3 = mk({ 'Verity_ACC.csv': '' }, []);
+      s3.F.ingest([{ name: 'Verity_ACC.csv' }]);
+      T.ok('A3 · a zero-byte drop says it holds no bytes', /Verity_ACC\.csv \(the file holds no bytes\)/.test(status(s3)), status(s3));
+      var s3b = mk({ 'Verity_ACC.csv': null }, []);
+      s3b.F.ingest([{ name: 'Verity_ACC.csv' }]);
+      T.ok('A3 control · an unreadable drop says it could not be read', /Verity_ACC\.csv \(the file could not be read\)/.test(status(s3b)), status(s3b));
+
+      /* A4 · :144 — an empty file never fills its slot, and is not counted. */
+      var s4 = mk({ 'Verity_ACC.csv': '', 'Verity_GYRO.csv': 'g' }, [1]);
+      s4.F.ingest([{ name: 'Verity_ACC.csv' }, { name: 'Verity_GYRO.csv' }]);
+      T.ok('A4 · compute never receives the empty ACC slot', s4.inputs.length === 1 && !('acc' in s4.inputs[0]) && s4.inputs[0].gyro === 'g', JSON.stringify(s4.inputs));
+      T.ok('A4 · the count is 1 of 2 and the empty file is named', /^1 of 2 file\(s\): Verity_GYRO\.csv · set aside 1: Verity_ACC\.csv \(the file holds no bytes\)/.test(status(s4)), status(s4));
+
+      /* A5 · :210 — ONE session is not "1 sessions held"; two are. A2 · :54 — a NaN stamp is not a key. */
+      var s5 = mk({ 'a_ACC.csv': 'x' }, [1000, 2000]);
+      s5.F.ingest([{ name: 'a_ACC.csv' }]);
+      T.ok('A5 · one session adds no "sessions held" note', !/sessions held/.test(status(s5)), status(s5));
+      s5.F.ingest([{ name: 'a_ACC.csv' }]);
+      T.ok('A5 control · two sessions say so', /· 2 sessions held$/.test(status(s5)), status(s5));
+      var s2 = mk({ 'a_ACC.csv': 'x' }, [NaN, NaN]);
+      s2.F.ingest([{ name: 'a_ACC.csv' }]);
+      s2.F.ingest([{ name: 'a_ACC.csv' }]);
+      T.eq('A2 · two NaN-stamped sessions are two sessions, not one `tNaN` key', s2.F.count(), 2);
+
+      /* A8 · :188 — Clear/refuse DISABLES the export control; a ready session enables it. */
+      s5.F.ready(false);
+      T.ok('A8 · setExportReady(false) disables the button and hides the bar', s5.btn.disabled === true && s5.bar.on === false, JSON.stringify([s5.btn, s5.bar]));
+      s5.F.ready(true);
+      T.ok('A8 control · setExportReady(true) enables it', s5.btn.disabled === false && s5.bar.on === true, JSON.stringify([s5.btn, s5.bar]));
+
+      /* A6 · :216 — one session exports as the SINGLE envelope under the single name. */
+      var s6 = mk({ 'a_ACC.csv': 'x' }, [1000]);
+      s6.F.ingest([{ name: 'a_ACC.csv' }]);
+      s6.F.exportJSON();
+      T.eq('A6 · one session is written under MotionDex.node-export.json', s6.downloads.join('|'), 'MotionDex.node-export.json');
+      T.eq('A6 · and no series wrapper was built', s6.series, null);
+      var s6b = mk({ 'a_ACC.csv': 'x' }, [1000, 2000 + 86400000 * 2]);
+      s6b.F.ingest([{ name: 'a_ACC.csv' }]);
+      s6b.F.ingest([{ name: 'a_ACC.csv' }]);
+      s6b.F.exportJSON();
+      T.ok('A6 control · two sessions build the series wrapper with a 2-day span', s6b.series === 2 && s6b.named[0].spanDays === 2, JSON.stringify([s6b.series, s6b.named]));
+
+      /* A7 · :229 — a NaN first/last stamp gives a null span, not a NaN-day one. */
+      var s7 = mk({ 'a_ACC.csv': 'x' }, [NaN, NaN]);
+      s7.F.ingest([{ name: 'a_ACC.csv' }]);
+      s7.F.ingest([{ name: 'a_ACC.csv' }]);
+      s7.F.exportJSON();
+      T.eq('A7 · two NaN-stamped sessions export an UNMEASURED span (null)', s7.named[0] && s7.named[0].spanDays, null);
+    });
+    group('EEGDex app mutation-kill — A2 A3 A4 A6 A8 of the 2026-12-01 app sweep (A1 A7 pinned equivalent)', 'eegdex-app · mutation-kill · absence-clock', function (T) {
+      var src = (env.sources || {})['eegdex-app.js'] || '';
+      if (src.length < 1000) {
+        T.skip('eegdex-app.js readable', 'env.sources entry missing in this lane');
+        return;
+      }
+      var sl = function (n) {
+        return _appSlice(T, src, n);
+      };
+      function SP(v) {
+        return {
+          then: function (fn) {
+            return SP(fn(v));
+          }
+        };
+      }
+      var body =
+        'var RESULT = null, FRAME = null, MODEL = null, BUILTIN = null, BUILTIN_NET = null, BUILTIN_WHY = null, BUILTIN_NET_WHY = null, ENGINE = "formula";\n' +
+        ['activeModel', 'engineWord', 'setEngine', 'takeModel', 'rescore', 'ingestFiles', 'showFrame', '_sqObject', '_sqSet', 'renderSqTable', 'setExportReady', 'setStatus'].map(sl).join('\n') +
+        '\nreturn {ingest:ingestFiles,show:showFrame,sq:renderSqTable,engine:function(){return ENGINE;},builtin:function(b){BUILTIN=b;}};';
+      function mk(texts, computeFn) {
+        var st = { els: {}, computed: [], bufRead: [], statuses: [] };
+        st.els = {
+          egEngine: { value: 'formula' },
+          egExport: { disabled: null },
+          exportBar: { classList: { toggle: function () {} } },
+          egStatus: {},
+          egSqTableCard: { style: { display: 'x' }, innerHTML: 'untouched' },
+          egSqTable: { style: { display: 'x' } }
+        };
+        st.F = new Function('$', 'EEGDSP', 'EEGUI', 'readText', 'readBuffer', 'window', body)(
+          function (id) {
+            return st.els[id] || null;
+          },
+          {
+            compute: function (frame, o) {
+              st.computed.push(o.model);
+              return computeFn ? computeFn() : { ok: true };
+            }
+          },
+          {
+            renderSummary: function () {},
+            synthNote: function () {
+              return 'N';
+            },
+            sqTable: function () {
+              return 'TABLE';
+            }
+          },
+          function (f) {
+            return SP(texts[f.name]);
+          },
+          function (f) {
+            st.bufRead.push(f.name);
+            return SP(null);
+          },
+          {}
+        );
+        st.status = function () {
+          return st.els.egStatus.textContent || '';
+        };
+        return st;
+      }
+
+      /* A8 · :100 — the reader's dropped model wins over the page's built-in one. */
+      var own = { schema: 'tepna.stage-formula/1', id: 'mine' };
+      var s8 = mk({ 'm.json': JSON.stringify(own) });
+      s8.F.builtin({ id: 'page' });
+      s8.F.show({ ok: true, channel: 'F7' }, 'night');
+      T.eq('A8 control · with no dropped model the built-in scores', s8.computed[0] && s8.computed[0].id, 'page');
+      s8.F.ingest([{ name: 'm.json' }]);
+      s8.F.show({ ok: true, channel: 'F7' }, 'night');
+      T.eq('A8 · after a model drop the dropped model scores the night', s8.computed[s8.computed.length - 1] && s8.computed[s8.computed.length - 1].id, 'mine');
+
+      /* A2 · :164 — each schema is read as ITSELF. */
+      var s2 = mk({ 'n.json': JSON.stringify({ schema: 'tepna.stage-net/1', id: 'nn' }), 'f.json': JSON.stringify({ schema: 'tepna.stage-formula/1', id: 'ff' }) });
+      s2.F.ingest([{ name: 'n.json' }]);
+      T.eq('A2 · a stage-net file moves the engine to net', s2.F.engine(), 'net');
+      T.ok('A2 · and the status names the fitted net', /the fitted net nn loaded/.test(s2.status()), s2.status());
+      T.eq('A2 · the control follows', s2.els.egEngine.value, 'net');
+      s2.F.ingest([{ name: 'f.json' }]);
+      T.eq('A2 · a stage-formula file moves it back to formula', s2.F.engine(), 'formula');
+      T.ok('A2 · and the status names the fitted formula', /the fitted formula ff loaded/.test(s2.status()), s2.status());
+
+      /* A3 · :201 — a model file in the drop never reaches the EDF reader. */
+      var s3 = mk({ 'm.json': JSON.stringify(own) });
+      s3.F.ingest([{ name: 'm.json' }, { name: 'night.edf' }]);
+      T.eq('A3 · the EDF reader is handed the recording only', s3.bufRead.join('|'), 'night.edf');
+      T.ok('A3 · no "other file(s) ignored" claim is made about the model', !/ignored/.test(s3.status()), s3.status());
+
+      /* A4 · :268 — a refused run disables Export; a good one enables it. */
+      var bad = false;
+      var s4 = mk({}, function () {
+        return bad ? { err: 'boom', reason: 'why' } : { ok: true };
+      });
+      s4.F.show({ ok: true, channel: 'F7' }, 'night');
+      T.eq('A4 control · a good run enables Export', s4.els.egExport.disabled, false);
+      bad = true;
+      s4.F.show({ ok: true, channel: 'F7' }, 'night');
+      T.eq('A4 · a refused run disables Export', s4.els.egExport.disabled, true);
+      T.ok('A4 · and the status carries the refusal', /night — boom \(why\)/.test(s4.status()), s4.status());
+
+      /* A6 · :377 — a dead run draws no quality table. */
+      var s6 = mk({});
+      s6.F.sq({ err: 'dead' });
+      T.ok(
+        'A6 · a refused run hides the card and does not rewrite it',
+        s6.els.egSqTableCard.style.display === 'none' && s6.els.egSqTableCard.innerHTML === 'untouched',
+        JSON.stringify(s6.els.egSqTableCard)
+      );
+      T.eq('A6 · and hides the title', s6.els.egSqTable.style.display, 'none');
+      s6.F.sq({ signalQuality: { a: 1 } });
+      T.ok(
+        'A6 control · a good run draws the table and shows the card',
+        s6.els.egSqTableCard.innerHTML === 'NTABLE' && s6.els.egSqTableCard.style.display === '',
+        JSON.stringify(s6.els.egSqTableCard)
+      );
+
+      /* A1 · :79 and A7 · :117 — EQUIVALENT (no input separates): A1 guards a hand-edited page, since the
+         bundler writes both blocks from the files the page ships; A7's two callers pass only the two
+         tokens, and `activeModel`/`engineWord` read anything else as the formula. A5 · :401 needs a page
+         where dex-export.js did not load: a broken build, not a droppable input. */
+    });
+    group('Data Unifier app mutation-kill — A2 A3 A6 A7 A8 of the 2026-12-01 app sweep (A1 A4 A5 unreachable, not pinned)', 'data-unifier-app · mutation-kill · absence-clock', function (T) {
+      var src = (env.sources || {})['data-unifier-app.js'] || '';
+      var esc0 = env.escapeHTML || (env.DexEsc && env.DexEsc.escapeHTML);
+      if (src.length < 1000 || typeof esc0 !== 'function') {
+        T.skip('data-unifier-app.js and escapeHTML readable', 'env.sources / env.escapeHTML missing in this lane');
+        return;
+      }
+      var sl = function (n, pre) {
+        return _appSlice(T, src, n, pre);
+      };
+      /* handleFiles is async; the group is sync. The slice is rewritten to run straight through — every
+         `await X` reads X's value, and the stubs below return plain values — and the rewrite is itself
+         asserted, so a moved await cannot turn this into a silent no-op. */
+      var hf = sl('handleFiles', 'async ');
+      T.eq('handleFiles awaits exactly twice (the rewrite below assumes it)', (hf.match(/\bawait /g) || []).length, 2);
+      var hfSync = hf.replace('async function', 'function').replace(/\bawait /g, '');
+      var st = { statuses: [], ctx: null, resultsHTML: [], routes: {}, frames: {}, valids: {}, hosts: [], emit: false };
+      function el() {
+        var e = {
+          style: {},
+          className: '',
+          children: [],
+          appendChild: function (c) {
+            e.children.push(c);
+          }
+        };
+        return e;
+      }
+      var doc = {
+        createElement: function () {
+          return el();
+        },
+        getElementById: function (id) {
+          if (id === 'status') {
+            return {
+              set textContent(v) {
+                st.statuses.push(v);
+              },
+              className: ''
+            };
+          }
+          return null;
+        }
+      };
+      var win = {
+        SignalAdapters: {
+          route: function (f) {
+            return st.routes[f.name];
+          },
+          runAdapter: function (a, text, ctx) {
+            st.ctx = ctx;
+            return st.frames[ctx.files[0]];
+          }
+        },
+        SignalFrame: {
+          validateFrame: function (fr) {
+            return st.valids[fr.id];
+          }
+        },
+        SignalSpec: {
+          unitOf: function () {
+            return 'u';
+          }
+        },
+        SignalOrchestrate: {
+          bootHosts: function () {
+            return st.hosts;
+          },
+          emittableTypes: function () {
+            return [];
+          },
+          canEmit: function () {
+            return st.emit;
+          },
+          companionKinds: function () {
+            return [];
+          }
+        }
+      };
+      var F = new Function(
+        'window',
+        'document',
+        'escapeHTML',
+        'readText',
+        'ORCH',
+        'var resultsEl = { innerHTML: "", appendChild: function () {} }, emptyEl = { style: {} }, _lastExports = [];\n' +
+          ['head', 'processOne', 'pillClass', 'esc', 'fmtClock', 'renderResult', 'rerender', 'setStatus']
+            .map(function (n) {
+              return sl(n);
+            })
+            .join('\n') +
+          '\n' +
+          hfSync +
+          '\nreturn {handle:handleFiles,pill:pillClass,esc:esc,one:processOne,render:renderResult};'
+      )(
+        win,
+        doc,
+        esc0,
+        function () {
+          return 'txt';
+        },
+        win.SignalOrchestrate
+      );
+      var route = function (sig) {
+        return { best: { vendor: 'v', signalType: sig, confidence: 0.9, adapter: 'ad' } };
+      };
+
+      /* A3 · :99 — a usable frame the validator REJECTS is not 'ok'. */
+      T.eq('A3 · usable + invalid is bad', F.pill({ frame: { usable: true }, valid: { ok: false } }), 'bad');
+      T.eq('A3 control · usable + valid is ok', F.pill({ frame: { usable: true }, valid: { ok: true } }), 'ok');
+      T.eq('A3 control · unusable + valid is warn', F.pill({ frame: { usable: false }, valid: { ok: true } }), 'warn');
+      T.eq('A3 control · no frame is unknown', F.pill({ frame: null }), 'unknown');
+
+      /* A6 · :108 — the shared escaper neutralises markup. */
+      T.eq('A6 · esc() escapes a dropped file name', F.esc('<img src=x onerror=1>'), esc0('<img src=x onerror=1>'));
+      T.ok('A6 · and the result carries no raw angle bracket', !/[<>]/.test(F.esc('<img src=x onerror=1>')), F.esc('<img src=x onerror=1>'));
+
+      /* A2 · :152 — a measured offsetMin of 0 prints 0; only an absent one prints null. */
+      function card(offsetMin) {
+        var fr = { id: 'f', signalType: 'rr', kind: 'intervals', intervals: [1], t0Ms: Date.UTC(2026, 0, 1), offsetMin: offsetMin, usable: true, provenance: { adapter: 'ad' } };
+        return F.render({ frame: fr, valid: { ok: true }, route: route('rr'), file: { name: 'a.csv' } }, 0).innerHTML;
+      }
+      T.ok('A2 · offsetMin 0 prints 0', /<span>offsetMin<\/span><b>0<\/b>/.test(card(0)), card(0).slice(0, 300));
+      T.ok('A2 control · an absent offsetMin prints null', /<span>offsetMin<\/span><b>null<\/b>/.test(card(null)), 'null arm');
+
+      /* A8 · :74 — a failed RR host leaves ctx.parseRRInput unset; it does not throw. */
+      st.routes['r.csv'] = route('rr');
+      st.frames['r.csv'] = { id: 'rr1', usable: true };
+      st.valids.rr1 = { ok: true };
+      var thrown = null,
+        out = null;
+      try {
+        out = F.one({ name: 'r.csv' }, 'txt', {}, []);
+      } catch (e) {
+        thrown = e;
+      }
+      T.ok('A8 · an RR file with no RR host does not throw a TypeError', thrown === null && out && out.frame && st.ctx && st.ctx.parseRRInput === undefined, String(thrown));
+
+      /* A7 · :241 — the "N/M → valid SignalFrame" tally counts only frames the validator passed. */
+      st.routes['a.csv'] = route('rr');
+      st.routes['b.csv'] = route('rr');
+      st.frames['a.csv'] = { id: 'A', signalType: 'rr', kind: 'intervals', intervals: [], usable: true, provenance: { adapter: 'ad' } };
+      st.frames['b.csv'] = { id: 'B', signalType: 'rr', kind: 'intervals', intervals: [], usable: true, provenance: { adapter: 'ad' } };
+      st.valids.A = { ok: true };
+      st.valids.B = { ok: false, errors: ['missing unit'] };
+      st.hosts = [{ type: 'rr', ok: true, win: { parseRRInput: function () {} } }];
+      st.statuses.length = 0;
+      F.handle([
+        { name: 'a.csv', size: 1 },
+        { name: 'b.csv', size: 1 }
+      ]);
+      T.eq('A7 · one valid frame of two reads 1/2', st.statuses[st.statuses.length - 1], '1/2 → valid SignalFrame');
+      /* A1 :117, A4 :201 and A5 :69 are not pinned: no input reaches them (an epoch-0 stamp the adapters
+         refuse; a File always carries `size`; `route` reports `unknown` whenever nothing wins). */
+    });
+    /*@@NEWGROUPS@@*/
+
     /* ── §∅ · THE 2026-11-30 MUTATION SWEEP, PINNED ───────────────────────────────────────────────
        Three hand-plant-and-run sweeps (glucodex-app.js · hrvdex-dsp.js · pulsedex-dsp.js) left 27
        survivors the corpus could not see, each a guard whose removal still ran green. These three
