@@ -13088,6 +13088,56 @@ const MotionDex = window.MotionDex;
     return s.replace(/\0/g, ' ').trim();
   }
 
+  /* ─────────────────────────── CLOCK (Clock Contract §2.7) ───────────────────────────────────
+     `Date.UTC` SILENTLY ROLLS an out-of-range component onto a WRONG instant: month 13 lands in
+     the next year, Feb 30 lands on Mar 2, minute 99 moves the hour and leaves the date alone. So
+     every component is range-checked and the date is round-tripped BEFORE the instant is built,
+     and an impossible stamp answers `null` — never a rolled number, never `NaN` (§∅).
+
+     The order is load-bearing, and is `clock.js:_ckMk`'s own: the DATE round-trip, then the ISO
+     `24:00:00` end-of-day escape, then the TIME range. The escape must sit ABOVE the range check
+     because a bare `h > 23` guard would reject `24:00:00`, the one overflow the Contract names as
+     legal. And the round-trip cannot stand in for the range check: minute 99 rolls the HOUR and
+     leaves the date alone, so `getUTCDate()` still matches and only the explicit bound refuses it. */
+  function mkTMs(Y, M, D, h, mi, se, ms) {
+    /* An OMITTED seconds/ms field is second 0 — a stamp that writes `HH:MM` means the top of the
+       minute, so this zero is a legal value and not a stand-in for an unmeasured one. `se || 0` is
+       the wrong spelling of it twice over: it would also fold `NaN` to 0, and the `isFinite` guard
+       below runs after, so a garbage seconds field would have been accepted AS second 0 (§∅). */
+    if (se === undefined || se === null) se = 0;
+    if (ms === undefined || ms === null) ms = 0;
+    if (!(isFinite(Y) && isFinite(M) && isFinite(D) && isFinite(h) && isFinite(mi) && isFinite(se) && isFinite(ms))) return null;
+    var day0 = Date.UTC(Y, M - 1, D),
+      dd = new Date(day0);
+    if (dd.getUTCFullYear() !== Y || dd.getUTCMonth() !== M - 1 || dd.getUTCDate() !== D) return null;
+    if (h === 24 && mi === 0 && se === 0 && ms === 0) return day0 + 86400000;
+    if (h < 0 || h > 23 || mi < 0 || mi > 59 || se < 0 || se > 59 || ms < 0 || ms > 999) return null;
+    return Date.UTC(Y, M - 1, D, h, mi, se, ms);
+  }
+
+  /* EDF header clock → floating wall-clock ms, or `null` when the header does not carry one.
+     `startdate` is `dd.mm.yy` and `starttime` is `hh.mm.ss`; EDF carries no zone, so `offsetMin`
+     is `null` by construction and this answers the bare floating instant (§1).
+
+     Single-sourced for `readEDF` and `readAnnotations`. The two headers are the same field pair,
+     and each used to carry its own copy of an unchecked `Date.UTC` over `split('.')` + `parseInt`
+     — so a blank `startdate` published `NaN` as a session anchor, and `30.02.26` published Mar 2.
+     `startMs` anchors every absolute event time this page reports and the x-axis of the published
+     clock-drift fit, so a rolled header moves a whole night and biases the slope.
+
+     The field widths are read as `\d{1,2}` rather than the spec's fixed `\d{2}` so that no header
+     the old `parseInt` path accepted is newly refused; `mkTMs` refuses the impossible values.
+     Year clipping (yy 85..99 ⇒ 19xx, else 20xx) is the EDF spec's own window, not a Clock rule.
+     CPAPDex reads the same pair through its own `CpapEdf.parseEdfClock`, which is deliberately a
+     separate copy (see the note at `cpapdex-dsp.js:21`); this is the analysis lane's. */
+  function edfHeaderMs(startdate, starttime) {
+    var d = /^(\d{1,2})\.(\d{1,2})\.(\d{1,2})$/.exec(String(startdate == null ? '' : startdate).trim());
+    var t = /^(\d{1,2})\.(\d{1,2})\.(\d{1,2})$/.exec(String(starttime == null ? '' : starttime).trim());
+    if (!d || !t) return null;
+    var yy = +d[3];
+    return mkTMs(yy >= 85 ? 1900 + yy : 2000 + yy, +d[2], +d[1], +t[1], +t[2], +t[3], 0);
+  }
+
   /* Minimal EDF reader — enough for ResMed BRP/PLD/SA2. Returns physical-scaled signals. */
   function readEDF(bytes, wanted) {
     var nbytesHdr = parseInt(s8(bytes, 184, 8), 10);
@@ -13095,14 +13145,9 @@ const MotionDex = window.MotionDex;
     var recdur = parseFloat(s8(bytes, 244, 8));
     var ns = parseInt(s8(bytes, 252, 4), 10);
     if (!isFinite(ns) || ns <= 0 || !isFinite(nrec)) return null;
-    var sd = s8(bytes, 168, 8),
-      st = s8(bytes, 176, 8);
-    var dp = sd.split('.'),
-      tp = st.split('.');
-    var yy = parseInt(dp[2], 10);
-    var year = yy < 85 ? 2000 + yy : 1900 + yy;
-    // Clock Contract §1 — floating wall-clock ms, built with Date.UTC from components as written.
-    var startMs = Date.UTC(year, parseInt(dp[1], 10) - 1, parseInt(dp[0], 10), parseInt(tp[0], 10), parseInt(tp[1], 10), parseInt(tp[2], 10));
+    // Clock Contract §1/§2.7 — floating wall-clock ms from the components as written, range-checked.
+    // `null` when the header carries no readable start; the reason travels with it (§∅).
+    var startMs = edfHeaderMs(s8(bytes, 168, 8), s8(bytes, 176, 8));
     var p = 256;
     function take(n) {
       var out = [];
@@ -13143,19 +13188,15 @@ const MotionDex = window.MotionDex;
       }
       out[labels[si]] = { fs: n / recdur, data: arr, unit: units[si] };
     }
-    return { startMs: startMs, durSec: nrec * recdur, signals: out, labels: labels };
+    return { startMs: startMs, startMsReason: startMs == null ? 'edf-header-unreadable' : null, durSec: nrec * recdur, signals: out, labels: labels };
   }
 
   /* EDF+ annotation (TAL) parse — the `*_EVE.edf` scored-event list. A plain EDF reader
      divides by a zero record duration and throws, so this is deliberately separate. */
   function readAnnotations(bytes) {
     var nbytesHdr = parseInt(s8(bytes, 184, 8), 10);
-    var sd = s8(bytes, 168, 8),
-      st = s8(bytes, 176, 8);
-    var dp = sd.split('.'),
-      tp = st.split('.');
-    var yy = parseInt(dp[2], 10);
-    var startMs = Date.UTC(yy < 85 ? 2000 + yy : 1900 + yy, parseInt(dp[1], 10) - 1, parseInt(dp[0], 10), parseInt(tp[0], 10), parseInt(tp[1], 10), parseInt(tp[2], 10));
+    // Same header pair as readEDF, through the same validator — not a second copy (§2.7).
+    var startMs = edfHeaderMs(s8(bytes, 168, 8), s8(bytes, 176, 8));
     var txt = '';
     for (var i = nbytesHdr; i < bytes.length; i++) txt += String.fromCharCode(bytes[i]);
     var ev = [],
@@ -13166,7 +13207,7 @@ const MotionDex = window.MotionDex;
       if (!lab) continue;
       ev.push({ onsetSec: parseFloat(m[1]), durSec: m[2] ? parseFloat(m[2]) : 0, label: lab });
     }
-    return { startMs: startMs, events: ev };
+    return { startMs: startMs, startMsReason: startMs == null ? 'edf-header-unreadable' : null, events: ev };
   }
 
   // ───────────────────────── filters (zero-phase) ─────────────────────────
@@ -13693,6 +13734,51 @@ const MotionDex = window.MotionDex;
     return m ? { day: m[1], hhmmss: m[2] } : null;
   }
 
+  /* The session stamp AS AN INSTANT, plus the CPAP night folder it belongs to.
+
+     `sessionStamp` above answers the SHAPE question — did either filename layout match — and it
+     matches DIGITS, not a calendar: `…_20260230_990000_ACC.txt` and `…_20261332_250000_ACC.txt`
+     both satisfy it. This is the function that decides whether those digits name a real moment.
+     It lives here, beside it, for the same reason `sessionStamp` does: a parser that decides which
+     nights a paper may see must be gateable, and no test runner loads the app layer.
+
+     Returns `null` both for an unmatched layout and for an impossible calendar. The caller asks
+     `sessionStamp` first and so reports the two as different kinds of absence — an impossible
+     stamp is named, never rolled onto a wrong night (§2.7, §∅). `RESIDUE.md:770` (fixed #3826)
+     closed twelve digit-slice `Date.UTC` parsers for this rule; this shape escaped that census
+     because the `Date.UTC` sat one file away from the regex.
+
+     `key` folds a session that starts before noon onto the PREVIOUS day, because that is the CPAP
+     night folder it belongs to; it selects which `_BRP.edf` the night is paired with. `dayNum` is
+     the x-axis of the published clock-drift fit, so a rolled date here would move a point by a
+     whole day and bias the slope every other figure is validated against. */
+  function sessionStampMs(name) {
+    var st = sessionStamp(name);
+    if (!st) return null;
+    var Y = +st.day.slice(0, 4),
+      M = +st.day.slice(4, 6),
+      D = +st.day.slice(6, 8),
+      hh = +st.hhmmss.slice(0, 2),
+      mi = +st.hhmmss.slice(2, 4),
+      se = +st.hhmmss.slice(4, 6);
+    var tMs = mkTMs(Y, M, D, hh, mi, se, 0);
+    if (tMs == null) return null;
+    var day0 = Date.UTC(Y, M - 1, D);
+    // the previous civil day by SUBTRACTION, not by `Date.UTC(Y, M - 1, D - 1)`: a deliberate
+    // overflow reads like the accidental one §2.7 is about, and day 0 would survive no round-trip.
+    var kd = new Date(hh < 12 ? day0 - 86400000 : day0);
+    var p2 = function (x) {
+      return (x < 10 ? '0' : '') + x;
+    };
+    return {
+      day: st.day,
+      hhmmss: st.hhmmss,
+      tMs: tMs,
+      key: '' + kd.getUTCFullYear() + p2(kd.getUTCMonth() + 1) + p2(kd.getUTCDate()),
+      dayNum: day0 / 86400000
+    };
+  }
+
   /* BLAND–ALTMAN — the agreement figure the three papers need, as NUMBERS.
      `agreement()` already publishes bias / loa / rmse; this returns the per-epoch geometry a plot is
      drawn from, so the figure and the table cannot disagree about what they show. Kept pure and here
@@ -14006,6 +14092,9 @@ const MotionDex = window.MotionDex;
 
   global.RespAccAnalysis = {
     sessionStamp: sessionStamp,
+    sessionStampMs: sessionStampMs,
+    mkTMs: mkTMs,
+    edfHeaderMs: edfHeaderMs,
     num: num,
     blandAltman: blandAltman,
     proportionalBias: proportionalBias,
@@ -14081,9 +14170,10 @@ const MotionDex = window.MotionDex;
      parser that decides which nights a paper may see is gateable. See `RespAccAnalysis.sessionStamp`
      for why the capture-host layout was invisible here. */
   var sessionStamp = A.sessionStamp;
+  var sessionStampMs = A.sessionStampMs;
 
   // ── group dropped files into nights ────────────────────────────────────
-  // `nAcc` / `unstamped` / `noFlow` ride on the returned array so the caller can say WHY a drop produced
+  // `nAcc` / `unstamped` / `badStamp` / `noFlow` ride on the returned array so the caller can say WHY a drop produced
   // nothing, rather than reporting a bare zero — the failure mode the comment above describes.
   function groupFiles(files) {
     var acc = [],
@@ -14111,6 +14201,9 @@ const MotionDex = window.MotionDex;
     var out = [];
     out.nAcc = acc.length;
     out.unstamped = [];
+    // a stamp whose DIGITS parse but whose CALENDAR cannot exist — its own kind of absence, kept
+    // apart from `unstamped` so the page says which one happened rather than dropping the night
+    out.badStamp = [];
     out.noFlow = [];
     for (var k = 0; k < acc.length; k++) {
       var st = sessionStamp(acc[k].name);
@@ -14118,20 +14211,19 @@ const MotionDex = window.MotionDex;
         out.unstamped.push(acc[k].name);
         continue;
       }
-      var m = [null, st.day, st.hhmmss];
-      var y = +m[1].slice(0, 4),
-        mo = +m[1].slice(4, 6),
-        da = +m[1].slice(6, 8),
-        hh = +m[2].slice(0, 2);
-      // a session starting before noon belongs to the previous CPAP night folder
-      var key = m[1];
-      if (hh < 12) {
-        var prev = new Date(Date.UTC(y, mo - 1, da - 1));
-        key = '' + prev.getUTCFullYear() + String(prev.getUTCMonth() + 1).padStart(2, '0') + String(prev.getUTCDate()).padStart(2, '0');
+      /* §2.7 — `sessionStamp` matched digits, not a calendar. `sessionStampMs` is the gated
+         validator: it round-trips the date and bounds the time, builds the night key and the
+         drift-fit `dayNum` there, and REFUSES rather than letting `Date.UTC` roll an impossible
+         stamp onto a wrong night. `…_20260230_230000_ACC.txt` used to pair the 2 March flow file
+         and plot its drift point on 2 March; it now reports itself. The noon fold and the key
+         format moved into that function with the validation, so the page holds no second copy. */
+      var sk = sessionStampMs(acc[k].name);
+      if (!sk) {
+        out.badStamp.push(acc[k].name + ' (impossible stamp ' + st.day + '_' + st.hhmmss + ')');
+        continue;
       }
-      if (brp[key] && brp[key].length)
-        out.push({ name: acc[k].name, acc: acc[k], accRuns: accRuns[acc[k].name] || null, brp: brp[key], eve: eve[key] || [], dayNum: Date.UTC(y, mo - 1, da) / 86400000 });
-      else out.noFlow.push(acc[k].name + ' (wanted CPAP night ' + key + ')');
+      if (brp[sk.key] && brp[sk.key].length) out.push({ name: acc[k].name, acc: acc[k], accRuns: accRuns[acc[k].name] || null, brp: brp[sk.key], eve: eve[sk.key] || [], dayNum: sk.dayNum });
+      else out.noFlow.push(acc[k].name + ' (wanted CPAP night ' + sk.key + ')');
     }
     out.sort(function (a, b) {
       return a.dayNum - b.dayNum;
@@ -14166,9 +14258,17 @@ const MotionDex = window.MotionDex;
      annotation (leak, pressure, recording marks) is not an anchor. */
   async function cpapApneaTimes(eveFiles) {
     var out = [];
+    /* §∅ — an `_EVE.edf` whose header carries no readable start gives `startMs == null`, and the
+       onsets in it are RELATIVE seconds. `null + onsetSec * 1000` is not `NaN`, it is 1970, so the
+       guard is required and the file is named instead of silently leaving the anchor set. */
+    out.noClock = [];
     for (var i = 0; i < eveFiles.length; i++) {
       var ann = A.readAnnotations(await readBytes(eveFiles[i]));
       if (!ann || !ann.events) continue;
+      if (ann.startMs == null) {
+        out.noClock.push(eveFiles[i].name + ' (' + (ann.startMsReason || 'no start') + ')');
+        continue;
+      }
       for (var j = 0; j < ann.events.length; j++) {
         var e = ann.events[j];
         if (!/apnea|apnoea|hypopnea|hypopnoea/i.test(e.label)) continue;
@@ -14230,7 +14330,13 @@ const MotionDex = window.MotionDex;
     if (!I || typeof I.fitClockOffsetPooled !== 'function') throw new Error('integrator-dsp not loaded');
     if (!nt.eve || !nt.eve.length) throw new Error('no _EVE.edf for this night');
     var anchor = await cpapApneaTimes(nt.eve);
-    if (anchor.length < 5) throw new Error('only ' + anchor.length + ' scored apnea(s) — the fit needs 5');
+    if (anchor.length < 5)
+      throw new Error(
+        'only ' +
+          anchor.length +
+          ' scored apnea(s) — the fit needs 5' +
+          (anchor.noClock.length ? '; ' + anchor.noClock.length + ' _EVE.edf carried no readable header start: ' + anchor.noClock.join(', ') : '')
+      );
     var chans = accEventChannels(rows, t0);
     if (!chans.length) throw new Error('no wearable event channel could be built');
     return I.fitClockOffsetPooled(anchor, chans, {});
@@ -14254,6 +14360,9 @@ const MotionDex = window.MotionDex;
       if (edf && edf.signals['Flow.40ms'] && (!best || edf.signals['Flow.40ms'].data.length > best.signals['Flow.40ms'].data.length)) best = edf;
     }
     if (!best) return { name: nt.name, skip: 'no BRP flow' };
+    // §∅ — `accT0` below is `(t0 - best.startMs) / 1000`, and `t0 - null` is `t0`: an unreadable
+    // header would silently pass the ACC's own t0 off as the offset. Refuse with the reason.
+    if (best.startMs == null) return { name: nt.name, skip: 'BRP header carried no readable start (' + (best.startMsReason || 'edf-header-unreadable') + ')' };
     var flow = best.signals['Flow.40ms'].data,
       fsF = best.signals['Flow.40ms'].fs;
 
@@ -14993,6 +15102,10 @@ const MotionDex = window.MotionDex;
         log('  · ' + nights.unstamped.length + ' carried NO recognisable session stamp — expected ' + '_YYYYMMDD_HHMMSS_ACC.txt (phone) or _YYYYMMDDHHMMSS_ACC.txt (capture host):');
         for (var u = 0; u < Math.min(5, nights.unstamped.length); u++) log('      ' + nights.unstamped[u]);
       }
+      if (nights.badStamp.length) {
+        log('  · ' + nights.badStamp.length + ' carried a session stamp whose CALENDAR cannot exist (refused, not rolled onto a wrong night):');
+        for (var b = 0; b < Math.min(5, nights.badStamp.length); b++) log('      ' + nights.badStamp[b]);
+      }
       if (nights.noFlow.length) {
         log('  · ' + nights.noFlow.length + ' were stamped but had no CPAP flow for their night:');
         for (var v = 0; v < Math.min(5, nights.noFlow.length); v++) log('      ' + nights.noFlow[v]);
@@ -15000,6 +15113,7 @@ const MotionDex = window.MotionDex;
       return;
     }
     if (nights.unstamped.length) log('⚠ ' + nights.unstamped.length + ' ACC file(s) ignored — unrecognised session stamp (e.g. ' + nights.unstamped[0] + ')');
+    if (nights.badStamp.length) log('⚠ ' + nights.badStamp.length + ' ACC file(s) ignored — impossible session stamp (e.g. ' + nights.badStamp[0] + ')');
     status('processing ' + nights.length + ' night(s)…', 'busy');
     log('grouped ' + nights.length + ' night(s) with both ACC and CPAP flow');
 
