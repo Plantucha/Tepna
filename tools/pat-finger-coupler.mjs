@@ -153,7 +153,10 @@ function pairsIn(dir) {
       .filter(Boolean);
   /* AXIS, DECLARED 2026-11-25 for row 2026-09-26-pat-ecg-index-axis-is-not-the-h10-sample-clock.
      This tool names no axis anywhere, so it passes none and inherits the program default.
-     The axis is therefore `linear` today, and a flip of the program default moves these numbers. */
+     INHERITED AXIS IS `counter`. CORRECTED 2026-12-01: this block read `linear` from 2026-11-25,
+     and PR #4783 had already moved the shared default on 2026-11-10, owner-accepted. So every
+     number here is a counter-axis number, and a later flip of the program default moves them.
+     The suite group `pat · ecg-axis · declared` holds this token against the shared default. */
   const E = parse(ecgs, (text, path) => ecgRpeakTimes(text, runsOf(path, 'ECG')));
   const P = parse(ppgs, (txt, path) => ppgFiducialTimes(txt, FIDUCIAL, runsOf(path, 'PPG')));
   let best = null;
