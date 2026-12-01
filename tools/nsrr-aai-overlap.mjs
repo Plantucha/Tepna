@@ -193,10 +193,19 @@ export function spikeSecs(ctx, spikes, t0Ms, spanSec) {
 
 /* precision, its two chance rates, the lift over each, and recall.
    §∅ every quantity is null when its own input is absent — never 0, which would read as a measured
-   disagreement rather than as nothing to measure. */
-export function overlapStats(secs, windows, spanSec) {
+   disagreement rather than as nothing to measure.
+
+   `pre` / `post` are LAST and OPTIONAL, defaulting to the frozen tolerance, so the run's own values
+   stay frozen in the file while the selftest can vary them. WHY THAT MATTERS: the first question a
+   reader asks of a window-matching figure is whether the window width chose the answer. It cannot
+   choose this one, because the lift divides by the coverage share — widening the window raises
+   precision AND the chance rate together — and the assertions below hold a chance detector at
+   lift ≈ 1 across a 20× range of tolerances while a real detector stays far above it. */
+export function overlapStats(secs, windows, spanSec, pre, post) {
+  const PRE = Number.isFinite(pre) ? pre : PRE_SEC;
+  const POST = Number.isFinite(post) ? post : POST_SEC;
   const usable = (windows || []).filter((w) => w && Number.isFinite(w.sec));
-  const expanded = usable.map((w) => [w.sec - PRE_SEC, w.sec + (Number.isFinite(w.durSec) ? w.durSec : 0) + POST_SEC]);
+  const expanded = usable.map((w) => [w.sec - PRE, w.sec + (Number.isFinite(w.durSec) ? w.durSec : 0) + POST]);
   const merged = mergeClip(expanded, spanSec);
   const covered = unionSec(merged);
   const chance = spanSec > 0 ? covered / spanSec : null;
@@ -233,8 +242,8 @@ export function overlapStats(secs, windows, spanSec) {
   if (usable.length && n > 0) {
     let matched = 0;
     for (const w of usable) {
-      const lo = w.sec - PRE_SEC,
-        hi = w.sec + (Number.isFinite(w.durSec) ? w.durSec : 0) + POST_SEC;
+      const lo = w.sec - PRE,
+        hi = w.sec + (Number.isFinite(w.durSec) ? w.durSec : 0) + POST;
       for (const t of secs) {
         if (t >= lo && t <= hi) {
           matched++;
@@ -253,6 +262,11 @@ export function overlapStats(secs, windows, spanSec) {
     chance: chance == null ? null : +chance.toFixed(4),
     nullPrecision: nullPrecision == null ? null : +nullPrecision.toFixed(4),
     lift: precision != null && chance > 0 ? +(precision / chance).toFixed(4) : null,
+    /* precision cannot exceed 1, so the lift cannot exceed 1/chance. A record whose expanded arousal
+       windows already cover most of the night CANNOT evidence a lift, whatever its detector does —
+       and that is a limit of the record, not a result about the detector. Published so a reader can
+       see whether the measurement had room to look (§4c's "could not look" is not a verdict). */
+    liftCeiling: chance > 0 ? +(1 / chance).toFixed(4) : null,
     liftEmpirical: precision != null && nullPrecision > 0 ? +(precision / nullPrecision).toFixed(4) : null,
     recall: recall == null ? null : +recall.toFixed(4)
   };
@@ -374,15 +388,12 @@ export function verdict(stat) {
      measured and found unaligned, which is the one thing this run did not do. */
   if (stat.value == null) return { status: 'UNKNOWN', reason: 'the median lift is null over ' + n + ' scored record(s) — there is no number to hold against the threshold' };
   if (stat.value >= CRITERION.threshold)
-    return {
-      status: 'PASS',
-      reason:
-        'median lift ' +
-        stat.value +
-        ' is at or above the pre-stated ' +
-        CRITERION.threshold +
-        ' — the AAI spikes are expert arousals, so the index is a SUBSET detector and its ratio is a construct difference'
-    };
+    /* `reason: null` is REQUIRED of a PASS — `verdict-emit.mjs` refuses to print one that explains
+       itself, because "a PASS that needs explaining is not a PASS". A first draft of this function
+       put the SUBSET reading in here and the print step rejected the object, which was the contract
+       working: an interpretation of the number is not part of the number. The reading this PASS
+       supports is argued where a reader can weigh it, in the brief that cites the run. */
+    return { status: 'PASS', reason: null };
   return {
     status: 'FAIL',
     reason: 'median lift ' + stat.value + ' is below the pre-stated ' + CRITERION.threshold + ' — the spikes are no better aligned with expert arousals than chance, so the deficit is not subset-ness'
@@ -546,6 +557,46 @@ function selftest() {
   A('null: a perfect detector is NOT perfect once shifted, which is what makes the lift mean something', perfect.nullPrecision < perfect.precision);
   A('null: the empirical lift separates the perfect detector from chance too', perfect.liftEmpirical > CRITERION.threshold && Math.abs(uni.liftEmpirical - 1) < 0.2);
 
+  /* ── THE TOLERANCE MUST NOT CHOOSE THE ANSWER ──
+     The lift divides precision by the coverage share, so widening the window raises both. Across a
+     20× range the chance detector stays at chance and the real one stays far above it. If this
+     property failed, every figure this tool reports would be a function of a constant somebody
+     picked, which is the objection a window-matching measurement has to answer before it is read. */
+  for (const [pre, post] of [
+    [0, 0],
+    [1, 3],
+    [5, 15],
+    [10, 50],
+    [20, 100]
+  ]) {
+    const u = overlapStats(uniform, win, span, pre, post);
+    const pf = overlapStats(onArousal, win, span, pre, post);
+    A('tolerance ' + pre + '/' + post + 's: a chance detector reads lift ≈ 1', u.lift != null && Math.abs(u.lift - 1) < 0.25, 'got ' + u.lift);
+    /* THE CEILING IS 1/chance — a lift cannot exceed it, because precision cannot exceed 1. So the
+       real detector is held to the threshold only where the window has left room for one. */
+    if (pf.liftCeiling >= CRITERION.threshold) A('tolerance ' + pre + '/' + post + 's: a real detector stays above the threshold', pf.lift > CRITERION.threshold, 'got ' + pf.lift);
+    else
+      A(
+        'tolerance ' + pre + '/' + post + 's: SATURATED — the ceiling ' + pf.liftCeiling + ' is under the threshold, so NO detector could pass and the figure is reported as unable to look',
+        pf.lift <= pf.liftCeiling + 1e-9
+      );
+  }
+  /* both fields are published rounded to 4 decimals, so the identity holds to that rounding */
+  A(
+    'ceiling: it is 1/chance, so a reader can see when a window left no room for a lift',
+    Math.abs(overlapStats(onArousal, win, span).liftCeiling - 1 / overlapStats(onArousal, win, span).chance) < 1e-3
+  );
+  A('ceiling: a tolerance near the inter-event interval saturates coverage and the ceiling falls to 1', Math.abs(overlapStats(onArousal, win, span, 20, 100).liftCeiling - 1) < 1e-9);
+  A('ceiling: the FROZEN tolerance leaves ample room on this construction', overlapStats(onArousal, win, span).liftCeiling > 3);
+  A(
+    'tolerance: the default is the FROZEN pair, so an omitted argument cannot quietly change the run',
+    overlapStats(onArousal, win, span).lift === overlapStats(onArousal, win, span, PRE_SEC, POST_SEC).lift
+  );
+  A(
+    'tolerance: a wider window DOES raise raw precision — which is why precision alone is not the statistic',
+    overlapStats(uniform, win, span, 20, 100).precision > overlapStats(uniform, win, span, 0, 0).precision
+  );
+
   /* ── recall is not precision: a SUBSET detector must read high precision and LOW recall ── */
   const subset = win.slice(0, 30).map((w) => w.sec + 2);
   const sub = overlapStats(subset, win, span);
@@ -579,7 +630,7 @@ function selftest() {
   A('verdict: a lift above it PASSES', vs(4.2, 200) === 'PASS');
   A('verdict: just below it FAILS', vs(1.49, 200) === 'FAIL');
   A('verdict: chance FAILS', vs(1.0, 200) === 'FAIL');
-  A('verdict: a PASS says WHICH reading it supports, so the number is not left to a reader', /SUBSET/.test(verdict({ value: 4, n: 200 }).reason));
+  A('verdict: a PASS carries reason null — the contract refuses a PASS that explains itself', verdict({ value: 4, n: 200 }).reason === null);
   A('verdict: a FAIL says the deficit is not subset-ness', /not subset-ness/.test(verdict({ value: 1, n: 200 }).reason));
   A('verdict: a FAIL names the number and the threshold', /1\.2/.test(verdict({ value: 1.2, n: 200 }).reason) && /1\.5/.test(verdict({ value: 1.2, n: 200 }).reason));
   A('verdict: under the pre-stated minimum it is UNDERPOWERED, never PASS', vs(4, 99) === 'UNDERPOWERED');
