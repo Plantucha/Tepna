@@ -5,7 +5,7 @@
   Licensed under the Apache License, Version 2.0. See LICENSE and NOTICE at the
   project root, or http://www.apache.org/licenses/LICENSE-2.0
 -->
-**Status:** PROPOSED (core BUILT, remainder corpus-blocked — verified 2026-11-03: `anchorFloor` ships and eleven suite legs pass. The rig holds no sidecar, so the box owes §5. **RE-TRIAGED 2026-11-04 (Heron, box read-only; rule 0: "solid night cowear probe stage lab O2Ring presence trigger radio delay floor vigil coexistence brief status"): §5'S PRECONDITION IS MET ON THE BOX, so the arm is SCHEDULABLE and no longer corpus-blocked.** `/srv/tepna/captures` holds fourteen `*RADIOCLOCK*` sidecars over four nights — 2026-10-30, 2026-10-31, 2026-11-01 and 2026-11-03 — where this brief's own §5 expected six. **CORRECTED 2026-11-04 (Heron, rig measurement): THE RIG HOLDS ELEVEN OF THEM TOO, so the arm needs no box session.** `find uploads/` returns nothing because `uploads/vigil-archive` is a symlink to the NAS, and `find -L` finds eleven sidecars over 2026-10-30, 2026-10-31 and 2026-11-01, each one older than this brief. `docs/CORPUS-LOCATIONS.md` already names that path canonical for a rig reader. My earlier sentence that the rig holds none repeated a symlink-blind find, and this withdraws it. No `*PAT*` file exists beside them, so PAT still comes from the beat path at analysis time. What §5 now owes is the analysis itself, which a box session can run read-only, and the second box still waits on §5 earning a band. **MEASURED 2026-11-04 (Heron, §5a): the floor's own anchor is the BLE controller clock, and moving the map onto the host stamp holds each device's rate across nights, so only the beat half of §5 stays owed.** **MEASURED 2026-11-04 (Heron, §5b): THE BEAT HALF RAN.** `tools/pat-floor-offset.mjs` ships the method. The floor map halves the between-nights spread. The agreement test reads UNDERPOWERED at one night pair. The band decision waits on three more pairs. The same run found a DST fall-back in the archive. The sidecar's civil stamp rewinds an hour where the sample streams stay monotonic.) · **Created:** 2026-11-03
+**Status:** PROPOSED (core BUILT, remainder corpus-blocked — verified 2026-11-03: `anchorFloor` ships and eleven suite legs pass. The rig holds no sidecar, so the box owes §5. **RE-TRIAGED 2026-11-04 (Heron, box read-only; rule 0: "solid night cowear probe stage lab O2Ring presence trigger radio delay floor vigil coexistence brief status"): §5'S PRECONDITION IS MET ON THE BOX, so the arm is SCHEDULABLE and no longer corpus-blocked.** `/srv/tepna/captures` holds fourteen `*RADIOCLOCK*` sidecars over four nights, the last of them 2026-11-03 — where this brief's own §5 expected six. **CORRECTED 2026-11-04 (Heron, rig measurement): THE RIG HOLDS ELEVEN OF THEM TOO, so the arm needs no box session.** `find uploads/` returns nothing because `uploads/vigil-archive` is a symlink to the NAS, and `find -L` finds eleven sidecars over the first three of those nights, each one older than this brief. `docs/CORPUS-LOCATIONS.md` already names that path canonical for a rig reader. My earlier sentence that the rig holds none repeated a symlink-blind find, and this withdraws it. No `*PAT*` file exists beside them, so PAT still comes from the beat path at analysis time. What §5 now owes is the analysis itself, which a box session can run read-only, and the second box still waits on §5 earning a band. **MEASURED 2026-11-04 (Heron, §5a): the floor's own anchor is the BLE controller clock, and moving the map onto the host stamp holds each device's rate across nights, so only the beat half of §5 stays owed.** **MEASURED 2026-11-04 (Heron, §5b): THE BEAT HALF RAN.** `tools/pat-floor-offset.mjs` ships the method. The floor map halves the between-nights spread. The agreement test reads UNDERPOWERED at one night pair. The band decision waits on three more pairs. The same run found a DST fall-back in the archive. The sidecar's civil stamp rewinds an hour where the sample streams stay monotonic.) · **Created:** 2026-11-03
 
 # The radio delay has a floor, and the band reads its tail
 
@@ -15,8 +15,13 @@ Ledger row `2026-11-02-the-radio-band-reads-the-delay-spread-and-discards-its-fl
 `radio-clock.js`, and that row closes to this brief. The brief claims no `**Residue:**` field of its
 own: check8g holds a claim to a row whose SOURCE is the brief, and this row's source is the module.
 
+> **Night labels are ordinals, not dates (de-dated 2026-12-01).** Nights 1 to 3 are the nights this
+> brief names, in capture order. The ordinals are local to this brief. A night here is one of the owner's
+> own sleep recordings, and the owner ruled on 2026-09-24 that per-night values stay off the public repo.
+> Run dates, decision dates, residue keys and brief filenames keep their dates.
+
 `radio-clock.js` §4 bands an axis on `spreadMs`, the half-IQR of the residual about the width-21
-running median. Wren's box-local read of the six Polar sidecars (2026-10-30 to 11-01, one connection
+running median. Wren's box-local read of the six Polar sidecars (nights 1 to 3, one connection
 per device per night) measured the other edge of the same residual:
 
 | stream | floor MAD | bulk IQR | worst 5-min window |
@@ -78,7 +83,7 @@ corpus.** `find uploads/ -name '*RADIOCLOCK*'` returns 0, and `find -L uploads/ 
 returns 11 over the same tree. `uploads/vigil-archive` is a symlink to `/mnt/nas/vigil-archive`, and a
 plain `find` never follows one. `docs/CORPUS-LOCATIONS.md` records that link under my own 2026-11-01
 decision, and its table already names `/mnt/nas/vigil-archive/captures` canonical for a rig reader. The
-eleven sidecars cover 2026-10-30, 2026-10-31 and 2026-11-01, and each one reached the rig before
+eleven sidecars cover nights 1, 2 and 3, and each one reached the rig before
 2026-11-03, the date this brief carries. So §5 needs no box session. A rig session reads the archive
 directly, and the arm keeps only its real cost: the beat path over three nights.
 
@@ -111,30 +116,30 @@ Each line spans about seven hours over seventy or more windows.
 
 | night | Verity floor MAD | H10 floor MAD | Verity rate | H10 rate |
 |---|---|---|---|---|
-| 2026-10-30 | 8.26 · 10.18 ms | 2.58 · 1.26 ms | 359 ms/h | 386 ms/h |
-| 2026-10-31 | 68.73 · 76.47 ms | 70.04 · 71.84 ms | 415 ms/h | 452 ms/h |
-| 2026-11-01 | 9.70 · 12.49 ms | 0.88 · 3.18 ms | 357 ms/h | 384 ms/h |
+| night 1 | 8.26 · 10.18 ms | 2.58 · 1.26 ms | 359 ms/h | 386 ms/h |
+| night 2 | 68.73 · 76.47 ms | 70.04 · 71.84 ms | 415 ms/h | 452 ms/h |
+| night 3 | 9.70 · 12.49 ms | 0.88 · 3.18 ms | 357 ms/h | 384 ms/h |
 
 **The control, controller against host — no device clock enters it:**
 
 | night | rate | MAD |
 |---|---|---|
-| 2026-10-30 | 457.5 · 457.7 ms/h | 0.49 · 1.89 ms |
-| 2026-10-31 | 531.6 · 539.1 ms/h | 82.41 · 92.26 ms |
-| 2026-11-01 | 457.1 · 457.9 ms/h | 0.58 · 2.27 ms |
+| night 1 | 457.5 · 457.7 ms/h | 0.49 · 1.89 ms |
+| night 2 | 531.6 · 539.1 ms/h | 82.41 · 92.26 ms |
+| night 3 | 457.1 · 457.9 ms/h | 0.58 · 2.27 ms |
 
 **The axis pair, device against host:**
 
 | night | Verity | H10 |
 |---|---|---|
-| 2026-10-30 | −98.5 ms/h · MAD 2.91 · 7.38 ms | −71.3 ms/h · MAD 1.62 · 0.72 ms |
-| 2026-10-31 | −118.0 ms/h · MAD 29.16 · 30.33 ms | −79.1 ms/h · MAD 13.54 · 4.18 ms |
-| 2026-11-01 | −97.7 ms/h · MAD 3.08 · 10.37 ms | −72.7 ms/h · MAD 0.73 · 1.48 ms |
+| night 1 | −98.5 ms/h · MAD 2.91 · 7.38 ms | −71.3 ms/h · MAD 1.62 · 0.72 ms |
+| night 2 | −118.0 ms/h · MAD 29.16 · 30.33 ms | −79.1 ms/h · MAD 13.54 · 4.18 ms |
+| night 3 | −97.7 ms/h · MAD 3.08 · 10.37 ms | −72.7 ms/h · MAD 0.73 · 1.48 ms |
 
 What the three tables say together:
 
 1. 🔴 **The night that looks worst on the published pair holds no device fact.** The control carries no
-   device clock, and on 2026-10-31 its MAD runs about forty times the other two nights. Both devices
+   device clock, and on night 2 its MAD runs about forty times the other two nights. Both devices
    share one host and one controller, so two independent device crystals cannot inflate in step.
 2. 🔴 **The controller is the degraded element.** The axis pair stayed far tighter on that same night,
    and the controller sits inside the degraded pair and outside the tighter one.
@@ -145,7 +150,7 @@ What the three tables say together:
 5. ⚠️ **Every archived sidecar carries the nine-column header.** `device_clock` and `anchor_epoch`
    landed on 2026-11-02 (#4267, #4272), after these nights ended. A reader of this corpus cannot cut
    the axis at a link establishment by column, so it must infer a seam from `conn_handle` and from
-   gaps in `anchor_us`. The 2026-11-01 files show two handles per device, which is a reconnect; the
+   gaps in `anchor_us`. The night 3 files show two handles per device, which is a reconnect; the
    other two nights show one each.
 
 A session scratchpad holds the streaming script that measured this, so the result is a measurement and
@@ -163,11 +168,11 @@ carries 23 selftests and a `--verdict-sample` leg, and `tools/verdict-adoption.j
 
 | night | Verity rate · MAD | H10 rate · MAD | PPG−ECG offset | drift over the overlap |
 |---|---|---|---|---|
-| 2026-10-30 | −98.67 ms/h · 3.25 ms | −71.43 ms/h · 1.40 ms | 522.74 ms over 7.83 h | −213.41 ms |
-| 2026-10-31 | −101.76 ms/h · 6.48 ms | −72.83 ms/h · 1.23 ms | 1151.83 ms over 8.00 h | −231.38 ms |
-| 2026-11-01 | −100.03 · −98.02 ms/h | −73.94 · −73.15 ms/h | 1572.57 · 1644.98 ms | −159.55 · −150.02 ms |
+| night 1 | −98.67 ms/h · 3.25 ms | −71.43 ms/h · 1.40 ms | 522.74 ms over 7.83 h | −213.41 ms |
+| night 2 | −101.76 ms/h · 6.48 ms | −72.83 ms/h · 1.23 ms | 1151.83 ms over 8.00 h | −231.38 ms |
+| night 3 | −100.03 · −98.02 ms/h | −73.94 · −73.15 ms/h | 1572.57 · 1644.98 ms | −159.55 · −150.02 ms |
 
-2026-11-01 reconnected, so each device holds two lines there, and two of its four cross pairs refuse
+Night 3 reconnected, so each device holds two lines there, and two of its four cross pairs refuse
 over zero overlap. The floor sharpens the inter-device offset to 1.2 to 6.5 ms of MAD, and each device
 keeps its own rate across all three nights. That is the clock half, and it holds.
 
@@ -182,8 +187,8 @@ folded here, beside a `corpus-population` verdict that reads PASS for movement a
 
 | night | median beat offset | median RR | scored windows | within-night spread |
 |---|---|---|---|---|
-| 2026-10-30 | 577 ms | 1030 ms | 3 | 270 ms |
-| 2026-10-31 | 200 ms | 1154 ms | 4 | 374 ms |
+| night 1 | 577 ms | 1030 ms | 3 | 270 ms |
+| night 2 | 200 ms | 1154 ms | 4 | 374 ms |
 
 The pick rule behind both rows is the peak-count argmax. The run above scored each PPG channel by
 peak count and took the argmax as the consensus reference. `tools/pat-host-offset.mjs` reads the
@@ -221,7 +226,7 @@ figure sits inside the tolerance and decides nothing:
     "medianAbsDisagreementMs": 86.01545614749193,
     "pairs": [
       {
-        "pair": "2026-10-30/2026-10-31",
+        "pair": "night 1/night 2",
         "floorMoveMs": 629.0886698290706,
         "beatMoveMs": -376.7177734375,
         "rrMs": 1091.8218994140625,
@@ -230,11 +235,11 @@ figure sits inside the tolerance and decides nothing:
     ],
     "excludedPairs": [
       {
-        "pair": "2026-10-30/2026-11-01",
+        "pair": "night 1/night 3",
         "reason": "no beat offset"
       },
       {
-        "pair": "2026-10-31/2026-11-01",
+        "pair": "night 2/night 3",
         "reason": "no beat offset"
       }
     ]
@@ -259,7 +264,7 @@ above, so a re-run regenerates it.
 
 Two facts hold the figure short of a decision:
 
-1. **The beat path gives nothing for 2026-11-01**, so both pairs that would reach four refuse by name.
+1. **The beat path gives nothing for night 3**, so both pairs that would reach four refuse by name.
    That night's ECG scan stops at a recorded clock seam, four of its PPG streams parse zero samples,
    and three of those hold zero bytes.
 2. 🔴 **The within-night beat spread dwarfs the criterion.** The scored windows of one night spread
@@ -269,7 +274,7 @@ Two facts hold the figure short of a decision:
 #### Two clocks of one night, one hour apart: the DST fall-back
 
 I chased a 16 ms/h disagreement between the port and the scratchpad script, and it was neither
-implementation. The 2026-10-31 session ran 22:40 to 05:44 and crossed the host zone's DST fall-back.
+implementation. The night 2 session ran 22:40 to 05:44 and crossed the host zone's DST fall-back.
 **The sidecar's civil column rewinds an hour there, and the sample streams of the same session do
 not.** The two paths render one instant differently by construction:
 
@@ -299,7 +304,7 @@ same row, and from the device counter.
 The rate figure says what the choice of axis costs. Fitted against the civil stamp, that night's
 Verity floor reads **−118.23 ms/h with a MAD of 28.15 ms**; fitted against `acl_rx_ns`, the same bytes
 read **−101.76 ms/h with a MAD of 6.48 ms**. §5a's axis-pair table quotes the first pair of numbers for
-2026-10-31, and this measurement supersedes that row. A 16 ms/h error sat in the one figure whose
+night 2, and this measurement supersedes that row. A 16 ms/h error sat in the one figure whose
 whole purpose names a per-device rate.
 
 Two consequences beyond this brief:
@@ -322,7 +327,7 @@ transition names the frame and the row count instead of reframing its rows in si
 this process still reads nothing from `capture.py`.
 
 🔴 **THE ARCHIVE KEEPS THE DEFECT, BY DESIGN.** Captured bytes are immutable, so every sidecar written
-before this change still rewinds 3600 s at the 2026-11-01 seam. `localstamp.LocalStampResolver`
+before this change still rewinds 3600 s at the night 3 seam. `localstamp.LocalStampResolver`
 recovers the right INSTANT for those rows by continuity, which is enough for a reader of the sidecar
 alone. It is NOT enough for a join: that session's sample stamps sit in the pre-seam offset, so a
 reader pairing the two files by civil label misaligns the post-seam tail by one hour. Treat that one

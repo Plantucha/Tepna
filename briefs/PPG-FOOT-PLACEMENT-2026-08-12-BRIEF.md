@@ -14,12 +14,17 @@ SPDX-License-Identifier: Apache-2.0
 >
 > **Measured — all four signal nights pass:**
 >
+> **Night labels are ordinals, not dates (de-dated 2026-12-01).** Nights 1 to 28 are the nights this
+> brief names, in capture order. The ordinals are local to this brief. A night here is one of the owner's
+> own sleep recordings, and the owner ruled on 2026-09-24 that per-night values stay off the public repo.
+> Run dates, the corpus windows and brief filenames keep their dates.
+>
 > | night | mode | verdict |
 > |---|---|---|
-> | 2026-07-24 | 405 ms | SIGNAL RECOVERED |
-> | 2026-08-12 | 315 ms | SIGNAL RECOVERED |
-> | 2026-08-17 | 215 ms | SIGNAL RECOVERED |
-> | 2026-08-18 | 355 ms | SIGNAL RECOVERED |
+> | night 12 | 405 ms | SIGNAL RECOVERED |
+> | night 25 | 315 ms | SIGNAL RECOVERED |
+> | night 26 | 215 ms | SIGNAL RECOVERED |
+> | night 27 | 355 ms | SIGNAL RECOVERED |
 >
 > Corpus tally across 29 scored nights: **4 SIGNAL RECOVERED · 20 PARTIAL · 5 NO RECOVERY**, plus 8 skipped as too-few-beats. ⚠️ **The acceptance is about the four named signal nights, not the corpus rate** — 4-of-29 is not a pass rate to quote, and the PARTIAL majority is the corpus's known character, not a regression.
 >
@@ -29,7 +34,7 @@ SPDX-License-Identifier: Apache-2.0
 >
 > ✅ **RE-RUN FROM `main` + CFD RE-SCORED AND REJECTED — 2026-09-01.** The #2034-head caveat above is
 > discharged: from post-#2034 `main` (`e0552bc7`) all four reference nights reproduce **exactly** —
-> 07-24 405 · 08-12 315 · 08-17 215 · 08-18 355, all SIGNAL RECOVERED. The `main` corpus tally is
+> night 12 405 · night 25 315 · night 26 215 · night 27 355, all SIGNAL RECOVERED. The `main` corpus tally is
 > **4 RECOVERED · 19 PARTIAL · 6 NO RECOVERY** (vs 4/20/5 at the #2034 head — one borderline
 > null-margin night flipped; the reference is untouched).
 >
@@ -40,8 +45,8 @@ SPDX-License-Identifier: Apache-2.0
 > `tools/pat-matchrate-strict.mjs ppgFootTimes`, scored via `pat-window-oracle --fiducial cfd`)
 > keeps all four signal nights RECOVERED in-rail (425 / 335 / 245 / 365 — the expected ~+10–30 ms
 > later fiducial), but on the paired per-night narrowSD it is **worse on 16 of 29, better on 10,
-> median ΔSD +0.1 ms**, and the tally is unchanged 4/19/6 (two offsetting borderline flips, 07-22 and
-> 08-31, both at null-margin noise level). **Clause 2 fails ⇒ REJECT.** Against a reference the
+> median ΔSD +0.1 ms**, and the tally is unchanged 4/19/6 (two offsetting borderline flips, night 10 and
+> night 28, both at null-margin noise level). **Clause 2 fails ⇒ REJECT.** Against a reference the
 > estimator cannot fool, CFD buys nothing over the shipping tangent foot — §3's non-adoption is now
 > confirmed with the right reason, not just the polarity retraction. The chain's last open link is the
 > residual 2.2–13.2 ms spread.
@@ -51,7 +56,7 @@ SPDX-License-Identifier: Apache-2.0
 
 # The PPG foot is measurable to ~1 ms on half the nights and ~13 ms on the rest — and we cannot yet tell which estimator is better
 
-A 2026-08-12 sweep of the box corpus (20 Verity nights, 2026-07-16 → 08-04) measuring where the
+A 2026-08-12 sweep of the box corpus (20 Verity nights, nights 4 to 23) measuring where the
 systolic foot actually lands, prompted by a simple question: are the good nights the RECENT ones?
 
 They are not. **The good nights are scattered, and the last three nights of the corpus are all bad.**
@@ -76,10 +81,10 @@ The two "modes" are not two qualities of the same shape. They are the same shape
 
 | night | auto | autoIQR | rise | forced −1 | rise |
 |---|---|---|---|---|---|
-| 07-27 (good) | −1 | 1.73 | 308 ms | 1.73 | 308 ms |
-| 08-01 (bad) | **+1** | 25.67 | 853 ms | **2.27** | **290 ms** |
-| 07-29 (bad) | **+1** | 26.22 | 1016 ms | **2.37** | **327 ms** |
-| 08-03 (bad) | **+1** | 30.17 | 871 ms | **2.71** | **308 ms** |
+| night 15 (good) | −1 | 1.73 | 308 ms | 1.73 | 308 ms |
+| night 20 (bad) | **+1** | 25.67 | 853 ms | **2.27** | **290 ms** |
+| night 17 (bad) | **+1** | 26.22 | 1016 ms | **2.37** | **327 ms** |
+| night 22 (bad) | **+1** | 30.17 | 871 ms | **2.71** | **308 ms** |
 
 Forcing `+1` on a GOOD night breaks it identically (1.73 → 26.29, rise 308 → 889). Two independent
 predictions both land: the IQR collapses **and** rise time returns to the physiological ~300 ms upstroke.
@@ -97,7 +102,7 @@ Pairing counts go **UP** after the fix (30315→30389, 22548→22659), so it is 
 
 `autoSign` is wrong on **10 of 20** box nights and on **0 of 22** phone nights.
 
-**The six "UNMEASURABLE" nights were MIXED polarity across channels**, not defective recordings. 07-20's
+**The six "UNMEASURABLE" nights were MIXED polarity across channels**, not defective recordings. Night 8's
 pairs read 3.10 / 303.91 / 307.40 because channel 0 resolved to −1 and channels 1–2 to +1. Forced
 uniform, it pairs 22 335 beats at 3.48 ms. Nothing was wrong with that recording.
 
@@ -133,9 +138,9 @@ The metric is **inter-LED pairwise IQR**: three co-located LEDs, one clock, one 
 differs between them is detection error. `tools/pat-per-led.mjs` already argued this.
 
 ⚠️ **Six of the twenty nights are NOT MEASURED, and the first version of this sweep reported them as
-if they were.** On 07-16, 07-20, 07-21, 07-25, 07-30 and 07-31, two of three channels sit >200 ms
+if they were.** On night 4, night 8, night 9, night 13, night 18 and night 19, two of three channels sit >200 ms
 apart, the pairing window rejects everything, and fewer than 70 beats of tens of thousands survive.
-Their IQRs describe a handful of beats. The worst artefact was **07-20 reported at 204.80 ms and
+Their IQRs describe a handful of beats. The worst artefact was **night 8 reported at 204.80 ms and
 "improved 98.7 % to 2.67 ms"** — both numbers came from one surviving pair while the others collapsed
 to 27 paired beats. Neither figure means anything. **Always print the pairing count beside the IQR**;
 this is the `PHYS`-censoring failure in a new costume.
@@ -144,14 +149,14 @@ On the **14 nights that pair ≥95 % of beats**, the shipped intersecting-tangen
 
 | good (≤3.3 ms) | | bad (≥20 ms) | |
 |---|---|---|---|
-| 07-17 | 1.59 | 07-26 | 20.45 |
-| 07-27 | 1.73 | 08-01 | 25.67 |
-| 07-22 | 1.88 | 07-29 | 26.22 |
-| 07-24 | 2.17 | 08-03 | 30.17 |
-| 08-02 | 2.47 | 07-28 | 33.61 |
-| 07-19 | 3.27 | 07-18 | 35.92 |
-| | | 07-23 | 37.63 |
-| | | 08-04 | 41.68 |
+| night 5 | 1.59 | night 14 | 20.45 |
+| night 15 | 1.73 | night 20 | 25.67 |
+| night 10 | 1.88 | night 17 | 26.22 |
+| night 12 | 2.17 | night 22 | 30.17 |
+| night 21 | 2.47 | night 16 | 33.61 |
+| night 7 | 3.27 | night 6 | 35.92 |
+| | | night 11 | 37.63 |
+| | | night 23 | 41.68 |
 
 **6 good, 8 bad, and NOTHING between 3.27 and 20.45.** A gap that clean is a switch, not a quality
 gradient. Per-channel foot error is ≈0.9 ms in one mode and ≈13 ms in the other — a 14× swing.
@@ -159,10 +164,10 @@ gradient. Per-channel foot error is ≈0.9 ms in one mode and ≈13 ms in the ot
 **What does NOT explain the split**, each measured and refuted:
 
 - **beat-doubling** — refuted on all 20 nights; channels agree on beat COUNT to <0.5 %, HR ratio ≤1.006
-- **channel SNR** — refuted, and anti-correlated if anything: the two lowest-SNR nights (08-02, 07-31)
-  are both GOOD, two of the highest (07-28, 08-01) are bad
+- **channel SNR** — refuted, and anti-correlated if anything: the two lowest-SNR nights (night 21, night 19)
+  are both GOOD, two of the highest (night 16, night 20) are bad
 - **one bad LED** — refuted; on bad nights all three pairs fail together and by the same amount
-  (08-01: 25.47 / 25.71 / 25.83)
+  (night 20: 25.47 / 25.71 / 25.83)
 - **bistability / snapping between two candidate feet** — refuted; the difference distribution is
   unimodal and simply WIDE (good nights put 87 % of beats within 3 ms of the mode, bad nights 12.6 %)
 - duration and heart rate — neither separates the groups
@@ -185,7 +190,7 @@ gradient. Per-channel foot error is ≈0.9 ms in one mode and ≈13 ms in the ot
 
 Splitting the corpus by capture provenance (asked 2026-08-12) separated it by **sampling rate** instead,
 because the two trees differ in both: the phone tree (`Ecg nightly`, June) is natively **176 Hz**
-throughout, the box tree (`tepna-smoketest/captures`, July–Aug) natively **55 Hz** except 2026-08-02.
+throughout, the box tree (`tepna-smoketest/captures`, July–Aug) natively **55 Hz** except night 21.
 
 | | n | good (<5 ms) | median IQR | trees |
 |---|---|---|---|---|
@@ -198,7 +203,7 @@ phone's host column is device time rounded, exactly CLAUDE.md §7's band). Both 
 box tree, and spread overlaps them completely: good nights at 517 and 731 ms sit either side of bad
 nights at 434 and 793.
 
-**The disambiguator is the one BOX night at 176 Hz** — 2026-08-02, **IQR 2.47 ms, GOOD**. Same tree,
+**The disambiguator is the one BOX night at 176 Hz** — night 21, **IQR 2.47 ms, GOOD**. Same tree,
 hardware, period and capture stack as the 55 Hz nights around it; it behaves like the *rate* population,
 not like its own tree. ⚠️ **n=1.** 36 of 37 high-rate nights are phone-captured and from June, so rate
 stays confounded with tree, period and possibly band placement. It is the right control and it agrees,
@@ -225,7 +230,7 @@ inside the PAT budget, and better than the 5.69 ms intersecting-tangent RMSE the
 other half.**
 
 This also re-explains §2.1's template result, whose stated cause was wrong. The template was scored on
-2026-08-11 at 55 Hz (18.78 ms, **bad mode**) against 2026-08-02 at 176 Hz (1.70 ms, **good mode**), and
+night 24 at 55 Hz (18.78 ms, **bad mode**) against night 21 at 176 Hz (1.70 ms, **good mode**), and
 the win/loss was attributed to SAMPLING RATE. Rate was confounded with mode. §2.1 already flagged the
 11× as confounded without being able to name the confound — this is it.
 
@@ -284,8 +289,8 @@ re-derived.
 >    printed directly beneath it.
 > 3. **The statistic was wrong for the distribution.** On a censored, skewed lag distribution the
 >    **median is a function of the window**. Measured 2026-09-01 over a 6× sweep of the oracle's search
->    half-width (w = 50/200/300), the **mode is invariant** — `2026-07-24` returns 405/405/405 ms and
->    `2026-08-17` 215/215/215 — while the verdict label and both SDs move with `w`.
+>    half-width (w = 50/200/300), the **mode is invariant** — `night 12` returns 405/405/405 ms and
+>    `night 26` 215/215/215 — while the verdict label and both SDs move with `w`.
 >
 > **The re-stated bar:**
 >
@@ -309,18 +314,18 @@ be **150–400 ms** for arm PPG. Measured, on the host-disciplined ECG axis (`tM
 
 | night | tangent med / IQR / paired | CFD med / IQR / paired |
 |---|---|---|
-| 07-27 (good) | 457.0 / 89.5 / 99.2 % | 465.2 / 90.8 / 99.2 % |
-| 07-18 (bad) | 903.9 / 76.7 / 95.6 % | 749.6 / 67.8 / 99.8 % |
-| 08-01 (bad) | 766.3 / 184.3 / 79.3 % | 646.9 / 270.6 / 94.7 % |
-| 08-03 (bad) | 857.8 / 854.1 / 45.0 % | 845.0 / 139.4 / 89.2 % |
+| night 15 (good) | 457.0 / 89.5 / 99.2 % | 465.2 / 90.8 / 99.2 % |
+| night 6 (bad) | 903.9 / 76.7 / 95.6 % | 749.6 / 67.8 / 99.8 % |
+| night 20 (bad) | 766.3 / 184.3 / 79.3 % | 646.9 / 270.6 / 94.7 % |
+| night 22 (bad) | 857.8 / 854.1 / 45.0 % | 845.0 / 139.4 / 89.2 % |
 
 **750–900 ms is impossible physiology**, and even the good night's 457 ms is high. Something —
 an unmodelled inter-device offset, or R-peak misdetection — sits underneath every number here. A
 bounded-median test cannot work when the baseline is already outside the bound.
 
 The pairing rates then make the IQRs mutually incomparable: tangent pairs 45–99 % of beats, CFD
-89–99.8 %, each IQR computed over a different subset. On 08-03 CFD pairs **twice** as many beats and is
-**six times** tighter, which no artefact explains; on 08-01 it pairs more and is worse, meaning
+89–99.8 %, each IQR computed over a different subset. On night 22 CFD pairs **twice** as many beats and is
+**six times** tighter, which no artefact explains; on night 20 it pairs more and is worse, meaning
 tangent's tighter 184.3 was flattered by discarding the 20 % it could not place.
 
 **So there is currently no reference on this corpus capable of telling a better foot from a worse one.**
@@ -428,7 +433,7 @@ bar**; on the canonical corpus below, neither is. An incomplete snapshot flatter
 The canonical root is `/srv/data/tepna-corpus/uploads/Ecg nightly` (owner consolidation 2026-08-28,
 `docs/CORPUS-LOCATIONS.md`), and every number below comes from it.
 
-**Primary population (canonical phone tree, n=31 scored of 32 candidate dates, 06-10 → 07-13;
+**Primary population (canonical phone tree, n=31 scored of 32 candidate dates from night 1 to night 3 in capture order;
 1 skipped <2 pairable channels).** Estimand: worst-pair IQR spans **1.84–13.71 ms**, median 3.20 —
 brackets the 2.2–13.2 headline. Against the pre-stated rules:
 
@@ -440,8 +445,8 @@ brackets the 2.2–13.2 headline. Against the pre-stated rules:
 | C4 alternation | no pair-night anywhere reaches r1 ≤ −0.3 (range −0.05…+0.78) | **REFUTED** — alternation is absent from the phone corpus |
 
 **Rule 1's within-night conjunct, measured on the six pre-named nights:** the slope-tertile fall
-holds on only **8 of 18** pair-nights, and both extreme nights read 0/3 (06-10, the widest, and
-06-15, among the tightest). The mechanism signature is not consistently present — concordant with
+holds on only **8 of 18** pair-nights, and both extreme nights read 0/3 (night 1, the widest, and
+night 2, among the tightest). The mechanism signature is not consistently present — concordant with
 the cross-night failure.
 
 **So rule 3 applies, and it was written for exactly this outcome: the box CLOSES as bounded
