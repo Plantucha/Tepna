@@ -2598,15 +2598,28 @@ fn main(@builtin(global_invocation_id) gid : vec3<u32>) {
   const HR_MIN = 30,
     HR_MAX = 220,
     MIN_WIN_S = 1000;
-  function parseTimestamp(raw) {
+  /* §2.7 — `(\d{2})` matches `45` as happily as `05`, so no capture may reach `Date.UTC` raw:
+     `2026-13-45T25:99:99` satisfied the ISO pattern and rolled onto 2027-02-15, and `25:99:99
+     30/02/2026` did the same in the ring branch. Every component now goes through `_mkTMs` (this
+     file's own validator, further down) — the date round-trip, the ISO `24:00:00` escape and the
+     explicit time bounds — which answers `null` instead of a wrong instant. The file already owned
+     that validator and routed its 14-digit filename stamp through it; this entry was the one that
+     bypassed it, the same split `RESIDUE.md:770` closed for the filename path.
+
+     §3 — the ring writes `HH:MM:SS DD/MM/YYYY` and the same vendor also ships `MM/DD/YYYY`, so the
+     day/month order is NOT a property of a row: an unambiguous `10/13/2026` (day 13, which must
+     LOCK MDY) was read with 13 in the month slot and rolled to 2027-01-10. The caller locks the
+     order from the file and passes it in; `preferDMY` defaults to the Contract's default, true. */
+  function parseTimestamp(raw, opts) {
     if (raw == null) return null;
     const s = String(raw).trim();
     if (!s) return null;
+    const dmy = !opts || opts.preferDMY !== false;
     let m;
     m = s.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,3}))?$/);
-    if (m) return Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6], m[7] ? +m[7].padEnd(3, '0') : 0);
-    m = s.match(/^(\d{2}):(\d{2}):(\d{2})\s+(\d{2})\/(\d{2})\/(\d{4})$/); // HH:MM:SS DD/MM/YYYY
-    if (m) return Date.UTC(+m[6], +m[5] - 1, +m[4], +m[1], +m[2], +m[3]);
+    if (m) return _mkTMs(+m[1], +m[2], +m[3], +m[4], +m[5], +m[6], m[7] ? +m[7].padEnd(3, '0') : 0);
+    m = s.match(/^(\d{2}):(\d{2}):(\d{2})\s+(\d{2})\/(\d{2})\/(\d{4})$/); // HH:MM:SS DD/MM/YYYY or MM/DD/YYYY
+    if (m) return _mkTMs(+m[6], dmy ? +m[5] : +m[4], dmy ? +m[4] : +m[5], +m[1], +m[2], +m[3], 0);
     return null;
   }
   const sFloor = (t) => Math.floor(t / 1000) * 1000;
@@ -2618,10 +2631,15 @@ fn main(@builtin(global_invocation_id) gid : vec3<u32>) {
   function bpmMap(text, sep, col) {
     const o = new Map(),
       L = text.split(/\r?\n/);
+    /* §3's order lock, decided ONCE for the whole file before any row is read — `_dmyLock` is the
+       same scanner `_rowTMs` uses, so the two ring parsers in this file can no longer disagree
+       about one vendor format. This map holds every line already, so it locks on all of them
+       rather than on a head. */
+    const opts = { preferDMY: _dmyLock(L) };
     for (let i = 1; i < L.length; i++) {
       if (!L[i]) continue;
       const cc = L[i].split(sep);
-      const t = parseTimestamp(cc[0]);
+      const t = parseTimestamp(cc[0], opts);
       if (t == null) continue;
       const hr = +cc[col];
       if (!(hr >= HR_MIN && hr <= HR_MAX)) continue;
@@ -4092,22 +4110,30 @@ fn main(@builtin(global_invocation_id) gid : vec3<u32>) {
   const _ISO_ROW = /(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,3}))?/,
     _RING_ROW = /(\d{2}):(\d{2}):(\d{2})\s+(\d{2})\/(\d{2})\/(\d{4})/;
   /* The ring's CSV writes `HH:MM:SS DD/MM/YYYY` and the same vendor also ships MM/DD/YYYY, so §3
-     applies: a scanned row whose first date field exceeds 12 locks the order for the whole head,
-     and an all-ambiguous head takes the contract's DMY default. Never `new Date(str)`. */
-  function _rowTMs(text) {
-    const lines = text.split(/\r?\n/, ROW_SCAN_LINES);
-    let ringFirst = null,
-      dmy = true;
+     applies: a scanned row whose first date field exceeds 12 locks the order, and an all-ambiguous
+     scan takes the contract's DMY default. Never `new Date(str)`.
+
+     Lifted out of `_rowTMs` into its own scan so that `bpmMap`, up at the O2Ring CSV, reaches the
+     SAME decision from the same rule — the two ring parsers in this file used to disagree about
+     one vendor format, one scanning for the lock and the other hard-coding DMY. `_rowTMs` hands it
+     a 400-line head; `bpmMap` already holds every line, so it hands it all of them. */
+  function _dmyLock(lines) {
     for (let i = 0; i < lines.length; i++) {
       const m = _RING_ROW.exec(lines[i]);
       if (!m) continue;
-      if (ringFirst == null) ringFirst = m;
-      if (+m[4] > 12) {
-        dmy = true;
-        break;
-      }
-      if (+m[5] > 12) {
-        dmy = false;
+      if (+m[4] > 12) return true;
+      if (+m[5] > 12) return false;
+    }
+    return true;
+  }
+  function _rowTMs(text) {
+    const lines = text.split(/\r?\n/, ROW_SCAN_LINES);
+    const dmy = _dmyLock(lines);
+    let ringFirst = null;
+    for (let i = 0; i < lines.length; i++) {
+      const m = _RING_ROW.exec(lines[i]);
+      if (m) {
+        ringFirst = m;
         break;
       }
     }
