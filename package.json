@@ -28,6 +28,7 @@
     "test:fold-provenance": "node tests/fold-provenance-tests.mjs",
     "test:trio-fold-clock": "node tests/trio-fold-clock-tests.mjs",
     "test:trio-fold-validity": "node tests/trio-fold-validity-tests.mjs",
+    "test:corpus-tools-mutant-pins": "node tests/corpus-tools-mutant-pins-tests.mjs",
     "test:trio-fold-merge": "node tests/trio-fold-merge-tests.mjs",
     "test:trio-fold-flush": "node tests/trio-fold-flush-tests.mjs",
     "test:read-lines-bounded": "node tests/read-lines-bounded-tests.mjs",
