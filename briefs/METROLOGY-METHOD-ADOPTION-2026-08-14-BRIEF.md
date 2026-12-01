@@ -3,6 +3,11 @@
 
 # Adopting the metrology toolbox — which methods, where they land, and in what order
 
+> **Night labels are ordinals, not dates (de-dated 2026-12-01).** Nights 1 to 5 are the nights this
+> brief names, in capture order. The ordinals are local to this brief. A night here is one of the owner's
+> own sleep recordings, and the owner ruled on 2026-09-24 that per-night values stay off the public repo.
+> Run dates and brief filenames keep their dates.
+
 A survey of fourteen method families from frequency metrology, network time synchronisation, pulsar
 timing, particle tracking and robust statistics, assessed against **what this repo already contains**,
 and turned into a build order.
@@ -322,18 +327,18 @@ PAT standard deviation with each fiducial:
 
 | night | tangent foot | template TOA |
 |---|---|---|
-| 2026-07-09 | **13.69 ms** | 14.71 ms |
-| 2026-07-12 | 17.40 ms | **17.23 ms** |
-| 2026-07-06 | **36.46 ms** | 37.87 ms |
-| 2026-07-01 | **46.08 ms** | 48.94 ms |
-| 2026-06-28 | **36.71 ms** | 36.89 ms |
+| night 4 | **13.69 ms** | 14.71 ms |
+| night 5 | 17.40 ms | **17.23 ms** |
+| night 3 | **36.46 ms** | 37.87 ms |
+| night 2 | **46.08 ms** | 48.94 ms |
+| night 1 | **36.71 ms** | 36.89 ms |
 
 And on the **same beats**, which is the only fair comparison, the tangent foot wins **6 of 6** — including
 on the low-q half, where a template should help most if it helps at all:
 
-    2026-07-09  q>median  tangent 11.41  vs template 11.56     q<=median  15.30 vs 16.79
-    2026-07-06  q>median  tangent 33.30  vs template 33.77     q<=median  40.27 vs 41.94
-    2026-07-01  q>median  tangent 44.80  vs template 44.84     q<=median  42.72 vs 48.76
+    night 4  q>median  tangent 11.41  vs template 11.56     q<=median  15.30 vs 16.79
+    night 3  q>median  tangent 33.30  vs template 33.77     q<=median  40.27 vs 41.94
+    night 2  q>median  tangent 44.80  vs template 44.84     q<=median  42.72 vs 48.76
 
 #### Why — and why §3.5's Allan result did NOT imply otherwise
 
@@ -387,10 +392,10 @@ without that constraint each column is scored on a different beat set, which is 
 
 | night | best | tangent | worst |
 |---|---|---|---|
-| 2026-07-09 | trough **13.02** | 13.68 *(3rd)* | peak 17.37 |
-| 2026-07-06 | **tangent 24.28** | — *(1st)* | trough 36.83 |
-| 2026-07-12 | trough **17.03** | 17.21 *(3rd)* | peak 19.03 |
-| 2026-06-28 | **tangent 24.81** | — *(1st)* | peak 33.08 |
+| night 4 | trough **13.02** | 13.68 *(3rd)* | peak 17.37 |
+| night 3 | **tangent 24.28** | — *(1st)* | trough 36.83 |
+| night 5 | trough **17.03** | 17.21 *(3rd)* | peak 19.03 |
+| night 1 | **tangent 24.81** | — *(1st)* | peak 33.08 |
 
 **The shipped tangent foot is already at or near the optimum.** It ranks 1st or 3rd on every night, and
 the spread across all the *sensible* candidates — tangent, the three amplitude crossings, max-d1 — is
@@ -399,14 +404,14 @@ ships: **systolic peak is consistently worst** (3–8 ms, as expected — reflec
 **diastolic trough is bimodal**: best on the two clean nights and catastrophically worst on the two
 noisier ones (36.83, 26.47 ms). Fragile is worse than slightly-suboptimal.
 
-⚠️ 2026-07-01 produced **zero** commonly-paired beats and is excluded — that night is too poor for all
+⚠️ night 2 produced **zero** commonly-paired beats and is excluded — that night is too poor for all
 eight to pair the same beat. (The scratch script printed `0.00 ms` for it, which is an artifact of taking
 an SD over an empty set, not a result. Recorded so the number is never quoted.)
 
 #### 🟢 The finding worth keeping: SELECTION has ~40× the leverage of FIDUCIAL CHOICE
 
 The two tables above differ in one respect beyond the fiducial — restricting to commonly-paired beats.
-On 2026-07-06 that alone moved PAT SD from **36.46 ms to 24.28 ms**. Against it, choosing the best
+On night 3 that alone moved PAT SD from **36.46 ms to 24.28 ms**. Against it, choosing the best
 fiducial instead of the shipped one moves **0.3 ms**.
 
 **Which beats you trust is worth ~12 ms; which feature you time is worth ~0.3 ms.** That is a factor of
