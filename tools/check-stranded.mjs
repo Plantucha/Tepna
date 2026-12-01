@@ -365,7 +365,7 @@ if (IS_MAIN && !has('--selftest')) {
       for (const r of stranded) console.log('      ' + r.path);
       console.log('\n  These are on the branch and NOT on main. If the PR is already merged, they are');
       console.log('  invisible: nothing is red, the branch pushes, and gh reports MERGED. Recover with');
-      console.log('    git worktree add ../wt-<task> -b claude/<task> origin/main');
+      console.log('    node tools/wt-new.mjs <task>-<sfx>          # a worktree on a volume with room');
       console.log('    git cherry-pick <the stranded commits, in order>');
     }
     if (landedEv.length) {

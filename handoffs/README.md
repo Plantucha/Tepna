@@ -29,7 +29,7 @@ one line, in this shape: `**field:** value`.
 | `unit` | One sentence. What this session must deliver. |
 | `bird` | The lane that owns the unit, in lower case. The session signs this name in `Fleet-Session:`. |
 | `branch` | The branch to create, as `claude/<slug>-<3 chars>`. |
-| `worktree` | The worktree path to create, as `../wt-<slug>-<3 chars>`. |
+| `worktree` | The worktree to create, as `../wt-<slug>-<3 chars>`. `tools/unit-launch.sh` keeps the name and puts the tree under the root that `tools/wt-new.mjs --root` chooses by free space. An absolute path is used as written. |
 | `doc-search` | The Rule 0 query that finds the prior work. The session runs it first. |
 | `stopping-point` | Where the last session stopped, as `file:line` or a command. Write `not started` for a new unit. |
 | `next-step` | One sentence. The first thing the session does after the search. |
