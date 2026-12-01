@@ -86,8 +86,9 @@ CLAUDE.md keeps a short pointer to this section. The text below is verbatim.
   `--group=` filter that matches nothing reads as a pass); push before writing the changeset and PR body;
   `git merge origin/main` locally and push once rather than `gh pr update-branch` + a second push.
 - **WIP cap: ≤ 4 open non-draft PRs repo-wide.** A finished unit waits for a slot.
-- **One open PR per coder, draft or not** (owner, 2026-11-07). Finish and land
-  one PR before you open the next. The fleet's one RESIDUE-only PR and the walker's own closure PRs
+- **Two open PRs per coder, draft or not** (owner order relayed by Kestrel, board #10552,
+  2026-12-01; it replaces the one-PR cap of 2026-11-07). A coder that holds two open PRs
+  lands one before it opens the next. The fleet's one RESIDUE-only PR and the walker's own closure PRs
   do not count against a coder.
 - **Collect when** the pool has drained AND (`pend=0` OR wedged against that workflow's own history)
   AND every required check has a terminal SUCCESS/SKIPPED conclusion — a cancelled check reads as
