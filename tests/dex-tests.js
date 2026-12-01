@@ -514,6 +514,118 @@
        The app renderers are IIFE-private, so its group builds the module from source text (both
        lanes carry it) and drives the renderers directly; the two DSPs expose `_bare`.
        Records: /srv/shrike-outbox 2026-11-30-MUT-* and 2026-11-30-FIX-*. */
+    group('HRVDex app mutation-kill — the REAL survivors of the 2026-12-01 sweep (A1–A8)', 'hrvdex-app · mutation-kill · absence-clock', function (T) {
+      var src = (env.sources || {})['hrvdex-app.js'] || '';
+      if (src.length < 1000) {
+        T.skip('hrvdex-app.js readable', 'env.sources entry missing in this lane');
+        return;
+      }
+      /* The functions are SLICED OUT OF THE APP SOURCE AND EXECUTED. A source scan passes on a
+         re-indented copy whose test has drifted; the lane never booted this file before. */
+      function slice(name) {
+        var head = '\nfunction ' + name + '(';
+        var i = src.indexOf(head);
+        var j = i < 0 ? -1 : src.indexOf('\n}\n', i);
+        T.ok('the slice marker is present · ' + name, i >= 0 && j > i, 'moved: ' + head);
+        return i < 0 || j < 0 ? '' : src.slice(i + 1, j + 3);
+      }
+      var noop = function () {};
+      var F = new Function(
+        'DexClock',
+        'document',
+        'setTimeout',
+        'allRows',
+        'hrvBuildNodeExport',
+        'setStatus',
+        'Blob',
+        'URL',
+        'window',
+        'exportName',
+        '_hrvClickAndRevoke',
+        ['_hrvesc', '_hrvD', '_hrvFmtGen', 'csvCell', 'hrvReviewView'].map(slice).join('\n') + '\nreturn {_hrvesc:_hrvesc,_hrvD:_hrvD,csvCell:csvCell,hrvReviewView:hrvReviewView};'
+      ).apply(null, [env.DexClock, undefined, noop, [], noop, noop, noop, noop, {}, noop, noop]);
+
+      /* A1 · :151 — `s == null` → `s || ''` turns a measured zero into an empty cell. */
+      T.ok('A1 · _hrvesc keeps a measured 0', F._hrvesc(0) === '0', 'got ' + JSON.stringify(F._hrvesc(0)));
+      T.ok('A1 · CONTROL · _hrvesc still blanks null', F._hrvesc(null) === '' && F._hrvesc(undefined) === '');
+
+      /* A2 · :156 — `tMs == null` → `!tMs` prints a measured stamp of 0 as a missing date. */
+      T.ok('A2 · _hrvD formats a stamp of 0 as a date', F._hrvD(0) === '1970-01-01', 'got ' + F._hrvD(0));
+      T.ok('A2 · CONTROL · _hrvD still names an absent stamp', F._hrvD(null) === '—');
+
+      /* A5/A6 · :383 :384 — csvCell. */
+      T.ok('A5 · csvCell writes a measured 0', F.csvCell(0) === '0', 'got ' + JSON.stringify(F.csvCell(0)));
+      T.ok('A6 · csvCell blanks NaN and ±Infinity', F.csvCell(NaN) === '' && F.csvCell(Infinity) === '' && F.csvCell(-Infinity) === '', 'got ' + JSON.stringify([F.csvCell(NaN), F.csvCell(Infinity)]));
+      T.ok('A5 · CONTROL · csvCell blanks null', F.csvCell(null) === '' && F.csvCell(undefined) === '');
+
+      /* A3/A4 · :215 :219 — the review view over a NaN metric. */
+      var html = F.hrvReviewView({
+        measurements: [
+          { tMs: 1000, rmssd: 40, sdnn: 50, hr: 60, pnn50: 5 },
+          { tMs: 2000, rmssd: NaN, sdnn: NaN, hr: NaN, pnn50: NaN }
+        ],
+        recording: {}
+      });
+      T.ok('A3 · a NaN metric never prints as "NaN"', html.indexOf('NaN') < 0, 'html carries NaN near: ' + html.slice(Math.max(0, html.indexOf('NaN') - 40), html.indexOf('NaN') + 20));
+      T.ok('A4 · the window mean ignores a NaN row and reads 40', html.indexOf('window mean rMSSD 40 ms') >= 0);
+      T.ok('A3 · CONTROL · the latest rMSSD is named absent', html.indexOf('Latest rMSSD — ms') >= 0);
+
+      /* A7 · :473 — exportGanglior drops the rows the DSP wrote tMs:null for. */
+      var seen = null;
+      var G = (function () {
+        var code = slice('exportGanglior') + '\nreturn exportGanglior;';
+        var fakeA = { click: noop };
+        var fn = new Function('allRows', 'hrvBuildNodeExport', 'setStatus', 'Blob', 'URL', 'window', 'document', 'exportName', '_hrvClickAndRevoke', code);
+        return fn(
+          [{ _tMs: 1000 }, { _tMs: NaN }, { _tMs: undefined }, { _tMs: 2000 }],
+          function (rows) {
+            seen = rows.slice();
+            return { recording: { startEpochMs: 1, spanDays: 1, measurements: rows.length }, ganglior_events: [] };
+          },
+          noop,
+          function () {},
+          {
+            createObjectURL: function () {
+              return 'blob:x';
+            }
+          },
+          {},
+          {
+            createElement: function () {
+              return fakeA;
+            }
+          },
+          function () {
+            return 'n.json';
+          },
+          noop
+        );
+      })();
+      G();
+      T.ok('A7 · only the dated rows reach the bus export', seen && seen.length === 2 && seen[0]._tMs === 1000 && seen[1]._tMs === 2000, 'rows: ' + JSON.stringify(seen));
+
+      /* A8 · :535 — setProgress(100) must schedule the hide. */
+      var timers = [],
+        pw = { style: {}, classList: { remove: noop } },
+        pb = { style: {} };
+      var SP = new Function('document', 'setTimeout', slice('setProgress') + '\nreturn setProgress;')(
+        {
+          getElementById: function (id) {
+            return id === 'progressWrap' ? pw : pb;
+          }
+        },
+        function (fn, ms) {
+          timers.push({ fn: fn, ms: ms });
+        }
+      );
+      SP(50);
+      T.ok('A8 · CONTROL · a partial bar schedules no hide', timers.length === 0 && pw.style.display === 'block');
+      SP(100);
+      T.ok('A8 · a completed bar schedules the hide', timers.length === 1 && timers[0].ms === 700, 'timers ' + timers.length);
+      if (timers.length) timers[0].fn();
+      T.ok('A8 · …and the hide runs', pw.style.display === 'none');
+    });
+
     group('GlucoDex app mutation-kill — the REAL survivors of the 2026-11-30 sweep', 'glucodex-app · mutation-kill · absence-clock', function (T) {
       var src = (env.sources || {})['glucodex-app.js'] || '';
       if (src.length < 1000) {
