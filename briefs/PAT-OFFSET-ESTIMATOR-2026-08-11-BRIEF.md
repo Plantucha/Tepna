@@ -7,6 +7,11 @@ SPDX-License-Identifier: Apache-2.0
 
 # Spend the arrivals with a published estimator, not a third hand-rolled one
 
+> **Night labels are ordinals, not dates (de-dated 2026-12-01).** Nights 1 to 4 are the nights this
+> brief names, in capture order. The ordinals are local to this brief. A night here is one of the owner's
+> own sleep recordings, and the owner ruled on 2026-09-24 that per-night values stay off the public repo.
+> Run dates and brief filenames keep their dates. The first two rows are two recordings from night 1.
+
 `PAT-PACKET-ARRIVAL` records the true per-packet arrival so the per-connection BLE offset becomes
 measurable. It deliberately stopped short of measuring it. This is the estimator, and it is taken from
 the networking literature rather than invented here — the invented ones have now failed twice.
@@ -65,10 +70,10 @@ needed and nothing to calibrate. Four such pairs exist in the box corpus:
 
 | pair | `lower_envelope` ECG / ACC | \|diff\| | `hostAxis` ECG / ACC | \|diff\| |
 |---|---|---|---|---|
-| 08-01 `023848` | −20.93 / −20.81 | **0.12** | −19.16 / −13.38 | 5.78 |
-| 08-01 `224539` | −20.89 / −20.93 | **0.04** | −20.85 / −20.70 | 0.15 |
-| 08-02 `221425` | −22.07 / −22.24 | **0.17** | −23.22 / −25.35 | 2.13 |
-| 08-03 `212154` | −20.31 / −20.37 | **0.06** | −22.26 / −21.52 | 0.74 |
+| night 1, first | −20.93 / −20.81 | **0.12** | −19.16 / −13.38 | 5.78 |
+| night 1, second | −20.89 / −20.93 | **0.04** | −20.85 / −20.70 | 0.15 |
+| night 2 | −22.07 / −22.24 | **0.17** | −23.22 / −25.35 | 2.13 |
+| night 3 | −20.31 / −20.37 | **0.06** | −22.26 / −21.52 | 0.74 |
 | | | **worst 0.17 · mean 0.10** | | worst 5.78 · mean 2.20 |
 
 **34× better worst-case, 22× better mean**, and the mechanism is plain: `hostAxis` runs a median, so it
@@ -81,7 +86,7 @@ they cannot do so by anything that differs between streams. And it is not a crit
 which exists to interpolate a correction rather than to quote a rate (Clock Contract §7 says so
 explicitly, and documents its own end-bias).
 
-The Verity segment on 08-04 — 196 points over 0.49 h — was correctly **refused** (`certified: false`,
+The Verity segment on night 4 — 196 points over 0.49 h — was correctly **refused** (`certified: false`,
 `agree_ms` 25.2, `skew_quotable: false`).
 
 ## 5 · ⚠️ A correction to `PAT-PACKET-ARRIVAL` §6
