@@ -41,8 +41,13 @@ capture collapsed both read ~425 once they are long enough.
 > ⚠️ `driftRange` is still NOT a clock-drift estimator — post-fix it tracks the window width under
 > low coupling (~420 ms vs a 450 ms window). It is returned for continuity, never as drift.
 
+> **Night labels are ordinals, not dates (de-dated 2026-12-01).** Nights 1 to 10 are the nights this
+> brief names, in capture order. The ordinals are local to this brief. A night here is one of the owner's
+> own sleep recordings, and the owner ruled on 2026-09-24 that per-night values stay off the public repo.
+> Run dates, the corpus window and brief filenames keep their dates.
+
 The observation never reached the gate: `pat-gate.js` reads the same field into `driftMs` and rejects
-nights on it. Two things are new here. The saturation is **not** confined to low coupling — 2026-08-01
+nights on it. Two things are new here. The saturation is **not** confined to low coupling — night 4
 finger qualifies 78 % of its bins and still reads 442 — and it has a mechanism (§2) rather than being
 an association with poor capture.
 
@@ -53,9 +58,9 @@ The bin-to-bin *step* is small and has no trend. Theil–Sen slope of the bin me
 qualified bins is 6–35 ms. A driftless walk's range grows as `σ·√N`, so a long enough recording fills
 whatever interval confines it.
 
-Order check on 2026-08-02 finger: 22 bins, median |step| 12 ms ⇒ σ ≈ 17.8 ms, expected range
+Order check on night 5 finger: 22 bins, median |step| 12 ms ⇒ σ ≈ 17.8 ms, expected range
 `√(8N/π)·σ ≈ 133 ms`; measured **125 ms**. The model is order-correct across the corpus, though it
-under-predicts the longest nights (07-27 finger predicts 119, measures 206), so a slow real component
+under-predicts the longest nights (night 2 finger predicts 119, measures 206), so a slow real component
 sits on top of the walk. The saturation evidence in §1 does not depend on this model.
 
 **This explains every failed diagnosis** attempted before the statistic itself was questioned:
@@ -63,11 +68,11 @@ sits on top of the walk. The saturation evidence in §1 does not depend on this 
 | hypothesis | prediction | measured |
 |---|---|---|
 | residual clock ramp (ppm) | clean slope | slope ≈ 0, sign varies |
-| span-scaling ⇒ window the analysis | range ∝ span | 08-04 ankle 420 (whole) → 401 (30 min) |
+| span-scaling ⇒ window the analysis | range ∝ span | night 7 ankle 420 (whole) → 401 (30 min) |
 | whole-RR beat-slip | bimodal at one RR | already excluded by `PHYS_LO/HI` |
 | PPG detector doubling | PPI/RR ≈ 0.5, alternation | **PPI/RR = 1.00, altIdx = 0.02** on every night |
 | wrong foot chosen in window | tracking rule changes the answer | changes **0 %** of beats — ≤1 foot per window |
-| physiological, tracks heart rate | consistent ρ(lag, RR) | ρ = −0.63…+0.32, sign varies; residual range after removing lag~RR is **unchanged** (07-28: 72 → 78) |
+| physiological, tracks heart rate | consistent ρ(lag, RR) | ρ = −0.63…+0.32, sign varies; residual range after removing lag~RR is **unchanged** (night 3: 72 → 78) |
 
 A walk predicts exactly this pattern of nulls: no trend to find, only √2 from halving the span,
 nothing from re-selecting beats, and no covariate.
@@ -78,15 +83,15 @@ nothing from re-selecting beats, and no covariate.
 minimum count is applied anywhere — **a bin holding a single paired beat contributes a full median**
 to a max−min range.
 
-The consequence is not theoretical. On 2026-08-03 finger the bins producing the extremes hold 6, 9,
+The consequence is not theoretical. On night 6 finger the bins producing the extremes hold 6, 9,
 17 and 24 paired beats out of ~238 ECG beats in the same 5 minutes (3–10 % match) with within-bin IQR
 of 106–228 ms, while the bins at 100 % match have IQR 7–26 ms. Worse, those survivors are
 **edge-censored**: when the true lag approaches 650 ms only the beats whose foot happens to land under
 the ceiling are paired, so the surviving median is dragged toward the window edge — which is why those
 bins read 619 and 630 ms.
 
-Qualifying bins on match **rate** and their own IQR, alone, moves 2026-08-03 finger 404 → 222 and
-2026-08-01 ankle 245 → 179.
+Qualifying bins on match **rate** and their own IQR, alone, moves night 6 finger 404 → 222 and
+night 4 ankle 245 → 179.
 
 ## 4 · Proposal
 
@@ -107,21 +112,21 @@ change is justified by saturation (§1), not by wanting more nights to pass.
 
 | night · site | `driftRange` shipped | `driftRange` qualified | **`stepP95`** |
 |---|---|---|---|
-| 2026-08-02 finger | 125 | 125 | **18** |
-| 2026-07-27 finger | 223 | 206 | **23** |
-| 2026-07-28 finger | 72 | 72 | **23** |
-| 2026-08-01 finger | 442 | 414 | **27** |
-| 2026-08-03 finger | 404 | 222 | **31** |
-| 2026-08-05 finger | 423 | 324 | **31** |
-| 2026-08-06 finger | 425 | 318 | **31** |
-| 2026-08-02 ankle | 129 | 129 | **29** |
-| 2026-07-28 ankle | 103 | 75 | **47** |
-| 2026-08-04 finger | 427 | 366 | 63 |
-| 2026-08-06 ankle | 431 | 358 | 71 |
-| 2026-08-07 finger | 423 | 318 | 74 |
-| 2026-08-04 ankle | 420 | 341 | 86 |
+| night 5 finger | 125 | 125 | **18** |
+| night 2 finger | 223 | 206 | **23** |
+| night 3 finger | 72 | 72 | **23** |
+| night 4 finger | 442 | 414 | **27** |
+| night 6 finger | 404 | 222 | **31** |
+| night 8 finger | 423 | 324 | **31** |
+| night 9 finger | 425 | 318 | **31** |
+| night 5 ankle | 129 | 129 | **29** |
+| night 3 ankle | 103 | 75 | **47** |
+| night 7 finger | 427 | 366 | 63 |
+| night 9 ankle | 431 | 358 | 71 |
+| night 10 finger | 423 | 318 | 74 |
+| night 7 ankle | 420 | 341 | 86 |
 
-The range cannot separate 2026-08-01 finger from 2026-08-02 finger (414 vs 125) though both are quiet
+The range cannot separate night 4 finger from night 5 finger (414 vs 125) though both are quiet
 steppers (27 and 18). The step can.
 
 ### Phase 0 re-run, through the shipped engine (30 pairings, `boxcaps/` 2026-07-25 → 08-09)
@@ -133,20 +138,20 @@ steppers (27 and 18). The step can.
 | DRIFT-DOMINATED | 3 | **0** |
 | NO OVERLAP | 7 | 7 |
 
-FEASIBLE: 2026-07-25 ankle + finger · 07-27 finger · 07-28 ankle + finger · 08-01 finger · 08-02
+FEASIBLE: night 1 ankle + finger · night 2 finger · night 3 ankle + finger · night 4 finger · night 5
 ankle + finger. **The first GO this project has produced.**
 
 I predicted 9 (7 finger, 2 ankle) before running it; the answer is 8, distributed differently. The
 prediction is recorded because it was wrong in a way worth keeping: I assumed the nights that clear the
 drift leg would clear everything.
 
-**Drift is no longer the binding constraint anywhere.** 2026-08-03 / 05 / 06 finger now pass the drift
+**Drift is no longer the binding constraint anywhere.** nights 6 / 8 / 9 finger now pass the drift
 leg at `stepP95` 29 / 63 / 31 and fail on **coupling** — `matchRate` 54.1 %, 34.2 %, 42.1 % against the
-55 % bar. 2026-08-03 finger misses by 0.9 points. Whatever blocks PAT next, it is not this.
+55 % bar. night 6 finger misses by 0.9 points. Whatever blocks PAT next, it is not this.
 
 ## 5 · What this does NOT claim
 
-- **Not** that the underlying wander is an artifact. On 2026-07-28 finger the lag walks 428 → 369 →
+- **Not** that the underlying wander is an artifact. On night 3 finger the lag walks 428 → 369 →
   441 ms across three hours at 97–100 % match with 7–39 ms within-bin IQR. That is a clean measurement
   of something real; peripheral vasomotor tone is the obvious candidate and this brief does not test
   it. The claim is only that a **range** is the wrong instrument for reading it.
@@ -173,7 +178,7 @@ drift fields go undefined and `verdict` falls back to `driftRange` — the exact
 
 **The assertions were mutation-checked, and the first version did not bite.** Zeroing `BIN_MATCH_MIN`
 left the §3 tests green, because the fixture bin failed the IQR rule as well as the match-rate rule and
-so tested only the former. Re-cut with the real 2026-08-03 geometry — 6 pairs of 238 with within-bin
+so tested only the former. Re-cut with the real night 6 geometry — 6 pairs of 238 with within-bin
 IQR **38 ms**, which *passes* the beat bar — the same mutant kills four assertions. Four mutants are now
 killed: gate reads `driftRange` (2), no match-rate floor (4), steps taken across a gap (6), p95→median (4).
 

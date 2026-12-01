@@ -63,13 +63,18 @@ never pooled.
 **Beat-to-beat IQR PASSES everywhere** (~43 ms against a 60 ms bar). **Coupling fails everywhere**
 (15–27 % against 55 %). That is the honest verdict: PAT does not couple reliably on this data.
 
+> **Night labels are ordinals, not dates (de-dated 2026-12-01).** Nights 1 to 17 are the nights this
+> brief names, in capture order. The ordinals are local to this brief. A night here is one of the owner's
+> own sleep recordings, and the owner ruled on 2026-09-24 that per-night values stay off the public repo.
+> Run dates and brief filenames keep their dates. Night 17 has three box segments, named by start time.
+
 ### Three findings that change what this brief says
 
 **1 · The gate's drift criterion is not measurable with this instrument.** `driftRange` never measured
 inter-device clock drift. Before the fix below it measured **beat-slip**: drift/RR clustered at
 0.85–0.98 across 24 pairings and the per-bin medians were bimodal exactly one RR apart, while
 `residIQR` stayed at 8–45 ms. A night cannot carry 8 ms of beat-to-beat scatter and 1058 ms of genuine
-clock wander (2026-07-19 wrist: 87 % coupling, 8.0 ms IQR, 1058 ms "drift"). After the fix it measures
+clock wander (night 15 wrist: 87 % coupling, 8.0 ms IQR, 1058 ms "drift"). After the fix it measures
 ~420 ms ≈ the width of the 450 ms physiological window, because under low coupling the accepted lags
 scatter across it. **In neither configuration is it drift.** Any future gate must estimate drift from
 something else — the anchor aligner in `pat-align.js` is the candidate.
@@ -134,13 +139,13 @@ lags, restricted to the overlap, 54 pairings:
 
 | diagnostic | measured | reading |
 |---|---|---|
-| `feet/R` (PPG feet per ECG R-peak) | median **0.99**, **52/54 ≥ 0.95** (min 0.73, 2026-06-13) | **net dropout REFUTED** — the PPG yields ~one foot per beat |
+| `feet/R` (PPG feet per ECG R-peak) | median **0.99**, **52/54 ≥ 0.95** (min 0.73, night 2) | **net dropout REFUTED** — the PPG yields ~one foot per beat |
 | `inWin%` (lags inside 200–650 ms) | median **36.6 %**, range 0.0–64.4 | the window admits only ~a third |
 | lag distribution within a night | p10 ~100–150 · median ~550–800 · p90 ~1000–1200 | ~**1000 ms** of spread ≈ **one RR** |
-| per-night lag centre | **171.9 ms** (2026-06-14) → **1171.1 ms** (2026-06-18) | the centre moves 7× between nights |
+| per-night lag centre | **171.9 ms** (night 3) → **1171.1 ms** (night 4) | the centre moves 7× between nights |
 
-Some nights are narrow *but* offset — 2026-07-28 wrist spans p10 555 → p90 874 (319 ms) centred at
-**715**; 2026-07-03 spans 763 → 1092 centred at **956**; 2026-07-08 sits at **942**; 2026-06-14 at
+Some nights are narrow *but* offset — night 16 wrist spans p10 555 → p90 874 (319 ms) centred at
+**715**; night 7 spans 763 → 1092 centred at **956**; night 9 sits at **942**; night 3 at
 **172**, below the window. So the window genuinely is mis-centred. That was worth removing.
 
 ### II.2 · The offset-free gate — same bars, honest metrics
@@ -160,10 +165,10 @@ window placement.
 **0 of 54 pairings clear the gate.** And the near-misses are the informative part, because they fail on
 **disjoint** criteria — no night is close on both at once:
 
-- clears **coupling ≥ 55 %**: exactly **2** — 2026-06-14 (56.0 %) and 2026-07-08 (55.9 %) — and both
+- clears **coupling ≥ 55 %**: exactly **2** — night 3 (56.0 %) and night 9 (55.9 %) — and both
   fail `residIQR` badly (90.8, 87.8 ms).
-- clears **residIQR ≤ 60 ms**: exactly **2** — 2026-07-19 (44.6 ms) and 2026-07-10 (54.7 ms) — and both
-  fail coupling (51.0 %, 40.9 %). 2026-07-19 is the single closest night in the corpus and misses by
+- clears **residIQR ≤ 60 ms**: exactly **2** — night 15 (44.6 ms) and night 11 (54.7 ms) — and both
+  fail coupling (51.0 %, 40.9 %). Night 15 is the single closest night in the corpus and misses by
   **4 percentage points of coupling** while passing both other bars.
 - clears **halfDrift ≤ 60 ms**: **47/54 (87 %)**, median **19.7 ms**, and **20/54 under 10 ms**.
 
@@ -342,10 +347,10 @@ chosen, the two populations separate by three orders of magnitude.
 
 | night | ncc | margin | PAT SD | acf₁ | acf₁₀ |
 |---|---|---|---|---|---|
-| **2026-07-12** | **0.9964** | 0.2228 | **36.8 ms** | 0.988 | 0.967 |
-| **2026-07-09** | **0.9953** | 0.1963 | **28.1 ms** | 0.987 | 0.960 |
-| 2026-07-08 | 0.8003 | 0.1275 | 62.6 ms | 0.762 | 0.309 |
-| 2026-07-11 | 0.7304 | 0.0813 | 162.6 ms | — | — |
+| **night 13** | **0.9964** | 0.2228 | **36.8 ms** | 0.988 | 0.967 |
+| **night 10** | **0.9953** | 0.1963 | **28.1 ms** | 0.987 | 0.960 |
+| night 9 | 0.8003 | 0.1275 | 62.6 ms | 0.762 | 0.309 |
+| night 12 | 0.7304 | 0.0813 | 162.6 ms | — | — |
 | *(24 further nights)* | *0.06–0.70* | **0.0003–0.036** | — | — | — |
 
 ### Only 2 of 29 nights are cleanly identifiable — and on those, PAT is a precise instrument
@@ -354,8 +359,8 @@ chosen, the two populations separate by three orders of magnitude.
 autocorrelation is near-unity: **acf₁ = 0.987**, still **0.96 at lag 10**. Which means the beat-to-beat
 component is
 
-    sigma_beat = SD * sqrt(2(1 - acf1)) = 28.1 * sqrt(2*0.013) = 4.5 ms   (2026-07-09)
-                                          36.8 * sqrt(2*0.012) = 5.7 ms   (2026-07-12)
+    sigma_beat = SD * sqrt(2(1 - acf1)) = 28.1 * sqrt(2*0.013) = 4.5 ms   (night 10)
+                                          36.8 * sqrt(2*0.012) = 5.7 ms   (night 13)
 
 **Beat-to-beat PAT precision is ~4.5–5.7 ms.** The 28 ms total is almost entirely *slow drift*, not
 noise. Compare the same computation on the next-best night (acf₁ 0.762): **43.2 ms** — an order of
@@ -460,9 +465,9 @@ prior box work finding beat pairing clean. Three box segments tested:
 
 | segment | beats | ncc | margin | altPPG |
 |---|---|---|---|---|
-| 2026-07-29 22:06 | 1465 | 0.1046 | 0.0068 | **0.95** |
-| 2026-07-29 21:24 | 1432 | −0.0175 | 0.0050 | 4.52 |
-| 2026-07-29 23:09 | 888 | 0.0361 | 0.0014 | **0.93** |
+| night 17 22:06 | 1465 | 0.1046 | 0.0068 | **0.95** |
+| night 17 21:24 | 1432 | −0.0175 | 0.0050 | 4.52 |
+| night 17 23:09 | 888 | 0.0361 | 0.0014 | **0.93** |
 
 **Box nights fail too**, so the finding is not an artifact of the phone tree. ⚠️ But the box segments are
 short and **fragmented** — that night alone holds 22 ECG and 7 PPG files from BLE reconnects — so this is
@@ -516,7 +521,7 @@ Measured (PAT as the gap to the nearest preceding R — no window, so it cannot 
 
 ### 🔴 Multimodality is SUFFICIENT but not NECESSARY — so it is not the cause
 
-Every multimodal night fails, and multimodality is real (up to **5 modes** on 2026-07-04, at
+Every multimodal night fails, and multimodality is real (up to **5 modes** on night 8, at
 170/250/410/570/910 ms). But **16 unimodal nights fail as well**, and the correlation with
 identifiability is **−0.053 — indistinguishable from zero.** Multimodality explains at most 8 of 24
 failures.
@@ -571,7 +576,7 @@ be aligned at any lag the search examined, so they were scored unidentifiable **
 | **identifiable (margin ≥ 0.05)** | **5 / 29** | **11 / 29** |
 | PAT SD on those nights | 28.1–36.8 ms | median **38.5 ms**, best **13.3 ms** |
 
-Individual nights moved substantially — `2026-07-08` ncc **0.8003 → 0.9976**; `2026-06-20 22:55`
+Individual nights moved substantially — `night 9` ncc **0.8003 → 0.9976**; `night 5 22:55`
 **0.5876 → 0.8750** with **PAT SD 13.3 ms**, the tightest in the corpus, previously scored a failure.
 
 **So "PAT is recoverable on 2 of 29 nights (7 %)" is WRONG. It is 11 of 29 (38 %)**, and the "93 % of
@@ -628,8 +633,8 @@ run before the first corpus batch, not after seven sections of interpretation.
 | fiducial-feature switching | mode count | **partial** — explains 7 of 18 failures; 11 unimodal nights still fail |
 | **inter-device clock drift** | linear fit of PAT against elapsed time | ✅ **CONFIRMED on identifiable nights** |
 
-    2026-07-09   PAT SD 16.7 -> 5.5 ms detrended,  89.0 % of variance,  20.7 ppm
-    2026-06-20   PAT SD 10.9 -> 8.2 ms detrended,  43.1 % of variance,   9.5 ppm
+    night 10   PAT SD 16.7 -> 5.5 ms detrended,  89.0 % of variance,  20.7 ppm
+    night 5   PAT SD 10.9 -> 8.2 ms detrended,  43.1 % of variance,   9.5 ppm
 
 **~20 ppm is exactly a crystal difference between two independent devices**, and 20 ppm over a 2500 s
 window is 50 ms — the observed magnitude. Remove it and **PAT resolves to 5.5 ms**.
@@ -688,11 +693,11 @@ slope through that measures the sawtooth, not the clock. **Unwrap by whole RRs f
 
 | night | measured drift | offset range | PAT SD global → per-block | beats recovered |
 |---|---|---|---|---|
-| 2026-07-09 | **5.4 ppm** | 65 ms | 41.0 → 41.3 | 2305 → 2316 |
-| 2026-06-10 | **276.5 ppm** | 561 ms | 176.8 → **109.0** | 1785 → **2258** |
-| 2026-07-13 | **178.8 ppm** | 435 ms | 149.8 → **98.6** | 1819 → **2091** |
-| 2026-07-04 | **−305.6 ppm** | 1312 ms | 181.6 → **157.9** | 842 → **1476** |
-| 2026-06-29 | 107.7 ppm | 233 ms | 114.2 → 106.8 | 2360 → 2380 |
+| night 10 | **5.4 ppm** | 65 ms | 41.0 → 41.3 | 2305 → 2316 |
+| night 1 | **276.5 ppm** | 561 ms | 176.8 → **109.0** | 1785 → **2258** |
+| night 14 | **178.8 ppm** | 435 ms | 149.8 → **98.6** | 1819 → **2091** |
+| night 8 | **−305.6 ppm** | 1312 ms | 181.6 → **157.9** | 842 → **1476** |
+| night 6 | 107.7 ppm | 233 ms | 114.2 → 106.8 | 2360 → 2380 |
 
 **It works, and it also measures the thing.** The drift is **5–306 ppm**, and the offset walks **65–1312 ms**
 across a night — §1's "tens to hundreds of ppm" confirmed on this corpus. PAT SD falls 13–38 % and up to
@@ -708,7 +713,7 @@ Shorter blocks do not help — 120 s is marginally better, 60 s worse, 30 s fail
 per block to find a modal offset). Per-block refitting **saturates at 38–157 ms**, far from the **5.5 ms**
 reachable on a clean night.
 
-The reason is visible in the one directly comparable number: on 2026-07-09 per-block gives **41.3 ms**
+The reason is visible in the one directly comparable number: on night 10 per-block gives **41.3 ms**
 while interval-anchoring (§2-RESULT-IV) gives **16.7 ms**. **The two methods fix different halves.**
 Per-block tracks the drift but still pairs by nearest-match inside a ±300 ms window, which admits wrong
 partners; interval-anchoring gets exact beat correspondence but assumes a single constant lag, which the
@@ -774,7 +779,7 @@ it usually does not.
 Every PAT SD in §2-RESULT-III–XI came from a different pipeline. Run them all on the **same night, in one
 harness**, so the comparison is finally like-for-like:
 
-| pipeline | 2026-07-09 (n / SD) | 2026-06-10 (n / SD) |
+| pipeline | night 10 (n / SD) | night 1 (n / SD) |
 |---|---|---|
 | nearest ±50 ms | 2001 / **23.9** | 659 / **26.9** |
 | nearest ±150 ms | 2277 / 33.6 | 1242 / 60.9 |
@@ -800,7 +805,7 @@ harness**, so the comparison is finally like-for-like:
 `pat-sd-is-the-window` says: *"before quoting a PAT scatter, divide by w/√12 for whatever window produced
 it — a ratio near 1.00 means the window was measured, not the subject."* Applied across the sweep:
 
-| window | w/√12 | 2026-07-09 ratio | 2026-06-10 ratio |
+| window | w/√12 | night 10 ratio | night 1 ratio |
 |---|---|---|---|
 | ±50 ms | 28.9 | 0.83 | 0.93 |
 | ±150 ms | 86.6 | 0.39 | 0.70 |
