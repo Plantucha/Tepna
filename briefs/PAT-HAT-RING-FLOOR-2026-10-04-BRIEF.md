@@ -7,6 +7,11 @@ SPDX-License-Identifier: Apache-2.0
 
 # PAT-HAT-RING-FLOOR — the finger leg joins the arrival-floor axis, and the hat is solved on three floors
 
+> **Night labels are ordinals, not dates (de-dated 2026-12-01).** Nights 1 to 10 are the nights this
+> brief names, in capture order. The ordinals are local to this brief. A night here is one of the owner's
+> own sleep recordings, and the owner ruled on 2026-09-24 that per-night values stay off the public repo.
+> Run dates and brief filenames keep their dates. Capture paths and session names carry `<…>` in place of their date stamp.
+
 > **Owner, 2026-10-04 (relayed by Kestrel):** E11's consumer side, approved in advance — *"the finger leg
 > placed on the ring's arrival-FLOOR axis, the page's RAW card replaced by the corrected/raw pair with both
 > σ sets, the Verity corner re-solved on the corrected legs, and the hat brief updated with the first
@@ -27,7 +32,7 @@ and reopening a DONE brief to carry it would make its status a lie. It closes th
 Both PAT pages solve the hat on RAW receive stamps, so **every corner's σ includes its device's link
 buffering, not only pulse timing** — labelled on both pages since #3195, never corrected. The H10 and the
 Verity write `_PMDARRIVAL.csv`, which puts chest → ankle on the arrival-floor axis (#3150); the ring had no
-arrival sidecar at all, so the finger could not join. Measured on the 2026-09-26 trio night with the two
+arrival sidecar at all, so the finger could not join. Measured on night 1, a trio night, with the two
 Polar sidecars only: chest → ankle **raw 499 ms vs corrected 342 ms** (156 ms of buffering removed), and
 with the finger left RAW, chest → finger **471 ms > chest → ankle 342 ms** — the ankle pulse reading
 *before* the finger one — while finger → ankle coupled **571 of 22,655 beats = 0 windows**. A hat cannot be
@@ -121,9 +126,9 @@ then:
   on a step rather than interpolate across it, and the first real night decides which behaviour the ring
   has. This brief does not guess.
 
-**Evidence (first corrected night): 2026-10-04, and it ANSWERS the open question — the offset does NOT
+**Evidence (first corrected night): night 3, and it ANSWERS the open question — the offset does NOT
 advance.** Measured read-only on the rig mirror
-(`/srv/data/tepna-corpus/smoketest-captures/2026-10-04`, ring session `…20261004220023`): across the whole
+(`/srv/data/tepna-corpus/smoketest-captures/<…>`, ring session `<…>`): across the whole
 night `first_sample_idx` has **ONE distinct value, 0** — on **22,645 of 22,645 `PPG_FRAME` rows** and on all
 **2,407 `PPG_FRAME_A` rows**. The question this brief refused to guess at ("whether `ppg_stream_offset`
 advances across a dropout … the first real night decides which behaviour the ring has") is therefore
@@ -140,7 +145,7 @@ The raw hat on the same night, as ONE recording (22:02 → 04:15, n = 38 five-mi
 `PAT-HAT-DRIFT-DIFFERENCED-2026-09-27`: σ is 3–6× that night's legs (10.8 / 24.9 / 28.3 ms) and the negative
 corner has MOVED from the chest to the ankle. Different night, different grid (5-min vs 30-min blocks) and
 6.2 h against a full night — so the pair is two observations, not a trend. And n = 38 is **not** an
-UNDERPOWERED verdict: this tool prints no CI, and 09-27's came from a bootstrap not re-run here. All that is
+UNDERPOWERED verdict: this tool prints no CI, and night 2's came from a bootstrap not re-run here. All that is
 defensible is that 38 windows is strictly less resolved than the 98 at which the chest CI already spanned
 zero, so a negative ankle variance cannot be separated from a small positive one.
 
@@ -149,22 +154,22 @@ zero, so a negative ankle variance cannot be separated from a small positive one
 ## 🔴 2026-10-12 — the whole population, and the refusal a reader actually got
 
 **The evidence above rested on ONE night. It now rests on every night this firmware has produced.**
-Measured read-only on the rig mirror, **9 ring sessions on 8 nights** (2026-10-04 → 2026-10-11; 10-05 holds
+Measured read-only on the rig mirror, **9 ring sessions on 8 nights** (nights 3 to 10; night 4 holds
 two). `first_sample_idx` has **ONE distinct value, 0, on 215,532 of 215,532 `PPG_FRAME` rows**. Nonzero
 rows: **0**. No night differs, so the sentence "or any night from this firmware" is now a measurement
 rather than an extrapolation from a single capture.
 
 | night | `PPG_FRAME` rows | `PPG_FRAME_A` rows | distinct offsets | Σ `n_samples` / `_PPG.txt` data rows |
 |---|---|---|---|---|
-| 2026-10-04 | 22,645 | 2,407 | 1 (value 0) | 2,848,032 / 2,848,032 |
-| 2026-10-05 | 276 | 111 | 1 (value 0) | 34,354 / 34,354 |
-| 2026-10-05 | 27,260 | 3,496 | 1 (value 0) | 3,411,111 / 3,411,111 |
-| 2026-10-06 | 27,809 | 4,904 | 1 (value 0) | 3,493,771 / 3,493,771 |
-| 2026-10-07 | 32,425 | 10,379 | 1 (value 0) | 4,045,909 / 4,045,909 |
-| 2026-10-08 | 24,127 | 3,464 | 1 (value 0) | 3,032,570 / 3,032,570 |
-| 2026-10-09 | 21,125 | 5,731 | 1 (value 0) | 2,637,716 / 2,637,716 |
-| 2026-10-10 | 36,399 | 4,533 | 1 (value 0) | 4,565,496 / 4,565,496 |
-| 2026-10-11 | 23,466 | 3,398 | 1 (value 0) | 2,946,372 / 2,946,372 |
+| night 3 | 22,645 | 2,407 | 1 (value 0) | 2,848,032 / 2,848,032 |
+| night 4 | 276 | 111 | 1 (value 0) | 34,354 / 34,354 |
+| night 4 | 27,260 | 3,496 | 1 (value 0) | 3,411,111 / 3,411,111 |
+| night 5 | 27,809 | 4,904 | 1 (value 0) | 3,493,771 / 3,493,771 |
+| night 6 | 32,425 | 10,379 | 1 (value 0) | 4,045,909 / 4,045,909 |
+| night 7 | 24,127 | 3,464 | 1 (value 0) | 3,032,570 / 3,032,570 |
+| night 8 | 21,125 | 5,731 | 1 (value 0) | 2,637,716 / 2,637,716 |
+| night 9 | 36,399 | 4,533 | 1 (value 0) | 4,565,496 / 4,565,496 |
+| night 10 | 23,466 | 3,398 | 1 (value 0) | 2,946,372 / 2,946,372 |
 
 ### The dead field is the ONLY blocker — the accounting is already exact
 
