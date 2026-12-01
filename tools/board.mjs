@@ -1204,10 +1204,9 @@ function todaySection(name, rel, note, transform = (x) => x) {
   if (!existsSync(f)) return { ok: false, reason: `${rel} not written yet — ${note}` };
   try {
     const txt = readFileSync(f, 'utf-8');
-    const today = new Date().toISOString().slice(0, 10);
     const t = todaysEntries(txt, localYMD(new Date()));
     const text = (t.note ? `${t.note}\n\n` : '') + transform(t.text);
-    return { ok: true, text: text.slice(0, 8000), bytes: txt.length, today: today };
+    return { ok: true, text: text.slice(0, 8000), bytes: txt.length };
   } catch (e) {
     return fail(`${rel} unreadable: ${e.message}`);
   }
@@ -1482,17 +1481,16 @@ const ago = (iso) => {
     return esc(iso);
   }
 };
-/* "2026-10-17T08:50:31Z" -> "Oct 17, 04:50 EDT" */
-const fmtTime = (iso) => {
-  try {
-    const d = new Date(iso);
-    const mo = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()];
-    const hh = String(d.getHours()).padStart(2, '0');
-    const mm = String(d.getMinutes()).padStart(2, '0');
-    return `${mo} ${d.getDate()}, ${hh}:${mm}`;
-  } catch {
-    return esc(iso);
-  }
+/* "2026-10-17T08:50:31Z" -> "Oct 17, 08:50 UTC". A board stamp is an instant, so the page prints it
+   in one named zone (Clock Contract §5, `getUTC*`), never in the zone of the host that renders the
+   page with no token beside it. An unreadable stamp prints as written, never as "undefined NaN". */
+export const fmtTime = (iso) => {
+  const d = new Date(iso);
+  if (!Number.isFinite(d.getTime())) return esc(iso);
+  const mo = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getUTCMonth()];
+  const hh = String(d.getUTCHours()).padStart(2, '0');
+  const mm = String(d.getUTCMinutes()).padStart(2, '0');
+  return `${mo} ${d.getUTCDate()}, ${hh}:${mm} UTC`;
 };
 const num = (n) => (typeof n === 'number' && isFinite(n) ? n.toLocaleString('en-US') : '—');
 const m = (n) => (typeof n === 'number' && isFinite(n) ? `${(n / 1e6).toFixed(2)}M` : '—');
@@ -1758,6 +1756,10 @@ function runSelftest() {
   ok(!ciBanner([{ name: 'test', conclusion: 'success' }]).red, 'CONTROL · a green main is not red');
   ok(ciBanner([]).unknown && !ciBanner([]).red, 'NO RUNS is UNKNOWN, never green — an empty list is not evidence of health');
   ok(ciBanner(null).unknown, 'an unread run list is UNKNOWN, never green');
+  // ── fmtTime: an instant prints in UTC with its token, whatever zone renders the page ──
+  ok(fmtTime('2026-10-17T08:50:31Z') === 'Oct 17, 08:50 UTC', 'fmtTime prints the UTC wall clock and names the zone');
+  ok(fmtTime('2026-12-31T23:30:00-02:00') === 'Jan 1, 01:30 UTC', 'fmtTime rolls an offset stamp onto the UTC day');
+  ok(fmtTime('not a stamp') === 'not a stamp', 'an unreadable stamp prints as written, never "undefined NaN"');
   // ── budget bar ──
   ok(!budgetBar({ spentPct: null, reportedAt: null, nowMs: Date.now() }).ok, 'no reported % is NOT 0 % — it reports its own absence');
   const fresh = budgetBar({ spentPct: 30, reportedAt: new Date(Date.now() - 3.6e6).toISOString(), nowMs: Date.now() });

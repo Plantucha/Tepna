@@ -498,6 +498,8 @@ async function doSync() {
   if (unusable) return { status: 'NOT_RUN', reason: unusable, findings: [], checked: 0 };
   const src = parseSrc();
   const popBefore = snapshotNights(dest);
+  /* LOCAL getters on purpose: a night directory name is a floating local date, so "today" is the
+     local civil date of the host that captures and syncs it (Clock Contract §4). */
   const now = new Date();
   const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   const entries = await readdir(dest, { withFileTypes: true });
