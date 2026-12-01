@@ -1082,7 +1082,9 @@ def failing_node_ids(pytest_output: str) -> list[str]:
 
     Parsed STRICTLY. The summary line is `FAILED <nodeid> - <message>` or a bare `FAILED <nodeid>`,
     and the message is dropped at the first ` - ` because an assertion message can hold anything,
-    including the word FAILED. A line that carries no node id after the keyword yields nothing rather
+    including the word FAILED. The split carries no `maxsplit`, because `[0]` reads the same under
+    every maxsplit and an argument with no behaviour behind it only asks a later reader to prove it
+    inert. A line that carries no node id after the keyword yields nothing rather
     than an empty string: a witness list holding "" would satisfy every emptiness check below it and
     read as evidence, which is the in-range sentinel §∅ names.
     """
@@ -1092,7 +1094,7 @@ def failing_node_ids(pytest_output: str) -> list[str]:
         for keyword in ("FAILED ", "ERROR "):
             if not bare.startswith(keyword):
                 continue
-            node = bare[len(keyword) :].split(" - ", 1)[0].strip()
+            node = bare[len(keyword) :].split(" - ")[0].strip()
             if node and node not in out:
                 out.append(node)
             break
