@@ -7,6 +7,11 @@
 
 # The commanded buzz as a self-written timing fiducial — removing the human from the marker
 
+> **Night labels are ordinals, not dates (de-dated 2026-12-01).** Nights 1 to 2 are the nights this
+> brief names, in capture order. The ordinals are local to this brief. A night here is one of the owner's
+> own sleep recordings, and the owner ruled on 2026-09-24 that per-night values stay off the public repo.
+> Run dates and brief filenames keep their dates. Experiment dates stay; the §7 table and its data files carry the ordinals.
+
 > **Scope:** `capture-host/` + one analysis tool. No Dex bundle / `manifestHash` / provenance impact.
 > **Gate:** `capture-host/check.sh`.
 
@@ -196,12 +201,12 @@ sentence, and the survey's §4 box is satisfied by it.
 **Inputs.** No new fires: the box journal already held 43 `BUZZ fired at …` lines on four dates (08-19 ×15,
 08-20 ×12, 09-04 ×4, 09-05 ×12), and the 2026-09-05 set (04:59–05:18) is the aperiodic schedule this item
 asked for — four 5 s / 8 s triplets with logged inter-triplet gaps of 240.4 s, 745.6 s and 112.8 s. The ring
-was WORN (3922 valid SpO₂ rows 04:53–05:59 in `…20260905045318_SPO2.csv`) and the daemon's own
-`…20260905045318_PPG2W.txt` (58 MB, 04:53–06:46, same `parse_rt_ppg` byte the probe read) covers every fire.
+was WORN (3922 valid SpO₂ rows 04:53–05:59 in `…045318_SPO2.csv`) and the daemon's own
+`…045318_PPG2W.txt` (58 MB, 04:53–06:46, same `parse_rt_ppg` byte the probe read) covers every fire.
 Motor intensity unchanged since the 08-20 sweep left it at 60 (no `settings write motor` line between 08-20
 04:34 and 09-06).
 
-**The tool.** `node tools/buzz-fiducial-correlate.mjs --ppg2w <09-05 file> --gaps 5.036,8.053,240.400,5.053,8.055,745.554,5.031,8.057,112.845,5.043,8.052`
+**The tool.** `node tools/buzz-fiducial-correlate.mjs --ppg2w <night 2 file> --gaps 5.036,8.053,240.400,5.053,8.055,745.554,5.031,8.057,112.845,5.043,8.052`
 (the LOGGED gaps, per the 09-09 triage) → *"1338593 motion samples, 7 spike onset(s) detected — the commanded
 schedule did NOT align"*; the last triplet alone (`--gaps 5.043,8.052`) → the same. The 7 onsets are the file's
 7 runs of motion ≥ 10 (04:58:40, 05:14:02, 05:19:26, 05:35:10, 05:44:31, 05:54:37, 06:44:48 — hand movements),
@@ -210,11 +215,11 @@ none within 10 s of a fire.
 **Why — measured at the byte, three files, 39 daemon fires.** The probe of §3.1 (`probe_buzz_fiducial.py`,
 still resting baseline) saw 0 → **22** over ~81 samples. The DAEMON stream, same byte, never does:
 
-| date · file | fires | motion byte registers the buzz | amplitude when it does |
+| night · file | fires | motion byte registers the buzz | amplitude when it does |
 |---|---|---|---|
-| 08-19 `…223216_PPG2W` (the §5 night) | 15 | **3** (22:35:33 · 22:42:31 · 22:42:37) — runs of 84–102 samples | peak 2–3 |
-| 08-20 `…19224924_PPG2W` (motor 40/20/60 sweep) | 12 | **0** — max 0–5 in every ±3 s window | — |
-| 09-05 `…045318_PPG2W` (the aperiodic set) | 12 | **3** (05:03:35 · 05:16:27 · 05:18:33) — runs of 49–118 samples | peak 1–9 |
+| 1, evening `…223216_PPG2W` (the §5 night) | 15 | **3** (22:35:33 · 22:42:31 · 22:42:37) — runs of 84–102 samples | peak 2–3 |
+| 1, morning `…224924_PPG2W` (motor 40/20/60 sweep) | 12 | **0** — max 0–5 in every ±3 s window | — |
+| 2, morning `…045318_PPG2W` (the aperiodic set) | 12 | **3** (05:03:35 · 05:16:27 · 05:18:33) — runs of 49–118 samples | peak 1–9 |
 
 33 of 39 fires leave the byte at **exactly 0** through the buzz — the "baseline exactly 0" of §3.1 holding on
 both sides of a vibration. §5's own table had already recorded this without naming it: *"C 3-way stack · ring
