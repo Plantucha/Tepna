@@ -49347,6 +49347,168 @@
       T.eq('§I · every resolving column badges at its registry grade (no floor override)', mismatch.length, 0, 'graded-mismatch: ' + mismatch.join(' · '));
     });
 
+    /* ════ 🎫 · ITEM 21 · FIVE APP SURFACES THAT CARRIED NO BADGE, AND THE SEVEN LABELS THAT MUST
+       STAY BARE ════
+       The sibling group below does the *-render.js half of this defect. This is the *-app.js half,
+       from Shrike's Item 21 reports, triaged against origin/main 2026-12-01 (board #10741).
+         A  ecgdex-app.js `valBody` — the device-RR validation table. Four row labels resolve; the
+            card took no disc while its seven sibling chart cards all call `_chartCardBadge`.
+         B  ecgdex-app.js `hrBody` — the HR overlay table. `Mean HR` resolves.
+         C  hrvdex-app.js review view — the per-measurement table. The KPI grid above it badged every
+            label and the table beneath it badged none.
+         D  overdex-app.js — the HRV-consensus block printed per-metric divergence with no disc.
+         E  pulsedex-app.js — the comparison table's five source metrics sat UNDER six badged
+            agreement tiles.
+       THE INVARIANT THIS GROUP PINS IS A BICONDITIONAL, not a badge count: a label is badged IF AND
+       ONLY IF the node registry resolves it. Seven labels resolve to nothing, so they stay bare —
+       `Range (bpm)` renders two separately-registered metrics in one field (the rationale
+       `oxydex-registry.js` gives for denying `hr range`), and `Mean abs error`, `Correlation r`,
+       `HR` and `pNN50` are quantities no node registry grades. Badging those would MINT an
+       `experimental` disc with no cite, which is the headline finding of
+       `BADGE-COVERAGE-AUDIT-2026-08-04-BRIEF.md`: a missing badge is visible and countable, and a
+       fabricated one is an invisible lie. Registering them is a tier decision, and a tier is a node
+       fact — escalated, not taken here. */
+    group(
+      '🎫 Item 21 — five app surfaces badge, and a label that resolves to nothing stays bare',
+      'sources · cohesion-badges · ecgdex-app · hrvdex-app · overdex-app · pulsedex-app · §🎫',
+      function (T) {
+        var src = env.sources || {};
+        var eApp = src['ecgdex-app.js'],
+          hApp = src['hrvdex-app.js'],
+          oApp = src['overdex-app.js'],
+          pApp = src['pulsedex-app.js'],
+          iRnd = src['integrator-render.js'];
+        var ER = env.EcgRegistry,
+          HR = env.HrvRegistry,
+          PR = env.PulseRegistry;
+        if (!eApp || !hApp || !oApp || !pApp || !iRnd || !ER || !HR || !PR) {
+          T.ok('the four app sources + integrator-render + three resolvers are wired', false, 'wire env.sources[ecgdex/hrvdex/overdex/pulsedex-app.js, integrator-render.js] + Ecg/Hrv/PulseRegistry');
+          return;
+        }
+
+        /* ── 1 · RESOLUTION FIRST. Every label this change badges resolves to a real registry id and
+              draws that id's grade. A label here that stops resolving is the fabrication bug. */
+        var BADGED = [
+          ['ECGDex', ER, env.ECG_REGISTRY, 'Beats', 'nBeats'],
+          ['ECGDex', ER, env.ECG_REGISTRY, 'Mean RR', 'meanRR'],
+          ['ECGDex', ER, env.ECG_REGISTRY, 'RMSSD', 'rmssd'],
+          ['ECGDex', ER, env.ECG_REGISTRY, 'SDNN', 'sdnn'],
+          ['ECGDex', ER, env.ECG_REGISTRY, 'Mean HR', 'hr'],
+          ['HRVDex', HR, env.HRV_REGISTRY, 'rMSSD', 'rmssd'],
+          ['HRVDex', HR, env.HRV_REGISTRY, 'SDNN', 'sdnn'],
+          ['PulseDex', PR, env.PULSE_REGISTRY, 'Mean interval', 'meanRR'],
+          ['PulseDex', PR, env.PULSE_REGISTRY, 'Rate', 'hr'],
+          ['PulseDex', PR, env.PULSE_REGISTRY, 'SDNN', 'sdnn'],
+          ['PulseDex', PR, env.PULSE_REGISTRY, 'rMSSD', 'rmssd'],
+          ['PulseDex', PR, env.PULSE_REGISTRY, 'pNN50', 'pnn50']
+        ];
+        BADGED.forEach(function (c) {
+          T.eq('1 · ' + c[0] + ' resolves ' + JSON.stringify(c[3]) + ' → ' + c[4], c[1].idForLabel(c[3]), c[4]);
+          var ent = c[2] && c[2][c[4]];
+          var tier = ent ? ent.evidence : null;
+          T.ok('1 · ' + c[0] + ' · the registry grades ' + c[4] + ' on the ladder', !!tier && ['measured', 'validated', 'emerging', 'experimental', 'heuristic'].indexOf(tier) >= 0, 'tier: ' + tier);
+          T.ok(
+            '1 · ' + c[0] + ' · the disc drawn for ' + JSON.stringify(c[3]) + ' carries that grade, not the experimental floor',
+            (c[1].badgeForLabel(c[3], true) || '').indexOf('ev-' + tier) >= 0,
+            'badge: ' + (c[1].badgeForLabel(c[3], true) || '(none)')
+          );
+        });
+
+        /* ── 2 · THE BARE SEVEN. Each resolves to NOTHING, which is the whole reason it stays bare.
+              If a later change registers one, this leg reds and says to badge that surface too. */
+        [
+          [ER, 'Range (bpm)', 'renders min–max: two separately-registered metrics in one field'],
+          [ER, 'Mean abs error', 'an agreement statistic no node registry grades'],
+          [ER, 'Correlation r', 'an agreement statistic no node registry grades'],
+          [HR, 'HR', 'HRV_REGISTRY holds no hr entry'],
+          [HR, 'pNN50', 'HRV_REGISTRY holds no pnn50 entry']
+        ].forEach(function (c) {
+          T.eq('2 · ' + JSON.stringify(c[1]) + ' still resolves to nothing — ' + c[2] + ' — so the surface stays bare', c[0].idForLabel(c[1]), null);
+          T.ok(
+            '2 · and its fallback would FABRICATE a tier, which is why no site passes it: ' + JSON.stringify(c[1]),
+            (c[0].badgeForLabel(c[1], true) || '').indexOf('ev-experimental') >= 0,
+            'fallback drew: ' + (c[0].badgeForLabel(c[1], true) || '(bare)')
+          );
+        });
+
+        /* ── 3 · THE FIVE SITES, in source. Each anchor must MATCH; an anchor that stops matching
+              fails here rather than passing silently over a surface it never examined. */
+        [
+          [eApp, /<tr><td>\$\{evBadge\('Beats'\)\}Beats<\/td>/, 'A · ecgdex valBody badges the Beats row'],
+          [eApp, /<tr><td>\$\{evBadge\('Mean RR'\)\}Mean RR<\/td>/, 'A · ecgdex valBody badges the Mean RR row'],
+          [eApp, /<tr><td>\$\{evBadge\('RMSSD'\)\}RMSSD<\/td>/, 'A · ecgdex valBody badges the RMSSD row'],
+          [eApp, /<tr><td>\$\{evBadge\('SDNN'\)\}SDNN<\/td>/, 'A · ecgdex valBody badges the SDNN row'],
+          [eApp, /_chartCardBadge\('valBody', 'Mean RR'\)/, 'A · and the card itself takes a disc'],
+          [eApp, /<tr><td>\$\{evBadge\('Mean HR'\)\}Mean HR<\/td>/, 'B · ecgdex hrBody badges the Mean HR row'],
+          [eApp, /_chartCardBadge\('hrBody', 'Mean HR'\)/, 'B · and the HR card takes a disc'],
+          [hApp, /_hrvBadge\('rMSSD'\)/, 'C · hrvdex per-measurement table badges the rMSSD column'],
+          [hApp, /_hrvBadge\('SDNN'\)/, 'C · …and the SDNN column'],
+          [
+            hApp,
+            /function _hrvBadge\(label\) \{\s*return typeof evBadge === 'function' \? evBadge\(label\) : '';/,
+            'C · the alias is guarded, so a realm without the render file gets no ReferenceError'
+          ],
+          [oApp, /statBadge\('HRV consensus'\) \+ 'HRV consensus<\/div>'/, 'D · overdex badges the HRV-consensus block title'],
+          [pApp, /\(typeof evBadge === 'function' \? evBadge\(r\[0\]\) : ''\) \+\s*\n\s*r\[0\]/, 'E · pulsedex badges each comparison row label']
+        ].forEach(function (c) {
+          T.ok('3 · ' + c[2], c[1].test(c[0]), 'the anchor stopped matching — this assertion tested nothing');
+        });
+
+        /* ── 4 · THE BADGE IS ON THE COLUMN, NOT THE CELL. The HRVDex table head carries the two
+              discs and the body rows carry none; a per-cell disc would repeat 16 times per column. */
+        var thead = hApp.match(/'<table class="hrvrv-tbl"><thead>[\s\S]{0,600}?<\/thead><tbody>' \+/);
+        T.ok('4 · the review table head is extractable', !!thead, 'the thead anchor stopped matching — legs 4 tested nothing');
+        if (thead) {
+          T.eq('4 · exactly two column discs in the head', (thead[0].match(/_hrvBadge\(/g) || []).length, 2);
+          T.ok('4 · the Date column stays bare in the head (a _META_DENY key)', /<th>Date<\/th>/.test(thead[0]), 'Date took a disc');
+          T.ok('4 · HR and pNN50 stay bare in the head', /<th>HR<\/th><th>pNN50<\/th>/.test(thead[0]), 'a bare column took a fabricated disc');
+        }
+        var body = hApp.match(/'<tr><td>' \+ _hrvD\(m\.tMs\)[\s\S]{0,400}?<\/tr>'/);
+        T.ok('4 · the review table body row is extractable', !!body, 'the body anchor stopped matching');
+        if (body) T.eq('4 · and no disc is repeated per cell', (body[0].match(/_hrvBadge\(|evBadge\(/g) || []).length, 0);
+
+        /* ── 5 · THE OVERDEX TIER IS INHERITED VERBATIM, never formed by OverDex. §🎫: a tier is a
+              node fact. Both halves are lifted from source, so a drift on EITHER side reds. */
+        var oM = oApp.match(/'HRV consensus': \{\s*ev: '([a-z]+)',\s*cite: '((?:[^'\\]|\\.)*)'/);
+        var iM = iRnd.match(/hrv_consensus: \{ evidence: '([a-z]+)', cite: '((?:[^'\\]|\\.)*)' \}/);
+        T.ok('5 · the OverDex roster entry is extractable', !!oM, 'the STAT_EV anchor stopped matching — leg 5 tested nothing');
+        T.ok('5 · the Integrator source entry is extractable', !!iM, 'the FINDING_EVIDENCE anchor stopped matching — leg 5 tested nothing');
+        if (oM && iM) {
+          T.eq('5 · OverDex inherits the Integrator tier for the same number', oM[1], iM[1]);
+          T.eq('5 · …and the cite verbatim, so the two surfaces cannot drift apart', oM[2], iM[2]);
+        }
+
+        /* ── 6 · RATCHET. Every literal label these four files pass to a badging helper either
+              resolves, or is one of the eight PulseDex comparison labels that already fabricated a
+              tier before this change (measured 2026-12-01: 133 literal labels over 9 nodes and 18
+              UI files, 8 fabricating, all in pulsedex-app.js). A NINTH fabrication reds here. */
+        var KNOWN_FABRICATING = ['Bias', 'Limits of agreement', 'Mean abs diff', 'Within 25 ms', 'Correlation', 'Δ rMSSD', 'rMSSD ratio', 'Transit-time variability'];
+        var FILES = [
+          ['ecgdex-app.js', eApp, ER],
+          ['hrvdex-app.js', hApp, HR],
+          ['pulsedex-app.js', pApp, PR]
+        ];
+        var CALL = /\b(?:evBadge|badgeForLabel|_hrvBadge|_cmpTile)\(\s*(['"])((?:[^'"\\]|\\.)*)\1/g;
+        var seen = 0,
+          fabricating = [];
+        FILES.forEach(function (f) {
+          Array.from(f[1].matchAll(CALL)).forEach(function (m) {
+            seen++;
+            var label = m[2];
+            if (!f[2].idForLabel(label) && (f[2].badgeForLabel(label, true) || '') !== '') fabricating.push(f[0] + ':' + label);
+          });
+        });
+        /* The floor is a BLINDNESS tripwire, not a coverage target: 32 literal labels matched these
+           three files on 2026-12-01, against 133 over all 9 nodes and 18 UI files. */
+        T.ok('6 · the scanner examined the literal badge labels in all three files (32 on 2026-12-01)', seen >= 25, 'only ' + seen + ' labels matched — the scanner is blind, so leg 6 proves nothing');
+        var unexpected = fabricating.filter(function (x) {
+          return KNOWN_FABRICATING.indexOf(x.split(':')[1]) < 0;
+        });
+        T.eq('6 · no label outside the known eight mints a tier the registry never gave it', unexpected.length, 0, 'fabricating: ' + unexpected.join(' · '));
+        T.eq('6 · and the eight pre-existing fabrications are still exactly eight (board #10741 owes the fix)', fabricating.length, 8, 'now: ' + fabricating.join(' · '));
+      }
+    );
+
     /* ════ 🎫 · THREE SURFACES THAT PRINTED A NUMBER WITH NO BADGE (qwen lead triage M3 · M6 · M18) ════
        One defect in three nodes: a number written into PROSE escapes the badge mandate, because the
        mandate is wired at the label and prose carries no label. The owner exempts a caption only when
