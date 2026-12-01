@@ -564,9 +564,10 @@ async function main(){
       return null;
     }
   })();
-  /* THE ECG LINE'S MODEL FILE, read by this lane through the same two steps. It is the first file
+  /* THE ECG LINE'S EARLIER FIT, read by this lane through the same two steps. It is the first file
      of this schema that names `inputs.blocks`, and the groups hold it against the EEG files to prove
-     the engine reads the blocks from the FILE. */
+     the engine reads the blocks from the FILE. No bundle inlines it since 2026-11-30, and it stays
+     committed: the two files differ in the first pass's kind and its numbers alone. */
   const ecgStageModel = await fetchJSON('ecg-two-pass-f4-lab-2026-11-24.json');
   const ecgStageModelDigest = await (async () => {
     try {
@@ -583,8 +584,9 @@ async function main(){
     }
   })();
   /* THE SECOND ECG FILE — the fit the heart line adopted on 2026-11-29, whose first pass asks the
-     engine for the kind `lowrank-softmax`. No bundle inlines it; this lane reads it so the kind is
-     scored against the posteriors the fit itself stored, and not against nothing. */
+     engine for the kind `lowrank-softmax`. `ECGDex.html` inlines it since 2026-11-30, in place of
+     the file above; this lane reads it from the repository so the kind is scored against the
+     posteriors the fit itself stored, and not against nothing. */
   const ecgLowrankStageModel = await fetchJSON('ecg-two-pass-f8o8-lab-2026-11-29.json');
   const ecgLowrankStageModelDigest = await (async () => {
     try {
