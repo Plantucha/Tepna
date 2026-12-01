@@ -3,6 +3,11 @@
 
 # Capture-host → Integrator: folding real overnight recordings, and two defects it exposed
 
+> **Night labels are ordinals, not dates (de-dated 2026-12-01).** Nights 1 to 8 are the nights this
+> brief names, in capture order. The ordinals are local to this brief. A night here is one of the owner's
+> own sleep recordings, and the owner ruled on 2026-09-24 that per-night values stay off the public repo.
+> Run dates and brief filenames keep their dates. The eligibility window keeps its dates.
+
 > **What this is.** A record of driving the **real `capture-host` overnight recordings** all the way through
 > the **Integrator** headlessly — raw BLE files → per-node `ganglior.node-export` → `runFusion` — across the
 > whole roster (ECGDex · PpgDex · OxyDex · MotionDex · CPAPDex · PulseDex), plus the **two real defects** the
@@ -22,7 +27,7 @@
   dropping the strongest concurrent leg. **FIX 2** stamps `recording.durSec` (the key the adapter already
   honors for MotionDex).
 - With both fixes, **7 of the last 9 capture nights ingest natively** and fold cleanly. A **6-corner** fold
-  (07-17…07-20) cross-checks the **CPAP device-scored AHI** (1.3–5.5/hr, mild/controlled) against the
+  (nights 2 to 5) cross-checks the **CPAP device-scored AHI** (1.3–5.5/hr, mild/controlled) against the
   Integrator's independent confirmed-apnea index (~0, below chance) — they agree.
 
 ---
@@ -61,23 +66,23 @@
 
 ## 2 · Findings
 
-**Corpus eligibility (nights 07-16 … 07-24, native scan after FIX 1).** 7 fold: 07-16 (1.0 h), 07-17 (1.5 h),
-07-18 (1.6 h), 07-19 (3.4 h), 07-20 (1.1 h), 07-21 (2.4 h), 07-22 (1.1 h). Rejected: 07-23 (0.4 h — PPG/O2Ring
+**Corpus eligibility (nights 07-16 … 07-24, native scan after FIX 1).** 7 fold: night 1 (1.0 h), night 2 (1.5 h),
+night 3 (1.6 h), night 4 (3.4 h), night 5 (1.1 h), night 6 (2.4 h), night 7 (1.1 h). Rejected: night 8 (0.4 h — PPG/O2Ring
 fragmented). The onboard `STORED.dat` is a materially better O2Ring anchor than the fragmented live SpO₂ CSVs.
 
-**CPAP device-AHI cross-check (07-17…07-20, 6-corner fold).** The Integrator carries the ResMed `EVE`-scored
+**CPAP device-AHI cross-check (nights 2 to 5, 6-corner fold).** The Integrator carries the ResMed `EVE`-scored
 AHI as **top-tier authority**, and on every night it agrees with the Integrator's independent SpO₂+HR
 confirmed-apnea index:
 
 | Night | all-node overlap | CPAP device AHI | Integrator confirmed idx |
 |-------|------------------|-----------------|--------------------------|
-| 07-17 | 111 min | 5.44/hr | 0.00 · below chance |
-| 07-18 | 89 min  | 2.93/hr | 0.00 · below chance |
-| 07-19 | (see note) | 1.27/hr (incl. a device-scored central apnea) | 0.00 · below chance |
-| 07-20 | 38 min  | 5.50/hr | 0.00 · below chance |
+| night 2 | 111 min | 5.44/hr | 0.00 · below chance |
+| night 3 | 89 min  | 2.93/hr | 0.00 · below chance |
+| night 4 | (see note) | 1.27/hr (incl. a device-scored central apnea) | 0.00 · below chance |
+| night 5 | 38 min  | 5.50/hr | 0.00 · below chance |
 
-**HRV consensus (ECG ↔ Verity armband PPG).** Tight on 07-19/20/21/22 (RMSSD divergence Δ0–6%); **diverges
-70–76% on 07-17 & 07-18** — the armband PPG HRV is unreliable those nights (motion; the armband is far more
+**HRV consensus (ECG ↔ Verity armband PPG).** Tight on nights 4, 5, 6 and 7 (RMSSD divergence Δ0–6%); **diverges
+70–76% on nights 2 and 3** — the armband PPG HRV is unreliable those nights (motion; the armband is far more
 motion-prone than a finger clip). The fusion layer flags it; a single-signal pipeline would have trusted it.
 
 **Node input reality (do not overstate coverage).** ECG/PPG/O2Ring/Motion/CPAP have honest inputs.
