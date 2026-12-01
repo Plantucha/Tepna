@@ -558,7 +558,11 @@
     var cards = '';
     cards += hcard(
       '#3DE0D0',
-      pooled ? fmtR(within ? within.r : pooled.r) : '—',
+      /* ∅ The label says within-patient, so only the within-patient r may stand under it. This
+         used to fall back to the POOLED r, which answers a different question and reads as the
+         card's own headline. An absent within-patient fit refuses; the sub-line below still names
+         the pooled r, under its own name. */
+      within ? fmtR(within.r) : '—',
       'within-patient rMSSD ↔ ' + (yvar === 'gCV' ? 'CGM-CV' : 'nocturnal glucose'),
       within ? 'night-level, ' + within.n + ' nights · pooled ' + fmtR(pooled.r) : '—'
     );

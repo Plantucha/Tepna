@@ -37,6 +37,8 @@
   /* Errors from worker jobs that reported `{type:'done', error}`. Module-level so the count
      survives past the per-seed handlers and can be annotated onto the finished run. */
   var JOB_ERRORS = [];
+  /* Per-ARM refusals the worker names inside a successful job — see `collect` (row QY-1). */
+  var ARM_ERRORS = { ECG: 0, PPG: 0 };
 
   function setStatus(t, c) {
     var e = $('status');
@@ -138,6 +140,13 @@
   function collect(res) {
     if (res.ecg) WIN.ECG.push(res.ecg);
     if (res.ppg) WIN.PPG.push(res.ppg);
+    /* ∅ The worker names a per-ARM refusal inside a job that SUCCEEDED (`res.errors.ECG` /
+       `.PPG`, qrs-yield-worker.js). Reading `res.ecg`/`res.ppg` alone dropped those windows with no
+       error and no count, so one arm could run over a smaller population than the other, and the
+       page said nothing. The window stays absent — it has no sample — and the refusal is COUNTED. */
+    var errs = res.errors || {};
+    if (errs.ECG) ARM_ERRORS.ECG++;
+    if (errs.PPG) ARM_ERRORS.PPG++;
   }
 
   // ── aggregation ──
@@ -201,6 +210,7 @@
     /* The failure count belongs to THIS run: nothing cleared the array, so a second run reported the
        first run's failures as its own. */
     JOB_ERRORS = [];
+    ARM_ERRORS = { ECG: 0, PPG: 0 };
     if ($('cancel')) {
       $('cancel').style.display = '';
       $('cancel').disabled = false;
@@ -239,7 +249,8 @@
     if ($('cancel')) $('cancel').style.display = 'none';
     var nWin = WIN.ECG.length + WIN.PPG.length;
     var jobNote = JOB_ERRORS.length ? ' · ' + JOB_ERRORS.length + ' job(s) FAILED and contributed no sample — first: ' + JOB_ERRORS[0] : '';
-    setStatus((CANCEL ? 'cancelled — partial · ' : 'analyzing ') + nWin + ' windows' + jobNote, CANCEL || JOB_ERRORS.length ? 'idle' : 'done');
+    var armNote = ARM_ERRORS.ECG || ARM_ERRORS.PPG ? ' · arm refusals: ECG ' + ARM_ERRORS.ECG + ', PPG ' + ARM_ERRORS.PPG : '';
+    setStatus((CANCEL ? 'cancelled — partial · ' : 'analyzing ') + nWin + ' windows' + jobNote + armNote, CANCEL || JOB_ERRORS.length || ARM_ERRORS.ECG || ARM_ERRORS.PPG ? 'idle' : 'done');
     if (nWin) analyze();
     $('run').disabled = false;
     ['dlCsv', 'dlStats', 'dlFig'].forEach(function (id) {
@@ -253,14 +264,21 @@
 
     // headline cards
     var cards = '';
-    function pct(v) {
-      return v == null ? '—' : (100 * v).toFixed(1);
+    /* ∅ An em dash with a `%` after it reads as a measured percentage whose digits went astray.
+       The unit belongs to a NUMBER, so a refusal carries none: `pctU` keeps the styled unit inside
+       the branch that has a value, and `pctT` does the same for the plain-text sub-line. The
+       unit-less `pct` it replaced is GONE, so no call site can reach a bare number again. */
+    function pctU(v) {
+      return v == null ? '—' : (100 * v).toFixed(1) + '<span class="hu">%</span>';
     }
-    cards += hcard(META.ECG.color, pct(agg.ECG.recallApnea) + '<span class="hu">%</span>', 'ECG QRS recall in apnea', 'vs ' + pct(agg.ECG.recallClean) + '% clean — yield-robust');
-    cards += hcard(META.PPG.color, pct(agg.PPG.recallApnea) + '<span class="hu">%</span>', 'PPG pulse recall in apnea', 'vs ' + pct(agg.PPG.recallClean) + '% clean — the perfusion gap');
+    function pctT(v) {
+      return v == null ? '—' : (100 * v).toFixed(1) + '%';
+    }
+    cards += hcard(META.ECG.color, pctU(agg.ECG.recallApnea), 'ECG QRS recall in apnea', 'vs ' + pctT(agg.ECG.recallClean) + ' clean — yield-robust');
+    cards += hcard(META.PPG.color, pctU(agg.PPG.recallApnea), 'PPG pulse recall in apnea', 'vs ' + pctT(agg.PPG.recallClean) + ' clean — the perfusion gap');
     cards += hcard('#39D98A', agg.PPG.sqiApnea != null ? agg.PPG.sqiApnea.toFixed(2) : '—', 'PPG SQI in apnea', 'quality stays green while yield falls');
     var bias = agg.PPG.biasMedPct;
-    cards += hcard('#FF6B7A', (bias != null ? (bias >= 0 ? '+' : '') + bias.toFixed(1) : '—') + '<span class="hu">%</span>', 'PPG rMSSD bias', 'median detected−true (missed-beat inflation)');
+    cards += hcard('#FF6B7A', bias != null ? (bias >= 0 ? '+' : '') + bias.toFixed(1) + '<span class="hu">%</span>' : '—', 'PPG rMSSD bias', 'median detected−true (missed-beat inflation)');
     $('headline').innerHTML = cards;
 
     // table
@@ -313,6 +331,7 @@
       nPatients: targetN,
       jobErrors: JOB_ERRORS.length,
       jobErrorFirst: JOB_ERRORS.length ? String(JOB_ERRORS[0]) : null,
+      armErrors: { ECG: ARM_ERRORS.ECG, PPG: ARM_ERRORS.PPG },
       framing:
         "FULL-lane beat-yield. One ~9-min apnea-cluster window per patient per arm. ECG: CohortFull.renderECGInt16 → ECGDSP.analyze (real Pan-Tompkins); truth = deviceRR. PPG: SYNTH.renderPPG → PPGDSP.analyze (real optical pulse pipeline); truth = SYNTH.buildRR in-window. Recall = PAT-corrected beat match (±120 ms) of true beats, stratified by the master timeline apnea/hypopnea windows. SQI = the detector's own per-beat signal-quality in those segments. rMSSD bias = detected − local-median-cleaned true. SYNTHETIC GROUND TRUTH — certifies ECG yield-robustness and isolates the modest PPG apnea yield dip + over-detection and the resulting HRV bias; not a real-patient miss rate.",
       arms: {}
@@ -625,8 +644,11 @@
     var stB = ptStyle(pts.length);
     pts.forEach(function (win) {
       // shade by apnea-segment recall: lower recall → redder (the missed-beat windows sit highest)
-      var rc = win.recall.apnea.tot ? win.recall.apnea.hit / win.recall.apnea.tot : 1;
-      var col = rc < 0.9 ? '#FF6B7A' : rc < 0.96 ? '#FFB84D' : '#9CC7FF';
+      /* ∅ No true beat in the apnea segments means there is no recall to shade by. The old `: 1`
+         painted such a window in the BEST colour, so a window with no apnea truth was indistinguishable
+         from a perfectly recalled one. An unmeasurable recall draws its own neutral grey. */
+      var rc = win.recall.apnea.tot ? win.recall.apnea.hit / win.recall.apnea.tot : null;
+      var col = rc == null ? '#6E7681' : rc < 0.9 ? '#FF6B7A' : rc < 0.96 ? '#FFB84D' : '#9CC7FF';
       ctx.fillStyle = hexA(col, stB.a + 0.1);
       dot(ctx, X(win.rmssdTrue), Y(win.rmssdDet), stB);
     });

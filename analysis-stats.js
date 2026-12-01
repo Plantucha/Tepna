@@ -1551,7 +1551,12 @@
       if (!best || s < best.s) best = { k: k, s: s, meanL: mean(L), meanR: mean(R) };
     }
     if (!best) return null;
-    best.r2 = total > 0 ? Math.max(0, 1 - best.s / total) : 0;
+    /* ∅ A series with NO variance has no change point to find. The loop still returns its first
+       legal k, and `total === 0` used to publish `r2: 0` beside it: a located change point with a
+       measured fit of zero, over a series that never changed. There is nothing to locate, so this
+       refuses (CLAUDE.md ∅ — a discontinuity refuses). A real change still has `total > 0`. */
+    if (!(total > 0)) return null;
+    best.r2 = Math.max(0, 1 - best.s / total);
     return best;
   }
   // Mann–Whitney AUC of pos vs neg.

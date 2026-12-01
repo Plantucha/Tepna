@@ -127,7 +127,9 @@
       saa += da * da;
       sbb += db * db;
     }
-    return saa && sbb ? sab / Math.sqrt(saa * sbb) : 0;
+    /* ∅ Zero variance on either side leaves the correlation UNDEFINED, not 0. A published 0 reads
+       as a measured absence of association, which is the one thing this data cannot say. */
+    return saa && sbb ? sab / Math.sqrt(saa * sbb) : null;
   }
   // multiple OLS: y ~ design rows (incl. intercept col). Returns coefficients + inference.
   var olsFit = AnalysisStats.olsFit;
@@ -468,7 +470,8 @@
         fit.df +
         ' · 95% CI normal approx.<br>' +
         'Mean-centred predictors; r(age, AHI) = ' +
-        rAA.toFixed(2) +
+        /* ∅ `pearson` refuses on zero variance, so this reads the refusal instead of throwing. */
+        (rAA != null ? rAA.toFixed(2) : 'not measured') +
         ' (both retained — partial, not marginal, effects).<br>' +
         'Scaled: <span style="color:var(--blue)">' +
         perDecade.toFixed(1) +
@@ -499,8 +502,12 @@
         return p.rmssd;
       })
     );
+    /* ∅ With NO healthy arm there is no age reference to adjust against. The fallback was the
+       cohort mean of `ys`, which makes every residual the raw value shifted by one constant: the
+       ROC is then IDENTICAL to the raw ROC, and the page reported an adjusted AUC that had adjusted
+       for nothing. An absent reference refuses, and the adjusted arm reports the refusal. */
     var expectedFor = function (age) {
-      return ref ? ref.slope * age + ref.intercept : mean(ys);
+      return ref ? ref.slope * age + ref.intercept : null;
     };
 
     // ROC — full-N threshold sweep (NOT subgroups): raw rMSSD vs age-adjusted residual
@@ -510,11 +517,13 @@
     var rawScore = PTS.map(function (p) {
       return -p.rmssd;
     });
+    var adjRefused = !ref;
     var adjScore = PTS.map(function (p) {
-      return -(p.rmssd - expectedFor(p.age));
+      var e = expectedFor(p.age);
+      return e == null ? null : -(p.rmssd - e);
     });
     var rRaw = roc(rawScore, pos),
-      rAdj = roc(adjScore, pos);
+      rAdj = adjRefused ? { auc: null, pts: [] } : roc(adjScore, pos);
     $('hAuc').textContent = (rRaw.auc != null ? rRaw.auc.toFixed(2) : '—') + ' → ' + (rAdj.auc != null ? rAdj.auc.toFixed(2) : '—');
     $('rocTag').textContent = 'AUC ' + (rRaw.auc != null ? rRaw.auc.toFixed(2) : '—') + '→' + (rAdj.auc != null ? rAdj.auc.toFixed(2) : '—');
 

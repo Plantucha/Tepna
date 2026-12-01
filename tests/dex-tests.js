@@ -113030,11 +113030,14 @@
       if (!tail || !resultLit || !head) return;
 
       /* ── the terminal status must CARRY the note, because it is the only write the browser paints ── */
-      function driveTail(errors, cancel, nEcg, nPpg) {
+      /* `armErrs` is the per-ARM refusal count the page added for row QY-1 — a refusal the worker
+         names INSIDE a successful job. It is a free variable in the extracted tail, so it has to be
+         named here; it defaults to the clean pair, which leaves every leg below unchanged. */
+      function driveTail(errors, cancel, nEcg, nPpg, armErrs) {
         var writes = [],
           analyzed = 0;
         var els = { run: {}, dlCsv: {}, dlStats: {}, dlFig: {}, cancel: { style: {}, disabled: false } };
-        var fn = new Function('setStatus', 'setProg', '$', 'WIN', 'CANCEL', 'JOB_ERRORS', 'analyze', tail + '\nreturn nWin;');
+        var fn = new Function('setStatus', 'setProg', '$', 'WIN', 'CANCEL', 'JOB_ERRORS', 'ARM_ERRORS', 'analyze', tail + '\nreturn nWin;');
         var nWin = fn(
           function (t, c) {
             writes.push({ t: t, c: c });
@@ -113046,6 +113049,7 @@
           { ECG: new Array(nEcg).fill(0), PPG: new Array(nPpg).fill(0) },
           cancel,
           errors.slice(),
+          armErrs || { ECG: 0, PPG: 0 },
           function () {
             analyzed++;
           }
@@ -113075,6 +113079,12 @@
       T.eq('control · three windows and no failure reads as a clean finish', clean.writes.length === 1 && clean.writes[0].t, 'analyzing 3 windows');
       T.eq('control · …in the done colour', clean.writes[0] && clean.writes[0].c, 'done');
 
+      /* QY-1 · an arm refusal inside a SUCCESSFUL job reaches the only status write the page paints. */
+      var arm = driveTail([], false, 3, 0, { ECG: 2, PPG: 0 });
+      T.ok('§∅ · an arm refusal is named beside N, with the count per arm', !!arm.writes[0] && /arm refusals: ECG 2, PPG 0/.test(arm.writes[0].t), arm.writes[0] && arm.writes[0].t);
+      T.eq('…and the run does not finish in the green done colour', arm.writes[0] && arm.writes[0].c, 'idle');
+      T.ok('control · a clean pair of arms says nothing about refusals', !/arm refusals/.test(clean.writes[0].t), clean.writes[0].t);
+
       var canc = driveTail(['timeout'], true, 0, 0);
       T.ok(
         'control · a cancelled run keeps its word AND its count',
@@ -113086,12 +113096,13 @@
       function driveResult(errors) {
         /* RESULT is the new Function's parameter, so the literal assigns a fresh object: return what the
            function returned, not the placeholder passed in. */
-        return new Function('RESULT', 'targetN', 'JOB_ERRORS', resultLit + '\nreturn RESULT;')({}, 60, errors.slice());
+        return new Function('RESULT', 'targetN', 'JOB_ERRORS', 'ARM_ERRORS', resultLit + '\nreturn RESULT;')({}, 60, errors.slice(), { ECG: 2, PPG: 1 });
       }
       var r2 = driveResult(['not ready', 'boom']);
       T.eq('the export carries the failed-job count', r2.jobErrors, 2);
       T.eq('…and the first failure text, so the cause is not only on a transient pill', r2.jobErrorFirst, 'not ready');
       T.eq('control · the requested subject count is still exported unchanged', r2.nPatients, 60);
+      T.eq('§∅ · the export carries the per-arm refusals too, so the CSV reader sees them', JSON.stringify(r2.armErrors), '{"ECG":2,"PPG":1}');
       var r0 = driveResult([]);
       T.eq('control · a clean run exports a count of 0', r0.jobErrors, 0);
       T.eq('control · …and no first error — null, never an empty string', r0.jobErrorFirst, null);
@@ -113192,26 +113203,34 @@
       }
 
       /* ── C-6 · every pool page annotates the jobs that contributed nothing ─────────────────── */
+      /* Fourth column: the page-LOCAL counters `jobNote` also reads, beyond the two every page has.
+         They are free variables in the extracted body, so the extraction has to name them or the
+         group throws `X is not defined` — which is what a new count on one page used to do here.
+         Each is applied as 0, so the rows below still measure the two counts they are about. */
       [
-        ['nights-icc-analysis.js', 'PERDAY_ERRORS', 'subject'],
-        ['cgm-hrv-coupling-analysis.js', 'NOCT_ERRORS', 'patient'],
-        ['treatment-response-analysis.js', null, 'patient'],
-        ['hrv-confound-analysis.js', null, 'patient']
+        ['nights-icc-analysis.js', 'PERDAY_ERRORS', 'subject', ['EMPTY_SUBJ', 'LATENT_UNPAIRED']],
+        ['cgm-hrv-coupling-analysis.js', 'NOCT_ERRORS', 'patient', []],
+        ['treatment-response-analysis.js', null, 'patient', []],
+        ['hrv-confound-analysis.js', null, 'patient', []]
       ].forEach(function (row) {
         var name = row[0],
           second = row[1],
-          noun = row[2];
+          noun = row[2],
+          extras = row[3] || [];
         var src = read(name);
         T.ok(name + ' is readable', !!src, src ? src.length + ' bytes' : 'absent');
         if (!src) return;
         var body = sliceFn(T, src, name + ' jobNote', '  function jobNote() {');
         if (body) {
-          var args = second ? ['JOB_ERRORS', second] : ['JOB_ERRORS'];
+          var args = (second ? ['JOB_ERRORS', second] : ['JOB_ERRORS']).concat(extras);
           /* `new Function` is variadic, so the parameter list is applied, never passed as one array
              argument — an array becomes a single parameter named `JOB_ERRORS,NOCT_ERRORS`. */
           var mkFn = Function.apply(null, args.concat([body + '\nreturn jobNote;']));
+          var zeros = extras.map(function () {
+            return 0;
+          });
           var mk = function (a1, a2) {
-            return second ? mkFn(a1, a2) : mkFn(a1);
+            return mkFn.apply(null, (second ? [a1, a2] : [a1]).concat(zeros));
           };
           var quiet = second ? mk([], 0) : mk([]);
           T.eq(name + ' · a run that lost nothing says nothing', quiet(), '');
@@ -113258,6 +113277,152 @@
         T.eq('…and the probe moves to the next night instead of scoring an empty one', hsrc.split('nEmptyParse++;').length - 1, 1);
         T.eq('…and the empty parses are reported BESIDE the count, in both messages', hsrc.split('nEmptyParse: nEmptyParse').length - 1, 2);
         T.ok('control · the night count still rises for a night that HAS rows', hsrc.indexOf('nNights++') >= 0);
+      }
+    });
+
+    /* ══ Tern batch 11 ══════════════════════════════════════════════════════════════════════════
+       Eight rows from Tern's batch-11 sweep plus Y-2 from batch 10, every one of them the same
+       shape: a number the page never measured, published as if it had been. A refused correlation
+       read 0, a flat series located a change point, a within-patient card printed the POOLED r, an
+       un-referenced ROC scored its adjusted arm anyway, an arm refusal inside a successful job went
+       uncounted, a refused percentage still wore a `%`, a window with no apnea truth painted itself
+       the best colour, a subject measured on no arm moved `nSubjects`, and the latent ICC ran over a
+       different population than the measured one. Each leg below reds without its fix. */
+    group('Tern batch 11 · a refused number is not a measured one (§∅)', 'absence-as-value · §∅ · analysis-page · statistics · coverage', function (T) {
+      function read(name) {
+        var s = (env.sources && env.sources[name]) || '';
+        if (!s && typeof require === 'function') {
+          try {
+            s = require('fs').readFileSync(name, 'utf8');
+          } catch {}
+        }
+        return s;
+      }
+      /* The closing brace sits at the head's own indentation, so the slice derives it from the
+         anchor rather than assuming column 2 — these helpers live at two different depths. */
+      function fnFrom(src, head, name, extraNames, extraVals) {
+        var a = src.indexOf(head);
+        if (a < 0) return null;
+        var pad = /^\s*/.exec(head)[0];
+        var close = '\n' + pad + '}\n';
+        var b = src.indexOf(close, a);
+        if (b < a) return null;
+        var body = src.slice(a, b + close.length);
+        return Function.apply(null, (extraNames || []).concat([body + '\nreturn ' + name + ';'])).apply(null, extraVals || []);
+      }
+      function mean(a) {
+        return a.length
+          ? a.reduce(function (x, y) {
+              return x + y;
+            }, 0) / a.length
+          : 0;
+      }
+
+      /* ── TR-2 · a series with no variance has no change point to locate ────────────────────── */
+      var KS = dexAnalysisStats(env);
+      if (!KS.S) T.skip('AnalysisStats.bestSplit available', KS.reason);
+      else {
+        var bs = KS.S.bestSplit;
+        T.eq('§∅ · a FLAT series refuses a change point instead of locating one with r2 0', bs([5, 5, 5, 5, 5, 5]), null);
+        T.eq('§∅ · …and a flat series of zeros refuses too', bs([0, 0, 0, 0]), null);
+        var real = bs([1, 1, 1, 9, 9, 9]);
+        T.ok('control · a REAL step still locates its change point', !!real && real.k === 3, real ? 'k=' + real.k : 'null');
+        T.ok('control · …and reports a fit that is not zero', !!real && real.r2 > 0.9, real ? 'r2=' + real.r2 : 'null');
+        T.eq('control · a series too short to split still refuses', bs([1, 2, 3]), null);
+      }
+
+      /* ── HF-3 · a correlation with no variance on a side is UNDEFINED ──────────────────────── */
+      var hf = read('hrv-confound-analysis.js');
+      T.ok('hrv-confound-analysis.js is readable', !!hf, hf ? hf.length + ' bytes' : 'absent');
+      if (hf) {
+        var pear = fnFrom(hf, '  function pearson(a, b) {', 'pearson', ['mean'], [mean]);
+        T.ok('the pearson anchor is extractable', !!pear);
+        if (pear) {
+          T.eq('§∅ · zero variance on the LEFT side gives null, not 0', pear([3, 3, 3], [1, 2, 3]), null);
+          T.eq('§∅ · zero variance on the RIGHT side gives null, not 0', pear([1, 2, 3], [7, 7, 7]), null);
+          T.eq('§∅ · an empty pair gives null', pear([], []), null);
+          T.eq('control · a perfect positive pair still gives 1', Math.round(pear([1, 2, 3], [2, 4, 6]) * 1e6) / 1e6, 1);
+          T.eq('control · a perfect negative pair still gives -1', Math.round(pear([1, 2, 3], [6, 4, 2]) * 1e6) / 1e6, -1);
+          T.eq('control · a genuinely uncorrelated pair still reports its measured 0', pear([1, 2, 3, 4], [2, 4, 1, 3]), 0);
+        }
+        T.eq('§∅ · the display site prints `not measured`, never a toFixed on a null', hf.split("rAA != null ? rAA.toFixed(2) : 'not measured'").length - 1, 1);
+
+        /* ── HF-1 · no healthy-arm reference ⇒ the adjusted ROC refuses, it does not score ───── */
+        T.eq('§∅ · the expected-rMSSD line is null when there is NO reference to draw it from', hf.split('return ref ? ref.slope * age + ref.intercept : null;').length - 1, 1);
+        T.eq('…and the refusal is named once, where the ROC reads it', hf.split('var adjRefused = !ref;').length - 1, 1);
+        T.eq('…so the adjusted arm carries a null AUC rather than a score over fabricated expectations', hf.split('rAdj = adjRefused ? { auc: null, pts: [] } : roc(adjScore, pos)').length - 1, 1);
+        T.eq('control · the RAW arm never depended on the reference and still scores', hf.split('rRaw = roc(rawScore, pos),').length - 1, 1);
+        T.eq('control · no `|| 0` slips into the expected-value read', hf.split('ref.slope * age + ref.intercept || 0').length - 1, 0);
+      }
+
+      /* ── CH-1 · a within-patient card may print only the within-patient r ──────────────────── */
+      var ch = read('cgm-hrv-coupling-analysis.js');
+      T.ok('cgm-hrv-coupling-analysis.js is readable', !!ch, ch ? ch.length + ' bytes' : 'absent');
+      if (ch) {
+        T.eq('§∅ · the within-patient hero is the WITHIN r, and refuses when there is none', ch.split("within ? fmtR(within.r) : '—'").length - 1, 1);
+        T.ok('§∅ · …so the pooled r never stands under a within-patient label', ch.indexOf("fmtR(pooled.r),\n      'within-patient") < 0, 'the pooled r is the hero of a within-patient card');
+        T.eq('control · the pooled r still appears, in the sub-line that says `pooled`', ch.split("pooled ' + fmtR(pooled.r)").length - 1, 1);
+      }
+
+      /* ── NI-1 / NI-2 · the population the ICC saw is the population it reports ─────────────── */
+      var ni = read('nights-icc-analysis.js');
+      T.ok('nights-icc-analysis.js is readable', !!ni, ni ? ni.length + ' bytes' : 'absent');
+      if (ni) {
+        T.eq('§∅ · a subject measured on NO arm is counted, not pushed', ni.split('if (!rec.odi.length && !rec.rmssd.length && !rec.cv.length) EMPTY_SUBJ++;').length - 1, 1);
+        T.eq('…and a subject with at least one occasion still enters the pool', ni.split('else SUBJ.push(rec);').length - 1, 1);
+        T.eq('…and the count rides the status line beside N', ni.split("EMPTY_SUBJ + ' subject(s) measured on NO arm").length - 1, 1);
+        T.eq('…the two checkpoint writes and the export all carry it', ni.split('emptySubjects: EMPTY_SUBJ,').length - 1, 3);
+        T.eq('…and the unpaired count rides all three as well', ni.split('latentUnpaired: LATENT_UNPAIRED,').length - 1, 3);
+        T.eq('§∅ · a latent night with no measured partner is counted, not averaged in', ni.split('else LATENT_UNPAIRED++;').length - 1, 2);
+        T.eq('…and the unpaired count rides the status line too', ni.split("LATENT_UNPAIRED + ' latent night(s) had no measured partner'").length - 1, 1);
+        T.eq(
+          'control · both counts are resume PRECONDITIONS, never defaulted to 0',
+          ni.split("typeof resumeCk.emptySubjects === 'number'").length - 1 + ni.split("typeof resumeCk.latentUnpaired === 'number'").length - 1,
+          2
+        );
+        T.eq('control · no `|| 0` default survives on either read', ni.split('resumeCk.emptySubjects || 0').length - 1 + ni.split('resumeCk.latentUnpaired || 0').length - 1, 0);
+
+        var near = fnFrom(ni, '  function nearestT0(list, t0, used) {', 'nearestT0', ['NI_T0_TOL_MS'], [3600000]);
+        T.ok('the nearestT0 anchor is extractable', !!near);
+        if (near) {
+          T.eq('§∅ · an occasion with NO start can never be paired by position', near([1000, 2000], null, {}), -1);
+          T.eq('§∅ · a latent night outside the tolerance pairs with nothing', near([0], 4 * 3600000, {}), -1);
+          T.eq('§∅ · an occasion whose own start is null is skipped, not matched', near([null], 0, {}), -1);
+          T.eq('control · the nearest start inside the tolerance is the partner', near([0, 600000], 500000, {}), 1);
+          T.eq('control · a partner already paired is not paired twice', near([0, 600000], 500000, { 1: 1 }), 0);
+          T.eq('control · a detector t0 a few minutes late still pairs', near([120000], 0, {}), 0);
+        }
+      }
+
+      /* ── QY-1 / QY-2 / Y-2 · the yield page counts its arm refusals and units its numbers ──── */
+      var qy = read('qrs-yield-analysis.js');
+      T.ok('qrs-yield-analysis.js is readable', !!qy, qy ? qy.length + ' bytes' : 'absent');
+      if (qy) {
+        T.eq('§∅ · an arm refusal the worker named inside a SUCCESSFUL job is counted', qy.split('if (errs.ECG) ARM_ERRORS.ECG++;').length - 1, 1);
+        T.eq('…on both arms', qy.split('if (errs.PPG) ARM_ERRORS.PPG++;').length - 1, 1);
+        T.eq('…read from the field the worker actually posts', qy.split('var errs = res.errors || {};').length - 1, 1);
+        T.eq('…named beside N on the status line', qy.split("' · arm refusals: ECG '").length - 1, 1);
+        T.eq('…and a run that refused an arm does not finish as `done`', qy.split("ARM_ERRORS.ECG || ARM_ERRORS.PPG ? 'idle' : 'done'").length - 1, 1);
+        T.eq('…and the export carries both counts', qy.split('armErrors: { ECG: ARM_ERRORS.ECG, PPG: ARM_ERRORS.PPG },').length - 1, 1);
+        T.eq('control · a fresh run starts both at a real 0', qy.split('ARM_ERRORS = { ECG: 0, PPG: 0 }').length - 1, 2);
+
+        var pctU = fnFrom(qy, '    function pctU(v) {', 'pctU', [], []);
+        var pctT = fnFrom(qy, '    function pctT(v) {', 'pctT', [], []);
+        T.ok('both percentage formatters are extractable', !!pctU && !!pctT);
+        if (pctU && pctT) {
+          T.eq('§∅ · a refused percentage carries NO unit', pctU(null), '—');
+          T.eq('§∅ · …in the plain-text sub-line either', pctT(null), '—');
+          T.eq('control · a measured percentage keeps its styled unit', pctU(0.912), '91.2<span class="hu">%</span>');
+          T.eq('control · …and the sub-line keeps its plain one', pctT(0.912), '91.2%');
+          T.eq('control · a measured 0 % is still a number with a unit', pctT(0), '0.0%');
+        }
+        T.ok('§∅ · no `%` is appended to a pct() that may have refused', qy.indexOf("pct(agg.ECG.recallApnea) + '<span") < 0, 'a bare pct() still wears a unit');
+        T.eq('…and the unit-less formatter is GONE, so no call site can reach a bare number', qy.split('function pct(v) {').length - 1, 0);
+        T.eq('§∅ · the rMSSD-bias hero puts the unit INSIDE the measured branch', qy.split("bias.toFixed(1) + '<span class=\"hu\">%</span>' : '—'").length - 1, 1);
+
+        T.eq('§∅ · a window with no apnea truth has NO recall, so it is not a perfect one', qy.split('win.recall.apnea.hit / win.recall.apnea.tot : null;').length - 1, 1);
+        T.eq('…and it paints its own neutral colour instead of the best one', qy.split("rc == null ? '#6E7681' :").length - 1, 1);
+        T.eq('control · a measured recall still shades by its three thresholds', qy.split("rc < 0.9 ? '#FF6B7A' : rc < 0.96 ? '#FFB84D' : '#9CC7FF'").length - 1, 1);
       }
     });
 

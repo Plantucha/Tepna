@@ -42,6 +42,10 @@
      `PERDAY_ERRORS` counts the per-day refusals the worker names inside a successful job. */
   var JOB_ERRORS = [],
     PERDAY_ERRORS = 0;
+  /* ∅ A subject whose three arms ALL came back empty (row NI-1), and a latent night with no
+     measured partner (row NI-2). Both are reduced COVERAGE, so both are counted and annotated. */
+  var EMPTY_SUBJ = 0;
+  var LATENT_UNPAIRED = 0;
   var pend = new Map(),
     seq = 1;
 
@@ -51,6 +55,8 @@
     var p = [];
     if (JOB_ERRORS.length) p.push(JOB_ERRORS.length + ' job(s) FAILED and contributed no subject — first: ' + JOB_ERRORS[0]);
     if (PERDAY_ERRORS) p.push(PERDAY_ERRORS + ' CGM day(s) refused');
+    if (EMPTY_SUBJ) p.push(EMPTY_SUBJ + ' subject(s) measured on NO arm and carry no occasion');
+    if (LATENT_UNPAIRED) p.push(LATENT_UNPAIRED + ' latent night(s) had no measured partner');
     return p.length ? ' · ' + p.join(' · ') : '';
   }
 
@@ -224,6 +230,26 @@
 
   // join one flat-arc subject's measured + latent series from the two pools (ICC treats each
   // metric's per-subject series independently, so no per-night pairing is required).
+  /* Pairing tolerance for an ODI occasion against its planted night: the detector's `t0Ms` is the
+     first VALID sample, so it sits a few minutes after the planted start, never an hour. */
+  var NI_T0_TOL_MS = 3600000;
+  /* The index in `list` nearest `t0` inside the tolerance and not already paired, else -1. An
+     occasion with NO start (`null`) can never be paired — it is skipped, not matched by position. */
+  function nearestT0(list, t0, used) {
+    if (t0 == null) return -1;
+    var best = -1,
+      bestD = Infinity;
+    for (var i = 0; i < list.length; i++) {
+      if (used[i] || list[i] == null) continue;
+      var d = Math.abs(list[i] - t0);
+      if (d <= NI_T0_TOL_MS && d < bestD) {
+        bestD = d;
+        best = i;
+      }
+    }
+    return best;
+  }
+
   function measureFromResults(seed, oxyRes, iccRes) {
     if (!oxyRes || !oxyRes.result || !iccRes || !iccRes.result) return null;
     var prof = oxyRes.result.meta && oxyRes.result.meta.profile;
@@ -231,20 +257,46 @@
     var gtN = (oxyRes.result.meta.groundTruth && oxyRes.result.meta.groundTruth.nights) || [];
     var rec = { seed: seed, age: prof.age, baseAHI: prof.baseAHI, sev: prof.osaSeverity, odi: [], rmssd: [], cv: [], odiLatent: [], rmssdLatent: [] };
     var on = oxyRes.result.oxy && oxyRes.result.oxy.score && oxyRes.result.oxy.score.nights;
+    /* The key each measured occasion came from — the night start for ODI, the night number the
+       worker carries for rMSSD. Kept beside the value so the latent arm can be PAIRED (row NI-2). */
+    var odiT = [],
+      rmN = [];
     (on || []).forEach(function (sc) {
-      if (sc && sc.odi != null && isFinite(sc.odi)) rec.odi.push(sc.odi);
+      if (sc && sc.odi != null && isFinite(sc.odi)) {
+        rec.odi.push(sc.odi);
+        odiT.push(sc.t0Ms != null ? sc.t0Ms : null);
+      }
     });
     (iccRes.result.pulse || []).forEach(function (pp) {
       var ps = pp.score || pp;
-      if (ps && ps.rmssd != null && isFinite(ps.rmssd)) rec.rmssd.push(ps.rmssd);
+      if (ps && ps.rmssd != null && isFinite(ps.rmssd)) {
+        rec.rmssd.push(ps.rmssd);
+        rmN.push(ps.n != null ? ps.n : null);
+      }
     });
     (iccRes.result.perDay || []).forEach(function (d) {
       if (d.cv != null && isFinite(d.cv)) rec.cv.push(d.cv);
       else if (d.error) PERDAY_ERRORS++; // the worker named this day's refusal; count it, do not drop it
     });
+    /* ∅ The latent arms were filled from EVERY ground-truth night while the measured arms hold
+       only the nights a detector actually scored, so the non-circular note compared two ICCs over
+       DIFFERENT populations and read the difference as detector noise. Each latent value now needs
+       its measured partner: ODI pairs on the night's own start (within an hour — the detector's
+       `t0Ms` is the first VALID sample, not the planted one), rMSSD on the night number. A latent
+       night with no partner contributes NO latent value and is counted. */
+    var usedOdi = {};
     gtN.forEach(function (n) {
-      if (n.ahiTruth != null) rec.odiLatent.push(n.ahiTruth);
-      if (n.rmssdTarget != null) rec.rmssdLatent.push(n.rmssdTarget);
+      if (n.ahiTruth != null) {
+        var i = nearestT0(odiT, n.t0Ms, usedOdi);
+        if (i >= 0) {
+          usedOdi[i] = 1;
+          rec.odiLatent.push(n.ahiTruth);
+        } else LATENT_UNPAIRED++;
+      }
+      if (n.rmssdTarget != null) {
+        if (n.n != null && rmN.indexOf(n.n) >= 0) rec.rmssdLatent.push(n.rmssdTarget);
+        else LATENT_UNPAIRED++;
+      }
     });
     return rec;
   }
@@ -332,7 +384,9 @@
       resumeCk.minNights === minNights &&
       resumeCk.cursor < total &&
       Array.isArray(resumeCk.SUBJ) &&
-      typeof resumeCk.perDayErrors === 'number'
+      typeof resumeCk.perDayErrors === 'number' &&
+      typeof resumeCk.emptySubjects === 'number' &&
+      typeof resumeCk.latentUnpaired === 'number'
     ) {
       /* The refusal count is a RESUME PRECONDITION, not a defaulted field — see the same guard in
          `cgm-hrv-coupling-analysis.js`. A checkpoint from before this count existed carries the same
@@ -341,12 +395,16 @@
       SUBJ = resumeCk.SUBJ;
       JOB_ERRORS = Array.isArray(resumeCk.jobErrors) ? resumeCk.jobErrors : [];
       PERDAY_ERRORS = resumeCk.perDayErrors;
+      EMPTY_SUBJ = resumeCk.emptySubjects;
+      LATENT_UNPAIRED = resumeCk.latentUnpaired;
       startCursor = resumeCk.cursor;
       setStatus('resuming ' + startCursor + '/' + total + '…', 'run');
     } else {
       SUBJ = [];
       JOB_ERRORS = [];
       PERDAY_ERRORS = 0;
+      EMPTY_SUBJ = 0;
+      LATENT_UNPAIRED = 0;
       await ckptClear();
     }
 
@@ -364,7 +422,13 @@
           if (m && m.error) JOB_ERRORS.push(String(m.error));
         });
         var rec = measureFromResults(s, pair[0], pair[1]);
-        if (rec) SUBJ.push(rec);
+        /* ∅ A subject whose three arms all came back EMPTY carries no occasion, so it moved
+           `nSubjects` without contributing one measurement to any ICC — the headline counted a
+           population the estimates never saw. It leaves `SUBJ` and is counted beside N instead. */
+        if (rec) {
+          if (!rec.odi.length && !rec.rmssd.length && !rec.cv.length) EMPTY_SUBJ++;
+          else SUBJ.push(rec);
+        }
         var done = startCursor + pdone;
         if (pdone % 4 === 0 || done === total) {
           var el = (performance.now() - t0) / 1000,
@@ -375,7 +439,19 @@
             setTimeout(r, 0);
           });
         }
-        if (pdone % 48 === 0) ckptSave({ ver: ver, targetSubj: targetSubj, minNights: minNights, cursor: cursor, SUBJ: SUBJ, jobErrors: JOB_ERRORS, perDayErrors: PERDAY_ERRORS, savedAt: Date.now() });
+        if (pdone % 48 === 0)
+          ckptSave({
+            ver: ver,
+            targetSubj: targetSubj,
+            minNights: minNights,
+            cursor: cursor,
+            SUBJ: SUBJ,
+            jobErrors: JOB_ERRORS,
+            perDayErrors: PERDAY_ERRORS,
+            emptySubjects: EMPTY_SUBJ,
+            latentUnpaired: LATENT_UNPAIRED,
+            savedAt: Date.now()
+          });
       }
     }
     var K2 = Math.min(oxyRdy.length, iccRdy.length),
@@ -386,7 +462,19 @@
     lockRelease();
     var elapsed = (performance.now() - t0) / 1000;
     if (!CANCEL) await ckptClear();
-    else ckptSave({ ver: ver, targetSubj: targetSubj, minNights: minNights, cursor: cursor, SUBJ: SUBJ, jobErrors: JOB_ERRORS, perDayErrors: PERDAY_ERRORS, savedAt: Date.now() });
+    else
+      ckptSave({
+        ver: ver,
+        targetSubj: targetSubj,
+        minNights: minNights,
+        cursor: cursor,
+        SUBJ: SUBJ,
+        jobErrors: JOB_ERRORS,
+        perDayErrors: PERDAY_ERRORS,
+        emptySubjects: EMPTY_SUBJ,
+        latentUnpaired: LATENT_UNPAIRED,
+        savedAt: Date.now()
+      });
     try {
       localStorage.setItem('nicc_ptPerSec', String(pdone / Math.max(0.001, elapsed)));
     } catch {}
@@ -507,6 +595,8 @@
       jobErrors: JOB_ERRORS.length,
       jobErrorFirst: JOB_ERRORS.length ? String(JOB_ERRORS[0]) : null,
       perDayErrors: PERDAY_ERRORS,
+      emptySubjects: EMPTY_SUBJ,
+      latentUnpaired: LATENT_UNPAIRED,
       framing:
         'Test-retest reliability on STABLE (flat-arc) synthetic patients, 1–12-night longitudinal lane. Each occasion measured by the REAL detector (ODI-4 OxyDex / rMSSD PulseDex / CGM-CV GlucoDex day-split). ICC(1,1) one-way random effects; Spearman–Brown → minimum occasions per target. Latent ICC = same ANOVA on planted targets (non-circular detector check). Synthetic ground truth — certifies the reliability structure of the pipeline, not real-world clinical reliability.',
       metrics: {},
