@@ -687,11 +687,23 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     });
     dated.forEach(function (r) {
       r.events.forEach(function (e) {
+        /* §∅ — an absent stamp is not a bound. `null < t0` is TRUE and `null > t1` is false, so one
+           null-stamped event used to pull the whole axis to `null` and then to `Date.now()` below.
+           `_eventsFromEnvelope` drops a null stamp today; the axis does not depend on that. */
+        if (!(typeof e.tMs === 'number' && isFinite(e.tMs))) return;
         if (e.tMs < t0) t0 = e.tMs;
         if (e.tMs > t1) t1 = e.tMs;
       });
     });
-    if (t0 == null) t0 = Date.now();
+    /* §2.6 — never fall back to now. `Date.now()` stood here and drew every lane against the hour the
+       page happened to open, which is a fabricated axis that no reader can tell from a measured one.
+       The `!r.dateUnknown` filter above makes this unreachable today (`dateUnknown` is `t0Ms == null`,
+       and `D.recWindow` is null only then), so this refusal is the answer for the adapter that sets
+       `dateUnknown` from anything else. */
+    if (t0 == null || t1 == null) {
+      box.innerHTML = emptyState('▦', 'No timeline yet', 'The dated exports carry no readable start or end, so there is no shared wall-clock to draw them on.');
+      return;
+    }
     if (t1 <= t0) t1 = t0 + 3600000;
     var span = t1 - t0;
 

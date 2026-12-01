@@ -1201,8 +1201,11 @@ import './glucodex-profile.js';
     let nightOverlap = false,
       alignNote;
     if (ecgStartMs) {
-      const ecgDay = new Date(ecgStartMs);
-      ecgDay.setHours(0, 0, 0, 0);
+      /* §5 — NO local-clock midnight on this path. `new Date(ecgStartMs).setHours(0, 0, 0, 0)` stood
+         here and was never read: on a floating `tMs` it means midnight in the VIEWER's zone, so the
+         moment the next edit reached for it the "same calendar night?" verdict would differ by whole
+         hours between two people opening one export, while the date printed below stays UTC. The
+         overlap test needs no midnight — it bounds the CGM window against `ecgStartMs` in floating ms. */
       // does GlucoDex cover that calendar night?
       nightOverlap = r.series.gT[0] <= ecgStartMs + 86400000 && r.series.gT[r.series.N - 1] >= ecgStartMs - 43200000;
       alignNote = nightOverlap

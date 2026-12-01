@@ -10553,6 +10553,132 @@
       T.eq('a null name is null', ms(null), null);
     });
 
+    /* THE APP AND RENDER SURFACES of the Clock-Contract re-audit (Shrike Item 22, 23 files: ten
+       *-render.js, twelve *-app.js and resp-acc-analysis-app.js). Nineteen reports carried no finding
+       and an independent scan agreed — no local getter, no local setter, no `Date.parse`, no
+       `new Date(<string>)` and no un-zoned `toLocale*` date print survives in the population. Three
+       files carried one each, and all three were REACHABLE-BY-CONSTRUCTION rather than witnessed by
+       the corpus, which is why each leg below is a known answer over a constructed input.
+
+       Neither runner evaluates a `*-app.js` or a `*-render.js`, so the anchor is lifted out of the
+       shipped source by an anchored slice and run in a `new Function` realm, and the two source
+       censuses carry an anti-vacuity leg: an absent marker FAILS, never passes quietly. */
+    group('Clock Contract §2.6/§2.7/§5 · the three app-and-render clock sites of the Item 22 re-audit', 'clock · app-render · known-answer', function (T) {
+      var SRC = env.sources || {};
+      var C = env.DexClock;
+      function lift(file, head, end) {
+        var src = SRC[file] || '';
+        T.ok(file + ' is readable in this lane', !!src, 'not in env.sources — list it in BOTH LANES');
+        if (!src) return null;
+        var i = src.indexOf(head);
+        T.ok('the slice marker is present · ' + file, i >= 0, 'marker moved: ' + head);
+        if (i < 0) return null;
+        var j = src.indexOf(end, i + head.length);
+        T.ok('the sliced function terminates · ' + file, j >= 0, 'no closing brace after ' + head);
+        return j < 0 ? null : src.slice(i, j) + end;
+      }
+      function stripC(x) {
+        return String(x)
+          .replace(/\/\*[\s\S]*?\*\//g, '')
+          .replace(/(^|[^:])\/\/[^\n]*/g, '$1');
+      }
+
+      /* ── A · pulsedex-app.js `_pdT0FromName` — §4 anchor source (2), run for real ──
+         The guard this replaced bounded RANGES (`d >= 1 && d <= 31`), which §2.7 names as the defect:
+         `rr_20260230_222133` passed it and `Date.UTC` dated the recording 2026-03-02. It is the
+         ANCHOR, not a label — `t0Ms` names the export file, orders `PulseCross.crossNightBlock` and
+         places the Integrator swimlane — so a rolled day moved a whole night with nothing flagged. */
+      var pdBody = lift('pulsedex-app.js', 'function _pdT0FromName(', '\n}\n');
+      if (!C || typeof C.fileStamp !== 'function') {
+        T.skip('DexClock.fileStamp available for the PulseDex anchor', 'clock.js not loaded');
+      } else if (pdBody) {
+        var pd = new Function('DexClock', pdBody + '\nreturn _pdT0FromName;')(C);
+        var iso = function (n) {
+          var v = pd(n);
+          return v == null ? null : new Date(v).toISOString().slice(0, 19);
+        };
+        T.eq('a Polar-Sensor-Logger session name anchors on its own stamp', iso('Polar_H10_02849638_20260617_010616_RR.txt'), '2026-06-17T01:06:16');
+        T.eq('the contiguous capture-host layout reads too', iso('rr_20260610211539_PPI.txt'), '2026-06-10T21:15:39');
+        T.eq('February 30 refuses rather than dating the night 2026-03-02', pd('rr_20260230_222133_PPI.txt'), null);
+        T.eq('April 31 refuses rather than dating it 2026-05-01', pd('rr_20260431_010101_PPI.txt'), null);
+        T.eq('an out-of-range TIME refuses as well', pd('rr_20260610_996199_PPI.txt'), null);
+        T.eq('a 15-digit run is not a stamp with a spare digit', pd('rr_202606102115390_PPI.txt'), null);
+        T.eq('a 14-digit device id loses to the session stamp beside it', iso('Polar_H10_20250101000000_20260725225058_RR.txt'), '2026-07-25T22:50:58');
+        T.eq('a year below the plausible window refuses (the 0292 shape)', pd('rr_029201011999_11_PPI.txt'), null);
+        T.eq('a name with no stamp stays null, never now()', pd('welltory_export.csv'), null);
+        T.eq('an empty name is null', pd(''), null);
+        T.eq('a null name is null', pd(null), null);
+        /* ANTI-VACUITY. Every leg above would also pass over a node-local parser that happened to be
+           correct today, so these two say the copy is GONE and the house rule is what answers. */
+        T.ok('the anchor delegates to DexClock.fileStamp', stripC(pdBody).indexOf('DexClock.fileStamp(') >= 0, 'a node-local filename parser is back in pulsedex-app.js');
+        T.ok('…and builds no instant of its own', stripC(pdBody).indexOf('Date.UTC(') < 0, 'a bare Date.UTC here rolls an impossible stamp onto a real night');
+      }
+
+      /* ── B · integrator-render.js `renderTimeline` — §2.6, never fall back to now ──
+         `if (t0 == null) t0 = Date.now()` drew every lane against the hour the page happened to open.
+         The `!r.dateUnknown` filter makes it unreachable today, and the way IN was its own defect:
+         `null < t0` is TRUE, so one null-stamped event pulled the axis to null and then to now(). */
+      var tlBody = lift('integrator-render.js', '  function renderTimeline(', '\n  }\n');
+      if (tlBody) {
+        var tl = stripC(tlBody);
+        T.ok('the timeline axis never falls back to now()', tl.indexOf('Date.now(') < 0, '§2.6 — a fabricated axis is indistinguishable from a measured one');
+        T.ok('…and refuses with the empty state when no bound exists', /if \(t0 == null \|\| t1 == null\) \{[\s\S]{0,260}emptyState\(/.test(tl), 'the refusal arm moved — re-read §2.6');
+        var gm = tl.match(/if \(!\((typeof e\.tMs === 'number' && isFinite\(e\.tMs\))\)\) return;/);
+        T.ok('the event loop holds the finiteness guard', !!gm, 'without it one null-stamped event nulls the whole axis');
+        if (gm) {
+          var ok = new Function('e', 'return ' + gm[1] + ';');
+          T.ok('the guard admits a finite stamp', ok({ tMs: 1760000000000 }) === true, 'a measured event must still bound the axis');
+          T.ok('…and rejects null', ok({ tMs: null }) === false);
+          T.ok('…and undefined', ok({}) === false);
+          T.ok('…and NaN', ok({ tMs: NaN }) === false);
+          T.ok('…and Infinity', ok({ tMs: Infinity }) === false);
+          T.ok('…and a numeric STRING, which compares without throwing', ok({ tMs: '1760000000000' }) === false);
+        }
+        // CONTROL · the arithmetic that made the absent stamp win, so the guard is not a decoration.
+        T.ok('CONTROL · null compares below every real bound', null < 5 === true, 'the hazard this guard answers');
+        var _nan = Number('x'); // a literal NaN in a comparison is a lint error, and the VALUE is the point
+        T.ok('CONTROL · and NaN compares below none, so only t0 moved', _nan < 5 === false);
+      }
+
+      /* ── C · glucodex-app.js — §5, a compatibility Date is read via getUTC* only ──
+         A `new Date(ecgStartMs)` was mutated with `setHours(0, 0, 0, 0)` and never read. On a floating
+         `tMs` that is midnight in the VIEWER's zone, so the obvious next edit would have made the
+         "same calendar night?" verdict differ by whole hours between two readers of one export, while
+         the date printed beside it stays UTC. The dead value is deleted; these legs hold the file. */
+      var gsrc = SRC['glucodex-app.js'] || '';
+      T.ok('glucodex-app.js is readable in this lane', !!gsrc, 'not in env.sources — list it in BOTH LANES');
+      if (gsrc) {
+        var gc = stripC(gsrc);
+        T.eq('no local-clock date setter survives in the file', (gc.match(/\.set(?:FullYear|Month|Date|Hours|Minutes|Seconds|Milliseconds)\s*\(/g) || []).length, 0);
+        T.eq('and no local-clock getter either', (gc.match(/\.get(?:FullYear|Month|Date|Day|Hours|Minutes|Seconds|Milliseconds)\s*\(/g) || []).length, 0);
+        var locs = gc.match(/toLocale(?:Date|Time)String\([^;]*?\)/g) || [];
+        T.ok('the file still prints dates through toLocale*String', locs.length >= 4, 'census went vacuous — ' + locs.length + ' calls found');
+        var zoned = locs.filter(function (x) {
+          return x.indexOf("timeZone: 'UTC'") >= 0;
+        });
+        T.eq('every toLocaleDate/TimeString carries timeZone UTC', zoned.length, locs.length);
+        T.ok(
+          'the night-overlap verdict still bounds the CGM window in floating ms',
+          /nightOverlap = r\.series\.gT\[0\] <= ecgStartMs \+ 86400000/.test(gc),
+          'the overlap test moved — re-read §5 before changing it'
+        );
+      }
+
+      /* ── D · resp-acc-analysis-app.js — the Item 22 F1, already closed on main by #6448 ──
+         The night key and the drift-fit `dayNum` are built in `sessionStampMs`, which round-trips the
+         calendar and REFUSES. The pin is that the page holds no second copy of that arithmetic: a
+         bare `Date.UTC` over filename slices here moves a drift point by a day and biases the slope
+         every other figure is validated against. */
+      var rsrc = SRC['resp-acc-analysis-app.js'] || '';
+      T.ok('resp-acc-analysis-app.js is readable in this lane', !!rsrc, 'not in env.sources — list it in BOTH LANES');
+      if (rsrc) {
+        var rc = stripC(rsrc);
+        T.ok('the loader takes its night key from the gated validator', rc.indexOf('sessionStampMs(') >= 0, 'the §2.7 validator is gone from the pairing loop');
+        T.ok('…and an impossible stamp is reported, not dropped', rc.indexOf('out.badStamp.push(') >= 0, 'a refusal with no reason is an invisible absence');
+        T.eq('the page builds no instant from filename slices of its own', (rc.match(/Date\.UTC\(/g) || []).length, 0);
+      }
+    });
+
     group('Clock Contract §3 · a locked DMY order refuses the row it cannot explain (mutate.mjs survivors)', 'clock · known-answer', function (T) {
       var C = env.DexClock;
       if (!C || typeof C._ckDMY !== 'function') {
