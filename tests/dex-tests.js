@@ -574,8 +574,17 @@
       T.ok('A4 · the window mean ignores a NaN row and reads 40', html.indexOf('window mean rMSSD 40 ms') >= 0);
       T.ok('A3 · CONTROL · the latest rMSSD is named absent', html.indexOf('Latest rMSSD — ms') >= 0);
 
-      /* 🎫 — the guarded badge alias in a realm with no `evBadge`. */
-      T.ok('🎫 · _hrvBadge degrades to an empty string with no evBadge in scope', F._hrvBadge('rMSSD') === '', 'got ' + JSON.stringify(F._hrvBadge('rMSSD')));
+      /* 🎫 — the guarded badge alias, in BOTH lanes. A `new Function` body reads the page's
+         globals, so the browser lane has the real `evBadge` from `hrvdex-render.js` and the
+         node lane has none. The alias must return a string either way, and the disc it does
+         return must carry a registry cite rather than a fabricated tier. */
+      var _bOut = F._hrvBadge('rMSSD');
+      if (typeof evBadge === 'function') {
+        T.ok('🎫 · _hrvBadge resolves rMSSD to a cited disc where evBadge lives', /^<span class="ev ev-[a-z]+"[^>]*title="[^"]+"/.test(_bOut), 'got ' + JSON.stringify(_bOut));
+      } else {
+        T.ok('🎫 · _hrvBadge degrades to an empty string with no evBadge in scope', _bOut === '', 'got ' + JSON.stringify(_bOut));
+      }
+      T.ok('🎫 · and it never throws, in either lane', typeof _bOut === 'string');
       T.ok('🎫 · CONTROL · the two badged column labels still render', html.indexOf('rMSSD') >= 0 && html.indexOf('SDNN') >= 0);
 
       /* A7 · :473 — exportGanglior drops the rows the DSP wrote tMs:null for. */
