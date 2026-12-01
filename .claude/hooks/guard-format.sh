@@ -90,7 +90,13 @@ cmd="$(printf '%s' "$payload" | jq -r '.tool_input.command // empty' 2>/dev/null
 # `git commit` only. `git commit --help`, `git commit-tree` and a commit inside a
 # rescue snapshot are not it; the word boundary and the -h guard keep those out.
 printf '%s' "$cmd" | grep -qE '(^|[;&|]|\s)git\s+(-[^ ]+\s+|-C\s+\S+\s+)*commit(\s|$)' || exit 0
-printf '%s' "$cmd" | grep -qE '\-\-help|\-h\b' && exit 0
+# `--help` / `-h` only as a FLAG OF THE COMMIT ITSELF: leading options of `git … commit`,
+# before any argument. The old whole-command match skipped the guard whenever a commit
+# MESSAGE, a filename or a sibling `df -h` carried the text (measured 2026-12-01: 17 of
+# 3141 commit commands in 91 transcripts; a staged format plant with `--help` in its
+# heredoc message went through). A help flag after an argument now runs the guard,
+# which errs toward denying — the safe direction.
+printf '%s' "$cmd" | grep -qE '(^|[;&|]|\s)git\s+(-[^ ]+\s+|-C\s+\S+\s+)*commit(\s+-[A-Za-z-]+)*\s+(--help|-h)(\s|$)' && exit 0
 
 # ── WHICH TREE? THE COMMAND'S, NOT THE HOOK'S. ──────────────────────────────────
 # The hook runs with the SESSION's cwd — the shared root, for nearly every session —
