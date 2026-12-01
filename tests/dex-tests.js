@@ -13842,6 +13842,83 @@
       }
     });
 
+    /* ════ EVERY CROSS ENGINE REFUSES A FLAT X ON A RELATIVE FLOOR ════
+       Residue row `2026-12-01-the-cross-ols-flat-x-test-is-absolute-and-misses-rounding-noise`. `ols`
+       refused a degenerate fit on an ABSOLUTE floor, `Math.abs(den) < 1e-12`. `den` carries the SCALE
+       of x, so a flat x reaches exactly 0 only where x is exact in binary. Measured 2026-12-01 at
+       `f76a4efce` over y = i mod 7 and 600 points: a flat x of 0.5 answered null in all eight engines,
+       while 0.1 answered a slope of 10.18 and 1/3 answered -320 in seven of them. `cpapdex-cross.js`
+       already carried the relative test (#5844); these pin it for the other seven and for cpapdex.
+       The floor is RELATIVE TO THE SUMS, so it reads the spread of x against x's own origin. Both live
+       callers pass an x that starts at 0 — the night index, and days since the first night — and the
+       anti-vacuity legs below hold the tightest of those, six recordings ten minutes apart. */
+    group('∅ every cross engine refuses a flat x, and still fits a real one', 'cross · ols · absence · known-answer · residue-2026-12-01', function (T) {
+      var ENG = [
+        ['ecgdex-cross.js', env.ECGCross],
+        ['oxydex-cross.js', env.OXYCross],
+        ['pulsedex-cross.js', env.PulseCross],
+        ['ppgdex-cross.js', env.PPGCross],
+        ['hrvdex-cross.js', env.HRVCross],
+        ['glucodex-cross.js', env.GluCross],
+        ['motiondex-cross.js', env.MotionCross],
+        ['cpapdex-cross.js', env.CPAPCross]
+      ];
+      var FLAT_X = [0.1, 0.4, 0.5, 1 / 3, 7.3, 36.6];
+      ENG.forEach(function (pair) {
+        var name = pair[0],
+          api = pair[1];
+        if (!(api && typeof api.ols === 'function')) {
+          T.skip(name + ' exposes ols', 'not co-loaded in this runner');
+          return;
+        }
+        FLAT_X.forEach(function (xv) {
+          var x = [],
+            y = [];
+          for (var i = 0; i < 600; i++) {
+            x.push(xv);
+            y.push(i % 7);
+          }
+          var r = api.ols(x, y);
+          T.eq(name + ' · a flat x of ' + xv + ' fits NO slope', r.slope, null);
+          T.eq(name + ' · a flat x of ' + xv + ' fits no intercept', r.intercept, null);
+          T.eq(name + ' · a flat x of ' + xv + ' publishes no r2', r.r2, null);
+        });
+        /* ANTI-VACUITY · a refusal that swallowed a real fit would be the other error. */
+        var xi = [],
+          yi = [];
+        for (var k = 0; k < 10; k++) {
+          xi.push(k);
+          yi.push(2 * k + 1);
+        }
+        var fit = api.ols(xi, yi);
+        T.approx(name + ' · a ten-night index fit still answers its exact slope', fit.slope, 2, 1e-9);
+        T.approx(name + ' · and its exact intercept', fit.intercept, 1, 1e-9);
+        T.approx(name + ' · and an r2 of 1', fit.r2, 1, 1e-9);
+        var xd = [],
+          yd = [];
+        for (var j = 0; j < 6; j++) {
+          xd.push((j * 600000) / 86400000);
+          yd.push(1 + j);
+        }
+        var fd = api.ols(xd, yd);
+        T.ok(name + ' · six recordings TEN MINUTES apart still fit on the days axis', fd.slope != null && isFinite(fd.slope), 'slope=' + fd.slope);
+        var xn = [1, 2, NaN, 4],
+          yn = [1, 2, 3, 4];
+        T.eq(name + ' · a NaN in x answers null, never a fitted number', api.ols(xn, yn).slope, null);
+      });
+      ENG.forEach(function (pair) {
+        var src = String((env.sources || {})[pair[0]] || '');
+        if (!src) {
+          T.skip(pair[0] + ' source scan', 'source not available in this runner');
+          return;
+        }
+        var code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+        T.ok('ANTI-VACUITY · blanking the comments of ' + pair[0] + ' leaves the code', code.length > src.length / 3, 'code=' + code.length + ' src=' + src.length);
+        T.ok(pair[0] + ' · the absolute degeneracy floor is gone', !/Math\.abs\(den\)\s*<\s*1e-12/.test(code), 'the absolute floor is back');
+        T.ok(pair[0] + ' · and the degeneracy test reads the scale of the sums', /Math\.abs\(den\)\s*>\s*1e-9\s*\*\s*Math\.abs\(sw \* sxx\)/.test(code), 'the relative degeneracy test moved');
+      });
+    });
+
     /* ════ THE INTEGRATOR INGESTS A NODE'S DETECTOR-STABILITY CURVE ════
        `hrAgreement` names a FAULTY node when epochs disagree, but a fault count cannot say whether the
        accused node's detector is intrinsically noisy or was fine and met a real event. A node that
