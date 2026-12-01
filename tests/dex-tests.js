@@ -135455,29 +135455,75 @@
       if (!page || !stats) return null;
       var els = {};
       function ctxStub() {
-        return new Proxy({ measureText: function () { return { width: 10 }; } }, {
-          get: function (o, p) { return p in o ? o[p] : function () {}; },
-          set: function () { return true; }
-        });
+        return new Proxy(
+          {
+            measureText: function () {
+              return { width: 10 };
+            }
+          },
+          {
+            get: function (o, p) {
+              return p in o ? o[p] : function () {};
+            },
+            set: function () {
+              return true;
+            }
+          }
+        );
       }
       function element() {
         return {
-          textContent: '', innerHTML: '', className: '', disabled: false, value: '', checked: false,
-          style: new Proxy({}, { get: function () { return ''; }, set: function () { return true; } }),
-          width: 800, height: 400,
-          getContext: function () { return ctxStub(); },
-          addEventListener: function () {}, removeEventListener: function () {}, toBlob: function () {},
-          click: function () {}, appendChild: function () {},
-          getBoundingClientRect: function () { return { left: 0, top: 0, width: 800, height: 400 }; },
-          querySelector: function () { return element(); }, querySelectorAll: function () { return []; }
+          textContent: '',
+          innerHTML: '',
+          className: '',
+          disabled: false,
+          value: '',
+          checked: false,
+          style: new Proxy(
+            {},
+            {
+              get: function () {
+                return '';
+              },
+              set: function () {
+                return true;
+              }
+            }
+          ),
+          width: 800,
+          height: 400,
+          getContext: function () {
+            return ctxStub();
+          },
+          addEventListener: function () {},
+          removeEventListener: function () {},
+          toBlob: function () {},
+          click: function () {},
+          appendChild: function () {},
+          getBoundingClientRect: function () {
+            return { left: 0, top: 0, width: 800, height: 400 };
+          },
+          querySelector: function () {
+            return element();
+          },
+          querySelectorAll: function () {
+            return [];
+          }
         };
       }
       var box = {};
       new Function('globalThis', stats)(box);
       var doc = {
-        getElementById: function (id) { if (!els[id]) els[id] = element(); return els[id]; },
-        createElement: function () { return element(); }, addEventListener: function () {},
-        body: element(), documentElement: element()
+        getElementById: function (id) {
+          if (!els[id]) els[id] = element();
+          return els[id];
+        },
+        createElement: function () {
+          return element();
+        },
+        addEventListener: function () {},
+        body: element(),
+        documentElement: element()
       };
       var store = {};
       var win = { AnalysisStats: box.AnalysisStats, __T: null };
@@ -135486,26 +135532,53 @@
       var tail = page.lastIndexOf('})();');
       if (tail < 0) return null;
       var code = page.slice(0, tail) + '\n' + hook + '\n' + page.slice(tail);
-      new Function(
-        'window', 'self', 'document', 'AnalysisStats', 'navigator', 'performance', 'localStorage', 'indexedDB', 'Worker', 'Blob', 'URL',
-        code
-      )(
-        win, win, doc, box.AnalysisStats, { hardwareConcurrency: 4, userAgent: 'pool-realm' }, { now: function () { return 0; } },
+      new Function('window', 'self', 'document', 'AnalysisStats', 'navigator', 'performance', 'localStorage', 'indexedDB', 'Worker', 'Blob', 'URL', code)(
+        win,
+        win,
+        doc,
+        box.AnalysisStats,
+        { hardwareConcurrency: 4, userAgent: 'pool-realm' },
         {
-          getItem: function (k) { return Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null; },
-          setItem: function (k, v) { store[k] = String(v); }, removeItem: function (k) { delete store[k]; }
+          now: function () {
+            return 0;
+          }
         },
-        { open: function () { throw new Error('pool-realm: no idb'); } },
-        function () { throw new Error('pool-realm: no worker'); },
-        function () {}, { createObjectURL: function () { return 'blob:pool'; }, revokeObjectURL: function () {} }
+        {
+          getItem: function (k) {
+            return Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null;
+          },
+          setItem: function (k, v) {
+            store[k] = String(v);
+          },
+          removeItem: function (k) {
+            delete store[k];
+          }
+        },
+        {
+          open: function () {
+            throw new Error('pool-realm: no idb');
+          }
+        },
+        function () {
+          throw new Error('pool-realm: no worker');
+        },
+        function () {},
+        {
+          createObjectURL: function () {
+            return 'blob:pool';
+          },
+          revokeObjectURL: function () {}
+        }
       );
       if (!win.__T || win.__T.err) return { err: win.__T ? win.__T.err : 'hook did not run' };
-      win.__T.el = function (id) { return doc.getElementById(id); };
+      win.__T.el = function (id) {
+        return doc.getElementById(id);
+      };
       return win.__T;
     }
     var _POOL_HOOK = {
-      hf: "try { window.__T = { setPts: function (p) { PTS = p; }, analyze: analyze, result: function () { return RESULT; } }; } catch (e) { window.__T = { err: String(e) }; }",
-      ch: "try { window.__T = { setState: function (r, s, mn) { ROWS = r; SUBJ = s; minNights = mn; }, analyze: analyze, result: function () { return RESULT; } }; } catch (e) { window.__T = { err: String(e) }; }"
+      hf: 'try { window.__T = { setPts: function (p) { PTS = p; }, analyze: analyze, result: function () { return RESULT; } }; } catch (e) { window.__T = { err: String(e) }; }',
+      ch: 'try { window.__T = { setState: function (r, s, mn) { ROWS = r; SUBJ = s; minNights = mn; }, analyze: analyze, result: function () { return RESULT; } }; } catch (e) { window.__T = { err: String(e) }; }'
     };
 
     group('hrv-confound-analysis page · mutation-kill · the AHI < 5 healthy reference (Shrike HF7)', 'hrv-confound-analysis · pool-realm · mutation-kill · §∅', function (T) {
@@ -135534,8 +135607,12 @@
         return P.result();
       }
       var at5 = cohort(5);
-      var below = at5.filter(function (p) { return p.ahi < 5; }).length;
-      var atOrBelow = at5.filter(function (p) { return p.ahi <= 5; }).length;
+      var below = at5.filter(function (p) {
+        return p.ahi < 5;
+      }).length;
+      var atOrBelow = at5.filter(function (p) {
+        return p.ahi <= 5;
+      }).length;
       T.ok('anti-vacuity · the cohort has patients at exactly 5 that the two comparisons separate', atOrBelow > below && below >= 3, JSON.stringify({ below: below, atOrBelow: atOrBelow }));
       var r5 = run(at5);
       T.eq('🔴 HF7 · the healthy reference holds ONLY patients with AHI below 5 — one at exactly 5 stays out', r5.ref.n, below);
@@ -135554,7 +135631,9 @@
       if (P.err) return;
       function row(o) {
         var r = { seed: 0, age: 50, glyc: 'normal', arc: 'fast', night: 0, ahi: 10, gluc: 'flat', cpap: false, rmssd: 40, gMean: 100, gCV: 12, nHypo: null, nHypoWin: null, dawn: null };
-        Object.keys(o).forEach(function (k) { r[k] = o[k]; });
+        Object.keys(o).forEach(function (k) {
+          r[k] = o[k];
+        });
         return r;
       }
       function run(rows) {
