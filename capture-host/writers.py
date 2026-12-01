@@ -534,8 +534,7 @@ class _FlushHealth:
         """Record one completed barrier. Called FROM THE WORKER THREAD — assignments only, no I/O."""
         self._fsync_pending = False
         self.fsync_last_ms = ms
-        if self.fsync_max_ms is None or ms > self.fsync_max_ms:
-            self.fsync_max_ms = ms
+        self.fsync_max_ms = ms if self.fsync_max_ms is None else max(self.fsync_max_ms, ms)
         if ms >= self.SLOW_FSYNC_MS and not self._slow_said:
             self._slow_said = True  # once per file: the onset is the fact, the max is in STATUS
             # ⚠️ NO LONGER "on the event loop" — that clause was true of the old call site and would be

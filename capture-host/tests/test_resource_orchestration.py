@@ -859,3 +859,14 @@ def test_EVERY_PER_POLL_TREE_WALK_IS_TO_THREADED():
     # and no poller calls them inline any more
     assert not re.search(r"^\s+(?:protect|current) = (?:diskguard\.active_nights|_current_night)\(", src, re.M)
     assert not re.search(r"for night in nightarchive\.pending_nights\(", src)
+
+
+def test_note_fsync_clears_pending_keeps_the_max_and_names_the_path_in_its_warning(caplog):
+    h = writers._FlushHealth("/tmp/the-file.txt")
+    h._fsync_pending = True
+    with caplog.at_level("WARNING"):
+        h.note_fsync(300.0)
+    assert h._fsync_pending is False
+    assert "/tmp/the-file.txt: SLOW fsync 300 ms" in caplog.text
+    h.note_fsync(10.0)
+    assert (h.fsync_max_ms, h.fsync_last_ms) == (300.0, 10.0)

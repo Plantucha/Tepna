@@ -800,7 +800,11 @@ function selftest() {
   const skipped = decompose({ n: 30868, hostSpanMs: 247100, devSpanMs: 247300, stepNomMs: step, stepTrueMs: step, gapMs: 0, skippedSteps: 224, axisPpm: -800 });
   eq('a dropout the axis did span is device-counted-skips', skipped.cause, 'device-counted-skips');
   const unstepped = decompose({ n: 2296, hostSpanMs: 20000, devSpanMs: 18260, stepNomMs: step, stepTrueMs: null, gapMs: 0, skippedSteps: 0, axisPpm: 95000 });
-  eq('no measured step names no cause and no jitter', [unstepped.cause, unstepped.causePpm, unstepped.termsMeasured, unstepped['host-stamp-jitter'], unstepped['undelivered-samples'], unstepped['drawn-constant-error']], [null, null, false, null, null, null]);
+  eq(
+    'no measured step names no cause and no jitter',
+    [unstepped.cause, unstepped.causePpm, unstepped.termsMeasured, unstepped['host-stamp-jitter'], unstepped['undelivered-samples'], unstepped['drawn-constant-error']],
+    [null, null, false, null, null, null]
+  );
   eq('a measured step says its terms were measured', pure.termsMeasured, true);
   const tail = decompose({ n: 2296, hostSpanMs: 18260, devSpanMs: 18260, stepNomMs: step, stepTrueMs: step, gapMs: 0, skippedSteps: 0, axisPpm: -5000 });
   eq('a rate the span identity does not hold is the end window', [tail.cause, Math.round(tail['end-window-median'])], ['end-window-median', -5000]);

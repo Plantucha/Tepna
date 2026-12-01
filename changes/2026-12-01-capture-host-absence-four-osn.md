@@ -11,5 +11,5 @@ Four capture-host outputs no longer write a zero for a value nobody measured.
   monitor already treats a null as no chip.
 - The adapter-HCI journal writes `probe_ms` empty on the two rows that were built without a probe,
   and `parse_row` reads an empty field as null.
-- `ring-rate-cause` decompose returns null for the cause, the loss term and the jitter term when no
-  delivered step was measured. A new `termsMeasured` flag says which case a row is in.
+- `ring-rate-cause` decompose returns null for the cause, the loss term and the jitter term when the night
+  has no delivered step. A new `termsMeasured` flag says which case a row is in.

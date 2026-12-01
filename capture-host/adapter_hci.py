@@ -83,8 +83,8 @@ def parse_row(line: str) -> dict | None:
     """The inverse of `row`; None for the header, a blank, or a malformed line (a torn last line on a
     live file must not take the night's verdict down with it)."""
     parts = line.rstrip("\n").split(";")
-    if len(parts) != 7 or parts[0] == "probed_ms":
-        return None
+    if len(parts) != 7:
+        return None  # the header has 7 fields too: its `probed_ms` fails the int() below and reads None
     try:
         return {
             "probed_ms": int(parts[0]),

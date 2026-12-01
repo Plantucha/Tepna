@@ -568,3 +568,16 @@ def test_a_pin_gone_all_night_with_no_other_radio_is_UNKNOWN_never_a_pass():
     v = ok(H.verdict_object(rows), "UNKNOWN")
     assert v["population"] == {"checked": 0, "eligible": 1, "excluded": 1}
     assert "no probe was determinable" in v["reason"]
+
+
+def test_row_writes_a_true_up_and_parse_row_reads_an_empty_last_field_with_its_newline():
+    assert H.row(T0, "hci0", "aa:bb:cc:dd:ee:ff", True, True, False, 5) == f"{T0};hci0;AA:BB:CC:DD:EE:FF;1;1;0;5"
+    back = H.parse_row(H.row(T0, "", "aa:bb:cc:dd:ee:ff", True, None, None, None) + "\n")
+    assert back is not None and back["probe_ms"] is None, (
+        "the trailing newline is stripped before the empty field is read"
+    )
+    assert H.parse_row(f"{T0};hci0;M;1;1;1;X") is None, (
+        "only the newline is stripped, so a stray letter is a torn field"
+    )
+    assert H.parse_row(f"{T0};probed_ms;M;1;1;1;5")["hci"] == "probed_ms", "only the first field names the header"
+    assert H.parse_row(f"{T0};hci0;M;1;1;1;5;9") is None, "eight fields is torn, not a row with a spare"
