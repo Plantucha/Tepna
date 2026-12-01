@@ -241,6 +241,26 @@ both coefficients on `detail`, so the next run on any slice reports agreement be
 re-derives this by hand. A constant series or a slice under three records publishes "not computable"
 with the reason, never 0.
 
+### 5f · The aai FAIL is diagnosed, 2026-12-01 (Heron) — the band, not the detector
+
+§5d's aai FAIL said the AAI reads 0.3047 of the expert arousal index and could not say why: an
+under-counting detector and a subset detector give the same ratio. `briefs/AAI-AROUSAL-CONSTRUCT-2026-12-01-BRIEF.md`
+separates them on the SAME held-out slice, with a threshold frozen before the run.
+
+- **The AAI's pulse surges ARE expert arousals** — median precision lift **1.8107** ±0.1733 over
+  chance (n 493), reproduced by a second, independent null at 1.791, and 347 of 493 records sit above
+  their own chance rate (sign test p < 1e-12). A detector firing on something else would read 1.0.
+- **It is a sparse subset:** recall **0.0355**, so it marks about 1 arousal in 28.
+- **1.382× of the gap is normalisation**, not detection: the expert index is per hour of SCORED
+  SLEEP and the shipped AAI is per hour of RECORDING. On matched denominators the ratio is 0.4485.
+- **The band encoded an agreement the tree had already measured as absent.** `OxyDex Reference.html`
+  has published "AAI runs at 0.236× the scored arousal index" since 2026-09-15 (`1e101758f`), 2.5
+  months before `de6f819bd` froze [0.8, 1.25].
+
+The band is NOT re-stated and the residue row stays OPEN. The run reproduced §5d's ratio to every
+printed digit (0.3046809654677978, n 494), so both sections speak about one population. Run record:
+`analysis/nsrr_aai_overlap_2026-12-01.json`, pooled figures only.
+
 ## Done when
 
 - [x] the owner has answered §5.1–5.3 (recorded here as a dated amendment, with the frozen bands) — **§5a, 2026-11-30**, from board #10139 item 2

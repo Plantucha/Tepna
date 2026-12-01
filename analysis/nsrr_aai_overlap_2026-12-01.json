@@ -1,0 +1,220 @@
+{
+ "schema": "tepna.analysis/1",
+ "name": "nsrr-aai-overlap-2026-12-01",
+ "what": "Does the AAI count too few arousals, or count a different event? The run measures the temporal association between OxyDex HR spikes and expert-scored SHHS1 arousals over the SAME held-out slice HELD-OUT-BAND-CAMPAIGN-2026-09-22-BRIEF section 5d scored, against a threshold frozen in git before the run. POOLED FIGURES ONLY, per the owner NSRR ruling: per-record rows and record names are deliberately absent. The rows sit in a deterministic shuffle order, so a row would name a record even with its id field removed. See AAI-AROUSAL-CONSTRUCT-2026-12-01-BRIEF.md.",
+ "order": "shuffledOrder(ids,'shhs1') — the default seed, so the slice is the one section 5d measured",
+ "slice": "positions 61-560 of 5136",
+ "skip": 60,
+ "generated": "2026-12-01T05:02:53.336Z",
+ "offered": 500,
+ "scored": 500,
+ "usable": 494,
+ "errored": 6,
+ "exclusions": {
+  "no scored arousals": 6
+ },
+ "tolerance": {
+  "preSec": 5,
+  "postSec": 15,
+  "note": "frozen in tools/nsrr-aai-overlap.mjs; the lift divides by the coverage share, so a wider window raises precision and chance together"
+ },
+ "discriminator": {
+  "liftAnalyticNull": {
+   "median": 1.8107,
+   "halfWidth": 0.1733,
+   "n": 493
+  },
+  "liftEmpiricalShiftNull": {
+   "median": 1.791,
+   "halfWidth": 0.193,
+   "n": 492
+  },
+  "precision": {
+   "median": 0.2195,
+   "halfWidth": 0.0176,
+   "n": 493
+  },
+  "analyticChanceRateIsArousalWindowCoverageShare": {
+   "median": 0.1162,
+   "halfWidth": 0.0058,
+   "n": 494
+  },
+  "empiricalNullPrecision": {
+   "median": 0.118,
+   "halfWidth": 0.0063,
+   "n": 493
+  },
+  "recallOfExpertArousals": {
+   "median": 0.0355,
+   "halfWidth": 0.0055,
+   "n": 493
+  },
+  "liftCeiling": {
+   "median": 8.6277,
+   "halfWidth": 0.6897,
+   "n": 494
+  },
+  "spo2DataCoveragePct": {
+   "median": 95.49,
+   "halfWidth": 0.5985,
+   "n": 494
+  }
+ },
+ "signTest": {
+  "what": "records whose own lift beats their own chance rate, two-sided sign test, ties excluded",
+  "above": 347,
+  "below": 146,
+  "tied": 0,
+  "n": 493,
+  "z": 9.0075,
+  "pTwoSided": 2.1071678713684704e-19,
+  "pTwoSidedBelow": null,
+  "note": "A normal approximation with a continuity correction. At this z its tail value carries far more digits than the approximation earns, so the brief quotes the bound p < 1e-12 and not the digits."
+ },
+ "ratios": {
+  "aaiOverExpertShippedDenominators": {
+   "median": 0.3047,
+   "halfWidth": 0.0299,
+   "n": 494
+  },
+  "aaiOverExpertBothPerSleepHour": {
+   "median": 0.4485,
+   "halfWidth": 0.0556,
+   "n": 494
+  },
+  "spikesOnlyOverExpertPerSleepHour": {
+   "median": 0.1743,
+   "halfWidth": 0.0417,
+   "n": 494
+  },
+  "recordingHoursOverScoredSleepHours": {
+   "median": 1.382,
+   "halfWidth": 0.0274,
+   "n": 494
+  }
+ },
+ "composition": {
+  "hrSpikesPerRecord": {
+   "median": 21,
+   "halfWidth": 2.8804,
+   "n": 494
+  },
+  "odi4EventsPerRecord": {
+   "median": 25,
+   "halfWidth": 4.6429,
+   "n": 494
+  },
+  "odi4ShareOfNumerator": {
+   "median": 0.5283,
+   "halfWidth": 0.0253,
+   "n": 494
+  },
+  "expertArousalsPerRecord": {
+   "median": 118,
+   "halfWidth": 6.2276,
+   "n": 494
+  },
+  "expertIndexPerScoredSleepHour": {
+   "median": 19.503,
+   "halfWidth": 1.1819,
+   "n": 494
+  },
+  "aaiPerRecordingHourShipped": {
+   "median": 5.881,
+   "halfWidth": 0.6631,
+   "n": 494
+  },
+  "recordingHours": {
+   "median": 8.758,
+   "halfWidth": 0.057,
+   "n": 494
+  },
+  "scoredSleepHours": {
+   "median": 6.033,
+   "halfWidth": 0.0911,
+   "n": 494
+  }
+ },
+ "verdict": {
+  "schema": "tepna.verdict/1",
+  "gate": "nsrr-score-pool:nsrr-aai-overlap",
+  "scope": "internal",
+  "status": "PASS",
+  "population": {
+   "checked": 493,
+   "eligible": 500,
+   "excluded": 7
+  },
+  "criterion": {
+   "name": "median_spike_precision_lift_over_chance",
+   "threshold": 1.5,
+   "unit": "ratio",
+   "direction": "gte",
+   "minN": 100,
+   "preStated": "frozen with this file — `git log --diff-filter=A -- tools/nsrr-aai-overlap.mjs` names the commit, which precedes every run"
+  },
+  "result": {
+   "label": "median per-record precision lift over the analytic chance rate",
+   "value": 1.8107,
+   "halfWidth": 0.1733,
+   "n": 493
+  },
+  "evidence": [
+   "tools/nsrr-score-pool.mjs",
+   "tools/nsrr-aai-overlap.mjs",
+   "/mnt/nas/nsrr/nsrr-shhs1/shhs/polysomnography/edfs/shhs1",
+   "/mnt/nas/nsrr/nsrr-shhs1/shhs/polysomnography/annotations-events-nsrr/shhs1",
+   "/tmp/claude-1000/-home-michal-Tepna/a0b83d10-17ee-41bf-a912-71de2c159526/scratchpad/heldout-overlap2.json"
+  ],
+  "reason": null,
+  "producedBy": {
+   "tool": "tools/nsrr-score-pool.mjs",
+   "commit": "e8dc6fb2d"
+  },
+  "at": "2026-12-01T05:02:53Z"
+ },
+ "population": {
+  "schema": "tepna.verdict/1",
+  "gate": "corpus-population",
+  "status": "PASS",
+  "scope": "internal",
+  "population": {
+   "checked": 5136,
+   "eligible": 5136,
+   "excluded": 0
+  },
+  "criterion": {
+   "name": "records_added_or_removed",
+   "threshold": 0,
+   "unit": "records",
+   "direction": "lte"
+  },
+  "result": {
+   "root": "/mnt/nas/nsrr/nsrr-shhs1/shhs/polysomnography/annotations-events-nsrr/shhs1",
+   "n": 5136,
+   "unit": "records",
+   "digest": "7b8e2a999fff",
+   "added": [],
+   "removed": [],
+   "openedAt": "2026-12-01T04:58:35Z",
+   "closedAt": "2026-12-01T05:02:53Z",
+   "maxCtimeMs": null,
+   "rule": "pairedWithAnEdf",
+   "ruleUnit": "records",
+   "ruleNote": "the caller's lister IS the rule for a records population, so the night questions do not bind"
+  },
+  "evidence": [
+   "tools/corpus-scope.mjs",
+   "docs/CORPUS-LOCATIONS.md",
+   "tools/nsrr-score-pool.mjs",
+   "tools/corpus-scope-core.mjs"
+  ],
+  "reason": null,
+  "producedBy": {
+   "tool": "tools/nsrr-score-pool.mjs",
+   "commit": "e8dc6fb2d3e414d87f3555f3a282cd1b243f2097"
+  },
+  "at": "2026-12-01T05:02:53Z"
+ },
+ "unscoredCount": 4642
+}
