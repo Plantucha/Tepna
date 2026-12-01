@@ -53,6 +53,9 @@
  *     --out <dir>        output root (default: uploads/trio) — one subdir per night
  *     --night <key>      only this night (YYYY-MM-DD); repeatable
  *     --limit <n>        process at most n nights — the n this run will DO, taken after the order below
+ *     --deadline <spec>  stop before this moment instead of dying under a supervisor's kill: `90m`,
+ *                        `2.5h`, `600s`, or epoch SECONDS. A night starts only while the time left
+ *                        covers it; absent means NO deadline, never a default cap (§∅)
  *     --oldest-first     dispatch oldest night first (DEFAULT: newest first, so a run that is killed
  *                        at a time cap has folded the most recent captures, not re-folded a backlog)
  *     --min-hours <h>    skip a recording shorter than h hours (default 3)
@@ -145,7 +148,7 @@ if (IS_CLI) {
   refuseUnknownArgvOrExit(
     argv,
     {
-      valued: ['--src', '--out', '--night', '--limit', '--min-hours', '--min-overlap', '--night-band', '--jobs', '--cpap', '--only-node'],
+      valued: ['--src', '--out', '--night', '--limit', '--min-hours', '--min-overlap', '--night-band', '--jobs', '--cpap', '--only-node', '--deadline'],
       boolean: [
         '--keep-daytime',
         '--oldest-first',
@@ -194,6 +197,14 @@ const evidenceOut = () => {
 };
 const ONLY = optAll('--night');
 const LIMIT = parseInt(opt('--limit', '0'), 10) || 0;
+/* READ ONCE, so every later check measures against the SAME moment. A relative spec resolved per
+   check would move the wall forward on each one, which is a wall that never arrives. */
+const DEADLINE = parseDeadline(opt('--deadline', ''), Date.now());
+if (IS_CLI && DEADLINE.bad) {
+  console.error(`--deadline: cannot read ${JSON.stringify(DEADLINE.bad)} — use 90m, 2.5h, 600s, or epoch seconds`);
+  process.exit(2);
+}
+const DEADLINE_MS = DEADLINE.at;
 /* the QUALITY tolerance beside the 15 bpm fault gate — the value the residue measured with, above the
    ~0.44–1 bpm σ the corpus estimates and below any fault a device could produce */
 const HR_QUALITY_TOL_BPM = 3;
@@ -670,11 +681,17 @@ function writeVerdicts(list, { dry }) {
    only that the run stopped: a cause fitted to whichever field happens to be present is the §∅ shape.
    A kill that lands on a run already stopped at a split reports both, because both are true and the
    operator needs the split to decide whether to resume. */
+/* A DEADLINE IS A THIRD CAUSE, and it is neither of the two above: the run stopped itself, at a moment
+   the caller set, with every night it started finished. Folding it into `stopReason` would publish "a
+   code split" for a stop that had none — the fitted-cause shape this function exists to refuse. */
 function stopSentence(o) {
   const killed = typeof o.stoppedBy === 'string' && o.stoppedBy ? `the run was killed by ${o.stoppedBy}` : null;
   const split = typeof o.stopReason === 'string' && o.stopReason ? `the run stopped at a code split (${o.stopReason})` : null;
+  const timed = typeof o.deadlineReason === 'string' && o.deadlineReason ? `the run stopped at its deadline (${o.deadlineReason})` : null;
   if (killed && split) return `${killed} after it stopped at a code split (${o.stopReason})`;
-  return killed || split || 'the run stopped before it reached every planned night';
+  if (killed && timed) return `${killed} after it stopped at its deadline (${o.deadlineReason})`;
+  if (split && timed) return `${split}, and it had already stopped at its deadline (${o.deadlineReason})`;
+  return killed || split || timed || 'the run stopped before it reached every planned night';
 }
 function foldVerdict(landed, opts) {
   const o = opts || {};
@@ -988,6 +1005,56 @@ function onceOnly(fn) {
     return 'done';
   };
 }
+/* ── ⏱ THE DEADLINE — STOP BEFORE A CAP, RATHER THAN DIE UNDER IT ────────────────────────────────
+ * MEASURED on vigil, the two 3 h runs of 2026-11-30 and 2026-12-01 (`journalctl -u tepna-fold`): each
+ * STARTED 37 of 57 planned nights, each was SIGTERMed at the unit's `TimeoutStartSec=10800`, and each
+ * left ONE night in flight. The 2026-12-01 kill landed 2.23 min into 2026-11-11, whose folder then
+ * held 1 of the 6 files a folded night carries, and no stamp. `clearNightOutputs` empties a night's
+ * folder before recomputing it, so a kill inside that window is the one moment at which a night holds
+ * FEWER exports than it did before the run.
+ *
+ * The signal flush above already saves the run record and the verdict, so a deadline adds three things
+ * and not a fourth:
+ *   1. no night is in flight at the end, so no folder is left part-written and unstamped;
+ *   2. the run ENDS rather than dies, so the unit's own handoff step runs and the journal reads a
+ *      success with a verdict beside it — not a daily `Result=timeout` no reader can tell from a break;
+ *   3. the 2.23 min and 3.48 min those two runs spent on a night they could not finish are not spent.
+ * It folds NO extra night. The cap is the owner's to raise, and the dispatch order decides WHICH
+ * nights a capped run folds.
+ *
+ * ∅ ABSENT IS NULL: no `--deadline` means no deadline. A default cap invented here would be a wall
+ * with no author, and a run that stopped at it would report a limit nobody set.
+ */
+/* THE TIME A FRESH NIGHT NEEDS, as a floor under whatever this run has measured. The box's own two
+   runs give 73 night durations: p50 4.57 min, p90 5.90 min, max 7.35 min. 8 min is the max plus a
+   margin, and the run raises it to its OWN slowest night as soon as it has one — a slower box
+   corrects the floor upward by measuring, never by a constant edited for it. */
+const FOLD_NIGHT_BUDGET_MS = 8 * 60e3;
+/* `{ at, bad }`, pure: `at` is the moment in floating ms, `bad` is the spec this refuses. THREE
+   outcomes, never two: absent (no deadline), a moment, and a spec that means nothing. A garbage spec
+   read as "no deadline" is the §4b shape — a limit the operator set, silently not applied. */
+function parseDeadline(spec, nowMs) {
+  const s = String(spec == null ? '' : spec).trim();
+  if (!s) return { at: null, bad: null };
+  const rel = /^([0-9]+(?:\.[0-9]+)?)(s|m|h)$/.exec(s);
+  if (rel) return { at: nowMs + Math.round(parseFloat(rel[1]) * { s: 1e3, m: 60e3, h: 3600e3 }[rel[2]]), bad: null };
+  /* Epoch SECONDS, the form a supervisor with a wall passes (prior art: `AI_PROBE_DEADLINE` in
+     `tools/ai-probe-overnight.sh`). 10 digits, so a 4-digit year or a minute count cannot read as one. */
+  if (/^[0-9]{10,}$/.test(s)) return { at: Number(s) * 1000, bad: null };
+  return { at: null, bad: s };
+}
+function nightBudgetMs(slowestMs) {
+  return Math.max(FOLD_NIGHT_BUDGET_MS, Number.isFinite(slowestMs) && slowestMs > 0 ? slowestMs : 0);
+}
+/* THE STOP, or null — pure, so `--selftest` pins it. It answers one question: may the pool start
+   ANOTHER night? A night already begun is never cut here (see the worker loop), because a half-folded
+   night is the state this exists to avoid. */
+function deadlineStopAt({ nowMs, deadlineMs, budgetMs }) {
+  if (!Number.isFinite(deadlineMs)) return null;
+  const leftMs = deadlineMs - nowMs;
+  if (leftMs >= budgetMs) return null;
+  return { leftMs, budgetMs, reason: `${Math.max(0, Math.round(leftMs / 1000))}s left of the deadline, under the ${Math.round(budgetMs / 1000)}s a night needs` };
+}
 if (flag('--selftest')) {
   const D = Date.UTC(2026, 6, 25); // floating wall-clock midnight, per the Clock Contract
   const at = (day, h, m = 0) => D + day * 86400e3 + h * 3600e3 + m * 60e3;
@@ -1285,6 +1352,45 @@ if (flag('--selftest')) {
   eq('stop sentence · the code-split wording is unchanged', stopSentence({ stopReason: 'orchestrator-split' }), 'the run stopped at a code split (orchestrator-split)');
   eq('stop sentence · a cause stated in neither field claims neither (∅)', stopSentence({}), 'the run stopped before it reached every planned night');
   eq('stop sentence · a non-string signal is no signal, never the number 15', stopSentence({ stoppedBy: 15 }), 'the run stopped before it reached every planned night');
+  /* ── ⏱ THE DEADLINE. Three outcomes from `parseDeadline`, the budget floor, and the one boundary
+     the stop turns on. The ∅ cases come first: each of them would otherwise hand the pool a wall
+     nobody set, or read a wall the operator did set as absent. */
+  eq('stop sentence · a deadline is its OWN cause, never a code split', stopSentence({ deadlineReason: '143s left' }), 'the run stopped at its deadline (143s left)');
+  eq(
+    'stop sentence · a kill on a run already at its deadline reports both',
+    stopSentence({ stoppedBy: 'SIGTERM', deadlineReason: '143s left' }),
+    'the run was killed by SIGTERM after it stopped at its deadline (143s left)'
+  );
+  eq(
+    'stop sentence · a split after a deadline stop reports both too',
+    stopSentence({ stopReason: 'orchestrator-split', deadlineReason: '143s left' }),
+    'the run stopped at a code split (orchestrator-split), and it had already stopped at its deadline (143s left)'
+  );
+  const DL_NOW = Date.UTC(2026, 11, 1, 15, 0, 0);
+  eq('∅ deadline · an absent spec is NO deadline, never a cap of zero', JSON.stringify(parseDeadline('', DL_NOW)), JSON.stringify({ at: null, bad: null }));
+  eq('∅ deadline · an undefined spec invents none either', parseDeadline(undefined, DL_NOW).at, null);
+  eq('deadline · a spec it cannot read is REFUSED BY NAME, never read as absent', parseDeadline('90 minutes', DL_NOW).bad, '90 minutes');
+  eq('deadline · a bare minute count is not epoch seconds', parseDeadline('90', DL_NOW).bad, '90');
+  ok('deadline · 90m is ninety minutes from the moment it was read', parseDeadline('90m', DL_NOW).at - DL_NOW, 90 * 60e3);
+  ok('deadline · 2.5h is two and a half hours', parseDeadline('2.5h', DL_NOW).at - DL_NOW, 2.5 * 3600e3);
+  ok('deadline · 600s is ten minutes', parseDeadline('600s', DL_NOW).at - DL_NOW, 600e3);
+  ok('deadline · ten digits are epoch SECONDS, an absolute moment', parseDeadline('1800000000', DL_NOW).at, 1800000000e3);
+  ok('deadline · the budget floor is the measured 8 min', nightBudgetMs(0), 8 * 60e3);
+  ok('deadline · a slower night of THIS run raises the floor', nightBudgetMs(11 * 60e3), 11 * 60e3);
+  ok('∅ deadline · an unmeasured slowest night leaves the floor, never a NaN budget', nightBudgetMs(NaN), 8 * 60e3);
+  eq('∅ deadline · no deadline never stops the pool', deadlineStopAt({ nowMs: DL_NOW, deadlineMs: null, budgetMs: 8 * 60e3 }), null);
+  eq('deadline · a night that fits is started', deadlineStopAt({ nowMs: DL_NOW, deadlineMs: DL_NOW + 9 * 60e3, budgetMs: 8 * 60e3 }), null);
+  eq('deadline · exactly enough for one night is enough', deadlineStopAt({ nowMs: DL_NOW, deadlineMs: DL_NOW + 8 * 60e3, budgetMs: 8 * 60e3 }), null);
+  eq(
+    'deadline · one second short stops the pool, and says both numbers',
+    deadlineStopAt({ nowMs: DL_NOW, deadlineMs: DL_NOW + 8 * 60e3 - 1000, budgetMs: 8 * 60e3 }).reason,
+    '479s left of the deadline, under the 480s a night needs'
+  );
+  eq(
+    'deadline · a moment already past reports no negative time left',
+    deadlineStopAt({ nowMs: DL_NOW, deadlineMs: DL_NOW - 60e3, budgetMs: 8 * 60e3 }).reason,
+    '0s left of the deadline, under the 480s a night needs'
+  );
   // inputContent reads real files: two synthetic inputs in a scratch dir, removed after.
   {
     const tmp = mkdtempSync(join(os.tmpdir(), 'trio-content-'));
@@ -3871,9 +3977,11 @@ if (!CHILD && work.length >= 1 && (work.length > 1 || planConcurrency().jobs > 1
      logged). A night still folding when the signal lands is counted on the exports it has written by
      then — the verdict speaks for the tree as it is at the stop, which is what the resume reads. */
   const recordRun = onceOnly(({ stoppedBy }) => {
-    const unreached = stoppedBy || codeStop ? unreachedNights() : [];
+    const unreached = stoppedBy || codeStop || deadlineStop ? unreachedNights() : [];
     console.log(foldLedgerLine(writeFoldLedger(trio, { dry: DRY, notAttempted: unreached, stoppedBy })));
-    console.log(foldVerdictLine(writeFoldVerdict(plannedByKey, gateRun, { stopped: unreached, stopReason: codeStop && codeStop.reason, stoppedBy })));
+    console.log(
+      foldVerdictLine(writeFoldVerdict(plannedByKey, gateRun, { stopped: unreached, stopReason: codeStop && codeStop.reason, stoppedBy, deadlineReason: deadlineStop && deadlineStop.reason }))
+    );
   });
   for (const sig of FLUSH_SIGNALS) {
     const onSignal = () => {
@@ -3897,6 +4005,8 @@ if (!CHILD && work.length >= 1 && (work.length > 1 || planConcurrency().jobs > 1
     process.on(sig, onSignal);
   }
   let codeStop = null; // the LATCH: { reason, night, node, child } of the FIRST child that did not run our code
+  let deadlineStop = null; // the LATCH: the deadline check that refused to START another night
+  let slowestNightMs = 0; // this run's own slowest night, which raises the budget the check reserves
   let done = 0,
     failed = 0;
   const oomRetry = []; // nights that died of heap exhaustion, retried ALONE after the pool drains
@@ -4058,8 +4168,25 @@ if (!CHILD && work.length >= 1 && (work.length > 1 || planConcurrency().jobs > 1
         res();
       }
     });
+  /* THE DEADLINE IS CHECKED AT A NIGHT BOUNDARY, never inside one. A split night's legs share ONE
+     stamp and ONE cleared folder, so a stop between them leaves exactly the part-written night the
+     deadline exists to prevent: a leg of a night this run has ALREADY begun runs whatever the clock
+     says. The peek and the shift below sit in one synchronous step, so two workers cannot both take
+     the head. A night that overruns the budget still meets the supervisor's kill, as it does today —
+     the budget narrows that window, it does not close it. */
   const workers = Array.from({ length: Math.min(plan.jobs, queue.length) }, async () => {
-    while (queue.length && !codeStop) await runOne(queue.shift());
+    while (queue.length && !codeStop && !deadlineStop) {
+      if (!(queue[0].node && nightStart.has(queue[0].p.key))) {
+        const stop = deadlineStopAt({ nowMs: Date.now(), deadlineMs: DEADLINE_MS, budgetMs: nightBudgetMs(slowestNightMs) });
+        if (stop) {
+          deadlineStop = stop;
+          break;
+        }
+      }
+      const startedMs = Date.now();
+      await runOne(queue.shift());
+      slowestNightMs = Math.max(slowestNightMs, Date.now() - startedMs);
+    }
   });
   await Promise.all(workers);
 
@@ -4105,6 +4232,10 @@ if (!CHILD && work.length >= 1 && (work.length > 1 || planConcurrency().jobs > 1
   console.log(`wall-clock    : ${secs.toFixed(0)}s  (${(secs / Math.max(1, work.length)).toFixed(0)}s/night at ${plan.jobs}×${splitNodes ? `, nodes split ${TRIO_NODES.length}-way` : ''})`);
   const notReached = unreachedNights();
   if (codeStop) console.log(codeSplitReport(codeStop, { parent: CODE_VERSION, planned: work.length, attempted: attempted.size, notReached }));
+  /* The stop is reported BEFORE the record, in the operator's own units: which nights it reached, how
+     much of the deadline was left, and that the unreached nights are a resume and not a failure. */
+  if (deadlineStop)
+    console.log(`\n⏱ deadline    : stopped after ${attempted.size} of ${work.length} planned night(s) — ${deadlineStop.reason}; ${notReached.length} never examined, which a resume re-plans`);
   recordRun({ stoppedBy: null });
   console.log(`\nnext: node tools/tch-multinight.mjs --dir ${opt('--out', 'uploads/trio')}`);
   /* EXIT 3 IS THE SPLIT, and it is distinct from 1 on purpose: a child failure is a night to look at,
