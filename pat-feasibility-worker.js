@@ -293,9 +293,9 @@ function ecgRpeakTimes(text, runsText, opts) {
    DELIBERATE DIFFERENCE: this copy is ES5, because the build inlines this file as a classic blob
    worker. `Float32Array.from` becomes an indexed copy; the rule it runs is the source's rule.
    The source's own comment states the honesty guarantee: a held sample can shape a filter tail, and
-   `gapBeats` still drops every beat whose foot-to-peak span touches a gap. Since 2026-11-30 the
-   caller runs that drop too: `ppgFootTimes` calls the node's exported `PPGDSP.gapBeats` after its
-   consensus, so the hold and the drop arrive together, as they do in the node. */
+   `gapBeats` still drops every beat whose foot-to-peak span touches a gap. With `opts.holdGaps`
+   the caller runs that drop too: `ppgFootTimes` calls the node's exported `PPGDSP.gapBeats` after
+   its consensus, so the hold and the drop arrive together, as they do in the node. */
 function holdOverGaps(x, gap) {
   var y = new Float32Array(x.length);
   for (var i = 0; i < x.length; i++) y[i] = x[i];
@@ -365,13 +365,16 @@ function ppgFootTimes(text, runsText, opts) {
      channel, so a blanking run the file itself marks invalid reads here as a plausible diastole.
      Wren measured the move on 2026-09-26: the finger feet shift by a constant -0.74..-0.49 ms per
      night on 68 of 70 ring nights, and on 6 older nights 2.0-3.3 % of feet move past 40 ms.
-     THE DEFAULT HOLDS since 2026-11-30 (decision #10512, Crane, under §7; the owner can overrule
-     it). Before that date the hold was opt-in and the census measured the move. Now the leg runs the
-     node's rule: hold, then drop every foot that touches a marker (`PPGDSP.gapBeats`, below). The
-     mask is the node's own `rec.gap`, so the PAT tools and PpgDex never disagree on which rows are
-     absent. `opts.holdGaps === false` is the RAW leg, and `tools/pat-mask-census.mjs` alone asks
-     for it, so that it can measure the move over the shipped function and not over a copy. */
-  var _hold = !(opts && opts.holdGaps === false);
+     THE MASK IS OPT-IN. A truthy `opts.holdGaps` runs the node's rule: hold, then drop every foot
+     that touches a marker (`PPGDSP.gapBeats`, below). The mask is the node's own `rec.gap`, so the
+     PAT tools and PpgDex agree on which rows are absent when a caller asks for it. Absent or false,
+     the leg is RAW and runs as it did before 2026-11-30.
+     #6366 (decision #10512) made the mask the default on 2026-11-30. The full corpus census then
+     walked 3,893 recordings and moved 338 of 869 judged ring recordings past the bar Wren
+     pre-stated on 2026-09-26, so decision #10704 (Kestrel, 2026-12-01) put the default back. A new
+     attempt to make it the default needs a new pre-statement, and the full census is its gate.
+     `tools/pat-mask-census.mjs` calls both legs over this shipped function. */
+  var _hold = !!(opts && opts.holdGaps);
   var chIn =
     _hold && rec.gap
       ? rec.ch.map(function (c) {
