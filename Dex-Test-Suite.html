@@ -2205,7 +2205,13 @@ const APP_COVERAGE = [
       // code paths agree" test feeds compute() the SAME allRows the app exports; both run the one
       // shared hrvBuildNodeExport → byte-identical.
       if(typeof win.exportGanglior==='function' && win.HRVDex){
-        const appRows = ((Array.isArray(win.allRows) ? win.allRows : []) || []).filter(r=>r && isFinite(r._tMs));
+        // ∅ — hand compute() `allRows` ITSELF, not a filtered copy. `.filter()` returns a plain
+        // array and drops the drop-count rider `commitRows` attached, so a filtered copy made this
+        // diff read `rowsDropped: null` against the app's measured counts and call a correct export
+        // a mismatch. `compute()` applies the app's own `isFinite(_tMs)` filter internally
+        // (`hrvdex-dsp.js:_hrvRowsFromInput`) and carries the rider across it, so the two paths see
+        // the same rows AND the same count.
+        const appRows = Array.isArray(win.allRows) ? win.allRows : [];
         const cmp = win.HRVDex.compute({rows: appRows}, {kernel: win.DexKernel||null});
         const appExp = await captureAppExport(win, ()=>win.exportGanglior());
         add(g, 'HRVDex app export captured (no download side-effect)', !!appExp);

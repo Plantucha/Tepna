@@ -1646,10 +1646,20 @@
   // SignalFrame(hrv).samples | rows[] | {text} → the per-measurement row array.
   function _hrvRowsFromInput(input) {
     if (input == null) return null;
-    if (Array.isArray(input))
-      return input.filter(function (r) {
+    if (Array.isArray(input)) {
+      /* ∅ — the THIRD filter on this path that drops the count rider (`:303` names the first,
+         `:232` the second). `.filter()` returns a plain array, so a caller that hands `compute()`
+         the very array `commitRows` counted into got `rowsDropped: null` back, while the app's own
+         export of the same rows published the measurement. Carry the rider, under the same
+         condition the other two use: a filter that removed a row moved the population under the
+         count, and a count that no longer describes its population is `null`, never a 0. */
+      var _kept = input.filter(function (r) {
         return r && isFinite(r._tMs);
       });
+      var _inRider = /** @type {any} */ (input).rowsDropped;
+      /** @type {any} */ (_kept).rowsDropped = _kept.length === input.length && _inRider ? _inRider : null;
+      return _kept;
+    }
     if (input.samples != null) return _hrvRowsFromInput(input.samples);
     if (input.rows != null) return _hrvRowsFromInput(input.rows);
     if (typeof input.text === 'string') return _hrvParseSummaryRows(input.text);

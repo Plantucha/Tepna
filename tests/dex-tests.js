@@ -1110,6 +1110,37 @@
         T.eq('CONTROL · a measured 0 adds nothing — the file lost nothing and says so by silence', lost({ total: 0, short: 0, stamp: 0 }), '');
         T.ok('an UNKNOWN count says so, and never borrows the clean case', /unknown/.test(lost(null)), JSON.stringify(lost(null)));
       }
+
+      /* 6 · `compute()` carries the rider across its OWN input filter. This is the leg the browser
+         diff caught: `_hrvRowsFromInput` filters a caller's array, and the plain array it returned
+         lost the rider, so `compute({rows})` answered `null` over the very rows the app exported
+         with a measured count. The two paths now agree because both carry, not because the test
+         reattached anything. */
+      var HC = env.HRVDex || null;
+      if (!HC || typeof HC.compute !== 'function') {
+        T.skip('HRVDex.compute available', 'HRVDex namespace not co-loaded in this runner');
+      } else {
+        var carried = parsed.slice();
+        carried.rowsDropped = parsed.rowsDropped;
+        var cOut = HC.compute({ rows: carried }, { kernel: null });
+        T.eq('compute({rows}) publishes the caller-measured drop total', cOut && cOut.recording.rowsDropped && cOut.recording.rowsDropped.total, 1);
+        T.eq('…and its stamp member', cOut && cOut.recording.rowsDropped && cOut.recording.rowsDropped.stamp, 1);
+        T.eq('…and the surviving population is unchanged by the carry', cOut && cOut.recording.measurements, 3);
+        /* The app export and compute() over the SAME counted rows must agree. A null on either side
+           is the defect this unit opened on, so compare the two VALUES, not one against a literal. */
+        var appOut = H.hrvBuildNodeExport(carried, { kernel: null });
+        T.eq('app builder ≡ compute() on the drop count (the browser diff reads this)', JSON.stringify(cOut.recording.rowsDropped), JSON.stringify(appOut.recording.rowsDropped));
+        /* CONTROL · an uncounted array still answers null. The carry must not manufacture a 0. */
+        var cOut2 = HC.compute({ rows: parsed.slice() }, { kernel: null });
+        T.eq('CONTROL · compute() over an uncounted array answers null, not 0', cOut2 && cOut2.recording.rowsDropped, null);
+        /* A filter that DID remove a row nulls the count: the population moved under it. One row
+           carries a non-finite _tMs, so `_hrvRowsFromInput` drops it. */
+        var withDead = parsed.slice();
+        withDead.push({ _tMs: Number.NaN });
+        withDead.rowsDropped = parsed.rowsDropped;
+        var cOut3 = HC.compute({ rows: withDead }, { kernel: null });
+        T.eq('a filter that removed a row nulls the count — it no longer describes its population', cOut3 && cOut3.recording.rowsDropped, null);
+      }
     });
 
     /* ── §∅ · THE 2026-11-30 MUTATION SWEEP, PINNED ───────────────────────────────────────────────
