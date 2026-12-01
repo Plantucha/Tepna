@@ -107108,7 +107108,11 @@
            glucodex-registry.js, and two of them are the registry's names for a SUM the per-day row
            writes — `timeBelow` for the two below-range bands and `timeAbove` for the two above — so
            this row is also the check that the sum kept the graded id rather than inventing one. */
-        { node: 'GlucoDex', cross: env.GluCross, resolver: env.GlucoRegistry, defsKey: 'GLU_DEFS' }
+        { node: 'GlucoDex', cross: env.GluCross, resolver: env.GlucoRegistry, defsKey: 'GLU_DEFS' },
+        /* MotionDex joins 2026-12-01 (Shrike MUT item 34, motiondex D1). `motiondex-cross.js` names the
+           registry as the source of its units, and before this row nothing held the copy equal: erasing
+           `immobileFrac.unit` in the registry left every gate green. */
+        { node: 'MotionDex', cross: env.MotionCross, resolver: env.MotionRegistry, defsKey: 'MOTION_DEFS' }
       ];
       var covered = false;
       NODES.forEach(function (N) {
@@ -107177,6 +107181,77 @@
         !!(env.PulseCross && Array.isArray(env.PulseCross.METRICS) && env.PulseCross.PULSE_DEFS),
         'PulseCross must expose its crossnight metric defs for parity gating'
       );
+    });
+
+    /* ════ Shrike MUT item 34 — the registry survivors (2026-12-01) ════
+       `MUT-2026-12-01-*-registry.md` planted the same arms in all nine node registries. Each leg below
+       is the one a REAL survivor needed; the equivalent arms (M3 everywhere, M4 where no label resolves
+       only through the index) carry no leg on purpose. */
+    group('Shrike MUT registry survivors — tier, citation, deny list and separators at every node', 'registry · badges · cohesion · §🎫 · known-answer', function (T) {
+      var MR = env.MetricRegistry;
+      var NODES = [
+        ['OxyDex', env.OxyRegistry],
+        ['ECGDex', env.EcgRegistry],
+        ['PpgDex', env.PpgRegistry],
+        ['PulseDex', env.PulseRegistry],
+        ['HRVDex', env.HrvRegistry],
+        ['GlucoDex', env.GlucoRegistry],
+        ['CPAPDex', env.CpapRegistry],
+        ['MotionDex', env.MotionRegistry],
+        ['EEGDex', env.EegRegistry]
+      ];
+      var wired = NODES.filter(function (n) {
+        return n[1] && n[1].REGISTRY && typeof n[1].badgeForLabel === 'function';
+      });
+      T.eq('all nine node resolvers and the engine are wired', [wired.length, !!(MR && MR.badge)], [9, true]);
+      if (wired.length !== 9 || !(MR && MR.badge)) return;
+
+      /* M6 (9/9 survived): the badge title carries the entry's citation. Every label that resolves to
+         its own entry must render exactly the engine's badge for that entry's tier AND cite. */
+      wired.forEach(function (n) {
+        var R = n[1],
+          checked = 0,
+          bad = [];
+        Object.keys(R.REGISTRY).forEach(function (id) {
+          var e = R.REGISTRY[id];
+          if (!e || !e.label || !e.cite || !e.evidence || R.idForLabel(e.label) !== id) return;
+          checked++;
+          if (R.badgeForLabel(e.label, true) !== MR.badge(e.evidence, e.cite)) bad.push(id);
+        });
+        T.ok(n[0] + ' · every self-resolving label renders its tier and its citation', checked > 0 && bad.length === 0, 'checked ' + checked + (bad.length ? ' · drift: ' + bad.join(', ') : ''));
+      });
+
+      /* M5 + M1 (cpap/motion): a recording-context row gets no tier, in either case. */
+      wired.forEach(function (n) {
+        T.eq(n[0] + ' · "date" / "Date" render no disc, never a fabricated experimental one', [n[1].badgeForLabel('date', true), n[1].badgeForLabel('Date', true)], ['', '']);
+      });
+      T.eq('HRVDex · "today" is recording context and renders no disc (hrvdex G1)', env.HrvRegistry.badgeForLabel('today', true), '');
+
+      /* M2 (eeg): an exact camelCase id resolves to itself at EVERY node, the generated one included. */
+      wired.forEach(function (n) {
+        var miss = Object.keys(n[1].REGISTRY).filter(function (id) {
+          return n[1].idForLabel(id) !== id;
+        });
+        T.ok(n[0] + ' · every registry id resolves to itself', miss.length === 0, miss.length ? 'lost: ' + miss.slice(0, 5).join(', ') : Object.keys(n[1].REGISTRY).length + ' ids');
+      });
+
+      /* G1 (motion/pulse/eeg): a separator or empty row is structure, never a graded row. */
+      T.eq('MotionDex · a "— Section —" separator renders no disc (motiondex G1)', env.MotionRegistry.badgeForLabel('— Cardiac —', true), '');
+      T.eq('PulseDex · the "— advanced / research —" separator renders no disc (pulsedex G1)', env.PulseRegistry.badgeForLabel('— advanced / research —', true), '');
+      T.eq('EEGDex · an empty label renders no disc (eegdex G1)', env.EegRegistry.badgeForLabel('', true), '');
+
+      /* G2 (cpap): a lower-case abbreviation from prose still finds its glossary entry. */
+      T.eq(
+        'CPAPDex · glossary folds case: "ahi" and "Ahi" read as "AHI"',
+        [env.CpapRegistry.glossary('ahi'), env.CpapRegistry.glossary('Ahi')],
+        [env.CpapRegistry.glossary('AHI'), env.CpapRegistry.glossary('AHI')]
+      );
+      T.ok('CPAPDex · …and "AHI" has an entry, so the leg above compares something', typeof env.CpapRegistry.glossary('AHI') === 'string' && env.CpapRegistry.glossary('AHI').length > 0);
+
+      /* pulsedex D1: the owner graded vo2gt `measured` (2026-08-04, AUDIT-FOLLOWUPS §5.3) — the one
+         directly-measured number in the table. A literal pin, because the badge follows the entry. */
+      T.eq('PulseDex · vo2gt stays measured (owner decision 2026-08-04)', env.PulseRegistry.REGISTRY.vo2gt && env.PulseRegistry.REGISTRY.vo2gt.evidence, 'measured');
+      T.eq('PulseDex · …and its label renders the measured disc', /ev-measured/.test(env.PulseRegistry.badgeForLabel('VO₂ GT', true)), true);
     });
 
     /* ════ Integrator evidence-grade mirror ≡ node registries ════
