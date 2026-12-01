@@ -312,6 +312,12 @@ export const ALLOW = [
     match: "srbLabel.innerHTML = (score != null ? evBadge('HRV Score') : '')",
     reason:
       "the sidebar readiness chip, read when this diff gave it the badge the hero already carried. `score` is tested against null and its value is never written into the markup. evBadge() returns MetricRegistry.badge() markup over the static registry key 'HRV Score', and that helper escapes its own attributes. The rest of the statement is the literal 'Readiness'."
+  },
+  {
+    file: 'integrator-render.js',
+    match: "box.innerHTML = emptyState('\u25a6', 'No timeline yet', 'The dated exports",
+    reason:
+      'the §2.6 refusal arm of renderTimeline, added when the timeline stopped answering an absent axis with Date.now(). All three arguments are literal strings written here — the glyph, the heading and the reason — so no record, node name, file name or event string reaches the call. emptyState interpolates its parameters into markup, and escaping them would escape the markup itself, which is the limit this table exists for. The sibling write at the top of the same function is the same statement over the same three literals.'
   }
 ];
 

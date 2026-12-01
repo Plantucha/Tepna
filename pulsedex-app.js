@@ -592,18 +592,22 @@ function renderComparison() {
 // timestamp (Clock Contract anchor priority: 14-digit / YYYYMMDD[_-]HHMMSS in the
 // name → floating wall-clock ms via Date.UTC). Polar exports embed it, e.g.
 // "Polar_H10_..._20260607_222133_RR.txt".
+/* §2.7 + ONE PARSER — the filename anchor goes through `DexClock.fileStamp`. That function scans the
+   MAXIMAL digit runs from the RIGHT, so a 14-digit device id cannot win over the session stamp, and it
+   validates each candidate through `parseTimestamp`'s 14-digit branch, where `_ckMk` round-trips the
+   calendar.
+
+   The local slice guard this replaces bounded RANGES only (`d >= 1 && d <= 31`), which is the defect
+   §2.7 names: `…_20260230_222133_…` passed it and `Date.UTC` rolled the anchor onto 2026-03-02.
+   `_pdT0FromName` is the ANCHOR, not a label — `t0Ms` dates the export filename, orders the
+   cross-night block and places the Integrator swimlane — so a rolled day moved a whole night, with
+   nothing flagged. `dex-ingest.js` and `cpapdex-app.js` each fixed their own copy of this; PulseDex
+   carries no `dex-ingest.js`, and it does carry `clock.js` (pulsedex-dsp.js aliases `DexClock` at
+   module evaluation), so delegating here is single-sourcing, not the undefined case of §👥.3. */
 function _pdT0FromName(name) {
   if (!name) return null;
-  const m = String(name).match(/(20\d{2})(\d{2})(\d{2})[ _-]?(\d{2})(\d{2})(\d{2})/);
-  if (!m) return null;
-  const y = +m[1],
-    mo = +m[2],
-    d = +m[3],
-    h = +m[4],
-    mi = +m[5],
-    s = +m[6];
-  if (mo < 1 || mo > 12 || d < 1 || d > 31 || h > 23 || mi > 59 || s > 59) return null;
-  return Date.UTC(y, mo - 1, d, h, mi, s); // floating wall-clock ms — getUTC* on read
+  const st = DexClock.fileStamp(name);
+  return st == null ? null : st.tMs; // floating wall-clock ms — getUTC* on read
 }
 
 function parseWelltoryCSV(txt) {
