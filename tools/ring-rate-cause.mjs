@@ -214,10 +214,13 @@ export function decompose({ n, hostSpanMs, devSpanMs, stepNomMs, stepTrueMs, gap
   const per = 1e6 / devSpanMs;
   const spanPpm = (hostSpanMs - devSpanMs) * per;
   const ratePpm = stepTrueMs == null ? null : (n - 1) * (stepTrueMs - stepNomMs) * per;
-  const lossPpm = gapMs * per;
+  /* ∅ — no measured step means `gapTimeMs` timed nothing (it returns 0 then) and the identity has no
+     rate term, so the loss and the residual are UNMEASURED, never 0 and never a jitter that is
+     really the whole span error. `termsMeasured` says which case a row is in. */
+  const termsMeasured = ratePpm != null;
+  const lossPpm = termsMeasured ? gapMs * per : null;
   const skipPpm = -(skippedSteps || 0) * stepNomMs * per;
-  const named = (ratePpm || 0) + lossPpm + skipPpm;
-  const jitterPpm = spanPpm - named;
+  const jitterPpm = termsMeasured ? spanPpm - (ratePpm + lossPpm + skipPpm) : null;
   /* The smoothing's own contribution, which is the part no identity can show: `hostAxis` reads the
      running median at the LAST anchor, not the span, and the clamped window biases it by five
      anchors' drift (`clock.js`, CLAUDE.md §7). On a short fragment this term is the whole answer. */
@@ -232,12 +235,12 @@ export function decompose({ n, hostSpanMs, devSpanMs, stepNomMs, stepTrueMs, gap
   let cause = null;
   let mag = -1;
   for (const [k, v] of Object.entries(terms)) {
-    if (Number.isFinite(v) && Math.abs(v) > mag) {
+    if (termsMeasured && Number.isFinite(v) && Math.abs(v) > mag) {
       mag = Math.abs(v);
       cause = k;
     }
   }
-  return { spanPpm, ...terms, cause, causePpm: cause ? terms[cause] : null, causeShare: Number.isFinite(axisPpm) && axisPpm !== 0 && cause ? terms[cause] / axisPpm : null };
+  return { spanPpm, ...terms, termsMeasured, cause, causePpm: cause ? terms[cause] : null, causeShare: Number.isFinite(axisPpm) && axisPpm !== 0 && cause ? terms[cause] / axisPpm : null };
 }
 
 /* Did the node publish this rate inside the floors it declares? Two independent reasons it may not
@@ -796,6 +799,9 @@ function selftest() {
   eq('a dropout the axis did not span is undelivered-samples', lossy.cause, 'undelivered-samples');
   const skipped = decompose({ n: 30868, hostSpanMs: 247100, devSpanMs: 247300, stepNomMs: step, stepTrueMs: step, gapMs: 0, skippedSteps: 224, axisPpm: -800 });
   eq('a dropout the axis did span is device-counted-skips', skipped.cause, 'device-counted-skips');
+  const unstepped = decompose({ n: 2296, hostSpanMs: 20000, devSpanMs: 18260, stepNomMs: step, stepTrueMs: null, gapMs: 0, skippedSteps: 0, axisPpm: 95000 });
+  eq('no measured step names no cause and no jitter', [unstepped.cause, unstepped.causePpm, unstepped.termsMeasured, unstepped['host-stamp-jitter'], unstepped['undelivered-samples'], unstepped['drawn-constant-error']], [null, null, false, null, null, null]);
+  eq('a measured step says its terms were measured', pure.termsMeasured, true);
   const tail = decompose({ n: 2296, hostSpanMs: 18260, devSpanMs: 18260, stepNomMs: step, stepTrueMs: step, gapMs: 0, skippedSteps: 0, axisPpm: -5000 });
   eq('a rate the span identity does not hold is the end window', [tail.cause, Math.round(tail['end-window-median'])], ['end-window-median', -5000]);
   eq(

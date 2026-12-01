@@ -365,7 +365,7 @@ def test_A_FRESH_FLUSH_HEALTH_STARTS_FROM_A_KNOWN_STATE(tmp_path):
     h = writers._FlushHealth(path)
     assert h.path == path, "the path is what every warning line names — a None here mislabels them all"
     assert h.failures == 0 and h.rows_lost == 0
-    assert h.fsync_max_ms == 0.0 and h.fsync_last_ms == 0.0
+    assert h.fsync_max_ms is None and h.fsync_last_ms is None, "no barrier timed is absence, not a fast barrier"
     assert h._failing is False, "a fresh writer is not failing, and `not None` would agree wrongly"
     assert h._slow_said is False, "nothing has been said yet"
     assert h._fsync_pending is False, "no barrier is outstanding before the first flush"

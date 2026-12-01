@@ -63,9 +63,9 @@ def _untri(s: str):
     return None if s == "" else s == "1"
 
 
-def row(probed_ms: float, hci: str, mac: str, pinned: bool, up, responds, probe_ms: float) -> str:
+def row(probed_ms: float, hci: str, mac: str, pinned: bool, up, responds, probe_ms: float | None) -> str:
     """One CSV row. `up` and `responds` are tri-state and an undeterminable one is written EMPTY, never 0
-    (§∅ — absence is not a number)."""
+    (§∅ — absence is not a number). `probe_ms` is empty too when this row timed no probe."""
     return ";".join(
         [
             str(int(probed_ms)),
@@ -74,7 +74,7 @@ def row(probed_ms: float, hci: str, mac: str, pinned: bool, up, responds, probe_
             "1" if pinned else "0",
             _tri(up),
             _tri(responds),
-            str(int(probe_ms)),
+            "" if probe_ms is None else str(int(probe_ms)),
         ]
     )
 
@@ -93,7 +93,7 @@ def parse_row(line: str) -> dict | None:
             "pinned": parts[3] == "1",
             "up": _untri(parts[4]),
             "responds": _untri(parts[5]),
-            "probe_ms": int(parts[6]),
+            "probe_ms": None if parts[6] == "" else int(parts[6]),
         }
     except ValueError:
         return None

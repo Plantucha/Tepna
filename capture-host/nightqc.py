@@ -1105,7 +1105,7 @@ def rate_reality(night_dir: str, devices: list[dict]) -> list[dict]:
 def _negotiated_fields(rec) -> dict:
     """The three sidecar fields, null-shaped when the night has no negotiation for this stream."""
     if not rec:
-        return {"negotiated_hz": None, "offered_hz": None, "negotiated_starts": 0}
+        return {"negotiated_hz": None, "offered_hz": None, "negotiated_starts": None}
     return {"negotiated_hz": rec["chosen"], "offered_hz": rec["offered"], "negotiated_starts": rec["starts"]}
 
 

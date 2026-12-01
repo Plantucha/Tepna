@@ -50,6 +50,10 @@ def test_row_writes_tri_state_as_empty_for_none_and_round_trips():
         "responds": False,
         "probe_ms": 12,
     }
+    # a synthesized row timed no probe: empty on disk, None back — never a measured 0 ms
+    r0 = H.row(T0, "", "aa:bb:cc:dd:ee:ff", True, None, None, None)
+    assert r0 == f"{T0};;AA:BB:CC:DD:EE:FF;1;;;"
+    assert H.parse_row(r0)["probe_ms"] is None
     assert H.parse_row(H.HEADER) is None and H.parse_row("") is None and H.parse_row("x;y") is None
     assert H.parse_row("abc;hci0;M;1;1;1;1") is None, "a torn line is None, not a crash"
 
@@ -267,7 +271,7 @@ def test_a_failed_enumeration_still_writes_the_pinned_radio_s_measured_row(tmp_p
             "pinned": True,
             "up": False,
             "responds": False,
-            "probe_ms": 0.0,
+            "probe_ms": None,
         }
     ]
     assert (tmp_path / H.FILE_NAME).read_text().count("\n") == 2
