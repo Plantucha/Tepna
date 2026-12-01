@@ -55,8 +55,11 @@ const DIR = arg('--dir', null);
 const ONLY = arg('--night', null);
 const WIN_MIN = +arg('--win', 5); // the HRV convention
 const BAR_MS = 60; // pat-gate.js BEAT_IQR_MAX_MS — mirrored, not re-derived
-const ECG_AXIS = arg('--ecg-axis', 'linear'); /* owner ruling 2026-11-06: measure first, so the
-   default stays the index form every published PAT number was computed on. */
+const ECG_AXIS = arg('--ecg-axis', 'linear'); /* the default stays the index form every published
+   PAT number here was computed on. The REASON changed on 2026-11-10: owner ruling 2026-11-06 said
+   measure first, Osprey's #4036 measured, and PR #4783 moved the SHARED default to `counter`,
+   owner-accepted. So this front door now diverges from the program default by choice, for
+   continuity with its own published numbers, and flipping it is an owner / PAT-program call. */
 
 /* A typoed axis must refuse at the front door. Both night loops below absorb a throw out of
    `beatsECG` and attribute it to the detector, so without this check `--ecg-axis bogus` reads as a
