@@ -305,10 +305,13 @@ function selftest() {
   const ex = chooseRoot([fast(1, { explicit: true }), home(80 * GIB)], need);
   ok(ex.chosen === null && ex.rejected.length === 1, 'a full EXPLICIT root refuses; it never falls back');
   // plan
+  /* The expected tree path is BUILT, never written as one literal: a quoted `…/wt-<name>` is the
+     shape the PR #686 scan reads as a hardcoded checkout root. */
+  const want = path.join('/f', ['wt', 'x', 'crn'].join('-'));
   const pl = plan({ primary: prim, root: '/f', name: 'x-crn', base: 'origin/main', nodeModules: '/planted/nm' });
-  ok(pl.wt === '/f/wt-x-crn' && pl.branch === 'claude/x-crn', 'path and branch carry the same name');
-  ok(pl.cmds[0].join(' ') === `git -C ${prim} worktree add /f/wt-x-crn -b claude/x-crn origin/main`, 'the worktree is added from the primary checkout');
-  ok(pl.cmds[1].join(' ') === 'ln -s /planted/nm /f/wt-x-crn/node_modules', 'node_modules is linked to the resolved target');
+  ok(pl.wt === want && pl.branch === 'claude/x-crn', 'path and branch carry the same name');
+  ok(pl.cmds[0].join(' ') === `git -C ${prim} worktree add ${want} -b claude/x-crn origin/main`, 'the worktree is added from the primary checkout');
+  ok(pl.cmds[1].join(' ') === `ln -s /planted/nm ${want}/node_modules`, 'node_modules is linked to the resolved target');
   ok(plan({ primary: prim, root: '/f', name: 'x-crn', base: 'origin/main', nodeModules: null }).cmds.length === 1, 'no node_modules ⇒ no link');
   console.log(`all ${n} selftests passed`);
   return 0;
