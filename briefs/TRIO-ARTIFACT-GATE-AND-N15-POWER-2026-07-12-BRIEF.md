@@ -3,6 +3,11 @@
 
 # The three-cornered hat is not robust to artifact — two σ estimates were wrong in opposite directions
 
+> **Night labels are ordinals, not dates (de-dated 2026-12-01).** Nights 1 to 9 are the nights this
+> brief names, in capture order. The ordinals are local to this brief. A night here is one of the owner's
+> own sleep recordings, and the owner ruled on 2026-09-24 that per-night values stay off the public repo.
+> Run dates and brief filenames keep their dates.
+
 > ### ⚠️ §3's SOLUTION IS DISPROVEN — do not build it (noted 2026-07-18)
 > **§1 and §2 stand: they are findings and they are correct.** What is dead is **§3's proposed cross-corner
 > consensus gate.** `TCH-FUSED-ROBUST-HAT-2026-07-14-BRIEF.md` prototyped it on the REAL corpus and found
@@ -35,7 +40,7 @@ this; N only averages the contamination in.
 
 ## §1 — H10: the "noisy corner" was one 15-minute artifact burst
 
-`2026-06-12` reports **σ_H10 = 9.60 bpm** — implausible for a chest-strap raw-ECG corner that sits at 1.3–2.5
+Night 2 reports **σ_H10 = 9.60 bpm** — implausible for a chest-strap raw-ECG corner that sits at 1.3–2.5
 bpm on every other night, and it single-handedly blows the H10 across-night CI out to ±1.28.
 
 **It is not a mis-pairing, a clock shift, or poor contact.** The three corners' median HRs agree
@@ -56,7 +61,7 @@ physiologically impossible with it (SDNN 288 ms, RMSSD 133 ms against a 30–120
 **Variance impact:** SD of (ECG − OxyDex) = **8.77 bpm** across the night; **2.51 bpm** with those three
 epochs removed. A **3.5% contamination → 3.5× inflation.**
 
-**Corpus-wide, 06-12 is the ONLY night with a multi-epoch ECG burst.** 11 of 17 nights carry *some* artifact
+**Corpus-wide, night 2 is the ONLY night with a multi-epoch ECG burst.** 11 of 17 nights carry *some* artifact
 epoch, but the rest are isolated PPG spikes that barely move the variance.
 
 ### Why the existing guards missed it
@@ -102,7 +107,7 @@ a **survivorship artefact**:
 **exchangeable** windows; a quality gate makes them non-exchangeable *by construction*.
 
 The **median is robust** (1.94 → 1.85), so the papers' **headline σ stands**. It is the **mean and the CI**
-that were optimistic. This also closes the `6.2 bpm` loop: 2026-07-02's recovered Verity σ is **6.19 bpm** —
+that were optimistic. This also closes the `6.2 bpm` loop: night 6's recovered Verity σ is **6.19 bpm** —
 **~6 bpm Verity nights are real, they live in the tail.** The original 6.2 was never a wrong measurement; the
 error was calling a tail night *"the real estimate"* instead of *"the worst window"* — which
 `papers/sigma-no-reference.html` had already said.
@@ -119,11 +124,11 @@ Validated on the committed 17-night corpus (epoch-level TCH):
 
 | night | dropped | σ ECG before → after | σ PPG before → after |
 |---|---|---|---|
-| **2026-06-12** | 12 | **8.70 → 0.43** | 7.31 → 1.50 |
-| 2026-07-06 | 7 | — | **6.16 → 1.27** |
-| 2026-06-15 | 7 | — | **6.87 → 1.63** |
-| 2026-06-25 | 2 | — | 4.38 → 0.83 |
-| 2026-06-29 | 5 | — | 4.22 → 1.10 |
+| **night 2** | 12 | **8.70 → 0.43** | 7.31 → 1.50 |
+| night 7 | 7 | — | **6.16 → 1.27** |
+| night 3 | 7 | — | **6.87 → 1.63** |
+| night 4 | 2 | — | 4.38 → 0.83 |
+| night 5 | 5 | — | 4.22 → 1.10 |
 | 8 clean nights | 0 | unchanged | unchanged |
 
 Every inflated corner collapses into the normal band; **untouched nights are bit-for-bit unchanged.**
@@ -132,8 +137,8 @@ Every inflated corner collapses into the normal band; **untouched nights are bit
 
 | | H10 mean σ | SD | 95% CI half-width |
 |---|---|---|---|
-| N=15, 06-12 **included** | 2.08 | 2.21 | **±1.278** |
-| N=14, 06-12 **excluded** | **1.50** | **0.49** | **±0.296** ← meets the ±0.5 target |
+| N=15, night 2 **included** | 2.08 | 2.21 | **±1.278** |
+| N=14, night 2 **excluded** | **1.50** | **0.49** | **±0.296** ← meets the ±0.5 target |
 
 **One artifact night was costing a 4.3× CI inflation.** H10's true σ is **~1.5 bpm** and it is the **tightest,
 most stable corner in the trio** (SD 0.49 across nights) — the opposite of what the uncorrected numbers say.
@@ -188,7 +193,7 @@ most stable corner in the trio** (SD 0.49 across nights) — the opposite of wha
 
       **The guard §2 asks for already exists, one level finer.** `beatConfidence` slides a **±30 s**
       window and requires beat density to be an upper outlier **and** SQI depressed, both against the
-      record's own median — and it fires: 664 s on that night, 8 s on 2026-06-10. Raising the absolute
+      record's own median — and it fires: 664 s on that night, 8 s on night 1. Raising the absolute
       per-beat threshold is also unnecessary, and the item's own objection to it (it would reject good
       beats on quiet records) stands.
 
@@ -325,7 +330,7 @@ pooled-seconds hat** — the tool prints that caveat itself — so the two rows 
 must not be swapped for one another.
 
 **Why the corner counts differ.** The fused weighting nulls the Verity corner on **25 of 90** nights
-(negative variance); the unweighted hat nulls H10 on **3** (2026-07-06, 2026-07-08, 2026-07-09). The
+(negative variance); the unweighted hat nulls H10 on **3** (nights 7, 8 and 9). The
 weighting costs 22 corner-nights, and every one of them is a negative variance the weights produced
 rather than the data. Neither estimator trips the Verity quality gate or the H10 lead gate on any of the
 90 nights, so the re-point changes no night's skip decision.

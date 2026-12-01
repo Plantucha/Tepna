@@ -8,6 +8,11 @@ SPDX-License-Identifier: Apache-2.0
 
 # `cmd 0x05` follow-ups — the channels are SIGNED, and `0x03` is the real waveform
 
+> **Capture-day labels are ordinals, not dates (de-dated 2026-12-01).** Days 1 to 8 are the capture days of
+> the §2.1-MEASURED table and the §8.1 worn runs, in capture order. The ordinals are local to this brief. A
+> session here is one of the owner's own recordings, and the owner ruled on 2026-09-24 that per-night values
+> stay off the public repo. Run dates, the finger-off session date and brief filenames keep their dates.
+
 Follow-up to `O2RING-RAW-DUAL-WAVELENGTH-2026-08-05-BRIEF.md` (#994), from a further afternoon on
 hardware. One code defect, one confirmed rate, one sub-argument of the parent brief withdrawn, and three
 failed experiments recorded so nobody repeats them.
@@ -94,13 +99,13 @@ session's `_OXYFRAME.txt` on contact seconds.
 
 | session | span | PR (median, range) | markers/s | markers ÷ PR | intervals within ±15 % of 60/PR | modal row gap | r(interval, 60/PR) |
 |---|---|---|---|---|---|---|---|
-| 08-02 night | 9.9 h | 51.7 (48–78) | 0.794 | **0.986** | 84.1 % | 151 | 0.52 |
-| 08-26 night | 8.8 h | 51.9 (45–81) | 0.808 | **0.987** | — | 151 | 0.62 |
-| 08-12 night | 7.9 h | 56.0 (50–85) | 0.892 | **0.991** | 91.7 % | 136 | 0.85 |
-| 08-01 00:13 | 2.3 h | 69.1 (62–106) | 1.125 | **0.996** | 94.9 % | 111 | 0.84 |
-| 08-01 02:33 | 1.1 h | 77.1 (70–108) | 1.019 | 0.837 | 72.2 % | 101 | 0.59 |
-| 09-03 19:10 | 17 min | 59.3 (54–94) | 0.718 | 0.803 | 36.8 % | 136 | 0.15 |
-| 08-05 16:38 | 21 min | 74.3 (62–92) | 0.700 | 0.615 | 28.9 % | 116 | 0.60 |
+| day 2 (night) | 9.9 h | 51.7 (48–78) | 0.794 | **0.986** | 84.1 % | 151 | 0.52 |
+| day 5 (night) | 8.8 h | 51.9 (45–81) | 0.808 | **0.987** | — | 151 | 0.62 |
+| day 4 (night) | 7.9 h | 56.0 (50–85) | 0.892 | **0.991** | 91.7 % | 136 | 0.85 |
+| day 1, 00:13 | 2.3 h | 69.1 (62–106) | 1.125 | **0.996** | 94.9 % | 111 | 0.84 |
+| day 1, 02:33 | 1.1 h | 77.1 (70–108) | 1.019 | 0.837 | 72.2 % | 101 | 0.59 |
+| day 7, 19:10 | 17 min | 59.3 (54–94) | 0.718 | 0.803 | 36.8 % | 136 | 0.15 |
+| day 3, 16:38 | 21 min | 74.3 (62–92) | 0.700 | 0.615 | 28.9 % | 116 | 0.60 |
 
 **The data refute PERIODIC outright**: the top row-gap mode never holds more than 9.8 % of gaps, and the mode
 itself moves with the pulse — 151 rows at PR 52, 136 at 56, 111 at 69, 101 at 77, i.e. ≈ 125 × 60/PR + 1.
@@ -308,8 +313,8 @@ fleet unit was *"what does a stuck value mean to the O2Ring?"*.
   as short full-scale excursions when the pulsatile signal is disturbed. The stream falls to flat 100
   under disturbance as well, so **100 means "no pulsatile AC", and no-finger is only one cause of it.**
   Of 164 corpus 100-runs ≥ `T_STUCK`, 139 are explained by file position (idle tails, reconnects) and
-  **3 are bracketed by pulsatile signal on both sides (worn)**: 221 / 411 / 3,968 samples (2026-08-05 ·
-  08-31 · 09-11). The only stimulus that produced a worn run ≥ 200 on demand was the **phone flashlight
+  **3 are bracketed by pulsatile signal on both sides (worn)**: 221 / 411 / 3,968 samples (day 3 ·
+  day 6 · day 8). The only stimulus that produced a worn run ≥ 200 on demand was the **phone flashlight
   (672 @ 100)**.
 - The 2026-09-06 all-hands (fleet memory `zero-in-data-all-hands`; summarised in §8.2): **to the vendor
   SDK, 0 and 199 are signal and only 156 is special**. Wren's full-corpus co-timing found **~98 % of all
