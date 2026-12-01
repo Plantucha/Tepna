@@ -132808,6 +132808,764 @@
       } else T.skip('PPGDSP.movavg unavailable');
     });
 
+    /* ══ APP-FILE MUTATION KILLS — the 28 real survivors of Shrike's 2026-12-01 app sweep ════════
+       Five `MUT-2026-12-01-*-app.md` reports planted 8 mutants each in `overdex-app.js`,
+       `oxydex-app.js`, `ppgdex-app.js`, `pulsedex-app.js` and `resp-acc-analysis-app.js`. Seven
+       died; thirty-three lived. Of those, 28 are classed REAL and pinned below; the other five are
+       Shrike's own UNSURE / EQUIVALENT rows and stay unpinned on purpose (named in each group).
+
+       WHY THESE LIVED, AND WHY THEY LIVE IN *THIS* SHAPE OF TEST. A `*-app.js` is the host-booting
+       shell: both runners read it as TEXT and neither EVALUATES it, so no group could call its
+       logic and the four weakest lanes (`overdex` 2 groups, `resp-acc-analysis` 6, `pulsedex` 59
+       with none over the comparison cards) killed 0 of 24. The reports say so themselves — "every
+       verdict is a statement about lane coverage first and code second".
+
+       The remedy is the house pattern the PpgDex ∅ group above already uses: the shipped expression
+       IS the definition, so lift it out by a regex anchored on its surrounding text and RUN it.
+       This is not a source mirror. A mutant edits the very bytes the regex captures, so the
+       extracted function changes and the assertion below it flips — which is what a hand plant of
+       each of the 28 confirmed. A source-mirror assertion would only say "the text is still there".
+
+       Every site carries a CONTROL in the measured direction, so "the absence is handled" cannot be
+       read off a detector that was switched off. ════════════════════════════════════════════════ */
+
+    /* Returns a runnable function for EVERY occurrence of the site, not just the first. A
+       duplicated expression (`oxydex-app.js` carries `_aSpan` twice, at the JSON exporter and at
+       the CSV one) can be mutated at one copy alone, and an extractor that stops at the first
+       match cannot see a plant at the second. `rx` captures the expression in group 1 when it
+       needs surrounding anchor text; otherwise the whole match is the expression. With `body`, the
+       match is treated as STATEMENTS and `body` is appended as the return. */
+    function _appSites(app, rx, params, body) {
+      var out = [],
+        g = new RegExp(rx.source, rx.flags.indexOf('g') < 0 ? rx.flags + 'g' : rx.flags),
+        m;
+      for (;;) {
+        m = g.exec(app);
+        if (m === null) break;
+        var text = m[1] != null ? m[1] : m[0];
+        try {
+          out.push(new Function(params, body ? text + '\n' + body : 'return (' + text + ');'));
+        } catch (_) {
+          return [];
+        }
+        if (m.index === g.lastIndex) g.lastIndex++;
+      }
+      return out;
+    }
+
+    /* One extractor per group, so a site that stops matching reds with its own name rather than
+       silently handing back an empty list that every `every()` below would then pass vacuously. */
+    function _appSiteBinder(T, app) {
+      return function (id, rx, params, body) {
+        var fns = _appSites(app, rx, params, body);
+        T.ok(id + ' · the shipped site is extractable and runs', fns.length >= 1, fns.length + ' occurrence(s) — the anchor stopped matching if 0');
+        return {
+          n: fns.length,
+          /* ANTI-VACUITY: an empty list is a FAILURE, never a pass. */
+          all: function (f) {
+            return fns.length >= 1 && fns.every(f);
+          },
+          one: function (a, b, c) {
+            return fns.length >= 1 ? fns[0](a, b, c) : undefined;
+          }
+        };
+      };
+    }
+
+    group('OverDex app · mutation-kill · 8 real survivors of the 0-killed app lane', 'overdex-app · mutation-kill · absence · §∅', function (T) {
+      var app = (env.sources || {})['overdex-app.js'] || '';
+      if (!app) {
+        T.skip('overdex-app.js is readable in this lane', 'not in env.sources — list it in BOTH lanes');
+        return;
+      }
+      var site = _appSiteBinder(T, app);
+
+      /* A1 :94 — `fmtClock`'s absence guard. Mutant: `ms == null` → `!ms`. A stamp of 0 is a
+         measured instant (the epoch), and this is the one formatter the fused view prints. */
+      var fc = _appSites(app, / {2}function fmtClock\(ms\) \{[\s\S]*?\n {2}\}/, '', 'return fmtClock;');
+      T.ok('A1 · fmtClock is extractable and runs', fc.length === 1, fc.length + ' occurrence(s)');
+      var fmtClock = fc.length ? fc[0]() : null;
+      if (typeof fmtClock !== 'function') T.skip('A1 · fmtClock executes', 'extraction failed');
+      else {
+        T.eq('🔴 A1 · a stamp of 0 is the EPOCH, a measured instant — never the absence dash', fmtClock(0), '1970-01-01 00:00');
+        T.eq('A1 · CONTROL · an absent stamp still draws the dash', fmtClock(null), '—');
+        T.eq('A1 · CONTROL · an ordinary stamp still formats from getUTC*', fmtClock(Date.UTC(2026, 5, 10, 22, 7)), '2026-06-10 22:07');
+      }
+
+      /* A2 :777 — the confirmed-AHI tile. Mutant: `ap.confirmedAHI != null` → truthiness. An AHI of
+         0.0 is the BEST possible night and an ordinary one on CPAP; the mutant prints it as "—"
+         and drops the null-model line with it. */
+      var a2 = site('A2', /var apIdx = (ap && ap\.confirmedAHI != null \? ap\.confirmedAHI : null);/, 'ap');
+      T.ok(
+        '🔴 A2 · a confirmed AHI of 0.0 is a MEASUREMENT, not an absence',
+        a2.all(function (f) {
+          return f({ confirmedAHI: 0 }) === 0;
+        }),
+        JSON.stringify({ got: a2.one({ confirmedAHI: 0 }) })
+      );
+      T.ok(
+        'A2 · CONTROL · a measured 4.1 passes through, and a missing field is still null',
+        a2.all(function (f) {
+          return f({ confirmedAHI: 4.1 }) === 4.1 && f({}) === null && f(null) === null;
+        }),
+        'the guard still refuses an absent apnea block'
+      );
+
+      /* A3 :793 — the below-chance caveat. Mutant: drop the `apNull && apNull.belowChance` terms,
+         so EVERY non-reportable index prints "below chance" whether its null model says so or not.
+         The distinguishing input is a non-reportable index whose null model does NOT. */
+      var a3 = site('A3', /\n {6}(apIdx != null && !apReportable && apNull && apNull\.belowChance \? '[^\n]+ : '')\n/, 'apIdx,apReportable,apNull');
+      T.ok(
+        '🔴 A3 · a non-reportable index whose null model is ABOVE chance prints no below-chance caveat',
+        a3.all(function (f) {
+          return f(3.2, false, { belowChance: false, expectedConfirmed: 2 }) === '';
+        }),
+        JSON.stringify({ got: a3.one(3.2, false, { belowChance: false, expectedConfirmed: 2 }) })
+      );
+      T.ok(
+        'A3 · CONTROL · when the null model DOES say below chance, the caveat is printed with its expectation',
+        a3.all(function (f) {
+          return f(3.2, false, { belowChance: true, expectedConfirmed: 2 }).indexOf('below chance · expected 2 per night') === 0;
+        }),
+        JSON.stringify({ got: a3.one(3.2, false, { belowChance: true, expectedConfirmed: 2 }) })
+      );
+      T.ok(
+        'A3 · CONTROL · a REPORTABLE index carries no caveat, and an absent index none either',
+        a3.all(function (f) {
+          return f(3.2, true, { belowChance: true }) === '' && f(null, false, { belowChance: true }) === '';
+        }),
+        'the first two terms still gate the sentence'
+      );
+
+      /* A4 :818 — a matched-pair finding's confidence. Mutant: `f.conf == null` → truthiness. A
+         confidence of exactly 0 is a measured value and the dash is the absence vocabulary. */
+      var a4 = site('A4', /var conf = (f\.conf == null \? '—' : f\.conf\.toFixed\(2\));/, 'f');
+      T.ok(
+        '🔴 A4 · a finding confidence of exactly 0 prints 0.00, not the absence dash',
+        a4.all(function (f) {
+          return f({ conf: 0 }) === '0.00';
+        }),
+        JSON.stringify({ got: a4.one({ conf: 0 }) })
+      );
+      T.ok(
+        'A4 · CONTROL · an absent confidence still draws the dash, and 0.73 still prints',
+        a4.all(function (f) {
+          return f({ conf: null }) === '—' && f({ conf: 0.73 }) === '0.73';
+        }),
+        'the dash still means unmeasured'
+      );
+
+      /* A5 :824 — a finding's time. Mutant: `f.tMs != null` → truthiness; an epoch-stamped finding
+         loses its clock. */
+      var a5 = site('A5', /\((f\.tMs != null \? fmtClock\(f\.tMs\) : '')\) \+/, 'f,fmtClock');
+      var _fc = function (ms) {
+        return ms === 0 ? 'EPOCH' : 'CLOCK';
+      };
+      T.ok(
+        '🔴 A5 · a finding stamped at the epoch keeps its time',
+        a5.all(function (f) {
+          return f({ tMs: 0 }, _fc) === 'EPOCH';
+        }),
+        JSON.stringify({ got: a5.one({ tMs: 0 }, _fc) })
+      );
+      T.ok(
+        'A5 · CONTROL · an unstamped finding prints no time, and a stamped one is formatted',
+        a5.all(function (f) {
+          return f({ tMs: null }, _fc) === '' && f({ tMs: 17e11 }, _fc) === 'CLOCK';
+        }),
+        'the guard still refuses an absent stamp'
+      );
+
+      /* A6 :853 — the divergence pair filter. Mutant: `return x[1]` alone. A block that OMITS the
+         key then survives the filter and the map renders "undefined %". */
+      var a6 = site('A6', /return (x\[1\] && x\[1\]\.divergencePct != null);/, 'x');
+      T.ok(
+        '🔴 A6 · a block with NO divergence share is filtered out, never mapped to "undefined %"',
+        a6.all(function (f) {
+          return f(['RMSSD', {}]) === false;
+        }),
+        JSON.stringify({ got: a6.one(['RMSSD', {}]) })
+      );
+      T.ok(
+        '🔴 A6 · CONTROL · a share of exactly 0 % is MEASURED and survives the filter',
+        a6.all(function (f) {
+          return f(['RMSSD', { divergencePct: 0 }]) === true;
+        }),
+        JSON.stringify({ got: a6.one(['RMSSD', { divergencePct: 0 }]) })
+      );
+      T.ok(
+        'A6 · CONTROL · a measured share passes, an absent block does not',
+        a6.all(function (f) {
+          return f(['RMSSD', { divergencePct: 12 }]) === true && !f(['RMSSD', null]);
+        }),
+        'the filter still keeps the list to measured shares'
+      );
+
+      /* A7 :912 — the export window span. Mutant: the two `!= null` guards weakened to truthiness,
+         so a window with no end yields a NaN `spanDays` in the filename instead of "undated". */
+      var a7 = site('A7', /var span = (ws != null && we != null \? Math\.round\(\(we - ws\) \/ 864e5\) : null);/, 'ws,we');
+      T.ok(
+        '🔴 A7 · a window with no END is undated — never a NaN span',
+        a7.all(function (f) {
+          return f(17e11, null) === null && f(null, 17e11) === null;
+        }),
+        JSON.stringify({ lo: a7.one(17e11, null), hi: a7.one(null, 17e11) })
+      );
+      T.ok(
+        '🔴 A7 · ...and a window that STARTS at the epoch still measures its span',
+        a7.all(function (f) {
+          return f(0, 2 * 864e5) === 2;
+        }),
+        JSON.stringify({ got: a7.one(0, 2 * 864e5) })
+      );
+      T.ok(
+        'A7 · CONTROL · an ordinary window rounds to whole days',
+        a7.all(function (f) {
+          return f(17e11, 17e11 + 3 * 864e5) === 3;
+        }),
+        JSON.stringify({ got: a7.one(17e11, 17e11 + 3 * 864e5) })
+      );
+
+      /* A8 :252 — the seal/unseal replay guard. Mutant: `>` → `>=`, which re-applies the SAME
+         revision and destroys the one-write-per-revision rule the variable names. */
+      var a8 = site('A8', /if \((card\.knownRevision == null \|\| r\.header\.revision > card\.knownRevision)\) \{/, 'card,r');
+      T.ok(
+        '🔴 A8 · a card whose stored revision EQUALS the one being applied is stale — the replay is refused',
+        a8.all(function (f) {
+          return !f({ knownRevision: 3 }, { header: { revision: 3 } });
+        }),
+        JSON.stringify({ got: a8.one({ knownRevision: 3 }, { header: { revision: 3 } }) })
+      );
+      T.ok(
+        'A8 · CONTROL · a NEWER revision is remembered, and a first sight of the card is too',
+        a8.all(function (f) {
+          return !!f({ knownRevision: 3 }, { header: { revision: 4 } }) && !!f({ knownRevision: null }, { header: { revision: 1 } });
+        }),
+        'the guard still advances on a real re-issue'
+      );
+      T.ok(
+        'A8 · CONTROL · an OLDER revision is refused too',
+        a8.all(function (f) {
+          return !f({ knownRevision: 5 }, { header: { revision: 2 } });
+        }),
+        'a downgrade is not a write'
+      );
+    });
+
+    group('OxyDex app · mutation-kill · 4 real survivors of the CSV and envelope writers', 'oxydex-app · mutation-kill · absence · §∅', function (T) {
+      var app = (env.sources || {})['oxydex-app.js'] || '';
+      if (!app) {
+        T.skip('oxydex-app.js is readable in this lane', 'not in env.sources — list it in BOTH lanes');
+        return;
+      }
+      var site = _appSiteBinder(T, app);
+      /* Shrike's A2 (a NaN `rtcOffsetS`) is UNSURE — no producer was found that emits NaN rather
+         than null — and A8 (a 0 s PB cycle) is EQUIVALENT, because a cycle has a positive period.
+         Neither is pinned here; both stay open survivors by their own report. */
+
+      /* A1 :241 — the series span. Mutant: `nights.length > 1` → `>= 1`, so a ONE-night export
+         records a measured 0-day series where the source leaves it undated. Pinned at BOTH copies:
+         the expression is duplicated at the JSON exporter (:139) and the CSV one (:241), and the
+         same file already uses `> 1` for its single-night `kind`, so a plant at one copy alone
+         makes the two exports disagree about one night. */
+      var a1 = site('A1', /var _aSpan = (nights\.length > 1 && _aF && _aL && _aF\.t0Ms != null && _aL\.t0Ms != null \? Math\.round\(\(_aL\.t0Ms - _aF\.t0Ms\) \/ 864e5\) : null);/, 'nights,_aF,_aL');
+      T.eq('A1 · the span expression is duplicated across the JSON and CSV exporters', a1.n, 2);
+      var one = { t0Ms: Date.UTC(2026, 5, 10, 22, 0) };
+      T.ok(
+        '🔴 A1 · a ONE-night export is UNDATED, never a measured 0-day series — at every copy of the site',
+        a1.all(function (f) {
+          return f([one], one, one) === null;
+        }),
+        JSON.stringify({ got: a1.one([one], one, one) })
+      );
+      var lo = { t0Ms: Date.UTC(2026, 5, 10, 22, 0) },
+        hi = { t0Ms: Date.UTC(2026, 5, 13, 22, 0) };
+      T.ok(
+        'A1 · CONTROL · a real three-night series still measures its span',
+        a1.all(function (f) {
+          return f([lo, {}, hi], lo, hi) === 3;
+        }),
+        JSON.stringify({ got: a1.one([lo, {}, hi], lo, hi) })
+      );
+      T.ok(
+        'A1 · CONTROL · a series whose anchor carries no stamp is undated',
+        a1.all(function (f) {
+          return f([lo, hi], { t0Ms: null }, hi) === null;
+        }),
+        'the stamp guards still hold'
+      );
+
+      /* A5 :370 — `_hpv`, the HR-profile CSV cell. Mutant: `v == null ? '' : v` → `v || ''`. A
+         circadian score or a deceleration capacity of exactly 0 bpm is a measurement; the comment
+         two lines above spells out that an empty cell means "could not measure". */
+      var a5 = site('A5', /return (v == null \? '' : v);/, 'v');
+      /* Shrike planted `_hpv` alone. The SAME one-liner is the NIGHT EXTRAS cell (`_exCell`), under
+         the same null-vs-zero contract its own comment spells out, so a plant there survived
+         everything. Both copies are asserted. */
+      T.eq('A5 · the null-cell one-liner is the contract of BOTH CSV helpers, `_hpv` and `_exCell`', a5.n, 2);
+      T.ok(
+        '🔴 A5 · a circadian score of exactly 0 bpm keeps its 0 — an empty cell means UNMEASURED',
+        a5.all(function (f) {
+          return f(0) === 0;
+        }),
+        JSON.stringify({ got: a5.one(0) })
+      );
+      T.ok(
+        'A5 · CONTROL · an unmeasured metric is an EMPTY field, never the text "null"',
+        a5.all(function (f) {
+          return f(null) === '' && f(undefined) === '';
+        }),
+        JSON.stringify({ got: a5.one(null) })
+      );
+      T.ok(
+        'A5 · CONTROL · a measured value passes through unchanged',
+        a5.all(function (f) {
+          return f(7.25) === 7.25;
+        }),
+        'the cell is not reformatted'
+      );
+
+      /* A6 :382 — the covered/span annotation. Mutant: drop the `<` term, so the two rows that
+         exist to FLAG reduced coverage print on a night that had none (§∅: reduced coverage
+         annotates — and an annotation that is always there annotates nothing). */
+      var a6 = site('A6', /if \((n\.hrProf\.hrCoveredN != null && n\.hrProf\.hrSpanN != null && n\.hrProf\.hrCoveredN < n\.hrProf\.hrSpanN)\) \{/, 'n');
+      T.ok(
+        '🔴 A6 · a night whose pulse covered the WHOLE span prints no coverage annotation',
+        a6.all(function (f) {
+          return !f({ hrProf: { hrCoveredN: 1200, hrSpanN: 1200 } });
+        }),
+        JSON.stringify({ got: a6.one({ hrProf: { hrCoveredN: 1200, hrSpanN: 1200 } }) })
+      );
+      T.ok(
+        'A6 · CONTROL · a night SHORT of its span is annotated',
+        a6.all(function (f) {
+          return !!f({ hrProf: { hrCoveredN: 900, hrSpanN: 1200 } });
+        }),
+        JSON.stringify({ got: a6.one({ hrProf: { hrCoveredN: 900, hrSpanN: 1200 } }) })
+      );
+      T.ok(
+        'A6 · CONTROL · an uncounted coverage is not annotated either',
+        a6.all(function (f) {
+          return !f({ hrProf: { hrCoveredN: null, hrSpanN: 1200 } }) && !f({ hrProf: { hrCoveredN: 900, hrSpanN: null } });
+        }),
+        'absence is not a reduced-coverage claim'
+      );
+
+      /* A7 :459 — the mean dip slope CSV cell. Mutant: `!== null` → truthiness. A FLAT dip is
+         0 %/s, which is the measurement, not its absence. */
+      var a7 = site('A7', /'  Mean Dip Slope \(%\/s\),' \+ \((sl\.meanDipSlope !== null \? sl\.meanDipSlope : '')\)/, 'sl');
+      T.ok(
+        '🔴 A7 · a mean dip slope of exactly 0 %/s is MEASURED and printed',
+        a7.all(function (f) {
+          return f({ meanDipSlope: 0 }) === 0;
+        }),
+        JSON.stringify({ got: a7.one({ meanDipSlope: 0 }) })
+      );
+      T.ok(
+        'A7 · CONTROL · an unmeasured slope is an empty field, and a measured one prints',
+        a7.all(function (f) {
+          return f({ meanDipSlope: null }) === '' && f({ meanDipSlope: -0.42 }) === -0.42;
+        }),
+        JSON.stringify({ got: a7.one({ meanDipSlope: null }) })
+      );
+    });
+
+    group('PpgDex app · mutation-kill · the three published grading bands the lane left loose', 'ppgdex-app · mutation-kill · evidence-bands', function (T) {
+      var app = (env.sources || {})['ppgdex-app.js'] || '';
+      if (!app) {
+        T.skip('ppgdex-app.js is readable in this lane', 'not in env.sources — list it in BOTH lanes');
+        return;
+      }
+      var site = _appSiteBinder(T, app);
+      /* The strongest lane of the sweep: 5 of 8 plants died against real assertions, and no
+         survivor here is a data defect. All three are LADDER EDGES — the number is computed right
+         and graded one band off. The comment above A5 in the source states the rule these pin:
+         the cut points are the published bands and must not move to fit a number. */
+
+      /* A5 :608 — the perfusion-index ladder. Mutant: the ok floor 2 → 1.5. */
+      var a5 = site('A5', /const pb = (r\.perfusionIndex == null \? 'neutral' : r\.perfusionIndex >= 2 \? 'ok' : r\.perfusionIndex >= 0\.5 \? 'warn' : 'bad');/, 'r');
+      T.ok(
+        '🔴 A5 · a perfusion index of 1.6 % grades WARN — the published ok floor is 2, not 1.5',
+        a5.all(function (f) {
+          return f({ perfusionIndex: 1.6 }) === 'warn';
+        }),
+        JSON.stringify({ got: a5.one({ perfusionIndex: 1.6 }) })
+      );
+      T.ok(
+        'A5 · CONTROL · the whole ladder, edge by edge: 2 ok · 1.99 warn · 0.5 warn · 0.49 bad · absent neutral',
+        a5.all(function (f) {
+          return (
+            f({ perfusionIndex: 2 }) === 'ok' &&
+            f({ perfusionIndex: 1.99 }) === 'warn' &&
+            f({ perfusionIndex: 0.5 }) === 'warn' &&
+            f({ perfusionIndex: 0.49 }) === 'bad' &&
+            f({ perfusionIndex: null }) === 'neutral'
+          );
+        }),
+        JSON.stringify({
+          two: a5.one({ perfusionIndex: 2 }),
+          half: a5.one({ perfusionIndex: 0.5 }),
+          under: a5.one({ perfusionIndex: 0.49 }),
+          absent: a5.one({ perfusionIndex: null })
+        })
+      );
+
+      /* A6 :611 — the HRV-score ladder. Mutant: `>= 45` → `> 45`. Scores are integers, so 45 is an
+         ordinary value and not a measure-zero one; the top tier's floor moves up by a whole point. */
+      var a6 = site('A6', /\{ l: 'HRV Score',[^\n]*? s: (r\.hrvScore == null \? 'neutral' : r\.hrvScore >= 45 \? 'ok' : r\.hrvScore >= 33 \? 'warn' : 'bad') \}/, 'r');
+      T.ok(
+        '🔴 A6 · an HRV score of exactly 45 is OK — the floor is inclusive and scores are integers',
+        a6.all(function (f) {
+          return f({ hrvScore: 45 }) === 'ok';
+        }),
+        JSON.stringify({ got: a6.one({ hrvScore: 45 }) })
+      );
+      T.ok(
+        'A6 · CONTROL · 44 warn · 33 warn · 32 bad · absent neutral',
+        a6.all(function (f) {
+          return f({ hrvScore: 44 }) === 'warn' && f({ hrvScore: 33 }) === 'warn' && f({ hrvScore: 32 }) === 'bad' && f({ hrvScore: null }) === 'neutral';
+        }),
+        JSON.stringify({ a: a6.one({ hrvScore: 44 }), b: a6.one({ hrvScore: 33 }), c: a6.one({ hrvScore: 32 }) })
+      );
+
+      /* A7 :659 — the correction-rate ladder. Mutant: `< 5` → `<= 5`, moving the band boundary
+         into the ok region while the printed percentage does not move. */
+      var a7 = site('A7', /(r\.correctionRate == null \? 'neutral' : r\.correctionRate < 5 \? 'ok' : r\.correctionRate < 12 \? 'warn' : 'bad')/, 'r');
+      /* The ladder is written out TWICE — the readiness tile and the metrics table — so a plant
+         at the second copy survived a group that pinned only the first. Both are asserted. */
+      T.eq('A7 · the correction-rate ladder is duplicated across the tile and the metrics table', a7.n, 2);
+      T.ok(
+        '🔴 A7 · a correction rate of exactly 5 % is WARN — the ok band is strictly under 5',
+        a7.all(function (f) {
+          return f({ correctionRate: 5 }) === 'warn';
+        }),
+        JSON.stringify({ got: a7.one({ correctionRate: 5 }) })
+      );
+      T.ok(
+        'A7 · CONTROL · 4.9 ok · 11.9 warn · 12 bad · absent neutral',
+        a7.all(function (f) {
+          return f({ correctionRate: 4.9 }) === 'ok' && f({ correctionRate: 11.9 }) === 'warn' && f({ correctionRate: 12 }) === 'bad' && f({ correctionRate: null }) === 'neutral';
+        }),
+        JSON.stringify({ a: a7.one({ correctionRate: 4.9 }), b: a7.one({ correctionRate: 12 }) })
+      );
+    });
+
+    group('PulseDex app · mutation-kill · 6 real survivors of the unexecuted comparison shell', 'pulsedex-app · mutation-kill · absence · §∅', function (T) {
+      var app = (env.sources || {})['pulsedex-app.js'] || '';
+      if (!app) {
+        T.skip('pulsedex-app.js is readable in this lane', 'not in env.sources — list it in BOTH lanes');
+        return;
+      }
+      var site = _appSiteBinder(T, app);
+      /* Shrike's A3 (`nUsable === 0` without the `nRaw > 0` term) is UNSURE — `parseRRInput` does
+         not produce a null `nRaw`, so reachability is not established — and A7 (a 0 resp rate in
+         the median) is EQUIVALENT, because the DSP documents null for "no HF peak". Not pinned. */
+
+      /* A1 :554 — the PTT-variance colour, and the trap the comment above it says was already
+         fixed once. Mutant: drop the null arm; `null <= 15` is TRUE, so an unresolvable surrogate
+         is painted the greenest colour on the comparison card. */
+      var a1 = site('A1', /const pttvCol = (dc\.pttvMs == null \? 'var\(--text3\)' : dc\.pttvMs <= 15 \? 'var\(--green\)' : dc\.pttvMs <= 30 \? 'var\(--amber\)' : 'var\(--red\)');/, 'dc');
+      T.ok(
+        '🔴 A1 · an UNRESOLVABLE PTT variance is painted as absent, never the greenest tier (`null <= 15` is true)',
+        a1.all(function (f) {
+          return f({ pttvMs: null }) === 'var(--text3)';
+        }),
+        JSON.stringify({ got: a1.one({ pttvMs: null }) })
+      );
+      T.ok(
+        'A1 · CONTROL · the measured ladder still paints: 15 green · 16 amber · 30 amber · 31 red',
+        a1.all(function (f) {
+          return f({ pttvMs: 15 }) === 'var(--green)' && f({ pttvMs: 16 }) === 'var(--amber)' && f({ pttvMs: 30 }) === 'var(--amber)' && f({ pttvMs: 31 }) === 'var(--red)';
+        }),
+        JSON.stringify({ a: a1.one({ pttvMs: 15 }), b: a1.one({ pttvMs: 16 }), c: a1.one({ pttvMs: 31 }) })
+      );
+
+      /* A2 :549 — the Pearson tier. Mutant: `>= 0.95` → `> 0.95`. */
+      var a2 = site('A2', /'paired intervals', (ag\.pearsonR != null && ag\.pearsonR >= 0\.95 \? 'var\(--green\)' : 'var\(--amber\)')\)/, 'ag');
+      T.ok(
+        '🔴 A2 · a correlation of exactly 0.95 is GREEN — the tier floor is inclusive',
+        a2.all(function (f) {
+          return f({ pearsonR: 0.95 }) === 'var(--green)';
+        }),
+        JSON.stringify({ got: a2.one({ pearsonR: 0.95 }) })
+      );
+      T.ok(
+        'A2 · CONTROL · 0.949 amber, and an UNMEASURED correlation is never green',
+        a2.all(function (f) {
+          return f({ pearsonR: 0.949 }) === 'var(--amber)' && f({ pearsonR: null }) === 'var(--amber)';
+        }),
+        JSON.stringify({ a: a2.one({ pearsonR: 0.949 }), b: a2.one({ pearsonR: null }) })
+      );
+
+      /* A4 :683 — where the clock came from. Mutant: `parsed.t0Ms != null` → truthiness, so a
+         measured stamp of 0 reports NO content stamp and the export's `timingSource` then misnames
+         its own clock as the filename's or none. */
+      var a4 = site('A4', /let _t0Source = (parsed\.t0Ms != null \? 'content' : null);/, 'parsed');
+      T.ok(
+        "🔴 A4 · a content stamp of 0 is a measured stamp — the provenance stays 'content'",
+        a4.all(function (f) {
+          return f({ t0Ms: 0 }) === 'content';
+        }),
+        JSON.stringify({ got: a4.one({ t0Ms: 0 }) })
+      );
+      T.ok(
+        'A4 · CONTROL · a file with NO content stamp falls through, and an ordinary one does not',
+        a4.all(function (f) {
+          return f({ t0Ms: null }) === null && f({ t0Ms: 17e11 }) === 'content';
+        }),
+        JSON.stringify({ got: a4.one({ t0Ms: null }) })
+      );
+
+      /* A5 :747 — the RR coefficient of variation. Mutant: `sdnn == null` → truthiness. A
+         perfectly regular RR train has SDNN 0, so CV is 0 % — the STRONGEST possible measurement
+         of regularity, which the mutant publishes as unmeasured. */
+      var a5 = site('A5', /\n\s*cv = (sdnn == null \? null : \+\(\(sdnn \/ meanRR\) \* 100\)\.toFixed\(2\));/, 'sdnn,meanRR');
+      T.ok(
+        '🔴 A5 · a perfectly regular RR train reports CV 0 % — a measurement, not an absence',
+        a5.all(function (f) {
+          return f(0, 1000) === 0;
+        }),
+        JSON.stringify({ got: a5.one(0, 1000) })
+      );
+      T.ok(
+        'A5 · CONTROL · an unmeasured SDNN publishes null, and a measured one its percentage',
+        a5.all(function (f) {
+          return f(null, 1000) === null && f(50, 1000) === 5;
+        }),
+        JSON.stringify({ a: a5.one(null, 1000), b: a5.one(50, 1000) })
+      );
+
+      /* A6 :801 — the per-segment LF/HF median. Mutant: `if (w.lfhf)`. A window with LF power and
+         no HF has a ratio of 0; dropping it biases the published median UPWARD. */
+      var a6 = site('A6', /if \((w\.lfhf != null && isFinite\(w\.lfhf\))\) slh\.push\(w\.lfhf\);/, 'w');
+      T.ok(
+        '🔴 A6 · a window whose LF/HF is exactly 0 ENTERS the median — dropping it biases the median upward',
+        a6.all(function (f) {
+          return f({ lfhf: 0 }) === true;
+        }),
+        JSON.stringify({ got: a6.one({ lfhf: 0 }) })
+      );
+      T.ok(
+        'A6 · CONTROL · an absent or non-finite ratio stays out, and a measured one goes in',
+        a6.all(function (f) {
+          return f({ lfhf: null }) === false && f({ lfhf: NaN }) === false && f({ lfhf: Infinity }) === false && f({ lfhf: 1.8 }) === true;
+        }),
+        JSON.stringify({ nul: a6.one({ lfhf: null }), nan: a6.one({ lfhf: NaN }), inf: a6.one({ lfhf: Infinity }) })
+      );
+
+      /* A8 :892 — `_r1`, the row rounder. Mutant: drop `!isFinite(v)`, so a non-finite index
+         prints the literal "NaN" in the row that exists to print an em dash. */
+      var a8 = site('A8', /const _r1 = \(v, d\) => \((v == null \|\| !isFinite\(v\) \? null : \+v\.toFixed\(d\))\);/, 'v,d');
+      T.ok(
+        '🔴 A8 · a NON-FINITE index rounds to null, never to the literal NaN',
+        a8.all(function (f) {
+          return f(NaN, 1) === null && f(Infinity, 1) === null && f(-Infinity, 1) === null;
+        }),
+        JSON.stringify({ nan: a8.one(NaN, 1), inf: a8.one(Infinity, 1) })
+      );
+      T.ok(
+        'A8 · CONTROL · an absent value is null, a measured 0 keeps its 0, and 1.234 rounds to 1.2',
+        a8.all(function (f) {
+          return f(null, 1) === null && f(0, 1) === 0 && f(1.234, 1) === 1.2;
+        }),
+        JSON.stringify({ zero: a8.one(0, 1), r: a8.one(1.234, 1) })
+      );
+    });
+
+    group('resp-acc-analysis app · mutation-kill · 7 real survivors of the least-exercised file of the sweep', 'resp-acc-analysis-app · mutation-kill · absence · §∅', function (T) {
+      var app = (env.sources || {})['resp-acc-analysis-app.js'] || '';
+      if (!app) {
+        T.skip('resp-acc-analysis-app.js is readable in this lane', 'not in env.sources — list it in BOTH lanes');
+        return;
+      }
+      var site = _appSiteBinder(T, app);
+      /* Shrike's A3 (a NaN event `tMs` when only the null arm is guarded) is UNSURE: whether a node
+         export can carry `tMs: NaN` rather than null was not established, and the DSPs write null.
+         Not pinned. The six groups in this lane cover the headless `resp-acc-analysis.js` tool and
+         the corpus layout, so NONE of them runs this page — which is why 0 of 8 died. */
+
+      /* A1 :29 — `fmt`. Mutant: drop `!isFinite(v)`, so a NaN metric renders the literal "NaN"
+         where every unmeasured field on this page renders the dash. */
+      var fnF = _appSites(app, /function fmt\(v, d\) \{\s*\n\s*return (v == null \|\| !isFinite\(v\) \? '—' : v\.toFixed\(d == null \? 2 : d\));/, 'v,d');
+      T.ok('A1 · the shipped site is extractable and runs', fnF.length === 1, fnF.length + ' occurrence(s)');
+      if (!fnF.length) T.skip('A1 · fmt executes', 'extraction failed');
+      else {
+        var fmt = fnF[0];
+        T.ok('🔴 A1 · a NON-FINITE metric draws the dash, never the literal "NaN"', fmt(NaN, 1) === '—' && fmt(Infinity, 1) === '—', JSON.stringify({ nan: fmt(NaN, 1), inf: fmt(Infinity, 1) }));
+        T.eq('A1 · CONTROL · an absent metric draws the dash too', fmt(null), '—');
+        T.eq('A1 · CONTROL · a measured value formats at the default 2 decimals', fmt(1.2345), '1.23');
+        T.eq('A1 · CONTROL · ...and at a requested 1', fmt(1.2345, 1), '1.2');
+      }
+
+      /* A2 :161 — the ACC duration. Mutant: drop `&& !durSec`, so the loop runs all the way to
+         i = 0 and OVERWRITES the duration with `rows[0].tMs - t0`, which is 0. The actigraphy call
+         then receives a zero-duration stream and every epoch it cannot build reads as absent.
+         Distinguishing input: any ACC night with more than one stamped row. */
+      var a2 = site(
+        'A2',
+        /(var durSec = 0;\n\s*for \(var i = rows\.length - 1; i >= 0 && !durSec; i--\) if \(rows\[i\]\.tMs != null\) durSec = \(rows\[i\]\.tMs - t0\) \/ 1000;)/,
+        'rows,t0',
+        'return durSec;'
+      );
+      var T0 = Date.UTC(2026, 5, 10, 22, 0, 0);
+      var night = [{ tMs: T0 }, { tMs: T0 + 10000 }, { tMs: T0 + 20000 }];
+      T.ok(
+        '🔴 A2 · the duration is the LAST stamped row against the anchor — the scan stops there and never walks back to row zero',
+        a2.all(function (f) {
+          return f(night, T0) === 20;
+        }),
+        JSON.stringify({ got: a2.one(night, T0) })
+      );
+      T.ok(
+        'A2 · CONTROL · a night whose LAST rows carry no stamp falls back to the newest stamped one',
+        a2.all(function (f) {
+          return f([{ tMs: T0 }, { tMs: T0 + 10000 }, { tMs: null }], T0) === 10;
+        }),
+        JSON.stringify({ got: a2.one([{ tMs: T0 }, { tMs: T0 + 10000 }, { tMs: null }], T0) })
+      );
+      T.ok(
+        'A2 · CONTROL · a wholly unstamped night measures no duration at all',
+        a2.all(function (f) {
+          return f([{ tMs: null }, { tMs: null }], T0) === 0;
+        }),
+        JSON.stringify({ got: a2.one([{ tMs: null }, { tMs: null }], T0) })
+      );
+
+      /* A4 :322 — the matched-population guard. Mutant: `if (s.brpm == null) continue`, which
+         CHANGES the population the agreement numbers rest on: the source keeps a confidence-only
+         epoch, the mutant drops it. */
+      var a4 = site('A4', /if \((s\.brpm == null && s\.conf == null)\) continue;/, 's');
+      T.ok(
+        '🔴 A4 · an epoch with a CONFIDENCE and no rate is not skipped — only a wholly empty epoch is',
+        a4.all(function (f) {
+          return f({ brpm: null, conf: 0.8 }) === false;
+        }),
+        JSON.stringify({ got: a4.one({ brpm: null, conf: 0.8 }) })
+      );
+      T.ok(
+        'A4 · CONTROL · an epoch with NEITHER is skipped, and a fully measured one is kept',
+        a4.all(function (f) {
+          return f({ brpm: null, conf: null }) === true && f({ brpm: 14.2, conf: 0.9 }) === false;
+        }),
+        JSON.stringify({ a: a4.one({ brpm: null, conf: null }), b: a4.one({ brpm: 14.2, conf: 0.9 }) })
+      );
+
+      /* A5 :330 — the prediction series. Mutant: the absent arm becomes 0, so an epoch with NO
+         measured rate enters the Bland–Altman and the proportional-bias fit as a measured
+         0 br/min — the §∅ in-band-default bug, in the one place the agreement numbers are built. */
+      var a5 = site('A5', /pred\.push\((s\.brpm != null \? s\.brpm : NaN)\);/, 's');
+      T.ok(
+        '🔴 A5 · an UNMEASURED epoch enters the series as non-finite, never as a measured 0 br/min',
+        a5.all(function (f) {
+          var v = f({ brpm: null });
+          return typeof v === 'number' && !isFinite(v);
+        }),
+        JSON.stringify({ got: String(a5.one({ brpm: null })) })
+      );
+      T.ok(
+        '🔴 A5 · ...and a measured rate of exactly 0 br/min is still carried as 0',
+        a5.all(function (f) {
+          return f({ brpm: 0 }) === 0;
+        }),
+        JSON.stringify({ got: a5.one({ brpm: 0 }) })
+      );
+      T.ok(
+        'A5 · CONTROL · an ordinary rate passes through',
+        a5.all(function (f) {
+          return f({ brpm: 14.2 }) === 14.2;
+        }),
+        'the series is not rescaled'
+      );
+
+      /* A6 — the off-model boundary, `|Δ| < 5 s`, at BOTH sites that carry it: the plot's
+         `onModel` flag (:881) and the table's `good` (:1067). Mutant: `<` → `<=`, so a night
+         exactly 5 s off the drift model is counted as ON-model in the "locked night(s)" tally. */
+      var a6a = site('A6a', /onModel: isFinite\(pred\) \? (Math\.abs\(d\.lock\.off - pred\) < 5) : false/, 'd,pred');
+      T.ok(
+        '🔴 A6a · a night exactly 5 s off the drift model is OFF-model in the plot tally',
+        a6a.all(function (f) {
+          return f({ lock: { off: 105 } }, 100) === false;
+        }),
+        JSON.stringify({ got: a6a.one({ lock: { off: 105 } }, 100) })
+      );
+      T.ok(
+        'A6a · CONTROL · 4.9 s off is on-model, and 5.1 s off is not',
+        a6a.all(function (f) {
+          return f({ lock: { off: 104.9 } }, 100) === true && f({ lock: { off: 105.1 } }, 100) === false;
+        }),
+        JSON.stringify({ a: a6a.one({ lock: { off: 104.9 } }, 100), b: a6a.one({ lock: { off: 105.1 } }, 100) })
+      );
+      var a6b = site('A6b', /var good = (isFinite\(delta\) \? Math\.abs\(delta\) < 5 : d\.lock\.r >= 0\.4);/, 'delta,d');
+      T.ok(
+        '🔴 A6b · the table applies the same exclusive boundary — a delta of exactly 5 s is not good',
+        a6b.all(function (f) {
+          return f(5, { lock: { r: 0 } }) === false && f(-5, { lock: { r: 0 } }) === false;
+        }),
+        JSON.stringify({ pos: a6b.one(5, { lock: { r: 0 } }), neg: a6b.one(-5, { lock: { r: 0 } }) })
+      );
+      T.ok(
+        'A6b · CONTROL · 4.9 s is good, and with NO prediction the fallback reads the correlation at its own 0.4 floor',
+        a6b.all(function (f) {
+          return f(4.9, { lock: { r: 0 } }) === true && f(NaN, { lock: { r: 0.4 } }) === true && f(NaN, { lock: { r: 0.39 } }) === false;
+        }),
+        JSON.stringify({ a: a6b.one(4.9, { lock: { r: 0 } }), b: a6b.one(NaN, { lock: { r: 0.4 } }), c: a6b.one(NaN, { lock: { r: 0.39 } }) })
+      );
+
+      /* A7 :1100 — whether a pooled offset may be used. Mutant: drop `!d.pooled.underpowered`, so
+         a pooled offset the fit ITSELF declared underpowered becomes `offsetUsed` when the
+         correlation has no lock, and the night contributes epochs to the pooled agreement on
+         evidence the DSP flagged as insufficient. */
+      var a7 = site(
+        'A7',
+        /\n\s*(d\.pooled && d\.pooled\.confident && isFinite\(d\.pooled\.offsetSec\) && !d\.pooled\.underpowered && !\(d\.pooled\.pValue != null && d\.pooled\.pFloor != null && d\.pooled\.pValue <= d\.pooled\.pFloor \+ 1e-9\));/,
+        'd'
+      );
+      T.ok(
+        '🔴 A7 · a pooled fit the DSP declared UNDERPOWERED is never used, however confident it reads',
+        a7.all(function (f) {
+          return !f({ pooled: { confident: true, offsetSec: -2332.4, underpowered: true, pValue: null, pFloor: null } });
+        }),
+        JSON.stringify({ got: a7.one({ pooled: { confident: true, offsetSec: -2332.4, underpowered: true, pValue: null, pFloor: null } }) })
+      );
+      T.ok(
+        'A7 · CONTROL · the SAME fit, not underpowered, IS used',
+        a7.all(function (f) {
+          return !!f({ pooled: { confident: true, offsetSec: -2332.4, underpowered: false, pValue: null, pFloor: null } });
+        }),
+        JSON.stringify({ got: a7.one({ pooled: { confident: true, offsetSec: -2332.4, underpowered: false, pValue: null, pFloor: null } }) })
+      );
+      T.ok(
+        'A7 · CONTROL · a not-confident fit, a non-finite offset, an absent block and a p-value at the floor are all refused',
+        a7.all(function (f) {
+          return (
+            !f({ pooled: { confident: false, offsetSec: -2332.4, underpowered: false } }) &&
+            !f({ pooled: { confident: true, offsetSec: NaN, underpowered: false } }) &&
+            !f({ pooled: null }) &&
+            !f({ pooled: { confident: true, offsetSec: -2332.4, underpowered: false, pValue: 0.05, pFloor: 0.05 } })
+          );
+        }),
+        'every other term of the guard still refuses'
+      );
+
+      /* A8 :888 — the drift caption's residual SD. Mutant: drop the finite guard, so an
+         unmeasurable residual reads "NaN s" in the one line that reports the fit's quality. */
+      var a8 = site('A8', /\((isFinite\(drift\.residSD\) \? drift\.residSD\.toFixed\(2\) \+ ' s' : '—')\)/, 'drift');
+      T.ok(
+        '🔴 A8 · an unmeasurable residual SD draws the dash, never "NaN s"',
+        a8.all(function (f) {
+          return f({ residSD: NaN }) === '—' && f({ residSD: Infinity }) === '—';
+        }),
+        JSON.stringify({ nan: a8.one({ residSD: NaN }), inf: a8.one({ residSD: Infinity }) })
+      );
+      T.ok(
+        'A8 · CONTROL · a measured residual SD prints with its unit, and a 0 s residual is measured too',
+        a8.all(function (f) {
+          return f({ residSD: 3.618 }) === '3.62 s' && f({ residSD: 0 }) === '0.00 s';
+        }),
+        JSON.stringify({ a: a8.one({ residSD: 3.618 }), b: a8.one({ residSD: 0 }) })
+      );
+    });
+
     /* Selection already happened at declaration time (see group() above) — a group that
        was not selected never RAN, so here we only drop its placeholder from the report.
        `totalGroups` stays the full declaration count, so "N of 134" is still honest. */
