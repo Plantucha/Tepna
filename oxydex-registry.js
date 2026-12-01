@@ -216,7 +216,7 @@
       goodDirection: 'down',
       depth: 'research',
       evidence: 'heuristic',
-      cite: "Autonomic arousal index — OxyDex surrogate from pulse-rate rises, internal. HEURISTIC per the OxyDex Reference guide's pre-existing grade"
+      cite: "Autonomic arousal index — OxyDex surrogate from pulse-rate rises, internal. HEURISTIC per the OxyDex Reference guide's pre-existing grade, and a held-out run holds the grade: median AAI over the expert arousal index read 0.3047 (±0.0299, n 494 of 500 offered) against a band of [0.8, 1.25] frozen before the run — FAIL (nsrr-aai-validate, analysis/nsrr_heldout_band_runs_2026-11-30.json)"
     },
     wtdsi: {
       label: 'WtDSI',
@@ -495,8 +495,8 @@
       unit: '/min',
       goodDirection: 'down',
       depth: 'advanced',
-      evidence: 'emerging',
-      cite: 'Respiratory rate derived from RSA in the pulse signal, not from a respiratory band'
+      evidence: 'heuristic',
+      cite: 'Respiratory rate derived from RSA in the pulse signal, not from a respiratory band. The search runs over 20 bins of 0.13\u20130.33 Hz, so the only reportable values are 7.8\u201319.8 /min. HEURISTIC, demoted from emerging 2026-11-30: a held-out run against two independent inductance belts read a median proxy-minus-belt bias of \u22124.64 /min (\u00b10.2657, n 310 control-clean of 500 offered) against a band of \u00b12 /min frozen before the run \u2014 FAIL (nsrr-resprate-validate, analysis/nsrr_heldout_band_runs_2026-11-30.json)'
     },
     rsaPeakFreq: {
       label: 'RSA Peak Freq',
