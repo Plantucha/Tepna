@@ -212,7 +212,12 @@ export function verdictObject(pooled, rows, meta = {}) {
     population = { checked, eligible: Math.max(meta.nightsOffered == null ? checked : meta.nightsOffered, checked), excluded: 0 };
     population.excluded = population.eligible - checked;
     result = null;
-    if (pooled.nights < MIN_NIGHTS || !Number.isFinite(head)) {
+    if (pooled.nights >= MIN_NIGHTS && !Number.isFinite(head)) {
+      /* VRD-oracle-ppg-1: the floor is met, the statistic is not computable. That is not an
+         UNDERPOWERED population (checked >= floor); it is a gate that could not decide. */
+      status = 'UNKNOWN';
+      reason = `${pooled.nights} usable night(s) clear the floor of ${MIN_NIGHTS} nights, but the pooled ppi_delta median is not computable (non-finite), so no band was applied`;
+    } else if (pooled.nights < MIN_NIGHTS) {
       status = 'UNDERPOWERED';
       reason = `${pooled.nights} usable night(s) across ${files} session file(s)${meta.filesRead != null && meta.filesRead !== files ? ` of ${meta.filesRead} read` : ''} against a floor of ${MIN_NIGHTS} nights — a file is not a night (files from one night share strap, placement and perfusion), so the pooled median is not a verdict below it`;
     } else if (head <= BANDS.ppiDeltaMedianMs[0] && pooled.latencyMadMs <= BANDS.latencyMadMs[0]) {
@@ -352,6 +357,10 @@ if (IS_CLI) {
     chk('population.checked counts nights, not the 61 session files', withOffer.population.checked === 12);
     chk('…eligible is what the walk offered, and excluded is the gap', withOffer.population.eligible === 14 && withOffer.population.excluded === 2);
     chk('…and the file count stays published, inside result', withOffer.result.files === 61);
+    // VRD-oracle-ppg-1: floor met + non-finite headline is UNKNOWN, never UNDERPOWERED over 25 >= 10 nights.
+    const unk = verdictObject({ ...SAMPLE_POOLED, nights: 25, files: 25, ppiDeltaMedianMs: null, latencyMadMs: null }, SAMPLE_ROWS, { nightsOffered: 30 });
+    chk('floor met + uncomputable headline → UNKNOWN naming the count, valid', unk.status === 'UNKNOWN' && /25 usable/.test(unk.reason) && V.validate(unk).ok !== false);
+    chk('…while too few nights stays UNDERPOWERED', verdictObject({ ...SAMPLE_POOLED, nights: 3 }, SAMPLE_ROWS, {}).status === 'UNDERPOWERED');
     chk('with no offered count the population closes on itself', verdictObject(SAMPLE_POOLED, SAMPLE_ROWS, {}).population.excluded === 0);
     /* THE REMOVAL IS NAMED, NOT COUNTED. The rule here is `/./`, so the walk admits any directory
        and only the read can say which held nothing. */
