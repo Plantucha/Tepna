@@ -1361,6 +1361,106 @@ def test_every_drawer_chip_carries_the_device_it_sits_under():
     assert re.search(r'class="nchip static"[^>]*data-dev', blocks["Verity"]) is None, "a label carries no device"
 
 
+def test_a_coverage_figure_over_ONE_of_several_primary_files_says_which_on_BOTH_surfaces():
+    """Tern N-4 / Kestrel #10940. `coverage` is the largest primary file's OWN first-to-last span, and
+    the overview called it "how much of the night". A night of three sessions therefore read 100 % while
+    two of its three files were never measured.
+
+    `nights_index` now publishes `primaries`, and the two surfaces that print the coverage sub-line
+    annotate it. EXECUTED on the shipped `nDevCell` and `nDrawer`: a source scan cannot tell a string
+    that is built from one that reaches the markup a reader sees.
+
+    One primary file carries NO annotation -- "1 of 1 files" would sit on every ordinary night and state
+    nothing -- and an absent count carries none either, because it is an absence and not a 1."""
+    import json
+    import subprocess
+
+    node = _node_or_skip()
+    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    html = open(os.path.join(here, "monitor.html"), encoding="utf-8").read()
+    v_ppg = "2026-11-04/Polar_VeritySense_SN02_20261104220000_PPG.txt"
+
+    def _rec(primaries):
+        r = {
+            "files": [v_ppg],
+            "loadable": True,
+            "bytes": 10,
+            "hours": 7,
+            "coverage": 1.0,
+            "fragments": 1,
+            "gaps_s": 0.0,
+            "span_s": 3600.0,
+        }
+        if primaries is not None:
+            r["primaries"] = primaries
+        return r
+
+    nights = {k: {"night": "2026-11-04", "PPGDex": _rec(n)} for k, n in (("three", 3), ("one", 1), ("absent", None))}
+    # `nOneOf` rides the `nCls` extraction, which ends at `nLost`. Refuse if it moved out of that span:
+    # the test would then run against an undefined name, or worse, a silently stubbed one.
+    cls_block = _extract_fn(html, "nCls", "\nfunction nLost")
+    assert "function nOneOf(" in cls_block, "nOneOf left the extracted span -- this test reads nothing"
+    src = "\n".join(
+        [
+            "const esc = s => String(s);",
+            "const NIGHT_GLYPH = {ok:'\u2713', part:'\u25d0', low:'\u2715', rec:'\u25cf', unk:'?', none:'\u2013', probe:'\u25d4'};",
+            "const NIGHT_WHY_NOT = {}, NIGHTS_TAB = 'dev', NIGHT_FUSED = [];",
+            "const NIGHT_COLS = ['PPGDex'];",
+            "const nHrs = h => String(h), nSpan = n => 8, nMB = b => b + ' B';",
+            "const nSolidBlock = () => '', nBase = f => f.split('/').pop();",
+            _extract_fn(html, "nDevFiles", "\nfunction nHas"),
+            _extract_fn(html, "nHas", "\n/* The device's state"),
+            cls_block,
+            _extract_fn(html, "nLost", "\n/* \u2500\u2500 ROW IDENTITY"),
+            _extract_fn(html, "nRowKey", "\n/* \u2500\u2500 THE RING'S PPG"),
+            _extract_fn(html, "nRingPpgCell", "\nfunction nDevCell"),
+            _extract_fn(html, "nDevCell", "\nfunction nFusCell"),
+            _NDEV,
+            _extract_fn(html, "nDrawer", "\nfunction renderNights"),
+        ]
+    )
+    prog = (
+        src
+        + "\nconst N = "
+        + json.dumps(nights)
+        + ";\nconst V = NIGHT_DEVICES.find(d => d.k === 'verity');"
+        + "\nconsole.log(JSON.stringify(Object.fromEntries("
+        + "Object.entries(N).map(([k, n]) => [k, [nDevCell(n, V), nDrawer(n)]]))));"
+    )
+    r = subprocess.run([node, "-e", prog], capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0, r.stderr
+    out = json.loads(r.stdout)
+    for i, surface in enumerate(("the night cell", "the drawer")):
+        assert "1 fragment" in out["three"][i] or "1 frag" in out["three"][i], (surface, out["three"][i])
+        assert "1 of 3 files" in out["three"][i], (surface, "the count does not reach the reader", out["three"][i])
+        for k in ("one", "absent"):
+            assert "1 of" not in out[k][i], (surface, k, "an unqualified figure wears an annotation", out[k][i])
+
+
+def test_no_nights_text_calls_the_coverage_figure_the_NIGHTS():
+    """Tern L-2. The figure is ONE file's own first-to-last span, and three reader-facing texts named the
+    night as its denominator: the overview sentence, the glyph legend and the drawer's device facts.
+
+    A reader cannot audit a ratio whose denominator the page misnames, and the misnaming is the whole
+    defect, so each site is pinned by the CLAUSE that carries the claim rather than by its wording. The
+    three old clauses are named one at a time, so a revert of any one of them reds on its own site."""
+    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    html = open(os.path.join(here, "monitor.html"), encoding="utf-8").read()
+    for gone, site in (
+        ("how much of the night that device covered", "the overview sentence"),
+        ("95 % covered", "the glyph legend"),
+        ("' % covered'", "the drawer's device facts"),
+    ):
+        assert gone not in html, (site, gone, "names the night as the denominator of a file's own share")
+    for here_is, site in (
+        ("how much of its OWN recorded span", "the overview sentence"),
+        ("95 % of its span", "the glyph legend"),
+        ("' % of its span'", "the drawer's device facts"),
+        ("never of the night", "the nights hint"),
+    ):
+        assert here_is in html, (site, here_is, "states whose span the share is of")
+
+
 def test_a_device_column_on_the_fused_tab_reads_not_recorded_without_its_file():
     """The fused tab can draw a DEVICE cell (`dev:`). A night with no file of that device reads "not
     recorded", the grey dash, never a red square; a night with one opens the node. The mechanism stays, so it
