@@ -58599,6 +58599,53 @@
       T.eq('CONTROL · with a duration the ODI is a rate', [typeof withSpan.odi, withSpan.odiReason], ['number', null]);
     });
 
+    group('∅ CPAPDex — a mask-on count over an absent pressure lane is not zero therapy time', 'cpapdex-dsp · absence · usage-hours', function (T) {
+      var D = env.CpapDsp || env.CPAPDSP;
+      if (!D || typeof D.prepare !== 'function') {
+        T.skip('CpapDsp available', 'CPAPDex not co-loaded in this runner');
+        return;
+      }
+      var T0 = Date.UTC(2026, 5, 13, 22, 0, 0);
+      var fill = function (n, v) {
+        var a = new Float32Array(n);
+        a.fill(v);
+        return a;
+      };
+      /* `prepare` guarded the DENOMINATOR (the rate) and left the NUMERATOR open: a rate-carrying
+         `raw` with no pressure channel counted 0 mask-on samples over a real denominator and
+         published `usageHours: 0.000` with `usageReason: null` beside it — the therapy time of a lane
+         the device never reported, and the denominator every event index divides by. The EDF sibling
+         `buildSessionFromEdf` refuses the same absence with null over the same one-sample criterion,
+         so one node answered one absence two ways. */
+      var noLane = D.prepare({ t0Ms: T0, fs: 1, events: [{ type: 'OA', timeSec: 10, durSec: 20 }] });
+      T.eq('prepare · an absent pressure lane publishes no usage hours', noLane.usageHours, null);
+      T.eq('prepare · …and names the LANE, which is the upstream fact', noLane.usageReason, 'no-pressure-channel');
+      var emptyLane = D.prepare({ t0Ms: T0, fs: 1, pressure: new Float32Array(0), events: [] });
+      T.eq('prepare · a lane carried with no sample in it refuses as well', emptyLane.usageHours, null);
+      T.eq('prepare · …under its own token, because a reason is a claim', emptyLane.usageReason, 'empty-pressure-lane');
+      T.eq('prepare · the lane is named ahead of the rate when both are absent, as the EDF arm does', D.prepare({ t0Ms: T0, fs: null }).usageReason, 'no-pressure-channel');
+      T.eq('prepare · a lane with samples and no rate still names the rate', D.prepare({ t0Ms: T0, fs: null, pressure: fill(10, 8) }).usageReason, 'no-sample-rate');
+      /* CONTROL · 0 is a LEGAL mask-on count. 600 real samples that never rose is a session where
+         therapy never started, and that zero is measured — it keeps its number and its empty reason. */
+      var neverRose = D.prepare({ t0Ms: T0, fs: 1, pressure: new Float32Array(600), events: [] });
+      T.eq('CONTROL · a lane that never rose is a MEASURED zero, with no reason beside it', [neverRose.usageHours, neverRose.usageReason], [0, null]);
+      var measured = D.prepare({ t0Ms: T0, fs: 1, pressure: fill(3600, 8), events: [] });
+      T.eq('CONTROL · 3600 samples at 1 Hz are one mask-on hour', [measured.usageHours, measured.usageReason], [1, null]);
+      T.eq('an absent argument keeps the pinned legacy shape, its reason included', [D.prepare(0).usageHours, D.prepare(0).usageReason], [0, null]);
+      /* `durMin = prepared.usageHours * 60` read `null` as 0, so every refusal above became a
+         `durMin: 0.0` session ending at its own `t0Ms` one call downstream. Both consumers already
+         read the null the EDF sibling publishes (`buildNight`, and `cpapdex-app.js`'s end fallback). */
+      var sess = D.buildSession(noLane, { fname: 'nolane.csv' });
+      T.eq('buildSession · an unmeasured usage is no duration, not 0.0 min', sess.durMin, null);
+      T.eq('buildSession · …and no end, never an end equal to the start', sess.endMs, null);
+      T.ok('…and both are published fields, not missing ones', 'durMin' in sess && 'endMs' in sess);
+      var ok = D.buildSession(measured, { fname: 'ok.csv' });
+      T.eq('CONTROL · a measured session spans 60 min and ends one hour after t0Ms', [ok.durMin, ok.endMs - T0], [60, 3600000]);
+      var night = D.buildNight([sess, ok]);
+      T.eq('buildNight · one session with no duration makes the night total unknown, never a short sum', night.therapyHours, null);
+      T.eq('CONTROL · the measured session alone totals 1.00 h', D.buildNight([ok]).therapyHours, 1);
+    });
+
     group('CPAPDex helper floor — 9 + 2 drafts adopted: prepare defaults, envelope guards, EDF refusals (mutation-derived)', 'cpapdex-dsp · known-answer · mutation-pinned', function (T) {
       var C = env.CpapDsp || env.CPAPDSP;
       if (!C || typeof C.prepare !== 'function') {

@@ -362,6 +362,19 @@
        `fs: 1` — an in-band cadence that no consumer can question. A present `raw` with no rate now
        publishes null and names it; a caller that passes nothing at all keeps the pinned legacy shape. */
     var hasRate = !!(raw && raw.fs > 0 && isFinite(raw.fs));
+    /* ∅ A MASK-ON COUNT OVER AN ABSENT PRESSURE LANE IS NOT ZERO THERAPY TIME. The denominator above
+       was guarded; the NUMERATOR was not. `_countWhere(raw.pressure || [], …)` counts 0 over an absent
+       lane, so a rate-carrying `raw` with no pressure channel published `usageHours: 0.000` beside
+       `usageReason: null` — a legal therapy-time reading of a lane the device never reported. `0` is a
+       legal mask-on count (a lane that never rose IS zero therapy time), so no consumer could tell the
+       two apart. The EDF sibling `buildSessionFromEdf` refuses the same absence with null and names it,
+       over the same criterion: ONE SAMPLE is what a mask-on count needs (`hasPressureSample`, :1374).
+       The arm order names the upstream fact first, exactly as the sibling's does (:1388) — an absent
+       LANE, then a lane with no sample in it, then an absent RATE. A caller that passes nothing at all
+       keeps the pinned legacy shape. */
+    var hasPressureLane = !!(raw && raw.pressure);
+    var hasPressureSample = hasPressureLane && n > 0;
+    var usageReason = !raw ? null : !hasPressureLane ? 'no-pressure-channel' : !hasPressureSample ? 'empty-pressure-lane' : !hasRate ? 'no-sample-rate' : null;
     return {
       t0Ms: raw ? raw.t0Ms : null,
       fs: hasRate ? raw.fs : raw ? null : 1,
@@ -374,13 +387,13 @@
       leakMaskOn: leak ? _filterBy(leak, maskOn) : [],
       usageHours: !raw
         ? 0
-        : hasRate
-          ? _countWhere(raw.pressure || [], function (v) {
+        : hasPressureSample && hasRate
+          ? _countWhere(raw.pressure, function (v) {
               return v > 0;
             }) /
             (raw.fs * 3600)
           : null,
-      usageReason: raw && !hasRate ? 'no-sample-rate' : null
+      usageReason: usageReason
     };
   }
 
@@ -486,11 +499,17 @@
   function buildSession(prepared, meta) {
     meta = meta || {};
     var m = computeMetrics(prepared);
-    var durMin = prepared.usageHours * 60;
+    /* ∅ AN ABSENT USAGE IS NOT A ZERO-MINUTE SESSION. This line read `prepared.usageHours * 60`, and
+       `null * 60` is 0 — so a session whose mask-on time was never measured published `durMin: 0.0`
+       and an `endMs` equal to its own `t0Ms`: a session that reads as recorded and instantaneous. The
+       EDF sibling publishes `durMin: null` for the same absence (:1606), and both consumers already
+       read that null — `buildNight` marks the night's span unknown (:515) and `cpapdex-app.js:335`
+       falls back to `t0Ms` for an absent end. */
+    var durMin = prepared.usageHours == null ? null : prepared.usageHours * 60;
     return {
       t0Ms: prepared.t0Ms,
-      endMs: prepared.t0Ms + durMin * 60000,
-      durMin: +durMin.toFixed(1),
+      endMs: durMin == null ? null : prepared.t0Ms + durMin * 60000,
+      durMin: durMin == null ? null : +durMin.toFixed(1),
       mode: prepared.mode,
       fname: meta.fname || null,
       metrics: m,
