@@ -216,6 +216,7 @@
       "§∅ pin constants agree with capture-host, and the one that does not is pinned as a DISAGREEMENT :: ppgdex-dsp.js + capture-host/writers.py in env.sources",
       "§∅ · OxyDex — delta-index does not bridge a missing 12s window :: source assertions",
       "∅ CPAPDex adherence — an unscored night leaves the ratio, and the tile states its population :: CpapRender.renderHistory",
+      "∅ CPAPDex clinical summary — an undated element neither leads the span nor becomes the recent night :: CpapRender.cpapClinicalSummary",
       "∅ PulseDex overview tiles — an absence is neutral, never a band :: env.PXKPI wired (the overview module executes in the render realm)"
     ],
     "corpusPins": [
