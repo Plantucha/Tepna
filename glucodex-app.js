@@ -794,8 +794,8 @@ import './glucodex-profile.js';
     $('patternsBody').innerHTML = `
     <div class="gang-summary">
       <div class="gang-pill" style="border-color:${r.dawn.present ? UI.COLORS.amber : UI.COLORS.dim}"><b>Dawn phenomenon</b> ${r.dawn.present ? 'present · +' + window.GluDisp.val(r.dawn.medianDelta) + ' ' + window.GluDisp.label() : r.dawn.days && r.dawn.days.length ? 'not flagged (' + window.GluDisp.val(r.dawn.medianDelta) + ' ' + window.GluDisp.label() + ')' : '—'}</div>
-      <div class="gang-pill" style="border-color:${hypos && hypos.length ? UI.COLORS.red : UI.COLORS.dim}">${UI.hypoCountHtml(r)}</div>
-      <div class="gang-pill">${UI.excursionCountHtml(r)}</div>
+      <div class="gang-pill" style="border-color:${hypos && hypos.length ? UI.COLORS.red : UI.COLORS.dim}">${r.nocturnalHypo ? evBadge('Nocturnal hypo') : ''}${UI.hypoCountHtml(r)}</div>
+      <div class="gang-pill">${r.excursions ? evBadge('Excursions') : ''}${UI.excursionCountHtml(r)}</div>
     </div>
     ${dawnHtml}
     ${excStream ? `<div class="mini-h" style="margin-top:12px">Excursion events <span class="mini-sub">${nAnn ? 'tagged against your meal markers where they line up' : 'slope-detected · add meal markers above to annotate'}</span></div><div class="gang-stream" style="max-height:200px">${excStream}</div>` : ''}
