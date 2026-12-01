@@ -22,25 +22,30 @@ fall inside — and the survivors are **edge-biased**, because as the true lag a
 the beats landing under the ceiling can pair at all. Every statistic downstream is then computed on
 that remnant, with no signal that it is one.
 
+> **Night labels are ordinals, not dates (de-dated 2026-12-01).** Nights 1 to 11 are the nights this
+> brief names, in capture order. The ordinals are local to this brief. A night here is one of the owner's
+> own sleep recordings, and the owner ruled on 2026-09-24 that per-night values stay off the public repo.
+> Code-change dates and brief filenames keep their dates.
+
 Measured by pairing again with **no window**, bounded only by `0.9 × the local RR` — the constraint
 that actually prevents beat slip (a bound above one RR admits the next beat's foot, the defect
 `pat-align` fixed):
 
 | night · site | uncensored median lag | below 200 | above 650 | **discarded** |
 |---|---|---|---|---|
-| **2026-08-02 ankle** | 336 | 0.0 % | 0.0 % | **0.0 %** |
-| **2026-08-02 finger** | 366 | 0.1 % | 0.1 % | **0.1 %** |
-| **2026-07-28 finger** | 401 | 0.1 % | 0.1 % | **0.2 %** |
-| 2026-07-27 finger | — | — | — | 4.9 % |
-| 2026-07-31 ankle | 279 | 7.9 % | 0.0 % | 7.9 % |
-| 2026-07-28 ankle | 224 | 28.4 % | 0.0 % | 28.4 % |
-| 2026-08-03 finger | 386 | 9.1 % | 25.4 % | 34.5 % |
-| 2026-08-01 ankle | 218 | 46.7 % | 2.3 % | 49.0 % |
-| 2026-08-06 ankle | 585 | 9.3 % | 40.0 % | 49.3 % |
-| 2026-08-05 ankle | 567 | 13.8 % | 41.1 % | 54.9 % |
-| 2026-08-07 finger | 478 | 26.5 % | 28.8 % | 55.3 % |
-| 2026-08-04 finger | 603 | 14.5 % | 45.2 % | 59.8 % |
-| 2026-07-30 finger | 831 | 1.5 % | **95.9 %** | 97.4 % |
+| **night 6 ankle** | 336 | 0.0 % | 0.0 % | **0.0 %** |
+| **night 6 finger** | 366 | 0.1 % | 0.1 % | **0.1 %** |
+| **night 2 finger** | 401 | 0.1 % | 0.1 % | **0.2 %** |
+| night 1 finger | — | — | — | 4.9 % |
+| night 4 ankle | 279 | 7.9 % | 0.0 % | 7.9 % |
+| night 2 ankle | 224 | 28.4 % | 0.0 % | 28.4 % |
+| night 7 finger | 386 | 9.1 % | 25.4 % | 34.5 % |
+| night 5 ankle | 218 | 46.7 % | 2.3 % | 49.0 % |
+| night 10 ankle | 585 | 9.3 % | 40.0 % | 49.3 % |
+| night 9 ankle | 567 | 13.8 % | 41.1 % | 54.9 % |
+| night 11 finger | 478 | 26.5 % | 28.8 % | 55.3 % |
+| night 8 finger | 603 | 14.5 % | 45.2 % | 59.8 % |
+| night 3 finger | 831 | 1.5 % | **95.9 %** | 97.4 % |
 
 **The two populations are 0.0–0.2 % and 4.9–97.4 %.** Nothing lands between.
 
@@ -60,7 +65,7 @@ gap; 2 % sits 10× above the clean group and 2.5× below the nearest censored on
 rather than chosen.
 
 **Scoped to the analysed beats, not the file.** This is deliberate and it is what makes the criterion
-usable. 2026-08-02's O2Ring axis carries a **22.4-second** single step (`hostAxis.maxStepMs`) — the
+usable. night 6's O2Ring axis carries a **22.4-second** single step (`hostAxis.maxStepMs`) — the
 worst in the corpus — yet the night is 0.1 % censored and is the cleanest recording we have, because
 that step falls outside the analysed overlap. A file-level refusal would discard the best data in the
 corpus to catch nights a window-scoped one catches anyway.
