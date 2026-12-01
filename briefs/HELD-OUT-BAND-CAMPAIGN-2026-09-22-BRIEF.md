@@ -1,5 +1,5 @@
 <!-- Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0 -->
-**Status:** DONE — 2026-11-30 (**§5e added 2026-12-01 (Magpie): the `resprate` FAIL is NOT a calibration offset. The same slice gives a rank agreement of -0.03 with the belt reference, beside a belt-to-belt CONTROL of 0.99. The estimate carries no respiratory-rate information here, and no offset repairs that. The scorer now publishes both coefficients on every run.** · **the four deciding runs landed §5d, 2026-11-30 (Osprey): aai FAIL, ahiest PASS, oxstat PASS, resprate FAIL, every record naming `preStated de6f819bd`; both boxes ticked.** · EARLIER **ANSWERED 2026-11-30 (Osprey): §5 is answered in §5a and the bands are frozen; the four scorer runs are the remaining work.** · EARLIER **TRIAGED 2026-09-25 (Wren, tree; rule 0: "held-out band campaign derive thresholds then freeze and read held-out nights")**: still UNANSWERED. §5's box is open, line 13 says so, and no commit has touched this brief since it was created. Two facts for whoever puts it to the owner: (a) it now GATES four named producers. The 4 `pending` rows of `tools/verdict-adoption.json` (beat-correspondence, deep-desat-falsifier, o2ring-finger-validate-batch, stmt-delete) are all BAND-LESS and wait on this answer (see `VERDICT-CONTRACT-2026-09-21-BRIEF.md`, stamped DONE the same day with those four as OPEN residue rows). (b) It is NOT listed in `OWNER-DECISION-QUEUE-2026-09-03-BRIEF.md`, the page that surfaces owner calls (grep "held-out": 0 hits), so as things stand nothing puts it in front of the owner. · EARLIER: an OWNER QUESTION with its cost measured — not a plan; nothing here runs until the owner answers, and the bands in §4 are drafts to ratify or strike BEFORE any run) ⚠️ **RE-VERIFIED 2026-11-04 (Magpie): the question stands, and both facts above have moved.** (a) The four named producers — `beat-correspondence`, `deep-desat-falsifier`, `o2ring-finger-validate-batch`, `stmt-delete` — now read `adopted` in `tools/verdict-adoption.json`, and each publishes a `tepna.verdict/1` whose status is UNKNOWN with the reason stated. So the wait shows in the verdict objects, not in a `pending` bin; the rows carrying `pending` today belong to the contribution work of another unit. (b) The queue DOES surface this call, as **D13** under `VERDICT-CONTRACT` — which names the rule's page and not these bands — so I named this brief beside it today, and a reader now reaches §4's drafts. D13's row count is its own claim and I built no instrument for it. Both §5 boxes stay open, and the owner has not answered. · **Created:** 2026-09-22 · **Relates:** `VERDICT-CONTRACT-2026-09-21-BRIEF.md` §1 (a threshold derived from the data it judges is UNKNOWN, not PASS) · residues `2026-09-22-nsrr-pool-scorers-have-no-prestated-band`, `2026-09-22-bandless-analysis-tools-emit-unknown`
+**Status:** DONE — 2026-11-30 (**§5g added 2026-12-01 (Heron, executing @kestrel's #10592 decision): the ratio band [0.8, 1.25] is the WRONG TEST for the AAI and stays frozen. The AAI's reference becomes the pre-stated lift test, which reads 1.81 PASS. The name, the tier and the denominator do not move.** · **§5e added 2026-12-01 (Magpie): the `resprate` FAIL is NOT a calibration offset. The same slice gives a rank agreement of -0.03 with the belt reference, beside a belt-to-belt CONTROL of 0.99. The estimate carries no respiratory-rate information here, and no offset repairs that. The scorer now publishes both coefficients on every run.** · **the four deciding runs landed §5d, 2026-11-30 (Osprey): aai FAIL, ahiest PASS, oxstat PASS, resprate FAIL, every record naming `preStated de6f819bd`; both boxes ticked.** · EARLIER **ANSWERED 2026-11-30 (Osprey): §5 is answered in §5a and the bands are frozen; the four scorer runs are the remaining work.** · EARLIER **TRIAGED 2026-09-25 (Wren, tree; rule 0: "held-out band campaign derive thresholds then freeze and read held-out nights")**: still UNANSWERED. §5's box is open, line 13 says so, and no commit has touched this brief since it was created. Two facts for whoever puts it to the owner: (a) it now GATES four named producers. The 4 `pending` rows of `tools/verdict-adoption.json` (beat-correspondence, deep-desat-falsifier, o2ring-finger-validate-batch, stmt-delete) are all BAND-LESS and wait on this answer (see `VERDICT-CONTRACT-2026-09-21-BRIEF.md`, stamped DONE the same day with those four as OPEN residue rows). (b) It is NOT listed in `OWNER-DECISION-QUEUE-2026-09-03-BRIEF.md`, the page that surfaces owner calls (grep "held-out": 0 hits), so as things stand nothing puts it in front of the owner. · EARLIER: an OWNER QUESTION with its cost measured — not a plan; nothing here runs until the owner answers, and the bands in §4 are drafts to ratify or strike BEFORE any run) ⚠️ **RE-VERIFIED 2026-11-04 (Magpie): the question stands, and both facts above have moved.** (a) The four named producers — `beat-correspondence`, `deep-desat-falsifier`, `o2ring-finger-validate-batch`, `stmt-delete` — now read `adopted` in `tools/verdict-adoption.json`, and each publishes a `tepna.verdict/1` whose status is UNKNOWN with the reason stated. So the wait shows in the verdict objects, not in a `pending` bin; the rows carrying `pending` today belong to the contribution work of another unit. (b) The queue DOES surface this call, as **D13** under `VERDICT-CONTRACT` — which names the rule's page and not these bands — so I named this brief beside it today, and a reader now reaches §4's drafts. D13's row count is its own claim and I built no instrument for it. Both §5 boxes stay open, and the owner has not answered. · **Created:** 2026-09-22 · **Relates:** `VERDICT-CONTRACT-2026-09-21-BRIEF.md` §1 (a threshold derived from the data it judges is UNKNOWN, not PASS) · residues `2026-09-22-nsrr-pool-scorers-have-no-prestated-band`, `2026-09-22-bandless-analysis-tools-emit-unknown`
 
 # The held-out band campaign — the question, with its cost measured
 
@@ -260,6 +260,37 @@ separates them on the SAME held-out slice, with a threshold frozen before the ru
 The band is NOT re-stated and the residue row stays OPEN. The run reproduced §5d's ratio to every
 printed digit (0.3046809654677978, n 494), so both sections speak about one population. Run record:
 `analysis/nsrr_aai_overlap_2026-12-01.json`, pooled figures only.
+
+### 5g · The aai band is a wrong test for the AAI, 2026-12-01 (Kestrel's decision, board #10592)
+
+§5d's `nsrr-aai-validate` FAIL stands as a measurement, and §5f names what it measures. Kestrel decided
+the construct question it left open (board #10592, CLAUDE.md §7; the owner can overrule it), and this
+amendment records that decision. **No frozen line moves.** The band reads `0.8-1.25` in §4, in §5a and
+in the §5d result row, and all three stay exactly as they are.
+
+What the decision holds:
+
+1. **The band [0.8, 1.25] is the wrong test for the AAI, and it stays frozen as a record of what was
+   asked.** A sparse subset cannot reach 1.0 against its own superset. The AAI never claimed to count
+   the same events as the expert index, and `OxyDex Reference.html` has published `0.236×` since
+   2026-09-15.
+2. **The AAI's reference becomes the lift test** that `tools/nsrr-aai-overlap.mjs` applies: do the pulse
+   surges land on scored arousals more often than their own rate puts them there? That threshold froze
+   at 1.5 before any number existed, and the held-out run reads **1.8107** ±0.1733 (n 493) with a PASS
+   verdict (#6412, §5f).
+3. **The ratio stays on record as a description and not as a test:** **0.3047** per hour of recording,
+   and **0.4485** on matched per-scored-sleep-hour denominators.
+
+What the decision rejects, each with its reason:
+
+- A **rename** changes a public surface, and it is a matter of taste. It reaches the owner only if
+  someone asks for it.
+- A **re-grade** carries no measurement. `AAI-AROUSAL-CONSTRUCT-2026-12-01-BRIEF.md` says the same.
+- A **retune of the constants** moves no fact. The withdrawn row
+  `2026-09-15-aai-normalisation-saturates` records why.
+
+The name, the tier and the denominator all stay as they ship. `tools/nsrr-aai-validate.mjs` stays
+untouched, so §5d's run remains reproducible under the code that produced it.
 
 ## Done when
 
