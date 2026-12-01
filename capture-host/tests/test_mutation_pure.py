@@ -9,10 +9,17 @@ fabricating a test gap. That is why the scan belongs inside the coverage floor."
 
 import os
 import sys
+import types
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import mutation_pure as P  # noqa: E402
+
+
+def _marked(fn, *marks):
+    """Attaches marks the way `@pytest.mark.parametrize` does, and returns the function."""
+    fn.pytestmark = list(marks)
+    return fn
 
 
 def _gen(*defs):
@@ -132,3 +139,198 @@ def test_a_body_indented_by_a_SINGLE_space_is_still_a_body():
     src = "def x_foo__mutmut_1():\n return 1\n# tail\n"
     harvested, _ = P.harvest_text(src, ["foo"])
     assert dict(harvested["foo"])["x_foo__mutmut_1"] == "def x_foo__mutmut_1():\n return 1\n"
+
+
+# ── plan_cases — WHICH TESTS RUN AT ALL ───────────────────────────────────────────────────────────
+# The mirror of the harvest hazard. A test wrongly skipped removes a verdict, so the mutant it would
+# have killed reads SURVIVED; a test wrongly admitted runs without its conftest's autouse fixtures and
+# can fail for a reason unrelated to the mutant. Neither direction raises.
+
+
+def _mark(*args):
+    """A stand-in for `pytest.mark.parametrize(...)` — only `.name` and `.args` are read."""
+    return types.SimpleNamespace(name="parametrize", args=args)
+
+
+def test_a_zero_fixture_test_becomes_a_case_with_NO_bound_arguments():
+    def test_plain():
+        pass
+
+    plans, skipped = P.plan_cases("m", [("test_plain", test_plain)])
+    assert plans == [("m::test_plain", test_plain, {})]
+    assert skipped == []
+
+
+def test_a_test_that_needs_an_UNSYNTHESISABLE_fixture_is_skipped_WITH_ITS_REASON():
+    """🔴 The skip is the understatement risk, so the reason has to travel. `capsys` cannot be faked
+    outside pytest; reporting `(needs capsys)` is what tells a reader the mutant was never offered to
+    this test, rather than offered and survived."""
+
+    def test_needs(capsys):
+        pass
+
+    plans, skipped = P.plan_cases("m", [("test_needs", test_needs)])
+    assert plans == []
+    assert skipped == ["m::test_needs (needs capsys)"]
+
+
+def test_every_unmet_fixture_is_NAMED_not_just_counted():
+    def test_two(capsys, caplog):
+        pass
+
+    _, skipped = P.plan_cases("m", [("test_two", test_two)])
+    assert skipped == ["m::test_two (needs capsys, caplog)"]
+
+
+def test_a_fixture_the_caller_CAN_synthesise_is_admitted_not_skipped():
+    """`synth` is the caller's promise that it will bind these. Empty today, because synthesising was
+    tried and reverted — but the admission has to key off the ARGUMENT, not off a constant here."""
+
+    def test_patches(monkeypatch):
+        pass
+
+    plans, skipped = P.plan_cases("m", [("test_patches", test_patches)], {"monkeypatch"})
+    assert plans == [("m::test_patches", test_patches, {})]
+    assert skipped == []
+
+
+def test_a_non_test_name_and_a_non_callable_are_neither_planned_nor_skipped():
+    """A module's `vars()` carries its imports and constants. They are not tests, so they must not
+    reach the skip list either — a skip list padded with module globals hides the real shortfall."""
+
+    def helper():
+        pass
+
+    def test_real():
+        pass
+
+    plans, skipped = P.plan_cases("m", [("helper", helper), ("test_CONST", 7), ("test_real", test_real)])
+    assert [c for c, _, _ in plans] == ["m::test_real"]
+    assert skipped == []
+
+
+def test_a_parametrized_test_yields_ONE_CASE_PER_ROW_each_bound_by_name():
+    def test_p(a, b):
+        pass
+
+    plans, skipped = P.plan_cases("m", [("test_p", _marked(test_p, _mark("a,b", [(1, 2), (3, 4)])))])
+    assert plans == [
+        ("m::test_p[(1, 2)]", test_p, {"a": 1, "b": 2}),
+        ("m::test_p[(3, 4)]", test_p, {"a": 3, "b": 4}),
+    ]
+    assert skipped == []
+
+
+def test_a_SCALAR_parametrize_row_is_wrapped_before_it_is_zipped():
+    """`parametrize("a", [1, 2])` gives bare values, not 1-tuples. Zipping a bare `1` against the name
+    list would iterate the value instead of pairing it — `dict(zip(["a"], 1))` raises on an int and
+    silently pairs CHARACTERS on a string, binding `a="h"` for `"hello"`."""
+
+    def test_one(a):
+        pass
+
+    plans, _ = P.plan_cases("m", [("test_one", _marked(test_one, _mark("a", ["hello", 2])))])
+    assert plans == [
+        ("m::test_one[('hello',)]", test_one, {"a": "hello"}),
+        ("m::test_one[(2,)]", test_one, {"a": 2}),
+    ]
+
+
+def test_argnames_are_SPLIT_AND_STRIPPED_so_a_spaced_list_still_binds():
+    def test_sp(alpha, beta):
+        pass
+
+    plans, _ = P.plan_cases("m", [("test_sp", _marked(test_sp, _mark("alpha , beta", [(1, 2)])))])
+    assert plans[0][2] == {"alpha": 1, "beta": 2}
+
+
+def test_STACKED_parametrize_is_REFUSED_never_guessed():
+    """Two marks are a cartesian product whose order and ids pytest owns. Reproducing it by hand would
+    invent case ids naming the wrong values — a wrong answer instead of a loud refusal."""
+
+    def test_st(a, b):
+        pass
+
+    plans, skipped = P.plan_cases("m", [("test_st", _marked(test_st, _mark("a", [1]), _mark("b", [2])))])
+    assert plans == []
+    assert skipped == ["m::test_st (stacked parametrize)"]
+
+
+def test_a_parametrized_test_that_ALSO_needs_a_fixture_is_skipped_with_only_the_FIXTURE_named():
+    """The parametrized names are bound, so they are not missing. Listing them as `needs` would send a
+    reader hunting for a fixture called `a`."""
+
+    def test_mixed(a, capsys):
+        pass
+
+    plans, skipped = P.plan_cases("m", [("test_mixed", _marked(test_mixed, _mark("a", [1])))])
+    assert plans == []
+    assert skipped == ["m::test_mixed (needs capsys)"]
+
+
+def test_a_mark_that_is_not_parametrize_is_IGNORED_not_treated_as_one():
+    """`@pytest.mark.slow` carries no `args`; reading it as a parametrize would raise, or worse bind
+    from the wrong mark."""
+
+    def test_slow():
+        pass
+
+    test_slow.pytestmark = [types.SimpleNamespace(name="slow", args=())]
+    plans, skipped = P.plan_cases("m", [("test_slow", test_slow)])
+    assert plans == [("m::test_slow", test_slow, {})]
+    assert skipped == []
+
+
+def test_no_members_gives_two_empty_lists_not_an_error():
+    assert P.plan_cases("m", []) == ([], [])
+
+
+# ── first_failing — THE KILL DECISION ─────────────────────────────────────────────────────────────
+
+
+def test_the_FIRST_raising_case_is_returned_and_the_rest_are_not_run():
+    ran = []
+
+    def ok():
+        ran.append("ok")
+
+    def boom():
+        ran.append("boom")
+        raise AssertionError("killed it")
+
+    def never():
+        ran.append("never")
+
+    assert P.first_failing([("ok", ok), ("boom", boom), ("never", never)]) == "boom"
+    assert ran == ["ok", "boom"]
+
+
+def test_a_BaseException_counts_as_a_kill_not_as_a_survivor():
+    """🔴 `SystemExit` and `KeyboardInterrupt` do not derive from `Exception`. A mutant that trips one
+    HAS been detected by that test; catching only `Exception` would let it escape the loop, and the
+    tool would report the mutant as SURVIVED — a fabricated test gap."""
+
+    def exits():
+        raise SystemExit(3)
+
+    assert P.first_failing([("exits", exits)]) == "exits"
+
+
+def test_every_case_passing_returns_None_and_an_empty_run_is_not_a_kill():
+    """`None` is the baseline-is-green answer the caller refuses to measure without. An empty case list
+    must not look like a kill — it looks like nothing ran, which the caller checks separately."""
+    assert P.first_failing([("ok", lambda: None)]) is None
+    assert P.first_failing([]) is None
+
+
+def test_argnames_given_as_a_SEQUENCE_bind_the_same_as_the_comma_string():
+    """pytest accepts both forms. Reading only the string form raised `AttributeError: 'tuple' object
+    has no attribute 'split'` on the first `parametrize(("a", "b"), ...)` in this corpus — and the
+    raise escaped `load_cases`, so ONE unusual mark cost the whole run, not one case."""
+
+    def test_seq(a, b):
+        pass
+
+    plans, skipped = P.plan_cases("m", [("test_seq", _marked(test_seq, _mark(("a", "b"), [(1, 2)])))])
+    assert plans == [("m::test_seq[(1, 2)]", test_seq, {"a": 1, "b": 2})]
+    assert skipped == []

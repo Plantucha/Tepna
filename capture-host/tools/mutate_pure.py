@@ -57,7 +57,7 @@ HERE = Path(__file__).resolve().parent.parent
 
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from mutation_pure import harvest_text  # noqa: E402
+from mutation_pure import first_failing, harvest_text, plan_cases  # noqa: E402
 
 
 def harvest(mutants_file: str, funcs: list[str]) -> dict[str, list[tuple[str, str]]]:
@@ -82,6 +82,8 @@ def harvest(mutants_file: str, funcs: list[str]) -> dict[str, list[tuple[str, st
 # stay local, it convicts every correct call site downstream.
 def load_cases(test_files: list[str]) -> tuple[list[tuple[str, Callable[[], Any]]], list[str]]:
     """Every zero-fixture `test_*` in the given files, with `@pytest.mark.parametrize` expanded.
+    THE IMPORT AND THE FIXTURE PLUMBING ARE HERE; the selection is `mutation_pure.plan_cases`,
+    inside the coverage floor.
 
     Deliberately NOT pytest.main(): re-collecting per mutant costs more than the tests themselves and
     would make this tool slower than the thing it exists to beat. Tests that need fixtures are SKIPPED
@@ -139,43 +141,19 @@ def load_cases(test_files: list[str]) -> tuple[list[tuple[str, Callable[[], Any]
             # reported rather than swallowed.
             skipped.append(f"{tf} (not importable standalone: {type(e).__name__}: {e})")
             continue
-        for nm, fn in vars(mod).items():
-            if not nm.startswith("test_") or not callable(fn):
-                continue
-            params = [m for m in getattr(fn, "pytestmark", []) if m.name == "parametrize"]
-            sig = inspect.signature(fn)
-            if not params:
-                unmet = [p for p in sig.parameters if p not in SYNTH]
-                if unmet:
-                    skipped.append(f"{mod.__name__}::{nm} (needs {', '.join(unmet)})")
-                elif sig.parameters:
-                    cases.append((f"{mod.__name__}::{nm}", with_fixtures(fn, {})))
-                else:
-                    cases.append((f"{mod.__name__}::{nm}", fn))
-                continue
-            if len(params) != 1:
-                skipped.append(f"{mod.__name__}::{nm} (stacked parametrize)")
-                continue
-            names = [a.strip() for a in params[0].args[0].split(",")]
-            others = [p for p in sig.parameters if p not in names and p not in SYNTH]
-            if others:
-                skipped.append(f"{mod.__name__}::{nm} (needs {', '.join(others)})")
-                continue
-            for vals in params[0].args[1]:
-                vals = vals if isinstance(vals, (tuple, list)) else (vals,)
-                kw = dict(zip(names, vals))
-                cases.append((f"{mod.__name__}::{nm}[{vals}]", with_fixtures(fn, kw)))
+        plans, rejected = plan_cases(mod.__name__, list(vars(mod).items()), SYNTH)
+        skipped.extend(rejected)
+        for cid, fn, bound in plans:
+            # A case with no parameters is called directly; the wrapper exists only to BIND, so
+            # wrapping a zero-arg test would buy a temp directory nothing asked for.
+            cases.append((cid, with_fixtures(fn, bound) if fn_params(fn) else fn))
     return cases, skipped
 
 
 def run_all(cases) -> str | None:
-    """First failing case id, or None if every case passed."""
-    for cid, fn in cases:
-        try:
-            fn()
-        except BaseException:  # noqa: BLE001 — any raise is a kill, including SystemExit
-            return cid
-    return None
+    """First failing case id, or None if every case passed. The decision is
+    `mutation_pure.first_failing`, inside the coverage floor."""
+    return first_failing(cases)
 
 
 def main(argv=None) -> int:

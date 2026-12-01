@@ -82,9 +82,11 @@ UNMEASURED_BY_DESIGN: dict[str, str] = {
         "mutation_diff.py, inside the floor"
     ),
     "tools/mutate_pure.py": (
-        "the in-process mutant runner (AST rewrite plus an in-memory module exec), a hand-run "
-        "diagnostic. THE WEAKEST PIN IN THIS LEDGER: no test imports it and none names it, so unlike "
-        "every other pin here its split was never audited. Logged as residue, not resolved by this pin"
+        "the in-process mutant runner, a hand-run diagnostic: the mutants-file READ, the test-module "
+        "import, the MonkeyPatch/tmp_path binding and the argparse. Audited 2026-12-01 and split — "
+        "the harvest scan is mutation_pure.harvest_text, the test SELECTION is "
+        "mutation_pure.plan_cases and the KILL decision is mutation_pure.first_failing, all three "
+        "inside the floor with their own tests. What is left here cannot return a wrong answer"
     ),
     "tools/mutate_set.py": (
         "the mutant-set CLI: argparse, the mutmut call, the scratch config and the IO. Every decision "
