@@ -206,7 +206,8 @@
       evidence: m.evidence || null,
       cite: m.cite || null,
       n: st.n != null ? st.n : 0,
-      central: { mean: st.mean, sd: st.sd, median: st.median, iqr: st.iqr, min: st.min, max: st.max, cv: st.cv },
+      // §∅ — the n<2 early return of crossNight() omits median/iqr/min/max; `_safe` writes null, never a dropped key.
+      central: { mean: st.mean, sd: st.sd, median: _safe(st.median), iqr: _safe(st.iqr), min: _safe(st.min), max: _safe(st.max), cv: st.cv },
       // §9.3 — dirDisagree rides along: this projection is HAND-PICKED, so a field added to the
       // per-metric stat object is invisible to every consumer until it is named here.
       // §9.4 — `slopeBasis` rides along too, for the same reason the comment above gives: a consumer
