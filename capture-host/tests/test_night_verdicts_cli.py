@@ -51,12 +51,24 @@ def test_a_real_night_is_re_emitted_from_its_summary_and_a_missing_summary_exits
     }
     (d / "QC-SUMMARY.json").write_text(json.dumps(summary))
     assert night_verdicts.main([str(root), "2026-09-08"]) == 0
+    # The re-emit branch PRINTS the two paths it wrote, and nothing read them: `print(p)` mutated to
+    # `print(None)` survived (Shrike, 2026-12-01). The --sample branch asserts its pair; this one does too.
+    assert capsys.readouterr().out.strip().split("\n") == [
+        str(d / "QC-VERDICT.json"),
+        str(d / "BACKCHECK-VERDICT.json"),
+    ]
     qc, bc = _both(str(d))
     assert qc["status"] == "PASS" and qc["population"] == {"checked": 1, "eligible": 1, "excluded": 0}
     assert bc["status"] == "FAIL" and bc["result"]["clip_regions"] == 25  # the 09-08 night, as an object
     assert night_verdicts.main([str(root), "2026-09-09"]) == 2
     assert "no readable QC-SUMMARY.json" in capsys.readouterr().err
     assert night_verdicts.main(["--sample"]) == 2
+    # The usage line is the only thing a wrong invocation gets back, and it was free text on an
+    # unasserted stream: four mutations of it and one of `file=sys.stderr` survived.
+    assert (
+        capsys.readouterr().err.strip()
+        == "usage: night_verdicts.py <captures_root> <night> | --sample <out_dir> | --sample-json <gate>"
+    )
     (d / "QC-SUMMARY.json").write_text("[1, 2]")
     assert night_verdicts.main([str(root), "2026-09-08"]) == 2 and "not an object" in capsys.readouterr().err
 
@@ -77,6 +89,11 @@ def test_sample_json_night_seal_seals_a_synthetic_night_or_says_it_could_not(cap
     verdict.validate(o)
     assert js_validate(o)["ok"] and o["gate"] == "night-seal" and o["status"] == "PASS"  # cryptography is here
     assert o["result"]["revision"] == 1 and o["population"] == {"checked": 1, "eligible": 1, "excluded": 0}
+    # WHICH night, in WHICH box, over WHICH bytes. Shrike's MUT sweep (2026-12-01) mutated `night` to
+    # None, `box_id` and the outbox path, and every assertion above stayed green: a seal of a null night
+    # read PASS. The seal's own filename carries both, and `files`/`bytes` carry what was written.
+    assert o["evidence"][-1].endswith(os.path.join("outbox", "sample-2026-01-01.tepna")), o["evidence"]
+    assert o["result"]["files"] == 1 and o["result"]["bytes"] == 8  # the one 8-byte sample file
     # where sealbox cannot import (the JS lane's system python), the emission is NOT_RUN naming it
     import builtins
 
@@ -92,6 +109,17 @@ def test_sample_json_night_seal_seals_a_synthetic_night_or_says_it_could_not(cap
     monkeypatch.setattr(builtins, "__import__", real)
     verdict.validate(o)
     assert o["status"] == "NOT_RUN" and "cryptography" in o["reason"] and js_validate(o)["ok"]
+    # The adoption gate SELECTS by `gate`, so the one arm whose job is to say "I could not run" must say
+    # it under the name that gate matches. Two renames of it survived the sweep, and so did the
+    # criterion the object certifies and its own provenance strings.
+    assert o["gate"] == "night-seal" and o["producedBy"]["tool"] == "capture-host/night_verdicts.py"
+    assert o["criterion"] == {
+        "name": "seal_verifies_after_write",
+        "threshold": 0,
+        "unit": "refusals",
+        "direction": "eq",
+    }
+    assert o["evidence"] == ["capture-host/sealbox.py"]
 
 
 def test_sample_json_night_loss_FAILS_the_owner_s_bar_with_the_number(capsys):

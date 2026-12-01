@@ -71,8 +71,13 @@ def test_a_block_aligned_body_adds_NO_padding_block():
 
 def test_rejects_a_key_that_is_not_32_bytes():
     for bad in (b"", b"short", b"K" * 16, b"K" * 33):
-        with pytest.raises(ValueError, match="32 bytes"):
+        with pytest.raises(ValueError, match="32 bytes") as exc:
             C.make_cipher(bad)
+        # THE WHOLE SENTENCE, not just the marker. Shrike's MUT sweep (2026-12-01) found the only two
+        # survivors of this module on this line: `match="32 bytes"` holds four words of it, so the rest
+        # of the refusal could be re-worded or case-folded and the suite stayed green. The message is
+        # what an operator reads out of a log when a pairing is wrong, so it is contractual.
+        assert str(exc.value) == "AS11 session key must be 32 bytes (AES-256)"
 
 
 def test_composes_with_as11_pull_over_a_real_streamdata_frame():
