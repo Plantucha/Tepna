@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="defb857679f1" data-compute-hash="34a75fa0c7a9"><head>
+<html lang="en" data-manifest-hash="b78877584206" data-compute-hash="6aada9d7a2d8"><head>
 <!--
   PulseDex.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-0VsT/4jyaxQJGuBEIV0T89pBXybUtBeRlHaTZio1kmQ=' 'sha256-1jzVwkI1MT5YI/yHixdQMgKWMduI/vDiWSSZKkcgxKk=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-87cti5xdEOadbAwMF1YEx5YT1VqsQp/sr89x34sVuEY=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-HFbeC2ccorXKIkmAm7K1+BnVi05+S27G6xG0wYr7Uso=' 'sha256-Hjjq/dyCl54f7PO5KlTqSvb1kgh7Gm/NWD/7cWt770E=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-XhoVrB9BEhIhXlJd1jwCh7RHO4FOkVbzNeegg72RUoo=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-ejZuEigoIR30LIW8Hvi+WePPB4SYXlDEAswvoNZ78oU=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-kFg8yb+FSWRVpTKGw2aPix7oSbQGlDd2VjXoBOAJxh4=' 'sha256-orvBZlJUlXU6Xdf1LiHeobOeqZWhzFkmKqQ5+UypHKU=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-rGLXpq6j83e52OeAgGBacK4aHjjThJi9JZ+3sNfxISw=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0=' 'sha256-yPhlbrc1helUSpSqkbQna0IUysTjat9bRsoryaqXy3A='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-0VsT/4jyaxQJGuBEIV0T89pBXybUtBeRlHaTZio1kmQ=' 'sha256-1jzVwkI1MT5YI/yHixdQMgKWMduI/vDiWSSZKkcgxKk=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-87cti5xdEOadbAwMF1YEx5YT1VqsQp/sr89x34sVuEY=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-HFbeC2ccorXKIkmAm7K1+BnVi05+S27G6xG0wYr7Uso=' 'sha256-Hjjq/dyCl54f7PO5KlTqSvb1kgh7Gm/NWD/7cWt770E=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-XhoVrB9BEhIhXlJd1jwCh7RHO4FOkVbzNeegg72RUoo=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-ejZuEigoIR30LIW8Hvi+WePPB4SYXlDEAswvoNZ78oU=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-orvBZlJUlXU6Xdf1LiHeobOeqZWhzFkmKqQ5+UypHKU=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-rGLXpq6j83e52OeAgGBacK4aHjjThJi9JZ+3sNfxISw=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0=' 'sha256-skeW2dJlZTjTcySIV5ZWCca6QRTpORT0KM2KCT6niFg=' 'sha256-t+4cdOi6NH6Wv+E8RyywlX1zVMEh37xt6S8pLYVTbds='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PulseDex — Raw RR Analyzer · v3.2.0</title>
@@ -5983,6 +5983,69 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
     htn: { label: 'HTN Pattern', unit: '', goodDirection: 'down', depth: 'research', evidence: 'experimental', cite: 'Hypertensive-like ANS score — composite' },
     health: { label: 'Health', unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'experimental', cite: 'Data-integrity health score (100 − 2×artifact%) — internal' },
 
+    /* ── PRV↔HRV comparison card (pulsedex-app.js _cmpTile) — tiers added 2026-12-01, decision #10743 ──
+       These eight labels used to resolve to nothing, so badgeForLabel's fallback drew a hollow
+       `experimental` disc with no cite over values the node computes directly (a fabricated tier).
+       Each inherits its sibling's tier verbatim; the derived delta/ratio are arithmetic over two measured series. */
+    cmpBias: {
+      label: 'Bias',
+      unit: 'ms',
+      goodDirection: 'neutral',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Bland–Altman mean difference over matched beats — direct (sibling: cpapdex-registry cmpBias)'
+    },
+    cmpLoA: {
+      label: 'Limits of agreement',
+      unit: 'ms',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Bland–Altman bias ±1.96·SD — direct (sibling: cpapdex-registry cmpLoA)'
+    },
+    cmpMad: {
+      label: 'Mean abs diff',
+      unit: 'ms',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Mean absolute beat-to-beat difference — direct (sibling: ppgdex-registry meanAbsDev)'
+    },
+    cmpWithin25: {
+      label: 'Within 25 ms',
+      unit: '%',
+      goodDirection: 'up',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Share of matched beats within 25 ms — same Bland–Altman comparator as cmpBias'
+    },
+    cmpCorr: { label: 'Correlation', unit: 'r', goodDirection: 'up', depth: 'advanced', evidence: 'measured', cite: 'Pearson r over paired intervals — same comparator as cmpBias' },
+    cmpDRmssd: {
+      label: 'Δ rMSSD',
+      unit: 'ms',
+      goodDirection: 'neutral',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'PRV rMSSD − HRV rMSSD — arithmetic over two measured series (sibling: rmssd)'
+    },
+    cmpRmssdRatio: {
+      label: 'rMSSD ratio',
+      unit: '×',
+      goodDirection: 'neutral',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'ref rMSSD ÷ primary rMSSD — arithmetic over two measured series (sibling: rmssd)'
+    },
+    /* No sibling. A surrogate for vascular tone (no BP or arterial channel), so `heuristic` like the other proxies. */
+    cmpPttv: {
+      label: 'Transit-time variability',
+      unit: 'ms',
+      goodDirection: 'down',
+      depth: 'research',
+      evidence: 'heuristic',
+      cite: '√(PRV²−HRV²) — pulse-transit-time variability surrogate for vascular tone; no arterial channel'
+    },
+
     /* ── HEURISTIC — population projections / proxies ──────────────────────── */
     /* ANS Age + BP proxies (SBP/DBP Est) REMOVED 2026-06-21 (external-review WP-A).
      PulseDex computes true RR-interval HRV — the validated rMSSD/SDNN bench is
@@ -6070,6 +6133,14 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
     pss: 'pss',
     pas: 'pas',
     'hrv score': 'hrvScore',
+    bias: 'cmpBias',
+    'limits of agreement': 'cmpLoA',
+    'mean abs diff': 'cmpMad',
+    'within 25 ms': 'cmpWithin25',
+    correlation: 'cmpCorr',
+    'δ rmssd': 'cmpDRmssd',
+    'rmssd ratio': 'cmpRmssdRatio',
+    'transit-time variability': 'cmpPttv',
     stress: 'stress',
     'stress est': 'stress',
     energy: 'energy',
@@ -15409,10 +15480,24 @@ function _pdKind(sourceFormat, fname) {
 })();
 
 const _CMP_COL = { ok: 'var(--green)', warn: 'var(--amber)', bad: 'var(--red)' };
+/* Registry id behind each comparison-tile label (decision #10743). evBadge resolves by label through
+   PULSE_LABEL_ALIAS; the tile also carries the id as data-metric-id so the binding is readable. */
+const _CMP_ID = {
+  Bias: 'cmpBias',
+  'Limits of agreement': 'cmpLoA',
+  'Mean abs diff': 'cmpMad',
+  'Within 25 ms': 'cmpWithin25',
+  Correlation: 'cmpCorr',
+  'Δ rMSSD': 'cmpDRmssd',
+  'rMSSD ratio': 'cmpRmssdRatio',
+  'Transit-time variability': 'cmpPttv'
+};
 function _cmpTile(label, val, unit, sub, col) {
   return (
     '<div style="background:var(--surface2);border:1px solid rgba(255,255,255,.06);border-radius:12px;padding:13px 14px">' +
-    '<div class="cmp-tile-l" style="font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--text3);margin-bottom:6px">' +
+    '<div class="cmp-tile-l" data-metric-id="' +
+    (_CMP_ID[label] || '') +
+    '" style="font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--text3);margin-bottom:6px">' +
     (typeof evBadge === 'function' ? evBadge(label) : '') +
     label +
     '</div>' +
