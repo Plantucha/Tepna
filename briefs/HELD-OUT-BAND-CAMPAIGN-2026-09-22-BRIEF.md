@@ -1,5 +1,5 @@
 <!-- Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0 -->
-**Status:** DONE — 2026-11-30 (**the four deciding runs landed §5d, 2026-11-30 (Osprey): aai FAIL, ahiest PASS, oxstat PASS, resprate FAIL, every record naming `preStated de6f819bd`; both boxes ticked.** · EARLIER **ANSWERED 2026-11-30 (Osprey): §5 is answered in §5a and the bands are frozen; the four scorer runs are the remaining work.** · EARLIER **TRIAGED 2026-09-25 (Wren, tree; rule 0: "held-out band campaign derive thresholds then freeze and read held-out nights")**: still UNANSWERED. §5's box is open, line 13 says so, and no commit has touched this brief since it was created. Two facts for whoever puts it to the owner: (a) it now GATES four named producers. The 4 `pending` rows of `tools/verdict-adoption.json` (beat-correspondence, deep-desat-falsifier, o2ring-finger-validate-batch, stmt-delete) are all BAND-LESS and wait on this answer (see `VERDICT-CONTRACT-2026-09-21-BRIEF.md`, stamped DONE the same day with those four as OPEN residue rows). (b) It is NOT listed in `OWNER-DECISION-QUEUE-2026-09-03-BRIEF.md`, the page that surfaces owner calls (grep "held-out": 0 hits), so as things stand nothing puts it in front of the owner. · EARLIER: an OWNER QUESTION with its cost measured — not a plan; nothing here runs until the owner answers, and the bands in §4 are drafts to ratify or strike BEFORE any run) ⚠️ **RE-VERIFIED 2026-11-04 (Magpie): the question stands, and both facts above have moved.** (a) The four named producers — `beat-correspondence`, `deep-desat-falsifier`, `o2ring-finger-validate-batch`, `stmt-delete` — now read `adopted` in `tools/verdict-adoption.json`, and each publishes a `tepna.verdict/1` whose status is UNKNOWN with the reason stated. So the wait shows in the verdict objects, not in a `pending` bin; the rows carrying `pending` today belong to the contribution work of another unit. (b) The queue DOES surface this call, as **D13** under `VERDICT-CONTRACT` — which names the rule's page and not these bands — so I named this brief beside it today, and a reader now reaches §4's drafts. D13's row count is its own claim and I built no instrument for it. Both §5 boxes stay open, and the owner has not answered. · **Created:** 2026-09-22 · **Relates:** `VERDICT-CONTRACT-2026-09-21-BRIEF.md` §1 (a threshold derived from the data it judges is UNKNOWN, not PASS) · residues `2026-09-22-nsrr-pool-scorers-have-no-prestated-band`, `2026-09-22-bandless-analysis-tools-emit-unknown`
+**Status:** DONE — 2026-11-30 (**§5e added 2026-12-01 (Magpie): the `resprate` FAIL is NOT a calibration offset. The same slice gives a rank agreement of -0.03 with the belt reference, beside a belt-to-belt CONTROL of 0.99. The estimate carries no respiratory-rate information here, and no offset repairs that. The scorer now publishes both coefficients on every run.** · **the four deciding runs landed §5d, 2026-11-30 (Osprey): aai FAIL, ahiest PASS, oxstat PASS, resprate FAIL, every record naming `preStated de6f819bd`; both boxes ticked.** · EARLIER **ANSWERED 2026-11-30 (Osprey): §5 is answered in §5a and the bands are frozen; the four scorer runs are the remaining work.** · EARLIER **TRIAGED 2026-09-25 (Wren, tree; rule 0: "held-out band campaign derive thresholds then freeze and read held-out nights")**: still UNANSWERED. §5's box is open, line 13 says so, and no commit has touched this brief since it was created. Two facts for whoever puts it to the owner: (a) it now GATES four named producers. The 4 `pending` rows of `tools/verdict-adoption.json` (beat-correspondence, deep-desat-falsifier, o2ring-finger-validate-batch, stmt-delete) are all BAND-LESS and wait on this answer (see `VERDICT-CONTRACT-2026-09-21-BRIEF.md`, stamped DONE the same day with those four as OPEN residue rows). (b) It is NOT listed in `OWNER-DECISION-QUEUE-2026-09-03-BRIEF.md`, the page that surfaces owner calls (grep "held-out": 0 hits), so as things stand nothing puts it in front of the owner. · EARLIER: an OWNER QUESTION with its cost measured — not a plan; nothing here runs until the owner answers, and the bands in §4 are drafts to ratify or strike BEFORE any run) ⚠️ **RE-VERIFIED 2026-11-04 (Magpie): the question stands, and both facts above have moved.** (a) The four named producers — `beat-correspondence`, `deep-desat-falsifier`, `o2ring-finger-validate-batch`, `stmt-delete` — now read `adopted` in `tools/verdict-adoption.json`, and each publishes a `tepna.verdict/1` whose status is UNKNOWN with the reason stated. So the wait shows in the verdict objects, not in a `pending` bin; the rows carrying `pending` today belong to the contribution work of another unit. (b) The queue DOES surface this call, as **D13** under `VERDICT-CONTRACT` — which names the rule's page and not these bands — so I named this brief beside it today, and a reader now reaches §4's drafts. D13's row count is its own claim and I built no instrument for it. Both §5 boxes stay open, and the owner has not answered. · **Created:** 2026-09-22 · **Relates:** `VERDICT-CONTRACT-2026-09-21-BRIEF.md` §1 (a threshold derived from the data it judges is UNKNOWN, not PASS) · residues `2026-09-22-nsrr-pool-scorers-have-no-prestated-band`, `2026-09-22-bandless-analysis-tools-emit-unknown`
 
 # The held-out band campaign — the question, with its cost measured
 
@@ -197,6 +197,49 @@ shows the band preceded the run. Pooled figures only, per the owner's NSRR rulin
 
 Nothing here freezes a band for the six §4 rows §5a left out, and `tch-multinight` and `cpap-oxy-couple`
 stay struck and UNKNOWN.
+
+### 5e · What the `resprate` FAIL is, 2026-12-01 (Magpie) — not a calibration offset
+
+§5d's row says the scorer "sits 4.6 brpm BELOW the belt", and the residue row
+`2026-11-30-the-resprate-scorer-sits-46-brpm-below-the-belt` reads that as a calibration defect. The
+reproduction below keeps the number and changes the finding.
+
+The run is §5d's `resprate` run repeated at `c9432d64c` on the same slice (positions 301-800 of
+`shuffledOrder(ids,'shhs1')` at the default seed): **median bias -4.64 brpm, half-width 0.2657, n 310
+control-clean of 500 offered, 190 excluded** — identical to 2026-11-30. Pooled figures only, per the
+owner's NSRR ruling.
+
+| what it says | value | the control beside it |
+|---|---|---|
+| rank agreement, estimate to belt reference | **-0.034** Pearson, **-0.032** Spearman | thoracic belt to abdominal belt **0.992** / **0.990** |
+| spread of the estimate | SD **0.86** brpm, range used 7.8-12.9 of its 7.8-19.8 grid (11 of 20 search bins never win) | belt reference SD **2.20** brpm |
+| belt rates ABOVE the estimate's ceiling | **1.3 %** of records | bias restricted to belt rates inside 7.8-19.8: **-4.64**, n 305 — unchanged |
+
+**A bias of -4.64 with a rank agreement of -0.03 is not an offset.** An offset is a shifted copy of the
+truth, and a shift is removable. What this slice shows is a near-constant output (SD 0.86 against the
+reference's 2.20, clustered at 9.7 brpm) held against a varying truth: the bias is the distance between
+two medians, and it is what a value that tracks nothing must produce. The belt-to-belt control is the
+reason this lands on the estimate and not on the reference — the two belts are independent sensors of
+the same breathing and agree at 0.99, so the reference ranks records correctly and the estimate does not.
+
+**I was wrong about the cause, and the measurement refutes me.** PR #6404's body and its changeset say
+the 0.13-0.33 Hz truncation "explains the sign" of the bias. It does not: only 1.3 % of belt rates exceed
+the 19.8 brpm ceiling, and the bias over records whose true rate lies INSIDE the reportable range is
+unchanged at -4.64 (n 305). The grade and cite #6404 landed stand — `heuristic` with the FAIL named is
+correct either way — but the explanation beside them is not.
+
+**Held as unmeasured:** the 9.7 brpm cluster is 0.162 Hz, which sits next to the LF / Mayer-wave region
+that the 0.13 Hz lower edge admits. An argmax landing on LF power rather than on RSA would produce
+exactly this picture. Nothing here tests that, and a test needs a band frozen first.
+
+**This is not a licence to retune the constants.** SHHS1 holds attended PSG on an older cohort, and OxyDex
+serves home O2Ring wearers; the AAI precedent (residue `2026-09-15-...`) makes the same point. Any
+remedy is a DESIGN call on the owner decision queue beside D13, not a sweep.
+
+**The scorer now carries its own diagnosis.** `tools/nsrr-resprate-validate.mjs` `liveStat()` publishes
+both coefficients on `detail`, so the next run on any slice reports agreement beside bias and nobody
+re-derives this by hand. A constant series or a slice under three records publishes "not computable"
+with the reason, never 0.
 
 ## Done when
 

@@ -180,6 +180,54 @@ export function poolScoreRecord(ctx, rec) {
    tuned to a desired verdict. */
 export const CTRL_MAX_BRPM = 0.63;
 
+/* ── RANK AGREEMENT, AND THE CONTROL BESIDE IT ════════════════════════════
+   A median bias says HOW FAR the estimate sits from the reference. It cannot say whether the
+   estimate TRACKS the reference at all. A near-constant output against a varying truth gives a bias
+   that looks like a calibration offset and is not one: no offset repairs it. Measured on the
+   held-out slice of 2026-12-01 — bias -4.64 brpm, rank agreement -0.03, belt-to-belt control 0.99.
+   Those are two different findings with two different remedies, and the bias alone cannot separate
+   them.
+
+   The control is what makes this reportable. The two belts are independent sensors of the same
+   breathing, so their own rank agreement bounds the reference's error. A low estimate-to-reference
+   agreement BESIDE a high belt-to-belt agreement puts the absence on the estimate.
+
+   Ties are averaged. The estimate lands on a 20-point grid, so ties are the common case, and a
+   tie-naive rank reports an agreement the data does not carry. Zero variance in either series gives
+   `null`: the coefficient does not exist there, and ∅ forbids reporting that as 0. */
+export function averageRanks(xs) {
+  const idx = xs.map((v, i) => [v, i]).sort((a, b) => a[0] - b[0]);
+  const out = new Array(xs.length);
+  let i = 0;
+  while (i < idx.length) {
+    let j = i;
+    while (j + 1 < idx.length && idx[j + 1][0] === idx[i][0]) j += 1;
+    const r = (i + j) / 2 + 1; /* 1-based average rank over the tie run */
+    for (let k = i; k <= j; k++) out[idx[k][1]] = r;
+    i = j + 1;
+  }
+  return out;
+}
+
+export function spearman(xs, ys) {
+  if (!Array.isArray(xs) || !Array.isArray(ys) || xs.length !== ys.length || xs.length < 3) return null;
+  if (xs.some((v) => !Number.isFinite(v)) || ys.some((v) => !Number.isFinite(v))) return null;
+  const a = averageRanks(xs);
+  const b = averageRanks(ys);
+  const ma = a.reduce((x, y) => x + y, 0) / a.length;
+  const mb = b.reduce((x, y) => x + y, 0) / b.length;
+  let num = 0;
+  let da = 0;
+  let db = 0;
+  for (let i = 0; i < a.length; i++) {
+    num += (a[i] - ma) * (b[i] - mb);
+    da += (a[i] - ma) * (a[i] - ma);
+    db += (b[i] - mb) * (b[i] - mb);
+  }
+  if (da === 0 || db === 0) return null; /* a constant series has no rank agreement to report */
+  return +(num / Math.sqrt(da * db)).toFixed(3);
+}
+
 export function liveStat(rows) {
   const all = (rows || []).filter((r) => r && !r.err);
   const p = all.filter((r) => r.delta != null && r.ctrlAbsDiff != null && r.ctrlAbsDiff <= CTRL_MAX_BRPM);
@@ -196,6 +244,17 @@ export function liveStat(rows) {
     const edge = p.filter((r) => r.proxyAtEdge).length;
     const above = p.filter((r) => r.refAboveBand).length;
     det.push('proxy pinned to its band edge ' + edge + '/' + p.length + '  ·  true rate above the band ' + above + '/' + p.length);
+    /* the pair that separates a biased estimate from an uninformative one */
+    const rho = spearman(
+      p.map((r) => r.proxy),
+      p.map((r) => r.ref)
+    );
+    const ctrl = spearman(
+      p.map((r) => r.thor),
+      p.map((r) => r.abdo)
+    );
+    const say = (v) => (v == null ? 'not computable (under 3 records, or a constant series)' : String(v));
+    det.push('rank agreement estimate-to-reference ' + say(rho) + '  ·  CONTROL belt-to-belt ' + say(ctrl));
   }
   const drop = all.length - p.length;
   if (drop > 0) det.push(drop + ' record(s) excluded — belts disagree > ' + CTRL_MAX_BRPM + ' brpm, reference not trustworthy there');
@@ -310,6 +369,32 @@ function selftest() {
   /* a control that is clean under BOTH hypotheses cannot license the negative: assert the gate
      admits records when the belts DO agree, so the exclusion above is discriminating */
   A('liveStat: admits all records when every control is clean', liveStat([mk(-3, 0.1), mk(-3, 0.1), mk(-3, 0.1)]).n === 3);
+
+  /* RANK AGREEMENT — the pair that tells a biased estimate from an uninformative one */
+  A('spearman: a monotone pair ranks at +1', spearman([1, 2, 3, 4], [10, 20, 30, 40]) === 1);
+  A('spearman: a reversed pair ranks at -1', spearman([1, 2, 3, 4], [40, 30, 20, 10]) === -1);
+  A('spearman: ties are averaged, not resolved by input order', spearman([1, 1, 2, 2], [5, 6, 7, 8]) === spearman([1, 1, 2, 2], [6, 5, 8, 7]));
+  A('spearman: average ranks over a tie run (got ' + averageRanks([7, 7, 7, 9]).join(',') + ')', averageRanks([7, 7, 7, 9]).join(',') === '2,2,2,4');
+  A('spearman: ∅ a constant series yields null, never 0', spearman([3, 3, 3, 3], [1, 2, 3, 4]) === null && spearman([1, 2, 3, 4], [3, 3, 3, 3]) === null);
+  A('spearman: ∅ under three records yields null, never 0', spearman([1, 2], [1, 2]) === null);
+  A('spearman: ∅ an absent value yields null for the whole pair', spearman([1, 2, null], [1, 2, 3]) === null);
+  {
+    /* a tracking estimate and an uninformative one give the same bias and different agreement */
+    const row = (proxy, ref, thor, abdo) => ({ delta: +(proxy - ref).toFixed(3), ctrlAbsDiff: 0.1, proxy, ref, thor, abdo });
+    const tracks = liveStat([row(8, 11, 11, 11), row(9, 12, 12, 12), row(10, 13, 13, 13), row(11, 14, 14, 14), row(12, 15, 15, 15)]);
+    const flat = liveStat([row(10, 13, 15, 15), row(10, 13, 13, 13), row(10, 13, 11, 11), row(10, 13, 14, 14), row(10, 13, 12, 12)]);
+    A('liveStat: the same bias, two findings — agreement separates them', tracks.value === -3 && flat.value === -3);
+    A(
+      'liveStat: a tracking estimate publishes a positive agreement beside its control',
+      /estimate-to-reference 1\b/.test(tracks.detail.join(' ')) && /CONTROL belt-to-belt 1\b/.test(tracks.detail.join(' ')),
+      tracks.detail.join(' | ')
+    );
+    A(
+      'liveStat: a constant estimate publishes NO agreement, and says so beside a computable control',
+      /estimate-to-reference not computable/.test(flat.detail.join(' ')) && /CONTROL belt-to-belt 1\b/.test(flat.detail.join(' ')),
+      flat.detail.join(' | ')
+    );
+  }
 
   /* THE BAND CLAIM, against the real shipped kernel — not a copy of its arithmetic */
   return import(pathToFileURL(join(ROOT, 'tools', 'nsrr-oxydex-odi.mjs')).href)
