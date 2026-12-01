@@ -2109,6 +2109,119 @@
       T.eq('…and an absent perfusion reading stays null rather than becoming 0', out[2].pi, null);
     });
 
+    group('OxyDex §∅ — four night metrics summed an ABSENT second as a measured 0', 'oxydex-dsp · absence-as-value · regression', function (T) {
+      /* `rows[].hr` and `rows[].spo2` are `null` by design wherever the device recorded nothing — the
+         5-minute binner publishes `hr: null` unless `hrCovered >= 60`, and `parseCSV` writes
+         `spo2: null` for a hole. `null + n` IS `n` in JavaScript, so four windowed statistics took
+         every absent second as 0 BPM or 0 % saturation without a single `|| 0` in sight. The lens
+         that finds a `?? 0` cannot find these; the arithmetic around the hit has to be read.
+
+         Each pair below is a KILL and its CONTROL. The control is the same window with the hole
+         replaced by a GENUINE measurement, and it must still report the event — otherwise the "fix"
+         has disabled the detector rather than taught it what absence is.
+
+         Measured on main (26fe72f33) before the repair, and after it, with these exact inputs:
+
+           site                                   before          after        control (unchanged)
+           computeSleepArch onset  solMin          0.0            null          0.0 both
+           computeSleepArch valley ultradianValleys  1               0            1 both
+           detectSpikes            spikes           1               0            1 both
+           computeODI2             odi2Count        0               1            1 both
+           computeSpO2Overshoot    overshootCount   1            none            1 both
+
+         Note the DIRECTION of each one. Three fabricate an event out of a hole; `computeODI2` does
+         the opposite and HIDES one, because a hole drags its baseline down and the descent no longer
+         clears `baseline - 2` — always the reassuring reading. */
+      var _od = env.OxyDex || env.OxyDSP || env.OXYDSP;
+      var OD = (_od && _od._bare) || _od;
+      var need = ['computeSleepArch', 'detectSpikes', 'computeODI2', 'computeSpO2Overshoot'];
+      var missing = need.filter(function (k) {
+        return !OD || typeof OD[k] !== 'function';
+      });
+      if (missing.length) {
+        // NOT a skip: a skip is neither pass nor fail, and this group would then shrink the gate silently.
+        T.ok('the four OxyDex window metrics are reachable', false, 'not loaded: ' + missing.join(', ') + ' — this group cannot run and must not read as a pass');
+        return;
+      }
+      var t0 = Date.UTC(2026, 5, 27, 23, 0, 0);
+      // One row builder for every case: a clean 1 Hz night, then the one column the case disturbs.
+      function night(n, f) {
+        var out = [];
+        for (var i = 0; i < n; i++) {
+          var r = { tMs: t0 + i * 1000, t: new Date(t0 + i * 1000), spo2: 95, hr: 70, motion: 0, pi: 3 };
+          f(r, i);
+          out.push(r);
+        }
+        return out;
+      }
+
+      /* ── A1 · the SLEEP ONSET test ───────────────────────────────────────────────────────────────
+         `sd < 5` over a 60-second HR window IS the onset test. An all-absent window had mean 0 and
+         SD 0, the most stable minute a night can hold, so the recording's first dropout WAS the
+         reported sleep onset. Here the first 200 s are absent and every measured second after them
+         alternates 60/80 BPM (SD 10, never stable), so the night has no onset to find at all. */
+      var onsetHole = night(900, function (r, i) {
+        r.hr = i < 200 ? null : i % 2 ? 60 : 80;
+      });
+      T.eq('🔴 §∅ · an all-absent HR minute is no longer the reported sleep onset', OD.computeSleepArch(onsetHole).solMin, null);
+      T.eq('CONTROL · a measured stable night still reports its onset at minute 0', OD.computeSleepArch(night(900, function () {})).solMin, 0);
+
+      /* ── A2 · the ULTRADIAN VALLEY ───────────────────────────────────────────────────────────────
+         The 5-minute centred mean counted a hole in `rCnt` while adding 0 to `rSum`, so the smoothed
+         curve dived toward zero across the hole and the dive was counted as an ultradian HR valley.
+         `null < 70` is also true, so an absent neighbour made its own index a valley. */
+      var valleyHole = night(1200, function (r, i) {
+        if (i >= 450 && i < 750) r.hr = null;
+      });
+      T.eq('🔴 §∅ · a 300 s HR hole no longer manufactures an ultradian valley', OD.computeSleepArch(valleyHole).ultradianValleys, 0);
+      var valleyReal = night(1200, function (r, i) {
+        if (i >= 450 && i < 750) r.hr = 50;
+      });
+      T.eq('CONTROL · a genuine 20 BPM dip is still found — the detector is not switched off', OD.computeSleepArch(valleyReal).ultradianValleys, 1);
+
+      /* ── B · the HR SPIKE baseline ───────────────────────────────────────────────────────────────
+         `peakRise12 = peak - bl` over a 10-second baseline that summed holes as 0 BPM: with the
+         whole baseline absent, `bl` was 0 and a flat 80 BPM night "rose" 80 BPM into a spike. */
+      var spikeHole = night(200, function (r, i) {
+        r.hr = i >= 100 && i < 110 ? null : 80;
+      });
+      T.eq('🔴 §∅ · an absent baseline window no longer manufactures an HR spike on a flat night', OD.detectSpikes(spikeHole).length, 0);
+      var spikeReal = night(200, function (r, i) {
+        r.hr = i >= 110 ? 95 : 60;
+      });
+      T.eq('CONTROL · a measured 60→95 BPM surge is still detected', OD.detectSpikes(spikeReal).length, 1);
+
+      /* ── C · the ODI-2 ROLLING BASELINE (the one that HIDES an event) ────────────────────────────
+         The crossing test was repaired to read both samples; the baseline it compares against was
+         not. 300 absent seconds in the 300-second window pulled the baseline from 95 % to about
+         6 %, so a measured 95 → 92 descent could not clear `baseline - 2` and was never counted. */
+      var odiHole = night(600, function (r, i) {
+        if (i >= 100 && i < 400) r.spo2 = null;
+        if (i === 420) r.spo2 = 92;
+      });
+      T.eq('🔴 §∅ · a measured desaturation survives a hole in the baseline window (it was swallowed)', OD.computeODI2(odiHole).odi2Count, 1);
+      var odiClean = night(600, function (r, i) {
+        if (i === 420) r.spo2 = 92;
+      });
+      T.eq('CONTROL · the same descent on a hole-free night counts exactly once, as before', OD.computeODI2(odiClean).odi2Count, 1);
+
+      /* ── D · the SpO2 OVERSHOOT re-rise ──────────────────────────────────────────────────────────
+         `null < local - 1` is TRUE, so an absent second opened a re-rise that nobody had recorded a
+         descent for, and the recovery that followed was published as a reactive overshoot. */
+      var desat = { nadir: { count: 2 } };
+      var overHole = night(600, function (r, i) {
+        if (i >= 360 && i < 420) r.spo2 = 97;
+        if (i === 299) r.spo2 = null;
+      });
+      T.eq('🔴 §∅ · an absent sample no longer opens a re-rise, so no overshoot is published', OD.computeSpO2Overshoot(overHole, desat), null);
+      var overReal = night(600, function (r, i) {
+        if (i >= 360 && i < 420) r.spo2 = 97;
+        if (i === 299) r.spo2 = 92;
+      });
+      var over = OD.computeSpO2Overshoot(overReal, desat);
+      T.ok('CONTROL · a measured 92 % dip and its recovery are still reported as one overshoot', !!over && over.overshootCount === 1, JSON.stringify(over));
+    });
+
     /* ════ §∅ — THE PRIMARY STATS BUILDER, NOT ONLY THE SELF-INGEST COPY ═════════════════════════════
        #2538 converted the eight self-ingest scalars of residue 2026-09-13-oxydex-stats-block-absence-to-number
        and fixed the render, and left the row open because `processNight`'s OWN stats block still reported a
