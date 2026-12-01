@@ -6,32 +6,37 @@ first") — a channel added without a baseline is a preference. This records wha
 (`PatientFlow` + `MaskPressure` @ 40 ms, 5 reports/s) costs the box today, from the box's own record; what
 the record cannot see; and the instrument that closes that gap on the first night after deploy.
 
-## 1 · What 15 live sessions on the box measured (journal `CPAP stream gap accounting`, 2026-09-07 → 09-19)
+## 1 · What 15 live sessions on the box measured (journal `CPAP stream gap accounting`, nights 2 to 14)
 
-| ended (host) | frames_ok | samples | hours @ 5 fps | `malformed` | frames_ok ÷ malformed | overflow | sink_errors |
+> **Night labels are ordinals, not dates (de-dated 2026-12-01).** Nights 1 to 14 are the nights this
+> note names, in capture order. The ordinals are local to this note. A night here is one of the owner's
+> own sleep recordings, and the owner ruled on 2026-09-24 that per-night values stay off the public repo.
+> Run dates and the ruling date keep their dates.
+
+| night the session ended (host) | frames_ok | samples | hours @ 5 fps | `malformed` | frames_ok ÷ malformed | overflow | sink_errors |
 |---|---|---|---|---|---|---|---|
-| 2026-09-07 | 117883 | 1178830 | 6.55 | 786 | 150.0 | 0 | 0 |
-| 2026-09-07 | 3197 | 31970 | 0.18 | 21 | 152.2 | 0 | 0 |
-| 2026-09-08 | 109083 | 1090830 | 6.06 | 727 | 150.0 | 0 | 0 |
-| 2026-09-09 | 93920 | 939200 | 5.22 | 627 | 149.8 | 0 | 0 |
-| 2026-09-10 | 137998 | 1379980 | 7.67 | 920 | 150.0 | 0 | 0 |
-| 2026-09-11 | 119656 | 1196560 | 6.65 | 797 | 150.1 | 0 | 0 |
-| 2026-09-12 | 153463 | 1534630 | 8.53 | 1023 | 150.0 | 0 | 0 |
-| 2026-09-13 | 152840 | 1528400 | 8.49 | 1019 | 150.0 | 0 | 0 |
-| 2026-09-14 | 139902 | 1399020 | 7.77 | 932 | 150.1 | 0 | 0 |
-| 2026-09-15 | 70270 | 702700 | 3.90 | 468 | 150.1 | 0 | 0 |
-| 2026-09-16 | 116321 | 1163210 | 6.46 | 775 | 150.1 | 0 | 0 |
-| 2026-09-17 | 105874 | 1058740 | 5.88 | 706 | 150.0 | 0 | 0 |
-| 2026-09-18 | 111178 | 1111780 | 6.18 | 742 | 149.8 | 0 | 0 |
-| 2026-09-18 | 600 | 6000 | 0.03 | 4 | 150.0 | 0 | 0 |
-| 2026-09-19 | 103400 | 1034000 | 5.74 | 689 | 150.1 | 0 | 0 |
+| night 2 | 117883 | 1178830 | 6.55 | 786 | 150.0 | 0 | 0 |
+| night 2 | 3197 | 31970 | 0.18 | 21 | 152.2 | 0 | 0 |
+| night 3 | 109083 | 1090830 | 6.06 | 727 | 150.0 | 0 | 0 |
+| night 4 | 93920 | 939200 | 5.22 | 627 | 149.8 | 0 | 0 |
+| night 5 | 137998 | 1379980 | 7.67 | 920 | 150.0 | 0 | 0 |
+| night 6 | 119656 | 1196560 | 6.65 | 797 | 150.1 | 0 | 0 |
+| night 7 | 153463 | 1534630 | 8.53 | 1023 | 150.0 | 0 | 0 |
+| night 8 | 152840 | 1528400 | 8.49 | 1019 | 150.0 | 0 | 0 |
+| night 9 | 139902 | 1399020 | 7.77 | 932 | 150.1 | 0 | 0 |
+| night 10 | 70270 | 702700 | 3.90 | 468 | 150.1 | 0 | 0 |
+| night 11 | 116321 | 1163210 | 6.46 | 775 | 150.1 | 0 | 0 |
+| night 12 | 105874 | 1058740 | 5.88 | 706 | 150.0 | 0 | 0 |
+| night 13 | 111178 | 1111780 | 6.18 | 742 | 149.8 | 0 | 0 |
+| night 13 | 600 | 6000 | 0.03 | 4 | 150.0 | 0 | 0 |
+| night 14 | 103400 | 1034000 | 5.74 | 689 | 150.1 | 0 | 0 |
 | **all 15** | **1,535,585** | — | **85.3 h** | **10,236** | **150.02** | **0** | **0** |
 
 - **Rate:** `samples_ok / frames_ok = 10.000` on every session — 2 channels × 5 samples per 200 ms report,
   i.e. **5.00 frames/s, 50 samples/s**, never a different report cadence. A full night is 5–8.5 h →
   **0.7–1.5 M samples, 94–153 k frames.**
 - **Host-side loss: zero.** `overflow = 0` and `sink_errors = 0` on 15/15; the one session with the new
-  fields (09-19) reads `sink_slow = 2`, `sink_max_ms = 1541` — two slow sink writes the bounded queue
+  fields (night 14) reads `sink_slow = 2`, `sink_max_ms = 1541` — two slow sink writes the bounded queue
   absorbed with no overflow — and `continuity_status = continuous`.
 - **`malformed` is NOT loss, and `total_lost` has been claiming it is.** `frames_ok ÷ malformed = 150.0`
   on every one of 15 sessions (150.02 pooled). At 5 frames/s that is one frame per **30 s** — the
@@ -41,13 +46,13 @@ the record cannot see; and the instrument that closes that gap on the first nigh
   `FrameKind.NOTIFICATION`, counted apart, never in `total_lost`; a frame with no method at all stays
   MALFORMED. Prediction for the first night after deploy: `notifications ≈ frames_ok/150`, `malformed = 0`,
   `total_lost = 0`. If `malformed` stays non-zero, the 1:150 population was not what this says it is.
-- **Storage:** the EDF is 2 B/sample — 09-12: 3,062,044 B for 1,534,630 samples (**~3 MB per full night**);
+- **Storage:** the EDF is 2 B/sample — night 7: 3,062,044 B for 1,534,630 samples (**~3 MB per full night**);
   the raw record (off on the box, INV9) would be the JSON size below, ~10× that.
 
 ## 2 · What the record CANNOT see, and why
 
 - **Radio bytes.** Nothing on the box counts what the link carried. The sniffer captures that exist
-  (`/srv/tepna/captures/sniffer/`, incl. the 67 MB "overnight" of 09-04) are **100 % advertising channel**
+  (`/srv/tepna/captures/sniffer/`, incl. the 67 MB "overnight" of night 1) are **100 % advertising channel**
   (1,078,085 packets, one access address `0x8e89bed6`) — no connection was ever followed, the same verdict
   the nightly files print. The notify path (`_cpap_ble_connect._on_notify`) reassembles FIG frames and
   counts nothing.
