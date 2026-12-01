@@ -428,6 +428,7 @@
        sibling answered `null` for the same session. Each lane now refuses, and the two reason
        fields below name the cause so a consumer reports the absence instead of inferring it from a
        field of nulls. Row `2026-11-15-cpapdex-computemetrics-nan-panel-on-empty-lanes`. */
+    var fsOk = !!(fs > 0) && isFinite(fs);
     var nPress = d.pressure ? d.pressure.length : 0;
     var nMaskOn = d.pressureMaskOn ? d.pressureMaskOn.length : 0;
     var nLeakOn = d.leakMaskOn ? d.leakMaskOn.length : 0;
@@ -444,11 +445,18 @@
       // ── Usage & Adherence ──
       usageHours: uh,
       compliancePct: null, // longitudinal (≥4h nights / 30d) — needs night history; computed in buildLongitudinal()
-      maskOnLatency: onset === -1 ? null : onset / (fs * 60),
-      /* The two absences are DIFFERENT FACTS and the node says which: an absent pressure lane is
-         unknown, and a lane that never rose is a session where therapy never started. Neither one
-         is a latency, so neither publishes a number. */
-      maskOnLatencyReason: onset !== -1 ? null : nPress ? 'therapy-never-started' : 'no-pressure-lane',
+      /* ∅ A SAMPLE INDEX IS NOT A LATENCY WITHOUT A RATE. This line divided by `null * 60` whenever
+         the lane carried no rate, so an onset at sample 0 published `NaN` and a later onset published
+         `Infinity` — both number-typed, both beside `maskOnLatencyReason: null`, and
+         `JSON.stringify` writes each one as a bare `null` at the export boundary. A consumer read an
+         absence with no cause named, and a `!= null` guard let the sentinel through. The rate now
+         joins the two absences the reason already carried, under the token `prepare` gives the same
+         cause. */
+      maskOnLatency: onset === -1 || !fsOk ? null : onset / (fs * 60),
+      /* The three absences are DIFFERENT FACTS and the node says which: an absent pressure lane is
+         unknown, a lane that never rose is a session where therapy never started, and a lane with no
+         rate carries no time axis. None of the three is a latency, so none publishes a number. */
+      maskOnLatencyReason: onset === -1 ? (nPress ? 'therapy-never-started' : 'no-pressure-lane') : fsOk ? null : 'no-sample-rate',
       // ── Pressure Profile ──
       medianPressure: num(_p(d.pressureMaskOn, 50)),
       p95Pressure: num(_p(d.pressureMaskOn, 95)),
@@ -508,7 +516,12 @@
     var durMin = prepared.usageHours == null ? null : prepared.usageHours * 60;
     return {
       t0Ms: prepared.t0Ms,
-      endMs: durMin == null ? null : prepared.t0Ms + durMin * 60000,
+      /* ∅ AN END IS A STAMP, AND IT NEEDS AN ANCHOR. `prepared.t0Ms + durMin * 60000` reads an absent
+         anchor as 0, so an UNDATED session of 60 measured minutes published `endMs: 3600000` beside
+         its own `t0Ms: null` — 1970-01-01 01:00, the fabricated stamp Clock Contract §4 refuses. The
+         same night's `dateAnchorMs` already answered null for that session (§∅ board #8298), so the
+         end was the one stamp left. `buildNight` (:537) and `cpapdex-app.js:335` read the null. */
+      endMs: durMin == null || !(typeof prepared.t0Ms === 'number' && isFinite(prepared.t0Ms)) ? null : prepared.t0Ms + durMin * 60000,
       durMin: durMin == null ? null : +durMin.toFixed(1),
       mode: prepared.mode,
       fname: meta.fname || null,

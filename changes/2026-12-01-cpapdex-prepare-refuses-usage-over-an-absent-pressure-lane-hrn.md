@@ -24,5 +24,4 @@ It now publishes `durMin: null` and `endMs: null`, which is what the EDF sibling
 `buildNight` and `cpapdex-app.js` already read.
 
 15 assertions pin the three refusals, the two measured controls and the night total.
-Row `2026-12-01-cpapdex-prepare-answers-zero-usage-hours-for-an-absent-pressure-lane` is not on main
-yet, so no closure line rides this PR.
+The Shrike draft that reported this defect is not on main, so no closure line rides this PR.
