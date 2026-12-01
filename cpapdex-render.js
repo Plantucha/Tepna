@@ -1120,10 +1120,21 @@ import { CpapDsp } from './cpapdex-dsp.js';
     }
     if (nm.periodicBreathingPct != null) {
       var pbC = nm.periodicBreathingPct < 2 ? 'ok' : nm.periodicBreathingPct < 10 ? 'warn' : 'bad';
-      chips += '<div class="readiness-zone-chip ' + pbC + '">Periodic breathing ' + fnum(nm.periodicBreathingPct, 1) + '%</div>';
+      chips += '<div class="readiness-zone-chip ' + pbC + '">' + evBadge('periodicBreathingPct') + 'Periodic breathing ' + fnum(nm.periodicBreathingPct, 1) + '%</div>';
     }
     if (nm.obstructiveIndex != null && nm.centralIndex != null)
-      chips += '<div class="readiness-zone-chip ' + (nm.centralIndex > nm.obstructiveIndex ? 'warn' : 'ok') + '">OA ' + fnum(nm.obstructiveIndex, 1) + ' · CA ' + fnum(nm.centralIndex, 1) + '/h</div>';
+      chips +=
+        '<div class="readiness-zone-chip ' +
+        (nm.centralIndex > nm.obstructiveIndex ? 'warn' : 'ok') +
+        '">' +
+        evBadge('obstructiveIndex') +
+        'OA ' +
+        fnum(nm.obstructiveIndex, 1) +
+        ' · ' +
+        evBadge('centralIndex') +
+        'CA ' +
+        fnum(nm.centralIndex, 1) +
+        '/h</div>';
 
     return (
       '<div id="heroTop"><div class="readiness-hero" style="--readiness-color:' +

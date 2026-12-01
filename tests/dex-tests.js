@@ -102560,6 +102560,105 @@
       T.ok('a repeated view returns the cached scale, so panning back cannot jitter the baseline', c1 === c2);
     });
 
+    group(
+      'BADGE Item 17 · render chips, legends and series keys carry their registry disc (§🎫)',
+      'cpapdex-render · glucodex-render · motiondex-render · ecgdex-render · pulsedex-render · hrvdex-render · badges',
+      function (T) {
+        /* Shrike's 2026-12-01 BADGE sweep of the ten *-render.js files. Each site below drew a measured
+         number with no disc. A disc is `<span class="ev ev-<tier>" …></span>`; `discBefore` reads the
+         tier of the disc that sits immediately before a label, and '' when none does. */
+        function discBefore(html, label) {
+          var i = html.indexOf(label);
+          if (i < 0) return 'LABEL-ABSENT';
+          var m = /<span class="ev ev-([a-z]+)"[^>]*><\/span>(?:<[^>]*>)*$/.exec(html.slice(0, i));
+          return m ? m[1] : '';
+        }
+        var CR = env.CpapRender,
+          GU = env.GLUUI,
+          MX = env.MOTIONUI,
+          EU = env.ECGUI,
+          PD = env.PulseDex;
+        if (!CR || !GU || !MX || !EU || !env.MetricRegistry) {
+          T.skip('render builders and MetricRegistry co-loaded', 'Node-lane only: run-tests.mjs executes the *-render.js files headless');
+          return;
+        }
+        var hero = CR.renderNight({
+          metrics: { residualAHI: 3, usageHours: 6.2, periodicBreathingPct: 4.2, obstructiveIndex: 1.5, centralIndex: 0.8 },
+          therapyHours: 6.2,
+          nSessions: 1,
+          t0Ms: 0,
+          sessions: []
+        });
+        T.eq('CPAP hero · the periodic-breathing chip leads with the measured disc', discBefore(hero, 'Periodic breathing '), 'measured');
+        T.eq('CPAP hero · the OA index in the OA/CA chip leads with its disc', discBefore(hero, 'OA 1.5'), 'measured');
+        T.eq('CPAP hero · the CA index in the OA/CA chip leads with its disc', discBefore(hero, 'CA 0.8'), 'measured');
+
+        var tir = GU.tirBar({ tar2: 2, tar1: 10, tir: 78, tbr1: 7, tbr2: 3 });
+        T.eq('TIR legend · every band row leads with a validated disc (5 of 5)', (tir.match(/<div class="tir-leg"><span class="ev ev-validated"/g) || []).length, 5);
+
+        var bar = MX.positionBar({ supine: 0.5, left: 0.25, upright: 0.25 });
+        T.eq('posture legend · the Supine share carries the supineFrac disc', discBefore(bar, 'Supine 50%</span>'), 'experimental');
+        T.eq('posture legend · a dormant row (Lateral) mints no disc, never an unreviewed tier', discBefore(bar, 'Lateral L 25%</span>'), '');
+        T.eq('posture legend · a dormant row (Upright) mints no disc either', discBefore(bar, 'Upright 25%</span>'), '');
+        var act = MX.activitySpark([
+          { count: 3, moving: true },
+          { count: 0, moving: false }
+        ]);
+        T.ok(
+          'activity sparkline · its key names the plotted series and carries a disc',
+          discBefore(act, 'Activity counts · per 30 s epoch') !== '' && discBefore(act, 'Activity counts · per 30 s epoch') !== 'LABEL-ABSENT',
+          act.slice(-200)
+        );
+        var eff = MX.effortSpark([
+          { amp: 0.01, present: true },
+          { amp: null, present: null }
+        ]);
+        T.ok(
+          'effort sparkline · its key names the plotted series and carries a disc',
+          discBefore(eff, 'Effort amplitude · per epoch') !== '' && discBefore(eff, 'Effort amplitude · per epoch') !== 'LABEL-ABSENT',
+          eff.slice(-200)
+        );
+
+        var mbc = EU.medianBeatChart({ beat: [0, 10, 50, 200, -30, 0, 20, 60, 10, 0] }, { marks: { B: 0, Pon: 1, Ppk: 2, Qon: 3, R: 3, Joff: 4, Tpk: 6, Tend: 7 }, pr: 160, qrsDur: 96, qt: 380 });
+        T.eq('median beat · the PR span is keyed with its disc', discBefore(mbc, 'PR interval'), 'measured');
+        T.eq('median beat · the QRS span is keyed with its disc', discBefore(mbc, 'QRS duration'), 'measured');
+        T.eq('median beat · the QT span is keyed with its disc', discBefore(mbc, 'QT</span>'), 'measured');
+        var mbNoP = EU.medianBeatChart({ beat: [0, 10, 50, 200, -30, 0, 20, 60, 10, 0] }, { marks: { B: 0, Pon: 1, Ppk: 2, Qon: 3, R: 3, Joff: 4, Tpk: 6, Tend: 7 }, pr: null, qrsDur: 96, qt: 380 });
+        T.ok('median beat · an absent PR draws no PR key (nothing to grade)', mbNoP.indexOf('PR interval') < 0);
+
+        if (PD && typeof PD.reviewView === 'function') {
+          var rv = PD.reviewView({ recording: { durationMin: 30, beats: 2000, coveragePct: 97 }, hrv: { time: { rmssd: 41, sdnn: 52, hr: 61 } } });
+          T.ok('PulseDex review impression · rMSSD leads with a disc', /^[a-z]+$/.test(discBefore(rv, 'rMSSD 41')), discBefore(rv, 'rMSSD 41'));
+          T.ok('PulseDex review impression · SDNN leads with a disc', /^[a-z]+$/.test(discBefore(rv, 'SDNN 52')), discBefore(rv, 'SDNN 52'));
+          T.ok('PulseDex review impression · mean HR leads with a disc', /^[a-z]+$/.test(discBefore(rv, 'mean HR 61')), discBefore(rv, 'mean HR 61'));
+          T.ok('PulseDex review impression · coverage leads with a disc', /^[a-z]+$/.test(discBefore(rv, 'coverage 97')), discBefore(rv, 'coverage 97'));
+        } else T.skip('PulseDex.reviewView executed', 'pulsedex-render.js did not publish PulseDex.reviewView in this lane');
+
+        /* hrvdex-render.js builds the readiness chips inside an unexported function, so this leg reads
+         the source text. It pins the call, not a value — the cohesion groups resolve the label. */
+        var hsrc = (env.sources || {})['hrvdex-render.js'] || '';
+        if (hsrc) T.ok('HRV hero · the recovery-debt chip leads with the recovDebt disc', /readiness-zone-chip \$\{c\}">\$\{evBadge\('Recov Debt'\)\}Recovery debt/.test(hsrc));
+        else T.skip('hrvdex-render.js source reaches this lane', 'env.sources carries no hrvdex-render.js');
+
+        /* Two more sites write straight into the DOM, so their legs read the source too. */
+        var psrc = (env.sources || {})['pulsedex-render.js'] || '';
+        if (psrc)
+          T.ok(
+            'Welltory table · each column header carries its disc, with no fabricated fallback tier',
+            /WT_COLS\.map\(\(h\) => `<th>\$\{evBadge\(h, false\)\}\$\{escapeHTML\(h\)\}<\/th>`\)/.test(psrc)
+          );
+        else T.skip('pulsedex-render.js source reaches this lane', 'env.sources carries no pulsedex-render.js');
+        var gsrc = (env.sources || {})['glucodex-app.js'] || '';
+        if (gsrc)
+          T.ok(
+            'GlucoDex pills · a counted hypo and excursion list each lead with a disc, and a withheld one does not',
+            /\$\{r\.nocturnalHypo \? evBadge\('Nocturnal hypo'\) : ''\}\$\{UI\.hypoCountHtml\(r\)\}/.test(gsrc) &&
+              /\$\{r\.excursions \? evBadge\('Excursions'\) : ''\}\$\{UI\.excursionCountHtml\(r\)\}/.test(gsrc)
+          );
+        else T.skip('glucodex-app.js source reaches this lane', 'env.sources carries no glucodex-app.js');
+      }
+    );
+
     group('Render execution — surfaced-value known-answer (§RN harness)', 'glucodex-render · oxydex-render · cpapdex-render · hrvdex-render · motiondex-render · render-harness', function (T) {
       if (!env.GluDisp || !env.OxyDex || typeof env.OxyDex.reviewView !== 'function' || !env.CpapRender || typeof env.CpapRender.renderReviewView !== 'function') {
         T.skip(
@@ -104058,7 +104157,7 @@
       /* the CA>OA chip: central-predominant events are the clinically notable pattern, so the chip warns
          only when central EXCEEDS obstructive. Equal indices are not a warning. */
       var chipCls = function (html) {
-        var m = /<div class="readiness-zone-chip ([a-z]+)">OA /.exec(html);
+        var m = /<div class="readiness-zone-chip ([a-z]+)">(?:<span class="ev [^>]*><\/span>)?OA /.exec(html);
         return m ? m[1] : 'NONE';
       };
       T.eq('heroCard · CA 8 vs OA 4 warns (central-predominant)', chipCls(hero(12, { metrics: { residualAHI: 12, obstructiveIndex: 4, centralIndex: 8 } })), 'warn');
@@ -104066,7 +104165,7 @@
       T.eq('heroCard · equal indices do not warn — the chip fires on strictly greater', chipCls(hero(12, { metrics: { residualAHI: 12, obstructiveIndex: 6, centralIndex: 6 } })), 'ok');
       /* the PB chip has its own three-band ladder (2, 10) distinct from every /hr index */
       var pbCls = function (pct) {
-        var m = /<div class="readiness-zone-chip ([a-z]+)">Periodic breathing/.exec(hero(3, { metrics: { residualAHI: 3, periodicBreathingPct: pct } }));
+        var m = /<div class="readiness-zone-chip ([a-z]+)">(?:<span class="ev [^>]*><\/span>)?Periodic breathing/.exec(hero(3, { metrics: { residualAHI: 3, periodicBreathingPct: pct } }));
         return m ? m[1] : 'NONE';
       };
       T.eq('heroCard · PB chip 1.9 % ok · 2 % warn · 10 % bad (edges are < , so 2 and 10 cross)', pbCls(1.9) + ',' + pbCls(2) + ',' + pbCls(10), 'ok,warn,bad');

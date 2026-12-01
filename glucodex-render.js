@@ -569,17 +569,17 @@ window.evBadge = evBadge;
   // TIR stacked horizontal bar (HTML — crisp text, easy legend)
   function tirBar(tir) {
     const segs = [
-      { k: 'tar2', v: tir.tar2, col: BAND.vhigh, lbl: 'Very High', sub: GluDisp.cmp('>', 250) },
-      { k: 'tar1', v: tir.tar1, col: BAND.high, lbl: 'High', sub: GluDisp.range(181, 250) },
-      { k: 'tir', v: tir.tir, col: BAND.tir, lbl: 'In Range', sub: GluDisp.range(70, 180) },
-      { k: 'tbr1', v: tir.tbr1, col: BAND.low, lbl: 'Low', sub: GluDisp.range(54, 69) },
-      { k: 'tbr2', v: tir.tbr2, col: BAND.vlow, lbl: 'Very Low', sub: GluDisp.cmp('<', 54) }
+      { k: 'tar2', reg: 'TAR >250', v: tir.tar2, col: BAND.vhigh, lbl: 'Very High', sub: GluDisp.cmp('>', 250) },
+      { k: 'tar1', reg: 'TAR 181–250', v: tir.tar1, col: BAND.high, lbl: 'High', sub: GluDisp.range(181, 250) },
+      { k: 'tir', reg: 'Time in Range', v: tir.tir, col: BAND.tir, lbl: 'In Range', sub: GluDisp.range(70, 180) },
+      { k: 'tbr1', reg: 'TBR 54–69', v: tir.tbr1, col: BAND.low, lbl: 'Low', sub: GluDisp.range(54, 69) },
+      { k: 'tbr2', reg: 'TBR <54', v: tir.tbr2, col: BAND.vlow, lbl: 'Very Low', sub: GluDisp.cmp('<', 54) }
     ];
     const bar = segs.map((s) => `<div class="tir-seg" style="flex:${Math.max(0.0001, s.v)};background:${s.col}" title="${s.lbl} ${s.v}%">${s.v >= 7 ? `<span>${s.v}%</span>` : ''}</div>`).join('');
     const legend = segs
       .map(
         (s) =>
-          `<div class="tir-leg"><span class="tir-dot" style="background:${s.col}"></span><span class="tir-leg-l">${s.lbl}</span><span class="tir-leg-s">${s.sub} ${GluDisp.label()}</span><b>${s.v}%</b></div>`
+          `<div class="tir-leg">${evBadge(s.reg)}<span class="tir-dot" style="background:${s.col}"></span><span class="tir-leg-l">${s.lbl}</span><span class="tir-leg-s">${s.sub} ${GluDisp.label()}</span><b>${s.v}%</b></div>`
       )
       .join('');
     return `<div class="tir-bar">${bar}</div><div class="tir-legend">${legend}</div>`;
