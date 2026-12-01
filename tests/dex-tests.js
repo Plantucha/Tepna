@@ -132825,6 +132825,340 @@
        asserts the SAME shape: the path used to publish a legal in-band number — 0, 0 s, 0 σ or a
        whole-tail NaN — for an input that carried no measurement. The pins are written against the
        fixed behaviour, so each one reds if the in-band default comes back. */
+    /* ── RENDER SURVIVORS THAT NEED A DOM (Shrike MUT reports 2026-12-01: hrvdex, integrator, pulsedex,
+       motiondex render). The Node lane executes a `*-render.js` with `document.getElementById` returning
+       null, so every builder that writes `innerHTML` paints nothing and no assertion can see a value.
+       This group runs each file in its OWN `vm` realm over a recording DOM stub (an element per id, kept
+       between calls), reads what the builder wrote, and pins the survivors. The stub holds only what the
+       builders touch; it adds no behaviour. Integrator's builders sit inside an IIFE, so the realm
+       patches ONE export line into the source text, in the realm only; the shipped file is not changed.
+       Node lane only — the browser lane has no `require('vm')`. */
+    group(
+      'Render survivors needing a DOM — hrvdex · integrator · pulsedex · motiondex builders',
+      'hrvdex-render · integrator-render · pulsedex-render · motiondex-render · render-harness',
+      function (T) {
+        var fs = null,
+          vm = null;
+        try {
+          fs = require('fs');
+          vm = require('vm');
+        } catch (_) {}
+        if (!fs || !vm) {
+          T.skip('fs + vm available', 'Node-lane only');
+          return;
+        }
+        var mkEl = function (id) {
+          var e = { id: id, innerHTML: '', textContent: '', value: '', style: { setProperty: function () {} }, dataset: {}, children: [], _cls: {}, _on: {} };
+          e.classList = {
+            add: function (c) {
+              e._cls[c] = 1;
+            },
+            remove: function (c) {
+              delete e._cls[c];
+            },
+            toggle: function (c, f) {
+              if (f === undefined ? !e._cls[c] : f) e._cls[c] = 1;
+              else delete e._cls[c];
+            },
+            contains: function (c) {
+              return !!e._cls[c];
+            }
+          };
+          e.setAttribute = function () {};
+          e.getAttribute = function () {
+            return null;
+          };
+          e.appendChild = function (c) {
+            e.children.push(c);
+            return c;
+          };
+          e.addEventListener = function (t, f) {
+            e._on[t] = f;
+          };
+          e.querySelector = function () {
+            return null;
+          };
+          e.querySelectorAll = function () {
+            return [];
+          };
+          e.getBoundingClientRect = function () {
+            return { left: 0, top: 0, width: 100, height: 100 };
+          };
+          return e;
+        };
+        var realm = function (files, extra, patch) {
+          var els = {};
+          var doc = {
+            readyState: 'complete',
+            els: els,
+            getElementById: function (id) {
+              return els[id] || (els[id] = mkEl(id));
+            },
+            createElement: mkEl,
+            querySelector: function () {
+              return null;
+            },
+            querySelectorAll: function () {
+              return [];
+            },
+            addEventListener: function () {}
+          };
+          doc.body = mkEl('body');
+          var sb = { document: doc, console: console };
+          for (var k in extra) sb[k] = extra[k];
+          sb.window = sb;
+          sb.global = sb;
+          vm.createContext(sb);
+          files.forEach(function (f) {
+            var src = fs.readFileSync(require('path').resolve(f), 'utf8').replace(/^export /gm, '');
+            if (patch && patch[f]) {
+              var out = src.replace(patch[f][0], patch[f][1]);
+              if (out === src) throw new Error('patch anchor not found in ' + f);
+              src = out;
+            }
+            vm.runInContext(src, sb, { filename: f });
+          });
+          return {
+            sb: sb,
+            doc: doc,
+            run: function (s) {
+              return vm.runInContext(s, sb);
+            }
+          };
+        };
+        var absent = function (o) {
+          // a record whose unnamed fields read null (absence), never 0
+          return new Proxy(o, {
+            get: function (t, k) {
+              return k in t ? t[k] : typeof k === 'symbol' ? undefined : null;
+            }
+          });
+        };
+
+        /* ── hrvdex-render.js ── R3 · R2 · R4 (renderHero) · R5 (renderHrvBench) · R7 (otrRank) · R1 (rerender) */
+        var rows = [];
+        var H;
+        try {
+          H = realm(['hrvdex-render.js'], {
+            HRVDex: {
+              _bare: {
+                smooth: function () {},
+                getFilteredRows: function () {
+                  return rows;
+                },
+                computeCAMQ: function () {},
+                camqSympMeasured: function () {},
+                camqParaCount: function () {},
+                _hrvUpdateExportHint: function () {}
+              }
+            }
+          });
+        } catch (e) {
+          T.ok('hrvdex-render.js loads in a DOM-stub realm', false, String((e && e.stack) || e));
+        }
+        if (H) {
+          var hero = function (rec) {
+            H.sb.__rec = rec;
+            H.run('renderHero(__rec, null)');
+            return H.doc.els.heroWrap.innerHTML;
+          };
+          var d0 = new Date(Date.UTC(2026, 0, 5, 7, 0, 0));
+          var h0 = hero({ _hrv: 0, _date: d0 });
+          T.ok('hrvdex R3 · a MEASURED readiness score of 0 reads as the strained tier, not as a missing upload', h0.indexOf('Strained') >= 0 && h0.indexOf('Upload a Welltory') < 0, h0.slice(0, 200));
+          var hN = hero({ _hrv: null, _date: d0 });
+          T.ok('hrvdex R3 control · an ABSENT score does read as a missing upload', hN.indexOf('Upload a Welltory') >= 0, hN.slice(0, 200));
+          T.ok('hrvdex R2 · a score of exactly 55 is the top tier', hero({ _hrv: 55, _date: d0 }).indexOf('Primed') >= 0);
+          T.ok('hrvdex R2 · …and 54 is one tier lower', hero({ _hrv: 54, _date: d0 }).indexOf('Ready') >= 0);
+          var cls = function (html, label) {
+            var m = new RegExp('rs-val (\\w+)">[^]*?</div><div class="rs-label">' + label).exec(html);
+            return m && m[1];
+          };
+          var hs = hero({ _hrv: 50, _sdnn: 60, _date: d0 });
+          T.eq('hrvdex R4 · an SDNN of exactly 60 ms sits in the warn band (the ok band starts above it)', cls(hs, 'SDNN'), 'warn');
+          T.eq('hrvdex R4 · 61 ms is ok', cls(hero({ _hrv: 50, _sdnn: 61, _date: d0 }), 'SDNN'), 'ok');
+          T.eq('hrvdex R7 · an OTR of exactly the caution value (5) ranks caution', H.run('otrRank(5)'), 1);
+          T.eq('hrvdex R7 · just below it ranks normal', H.run('otrRank(4.9)'), 0);
+          var bench = function (rm) {
+            H.sb.__rm = rm;
+            H.run('renderHrvBench({ _rmssd: __rm, _sdnn: 50 })');
+            var m = /proj-card (proj-\w+)"[^]*?proj-value (proj-val-\w+)"/.exec(H.doc.els.heroBenchHrv.innerHTML);
+            return m && m[1] + ' ' + m[2];
+          };
+          T.eq('hrvdex R5 · rMSSD at 60 % of the expected 30 ms is a bad projection (the warn cut is 70 %)', bench(18), 'proj-bad proj-val-bad');
+          T.eq('hrvdex R5 · just below 70 % (20.9 ms) is still bad', bench(20.9), 'proj-bad proj-val-bad');
+          T.eq('hrvdex R5 · at exactly 70 % (21 ms) it is a warning', bench(21), 'proj-warn proj-val-warn');
+          var kp = null;
+          rows = [1, 2, 3, 4].map(function (i) {
+            return { _date: new Date(Date.UTC(2026, 0, i, i === 4 ? 20 : 7, 0, 0)), id: i };
+          });
+          H.sb.allRows = rows;
+          H.sb.renderKPIs = function (r) {
+            kp = r.map(function (x) {
+              return x.id;
+            });
+          };
+          H.sb.renderAlerts = H.sb.renderAllCharts = H.sb.renderTable = function () {};
+          H.run('rerender()');
+          T.eq('hrvdex R1 · exactly 3 morning rows feed the KPI strip, not the whole day', kp, [1, 2, 3]);
+          rows = [rows[0], rows[1], rows[3]];
+          H.sb.allRows = rows;
+          H.run('rerender()');
+          T.eq('hrvdex R1 control · only 2 morning rows fall back to every row', kp, [1, 2, 4]);
+        }
+
+        /* ── pulsedex-render.js ── R1 (_ansPct) · R2 · R3 · R6 · R8 (renderTable rows) · R7 (reRender) */
+        var P;
+        var pbare = {
+          fmtClock: function () {
+            return '';
+          },
+          vo2Adj: function () {
+            return 1;
+          },
+          altitudeVO2: function () {
+            return { elev: null, altFactor: null, vo2base: null };
+          },
+          lineChartSVG: function () {
+            return '';
+          },
+          triIdxGrade: function () {
+            return null;
+          }
+        };
+        try {
+          P = realm(['pulsedex-render.js'], { PulseDex: { _bare: pbare } });
+        } catch (e) {
+          T.ok('pulsedex-render.js loads in a DOM-stub realm', false, String((e && e.stack) || e));
+        }
+        if (P) {
+          T.eq('pulsedex R1 · an ANS score of 95 draws a 95 % bar (the ceiling is 100)', P.run('_ansPct(95)'), 95);
+          T.eq('pulsedex R1 · 130 clamps at 100', P.run('_ansPct(130)'), 100);
+          P.sb.__ans = absent({ sns: 95, psns: 95, hf: 1, lf: 1, tp: 2 });
+          P.run('renderANS(__ans)');
+          T.ok('pulsedex R1 · the SNS bar fill reads width:95%', P.doc.els.ansWrap.innerHTML.indexOf('width:95%;background:var(--red)') >= 0);
+          var rowOf = function (o, label) {
+            P.sb.__r = absent(Object.assign({ mode: 'overnight', longRec: false, artifactPct: 1, durMin: 480 }, o));
+            P.run('renderTable(__r)');
+            var all = P.sb.__summaryRows;
+            for (var i = 0; i < all.length; i++) if (all[i][0] === label) return all[i][4];
+            return 'row-missing:' + label;
+          };
+          T.eq('pulsedex R2 · an SDNN exactly at the ok floor (50) grades ok', rowOf({ sdnn: 50 }, 'SDNN'), 'ok');
+          T.eq('pulsedex R2 · 49 grades warn', rowOf({ sdnn: 49 }, 'SDNN'), 'warn');
+          T.eq('pulsedex R3 · an HR of exactly 80 bpm grades ok', rowOf({ hr: 80 }, 'HR'), 'ok');
+          T.eq('pulsedex R3 · 81 grades warn', rowOf({ hr: 81 }, 'HR'), 'warn');
+          T.eq('pulsedex R6 · a coverage of 87 % grades warn, not bad', rowOf({ coverage: 87 }, 'Coverage'), 'warn');
+          T.eq('pulsedex R6 · 84 % grades bad', rowOf({ coverage: 84 }, 'Coverage'), 'bad');
+          T.eq('pulsedex R8 · a DFA α1 of 0.85 grades warn (the ok band starts at 0.9)', rowOf({ dfa1: 0.85 }, 'DFA α1'), 'warn');
+          T.eq('pulsedex R8 · 0.9 grades ok', rowOf({ dfa1: 0.9 }, 'DFA α1'), 'ok');
+          P.sb.renderProfileDerivedPx = P.sb.renderContext = P.sb.renderHeroPx = P.sb.renderKpiGridPx = function () {};
+          P.sb.pxProfile = function () {
+            return { age: 40, hrmax: 140, rhr: 100 };
+          };
+          P.sb.lastResult = absent({ dispHr: 60 });
+          P.run('reRender()');
+          T.ok(
+            'pulsedex R7 · an entered HRmax only 40 bpm above resting is refused',
+            P.sb.lastResult.hrmaxRejected === true && P.sb.lastResult.hrmaxEff === P.sb.lastResult.tanaka,
+            JSON.stringify({ rej: P.sb.lastResult.hrmaxRejected, eff: P.sb.lastResult.hrmaxEff })
+          );
+          P.sb.pxProfile = function () {
+            return { age: 40, hrmax: 150, rhr: 100 };
+          };
+          P.sb.lastResult = absent({ dispHr: 60 });
+          P.run('reRender()');
+          T.ok(
+            'pulsedex R7 control · a 50 bpm reserve is accepted',
+            P.sb.lastResult.hrmaxRejected === false && P.sb.lastResult.hrmaxEff === 150,
+            JSON.stringify({ rej: P.sb.lastResult.hrmaxRejected, eff: P.sb.lastResult.hrmaxEff })
+          );
+        }
+
+        /* ── motiondex-render.js ── R7 (empty-state guard) */
+        var M;
+        try {
+          M = realm(['motiondex-render.js'], {
+            MotionRegistry: {
+              badgeForLabel: function () {
+                return '';
+              }
+            }
+          });
+        } catch (e) {
+          T.ok('motiondex-render.js loads in a DOM-stub realm', false, String((e && e.stack) || e));
+        }
+        if (M) {
+          var empty = function (streams) {
+            M.doc.els.mxKpiGrid = mkEl('mxKpiGrid');
+            M.sb.MOTIONUI.renderSummary({ streams: streams });
+            return M.doc.els.mxKpiGrid.innerHTML.indexOf('No IMU samples parsed') >= 0;
+          };
+          T.ok('motiondex R7 control · no stream at all reads as the empty state', empty({}) === true);
+          T.ok('motiondex R7 · a wrist ACC stream with no chest ACC is NOT the empty state', empty({ acc: {} }) === false);
+          T.ok('motiondex R7 · a chest ACC stream with no wrist ACC is NOT the empty state', empty({ chestAcc: {} }) === false);
+        }
+
+        /* ── integrator-render.js ── R1 · R2 (renderKPIs) · R6 · R8 (renderTimeline) · R7 (tchBars) */
+        var I;
+        try {
+          I = realm(
+            ['clock.js', 'dex-escape.js', 'kernel-constants.js', 'metric-registry.js', 'integrator-dsp.js', 'integrator-render.js'],
+            {},
+            {
+              'integrator-render.js': ['window.IntegratorRender = {', 'window.__IR_T = { renderKPIs: renderKPIs, renderTimeline: renderTimeline, tchBars: tchBars }; window.IntegratorRender = {']
+            }
+          );
+        } catch (e) {
+          T.ok('integrator-render.js loads in a DOM-stub realm', false, String((e && e.stack) || e));
+        }
+        if (I) {
+          var kpis = function (apnea) {
+            I.sb.__IR_T.renderKPIs({ anyOverlap: true, apnea: Object.assign({ findings: [], overlapHours: 4, total: { desat: 0 }, matched: { desat: 0 } }, apnea) });
+            var out = {};
+            var re = /<div class="kpi ([^"]*)"><div class="kpi-label">(?:<span class="kpi-ev">.*?<\/span><\/span>|<span class="kpi-ev">.*?<\/span>)?([^<]*)<\/div><div class="kpi-val">([^<]*)<\/div>/g;
+            var m;
+            while ((m = re.exec(I.doc.els.kpiStrip.innerHTML))) out[m[2]] = { tone: m[1].trim(), val: m[3] };
+            return out;
+          };
+          var k1 = kpis({ confirmedAHI: 12, confirmedAHIReportable: false });
+          T.eq('integrator R1 · an AHI the node declined to report prints as a dash, not a figure', k1['Confirmed apnea index'] && k1['Confirmed apnea index'].val, '—');
+          var k1b = kpis({ confirmedAHI: 12, confirmedAHIReportable: true });
+          T.eq('integrator R1 control · a reportable AHI prints', k1b['Confirmed apnea index'] && k1b['Confirmed apnea index'].val, '12');
+          var oc = function (f) {
+            return kpis({ overlapCoverage: { recordedFrac: f, recordedHours: 4, envelopeHours: 8, basis: 'recorded', declaredBy: ['x'] } })['Overlap coverage'];
+          };
+          T.eq('integrator R2 · an overlap of exactly 50 % keeps the neutral tone', oc(0.5) && oc(0.5).tone, 'neutral');
+          T.eq('integrator R2 · below half warns', oc(0.49) && oc(0.49).tone, 'warn');
+          var axis = function (rec) {
+            I.sb.__IR_T.renderTimeline([rec], {});
+            return (I.doc.els.timeline.innerHTML.match(/class="tl-axis-lbl"[^>]*>[^<]*/g) || []).map(function (x) {
+              return x.replace(/.*>/, '');
+            });
+          };
+          var rec0 = { node: 'oxydex', file: 'a', events: [], t0Ms: Date.UTC(2026, 0, 1, 22, 0, 0) };
+          T.eq('integrator R6 · a zero-length window opens a one-HOUR axis (22:00 to 23:00), not one minute', axis(rec0), ['22:00', '22:30', '23:00']);
+          var box = I.doc.getElementById('timeline');
+          var svg = mkEl('svg'),
+            zval = mkEl('zv'),
+            zin = mkEl('zin'),
+            zout = mkEl('zout');
+          zin.dataset.z = 'in';
+          zout.dataset.z = 'out';
+          box.querySelector = function (s) {
+            return s === 'svg' ? svg : s === '.tl-zoom-val' ? zval : null;
+          };
+          box.querySelectorAll = function (s) {
+            return s === '.tl-zoom-btn' ? [zin, zout] : [];
+          };
+          axis(rec0);
+          for (var z = 0; z < 8; z++) zin._on.click();
+          T.eq('integrator R8 · the zoom reaches 8x and stops there', zval.textContent, '8.0×');
+          var tb = I.sb.__IR_T.tchBars({ tch: { sigma2: { a: 4, b: 9 } } }, 'x');
+          T.ok('integrator R7 · a variance with no published SD is drawn as its square root (3.0 above 2.0, not 9.0 and 4.0)', /3\.0<\/span>[^]*2\.0<\/span>/.test(tb), tb.replace(/<[^>]+>/g, '|'));
+        }
+      }
+    );
+
     group('∅ five TOP30 rows — an unmeasured value publishes null, never an in-band 0', 'oxydex-dsp · ecgdex-cross · ecgdex-dsp · integrator-dsp · ppgdex-dsp · absence · §∅', function (T) {
       // ── ROW 4 · oxydex-dsp.js `parseRingClockLog` — a whitespace offset column is not 0 s ─────
       var OD = env.OxyDex || env.OxyDSP || env.OXYDSP;
