@@ -469,18 +469,33 @@ function exportGanglior() {
     if (typeof setStatus === 'function') setStatus('No measurements loaded.');
     return;
   }
-  const out = hrvBuildNodeExport(
-    rows.filter((r) => isFinite(r._tMs)),
-    { kernel: window.DexKernel || null }
-  );
+  /* ∅ — `.filter()` returns a plain array and loses the drop-count rider `commitRows` attached
+     (`hrvdex-dsp.js:219` says so of its own filter), so the bus export published
+     `rowsDropped: null` for a count every contributing parse had measured: a 4-row file that lost
+     one row exported as a clean 3-measurement recording, and the status line below reported the
+     surviving population as the whole. Carry the rider across the filter.
+     `commitRows` drops every non-finite `_tMs` before `allRows`, so this filter removes nothing
+     today (probed 2026-12-01). If it ever DOES remove a row, the population moved under the count,
+     and the honest answer for a count that no longer describes its population is `null`. */
+  const dated = rows.filter((r) => isFinite(r._tMs));
+  const _rider = /** @type {any} */ (rows).rowsDropped;
+  /** @type {any} */ (dated).rowsDropped = dated.length === rows.length && _rider ? _rider : null;
+  const out = hrvBuildNodeExport(dated, { kernel: window.DexKernel || null });
   const blob = new Blob([JSON.stringify(out, null, 2)], { type: 'application/json;charset=utf-8' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   // ganglior export covers the FULL recording — anchor + span come from its OWN computed recording block.
   a.download = exportName({ node: 'HRVDex', t0Ms: out.recording.startEpochMs, kind: 'ganglior', ext: 'json', spanDays: out.recording.spanDays });
   _hrvClickAndRevoke(a);
-  if (typeof setStatus === 'function')
-    setStatus('✅ Ganglior bus export — ' + out.ganglior_events.length + ' events from ' + out.recording.measurements + ' measurements. Drop into Integrator to fuse.');
+  {
+    /* ∅ — name what the reader could not use. A count of 0 is a measured zero and says so; a `null`
+       count is an unknown one (a restored session) and must not read as a clean file. */
+    const _rd = out.recording.rowsDropped;
+    const _lost =
+      _rd && typeof _rd.total === 'number' ? (_rd.total > 0 ? ' · ' + _rd.total + ' row' + (_rd.total === 1 ? '' : 's') + ' the reader could not use' : '') : ' · drop count unknown for this session';
+    if (typeof setStatus === 'function')
+      setStatus('✅ Ganglior bus export — ' + out.ganglior_events.length + ' events from ' + out.recording.measurements + ' measurements' + _lost + '. Drop into Integrator to fuse.');
+  }
 }
 
 // Clear all accumulated data + wipe the saved history mirror, then return to upload

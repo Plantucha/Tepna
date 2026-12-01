@@ -18,6 +18,18 @@
 (function (root) {
   /* ===== GLOBALS ===== */
   let allRows = [];
+  /* ∅ — the accumulated reader's drop count for the rows now in `allRows`, summed over every import
+     that contributed. `_hrvParseSummaryRows` MEASURES the count per parse and the rider rides the
+     array it returns (`:219`), so `commitRows` reads it and adds it here, and `hrvBuildNodeExport`
+     publishes the sum. The app path previously reported `rowsDropped: null` — "no counter on this
+     path" — for a count every contributing parse had already measured, so a 4-row file that lost one
+     row exported as a clean 3-measurement recording.
+     It goes to `null` for the rest of the session the moment a contribution arrives with no rider.
+     A `localStorage` restore replays seeds whose original parse counts are gone, so the sum is
+     genuinely unknown from there on; an unknown total is `null`, never the partial sum of the
+     imports that happened to carry a counter. */
+  /** @type {{ total: number, short: number, stamp: number } | null} */
+  let droppedAcc = { total: 0, short: 0, stamp: 0 };
   let windowDays = 7;
   let charts = {};
   // AGE is read dynamically inside computeDerived via _ui.getProfile().age
@@ -502,8 +514,24 @@
   // Shared commit: dedup-merge newRows into allRows, sort, recompute, persist, render.
   function commitRows(newRows, opts) {
     opts = opts || {};
+    // ∅ — read the rider BEFORE the filter below: `.filter()` returns a plain array and loses it (:219).
+    const _rider = newRows && /** @type {any} */ (newRows).rowsDropped;
     newRows = (newRows || []).filter((r) => isFinite(r._tMs));
-    if (opts.replace) allRows = [];
+    if (opts.replace) {
+      allRows = [];
+      droppedAcc = { total: 0, short: 0, stamp: 0 };
+    }
+    /* A member that is not a NUMBER is not a zero: a contribution with no counter, or a foreign
+       rider shape, makes the whole sum unknown. No `|| 0` here — that is the defect, not the fix. */
+    if (droppedAcc) {
+      if (_rider && typeof _rider.total === 'number' && typeof _rider.short === 'number' && typeof _rider.stamp === 'number') {
+        droppedAcc.total += _rider.total;
+        droppedAcc.short += _rider.short;
+        droppedAcc.stamp += _rider.stamp;
+      } else {
+        droppedAcc = null;
+      }
+    }
     const seen = new Set(allRows.map(_hrvSig));
     let added = 0,
       dup = 0;
@@ -522,6 +550,8 @@
       return;
     }
     allRows.sort((a, b) => a._tMs - b._tMs);
+    // ∅ — publish the accumulated count on the array the app hands to `hrvBuildNodeExport`.
+    /** @type {any} */ (allRows).rowsDropped = droppedAcc;
     _ui.inferFromData(); // v2.9: infer profile first so computeDerived uses real age
     computeDerived();
     const _persisted = persistHRVRows(); // mirror the accumulated table so it survives reload
@@ -1772,6 +1802,9 @@
     },
     set: function (v) {
       allRows = v;
+      /* ∅ — an outside assignment replaces the population, so the accumulated drop count no longer
+         describes it. A count that belongs to a different population is worse than no count. */
+      droppedAcc = null;
     }
   });
   Object.defineProperty(HRVDex, 'windowDays', {

@@ -1023,6 +1023,94 @@
       T.eq('…and not re-labelled a stamp drop', parsed.rowsDropped.stamp, 0);
       T.eq('CONTROL · the well-formed row survives', parsed.length, 1);
     });
+    /* ── §∅ · THE BUS EXPORT'S DROP COUNT SURVIVES THE APP'S OWN FILTER ─────────────────────────
+       Shrike's `ABS-2026-12-01-hrvdex-app.md` read `hrvdex-app.js:473` as dropping an undatable
+       measurement and reporting the filtered count as the total. The filter drops NOTHING: a probe
+       at `ba0c61e76` showed `commitRows` (`hrvdex-dsp.js:505`) already removes every non-finite
+       `_tMs` before a row reaches `allRows`, so the published `measurements` IS the whole population.
+       Underneath it sat a real one. `_hrvParseSummaryRows` MEASURES the drop count per parse and the
+       rider rides the array it returns, and `commitRows` then threw that measurement away: the app
+       path published `rowsDropped: null` — "no counter on this path" — for a count that had been
+       taken. A 4-row file that lost one row exported as a clean 3-measurement recording.
+       These assertions pin the repaired contract at both ends: the builder publishes a carried
+       rider, and the app's own carry expression keeps it across the filter and nulls it when the
+       population moves out from under it. */
+    group('HRVDex · §∅ the bus export publishes the drop count it measured', 'hrvdex-app · hrvdex-dsp · absence · §∅ · bus-export', function (T) {
+      var H = (env.HRVDex && env.HRVDex._bare) || env.HRVDex;
+      if (!H || typeof H.hrvBuildNodeExport !== 'function' || typeof H._hrvParseSummaryRows !== 'function') {
+        T.skip('HRVDex._bare.hrvBuildNodeExport available', 'HRVDex not co-loaded in this runner');
+        return;
+      }
+
+      /* 1 · the reader MEASURES the stamp drop, so a null downstream is a thrown-away measurement
+         rather than an absent counter. Four data rows, one of whose stamps never parses. */
+      var csv = 'Date,Time,HR,SDNN,rMSSD,MxDMn\n10/06/2026,09:00,62,50,40,300\nnot-a-date,62,50,40,300,900\n11/06/2026,09:00,61,51,41,305\n12/06/2026,09:00,63,49,39,295\n';
+      var parsed = H._hrvParseSummaryRows(csv);
+      T.eq('the parse keeps the three stampable rows', parsed.length, 3);
+      T.eq('…and counts the fourth as a stamp drop', parsed.rowsDropped.stamp, 1);
+      T.eq('…with a total that is a measurement, not a null', parsed.rowsDropped.total, 1);
+
+      /* 2 · the builder PUBLISHES a carried rider. This is the assertion the app path failed:
+         the count existed and the export said `null`. */
+      var withRider = parsed.slice();
+      withRider.rowsDropped = parsed.rowsDropped;
+      var out = H.hrvBuildNodeExport(withRider, { kernel: null });
+      T.eq('the export publishes the carried drop total', out.recording.rowsDropped && out.recording.rowsDropped.total, 1);
+      T.eq('…and its stamp member', out.recording.rowsDropped && out.recording.rowsDropped.stamp, 1);
+      T.eq('CONTROL · the surviving population is still reported in full', out.recording.measurements, 3);
+
+      /* 3 · CONTROL · no rider is still `null`, never a fabricated 0. An array nobody counted
+         must not export as a file nothing was lost from. */
+      var noRider = parsed.slice();
+      var out2 = H.hrvBuildNodeExport(noRider, { kernel: null });
+      T.eq('CONTROL · an uncounted array exports rowsDropped as null, not 0', out2.recording.rowsDropped, null);
+
+      /* 4 · the APP's carry expression, run from the shipped bytes. `hrvdex-app.js` is read as TEXT
+         by both runners and evaluated by neither, so the shipped expression IS the definition: lift
+         it out by an anchored regex and run it. An anchor that stops matching FAILS here — a
+         vacuous green over an expression nobody found is the one outcome this must not produce. */
+      var appSrc = (env.sources && env.sources['hrvdex-app.js']) || '';
+      var m = /\(dated\)\.rowsDropped = ([^;]+);/.exec(appSrc);
+      T.ok('the app carry expression is extractable from hrvdex-app.js', !!m, m ? 'found' : 'the anchor stopped matching — this group tested nothing');
+      if (m) {
+        var carry = new Function('dated', 'rows', '_rider', 'return (' + m[1] + ');');
+        var rider = { total: 1, short: 0, stamp: 1 };
+        var three = [1, 2, 3],
+          threeSame = [1, 2, 3];
+        T.eq('the rider survives a filter that removed nothing', carry(three, threeSame, rider), rider);
+        T.eq('CONTROL · no rider upstream stays null', carry(three, threeSame, undefined), null);
+        T.eq('a filter that DID remove a row nulls the count, which no longer describes the population', carry(three, [1, 2, 3, 4], rider), null);
+      }
+
+      /* 4b · the DSP's accumulator, run from the shipped bytes. `commitRows` reaches into
+         `document.getElementById('uploadZone').style` with no guard (`hrvdex-dsp.js:588`), so no
+         headless lane can call it and the accumulator it owns is otherwise unreachable. Lift the
+         arithmetic out of the source and run it: the sum, and the rule that a contribution with no
+         counter makes the whole sum unknown rather than a partial. */
+      var dspSrc = (env.sources && env.sources['hrvdex-dsp.js']) || '';
+      var ma = /\n(    if \(droppedAcc\) \{[\s\S]*?\n    \})\n/.exec(dspSrc);
+      T.ok('the accumulator block is extractable from hrvdex-dsp.js', !!ma, ma ? 'found' : 'the anchor stopped matching — this group tested nothing');
+      if (ma) {
+        var acc = new Function('droppedAcc', '_rider', ma[1] + '\n return droppedAcc;');
+        var sum = acc({ total: 1, short: 1, stamp: 0 }, { total: 2, short: 0, stamp: 2 });
+        T.eq('two counted imports sum their totals', sum.total, 3);
+        T.eq('…and keep the two drop reasons apart', sum.short + '/' + sum.stamp, '1/2');
+        T.eq('an UNCOUNTED contribution makes the sum unknown, not a partial', acc({ total: 5, short: 5, stamp: 0 }, undefined), null);
+        T.eq('…and a rider whose member is not a number is uncounted too, never a 0 addend', acc({ total: 5, short: 5, stamp: 0 }, { total: 1, short: null, stamp: 0 }), null);
+        T.eq('CONTROL · once unknown it stays unknown, even for a counted import', acc(null, { total: 1, short: 0, stamp: 1 }), null);
+      }
+
+      /* 5 · the status line distinguishes a measured 0 from an unknown. The suffix is the only place
+         a reader sees the count, so a null that renders as silence would read as a clean file. */
+      var ms = /const _lost =\s*([\s\S]*?);\n/.exec(appSrc);
+      T.ok('the status-line suffix expression is extractable', !!ms, ms ? 'found' : 'the anchor stopped matching — this group tested nothing');
+      if (ms) {
+        var lost = new Function('_rd', 'return (' + ms[1] + ');');
+        T.ok('a measured drop is named in the status line', /1 row the reader could not use/.test(lost({ total: 1, short: 0, stamp: 1 })), JSON.stringify(lost({ total: 1, short: 0, stamp: 1 })));
+        T.eq('CONTROL · a measured 0 adds nothing — the file lost nothing and says so by silence', lost({ total: 0, short: 0, stamp: 0 }), '');
+        T.ok('an UNKNOWN count says so, and never borrows the clean case', /unknown/.test(lost(null)), JSON.stringify(lost(null)));
+      }
+    });
 
     /* ── §∅ · THE 2026-11-30 MUTATION SWEEP, PINNED ───────────────────────────────────────────────
        Three hand-plant-and-run sweeps (glucodex-app.js · hrvdex-dsp.js · pulsedex-dsp.js) left 27
@@ -104438,7 +104526,12 @@
 
       // ── commitRows: additive by default, wipe on replace, dedup, sort, persist ──
       T.ok('commitRows defined', /function commitRows/.test(s));
-      T.ok('commitRows wipes first only on {replace}', /if\s*\(opts\.replace\)\s*allRows\s*=\s*\[\]/.test(s));
+      /* The brace is OPTIONAL in this anchor on purpose. `{replace}` now wipes the drop-count
+         accumulator beside `allRows` (2026-12-01), so the single statement became a block and the
+         braceless anchor stopped matching a function whose behaviour had not changed. The pin is
+         "the wipe is reached only under `opts.replace`", which is what the next two lines assert. */
+      T.ok('commitRows wipes first only on {replace}', /if\s*\(opts\.replace\)\s*\{?\s*allRows\s*=\s*\[\]/.test(s));
+      T.ok('…and the same wipe resets the drop-count accumulator, so a count never outlives its population', /if\s*\(opts\.replace\)\s*\{\s*allRows\s*=\s*\[\];\s*droppedAcc\s*=\s*\{/.test(s));
       T.ok('commitRows dedups against existing rows by _hrvSig', /new Set\(allRows\.map\(_hrvSig\)\)/.test(s) && /seen\.has\(sig\)/.test(s));
       T.ok('commitRows sorts the merged table by floating tMs', /allRows\.sort\(\(a,\s*b\)\s*=>\s*a\._tMs\s*-\s*b\._tMs\)/.test(s));
       T.ok('commitRows mirrors to localStorage (persistHRVRows)', /persistHRVRows\(\)/.test(s));
