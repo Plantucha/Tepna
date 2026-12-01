@@ -363,7 +363,8 @@ def edf_hours(path: str) -> float | None:
 # cover: a gap is a step of more than GAP_S between consecutive stamps (BLE delivers ~1 s buffers, so 2 s
 # is above any normal arrival jitter and below any reconnect), fragments = gaps + 1, coverage =
 # 1 − Σgaps / span. The gap threshold is RELATIVE to the stream's own delivery cadence — max(GAP_S,
-# 5 × the 95th-percentile step over the first 2 000 rows) — because "consecutive rows" arrive very
+# 5 × the 95th-percentile step over the first 2 000 rows, THE HEAD'S OWN HOLES REMOVED FIRST) — because
+# "consecutive rows" arrive very
 # differently per stream: ECG/PPG in ~1 s BLE buffers, the ring's CSV at 1 Hz, the Verity PPI in ~5 s
 # batches that share one stamp (a fixed 2 s cut read that stream as 4 434 fragments at 0 % coverage,
 # and the ring's one-sample hiccups as 40). A reconnect is ≥ 90 s, far above any of them.
@@ -371,6 +372,23 @@ def edf_hours(path: str) -> float | None:
 # (keyed on size + mtime — a captured file never changes, only grows) in `<root>/run/`, and a request
 # computes only what fits in its time budget; the rest reads `pending` and the page asks again.
 GAP_S = 2.0
+# ── A HOLE MUST NOT SET THE CUT THAT WAS MEANT TO FIND IT ─────────────────────────────────────────────
+# `_cadence_gap` took its p95 over EVERY step in the head, holes included. So a stream whose holes are
+# more than 5 % of its steps put a hole AT the p95, and 5 × a hole is wider than any hole: 60 bursts of
+# 19 rows, each followed by a 30 s hole, read `gap_s` 155 s and `fragments: 1, coverage: 1.0` over a
+# stream that holds 37 % of its span. `coverage` then stays above the 0.95 that buys the wear read, so
+# the torn night also went unexplained (Tern N-3, board #10940, measured 2026-12-01).
+# The cadence is now read from the head WITHOUT its own holes, in three declared steps:
+#   · a step of 0 s states no cadence — a Verity PPI batch shares one stamp — so the centre is taken
+#     over the NONZERO steps only, and a head of nothing but zeros holds the floor (§∅);
+#   · the centre is their p25, which survives a head up to three quarters holes, where a median does
+#     not: alternate 1 s and 100 s steps put a 100 s hole at the median;
+#   · a step above `_HOLE_K` × that centre is a hole, not this stream's cadence, and is dropped.
+# The cut is then 5 × the p95 of what is left, floored at `GAP_S` as before. Every real stream keeps its
+# old cut, because none of them holds a hole in its head: ECG 0.008 s → the floor, the ring's CSV at
+# 1 Hz → 5 s, the Verity PPI at 5 s → 25 s.
+_HOLE_K = 5.0
+_MIN_STEPS = 20
 _CACHE_NAME = "nights-index-cache.json"
 # 🔴 EVERY KEY `stream_stats` PUBLISHES, AND THE CACHE KEY CARRIES ITS FINGERPRINT. #3233 added `gaps_s`
 # to the stats dict and `night_entry` reads it unconditionally — correctly, because the magnitude exists
@@ -436,8 +454,23 @@ def _row_seconds(line: str, iso: bool) -> float | None:
         return None
 
 
+def _cadence_steps(steps: list[float]) -> list[float]:
+    """The head's steps WITHOUT its own holes, sorted — the subset that states delivery cadence.
+
+    A step of 0 s carries no cadence, so it is read out first. Of what is left the p25 is the centre,
+    and a step above `_HOLE_K` × the centre is a hole. `[]` when fewer than `_MIN_STEPS` survive either
+    cut: that is too little to know the cadence, and the caller then holds its floor (§∅)."""
+    nz = sorted(s for s in steps if s > 0)
+    if len(nz) < _MIN_STEPS:
+        return []
+    centre = nz[int(0.25 * len(nz))]
+    kept = [s for s in nz if s <= _HOLE_K * centre]
+    return kept if len(kept) >= _MIN_STEPS else []
+
+
 def _cadence_gap(path: str, head_rows: int = 2000, floor: float = GAP_S) -> float:
-    """The gap threshold for this stream: max(floor, 5 × p95 of the inter-row steps over the head)."""
+    """The gap threshold for this stream: max(floor, 5 × p95 of the inter-row steps over the head, the
+    head's own holes removed by `_cadence_steps` first)."""
     steps: list[float] = []
     prev: float | None = None
     iso: bool | None = None
@@ -461,10 +494,10 @@ def _cadence_gap(path: str, head_rows: int = 2000, floor: float = GAP_S) -> floa
                     break
     except OSError:
         return floor
-    if len(steps) < 20:  # too few rows to know the cadence: the floor is the honest cut
+    kept = _cadence_steps(steps)
+    if not kept:  # too few rows to know the cadence: the floor is the honest cut
         return floor
-    steps.sort()
-    return max(floor, 5.0 * steps[min(len(steps) - 1, int(0.95 * len(steps)))])
+    return max(floor, 5.0 * kept[min(len(kept) - 1, int(0.95 * len(kept)))])
 
 
 def stream_stats(path: str, gap_s: float | None = None) -> dict | None:
