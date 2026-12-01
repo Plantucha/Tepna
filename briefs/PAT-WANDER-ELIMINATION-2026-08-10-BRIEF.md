@@ -23,15 +23,20 @@ left ankle}, post-#1121 DSPs, 5-minute bins qualified by match rate ≥ 80 % and
 (`PAT-DRIFT-STATISTIC` §4). Phone-tree nights are excluded throughout — they carry no second clock
 (CLAUDE.md §7), so no cross-device claim is identifiable on them. One subject, one device set.
 
+> **Night labels are ordinals, not dates (de-dated 2026-12-01).** Nights 1 to 10 are the nights this
+> brief names, in capture order. The ordinals are local to this brief. A night here is one of the owner's
+> own sleep recordings, and the owner ruled on 2026-09-24 that per-night values stay off the public repo.
+> Run dates, the corpus window and brief filenames keep their dates.
+
 ## 1 · What the wander is, as a measured object
 
 - **Smooth and driftless.** Theil–Sen slope of the bin medians −6.9…+24.8 ppm, median ≈ −1. Median
   bin-to-bin step 6–35 ms. It is a random walk, not a ramp — which is exactly why its *range* saturates
   at the 450 ms pairing window and we had to replace it as a gate criterion.
-- **Present at full quality.** 2026-07-28 finger: the lag walks 428 → 369 → 441 ms over three hours at
+- **Present at full quality.** Night 2 finger: the lag walks 428 → 369 → 441 ms over three hours at
   97–100 % match with 7–39 ms within-bin IQR, and the chest does not move. Nothing breaks.
 - **COMMON-MODE across two PPG devices with independent clocks** — ρ(finger, ankle) over shared bins =
-  0.85 (07-27) · 0.86 (08-02) · 0.79 (08-03) · 0.95 (08-05) · 0.68 (07-28); 0.05 on 08-01, which has
+  0.85 (night 1) · 0.86 (night 5) · 0.79 (night 6) · 0.95 (night 8) · 0.68 (night 2); 0.05 on night 4, which has
   only 12 shared bins. ⚠️ **This figure is analysis-dependent on some nights — see §1.1.**
 
 **The common-mode result is the load-bearing one.** Two independent devices moving together places the
@@ -44,28 +49,28 @@ analysis layer is itself a shared term (§2.1 cell 14/15). Re-running with the a
 
 | night | config | finger | ankle | ρ | edge-censored |
 |---|---|---|---|---|---|
-| **2026-08-02** | shipped `[200,650]` 5 min | 125 | 129 | **0.86** | **0 % / 0 %** |
+| **night 5** | shipped `[200,650]` 5 min | 125 | 129 | **0.86** | **0 % / 0 %** |
 | | WIDE `[100,900]` 5 min | 125 | 129 | **0.86** | 0 % / 0 % |
 | | narrow `[250,550]` 5 min | 125 | 129 | **0.86** | 0 % / 2 % |
 | | 15 min bins | 96 | 110 | 0.88 | — |
 | | no qualification | 125 | 129 | 0.86 | — |
-| 2026-07-28 | shipped | 63 | 75 | 0.68 | 0 % / **37 %** |
+| night 2 | shipped | 63 | 75 | 0.68 | 0 % / **37 %** |
 | | WIDE | 72 | **111** | **0.52** | 0 % / 1 % |
-| 2026-08-03 | shipped | 186 | 142 | 0.79 | 7 % / 13 % |
+| night 6 | shipped | 186 | 142 | 0.79 | 7 % / 13 % |
 | | WIDE | **586** | 238 | **0.51** | 3 % / 4 % |
-| 2026-08-05 | shipped | 110 | 119 | 0.95 | 10 % / 13 % |
+| night 8 | shipped | 110 | 119 | 0.95 | 10 % / 13 % |
 | | no qualification | 395 | 430 | **−0.13** | 10 % / 13 % |
 
 Two conclusions, opposite in direction:
 
-- **On a night with ZERO edge censoring the wander is completely analysis-invariant.** 2026-08-02 gives
+- **On a night with ZERO edge censoring the wander is completely analysis-invariant.** Night 5 gives
   125/129 ms and ρ = 0.86 under every window, every bin width, qualified or raw. That night is a clean
   positive control: its wander is in the signal, not in the analysis. This is the strongest single
   result in the brief and it did not exist before the correction.
 - **Where the lag distribution reaches the window edge, the shipped `[200,650]` TRUNCATES real lag and
-  the shared cut inflates the apparent agreement.** 07-28's ankle is 37 % censored; widening drops that
-  to 1 % and takes ρ from 0.68 to 0.52. Widening triples 08-03's finger wander (186 → 586). Dropping
-  qualification takes 08-05 from ρ = 0.95 to **−0.13**.
+  the shared cut inflates the apparent agreement.** Night 2's ankle is 37 % censored; widening drops that
+  to 1 % and takes ρ from 0.68 to 0.52. Widening triples night 6's finger wander (186 → 586). Dropping
+  qualification takes night 8 from ρ = 0.95 to **−0.13**.
 
 **So `PHYS = [200, 650]` is not merely a physiological plausibility range — it is a censoring cut that
 biases every statistic computed through it,** and we must screen nights on edge-censoring fraction
@@ -80,16 +85,16 @@ constraint that actually prevents beat slip — measures the censoring instead o
 
 | night · site | uncensored median | below 200 | above 650 | **total censored** | uncensored wander |
 |---|---|---|---|---|---|
-| **2026-08-02 finger** | 366 | 0.1 % | 0.1 % | **0.1 %** | **125** |
-| **2026-08-02 ankle** | 336 | 0.0 % | 0.0 % | **0.0 %** | **129** |
-| **2026-07-28 finger** | 401 | 0.1 % | 0.1 % | **0.2 %** | **72** |
-| 2026-07-28 ankle | 224 | 28.4 % | 0.0 % | 28.4 % | 111 |
-| 2026-08-01 ankle | 218 | 46.7 % | 2.3 % | 49.0 % | 378 |
-| 2026-08-04 finger | 603 | 14.5 % | 45.2 % | 59.8 % | **1002** |
-| 2026-08-05 ankle | 567 | 13.8 % | 41.1 % | 54.9 % | 830 |
-| 2026-08-06 ankle | 585 | 9.3 % | 40.0 % | 49.3 % | 848 |
-| 2026-08-07 finger | 478 | 26.5 % | 28.8 % | 55.3 % | 770 |
-| 2026-07-30 finger | 831 | 1.5 % | **95.9 %** | 97.4 % | 49 |
+| **night 5 finger** | 366 | 0.1 % | 0.1 % | **0.1 %** | **125** |
+| **night 5 ankle** | 336 | 0.0 % | 0.0 % | **0.0 %** | **129** |
+| **night 2 finger** | 401 | 0.1 % | 0.1 % | **0.2 %** | **72** |
+| night 2 ankle | 224 | 28.4 % | 0.0 % | 28.4 % | 111 |
+| night 4 ankle | 218 | 46.7 % | 2.3 % | 49.0 % | 378 |
+| night 7 finger | 603 | 14.5 % | 45.2 % | 59.8 % | **1002** |
+| night 8 ankle | 567 | 13.8 % | 41.1 % | 54.9 % | 830 |
+| night 9 ankle | 585 | 9.3 % | 40.0 % | 49.3 % | 848 |
+| night 10 finger | 478 | 26.5 % | 28.8 % | 55.3 % | 770 |
+| night 3 finger | 831 | 1.5 % | **95.9 %** | 97.4 % | 49 |
 
 **The shipped window discarded most of the data on 16 of 19 site-nights**, up to 97 %. And the
 uncensored wander on the censored nights — 1002, 848, 834, 830, 770, 759, 717 ms — is **≈ one RR
@@ -99,11 +104,11 @@ through 821–1162 ms, then wrapping).
 The traces settle it. Uncensored 5-min bin medians, same code, two nights:
 
 ```
-2026-08-04 (60 % censored)
+Night 7 (60 % censored)
   239 155 104  61 | 946 913 889 887 877 879 897 | 376 397 412 … 607 | 324 … 687 | 561 … 1063 | 928 951 …
       ramp, WRAP, ramp, WRAP, ramp, WRAP — amplitude ≈ one RR
 
-2026-08-02 (0.1 % censored)
+Night 5 (0.1 % censored)
   433 410 398 391 390 373 364 348 336 337 323 318 310 308 321 335 353 368 383 396 405 399
       one smooth U — down 433→308, back to 405, no wrap, 125 ms total
 ```
@@ -122,7 +127,7 @@ The traces settle it. Uncensored 5-min bin medians, same code, two nights:
   returned an inconsistent sign. They are not *wrong*, they are **uninformative**, and they must be
   re-run on uncensored nights before any of them counts as an elimination.
 - **The common-mode figure survives only where it was measurable.** Recomputed on the uncensored
-  pairing: **ρ = 0.86 on 2026-08-02 (0.1 % censored)**; the other nights give −0.58, 0.53, 0.85, 0.87,
+  pairing: **ρ = 0.86 on night 5 (0.1 % censored)**; the other nights give −0.58, 0.53, 0.85, 0.87,
   −0.14, −0.18, 0.99, −0.30, 0.96 at 4.9–59.8 % censoring, i.e. no information in either direction.
 - **The usable corpus for PAT is 2–3 site-nights, not 8.** That is the single most important number in
   this brief.
@@ -184,7 +189,7 @@ is a *sound argument* — and this project has repeatedly watched sound argument
 We measured both. Both hold.
 
 ⚠️ **Side observation, not chased:** the template−PanTompkins difference has a bin-to-bin range of
-0.9–1.9 ms on clean nights but **47–51 ms on 2026-08-01/03/06** — the template match degrades on exactly
+0.9–1.9 ms on clean nights but **47–51 ms on nights 4, 6 and 9** — the template match degrades on exactly
 the low-match-rate nights. It does not touch the wander (those bins fail qualification) but it is an
 independent data-quality signal that may be worth a detector.
 
@@ -198,7 +203,7 @@ independent data-quality signal that may be worth a detector.
 
 | candidate | instrument | result |
 |---|---|---|
-| **Body position** | chest ACC gravity vector | **5–7° span, 0 posture changes**, and **100 %** of the wander inside one stable stretch (07-28: 37 bins = 3 h) |
+| **Body position** | chest ACC gravity vector | **5–7° span, 0 posture changes**, and **100 %** of the wander inside one stable stretch (night 2: 37 bins = 3 h) |
 | **Heart rate** | bin-median RR | ρ −0.63…+0.32, sign flips; removing a lag~RR fit leaves the range unchanged (72 → 78) |
 | **HRV / autonomic** | rMSSD per bin | ρ −0.25…+0.46, inconsistent |
 | **Peripheral vasomotor tone** | PPG pulse amplitude, then `pi_pct`, then a home-made ankle AC/DC | **retracted — see §4** |
@@ -248,11 +253,11 @@ These are the reusable part of this brief.
 3. **A periodogram peak AT THE SCAN BOUNDARY is a trend, not a cycle.** Before detrending, peaks sat at
    140–180 min against a 180 min ceiling on five of six nights. Widening the scan moves the "period".
 4. **A correlation against a covariate with no range is spurious however large.** Chest posture scored
-   ρ = **+0.82** on 08-02 over an angle span of **5°**, i.e. noise. Always report the covariate's range
+   ρ = **+0.82** on night 5 over an angle span of **5°**, i.e. noise. Always report the covariate's range
    beside its ρ.
 5. **An ensemble average of noise produces a plausible peak.** The 50 Hz seismocardiography attempt
    returned a clean-looking AO complex and ρ = 0.46 — while the **shuffled-trigger control scored
-   HIGHER than the real trigger** on 2026-08-01 (2.7 vs 2.0), and the AO estimate ranged 170–220 ms,
+   HIGHER than the real trigger** on night 4 (2.7 vs 2.0), and the AO estimate ranged 170–220 ms,
    impossible for a PEP that varies by tens of ms. Without the control it would have been reported.
 
 ## 6 · What is left, and what would settle it
