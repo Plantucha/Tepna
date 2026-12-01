@@ -510,13 +510,25 @@
     } else {
       // legacy fallback (pre-envelope shape)
       block = { doc: 'night-to-night robust stats — same crossNight() engine as the rest of the suite', metrics: {} };
+      /* §∅ — The fallback arm cannot hand `nightWeight`'s null on: `crossNight` reads
+         `p.w != null ? p.w : 1`, so a night with no mask-on hours would weigh as a FULL night. An
+         absence keeps the floor COEFFICIENT and travels on a count beside the number, as in
+         `ecgdex-cross.js`. */
+      var wRaw = nightsChrono.map(nightWeight);
+      var wAbsent = wRaw.map(function (w) {
+        return w == null;
+      });
+      var wUse = wRaw.map(function (w, i) {
+        return wAbsent[i] ? 0.05 : w;
+      });
       for (var k in CPAP_DEFS) {
         var d = CPAP_DEFS[k];
         var ser = nightsChrono.map(function (n, i) {
-          return { x: i, t: nightTms(n), v: d.get(n), w: nightWeight(n) };
+          return { x: i, t: nightTms(n), v: d.get(n), w: wUse[i] };
         });
         block.metrics[k] = crossNight(ser, { good: d.good });
       }
+      block.weightAbsentCount = wAbsent.filter(Boolean).length;
     }
     // FOLLOWUPS-II §P8 — device-SETTING change-points. crossNight() above deliberately does NOT trend
     // delivered PRESSURE (a setting, not an outcome), and classifyModeLongitudinal medians over ≥7 nights
