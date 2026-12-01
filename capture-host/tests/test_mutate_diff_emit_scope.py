@@ -274,13 +274,42 @@ def test_preflight_refusal_is_not_run_at_exit_two(tmp_path):
     assert "must not report green" in out
 
 
-def test_the_three_legs_red_when_the_binding_moves_back(tmp_path):
+# The three legs of the negative control, keyed by name — PARAMETRIZED, not looped, and the reason is
+# the same environment the legs above already account for. The annotation-only early return is the one
+# path the tool cannot REACH outside a git work tree: `git show <merge-base>:capture-host/<module>`
+# fails there, the driver keeps full scope (fail-closed, by design), and the run falls through to an
+# `emit` call site BELOW the moved binding — so the broken copy exits 0 and the leg reads as "the
+# defect is gone". A loop has only two moves at that point and both are wrong: fail where the claim
+# is unreadable, or skip the WHOLE control and drop the two legs that do run. One case per leg lets
+# the unreachable one skip BY NAME and keeps the other two as real passes.
+#
+# 🔴 Measured cost of the loop (residue `2026-11-30-a-negative-control-passes-only-inside-a-git-checkout`):
+# the failure landed in mutmut's CLEAN-TEST pass, which stops at the first failure, so stats collection
+# returned 1 and NO mutant of `mutation_diff.py` was tested — the same shape the `_inside_git_work_tree`
+# docstring above records for #3744, reached a second time through the control rather than the leg.
+LATE_BINDING_LEGS: dict[str, dict[str, object]] = {
+    "no-capture-host-python-changed": {"changed": {}},
+    "annotation-only": {"changed": {"verdict.py": [1]}, "annotation_only": [True, "annotations only"]},
+    "preflight-refusal": {"changed": {"verdict.py": [1]}, "annotation_only": [False, ""], "refusal": "no mutmut"},
+}
+
+
+@pytest.mark.parametrize("leg", list(LATE_BINDING_LEGS))
+def test_the_three_legs_red_when_the_binding_moves_back(tmp_path, leg):
     """The negative control for the legs, not just for the AST check.
 
     A copy of the tool with `_timeout_retry` back below the early returns must raise `NameError` on
-    all three paths. Without this, the three legs above would still pass on the broken file if some
-    other change made `emit` stop reading the counter.
+    each of the three paths. Without this, the three legs above would still pass on the broken file
+    if some other change made `emit` stop reading the counter.
+
+    One leg per case; `leg` names which of `LATE_BINDING_LEGS` this case drives.
     """
+    if leg == "annotation-only" and not _inside_git_work_tree():
+        pytest.skip(
+            f"no git work tree at {HERE.parent} — the annotation-only early return is UNREACHABLE here, "
+            "so this leg cannot put `emit` on that path at all. The other two legs still run."
+        )
+    patch = LATE_BINDING_LEGS[leg]
     src = TOOL.read_text(encoding="utf-8")
     needle = '    _timeout_retry: dict = {"retried": 0, "settled": [], "stillTimingOut": [], "newlyTimingOut": []}\n'
     anchor = '    if _timeout_retry["retried"]:\n'
@@ -289,32 +318,29 @@ def test_the_three_legs_red_when_the_binding_moves_back(tmp_path):
     # import time — `mutation_diff`, then `mmeta` by path — so a copy under /tmp dies on those imports
     # and never reaches the defect. The leading dot keeps it out of every `*.py` glob (ruff, pytest and
     # the unwired scan all skip it), and the finally removes it even when an assertion fires.
-    broken = TOOL.parent / f".mutate_diff_late_binding_{os.getpid()}.py"
+    # The leg goes in the filename: the cases run one after another under the same pid, and a name
+    # that carries only the pid turns a leaked copy into the next case's "refusing to overwrite it".
+    broken = TOOL.parent / f".mutate_diff_late_binding_{os.getpid()}_{leg}.py"
     assert not broken.exists(), f"{broken} already exists — refusing to overwrite it"
     runner = tmp_path / "run_mutate_diff.py"
     runner.write_text(RUNNER, encoding="utf-8")
     try:
         broken.write_text(src.replace(needle, "", 1).replace(anchor, needle + anchor, 1), encoding="utf-8")
-        for patch in (
-            {"changed": {}},
-            {"changed": {"verdict.py": [1]}, "annotation_only": [True, "annotations only"]},
-            {"changed": {"verdict.py": [1]}, "annotation_only": [False, ""], "refusal": "no mutmut"},
-        ):
-            proc = subprocess.run(
-                [
-                    sys.executable,
-                    str(runner),
-                    str(broken),
-                    json.dumps(patch),
-                    str(tmp_path / "v.json"),
-                ],
-                cwd=str(HERE.parent),
-                capture_output=True,
-                text=True,
-                timeout=120,
-            )
-            assert proc.returncode == 1, f"expected the crash, got {proc.returncode} for {patch}"
-            assert "NameError" in proc.stderr, f"expected NameError for {patch}:\n{proc.stderr}"
-            assert "_timeout_retry" in proc.stderr
+        proc = subprocess.run(
+            [
+                sys.executable,
+                str(runner),
+                str(broken),
+                json.dumps(patch),
+                str(tmp_path / "v.json"),
+            ],
+            cwd=str(HERE.parent),
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
+        assert proc.returncode == 1, f"expected the crash, got {proc.returncode} for {leg}: {patch}"
+        assert "NameError" in proc.stderr, f"expected NameError for {leg}:\n{proc.stderr}"
+        assert "_timeout_retry" in proc.stderr
     finally:
         broken.unlink(missing_ok=True)
