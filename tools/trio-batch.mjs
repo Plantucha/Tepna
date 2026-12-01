@@ -52,7 +52,9 @@
  *     --src <dir>        raw capture folder (required)
  *     --out <dir>        output root (default: uploads/trio) — one subdir per night
  *     --night <key>      only this night (YYYY-MM-DD); repeatable
- *     --limit <n>        process at most n nights
+ *     --limit <n>        process at most n nights — the n this run will DO, taken after the order below
+ *     --oldest-first     dispatch oldest night first (DEFAULT: newest first, so a run that is killed
+ *                        at a time cap has folded the most recent captures, not re-folded a backlog)
  *     --min-hours <h>    skip a recording shorter than h hours (default 3)
  *     --min-overlap <h>  required three-way overlap (default 1 — tch-multinight needs ≥12 5-min epochs)
  *     --night-band <a-b> nocturnal hours, local wall clock (default 21-9); may wrap midnight
@@ -144,7 +146,20 @@ if (IS_CLI) {
     argv,
     {
       valued: ['--src', '--out', '--night', '--limit', '--min-hours', '--min-overlap', '--night-band', '--jobs', '--cpap', '--only-node'],
-      boolean: ['--keep-daytime', '--skip-existing', '--force', '--dry-run', '--json', '--verdict-sample', '--selftest', '--allow-partial', '--child', '--code-digest', '--check-markers']
+      boolean: [
+        '--keep-daytime',
+        '--oldest-first',
+        '--skip-existing',
+        '--force',
+        '--dry-run',
+        '--json',
+        '--verdict-sample',
+        '--selftest',
+        '--allow-partial',
+        '--child',
+        '--code-digest',
+        '--check-markers'
+      ]
     },
     { tool: 'trio-batch' }
   );
@@ -210,6 +225,16 @@ const SKIP_EXISTING = flag('--skip-existing');
 // --force recomputes everything, stamp or no stamp. The engine is still being tuned, so "redo it all
 // under today's code" has to be one flag away — and it must BEAT --skip-existing when both are given.
 const FORCE = flag('--force');
+/* 🔴 DISPATCH ORDER — NEWEST NIGHT FIRST, and the default is the fix. The box fold runs under a
+   systemd `TimeoutStartSec` and REACHES it: measured 2026-12-01, 38 of 57 nights at 4.71 min/night,
+   then SIGTERM. Three facts compose into a livelock. The plan was date-ASCENDING; the cap cuts the
+   tail; and `CODE_DIGEST` covers 13 compute modules, one of which moved on 26 of 31 November days, so
+   every `.trio-stamp` was void and `--skip-existing` skipped nothing. Every run therefore re-folded
+   the same oldest nights, died in the same place, and never reached the newest — the 19 nights after
+   2026-11-10 had NO export and no further run would have produced one. Newest-first delivers last
+   night's capture on every run and leaves the backlog at the old end, where the inputs no longer
+   change. `--oldest-first` restores the old order for a deliberate chronological backfill. */
+const OLDEST_FIRST = flag('--oldest-first');
 // Internal: a child told to compute exactly ONE node of one night (see the node-split dispatch).
 const ONLY_NODE = opt('--only-node', null);
 const TRIO_NODES = ['ECGDex', 'PpgDex', 'OxyDex'];
@@ -1178,6 +1203,37 @@ if (flag('--selftest')) {
   eq('…the arithmetic', REP.includes('12 of 57 planned night(s) attempted · 2 never looked at'), true);
   eq('…every night nobody looked at, by name', REP.includes('2026-07-20, 2026-07-21'), true);
   eq('…and how to resume', REP.includes('--skip-existing'), true);
+
+  /* DISPATCH ORDER. The pool consumes the plan in this order, and on the box the run is CAPPED and
+     reaches the cap, so the order decides WHICH nights a killed run folded. Oldest-first under a cap
+     with every stamp voided is a LIVELOCK — measured 2026-12-01: the same oldest nights re-folded
+     every day and the 19 newest never got an export. The dispatch itself needs a corpus and a process
+     pool, so the comparator is what a corpus-free gate can hold. */
+  const oKeys = (ns) => ns.map((n) => n.key).join(',');
+  const oPlan = (...ks) => ks.map((k) => ({ key: k }));
+  eq('the dispatch order is NEWEST night first by default', oKeys(dispatchOrder(oPlan('2026-09-01', '2026-11-20', '2026-10-05'), false)), '2026-11-20,2026-10-05,2026-09-01');
+  eq('…and --oldest-first restores the chronological order', oKeys(dispatchOrder(oPlan('2026-11-20', '2026-09-01'), true)), '2026-09-01,2026-11-20');
+  eq(
+    '…a key is YYYY-MM-DD, so the month boundary orders by DATE and not by the digit',
+    oKeys(dispatchOrder(oPlan('2026-09-09', '2026-09-10', '2026-10-02'), false)),
+    '2026-10-02,2026-09-10,2026-09-09'
+  );
+  eq(
+    '…the PLAN it was handed is not reordered in place (the ledger and the verdicts are written from it)',
+    (() => {
+      const held = oPlan('2026-09-01', '2026-11-20');
+      dispatchOrder(held, false);
+      return oKeys(held);
+    })(),
+    '2026-09-01,2026-11-20'
+  );
+  eq('…one night is one night in either direction', oKeys(dispatchOrder(oPlan('2026-09-01'), false)) + '|' + oKeys(dispatchOrder(oPlan('2026-09-01'), true)), '2026-09-01|2026-09-01');
+  eq('…and an empty plan orders to an empty plan, never a crash', oKeys(dispatchOrder([], false)) + '|' + oKeys(dispatchOrder([], true)), '|');
+  eq(
+    '--limit cuts the END of the dispatch order, so it names the nights that will RUN',
+    oKeys(dispatchOrder(oPlan('2026-09-01', '2026-10-05', '2026-11-20'), false).slice(0, 2)),
+    '2026-11-20,2026-10-05'
+  );
   eq(
     'a seam on the last night says so instead of printing an empty list',
     codeSplitReport({ reason: 'orchestrator-split', night: '2026-07-19', node: null, child: PV }, { parent: PV, planned: 3, attempted: 3, notReached: [] }).includes('the seam fell on the last night'),
@@ -3510,8 +3566,27 @@ const gateRun = writeVerdicts(nightVerdicts, { dry: DRY });
    where a reader goes looking for the run (`childReport` quotes the last 12 lines on a non-zero exit). */
 if (!DRY && !CHILD) console.log(gateVerdictLine(gateRun, join(OUT, 'trio-batch-verdicts.json')));
 
-console.log(`\ntrio nights: ${trio.length}${LIMIT ? ` (limiting to ${LIMIT})` : ''}`);
-let work = LIMIT ? trio.slice(0, LIMIT) : trio;
+/* The order the POOL CONSUMES the plan in — see `OLDEST_FIRST`. A pure comparator over the night
+   keys, because the dispatch that uses it needs a capture corpus and a process pool and is therefore
+   unreachable from `--selftest`; a key is `YYYY-MM-DD`, so lexicographic IS chronological. It copies
+   rather than sorting in place: `trio` is the PLAN, and the ledger and the per-night verdicts are
+   written from it. */
+function dispatchOrder(nights, oldestFirst) {
+  const by = [...nights].sort((a, b) => String(a.key).localeCompare(String(b.key)));
+  return oldestFirst ? by : by.reverse();
+}
+/* The nights this run PLANS TO DO: the dispatch order, then the cap. `--limit` cuts the END of the
+   dispatch order rather than the end of the calendar, so it means the n nights that will actually
+   run — under the old expression a capped newest-first run would have reported on nights it never
+   dispatched. The record and the verdict below are handed the same set in KEY order, so both
+   artifacts are byte-identical whichever direction the pool ran. */
+const plannedRun = (() => {
+  const ordered = dispatchOrder(trio, OLDEST_FIRST);
+  return LIMIT ? ordered.slice(0, LIMIT) : ordered;
+})();
+const plannedByKey = dispatchOrder(plannedRun, true);
+console.log(`\ntrio nights: ${trio.length}${LIMIT ? ` (limiting to ${LIMIT})` : ''}` + ` · dispatch ${OLDEST_FIRST ? 'oldest' : 'newest'}-first`);
+let work = plannedRun;
 
 /* ── 3a · --skip-existing — a night is DONE only if the SAME inputs AND the SAME code produced it ──
  * Re-running a corpus to add ONE night recomputes every night: measured 38.4 s for a night that was
@@ -3637,6 +3712,10 @@ function writeFoldLedger(plans, { dry, notAttempted, stoppedBy }) {
       notOkReason: unstampedReason(planned, exports, stampState, !unreached.has(p.key))
     };
   });
+  /* KEY ORDER, never the dispatch order. `fileSetDigest` sorts its own rows, so this is the one field
+     of the record the pool's direction could move, and two records over one corpus must not differ by
+     the direction the nights were handed out. */
+  nights.sort((a, b) => a.key.localeCompare(b.key));
   const record = buildRecord({ at: new Date().toISOString(), codeDigest: CODE_DIGEST, srcRoots: [SRC], nights, files: planFiles(plans), stoppedBy: stoppedBy || null });
   const path = foldLedgerPathFor({ out: OUT, defaultOut: OUT_RESOLVED_DEFAULT, root: ROOT });
   const notWritten = foldLedgerWrite({ dry, planCount: plans.length });
@@ -3794,7 +3873,7 @@ if (!CHILD && work.length >= 1 && (work.length > 1 || planConcurrency().jobs > 1
   const recordRun = onceOnly(({ stoppedBy }) => {
     const unreached = stoppedBy || codeStop ? unreachedNights() : [];
     console.log(foldLedgerLine(writeFoldLedger(trio, { dry: DRY, notAttempted: unreached, stoppedBy })));
-    console.log(foldVerdictLine(writeFoldVerdict(LIMIT ? trio.slice(0, LIMIT) : trio, gateRun, { stopped: unreached, stopReason: codeStop && codeStop.reason, stoppedBy })));
+    console.log(foldVerdictLine(writeFoldVerdict(plannedByKey, gateRun, { stopped: unreached, stopReason: codeStop && codeStop.reason, stoppedBy })));
   });
   for (const sig of FLUSH_SIGNALS) {
     const onSignal = () => {
