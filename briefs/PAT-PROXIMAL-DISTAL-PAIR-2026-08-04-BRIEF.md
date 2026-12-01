@@ -4,7 +4,7 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** DONE — 2026-08-27 (§2 withdrawal REVERSED at §2a, 2026-08-04. **All four Done-when items executed, each dated and carrying its measurement**: the grid/host scoring (§2a, artifact refuted), the full per-pair distribution (§2b, selection worth ~20 ms), offset-free scatter (67 ms over 29 pairs), and the truncation confirmation on 2026-07-29 by widening the window. Verified 2026-08-27 in the file it names, not from its prose: `tools/pat-ppg-ppg-control.mjs` does carry the `--window` flag the fourth item calls a one-parameter change. Nothing is left open and no item is parked.) · **Created:** 2026-08-04 · **Answers:** `PAT-VERDICT-CONSOLIDATED-2026-08-04-BRIEF.md` §4.2 / Done-when 2 · **Follows:** `PAT-UNDER-PERBLOCK-ALIGNMENT-2026-08-02-BRIEF.md` §3c–§3j, `O2RING-RAW-STREAMS-ABSENT-2026-08-04-BRIEF.md`
+**Status:** DONE — 2026-08-27 (§2 withdrawal REVERSED at §2a, 2026-08-04. **All four Done-when items executed, each dated and carrying its measurement**: the grid/host scoring (§2a, artifact refuted), the full per-pair distribution (§2b, selection worth ~20 ms), offset-free scatter (67 ms over 29 pairs), and the truncation confirmation on one night by widening the window. Verified 2026-08-27 in the file it names, not from its prose: `tools/pat-ppg-ppg-control.mjs` does carry the `--window` flag the fourth item calls a one-parameter change. Nothing is left open and no item is parked.) · **Created:** 2026-08-04 · **Answers:** `PAT-VERDICT-CONSOLIDATED-2026-08-04-BRIEF.md` §4.2 / Done-when 2 · **Follows:** `PAT-UNDER-PERBLOCK-ALIGNMENT-2026-08-02-BRIEF.md` §3c–§3j, `O2RING-RAW-STREAMS-ABSENT-2026-08-04-BRIEF.md`
 
 # The proximal→distal pair exists — finger↔ankle — and its coupling tracks the ring's TIMEBASE PROVENANCE, not anatomy
 
@@ -29,22 +29,27 @@ The search window had to change. `rawLags` accepts only `[PHYS_LO=200, PHYS_HI=6
 ECG→pulse; a finger↔ankle transit is tens of ms and would be rejected **by construction**. A symmetric
 ±400 ms window is used and the leave-one-block-out centre locates the offset.
 
+> **Night labels are ordinals, not dates (de-dated 2026-12-01).** Nights 1 to 15 are the nights this
+> brief names, in capture order. The ordinals are local to this brief. A night here is one of the owner's
+> own sleep recordings, and the owner ruled on 2026-09-24 that per-night values stay off the public repo.
+> Run dates and brief filenames keep their dates.
+
 | night | overlap | medLag (ankle − finger) | strict | chance | ratio |
 |---|---|---|---|---|---|
-| 07-19 | 202 m | **+53** | 76 % | 7 % | **10.82** |
-| 07-20 | 26 m | **+23** | 63 % | 7 % | **9.40** |
-| 07-21 | 141 m | **+35** | 49 % | 7 % | **7.11** |
-| 07-22 | 41 m | **+81** | 61 % | 7 % | **9.10** |
-| 07-24 | 34 m | **+72** | 62 % | 6 % | **10.08** |
-| 07-25 | 35 m | **+43** | 48 % | 7 % | **7.16** |
-| 07-27 | 376 m | **+73** | 61 % | 7 % | **9.13** |
-| 07-28 | 49 m | **+77** | 64 % | 7 % | **8.96** |
-| 07-18 | 88 m | −121 | 1 % | 6 % | 0.11 |
-| 07-26 | 189 m | +3 | 2 % | 9 % | 0.20 |
-| 07-29 | 37 m | −381 | 4 % | 6 % | 0.69 |
-| 07-30 | 42 m | −360 | 3 % | 7 % | 0.44 |
-| 08-01 | 558 m | −313 | 2 % | 7 % | 0.32 |
-| 08-03 | 445 m | −269 | 2 % | 7 % | 0.31 |
+| night 2 | 202 m | **+53** | 76 % | 7 % | **10.82** |
+| night 3 | 26 m | **+23** | 63 % | 7 % | **9.40** |
+| night 4 | 141 m | **+35** | 49 % | 7 % | **7.11** |
+| night 5 | 41 m | **+81** | 61 % | 7 % | **9.10** |
+| night 6 | 34 m | **+72** | 62 % | 6 % | **10.08** |
+| night 7 | 35 m | **+43** | 48 % | 7 % | **7.16** |
+| night 9 | 376 m | **+73** | 61 % | 7 % | **9.13** |
+| night 10 | 49 m | **+77** | 64 % | 7 % | **8.96** |
+| night 1 | 88 m | −121 | 1 % | 6 % | 0.11 |
+| night 8 | 189 m | +3 | 2 % | 9 % | 0.20 |
+| night 11 | 37 m | −381 | 4 % | 6 % | 0.69 |
+| night 12 | 42 m | −360 | 3 % | 7 % | 0.44 |
+| night 13 | 558 m | −313 | 2 % | 7 % | 0.32 |
+| night 15 | 445 m | −269 | 2 % | 7 % | 0.31 |
 
 Eight of fourteen couple at **7–11×** an unchanged ~7 % floor, every one with a **positive** lag of
 23–81 ms — the only anatomically possible sign for finger→ankle, and the right magnitude for an
@@ -56,11 +61,11 @@ Grouping the nights by the ring's **axis provenance** rather than by date separa
 
 | night | `quantizedShare` | `drawn` | outcome |
 |---|---|---|---|
-| 07-22 | **1.000** | true | couples, 9.10 |
-| 07-27 | **0.981** | false | couples, 9.13 |
-| 07-29 | 0.000 | false | fails, 0.69 |
-| 08-01 | 0.000 | false | fails, 0.32 |
-| 08-03 | 0.001 | false | fails, 0.31 |
+| night 5 | **1.000** | true | couples, 9.10 |
+| night 9 | **0.981** | false | couples, 9.13 |
+| night 11 | 0.000 | false | fails, 0.69 |
+| night 13 | 0.000 | false | fails, 0.32 |
+| night 15 | 0.001 | false | fails, 0.31 |
 
 **The nights that couple are the ones whose ring axis is a DRAWN or near-drawn uniform grid; the nights
 that fail are the ones with a properly host-measured axis.** That is backwards for a physiological
@@ -103,16 +108,16 @@ the drawn uniform axis §2 feared was manufacturing the agreement.
 
 | night | host lag | host ratio | grid lag | grid ratio | carries it |
 |---|---|---|---|---|---|
-| 07-19 | +53 | **10.82** | +27 | 0.98 | HOST |
-| 07-20 | +23 | **9.40** | −77 | 1.22 | HOST |
-| 07-21 | +35 | **7.11** | +101 | 1.33 | HOST |
-| 07-22 | +81 | **9.10** | +25 | 5.39 | both |
-| 07-24 | +72 | **10.08** | +36 | 1.28 | HOST |
-| 07-25 | +43 | **7.16** | −101 | 2.67 | HOST |
-| 07-27 | +73 | **9.13** | +12 | 0.94 | HOST |
-| 07-28 | +77 | **8.96** | −17 | 0.73 | HOST |
-| 08-02 | −57 | **11.47** | −41 | 1.32 | HOST ⚠ sign |
-| 07-18 07-26 07-29 07-30 08-01 08-03 | — | 0.11–0.69 | — | 0.89–2.02 | neither |
+| night 2 | +53 | **10.82** | +27 | 0.98 | HOST |
+| night 3 | +23 | **9.40** | −77 | 1.22 | HOST |
+| night 4 | +35 | **7.11** | +101 | 1.33 | HOST |
+| night 5 | +81 | **9.10** | +25 | 5.39 | both |
+| night 6 | +72 | **10.08** | +36 | 1.28 | HOST |
+| night 7 | +43 | **7.16** | −101 | 2.67 | HOST |
+| night 9 | +73 | **9.13** | +12 | 0.94 | HOST |
+| night 10 | +77 | **8.96** | −17 | 0.73 | HOST |
+| night 14 | −57 | **11.47** | −41 | 1.32 | HOST ⚠ sign |
+| nights 1, 8, 11, 12, 13, 15 | — | 0.11–0.69 | — | 0.89–2.02 | neither |
 
 **Median best-pair ratio: host 7.16, grid 1.14 — a 6.3× collapse when the axis is forced to the grid.
 And NOT ONE night couples on the grid while failing on the host axis.** If uniform spacing were
@@ -129,7 +134,7 @@ uniform grid *destroys* coupling, `quantizedShare` cannot be the cause — it is
 a healthy device stream**, where good `hostAxis` anchors yield both a clean axis and clean beats. Common
 cause, not mechanism. That is a hypothesis, not a measurement, and it is not load-bearing for §2a.
 
-**One anomaly, recorded rather than smoothed:** `08-02` couples hardest of all (11.47) with a **−57 ms**
+**One anomaly, recorded rather than smoothed:** `night 14` couples hardest of all (11.47) with a **−57 ms**
 lag — the ankle pulse arriving *before* the finger's, which is anatomically impossible. 8 of 9 coupling
 nights carry the correct positive sign at +23…+81 ms; this one does not, and it is not explained.
 
@@ -188,10 +193,10 @@ measures that.
       enumerated 67 ms; the selection was worth ~20 ms, a third of the bar.
 - [x] **Scatter measured offset-free — DONE 2026-08-04 (§2b).** 67 ms enumerated over 29 pairs against
       §3j's 92 ms arm→finger: better by ~27 %, still above the 60 ms bar.
-- [x] ✅ **TRUNCATED, not uncoupled — CONFIRMED 2026-08-18 on `07-29` by widening the window.** The
+- [x] ✅ **TRUNCATED, not uncoupled — CONFIRMED 2026-08-18 on `night 11` by widening the window.** The
       hypothesis in this line was right, and the test is a one-parameter change (`--window`):
 
-      | 2026-07-29 | ±400 ms (as recorded) | ±800 ms |
+      | night 11 | ±400 ms (as recorded) | ±800 ms |
       |---|---|---|
       | medLag | +315 ms | **+428 ms** |
       | strict match | 11 % | **25 %** |
@@ -209,24 +214,24 @@ measures that.
 
       | night | ±400 lag | strict | p | ±800 lag | strict | p | |
       |---|---|---|---|---|---|---|---|
-      | 07-20 | 80 | 72 % | 0.010 | 80 | 72 % | 0.010 | unchanged |
-      | 07-21 | 124 | 50 % | 0.010 | 124 | 50 % | 0.010 | unchanged |
-      | 07-22 | −49 | 73 % | 0.010 | −49 | 73 % | 0.010 | unchanged |
-      | 07-24 | 13 | 8 % | 0.069 | 2 | 7 % | 0.158 | unchanged |
-      | 07-25 | 57 | 75 % | 0.010 | 57 | 75 % | 0.010 | unchanged |
-      | 07-26 | 126 | 20 % | 0.010 | 125 | 20 % | 0.010 | unchanged |
-      | 07-27 | 126 | 51 % | 0.010 | 126 | 51 % | 0.010 | unchanged |
-      | **07-28** | **−300** | 40 % | 0.010 | **−534** | **55 %** | 0.010 | **censored** |
-      | **07-29** | **315** | 11 % | 0.020 | **428** | **25 %** | 0.010 | **censored** |
-      | **07-30** | **−350** | 7 % | **0.228** | **−478** | **34 %** | **0.010** | **censored** |
-      | **08-01** | **−363** | 18 % | 0.010 | **−435** | **47 %** | 0.010 | **censored** |
+      | night 3 | 80 | 72 % | 0.010 | 80 | 72 % | 0.010 | unchanged |
+      | night 4 | 124 | 50 % | 0.010 | 124 | 50 % | 0.010 | unchanged |
+      | night 5 | −49 | 73 % | 0.010 | −49 | 73 % | 0.010 | unchanged |
+      | night 6 | 13 | 8 % | 0.069 | 2 | 7 % | 0.158 | unchanged |
+      | night 7 | 57 | 75 % | 0.010 | 57 | 75 % | 0.010 | unchanged |
+      | night 8 | 126 | 20 % | 0.010 | 125 | 20 % | 0.010 | unchanged |
+      | night 9 | 126 | 51 % | 0.010 | 126 | 51 % | 0.010 | unchanged |
+      | **night 10** | **−300** | 40 % | 0.010 | **−534** | **55 %** | 0.010 | **censored** |
+      | **night 11** | **315** | 11 % | 0.020 | **428** | **25 %** | 0.010 | **censored** |
+      | **night 12** | **−350** | 7 % | **0.228** | **−478** | **34 %** | **0.010** | **censored** |
+      | **night 13** | **−363** | 18 % | 0.010 | **−435** | **47 %** | 0.010 | **censored** |
 
       **Every night with |lag| ≤ 126 ms is byte-identical at both widths; every night with |lag| in
       300–363 ms moved beyond ±400 AND improved its strict match.** No exceptions in either direction —
       the window was binding on exactly the nights that crowded it and on no others. That is a cleaner
       censoring signature than the single-night test could give.
 
-      🔴 **This CORRECTS the scope note below, which I wrote from n = 1.** I recorded that `07-30` was
+      🔴 **This CORRECTS the scope note below, which I wrote from n = 1.** I recorded that `night 12` was
       *"not significant, ratio 1.15"* and concluded **"the four are not one phenomenon"**. At ±800 it is
       **p = 0.010 with 34 % strict** — it was censored, not null. **The four ARE one phenomenon**, and
       the null reading was itself an artefact of the truncating window. A censored measurement does not
@@ -238,11 +243,11 @@ measures that.
       window made them *more* significant without making them anatomically sensible, so the sign question
       is now sharper, not answered.
 
-      ⚠️ **Scope, and it is narrow: n = 1 night of the four.** `07-30` at ±400 reads −350 ms at **p =
-      0.228** (not significant, ratio 1.15), and `08-01`/`08-03` produced no scorable row at ±400 at all.
+      ⚠️ **Scope, and it is narrow: n = 1 night of the four.** `night 12` at ±400 reads −350 ms at **p =
+      0.228** (not significant, ratio 1.15), and `night 13`/`night 15` produced no scorable row at ±400 at all.
       So the four are **not one phenomenon** and should stop being cited as a set: one is demonstrably
       censored, one is not significant, two do not currently score.
-      ⚠️ **The recorded signs do not match either.** This line lists −381 for `07-29`; the tool now reads
+      ⚠️ **The recorded signs do not match either.** This line lists −381 for `night 11`; the tool now reads
       **+315**, and its own header says *"POSITIVE is the only anatomically possible sign"* (the leg path
       is longer than the arm, so ankle must lag finger). Whatever produced the negative figures is a
       separate question from the censoring, and closing this box does not close that.
