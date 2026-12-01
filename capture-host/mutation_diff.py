@@ -1126,6 +1126,53 @@ def refutation_witnessed(first_exit, second_exit, node_ids) -> tuple[bool, str]:
     return True, ""
 
 
+# pytest's own USAGE exits: 4 "an error in the command line", 5 "no tests were collected". A run that
+# ends in one of them collected nothing and ran nothing.
+WITNESS_BLIND_EXITS = (4, 5)
+
+
+def claimed_pairs(entries) -> set:
+    """Every `(module, key)` a recorded entry claims.
+
+    PURE, and a PAIR rather than a key, because `mutate-equivalence.json` is module-scoped and its
+    keys are the mutant's changed TEXT — which two modules share by construction. An entry with no
+    key claims nothing: an empty key is an absence, never a claim about the mutant whose changed text
+    happens to be empty (§∅)."""
+    return {(e.get("module"), e["key"]) for e in entries or [] if e.get("key")}
+
+
+def claim_covers(key: str, module, pairs) -> bool:
+    """True when a claim filed against THIS MUTANT'S OWN module carries this key.
+
+    The gate used to match on the key alone, so a claim filed against `nightqc.py` answered for an
+    identical-text mutant in any other module in scope, and the corroborating re-run then ran that
+    stranger's mutant. The ledger holds keys that several modules file, so a diff over a pair of them
+    reaches it (Heron, board #10827, 2026-12-01).
+
+    Fails CLOSED on `module=None`: a mutant whose module could not be read stays in scope on its key,
+    so the caller buckets it as unlocatable instead of dropping it unexamined."""
+    if module is None:
+        return any(_k == key for _m, _k in pairs)
+    return (module, key) in pairs
+
+
+def witness_could_not_look(second_exit) -> str:
+    """The reason the second vote examined nothing, or `""` when it looked.
+
+    `refutation_witnessed` answers ONE question — is this refutation corroborated — and a `False`
+    from it covers two states a reader must not confuse. The re-run LOOKED and disagreed (exit 0: the
+    mutant survived in isolation), or the re-run never ran a test at all. §∅: the second state is an
+    ABSENCE of a second vote, so it belongs in the unchecked bucket, which says nothing about the
+    claim, and not among the uncorroborated refutations, which presume a disagreement. Measured on
+    #6328: 8 of 8 isolated re-runs died of pytest exit 4 before collection."""
+    if second_exit in WITNESS_BLIND_EXITS:
+        return (
+            f"the corroborating re-run exited {second_exit} before it ran a test (pytest's own usage "
+            "exit) — it could not look, so it did not disagree"
+        )
+    return ""
+
+
 # ── the witness run lives HERE, not in `tools/mutate_diff.py` ────────────────────────────────────
 # It was written there first, and one in-process test of it pulled the whole 2000-line tool into the
 # coverage denominator for the first time — `source = ["."]` measures what gets imported, and
@@ -1440,6 +1487,11 @@ def classify(entries, survivors, killed, generated=(), not_required=(), unchecke
     # measurement about the GATE and not about the entry — so it is counted and named, never a refusal
     # (nothing is wrong) and never a PASS (nothing was shown).
     unchk = set(unchecked)
+    # A PER-KEY REASON when the caller carries one. This parameter was a set, so ONE sentence stood
+    # for every unchecked key — and it read "still no result after one isolated run" over a key whose
+    # re-run did run and died in pytest's own usage exit. A mapping key → why keeps the measured
+    # reason; a set still works and still gets the general sentence.
+    unchk_why = dict(unchecked) if isinstance(unchecked, dict) else {}
     out = {
         "excused": [],
         "real_gap": [],
@@ -1476,7 +1528,8 @@ def classify(entries, survivors, killed, generated=(), not_required=(), unchecke
             out["claimed_unchecked"].append(
                 dict(
                     e,
-                    why="generated, and still no result after one isolated run — the gate could not check it, which says nothing about the claim",
+                    why=unchk_why.get(k)
+                    or "generated, and still no result after one isolated run — the gate could not check it, which says nothing about the claim",
                 )
             )
         elif k in not_req:
