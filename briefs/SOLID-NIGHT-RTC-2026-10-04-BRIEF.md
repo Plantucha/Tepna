@@ -3,6 +3,11 @@
 
 # SOLID-NIGHT §3.4 `rtc` — the device's own RTC, judged against the host that disciplines it
 
+> **Night labels are ordinals, not dates (de-dated 2026-12-01).** Nights 1 to 7 are the nights this
+> brief names, in capture order. The ordinals are local to this brief. A night here is one of the owner's
+> own sleep recordings, and the owner ruled on 2026-09-24 that per-night values stay off the public repo.
+> Run dates and brief filenames keep their dates. The Status, Created and residue-key dates keep their dates too.
+
 **Supersedes:** nothing. **Residue:** `2026-10-04-a-read-inside-the-push-sequence-reports-a-half-applied-time`
 
 ## 1 · Why a band, and why it is not the `clocks` band
@@ -55,7 +60,7 @@ defect and is the residue row above, not this band's business.
 measurement took reads > 60 s after a push **only where a push had already been seen**, which silently
 dropped every read before a log's first push — and those carry free-run from whenever the RTC was last
 set. Over the population the band *actually judges* the maximum is **6.3**, not 3.3, and a 5.0 bound
-FAILED 2 of 44 real nights (2026-08-30 at 6.3 s, 2026-08-29 at 5.1). **A bound measured on a narrower
+FAILED 2 of 44 real nights (night 3 at 6.3 s, night 2 at 5.1). **A bound measured on a narrower
 population than it is applied to is two populations wearing one number.** Caught by running the band
 over the mirror before writing the brief, not by re-reading the derivation.
 
@@ -69,7 +74,7 @@ reports **null with the floor named**. A number there would be absence-as-value 
 
 ## 3 · One log per SESSION
 
-The ring writes one RTC log per capture session. **2026-08-29 holds 290 of them** against a median
+The ring writes one RTC log per capture session. **Night 2 holds 290 of them** against a median
 night's 3, so a band reading a single file is not reading the night, and a per-night push count means
 nothing without the session count beside it. `rtc_events` reads every log the night holds.
 
@@ -87,17 +92,17 @@ Run over the mirror at `claude/rtc-band-mg`:
 
 | night | logs | push | read | verdict |
 |---|---|---|---|---|
-| 2026-10-02 | 2 | 4 | 50 | **PASS** — within 1.2 s, drift −2 ppm over 13.4 h, longest unread stretch 372 min — 45 checked, 5 set aside |
-| 2026-10-01 | 2 | 4 | 105 | **PASS** — within 1.0 s, drift +5 ppm over 22.5 h, unread 357 min — 101 checked, 4 set aside |
-| 2026-08-29 | 290 | 527 | 255 | **PASS** — within 5.1 s, drift −50 ppm over 22.1 h, unread 559 min — 82 checked, **173 set aside** |
-| 2026-09-05 | 44 | 71 | 105 | **PASS** — within 1.6 s, drift +20 ppm over 25.0 h, unread 308 min — 95 checked, 10 set aside |
-| 2026-08-20 | 1 | 1 | 12 | **PASS** — within 1.6 s, drift −17 ppm over 1.7 h, **read throughout** — 11 checked, 1 set aside |
+| night 6 | 2 | 4 | 50 | **PASS** — within 1.2 s, drift −2 ppm over 13.4 h, longest unread stretch 372 min — 45 checked, 5 set aside |
+| night 5 | 2 | 4 | 105 | **PASS** — within 1.0 s, drift +5 ppm over 22.5 h, unread 357 min — 101 checked, 4 set aside |
+| night 2 | 290 | 527 | 255 | **PASS** — within 5.1 s, drift −50 ppm over 22.1 h, unread 559 min — 82 checked, **173 set aside** |
+| night 4 | 44 | 71 | 105 | **PASS** — within 1.6 s, drift +20 ppm over 25.0 h, unread 308 min — 95 checked, 10 set aside |
+| night 1 | 1 | 1 | 12 | **PASS** — within 1.6 s, drift −17 ppm over 1.7 h, **read throughout** — 11 checked, 1 set aside |
 
-⚠️ **2026-10-04 is not in this table and could not be.** The mirror holds no ring RTC log for it:
+⚠️ **Night 7 is not in this table and could not be.** The mirror holds no ring RTC log for it:
 `tepna-archive-pull.timer` runs 13:30, after the box's 13:00 SD harvest, so today's night has not landed.
-The unit was specified against 10-04's log (4 pushes, 43 reads, −1.1 → −0.6 s, 0 resets); that shape is
+The unit was specified against night 7's log (4 pushes, 43 reads, −1.1 → −0.6 s, 0 resets); that shape is
 the synthetic plant in `test_THE_10_04_PLANT_a_disciplined_ring_night_PASSES_and_states_its_population`,
-and 10-02 and 10-01 are the nearest real nights. A synthetic is not presented as the night.
+and nights 6 and 5 are the nearest real nights. A synthetic is not presented as the night.
 
 ## 6 · Not done here
 
