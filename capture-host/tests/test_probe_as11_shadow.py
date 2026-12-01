@@ -200,3 +200,80 @@ def test_run_shadow_writer_none_when_establish_fails():
             )
         )
     assert calls == ["disconnect"]
+
+
+def test_run_shadow_hands_every_seam_its_own_argument_and_the_detector_its_interval():
+    """Shrike MUT sweep 2026-12-01: all 12 survivors of this module are an argument of a call whose fake
+    accepts it and reads nothing — the defect class `mutation_swallow.py` counts, in the wild.
+
+    `establish` (C1-C4), the session key into `cipher_factory` (C5), the five arguments of `get_items`
+    including the polled item list (C6-C10), the writer's own path (C11), and the poll interval the
+    detector debounces on (C12). The fakes here read what they are given."""
+    calls = []
+    seen = {}
+    streams = {}
+
+    async def connect():
+        async def write(_f):
+            return None
+
+        async def recv():
+            return (0, b"")
+
+        async def disconnect():
+            calls.append("disconnect")
+
+        streams["write"], streams["recv"] = write, recv
+        return write, recv, disconnect
+
+    async def establish(pk, cid, w, r):
+        seen["establish"] = (pk, cid, w, r)
+        return b"session-key"
+
+    def cipher_factory(key):
+        seen["key"] = key
+        pair = (lambda x: x), (lambda x: x)
+        streams["seal"], streams["unseal"] = pair
+        return pair
+
+    async def get_items(w, r, s, u, names):
+        seen["get_items"] = (w, r, s, u, names)
+        return {"FGState": "Therapy", "MachineMetrics": {"LastTherapyUseDateTime": "2026-08-24T21:00:00Z"}}
+
+    async def sleep(interval):
+        seen["slept"] = interval
+
+    def make_writer(path):
+        seen["path"] = path
+        return _Writer(path)
+
+    _run(
+        probe.run_shadow(
+            connect=connect,
+            creds=CREDS,
+            out_path="SESSIONDETECT-probe.csv",
+            interval_s=2.5,
+            count=1,
+            make_writer=make_writer,
+            establish=establish,
+            cipher_factory=cipher_factory,
+            get_items=get_items,
+            mono=lambda: 100.0,
+            sleep=sleep,
+        )
+    )
+
+    assert seen["establish"] == (b"\x00\xff", "c1", streams["write"], streams["recv"])
+    assert seen["key"] == b"session-key"
+    assert seen["get_items"] == (
+        streams["write"],
+        streams["recv"],
+        streams["seal"],
+        streams["unseal"],
+        ["FGState", "MaskPressure", "MachineMetrics"],
+    )
+    # the polled list is the module's own constant, not a list that happens to look like it
+    assert seen["get_items"][4] is probe.POLL_ITEMS
+    assert seen["path"] == "SESSIONDETECT-probe.csv"
+    assert seen["slept"] == 2.5  # the detector's debounce is fed the interval it was asked for
+    assert calls == ["disconnect"]

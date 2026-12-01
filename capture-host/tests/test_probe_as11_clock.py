@@ -193,3 +193,90 @@ def test_run_clock_sidecar_none_when_establish_fails():
             )
         )
     assert calls == ["disconnect"]
+
+
+def test_run_clock_journals_the_row_in_UTC_and_hands_every_seam_its_own_argument():
+    """ASSERT THE JOURNAL, NOT THE RETURNED SUMMARY (Shrike MUT sweep 2026-12-01, survivors C1-C20).
+
+    `AS11CLOCK.csv` is the durable artifact a later night is re-anchored from, and every column of it
+    survived a mutation: the human stamp could print box-local time (C1/C2), the offset column could be
+    blank on every row (C13-C15), and each argument of `write` could be dropped (C16-C20). The seam
+    arguments were free in the same way: `establish` (C3-C6), `cipher_factory` (C7), the sidecar path
+    (C8), `get_date_time` (C9-C12) and the poll interval all reached fakes that read nothing.
+
+    One read of one row, with a fixed host clock, pins all of it."""
+    calls = []
+    seen = {}
+    streams = {}
+
+    async def connect():
+        async def write(_f):
+            return None
+
+        async def recv():
+            return (0, b"")
+
+        async def disconnect():
+            calls.append("disconnect")
+
+        streams["write"], streams["recv"] = write, recv
+        return write, recv, disconnect
+
+    async def establish(pk, cid, w, r):
+        seen["establish"] = (pk, cid, w, r)
+        return b"session-key"
+
+    def cipher_factory(key):
+        seen["key"] = key
+        pair = (lambda x: x), (lambda x: x)
+        streams["seal"], streams["unseal"] = pair
+        return pair
+
+    async def get_date_time(w, r, s, u):
+        seen["get_date_time"] = (w, r, s, u)
+        return _device_iso(BASE, 1260)  # the device runs 21 min fast, as the header's example does
+
+    async def sleep(interval):
+        seen["slept"] = interval
+
+    def make_sidecar(path):
+        seen["path"] = path
+        sc = _Sidecar(path)
+        seen["sidecar"] = sc
+        return sc
+
+    _run(
+        probe.run_clock(
+            connect=connect,
+            creds=CREDS,
+            out_path="AS11CLOCK-probe.csv",
+            interval_s=1.5,
+            count=1,
+            make_sidecar=make_sidecar,
+            establish=establish,
+            cipher_factory=cipher_factory,
+            get_date_time=get_date_time,
+            host_epoch=lambda: float(BASE),  # a FIXED host clock, so the row is exact
+            sleep=sleep,
+        )
+    )
+
+    # THE ROW. The human column is UTC with its zone written out: a naive `fromtimestamp(epoch)` would
+    # print the box's local wall time and carry no offset, which the module header says misreports by -4 h.
+    assert seen["sidecar"].rows == [
+        (
+            "2026-08-24T21:14:40+00:00",
+            float(BASE),
+            "2026-08-24T21:35:40Z",
+            float(BASE + 1260),
+            -1260.0,  # host - device: the device is ahead, so the offset is negative and NEVER null here
+        )
+    ]
+    assert seen["path"] == "AS11CLOCK-probe.csv"  # the sidecar is opened on the path it was given
+
+    # THE SEAM ARGUMENTS, read by the fakes that receive them.
+    assert seen["establish"] == (b"\x00\xff", "c1", streams["write"], streams["recv"])
+    assert seen["key"] == b"session-key"
+    assert seen["get_date_time"] == (streams["write"], streams["recv"], streams["seal"], streams["unseal"])
+    assert seen["slept"] == 1.5
+    assert calls == ["disconnect"]
