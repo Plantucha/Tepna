@@ -217,7 +217,21 @@
            is deliberately not altered here; what changes is that a DROPOUT within a present channel is
            now null instead of the previous beat. */
         hr: hr ? (hv == null ? null : Math.round(hv)) : 0,
-        motion: 0
+        /* §∅ — this adapter has NO motion source: a PSG EDF carries no accelerometer channel.
+           `null` is therefore the only honest value, and a literal 0 read as "still" at every
+           consumer that tests `motion === 0`. `computeMotionSleep` counted every row quiet, so
+           OxyDex published `sleepEff 100.0` for a dataset with no motion signal at all. Neither
+           absence detector could see that shape. `_motionAbsent` needs the column to hold no finite
+           value. `_motionColumnStuck` resets its run on every zero by design, because a healthy
+           night is over 98 % zero. `null` satisfies neither `> 0` nor `=== 0`, so `_motionAbsent`
+           fires, `motSleep` becomes null, `stats.motionPct` becomes null and
+           `stats.motionColumnAbsent` travels beside them as the named reason. Measured 2026-12-01
+           over two synthetic 2 h nights that differ only in this column: `motion 0` gave sleepEff
+           100, motionPct 0 and no flag; `motion null` gives motSleep null, motionPct null and
+           motionColumnAbsent true. The CSV path removed the same cascade at `parseCSV`, and
+           `_oxyEnsureRows` removed its `|| 0` twin on the rows path. Residue
+           2026-12-01-the-nsrr-adapter-manufactures-a-still-night. */
+        motion: null
       });
     }
     /* §∅: an output computed over absent input reports the absence. Coverage travels with the rows so
