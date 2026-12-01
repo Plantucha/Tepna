@@ -110,6 +110,69 @@
     htn: { label: 'HTN Pattern', unit: '', goodDirection: 'down', depth: 'research', evidence: 'experimental', cite: 'Hypertensive-like ANS score — composite' },
     health: { label: 'Health', unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'experimental', cite: 'Data-integrity health score (100 − 2×artifact%) — internal' },
 
+    /* ── PRV↔HRV comparison card (pulsedex-app.js _cmpTile) — tiers added 2026-12-01, decision #10743 ──
+       These eight labels used to resolve to nothing, so badgeForLabel's fallback drew a hollow
+       `experimental` disc with no cite over values the node computes directly (a fabricated tier).
+       Each inherits its sibling's tier verbatim; the derived delta/ratio are arithmetic over two measured series. */
+    cmpBias: {
+      label: 'Bias',
+      unit: 'ms',
+      goodDirection: 'neutral',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Bland–Altman mean difference over matched beats — direct (sibling: cpapdex-registry cmpBias)'
+    },
+    cmpLoA: {
+      label: 'Limits of agreement',
+      unit: 'ms',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Bland–Altman bias ±1.96·SD — direct (sibling: cpapdex-registry cmpLoA)'
+    },
+    cmpMad: {
+      label: 'Mean abs diff',
+      unit: 'ms',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Mean absolute beat-to-beat difference — direct (sibling: ppgdex-registry meanAbsDev)'
+    },
+    cmpWithin25: {
+      label: 'Within 25 ms',
+      unit: '%',
+      goodDirection: 'up',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Share of matched beats within 25 ms — same Bland–Altman comparator as cmpBias'
+    },
+    cmpCorr: { label: 'Correlation', unit: 'r', goodDirection: 'up', depth: 'advanced', evidence: 'measured', cite: 'Pearson r over paired intervals — same comparator as cmpBias' },
+    cmpDRmssd: {
+      label: 'Δ rMSSD',
+      unit: 'ms',
+      goodDirection: 'neutral',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'PRV rMSSD − HRV rMSSD — arithmetic over two measured series (sibling: rmssd)'
+    },
+    cmpRmssdRatio: {
+      label: 'rMSSD ratio',
+      unit: '×',
+      goodDirection: 'neutral',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'ref rMSSD ÷ primary rMSSD — arithmetic over two measured series (sibling: rmssd)'
+    },
+    /* No sibling. A surrogate for vascular tone (no BP or arterial channel), so `heuristic` like the other proxies. */
+    cmpPttv: {
+      label: 'Transit-time variability',
+      unit: 'ms',
+      goodDirection: 'down',
+      depth: 'research',
+      evidence: 'heuristic',
+      cite: '√(PRV²−HRV²) — pulse-transit-time variability surrogate for vascular tone; no arterial channel'
+    },
+
     /* ── HEURISTIC — population projections / proxies ──────────────────────── */
     /* ANS Age + BP proxies (SBP/DBP Est) REMOVED 2026-06-21 (external-review WP-A).
      PulseDex computes true RR-interval HRV — the validated rMSSD/SDNN bench is
@@ -197,6 +260,14 @@
     pss: 'pss',
     pas: 'pas',
     'hrv score': 'hrvScore',
+    bias: 'cmpBias',
+    'limits of agreement': 'cmpLoA',
+    'mean abs diff': 'cmpMad',
+    'within 25 ms': 'cmpWithin25',
+    correlation: 'cmpCorr',
+    'δ rmssd': 'cmpDRmssd',
+    'rmssd ratio': 'cmpRmssdRatio',
+    'transit-time variability': 'cmpPttv',
     stress: 'stress',
     'stress est': 'stress',
     energy: 'energy',
