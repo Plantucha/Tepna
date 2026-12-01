@@ -506,6 +506,591 @@
     })();
     var _gi = -1;
 
+    /* ── §∅ · THE 2026-11-30 MUTATION SWEEP, PINNED ───────────────────────────────────────────────
+       Three hand-plant-and-run sweeps (glucodex-app.js · hrvdex-dsp.js · pulsedex-dsp.js) left 27
+       survivors the corpus could not see, each a guard whose removal still ran green. These three
+       groups execute the SHIPPED modules and pin the refusal each mutant destroyed, with the
+       measured case beside it so a pin cannot pass by pinning the refusal for everything.
+       The app renderers are IIFE-private, so its group builds the module from source text (both
+       lanes carry it) and drives the renderers directly; the two DSPs expose `_bare`.
+       Records: /srv/shrike-outbox 2026-11-30-MUT-* and 2026-11-30-FIX-*. */
+    group('GlucoDex app mutation-kill — the REAL survivors of the 2026-11-30 sweep', 'glucodex-app · mutation-kill · absence-clock', function (T) {
+      var src = (env.sources || {})['glucodex-app.js'] || '';
+      if (src.length < 1000) {
+        T.skip('glucodex-app.js readable', 'env.sources entry missing in this lane');
+        return;
+      }
+      var INIT = "if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);\n  else init();";
+      var body = src
+        .split('\n')
+        .filter(function (l) {
+          return !/^\s*import\s/.test(l);
+        })
+        .join('\n');
+      if (body.indexOf(INIT) < 0) {
+        T.skip('the app IIFE tail is the one this harness replaces', 'tail not found');
+        return;
+      }
+      /* The capture line replaces the boot tail. `init` never runs, so no listener is wired and no
+         element is read before a fixture supplies it. */
+      body = body.replace(
+        INIT,
+        'globalThis.__cap = { runPipeline: runPipeline, renderQuality: renderQuality, renderVariability: renderVariability, renderPPGR: renderPPGR, renderTable: renderTable, renderGanglior: renderGanglior, glucoReviewView: glucoReviewView, _summaryCSV: _summaryCSV, exportCleanCSV: exportCleanCSV };'
+      );
+
+      var els = {};
+      function mkEl(id) {
+        return {
+          id: id,
+          style: {},
+          innerHTML: '',
+          textContent: '',
+          value: '',
+          checked: false,
+          parentNode: null,
+          firstChild: null,
+          dataset: {},
+          classList: {
+            add: function () {},
+            remove: function () {},
+            toggle: function () {},
+            contains: function () {
+              return false;
+            }
+          },
+          addEventListener: function () {},
+          appendChild: function () {},
+          insertBefore: function () {},
+          setAttribute: function () {},
+          querySelector: function () {
+            return null;
+          },
+          querySelectorAll: function () {
+            return [];
+          },
+          click: function () {}
+        };
+      }
+      function $id(id) {
+        if (!els[id]) els[id] = mkEl(id);
+        return els[id];
+      }
+      var Blob = function (parts) {
+        this.parts = parts;
+      };
+      var lastBlob = null;
+      var box = {
+        document: {
+          readyState: 'loading',
+          getElementById: $id,
+          createElement: function () {
+            return mkEl('created');
+          },
+          querySelector: function () {
+            return null;
+          },
+          querySelectorAll: function () {
+            return [];
+          },
+          head: { appendChild: function () {} },
+          documentElement: { appendChild: function () {} },
+          body: {
+            classList: {
+              add: function () {},
+              remove: function () {},
+              toggle: function () {},
+              contains: function () {
+                return false;
+              }
+            },
+            appendChild: function () {},
+            removeChild: function () {}
+          },
+          addEventListener: function () {}
+        },
+        localStorage: {
+          getItem: function () {
+            return null;
+          },
+          setItem: function () {}
+        },
+        Blob: Blob,
+        URL: {
+          createObjectURL: function (b) {
+            lastBlob = b;
+            return 'blob:x';
+          },
+          revokeObjectURL: function () {}
+        },
+        addEventListener: function () {},
+        removeEventListener: function () {},
+        console: console,
+        setTimeout: function (f) {
+          if (f) f();
+        },
+        FileReader: function () {},
+        evBadge: function () {
+          return '';
+        },
+        escapeHTML: function (s) {
+          return String(s);
+        }
+      };
+      box.window = box;
+      box.globalThis = box;
+      var badgeCalls = [];
+      box.evBadge = function (label, fallback) {
+        badgeCalls.push([label, fallback]);
+        return '';
+      };
+      box.GluDisp = {
+        unit: 'mgdl',
+        val: function (v) {
+          return v == null ? '\u2014' : String(v);
+        },
+        spread: function (v) {
+          return v == null ? '\u2014' : String(v);
+        },
+        delta: function (v) {
+          return v == null ? '\u2014' : String(v);
+        },
+        label: function () {
+          return 'mg/dL';
+        },
+        cmp: function (op, n) {
+          return op + n;
+        },
+        range: function (a, b) {
+          return a + '\u2013' + b;
+        },
+        tick: function (v) {
+          return String(v);
+        },
+        drift: function (d) {
+          return { display: d == null ? null : String(d), sev: 'neutral' };
+        },
+        set: function () {}
+      };
+      box.GLUUI = {
+        COLORS: { green: '#39d98a', amber: '#ffb84d', red: '#ff6b7a', teal: '#3DE0D0', dim: '#6F8096', blue: '#4aa8ff' },
+        GlucoScope: function () {
+          this.view = { start: 0, span: 2 };
+          this.cad = 5;
+        },
+        tirBar: function () {
+          return '<tirbar/>';
+        },
+        agpChart: function () {
+          return '<agp/>';
+        },
+        lineChart: function () {
+          return '<line/>';
+        },
+        dayOverlay: function () {
+          return '<overlay/>';
+        },
+        distribution: function () {
+          return '<dist/>';
+        },
+        fusionScatter: function () {
+          return '<scatter/>';
+        },
+        riskGauge: function () {
+          return '<gauge/>';
+        },
+        durText: function (r) {
+          return r.durDays == null ? 'active duration not measured' : r.durDays + ' d';
+        },
+        activeText: function (r) {
+          return r.activeMin == null ? 'no rate' : 'hours';
+        },
+        cadText: function () {
+          return 'cadence not measured';
+        },
+        cadNote: function () {
+          return '';
+        },
+        hypoCountHtml: function () {
+          return 'hypo count';
+        },
+        excursionCountHtml: function () {
+          return 'excursion count';
+        }
+      };
+      box.GLUUI.GlucoScope.prototype = { setData: function () {}, draw: function () {}, drawMini: function () {}, zoom: function () {}, fitAll: function () {}, setSpanMin: function () {} };
+      box.GLUDSP = {
+        hhmm: function () {
+          return 'hh:mm:ss';
+        },
+        sortEventsByClock: function (e) {
+          return e;
+        },
+        hypoQtcRead: function () {
+          return { nNocturnalHypo: 0, minNightGlucose: null, hypoQtcRisk: 'none', hypoQtcNote: 'no hypo' };
+        },
+        _mean: function (a) {
+          return (
+            a.reduce(function (x, y) {
+              return x + y;
+            }, 0) / (a.length || 1)
+          );
+        },
+        _std: function () {
+          return 0;
+        },
+        pearson: function () {
+          return null;
+        },
+        analyze: function () {
+          return box.__fixture;
+        }
+      };
+      var cap = null;
+      try {
+        cap = new Function('globalThis', 'window', 'document', 'localStorage', 'setTimeout', 'Blob', 'URL', 'GLUDSP', 'GLUUI', 'evBadge', 'escapeHTML', body + '\n;return globalThis.__cap;')(
+          box,
+          box,
+          box.document,
+          box.localStorage,
+          box.setTimeout,
+          box.Blob,
+          box.URL,
+          box.GLUDSP,
+          box.GLUUI,
+          box.evBadge,
+          box.escapeHTML
+        );
+      } catch (e) {
+        T.ok('the shipped app module builds from its own source text', false, (e && e.message) || String(e));
+        return;
+      }
+      T.ok('the shipped app module builds from its own source text', !!(cap && typeof cap.renderTable === 'function'));
+      if (!cap) return;
+
+      var T0 = Date.UTC(2026, 10, 20, 21, 0, 0);
+      function fixture() {
+        return {
+          source: 'file',
+          tier: 'agp',
+          tierLabel: 'AGP-standard',
+          tierMsg: '14 days · AGP envelope',
+          durDays: null,
+          spanMin: 10,
+          activeMin: null,
+          pctActive: 92.5,
+          nReadings: 2,
+          nGaps: 0,
+          gapMin: 0,
+          warmupMin: 0,
+          compMin: 0,
+          dataQualityConf: 0.93,
+          dqLabel: 'high',
+          mean: 132,
+          gmi: 6.5,
+          ea1c: 6.2,
+          sd: 40,
+          cv: 30.3,
+          titr: 55,
+          mage: null,
+          conga1: null,
+          conga2: null,
+          conga4: null,
+          modd: null,
+          gvp: 12,
+          jIndex: 18,
+          magRate: null,
+          grade: null,
+          adrr: null,
+          lbgi: 1.2,
+          hbgi: 3.1,
+          max: 140,
+          tir: { tbr2: 0.5, tbr1: 2.1, tir: 78.4, tar1: 16.2, tar2: 2.8 },
+          dawn: { present: null, medianDelta: null, days: [], reason: 'no-day-with-both-windows' },
+          nocturnalHypo: [],
+          excursions: [],
+          daypart: null,
+          hourly: {},
+          daily: [],
+          sessions: [],
+          nutrition: null,
+          postprandial: null,
+          profile: { age: 44, sex: 'M', diab: 'none', _origins: { age: 'you', sex: 'you' } },
+          stabilityScore: 71,
+          gmiCheck: null,
+          calib: null,
+          events: [],
+          hypoGoalInForce: 4,
+          hypoGoalBasis: 'unstated',
+          series: { N: 2, gT: [T0, T0 + 300000], gV: [null, 100], gF: [0, 0], cadence: 5, FLAG: { WARMUP: 1, COMPRESSION: 3, GAP_LONG: 4 } },
+          t0Ms: T0
+        };
+      }
+
+      /* 1 · THE STATUS LINE'S DAY COUNT (glucodex-app.js:181). `null < 1` is TRUE, so removing the
+         `!= null` arm prints `Math.round(null / 60) + ' h'` = `0 h` — a fabricated duration on the
+         line that reports the analysis. */
+      box.__fixture = fixture();
+      var pipelineThrew = null;
+      try {
+        cap.runPipeline({});
+      } catch (e) {
+        pipelineThrew = (e && e.message) || String(e);
+      }
+      var okmsg = els.aOKmsg ? els.aOKmsg.textContent : '(no status line: ' + (pipelineThrew || (els.aErrmsg && els.aErrmsg.textContent) || 'no error either') + ')';
+      if (!els.aOKmsg) {
+        T.ok('the pipeline reaches its status line', false, okmsg);
+        return;
+      }
+      T.ok('an unmeasured day count never prints `0 h` on the status line', okmsg.indexOf('0 h') < 0, 'msg=' + JSON.stringify(okmsg));
+      T.ok('…it prints the refusal the UI helper states', okmsg.indexOf('active duration not measured') >= 0, 'msg=' + JSON.stringify(okmsg));
+
+      /* 2 · THE CLEANED CSV (glucodex-app.js:1647). `isFinite(null)` is TRUE, so dropping the null arm
+         rounds an absent reading to a real-looking 0. The cell is BLANK. */
+      lastBlob = null;
+      cap.exportCleanCSV();
+      var csv = lastBlob && lastBlob.parts ? String(lastBlob.parts[0]) : '';
+      var rows = csv.replace(/^\uFEFF/, '').split('\r\n');
+      T.eq('an absent reading exports a BLANK glucose cell, never 0', rows[1].split(',')[1], '');
+      T.eq('CONTROL · a measured reading still exports its number', rows[2].split(',')[1], '100');
+
+      /* 3 · THE SUMMARY CSV (glucodex-app.js:1675). `dash()` masks an em dash and a null alike; without
+         the null arm the token `null` reaches the tidy export. */
+      box.__summaryRows = [
+        ['Mean glucose', null, 'mg/dL', '<154', 'neutral', 'note'],
+        ['— Core —', '', '', '', 'neutral', '']
+      ];
+      var sum = cap._summaryCSV();
+      T.ok('a withheld summary value is a blank cell, not the token `null`', sum.indexOf('null') < 0, 'csv=' + JSON.stringify(sum.slice(0, 120)));
+      T.ok('…and the row is still there with its unit', sum.indexOf('Mean glucose,,mg/dL') >= 0, 'csv=' + JSON.stringify(sum.slice(0, 120)));
+
+      /* 4 · THE QUALITY CARD (glucodex-app.js:696). A MEASURED 0 active minutes is not a refusal: the
+         sub-line must describe the span, not claim the rate was never measured. */
+      var rQ = fixture();
+      rQ.activeMin = 0;
+      rQ.spanMin = 20160;
+      cap.renderQuality(rQ);
+      T.ok('a measured 0 active minutes keeps the span description', els.qualityCard.innerHTML.indexOf('of 14.0d span') >= 0, 'html=' + JSON.stringify(els.qualityCard.innerHTML.slice(0, 200)));
+      var rQ2 = fixture();
+      cap.renderQuality(rQ2);
+      T.ok('CONTROL · a null active-minute total states the refusal', els.qualityCard.innerHTML.indexOf('minutes need a measured rate') >= 0);
+
+      /* 5 · THE VARIABILITY TILES (glucodex-app.js:741). 0 % path variability is a MEASURABLE reading on
+         a flat trace; only an absence is an em dash. Eleven of twelve tiles refuse here. */
+      var rV = fixture();
+      rV.mage = null;
+      rV.conga1 = rV.conga2 = rV.conga4 = null;
+      rV.modd = null;
+      rV.gvp = 0;
+      rV.jIndex = null;
+      rV.magRate = null;
+      rV.grade = null;
+      rV.adrr = null;
+      rV.lbgi = null;
+      rV.hbgi = null;
+      cap.renderVariability(rV);
+      var vh = els.variBody.innerHTML;
+      T.eq('eleven refused tiles keep their em dash and the measured 0 does not join them', (vh.match(/>\u2014</g) || []).length, 11);
+      T.ok('…the GVP tile prints a measured 0 at its own severity', /<div class="q-val ok">0/.test(vh), 'html=' + JSON.stringify(vh.slice(0, 200)));
+
+      /* 6 · THE MEAL NAME'S BADGE (glucodex-app.js:838). `evBadge(label, false)` suppresses an invented
+         evidence tier for a user-typed label; dropping the argument restores the invention. */
+      badgeCalls = [];
+      var rP = fixture();
+      rP.postprandial = [{ label: 'Dinner', category: 'heavy', peakDelta: 50, timeToPeakMin: 60, delta2h: 10, returnedPct: 80, nDays: 3 }];
+      cap.renderPPGR(rP);
+      var mealBadge = null;
+      for (var bi = 0; bi < badgeCalls.length; bi++) if (badgeCalls[bi][0] === 'Dinner') mealBadge = badgeCalls[bi];
+      T.ok('a user-typed meal name is badged with fallback=FALSE', !!mealBadge && mealBadge[1] === false, JSON.stringify(badgeCalls));
+
+      /* 7 · THE RESULTS TABLE'S DAWN ROW (glucodex-app.js:1494). `present: null` is a dawn no day could
+         measure; it is neutral, never the `ok` a measured no-rise earns. */
+      var rT = fixture();
+      rT.dawn = { present: null, medianDelta: null, days: [], reason: 'no-day-with-both-windows' };
+      cap.renderTable(rT);
+      var th = els.tblBody.innerHTML;
+      var at = th.indexOf('Dawn phenomenon');
+      var seg = at < 0 ? '' : th.slice(at, th.indexOf('</tr>', at));
+      T.ok('an unmeasured dawn row is neutral, not a green “Good”', seg.indexOf('\u2705 Good') < 0 && seg.indexOf('\u2014') >= 0, 'row=' + JSON.stringify(seg.slice(0, 240)));
+      var rT2 = fixture();
+      rT2.dawn = { present: false, medianDelta: 5, days: [{ delta: 5 }] };
+      cap.renderTable(rT2);
+      var th2 = els.tblBody.innerHTML;
+      var at2 = th2.indexOf('Dawn phenomenon');
+      T.ok('CONTROL · a measured no-rise is still graded Good', at2 >= 0 && th2.slice(at2, th2.indexOf('</tr>', at2)).indexOf('\u2705 Good') >= 0);
+
+      /* 8 · THE SELF-INGEST REVIEW (glucodex-app.js:275/292/294). Three null-arm drops: the conf token,
+         a measured 0 printed as absent, and a 0 % below-range band printed as absent. */
+      var review = {
+        glucose: { mean: 120, gmi: 6.1, cv: 30, modd: null, adrr: null, tir: { tir: 80, tbr1: 0, tbr2: 0, tar1: 18, tar2: 2 }, dawn: { present: true, medianDelta: 0 } },
+        recording: { source: 'ecg', events: 0, startEpochMs: T0 },
+        provenance: {},
+        events: [{ t: '02:00', impulse: 'dawn_surge', conf: 0 }],
+        derivedFrom: null
+      };
+      var rh = cap.glucoReviewView(review);
+      T.ok('a withheld review metric never prints the token `null`', rh.indexOf('null') < 0, 'html=' + JSON.stringify(rh.slice(0, 200)));
+      T.eq('two withheld keys are em dashes — the measured 0 % below-range is NOT a third', (rh.match(/k-val">\u2014</g) || []).length, 2);
+      T.ok('a measured +0 dawn rise keeps its number', rh.indexOf('+0') >= 0, 'html=' + JSON.stringify(rh.slice(0, 400)));
+      T.ok('a measured 0 confidence prints 0, not an em dash', rh.indexOf('conf 0') >= 0);
+
+      /* 9 · THE GANGLIOR FOOTER (glucodex-app.js:1411). The hidden-row count is `total - 160`, never
+         the total the same card already printed. */
+      var rG = fixture();
+      rG.events = [];
+      for (var gi = 0; gi < 200; gi++) rG.events.push({ t: '02:00', impulse: 'glucose_excursion', node: 'GlucoDex', conf: 0.8, meta: {} });
+      cap.renderGanglior(rG);
+      T.ok('the footer counts only the rows the stream hides', els.gangBody.innerHTML.indexOf('+ 40 more') >= 0, 'html=' + JSON.stringify(els.gangBody.innerHTML.slice(-160)));
+    });
+
+    /* ── §∅ · THE 2026-11-30 MUTATION SWEEP, PINNED ───────────────────────────────────────────────
+       Three hand-plant-and-run sweeps (glucodex-app.js · hrvdex-dsp.js · pulsedex-dsp.js) left 27
+       survivors the corpus could not see, each a guard whose removal still ran green. These three
+       groups execute the SHIPPED modules and pin the refusal each mutant destroyed, with the
+       measured case beside it so a pin cannot pass by pinning the refusal for everything.
+       The app renderers are IIFE-private, so its group builds the module from source text (both
+       lanes carry it) and drives the renderers directly; the two DSPs expose `_bare`.
+       Records: /srv/shrike-outbox 2026-11-30-MUT-* and 2026-11-30-FIX-*. */
+    group('HRVDex dsp mutation-kill — the REAL survivors of the 2026-11-30 sweep', 'hrvdex-dsp · mutation-kill · absence-clock', function (T) {
+      var H = (env.HRVDex && env.HRVDex._bare) || env.HRVDex;
+      if (!H || typeof H.computeDerived !== 'function') {
+        T.skip('HRVDex._bare available', 'HRVDex not co-loaded in this runner');
+        return;
+      }
+      function row(tMs, rmssd) {
+        return { _tMs: tMs, _rmssd: rmssd, _sdnn: 50, _hr: 62, _meanRR: 960, _pnn50: 18, _spanMin: null };
+      }
+
+      /* 1 · smooth() (hrvdex-dsp.js:1152). `!isNaN(null)` is TRUE, so an absent night entered the
+         trailing mean as a 0 and halved the plotted reading. */
+      var sm = H.smooth([60, null, 60], 1);
+      T.eq('an absent reading is a GAP in the smoothed series, not a 0 that halves it', JSON.stringify(sm), '[60,60,60]');
+      T.eq('CONTROL · a real 0 is still a reading the mean carries', JSON.stringify(H.smooth([60, 0, 60], 1)), '[60,30,30]');
+
+      /* 2 · day-to-day reactivity (hrvdex-dsp.js:1019). A gap of TWO days is not consecutive, so there
+         is no day-to-day delta to publish. */
+      var gapRows = [row(Date.UTC(2026, 5, 10, 3), 40), row(Date.UTC(2026, 5, 12, 3), 50)];
+      H.computeDerived(gapRows);
+      T.ok('a two-day gap publishes no day-to-day reactivity', Number.isNaN(gapRows[1].d_rmssd_delta_pct), 'got ' + gapRows[1].d_rmssd_delta_pct);
+      var okRows = [row(Date.UTC(2026, 5, 10, 3), 40), row(Date.UTC(2026, 5, 11, 3), 50)];
+      H.computeDerived(okRows);
+      T.eq('CONTROL · consecutive days still read +25 %', okRows[1].d_rmssd_delta_pct, 25);
+
+      /* 3 · camqSympMeasured (hrvdex-dsp.js:1216). A band at 0 is this node's absent power, so the
+         sympathetic leg was not measured and CAMQ carries no penalty — it is not NaN. */
+      T.eq('a zero band is not a measured sympathetic leg', H.camqSympMeasured({ _hf: 0, _lf: 0 }), false);
+      var camq = H.computeCAMQ({ _rmssd: 30, _pnn50: 10, _hf: 0, _lf: 0 });
+      T.ok('…so CAMQ still publishes the parasympathetic score', typeof camq === 'number' && isFinite(camq), 'got ' + camq);
+      T.eq('CONTROL · both bands present reads as measured', H.camqSympMeasured({ _hf: 900, _lf: 1400 }), true);
+
+      /* 4 · PNS efficiency (hrvdex-dsp.js:894). pNN50 below 1 % collapses the denominator toward the
+         epsilon and returns a paradoxically HIGH value, so the floor is >= 1. */
+      var pnsRows = [row(Date.UTC(2026, 5, 10, 3), 40)];
+      pnsRows[0]._pnn50 = 0.5;
+      H.computeDerived(pnsRows);
+      T.ok('a pNN50 below 1 % refuses PNS efficiency instead of inflating it', Number.isNaN(pnsRows[0].d_pns_eff), 'got ' + pnsRows[0].d_pns_eff);
+      var pnsOk = [row(Date.UTC(2026, 5, 10, 3), 40)];
+      pnsOk[0]._pnn50 = 1;
+      H.computeDerived(pnsOk);
+      T.ok('CONTROL · exactly 1 % is inside the band', isFinite(pnsOk[0].d_pns_eff), 'got ' + pnsOk[0].d_pns_eff);
+
+      /* 5 · ALL-NIGHT classification (hrvdex-dsp.js:377). 180 min is the floor the constant declares
+         (`spanMin >= ALL_NIGHT_MIN_MIN`); `>` moves that night into the spot-sample correction. */
+      var an = [row(Date.UTC(2026, 5, 10, 22), 40)];
+      an[0]._spanMin = 180;
+      H.computeDerived(an);
+      T.eq('a 180-minute recording is still an all-night integral', an[0].d_all_night, true);
+      var an2 = [row(Date.UTC(2026, 5, 10, 22), 40)];
+      an2[0]._spanMin = 179;
+      H.computeDerived(an2);
+      T.eq('CONTROL · 179 minutes is a spot reading', an2[0].d_all_night, false);
+
+      /* 6 · linRegSlope (hrvdex-dsp.js:1144). Identical x values leave no denominator: the slope is
+         UNDEFINED (NaN), never an infinity the table would render. Reachable: two measurements at the
+         same wall-clock with different values both survive dedup. */
+      T.ok('a regression with no x-spread has no slope', Number.isNaN(H.linRegSlope([1, 1, 1], [2, 3, 4])), 'got ' + H.linRegSlope([1, 1, 1], [2, 3, 4]));
+      T.eq('CONTROL · a real spread still fits', H.linRegSlope([1, 2, 3], [2, 4, 6]), 2);
+
+      /* 7 · CAMQ's sympathetic penalty (hrvdex-dsp.js:1275). LF/HF below 1.0 is not a BONUS above the
+         parasympathetic average; the penalty floors at 0. */
+      var cq = H.computeCAMQ({ _rmssd: 20, _pnn50: 5, _hf: 500, _lf: 100 });
+      T.eq('a balanced spectrum does not raise CAMQ above its parasympathetic average', cq, 49);
+
+      /* 8 · the summary reader's short-row counter (hrvdex-dsp.js:209). A row with fewer than five
+         cells is a DROPPED SHORT ROW, counted apart from an unparseable stamp. */
+      var csv = 'Date,Time,HR,SDNN,rMSSD,MxDMn\n10/06/2026,09:00,62,50,40,300\n10/06/2026,09:05,62,50\n';
+      var parsed = H._hrvParseSummaryRows(csv);
+      T.eq('a short row is counted as a short-row drop', parsed.rowsDropped.short, 1);
+      T.eq('…and not re-labelled a stamp drop', parsed.rowsDropped.stamp, 0);
+      T.eq('CONTROL · the well-formed row survives', parsed.length, 1);
+    });
+
+    /* ── §∅ · THE 2026-11-30 MUTATION SWEEP, PINNED ───────────────────────────────────────────────
+       Three hand-plant-and-run sweeps (glucodex-app.js · hrvdex-dsp.js · pulsedex-dsp.js) left 27
+       survivors the corpus could not see, each a guard whose removal still ran green. These three
+       groups execute the SHIPPED modules and pin the refusal each mutant destroyed, with the
+       measured case beside it so a pin cannot pass by pinning the refusal for everything.
+       The app renderers are IIFE-private, so its group builds the module from source text (both
+       lanes carry it) and drives the renderers directly; the two DSPs expose `_bare`.
+       Records: /srv/shrike-outbox 2026-11-30-MUT-* and 2026-11-30-FIX-*. */
+    group('PulseDex dsp mutation-kill — the REAL survivors of the 2026-11-30 sweep', 'pulsedex-dsp · mutation-kill · absence-clock', function (T) {
+      var B = (env.PulseDex && env.PulseDex._bare) || null;
+      if (!B || typeof B.absIdx !== 'function') {
+        T.skip('PulseDex._bare available', 'PulseDex not co-loaded in this runner');
+        return;
+      }
+
+      /* 1 · lfHf (pulsedex-dsp.js:183). `null != 0` is TRUE, so `hf != 0` divides a real LF by an absent
+         HF and publishes Infinity where the node's absence is null. */
+      T.eq('an absent HF has no LF/HF quotient', B.lfHf(500, null), null);
+      T.eq('CONTROL · a measured pair still divides', B.lfHf(500, 250), 2);
+
+      /* 2 · nu (pulsedex-dsp.js:184). Same shape: no denominator, no normalized units. */
+      T.eq('an absent total power has no normalized band', B.nu(50, null), null);
+      T.eq('CONTROL · a measured total power still normalizes', B.nu(50, 200), 25);
+
+      /* 3 · quant (pulsedex-dsp.js:136). The interpolated quantile is the median the app publishes; a
+         nearest-lower pick returns the lower order statistic instead. */
+      T.eq('the 0.5 quantile of four values is interpolated', B.quant([10, 20, 30, 40], 0.5), 25);
+      T.eq('CONTROL · an exact index is that value', B.quant([10, 20, 30, 40], 0), 10);
+
+      /* 4 · modeV (pulsedex-dsp.js:141). Baevsky Mode buckets at the NEAREST 10 ms; flooring moves it a
+         bucket and shifts d_si through both of its operands. */
+      T.eq('the Baevsky mode buckets to the nearest 10 ms', B.modeV([804, 806, 814]), 810);
+      T.eq('CONTROL · a clear floor bucket still wins outright', B.modeV([800, 800, 815]), 800);
+
+      /* 5 · amo50 (pulsedex-dsp.js:146). The 25 ms band is inclusive at both edges. */
+      T.eq('a beat exactly 25 ms from the mode is inside AMo50', B.amo50([800, 826, 775], 800), 66.66666666666666);
+      T.eq('CONTROL · a 26 ms beat is outside it', B.amo50([800, 826], 800), 50);
+
+      /* 6 · _pdOrNull (pulsedex-dsp.js:158), reached through the published series-stat sink. A
+         one-beat series has no SD, and without the null arm `null.toFixed` throws inside the
+         renderer instead of publishing the refusal. */
+      var oneBeat = 'threw';
+      try {
+        oneBeat = B._pdSeriesStats([800]);
+      } catch (_e) {
+        oneBeat = 'threw';
+      }
+      T.eq('a one-beat series refuses its SD instead of throwing', oneBeat === 'threw' ? 'threw' : 'refused', 'refused');
+      T.eq('CONTROL · three beats still measure their SD', B._pdSeriesStats([800, 810, 790]).sdnn, 10);
+
+      /* 7 · absIdx (pulsedex-dsp.js:375). The guard is on the SUM being zero, not on it being negative:
+         (0, 0) has no ratio and must stay null, never NaN on a -1..+1 axis. */
+      T.eq('two zero legs are no balance, not a NaN quotient', B.absIdx(0, 0), null);
+      T.eq('CONTROL · an asymmetric pair still balances', B.absIdx(80, 20), 0.6);
+
+      /* 8 · triIdxGrade (pulsedex-dsp.js:573). The cut-points are inclusive: a value exactly on 15 or
+         9 keeps the better grade, and the norm is withheld below the 20-minute span floor. */
+      T.eq('a triangular index of exactly 15 is in the ok band', B.triIdxGrade(15, 30), 'ok');
+      T.eq('…and exactly 9 is the warn band', B.triIdxGrade(9, 30), 'warn');
+      T.eq('CONTROL · the span floor still withholds the norm', B.triIdxGrade(15, 10), 'neutral');
+
+      /* 9 · altVO2Factor (pulsedex-dsp.js:270). UNCHANGED by the sweep: the removed `elevM == null`
+         arm is dead because `Number.isFinite(null)` is false. Pinned so the refusal cannot move. */
+      T.eq('an absent elevation is refused, not a measured sea level', B.altVO2Factor(null), null);
+      T.eq('CONTROL · a real elevation still corrects', +B.altVO2Factor(2000).toFixed(5), 0.98333);
+    });
+
     /* BAIL (DEX_BAIL=1) — stop executing groups after the first one that FAILS. Opt-in, Node-only,
        and off in CI: the merge gate must always report every failure, not the first.
 
@@ -44921,6 +45506,498 @@
       else T.skip('ecgdex-dsp.js source in env.sources', 'not available in this runner');
     });
 
+    /* ════ MUTATION-KILL · the REAL survivors of the 2026-11-30 ECGDex app sweep ═══════════════════
+       Twelve mutants were hand-planted in `ecgdex-app.js` on the families the full ABSENCE read left
+       open: the refusal helpers every number and every grade goes through (`sc` · `pv` · `durTxt` ·
+       `scLo`), the HR grader, the CRC card's PLV severity and its surge/baseline sentence, the
+       Ganglior counts and its "more in JSON export" footer, the recording switcher's undated arm, and
+       the results table's absence cells. Each was run against EVERY group tagged `ecgdex` with an
+       unmutated control in the same worktree. TEN survived; two were already caught by the
+       `ECGDex buildNN absence` group's source mirrors (`pv`'s literal, the coverage sub-line's), so
+       neither is pinned again here.
+       They are pinned through the SHIPPED functions, executed here in an isolated `new Function`
+       realm from the text both lanes carry — the instrument the `HRVDex chart badges ∅` group uses.
+       These renderers are IIFE-private and write into the DOM, so no group could reach them; the one
+       shortcut the module needs is its TAIL hook replaced by a capture line, because `init()` is not
+       called (the stub's `readyState` is `loading`). Every pin has a CONTROL beside it. */
+    group('ECGDex app mutation-kill — the REAL survivors of the 2026-11-30 sweep', 'ecgdex-app · mutation-kill · absence-clock', function (T) {
+      var src = String((env.sources || {})['ecgdex-app.js'] || '');
+      T.ok('ANTI-VACUITY · ecgdex-app.js reaches this lane as text', src.length > 100000, src.length + ' chars');
+      if (!src) return;
+      /* The module's two ESM imports are its only edges to its deps; the symbols are injected below. */
+      var body = src.replace(/^import .*$/gm, '');
+      var MARK = "  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);";
+      T.ok('ANTI-VACUITY · the IIFE tail this group hooks is where it was', body.indexOf(MARK) >= 0);
+      if (body.indexOf(MARK) < 0) return;
+      var CAPTURE =
+        '  __cap.renderKPI = renderKPI; __cap.renderCRC = renderCRC; __cap.renderGanglior = renderGanglior; ' +
+        '__cap.renderRecSwitcher = renderRecSwitcher; __cap.renderTable = renderTable; ' +
+        '__cap.sc = sc; __cap.pv = pv; __cap.durTxt = durTxt; __cap.scLo = scLo; __cap.hrStat = hrStat; ' +
+        '__cap.setRecs = function (o) { allRecordings = o; activeKey = Object.keys(o)[0]; RESULT = o[activeKey]; };\n';
+      body = body.replace(MARK, CAPTURE + MARK);
+
+      var els = {};
+      function mkEl(id) {
+        return {
+          id: id,
+          innerHTML: '',
+          textContent: '',
+          style: {},
+          dataset: {},
+          children: [],
+          classList: {
+            add: function () {},
+            remove: function () {},
+            toggle: function () {},
+            contains: function () {
+              return false;
+            }
+          },
+          querySelectorAll: function () {
+            return [];
+          },
+          querySelector: function () {
+            return null;
+          },
+          append: function () {},
+          appendChild: function () {},
+          insertBefore: function () {},
+          closest: function () {
+            return null;
+          },
+          addEventListener: function () {},
+          setAttribute: function () {},
+          getAttribute: function () {
+            return null;
+          }
+        };
+      }
+      function el(id) {
+        if (!els[id]) els[id] = mkEl(id);
+        return els[id];
+      }
+      var docStub = {
+        getElementById: el,
+        querySelector: function () {
+          return null;
+        },
+        querySelectorAll: function () {
+          return [];
+        },
+        createElement: function () {
+          return mkEl('created');
+        },
+        body: {
+          classList: {
+            add: function () {},
+            remove: function () {},
+            toggle: function () {},
+            contains: function () {
+              return false;
+            }
+          }
+        },
+        head: { appendChild: function () {} },
+        documentElement: { appendChild: function () {} },
+        readyState: 'loading',
+        addEventListener: function () {}
+      };
+      var COLORS = { green: '#0f0', amber: '#fa0', red: '#f00', dim: '#6F8096', blue: '#00f' };
+      var UI = {
+        COLORS: COLORS,
+        lineChart: function () {
+          return '<svg-data/>';
+        },
+        poincare: function () {
+          return '';
+        },
+        sqTable: function () {
+          return '<sq/>';
+        },
+        sqDriftPanels: function () {
+          return '<drift/>';
+        },
+        hypnogram: function () {
+          return '';
+        },
+        medianBeatChart: function () {
+          return '';
+        },
+        ECGScope: function () {},
+        sqTable2: null
+      };
+      var DSP = {
+        fsReadable: function (v) {
+          return v == null || !isFinite(v) ? '—' : String(v);
+        },
+        buildNodeExport: function () {
+          return { signalQuality: null };
+        },
+        partKey: null,
+        analyze: function () {
+          throw new Error('not used');
+        },
+        validateRR: function () {
+          return null;
+        },
+        validateHR: function () {
+          return null;
+        },
+        accAnalyze: function () {
+          return null;
+        },
+        accExtras: function () {
+          return null;
+        },
+        baevskyGeom: function () {
+          return {};
+        },
+        planCompanionGraft: function () {
+          return {};
+        },
+        parseECG: function () {
+          return {};
+        },
+        buildSummaryExport: function () {
+          return {};
+        },
+        buildSeriesExport: function () {
+          return {};
+        },
+        stampEpochPositions: function () {
+          return [];
+        },
+        accRespAt: function () {
+          return {};
+        },
+        ecgTimingScan: function () {},
+        ecgTimingResolve: function () {
+          return {};
+        }
+      };
+      var Ing = {
+        ecgKind: function () {
+          return 'ecg';
+        },
+        deviceKey: function () {
+          return null;
+        },
+        planIngest: function () {
+          return {};
+        },
+        sniffFirstLine: function () {
+          return null;
+        },
+        stampMs: function () {
+          return null;
+        },
+        pickNearestByStamp: function () {
+          return null;
+        }
+      };
+      var noop = function () {};
+      var win = {
+        DexIngest: Ing,
+        ECGCross: {
+          fmtDateTimeUTC: function (ms) {
+            return 'UTC' + ms;
+          }
+        },
+        matchMedia: function () {
+          return { addEventListener: noop };
+        },
+        addEventListener: noop,
+        localStorage: {
+          getItem: function () {
+            return null;
+          },
+          setItem: noop
+        },
+        alert: noop,
+        requestAnimationFrame: noop
+      };
+      win.window = win;
+      var cap = {};
+      try {
+        new Function(
+          'window',
+          'document',
+          'ECGDSP',
+          'ECGUI',
+          'DexIngest',
+          'evBadge',
+          'DexClock',
+          'DexActions',
+          'DexKernel',
+          'localStorage',
+          'IntersectionObserver',
+          'FileReader',
+          'Worker',
+          'Blob',
+          'URL',
+          'matchMedia',
+          'addEventListener',
+          'setTimeout',
+          'clearTimeout',
+          'setInterval',
+          'navigator',
+          '__cap',
+          body
+        )(
+          win,
+          docStub,
+          DSP,
+          UI,
+          Ing,
+          function () {
+            return '<span class="ev">b</span>';
+          },
+          {
+            sortEventsByClock: function (a) {
+              return a;
+            }
+          },
+          { registerAll: noop },
+          { K: { Z_BAD: 2, Z_WARN: 1, Z_HEADLINE: 2 } },
+          win.localStorage,
+          function () {
+            this.observe = noop;
+          },
+          function () {},
+          function () {},
+          function () {},
+          {
+            createObjectURL: function () {
+              return '';
+            },
+            revokeObjectURL: noop
+          },
+          function () {
+            return { addEventListener: noop };
+          },
+          noop,
+          function () {
+            return 0;
+          },
+          noop,
+          function () {
+            return 0;
+          },
+          {},
+          cap
+        );
+      } catch (_appErr) {
+        T.ok('the app module loads in this realm', false, _appErr && _appErr.message);
+      }
+      T.ok(
+        'ANTI-VACUITY · every helper and renderer this group pins came back',
+        typeof cap.renderKPI === 'function' &&
+          typeof cap.renderCRC === 'function' &&
+          typeof cap.renderGanglior === 'function' &&
+          typeof cap.renderRecSwitcher === 'function' &&
+          typeof cap.renderTable === 'function' &&
+          typeof cap.sc === 'function' &&
+          typeof cap.pv === 'function',
+        Object.keys(cap).join(',')
+      );
+      if (typeof cap.renderKPI !== 'function') return;
+
+      function baseR() {
+        return {
+          nBeats: 3200,
+          tier: 'overnight',
+          longRec: true,
+          ambulatory: false,
+          tierMsg: 'overnight',
+          durSec: 7200,
+          durMin: 120,
+          hr: 64,
+          dispHr: 64,
+          dispRm: 42,
+          dispSd: 55,
+          meanRR: 940,
+          medianRR: 940,
+          anal: 97,
+          analyzablePct: 97,
+          coveragePct: 97,
+          cleanBeatPct: 97,
+          correctionRate: 1.2,
+          nCorrected: 12,
+          nEctopyCorrected: 0,
+          meanSQI: 0.82,
+          sd1: 30,
+          sd2: 60,
+          sd1sd2: 0.5,
+          ellArea: 5600,
+          dfa1: 1.0,
+          lfhf: 1.1,
+          respRate: 15,
+          hrvScore: 52,
+          rhrEff: 60,
+          ageEntered: true,
+          expRHR: 62,
+          vo2adj: 47,
+          epochs: [],
+          stages: [],
+          stageMin: { Deep: 10, Light: 60, REM: 20, Wake: 10 },
+          totSleep: 90,
+          morph: null,
+          crc: null,
+          cvhr: null,
+          hrvStab: null,
+          surgeEsc: null,
+          lowCoverage: false,
+          nn: [],
+          tt: [],
+          events: [],
+          signalQuality: null,
+          profile: { age: 40 },
+          source: 'file'
+        };
+      }
+      var tiles = function (r) {
+        cap.renderKPI(r);
+        return String(el('kpiGrid').innerHTML);
+      };
+      var tileOf = function (html, label) {
+        var i = html.indexOf(label);
+        if (i < 0) return '';
+        var s = html.lastIndexOf('<div class="kpi ', i);
+        return html.slice(s, html.indexOf('</div></div>', i) + 12);
+      };
+
+      /* L621 — `sc` is the class half of the absence rule. Narrowed to `!isFinite(v)`, a NULL
+         reaches the comparisons: `null >= 90` and `null >= 75` are both false, so every refused
+         percentage grades `bad` — the worst band, over a number nobody measured. */
+      T.eq('L621 · sc grades a NULL value neutral', cap.sc(null, 90, 75), 'neutral');
+      T.eq('CONTROL · sc still grades a measured value', cap.sc(97, 90, 75), 'ok');
+      var rNullAnal = baseR();
+      rNullAnal.analyzablePct = null;
+      T.ok('L621 · …and the % Analyzable tile carries the neutral class', /class="kpi-val neutral"/.test(tileOf(tiles(rNullAnal), '% Analyzable')), tileOf(tiles(rNullAnal), '% Analyzable'));
+
+      /* L640 — `durTxt` refuses a duration that is not a number. Narrowed to `== null`, `NaN`
+         falls through to `(NaN / 60).toFixed(0)` and the switcher prints "NaN min". */
+      T.eq('L640 · durTxt refuses NaN as an unmeasured duration', cap.durTxt(NaN), 'an unmeasured duration');
+      T.eq('CONTROL · 0 s is a measured duration', cap.durTxt(0), '0 min');
+
+      /* L644 — the boundary of the LOWER-is-better grader. `v <= ok` moves the pass boundary onto
+         the threshold, so a correction rate of exactly 3 % reads `ok` instead of `warn`. */
+      T.eq('L644 · scLo keeps the threshold OUT of the pass band (3 % → warn)', cap.scLo(3, 3, 8), 'warn');
+      T.eq('CONTROL · 2.9 % is inside it', cap.scLo(2.9, 3, 8), 'ok');
+
+      /* L645 — the HR grader's upper boundary. `v < 80` pushes a Mean HR of exactly 80 into `warn`. */
+      T.eq('L645 · hrStat keeps 80 bpm in the ok band', cap.hrStat(80), 'ok');
+      T.eq('CONTROL · 79 bpm is ok', cap.hrStat(79), 'ok');
+
+      /* L972 — the CRC pill's severity. Narrowed to `!isFinite`, a refused PLV grades `bad` on the
+         card whose own text says "no estimate" — the judgement the neighbouring render path refuses.
+         The colour is the assertion: `dim` is the refusal, `red` the verdict. */
+      var rNoPlv = baseR();
+      rNoPlv.crc = {
+        nbins: 16,
+        phaseCurve: [70, 71, 72, 73, 74, 73],
+        rsaEfficiencyRatio: 1.1,
+        rsaAmplitudeBpm: 4,
+        crcPLV: null,
+        couplingStrength: 0.5,
+        respFromEDR: 15,
+        plvDuringSurges: null,
+        plvBaseline: null,
+        epochCRC: null
+      };
+      cap.renderCRC(rNoPlv);
+      var crcHtml = String(el('crcBody').innerHTML);
+      T.ok('L972 · a refused PLV pill draws DIM, not red', /border-color:#6F8096;color:#6F8096">CRC PLV/.test(crcHtml), (crcHtml.match(/border-color:[^"]+">CRC PLV[^<]*/) || [''])[0]);
+      T.ok('L972 · …and still says "no estimate"', /CRC PLV — <b>no estimate<\/b>/.test(crcHtml));
+
+      /* L975 — the surge/baseline sentence needs BOTH windows. With `plvBaseline` null the drop is
+         undefined and the sentence read "roughly stable … (PLV 0.4 vs null)" — an invented stability
+         verdict over a baseline nothing measured. */
+      var rNoBase = baseR();
+      rNoBase.crc = {
+        nbins: 16,
+        phaseCurve: [70, 71, 72, 73, 74, 73],
+        rsaEfficiencyRatio: 1.1,
+        rsaAmplitudeBpm: 4,
+        crcPLV: 0.62,
+        couplingStrength: 0.5,
+        respFromEDR: 15,
+        plvDuringSurges: 0.4,
+        plvBaseline: null,
+        epochCRC: null
+      };
+      cap.renderCRC(rNoBase);
+      var nbHtml = String(el('crcBody').innerHTML);
+      T.ok('L975 · no baseline ⇒ no stability sentence at all', !/Coupling (falls|is roughly)/.test(nbHtml), (nbHtml.match(/Coupling (falls|is roughly)[^<]*/) || ['(none)'])[0]);
+      var rBoth = baseR();
+      rBoth.crc = {
+        nbins: 16,
+        phaseCurve: [70, 71, 72, 73, 74, 73],
+        rsaEfficiencyRatio: 1.1,
+        rsaAmplitudeBpm: 4,
+        crcPLV: 0.62,
+        couplingStrength: 0.5,
+        respFromEDR: 15,
+        plvDuringSurges: 0.4,
+        plvBaseline: 0.9,
+        epochCRC: null
+      };
+      cap.renderCRC(rBoth);
+      T.ok(
+        'CONTROL · both windows measured ⇒ the sentence is printed',
+        /Coupling falls/.test(String(el('crcBody').innerHTML)),
+        (String(el('crcBody').innerHTML).match(/Coupling falls[^<]*/) || ['(none)'])[0]
+      );
+
+      /* L1727 — the Ganglior summary counts impulses by name. Inverted, a one-surge night reads
+         "0 autonomic_surge · 1 stage transitions" and the confidence row of every export follows. */
+      var rSurge = baseR();
+      rSurge.events = [{ impulse: 'autonomic_surge', t: '01:00:00', conf: 0.8, meta: { ampBpm: 9, periodSec: 12 } }];
+      cap.renderGanglior(rSurge);
+      var gHtml = String(el('gangBody').innerHTML);
+      T.ok('L1727 · the surge pill counts the surge', /<b>1<\/b> autonomic_surge/.test(gHtml), (gHtml.match(/<b>\d+<\/b> autonomic_surge/) || [''])[0]);
+      T.ok('L1727 · …and the other pill counts the rest', /<b>0<\/b> stage transitions/.test(gHtml), (gHtml.match(/<b>\d+<\/b> stage transitions/) || [''])[0]);
+
+      /* L1745 — the stream caps at 160 rows and the footer states what is HIDDEN. Printing the
+         total claimed 161 hidden while showing 160. */
+      var manyEv = [];
+      for (var ei = 0; ei < 161; ei++) manyEv.push({ impulse: 'desat_like', t: '0' + (ei % 10) + ':00:00', conf: 0.5, meta: {} });
+      var rMany = baseR();
+      rMany.events = manyEv;
+      cap.renderGanglior(rMany);
+      T.eq('L1745 · the footer counts the HIDDEN rows, not the total', (String(el('gangBody').innerHTML).match(/gang-more">\+ (\d+) more/) || [])[1], '1');
+      var r160 = baseR();
+      r160.events = manyEv.slice(0, 160);
+      cap.renderGanglior(r160);
+      T.ok('CONTROL · exactly 160 events announce no remainder', !/gang-more/.test(String(el('gangBody').innerHTML)));
+
+      /* L2595 — an undated recording is NAMED as undated. The mutant concatenates the absent stamp,
+         so the switcher button reads "null" over a duration and an rMSSD that may be fine. */
+      cap.setRecs({
+        a: { _key: 'a', t0Ms: 1750000000000, analyzablePct: 97, durSec: 7200, dispHr: 61, dispRm: 40 },
+        b: { _key: 'b', t0Ms: null, analyzablePct: null, durSec: null, dispHr: null, dispRm: null }
+      });
+      cap.renderRecSwitcher();
+      var swHtml = String(el('recSwitcher').innerHTML);
+      T.ok('L2595 · an undated recording is labelled "undated"', /<span class="ri-date">undated<\/span>/.test(swHtml), (swHtml.match(/<span class="ri-date">[^<]*/) || [''])[0]);
+      T.ok('CONTROL · a dated one keeps its own stamp', /<span class="ri-date">UTC1750000000000<\/span>/.test(swHtml));
+
+      /* L1787 — the results table's Duration cell. Dropping the guard prints the raw null in a row
+         that is exported as CSV, so the token leaves the app entirely. */
+      var rNoDur = baseR();
+      rNoDur.durMin = null;
+      cap.renderTable(rNoDur);
+      var durRow = (win.__summaryRows || []).filter(function (x) {
+        return x[0] === 'Duration';
+      })[0];
+      T.eq('L1787 · an unmeasured duration prints the em dash in the table', durRow && durRow[1], '—');
+      cap.renderTable(baseR());
+      var durRow2 = (win.__summaryRows || []).filter(function (x) {
+        return x[0] === 'Duration';
+      })[0];
+      T.eq('CONTROL · a measured duration still prints', durRow2 && durRow2[1], 120);
+    });
+
     group('ECGDex late motion load re-renders the quality table (§∅)', 'ecgdex-app · loadDeviceACC · signal quality', function (T) {
       /* A motion file loaded AFTER the analysis attaches `deviceACC` to RESULT. The quality table reads
          `r.deviceACC` (`ecgSignalQuality`), and `renderQuality` is the only path that rebuilds it. Before
@@ -65828,6 +66905,230 @@
       var none = NS._bare.computeHypoxicBurden([{ spo2: null, hr: 60, tMs: 0 }]);
       T.eq('nothing measured ⇒ the burden REFUSES', none.rate, null);
       T.eq('…and says so in the denominator', none.measuredSec, 0);
+    });
+
+    /* ════ MUTATION-KILL · the REAL survivors of the 2026-11-30 OxyDex render sweep ═══════════════
+       Fifteen mutants were hand-planted in `oxydex-render.js` on the families the full ABSENCE read
+       left open — the clinical summary's reassurance and flag severity, the event timeline and its
+       label taxonomy, the chart builders' absence drop, the day-to-day display helpers, and the
+       night-detail spike row. FOURTEEN survived every group tagged `oxydex` (170 groups, 3,593
+       assertions, measured 2026-11-30 at 75bcfe0b2, failure set identical to the unmutated control);
+       the fifteenth, the HR-Range guard, was already killed.
+       The survivors are pinned through the SHIPPED functions, executed here in an isolated
+       `new Function` realm built from the text BOTH lanes carry — the instrument the
+       hrvdex-chartbadges group uses, chosen because these builders are module-private and a source
+       scan reads what a file SAYS, not what it DOES: the neighbouring `oxydex-render` groups scan
+       for `nzv(`/`sev(`/`|| 0` at the CALL SITES, and a mutant inside the helper bodies passed every
+       one of them. Each pin has a CONTROL beside it, so none can pass on a constant. */
+    group('OxyDex render mutation-kill — the REAL survivors of the 2026-11-30 sweep', 'oxydex-render · mutation-kill · absence-clock', function (T) {
+      var src = String((env.sources || {})['oxydex-render.js'] || '');
+      T.ok('ANTI-VACUITY · oxydex-render.js reaches this lane as text', src.length > 100000, src.length + ' chars');
+      if (!src) return;
+      var bare = (env.OxyDex && env.OxyDex._bare) || null;
+      T.ok('ANTI-VACUITY · the DSP _bare surface is in this lane (fmtDate/fmtTime/shortDate)', !!(bare && bare.fmtDate && bare.fmtTime && bare.shortDate));
+      var ESC = null;
+      try {
+        var _escMod = { exports: {} };
+        new Function('module', String((env.sources || {})['dex-escape.js'] || ''))(_escMod);
+        ESC = _escMod.exports && _escMod.exports.escapeHTML;
+      } catch (_escErr) {}
+      T.ok('ANTI-VACUITY · the canonical escaper reaches the realm', typeof ESC === 'function');
+      if (!bare || typeof ESC !== 'function') return;
+      /* The realm receives what PAGE SCOPE would have supplied and nothing else: the four DSP helpers
+         the module destructures from `_bare`, `sanitizeFname` (oxydex-util.js), and the four globals
+         oxydex-app.js owns (`_gcSmooth` · `_gcWindow` · `_lineChartCache` · `smoothVals`). `document`
+         is a stub because nothing below paints — every builder here RETURNS a string. */
+      function el() {
+        return { appendChild: function () {}, setAttribute: function () {}, addEventListener: function () {} };
+      }
+      var docStub = {
+        head: el(),
+        documentElement: el(),
+        body: el(),
+        getElementById: function () {
+          return null;
+        },
+        querySelector: function () {
+          return null;
+        },
+        querySelectorAll: function () {
+          return [];
+        },
+        createElement: el,
+        addEventListener: function () {}
+      };
+      var win = { OxyDex: { _bare: bare, setHooks: function () {} } };
+      var M = null;
+      try {
+        M = new Function(
+          'window',
+          'document',
+          'escHTML',
+          'DexClock',
+          '_gcSmooth',
+          '_gcWindow',
+          '_lineChartCache',
+          'smoothVals',
+          'sanitizeFname',
+          src +
+            '\nreturn { nightDetail: nightDetail, barChart: barChart, lineChart: lineChart, oxyClinicalSummary: oxyClinicalSummary, oxyEventTimeline: oxyEventTimeline, _oxyEventLabel: _oxyEventLabel, _oxyEventMeta: _oxyEventMeta, nzv: nzv, sev: sev };'
+        )(
+          win,
+          docStub,
+          ESC,
+          {
+            sortEventsByClock: function (a) {
+              return a.slice();
+            }
+          },
+          0,
+          0,
+          {},
+          function (v) {
+            return v.slice();
+          },
+          function (v) {
+            return String(v == null ? '' : v);
+          }
+        );
+      } catch (_realmErr) {
+        T.ok('the render module loads in this realm', false, _realmErr && _realmErr.message);
+      }
+      if (!M) return;
+      T.ok(
+        'ANTI-VACUITY · every builder this group pins came back',
+        typeof M.nightDetail === 'function' &&
+          typeof M.barChart === 'function' &&
+          typeof M.lineChart === 'function' &&
+          typeof M.oxyClinicalSummary === 'function' &&
+          typeof M.oxyEventTimeline === 'function',
+        Object.keys(M).join(',')
+      );
+
+      var NA = { date: '2026-11-01', stats: { durationMin: 400, meanSpo2: 96, minSpo2: 91 }, flags: [] };
+      var NB = { date: '2026-10-30', stats: { durationMin: 400, meanSpo2: 95, minSpo2: 90 }, flags: [] };
+      var NA_BAD = { date: '2026-11-01', stats: { durationMin: 400, meanSpo2: 96, minSpo2: 91 }, flags: [{ code: 'ODI', sev: 'bad' }] };
+      var NB_WARN = { date: '2026-10-30', stats: { durationMin: 400, meanSpo2: 95, minSpo2: 90 }, flags: [{ code: 'ODI', sev: 'warn' }] };
+
+      /* L318 — the flags map keeps the WORST severity per code. The mutant let a later `warn`
+         overwrite an earlier `bad`, so a night that scored severe printed the amber pill. */
+      var worst = M.oxyClinicalSummary({ events: [] }, [NA_BAD, NB_WARN]);
+      T.eq('L318 · a `bad` flag is not downgraded by the same code on another night', (worst.match(/ocl-flag ([a-z]+)/) || [])[1], 'bad');
+      var onlyWarn = M.oxyClinicalSummary({ events: [] }, [NB_WARN]);
+      T.eq('CONTROL · a `warn` flag still paints warn', (onlyWarn.match(/ocl-flag ([a-z]+)/) || [])[1], 'warn');
+
+      /* L330 — the reassurance string is gated on there being NO impression as well as no flags.
+         The mutant (`!imp` → `imp`) printed "No flags raised — all scored metrics within range"
+         directly under an impression that said the opposite. */
+      T.ok('L330 · no flags and no impression still says so', /No flags raised/.test(M.oxyClinicalSummary({ events: [] }, [NA])));
+      var withImp = M.oxyClinicalSummary({ events: [] }, [
+        { date: '2026-11-01', stats: { durationMin: 400, meanSpo2: 96, minSpo2: 91 }, flags: [], summary: { impression: 'Min SpO₂ 91% — review with a clinician' } }
+      ]);
+      T.ok(
+        'L330 · …but an impression is never contradicted by "No flags raised"',
+        /ocl-impression/.test(withImp) && !/No flags raised/.test(withImp),
+        (withImp.match(/ocl-impression">([^<]*)/) || [])[1]
+      );
+
+      /* L253 — `nights[]` is DESC, so the printed range must be reversed. The mutant dropped the
+         `.reverse()` and every multi-night summary read newest → oldest, which looks like a
+         different night's study. */
+      T.ok(
+        'L253 · the date range reads OLDEST → NEWEST, because nights[] is DESC',
+        /2026-10-30 → 2026-11-01/.test(M.oxyClinicalSummary({ events: [] }, [NA, NB])),
+        (M.oxyClinicalSummary({ events: [] }, [NA, NB]).match(/ocl-sub">([^<]*)/) || [])[1]
+      );
+
+      /* L189 — the badge taxonomy. A 3 % dip is the shallow ODI-3 class and a ≥4 % dip is ODI-4;
+         the mutant moved the cut to 6, so a 4–5 % desaturation was promoted down into ODI-3. */
+      T.eq('L189 · a 3 % dip is the shallow ODI-3 class', M._oxyEventLabel({ meta: { depth: 3 } }), 'ODI-3');
+      T.eq('L189 · a 4 % dip is ODI-4 (the criterion, not the margin)', M._oxyEventLabel({ meta: { depth: 4 } }), 'ODI-4');
+      T.eq('CONTROL · a 5 % dip is still ODI-4', M._oxyEventLabel({ meta: { depth: 5 } }), 'ODI-4');
+
+      /* L245 — the "+ N more" count is the number HIDDEN. The mutant published the total, so a
+         capped timeline of 41 events claimed 41 were left out while showing 40. */
+      var many = [];
+      for (var evi = 0; evi < 41; evi++) many.push({ impulse: 'desat_event', t: '0' + (evi % 10) + ':00:00', meta: { depth: 5 } });
+      var capped = M.oxyEventTimeline(many, false, null);
+      T.eq('L245 · the "+ N more" count is what is HIDDEN, not the total', (capped.match(/\+ (\d+) more/) || [])[1], '1');
+      T.eq('CONTROL · the cap still draws 40 rows', (capped.match(/ocl-tlrow/g) || []).length, 40);
+      T.ok('CONTROL · exactly 40 events announce no remainder', !/more events/.test(M.oxyEventTimeline(many.slice(0, 40), false, null)));
+
+      /* L235 — an event's time is `t` OR its own absolute stamp. The mutant deleted the `tMs` arm,
+         so every export whose events carry `tMs` alone (the node-export shape) printed `—` where
+         the Clock Contract requires the RECORDING clock, read with UTC getters. */
+      var T0 = Date.UTC(2026, 10, 1, 4, 7, 0);
+      var tmsOnly = M.oxyEventTimeline([{ impulse: 'desat_event', tMs: T0, meta: { depth: 5 } }], false, null);
+      T.eq('L235 · an event with no `t` prints its OWN absolute stamp (UTC)', (tmsOnly.match(/tl-t">([^<]*)/) || [])[1], '04:07:00');
+      T.eq(
+        'CONTROL · an event that carries `t` keeps it verbatim',
+        (M.oxyEventTimeline([{ impulse: 'desat_event', t: '23:59:59', tMs: T0, meta: { depth: 5 } }], false, null).match(/tl-t">([^<]*)/) || [])[1],
+        '23:59:59'
+      );
+
+      /* L241 — an unmeasured confidence is an em dash, never the export keyword `null` on a
+         clinical timeline. Only the clock leg above and this one cover the row's two absent arms. */
+      T.eq('L241 · an unmeasured confidence prints an em dash, not the token null', (tmsOnly.match(/tl-conf">conf ([^<]*)/) || [])[1], '—');
+      T.eq(
+        'CONTROL · a measured confidence still prints',
+        (M.oxyEventTimeline([{ impulse: 'desat_event', t: '04:07:00', conf: 0.8, meta: { depth: 5 } }], false, null).match(/tl-conf">conf ([^<]*)/) || [])[1],
+        '0.8'
+      );
+
+      /* L201 — the timeline's meta line names each member it HAS. The mutant concatenated an
+         unguarded `'−' + d + '%'`, so an event whose depth was never measured read `−null%`. */
+      T.eq('L201 · an event with no measured depth prints no depth at all', M._oxyEventMeta({ meta: { depth: null, nadir: 92, duration: 30 } }), 'nadir 92% · 30s');
+      T.eq('CONTROL · a measured depth is printed with its sign', M._oxyEventMeta({ meta: { depth: 5, nadir: 92, duration: 30 } }), '−5% · nadir 92% · 30s');
+
+      /* L764 + L592 — the chart builders DROP an absent value. This is the guard the whole per-night
+         trend grid depends on (`v != null && isFinite(v)`, then the draw is skipped): mutated to a
+         bare `isFinite(v)`, `null` coerces and a refused night is drawn as a measured 0 — on ODI-4
+         that is a perfect night, on stability the worst one. `barChart` and `lineChart` own a copy
+         each, which is why the pair is pinned twice. */
+      var xs = ['2026-11-01', '2026-11-02'];
+      var barsNull = M.barChart([{ label: 'HR Spikes', color: '#fff', values: [null, 3] }], xs, { dec: 0 });
+      var barsZero = M.barChart([{ label: 'HR Spikes', color: '#fff', values: [0, 3] }], xs, { dec: 0 });
+      T.eq('L764 · an ABSENT bar draws nothing', (barsNull.match(/<rect /g) || []).length, 1);
+      T.eq('CONTROL · a measured 0 draws a bar (absence is not 0)', (barsZero.match(/<rect /g) || []).length, 2);
+      var lineNull = M.lineChart([{ label: 'Min SpO₂', color: '#fff', values: [null, 97] }], xs, { dec: 1 });
+      var lineZero = M.lineChart([{ label: 'Min SpO₂', color: '#fff', values: [0, 97] }], xs, { dec: 1 });
+      T.eq('L592 · an ABSENT point draws nothing', (lineNull.match(/<circle /g) || []).length, 1);
+      T.eq('CONTROL · a measured 0 draws a point', (lineZero.match(/<circle /g) || []).length, 2);
+
+      /* L4385 + L4388 — the two tiny guards every card and every grade goes through. `== null` is
+         load-bearing: an export field that is MISSING is `undefined`, and both mutants narrowed the
+         test to `=== null`, so `undefined` was concatenated ("undefined%") and graded (`NaN < 5` is
+         false, `NaN >= 95` is false — the value printed no grade and read as absent, while `sev`
+         returned a verdict for it). */
+      T.eq('L4385 · nzv renders a MISSING field (undefined) as the em dash', M.nzv(undefined, '%'), '—');
+      T.eq('L4385 · …and a null one too', M.nzv(null, '%'), '—');
+      T.eq('CONTROL · a measured 0 is a value: "0%"', M.nzv(0, '%'), '0%');
+      T.eq(
+        'L4388 · sev grades NOTHING when the value is missing (undefined)',
+        M.sev(undefined, function () {
+          return 'bad';
+        }),
+        ''
+      );
+      T.eq(
+        'CONTROL · sev still grades a measured 0',
+        M.sev(0, function () {
+          return 'bad';
+        }),
+        'bad'
+      );
+
+      /* L4086 — the spike bar is a track 100 % wide; a rise above the 60 bpm ruler must CLAMP, not
+         overrun. The mutant dropped the `Math.min(100, …)`, so a 150 bpm rise drew a 250 % bar
+         past the card edge while the badge beside it still said +150. */
+      var spikeNight = {
+        date: '2026-11-01',
+        stats: { durationMin: 421, meanSpo2: 96, minSpo2: 91, maxSpo2: 99, t95pct: 2, t90pct: 0.4, meanHr: 58, minHr: 48, maxHr: 102, spo2Std: 1.2 },
+        spikes: [{ time: '01:02:03', baseline: 50, peak: 200, duration: 10, spo2: 94 }]
+      };
+      var spikeHtml = M.nightDetail(spikeNight, 0);
+      T.eq('L4086 · a rise above the ruler is CLAMPED to the 100 % track', (spikeHtml.match(/spike-fill" style="width:(\d+)%/) || [])[1], '100');
+      T.eq('CONTROL · …and the badge still states the measured rise', (spikeHtml.match(/spike-badge">\+(\d+)</) || [])[1], '150');
     });
 
     /* ── §∅ · AN AGGREGATE OVER AN ABSENT NIGHT (ABSENCE-SURVEY-2026-09-22, F5) ─────────────────
