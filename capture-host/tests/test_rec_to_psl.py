@@ -14,6 +14,7 @@
 #   * timing comes from `sensor_ns`, never a frame index — cadence varies with stream bandwidth.
 
 import datetime as _dt
+import json
 import os
 import struct
 
@@ -480,3 +481,114 @@ def test_R6_the_written_rows_carry_the_decoded_values_as_text_in_psl_column_orde
     gd = str(tmp_path / "g.txt")
     r2p.write_psl(g, gd)
     assert open(gd).read().splitlines()[1].endswith(";1000;-1000;0")
+
+
+def _delta_acc_frame(ns, count=4, pad=0, cut=0, keep=None):
+    """A COMPRESSED ACC frame (frame_type 0x80): one 3 x 16-bit reference sample, then ONE block of
+    `count` samples with 8-bit deltas, then `pad` stray 0xab bytes. `cut` drops that many bytes off the
+    end of the block, which makes the block shorter than its own header says. `keep` keeps only that many
+    payload bytes, so a value under 6 cuts the reference sample itself. Decodes to 1 + count samples."""
+    ref = struct.pack("<hhh", 100, 200, 300)
+    block = bytes([8, count]) + bytes([1, 2, 3] * count)
+    payload = ref + block
+    if cut:
+        payload = payload[:-cut]
+    if keep is not None:
+        payload = payload[:keep]
+    return bytes([pmd.ACC]) + struct.pack("<Q", ns) + b"\x80" + payload + b"\xab" * pad
+
+
+def _delta_file(*frames):
+    return _header(rate=52, res=16, ch=3) + b"".join(frames)
+
+
+_T0 = _dt.datetime.fromisoformat(STAMP) + _dt.timedelta(seconds=2)
+
+
+@pytest.mark.parametrize("pad", [0, 1, 2, 3, 4])
+def test_R4_a_delta_frame_with_up_to_four_stray_trailing_bytes_still_decodes_whole(tmp_path, pad):
+    """Stray bytes after a delta block read as a second block header, which the decoder refuses; the
+    converter then trims one byte at a time. Four stray bytes need three trims and leave one, which is
+    too short to be a header. Each frame is 5 samples; 0xab (171) is a delta size past the 16-bit reference."""
+    data = _delta_file(_delta_acc_frame(_ns(_T0), pad=pad), _delta_acc_frame(_ns(_T0) + 100_000_000, pad=pad))
+    res = r2p.convert(_write(tmp_path, data))
+    assert len(res["rows"]) == 10
+    assert res["warnings"] == []
+
+
+def test_R4_five_stray_trailing_bytes_are_one_more_than_the_trims_can_remove_and_say_so(tmp_path):
+    data = _delta_file(_delta_acc_frame(_ns(_T0)), _delta_acc_frame(_ns(_T0) + 100_000_000, pad=5))
+    res = r2p.convert(_write(tmp_path, data))
+    assert len(res["rows"]) == 5, "the first frame only: the padded frame is a gap, not a guess"
+    assert len(res["warnings"]) == 1
+    assert res["warnings"][0].startswith("frame 1 @0x")
+
+
+def test_R5_a_frame_cut_inside_its_reference_sample_is_counted_as_a_gap_and_the_next_keeps_nominal_spacing(tmp_path):
+    """Frame B keeps 3 of its 6 reference bytes. The decoder returns no samples and no error, and the
+    converter counts a gap. Frame C then has NO good predecessor but A. C stamps 99 ms after B, which would
+    give a 19.8 ms step (inside 10 % of nominal 19.23 ms) if B had been kept as the predecessor, and the
+    nominal 19.23 ms step when the previous GOOD frame, A, is the predecessor."""
+    a = _ns(_T0)
+    data = _delta_file(
+        _delta_acc_frame(a),
+        _delta_acc_frame(a + 2_400_000_000, keep=3),
+        _delta_acc_frame(a + 2_499_000_000),
+    )
+    res = r2p.convert(_write(tmp_path, data))
+    assert len(res["rows"]) == 10, "frames A and C, five samples each"
+    assert res["warnings"] == ["1 frame(s) decoded to nothing (treated as gaps, not filled)"]
+    c = [r[1] for r in res["rows"][5:]]
+    assert c[-1] - c[0] == 76_923_077, "back-timed by the nominal step, not by the 19.8 ms the gap implies"
+
+
+def test_R5_a_block_shorter_than_its_header_says_is_named_by_frame_and_offset_not_counted_as_nothing(tmp_path):
+    data = _delta_file(_delta_acc_frame(_ns(_T0)), _delta_acc_frame(_ns(_T0) + 100_000_000, cut=3))
+    res = r2p.convert(_write(tmp_path, data))
+    assert len(res["rows"]) == 5
+    assert len(res["warnings"]) == 1
+    assert res["warnings"][0].startswith("frame 1 @0x")
+    assert "truncated" in res["warnings"][0]
+
+
+def test_R7_main_reports_the_span_and_the_delivered_rate_of_the_rows_it_wrote(tmp_path, capsys):
+    """Three 5-sample frames 2.4 s apart: the first row sits 76.923 ms before the first frame stamp, so
+    the span is 4.8 + 0.076923 = 4.88 s over 14 intervals = 2.87 Hz."""
+    rec = _write(tmp_path, _build(nframes=3))
+    assert r2p.main([rec]) == 0
+    rep = json.loads(capsys.readouterr().out)
+    assert rep["n_samples"] == 15
+    assert rep["span_sec"] == 4.88
+    assert rep["delivered_fs"] == 2.87
+    assert rep["first_row"] == "2026-08-03T12:01:21.923077"
+    assert rep["last_row"] == "2026-08-03T12:01:26.800000"
+
+
+def test_R7_a_single_row_has_a_zero_span_and_no_delivered_rate_rather_than_a_division(tmp_path, capsys):
+    data = _header(rate=52, res=16, ch=3) + _acc_frame(_ns(_T0), n=1)
+    assert r2p.main([_write(tmp_path, data)]) == 0
+    rep = json.loads(capsys.readouterr().out)
+    assert rep["n_samples"] == 1
+    assert rep["span_sec"] == 0.0
+    assert rep["delivered_fs"] is None
+
+
+def test_R8_the_default_output_sits_beside_the_rec_with_a_txt_suffix_and_an_explicit_out_wins(tmp_path, capsys):
+    rec = _write(tmp_path, _build(nframes=1), "night.v2.REC")
+    assert r2p.main([rec]) == 0
+    rep = json.loads(capsys.readouterr().out)
+    assert rep["out"] == str(tmp_path / "night.v2.txt")
+    assert os.path.exists(rep["out"])
+    other = str(tmp_path / "chosen.psl")
+    assert r2p.main([rec, "--out", other]) == 0
+    assert json.loads(capsys.readouterr().out)["out"] == other
+    assert os.path.exists(other)
+
+
+def test_R8_a_rec_with_no_rows_reports_no_output_and_exits_one(tmp_path, capsys):
+    assert r2p.main([_write(tmp_path, b"\x00" * 64)]) == 1
+    rep = json.loads(capsys.readouterr().out)
+    assert rep["out"] is None
+    assert rep["n_samples"] == 0
+    assert "span_sec" not in rep
+    assert not os.path.exists(str(tmp_path / "ACC.txt"))
