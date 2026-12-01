@@ -10,7 +10,7 @@ another name.
 ⚠️ This index helps by being SCANNABLE, not by matching your vocabulary. Read it end to end when
 you are about to build; a grep of it only finds the words its author happened to use.
 
-**382 tools** · 381 with a purpose line · **1 without**
+**383 tools** · 382 with a purpose line · **1 without**
 
 | tool | purpose |
 |---|---|
@@ -391,6 +391,7 @@ you are about to build; a grep of it only finds the words its author happened to
 | [`write-root.mjs`](../tools/write-root.mjs) | A TOOL'S OWN LOCATION IS NOT THE CHECKOUT IT WAS ASKED TO WRITE. |
 | [`write-targets.mjs`](../tools/write-targets.mjs) | WHERE EACH PENDING WRITER ACTUALLY BUILDS ITS PATH. WHY. `briefs/WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md` §3 refuses a blanket conversion: "each of the remaining 55 writers needs one… |
 | [`wt-done.mjs`](../tools/wt-done.mjs) | CLOSE THE WORKTREE LOOP. `git worktree add` is cheap and correct, and the REMOVAL is the half that gets skipped — the PR merging feels like the end of the work-unit, and it is not. |
+| [`wt-new.mjs`](../tools/wt-new.mjs) | OPEN A WORKTREE WHERE THE DISK CAN HOLD IT. The other half of `wt-done.mjs`. |
 | [`xerj-bench.mjs`](../tools/xerj-bench.mjs) | xerj-bench — score bge-alone vs hybrid vs xerj-BM25 on REAL past Rule-0 queries. |
 | [`xerj-load.mjs`](../tools/xerj-load.mjs) | xerj-load — write doc-search's EXISTING chunks and cached bge-m3 vectors into a xerj index carrying a `dense_vector` mapping, so one engine can serve BM25 + kNN + hybrid in one request. |
 | [`xerj-query.mjs`](../tools/xerj-query.mjs) | xerj-query — ask the hybrid index (BM25 + bge-m3 kNN, one request) and print the enclosing passage. |
