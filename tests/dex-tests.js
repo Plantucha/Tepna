@@ -116946,6 +116946,350 @@
      THE INVARIANT: a tool that loads repo code must derive its root from its OWN location. Measured
      before it was written — 22 tools reference `build-core.js` and all 22 satisfy it, so this ships
      with ZERO exemptions and zero grandfathering. Scope is read from `tools/` on disk, never curated. */
+    group('verdict-emit — makeVerdict REFUSES an invalid object, and aggregateChildren obeys §3d', 'tools · verdict-contract · known-answer', function (T) {
+      /* Shrike's 2026-12-01 sweep (`MUT-verdict-emit.md`, triaged in Tern #10868) planted 7 mutants here
+         and 6 lived. The only group that named the module was a source CENSUS of its printed line, so
+         everything the module is FOR had no behavioural leg: `grep -c aggregateChildren tests/dex-tests.js`
+         was 0. One survivor turned a green exit-code child into PASS — the fabricated-pass shape one
+         layer up — and the suite stayed green. 70 files import this module. */
+      var TSv = env.toolSources;
+      var Vv = env.Verdict;
+      if (!TSv || !Vv) {
+        T.skip('env.toolSources and env.Verdict provided to the runner', 'Node-lane only — the realm and the contract validator');
+        return;
+      }
+      var srcV = TSv['verdict-emit.mjs'];
+      T.ok('tools/verdict-emit.mjs exists', !!srcV, 'the shared emitter is missing');
+      if (!srcV) return;
+      var vmV = typeof require === 'function' ? require('node:vm') : null;
+      if (!vmV) {
+        T.skip('node:vm available', 'realm-loading is Node-lane only');
+        return;
+      }
+      /* THE REALM IS ASSERTED FAITHFUL, or it evaluates a different module than the tools load. Rather
+         than delete the two lines that derive ROOT and require verdict.js — a strip that would quietly
+         outlive a change to them — every binding the stripped imports provided is INJECTED, and
+         `import.meta.url` is replaced by a literal. `createRequire` therefore hands back the real
+         `env.Verdict`, which is the same verdict.js the tools load. */
+      var ALLOWV = ["'node:child_process'", "'node:module'", "'node:path'", "'node:url'"];
+      var IMPV = String(srcV).match(/^import .*$/gm) || [];
+      T.eq(
+        'every module verdict-emit.mjs imports is one this realm injects',
+        IMPV.filter(function (l) {
+          return !ALLOWV.some(function (m) {
+            return l.indexOf(m) >= 0;
+          });
+        }).join(' | '),
+        '',
+        'an unlisted import means the realm below is stale and is evaluating a different module'
+      );
+      var pathV = require('node:path');
+      var realmV = {
+        execFileSync: function () {
+          throw new Error('this realm spawns no child');
+        },
+        createRequire: function () {
+          return function () {
+            return Vv;
+          };
+        },
+        dirname: pathV.dirname,
+        join: pathV.join,
+        fileURLToPath: function () {
+          return '/realm/tools/verdict-emit.mjs';
+        },
+        module: { exports: {} }
+      };
+      realmV.exports = realmV.module.exports;
+      vmV.createContext(realmV);
+      vmV.runInContext(
+        String(srcV)
+          .replace(/^export /gm, '')
+          .replace(/^import .*$/gm, '')
+          .replace(/import\.meta\.url/g, "'file:///realm/tools/verdict-emit.mjs'") + '\n;exports.makeVerdict = makeVerdict; exports.aggregateChildren = aggregateChildren; exports.Verdict = Verdict;',
+        realmV
+      );
+      var makeVerdict = realmV.exports.makeVerdict;
+      var aggregateChildren = realmV.exports.aggregateChildren;
+      T.ok('the realm resolved verdict.js to the contract validator the suite holds', realmV.exports.Verdict === Vv, 'the injected require handed back something else');
+      if (typeof makeVerdict !== 'function' || typeof aggregateChildren !== 'function') {
+        T.ok('both entry points evaluated', false, 'makeVerdict/aggregateChildren did not come out of the realm');
+        return;
+      }
+
+      /* ── makeVerdict: the validate call is the whole contract, in four lines of source ────────── */
+      var FIELDS = {
+        gate: 'heron-verdict-emit-leg',
+        status: 'PASS',
+        population: { checked: 2, eligible: 3, excluded: 1 },
+        criterion: { name: 'survivors_open', threshold: 0, unit: 'survivors', direction: 'lte' },
+        result: { killed: 10 },
+        evidence: ['tools/verdict-emit.mjs'],
+        tool: 'tests/dex-tests.js',
+        commit: 'deadbee',
+        at: '2026-12-01T20:00:00Z'
+      };
+      function fieldsV(over) {
+        var o = {};
+        Object.keys(FIELDS).forEach(function (k) {
+          o[k] = FIELDS[k];
+        });
+        Object.keys(over || {}).forEach(function (k) {
+          o[k] = over[k];
+        });
+        return o;
+      }
+      function threwV(fn) {
+        try {
+          fn();
+          return null;
+        } catch (e) {
+          return String((e && e.message) || e);
+        }
+      }
+      /* THE CONTROL COMES FIRST. Without it a refusal leg below passes on a fixture of mine that was
+         malformed all along, which is §4b's examined-nothing wearing a green tick. */
+      var builtV = null;
+      T.eq(
+        'CONTROL · the whole fixture satisfies the contract, so makeVerdict returns it',
+        threwV(function () {
+          builtV = makeVerdict(fieldsV({}));
+        }),
+        null
+      );
+      T.eq('CONTROL · …and the object it returns carries the schema', builtV ? builtV.schema : null, 'tepna.verdict/1');
+      var badStatus = threwV(function () {
+        makeVerdict(fieldsV({ status: 'NOT_A_STATUS' }));
+      });
+      T.ok(
+        'a status outside the closed enum is REFUSED, never returned',
+        badStatus !== null && /status must be one of/.test(badStatus),
+        String(badStatus) + ' — without this throw every producer in the tree may print a status the contract does not have'
+      );
+      var badScope = threwV(function () {
+        makeVerdict(fieldsV({ scope: '' }));
+      });
+      T.ok(
+        'an EMPTY scope is refused, never quietly published as internal',
+        badScope !== null && /scope must be one of/.test(badScope),
+        String(badScope) + ' — an empty string is an invalid value, not an absence, so `f.scope || "internal"` would publish it'
+      );
+      T.eq('CONTROL · an ABSENT scope does default to internal', makeVerdict(fieldsV({ scope: undefined })).scope, 'internal');
+
+      /* ── aggregateChildren: §3d precedence, FAIL > SHORTFALL > UNKNOWN > PASS, checked = 0 ⇒ NOT_RUN */
+      var exitGreen = aggregateChildren([{ name: 'a', provenance: 'exit-code', code: 0 }], { eligible: 1 });
+      T.eq('a GREEN exit-code child leaves the runner UNKNOWN, never PASS (§3d)', exitGreen.status, 'UNKNOWN');
+      T.ok('…and the reason names provenance as the cause', /UNKNOWN by provenance/.test(exitGreen.reason || ''), String(exitGreen.reason));
+      T.eq('CONTROL · a child that emitted an OBJECT does read PASS', aggregateChildren([{ name: 'a', provenance: 'object', status: 'PASS' }], { eligible: 1 }).status, 'PASS');
+      T.eq('CONTROL · a RED exit code is never made greener', aggregateChildren([{ name: 'a', provenance: 'exit-code', code: 1 }], { eligible: 1 }).status, 'FAIL');
+
+      var noneRan = aggregateChildren([{ name: 'a', provenance: 'not-run' }], { eligible: 1 });
+      T.eq('a run whose every child was never asked is NOT_RUN, not UNKNOWN', noneRan.status, 'NOT_RUN');
+      T.ok('…and its reason says no child ran to a verdict', /no child ran to a verdict/.test(noneRan.reason || ''), String(noneRan.reason));
+      T.eq('…and NOT_RUN carries result: null by contract (§1), because nothing was examined', noneRan.result, null);
+      T.eq(
+        'CONTROL · one child that DID run makes it UNKNOWN rather than NOT_RUN',
+        aggregateChildren(
+          [
+            { name: 'a', provenance: 'object', status: 'PASS' },
+            { name: 'b', provenance: 'not-run' }
+          ],
+          { eligible: 2 }
+        ).status,
+        'UNKNOWN'
+      );
+
+      var shortfall = aggregateChildren([{ name: 'a', provenance: 'object', status: 'SHORTFALL' }], { eligible: 1 });
+      T.eq('a SHORTFALL child with no failure is SHORTFALL, never PASS', shortfall.status, 'SHORTFALL');
+      T.ok('…and the reason says the headline held while a named sub-population missed', /sub-population missed/.test(shortfall.reason || ''), String(shortfall.reason));
+      T.eq(
+        'CONTROL · a FAIL beside it still outranks it',
+        aggregateChildren(
+          [
+            { name: 'a', provenance: 'object', status: 'SHORTFALL' },
+            { name: 'b', provenance: 'object', status: 'FAIL' }
+          ],
+          { eligible: 2 }
+        ).status,
+        'FAIL'
+      );
+    });
+
+    group('net-bound — an EMPTY client-bound env var keeps the cap, never removes it', 'tools · net · known-answer', function (T) {
+      /* Shrike's 2026-12-01 sweep (`MUT-net-bound.md`, triaged in Tern #10868) left exactly one survivor
+         over 47 legs: dropping `raw === ''` from `clientBoundMs`. `Number('')` is 0 and a declared 0
+         means "my client holds no bound", so one empty environment variable removes the cap that makes
+         every class bound keepable — a model call then asks for 600 s, which the HTTP client cannot
+         keep, and the caller reads the client's opaque wrapper instead of our named reason. `posMs`
+         refuses an empty string for exactly this reason; this reader did not. */
+      var TSn = env.toolSources;
+      if (!TSn) {
+        T.skip('env.toolSources provided to the runner', 'Node-lane only (run-tests.mjs readToolSources)');
+        return;
+      }
+      var srcN = TSn['net-bound.mjs'];
+      T.ok('tools/net-bound.mjs exists', !!srcN, 'the bound module is missing');
+      if (!srcN) return;
+      var vmN = typeof require === 'function' ? require('node:vm') : null;
+      if (!vmN) {
+        T.skip('node:vm available', 'realm-loading is Node-lane only');
+        return;
+      }
+      /* The four functions under test take their env as a PARAMETER, so the realm needs no process and
+         opens no socket. The one import is argv-guard's CLI predicate, stubbed to false so the module's
+         own CLI block stays shut. */
+      var IMPN = String(srcN).match(/^import .*$/gm) || [];
+      T.eq(
+        'every module net-bound.mjs imports is one this realm injects',
+        IMPN.filter(function (l) {
+          return l.indexOf("'node:") < 0 && l.indexOf('argv-guard.mjs') < 0;
+        }).join(' | '),
+        '',
+        'an unlisted import means the realm below is evaluating a different module'
+      );
+      var realmN = {
+        isCliEntry: function () {
+          return false;
+        },
+        process: { argv: [], env: {}, exit: function () {} },
+        console: { log: function () {} },
+        module: { exports: {} }
+      };
+      realmN.exports = realmN.module.exports;
+      vmN.createContext(realmN);
+      vmN.runInContext(
+        String(srcN)
+          .replace(/^export /gm, '')
+          .replace(/^import .*$/gm, '')
+          .replace(/import\.meta\.url/g, "'file:///realm/tools/net-bound.mjs'") +
+          '\n;exports.clientBoundMs = clientBoundMs; exports.netTimeoutMs = netTimeoutMs; exports.netStatedMs = netStatedMs; exports.CLIENT_HEADERS_TIMEOUT_MS = CLIENT_HEADERS_TIMEOUT_MS; exports.CLIENT_BOUND_MARGIN_MS = CLIENT_BOUND_MARGIN_MS;',
+        realmN
+      );
+      var clientBoundMs = realmN.exports.clientBoundMs;
+      var netTimeoutMs = realmN.exports.netTimeoutMs;
+      if (typeof clientBoundMs !== 'function' || typeof netTimeoutMs !== 'function') {
+        T.ok('both entry points evaluated', false, 'clientBoundMs/netTimeoutMs did not come out of the realm');
+        return;
+      }
+      var CLIENT = realmN.exports.CLIENT_HEADERS_TIMEOUT_MS;
+      var MARGIN = realmN.exports.CLIENT_BOUND_MARGIN_MS;
+      T.eq('the realm carries the two declared constants', CLIENT + '/' + MARGIN, '300000/5000');
+
+      var EMPTY = { DEX_NET_CLIENT_TIMEOUT_MS: '' };
+      T.eq('an EMPTY client-bound variable reads as ABSENT, so the client bound stands', clientBoundMs(EMPTY), CLIENT);
+      T.eq('…so a model call still keeps 295 s, rather than asking for the 600 s the client cannot keep', netTimeoutMs({ cls: 'model', env: EMPTY }), CLIENT - MARGIN);
+      T.eq('CONTROL · an UNSET variable gives the same answer', netTimeoutMs({ cls: 'model', env: {} }), CLIENT - MARGIN);
+      T.eq('CONTROL · a DECLARED 0 is a reader saying its client holds no bound, and keeps the class bound whole', netTimeoutMs({ cls: 'model', env: { DEX_NET_CLIENT_TIMEOUT_MS: '0' } }), 600000);
+      T.eq('CONTROL · a declared client bound caps to it, less the margin', netTimeoutMs({ cls: 'model', env: { DEX_NET_CLIENT_TIMEOUT_MS: '100000' } }), 95000);
+      T.eq('CONTROL · unparseable text is not a bound, so the client bound stands', clientBoundMs({ DEX_NET_CLIENT_TIMEOUT_MS: 'abc' }), CLIENT);
+    });
+
+    group('write-root — a SYMLINKED checkout is the same checkout, not a mismatch', 'tools · write-root · known-answer', function (T) {
+      /* Shrike's 2026-12-01 sweep (`MUT-write-root.md`, triaged in Tern #10868) killed six of eight
+         mutants in the decision and left `same` reduced to its first clause. The module's header spends
+         a paragraph on accepting either spelling of one checkout, and every fixture in the selftest is
+         two plain absolute paths — so `bothForms` returns the same two strings and the three remaining
+         clauses are never read. Under the mutant a caller standing in a symlinked checkout is told
+         `checkout-mismatch` about the tree it is actually in, and the write it asked for is refused. */
+      var TSw = env.toolSources;
+      if (!TSw) {
+        T.skip('env.toolSources provided to the runner', 'Node-lane only (run-tests.mjs readToolSources)');
+        return;
+      }
+      var srcW = TSw['write-root.mjs'];
+      T.ok('tools/write-root.mjs exists', !!srcW, 'the write-root judge is missing');
+      if (!srcW) return;
+      var vmW = typeof require === 'function' ? require('node:vm') : null;
+      if (!vmW) {
+        T.skip('node:vm available', 'realm-loading is Node-lane only');
+        return;
+      }
+      var fsW = require('node:fs');
+      var osW = require('node:os');
+      var pathWm = require('node:path');
+      var IMPW = String(srcW).match(/^import .*$/gm) || [];
+      T.eq(
+        'every module write-root.mjs imports is one this realm injects',
+        IMPW.filter(function (l) {
+          return l.indexOf("'node:") < 0 && l.indexOf('argv-guard.mjs') < 0;
+        }).join(' | '),
+        '',
+        'an unlisted import means the realm below is evaluating a different module'
+      );
+      /* `realpathSync` is the REAL one: resolving the link is the behaviour under test, so a stub here
+         would assert the stub. `spawnSync` is not — this leg calls the pure decision directly and the
+         realm spawns no git. */
+      var realmW = {
+        spawnSync: function () {
+          return { status: 1, stdout: '' };
+        },
+        realpathSync: fsW.realpathSync,
+        path: pathWm,
+        fileURLToPath: function () {
+          return '/realm/tools/write-root.mjs';
+        },
+        isCliEntry: function () {
+          return false;
+        },
+        process: {
+          argv: [],
+          cwd: function () {
+            return '/realm';
+          },
+          env: {},
+          exit: function () {}
+        },
+        console: { log: function () {}, error: function () {} },
+        module: { exports: {} }
+      };
+      realmW.exports = realmW.module.exports;
+      vmW.createContext(realmW);
+      vmW.runInContext(
+        String(srcW)
+          .replace(/^export /gm, '')
+          .replace(/^import .*$/gm, '')
+          .replace(/import\.meta\.url/g, "'file:///realm/tools/write-root.mjs'") + '\n;exports.writeRootDecision = writeRootDecision;',
+        realmW
+      );
+      var writeRootDecision = realmW.exports.writeRootDecision;
+      if (typeof writeRootDecision !== 'function') {
+        T.ok('the decision evaluated', false, 'writeRootDecision did not come out of the realm');
+        return;
+      }
+
+      var base = null;
+      try {
+        base = fsW.mkdtempSync(pathWm.join(fsW.realpathSync(osW.tmpdir()), 'wr-symlink-leg-'));
+        var realDir = pathWm.join(base, 'real');
+        fsW.mkdirSync(realDir);
+        var linkDir = pathWm.join(base, 'link');
+        fsW.symlinkSync(realDir, linkDir, 'dir');
+        /* The caller's cwd root is the LINK (what git printed for it), the tool's own root is the REAL
+           path. One checkout, two spellings. */
+        var viaLink = writeRootDecision({ cwdRoot: linkDir, selfRoot: realDir });
+        T.eq('a cwd reached through a symlink is the SAME checkout as the tool root it resolves to', viaLink.ok, true, 'reason: ' + String(viaLink.reason));
+        T.eq('…and the root handed back is the spelling the caller used', viaLink.root, linkDir);
+        var viaLinkSwapped = writeRootDecision({ cwdRoot: realDir, selfRoot: linkDir });
+        T.eq('…and it holds with the two spellings exchanged', viaLinkSwapped.ok, true, 'reason: ' + String(viaLinkSwapped.reason));
+        /* CONTROL · two genuinely different trees still refuse, so the leg above is about the symlink
+           and not about a decision that says yes to everything. */
+        var other = pathWm.join(base, 'other');
+        fsW.mkdirSync(other);
+        T.eq('CONTROL · two genuinely different checkouts are still a mismatch', writeRootDecision({ cwdRoot: realDir, selfRoot: other }).reason, 'checkout-mismatch');
+        T.eq('CONTROL · one plain root against itself is still the same checkout', writeRootDecision({ cwdRoot: realDir, selfRoot: realDir }).ok, true);
+      } catch (e) {
+        /* A filesystem with no symlink support is a SKIP and never a pass: the leg examined nothing. */
+        T.skip('a symlinked directory could be created in the temp dir', String((e && e.message) || e));
+      } finally {
+        if (base)
+          try {
+            fsW.rmSync(base, { recursive: true, force: true });
+          } catch {
+            /* a temp dir that outlives the run is not a verdict */
+          }
+      }
+    });
+
     group('argv-guard — a token nobody reads REFUSES, and a valued flag still passes', 'tools · argv · known-answer', function (T) {
       /* Residue 2026-09-28-trio-batch-ignores-an-unknown-flag-so-a-near-miss-writes-the-corpus.
          `--dry` (for `--dry-run`) was silently ignored and trio-batch then COMPUTED AND WROTE, because
@@ -117042,6 +117386,40 @@
       T.eq('a repeated valued flag skips BOTH values', positionalArgs(['--night', 'a', '--night', 'b', 'root'], SPEC).join(','), 'root');
       T.eq('nothing positional reads as empty, never as a flag value', positionalArgs(['--night', '2026-06-20'], SPEC).join(','), '');
       T.eq('CONTROL · an empty argv is empty', positionalArgs([], SPEC).join(','), '');
+
+      /* ── THE SUGGESTION ITSELF: edit distance, and the floor that keeps it quiet ──────────────
+         Shrike's 2026-12-01 sweep (`MUT-argv-guard.md`, triaged in Tern #10868) killed the prefix rule
+         twice and left the distance machinery untouched. Every token the legs above assert is a PREFIX
+         of a real flag, so `editDistance` answers before it is ever read, and two mutants lived:
+         inverting the substitution cost, and dropping the "close enough to suggest" floor. Both make a
+         refusal NAME A FLAG THE CALLER DID NOT TYPE, which is worse than naming none. */
+      T.eq(
+        'a TRANSPOSED token suggests the flag it is two edits from, not merely some flag',
+        nearestFlag('--ofrce', ['--force', '--out']),
+        '--force',
+        '`--ofrce` prefixes neither, so the answer comes from editDistance alone: 2 from --force, 4 from --out'
+      );
+      T.eq(
+        'a token like NO flag offered gets NO suggestion, rather than a confident wrong one',
+        nearestFlag('--zzzzzzzz', ['--force', '--out']),
+        null,
+        'without the distance floor every unknown flag carries a suggestion, and the caller retypes the wrong one'
+      );
+      T.eq(
+        'the floor is a DISTANCE, so a far flag is dropped even when it is the only one offered',
+        nearestFlag('--ofrce', ['--out']),
+        null,
+        '4 edits over a 7-character token, against a floor of max(2, 3)'
+      );
+
+      /* `:91` — A BARE `-` IS THE POSIX NAME FOR STDIN, and only the spec's `stdin` flag tells it from a
+         token nobody reads. The spec this group builds declares no `stdin`, so the branch the header
+         spends a paragraph on had no leg: refusing it everywhere is what #3818 did, and it broke
+         `ste-lint - < body.md`, the form the writing skill documents and every board post in the fleet
+         uses. Accepting it everywhere turns a clean refusal into an `ENOENT` on a path called `-`. */
+      T.eq('a lone `-` is ACCEPTED when the tool declares it reads stdin', checkArgv(['-'], { stdin: true }).ok, true);
+      T.eq('CONTROL · the same `-` is REFUSED when the tool declares none', checkArgv(['-'], {}).ok, false);
+      T.ok('…and that refusal says `-` names stdin rather than naming it unknown', /names stdin/.test(checkArgv(['-'], {}).reason || ''), String(checkArgv(['-'], {}).reason));
 
       /* ── and EVERY adopter declares what it reads, by the tool's OWN helper names ───────────── */
       /* Derived from tools/ on disk, never a curated list: a tool that adopts the guard is enrolled the
