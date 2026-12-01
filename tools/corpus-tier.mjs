@@ -668,10 +668,14 @@ async function main() {
   out("    both figures are this process's own; the unit's MemoryPeak is the cgroup's and charges page cache, so the two never match");
   if (JSON_OUT) {
     const bad = refused + syncFailed.length;
+    const checkedN = replaced + refused + zeroByte;
+    /* PASS over checked 0 is refused by the contract (VRD-corpus-tier-1): when every tier-out file
+       vanished, or none was offered, nothing was examined, and a failure still outranks that. */
+    const status = bad ? 'FAIL' : checkedN === 0 ? 'NOT_RUN' : 'PASS';
     emitVerdict({
-      status: bad ? 'FAIL' : 'PASS',
+      status,
       eligible: tierOut.length,
-      checked: replaced + refused + zeroByte,
+      checked: checkedN,
       result: {
         dryRun: DRY,
         files: files.length,
@@ -702,7 +706,11 @@ async function main() {
       },
       reason: bad
         ? `${refused} file(s) refused (no byte-identical NAS twin)${syncFailed.length ? `, ${syncFailed.length} sync failure(s)` : ''}: ${refusals.concat(syncFailed).slice(0, 5).join('; ')}`
-        : null
+        : status === 'NOT_RUN'
+          ? tierOut.length === 0
+            ? 'no file was offered for tier-out — nothing examined'
+            : `all ${vanished} tier-out file(s) vanished between walk and tier — nothing examined`
+          : null
     });
   }
   process.exit(refused || syncFailed.length ? 3 : 0);

@@ -149,7 +149,9 @@ function defaultGh() {
 export function evaluate({ read, live = null, at = new Date().toISOString(), commit = null }) {
   const eligible = read.length;
   const kept = read.filter((r) => !r.excluded);
-  const checked = kept.length;
+  /* A comparison needs two copies. With fewer, nothing was compared, so nothing was examined:
+     checked is 0 and every copy is excluded (VRD-required-contexts-1). */
+  const checked = kept.length < 2 ? 0 : kept.length;
   const excluded = eligible - checked;
   const pairs = compare(read);
   const disagreeing = pairs.filter((p) => !p.agree);
@@ -192,16 +194,19 @@ export function evaluate({ read, live = null, at = new Date().toISOString(), com
     scope: 'internal',
     population: { checked, eligible, excluded },
     criterion: { name: 'recorded_copies_disagree', threshold: 0, unit: 'contexts', direction: 'lte' },
-    result: {
-      copies: Object.fromEntries(read.map((r) => [r.name, r.excluded ? null : r.contexts.length])),
-      excluded: read.filter((r) => r.excluded).map((r) => ({ copy: r.name, why: r.excluded })),
-      pairsCompared: pairs.length,
-      pairsDisagreeing: disagreeing.length,
-      live: live ? live.status : 'NOT_REQUESTED',
-      liveCount: live && live.contexts ? live.contexts.length : null,
-      liveReason: live ? live.reason : null,
-      livePairsDisagreeing: liveDisagreeing.length
-    },
+    result:
+      status === 'NOT_RUN'
+        ? null
+        : {
+            copies: Object.fromEntries(read.map((r) => [r.name, r.excluded ? null : r.contexts.length])),
+            excluded: read.filter((r) => r.excluded).map((r) => ({ copy: r.name, why: r.excluded })),
+            pairsCompared: pairs.length,
+            pairsDisagreeing: disagreeing.length,
+            live: live ? live.status : 'NOT_REQUESTED',
+            liveCount: live && live.contexts ? live.contexts.length : null,
+            liveReason: live ? live.reason : null,
+            livePairsDisagreeing: liveDisagreeing.length
+          },
     evidence: ['tools/required-contexts.mjs', ...read.map((r) => r.file)],
     reason,
     producedBy: { tool: 'tools/required-contexts.mjs', commit },
@@ -219,7 +224,7 @@ export function render(res) {
   for (const p of res.pairs) L.push(`  ${p.agree ? '✓' : '✕'} ${p.a} ≡ ${p.b}`);
   for (const p of res.livePairs) L.push(`  ${p.agree ? '✓' : '✕'} the live ruleset ≡ ${p.copy}`);
   const v = res.verdict;
-  if (v.result.live === 'NOT_RUN') L.push(`  ⏱ the live ruleset was NOT read — ${v.result.liveReason}`);
+  if (v.result && v.result.live === 'NOT_RUN') L.push(`  ⏱ the live ruleset was NOT read — ${v.result.liveReason}`);
   L.push('');
   L.push(`VERDICT (tepna.verdict/1): ${JSON.stringify(v)}`);
   L.push(
@@ -281,7 +286,10 @@ export function selftest() {
   /* ANTI-VACUITY: the defect this gate exists to avoid in itself. */
   files['py.py'] = 'REQUIRED_CONTEXTS = frozenset(\n    {\n    }\n)';
   res = evaluate({ read: readCopies(copies, '', rd) });
-  t(res.status === 'NOT_RUN' && res.verdict.population.checked === 1, 'a copy parsing to an EMPTY set is EXCLUDED, not an agreement');
+  t(
+    res.status === 'NOT_RUN' && res.verdict.population.checked === 0 && res.verdict.population.excluded === 2 && res.verdict.result === null,
+    'a copy parsing to an EMPTY set leaves nothing compared: checked 0, result null'
+  );
   t(/EMPTY set/.test(res.verdict.reason), 'the NOT_RUN reason names the empty parse');
 
   files['js.mjs'] = 'export const FALLBACK_REQUIRED = [\n];';

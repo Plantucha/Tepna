@@ -133579,7 +133579,7 @@
       );
       /* The criterion this tool decides on is the byte-identical NAS twin. A memory figure that
          reached the status would make a verdict about one thing report another. */
-      T.ok('the verdict status still reads only the refusals', /status: bad \? 'FAIL' : 'PASS'/.test(CT), 'status');
+      T.ok('the verdict status still reads only the refusals', /const status = bad \? 'FAIL' : checkedN === 0 \? 'NOT_RUN' : 'PASS'/.test(CT), 'status');
       var statusSlice = CT.slice(CT.indexOf('status: bad ?'), CT.indexOf('eligible: tierOut.length'));
       T.eq('and no memory figure appears in the status expression', /mem/i.test(statusSlice), false);
       T.ok('the held figures travel in the result instead', /memory: \{\n\s+vmHWMKb: memHeld\.vmHWMKb,/.test(CT), 'result.memory');
