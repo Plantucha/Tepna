@@ -167,7 +167,7 @@ import { CpapRender } from './cpapdex-render.js';
   }
   /* The night header's clock line. It names the rung on every night, aligned or not (§3: the page
      always names its source). The badge is on the offset, the number it qualifies. */
-  function clockLine(ca) {
+  function clockLine(ca, hostStart) {
     if (!ca) return '';
     var MR = global.MetricRegistry;
     if (ca.shiftMs == null) return 'device clock \u2014 not aligned' + (ca.reason ? ' (' + ca.reason + ')' : '');
@@ -176,11 +176,12 @@ import { CpapRender } from './cpapdex-render.js';
     var min = ca.offsetSec / 60;
     return (
       b +
-      'clock aligned \u00b7 AS11 ' +
+      'AS11 clock ' +
       Math.abs(min).toFixed(1) +
       ' min ' +
       (ca.offsetSec > 0 ? 'fast' : 'slow') +
       (ca.zoneShiftMin ? ' \u00b7 zone ' + (ca.zoneShiftMin > 0 ? '+' : '') + ca.zoneShiftMin + ' min' : '') +
+      (hostStart ? ' \u00b7 host start ' + hostStart : '') +
       ' \u00b7 ' +
       (ca.rungLevel === 1 ? 'measured on the disciplined box clock' : 'host-relative, not real time') +
       (ca.mixed ? ' \u00b7 sessions differ' : '')
@@ -242,7 +243,11 @@ import { CpapRender } from './cpapdex-render.js';
         ' session' +
         (CURRENT.nSessions === 1 ? '' : 's') +
         '</div>' +
-        (CURRENT.clockAlignment ? '<div class="nh-meta nh-clock">' + clockLine(CURRENT.clockAlignment) + '</div>' : '');
+        (CURRENT.clockAlignment
+          ? '<div class="nh-meta nh-clock">' +
+            clockLine(CURRENT.clockAlignment, D && CURRENT.clockAlignment.shiftMs != null && CURRENT.t0Ms != null ? D.fmtClock(CURRENT.t0Ms + CURRENT.clockAlignment.shiftMs) : null) +
+            '</div>'
+          : '');
       hdr.style.display = 'block';
     }
     var ex = $('exportBtn');
@@ -339,12 +344,11 @@ import { CpapRender } from './cpapdex-render.js';
           }
         }
       });
-      /* CPAP-CLOCK-CONSUMER §4 "apply once": the shift moves the decoded EDF set BEFORE the session
-         build, so the session, its events and the BRP raw axis all follow from one shift. The therapy
-         record is the one buildSessionFromEdf reads its clock from. */
+      /* CPAP-CLOCK-CONSUMER §4 — DECLARE, never shift (board #9704). The session keeps the device axis
+         (INV3/INV4); the alignment rides beside it. The therapy record is the one buildSessionFromEdf
+         reads its clock from, so its start is the session's device start. */
       var _ther = set.PLD || set.BRP || set.SA2;
       var _al = CpapDsp.clockAlignment(CLOCK_COMPANIONS, _ther && _ther.clock ? _ther.clock.t0Ms : null);
-      if (_al.shiftMs != null) CpapDsp.shiftEdfSet(set, _al.shiftMs);
       var sess = CpapDsp.buildSessionFromEdf(set, { fname: (c.files.PLD || c.files.BRP || {}).name || null });
       if (sess) {
         sess.clockAlignment = _al;

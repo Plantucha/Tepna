@@ -2659,8 +2659,10 @@
     if (!sets && (input.PLD || input.BRP || input.SA2 || input.EVE)) sets = [input];
     if (!Array.isArray(sets) || !sets.length) return null;
     /* CPAP-CLOCK-CONSUMER §4 — the headless path (OverDex, the Unifier) takes the same companions the
-       app does, as `clockCompanions` beside the sets, and aligns each session by the same function. A
-       caller that passes none gets the device clock, and the export says so (rung none). */
+       app does, as `clockCompanions` beside the sets, and DECLARES each session's alignment by the same
+       function. It never moves a tMs: device time stays verbatim (INV3/INV4 of
+       CPAPDEX-STR-SUMMARY-INGEST), and a consumer that wants the host axis adds `shiftMs` (board #9704).
+       A caller that passes no companion gets rung none, and the export says so. */
     var comps = Array.isArray(input.clockCompanions) ? input.clockCompanions : null;
     var sessions = [];
     for (var i = 0; i < sets.length; i++) {
@@ -2668,7 +2670,6 @@
       if (comps) {
         var th = sets[i] && (sets[i].PLD || sets[i].BRP || sets[i].SA2);
         al = clockAlignment(comps, th && th.clock ? th.clock.t0Ms : null);
-        if (al.shiftMs != null) shiftEdfSet(sets[i], al.shiftMs);
       }
       var s = buildSessionFromEdf(sets[i], { fname: (sets[i] && sets[i]._fname) || 'set' + i });
       if (s) {
@@ -2956,25 +2957,6 @@
       reason: held ? null : c.hostSyncReason || 'host-sync-not-held'
     };
   }
-  /* Move one decoded EDF set onto the host axis IN PLACE, before the session build, so every time the
-     session derives — t0Ms, events, the BRP raw axis — follows from one shift and nothing shifts twice.
-     The header strings (`startDate`/`startTime`) stay verbatim: they are what the device wrote. */
-  function shiftEdfSet(set, shiftMs) {
-    if (!set || _ccNum(shiftMs) == null || shiftMs === 0) return set;
-    Object.keys(set).forEach(function (k) {
-      var rec = set[k];
-      if (!rec || !rec.clock || rec._clockShiftMs != null) return;
-      if (_ccNum(rec.clock.t0Ms) != null) {
-        rec.clock.t0Ms += shiftMs;
-        if (rec.clock.dateAnchorMs != null) rec.clock.dateAnchorMs = Math.floor(rec.clock.t0Ms / 86400000) * 86400000;
-      }
-      (rec.annotations || []).forEach(function (a) {
-        if (a && _ccNum(a.tMs) != null) a.tMs += shiftMs;
-      });
-      rec._clockShiftMs = shiftMs; // a second call on the same record is a no-op, never a double shift
-    });
-    return set;
-  }
   /* The night's alignment from its sessions'. One answer when they agree; when they do not, the first
      session's answer with `mixed: true`, so a page never shows one rung for a night it only half
      covers. */
@@ -3122,7 +3104,6 @@
     applyStrClockOffset: applyStrClockOffset,
     parseClockCompanion: parseClockCompanion,
     clockAlignment: clockAlignment,
-    shiftEdfSet: shiftEdfSet,
     nightClockAlignment: nightClockAlignment,
     CPAP_CLOCK_SCHEMA: CPAP_CLOCK_SCHEMA,
     csrPbCrossCheck: csrPbCrossCheck,

@@ -98,29 +98,35 @@ Rules:
       `{ rung, offsetSec, zoneShiftMin, shiftMs, source, anchors, spanS, measuredAtMs, hostSync,
       reason }`. All numbers are `null` on rung 4. CPAPDex does not carry `clock.js`, so the function
       uses no `DexClock` (§3 of `CLAUDE.md`).
-- [x] **Apply once.** On rung 1 or 2, add `shiftMs` to every `tMs` and `t0Ms` of the night: sessions,
-      events, the BRP raw axis, the STR summary boundaries. Apply it at one point, after the parse and
-      before the night build, so that no path shifts twice.
+- [x] **Declare, never shift (amended 2026-11-29).** CPAPDex does NOT move any `tMs` or `t0Ms`.
+      The CPAP invariants keep device time verbatim and put a reference axis BESIDE it, never in its
+      place (INV3, INV4; `CPAPDEX-STR-SUMMARY-INGEST-2026-08-21-BRIEF.md`, design ratified
+      2026-08-25). `CpapDsp.applyStrClockOffset` already follows that rule. CPAPDex attaches the
+      result of `clockAlignment` to the night as `night.clockAlignment` and changes nothing else.
 - [x] **Export.** `cpapBuildExport` writes `recording.clockAlignment` with the fields above. On rung 4
       the export states `rung: "none"` and the reason (`no-companion` when no file came with the EDFs).
-      The event `t` strings follow the shifted `tMs`.
+      `startEpochMs`, every `tMs` and every event `t` stay on the device axis. A consumer that wants
+      the host axis adds `clockAlignment.shiftMs`.
 - [x] **Page.** The night header names the rung and the offset, with a badge from
-      `MetricRegistry.badge()`. Rung 2 reads "host-relative". Rung 4 reads "device clock — not aligned".
-- [x] **Tests.** `tests/dex-tests.js`: the sign (a +1300 s companion moves `tMs` earlier), the zone term
-      (−240 → −300 gives −60 min more), coverage by window, the `offsetSec: null` fall-through, the
-      `held: false` rung 2, and rung 4 with no companion. A committed synthetic twin fixture carries a
-      companion; the corpus fixtures carry none, so they keep rung 4 and their event times.
+      `MetricRegistry.badge()`, and shows the host-axis start beside the device start. Rung 2 reads
+      "host-relative". Rung 4 reads "device clock — not aligned".
+- [x] **Tests.** `tests/dex-tests.js`: the sign (a +1300 s companion gives a negative clock term), the
+      zone term (−240 → −300 gives −60 min more), coverage by window, the `offsetSec: null`
+      fall-through, the `held: false` rung 2, rung 4 with no companion, and the device `tMs` unchanged
+      on every rung. A committed synthetic twin fixture carries a companion; the corpus fixtures carry
+      none, so they read rung 4.
 - [x] **Gates.** A DSP and export change moves `manifestHash` and `computeHash`. Regenerate the CPAPDex
       fixtures, run `npm run check`, `Dex-Test-Suite.html?full` and `verify-fixtures.mjs`. The changeset
       is MINOR: a new export field, compatible.
 
 ## 5 · Unit 3 — Integrator
 
-- [ ] **Read the rung.** When a CPAPDex record carries `clockAlignment.rung` 1 or 2, its events are
-      already on the host axis. The Integrator does NOT shift that node again: it leaves the node out of
-      `skewApplied`.
+- [ ] **Apply the rung.** When a CPAPDex record carries `clockAlignment.rung` 1 or 2, the Integrator
+      adds `clockAlignment.shiftMs` to that node's event `tMs`, ONCE, in the place where it applies a
+      fitted skew today. That node then takes no fitted skew in `skewApplied` (amended 2026-11-29: the
+      shift moved here from CPAPDex, §4).
 - [ ] **Keep the fit as the check.** The pooled fit (`fitClockOffsetPooled`; `fitClockOffset` is
-      deprecated) still runs on that node. On shifted events it estimates the residual. The rung-3
+      deprecated) still runs on that node, on the shifted events. It estimates the residual. The rung-3
       equivalent of the whole offset is the measured shift plus that residual.
 - [ ] **The 10 s flag.** When rung 1 or 2 and a confident pooled fit both exist, show both numbers. A
       residual larger than 10 s (one scoreable event, #9603 rule 3) gets a visible flag on the page and

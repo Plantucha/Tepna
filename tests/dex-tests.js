@@ -1372,14 +1372,9 @@
       T.ok('…but a null offset is legal and stays null', comp({ offsetSec: null, reason: 'analyze-refused' }).offsetSec === null);
       T.eq('two measured companions over one session refuse, never pick one', D.clockAlignment([comp(), comp({ offsetSec: 1400 })], start).reason, 'companions-overlap');
 
-      /* 8 · APPLY ONCE. The decoded set moves before the session build; a second call is a no-op. */
-      var rec = { clock: { t0Ms: start, dateAnchorMs: dev(2026, 11, 23, 0, 0), offsetMin: null }, annotations: [{ onsetSec: 60, tMs: start + 60000 }] };
-      var set = { EVE: rec };
-      D.shiftEdfSet(set, -4903905);
-      D.shiftEdfSet(set, -4903905);
-      T.eq('the record start moves by the shift exactly once', rec.clock.t0Ms, start - 4903905);
-      T.eq('each annotation moves with it', rec.annotations[0].tMs, start + 60000 - 4903905);
-      T.eq('the date anchor follows the start across midnight', rec.clock.dateAnchorMs, dev(2026, 11, 22, 0, 0));
+      /* 8 · DECLARE, NEVER SHIFT (board #9704; INV3/INV4 of CPAPDEX-STR-SUMMARY-INGEST). The module has
+         no function that moves a decoded set, so no path can shift device time, once or twice. */
+      T.eq('CpapDsp exposes no shifter of device time', typeof D.shiftEdfSet, 'undefined');
 
       /* 9 · STR. An aligned night's STR boundaries take the companion shift, additively (INV3), and the
          acquisition-evidence envelope does not shift them a second time. */
@@ -1403,7 +1398,9 @@
         var thH = setH.PLD || setH.BRP || setH.SA2;
         var compH = comp({ hostZoneMin: -300, windowDeviceEpochS: win(thH.clock.t0Ms, -240) });
         var al0 = env.CPAPDex.compute({ edfSets: [setH], clockCompanions: [compH] });
-        T.eq('the headless compute moves the night start by the measured shift', al0.recording.startEpochMs - raw0.recording.startEpochMs, -3600000 - 1300000);
+        T.eq('the headless compute keeps the device start verbatim (INV3)', al0.recording.startEpochMs, raw0.recording.startEpochMs);
+        T.eq('…and declares the measured shift beside it', al0.recording.clockAlignment.shiftMs, -3600000 - 1300000);
+        T.eq('…and leaves every event time on the device axis', JSON.stringify(al0.ganglior_events), JSON.stringify(raw0.ganglior_events));
         T.eq('…and names rung 1 in its export', al0.recording.clockAlignment.rung, 'measured-disciplined');
         T.eq('∅ without a companion it states rung none', raw0.recording.clockAlignment.rung, 'none');
       } else {
