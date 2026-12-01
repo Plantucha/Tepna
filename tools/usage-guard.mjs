@@ -103,7 +103,7 @@ export function parseSince(spec, nowMs = Date.now()) {
   }
   /* An instant needs its zone: `Date.parse` reads a zoneless date-time in the zone of the host and a
      bare date as UTC, so the same flag would name two windows on two machines (Clock Contract §2). */
-  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/.test(s)) {
+  if (/T\d{2}:\d{2}/.test(s) && /(?:Z|[+-]\d{2}:\d{2})$/.test(s)) {
     const t = Date.parse(s);
     if (Number.isFinite(t)) return t;
   }
