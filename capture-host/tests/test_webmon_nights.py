@@ -1587,7 +1587,7 @@ def test_the_hat_column_no_longer_promises_three_corners_in_its_own_name():
 
 
 def test_ecg_ppg_and_motion_clicks_carry_their_own_streams_validity_sidecars(tmp_path):
-    """Nights click -> ECGDex/PPGDex/MotionDex handed the ingest list alone, so the app counted unmeasured
+    """Nights click -> ECGDex/PPGDex/MotionDex/OxyDex handed the ingest list alone, so the app counted unmeasured
     minutes as covered (2026-11-22: ECGDex 99.9 % while `_ECGRUNS` said 31 min unmeasured). EXECUTED over the
     index's own row: each node gets the RUNS/SEAMS companion of ITS streams, no other stream's, and the
     per-device chip keeps only its device's companions."""
@@ -1610,7 +1610,9 @@ def test_ecg_ppg_and_motion_clicks_carry_their_own_streams_validity_sidecars(tmp
         "Polar_VeritySense_0C301E3F_20260919220000_PPGRUNS.txt",
         "Polar_VeritySense_0C301E3F_20260919220000_ACCRUNS.txt",
         "Polar_H10_02849638_20260919220000_ACCRUNS.txt",
+        "Wellue_O2Ring-S_S8AW2100_20260919220000_SPO2RUNS.csv",
     ]
+    (d / "Wellue_O2Ring-S_S8AW2100_20260919220000_SPO2.csv").write_text("Time,SpO2,PR\n")
     for nm in names:
         (d / nm).write_text("at_rel_ms;n\n")
     row = ni.night_entry(str(tmp_path), str(d))
@@ -1639,4 +1641,6 @@ def test_ecg_ppg_and_motion_clicks_carry_their_own_streams_validity_sidecars(tmp
     assert side("e") == sorted(n for n in names if "_ECG" in n or "H10_02849638_20260919220000_ACC" in n)
     assert side("p") == ["Polar_VeritySense_0C301E3F_20260919220000_PPGRUNS.txt"]
     assert side("m") == sorted(n for n in names if "_ACC" in n)
-    assert side("o") == [], "OxyDex is not in this unit"
+    assert [os.path.basename(f) for f in got["o"] if "RUNS" in f or "SEAMS" in f] == [
+        "Wellue_O2Ring-S_S8AW2100_20260919220000_SPO2RUNS.csv"
+    ], got["o"]

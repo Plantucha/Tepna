@@ -2004,10 +2004,11 @@ function nightFiles(n, node, rec, dev){
        from covered ones: night 2026-11-22 read ECGDex coverage 99.9 % while `_ECGRUNS` said 31 min
        unmeasured. The companion is DERIVED from each ingest file by the writer's rule and taken only
        from the night's `sidecars` list, so a sidecar of a stream this node was not handed stays out. */
-    const SIDE_NODES = ['ECGDex', 'PPGDex', 'MotionDex'];
+    const SIDE_NODES = ['ECGDex', 'PPGDex', 'MotionDex', 'OxyDex'];
+    /* OxyDex joins them: the ring's `_SPO2.csv` leaves `_SPO2RUNS.csv` (the same rule, `.csv` for `.txt`). */
     const mate = SIDE_NODES.includes(node) ? SIDE(n).filter(sc => typeof sc === 'string' && ingest.some(f => {
-      const b = f.replace(/\.txt$/, '');
-      return b !== f && (sc === b + 'RUNS.txt' || sc === b + 'SEAMS.txt');
+      const m = /^(.*)\.(txt|csv)$/.exec(f);
+      return m !== null && (sc === m[1] + 'RUNS.' + m[2] || sc === m[1] + 'SEAMS.' + m[2]);
     })) : [];
     const ok = ingest.concat(mate);
     const dropped = v.files.length - ingest.length;
