@@ -3,6 +3,11 @@
 
 # Fused-hat follow-ups — where `beatConfidence` + robust-variance generalize across the Dex fleet
 
+> **Night labels are ordinals, not dates (de-dated 2026-12-01).** Nights 1 to 5 are the nights this
+> brief names, in capture order. The ordinals are local to this brief. A night here is one of the owner's
+> own sleep recordings, and the owner ruled on 2026-09-24 that per-night values stay off the public repo.
+> Run dates and brief filenames keep their dates.
+
 Discovered while building the fused hat: the artifact fragility we fixed for the three-cornered hat is
 **not** trio-specific. `RMSSD`/`SDNN`/`CV`/`MAGE` are all **variance-family estimators with breakdown point
 0**, so the SAME transient that inflated σ_H10 → 9.6 bpm inflates every one of them the same way; and
@@ -12,7 +17,7 @@ that any beat/event series can consume. This is the transfer map, not yet execut
 ## Transfer map (surveyed: the node DSPs compute these)
 | # | finding | target | directness |
 |---|---|---|---|
-| 1 | `beatConfidence` → ECGDex's **own** HRV (`buildNN`/`epochEngine`), not just the trio | ECGDex | **drop-in** — closes the 06-12 loop for ECGDex's own `RMSSD`/`SDNN`/epoch exports. *(Promoted into the parent brief as an explicit step.)* |
+| 1 | `beatConfidence` → ECGDex's **own** HRV (`buildNN`/`epochEngine`), not just the trio | ECGDex | **drop-in** — closes the night 1 loop for ECGDex's own `RMSSD`/`SDNN`/epoch exports. *(Promoted into the parent brief as an explicit step.)* |
 | 2 | `beatConfidence` on the RR series | PulseDex, HRVDex | drop-in structure; each needs an RR-plausibility "quality" channel to stand in for SQI |
 | 3 | **robust / confidence-weighted variance** for `RMSSD`/`SDNN` | all HRV nodes (PulseDex · HRVDex · ECGDex · OxyDex) | principle-direct — same estimator, same fix (weighted or Qₙ-based scale) |
 | 4 | density × quality window gate → **event counts** (a sustained motion segment fabricates false events) | OxyDex **ODI**, CPAPDex **AHI** | principle-transfer; "density" = event rate. Aligns with `DEEP-AUDIT-2026-07-14`'s OxyDex-ODI findings |
@@ -101,7 +106,7 @@ nights** (`desatProfile.artifactCount` vs `events` / `eventsAll`):
 | nights where it removed ≥1 event | **23 of 55 (42 %)** |
 | artifacts as a share of raw ODI-4 | median 0 %, **max 55.6 %** |
 
-⚠ **The decisive night is 2026-07-21: `artifactCount=7, events=0, eventsAll=7`.** Every detected
+⚠ **The decisive night is night 2: `artifactCount=7, events=0, eventsAll=7`.** Every detected
 desaturation that night was an artifact. Without the gate that night scores **ODI-4 = 7 instead of 0** — a
 fully fabricated index, not an inflated one. A median of 0 would, on its own, have read as machinery that
 never fires; it fires on 42 % of nights and decides the verdict on at least one.
@@ -250,25 +255,25 @@ reimplementation, not the shipped detector — the same trap as a fake written b
 
 ### ⚠ Do 1 (ECGDex-own-HRV) — MEASURED 2026-08-18: the target is wrong, and the leverage is 0.19 %
 
-Parent step 7 asks to feed `beatConfidence` into ECGDex's own pipeline **"so the 06-12 burst no longer
+Parent step 7 asks to feed `beatConfidence` into ECGDex's own pipeline **"so the night 1 burst no longer
 inflates ECGDex's `RMSSD`/`SDNN`/epoch exports"**, and notes the cost: *"Moves ECGDex outputs ⇒ re-bundle +
 fixture regen"*. Both halves of that were measured over **55 trio nights / 4845 epochs** before paying it.
 
-**1 · At whole-night level the named burst does not stand out.** ECGDex `hrv.rmssd` on 2026-06-12 is
+**1 · At whole-night level the named burst does not stand out.** ECGDex `hrv.rmssd` on night 1 is
 **39.8** against a corpus median of 35.8 — **rank 9 of 55, 1.11× median**, well inside a 21.5–47.2 range.
 The night aggregate is not inflated in any way a reader could detect.
 
-**2 · At epoch level the spike is real but NOT unique — 06-12 is rank 4 of 55.**
+**2 · At epoch level the spike is real but NOT unique — night 1 is rank 4 of 55.**
 
 | night | epoch peak ÷ that night's median | peak |
 |---|---|---|
-| 2026-07-26 | **2.7×** | 96.0 |
-| 2026-08-14 | 2.6× | 89.0 |
-| 2026-08-11 | 2.6× | 87.7 |
-| **2026-06-12** | 2.4× | **96.4** |
+| night 3 | **2.7×** | 96.0 |
+| night 5 | 2.6× | 89.0 |
+| night 4 | 2.6× | 87.7 |
+| **night 1** | 2.4× | **96.4** |
 
-06-12 has the highest *absolute* peak and the 4th highest *relative* one. Three nights exceed it and none
-has ever been named a "burst". **Fixing "the 06-12 burst" fixes one member of a class nobody has scoped.**
+Night 1 has the highest *absolute* peak and the 4th highest *relative* one. Three nights exceed it and none
+has ever been named a "burst". **Fixing "the night 1 burst" fixes one member of a class nobody has scoped.**
 
 **3 · The class is small.** Epochs above 2× their own night's median: **9 of 4845 = 0.19 %**, on **7 of 55
 nights (13 %)**; within an affected night they are a median 1.1 % of its epochs. At ≥1.5× it is 40 of 55
