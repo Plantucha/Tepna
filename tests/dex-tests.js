@@ -107564,6 +107564,25 @@
       }
       T.ok('ANTI-VACUITY · the index/fs form misses the counter by > 100 ms on the plant', worstL > 100, 'worst ' + worstL.toFixed(1) + ' ms');
       T.ok('the counter axis reproduces the device counter (< 1 ms)', worstC < 1, 'worst ' + worstC.toFixed(3) + ' ms');
+      /* AN OMITTED `opts.axis` IS A DECISION, SO IT IS MEASURED HERE AND NOT READ OFF A COMMENT.
+         PR #4783 moved that fallback to `counter` on 2026-11-10, and the five inheriting callers
+         declared `linear` until 2026-12-01. This leg runs the fallback on the plant above: it must
+         reproduce the explicit counter leg exactly and must NOT reproduce the index form. */
+      var posns = [0, 1000, N1 - 1, N1 + 1, N1 + N2 - 1];
+      var tDefault = Array.from(PS.rPeakTimesOnAxis(rec, posns));
+      var tCounter = Array.from(PS.rPeakTimesOnAxis(rec, posns, PS.axisOpts('counter')));
+      var tLinear = Array.from(PS.rPeakTimesOnAxis(rec, posns, PS.axisOpts('linear')));
+      T.eq('an omitted axis IS the counter axis, byte for byte', tDefault.join(','), tCounter.join(','), 'the #4783 fallback');
+      T.ok(
+        'ANTI-VACUITY · and it is not the linear axis on this plant',
+        Math.max.apply(
+          null,
+          tDefault.map(function (v, j) {
+            return Math.abs(v - tLinear[j]);
+          })
+        ) > 100,
+        'worst default-vs-linear gap must exceed 100 ms'
+      );
       var mid = PS.ecgCounterTimeMs(rec, 1000.5),
         a = PS.ecgCounterTimeMs(rec, 1000),
         b = PS.ecgCounterTimeMs(rec, 1001);
@@ -107874,9 +107893,18 @@
          thing it did NOT measure: whether a caller outside the three declared ports still holds a
          private axis.
          Measured 2026-11-25 over the 21 callers below: 7 read the axis from a `--ecg-axis` front
-         door, 7 pinned a bare literal with no reason beside it, and 6 passed no axis at all. None
-         was wrong, because the owner ruling of 2026-11-06 makes `linear` the default. The choice was
-         invisible at 13 of 21 sites, so a flip of the default would have moved 6 files and left 7.
+         door, 7 pinned a bare literal with no reason beside it, and 6 passed no axis at all. The
+         choice was invisible at 13 of 21 sites, so a flip of the default moves the inheriting files
+         and leaves the pinned ones.
+         🔴 CORRECTED 2026-12-01: the sentence that stood here read "None was wrong, because the
+         owner ruling of 2026-11-06 makes `linear` the default". That reading was 15 days stale when
+         it landed. PR #4783 moved the shared default in `rPeakTimesOnAxis` to `counter` on
+         2026-11-10, owner-accepted, after Osprey's #4036 supplied the measurement ruling 2 asked
+         for. So the five inheriting callers time R peaks on the COUNTER axis, and all five
+         declaration blocks named `linear`. The declaration existed to make the axis visible, and it
+         named the wrong one at 5 of 21 sites. The leg below reads the default out of the owning
+         module's own text and holds every inheriting declaration against it, so the next flip of
+         the default reds until those blocks follow it.
          One of the 6 was `pat-ecg-axis-residual.mjs`, whose own head derives `R_linear = R_true − c`
          and therefore depends on the linear axis; it pins the axis now.
          THE FOUR SETS BELOW ARE PUBLISHED, AND THIS GROUP CLASSIFIES EVERY CALLER FROM ITS OWN TEXT
@@ -107969,6 +107997,30 @@
       T.ok('PLANT · and it carries no declaration', !DECL.test(plantText), 'an undeclared caller must read undeclared');
       T.ok('PLANT · and a bare literal reads as pinned', LITERAL_RE.test("rPeakTimesOnAxis(r, p, { axis: 'linear' })"), 'the literal matcher must see a pin');
       T.ok('PLANT · a prose mention of the axis does not read as a pin', !LITERAL_RE.test('the axis is linear by default'), 'prose must not satisfy the literal matcher');
+      /* THE INHERITED AXIS IS READ, NEVER RESTATED. `rPeakTimesOnAxis` owns the fallback, so its
+         own text is the one source for what an inheriting caller gets. */
+      var DEFAULT_RE = /const axis = opts && opts\.axis \? opts\.axis : '(linear|piecewise|counter)';/;
+      var ownerText = TT[OWNER] || '';
+      var defM = DEFAULT_RE.exec(ownerText);
+      T.ok('ANTI-VACUITY · the shared axis default is readable in the owning module', !!defM, OWNER + ' must state its fallback');
+      var sharedDefault = defM ? defM[1] : null;
+      var TOKEN_RE = /INHERITED AXIS IS `(linear|piecewise|counter)`/;
+      var mismatched = INHERITS.filter(function (f) {
+        var m = TOKEN_RE.exec(TT['tools/' + f] || '');
+        return !m || m[1] !== sharedDefault;
+      }).sort();
+      T.eq('every inheriting caller declares the axis the shared default actually gives it', mismatched.join(', '), '', 'shared default reads ' + String(sharedDefault));
+      /* PLANT · the leg above must red on a token naming any axis OTHER than today's default —
+         which is the shape of the 2026-11-25 defect — and on a block with no token at all. The
+         plant picks the wrong axis from the default it read, so a LEGITIMATE future flip of the
+         default does not red this leg. */
+      var wrongAxis = ['linear', 'piecewise', 'counter'].filter(function (a) {
+        return a !== sharedDefault;
+      })[0];
+      var plantStale = 'INHERITED AXIS IS `' + wrongAxis + '`. inherits the program default';
+      T.ok('PLANT · a token naming any axis but the default reds', TOKEN_RE.exec(plantStale)[1] !== sharedDefault, 'declared `' + wrongAxis + '` against a `' + String(sharedDefault) + '` default');
+      T.ok('PLANT · a block with no token reads as mismatched', !TOKEN_RE.test('This tool names no axis anywhere.'), 'an absent token is not a declaration');
+      T.ok('PLANT · prose naming an axis does not satisfy the token', !TOKEN_RE.test('the inherited axis is counter today'), 'only the token line declares');
       T.eq(
         'the four sets cover the population exactly',
         String(1 + FLAG.length + PINNED.length + INHERITS.length),

@@ -526,7 +526,10 @@ async function main() {
     try {
       /* AXIS, DECLARED 2026-11-25 for row 2026-09-26-pat-ecg-index-axis-is-not-the-h10-sample-clock.
          This tool names no axis anywhere, so it passes none and inherits the program default.
-         The axis is therefore `linear` today, and a flip of the program default moves these numbers. */
+         INHERITED AXIS IS `counter`. CORRECTED 2026-12-01: this block read `linear` from 2026-11-25,
+         and PR #4783 had already moved the shared default on 2026-11-10, owner-accepted. So every
+         number here is a counter-axis number, and a later flip of the program default moves them.
+         The suite group `pat · ecg-axis · declared` holds this token against the shared default. */
       E = ecgRpeakTimes(readFileSync(paired.eF, 'utf8'), runsOf(paired.eF, 'ECG'), { refine: true });
       P = ppgFootTimes(readFileSync(paired.pF, 'utf8'), runsOf(paired.pF, 'PPG'));
       acc = parseAcc(readFileSync(accPath, 'utf8'));

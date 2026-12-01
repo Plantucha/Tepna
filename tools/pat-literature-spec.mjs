@@ -86,8 +86,11 @@ const arg = (k, d) => {
 const DIR = arg('--dir', null);
 const ONLY = arg('--night', null);
 const SITE = arg('--site', 'ankle'); // which PPG corner to pair the ECG against
-const ECG_AXIS = arg('--ecg-axis', 'linear'); /* owner ruling 2026-11-06: measure first, so the
-   default stays the index form every published PAT number was computed on. */
+const ECG_AXIS = arg('--ecg-axis', 'linear'); /* the default stays the index form every published
+   PAT number here was computed on. The REASON changed on 2026-11-10: owner ruling 2026-11-06 said
+   measure first, Osprey's #4036 measured, and PR #4783 moved the SHARED default to `counter`,
+   owner-accepted. So this front door now diverges from the program default by choice, for
+   continuity with its own published numbers, and flipping it is an owner / PAT-program call. */
 /* A typoed axis must refuse at the front door. The night loop below absorbs a throw out of the
    extractor and reads it as a night whose detector failed, so without this check `--ecg-axis
    bogus` exits 0 over 0 scored nights — a verdict about something never examined. */
