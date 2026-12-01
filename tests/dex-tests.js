@@ -23061,6 +23061,52 @@
       T.ok('CONTROL · the same scan MATCHES a planted copy of the retracted claim', '# produce two copies on one spindle, the exact failure'.indexOf('one spindle') !== -1, 'planted text matches');
     });
 
+    /* BUILD-DOCS --check SEES EACH DRIFT CLASS — Shrike MUT build-docs (2026-12-01): five detectors
+       could be deleted with every gate green, because `--check` only ever ran on a tree expected to pass.
+       Each leg plants ONE drift in a settled temp tree and asserts exit 1 AND the planted path BY NAME, so
+       a detector that reads a different file cannot answer for it. */
+    group('build-docs --check reds each planted drift class by name', 'tools · build-docs · drift probe', function (T) {
+      var probe = env.buildDocsDriftProbe;
+      if (!probe) {
+        T.skip('env.buildDocsDriftProbe provided to the runner', 'Node-lane only (spawns build-docs in a temp tree) — the browser lane cannot spawn');
+        return;
+      }
+      var app = function (txt) {
+        return function (buf) {
+          return Buffer.concat([buf, Buffer.from(txt)]);
+        };
+      };
+      var r = probe([
+        { name: 'page', rel: 'docs/Glossary.html', edit: app('\n<!-- drift -->\n') },
+        { name: 'asset', rel: 'docs/assets/icons/tepna-512.png', edit: app('x') },
+        { name: 'artifact', rel: 'docs/sitemap.xml', edit: app('\n<!-- drift -->\n') },
+        {
+          name: 'release-date',
+          rel: 'RELEASE-MANIFEST.json',
+          edit: function (buf) {
+            var j = JSON.parse(String(buf));
+            j.releases[j.releases.length - 1].date = 'not-a-date';
+            return Buffer.from(JSON.stringify(j, null, 2));
+          }
+        }
+      ]);
+      var by = {};
+      r.results.forEach(function (x) {
+        by[x.name] = x;
+      });
+      T.eq('CONTROL · the settled temp tree reads current', r.control.status, 0, r.control.out.slice(-300));
+      T.ok('…and says so', /docs\/ current/.test(r.control.out), r.control.out.slice(-300));
+      T.eq('a drifted served PAGE reds --check', by.page.status, 1, by.page.out.slice(-300));
+      T.ok('…and STALE names that page', /STALE \(1\): Glossary\.html/.test(by.page.out), by.page.out.slice(-300));
+      T.eq('one drifted byte in a served ASSET reds --check', by.asset.status, 1, by.asset.out.slice(-300));
+      T.ok('…and STALE names that asset', /STALE \(1\): assets\/icons\/tepna-512\.png/.test(by.asset.out), by.asset.out.slice(-300));
+      T.eq('a drifted generated ARTIFACT reds --check', by.artifact.status, 1, by.artifact.out.slice(-300));
+      T.ok('…and STALE names that artifact', /STALE \(1\): sitemap\.xml/.test(by.artifact.out), by.artifact.out.slice(-300));
+      T.eq('an undated newest release REFUSES rather than stamping a wall-clock date', by['release-date'].status, 1, by['release-date'].out.slice(-300));
+      T.ok('…and the refusal names the reason', /carries no dated release record/.test(by['release-date'].out), by['release-date'].out.slice(-300));
+      T.eq('CONTROL · the tree reads current again after every plant is restored', r.after.status, 0, r.after.out.slice(-300));
+    });
+
     /* ⏱ A KILLED CHILD IS NOT A FAILED SELFTEST — row
        2026-11-08-seven-control-legs-read-a-killed-child-as-a-failed-selftest. The eight CONTROL legs
        in this file route through `dexExitWas` now. This group holds the discriminator itself, so an
