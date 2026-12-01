@@ -126,7 +126,14 @@
       syy += wi * y[i] * y[i];
     }
     const den = sw * sxx - sx * sx;
-    if (Math.abs(den) < 1e-12) return { slope: null, intercept: null, r2: null };
+    /* ∅ THE DEGENERACY TEST IS RELATIVE, because `den` carries the SCALE of x. A flat x reaches
+       `den === 0` only where x is exact in binary: 600 samples of 0.5 give exactly 0, and 600 samples
+       of 0.4 leave -1.9e-9, which clears an ABSOLUTE 1e-12 floor and then fits a slope out of rounding
+       noise alone. Measured 2026-12-01 on this file at `f76a4efce`: a flat x of 0.1 answered a slope of
+       10.18 and 1/3 answered -320, against y = i mod 7 over 600 points. Against the scale of the sums
+       both flat series read 0 or 3.3e-14, while a real series reads near 1. `cpapdex-cross.js` carries
+       the same test since #5844. `!(x > y)` also answers null for a NaN. */
+    if (!(Math.abs(den) > 1e-9 * Math.abs(sw * sxx))) return { slope: null, intercept: null, r2: null };
     const slope = (sw * sxy - sx * sy) / den,
       intercept = (sy - slope * sx) / sw;
     const num = sw * sxy - sx * sy;
