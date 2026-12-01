@@ -106387,7 +106387,11 @@
       T.eq('EEGDex · an empty label renders no disc (eegdex G1)', env.EegRegistry.badgeForLabel('', true), '');
 
       /* G2 (cpap): a lower-case abbreviation from prose still finds its glossary entry. */
-      T.eq('CPAPDex · glossary folds case: "ahi" and "Ahi" read as "AHI"', [env.CpapRegistry.glossary('ahi'), env.CpapRegistry.glossary('Ahi')], [env.CpapRegistry.glossary('AHI'), env.CpapRegistry.glossary('AHI')]);
+      T.eq(
+        'CPAPDex · glossary folds case: "ahi" and "Ahi" read as "AHI"',
+        [env.CpapRegistry.glossary('ahi'), env.CpapRegistry.glossary('Ahi')],
+        [env.CpapRegistry.glossary('AHI'), env.CpapRegistry.glossary('AHI')]
+      );
       T.ok('CPAPDex · …and "AHI" has an entry, so the leg above compares something', typeof env.CpapRegistry.glossary('AHI') === 'string' && env.CpapRegistry.glossary('AHI').length > 0);
 
       /* pulsedex D1: the owner graded vo2gt `measured` (2026-08-04, AUDIT-FOLLOWUPS §5.3) — the one
