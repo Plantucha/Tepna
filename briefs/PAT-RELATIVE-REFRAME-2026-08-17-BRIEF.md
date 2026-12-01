@@ -122,13 +122,18 @@ precondition to check per night, not a refutation.
 
 ## 3 · The proposal
 
+> **Night labels are ordinals, not dates (de-dated 2026-11-30).** Nights 1 to 20 are the nights this
+> brief names, in capture order. The ordinals are local to this brief. A night here is one of the owner's
+> own sleep recordings, and the owner ruled on 2026-09-24 that per-night values stay off the public repo.
+> Run dates and brief filenames keep their dates.
+
 1. **Ship ΔPAT, not PAT.** New estimand: per-beat lag from nearest-fiducial pairing (no window),
    detrended by a rolling median (~60 s), **segmented by BLE connection** (the sidecar records the
    boundaries); an *event* is a fall ≥ Θ ms sustained ≥ N beats. Publish a **PTT-arousal index**
    (events/h) per night, `experimental` tier, labelled **autonomic** — never as BP and never as
    "vascular" (Payne's closing sentence is the citation for that restraint).
 2. **Validate against the CPAP corpus, which is already on disk.** 189+ nights of device-scored
-   events (extendable to 2026-08-16 from vigil) overlap the O2Ring nights; `event-coupling.js`'s
+   events (extendable to night 14 from vigil) overlap the O2Ring nights; `event-coupling.js`'s
    circular-shift null is the right instrument, and the κ/pb-agreement machinery (with its
    degenerate-margin refusal) transfers as-is. Success is Katz/Schwartz-shaped: event-level lift
    above the shifted null, night-level index correlating with the device's AHI.
@@ -168,10 +173,10 @@ precondition to check per night, not a refutation.
       offset is CONSTANT within a connection — a within-connection difference cancels it exactly,
       which is why `segments` (connection spans) gate runs"*. So the measurement needs real
       **connection boundaries**, which `patDipEvents` already consumes as `opts.segments`.
-      The local `uploads/captures` corpus (6 nights, 2026-07-31 → 08-16) **does not carry them**. Its
+      The local `uploads/captures` corpus (6 nights, night 7 → night 14) **does not carry them**. Its
       only structured file is `QC-SUMMARY.json`, which has `sessions` but zero occurrences of
       `connection`/`segment`/`disconnect`. ⚠️ **`sessions` are NOT connections** — tempting, because on
-      2026-08-14 there are exactly 3 sessions and 3 Verity `_PPG.txt` files, so they look
+      night 12 there are exactly 3 sessions and 3 Verity `_PPG.txt` files, so they look
       interchangeable. But the first session spans **43 123 s (12 h)**, and a single BLE link does not
       survive that here (the Verity writer drops it on a ~90 s cadence in SDK mode). A session is a
       capture-host recording span; a connection is finer, and substituting one for the other would
@@ -187,12 +192,12 @@ precondition to check per night, not a refutation.
 
       | night | LINK files | Verity connections | H10 connections |
       |---|---|---|---|
-      | 2026-07-31 | 2 | 243 | 23 |
-      | 2026-08-11 | 12 | 17 | 2 |
-      | 2026-08-13 | 9 | 327 | 4 |
-      | 2026-08-14 | 12 | 16 | 2 |
-      | 2026-08-15 | 8 | 20 | 5 |
-      | 2026-08-16 | 5 | 17 | 1 |
+      | night 7 | 2 | 243 | 23 |
+      | night 9 | 12 | 17 | 2 |
+      | night 11 | 9 | 327 | 4 |
+      | night 12 | 12 | 16 | 2 |
+      | night 13 | 8 | 20 | 5 |
+      | night 14 | 5 | 17 | 1 |
 
       **6 nights of 6, against a done-when that asks for ≥ 5.** So this item is NOT data-blocked; it is
       unstarted.
@@ -214,10 +219,10 @@ precondition to check per night, not a refutation.
 
       | night | Verity spans ≥300 s | scored | med \|Δ\| | max \|Δ\| |
       |---|---|---|---|---|
-      | 2026-07-31 | 5 | **2** | 76.5 ms | 111.8 ms |
-      | 2026-08-11 / 13 / 14 | 1 each | 0 | — | span too short of beats on BOTH signals |
-      | 2026-08-15 | 0 | 0 | — | no Verity span inside one H10 connection |
-      | 2026-08-16 | — | — | — | no ECG captured |
+      | night 7 | 5 | **2** | 76.5 ms | 111.8 ms |
+      | nights 9, 11 and 12 | 1 each | 0 | — | span too short of beats on BOTH signals |
+      | night 13 | 0 | 0 | — | no Verity span inside one H10 connection |
+      | night 14 | — | — | — | no ECG captured |
 
       **The first run said median \|Δ\| 110.3 ms over 9 connections, and that number is invalid.** It
       gated on the **Verity's** connection spans while pooling H10 beats across the **H10's own**
@@ -253,20 +258,20 @@ precondition to check per night, not a refutation.
 
       | night | spans | scored | med \|Δ\| | max \|Δ\| |
       |---|---|---|---|---|
-      | 2026-07-21 | 2 | 2 | 31.3 | 36.9 |
-      | 2026-07-22 | 6 | 3 | 53.1 | 126.0 |
-      | 2026-07-23 | 3 | 3 | 49.3 | 142.9 |
-      | 2026-07-24 | 5 | 1 | 26.4 | 26.4 |
-      | 2026-07-26 | 5 | 1 | 1.7 | 1.7 |
-      | 2026-07-28 | 1 | 1 | 14.6 | 14.6 |
-      | 2026-07-31 | 5 | 2 | 27.3 | 51.1 |
-      | 2026-08-06 | 3 | 3 | **155.0** | **815.6** |
-      | 2026-08-12 | 3 | 1 | 121.5 | 121.5 |
-      | 2026-08-18 | 1 | 1 | 21.1 | 21.1 |
-      | 2026-08-19 | 8 | 2 | 23.6 | 46.6 |
-      | 2026-08-21 | 6 | 5 | **133.2** | **433.9** |
-      | 2026-08-24 | 4 | 4 | 32.0 | 63.7 |
-      | 2026-08-25 | 2 | 2 | 18.9 | 23.9 |
+      | night 1 | 2 | 2 | 31.3 | 36.9 |
+      | night 2 | 6 | 3 | 53.1 | 126.0 |
+      | night 3 | 3 | 3 | 49.3 | 142.9 |
+      | night 4 | 5 | 1 | 26.4 | 26.4 |
+      | night 5 | 5 | 1 | 1.7 | 1.7 |
+      | night 6 | 1 | 1 | 14.6 | 14.6 |
+      | night 7 | 5 | 2 | 27.3 | 51.1 |
+      | night 8 | 3 | 3 | **155.0** | **815.6** |
+      | night 10 | 3 | 1 | 121.5 | 121.5 |
+      | night 16 | 1 | 1 | 21.1 | 21.1 |
+      | night 17 | 8 | 2 | 23.6 | 46.6 |
+      | night 18 | 6 | 5 | **133.2** | **433.9** |
+      | night 19 | 4 | 4 | 32.0 | 63.7 |
+      | night 20 | 2 | 2 | 18.9 | 23.9 |
 
       **POOLED n=31 · median |Δ| 43.8 ms · p90 142.9 ms · max 815.6 ms.**
 
@@ -302,15 +307,15 @@ precondition to check per night, not a refutation.
       (enter −Θ, extend −Θ/2, event = ≥N core beats) fixed a real fragility where one −0.9 Θ noise
       draw split a genuine dip.
 
-### 📊 FIRST FIVE REAL NIGHTS (2026-08-13 → 17, pulled from vigil same day) — measured, and the answer is refusals with names
+### 📊 FIRST FIVE REAL NIGHTS (nights 11 to 15, pulled from vigil same day) — measured, and the answer is refusals with names
 
 | night | ring (finger) leg | ankle (Verity) leg — after the two fixes below |
 |---|---|---|
-| 08-13 | ⊘ floor 128.8 ms | floor 17.1 ms · **76.8 dips/h vs 20.3 chance — lift 3.8** |
-| 08-14 | ⊘ floor 90.0 ms | floor **4.9 ms** · **33.2 dips/h vs 2.1 chance — lift 15.6**, median depth 36.6 ms |
-| 08-15 | ⊘ floor 142.4 ms | ⊘ floor 1184 ms (no well-overlapping session pair found) |
-| 08-16 | ⊘ floor 84.0 ms | floor 9.8 ms · **64.0 dips/h vs 12.3 chance — lift 5.2** |
-| 08-17 | ⊘ no pair | ⊘ no overlapping pair |
+| night 11 | ⊘ floor 128.8 ms | floor 17.1 ms · **76.8 dips/h vs 20.3 chance — lift 3.8** |
+| night 12 | ⊘ floor 90.0 ms | floor **4.9 ms** · **33.2 dips/h vs 2.1 chance — lift 15.6**, median depth 36.6 ms |
+| night 13 | ⊘ floor 142.4 ms | ⊘ floor 1184 ms (no well-overlapping session pair found) |
+| night 14 | ⊘ floor 84.0 ms | floor 9.8 ms · **64.0 dips/h vs 12.3 chance — lift 5.2** |
+| night 15 | ⊘ no pair | ⊘ no overlapping pair |
 
 ### 🔧 The first ankle diagnosis was WRONG, and correcting it is what made the leg readable
 
@@ -329,7 +334,7 @@ statistic whose reference comes from the data it tests cannot fail". Two fixes:
 
 Plus a **chance line beside every index**: expected ≥N-core-run rate from noise alone, with
 `p = P(dev ≤ −Θ)` *measured*, not assumed Gaussian — deliberately optimistic (independence), so an
-index *near* it is certainly noise while an index above it is only candidate signal. On 08-13 that
+index *near* it is certainly noise while an index above it is only candidate signal. On night 11 that
 line is what converts "76.8 dips/h" from a headline into "3.8× a 20.3/h chance floor".
 
 **Where this leaves the estimand:** the ankle leg produces PTT-arousal-shaped numbers on its first
@@ -344,7 +349,7 @@ optics (18.9 ms) are in the unread `_PPG2W.txt`, which needs a timing story firs
 story is above: one wrong diagnosis, two real fixes, and then readable nights.
 
 **The fold itself (same five nights, all three Dexes + Integrator):** 4/5 nights are full trios
-(7.5–8.1 h three-way overlap; 08-17 has no O2Ring anchor). The new PB detector emits on **0/4**
+(7.5–8.1 h three-way overlap; night 15 has no O2Ring anchor). The new PB detector emits on **0/4**
 nights (36 % base rate corpus-wide), the three-observer fusion corroborates 0/4, and κ vs the CPAP
 **correctly REFUSES** — "the device scored PB on NO night (n=4) — one rater never varied" — the
 degenerate-margin guard's first firing on live data.
@@ -354,7 +359,7 @@ degenerate-margin guard's first firing on live data.
       pair, so the Katz fraction never anchors on itself), coverable-events denominator (the
       `coupleRtoFoot` §2 lesson re-applied), and a null of 10 circular shifts of the dip onsets.
 
-      On the newest five nights exactly ONE anchors: 08-14 at δ = −23.5 min (75 % of desats
+      On the newest five nights exactly ONE anchors: night 12 at δ = −23.5 min (75 % of desats
       explained; kin to the corpus's known ~38–42 min CPAP slowness). There:
 
       | events (coverable) | dips | Katz % | chance % |
