@@ -400,3 +400,83 @@ def test_first_setting_keeps_a_falsy_first_value():
     # `0` is a legitimate setting value and must NOT be confused with absence — the `or` in the
     # old idiom guarded the LIST, never its contents, and that distinction has to survive.
     assert r2p._first_setting([0, 9]) == 0
+
+
+# ── KNOWN ANSWERS: a test that compares two runs cancels the sign (Tern batch 15, R1-R3 and R6) ─────
+# Every expected value below is computed by hand from the container, never by calling the code under
+# test. `_build` puts frame k at STAMP + 2 s + 2.4 s * k, and a frame's stamp is its LAST sample.
+
+
+def _gyro_frame(ns, vals):
+    """An UNCOMPRESSED GYRO frame (frame_type 0), int16 x, y, z per sample, no trailing bytes."""
+    body = b"".join(struct.pack("<hhh", *v) for v in vals)
+    return bytes([pmd.GYRO]) + struct.pack("<Q", ns) + b"\x00" + body
+
+
+def test_R1_every_row_is_stamped_from_the_device_clock_in_2026_with_the_shift_added(tmp_path):
+    res = r2p.convert(_write(tmp_path, _build(nframes=1)))
+    stamps = [r[0] for r in res["rows"]]
+    assert stamps[-1] == _dt.datetime(2026, 8, 3, 12, 1, 22), "the last sample IS the frame stamp"
+    assert stamps[0] == _dt.datetime(2026, 8, 3, 12, 1, 21, 923077), "four 1/52 s steps earlier"
+    assert res["rows"][0][1] == 839073681923076923, "the device's own nanoseconds, exactly"
+    shifted = r2p.convert(_write(tmp_path, _build(nframes=1), "S.REC"), tz_offset_min=-240)
+    assert shifted["rows"][-1][0] == _dt.datetime(2026, 8, 3, 8, 1, 22), "the offset is ADDED, minus four hours"
+    assert shifted["rows"][-1][1] == 839073682000000000
+
+
+def test_R3_the_header_rate_sets_the_sample_spacing_and_the_stream_default_is_only_a_fallback(tmp_path):
+    ns = [r[1] for r in r2p.convert(_write(tmp_path, _build(nframes=1)))["rows"]]
+    assert [b - a for a, b in zip(ns, ns[1:])] == [19230769, 19230770, 19230769, 19230769], (
+        "1/52 s, not the ACC default"
+    )
+    # a header with no rate falls back to the stream's own nominal rate
+    bare = bytearray(_build(nframes=1))
+    bare[0x26:0x2A] = bytes([0x7F, 0x00, 0x00, 0x00])  # the rate TLV becomes an unknown id, so none is read
+    res = r2p.convert(_write(tmp_path, bytes(bare), "B.REC"))
+    assert res["header"]["fs"] is None
+    nom = pmd.SAMPLE_HZ[pmd.ACC]
+    got = [r[1] for r in res["rows"]]
+    assert got[-1] - got[0] == round(4 * 1e9 / nom) and nom != 52
+
+
+def test_R2_the_spacing_of_a_frame_follows_the_previous_frame_stamp(tmp_path):
+    """Two frames 97.5 ms apart with five samples each: the device's own step is 19.5 ms, inside 10 % of
+    the nominal 19.23 ms, so the second frame is back-timed by 19.5 ms and not by the nominal step."""
+    t0 = _dt.datetime.fromisoformat(STAMP) + _dt.timedelta(seconds=2)
+    data = _header(rate=52, res=16, ch=3) + _acc_frame(_ns(t0)) + _acc_frame(_ns(t0) + 97_500_000)
+    rows = r2p.convert(_write(tmp_path, data))["rows"]
+    second = [r[1] for r in rows[5:]]
+    assert [b - a for a, b in zip(second, second[1:])] == [19_500_000] * 4
+    first = [r[1] for r in rows[:5]]
+    assert first[-1] - first[0] == 76_923_077, "the first frame has no predecessor and uses the nominal step"
+
+
+def test_R2_the_gyro_scale_comes_from_the_header_range_and_resolution(tmp_path):
+    hdr = _header(rate=52, res=16, ch=3) + bytes([0x02, 0x01]) + struct.pack("<H", 500)
+    t0 = _dt.datetime.fromisoformat(STAMP) + _dt.timedelta(seconds=2)
+    data = hdr + _gyro_frame(_ns(t0), [(16384, -16384, 1)] * 5)
+    res = r2p.convert(_write(tmp_path, data, "G.REC"))
+    assert res["meas"] == "gyro"
+    assert res["rows"][0][2] == (250.0, -250.0, 500 / 32768), "500 dps over 2^15 counts, per axis"
+    # no range setting: the stream's own default range applies
+    res2 = r2p.convert(
+        _write(tmp_path, _header(rate=52, res=16, ch=3) + _gyro_frame(_ns(t0), [(16384, 0, 0)] * 5), "G2.REC")
+    )
+    assert res2["rows"][0][2][0] == 2000 * 16384 / 32768
+
+
+def test_R6_the_written_rows_carry_the_decoded_values_as_text_in_psl_column_order(tmp_path):
+    res = r2p.convert(_write(tmp_path, _build(nframes=1)))
+    dest = str(tmp_path / "o.txt")
+    r2p.write_psl(res, dest)
+    lines = open(dest).read().splitlines()
+    assert lines[1] == "2026-08-03T12:01:21.923;839073681923076923;10;20;1000"
+    assert lines[5] == "2026-08-03T12:01:22.000;839073682000000000;14;24;1004"
+    # a scaled (float) value is written to whole units, never as a repr; no range setting means the default 2000 dps
+    t0 = _dt.datetime.fromisoformat(STAMP) + _dt.timedelta(seconds=2)
+    g = r2p.convert(
+        _write(tmp_path, _header(rate=52, res=16, ch=3) + _gyro_frame(_ns(t0), [(16384, -16384, 1)] * 5), "G.REC")
+    )
+    gd = str(tmp_path / "g.txt")
+    r2p.write_psl(g, gd)
+    assert open(gd).read().splitlines()[1].endswith(";1000;-1000;0")
