@@ -1,9 +1,15 @@
 {
- "what": "Five pins for the ECG line’s stage-formula evaluator. `model` pins the shipped model file by its digest and id, so a re-fit cannot slip in under the same name. `shape` pins what the file asks the engine to hold, so a kind the code lost reds here and not in a posterior. `lowrank` pins the SECOND committed file, the one the heart line adopted on 2026-11-29, whose first pass asks for the pass kind the shipped file does not. `parity` names the night and the tolerance; the posteriors themselves live beside the features, in the file `parity.features_from` names, because the fit stored each model’s with it. `refusal` holds the node policy Kestrel ruled, so the node’s own values are pinned and not retyped.",
+ "what": "Six pins for the ECG line’s stage-formula evaluator. `model` pins the EARLIER fit of this line by its digest and id, so a re-fit cannot slip in under the same name. `inlined` names the file `ECGDex.html` carries as its built-in model, and leg 8 of the wiring group holds that name against the shell’s own data block. `shape` pins what the earlier fit asks the engine to hold, so a kind the code lost reds here and not in a posterior. `lowrank` pins the file the heart line adopted on 2026-11-29, which the bundle inlines since 2026-11-30, and whose first pass asks for the pass kind the earlier fit does not. `parity` names the night and the tolerance; the posteriors themselves live beside the features, in the file `parity.features_from` names, because the fit stored each model’s with it. `refusal` holds the node policy Kestrel ruled, so the node’s own values are pinned and not retyped.",
  "model": {
   "file": "ecg-two-pass-f4-lab-2026-11-24.json",
   "sha256_16": "aea16fa1d3ebb317",
   "id": "ecg-two-pass-f4-lab-2026-11-24"
+ },
+ "inlined": {
+  "bundle": "ECGDex.html",
+  "file": "ecg-two-pass-f8o8-lab-2026-11-29.json",
+  "since": "2026-11-30",
+  "why": "The file the shell’s `ecBuiltinModel` data block carries, so it is the fit the node’s own posterior comes from. It is the file the `lowrank` block pins. The wiring group reads this name rather than a literal of its own, so a pull request that swaps the inlined fit must move this pin with the shell, and a shell naming a file no pin holds reds."
  },
  "shape": {
   "schema": "tepna.stage-formula/1",
@@ -57,7 +63,7 @@
   "prepared_columns": 361
  },
  "lowrank": {
-  "why": "NOT the shipped file. The heart line adopted this fit on 2026-11-29 and its first pass reads the kind `lowrank-softmax`, which no shipped file asks of the engine yet. It is pinned and scored here so the kind is exercised by a file the fit itself wrote, and so an engine that loses the kind, or holds it wrongly, reds against stored posteriors rather than against nothing. Its three cases are stored under its own id beside the features.",
+  "why": "THE FILE THE BUNDLE INLINES, since 2026-11-30. The heart line adopted this fit on 2026-11-29 and its first pass reads the kind `lowrank-softmax`, which the earlier fit does not ask of the engine. So this is the only file in this repository that scores that kind, and an engine that loses the kind, or holds it wrongly, reds against stored posteriors rather than against nothing: a wrong sign, a transposed `V` or a dropped standardising step still answers four classes for every epoch. Its three cases are stored under its own id beside the features.",
   "model": {
    "file": "ecg-two-pass-f8o8-lab-2026-11-29.json",
    "sha256_16": "83ab69edfc427743",
