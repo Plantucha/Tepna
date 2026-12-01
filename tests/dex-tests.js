@@ -108295,6 +108295,93 @@
       T.eq('…and coverage reports the SaO₂ channel as measured', unaligned.spo2CoveragePct, 100);
     });
 
+    /* ∅ THE ADAPTER MANUFACTURED A STILL NIGHT (residue 2026-12-01-the-nsrr-adapter-manufactures-a-still-night).
+       A PSG EDF carries no accelerometer channel, and the adapter wrote a literal `motion: 0` on every
+       row. `computeMotionSleep` counts a row quiet when `r.motion === 0`, so OxyDex published
+       `sleepEff 100.0` for a dataset with no motion signal at all. Both absence detectors are blind to
+       that shape BY CONSTRUCTION: `_motionAbsent` needs the column to hold no finite value, and
+       `_motionColumnStuck` resets its run on every zero deliberately, because a healthy night is over
+       98 % zero. So `_motionUnusable` stayed false and no flag reached the reader.
+
+       Measured 2026-12-01 over 7200 adapter rows, three arms that differ ONLY in this column: the
+       manufactured zero gave sleepEff 100 / motionPct 0 / wasoMin 0 and NO flag, a real 1.8 %-nonzero
+       night gives sleepEff 98.2 / motionPct 1.8 / wasoMin 2.2, and the honest null nulls the whole
+       motion family with `motionColumnAbsent true` beside it. The fabricated night therefore read
+       BETTER than the measured one. Arm 2 is kept as the cost of the old writer, and the CONTROL arm
+       proves the suppression is conditional and not a blanket refusal. The same cascade was removed
+       from the CSV path at `parseCSV` and from the rows path at `_oxyEnsureRows`; this locks the third
+       writer. */
+    group('∅ NSRR adapter — no accelerometer channel writes null, never a still night', 'nsrr-adapter · oxydex-dsp · absence-as-value · regression', function (T) {
+      var N = env.NSRR;
+      var _od = env.OxyDex || env.OxyDSP || env.OXYDSP;
+      var OD = (_od && _od._bare) || _od;
+      T.ok('adapter exposed', !!(N && N.edfToOxyRows), 'window.NSRR missing');
+      if (!N || !N.edfToOxyRows) return;
+      if (!OD || typeof OD.processNight !== 'function') {
+        // NOT a skip: a skip is neither pass nor fail, and this group would then shrink the gate silently.
+        T.ok('OxyDex._bare.processNight is reachable', false, 'not loaded — this group cannot run and must not read as a pass');
+        return;
+      }
+      var t0 = Date.UTC(2026, 5, 10, 22, 0, 0);
+      var n = 7200; // 2 h at 1 Hz — long enough for a post-onset WASO window to exist (`i` starts at 1800)
+      var spo2 = new Array(n),
+        pulse = new Array(n);
+      for (var i = 0; i < n; i++) {
+        spo2[i] = 95 + (i % 4); // SpO₂ and HR VARY in every arm, so nothing below rests on a flat signal
+        pulse[i] = 58 + (i % 9);
+      }
+      var conv = N.edfToOxyRows({ signals: { SpO2: { fs: 1, data: spo2 }, Pulse: { fs: 1, data: pulse } }, clock: { t0Ms: t0 } });
+      T.eq('the adapter returns the full 2 h at 1 Hz', conv.rows.length, n);
+
+      // ── ARM 1 · THE PLANT · the writer itself emits absence ──────────────────────────────────
+      T.eq(
+        'every adapted row carries motion null — a 0 here is a reading the PSG never took',
+        conv.rows.filter(function (r) {
+          return r.motion !== null;
+        }).length,
+        0
+      );
+      var armMotion = function (f) {
+        var out = new Array(n);
+        for (var k = 0; k < n; k++) {
+          var r = conv.rows[k];
+          out[k] = { tMs: r.tMs, t: new Date(r.tMs), spo2: r.spo2, hr: r.hr, motion: f(k) };
+        }
+        return out;
+      };
+      /* The absent arm runs on the adapter's OWN rows, unaltered. A writer that regresses to a
+         literal 0 therefore reds every assertion below, not only the row-shape one above. */
+      var absent = OD.processNight(conv.rows, 'nsrr-absent.csv');
+      T.eq('the whole motion-sleep family is null, not a perfect score', absent.motSleep, null);
+      T.eq('motionPct is an explicit null', absent.stats.motionPct, null);
+      T.eq('…and motionColumnAbsent names WHICH fault, so a reader can tell "no accelerometer" from "stuck writer"', absent.stats.motionColumnAbsent, true);
+      T.eq('motionColumnStuck is NOT claimed — the column is absent, not lying', absent.stats.motionColumnStuck === undefined || absent.stats.motionColumnStuck === null, true);
+      T.eq('the WASO proxy goes with it', absent.sleepArch ? absent.sleepArch.wasoMin : null, null);
+
+      // ── ARM 2 · what the old `motion: 0` bought — the number a reader could not catch ────────
+      var zeroed = OD.processNight(
+        armMotion(function () {
+          return 0;
+        }),
+        'nsrr-zero.csv'
+      );
+      T.eq('a manufactured all-zero column publishes a PERFECT sleep efficiency', zeroed.motSleep.sleepEff, 100);
+      T.eq('…with motionPct 0 and wasoMin 0 beside it', [zeroed.stats.motionPct, zeroed.sleepArch ? zeroed.sleepArch.wasoMin : null], [0, 0]);
+      T.eq('…and NO absence flag, which is why the writer had to change', zeroed.stats.motionColumnAbsent === undefined || zeroed.stats.motionColumnAbsent === null, true);
+
+      // ── ARM 3 · CONTROL · a real motion column still reports its value ───────────────────────
+      var real = OD.processNight(
+        armMotion(function (k) {
+          return k % 55 === 0 ? 1 : 0; // 131 of 7200 samples nonzero = 1.8 %, a quiet but MEASURED night
+        }),
+        'nsrr-real.csv'
+      );
+      T.eq('CONTROL · a measured 1.8 %-nonzero night keeps sleepEff', real.motSleep.sleepEff, 98.2);
+      T.eq('CONTROL · …and motionPct and wasoMin', [real.stats.motionPct, real.sleepArch ? real.sleepArch.wasoMin : null], [1.8, 2.2]);
+      T.eq('CONTROL · …and raises no absence flag', real.stats.motionColumnAbsent === undefined || real.stats.motionColumnAbsent === null, true);
+      T.eq('the manufactured night read BETTER than the measured one — 100 over 98.2', zeroed.motSleep.sleepEff > real.motSleep.sleepEff, true);
+    });
+
     /* ════ 21c-bis · THE ODI-4 → AHI SURROGATE (deep-scout §AD, the last adapter residue) ════
        OxyDex's ODI-4→AHI surrogate is `ahiODI4 = +(odi4Rate * 1.1).toFixed(1)` (oxydex-dsp.js,
        `computeAHIestimates`). That ×1.1 had NO known-answer test anywhere in the suite: every existing
