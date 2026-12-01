@@ -134174,6 +134174,138 @@
       );
     });
 
+    group(
+      'Shrike MUT render survivors — cpapdex · ecgdex · eegdex builders pin the refusal, the tie and the unit',
+      'cpapdex-render · ecgdex-render · eegdex-render · render-harness · known-answer · §∅',
+      function (T) {
+        var CR = env.CpapRender,
+          UI = env.ECGUI,
+          EU = env.EEGUI;
+        if (!(CR && CR.ahiByHourBuckets && UI && UI.lineChart && UI.hypnogram && EU && EU.hypModal && EU.spectroHtml)) {
+          T.skip('CpapRender, ECGUI and EEGUI builders wired', 'Node-lane only (run-tests.mjs executes *-render.js headless); the browser lane runs render in iframe rigs so it SKIPs');
+          return;
+        }
+        var H = 3600000;
+
+        /* cpapdex R2 · an unmeasured therapy duration is the one-hour FLOOR, not a two-hour night. */
+        var b0 = CR.ahiByHourBuckets({ sessions: [], therapyHours: null });
+        T.eq('an absent duration draws the one-hour floor', [b0.hours, b0.buckets.length], [1, 1]);
+
+        /* cpapdex R3 · an event at exactly t0 + therapyHours has a time and falls past the window: `outside`. */
+        var b3 = CR.ahiByHourBuckets({ t0Ms: 0, therapyHours: 3, sessions: [{ events: [{ type: 'OA', tMs: 3 * H }] }] });
+        T.eq('an event at the window end is counted outside, in no bar', [b3.buckets, b3.outside, b3.untimed], [[0, 0, 0], 1, 0]);
+
+        /* ecgdex R3 · a NaN sample is no measurement: a series of nothing else draws NO chart (the mutant `p.y != null`
+         counted it, set anyY, and drew a frame over an Infinity domain). A mixed series keeps finite labels. */
+        T.eq(
+          'a series of only NaN draws no chart',
+          UI.lineChart(
+            [
+              { x: 0, y: NaN },
+              { x: 1, y: NaN }
+            ],
+            '#fff',
+            {}
+          ),
+          ''
+        );
+        var lc = UI.lineChart(
+          [
+            { x: 0, y: 1 },
+            { x: 1, y: NaN },
+            { x: 2, y: 3 }
+          ],
+          '#fff',
+          {}
+        );
+        T.ok('a NaN y leaves every axis label finite', typeof lc === 'string' && lc.length > 0 && !/NaN|Infinity/.test(lc), 'chart carries NaN');
+
+        /* ecgdex R5 · with every cadence pair holey the grid falls back to 5 min, the width the caller would pass. */
+        var holey = [
+          { tMin: 0, stage: 'Light' },
+          { tMin: 0, stage: 'REM' }
+        ];
+        T.eq('the derived grid fallback is the 5-min epoch', UI.hypnogram(holey), UI.hypnogram(holey, 5));
+
+        /* eegdex R3 · an absence wins a tie with the scored population. */
+        T.eq('two scored plus two unscored epochs name no stage', EU.hypModal(['Wake', 'Wake', null, null], 0, 4), null);
+        T.eq('a strict scored majority still names its stage', EU.hypModal(['Wake', 'Wake', 'REM', null], 0, 4), 'Wake');
+
+        /* eegdex R4 · a column of one epoch is not "merged": 481 epochs draw 2-epoch columns and a lone last one. */
+        var hyp = [];
+        for (var i = 0; i < 481; i++) hyp.push({ tMs: i * 30000, stage: 'Wake' });
+        var hh = EU.hypnoHtml({ hypnogram: hyp, epochSec: 30 });
+        var titles = hh.match(/title="[^"]*"/g) || [];
+        var lone = titles.filter(function (t) {
+          return !/merged/.test(t);
+        });
+        T.eq('exactly one column is a lone epoch, and it is not called merged', [titles.length >= 241, lone.length >= 1, /1 epochs merged/.test(hh)], [true, true, false]);
+
+        /* eegdex R5 · an absent spindle density prints a dash and its own reason, never a 0. */
+        var ah = EU.archHtml({ architecture: {}, spindles: { density: null, reason: 'no-staged-nrem' } });
+        var sRow = ah.slice(ah.indexOf('Spindles'), ah.indexOf('Spindles') + 400);
+        T.ok('the spindle row reads —', ah.indexOf('Spindles') >= 0 && /—/.test(sRow) && !/>0</.test(sRow.split('no-staged-nrem')[0]), sRow.slice(0, 200));
+
+        /* eegdex R6 · the scored population is nEpochs - nUnscorable, never their sum. */
+        var qh = EU.qualityHtml({ nEpochs: 100, quality: { nEpochs: 100, nUnscorable: 10, analyzablePct: 90 } });
+        T.ok('90 of 100 epochs are scored', /90 of 100 epochs scored/.test(qh), 'sentence missing');
+
+        /* eegdex R7 · bins that carry zero power paint no cell. */
+        var sp = EU.spectroHtml({
+          spectra: {
+            ceilHz: 4,
+            binHz: 1,
+            epochSec: 30,
+            series: [{ bins: [1, 1, 1, 1] }, { bins: [0, 0, 0, 0] }]
+          }
+        });
+        T.ok('one epoch of power paints one rect, the zero epoch none', /\b1 rects paint the rest/.test(sp), (/(\d+) rects paint the rest/.exec(sp) || [])[0]);
+
+        /* eegdex R8 · with no epochSec the axis runs at the 30-s default: 120 epochs span 1.0 h. */
+        var ser = [];
+        for (var k = 0; k < 120; k++) ser.push({ bins: [1, 2, 3, 4] });
+        var sp8 = EU.spectroHtml({ spectra: { ceilHz: 4, binHz: 1, series: ser } });
+        T.ok('the last tick reads 1.0 h', />1\.0 h</.test(sp8) && !/>2\.0 h</.test(sp8), (sp8.match(/>[0-9.]+ h</g) || []).join(' '));
+      }
+    );
+
+    group('Shrike MUT render survivors — glucodex cadence note, day count and AGP name what they did not measure', 'glucodex-render · render-harness · known-answer · §∅', function (T) {
+      var GU = env.GLUUI;
+      if (!(GU && GU.cadNote && GU.durText && GU.agpChart)) {
+        T.skip('env.GLUUI cadNote, durText and agpChart wired', 'Node-lane only (run-tests.mjs executes *-render.js headless); the browser lane runs render in iframe rigs so it SKIPs');
+        return;
+      }
+
+      /* R5 · a refusal with no assumed step says the step is unnamed; it never invents a 5-min one. */
+      var note = GU.cadNote({ cadence: null, cadenceReason: 'cadence-unmeasurable: no delta', cadenceAssumed: null });
+      T.ok('an unnamed step stays unnamed', /an unnamed/.test(note) && !/5-min/.test(note), note.slice(0, 80));
+      T.ok('a named assumed step is printed as named', /10-min/.test(GU.cadNote({ cadence: null, cadenceReason: 'cadence-unmeasurable: x', cadenceAssumed: 10 })), 'the 10-min step missing');
+
+      /* R4 · the day count keeps its fraction. */
+      T.eq('3.5 days active reads 3.5, not 4', GU.durText({ durDays: 3.5 }), '3.5 days active');
+
+      /* R8 · an hour with no median draws nothing: it is neither a point on the line nor a count toward coverage. */
+      var hr = function (h, p) {
+        return { h: h, p10: p == null ? null : p - 20, p25: p == null ? null : p - 10, p50: p, p75: p == null ? null : p + 10, p90: p == null ? null : p + 20 };
+      };
+      var medianPath = function (svg) {
+        var m = /<path d="([^"]*)" fill="none" stroke="[^"]*" stroke-width="2.4"/.exec(svg);
+        return m ? (m[1].match(/[ML]/g) || []).length : -1;
+      };
+      T.eq('four measured hours and one empty hour draw four median points', medianPath(GU.agpChart([hr(0, 100), hr(3, null), hr(6, 110), hr(12, 120), hr(18, 105)])), 4);
+      T.ok('three measured hours plus an empty one are too few for an envelope', /Not enough coverage/.test(GU.agpChart([hr(0, 100), hr(6, null), hr(12, 120), hr(18, 105)])), 'an envelope was drawn');
+    });
+
+    group('Shrike MUT render survivors — ppgdex Poincaré draws nothing from fewer than three intervals', 'ppgdex-render · render-harness · known-answer · §∅', function (T) {
+      var PU = env.PPGUI;
+      if (!(PU && PU.poincare)) {
+        T.skip('env.PPGUI.poincare wired', 'Node-lane only (run-tests.mjs executes *-render.js headless); the browser lane runs render in iframe rigs so it SKIPs');
+        return;
+      }
+      T.eq('two intervals make one pair, and one pair is no cloud', PU.poincare([800, 820], null, null), '');
+      T.ok('three intervals make two pairs and draw', PU.poincare([800, 820, 810], null, null).indexOf('<svg') >= 0, 'no svg');
+    });
+
     /* Selection already happened at declaration time (see group() above) — a group that
        was not selected never RAN, so here we only drop its placeholder from the report.
        `totalGroups` stays the full declaration count, so "N of 134" is still honest. */
