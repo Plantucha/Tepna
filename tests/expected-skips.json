@@ -129,6 +129,8 @@
       "Render execution — surfaced-value known-answer (§RN harness) :: render harness globals wired (env.GluDisp / OxyDex.reviewView / CpapRender.renderReviewView)",
       "Render survivors needing a DOM — hrvdex · integrator · pulsedex · motiondex builders :: fs + vm available",
       "SAMPLE-VALIDITY-ENVELOPE done-when 4 — no NEW caller reads a sample parser without its validity sidecar :: env.validitySidecarScan provided to the runner",
+      "Shrike MUT render survivors — cpapdex · ecgdex · eegdex builders pin the refusal, the tie and the unit :: CpapRender, ECGUI and EEGUI builders wired",
+      "Shrike MUT render survivors — glucodex cadence note, day count and AGP name what they did not measure :: env.GLUUI cadNote, durText and agpChart wired",
       "Stage-lab — GBDT, HMM, kappa, absence and the WFDB adapter (STAGE-LAB) :: StageLab not in env (browser lane — .mjs)",
       "The browser dissent labelling ≡ the node core (a tie is not agreement, in both lanes) :: the node dissent core is not reachable in this lane",
       "The dead-zone rule is armed for the whole tree :: env.biomeCoverage provided to the runner",
