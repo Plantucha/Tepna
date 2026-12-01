@@ -112,6 +112,12 @@ def test_swallowing_fakes_every_shape():
     assert ("method", "lambda", ("a", "k")) in fakes  # attribute-target lambda
     assert ("sleepfake", "lambda", ("a", "k")) in fakes  # name-target lambda
     assert ("seek", "def", ("a", "k")) in fakes
+    # THE LINE OF A LAMBDA-SHAPED FAKE. `mutate_swallow.report` prints `f["line"]` so an operator can
+    # open the fake, and two renames of that key survived (Shrike, 2026-12-01) because the triples above
+    # never read it. FAKES is a line-indexed fixture: `obj.method` is its 16th line, `sleepfake` the 17th.
+    lines = {(f["name"], f["line"]) for f in M.swallowing_fakes(FAKES)}
+    assert ("method", 16) in lines and ("sleepfake", 17) in lines
+    assert ("BleakClient", 8) in lines  # and a setattr-lambda reports the setattr call's own line
     names = {f["name"] for f in M.swallowing_fakes(FAKES)}
     assert "write" not in names, "a method that reads every parameter is not a swallower"
     assert "reads" not in names
@@ -154,6 +160,15 @@ def test_attribute_intersection_and_controls():
     assert r["call_argument"] == 5
     assert r["attributable"] == 2
     assert {row["callee"] for row in r["rows"]} == {"BleakClient", "sleep"}
+    # THE ROW'S `key` IS THE SURVIVOR IT ATTRIBUTES, and nothing read it: two renames of that field
+    # survived Shrike's sweep (2026-12-01), so the instrument could pair the right callee with the wrong
+    # survivor and its own report would look identical. `tools/mutate_swallow.py` prints module, callee
+    # and arg, never the key, so this suite is the only reader there is.
+    assert {row["key"] for row in r["rows"]} == {
+        "-c = BleakClient(a, timeout=20.0) | +c = BleakClient(a, timeout=21.0)",
+        "-await asyncio.sleep(0.5) | +await asyncio.sleep(1.5)",
+    }
+    assert {row["arg"] for row in r["rows"]} == {"kw:timeout", "pos:0"}
     assert r["rows"][0]["fakes"][0]["test"] == "tests/test_mod.py"
     assert r["candidates"] == {"tests/test_mod.py": 7}
     # a fake outside the module's selection cannot have let the mutant survive
