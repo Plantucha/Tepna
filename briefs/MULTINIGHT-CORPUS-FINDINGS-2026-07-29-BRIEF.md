@@ -7,6 +7,11 @@
 
 # Four defects a 37-night fold found that no single night could
 
+> **Night labels are ordinals, not dates (de-dated 2026-12-01).** Nights 1 to 27 are the nights this
+> brief names, in capture order. The ordinals are local to this brief. A night here is one of the owner's
+> own sleep recordings, and the owner ruled on 2026-09-24 that per-night values stay off the public repo.
+> Run dates and brief filenames keep their dates. The corpus window keeps its dates.
+
 Every finding below was invisible to the gates and invisible to a one-night spot-check. Three of them
 are **silent** — no throw, no red, no `lowConfidence`, a plausible number in the export — and the
 fourth is a string that has been identical on every night ever folded. They surfaced only because 37
@@ -15,15 +20,15 @@ nights were folded under one code version and then cross-checked against a secon
 **What was run** (2026-07-28, all exit 0, nothing staged):
 
 ```sh
-rsync vigil:/srv/tepna/captures/ → local            # 1.45 GB; 2026-07-27 was 302 MB of 942 MB locally
+rsync vigil:/srv/tepna/captures/ → local            # 1.45 GB; night 26 was 302 MB of 942 MB locally
 node tools/trio-batch.mjs --src "…/Ecg nightly"        --out uploads/trio   # 25 nights, 117 s
 node tools/trio-batch.mjs --src …/tepna-smoketest/captures --out uploads/trio # 12 nights,  60 s
 node tools/tch-multinight.mjs --dir uploads/trio                             # 37 nights
 node tools/cpap-corpus.mjs --root …/cpap/DATALOG --stats                     # 197 nights, 0 problems
 ```
 
-**37 eligible trio nights**, 2026-06-10 → 07-27 — not the 24 previously on disk; `2026-07-13` and all of
-`2026-07-16..27` had never been folded. The whole fold is **~3 minutes of wall clock at 8 jobs on a
+**37 eligible trio nights**, 2026-06-10 → 07-27 — not the 24 previously on disk; night 17 and all of
+nights 18 to 26 had never been folded. The whole fold is **~3 minutes of wall clock at 8 jobs on a
 24-core host**, which is the first thing worth writing down: this was treated as expensive and is not.
 
 ---
@@ -72,10 +77,10 @@ Pairing the markers and taking the time difference reproduces STR.edf exactly:
 
 | night | CSL `CSR Start`→`CSR End` | % of therapy time | STR.edf `CSR` |
 |---|---|---|---|
-| 2026-06-11 | 1296 s | 4.9 % | 21 min |
-| 2026-06-25 | 1869 s | 7.5 % | 31 min |
-| 2026-06-27 | 924 s | 3.8 % | 15 min |
-| 2026-07-08 | 598 s | 2.8 % | 9 min |
+| night 1 | 1296 s | 4.9 % | 21 min |
+| night 7 | 1869 s | 7.5 % | 31 min |
+| night 9 | 924 s | 3.8 % | 15 min |
+| night 15 | 598 s | 2.8 % | 9 min |
 
 1296 s = 21.6 min, 1869 s = 31.1 min, 924 s = 15.4 min, 598 s = 10.0 min. **`STR.edf`'s `CSR` channel is
 in MINUTES, not percent** — worth stating because reading it as a percentage makes the two sources look
@@ -134,12 +139,12 @@ On 6 of 37 nights the whole-record `hrv.time.rmssd` is not physiologically attai
 
 | night | rMSSD PPG | rMSSD ECG | pnn50 PPG / ECG | `sdnnRobust` | `lowConfidence` |
 |---|---|---|---|---|---|
-| 2026-06-29 | 188.4 ms | 32.3 | 57.2 / 10.2 | 136.2 | `false` |
-| 2026-07-05 | 162.5 | 25.8 | 57.5 / 3.8 | 109.2 | `false` |
-| 2026-07-25 | 108.8 | 30.8 | 47.3 / 8.8 | 85.5 | `false` |
-| 2026-07-18 | 96.0 | 36.6 | 41.9 / 14.3 | 78.0 | `false` |
-| 2026-07-26 | 93.4 | 36.7 | 42.1 / 14.8 | 76.0 | `false` |
-| 2026-07-17 | 91.5 | 41.7 | 42.6 / 17.6 | 87.6 | `false` |
+| night 10 | 188.4 ms | 32.3 | 57.2 / 10.2 | 136.2 | `false` |
+| night 14 | 162.5 | 25.8 | 57.5 / 3.8 | 109.2 | `false` |
+| night 24 | 108.8 | 30.8 | 47.3 / 8.8 | 85.5 | `false` |
+| night 20 | 96.0 | 36.6 | 41.9 / 14.3 | 78.0 | `false` |
+| night 25 | 93.4 | 36.7 | 42.1 / 14.8 | 76.0 | `false` |
+| night 19 | 91.5 | 41.7 | 42.6 / 17.6 | 87.6 | `false` |
 
 Same subject, same night, same window, a chest ECG two feet away reading 26–42 ms.
 
@@ -147,7 +152,7 @@ Same subject, same night, same window, a chest ECG two feet away reading 26–42
 doubling (which is the class `PPGDEX-OPTICAL-DETECTOR` closed — this is a different animal).
 `correctionRatePct` 2.5–13.1, `ledAgreementPct` 96–100, `ppiAgreementPct` 99–100, `motionRejectedPct`
 ≤ 1.7 — every quality field is normal. It is **not** a session-concatenation artifact either: the
-per-epoch `timeseries.epochs[].rmssd` is elevated in *every* epoch (2026-06-29: min 44.4, median 193.3,
+per-epoch `timeseries.epochs[].rmssd` is elevated in *every* epoch (night 10: min 44.4, median 193.3,
 max 283.9), and epoch `lfhf` collapses to **0.1–0.6** against 0.4–5.4 on a clean night — spectral energy
 piled at the RR-series Nyquist, the signature of an **alternating short/long interval sequence**, most
 likely intermittent dicrotic-notch locking in the foot detector.
@@ -170,8 +175,8 @@ at `ppgdex-dsp.js:2601-2602`; the flag-don't-drop pattern with a reason string a
 `:2518-2521` and is already threaded to `hrv.time` / `poincare` / `frequency` at `:3095`. The change is
 an added disjunct plus its reason.
 
-The threshold is not arbitrarily placed: the two next-most-divergent nights, **2026-07-01** (61.7 vs
-64.1) and **2026-07-02** (52.0 vs 57.9), sit just *under* the line — the ordering is real, not a
+The threshold is not arbitrarily placed: the two next-most-divergent nights, **night 11** (61.7 vs
+64.1) and **night 12** (52.0 vs 57.9), sit just *under* the line — the ordering is real, not a
 coincidence of six.
 
 **Why this is P1 and not cosmetic:** PpgDex feeds the Integrator's HRV consensus axis, and the same six
@@ -182,14 +187,14 @@ nights are why PpgDex is the TCH-named culprit on 22 of 37 nights (median σ: EC
 
 ## 3 · P2 — OxyDex integrates a stuck motion column instead of rejecting it
 
-On **2026-07-16 and 2026-07-17** the O2Ring `Motion` column is never zero — every sample sits at ~19–27:
+On **night 18 and night 19** the O2Ring `Motion` column is never zero — every sample sits at ~19–27:
 
 | night | samples with `motion == 0` |
 |---|---|
-| 2026-07-16 | **0.0 %** |
-| 2026-07-17 | **0.0 %** |
-| 2026-07-18 | 18.7 % |
-| 07-19 … 07-28 | 98.1 – 99.8 % |
+| night 18 | **0.0 %** |
+| night 19 | **0.0 %** |
+| night 20 | 18.7 % |
+| nights 21 to 27 | 98.1 – 99.8 % |
 
 OxyDex treats `motion > 0` as motion, so those two nights export `motionPct 100`, `sleepEff 0`,
 `arousalIndex 100`, `wasoPct 100` — **and every motion-*gated* metric (HRV, SampEn, the desat baseline)
@@ -212,31 +217,31 @@ applied to the motion column, and the two are worth doing together.
 > rather than rewritten, per `DEEP-AUDIT-III-FOLLOWUPS` §2: **a brief's fix sketch is a lead to
 > re-derive, not an instruction.** What is actually true:
 >
-> **The fault is per-SOURCE, not per-night.** On 2026-07-16/17/18 the capture host's live BLE stream
+> **The fault is per-SOURCE, not per-night.** On nights 18, 19 and 20 the capture host's live BLE stream
 > wrote a motion field that never returned to zero — but the O2Ring's **own onboard `.dat` backup for
 > the same nights is 94–98 % zero**. The device reports motion correctly; the host's live decode of
 > that byte does not. A folded night merges both sources, so its overall zero-fraction lands at a
 > healthy-looking **50–63 %**, and *any* whole-night fraction test — including the `motionPct == 100`
 > one proposed below — is blind to it. The first implementation used exactly that test and **missed
-> 2026-07-17**, one of the two nights the fix exists for.
+> night 19**, one of the two nights the fix exists for.
 >
 > **The detector that works is the longest contiguous run of non-zero samples**, which asks the
 > question locally and needs no source provenance. Measured over 13 consecutive capture nights:
 >
 > | | longest unbroken all-moving run |
 > |---|---|
-> | 2026-07-16 / 07-17 / 07-18 (faulted) | **110 min · 366 min · 302 min** |
-> | 2026-07-19 … 07-28 (every healthy night) | **3 s – 13 s** |
+> | night 18 / night 19 / night 20 (faulted) | **110 min · 366 min · 302 min** |
+> | nights 21 to 27 (every healthy night) | **3 s – 13 s** |
 >
 > ~500× apart with nothing in between, so the 10-minute threshold is **read off a gap rather than
 > chosen** — 46× above the worst healthy observation, 11× below the smallest fault.
 >
-> **2026-07-18 is therefore decidable after all**, and the "middle band" the next paragraph warns
+> **night 20 is therefore decidable after all**, and the "middle band" the next paragraph warns
 > about does not exist: 18.7 % zero looks like a restless night *by fraction* and is five hours of
 > impossible continuity *by run*. The caution was right in spirit — do not invent a threshold — and
 > wrong in fact: the data had a clean one, just not on the axis this brief assumed.
 
-**Threshold care:** 100 % is the unambiguous case. 2026-07-18 at 81 % nonzero is contaminated but not
+**Threshold care:** 100 % is the unambiguous case. night 20 at 81 % nonzero is contaminated but not
 saturated, and no defensible line separates "restless night" from "partially stuck column" without a
 second opinion. Do **not** invent one — flag at 100 %, and treat the middle band as a question for §6.
 
@@ -252,8 +257,8 @@ else                                     severity = 'Significant burden';
 ```
 
 All **37 of 37** nights read `Moderate burden`. The driver actually spans **`avgScore` 1.19 → 5.21** —
-a 4.4× range that includes the corpus's cleanest night (2026-07-21: ODI3 0.8/h, ODI4 0.0, T90 0.2 %,
-nadir 90 %) and its worst (2026-06-15: ODI3 8.7, ODI4 5.2, nadir 84 %, T90 1.0 %) — and they print the
+a 4.4× range that includes the corpus's cleanest night (night 22: ODI3 0.8/h, ODI4 0.0, T90 0.2 %,
+nadir 90 %) and its worst (night 4: ODI3 8.7, ODI4 5.2, nadir 84 %, T90 1.0 %) — and they print the
 same word. With 28 ranked metrics, `worstScore` is 8–10 on every night, so the first two branches can
 never be entered and `Significant burden` needs an `avgScore` no night reaches. The opener carries zero
 information across the corpus.
@@ -272,12 +277,12 @@ not produce one label.** Pick the option with the owner; do not tune a threshold
 
 ## 5 · Out of suite — two capture-host items (`capture-host/`, no bundle impact)
 
-1. **The stuck `Motion` column** behind §3. It affects 2026-07-16/17 fully and 07-18 partially, then
-   heals by itself from 07-19 — so something *changed*, and finding what is cheaper than guessing.
+1. **The stuck `Motion` column** behind §3. It affects nights 18 and 19 fully and night 20 partially, then
+   heals by itself from night 21 — so something *changed*, and finding what is cheaper than guessing.
    Sibling of the `VIGIL-*` findings series.
-2. **The reconnect storm.** capture.py opens a new file per BLE reconnect: 2026-07-16/17/23 produced
-   **42 / 73 / 99** separate O2Ring `_SPO2.csv` fragments. That is what pushed 07-17 and 07-23 past
-   OxyDex's `durationInflated` guard (07-17: 23,228 samples across an 11.5 h span; 07-23: 7,350 across
+2. **The reconnect storm.** capture.py opens a new file per BLE reconnect: nights 18, 19 and 23 produced
+   **42 / 73 / 99** separate O2Ring `_SPO2.csv` fragments. That is what pushed night 19 and night 23 past
+   OxyDex's `durationInflated` guard (night 19: 23,228 samples across an 11.5 h span; night 23: 7,350 across
    6.9 h) and what dragged ECG analyzable to 57 % / 72 %. `VIGIL-RECONNECT-BACKOFF-AND-LINK-COUNT` is
    the existing owner; this corpus gives it three dated, quantified cases.
 
@@ -285,13 +290,13 @@ not produce one label.** Pick the option with the owner; do not tune a threshold
 
 ## 6 · Explicitly NOT defects — do not re-investigate
 
-- **`stats.durationMin: null` on 2026-07-17 / 07-23** — the `durationInflated` guard working exactly as
+- **`stats.durationMin: null` on night 19 / night 23** — the `durationInflated` guard working exactly as
   designed on a genuinely gappy night. §5.2 is the cause; the guard is the correct response.
 - **`mode: null` in a single-night CPAP export** — correct abstention. It requires `MODE_MIN_NIGHTS` /
   `MODE_MIN_WINDOWS` evidence, and one night genuinely cannot decide CPAP vs APAP.
 - **7 nights excluded by `tch-multinight`** for negative classic variance — the estimator refusing to
   report a boundary fit as a measurement.
-- **Nights that never qualify** (06-13, 06-17, 06-18, 06-26, 07-03, 07-10, 07-28): three-way overlap
+- **Nights that never qualify** (nights 2, 5, 6, 8, 13, 16 and 27): three-way overlap
   0.0–0.8 h, under the 1 h floor. 2026-05-03 → 06-05 is SpO₂-only, pre-H10/Verity.
 
 ## 6.1 · Open questions this fold raised that are NOT fixes
@@ -304,8 +309,8 @@ Recorded so they are not mistaken for either defects or settled results.
   flow-derived CSR are not the same construct, so this may be correct behaviour by both — but it is
   currently unexamined, and §1 is the precondition for examining it.
 - **Device AHI does not predict oximetric burden on this corpus.** `r(AHI, ODI3) = 0.06`,
-  `r(AHI, hypoxic burden) = −0.05`, `r(AHI, nadir) = −0.02` over 37 paired nights. 2026-06-14 scored
-  AHI 1.11 with ODI3 8.4 / burden 16.8 / nadir 85 %; 2026-07-23 scored AHI 8.00 with ODI3 2.9 / burden
+  `r(AHI, hypoxic burden) = −0.05`, `r(AHI, nadir) = −0.02` over 37 paired nights. night 3 scored
+  AHI 1.11 with ODI3 8.4 / burden 16.8 / nadir 85 %; night 23 scored AHI 8.00 with ODI3 2.9 / burden
   0.9 / nadir 87 %. This is a **fusion** question (`briefs/INTEGRATOR-BUILD-BRIEF.md`), and one paired
   corpus of this size is exactly what `PAPERS-ROADMAP` wants for it — but it is an observation about one
   subject, not a validated finding, and must not be graded above its tier.
@@ -354,7 +359,7 @@ re-fold shows ~72 modified files. Stage by explicit path; do not blanket-add and
       with an alternating RR series pins it; `lowConfidenceReason` names the shape violation, not
       coverage.
 - [x] A 100 %-motion OxyDex night nulls its motion-derived family with a stamped reason instead of
-      exporting `sleepEff 0` / `arousalIndex 100`; a fixture built from the 2026-07-16 shape pins it.
+      exporting `sleepEff 0` / `arousalIndex 100`; a fixture built from the night 18 shape pins it.
 - [x] A 37-night fold produces **more than one** severity label; the chosen ladder is owner-ratified.
 - [x] Both gates green per §7 for each node; fixtures re-verified with the hash or the fixture names
       quoted; one changeset per work-unit.
