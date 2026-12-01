@@ -2926,6 +2926,33 @@
       "op": "the maxsplit argument, 1 -> 2",
       "probe": "Ran the ORIGINAL `manifest_reads` and each mutant, built by replacing that one token in the real source, over 211 manifests on 2026-10-25 (Python 3.13.11, linux): 20 single-entry declared paths covering the empty string, `/`, an absolute path to a real file inside the root, an absolute path outside it, `..`, a directory, a NUL byte, the tree's own name with one and with two separators, a doubled separator and a trailing one, plus all 190 pairs of those and the whole set at once. The full returned list was compared each time. 0 of 211 differed for either maxsplit variant, and the `rsplit` variant differed on 21 of the same 211 — so the battery does distinguish a mutant of this line when one is distinguishable. Re-derived on every suite run by `tests/test_mutation_scratch_reuse.py::test_the_RECORDED_equivalence_for_THE_FIRST_SEGMENT_is_RE_DERIVABLE`.",
       "why": "`[0]` OF A LEFT SPLIT IS THE TEXT BEFORE THE FIRST SEPARATOR, for every maxsplit the operator writes. `str.split` cuts from the left, so element 0 is the prefix up to the first `/` whenever maxsplit is 1, 2 or the default -1; only maxsplit 0 would differ, and the operator does not write it. The guard asks one question — is the declared path's first segment the tree's own name — so the read value is identical and the branch is taken identically. This is a property of the split, not of the suite: no declared path can tell the three spellings apart."
+    },
+    {
+      "brief": "2026-09-26-mutation-diff-selftest-and-literal-boundaries-unobserved (the drain, #3175)",
+      "class": "no-distinguishing-input",
+      "function": "selftest",
+      "key": "- _w0 = refutation_witnessed(1, 1, []) | + _w0 = refutation_witnessed(1, 1, None)",
+      "op": "argument retarget: [] → None",
+      "probe": "Planted by hand with `PYTHONDONTWRITEBYTECODE=1 python -B`: `selftest()` returns 0 and the whole covering file passes, 442 passed. Shown directly as well: `refutation_witnessed(1, 1, []) == refutation_witnessed(1, 1, None)` is True. Printed in the PR body.",
+      "why": "The selftest sentence asks whether a kill with NO witness is refused, and `refutation_witnessed` reads the third argument through `if not node_ids` only. `None` and `[]` are both falsy, so the function returns the same `(False, 'the isolated re-run reported a test failure and named no test…')` for either, and the selftest's check — `_w0[0] or 'named no test' not in _w0[1]` — cannot fire. No caller can pass `None`: `witness_run` returns a list on every path, including the timeout and OSError paths, which return `(None, [])`. FALSIFY THIS by making `refutation_witnessed` reject a non-list argument, at which point the mutant becomes killable and should be killed."
+    },
+    {
+      "brief": "2026-09-26-mutation-diff-selftest-and-literal-boundaries-unobserved (the drain, #3175)",
+      "class": "no-distinguishing-input",
+      "function": "selftest",
+      "key": "- _w1 = refutation_witnessed(1, 1, [\"tests/test_x.py::test_y\"]) | + _w1 = refutation_witnessed(1, 1, [\"XXtests/test_x.py::test_yXX\"])",
+      "op": "string literal: node id → XX-wrapped node id",
+      "probe": "Planted by hand, each variant separately: `selftest()` returns 0 and the covering file passes, 442 passed, for the XX-wrapped id and for the uppercased id alike. Shown directly as well: `refutation_witnessed(1, 1, [id])` is `(True, '')` for the original, the XX-wrapped and the uppercased id. Printed in the PR body.",
+      "why": "`refutation_witnessed` never reads the TEXT of a node id — it tests the list for emptiness and hands the ids back to its caller untouched — so every non-empty list is the same input to it. The selftest sentence asserts only that two detections with a named witness are accepted (`if not _w1[0]`), which holds for any non-empty list. The ids' text IS pinned, in the parse rather than here: `test_a_node_id_that_CONTAINS_a_space_survives_the_split` and the other `failing_node_ids` tests assert exact node ids, so a change to what counts as an id still reds. FALSIFY THIS by making `refutation_witnessed` validate the shape of an id (a `::` for instance), at which point these become killable and should be killed."
+    },
+    {
+      "brief": "2026-09-26-mutation-diff-selftest-and-literal-boundaries-unobserved (the drain, #3175)",
+      "class": "no-distinguishing-input",
+      "function": "selftest",
+      "key": "- _w1 = refutation_witnessed(1, 1, [\"tests/test_x.py::test_y\"]) | + _w1 = refutation_witnessed(1, 1, [\"TESTS/TEST_X.PY::TEST_Y\"])",
+      "op": "string literal: node id → uppercased node id",
+      "probe": "Planted by hand, each variant separately: `selftest()` returns 0 and the covering file passes, 442 passed, for the XX-wrapped id and for the uppercased id alike. Shown directly as well: `refutation_witnessed(1, 1, [id])` is `(True, '')` for the original, the XX-wrapped and the uppercased id. Printed in the PR body.",
+      "why": "`refutation_witnessed` never reads the TEXT of a node id — it tests the list for emptiness and hands the ids back to its caller untouched — so every non-empty list is the same input to it. The selftest sentence asserts only that two detections with a named witness are accepted (`if not _w1[0]`), which holds for any non-empty list. The ids' text IS pinned, in the parse rather than here: `test_a_node_id_that_CONTAINS_a_space_survives_the_split` and the other `failing_node_ids` tests assert exact node ids, so a change to what counts as an id still reds. FALSIFY THIS by making `refutation_witnessed` validate the shape of an id (a `::` for instance), at which point these become killable and should be killed."
     }
   ],
   "mutation_pure.py": [

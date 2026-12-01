@@ -60,6 +60,10 @@ LEDGER = os.path.join(str(HERE), "tools", "mutate-equivalence.json")
 # excused — the drift formula was extracted as `rtc_drift` and pinned to exact floats, because inside
 # `rtc_band` those numbers only ever reached a reader as `f"{ppm:+.0f}"` and a test could assert the
 # sentence while missing an index substitution worth less than half a ppm.
+# mutation_diff.py went 41 -> 44 on 2026-11-30: three mutants of the NEW selftest sentences for
+# `refutation_witnessed`, which reads its third argument through `if not node_ids` and never reads an
+# id's text, so `[] -> None` and two rewrites of a node-id literal are all the same input to it. Each
+# was planted by hand: selftest() returns 0 and the covering file passes.
 # THE RATCHET: entries per module, committed. It may only go UP without a reason stated in the commit —
 # a drop is either a deliberate removal (say which entry and why it excuses nothing) or the merge defect
 # above. Restored 2026-09-29 after #3237; the numbers are the file's own, not a target.
@@ -259,7 +263,7 @@ RATCHET = {
     # not a dyadic rational, and for a norm in [0.5, 2] the subtraction is exact, so no input can
     # reach that equality. Scanned all 4,000,002 integer sums-of-squares around both boundaries.
     "muse_athena.py": 1,
-    "mutation_diff.py": 41,
+    "mutation_diff.py": 44,
     "mutation_pure.py": 5,
     "mutation_sweep.py": 4,
     "mutation_triage.py": 2,
