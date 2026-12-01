@@ -1584,3 +1584,59 @@ def test_the_hat_column_no_longer_promises_three_corners_in_its_own_name():
     table = html[start : html.index("];", start)]
     assert "3-corner hat" not in table and "3-hat fused" not in table, table
     assert "name:'Corner hat'" in table and "name:'Hat fused'" in table, table
+
+
+def test_ecg_ppg_and_motion_clicks_carry_their_own_streams_validity_sidecars(tmp_path):
+    """Nights click -> ECGDex/PPGDex/MotionDex handed the ingest list alone, so the app counted unmeasured
+    minutes as covered (2026-11-22: ECGDex 99.9 % while `_ECGRUNS` said 31 min unmeasured). EXECUTED over the
+    index's own row: each node gets the RUNS/SEAMS companion of ITS streams, no other stream's, and the
+    per-device chip keeps only its device's companions."""
+    import json
+    import shutil
+    import subprocess
+
+    import pytest
+
+    import nights_index as ni
+
+    node = shutil.which("node")
+    if not node:  # pragma: no cover
+        pytest.skip("node is not installed")
+    d = _night(tmp_path)  # H10 ECG + ACC, Verity PPG
+    (d / "Polar_VeritySense_0C301E3F_20260919220000_ACC.txt").write_text(ROWS)
+    names = [
+        "Polar_H10_02849638_20260919220000_ECGRUNS.txt",
+        "Polar_H10_02849638_20260919220000_ECGSEAMS.txt",
+        "Polar_VeritySense_0C301E3F_20260919220000_PPGRUNS.txt",
+        "Polar_VeritySense_0C301E3F_20260919220000_ACCRUNS.txt",
+        "Polar_H10_02849638_20260919220000_ACCRUNS.txt",
+    ]
+    for nm in names:
+        (d / nm).write_text("at_rel_ms;n\n")
+    row = ni.night_entry(str(tmp_path), str(d))
+    assert len(row["sidecars"]) == len(names), row["sidecars"]  # anti-vacuity
+
+    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    html = open(os.path.join(here, "monitor.html"), encoding="utf-8").read()
+    prog = (
+        "const NIGHT_DERIVED = ['3 corner hat','PAT','PAT fused'];\n"
+        + _NDEV
+        + "\n"
+        + _extract_fn(html, "nodeFileList", "\nasync function openNight")
+        + "\nconst nightFilesFor = (n, k) => nightFiles(n, k).files;\nconst n = "
+        + json.dumps(row)
+        + ";\n"
+        "console.log(JSON.stringify({ e: nightFilesFor(n,'ECGDex'), p: nightFilesFor(n,'PPGDex'),"
+        " m: nightFilesFor(n,'MotionDex'), o: nightFilesFor(n,'OxyDex') }));"
+    )
+    r = subprocess.run([node, "-e", prog], capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0, r.stderr
+    got = json.loads(r.stdout.strip())
+
+    def side(k):
+        return sorted(os.path.basename(f) for f in got[k] if f.endswith(("RUNS.txt", "SEAMS.txt")))
+
+    assert side("e") == sorted(n for n in names if "_ECG" in n or "H10_02849638_20260919220000_ACC" in n)
+    assert side("p") == ["Polar_VeritySense_0C301E3F_20260919220000_PPGRUNS.txt"]
+    assert side("m") == sorted(n for n in names if "_ACC" in n)
+    assert side("o") == [], "OxyDex is not in this unit"

@@ -1,0 +1,14 @@
+---
+bump: patch
+type: fixed
+---
+
+The Nights page now hands ECGDex, PPGDex and MotionDex the RUNS and SEAMS sidecar of each stream they
+read, so an unmeasured minute no longer counts as covered.
+
+The click handed over a node's ingest list alone. The index already lists every sidecar in the night's
+`sidecars` field, but only the derived pages (PAT, 3 corner hat) used it. On night 2026-11-22 ECGDex read
+coverage 99.9 % while `_ECGRUNS` said 31 minutes were unmeasured (CLAUDE.md §∅). `nightFiles` in
+`capture-host/monitor.html` now derives `<base>RUNS.txt` and `<base>SEAMS.txt` from each ingest file by the
+writer's own rule and takes them from `sidecars`. A sidecar of a stream the node was not handed stays out,
+and a device chip keeps only its device's. OxyDex is not part of this change.
