@@ -64551,6 +64551,310 @@
       }
     );
 
+    /* ════ Shrike round-3 cross sweeps (2026-12-01) — the engine families no lane reached ════
+       `/srv/shrike-outbox/2026-12-01-MUT-{oxydex,hrvdex,ecgdex}-cross.md`: 28 + 24 + 26 hand mutants,
+       36 of them real survivors. The three files carry a byte-identical `crossNight`, so one table
+       pins the shared families on all three clones; the file-specific arms follow in their own groups.
+       Every expected value below is the PRISTINE output, measured one plant at a time. */
+    group('∅ crossNight engine — the Mann-Kendall, bootstrap, baseline and label boundaries (Shrike round 3)', 'crossnight · mutation-kill · oxydex-cross · hrvdex-cross · ecgdex-cross', function (T) {
+      var CLONES = [
+        { name: 'OxyDex', cross: env.OXYCross },
+        { name: 'HRVDex', cross: env.HRVCross },
+        { name: 'ECGDex', cross: env.ECGCross }
+      ];
+      var D = 86400000,
+        T0 = Date.UTC(2026, 5, 10);
+      var ser = function (vals, stepDays) {
+        var step = stepDays || 1;
+        return vals.map(function (v, i) {
+          return { x: i, t: T0 + i * step * D, v: v, w: 1 };
+        });
+      };
+      /* τ = S / (n(n−1)/2) = 312/2080 = 0.15 EXACTLY, with p 0.078 under SIGNIF_P 0.1. Two levels and
+         33 highs among 65 items put exactly 684 low-before-high pairs in order, which is the only
+         reason the boundary is reachable at all (Shrike measured n = 65, 80, 81, 96, 145, 160, 161, 176). */
+      var TAU_015 = [];
+      var i;
+      for (i = 0; i < 11; i++) TAU_015.push(60);
+      for (i = 0; i < 12; i++) TAU_015.push(50);
+      TAU_015.push(60);
+      for (i = 0; i < 20; i++) TAU_015.push(50);
+      for (i = 0; i < 21; i++) TAU_015.push(60);
+      var ran = 0;
+      CLONES.forEach(function (c) {
+        if (!(c.cross && typeof c.cross.crossNight === 'function')) {
+          T.ok(c.name + ' cross module co-loaded', false, 'map env.' + c.name + 'Cross in this lane');
+          return;
+        }
+        ran++;
+        var N = c.name + ' · ';
+
+        // O5 / E14 — Mann-Kendall length floor 3 → 2. Two items publish τ 1 with p 1: a perfect rank
+        // correlation and a significance of 1, neither of which any data produced.
+        var two = c.cross.crossNight(ser([94, 95]), { good: 'up' });
+        T.eq(N + 'two items give NO rank correlation, never τ 1', two.tau, null);
+        T.eq(N + '…and no p, never the 1 the ±1 correction bakes', two.p, null);
+
+        // O6 / H4 / E15 — ties counted as −1. Eight identical values are the commonest series there is.
+        var flat = c.cross.crossNight(ser([95, 95, 95, 95, 95, 95, 95, 95]), { good: 'up' });
+        T.eq(N + 'eight identical items are a TIE at τ 0, not a −1 decline', flat.tau, 0);
+        T.eq(N + '…with p 1, not 0.001', flat.p, 1);
+        T.eq(N + '…and the label stays stable', flat.trendLabel, 'stable');
+
+        // O7 / H5 — varS `2n+5` → `2n+3`. The exact normal approximation at n = 7, S = 21.
+        var rise7 = c.cross.crossNight(ser([90, 91, 92, 93, 94, 95, 96]), { good: 'up' });
+        T.eq(N + 'seven rising items read p 0.003, the exact varS', rise7.p, 0.003);
+
+        // O9 / H7 / E16 — half split `floor` → `ceil`. An odd count must not overlap one item.
+        T.eq(N + 'seven items split 3 against 3, so deltaHalves is 4', rise7.deltaHalves, 4);
+        T.eq(N + '…and the CI is the one the floor split produced', rise7.ci, [2.67, 5.33]);
+
+        // O8 / H6 — bootstrap floor `n < 7` → `n < 5`. The contract refuses a CI below seven.
+        var rise5 = c.cross.crossNight(ser([90, 91, 92, 93, 94]), { good: 'up' });
+        T.eq(N + 'five items publish no delta', rise5.deltaHalves, null);
+        T.eq(N + '…and no CI, because seven is the floor', rise5.ci, null);
+
+        // O14 / H11 / E20 — personal baseline `n >= 3` → `n >= 2`. One item is not a baseline.
+        T.eq(N + 'two items give no z, because one item is no baseline', two.zLatest, null);
+        T.eq(N + '…and no baseline spread', two.baselineSd, null);
+        /* The one observable the n = 2 arm leaves: a single prior item has NO spread, so the z stays
+           null either way, and only the published baseline CENTRE tells the two arms apart. */
+        T.eq(N + '…and no baseline centre, because the baseline needs three items', two.baselineMean, null);
+        T.eq(N + '…so nothing is saturated', two.zSaturated, false);
+
+        // O15 / H12 — baseline SD floor 1e-6 → 1e-3. On a near-flat baseline the floor is the only
+        // thing that keeps a degenerate spread from publishing an ordinary σ.
+        var base = c.cross.crossNight(ser([52, 52.01, 52, 52.52]), { good: 'up' });
+        T.eq(N + 'a near-flat baseline saturates the z, never reads 9.94σ', base.zLatest, 20);
+        T.eq(N + '…and says the number is a bound', base.zSaturated, true);
+
+        // O17 — `Z_SAT` 20 → 10. The display bound is a published number; moving it moves every
+        // downstream "at least" claim by a factor of two.
+        T.ok(N + 'the saturation bound is 20, not 10', base.zLatest === 20, 'got ' + base.zLatest);
+
+        // O19 / H15 — `|τ| > SIGNIF_TAU` → `>=`. At exactly 0.15 the label must NOT flip.
+        var edge = c.cross.crossNight(ser(TAU_015), { good: 'up' });
+        T.eq(N + 'τ is exactly the 0.15 threshold', edge.tau, 0.15);
+        T.eq(N + '…and p is below SIGNIF_P', edge.p, 0.078);
+        T.eq(N + '…so the label stays stable: the threshold is STRICT', edge.trendLabel, 'stable');
+
+        // H16 / O20 — direction from the OLS slope, not τ. Nine rising items and one −1000 outlier:
+        // the significance test says rising, the OLS slope says falling, and the LABEL follows τ.
+        var out = c.cross.crossNight(ser([40, 41, 42, 43, 44, 45, 46, 47, 48, -1000]), { good: 'up' });
+        T.eq(N + 'the label follows τ, so a rising rank order reads improving', out.trendLabel, 'improving');
+        T.ok(N + '…while the OLS slope points the other way', out.slope < 0, 'slope ' + out.slope);
+        T.eq(N + '…and the disagreement is reported, never resolved silently', out.trendDirDisagree, true);
+
+        // H9 — `haveT` `every` → `some`. ONE undated item must void the per-day slope.
+        var und = c.cross.crossNight(
+          [
+            { x: 0, t: T0, v: 90, w: 1 },
+            { x: 1, t: null, v: 92, w: 1 },
+            { x: 2, t: T0 + 2 * D, v: 94, w: 1 }
+          ],
+          { good: 'up' }
+        );
+        T.eq(N + 'one undated item voids the per-day slope', und.slopePerDay, null);
+        T.eq(N + '…and the basis says which quantity the reader holds', und.slopeBasis, 'recording');
+        T.eq(N + '…and the index slope keeps its own honest name', und.slopePerRecording, 2);
+
+        // O13 / H10 — `slopePerDay = od.slope` → `byIdx.slope`. Two-day spacing is the only way to
+        // see the difference: the per-day figure is half the per-index one.
+        var spaced = c.cross.crossNight(ser([90, 92, 94, 96], 2), { good: 'up' });
+        T.eq(N + 'items two days apart read 2 per item', spaced.slope, 2);
+        T.eq(N + '…and 1 per DAY, not the index slope again', spaced.slopePerDay, 1);
+      });
+      T.eq('all three cross clones were exercised', ran, 3);
+    });
+
+    /* The OxyDex-only arms of the same sweep: the night-stamp reader and the two UTC formatters.
+       `nightTms` is the one place a night's instant enters the cross block, so a refusal that reads
+       0 there dates every such night to 1970-01-01 and sorts it ahead of the corpus. */
+    group(
+      '∅ oxydex-cross — nightTms refuses an impossible day, and the UTC formatters keep their pad (Shrike round 3)',
+      'crossnight · mutation-kill · oxydex-cross · clock-contract · absence',
+      function (T) {
+        var OC = env.OXYCross;
+        if (!(OC && typeof OC.nightTms === 'function')) {
+          T.ok('OXYCross.nightTms exposed', false, 'load oxydex-cross.js before this group');
+          return;
+        }
+        // O22 — the refusal arm returns 0. A 0 is a legal stamp (1970-01-01T00:00:00Z), so the
+        // consumer cannot tell it from a measurement. Clock Contract §2.6: an absent stamp stays absent.
+        T.eq('∅ an impossible calendar day gives NO stamp, never the 0 that reads as 1970', OC.nightTms({ date: '2026-02-30' }), null);
+        T.eq('∅ …and a night with no date field is absent too', OC.nightTms({ date: null }), null);
+        T.eq('a real date still parses to its own midnight', OC.nightTms({ date: '2026-04-01' }), Date.UTC(2026, 3, 1));
+        // The control that makes the assertion above discriminating: a MEASURED 0 must survive.
+        T.eq('CONTROL · a measured startTs of 0 is a stamp and passes through', OC.nightTms({ stats: { startTs: 0 } }), 0);
+
+        // O27 — `fmtDateUTC(null)` → `''`. An empty string is a rendered date, so an absence reaches
+        // the export as a label the reader cannot question.
+        T.eq('∅ fmtDateUTC answers null for an absent instant, never an empty string', OC.fmtDateUTC(null), null);
+        T.eq('fmtDateTimeUTC answers the em dash, its own absence marker', OC.fmtDateTimeUTC(null), '—');
+
+        // O28 — `_p2` drops the zero pad. `2026-4-1` is not ISO, and it sorts as text before `2026-12-01`.
+        T.eq('a one-digit month and day keep the zero pad', OC.fmtDateUTC(Date.UTC(2026, 3, 1)), '2026-04-01');
+        T.eq('…and so do the hour and the minute', OC.fmtDateTimeUTC(Date.UTC(2026, 3, 1, 7, 5)), '2026-04-01 07:05');
+      }
+    );
+
+    /* The ECGDex fallback arm of `crossNightBlock`, which runs only where `CrossNightEnvelope` is
+       absent. `ECGDex.src.html` loads the envelope first, so no end-to-end run reaches this arm —
+       which is why 12 hand mutants lived in it. The arm is reached here by re-evaluating the module
+       source against a bare `window`, exactly as the CPAPDex fallback group does. */
+    group('∅ ecgdex-cross fallback — the night order, the QTc validity gate and the absent-weight flag (Shrike round 3)', 'crossnight · mutation-kill · ecgdex-cross · absence', function (T) {
+      var src = env.sources && env.sources['ecgdex-cross.js'];
+      if (!src) {
+        T.skip('ecgdex-cross.js source', 'env.sources entry absent in this lane');
+        return;
+      }
+      var EC;
+      try {
+        var realm = {};
+        /* `DexKernel` is a BARE reference inside the shared engine, and a `new Function` body resolves
+           its free names against the host global, where this suite's modules do not live. The kernel
+           arrives as a named parameter, so the realm reads the same frozen constants the page does. */
+        new Function('window', 'module', 'DexKernel', 'DexClock', src)(realm, undefined, env.DexKernel, env.DexClock);
+        EC = realm.ECGCross;
+      } catch (e) {
+        T.ok('ecgdex-cross.js evaluates against a bare window', false, String(e));
+        return;
+      }
+      if (!(EC && EC.crossNightBlock)) {
+        T.ok('the bare realm exposes ECGCross.crossNightBlock', false);
+        return;
+      }
+      var D = 86400000,
+        T0 = Date.UTC(2026, 5, 10);
+      var rec = function (t, rm, extra) {
+        var s = { t0Ms: t, dispRm: rm, analyzablePct: 90 };
+        if (extra)
+          Object.keys(extra).forEach(function (k) {
+            s[k] = extra[k];
+          });
+        return s;
+      };
+
+      // E1 — `_byStamp` descending. The engine reads x as arrival index, so a reversed sort inverts
+      // every slope and every trend label the block publishes.
+      var asc = EC.crossNightBlock([rec(T0 + 2 * D, 58), rec(T0, 50), rec(T0 + D, 54)]);
+      T.eq('three shuffled recordings sort OLDEST first, so the slope rises', asc.metrics.rmssd.slope, 4);
+      T.eq(
+        '…and the dates come out in calendar order',
+        asc.nights.map(function (n) {
+          return n.date;
+        }),
+        ['2026-06-10', '2026-06-11', '2026-06-12']
+      );
+      T.eq(
+        '…carrying their own values with them',
+        asc.nights.map(function (n) {
+          return n.rmssd;
+        }),
+        [50, 54, 58]
+      );
+
+      // E2 — an absent stamp sorts FIRST. An undated recording would then anchor the series.
+      var und = EC.crossNightBlock([rec(T0, 65), rec(null, 90), rec(T0 + D, 40)]);
+      T.eq(
+        '∅ an UNDATED recording sorts LAST, so it cannot anchor the series',
+        und.nights.map(function (n) {
+          return n.rmssd;
+        }),
+        [65, 40, 90]
+      );
+      T.eq(
+        '∅ …and its date stays absent',
+        und.nights.map(function (n) {
+          return n.date;
+        }),
+        ['2026-06-10', '2026-06-11', null]
+      );
+      T.eq('…so the slope is the one that order produces', und.metrics.rmssd.slope, 12.5);
+
+      // E3 — `qtcOf` drops the `delin.valid` gate. An invalid delineation then publishes its QTc
+      // as a measurement, and the metric mean averages a number no delineation stood behind.
+      var q = EC.crossNightBlock([rec(T0, 50, { morph: { delin: { valid: false, qtcBazett: 405 } } }), rec(T0 + D, 54, { morph: { delin: { valid: true, qtcBazett: 410 } } })]);
+      T.eq(
+        '∅ an INVALID delineation publishes no QTc',
+        q.nights.map(function (n) {
+          return n.qtc;
+        }),
+        [null, 410]
+      );
+      T.eq('∅ …so the QTc metric counts one recording, not two', q.metrics.qtc.n, 1);
+      T.eq('∅ …and its mean is the valid recording alone', q.metrics.qtc.mean, 410);
+
+      // E5 / E24 — `covAbsent` `||` → `&&`, and the dropped per-row flag. `isFinite(null)` is true,
+      // so the `&&` form calls an absent coverage PRESENT: the weight is the same 0.05 either way,
+      // and only the flag and the count tell a reader which recordings were never measured.
+      var abs = EC.crossNightBlock([rec(T0, 50, { analyzablePct: null }), rec(T0 + D, 40)]);
+      T.eq('∅ an absent analyzablePct is counted out of band', abs.weightAbsentCount, 1);
+      T.eq('∅ …and flagged on its own row', abs.nights[0].weightAbsent, true);
+      T.ok('∅ …while a measured row carries NO flag, which is what makes the flag readable', !('weightAbsent' in abs.nights[1]), 'row 1 keys: ' + Object.keys(abs.nights[1]).join(','));
+      T.eq('…and the absent row keeps the floor coefficient, so the mean is 40.53', abs.metrics.rmssd.mean, 40.53);
+      var meas = EC.crossNightBlock([rec(T0, 50), rec(T0 + D, 40)]);
+      T.eq('∅ CONTROL · two measured recordings report a count of 0, present and not conditional', meas.weightAbsentCount, 0);
+
+      // E9 — `ECG_DEFS` keyed by label. `registry-defs-parity` reads this projection by METRIC ID.
+      T.eq('ECG_DEFS is keyed by metric ID, the shape registry-defs-parity reads', Object.keys(EC.ECG_DEFS), ['rmssd', 'sdnn', 'lnRMSSD', 'hr', 'dfaAlpha1', 'qtc', 'cvhrIndex', 'decelCapacity']);
+      T.eq('…and the label lives in the value, not the key', EC.ECG_DEFS.rmssd.label, 'rMSSD');
+
+      // E10 / E11 — the ECGDex twins of the OxyDex formatter mutants.
+      T.eq('∅ fmtDateUTC answers null for an absent instant', EC.fmtDateUTC(null), null);
+      T.eq('fmtDateUTC keeps the zero pad', EC.fmtDateUTC(Date.UTC(2026, 3, 1)), '2026-04-01');
+      T.eq('fmtDateTimeUTC pads the clock too', EC.fmtDateTimeUTC(Date.UTC(2026, 3, 1, 7, 5)), '2026-04-01 07:05');
+    });
+
+    /* The HRVDex fallback arm, reached the same way. Its sort key is the summary's own `_tMs`, and
+       a measured stamp of 0 is a real instant there: the midnight of 1970-01-01 that an imported
+       summary with no date field can legitimately carry. */
+    group('∅ hrvdex-cross fallback — a measured stamp of 0 is a stamp, and every recording weighs 1 (Shrike round 3)', 'crossnight · mutation-kill · hrvdex-cross · absence', function (T) {
+      var src = env.sources && env.sources['hrvdex-cross.js'];
+      if (!src) {
+        T.skip('hrvdex-cross.js source', 'env.sources entry absent in this lane');
+        return;
+      }
+      var HC;
+      try {
+        var realm = {};
+        new Function('window', 'module', 'DexKernel', 'DexClock', src)(realm, undefined, env.DexKernel, env.DexClock);
+        HC = realm.HRVCross;
+      } catch (e) {
+        T.ok('hrvdex-cross.js evaluates against a bare window', false, String(e));
+        return;
+      }
+      if (!(HC && HC.crossNightBlock)) {
+        T.ok('the bare realm exposes HRVCross.crossNightBlock', false);
+        return;
+      }
+      var D = 86400000,
+        T0 = Date.UTC(2026, 5, 10);
+      var r = function (t, rm) {
+        return { _tMs: t, _rmssd: rm };
+      };
+
+      // H20 — `_sortKey` tests the stamp for truthiness. A measured 0 is then read as an absence
+      // and sorted to the end, which reverses the series the reader sees.
+      var zero = HC.crossNightBlock([r(0, 50), r(T0, 42), r(T0 + D, 46)]);
+      T.eq('a MEASURED stamp of 0 sorts FIRST, because 1970-01-01 is an instant', zero.metrics.rmssd.slope, -2);
+      T.eq('…and all three recordings stay in the series', zero.metrics.rmssd.n, 3);
+
+      // H21 — an undated recording sorts FIRST. The §∅ answer is arrival order at the END.
+      var und = HC.crossNightBlock([r(T0, 60), r(null, 20), r(T0 + D, 40)]);
+      T.eq('∅ an UNDATED recording sorts LAST, so it does not anchor the series', und.metrics.rmssd.slope, -20);
+      T.eq('∅ …and the per-day slope is void, because one recording has no day', und.metrics.rmssd.slopePerDay, null);
+      T.eq('∅ …so the basis names the quantity the reader holds', und.metrics.rmssd.slopeBasis, 'recording');
+
+      // H24 — the arm hands `w: 0`. The HRVDex unit is one recording and the arm weighs them
+      // equally, which the envelope path states as `weightOf: () => 1`.
+      var even = HC.crossNightBlock([r(T0, 40), r(T0 + D, 44), r(T0 + 2 * D, 48)]);
+      T.eq('every recording weighs 1, so the mean is the plain mean', even.metrics.rmssd.mean, 44);
+      T.eq('…and the spread is the plain spread', even.metrics.rmssd.sd, 4);
+      T.eq('…and the slope is 4 per recording', even.metrics.rmssd.slope, 4);
+      T.eq('HRV_DEFS stays keyed by metric ID', Object.keys(HC.HRV_DEFS), ['rmssd', 'sdnn', 'hrRest', 'stress', 'hrvScore']);
+    });
+
     group('ECGDex R-peak seed — survives a startup settling transient (ECG-RPEAK-SEED-FIX)', 'ecgdex-dsp', function (T) {
       var D = env.ECGDSP;
       if (!(D && typeof D.analyze === 'function' && typeof D.genSynthetic === 'function')) {
