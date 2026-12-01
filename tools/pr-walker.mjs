@@ -147,6 +147,13 @@ export function stampMs(raw) {
   return Number.isFinite(ms) ? ms : null;
 }
 
+/** The newest readable `mergedAt`, or null. An unreadable stamp is absent, never epoch 0, and an
+    empty or all-unreadable list is null, so `plan` reads "main moved at an unknown time" (∅ rule). */
+export function newestMergeMs(merges) {
+  const ms = (merges || []).map((x) => stampMs(x && x.mergedAt)).filter((v) => v !== null);
+  return ms.length ? Math.max(...ms) : null;
+}
+
 export function classify(pr, required, fallback = FALLBACK_REQUIRED) {
   const base = {
     number: pr.number,
@@ -419,16 +426,16 @@ export function snapshot() {
       queueTitle: p.isDraft ? null : mergifyQueueTitle(p.headRefOid)
     };
   });
-  let mainMovedAtMs = 0;
+  let mainMovedAtMs = null;
   /* The newest `MERGED_WINDOW` merges carry the `Residue-fixed:` declarations; null (never []) when
      unreadable, so a failed read plans no closure instead of reading as "nothing merged". */
   let merged = null;
   try {
     const m = JSON.parse(gh(['pr', 'list', '--state', 'merged', '--limit', String(MERGED_WINDOW), '--json', 'number,body,mergedAt']));
-    mainMovedAtMs = m.length ? Math.max(...m.map((x) => Date.parse(x.mergedAt) || 0)) : 0;
+    mainMovedAtMs = newestMergeMs(m);
     merged = m.map((x) => ({ number: x.number, body: x.body || '', mergedAtMs: stampMs(x.mergedAt) }));
   } catch {
-    mainMovedAtMs = 0;
+    mainMovedAtMs = null;
   }
   return { prs, required: requiredContexts(), mainMovedAtMs, merged, queueBot: queueBot(), strict: strictPolicy() };
 }
@@ -1450,6 +1457,9 @@ function selftest() {
   eq(stampMs(Number.NaN), null, 'a NaN from Date.parse is null');
   eq(stampMs('2026-11-22T12:00:00Z'), QNOW, 'a readable stamp keeps its instant');
   eq(stampMs(QNOW), QNOW, 'a numeric stamp passes through');
+  eq(newestMergeMs([{ mergedAt: '2026-11-22T12:00:00Z' }, { mergedAt: 'garbage' }]), QNOW, 'an unreadable mergedAt is skipped, not read as epoch 0');
+  eq(newestMergeMs([{ mergedAt: 'garbage' }, {}]), null, 'no readable mergedAt is null, never 0');
+  eq(newestMergeMs([]), null, 'no merge is null, never 0');
   eq(classify(mk({ updatedAtMs: Number.NaN }), req).updatedAtMs, null, 'classify carries the null and manufactures no zero');
   const quietPlan = (upd) => plan([classify(mk({ number: 9, isDraft: false, updatedAtMs: upd }), req)], { reruns: {}, rebased: {} }, { nowMs: QNOW, mainMovedAtMs: 0, cap: 4 });
   eq(quietPlan(QNOW - (KODIAK_IDLE_MIN + 10) * 60000).actions[0].op, 'merge', 'control: a stamp older than the idle wait still merges');
