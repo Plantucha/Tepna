@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="015ddd119001" data-compute-hash="4dd6c9b4a765">
+<html lang="en" data-manifest-hash="e41f0eb35629" data-compute-hash="a572cabe9012">
 <head>
 <!--
   CPAPDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-1jzVwkI1MT5YI/yHixdQMgKWMduI/vDiWSSZKkcgxKk=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-Bn4msEUP0pRakWq7qZsgX3PaMzd54HGaPUlvSy05Dsw=' 'sha256-Hjjq/dyCl54f7PO5KlTqSvb1kgh7Gm/NWD/7cWt770E=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-ZmbS45VAhtSwx4FsDl5bHNV5Wwx7pLEeXzgUTewwpR4=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-gzMSVeRjxsEaaMxOAOo+vnjU+FI6yIfYHbeieQtZ14c=' 'sha256-nehrHkVgNKSUFfbc2BDZMjoW9gdTjFhuWX3a8+IjkQo=' 'sha256-orvBZlJUlXU6Xdf1LiHeobOeqZWhzFkmKqQ5+UypHKU=' 'sha256-otJpzsyX//Juj5QK36oGeBPUcuyX0XmlwzmYzuV48jA=' 'sha256-q+9Pi8P82VAsmuUsUZSYpk/lZhxNb3pOE67DCzZzKTA=' 'sha256-rGLXpq6j83e52OeAgGBacK4aHjjThJi9JZ+3sNfxISw=' 'sha256-tNA+Z0bcxEDDSAtStUUWR6iaE5gbxxPZMmCJPSWoD0o=' 'sha256-uHCIYK0VFoAHUV7O0Tf+ty3eYxF8sNy3/yyfQM29B7Y='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-1jzVwkI1MT5YI/yHixdQMgKWMduI/vDiWSSZKkcgxKk=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-Hjjq/dyCl54f7PO5KlTqSvb1kgh7Gm/NWD/7cWt770E=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-ZmbS45VAhtSwx4FsDl5bHNV5Wwx7pLEeXzgUTewwpR4=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-d5zPfuxw/aX+FLxtKpSJP7q1Wh2EUoQ/HC6BDzoqxJk=' 'sha256-gzMSVeRjxsEaaMxOAOo+vnjU+FI6yIfYHbeieQtZ14c=' 'sha256-nehrHkVgNKSUFfbc2BDZMjoW9gdTjFhuWX3a8+IjkQo=' 'sha256-orvBZlJUlXU6Xdf1LiHeobOeqZWhzFkmKqQ5+UypHKU=' 'sha256-otJpzsyX//Juj5QK36oGeBPUcuyX0XmlwzmYzuV48jA=' 'sha256-q+9Pi8P82VAsmuUsUZSYpk/lZhxNb3pOE67DCzZzKTA=' 'sha256-rGLXpq6j83e52OeAgGBacK4aHjjThJi9JZ+3sNfxISw=' 'sha256-tNA+Z0bcxEDDSAtStUUWR6iaE5gbxxPZMmCJPSWoD0o=' 'sha256-uHCIYK0VFoAHUV7O0Tf+ty3eYxF8sNy3/yyfQM29B7Y='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>CPAPDex — PAP Therapy Analyzer · v3.2.0</title>
@@ -7193,6 +7193,19 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
        `fs: 1` — an in-band cadence that no consumer can question. A present `raw` with no rate now
        publishes null and names it; a caller that passes nothing at all keeps the pinned legacy shape. */
     var hasRate = !!(raw && raw.fs > 0 && isFinite(raw.fs));
+    /* ∅ A MASK-ON COUNT OVER AN ABSENT PRESSURE LANE IS NOT ZERO THERAPY TIME. The denominator above
+       was guarded; the NUMERATOR was not. `_countWhere(raw.pressure || [], …)` counts 0 over an absent
+       lane, so a rate-carrying `raw` with no pressure channel published `usageHours: 0.000` beside
+       `usageReason: null` — a legal therapy-time reading of a lane the device never reported. `0` is a
+       legal mask-on count (a lane that never rose IS zero therapy time), so no consumer could tell the
+       two apart. The EDF sibling `buildSessionFromEdf` refuses the same absence with null and names it,
+       over the same criterion: ONE SAMPLE is what a mask-on count needs (`hasPressureSample`, :1374).
+       The arm order names the upstream fact first, exactly as the sibling's does (:1388) — an absent
+       LANE, then a lane with no sample in it, then an absent RATE. A caller that passes nothing at all
+       keeps the pinned legacy shape. */
+    var hasPressureLane = !!(raw && raw.pressure);
+    var hasPressureSample = hasPressureLane && n > 0;
+    var usageReason = !raw ? null : !hasPressureLane ? 'no-pressure-channel' : !hasPressureSample ? 'empty-pressure-lane' : !hasRate ? 'no-sample-rate' : null;
     return {
       t0Ms: raw ? raw.t0Ms : null,
       fs: hasRate ? raw.fs : raw ? null : 1,
@@ -7205,13 +7218,13 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       leakMaskOn: leak ? _filterBy(leak, maskOn) : [],
       usageHours: !raw
         ? 0
-        : hasRate
-          ? _countWhere(raw.pressure || [], function (v) {
+        : hasPressureSample && hasRate
+          ? _countWhere(raw.pressure, function (v) {
               return v > 0;
             }) /
             (raw.fs * 3600)
           : null,
-      usageReason: raw && !hasRate ? 'no-sample-rate' : null
+      usageReason: usageReason
     };
   }
 
@@ -7246,6 +7259,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
        sibling answered `null` for the same session. Each lane now refuses, and the two reason
        fields below name the cause so a consumer reports the absence instead of inferring it from a
        field of nulls. Row `2026-11-15-cpapdex-computemetrics-nan-panel-on-empty-lanes`. */
+    var fsOk = !!(fs > 0) && isFinite(fs);
     var nPress = d.pressure ? d.pressure.length : 0;
     var nMaskOn = d.pressureMaskOn ? d.pressureMaskOn.length : 0;
     var nLeakOn = d.leakMaskOn ? d.leakMaskOn.length : 0;
@@ -7262,11 +7276,18 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       // ── Usage & Adherence ──
       usageHours: uh,
       compliancePct: null, // longitudinal (≥4h nights / 30d) — needs night history; computed in buildLongitudinal()
-      maskOnLatency: onset === -1 ? null : onset / (fs * 60),
-      /* The two absences are DIFFERENT FACTS and the node says which: an absent pressure lane is
-         unknown, and a lane that never rose is a session where therapy never started. Neither one
-         is a latency, so neither publishes a number. */
-      maskOnLatencyReason: onset !== -1 ? null : nPress ? 'therapy-never-started' : 'no-pressure-lane',
+      /* ∅ A SAMPLE INDEX IS NOT A LATENCY WITHOUT A RATE. This line divided by `null * 60` whenever
+         the lane carried no rate, so an onset at sample 0 published `NaN` and a later onset published
+         `Infinity` — both number-typed, both beside `maskOnLatencyReason: null`, and
+         `JSON.stringify` writes each one as a bare `null` at the export boundary. A consumer read an
+         absence with no cause named, and a `!= null` guard let the sentinel through. The rate now
+         joins the two absences the reason already carried, under the token `prepare` gives the same
+         cause. */
+      maskOnLatency: onset === -1 || !fsOk ? null : onset / (fs * 60),
+      /* The three absences are DIFFERENT FACTS and the node says which: an absent pressure lane is
+         unknown, a lane that never rose is a session where therapy never started, and a lane with no
+         rate carries no time axis. None of the three is a latency, so none publishes a number. */
+      maskOnLatencyReason: onset === -1 ? (nPress ? 'therapy-never-started' : 'no-pressure-lane') : fsOk ? null : 'no-sample-rate',
       // ── Pressure Profile ──
       medianPressure: num(_p(d.pressureMaskOn, 50)),
       p95Pressure: num(_p(d.pressureMaskOn, 95)),
@@ -7317,11 +7338,22 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
   function buildSession(prepared, meta) {
     meta = meta || {};
     var m = computeMetrics(prepared);
-    var durMin = prepared.usageHours * 60;
+    /* ∅ AN ABSENT USAGE IS NOT A ZERO-MINUTE SESSION. This line read `prepared.usageHours * 60`, and
+       `null * 60` is 0 — so a session whose mask-on time was never measured published `durMin: 0.0`
+       and an `endMs` equal to its own `t0Ms`: a session that reads as recorded and instantaneous. The
+       EDF sibling publishes `durMin: null` for the same absence (:1606), and both consumers already
+       read that null — `buildNight` marks the night's span unknown (:515) and `cpapdex-app.js:335`
+       falls back to `t0Ms` for an absent end. */
+    var durMin = prepared.usageHours == null ? null : prepared.usageHours * 60;
     return {
       t0Ms: prepared.t0Ms,
-      endMs: prepared.t0Ms + durMin * 60000,
-      durMin: +durMin.toFixed(1),
+      /* ∅ AN END IS A STAMP, AND IT NEEDS AN ANCHOR. `prepared.t0Ms + durMin * 60000` reads an absent
+         anchor as 0, so an UNDATED session of 60 measured minutes published `endMs: 3600000` beside
+         its own `t0Ms: null` — 1970-01-01 01:00, the fabricated stamp Clock Contract §4 refuses. The
+         same night's `dateAnchorMs` already answered null for that session (§∅ board #8298), so the
+         end was the one stamp left. `buildNight` (:537) and `cpapdex-app.js:335` read the null. */
+      endMs: durMin == null || !(typeof prepared.t0Ms === 'number' && isFinite(prepared.t0Ms)) ? null : prepared.t0Ms + durMin * 60000,
+      durMin: durMin == null ? null : +durMin.toFixed(1),
       mode: prepared.mode,
       fname: meta.fname || null,
       metrics: m,
