@@ -1,7 +1,7 @@
 ---
 bump: patch
 type: changed
-brief: null
+brief: RESIDUE.md
 ---
 
 `capture-host/tools/mutate_pure.py` was the weakest pin in `coverage_scope.py`'s
