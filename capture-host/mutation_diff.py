@@ -48,6 +48,7 @@ import stat as _stat
 import shutil
 import signal
 import subprocess
+import sys
 import threading
 import time
 from typing import Final, TypedDict
@@ -1068,6 +1069,116 @@ def refutation_corroborated(first_exit, second_exit) -> tuple[bool, str]:
     if not ok2:
         return False, f"the isolated re-run did not corroborate it: {why2}"
     return True, ""
+
+
+def failing_node_ids(pytest_output: str) -> list[str]:
+    """Every node id pytest named in its short summary, in order, each one once.
+
+    Read from the `FAILED`/`ERROR` lines rather than from the exit code, because the exit code says
+    THAT a test observed the mutant and never WHICH one. A refutation asks a reader to delete a
+    recorded equivalence claim, and the residue row this closes
+    (`2026-11-30-a-corroborated-refutation-records-no-failing-test`) measured the cost of asking that
+    with no witness: an exit code of 1 and nothing else, so the next session repeats the whole run.
+
+    Parsed STRICTLY. The summary line is `FAILED <nodeid> - <message>` or a bare `FAILED <nodeid>`,
+    and the message is dropped at the first ` - ` because an assertion message can hold anything,
+    including the word FAILED. A line that carries no node id after the keyword yields nothing rather
+    than an empty string: a witness list holding "" would satisfy every emptiness check below it and
+    read as evidence, which is the in-range sentinel §∅ names.
+    """
+    out: list[str] = []
+    for line in pytest_output.splitlines():
+        bare = line.strip()
+        for keyword in ("FAILED ", "ERROR "):
+            if not bare.startswith(keyword):
+                continue
+            node = bare[len(keyword) :].split(" - ", 1)[0].strip()
+            if node and node not in out:
+                out.append(node)
+            break
+    return out
+
+
+def refutation_witnessed(first_exit, second_exit, node_ids) -> tuple[bool, str]:
+    """`(refuted, why_not)` — two trusted kills AND the name of a test that produced the second.
+
+    `refutation_corroborated` settles the arithmetic of the two votes; this adds the one piece of
+    evidence a reader needs and the gate used to throw away. Both residue rows closed here are the
+    same defect seen from two sides: the second vote used to be READ OUT OF the file the first sweep
+    wrote (so a re-run that never executed still agreed), and it recorded no test (so nobody could
+    tell that from a real detection). A witness fixes both, because a node id can only come from a
+    run that actually collected and executed something.
+
+    Fails CLOSED on an empty list. A kill that names no test is exactly the artifact shape measured
+    on #6328: 8 of 8 isolated re-runs died of pytest exit 4 before collection and the gate printed
+    `corroborated` for every one of them."""
+    ok, why = refutation_corroborated(first_exit, second_exit)
+    if not ok:
+        return False, why
+    if not node_ids:
+        return False, (
+            "the isolated re-run reported a test failure and named no test — a kill with no witness "
+            "is indistinguishable from a run that died before it collected anything, so this "
+            "refutation is NOT corroborated"
+        )
+    return True, ""
+
+
+# ── the witness run lives HERE, not in `tools/mutate_diff.py` ────────────────────────────────────
+# It was written there first, and one in-process test of it pulled the whole 2000-line tool into the
+# coverage denominator for the first time — `source = ["."]` measures what gets imported, and
+# `tools/` has no `__init__.py`, so until that import the tool was absent from the denominator
+# entirely. The floor read 97.80 % over 741 statements of PRE-EXISTING tool debt that this unit did
+# not write and must not silently adopt. This module is already measured at 100 %, already shells
+# out (7 call sites), and is the module the mutation gate judges — so the decision logic and its one
+# subprocess belong together here, where both get covered AND mutated.
+WITNESS_TIMEOUT_SEC = 3600
+"""The cap on one witness run: about four times the slowest clean selection measured in this repo
+(936.7 s for capture.py, 2026-09-21). A constant and not a multiple of the caller's clean time,
+because deriving it there would add a branch over a value that can be absent, and the failure mode
+is already closed: a timeout returns no exit code, which is not a detection."""
+
+
+def witness_run(
+    work: pathlib.Path, tests: list[str], mutant: str, timeout_sec: int = WITNESS_TIMEOUT_SEC
+) -> tuple[int | None, list[str]]:
+    """Run `tests` in `work` with ONE mutant active: `(this run's exit code, the tests that named it)`.
+
+    mutmut activates a mutant from the ENVIRONMENT — its trampoline reads `MUTANT_UNDER_TEST` — so
+    this needs no mutmut invocation and no second generation pass. It runs pytest directly in the
+    work tree mutmut already built, which is what makes both halves of the evidence first-hand: the
+    exit code is this process's own, and the node ids come from this run's summary. Neither can be a
+    value an earlier sweep left in a file.
+
+    `--no-cov` is load-bearing. The repo's pytest configuration carries a 100 % coverage floor, and
+    a floor evaluated over a one-mutant SELECTION fails for coverage rather than for the mutant —
+    pytest would exit 1 and name no test, which this function reports honestly and the caller then
+    reads as "no witness", so the failure would be safe and still wrong about why.
+
+    `None` for the exit code when no verdict exists to read: a timeout, or an OS-level failure to
+    start pytest at all. `None` is not a detection (`kill_is_a_detection`), so a caller fails closed
+    on it, and it is never 0 — a run that did not happen is not a survival (§∅).
+    """
+    env = dict(os.environ)
+    env["MUTANT_UNDER_TEST"] = mutant
+    env["PYTHONDONTWRITEBYTECODE"] = "1"  # a stale .pyc answers for the mutant otherwise
+    try:
+        proc = subprocess.run(
+            [sys.executable, "-m", "pytest", *tests, "-p", "no:cacheprovider", "--no-cov", "-q", "--no-header", "-rfE"],
+            cwd=str(work),
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=timeout_sec,
+        )
+    except (subprocess.TimeoutExpired, OSError):
+        return None, []
+    # STDOUT AND STDERR BOTH. A collection error prints on stderr, and reading one stream would
+    # drop the witness for exactly the failures that are hardest to attribute.
+    # STDOUT AND STDERR BOTH, and NO `or ""` on either. `capture_output=True` with `text=True`
+    # always gives strings, so a guard here would be a branch no test can enter — and an
+    # unexercisable guard is where eight mutants hid on #6328.
+    return proc.returncode, failing_node_ids(proc.stdout + "\n" + proc.stderr)
 
 
 def entry_matches_function(entry: dict, fn: str) -> bool:
@@ -3481,6 +3592,28 @@ def selftest() -> int:
     _c3 = refutation_corroborated(1, 3)
     if _c3[0] or "internal error in pytest means a kill" not in _c3[1]:
         fail(f"  selftest FAIL: an exit-3 re-run corroborated a refutation, or stopped naming why: {_c3}")
+    # And two trusted votes with NO NAMED TEST are not a refutation either. Checked SEPARATELY from
+    # the votes above, for the same reason those are two checks: a mutant that drops the emptiness
+    # test leaves the arithmetic of the votes completely intact, so an assertion over the votes
+    # cannot see it. The positive case is here too, because `return False, ...` on every input also
+    # satisfies the negative one.
+    _w0 = refutation_witnessed(1, 1, [])
+    if _w0[0] or "named no test" not in _w0[1]:
+        fail(f"  selftest FAIL: a kill with no witness was corroborated, or stopped naming why: {_w0}")
+    _w1 = refutation_witnessed(1, 1, ["tests/test_x.py::test_y"])
+    if not _w1[0]:
+        fail(f"  selftest FAIL: two detections with a named witness were refused: {_w1}")
+    # ONE string pinning four rules of the witness parse: the message after ` - ` is dropped even
+    # when it contains the keyword, ERROR counts as a witness, a keyword with no node id yields
+    # NOTHING rather than "", and a repeat is listed once.
+    _ids = failing_node_ids(
+        "FAILED tests/a.py::t1 - AssertionError: FAILED tests/zzz.py::never\n"
+        "ERROR tests/b.py::t2\n"
+        "FAILED \n"
+        "FAILED tests/a.py::t1\n"
+    )
+    if _ids != ["tests/a.py::t1", "tests/b.py::t2"]:
+        fail(f"  selftest FAIL: the witness parse changed: {_ids}")
 
     # ── is_string_only: the CHANGED TOKEN, not the line's contents ───────────────────────────────
     # The old rule asked whether the added line CONTAINED a quote. Measured 2026-08-24: two identical
