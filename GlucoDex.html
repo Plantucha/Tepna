@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="e40708178a59" data-compute-hash="8531c9da432b">
+<html lang="en" data-manifest-hash="f32f8a436caa" data-compute-hash="8531c9da432b">
 <head>
 <!--
   GlucoDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-1jzVwkI1MT5YI/yHixdQMgKWMduI/vDiWSSZKkcgxKk=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-Cv0u2I9YwZm5jvAom4gFQfIMWPy64JRPiXEm2o7elJ4=' 'sha256-Hjjq/dyCl54f7PO5KlTqSvb1kgh7Gm/NWD/7cWt770E=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-SFj5wC68ZQmkS155ukbhQj+8TsDIC1KmFS4L8GwoRwo=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-e3lYbSaQ1c4d3RrcThac0ONV7kOgx7c985GJvMrRvAI=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-oBErYB71Rgq5oQSRUzaJg5yCOgRJ0uspu0UYiNaxS3g=' 'sha256-orvBZlJUlXU6Xdf1LiHeobOeqZWhzFkmKqQ5+UypHKU=' 'sha256-pEm5W6dPKk31SforKPr8h669WDE3SajvoQ6wsTlMRyM=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-rGLXpq6j83e52OeAgGBacK4aHjjThJi9JZ+3sNfxISw=' 'sha256-yQjushTKQ6v7iYOVbjuXsrpUfXLBbTV7GbaG5tp5WZo='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-1jzVwkI1MT5YI/yHixdQMgKWMduI/vDiWSSZKkcgxKk=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-Cv0u2I9YwZm5jvAom4gFQfIMWPy64JRPiXEm2o7elJ4=' 'sha256-Hjjq/dyCl54f7PO5KlTqSvb1kgh7Gm/NWD/7cWt770E=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-SFj5wC68ZQmkS155ukbhQj+8TsDIC1KmFS4L8GwoRwo=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-e3lYbSaQ1c4d3RrcThac0ONV7kOgx7c985GJvMrRvAI=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-hZvaM2vhQtbDhHuSBujpp7tRxz3qNdaap+Ow8SpAY+M=' 'sha256-orvBZlJUlXU6Xdf1LiHeobOeqZWhzFkmKqQ5+UypHKU=' 'sha256-pEm5W6dPKk31SforKPr8h669WDE3SajvoQ6wsTlMRyM=' 'sha256-pSrsAFUVUQ5GIhZ0zOzpnsuSJ3I3YxzEEsdlsUtXvEA=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-rGLXpq6j83e52OeAgGBacK4aHjjThJi9JZ+3sNfxISw='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>GlucoDex — Continuous Glucose Analyzer · v3.2.0</title>
@@ -11942,17 +11942,17 @@ window.evBadge = evBadge;
   // TIR stacked horizontal bar (HTML — crisp text, easy legend)
   function tirBar(tir) {
     const segs = [
-      { k: 'tar2', v: tir.tar2, col: BAND.vhigh, lbl: 'Very High', sub: GluDisp.cmp('>', 250) },
-      { k: 'tar1', v: tir.tar1, col: BAND.high, lbl: 'High', sub: GluDisp.range(181, 250) },
-      { k: 'tir', v: tir.tir, col: BAND.tir, lbl: 'In Range', sub: GluDisp.range(70, 180) },
-      { k: 'tbr1', v: tir.tbr1, col: BAND.low, lbl: 'Low', sub: GluDisp.range(54, 69) },
-      { k: 'tbr2', v: tir.tbr2, col: BAND.vlow, lbl: 'Very Low', sub: GluDisp.cmp('<', 54) }
+      { k: 'tar2', reg: 'TAR >250', v: tir.tar2, col: BAND.vhigh, lbl: 'Very High', sub: GluDisp.cmp('>', 250) },
+      { k: 'tar1', reg: 'TAR 181–250', v: tir.tar1, col: BAND.high, lbl: 'High', sub: GluDisp.range(181, 250) },
+      { k: 'tir', reg: 'Time in Range', v: tir.tir, col: BAND.tir, lbl: 'In Range', sub: GluDisp.range(70, 180) },
+      { k: 'tbr1', reg: 'TBR 54–69', v: tir.tbr1, col: BAND.low, lbl: 'Low', sub: GluDisp.range(54, 69) },
+      { k: 'tbr2', reg: 'TBR <54', v: tir.tbr2, col: BAND.vlow, lbl: 'Very Low', sub: GluDisp.cmp('<', 54) }
     ];
     const bar = segs.map((s) => `<div class="tir-seg" style="flex:${Math.max(0.0001, s.v)};background:${s.col}" title="${s.lbl} ${s.v}%">${s.v >= 7 ? `<span>${s.v}%</span>` : ''}</div>`).join('');
     const legend = segs
       .map(
         (s) =>
-          `<div class="tir-leg"><span class="tir-dot" style="background:${s.col}"></span><span class="tir-leg-l">${s.lbl}</span><span class="tir-leg-s">${s.sub} ${GluDisp.label()}</span><b>${s.v}%</b></div>`
+          `<div class="tir-leg">${evBadge(s.reg)}<span class="tir-dot" style="background:${s.col}"></span><span class="tir-leg-l">${s.lbl}</span><span class="tir-leg-s">${s.sub} ${GluDisp.label()}</span><b>${s.v}%</b></div>`
       )
       .join('');
     return `<div class="tir-bar">${bar}</div><div class="tir-legend">${legend}</div>`;
@@ -14623,8 +14623,8 @@ __require('glucodex-profile.js');
     $('patternsBody').innerHTML = `
     <div class="gang-summary">
       <div class="gang-pill" style="border-color:${r.dawn.present ? UI.COLORS.amber : UI.COLORS.dim}"><b>Dawn phenomenon</b> ${r.dawn.present ? 'present · +' + window.GluDisp.val(r.dawn.medianDelta) + ' ' + window.GluDisp.label() : r.dawn.days && r.dawn.days.length ? 'not flagged (' + window.GluDisp.val(r.dawn.medianDelta) + ' ' + window.GluDisp.label() + ')' : '—'}</div>
-      <div class="gang-pill" style="border-color:${hypos && hypos.length ? UI.COLORS.red : UI.COLORS.dim}">${UI.hypoCountHtml(r)}</div>
-      <div class="gang-pill">${UI.excursionCountHtml(r)}</div>
+      <div class="gang-pill" style="border-color:${hypos && hypos.length ? UI.COLORS.red : UI.COLORS.dim}">${r.nocturnalHypo ? evBadge('Nocturnal hypo') : ''}${UI.hypoCountHtml(r)}</div>
+      <div class="gang-pill">${r.excursions ? evBadge('Excursions') : ''}${UI.excursionCountHtml(r)}</div>
     </div>
     ${dawnHtml}
     ${excStream ? `<div class="mini-h" style="margin-top:12px">Excursion events <span class="mini-sub">${nAnn ? 'tagged against your meal markers where they line up' : 'slope-detected · add meal markers above to annotate'}</span></div><div class="gang-stream" style="max-height:200px">${excStream}</div>` : ''}
@@ -15030,8 +15030,11 @@ __require('glucodex-profile.js');
     let nightOverlap = false,
       alignNote;
     if (ecgStartMs) {
-      const ecgDay = new Date(ecgStartMs);
-      ecgDay.setHours(0, 0, 0, 0);
+      /* §5 — NO local-clock midnight on this path. `new Date(ecgStartMs).setHours(0, 0, 0, 0)` stood
+         here and was never read: on a floating `tMs` it means midnight in the VIEWER's zone, so the
+         moment the next edit reached for it the "same calendar night?" verdict would differ by whole
+         hours between two people opening one export, while the date printed below stays UTC. The
+         overlap test needs no midnight — it bounds the CGM window against `ecgStartMs` in floating ms. */
       // does GlucoDex cover that calendar night?
       nightOverlap = r.series.gT[0] <= ecgStartMs + 86400000 && r.series.gT[r.series.N - 1] >= ecgStartMs - 43200000;
       alignNote = nightOverlap
