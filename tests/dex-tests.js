@@ -32247,6 +32247,51 @@
       T.eq('setTier/getTier round-trip', M.getTier(), 'research');
       M.setTier(prev || 'core');
 
+      /* ── THE FALLBACK ARMS (Shrike MUT-2026-12-01-metric-registry R1 R3 R6 R7 R8) ──────────────
+         Each arm answers when a declaration is missing or outside its vocabulary, and each one must
+         fall to the hidden or the lowest-trust side, never to the always-visible or the strongest. */
+      T.eq('R1 · an unknown depth maps to the Advanced attribute, never the always-visible one', M.depthToTier('bogus'), 'secondary');
+      T.eq('R3 · an unregistered metric is placed behind Advanced', M.entry({}, 'unregistered').depth, 'advanced');
+      T.ok('R8 · an unknown evidence grade is badged Experimental, never Measured', /ev-experimental/.test(M.badge('bogus', '')) && !/ev-measured/.test(M.badge('bogus', '')), M.badge('bogus', ''));
+      T.eq('R7 · setTier returns the tier it applied, not the one it refused', M.setTier('bogus'), 'core');
+      /* R6 · a fresh profile opens at Core. The two lanes reach the store differently.
+         · Browser: the module's store IS this realm's localStorage, so every key `getTier` reads is
+           stashed, removed and put back, even on a throw.
+         · Node: the module runs in the runner's sandbox, whose store this file cannot reach, and
+           the setTier calls above have written to it. So a FRESH copy of the shipped source is
+           evaluated against a window whose store is empty. */
+      var LS = typeof globalThis !== 'undefined' && globalThis.localStorage ? globalThis.localStorage : null;
+      var freshTier = null;
+      if (LS) {
+        var keys = [M.STORAGE_KEY, 'oxydex_dashMode', 'o2r_dashMode', 'hrvdex_dashMode'];
+        var stash = {};
+        try {
+          keys.forEach(function (k) {
+            stash[k] = LS.getItem(k);
+            LS.removeItem(k);
+          });
+          freshTier = M.getTier();
+        } finally {
+          keys.forEach(function (k) {
+            if (stash[k] == null) LS.removeItem(k);
+            else LS.setItem(k, stash[k]);
+          });
+        }
+      } else if (env.nodeFs && env.nodePath && typeof env.repoRoot === 'string') {
+        var emptyStore = {
+          getItem: function () {
+            return null;
+          },
+          setItem: function () {},
+          removeItem: function () {}
+        };
+        var freshWin = { localStorage: emptyStore };
+        new Function('window', env.nodeFs.readFileSync(env.nodePath.join(env.repoRoot, 'metric-registry.js'), 'utf8'))(freshWin);
+        freshTier = freshWin.MetricRegistry ? freshWin.MetricRegistry.getTier() : null;
+      }
+      T.eq('R6 · with no stored tier and no legacy key, getTier reads Core', freshTier, 'core');
+      M.setTier(prev || 'core');
+
       /* ── FALLBACK-TIER SAFETY (TEST-AUDIT-FINDINGS-2026-07-18 §78) ──────────────────────────────
          entry(registry, id) normalizes a raw registry record. When a record EXISTS but its `evidence`
          value is unknown or missing, the fallback MUST degrade to the LOWEST-trust tier ('experimental')
@@ -92275,6 +92320,14 @@
         var h2 = DK.fnv1a(DK.VERSION + '|' + JSON.stringify(DK.K));
         T.eq('HASH recomputes deterministically (stable across two computations)', h2, DK.HASH);
         T.ok('a single-constant edit changes the HASH (drift is detectable)', DK.fnv1a(DK.VERSION + '|' + JSON.stringify(Object.assign({}, DK.K, { Z_HEADLINE: 1.3 }))) !== DK.HASH);
+        /* THE HASH IS 32-BIT FNV-1a FOR EVERY STRING, not only for the kernel string (Shrike
+           MUT-2026-12-01-kernel-constants K6). The lines above recompute the hash with the module's
+           own function, so they agree with any variant of it. These are the FNV-1a 32-bit reference
+           values. Without the `>>> 0` truncation the loop still returns 811c9dc5 for '' and the same
+           kernel HASH, but 'a' reads 1bf3d6d4 and 'foobar' reads 40630698. */
+        T.eq("fnv1a('') is the FNV-1a 32-bit offset basis", DK.fnv1a(''), '811c9dc5');
+        T.eq("fnv1a('a') is the FNV-1a 32-bit reference value", DK.fnv1a('a'), 'e40c292c');
+        T.eq("fnv1a('foobar') is the FNV-1a 32-bit reference value", DK.fnv1a('foobar'), 'bf9cf968');
       }
       // every threshold the brief names exists with its frozen value
       var want = { SIGNIF_P: 0.1, SIGNIF_TAU: 0.15, Z_HEADLINE: 1.2, Z_WARN: 1, Z_BAD: 2, ODI_DROP: 4, ODI_HYST: 2, MOS_SHORT: 5, MOS_LONG: 15, QFLOOR: 50 };
@@ -114440,6 +114493,11 @@
       T.eq('ganglior json = anchor date+HHMM', EN({ node: 'PulseDex', t0Ms: t0, kind: 'ganglior', ext: 'json' }), 'PulseDex_2026-06-13_2044_ganglior.json');
       T.eq('summary csv name', EN({ node: 'PulseDex', t0Ms: t0, kind: 'summary', ext: 'csv' }), 'PulseDex_2026-06-13_2044_summary.csv');
       T.eq('series json (NO count suffix)', EN({ node: 'PulseDex', t0Ms: t0, kind: 'series', ext: 'json' }), 'PulseDex_2026-06-13_2044_series.json');
+      /* A ZERO-DAY SPAN IS A SINGLE-DAY WINDOW, so it keeps the HHMM disambiguator (Shrike
+         MUT-2026-12-01-dex-export X2). `hrvdex-app.js` rounds (max - min) / 1 day, so two recordings
+         on one day give `spanDays: 0`. Under `spanDays >= 0` the name read `_0d_`, and two different
+         same-day exports shared one filename. */
+      T.eq('spanDays 0 keeps the HHMM stamp, never a 0d span', EN({ node: 'HRVDex', t0Ms: t0, spanDays: 0, kind: 'series', ext: 'json' }), 'HRVDex_2026-06-13_2044_series.json');
       // an anchor in the small-hours of the NEXT civil day names THAT night (not the export-click day)
       T.eq('overnight anchor names its own night', EN({ node: 'PulseDex', t0Ms: U(2026, 5, 14, 1, 5, 0), kind: 'ganglior', ext: 'json' }), 'PulseDex_2026-06-14_0105_ganglior.json');
       // TZ-independence: getUTC* → a fixed t0Ms maps to ONE string on any machine
@@ -128949,6 +129007,18 @@
           [t0 + H, t0 + 3 * H]
         ]);
         T.eq('OVERLAPPING segments merge — and a merge that closes every hole ⇒ null (contiguous)', touching, null);
+        /* EXACTLY-TOUCHING segments merge too (Shrike MUT-2026-12-01-dex-export X6): the fixture
+           above overlaps by one hour, so it merges under `<` as well as `<=`. A hole of zero length
+           is no hole. Under `<` a contiguous 2 h recording read `kind:'sparse'` with
+           recordedSec === spanSec. */
+        T.eq(
+          'EXACTLY-TOUCHING segments merge ⇒ null (a zero-length hole is no hole)',
+          C([
+            [t0, t0 + H],
+            [t0 + H, t0 + 2 * H]
+          ]),
+          null
+        );
         var withPoint = C([
           [t0, t0 + H],
           [t0 + 3 * H, t0 + 3 * H],
