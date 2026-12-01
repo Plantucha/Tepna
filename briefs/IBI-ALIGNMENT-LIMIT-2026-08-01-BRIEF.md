@@ -7,6 +7,11 @@
 
 # IBI sequences correlate strongly and cannot align these devices to under a second
 
+> **Night labels are ordinals, not dates (de-dated 2026-12-01).** Nights 1 to 6 are the nights this
+> brief names, in capture order. The ordinals are local to this brief. A night here is one of the owner's
+> own sleep recordings, and the owner ruled on 2026-09-24 that per-night values stay off the public repo.
+> Run dates and brief filenames keep their dates.
+
 > **⛔ THE TITLE IS WRONG — RETRACTED 2026-08-01 (see §Retraction). They CAN.** Every measurement in
 > this brief fitted a **single constant offset to a pair that drifts by up to 123 ppm**, i.e. by more
 > than one RR interval across a night. Refitting locally in 5-minute blocks takes beat correspondence
@@ -48,12 +53,12 @@ Wrist and finger are both optical, both through the same PpgDex code, both stamp
 host — so if the fault were in the time reconstruction they would be just as scattered:
 
 ```
-2026-07-25  median   -6 ms   mode    0 ms    |Δ|<100 ms:  21 %
-2026-07-26  median  -36 ms   mode -140 ms    |Δ|<100 ms:  16 %
-2026-07-27  median  326 ms   mode  420 ms    |Δ|<100 ms:   5 %
-2026-07-28  median  129 ms   mode  190 ms    |Δ|<100 ms:  12 %
-2026-07-29  median   34 ms   mode  110 ms    |Δ|<100 ms:  26 %
-2026-07-30  median  -27 ms   mode -410 ms    |Δ|<100 ms:  16 %
+night 1     median   -6 ms   mode    0 ms    |Δ|<100 ms:  21 %
+night 2     median  -36 ms   mode -140 ms    |Δ|<100 ms:  16 %
+night 3     median  326 ms   mode  420 ms    |Δ|<100 ms:   5 %
+night 4     median  129 ms   mode  190 ms    |Δ|<100 ms:  12 %
+night 5     median   34 ms   mode  110 ms    |Δ|<100 ms:  26 %
+night 6     median  -27 ms   mode -410 ms    |Δ|<100 ms:  16 %
 ```
 
 **Centred but broad.** Four of six nights sit within 36 ms of zero at the median — which is what two
@@ -73,12 +78,12 @@ exactly how the ECG→PPG deltas come out uniform.
 - **The published 0.2–0.4 ms IBI synchronisation** (doi:10.1088/1361-6501/ae6a09) is not contradicted.
   It rests on beat correspondence this corpus does not have; a chest ECG against a clinical-grade
   peripheral channel is a different signal from a wrist PPG on a sleeping subject.
-- ~~**2026-07-27 is an outlier worth chasing**~~ — **withdrawn 2026-08-01. There is no defective
+- ~~**Night 3 is an outlier worth chasing**~~ — **withdrawn 2026-08-01. There is no defective
   night; see the next section.** It is the *best* night in the set.
 
 ## Diagnosed 2026-08-01 — the wrist↔finger table was measuring the wrong thing too
 
-Chasing the 07-27 "defect" showed the fault was in my instrument, one level below where I had already
+Chasing the night 3 "defect" showed the fault was in my instrument, one level below where I had already
 found one. `tools/beat-comb-analysis.mjs` (committed with this update; `--selftest` for the
 known-answer, `--dir` for the corpus) replaces nearest-beat matching with a **lag sweep** — for each
 candidate offset τ, count the wrist beats having a finger beat within ±100 ms of (t + τ).
@@ -91,15 +96,15 @@ What it shows is worse than a resolution limit:
 
 ```
 night          meanRR   @lag0%   peak%   floor%   ratio   teeth   spacing (ms)
-2026-07-25        979     19.8    20.1     16.6    1.21       0
-2026-07-26       1177     16.5    18.4     15.4    1.19       0
-2026-07-27       1164      4.7    39.7     15.6    2.54       6   1185 1145 1115 1150 1240
-2026-07-28       1168     10.5    23.5     14.4    1.63       4   1245 1255 1580
-2026-07-29       1174     23.5    33.9     15.3    2.21       5   1290 1280 1290 1270
-2026-07-30       1141     16.4    23.9     14.0    1.70       1
+night 1           979     19.8    20.1     16.6    1.21       0
+night 2          1177     16.5    18.4     15.4    1.19       0
+night 3          1164      4.7    39.7     15.6    2.54       6   1185 1145 1115 1150 1240
+night 4          1168     10.5    23.5     14.4    1.63       4   1245 1255 1580
+night 5          1174     23.5    33.9     15.3    2.21       5   1290 1280 1290 1270
+night 6          1141     16.4    23.9     14.0    1.70       1
 ```
 
-**The coincidence curve is a comb whose period is the mean RR, with teeth of equal height.** On 07-27
+**The coincidence curve is a comb whose period is the mean RR, with teeth of equal height.** On night 3
 the teeth stand at −3000, −1860, −720, **+420**, +1560, +2820 ms, each reaching 37–40 %, and the
 tallest non-peak tooth is 94–100 % as tall as the peak on every night that has teeth at all. **The
 offset is therefore identifiable only modulo one heartbeat.** No statistic escapes that — it is a
@@ -111,12 +116,12 @@ Three consequences, and they retire the two open items below:
    reproduces it to within 2 points on all six nights (19.8/21, 16.5/16, 4.7/5, 10.5/12, 23.5/26,
    16.4/16). It varies from 5 % to 26 % purely by where zero falls on the comb — it never measured
    correspondence.
-2. **2026-07-27 has the highest correspondence of the six nights**, 39.7 % against a 15.6 % chance
+2. **Night 3 has the highest correspondence of the six nights**, 39.7 % against a 15.6 % chance
    floor (2.54×). Its 5 % was zero landing in a trough, and its 326 ms median / 420 ms mode was the
    +420 ms tooth — a real tooth, and no more the true offset than the other five. Nothing about that
    night is defective.
 3. **The claim that near-zero medians "prove the timebase and the export are sound" does not hold
-   either.** The three nights whose peak sits near zero (07-25, 07-26, 07-30) are exactly the nights
+   either.** The three nights whose peak sits near zero (nights 1, 2 and 6) are exactly the nights
    with almost no beat sharing — ratios 1.19–1.70, too low for teeth to form. A flat curve is centred
    at zero because it is flat. That is consistent with a sound timebase but is not evidence of one;
    the ACC↔ACC concentration test remains the thing that actually establishes it.
@@ -131,22 +136,22 @@ ECG RR against both optical PPI trains on the same six nights:
 $ node tools/beat-comb-analysis.mjs --dir <corpus> --pair all
 
 night          pair            meanRR   @lag0%   peak%   floor%   ratio   teeth   spacing (ms)
-2026-07-25     ECG→wrist          980     21.1    24.4     17.7    1.38       0
-2026-07-26     ECG→wrist         1180     16.1    22.5     15.0    1.50       1
-2026-07-27     ECG→wrist         1169     12.9    26.2     15.5    1.69       4   1110 1135 1165
-2026-07-28     ECG→wrist         1190     15.2    24.6     15.4    1.59       2   1197
-2026-07-29     ECG→wrist         1257     16.6    45.8     14.1    3.25       6   1210 1255 1255 1270 1265
-2026-07-30     ECG→wrist         1177     21.0    39.9     14.0    2.85       6   1195 1200 1185 1200 1235
-2026-07-25     ECG→finger         980     17.7    19.2     16.6    1.16       0
-2026-07-26     ECG→finger        1180     15.8    20.1     15.4    1.31       0
-2026-07-27     ECG→finger        1169     17.3    23.4     15.6    1.50       0
-2026-07-28     ECG→finger        1190     17.0    22.6     14.4    1.57       2   1275
-2026-07-29     ECG→finger        1257     23.4    39.8     15.3    2.60       6   1311 1341 1309 1165 1319
-2026-07-30     ECG→finger        1177     17.5    20.2     14.0    1.44       0
+night 1        ECG→wrist          980     21.1    24.4     17.7    1.38       0
+night 2        ECG→wrist         1180     16.1    22.5     15.0    1.50       1
+night 3        ECG→wrist         1169     12.9    26.2     15.5    1.69       4   1110 1135 1165
+night 4        ECG→wrist         1190     15.2    24.6     15.4    1.59       2   1197
+night 5        ECG→wrist         1257     16.6    45.8     14.1    3.25       6   1210 1255 1255 1270 1265
+night 6        ECG→wrist         1177     21.0    39.9     14.0    2.85       6   1195 1200 1185 1200 1235
+night 1        ECG→finger         980     17.7    19.2     16.6    1.16       0
+night 2        ECG→finger        1180     15.8    20.1     15.4    1.31       0
+night 3        ECG→finger        1169     17.3    23.4     15.6    1.50       0
+night 4        ECG→finger        1190     17.0    22.6     14.4    1.57       2   1275
+night 5        ECG→finger        1257     23.4    39.8     15.3    2.60       6   1311 1341 1309 1165 1319
+night 6        ECG→finger        1177     17.5    20.2     14.0    1.44       0
 ```
 
 Wherever beat sharing is strong enough for teeth to form at all, **the spacing is the mean RR again**
-— 1110/1135/1165 on 07-27, 1195–1235 on 07-30, 1210–1270 on 07-29. And the argmax behaves exactly as
+— 1110/1135/1165 on night 3, 1195–1235 on night 6, 1210–1270 on night 5. And the argmax behaves exactly as
 an argmax over a comb must: across the six ECG→wrist nights it lands at −1959, −909, +573, +2931,
 −201 and +759 ms, hopping whole beats between nights. That *is* the first table's "mode unstable
 10 → 1010 ms", seen with the wrap removed.
@@ -194,12 +199,12 @@ offset in 5-minute blocks instead of once per night:
 
 | night | one offset (this brief) | refit per 5 min | measured drift |
 |---|---|---|---|
-| 2026-07-25 | 20.2 % | **43.0 %** | ~0 ppm |
-| 2026-07-26 | 18.5 % | **55.3 %** | −4 ppm |
-| 2026-07-27 | 39.9 % | **98.8 %** | −29 ppm |
-| 2026-07-28 | 23.6 % | **90.0 %** | **+123 ppm** |
-| 2026-07-29 | 34.0 % | **92.5 %** | +10 ppm |
-| 2026-07-30 | 21.1 % | **62.5 %** | +37 ppm |
+| night 1 | 20.2 % | **43.0 %** | ~0 ppm |
+| night 2 | 18.5 % | **55.3 %** | −4 ppm |
+| night 3 | 39.9 % | **98.8 %** | −29 ppm |
+| night 4 | 23.6 % | **90.0 %** | **+123 ppm** |
+| night 5 | 34.0 % | **92.5 %** | +10 ppm |
+| night 6 | 21.1 % | **62.5 %** | +37 ppm |
 
 **Chance control**, same procedure and the same per-block ±3 s search — finger series shifted +1 hour:
 **22.4–27.1 %** on every night. Real beats control on all six, by ~4× on three. The gain is not the
@@ -240,7 +245,7 @@ whole measurement was fitting one number to a system that needs two.
 - [x] The 1.3 s IBI-vs-ACC disagreement is resolved, with the control that distinguishes a
       reconstruction fault from a physiological limit.
 - [x] The 2026-07-31 claim that IBI is "the stronger alignment signal" is corrected in place.
-- [x] 2026-07-27's 326 ms wrist↔finger median is diagnosed — **2026-08-01: not a defect.** It is the
+- [x] Night 3's 326 ms wrist↔finger median is diagnosed — **2026-08-01: not a defect.** It is the
       +420 ms tooth of a comb with period = mean RR, and the night has the *highest* beat
       correspondence of the six (2.54× chance). The measurement is now reproducible via
       `tools/beat-comb-analysis.mjs`, which the original table was not.

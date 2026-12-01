@@ -7,6 +7,11 @@
 
 # The unwrap is not the blocker — per-block offset precision is, and `concentration` measures it.
 
+> **Night labels are ordinals, not dates (de-dated 2026-12-01).** Nights 1 to 6 are the nights this
+> brief names, in capture order. The ordinals are local to this brief. A night here is one of the owner's
+> own sleep recordings, and the owner ruled on 2026-09-24 that per-night values stay off the public repo.
+> Run dates and brief filenames keep their dates.
+
 `CROSS-DEVICE-DRIFT-AND-CLOSURE` §5 asks for an unwrap that uses the closure constraint across all
 three pairs jointly, "which is over-determined and can reject a bad multiple". Two implementations
 were tried. **Both fail, and the second says why.**
@@ -27,7 +32,7 @@ constraint is one the fit never used and cannot have fabricated.
 
 It does not work on this corpus, and the shipped `concentration` metric is why:
 
-| | 2026-07-25 | 2026-07-26 | 2026-07-28 |
+| | night 4 | night 5 | night 6 |
 |---|---|---|---|
 | closure, raw slope | 101.2 | 100.9 | 58.5 |
 | closure, wrapped slope | −494.0 | 457.0 | −44.0 |
@@ -38,7 +43,7 @@ near-uniform around the circle: there is no phase to regress.
 
 ### The sweep that locates the blocker
 
-A 3 × 3 sweep of `blockMs` × `tolMs` on 2026-07-28:
+A 3 × 3 sweep of `blockMs` × `tolMs` on night 6:
 
 ```
 closure (wrapped):  77, -164, -44, -10, 268, 0, 70, -142, -451 ppm
@@ -88,21 +93,21 @@ impossible. **Circular.** A robust spread (1.4826 × MAD of residuals) separates
 
 | night | RMS (§3.5) | **robust** | slipped blocks |
 |---|---|---|---|
-| 2026-07-20 | 473 ms | **127 ms** | 2 / 91 |
-| 2026-07-26 | 315 ms | **274 ms** | 3 / 88 |
-| 2026-07-28 | 562 ms | 362 ms | 20 / 96 |
-| 2026-07-25 | 865 ms | 482 ms | 33 / 102 |
-| 2026-07-23 | 688 ms | 795 ms | 27 / 62 |
-| 2026-07-22 | 1034 ms | 1014 ms | 67 / 108 |
+| night 1 | 473 ms | **127 ms** | 2 / 91 |
+| night 5 | 315 ms | **274 ms** | 3 / 88 |
+| night 6 | 562 ms | 362 ms | 20 / 96 |
+| night 4 | 865 ms | 482 ms | 33 / 102 |
+| night 3 | 688 ms | 795 ms | 27 / 62 |
+| night 2 | 1034 ms | 1014 ms | 67 / 108 |
 
 **Error 2 — the tooth was wrong.** §3.5 said "half an RR is ~450 ms", assuming RR ≈ 900 ms. The
 measured RR on these nights is **990–1286 ms** (this subject runs ~50 bpm, matching the paper's
 51.9 bpm), so the half-tooth is **~595 ms**. The bound was compared against a threshold 25 % too tight.
 
 **Corrected reading.** Robust scatter is **127–274 ms on the low-slip nights** — inside the paper's
-91–241 ms — and 795–1014 ms on 07-22/07-23, where 25–62 % of blocks are displaced and the scatter is
+91–241 ms — and 795–1014 ms on nights 2 and 3, where 25–62 % of blocks are displaced and the scatter is
 genuine. So unwrapping is **viable on 3–4 of 6 nights and hopeless on two**, which is exactly the split
-the paper reports (R² 0.92–0.99 on 07-25…07-28; R² 0.11/0.46 on the two that fail, and those are the
+the paper reports (R² 0.92–0.99 on nights 4 to 6; R² 0.11/0.46 on the two that fail, and those are the
 same two that fail closure).
 
 **So the paper's 87–216 ppm figures are NOT overturned.** §3.5's "there is no phase to unwrap" is false
@@ -128,8 +133,8 @@ explanation and it is wrong.)
 this is noise not trend — is **315–1034 ms** across the six nights:
 
 ```
-07-26 H10↔VER  315 ms      07-20  473 ms      07-28  562 ms
-07-23          688 ms      07-25  865 ms      07-22 1034 ms
+night 5 H10↔VER  315 ms      night 1  473 ms      night 6  562 ms
+night 3            688 ms      night 4  865 ms      night 2 1034 ms
 ```
 
 **Half an RR is ~450 ms.** So on every night except the best one or two, consecutive blocks disagree by
@@ -139,7 +144,7 @@ attempt 1 propagated errors and attempt 2 found concentration 0.15–0.59.
 
 > **A metric flaw worth recording.** The first version of this measurement used the MAD of the RAW
 > per-block offsets, which **conflates the drift trend with the scatter** — a pair drifting 2 s across a
-> night has a large raw MAD by construction, and 2026-07-20 duly showed MAD 730 ms alongside the *best*
+> night has a large raw MAD by construction, and night 1 duly showed MAD 730 ms alongside the *best*
 > concentration seen (0.79). The residual about the fitted line is the right quantity and is what the
 > numbers above report.
 
