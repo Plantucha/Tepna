@@ -7,6 +7,11 @@ SPDX-License-Identifier: Apache-2.0
 
 # Every timeline defect here was a SHAPE — detect the shapes, not the symptoms
 
+> **Night labels are ordinals, not dates (de-dated 2026-12-01).** Nights 1 to 5 are the nights this
+> brief names, in capture order. The ordinals are local to this brief. A night here is one of the owner's
+> own sleep recordings, and the owner ruled on 2026-09-24 that per-night values stay off the public repo.
+> Run dates and brief filenames keep their dates.
+
 Six timeline defects have been found in this project. Every one was a **geometric signature**, none was
 a wrong number, and each was noticed by eye — weeks apart, usually only after a wrong conclusion built
 on it had already been published. This brief ships detectors for the five shapes and a scanner that
@@ -62,20 +67,20 @@ hide the censoring it causes.
 Measured, and the value is the **attribution**:
 
 ```
-2026-08-02   every stage ok                                       (median lag 366, 0.1 % discarded)
-2026-08-04   1 ECG axis        ok           ladder 0.122/1.000  (see §3.1)
+night 1      every stage ok                                       (median lag 366, 0.1 % discarded)
+night 2      1 ECG axis        ok           ladder 0.122/1.000  (see §3.1)
              3 PPG axis finger DRAWN        ladder 0.993/0.993
              5 lag finger      CENSORING, SATURATION   median 603, 59.8 % discarded
              6 binned finger   STEP, SATURATION        6 wraps, step-ratio 22.4
-2026-08-05   3 PPG axis finger DRAWN, STEP  step-ratio  46.5     ← a genuine axis discontinuity
+night 3      3 PPG axis finger DRAWN, STEP  step-ratio  46.5     ← a genuine axis discontinuity
              4 PPG foot times  STEP         step-ratio 283.5        propagating into the feet
-2026-08-10   1 ECG axis        ok           ladder 0.000/0.700   ← after the capture-side timebase fix
+night 5      1 ECG axis        ok           ladder 0.000/0.700   ← after the capture-side timebase fix
              3 PPG axis finger ok           ladder 0.291/0.626
              5 lag finger      CENSORING, SATURATION   median 238, 42.1 % discarded
              5 lag ankle       ok                      median 368,  0.4 % discarded
 ```
 
-On 2026-08-04 the axes are clean at stages 2 and 4 and the defect enters at **pairing** — which is the
+On night 2 the axes are clean at stages 2 and 4 and the defect enters at **pairing** — which is the
 attribution the whole `PAT-WANDER-ELIMINATION` exercise spent nineteen tests failing to make.
 
 ### 3.1 · `drawn` needed THREE tolerances — the first version produced six false findings
@@ -91,10 +96,10 @@ across tolerances is the diagnosis**, and it separates the populations on real d
 
 | night · stage | fine (1e-6) | coarse (1e-3) | verdict |
 |---|---|---|---|
-| 2026-08-04 ECG axis | **0.122** | 1.000 | ok — corrected, was falsely `DRAWN` |
-| 2026-08-07 ECG axis | **0.249** | 1.000 | ok — corrected |
-| 2026-08-04 PPG finger | **0.993** | 0.993 | **DRAWN** — constant at both, a true ladder |
-| 2026-08-10 PPG finger | 0.291 | 0.626 | ok — after the capture-side timebase fix |
+| night 2 ECG axis | **0.122** | 1.000 | ok — corrected, was falsely `DRAWN` |
+| night 4 ECG axis | **0.249** | 1.000 | ok — corrected |
+| night 2 PPG finger | **0.993** | 0.993 | **DRAWN** — constant at both, a true ladder |
+| night 5 PPG finger | 0.291 | 0.626 | ok — after the capture-side timebase fix |
 
 `1.000 / 1.000` is synthesized; `1.000 / low` was never drawn at all. The `corrected` plant is now a
 first-class fixture asserting exactly that, and it had to be rescaled onto the same range as the `drawn`
@@ -184,7 +189,7 @@ Fourteen nights, every stage. Three results worth keeping:
   the mechanism, not just a verdict: ~0.7 % of deltas differ, and at 125 Hz with ~60 bpm one inserted
   marker row per beat is 1/125 = 0.8 % of rows. The probe reproduced the marker-row signature
   independently of the work that first described it.
-- **A new defect, localised in one pass: 2026-08-05 finger** — `3 PPG axis: DRAWN, STEP` (step-ratio
+- **A new defect, localised in one pass: night 3 finger** — `3 PPG axis: DRAWN, STEP` (step-ratio
   46.5) propagating into `4 PPG foot times: STEP` (283.5). That is the night whose `duration_s` counter
   fit badly and whose dual-site result was internally inconsistent, and which had resisted explanation.
 - ⛔ **The sawtooth is RARER than previously claimed.** It fires on **3 of 14** nights (1–2 wraps each).
