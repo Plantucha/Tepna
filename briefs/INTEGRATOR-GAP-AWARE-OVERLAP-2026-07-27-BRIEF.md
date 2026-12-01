@@ -7,6 +7,11 @@
 
 # The coverage contract exists. Nothing emits it — and the capture nodes are the sparse ones.
 
+> **Night labels are ordinals, not dates (de-dated 2026-12-01).** Nights 1 to 2 are the nights this
+> brief names, in capture order. The ordinals are local to this brief. A night here is one of the owner's
+> own sleep recordings, and the owner ruled on 2026-09-24 that per-night values stay off the public repo.
+> Run dates and brief filenames keep their dates. The corpus window keeps its dates.
+
 > **What changed under this brief.** It was drafted arguing the Integrator needed a coverage model.
 > Between drafting and landing, `986d17e` **shipped one** — `recording.coverage.{kind,segments,recordedSec,spanSec}`
 > plus `segmentsOverlap`. That is the right mechanism and this brief no longer proposes it. What survives
@@ -41,8 +46,8 @@ one night routinely spans **24–47 segments per stream**:
 
 | night | H10 ECG segments | Verity PPG | O2Ring |
 |-------|------------------|------------|--------|
-| 2026-07-26 | 3 | 24 | 7 |
-| 2026-07-23 | 3 | 24 | — |
+| night 2 | 3 | 24 | 7 |
+| night 1 | 3 | 24 | — |
 
 `ecgdex-dsp.js` and `ppgdex-dsp.js` contain **zero** occurrences of `coverage:`. So the block that exists
 for HRVDex's benefit is not emitted by the three nodes whose recordings actually have holes in them.
@@ -65,9 +70,9 @@ interval sets** (`ivIntersect(mergeIv(ecg), mergeIv(ppg))`) and prints it:
 
 | night | trio-batch three-way (gap-aware) | Integrator `apnea.overlapHours` | ratio |
 |-------|----------------------------------|----------------------------------|-------|
-| **2026-07-23** | **2.1 h** | **6.86 h** | **3.3×** |
+| **night 1** | **2.1 h** | **6.86 h** | **3.3×** |
 
-2026-07-23 is the corpus's most fragmented night **and the only one of eleven marked
+Night 1 is the corpus's most fragmented night **and the only one of eleven marked
 `confirmedAHIReportable: true`** (`confirmedAHI 0.29`). On the gap-aware 2.1 h the same 2 confirmed
 events are **0.95/h**.
 
@@ -104,7 +109,7 @@ beats a real one because CI re-runs it from committed bytes.
       rec, carrying the off-link silence as a `gaps` entry with no ms column. That path is pinned
       separately, because a sample INDEX is data time: reading `idx/fs` as a clock position under-states
       every boundary by the accumulated silence (mutation-checked — the naive read loses a segment).
-      Measured on the real 2026-07-23 fold: 6 sessions, **6.71 h recorded inside a 23.02 h envelope**,
+      Measured on the real night 1 fold: 6 sessions, **6.71 h recorded inside a 23.02 h envelope**,
       the recorded sum agreeing exactly with the parser's independent `n/fs`.
 - [x] **LANDED 2026-07-28 (part 1 of 2).** `totHrs` / `apnea.overlapHours` / `confirmedAHI` / the
       null-model expectation are computed on **recorded** time when coverage is declared, falling back to
@@ -150,7 +155,7 @@ beats a real one because CI re-runs it from committed bytes.
 
 ## 7 · What this brief does NOT claim
 
-The 2026-07-23 reportable finding is **not** shown to be false — 2 confirmed desat⟷surge matches happened,
+The night 1 reportable finding is **not** shown to be false — 2 confirmed desat⟷surge matches happened,
 and on the honest denominator the index is *higher*, not lower. What is wrong is the number published
 next to it, and that the reportability decision was made against a coverage figure 3.3× the truth. No
-other night in the corpus was reportable, so no published index outside 2026-07-23 changes.
+other night in the corpus was reportable, so no published index outside night 1 changes.
