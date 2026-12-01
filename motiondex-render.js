@@ -17,6 +17,11 @@
 
   var POS_LABEL = { supine: 'Supine', prone: 'Prone', left: 'Lateral L', right: 'Lateral R', upright: 'Upright', unknown: 'Unknown' };
   var POS_ORDER = ['supine', 'left', 'right', 'prone', 'upright', 'unknown'];
+  /* §🎫 — the legend IS the series, so a posture share carries the grade of its LIVE registry row.
+     Only Supine has one. The lateral and upright rows are `dormant` (declared, grade never
+     adjudicated), and Prone and Unknown have no row, so those shares draw no disc rather than an
+     unreviewed or fabricated tier. */
+  var POS_REG = { supine: 'Supine time' };
 
   function pct(f) {
     return f == null || !isFinite(f) ? '—' : (f * 100).toFixed(0) + '%';
@@ -114,7 +119,7 @@
         f = dwellFrac[p] || 0;
       if (f <= 0) continue;
       seg += '<span class="mx-seg mx-seg-' + p + '" style="flex:' + f.toFixed(4) + '" title="' + esc(POS_LABEL[p]) + ' ' + pct(f) + '"></span>';
-      legend += '<span class="mx-lg"><i class="mx-dot mx-seg-' + p + '"></i>' + esc(POS_LABEL[p]) + ' ' + pct(f) + '</span>';
+      legend += '<span class="mx-lg">' + (POS_REG[p] ? evBadge(POS_REG[p]) : '') + '<i class="mx-dot mx-seg-' + p + '"></i>' + esc(POS_LABEL[p]) + ' ' + pct(f) + '</span>';
     }
     return '<div class="mx-bar">' + seg + '</div><div class="mx-legend">' + legend + '</div>';
   }
@@ -134,7 +139,7 @@
       var ttl = e.moving == null ? 'not recording' : (e.moving ? 'moving' : 'still') + ' · ' + num(e.count, 2);
       bars += '<span class="' + cls + '" style="height:' + h + '%" title="' + esc(ttl) + '"></span>';
     }
-    return '<div class="mx-spark">' + bars + '</div>';
+    return '<div class="mx-spark">' + bars + '</div>' + sparkKey('Activity counts', 'per 30 s epoch');
   }
 
   // effort sparkline — one bar per epoch: present (accent) / absent (grey) / no-coverage (hatched)
@@ -151,7 +156,12 @@
       var ttl = e.present == null ? 'no chest ACC' : (e.present ? 'effort present' : 'effort absent') + ' · ' + num(e.amp, 4) + ' g';
       bars += '<span class="' + cls + '" style="height:' + h + '%" title="' + esc(ttl) + '"></span>';
     }
-    return '<div class="mx-spark">' + bars + '</div>';
+    return '<div class="mx-spark">' + bars + '</div>' + sparkKey('Effort amplitude', 'per epoch');
+  }
+  /* §🎫 — a sparkline is a series, and the badged row under it is a caption of a different number
+     (the night total). The key names the plotted quantity and carries its registry grade. */
+  function sparkKey(label, sub) {
+    return '<div class="mx-legend"><span class="mx-lg">' + evBadge(label) + esc(label) + ' · ' + esc(sub) + '</span></div>';
   }
 
   /* ── D17 · THE NODE'S OWN REFUSALS AND UNEXAMINED CHANNELS ──────────────

@@ -280,7 +280,7 @@ function renderHero(r, prev) {
   const debt = num(r.d_recovery_debt);
   if (debt != null) {
     const c = debt < 3 ? 'ok' : debt < 7 ? 'warn' : 'bad';
-    chips += `<div class="readiness-zone-chip ${c}">Recovery debt ${debt}/14d</div>`;
+    chips += `<div class="readiness-zone-chip ${c}">${evBadge('Recov Debt')}Recovery debt ${debt}/14d</div>`;
   }
 
   const dateStr = r._date ? r._date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }) : '';

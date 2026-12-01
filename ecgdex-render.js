@@ -714,7 +714,7 @@ window.evBadge = evBadge;
     ${del.pr != null ? span(m.Pon, m.Qon, C.purple, 'PR ' + del.pr + 'ms', 14) : ''}
     ${span(m.Qon, m.Joff, C.blue, 'QRS ' + del.qrsDur + 'ms', 26)}
     ${span(m.Qon, m.Tend, C.amber, 'QT ' + del.qt + 'ms', 38)}
-  </svg>`;
+  </svg><div class="mb-key" style="display:flex;flex-wrap:wrap;gap:12px;font-size:11px;color:var(--text2);margin-top:4px">${del.pr != null ? `<span>${evBadge('PR interval')}PR interval</span>` : ''}<span>${evBadge('QRS duration')}QRS duration</span><span>${evBadge('QT')}QT</span></div>`;
   }
 
   // §RN render-harness: the two ECGScope axis helpers are exposed so the node lane can pin the

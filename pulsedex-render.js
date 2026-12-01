@@ -544,7 +544,9 @@ function renderWTTable(r) {
   const dateStr = (r.datetime || '').slice(0, 10);
   const wtRow = findWTRow(dateStr);
   const baseHdr = welltoryData && welltoryData.header.length ? welltoryData.header : WT_COLS;
-  document.getElementById('wtHead').innerHTML = WT_COLS.map((h) => `<th>${h}</th>`).join('');
+  // §🎫 — the header badges each column for both rows. fallback=false: a Welltory column with no
+  // PulseDex registry row draws no disc, never a fabricated `experimental` one.
+  document.getElementById('wtHead').innerHTML = WT_COLS.map((h) => `<th>${evBadge(h, false)}${escapeHTML(h)}</th>`).join('');
   const rawCols = WT_COLS.map((h) => (obj[h] === undefined || obj[h] === null ? '—' : obj[h]));
   const wtCols = WT_COLS.map((h) => {
     const i = baseHdr.indexOf(h);
@@ -681,14 +683,20 @@ function pulseReviewView(review) {
     '</span></div>';
   h += '<div class="prv-sec">Impression</div>';
   h +=
-    '<div class="prv-imp">rMSSD ' +
+    '<div class="prv-imp">' +
+    evBadge('rMSSD') +
+    'rMSSD ' +
     escapeHTML(nv(t.rmssd)) +
-    ' ms · SDNN ' +
+    ' ms · ' +
+    evBadge('SDNN') +
+    'SDNN ' +
     escapeHTML(nv(t.sdnn)) +
-    ' ms · mean HR ' +
+    ' ms · ' +
+    evBadge('Mean HR') +
+    'mean HR ' +
     escapeHTML(nv(t.hr)) +
     ' bpm' +
-    (rec.coveragePct != null ? ' · coverage ' + escapeHTML(rec.coveragePct) + '%' : '') +
+    (rec.coveragePct != null ? ' · ' + evBadge('Coverage') + 'coverage ' + escapeHTML(rec.coveragePct) + '%' : '') +
     '. Rendered from the export\u2019s stored values — no waveform recomputation.</div>';
   var kpis = [
     ['rMSSD', nv(t.rmssd), 'ms'],
