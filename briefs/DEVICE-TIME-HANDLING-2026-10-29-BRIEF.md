@@ -3,6 +3,11 @@
 
 # Brief — better time handling on every device
 
+> **Night labels are ordinals, not dates (de-dated 2026-12-01).** Nights 1 to 2 are the nights this
+> brief names, in capture order. The ordinals are local to this brief. A night here is one of the owner's
+> own sleep recordings, and the owner ruled on 2026-09-24 that per-night values stay off the public repo.
+> Run dates and brief filenames keep their dates.
+
 Rule 0: `time handling improvements per device clock drift host axis resync` →
 `INTERDISCIPLINARY-LITERATURE-DIAGNOSIS-2026-08-16` §2, memory `vigil-box-clock-facts`,
 `RADIO-CLOCK-SIDECAR-2026-09-07`, `INTEGRATOR-PAT-VASCULAR-2026-07-18`, `DEEP-AUDIT-VI-FOLLOWUPS-2026-09-02` §1.2a.
@@ -180,10 +185,10 @@ Search: `RADIO-CLOCK-SIDECAR-2026-09-07` (the owner flashed the firmware on 2026
 
 | night | device | frame changes | spread | band |
 |---|---|---|---|---|
-| 2026-10-31 | Sense | 39168 | 158.227 ms | ignore |
-| 2026-10-31 | H10 | 130544 | 26.114 ms | jitter aid |
-| 2026-11-01 | Sense | 30257 | 156.929 ms | ignore |
-| 2026-11-01 | H10 | 95767 | 19.133 ms | jitter aid |
+| night 1 | Sense | 39168 | 158.227 ms | ignore |
+| night 1 | H10 | 130544 | 26.114 ms | jitter aid |
+| night 2 | Sense | 30257 | 156.929 ms | ignore |
+| night 2 | H10 | 95767 | 19.133 ms | jitter aid |
 
   The ring rows carry no device sensor clock, so the check does not judge the ring. Neither Polar
   device reads in the `'radio'` band. A third night cannot move either device across a band edge at
@@ -242,5 +247,5 @@ writes its handoff and stops at the next unit boundary.
 ## 4 · Owner decisions
 
 - [x] **O1** — inline `clock.js` into PpgDex (5 → 6 clock bundles; the node-local parser variants stay). The owner approved it on 2026-10-29, and the PpgDex clock PR does it.
-- [x] **O2** — arm the radio collector on vigil for one night, so U6 can run. The owner armed it; the box holds radio-clock sidecars for 2026-10-31 and 2026-11-01.
+- [x] **O2** — arm the radio collector on vigil for one night, so U6 can run. The owner armed it; the box holds radio-clock sidecars for nights 1 and 2.
 - Not reopened: resync file-set rotation (declined 2026-09-07), edge-stamp §4 (your two open questions).
