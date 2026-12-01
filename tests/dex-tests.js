@@ -107749,6 +107749,160 @@
       L.clear();
     });
 
+    /* Tern batch 4 (2026-12-01, MUT-integrator-longitudinal): six survivors in the store's analysis and
+       render paths. Each assertion below names the line it pins, by text. The `_put` empty-batch guard
+       (`if (!recs.length)`) is NOT pinned here: `_put` runs only after `open()` resolves a database,
+       and a group in this suite is synchronous, so no assertion here can reach it. */
+    group('Integrator longitudinal — couplings, the empty store and the trend grid (mutation kills)', 'integrator-longitudinal · mutation-kill', function (T) {
+      var L = env.IntegratorLong;
+      var G = env.realmGlobal;
+      if (!(L && typeof L.crossCorrelations === 'function' && typeof L.render === 'function' && G && G.document && G.localStorage)) {
+        T.ok('IntegratorLong.crossCorrelations + render + a realm document present', false, 'not loaded');
+        return;
+      }
+      var DATES = ['2026-05-01', '2026-05-02', '2026-05-03', '2026-05-04', '2026-05-05'];
+      function envOf(node, metrics, cols, synthetic) {
+        return {
+          schema: { name: 'ganglior.crossnight', node: node, synthetic: !!synthetic },
+          metrics: metrics,
+          series: DATES.map(function (d, i) {
+            var v = {};
+            Object.keys(cols).forEach(function (m) {
+              v[m] = cols[m][i];
+            });
+            return { date: d, values: v, weight: 1 };
+          })
+        };
+      }
+      var OXY = envOf(
+        'OxyDex',
+        { odi: { label: 'ODI-4', unit: '/h' }, odi2: { label: 'ODI twice', unit: '/h' }, flat: { label: 'Flat', unit: '%' } },
+        { odi: [1, 2, 3, 4, 5], odi2: [2, 4, 6, 8, 10], flat: [7, 7, 7, 7, 7] }
+      );
+      var HRV = envOf('HRVDex', { rmssd: { label: 'RMSSD', unit: 'ms' } }, { rmssd: [50, 45, 44, 40, 38] });
+
+      // `hasData`: `Object.keys(_rows).length > 0`. An empty store has no data.
+      L.clear();
+      T.eq('hasData() is false on an empty store', L.hasData(), false);
+      L.ingest(OXY, 'oxy.json');
+      L.ingest(HRV, 'hrv.json');
+      T.eq('hasData() is true once a row is stored', L.hasData(), true);
+
+      // `if (A.node === B.node) continue;` and `if (sxx === 0 || syy === 0) return null;`.
+      // OxyDex odi/odi2 are one node (r = 1, never a coupling); OxyDex flat is constant (r undefined).
+      var cors = L.crossCorrelations(4, true);
+      var desc = JSON.stringify(
+        cors.map(function (c) {
+          return c.aNode + '.' + c.aMid + '~' + c.bNode + '.' + c.bMid + '=' + c.r;
+        })
+      );
+      T.eq('exactly two couplings: odi and odi2 against RMSSD', cors.length, 2, desc);
+      T.ok(
+        'every coupling joins two DIFFERENT nodes',
+        cors.every(function (c) {
+          return c.aNode !== c.bNode;
+        }),
+        desc
+      );
+      T.ok(
+        'a constant metric gives no coupling (no NaN r)',
+        cors.every(function (c) {
+          return c.aMid !== 'flat' && c.bMid !== 'flat' && isFinite(c.r);
+        }),
+        desc
+      );
+      T.ok(
+        'the cross-node r is the known answer -0.98 over 5 shared dates',
+        cors.length === 2 &&
+          cors.every(function (c) {
+            return c.r === -0.98 && c.n === 5;
+          }),
+        desc
+      );
+
+      // render(): drive it against two stand-in hosts, then restore the realm's document and storage.
+      L.ingest(envOf('PpgDex', { hr: { label: 'HR', unit: 'bpm' } }, { hr: [60, 61, 62, 63, 64] }, true), 'ppg-syn.json');
+      var doc = G.document,
+        ls = G.localStorage,
+        KEY = 'ganglior_long_includeSynth';
+      var hadOwn = Object.prototype.hasOwnProperty.call(doc, 'getElementById'),
+        origGet = doc.getElementById,
+        prevPref = ls.getItem(KEY);
+      var body = { innerHTML: '' },
+        bar = { innerHTML: '' };
+      function draw() {
+        body.innerHTML = '';
+        bar.innerHTML = '';
+        L.render();
+        return { body: body.innerHTML, bar: bar.innerHTML };
+      }
+      function cells(html) {
+        return (html.match(/class="long-trend-cell"/g) || []).length;
+      }
+      try {
+        doc.getElementById = function (id) {
+          if (id === 'longBody') return body;
+          if (id === 'longStoreBar') return bar;
+          return origGet.call(doc, id);
+        };
+        // `localStorage.getItem(...) !== '0'`: with no stored preference, synthetic rows are SHOWN.
+        ls.removeItem(KEY);
+        var dflt = draw();
+        T.ok('no stored preference → the toggle offers "Hide synthetic"', dflt.bar.indexOf('Hide synthetic') >= 0, dflt.bar);
+        T.ok('no stored preference → nothing is marked hidden', dflt.bar.indexOf('long-warn">hidden') < 0, dflt.bar);
+        // `if (r.node === node)`: each node's trend cells are its OWN metrics. 3 OxyDex + 1 HRVDex + 1 PpgDex.
+        T.eq('the trend grid draws one cell per (node, metric) it owns', cells(dflt.body), 5);
+        // `if (mx === mn) mx = mn + 1;`: a flat series gets the 1-unit range, a varying one its own range.
+        T.ok('a flat series draws no NaN coordinate', dflt.body.indexOf('NaN') < 0);
+        T.ok('the flat series sits on the bottom line', dflt.body.indexOf('d="M3.0 31.0 L34.0 31.0 L65.0 31.0 L96.0 31.0 L127.0 31.0"') >= 0);
+        T.ok('ODI 1..5 spans the full height (min at y 31, max at y 3)', dflt.body.indexOf('d="M3.0 31.0 L34.0 24.0 L65.0 17.0 L96.0 10.0 L127.0 3.0"') >= 0);
+        ls.setItem(KEY, '0');
+        var hid = draw();
+        T.ok('stored preference "0" → the toggle offers "Show synthetic"', hid.bar.indexOf('Show synthetic') >= 0, hid.bar);
+        T.eq('stored preference "0" → the synthetic node draws no trend cell', cells(hid.body), 4);
+      } finally {
+        if (hadOwn) doc.getElementById = origGet;
+        else delete doc.getElementById;
+        if (prevPref == null) ls.removeItem(KEY);
+        else ls.setItem(KEY, prevPref);
+        L.clear();
+      }
+    });
+
+    /* Tern batch 4 (2026-12-01, MUT-integrator-tch): five survivors in the TCH solver's defaults and
+       loop bounds. Each assertion names the line it pins, by text. */
+    group('Integrator TCH — option defaults and loop bounds (mutation kills)', 'integrator-tch · mutation-kill', function (T) {
+      var K = env.IntegratorTCH;
+      if (!(K && K.screenTriplet && K.threeCorneredHat && K.allanDeviation && K.correlated && K.mean)) {
+        T.ok('IntegratorTCH API present', false, 'load integrator-tch.js + wire env.IntegratorTCH');
+        return;
+      }
+      // `_finite`: `typeof v === 'number' && isFinite(v)`. A numeric STRING is not a sample.
+      T.eq("mean(['12', 4]) skips the string and returns 4", K.mean(['12', 4]), 4);
+
+      // `keepMinCorr` default 0.4. A decorrelates from B and C; B–C agree at only r = 0.33.
+      var A = [5, 5.5, 4, 6, 3, 7, 5, 2, 8, 5],
+        B = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+        C = [3, 1, 4, 1, 5, 9, 2, 6, 5, 3];
+      var sc = K.screenTriplet(A, B, C);
+      T.ok('the surviving pair at r = 0.33 is below the 0.4 default, so A is not dropped', sc.ok === false && sc.drop === null, JSON.stringify(sc));
+      T.ok('CONTROL · keepMinCorr 0.3 drops A', K.screenTriplet(A, B, C, { keepMinCorr: 0.3 }).drop === 'A');
+
+      // `minN` default 12. Four epochs per series is not enough overlap to solve.
+      var hat = K.threeCorneredHat([1, 2, 3, 4], [1.1, 2.2, 2.9, 4.1], [0.9, 2.1, 3.2, 3.8]);
+      T.ok('a 4-epoch triplet is refused under the default minN 12', hat.ok === false && hat.n === 4, JSON.stringify(hat));
+
+      // `for (var i = 0; i + 2 * m <= N; i++)`: N = 5, m = 2 gives K = 2 differences, the last included.
+      var ad = K.allanDeviation([0, 0, 0, 0, 6], [2])[0];
+      T.eq('AVAR(m=2) over 5 samples uses both differences', ad.n, 2);
+      T.eq('AVAR(m=2) of [0,0,0,0,6] is 9 / (2·2) = 2.25', ad.avar, 2.25);
+
+      // `rho <= rhoMax + EPS`: the bound is inclusive. rhoMax = -1e-9 puts the bound at exactly 0, the first
+      // grid point, so only the inclusive form tries rho = 0 and finds the classic solution.
+      var cr = K.correlated(2, 2, 2, { rhoMax: -1e-9 });
+      T.ok('the grid point that equals the bound is tried', cr != null && cr.rho === 0 && cr.a === 1, JSON.stringify(cr));
+    });
+
     /* ════ N · DEX-PROFILE ENGINE — unified-profile formula/cascade contracts ════
      Locks the shared DexProfile engine (PROFILE-UNIFY-BRIEF) so the unified
      formulas, norms, cascade, gates, units and migration can't silently re-drift.
