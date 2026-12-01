@@ -107579,6 +107579,40 @@
       T.eq('control · …with no unknown-flag cells', cw && cw.nFlagUnknown, 0);
     });
 
+    group('Every registry entry declares evidence, depth and cite (registry F1)', 'registry · evidence · cohesion', function (T) {
+      var LADDER = ['measured', 'validated', 'emerging', 'experimental', 'heuristic'];
+      var DEPTHS = ['basic', 'advanced', 'research'];
+      var NAMES = ['OXY_REGISTRY', 'ECG_REGISTRY', 'PPG_REGISTRY', 'PULSE_REGISTRY', 'HRV_REGISTRY', 'GLU_REGISTRY', 'CPAP_REGISTRY', 'MOTION_REGISTRY', 'EEG_REGISTRY'];
+      var seen = 0;
+      NAMES.forEach(function (name) {
+        var reg = env[name];
+        if (!reg) {
+          T.ok(name + ' reachable in env', false, 'not loaded — list it in BOTH LANES');
+          return;
+        }
+        var bad = [];
+        var ids = Object.keys(reg);
+        ids.forEach(function (id) {
+          var e = reg[id];
+          if (!e || LADDER.indexOf(e.evidence) < 0) bad.push(id + ': evidence ' + JSON.stringify(e && e.evidence));
+          else if (DEPTHS.indexOf(e.depth) < 0) bad.push(id + ': depth ' + JSON.stringify(e.depth));
+          else if (typeof e.cite !== 'string' || !e.cite.trim()) bad.push(id + ': cite ' + JSON.stringify(e.cite));
+        });
+        seen += ids.length;
+        T.ok(name + ' has entries', ids.length > 0, 'an empty registry would pass the loop below');
+        T.eq(name + ': every one of ' + ids.length + ' entries declares evidence, depth and cite', bad.slice(0, 5), []);
+      });
+      T.ok('ANTI-VACUITY · the sweep read entries across the registries', seen > 100, 'read ' + seen);
+      // CONTROL · the predicate rejects each missing field, so the sweep above is not a decoration.
+      var probe = function (e) {
+        return LADDER.indexOf(e.evidence) >= 0 && DEPTHS.indexOf(e.depth) >= 0 && typeof e.cite === 'string' && !!e.cite.trim();
+      };
+      T.ok('CONTROL · a complete entry passes', probe({ evidence: 'measured', depth: 'basic', cite: 'x' }));
+      T.ok('CONTROL · no evidence fails', !probe({ depth: 'basic', cite: 'x' }));
+      T.ok('CONTROL · no depth fails', !probe({ evidence: 'measured', cite: 'x' }));
+      T.ok('CONTROL · no cite fails', !probe({ evidence: 'measured', depth: 'basic' }));
+    });
+
     group('Integrator evidence-grade mirror ≡ node registries', 'integrator-dsp · cohesion · cpapdex-registry · glucodex-registry', function (T) {
       var I = env.IntegratorDSP;
       if (!(I && I.GRADE_MIRROR && Array.isArray(I.GRADE_SOURCES) && typeof I.gradeFor === 'function')) {
