@@ -11550,7 +11550,7 @@
         var tl = stripC(tlBody);
         /* GAP-1 (Shrike item 41): the timeline draws three series and each legend entry must carry a disc.
            Counted on the legend site, so a fourth series added without one is not hidden by the others. */
-        var tlLeg = tl.match(/<span class="tl-leg">' \+ (?:TL_EV_MEASURED\(\)|evBadge\('confirmed_apnea'\)) \+/g) || [];
+        var tlLeg = tl.match(/<span class="tl-leg">'\s*\+\s*(?:TL_EV_MEASURED\(\)|evBadge\('confirmed_apnea'\))\s*\+/g) || [];
         T.eq('the timeline legend carries a disc on each of its 3 series (node lanes, apnea markers, overlap window)', tlLeg.length, 3);
         T.eq('…and no legend entry is left bare', (tl.match(/<span class="tl-leg">/g) || []).length, tlLeg.length);
         T.ok('the timeline axis never falls back to now()', tl.indexOf('Date.now(') < 0, '§2.6 — a fabricated axis is indistinguishable from a measured one');

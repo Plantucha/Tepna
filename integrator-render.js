@@ -630,7 +630,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
      confirmed-apnea markers (a fusion finding, graded by FINDING_EVIDENCE) and the overlap window (a
      counted quantity). Each legend entry carries its disc, so the series is badged, not the caption. */
   function TL_EV_MEASURED() {
-    return mrBadge('measured', "Each tick is an event the node itself recorded, placed on the shared clock — an input event, not a model output.");
+    return mrBadge('measured', 'Each tick is an event the node itself recorded, placed on the shared clock — an input event, not a model output.');
   }
   function renderTimeline(recs, fusion) {
     var box = $('timeline');
@@ -840,7 +840,9 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       })
         ? '<span class="tl-leg">' + evBadge('confirmed_apnea') + '<span class="tl-leg-bar"></span>confirmed apnea</span>'
         : '') +
-      '<span class="tl-leg">' + TL_EV_MEASURED() + '<span class="tl-leg-ov"></span>overlap window</span>';
+      '<span class="tl-leg">' +
+      TL_EV_MEASURED() +
+      '<span class="tl-leg-ov"></span>overlap window</span>';
     var notes = '';
     if (capped > 0) notes += '<div class="tl-undated">' + capped + ' more recording(s) hidden for legibility — showing overlap-relevant + busiest lanes (' + MAX_LANES + ' max).</div>';
     if (undated.length) notes += '<div class="tl-undated">' + undated.length + ' node(s) excluded from the axis — date unknown, not fabricated.</div>';
