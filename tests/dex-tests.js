@@ -12357,6 +12357,29 @@
       }
     });
 
+    /* The legacy fallback runs only with no `CrossNightEnvelope`, so a bare box is the only way in.
+       Residue `2026-12-01-the-cpapdex-fallback-weights-an-unmeasured-night-as-a-full-night`. */
+    group('∅ cpapdex-cross fallback — a night with no mask-on hours does not weigh as a full night', 'cpapdex-cross · absence · in-band-default', function (T) {
+      var src = env.sources && env.sources['cpapdex-cross.js'];
+      if (!src) {
+        T.skip('cpapdex fallback weight', 'cpapdex-cross.js source not available in this runner');
+        return;
+      }
+      var box = {};
+      new Function('window', src)(box);
+      var CP = box.CPAPCross;
+      var night = function (d, ahi, h) {
+        return { t0Ms: Date.UTC(2026, 5, d), metrics: { residualAHI: ahi, usageHours: h } };
+      };
+      var blk = CP.crossNightBlock([night(1, 10, 6), night(2, 20, null)]);
+      var m = blk.metrics.residualAHI;
+      T.approx('∅ the absent night weighs the 0.05 floor, not 1: mean 10.48, not 15', m.mean, 10.48, 0.01);
+      T.eq('∅ …and the block counts the absent night', blk.weightAbsentCount, 1);
+      var full = CP.crossNightBlock([night(1, 10, 6), night(2, 20, 6)]);
+      T.eq('CONTROL · two measured nights count none absent', full.weightAbsentCount, 0);
+      T.approx('CONTROL · two full nights still average to 15', full.metrics.residualAHI.mean, 15, 0.01);
+    });
+
     /* ════ 3 · CROSS-NIGHT BASELINE mean/sd (#7) ════ */
     group('Cross-night baseline mean/sd published (#7)', 'ecgdex-cross · crossnight-envelope', function (T) {
       var CC = env.ECGCross,
