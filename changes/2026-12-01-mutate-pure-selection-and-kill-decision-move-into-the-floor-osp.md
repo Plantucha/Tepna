@@ -31,6 +31,6 @@ the old code could read, the case ids, the skip strings with their reasons, and 
 called bare rather than through the fixture wrapper are IDENTICAL. The 7 remaining files are the ones
 where the old code raised.
 
-`coverage_scope.py`'s pin reason for the file is rewritten to name what is left behind and the three
-functions that moved. No bundle, no ledger and no exported value moved; this is capture-host Python
+This PR also rewrites `coverage_scope.py`'s pin reason for the file. It now names what stays in the
+tool and the three functions that moved. No bundle, no ledger and no exported value moved; this is capture-host Python
 only.

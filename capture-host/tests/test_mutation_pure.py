@@ -334,3 +334,44 @@ def test_argnames_given_as_a_SEQUENCE_bind_the_same_as_the_comma_string():
     plans, skipped = P.plan_cases("m", [("test_seq", _marked(test_seq, _mark(("a", "b"), [(1, 2)])))])
     assert plans == [("m::test_seq[(1, 2)]", test_seq, {"a": 1, "b": 2})]
     assert skipped == []
+
+
+def test_ONE_REJECTION_DOES_NOT_END_THE_SCAN_the_tests_after_it_are_still_planned():
+    """🔴 Every arm that admits or rejects a test must CONTINUE the loop, never leave it. A `break` on
+    any of them drops every test LATER in the module, silently and in the dangerous direction: the
+    dropped tests contribute no verdict, so the mutants they would have killed read SURVIVED.
+
+    This walks one module past all four arms in order — a plain admission, an unmet fixture, a stacked
+    parametrize, a parametrized test needing a fixture — and the test at the END has to be there."""
+
+    def test_plain():
+        pass
+
+    def test_unmet(capsys):
+        pass
+
+    def test_stacked(a, b):
+        pass
+
+    def test_other(a, capsys):
+        pass
+
+    def test_last():
+        pass
+
+    plans, skipped = P.plan_cases(
+        "m",
+        [
+            ("test_plain", test_plain),
+            ("test_unmet", test_unmet),
+            ("test_stacked", _marked(test_stacked, _mark("a", [1]), _mark("b", [2]))),
+            ("test_other", _marked(test_other, _mark("a", [1]))),
+            ("test_last", test_last),
+        ],
+    )
+    assert [c for c, _, _ in plans] == ["m::test_plain", "m::test_last"]
+    assert skipped == [
+        "m::test_unmet (needs capsys)",
+        "m::test_stacked (stacked parametrize)",
+        "m::test_other (needs capsys)",
+    ]
