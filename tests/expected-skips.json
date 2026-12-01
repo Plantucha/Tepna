@@ -127,6 +127,7 @@
       "Release-ledger — controlled releases machine-checked (CONTROLLED-RELEASES) :: env.releaseLedger provided to the runner",
       "Render execution — hoisted classifiers known-answer (§RN wave 2) :: render-harness hoisted classifiers wired (PulseDex.tanakaHRmax / HrvRmssdClass / OxySpo2NightCV)",
       "Render execution — surfaced-value known-answer (§RN harness) :: render harness globals wired (env.GluDisp / OxyDex.reviewView / CpapRender.renderReviewView)",
+      "Render survivors needing a DOM — hrvdex · integrator · pulsedex · motiondex builders :: fs + vm available",
       "SAMPLE-VALIDITY-ENVELOPE done-when 4 — no NEW caller reads a sample parser without its validity sidecar :: env.validitySidecarScan provided to the runner",
       "Stage-lab — GBDT, HMM, kappa, absence and the WFDB adapter (STAGE-LAB) :: StageLab not in env (browser lane — .mjs)",
       "The browser dissent labelling ≡ the node core (a tie is not agreement, in both lanes) :: the node dissent core is not reachable in this lane",
