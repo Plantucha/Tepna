@@ -479,14 +479,19 @@
   function nightTms(n) {
     return n && n.t0Ms != null ? n.t0Ms : null;
   }
+  /* The floor coefficient an unmeasured or near-zero night takes. Same number as
+     `crossnight-envelope.js` `W_FLOOR`, named here so the envelope arm and the fallback arm below
+     cannot drift apart. */
+  var W_FLOOR = 0.05;
+
   // weight each night by MASK-ON completeness (a 40-min session weighs less than a full night)
   function nightWeight(n) {
     var h = nightUsageHours(n);
     /* §∅ — a night that states no mask-on hours returns `null`, never 1: an unmeasured session
        must not outweigh a measured full night. `crossnight-envelope.js` reads this null, flags the
        row with `weightAbsent`, weights the fits at its floor and publishes that floor as the
-       coefficient it applied. */
-    return h != null ? Math.max(0.05, Math.min(1, h / 6)) : null;
+       coefficient it applied. The FALLBACK arm cannot pass this null on — see `crossNightBlock`. */
+    return h != null ? Math.max(W_FLOOR, Math.min(1, h / 6)) : null;
   }
 
   // build the cross-night EXPORT block via the shared CrossNightEnvelope (shape only;
@@ -509,14 +514,32 @@
       });
     } else {
       // legacy fallback (pre-envelope shape)
+      /* §∅ — THE FALLBACK ARM CANNOT ANSWER `null`. `crossNight` reads `p.w != null ? p.w : 1`, so a
+         null weight does not state an absence one layer down: it becomes a weight of 1, a FULL 6 h
+         night, the largest influence the night can have. This arm used to pass `nightWeight(n)`
+         straight through, so a night with no mask-on figure outweighed a night measured at 90 per
+         cent — row `2026-12-01-the-cpapdex-fallback-weights-an-unmeasured-night-as-a-full-night`,
+         measured as mean 15 against 10.48 on two nights. So an absence keeps the floor COEFFICIENT,
+         the same number a measured 18-minute night earns, and it travels OUT OF BAND on
+         `weightAbsentCount`, in `crossnight-envelope.js`'s own vocabulary. `ecgdex-cross.js` took
+         this shape first (#6802), and its comment states the reason. */
+      var wAbsent = nightsChrono.map(function (n) {
+        return nightWeight(n) == null;
+      });
+      var wOf = nightsChrono.map(function (n, i) {
+        return wAbsent[i] ? W_FLOOR : nightWeight(n);
+      });
       block = { doc: 'night-to-night robust stats — same crossNight() engine as the rest of the suite', metrics: {} };
       for (var k in CPAP_DEFS) {
         var d = CPAP_DEFS[k];
         var ser = nightsChrono.map(function (n, i) {
-          return { x: i, t: nightTms(n), v: d.get(n), w: nightWeight(n) };
+          return { x: i, t: nightTms(n), v: d.get(n), w: wOf[i] };
         });
         block.metrics[k] = crossNight(ser, { good: d.good });
       }
+      /* Always present, never conditional: a reader cannot tell "no night was unmeasured" from
+         "this build does not report it" when the key only appears on a hit. */
+      block.weightAbsentCount = wAbsent.filter(Boolean).length;
     }
     // FOLLOWUPS-II §P8 — device-SETTING change-points. crossNight() above deliberately does NOT trend
     // delivered PRESSURE (a setting, not an outcome), and classifyModeLongitudinal medians over ≥7 nights

@@ -12357,6 +12357,69 @@
       }
     });
 
+    /* The FALLBACK arm of `cpapdex-cross.js crossNightBlock`, which runs only where
+       `CrossNightEnvelope` is absent: a direct call, or a partial bundle. `CPAPDex.src.html` loads the
+       envelope first, so the shipped page never reached this arm — and that is why the defect below
+       survived every end-to-end run. The arm is reached here by re-evaluating the module source
+       against a bare `window`, so the optional dependency is simply not there. */
+    group('∅ cpapdex-cross fallback — an unmeasured night keeps the FLOOR, never a full night', 'crossnight · cpapdex-cross · absence · in-band-default', function (T) {
+      var src = env.sources && env.sources['cpapdex-cross.js'];
+      if (!src) {
+        T.skip('cpapdex-cross.js source', 'env.sources entry missing in this lane');
+        return;
+      }
+      var CP;
+      try {
+        var realm = {};
+        new Function('window', 'module', src)(realm, undefined);
+        CP = realm.CPAPCross;
+      } catch (e) {
+        T.ok('cpapdex-cross.js evaluates against a bare window', false, String(e));
+        return;
+      }
+      if (!(CP && CP.crossNightBlock && CP.nightWeight)) {
+        T.ok('the bare realm exposes CPAPCross.crossNightBlock', false);
+        return;
+      }
+      var night = function (t, ahi, h) {
+        var m = { residualAHI: ahi };
+        if (h !== undefined) m.usageHours = h;
+        return { t0Ms: t, metrics: m };
+      };
+      /* THE CONTROL THAT NAMES THE MECHANISM. `crossNight` reads `p.w != null ? p.w : 1`, so a null
+         weight is not an absence one layer down — it is a weight of 1, the largest influence a night
+         can have. Nulling the weight is strictly worse than the defect it tries to state. */
+      var coerced = CP.crossNight(
+        [
+          { x: 0, v: 10, w: 1 },
+          { x: 1, v: 20, w: null }
+        ],
+        {}
+      );
+      T.eq('control · crossNight reads a NULL weight as a FULL night, so the mean is 15', coerced.mean, 15);
+      /* The same two nights through the fallback arm. Pre-fix this published 15, the full-weight
+         answer, because the arm passed `nightWeight`'s null straight into the engine. */
+      var b = CP.crossNightBlock([night(Date.UTC(2026, 0, 1), 10, 6), night(Date.UTC(2026, 0, 2), 20, null)]);
+      var m = b.metrics.residualAHI;
+      T.eq('∅ the unmeasured night is held at the floor, so residualAHI mean is 10.48', m.mean, 10.48);
+      T.eq('∅ …over both nights, because the night is weighted and not dropped', m.n, 2);
+      T.eq('∅ …and the absence travels OUT OF BAND as weightAbsentCount', b.weightAbsentCount, 1);
+      /* A night measured at 6 minutes earns the floor as a MEASURED value. The published number is
+         the same, so only the flag tells the two apart — which is the whole §∅ point here. */
+      var meas = CP.crossNightBlock([night(Date.UTC(2026, 0, 1), 10, 6), night(Date.UTC(2026, 0, 2), 20, 0.1)]);
+      T.eq('a MEASURED 6-minute night takes the same floor coefficient', meas.metrics.residualAHI.mean, 10.48);
+      T.eq('∅ …and is NOT flagged, so the flag is what distinguishes it from an absence', meas.weightAbsentCount, 0);
+      var full = CP.crossNightBlock([night(Date.UTC(2026, 0, 1), 10, 6), night(Date.UTC(2026, 0, 2), 20, 6)]);
+      T.eq('CONTROL · two full nights still weigh equally, so the mean is 15', full.metrics.residualAHI.mean, 15);
+      T.eq('∅ weightAbsentCount is PRESENT and 0 when every night states its hours', full.weightAbsentCount, 0);
+      T.ok('∅ …present, not conditional: a reader can tell 0 from "this build does not report it"', 'weightAbsentCount' in full);
+      /* The envelope arm is unchanged: `nightWeight` still answers null, and
+         `crossnight-envelope.js` reads that null as UNMEASURED. */
+      T.eq('the ENVELOPE arm still gets null from nightWeight for an absent night', CP.nightWeight(night(1, 10, null)), null);
+      T.eq('…and the floor for a measured 6 minutes', CP.nightWeight(night(1, 10, 0.1)), 0.05);
+      T.eq('…and 1 for a full 6 h night', CP.nightWeight(night(1, 10, 6)), 1);
+    });
+
     /* ════ 3 · CROSS-NIGHT BASELINE mean/sd (#7) ════ */
     group('Cross-night baseline mean/sd published (#7)', 'ecgdex-cross · crossnight-envelope', function (T) {
       var CC = env.ECGCross,
