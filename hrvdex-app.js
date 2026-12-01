@@ -152,6 +152,13 @@ function _hrvesc(s) {
     return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
   });
 }
+/* 🎫 — one guarded alias for the review view's badges, the same guard the KPI grid uses at
+   `:290`: `evBadge` lives in `hrvdex-render.js`, so a realm that loads the app without the render
+   file (a test harness, a worker) must get '' rather than a ReferenceError. It returns the
+   registry-resolved disc; it never assigns a tier. */
+function _hrvBadge(label) {
+  return typeof evBadge === 'function' ? evBadge(label) : '';
+}
 function _hrvD(tMs) {
   if (tMs == null) return '\u2014';
   var d = new Date(tMs);
@@ -308,7 +315,19 @@ function hrvReviewView(review) {
        directions, which is why the sorter takes `desc` instead of a reversed comparison. */
     var rowsDesc = DexClock.sortEventsByClock(ms, rec.startEpochMs, { desc: true }).slice(0, 16);
     h +=
-      '<table class="hrvrv-tbl"><thead><tr><th>Date</th><th>rMSSD</th><th>SDNN</th><th>HR</th><th>pNN50</th></tr></thead><tbody>' +
+      /* 🎫 — the KPI grid above badges every label (`:290`), and this table badged none, so one
+         surface graded its numbers and the surface beneath it did not. A table takes ONE disc per
+         COLUMN, in the header, never one per cell: the column is the series (owner 2026-08-16).
+         `Date` is a `_META_DENY` key. `HR` and `pNN50` stay BARE: `HRV_REGISTRY` holds no entry for
+         either, and `badgeForLabel`'s fallback would draw a FABRICATED `experimental` disc with no
+         cite over two values HRVDex measures — graver than the missing badge (§🎫, and the headline
+         of `BADGE-COVERAGE-AUDIT-2026-08-04-BRIEF.md`). Registering them is a tier decision, which
+         is a node fact; measured and escalated 2026-12-01 (board #10741). */
+      '<table class="hrvrv-tbl"><thead><tr><th>Date</th><th>' +
+      _hrvBadge('rMSSD') +
+      'rMSSD</th><th>' +
+      _hrvBadge('SDNN') +
+      'SDNN</th><th>HR</th><th>pNN50</th></tr></thead><tbody>' +
       rowsDesc
         .map(function (m) {
           return (

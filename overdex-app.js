@@ -739,6 +739,14 @@
       'recordings fused': { ev: 'measured', cite: 'Count of recordings that routed to a node and produced an export — a counted quantity, not a model.' },
       'overlap, ≥2 nodes': { ev: 'measured', cite: 'Minutes where at least two recordings run at once on the shared clock, merged so no minute counts twice — counted, not modelled.' },
       'cross-signal findings': { ev: 'measured', cite: 'Count of coincidences the Integrator confirmed inside the overlap window.' },
+      /* Inherited VERBATIM from `integrator-render.js` `FINDING_EVIDENCE.hrv_consensus` — the same
+         number, the same tier, the same cite. §🎫: a tier is a node fact, so OverDex copies the
+         owner's grade and never forms its own. The per-metric divergence block below rendered
+         `RMSSD 12% · SDNN 9%` with no disc while every `stat()` beside it carried one. */
+      'HRV consensus': {
+        ev: 'emerging',
+        cite: 'Cross-device consensus of time-domain HRV (rMSSD / SDNN; Task Force 1996). Divergence flags a QC conflict, not a disease state.'
+      },
       'confirmed apnea idx': {
         ev: 'emerging',
         cite: 'Cross-signal corroboration — O₂ desaturation ⟷ autonomic surge in a directional window (AASM ODI framing; Azarbarzin 2019). A corroboration signal, not a scored AHI.'
@@ -841,7 +849,7 @@
 
     // HRV consensus
     if (hrv && hrv.blocks && hrv.blocks.length) {
-      html += '<div class="block"><div class="bt">HRV consensus</div>';
+      html += '<div class="block"><div class="bt">' + statBadge('HRV consensus') + 'HRV consensus</div>';
       hrv.blocks.forEach(function (b) {
         // 2026-11-11 review: the note quotes the WORSE of RMSSD and SDNN as one figure. Each metric's own
         // spread goes beside it, so a reader can see which metric disagrees.

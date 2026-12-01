@@ -533,6 +533,12 @@ function renderComparison() {
         return (
           '<tr style="border-top:1px solid rgba(255,255,255,.05);font-family:\'IBM Plex Mono\',monospace;text-align:right">' +
           '<td style="text-align:left;padding:8px 10px;font-family:inherit;color:var(--text2)">' +
+          /* 🎫 — each ROW is a series here, so the disc goes inline before the row label, while the
+             six agreement tiles below badge through `_cmpTile` (`:343`). Until now a reader saw
+             graded disagreement statistics sitting under five ungraded source metrics. All five
+             labels resolve in `PULSE_REGISTRY` (probed 2026-12-01); two needed an alias, which
+             `pulsedex-registry.js` now carries. */
+          (typeof evBadge === 'function' ? evBadge(r[0]) : '') +
           r[0] +
           '<span style="opacity:.5"> ' +
           r[2] +
