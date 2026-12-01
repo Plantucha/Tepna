@@ -3,9 +3,14 @@
 
 # The two clock methods disagree about DIRECTION on the night both are best measured
 
+> **Night labels are ordinals, not dates (de-dated 2026-12-01).** Nights 1 to 3 are the nights this
+> brief names, in capture order. The ordinals are local to this brief. A night here is one of the owner's
+> own sleep recordings, and the owner ruled on 2026-09-24 that per-night values stay off the public repo.
+> Run dates and brief filenames keep their dates.
+
 ## The observation
 
-Evaluating the host-leg closure over the box corpus (2026-08-27), **2026-08-13** produced a
+Evaluating the host-leg closure over the box corpus (2026-08-27), **night 3** produced a
 contradiction rather than an imprecision:
 
 | quantity | value |
@@ -62,7 +67,7 @@ finding **which** is the prize.
    device's rate mid-night, so a median leg and a block-wise leg legitimately disagree.
 4. **Sign convention.** `dual-clock-rate` reports `(slope − 1)` and is NEGATIVE when the device runs
    fast; `beat-leg-closure`'s header warns both conventions were *"initially assumed wrong"*. The
-   prediction reproduced on other nights (07-20 residual −1.8), which argues against a global sign
+   prediction reproduced on other nights (night 1 residual −1.8), which argues against a global sign
    error but not against a per-path one.
 
 ## Findings, 2026-08-27 — hypotheses 1 and 2 are REFUTED and the contradiction SURVIVES at 3.9σ
@@ -74,7 +79,7 @@ measured properly — which nobody had done, because the tool reports a bare ppm
 ### 1 · The unwrap is SOUND — hypothesis 1 refuted (Done-when 1 & 3)
 
 `legC` chooses a whole-RR wrap **once**, at block 0, then TRACKS (`ref = l`) block to block, so a
-mid-night slip is the only way a sign can invert. The tracked series on 2026-08-13 shows none:
+mid-night slip is the only way a sign can invert. The tracked series on night 3 shows none:
 
 | quantity | value |
 |---|---|
@@ -100,9 +105,9 @@ against the median-based **+6.5**. The interval is the same one leg C measured.
 
 | night | blocks | OLS ppm | scatter | SE(OLS) | ρ₁ | n_eff | **SE corrected** |
 |---|---|---|---|---|---|---|---|
-| 2026-07-20 | 36 | +7.7 | 7 ms | 0.20 | 0.706 | 6.2 | **0.47** |
-| 2026-08-09 | 40 | +13.3 | 47 ms | 1.08 | 0.704 | 6.9 | **2.60** |
-| 2026-08-13 | 28 | −13.5 | 93 ms | 3.61 | 0.318 | 14.5 | **5.02** |
+| night 1 | 36 | +7.7 | 7 ms | 0.20 | 0.706 | 6.2 | **0.47** |
+| night 2 | 40 | +13.3 | 47 ms | 1.08 | 0.704 | 6.9 | **2.60** |
+| night 3 | 28 | −13.5 | 93 ms | 3.61 | 0.318 | 14.5 | **5.02** |
 
 ⚠️ **If you re-derive this table, CLAMP ρ₁ AT 0 — a negative sample ρ₁ points the correction backwards.**
 `n_eff = n(1−ρ₁)/(1+ρ₁)` exceeds `n` whenever ρ₁ < 0, so the inflation factor `√(n/n_eff)` falls **below
@@ -136,11 +141,11 @@ Comparing with **both** sides' uncertainties, `σ_tot = √(σ_H10² + σ_Verity
 
 | night | legC | predicted | diff | σ_tot | |
 |---|---|---|---|---|---|
-| 2026-07-20 | +7.7 | +9.4 | −1.7 | 6.26 | 0.27σ — consistent |
-| 2026-08-09 | +13.3 | +6.5 | +6.8 | 3.33 | 2.04σ — marginal |
-| **2026-08-13** | **−13.5** | **+6.3** | **−19.8** | **5.03** | **3.94σ — real** |
+| night 1 | +7.7 | +9.4 | −1.7 | 6.26 | 0.27σ — consistent |
+| night 2 | +13.3 | +6.5 | +6.8 | 3.33 | 2.04σ — marginal |
+| **night 3** | **−13.5** | **+6.3** | **−19.8** | **5.03** | **3.94σ — real** |
 
-**So the sign disagreement is not an uncertainty artifact.** 2026-08-13's leg C 95% CI is
+**So the sign disagreement is not an uncertainty artifact.** Night 3's leg C 95% CI is
 [−20.6, −6.4] ppm on the raw OLS SE and roughly [−23, −4] once inflated; the prediction **+6.3** lies far
 outside either. The two methods genuinely disagree about direction.
 
@@ -149,14 +154,14 @@ outside either. The two methods genuinely disagree about direction.
 `CROSS-DEVICE-DRIFT-AND-CLOSURE` §PAT band used `σ_pred = √(σ_H10² + σ_Verity²)` — **leg C's own
 uncertainty was implicitly zero**, justified by the ±0.0 ppm planted-recovery selftest. That selftest
 measures estimator *bias* on synthetic data; it says nothing about the variance real block-to-block lag
-wander induces. Folding SE_C in widens the bands (e.g. 08-09: 4.16 → 4.69; 08-13: 0.71 → 7.26) and
+wander induces. Folding SE_C in widens the bands (e.g. night 2: 4.16 → 4.69; night 3: 0.71 → 7.26) and
 **changes no verdict** — PASS 3 / FAIL 2 stands, and the band↔verdict separation remains perfect
 (passes 11.6–21.1, fails 4.7–7.3). Recorded because a correction that does not change the answer still
 has to be reported.
 
 ### 6 · A SECOND fragment pair on the same night reads +26.6 — leg C is not reproducible within a night
 
-2026-08-13 carries a second matched pair: H10 `…203006` and Verity `…203037`, starting 31 s apart,
+Night 3 carries a second matched pair: H10 `…203006` and Verity `…203037`, starting 31 s apart,
 166.5 min each, host legs **−20.4** and **−26.8** ⇒ prediction **+6.4 ppm**. Leg C on that pair:
 
 | pair | blocks | leg C | SE (corrected) | prediction | vs prediction |
@@ -183,7 +188,7 @@ happened to cover, not a crystal.** That predicts, with no new parameter:
 - **fragment-dependence within a night** — observed, +26.6 vs −13.5;
 - **residual scatter of order 100 ms, wandering rather than white** — observed, 93 ms with ρ₁ 0.32;
 - **occasional sign inversion** — observed;
-- **quiet nights looking clean** — observed, 2026-07-20 has 7 ms scatter and agrees to 0.27σ.
+- **quiet nights looking clean** — observed, night 1 has 7 ms scatter and agrees to 0.27σ.
 
 ⚠️ **This subsumes the original "sign flip" as a symptom rather than a finding**, and demotes hypotheses
 3 and 4: no mid-night device event is required, and no sign convention is wrong. It also means **§3's
@@ -216,7 +221,7 @@ So both legs are genuinely host-independent and the #1121 artifact is absent. My
 
 **What is right is simpler and needs no named mechanism: the signal is smaller than the noise.**
 
-| 2026-08-13 | |
+| night 3 | |
 |---|---|
 | clock difference to be measured (6.3 ppm × 270 min) | **≈ 102 ms** |
 | observed offset **wander** across the night | **≈ 450 ms** (1.98 → 2.43 s) |
@@ -224,8 +229,8 @@ So both legs are genuinely host-independent and the #1121 artifact is absent. My
 | net change the slope is fitted to | −204 ms |
 
 **Leg C fits a slope through an observable whose wander is ~4× the quantity being measured.** The slope
-therefore reports the wander. That is why 2026-07-20 — 7 ms scatter — agrees with its prediction to
-**0.27σ** using the identical code, and why two fragments of 08-13 disagree by 40 ppm.
+therefore reports the wander. That is why night 1 — 7 ms scatter — agrees with its prediction to
+**0.27σ** using the identical code, and why two fragments of night 3 disagree by 40 ppm.
 
 It also dissolves the apparent paradox in §3–§4: a "3.94σ contradiction" and a 40 ppm within-night swing
 can coexist because the reported uncertainty is optimistic even after the AR(1) inflation — **wander is
@@ -254,13 +259,13 @@ clock measurement.** Two things follow:
 
 **Hypothesis 5 (§7) now leads and would subsume the rest.** Hypotheses **3** (a mid-night device event)
 and **4** (a per-path sign convention) survive only weakly, and both are now narrower: there is no step in the tracked series to support (3), and (4) must
-explain why the same code path agrees to 0.27σ on 07-20 and disagrees by 3.94σ on 08-13. **The
+explain why the same code path agrees to 0.27σ on night 1 and disagrees by 3.94σ on night 3. **The
 disagreement is night-specific, not systematic** — which is the sharpest constraint any explanation now
 has to satisfy.
 
 ## 10 · The answer: leg C is the method that fails, and it fails by SNR, not by defect
 
-**Which method is wrong on 2026-08-13: leg C.** Not because it contains a bug — the unwrap is sound (§1),
+**Which method is wrong on night 3: leg C.** Not because it contains a bug — the unwrap is sound (§1),
 the fragments are matched (§2), the axes are genuinely device-side and the `fs` derivation is correct
 (§8). It fails because **it cannot measure the quantity asked of it on that night**:
 
@@ -277,7 +282,7 @@ its own reproducibility does not support.
 **This is a publishable negative in the stronger sense:** the failure is characterised, not merely
 observed. Leg C's observable is the ECG↔PPG-foot offset, whose night-dependent wander exceeds the clock
 difference it is meant to resolve — so its slope is a measurement of the wander. On a quiet night
-(2026-07-20, 7 ms scatter) the same code agrees with the host legs to **0.27σ**, which is the control
+(night 1, 7 ms scatter) the same code agrees with the host legs to **0.27σ**, which is the control
 that makes the diagnosis stick rather than a story about one bad night.
 
 ### Deferred, deliberately — two threads this brief does not close
@@ -296,7 +301,7 @@ so it exceeds every host-leg band and the passes were the nights whose bands hap
 
 ## Done when
 
-- [x] Leg C recomputed on 2026-08-13 with the unwrap explicitly verified, and the result stated either way. **Unwrap SOUND — hypothesis 1 refuted (§1).**
+- [x] Leg C recomputed on night 3 with the unwrap explicitly verified, and the result stated either way. **Unwrap SOUND — hypothesis 1 refuted (§1).**
 - [x] Legs A/B recomputed over the **same time interval** leg C used, not the night median — testing (2). **Fragment-matched prediction +6.3 vs median +6.5 — hypothesis 2 refuted (§2).**
 - [x] Per-block leg C plotted/tabulated across the night to see whether the rate is stable or steps — testing (3). **No step; residuals wander with ρ₁=0.32 (§1, §3).**
 - [x] A statement of **which method is wrong on this night**, or an explicit "both are self-consistent and
