@@ -256,6 +256,14 @@ async function selftest() {
   ok(verdictOf(plateauOnly, 5e6).status === 'NOT-EXERCISED' && N_OF(plateauOnly) === 0, 'a stream with no run reaching the cut ⇒ NOT-EXERCISED, not NO GAP');
   ok(verdictOf(plantStream(), 1000).status === 'UNDERPOWERED', 'under 1e6 samples ⇒ UNDERPOWERED whatever the shape');
 
+  {
+    /* VRD-stuck-run-lengths-1: a FAIL names the failing channel, not the (empty) excluded tally. */
+    const fv = runVerdict([{ channel: 'ch0', report: 'all-runs', status: 'FAIL-LOW', reason: '900 < gap start 1200', P: 2, N: 900 }], { evidence: ['<selftest>'] });
+    ok(
+      fv.status === 'FAIL' && /ch0\/all-runs FAIL-LOW/.test(fv.reason) && /900 < gap start 1200/.test(fv.reason) && !/^\{\}/.test(fv.reason),
+      'a FAIL reason names the failing channel and its reading, not "{}"'
+    );
+  }
   if (fails.length) {
     console.log(fails.map((f) => '  ✗ ' + f).join('\n'));
     console.log(`SELFTEST FAIL (${fails.length} of ${ran})`);
@@ -385,7 +393,13 @@ export function runVerdict(rows, { commit = null, evidence = [], tStuck = T_STUC
         ? 'no channel report was produced'
         : status === 'UNKNOWN' && rows.every((r) => r.status === 'NOT-EXERCISED')
           ? `no channel carries a long-run population, so ${tStuck} is untested in EITHER direction on every stream measured — the corpus cannot validate the constant, which is not the same as the constant failing`
-          : `${JSON.stringify(excludedBy)} — see result.channels for the per-channel reading`;
+          : status === 'FAIL'
+            ? /* VRD-stuck-run-lengths-1: a FAIL names what missed, not the excluded tally. */
+              `${rows
+                .filter((_, i) => mapped[i] === 'FAIL')
+                .map((r) => `${r.channel}/${r.report ?? 'all-runs'} ${r.status}${r.reason ? ` (${r.reason})` : ''}`)
+                .join('; ')} — see result.channels for the per-channel reading`
+            : `${JSON.stringify(excludedBy)} — see result.channels for the per-channel reading`;
   return makeVerdict({
     gate: 'stuck-run-lengths',
     tool: 'tools/stuck-run-lengths.mjs',

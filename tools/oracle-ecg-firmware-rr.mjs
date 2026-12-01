@@ -720,6 +720,12 @@ export function verdictObject(P, rows, meta) {
   if (P.nights < BANDS.minNights) {
     status = 'UNDERPOWERED';
     reason = `${P.nights} night(s) scored < the pre-stated minimum of ${BANDS.minNights}`;
+  } else if (head.band === 'UNDERPOWERED') {
+    /* VRD-oracle-ecg-1: the nights SCORED clear the floor but the headline's own band could not be
+       computed (fewer nights carry a finite rr |Δ| median than the floor). No criterion value exists,
+       so the ladder must not fall through to PASS. */
+    status = 'UNDERPOWERED';
+    reason = `${head.n == null ? 0 : head.n} night(s) carry a finite rr |Δ| median < the pre-stated minimum of ${BANDS.minNights} (${P.nights} scored)`;
   } else if (head.band === 'INVESTIGATE') {
     status = 'FAIL';
     reason = `per-beat RR |Δ| median ${r2(head.median)} ms > ${BANDS.medianAbsMs[1]} ms (INVESTIGATE band)`;
@@ -1058,6 +1064,16 @@ function selftest() {
     ok(
       few.status === 'UNDERPOWERED' && /3 night/.test(few.reason) && /minimum of 10/.test(few.reason) && few.result === null && V.validate(few).ok,
       'verdict: below minNights → UNDERPOWERED naming both numbers, result null, valid'
+    );
+    // VRD-oracle-ecg-1: 12 nights scored but only 5 finite headline medians must not reach PASS.
+    const hole = verdictObject(
+      mkP({ nights: 12, time: { ...mkP().time, rrMedianAbs: { median: null, n: 5, band: 'UNDERPOWERED' } } }),
+      Array.from({ length: 12 }, () => ({ ok: true })),
+      meta
+    );
+    ok(
+      hole.status === 'UNDERPOWERED' && /\b5 night/.test(hole.reason) && hole.result === null && V.validate(hole).ok,
+      'verdict: scored nights above the floor but an uncomputable headline → UNDERPOWERED, never PASS'
     );
     const noGit = verdictObject(mkP(), rows52, { roots: [], commit: null, at: '2026-09-21T18:40:12Z' });
     ok(noGit.producedBy.commit === null && typeof noGit.producedBy.commitReason === 'string' && V.validate(noGit).ok, 'verdict: no checkout → commit null WITH a reason (∅), valid');
