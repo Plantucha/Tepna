@@ -307,7 +307,7 @@ function oxyClinicalSummary(review, nights) {
   // ── findings / flags first (headline impression + flags) ──
   h += '<div class="ocl-sec">Findings</div>';
   var imp = (recent.summary && (recent.summary.impression || recent.summary.headline)) || null;
-  if (imp) h += '<div class="ocl-impression">' + escHTML(typeof imp === 'string' ? imp : imp.text || '') + '</div>';
+  if (imp) h += '<div class="ocl-impression">' + impressionBlockBadge(recent.summary && recent.summary.impressionCites) + escHTML(typeof imp === 'string' ? imp : imp.text || '') + '</div>';
   // flags across all nights (dedup by code, keep worst severity)
   var flagMap = {};
   nights.forEach(function (n) {
@@ -2155,7 +2155,7 @@ function renderSmartSummary(n) {
   var durM = st && st.durationMin != null ? Math.round(st.durationMin % 60) : null;
 
   var html = '<div class="smart-summary">';
-  html += '<div class="ss-impression ' + sc + '">' + s.impression + '</div>';
+  html += '<div class="ss-impression ' + sc + '">' + impressionBlockBadge(s.impressionCites) + s.impression + '</div>';
 
   // ── Three proj-cards side-by-side (no more tabs — all visible) ────
   // sc-equivalent severity for each card border: derived from KPIs in that
@@ -2417,6 +2417,45 @@ function ssKPI(label, valHtml, cls, sublabel) {
 function evBadge(label, fallback) {
   try {
     return (window.OxyRegistry && window.OxyRegistry.badgeForLabel(label, fallback !== false)) || '';
+  } catch {
+    return '';
+  }
+}
+
+/* §🎫 — ONE DISC FOR A BLOCK OF PROSE, because the prose is one string. The clinical impression is
+   built in the DSP (`buildImpression`) and prints metric NUMBERS inside a sentence, so no render site
+   can put a disc before each of them (row
+   `2026-12-01-oxydex-impression-prose-carries-unbadged-numbers`). The DSP now reports WHICH metrics it
+   printed a number for (`summary.impressionCites`), and the block takes the WEAKEST grade among them.
+   WEAKEST, never an average and never the lead's own: a disc states how far a reader may trust what it
+   sits beside, and a block is only as trustworthy as its least-supported number. CLAUDE.md §🎫 reads
+   "badge the series, not the caption" — here the sentence IS the series.
+   AN UNRESOLVED CITE RETURNS NO DISC AT ALL. `evBadge`'s `fallback` would hand an unknown label a
+   hollow `experimental` disc, which is the right default for a label that names ONE metric and the
+   wrong one here: a fabricated tier for one cited metric would silently set the floor for the whole
+   block. A missing disc is a visible gap; a guessed one is not (cf. BADGE-COVERAGE-AUDIT). A summary
+   that carries no `impressionCites` (a stored summary written before this field) likewise draws
+   nothing, because the metrics behind its sentence cannot be recovered from the string. */
+function impressionBlockBadge(cites) {
+  try {
+    var MR = window.MetricRegistry,
+      OR = window.OxyRegistry;
+    if (!MR || !OR || !cites || !cites.length) return '';
+    var order = MR.EVIDENCE_ORDER || [],
+      worst = -1,
+      named = [],
+      i;
+    for (i = 0; i < cites.length; i++) {
+      var id = OR.idForLabel(cites[i]);
+      if (!id) return '';
+      var e = MR.entry(window.OXY_REGISTRY, id);
+      var rank = order.indexOf(e && e.evidence);
+      if (!e || e._missing || rank < 0) return '';
+      named.push(cites[i] + ' (' + e.evidence + ')');
+      if (rank > worst) worst = rank;
+    }
+    if (worst < 0) return '';
+    return MR.badge(order[worst], 'Weakest grade of the ' + named.length + ' metric(s) this impression states a number for: ' + named.join(', '));
   } catch {
     return '';
   }
