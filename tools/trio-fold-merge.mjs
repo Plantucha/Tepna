@@ -156,6 +156,13 @@ export function mergeEcg(recs, opts) {
     })()
   };
 }
+/* ∅ The sum of the fragments that REPORTED a counter, or null when none of them did. A plain
+   `reduce` with a `|| 0` default cannot tell "every fragment reported 0" from "no fragment reported",
+   and both shapes reach this merge: the sentinel pass runs on the O2Ring marker class only. */
+function _sumReported(recs, key) {
+  const seen = recs.filter((r) => r[key] != null);
+  return seen.length ? seen.reduce((t, r) => t + r[key], 0) : null;
+}
 export function mergePpg(recs, opts) {
   const warn = (opts && opts.warn) || console.warn;
   recs = recs.filter((r) => r && r.n && r.t0Ms != null).sort((a, b) => a.t0Ms - b.t0Ms);
@@ -223,8 +230,14 @@ export function mergePpg(recs, opts) {
        merged sample axis (`tools/trio-fold-validity.mjs`). Without this field the merged record had
        none, and `compute`'s pinned-interval exclusion ran on no multi-fragment night. */
     spans: pinned.spans,
-    sentinelRejected: recs.reduce((t, r) => t + (r.sentinelRejected || 0), 0),
-    sentinelKept: recs.reduce((t, r) => t + (r.sentinelKept || 0), 0),
+    /* ∅ A SUM OVER FRAGMENTS THAT REPORTED NOTHING IS NOT 0. `(r.sentinelRejected || 0)` folded an
+       UNREPORTED counter in as a measured zero, so a night of wrist fragments — which run no sentinel
+       pass at all (`ppgdex-dsp.js`, the same row) — merged to "0 rejected, 0 kept". The merge now sums
+       the fragments that reported, and answers null when none did. A night where one fragment reported
+       and another did not keeps the reported sum: that is reduced coverage, which annotates, where no
+       report at all is an absence, which refuses (owner ruling 2026-09-17). */
+    sentinelRejected: _sumReported(recs, 'sentinelRejected'),
+    sentinelKept: _sumReported(recs, 'sentinelKept'),
     /* THE CLOCK ANNOTATIONS OF THE FRAGMENTS, rebased onto the merged axis (residue
        2026-10-29-the-fold-merge-drops-the-ring-segmentation-it-now-publishes). `mergeEcg` above
        carries its own, and this record carried neither, so `offsetSegments` and `clockResyncs`

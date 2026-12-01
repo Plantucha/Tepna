@@ -216,6 +216,30 @@ throws(
 same(mergePpg([ppg(0, 10, 55, { clockResyncs: [{ idx: 3, deviceStepMs: 7 }] }), ppg(1_000_000, 10, 55)], sink()).clockResyncs, [{ idx: 3, deviceStepMs: 7 }], 'a fragment resync survives the fold');
 eq(mergePpg([ppg(0, 10, 55), ppg(1_000_000, 10, 55)], sink()).clockResyncs, undefined, 'and a night with none publishes none');
 
+/* ∅ A SUM OVER FRAGMENTS THAT REPORTED NOTHING IS NOT 0 (row
+   `2026-12-01-three-ppgdex-and-ecgdex-sites-publish-a-floor-for-an-unmeasured-input`). The sentinel
+   pass runs on the O2Ring marker class only, so a wrist night's fragments carry NO counter, and
+   `(r.sentinelRejected || 0)` folded that absence in as a measured zero: the merged night read
+   "0 rejected, 0 kept" over a judgement nobody made. */
+eq(mergePpg([ppg(0, 10, 55), ppg(1_000_000, 10, 55)], sink()).sentinelRejected, null, 'no fragment reported a sentinel count, so the night reports none');
+eq(mergePpg([ppg(0, 10, 55), ppg(1_000_000, 10, 55)], sink()).sentinelKept, null, '…and the same for the kept counter');
+eq(
+  mergePpg([ppg(0, 10, 55, { sentinelRejected: 4, sentinelKept: 7 }), ppg(1_000_000, 10, 55, { sentinelRejected: 2, sentinelKept: 1 })], sink()).sentinelRejected,
+  6,
+  'control · two reporting fragments still sum'
+);
+eq(mergePpg([ppg(0, 10, 55, { sentinelRejected: 4, sentinelKept: 7 }), ppg(1_000_000, 10, 55, { sentinelRejected: 2, sentinelKept: 1 })], sink()).sentinelKept, 8, 'control · both counters sum');
+eq(
+  mergePpg([ppg(0, 10, 55, { sentinelRejected: 0, sentinelKept: 0 }), ppg(1_000_000, 10, 55, { sentinelRejected: 0, sentinelKept: 0 })], sink()).sentinelRejected,
+  0,
+  'control · a MEASURED zero is still published as 0, which is the distinction the row asked for'
+);
+eq(
+  mergePpg([ppg(0, 10, 55, { sentinelRejected: 3, sentinelKept: 5 }), ppg(1_000_000, 10, 55)], sink()).sentinelRejected,
+  3,
+  'one fragment reporting and one not is reduced coverage, so the reported sum stands'
+);
+
 /* ── THE WIRING, so neither merge can be un-called without a red ────────────────────────────────── */
 const here = dirname(fileURLToPath(import.meta.url));
 const src = (f) => readFileSync(join(here, '..', 'tools', f), 'utf8');
