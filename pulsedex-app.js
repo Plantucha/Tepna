@@ -336,10 +336,24 @@ function _pdKind(sourceFormat, fname) {
 })();
 
 const _CMP_COL = { ok: 'var(--green)', warn: 'var(--amber)', bad: 'var(--red)' };
+/* Registry id behind each comparison-tile label (decision #10743). evBadge resolves by label through
+   PULSE_LABEL_ALIAS; the tile also carries the id as data-metric-id so the binding is readable. */
+const _CMP_ID = {
+  Bias: 'cmpBias',
+  'Limits of agreement': 'cmpLoA',
+  'Mean abs diff': 'cmpMad',
+  'Within 25 ms': 'cmpWithin25',
+  Correlation: 'cmpCorr',
+  'Δ rMSSD': 'cmpDRmssd',
+  'rMSSD ratio': 'cmpRmssdRatio',
+  'Transit-time variability': 'cmpPttv'
+};
 function _cmpTile(label, val, unit, sub, col) {
   return (
     '<div style="background:var(--surface2);border:1px solid rgba(255,255,255,.06);border-radius:12px;padding:13px 14px">' +
-    '<div class="cmp-tile-l" style="font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--text3);margin-bottom:6px">' +
+    '<div class="cmp-tile-l" data-metric-id="' +
+    (_CMP_ID[label] || '') +
+    '" style="font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--text3);margin-bottom:6px">' +
     (typeof evBadge === 'function' ? evBadge(label) : '') +
     label +
     '</div>' +
