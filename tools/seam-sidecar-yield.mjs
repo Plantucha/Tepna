@@ -50,6 +50,9 @@ function captureDay(path) {
   const m = basename(path).match(/(20\d{2})(\d{2})(\d{2})\d{6}/);
   if (m) return { day: `${m[1]}-${m[2]}-${m[3]}`, source: 'filename-stamp' };
   try {
+    /* LOCAL getters on purpose: the filename stamp above is floating local wall clock, so the mtime
+       fallback converts its instant to the same floating local day (Clock Contract §4, anchor 3).
+       `getUTC*` here would date an 01:00 capture east of UTC to the day before its own stamp. */
     const d = new Date(statSync(path).mtimeMs);
     const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     return { day: iso, source: 'mtime' };
