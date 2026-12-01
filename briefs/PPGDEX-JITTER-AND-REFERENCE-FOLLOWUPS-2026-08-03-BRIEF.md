@@ -7,6 +7,11 @@
 
 # Two published PPG reference figures do not reproduce, and the jitter budget says why nothing can promote
 
+> **Night labels are ordinals, not dates (de-dated 2026-12-01).** Nights 1 to 17 are the nights this
+> brief names, in capture order. The ordinals are local to this brief. A night here is one of the owner's
+> own sleep recordings, and the owner ruled on 2026-09-24 that per-night values stay off the public repo.
+> Run dates and brief filenames keep their dates.
+
 Executing `O2RING-FINGER-HRV-VALIDATION` §3 settled its own question — **no metric promotes** — and left
 three things that outlive it.
 
@@ -147,7 +152,7 @@ three things that outlive it.
 
 > **Scope:** n = 14 nights, PSL tree (phone-captured, so no independent second clock — the same condition
 > the reference was measured under, which is what makes it like-for-like). Two nights sit high
-> (2026-07-01 at 15.13 ms with a 94.5 % match rate; 2026-06-20 at 11.70 ms), which is why the **median and
+> (night 2 at 15.13 ms with a 94.5 % match rate; night 1 at 11.70 ms), which is why the **median and
 > IQR** are quoted rather than a mean.
 
 **Neither gap can be attributed today**, and that is the actual problem. The deep-dive's §2.2 apparatus
@@ -223,7 +228,7 @@ single-device validation here should run a second device for that reason alone.
       readers already track.
 - [x] **The shipped `sdnnNote` string is CORRECTED (owner, 2026-08-04): state the observation, drop the
       number.** §1 flagged it as the urgent one because it ships to users as guidance. The former
-      "~+3.5% vs ECG truth" (with ~+26% / ~+18% beside it) came from ONE paired night, 2026-07-07;
+      "~+3.5% vs ECG truth" (with ~+26% / ~+18% beside it) came from ONE paired night (night 3);
       re-derived with the committed apparatus it reads **+10.8 % (finger) / +18.7 % (Verity)** against
       ECGDex's `dispSd`. The gap is **not attributable** — with no committed original, corpus, method and
       figure are indistinguishable — so per §1's own instruction the number is **withdrawn rather than
@@ -340,7 +345,7 @@ changeset. The `computeHash` movement is real but benign; the cohesion coupling 
 ## §6.5 · CVHR re-measured on an enlarged corpus — closer to the bar, and no longer perfect (2026-08-04)
 
 §6.2 adjudicated CVHR at **7/7** sleep nights and flagged the corpus size, not the substance, as what
-was missing. Two nights (2026-08-02, 2026-08-03) turned out to exist **on the capture host but not
+was missing. Two nights (nights 12 and 13) turned out to exist **on the capture host but not
 locally** — all three devices present, simply never pulled. Pulled and re-run through the same
 committed apparatus:
 
@@ -374,15 +379,15 @@ missing a device, and therefore the real obstacle to reaching n = 10.
 ## §6.6 · ✅ RATIFIED 2026-08-17 — n = 13, and the gate was the transfer again, not the sleep
 
 §6.5 ended on *"one more clean trio sleep night"* and named the adapter wedge as the obstacle. **Four
-arrived.** 2026-08-13 → 16 were pulled from `vigil:/srv/tepna/captures` today and run through the same
+arrived.** Nights 14 to 17 were pulled from `vigil:/srv/tepna/captures` today and run through the same
 committed apparatus (`tools/ppi-jitter-vs-ecg.mjs`, unchanged):
 
 | night | epochs | jitter sd | match % | CVHR \|Δ\| |
 |---|---|---|---|---|
-| 2026-08-13 | 92 | 8.21 ms | 99.2 | ✓ in band |
-| 2026-08-14 | 90 | 7.43 ms | 99.3 | ✓ |
-| 2026-08-15 | 98 | 8.05 ms | 99.2 | ✓ |
-| 2026-08-16 | 73 | 6.08 ms | 99.6 | ✓ |
+| night 14 | 92 | 8.21 ms | 99.2 | ✓ in band |
+| night 15 | 90 | 7.43 ms | 99.3 | ✓ |
+| night 16 | 98 | 8.05 ms | 99.2 | ✓ |
+| night 17 | 73 | 6.08 ms | 99.6 | ✓ |
 | **pooled (these 4)** | | **median 7.74, IQR 7.10–8.09** | **median 99.25** | **4/4**, median \|Δ\| **0.15 /h**, IQR 0.07–0.53 |
 
 **n = 9 + 4 = 13, past §3.1's ≥10-night bar for the first time.** The CVHR criterion **ratifies**: 12 of
@@ -459,15 +464,15 @@ devices get worn. It is not. It is a property of **`tools/ppi-jitter-vs-ecg.mjs`
 **one file = one night**.
 
 **The corpus holds 1632 O2Ring raw-PPG files spanning only 18 nights.** The loggers split a night into
-many session files, and the early nights are the worst: 2026-07-20 has 335 files and **not one** over
-50 MB; 07-24 has 153, 07-25 has 120, 07-18 has 141 — all with zero long files. The tool needs ≥3
+many session files, and the early nights are the worst: night 6 has 335 files and **not one** over
+50 MB; night 7 has 153, night 8 has 120, night 5 has 141 — all with zero long files. The tool needs ≥3
 comparable 5-min epochs *from a single file*, so a night that exists only as fragments produces no row
 at all. The nine nights that ever scored are **exactly** the nights that happen to contain one long
 unbroken recording.
 
 **Three wrong diagnoses preceded the right one, and the sequence is the lesson.**
 
-1. *"Blocked on more nights."* Two complete trio nights (2026-08-02, 08-03) were sitting on the capture
+1. *"Blocked on more nights."* Two complete trio nights (nights 12 and 13) were sitting on the capture
    host unpulled — §6.5 already corrected that one.
 2. *"`--max-nights` is the limiter."* It genuinely caps FILES rather than nights (top-30 files → 15
    nights, top-120 → 17), so it looked decisive. Raising it 30 → 120 changed the result by **zero
@@ -481,14 +486,14 @@ session(s), 12.2 h merged"*. The jitter apparatus never received that treatment,
 over the same corpus disagree about how much data exists.
 
 **Demonstrated, on branch `claude/ppi-merge-sessions` (deliberately NOT merged to main):** with a
-finger-side session merge, four previously-invisible nights score, including **2026-07-25 — 22 sessions
+finger-side session merge, four previously-invisible nights score, including **night 8 — 22 sessions
 → 74 epochs at 7.75 ms jitter and 98.5 % match**, which is among the better nights in the corpus and was
 entirely unreachable before.
 
 **Why it is not shipped.** The merge is half-done and the half matters: a merged finger train is still
 paired against a SINGLE best-overlapping ECG file, so finger beats outside that window cannot match and
-the match rate collapses structurally on fragmented nights (80.6 % on 07-24 with 45 sessions, 65.2 % on
-07-31 with 8). The jitter median consequently READS worse under merge — 7.03 → 11.99 ms — for a reason
+the match rate collapses structurally on fragmented nights (80.6 % on night 7 with 45 sessions, 65.2 % on
+night 11 with 8). The jitter median consequently READS worse under merge — 7.03 → 11.99 ms — for a reason
 that is an artifact of the asymmetry, not a property of the corpus. Shipping a tool that reports a worse
 number without disclosing why would be the same defect class this brief family keeps finding elsewhere.
 
@@ -511,10 +516,10 @@ night (~400x419 parses); the reference is now built once.
 
 | night | finger-only merge | both sides merged |
 |---|---|---|
-| 2026-07-31 (8 sess) | 9 eps · 31.32 ms · 65.2 % | **126 eps · 11.96 ms · 89.5 %** |
-| 2026-07-30 (11 sess) | 28 eps · 11.43 ms | 87 eps · 8.39 ms |
-| 2026-07-28 (15 sess) | 42 eps · 6.27 ms | 95 eps · 8.04 ms |
-| 2026-07-25 (22 sess) | 74 eps · 7.75 ms | 94 eps · 7.61 ms |
+| night 11 (8 sess) | 9 eps · 31.32 ms · 65.2 % | **126 eps · 11.96 ms · 89.5 %** |
+| night 10 (11 sess) | 28 eps · 11.43 ms | 87 eps · 8.39 ms |
+| night 9 (15 sess) | 42 eps · 6.27 ms | 95 eps · 8.04 ms |
+| night 8 (22 sess) | 74 eps · 7.75 ms | 94 eps · 7.61 ms |
 
 **The corpus-wide result, and it is worse than what this brief has been quoting:**
 
@@ -535,7 +540,7 @@ nights in the corpus and was reported as though it described the corpus.
 the device — it is the first honest measurement of it.
 
 **Read the match rate beside it, as §6.2 requires.** The newly-visible nights include genuinely hard
-ones (2026-07-24 at 73.9 %, 07-17 at 78.1 %), and on those the jitter figure describes whichever beats
+ones (night 7 at 73.9 %, night 4 at 78.1 %), and on those the jitter figure describes whichever beats
 paired rather than the night. The median match of 92.97 % is the corpus's real state, not a defect of
 the merge.
 
@@ -547,7 +552,7 @@ adjudicated on merged nights and on total paired overlap rather than on a night 
 
 ### §6.8 · The two devices SEPARATE on clean nights — which makes §1's 8.36 ms the suspect number, not 5.92
 
-Re-ran §1's owed re-derivation on `uploads/captures` (2026-07-31 → 08-16, merged mode), pointing the same
+Re-ran §1's owed re-derivation on `uploads/captures` (nights 11 to 17, merged mode), pointing the same
 instrument at both devices on the **same nights, same corpus, same code** — §4's discipline, applied
 deliberately rather than by luck:
 

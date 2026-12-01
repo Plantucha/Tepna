@@ -7,6 +7,11 @@
 
 # Pulse Arrival Time in Tepna — everything established, and the three rate errors that hid it
 
+> **Night labels are ordinals, not dates (de-dated 2026-12-01).** Nights 1 to 10 are the nights this
+> brief names, in capture order. The ordinals are local to this brief. A night here is one of the owner's
+> own sleep recordings, and the owner ruled on 2026-09-24 that per-night values stay off the public repo.
+> Run dates and brief filenames keep their dates.
+
 ## ⛔ READ THIS FIRST — 2026-08-11 supersedes this brief's standing verdict
 
 We wrote everything below before 2026-08-11 and its **conclusion has been replaced**. The body is
@@ -17,7 +22,7 @@ its *verdict* is not. What changed, in the order it was found:
 |---|---|
 | PAT is blocked by beat-to-beat scatter "downstream of the heart", everything else eliminated | **The gate was weighing a statistic that SATURATES at its own pairing window.** `driftRange` is bounded by `PHYS_HI − PHYS_LO = 450 ms`; nine box nights over ~6 h all read 420–442. Replaced by a per-step statistic with the bar unchanged — Phase 0 went **0 → 8 GO**, the first this project has produced. → `PAT-DRIFT-STATISTIC` |
 | `PHYS = [200,650]` is a plausibility window | **It is a CENSORING CUT** discarding up to **97.4 %** of beats on 16 of 19 site-nights; one night at 97.4 % with an 831 ms median lag still produced a confident number. Now measured and refused. → `PAT-WINDOW-CENSORING` |
-| the corpus is ~8 usable nights | **2 site-nights.** And low censoring does NOT identify them — 2026-08-02 is 0.1 % censored and still anatomically impossible (the ankle, the longer path, arriving *before* the finger). → `PAT-WANDER-ELIMINATION` §1.2 |
+| the corpus is ~8 usable nights | **2 site-nights.** And low censoring does NOT identify them — night 6 is 0.1 % censored and still anatomically impossible (the ankle, the longer path, arriving *before* the finger). → `PAT-WANDER-ELIMINATION` §1.2 |
 | the residual scatter is the signal and nothing else explains it | **The blocker is a per-connection BLE buffering offset spanning 2.2 s between nights** (Verity−H10, −867…+1321 ms) against a ~10 ms requirement. Not recoverable from existing files — the min-filter has no floor because per-sample stamps are back-timed across each packet. → `PAT-PACKET-ARRIVAL` |
 | PEP is an untested inference | **Measured.** Seismocardiography from the chest ACC puts AO at **92–124 ms** across four nights, up to **19.6×** a phase-scrambled control. ⚠️ It tracks the lag at ρ ≈ 0.6 but **p ≈ 0.07 is the resolution floor of a 15-point test** — a lead, not a result. |
 
@@ -65,12 +70,12 @@ With (1) fixed and (2) avoided, on box captures, the R-peak → finger-foot inte
 
 | night | Rayleigh R | lag median | **within-5-min-bin σ** |
 |---|---|---|---|
-| 2026-08-01 | 0.542 | 399 ms | **10 ms** (111 bins) |
-| 2026-07-27 | **0.897** | 437 ms | **22 ms** (74 bins) |
-| 2026-08-04 | 0.183 | 692 ms | 23 ms (93 bins) |
-| 2026-08-03 | 0.308 | 421 ms | 54 ms |
-| 2026-08-07 | 0.054 | 503 ms | 39 ms |
-| 2026-08-05 | 0.306 | 679 ms | 113 ms |
+| night 5 | 0.542 | 399 ms | **10 ms** (111 bins) |
+| night 2 | **0.897** | 437 ms | **22 ms** (74 bins) |
+| night 8 | 0.183 | 692 ms | 23 ms (93 bins) |
+| night 7 | 0.308 | 421 ms | 54 ms |
+| night 10 | 0.054 | 503 ms | 39 ms |
+| night 9 | 0.306 | 679 ms | 113 ms |
 
 **10–23 ms on three of six nights**, against a published 8.22–15.4 ms and a `pat-gate.js` bar of 60 ms.
 
@@ -127,7 +132,7 @@ waveform. (`CLAUDE.md` §🎙️.)
 *unfalsified, not established.* H10↔Verity sits ~3.3 s apart on phone nights against ~0.2 s on box
 nights — only the box actually puts two devices on one timebase.
 
-15 box nights carry both an H10 ECG and a Verity PPG; **3 of them (2026-07-26, -29, -30) have ZERO
+15 box nights carry both an H10 ECG and a Verity PPG; **3 of them (nights 1, 3 and 4) have ZERO
 overlapping bins** — the two files never cover a common wall interval. That is a capture question.
 
 ## 4 · The clock, in the detail PAT actually needs
@@ -162,7 +167,7 @@ measured, and the file already carried the answer.**
 Measured five ways on the ring against the ECG (Rayleigh R of the lag phase, higher is better):
 
 ```
-                                  08-07   08-01   07-27   08-03   08-04
+night                             10      5       2       7       8
 uniform ladder @ host fs          0.349   0.061   0.390   0.052   0.103
 uniform ladder @ counter fs       0.286   0.153   0.056   0.100   0.302
 the COUNTER itself                0.169   0.125   0.736   0.158   0.059
@@ -171,7 +176,7 @@ raw HOST stamps per sample        0.037   0.573   0.910   0.717   0.406
 ```
 
 **A uniform `i/fs` ladder is the worst choice on four of five nights**, because it cannot represent a
-dropout — every lost sample is spent as rate. 2026-07-27 has **6296 dropouts totalling 439.6 s (1.93 %
+dropout — every lost sample is spent as rate. Night 2 has **6296 dropouts totalling 439.6 s (1.93 %
 of the span)**: the ladder scores 0.056 there and the host-stamped axis 0.910. `ppgdex-dsp.js` already
 computes the right thing (`relSec = (devMs + correctionAt(devMs))/1000`); **harnesses that rebuild the
 axis by hand are where this goes wrong.**
@@ -185,8 +190,8 @@ crossing foot), on nights that pass an anti-vacuity check:
 
 | night | pairwise robust sd | hat: ch0 / ch1 / ch2 |
 |---|---|---|
-| 2026-08-03 | 2.47–2.73 ms (n=22 677, 1.7 % zero) | 1.86 / 2.00 / 1.63 ms |
-| 2026-08-07 | 1.81–2.08 ms (n=30 092, 1.3 % zero) | 1.32 / 1.61 / 1.25 ms |
+| night 7 | 2.47–2.73 ms (n=22 677, 1.7 % zero) | 1.86 / 2.00 / 1.63 ms |
+| night 10 | 1.81–2.08 ms (n=30 092, 1.3 % zero) | 1.32 / 1.61 / 1.25 ms |
 
 The 19.4 ms in `PAT-UNEXPLAINED-130MS` §4 came from **integer sample indices** — it is the 55 Hz
 grid, not the sensor. **The fiducial contributes ~0.5 % of PAT's variance and is not the limit.** This
