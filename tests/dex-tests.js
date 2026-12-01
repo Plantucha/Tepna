@@ -11548,6 +11548,11 @@
       var tlBody = lift('integrator-render.js', '  function renderTimeline(', '\n  }\n');
       if (tlBody) {
         var tl = stripC(tlBody);
+        /* GAP-1 (Shrike item 41): the timeline draws three series and each legend entry must carry a disc.
+           Counted on the legend site, so a fourth series added without one is not hidden by the others. */
+        var tlLeg = tl.match(/<span class="tl-leg">' \+ (?:TL_EV_MEASURED\(\)|evBadge\('confirmed_apnea'\)) \+/g) || [];
+        T.eq('the timeline legend carries a disc on each of its 3 series (node lanes, apnea markers, overlap window)', tlLeg.length, 3);
+        T.eq('…and no legend entry is left bare', (tl.match(/<span class="tl-leg">/g) || []).length, tlLeg.length);
         T.ok('the timeline axis never falls back to now()', tl.indexOf('Date.now(') < 0, '§2.6 — a fabricated axis is indistinguishable from a measured one');
         T.ok('…and refuses with the empty state when no bound exists', /if \(t0 == null \|\| t1 == null\) \{[\s\S]{0,260}emptyState\(/.test(tl), 'the refusal arm moved — re-read §2.6');
         var gm = tl.match(/if \(!\((typeof e\.tMs === 'number' && isFinite\(e\.tMs\))\)\) return;/);

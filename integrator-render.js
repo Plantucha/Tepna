@@ -138,6 +138,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
 /* audit fixes — remaining measurement surfaces get a badge (coverage mandate) */
 .hero-ev{ position:absolute; right:18px; bottom:16px; }
 .pair-ov .ev{ margin-right:5px; vertical-align:middle; }
+.tl-leg .ev{ vertical-align:middle; }
 .cor-card{ position:relative; }
 .cor-ev{ position:absolute; right:14px; bottom:12px; }
 /* three-cornered-hat per-sensor error bars (INTEGRATOR-THREE-CORNERED-HAT §5) */
@@ -625,6 +626,12 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     });
     return out;
   }
+  /* The timeline draws three series: one tick lane per node (that node's own input events), the red
+     confirmed-apnea markers (a fusion finding, graded by FINDING_EVIDENCE) and the overlap window (a
+     counted quantity). Each legend entry carries its disc, so the series is badged, not the caption. */
+  function TL_EV_MEASURED() {
+    return mrBadge('measured', "Each tick is an event the node itself recorded, placed on the shared clock — an input event, not a model output.");
+  }
   function renderTimeline(recs, fusion) {
     var box = $('timeline');
     if (!box) return;
@@ -824,16 +831,16 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     var legend =
       dated
         .map(function (r) {
-          return '<span class="tl-leg"><span class="tl-leg-dot" style="background:' + D.nodeColor(r.node) + '"></span>' + esc(r.node) + '</span>';
+          return '<span class="tl-leg">' + TL_EV_MEASURED() + '<span class="tl-leg-dot" style="background:' + D.nodeColor(r.node) + '"></span>' + esc(r.node) + '</span>';
         })
         .join('') +
       (fusion.findings &&
       fusion.findings.some(function (f) {
         return f.type === 'confirmed_apnea_event';
       })
-        ? '<span class="tl-leg"><span class="tl-leg-bar"></span>confirmed apnea</span>'
+        ? '<span class="tl-leg">' + evBadge('confirmed_apnea') + '<span class="tl-leg-bar"></span>confirmed apnea</span>'
         : '') +
-      '<span class="tl-leg"><span class="tl-leg-ov"></span>overlap window</span>';
+      '<span class="tl-leg">' + TL_EV_MEASURED() + '<span class="tl-leg-ov"></span>overlap window</span>';
     var notes = '';
     if (capped > 0) notes += '<div class="tl-undated">' + capped + ' more recording(s) hidden for legibility — showing overlap-relevant + busiest lanes (' + MAX_LANES + ' max).</div>';
     if (undated.length) notes += '<div class="tl-undated">' + undated.length + ' node(s) excluded from the axis — date unknown, not fabricated.</div>';
