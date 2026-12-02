@@ -297,11 +297,12 @@ export function verdictFor(fixture, hops, opts = {}) {
   const notApplicable = hops.filter(isNa);
   const walked = hops.filter((h) => h.ok === true);
   const name = (h) => h.hop + (h.id ? '[' + h.id + ']' : '');
-  const status = broken.length ? 'FAIL' : notDerived.length ? 'NOT_RUN' : 'PASS';
+  /* NOT_RUN is for walking NOTHING. One hop not re-derived beside walked hops is a SHORTFALL. */
+  const status = broken.length ? 'FAIL' : notDerived.length ? (walked.length === 0 ? 'NOT_RUN' : 'SHORTFALL') : 'PASS';
   const reason =
     status === 'FAIL'
       ? broken.length + ' hop(s) do not walk back: ' + broken.map(name).join(', ')
-      : status === 'NOT_RUN'
+      : status === 'NOT_RUN' || status === 'SHORTFALL'
         ? notDerived.length + ' hop(s) not re-derived: ' + notDerived.map((h) => name(h) + ' (' + h.detail + ')').join('; ')
         : null;
   return {
@@ -538,7 +539,7 @@ function selftest() {
   );
   check(
     'REGRESSION · that reason carries no `absent`, and the hop still reads ∘ — the state is the flag, not the sentence',
-    !/absent/.test(detailOf(walk(a), 'envelope.artifactSha256')) && verdictFor('x.json', walk(a)).status === 'NOT_RUN'
+    !/absent/.test(detailOf(walk(a), 'envelope.artifactSha256')) && verdictFor('x.json', walk(a)).status === 'SHORTFALL'
   );
   check(
     'ANTI-VACUITY · a genuinely BROKEN hop still reads ✗ under the flag, so the classifier did not flatten to ∘',
@@ -582,9 +583,11 @@ function selftest() {
   a.envelope = null;
   const vNotRun = verdictFor('x.json', walk(a));
   check(
-    'VERDICT a ∘ hop → NOT_RUN naming the hop, result null, excluded counted',
-    vNotRun.status === 'NOT_RUN' && /envelope/.test(vNotRun.reason) && vNotRun.result === null && vNotRun.population.excluded === 1
+    'VERDICT a ∘ hop beside walked hops → SHORTFALL naming the hop, walked hops in result, excluded counted',
+    vNotRun.status === 'SHORTFALL' && /envelope/.test(vNotRun.reason) && vNotRun.result.walked > 0 && vNotRun.population.excluded === 1
   );
+  const vNone = verdictFor('x.json', [{ hop: 'envelope', ok: false, nd: true, detail: 'absent' }]);
+  check('VERDICT no hop walked → NOT_RUN with a null result', vNone.status === 'NOT_RUN' && vNone.result === null && vNone.population.checked === 0);
   // 5 · the ECGDex leg — value is RE-DERIVED (no element sibling on a light export), echo on the rich one
   const mkEcg = (rich) => {
     const code = { manifestHash: 'aaaaaaaaaaaa', computeHash: 'bbbbbbbbbbbb' };

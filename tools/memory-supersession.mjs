@@ -161,11 +161,14 @@ export function scanMemory({ memoryRoot, replacements, readFn = readText, dirFn 
       excluded++;
       continue;
     }
-    checked++;
+    /* A file that declares its successor is never searched for a lead, so it is EXCLUDED and not
+       checked: `checked` counts files whose lead was examined. */
     if (memoryMark(text)) {
       declared++;
+      excluded++;
       continue;
     }
+    checked++;
     const lead = leadOf(text);
     const leadCued = citedIds(lead, CUE);
     const leadBare = citedIds(lead, BARE);
@@ -228,7 +231,7 @@ export function buildVerdict({ scan, board, memoryRoot, boardRoot, commit }) {
       status: 'UNKNOWN',
       population: { checked: 0, eligible: scan.eligible, excluded: scan.excluded },
       result,
-      reason: `all ${scan.excluded} memory file(s) were unreadable, so no lead was examined`
+      reason: `all ${scan.excluded} memory file(s) were unreadable or already declared, so no lead was examined`
     });
   }
   return makeVerdict({
@@ -322,6 +325,11 @@ export function selftest() {
   MEM['two-open-prs-per-bird.md'] = `---\nname: x\ndescription: d\nsuperseded-by: one-pr-per-bird\nmetadata:\n  type: feedback\n---\n\nPosted as board #560.\n`;
   r = run();
   ok(r.scan.rows.length === 0 && r.scan.declared === 1, 'a file that declares its successor is already de-ranked by the reader, so it is counted and left alone');
+
+  ok(
+    r.scan.checked === 0 && r.scan.excluded === 1 && r.scan.declared === 1 && r.verdict.population.checked === 0 && r.verdict.status === 'UNKNOWN',
+    'a directory of declared files searched no lead, so it reads UNKNOWN over checked 0, never PASS over checked 2'
+  );
 
   MEM['two-open-prs-per-bird.md'] = fm('Context.\n\nThe cap came from board #560.', 'd');
   r = run();
