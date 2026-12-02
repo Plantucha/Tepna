@@ -121,6 +121,18 @@ def test_parse_dat_both_bands_violated_counts_two():
 def test_parse_dat_no_trailer_is_NOT_RUN():
     v = ok(parse_dat.consistency_verdict(_dat_samples(3), None, "b.dat"), "NOT_RUN")
     assert v["result"] is None and "no valid 48-byte trailer" in v["reason"]
+    # VRD-parse-dat-2: no comparison was made, so nothing was checked.
+    assert v["population"] == {"checked": 0, "eligible": 3, "excluded": 3}
+
+
+def test_parse_dat_a_mean_that_rounds_into_the_band_still_counts_its_violation():
+    """VRD-parse-dat-1: 1.004 off the trailer FAILS self_consistency; rounded to 2 places it reads 1.0."""
+    s = [{"sec": i, "spo2": 97 if i < 4 else 96, "pulse": 60, "motion": 0} for i in range(1000)]
+    # mean = 96.004; trailer 95 -> |d| = 1.004 > 1, rounded mean 96.0 -> |d| = 1.0 <= 1
+    t = {"avg_spo2": 95, "total_seconds": 1000}
+    assert not parse_dat.self_consistency(s, t)[0]
+    v = ok(parse_dat.consistency_verdict(s, t, "r.dat"), "FAIL")
+    assert v["result"]["spo2_mean"] == 96.0 and v["result"]["bands_violated"] == 1
 
 
 def test_parse_dat_sample_and_cli(monkeypatch, capsys):
@@ -352,3 +364,45 @@ def test_every_wave2_row_is_adopted_with_a_corpus_free_cmd_that_validates():
         assert "cmd" in r["emits"] or "file" in r["emits"], path
         if "cmd" in r["emits"]:
             assert r["emits"]["cmd"][-1] == "--verdict-sample" and r["emits"]["cmd"][1] == path, path
+
+
+def test_parse_dat_names_its_tool_and_its_evidence_exactly():
+    v = ok(parse_dat.consistency_verdict(_dat_samples(120), {"avg_spo2": 96, "total_seconds": 121}, "a.dat"), "PASS")
+    assert v["producedBy"]["tool"] == "capture-host/parse_dat.py"
+    assert v["evidence"] == ["capture-host/parse_dat.py", "a.dat"]
+    f = ok(parse_dat.consistency_verdict(_dat_samples(10, 80), {"avg_spo2": 95, "total_seconds": 100}, "b.dat"), "FAIL")
+    assert f["producedBy"]["tool"] == "capture-host/parse_dat.py"
+    assert f["evidence"] == ["capture-host/parse_dat.py", "b.dat"]
+
+
+def test_parse_dat_the_mean_is_rounded_to_two_places():
+    s = [{"sec": i, "spo2": 97 if i < 123 else 96, "pulse": 60, "motion": 0} for i in range(1000)]
+    v = ok(parse_dat.consistency_verdict(s, {"avg_spo2": 96, "total_seconds": 1000}, "r.dat"), "PASS")
+    assert v["result"]["spo2_mean"] == 96.12  # 96.123 unrounded
+
+
+def test_parse_dat_a_mean_exactly_on_the_tolerance_holds_its_band():
+    s = _dat_samples(120, 96)
+    v = ok(parse_dat.consistency_verdict(s, {"avg_spo2": 95, "total_seconds": 120}), "PASS")  # |96 - 95| == 1
+    assert v["result"]["bands_violated"] == 0
+
+
+def test_parse_dat_a_count_exactly_on_the_tolerance_holds_its_band():
+    s = _dat_samples(98, 96)  # 100 s trailer: tol = max(2, 2) = 2, |98 - 100| == 2
+    v = ok(parse_dat.consistency_verdict(s, {"avg_spo2": 96, "total_seconds": 100}), "PASS")
+    assert v["result"]["bands_violated"] == 0 and v["result"]["n_tol"] == 2
+
+
+def test_parse_dat_the_no_trailer_arm_names_its_tool_and_evidence():
+    v = ok(parse_dat.consistency_verdict(_dat_samples(3), None, "b.dat"), "NOT_RUN")
+    assert v["producedBy"]["tool"] == "capture-host/parse_dat.py"
+    assert v["evidence"] == ["capture-host/parse_dat.py", "b.dat"]
+
+
+def test_parse_dat_two_violated_bands_join_their_notes_with_a_semicolon():
+    v = ok(parse_dat.consistency_verdict(_dat_samples(10, 80), {"avg_spo2": 95, "total_seconds": 100}), "FAIL")
+    assert v["result"]["bands_violated"] == 2
+    assert v["reason"] == "; ".join(
+        parse_dat.self_consistency(_dat_samples(10, 80), {"avg_spo2": 95, "total_seconds": 100})[1]
+    )
+    assert "; " in v["reason"]
