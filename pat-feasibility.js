@@ -33,7 +33,18 @@
     clock: ['measured', 'start-time offset and beat-count ratio of the two recordings — direct'],
     lag: ['experimental', 'R-peak → PPG-foot pulse arrival time from consumer sensors; not validated against a reference'],
     spread: ['experimental', 'beat-to-beat IQR of the lag around its 30 s local median — a derived dispersion'],
-    drift: ['experimental', 'the p95 step between adjacent 5-min lag medians — the statistic the gate weighs — with the across-night range and the linear rate beside it as diagnostics'],
+    /* 🔴 ONE KEY PER QUANTITY (Tern batch 14, F-5). `drift` graded four different numbers: the p95 step
+       the bar judges, the across-night range, the ppm rate and the R² of the linear shape. One cite had to
+       describe all four at once, so the reason beside a card named statistics the card did not show. Each
+       grade stays `experimental` — the split decides WHICH number the reason describes, not how trusted it is. */
+    driftStat: ['experimental', 'the p95 step between adjacent 5-min lag medians — the one statistic the DRIFT_MAX_MS bar judges; derived from consumer-sensor timing, unvalidated'],
+    driftRate: ['experimental', 'the linear rate of the lag across the night in ppm — a slope fitted over the 5-min medians, not a measured oscillator offset'],
+    driftShape: ['experimental', 'the R² of that linear fit — how much of the wander one 2-point sync could remove; a derived goodness-of-fit, unvalidated'],
+    /* 🔴 THE PAGE'S MOST CONSEQUENTIAL LABEL COULD NOT BE GRADED AT ALL (F-2). FEASIBLE / PROMISING /
+       DRIFT-DOMINATED / WINDOW-CENSORED / NO SHARED CLOCK shows on every night row, on the focus card and
+       in the verdict-of-verdicts sentence, and `EV` held no key for it. The sibling page grades the same
+       gate `experimental` (`pat-classic-vs-fused.js:116`), so one classification now reads one grade. */
+    verdict: ['experimental', 'the PAT gate (pat-gate.js) on this night — pre-stated thresholds over consumer-sensor timing; a classification, not a validated measurement'],
     floor: ['experimental', "each leg re-timed on its device's packet-arrival floor (the minimum of arrival − last sample, per 10-min window) — derived, unvalidated"],
     acc: ['heuristic', 'motion-anchored offset correction between chest and ankle ACC — a convenience estimate, not a measurement'],
     hat: ['experimental', 'classic three-cornered hat on 5-min PAT medians — assumes independent per-site errors; unvalidated'],
@@ -43,8 +54,40 @@
     ],
     resid: ['experimental', 'root-mean-square of the pair residuals of that least-squares solve — the only reading of fit this path offers, and a 3-corner solve has none by construction']
   };
+  /* 🔴 AN UNKNOWN KEY GETS NO DISC — NEVER THE LAG'S (Tern batch 14, F-4; the twin is
+     `pat-classic-vs-fused.js`, P-2). `EV[k] || EV.lag` drew a misspelled, renamed or deleted key as the
+     LAG's experimental disc carrying the LAG's reason: one quantity wearing another quantity's grade and
+     another quantity's citation. §🎫 makes an unbadged number a defect of wrong-unit severity, and a
+     wrongly badged number is the worse of the two, because the reader cannot see that it is wrong. So the
+     fallback is an absent disc and a named console warning, and `tests/dex-tests.js` holds the real gate:
+     it censuses every badge key this file asks for against this map, so an unknown key reds a test.
+
+     THE TIERS ARE CHECKED AGAINST THE PUBLISHED VOCABULARY TOO (P-3). `MetricRegistry.badge` coerces an
+     unrecognised `evidence` to `experimental` (`metric-registry.js:150-151`) and this page never calls
+     `entry`, so it never reached `entry`'s warning path: `'valid'` or `'validated '` drew a hollow
+     experimental disc in silence. An unrecognised tier now draws nothing and says so. */
+  var _evWarned = {};
+  function _evWarn(msg) {
+    if (_evWarned[msg]) return;
+    _evWarned[msg] = true;
+    try {
+      console.warn('[PAT Feasibility] ' + msg);
+    } catch {}
+  }
+  function evTierKnown(tier) {
+    var V = self.MetricRegistry && self.MetricRegistry.EVIDENCE;
+    return V ? !!V[tier] : true; // no registry: `evb` returns '' below anyway
+  }
   function evb(k) {
-    var e = EV[k] || EV.lag;
+    var e = EV[k];
+    if (!e) {
+      _evWarn('no EV entry for badge key "' + k + '" — no disc drawn, rather than another quantity\'s grade');
+      return '';
+    }
+    if (!evTierKnown(e[0])) {
+      _evWarn('EV["' + k + '"] declares tier "' + e[0] + '", which is not in the published vocabulary — no disc drawn');
+      return '';
+    }
     return self.MetricRegistry && self.MetricRegistry.badge ? self.MetricRegistry.badge(e[0], e[1]) : '';
   }
   var NIGHTS = {}; // nightKey → { key, label, cand:{ecg:[],ppg:[]}, ecg, ppg }
@@ -496,8 +539,13 @@
          ⚠️ The tier COLOUR is deliberately unchanged: promoting on corrected drift is the owner's
          scientific call, which this surfaces rather than decides. */
       var cell = (self.PATGate && self.PATGate.verdictCell)(m);
+      /* 🔴 THE GATE CELL CARRIES A GRADE NOW (Tern batch 14, F-1 and F-2). `cell.text` is a
+         classification AND a drift figure in milliseconds, and the cell wrote it through `textContent`:
+         the one number on this row that reached the reader with no disc, once per night. The inline `.ev`
+         before the label is §🎫's second placement. `escHtml` keeps the switch to `innerHTML` safe — the
+         text is composed from gate labels and fixed-digit numbers, and this cell never trusted that. */
       // The corrected verdict is unconfirmed when its own motion check rejects the floor axes (see accFails).
-      vd.textContent = cell.text + (m.vdCorr && accFails(m.floorSync) ? ' · motion check fails' : '');
+      vd.innerHTML = evb('verdict') + ' ' + escHtml(cell.text + (m.vdCorr && accFails(m.floorSync) ? ' · motion check fails' : ''));
       vd.title = cell.title;
       vd.style.color = tierColor(m.vd.tier);
     }
@@ -692,7 +740,7 @@
           'ppm',
           ppm.n ? 'median · range ' + ppm.min.toFixed(0) + '–' + ppm.max.toFixed(0) + covNote(ppm) : ppm.reason,
           ppm.n ? C.amber : C.mut,
-          'drift'
+          'driftRate'
         )
       );
       /* The statistic every per-night verdict was decided on, over the same nights. The ppm card
@@ -712,7 +760,7 @@
           'ms',
           stp.n ? 'median · bar ' + G.DRIFT_MAX_MS + ' ms · ' + stp.min.toFixed(0) + '–' + stp.max.toFixed(0) + ' across nights' + covNote(stp) : stp.reason,
           stp.n ? (stp.value <= G.DRIFT_MAX_MS ? C.green : C.amber) : C.mut,
-          'drift'
+          'driftStat'
         )
       );
       cards.push(hcard('coupling', mr.n ? mr.value.toFixed(0) : '—', '%', mr.n ? 'median across nights' + covNote(mr) : mr.reason, mr.n ? (mr.value >= 55 ? C.green : C.amber) : C.mut, 'coupling'));
@@ -733,7 +781,7 @@
           '',
           lin.n ? 'median R²=' + linMed.toFixed(2) + ' · ' + kind + covNote(lin) : lin.reason,
           lin.n ? (linMed >= 0.6 ? C.green : C.amber) : C.mut,
-          'drift'
+          'driftShape'
         )
       );
       // the arrival-floor correction, before/after — and what it removed (buffering, not drift)
@@ -868,7 +916,9 @@
         return m.floorSync && !m.floorSync.available;
       }).length;
       if (refusedFloor) concl += ' <span class="muted">' + refusedFloor + ' night(s) have no usable arrival floor and show only the raw lag.</span>';
-      el('aggConcl').innerHTML = '<b style="color:' + (go === oks.length ? C.green : C.amber) + '">Across ' + oks.length + ' nights:</b> ' + concl;
+      /* The verdict-of-verdicts is the same classification the rows carry, so it carries the same grade
+         (F-2). The count beside it is a count of nights and reads `count`. */
+      el('aggConcl').innerHTML = '<b style="color:' + (go === oks.length ? C.green : C.amber) + '">' + evb('count') + ' Across ' + oks.length + ' nights:</b> ' + evb('verdict') + ' ' + concl;
     } else {
       el('aggConcl').innerHTML = refused.length
         ? '<span class="muted">No night is certified.</span>'
@@ -1122,7 +1172,7 @@
       ' Hz';
     var vc = el('focusVerdict');
     vc.className = 'verdict ' + m.vd.tier;
-    vc.innerHTML = '<div class="vlabel" style="color:' + tierColor(m.vd.tier) + '">' + m.vd.label + '</div>' + notCertifiedSig(m);
+    vc.innerHTML = '<div class="vlabel" style="color:' + tierColor(m.vd.tier) + '">' + evb('verdict') + ' ' + escHtml(m.vd.label) + '</div>' + notCertifiedSig(m);
     var cards = [];
     cards.push(hcard('shared clock', sc.ok ? 'YES' : 'NO', '', 'Δstart ' + (sc.dT0 / 1000).toFixed(1) + ' s · beats ' + (sc.beatRatio * 100).toFixed(1) + '%', sc.ok ? C.green : C.red, 'clock'));
     if (cp.ok) {
@@ -1148,7 +1198,7 @@
             ? dg.name + ' — the number the ' + G.DRIFT_MAX_MS + ' ms bar judges · range ' + (dg.rangeMs == null ? '—' : dg.rangeMs.toFixed(0) + ' ms') + ' · ' + ppmText(cp)
             : escHtml(cp.driftRangeReason || 'neither drift statistic was measurable'),
           isFinite(dg.ms) ? (dg.ms <= G.DRIFT_MAX_MS ? C.green : C.amber) : C.mut,
-          'drift'
+          'driftStat'
         )
       );
     }
@@ -1197,7 +1247,7 @@
             ? dgC.name + ' · raw ' + (isFinite(dgR.ms) ? dgR.ms.toFixed(0) + ' ms' : '—') + ' · range ' + (dgC.rangeMs == null ? '—' : dgC.rangeMs.toFixed(0) + ' ms')
             : escHtml(m.cpCorr.driftRangeReason || 'neither drift statistic was measurable'),
           isFinite(dgC.ms) ? (dgC.ms <= G.DRIFT_MAX_MS ? C.green : C.amber) : C.mut,
-          'drift'
+          'driftStat'
         )
       );
       var thin = [fsy.ecg, fsy.ppg].some(function (L) {

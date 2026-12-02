@@ -120,10 +120,50 @@
     censored: ['measured', 'share of beats the physiological window discards — a direct count ratio'],
     corr: ['experimental', 'the chest→ankle lag with both devices on their packet-arrival-floor axes (buffering removed); consumer sensors, not validated against a reference'],
     buffer: ['experimental', 'raw minus corrected median lag — the two devices’ link-buffering difference, derived from the arrival sidecars'],
-    acc: ['heuristic', 'chest vs ankle movement alignment on the two floor axes — a convenience check on the correction, not a measurement']
+    acc: ['heuristic', 'chest vs ankle movement alignment on the two floor axes — a convenience check on the correction, not a measurement'],
+    /* 🔴 THE ONE NUMBER NO CARD REACHED (Tern batch 14, P-5). The "Reading the deltas" note quotes a
+       sensitivity result — 12.5 % contamination moved the classic median 220 → 222 ms — and it sits in
+       prose, outside every `card()` call, so no badge could reach it. It is read off the PLANTED
+       known-answer night in `tests/dex-tests.js`, a deterministic synthetic input: a direct statistic of
+       a constructed signal, not a measurement of a person. `measured` is the grade, and the cite has to
+       say which of those two it is. */
+    plant: ['measured', 'read off the planted known-answer night in tests/dex-tests.js — a direct statistic of a deterministic synthetic input, not a measurement of a person']
   };
+  /* 🔴 AN UNKNOWN KEY GETS NO DISC — NEVER THE LAG'S (Tern batch 14, P-2; the twin fix is in
+     `pat-feasibility.js`, F-4). `EV[k] || EV.lag` drew a misspelled, renamed or deleted key as the LAG's
+     experimental disc carrying the LAG's reason: one quantity wearing another quantity's grade and
+     another quantity's citation. `card()` takes the badge key as a required argument, so every one of the
+     46 cards reaches this lookup, and a renamed key would have shown 45 correct discs and one wrong one.
+     §🎫 makes an unbadged number a defect of wrong-unit severity, and a wrongly badged number is the
+     worse of the two, because the reader cannot see that it is wrong. So the fallback is an absent disc
+     and a named console warning, and `tests/dex-tests.js` censuses every key this file asks for.
+
+     THE TIERS ARE CHECKED AGAINST THE PUBLISHED VOCABULARY TOO (P-3). `MetricRegistry.badge` coerces an
+     unrecognised `evidence` to `experimental` (`metric-registry.js:150-151`) and this file never calls
+     `entry`, so it never reached `entry`'s warning path: `'valid'` or `'validated '` drew a hollow
+     experimental disc in silence. An unrecognised tier now draws nothing and says so. */
+  var _evWarned = {};
+  function _evWarn(msg) {
+    if (_evWarned[msg]) return;
+    _evWarned[msg] = true;
+    try {
+      console.warn('[PAT Classic vs Fused] ' + msg);
+    } catch {}
+  }
+  function evTierKnown(tier) {
+    var V = self.MetricRegistry && self.MetricRegistry.EVIDENCE;
+    return V ? !!V[tier] : true; // no registry: `evb` returns '' below anyway
+  }
   function evb(k) {
-    var e = EV[k] || EV.lag;
+    var e = EV[k];
+    if (!e) {
+      _evWarn('no EV entry for badge key "' + k + '" — no disc drawn, rather than another quantity\'s grade');
+      return '';
+    }
+    if (!evTierKnown(e[0])) {
+      _evWarn('EV["' + k + '"] declares tier "' + e[0] + '", which is not in the published vocabulary — no disc drawn');
+      return '';
+    }
     return self.MetricRegistry && self.MetricRegistry.badge ? self.MetricRegistry.badge(e[0], e[1]) : '';
   }
   function esc(s) {
@@ -772,7 +812,9 @@
       out.push(
         '<div class="note"><b>Reading the deltas.</b> A median is robust to a small share of bad beats, so ' +
           'a localised artifact burst moves the <i>whole-night</i> lag hardly at all — in the planted ' +
-          'known-answer night, 12.5 % contamination moved it 220 → 222 ms. <b>A Δ median near zero is ' +
+          'known-answer night, ' +
+          evb('plant') +
+          ' 12.5 % contamination moved it 220 → 222 ms. <b>A Δ median near zero is ' +
           'therefore not evidence that weighting does nothing.</b> Where the weighting acts is the ' +
           '<b>spread</b> (a burst widens the classic IQR and not the fused one) and the <b>per-5-min-window ' +
           'medians the hat is built from</b>: inside a burst every pair in the window is contaminated, so ' +
