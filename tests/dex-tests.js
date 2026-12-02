@@ -102659,6 +102659,16 @@
         T.approx('OxyDex meanSpo2 central.iqr = P75−P25 = 3.5', oxB.metrics.meanSpo2.central.iqr, 3.5, 1e-9);
         T.approx('OxyDex meanSpo2 central.min = 90', oxB.metrics.meanSpo2.central.min, 90, 1e-9);
         T.approx('OxyDex meanSpo2 central.max = 97', oxB.metrics.meanSpo2.central.max, 97, 1e-9);
+        // §∅ — one measured night: crossNight returns early without median/iqr/min/max; the envelope must
+        // publish them as null KEYS (JSON.stringify drops an undefined one), never omit them.
+        var oxOne = OX.crossNightBlock([oxN[0]]);
+        ['median', 'iqr', 'min', 'max'].forEach(function (k) {
+          T.ok(
+            'OxyDex single night · central.' + k + ' is a present key holding null',
+            k in JSON.parse(JSON.stringify(oxOne.metrics.meanSpo2.central)) && oxOne.metrics.meanSpo2.central[k] === null,
+            JSON.stringify(oxOne.metrics.meanSpo2.central)
+          );
+        });
         T.approx('OxyDex meanSpo2 trend.slopePerDay = 1.0/day (OLS vs real dates)', oxB.metrics.meanSpo2.trend.slopePerDay, 1, 1e-9);
         T.approx('OxyDex meanSpo2 trend.mannKendall.tau = 1 (all nights rising)', oxB.metrics.meanSpo2.trend.mannKendall.tau, 1, 1e-9);
         T.approx('OxyDex meanSpo2 trend.mannKendall.p ≈ 0.001 (varS = n(n−1)(2n+5)/18)', oxB.metrics.meanSpo2.trend.mannKendall.p, 0.001, 5e-4);

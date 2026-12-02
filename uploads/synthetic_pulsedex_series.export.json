@@ -44,6 +44,10 @@
         "central": {
           "mean": null,
           "sd": null,
+          "median": null,
+          "iqr": null,
+          "min": null,
+          "max": null,
           "cv": null
         },
         "trend": {
@@ -77,6 +81,10 @@
         "central": {
           "mean": null,
           "sd": null,
+          "median": null,
+          "iqr": null,
+          "min": null,
+          "max": null,
           "cv": null
         },
         "trend": {
@@ -150,6 +158,10 @@
         "central": {
           "mean": null,
           "sd": null,
+          "median": null,
+          "iqr": null,
+          "min": null,
+          "max": null,
           "cv": null
         },
         "trend": {
@@ -263,6 +275,10 @@
         "central": {
           "mean": null,
           "sd": null,
+          "median": null,
+          "iqr": null,
+          "min": null,
+          "max": null,
           "cv": null
         },
         "trend": {
@@ -296,6 +312,10 @@
         "central": {
           "mean": null,
           "sd": null,
+          "median": null,
+          "iqr": null,
+          "min": null,
+          "max": null,
           "cv": null
         },
         "trend": {
