@@ -261,7 +261,7 @@ def test_bringing_the_link_up_never_shells_out_to_mkdir():
     assert "sudo" not in mk, "…without privilege"
 
 
-def test_an_uncreatable_control_dir_warns_and_does_not_raise(monkeypatch, caplog):
+def test_an_uncreatable_control_dir_warns_and_does_not_raise(monkeypatch, caplog, tmp_path):
     """QC-style honesty: the harvest reports and carries on to the association attempt rather than
     raising into the poller task. wpa_supplicant will then fail loudly on its own, which is the
     diagnosis a reader needs — not a traceback from a mkdir."""
@@ -275,6 +275,12 @@ def test_an_uncreatable_control_dir_warns_and_does_not_raise(monkeypatch, caplog
     # would depend on whether a previous run happened to create it.
     monkeypatch.setattr(cpap_harvest.os.path, "isdir", lambda _p: False)
     monkeypatch.setattr(cpap_harvest, "_sh", lambda argv, t, sudo=False, quiet=False: (1, "stubbed"))
+    # The association poll reads the carrier. Left on the default it reads the HOST's /sys/class/net, so
+    # a machine that really has a `wlp1s0` would answer instead of this test (Tern batch 30, cpap_no_sudo-1).
+    real_associated = cpap_harvest.associated
+    monkeypatch.setattr(
+        cpap_harvest, "associated", lambda iface, sysfs=None: real_associated(iface, str(tmp_path / "net"))
+    )
     with caplog.at_level("WARNING"):
         ok = cpap_harvest._wpa_up("wlp1s0", "ez Share", "88888888", "192.168.4.2/24", 5.0)
     assert ok is False
