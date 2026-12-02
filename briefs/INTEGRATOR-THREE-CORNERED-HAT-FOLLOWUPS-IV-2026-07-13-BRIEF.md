@@ -3,6 +3,11 @@
 
 # Integrator three-cornered-hat — follow-ups IV (coupled-pair-weighted ρ · carried polish · N-cornered)
 
+> **Night labels are ordinals, not dates (de-dated 2026-12-01).** Nights 1 to 11 are the nights this
+> brief names, in capture order. The ordinals are local to this brief. A night here is one of the owner's
+> own sleep recordings, and the owner ruled on 2026-09-24 that per-night values stay off the public repo.
+> Run dates and brief filenames keep their dates.
+
 > **One-line.** FU-III is DONE: its §1 owed leg landed (the real 17-night distribution + magnitude check, docs
 > §11), and it produced **one actionable finding** — `_tchRhoFromMotion`'s mean-of-pairwise ρ is **diluted
 > exactly in the quiet-order shape it exists to rescue**, which is why 5 of 11 quiet-order nights were left with a
@@ -42,8 +47,8 @@ hypothesis, now **confirmed on real nights**.
    its own magnitude / couple-strength, or take the max-coupled pair, or solve per-pair) in `_tchRhoFromMotion`
    (`integrator-dsp.js`). Consider z-scoring per-node motion before correlating, and require a minimum aligned
    overlap `n` before trusting ρ (both were flagged as open in FU-III §1 and are still unaddressed).
-2. **Acceptance = the five failed nights.** 2026-06-24 (needs 0.69, got 0.04) · 2026-06-29 (needs 0.39, applied
-   but too small) · 2026-07-05 (needs 0.59, got 0.37) · 2026-07-07 (needs 0.71, got 0.13) · 2026-07-09 (needs
+2. **Acceptance = the five failed nights.** night 3 (needs 0.69, got 0.04) · night 4 (needs 0.39, applied
+   but too small) · night 6 (needs 0.59, got 0.37) · night 7 (needs 0.71, got 0.13) · night 9 (needs
    0.64, got 0.49) must rescue — the quiet corner lifting clearly off the ≈0 boundary — **without disturbing the
    6 already-rescued nights or the 13 positive-variance ones** (the §5 invariant: ρ must not *lower* Σσ²).
    `node tools/tch-multinight.mjs --dir uploads/trio` prints the whole before/after in one command;
@@ -106,8 +111,8 @@ they are **two different failures**, and only now can you see which is which —
 
 | night | ρ offered | outcome |
 |---|---|---|
-| 2026-06-24 · 07-05 · 07-07 · 07-09 | 0.04 · 0.37 · 0.13 · 0.49 | **ρ REJECTED** — below the floor, auto branch, corner pinned 0.01–0.07 |
-| 2026-06-29 | 0.39 | ρ **applied** (`correlated-external`) and simply too small — corner 0.04 → 0.13 |
+| night 3 · night 6 · night 7 · night 9 | 0.04 · 0.37 · 0.13 · 0.49 | **ρ REJECTED** — below the floor, auto branch, corner pinned 0.01–0.07 |
+| night 4 | 0.39 | ρ **applied** (`correlated-external`) and simply too small — corner 0.04 → 0.13 |
 
 Four nights were never given the ρ they were offered. One was, and it did not help. Those need different
 fixes, and the brief treated them as one.
@@ -185,19 +190,19 @@ materialize under **over-determination** (N≥4), which is exactly why the N=3 b
 *Recorded here so it survives FU-III's DONE stamp, exactly as it survived FU-I's.*
 
 ## §4 — two artifact nights, handed to the artifact gate 🟡 (small, cross-brief)
-Docs §11 surfaced two nights whose recovered σ is not physiologically credible: **2026-06-12** → σ[ECGDex] =
+Docs §11 surfaced two nights whose recovered σ is not physiologically credible: **night 1** → σ[ECGDex] =
 **8.64 bpm** (the H10 is the *criterion* device — an 8.6 bpm chest-strap σ is not a sensor property) and the
-uncommitted **2026-07-04** → σ[PpgDex] = **10.5 bpm**. Both most likely reflect an **alignment or beat-detection
+uncommitted **night 5** → σ[PpgDex] = **10.5 bpm**. Both most likely reflect an **alignment or beat-detection
 failure on one corner**, not a noisy sensor. They are the intended prey of the cross-corner consensus gate in
 `TRIO-ARTIFACT-GATE-AND-N15-POWER-2026-07-12-BRIEF.md` — **hand them over as two known positives** to test that
 gate against. Do NOT hand-exclude them from the corpus here; a gate that cannot catch them is the actual finding.
 
 ## §5 — commit the remaining trio nights ✅ ALREADY DONE (by `TRIO-BATCH-O2RING-DAT`, PR #81)
-Superseded before it was written. When this brief was drafted, seven trio night-dirs (`2026-06-20`, `07-04`,
-`07-07`, `07-08`, `07-09`, `07-11`, `07-12`) existed only on the capture host, and committing them was going to be
+Superseded before it was written. When this brief was drafted, seven trio night-dirs (nights 2, 5,
+7, 8, 9, 10 and 11) existed only on the capture host, and committing them was going to be
 an owner call. **PR #81 committed all seven**, taking the reproducible corpus **17 → 24 nights** — so §11's
 distribution, and §1's acceptance set above, are stated on the full committed corpus. Nothing to do. *(Recorded
-rather than deleted: the acceptance set in §1 grew from 3 nights to 5 precisely because of this, and 2026-07-04 —
+rather than deleted: the acceptance set in §1 grew from 3 nights to 5 precisely because of this, and night 5 —
 one of §4's two artifact nights — is now a committed night.)*
 
 ---
