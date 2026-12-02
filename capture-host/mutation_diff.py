@@ -3668,11 +3668,16 @@ def selftest() -> int:
     ]
     _scope = classify(_scope_rows, [], {"z"}, generated={("mine.py", "a")})
     # `.get` ON THE MODULE, because a stub in the fault table above injects a row that carries only
-    # a key, and a subscript would raise there instead of letting that row's own check speak.
+    # a key and a class, and a subscript on the module would raise there instead of letting that
+    # row's own check speak. THE CLASS TRAVELS IN THE TRIPLE because the bucket of each row above
+    # does not depend on it, so a pair left every `_eq_row` class literal unobserved (3 survivors,
+    # CI on #6556).
+    _cls = "no-distinguishing-input"
     _scope_got = tuple(
-        sorted((x.get("module"), x["key"]) for x in _scope[b]) for b in ("not_decided", "orphaned", "refuted")
+        sorted((x.get("module"), x["key"], x["class"]) for x in _scope[b])
+        for b in ("not_decided", "orphaned", "refuted")
     )
-    if _scope_got != ([("mine.py", "a")], [("theirs.py", "a")], [("mine.py", "z")]):
+    if _scope_got != ([("mine.py", "a", _cls)], [("theirs.py", "a", _cls)], [("mine.py", "z", _cls)]):
         fail(f"  selftest FAIL: the generated pair is not read per module: {_scope_got}")
     # And a kill mutmut calls a kill but pytest called an internal error is NOT a detection. TWO
     # separate checks, not one `or`: with a single condition, `or` → `and` never fires and no fault
