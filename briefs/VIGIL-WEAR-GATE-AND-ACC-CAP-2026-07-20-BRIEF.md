@@ -9,6 +9,11 @@ _Executes E4 of `VIGIL-OBSERVED-ERRORS-2026-07-20-BRIEF.md` (nothing gates captu
 
 # Cap the Verity's ACC (kept) — and why motion wear-gating was disproven and removed
 
+> **Night labels are ordinals, not dates (de-dated 2026-12-01).** Night 1 is the one night this
+> brief names, in capture order. The ordinals are local to this brief. A night here is one of the owner's
+> own sleep recordings, and the owner ruled on 2026-09-24 that per-night values stay off the public repo.
+> Run dates and brief filenames keep their dates.
+
 **Out-of-suite (`capture-host/`, Python).** VIGIL-OBSERVED-ERRORS E4 measured the Verity Sense streaming
 **453 MB in 4.16 h while unworn** (RSSI −32) — 71 % of it ACC at 416 Hz. The Verity reports `worn: null`
 (no contact bit), so nothing gated its capture on wear. This brief did two things; **one shipped and is
@@ -39,7 +44,7 @@ threshold, 300 s grace) against real sessions:
 
 | Session | `|acc|` std (median) | Would the gate pause? |
 |---|---|---|
-| **WORN sleep** (the 2026-07-19 22:15 session — the same night ECGDex analysed) | **0.9–1.0 mg** | **YES, 96 % of it** |
+| **WORN sleep** (the 22:15 session of night 1 — the same night ECGDex analysed) | **0.9–1.0 mg** | **YES, 96 % of it** |
 | Off-body (desk) | 2.2–2.9 mg | yes, 100 % |
 
 **A worn Verity during still sleep sits at ~1 mg — *below* the desk's ~2.3 mg.** The device is worn on the
