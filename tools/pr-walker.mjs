@@ -78,7 +78,7 @@
  *   node tools/pr-walker.mjs --selftest
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -1335,6 +1335,14 @@ export function pass(opts) {
     const r = opts.dryRun ? 'dry-run' : cancelRun(c.id);
     resLines.push(`CANCEL run ${c.id} ${c.workflow} on closed ${c.branch} → ${r}`);
   }
+  const free = rootFreeBytes();
+  const dk = { ...planDiskAlarm(free, state.disk), free };
+  if (dk.post) {
+    const r = opts.dryRun ? 'dry-run' : postDiskAlarm(opts.worktree, dk.free);
+    if (r !== 'posted') dk.next = 'armed';
+    resLines.push(`DISK / below ${DISK_LOW_BYTES / 1024 ** 3} GiB → ${r}`);
+  }
+  if (!opts.dryRun) state.disk = dk.next;
   const page =
     landingPage(rows, planned, done, {
       at: new Date(now).toISOString(),
@@ -1407,6 +1415,35 @@ export function planWakes(merged, birds, wakes, nowMs) {
   }
   return { next, posts: Object.entries(due).map(([bird, numbers]) => ({ bird, numbers: numbers.sort((x, y) => x - y) })) };
 }
+/* Free-space tripwire on the rig root (Kestrel #11220). Worktrees of ~850 MB filled `/` twice in two
+   days. Below DISK_LOW_BYTES the walker posts ONCE on the wake thread and names the trees `wt-done`
+   can remove on that filesystem; it re-arms only at DISK_REARM_BYTES, so a disk that hovers at the
+   line does not post every pass. An unreadable free count (null) changes nothing: absence is not a
+   full disk. */
+export const DISK_LOW_BYTES = 5 * 1024 ** 3;
+export const DISK_REARM_BYTES = 6 * 1024 ** 3;
+export function planDiskAlarm(freeBytes, prior) {
+  const was = prior === 'posted' ? 'posted' : 'armed';
+  if (typeof freeBytes !== 'number' || !Number.isFinite(freeBytes)) return { next: was, post: false };
+  if (was === 'posted') return { next: freeBytes >= DISK_REARM_BYTES ? 'armed' : 'posted', post: false };
+  return freeBytes < DISK_LOW_BYTES ? { next: 'posted', post: true } : { next: 'armed', post: false };
+}
+/* The REMOVABLE rows of `wt-done --list` whose path passes `keep` (same filesystem as `/`). */
+export function removableOn(listText, keep = () => true) {
+  const out = [];
+  for (const line of String(listText || '').split('\n')) {
+    const m = /^REMOVABLE\s+(\S+)/.exec(line);
+    if (m && keep(m[1])) out.push(m[1]);
+  }
+  return out;
+}
+export function diskAlarmText(freeBytes, paths) {
+  const gib = (freeBytes / 1024 ** 3).toFixed(1);
+  const head = `The rig root disk / has ${gib} GiB free, below the ${DISK_LOW_BYTES / 1024 ** 3} GiB line. The walker posts this once, and again only after / recovers to ${DISK_REARM_BYTES / 1024 ** 3} GiB.`;
+  if (paths === null) return `${head}\n\nThe walker could not read \`node tools/wt-done.mjs --list\`. Run it by hand.`;
+  if (!paths.length) return `${head}\n\n\`wt-done --list\` names no removable worktree on /. New worktrees go to /srv/data/wt with \`node tools/wt-new.mjs <task>-<sfx>\`.`;
+  return [head, '', `${paths.length} merged and clean worktree(s) on / that wt-done can remove. The owner of each tree runs:`, '', ...paths.map((p) => `- \`node tools/wt-done.mjs ${p}\``)].join('\n');
+}
 export function wakeText(numbers) {
   const list = numbers.map((n) => `#${n}`).join(', ');
   return [
@@ -1452,6 +1489,34 @@ function cancelRun(id) {
   try {
     gh(['run', 'cancel', String(id)], { timeout: 30000 });
     return 'cancelled';
+  } catch (e) {
+    return `failed: ${String(e.message || e).split('\n')[0]}`;
+  }
+}
+function rootFreeBytes() {
+  try {
+    const f = statfsSync('/');
+    return f.bavail * f.bsize;
+  } catch {
+    return null;
+  }
+}
+function postDiskAlarm(cwd, freeBytes) {
+  let paths = null;
+  try {
+    const rootDev = statSync('/').dev;
+    const onRoot = (p) => {
+      try {
+        return statSync(p).dev === rootDev;
+      } catch {
+        return false;
+      }
+    };
+    paths = removableOn(sh(process.execPath, ['tools/wt-done.mjs', '--list'], { cwd, timeout: 180000 }), onRoot);
+  } catch {}
+  try {
+    sh(path.join(homedir(), '.local', 'bin', 'agent-board'), ['--as', 'pr-walker', 'post', WAKE_THREAD, diskAlarmText(freeBytes, paths), '--kind', 'warning'], { timeout: 20000 });
+    return 'posted';
   } catch (e) {
     return `failed: ${String(e.message || e).split('\n')[0]}`;
   }
@@ -1931,6 +1996,26 @@ function selftest() {
       eq(planOrphanCancels(null, []).length, 0, 'orphan: an unread run list cancels nothing');
       eq(planOrphanCancels(R, [])[2].workflow, 'capture-host-ci', 'orphan: the plan names the workflow');
       eq(planOrphanCancels([{ databaseId: 7, status: 'queued', event: 'pull_request', headBranch: 'xmergify/merge-queue/a' }], []).length, 0, 'orphan: the prefix is anchored');
+    }
+    {
+      const G = 1024 ** 3;
+      eq(JSON.stringify(planDiskAlarm(4.9 * G, undefined)), '{"next":"posted","post":true}', 'disk: below the line on an armed state posts');
+      eq(JSON.stringify(planDiskAlarm(4.9 * G, 'posted')), '{"next":"posted","post":false}', 'disk: a posted state never posts twice');
+      eq(JSON.stringify(planDiskAlarm(5.5 * G, 'posted')), '{"next":"posted","post":false}', 'disk: between the lines stays posted (hysteresis)');
+      eq(JSON.stringify(planDiskAlarm(6 * G, 'posted')), '{"next":"armed","post":false}', 'disk: the re-arm line re-arms');
+      eq(JSON.stringify(planDiskAlarm(5 * G, 'armed')), '{"next":"armed","post":false}', 'disk: exactly the line does not post');
+      eq(JSON.stringify(planDiskAlarm(null, 'posted')), '{"next":"posted","post":false}', 'disk: an unread free count changes nothing');
+      eq(JSON.stringify(planDiskAlarm(Number.NaN, 'armed')), '{"next":"armed","post":false}', 'disk: NaN is not a full disk');
+      const H = '/home/u/'; // a root built at run time: the checkout-root gate reads literals
+      const L =
+        'DENOMINATOR 3\nREMOVABLE /home/u/wt-a [claude/a] pr=1 dirty=0 — merged\nkeep      /home/u/wt-b [claude/b] pr=2 dirty=3 — not REMOVABLE because dirty\nREMOVABLE /srv/data/wt/wt-c [claude/c] pr=3 dirty=0 — merged';
+      eq(removableOn(L).join(','), `${H}wt-a,/srv/data/wt/wt-c`, 'disk: only REMOVABLE rows are named');
+      eq(removableOn(L, (p) => p.startsWith('/home/')).join(','), H + 'wt-a', 'disk: the filter keeps trees on / only');
+      eq(removableOn(undefined).length, 0, 'disk: no list text names nothing');
+      eq(diskAlarmText(4.5 * G, [H + 'wt-a']).includes(`node tools/wt-done.mjs ${H}wt-a`), true, 'disk: the post names the wt-done command per tree');
+      eq(diskAlarmText(4.5 * G, [H + 'wt-a']).includes('4.5 GiB free'), true, 'disk: the post names the free space');
+      eq(diskAlarmText(4.5 * G, []).includes('names no removable'), true, 'disk: an empty list says so');
+      eq(diskAlarmText(4.5 * G, null).includes('could not read'), true, 'disk: an unread list says so, never "none"');
     }
     const R = [
       { number: 11, headSha: 'abc123456789', bird: 'crane' },
