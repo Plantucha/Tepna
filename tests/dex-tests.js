@@ -80383,10 +80383,13 @@
       var three = [11, 12, 13].map(function (n) {
         return cl(P({ number: n, isDraft: false }), REQ);
       });
-      var p1 = pl(three.concat([cl(P({ number: 5 }), REQ), cl(P({ number: 3 }), REQ)]), ST({}), CTX({}));
+      /* These two cases build a pool of three and four, so they pin cap 4. The shipped cap is the
+         owner's 8 (2026-12-02); the next assertion holds it. */
+      T.eq('the shipped pool cap is 8 (owner, 2026-12-02)', env.pwCap, 8);
+      var p1 = pl(three.concat([cl(P({ number: 5 }), REQ), cl(P({ number: 3 }), REQ)]), ST({}), CTX({ cap: 4 }));
       T.eq('one slot under the cap goes to the OLDEST green draft', ops(p1), 'ready:3');
       T.eq('the other green draft is reported as waiting, not forgotten', kinds(p1), 'waiting-for-slot:5');
-      var p2 = pl(three.concat([cl(P({ number: 14, isDraft: false }), REQ), cl(P({ number: 3 }), REQ)]), ST({}), CTX({}));
+      var p2 = pl(three.concat([cl(P({ number: 14, isDraft: false }), REQ), cl(P({ number: 3 }), REQ)]), ST({}), CTX({ cap: 4 }));
       T.eq('at the cap nothing is readied', ops(p2), '');
       T.eq('and the draft says why it waits', kinds(p2), 'waiting-for-slot:3');
       var p3 = pl([cl(P({ number: 3 }), REQ), cl(P({ number: 4 }), REQ)], ST({}), CTX({ cap: 1 }));
