@@ -127919,6 +127919,33 @@
       };
       T.eq('B2 · t90 measured, nadir and max HR not ⇒ still NOT_FULLY_ASSESSED', codes({ t90pct: 0, minSpo2: null, maxHr: null, t95pct: 0 }), 'NOT_FULLY_ASSESSED');
       T.eq('B2 · max HR measured alone ⇒ still NOT_FULLY_ASSESSED', codes({ t90pct: null, minSpo2: null, maxHr: 80, t95pct: null }), 'NOT_FULLY_ASSESSED');
+      // B6 (Tern batch 56, Kestrel #11476): below a 50 % measured SpO₂ share the night is not fully assessed
+      var core = function (n, nSpo2) {
+        return { t90pct: 0, minSpo2: 94, maxHr: 80, t95pct: 0, n: n, nSpo2: nSpo2 };
+      };
+      T.eq('B6 · 12.5 % measured ⇒ NOT_FULLY_ASSESSED, never OK', codes(core(800, 100)), 'NOT_FULLY_ASSESSED');
+      T.eq('B6 · the flag carries the measured share', B.buildFlags.apply(null, flagArgs(core(800, 100)))[0].measuredShare, 0.125);
+      T.eq('B6 · exactly 50 % measured is at the floor ⇒ OK', codes(core(800, 400)), 'OK');
+      T.eq('B6 · one row under 50 % ⇒ NOT_FULLY_ASSESSED', codes(core(800, 399)), 'NOT_FULLY_ASSESSED');
+      T.eq('B6 · CONTROL · fully measured ⇒ OK', codes(core(800, 800)), 'OK');
+      T.eq('B6 · no row count ⇒ the share is unread and changes nothing', codes(core(0, 100)), 'OK');
+      T.eq('B6 · a non-finite measured count ⇒ the share is unread', codes(core(800, NaN)), 'OK');
+      T.eq('B6 · an absent measured count is unread, never a 0 % share', codes(core(800, null)), 'OK');
+      var imp6 = function (worst, n, nSpo2) {
+        var all = [{ key: 'zzUnknown0', label: 'M0', score: worst, detail: '' }];
+        for (var i = 1; i < 6; i++) all.push({ key: 'zzUnknown' + i, label: 'M' + i, score: worst > 6 ? worst : 0, detail: '' });
+        return B.buildImpression({ stats: { minSpo2: 94, n: n, nSpo2: nSpo2 } }, all.slice(0, 5), all);
+      };
+      var word6 = function (s) {
+        return String(s).split(':')[0];
+      };
+      T.eq('B6 · a quiet night on 12.5 % measured never reads Clean night', word6(imp6(1, 800, 100)), 'Not fully assessed');
+      T.ok('B6 · …and its line carries the measured share', /SpO₂ measured on 12\.5% of the recording/.test(imp6(1, 800, 100)));
+      T.eq('B6 · CONTROL · the same night fully measured reads Clean night', word6(imp6(1, 800, 800)), 'Clean night');
+      T.ok('B6 · CONTROL · a fully measured line carries no share', !/measured on/.test(imp6(1, 800, 800)));
+      T.eq('B6 · at exactly 50 % the night may read Clean', word6(imp6(1, 800, 400)), 'Clean night');
+      T.eq('B6 · a burden found on 12.5 % keeps its word', word6(imp6(10, 800, 100)), 'Significant burden');
+      T.ok('B6 · …and carries the share too', /SpO₂ measured on 12\.5% of the recording/.test(imp6(10, 800, 100)));
       // the assumption fires at 0 too (`age > 0`, not `>= 0`), and assumes exactly the 49 an entered 49 gives
       var v0 = B.computeVO2maxEstimate(rows0, { rmssd: 2, hrFloor: 52 }, null, null, 0);
       T.eq('B2 · an age of 0 is not an age ⇒ assumed', v0 && v0.ageAssumed, true);
