@@ -32,6 +32,9 @@
       "render not wired"
     ],
     "pins": [
+      "Tern batch 19 · B · js-lex and argv-reads keep their mask in sync after a regex :: the lexer sync probes",
+      "Tern batch 19 · B · probe-equivalence masks non-code without moving an offset :: the probe-equivalence mask",
+      "Tern batch 19 · B12 · strip-markup removes an element whatever the case of the tag it is asked for :: stripElement",
       "build-docs --check reds each planted drift class by name :: env.buildDocsDriftProbe provided to the runner",
       ".gitignore — the trio un-ignore is not justified by a claim the exports contradict :: .gitignore readable",
       "A biome override may not lower a rule the top level makes an error :: env.biomeCoverage provided to the runner",
