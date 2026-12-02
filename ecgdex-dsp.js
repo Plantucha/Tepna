@@ -1722,34 +1722,65 @@
     };
   }
 
-  function dfaAlpha1(a) {
+  /* §∅ EC-7 — THE CUMULATIVE PROFILE MUST NOT CROSS A SPLICE. `a` reaches this function with the
+     dropout intervals already removed, so the two beats on either side of a removed span sit next to
+     each other in the array and the integration below reads their difference as one fluctuation the
+     heart never produced. `splice[i] === 1` marks element i as the one that lands AFTER such a cut
+     (the same per-element mask `poincareGeo` takes), so the series is a list of CONTINUOUS STRETCHES
+     and this function integrates inside each one. The boxes at every scale pool across the stretches,
+     which is what keeps the fluctuation function a measurement over all the signal there is rather
+     than over the longest stretch alone.
+
+     An absent or all-zero mask is ONE stretch, so a contiguous record is byte-identical — the mask
+     parameter is last and optional for that reason (the shared assertions are the contract). */
+  function dfaAlpha1(a, splice) {
     const N = a.length;
     if (N < 16) return null;
-    const m = mean(a);
-    let acc = 0;
-    const y = [];
-    for (let i = 0; i < N; i++) {
-      acc += a[i] - m;
-      y.push(acc);
+    /* The stretch boundaries, as [start, end) index pairs. A flag at 0 cuts before the first element,
+       which is the same stretch, so the scan starts at 1. */
+    const runs = [];
+    let _rs = 0;
+    for (let i = 1; i < N; i++) {
+      if (splice && splice[i]) {
+        runs.push([_rs, i]);
+        _rs = i;
+      }
+    }
+    runs.push([_rs, N]);
+    /* The profile is built per stretch, each one detrended against ITS OWN mean. A single stretch
+       therefore reproduces the whole-record mean exactly. */
+    const prof = [];
+    for (const [r0, r1] of runs) {
+      const m = mean(a.slice(r0, r1));
+      let acc = 0;
+      const y = [];
+      for (let i = r0; i < r1; i++) {
+        acc += a[i] - m;
+        y.push(acc);
+      }
+      prof.push(y);
     }
     const logn = [],
       logF = [];
     for (let n = 4; n <= 16; n++) {
-      const nB = Math.floor(N / n);
-      if (nB < 1) continue;
       let sumSq = 0,
         cnt = 0;
       const xs = [];
       for (let i = 0; i < n; i++) xs.push(i);
-      for (let b = 0; b < nB; b++) {
-        const seg = y.slice(b * n, (b + 1) * n);
-        const { slope, intercept } = linfit(xs, seg);
-        for (let i = 0; i < n; i++) {
-          const r = seg[i] - (slope * i + intercept);
-          sumSq += r * r;
-          cnt++;
+      for (const y of prof) {
+        const nB = Math.floor(y.length / n);
+        if (nB < 1) continue; // a stretch shorter than the scale holds no box at it
+        for (let b = 0; b < nB; b++) {
+          const seg = y.slice(b * n, (b + 1) * n);
+          const { slope, intercept } = linfit(xs, seg);
+          for (let i = 0; i < n; i++) {
+            const r = seg[i] - (slope * i + intercept);
+            sumSq += r * r;
+            cnt++;
+          }
         }
       }
+      if (cnt === 0) continue; // ∅ no stretch reached this scale, so the scale was never measured
       const F = Math.sqrt(sumSq / cnt);
       // ∅ a residue below the floor is no fluctuation, so the scale gives no point (RR_VAR_MIN_MS2)
       if (F * F >= RR_VAR_MIN_MS2) {
@@ -1761,13 +1792,34 @@
     return +linfit(logn, logF).slope.toFixed(3);
   }
 
-  function sampEn(a, m, r) {
+  /* §∅ EC-7 — A TEMPLATE VECTOR THAT STRADDLES A SPLICE IS NOT A TEMPLATE. Sample entropy counts
+     matches between vectors of m and m+1 CONSECUTIVE intervals, so a vector spanning a removed span
+     describes a stretch the heart never beat. Only the vector's own members have to be consecutive:
+     two vectors far apart in the record are compared by design, so the mask excludes vectors and
+     never pairs of them. `splice[i] === 1` marks element i as the one after a cut, the same mask DFA
+     takes. An absent or all-zero mask excludes nothing, so a contiguous record is byte-identical. */
+  function sampEn(a, m, r, splice) {
     const N = a.length;
     if (N < m + 2) return null;
+    /* `whole[i]` — the m+1 elements from i carry no fabricated adjacency. A cut at any of
+       i+1 … i+m breaks the vector; a cut AT i does not, because i is its first member. */
+    const whole = new Array(Math.max(0, N - m)).fill(true);
+    if (splice) {
+      for (let i = 0; i < N - m; i++) {
+        for (let k = 1; k <= m; k++) {
+          if (splice[i + k]) {
+            whole[i] = false;
+            break;
+          }
+        }
+      }
+    }
     let B = 0,
       A = 0;
     for (let i = 0; i < N - m; i++) {
+      if (!whole[i]) continue;
       for (let j = i + 1; j < N - m; j++) {
+        if (!whole[j]) continue;
         let k = 0;
         while (k < m && Math.abs(a[i + k] - a[j + k]) <= r) k++;
         if (k === m) {
@@ -3765,6 +3817,10 @@
         _prevKept = i;
       }
     }
+    /* §∅ EC-7b — the beat offsets OF `_rrOnly`, filtered by the same predicate so index j of one
+       array describes index j of the other. A transform that reads real stamps (`lombScargle`) takes
+       this axis, never `tt`, whose extra entries would pair a kept value with a dropped beat's time. */
+    const _rrT = nnSpansGap.some((v) => v) ? tt.filter((_, i) => !nnSpansGap[i]) : tt;
     const _base = _rrOnly.length >= 2 ? _rrOnly : nn; // never let the omission empty the record
     const meanRR = mean(_base),
       sdnn = /** @type {number} */ (std(_base)), // _base holds >= 2 values: N >= 12 above, and the gap-free set only replaces nn when it has >= 2
@@ -3902,11 +3958,17 @@
     }
 
     // representative window for advanced metrics (epoch with rmssd closest to median)
-    let repSeg = nn,
-      repT = tt,
-      /* §∅ — the DEFAULT `repSeg` is the gap-CARRYING `nn`, so its pair mask is `_gapPair` and its
-         distribution base is `_base`. An adopted window replaces both below. */
-      repSplice = _gapPair,
+    /* §∅ EC-7b — THE DEFAULT MUST NOT CARRY THE DROPOUT ITSELF. A record under three epochs, or
+       one whose epochs all came up unmeasured, adopts no window and falls through to this default.
+       The default used to be the gap-CARRYING `nn` on the gap-carrying axis `tt`. Each removed span
+       then entered the spectrum, DFA and sample entropy as ONE interval value of its own full length
+       — a single "beat" of several seconds, which is not a heartbeat interval and was never measured
+       as one. So the default is the gap-free `_rrOnly` on its own axis `_rrT`, with `_rrSplice`
+       naming the adjacencies the filter fabricated. A record with no dropout has `_rrOnly === nn`
+       and an empty mask, so it reads exactly as before. An adopted window replaces all three. */
+    let repSeg = _rrOnly,
+      repT = _rrT,
+      repSplice = _rrSplice,
       repBase = _base,
       repTMin = null,
       repIdx = null;
@@ -3932,7 +3994,7 @@
       }
       // rebuild the representative segment beats from tt window
       // `found` false ⇒ no epoch had a measured RMSSD, so there is no representative window to pick
-      // and the whole-record default (repSeg = nn) stands. Before, `bd = Infinity` guaranteed the
+      // and the whole-record default (repSeg = `_rrOnly`) stands. Before, `bd = Infinity` guaranteed
       // first epoch was always adopted, which would now adopt an UNMEASURED one.
       const w0 = (found ? epochs[bi] : epochs[0]).tMin * 60,
         w1 = w0 + 300,
@@ -4054,8 +4116,43 @@
     }
 
     prog(86, 'Non-linear (DFA · SampEn · fragmentation)…');
-    const dfa1 = dfaAlpha1(repSeg);
-    const sampen = sampEn(repSeg, 2, 0.2 * /** @type {number} */ (std(repSeg))); // repSeg is nn (N >= 12) or a >= 20-beat window
+    /* §∅ EC-7 — both statistics read ADJACENCY, so both take `repSplice`: the mask that names which
+       elements of `repSeg` follow their predecessor across a removed span. The tolerance `r` is a
+       DISTRIBUTION figure, so it comes off `repBase`, which holds the same values with the omission
+       never allowed to empty the record. */
+    const dfa1 = dfaAlpha1(repSeg, repSplice);
+    const sampen = sampEn(repSeg, 2, 0.2 * /** @type {number} */ (std(repBase)), repSplice);
+    /* §∅ EC-7 — THE MASK ADDS A WAY TO BE UNMEASURABLE, SO IT ADDS A REASON TO SAY SO. Splitting at
+       each cut can leave every stretch shorter than the statistic needs, and the two functions above
+       then answer `null` exactly as they do for a short record. A reader cannot tell those apart from
+       the value, so the longest stretch is measured here and the reason names which one applied.
+       `repSplice[0]` is 1 by construction in `_rrSplice`, and the stretch before index 0 is empty, so
+       the run length is counted from index 0 forward. */
+    let _repLongest = repSeg.length ? 1 : 0,
+      _repRun = repSeg.length ? 1 : 0;
+    for (let i = 1; i < repSeg.length; i++) {
+      _repRun = repSplice && repSplice[i] ? 1 : _repRun + 1;
+      if (_repRun > _repLongest) _repLongest = _repRun;
+    }
+    /* Three fitted points need three box scales, and the smallest three are n = 4, 5 and 6 — so a
+       stretch under 6 intervals carries no fit, however many stretches there are. */
+    const dfa1Reason =
+      dfa1 != null
+        ? null
+        : repSeg.length < 16
+          ? 'fewer than 16 intervals in the analysed window — the fluctuation function has no scale to fit'
+          : _repLongest < 6
+            ? 'the longest unbroken stretch between dropouts is ' + _repLongest + ' interval(s) — fewer than the three box scales a scaling exponent is fitted over'
+            : 'no box scale produced a fluctuation above the variance floor, so the exponent has no two points to join';
+    /* m = 2, so a whole template vector is 3 CONSECUTIVE intervals. */
+    const sampenReason =
+      sampen != null
+        ? null
+        : repSeg.length < 4
+          ? 'fewer than 4 intervals in the analysed window — no template vector and its successor exist'
+          : _repLongest < 3
+            ? 'the longest unbroken stretch between dropouts is ' + _repLongest + ' interval(s) — every template vector of 3 intervals would span a dropout'
+            : 'no two template vectors matched inside the tolerance, so the entropy has no ratio to take';
     // ∅ The HRV triangular index is a HISTOGRAM over RR intervals, so a 74 s absence is not one of
     // its bins — the same argument `meanRR`/`sdnn` make from `_base` 300 lines above.
     const triIdx = triangularIndex(_base);
@@ -4466,6 +4563,11 @@
       // non-linear
       dfa1,
       sampen,
+      /* §∅ a null carries a NAMED reason, never a borrowed one — and `repLongestRun` is the figure
+         both reasons are decided from, published so a reader can check the decision. */
+      dfa1Reason,
+      sampenReason,
+      repLongestRun: repSeg.length ? _repLongest : null,
       triIdx,
       dc,
       ac,
@@ -6262,6 +6364,8 @@
         nonlinear: {
           dfaAlpha1: r.dfa1,
           sampleEntropy: r.sampen,
+          ...(r.dfa1 == null && r.dfa1Reason ? { dfaAlpha1Reason: r.dfa1Reason } : {}),
+          ...(r.sampen == null && r.sampenReason ? { sampleEntropyReason: r.sampenReason } : {}),
           decelCapacity: r.dc,
           accelCapacity: r.ac,
           fragmentationPIP: r.pip,

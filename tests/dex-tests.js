@@ -57171,6 +57171,266 @@
       }
     });
 
+    /* ════ EC-7 / EC-7b · DFA and sample entropy read ADJACENCY, so neither may read a splice ════
+       `_rrOnly` removes each dropout interval, and the two beats on either side of a removed span
+       then sit next to each other in the array. A DISTRIBUTION statistic is right to read that
+       array; DFA integrates the series and sample entropy compares consecutive template vectors, so
+       both of them read the fabricated adjacency as signal. The second half of the unit is the
+       DEFAULT: a record under three epochs adopted no window and fell through to the gap-CARRYING
+       `nn`, so each removed span entered both statistics as one interval value several seconds long.
+       Measured below on the generator, old road against new, 600 s with one 60 s dropout. */
+    group('ECGDex §∅ — DFA and sample entropy never read a splice, and the short record never reads the dropout (EC-7/EC-7b)', 'ecgdex-dsp · known-answer · absence-as-value', function (T) {
+      var D = env.ECGDSP;
+      if (!(D && typeof D.dfaAlpha1 === 'function' && typeof D.sampEn === 'function')) {
+        T.skip('ECGDSP.dfaAlpha1/sampEn not exported in this lane');
+        return;
+      }
+
+      /* ── the hand plant · 40 intervals, one 60 s dropout at index 20, the level 300 ms higher
+         after it. Three arrays separate: the RAW one carries the dropout as an interval, the
+         FILTERED one carries the 301 ms step the filter fabricated, and the MASKED one carries
+         neither. The largest real step here is 16 ms, so 301 ms is 19x it and no tolerance can
+         hide which array a reading came from. The numbers are literal, so the plant needs no
+         generator and cannot drift under one. ────────────────────────────────────────────────── */
+      var nn = [
+        1000, 1013, 1011, 1011, 1023, 1025, 1014, 1010, 1015, 1005, 990, 989, 992, 981, 974, 983, 990, 985, 990, 1006, 60000, 1307, 1315, 1326, 1320, 1311, 1315, 1315, 1299, 1290, 1294, 1289, 1275,
+        1277, 1287, 1286, 1283, 1296, 1309, 1306
+      ];
+      var spansGap = nn.map(function (_, i) {
+        return i === 20 ? 1 : 0;
+      });
+      var filt = nn.filter(function (_, i) {
+        return !spansGap[i];
+      });
+      // the per-element splice mask OF `filt`, built exactly as the engine's `_rrSplice` is
+      var splice = [];
+      var prevKept = -2;
+      for (var i = 0; i < nn.length; i++) {
+        if (spansGap[i]) continue;
+        splice.push(prevKept === i - 1 ? 0 : 1);
+        prevKept = i;
+      }
+      function sd(a) {
+        var m = 0;
+        for (var k = 0; k < a.length; k++) m += a[k];
+        m /= a.length;
+        var s = 0;
+        for (var j = 0; j < a.length; j++) s += (a[j] - m) * (a[j] - m);
+        return Math.sqrt(s / (a.length - 1));
+      }
+      var rFilt = 0.2 * sd(filt);
+
+      // ANTI-VACUITY · the plant must carry one cut, the step must be unmistakable, and the masked
+      // readings must be MEASUREMENTS — otherwise every comparison below passes on a refusal.
+      T.eq(
+        'ANTI-VACUITY · 39 kept intervals and the splice lands on the element after the dropout',
+        filt.length +
+          ':' +
+          splice
+            .map(function (v, k) {
+              return v ? k : -1;
+            })
+            .filter(function (k) {
+              return k >= 0;
+            })
+            .join(','),
+        '39:0,20'
+      );
+      T.eq('ANTI-VACUITY · the step the filter fabricated', filt[20] - filt[19], 301);
+      T.ok(
+        'ANTI-VACUITY · …against a largest real step of 16 ms',
+        Math.max.apply(
+          null,
+          filt.slice(1, 20).map(function (v, k) {
+            return Math.abs(v - filt[k]);
+          })
+        ) === 16,
+        'real max 16 ms vs fabricated 301 ms'
+      );
+
+      /* ── EC-7 · DFA α1 integrates the series ───────────────────────────────────────────────── */
+      T.eq('§∅ · the raw array reads the dropout itself as one interval, and the exponent runs away', D.dfaAlpha1(nn), 4.882);
+      T.eq('§∅ · the filtered array fabricates a step, and the exponent still reads it', D.dfaAlpha1(filt), 2.76);
+      T.eq('§∅ · the mask integrates inside each stretch, so only real fluctuation is fitted', D.dfaAlpha1(filt, splice), 1.752);
+      T.ok(
+        '§∅ · THE DISCRIMINATOR · the three readings are three different answers',
+        D.dfaAlpha1(filt, splice) < D.dfaAlpha1(filt) && D.dfaAlpha1(filt) < D.dfaAlpha1(nn),
+        'masked 1.752 < spliced 2.76 < raw 4.882'
+      );
+      T.ok('ANTI-VACUITY · …and the masked reading is a MEASUREMENT, not a refusal', D.dfaAlpha1(filt, splice) != null, 'alpha1=' + D.dfaAlpha1(filt, splice));
+
+      /* ── EC-7 · sample entropy compares CONSECUTIVE template vectors ───────────────────────── */
+      T.eq('§∅ · the raw array collapses the entropy', D.sampEn(nn, 2, 0.2 * sd(nn)), 0.057);
+      T.eq('§∅ · the filtered array counts vectors that span the cut', D.sampEn(filt, 2, rFilt), 0.193);
+      T.eq('§∅ · the mask excludes exactly those vectors', D.sampEn(filt, 2, rFilt, splice), 0.123);
+      T.ok(
+        '§∅ · THE DISCRIMINATOR · masked, spliced and raw are three different answers',
+        D.sampEn(filt, 2, rFilt, splice) !== D.sampEn(filt, 2, rFilt) && D.sampEn(filt, 2, rFilt) !== D.sampEn(nn, 2, 0.2 * sd(nn)),
+        'masked 0.123, spliced 0.193, raw 0.057'
+      );
+      T.ok('ANTI-VACUITY · …and the masked reading is a MEASUREMENT, not a refusal', D.sampEn(filt, 2, rFilt, splice) != null, 'sampen=' + D.sampEn(filt, 2, rFilt, splice));
+
+      /* ── BACK-COMPATIBLE · the mask is the LAST parameter and optional, so every existing caller
+         keeps its exact answer. The shared assertions are the contract (CLAUDE.md §🧪). ───────── */
+      var sinPlant = [];
+      for (var p = 0; p < 40; p++) sinPlant.push(1000 + Math.round(20 * Math.sin(p / 5)));
+      T.eq('a one-argument dfaAlpha1 keeps its answer to the byte', D.dfaAlpha1(sinPlant), 1.51);
+      T.eq('…and an EMPTY mask is the same as no mask', D.dfaAlpha1(sinPlant, []), 1.51);
+      T.eq(
+        '…and an all-zero mask is too — one stretch is the whole record',
+        D.dfaAlpha1(
+          sinPlant,
+          sinPlant.map(function () {
+            return 0;
+          })
+        ),
+        1.51
+      );
+      T.eq('a three-argument sampEn keeps its answer to the byte', D.sampEn([800, 810, 790, 805, 795, 808, 792, 803, 797, 806], 2, 5), 0);
+      T.eq('…and an empty mask excludes no vector', D.sampEn(filt, 2, rFilt, []), D.sampEn(filt, 2, rFilt));
+
+      /* ── THE REFUSAL BOUNDARIES, both measured at the element ───────────────────────────────
+         Three fitted points need three box scales, and the smallest three are n = 4, 5 and 6. So a
+         stretch of 5 holds no fit and a stretch of 6 does. For m = 2 a whole template vector is
+         three consecutive intervals, so a stretch of 2 holds none and a stretch of 3 holds one. */
+      T.eq(
+        '§∅ · every stretch 5 long refuses — three box scales do not fit',
+        D.dfaAlpha1(
+          filt,
+          filt.map(function (_, k) {
+            return k % 5 === 0 ? 1 : 0;
+          })
+        ),
+        null
+      );
+      T.eq(
+        '§∅ · …and stretches 6 long measure, which is the boundary exactly',
+        D.dfaAlpha1(
+          filt,
+          filt.map(function (_, k) {
+            return k % 6 === 0 ? 1 : 0;
+          })
+        ),
+        0.199
+      );
+      T.eq(
+        '§∅ · every stretch 2 long refuses — no template vector of three exists',
+        D.sampEn(
+          filt,
+          2,
+          rFilt,
+          filt.map(function (_, k) {
+            return k % 2 === 0 ? 1 : 0;
+          })
+        ),
+        null
+      );
+      T.eq(
+        '§∅ · …and stretches 3 long measure, which is that boundary exactly',
+        D.sampEn(
+          filt,
+          2,
+          rFilt,
+          filt.map(function (_, k) {
+            return k % 3 === 0 ? 1 : 0;
+          })
+        ),
+        0.368
+      );
+      T.eq('§∅ · a refusal is null, never a 0 a reader would read as a measured collapse', D.dfaAlpha1(filt.slice(0, 15), []), null);
+
+      /* ── EC-7b · THE END-TO-END ROAD. A 600 s record holds two 5-min epochs, so it adopts no
+         representative window and takes the default. The clean twin is the reference: a correct
+         road puts the gappy night NEXT TO it, and the old road did not. ───────────────────────── */
+      if (typeof D.analyze !== 'function' || typeof D.genSynthetic !== 'function') {
+        T.skip('ECGDSP.analyze + genSynthetic available for the end-to-end leg');
+      } else {
+        function run(durSec, flatFrom, flatTo) {
+          var syn = D.genSynthetic({ durSec: durSec, seed: 20260601 });
+          var a = Int16Array.from(syn.int16);
+          if (flatTo) {
+            var s0 = Math.round(flatFrom * syn.fs),
+              e0 = Math.round(flatTo * syn.fs);
+            for (var z = s0; z < e0; z++) a[z] = 0;
+          }
+          return D.analyze({ int16: a, fs: syn.fs });
+        }
+        var clean = run(600);
+        var gappy = run(600, 270, 330);
+        T.eq('ANTI-VACUITY · the 600 s record holds two epochs, so it takes the default road', clean.epochs.length, 2);
+        T.eq('ANTI-VACUITY · …and the plant really put a dropout in the gappy twin', gappy.poincarePairsCut, 1);
+        T.ok('ANTI-VACUITY · …which really cost intervals', gappy.nn.length === 585 && clean.nn.length === 653, 'clean 653, gappy 585');
+
+        T.eq('the clean twin is the reference · DFA α1', clean.dfa1, 1.118);
+        T.eq('the clean twin is the reference · sample entropy', clean.sampen, 1.008);
+        /* THE DEFECT IN TWO NUMBERS. Over the same generator and the same seed, one 60 s dropout
+           took sample entropy from 1.008 to 0.003 — a reading that says "no complexity at all" —
+           and lifted DFA α1 from 1.118 to 1.73, out of the 0.9-1.2 band the app grades against. */
+        T.eq('§∅ · the gappy twin now reads DFA α1 beside the clean one', gappy.dfa1, 1.084);
+        T.eq('§∅ · …and sample entropy beside it too', gappy.sampen, 1.006);
+        T.ok(
+          '§∅ · THE DISCRIMINATOR · both readings sit within 0.04 of the clean twin',
+          Math.abs(gappy.dfa1 - clean.dfa1) < 0.04 && Math.abs(gappy.sampen - clean.sampen) < 0.04,
+          'dfa ' + gappy.dfa1 + ' vs ' + clean.dfa1 + ', sampen ' + gappy.sampen + ' vs ' + clean.sampen
+        );
+        T.ok(
+          '§∅ · …where the old default collapsed the entropy to 0.003 and lifted α1 to 1.73',
+          gappy.sampen > 0.5 && gappy.dfa1 < 1.3,
+          'the old road published sampen 0.003 and alpha1 1.73 for this same plant'
+        );
+
+        T.eq('the longest unbroken stretch is published, so a reader can check the refusal arms', gappy.repLongestRun, 305);
+        T.eq('…and a contiguous record publishes its whole length', clean.repLongestRun, 653);
+        T.eq('§∅ · a MEASURED statistic carries no reason · DFA', gappy.dfa1Reason, null);
+        T.eq('§∅ · a MEASURED statistic carries no reason · sample entropy', gappy.sampenReason, null);
+
+        /* The adopted-window road moves too: EC-5 built `segSplice` for the representative window
+           and only the Poincaré block read it. Now both statistics do. */
+        var g900 = run(900, 400, 460);
+        T.eq('ANTI-VACUITY · 900 s reaches three epochs, so this is the adopted-window road', g900.epochs.length, 3);
+        T.eq('the adopted window reads its own mask too · DFA α1', g900.dfa1, 1.026);
+        T.eq('…and sample entropy', g900.sampen, 0.919);
+      }
+
+      /* ── THE WIRING. A statistic that takes a mask the engine never hands it is the defect in a
+         new place, so the engine's own call sites are asserted on the source. ──────────────── */
+      var src = env.sources && env.sources['ecgdex-dsp.js'];
+      if (!src) {
+        T.skip('ecgdex-dsp.js source not available to this runner');
+      } else {
+        T.ok('the default segment is the gap-free `_rrOnly`, never the gap-carrying `nn`', /let repSeg = _rrOnly,/.test(src) && !/let repSeg = nn,/.test(src), 'ecgdex-dsp.js analyze');
+        T.ok(
+          '…on its own filtered axis, never `tt`',
+          /repT = _rrT,/.test(src) && /const _rrT = nnSpansGap\.some\(\(v\) => v\) \? tt\.filter\(\(_, i\) => !nnSpansGap\[i\]\) : tt;/.test(src),
+          'ecgdex-dsp.js analyze'
+        );
+        T.ok('…and with the mask that names the adjacencies the filter made', /repSplice = _rrSplice,/.test(src), 'ecgdex-dsp.js analyze');
+        T.ok('the engine hands dfaAlpha1 the mask', /dfaAlpha1\(repSeg, repSplice\)/.test(src), 'ecgdex-dsp.js analyze');
+        T.ok(
+          'the engine hands sampEn the mask, and takes its tolerance off the distribution base',
+          /sampEn\(repSeg, 2, 0\.2 \*[\s\S]{0,40}std\(repBase\)\), repSplice\)/.test(src),
+          'ecgdex-dsp.js analyze'
+        );
+        T.ok(
+          'the row publishes a named reason for each statistic, and the figure they were decided from',
+          /dfa1Reason,/.test(src) && /sampenReason,/.test(src) && /repLongestRun: repSeg\.length \? _repLongest : null,/.test(src),
+          'ecgdex-dsp.js row'
+        );
+        T.ok(
+          'the export names the reason only where the value is absent',
+          /dfaAlpha1Reason: r\.dfa1Reason/.test(src) && /sampleEntropyReason: r\.sampenReason/.test(src),
+          'ecgdex-dsp.js nonlinear export'
+        );
+      }
+      var asrc = env.sources && env.sources['ecgdex-app.js'];
+      if (!asrc) {
+        T.skip('ecgdex-app.js source not available to this runner');
+      } else {
+        T.ok('the DFA row explains its own dash', /r\.dfa1 == null \? r\.dfa1Reason \|\| 'Short-term fractal scaling'/.test(asrc), 'ecgdex-app.js metric table');
+        T.ok('…and so does the sample-entropy row', /r\.sampen == null \? r\.sampenReason \|\| 'Sample entropy \(m=2\)'/.test(asrc), 'ecgdex-app.js metric table');
+      }
+    });
+
     group('ECGDex parseECG — mean-interval fs + raw-gap accounting (DEEP-AUDIT-II §4.3/§4.2)', 'ecgdex-dsp', function (T) {
       var D = env.ECGDSP;
       if (!(D && typeof D.parseECG === 'function')) {
