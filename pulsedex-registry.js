@@ -209,6 +209,26 @@
        a rendered label at the entry that owns it. Added 2026-12-01. */
     'mean interval': 'meanRR',
     rate: 'hr',
+    /* THE WELLTORY CANONICAL HEADER, which `pulsedex-render.js:549` badges column by column with
+       `evBadge(h, false)`. Six of its 23 headers resolved to nothing and drew no disc (row
+       `2026-12-01-six-welltory-columns-have-no-pulsedex-registry-row`). The row reads the cause as six
+       missing registry entries; that is wrong for all six. Every one of these metrics was already in
+       the registry — `stress`, `energy`, `coherence`, `ansSns`, `ansPsns` and `hr` — under the fleet's
+       own shorter labels ('Stress', 'ANS SNS', …), and Welltory writes its own longer header for the
+       same quantity. So the gap is the header-to-id mapping, exactly as `'mean interval'` above, and
+       an alias adds no tier: it points a rendered label at the entry that already owns it. The other
+       two unbadged headers are 'Date' and 'Time', which `_META_DENY` denies on purpose.
+       `fallback` is false at that call site, so an unmapped header drew NOTHING rather than a
+       fabricated `experimental` disc — the gap was visible and never a lie. Added 2026-12-01. */
+    'stress(hrv)': 'stress',
+    'energy(hrv)': 'energy',
+    'ans balance(sns)': 'ansSns',
+    'ans balance(psns)': 'ansPsns',
+    'coherence index': 'coherence',
+    /* Welltory's per-measurement mean HR, which is the quantity `hr` owns (the 'mean hr' alias three
+       keys up points at the same entry). The tier grades the METRIC, and the table's PulseDex row and
+       Welltory reference row hold the same quantity from two producers. */
+    'measurement hr': 'hr',
     'mean rr': 'meanRR',
     'median rr': 'medianRR',
     'min rr': 'minRR',
