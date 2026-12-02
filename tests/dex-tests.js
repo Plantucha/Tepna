@@ -44544,6 +44544,69 @@
       T.eq('renderSummary runs over a summary and over nothing without throwing', threw, null);
     });
 
+    /* EG-R1 (Tern batch 65, A1/A2) — a summary that fills fewer cards than the one before it must not
+       leave the earlier night on screen. ONE stubbed DOM carries two renders: the first paints every
+       slot, the second is a refusal. Planting the old no-clear `renderSummary` leaves every slot full. */
+    group('EEGDex render — a refused summary clears every slot of the previous one', 'eegdex · render · stale-card', function (T) {
+      var U = env.EEGUI,
+        g = null;
+      T.ok('env.EEGUI publishes the slot list and the clear', !!(U && U.clearSummary && U.SUMMARY_SLOTS), 'eegdex-render.js publishes no clearSummary/SUMMARY_SLOTS');
+      if (!U || !U.clearSummary || !U.SUMMARY_SLOTS) return;
+      /* The render reads the global `document` of ITS realm, which is not this lane's: reach it through
+         the render's own Function constructor. */
+      g = U.renderSummary.constructor('return this')();
+      var els = {};
+      U.SUMMARY_SLOTS.forEach(function (pr) {
+        els[pr[0]] = { innerHTML: 'OLD NIGHT', style: { display: 'block' } };
+        els[pr[1]] = { style: { display: 'block' } };
+      });
+      els.egStatus = { textContent: '' };
+      var had = Object.prototype.hasOwnProperty.call(g, 'document'),
+        prev = g.document;
+      g.document = {
+        getElementById: function (id) {
+          return els[id] || null;
+        }
+      };
+      var reach;
+      try {
+        reach = !!U.SUMMARY_SLOTS.length && !!g.document.getElementById('egKpiGrid');
+        U.renderSummary({ err: 'refused', reason: 'x' });
+      } finally {
+        if (had) g.document = prev;
+        else delete g.document;
+      }
+      T.eq('the page declares eleven slots', U.SUMMARY_SLOTS.length, 11);
+      var left = [];
+      U.SUMMARY_SLOTS.forEach(function (pr) {
+        if (els[pr[0]].innerHTML !== '') left.push(pr[0] + ':html');
+        if (pr[0] !== 'egKpiGrid' && els[pr[0]].style.display !== 'none') left.push(pr[0] + ':shown');
+        if (els[pr[1]].style.display !== 'none') left.push(pr[1] + ':heading');
+      });
+      T.eq('a refused summary empties and hides all eleven slots (a slot that stays is the previous night)', left, []);
+      T.eq('the refusal still reaches the status line', els.egStatus.textContent, 'refused (x)');
+      T.ok('control · the stub document was reachable by the render', reach, 'the stubbed getElementById did not answer');
+    });
+
+    group('EEGDex app — a failed read drops the night, and Clear all reads the one slot list', 'eegdex-app · stale-export · clear-all', function (T) {
+      var src = (env.sources || {})['eegdex-app.js'] || '';
+      if (src.length < 1000) {
+        T.skip('eegdex-app.js readable', 'env.sources entry missing in this lane');
+        return;
+      }
+      var i = src.indexOf('if (!buf) {'),
+        br = i < 0 ? '' : src.slice(i, src.indexOf('return;', i));
+      T.ok(
+        'the failed-read branch drops FRAME and RESULT and disarms the export before it renders nothing',
+        /FRAME = null;[\s\S]*RESULT = null;[\s\S]*setExportReady\(false\);[\s\S]*renderSummary\(null\)/.test(br),
+        br.slice(0, 200)
+      );
+      var j = src.indexOf("$('egClear').addEventListener"),
+        cl = j < 0 ? '' : src.slice(j, src.indexOf("setStatus('Cleared.')", j));
+      T.ok('Clear all calls EEGUI.clearSummary', /EEGUI\.clearSummary\(\)/.test(cl), cl.slice(0, 200));
+      T.ok('Clear all holds no id list of its own', !/egHypnoCard|egArchCard|egBandsCard/.test(cl), 'a hard-coded card id is back in the Clear all handler');
+    });
+
     /* ONE 8 h night per plant state, memoised. The pre-stated spindle criterion and the pre-stated
        SWA criterion name the SAME recording, so generating it once per state keeps the two legs
        honest about each other and costs the suite one generation rather than three. */

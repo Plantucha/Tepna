@@ -120,6 +120,35 @@
     el.innerHTML = html;
   }
 
+  /* THE ONE LIST OF THE ELEVEN SLOTS THE PAGE DECLARES — [content id, heading id]. The KPI grid and ten
+     cards. `renderSummary` clears every one on every road before it fills what the new summary has, and
+     the app's Clear all reads the same list, so a fourth caller cannot miss a card (Tern batch 65, A1/A2). */
+  var SUMMARY_SLOTS = [
+    ['egKpiGrid', 'egKPI'],
+    ['egHypnoCard', 'egHypno'],
+    ['egArchCard', 'egArch'],
+    ['egBandsCard', 'egBands'],
+    ['egSpectroCard', 'egSpectro'],
+    ['egBandTimeCard', 'egBandTime'],
+    ['egSwaCard', 'egSwa'],
+    ['egRasterCard', 'egRaster'],
+    ['egAbsenceCard', 'egAbsence'],
+    ['egQualityCard', 'egQuality'],
+    ['egSqTableCard', 'egSqTable']
+  ];
+
+  function clearSummary() {
+    for (var i = 0; i < SUMMARY_SLOTS.length; i++) {
+      var c = $(SUMMARY_SLOTS[i][0]);
+      if (c) {
+        setHTML(c, '');
+        if (SUMMARY_SLOTS[i][0] !== 'egKpiGrid') c.style.display = 'none';
+      }
+      var t = $(SUMMARY_SLOTS[i][1]);
+      if (t) t.style.display = 'none';
+    }
+  }
+
   function fill(cardId, titleId, html) {
     var c = $(cardId);
     if (c) {
@@ -1178,6 +1207,8 @@
 
   function renderSummary(summary, truth) {
     var st = $('egStatus');
+    /* A refused or empty summary fills nothing, so it must not leave the previous night on screen. */
+    clearSummary();
     if (!summary || summary.err) {
       if (st) {
         st.textContent = summary && summary.err ? summary.err + (summary.reason ? ' (' + summary.reason + ')' : '') : 'nothing to render';
@@ -1249,6 +1280,8 @@
   global.EEGUI = {
     synthNote: synthNote,
     renderSummary: renderSummary,
+    clearSummary: clearSummary,
+    SUMMARY_SLOTS: SUMMARY_SLOTS,
     hypnoHtml: hypnoHtml,
     modelLine: modelLine,
     hypPer: hypPer,
