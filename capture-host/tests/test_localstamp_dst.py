@@ -114,6 +114,47 @@ def test_a_file_that_STARTS_inside_the_repeated_hour_takes_fold_0_and_says_so(ne
     assert r.ambiguous == 1 and r.ambiguous_unresolved == 1
 
 
+def test_a_FIRST_row_WITH_a_device_stamp_inside_the_repeated_hour_is_STILL_undecidable(new_york):
+    """`prev_offset_ms` starts as None (localstamp.py:63), and the guard at :74 reads BOTH operands,
+    so a device stamp on the first row decides nothing. An offset that started at 0 would weigh the
+    folds against a number nobody measured, and a guard that read `dev_ms` alone would raise a
+    TypeError on None arithmetic (Tern row LST-1, board #11098)."""
+    r = L.LocalStampResolver()
+    dt = datetime(2026, 11, 1, 1, 30, 0)
+    assert r.resolve_ms(dt, dev_ms=1_000_000.0) == dt.replace(fold=0).timestamp() * 1000.0
+    assert r.ambiguous == 1 and r.ambiguous_unresolved == 1
+
+
+def test_the_SAME_ambiguous_STAMP_resolved_TWICE_does_not_step(new_york):
+    """:77 keeps the repeat on the fold the previous host stamp already took. A `>` there sends the
+    second read to the other fold, and the axis steps a whole hour inside one series (LST-2)."""
+    r = L.LocalStampResolver()
+    dt = datetime(2026, 11, 1, 1, 30, 0)
+    first = r.resolve_ms(dt)
+    assert r.resolve_ms(dt) - first == 0.0
+
+
+def test_an_ambiguous_stamp_MONOTONICITY_decides_counts_ambiguous_and_NOT_unresolved(new_york):
+    """The two counters at :72 and :79 count different things, and a run that conflated them would
+    report every repeated-hour stamp as a coin toss. Two ambiguous stamps, one undecidable. The
+    step is read as well: the counts alone leave the DIRECTION of the :77 comparison unobserved,
+    and a reversed one sends the second stamp an hour forward."""
+    r = L.LocalStampResolver()
+    first = r.resolve_ms(datetime(2026, 11, 1, 1, 30, 0))
+    second = r.resolve_ms(datetime(2026, 11, 1, 1, 30, 1))
+    assert second - first == 1000.0
+    assert r.ambiguous == 2 and r.ambiguous_unresolved == 1
+
+
+def test_a_KNOWN_offset_does_not_decide_a_row_that_carries_NO_device_stamp(new_york):
+    """:74 reads `dev_ms` before the offset. Without that conjunct a row with no device number
+    would do arithmetic on None, and the monotonic rule below it would never run."""
+    r = L.LocalStampResolver()
+    r.resolve_ms(datetime(2026, 10, 31, 23, 0, 0), dev_ms=0.0)
+    dt = datetime(2026, 11, 1, 1, 30, 0)
+    assert r.resolve_ms(dt) == dt.replace(fold=0).timestamp() * 1000.0
+
+
 def test_device_continuity_OUTRANKS_monotonicity_across_a_gap_longer_than_the_repeat(new_york):
     """After a >1 h gap both folds are 'forward'; only the device offset can decide, and it does."""
     r = L.LocalStampResolver()
