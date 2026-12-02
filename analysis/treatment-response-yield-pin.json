@@ -24,7 +24,7 @@
       "dex-escape.js": "f0d38619047a",
       "oxydex-util.js": "46faf431bb51",
       "oxydex-profile.js": "75945b3093b7",
-      "oxydex-dsp.js": "b8aa5028bb86"
+      "oxydex-dsp.js": "8dab31b50487"
     },
     "pulse": {
       "synth-gen.js": "a653cf5afb78",
@@ -550,11 +550,18 @@
       "old": "9adf93c011c7",
       "new": "b8aa5028bb86",
       "reason": "residue 2026-12-01-oxydex-impression-prose-carries-unbadged-numbers: buildImpression gained an optional fourth parameter that collects the registry label of each metric the sentence prints a number for, and compute() returns that list as summary.impressionCites. THE COUNTS DID NOT CHANGE: the paper-scale re-cut on the rebased tree (`analysis-rerun.mjs --only treatment-response-analysis.html --paper-scale`, 494.7 s) reports 233 tx / 239 flat over the same 900/900 selection from 18291 seeds, the counts the pin already held. This re-cut replaces the one of 2026-12-01: the clock.js move of #6524 landed between them, so the earlier measurement no longer described this closure. A suite leg holds the impression string byte-identical with and without the new parameter, and no detector reads buildImpression."
+    },
+    {
+      "date": "2026-12-02",
+      "file": "oxydex-dsp.js",
+      "old": "b8aa5028bb86",
+      "new": "8dab31b50487",
+      "reason": "Tern batch 56 B6 (Kestrel #11476): buildFlags pushes NOT_FULLY_ASSESSED with the measured share when fewer than half of the rows hold a finite SpO2, and buildImpression replaces \"Clean night\" with \"Not fully assessed\" and names the share. THE COUNTS DID NOT CHANGE: the paper-scale re-cut (`analysis-rerun.mjs --only treatment-response-analysis.html --paper-scale`, 560.9 s) reports 233 tx / 239 flat over the same 900/900 selection from 18291 seeds. No detector reads buildFlags or buildImpression."
     }
   ],
-  "measuredAt": "2026-12-02T04:10:52.775Z",
+  "measuredAt": "2026-12-02T18:46:54.569Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "5caf8a47f"
+    "commit": "e2d5f2eb4"
   }
 }
