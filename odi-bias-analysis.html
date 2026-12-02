@@ -6500,6 +6500,10 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
     else if (avgScore < 3 && worstScore < 10) severity = 'Mild disruption';
     else if (avgScore < 4.5) severity = 'Moderate burden';
     else severity = 'Significant burden';
+    // B6: below the measured-share floor a night is never called clean; a burden found stays found.
+    var shareN = measuredShare(n.stats);
+    var lowShare = shareN != null && shareN < MEASURED_SHARE_FLOOR;
+    if (lowShare && severity === 'Clean night') severity = 'Not fully assessed';
     var isolatedSevere = avgScore < 4 && worstScore >= 6; // mostly-clean night, one red finding
 
     // Lead finding
@@ -6606,7 +6610,8 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
     else if (n.osc && n.osc.episodeCount >= 10) context = '; high PB burden';
 
     parts.push(severity + ': ' + leadTxt);
-    if (isolatedSevere && !supportTxt) parts.push('otherwise an isolated finding on a quiet night');
+    if (lowShare && shareN != null) parts.push('SpO₂ measured on ' + Math.round(shareN * 1000) / 10 + '% of the recording');
+    if (isolatedSevere && !supportTxt && !lowShare) parts.push('otherwise an isolated finding on a quiet night');
     if (supportTxt) parts.push(supportTxt);
 
     return parts.join(', ') + context + '.';
@@ -8142,6 +8147,18 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
     for (var _j = 0; _j < WARN.length; _j++) if (f.indexOf(WARN[_j]) >= 0) return 'warn';
     return 'info';
   }
+  /* ∅ REDUCED COVERAGE ANNOTATES (owner ruling 2026-09-17; Tern batch 56 B6, Kestrel #11476).
+     A night whose probe read SpO₂ on 12.5 % of its rows published `OK` and "Clean night": every presence
+     guard passed on the one measured island. The share is `nSpo2 / n` (`computeStats`: `n` counts rows,
+     `nSpo2` the rows with a finite SpO₂). Below MEASURED_SHARE_FLOOR the verdict names the night as not
+     fully assessed and the severity line carries the share; every value keeps its number. The floor is
+     a stated engineering floor, not a literature value. An unreadable share (no `n`, no `nSpo2`) is
+     `null` and changes nothing, so a caller that passes no counts reads as before. */
+  var MEASURED_SHARE_FLOOR = 0.5;
+  function measuredShare(stats) {
+    if (!stats || !(stats.n > 0) || stats.nSpo2 == null || !isFinite(stats.nSpo2)) return null;
+    return Math.min(1, Math.max(0, stats.nSpo2 / stats.n));
+  }
   function buildFlags(stats, spikes, period, osc, odi4, odi3, hrv, motion, stab, hrProf, cross, spo2Adv, comp, sbii, pred3p) {
     var f = [];
     if (stats.t90pct > 1) f.push({ code: 'T90_ELEVATED', sev: 'bad' });
@@ -8190,6 +8207,8 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
        measured fell through to OK, a positive verdict over unmeasured input (the shape #3283 fixed for the CPAP
        acquisition's COMPLETE). OK now needs the core statistics measured; otherwise the night is named as not
        fully assessed. */
+    var share = measuredShare(stats);
+    if (share != null && share < MEASURED_SHARE_FLOOR) f.push({ code: 'NOT_FULLY_ASSESSED', sev: 'info', measuredShare: Math.round(share * 1000) / 1000 });
     if (!f.length) {
       var coreMeasured = stats.t90pct != null && stats.minSpo2 != null && stats.maxHr != null;
       f.push(coreMeasured ? { code: 'OK', sev: 'ok' } : { code: 'NOT_FULLY_ASSESSED', sev: 'info' });

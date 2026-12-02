@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="893e4d14830a" data-compute-hash="fe9c7309cf34">
+<html lang="en" data-manifest-hash="225a674a6c6f" data-compute-hash="c6f609761691">
 <head>
 <!--
   HRVDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-1jzVwkI1MT5YI/yHixdQMgKWMduI/vDiWSSZKkcgxKk=' 'sha256-3xTMUI9v7mNyi0t3WJ6aGc4GP9SIivjSOo9CzGve0C0=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8PRBTa79fUaN2zhWDMHlkkyA9S3dSTeqfWILOdsEo0k=' 'sha256-8uGkzHbQAd3I80hXGNPa1aYxZwhmEZKxkoCNC87gEQc=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-Hjjq/dyCl54f7PO5KlTqSvb1kgh7Gm/NWD/7cWt770E=' 'sha256-IUiWAG/urJxXLAvi4o8p6WyIGtD2O8NmPGBBP1KiGI8=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-psKU5Xncf5PDOrQ2S1m0uF/GHcUZvR5xUlGVQ7dIxjA=' 'sha256-rGLXpq6j83e52OeAgGBacK4aHjjThJi9JZ+3sNfxISw=' 'sha256-sXS+F5AgpDYCMfplVFt9gWL4+aAE6RDiXruikDilhhM=' 'sha256-tclHkNwg+2dKpRyJIzSZ7fW91m+OM+yo33xZjagY4Yc=' 'sha256-vl6tow0L7WsGiN4dVUarolrMpkD739GxIfw/7QK+aBs=' 'sha256-yhnfNUt+wYT4FTwZpxZGKOrkEDCRpPpXVZQwABg4wB0='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-1jzVwkI1MT5YI/yHixdQMgKWMduI/vDiWSSZKkcgxKk=' 'sha256-3xTMUI9v7mNyi0t3WJ6aGc4GP9SIivjSOo9CzGve0C0=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8PRBTa79fUaN2zhWDMHlkkyA9S3dSTeqfWILOdsEo0k=' 'sha256-8uGkzHbQAd3I80hXGNPa1aYxZwhmEZKxkoCNC87gEQc=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-Hjjq/dyCl54f7PO5KlTqSvb1kgh7Gm/NWD/7cWt770E=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-Q6LXLjW1xnQ6nwafnVUt1rwEexhY08cT1nhJwn3IDes=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-psKU5Xncf5PDOrQ2S1m0uF/GHcUZvR5xUlGVQ7dIxjA=' 'sha256-rGLXpq6j83e52OeAgGBacK4aHjjThJi9JZ+3sNfxISw=' 'sha256-sXS+F5AgpDYCMfplVFt9gWL4+aAE6RDiXruikDilhhM=' 'sha256-tclHkNwg+2dKpRyJIzSZ7fW91m+OM+yo33xZjagY4Yc=' 'sha256-vl6tow0L7WsGiN4dVUarolrMpkD739GxIfw/7QK+aBs=' 'sha256-yhnfNUt+wYT4FTwZpxZGKOrkEDCRpPpXVZQwABg4wB0='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>HRVDex — Heart Rate Variability Analyzer · v3.4.0</title>
@@ -10372,6 +10372,13 @@ body.light .topbar::after{ opacity:.25; }
   /* The weight a MEASURED near-zero coverage takes through the clamp below, and the weight the math
      takes for an UNMEASURED one. One absence, one number, and the row states which it took. */
   const W_FLOOR = 0.05;
+  /* The smallest n at which the Mann–Kendall test can reach significance at all (Tern batch 58
+     IN-6). The local engines test `p < SIGNIF_P` (0.1) with the continuity-corrected normal
+     approximation. At n = 3 the most extreme ordering gives S = 3, var S = 3.67, z = 1.04,
+     p = 0.30, so no series of 3 can pass and the label `stable` would assert a measured absence
+     of trend that the test cannot measure. At n = 4 the extreme gives S = 6, z = 1.70, p = 0.089,
+     which can pass. Below this n the trend label is `insufficient`. */
+  const MK_MIN_N = 4;
 
   // ── Clock Contract — floating tMs rendered via getUTC* ──────────────────────
   function _p2(x) {
@@ -10399,7 +10406,8 @@ body.light .topbar::after{ opacity:.25; }
                                         Omit the function entirely to declare uniform weighting),
      qualityFloorPct,                    // default 50 — below ⇒ lowQuality flag
      coverageWeighted,                   // default true (informational flag in window{})
-     metrics: [ { id, label, unit, goodDirection:'up'|'down', get(item)→number|null } ],
+     metrics: [ { id, label, unit, goodDirection:'up'|'down', get(item)→number|null,
+                  reason(item)→string|null   (OPTIONAL — see `refused` in _shapeMetric) } ],
      crossNight,                         // the caller's LOCAL crossNight(series,opts) fn (math)
      engineVersion                       // optional override of the local engine's version
    }
@@ -10453,7 +10461,7 @@ body.light .topbar::after{ opacity:.25; }
     metricsDef.forEach((m) => {
       const series = items.map((x, i) => ({ x: i, t: x.t0, v: _safe(m.get(x.it)), w: weights[i] })).filter((p) => p.v != null);
       const st = CN(series, { good: m.goodDirection || 'up' }); // ← local node math, untouched
-      metrics[m.id] = _shapeMetric(m, st);
+      metrics[m.id] = _shapeMetric(m, st, _refusals(m, items));
     });
 
     // ── series block (raw provenance for the Integrator to re-align/re-derive) ──
@@ -10530,8 +10538,34 @@ body.light .topbar::after{ opacity:.25; }
     return v == null || (typeof v === 'number' && !isFinite(v)) ? null : v;
   }
 
+  /* §∅ — A REFUSAL AND A METRIC THE NODE NEVER COMPUTED READ THE SAME (Tern batch 58 IN-2). The
+     series filter above drops every item whose value is absent, so `n` shrinks and nothing says
+     why. A node that REFUSED a metric on purpose (ECGDex refuses the CVHR index on a short or an
+     ambulatory record) knows the reason, and the envelope threw it away.
+     A metric definition may now carry an optional `reason(item)`. The envelope calls it only for
+     an item whose value is absent, and counts each non-empty string it returns. An absent item
+     whose `reason` answers nothing is counted as `unexplained`, because the envelope cannot tell
+     a refusal from a value the node never computed there.
+     A definition with no `reason` gets no `refused` block, so every node that has not adopted the
+     getter publishes the bytes it published before (spec §4: an additive optional field). */
+  function _refusals(m, items) {
+    if (typeof m.reason !== 'function') return null;
+    const byReason = {};
+    let n = 0,
+      unexplained = 0;
+    items.forEach((x) => {
+      if (_safe(m.get(x.it)) != null) return;
+      const r = m.reason(x.it);
+      if (typeof r === 'string' && r !== '') {
+        byReason[r] = Object.prototype.hasOwnProperty.call(byReason, r) ? byReason[r] + 1 : 1;
+        n++;
+      } else unexplained++;
+    });
+    return { n, byReason, unexplained };
+  }
+
   // map a raw crossNight() stats object → the contract's nested metric shape
-  function _shapeMetric(m, st) {
+  function _shapeMetric(m, st, refused) {
     st = st || {};
     const zFlag = ((z) => {
       if (z == null) return null;
@@ -10541,10 +10575,10 @@ body.light .topbar::after{ opacity:.25; }
       if (z >= 1) return 'above-1sigma';
       return null;
     })(st.zLatest);
-    const label = st.n != null && st.n < 3 ? 'insufficient' : st.trendLabel || 'stable';
+    const label = st.n != null && st.n < MK_MIN_N ? 'insufficient' : st.trendLabel || 'stable';
     const change =
       st.n != null && st.n >= 7 && st.deltaHalves != null ? { deltaFirstHalfToSecond: st.deltaHalves, ci95: st.ci || null, significant: !!(st.ci && (st.ci[0] > 0 || st.ci[1] < 0)) } : null;
-    return {
+    const out = {
       label: m.label,
       unit: m.unit || '',
       goodDirection: m.goodDirection || 'up',
@@ -10581,6 +10615,9 @@ body.light .topbar::after{ opacity:.25; }
         flag: zFlag
       }
     };
+    // IN-2 — present only when the definition carries `reason`; see `_refusals`.
+    if (refused) out.refused = refused;
+    return out;
   }
 
   /* ────────────────────────────────────────────────────────────────────────
@@ -10614,7 +10651,7 @@ body.light .topbar::after{ opacity:.25; }
       E(m.trend && m.trend.mannKendall, `metric "${id}" missing trend.mannKendall`);
       W(!(m.n >= 7) || m.change != null, `metric "${id}" n≥7 but change block is null`);
       W(!(m.n < 7) || m.change == null, `metric "${id}" n<7 but change block present (should be null)`);
-      if (m.n != null && m.n < 3) W(m.trend.label === 'insufficient', `metric "${id}" n<3 should label trend "insufficient"`);
+      if (m.n != null && m.n < MK_MIN_N) W(m.trend.label === 'insufficient', `metric "${id}" n<${MK_MIN_N} should label trend "insufficient"`);
     });
     // floating-clock sanity: series dates must match a getUTC* render of t0Ms
     (env.series || []).forEach((it, i) => {
