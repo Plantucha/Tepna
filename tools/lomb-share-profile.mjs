@@ -188,7 +188,7 @@ export function decide(meds, pop) {
     return {
       status: 'NOT_RUN',
       reason: pop.reason || 'no product-path arm completed, so the revisit condition was not examined on either node',
-      result: { nodes, criterion: CRITERION }
+      result: null
     };
   }
   const met = ecg >= CRITERION.threshold;
@@ -485,15 +485,19 @@ function main() {
       preStated:
         "35 % is briefs/PROFILED-HOTSPOTS-CI-AND-DSP-2026-07-12-BRIEF.md §1b's own figure for lombScargle, carried into its revisit condition; the residue row #4673 claims 66 % (ECG) and 28 % (PPG). No threshold here comes from this run."
     },
-    result: {
-      ...d.result,
-      runs,
-      realms: [...REALMS],
-      outputDigests: digests,
-      corpusPopulation,
-      refusals,
-      note: "the `clean` arm carries no transform, so `instrumentOverheadPct` is the wrapper's own measured cost rather than an assumption; the `vm` arm is §0's inflation control"
-    },
+    /* NOT_RUN carries `result: null` (verdict.js): nothing was examined, so the run wrapper has nothing to report. */
+    result:
+      d.status === 'NOT_RUN'
+        ? null
+        : {
+            ...d.result,
+            runs,
+            realms: [...REALMS],
+            outputDigests: digests,
+            corpusPopulation,
+            refusals,
+            note: "the `clean` arm carries no transform, so `instrumentOverheadPct` is the wrapper's own measured cost rather than an assumption; the `vm` arm is §0's inflation control"
+          },
     evidence: [TOOL, 'briefs/PROFILED-HOTSPOTS-CI-AND-DSP-2026-07-12-BRIEF.md', 'ecgdex-dsp.js', 'ppgdex-dsp.js'],
     reason: d.reason,
     producedBy: { tool: TOOL, commit }
@@ -510,7 +514,7 @@ function main() {
   if (w) fs.writeFileSync(path.join(REPO, w), text);
   if (has('--json') || w) process.stdout.write(text);
   if (!has('--json')) {
-    for (const [k, n] of Object.entries(d.result.nodes)) {
+    for (const [k, n] of Object.entries(d.result ? d.result.nodes : {})) {
       console.error(
         `${k}: product path ${n.productPathSharePct} % (claimed ${n.claimedPct} %) · vm realm ${n.vmRealmSharePct} % · realm inflation ${n.realmInflation}× · ${n.lombCalls} calls · ${n.productPathTotalMs} ms`
       );
@@ -585,6 +589,7 @@ function selftest() {
   ok('a share below the pre-stated 35 % is a SHORTFALL with a reason', cold.status === 'SHORTFALL' && /LEAVE stands/.test(cold.reason), cold.status);
   const nothing = decide({}, { checked: 0, eligible: 6, excluded: 6, reason: 'the corpus holds no night' });
   ok('an unexamined run is NOT_RUN and never a 0 % share', nothing.status === 'NOT_RUN' && nothing.reason === 'the corpus holds no night', nothing.status);
+  ok('an unexamined run carries a null result, as verdict.js requires', nothing.result === null, JSON.stringify(nothing.result));
 
   ok('a basename no corpus can hold is not found', findNight('lomb-share-no-such-night.txt') === null, 'found');
 

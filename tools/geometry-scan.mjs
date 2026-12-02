@@ -318,6 +318,37 @@ export function classifyRun({ eligible, checked, firedDirs, errored }) {
   return { status: 'PASS', reason: null };
 }
 
+/* The verdict object for one scan. A NOT_RUN arm carries `result: null` (verdict.js: nothing was
+   examined, so nothing was measured); the unscannable names ride in `reason` and in the table above. */
+export function scanVerdict({ r, checked, dirs, errored, firedDirs, producedBy, at }) {
+  return {
+    schema: 'tepna.verdict/1',
+    gate: 'geometry-scan',
+    scope: 'internal',
+    status: r.status,
+    population: { checked, eligible: dirs.length, excluded: errored.length },
+    criterion: { name: 'every named directory is scanned and no geometric probe fires', threshold: 0, unit: 'directories unscanned or probes fired', direction: 'eq' },
+    result:
+      r.status === 'NOT_RUN'
+        ? null
+        : { scanned: checked, unscannable: errored.map((e) => ({ dir: path.basename(e.dir), reason: e.reason })), dirsWithFiredProbes: firedDirs.map((d) => path.basename(d)) },
+    evidence: ['tools/geometry-scan.mjs'],
+    reason: r.reason,
+    producedBy,
+    at
+  };
+}
+
+/* A function body, so the module-scope load stays out of flag-exit-scan's census (a guard that exits
+   above a statement that loads). Refuses to print an object `verdict.js` rejects. */
+function refuseInvalidVerdict(v) {
+  const check = createRequire(import.meta.url)('../verdict.js').validate(v);
+  if (!check.ok) {
+    console.error(`geometry-scan: the verdict is invalid — ${check.errors.join('; ')}`);
+    process.exit(2);
+  }
+}
+
 function runSelftest() {
   const fail = [];
   const ok = (name, cond, detail) => {
@@ -344,7 +375,15 @@ function runSelftest() {
       return c + x === e;
     })()
   );
-  const line = fail.length ? `geometry-scan selftest: ${fail.length} FAILED\n  ` + fail.join('\n  ') : `all 7 selftests passed`;
+  const VER = createRequire(import.meta.url)('../verdict.js');
+  const bad = [{ dir: '/x/a', reason: 'unreadable' }];
+  const mk = (r, checked, errored, firedDirs) =>
+    scanVerdict({ r, checked, dirs: [...Array(checked + errored.length)], errored, firedDirs, producedBy: { tool: 'tools/geometry-scan.mjs', commit: '71e561f54d4f' }, at: '2026-12-02T00:00:00Z' });
+  const none = mk(classifyRun({ eligible: 1, checked: 0, firedDirs: [], errored: bad }), 0, bad, []);
+  ok('NOT_RUN carries a null result and validates', none.status === 'NOT_RUN' && none.result === null && VER.validate(none).ok, JSON.stringify(VER.validate(none).errors));
+  const part = mk(classifyRun({ eligible: 2, checked: 1, firedDirs: [], errored: bad }), 1, bad, []);
+  ok('CONTROL · SHORTFALL keeps its result and validates', part.status === 'SHORTFALL' && part.result.scanned === 1 && VER.validate(part).ok, JSON.stringify(VER.validate(part).errors));
+  const line = fail.length ? `geometry-scan selftest: ${fail.length} FAILED\n  ` + fail.join('\n  ') : `all 9 selftests passed`;
   console.log(line);
   process.exit(fail.length ? 1 : 0);
 }
@@ -468,19 +507,8 @@ for (const d of dirs) {
 }
 const checked = dirs.length - errored.length;
 const r = classifyRun({ eligible: dirs.length, checked, firedDirs, errored });
-const v = {
-  schema: 'tepna.verdict/1',
-  gate: 'geometry-scan',
-  scope: 'internal',
-  status: r.status,
-  population: { checked, eligible: dirs.length, excluded: errored.length },
-  criterion: { name: 'every named directory is scanned and no geometric probe fires', threshold: 0, unit: 'directories unscanned or probes fired', direction: 'eq' },
-  result: { scanned: checked, unscannable: errored.map((e) => ({ dir: path.basename(e.dir), reason: e.reason })), dirsWithFiredProbes: firedDirs.map((d) => path.basename(d)) },
-  evidence: ['tools/geometry-scan.mjs'],
-  reason: r.reason,
-  producedBy: PRODUCED_BY,
-  at: new Date().toISOString()
-};
+const v = scanVerdict({ r, checked, dirs, errored, firedDirs, producedBy: PRODUCED_BY, at: new Date().toISOString() });
+refuseInvalidVerdict(v);
 const validity = validityLine(VALIDITY);
 if (validity && !asJson) console.log('  ' + validity);
 if (asJson) process.stdout.write(`${JSON.stringify(v, null, 1)}\n`);
