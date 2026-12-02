@@ -76,10 +76,12 @@ export function verdictOf({ status, rows, flagged, reason }) {
   const scanned = rows ? rows.length : 0;
   const rootRows = arguments[0].rootRows || [];
   const rootFlagged = arguments[0].rootFlagged || [];
+  /* Two detectors read two row sets; the population is both, so a FAIL by the second reads over rows. */
+  const examined = scanned + rootRows.length;
   const v = Verdict.make({
     gate: 'commit-shape',
     status,
-    population: { checked: status === 'NOT_RUN' ? 0 : scanned, eligible: scanned, excluded: status === 'NOT_RUN' ? scanned : 0 },
+    population: { checked: status === 'NOT_RUN' ? 0 : examined, eligible: examined, excluded: status === 'NOT_RUN' ? examined : 0 },
     criterion: { name: 'no-commit-carries-an-undeclared-corruption-shape', threshold: 0, unit: 'flagged commits', direction: 'eq' },
     result:
       status === 'NOT_RUN'
@@ -328,6 +330,15 @@ export function selftest() {
   //     treating it as 0 would convict on absence.
   const unknown = classifyRootAdd({ subject: 'chore: whatever', files: [A('Mystery', null)] });
   ok(unknown.verdict === 'clean', 'an unreadable size does not convict');
+  const byB = verdictOf({
+    status: 'FAIL',
+    rows: [],
+    flagged: [],
+    rootRows: [{ verdict: 'FLAGGED' }, { verdict: 'clean' }],
+    rootFlagged: [{ sha: 'abc1234', reason: 'r', emptyRootAdds: ['Data'] }],
+    reason: 'root'
+  });
+  ok(byB.status === 'FAIL' && byB.population.checked === 2 && byB.population.eligible === 2, 'a FAIL by the root detector alone reads over the rows that detector examined, never {0, 0, 0}');
   ok(/unreadable/.test(unknown.reason), 'and the unreadable path is named in the reason');
 
   /* 7 · EVERY BASELINE ENTRY IS AN ANCESTOR OF HEAD — REACHABILITY, not resolvability.

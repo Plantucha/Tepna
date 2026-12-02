@@ -307,14 +307,16 @@ export function censusVerdictOf(rows, opts = {}) {
       `${diverged.length} call site(s) read a rule their declaration does not name: ${diverged.map((r) => `${r.in}:${r.line} reads ${r.rule} against a declared ${r.declaredRule}`).join(' · ')}`
     );
   if (orphans.length) clauses.push(`${orphans.length} declared file(s) carry no call site: ${orphans.join(' · ')}`);
+  /* An orphan is a declared file the census answered for, so it is a row of the population. A census over no call site read nothing, and stays NOT_RUN. */
+  const examined = marked.length === 0 ? 0 : marked.length + orphans.length;
   const status = marked.length === 0 ? 'NOT_RUN' : clauses.length ? 'FAIL' : 'PASS';
   return makeVerdict({
     gate: GATE,
     status,
-    population: { checked: marked.length, eligible: marked.length, excluded: 0 },
-    criterion: { name: 'consensus_calls_whose_pick_rule_is_unnamed_or_undeclared', threshold: 0, unit: 'call sites', direction: 'lte' },
+    population: { checked: examined, eligible: examined, excluded: 0 },
+    criterion: { name: 'consensus_calls_whose_pick_rule_is_unnamed_or_undeclared_plus_declared_files_with_no_call_site', threshold: 0, unit: 'call sites and declared files', direction: 'lte' },
     result:
-      marked.length === 0
+      status === 'NOT_RUN'
         ? null
         : {
             byRule,
@@ -323,7 +325,7 @@ export function censusVerdictOf(rows, opts = {}) {
             declared: { ok: marked.length - undeclared.length - diverged.length, undeclared: undeclared.length, diverged: diverged.length, orphans: orphans.length }
           },
     evidence: [TOOL, 'tools/consensus-polarity-wiring.mjs', ...new Set(marked.map((r) => r.in))],
-    reason: marked.length === 0 ? `no file in the scanned trees calls \`${CONSUMER}\`, so no reference pick was read` : clauses.length ? clauses.join('; ') : null,
+    reason: status === 'NOT_RUN' ? `no file in the scanned trees calls \`${CONSUMER}\`, so no reference pick was read` : clauses.length ? clauses.join('; ') : null,
     tool: TOOL,
     ...rest
   });
@@ -624,6 +626,10 @@ function selftest() {
   fail += ok(div.status === 'FAIL' && div.reason.includes('against a declared peak-argmax'), 'a changed rule reds the census and the reason names both rules');
   const orph = censusVerdictOf([ROW('a.mjs', 'peak-argmax')], { declared: T });
   fail += ok(orph.status === 'FAIL' && orph.reason.includes('carry no call site'), 'a declared file whose call site is gone reds the census');
+  fail += ok(
+    orph.population.checked === 2 && orph.population.eligible === 2 && /declared_files_with_no_call_site/.test(orph.criterion.name),
+    'the orphan leg is in the population and in the criterion'
+  );
   fail += ok(censusVerdictOf([ROW('a.mjs', 'unknown')], { declared: { 'a.mjs': 'unknown' } }).status === 'FAIL', 'declaring a rule `unknown` never buys a pass: an unnamed pick keeps its own leg');
   /* ── the rule NAMED at the site, and the loop it replaced ──────────────────────────────────────
      The parity leg is the whole licence for the conversion: eight published legs derive every foot

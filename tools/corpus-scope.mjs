@@ -257,6 +257,10 @@ function selftest() {
   const v = censusVerdict('*_ECG.txt', rows);
   ok('population is an EQUALITY over ROOTS', v.population.checked + v.population.excluded === v.population.eligible && v.population.checked === 1);
   ok('the verdict validates', V.validate(v).ok, V.validate(v).errors.join(' | '));
+  ok(
+    'the stated bar is the one the PASS test applies: one counted root, not every documented root',
+    v.status === 'PASS' && v.criterion.direction === 'gte' && v.criterion.threshold === 1 && v.population.checked >= v.criterion.threshold
+  );
   ok('the byRoot table travels with the object', v.result.byRoot.length === 3 && v.result.files === 12);
   /* PLANT — every root unreachable is UNDERPOWERED, never a PASS with zero files: that is exactly
      the stamp that shipped, and it must not be emittable as a clean answer. */
@@ -939,7 +943,15 @@ function selftest() {
           ],
           { commit: null, commitReason: 'selftest' }
         );
-        return v.status === 'PASS' && v.result.directories === 4 && v.result.distinctNames === 2 && v.population.checked + v.population.excluded === v.population.eligible;
+        return (
+          v.status === 'PASS' &&
+          v.criterion.direction === 'gte' &&
+          v.criterion.threshold === 1 &&
+          v.population.checked >= v.criterion.threshold &&
+          v.result.directories === 4 &&
+          v.result.distinctNames === 2 &&
+          v.population.checked + v.population.excluded === v.population.eligible
+        );
       })()
     );
     ok(
