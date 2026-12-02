@@ -457,9 +457,15 @@ by construction, which is worse — it reads as a finding.
 **Stops during the phase, fleet-wide:** new gates without a measured false negative; node feature
 work; UI, storage, security; P1–P4. Deploys and daemon restarts stay owner-authorized.
 
+> **Night labels in §4.1 and §4.2 are ordinals, not dates (de-dated 2026-12-01).** Nights 1 to 10 are
+> numbered in capture order across those two sections. The ordinals are local to this brief. A night here is
+> one of the owner's own sleep recordings, and the owner ruled on 2026-09-24 that per-night values stay off
+> the public repo. Run, ruling and fix dates, corpus windows, residue keys and brief filenames keep their
+> dates. The other sections still carry night dates, and a later slice changes them.
+
 ### 4.1 · Wren's unit — every H10 gap on the last 7 settled nights, attributed (measured 2026-09-25, read-only)
 
-Nights 2026-09-17 → 09-23 (09-24 was running). Gaps come from the deployed `loss_audit.stream_gaps` over EVERY H10
+Nights 2026-09-17 → 09-23 (night 8 was running). Gaps come from the deployed `loss_audit.stream_gaps` over EVERY H10
 `_ECG.txt` of each night, plus the gaps BETWEEN files. Each file's worn part comes from the deployed `wear_ends`.
 Attribution is the deployed `attribute_gaps` over `read_journal((name, address))`. Every gap it left
 `unattributed` inside the worn part was then witnessed three ways:
@@ -472,34 +478,34 @@ Scripts and records: vigil wren-notes `h10_attrib.{py,json}`, `h10_devclock.{py,
 
 | class | gaps | size | nights | cause, with its evidence | the instrument that sees it |
 |---|---|---|---|---|---|
-| attributed by the audit | 280 + 7 + 1 | 452.5 min not-worn drop · 2.6 min pull · 1.4 min re-negotiate | 09-20, 09-21 | `daemon:not-worn drop` ×280, `daemon:pull paused live` ×7, `daemon:stream stall re-negotiate` ×1 (journal) | journal, as the audit reads it |
-| **REAL LOSS, unattributed** | **39** | **11.0 min** (device step 10–55 s, typ. 12 s) | 09-20 (17), 09-21 (22) | **every one is `daemon:pull paused live`**: the daemon's offline-recording pull pauses live capture. Its journal line (`Polar 24:AC:AC:02:84:96: offline-recording op — live capture paused`) is logged 1–3 s AFTER the gap's last delivered row (33 at +1 s, 3 at +2 s, 3 at +3 s), and none is logged before | the journal already carries it; the audit looks only BACKWARD from the gap start (`attribute_gaps`: the last event at or before `t0`), so a cause logged after the last row is never found. Row `2026-09-25-loss-audit-attribution-looks-only-backward` |
-| **NOT LOSS — DELAY** | **16** | 0.83 host-min, **0 device samples** (host step 2.3–5.7 s, device step 0.008 s = one sample at 130 Hz) | 09-17 (3), 09-19 (3), 09-20 (3), 09-21 (1), 09-22 (6) | late delivery. PMD ECG batches DID arrive inside every such "gap" (1–2 each). Only **5 of 16** have an `event loop stalled` warning within ±5 s, so a stall is corroboration where it exists, not the test | **the device clock in the same file**, which is now the test: **FIXED in this unit.** `loss_audit.stream_gaps_split` calls a host gap a DELAY when the device step stays under 1.5 sample periods; `audit_night` publishes it in `delays` / `delayed_min`, never in `gaps` / `lost_min`. On 2026-09-24 this turns 21 stall gaps (2.2 min, all devices at the QC poll's cadence, e.g. 23:40:16: 8 s host, 0.008 s / 0.018 s device) into delays, and keeps the operator time-sync losses (Verity 44 s + 13 s, H10 21 s + 11 s) as losses |
-| not worn | 1 | 41.2 min (between files) | 09-19 | the H10 went to its idle power-off after an offline pull (`… powered off — idle timer (expected until re-wear or charger …)`, +34 s); the first file was too short for `wear_ends` to judge (`under 60 epochs`), so the gap was scoped as worn by default | the journal (after the gap start, like the pull rows) |
+| attributed by the audit | 280 + 7 + 1 | 452.5 min not-worn drop · 2.6 min pull · 1.4 min re-negotiate | 4, 5 | `daemon:not-worn drop` ×280, `daemon:pull paused live` ×7, `daemon:stream stall re-negotiate` ×1 (journal) | journal, as the audit reads it |
+| **REAL LOSS, unattributed** | **39** | **11.0 min** (device step 10–55 s, typ. 12 s) | 4 (17), 5 (22) | **every one is `daemon:pull paused live`**: the daemon's offline-recording pull pauses live capture. Its journal line (`Polar 24:AC:AC:02:84:96: offline-recording op — live capture paused`) is logged 1–3 s AFTER the gap's last delivered row (33 at +1 s, 3 at +2 s, 3 at +3 s), and none is logged before | the journal already carries it; the audit looks only BACKWARD from the gap start (`attribute_gaps`: the last event at or before `t0`), so a cause logged after the last row is never found. Row `2026-09-25-loss-audit-attribution-looks-only-backward` |
+| **NOT LOSS — DELAY** | **16** | 0.83 host-min, **0 device samples** (host step 2.3–5.7 s, device step 0.008 s = one sample at 130 Hz) | 1 (3), 3 (3), 4 (3), 5 (1), 6 (6) | late delivery. PMD ECG batches DID arrive inside every such "gap" (1–2 each). Only **5 of 16** have an `event loop stalled` warning within ±5 s, so a stall is corroboration where it exists, not the test | **the device clock in the same file**, which is now the test: **FIXED in this unit.** `loss_audit.stream_gaps_split` calls a host gap a DELAY when the device step stays under 1.5 sample periods; `audit_night` publishes it in `delays` / `delayed_min`, never in `gaps` / `lost_min`. On night 8 this turns 21 stall gaps (2.2 min, all devices at the QC poll's cadence, e.g. 23:40:16: 8 s host, 0.008 s / 0.018 s device) into delays, and keeps the operator time-sync losses (Verity 44 s + 13 s, H10 21 s + 11 s) as losses |
+| not worn | 1 | 41.2 min (between files) | 3 | the H10 went to its idle power-off after an offline pull (`… powered off — idle timer (expected until re-wear or charger …)`, +34 s); the first file was too short for `wear_ends` to judge (`under 60 epochs`), so the gap was scoped as worn by default | the journal (after the gap start, like the pull rows) |
 
 So the "unattributed H10 losses" are two populations with opposite remedies. 39 are real, fully explained, and
 the daemon's own doing (the pull), missed only by the attribution window's direction. 16 are not losses at all.
 Nothing needs a new instrument: the journal and the device clock were both already on disk. A third
-cause appeared on the first fully instrumented night (2026-09-24): the operator's manual time sync pauses live capture,
+cause appeared on the first fully instrumented night (night 8): the operator's manual time sync pauses live capture,
 a real loss that now HAS its own cause, `operator:time-sync`, in the same unit; its cost stays open
-(`2026-09-25-manual-time-sync-pauses-live-capture`). Replayed on night 1 (2026-09-24) with this unit, H10 and Verity
+(`2026-09-25-manual-time-sync-pauses-live-capture`). Replayed on night 8 with this unit, H10 and Verity
 continuity go FAIL → PASS. The ring's remaining FAIL is its stall gaps (`2026-09-25-ring-stalls-count-as-loss-without-a-device-clock`).
-⚠️ Not answered here: whether the 280 `not-worn drop`s on 09-20/21 (452 min) called wear correctly. They are
+⚠️ Not answered here: whether the 280 `not-worn drop`s on nights 4 and 5 (452 min) called wear correctly. They are
 attributed, and that is all this table claims.
 
 ### 4.2 · The H10's worn END is now live evidence — two removals under #3174 (Wren, measured on vigil `WORN.csv`)
 
 §3.3 needs evidence for both ends of the worn interval. Until #3174 an H10 lying off the body kept "worn" on
-the HR packet's noise rate: 27.5 min on 2026-09-23, 102 min on 09-22 (residue
+the HR packet's noise rate: 27.5 min on night 7, 102 min on night 6 (residue
 `2026-09-24-h10-off-body-records-plausible-hr`, fixed #3174). With the ECG-level vote live since 2026-09-27
 22:38, the box has recorded two real removals:
 
 | removal | contact lost | the old failure, visible | `not worn per hr-contact-bit, ecg-level` | lag | ECG level |
 |---|---|---|---|---|---|
-| 2026-09-28 (night of 09-27) | 04:19:29, "worn per hr-beats" | 1 row | **04:20:29** | 60 s | 85–91 µV worn → 6 675 µV at removal → ~1 400 µV off |
-| 2026-09-29 (night of 09-28) | 04:20:18, "worn per hr-beats" | 04:20:22 "not worn per hr-contact-bit", then 04:20:27 back to "worn per hr-beats" | **04:21:30** | 72 s | electrode saturation at 19 930 µV at removal (3 `stuck` runs in `_ECGRUNS.txt`, all 04:20:13–04:20:27) |
+| night 9 | 04:19:29, "worn per hr-beats" | 1 row | **04:20:29** | 60 s | 85–91 µV worn → 6 675 µV at removal → ~1 400 µV off |
+| night 10 | 04:20:18, "worn per hr-beats" | 04:20:22 "not worn per hr-contact-bit", then 04:20:27 back to "worn per hr-beats" | **04:21:30** | 72 s | electrode saturation at 19 930 µV at removal (3 `stuck` runs in `_ECGRUNS.txt`, all 04:20:13–04:20:27) |
 
-- **While worn, zero false "not worn".** On the night of 09-28, 400 of 405 H10 rows read "worn per hr-contact-bit,
+- **While worn, zero false "not worn".** On night 10, 400 of 405 H10 rows read "worn per hr-contact-bit,
   hr-beats", and not one carried `ecg-level` before the removal. The 70-s mid-night burst class
   (`telemetry.py`'s replay) did not occur.
 - The lag is the vote's design, not slowness: the low median of twelve 10-s blocks needs seven loud blocks,
