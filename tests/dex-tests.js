@@ -82111,7 +82111,7 @@
       var bad = probe(REL, [TOKEN]);
       T.eq('an unknown flag on the rebase path exits 2, not 0', bad.status, 2);
       T.ok('…and the refusal NAMES the token', String(bad.out).indexOf(TOKEN) >= 0, String(bad.out).slice(0, 220));
-      T.ok('…and lists what this path does accept', /accepted: --no-build --onto/.test(String(bad.out)), String(bad.out).slice(0, 220));
+      T.ok('…and lists what this path does accept', /accepted: --earn --no-build --onto/.test(String(bad.out)), String(bad.out).slice(0, 220));
       T.ok('…and says nothing was read and nothing was written', /nothing was read and nothing was written/.test(String(bad.out)), String(bad.out).slice(0, 220));
       T.eq('…and NOTHING was written', bad.wrote, []);
 
@@ -82160,7 +82160,7 @@
       if (src == null) T.skip('tools/rebase-safe.mjs in env.sources', 'not wired — the placement scan would read nothing');
       else {
         T.ok('the guard call is indented inside a function, never at module scope', !/^refuseUnknownArgvOrExit\(/m.test(src) && /\n  refuseUnknownArgvOrExit\(/.test(src));
-        T.ok('…and it runs before the builder lists are read', /refuseUnknownArgvOrExit\([\s\S]{0,200}?const gen = generatedSet\(\)/.test(src));
+        T.ok('…and it runs before the builder lists are read', /refuseUnknownArgvOrExit\([\s\S]{0,200}?const gen = generatedSet\(\{ earn \}\)/.test(src));
       }
     });
 
@@ -83130,6 +83130,99 @@
           'main() filters the auto-resolved list by owner, over the paths resolved at EVERY stop (driveRebaseStops, board #6787)'
         );
       }
+    });
+
+    group('Rebase-safe --earn — a corpus golden is GENERATED only when this host holds every input, and a stale stamp is earned, never copied (REBASE-SAFE)', 'tools · rebase-safe', function (T) {
+      var split = env.rebaseClassifyOwnedFixtures;
+      var parse = env.rebaseParseOwnedListing;
+      var oracle = env.rebaseCorpusOracle;
+      var stale = env.rebaseStaleStamps;
+      if (typeof split !== 'function' || typeof parse !== 'function' || typeof oracle !== 'function' || typeof stale !== 'function') {
+        T.skip('the earn cores are wired into this lane', 'Node-lane only (an ESM import of tools/rebase-safe.mjs) — the browser lane SKIPs');
+        return;
+      }
+      var none = function () {
+        return false;
+      };
+      var CORPUS = { 'O2Ring S 2100_20260612230016.csv': 1, 'b.csv': 1 };
+      var inCorpus = function (n) {
+        return Object.prototype.hasOwnProperty.call(CORPUS, n);
+      };
+      var row = parse('uploads/OxyDex_2026-06-13_1056_summary.json\tcorpus\t');
+      var led = { 'OxyDex_2026-06-13_1056_summary.json': ['O2Ring S 2100_20260612230016.csv'] };
+      var off = split(row, none, led);
+      T.eq('without --earn a corpus golden is HELD, whatever the corpus holds', off && off.held.length + ':' + off.generated.length, '1:0');
+      var on = split(row, none, led, inCorpus);
+      T.eq('with --earn and every ledger input in the corpus, it is GENERATED', on && on.generated.join(','), 'uploads/OxyDex_2026-06-13_1056_summary.json');
+      var gone = split(row, none, { 'OxyDex_2026-06-13_1056_summary.json': ['O2Ring S 2100_20260612230016.csv', 'absent.csv'] }, inCorpus);
+      T.ok(
+        'ONE input the corpus lacks holds it, and the reason names that input',
+        gone && gone.held.length === 1 && /absent\.csv/.test(gone.held[0].why) && !/O2Ring/.test(gone.held[0].why),
+        gone && gone.held[0] ? gone.held[0].why : 'no reason'
+      );
+      var undeclared = split(row, none, {}, inCorpus);
+      T.ok(
+        'a corpus golden with no declared input stays HELD under --earn',
+        undeclared && undeclared.held.length === 1 && /names an input/.test(undeclared.held[0].why),
+        undeclared && undeclared.held[0] ? undeclared.held[0].why : 'no reason'
+      );
+      var committed = split(parse('uploads/x.json\tcommitted\tb.csv'), none, {}, inCorpus);
+      T.eq('the corpus never stands in for the TRACKED rail of a committed-input golden', committed && committed.held.length, 1);
+
+      var FILES = { '/c': 1, '/c/a.csv': 1, '/': 1 }; // join('/c', '..') is '/', a directory that exists
+      var exists = function (p) {
+        return Object.prototype.hasOwnProperty.call(FILES, p);
+      };
+      var o = oracle('/c', exists);
+      T.ok('the oracle answers for a basename in the corpus', typeof o === 'function' && o('a.csv') === true);
+      T.ok('…and refuses a src: input, a nested name, ".", "..", an absent file and a non-string', o && !o('src:a.csv') && !o('x/a.csv') && !o('.') && !o('..') && !o('b.csv') && !o(null));
+      T.eq('an absent corpus directory gives no oracle, so every corpus golden stays held', oracle('/nowhere', exists), null);
+
+      T.eq('stale stamps are the false entries of the stamp map', stale({ 'A · x': true, 'A · y': false, 'B · z': false }).join(','), 'A · y,B · z');
+      T.eq('an empty or absent map owes no corpus run', stale(null).length + stale({}).length, 0);
+
+      var src = (env.sources || {})['tools/rebase-safe.mjs'] || '';
+      T.ok('ANTI-VACUITY · the rebase-safe source was read', src.length > 1000);
+      T.ok('the earn step runs verify-fixtures, the only writer of verifiedUnder', /function earnStamps[\s\S]{0,1200}?verify-fixtures\.mjs/.test(src));
+    });
+
+    group('Rebase-safe — a provenance ledger auto-resolved to the base keeps every record the BRANCH added for a fixture it holds (Wren #11126, #6546)', 'tools · rebase-safe', function (T) {
+      var carry = env.rebaseCarryBranchRecords;
+      if (typeof carry !== 'function') {
+        T.skip('the record carry is wired into this lane', 'Node-lane only (an ESM import of tools/rebase-safe.mjs) — the browser lane SKIPs');
+        return;
+      }
+      var base = { schema: 'p/1', app: 'CPAPDex', fixtures: { 'shared.json': { outputHash: 'BASE' } } };
+      var branch = {
+        schema: 'p/1',
+        app: 'CPAPDex',
+        fixtures: { 'shared.json': { outputHash: 'BRANCH' }, 'cpapdex_synthetic_clock_golden.json': { outputHash: 'NEW' }, 'ghost.json': { outputHash: 'G' } }
+      };
+      var HAVE = { 'cpapdex_synthetic_clock_golden.json': 1, 'shared.json': 1 };
+      var has = function (k) {
+        return Object.prototype.hasOwnProperty.call(HAVE, k);
+      };
+      var bt = JSON.stringify(base, null, 2) + '\n';
+      var r = carry(bt, JSON.stringify(branch), has);
+      var out = r && JSON.parse(r.text);
+      T.eq('the record the branch added, for a fixture file the tree holds, is KEPT', r && r.carried.join(','), 'cpapdex_synthetic_clock_golden.json');
+      T.eq('the kept record carries the branch bytes', out && out.fixtures['cpapdex_synthetic_clock_golden.json'].outputHash, 'NEW');
+      T.ok('a branch record whose fixture file is absent is NOT carried', out && !Object.prototype.hasOwnProperty.call(out.fixtures, 'ghost.json'));
+      T.eq('a key both sides hold keeps the BASE record (the regen pass refreshes it)', out && out.fixtures['shared.json'].outputHash, 'BASE');
+      T.eq('the fields beside the fixtures are the base copy', out && out.app + ':' + out.schema, 'CPAPDex:p/1');
+      T.ok('the result is written as 2-space JSON with a final newline', r && /\n {2}"schema"/.test(r.text) && /\}\n$/.test(r.text));
+      var compact = JSON.stringify(base); // not the 2-space form, so a needless rewrite shows
+      var same = carry(compact, JSON.stringify(base), has);
+      T.ok('with nothing to carry the base text is returned byte for byte, never re-serialised', same && same.text === compact && same.carried.length === 0);
+      T.eq('unreadable JSON on either side carries nothing (null)', carry(bt, '{not json', has), null);
+      var slash = carry(bt, JSON.stringify({ fixtures: { 'a/b.json': {} } }), function () {
+        return true;
+      });
+      T.ok('a key with a path separator is never carried', slash && slash.carried.length === 0);
+      var src = (env.sources || {})['tools/rebase-safe.mjs'] || '';
+      T.ok('ANTI-VACUITY · the rebase-safe source was read', src.length > 1000);
+      T.ok('the take step reads stage 3 (the branch side) before it checks out the base copy', /':3:' \+ p[\s\S]{0,200}?gitQuiet\('checkout', onto, '--', p\)/.test(src));
+      T.ok('a carried fixture goes to its recipe with the auto-resolved ones', /autoResolvedFixtures = drive\.resolved\.filter[\s\S]{0,300}?carriedFixtures/.test(src));
     });
 
     /* ════ BIOME WAS GREEN ON THIS FILE BECAUSE IT NEVER OPENED IT ═══════════════════════════════

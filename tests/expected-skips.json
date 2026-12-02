@@ -120,6 +120,8 @@
       "Rebase-safe — a rebase that drops a quoted verdict says so, and only then :: the quoted-verdict guard is wired into this lane",
       "Rebase-safe — a regenerator-owned golden is GENERATED only when the rebuild can restore it (REBASE-SAFE) :: the golden-ownership cores are wired into this lane",
       "Rebase-safe — every stopped commit is resolved, and an emptied commit is skipped (REBASE-SAFE) :: the stop driver is wired into this lane",
+      "Rebase-safe --earn — a corpus golden is GENERATED only when this host holds every input, and a stale stamp is earned, never copied (REBASE-SAFE) :: the earn cores are wired into this lane",
+      "Rebase-safe — a provenance ledger auto-resolved to the base keeps every record the BRANCH added for a fixture it holds (Wren #11126, #6546) :: the record carry is wired into this lane",
       "Rebase-safe — the REAL generated set covers every docs/ builder (REBASE-SAFE) :: the real generated set is wired into this lane",
       "Rebase-safe — the generated/source classifier fails CLOSED (REBASE-SAFE) :: rebase classifier is wired into this lane",
       "Rebase-safe — the porcelain parse keeps the first path intact (REBASE-SAFE) :: porcelain parser is wired into this lane",
