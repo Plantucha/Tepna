@@ -140385,7 +140385,12 @@
           var h0 = hero({ _hrv: 0, _date: d0 });
           T.ok('hrvdex R3 · a MEASURED readiness score of 0 reads as the strained tier, not as a missing upload', h0.indexOf('Strained') >= 0 && h0.indexOf('Upload a Welltory') < 0, h0.slice(0, 200));
           var hN = hero({ _hrv: null, _date: d0 });
-          T.ok('hrvdex R3 control · an ABSENT score does read as a missing upload', hN.indexOf('Upload a Welltory') >= 0, hN.slice(0, 200));
+          /* Shrike A1, Tern decision of 2026-12-02 (board #11586): a row with no Welltory score is a
+             MEASUREMENT short one column, and never an absent import, so the hero names the column
+             and asks for no upload. This control leg read the old sentence; it now reads the new one
+             and the neutral hue beside it, over the same DOM-stub realm. */
+          T.ok('hrvdex R3 control · an ABSENT score names the absent column and asks for no upload', hN.indexOf('carries no Welltory HRV score') >= 0 && hN.indexOf('Upload') < 0, hN.slice(0, 200));
+          T.ok('hrvdex R3 control · and it paints the neutral hue, not the concern hue', hN.indexOf('--readiness-color:var(--text)') >= 0 && hN.indexOf('--status-concern') < 0, hN.slice(0, 120));
           T.ok('hrvdex R2 · a score of exactly 55 is the top tier', hero({ _hrv: 55, _date: d0 }).indexOf('Primed') >= 0);
           T.ok('hrvdex R2 · …and 54 is one tier lower', hero({ _hrv: 54, _date: d0 }).indexOf('Ready') >= 0);
           var cls = function (html, label) {
