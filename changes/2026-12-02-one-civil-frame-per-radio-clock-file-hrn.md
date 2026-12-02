@@ -1,7 +1,7 @@
 ---
 bump: patch
 type: fixed
-brief: RADIO-DELAY-FLOOR-2026-11-03
+brief: RADIO-DELAY-FLOOR-2026-11-03-BRIEF.md
 ---
 
 The radio-clock collector now anchors one civil frame per file. The capture clock's prose now states the sign of the shift it absorbs. Tern batch 44 K4+K5, board #11266.
