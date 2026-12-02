@@ -134,7 +134,10 @@ export function auditBrowserSkips(census, cfg) {
   const named = (list) =>
     list
       .slice(0, 4)
-      .map((r) => r.group + ' :: ' + reasonOf(r).slice(0, 70))
+      /* Print the KEY the pin block matches (`pinKey`), whole, so it can be pasted. The reason
+         rides after it. This printed `group :: reason`, which is no key when a skip passes a
+         detail: Heron pasted three of them and the next run red twice (board #10911). */
+      .map((r) => pinKey(r) + (String(r.detail || '').trim() ? ' — ' + String(r.detail).slice(0, 70) : ''))
       .join('  |  ');
   const inName = rows.filter((r) => !String(r.detail || '').trim());
   const undeclared = rows.filter((r) => !c.reasonClasses.some((k) => reasonOf(r).indexOf(k) >= 0));
@@ -270,7 +273,16 @@ function selftest() {
   eq(auditBrowserSkips(cen([...PINNED, CORPUS]), CFG).length, 0, 'skip pins · every skip pinned, every pin skipped, one reason-in-name ⇒ clean');
   eq(auditBrowserSkips(cen(PINNED), CFG).length, 0, 'skip pins · a corpus pin that RAN is tolerated — a corpus-bearing checkout runs that leg');
   const extra = auditBrowserSkips(cen([...PINNED, row('d', 'Node-lane only — fs')]), CFG);
-  eq(extra.length === 1 && /1 browser skip\(s\) carry no pin/.test(extra[0]) && /G :: Node-lane only — fs/.test(extra[0]), true, 'skip pins plant · ONE unpinned skip ⇒ FAIL, the leg named');
+  eq(
+    extra.length === 1 && /1 browser skip\(s\) carry no pin/.test(extra[0]) && extra[0].indexOf('G :: d — Node-lane only — fs') >= 0,
+    true,
+    'skip pins plant · ONE unpinned skip ⇒ FAIL, the leg named by its pin key, the reason after it'
+  );
+  eq(
+    auditBrowserSkips(cen([...PINNED, row('d', 'Node-lane only — fs')]), { ...CFG, pins: [...CFG.pins, extra[0].split('or make the leg run: ')[1].split(' — ')[0]] }).length,
+    0,
+    'skip pins · the key the failure PRINTS, pasted into the pins, clears it (board #10911)'
+  );
   const swap = auditBrowserSkips(cen([PINNED[0], PINNED[2], row('d', 'Node-lane only — fs')]), CFG);
   eq(
     swap.length === 2 && /carry no pin/.test(swap[0]) && /1 pin\(s\) .* match no skip/.test(swap[1]) && /G :: b \[leg ran\]/.test(swap[1]),
