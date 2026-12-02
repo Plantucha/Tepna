@@ -1,0 +1,66 @@
+# tepna-capture — tests/test_journal_nulls.py
+# Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0
+"""The `no_host_journal` fixture: six journal readers, all null, and a named reader still wins."""
+
+import datetime as dt
+
+import pytest
+
+import journal_nulls
+import loss_audit
+
+SIX = ["journal", "clock_events", "job_spans", "journal_shape_of", "probe_armed", "stall_attr"]
+DEV = [{"name": "Polar H10 0284", "model": "H10"}]
+
+
+def test_the_six_reader_names_are_the_ones_audit_night_takes():
+    assert list(journal_nulls.READER_NAMES) == SIX
+    assert set(SIX) <= set(loss_audit.audit_night.__kwdefaults__)
+
+
+def test_every_null_reader_reports_unavailable_whatever_it_is_asked():
+    nulls = journal_nulls.null_readers()
+    assert sorted(nulls) == sorted(SIX)
+    t = dt.datetime(2026, 9, 20)
+    assert all(fn(t, t) is None and fn(t, t, "dir", run=object()) is None for fn in nulls.values())
+
+
+@pytest.mark.usefixtures("no_host_journal")
+def test_the_fixture_replaces_all_six_defaults_of_audit_night_and_the_five_of_write_night():
+    for name in SIX:
+        assert loss_audit.audit_night.__kwdefaults__[name] is journal_nulls._null, name
+    kw = loss_audit.write_night.__kwdefaults__
+    assert sorted(k for k, v in kw.items() if v is journal_nulls._null) == sorted(SIX[:-1])
+    assert kw["commit"] is None  # a default that is no reader stays as it was
+
+
+def test_the_defaults_come_back_when_the_test_ends():
+    for name in SIX:
+        assert loss_audit.audit_night.__kwdefaults__[name] is not journal_nulls._null, name
+    assert loss_audit.write_night.__kwdefaults__["journal"] is loss_audit.read_journal
+
+
+@pytest.mark.usefixtures("no_host_journal")
+def test_an_audit_that_names_no_reader_reads_no_journal(tmp_path):
+    night = tmp_path / "2026-09-20"
+    night.mkdir()
+    a = loss_audit.audit_night(str(night), DEV)
+    assert a["clock_events_source"] == "unavailable"
+    assert a["probe_armed_source"] == "unavailable"
+
+
+@pytest.mark.usefixtures("no_host_journal")
+def test_a_reader_a_test_names_still_wins(tmp_path):
+    night = tmp_path / "2026-09-20"
+    night.mkdir()
+    a = loss_audit.audit_night(str(night), DEV, clock_events=lambda *_a, **_k: [])
+    assert a["clock_events_source"] == "journalctl -u tepna-capture"
+    assert a["probe_armed_source"] == "unavailable"
+
+
+@pytest.mark.parametrize("module", ["test_loss_audit", "test_probe_night", "test_solid_night_inputs"])
+def test_the_three_files_that_call_audit_night_use_the_fixture(module):
+    mod = __import__(module)
+    marks = mod.pytestmark if isinstance(mod.pytestmark, list) else [mod.pytestmark]
+    names = [a for m in marks for a in m.args if m.name == "usefixtures"]
+    assert names == ["no_host_journal"]
