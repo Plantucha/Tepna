@@ -963,6 +963,8 @@ def make_app(
         if radio and not _valid_mac(radio):
             return web.json_response({"ok": False, "error": "adapter must be a radio MAC"}, status=400)
         found = await bonding.scan(radio or adapter_mac)
+        if found is None:  # ∅ bluetoothctl did not answer: an empty list would say the radio heard nothing
+            return web.json_response({"ok": False, "error": "bluetoothctl did not answer"}, status=504)
         return web.json_response([f.__dict__ for f in found])
 
     async def bond(req):
