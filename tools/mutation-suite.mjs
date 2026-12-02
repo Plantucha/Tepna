@@ -836,16 +836,23 @@ export function canaryVerdict(resultJson) {
    criterion is exact and pre-stated — the canary mutant (a function the suite is known to notice,
    emptied) must DIE: kills detected = 1 of 1. So, per file:
      · PASS      canary PASSED — the harness detects kills; the counts describe something
-     · UNKNOWN   canary FAILED / the sweep voided / no machine-readable result — the harness detected
-                 nothing (or nothing can be read), so the counts measure NOTHING and must not be quoted
-     · NOT_RUN   no canary was available (NONE / STALE / PENDING) — the check did not run; the counts
-                 are unverified, not disproved. The old `publishable: true` here stays for the driver's
+     · UNKNOWN   canary FAILED or the sweep voided — the canary DID run and the harness detected
+                 nothing, so the counts measure NOTHING and must not be quoted
+     · NOT_RUN   no canary was available (NONE / STALE / PENDING), or the sweep left no
+                 machine-readable result — the check did not run; the counts are unverified, not
+                 disproved. The old `publishable: true` on the first cause stays for the driver's
                  own bookkeeping, but a reader gets the honest state: not run is not a pass.
+                 ⚠️ The no-result cause used to read UNKNOWN {1,1,0}, which counted one canary
+                 EXAMINED over a sweep nobody could read (Shrike `VRD-mutation-suite-1`, Tern batch
+                 35 F3). `checked` is the canary checks this run performed, and an unreadable sweep
+                 performed none.
    Population is the canary check itself (1 of 1), never the mutant counts — those are the sweep's
    result, carried in `result`, and are what the object refuses to vouch for on UNKNOWN. */
 export function canaryVerdictObject(file, resultJson, { commit, commitReason, at } = {}) {
   const cv = canaryVerdict(resultJson);
-  const status = cv.canary === 'PASSED' ? 'PASS' : cv.publishable ? 'NOT_RUN' : 'UNKNOWN';
+  /* `canary: 'UNKNOWN'` is the one arm where NOTHING was read, so it did not run. Both other
+     unpublishable arms ran a canary and watched it survive, which UNKNOWN is the word for. */
+  const status = cv.canary === 'PASSED' ? 'PASS' : cv.publishable || cv.canary === 'UNKNOWN' ? 'NOT_RUN' : 'UNKNOWN';
   const r = resultJson && typeof resultJson === 'object' ? resultJson : null;
   const producedBy = { tool: 'tools/mutation-suite.mjs', commit: commit == null ? null : commit };
   if (commit == null) producedBy.commitReason = commitReason || 'not run inside a git checkout';
@@ -1429,7 +1436,19 @@ function selftest() {
   ck('verdict · a killed canary ⇒ PASS over 1 of 1, reason null', cvo({ canary: 'PASSED', tested: 3, killed: 3 }).status + '/' + cvo({ canary: 'PASSED' }).reason, 'PASS/null');
   ck('verdict · a surviving canary ⇒ UNKNOWN (counts measure nothing), never FAIL or PASS', cvo({ canary: 'FAILED' }).status, 'UNKNOWN');
   ck('verdict · voided alone ⇒ UNKNOWN', cvo({ canary: 'PASSED', voided: true }).status, 'UNKNOWN');
-  ck('verdict · no machine-readable result ⇒ UNKNOWN', cvo(null).status, 'UNKNOWN');
+  /* F3 (Tern batch 35, board #11168; Shrike `VRD-mutation-suite-1`): nothing READ is nothing
+     CHECKED. This arm published UNKNOWN {1,1,0} over a sweep no reader could parse, so the triple
+     said one canary was examined while every count in `result` was null. The boundary below it is
+     the point of the fix: a canary that RAN and survived is a measurement, and it keeps UNKNOWN. */
+  ck('verdict · no machine-readable result ⇒ NOT_RUN, result null', cvo(null).status + '/' + cvo(null).result, 'NOT_RUN/null');
+  ck('…over the triple {0,1,1}: no canary check was performed', [cvo(null).population.checked, cvo(null).population.eligible, cvo(null).population.excluded], [0, 1, 1]);
+  ck('…and the absence carries its own cause, never a borrowed one', /no machine-readable result/.test(cvo(null).reason), true);
+  ck(
+    'verdict · a canary that RAN and survived stays UNKNOWN over {1,1,0}',
+    [cvo({ canary: 'FAILED' }).status, cvo({ canary: 'FAILED' }).population.checked, cvo({ canary: 'FAILED' }).population.excluded],
+    ['UNKNOWN', 1, 0]
+  );
+  ck('…and so does a voided sweep that read fine', [cvo({ canary: 'PASSED', voided: true }).status, cvo({ canary: 'PASSED', voided: true }).population.checked], ['UNKNOWN', 1]);
   ck('verdict · no canary available ⇒ NOT_RUN (unverified is not disproved, and not a pass), result null', cvo({ canary: 'NONE' }).status + '/' + cvo({ canary: 'NONE' }).result, 'NOT_RUN/null');
   ck('verdict · the sample the adoption gate reads validates under verdict.js', Verdict.validate(verdictSample()).ok, true);
   /* NONE/STALE is not a failure, but it is not proof either — "not disproved" is not "proved". */
