@@ -52167,7 +52167,7 @@
       if (dsp) {
         T.ok(
           '…and the DSP still yields NaN rather than a fabricated 0 (Finding 5 intact)',
-          /d_ari\s*=\s*r\._rmssd\s*>\s*0\s*&&\s*mean7rmssd\s*>\s*0\s*&&\s*window7\.length\s*>=\s*4/.test(dsp),
+          /d_ari\s*=\s*r\._rmssd\s*>\s*0\s*&&\s*mean7rmssd\s*>\s*0\s*&&\s*rmssd7\.length\s*>=\s*4/.test(dsp),
           'the d_ari guard changed — re-check both halves together'
         );
       } else {
@@ -58576,7 +58576,7 @@
       if (_hdsp) {
         T.ok(
           '§F5 · d_ari gates on the row’s OWN _rmssd (absent night → NaN, no fabricated 0 / false red alert)',
-          /d_ari\s*=\s*r\._rmssd\s*>\s*0\s*&&\s*mean7rmssd\s*>\s*0\s*&&\s*window7\.length\s*>=\s*4/.test(_hdsp)
+          /d_ari\s*=\s*r\._rmssd\s*>\s*0\s*&&\s*mean7rmssd\s*>\s*0\s*&&\s*rmssd7\.length\s*>=\s*4/.test(_hdsp)
         );
       } else {
         T.skip('§F5 · d_ari source-text gate', 'hrvdex-dsp.js not in env.sources this lane');
@@ -65640,6 +65640,195 @@
       T.ok('an undated row reports d_ari absent', isNaN(und[4].d_ari), 'got ' + und[4].d_ari);
       T.ok('its DATED neighbour still answers', isFinite(und[3].d_rmssd_rolling_ln), 'got ' + und[3].d_rmssd_rolling_ln);
     });
+    group('HRVDex rolling windows — coverage counts MEASURED readings (Tern batch 54, HV-1)', 'hrvdex-dsp · hrvdex-render · absence · coverage', function (T) {
+      var M = env.HRVDex;
+      var D = (M && M._bare) || M;
+      if (!D || typeof D._dayWindow !== 'function' || typeof D.computeDerived !== 'function') {
+        T.skip('_dayWindow available', 'HRVDex not co-loaded');
+        return;
+      }
+      /* Shrike `ABS-hrvdex-dsp.md` B3–B6. Every coverage test in the rolling pass counted DAY-ROWS,
+         and the same-day dedupe kept the latest row whatever it measured. So a window of blank rows
+         passed a gate that names readings, and a blank evening session removed a morning reading.
+         `s.blank` names the seeds a row does NOT carry; every other seed is present. */
+      var DAY = 86400000;
+      var D0 = Date.UTC(2026, 0, 1, 8, 0, 0);
+      var W = D._dayWindow;
+      var near = function (a, b) {
+        return a != null && isFinite(a) && Math.abs(a - b) <= 1e-9;
+      };
+      var rows = function (specs) {
+        return specs.map(function (s) {
+          var r = { _hr: 62, _meanRR: 968, _sdnn: 54, _rmssd: 50, _pnn50: 18, _stress: 3, _tMs: D0 + s.d * DAY + (s.h || 0) * 3600000 };
+          ['rmssd', 'sdnn', 'pnn50', 'stress'].forEach(function (k) {
+            if (s[k] != null) r['_' + k] = s[k];
+          });
+          (s.blank || '').split(' ').forEach(function (k) {
+            if (k) r['_' + k] = null;
+          });
+          return r;
+        });
+      };
+      var derive = function (arr) {
+        var saved = M.allRows;
+        try {
+          M.allRows = arr;
+          D.computeDerived();
+        } finally {
+          M.allRows = saved;
+        }
+        return arr;
+      };
+      var hasR = function (x) {
+        return x._rmssd > 0;
+      };
+
+      /* ── B5 · `_dayWindow(…, carries)`: the latest row of a day THAT CARRIES the reading ───────── */
+      var two = rows([
+        { d: 0, rmssd: 10 },
+        { d: 0, h: 1, blank: 'rmssd' }
+      ]);
+      T.eq('a blank later session does not remove the reading of the same day', W(two, 1, 7, hasR)[0]._rmssd, 10);
+      T.eq('…and the day still contributes ONE row', W(two, 1, 7, hasR).length, 1);
+      T.eq('CONTROL · a window read with no `carries` keeps the latest row, as before', W(two, 1, 7)[0]._rmssd, null);
+      var three = rows([
+        { d: 0, rmssd: 10 },
+        { d: 0, h: 1, rmssd: 20 },
+        { d: 0, h: 2, blank: 'rmssd' }
+      ]);
+      T.eq('of two carrying rows the LATEST one is kept, not the earliest', W(three, 2, 7, hasR)[0]._rmssd, 20);
+      T.eq('a carrying latest row is kept over an earlier carrying row', W(three, 1, 7, hasR)[0]._rmssd, 20);
+      var none = rows([
+        { d: 0, blank: 'rmssd', stress: 1 },
+        { d: 0, h: 1, blank: 'rmssd', stress: 2 }
+      ]);
+      T.eq('a day with NO carrying row falls back to its latest row', W(none, 1, 7, hasR)[0]._stress, 2);
+      T.eq('…so the day count is the same with or without `carries`', W(none, 1, 7, hasR).length, W(none, 1, 7).length);
+      var asc = W(
+        rows([
+          { d: 0, rmssd: 10 },
+          { d: 0, h: 1, blank: 'rmssd' },
+          { d: 1, rmssd: 30 },
+          { d: 2, rmssd: 40 }
+        ]),
+        3,
+        7,
+        hasR
+      );
+      T.eq('a swapped-in row keeps its day’s place: the window stays ascending by day', asc.map((x) => x._rmssd).join(','), '10,30,40');
+
+      /* The consumer: the SAME readings on the same days give the same Recovery Index whatever
+         the time of day of the blank session. Five readings, so the ≥4 gate is not what moves. */
+      var morningBlank = derive(rows([{ d: 0, blank: 'rmssd' }, { d: 0, h: 1, rmssd: 10 }, { d: 1 }, { d: 2 }, { d: 3 }, { d: 4 }]));
+      var eveningBlank = derive(rows([{ d: 0, rmssd: 10 }, { d: 0, h: 1, blank: 'rmssd' }, { d: 1 }, { d: 2 }, { d: 3 }, { d: 4 }]));
+      T.ok('CONTROL · a blank MORNING session leaves d_ari at 50 / mean(10,50,50,50,50)', near(morningBlank[5].d_ari, 50 / 42), 'got ' + morningBlank[5].d_ari);
+      T.ok('a blank EVENING session gives the same d_ari, not 50 / mean(50,50,50,50)', near(eveningBlank[5].d_ari, 50 / 42), 'got ' + eveningBlank[5].d_ari);
+      T.eq('…over the same five measured readings', eveningBlank[5].d_rmssd7_n, 5);
+
+      /* ── B3 · the d_ari gate counts readings ─────────────────────────────────────────────────── */
+      var oneOfFour = derive(rows([{ d: 0, blank: 'rmssd' }, { d: 1, blank: 'rmssd' }, { d: 2, blank: 'rmssd' }, { d: 3 }]));
+      T.ok('four day-rows with ONE reading: d_ari REFUSES, it is not a 1.00 from a baseline of one', isNaN(oneOfFour[3].d_ari), 'got ' + oneOfFour[3].d_ari);
+      T.eq('…and the count beside it says ONE', oneOfFour[3].d_rmssd7_n, 1);
+      T.ok('…while the rolling mean stays published, with that count as its coverage', near(oneOfFour[3].d_rmssd_rolling_ln, Math.log(50)), 'got ' + oneOfFour[3].d_rmssd_rolling_ln);
+      var threeOfFour = derive(rows([{ d: 0, blank: 'rmssd' }, { d: 1 }, { d: 2 }, { d: 3 }]));
+      T.ok('three readings in four day-rows still refuse: the bound is four READINGS', isNaN(threeOfFour[3].d_ari), 'got ' + threeOfFour[3].d_ari);
+      T.eq('…with a count of three', threeOfFour[3].d_rmssd7_n, 3);
+      var four = derive(rows([{ d: 0, rmssd: 25 }, { d: 1 }, { d: 2 }, { d: 3 }]));
+      T.ok('CONTROL · four readings publish d_ari = 50 / mean(25,50,50,50)', near(four[3].d_ari, 50 / 43.75), 'got ' + four[3].d_ari);
+      T.eq('CONTROL · …with a count of four', four[3].d_rmssd7_n, 4);
+      var bare = derive(
+        rows([
+          { d: 0, blank: 'rmssd' },
+          { d: 1, blank: 'rmssd' }
+        ])
+      );
+      T.eq('a window with NO reading has a null count, never a 0 standing for a covered window', bare[1].d_rmssd7_n, null);
+      T.ok('…and no rolling mean', isNaN(bare[1].d_rmssd_rolling_ln), 'got ' + bare[1].d_rmssd_rolling_ln);
+
+      /* ── B4 · the recovery debt travels with its denominator ─────────────────────────────────── */
+      var specs = [{ d: 0 }, { d: 1 }, { d: 2 }, { d: 3, rmssd: 20 }, { d: 4 }];
+      for (var d = 5; d < 14; d++) specs.push({ d: d, blank: 'rmssd' });
+      var fort = derive(rows(specs));
+      T.ok('day 3 is the first measured ARI day: 20 / mean(50,50,50,20)', near(fort[3].d_ari, 20 / 42.5), 'got ' + fort[3].d_ari);
+      T.eq('a debt of 1 over ONE measured day says so', fort[3].d_recovery_debt + '/' + fort[3].d_recovery_debt_n, '1/1');
+      T.eq('a second measured day moves the denominator, not the debt', fort[4].d_recovery_debt + '/' + fort[4].d_recovery_debt_n, '1/2');
+      T.eq('nine blank days later the debt is still counted over TWO days, not fourteen', fort[13].d_recovery_debt + '/' + fort[13].d_recovery_debt_n, '1/2');
+      T.ok('CONTROL · before any measured ARI day the debt refuses', isNaN(fort[2].d_recovery_debt), 'got ' + fort[2].d_recovery_debt);
+      T.eq('…and its count is null there', fort[2].d_recovery_debt_n, null);
+      /* The debt's own same-day tie-break: the evening row of day 3 carries no ARI, the morning row does. */
+      var eve = derive(rows([{ d: 0 }, { d: 1 }, { d: 2 }, { d: 3, rmssd: 20 }, { d: 3, h: 1, blank: 'rmssd' }]));
+      T.ok('CONTROL · the blank evening row has no ARI of its own', isNaN(eve[4].d_ari), 'got ' + eve[4].d_ari);
+      T.eq('the debt on a blank evening row still counts that day’s measured ARI', eve[4].d_recovery_debt + '/' + eve[4].d_recovery_debt_n, '1/1');
+
+      /* ── the other rolling readings take the same tie-break ──────────────────────────────────── */
+      var st = derive(
+        rows([
+          { d: 0, stress: 7 },
+          { d: 0, h: 1, blank: 'stress' },
+          { d: 1, stress: 2 }
+        ])
+      );
+      T.eq('Stress AUC keeps the reading a blank later session sat on top of', st[2].d_stress_auc + ' over ' + st[2].d_stress_auc_n, '9 over 2');
+      var sd = derive(
+        rows([
+          { d: 0, sdnn: 40 },
+          { d: 0, h: 1, blank: 'sdnn' },
+          { d: 1, sdnn: 60 }
+        ])
+      );
+      T.ok('the SDNN z-score keeps it too: (60 − 50) / sd(40,60)', near(sd[2].d_sdnn_z, 10 / Math.sqrt(200)), 'got ' + sd[2].d_sdnn_z);
+      var pn = derive(
+        rows([
+          { d: 0, pnn50: 10 },
+          { d: 0, h: 1, blank: 'pnn50' },
+          { d: 1, pnn50: 12 },
+          { d: 2, pnn50: 14 }
+        ])
+      );
+      T.ok('the pNN50 slope keeps it: three readings two units a day apart', near(pn[3].d_pnn50_slope, 2), 'got ' + pn[3].d_pnn50_slope);
+      var moSpecs = [
+        { d: 0, rmssd: 10 },
+        { d: 0, h: 1, blank: 'rmssd' }
+      ];
+      for (var m = 1; m < 5; m++) moSpecs.push({ d: m, rmssd: 10 * Math.exp(m) });
+      var mo = derive(rows(moSpecs));
+      T.ok('the 14-day momentum keeps it: five readings on ln-slope 1', near(mo[5].d_hrv_momentum, 1), 'got ' + mo[5].d_hrv_momentum);
+      var acSpecs = [
+        { d: 0, stress: 1 },
+        { d: 0, h: 1, blank: 'stress' }
+      ];
+      [2, 1, 3, 2].forEach(function (v, k) {
+        acSpecs.push({ d: k + 1, stress: v });
+      });
+      var ac = derive(rows(acSpecs));
+      T.ok('the stress autocorrelation keeps it: four day-pairs, not two', isFinite(ac[5].d_stress_ac), 'got ' + ac[5].d_stress_ac);
+
+      /* ── the render half, from the shipped bytes ─────────────────────────────────────────────── */
+      var rnd = (env.sources || {})['hrvdex-render.js'];
+      if (!rnd) {
+        T.skip('hrvdex-render.js source', 'not in env.sources this lane');
+        return;
+      }
+      var mc = /\n(function _ariCoverage\(r\) \{[\s\S]*?\n\})\n/.exec(rnd);
+      T.ok('the alert coverage note is extractable from hrvdex-render.js', !!mc, mc ? 'found' : 'the anchor stopped matching — this leg tested nothing');
+      if (mc) {
+        var cov = new Function(mc[1] + '\n return _ariCoverage;')();
+        T.eq('an alert names a baseline of four measured days', cov({ d_rmssd7_n: 4 }), ' (4 measured days of 7)');
+        T.eq('…and one day in the singular', cov({ d_rmssd7_n: 1 }), ' (1 measured day of 7)');
+        T.eq('a null count adds nothing, it does not print a 0', cov({ d_rmssd7_n: null }), '');
+        T.eq('a row with no count adds nothing', cov({}), '');
+      }
+      T.eq('both Recovery Index alerts carry the note', (rnd.match(/\$\{_ariCoverage\(r\)\}/g) || []).length, 2);
+      T.ok('the below-baseline alert states its coverage', /below 7-day baseline\$\{_ariCoverage\(r\)\}/.test(rnd));
+      T.ok('the above-baseline alert states its coverage', /above 7-day mean\$\{_ariCoverage\(r\)\}/.test(rnd));
+      T.ok('the debt chip no longer prints a fixed /14d denominator', !/Recovery debt \$\{debt\}\/14d/.test(rnd));
+      T.ok(
+        '…it prints the measured-day count the DSP published',
+        /num\(r\.d_recovery_debt_n\)/.test(rnd) && /Recovery debt \$\{debt\}\$\{debtN != null \? '\/' \+ debtN \+ ' measured days \(14d window\)' : ''\}/.test(rnd)
+      );
+      T.ok('the rMSSD coverage count is a TABLE_COLS column', /key: 'd_rmssd7_n'/.test(rnd));
+      T.ok('the debt coverage count is a TABLE_COLS column', /key: 'd_recovery_debt_n'/.test(rnd));
+    });
 
     /* ════ ∅ THE BAEVSKY AP RESTED ON FIVE NUMBERS NOBODY ENTERED ════════════════════════════
        Residue row 2026-11-28-hrvdex-baevsky-ap-from-population-defaults. Two of the seven terms are
@@ -65929,8 +66118,11 @@
          readings the 7-day stress sum covers. A sum stays defined over one reading, so the value
          travels with its coverage count rather than refusing. The 21 digests below each gained
          exactly 1 column and exactly 4.0, measured with the new column excluded: every digest then
-         reproduced its old literal, so the new column is the whole delta and n is 4 in all 21. */
-      T.eq('computeDerived still produces 65 derived columns', produced.length, 65);
+         reproduced its old literal, so the new column is the whole delta and n is 4 in all 21.
+         65 → 67 (Tern batch 54, HV-1): d_rmssd7_n and d_recovery_debt_n, the counts of measured
+         readings behind the Recovery Index with its two rolling rMSSD columns, and behind the
+         recovery debt. Each digest that holds a finite count gained it and nothing else. */
+      T.eq('computeDerived still produces 67 derived columns', produced.length, 67);
     });
 
     group('HRVDex recovery debt — a window with no measured ARI day is absent, not 0 (residue 2026-11-08)', 'hrvdex-dsp · absence · known-answer', function (T) {
@@ -66595,27 +66787,27 @@
         return n2 + '/' + Math.round(s * 1e6) / 1e6;
       };
       var DIGESTS = [
-        ['_hr', '48/1537.61639'], // ∅ 49 → 48: d_ortho now refuses a 0 bpm HR; the checksum is unchanged, so nothing else moved
-        ['_meanRR', '47/643.082438'],
-        ['_sdnn', '45/1543.039731'], // d_sd2 was a finite 0, so the sum holds and the count drops by one
+        ['_hr', '50/1542.61639'], // ∅ 49 → 48: d_ortho now refuses a 0 bpm HR; the checksum is unchanged, so nothing else moved
+        ['_meanRR', '49/648.082438'],
+        ['_sdnn', '47/1548.039731'], // d_sd2 was a finite 0, so the sum holds and the count drops by one
         ['_rmssd', '43/1456.605837'], // §∅ unit shrabs: an absent rMSSD now drops d_vo2_hrv and d_vo2_roll7 too
-        ['_mxdmn', '52/1620.09515'],
-        ['_pnn50', '52/2106.436466'],
-        ['_amo50', '52/1620.756307'],
-        ['_mode', '52/1620.756307'],
-        ['_totalPow', '49/1542.899399'],
-        ['_hf', '44/665.657608'],
-        ['_lf', '46/1605.406149'],
-        ['_vlf', '50/1613.49236'],
-        ['_stress', '45/1569.956881'],
-        ['_energy', '44/1663.635281'],
-        ['_focus', '46/1667.970349'],
-        ['_sns', '46/1665.314502'],
-        ['_psns', '45/1663.363304'],
-        ['_coherence', '44/1566.211306'],
-        ['_hrv', '53/1671.743149'],
-        ['_cv', '53/1671.743149'],
-        ['_spanMin', '53/1671.743149']
+        ['_mxdmn', '54/1625.09515'],
+        ['_pnn50', '54/2111.436466'],
+        ['_amo50', '54/1625.756307'],
+        ['_mode', '54/1625.756307'],
+        ['_totalPow', '51/1547.899399'],
+        ['_hf', '46/670.657608'],
+        ['_lf', '48/1610.406149'],
+        ['_vlf', '52/1618.49236'],
+        ['_stress', '47/1574.956881'],
+        ['_energy', '46/1668.635281'],
+        ['_focus', '48/1672.970349'],
+        ['_sns', '48/1670.314502'],
+        ['_psns', '47/1668.363304'],
+        ['_coherence', '46/1571.211306'],
+        ['_hrv', '55/1676.743149'],
+        ['_cv', '55/1676.743149'],
+        ['_spanMin', '55/1676.743149']
       ];
       for (var q = 0; q < DIGESTS.length; q++) {
         T.eq('absent ' + DIGESTS[q][0] + ' → the surviving columns still compute the same values', digest(DIGESTS[q][0]), DIGESTS[q][1]);
@@ -102557,15 +102749,14 @@
         );
         T.ok(
           'SDNN rolling filter is symmetric with rmssd7 (drops null/≤0)',
-          /const\s+sdnn7\s*=\s*window7\.map\(\(?x\)?\s*=>\s*x\._sdnn\)\.filter\(\(?v\)?\s*=>\s*!isNaN\(v\)\s*&&\s*v\s*>\s*0\)/.test(dsp)
+          /const\s+sdnn7\s*=\s*_dayWindow\(arr, i, 7, _hasSdnn\)\s*\.map\(\(?x\)?\s*=>\s*x\._sdnn\)\s*\.filter\(\(?v\)?\s*=>\s*!isNaN\(v\)\s*&&\s*v\s*>\s*0\)/.test(dsp)
         );
         T.ok('d_sdnn_z gates on the row’s OWN _sdnn presence (absent row → NaN, no fabricated z)', /d_sdnn_z\s*=\s*\(?r\._sdnn\s*>\s*0\s*&&\s*stdSDNN7\s*>\s*0\)?/.test(dsp));
         // FOLLOWUPS §2: the pNN50 rolling slope drops an ABSENT (null) day but KEEPS a real 0 (pNN50=0
         // is physiological) — Number.isFinite, not !isNaN (which coerced null→0 and polluted the slope).
         T.ok(
           'pNN50 rolling slope uses Number.isFinite (keep real 0, drop absent null) — §2 followups',
-          /pnn507\s*=\s*window7\.map\(\(?x\)?\s*=>\s*x\._pnn50\)\.filter\(\(?v\)?\s*=>\s*Number\.isFinite\(v\)\)/.test(dsp) &&
-            /window7\.filter\(\(?x\)?\s*=>\s*Number\.isFinite\(x\._pnn50\)\)/.test(dsp)
+          /pnn50rows7\s*=\s*_dayWindow\(arr, i, 7, _hasPnn50\)\.filter\(_hasPnn50\)/.test(dsp) && /_hasPnn50\s*=\s*\(?x\)?\s*=>\s*Number\.isFinite\(x\._pnn50\)/.test(dsp)
         );
       }
       if (app2) {

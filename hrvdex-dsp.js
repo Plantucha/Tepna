@@ -125,24 +125,43 @@
      inline walks produced. An undated row (`_tMs` not finite) can anchor no span, so its
      window is EMPTY and every rolling metric on that row reports absent. A dated row skips
      undated neighbours exactly as the day-key test did. The array is ascending by `_tMs`,
-     so the first row older than the floor ends the walk. */
-  function _dayWindow(arr, i, days) {
+     so the first row older than the floor ends the walk.
+
+     `carries` (optional) names the reading the caller will take from the window. A day with two
+     sessions kept its LATEST row whatever that row measured, so a blank evening session removed
+     the morning reading of the same day: the same two readings gave a different 7-day mean when
+     only their time of day changed. With `carries`, a day keeps its latest row that carries the
+     reading, and falls back to its latest row when none does. So the DAY count is the same with
+     or without it, and a window read with no `carries` is unchanged. */
+  function _dayWindow(arr, i, days, carries) {
     const out = [];
     const anchor = arr[i] && isFinite(arr[i]._tMs) ? Math.floor(arr[i]._tMs / 86400000) : null;
     if (anchor == null) return out;
-    const seen = new Set();
+    const kept = new Map();
     for (let j = i; j >= 0; j--) {
       const t = arr[j]._tMs;
       if (!isFinite(t)) continue;
       if (anchor - Math.floor(t / 86400000) > days - 1) break;
       const k = utcDayKey(t);
-      if (!seen.has(k)) {
-        seen.add(k);
-        out.unshift(arr[j]);
+      const slot = kept.get(k);
+      if (!slot) {
+        const fresh = { row: arr[j], has: !carries || !!carries(arr[j]) };
+        kept.set(k, fresh);
+        out.unshift(fresh);
+      } else if (!slot.has && carries(arr[j])) {
+        slot.row = arr[j];
+        slot.has = true;
       }
     }
-    return out;
+    return out.map((slot) => slot.row);
   }
+  /* The readings the rolling pass takes, each stated ONCE: the window's tie-break and the filter
+     that follows it must agree on what "carries a reading" means. */
+  const _hasRmssd = (x) => x._rmssd > 0;
+  const _hasSdnn = (x) => x._sdnn > 0;
+  const _hasStress = (x) => Number.isFinite(x._stress);
+  const _hasPnn50 = (x) => Number.isFinite(x._pnn50);
+  const _hasAri = (x) => Number.isFinite(x.d_ari);
 
   // PURE summary-CSV parser (Phase-9, SIGNAL-ADAPTER-FOLLOWUPS §4): READING split from
   // COMMITTING. Returns the parsed per-measurement rows ({_tMs, _rmssd, _sdnn, …}) with
@@ -1085,9 +1104,12 @@
     // Rolling windows  (`_rows`, not `allRows` — see the note on the pass above)
     _rows.forEach((r, i, arr) => {
       // v2.9 date-keyed, SPAN-BOUNDED since the row cited in `_dayWindow`
-      const window7 = _dayWindow(arr, i, 7);
-      const rmssd7 = window7.map((x) => x._rmssd).filter((v) => !isNaN(v) && v > 0);
-      const sdnn7 = window7.map((x) => x._sdnn).filter((v) => !isNaN(v) && v > 0); // Finding 1: symmetric w/ rmssd7 — drop null/≤0 (absent SDNN) so a fabricated 0 never biases meanSDNN7/stdSDNN7
+      const rmssd7 = _dayWindow(arr, i, 7, _hasRmssd)
+        .map((x) => x._rmssd)
+        .filter((v) => !isNaN(v) && v > 0);
+      const sdnn7 = _dayWindow(arr, i, 7, _hasSdnn)
+        .map((x) => x._sdnn)
+        .filter((v) => !isNaN(v) && v > 0); // Finding 1: symmetric w/ rmssd7 — drop null/≤0 (absent SDNN) so a fabricated 0 never biases meanSDNN7/stdSDNN7
       /* §∅ — `!isNaN(null)` is TRUE (null coerces to 0), so an ABSENT subjective Stress survived this
          filter and entered the window as a real 0. The sibling one line below was repaired for
          exactly this and names the mechanism — "§2 (FOLLOWUPS): drop absent (null), KEEP a real 0 …
@@ -1099,17 +1121,26 @@
          at all. Every ECGDex/Ganglior-ingested row lacks that column, so this is the COMMON case,
          not an edge. `Number.isFinite` drops absent and keeps a real 0, which is a legitimate
          Stress reading. */
-      const stress7 = window7.map((x) => x._stress).filter((v) => Number.isFinite(v));
-      const pnn507 = window7.map((x) => x._pnn50).filter((v) => Number.isFinite(v)); // §2 (FOLLOWUPS): drop absent (null), KEEP a real 0 (pNN50=0 is physiological); !isNaN(null) was true → a blank pNN50 polluted the slope as 0
+      const stress7 = _dayWindow(arr, i, 7, _hasStress)
+        .map((x) => x._stress)
+        .filter((v) => Number.isFinite(v));
+      const pnn50rows7 = _dayWindow(arr, i, 7, _hasPnn50).filter(_hasPnn50);
+      const pnn507 = pnn50rows7.map((x) => x._pnn50); // §2 (FOLLOWUPS): drop absent (null), KEEP a real 0 (pNN50=0 is physiological); !isNaN(null) was true → a blank pNN50 polluted the slope as 0
 
       const mean7rmssd = rmssd7.length ? rmssd7.reduce((a, b) => a + b, 0) / rmssd7.length : NaN;
       const mean7lnrmssd = rmssd7.length ? rmssd7.map((v) => Math.log(v)).reduce((a, b) => a + b, 0) / rmssd7.length : NaN;
-      r.d_ari = r._rmssd > 0 && mean7rmssd > 0 && window7.length >= 4 ? r._rmssd / mean7rmssd : NaN; // Finding 5: guard the row's OWN rMSSD (mirror d_sdnn_z) — a null numerator coerces to 0, rendering d_ari=0 RED and firing a false d_ari<0.85 "recovery collapse" alert on a no-reading night
+      /* ∅ — the coverage gate counts MEASURED READINGS. It counted day-rows (`window7.length`), so
+         four rows with one reading passed it: the 7-day mean WAS that one reading, the ratio was
+         exactly 1.00, and the hero read a green light from a baseline of one. `d_rmssd7_n` is the
+         count behind this ratio and behind the two rolling columns below; it is null when the
+         window holds no reading, never a 0 that stands for a covered window. */
+      r.d_rmssd7_n = rmssd7.length ? rmssd7.length : null;
+      r.d_ari = r._rmssd > 0 && mean7rmssd > 0 && rmssd7.length >= 4 ? r._rmssd / mean7rmssd : NaN; // Finding 5: guard the row's OWN rMSSD (mirror d_sdnn_z) — a null numerator coerces to 0, rendering d_ari=0 RED and firing a false d_ari<0.85 "recovery collapse" alert on a no-reading night
       r.d_rmssd_rolling_ln = mean7lnrmssd;
       /* ∅ — A 7-DAY SUM OVER A PARTIAL WINDOW IS REDUCED COVERAGE, NOT A DISCONTINUITY, so the
          owner ruling of 2026-09-17 annotates here instead of refusing. One measured reading used to
          publish a full-magnitude "Stress AUC 7d" with nothing beside it, while BOTH siblings gate
-         their own coverage — `d_ari` needs `window7.length >= 4` and `d_rmssd_cv7` needs `length > 1`.
+         their own coverage — `d_ari` needs `rmssd7.length >= 4` and `d_rmssd_cv7` needs `length > 1`.
          A sum stays defined over one reading, so the value travels with the count that produced it
          and the table prints that count (hrvdex-render.js TABLE_COLS). `_dayWindow` is span-bounded
          and holds no fixed row-per-day, so the count is CONTRIBUTING READINGS, never days. It is
@@ -1125,7 +1156,7 @@
 
       // Stress autocorrelation lag-1 (14-day window)
       // v2.9 date-keyed, SPAN-BOUNDED since the row cited in `_dayWindow`
-      const _win14ac = _dayWindow(arr, i, 14);
+      const _win14ac = _dayWindow(arr, i, 14, _hasStress);
       const ac_raw = _win14ac.map((x) => x._stress);
       const ac_pairs = [];
       for (let j = 0; j < ac_raw.length - 1; j++) {
@@ -1144,16 +1175,15 @@
 
       // pNN50 rolling slope (7d linear regression slope)
       if (pnn507.length > 2) {
-        const win_dates = window7.filter((x) => Number.isFinite(x._pnn50)).map((x) => x._tMs / 86400000);
-        const win_pnn = window7.filter((x) => Number.isFinite(x._pnn50)).map((x) => x._pnn50);
-        r.d_pnn50_slope = linRegSlope(win_dates, win_pnn);
+        const win_dates = pnn50rows7.map((x) => x._tMs / 86400000);
+        r.d_pnn50_slope = linRegSlope(win_dates, pnn507);
       } else r.d_pnn50_slope = NaN;
 
       // v2.9 date-keyed, SPAN-BOUNDED since the row cited in `_dayWindow`
-      const window14 = _dayWindow(arr, i, 14);
-      const lnrmssd14 = window14.filter((x) => x._rmssd > 0).map((x) => Math.log(x._rmssd));
+      const rmssdRows14 = _dayWindow(arr, i, 14, _hasRmssd).filter(_hasRmssd);
+      const lnrmssd14 = rmssdRows14.map((x) => Math.log(x._rmssd));
       if (lnrmssd14.length >= 5) {
-        const dates14 = window14.filter((x) => x._rmssd > 0).map((x) => x._tMs / 86400000);
+        const dates14 = rmssdRows14.map((x) => x._tMs / 86400000);
         r.d_hrv_momentum = linRegSlope(dates14, lnrmssd14);
       } else r.d_hrv_momentum = NaN;
 
@@ -1161,8 +1191,15 @@
       /* A window with NO measured ARI day is absent, not a debt of 0 (§∅). The old line published
          `.length` over an empty list, so a fortnight of unmeasured days read as a clean, green "0" —
          the same answer as a fully measured healthy fortnight. Same shape as `d_stress_auc` above. */
-      const ari14 = window14.map((x) => x.d_ari).filter((v) => !isNaN(v));
+      /* ∅ — and a window with ONE measured ARI day is reduced coverage, so the count travels with
+         its denominator. A debt of 0 over 1 day and a debt of 0 over 14 days were the same green
+         "0/14d"; `d_recovery_debt_n` is the number of measured ARI days the debt was counted over,
+         null exactly when the debt refuses. */
+      const ari14 = _dayWindow(arr, i, 14, _hasAri)
+        .map((x) => x.d_ari)
+        .filter((v) => Number.isFinite(v));
       r.d_recovery_debt = ari14.length ? ari14.filter((v) => v < 0.9).length : NaN;
+      r.d_recovery_debt_n = ari14.length ? ari14.length : null;
     });
   }
 
