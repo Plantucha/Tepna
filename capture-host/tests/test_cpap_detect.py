@@ -48,6 +48,35 @@ def test_marker_rejects_out_of_range_time():
     assert D.parse_use_marker("2026-08-24T12:00:99Z") is None
 
 
+# The four tests below read the BOUNDS of the two range guards (cpap_detect.py:54 and :56). The
+# tests above refuse 13, 40, 25 and 99, which every loosened bound still refuses, so each guard
+# needs the accepted value AT the bound and the refused value one step OUTSIDE it (Tern rows CD-1a
+# and CD-1b, board #11098). The expected markers are literals: a `calendar.timegm` call here would
+# recompute the implementation and pass whatever it did.
+
+
+def test_marker_ACCEPTS_the_FIRST_and_the_LAST_calendar_month_and_day():
+    assert D.parse_use_marker("2026-01-01T00:00:00Z") == 1767225600
+    assert D.parse_use_marker("2026-12-31T00:00:00Z") == 1798675200
+
+
+def test_marker_REFUSES_the_month_and_day_ONE_STEP_OUTSIDE_each_bound():
+    assert D.parse_use_marker("2026-00-01T00:00:00Z") is None
+    assert D.parse_use_marker("2026-08-00T00:00:00Z") is None
+    assert D.parse_use_marker("2026-08-32T00:00:00Z") is None
+
+
+def test_marker_ACCEPTS_midnight_and_the_LAST_SECOND_of_the_day():
+    assert D.parse_use_marker("2026-08-24T00:00:00Z") == 1787529600
+    assert D.parse_use_marker("2026-08-24T23:59:59Z") == 1787615999
+
+
+def test_marker_REFUSES_the_time_ONE_STEP_OUTSIDE_each_bound():
+    assert D.parse_use_marker("2026-08-24T24:00:00Z") is None
+    assert D.parse_use_marker("2026-08-24T12:60:00Z") is None
+    assert D.parse_use_marker("2026-08-24T12:00:60Z") is None
+
+
 # --- extract_fields ---------------------------------------------------------------------
 
 
@@ -116,6 +145,25 @@ def test_build_reachable_from_dict():
     assert obs.fg_state == TherapyState.THERAPY
 
 
+def test_build_reachable_carries_EVERY_FIELD_of_a_full_read():
+    """The test above reads one field of a partial read, so dropping any OTHER keyword at
+    cpap_detect.py:127-131 changed nothing observable (Tern row CD-2a, board #11098). Absence is
+    null here, and `None` is what a dropped field gives, so each field needs its own value."""
+    obs = D.build_observation(
+        {
+            "FGState": "Therapy",
+            "MaskPressure": 7.4,
+            "MachineMetrics": {"LastTherapyUseDateTime": "2026-08-24T21:48:55Z"},
+        },
+        4242,
+    )
+    assert obs.host_ms == 4242
+    assert obs.reachable is True
+    assert obs.fg_state == TherapyState.THERAPY
+    assert obs.last_therapy_use == 1787608135
+    assert obs.mask_pressure == 7.4
+
+
 # --- ShadowDetector.poll_once -----------------------------------------------------------
 
 
@@ -163,6 +211,19 @@ def test_poll_once_unreachable_read():
     det, sup = _detector([None])
     d = _run(det.poll_once())
     assert d.trigger == "unreachable_hold"
+
+
+def test_the_journal_row_carries_the_HOST_MS_THE_MONOTONIC_CLOCK_GAVE():
+    """`host_ms = int(self._mono() * 1000)` at cpap_detect.py:158 had no reader: every poll test
+    above asserts the decision, never the stamp, so the whole expression survived (Tern row CD-2b,
+    board #11098). `_detector`'s clock returns 1.0 on its first call and 2.0 on its second, so the
+    two rows pin the scale AND that each poll reads the clock again."""
+    writer = _Writer()
+    det, _ = _detector([{"FGState": "Standby"}, {"FGState": "Standby"}], writer=writer)
+    _run(det.poll_once())
+    _run(det.poll_once())
+    # host_ms is ROW_FIELDS[0], so it is the first cell of the semicolon row.
+    assert [r.split(";")[0] for r in writer.rows] == ["1000", "2000"]
 
 
 # --- ShadowDetector.run -----------------------------------------------------------------
