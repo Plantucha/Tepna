@@ -11982,6 +11982,112 @@
       T.eq('a null name is null', ms(null), null);
     });
 
+    /* ════ TERN BATCH 12 · THE TRIO WORKER PARSES THE RING BY THE CONTRACT (S-1, S-2, S-3) ════════
+       The real-night arm of `sensor-trio-worker.js` reads two vendor rows: the Polar `;` export (ISO)
+       and the O2Ring CSV (`HH:MM:SS DD/MM/YYYY`). Both built their instant with a bare `Date.UTC` over
+       regex groups, which §2.7 names as the defect — month 13 ROLLS into the next year instead of
+       refusing — and the ring parser hard-coded DMY with no file-level order lock (§3), while the same
+       vendor also ships MM/DD/YYYY and the sibling page `sensor-trio-power-analysis.js` already locks.
+       Neither runner evaluates a worker, so each parser is lifted out of the shipped source by an
+       anchored slice and run in a `new Function` realm; an absent marker FAILS rather than passing
+       quietly. S-3 is a NAME, not a number: the block and every τ_int are counted in indices of the
+       seconds the corners SHARE, so the payload no longer calls them seconds. */
+    group('Clock Contract §2.7/§3 · the sensor-trio worker ring and ISO row parsers', 'clock · sensor-trio-worker · known-answer', function (T) {
+      var src = (env.sources || {})['sensor-trio-worker.js'] || '';
+      T.ok('sensor-trio-worker.js is readable in this lane', !!src, 'not in env.sources — list it in BOTH LANES');
+      if (!src) return;
+      function lift(head, end) {
+        var i = src.indexOf(head);
+        T.ok('the slice marker is present · ' + head, i >= 0, 'marker moved: ' + head);
+        if (i < 0) return null;
+        var j = src.indexOf(end, i + head.length);
+        T.ok('the sliced function terminates · ' + head, j >= 0, 'no closing brace after ' + head);
+        return j < 0 ? null : src.slice(i, j) + end;
+      }
+      var parts = [
+        lift('function _mkTMs(', '\n}\n'),
+        lift('var _ISO_ROW =', ';\n'),
+        lift('function isoMs(', '\n}\n'),
+        lift('function _dmyLock(', '\n}\n'),
+        lift('function o2Ms(', '\n}\n'),
+        lift('function o2PulseMap(', '\n}\n')
+      ];
+      if (
+        parts.some(function (x) {
+          return !x;
+        })
+      ) {
+        T.ok('every parser slice lifted', false, 'a slice is missing — the rows below would vacuously pass');
+        return;
+      }
+      /* `secFloor` and `medMap` are not under test here, so the realm gets a faithful stub of each:
+         the floor the worker uses, and a map that keeps one reading per second. */
+      var W = new Function('secFloor', 'medMap', 'HR_MIN', 'HR_MAX', parts.join('\n') + '\nreturn { mk: _mkTMs, iso: isoMs, lock: _dmyLock, o2: o2Ms, pulse: o2PulseMap };')(
+        function (t) {
+          return Math.floor(t / 1000);
+        },
+        function (pairs) {
+          var m2 = new Map();
+          for (var i = 0; i < pairs.length; i++) m2.set(pairs[i][0], pairs[i][1]);
+          return m2;
+        },
+        30,
+        220
+      );
+      var u = function (v) {
+        return v == null ? null : new Date(v).toISOString().slice(0, 19);
+      };
+
+      /* ── S-1 · the range check, and the one overflow the contract allows ── */
+      T.eq('a real Polar ISO row dates where it says', u(W.iso('2026-06-10 23:24:00')), '2026-06-10T23:24:00');
+      T.eq('a fractional second survives the check', u(W.iso('2026-06-10T23:24:00.250')), '2026-06-10T23:24:00');
+      T.eq('month 13 is refused, never rolled into the next year', W.iso('2026-13-10 23:24:00'), null);
+      T.eq('a 31st of February is refused', W.iso('2026-02-31 23:24:00'), null);
+      T.eq('minute 99 is refused, which the date round-trip alone cannot see', W.iso('2026-06-10 23:99:00'), null);
+      T.eq('ISO 24:00:00, the one legal overflow, is the next midnight', u(W.mk(2026, 6, 10, 24, 0, 0, 0)), '2026-06-11T00:00:00');
+      T.eq('a ring row carrying month 13 is refused too', W.o2('23:24:00 10/13/2026', true), null);
+
+      /* ── S-2 · the order locks once for the whole file (§3) ── */
+      T.eq('a day field over 12 locks DMY', W.lock(['23:24:00 13/05/2026']), true);
+      T.eq('a month field over 12 locks MDY', W.lock(['23:24:00 05/13/2026']), false);
+      T.eq('an all-ambiguous file takes the §3 DMY default', W.lock(['23:24:00 05/12/2026']), true);
+      T.eq('a header row decides nothing, and the scan reads on', W.lock(['Time,SpO2,PR', '23:24:00 05/13/2026']), false);
+      T.eq('DMY reads 13/05 as May 13', u(W.o2('23:24:00 13/05/2026', true)), '2026-05-13T23:24:00');
+      T.eq('MDY reads 05/13 as May 13', u(W.o2('23:24:00 05/13/2026', false)), '2026-05-13T23:24:00');
+      T.eq('the ambiguous 12/05 follows the lock · DMY', u(W.o2('23:24:00 12/05/2026', true)), '2026-05-12T23:24:00');
+      T.eq('the ambiguous 12/05 follows the lock · MDY', u(W.o2('23:24:00 12/05/2026', false)), '2026-12-05T23:24:00');
+      T.eq('a caller that names no order takes the §3 default', W.o2('23:24:00 12/05/2026'), W.o2('23:24:00 12/05/2026', true));
+      /* The lock is FILE-level, which is the whole of §3: one unambiguous MDY row decides every
+         ambiguous row in the same file. Under the old parser the first row read month 13 and landed in
+         January 2027, and the second read 5 December. */
+      var map = W.pulse('Time,SpO2,PR\n23:24:00 05/13/2026,97,60\n23:25:00 05/12/2026,96,61\n');
+      T.ok('both rows of the MDY file parsed', !!map && map.size === 2, map ? 'size ' + map.size : 'no map');
+      if (map && map.size === 2) {
+        var got = Array.from(map.keys())
+          .sort(function (a, b) {
+            return a - b;
+          })
+          .map(function (sec) {
+            return u(sec * 1000);
+          });
+        T.eq('one MDY row dates the whole file, and the ambiguous row beside it is never 5 December', got.join(' · '), '2026-05-12T23:25:00 · 2026-05-13T23:24:00');
+      }
+
+      /* ── S-3 · the bootstrap block and τ_int publish the unit they are counted in ── */
+      T.ok('the payload no longer publishes a second count it never measured', /blockSamples:/.test(src) && !/blockSec:/.test(src), 'blockSec: must be gone and blockSamples: present');
+      T.ok('and every τ_int travels under the same name', /tauIntSamples:/.test(src) && !/tauIntSec:/.test(src), 'tauIntSec: must be gone');
+      var nsrc = (env.sources || {})['sensor-trio-night.js'] || '';
+      T.ok('sensor-trio-night.js is readable in this lane', !!nsrc, 'not in env.sources — list it in BOTH LANES');
+      if (nsrc) {
+        T.ok(
+          'the night caption reads the renamed keys',
+          /bt\.blockSamples/.test(nsrc) && /bt\.tauIntSamples/.test(nsrc) && !/bt\.blockSec/.test(nsrc),
+          'the caption still reads a key the worker no longer sends'
+        );
+        T.ok('and it states that a sample is a second only without a gap', /no gap/.test(nsrc), 'the caption must say what a sample is');
+      }
+    });
+
     /* THE APP AND RENDER SURFACES of the Clock-Contract re-audit (Shrike Item 22, 23 files: ten
        *-render.js, twelve *-app.js and resp-acc-analysis-app.js). Nineteen reports carried no finding
        and an independent scan agreed — no local getter, no local setter, no `Date.parse`, no
