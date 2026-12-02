@@ -29,11 +29,23 @@ CAPTURE_UNIT = os.path.join(HERE, "deploy", "tepna-capture.service")
 WRAPPER = os.path.join(HERE, "deploy", "tepna-fold.sh")
 MANIFEST = os.path.join(HERE, "deploy", "check-system-files.sh")
 INSTALLER = os.path.join(HERE, "deploy", "install-services.sh")
+CONFIG = os.path.join(HERE, "config.example.yaml")
 
 
 def _read(path):
     with open(path, encoding="utf-8") as f:
         return f.read()
+
+
+def _seconds(spec):
+    """A systemd time span in the forms these units write: `10min`, `30s`, or a bare second count."""
+    m = re.fullmatch(r"([0-9]+)(min|s|)", spec.strip())
+    return int(m.group(1)) * (60 if m.group(2) == "min" else 1)
+
+
+def _harvest_hours():
+    """Every uncommented `at_hour` in the shipped config. `cpap.at_hour` is the SD harvest hour."""
+    return [int(h) for h in re.findall(r"^  at_hour: ([0-9]+)", _read(CONFIG), re.M)]
 
 
 def _directives(path):
@@ -94,6 +106,28 @@ def test_the_fold_runs_unprivileged_and_sees_only_srv_tepna():
 
 def test_a_wedged_fold_ends_instead_of_holding_the_next_firing():
     assert int(_directives(FOLD_UNIT)["TimeoutStartSec"]) > 0
+
+
+def test_the_time_span_reader_handles_every_form_these_units_write():
+    assert (_seconds("10min"), _seconds("600"), _seconds("30s")) == (600, 600, 30)
+
+
+def test_the_cap_ENDS_the_fold_before_the_SD_harvest_it_shares_a_radio_with():
+    """THREE FILES, ONE DECISION: the timer's firing, this cap, and `cpap.at_hour`. The box has one
+    radio, and the harvest is the protected job, so the fold's whole budget is the gap between the
+    latest firing and that hour. At the old 10800 s cap the folds of 2026-11-30 and 2026-12-01 ended
+    13:09:56 and 13:02:22, inside the harvest hour tepna-fold.timer's header says the fold stays well
+    before. A cap read as a round number cannot carry that, so this reads the window."""
+    hours = _harvest_hours()
+    assert hours == [13], f"one uncommented cpap.at_hour, read {hours}"
+    timer = _directives(FOLD_TIMER)
+    fires_h = int(timer["OnCalendar"].split()[-1].split(":")[0])
+    window_s = (hours[0] - fires_h) * 3600 - _seconds(timer["RandomizedDelaySec"])
+    cap_s = int(_directives(FOLD_UNIT)["TimeoutStartSec"])
+    assert cap_s < window_s, (
+        f"TimeoutStartSec={cap_s} runs the fold to {fires_h}:00 + {cap_s}s, past the {hours[0]}:00 "
+        f"harvest; the latest firing leaves {window_s}s"
+    )
 
 
 def test_the_unit_names_its_own_journal_scope():
