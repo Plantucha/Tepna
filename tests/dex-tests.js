@@ -27326,6 +27326,231 @@
       T.eq('hook-contract --probe-bytes still runs through a symlink', hc.status, 0);
       T.ok('…and prints the size rather than nothing', /\d{4,}/.test(String(hc.out)), JSON.stringify(String(hc.out).slice(0, 80)));
     });
+    /* ── TERN BATCH 14 · THE GRADE EACH NUMBER WEARS ────────────────────────────────────────────────
+       Eight verified findings over three files: an `EV[k] || EV.lag` fallback that dressed an unknown
+       key in the LAG's grade and the LAG's citation (F-4, P-2), an `EV` map whose tiers were never held
+       against the published vocabulary (P-3), one `drift` key grading four different quantities (F-5),
+       a gate verdict with no grade at all on the page that shows it most (F-1, F-2), a prose figure no
+       card could reach (P-5), and a cell that printed a drift in ms without saying which drift (G-4).
+
+       The `evb` fix is a TWIN — two anonymous IIFEs with no shared module — so the parity assertion
+       below is what keeps the two halves one fix. `pat-feasibility.js` exports nothing, so its `EV` map
+       and `evb` are lifted out by anchored slice and executed in a `new Function` realm, the same
+       pattern the worker groups use. */
+    group('PAT pages · the grade each number wears (Tern batch 14)', 'pat · badges · evidence · census · plant', function (T) {
+      var S = env.sources || {};
+      var fSrc = S['pat-feasibility.js'],
+        cSrc = S['pat-classic-vs-fused.js'],
+        gSrc = S['pat-gate.js'];
+      T.ok(
+        'all three PAT sources are wired into this lane',
+        !!fSrc && !!cSrc && !!gSrc,
+        'pat-feasibility.js / pat-classic-vs-fused.js / pat-gate.js missing from env.sources — every scan below would read nothing and pass vacuously'
+      );
+      if (!fSrc || !cSrc || !gSrc) return;
+
+      // ── F-4 · P-2 — the borrow is gone from BOTH copies ──────────────────────────────────────────
+      /* The scan pins the ASSIGNMENT, not the string: both files quote `EV[k] || EV.lag` in the comment
+         that explains why it is gone, and a looser pattern would red on its own explanation. */
+      T.ok('pat-feasibility.js no longer borrows the lag grade for an unknown key', !/var e = EV\[k\]\s*\|\|\s*EV\.lag/.test(fSrc), 'the `|| EV.lag` fallback is back');
+      T.ok('pat-classic-vs-fused.js no longer borrows it either', !/var e = EV\[k\]\s*\|\|\s*EV\.lag/.test(cSrc), 'the `|| EV.lag` fallback is back');
+      T.ok('both look the key up and nothing else', /var e = EV\[k\];/.test(fSrc) && /var e = EV\[k\];/.test(cSrc), 'the plain lookup is not there');
+
+      /* The lift: `var EV = { … }` through the end of `evb`, executed with a stub registry. The slice is
+         anchored on text the files must keep, and a failed anchor is a RED below, never a skip. */
+      var VOCAB = { measured: 1, validated: 1, emerging: 1, experimental: 1, heuristic: 1 };
+      function liftEvb(src, withRegistry) {
+        var i = src.indexOf('  var EV = {'),
+          j = src.indexOf('function evb(k) {', i);
+        if (i < 0 || j < 0) return null;
+        var k = src.indexOf('\n  }\n', j);
+        if (k < 0) return null;
+        var warns = [];
+        var host = withRegistry
+          ? {
+              MetricRegistry: {
+                EVIDENCE: VOCAB,
+                badge: function (tier, cite) {
+                  return '<span class="ev ev-' + tier + '" title="' + cite + '"></span>';
+                }
+              }
+            }
+          : {};
+        var con = {
+          warn: function (m) {
+            warns.push(String(m));
+          }
+        };
+        var R = new Function('self', 'console', src.slice(i, k + 5) + '\n  return { EV: EV, evb: evb };')(host, con);
+        R.warns = warns;
+        return R;
+      }
+      var REALMS = [
+        { name: 'pat-feasibility.js', src: fSrc },
+        { name: 'pat-classic-vs-fused.js', src: cSrc }
+      ];
+      REALMS.forEach(function (r) {
+        r.R = liftEvb(r.src, true);
+        T.ok(r.name + ': the EV map and evb lift into a realm', !!r.R && typeof r.R.evb === 'function', 'the anchored slice found no EV map or no evb — the assertions below would read nothing');
+      });
+      if (!REALMS[0].R || !REALMS[1].R) return;
+
+      REALMS.forEach(function (r) {
+        var R = r.R;
+        T.eq(r.name + ': an unknown badge key draws no disc at all', R.evb('noSuchQuantity'), '');
+        T.ok(
+          r.name + ': and the warning names the key it refused',
+          R.warns.some(function (w) {
+            return /noSuchQuantity/.test(w);
+          }),
+          'warnings: ' + R.warns.join(' | ')
+        );
+        T.ok(r.name + ': a defined key still draws its own tier and its own cite', /ev-experimental/.test(R.evb('lag')) && /not validated against a reference/.test(R.evb('lag')), R.evb('lag'));
+        /* PLANT — the exact shape P-3 describes: a tier that LOOKS published and is not. `badge()`
+           coerces it to `experimental` in silence, so the check has to happen before the call. */
+        R.EV.plantedBadTier = ['validated ', 'a trailing space is a typo, not a tier'];
+        T.eq(r.name + ': PLANT — a tier outside the published vocabulary draws no disc', R.evb('plantedBadTier'), '');
+        T.ok(
+          r.name + ': and the warning names the tier it refused',
+          R.warns.some(function (w) {
+            return /plantedBadTier/.test(w) && /vocabulary/.test(w);
+          }),
+          'warnings: ' + R.warns.join(' | ')
+        );
+        /* PLANT — the defect itself: under the old fallback this key rendered the lag's disc. The two
+           sides have to differ, or the test proves nothing about the borrow. */
+        T.ok(r.name + ': PLANT — the old fallback would have drawn the lag here, and now nothing is drawn', R.evb('lag') !== '' && R.evb('typoKey') === '', 'lag: ' + R.evb('lag'));
+        var badTiers = Object.keys(R.EV).filter(function (k) {
+          return k !== 'plantedBadTier' && !VOCAB[R.EV[k][0]];
+        });
+        T.eq(r.name + ': every declared tier is published vocabulary', badTiers.join(' '), '');
+        T.ok(r.name + ': and the map it checked is not empty', Object.keys(R.EV).length >= 14, Object.keys(R.EV).length + ' keys');
+        var noReg = liftEvb(r.src, false);
+        T.eq(r.name + ': with no MetricRegistry the disc is absent, not a throw', noReg && noReg.evb('lag'), '');
+      });
+
+      /* The two `evb` halves must stay one fix. Only the page name inside the warning prefix may differ,
+         so the comparison normalises that and nothing else. */
+      function evbBody(src) {
+        var j = src.indexOf('  var _evWarned = {};');
+        var k = src.indexOf('\n  }\n', src.indexOf('function evb(k) {', j));
+        return j < 0 || k < 0 ? '' : src.slice(j, k + 5).replace(/'\[PAT[^']*'/, "'[PAGE]'");
+      }
+      T.ok('the two evb copies are byte-identical apart from the page name', evbBody(fSrc) !== '' && evbBody(fSrc) === evbBody(cSrc), 'the twin fix has drifted apart');
+
+      // ── the census: every badge key either page ASKS FOR is defined ───────────────────────────────
+      /* A tokenizer, not a hand-advanced index (CLAUDE.md §🧪): it walks each `hcard(` / `card(` call to
+         its closing paren, tracking quotes and nesting, and reads the last top-level argument. */
+      function census(src, pat) {
+        var re = new RegExp(pat, 'g'),
+          keys = [],
+          sites = 0,
+          m;
+        while ((m = re.exec(src))) {
+          var depth = 1,
+            q = null,
+            args = [''],
+            closed = false;
+          for (var j = re.lastIndex; j < src.length; j++) {
+            var ch = src[j];
+            if (q) {
+              if (ch === '\\') {
+                args[args.length - 1] += ch + src[j + 1];
+                j++;
+                continue;
+              }
+              if (ch === q) q = null;
+              args[args.length - 1] += ch;
+              continue;
+            }
+            if (ch === "'" || ch === '"' || ch === '`') {
+              q = ch;
+              args[args.length - 1] += ch;
+              continue;
+            }
+            if (ch === '(' || ch === '[' || ch === '{') depth++;
+            else if (ch === ')' || ch === ']' || ch === '}') {
+              depth--;
+              if (depth === 0) {
+                closed = true;
+                break;
+              }
+            }
+            if (ch === ',' && depth === 1) {
+              args.push('');
+              continue;
+            }
+            args[args.length - 1] += ch;
+          }
+          if (!closed) continue;
+          sites++;
+          var lit = /^'([^']*)'$/.exec(args[args.length - 1].trim());
+          if (lit) keys.push(lit[1]);
+        }
+        for (var e of src.matchAll(/\bevb\('([^']+)'\)/g)) keys.push(e[1]);
+        return { sites: sites, keys: keys };
+      }
+      function undefinedKeys(c, EV) {
+        return Array.from(
+          new Set(
+            c.keys.filter(function (k) {
+              return !EV[k];
+            })
+          )
+        ).sort();
+      }
+      var cf = census(fSrc, '\\bhcard\\('),
+        cc = census(cSrc, '(?:^|[^A-Za-z0-9_$.])card\\(');
+      T.ok('the census reached pat-feasibility.js cards at all', cf.sites >= 40 && cf.keys.length >= 36, cf.sites + ' call sites, ' + cf.keys.length + ' keyed');
+      T.ok('and pat-classic-vs-fused.js cards at all', cc.sites >= 30 && cc.keys.length >= 27, cc.sites + ' call sites, ' + cc.keys.length + ' keyed');
+      T.eq('every badge key pat-feasibility.js asks for is defined', undefinedKeys(cf, REALMS[0].R.EV).join(' '), '');
+      T.eq('every badge key pat-classic-vs-fused.js asks for is defined', undefinedKeys(cc, REALMS[1].R.EV).join(' '), '');
+      T.eq('PLANT — a misspelled key is what this census is for', undefinedKeys({ keys: cf.keys.concat(['driftStatt']) }, REALMS[0].R.EV).join(' '), 'driftStatt');
+
+      // ── F-5 — one key per quantity ───────────────────────────────────────────────────────────────
+      var FEV = REALMS[0].R.EV;
+      T.ok('the one `drift` grade that covered four quantities is gone', !FEV.drift, 'EV.drift is back');
+      T.ok('the gated step, the ppm rate and the fit shape each hold their own grade', !!FEV.driftStat && !!FEV.driftRate && !!FEV.driftShape, 'a quantity is still unkeyed');
+      T.ok(
+        'and each cite names the quantity it grades',
+        /p95 step/.test(FEV.driftStat[1]) && /ppm/.test(FEV.driftRate[1]) && /R²/.test(FEV.driftShape[1]),
+        [FEV.driftStat[1], FEV.driftRate[1], FEV.driftShape[1]].join(' | ')
+      );
+      T.eq('the ppm card asks for the rate', /ppm\.n \? C\.amber : C\.mut,\s*'driftRate'/.test(fSrc), true);
+      T.eq('the three gated-statistic cards ask for the statistic', (fSrc.match(/'driftStat'/g) || []).length, 3);
+      T.eq('and the one shape card asks for the shape', (fSrc.match(/'driftShape'/g) || []).length, 1);
+
+      // ── F-1 · F-2 — the verdict carries a grade now ──────────────────────────────────────────────
+      T.ok('the gate verdict has a grade on this page at last', !!FEV.verdict, 'EV.verdict is missing');
+      T.eq('and it is the grade the sibling page gives the same gate', FEV.verdict[0], REALMS[1].R.EV.verdict[0]);
+      T.ok('the nights-table Gate cell draws the badge and escapes the text it writes', /vd\.innerHTML = evb\('verdict'\) \+ ' ' \+ escHtml\(/.test(fSrc), 'the cell lost its badge or its escaping');
+      T.ok('and the cell no longer writes the drift figure through textContent', !/vd\.textContent = cell\.text/.test(fSrc), 'the unbadged plain-text write is back');
+      T.ok('the focus verdict label carries the badge', /class="vlabel"[\s\S]{0,120}evb\('verdict'\)/.test(fSrc), 'the focus card label is unbadged');
+      T.eq('the row, the focus card and the verdict-of-verdicts all carry it', (fSrc.match(/evb\('verdict'\)/g) || []).length, 3);
+
+      // ── P-5 — the one number that sat outside every card ─────────────────────────────────────────
+      var CEV = REALMS[1].R.EV;
+      T.ok('the planted sensitivity figure has a grade', !!CEV.plant, 'EV.plant is missing');
+      T.eq('graded measured, because its input is a deterministic plant', CEV.plant[0], 'measured');
+      T.ok('and the cite says what it is not', /not a measurement of a person/.test(CEV.plant[1]), CEV.plant[1]);
+      T.ok('the note asks for that grade', /known-answer night, ' \+\s*\n?\s*evb\('plant'\)/.test(cSrc), "the note does not call evb('plant')");
+      T.ok('and the note still quotes the figure it grades', /12\.5/.test(cSrc) && /220/.test(cSrc) && /222/.test(cSrc), 'the sensitivity figure is gone');
+
+      // ── G-4 — the cell names the statistic the bar judged ────────────────────────────────────────
+      T.ok('pat-gate.js is the one place the cell text is composed', /function verdictCell/.test(gSrc));
+      if (env.PATGate && env.PATGate.verdictCell) {
+        var cStep = env.PATGate.verdictCell({ vd: { label: 'FEASIBLE', tier: 'go' }, cp: { ok: true, stepP95: 22, driftRange: 135, binsTotal: 9 } });
+        T.ok('the figure beside the label now says it is a range', /FEASIBLE · range 135ms/.test(cStep.text), cStep.text);
+        T.ok('and the title names the statistic the bar judged, with its bar', /the bar judged p95 step between adjacent 5-min bins: 22 ms against 60 ms/.test(cStep.title), cStep.title);
+        T.ok('PLANT — the judged number is NOT the figure in the cell, which is why the cell had to say which', !/· 22ms/.test(cStep.text), cStep.text);
+        var cRange = env.PATGate.verdictCell({ vd: { label: 'FEASIBLE', tier: 'go' }, cp: { ok: true, driftRange: 40, binsTotal: 5 } });
+        T.ok('a caller that publishes no step is told the range IS the judged statistic', /range of the 5-min lag medians: 40 ms/.test(cRange.title), cRange.title);
+        var cNone = env.PATGate.verdictCell({ vd: { label: 'DRIFT NOT MEASURED', tier: 'no' }, cp: { ok: true, driftRange: 0, binsTotal: 1 } });
+        T.ok('a one-bin night prints no figure and the title says why', !/range/.test(cNone.text) && /a range needs two/.test(cNone.title), cNone.text + ' || ' + cNone.title);
+      } else {
+        T.ok('PATGate.verdictCell is reachable in this lane', false, 'the three G-4 assertions did not run');
+      }
+    });
     /* ════ THE HAT ROWS RENDER THE PER-CORNER STATUS (PAT-HAT-DRIFT-DIFFERENCED, 2026-09-27) ═════════
        A negative solved variance has TWO different meanings and the page used to print one word for both.
        `patHatCornerStatus` separates them: a CI that spans 0 means the data are consistent with

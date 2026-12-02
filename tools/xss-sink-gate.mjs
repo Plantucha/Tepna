@@ -324,6 +324,18 @@ export const ALLOW = [
     match: "box.innerHTML = emptyState('\u25a6', 'No timeline yet', 'The dated exports",
     reason:
       'the §2.6 refusal arm of renderTimeline, added when the timeline stopped answering an absent axis with Date.now(). All three arguments are literal strings written here — the glyph, the heading and the reason — so no record, node name, file name or event string reaches the call. emptyState interpolates its parameters into markup, and escaping them would escape the markup itself, which is the limit this table exists for. The sibling write at the top of the same function is the same statement over the same three literals.'
+  },
+  {
+    file: 'pat-feasibility.js',
+    match: "vd.innerHTML = evb('verdict') + ' ' + escHtml(cell.text",
+    reason:
+      "the nights-table Gate cell, read when Tern batch 14 F-1 gave it the badge it never had. The whole text goes through escHtml(), which this file declares over & < > \" and which localEscapers credits here, so `cell.text` and `vdTail` are escaped. The one raw-markup term is evb('verdict'), which is MetricRegistry.badge() over one static EV key, and that helper escapes its own attributes. `cell` is PATGate.verdictCell's return, built from the gate's own label strings and Number.toFixed figures, and `vdTail` is one of two literals written here. No file name and no parsed cell reaches the markup."
+  },
+  {
+    file: 'pat-feasibility.js',
+    match: "vc.innerHTML = '<div class=\"vlabel\" style=\"color:' + tierColor(m.vd.tier) + '\">' + evb('verdict')",
+    reason:
+      "the focus-night verdict card, read when Tern batch 14 F-2 gave its label a grade. tierColor() maps m.vd.tier to one of three colour constants in this file and writes the tier nowhere. The label goes through escHtml(), which this file earns. evb('verdict') is MetricRegistry.badge() over one static EV key. notCertifiedSig() interpolates literal markup plus the gate's own refusal reason through the same escHtml(). So the only unescaped terms are a colour constant, badge markup and markup assembled in a builder, which is the limit this table exists for."
   }
 ];
 
