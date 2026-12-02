@@ -146,6 +146,7 @@
     "tools/probe-equivalence.mjs",
     "tools/qwen-lead-check.mjs",
     "tools/reanchor-equivalence.mjs",
+    "tools/rebase-safe.mjs",
     "tools/release-land.mjs",
     "tools/ring-offset-census.mjs",
     "tools/ring-rate-cause.mjs",
