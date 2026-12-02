@@ -30,6 +30,104 @@ changesets.)
 
 ---
 
+## [3.4.0] — 2026-12-02
+
+### Added
+- CPAPDex reads the measured AS11 clock offset of each night and declares it beside the device clock.
+- Score three no-host CPAP clock methods against the 90 measured companion offsets. (`CPAP-CLOCK-NO-HOST-2026-12-02-BRIEF.md`)
+- Score the shipped pooled clock fit against the same 90 nights of measured truth. It gives a 196 s (`CPAP-CLOCK-NO-HOST-2026-12-02-BRIEF.md`)
+- `tools/rebase-safe.mjs --earn` lets the PR walker finish two kinds of rebase. One stops today on a corpus fixture. The other leaves stale verification stamps.
+- Keep a draft of a junior sonnet session in draft while another PR of that session is out of draft.
+- The Integrator now applies a measured CPAP clock offset (CPAP-CLOCK-CONSUMER §5). A CPAPDex export with `clockAlignment` rung 1 or 2 moves that node's events by `shiftMs`, once. That node then takes no fitted skew. The pooled fit still runs on the shifted events and reports the residual. A residual over 10 s sets `clockAlignment.disagreementFlag: true` and shows a warning line. A record without the field takes the rung 3 path, as before. (`CPAP-CLOCK-CONSUMER-2026-11-28-BRIEF.md`)
+
+### Changed
+- Two mutation-kill test groups for the survivors in Tern's batch 4 reports (2026-12-01, `MUT-integrator-longitudinal` and `MUT-integrator-tch`). The longitudinal group asserts the cross-node couplings, the empty store, the synthetic-row preference default, the per-node trend grid and the sparkline scale. The TCH group asserts the `_finite` sample check, the `keepMinCorr` and `minN` defaults, the last Allan difference and the inclusive ρ bound. Tests only: `tests/dex-tests.js`, no source change.
+- The Integrator timeline now carries an evidence disc on each series it draws.
+- A registry entry can no longer ship a grade with no source.
+- Add two mutation-kill groups to the test suite for the real survivors of the 2026-11-30 sweeps of
+- One mutation-kill group in `tests/dex-tests.js` for the five `*-cross.js` files Shrike swept as item 37 (`cpapdex`, `glucodex`, `motiondex`, `ppgdex`, `pulsedex`). The group runs ten known-answer families over all eight cross clones, so each leg closes the same survivor on every node. A hand plant proves every leg red, and a counter over the eight engines makes a vacuous run impossible. Tests only: no source change, no bundle. Not covered: the legacy-fallback sort arms, which need a realm without `CrossNightEnvelope`, and the cpapdex change-point and display arms.
+- Pin the EDF dictionary and five cpap_events boundaries (Tern batch 15 unit 2). Tests only — no source line moved.
+- Run the heavy CI legs of a draft PR at undraft, and queue a PR only after its full run.
+- Four tests for `capture-host/geo.py`, from Tern batch 43 unit M8. Tests only: `capture-host/tests/test_geo.py`, and no source change.
+- The walker now readies up to eight green drafts, and Mergify merges up to eight PRs in one batch.
+- Tests only. The `--selftest` of `tools/ppi-jitter-vs-ecg.mjs` now pins the refusals and bounds of `tools/ppi-match.mjs` (Tern batch 19, unit A, A1 to A6).
+- `test_probe_polar_onboard.py` pins what the Polar onboard probe reports (Tern batch 40, unit M7). One stale session now gives `flash_is_clear` false and one blocker. The verdict sits beside `offline_supported` in one run. These also have a test. A 5.4 s offset, the `device_time` and `host_time` keys, the walk root and the firmware characteristic. The default transport wiring and `main([])` exiting 2.
+- Two capture-host probes now have tests for their surviving mutants, and one TLV loop is a tokenizer.
+- Three test groups pin the mask of `js-lex`, `argv-reads`, `probe-equivalence` and `strip-markup` (Tern batch 19, unit B, rows B1–B12). Tests only: `tests/dex-tests.js` and `tests/run-tests.mjs`, no source change. A hand plant of each mutant turns the matching assertion red. Not covered: `stripNonCode` still overshoots by one character on an unterminated string.
+- Four capture-host tests stop reading the machine that runs them (Tern batch 30 unit I-C, rows adapter_hci-1, adapter_pin-1, defense_gaps-1, cpap_no_sudo-1). The tests now stub the timer reader, `sysfs_hci`, the USB rung probe and the carrier read. Tests only: no source change. Not covered: two of the three `cpap_no_sudo` tests that the row names already stub `associated` on main, so only the control-directory test needed the seam.
+- Tests pin nine lines of operator text in `devfloors.py`, `ble_series.py` and `verity_sdk_config.py` by value. Tern batch 34 rows 1-9. No code changed.
+- Tests pin the contract of `probe_verity_offline.py` by value (Tern batch 39, rows F1-F6). They cover the text mode of the bond read, the required address and the option kinds. They also cover the write target, the report keys and the raw code of an unknown state. Only the test file changed.
+- Tests pin `cpap_inventory.py` by value (Tern batch 43, rows F12-F18). Two nights with an unconsulted absence give two records. The tests read the record keys, the result keys and the journal keys by name. They also pin `by_state` with two nights in one state and the calendar bounds. Only the test file changed.
+- Tests pin the literals three capture-host modules are made of. `stitch_31d.collect_sidecars` now reads all nine LOSS-AUDIT field names in one record, and `stitch_tool`'s manifest reads both key sets whole. The two `rstrip("\n")` calls read a line that ends in a tab, so a bare strip edits the data and reds.
+- Put new worktrees on /srv/data/wt, and warn on the board when the rig root disk is below 5 GiB.
+- Move the capture-host mutation gate to mutmut 3.9.0, with the read the pin's own comment demands. Dependabot #6597 moved `requirements-dev.txt` alone, so `tests/test_dev_requirements.py` refused the pair: the workflow still installed 3.8.1, and no entry recorded a read of 3.9.0.
+- A vm-realm harness for the cohort-pool pages, and two mutation-kill groups that run on it. The survivors come from Shrike's `MUT-2026-12-01` pool sweep.
+
+### Fixed
+- The browser skip audit in `tests/browser-gates.mjs` now names each skip by the `group :: test` key that `browserLane.pins` matches, with the reason after it. Before, it printed `group :: reason`, which is not a key when a skip passes a reason. A pasted key then matched nothing, and the next run failed twice. A new selftest leg pastes the printed key into the pins and requires a clean audit.
+- Four capture-host outputs no longer write a zero for a value nobody measured.
+- ECGDex says what its tile counts and axes are.
+- The diff-scoped mutation gate read its generated set as keys alone. So a mutant generated in one module answered for an equivalence entry filed against another. The entry fell through every function-aware bucket into `not_decided`, and the run refused with exit 2 over a mutant it never had in scope.
+- The Nights page now hands ECGDex, PPGDex and MotionDex the RUNS and SEAMS sidecar of each stream they
+- The Nights page called one file's coverage the night's.
+- The Nights page read a torn stream as whole, because its holes set the cut that had to find them.
+- PPGDex and ECGDex stop reading three absent inputs as numbers.
+- `rebase-safe` now classifies a `delinkPreserve` page (`docs/Science.html`) as SOURCE and stops on a conflict there.
+- The `.REC` converter has known-answer tests for its device-clock stamps, its sample spacing and its
+- The `ADAPTERHCI` row for the pinned radio wrote a duration for a probe that never ran (§∅). (`RESIDUE.md`)
+- Three surfaces drew numbers with no evidence disc. Each had a different cause, and none of the three was
+- Three capture-host verdicts now report the population they measured.
+- The PR walker no longer spends its one requeue while Mergify still bisects a failed batch. A `Checks aborted` title now gets a probe. A probe waits 10 minutes between sends, stops at six per head, and spends no requeue. Only a `Dequeued` title spends the budget. A ready PR that Mergify dequeued, with no requeue left, goes back to draft with one alert, and its pool slot frees. The head stays in draft until a coder pushes a new one. #6233 held a pool slot for two days.
+- capture-host: a failed radio listing is None, not an empty list. A radio with no MAC stays in the adapter report.
+- `tools/archive-manifest.mjs sync-manifests` now counts every settled night it examined as `checked` (Tern batch 21 F2). The nights it writes this run go in a new `result.newlyManifested` field. Before, `checked` counted only the new manifests. In the steady state, with every night already manifested, the run was a PASS over 0, and `--json` ended in a stack trace.
+- `run-tests --jobs=auto` now sizes the shard count by free memory as well as by CPU count. It keeps 4 GB free for the other sessions and allows about 1 GB per shard, with a floor of 2 shards.
+- The CPAP clock companion reads a host clock log that starts with comment lines. It also rewrites a companion when its night folder grows.
+- Four mutation gaps in `cpap_detect.py` read no test (Tern batch 28, rows CD-1a, CD-1b, CD-2a and CD-2b, board #11098).
+- capture-host: the CPAP event snapshot now publishes the last `_ZLE` level as `zle_value`, with None
+- The CPAP harvest blob now says what answered at the card root (Tern batch 42, H2).
+- capture-host: a CPAP card walk that the deadline cut is no longer `barren`, and it does not close the harvest job.
+- The CPAP shadow runner now has tests for its unreachable row, three log lines and sidecar file (Tern batch 39, M6).
+- The CPAP spool sync refuses a cursor with no trailing Z (Tern batch 27, C3).
+- The CPAP spool sync no longer commits a round that names no next address (Tern batch 25, P-1). A `MORE_DATA_PENDING` round with a null, empty or non-string next address now stops with `no-next-cursor` and a protocol failure. It writes no part file and no ledger line, so the next pass pulls the same address again. Before, the ledger got `committed_cursor: null`, and each restart stopped on that row.
+- EEGDex no longer publishes five band shares of 0.0 % for a night whose power sits above 30 Hz (Tern batch 52 C2). The five bands stop at 30 Hz, and the total runs to 45 Hz. A night of pure 40 Hz pickup therefore gave five measured zeros, `reason: null`, and an alpha/theta ratio of two near-zero medians.
+- `tools/estate-drift.mjs` no longer reports an unread vigil host as drift. Before this change, an ssh timeout to vigil was a finding, so the gate gave FAIL over the rig units only. The gate compared nothing on vigil, so that FAIL was not true.
+- Four capture-host test files asserted over the box that ran them (Tern batch 30 rows coverage_100-1, capture_runners-1 and adapter_hci-2, board #11115).
+- Three capture-host test files no longer read the host's journal. `audit_night` has six journalctl readers, and each binds `run=subprocess.run` when the module loads, so a monkeypatch of `subprocess.run` could not reach them. The tests named two or four readers, and `journalctl` ran for the rest. A new `no_host_journal` fixture supplies all six as nulls. A reader that a test names still wins. A new test file pins the fixture (Tern batch 30, rows loss_audit-1, probe_night-1, solid_night_inputs-1).
+- A fold that no rule decided now says so, and the RTC span refuses over it.
+- Six mutation gaps in three capture-host readers had no test (Tern batch 28, rows LST-1, LST-2, CSD-1, CSD-2, CCC-1 and CCC-2, board #11098).
+- Show an unindexed night as unindexed, drop the bar a cell never measured, and stop one failed probe from deciding the session.
+- One test premise in `test_nightqc.py` mixed two clock frames (Tern batch H-1, board #11338).
+- The radio-clock collector now anchors one civil frame per file. The capture clock's prose now states the sign of the shift it absorbs. Tern batch 44 K4+K5, board #11266. (`RADIO-DELAY-FLOOR-2026-11-03-BRIEF.md`)
+- The two opcode probes now have tests for their exit code, argparse surface and report keys (Tern batch 34, rows 10-21).
+- `OXYCross.nightTms` and `OXYCross.nightWeight` in `oxydex-cross.js` now answer null for a non-finite input. A NaN, an `Infinity` or a string `stats.startTs` reached the cross-night time axis as the night's `tMs`. A stated but unusable stamp now answers null, and it does not borrow the date field.
+- Twelve OxyDex numbers now carry the tier their own method earns, and the apnea bench card claims no
+- The PAT feasibility worker named an ECG axis it did not use. A request for the `counter` or `piecewise`
+- The ring's lossless pleth had no run rule. Nothing watched its waveform for a held run (CLAUDE.md §∅, Tern batch 29 rows ABS-1 and ABS-5, board #11104).
+- Three capture-host recovery steps now read their own result (Tern batch 32 R3, rows A2, A5, B1). The watchdog counts a power-cycle that bluetoothctl never answered apart from a done cycle. It refunds that cycle up to `max_adapter_cycles` times, so a dead bluetoothctl still reaches give-up. The deafness rung reads the `False` from `_restart_radio`, keeps the radio marked deaf and caps its restarts per day. `bonding.scan` returns `None` when bluetoothctl hung before it showed a device. The watchdog reads that as an unread probe, and `/api/scan` answers 504.
+- The trio worker's two row parsers built an instant with a bare `Date.UTC` over regex groups, so month 13 rolled into the next year (§2.7). Both now hand their groups to a local `_mkTMs`, which range-validates every component and refuses with `null`.
+- The `tools/shellcheck-gate.mjs` selftest row "falls through to PATH" asserted a string. In a shell without shellcheck on PATH, `resolveShellcheck` returns null, which is the documented absent arm (NOT_RUN). Thus the row failed on any host without the binary, and CI passed only because its runner has shellcheck.
+- The capture clock now ends an absorbed civil shift when the last sample file closes.
+- Three ECG tools now count what they did not measure (Tern batch 26 V5, rows F4, F5, F6). `ecg-physionet-differential` reads UNKNOWN, not PASS, when a met band has no manifest to size the corpus. `ecg-rate-transfer` reads NOT_RUN when it found records and measured none, where it read UNKNOWN with population 0, 6, 6. `ecg-template-xcorr-residual` makes the control a term of its criterion and counts the failed terms. A hand plant of each fix turns a named assertion red. No bundle or export changes.
+- Three reads of an ABSENT pinned radio in the capture-host watchdog (Tern batch 32 rows A1, A3 and H1, board #11142).
+- Three verdict tools now follow the verdict contract (Tern batch 31, F1, F2, F4).
+- Four tools gave a wrong verdict on one arm each (Tern batch 45 unit V12).
+- Five verdict tools now report the right population and result (Tern batch 21, F1, F3, F4, F5, F7).
+- <!--
+- Four verdict tools now report the right status and population (Tern batch 31, F3, F5, F6, F7).
+- The walker sends no second cancel to a CI run that it cancelled less than 30 min ago. A cancel older than 30 min is sent again, so a lost cancel cannot hold a runner slot for ever.
+- Cancel the CI runs that stay on a closed merge-queue branch, so they free their runner slots.
+- The PR walker now addresses each merge wake and each red note to the session that owns the branch. Before, it read only the `Fleet-Session:` trailer. Both Crane sessions sign `Crane`, so the notes for `-cr1` branches went to @crane, and crane-sonnet did not get them (#11149, #11165).
+- `DexClock.hostAxis(...).correctionAt()` returns `null` for a NaN query (an unparsed stamp has no position on the axis). Before, it returned `0`, and a caller could not tell that from a measured zero correction (ABS-clock-1, Shrike item 35). A `±Infinity` query now takes the FLAT clamp that the Clock Contract names for a query outside the anchors, the same answer as `±1e9`. Before, it returned `0`. A NaN query still gives a NaN beat time at every caller, because `devMs + correction` is NaN for any correction. The new tests pin both arms.
+- Four cohort-pool sites read an absence as a measurement (CLAUDE.md §∅, board #10865, Tern batch 1).
+- Integrator: an absent OxyDex depth or rise now publishes `conf` null (was 0.55). The apnea effort window reads OxyDex `meta.duration`, and a desat with no length has no window. An undeclared `goodDirection` stays null and the correlation card says the direction is not declared.
+- `capture-host/monitor.html`: the night hand-over keeps what arrived, and the fused cell names the hand-over the click will make. Tern batch 18 unit 1 (board #10989), rows H-1, H-3, H-2 and H-4.
+- The served Science page (`docs/Science.html`) now carries the badges that #6534 added to the root page. Each pilot result is `experimental`, and the hero reads "Illustration · no data".
+- Four tools now name the absence they publish (Tern batch 35, V10: F3, F4, F6, F7).
+- Three tools now emit a valid verdict on every arm (Tern batch 35, V9: F1, F5, F8, F9).
+- Four tools now emit a valid verdict on an arm that threw or misstated its population (Tern batch 41, V11).
+
+---
+
 ## [3.3.0] — 2026-12-02
 
 ### Added
@@ -5111,7 +5209,8 @@ and establishes the release-governance layer over it.
 - **The shared test suite** (`Dex-Test-Suite.html` + `tests/dex-tests.js`) and the build/provenance
   manifests.
 
-[Unreleased]: https://github.com/Plantucha/Tepna/compare/v3.3.0...HEAD
+[Unreleased]: https://github.com/Plantucha/Tepna/compare/v3.4.0...HEAD
+[3.4.0]: https://github.com/Plantucha/Tepna/compare/v3.3.0...v3.4.0
 [3.3.0]: https://github.com/Plantucha/Tepna/compare/v3.2.0...v3.3.0
 [3.2.0]: https://github.com/Plantucha/Tepna/compare/v3.1.0...v3.2.0
 [3.1.0]: https://github.com/Plantucha/Tepna/compare/v3.0.0...v3.1.0
