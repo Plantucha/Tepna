@@ -646,3 +646,13 @@ def test_row_writes_a_true_up_and_parse_row_reads_an_empty_last_field_with_its_n
     )
     assert H.parse_row(f"{T0};probed_ms;M;1;1;1;5")["hci"] == "probed_ms", "only the first field names the header"
     assert H.parse_row(f"{T0};hci0;M;1;1;1;5;9") is None, "eight fields is torn, not a row with a spare"
+
+
+def test_each_convicted_radio_is_one_reason_clause_and_clauses_join_on_a_semicolon():
+    """The FAIL and SHORTFALL reasons list one clause per radio. A reader splits them on "; "."""
+    other = dict(mac=OTHER, hci="hci1", pinned=False)
+    for marks, status in (([True, False, False, True], "FAIL"), ([True, False, True, True], "SHORTFALL")):
+        v = ok(H.verdict_object(_rows(marks) + _rows(marks, **other)), status)
+        parts = v["reason"].split("; ")
+        assert sorted(p.split(" ")[0] for p in parts) == ["hci0", "hci1"], v["reason"]
+        assert all(p.endswith(" ms" if status == "FAIL" else " of 4") for p in parts), v["reason"]
