@@ -34801,6 +34801,74 @@
          per-file legs above are what catch a single file vanishing. */
       T.ok('the population is non-vacuous', total >= 400, 'parsed ' + total + ' grade(s) across ' + NODES.length + ' node registries (523 at 2026-10-11)');
     });
+    group('RG-1 — an evidence grade is a string and an own key of EVIDENCE (Tern batch 60 A2–A4)', 'registry · metric-registry · cohesion-badges · prototype-key', function (T) {
+      var M = env.MetricRegistry;
+      T.ok('MetricRegistry present', !!M);
+      if (!M) return;
+      /* A bare EVIDENCE[x] lookup read the prototype chain and coerced its key. Each planted grade
+         below passed that lookup before RG-1. None is a published tier, so each must fall to
+         'experimental', the default for a grade outside the vocabulary. */
+      var PROTO = ['toString', 'constructor', 'hasOwnProperty', '__proto__', 'valueOf'];
+      PROTO.forEach(function (k) {
+        var b = M.badge(k, 'cite');
+        T.ok('A2 · badge(' + k + ') draws the experimental disc', /class="ev ev-experimental"/.test(b), b);
+        T.ok('A2 · badge(' + k + ') prints no "undefined" label', !/undefined/.test(b), b);
+        T.eq('A2 · evClass(' + k + ') is ev-experimental', M.evClass(k), 'ev-experimental');
+      });
+      var lg = M.legend({ only: ['toString', 'constructor', 'validated'] });
+      T.ok('A2 · legend() skips a prototype key and prints no "undefined"', !/undefined/.test(lg) && !/ev-toString|ev-constructor/.test(lg), lg);
+      T.ok('A2 · control · legend() still draws a real grade from the same list', /ev ev-validated/.test(lg), lg);
+      /* A3 — an ARRAY grade. String(['measured']) is 'measured', so the bare lookup minted the top tier
+         from an envelope field that integrator-longitudinal.js passes straight to badge(). */
+      T.ok('A3 · badge([measured]) does not draw the measured disc', !/ev-measured/.test(M.badge(['measured'], '')));
+      T.ok('A3 · badge([measured]) draws the experimental disc', /ev ev-experimental/.test(M.badge(['measured'], '')));
+      T.eq('A3 · evClass([validated]) is ev-experimental', M.evClass(['validated']), 'ev-experimental');
+      var arrWarns = [];
+      var origW = console.warn;
+      console.warn = function (m) {
+        arrWarns.push(String(m));
+      };
+      var arrEntry;
+      try {
+        arrEntry = M.entry({ rg1Arr: { evidence: ['measured'] } }, 'rg1Arr');
+      } finally {
+        console.warn = origW;
+      }
+      T.eq('A3 · entry() refuses an array grade', arrEntry.evidence, 'experimental');
+      T.ok(
+        'A3 · …and its report shows an array, not the word measured alone',
+        arrWarns.some(function (w) {
+          return /rg1Arr/.test(w) && /evidence:\(object\) \["measured"\]/.test(w);
+        }),
+        arrWarns.join(' | ')
+      );
+      /* A4 — entry() published the prototype key and printed no report. Count the warnings it prints. */
+      var warns = [];
+      var orig = console.warn;
+      console.warn = function (m) {
+        warns.push(String(m));
+      };
+      var got;
+      try {
+        got = M.entry({ rg1Ctor: { evidence: 'constructor' } }, 'rg1Ctor');
+      } finally {
+        console.warn = orig;
+      }
+      T.eq('A4 · entry() publishes experimental for evidence:constructor', got.evidence, 'experimental');
+      T.eq(
+        'A4 · …and prints one report that names the declared grade',
+        warns.filter(function (w) {
+          return /rg1Ctor/.test(w) && /evidence:constructor/.test(w);
+        }).length,
+        1
+      );
+      /* Controls: every published grade still passes all four readers unchanged. */
+      M.EVIDENCE_ORDER.forEach(function (k) {
+        T.ok('control · badge(' + k + ') keeps its own disc', new RegExp('class="ev ev-' + k + '"').test(M.badge(k, '')));
+        T.eq('control · evClass(' + k + ')', M.evClass(k), 'ev-' + k);
+        T.eq('control · entry() keeps ' + k, M.entry({ rg1Ok: { evidence: k } }, 'rg1Ok').evidence, k);
+      });
+    });
 
     group('§∅ · OxyDex — the two sites #3427 missed', 'oxydex-dsp · absence', function (T) {
       var B = env.OxyDex && env.OxyDex._bare;
