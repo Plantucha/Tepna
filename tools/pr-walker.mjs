@@ -120,6 +120,15 @@ export const SUFFIX_BIRDS = Object.freeze({
   trn: 'tern',
   wrn: 'wren'
 });
+/* The junior cap (Kestrel decision #11320, from an owner directive relayed in #11319): a junior
+   sonnet session holds at most ONE open PR, and a draft counts. The walker enforces the part it
+   owns: it never undrafts a junior's draft while another open PR of that junior is out of draft. The
+   suffixes are the roster's (SUFFIX_BIRDS); a branch with no known junior suffix is not capped. */
+export const JUNIOR_SUFFIXES = Object.freeze(['osn', 'mgs', 'cr1']);
+export function juniorSuffix(branch) {
+  const m = /-([a-z0-9]{3})$/.exec(String(branch || ''));
+  return m && JUNIOR_SUFFIXES.includes(m[1]) ? m[1] : null;
+}
 /* The session a PR belongs to: its branch suffix when the roster knows it, else its trailer. */
 export function prBird(branch, body) {
   const m = /-([a-z0-9]{3})$/.exec(String(branch || ''));
@@ -127,7 +136,7 @@ export function prBird(branch, body) {
   return trailerBird(body);
 }
 /* The alert kinds that end in "a coder owns it": the walker can do no more, so the author hears of it. */
-export const OWNER_KINDS = ['red', 'cancelled', 'dequeued', 'hand-rebase'];
+export const OWNER_KINDS = ['red', 'cancelled', 'dequeued', 'hand-rebase', 'junior-cap'];
 export const WAKE_IDLE_MIN = 20;
 /* A merge this pass first sees after more than this many minutes wakes nobody, so a first run, or a
    walker that was down for a night, does not prompt the fleet about old merges. */
@@ -311,6 +320,7 @@ export function plan(classified, state, ctx) {
   const kodiakRuns = (ctx.queueBot ?? 'kodiak') === 'kodiak';
   const rows = [...classified].filter((r) => !String(r.branch || '').startsWith(QUEUE_BRANCH_PREFIX)).sort((a, b) => a.number - b.number);
   let nonDraft = rows.filter((r) => !r.draft).length;
+  const readiedJunior = new Set(); // a junior readied THIS pass counts against its cap at once
 
   for (const r of rows) {
     if (r.state === 'held') {
@@ -333,9 +343,20 @@ export function plan(classified, state, ctx) {
     if (r.state === 'green' && r.draft) {
       /* A head the walker returned to draft stays there until a coder pushes a new head. */
       if ((state.drafted || {})[r.headSha]) continue;
+      const jr = juniorSuffix(r.branch);
+      const other = jr ? rows.find((o) => o.number !== r.number && !o.draft && juniorSuffix(o.branch) === jr) : null;
+      if (other || (jr && readiedJunior.has(jr))) {
+        alerts.push({
+          number: r.number,
+          kind: 'junior-cap',
+          why: `green draft, but junior -${jr} already holds ${other ? `#${other.number}` : 'a PR readied this pass'} out of draft (cap 1, #11320)`
+        });
+        continue;
+      }
       if (nonDraft < cap) {
         actions.push({ op: 'ready', number: r.number, why: `green draft, pool ${nonDraft}/${cap}` });
         nonDraft++;
+        if (jr) readiedJunior.add(jr);
       } else alerts.push({ number: r.number, kind: 'waiting-for-slot', why: `green draft, pool ${nonDraft}/${cap}` });
       continue;
     }
@@ -1649,6 +1670,61 @@ function selftest() {
   const quietNoMain = plan([classify(mk({ number: 10, isDraft: false, updatedAtMs: QNOW - (KODIAK_IDLE_MIN + 10) * 60000 }), req)], { reruns: {}, rebased: {} }, { nowMs: QNOW, cap: 4 });
   eq(quietNoMain.actions.length, 1, 'an absent main-move still plans one action');
   eq(quietNoMain.actions[0]?.op, 'merge', 'an absent main-move leaves the quiet window on the PR stamp');
+  {
+    const jp = (prs) =>
+      plan(
+        prs.map((o) => classify(mk(o), req)),
+        { reruns: {}, rebased: {} },
+        { nowMs: QNOW, mainMovedAtMs: 0, cap: 8 }
+      );
+    const readied = (pl) =>
+      pl.actions
+        .filter((a) => a.op === 'ready')
+        .map((a) => a.number)
+        .join(',');
+    eq(juniorSuffix('claude/x-osn'), 'osn', 'junior: -osn is a junior suffix');
+    eq(juniorSuffix('claude/x-osp'), null, 'junior: a senior suffix is not capped');
+    eq(juniorSuffix('claude/x-cr1-y'), null, 'junior: the suffix is the END of the branch');
+    eq(juniorSuffix(undefined), null, 'junior: no branch is not a junior');
+    const busy = jp([
+      { number: 2, branch: 'claude/a-osn', isDraft: false },
+      { number: 3, branch: 'claude/b-osn' }
+    ]);
+    eq(readied(busy), '', 'junior: a second PR stays draft while one is out');
+    eq(busy.alerts.find((a) => a.number === 3)?.kind, 'junior-cap', 'junior: the refusal is named');
+    eq(readied(jp([{ number: 3, branch: 'claude/b-osn' }])), '3', 'junior: a lone junior draft is readied');
+    eq(
+      readied(
+        jp([
+          { number: 3, branch: 'claude/b-osn' },
+          { number: 4, branch: 'claude/c-osn' }
+        ])
+      ),
+      '3',
+      'junior: two green drafts ready ONE in a pass'
+    );
+    eq(
+      readied(
+        jp([
+          { number: 2, branch: 'claude/a-mgs', isDraft: false },
+          { number: 3, branch: 'claude/b-osn' }
+        ])
+      ),
+      '3',
+      'junior: the cap is per junior'
+    );
+    eq(
+      readied(
+        jp([
+          { number: 2, branch: 'claude/a-osp', isDraft: false },
+          { number: 3, branch: 'claude/b-osp' }
+        ])
+      ),
+      '3',
+      'junior: a senior lane is not capped'
+    );
+    eq(OWNER_KINDS.includes('junior-cap'), true, 'junior: the junior hears of the refusal once per head');
+  }
   eq(fallbackDrift(['test', 'biome'], ['test']).missing.join(','), 'biome', 'drift names the lag');
   eq(fallbackDrift([], ['test']).readable, false, 'an unreadable ruleset judges no mirror');
   eq(classify(mk({ readable: false }), req).state, 'unknown', 'unreadable');
