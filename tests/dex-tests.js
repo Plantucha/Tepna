@@ -104173,10 +104173,30 @@
         var tir = GU.tirBar({ tar2: 2, tar1: 10, tir: 78, tbr1: 7, tbr2: 3 });
         T.eq('TIR legend · every band row leads with a validated disc (5 of 5)', (tir.match(/<div class="tir-leg"><span class="ev ev-validated"/g) || []).length, 5);
 
-        var bar = MX.positionBar({ supine: 0.5, left: 0.25, upright: 0.25 });
-        T.eq('posture legend · the Supine share carries the supineFrac disc', discBefore(bar, 'Supine 50%</span>'), 'experimental');
-        T.eq('posture legend · a dormant row (Lateral) mints no disc, never an unreviewed tier', discBefore(bar, 'Lateral L 25%</span>'), '');
-        T.eq('posture legend · a dormant row (Upright) mints no disc either', discBefore(bar, 'Upright 25%</span>'), '');
+        /* UPDATED 2026-12-01 — the two legs below asserted `''` for Lateral and Upright, and that was
+           the CORRECT assertion while `lateralFrac` and `uprightFrac` carried `dormant: true`: a
+           dormant row is not an adjudicated grade, so no disc beat a borrowed one. The registry was
+           wrong, not the legend — both shares are computed by `classifyGravity`, reach the export at
+           `motion.dwellFrac` and were printed right here, which is exactly what `dormant` denies (row
+           `2026-12-01-motiondex-posture-legend-surfaces-two-dormant-shares`). The flag is gone, the
+           grade is re-adjudicated off the compute site, and `proneFrac` / `unknownFrac` are declared,
+           so every share this legend draws now states its trust. */
+        var bar = MX.positionBar({ supine: 0.4, left: 0.2, right: 0.1, prone: 0.1, upright: 0.1, unknown: 0.1 });
+        T.eq('posture legend · the Supine share carries the supineFrac disc', discBefore(bar, 'Supine 40%</span>'), 'experimental');
+        T.eq('posture legend · Lateral L takes the re-adjudicated lateralFrac grade', discBefore(bar, 'Lateral L 20%</span>'), 'experimental');
+        T.eq('posture legend · Lateral R reads the SAME row — one classifier, one grade, two sides', discBefore(bar, 'Lateral R 10%</span>'), 'experimental');
+        T.eq('posture legend · Upright takes the re-adjudicated uprightFrac grade', discBefore(bar, 'Upright 10%</span>'), 'experimental');
+        T.eq('posture legend · Prone, which had no registry row at all, now has one', discBefore(bar, 'Prone 10%</span>'), 'experimental');
+        /* `measured` and NOT `experimental` on purpose: this share is not a posture claim. It counts
+           the covered epochs the classifier returned no label for — a direct count of its own
+           refusals, graded like `immobileFrac`. A posture tier here would claim a classification the
+           number exists to report the ABSENCE of. */
+        T.eq('posture legend · Unknown is graded as the classifier refusal count it is, not as a posture', discBefore(bar, 'Unknown 10%</span>'), 'measured');
+        T.ok(
+          "posture legend · EVERY drawn share carries a disc (the row's own count: it was 1 of 5)",
+          (bar.match(/<span class="mx-lg"><span class="ev /g) || []).length === 6,
+          (bar.match(/<span class="mx-lg">/g) || []).length + ' legend entries, ' + (bar.match(/<span class="mx-lg"><span class="ev /g) || []).length + ' badged'
+        );
         var act = MX.activitySpark([
           { count: 3, moving: true },
           { count: 0, moving: false }
@@ -121202,6 +121222,135 @@
        THIS is the gate whose absence let it ship. It asks the ONE question the flag makes: does the
        node's own UI mention this metric? A dormant entry that appears in a render site is either live
        (drop the flag, re-adjudicate the grade) or mis-named — either way the registry is lying. */
+    /* Three 2026-12-01 residue rows, each a surfaced number with no evidence disc, each with a
+       DIFFERENT cause. The legs below hold the cause each fix actually had, so a regression names
+       which one came back. */
+    group('every Welltory table header resolves to the registry entry that owns it (row 2026-12-01 · six columns)', 'badges · registry · pulsedex-render', function (T) {
+      var PR = env.PulseRegistry;
+      if (!PR || !PR.badgeForLabel) {
+        T.skip('PulseRegistry is wired', 'pulsedex-registry.js not loaded in this lane');
+        return;
+      }
+      /* THE SIX THE ROW REPORTED, with the tier each must inherit. The row read the cause as six
+         MISSING registry rows; it was the header-to-id mapping for all six — every metric was already
+         graded, under the fleet's shorter label. The expected tier is therefore the EXISTING entry's,
+         pinned here so an alias can never quietly re-tier a metric. */
+      var WANT = {
+        'Stress(HRV)': 'experimental',
+        'Energy(HRV)': 'experimental',
+        'ANS balance(SNS)': 'experimental',
+        'ANS balance(PSNS)': 'experimental',
+        'Coherence index': 'experimental',
+        'Measurement HR': 'measured'
+      };
+      Object.keys(WANT).forEach(function (h) {
+        var b = PR.badgeForLabel(h, false);
+        T.ok(
+          'Welltory header "' + h + '" draws a disc at the ' + WANT[h] + ' grade of the entry it points at',
+          typeof b === 'string' && b.indexOf('ev-' + WANT[h]) >= 0,
+          String(b).slice(0, 90) || '(empty — the header resolves to no id)'
+        );
+      });
+      /* ANTI-VACUITY, both directions. `fallback` is false at the real call site, so a resolver that
+         answered everything would show up as a pass here; and a resolver that answered nothing would
+         make the six legs above fail rather than pass by silence. */
+      T.eq('an unmapped header still draws NOTHING under fallback:false (no fabricated tier)', PR.badgeForLabel('Definitely Not A Metric Column', false), '');
+      /* THE WHOLE POPULATION, read off the render source rather than from this list: the row counted 23
+         headers and 6 gaps, so a 24th header added later must resolve too or be a named exception. */
+      var psrc2 = (env.sources || {})['pulsedex-render.js'] || '';
+      var mcol = /const WT_COLS = \[([^\]]*)\]/.exec(psrc2);
+      if (!mcol) {
+        T.skip('WT_COLS is readable from pulsedex-render.js', 'env.sources carries no pulsedex-render.js, or WT_COLS moved');
+        return;
+      }
+      var cols = mcol[1]
+        .split(',')
+        .map(function (x) {
+          /* TRIM the quotes and the newline indent, never STRIP every space: 'ANS balance(SNS)' came
+             back as 'ANSbalance(SNS)' and 7 headers then read as bare against a registry that
+             resolves all of them. A parse that mangles its own population reports a gap it created. */
+          return x.replace(/^[\s']+/, '').replace(/[\s']+$/, '');
+        })
+        .filter(Boolean);
+      /* 'Date' and 'Time' are stamps, not measurements — `_META_DENY` denies them on purpose, and the
+         row counted them as the 2 metadata columns. Every OTHER header is a number a reader trusts. */
+      var DENY = { Date: 1, Time: 1 };
+      var bare = cols.filter(function (h) {
+        return !DENY[h] && !PR.badgeForLabel(h, false);
+      });
+      T.ok('WT_COLS parsed (anti-vacuity — 0 headers would pass the sweep below trivially)', cols.length >= 20, cols.length + ' headers parsed');
+      T.eq('every WT_COLS header except the 2 metadata stamps resolves to a graded entry', bare.length, 0, bare.join(', ') || '0 bare of ' + cols.length);
+    });
+
+    group('the OxyDex impression reports which metrics it printed a number for (row 2026-12-01 · impression prose)', 'badges · oxydex-dsp · impression-cites', function (T) {
+      var OI = env.OxyDex && (env.OxyDex._bare || env.OxyDex);
+      var bi = OI && OI.buildImpression;
+      var OR = env.OxyRegistry;
+      T.ok('OxyDex.buildImpression + OxyRegistry are wired', typeof bi === 'function' && !!(OR && OR.idForLabel));
+      if (typeof bi !== 'function' || !OR || !OR.idForLabel) return;
+      var ranked = [
+        { key: 'minSpo2', label: 'Min SpO₂', score: 9, displayVal: '84%' },
+        { key: 'waso', label: 'WASO', score: 7, displayVal: '31m' },
+        { key: 'zz3', label: 'M3', score: 2, displayVal: '1' },
+        { key: 'zz4', label: 'M4', score: 2, displayVal: '1' },
+        { key: 'zz5', label: 'M5', score: 2, displayVal: '1' }
+      ];
+      var night = { stats: { minSpo2: 84, t95pct: 3 }, sleepArch: { wasoMin: 31 }, patScore: { csScore: 3, uarsScore: 0 } };
+      var cites = [];
+      var txt = bi(night, ranked, ranked, cites);
+      /* BACK-COMPATIBILITY: the fourth parameter is optional and the STRING is unchanged by it. A
+         consumer that never passes an array reads exactly what it read before. */
+      T.eq('the impression string is byte-identical with and without the cites array', bi(night, ranked, ranked), txt);
+      T.ok('the lead metric is cited', cites.indexOf('Min SpO₂') >= 0, cites.join(' | '));
+      T.ok('the supporting metric is cited', cites.indexOf('WASO') >= 0, cites.join(' | '));
+      /* The context clause states `CS pattern indicators 3/3`, which is a NUMBER, so the metric behind
+         it is cited too. Collected inside the branch that writes the clause, never re-derived. */
+      T.ok('the CS context clause cites the score it states', cites.indexOf('CS Score') >= 0, cites.join(' | '));
+      T.ok(
+        'every cited label resolves to a registry id — an unresolvable cite would draw no disc at all',
+        cites.every(function (c) {
+          return !!OR.idForLabel(c);
+        }),
+        cites.join(' | ')
+      );
+      /* A CLAUSE THAT STATES NO NUMBER CITES NOTHING. `otherwise stable baseline` is prose, and citing
+         the stability score for it would badge a number the reader never sees. */
+      var quiet = [
+        { key: 'zz1', label: 'M1', score: 1, displayVal: '1' },
+        { key: 'zz2', label: 'M2', score: 1, displayVal: '1' }
+      ];
+      var qc = [];
+      var qTxt = bi({ stats: { minSpo2: 97 }, stab: { score: 92 } }, quiet, quiet, qc);
+      T.ok('the quiet-night context clause states no number', /otherwise stable baseline/.test(qTxt) && !/\bstability\b/.test(qTxt), qTxt);
+      T.eq('…and cites only the two ranked metrics it did print', qc.length, 2, qc.join(' | '));
+      /* "Insufficient data" names no metric, so it must cite none — a disc there would grade a
+         sentence that reports the absence of anything to grade (§∅). */
+      var ec = [];
+      var eTxt = bi({}, [], [], ec);
+      T.eq('an impression with nothing to report cites nothing', ec.length, 0, ec.join(' | '));
+      T.ok('…and still says so in words', /Insufficient data/.test(eTxt), eTxt);
+      /* AND THE RENDER MUST ACTUALLY READ THE LIST. `impressionBlockBadge` is module-scoped in
+         oxydex-render.js, so this pins the two call sites the row named: the cross-night card and the
+         smart-summary line. A collected list no surface reads would be a field, not a fix. */
+      var osrc = (env.sources || {})['oxydex-render.js'] || '';
+      if (!osrc) {
+        T.skip('oxydex-render.js source reaches this lane', 'env.sources carries no oxydex-render.js');
+        return;
+      }
+      T.ok(
+        'the cross-night impression block leads with the weakest-grade disc',
+        /ocl-impression">' \+ impressionBlockBadge\(recent\.summary && recent\.summary\.impressionCites\)/.test(osrc),
+        'oxydex-render.js:~310'
+      );
+      T.ok('the smart-summary impression block leads with it too', /ss-impression ' \+ sc \+ '">' \+ impressionBlockBadge\(s\.impressionCites\)/.test(osrc), 'oxydex-render.js:~2158');
+      T.ok("the block badge takes the WEAKEST cited grade, never the lead metric's own", /if \(rank > worst\) worst = rank;/.test(osrc) && /return MR\.badge\(order\[worst\]/.test(osrc));
+      T.ok(
+        '…and an unresolvable cite draws nothing rather than a guessed tier',
+        /var id = OR[.]idForLabel[(]cites\[i\][)];[\s\S]{0,40}?if [(]!id[)] return '';/.test(osrc),
+        'the fallback disc is deliberately NOT used here'
+      );
+    });
+
     group('a dormant metric is genuinely unsurfaced — the flag is checked, not trusted (DEEP-AUDIT-VI F4)', 'badges · registry · dormant-surface', function (T) {
       var UI = env.nodeUiSources;
       if (!UI) {

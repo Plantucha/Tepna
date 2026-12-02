@@ -347,6 +347,10 @@
         }
       ],
       "impression": "Clean night: hypoxic load 5.813, impaired SpO₂ recovery (idx 0.179); otherwise stable baseline.",
+      "impressionCites": [
+        "Hypoxic Load",
+        "Recovery Idx"
+      ],
       "overallScore": 6
     },
     "odi4": {
@@ -388,8 +392,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "e0ede092d0bf",
-          "computeHash": "fe32bf069304"
+          "manifestHash": "ed4a04441a6c",
+          "computeHash": "782ec16302fa"
         },
         "evidence": {
           "envelopeRef": null,
@@ -417,8 +421,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "e0ede092d0bf",
-          "computeHash": "fe32bf069304"
+          "manifestHash": "ed4a04441a6c",
+          "computeHash": "782ec16302fa"
         },
         "evidence": {
           "envelopeRef": null,
@@ -446,8 +450,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "e0ede092d0bf",
-          "computeHash": "fe32bf069304"
+          "manifestHash": "ed4a04441a6c",
+          "computeHash": "782ec16302fa"
         },
         "evidence": {
           "envelopeRef": null,
@@ -475,8 +479,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "e0ede092d0bf",
-          "computeHash": "fe32bf069304"
+          "manifestHash": "ed4a04441a6c",
+          "computeHash": "782ec16302fa"
         },
         "evidence": {
           "envelopeRef": null,

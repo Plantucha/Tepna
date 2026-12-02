@@ -73,43 +73,63 @@
       evidence: 'experimental',
       cite: 'Gravity-vector body position (Rocha 2026) — UNCALIBRATED device frame; posture label is a convention. Lower supine = positional-OSA target'
     },
-    /* 🔒 DORMANT — DECLARED, NOT IMPLEMENTED. `dormant: true` asserts exactly that and nothing more:
-       no compute site exists, so the metric reaches no export and no surface. It is NOT a tier and NOT
-       a claim that the grade below was reviewed — verified 2026-08-17, these entries appear in no
-       `*_DEFS` crossnight projection, no brief and no doc, so there is no adjudication to inherit and
-       nothing in the repo records what was measured or against what. Contrast the PpgDex per-site block,
-       which is backed by PPGDEX-O2RING-FINGER-SITE-2026-07-18-BRIEF.md; these are not.
-       PROMOTION IS REMOVING THE FLAG once the metric is computed AND surfaced — and re-adjudicating the
-       grade at that moment, because shipping the tier below on the strength of its mere presence is the
-       failure this flag exists to make visible. Found by a registry-vs-surface sweep (445 live metrics,
-       44 authored surfaces); "unsurfaced" was confirmed per-name — id, label and every alias. */
+    /* 🔗 EMITTED AT A NESTED PATH, AND SURFACED — so these four are NOT dormant. `classifyGravity`
+       labels every covered 30 s epoch (`bodyPosition`, motiondex-dsp.js:1320), `dwellFrac` carries one
+       share per posture (:1389), the node export carries the whole distribution at `motion.dwellFrac`
+       (:2825), and the posture legend prints every share it has (`positionBar`, motiondex-render.js).
+       `lateralFrac` and `uprightFrac` held `dormant: true`, which asserts "no compute site exists, so
+       the metric reaches no export and no surface" — the three paths above each refute it. The
+       2026-08-17 sweep that set the flag read per-NAME (id, label, alias) and these shares reach the
+       surface under the legend's own labels, so a registry-side scan could not see them. Row
+       `2026-12-01-motiondex-posture-legend-surfaces-two-dormant-shares`. `sqiConf` above is the same
+       binding under the same `emittedAt` discipline; `emittedAt` is a leaf wherever one exists, and
+       `lateralFrac` grades the `left` AND `right` keys, for which no single leaf does.
+       GRADE RE-ADJUDICATED 2026-12-01, because removing the flag requires that and not an inheritance
+       of the tier that sat under it. Read off the compute site: every posture share comes from ONE
+       `classifyGravity(median bx, median by, median bz)` call per epoch — the same function and the
+       same uncalibrated device frame as `supineFrac`, which is adjudicated `experimental` (Rocha
+       2026). A share is graded by the one classifier that produces it, and no reference validates that
+       classifier on this corpus, so each posture share is `experimental`.
+       `unknownFrac` is NOT a posture claim and is graded separately: it counts the covered epochs
+       `classifyGravity` returned no label for, i.e. a direct count of the classifier's own refusals.
+       That is the `immobileFrac` discipline ("fraction of 30 s epochs below the movement threshold —
+       direct"), so `measured`. An uncovered epoch never reaches it: :1363 leaves the denominator
+       before `covered++`, so this share is a fraction of READ epochs, never of absent ones. */
     uprightFrac: {
-      dormant: true,
       label: 'Upright time',
       unit: '%',
       goodDirection: 'down',
       depth: 'advanced',
+      emittedAt: 'motion.dwellFrac.upright',
       evidence: 'experimental',
       cite: 'Gravity-vector upright dwell — a coarse wake/out-of-bed proxy (uncalibrated frame)'
     },
-    /* 🔒 DORMANT — DECLARED, NOT IMPLEMENTED. `dormant: true` asserts exactly that and nothing more:
-       no compute site exists, so the metric reaches no export and no surface. It is NOT a tier and NOT
-       a claim that the grade below was reviewed — verified 2026-08-17, these entries appear in no
-       `*_DEFS` crossnight projection, no brief and no doc, so there is no adjudication to inherit and
-       nothing in the repo records what was measured or against what. Contrast the PpgDex per-site block,
-       which is backed by PPGDEX-O2RING-FINGER-SITE-2026-07-18-BRIEF.md; these are not.
-       PROMOTION IS REMOVING THE FLAG once the metric is computed AND surfaced — and re-adjudicating the
-       grade at that moment, because shipping the tier below on the strength of its mere presence is the
-       failure this flag exists to make visible. Found by a registry-vs-surface sweep (445 live metrics,
-       44 authored surfaces); "unsurfaced" was confirmed per-name — id, label and every alias. */
     lateralFrac: {
-      dormant: true,
       label: 'Lateral time',
       unit: '%',
       goodDirection: 'up',
       depth: 'research',
+      emittedAt: 'motion.dwellFrac',
       evidence: 'experimental',
-      cite: 'Gravity-vector left/right dwell (uncalibrated frame)'
+      cite: 'Gravity-vector left/right dwell (uncalibrated frame) — the legend prints the two sides separately and one grade covers both, because one classifier produces both'
+    },
+    proneFrac: {
+      label: 'Prone time',
+      unit: '%',
+      goodDirection: 'down',
+      depth: 'research',
+      emittedAt: 'motion.dwellFrac.prone',
+      evidence: 'experimental',
+      cite: 'Gravity-vector prone dwell (uncalibrated frame) — the same classifier as Supine time'
+    },
+    unknownFrac: {
+      label: 'Unclassified time',
+      unit: '%',
+      goodDirection: 'down',
+      depth: 'advanced',
+      emittedAt: 'motion.dwellFrac.unknown',
+      evidence: 'measured',
+      cite: 'Share of covered 30 s epochs classifyGravity returned no posture label for — a direct count of its own refusals, not a posture claim'
     },
     respRate: {
       label: 'Respiratory rate',
