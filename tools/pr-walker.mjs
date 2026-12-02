@@ -1062,13 +1062,28 @@ export function signature(a, at) {
    #6617 waited 50 min for one of the free plan's 20 slots. The plan cancels every unfinished
    pull_request run on a mergify/merge-queue/ branch whose PR is not open. The caller reads the
    runs BEFORE the open PRs, so a run it sees belongs to a PR that existed at the PR read. An
-   unread open-PR list (null) cancels nothing: an unread list is not an empty queue. */
-export function planOrphanCancels(runs, openBranches) {
+   unread open-PR list (null) cancels nothing: an unread list is not an empty queue.
+   `sent` maps a run id to the ms of the walker's last cancel of it. GitHub can take many minutes to
+   stop a cancelled run, and the walker sent one cancel 15 times in 17 min (2026-12-02 12:45Z-13:02Z).
+   A run cancelled less than CANCEL_RESEND_MS ago is skipped; after that it is sent again, because a
+   lost cancel must not hold a slot for ever. An absent or unreadable `sent` skips nothing. */
+export const CANCEL_RESEND_MS = 30 * 60 * 1000;
+export function planOrphanCancels(runs, openBranches, sent, now) {
   if (!Array.isArray(runs) || !Array.isArray(openBranches)) return [];
   const open = new Set(openBranches);
+  const prior = sent && typeof sent === 'object' ? sent : {};
+  const recent = (id) => Number.isFinite(prior[id]) && Number.isFinite(now) && now - prior[id] < CANCEL_RESEND_MS;
   return runs
     .filter((r) => r && r.status !== 'completed' && r.event === 'pull_request' && typeof r.headBranch === 'string' && r.headBranch.startsWith(QUEUE_BRANCH_PREFIX) && !open.has(r.headBranch))
+    .filter((r) => !recent(r.databaseId))
     .map((r) => ({ id: r.databaseId, branch: r.headBranch, workflow: r.workflowName || '' }));
+}
+/* Keeps the cancel times younger than CANCEL_RESEND_MS, so the state does not grow. */
+export function pruneCancels(sent, now) {
+  const out = {};
+  if (!sent || typeof sent !== 'object' || !Number.isFinite(now)) return out;
+  for (const [id, at] of Object.entries(sent)) if (Number.isFinite(at) && now - at < CANCEL_RESEND_MS) out[id] = at;
+  return out;
 }
 export function landingPage(rows, planned, done, meta) {
   const L = [];
@@ -1352,10 +1367,13 @@ export function pass(opts) {
     resLines.push(`WAKE ${p.bird} ${p.numbers.map((n) => `#${n}`).join(', ')} → ${r}`);
   }
   if (!opts.dryRun) state.wakes = pw.next;
-  for (const c of planOrphanCancels(...readQueueRuns())) {
+  const cancels = pruneCancels(state.cancels, now);
+  for (const c of planOrphanCancels(...readQueueRuns(), cancels, now)) {
     const r = opts.dryRun ? 'dry-run' : cancelRun(c.id);
+    if (r === 'cancelled') cancels[c.id] = now;
     resLines.push(`CANCEL run ${c.id} ${c.workflow} on closed ${c.branch} → ${r}`);
   }
+  if (!opts.dryRun) state.cancels = cancels;
   const free = rootFreeBytes();
   const dk = { ...planDiskAlarm(free, state.disk), free };
   if (dk.post) {
@@ -2072,6 +2090,30 @@ function selftest() {
       eq(planOrphanCancels(null, []).length, 0, 'orphan: an unread run list cancels nothing');
       eq(planOrphanCancels(R, [])[2].workflow, 'capture-host-ci', 'orphan: the plan names the workflow');
       eq(planOrphanCancels([{ databaseId: 7, status: 'queued', event: 'pull_request', headBranch: 'xmergify/merge-queue/a' }], []).length, 0, 'orphan: the prefix is anchored');
+      const T = 1e12;
+      const M = CANCEL_RESEND_MS;
+      eq(
+        planOrphanCancels(R, [], { 1: T - 60000 }, T)
+          .map((c) => c.id)
+          .join(','),
+        '2,6',
+        'orphan: a run cancelled 1 min ago is not sent again'
+      );
+      eq(
+        planOrphanCancels(R, [], { 1: T - M }, T)
+          .map((c) => c.id)
+          .join(','),
+        '1,2,6',
+        'orphan: a cancel older than the resend window is sent again'
+      );
+      eq(planOrphanCancels(R, [], { 1: T - M + 1 }, T).length, 2, 'orphan: one ms inside the window still skips');
+      eq(planOrphanCancels(R, [], { 1: T - 60000 }, undefined).length, 3, 'orphan: no clock skips nothing');
+      eq(planOrphanCancels(R, [], 'junk', T).length, 3, 'orphan: an unreadable sent map skips nothing');
+      eq(planOrphanCancels(R, [], { 1: null }, T).length, 3, 'orphan: a null cancel time skips nothing');
+      eq(planOrphanCancels(R, [], { 1: String(T - 60000) }, T).length, 3, 'orphan: a cancel time stored as text skips nothing');
+      eq(planOrphanCancels(R, [], { 1: T - 60000 }, null).length, 3, 'orphan: a null clock skips nothing');
+      eq(JSON.stringify(pruneCancels({ 1: T - 60000, 2: T - M, 3: 'x' }, T)), '{"1":999999940000}', 'orphan: prune keeps only cancels inside the window');
+      eq(JSON.stringify(pruneCancels(undefined, T)), '{}', 'orphan: prune of no state is empty');
     }
     {
       const G = 1024 ** 3;
