@@ -20,13 +20,15 @@
  * agreement. `doc-pattern-missing` and `code-pattern-missing` are therefore violations in their own
  * right, which is the whole difference between "they match" and "I could not look".
  */
-import { readdirSync, readFileSync } from 'node:fs';
-import { execSync } from 'node:child_process';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { isCliEntry } from './argv-guard.mjs';
+import { producedByOf } from './corpus-scope-core.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const Verdict = createRequire(import.meta.url)(join(ROOT, 'verdict.js'));
@@ -186,10 +188,45 @@ export function selftest() {
   ok(statusOf([]) === 'FAIL', 'a run over zero rows is a FAIL, never a pass');
   ok(statusOf([{ status: 'match' }]) === 'PASS', 'CONTROL · every row matching is a PASS');
   ok(statusOf([{ status: 'match' }, { status: 'drift' }]) === 'FAIL' && statusOf([{ status: 'doc-pattern-missing' }]) === 'FAIL', 'a drift or an uncompared row is a FAIL');
+  /* 🔴 PROBE · the commit is read at the REPOSITORY ROOT, never at the caller's cwd. `rev-parse`
+     with an inherited cwd answered about whatever repository the caller stood in, and threw outside
+     one — and the catch arm handed `verdict.js` a bare null commit, which it refuses, so the run
+     that could name no commit emitted no object at all. The shared resolver owns both branches, so
+     this gate composes it. The child below runs from a directory that is no checkout, and a null
+     commit there means a cwd leaked back into the read. */
+  {
+    const pb = producedByOf('tools/docs-constants.mjs');
+    ok(pb.tool === 'tools/docs-constants.mjs' && (pb.commit != null || typeof pb.commitReason === 'string'), 'the resolver answers with a commit, or with a reason — never a bare null');
+    ok(
+      Verdict.validate({
+        ...verdictOf({ status: 'PASS', rows: [{ name: 'n', status: 'match', docVal: '1', codeVal: '1' }] }),
+        producedBy: { tool: 'tools/docs-constants.mjs', commit: null, commitReason: 'planted' }
+      }).ok,
+      '…and `verdict.js` accepts the shape its null arm builds'
+    );
+    const foreign = mkdtempSync(join(tmpdir(), 'docs-const-cwd-'));
+    try {
+      /* `spawnSync`, not `execFileSync`: a drifted constant exits non-zero, and this leg asks about
+         the commit the object names, never about the gate's own status. */
+      const r = spawnSync(process.execPath, [join(ROOT, 'tools', 'docs-constants.mjs'), '--json'], { cwd: foreign, encoding: 'utf-8', stdio: ['ignore', 'pipe', 'ignore'] });
+      const v = JSON.parse(r.stdout);
+      ok(v.producedBy.commit != null && Verdict.validate(v).ok, 'a run started outside any checkout still names the commit at the repository root');
+    } catch {
+      ok(false, 'the --json run from a foreign cwd emitted no parsable verdict');
+    } finally {
+      rmSync(foreign, { recursive: true, force: true });
+    }
+  }
+
   const line = fail.length ? `docs-constants selftest · ${fail.length} of ${ran} FAILED` : `all ${ran} selftests passed`;
   return { ok: fail.length === 0, ran, fail, line };
 }
 
+/* Two defects lived in one expression here. `git rev-parse` inherited the CALLER's cwd, so a run
+   started outside this checkout read a different repository, or none. And `verdict.js` refuses a
+   bare null commit, so the catch arm threw and the tool emitted no object at all on the one run
+   that needed one most. Both go away by composing the fleet's one resolver: it reads the git
+   directory of ITS OWN root, never a cwd, and it names a reason when it reads no sha. */
 function verdictOf({ status, rows }) {
   const v = Verdict.make({
     gate: 'docs-constants',
@@ -205,16 +242,7 @@ function verdictOf({ status, rows }) {
             .filter((r) => r.status !== 'match')
             .map((r) => `${r.name}: ${r.status}`)
             .join('; '),
-    producedBy: {
-      tool: 'tools/docs-constants.mjs',
-      commit: (() => {
-        try {
-          return execSync('git rev-parse --short HEAD', { encoding: 'utf-8' }).trim();
-        } catch {
-          return null;
-        }
-      })()
-    },
+    producedBy: producedByOf('tools/docs-constants.mjs'),
     at: new Date().toISOString()
   });
   const chk = Verdict.validate(v);

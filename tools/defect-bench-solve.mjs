@@ -796,7 +796,10 @@ function headCommit() {
 
 export function benchVerdict(sum, { commit = null, bench = null, out = '' } = {}) {
   const Verdict = createRequire(import.meta.url)(path.join(ROOT, 'verdict.js'));
-  const decided = sum.pass + sum.fail + sum.controlOk + sum.headroomYes + sum.headroomNo + sum.applyYes + sum.applyNo;
+  /* A control violation is the criterion's own subject, so the task that raised one was CHECKED.
+     It wears `outcome: 'excluded'` because the solver never scored it, and reading the population
+     off that word published FAIL over `checked: 0` — a failure the object said it never examined. */
+  const decided = sum.pass + sum.fail + sum.controlOk + sum.headroomYes + sum.headroomNo + sum.applyYes + sum.applyNo + sum.controlViolations;
   const excluded = sum.tasks - decided;
   const status = sum.tasks === 0 ? 'NOT_RUN' : sum.controlViolations > 0 ? 'FAIL' : decided === 0 ? 'UNDERPOWERED' : 'PASS';
   const reason =
@@ -944,6 +947,14 @@ function selftest() {
   eq(none.status === 'NOT_RUN', 'a selection that matched nothing examined nothing');
   const allExcluded = benchVerdict({ ...sampleSummary(), pass: 0, fail: 0, excluded: 3 }, {});
   eq(allExcluded.status === 'UNDERPOWERED', 'every task excluded ⇒ UNDERPOWERED, never a PASS over zero');
+  /* 🔴 PROBE · a run where EVERY task violated a control. The row wears `outcome: 'excluded'`, so
+     reading the population off that word published FAIL over `checked: 0` — a failure the object
+     itself said it never examined. The violation IS the criterion, so the task was checked. */
+  const allViolated = benchVerdict({ ...sampleSummary(), pass: 0, fail: 0, excluded: 3, controlViolations: 3 }, {});
+  eq(allViolated.status === 'FAIL' && allViolated.population.checked === 3 && allViolated.population.excluded === 0, 'a control violation is CHECKED, because it is what the criterion counts');
+  eq(allViolated.population.checked + allViolated.population.excluded === allViolated.population.eligible, '…and the arithmetic still closes over the violated run');
+  /* CONTROL · an exclusion that is NOT a violation stays excluded, so the fix did not swallow the word. */
+  eq(allExcluded.population.checked === 0 && allExcluded.population.excluded === 3, 'CONTROL · an exclusion with no violation is still excluded');
 
   // Phrased for tools/selftest-all.mjs's summary parser, which reads an assertion COUNT.
   console.log(fail === 0 ? `\n  all ${pass} selftests passed` : `\n  ${pass} passed, ${fail} failed`);
