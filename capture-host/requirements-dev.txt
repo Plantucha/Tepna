@@ -24,7 +24,7 @@ pytest-timeout>=2.4.0  # the per-test bound in check.sh + the CI pytest job. A H
                        # running unbounded in silence, so this line is what makes the guard real.
 hypothesis>=6.170.24      # property tests for the clock surface — invariants over an input space,
                        # where a known-answer table cannot go (tests/test_clock_properties.py)
-mutmut==3.8.1          # tools/mutate_diff.py (the diff-scoped mutation gate) and tools/mutate.py.
+mutmut==3.9.0          # tools/mutate_diff.py (the diff-scoped mutation gate) and tools/mutate.py.
                        # ⚠️ PINNED EXACTLY, the only `==` in this file, on purpose (2026-09-21): the
                        # mutant GENERATOR is the gate. `>=3.7.0` let CI install 3.8.0 against every
                        # local venv at 3.7.0, and the two generate different mutant sets — on #2776 four
@@ -49,6 +49,30 @@ mutmut==3.8.1          # tools/mutate_diff.py (the diff-scoped mutation gate) an
                        # changes are a pragma inside brackets and a mypy-JSON read; `stats.py`'s
                        # `status_by_exit_code` is byte-identical, so test_mmeta.py's quoted mapping
                        # still holds.
+                       # 3.8.1 → 3.9.0 (2026-12-02, Dependabot #6597) was measured the same way, and
+                       # through the instrument that defect asked for: `tools/mutate_set.py`, which
+                       # enumerates the NAMED mutants one module at a time. Verdict `mutant-set-diff`
+                       # PASS, 2026-12-02: 141 of 141 declared modules give a byte-identical ORDERED
+                       # mutant list, 80772 mutants on each side, 0 modules moved and 0 reordered —
+                       # no addition, no removal, no renumbering, so this bump stalens no survivor
+                       # baseline the way 3.8.0 → 3.8.1 did. The two venvs ran python 3.13.11 and
+                       # 3.13.7, so the comparison varies the interpreter patch as well and still
+                       # reads identical. The population holds out capture.py and webmon.py, the two
+                       # owner-declared module-level NOT_APPLICABLE entries in
+                       # tools/mutate-exclusions.json, which no CI run mutates either. The generated
+                       # CODE differs in ONE line class: 3.9.0 appends
+                       # ` # mutmut generated` to each `mutants_x_<fn>__mutmut: MutantDict = {}`
+                       # declaration comment. Line COUNT is equal on every module diffed in full
+                       # (6 modules, 1278 → 1333345 generated lines), and every differing line is one
+                       # of those declarations. 3.9.0 reads the PUBLIC `item.nodeid` the way 3.8.1
+                       # does, so October's private-attribute coupling cannot return; its additive
+                       # `source_span_by_mutant_name` / `removed_span_by_mutant_name` fields leave
+                       # `mutate_file_contents`'s signature byte-identical. The whole capture-host
+                       # suite reads 13772 passed / 3 skipped under 3.9.0 + pytest 9.2.0. The one
+                       # cost: the 12 `"generator": "3.8.1"` records in tools/mutation-sizes.json go
+                       # stale, and `mutation_diff.remembered_mutants_size` reports each as a NAMED
+                       # absence — "the record measured <m> under mutmut 3.8.1, not 3.9.0" — never a
+                       # size nobody measured.
                        # CI installs it inline in the `mutation-diff` job, which is why this file could
                        # omit it without CI noticing — but that made the gate UNRUNNABLE from the
                        # documented local setup: `mutate_diff.py` refuses when mutmut is absent (rightly

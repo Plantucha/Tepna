@@ -167,6 +167,11 @@ def test_the_mutation_job_pins_the_mutmut_it_installs():
 
 MUTMUT_PYTEST_VERIFIED: dict[str, str] = {
     # mutmut pin → the highest pytest release someone READ that pin against, newest first.
+    # 3.9.0: the same two legs, read on 2026-12-02 for Dependabot #6597 — `tools/mutate_set.py`
+    # returned `mutant-set-diff` PASS over 141 of 141 declared modules (80772 named mutants each
+    # side, 0 moved, 0 reordered), and the suite reads 13772 passed / 3 skipped under 3.9.0 + 9.2.0.
+    # The generated code differs only in the comment 3.9.0 appends to each `MutantDict = {}` line.
+    "3.9.0": "9.2.0",
     # 3.8.1: `runners/harness.py` reads the public `item.nodeid`, where 3.8.0 read the private
     # `item._nodeid` that pytest 9.2.0 dropped; #4246 ran the suite and a decided mutation glob
     # under 3.8.1 + 9.2.0 on python 3.13 before moving either pin.
@@ -230,8 +235,12 @@ def test_a_floor_raised_past_the_read_release_is_refused():
 
 
 def test_a_mutmut_bump_nobody_read_is_refused():
-    """CONTROL — the other absence: a newer runner with no recorded read holds nothing."""
-    legal, reason = floor_is_legal("3.9.0", "9.2.0", {"3.8.1": "9.2.0"})
+    """CONTROL — the other absence: a newer runner with no recorded read holds nothing.
+
+    The example pin stays one the live table does NOT hold, so the control keeps teaching a refusal.
+    It moved off 3.9.0 when 3.9.0 became a read pair (2026-12-02); the table it passes is its own.
+    """
+    legal, reason = floor_is_legal("3.10.0", "9.2.0", {"3.8.1": "9.2.0"})
     assert not legal
     assert "no recorded read" in reason
 
