@@ -25955,6 +25955,99 @@
        it shipped; these legs are what hold it, including the historical wart the equality preserved:
        the character an escape consumes inside a REGEX literal is excluded from code, so a corrected
        projection would quietly add mutation sites inside regex escapes. ════ */
+    /* ════ TERN BATCH 19 UNIT B (board #11002) — each probe is a regex or a string that makes a mask lose sync ═══
+     A lexer that loses sync fails SILENTLY in the expensive direction: a stray quote opens a string that runs to the
+     end of the file and every comment after it reads as code. So each probe puts a `// tail` AFTER the construct
+     under test and asks whether the tail is still a comment — a regex at the very end of a source cannot show it. */
+    group('Tern batch 19 · B · js-lex and argv-reads keep their mask in sync after a regex', 'tools · js-lex · argv-reads · source-scan', function (T) {
+      var JL = env.jsLex;
+      var AR = env.argvReads;
+      var nodeLane = typeof process !== 'undefined' && process && process.env != null;
+      if (!JL || !AR) {
+        if (nodeLane) T.ok('env.jsLex and env.argvReads are wired in the node lane', false, 'absent — the batch examined nothing');
+        else T.skip('the lexer sync probes', 'no module loading in this lane (browser); the node lane carries it');
+        return;
+      }
+      function tailIsComment(src) {
+        var mask = JL.commentMask(src);
+        var at = src.indexOf('// tail');
+        return mask[at] === 1 && mask[at + 6] === 1;
+      }
+      /* B1 · `>= 0` → `> 0`: `await` is index 0 of the keyword list, and only it separates the two. */
+      JL.KEYWORD_HEADS.forEach(function (kw) {
+        T.ok('B1 · a slash after `' + kw + '` opens a regex, so the quote inside it is not a string', tailIsComment(kw + " /'/; // tail\n"), kw);
+      });
+      /* B2 · `||` → `&&`: with `&&` a regex can open only at the start of the file, never after an operator. */
+      T.ok('B2 · a slash after `=` opens a regex', tailIsComment("var r = /'/; // tail\n"));
+      T.ok('B2 · a slash after `(` opens a regex', tailIsComment("f(/'/); // tail\n"));
+      T.ok('B2 · a slash at the start of the source opens a regex', tailIsComment("/'/; // tail\n"));
+      T.ok('B2 · a slash after an identifier is division, so the quote after it IS a string', !tailIsComment("var d = a / 2 + 'x // tail"));
+      /* B3 · `c === '/' && !inClass`: a slash inside a character class does not end the regex; any other
+         character outside the class does not end it either. */
+      T.ok('B3 · a slash inside a class does not end the regex', tailIsComment("var r = /[/']/; // tail\n"));
+      T.ok('B3 · a quote after a plain character does not end the regex early', tailIsComment("var r = /a'b/; // tail\n"));
+      /* B4 · blanking keeps a newline a newline and turns every other comment character into a space. */
+      T.eq('B4 · blankComments keeps the newline inside a block comment and blanks the rest', JL.blankComments('a /* x\ny */ b'), 'a     \n     b');
+      /* B5 · argv-reads reads backwards from a slash; a word before it decides regex or division. The probe is
+         CODE that must stay visible after the construct: a mask that lost sync blanks `foo()` as a string. */
+      function argvSees(src, code) {
+        return AR.maskNonCode(src).indexOf(code) >= 0;
+      }
+      T.ok('B5 · argv-reads: a slash after `return` opens a regex', argvSees("return /'/; foo();\n", 'foo()'));
+      T.ok('B5 · argv-reads: a slash after a plain identifier is division', argvSees("var d = a / 2; var s = 'q'; foo();\n", 'foo()'));
+      T.ok('B5 · argv-reads: a slash after a number is division', argvSees("var d = 4 / 2; var s = 'q'; foo();\n", 'foo()'));
+      /* B6 · the regex scan in argv-reads stops at an unescaped slash outside a class, and at a newline. */
+      T.ok('B6 · argv-reads: a slash inside a class does not end the regex', argvSees("var r = /[/']/; var s = 'k'; foo();\n", 'foo()'));
+      T.ok('B6 · argv-reads: a quote after a plain character does not end the regex early', argvSees("var r = /a'b/; var s = 'k'; foo();\n", 'foo()'));
+      T.ok('B6 · argv-reads: the body of a regex is blanked', !argvSees('x = /abc/; foo();', 'abc') && argvSees('x = /abc/; foo();', 'foo()'));
+      T.ok('B6 · argv-reads: an unterminated regex stops at the newline and leaves the next line as code', argvSees('x = /abc\nfoo();', 'foo()'));
+      /* B7 · the guard regex: both spellings count, and a longer name does not. */
+      T.eq('B7 · refuseUnknownArgv( guards the read', AR.argvSites('const a = refuseUnknownArgv(process.argv.slice(2));')[0].cls, 'guarded');
+      T.eq('B7 · refuseUnknownArgvOrExit( guards the read', AR.argvSites('const a = refuseUnknownArgvOrExit(process.argv.slice(2));')[0].cls, 'guarded');
+      T.ok('B7 · refuseUnknownArgvish( is a different name and does not guard', AR.argvSites('const a = refuseUnknownArgvish(process.argv.slice(2));')[0].cls !== 'guarded');
+      /* B8 · `compared > 0`: a bound name with no use at all is NOT a dispatch-only tool. */
+      var pat = 'const [cmd] = process.argv.slice(2)';
+      T.eq('B8 · no use of the bound name is not dispatch-only', AR.dispatchOnly(pat + ';', pat), false);
+      T.eq('B8 · one comparison against a literal is dispatch-only', AR.dispatchOnly(pat + "; if (cmd === 'add') {}", pat), true);
+    });
+
+    group('Tern batch 19 · B · probe-equivalence masks non-code without moving an offset', 'tools · probe-equivalence · source-scan', function (T) {
+      var PE = env.probeEquivalence;
+      var nodeLane = typeof process !== 'undefined' && process && process.env != null;
+      if (!PE) {
+        if (nodeLane) T.ok('env.probeEquivalence is wired in the node lane', false, 'absent — the batch examined nothing');
+        else T.skip('the probe-equivalence mask', 'no module loading in this lane (browser); the node lane carries it');
+        return;
+      }
+      /* B9 · `out[i] !== '\n'`: a newline survives so line numbers survive. */
+      T.eq('B9 · a line comment is blanked and its newline kept', PE.stripNonCode('a // x\nb'), 'a     \nb');
+      T.eq('B9 · a block comment is blanked and its newlines kept', PE.stripNonCode('a /* x\ny */ b'), 'a     \n     b');
+      /* B10 · the string scan: an escaped quote does not end the string, and a plain character does not skip one. */
+      T.eq('B10 · an escaped quote stays inside the string', PE.stripNonCode("s = 'it\\'s'; // t"), 's =        ;     ');
+      T.eq('B10 · a plain string is blanked with its quotes', PE.stripNonCode("s = 'ab'; x"), 's =     ; x');
+      /* The overshoot is a MEASURED DEFECT, pinned at its bound, not endorsed: an unterminated string makes
+         the closing-quote blank write one character past the end, so the result is one longer than its input.
+         `i < n` → `i <= n` on the escape arm adds a second. */
+      T.ok('B10 · an unterminated string ending in a backslash overshoots by at most one character', PE.stripNonCode("x = 'abc\\").length - "x = 'abc\\".length <= 1, 'got ' + (PE.stripNonCode("x = 'abc\\").length - "x = 'abc\\".length));
+      /* B11 · `<` → `<=`: a battery of exactly `minDistinct` distinct values is NOT degenerate. */
+      T.eq('B11 · exactly minDistinct distinct values is not degenerate', PE.batteryIsDegenerate([1, 2], 2), false);
+      T.eq('B11 · fewer than minDistinct distinct values is degenerate', PE.batteryIsDegenerate([1, 1], 2), true);
+      T.eq('B11 · one short of minDistinct is degenerate', PE.batteryIsDegenerate([1, 2], 3), true);
+    });
+
+    group('Tern batch 19 · B12 · strip-markup removes an element whatever the case of the tag it is asked for', 'tools · strip-markup · source-scan', function (T) {
+      var SE = env.stripElement;
+      var nodeLane = typeof process !== 'undefined' && process && process.env != null;
+      if (!SE) {
+        if (nodeLane) T.ok('env.stripElement is wired in the node lane', false, 'absent — the probe examined nothing');
+        else T.skip('stripElement', 'no module loading in this lane (browser); the node lane carries it');
+        return;
+      }
+      T.eq('B12 · an upper-case tag name finds a lower-case element', SE('a<script>x</script>b', 'SCRIPT'), 'ab');
+      T.eq('B12 · a lower-case tag name finds an upper-case element and end tag', SE('a<SCRIPT>x</SCRIPT>b', 'script'), 'ab');
+      T.eq('B12 · a longer tag name is not the element', SE('a<scriptable>x</scriptable>b', 'script'), 'a<scriptable>x</scriptable>b');
+    });
+
     group('js-lex classifies code, comments and strings as one partition', 'tools · js-lex · source-scan', function (T) {
       var JL = env.jsLex;
       var nodeLane = typeof process !== 'undefined' && process && process.env != null;
