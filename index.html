@@ -291,8 +291,7 @@ footer{border-top:1px solid var(--border);padding:34px 0 56px;margin-top:24px;}
     <div class="hero-actions"><a href="#devices" class="btn btn-primary">Find your device</a><a href="How to Collect Data.html" class="btn btn-ghost">How to collect data →</a></div>
     <div class="hero-read">
       <div class="bars"><i style="animation-delay:0s"></i><i style="animation-delay:.15s"></i><i style="animation-delay:.3s"></i><i style="animation-delay:.45s"></i><i style="animation-delay:.6s"></i></div>
-      <div class="n" id="hscore">0</div>
-      <div class="meta"><div class="k">Last night · readiness</div><div class="t">Recovered · low strain</div></div>
+      <div class="meta"><div class="k">Illustration · no data</div><div class="t">One score a night, each number badged by its evidence</div></div>
     </div>
   </div>
 </section>
@@ -396,8 +395,6 @@ const rndF=(seed)=>{let s=seed>>>0;return()=>{s=(s*1664525+1013904223)>>>0;retur
   }
   frame();
 })();
-// ── hero score count-up ──
-(function(){const el=document.getElementById('hscore');if(el)el.textContent='82';})();
 // ── section divider waves ──
 function dividerWave(id,seed,col){
   const c=document.getElementById(id);if(!c)return;const x=c.getContext('2d');const rnd=rndF(seed);
