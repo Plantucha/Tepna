@@ -539,3 +539,24 @@ def test_a_folder_with_no_companion_is_not_current(tmp_path):
     dest, clock, caps = _box(tmp_path)
     nd = os.path.join(dest, "DATALOG", NIGHT)
     assert C._companion_current(nd, os.listdir(nd)) is False
+
+
+def test_the_companion_is_read_as_utf8_and_never_in_the_host_locale(tmp_path, monkeypatch):
+    nd, names = _companion_with(tmp_path, json.dumps({"edfFiles": 2}))
+    seen = []
+    real = open
+
+    def spy(path, *a, **k):
+        seen.append(k.get("encoding"))
+        return real(path, *a, **k)
+
+    monkeypatch.setattr(C, "open", spy, raising=False)
+    assert C._companion_current(nd, names) is True
+    assert seen == ["utf-8"]
+
+
+def test_a_file_that_sorts_before_the_nights_does_not_end_the_walk(tmp_path):
+    dest, clock, caps = _box(tmp_path)
+    (tmp_path / "cpap" / "DATALOG" / "000.txt").write_text("x")
+    assert C.write_companions(dest, clock, caps) == 1
+    assert os.path.exists(os.path.join(dest, "DATALOG", NIGHT, C.FILENAME))
