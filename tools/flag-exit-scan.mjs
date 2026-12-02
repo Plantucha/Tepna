@@ -437,10 +437,18 @@ function verdict(c, status, reason, mode = 'census', grew = null) {
     gate: 'flag-exit-scan',
     status,
     scope: 'internal',
-    population: { checked: c.examined - c.unparsed.length, eligible: c.examined, excluded: c.unparsed.length },
+    /* The judged set, never the directory listing. Census judges the tools that WEAR the shape;
+       the ratchet judges the ones claiming health against the baseline. Publishing 383 as `checked`
+       put the verdict's population at the size of `tools/`, where no criterion ranges. `examined`
+       keeps that number in the result, which is where a scan size belongs. */
+    population: (() => {
+      const judged = mode === 'ratchet' ? claiming.length : c.rows.length;
+      return { checked: judged, eligible: judged + c.unparsed.length, excluded: c.unparsed.length };
+    })(),
     criterion: CRITERIA[mode],
     result: {
       mode,
+      examined: c.examined,
       joinedSinceBaseline: grew,
       census: c.rows.length,
       claimingHealth: claiming.length,
@@ -609,6 +617,33 @@ function selftest(parse = jsParse()) {
   const V = createRequire(import.meta.url)(join(REPO, 'verdict.js'));
   ok('…and `verdict.js` itself accepts that object', V.validate(nrv).ok === true);
   ok('…and it accepts the census object this tool publishes', V.validate(verdict(census(parse), 'SHORTFALL', 'leg')).ok === true);
+
+  /* 🔴 PROBE · THE POPULATION IS THE JUDGED SET. It published `tools/`: 383 files as `checked`,
+     over a criterion that ranges across the tools wearing the shape (the census) in one mode and
+     the ones claiming health (the ratchet) in the other. A synthetic census pins both. */
+  {
+    const r = (tool, claims) => ({
+      tool,
+      exitLine: 1,
+      riskLine: 2,
+      riskKind: 'require',
+      flags: [claims ? '--check' : '--help'],
+      claiming: claims ? ['--check'] : [],
+      benign: claims ? [] : ['--help'],
+      covered: false
+    });
+    const c = { rows: [r('tools/a.mjs', true), r('tools/b.mjs', true), r('tools/c.mjs', false)], unparsed: [{ name: 'd.mjs', reason: 'planted' }], examined: 300 };
+    const cen = verdict(c, 'SHORTFALL', 'leg', 'census');
+    ok('census · checked is the census, never the directory listing', cen.population.checked === 3 && cen.population.excluded === 1 && cen.population.eligible === 4);
+    const rat = verdict(c, 'PASS', null, 'ratchet', []);
+    ok('ratchet · checked is the set claiming health, which is what the baseline holds', rat.population.checked === 2 && rat.population.excluded === 1 && rat.population.eligible === 3);
+    ok(
+      'both close the arithmetic, and neither publishes the scan size as a population',
+      [cen, rat].every((v) => v.population.checked + v.population.excluded === v.population.eligible && v.population.eligible !== c.examined)
+    );
+    ok('the scan size survives in the result, where a reader can still see it', cen.result.examined === 300 && rat.result.examined === 300);
+    ok('…and both validate under verdict.js', V.validate(cen).ok === true && V.validate(rat).ok === true);
+  }
 
   /* This tool is never its own instance. */
   const self = flagExitShape(readFileSync(join(HERE, 'flag-exit-scan.mjs'), 'utf8'), 'flag-exit-scan.mjs');
