@@ -86,7 +86,7 @@ export function resolveShellcheck(root = ROOT, env = process.env, exists = exist
   const pinned = join(root, 'capture-host', '.venv', 'bin', 'shellcheck');
   if (exists(pinned)) return pinned;
   try {
-    return execFileSync('command', ['-v', 'shellcheck'], { encoding: 'utf8', shell: '/bin/sh', stdio: ['ignore', 'pipe', 'ignore'] }).trim() || null;
+    return execFileSync('command', ['-v', 'shellcheck'], { encoding: 'utf8', shell: '/bin/sh', env, stdio: ['ignore', 'pipe', 'ignore'] }).trim() || null;
   } catch {
     return null;
   }
@@ -276,7 +276,10 @@ if (process.argv.includes('--selftest') && isCliEntry(import.meta.url)) {
     join('/r', 'capture-host', '.venv', 'bin', 'shellcheck')
   );
   ck('the venv beside capture-host comes next', resolveShellcheck('/r', {}, yes), join('/r', 'capture-host', '.venv', 'bin', 'shellcheck'));
-  ck('a tree with neither falls through to PATH, not to a throw', typeof resolveShellcheck('/r', {}, no), 'string');
+  /* The PATH leg reads the host, so it may find a binary or none. Both are legal: null is the absent arm (NOT_RUN). */
+  const viaPath = resolveShellcheck('/r', process.env, no);
+  ck('a tree with neither falls through to PATH, not to a throw', viaPath === null || (typeof viaPath === 'string' && viaPath.length > 0), true);
+  ck('an empty PATH with neither resolves to null, the absent arm', resolveShellcheck('/r', { PATH: '' }, no), null);
   console.log(bad ? '  ✗ ' + bad + ' of ' + ran + ' selftests failed' : '  all ' + ran + ' selftests passed');
   process.exit(bad ? 1 : 0);
 }

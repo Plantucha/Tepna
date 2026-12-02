@@ -821,7 +821,10 @@ def make_app(
             finally:
                 if not direct:
                     cpap_harvest.wifi_down(profile, root=root)
-            r["ok"] = not (r["short"] or r["errors"])
+            # The SAME reading as the nightly loop (F2, Tern batch 42): a walk that found nothing is
+            # `barren`, and `barren` is no success. A partial walk is no error; the next pull resumes it.
+            r["state"] = cpap_harvest.outcome(r)
+            r["ok"] = r["state"] in ("ok", "partial")
             return r
 
         _cpap_busy["running"] = True
@@ -855,7 +858,7 @@ def make_app(
                 _log.info("cpap/pull: %s", rwhy)
         st = status.setdefault("cpap", {})
         st.update(
-            state="ok" if res.get("ok") else "error",
+            state=res.get("state") or "error",
             **{
                 k: v
                 for k, v in res.items()

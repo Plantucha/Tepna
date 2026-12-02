@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="6fb527d3ca52" data-compute-hash="111b93b5f430"><head>
+<html lang="en" data-manifest-hash="a38455bf437d" data-compute-hash="698185bbdc96"><head>
 <!--
   PulseDex.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-0VsT/4jyaxQJGuBEIV0T89pBXybUtBeRlHaTZio1kmQ=' 'sha256-1jzVwkI1MT5YI/yHixdQMgKWMduI/vDiWSSZKkcgxKk=' 'sha256-6dpSqdXSxr/+CJbnshtjiFUg4NJd8ehF/5QrGz4Nk3E=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-G3CHfgda7hNrHZfkG23EK9EDocxQtmgGhbaXePhb75I=' 'sha256-HFbeC2ccorXKIkmAm7K1+BnVi05+S27G6xG0wYr7Uso=' 'sha256-Hjjq/dyCl54f7PO5KlTqSvb1kgh7Gm/NWD/7cWt770E=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-XhoVrB9BEhIhXlJd1jwCh7RHO4FOkVbzNeegg72RUoo=' 'sha256-ZhckkYyZQmgK9i4Sqq64tRKy5lJhaHB/0sKuSYL+QyY=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-ejZuEigoIR30LIW8Hvi+WePPB4SYXlDEAswvoNZ78oU=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-gIBYCezWp0MdaUyzJS8AFoqsFyGdIGhTvNNbMB+uvPQ=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-rGLXpq6j83e52OeAgGBacK4aHjjThJi9JZ+3sNfxISw=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-0VsT/4jyaxQJGuBEIV0T89pBXybUtBeRlHaTZio1kmQ=' 'sha256-1jzVwkI1MT5YI/yHixdQMgKWMduI/vDiWSSZKkcgxKk=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6dpSqdXSxr/+CJbnshtjiFUg4NJd8ehF/5QrGz4Nk3E=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-Hjjq/dyCl54f7PO5KlTqSvb1kgh7Gm/NWD/7cWt770E=' 'sha256-IUiWAG/urJxXLAvi4o8p6WyIGtD2O8NmPGBBP1KiGI8=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Uh5382E++cpj6yleTAC5NlVxoP0AXl/385iBbTIw3T0=' 'sha256-XhoVrB9BEhIhXlJd1jwCh7RHO4FOkVbzNeegg72RUoo=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-ejZuEigoIR30LIW8Hvi+WePPB4SYXlDEAswvoNZ78oU=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-gIBYCezWp0MdaUyzJS8AFoqsFyGdIGhTvNNbMB+uvPQ=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-rGLXpq6j83e52OeAgGBacK4aHjjThJi9JZ+3sNfxISw=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PulseDex — Raw RR Analyzer · v3.3.0</title>
@@ -6082,6 +6082,26 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
        a rendered label at the entry that owns it. Added 2026-12-01. */
     'mean interval': 'meanRR',
     rate: 'hr',
+    /* THE WELLTORY CANONICAL HEADER, which `pulsedex-render.js:549` badges column by column with
+       `evBadge(h, false)`. Six of its 23 headers resolved to nothing and drew no disc (row
+       `2026-12-01-six-welltory-columns-have-no-pulsedex-registry-row`). The row reads the cause as six
+       missing registry entries; that is wrong for all six. Every one of these metrics was already in
+       the registry — `stress`, `energy`, `coherence`, `ansSns`, `ansPsns` and `hr` — under the fleet's
+       own shorter labels ('Stress', 'ANS SNS', …), and Welltory writes its own longer header for the
+       same quantity. So the gap is the header-to-id mapping, exactly as `'mean interval'` above, and
+       an alias adds no tier: it points a rendered label at the entry that already owns it. The other
+       two unbadged headers are 'Date' and 'Time', which `_META_DENY` denies on purpose.
+       `fallback` is false at that call site, so an unmapped header drew NOTHING rather than a
+       fabricated `experimental` disc — the gap was visible and never a lie. Added 2026-12-01. */
+    'stress(hrv)': 'stress',
+    'energy(hrv)': 'energy',
+    'ans balance(sns)': 'ansSns',
+    'ans balance(psns)': 'ansPsns',
+    'coherence index': 'coherence',
+    /* Welltory's per-measurement mean HR, which is the quantity `hr` owns (the 'mean hr' alias three
+       keys up points at the same entry). The tier grades the METRIC, and the table's PulseDex row and
+       Welltory reference row hold the same quantity from two producers. */
+    'measurement hr': 'hr',
     'mean rr': 'meanRR',
     'median rr': 'medianRR',
     'min rr': 'minRR',
@@ -6813,7 +6833,7 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
   }
 
   /* anchors: [{ devMs, hostMs }, …] — BOTH relative to the same first row, in device order.
-     Returns { ok, correctionAt(devMs) → ms to ADD to the device axis, n, maxStepMs, rawMaxStepMs,
+     Returns { ok, correctionAt(devMs) → ms to ADD to the device axis (null for a NaN query), n, maxStepMs, rawMaxStepMs,
      totalMs, ppm }.
      ok:false ⇒ caller keeps the raw device axis (honest: no correction beats a fabricated one).
      A refusal on a device epoch change also carries { epochStepMs, epochAtDevMs, epochHostStepMs,
@@ -7304,7 +7324,11 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
          is no measurement, and extending a slope there would fabricate one — the same rule as §2.6. */
       correctionAt: function (devMs) {
         var x = Number(devMs);
-        if (!isFinite(x)) return 0;
+        /* A query with no position (NaN — an unparsed stamp, `Number(undefined)`) has no place on the
+           axis, so it gets NO correction: null, never a 0 that reads as a measured zero (§∅;
+           ABS-clock-1). ±Infinity IS ordered — it lies past the last / before the first anchor — so
+           it falls through to the FLAT clamp below, the same answer as ±1e9. */
+        if (Number.isNaN(x)) return null;
         if (x <= pts[0].d) return sm[0];
         if (x >= pts[n - 1].d) return sm[n - 1];
         var lo2 = 0,
@@ -12421,13 +12445,13 @@ Object.assign(window, {
     W(evs != null, 'no ganglior_events[] — nothing to fuse (a metrics-only summary export is valid but contributes no events)');
     // clock placement: needs a floating t0 OR events carrying absolute tMs
     const t0 = json.recording && json.recording.startEpochMs != null ? json.recording.startEpochMs : json.startEpochMs != null ? json.startEpochMs : json.t0Ms;
-    const hasAbs = Array.isArray(evs) && evs.some((e) => e && typeof e.tMs === 'number');
-    W(typeof t0 === 'number' || hasAbs, 'no recording.startEpochMs and no event carries absolute tMs — events cannot be placed on the clock (date unknown, never fabricated)');
+    const hasAbs = Array.isArray(evs) && evs.some((e) => e && Number.isFinite(e.tMs));
+    W(Number.isFinite(t0) || hasAbs, 'no recording.startEpochMs and no event carries absolute tMs — events cannot be placed on the clock (date unknown, never fabricated)');
     (Array.isArray(evs) ? evs : []).forEach((e, i) => {
       E(e && typeof e === 'object', 'ganglior_events[' + i + '] is not an object');
       if (!e || typeof e !== 'object') return;
       E(typeof e.impulse === 'string' && e.impulse !== '', 'ganglior_events[' + i + '] missing impulse');
-      E(typeof e.t === 'string' || typeof e.tMs === 'number', 'ganglior_events[' + i + '] needs t "HH:MM:SS" or absolute tMs');
+      E(typeof e.t === 'string' || Number.isFinite(e.tMs), 'ganglior_events[' + i + '] needs t "HH:MM:SS" or absolute tMs');
       W(e.conf == null || (typeof e.conf === 'number' && e.conf >= 0 && e.conf <= 1), 'ganglior_events[' + i + '] conf should be 0..1 or null');
       W(typeof e.t !== 'string' || /^\d{1,2}:\d{2}(:\d{2})?$/.test(e.t), 'ganglior_events[' + i + '] t "' + e.t + '" is not HH:MM[:SS]');
     });

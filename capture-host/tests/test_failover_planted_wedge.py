@@ -128,6 +128,41 @@ def test_a_DEAF_spare_is_REFUSED_and_the_pin_stays_put(monkeypatch):
     assert SPARE in capture._SPARE_QUARANTINE, "the deaf spare was not quarantined"
 
 
+def test_L2_is_REFUSED_for_a_pin_bluez_cannot_address_and_the_episode_goes_to_L3(monkeypatch, caplog):
+    """🔴 The rung that owns an absent pin must not be the rung that cannot reach it.
+
+    `absent_pin_action` hands a poll where the pin is absent AND wedged to the ladder as
+    `ladder-owns-it`. L2 power-cycles through `select <addr>`, which aims at the wedged radio only
+    while BlueZ LISTS that address; otherwise bluetoothctl falls through to the DEFAULT controller, so
+    the rung would cycle a HEALTHY radio and then reset its own budget as though it had tried
+    (Tern batch 32 row A3). L2 is refused, and L3 re-points the pin instead.
+
+    `max_adapter_cycles=3` is the point: with a budget in hand the old code power-cycled three times
+    before it ever reached the spare, and every one of those cycles hit the wrong radio."""
+    bonded = _wedge(monkeypatch)
+    scripts = []
+
+    async def rec(script, timeout=6):
+        scripts.append(script)
+        return ""
+
+    async def unlisted(_mac):
+        return False
+
+    monkeypatch.setattr(capture.bonding, "_btctl", rec)
+    monkeypatch.setattr(capture.bonding, "bluez_lists", unlisted)
+    capture.ADAPTER = PINNED
+    _run_watchdog(monkeypatch, _cfg(max_adapter_cycles=3))
+    assert not any("power" in sc for sc in scripts), f"power-cycled a radio `select` could not aim at: {scripts!r}"
+    assert capture.ADAPTER == SPARE, "L2 was refused and L3 never ran — the pin stayed on a dead radio"
+    assert bonded and bonded[0][1] == SPARE, "the sensors were not re-bonded on the spare"
+    ev = (capture.STATUS.get("radio_switches") or [])[-1]
+    assert "could not aim" in (ev["detail"] or ""), (
+        f"the event claims power-cycles that never happened: {ev['detail']!r}"
+    )
+    assert any("REFUSING the L2 power-cycle" in r.message for r in caplog.records), "the refusal was taken in silence"
+
+
 def test_the_switch_leaves_an_EVENT_carrying_its_cause(monkeypatch):
     """A `log.critical` is not a surface. Radio churn has to reach something that survives the night."""
     _wedge(monkeypatch)

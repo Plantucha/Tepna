@@ -153,6 +153,11 @@ function runCase(c, timeoutMs) {
 /** The verdict over the recorded rows. Separated from the run so the selftest can feed it rows. */
 export function probeVerdict(rows, { excluded = [], eligible = CASES.length, commit } = {}) {
   const disk = rows.filter((r) => r.kind === 'disk-uncaught');
+  /* The criterion counts disk deaths, so the population counts disk cases only. The two controls
+     establish the instrument; they ride in `result.controls`, never in `checked` (Tern batch 41).
+     `eligible` arrives as the whole case count, so the control cases come off it. */
+  const controlCases = CASES.filter((c) => c.kind !== 'disk-uncaught').length;
+  const diskEligible = Math.max(disk.length, eligible - controlCases);
   const hit = disk.filter(reaches134);
   const heapControl = rows.find((r) => r.kind === 'heap-control');
   const instrument = rows.find((r) => r.kind === 'instrument-control');
@@ -192,7 +197,7 @@ export function probeVerdict(rows, { excluded = [], eligible = CASES.length, com
   return makeVerdict({
     gate: GATE,
     status,
-    population: { checked: rows.length, eligible, excluded: eligible - rows.length },
+    population: { checked: disk.length, eligible: diskEligible, excluded: diskEligible - disk.length },
     criterion: CRITERION,
     result: status === 'NOT_RUN' ? null : result,
     evidence: [TOOL, 'tools/trio-batch.mjs', 'briefs/RESIDUE.md'],
@@ -228,6 +233,7 @@ function selftest() {
   const good = [diskRow('a'), diskRow('b'), heapRow, instRow];
   const v = probeVerdict(good, { eligible: 4, commit: null });
   ok('no disk death on the arm, both controls up ⇒ PASS', v.status === 'PASS', v.status);
+  ok('checked counts the 2 disk cases, never the 2 controls', v.population.checked === 2 && v.population.eligible === 2, JSON.stringify(v.population));
   ok('population balances: checked + excluded = eligible', v.population.checked + v.population.excluded === v.population.eligible, JSON.stringify(v.population));
   const f = probeVerdict([{ ...diskRow('c'), code: 134, label: 'exit-134' }, heapRow, instRow], { eligible: 3, commit: null });
   ok('one disk death on the arm ⇒ FAIL with a reason naming it', f.status === 'FAIL' && /\bc\b/.test(f.reason || ''), f.status + ' ' + f.reason);
