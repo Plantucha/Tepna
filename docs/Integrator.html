@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="a41237c80b9d" data-compute-hash="9ee2b8aad151"><head>
+<html lang="en" data-manifest-hash="938437344374" data-compute-hash="709f4310d375"><head>
 <!--
   Integrator.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/lPOk+s2QoSg4i0C35KgxSY1+/L0Dmv/E7Vcntix5gA=' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-1jzVwkI1MT5YI/yHixdQMgKWMduI/vDiWSSZKkcgxKk=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CbLfgorOlC/5rDctfd07u/8F3y12jCp7U+wuSS1qMGg=' 'sha256-Hjjq/dyCl54f7PO5KlTqSvb1kgh7Gm/NWD/7cWt770E=' 'sha256-IUiWAG/urJxXLAvi4o8p6WyIGtD2O8NmPGBBP1KiGI8=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-LQGOex4ZOGCh1gvBoHozHhsFLNlwtXMr2TTHI+3HpB4=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-fGkqo1InzXusfon2RDMp9a98flNCFaw3TSbxCC/xJUA=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-rGLXpq6j83e52OeAgGBacK4aHjjThJi9JZ+3sNfxISw=' 'sha256-vZKzBuSjbqvEG7Hp5XkJbA65uSPBYJJ/zTDRhA8MDEQ=' 'sha256-vubo7MNT1p1f9UlJcjrxfdnI+gMBzhN3VLyc99z0jB0='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/lPOk+s2QoSg4i0C35KgxSY1+/L0Dmv/E7Vcntix5gA=' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-1jzVwkI1MT5YI/yHixdQMgKWMduI/vDiWSSZKkcgxKk=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-Hjjq/dyCl54f7PO5KlTqSvb1kgh7Gm/NWD/7cWt770E=' 'sha256-IUiWAG/urJxXLAvi4o8p6WyIGtD2O8NmPGBBP1KiGI8=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-LQGOex4ZOGCh1gvBoHozHhsFLNlwtXMr2TTHI+3HpB4=' 'sha256-OB4ggprd6syVWtZotgE8dyvo1i+FXBpzZ90RbqT8ey8=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-fGkqo1InzXusfon2RDMp9a98flNCFaw3TSbxCC/xJUA=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-rGLXpq6j83e52OeAgGBacK4aHjjThJi9JZ+3sNfxISw=' 'sha256-sNY7+GqYOz/jVGiJvxLWrW2+A7KUxB1RXxEYmGs0/Ss=' 'sha256-z7YKSOVwgxuv84me1CE+MmjSqtiLyIZjZdlDcSxrQxk='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>Integrator · Fusion Layer · v3.3.0</title>
@@ -7491,6 +7491,10 @@ function fmtDayShort(ms) {
 function reconstructEventTMs(ev, t0Ms) {
   if (ev && typeof ev.tMs === 'number' && isFinite(ev.tMs)) return ev.tMs; // already absolute
   if (t0Ms == null || ev == null || ev.t == null) return null;
+  // D-1: a fractional stamp (`23:15:00.5`) is a legal §6 `t`; the clock spine places it. Anything it
+  // declines (a full vendor stamp in `t`) still goes through parseTimestamp below.
+  var _sk = DexClock.eventSortKeyMs(ev, t0Ms);
+  if (_sk != null) return _sk;
   var p = parseTimestamp(ev.t, { dateAnchorMs: t0Ms, prevTMs: t0Ms });
   if (!p) return null;
   var t = p.tMs;
@@ -7672,13 +7676,19 @@ function detectNode(json, filename) {
 
 /* Build the event list + window for a node-export envelope (ECGDex/GlucoDex/slim). */
 function _eventsFromEnvelope(json, node) {
-  var t0Ms = (json.recording && json.recording.startEpochMs) || json.startEpochMs || json.t0Ms || null;
+  // D-2: a legal startEpochMs of 0 is a measured instant, not an absence — finite-number test, never `||`.
+  function _fin(v) {
+    return typeof v === 'number' && isFinite(v) ? v : null;
+  }
+  var t0Ms = _fin(json.recording && json.recording.startEpochMs);
+  if (t0Ms == null) t0Ms = _fin(json.startEpochMs);
+  if (t0Ms == null) t0Ms = _fin(json.t0Ms);
   var raw = Array.isArray(json.ganglior_events) ? json.ganglior_events : Array.isArray(json.fascia_events) ? json.fascia_events : Array.isArray(json.events) ? json.events : [];
   // If no t0Ms but events carry absolute tMs, derive t0Ms from earliest.
   if (t0Ms == null) {
     var abs = raw
       .map(function (e) {
-        return e && typeof e.tMs === 'number' ? e.tMs : null;
+        return e && typeof e.tMs === 'number' && isFinite(e.tMs) ? e.tMs : null;
       })
       .filter(function (v) {
         return v != null;
@@ -8683,11 +8693,19 @@ function adaptOxyDex(json, filename) {
         }
         var tMs = t0Ms + idx * dt;
         var depth = d.depth != null ? d.depth : null;
-        var conf = clamp(0.45 + (depth != null ? Math.min(depth, 12) / 24 : 0.1), 0.4, 0.95);
+        // ∅ an absent depth is NOT a 0.1 stand-in: no measured depth, no confidence (null).
+        var conf = depth != null ? clamp(0.45 + Math.min(depth, 12) / 24, 0.4, 0.95) : null;
         // EVENT-LEXICON §1/§5: canonical desat impulse is `desat_event` (was `spo2_desaturation`).
         // The Integrator now surfaces ONE desat name for OxyDex whether it read a v2.0 stream or
         // synthesized one from a legacy bare array. Fusion still gathers both names (back-compat).
-        events.push({ tMs: tMs, t: fmtClockS(tMs), impulse: 'desat_event', node: 'OxyDex', conf: +conf.toFixed(2), meta: { depth: depth, nadir: d.nadir, durSec: d.duration, recovery: d.recovery } });
+        events.push({
+          tMs: tMs,
+          t: fmtClockS(tMs),
+          impulse: 'desat_event',
+          node: 'OxyDex',
+          conf: conf != null ? +conf.toFixed(2) : null,
+          meta: { depth: depth, nadir: d.nadir, durSec: d.duration, recovery: d.recovery }
+        });
       });
       // 3) synthesize autonomic arousals from HR spikes
       var hs = n.hr_spikes || null;
@@ -8712,13 +8730,14 @@ function adaptOxyDex(json, filename) {
         if (tMs == null && p == null && sp.idx != null) _undated++;
         if (tMs == null) return;
         var rise = sp.peak != null && sp.baseline != null ? sp.peak - sp.baseline : null;
-        var conf = clamp(0.4 + (rise != null ? Math.min(rise, 40) / 80 : 0.15), 0.4, 0.9);
+        // ∅ an absent rise is NOT a 0.15 stand-in: no measured rise, no confidence (null).
+        var conf = rise != null ? clamp(0.4 + Math.min(rise, 40) / 80, 0.4, 0.9) : null;
         events.push({
           tMs: tMs,
           t: fmtClockS(tMs),
           impulse: 'autonomic_arousal',
           node: 'OxyDex',
-          conf: +conf.toFixed(2),
+          conf: conf != null ? +conf.toFixed(2) : null,
           meta: { peak: sp.peak, baseline: sp.baseline, rise: rise, mfm: sp.mfm, spo2: sp.spo2 }
         });
       });
@@ -9345,11 +9364,15 @@ function typeApneaByEffort(recs) {
     usable: false
   };
   desats.forEach(function (d) {
-    var durMs = (d.ev.meta && d.ev.meta.durSec != null ? d.ev.meta.durSec : 10) * 1000;
+    // OxyDex's export names the length `meta.duration`, the Integrator's own synth path `meta.durSec`.
+    // ∅ No length = no window: the old 10 s default tested an unknown span and exported effortCovered.
+    var _dm = d.ev.meta || {};
+    var _dur = _dm.durSec != null ? _dm.durSec : _dm.duration != null ? _dm.duration : null;
+    var durMs = typeof _dur === 'number' && isFinite(_dur) ? _dur * 1000 : null;
     var lo = d.ev.tMs - APNEA_TYPE_LEAD_MS,
-      hi = d.ev.tMs + durMs;
+      hi = durMs == null ? null : d.ev.tMs + durMs;
     var covered = 0;
-    for (var i = 0; i < eps.length; i++) {
+    for (var i = 0; hi != null && i < eps.length; i++) {
       if (eps[i].tMs + cadMs <= lo) continue;
       if (eps[i].tMs >= hi) break;
       if (eps[i].present == null) continue; // chest ACC NOT recording — out of the denominator, never a "central"
@@ -17793,7 +17816,7 @@ window.IntegratorDSP = {
           metric: mid,
           label: m.label || mid,
           unit: m.unit || '',
-          goodDirection: m.goodDirection || 'up',
+          goodDirection: m.goodDirection === 'up' || m.goodDirection === 'down' ? m.goodDirection : null, // ∅ undeclared stays null
           evidence: m.evidence || null,
           cite: m.cite || '',
           engineVersion: eng
@@ -18038,7 +18061,7 @@ window.IntegratorDSP = {
     return days + 'd (' + n + (n === 1 ? ' recording' : ' recordings') + ')';
   }
   function defOf(node, mid) {
-    return _defs[node + '|' + mid] || { label: mid, unit: '', goodDirection: 'up' };
+    return _defs[node + '|' + mid] || { label: mid, unit: '', goodDirection: null };
   }
 
   // evidence badge straight from the envelope's self-described evidence field
@@ -18447,7 +18470,9 @@ window.IntegratorDSP = {
     var arrow = c.r > 0 ? 'co-vary together' : 'move oppositely';
     // physiological reading against good-direction
     var reading;
-    if (c.r >= 0.4) {
+    if ((c.r >= 0.4 || c.r <= -0.4) && (c.aGood == null || c.bGood == null)) {
+      reading = 'good direction not declared by the node — improving or worsening cannot be read';
+    } else if (c.r >= 0.4) {
       reading = c.aGood === c.bGood ? 'rise and fall together — consistent direction' : 'one improving tracks the other worsening';
     } else if (c.r <= -0.4) {
       reading = c.aGood === c.bGood ? 'one rises as the other falls — divergent' : 'as one improves the other does too (inverse metrics)';
@@ -18495,6 +18520,8 @@ window.IntegratorDSP = {
   }
 
   global.IntegratorLong = {
+    _corCard: _corCard, // ∅ pure, exposed so the undeclared-direction reading is gateable
+    _defOf: defOf,
     _covCap: _covCap, // §∅ — pure, exposed so the silent date cap is gateable
     _spanLabel: _spanLabel, // §8.4 — pure, exposed so the span/count distinction is gateable
     _sortKey: _sortKey, // §2.7 — pure, exposed so the out-of-range refusal is gateable
@@ -18653,6 +18680,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
 /* audit fixes — remaining measurement surfaces get a badge (coverage mandate) */
 .hero-ev{ position:absolute; right:18px; bottom:16px; }
 .pair-ov .ev{ margin-right:5px; vertical-align:middle; }
+.tl-leg .ev{ vertical-align:middle; }
 .cor-card{ position:relative; }
 .cor-ev{ position:absolute; right:14px; bottom:12px; }
 /* three-cornered-hat per-sensor error bars (INTEGRATOR-THREE-CORNERED-HAT §5) */
@@ -19140,6 +19168,12 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     });
     return out;
   }
+  /* The timeline draws three series: one tick lane per node (that node's own input events), the red
+     confirmed-apnea markers (a fusion finding, graded by FINDING_EVIDENCE) and the overlap window (a
+     counted quantity). Each legend entry carries its disc, so the series is badged, not the caption. */
+  function TL_EV_MEASURED() {
+    return mrBadge('measured', 'Each tick is an event the node itself recorded, placed on the shared clock — an input event, not a model output.');
+  }
   function renderTimeline(recs, fusion) {
     var box = $('timeline');
     if (!box) return;
@@ -19339,16 +19373,18 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     var legend =
       dated
         .map(function (r) {
-          return '<span class="tl-leg"><span class="tl-leg-dot" style="background:' + D.nodeColor(r.node) + '"></span>' + esc(r.node) + '</span>';
+          return '<span class="tl-leg">' + TL_EV_MEASURED() + '<span class="tl-leg-dot" style="background:' + D.nodeColor(r.node) + '"></span>' + esc(r.node) + '</span>';
         })
         .join('') +
       (fusion.findings &&
       fusion.findings.some(function (f) {
         return f.type === 'confirmed_apnea_event';
       })
-        ? '<span class="tl-leg"><span class="tl-leg-bar"></span>confirmed apnea</span>'
+        ? '<span class="tl-leg">' + evBadge('confirmed_apnea') + '<span class="tl-leg-bar"></span>confirmed apnea</span>'
         : '') +
-      '<span class="tl-leg"><span class="tl-leg-ov"></span>overlap window</span>';
+      '<span class="tl-leg">' +
+      TL_EV_MEASURED() +
+      '<span class="tl-leg-ov"></span>overlap window</span>';
     var notes = '';
     if (capped > 0) notes += '<div class="tl-undated">' + capped + ' more recording(s) hidden for legibility — showing overlap-relevant + busiest lanes (' + MAX_LANES + ' max).</div>';
     if (undated.length) notes += '<div class="tl-undated">' + undated.length + ' node(s) excluded from the axis — date unknown, not fabricated.</div>';
