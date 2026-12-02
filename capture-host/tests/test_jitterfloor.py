@@ -274,7 +274,9 @@ def test_cli_paths(tmp_path, capsys):
 def test_folded_base_small_interval_break():
     # median/m dips under the 8 ms guard → the candidate loop BREAKS rather than folding into it
     deltas = [20.0 + (0.5 if i % 2 else -0.5) for i in range(40)]
-    assert jf._folded_base(deltas) >= 8.0
+    # `None` is now a legal answer (no positive gap), so the floor assertion names both halves.
+    base = jf._folded_base(deltas)
+    assert base is not None and base >= 8.0
 
 
 def test_worse_sampled_session_does_not_replace(tmp_path):
@@ -521,3 +523,59 @@ def test_an_ABSENT_arrival_sidecar_RAISES_rather_than_reading_as_an_EMPTY_night(
     empty = tmp_path / "header_20261004220000_PMDARRIVAL.csv"
     empty.write_text("Phone timestamp;device;meas;first_sensor_ns;last_sensor_ns;n_samples\n")
     assert jf.parse_pmdarrival(empty) == {}
+
+
+# ── A ZERO HOST GAP ──────────────────────────────────────────────────────────────────────────────
+# The host stamp carries milliseconds, so two frames can share one and their gap is 0.0 ms. A bare
+# `min(host_deltas)` handed `_lattice_fit` a zero divisor, and `night_floor` RAISED on 16 of the 98
+# archive nights in the 2026-08-25 → 2026-11-30 window (board #11454; re-measured 2026-12-02).
+def test_a_zero_host_gap_scores_instead_of_raising():
+    deltas = [0.0] + [100.0 + (0.4 if i % 2 else -0.4) for i in range(60)]
+    base = jf._folded_base(deltas)
+    assert base is not None and abs(base - 100.0) < 1.0, base
+
+
+def test_the_smallest_POSITIVE_gap_still_BOUNDS_the_candidates():
+    """The raise hid a second consequence, so catching it is not the fix.
+
+    `multiples_only` says nothing at zero, and `c < smallest * 0.9` reads `c < 0` and never breaks. A
+    guard that only caught the ZeroDivisionError would therefore let the fold subdivide genuine
+    irregularity. These gaps are 30×100 and 10×150: no missed frame explains a 150, so 50 ms is no
+    one's schedule — and 50 fits every gap exactly, which is precisely why it wins once the bound is
+    gone. The answer must stay 100."""
+    deltas = [0.0] + [100.0] * 30 + [150.0] * 10
+    base = jf._folded_base(deltas)
+    assert base is not None and abs(base - 100.0) < 1.0, f"subdivided to {base}"
+
+
+def test_every_gap_zero_claims_NO_floor_rather_than_a_0_ms_one():
+    """§∅ — every frame shares one host millisecond, so the host clock shows no gap and names no
+    schedule. The answer is absence, never a 0 ms floor, and never 8 ms from the candidate guard."""
+    assert jf._folded_base([0.0] * 60) is None
+    rows = [(1000.0, i * 500_000_000) for i in range(120)]
+    assert jf.stream_jitter(rows) is None
+
+
+def test_a_night_of_zero_gaps_only_reports_no_claimable_floor(tmp_path, capsys):
+    lines = [_row(_stamp(12.0), "O2Ring R", "spo2", int(i * 0.5e9)) for i in range(120)]
+    _write_night(tmp_path, "zero", lines)
+    out = jf.night_floor(tmp_path)
+    assert out["streams"] == {} and out["floor"] is None
+    assert jf.main([str(tmp_path)]) == 1
+    said = capsys.readouterr().out
+    assert "no positive host gap" in said and "no floor claimable" in said
+
+
+def test_one_zero_gap_does_not_stop_a_night_from_scoring(tmp_path):
+    """The 16 archive nights read like this: one shared millisecond inside an otherwise ordinary
+    drawn-axis stream. The night must score, and its base must stay the real one."""
+    lines = []
+    for i in range(140):
+        host_s = 12.0 + i * 0.5 + (0.004 if i % 2 else -0.004)
+        if i == 77:
+            host_s = 12.0 + 76 * 0.5 + 0.004  # the same millisecond as frame 76
+        lines.append(_row(_stamp(host_s), "O2Ring R", "spo2", int(i * 0.5e9)))
+    _write_night(tmp_path, "onezero", lines)
+    f = jf.night_floor(tmp_path)["floor"]
+    assert f is not None and f["method"] == "folded", f
+    assert abs(f["base_ms"] - 500.0) < 10.0, f

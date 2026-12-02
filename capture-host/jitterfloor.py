@@ -139,7 +139,7 @@ def _lattice_fit(deltas: list[float], c: float) -> float:
     return sum(1 for d in deltas if abs(d - round(d / c) * c) < c * FOLD_FIT_TOL) / len(deltas)
 
 
-def _folded_base(host_deltas: list[float]) -> float:
+def _folded_base(host_deltas: list[float]) -> float | None:
     """Base interval by candidate testing, scored by HOW MANY deltas fit the lattice — not by a
     residual average, and not normalised by the candidate.
 
@@ -172,7 +172,22 @@ def _folded_base(host_deltas: list[float]) -> float:
     # dropped-frame stream, and it is the fit count below that prefers 500. Measured 2026-09-13 —
     # the discriminator is Wren's, the exception that killed a bare floor is the shipped 400/800
     # fixture, whose true base 200 lies BELOW every gap it ever emits.
-    smallest = min(host_deltas)
+    # ⛔ A ZERO GAP IS A REAL OBSERVATION AND NO LATTICE BASE. The host stamp carries milliseconds, so
+    # two frames can share one, and that gap is 0.0 ms. A bare `min` then handed `_lattice_fit` a zero
+    # divisor: `night_floor` RAISED on 16 of the 98 archive nights in the 2026-08-25 → 2026-11-30
+    # window (measured 2026-12-02 over the archive; reported by Magpie, board #11454).
+    #
+    # 🔴 AND THE RAISE HID A SECOND CONSEQUENCE, so a guard that merely caught it would have been
+    # wrong. `multiples_only` asks whether every gap is a whole multiple of the smallest, which says
+    # nothing at zero, and the subdivision test `c < smallest * 0.9` reads `c < 0` and never breaks.
+    # One zero would therefore also retire the guard that stops the fold from subdividing genuine
+    # irregularity. So the bound is the smallest POSITIVE gap, which is the one a schedule can have.
+    positives = [d for d in host_deltas if d > 0]
+    if not positives:
+        # Every frame shares one host millisecond. The host clock shows no gap at all here, so it
+        # names no schedule and this stream claims no floor (§∅ — absence, never a 0 ms floor).
+        return None
+    smallest = min(positives)
     multiples_only = _lattice_fit(host_deltas, smallest) >= DRAWN_CONCENTRATION
     best_base, best_fit = max(med, 8.0), -1.0
     for m in (1, 2, 3, 4):
@@ -197,7 +212,10 @@ def stream_jitter(rows: list[tuple[float, int]]) -> dict | None:
     dev_deltas = [d / 1e6 for d in dev_deltas_ns]
     drawn = _device_axis_is_drawn(dev_deltas_ns)
     if drawn:
-        base = _folded_base(host_deltas)
+        folded = _folded_base(host_deltas)
+        if folded is None:
+            return None  # no positive host gap: see _folded_base
+        base = folded
         resid = [d - round(d / base) * base for d in host_deltas]
         method = "folded"
     else:
@@ -241,7 +259,10 @@ def main(argv: list[str]) -> int:
         print(json.dumps(result, indent=1, sort_keys=True))
         return 0
     if result["floor"] is None:
-        print("no stream reached %d frames — no floor claimable for this night" % MIN_FRAMES)
+        print(
+            "no stream yielded a jitter record — under %d frames, or no positive host gap to "
+            "fold; no floor claimable for this night" % MIN_FRAMES
+        )
         return 1
     f = result["floor"]
     for key, r in sorted(result["streams"].items()):
