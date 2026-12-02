@@ -965,7 +965,7 @@ def sidecar_name(stamp: str, address: str) -> str:
     return "%s_%s_RADIOCLOCK.csv" % (stamp, address.upper().replace(":", "-"))
 
 
-def phone_ts(host_ns: int, frame: localstamp.CivilFrame | None = None) -> str:
+def phone_ts(host_ns: int, frame: localstamp.CivilFrame) -> str:
     """A `CLOCK_REALTIME` nanosecond stamp → the vendor `Phone timestamp` string.
 
     Delegates to `writers._phone_ts`, which owns the format, rather than carrying a second copy: the
@@ -974,21 +974,21 @@ def phone_ts(host_ns: int, frame: localstamp.CivilFrame | None = None) -> str:
     function so this module stays importable — and its tests collectable — without pulling the whole
     writer stack in.
 
-    🔴 HAND THIS THE RUN'S `frame` — residue 2026-11-04-one-sessions-sidecar-and-sample-stream-end-an-hour-apart.
-    Without one, each stamp follows the live zone, so a fall-back night rewinds 3600 s mid-file and
-    its tail sits an hour from the sample stream it belongs to. `capture._now()` absorbs that relabel
-    for the sample streams, and invariant 1 above forbids reading its state from here, so the frame
-    gives this process the same discipline on its own. The parameter stays OPTIONAL and LAST: a caller
-    outside a run (the equivalence probe, the tests) keeps the old single-stamp behaviour.
+    🔴 THE FRAME IS REQUIRED — residue 2026-11-04-one-sessions-sidecar-and-sample-stream-end-an-hour-apart,
+    and Tern batch 44 K4 F2 (board #11266). Without a frame each stamp follows the LIVE zone, so a
+    fall-back night rewinds 3600 s mid-file and its tail sits an hour from the sample stream it belongs
+    to. `capture._now()` absorbs that relabel for the sample streams, and invariant 1 above forbids
+    reading its state from here, so the frame gives this process the same discipline on its own.
+
+    The parameter was optional, with the live zone as its default, and a test asserted that default as
+    this function's answer — which pinned the rewinding path as the contract. There is no caller that
+    wants it: `run` anchors a frame on every file's first row, and a caller outside a run (a probe, a
+    test) can anchor one on the instant it is asking about, which is the same stamp the default gave
+    whenever the live zone agrees with that instant.
     """
     import writers
 
-    if frame is not None:
-        return writers._phone_ts(frame.civil(host_ns / 1e9))
-
-    import datetime as _dt
-
-    return writers._phone_ts(_dt.datetime.fromtimestamp(host_ns / 1e9))
+    return writers._phone_ts(frame.civil(host_ns / 1e9))
 
 
 def read_monitor(sock, bufsize: int = 4096):  # pragma: no cover — a raw socket read, nothing else
@@ -1081,9 +1081,11 @@ _MONITOR_OPCODES_GONE = (MONITOR_OPCODE_DEL_INDEX, MONITOR_OPCODE_CLOSE_INDEX)
 def run(packets, collector: Collector, open_writer, flush_every: int = 64, rearm=None, clock=time.monotonic) -> dict:
     """Drive `collector` over an iterable of monitor packets, writing rows through `open_writer`.
 
-    `open_writer(address) -> SidecarWriter`, called once per device and cached by the caller — a device
+    `open_writer(address, when) -> SidecarWriter`, called once per FILE and cached here — a device
     that never sends a PMD frame therefore never causes a file to exist, which is §0.3's rule applied
-    per device rather than only per box: **absence is the absence of a file.**
+    per device rather than only per box: **absence is the absence of a file.** `when` is the naive civil
+    stamp of that file's first row, read from the file's own frame: the name and the night folder come
+    from the same stamp as the rows, in one read, never from a second look at the live clock (K4 F3).
 
     🔴 A DEVICE'S FILE ROLLS WHEN ITS ROW STAMP CROSSES A LOCAL MIDNIGHT — residue
     `2026-11-06-a-radio-clock-log-holds-a-finished-night-open`. The service runs for days, and one file per
@@ -1091,7 +1093,7 @@ def run(packets, collector: Collector, open_writer, flush_every: int = 64, rearm
     06:50 on 11-05 still wrote at 11:00 on 11-06, and the archive reported night 2026-11-05 held open
     (board #3840). The roll matches the LINK log's (`capture.py roll_writer`): `open_writer` is called
     again, so the new file lands in the new date's folder. The date is the row's own `Phone timestamp`,
-    in the run's civil frame, so the roll and the stamps agree.
+    in that file's own civil frame, so the roll, the folder, the name and the stamps all agree.
 
     🔴 A RE-ARM THAT RETURNS `False` IS RETRIED, on `REARM_RETRY_S`. Measured on vigil at the 2026-11-23
     boot: both triggers arrived while the adapter was still down, both sends failed, no later packet
@@ -1101,11 +1103,21 @@ def run(packets, collector: Collector, open_writer, flush_every: int = 64, rearm
 
     Returns the run's telemetry. `missed_anchors` is reported, never interpolated.
     """
-    writers_by_device: dict[str, SidecarWriter] = {}
-    #: Anchored on the FIRST row, not at entry: a run that waits hours for its first PMD frame would
-    #: otherwise anchor on an offset no row was ever stamped in.
-    frame: localstamp.CivilFrame | None = None
-    day_by_device: dict[str, str] = {}  # the `YYYY-MM-DD` of the open file's first row, per device
+    #: 🔴 ONE FRAME PER FILE, ANCHORED ON THAT FILE'S FIRST ROW — Tern batch 44 K4 F1/F5/F6 (board
+    #: #11266). The frame was anchored once per RUN, and this service runs for days: every night after
+    #: a DST transition, or after the zone was reconfigured, was rendered 3600 s out in the frame of
+    #: the night the run began, until a restart. A resumed file could likewise hold two frames. Each
+    #: tuple is `(writer, frame, YYYY-MM-DD of the first row)` — one entry, because the three are
+    #: anchored together and retired together, and a frame paired with the wrong file is the defect.
+    #: Still anchored on the first ROW, not when the file is asked for: a run that waits hours for its
+    #: first PMD frame would otherwise anchor on an offset no row was ever stamped in.
+    open_by_device: dict[str, tuple[SidecarWriter, localstamp.CivilFrame, str]] = {}
+    #: The run-level view of per-file frames: the newest frame anchored, how many were anchored, and
+    #: the shifted rows of the frames already retired — which a closed file would otherwise take with
+    #: it, leaving the run unable to say a seam happened at all.
+    newest_frame: localstamp.CivilFrame | None = None
+    frames_anchored = 0
+    retired_shifted_rows = 0
     written = 0
     rearmed = 0
     rearm_retries = 0
@@ -1134,27 +1146,38 @@ def run(packets, collector: Collector, open_writer, flush_every: int = 64, rearm
             if row is None:
                 continue
             address = row[0]
-            if frame is None:
+            held = open_by_device.get(address)
+            if held is not None:
+                sink, frame, day = held
+                # `peek`, not `civil`: this render DECIDES the roll. A row that goes on to a NEW file
+                # never read an hour from the wall clock, so counting it against the frame it is
+                # LEAVING would overstate `shifted_rows` by one at every roll after a transition.
+                if frame.peek(row[7] / 1e9).strftime("%Y-%m-%d") != day:
+                    sink.close()  # midnight crossed: this device's next row starts the new date's file
+                    retired_shifted_rows += frame.shifted_rows
+                    del open_by_device[address]
+                    held = None
+                    rolled += 1
+            if held is None:
                 frame = localstamp.CivilFrame(row[7] / 1e9)
-            stamp = phone_ts(row[7], frame)
-            sink = writers_by_device.get(address)
-            if sink is not None and day_by_device[address] != stamp[:10]:
-                sink.close()  # midnight crossed: this device's next row starts the new date's file
-                sink = None
-                rolled += 1
-            if sink is None:
-                sink = writers_by_device[address] = open_writer(address)
-                day_by_device[address] = stamp[:10]
-            sink.write(format_row(stamp, *row))
+                newest_frame = frame
+                frames_anchored += 1
+                # The anchor row's own offset IS the frame's offset, so no render of THIS row can
+                # count as shifted, whichever method asks: the file name, its night folder and the
+                # row's own column all come from this one stamp.
+                when = frame.civil(row[7] / 1e9)
+                sink = open_writer(address, when)
+                open_by_device[address] = (sink, frame, when.strftime("%Y-%m-%d"))
+            sink.write(format_row(phone_ts(row[7], frame), *row))
             written += 1
             if written % flush_every == 0:
                 sink.flush()
     finally:
-        for sink in writers_by_device.values():
+        for sink, _frame, _day in open_by_device.values():
             sink.close()
     return {
         "rows": written,
-        "devices": sorted(writers_by_device),
+        "devices": sorted(open_by_device),
         "missed_anchors": collector.missed_anchors,
         "offset_samples": collector.offsets.n,
         "rearmed": rearmed,
@@ -1167,10 +1190,19 @@ def run(packets, collector: Collector, open_writer, flush_every: int = 64, rearm
         "no_device_clock": dict(collector.no_device_clock),
         #: Per reason, the notifications that were not PMD data frames and so got no row at all.
         "not_a_pmd_frame": dict(collector.not_a_pmd_frame),
-        #: The civil frame every stamp in this run's files is IN, or `None` when the run wrote no row
-        #: — a frame with no file is a claim about nothing. `shifted_rows` above zero means the live
-        #: zone moved under the run, so those rows read an hour from the local wall clock BY DESIGN.
-        "civil_frame": frame.telemetry() if frame is not None else None,
+        #: The civil frame the NEWEST file is in, or `None` when the run wrote no row — a frame with
+        #: no file is a claim about nothing. One frame per file, so this names the LAST frame anchored
+        #: and not the run; `frames_anchored` says how many files that frame is one of. Its own
+        #: `shifted_rows` — one level DOWN, inside this dict (K4 F7) — counts only the rows THAT frame
+        #: rendered while the live zone disagreed with it.
+        "civil_frame": newest_frame.telemetry() if newest_frame is not None else None,
+        #: Frames anchored: one per file opened, so the first file of each device plus every roll.
+        "frames_anchored": frames_anchored,
+        #: Summed over EVERY frame this run anchored, the retired ones included. Above zero means the
+        #: live zone moved under an open file, so those rows read an hour from the local wall clock BY
+        #: DESIGN: the file keeps the frame it was anchored in rather than rewinding mid-file.
+        "frames_shifted_rows": retired_shifted_rows
+        + sum(frame.shifted_rows for _sink, frame, _day in open_by_device.values()),
     }
 
 
@@ -1531,14 +1563,18 @@ def main(
 
     import datetime as _dt
 
-    def open_writer(address: str) -> SidecarWriter:
+    def open_writer(address: str, when: _dt.datetime) -> SidecarWriter:
         # The night directory is `writers.night_dir`'s, so the sidecar lands BESIDE the streams it
         # joins to rather than in a tree of its own.
+        #
+        # 🔴 ONE READ, AND IT IS THE FRAME'S — Tern batch 44 K4 F3 (board #11266). `when` is the civil
+        # stamp of this file's FIRST ROW, in the frame its rows are rendered in. The folder and the
+        # name each took their own `datetime.now()` before, so the two could straddle a second, a
+        # midnight or a DST seam, and both could name a date no row in the file ever claims.
         import writers
 
-        night = writers.night_dir(root, _dt.datetime.now())
-        stamp = _dt.datetime.now().strftime("%Y%m%dT%H%M%S")
-        return SidecarWriter(os.path.join(night, sidecar_name(stamp, address)))
+        night = writers.night_dir(root, when)
+        return SidecarWriter(os.path.join(night, sidecar_name(when.strftime("%Y%m%dT%H%M%S"), address)))
 
     def _rearm() -> bool:
         """Re-send the enable after the adapter came up or was reset. Reported, never silent: the
@@ -1575,14 +1611,25 @@ def main(
         return True
 
     got = run(packets, collector, open_writer, rearm=_rearm, clock=clock)
+    # 🔴 THE FRAME IS IN THE SUMMARY LINE — Tern batch 44 K4 F4 (board #11266). `shifted_rows` reached
+    # the returned telemetry and no log line and no column, so the one fact an operator needs about a
+    # transition night — that the stamps are deliberately an hour from the wall clock — was readable
+    # only by a caller that kept the dict. The offset is the frame of the NEWEST file; a run that wrote
+    # no row has no frame and says `none`, which is not `+0`.
+    frame = got["civil_frame"]
     log.info(
-        "radio clock: %d row(s) for %s, %d anchor(s) missed (discardable by design), %d offset sample(s), %d re-arm(s), %d retried",
+        "radio clock: %d row(s) for %s, %d anchor(s) missed (discardable by design), %d offset sample(s), "
+        "%d re-arm(s), %d retried, %d civil frame(s) anchored (newest offset %s), %d row(s) rendered "
+        "while the live zone disagreed with the file's frame",
         got["rows"],
         ", ".join(got["devices"]) or "no device",
         got["missed_anchors"],
         got["offset_samples"],
         got["rearmed"],
         got["rearm_retries"],
+        got["frames_anchored"],
+        "none" if frame is None else "%+.0fs" % frame["offset_s"],
+        got["frames_shifted_rows"],
     )
     return 0
 

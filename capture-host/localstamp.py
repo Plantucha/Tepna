@@ -117,11 +117,21 @@ class CivilFrame:
         self.offset = _utcoffset_at(anchor_epoch_s)
         self.shifted_rows = 0
 
+    def peek(self, epoch_s: float) -> datetime:
+        """The naive civil stamp for `epoch_s`, WITHOUT counting a disagreement.
+
+        For a render that DECIDES something rather than one that is written. `radioclock.run` renders
+        a row in the open file's frame to find out whether the civil date rolled; a row that then goes
+        to a NEW file, in a frame of its own, never read an hour from the wall clock, so counting it
+        would overstate `shifted_rows` by one at every roll that follows a transition. `civil` is this
+        plus the count, so there is one renderer and not two."""
+        return (datetime.fromtimestamp(epoch_s, tz=timezone.utc) + self.offset).replace(tzinfo=None)
+
     def civil(self, epoch_s: float) -> datetime:
-        """The naive civil stamp for `epoch_s` in the anchored offset."""
+        """The naive civil stamp for `epoch_s` in the anchored offset, counted as a written row."""
         if _utcoffset_at(epoch_s) != self.offset:
             self.shifted_rows += 1
-        return (datetime.fromtimestamp(epoch_s, tz=timezone.utc) + self.offset).replace(tzinfo=None)
+        return self.peek(epoch_s)
 
     def telemetry(self) -> dict[str, float]:
         """What the run reports about its own frame. `offset_s` names the frame the file is IN, which
