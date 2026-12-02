@@ -33,7 +33,9 @@ import {
   resolvePlan as rebaseResolvePlan,
   rebuildAdvice as rebaseRebuildAdvice,
   driveRebaseStops as rebaseDriveStops,
-  trackedOracle as rebaseTrackedOracle
+  trackedOracle as rebaseTrackedOracle,
+  corpusOracle as rebaseCorpusOracle,
+  staleStamps as rebaseStaleStamps
 } from '../tools/rebase-safe.mjs';
 /* AND THIS IMPORT IS ITSELF AN ASSERTION. `tools/pr-compliance.mjs` ended in a bare
    `process.exit(main())`, so importing it ran the whole gate and exited the importer before the
@@ -4152,6 +4154,9 @@ async function main() {
     rebaseRebuildAdvice: rebaseRebuildAdvice,
     rebaseDriveStops: rebaseDriveStops,
     rebaseTrackedOracle: rebaseTrackedOracle,
+    /* The --earn rail (walker only): the corpus membership test and the stale-stamp reader. */
+    rebaseCorpusOracle: rebaseCorpusOracle,
+    rebaseStaleStamps: rebaseStaleStamps,
     /* The gate's own verdict extractor, single-sourced: `rebase-safe` reads a PR body with the same
        parser that judges it, so the two cannot disagree about what a quoted verdict is. */
     prExtractVerdicts: prExtractVerdicts,

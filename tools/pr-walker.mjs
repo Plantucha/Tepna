@@ -249,8 +249,13 @@ export function mergifyDequeued(title) {
   return /^(Dequeued|Checks aborted)\b/.test(String(title || ''));
 }
 
+/* ONE REBASE PER PASS. `rebase-safe --earn` can run the full suite through verify-fixtures (measured
+   ~8 min), and the unit's TimeoutStartSec is 20 min, so two earns in one pass could kill the pass
+   mid-push. A second conflicting PR is left unplanned, not marked: `state.rebased` stays empty for its
+   head, so the next pass (90 s on) plans it. */
 function planRebase(r, state, actions, alerts, why) {
   const st = (state.rebased || {})[r.headSha];
+  if (!st && actions.some((a) => a.op === 'rebase')) return;
   if (!st) actions.push({ op: 'rebase', number: r.number, headSha: r.headSha, branch: r.branch, why });
   else alerts.push({ number: r.number, kind: 'hand-rebase', why: `rebase ${st} on ${String(r.headSha).slice(0, 9)} — rebase by hand` });
 }
@@ -644,7 +649,7 @@ function rebaseBranch(a, wt) {
   const g = (...args) => sh('git', args, { cwd: wt });
   if (!wt || !existsSync(path.join(wt, '.git'))) return 'no-worktree';
   if (g('status', '--porcelain').trim()) {
-    const pre = cleanWorktree(g, generatedSet());
+    const pre = cleanWorktree(g, generatedSet({ earn: true }));
     console.error(`pr-walker: this checkout was dirty before the pass — ${pre}`);
     if (!/^(clean|restored)/.test(pre)) return `dirty: ${pre}`;
   }
@@ -656,9 +661,9 @@ function rebaseBranch(a, wt) {
     g('checkout', '-q', '--detach', `origin/${a.branch}`);
     if (g('rev-parse', 'HEAD').trim() !== a.headSha) return 'moved';
     step = 'rebase-safe';
-    sh('node', ['tools/rebase-safe.mjs'], { cwd: wt });
+    sh('node', ['tools/rebase-safe.mjs', '--earn'], { cwd: wt });
     step = 'rebuild-commit';
-    const rb = commitRebuild(g, generatedSet(), a.branch);
+    const rb = commitRebuild(g, generatedSet({ earn: true }), a.branch);
     console.error(`pr-walker: the rebuild this rebase owed — ${rb}`);
     if (!rebuildMayPush(rb)) return `stopped:rebuild-commit: ${rb}`;
     step = 'push';
@@ -673,7 +678,7 @@ function rebaseBranch(a, wt) {
     /* REPORT, NEVER SWALLOW. Both halves below used to sit inside one bare `catch {}`. */
     let post = 'unexamined';
     try {
-      post = cleanWorktree(g, generatedSet());
+      post = cleanWorktree(g, generatedSet({ earn: true }));
     } catch (e) {
       post = stepResult('clean', e);
     }
@@ -1489,6 +1494,15 @@ function selftest() {
   eq(plan([classify(mk({ number: 7, isDraft: false, labels: [HOLD_LABEL] }), req)], { reruns: {}, rebased: {} }, { nowMs: 0, mainMovedAtMs: 0, cap: 4 }).actions.length, 0, 'held current ⇒ nothing');
   const hd = plan([classify(mk({ number: 8, labels: [HOLD_LABEL], mergeState: 'DIRTY' }), req)], { reruns: {}, rebased: {} }, { nowMs: 0, mainMovedAtMs: 0, cap: 4 });
   eq(hd.actions.map((a) => `${a.op}:${a.number}`).join(','), 'rebase:8', 'held conflicting ⇒ one rebase');
+  const two = plan(
+    [
+      classify(mk({ number: 8, labels: [HOLD_LABEL], mergeState: 'DIRTY', headSha: 'a'.repeat(40) }), req),
+      classify(mk({ number: 9, labels: [HOLD_LABEL], mergeState: 'DIRTY', headSha: 'b'.repeat(40) }), req)
+    ],
+    { reruns: {}, rebased: {} },
+    { nowMs: 0, mainMovedAtMs: 0, cap: 4 }
+  );
+  eq(`${two.actions.filter((a) => a.op === 'rebase').length}:${two.alerts.length}`, '1:0', 'two conflicting PRs ⇒ one rebase this pass, and the other is neither marked nor alerted');
   const hd2 = plan(
     [classify(mk({ number: 8, labels: [HOLD_LABEL], mergeState: 'DIRTY' }), req)],
     { reruns: {}, rebased: { [mk({}).headSha]: 'stopped:rebase-safe' } },
@@ -1795,7 +1809,7 @@ if (isCliEntry(import.meta.url)) {
        the board's landing page itself — the pass that normally writes that page never runs. */
     const wt = val('--worktree', process.cwd());
     const g = (...args) => sh('git', args, { cwd: wt });
-    const r = cleanWorktree(g, generatedSet());
+    const r = cleanWorktree(g, generatedSet({ earn: true }));
     console.log(`clean-worktree: ${r}`);
     const nowMs = Date.now();
     const st = loadState();

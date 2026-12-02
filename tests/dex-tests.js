@@ -81785,7 +81785,7 @@
       var bad = probe(REL, [TOKEN]);
       T.eq('an unknown flag on the rebase path exits 2, not 0', bad.status, 2);
       T.ok('…and the refusal NAMES the token', String(bad.out).indexOf(TOKEN) >= 0, String(bad.out).slice(0, 220));
-      T.ok('…and lists what this path does accept', /accepted: --no-build --onto/.test(String(bad.out)), String(bad.out).slice(0, 220));
+      T.ok('…and lists what this path does accept', /accepted: --earn --no-build --onto/.test(String(bad.out)), String(bad.out).slice(0, 220));
       T.ok('…and says nothing was read and nothing was written', /nothing was read and nothing was written/.test(String(bad.out)), String(bad.out).slice(0, 220));
       T.eq('…and NOTHING was written', bad.wrote, []);
 
@@ -81834,7 +81834,7 @@
       if (src == null) T.skip('tools/rebase-safe.mjs in env.sources', 'not wired — the placement scan would read nothing');
       else {
         T.ok('the guard call is indented inside a function, never at module scope', !/^refuseUnknownArgvOrExit\(/m.test(src) && /\n  refuseUnknownArgvOrExit\(/.test(src));
-        T.ok('…and it runs before the builder lists are read', /refuseUnknownArgvOrExit\([\s\S]{0,200}?const gen = generatedSet\(\)/.test(src));
+        T.ok('…and it runs before the builder lists are read', /refuseUnknownArgvOrExit\([\s\S]{0,200}?const gen = generatedSet\(\{ earn \}\)/.test(src));
       }
     });
 
@@ -82804,6 +82804,60 @@
           'main() filters the auto-resolved list by owner, over the paths resolved at EVERY stop (driveRebaseStops, board #6787)'
         );
       }
+    });
+
+    group('Rebase-safe --earn — a corpus golden is GENERATED only when this host holds every input, and a stale stamp is earned, never copied (REBASE-SAFE)', 'tools · rebase-safe', function (T) {
+      var split = env.rebaseClassifyOwnedFixtures;
+      var parse = env.rebaseParseOwnedListing;
+      var oracle = env.rebaseCorpusOracle;
+      var stale = env.rebaseStaleStamps;
+      if (typeof split !== 'function' || typeof parse !== 'function' || typeof oracle !== 'function' || typeof stale !== 'function') {
+        T.skip('the earn cores are wired into this lane', 'Node-lane only (an ESM import of tools/rebase-safe.mjs) — the browser lane SKIPs');
+        return;
+      }
+      var none = function () {
+        return false;
+      };
+      var CORPUS = { 'O2Ring S 2100_20260612230016.csv': 1, 'b.csv': 1 };
+      var inCorpus = function (n) {
+        return Object.prototype.hasOwnProperty.call(CORPUS, n);
+      };
+      var row = parse('uploads/OxyDex_2026-06-13_1056_summary.json\tcorpus\t');
+      var led = { 'OxyDex_2026-06-13_1056_summary.json': ['O2Ring S 2100_20260612230016.csv'] };
+      var off = split(row, none, led);
+      T.eq('without --earn a corpus golden is HELD, whatever the corpus holds', off && off.held.length + ':' + off.generated.length, '1:0');
+      var on = split(row, none, led, inCorpus);
+      T.eq('with --earn and every ledger input in the corpus, it is GENERATED', on && on.generated.join(','), 'uploads/OxyDex_2026-06-13_1056_summary.json');
+      var gone = split(row, none, { 'OxyDex_2026-06-13_1056_summary.json': ['O2Ring S 2100_20260612230016.csv', 'absent.csv'] }, inCorpus);
+      T.ok(
+        'ONE input the corpus lacks holds it, and the reason names that input',
+        gone && gone.held.length === 1 && /absent\.csv/.test(gone.held[0].why) && !/O2Ring/.test(gone.held[0].why),
+        gone && gone.held[0] ? gone.held[0].why : 'no reason'
+      );
+      var undeclared = split(row, none, {}, inCorpus);
+      T.ok(
+        'a corpus golden with no declared input stays HELD under --earn',
+        undeclared && undeclared.held.length === 1 && /names an input/.test(undeclared.held[0].why),
+        undeclared && undeclared.held[0] ? undeclared.held[0].why : 'no reason'
+      );
+      var committed = split(parse('uploads/x.json\tcommitted\tb.csv'), none, {}, inCorpus);
+      T.eq('the corpus never stands in for the TRACKED rail of a committed-input golden', committed && committed.held.length, 1);
+
+      var FILES = { '/c': 1, '/c/a.csv': 1, '/': 1 }; // join('/c', '..') is '/', a directory that exists
+      var exists = function (p) {
+        return Object.prototype.hasOwnProperty.call(FILES, p);
+      };
+      var o = oracle('/c', exists);
+      T.ok('the oracle answers for a basename in the corpus', typeof o === 'function' && o('a.csv') === true);
+      T.ok('…and refuses a src: input, a nested name, ".", "..", an absent file and a non-string', o && !o('src:a.csv') && !o('x/a.csv') && !o('.') && !o('..') && !o('b.csv') && !o(null));
+      T.eq('an absent corpus directory gives no oracle, so every corpus golden stays held', oracle('/nowhere', exists), null);
+
+      T.eq('stale stamps are the false entries of the stamp map', stale({ 'A · x': true, 'A · y': false, 'B · z': false }).join(','), 'A · y,B · z');
+      T.eq('an empty or absent map owes no corpus run', stale(null).length + stale({}).length, 0);
+
+      var src = (env.sources || {})['tools/rebase-safe.mjs'] || '';
+      T.ok('ANTI-VACUITY · the rebase-safe source was read', src.length > 1000);
+      T.ok('the earn step runs verify-fixtures, the only writer of verifiedUnder', /function earnStamps[\s\S]{0,1200}?verify-fixtures\.mjs/.test(src));
     });
 
     /* ════ BIOME WAS GREEN ON THIS FILE BECAUSE IT NEVER OPENED IT ═══════════════════════════════
