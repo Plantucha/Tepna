@@ -27,6 +27,13 @@
   /* The weight a MEASURED near-zero coverage takes through the clamp below, and the weight the math
      takes for an UNMEASURED one. One absence, one number, and the row states which it took. */
   const W_FLOOR = 0.05;
+  /* The smallest n at which the Mann–Kendall test can reach significance at all (Tern batch 58
+     IN-6). The local engines test `p < SIGNIF_P` (0.1) with the continuity-corrected normal
+     approximation. At n = 3 the most extreme ordering gives S = 3, var S = 3.67, z = 1.04,
+     p = 0.30, so no series of 3 can pass and the label `stable` would assert a measured absence
+     of trend that the test cannot measure. At n = 4 the extreme gives S = 6, z = 1.70, p = 0.089,
+     which can pass. Below this n the trend label is `insufficient`. */
+  const MK_MIN_N = 4;
 
   // ── Clock Contract — floating tMs rendered via getUTC* ──────────────────────
   function _p2(x) {
@@ -54,7 +61,8 @@
                                         Omit the function entirely to declare uniform weighting),
      qualityFloorPct,                    // default 50 — below ⇒ lowQuality flag
      coverageWeighted,                   // default true (informational flag in window{})
-     metrics: [ { id, label, unit, goodDirection:'up'|'down', get(item)→number|null } ],
+     metrics: [ { id, label, unit, goodDirection:'up'|'down', get(item)→number|null,
+                  reason(item)→string|null   (OPTIONAL — see `refused` in _shapeMetric) } ],
      crossNight,                         // the caller's LOCAL crossNight(series,opts) fn (math)
      engineVersion                       // optional override of the local engine's version
    }
@@ -108,7 +116,7 @@
     metricsDef.forEach((m) => {
       const series = items.map((x, i) => ({ x: i, t: x.t0, v: _safe(m.get(x.it)), w: weights[i] })).filter((p) => p.v != null);
       const st = CN(series, { good: m.goodDirection || 'up' }); // ← local node math, untouched
-      metrics[m.id] = _shapeMetric(m, st);
+      metrics[m.id] = _shapeMetric(m, st, _refusals(m, items));
     });
 
     // ── series block (raw provenance for the Integrator to re-align/re-derive) ──
@@ -185,8 +193,34 @@
     return v == null || (typeof v === 'number' && !isFinite(v)) ? null : v;
   }
 
+  /* §∅ — A REFUSAL AND A METRIC THE NODE NEVER COMPUTED READ THE SAME (Tern batch 58 IN-2). The
+     series filter above drops every item whose value is absent, so `n` shrinks and nothing says
+     why. A node that REFUSED a metric on purpose (ECGDex refuses the CVHR index on a short or an
+     ambulatory record) knows the reason, and the envelope threw it away.
+     A metric definition may now carry an optional `reason(item)`. The envelope calls it only for
+     an item whose value is absent, and counts each non-empty string it returns. An absent item
+     whose `reason` answers nothing is counted as `unexplained`, because the envelope cannot tell
+     a refusal from a value the node never computed there.
+     A definition with no `reason` gets no `refused` block, so every node that has not adopted the
+     getter publishes the bytes it published before (spec §4: an additive optional field). */
+  function _refusals(m, items) {
+    if (typeof m.reason !== 'function') return null;
+    const byReason = {};
+    let n = 0,
+      unexplained = 0;
+    items.forEach((x) => {
+      if (_safe(m.get(x.it)) != null) return;
+      const r = m.reason(x.it);
+      if (typeof r === 'string' && r !== '') {
+        byReason[r] = Object.prototype.hasOwnProperty.call(byReason, r) ? byReason[r] + 1 : 1;
+        n++;
+      } else unexplained++;
+    });
+    return { n, byReason, unexplained };
+  }
+
   // map a raw crossNight() stats object → the contract's nested metric shape
-  function _shapeMetric(m, st) {
+  function _shapeMetric(m, st, refused) {
     st = st || {};
     const zFlag = ((z) => {
       if (z == null) return null;
@@ -196,10 +230,10 @@
       if (z >= 1) return 'above-1sigma';
       return null;
     })(st.zLatest);
-    const label = st.n != null && st.n < 3 ? 'insufficient' : st.trendLabel || 'stable';
+    const label = st.n != null && st.n < MK_MIN_N ? 'insufficient' : st.trendLabel || 'stable';
     const change =
       st.n != null && st.n >= 7 && st.deltaHalves != null ? { deltaFirstHalfToSecond: st.deltaHalves, ci95: st.ci || null, significant: !!(st.ci && (st.ci[0] > 0 || st.ci[1] < 0)) } : null;
-    return {
+    const out = {
       label: m.label,
       unit: m.unit || '',
       goodDirection: m.goodDirection || 'up',
@@ -236,6 +270,9 @@
         flag: zFlag
       }
     };
+    // IN-2 — present only when the definition carries `reason`; see `_refusals`.
+    if (refused) out.refused = refused;
+    return out;
   }
 
   /* ────────────────────────────────────────────────────────────────────────
@@ -269,7 +306,7 @@
       E(m.trend && m.trend.mannKendall, `metric "${id}" missing trend.mannKendall`);
       W(!(m.n >= 7) || m.change != null, `metric "${id}" n≥7 but change block is null`);
       W(!(m.n < 7) || m.change == null, `metric "${id}" n<7 but change block present (should be null)`);
-      if (m.n != null && m.n < 3) W(m.trend.label === 'insufficient', `metric "${id}" n<3 should label trend "insufficient"`);
+      if (m.n != null && m.n < MK_MIN_N) W(m.trend.label === 'insufficient', `metric "${id}" n<${MK_MIN_N} should label trend "insufficient"`);
     });
     // floating-clock sanity: series dates must match a getUTC* render of t0Ms
     (env.series || []).forEach((it, i) => {
