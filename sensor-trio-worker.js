@@ -417,13 +417,52 @@ function runCell(regime, rho, N, t0, count, ar, n, stream) {
 // ════════════════════════════════════════════════════════════════════════
 var HR_MIN = 30,
   HR_MAX = 220;
-function isoMs(s) {
-  var m = /(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,3}))?/.exec(s);
-  return m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6], m[7] ? +(m[7] + '00').slice(0, 3) : 0) : null;
+/* §2.7 · THE RANGE CHECK, IN `_ckMk`'s OWN ORDER. `Date.UTC` rolls a bad component onto a wrong
+   instant rather than refusing it, so every field is bounded before the instant is built. Ported from
+   `sensor-trio-power-analysis.js` `_mkTMs`, so the three trio pages read one vendor corpus by one
+   rule. The order is load-bearing twice over: the ISO end-of-day escape sits ABOVE the time range,
+   because `24:00:00` is the one legal overflow the contract names and a bare `h > 23` guard would
+   refuse it; and the date round-trip cannot stand in for the time range, because minute 99 rolls the
+   HOUR and leaves the date alone. A refused stamp is `null`, and every caller below drops that row —
+   it is never dated by a rolled instant (§∅). */
+function _mkTMs(Y, M, D, h, mi, se, ms) {
+  se = se || 0;
+  ms = ms || 0;
+  var day0 = Date.UTC(Y, M - 1, D),
+    dd = new Date(day0);
+  if (dd.getUTCFullYear() !== Y || dd.getUTCMonth() !== M - 1 || dd.getUTCDate() !== D) return null;
+  if (h === 24 && mi === 0 && se === 0 && ms === 0) return day0 + 86400000;
+  if (h < 0 || h > 23 || mi < 0 || mi > 59 || se < 0 || se > 59 || ms < 0 || ms > 999) return null;
+  return Date.UTC(Y, M - 1, D, h, mi, se, ms);
 }
-function o2Ms(s) {
-  var m = /(\d{2}):(\d{2}):(\d{2})\s+(\d{2})\/(\d{2})\/(\d{4})/.exec(s);
-  return m ? Date.UTC(+m[6], +m[5] - 1, +m[4], +m[1], +m[2], +m[3]) : null;
+var _ISO_ROW = /(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,3}))?/,
+  _RING_ROW = /(\d{2}):(\d{2}):(\d{2})\s+(\d{2})\/(\d{2})\/(\d{4})/;
+function isoMs(s) {
+  var m = _ISO_ROW.exec(s);
+  return m ? _mkTMs(+m[1], +m[2], +m[3], +m[4], +m[5], +m[6], m[7] ? +(m[7] + '00').slice(0, 3) : 0) : null;
+}
+/* §3 · THE ORDER LOCKS ONCE FOR THE WHOLE FILE. The ring writes `HH:MM:SS DD/MM/YYYY` and the same
+   vendor also ships `MM/DD/YYYY`. The first scanned row whose DAY field exceeds 12 locks DMY, the
+   first whose MONTH field exceeds 12 locks MDY, and an all-ambiguous file takes the contract's DMY
+   default. The scan reads the whole file before any row is parsed, so one file never switches order
+   mid-way and an ambiguous `12/05` reads the same wherever it sits. Same rule and same scanner as
+   `sensor-trio-power-analysis.js` `_dmyLock`. */
+function _dmyLock(lines) {
+  for (var i = 0; i < lines.length; i++) {
+    var m = _RING_ROW.exec(lines[i]);
+    if (!m) continue;
+    if (+m[4] > 12) return true;
+    if (+m[5] > 12) return false;
+  }
+  return true;
+}
+/* `dmy` is `_dmyLock` over the whole file. A caller that passes none takes the §3 default, which is
+   the order every earlier version of this parser hard-coded. */
+function o2Ms(s, dmy) {
+  var m = _RING_ROW.exec(s);
+  if (!m) return null;
+  var ord = dmy === undefined ? true : !!dmy;
+  return _mkTMs(+m[6], ord ? +m[5] : +m[4], ord ? +m[4] : +m[5], +m[1], +m[2], +m[3], 0);
 }
 function secFloor(t) {
   return Math.floor(t / 1000);
@@ -494,10 +533,12 @@ function o2PulseMap(text) {
   var L = text.split(/\r?\n/),
     p = [],
     i;
+  // §3: the order is decided ONCE, over every line, before the first row is parsed.
+  var dmy = _dmyLock(L);
   for (i = 1; i < L.length; i++) {
     if (!L[i]) continue;
     var c = L[i].split(',');
-    var t = o2Ms(c[0]);
+    var t = o2Ms(c[0], dmy);
     if (t == null) continue;
     var hr = +c[2];
     if (hr >= HR_MIN && hr <= HR_MAX) p.push([secFloor(t), hr]);
@@ -793,9 +834,14 @@ function bootBlock(series, names) {
   }
   var hiBlock = Math.max(BOOT_MIN_BLOCK, Math.floor(n / 20));
   var bl = tmax == null ? BOOT_MIN_BLOCK : Math.min(hiBlock, Math.max(BOOT_MIN_BLOCK, Math.ceil(2 * tmax)));
+  /* THE BLOCK AND THE τ ARE COUNTED IN SAMPLES, NOT SECONDS, AND NOW SAY SO. `series` is indexed by
+     the seconds the corners SHARE (`nightDerive` is handed the overlap keys), so one index step is
+     one second only where that overlap has no gap. A gappy night therefore gets a block and a τ_int
+     that are shorter in wall-clock time than their number suggests, and the old `blockSec` /
+     `tauIntSec` names published a unit the figures never carried (Tern batch 12, S-3). */
   return {
-    blockSec: Math.min(n, bl),
-    tauIntSec: t,
+    blockSamples: Math.min(n, bl),
+    tauIntSamples: t,
     capped: capped,
     nEff: tmax == null ? null : n / tmax
   };
@@ -1944,7 +1990,7 @@ self.onmessage = function (ev) {
          n / 20, so at least 20 blocks remain. `boot` ships the block, every pair's τ_int and the
          effective sample size, so the page states the resampling it ran. */
       var boot = bootBlock(series, names);
-      var ci = bootCIN(series, names, m.B || 400, boot.blockSec);
+      var ci = bootCIN(series, names, m.B || 400, boot.blockSamples);
       var stepS = Math.max(60, m.stepSec || 300),
         running = [],
         e,

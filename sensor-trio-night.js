@@ -1705,19 +1705,21 @@
     const cap = $('sSigma');
     if (cap) {
       const bt = derive && derive.boot;
-      const tauTxt = (v) => (Number.isFinite(v) ? v.toFixed(0) + ' s' : '—');
+      /* `samples`, not `s`: the worker counts the block and every τ_int in indices of the SHARED
+         seconds, and one index is one second only where that overlap has no gap (Tern batch 12, S-3). */
+      const tauTxt = (v) => (Number.isFinite(v) ? v.toFixed(0) + ' samples' : '—');
       /* textContent, not a sink: the bootstrap's badge already rides this figure's series strip
          (seriesBadges('cSigma')), and a chart caption is not a badge site (§🎫). */
       cap.textContent =
         'Block bootstrap · 400 resamples · ' +
         (bt
           ? 'block ' +
-            bt.blockSec +
-            ' s = 2 × the largest τ_int of the ' +
+            bt.blockSamples +
+            ' samples of the three-way overlap (1 Hz, so a sample is a second only where that overlap has no gap) = 2 × the largest τ_int of the ' +
             pairsOf(NM).length +
             ' differences (' +
             pairsOf(NM)
-              .map((p) => p.label + ' ' + tauTxt(bt.tauIntSec ? bt.tauIntSec[p.key] : null))
+              .map((p) => p.label + ' ' + tauTxt(bt.tauIntSamples ? bt.tauIntSamples[p.key] : null))
               .join(' · ') +
             (bt.capped ? ', one still positive at the 900 s cap — the real memory is longer and the CI is still too narrow' : '') +
             '), floor 30 s, at most n / 20' +

@@ -364,6 +364,12 @@
       "anchored": true,
       "readBy": "Heron",
       "note": "`_pdT0FromName` hands the whole name to `DexClock.fileStamp` at 609, and that instant becomes the recording's `t0Ms` when the RR content carries no stamp of its own. INVISIBLE TO THE SPELLING PREDICATE BEFORE THE REPAIR, for `ppgdex-app.js`'s second reason: the slices it range-checked were joined by `[ _-]?`, and a character class ends a run, so its eight and its six never folded into fourteen. That guard bounded ranges and not the calendar, so `_20260230_222133_` dated the night 2026-03-02 (fixed 2026-12-01, Shrike CLOCK Item 22)."
+    },
+    "sensor-trio-worker.js": {
+      "reads": ["time"],
+      "anchored": true,
+      "readBy": "Osprey",
+      "note": "ROW stamps, never a filename stamp: the real-night arm reads the Polar `;` export through `isoMs` and the O2Ring CSV through `o2Ms`, and both now hand their regex groups to a local `_mkTMs` (the owner call sites) rather than to a bare `Date.UTC`. Anchored for that reason — every component is range-validated, the ISO `24:00:00` escape sits above the time bound, and a refused stamp is `null`, which every caller drops. The file spells no 14-digit run, so it enters on the owner call alone. The ring's DMY or MDY order locks ONCE per file through `_dmyLock` before any row is parsed (§3), which is the same scanner `sensor-trio-power-analysis.js` declares. The instant is binned to seconds and keys the three-way overlap; it names no night (Tern batch 12, S-1 and S-2)."
     }
   }
 }
