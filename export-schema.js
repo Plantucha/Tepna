@@ -391,13 +391,23 @@
     return allowSet(block)[key] === true;
   }
 
+  /* A4 (Tern batch 59) — the shape a DECLARED child block must have. `project` hands a non-object
+     back untouched, which is right at the envelope (the caller decides) and wrong one layer down: a
+     string under `provenance.inputs[]` came back as itself, so a filename survived a scrub that
+     projects only objects. Below the envelope a non-object, non-null child is refused: dropped and
+     named, as the array-key rule just below does for a non-array value. `null` is an absence the
+     node wrote, and it passes as `null`. */
+  function _childShapeOk(v) {
+    return v == null || (typeof v === 'object' && !Array.isArray(v));
+  }
+
   /**
    * Project one block onto its allow-list, recursing into declared child blocks.
    * PURE: reads `obj`, writes nothing, returns a fresh object. Every removed key is pushed onto
    * `dropped` as a dotted path, so the caller can report the absence rather than hide it.
    *
    * @param {string} block  a key of ALLOW
-   * @param {*} obj         the block to project (a non-object comes back untouched)
+   * @param {*} obj         the block to project (a non-object comes back untouched here; one layer down it is refused, see `_childShapeOk`)
    * @param {string} path   dotted path of `obj` for the drop report ('' for the envelope)
    * @param {string[]} dropped  OUT — collects the dotted path of every dropped key
    */
@@ -427,9 +437,22 @@
           continue;
         }
         var arr = [];
-        for (var j = 0; j < obj[k].length; j++) arr.push(project(childArrays[k], obj[k][j], here + '[]', dropped));
+        for (var j = 0; j < obj[k].length; j++) {
+          /* A refused element keeps its POSITION as `null`, because an element's index is the
+             night or the session it describes, and a removal would shift every later one. */
+          if (!_childShapeOk(obj[k][j])) {
+            if (dropped) dropped.push(here + '[]');
+            arr.push(null);
+            continue;
+          }
+          arr.push(project(childArrays[k], obj[k][j], here + '[]', dropped));
+        }
         out[k] = arr;
       } else if (children[k]) {
+        if (!_childShapeOk(obj[k])) {
+          if (dropped) dropped.push(here);
+          continue;
+        }
         out[k] = project(children[k], obj[k], here, dropped);
       } else {
         out[k] = obj[k];
