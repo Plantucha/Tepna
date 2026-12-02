@@ -18183,8 +18183,21 @@
            *_DEFS table, and the id is a key in it with a get: accessor naming the real export
            key (`respRateBrpm`) — route 2. The set ratchets DOWN only. */
         motiondex: 'activityCounts effortAmp effortPresent',
+        /* EIGHT IDS JOINED THIS BASELINE on 2026-12-02 (Tern batch 14 rows O-3/O-4/O-5), and the
+           set otherwise ratchets DOWN only: `ansAgeEcg desatArousalLatency ecgPnn50 ecgRmssd ecgSdnn
+           oscTotalCrossings pulseVsEcgHr sampleRate`. Each is a number a reader already SEES — six
+           tiles of `oxyEcgFusionSection` and five rows of `buildFullMetricsTable` — and each is
+           badged through `OxyRegistry.badgeForLabel`, which resolves the LABEL and never names the
+           id. So no route here binds them, although every one of them is surfaced.
+           A SEVENTH ROUTE WAS MEASURED AND REJECTED: binding an id whose registry `label` appears
+           verbatim in the node's render sources would bind 50 of the 68 ids this baseline publishes
+           for oxydex alone, and the same rule reaches the other seven nodes. That is a cross-node
+           unit with its own 50 removals to justify one by one, not a line in a badge fix — and a
+           baseline that drops 50 members in a change that reviews 12 numbers hides what moved.
+           Keying each badge call by id instead would bind them through route 1, but the full-table
+           rows all badge through one generic `r()` helper that carries no id (Preservation Rule). */
         oxydex:
-          'biCv bluntedArousalFlag breathsPerMin cdiIdx circadianHrAmp ct85 ct88 ct89 decelCap deepProxy dfaAlpha1 episodeRange fftCycleSec hrCv hrMaxKpi hrNadirTiming hrQuartileTrend hrVarSd intraNightNsi karvZone lfHfPower mafHr meanHrPb meanHrRest nadirBin46 nadirBin69 nadirBinGt9 nadirBinLt4 nadirDepth nadirRecov nocDip o2HrEfficiency oscEpisodeCount oscIndex oscPeakCrossings oscWindows pbDivergeCount pbDivergePct pbEpisodes pbTrend periodicBreathing periodicityPattern pnn3Equiv poorNightsPct recoveryCv rmssdProxy scoreTrend sd1sd2 sleepPressureIdx solTrend spo2Autocorr1 spo2HrLag spo2Nadir spo2NadirTiming spo2NightCV spo2wBias spo2wMae spo2wMedian spo2wMin spo2wTrackR spo2wWithin2 ssiIdx stabilityR2 t88 worst10MinSpo2 worst30MinT95 z2win',
+          'ansAgeEcg biCv bluntedArousalFlag breathsPerMin cdiIdx circadianHrAmp ct85 ct88 ct89 decelCap deepProxy desatArousalLatency dfaAlpha1 ecgPnn50 ecgRmssd ecgSdnn episodeRange fftCycleSec hrCv hrMaxKpi hrNadirTiming hrQuartileTrend hrVarSd intraNightNsi karvZone lfHfPower mafHr meanHrPb meanHrRest nadirBin46 nadirBin69 nadirBinGt9 nadirBinLt4 nadirDepth nadirRecov nocDip o2HrEfficiency oscEpisodeCount oscIndex oscPeakCrossings oscTotalCrossings oscWindows pbDivergeCount pbDivergePct pbEpisodes pbTrend periodicBreathing periodicityPattern pnn3Equiv poorNightsPct pulseVsEcgHr recoveryCv rmssdProxy sampleRate scoreTrend sd1sd2 sleepPressureIdx solTrend spo2Autocorr1 spo2HrLag spo2Nadir spo2NadirTiming spo2NightCV spo2wBias spo2wMae spo2wMedian spo2wMin spo2wTrackR spo2wWithin2 ssiIdx stabilityR2 t88 worst10MinSpo2 worst30MinT95 z2win',
         /* `meanSqi` LEFT this baseline on 2026-11-25: the signal-quality table badges the mean
            per-beat score through this node's EXISTING id, so `ppgdex-render.js` names the id as a
            string and route 1 binds it. The table deliberately declares no second id for that one
@@ -50587,8 +50600,14 @@
       T.eq('the render dump bounds a long array as the fusion copy does', rnd.split("Array.isArray(v) ? v.slice(0, 12).join(' / ')").length - 1, 1);
       T.eq('the render dump no longer joins a whole array', rnd.split("Array.isArray(v) ? v.join(' / ')").length - 1, 0);
 
-      // 3 · the hypoxic-burden note names the threshold the DSP actually integrates under
-      T.eq('the fusion note names the 94 % level', _oxFus.split('Area under 94%').length - 1, 1);
+      /* 3 · the hypoxic-burden note names the threshold the DSP actually integrates under.
+         The note's WORDS moved on 2026-12-02 (row W10896-C1): `Area under 94% (Azarbarzin-style)`
+         credited a paper for a flat-line integral that is not that paper's method, so the note now
+         reads `Area under a flat 94% line — internal, not the Azarbarzin event-baseline method`.
+         The leg keeps its subject — the level the code integrates under — and the sibling leg below
+         still refuses the 90 % level the KPI once named. */
+      T.eq('the fusion note names the 94 % level', _oxFus.split('Area under a flat 94% line').length - 1, 1);
+      T.eq('…and it does not credit the event-baseline paper for this flat-line integral', _oxFus.split('Area under 94% (Azarbarzin-style)').length - 1, 0);
       T.eq('the fusion note no longer names the 90 % level', _oxFus.split('Area under 90%').length - 1, 0);
 
       // 4 · the T-Index card reads its own guard at both value sites
@@ -50807,6 +50826,139 @@
         }
       });
       T.eq('§I · every resolving column badges at its registry grade (no floor override)', mismatch.length, 0, 'graded-mismatch: ' + mismatch.join(' · '));
+    });
+
+    /* ════ 🎫 TERN BATCH 14 UNIT B — A DISC NOBODY DECLARED IS NOT A GRADE ════
+       Rows O-3, O-4 and O-5, plus row W10896-C1, all triaged on `origin/main` f018df5f6.
+         O-3  the six tiles of `oxyEcgFusionSection` surfaced a number each, and the `tile` helper
+              took no badge argument at all — six unbadged numbers on one card.
+         O-4  five rows of `buildFullMetricsTable` wore `badgeForLabel`'s hollow `experimental`
+              fallback. That disc states a tier no registry entry declares, which the badge audit
+              calls the worse half of the defect: a missing badge is countable, a minted one lies.
+         O-5  `Sample rate` sat in `_META_DENY` beside `date` and `start`, from when the row printed
+              a constant 1 Hz. It is a measured cadence now, so it is a number a reader can be wrong
+              about, and it carries a tier.
+         W10896-C1  the bench card hardcoded `<span class="opc-badge real">validated</span>` and
+              credited Azarbarzin 2019, over a headline the registry tiers `experimental` and whose
+              own cite says it is NOT that paper's event-baseline method.
+       EVERY LEG IS A RELATION, NOT A COUNT. The resolution legs red on main because the labels
+       resolve to nothing there; the chip legs red because the literal tier is written in the source.
+       The controls below hold the OTHER half of the biconditional: a label that is metadata, a
+       filename or two metrics in one field still badges NOTHING, so none of this change can be
+       satisfied by badging everything. ════ */
+    group('🎫 Tern 14-B — the OxyDex ECG bench and the last table rows carry a DECLARED tier', 'sources · oxydex-registry · oxydex-fusion · cohesion-badges · §🎫', function (T) {
+      var src = env.sources || {};
+      var FUS = src['oxydex-fusion.js'] || '';
+      var RSRC = src['oxydex-registry.js'] || '';
+      var OR = env.OxyRegistry || (typeof window !== 'undefined' ? window.OxyRegistry : null);
+      var REG = env.OXY_REGISTRY || (OR && OR.REGISTRY);
+      if (!FUS || !RSRC || !OR || !REG) {
+        T.ok('the two sources and the OxyDex resolver are wired', false, 'wire env.sources[oxydex-fusion.js, oxydex-registry.js] + env.OxyRegistry/OXY_REGISTRY');
+        return;
+      }
+
+      /* ── 1 · O-3 · THE SIX TILE LABELS, AS `oxyEcgFusionSection` WRITES THEM ── Each must resolve
+            to a registry id that declares a tier AND a cite. A resolving id with no cite would place
+            a disc whose tooltip has no method behind it. */
+      ['Confirmed apnea', 'CVHR index (ECG)', 'Pulse vs ECG HR', 'Real rMSSD (ECG)', 'Desat→arousal latency', 'Hypoxic dose / event'].forEach(function (lbl) {
+        var id = OR.idForLabel(lbl);
+        T.ok('1 · O-3 · the tile label ' + JSON.stringify(lbl) + ' resolves to a registry id', !!id, 'resolves to nothing, so its disc would be a minted experimental');
+        var e = id && REG[id];
+        T.ok(
+          '1 · O-3 · …and ' + JSON.stringify(lbl) + ' declares both a tier and a cite',
+          !!(e && e.evidence && e.cite),
+          'entry ' + JSON.stringify(id) + ' carries ' + JSON.stringify(e && e.evidence) + ' / cite ' + (e && e.cite ? 'present' : 'ABSENT')
+        );
+        T.ok('1 · O-3 · …and the tile label is in the section source verbatim', FUS.indexOf("'" + lbl + "'") !== -1, 'the label this leg pins is not the one the section writes');
+      });
+      // The helper itself places the disc. A resolving label badges nothing if the markup drops it.
+      var tileFn = /var tile = function \(val, cls, lbl, sub\) \{[\s\S]*?\n  \};/.exec(FUS);
+      T.ok('1 · O-3 · the `tile` helper of oxyEcgFusionSection is readable', !!tileFn, 'the helper moved — re-pin this leg');
+      T.ok('1 · O-3 · the helper emits a badge for its label', !!tileFn && tileFn[0].indexOf('_evT(lbl)') !== -1, 'the tile markup carries no badge call');
+      var tileFlat = tileFn ? tileFn[0].replace(/\s+/g, '') : '';
+      T.ok('1 · O-3 · …immediately before the label, which is the placement for dense text', tileFlat.indexOf("efz-lbl\">'+_evT(lbl)+lbl+'") !== -1, 'the disc does not lead the label inside efz-lbl');
+      T.ok(
+        '1 · O-3 · and `_evT` delegates to evBadge rather than writing disc CSS',
+        /_evT = function \(l\) \{\s*return typeof evBadge === 'function' \? evBadge\(l\) : '';/.test(FUS),
+        'the tile badge is not the shared engine'
+      );
+
+      /* ── 2 · O-4 · THE FIVE FULL-TABLE ROWS THAT WORE THE FALLBACK ── */
+      [
+        ['ECG mean HR', 'ecgMeanHr'],
+        ['SDNN', 'ecgSdnn'],
+        ['pNN50', 'ecgPnn50'],
+        ['ANS age (ECG)', 'ansAgeEcg'],
+        ['Total crossings', 'oscTotalCrossings']
+      ].forEach(function (c) {
+        T.eq('2 · O-4 · ' + JSON.stringify(c[0]) + ' resolves → ' + c[1], OR.idForLabel(c[0]), c[1]);
+        var e = REG[c[1]];
+        T.ok('2 · O-4 · …and ' + c[1] + ' declares a tier and a cite', !!(e && e.evidence && e.cite), 'entry ' + (e ? 'has ' + JSON.stringify(e.evidence) : 'is absent'));
+        T.ok(
+          '2 · O-4 · …so the badge is the entry’s own, not a minted experimental',
+          !!e && (e.evidence !== 'experimental' || e.cite.length > 0),
+          'an experimental tier with an empty cite is the fallback by another name'
+        );
+        T.ok('2 · O-4 · …and the row label is in the table source verbatim', FUS.indexOf("r('" + c[0] + "'") !== -1, 'the table does not write this label');
+      });
+      T.ok(
+        '2 · O-4 · the ECG time-domain tiers are measured, as a direct RR reading earns',
+        REG.ecgMeanHr.evidence === 'measured' && REG.ecgSdnn.evidence === 'measured' && REG.ecgPnn50.evidence === 'measured',
+        'hr ' + REG.ecgMeanHr.evidence + ' · sdnn ' + REG.ecgSdnn.evidence + ' · pnn50 ' + REG.ecgPnn50.evidence
+      );
+      T.eq('2 · O-4 · …and the ANS-age composite stays heuristic, which is what it is', REG.ansAgeEcg.evidence, 'heuristic');
+
+      /* ── 3 · O-5 · `Sample rate` IS A MEASURED NUMBER, NOT RECORDING METADATA ── */
+      T.eq('3 · O-5 · `Sample rate` resolves to its own entry', OR.idForLabel('Sample rate'), 'sampleRate');
+      T.eq('3 · O-5 · …graded measured — the DSP reads the cadence off the stamps', REG.sampleRate.evidence, 'measured');
+      T.ok('3 · O-5 · …and the cite names the field it reads', REG.sampleRate.cite.indexOf('ctCadenceMs') !== -1, 'cite: ' + REG.sampleRate.cite);
+      T.ok(
+        '3 · O-5 · …and the cite does not claim an em dash the DSP never writes',
+        REG.sampleRate.cite.indexOf('assumed-1Hz') !== -1,
+        'the fallback the DSP really takes is unnamed: ' + REG.sampleRate.cite
+      );
+      var deny = /_META_DENY = \{[^}]*\}/.exec(RSRC);
+      T.ok('3 · O-5 · the metadata denylist is readable', !!deny, 'the list moved — re-pin this leg');
+      T.ok('3 · O-5 · …and `sample rate` has left it', !!deny && deny[0].indexOf("'sample rate'") === -1, 'still denied, so the measured cadence stays bare');
+
+      /* ── 3c · CONTROLS · THE OTHER HALF OF THE BICONDITIONAL ── These labels render a date, a
+            filename, a flag list or two separately-graded metrics in one field. None is one
+            measurement, so each still badges NOTHING even with the fallback asked for. */
+      ['Date', 'Start', 'End', 'Source', 'Recording', 'Active flags', 'Best night', 'Worst night', 'HR range'].forEach(function (lbl) {
+        T.eq('3c · control · ' + JSON.stringify(lbl) + ' still resolves to nothing', OR.idForLabel(lbl), null);
+        T.eq('3c · control · …and badges nothing even with the fallback on', OR.badgeForLabel(lbl, true), '');
+      });
+
+      /* ── 4 · W10896-C1 · THE BENCH CARD CLAIMS NO TIER AND NO PAPER OF ITS OWN ── */
+      T.ok('4 · C1 · no surface writes a `validated` chip as a literal', !/opc-badge[^<>]*">\s*validated/.test(FUS) && FUS.indexOf('>validated<') === -1, 'a hardcoded tier is a tier with no source');
+      var vLits = FUS.split('\n').filter(function (l) {
+        return l.indexOf("'validated'") !== -1;
+      });
+      T.eq('4 · C1 · …and the word survives only as the tier COMPARISON', vLits.length, 1, vLits.join(' ⁞ '));
+      T.ok('4 · C1 · …on the chip line itself', vLits.length === 1 && /headTier === 'validated'/.test(vLits[0]), vLits.join(' ⁞ '));
+      T.ok(
+        '4 · C1 · the chip reads the headline metric’s registry tier',
+        /var tierChip = headTier \?/.test(FUS) && /R\[id\] && R\[id\]\.evidence/.test(FUS),
+        'the chip does not come from the registry'
+      );
+      T.ok('4 · C1 · …and with no registry in the realm it claims nothing', /headTier \? '<span class="opc-badge'/.test(FUS) && /: '';/.test(FUS), 'an unknown tier must print no chip at all');
+      T.ok('4 · C1 · the headline metric is not tiered validated', REG.hypoxicBurden.evidence !== 'validated', 'hypoxicBurden reads ' + REG.hypoxicBurden.evidence);
+      T.ok(
+        '4 · C1 · …and its own cite disowns the Azarbarzin method',
+        /not .*Azarbarzin|Azarbarzin[^']*not /.test(REG.hypoxicBurden.cite) || REG.hypoxicBurden.cite.indexOf('NOT') !== -1,
+        'cite: ' + REG.hypoxicBurden.cite
+      );
+      // Every remaining mention of the paper in this file is a DISCLAIMER, in the same sentence.
+      FUS.split('\n').forEach(function (line, i) {
+        if (line.indexOf('Azarbarzin') === -1) return;
+        T.ok('4 · C1 · line ' + (i + 1) + ' mentions Azarbarzin only to disown the method', /\bnot\b|\bNOT\b/.test(line), line.trim().slice(0, 120));
+      });
+      T.ok('4 · C1 · the full-table note names the level this code integrates under', FUS.indexOf('Area under a flat 94% line') !== -1, 'the note does not say what the number measures');
+      T.ok(
+        '4 · C1 · the ODI rows are still the validated pair, by their own entries',
+        REG.odi4.evidence === 'validated' && REG.odi3.evidence === 'validated',
+        'odi4 ' + REG.odi4.evidence + ' · odi3 ' + REG.odi3.evidence
+      );
     });
 
     /* ════ 🎫 · ITEM 21 · FIVE APP SURFACES THAT CARRIED NO BADGE, AND THE SEVEN LABELS THAT MUST
