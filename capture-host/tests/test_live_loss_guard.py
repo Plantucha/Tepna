@@ -238,3 +238,17 @@ def test_no_test_here_replaces_a_file_without_holding_its_inode():
     assert len(unlinks) >= 5, f"the scan read {len(unlinks)} unlink site(s), too few for this file"
     assert len(calls) >= 3, f"the held-descriptor helper has {len(calls)} caller(s), expected 3 or more"
     assert raw == [], f"an unlink and a create with no held descriptor at line(s) {raw}"
+
+
+def test_the_idle_epoch_advances_by_one_only_when_the_LAST_file_closes(monkeypatch):
+    """`capture._now()` expires an absorbed shift on this number, so it must name one event exactly: the
+    close that leaves no sample file open. A close with others open is not it, and neither is a close
+    with none open."""
+    monkeypatch.setattr(writers, "_open_sample_writers", 2)
+    monkeypatch.setattr(writers, "_idle_epoch", 40)
+    writers._writer_closed(-20261201)
+    assert (writers.open_sample_writers(), writers.sample_writers_idle_epoch()) == (1, 40)
+    writers._writer_closed(-20261202)
+    assert (writers.open_sample_writers(), writers.sample_writers_idle_epoch()) == (0, 41)
+    writers._writer_closed(-20261203)
+    assert (writers.open_sample_writers(), writers.sample_writers_idle_epoch()) == (0, 41)

@@ -589,6 +589,11 @@ class _FlushHealth:
 # a sidecar can carry one hour of overlapping rows across a transition, once, while nothing is being
 # recorded; the consumer (`timeline.bucket_link`) medians per bucket and is unharmed.
 _open_sample_writers = 0
+# One number per IDLE MOMENT: it advances each time the LAST sample file closes. The count alone cannot
+# tell "the same files are still open" from "those closed and new ones opened", and `capture._now()`
+# needs exactly that to expire an absorbed shift (residue
+# 2026-12-02-the-capture-shift-expires-by-call-order-not-by-the-close).
+_idle_epoch = 0
 # THE OPEN SET, not just its size (LIVE-LOSS-GUARD, residue 2026-09-20-no-loss-guard-during-live-capture).
 # `oxy_inventory.reconcile()` already classifies a lost recording — missing from disk, or bytes changed
 # under a verified row — but it is reached only at PULL and COLD-START boundaries. The incident that
@@ -620,8 +625,15 @@ def _writer_opened(path: str, token: int) -> None:
     _OPEN_GEN[token] = next(_GEN)
 
 
+def sample_writers_idle_epoch() -> int:
+    """How many times the last open sample file has closed. See `_idle_epoch`."""
+    return _idle_epoch
+
+
 def _writer_closed(token: int) -> None:
-    global _open_sample_writers
+    global _open_sample_writers, _idle_epoch
+    if _open_sample_writers == 1:  # the LAST one closes: a close with none open ends no session
+        _idle_epoch += 1
     _open_sample_writers = max(0, _open_sample_writers - 1)
     _OPEN_WRITERS.pop(token, None)
     _OPEN_GEN.pop(token, None)
