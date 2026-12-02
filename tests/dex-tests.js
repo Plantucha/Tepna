@@ -110510,7 +110510,10 @@
           }
         };
         var res = env.HrvPaintEmptyScope(doc, reg);
-        T.eq('A2 · an empty scope clears all five verdict surfaces', res.cleared, 5);
+        /* A4 added `tableCount` to the list, so the leg counts the LIST rather than a literal:
+           a new verdict surface must be cleared, and the count follows the declaration. */
+        T.eq('A2 · an empty scope clears every verdict surface the list names', res.cleared, env.HrvClearedIds.length);
+        T.eq('A2 · and the list names six of them', env.HrvClearedIds.length, 6);
         T.eq('A2 · it destroys every live chart', res.destroyed, 2);
         T.eq('A2 · and empties the registry it destroyed', Object.keys(reg).length, 0);
         T.eq('A2 · both charts got the destroy call', killed.join(','), 'ch_a,ch_b');
@@ -110562,6 +110565,158 @@
         T.ok('A12 · clearAll clears the render surfaces too', /if \(typeof hrvClearSurfaces === 'function'\) hrvClearSurfaces\(\);/.test(asrc));
       }
     });
+
+    /* ════ HRVDex surfaces — the next five Shrike ABS-hrvdex-render-app findings ════
+       A3 the review card graded nothing it surfaced, A4 the table stopped at 60 rows in silence,
+       A7 the correlation diagonal answered r=1.00 over one measured night, A8 the matrix badged
+       none of its eleven graded series, and A10 an absent point wore a real band colour. Each
+       decision is hoisted into a pure function, so this lane reads the value the page paints
+       (Tern decisions, board #11586). */
+    group(
+      'HRVDex surfaces — a graded review card, a named cap, a refusing diagonal and a transparent absence (Shrike A3/A4/A7/A8/A10)',
+      'hrvdex-render · hrvdex-app · hrvdex-registry · render-harness · absence · badges · known-answer',
+      function (T) {
+        var rsrc = (env.sources || {})['hrvdex-render.js'] || '';
+        var asrc = (env.sources || {})['hrvdex-app.js'] || '';
+        if (typeof env.HrvPatDiagonal !== 'function') {
+          T.skip(
+            'render-harness HRVDex surface helpers wired (env.HrvPatDiagonal)',
+            'Node-lane only (run-tests.mjs executes *-render.js headless); the browser lane runs render in iframe rigs so it SKIPs'
+          );
+        } else {
+          /* A7 — the diagonal hardcoded r=1 and its own pair count, so a metric measured on ONE
+           night read as a perfect self-correlation beside pairs that refuse below three. */
+          T.eq('A7 · the pair floor is three, named once', env.HrvPatMinPairs, 3);
+          var d3 = env.HrvPatDiagonal([50, 60, 70]);
+          T.eq('A7 · three measured values keep the self-correlation at 1', d3.r, 1);
+          T.eq('A7 · and carry their own pair count', d3.n, 3);
+          var d2 = env.HrvPatDiagonal([50, 60]);
+          T.ok('A7 · two measured values REFUSE, as every other pair does', Number.isNaN(d2.r), String(d2.r));
+          T.eq('A7 · the refusal still reports the count it had', d2.n, 2);
+          var dMix = env.HrvPatDiagonal([50, null, 60, NaN, 70, undefined]);
+          T.eq('A7 · an absent member never counts toward the floor', dMix.n, 3);
+          T.eq('A7 · three survivors out of six still answer 1', dMix.r, 1);
+          var d0 = env.HrvPatDiagonal([]);
+          T.ok('A7 · an empty series refuses', Number.isNaN(d0.r), String(d0.r));
+          T.eq('A7 · and reports zero pairs, not an absent count', d0.n, 0);
+          T.ok('A7 · CONTROL: _patPearson refuses the same two-value series', Number.isNaN(env.HrvPatPearson([50, 60], [50, 60]).r), 'pearson floor');
+          T.eq('A7 · CONTROL: _patPearson over three identical values answers 1', Math.round(env.HrvPatPearson([50, 60, 70], [50, 60, 70]).r), 1);
+
+          /* A8 — eleven series, every one graded in the registry, and both header rails drew bare.
+           The three sibling pattern cards badge the same metrics through `evBadge`. */
+          var hm = env.HrvHeatmapMetrics || [];
+          T.eq('A8 · the matrix draws eleven series', hm.length, 11);
+          var unresolved = hm.filter(function (k) {
+            return !env.HrvRegistry.idForLabel(env.HrvPatLabel(k));
+          });
+          T.eq('A8 · every heatmap label resolves to a REAL registry grade, so no disc is fabricated', unresolved.length, 0);
+          var unbadged = hm.filter(function (k) {
+            return env.HrvPatHeatHeader(k).indexOf('class="ev') < 0;
+          });
+          T.eq('A8 · and every header carries its disc', unbadged.length, 0);
+          T.ok('A8 · the rMSSD header reads validated, the tier the dashboard gives it', env.HrvPatHeatHeader('_rmssd').indexOf('ev-validated') >= 0, env.HrvPatHeatHeader('_rmssd'));
+          T.ok('A8 · the ANS Load header reads heuristic, the tier its own entry declares', env.HrvPatHeatHeader('d_ans_load').indexOf('ev-heuristic') >= 0, env.HrvPatHeatHeader('d_ans_load'));
+          T.ok('A8 · the header still prints the short label beside the disc', env.HrvPatHeatHeader('_rmssd').indexOf('rMSSD') >= 0, env.HrvPatHeatHeader('_rmssd'));
+          T.ok('A8 · ANTI-VACUITY: the header is longer than the bare label it replaced', env.HrvPatHeatHeader('_sdnn').length > 12, env.HrvPatHeatHeader('_sdnn'));
+
+          /* A10 — `NaN > 50` is false, so an unmeasured night took the ELSE hue of every per-point
+           fill and painted exactly like a real low reading. */
+          var pick = function (v) {
+            return 'band-' + v;
+          };
+          T.eq('A10 · a NaN gets the transparent fill', env.HrvFillFor(NaN, pick), env.HrvAbsentFill);
+          T.eq('A10 · a null gets it too', env.HrvFillFor(null, pick), env.HrvAbsentFill);
+          T.eq('A10 · so does an undefined', env.HrvFillFor(undefined, pick), env.HrvAbsentFill);
+          T.eq('A10 · and an Infinity, which is a fabrication rather than a reading', env.HrvFillFor(Infinity, pick), env.HrvAbsentFill);
+          T.eq('A10 · the absent fill is fully transparent', env.HrvAbsentFill, 'rgba(0,0,0,0)');
+          T.eq('A10 · a measured value still reaches the band', env.HrvFillFor(62, pick), 'band-62');
+          T.eq('A10 · a real 0 is a measurement, not an absence', env.HrvFillFor(0, pick), 'band-0');
+          T.eq('A10 · a negative reading reaches the band as well', env.HrvFillFor(-1.5, pick), 'band--1.5');
+
+          /* A4 — `slice(0, 60)` dropped every older night with no line on the page. */
+          T.eq('A4 · the row cap is named once', env.HrvTableCap, 60);
+          T.eq('A4 · a 212-night import says how many of them the table prints', env.HrvTableCountText(212), '60 of 212 nights, the most recent first.');
+          T.eq('A4 · a 12-night import says all twelve are there', env.HrvTableCountText(12), '12 of 12 nights.');
+          T.eq('A4 · exactly 60 nights is not a truncation', env.HrvTableCountText(60), '60 of 60 nights.');
+          T.eq('A4 · 61 nights is', env.HrvTableCountText(61), '60 of 61 nights, the most recent first.');
+          T.eq('A4 · an absent count reports the absence, never a 0', env.HrvTableCountText(NaN), 'No night count for this scope.');
+          T.eq('A4 · the cap is a parameter, so a caller may state its own', env.HrvTableCountText(100, 10), '10 of 100 nights, the most recent first.');
+          T.ok('A4 · an empty scope clears the count, so no stale total survives', env.HrvClearedIds.indexOf('tableCount') >= 0, env.HrvClearedIds.join(','));
+
+          /* A3 — the review card surfaced twelve numbers. Three read `experimental` while the
+           dashboard graded the same metric `validated`, and one row count wore a tier. */
+          T.eq('A3 · the latest rMSSD resolves to the dashboard metric', env.HrvRegistry.idForLabel('rMSSD (latest)'), 'rmssd');
+          T.eq('A3 · the latest SDNN too', env.HrvRegistry.idForLabel('SDNN (latest)'), 'sdnn');
+          T.eq('A3 · the window mean rMSSD is still rMSSD', env.HrvRegistry.idForLabel('Mean rMSSD'), 'rmssd');
+          T.eq('A3 · the mean HR resolves to the resting-HR entry its own column feeds', env.HrvRegistry.idForLabel('Mean HR'), 'hrRest');
+          T.eq('A3 · rMSSD now reads one tier on BOTH screens', env.HrvRegistry.badgeForLabel('rMSSD (latest)', true), env.HrvRegistry.badgeForLabel('rMSSD', true));
+          T.ok(
+            'A3 · and that tier is validated, not the experimental floor',
+            env.HrvRegistry.badgeForLabel('rMSSD (latest)', true).indexOf('ev-validated') >= 0,
+            env.HrvRegistry.badgeForLabel('rMSSD (latest)', true)
+          );
+          T.ok('A3 · the mean HR reads measured', env.HrvRegistry.badgeForLabel('Mean HR', true).indexOf('ev-measured') >= 0, env.HrvRegistry.badgeForLabel('Mean HR', true));
+          T.eq('A3 · a measurement COUNT wears no tier at all', env.HrvRegistry.badgeForLabel('Measurements', true), '');
+          T.eq('A3 · pNN50 has no registry entry, so nothing may grade it', env.HrvRegistry.idForLabel('pNN50'), null);
+          T.eq('A3 · the review path keeps it BARE rather than fabricating a tier', env.HrvReviewBadge('pNN50'), '');
+          T.eq('A3 · the bare list is case-insensitive', env.HrvReviewBadge('PNN50'), '');
+          T.ok(
+            'A3 · CONTROL: the fallback WOULD have fabricated an experimental disc',
+            env.HrvRegistry.badgeForLabel('pNN50', true).indexOf('ev-experimental') >= 0,
+            env.HrvRegistry.badgeForLabel('pNN50', true)
+          );
+          T.ok('A3 · one label only is held bare, and it is that one', env.HrvNoTierLabels.pnn50 === 1 && Object.keys(env.HrvNoTierLabels).length === 1, Object.keys(env.HrvNoTierLabels).join(','));
+          T.ok('A3 · every other review label still badges', env.HrvReviewBadge('rMSSD (latest)').indexOf('class="ev') >= 0, env.HrvReviewBadge('rMSSD (latest)'));
+          var reviewLabels = ['rMSSD (latest)', 'SDNN (latest)', 'Mean HR', 'SD1', 'SD2', 'Mean rMSSD'];
+          var floored = reviewLabels.filter(function (l) {
+            return !env.HrvRegistry.idForLabel(l);
+          });
+          T.eq('A3 · six of the eight KPI labels resolve to a cited grade', floored.length, 0);
+        }
+
+        /* SOURCE SHAPE — the call sites, read as text, so a revert reds here too, where the harness
+         cannot drive the DOM function that holds them. */
+        if (!rsrc || !asrc) {
+          T.skip('hrvdex-render.js and hrvdex-app.js readable as source', 'env.sources entry absent in this lane');
+        } else {
+          T.ok('A7 · the heatmap cell takes the diagonal from the hoisted function', rsrc.indexOf('i === j ? _patDiagonal(series[i]) : _patPearson(series[i], series[j])') >= 0);
+          T.ok('A7 · ANTI-VACUITY: no cell still hardcodes r=1 over a raw count', rsrc.indexOf('{ r: 1, n: series[i].filter') < 0);
+          T.ok('A7 · _patPearson reads the same named floor', rsrc.indexOf('if (n < PAT_MIN_PAIRS) return { r: NaN, n };') >= 0);
+          T.ok('A8 · the column rail serves from the header builder', rsrc.indexOf("'<th><span>' + _patHeatHeader(k) + '</span></th>'") >= 0);
+          T.ok('A8 · and the row rail from the same one', rsrc.indexOf("'<tr><th>' + _patHeatHeader(keys[i]) + '</th>'") >= 0);
+          T.ok('A8 · ANTI-VACUITY: neither rail prints a bare short label any more', rsrc.indexOf("'<th><span>' + _patShort(k)") < 0 && rsrc.indexOf("'<tr><th>' + _patShort(keys[i])") < 0);
+          T.ok('A4 · the table slices by the named cap', rsrc.indexOf('.reverse().slice(0, HRV_TABLE_CAP)') >= 0);
+          T.ok('A4 · ANTI-VACUITY: the literal 60 is gone from the slice', rsrc.indexOf('.reverse().slice(0, 60)') < 0);
+          T.ok('A4 · the caption takes textContent, so no markup reaches it', rsrc.indexOf('cnt.textContent = hrvTableCountText(rows.length)') >= 0);
+          /* A10 · THE SWEEP. Tern named six sites; the file holds fifteen `rows.map` fills. Each one
+           must read its value through `hrvFillFor`, through `debtColor` (guarded since the
+           recovery-debt fix), or inside a block that computes and guards its own value. */
+          var fillLines = rsrc.split(String.fromCharCode(10)).filter(function (l) {
+            return l.indexOf('backgroundColor: rows.map(') >= 0;
+          });
+          T.eq('A10 · the sweep population is the fifteen per-point fills the file holds', fillLines.length, 15);
+          var unguarded = fillLines.filter(function (l) {
+            return l.indexOf('hrvFillFor(') < 0 && l.indexOf('debtColor(') < 0 && l.indexOf('=> {') < 0;
+          });
+          T.eq('A10 · every one of them tests Number.isFinite before it picks a colour', unguarded.length, 0);
+          T.ok('A10 · ANTI-VACUITY: the bare VLF comparison is gone', rsrc.indexOf('rows.map((r) => (r.d_vlf_pct > 50') < 0);
+          T.ok(
+            'A10 · and the two isNaN-guarded fills no longer colour an absence red',
+            rsrc.indexOf('!isNaN(r.d_hrv_momentum) && r.d_hrv_momentum > 0') < 0 && rsrc.indexOf('!isNaN(r.d_rmssd_delta_pct) && r.d_rmssd_delta_pct > 0') < 0
+          );
+          T.ok('A3 · the Impression badges its latest rMSSD', asrc.indexOf("_hrvBadge('rMSSD (latest)')") >= 0);
+          T.ok(
+            'A3 · and its SDNN, its mean HR and its window mean',
+            asrc.indexOf("_hrvBadge('SDNN (latest)')") >= 0 && asrc.indexOf("_hrvBadge('Mean HR')") >= 0 && asrc.indexOf("_hrvBadge('Mean rMSSD')") >= 0
+          );
+          T.ok('A3 · ANTI-VACUITY: the unbadged Impression opening is gone', asrc.indexOf('<div class="hrvrv-imp">Latest rMSSD ') < 0);
+          T.ok('A3 · the KPI grid takes the one guarded badge path', asrc.indexOf('_hrvBadge(k[0])') >= 0 && asrc.indexOf("typeof evBadge === 'function' ? evBadge(k[0])") < 0);
+          T.ok('A3 · the review table head badges the HR column', asrc.indexOf("_hrvBadge('Mean HR')") >= 0 && asrc.indexOf("'HR</th><th>'") >= 0);
+          T.ok('A3 · and routes pNN50 through the same path, which holds it bare', asrc.indexOf("_hrvBadge('pNN50')") >= 0);
+          T.ok('A3 · the app delegates to the render-side review badge', asrc.indexOf("if (typeof hrvReviewBadge === 'function') return hrvReviewBadge(label);") >= 0);
+        }
+      }
+    );
 
     /* ════ RENDER EXECUTION — hoisted classifiers (§RN wave 2) ════
        The remaining §RN findings were inline expressions inside non-exported DOM-mutating render functions

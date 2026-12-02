@@ -327,6 +327,18 @@
     // entry of their own and kept the floor; they have one now, with its citation.
     'ln(rmssd)': 'lnRMSSD',
     lnrmssd: 'lnRMSSD',
+    /* 🎫 A3 — THE CLINICAL REVIEW CARD GRADED THE SAME METRICS TWO TIERS LOWER. Its labels
+       carry a scope suffix (`rMSSD (latest)`, `Mean rMSSD`) or its own spelling (`Mean HR`), so
+       `idForLabel` answered null and `badgeForLabel`'s fallback drew a FABRICATED `experimental`
+       disc over three numbers the dashboard grades `validated` and one it grades `measured`.
+       Measured 2026-12-02 over all 13 review labels: 3 under-graded by two tiers, 1 by one tier.
+       `Mean HR` is the export's per-measurement `hr`, which `hrvdex-dsp.js:1595` writes from the
+       same `_hr` column the dashboard labels `Resting HR (bpm)`, so the alias states no new claim.
+       Shrike ABS-hrvdex-render-app A3. */
+    'rmssd (latest)': 'rmssd',
+    'sdnn (latest)': 'sdnn',
+    'mean rmssd': 'rmssd',
+    'mean hr': 'hrRest',
     'sd1 (ms)': 'sd1',
     'sd2 (ms)': 'sd2',
     'rmssd (ms)': 'rmssd',
@@ -386,7 +398,11 @@
     return _labelIdx[k] || null;
   }
 
-  var _META_DENY = { date: 1, start: 1, end: 1, source: 1, 'sample rate': 1, recording: 1, 'active flags': 1, tier: 1, today: 1 };
+  /* 🎫 `measurements` IS A COUNT, NOT A METRIC. The review card's KPI grid publishes the number of
+   measurements in the export beside seven graded metrics, and the fallback drew an `experimental`
+   disc over it — a tier on a row count. It joins the metadata list, which stays bare by design
+   (Shrike ABS-hrvdex-render-app A3). */
+  var _META_DENY = { date: 1, start: 1, end: 1, source: 1, 'sample rate': 1, recording: 1, 'active flags': 1, tier: 1, today: 1, measurements: 1 };
 
   /* badgeForLabel(label, fallback) → '<span class="ev …">' | '' — resolves a
    label to its registry id → evidence → MetricRegistry.badge, to place an

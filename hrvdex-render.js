@@ -292,7 +292,7 @@ function hrvDestroyCharts(reg) {
    optional and last, so the suite drives this function with a stub document and a stub registry
    (§RN render-harness): the node harness resolves every id to null, so an uninjected call clears
    nothing and asserts nothing. */
-const HRV_CLEARED_IDS = ['heroWrap', 'kpiStrip', 'alertPanel', 'tableHead', 'tableBody'];
+const HRV_CLEARED_IDS = ['heroWrap', 'kpiStrip', 'alertPanel', 'tableHead', 'tableBody', 'tableCount'];
 function hrvClearSurfaces(doc, reg) {
   const d = doc || (typeof document !== 'undefined' ? document : null);
   let cleared = 0;
@@ -1008,6 +1008,27 @@ function debtColor(v, a) {
   return v < 3 ? rgba('green', a) : v < 7 ? rgba('yellow', a) : rgba('red', a);
 }
 
+/* ∅ A10 — AN ABSENT POINT WORE A COLOUR. Every per-point fill below read its row field through a
+   bare comparison, and `NaN > 50` is false, so an unmeasured night took the ELSE hue and painted
+   exactly like a real low reading. CLAUDE.md §∅ asks absence to stay visible, so this helper tests
+   `Number.isFinite` first and hands an absent value the transparent fill `debtColor` above already
+   uses. A real 0 is a measurement and still reaches the band. Shrike ABS-hrvdex-render-app A10. */
+const HRV_ABSENT_FILL = 'rgba(0,0,0,0)';
+/* 🎫 A3 — `pNN50` HAS NO REGISTRY ENTRY, SO A FALLBACK DISC WOULD INVENT ITS TIER. Every other
+   review label resolves to a cited grade (measured 2026-12-02), and this one resolved to nothing,
+   so `badgeForLabel`'s fallback painted a FABRICATED `experimental` disc with no cite over a number
+   HRVDex measures. Registering it is a tier decision, which is a node fact: escalated 2026-12-01
+   (board #10741) and still open. Until that answer lands the label stays BARE on every review
+   surface, which is the position `hrvdex-app.js` already ratified for its table head. */
+const HRV_NO_TIER_LABELS = { pnn50: 1 };
+function hrvReviewBadge(label) {
+  if (HRV_NO_TIER_LABELS[String(label == null ? '' : label).toLowerCase()]) return '';
+  return evBadge(label);
+}
+function hrvFillFor(v, pick) {
+  return Number.isFinite(v) ? pick(v) : HRV_ABSENT_FILL;
+}
+
 function barChart(id, labels, datasets, opts = {}) {
   opts.type = 'bar';
   mkChart(id, labels, datasets, opts);
@@ -1119,7 +1140,13 @@ function renderAllCharts(rows, sm) {
     { label: 'LFnu', data: Sf((r) => r.d_lfnu), borderColor: rgba('red', 1), fill: false }
   ]);
   mkChart('ch_vlf_pct', labs, [
-    { label: 'VLF%', data: Sf((r) => r.d_vlf_pct), borderColor: rgba('purple', 1), backgroundColor: rows.map((r) => (r.d_vlf_pct > 50 ? rgba('red', 0.3) : rgba('purple', 0.15))), fill: true }
+    {
+      label: 'VLF%',
+      data: Sf((r) => r.d_vlf_pct),
+      borderColor: rgba('purple', 1),
+      backgroundColor: rows.map((r) => hrvFillFor(r.d_vlf_pct, (v) => (v > 50 ? rgba('red', 0.3) : rgba('purple', 0.15)))),
+      fill: true
+    }
   ]);
   mkChart('ch_svi', labs, [
     { label: 'Sympathovagal Index', data: Sf((r) => r.d_svi), borderColor: rgba('blue', 1), fill: false },
@@ -1130,7 +1157,13 @@ function renderAllCharts(rows, sm) {
 
   // COMPOSITE
   mkChart('ch_ans_load', labs, [
-    { label: 'ANS Load Score', data: Sf((r) => r.d_ans_load), borderColor: rgba('red', 1), backgroundColor: rows.map((r) => (r.d_ans_load > 2 ? rgba('red', 0.2) : rgba('orange', 0.1))), fill: true }
+    {
+      label: 'ANS Load Score',
+      data: Sf((r) => r.d_ans_load),
+      borderColor: rgba('red', 1),
+      backgroundColor: rows.map((r) => hrvFillFor(r.d_ans_load, (v) => (v > 2 ? rgba('red', 0.2) : rgba('orange', 0.1)))),
+      fill: true
+    }
   ]);
   mkChart('ch_coh_energy', labs, [{ label: 'Coherence×Energy', data: Sf((r) => r.d_coh_energy), borderColor: rgba('green', 1), fill: false }]);
   mkChart('ch_pti', labs, [{ label: 'Parasympathetic Tone Index', data: Sf((r) => r.d_pti), borderColor: rgba('teal', 1), fill: false }]);
@@ -1146,11 +1179,23 @@ function renderAllCharts(rows, sm) {
 
   // ROLLING
   mkChart('ch_ari', labs, [
-    { label: 'Recovery Index', data: Sf((r) => r.d_ari), borderColor: rgba('green', 1), backgroundColor: rows.map((r) => (r.d_ari > 1 ? rgba('green', 0.15) : rgba('red', 0.15))), fill: true },
+    {
+      label: 'Recovery Index',
+      data: Sf((r) => r.d_ari),
+      borderColor: rgba('green', 1),
+      backgroundColor: rows.map((r) => hrvFillFor(r.d_ari, (v) => (v > 1 ? rgba('green', 0.15) : rgba('red', 0.15)))),
+      fill: true
+    },
     { label: 'Baseline (1.0)', data: rows.map(() => 1.0), borderColor: rgba('yellow', 0.6), borderDash: [4, 2], pointRadius: 0 }
   ]);
   mkChart('ch_sdnn_z', labs, [
-    { label: 'SDNN Z-score', data: Sf((r) => r.d_sdnn_z), borderColor: rgba('blue', 1), backgroundColor: rows.map((r) => (r.d_sdnn_z < -1 ? rgba('red', 0.2) : rgba('blue', 0.1))), fill: true },
+    {
+      label: 'SDNN Z-score',
+      data: Sf((r) => r.d_sdnn_z),
+      borderColor: rgba('blue', 1),
+      backgroundColor: rows.map((r) => hrvFillFor(r.d_sdnn_z, (v) => (v < -1 ? rgba('red', 0.2) : rgba('blue', 0.1)))),
+      fill: true
+    },
     { label: '+1 SD', data: rows.map(() => 1), borderColor: rgba('green', 0.4), borderDash: [4, 2], pointRadius: 0 },
     { label: '-1 SD', data: rows.map(() => -1), borderColor: rgba('red', 0.4), borderDash: [4, 2], pointRadius: 0 }
   ]);
@@ -1188,7 +1233,14 @@ function renderAllCharts(rows, sm) {
   charts['ch_cvi_csi_scatter'] = new Chart(document.getElementById('ch_cvi_csi_scatter'), {
     type: 'scatter',
     data: {
-      datasets: [{ label: 'CVI vs CSI', data: rows.map((r) => ({ x: r.d_csi, y: r.d_cvi })), backgroundColor: rows.map((r) => (r.d_abs > 0 ? rgba('green', 0.7) : rgba('red', 0.7))), pointRadius: 4 }]
+      datasets: [
+        {
+          label: 'CVI vs CSI',
+          data: rows.map((r) => ({ x: r.d_csi, y: r.d_cvi })),
+          backgroundColor: rows.map((r) => hrvFillFor(r.d_abs, (v) => (v > 0 ? rgba('green', 0.7) : rgba('red', 0.7)))),
+          pointRadius: 4
+        }
+      ]
     },
     options: {
       responsive: true,
@@ -1234,7 +1286,13 @@ function renderAllCharts(rows, sm) {
   ]);
   mkChart('ch_crs', labs, [{ label: 'Cardiac Resilience Score', data: Sf((r) => r.d_crs), borderColor: rgba('teal', 1), fill: false }]);
   mkChart('ch_abs', labs, [
-    { label: 'Autonomic Balance Score', data: Sf((r) => r.d_abs), borderColor: rgba('blue', 1), backgroundColor: rows.map((r) => (r.d_abs > 0 ? rgba('green', 0.15) : rgba('red', 0.15))), fill: true },
+    {
+      label: 'Autonomic Balance Score',
+      data: Sf((r) => r.d_abs),
+      borderColor: rgba('blue', 1),
+      backgroundColor: rows.map((r) => hrvFillFor(r.d_abs, (v) => (v > 0 ? rgba('green', 0.15) : rgba('red', 0.15)))),
+      fill: true
+    },
     { label: 'Balanced (0)', data: rows.map(() => 0), borderColor: rgba('yellow', 0.4), borderDash: [4, 2], pointRadius: 0 }
   ]);
   mkChart('ch_sfd', labs, [
@@ -1242,7 +1300,7 @@ function renderAllCharts(rows, sm) {
       label: 'Stress-Focus Dissociation',
       data: Sf((r) => r.d_sfd),
       borderColor: rgba('yellow', 1),
-      backgroundColor: rows.map((r) => (r.d_sfd > 15 ? rgba('red', 0.2) : rgba('yellow', 0.1))),
+      backgroundColor: rows.map((r) => hrvFillFor(r.d_sfd, (v) => (v > 15 ? rgba('red', 0.2) : rgba('yellow', 0.1)))),
       fill: true
     },
     { label: 'Zero', data: rows.map(() => 0), borderColor: rgba('yellow', 0.3), borderDash: [4, 2], pointRadius: 0 }
@@ -1254,7 +1312,7 @@ function renderAllCharts(rows, sm) {
       label: 'OTR Index (capped 500)',
       data: Sf((r) => r.d_otr),
       borderColor: rgba('orange', 1),
-      backgroundColor: rows.map((r) => (otrRank(r.d_otr) === 2 ? rgba('red', 0.2) : rgba('orange', 0.1))),
+      backgroundColor: rows.map((r) => hrvFillFor(r.d_otr, (v) => (otrRank(v) === 2 ? rgba('red', 0.2) : rgba('orange', 0.1)))),
       fill: true,
       pointBackgroundColor: rows.map((r) => (r.d_otr_sat ? rgba('red', 1) : rgba('orange', 1))),
       pointRadius: rows.map((r) => (r.d_otr_sat ? 6 : 2))
@@ -1291,7 +1349,7 @@ function renderAllCharts(rows, sm) {
       label: 'Delta from ground truth',
       data: S('d_vo2_delta'),
       borderColor: rgba('blue', 1),
-      backgroundColor: rows.map((r) => (r.d_vo2_delta > 3 ? rgba('green', 0.25) : r.d_vo2_delta < -3 ? rgba('red', 0.25) : rgba('yellow', 0.15))),
+      backgroundColor: rows.map((r) => hrvFillFor(r.d_vo2_delta, (v) => (v > 3 ? rgba('green', 0.25) : v < -3 ? rgba('red', 0.25) : rgba('yellow', 0.15)))),
       fill: true
     },
     { label: '+3 band', data: rows.map(() => 3), borderColor: rgba('green', 0.4), borderDash: [4, 2], pointRadius: 0 },
@@ -1307,7 +1365,7 @@ function renderAllCharts(rows, sm) {
         {
           label: 'HR vs VO2',
           data: rows.map((r) => ({ x: r._hr, y: r.d_vo2_hrv, label: r._date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }) })),
-          backgroundColor: rows.map((r) => (r._stress > 65 ? rgba('red', 0.75) : r._stress > 45 ? rgba('yellow', 0.75) : rgba('green', 0.75))),
+          backgroundColor: rows.map((r) => hrvFillFor(r._stress, (v) => (v > 65 ? rgba('red', 0.75) : v > 45 ? rgba('yellow', 0.75) : rgba('green', 0.75)))),
           pointRadius: 5
         }
       ]
@@ -1365,7 +1423,7 @@ function renderAllCharts(rows, sm) {
       label: 'pNN50 7d slope',
       data: Sf((r) => r.d_pnn50_slope),
       borderColor: rgba('cyan', 1),
-      backgroundColor: rows.map((r) => (r.d_pnn50_slope < 0 ? rgba('red', 0.2) : rgba('green', 0.15))),
+      backgroundColor: rows.map((r) => hrvFillFor(r.d_pnn50_slope, (v) => (v < 0 ? rgba('red', 0.2) : rgba('green', 0.15)))),
       fill: true
     },
     { label: 'Zero', data: rows.map(() => 0), borderColor: rgba('yellow', 0.4), borderDash: [4, 2], pointRadius: 0 }
@@ -1376,7 +1434,7 @@ function renderAllCharts(rows, sm) {
       label: 'HRV Momentum (14d slope)',
       data: Sf((r) => r.d_hrv_momentum),
       borderColor: rgba('teal', 1),
-      backgroundColor: rows.map((r) => (!isNaN(r.d_hrv_momentum) && r.d_hrv_momentum > 0 ? rgba('green', 0.15) : rgba('red', 0.15))),
+      backgroundColor: rows.map((r) => hrvFillFor(r.d_hrv_momentum, (v) => (v > 0 ? rgba('green', 0.15) : rgba('red', 0.15)))),
       fill: true
     },
     { label: 'Zero', data: rows.map(() => 0), borderColor: rgba('yellow', 0.4), borderDash: [4, 2], pointRadius: 0 }
@@ -1406,7 +1464,7 @@ function renderAllCharts(rows, sm) {
       label: 'rMSSD Δ% (daily)',
       data: Sf((r) => r.d_rmssd_delta_pct),
       borderColor: rgba('orange', 1),
-      backgroundColor: rows.map((r) => (!isNaN(r.d_rmssd_delta_pct) && r.d_rmssd_delta_pct > 0 ? rgba('green', 0.15) : rgba('red', 0.15))),
+      backgroundColor: rows.map((r) => hrvFillFor(r.d_rmssd_delta_pct, (v) => (v > 0 ? rgba('green', 0.15) : rgba('red', 0.15)))),
       fill: true
     },
     { label: 'Zero', data: rows.map(() => 0), borderColor: rgba('yellow', 0.4), borderDash: [4, 2], pointRadius: 0 }
@@ -1485,6 +1543,7 @@ function _patLabel(key) {
 function _patShort(key) {
   return _patLabel(key).replace(/\s*\(.*\)/, '');
 }
+const PAT_MIN_PAIRS = 3;
 function _patPearson(xs, ys) {
   const px = [],
     py = [];
@@ -1498,7 +1557,7 @@ function _patPearson(xs, ys) {
     }
   }
   const n = px.length;
-  if (n < 3) return { r: NaN, n };
+  if (n < PAT_MIN_PAIRS) return { r: NaN, n };
   const mx = _patMean(px),
     my = _patMean(py);
   let num = 0,
@@ -1713,6 +1772,21 @@ function _patHeatColor(r) {
   const a = Math.min(1, Math.abs(r));
   return r >= 0 ? 'rgba(0,201,177,' + (0.1 + 0.8 * a).toFixed(3) + ')' : 'rgba(255,79,94,' + (0.1 + 0.8 * a).toFixed(3) + ')';
 }
+/* ∅ A7 — THE DIAGONAL ANSWERED r=1.00 OVER NOTHING. `_patPearson` refuses below PAT_MIN_PAIRS
+   surviving pairs and answers `{ r: NaN, n }`, and the i===j cell skipped it and wrote r=1, so a
+   metric measured on one night read as a perfect correlation. A self-correlation owes the same
+   floor as every other pair. Shrike ABS-hrvdex-render-app A7. */
+function _patDiagonal(vals) {
+  const n = vals.filter((v) => Number.isFinite(v)).length;
+  return n < PAT_MIN_PAIRS ? { r: NaN, n } : { r: 1, n };
+}
+/* 🎫 A8 — ELEVEN GRADED SERIES, NO BADGE. The matrix drew both header rails bare, while the
+   three sibling pattern cards grade the same metrics through `evBadge(_patLabel(key))`. CLAUDE.md
+   §🎫 asks every surfaced number to carry a badge, and a correlation is a number. This builder
+   serves the column rail and the row rail from one place. */
+function _patHeatHeader(key) {
+  return evBadge(_patLabel(key)) + _patShort(key);
+}
 function renderHeatmap() {
   const el = document.getElementById('corrHeatmap');
   if (!el) return;
@@ -1725,12 +1799,12 @@ function renderHeatmap() {
   const series = keys.map((k) => rows.map((r) => r[k]));
   const n = keys.length;
   let html = '<table class="heatmap"><thead><tr><th></th>';
-  keys.forEach((k) => (html += '<th><span>' + _patShort(k) + '</span></th>'));
+  keys.forEach((k) => (html += '<th><span>' + _patHeatHeader(k) + '</span></th>'));
   html += '</tr></thead><tbody>';
   for (let i = 0; i < n; i++) {
-    html += '<tr><th>' + _patShort(keys[i]) + '</th>';
+    html += '<tr><th>' + _patHeatHeader(keys[i]) + '</th>';
     for (let j = 0; j < n; j++) {
-      const res = i === j ? { r: 1, n: series[i].filter((v) => Number.isFinite(v)).length } : _patPearson(series[i], series[j]);
+      const res = i === j ? _patDiagonal(series[i]) : _patPearson(series[i], series[j]);
       const r = res.r;
       let txt = '';
       if (isFinite(r)) txt = i === j ? '1' : r.toFixed(2).replace(/^0\./, '.').replace(/^-0\./, '-.');
@@ -1841,6 +1915,16 @@ function pillClass(colorFn, val) {
   return c ? `pill pill-${c}` : '';
 }
 
+/* ∅ A4 — THE TABLE STOPPED AT 60 ROWS AND SAID SO NOWHERE. `slice(0, 60)` dropped every older
+   night with no line on the page, so a 200-night import read as a 60-night one. CLAUDE.md §∅ asks
+   a reduced coverage to annotate, so the cap is named once here and the count reaches the caption.
+   Shrike ABS-hrvdex-render-app A4. */
+const HRV_TABLE_CAP = 60;
+function hrvTableCountText(total, cap) {
+  const c = Number.isFinite(cap) ? cap : HRV_TABLE_CAP;
+  if (!Number.isFinite(total)) return 'No night count for this scope.';
+  return total > c ? c + ' of ' + total + ' nights, the most recent first.' : total + ' of ' + total + ' nights.';
+}
 function renderTable(rows) {
   const thead = document.getElementById('tableHead');
   const tbody = document.getElementById('tableBody');
@@ -1850,7 +1934,9 @@ function renderTable(rows) {
   // while pure metadata (Date) stays bare via HrvRegistry's _META_DENY. Registry aliases (hrvdex-registry.js)
   // resolve every drifted TABLE_COLS label to its graded id so nothing under-claims 'experimental'.
   thead.innerHTML = TABLE_COLS.map((c) => `<th>${evBadge(c.label)}${c.label}</th>`).join('');
-  const displayRows = [...rows].reverse().slice(0, 60);
+  const displayRows = [...rows].reverse().slice(0, HRV_TABLE_CAP);
+  const cnt = document.getElementById('tableCount');
+  if (cnt) cnt.textContent = hrvTableCountText(rows.length);
   tbody.innerHTML = displayRows
     .map(
       (r) =>
@@ -2014,6 +2100,19 @@ Object.assign(window, {
   hrvClearReviewCard, // Shrike A12
   hrvDestroyCharts,
   hrvPaintEmptyScope,
+  hrvFillFor, // Shrike A10
+  HRV_ABSENT_FILL,
+  hrvReviewBadge, // Shrike A3
+  HRV_NO_TIER_LABELS,
+  _patDiagonal, // Shrike A7
+  _patHeatHeader, // Shrike A8
+  _patLabel,
+  _patShort,
+  _patPearson,
+  PAT_MIN_PAIRS,
+  HEATMAP_METRICS,
+  hrvTableCountText, // Shrike A4
+  HRV_TABLE_CAP,
   HRV_EMPTY_SCOPE_MSG,
   HRV_CLEARED_IDS,
   setStatus,

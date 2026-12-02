@@ -157,6 +157,10 @@ function _hrvesc(s) {
    file (a test harness, a worker) must get '' rather than a ReferenceError. It returns the
    registry-resolved disc; it never assigns a tier. */
 function _hrvBadge(label) {
+  /* 🎫 A3 — the review card now takes ONE badge path, `hrvReviewBadge` in `hrvdex-render.js`,
+     which holds the only label the registry cannot grade. The `evBadge` arm stays for a realm that
+     loads neither helper; both guards answer '' rather than a ReferenceError. */
+  if (typeof hrvReviewBadge === 'function') return hrvReviewBadge(label);
   return typeof evBadge === 'function' ? evBadge(label) : '';
 }
 function _hrvD(tMs) {
@@ -269,14 +273,23 @@ function hrvReviewView(review) {
     '</span></div>';
   h += '<div class="hrvrv-sec">Impression</div>';
   h +=
-    '<div class="hrvrv-imp">Latest rMSSD ' +
+    /* 🎫 A3 — the Impression carried four numbers and no badge, while the KPI grid below it
+       graded the same four. CLAUDE.md §🎫 puts an inline `.ev` before the label in dense text, so each
+       disc sits before the metric it grades and the sentence needs no caption badge. */
+    '<div class="hrvrv-imp">' +
+    _hrvBadge('rMSSD (latest)') +
+    'Latest rMSSD ' +
     _hrvesc(nv(last.rmssd)) +
-    ' ms \u00b7 SDNN ' +
+    ' ms \u00b7 ' +
+    _hrvBadge('SDNN (latest)') +
+    'SDNN ' +
     _hrvesc(nv(last.sdnn)) +
-    ' ms \u00b7 mean HR ' +
+    ' ms \u00b7 ' +
+    _hrvBadge('Mean HR') +
+    'mean HR ' +
     _hrvesc(nv(last.hr)) +
     ' bpm' +
-    (meanRm != null ? ' \u00b7 window mean rMSSD ' + meanRm + ' ms' : '') +
+    (meanRm != null ? ' \u00b7 ' + _hrvBadge('Mean rMSSD') + 'window mean rMSSD ' + meanRm + ' ms' : '') +
     '. Rendered from the export\u2019s stored per-measurement table \u2014 no re-analysis.</div>';
   var kpis = [
     ['rMSSD (latest)', nv(last.rmssd), 'ms'],
@@ -293,14 +306,7 @@ function hrvReviewView(review) {
     kpis
       .map(function (k) {
         return (
-          '<div class="hrvrv-kpi"><div class="k-lab">' +
-          (typeof evBadge === 'function' ? evBadge(k[0]) : '') +
-          _hrvesc(k[0]) +
-          '</div><div class="k-val">' +
-          _hrvesc(k[1]) +
-          '</div><div class="k-sub">' +
-          _hrvesc(k[2]) +
-          '</div></div>'
+          '<div class="hrvrv-kpi"><div class="k-lab">' + _hrvBadge(k[0]) + _hrvesc(k[0]) + '</div><div class="k-val">' + _hrvesc(k[1]) + '</div><div class="k-sub">' + _hrvesc(k[2]) + '</div></div>'
         );
       })
       .join('') +
@@ -318,16 +324,22 @@ function hrvReviewView(review) {
       /* 🎫 — the KPI grid above badges every label (`:290`), and this table badged none, so one
          surface graded its numbers and the surface beneath it did not. A table takes ONE disc per
          COLUMN, in the header, never one per cell: the column is the series (owner 2026-08-16).
-         `Date` is a `_META_DENY` key. `HR` and `pNN50` stay BARE: `HRV_REGISTRY` holds no entry for
-         either, and `badgeForLabel`'s fallback would draw a FABRICATED `experimental` disc with no
-         cite over two values HRVDex measures — graver than the missing badge (§🎫, and the headline
-         of `BADGE-COVERAGE-AUDIT-2026-08-04-BRIEF.md`). Registering them is a tier decision, which
-         is a node fact; measured and escalated 2026-12-01 (board #10741). */
+         `Date` is a `_META_DENY` key. `HR` now carries a badge: A3 aliased `Mean HR` to `hrRest`,
+         whose `measured` grade and cite cover the very column `hrvdex-dsp.js:1595` writes it from,
+         so the disc states no new claim. `pNN50` stays BARE through `HRV_NO_TIER_LABELS`:
+         `HRV_REGISTRY` holds no entry for it, and `badgeForLabel`'s fallback would draw a
+         FABRICATED `experimental` disc with no cite over a value HRVDex measures — graver than the
+         absent badge (§🎫, and the headline of `BADGE-COVERAGE-AUDIT-2026-08-04-BRIEF.md`).
+         Registering it is a tier decision, which is a node fact; escalated 2026-12-01 (#10741). */
       '<table class="hrvrv-tbl"><thead><tr><th>Date</th><th>' +
       _hrvBadge('rMSSD') +
       'rMSSD</th><th>' +
       _hrvBadge('SDNN') +
-      'SDNN</th><th>HR</th><th>pNN50</th></tr></thead><tbody>' +
+      'SDNN</th><th>' +
+      _hrvBadge('Mean HR') +
+      'HR</th><th>' +
+      _hrvBadge('pNN50') +
+      'pNN50</th></tr></thead><tbody>' +
       rowsDesc
         .map(function (m) {
           return (
