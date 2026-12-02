@@ -309,13 +309,13 @@
     W(evs != null, 'no ganglior_events[] — nothing to fuse (a metrics-only summary export is valid but contributes no events)');
     // clock placement: needs a floating t0 OR events carrying absolute tMs
     const t0 = json.recording && json.recording.startEpochMs != null ? json.recording.startEpochMs : json.startEpochMs != null ? json.startEpochMs : json.t0Ms;
-    const hasAbs = Array.isArray(evs) && evs.some((e) => e && typeof e.tMs === 'number');
-    W(typeof t0 === 'number' || hasAbs, 'no recording.startEpochMs and no event carries absolute tMs — events cannot be placed on the clock (date unknown, never fabricated)');
+    const hasAbs = Array.isArray(evs) && evs.some((e) => e && Number.isFinite(e.tMs));
+    W(Number.isFinite(t0) || hasAbs, 'no recording.startEpochMs and no event carries absolute tMs — events cannot be placed on the clock (date unknown, never fabricated)');
     (Array.isArray(evs) ? evs : []).forEach((e, i) => {
       E(e && typeof e === 'object', 'ganglior_events[' + i + '] is not an object');
       if (!e || typeof e !== 'object') return;
       E(typeof e.impulse === 'string' && e.impulse !== '', 'ganglior_events[' + i + '] missing impulse');
-      E(typeof e.t === 'string' || typeof e.tMs === 'number', 'ganglior_events[' + i + '] needs t "HH:MM:SS" or absolute tMs');
+      E(typeof e.t === 'string' || Number.isFinite(e.tMs), 'ganglior_events[' + i + '] needs t "HH:MM:SS" or absolute tMs');
       W(e.conf == null || (typeof e.conf === 'number' && e.conf >= 0 && e.conf <= 1), 'ganglior_events[' + i + '] conf should be 0..1 or null');
       W(typeof e.t !== 'string' || /^\d{1,2}:\d{2}(:\d{2})?$/.test(e.t), 'ganglior_events[' + i + '] t "' + e.t + '" is not HH:MM[:SS]');
     });

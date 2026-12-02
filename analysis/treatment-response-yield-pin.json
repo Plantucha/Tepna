@@ -19,7 +19,7 @@
       "synth-gen.js": "a653cf5afb78",
       "cohort-gen.js": "f80cbb02a8f6",
       "kernel-constants.js": "0050ad3f9dc7",
-      "clock.js": "1c56de0b671c",
+      "clock.js": "e6efbc5a6dea",
       "clock-seam.js": "2f0de1c7c5c7",
       "dex-escape.js": "f0d38619047a",
       "oxydex-util.js": "46faf431bb51",
@@ -30,7 +30,7 @@
       "synth-gen.js": "a653cf5afb78",
       "cohort-gen.js": "f80cbb02a8f6",
       "kernel-constants.js": "0050ad3f9dc7",
-      "clock.js": "1c56de0b671c",
+      "clock.js": "e6efbc5a6dea",
       "clock-seam.js": "2f0de1c7c5c7",
       "pulsedex-dsp.js": "6cac449289f9"
     }
@@ -328,6 +328,13 @@
       "reason": "Unit hostppm (board claim #6974): DexClock.hostAxis divides the running median's end clamp out of the published rate and names the arm in a new ppmEstimator field. Neither realm reaches that code, measured as 0 hits for hostAxis, ppmEstimator and _ckDevAtIdx over the other 9 closure sources. The paper-scale re-cut at nSubj 900 / minN 10 returned 233 tx / 239 flat in 541 s, so the counts did not change."
     },
     {
+      "date": "2026-12-01",
+      "file": "clock.js",
+      "old": "1c56de0b671c",
+      "new": "e6efbc5a6dea",
+      "reason": "Unit absspine (board #10843, ABS-clock-1): DexClock.hostAxis correctionAt returns null for a NaN query instead of 0; a ±Infinity query now takes the flat clamp. The paper-scale re-cut at nSubj 900 / minN 10 returned 233 tx / 239 flat in 525 s, so the counts did not change."
+    },
+    {
       "date": "2026-11-17",
       "file": "pulsedex-dsp.js",
       "old": "3ff585370feb",
@@ -538,9 +545,9 @@
       "reason": "residue 2026-11-29-the-population-average-caption-calls-a-default-age-entered: the pop-avg caption stopped calling a population default an entered age. Three statements moved — the caption string, a new `upGivenBy()` origin reader, and the legacy-path flag it falls back to — so this is a RE-CUT and not a re-stamp. Re-cut at paper scale (`analysis-rerun.mjs --only treatment-response-analysis.html --paper-scale`, 410.5 s, 18291 seeds, target FILLED) gave 233 tx / 239 flat, the SAME counts. Expected: `cohort-gen.js` builds its profiles itself and reads no caption, and the detector path never calls `profileDerivedUpdate`."
     }
   ],
-  "measuredAt": "2026-12-01T10:48:20.850Z",
+  "measuredAt": "2026-12-01T20:32:20.083Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "26fe72f33"
+    "commit": "e39a5c2b0"
   }
 }
