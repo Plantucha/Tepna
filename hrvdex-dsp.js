@@ -390,7 +390,11 @@
      That is the right filter for a metric, and it silently deletes a string or an object. The
      upstream validity block and the node name that owns it are neither, so they need their own copy
      or persistence drops exactly the annotation the row travels to carry. */
-  const HRV_PROV_FIELDS = ['_upNode', '_upValidity', '_upReason', '_valueReason'];
+  const HRV_PROV_FIELDS = ['_upNode', '_upValidity', '_upReason', '_valueReason', '_pnn50Reason', '_analyzablePct'];
+  /* PRE-STATED AND CLOSED. One fact refuses a transcribed pNN50 on its own: the row holds the
+     upstream's WHOLE-RECORD rMSSD, and the only pNN50 the upstream offers is the median of its
+     5-minute epochs. `null` means the pNN50 stands, or that the upstream offered none. */
+  const HRV_PNN50_REASONS = ['epoch-pnn50-beside-whole-record-rmssd'];
   /* A row persisted before provenance travelled cannot say whether its upstream annotated anything.
      `'no-upstream-export'` would assert it came from a summary table, which is a claim about a file
      nobody read; this fourth term claims nothing (§∅). */
@@ -711,6 +715,22 @@
        WHERE the seam falls cannot say the numbers avoid it. */
     const upSeams = upV && typeof upV.seams === 'number' && isFinite(upV.seams) ? upV.seams : null;
     const seamRefused = upSeams != null && upSeams >= 1;
+    /* ∅ — ONE ROW, ONE POPULATION (Tern batch 54, B1). The rMSSD above is the whole-record figure
+       when the envelope offers one. ECGDex publishes no whole-record pNN50: on an overnight record
+       `hrv.time.pnn50` is the median of the 5-minute epochs (its own `windowNote`). The pair then
+       gave `d_nn50` about one successive difference in five minutes beside an rMSSD of 42 ms, and
+       `d_crs`, `d_pns_eff` and `d_otr` combined the two populations. So the pNN50 is taken only
+       when it describes the rMSSD's population: the row uses the epoch rMSSD, or the upstream
+       states a short record (`recording.longRecording === false`), where its display values ARE
+       whole-record. An unstated length is not a short record. */
+    const usesWholeRmssd = tm.wholeRecordRMSSD != null;
+    const upPnn50 = n(tm.pnn50);
+    const pnn50Mixed = upPnn50 != null && usesWholeRmssd && rec.longRecording !== false;
+    /* ∅ — THE ARTEFACT SHARE TRAVELS AS AN ANNOTATION (B2). `quality.analyzablePct` is the share of
+       the record the upstream's artefact gate kept. Reduced coverage annotates (owner ruling
+       2026-09-17), so no value moves: the row and the export carry the share, null when the
+       upstream published none. A seam refusal keeps it, because it describes the record. */
+    const upQ = env.quality && typeof env.quality === 'object' ? env.quality : null;
     const seed = {
       tMs,
       offsetMin: rec.offsetMin == null ? null : rec.offsetMin,
@@ -723,7 +743,7 @@
       _sdnn: sdnn,
       _rmssd: rmssd,
       _mxdmn: n(tm.mxDMn),
-      _pnn50: n(tm.pnn50),
+      _pnn50: pnn50Mixed ? null : upPnn50,
       _amo50: n(tm.amo50),
       _mode: n(tm.mode),
       _totalPow: n(fq.totalPower),
@@ -742,13 +762,17 @@
       /* Beside the values, never inside them: `null` means the numbers stand. A row refused here
          carries the reason through storage (HRV_PROV_FIELDS) and onto the export, so a consumer
          reading a null never has to ask which absence it is. */
-      _valueReason: /** @type {string | null} */ (null)
+      _valueReason: /** @type {string | null} */ (null),
+      _pnn50Reason: /** @type {string | null} */ (pnn50Mixed ? HRV_PNN50_REASONS[0] : null),
+      _analyzablePct: upQ ? n(upQ.analyzablePct) : null
     };
     if (seamRefused) {
       HRV_VALUE_FIELDS.forEach(function (k) {
         seed[k] = null;
       });
       seed._valueReason = 'clock-seam';
+      // The seam answers for every null on the row, the pNN50 included: one reason per absence.
+      seed._pnn50Reason = null;
     }
     return seed;
   }
@@ -1654,7 +1678,12 @@
           /* WHY THESE NUMBERS ARE NULL, when they are. `validityReason` says why no upstream BLOCK
              sits beside the row; this says why the row's VALUES do not stand. The two are different
              questions, and a reader that cannot tell them apart reads a refusal as a missing file. */
-          valueReason: typeof r._valueReason === 'string' && r._valueReason ? r._valueReason : null
+          valueReason: typeof r._valueReason === 'string' && r._valueReason ? r._valueReason : null,
+          /* Why the pNN50 alone is null beside a standing rMSSD (HRV_PNN50_REASONS), and the share
+             of the record the upstream's artefact gate kept. Both ride on every measurement, null
+             when there is nothing to state, so an absent key is never read as a clean one. */
+          pnn50Reason: typeof r._pnn50Reason === 'string' && r._pnn50Reason ? r._pnn50Reason : null,
+          analyzablePct: typeof r._analyzablePct === 'number' && isFinite(r._analyzablePct) ? r._analyzablePct : null
         };
         var comp = {};
         if (r._stress > 0) comp.stress = r._stress;
@@ -1808,6 +1837,7 @@
     HRV_PROV_FIELDS,
     HRV_VALUE_FIELDS,
     HRV_VALUE_REASONS,
+    HRV_PNN50_REASONS,
     HRV_PROV_REASONS,
     _hrvValidityBlock,
     _hrvNum,
