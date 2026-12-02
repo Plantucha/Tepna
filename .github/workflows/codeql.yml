@@ -31,6 +31,8 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+    # D2 (Crane decision #11235): a draft defers this analysis to the run its undraft starts.
+    types: [opened, synchronize, reopened, ready_for_review]
   schedule:
     # weekly full sweep, so a new query pack still sees the tree even in a quiet week
     - cron: '17 3 * * 1'
@@ -47,6 +49,8 @@ jobs:
     # max over the javascript-typescript/python/actions legs
     timeout-minutes: 9
     name: Analyze (${{ matrix.language }})
+    # D2: not a required check, so a job-level skip is safe. A merge-queue batch never defers.
+    if: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.draft && !startsWith(github.head_ref, 'mergify/merge-queue/')) }}
     runs-on: ubuntu-latest
     permissions:
       security-events: write
