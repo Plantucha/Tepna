@@ -31,6 +31,9 @@ name: browser-gates
 # capture-host-ci sit unrequired while its coverage floor merged red (#469 → #472).
 on:
   pull_request:
+    # `ready_for_review` starts the full run at undraft: a draft defers its heavy legs (Crane
+    # decision #11235 D2). The first three are GitHub's defaults, which a `types:` list replaces.
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
   # MERGE QUEUE. The queue tests a PR against the tip it will actually land on, so the required
   # checks MUST fire on `merge_group` — a queue whose checks never run waits forever and jams
@@ -75,6 +78,9 @@ jobs:
         with:
           fetch-depth: 0          # both endpoints of the PR diff must be present
       - id: filter
+        env:
+          PR_DRAFT: ${{ github.event.pull_request.draft }}
+          PR_HEAD_REF: ${{ github.head_ref }}
         run: |
           set -euo pipefail
           if [ "${{ github.event_name }}" != "pull_request" ]; then
@@ -100,6 +106,16 @@ jobs:
               esac
             done <<< "$changed"
           fi
+          # D2 (Crane decision #11235, owner-allowed 2026-12-02): a DRAFT defers the heavy legs to its
+          # undraft run (`ready_for_review` above). A merge-queue batch is a draft too, and it never
+          # defers: it is the last run before the merge. The branch name reaches the shell through env,
+          # never through an expression, because a branch name is author-controlled text.
+          relevant=$run
+          if [ "$run" = "true" ] && [ "$PR_DRAFT" = "true" ] && [[ "$PR_HEAD_REF" != mergify/merge-queue/* ]]; then
+            run=false
+            echo "DEFERRED-UNTIL-UNDRAFT: a draft PR runs this gate at undraft"
+          fi
+          echo "relevant=$relevant" >> "$GITHUB_OUTPUT"
           echo "run=$run" >> "$GITHUB_OUTPUT"     # false ⇒ job skipped, which SATISFIES the requirement
           echo "decision: run=$run"
 

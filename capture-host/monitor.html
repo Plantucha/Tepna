@@ -1041,7 +1041,7 @@ tr.nflash td{animation:nflash 1.4s ease-out;}
         <div class="section-title" id="nightsTitle">Every night</div>
         <p class="nwhy" id="nightsWhy"></p>
         <div class="nights-wrap"><table class="nights" id="nightsTable"></table></div>
-        <div class="hint" id="nightsHint">Each device cell is that device's main stream on disk for the night: the hours it spans, how many contiguous <b>fragments</b> it holds, and the share of the span lost to holes (a link that drops and reconnects keeps its span and loses coverage). The bar is the coverage. Click a cell to open its analyzer with every file that analyzer reads for the night, loaded and processed (PPGDex gets the Verity, the O2Ring and the Muse PPG together); click the date for each device's solid-night result and every analyzer that reads it. "…" = still counting fragments for that stream (the page keeps asking). Integrator opens OverDex with the night's raw files: OverDex runs each analyzer and fuses the results with the Integrator's engine.</div>
+        <div class="hint" id="nightsHint">Each device cell is that device's main stream on disk for the night: the hours it spans, how many contiguous <b>fragments</b> it holds, and the share of the span lost to holes (a link that drops and reconnects keeps its span and loses coverage). The bar is the coverage. Every share is of that FILE'S own first→last span, never of the night; a night that holds more than one primary file says which one the figure describes. Click a cell to open its analyzer with every file that analyzer reads for the night, loaded and processed (PPGDex gets the Verity, the O2Ring and the Muse PPG together); click the date for each device's solid-night result and every analyzer that reads it. "…" = still counting fragments for that stream (the page keeps asking). Integrator opens OverDex with the night's raw files: OverDex runs each analyzer and fuses the results with the Integrator's engine.</div>
       </div>
     </section>
 
@@ -1641,6 +1641,14 @@ function nUnworn(v){
   return !!w && w.worn_s===0 && w.unworn_s>0 && Number.isFinite(w.unknown_s)
     && w.unknown_s <= 0.05*(w.unworn_s + w.unknown_s);
 }
+/* WHICH FILE THE COVERAGE FIGURE DESCRIBES, when the night holds more than one primary file. Only the
+   largest is measured (a stats pass reads every stamp, and the request holds a time budget), so on a
+   night of three sessions the ratio covers one of them. §∅ owner ruling 2026-09-17: reduced coverage
+   ANNOTATES, so the surface says "1 of 3" rather than implying the night (Tern N-4, #10940). An absent
+   count says nothing — never "1 of 1". */
+function nOneOf(v){
+  return v && typeof v.primaries === 'number' && v.primaries > 1 ? ` \u00b7 1 of ${v.primaries} files` : '';
+}
 function nLost(v){
   if(v.gaps_s==null || !v.span_s) return '';
   const p = 100*v.gaps_s/v.span_s;
@@ -1685,7 +1693,7 @@ function nDevCell(n, d){
   if(c==='none' && d.k==='verity'){ const ring = nRingPpgCell(n); if(ring) return ring; }
   if(c==='none') return `<td><div class="ncell none off" title="${esc(d.name)} recorded nothing this night"><div class="top"><i class="ng none">–</i>—</div><div class="sub">not recorded</div><div class="nbar"></div></div></td>`;
   const w = v.coverage!=null ? Math.round(100*v.coverage) : Math.round(100*Math.min(1,(v.hours||0)/nSpan(n)));
-  const sub = v.pending ? 'counting…' : c==='unworn' ? `not worn · ${Math.round(v.wear.unworn_s/60)} min` : v.fragments!=null ? `${v.fragments} frag · ${nLost(v)}` : (c==='rec' ? 'recorded' : 'not measured yet');
+  const sub = v.pending ? 'counting…' : c==='unworn' ? `not worn · ${Math.round(v.wear.unworn_s/60)} min` : v.fragments!=null ? `${v.fragments} frag · ${nLost(v)}${nOneOf(v)}` : (c==='rec' ? 'recorded' : 'not measured yet');
   const tag = v.loadable ? `data-night="${esc(nRowKey(n))}" data-node="${esc(d.node)}" title="open ${esc(d.node)} with this night loaded"` : `title="${esc(NIGHT_WHY_NOT[d.node]||'shown, not offered')}"`;
   return `<td><button type="button" class="ncell${v.loadable?'':' off'}" ${tag}><span class="top"><i class="ng ${c}">${NIGHT_GLYPH[c]}</i>${esc(nHrs(v.hours))}</span><span class="sub ${c==='part'||c==='low'?c:''}">${esc(sub)}</span><span class="nbar"><i class="${c}" style="width:${w}%"></i></span></button></td>`;
 }
@@ -1803,8 +1811,8 @@ function nDrawer(n){
   return nSolidBlock(n) + NIGHT_DEVICES.map(d=>{
     const files = nDevFiles(n, d), v = n[d.node];
     if(!files.length) return `<div><b>${esc(d.name)}</b><br>not recorded this night</div>`;
-    const facts = v && nHas(n, d.k) ? `${nMB(v.bytes||0)} · ${v.coverage!=null?Math.round(100*v.coverage)+' % covered':'coverage not measured'}`
-      + (v.fragments!=null ? `<br>${v.fragments} fragment${v.fragments===1?'':'s'}${v.gaps_s!=null?' · '+esc(nLost(v)):''}` : '') : '';
+    const facts = v && nHas(n, d.k) ? `${nMB(v.bytes||0)} · ${v.coverage!=null?Math.round(100*v.coverage)+' % of its span':'coverage not measured'}`
+      + (v.fragments!=null ? `<br>${v.fragments} fragment${v.fragments===1?'':'s'}${v.gaps_s!=null?' · '+esc(nLost(v)):''}${esc(nOneOf(v))}` : '') : '';
     const chips = NIGHT_COLS.filter(c=>c!=='Integrator' && n[c] && Array.isArray(n[c].files) && n[c].files.some(f=>typeof f==='string' && d.match.test(f))).map(c=>{
       const suf = [...new Set(n[c].files.filter(f=>typeof f==='string' && d.match.test(f)).map(f=>(nBase(f).match(/_([A-Z0-9]+)\.(txt|csv)$/)||[,'EDF'])[1]))].join(' ');
       return n[c].loadable
@@ -1831,10 +1839,10 @@ function renderNights(){
   o += '<div></div>' + strip.map((n,i)=>`<div class="day">${(i===0||i===strip.length-1||nWd(n.night)==='Mon')?+n.night.slice(8):''}</div>`).join('');
   const ov = $('#nightsOverview'); ov.style.setProperty('--n-days', strip.length); ov.innerHTML = o;
   $('#nightsOvWhy').textContent = dev
-    ? 'One square per device per night, coloured by how much of the night that device covered; the first row is the box\'s solid-night verdict. Click a square to jump to its row.'
+    ? 'One square per device per night, coloured by how much of its OWN recorded span that device covered, which is not the night; the first row is the box\'s solid-night verdict. Click a square to jump to its row.'
     : 'One square per tool per night: green when every input it needs was recorded. Click a square to jump to its row.';
   $('#nightsLegend').innerHTML = '<span><b>Solid night:</b></span><span><i class="ng ok">✓</i>solid</span><span><i class="ng low">✕</i>not solid</span><span><i class="ng unk">?</i>unknown</span><span><i class="ng probe">◔</i>probe night</span><span><i class="ng none">–</i>not judged</span><span style="flex-basis:100%;height:0"></span>'
-    + (dev ? '<span><i class="ng ok">✓</i>≥ 95 % covered</span><span><i class="ng part">◐</i>60–95 %</span><span><i class="ng low">✕</i>&lt; 60 %</span><span><i class="ng rec">●</i>recorded, coverage not measured</span><span><i class="ng unworn">○</i>not worn</span><span><i class="ng unk">?</i>not measured yet</span><span><i class="ng none">–</i>not recorded</span>'
+    + (dev ? '<span><i class="ng ok">✓</i>≥ 95 % of its span</span><span><i class="ng part">◐</i>60–95 %</span><span><i class="ng low">✕</i>&lt; 60 %</span><span><i class="ng rec">●</i>recorded, coverage not measured</span><span><i class="ng unworn">○</i>not worn</span><span><i class="ng unk">?</i>not measured yet</span><span><i class="ng none">–</i>not recorded</span>'
            : '<span><i class="ng ok">✓</i>every input on disk</span><span><i class="ng rec">●</i>inputs on disk, opens on rig</span><span><i class="ng none">–</i>an input is missing</span><span><i class="ng none">–</i>Muse: not recorded</span>');
   $('#nightsTitle').textContent = dev ? 'Every night, by device' : 'Every night, fused and derived';
   $('#nightsWhy').textContent = dev
