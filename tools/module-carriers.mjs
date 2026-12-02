@@ -128,7 +128,7 @@ function headCommit() {
   }
 }
 
-function verdictOf({ status, pages, byModule, rows, bad, reason }) {
+function verdictOf({ status, pages, byModule, rows, bad, reason, commit = headCommit() }) {
   const nodeNamed = [...byModule.keys()].filter((m) => prefixOf(m)).length;
   const v = Verdict.make({
     gate: 'module-carriers',
@@ -140,18 +140,25 @@ function verdictOf({ status, pages, byModule, rows, bad, reason }) {
       unit: 'modules',
       direction: 'eq'
     },
-    result: {
-      pagesScanned: pages.length,
-      broadSurfacesExcludedFromCarriage: [...BROAD_SURFACES].sort(),
-      sharedOutsideNode: rows.length,
-      declared: Object.keys(DECLARED).length,
-      undeclared: bad.undeclared,
-      staleDeclarations: bad.stale,
-      carriers: rows.map((r) => ({ module: r.module, own: r.own, broad: r.broad, outside: r.outside }))
-    },
+    /* NOT_RUN examined nothing, so it measured nothing: verdict.js refuses a result on that arm. */
+    result:
+      status === 'NOT_RUN'
+        ? null
+        : {
+            pagesScanned: pages.length,
+            broadSurfacesExcludedFromCarriage: [...BROAD_SURFACES].sort(),
+            sharedOutsideNode: rows.length,
+            declared: Object.keys(DECLARED).length,
+            undeclared: bad.undeclared,
+            staleDeclarations: bad.stale,
+            carriers: rows.map((r) => ({ module: r.module, own: r.own, broad: r.broad, outside: r.outside }))
+          },
     evidence: ['tools/module-carriers.mjs', ...rows.map((r) => r.module)],
     reason: status === 'PASS' ? null : reason,
-    producedBy: { tool: 'tools/module-carriers.mjs', commit: headCommit() },
+    producedBy:
+      commit === null
+        ? { tool: 'tools/module-carriers.mjs', commit: null, commitReason: 'git rev-parse HEAD failed: the tree is not a checkout, or git is absent' }
+        : { tool: 'tools/module-carriers.mjs', commit },
     at: new Date().toISOString()
   });
   const chk = Verdict.validate(v);
@@ -209,6 +216,26 @@ function selftest() {
   ok('an undeclared shared module is named with its outside page', classify(outside, {}).undeclared, ['cpapdex-edf.js → odi-bias-analysis.html']);
   ok('a declared one is not', classify(outside, { 'cpapdex-edf.js': 'x' }).undeclared, []);
   ok('a declaration the tree no longer supports is named', classify([], { 'ecgdex-dsp.js': 'x' }).stale, ['ecgdex-dsp.js']);
+
+  /* ── THE VERDICT ITSELF · each arm must survive Verdict.validate, or the tool throws and emits nothing ── */
+  const empty = { pages: [], byModule: new Map(), rows: [], bad: { undeclared: [], stale: [] } };
+  let nr = null;
+  try {
+    nr = verdictOf({ ...empty, status: 'NOT_RUN', reason: 'planted: nothing to scan', commit: 'abc1234' });
+  } catch (e) {
+    nr = { threw: String(e.message || e) };
+  }
+  ok('a NOT_RUN over an empty scan is a valid verdict, not a throw', nr.threw || nr.status, 'NOT_RUN');
+  ok('…and it carries result: null, because nothing was measured', nr.result, null);
+  ok('…and its population reads 0 of 0', nr.population, { checked: 0, eligible: 0, excluded: 0 });
+  let nc = null;
+  try {
+    nc = verdictOf({ ...empty, status: 'NOT_RUN', reason: 'planted: nothing to scan', commit: null });
+  } catch (e) {
+    nc = { threw: String(e.message || e) };
+  }
+  ok('a null HEAD commit still gives a valid verdict', nc.threw || (nc.producedBy || {}).commit, null);
+  ok('…and it says why the commit is null', typeof (nc.producedBy || {}).commitReason === 'string' && nc.producedBy.commitReason.length > 0, true);
 
   /* ── THE REAL TREE · ANTI-VACUITY FIRST, because a green over an empty scan says nothing ─────── */
   const pages = readPages();
