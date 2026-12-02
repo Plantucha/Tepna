@@ -109,11 +109,15 @@ def host_sync(clock_logs, lo_ms: float, hi_ms: float) -> dict | None:
     disp: list[float] = []
     for text in clock_logs:
         lines = str(text or "").splitlines()
-        head = lines[0].split(";") if lines else []
+        # CC1 (Tern batch 33). The header follows any leading `#` lines: HostClockLogWriter writes
+        # `# elevation_m=…` first on a box with geo on (writers.py). Read from line 0, every such log
+        # was skipped, and the companion said no-host-clock-rows. nightqc reads waveform files the same way.
+        k = next((i for i, ln in enumerate(lines) if not ln.startswith("#")), len(lines))
+        head = lines[k].split(";") if k < len(lines) else []
         if not all(c in head for c in _SYNC_COLS):
             continue  # not a host clock log, or an empty file
         col = {c: head.index(c) for c in _SYNC_COLS}
-        for line in lines[1:]:
+        for line in lines[k + 1 :]:
             parts = line.split(";")
             if len(parts) != len(head):
                 continue  # a torn line
@@ -219,22 +223,49 @@ def _clock_logs(captures_dir: str, night: str) -> list[str]:
     return texts
 
 
-def write_companions(dest_root: str, clock_csv_path: str, captures_dir: str) -> int:
-    """Write the companion into each card night folder that has none yet. Returns the count written.
+def _companion_current(night_dir: str, names) -> bool:
+    """Does the night folder hold a companion that counts every stamped EDF in it? CC2 (Tern batch 33).
 
-    All I/O. A night that already holds a companion is left alone: its window closed when it was
-    written, so a rerun would produce the same bytes. A night whose window is still open is skipped and
-    written by a later harvest."""
+    A harvest that copied part of a night wrote a companion with a short window, and no later run
+    revised it. A folder that now holds more stamped EDFs than the companion's `edfFiles` needs a new
+    one. A companion this code cannot read, or one with no integer count, is left alone: it is no
+    evidence of a short window."""
+    path = os.path.join(night_dir, FILENAME)
+    if FILENAME not in names:
+        return False
+    try:
+        with open(path, encoding="utf-8") as fh:
+            count = json.load(fh).get("edfFiles")
+    except (OSError, ValueError, AttributeError):
+        return True
+    if not isinstance(count, int) or isinstance(count, bool):
+        return True
+    return len(edf_device_starts(names)) <= count
+
+
+def write_companions(dest_root: str, clock_csv_path: str, captures_dir: str) -> int:
+    """Write the companion into each card night folder that needs one. Returns the count written.
+
+    All I/O. A night needs one when it holds none, or when it now holds more stamped EDFs than its
+    companion counts (CC2): a part-copied night closed its window too early. Any other night that holds
+    a companion is left alone, because a rerun would produce the same bytes. A night whose window is
+    still open is skipped and written by a later harvest; a stale companion stays until then."""
     datalog = os.path.join(dest_root, "DATALOG")
     try:
         nights = sorted(os.listdir(datalog))
     except OSError:  # no card mirror yet: nothing to annotate, and the harvest reports its own state
         return 0
-    todo = [
-        n
-        for n in nights
-        if os.path.isdir(os.path.join(datalog, n)) and not os.path.exists(os.path.join(datalog, n, FILENAME))
-    ]
+    todo: list[tuple[str, list[str]]] = []
+    for n in nights:
+        nd = os.path.join(datalog, n)
+        if not os.path.isdir(nd):
+            continue
+        try:
+            names = os.listdir(nd)
+        except OSError:  # an unlistable night gets no file, so a consumer falls back (#9603 rung 3)
+            continue
+        if not _companion_current(nd, names):
+            todo.append((n, names))
     if not todo:
         return 0
     try:
@@ -243,12 +274,8 @@ def write_companions(dest_root: str, clock_csv_path: str, captures_dir: str) -> 
     except OSError:
         return 0  # the detector never ran: no companion, and a consumer falls back (#9603 rung 3)
     wrote = 0
-    for n in todo:
+    for n, names in todo:
         nd = os.path.join(datalog, n)
-        try:
-            names = os.listdir(nd)
-        except OSError:  # an unlistable night gets no file, so a consumer falls back (#9603 rung 3)
-            continue
         doc = night_companion(n, names, anchors, _clock_logs(captures_dir, n))
         if doc is None:
             continue

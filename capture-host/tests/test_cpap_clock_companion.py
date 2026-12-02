@@ -426,3 +426,116 @@ def test_the_writer_stages_the_file_in_the_night_folder_and_writes_sorted_one_sp
     text = open(os.path.join(nd, C.FILENAME), encoding="utf-8").read()
     assert text == json.dumps(json.loads(text), indent=1, sort_keys=True) + "\n"
     assert text.startswith('{\n "anchors": ')
+
+
+# ── Tern batch 33, unit K1 ─────────────────────────────────────────────────────────────────────────
+GEO = "# elevation_m=231.5 fix=1 sats=9 hdop=0.9 source=gps"
+
+
+def test_host_sync_reads_a_clock_log_whose_header_follows_comment_lines():
+    """CC1: HostClockLogWriter writes `# elevation_m=` before the header on a box with geo on. Read from
+    line 0, every such log was skipped, and the companion said no-host-clock-rows."""
+    t = "2026-11-27T00:00:00"
+    at = _fl(t)
+    doc = C.host_sync(["\n".join([GEO, "# second note", CLK, _clk(t)])], at, at)
+    assert doc is not None and doc["rows"] == 1 and doc["held"] is True
+
+
+def test_host_sync_skips_a_log_of_comment_lines_only():
+    assert C.host_sync([GEO + "\n# x\n"], 0.0, 1e18) is None
+
+
+def test_the_writer_reads_a_geo_clock_log(tmp_path):
+    dest, clock, caps = _box(tmp_path)
+    a = _around()
+    lo, hi = DEV0 - C.PAD_S, DEV1 + C.PAD_S
+    hs = [h for h, d in a if lo <= d <= hi]
+    t = dt.datetime.fromtimestamp(min(hs) + 60)
+    day = os.path.join(caps, t.date().isoformat())
+    os.makedirs(day)
+    with open(os.path.join(day, "Tepna_20261127000143_CLOCK.csv"), "w") as fh:
+        fh.write("\n".join([GEO, CLK, _clk(t.strftime("%Y-%m-%dT%H:%M:%S"))]) + "\n")
+    assert C.write_companions(dest, clock, caps) == 1
+    doc = json.loads(open(os.path.join(dest, "DATALOG", NIGHT, C.FILENAME)).read())
+    assert doc["hostSync"]["rows"] == 1 and doc["hostSyncReason"] is None
+
+
+LATE = "20261128_053000_BRP.edf"  # a later session of the same night, copied by a later harvest
+
+
+def test_a_night_that_grew_gets_a_new_companion_with_the_wider_window(tmp_path):
+    """CC2: a part-copied night wrote a companion with a short window, and no run revised it."""
+    late = DEV0 + (4 * 3600 + 25 * 60 + 3)  # 05:30:00 − 01:04:57
+    dest, clock, caps = _box(tmp_path, anchors=_anchors(DEV0 - 8 * 3600, late + 8 * 3600))
+    assert C.write_companions(dest, clock, caps) == 1
+    path = os.path.join(dest, "DATALOG", NIGHT, C.FILENAME)
+    first = json.loads(open(path).read())
+    assert first["edfFiles"] == 2
+    open(os.path.join(dest, "DATALOG", NIGHT, LATE), "w").write("x")
+    assert C.write_companions(dest, clock, caps) == 1
+    doc = json.loads(open(path).read())
+    assert doc["edfFiles"] == 3
+    assert doc["windowDeviceEpochS"] == [DEV0 - C.PAD_S, late + C.PAD_S]
+    assert C.write_companions(dest, clock, caps) == 0, "a current companion is left alone"
+
+
+def test_a_grown_night_with_an_open_window_keeps_its_old_companion(tmp_path):
+    dest, clock, caps = _box(tmp_path)
+    assert C.write_companions(dest, clock, caps) == 1
+    path = os.path.join(dest, "DATALOG", NIGHT, C.FILENAME)
+    before = open(path).read()
+    open(os.path.join(dest, "DATALOG", NIGHT, LATE), "w").write("x")
+    assert C.write_companions(dest, clock, caps) == 0, "no anchor past the new window's end yet"
+    assert open(path).read() == before
+
+
+def test_a_new_file_that_is_no_stamped_EDF_does_not_rewrite(tmp_path, monkeypatch):
+    dest, clock, caps = _box(tmp_path)
+    assert C.write_companions(dest, clock, caps) == 1
+    open(os.path.join(dest, "DATALOG", NIGHT, "notes.txt"), "w").write("x")
+    reads = []
+    monkeypatch.setattr(C.as11_clock, "anchor_rows", lambda text: reads.append(1) or [])
+    assert C.write_companions(dest, clock, caps) == 0
+    assert reads == []
+
+
+def _companion_with(tmp_path, text):
+    dest, clock, caps = _box(tmp_path)
+    nd = os.path.join(dest, "DATALOG", NIGHT)
+    open(os.path.join(nd, C.FILENAME), "w").write(text)
+    return nd, os.listdir(nd)
+
+
+def test_a_companion_with_a_lower_count_is_not_current(tmp_path):
+    nd, names = _companion_with(tmp_path, json.dumps({"edfFiles": 1}))
+    assert C._companion_current(nd, names) is False
+
+
+def test_a_companion_with_an_equal_count_is_current(tmp_path):
+    nd, names = _companion_with(tmp_path, json.dumps({"edfFiles": 2}))
+    assert C._companion_current(nd, names) is True
+
+
+def test_a_companion_this_code_cannot_read_is_left_alone(tmp_path):
+    for i, text in enumerate(("{torn", "[1, 2]", json.dumps({"edfFiles": "2"}), json.dumps({"edfFiles": True}), "{}")):
+        nd, names = _companion_with(tmp_path / str(i), text)
+        assert C._companion_current(nd, names) is True, text
+
+
+def test_an_unreadable_companion_is_left_alone(tmp_path, monkeypatch):
+    nd, names = _companion_with(tmp_path, json.dumps({"edfFiles": 1}))
+    real = open
+
+    def boom(p, *a, **k):
+        if str(p).endswith(C.FILENAME):
+            raise PermissionError(p)
+        return real(p, *a, **k)
+
+    monkeypatch.setattr("builtins.open", boom)
+    assert C._companion_current(nd, names) is True
+
+
+def test_a_folder_with_no_companion_is_not_current(tmp_path):
+    dest, clock, caps = _box(tmp_path)
+    nd = os.path.join(dest, "DATALOG", NIGHT)
+    assert C._companion_current(nd, os.listdir(nd)) is False
