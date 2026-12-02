@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="09c90532401a" data-compute-hash="a21d641bb01e"><head>
+<html lang="en" data-manifest-hash="a1949bb758e7" data-compute-hash="21ecd3c8be9d"><head>
 <!--
   OverDex.html — Tepna
   Copyright 2026 Michal Planicka
@@ -20,7 +20,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-/lPOk+s2QoSg4i0C35KgxSY1+/L0Dmv/E7Vcntix5gA=' 'sha256-0HoN+oyVwLzOtsstXXVGl3GNt92keG0v9FBJEJW9nps=' 'sha256-1jzVwkI1MT5YI/yHixdQMgKWMduI/vDiWSSZKkcgxKk=' 'sha256-1nkKWh1+leJ08pzVWA7c34groozFTLEMW/WiJhXffM0=' 'sha256-1yq0o/X9ZTvX1xawfCvjN3x1ibBczUdWmwD+8VwLQ7A=' 'sha256-2c3velFfSLNAC5jrCyn6cBTvi048ZOdXnJBmosvpvTE=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6vRsd8wVQoTSJKZCJmwjUOk0mO0dhv4yfkPzZA204MI=' 'sha256-7uc3fQWL+VX82X5oOO9UX1VXLq2pMhzVcUtkvcooYrY=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-F391k0cZnNTU2XYzVQgenmAWmt9T0fiS5OJIYTwBIiE=' 'sha256-FUVU7Y1r3+KOeE96M26NSxydq1r+PINO6+V5WF1ciiM=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-GxKS1kDdGS9ahv8SnzOBcd7Jp7r6MuvRZajqVM3eZIc=' 'sha256-Hjjq/dyCl54f7PO5KlTqSvb1kgh7Gm/NWD/7cWt770E=' 'sha256-IUiWAG/urJxXLAvi4o8p6WyIGtD2O8NmPGBBP1KiGI8=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-OjFw5SzuoM3mO8yed1StziEZ8zKmqLnsd3bLCp4pgwU=' 'sha256-QwMsZ9lD/yy6nbb3W+f6RRaWml36jKtSe1wnj5VTR1M=' 'sha256-Rvr0MbtRxWaeEoFxtupMNSDrKLW+P5I8Lccx3cYaV1c=' 'sha256-SFj5wC68ZQmkS155ukbhQj+8TsDIC1KmFS4L8GwoRwo=' 'sha256-Ty5sbmjrYDif1HD/obwEp7p6XtZVUcgPeg5bshSHXHk=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-VwGqHWLSbaEDNL4p+AGh+MW4SneiHEn07RjprPzHgDU=' 'sha256-XhoVrB9BEhIhXlJd1jwCh7RHO4FOkVbzNeegg72RUoo=' 'sha256-afwGKZpjb1GqnCGgmX6Rm0iXjxJ+P0wrdBzrXMsx9so=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-dDMzlv70Y/FvWwUcIvYTHxut+bPjFuRH3fodaOCFFM4=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-gzMSVeRjxsEaaMxOAOo+vnjU+FI6yIfYHbeieQtZ14c=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-q+9Pi8P82VAsmuUsUZSYpk/lZhxNb3pOE67DCzZzKTA=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-rGLXpq6j83e52OeAgGBacK4aHjjThJi9JZ+3sNfxISw=' 'sha256-sXS+F5AgpDYCMfplVFt9gWL4+aAE6RDiXruikDilhhM=' 'sha256-voG5FOxK9EscA+uaXp7M2jU1JtX/IItWxJB4xuUEhEg=' 'sha256-vubo7MNT1p1f9UlJcjrxfdnI+gMBzhN3VLyc99z0jB0=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-y69LponRqaqJ2+G/xvG6q2X7Xo483ae16eWXkE0WLsw=' 'sha256-yhnfNUt+wYT4FTwZpxZGKOrkEDCRpPpXVZQwABg4wB0='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+XfsGHrBOQosgl6jE5ToCMsBQqgR7li7I6SY0UybCEE=' 'sha256-+jd72VP7peyVEoVKj6AiEwpX2oDQdhT0ibPAcHotGo8=' 'sha256-/SfKtxqOiP/aaDoMhGp8WPctCfHqaXlHjf0y8vZHOAw=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-/lPOk+s2QoSg4i0C35KgxSY1+/L0Dmv/E7Vcntix5gA=' 'sha256-0HoN+oyVwLzOtsstXXVGl3GNt92keG0v9FBJEJW9nps=' 'sha256-1jzVwkI1MT5YI/yHixdQMgKWMduI/vDiWSSZKkcgxKk=' 'sha256-1nkKWh1+leJ08pzVWA7c34groozFTLEMW/WiJhXffM0=' 'sha256-1yq0o/X9ZTvX1xawfCvjN3x1ibBczUdWmwD+8VwLQ7A=' 'sha256-2c3velFfSLNAC5jrCyn6cBTvi048ZOdXnJBmosvpvTE=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6vRsd8wVQoTSJKZCJmwjUOk0mO0dhv4yfkPzZA204MI=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-FUVU7Y1r3+KOeE96M26NSxydq1r+PINO6+V5WF1ciiM=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-GxKS1kDdGS9ahv8SnzOBcd7Jp7r6MuvRZajqVM3eZIc=' 'sha256-Hjjq/dyCl54f7PO5KlTqSvb1kgh7Gm/NWD/7cWt770E=' 'sha256-Hr7rLm558RP+rv1vT2DNajF+JCcsdVixUT5GJ5B5ot0=' 'sha256-IUiWAG/urJxXLAvi4o8p6WyIGtD2O8NmPGBBP1KiGI8=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-OjFw5SzuoM3mO8yed1StziEZ8zKmqLnsd3bLCp4pgwU=' 'sha256-QwMsZ9lD/yy6nbb3W+f6RRaWml36jKtSe1wnj5VTR1M=' 'sha256-Rvr0MbtRxWaeEoFxtupMNSDrKLW+P5I8Lccx3cYaV1c=' 'sha256-SFj5wC68ZQmkS155ukbhQj+8TsDIC1KmFS4L8GwoRwo=' 'sha256-Ty5sbmjrYDif1HD/obwEp7p6XtZVUcgPeg5bshSHXHk=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-VwGqHWLSbaEDNL4p+AGh+MW4SneiHEn07RjprPzHgDU=' 'sha256-XhoVrB9BEhIhXlJd1jwCh7RHO4FOkVbzNeegg72RUoo=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lcm1xhl0+Lp5IehOhQQZBhxLp95vDFjIR865XoXVAzQ=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-q+9Pi8P82VAsmuUsUZSYpk/lZhxNb3pOE67DCzZzKTA=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-rGLXpq6j83e52OeAgGBacK4aHjjThJi9JZ+3sNfxISw=' 'sha256-sNY7+GqYOz/jVGiJvxLWrW2+A7KUxB1RXxEYmGs0/Ss=' 'sha256-sXS+F5AgpDYCMfplVFt9gWL4+aAE6RDiXruikDilhhM=' 'sha256-voG5FOxK9EscA+uaXp7M2jU1JtX/IItWxJB4xuUEhEg=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-y69LponRqaqJ2+G/xvG6q2X7Xo483ae16eWXkE0WLsw=' 'sha256-yhnfNUt+wYT4FTwZpxZGKOrkEDCRpPpXVZQwABg4wB0='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>OverDex — one-drop folder → fused result</title>
 <style data-inline-src="inline:style:0">
@@ -5351,6 +5351,10 @@ function fmtDayShort(ms) {
 function reconstructEventTMs(ev, t0Ms) {
   if (ev && typeof ev.tMs === 'number' && isFinite(ev.tMs)) return ev.tMs; // already absolute
   if (t0Ms == null || ev == null || ev.t == null) return null;
+  // D-1: a fractional stamp (`23:15:00.5`) is a legal §6 `t`; the clock spine places it. Anything it
+  // declines (a full vendor stamp in `t`) still goes through parseTimestamp below.
+  var _sk = DexClock.eventSortKeyMs(ev, t0Ms);
+  if (_sk != null) return _sk;
   var p = parseTimestamp(ev.t, { dateAnchorMs: t0Ms, prevTMs: t0Ms });
   if (!p) return null;
   var t = p.tMs;
@@ -5532,13 +5536,19 @@ function detectNode(json, filename) {
 
 /* Build the event list + window for a node-export envelope (ECGDex/GlucoDex/slim). */
 function _eventsFromEnvelope(json, node) {
-  var t0Ms = (json.recording && json.recording.startEpochMs) || json.startEpochMs || json.t0Ms || null;
+  // D-2: a legal startEpochMs of 0 is a measured instant, not an absence — finite-number test, never `||`.
+  function _fin(v) {
+    return typeof v === 'number' && isFinite(v) ? v : null;
+  }
+  var t0Ms = _fin(json.recording && json.recording.startEpochMs);
+  if (t0Ms == null) t0Ms = _fin(json.startEpochMs);
+  if (t0Ms == null) t0Ms = _fin(json.t0Ms);
   var raw = Array.isArray(json.ganglior_events) ? json.ganglior_events : Array.isArray(json.fascia_events) ? json.fascia_events : Array.isArray(json.events) ? json.events : [];
   // If no t0Ms but events carry absolute tMs, derive t0Ms from earliest.
   if (t0Ms == null) {
     var abs = raw
       .map(function (e) {
-        return e && typeof e.tMs === 'number' ? e.tMs : null;
+        return e && typeof e.tMs === 'number' && isFinite(e.tMs) ? e.tMs : null;
       })
       .filter(function (v) {
         return v != null;
@@ -6543,11 +6553,19 @@ function adaptOxyDex(json, filename) {
         }
         var tMs = t0Ms + idx * dt;
         var depth = d.depth != null ? d.depth : null;
-        var conf = clamp(0.45 + (depth != null ? Math.min(depth, 12) / 24 : 0.1), 0.4, 0.95);
+        // ∅ an absent depth is NOT a 0.1 stand-in: no measured depth, no confidence (null).
+        var conf = depth != null ? clamp(0.45 + Math.min(depth, 12) / 24, 0.4, 0.95) : null;
         // EVENT-LEXICON §1/§5: canonical desat impulse is `desat_event` (was `spo2_desaturation`).
         // The Integrator now surfaces ONE desat name for OxyDex whether it read a v2.0 stream or
         // synthesized one from a legacy bare array. Fusion still gathers both names (back-compat).
-        events.push({ tMs: tMs, t: fmtClockS(tMs), impulse: 'desat_event', node: 'OxyDex', conf: +conf.toFixed(2), meta: { depth: depth, nadir: d.nadir, durSec: d.duration, recovery: d.recovery } });
+        events.push({
+          tMs: tMs,
+          t: fmtClockS(tMs),
+          impulse: 'desat_event',
+          node: 'OxyDex',
+          conf: conf != null ? +conf.toFixed(2) : null,
+          meta: { depth: depth, nadir: d.nadir, durSec: d.duration, recovery: d.recovery }
+        });
       });
       // 3) synthesize autonomic arousals from HR spikes
       var hs = n.hr_spikes || null;
@@ -6572,13 +6590,14 @@ function adaptOxyDex(json, filename) {
         if (tMs == null && p == null && sp.idx != null) _undated++;
         if (tMs == null) return;
         var rise = sp.peak != null && sp.baseline != null ? sp.peak - sp.baseline : null;
-        var conf = clamp(0.4 + (rise != null ? Math.min(rise, 40) / 80 : 0.15), 0.4, 0.9);
+        // ∅ an absent rise is NOT a 0.15 stand-in: no measured rise, no confidence (null).
+        var conf = rise != null ? clamp(0.4 + Math.min(rise, 40) / 80, 0.4, 0.9) : null;
         events.push({
           tMs: tMs,
           t: fmtClockS(tMs),
           impulse: 'autonomic_arousal',
           node: 'OxyDex',
-          conf: +conf.toFixed(2),
+          conf: conf != null ? +conf.toFixed(2) : null,
           meta: { peak: sp.peak, baseline: sp.baseline, rise: rise, mfm: sp.mfm, spo2: sp.spo2 }
         });
       });
@@ -7205,11 +7224,15 @@ function typeApneaByEffort(recs) {
     usable: false
   };
   desats.forEach(function (d) {
-    var durMs = (d.ev.meta && d.ev.meta.durSec != null ? d.ev.meta.durSec : 10) * 1000;
+    // OxyDex's export names the length `meta.duration`, the Integrator's own synth path `meta.durSec`.
+    // ∅ No length = no window: the old 10 s default tested an unknown span and exported effortCovered.
+    var _dm = d.ev.meta || {};
+    var _dur = _dm.durSec != null ? _dm.durSec : _dm.duration != null ? _dm.duration : null;
+    var durMs = typeof _dur === 'number' && isFinite(_dur) ? _dur * 1000 : null;
     var lo = d.ev.tMs - APNEA_TYPE_LEAD_MS,
-      hi = d.ev.tMs + durMs;
+      hi = durMs == null ? null : d.ev.tMs + durMs;
     var covered = 0;
-    for (var i = 0; i < eps.length; i++) {
+    for (var i = 0; hi != null && i < eps.length; i++) {
       if (eps[i].tMs + cadMs <= lo) continue;
       if (eps[i].tMs >= hi) break;
       if (eps[i].present == null) continue; // chest ACC NOT recording — out of the denominator, never a "central"
@@ -20963,12 +20986,17 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
     var top5 = metrics.slice(0, 5);
 
     // ── Generate one-line clinical impression ──
-    var impression = buildImpression(n, top5, metrics);
+    /* The labels of the metrics the sentence prints a number for, collected by `buildImpression`
+       itself (see the comment on its `citesOut` parameter). A NEW FIELD beside the unchanged string,
+       so a consumer that reads only `impression` is unaffected. */
+    var impressionCites = [];
+    var impression = buildImpression(n, top5, metrics, impressionCites);
 
     return {
       ranked: metrics,
       top5: top5,
       impression: impression,
+      impressionCites: impressionCites,
       // ∅ ABSENCE-SURVEY d975e352ce7b: with nothing scoreable this was 0, the HEALTHY end of the 0-10 scale; null,
       // as buildImpression already says "insufficient" for the same condition (cf. #3283's COMPLETE).
       overallScore: top5.length
@@ -20981,7 +21009,22 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
     };
   }
 
-  function buildImpression(n, top5, all) {
+  /* §🎫 — `citesOut` IS AN OPTIONAL FOURTH PARAMETER, and it collects the registry LABEL of every
+     metric this sentence prints a NUMBER for. The impression is one DSP-built string, so a render file
+     cannot place a disc before each number inside it, and the numbers went out unbadged (row
+     `2026-12-01-oxydex-impression-prose-carries-unbadged-numbers`). The reader of the list badges the
+     BLOCK with the weakest grade in it.
+     THE LIST IS COLLECTED HERE AND NOT MIRRORED BY A SECOND READER. A sibling function re-deriving
+     "which metrics did it cite" would have to re-walk the `context` cascade below, and the day a
+     branch moves the two disagree silently — a disc then states the grade of a metric the sentence
+     does not name. Every `cite()` call sits beside the text it describes. The branches that print no
+     number ('otherwise stable baseline', 'high PB burden', the isolated-finding clause) cite nothing,
+     which is why this is not simply `top5`.
+     Back-compatible: the parameter is last and optional, and the return value is unchanged. */
+  function buildImpression(n, top5, all, citesOut) {
+    var cite = function (lbl) {
+      if (citesOut && lbl && citesOut.indexOf(lbl) < 0) citesOut.push(lbl);
+    };
     if (!top5.length) return 'Insufficient data for clinical impression.';
 
     var parts = [];
@@ -21086,9 +21129,11 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
     };
 
     var leadTxt = leads[worstKey] ? leads[worstKey]() : top5[0].label + ' ' + top5[0].displayVal;
+    cite(top5[0].label);
 
     // Supporting finding
     var supportTxt = top5.length > 1 ? (leads[top5[1].key] ? leads[top5[1].key]() : top5[1].label + ' ' + top5[1].displayVal) : '';
+    if (supportTxt) cite(top5[1].label);
 
     /* Context qualifier — an OBSERVATION, never an instruction (OXYDEX-PB-OVERCALL §4 item 3).
        These two lines used to read "CS pattern likely — review CPAP pressure" and "UARS pattern —
@@ -21112,9 +21157,13 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
        no defensible threshold on this corpus, so retuning would be guessing; naming the thing honestly
        does not require a number nobody can derive. */
     var context = '';
-    if (n.patScore && n.patScore.csScore >= 2) context = '; CS pattern indicators ' + n.patScore.csScore + '/3 — screening signal, no periodicity test';
-    else if (n.patScore && n.patScore.uarsScore >= 2) context = '; UARS pattern indicators ' + n.patScore.uarsScore + '/3 — screening signal';
-    else if (n.stab && n.stab.score != null && n.stab.score >= 80) context = '; otherwise stable baseline';
+    if (n.patScore && n.patScore.csScore >= 2) {
+      context = '; CS pattern indicators ' + n.patScore.csScore + '/3 — screening signal, no periodicity test';
+      cite('CS Score');
+    } else if (n.patScore && n.patScore.uarsScore >= 2) {
+      context = '; UARS pattern indicators ' + n.patScore.uarsScore + '/3 — screening signal';
+      cite('UARS Score');
+    } else if (n.stab && n.stab.score != null && n.stab.score >= 80) context = '; otherwise stable baseline';
     else if (n.osc && n.osc.episodeCount >= 10) context = '; high PB burden';
 
     parts.push(severity + ': ' + leadTxt);
@@ -38167,6 +38216,21 @@ __exports.GlucoDex = window.GlucoDex;
   function r2n(v) {
     return v == null || !isFinite(v) ? null : r2(v);
   }
+  /* ∅ AN UNMEASURED SURGE HAS NO CONFIDENCE (row
+     `2026-12-01-three-ppgdex-and-ecgdex-sites-publish-a-floor-for-an-unmeasured-input`). Surge
+     magnitude (HR jump, bpm) → likelihood, mirroring ECGDex's mapping so the two cardiac nodes are
+     calibrated alike (R7); SQI rides alongside, not inside conf. The line read
+     `Math.min(ampBpm || 0, 24)`, so an ABSENT amplitude published 0.45 — the floor of the mapping,
+     a stated confidence for an event whose magnitude nobody measured, and indistinguishable from the
+     0.45 a real 0 bpm surge earns. `conf` null is the shape an absent fusion input already has
+     (#6530, the OxyDex depth and rise). The identical line in `ecgdex-dsp.js` takes the same refusal.
+     ⚠️ LIVED INSIDE THE EVENT BUILDER, where no test could reach it; hoisted here and exported for the
+     same reason `deriveSiteFromLayout` is — the only caller passes an amplitude computed from the
+     beat series, so the refusal is a TRAP, and a trap nothing asserts is removed by the next
+     refactor. Pure: the only capture is `r2`. */
+  function surgeConf(ampBpm) {
+    return ampBpm == null || !isFinite(ampBpm) ? null : r2(Math.max(0.45, Math.min(0.9, 0.45 + Math.min(ampBpm, 24) / 48)));
+  }
 
   // ════════════════════════════════════════════════════════════════════════
   //  BIQUAD filtering (RBJ cookbook) + zero-phase filtfilt
@@ -40359,8 +40423,14 @@ __exports.GlucoDex = window.GlucoDex;
           perChannel: perCh
         };
       })(),
-      sentinelRejected: sent ? sent.rejected : 0,
-      sentinelKept: sent ? sent.kept : 0,
+      /* ∅ NO SENTINEL PASS IS NOT A PASS THAT REJECTED NOTHING. These read `sent ? … : 0`, so
+         every WRIST record — where there is no O2Ring `156` marker class to judge and the scan never
+         runs — published "0 rejected, 0 kept" as a tally. That is the common case, not a foreign
+         one, and it made an unjudged record indistinguishable from a judged one that kept every row.
+         `beatMarkerSec` just below already nulls for exactly this layout, and the export projection
+         (`:7735`) now carries the null out rather than re-reading it as 0. */
+      sentinelRejected: sent ? sent.rejected : null,
+      sentinelKept: sent ? sent.kept : null,
       /* The firmware's own beat fiducials, as TIMES on the published axis. Positions, not a count —
          the same rows `sentinelRejected` tallies. Seconds rather than row indices deliberately: the
          crystal path rebuilds `relSec` underneath, so an index would not survive the rebuild, and a
@@ -40616,11 +40686,22 @@ __exports.GlucoDex = window.GlucoDex;
        sentinel pass would be skipped and a wrist-validated tier stamped onto a fingertip pleth, which
        is the failure the comment above this function exists to prevent. */
     if (dual) return 'finger';
+    /* ∅ NO SAMPLE COUNT, NO REPLICATION VERDICT (row
+       `2026-12-01-ppgdex-site-label-defaults-to-finger-when-the-sample-count-is-absent`). The scan
+       below read `Math.min(n || 0, …)`, so an ABSENT sample count ran the comparison zero times,
+       left `replicated` true, and returned 'finger' for any multi-channel record — stamping the
+       finger morphology tier on a 3-LED WRIST pleth, which is the mis-tier the block above says this
+       function exists to prevent. The scan decides on the DATA, and with no count there is no data to
+       decide on: that is an absence, so the site is null, exactly as it is for an unread layout at
+       `:2577`. A measured 0 samples is also no evidence of replication and takes the same refusal.
+       The single-channel and dual-wavelength arms are facts about the FORMAT, not scan results, so
+       neither is affected. */
+    if (nCh > 1 && !(typeof n === 'number' && isFinite(n) && n > 0)) return null;
     let replicated = nCh > 1;
     for (let c = 1; replicated && c < nCh; c++) {
       const a = chArr[0],
         b = chArr[c];
-      const len = Math.min(n || 0, a ? a.length : 0, b ? b.length : 0);
+      const len = Math.min(n, a ? a.length : 0, b ? b.length : 0);
       for (let i = 0; i < len; i++) {
         if (a[i] !== b[i]) {
           replicated = false;
@@ -45752,8 +45833,11 @@ __exports.GlucoDex = window.GlucoDex;
       axisQuantizedShare: rec.hostAxis && rec.hostAxis.quantizedShare != null ? +rec.hostAxis.quantizedShare.toFixed(4) : null,
       // Sentinel bookkeeping — BOTH classes surfaced, because rejecting every 156 would punch ~7 %
       // of holes into valid signal and reporting only rejections would hide that judgement call.
-      sentinelRejected: rec.sentinelRejected || 0,
-      sentinelKept: rec.sentinelKept || 0,
+      // ∅ `|| 0` published "rejected none, kept none" for a record that never CARRIED the
+      // counters — a reloaded or foreign record, where a measured 0 and an unreported count then
+      // read alike. The live producer always writes both, so a present 0 still exports as 0.
+      sentinelRejected: rec.sentinelRejected != null ? rec.sentinelRejected : null,
+      sentinelKept: rec.sentinelKept != null ? rec.sentinelKept : null,
       // Beats dropped because their foot→peak span touched a gap (never filled, never interpolated).
       nGapBeats,
       // Intervals excluded because they STRADDLE a time discontinuity — real time the capture lost, so
@@ -45819,12 +45903,11 @@ __exports.GlucoDex = window.GlucoDex;
       }
       return c ? r2(a / c) : null;
     }
-    // surge magnitude (HR jump, bpm) → likelihood, mirroring ECGDex's mapping so the
-    // two cardiac nodes are calibrated alike (R7). SQI rides alongside, not inside conf.
-    const surgeConf = (ampBpm) => r2(Math.max(0.45, Math.min(0.9, 0.45 + Math.min(ampBpm || 0, 24) / 48)));
     function evt(relSec, impulse, conf, meta, sqiVal) {
       const tMs = t0Ms != null ? t0Ms + Math.round(relSec * 1000) : null;
-      ev.push({ t: fmtClockSec(tMs != null ? tMs : relSec * 1000), tMs, impulse, node, conf: r2(conf), sqi: sqiVal !== undefined ? sqiVal : null, meta: meta || undefined });
+      // ∅ `r2(null)` IS 0 (see `r2n` at :133), so a refused `conf` arrived here as a measured
+      // 0 confidence and the refusal was erased by its own rounding. `r2n` carries the null out.
+      ev.push({ t: fmtClockSec(tMs != null ? tMs : relSec * 1000), tMs, impulse, node, conf: r2n(conf), sqi: sqiVal !== undefined ? sqiVal : null, meta: meta || undefined });
     }
     // hrv_drop / autonomic_surge between consecutive epochs
     for (let i = 1; i < epochs.length; i++) {
@@ -46167,6 +46250,9 @@ __exports.GlucoDex = window.GlucoDex;
 
   global.PPGDSP = {
     parsePPG,
+    /* ∅ Exported so the surge-confidence refusal is pinnable without a synthetic overnight run: its
+       one caller cannot produce an absent amplitude. Additive; nothing else consumes it. */
+    surgeConf,
     deviceIdentity,
     /* The site pair's two halves, exposed so a test can read them without a recording: one derives a
        site from the optical layout, the other publishes it for all three export builders. */
@@ -48558,6 +48644,20 @@ __exports.PpgDex = window.PpgDex;
   // they cannot drift apart in value the way they drifted apart in presence.
   // Units follow the Welltory convention: mode = modal RR in ms, amo50 = amplitude of the mode
   // in %, mxDMn = variation range in SECONDS. Empty/all-non-finite NN → nulls (honest-null, never 0).
+  /* ∅ AN UNMEASURED SURGE HAS NO CONFIDENCE (row
+     `2026-12-01-three-ppgdex-and-ecgdex-sites-publish-a-floor-for-an-unmeasured-input`). CVHR surge
+     magnitude → likelihood: amplitudes run ~6–22 bpm, mapped monotonically into 0.45–0.95 so a strong
+     cyclic surge scores higher than a weak one. SQI no longer leaks into conf — it rides alongside as
+     its own field. The line read `Math.min(ampBpm || 0, 24)`, so an ABSENT amplitude published 0.45,
+     the floor of this mapping, as a stated confidence, and an absent surge then read within 0.02 of a
+     real 6 bpm one. `conf` null is the shape an absent fusion input already has (#6530). The PPGDex
+     twin this mapping is calibrated against takes the identical refusal.
+     ⚠️ LIVED INSIDE `detectCVHR`'s event loop, where no test could reach it; hoisted here and exported
+     for the same reason `_alignDevSeconds` is — its one caller passes an amplitude the detector
+     computed, so the refusal is a TRAP, and a trap nothing asserts is removed by the next refactor. */
+  function surgeConf(ampBpm) {
+    return ampBpm == null || !isFinite(ampBpm) ? null : +Math.max(0.45, Math.min(0.95, 0.45 + Math.min(ampBpm, 24) / 48)).toFixed(2);
+  }
   function baevskyGeom(nn) {
     nn = nn || [];
     if (!nn.length) return { mode: null, amo50: null, mxDMn: null };
@@ -51615,7 +51715,6 @@ __exports.PpgDex = window.PpgDex;
     // CVHR surge magnitude → likelihood. Amplitudes run ~6–22 bpm; map monotonically
     // into 0.45–0.95 so a strong cyclic surge scores higher than a weak one. SQI no
     // longer leaks into conf — it rides alongside as its own field.
-    const surgeConf = (ampBpm) => +Math.max(0.45, Math.min(0.95, 0.45 + Math.min(ampBpm || 0, 24) / 48)).toFixed(2);
     /* ── WHICH INSTANT THIS STAMPS (POOLED-CLOCK-FIT-FOLLOWUPS §6.2) ────────────────────────────
        `t`/`tMs` are the **bradycardia TROUGH** — the local minimum of the HR residual that OPENS a
        cyclic-variation cycle. The tachycardic rebound this event is named for occurs `periodSec`
@@ -54900,6 +54999,9 @@ __exports.PpgDex = window.PpgDex;
 
   global.ECGDSP = {
     genSynthetic,
+    /* ∅ Exported so the surge-confidence refusal is pinnable without a raw-ECG run: `detectCVHR`
+       cannot produce an absent amplitude. Additive; nothing else consumes it. */
+    surgeConf,
     analyze,
     classifyMode,
     validateRR,
@@ -65379,12 +65481,29 @@ __exports.MotionDex = window.MotionDex;
     // a single decoded EDF set handed straight in
     if (!sets && (input.PLD || input.BRP || input.SA2 || input.EVE)) sets = [input];
     if (!Array.isArray(sets) || !sets.length) return null;
+    /* CPAP-CLOCK-CONSUMER §4 — the headless path (OverDex, the Unifier) takes the same companions the
+       app does, as `clockCompanions` beside the sets, and DECLARES each session's alignment by the same
+       function. It never moves a tMs: device time stays verbatim (INV3/INV4 of
+       CPAPDEX-STR-SUMMARY-INGEST), and a consumer that wants the host axis adds `shiftMs` (board #9704).
+       A caller that passes no companion gets rung none, and the export says so. */
+    var comps = Array.isArray(input.clockCompanions) ? input.clockCompanions : null;
     var sessions = [];
     for (var i = 0; i < sets.length; i++) {
+      var al = null;
+      if (comps) {
+        var th = sets[i] && (sets[i].PLD || sets[i].BRP || sets[i].SA2);
+        al = clockAlignment(comps, th && th.clock ? th.clock.t0Ms : null);
+      }
       var s = buildSessionFromEdf(sets[i], { fname: (sets[i] && sets[i]._fname) || 'set' + i });
-      if (s) sessions.push(s);
+      if (s) {
+        if (al) s.clockAlignment = al;
+        sessions.push(s);
+      }
     }
-    return sessions.length ? buildNight(sessions) : null;
+    if (!sessions.length) return null;
+    var night = buildNight(sessions);
+    if (comps) night.clockAlignment = nightClockAlignment(sessions);
+    return night;
   }
   // Headless public surface — decoded EDF → night → shared node-export builder.
   // Accepts the canonical cpap SignalFrame (edfSets sidecar), a decoded set, or a night.
@@ -65515,6 +65634,17 @@ __exports.MotionDex = window.MotionDex;
     for (var n = 0; n < nights.length; n++) {
       var night = nights[n];
       if (!night || !night.sessions || !night.sessions.length) continue;
+      /* CPAP-CLOCK-CONSUMER §4: a night that the companion aligned has ONE measured shift, zone term
+         included. Its STR boundaries take that shift, additively as below, and the envelope path does
+         not run on top of it, so no boundary moves twice. */
+      var ca = night.clockAlignment;
+      if (ca && ca.shiftMs != null && isFinite(ca.shiftMs)) {
+        night.sessionsCorrected = night.sessions.map(function (ses) {
+          return { onMs: ses.onMs + ca.shiftMs, offMs: ses.offMs + ca.shiftMs };
+        });
+        night.strClockCorrection = { offsetSec: ca.offsetSec, appliedMs: ca.shiftMs, reference: ca.rung, method: 'companion', measuredAtMs: ca.measuredAtMs, source: 'cpap-clock-companion' };
+        continue;
+      }
       var ev = night.acquisitionEvidence;
       var off = ev && ev.clock_offset;
       var sec = off && off.offset_sec;
@@ -65536,6 +65666,140 @@ __exports.MotionDex = window.MotionDex;
       };
     }
     return nights;
+  }
+  /* ── CPAP CLOCK CONSUMER (CPAP-CLOCK-CONSUMER-2026-11-28-BRIEF §2–§4, unit 2) ──────────────────────
+     The box measures the AS11 clock against its own PPS-disciplined clock on EVERY night and writes
+     the result beside that night's EDFs: `Tepna_CPAPCLOCK.json`, schema `tepna.cpap-clock/1`
+     (`capture-host/cpap_clock_companion.py` is the contract). This reads it.
+
+     🔴 PER NIGHT, NEVER A CONSTANT. The offset drifts (≈21 → 22 min across the corpus) and the box
+     zone steps (−240 → −300 on 2026-11-01). A session takes the companion whose anchor window covers
+     its OWN device start; no value is carried from one night to another, and a session that no
+     companion covers is not aligned (rung `none`), never given a neighbour's offset.
+
+     🔴 THE SIGN. `offsetSec` is DEVICE − HOST, positive when the AS11 reads later. It is SUBTRACTED.
+     🔴 THE ZONE TERM. The SD stamps sit at a fixed `deviceZoneMin`; the other nodes stamp in host civil
+     time at `hostZoneMin`. Both terms enter, or every event after 2026-11-01 lands one hour off:
+        shiftMs = (hostZoneMin − deviceZoneMin)·60 000 − offsetSec·1000
+
+     The ladder (§3): `measured-disciplined` (offset + host held on its reference) → `measured-host-
+     relative` (offset, host sync absent or not held) → `none`. Rung 3 (`estimated-xcorr`) needs partner
+     nodes, so only the Integrator reaches it. A companion with `offsetSec: null` is NOT a measurement:
+     the session stays on the device clock and carries the companion's reason. §∅: every number of
+     rung `none` is null, never 0 — a zero would say the two clocks agreed. CPAPDex carries no
+     `clock.js`, so nothing here touches `DexClock`. */
+  var CPAP_CLOCK_SCHEMA = 'tepna.cpap-clock/1';
+  var CPAP_CLOCK_FILENAME = 'Tepna_CPAPCLOCK.json';
+  function _ccNum(v) {
+    return typeof v === 'number' && isFinite(v) ? v : null;
+  }
+  /* A parsed JSON object → the companion, or null when it is not one. Strict on the fields the shift
+     reads: a companion whose zones or window are not numbers cannot be placed, so it is refused, never
+     guessed. `offsetSec: null` is legal (a night without anchors) and is kept with its reason. */
+  function parseClockCompanion(obj, name) {
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return null;
+    var named = typeof name === 'string' && /(^|[\\/])Tepna_CPAPCLOCK\.json$/i.test(name);
+    if (obj.schema !== CPAP_CLOCK_SCHEMA && !(named && obj.schema == null)) return null;
+    var w = obj.windowDeviceEpochS;
+    var lo = Array.isArray(w) ? _ccNum(w[0]) : null,
+      hi = Array.isArray(w) ? _ccNum(w[1]) : null;
+    var dz = _ccNum(obj.deviceZoneMin),
+      hz = _ccNum(obj.hostZoneMin);
+    if (lo == null || hi == null || hi < lo || dz == null || hz == null) return null;
+    var off = _ccNum(obj.offsetSec);
+    if (obj.offsetSec != null && off == null) return null; // a present, non-numeric offset is malformed
+    var hs = obj.hostSync && typeof obj.hostSync === 'object' ? obj.hostSync : null;
+    return {
+      night: typeof obj.night === 'string' ? obj.night : null,
+      offsetSec: off,
+      reason: typeof obj.reason === 'string' ? obj.reason : off == null ? 'offset-absent' : null,
+      deviceZoneMin: dz,
+      hostZoneMin: hz,
+      windowDeviceEpochS: [lo, hi],
+      anchors: _ccNum(obj.anchors),
+      spanS: _ccNum(obj.spanS),
+      measuredAtMs: _ccNum(obj.measuredAtMs),
+      hostSync: hs,
+      hostSyncReason: typeof obj.hostSyncReason === 'string' ? obj.hostSyncReason : null
+    };
+  }
+  function _ccNone(reason, comp) {
+    return {
+      rung: 'none',
+      rungLevel: 4,
+      offsetSec: null,
+      zoneShiftMin: null,
+      shiftMs: null,
+      source: comp ? CPAP_CLOCK_FILENAME : null,
+      night: comp ? comp.night : null,
+      anchors: comp ? comp.anchors : null,
+      spanS: comp ? comp.spanS : null,
+      measuredAtMs: comp ? comp.measuredAtMs : null,
+      hostSync: comp ? comp.hostSync : null,
+      reason: reason
+    };
+  }
+  /* (companions, the session's device start as floating device-civil ms) → the alignment of that
+     session. PURE. Coverage is by the companion's own anchor window on the device-epoch axis, never by
+     folder name, so a multi-night drop matches each session to its own night. */
+  function clockAlignment(companions, sessionDeviceStartMs) {
+    var t = _ccNum(sessionDeviceStartMs);
+    if (t == null) return _ccNone('no-device-start', null);
+    var list = (Array.isArray(companions) ? companions : []).filter(function (c) {
+      return c && c.windowDeviceEpochS;
+    });
+    if (!list.length) return _ccNone('no-companion', null);
+    var cover = [];
+    for (var i = 0; i < list.length; i++) {
+      var s = (t - list[i].deviceZoneMin * 60000) / 1000;
+      if (s >= list[i].windowDeviceEpochS[0] && s <= list[i].windowDeviceEpochS[1]) cover.push(list[i]);
+    }
+    if (!cover.length) return _ccNone('no-companion-covers-session', null);
+    var meas = cover.filter(function (c) {
+      return c.offsetSec != null;
+    });
+    if (!meas.length) return _ccNone(cover[0].reason || 'offset-absent', cover[0]);
+    /* Two companions with an offset over one session would be two answers to one question. The windows
+       are ±6 h around starts a day apart, so this does not occur on the box; if it does, refuse. */
+    if (meas.length > 1) return _ccNone('companions-overlap', meas[0]);
+    var c = meas[0];
+    var held = !!(c.hostSync && c.hostSync.held === true);
+    var zoneShiftMin = c.hostZoneMin - c.deviceZoneMin;
+    return {
+      rung: held ? 'measured-disciplined' : 'measured-host-relative',
+      rungLevel: held ? 1 : 2,
+      offsetSec: c.offsetSec,
+      zoneShiftMin: zoneShiftMin,
+      shiftMs: zoneShiftMin * 60000 - c.offsetSec * 1000,
+      source: CPAP_CLOCK_FILENAME,
+      night: c.night,
+      anchors: c.anchors,
+      spanS: c.spanS,
+      measuredAtMs: c.measuredAtMs,
+      hostSync: c.hostSync,
+      reason: held ? null : c.hostSyncReason || 'host-sync-not-held'
+    };
+  }
+  /* The night's alignment from its sessions'. One answer when they agree; when they do not, the first
+     session's answer with `mixed: true`, so a page never shows one rung for a night it only half
+     covers. */
+  function nightClockAlignment(sessions) {
+    var al = (sessions || [])
+      .map(function (s) {
+        return s && s.clockAlignment;
+      })
+      .filter(Boolean);
+    if (!al.length) return _ccNone('no-companion', null);
+    var first = al[0];
+    var mixed = al.some(function (a) {
+      return a.rung !== first.rung || a.shiftMs !== first.shiftMs;
+    });
+    var out = {};
+    Object.keys(first).forEach(function (k) {
+      out[k] = first[k];
+    });
+    if (mixed) out.mixed = true;
+    return out;
   }
   /* ACQUISITION EVIDENCE — the CPAP-side READ (ACQ-EVIDENCE-CONTRACT Phase C, the CPAP half).
      READ-ONLY SURFACING: this changes NO metric, gates nothing, and a night with no envelope behaves
@@ -65661,6 +65925,10 @@ __exports.MotionDex = window.MotionDex;
     attachStrSummary: attachStrSummary,
     attachAcqEvidence: attachAcqEvidence,
     applyStrClockOffset: applyStrClockOffset,
+    parseClockCompanion: parseClockCompanion,
+    clockAlignment: clockAlignment,
+    nightClockAlignment: nightClockAlignment,
+    CPAP_CLOCK_SCHEMA: CPAP_CLOCK_SCHEMA,
     csrPbCrossCheck: csrPbCrossCheck,
     nightMetrics: nightMetrics,
     compute: compute,
@@ -65999,6 +66267,10 @@ __exports.CPAPDex = window.CPAPDex;
               })
             : null,
         startEpochMs: night.t0Ms, // floating t0Ms (first session)
+        /* CPAP-CLOCK-CONSUMER §4: which clock these stamps are on. Always written: a night with no
+           companion states rung "none" and its reason, so a reader never takes the device clock for
+           real time by default. On rung 1 or 2 every tMs / t below is already on the host axis. */
+        clockAlignment: night.clockAlignment || (D && D.nightClockAlignment ? D.nightClockAlignment(night.sessions) : null),
         // Declare the recording's WALL-CLOCK SPAN so the Integrator can place a window on this leg even
         // when the night scored ZERO events. NODE-EXPORT-RECORDING-DURATION brief: without a duration key,
         // integrator-dsp adaptEnvelopeNode derives endMs from the last event only, so an EVENT-SPARSE CPAP
