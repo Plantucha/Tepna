@@ -116,7 +116,7 @@ export function reachVerdict(join, { commit } = {}) {
     gate: 'argv-probe-reach',
     status,
     /* The abstentions outside the bar are excluded with a stated reason, never silently dropped. */
-    population: { checked: reach.length, eligible: column.length, excluded: column.length - reach.length },
+    population: notRun ? { checked: 0, eligible: column.length, excluded: column.length } : { checked: reach.length, eligible: column.length, excluded: column.length - reach.length },
     criterion: { name: 'probe_safe_abstentions_with_no_current_probe', threshold: 0, unit: 'tools', direction: 'lte' },
     /* NOT_RUN examined nothing and NOT_APPLICABLE does not bind, and the contract gives both
        `result: null`; only a binding run carries numbers. */
@@ -198,6 +198,10 @@ function selftest() {
   const noRec = reachVerdict(reachJoin({ rows: ROWS, inert: INERT, controls: null }));
   ok(noRec.status === 'NOT_RUN' && /is absent/.test(noRec.reason), 'an ABSENT record reads NOT_RUN and names the artifact, never a backlog it never examined');
   ok(noRec.result === null, 'and it carries no result, because it examined no probe row');
+  ok(
+    noRec.population.checked === 0 && noRec.population.excluded === noRec.population.eligible && noRec.population.eligible > 0,
+    'and its population checks zero rows and excludes the whole abstention column'
+  );
   /* `makeVerdict` validates and THROWS, so every object above reached this line only by satisfying
      tepna.verdict/1. This leg proves that guard still bites from here: a non-binding status carrying
      numbers is exactly the projection the contract refuses. */
