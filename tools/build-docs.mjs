@@ -273,12 +273,15 @@ function syncPage(rel) {
     log.missingRoot.push(rel);
     return;
   } // docs-only page (no source) — leave
-  OWNED.add(rel); // a root twin exists ⇒ this builder writes it
   const dir = rel.includes('/') ? rel.split('/').slice(0, -1).join('/') : '';
   const root = readFileSync(rootAbs, 'utf8');
   const base = rel.split('/').pop();
   const preserved = PRESERVE.has(base) || PRESERVE.has(rel);
   let desired;
+  /* A root twin exists ⇒ this builder writes it — EXCEPT a delinkPreserve page. Its served copy is
+     editorially reworded, so no rebuild restores it: `rebase-safe` must classify it SOURCE and stop,
+     not auto-resolve one side away (owner-board #10895; same mechanism as the TOOLS-INDEX row). */
+  if (!(preserved && !FORCE_DELINK)) OWNED.add(rel);
   if (preserved && !FORCE_DELINK) {
     // preserve editorial de-link; only warn if root drifted from a mechanical baseline
     const cur = existsSync(docsAbs) ? readFileSync(docsAbs, 'utf8') : '';

@@ -81768,6 +81768,10 @@
       /* THE OTHER SIDE, asserted so a later session does not "finish the job" by adding every builder
          that writes under docs/. This file is where auto-resolve would be the silent revert. */
       T.eq('docs/MUTATION-INVENTORY.md is SOURCE — the rebuild cannot restore it, so the tool STOPS', cls('docs/MUTATION-INVENTORY.md', GEN), 'source');
+      /* A delinkPreserve page is editorially reworded: build-docs never rewrites its body, so the rebuild
+         cannot restore it and the tool must STOP, not auto-resolve (board #10895). */
+      T.eq('docs/Science.html (delinkPreserve) is SOURCE — no rebuild restores its editorial body', cls('docs/Science.html', GEN), 'source');
+      T.ok('ANTI-VACUITY · a non-preserved served twin is still GENERATED', cls('docs/index.html', GEN) === 'generated', cls('docs/index.html', GEN));
       ['docs/LEXICON.md', 'docs/EVENT-LEXICON.md', 'docs/CORPUS-LOCATIONS.md'].forEach(function (p) {
         T.eq('an AUTHORED doc is still SOURCE under the real set: ' + p, cls(p, GEN), 'source');
       });
