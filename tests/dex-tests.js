@@ -133273,6 +133273,75 @@
       T.eq('…so the night is still read as event-laden', out.spo2KurtLabel, 'Leptokurtic (heavy tails/events)');
       T.eq('…and all 1000 seconds count as measured', out.nMeasured + '/' + out.nTotal, '1000/1000');
     });
+    /* ── ABS-OX-1 / ABS-OX-2 · the OxyDex SHELL's inline readiness surfaces ───────────────────
+       `OxyDex.src.html`'s inline `renderAll` override paints the sidebar readiness badge
+       (`#srbScore`, `#srbNote`) and the mobile sticky header (`#mshScore`, `#mshSleep`). Nothing
+       executed that block before: `readSrcHtml()` reads the shell as TEXT for the CSP/co-load gates,
+       `csp-harness.mjs` boots the bundle but asserts only CSP violations, and a grep for the four ids
+       across `tests/` found 0 matches. The block therefore carried §∅ defects for as long as it has
+       existed: `parseInt(last.karv.readiness, 10) || 0` turned the DSP's deliberate `readiness: null`
+       (`_rdWeight === 0`) into a measured **0** in `--status-concern`, with `rb-bad` on the card and
+       the tier text reading literally `null · <date>`; and `last.stats.durationMin || 0` turned a
+       `_durBad` span into **`0h00m`**. Both shapes are F1/F5 of ABSENCE-SURVEY-2026-09-22.
+       The helpers are SLICED OUT OF THE SHELL AND EXECUTED — a text scan passes on a re-indented
+       copy whose behaviour has drifted. */
+    group(
+      'OxyDex §∅ — the shell’s readiness badge and Sleep pill refuse an unscored night (sliced from OxyDex.src.html)',
+      'oxydex · src-html · absence-as-value · §∅ · ABS-OX-1 · ABS-OX-2',
+      function (T) {
+        var shell = (env.srcHtml || {})['OxyDex.src.html'] || '';
+        if (!shell.length) {
+          T.skip('OxyDex.src.html is readable', 'env.srcHtml carries no OxyDex.src.html — wire it in BOTH runners');
+          return;
+        }
+        function slice(name) {
+          var head = '\nfunction ' + name + '(';
+          var i = shell.indexOf(head);
+          var j = i < 0 ? -1 : shell.indexOf('\n}\n', i);
+          T.ok('the slice marker is present · ' + name, i >= 0 && j > i, 'moved: ' + head);
+          return i < 0 || j < 0 ? '' : shell.slice(i + 1, j + 3);
+        }
+        var F = new Function(['_oxySrbScore', '_oxyFmtDurMin'].map(slice).join('\n') + '\nreturn {s:_oxySrbScore,d:_oxyFmtDurMin};')();
+        if (typeof F.s !== 'function' || typeof F.d !== 'function') {
+          T.ok('both shell helpers sliced and evaluated', false, 'typeof s=' + typeof F.s + ' d=' + typeof F.d);
+          return;
+        }
+
+        // ── ABS-OX-1 · the unscored night the DSP writes ──────────────────────────────────────
+        var unscored = { readiness: null, readinessTier: null, readinessColor: 'neutral' };
+        T.eq('ABS-OX-1 · an unscored night projects to null, NOT 0', F.s(unscored), null);
+        T.eq('ABS-OX-1 · …and a karv block that is absent entirely is null too', F.s(null), null);
+        T.eq('ABS-OX-1 · …and a non-numeric readiness is null, never NaN or 0', F.s({ readiness: 'n/a' }), null);
+        /* CONTROL · §∅ runs both ways: a MEASURED 0 is a real readiness and must survive as 0, so the
+         refusal can never be written as `!readiness` or `|| null`. */
+        T.eq('ABS-OX-1 · CONTROL · a MEASURED readiness of 0 survives as 0', F.s({ readiness: 0, readinessTier: 'Rest Day', readinessColor: 'bad' }), 0);
+        T.eq('ABS-OX-1 · CONTROL · a scored night is unchanged', F.s({ readiness: 72 }), 72);
+        T.eq('ABS-OX-1 · CONTROL · a numeric string still reads', F.s({ readiness: '72' }), 72);
+
+        // ── ABS-OX-2 · the unmeasured duration the DSP writes (`_durBad`) ─────────────────────
+        T.eq('ABS-OX-2 · an unmeasured duration is named, never printed as 0h00m', F.d(null), '—');
+        T.eq('ABS-OX-2 · …and so is undefined', F.d(undefined), '—');
+        T.eq('ABS-OX-2 · …and a NaN span does not print "NaNhNaNm"', F.d(NaN), '—');
+        /* CONTROL · a genuinely zero-length span is a measurement. It keeps the 0h00m text that the
+         absent span must not borrow. */
+        T.eq('ABS-OX-2 · CONTROL · a MEASURED span of 0 min still prints 0h00m', F.d(0), '0h00m');
+        T.eq('ABS-OX-2 · CONTROL · 7 h 05 min is unchanged', F.d(425), '7h05m');
+        T.eq('ABS-OX-2 · CONTROL · the minute pad is two digits past 9', F.d(430), '7h10m');
+        T.eq('ABS-OX-2 · CONTROL · a fractional minute rounds as before', F.d(425.4), '7h05m');
+
+        // ── the SURFACE, not only the helper: the two fabrications are gone from the shell ────
+        T.ok(
+          'ABS-OX-1 · the shell no longer coerces readiness with `parseInt(…)||0`',
+          shell.indexOf('parseInt(last.karv.readiness, 10)||0') < 0 && !/parseInt\(\s*last\.karv\.readiness[^)]*\)\s*\|\|\s*0/.test(shell)
+        );
+        T.ok('ABS-OX-2 · the shell no longer defaults durationMin to 0', !/last\.stats\.durationMin\s*\|\|\s*0/.test(shell));
+        T.ok('ABS-OX-1 · the sidebar score prints an em dash for an unscored night', /scoreEl\.textContent = _rScore == null \? '—'/.test(shell));
+        T.ok('ABS-OX-1 · …the mobile header does too', /mshScore\.textContent = _rScore == null \? '—'/.test(shell));
+        T.ok('ABS-OX-1 · …no rb-… severity class is added when the night is unscored', /if\(_rScore != null\) rbEl\.classList\.add\(/.test(shell));
+        T.ok('ABS-OX-1 · …the tier text never reads the literal "null"', /\(last\.karv\.readinessTier \|\| 'Not scored'\)/.test(shell));
+        T.ok("ABS-OX-1 · …and the 'neutral' colour is no longer mapped to concern", /readinessColor === 'bad'/.test(shell) && /: 'var\(--text3\)'/.test(shell));
+      }
+    );
 
     /* ── CLAUDE.md §👥.4 option 3 — an `EXIT=` sentinel dies WITH its writer (residue
        2026-09-22-sentinel-waiter-outlives-its-producer). `( cmd ; echo "EXIT=$?" ) &` survives the CHILD

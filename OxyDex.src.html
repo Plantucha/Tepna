@@ -3992,6 +3992,25 @@ function setMode(mode, btn) {
 })();
 
 // ── Sidebar data card + readiness badge ─────────────────────────
+/* ∅ CLAUDE.md §∅ — the two helpers below keep the refusals the DSP wrote.
+   `computeKarvonenZones` nulls `readiness`, `readinessTier` and `readinessColor` together when no
+   component could be measured (oxydex-dsp.js: `_rdWeight === 0 ? null : …`, tier `null`, colour
+   `'neutral'`), and `durationMin` is `null` on a negative or inflated span (`_durBad`). The sidebar
+   badge and the mobile sticky header read those nulls as numbers: `parseInt(null,10)||0` painted an
+   unscored night as a measured 0 in the concern colour, and `durationMin||0` printed an unmeasured
+   span as 0h00m. `oxydex-render.js` already refuses correctly for the hero; these are the same
+   refusal for the two surfaces the hero does not own. A measured 0 still prints as 0. */
+function _oxySrbScore(karv) {
+  var r = karv ? karv.readiness : null;
+  if (r == null) return null;
+  var n = typeof r === 'number' ? r : parseInt(r, 10);
+  return isFinite(n) ? n : null;
+}
+function _oxyFmtDurMin(m) {
+  if (m == null || !isFinite(m)) return '—';
+  var mm = Math.round(m % 60);
+  return Math.floor(m / 60) + 'h' + (mm < 10 ? '0' : '') + mm + 'm';
+}
 var _origRenderAll = renderAll;
 renderAll = function() {
   try { _origRenderAll(); } catch(e) { throw e; }
@@ -4009,24 +4028,25 @@ renderAll = function() {
         var rbEl = document.getElementById('sidebarReadinessBadge');
         var scoreEl = document.getElementById('srbScore');
         var noteEl  = document.getElementById('srbNote');
+        var _rScore = _oxySrbScore(last.karv);
         if(rbEl && scoreEl) {
           rbEl.style.display = 'flex';
-          scoreEl.textContent = last.karv.readiness;
-          if(noteEl) noteEl.textContent = last.karv.readinessTier + ' · ' + last.date;
+          scoreEl.textContent = _rScore == null ? '—' : last.karv.readiness;
+          if(noteEl) noteEl.textContent = (last.karv.readinessTier || 'Not scored') + ' · ' + last.date;
           scoreEl.className = 'srb-score';
-          var _rScore = parseInt(last.karv.readiness, 10)||0;
-          var _rCol = _rScore>=70?'var(--status-ok)':_rScore>=50?'var(--status-caution)':'var(--status-concern)';
+          var _rCol = _rScore == null ? 'var(--text3)' : _rScore>=70?'var(--status-ok)':_rScore>=50?'var(--status-caution)':'var(--status-concern)';
           scoreEl.style.color = _rCol;
           rbEl.classList.remove('rb-good','rb-warn','rb-bad');
-          rbEl.classList.add(_rScore>=70?'rb-good':_rScore>=50?'rb-warn':'rb-bad');
+          if(_rScore != null) rbEl.classList.add(_rScore>=70?'rb-good':_rScore>=50?'rb-warn':'rb-bad');
         }
         // ── Mobile sticky header update ──────────────────────
         var mshScore = document.getElementById('mshScore');
         if(mshScore) {
-          mshScore.textContent = last.karv.readiness;
+          mshScore.textContent = _rScore == null ? '—' : last.karv.readiness;
           mshScore.style.color = last.karv.readinessColor === 'good'
             ? 'var(--status-ok)' : last.karv.readinessColor === 'warn'
-            ? 'var(--status-caution)' : 'var(--status-concern)';
+            ? 'var(--status-caution)' : last.karv.readinessColor === 'bad'
+            ? 'var(--status-concern)' : 'var(--text3)';
         }
       }
       // ── Mobile sticky header mini-metrics ───────────────────
@@ -4035,10 +4055,7 @@ renderAll = function() {
       var mshSleep = document.getElementById('mshSleep');
       if(mshSpo2  && last.stats)  mshSpo2.textContent  = (last.stats.meanSpo2||'—') + '%';
       if(mshRmssd && last.hrv)    mshRmssd.textContent = (last.hrv.rmssd||'—');
-      if(mshSleep && last.stats)  mshSleep.textContent = (function(){
-        var m = last.stats.durationMin||0;
-        return Math.floor(m/60)+'h'+(Math.round(m%60)<10?'0':'')+Math.round(m%60)+'m';
-      })();
+      if(mshSleep && last.stats)  mshSleep.textContent = _oxyFmtDurMin(last.stats.durationMin);
     }
   } catch(_se) {}
   // Re-apply mode state to newly rendered night rows + accordions
