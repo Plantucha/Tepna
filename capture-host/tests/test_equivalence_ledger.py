@@ -222,6 +222,15 @@ LEDGER = os.path.join(str(HERE), "tools", "mutate-equivalence.json")
 # residue: two forms of the 5-byte header guard that agree on the one length where they branch
 # differently, and a sort key that cannot tie. Each carries a COMMITTED battery whose canaries are
 # asserted first.
+# writers.py goes 35 -> 89 on 2026-12-02 (#6588), and the RATCHET CATCHES UP with the file: it had
+# stood at 35 since 2026-10-04 while the module's real count grew to 76, so the floor was guarding
+# fewer than half the entries it had. The §∅ fix for Tern batch 29 rows ABS-2/ABS-4 put `_RunSidecar`
+# `__init__`, `feed`, `emit_run` and `close` in the gate's scope and surfaced 63 survivors. 50 were
+# killed outright by 17 new cases in tests/test_run_sidecar.py — the sidecar's NAME and its resume,
+# the deque bound, the shut-after-a-failed-open state, `emit_run`'s stamping and window-less rows,
+# the EOF gap run, the undecided channel's release, the teardown error census, and the before-window's
+# own two edges. The 13 declared here are unreachable DEFAULTS and one dead declaration, each argued
+# from the code and hand-planted against the 746-case selection.
 RATCHET = {
     "acq_evidence_cpap.py": 1,
     "acq_evidence_o2ring.py": 1,
@@ -312,7 +321,7 @@ RATCHET = {
     "telemetry.py": 1,
     "timeline.py": 1,
     "verity_sdk_config.py": 5,
-    "writers.py": 35,
+    "writers.py": 89,
 }
 
 

@@ -20,6 +20,8 @@ import pytest
 import writers
 from _srcscan import module_source
 from writers import (
+    BRACKET_VARIED_MIN,
+    BRACKET_WINDOW,
     HELD_CONFIRM_WINDOWS,
     HELD_EXIT_SHARE,
     HELD_TOP2_SHARE,
@@ -1569,3 +1571,562 @@ def test_an_EMPTY_counter_gap_file_is_NOT_a_resume_and_gets_its_header(tmp_path)
     body = (tmp_path / "f_MUSERUNS.txt").read_text()
     assert body.startswith("# stream=muse rule=counter-gap ")
     assert body.count(writers._RunSidecar.HEADER) == 1
+
+
+# ── a row the disk refused is annotated by NOTHING (ABS-2 · ABS-4) ───────────────────────────────────
+class _RefusingFH:
+    """A handle that refuses every row, the way a full disk does. `_health.put` catches the `OSError`,
+    counts the row as lost and returns False — which is the fact every sidecar below must read."""
+
+    def __init__(self):
+        self.text = ""
+
+    def write(self, _text):
+        raise OSError("no space left on device")
+
+    def flush(self):
+        pass
+
+    def close(self):
+        pass
+
+
+def test_a_row_the_disk_REFUSED_reaches_no_run_sidecar_so_examined_matches_the_file(tmp_path):
+    """`_row` discarded the result of `_health.put`, so every writer fed the run sidecar a sample the
+    file had just refused. The sidecar then described spans of a stream that is in NO file: `examined`
+    counted samples a reader cannot find, and a long enough refused span would have published a `stuck`
+    run over rows that do not exist. `examined` is the sidecar's own claim about what it read, so it is
+    held against the file's row count here, not against the number of calls."""
+    p = tmp_path / "REF_PPG.txt"
+    w = StreamWriter(str(p), "ppg1", fsync=False)
+    _push(w, 500, 10)  # ten rows that land
+    real, w._fh = w._fh, _RefusingFH()  # from here the disk refuses, and `rows_lost` counts
+    _push(w, 500, T_STUCK + 20, start=10)  # a span long enough to qualify — none of it written
+    w._fh = real
+    w.close()
+
+    body = open(_sidecar(p)).read()
+    data_rows = len(open(p).read().splitlines()) - 1  # minus the header
+    assert (w.rows, w.rows_lost, data_rows) == (10, T_STUCK + 20, 10)
+    assert "examined=10 channels=1" in body, body
+    assert _rows(_sidecar(p)) == [], "a stuck run was published over rows that are in no file"
+
+
+def test_a_muse_frame_the_disk_REFUSED_is_a_gap_in_the_file_not_a_clean_counter_step(tmp_path):
+    """The counter chain steps on the FILE. A frame that never landed is absent from it, so the chain
+    does not advance over that frame: the next frame that lands steps from the last one a reader can
+    find, and its sidecar row reports the hole the file really has. Stepping over the lost frame
+    instead wrote `absent=0` across a file that was short one frame."""
+    p = tmp_path / "Muse_S-Athena_TEST0001_20261115010000_MUSE.txt"
+    w = StreamWriter(str(p), "muse", device_axis=writers.DEVICE_AXIS_CLOCK)
+    w.write_muse(_phone(0, 1000.0), 1000, 1, bytes(9))
+    real, w._fh = w._fh, _RefusingFH()
+    w.write_muse(_phone(10, 1000.0), 1100, 2, bytes(9))  # refused: it is in no file
+    w._fh = real
+    w.write_muse(_phone(20, 1000.0), 1200, 3, bytes(9))
+    w.close()
+
+    assert [ln.split(";")[2] for ln in open(p).read().splitlines()[1:]] == ["1", "3"]
+    sc = _sidecar(p)
+    assert [(r[2], r[3], r[4]) for r in _rows(sc)] == [("1", "3", "1")], open(sc).read()
+    assert "examined=1 rows=1 unexamined=1" in open(sc).read()
+
+
+def test_a_failed_channel_final_no_longer_takes_the_trailer_that_says_the_file_LOOKED(tmp_path):
+    """The trailer is the only place `errors` is ever published — the counter lives in memory and the
+    process exits. It used to ride the same `try` as the per-channel final lines, so ONE failed channel
+    line took it with it and the file read exactly like a sidecar that never ran. Its own attempt also
+    reports that failure, because `errors` is counted before the trailer formats it."""
+    sc = _RunSidecar(str(tmp_path / "TRL_PPG.txt"), "ppg1", T_STUCK)
+    sc.feed("channel 0", 1, _phone(0))
+    sc.feed("channel 0", 2, _phone(1))
+
+    class _BoomOnTheChannelFinal:
+        def __init__(self):
+            self.lines = []
+
+        def write(self, text):
+            if text.startswith("# final channel="):
+                raise OSError("the disk filled on the census line")
+            self.lines.append(text)
+
+        def close(self):
+            pass
+
+    sc._fh = fh = _BoomOnTheChannelFinal()
+    sc.close()
+    trailer = [ln for ln in fh.lines if ln.startswith("# runs=")]
+    assert len(trailer) == 1, fh.lines
+    assert "errors=1" in trailer[0] and "examined=2 channels=1" in trailer[0], trailer
+    assert sc.errors == 1
+
+
+# ── `first_index` is a row of the FILE, across a resume (ABS-3 part 1) ───────────────────────────────
+def test_a_RESUMED_run_sidecar_indexes_the_FILE_not_its_own_session(tmp_path):
+    """`first_index` names the position of a span's first sample in the stream file. The per-channel
+    counter starts at 0 every session, so on a resumed file every index was short by the rows the
+    earlier session wrote: the column pointed into a file nobody has, and the rows above it in the
+    SAME sidecar pointed into the real one. `examined` is the other half, and it must not move: it is
+    this session's census of what it read, not a claim about the file."""
+    p = tmp_path / "RS_PPG.txt"
+    w = StreamWriter(str(p), "ppg1", fsync=False)
+    _push(w, 7, 5)  # five samples, no span: 5 is far below `min_run`
+    w.close()
+    assert len(open(p).read().splitlines()) - 1 == 5
+
+    after = writers.BRACKET_WINDOW
+    w2 = StreamWriter(str(p), "ppg1", fsync=False)  # the reopen: both files append
+    i = _push(w2, 1, 3, start=5)
+    i = _push(w2, 500, T_STUCK, start=i)
+    for k in range(after):  # a VARIED tail: it completes the bracket window and is no span itself
+        w2.write_ppg(_phone(i + k), 0, 0.0, (9 + k % 2,), 0)
+    w2.close()
+
+    (row,) = [r for r in _rows(_sidecar(p)) if r[7] == "stuck"]
+    assert row[3] == str(5 + 3), "the span starts at row 8 of the file, after five resumed rows"
+    data = [ln.split(";") for ln in open(p).read().splitlines()[1:]]
+    assert data[8][2] == "500", "and row 8 of the file is the one the index names"
+    final = [ln for ln in open(_sidecar(p)).read().splitlines() if ln.startswith("# runs=")][-1]
+    assert f"examined={3 + T_STUCK + after}" in final, final
+
+
+def test_a_stream_file_the_sidecar_CANNOT_read_gives_an_absent_index_never_a_zero(tmp_path):
+    """§∅ at the base. A 0 would say "the top of the file", which is exactly what a reader could not
+    tell from "nobody knew". The sidecar still opens, still detects, and still says it looked."""
+    d = tmp_path / "UNR_PPG.txt"
+    d.mkdir()  # a directory where the stream file belongs: it exists and it cannot be read
+    sc = _RunSidecar(str(d), "ppg1", T_STUCK)
+    assert sc._base is None
+    after = writers.BRACKET_WINDOW
+    _feed_seq(sc, [1] * (T_STUCK + 2) + [9 + k % 2 for k in range(after)])
+    sc.close()
+    (row,) = [r for r in _rows(sc.path) if r[7] == "stuck"]
+    assert row[3] == "", row
+    assert f"examined={T_STUCK + 2 + after}" in open(sc.path).read()
+
+
+def test_the_existing_row_count_reads_past_one_block(tmp_path):
+    """A night's stream file is megabytes, so the count reads BLOCKS and never one Python object per
+    row. The first block is 64 KB; this file is larger, which is the case the loop exists for."""
+    p = tmp_path / "BIG_PPG.txt"
+    with open(p, "w", newline="\n") as fh:
+        fh.write("# stream=ppg1 rule=stuck min_run=30\n")
+        fh.write(_RunSidecar.HEADER + "\n")
+        # The bytes of a row do not matter to a newline count, and a real stamp here would put this
+        # whole test file in the fixture-provenance population for no assertion's sake.
+        for i in range(4000):
+            fh.write(f"row {i}{' ' * 20}\n")
+    assert os.path.getsize(str(p)) > (1 << 16), "the file must exceed one block or the loop is unread"
+    assert writers._existing_rows(str(p)) == 4000
+
+
+def test_a_file_past_the_scan_bound_publishes_an_ABSENT_base_never_a_truncated_count(tmp_path, monkeypatch):
+    """∅ The block scan is BOUNDED, so that no mutant of it can run without end and leave the mutation
+    gate with a verdict about nothing. A bound can be reached, and then the row count is unknown: the
+    number the loop stopped at names a position the next row does not take. So the answer is None.
+
+    The three bounds shrink here instead of the file growing to 16 GiB."""
+    p = tmp_path / "LONG_PPG.txt"
+    p.write_text("# stream=ppg1\n" + _RunSidecar.HEADER + "\n" + "".join(f"row {i}\n" for i in range(50)))
+    monkeypatch.setattr(writers, "_SCAN_HEAD", 8)
+    monkeypatch.setattr(writers, "_SCAN_BLOCK", 8)
+    monkeypatch.setattr(writers, "_SCAN_MAX_BLOCKS", 2)
+    assert writers._existing_rows(str(p)) is None
+    # The same file under the real bounds answers with its count, so the None above is the bound
+    # speaking and never the file. The head bound returns too: a truncated head hides the comment and
+    # the header from the prefix regex, and then the count would include the two of them.
+    monkeypatch.setattr(writers, "_SCAN_HEAD", 1 << 16)
+    monkeypatch.setattr(writers, "_SCAN_MAX_BLOCKS", 1 << 14)
+    assert writers._existing_rows(str(p)) == 50
+
+
+def test_the_existing_row_count_tells_an_absent_file_from_an_unreadable_one(tmp_path):
+    """An absent file holds no rows, and 0 is the true count. A file that cannot be read is UNKNOWN,
+    and the two must never share an answer."""
+    assert writers._existing_rows(str(tmp_path / "never-written.txt")) == 0
+    hdr = tmp_path / "h_PPG.txt"
+    hdr.write_text("# stream=ppg1 rule=stuck\n" + _RunSidecar.HEADER + "\n")
+    assert writers._existing_rows(str(hdr)) == 0, "a header is not a row"
+    torn = tmp_path / "t_PPG.txt"
+    torn.write_text("# stream=ppg1\nPhone timestamp;a;b")  # no newline after the header
+    assert writers._existing_rows(str(torn)) == 0
+    d = tmp_path / "d_PPG.txt"
+    d.mkdir()
+    assert writers._existing_rows(str(d)) is None
+
+
+# ── THE SIDECAR'S OWN FILE: its name, its resume, its header (#6588 survivors) ─────────────────────
+#
+# Everything below observes a value a reader of the file can see. The mutation gate reports the whole
+# FUNCTION a diff touched, so these cover lines the #6588 diff did not move: the file naming, the
+# resume question, the before-window placement, the teardown flush and the error census.
+
+
+def test_the_sidecar_NAME_takes_the_LAST_extension_and_a_dotless_stream_keeps_its_whole_name(tmp_path):
+    """`…_PPG.txt` -> `…_PPGRUNS.txt`, from the LAST dot, so a stream whose own name carries a dot
+    (`…_PPG.raw.txt`) keeps that name and still gets its sidecar beside it. A path with no dot at all
+    is a name and not an extension: the tag goes on the END, and nothing is reordered."""
+    d = tmp_path / "captures"
+    d.mkdir()
+    multi = _RunSidecar(str(d / "Wellue_O2Ring_PPG.raw.txt"), "ppg1", T_STUCK)
+    multi.close()
+    assert multi.path == str(d / "Wellue_O2Ring_PPG.rawRUNS.txt"), multi.path
+    dotless = _RunSidecar(str(d / "Wellue_O2Ring_PPG"), "ppg1", T_STUCK)
+    dotless.close()
+    assert dotless.path == str(d / "Wellue_O2Ring_PPGRUNS"), dotless.path
+    assert os.path.exists(multi.path) and os.path.exists(dotless.path)
+
+
+def test_a_sidecar_that_already_holds_ONE_BYTE_is_a_resume_and_is_never_re_headered(tmp_path):
+    """The file's own SIZE answers the resume question, and every size above zero answers it the same
+    way. A crash between the open and the 64 KB flush leaves a short file; truncating it would throw
+    away the rows it did get. One byte is a resume, and a resumed file states its rule once."""
+    runs = tmp_path / "R_PPGRUNS.txt"
+    runs.write_text("x")  # one byte, no newline — the shortest non-empty file there is
+    sc = _RunSidecar(str(tmp_path / "R_PPG.txt"), "ppg1", T_STUCK)
+    sc.close()
+    txt = runs.read_text()
+    assert txt.startswith("x"), f"the byte that was there is gone, so the open was w, not a: {txt[:40]!r}"
+    assert "rule=stuck" not in txt, "a second header: the resumed file was read as a fresh one"
+    assert txt.rstrip().endswith("channels=0"), txt[-60:]
+
+
+def test_the_header_NAMES_every_annotation_value_the_sidecar_was_given(tmp_path):
+    """The header publishes the parameters that shaped the rows, so a reader never has to infer the
+    rule from the rows. The annotation values are one of them: they are the values the merge may
+    bridge, and an empty set says `none` rather than leaving the field off."""
+    sc = _RunSidecar(str(tmp_path / "A_PPG.txt"), "ppg1", T_STUCK, frozenset({0, 199}))
+    sc.close()
+    assert " annotations=0,199 " in open(sc.path).readline(), open(sc.path).readline()
+    bare = _RunSidecar(str(tmp_path / "B_PPG.txt"), "ppg1", T_STUCK)
+    bare.close()
+    assert " annotations=none " in open(bare.path).readline()
+
+
+def test_the_recent_window_is_BOUNDED_by_the_widest_before_window_a_span_can_need(tmp_path):
+    """The deque behind the `before` side is bounded, and the bound is a span's own longest reach:
+    one bracket window, plus twice the longest run the stream can report. A night is 3 M samples, so
+    an unbounded deque is the whole night in memory; a bound shorter than that reach reads `before`
+    off samples that are no longer there."""
+    wide = _RunSidecar(str(tmp_path / "W_PPG.txt"), "ppg1", 300)
+    _feed_seq(wide, list(range(2000)))
+    assert len(wide._recent["channel 0"]) == BRACKET_WINDOW + 2 * 300
+    wide.close()
+    narrow = _RunSidecar(str(tmp_path / "N_PPG.txt"), "ppg1", 4)
+    _feed_seq(narrow, list(range(2000)))
+    assert len(narrow._recent["channel 0"]) == BRACKET_WINDOW + 2 * T_STUCK, "a short min_run still reaches T_STUCK"
+    narrow.close()
+
+
+def test_a_sidecar_whose_OPEN_FAILED_stays_SHUT_and_counts_that_once(tmp_path):
+    """A sidecar that could not open its own file is shut, and the handle says so. Feeding it is then
+    a no-op: one error, from the open, and never a second one per sample. The counter is the only
+    witness the process leaves, so an error it reports twice reads as two different failures."""
+    (tmp_path / "E_PPGRUNS.txt").mkdir()  # the sidecar's path is taken, by a directory
+    sc = _RunSidecar(str(tmp_path / "E_PPG.txt"), "ppg1", 4)
+    assert sc._fh is None and sc.errors == 1
+    _feed_seq(sc, [5, 5, 5, 5, 7])
+    sc.close()
+    assert sc.errors == 1, "the shut sidecar was written to anyway"
+    assert (tmp_path / "E_PPGRUNS.txt").is_dir()
+
+
+# ── THE SEAM every detector writes through: the stamp, the census, the class in force ──────────────
+
+
+def test_emit_run_STAMPS_each_row_from_the_span_it_was_given_and_counts_every_row(tmp_path):
+    """A row's first column is the span's OWN host stamp, from the recording's axis (Clock Contract
+    §7), and never a clock read at write time — an empty stamp column cannot be joined to anything.
+    `runs` is the census of rows the seam wrote, which is the number the final line publishes."""
+    sc = _RunSidecar(str(tmp_path / "S_PPG.txt"), "ppg1", 4)
+    sc.klass["channel 0"] = "variable"
+    stamps = [T0 + _dt.timedelta(seconds=k) for k in range(3)]
+    for k, st in enumerate(stamps):
+        sc.emit_run("channel 0", 100 + k, k, 5, 40.0, 1, "rail-run", st)
+    sc._fh.flush()
+    assert [r[0] for r in _rows(sc.path)] == [writers._phone_ts(s) for s in stamps]
+    assert sc.runs == 3, "the row census counts one per row written"
+    sc.close()
+
+
+def test_a_span_AT_the_stuck_length_is_published_even_where_the_class_is_held(tmp_path):
+    """A held channel's short runs ARE its sampling cadence, so they are dropped. T_STUCK identical
+    samples is 20 s of one value at 10 Hz, which is the failure this file exists for and never a
+    cadence — so the floor is the length ITSELF: one sample below it the hold class speaks, AT it
+    nothing does. Measured over 3.16 M samples: every non-sentinel run >= 200 was the failure mode."""
+    sc = _RunSidecar(str(tmp_path / "T_PPG.txt"), "ppg1", 4)
+    sc.klass["channel 0"] = "held"
+    sc.emit_run("channel 0", 100, 0, T_STUCK, 1600.0, 1, "stuck", T0)
+    sc.emit_run("channel 0", 100, 1, T_STUCK - 1, 1592.0, 1, "stuck", T0)
+    sc._fh.flush()
+    assert [r[4] for r in _rows(sc.path)] == [str(T_STUCK)], "the floor moved off T_STUCK"
+    assert sc.runs == 2, "both spans were examined, and one of them was published"
+    sc.close()
+
+
+def test_a_row_that_names_NO_window_is_judged_by_the_class_IN_FORCE(tmp_path):
+    """An external detector (a back-check) names no window, so no window verdict can speak for its
+    row: the class in force on the channel decides it, now. Read the window map instead and the
+    lookup finds nothing there, so the row waits for a verdict that is never coming."""
+    sc = _RunSidecar(str(tmp_path / "U_PPG.txt"), "ppg1", 4)
+    sc.klass["channel 0"] = "variable"
+    sc.emit_run("channel 0", 100, 0, 5, 40.0, 1, "rail-run", T0)
+    sc._fh.flush()
+    assert len(_rows(sc.path)) == 1, "the class in force was not consulted"
+    assert sc._buf == {}, "a decided channel's row was held back"
+    sc.klass["channel 0"] = "held"
+    sc.emit_run("channel 0", 100, 1, 5, 40.0, 1, "rail-run", T0)
+    sc._fh.flush()
+    assert len(_rows(sc.path)) == 1, "a held channel's short span was published"
+    sc.close()
+
+
+def test_a_window_LESS_row_waits_for_the_FILE_to_end_never_for_a_windows_verdict(tmp_path):
+    """The bucket a window-less row waits in is one that no window decision can drain: window numbers
+    start at 0 and climb, and a decision drains its own number alone. Share the bucket with a real
+    window and that window's verdict speaks for a row it never saw; key it on the window itself and
+    the bucket holds two kinds of key, which the release loop cannot order."""
+    sc = _RunSidecar(str(tmp_path / "V_PPG.txt"), "ppg1", 4)
+    t0 = _dt.datetime(2026, 9, 19, 18, 40, 49)
+    sc.emit_run("channel 0", 77, "", 6, 48.0, 1, "rail-run", t0)  # no window, and nothing decided yet
+    assert sc.runs == 1 and sc._buf, "an undecided channel's row is held, not dropped"
+    lengths = [5 if k % 3 == 0 else 1 for k in range(128)] + [5, 1]
+    seq = []
+    for k, n in enumerate(lengths):
+        seq += [10_000 + k] * n
+    _feed_seq(sc, seq, t0=t0)  # 129 closed runs: window 0 decides at 64, window 1 at 128
+    assert len(sc._wclass["channel 0"]) == 2 and sc.klass["channel 0"] == "variable"
+    sc.close()
+    rows = _rows(sc.path)
+    rail = [i for i, r in enumerate(rows) if r[7] == "rail-run"]
+    assert sc.errors == 0, "the release loop could not order its own buckets"
+    assert len(rail) == 1, f"the window-less row was published once: {rail}"
+    assert all(r[7] == "stuck" for r in rows[: rail[0]]) and rail[0] > 2
+    assert len(rows) - rail[0] - 1 == 1, "only the span still waiting for ITS window follows it"
+
+
+# ── TEARDOWN: what the last flush publishes, and what it counts ────────────────────────────────────
+
+
+def test_a_GAP_run_left_at_the_END_reports_whether_IT_ran_to_the_end(tmp_path):
+    """`closed` reports whether THE SPAN reached the end of the recording, not whether it happened to
+    be in the merge pipeline at teardown. A candidate interruption still open at EOF ran to the end
+    (`closed=0`); one that genuinely ended before it, and is only here because the value it
+    interrupted never resumed, is closed (`closed=1`). The second state is reached by hand below: the
+    pipeline drains `_gap` whenever another run closes, so a real stream leaves only the first."""
+    t0 = _dt.datetime(2026, 9, 19, 18, 40, 49)
+    eof = _RunSidecar(str(tmp_path / "G_PPG.txt"), "ppg1", 4, frozenset({9999}))
+    _feed_seq(eof, [5] * 4 + [9999] * 5, t0=t0)
+    eof.close()
+    gap = [r for r in _rows(eof.path) if r[2] == "9999"]
+    assert gap == [
+        [
+            writers._phone_ts(t0 + _dt.timedelta(milliseconds=8 * 4)),
+            "channel 0",
+            "9999",
+            "4",
+            "5",
+            "32.0",
+            "0",
+            "stuck",
+            "unavailable/unavailable",
+            "none",
+        ]
+    ], _rows(eof.path)
+    ended = _RunSidecar(str(tmp_path / "H_PPG.txt"), "ppg1", 4, frozenset({9999}))
+    ended._gap["channel 0"] = [9999, 7, 5, t0, t0 + _dt.timedelta(milliseconds=32), False, "flat"]
+    ended.close()
+    assert _rows(ended.path) == [
+        [writers._phone_ts(t0), "channel 0", "9999", "7", "5", "32.0", "1", "stuck", "flat/unavailable", "none"]
+    ], _rows(ended.path)
+
+
+def test_a_channel_that_completed_NO_window_says_so_and_RELEASES_what_it_buffered(tmp_path):
+    """Fewer than one window of runs in the whole recording is too little evidence to classify, and
+    suppressing on weak evidence would be the worst default: a quiet night with one long stuck run is
+    exactly that case, and it is the case the file exists for. So the rows go out and the file says
+    the class is `undecided`, how many runs it had to decide on, and what it examined — for a channel
+    that buffered rows, for one that produced none, and for a detector that only ever emitted."""
+    t0 = _dt.datetime(2026, 9, 19, 18, 40, 49)
+    sc = _RunSidecar(str(tmp_path / "Y_PPG.txt"), "ppg1", 4)
+    sc.emit_run("channel 9", 77, "", 6, 48.0, 1, "rail-run", t0)  # an external detector: never fed
+    _feed_seq(sc, [1, 1, 2, 2, 3, 3, 3, 3, 3], t0=t0)
+    _feed_seq(sc, [1, 1, 2, 2], channel="channel 1", t0=t0)  # runs, and none of them reportable
+    sc.close()
+    lines = open(sc.path).read().splitlines()
+    for channel, runs in (("channel 0", 3), ("channel 1", 2), ("channel 9", 0)):
+        assert f"# stream=ppg1 channel={channel} class=undecided decided_at={runs}runs reason=too-few-runs" in lines, (
+            f"{channel} never said what it decided on"
+        )
+    assert (
+        "# final channel=channel 0 total_runs=3 mean_run=3.00 merges=0 examined=9 class=undecided windows=0 transitions=0 partial=0"
+        in lines
+    ), lines
+    assert (
+        "# final channel=channel 1 total_runs=2 mean_run=2.00 merges=0 examined=4 class=undecided windows=0 transitions=0 partial=0"
+        in lines
+    ), lines
+    assert [r[2] for r in _rows(sc.path)] == ["77", "3"], "every buffered row was released once"
+
+
+def test_the_release_loop_reaches_EVERY_channel_not_only_the_first_decided_one(tmp_path):
+    """One channel's verdict releases one channel's rows. A decided channel and an undecided one in
+    the same file are two different releases, and the loop owes both: a stream where one channel
+    classified and another never completed a window is the ring's ordinary shape (ppg1 and accraw)."""
+    t0 = _dt.datetime(2026, 9, 19, 18, 40, 49)
+    sc = _RunSidecar(str(tmp_path / "Z_PPG.txt"), "ppg1", 4)
+    seq = []
+    for k, n in enumerate([5 if k % 3 == 0 else 1 for k in range(65)] + [5, 1]):
+        seq += [10_000 + k] * n
+    _feed_seq(sc, seq, t0=t0)  # 64 closed runs decide window 0, then a span waits in window 1
+    assert sc.klass["channel 0"] == "variable" and sc._pending["channel 0"], sc._pending
+    _feed_seq(sc, [7] * 5, channel="channel 1", t0=t0)
+    sc.close()
+    lines = open(sc.path).read().splitlines()
+    assert "# stream=ppg1 channel=channel 1 class=undecided decided_at=1runs reason=too-few-runs" in lines, (
+        "the undecided channel was never reached"
+    )
+    assert [r[2] for r in _rows(sc.path) if r[2] == "7"] == ["7"], "its span was never published"
+    assert any(ln.startswith("# final channel=channel 0 ") and ln.endswith(" partial=1") for ln in lines), (
+        "the partial window the decided channel ended on is not named"
+    )
+
+
+def test_every_FAILED_WRITE_at_TEARDOWN_is_counted_and_NEVER_overwritten(tmp_path):
+    """`errors` is the only place a swallowed exception is ever published, and the counter lives in
+    memory until the final line formats it — so a count that assigns instead of adding reports the
+    last failure as the only one. The three teardown attempts are separate on purpose: the channel
+    finals, the trailer that says the file LOOKED, and the handle close."""
+    sc = _RunSidecar(str(tmp_path / "F2_PPG.txt"), "ppg1", 4)
+    sc.feed("channel 0", [], T0)  # an unhashable sample: the annotation test raises, and is counted
+    sc.feed("channel 0", [], T0)
+    assert sc.errors == 2, "each swallowed sample is its own count"
+    sc._fh.close()
+
+    class _Boom:
+        def write(self, _s):
+            raise OSError("no space left on device")
+
+        def close(self):
+            raise OSError("no space left on device")
+
+    sc._fh = _Boom()
+    sc.close()
+    assert sc.errors == 5, "two feeds, the channel finals, the trailer and the handle close"
+    assert sc._fh is None
+
+
+def _cycling(n_samples: int, n_distinct: int = BRACKET_VARIED_MIN - 1) -> list:
+    """`n_samples` values that cycle through `n_distinct` of them: no two neighbours equal, so every
+    run is length 1, and any BRACKET_WINDOW-wide slice holds exactly `n_distinct` distinct values —
+    one short of `varied`. A single planted value anywhere in a slice tips THAT slice to `varied`,
+    which is what makes the window's own edges readable from the row the sidecar writes."""
+    base = list(range(100, 100 + n_distinct))
+    return [base[i % n_distinct] for i in range(n_samples)]
+
+
+def test_the_BEFORE_window_is_taken_from_the_spans_OWN_sample_count_never_one_sample_in(tmp_path):
+    """`_before_from_recent(channel, own)` reads the window that ENDS `own` samples back from the tail
+    of the deque, and `own` is how many of the span's own samples are sitting there. The window is
+    therefore decided ONCE, at the sample where the run first becomes reportable — at any earlier
+    sample `own` would be smaller and the window would reach one sample further into the span.
+
+    An ANNOTATION-valued span is the case that separates the two: its samples never enter the deque
+    (`_note_sample` drops annotation values), so the deque does not slide under the run and the
+    moment of the decision is visible in the window's edges.
+
+    Robust to the offset rule itself: the planted value sits BOTH at the first index the window
+    reaches today (own=n-1) and at the last index it would reach if the span's absent samples were
+    one day counted as 0, so both readings are `varied` and only a window decided one sample into the
+    span (own=1) reads `flat`."""
+    seq = _cycling(400)
+    seq[22] = 7777  # the first sample of the window as it is taken today (own = min_run - 1 = 3)
+    seq[399] = 7777  # the last sample before the span: in the window under own = 0, never under own = 1
+    sc = _RunSidecar(str(tmp_path / "A_PPG.txt"), "ppg1", 4, frozenset({9999}))
+    t0 = _dt.datetime(2026, 9, 19, 18, 40, 49)
+    _feed_seq(sc, seq + [9999] * 5, t0=t0)
+    sc.close()
+    assert sc.errors == 0
+    assert _rows(sc.path) == [
+        [
+            writers._phone_ts(t0 + _dt.timedelta(milliseconds=8 * 400)),
+            "channel 0",
+            "9999",
+            "400",
+            "5",
+            "32.0",
+            "0",
+            "stuck",
+            "varied/unavailable",
+            "none",
+        ]
+    ], _rows(sc.path)
+
+
+def test_the_BEFORE_window_reaches_the_sample_beside_the_span_never_two_short_of_it(tmp_path):
+    """The other edge of the same rule. `own` counts the span's own samples and nothing more: one too
+    many drops the samples NEAREST the span, which are the ones that describe what the signal was
+    doing as the span began — the whole reason the window is read.
+
+    The planted value sits two samples inside the near edge, so it is in the window under the offset
+    taken today AND under own = 0, and out of it only when `own` overshoots."""
+    seq = _cycling(400)
+    seq[396] = 7777
+    sc = _RunSidecar(str(tmp_path / "B_PPG.txt"), "ppg1", 4, frozenset({9999}))
+    _feed_seq(sc, seq + [9999] * 5)
+    sc.close()
+    assert sc.errors == 0
+    assert [(r[2], r[4], r[8]) for r in _rows(sc.path)] == [("9999", "5", "varied/unavailable")]
+
+
+def test_only_a_REAL_sample_value_enters_the_recent_window_never_a_placeholder(tmp_path):
+    """Every sample the deque keeps is the value that was measured. A placeholder in its place is not
+    a quiet window — it is an EXTRA distinct value (§∅: absence is never a value), and it would tip a
+    flat window to `varied` on the strength of a sample that was never read.
+
+    Read through a repeat: the window below holds one doubled run, so a placeholder standing in for
+    the second half of it makes the difference between `flat` and `varied`."""
+    seq = _cycling(400)
+    seq[200] = seq[199]  # one doubled run inside the window: a sample fed as a REPEAT, not as a new run
+    sc = _RunSidecar(str(tmp_path / "C_PPG.txt"), "ppg1", 4)
+    _feed_seq(sc, seq + [555] * 4)
+    sc.close()
+    assert sc.errors == 0
+    assert [(r[2], r[4], r[8]) for r in _rows(sc.path)] == [("555", "4", "flat/unavailable")]
+
+
+def test_a_span_reportable_ONLY_BY_MERGING_reads_its_window_at_the_MERGE_not_at_its_first_sample(tmp_path):
+    """The one path where the window is NOT decided in `feed`: three components, none of them
+    reportable alone, joined across short annotation gaps into one span that is. `_close_run` captures
+    `before` there, at the merge, because the window has to be measured against the whole span's own
+    samples — a window decided at the first component's second sample reads two samples further into
+    the span.
+
+    PINS TODAY'S COUNT. `own_before` is `held[2] + run[2]`, and after the first merge `held[2]`
+    already counts the interrupting samples, which never entered the deque — so the window sits
+    `gapsum` samples early (2 here: two one-sample gaps precede the merge that captures it). The
+    planted value is at exactly that edge. A change to the count is a deliberate change to this
+    assertion, not a test defect: the fleet logs the count itself as residue.
+    """
+    seq = _cycling(400)
+    seq[23] = 7777  # inside the window as it is counted today; outside it from the span's first sample
+    sc = _RunSidecar(str(tmp_path / "D_PPG.txt"), "ppg1", 10, frozenset({9999}))
+    t0 = _dt.datetime(2026, 9, 19, 18, 40, 49)
+    _feed_seq(sc, seq + [555, 555, 9999] * 3 + [555, 555], t0=t0)
+    sc.close()
+    assert sc.errors == 0
+    assert sc._merges == {"channel 0": 3}, sc._merges
+    assert _rows(sc.path) == [
+        [
+            writers._phone_ts(t0 + _dt.timedelta(milliseconds=8 * 400)),
+            "channel 0",
+            "555",
+            "400",
+            "11",  # the whole span, interrupting samples included: what was not measured
+            "80.0",
+            "0",
+            "stuck",
+            "varied/unavailable",
+            "none",
+        ]
+    ], _rows(sc.path)
