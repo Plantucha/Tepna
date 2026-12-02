@@ -209,7 +209,14 @@ const iqr = (a) => {
 
 /* ── the sanctioned extractors, each declaring its own port below ── */
 /* ── @port-from pat-feasibility-worker.js#ecgRpeakTimes ─────────────────────────
-   @port-sha d58780e3ea28
+   @port-sha c9c38a5f9683
+   RECONCILED 2026-12-02 against that source text, for Tern batch 12 row P-1. The worker's leg asked
+   `ecgAxisAvailable` before it timed a beat: a record with no `tMsAt` or no `devMsAt` falls to the
+   mean rate, and the leg now publishes the axis it USED, the axis the caller asked for, a named
+   reason when the two differ, and the beats a counter could not place. THIS COPY NEEDS NO CHANGE:
+   `rPeakTimesOnAxis` REFUSES an axis the record cannot serve rather than falling back, which is the
+   stronger half of the same rail, and a caller here names its axis and holds the answer already (the
+   deviation declared above). So no number this tool publishes moves.
    RECONCILED 2026-11-26 against that source text, for row
    2026-11-26-the-pat-worker-holds-a-knobless-piecewise-ecg-axis. The worker's leg gained `opts.axis`
    at position three, over the three axis names this copy already carries, and it gained the
