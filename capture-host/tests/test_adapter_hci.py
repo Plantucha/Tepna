@@ -327,9 +327,19 @@ def test_a_failed_enumeration_still_writes_the_pinned_radio_s_measured_row(tmp_p
             "up": False,
             "responds": False,
             "probe_ms": None,
-        }
+        },
+        # L3: the poll had no radio list, so it carries the unenumerated marker.
+        {
+            "probed_ms": rows[0]["probed_ms"],
+            "hci": "",
+            "mac": "",
+            "pinned": False,
+            "up": None,
+            "responds": None,
+            "probe_ms": None,
+        },
     ]
-    assert (tmp_path / H.FILE_NAME).read_text().count("\n") == 2
+    assert (tmp_path / H.FILE_NAME).read_text().count("\n") == 3
 
 
 def test_no_pinned_radio_and_no_root_records_nothing_and_raises_nothing(tmp_path, monkeypatch):

@@ -2085,7 +2085,7 @@ def _failover_reserved(cfg) -> tuple:
     return tuple(x for x in [((cfg.get("cpap") or {}).get("ble_stream") or {}).get("adapter")] if x)
 
 
-async def _migrate_to_spare(cfg, prev_mac, spare, *, cause, verdict, device_label):
+async def _migrate_to_spare(cfg, prev_mac, spare, *, cause, verdict, device_label, spare_hci=None):
     """The switch DANCE, shared by both causes (`wedged` = the recovery ladder spent, and
     `reconnect-rate` = the adapter-level distress verdict): repoint the process-global pin, re-bond
     every non-optional sensor on the spare, and emit the event that survives the night. Extracted
@@ -2099,7 +2099,9 @@ async def _migrate_to_spare(cfg, prev_mac, spare, *, cause, verdict, device_labe
     # happen by accident; taking it deliberately is defensible, taking it quietly is not.
     reserved = _failover_reserved(cfg)
     preemption = None
-    if spare.upper() in {str(r).upper() for r in reserved}:
+    # `spare_hci` is the spare's hci name from the same listing. With it, an `hciN` reservation matches
+    # here as it does in `failover_target` (A4).
+    if _reservation_holds(reserved, spare, spare_hci):
         # BLE-TRANSPORT-REDESIGN §1.7: PREEMPT EXPLICITLY, and record the decision as a decision.
         # The brief's two honest options are refuse or preempt-and-record; "override and log" is
         # neither. Preemption is chosen here because refusing is a DATA-LOSS trade — the wearables
@@ -2197,12 +2199,14 @@ def _addressable(bd: str) -> bool:
 def parse_hciconfig(text: str) -> list[dict]:
     """`hciconfig -a` → [{'hci','mac','up'}], one per controller. PURE. A controller block starts at a
     left-margin `hciN:`; `BD Address: XX:..` gives the MAC; `UP RUNNING` anywhere in the block means up.
-    A block with no MAC is dropped — an adapter we cannot address is not a failover target."""
+    A block with no addressable MAC is KEPT with `mac` None (L2, Tern batch 32): the adapter_hci report
+    must still see that radio. It is no failover target, and `failover_target` drops it there, because
+    a reconnect cannot be pinned to it."""
     out: list[dict] = []
     cur: dict | None = None
     for line in text.splitlines():
         if line[:3] == "hci" and not line[:1].isspace() and ":" in line.split()[0]:
-            if cur and cur["mac"]:
+            if cur:
                 out.append(cur)
             cur = {"hci": line.split(":", 1)[0].strip(), "mac": None, "up": False}
             continue
@@ -2214,9 +2218,23 @@ def parse_hciconfig(text: str) -> list[dict]:
                 cur["mac"] = frag[0].upper()
         if "UP RUNNING" in line:
             cur["up"] = True
-    if cur and cur["mac"]:
+    if cur:
         out.append(cur)
     return out
+
+
+def _reservation_holds(reserved, mac, hci) -> bool:
+    """Does `reserved` name this radio, by MAC **or** by hci name? PURE. The ONE matcher for a reservation
+    (A4, Tern batch 32): `failover_target` ranked an `hciN` reservation as held, but `_migrate_to_spare`
+    matched the MAC alone, so it took that radio with `preemption` null."""
+    held = {str(r).upper() for r in (reserved or ()) if r}
+    return bool(mac and str(mac).upper() in held) or bool(hci and str(hci).upper() in held)
+
+
+def _hci_of(adapters, mac) -> "str | None":
+    """The hci name enumeration listed for `mac`, or None. PURE."""
+    m = (mac or "").upper()
+    return next((a.get("hci") for a in (adapters or []) if m and (a.get("mac") or "").upper() == m), None)
 
 
 def failover_target(pinned_mac: str | None, adapters: list[dict], reserved=(), exclude=()) -> "str | None":
@@ -2253,7 +2271,7 @@ def failover_target(pinned_mac: str | None, adapters: list[dict], reserved=(), e
     skip = {str(x).upper() for x in (exclude or ()) if x}
 
     def _held(a):
-        return (a.get("mac") or "").upper() in held or (a.get("hci") or "").upper() in held
+        return _reservation_holds(held, a.get("mac"), a.get("hci"))
 
     candidates = [
         a
@@ -2271,10 +2289,12 @@ def failover_target(pinned_mac: str | None, adapters: list[dict], reserved=(), e
     return None
 
 
-async def list_adapters() -> list[dict]:
-    """Enumerate BLE controllers via `hciconfig` → parse_hciconfig. [] on ANY failure — a failover
-    onto an adapter we could not confirm UP is worse than staying put on the wedged one, so an
-    unconfirmable spare is no spare."""
+async def list_adapters() -> "list[dict] | None":
+    """Enumerate BLE controllers via `hciconfig` → parse_hciconfig. None on ANY failure, and a warning
+    that the list was not obtained (L1, Tern batch 32). It once returned [], which is also the answer of
+    a box with one radio, so no caller could tell the two apart. A caller that wants a spare still
+    reads None as no spare: a failover onto an adapter we could not confirm UP is worse than staying
+    put on the wedged one."""
     try:
         # PLAIN `hciconfig`, NOT `-a`. `-a` additionally issues the BR/EDR `Read Local Name` per controller
         # and ABORTS THE WHOLE LISTING on the first failure — an LE-only Zephyr/SDC dongle answers it with
@@ -2288,8 +2308,8 @@ async def list_adapters() -> list[dict]:
         out, _ = await proc_util.communicate(p, 8)  # bounds AND kills+reaps the child on timeout
         return parse_hciconfig(out.decode("utf-8", "replace"))
     except Exception as e:
-        log.debug("list_adapters: %r", e)
-        return []
+        log.warning("list_adapters: the radio list was NOT obtained (%r)", e)
+        return None
 
 
 def _set_active_adapter(mac: str) -> None:
@@ -9119,6 +9139,9 @@ async def _pick_live_spare(
     bounded by the radio count: we stop at the first acceptable candidate, so the all-deaf worst case is
     one 6 s probe per radio, against a migration that is far more expensive and a poll that is about to
     give up anyway."""
+    if adapters is None:
+        # L1. No list, so no spare is confirmable. `list_adapters` already logged why.
+        return None
     probe = probe or _adapter_responds
     clock = now or _time.monotonic
     t = clock()
@@ -9236,13 +9259,16 @@ async def _record_adapter_hci(cfg: dict, pinned_hci, pinned_up, pinned_responds,
     pm = ((pinned_mac if pinned_mac is not None else ADAPTER) or "").upper() or None
     try:
         adapters = await list_adapters()
-    except Exception:  # noqa: BLE001 — list_adapters already returns [] on failure; belt to that brace
-        adapters = []
+    except Exception:  # noqa: BLE001 — list_adapters already returns None on failure; belt to that brace
+        adapters = None
+    enumerated = adapters is not None
     t_ms = _now().timestamp() * 1000.0
     rows: list[dict] = []
-    for a in adapters:
+    for a in adapters or []:
         hci, mac = a.get("hci") or "", (a.get("mac") or "").upper()
-        if not hci or not mac:
+        if not hci:
+            # L2. A radio with no addressable MAC still gets its row, with an empty `mac`: it is on the
+            # bus and can be probed by its hci name. Only the failover set drops it.
             continue
         if hci == pinned_hci:
             # The CALLER probed this radio and holds its verdict. Nothing is probed HERE, so the
@@ -9280,7 +9306,7 @@ async def _record_adapter_hci(cfg: dict, pinned_hci, pinned_up, pinned_responds,
                 "probe_ms": None,  # nothing was probed on this row
             }
         )
-    elif pm and not pinned_hci and not any(r["mac"] == pm for r in rows):
+    elif enumerated and pm and not pinned_hci and not any(r["mac"] == pm for r in rows):
         # THE PIN IS CONFIGURED AND ENUMERATION DOES NOT LIST IT — it left the bus. There is no
         # controller to probe, so both probes are NULL and never False: this row says "the pin was
         # absent at this poll", which is a different fact from "the pin did not answer".
@@ -9295,6 +9321,15 @@ async def _record_adapter_hci(cfg: dict, pinned_hci, pinned_up, pinned_responds,
                 "probe_ms": None,  # nothing was probed on this row
             }
         )
+    if not enumerated:
+        # L3 (Tern batch 32). One failed enumeration left only the pinned row, and the roster read 1
+        # radio where the box holds 3. The poll gets a marker row instead, with an empty `hci` and an
+        # empty `mac`: "no radio list this poll". The pin-absent row above also needs a list, because a
+        # pin that a failed listing did not show is not a pin that left the bus.
+        log.warning("watchdog: the radio list was NOT obtained this poll — recorded as unenumerated")
+        rows.append(
+            {"probed_ms": t_ms, "hci": "", "mac": "", "pinned": False, "up": None, "responds": None, "probe_ms": None}
+        )
     _ahci.append_rows(
         cfg.get("root") or "",
         [
@@ -9304,7 +9339,9 @@ async def _record_adapter_hci(cfg: dict, pinned_hci, pinned_up, pinned_responds,
         log=log,
     )
     STATUS["adapter_hci"] = {
-        r["mac"]: {"hci": r["hci"], "pinned": r["pinned"], "up": r["up"], "responds": r["responds"]} for r in rows
+        (r["mac"] or r["hci"]): {"hci": r["hci"], "pinned": r["pinned"], "up": r["up"], "responds": r["responds"]}
+        for r in rows
+        if r["mac"] or r["hci"]
     }
     for r in rows:
         if r["responds"] is False and not r["pinned"]:
@@ -9490,7 +9527,7 @@ async def adapter_watchdog(adapter_mac, cfg: dict):
         if _absent == "migrate":
             spare = await _pick_live_spare(
                 adapter_mac,
-                await list_adapters(),
+                (_listed := await list_adapters()),
                 reserved=_failover_reserved(cfg),
                 cooldown_sec=spare_cooldown,
             )
@@ -9511,6 +9548,7 @@ async def adapter_watchdog(adapter_mac, cfg: dict):
                     cause="pin-absent",
                     verdict={"detail": "pinned adapter %s absent from the bus" % prev_mac},
                     device_label="(adapter)",
+                    spare_hci=_hci_of(_listed, spare),
                 )
                 adapter_mac = spare
                 sel = await bonding.select_line(adapter_mac)
@@ -9689,7 +9727,7 @@ async def adapter_watchdog(adapter_mac, cfg: dict):
                     if wcfg.get("distress_failover") and failovers < max_failovers:
                         spare = await _pick_live_spare(
                             adapter_mac,
-                            await list_adapters(),
+                            (_listed := await list_adapters()),
                             reserved=_failover_reserved(cfg),
                             cooldown_sec=spare_cooldown,
                         )
@@ -9711,6 +9749,7 @@ async def adapter_watchdog(adapter_mac, cfg: dict):
                                 # the worst link's numbers + the fold's own detail: value AND scope
                                 verdict={**(adapter_v.get("worst") or {}), "detail": adapter_v.get("detail")},
                                 device_label=", ".join(adapter_v.get("distressed") or []) or "(adapter)",
+                                spare_hci=_hci_of(_listed, spare),
                             )
                             adapter_mac = spare
                             sel = await bonding.select_line(adapter_mac)
@@ -9755,7 +9794,7 @@ async def adapter_watchdog(adapter_mac, cfg: dict):
                 spare = (
                     await _pick_live_spare(
                         adapter_mac,
-                        await list_adapters(),
+                        (_listed := await list_adapters()),
                         reserved=_failover_reserved(cfg),
                         cooldown_sec=spare_cooldown,
                     )
@@ -9783,6 +9822,7 @@ async def adapter_watchdog(adapter_mac, cfg: dict):
                         cause="wedged",
                         verdict={"detail": f"recovery ladder spent after {max_cycles} power-cycle(s)"},
                         device_label="(all wearables)",
+                        spare_hci=_hci_of(_listed, spare),
                     )
                     adapter_mac = spare
                     sel = await bonding.select_line(adapter_mac)
@@ -15360,7 +15400,11 @@ def _build_cpap_pairer(cfg: dict, config_path: str, cpap_ctl, *, connect=None, o
     if radios is None:  # hciconfig, the same listing the failover ladder reads (`list_adapters`)
 
         async def radios():
-            return _pair_radios(await list_adapters(), hci, ADAPTER)
+            listed = await list_adapters()
+            if listed is None:
+                # L1. A failed listing is no empty box: the panel shows this error, not "no radios".
+                raise RuntimeError("the radio list was not obtained (hciconfig failed)")
+            return _pair_radios(listed, hci, ADAPTER)
 
     def default_addr():
         return (_load_as11_creds(creds_path) or {}).get("ble_addr") or cbs.get("ble_addr")
@@ -16457,7 +16501,7 @@ async def _cpap_connect_any_adapter(
 
     connect = connect or _cpap_ble_connect
     if adapters is None:
-        adapters = [a.get("mac") for a in await list_adapters() if a.get("mac") and a.get("up")]
+        adapters = [a.get("mac") for a in (await list_adapters() or []) if a.get("mac") and a.get("up")]
     order = ble_discovery.discovery_order(pinned, adapters)
     attempts, first_exc = [], None
     for adapter in order:

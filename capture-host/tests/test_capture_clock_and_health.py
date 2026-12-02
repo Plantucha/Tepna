@@ -625,10 +625,10 @@ def test_parse_hciconfig_marks_a_down_radio():
     assert a == [{"hci": "hci0", "mac": "AA:BB:CC:DD:EE:FF", "up": False}]
 
 
-def test_parse_hciconfig_drops_a_block_with_no_address():
-    # an adapter we cannot address is not a failover target — it must not appear
+def test_parse_hciconfig_keeps_a_block_with_no_address_with_mac_None():
+    # L2 (Tern batch 32): the adapter_hci report must still see this radio. failover_target drops it.
     text = "hci9:\tType: Primary\n\tUP RUNNING\n"
-    assert capture.parse_hciconfig(text) == []
+    assert capture.parse_hciconfig(text) == [{"hci": "hci9", "mac": None, "up": True}]
 
 
 def test_parse_hciconfig_empty_input_is_empty():
@@ -645,14 +645,15 @@ _HCICONFIG_NULL_ADDR = """hci1:\tType: Primary  Bus: USB
 """
 
 
-def test_parse_hciconfig_drops_the_null_bd_address():
-    """17 chars and 5 colons — it passes the SHAPE test, which is exactly why it needed its own guard."""
-    assert capture.parse_hciconfig(_HCICONFIG_NULL_ADDR) == []
+def test_parse_hciconfig_reads_the_null_bd_address_as_no_mac():
+    """17 chars and 5 colons — it passes the SHAPE test, which is exactly why it needed its own guard.
+    The radio stays listed with `mac` None (L2, Tern batch 32), so it is no failover target."""
+    assert capture.parse_hciconfig(_HCICONFIG_NULL_ADDR) == [{"hci": "hci1", "mac": None, "up": True}]
 
 
-def test_parse_hciconfig_drops_the_broadcast_bd_address():
+def test_parse_hciconfig_reads_the_broadcast_bd_address_as_no_mac():
     text = "hci4:\tType: Primary\n\tBD Address: FF:FF:FF:FF:FF:FF\n\tUP RUNNING\n"
-    assert capture.parse_hciconfig(text) == []
+    assert capture.parse_hciconfig(text) == [{"hci": "hci4", "mac": None, "up": True}]
 
 
 def test_failover_target_never_picks_the_null_address_adapter():
@@ -667,8 +668,9 @@ hci0:\tType: Primary  Bus: USB
 """
     )
     adapters = capture.parse_hciconfig(text)
-    # the null-address dongle is FIRST in hciconfig order, so an unguarded scan returns it
-    assert [a["mac"] for a in adapters] == ["AC:A7:F1:29:9D:1D"]
+    # the null-address dongle is FIRST in hciconfig order, so an unguarded scan returns it. It stays
+    # listed with mac None (L2, Tern batch 32); failover_target is the guard now.
+    assert [a["mac"] for a in adapters] == [None, "AC:A7:F1:29:9D:1D"]
     assert capture.failover_target("00:01:95:CC:53:02", adapters) == "AC:A7:F1:29:9D:1D"
 
 
