@@ -9244,11 +9244,15 @@ async def _record_adapter_hci(cfg: dict, pinned_hci, pinned_up, pinned_responds,
         hci, mac = a.get("hci") or "", (a.get("mac") or "").upper()
         if not hci or not mac:
             continue
-        t0 = _time.monotonic()
         if hci == pinned_hci:
-            up, responds = pinned_up, pinned_responds
+            # The CALLER probed this radio and holds its verdict. Nothing is probed HERE, so the
+            # duration is ABSENT: the elapsed span across two assignments is a few microseconds,
+            # which `int()` floors to a 0 ms probe that never ran.
+            up, responds, probe_ms = pinned_up, pinned_responds, None
         else:
+            t0 = _time.monotonic()
             up, responds = bool(a.get("up")), await _adapter_responds(hci)
+            probe_ms = (_time.monotonic() - t0) * 1000.0
         rows.append(
             {
                 "probed_ms": t_ms,
@@ -9257,7 +9261,7 @@ async def _record_adapter_hci(cfg: dict, pinned_hci, pinned_up, pinned_responds,
                 "pinned": hci == pinned_hci or mac == pm,
                 "up": up,
                 "responds": responds,
-                "probe_ms": (_time.monotonic() - t0) * 1000.0,
+                "probe_ms": probe_ms,
             }
         )
     # ⚠️ KEYED ON THE hci, NOT ON `pinned` — the flag above now also fires on a MAC match, so reading it
@@ -9273,7 +9277,7 @@ async def _record_adapter_hci(cfg: dict, pinned_hci, pinned_up, pinned_responds,
                 "pinned": True,
                 "up": pinned_up,
                 "responds": pinned_responds,
-                "probe_ms": None,
+                "probe_ms": None,  # nothing was probed on this row
             }
         )
     elif pm and not pinned_hci and not any(r["mac"] == pm for r in rows):
@@ -9288,7 +9292,7 @@ async def _record_adapter_hci(cfg: dict, pinned_hci, pinned_up, pinned_responds,
                 "pinned": True,
                 "up": None,
                 "responds": None,
-                "probe_ms": None,
+                "probe_ms": None,  # nothing was probed on this row
             }
         )
     _ahci.append_rows(

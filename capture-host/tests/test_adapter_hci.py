@@ -58,6 +58,40 @@ def test_row_writes_tri_state_as_empty_for_none_and_round_trips():
     assert H.parse_row("abc;hci0;M;1;1;1;1") is None, "a torn line is None, not a crash"
 
 
+def test_a_duration_for_a_probe_that_never_ran_is_written_empty_and_round_trips():
+    """0 ms is the FASTEST POSSIBLE probe, so it cannot also mean "nothing was probed"
+    (§∅). This column used to write `str(int(probe_ms))` unconditionally, so the two synthesized
+    rows and the pinned row the recorder does not re-probe all published a measured 0."""
+    r = H.row(T0, "", PIN, True, None, None, None)
+    assert r == f"{T0};;{PIN};1;;;", "the duration is empty, beside the two empty tri-states"
+    assert H.parse_row(r)["probe_ms"] is None, "and it reads back as absent, not as 0"
+    assert H.parse_row(r)["up"] is None, "the row still parses — an empty duration drops no row"
+    assert H.row(T0, "hci1", PIN, True, True, True, 0.4) == f"{T0};hci1;{PIN};1;1;1;0", (
+        "a probe that cost under a millisecond still writes its measured 0, beside two measured "
+        "tri-states — every column of a fully measured row, so no column may be read from a constant"
+    )
+
+
+def test_parse_row_declines_a_line_it_cannot_read_and_strips_the_newline_only():
+    """The width guard in `parse_row` stands between a torn last line and a wrong night verdict. Its
+    width and its stripping each need a witness.
+
+    Each assertion below separates one surviving mutant of that guard. The mutants read the field
+    count as 8, or its test as an equality, and they read `rstrip` as a stripper of letters, or of
+    whitespace, as well as of newlines."""
+    assert H.parse_row(f"{T0};hci0;{PIN};1;1;1") is None, "six fields is not a row"
+    assert H.parse_row(f"{T0};hci0;{PIN};1;1;1;3;9") is None, "eight is not a row either"
+    assert H.parse_row(f"{T0};hci0;{PIN};1;1;1;12X") is None, (
+        "a torn duration is declined — `rstrip` takes the NEWLINE off the line, never a digit's "
+        "neighbour, so no character class turns garbage into a measurement"
+    )
+    assert H.parse_row(f"{T0};hci0;{PIN};1;1;1;12\n")["probe_ms"] == 12, "and it does take the newline"
+    assert H.parse_row(f"{T0};hci0;{PIN};1;1;1; \n") is None, (
+        "a duration column of ONE SPACE is a torn line, never an absent probe — a `rstrip` widened "
+        "to whitespace empties that column, and an empty column reads as `probe_ms: None` (§∅)"
+    )
+
+
 def test_append_rows_writes_the_header_once_and_never_raises(tmp_path, caplog):
     assert H.append_rows(str(tmp_path), [H.row(T0, "hci0", PIN, True, True, True, 1)]) is True
     assert H.append_rows(str(tmp_path), [H.row(T0 + 1, "hci0", PIN, True, True, True, 1)]) is True
