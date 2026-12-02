@@ -1017,6 +1017,60 @@ def _last_row_clocks(path: str, tail_bytes: int = 4096) -> "tuple[int, float] | 
     return None
 
 
+# The resumed-file row scan, in three bounds. They are module constants so a test can shrink them and
+# reach the refusal arm below on a small file, and so no mutant of the scan can run without end.
+_SCAN_HEAD = 1 << 16  # bytes of head read in one go, where every non-row line lives
+_SCAN_BLOCK = 1 << 20  # bytes per block of the rest of the file
+_SCAN_MAX_BLOCKS = 1 << 14  # 16 GiB of blocks, past any stream file this writer produces in a night
+
+
+def _existing_rows(path: str) -> "int | None":
+    """How many DATA rows a stream file already holds, or None when it cannot be read.
+
+    A run sidecar publishes `first_index`, the position of a span's first sample IN THE STREAM FILE.
+    Its per-channel counter starts at 0, so on a RESUMED file every index was short by the rows the
+    earlier session had already written: the column named a position in a file nobody had, and the
+    rows above it in the same sidecar named real ones. This is the base that makes the whole column
+    read on one axis.
+
+    None, never 0, when the file cannot be read: an unknown base publishes an ABSENT index (§∅). A 0
+    would claim the span started at the top of a file it did not start in, which is the one answer a
+    reader cannot tell from the truth.
+
+    Counts newlines in blocks rather than iterating lines, so the cost is a byte scan and not one
+    Python object per sample row — the sibling resume readers here are deliberately cheap for the
+    same reason (`_last_row_clocks` reads only the tail). The non-row lines are the `#` comments and
+    the header, which only ever sit at the top: a resumed file appends rows and no second header."""
+    if not os.path.exists(path):
+        return 0  # no file, no rows: the next row written is row 0. The idiom `resumed` uses as well
+    try:
+        with open(path, "rb") as fh:
+            head = fh.read(_SCAN_HEAD)
+            # The non-row prefix, by regex rather than by a hand-advanced scan: the maximal run of
+            # leading lines that open with `#` or with the header's first word. `sub` strips it and
+            # returns bytes, so the count needs no match object and no branch over a None one.
+            total = head.count(b"\n")
+            skip = total - _re.sub(rb"\A(?:(?:#|Phone)[^\n]*\n)*", b"", head).count(b"\n")
+            # 🔴 A BOUNDED SCAN, NEVER A `while True`. The mutation gate turns a `break` into a
+            # `continue`, and in a `while True` that mutant never returns: mutmut reports UNDECIDED
+            # and `mutate_diff` REFUSES the whole run, which is a verdict about nothing (CLAUDE.md
+            # §🧪). It happened to this function on PR #6588, `x__existing_rows__mutmut_38`. Every
+            # mutant of this `for` ends, so every one of them is decided.
+            for _ in range(_SCAN_MAX_BLOCKS):
+                block = fh.read(_SCAN_BLOCK)
+                if not block:
+                    break
+                total += block.count(b"\n")
+            else:
+                # The bound ran out with bytes still unread, so the row count is UNKNOWN. §∅ publishes
+                # the absence: the count the loop happened to reach would name a position that is not
+                # the one the next row takes, and no reader could tell it from a real base.
+                return None
+    except OSError:
+        return None
+    return total - skip  # `skip` counts newlines INSIDE `total`'s prefix, so this cannot go negative
+
+
 def _ns_col(sensor_ns: int | None) -> str:
     """The `sensor timestamp [ns]` field, with ABSENCE written as absence.
 
@@ -1425,6 +1479,10 @@ class _RunSidecar:
         # drift away from the stream names it claims to cover.
         base, dot, ext = path.rpartition(".")
         self.path = f"{base}RUNS.{ext}" if dot else path + "RUNS"
+        # `first_index` is a position in the STREAM file, so a sidecar opening onto a file that
+        # already holds rows starts counting where those rows end. Read ONCE, here, so `feed` stays
+        # O(1); `_existing_rows` answers None when it cannot read, and the index is then absent.
+        self._base = _existing_rows(path)
         self.stream = stream
         self.min_run = min_run
         self.annotations = annotations
@@ -1432,7 +1490,7 @@ class _RunSidecar:
         self.runs = 0
         self.errors = 0  # swallowed exceptions — isolation must not be silence
         self._open: dict[str, list] = {}  # channel -> [value, first_index, n, first_phone, last_phone]
-        self._idx: dict[str, int] = {}  # per-channel sample index, independent of row count
+        self._idx: dict[str, int] = {}  # per-channel samples THIS session fed — the `examined` census
         self._held: dict[str, list] = {}  # a closed run awaiting a possible merge across a gap
         self._gap: dict[str, list] = {}  # the candidate interruption RUN itself, if one is pending
         self._merges: dict[str, int] = {}  # spans joined across an interruption, per channel
@@ -1510,13 +1568,22 @@ class _RunSidecar:
                 return
             if cur is not None:
                 self._close_run(channel, cur)
-            self._open[channel] = [value, i, 1, phone, phone, False, None]
+            self._open[channel] = [value, self._pub_index(i), 1, phone, phone, False, None]
             self._note_sample(channel, value)
         except Exception:
             # DIAGNOSTIC PATH, ISOLATED FROM P0. The sample stream is the recording; this file is a
             # note about it. An exception here is counted and dropped, never propagated into the
             # writer — but it IS counted, because a silent isolation reads exactly like a clean run.
             self.errors += 1
+
+    def _pub_index(self, local: int) -> "int | str":
+        """A local sample index as the position it has IN THE FILE, or `""` when that is unknown.
+
+        `_idx` counts what this session fed, which is what `examined` must report. The column names a
+        row of the stream file, which is a different number the moment a session resumes onto rows it
+        did not write. An unknown base gives an EMPTY field, never 0 (§∅): a reader cannot tell a 0
+        that means "the top of the file" from a 0 that means "nobody knew"."""
+        return "" if self._base is None else self._base + local
 
     def note(self, text: str) -> None:
         """One `# ` comment line: a MEASUREMENT about the stream that is not a run.
@@ -1663,7 +1730,7 @@ class _RunSidecar:
         self,
         stream: str,
         value,
-        first_index: int,
+        first_index: "int | str",  # a str is the ABSENT form: `_pub_index` could not read the base
         n: int,
         dur_ms: float,
         closed: int,
@@ -1831,15 +1898,26 @@ class _RunSidecar:
                     f"transitions={self.transitions.get(channel, 0)} "
                     f"partial={1 if channel in partial else 0}\n"
                 )
-            # WHAT WAS EXAMINED, ALWAYS — the mechanism, not a comment.
-            #
-            # `runs=0` alone cannot distinguish "read 66,535 samples and found no qualifying span" from
-            # "was never fed a sample". Those are the same bytes and opposite facts, and the second one
-            # SHIPPED: `RUN_MIN_BY_STREAM` carried `acc`/`accraw`, so every ACC stream got a sidecar
-            # reading `rule=stuck … runs=0` while `write_acc` never called `feed`. Writing the empty
-            # file is the whole point — it means "looked" — and the version that could not tell the two
-            # apart went out anyway. `examined` makes them different BYTES; a comment asserting the
-            # distinction is not a mechanism for detecting its absence.
+        except Exception:
+            self.errors += 1
+        # WHAT WAS EXAMINED, ALWAYS — the mechanism, not a comment.
+        #
+        # `runs=0` alone cannot distinguish "read 66,535 samples and found no qualifying span" from
+        # "was never fed a sample". Those are the same bytes and opposite facts, and the second one
+        # SHIPPED: `RUN_MIN_BY_STREAM` carried `acc`/`accraw`, so every ACC stream got a sidecar
+        # reading `rule=stuck … runs=0` while `write_acc` never called `feed`. Writing the empty
+        # file is the whole point — it means "looked" — and the version that could not tell the two
+        # apart went out anyway. `examined` makes them different BYTES; a comment asserting the
+        # distinction is not a mechanism for detecting its absence.
+        #
+        # 🔴 AND IT GETS ITS OWN ATTEMPT, after the channel finals and outside their `try`. It is
+        # the line that says the file LOOKED, and it is the only place `errors` is published at all —
+        # the counter lives in memory and the process exits. Riding the finals' `try`, one failed
+        # channel line took the trailer with it, so the swallowed error and the whole examined count
+        # vanished with it and the file read exactly like a sidecar that never ran (§∅). Written
+        # second, it also REPORTS that failure: `errors` is incremented above, before this line
+        # formats it.
+        try:
             self._fh.write(
                 f"# runs={self.runs} errors={self.errors} "
                 f"examined={sum(self._idx.values())} channels={len(self._idx)}\n"
@@ -2163,9 +2241,11 @@ class StreamWriter:
         # examined=0`, which is indistinguishable from "looked and found nothing" (see the `examined`
         # counter in `_RunSidecar.close`). The channel label is this stream's own value column, so a
         # run row can never name a column the data file does not have.
-        if self._runs is not None:
+        #
+        # IT FOLLOWS THE ROW, and only a landed row is fed: the sidecar describes the FILE.
+        landed = self._row(f"{_phone_ts(phone)};{sensor_ns};{self._rel_ms(sensor_ns)};{uv}\n", phone)
+        if landed and self._runs is not None:
             self._runs.feed("ecg [uV]", uv, phone)
-        self._row(f"{_phone_ts(phone)};{sensor_ns};{self._rel_ms(sensor_ns)};{uv}\n", phone)
 
     def write_acc(self, phone: _dt.datetime, sensor_ns: int | None, t_ms: float, x: int, y: int, z: int) -> None:
         # ACC carries the SAME two clocks the other PMD streams do, and this row emits both of them.
@@ -2173,14 +2253,14 @@ class StreamWriter:
         # "nobody looked" — the §∅ distinction `SEAM_FED_WRITERS` exists to keep. The ring's raw ACC
         # hands `None`, and `feed` returns at its first line for that sample.
         self._seams.feed(phone, sensor_ns)
-        self._row(f"{_phone_ts(phone)};{_ns_col(sensor_ns)};{x};{y};{z}\n", phone)
+        landed = self._row(f"{_phone_ts(phone)};{_ns_col(sensor_ns)};{x};{y};{z}\n", phone)
         # ACC feeds the run sidecar like the optical streams do. It was CREATING a sidecar and never
         # feeding it — `RUN_MIN_BY_STREAM` carries `acc`/`accraw`, so the file existed, said
         # "rule=stuck … runs=0" and had looked at nothing. An honest-empty file and a file that never
         # ran are the same bytes; the whole point of writing the empty one is that it means "looked".
         # The ring's ACC is also the case the hold classifier exists for, and it can only classify a
-        # stream it is fed.
-        if self._runs is not None:
+        # stream it is fed. A refused row is fed to nothing: three axes of a sample that is in no file.
+        if landed and self._runs is not None:
             for _lbl, _v in zip(self._axis_labels, (x, y, z)):
                 self._runs.feed(_lbl, _v, phone)
 
@@ -2207,8 +2287,8 @@ class StreamWriter:
         the Verity. A two-wavelength row is neither, and squeezing it through the count would make the
         header and the row shape drift apart, which is the exact failure `ppg1` exists to prevent."""
         self._seams.feed(phone, sensor_ns)
-        self._row(f"{_phone_ts(phone)};{_ns_col(sensor_ns)};{ch0};{ch1};{motion}\n", phone)
-        if self._runs is not None:  # both optical channels; `motion` is not an optical wave
+        landed = self._row(f"{_phone_ts(phone)};{_ns_col(sensor_ns)};{ch0};{ch1};{motion}\n", phone)
+        if landed and self._runs is not None:  # both optical channels; `motion` is not an optical wave
             self._runs.feed("channel 0", ch0, phone)
             self._runs.feed("channel 1", ch1, phone)
 
@@ -2225,14 +2305,15 @@ class StreamWriter:
         # already-captured replicated file, and for a future device that replicates.)
         cols = list(ch)
         if len(cols) == 1:
-            self._row(f"{_phone_ts(phone)};{sensor_ns};{cols[0]}\n", phone)
+            landed = self._row(f"{_phone_ts(phone)};{sensor_ns};{cols[0]}\n", phone)
         else:
             c0, c1, c2 = cols[:3]
-            self._row(f"{_phone_ts(phone)};{sensor_ns};{c0};{c1};{c2};{ambient}\n", phone)
+            landed = self._row(f"{_phone_ts(phone)};{sensor_ns};{c0};{c1};{c2};{ambient}\n", phone)
         # Run tracking follows the SAME column count the row above wrote, so the sidecar can never
         # describe a layout the file does not have. `ambient` is excluded: it is not an optical wave,
-        # and a held ambient reading is not the absence this rule is looking for.
-        if self._runs is not None:
+        # and a held ambient reading is not the absence this rule is looking for. A row the disk
+        # refused is not tracked at all, for the same reason: no column of it reached the file.
+        if landed and self._runs is not None:
             for _i, _v in enumerate(cols[:1] if len(cols) == 1 else cols[:3]):
                 self._runs.feed(f"channel {_i}", _v, phone)
 
@@ -2253,15 +2334,21 @@ class StreamWriter:
         packet counter to the counter-gap sidecar; the frame itself is never changed. A frame with no
         trusted counter breaks the chain, so the next step is unexamined rather than read across it."""
         self._seams.feed(phone, sensor_ns)
-        runs = cast(_CounterGapSidecar, self._runs)  # a `muse` StreamWriter always builds its counter-gap sidecar
-        dur_ms = None if self._prev_phone is None else (phone - self._prev_phone).total_seconds() * 1000.0
-        runs.count_step(phone, self._prev_counter, counter, dur_ms)
-        self._prev_counter, self._prev_phone = counter, phone
-        self._row(
+        landed = self._row(
             f"{_phone_ts(phone)};{_ns_col(sensor_ns)};{'' if counter is None else counter};"
             f"{len(payload)};{payload.hex()}\n",
             phone,
         )
+        # 🔴 THE STEP IS TAKEN ON THE FILE, never on the notification. A frame the disk refused is
+        # ABSENT FROM THE FILE, so the chain does not advance over it: the next frame that lands steps
+        # from the last one a reader can find, and its row reports the hole the file really has.
+        # Stepping over a lost frame would write a clean +1 across that hole instead (§∅).
+        if not landed:
+            return
+        runs = cast(_CounterGapSidecar, self._runs)  # a `muse` StreamWriter always builds its counter-gap sidecar
+        dur_ms = None if self._prev_phone is None else (phone - self._prev_phone).total_seconds() * 1000.0
+        runs.count_step(phone, self._prev_counter, counter, dur_ms)
+        self._prev_counter, self._prev_phone = counter, phone
 
     def write_muse_motion(self, phone: _dt.datetime, sensor_ns: int | None, index: int | None, values) -> None:
         """One decoded motion sample: six channels in WIRE ORDER, in raw counts, with BOTH clocks.
@@ -2275,6 +2362,14 @@ class StreamWriter:
         what the first field triple measured at one instant; it is not a verdict on the night, and it
         never gates the recording. The axes are therefore FOUND by gravity and NAMED nowhere."""
         self._seams.feed(phone, sensor_ns)
+        cols = ["" if i >= len(values) else str(values[i]) for i in range(len(_muse.MOTION_LABELS))]
+        landed = self._row(f"{_phone_ts(phone)};{_ns_col(sensor_ns)};{';'.join(cols)}\n", phone)
+        # 🔴 BOTH ANNOTATIONS BELOW DESCRIBE A ROW OF THE FILE, so a row the disk refused gets
+        # neither. The chain does not step over it (see `write_muse`), and `scope=first-sample` keeps
+        # naming the first sample a reader can find — a gravity reading of a row that is in no file
+        # could never be checked against the row it claims to measure (§∅).
+        if not landed:
+            return
         runs = cast(_CounterGapSidecar, self._runs)  # a `musemotion` writer always builds one
         dur_ms = None if self._prev_phone is None else (phone - self._prev_phone).total_seconds() * 1000.0
         runs.count_step(phone, self._prev_counter, index, dur_ms)
@@ -2289,8 +2384,6 @@ class StreamWriter:
                 f"within_tol={'' if ok is None else int(ok)} tol_g={_muse.MOTION_GRAVITY_TOL_G} "
                 f"counts_per_g={_muse.MOTION_ACCEL_COUNTS_PER_G:.0f} scope=first-sample basis=brief-2.6"
             )
-        cols = ["" if i >= len(values) else str(values[i]) for i in range(len(_muse.MOTION_LABELS))]
-        self._row(f"{_phone_ts(phone)};{_ns_col(sensor_ns)};{';'.join(cols)}\n", phone)
 
     def write_ppi(
         self, phone: _dt.datetime, sensor_ns: int | None, hr: int, pp_ms: int, err_ms: int, flags: int
@@ -2360,7 +2453,7 @@ class StreamWriter:
         the rate") instead of reaching through to a private attribute."""
         self._seams.note_pmd(**kw)
 
-    def _row(self, text: str, phone: _dt.datetime) -> None:
+    def _row(self, text: str, phone: _dt.datetime) -> bool:
         """One sample row: counted in `rows` ONLY if it was actually written (a lost row is counted in
         `rows_lost` by the health object instead), flush cadence checked either way.
 
@@ -2368,12 +2461,21 @@ class StreamWriter:
         same reason `first_row_ms` exists: a new stream that forgot to pass it would leave its
         artifact undated, with no symptom anywhere. It is read only on the first row that LANDS — a
         row the health object could not persist is not an arrival, so a file whose opening rows were
-        all lost is dated by the first one that reached the disk."""
-        if self._health.put(self._fh, text):
+        all lost is dated by the first one that reached the disk.
+
+        🔴 RETURNS WHETHER THE ROW LANDED, and every caller that annotates the row reads it. The
+        result used to be discarded, so a row the disk refused still reached the run sidecar and the
+        counter-gap sidecar: a span or a clean counter step over a sample that is in NO file, which is
+        a manufactured reading of a stream nobody can go back and check (§∅). The seam feeds stay
+        unconditional on purpose — see `write_hr`, which feeds a device clock the row never carries,
+        because 'not recorded' and 'not observed' are different facts."""
+        landed = self._health.put(self._fh, text)
+        if landed:
             self._n += 1
             if self._first_row_ms is None:
                 self._first_row_ms = _phone_ms(phone)
         self._maybe_flush()
+        return landed
 
     def _maybe_flush(self) -> None:
         now = _time.monotonic()
