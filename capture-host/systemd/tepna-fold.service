@@ -68,8 +68,9 @@ SuccessExitStatus=0 4
 # and do not reach it by a cap that outruns its own window. The cap also ends a wedged run instead of
 # holding the timer's next firing behind it. deploy/tepna-fold.sh
 # reads this cap and stops the fold 120 s under it, so a capped run ends with a verdict rather than a
-# SIGTERM, and the newest-first dispatch decides which nights a capped run folds. Steady state fits
-# easily: 2026-12-02 folded 7 new nights in 31 min with the code digest stable.
+# SIGTERM, and the newest-first dispatch decides which nights a capped run folds. A deploy inside the
+# fold's hours ends a run sooner than this cap does: 2026-12-02 the fold stopped at a code split
+# after 4 of 58 planned nights, 2 h 45 min under the cap.
 TimeoutStartSec=9900
 
 # ── Writable paths ────────────────────────────────────────────────────────────────────────────────

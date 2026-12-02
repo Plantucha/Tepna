@@ -30,8 +30,9 @@
 # slow start, not a lost fold.
 #
 # ⚠️ AND A MOVED CODE DIGEST VOIDS EVERY NIGHT'S STAMP, so a day whose fold modules changed re-folds
-# from scratch and the cap truncates it again. Measured 2026-12-02: with the digest stable the run
-# folded 7 new nights in 31 min, against 3 h truncated on each of the two days before it.
+# from scratch and the cap truncates it again. A deploy DURING a fold is worse: 2026-12-02 the run
+# stopped at a code split after 4 of 58 planned nights, 2 h 45 min under the cap. Keep deploys out
+# of the fold's hours.
 #
 # ⚠️ AND WHY THE DEFAULT WRITES A STAMP FIRST. The timer is `Persistent=true`, so starting it after the
 # day's 10:00 has passed replays the missed firing IMMEDIATELY — a full-corpus fold in the evening,
