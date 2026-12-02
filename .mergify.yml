@@ -44,6 +44,9 @@ queue_rules:
       - base=main
       - -draft
       - label!=do-not-merge
+      # D2 (Crane decision #11235): `full-run` (tests.yml) exists only on a run that did not defer
+      # the heavy legs. A draft's deferred greens can never queue a PR.
+      - check-success=full-run
 
 merge_queue:
   mode: serial

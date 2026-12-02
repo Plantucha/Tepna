@@ -463,7 +463,16 @@ def test_the_cpap_destination_falls_back_to_the_documented_defaults(tmp_path, mo
 
     def spy_harvest(dest, base, nights, deadline):
         seen["dest"] = dest
-        return {"short": [], "errors": [], "files": 0, "bytes": 0, "nights": 0, "skipped": 0, "nights_on_card": 0}
+        return {
+            "short": [],
+            "errors": [],
+            "files": 0,
+            "bytes": 0,
+            "nights": 0,
+            "skipped": 0,
+            "nights_on_card": 0,
+            "partial": False,
+        }
 
     def spy_wifi_up(profile, timeout, guard, root=None):
         seen["profile"], seen["root"] = profile, root
@@ -741,7 +750,16 @@ def test_the_cpap_run_deadline_has_a_default(tmp_path, monkeypatch):
 
     def spy_harvest(dest, base, nights, deadline):
         seen["deadline"] = deadline
-        return {"short": [], "errors": [], "files": 0, "bytes": 0, "nights": 0, "skipped": 0, "nights_on_card": 0}
+        return {
+            "short": [],
+            "errors": [],
+            "files": 0,
+            "bytes": 0,
+            "nights": 0,
+            "skipped": 0,
+            "nights_on_card": 0,
+            "partial": False,
+        }
 
     monkeypatch.setattr(cpap_harvest, "reachable", lambda *a, **k: True)
     monkeypatch.setattr(cpap_harvest, "nights_for", lambda *a, **k: [])

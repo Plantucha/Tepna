@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="afee35a91683" data-compute-hash="e8216509edec">
+<html lang="en" data-manifest-hash="dc3ea457a329" data-compute-hash="eb4f679ea697">
 <head>
 <!--
   PpgDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-0j/nezGIVmYnj++Nh8vu+Xlzw3ZXFm6j5kqvZCyxHFc=' 'sha256-1jzVwkI1MT5YI/yHixdQMgKWMduI/vDiWSSZKkcgxKk=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-B0wjicJWpWjP44BEx8fMPqBm8gqs68DdWkg6amzikmY=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-Hjjq/dyCl54f7PO5KlTqSvb1kgh7Gm/NWD/7cWt770E=' 'sha256-IUiWAG/urJxXLAvi4o8p6WyIGtD2O8NmPGBBP1KiGI8=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-WLSf6RDbro32fr9V499zIXx05PeWHrSytiNLDT0boh4=' 'sha256-afwGKZpjb1GqnCGgmX6Rm0iXjxJ+P0wrdBzrXMsx9so=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-l9HHmTgK4VtQXtWuF7jswsBAOxjS/PGN/YjRZVwSwds=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-rAy3OLkT2VrScW5I6uVUekfDxTSIXXmvlIgYxZd96Q0=' 'sha256-rGLXpq6j83e52OeAgGBacK4aHjjThJi9JZ+3sNfxISw=' 'sha256-wYDQbx7BnjeWBpxiSXeMr45U444dBQ1yup2hvhEudhU=' 'sha256-wf4RTSM7a/w0v70WYQZ955f96BmGr4O4fzzpEnQVXuA='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-0j/nezGIVmYnj++Nh8vu+Xlzw3ZXFm6j5kqvZCyxHFc=' 'sha256-1jzVwkI1MT5YI/yHixdQMgKWMduI/vDiWSSZKkcgxKk=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-B0wjicJWpWjP44BEx8fMPqBm8gqs68DdWkg6amzikmY=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-Hjjq/dyCl54f7PO5KlTqSvb1kgh7Gm/NWD/7cWt770E=' 'sha256-IUiWAG/urJxXLAvi4o8p6WyIGtD2O8NmPGBBP1KiGI8=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-WLSf6RDbro32fr9V499zIXx05PeWHrSytiNLDT0boh4=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-l9HHmTgK4VtQXtWuF7jswsBAOxjS/PGN/YjRZVwSwds=' 'sha256-lcm1xhl0+Lp5IehOhQQZBhxLp95vDFjIR865XoXVAzQ=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-rAy3OLkT2VrScW5I6uVUekfDxTSIXXmvlIgYxZd96Q0=' 'sha256-rGLXpq6j83e52OeAgGBacK4aHjjThJi9JZ+3sNfxISw=' 'sha256-wYDQbx7BnjeWBpxiSXeMr45U444dBQ1yup2hvhEudhU=' 'sha256-wf4RTSM7a/w0v70WYQZ955f96BmGr4O4fzzpEnQVXuA='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PpgDex — Raw Optical-Pulse Analyzer · v3.3.0</title>
@@ -10760,6 +10760,21 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
   function r2n(v) {
     return v == null || !isFinite(v) ? null : r2(v);
   }
+  /* ∅ AN UNMEASURED SURGE HAS NO CONFIDENCE (row
+     `2026-12-01-three-ppgdex-and-ecgdex-sites-publish-a-floor-for-an-unmeasured-input`). Surge
+     magnitude (HR jump, bpm) → likelihood, mirroring ECGDex's mapping so the two cardiac nodes are
+     calibrated alike (R7); SQI rides alongside, not inside conf. The line read
+     `Math.min(ampBpm || 0, 24)`, so an ABSENT amplitude published 0.45 — the floor of the mapping,
+     a stated confidence for an event whose magnitude nobody measured, and indistinguishable from the
+     0.45 a real 0 bpm surge earns. `conf` null is the shape an absent fusion input already has
+     (#6530, the OxyDex depth and rise). The identical line in `ecgdex-dsp.js` takes the same refusal.
+     ⚠️ LIVED INSIDE THE EVENT BUILDER, where no test could reach it; hoisted here and exported for the
+     same reason `deriveSiteFromLayout` is — the only caller passes an amplitude computed from the
+     beat series, so the refusal is a TRAP, and a trap nothing asserts is removed by the next
+     refactor. Pure: the only capture is `r2`. */
+  function surgeConf(ampBpm) {
+    return ampBpm == null || !isFinite(ampBpm) ? null : r2(Math.max(0.45, Math.min(0.9, 0.45 + Math.min(ampBpm, 24) / 48)));
+  }
 
   // ════════════════════════════════════════════════════════════════════════
   //  BIQUAD filtering (RBJ cookbook) + zero-phase filtfilt
@@ -12952,8 +12967,14 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
           perChannel: perCh
         };
       })(),
-      sentinelRejected: sent ? sent.rejected : 0,
-      sentinelKept: sent ? sent.kept : 0,
+      /* ∅ NO SENTINEL PASS IS NOT A PASS THAT REJECTED NOTHING. These read `sent ? … : 0`, so
+         every WRIST record — where there is no O2Ring `156` marker class to judge and the scan never
+         runs — published "0 rejected, 0 kept" as a tally. That is the common case, not a foreign
+         one, and it made an unjudged record indistinguishable from a judged one that kept every row.
+         `beatMarkerSec` just below already nulls for exactly this layout, and the export projection
+         (`:7735`) now carries the null out rather than re-reading it as 0. */
+      sentinelRejected: sent ? sent.rejected : null,
+      sentinelKept: sent ? sent.kept : null,
       /* The firmware's own beat fiducials, as TIMES on the published axis. Positions, not a count —
          the same rows `sentinelRejected` tallies. Seconds rather than row indices deliberately: the
          crystal path rebuilds `relSec` underneath, so an index would not survive the rebuild, and a
@@ -13209,11 +13230,22 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
        sentinel pass would be skipped and a wrist-validated tier stamped onto a fingertip pleth, which
        is the failure the comment above this function exists to prevent. */
     if (dual) return 'finger';
+    /* ∅ NO SAMPLE COUNT, NO REPLICATION VERDICT (row
+       `2026-12-01-ppgdex-site-label-defaults-to-finger-when-the-sample-count-is-absent`). The scan
+       below read `Math.min(n || 0, …)`, so an ABSENT sample count ran the comparison zero times,
+       left `replicated` true, and returned 'finger' for any multi-channel record — stamping the
+       finger morphology tier on a 3-LED WRIST pleth, which is the mis-tier the block above says this
+       function exists to prevent. The scan decides on the DATA, and with no count there is no data to
+       decide on: that is an absence, so the site is null, exactly as it is for an unread layout at
+       `:2577`. A measured 0 samples is also no evidence of replication and takes the same refusal.
+       The single-channel and dual-wavelength arms are facts about the FORMAT, not scan results, so
+       neither is affected. */
+    if (nCh > 1 && !(typeof n === 'number' && isFinite(n) && n > 0)) return null;
     let replicated = nCh > 1;
     for (let c = 1; replicated && c < nCh; c++) {
       const a = chArr[0],
         b = chArr[c];
-      const len = Math.min(n || 0, a ? a.length : 0, b ? b.length : 0);
+      const len = Math.min(n, a ? a.length : 0, b ? b.length : 0);
       for (let i = 0; i < len; i++) {
         if (a[i] !== b[i]) {
           replicated = false;
@@ -18345,8 +18377,11 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       axisQuantizedShare: rec.hostAxis && rec.hostAxis.quantizedShare != null ? +rec.hostAxis.quantizedShare.toFixed(4) : null,
       // Sentinel bookkeeping — BOTH classes surfaced, because rejecting every 156 would punch ~7 %
       // of holes into valid signal and reporting only rejections would hide that judgement call.
-      sentinelRejected: rec.sentinelRejected || 0,
-      sentinelKept: rec.sentinelKept || 0,
+      // ∅ `|| 0` published "rejected none, kept none" for a record that never CARRIED the
+      // counters — a reloaded or foreign record, where a measured 0 and an unreported count then
+      // read alike. The live producer always writes both, so a present 0 still exports as 0.
+      sentinelRejected: rec.sentinelRejected != null ? rec.sentinelRejected : null,
+      sentinelKept: rec.sentinelKept != null ? rec.sentinelKept : null,
       // Beats dropped because their foot→peak span touched a gap (never filled, never interpolated).
       nGapBeats,
       // Intervals excluded because they STRADDLE a time discontinuity — real time the capture lost, so
@@ -18412,12 +18447,11 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       }
       return c ? r2(a / c) : null;
     }
-    // surge magnitude (HR jump, bpm) → likelihood, mirroring ECGDex's mapping so the
-    // two cardiac nodes are calibrated alike (R7). SQI rides alongside, not inside conf.
-    const surgeConf = (ampBpm) => r2(Math.max(0.45, Math.min(0.9, 0.45 + Math.min(ampBpm || 0, 24) / 48)));
     function evt(relSec, impulse, conf, meta, sqiVal) {
       const tMs = t0Ms != null ? t0Ms + Math.round(relSec * 1000) : null;
-      ev.push({ t: fmtClockSec(tMs != null ? tMs : relSec * 1000), tMs, impulse, node, conf: r2(conf), sqi: sqiVal !== undefined ? sqiVal : null, meta: meta || undefined });
+      // ∅ `r2(null)` IS 0 (see `r2n` at :133), so a refused `conf` arrived here as a measured
+      // 0 confidence and the refusal was erased by its own rounding. `r2n` carries the null out.
+      ev.push({ t: fmtClockSec(tMs != null ? tMs : relSec * 1000), tMs, impulse, node, conf: r2n(conf), sqi: sqiVal !== undefined ? sqiVal : null, meta: meta || undefined });
     }
     // hrv_drop / autonomic_surge between consecutive epochs
     for (let i = 1; i < epochs.length; i++) {
@@ -18760,6 +18794,9 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
 
   global.PPGDSP = {
     parsePPG,
+    /* ∅ Exported so the surge-confidence refusal is pinnable without a synthetic overnight run: its
+       one caller cannot produce an absent amplitude. Additive; nothing else consumes it. */
+    surgeConf,
     deviceIdentity,
     /* The site pair's two halves, exposed so a test can read them without a recording: one derives a
        site from the optical layout, the other publishes it for all three export builders. */

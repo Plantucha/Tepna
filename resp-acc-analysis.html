@@ -1526,6 +1526,10 @@ function fmtDayShort(ms) {
 function reconstructEventTMs(ev, t0Ms) {
   if (ev && typeof ev.tMs === 'number' && isFinite(ev.tMs)) return ev.tMs; // already absolute
   if (t0Ms == null || ev == null || ev.t == null) return null;
+  // D-1: a fractional stamp (`23:15:00.5`) is a legal §6 `t`; the clock spine places it. Anything it
+  // declines (a full vendor stamp in `t`) still goes through parseTimestamp below.
+  var _sk = DexClock.eventSortKeyMs(ev, t0Ms);
+  if (_sk != null) return _sk;
   var p = parseTimestamp(ev.t, { dateAnchorMs: t0Ms, prevTMs: t0Ms });
   if (!p) return null;
   var t = p.tMs;
@@ -1707,13 +1711,19 @@ function detectNode(json, filename) {
 
 /* Build the event list + window for a node-export envelope (ECGDex/GlucoDex/slim). */
 function _eventsFromEnvelope(json, node) {
-  var t0Ms = (json.recording && json.recording.startEpochMs) || json.startEpochMs || json.t0Ms || null;
+  // D-2: a legal startEpochMs of 0 is a measured instant, not an absence — finite-number test, never `||`.
+  function _fin(v) {
+    return typeof v === 'number' && isFinite(v) ? v : null;
+  }
+  var t0Ms = _fin(json.recording && json.recording.startEpochMs);
+  if (t0Ms == null) t0Ms = _fin(json.startEpochMs);
+  if (t0Ms == null) t0Ms = _fin(json.t0Ms);
   var raw = Array.isArray(json.ganglior_events) ? json.ganglior_events : Array.isArray(json.fascia_events) ? json.fascia_events : Array.isArray(json.events) ? json.events : [];
   // If no t0Ms but events carry absolute tMs, derive t0Ms from earliest.
   if (t0Ms == null) {
     var abs = raw
       .map(function (e) {
-        return e && typeof e.tMs === 'number' ? e.tMs : null;
+        return e && typeof e.tMs === 'number' && isFinite(e.tMs) ? e.tMs : null;
       })
       .filter(function (v) {
         return v != null;
@@ -2718,11 +2728,19 @@ function adaptOxyDex(json, filename) {
         }
         var tMs = t0Ms + idx * dt;
         var depth = d.depth != null ? d.depth : null;
-        var conf = clamp(0.45 + (depth != null ? Math.min(depth, 12) / 24 : 0.1), 0.4, 0.95);
+        // ∅ an absent depth is NOT a 0.1 stand-in: no measured depth, no confidence (null).
+        var conf = depth != null ? clamp(0.45 + Math.min(depth, 12) / 24, 0.4, 0.95) : null;
         // EVENT-LEXICON §1/§5: canonical desat impulse is `desat_event` (was `spo2_desaturation`).
         // The Integrator now surfaces ONE desat name for OxyDex whether it read a v2.0 stream or
         // synthesized one from a legacy bare array. Fusion still gathers both names (back-compat).
-        events.push({ tMs: tMs, t: fmtClockS(tMs), impulse: 'desat_event', node: 'OxyDex', conf: +conf.toFixed(2), meta: { depth: depth, nadir: d.nadir, durSec: d.duration, recovery: d.recovery } });
+        events.push({
+          tMs: tMs,
+          t: fmtClockS(tMs),
+          impulse: 'desat_event',
+          node: 'OxyDex',
+          conf: conf != null ? +conf.toFixed(2) : null,
+          meta: { depth: depth, nadir: d.nadir, durSec: d.duration, recovery: d.recovery }
+        });
       });
       // 3) synthesize autonomic arousals from HR spikes
       var hs = n.hr_spikes || null;
@@ -2747,13 +2765,14 @@ function adaptOxyDex(json, filename) {
         if (tMs == null && p == null && sp.idx != null) _undated++;
         if (tMs == null) return;
         var rise = sp.peak != null && sp.baseline != null ? sp.peak - sp.baseline : null;
-        var conf = clamp(0.4 + (rise != null ? Math.min(rise, 40) / 80 : 0.15), 0.4, 0.9);
+        // ∅ an absent rise is NOT a 0.15 stand-in: no measured rise, no confidence (null).
+        var conf = rise != null ? clamp(0.4 + Math.min(rise, 40) / 80, 0.4, 0.9) : null;
         events.push({
           tMs: tMs,
           t: fmtClockS(tMs),
           impulse: 'autonomic_arousal',
           node: 'OxyDex',
-          conf: +conf.toFixed(2),
+          conf: conf != null ? +conf.toFixed(2) : null,
           meta: { peak: sp.peak, baseline: sp.baseline, rise: rise, mfm: sp.mfm, spo2: sp.spo2 }
         });
       });
@@ -3380,11 +3399,15 @@ function typeApneaByEffort(recs) {
     usable: false
   };
   desats.forEach(function (d) {
-    var durMs = (d.ev.meta && d.ev.meta.durSec != null ? d.ev.meta.durSec : 10) * 1000;
+    // OxyDex's export names the length `meta.duration`, the Integrator's own synth path `meta.durSec`.
+    // ∅ No length = no window: the old 10 s default tested an unknown span and exported effortCovered.
+    var _dm = d.ev.meta || {};
+    var _dur = _dm.durSec != null ? _dm.durSec : _dm.duration != null ? _dm.duration : null;
+    var durMs = typeof _dur === 'number' && isFinite(_dur) ? _dur * 1000 : null;
     var lo = d.ev.tMs - APNEA_TYPE_LEAD_MS,
-      hi = d.ev.tMs + durMs;
+      hi = durMs == null ? null : d.ev.tMs + durMs;
     var covered = 0;
-    for (var i = 0; i < eps.length; i++) {
+    for (var i = 0; hi != null && i < eps.length; i++) {
       if (eps[i].tMs + cadMs <= lo) continue;
       if (eps[i].tMs >= hi) break;
       if (eps[i].present == null) continue; // chest ACC NOT recording — out of the denominator, never a "central"
