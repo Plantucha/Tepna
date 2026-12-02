@@ -363,6 +363,7 @@
     var b = summary && summary.bands;
     if (!b) return '<p class="eg-empty">No spectrum in this summary.</p>';
     if (b.reason) return '<p class="eg-empty">' + esc('No band summary — ' + b.reason) + '</p>';
+    if (!b.rel && b.relReason) return '<p class="eg-empty">' + esc('No band shares — ' + b.relReason + ': the five bands hold none of this night’s power') + '</p>';
     var rel = b.rel || {},
       pop = b.population || {},
       bar = '',
