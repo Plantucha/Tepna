@@ -931,7 +931,7 @@ def night_entry(
             tree = i if tree is None else tree
         companion = COMPANIONS.get(node)
         if companion is not None and tree is not None:
-            files += _expand(root, night_dir, companion[tree], scope)
+            files += _expand(root, night_dir, companion[tree])  # a date-keyed tree: `scope` never reaches this branch
         cand[node] = (sorted(set(files)), tree)
 
     for node, (patterns, primary) in NODES.items():
