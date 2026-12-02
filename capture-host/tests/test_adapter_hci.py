@@ -213,17 +213,25 @@ def test_nightqc_reads_the_rows_inside_the_session_window_only(tmp_path):
     root, night = _night(tmp_path)
     H.append_rows(str(root), [H.row(T0 + i * 60_000, "hci0", PIN, True, True, i not in (3, 4), 1) for i in range(10)])
     inside = {"sessions": [{"start": T0 // 1000, "end": T0 // 1000 + 9 * 60}]}
-    v = ok(nightqc.adapter_hci_verdict(str(night), inside), "FAIL")
+    # The timer reader is stubbed: left to its default it asks the HOST's systemctl, and the test then
+    # depends on whichever units the machine running it has (Tern batch 30, row adapter_hci-1).
+    timer = lambda: (None, None)  # noqa: E731
+    v = ok(nightqc.adapter_hci_verdict(str(night), inside, sniffer_timer=timer), "FAIL")
     assert v["result"]["polls"] == 10 and v["evidence"][2] == "2026-09-22"
     before = {"sessions": [{"start": T0 // 1000 - 3600, "end": T0 // 1000 - 60}]}
-    assert ok(nightqc.adapter_hci_verdict(str(night), before), "NOT_RUN")["result"] is None
-    assert ok(nightqc.adapter_hci_verdict(str(night), {"sessions": []}), "NOT_RUN")
-    assert ok(nightqc.adapter_hci_verdict(str(night), {}), "NOT_RUN")
+    assert ok(nightqc.adapter_hci_verdict(str(night), before, sniffer_timer=timer), "NOT_RUN")["result"] is None
+    assert ok(nightqc.adapter_hci_verdict(str(night), {"sessions": []}, sniffer_timer=timer), "NOT_RUN")
+    assert ok(nightqc.adapter_hci_verdict(str(night), {}, sniffer_timer=timer), "NOT_RUN")
 
 
 def test_nightqc_a_malformed_session_is_UNKNOWN_never_a_verdict(tmp_path):
     root, night = _night(tmp_path)
-    v = ok(nightqc.adapter_hci_verdict(str(night), {"sessions": [{"start": "x", "end": 1}]}), "UNKNOWN")
+    v = ok(
+        nightqc.adapter_hci_verdict(
+            str(night), {"sessions": [{"start": "x", "end": 1}]}, sniffer_timer=lambda: (None, None)
+        ),
+        "UNKNOWN",
+    )
     assert "ValueError" in v["reason"]
 
 
