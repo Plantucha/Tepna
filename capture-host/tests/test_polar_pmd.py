@@ -1120,3 +1120,48 @@ def test_the_two_RETIRED_header_guard_mutants_are_KILLABLE_at_the_predicate():
         assert [r for r, _p in got] != [r for r, _p in base], (
             "the difference must sit on the PREDICATE, which is the surface that refuted them"
         )
+
+
+# ── tlv_settings: the one tokenizer behind the .REC header and the START command ─────────────────────
+
+
+def test_tlv_settings_reads_each_block_with_its_own_value_width():
+    buf = (
+        b"\xee\xee"
+        + bytes([0x00, 0x02])
+        + struct.pack("<HH", 52, 55)
+        + bytes([0x04, 0x02, 3, 4])
+        + bytes([0x01, 0x01, 0x16, 0x01])
+    )
+    assert pmd.tlv_settings(buf, 2) == [(0x00, [52, 55]), (0x04, [3, 4]), (0x01, [0x0116])]
+
+
+def test_tlv_settings_starts_where_told_and_an_empty_or_short_tail_yields_nothing():
+    assert pmd.tlv_settings(b"", 0) == []
+    assert pmd.tlv_settings(bytes([0x00]), 0) == []
+    assert pmd.tlv_settings(bytes([0x00, 0x01, 0x07, 0x00]), 4) == []
+
+
+def test_tlv_settings_keeps_a_block_whose_count_is_zero_as_an_empty_list():
+    assert pmd.tlv_settings(bytes([0x02, 0x00, 0x00, 0x01, 0x34, 0x00]), 0) == [(0x02, []), (0x00, [0x34])]
+
+
+def test_tlv_settings_keeps_the_values_a_cut_block_did_carry_and_ends_there():
+    buf = bytes([0x00, 0x03]) + struct.pack("<H", 52) + b"\x37"
+    assert pmd.tlv_settings(buf, 0) == [(0x00, [52])]
+
+
+def test_tlv_settings_stops_at_the_first_block_accept_refuses_and_drops_the_rest():
+    buf = bytes([0x00, 0x01, 0x34, 0x00, 0x7F, 0x01, 0x09, 0x00, 0x01, 0x01, 0x10, 0x00])
+    seen = []
+
+    def accept(sid, count):
+        seen.append((sid, count))
+        return sid != 0x7F
+
+    assert pmd.tlv_settings(buf, 0, accept) == [(0x00, [0x34])]
+    assert seen == [(0x00, 1), (0x7F, 1)], "the scan stops at the refusal and reads nothing after it"
+
+
+def test_tlv_settings_reads_a_block_at_the_very_last_two_bytes():
+    assert pmd.tlv_settings(bytes([0x00, 0x00]), 0) == [(0x00, [])]
