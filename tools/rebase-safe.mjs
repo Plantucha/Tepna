@@ -8,6 +8,12 @@
  * ═══════════════════════════════════════════════════════════════════════════════════════════
  * REBASE ONTO origin/main WITHOUT SILENTLY REVERTING SOURCE.
  *
+ * WRITE-ROOT READING (brief WRITE-ROOT-ADOPTION-2026-11-03 §3, `pending` row 2026-12-02). The one
+ * direct write is the provenance ledger that the record carry rewrites during a rebase stop. It lands
+ * at `ROOT`, and every git call of the same rebase runs with `cwd: ROOT`, so the write and the rebase
+ * share one tree. A run by absolute path from another checkout rebases the tool's own checkout and
+ * writes there too; it never splits the two. The builders and recipes it spawns do their own writes.
+ *
  * WHY THIS EXISTS. Several sessions work this repo at once and `main` moves during every review
  * cycle, so almost every PR must rebase at least once. When it does, the conflicts are nearly always
  * in GENERATED artifacts — the two orchestrator bundles in particular are re-bundled by any change to
@@ -60,16 +66,18 @@
  *   node tools/rebase-safe.mjs --build-outputs <p…> # print the paths a rebuild on main re-earns (pr-compliance)
  *   node tools/rebase-safe.mjs --resolve <p…>  # take <onto>'s bytes for a path the BUILDERS own
  *   node tools/rebase-safe.mjs --no-build      # skip the rebuild (classification + rebase only)
+ *   node tools/rebase-safe.mjs --earn          # walker: regenerate corpus fixtures whose inputs this host holds, then earn stale stamps with verify-fixtures
  * ═══════════════════════════════════════════════════════════════════════════════════════════ */
 import { execFileSync } from 'node:child_process';
 import { parseRows as parseLedgerRows } from './residue-ids.mjs';
 import { extractVerdicts } from './pr-compliance.mjs';
-import { readFileSync, existsSync, readdirSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 import { escapeRe } from './regex-escape-core.mjs';
+import { corpusSearch } from './regen-goldens-core.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -157,9 +165,21 @@ const gitQuiet = (...a) => {
   }
 };
 
+/* THE CORPUS THIS HOST RESOLVES, as a membership test on an input basename. One resolver with
+   verify-fixtures and the regen family (`corpusSearch`), so the classifier and the run that restores
+   the bytes cannot look in two places. A `src:` input or a nested name is never a corpus file. Null
+   when no candidate directory exists, which keeps every corpus row held. */
+export function corpusOracle(dir, exists = existsSync) {
+  if (typeof dir !== 'string' || !dir || !exists(dir)) return null;
+  return (n) => typeof n === 'string' && !!n && !n.startsWith('src:') && !n.includes('/') && n !== '.' && n !== '..' && exists(join(dir, n));
+}
+function earnOracle() {
+  return corpusOracle(corpusSearch(ROOT).dir);
+}
+
 /* ── THE GENERATED SET, read from the builders that own it ──────────────────────────────────────
    Returns null if any source cannot be read — the caller then treats everything as source. */
-export function generatedSet() {
+export function generatedSet(opts = {}) {
   const bundles = new Set();
   try {
     const MG = require(join(ROOT, 'manifest-gate.js'));
@@ -228,7 +248,7 @@ export function generatedSet() {
   /* THE GOLDEN REGENERATORS, asked the same way and failing closed the same way — see
      askRegenGoldens() for the two rails and for why a held fixture stays SOURCE. Nine spawns that
      build nothing: measured 379 ms for all nine, against a rebase that rebuilds four trees. */
-  const goldens = askRegenGoldens();
+  const goldens = askRegenGoldens(opts && opts.earn ? earnOracle() : null);
   if (!goldens) return null; // FAIL CLOSED
   _recipeByFixture = new Map();
   goldens.generated.forEach((g) => {
@@ -315,20 +335,37 @@ export function parseOwnedListing(text) {
 /* The decision, separated from the spawns and the git calls so the suite drives every rail by value.
    `isTracked(name)` answers whether an input ships in THIS checkout. Returns null on an unreadable
    listing, which the caller turns into a null generated set — fail CLOSED, never an empty one. */
-export function classifyOwnedFixtures(rows, isTracked, ledgerInputs) {
+export function classifyOwnedFixtures(rows, isTracked, ledgerInputs, inCorpus = null) {
   if (!Array.isArray(rows) || typeof isTracked !== 'function') return null;
   const led = ledgerInputs && typeof ledgerInputs === 'object' ? ledgerInputs : {};
   const generated = [];
   const held = [];
   for (const r of rows) {
     if (!r || typeof r.path !== 'string' || !r.path) return null;
-    if (r.kind === 'corpus') {
-      held.push({ path: r.path, why: 'the recipe declares it corpus-backed — its input is gitignored' });
-      continue;
-    }
     const base = r.path.slice(r.path.lastIndexOf('/') + 1);
     const declared = (Array.isArray(r.inputs) ? r.inputs : []).concat(Array.isArray(led[base]) ? led[base] : []);
     const inputs = [...new Set(declared.filter((s) => typeof s === 'string' && s))];
+    if (r.kind === 'corpus') {
+      /* THE EARN RAIL (walker only, `--earn`). A corpus row is regenerable HERE only when every input
+         the recipe or the ledger declares is present in the corpus this host resolves. An undeclared
+         input is still held: "nothing declared" is not "everything present". Without `inCorpus` the
+         row is held, which is the behaviour every non-walker caller keeps. */
+      if (typeof inCorpus !== 'function') {
+        held.push({ path: r.path, why: 'the recipe declares it corpus-backed — its input is gitignored' });
+        continue;
+      }
+      if (!inputs.length) {
+        held.push({ path: r.path, why: 'corpus-backed, and neither the recipe nor the fixture ledger names an input' });
+        continue;
+      }
+      const gone = inputs.filter((n) => !inCorpus(n));
+      if (gone.length) {
+        held.push({ path: r.path, why: 'corpus-backed, and the corpus here lacks: ' + gone.join(', ') });
+        continue;
+      }
+      generated.push(r.path);
+      continue;
+    }
     if (!inputs.length) {
       held.push({ path: r.path, why: 'neither the recipe nor the fixture ledger names an input' });
       continue;
@@ -423,7 +460,7 @@ export function trackedOracle(lsFilesText) {
   return (n) => (typeof n === 'string' && n.startsWith('src:') ? paths.has(n.slice(4)) : uploads.has(n));
 }
 
-function askRegenGoldens() {
+function askRegenGoldens(inCorpus = null) {
   const files = regenRecipeFiles();
   if (!files || !files.length) return null; // FAIL CLOSED — the recipes could not be listed
   let tracked = null;
@@ -445,7 +482,7 @@ function askRegenGoldens() {
     }
     const rows = parseOwnedListing(out);
     if (!rows) return null;
-    const d = classifyOwnedFixtures(rows, tracked, led);
+    const d = classifyOwnedFixtures(rows, tracked, led, inCorpus);
     if (!d) return null;
     d.generated.forEach((p) => generated.push({ path: p, recipe: f }));
     d.held.forEach((h) => held.push({ ...h, recipe: f }));
@@ -845,6 +882,68 @@ export function classifyStamps(before, after) {
   return { staled, pre, restored };
 }
 
+/* THE BRANCH'S OWN FIXTURE RECORDS SURVIVE A LEDGER AUTO-RESOLVE (Wren #11126, #6546 twice).
+   A conflict in `provenance/<App>.json` resolves to the base copy, and the base copy has no record for
+   a fixture the BRANCH added. No regenerator puts it back: a recipe mints a record only when the
+   fixture FILE is absent, and the branch's file is present. So the record vanished and browser-gates
+   red. The carry: every record the branch's side holds that the base lacks, whose fixture file exists
+   in the tree, goes back into the resolved ledger. Each carried fixture is then handed to its recipe
+   with the auto-resolved ones, so `rerecord` refreshes its manifestHash and hashes on the rebuilt code.
+   A key in both sides keeps the base's record; the regen pass owns any refresh of it.
+   Pure: `exists(name)` answers for `uploads/<name>`. Returns null on unreadable JSON (carry nothing). */
+export function carryBranchRecords(baseText, branchText, exists) {
+  let base, branch;
+  try {
+    base = JSON.parse(baseText);
+    branch = JSON.parse(branchText);
+  } catch {
+    return null;
+  }
+  if (!base || typeof base !== 'object' || !branch || typeof branch !== 'object' || typeof exists !== 'function') return null;
+  const bf = base.fixtures && typeof base.fixtures === 'object' ? base.fixtures : {};
+  const rf = branch.fixtures && typeof branch.fixtures === 'object' ? branch.fixtures : {};
+  const carried = Object.keys(rf).filter((k) => !Object.hasOwn(bf, k) && !k.includes('/') && exists(k));
+  if (!carried.length) return { text: baseText, carried };
+  const out = { ...base, fixtures: { ...bf } };
+  for (const k of carried) out.fixtures[k] = rf[k];
+  return { text: JSON.stringify(out, null, 2) + '\n', carried };
+}
+
+/* THE EARN STEP (`--earn`, walker only). A rebase onto a moved spine stales every stamp whose compute
+   closure moved, and CI then reds `verify:fixture-currency` on a branch whose code is fine (measured
+   2026-12-02: #6530, 5 Integrator fixtures, after #6524 moved clock.js). The remedy is a corpus run,
+   and the walker's host has the corpus, so it runs it. verify-fixtures is still the only writer of
+   `verifiedUnder`, and it refuses on a red suite or an absent input — so a stamp is earned or the
+   step stops, never copied. A stop prints one ✕ line, which the walker quotes in its alert.
+   Pure part: the stale keys of a `stampStates` map. */
+export function staleStamps(after) {
+  return Object.entries(after || {})
+    .filter(([, ok]) => ok === false)
+    .map(([k]) => k);
+}
+async function earnStamps() {
+  let after = null;
+  try {
+    after = await stampStates(stampSnapshot());
+  } catch (e) {
+    console.error(paint('\n✕ earn: the verification stamps could not be read (' + String((e && e.message) || e) + ') — nothing may be pushed.', C.red));
+    process.exit(1);
+  }
+  const stale = staleStamps(after);
+  if (!stale.length) {
+    console.log(paint('  earn: every stamp matches its compute closure — no corpus run owed', C.grn));
+    return;
+  }
+  console.log(paint('▸ earn: ' + stale.length + ' stale stamp(s) — running verify-fixtures on the corpus', C.bold));
+  try {
+    execFileSync(process.execPath, [join(ROOT, 'tools/verify-fixtures.mjs')], { cwd: ROOT, stdio: ['ignore', 'inherit', 'inherit'] });
+  } catch {
+    console.error(paint('\n✕ verify-fixtures red after the rebase — the stamps stay stale, so nothing may be pushed.', C.red));
+    process.exit(1);
+  }
+  console.log(paint('  earn: verify-fixtures green — the stamps now name the rebuilt compute closures', C.grn));
+}
+
 async function reportStampDamage(before) {
   if (!before || !Object.keys(before).length) return;
   let after;
@@ -1046,7 +1145,7 @@ function argvSpecFor(argv) {
   if (argv[0] === '--classify') return { boolean: ['--classify'], positional: true };
   if (argv[0] === '--build-outputs') return { boolean: ['--build-outputs'], positional: true };
   if (argv[0] === '--resolve') return { boolean: ['--resolve'], valued: ['--onto'], positional: true };
-  return { boolean: ['--no-build'], valued: ['--onto'] };
+  return { boolean: ['--no-build', '--earn'], valued: ['--onto'] };
 }
 
 async function main() {
@@ -1063,7 +1162,8 @@ async function main() {
      INSIDE `main()`, never at module scope, so an importer's own flags are never judged (row
      `2026-10-30-a-module-level-guard-travels-with-the-import`). */
   refuseUnknownArgvOrExit(argv, argvSpecFor(argv), { tool: 'rebase-safe', modes: MODES_LINE });
-  const gen = generatedSet();
+  const earn = argv.includes('--earn');
+  const gen = generatedSet({ earn });
 
   /* THE REFUSAL COMES FIRST, BECAUSE `--classify` HAS A CALLER NOW. `classify()` fails closed by
      answering `source`, which is right for this tool's own rebase and WRONG as an answer to another
@@ -1186,7 +1286,10 @@ async function main() {
   const behind = git('rev-list', '--count', 'HEAD..' + onto);
   if (behind === '0') {
     console.log('  already up to date with ' + onto + ' — nothing to rebase.');
-    if (doBuild) rebuild();
+    if (doBuild) {
+      rebuild();
+      if (earn) await earnStamps();
+    }
     return;
   }
   console.log('  ' + behind + ' commit(s) behind ' + onto);
@@ -1194,6 +1297,7 @@ async function main() {
   /* The regen-owned fixtures this rebase auto-resolves, carried to the rebuild so the node's own
      regenerator puts their bytes back. Empty on a clean rebase, which costs nothing. */
   let autoResolvedFixtures = [];
+  const carriedFixtures = [];
   const r = gitQuiet('rebase', onto);
   if (!r.ok) {
     const drive = driveRebaseStops({
@@ -1202,7 +1306,17 @@ async function main() {
       take: (paths) => {
         console.log(paint('  auto-resolving ' + paths.length + ' generated artifact(s) (rebuilt below):', C.yel));
         paths.forEach((p) => console.log('    ' + p));
-        for (const p of paths) gitQuiet('checkout', onto, '--', p);
+        for (const p of paths) {
+          // Stage 3 is the commit being replayed — the branch's side of a rebase conflict.
+          const mine = /^provenance\/[^/]+\.json$/.test(p) ? gitQuiet('show', ':3:' + p) : null;
+          gitQuiet('checkout', onto, '--', p);
+          if (!mine || !mine.ok) continue;
+          const c = carryBranchRecords(readFileSync(join(ROOT, p), 'utf8'), mine.out, (k) => existsSync(join(ROOT, 'uploads', k)));
+          if (!c || !c.carried.length) continue;
+          writeFileSync(join(ROOT, p), c.text);
+          console.log(paint('    kept the branch’s record(s) in ' + p + ': ' + c.carried.join(', '), C.yel));
+          for (const k of c.carried) if (!carriedFixtures.includes('uploads/' + k)) carriedFixtures.push('uploads/' + k);
+        }
       },
       stage: (paths) => gitQuiet('add', ...paths),
       stagedEmpty: () => gitQuiet('diff', '--cached', '--quiet').ok,
@@ -1212,6 +1326,8 @@ async function main() {
     const source = drive.source;
     const generated = drive.generated;
     autoResolvedFixtures = drive.resolved.filter((p) => recipeForFixture(p));
+    // A carried record goes to its recipe too, so rerecord refreshes it on the rebuilt code.
+    for (const f of carriedFixtures) if (recipeForFixture(f) && !autoResolvedFixtures.includes(f)) autoResolvedFixtures.push(f);
     if (drive.skipped) console.log(paint('  skipped ' + drive.skipped + ' commit(s) left empty by the resolution (generated-only; rebuilt below)', C.yel));
 
     if (!drive.ok && !source.length) {
@@ -1251,6 +1367,7 @@ async function main() {
   if (doBuild) {
     console.log(paint('▸ rebuilding every generated tree from source', C.bold));
     rebuild(autoResolvedFixtures);
+    if (earn) await earnStamps();
     /* RAW, not `git()` — `git()` trims, and the leading space of an unstaged entry is load-bearing.
        See parsePorcelain's header: trimming it corrupts the first path. */
     const dirty = parsePorcelain(gitRaw('status', '--porcelain'));
