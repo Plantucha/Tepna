@@ -560,3 +560,76 @@ def test_a_frame_anchors_on_the_instant_it_is_GIVEN_not_on_now(new_york):
     assert late.civil(seam + 60).strftime("%H:%M:%S") == "01:01:00"
     assert late.civil(seam - 60).strftime("%H:%M:%S") == "00:59:00"
     assert late.shifted_rows == 1, "the pre-seam row is the one that disagrees with THIS frame"
+
+
+# ── LS1: the fold a LONG GAP leaves undecided, and the span that refuses over it ───────────────────
+# The monotonicity rule reads the series' cadence: fold 0 is the smaller step, so it wins while the
+# step it implies is shorter than the fold. Once the gap to fold 0 reaches the fold offset, fold 1
+# implies no stranger a step, and nothing in the rule decides. `rtc_drift_summary` walks with NO
+# device stamp, so it is the caller that cannot tell the difference (Tern batch 33, row LS1).
+
+AMBIG = datetime(2026, 11, 1, 1, 30)  # inside the repeated hour: two instants, an hour apart
+
+
+def test_a_fold_after_a_gap_AS_LONG_AS_THE_FOLD_is_counted_UNRESOLVED(new_york):
+    r = L.LocalStampResolver()
+    r.resolve_ms(datetime(2026, 10, 31, 23, 0, 0))  # 2.5 h before, nothing ambiguous
+    got = r.resolve_ms(AMBIG)
+    a, b = L.fold_candidates_ms(AMBIG)
+    assert b - a == 3_600_000.0, "the night must really repeat an hour"
+    assert r.ambiguous == 1
+    assert r.ambiguous_unresolved == 1, "both folds sit a full fold away, so the rule decided nothing"
+    assert got == a, "the VALUE is unchanged — fold 0 stays the choice, and the count says it was a guess"
+
+
+def test_a_fold_after_a_SHORT_gap_STAYS_DECIDED(new_york):
+    """The control. A dense series through the seam must NOT start reporting unresolved folds."""
+    r = L.LocalStampResolver()
+    # 00:55 is BEFORE the repeated hour, so it carries one instant and primes the rule cleanly.
+    r.resolve_ms(datetime(2026, 11, 1, 0, 55))
+    r.resolve_ms(datetime(2026, 11, 1, 1, 5))
+    assert r.ambiguous == 1, "only the second stamp is ambiguous"
+    assert r.ambiguous_unresolved == 0, "a 10-minute cadence still argues for fold 0"
+
+
+def test_the_gap_ONE_STEP_EITHER_SIDE_of_the_fold_offset_decides_the_count(new_york):
+    """The boundary itself, which separates `>=` from `>` and from `>` on a shifted gap."""
+    a, _ = L.fold_candidates_ms(AMBIG)
+    out = {}
+    for label, gap_ms in (("one step under", 3_599_999.0), ("exactly", 3_600_000.0), ("one step over", 3_600_001.0)):
+        r = L.LocalStampResolver()
+        r.prev_host_ms = a - gap_ms
+        r.resolve_ms(AMBIG)
+        out[label] = r.ambiguous_unresolved
+    assert out == {"one step under": 0, "exactly": 1, "one step over": 1}, out
+
+
+def _rtclog(path, stamps):
+    rows = ["%s;read;1.0;;;;" % s for s in stamps]
+    path.write_text("Phone timestamp;event;offset_s;a;b;c;d\n" + "\n".join(rows) + "\n")
+    return str(path)
+
+
+def test_rtc_drift_summary_REFUSES_the_span_and_NAMES_the_reason_when_a_fold_was_guessed(new_york, tmp_path):
+    p = _rtclog(tmp_path / "gap_RTCLOG.csv", ["2026-11-01T00:00:00.000", "2026-11-01T01:30:00.000"])
+    got = nightqc.rtc_drift_summary(p)
+    assert got["span_h"] is None, "an hour nobody measured is not a span"
+    assert got["span_h_reason"] == "unresolved-fold"
+    # The fields that need no fold still answer: absence here is NOT contagious.
+    assert got["reads"] == 2
+    assert got["drift_s"] == 0.0
+    assert got["first_offset_s"] == 1.0
+
+
+def test_rtc_drift_summary_NAMES_NO_REASON_WHEN_THE_SPAN_ANSWERS(new_york, tmp_path):
+    p = _rtclog(tmp_path / "ok_RTCLOG.csv", ["2026-10-31T22:00:00.000", "2026-10-31T23:00:00.000"])
+    got = nightqc.rtc_drift_summary(p)
+    assert got["span_h"] == 1.0
+    assert got["span_h_reason"] is None, "a reason beside a real span would read as a refusal"
+
+
+def test_rtc_drift_summary_NAMES_AN_UNPARSABLE_STAMP_APART_from_a_guessed_fold(new_york, tmp_path):
+    p = _rtclog(tmp_path / "torn_RTCLOG.csv", ["2026-10-31T22:00:00.000", "not-a-stamp"])
+    got = nightqc.rtc_drift_summary(p)
+    assert got["span_h"] is None
+    assert got["span_h_reason"] == "unparsable-stamp", "two absences, two reasons, never one borrowed"

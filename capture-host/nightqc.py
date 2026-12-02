@@ -3402,7 +3402,7 @@ def rtc_drift_summary(path: str | Sequence[str]) -> dict | None:
     when there is no readback to summarise. The daemon watches the O2Ring's RTC against the host every
     ~10 min and logs each event; STATUS keeps only the latest, so WITHOUT this the night's drift and any
     battery-reset live only in a CSV nobody opens. Fields: `reads` (periodic readbacks), `drift_s`
-    (last − first offset — the free-run the 0xC0 push corrects), `span_h` (first→last read), `resets`
+    (last − first offset — the free-run the 0xC0 push corrects), `span_h` (first→last read, `None` with `span_h_reason` when no fold could be decided or a stamp would not parse), `resets`
     (offset jumped past threshold = a battery event that silently ruins the stored .dat's timebase),
     `pushes` (0xC0 sent), `files` (sidecars pooled). Rows are `Phone timestamp;event;rtc_offset_s;…`;
     PURE-ish (reads paths).
@@ -3450,6 +3450,7 @@ def rtc_drift_summary(path: str | Sequence[str]) -> dict | None:
     if not offsets:
         return None
     span_h = None
+    span_h_reason = None
     try:
         # The endpoints alone cannot resolve a fall-back seam; walking the series with the
         # monotonicity rule can, so the span is the last resolved stamp minus the first.
@@ -3457,14 +3458,25 @@ def rtc_drift_summary(path: str | Sequence[str]) -> dict | None:
         walked = [r.resolve_ms(datetime.fromisoformat(t)) for t in times]
         t0, t1 = walked[0] / 1000.0, walked[-1] / 1000.0
         span_h = round((t1 - t0) / 3600, 1)
+        if r.ambiguous_unresolved:
+            # THE WALK GUESSED A FOLD, so this is a DIFFERENCE carrying an hour nobody measured — over
+            # 12 % of a night. These reads carry no device stamp, and a gap longer than the repeated
+            # hour leaves monotonicity nothing to decide with. A shortened span reads as a gap that
+            # never happened, so the span refuses and says why, as `file_host_span_sec` does over the
+            # same hour. `reads`, the offsets and `drift_s` are untouched: they need no fold.
+            span_h, span_h_reason = None, "unresolved-fold"
     except ValueError:
         span_h = None
+        span_h_reason = "unparsable-stamp"
     return {
         "reads": len(offsets),
         "first_offset_s": offsets[0],
         "last_offset_s": offsets[-1],
         "drift_s": round(offsets[-1] - offsets[0], 1),
         "span_h": span_h,
+        # WHY the span is absent, never a borrowed reason and never an in-range stand-in. `None` here
+        # means the span answered.
+        "span_h_reason": span_h_reason,
         "resets": resets,
         "pushes": pushes,
         "files": files,

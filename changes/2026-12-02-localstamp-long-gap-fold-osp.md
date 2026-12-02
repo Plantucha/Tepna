@@ -1,0 +1,21 @@
+---
+bump: patch
+type: fixed
+brief: none
+---
+
+A fold that no rule decided now says so, and the RTC span refuses over it.
+
+`LocalStampResolver` resolves a repeated-hour stamp by monotonicity, which reads the series' own
+cadence. The rule holds while the step it implies is shorter than the fold. After a gap that already
+reaches the fold offset, fold 1 implies no stranger a step than fold 0, so nothing decides and
+`ambiguous_unresolved` stayed at 0 over a guess. The resolved value does not move. The counter now
+reports the guess.
+
+`nightqc.rtc_drift_summary` walks those stamps with no device clock, so it is the caller that cannot
+tell a decided fold from a guessed one. Its `span_h` could read an hour short with no flag. It now
+reports `null` with a new `span_h_reason` of `unresolved-fold`, as `file_host_span_sec` refuses a
+whole file over the same hour. An unparsable stamp carries its own reason, and never a borrowed one.
+`reads`, both offsets and `drift_s` need no fold, so they still answer.
+
+Tern batch 33 row LS1 (board #11147).

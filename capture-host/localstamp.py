@@ -74,6 +74,18 @@ class LocalStampResolver:
             if dev_ms is not None and prev_offset is not None:
                 host = min((a, b), key=lambda h: abs((h - dev_ms) - prev_offset))
             elif self.prev_host_ms is not None:
+                # THE RULE RESTS ON THE SERIES' CADENCE, so it holds only while the step it implies is
+                # SHORTER than the fold itself. Straddling the previous stamp decides outright: fold 0
+                # would move the series backwards, so fold 1 is forced. With both candidates ahead,
+                # fold 0 is the smaller step and the cadence argues for it — UNTIL the gap to that
+                # nearer candidate already reaches the fold offset. Then fold 1 implies no stranger a
+                # step than fold 0 does, nothing here decides, and fold 0 is a guess wearing a
+                # decision's clothes. Count it and leave the value alone: a caller that cannot afford
+                # the hour reads the counter and refuses (`nightqc.rtc_drift_summary`), exactly as
+                # `nightqc.file_host_span_sec` refuses a whole file over the same hour.
+                nearer = min(a, b)
+                if nearer - self.prev_host_ms >= abs(b - a):
+                    self.ambiguous_unresolved += 1
                 host = a if a >= self.prev_host_ms else b
             else:
                 self.ambiguous_unresolved += 1
