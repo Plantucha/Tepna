@@ -129,6 +129,13 @@
     return (durSec / 60).toFixed(0) + ' min';
   }
 
+  /* ∅ A5 (Tern batch 62) — the Streams row read each count through `|| 0`, so a stream the parser
+     never counted published as a stream of zero kept rows. A count the parser DID make is printed,
+     including a measured 0, and an absent one is named with the em dash every other row uses. */
+  function mxRows(n) {
+    return typeof n === 'number' && isFinite(n) ? String(n) : '—';
+  }
+
   /* A6 (Tern batch 62) — an epoch with no `moving` verdict read "not recording" whatever the cause.
      The node names the cause on the epoch itself (`reason: 'blanking-run'`, motiondex-dsp.js:1486),
      so the tooltip carries it and the reader can tell a blanked span from a stream that stopped. */
@@ -404,7 +411,7 @@
            of wrong-unit severity, and a new surface inherits nothing. */
         q += row(
           'Streams',
-          'ACC ' + (summary.streams.acc || 0) + ' · GYRO ' + (summary.streams.gyro || 0) + ' · MAGN ' + (summary.streams.mag || 0) + ' · chest ' + (summary.streams.chestAcc || 0),
+          'ACC ' + mxRows(summary.streams.acc) + ' · GYRO ' + mxRows(summary.streams.gyro) + ' · MAGN ' + mxRows(summary.streams.mag) + ' · chest ' + mxRows(summary.streams.chestAcc),
           'rows the parser kept, per stream'
         );
         q += row('Recording span', mxSpan(summary.durSec), 'first to last kept sample');
@@ -425,6 +432,7 @@
     positionPop: positionPop,
     actigraphyPop: actigraphyPop,
     mxSpan: mxSpan,
+    mxRows: mxRows,
     absentEpochWhy: absentEpochWhy,
     hidePanels: hidePanels
   };

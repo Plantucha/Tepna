@@ -139653,6 +139653,7 @@
         if (
           typeof MXU.actigraphyPop !== 'function' ||
           typeof MXU.mxSpan !== 'function' ||
+          typeof MXU.mxRows !== 'function' ||
           typeof MXU.absentEpochWhy !== 'function' ||
           typeof MXU.hidePanels !== 'function' ||
           typeof MXU.renderSummary !== 'function'
@@ -139682,6 +139683,12 @@
         T.eq('A5 · ∅ an absent span is an em dash, never a zero', MXU.mxSpan(null), '—');
         T.eq('A5 · ∅ a non-finite span is an em dash too', MXU.mxSpan(NaN), '—');
         T.eq('A5 · ∅ a negative span is an em dash', MXU.mxSpan(-5), '—');
+
+        /* ── A5 · ∅ a stream the parser never counted is not a stream of zero rows ───────────── */
+        T.eq('A5 · ∅ a measured stream count of 0 prints 0', MXU.mxRows(0), '0');
+        T.eq('A5 · a counted stream prints its count', MXU.mxRows(1480), '1480');
+        T.eq('A5 · ∅ 🔴 an absent stream count is an em dash, never the old `|| 0`', MXU.mxRows(undefined), '—');
+        T.eq('A5 · ∅ a non-finite count is an em dash too', MXU.mxRows(NaN), '—');
 
         /* ── A5 · 🎫 both quality labels now RESOLVE a registry grade ──────────────────────────── */
         var MR = env.MotionRegistry;
@@ -139765,7 +139772,7 @@
           return nodes[id];
         }
         var filled = {
-          streams: { acc: 900, gyro: 0, mag: 0, chestAcc: 0 },
+          streams: { acc: 900, gyro: 0, chestAcc: 0 }, // MAGN absent on purpose: the row names it
           durSec: 1800,
           position: { hasData: true, supineFrac: 0.5, coveredEpochs: 60, track: new Array(60), dwellFrac: { supine: 0.5, left: 0.5 } },
           activity: { hasData: true, immobileFrac: 0.8, totalCounts: 12, movementIndex: 1.5, coveredEpochs: 60, epochs: [{ count: 1, moving: true }] },
@@ -139795,6 +139802,11 @@
             'A1 · CONTROL · the quality card carries the two badged rows',
             /ev-measured/.test(nodes.mxQualityCard.innerHTML) && nodes.mxQualityCard.innerHTML.indexOf('30 min') >= 0,
             nodes.mxQualityCard.innerHTML.slice(-220)
+          );
+          T.ok(
+            'A5 · ∅ the Streams row prints the measured zero and NAMES the stream nobody counted',
+            nodes.mxQualityCard.innerHTML.indexOf('ACC 900 · GYRO 0 · MAGN — · chest 0') >= 0,
+            nodes.mxQualityCard.innerHTML.slice(-260)
           );
           /* The second drop: a file the parser read no IMU sample from. It takes the empty-state
              return, which clears the KPI grid and nothing else. */
