@@ -115387,6 +115387,23 @@
           T.eq('summary-mode falls back to the RECORDED sample count, not the wall span', nS.tIdx[95] && nS.tIdx[95].secs, 720);
           T.eq('…and declares the basis it used', nS.tIdx.tIdxBasis, 'recorded-samples');
         }
+        /* Tern batch 56 B5 (OX-3). The percentages divide by `nSpo2`, the measured count. A night
+           with 3600 rows and 2880 measured gives T95 25 % = 720 s over the measured rows, and 900 s
+           over every row. The import must keep `nSpo2` and use it before `n`. */
+        var envM = JSON.parse(JSON.stringify(envS));
+        envM.stats.n = 3600;
+        envM.stats.nSpo2 = 2880;
+        var nM = (OD.loadOwnExport(envM) || {}).nights;
+        nM = nM && nM[0];
+        T.ok('ANTI-VACUITY · the nSpo2 export reloads with a T-index', !!(nM && nM.tIdx), JSON.stringify(nM && nM.tIdx));
+        if (nM && nM.tIdx) {
+          T.eq('§∅ · the import keeps the measured count beside the row count', JSON.stringify([nM.stats.n, nM.stats.nSpo2]), '[3600,2880]');
+          T.eq('§∅ · T95 seconds come from nSpo2, not from n', nM.tIdx[95] && nM.tIdx[95].secs, 720);
+          T.ok('ANTI-VACUITY · …and the row-based value differs, so this can fail', Math.round((25 / 100) * 3600) === 900, 'row-based would be 900');
+          T.eq('…the same for T90', nM.tIdx[90] && nM.tIdx[90].secs, 288);
+          T.eq('…and the basis names the measured count', nM.tIdx.tIdxBasis, 'measured-samples');
+        }
+        T.eq('§∅ · an export with no nSpo2 imports it as null, never as n', nS && nS.stats ? nS.stats.nSpo2 : 'no-night', null);
       }
 
       // ── 4 · TIER preserved (no upgrade) — the export's EMBEDDED crossNight evidence is shown verbatim ──
