@@ -56812,6 +56812,108 @@
       T.eq('ANTI-VACUITY · …and a real base still answers', D.triangularIndex([800, 800, 800, 810, 810, 790]), 2);
     });
 
+    /* ── EC-2 · DEAD TIME UNDER THE COVERAGE CUT IS NAMED, NOT MOVED (Tern batch 55 row B2) ───────
+       `buildNN` splits every inter-beat delta at `GAP_S` (10 s): above it the seconds go to `gapSec`
+       and lower the coverage, below it they go to `activeSec` and do not. A lead-off of 9 s is
+       therefore dead time that reads as covered, and six of them read 100 % coverage — while four
+       lead-offs of 12 s, the same defect one second the other side of the cut, read 97.3 %.
+
+       THE REMEDY IS AN ANNOTATION, under the owner's ruling of 2026-09-17: a DISCONTINUITY refuses,
+       reduced COVERAGE annotates. A 9 s hole is one continuous stretch of signal with a hole in it,
+       so `activeSec`, `coveragePct` and `lowCoverage` all keep their values and their meanings, and
+       the record gains `shortGapSec` and `nShortGaps` beside them. Moving the seconds instead would
+       change what every downstream tier, CVHR denominator and epoch count means. */
+    group('ECGDex §∅ — dead time under the coverage cut is ANNOTATED, never moved (EC-2)', 'ecgdex-dsp · absence-as-value · regression', function (T) {
+      var D = env.ECGDSP;
+      if (!(D && typeof D.buildNN === 'function')) {
+        T.skip('ECGDSP.buildNN not exported in this lane');
+        return;
+      }
+      // Tern's own case: 60 beats of 1000 ms with six 9 s lead-offs. SQI stays high, so the ONLY
+      // reason those intervals are out of range is the hole.
+      function plant(gapMs, nGap) {
+        var times = [],
+          rr = [],
+          sqi = [],
+          t = 0,
+          at = {};
+        for (var g = 0; g < nGap; g++) at[7 + g * 8] = 1;
+        for (var i = 0; i < 60; i++) {
+          var d = at[i] ? gapMs : 1000;
+          t += d / 1000;
+          times.push(t);
+          rr.push(d);
+          sqi.push(0.9);
+        }
+        return D.buildNN(times, rr, sqi);
+      }
+      var six9 = plant(9000, 6),
+        clean = plant(1000, 0);
+
+      /* ANTI-VACUITY FIRST, and it is the whole point of the row: the planted dead time must still
+         read as FULL coverage, or the group is measuring some other defect. */
+      T.eq('ANTI-VACUITY · six 9 s lead-offs still read 100 % coverage — the defect is intact', six9.coveragePct, 100);
+      T.eq('…and none of them is a coverage gap, because each sits under the 10 s cut', six9.nGaps, 0);
+      T.eq('…and no second moved out of activeSec', six9.activeSec, clean.activeSec + 6 * 8);
+
+      // THE ANNOTATION: the dead time inside `activeSec`, named.
+      T.eq('§∅ · the record names 6 short gaps', six9.nShortGaps, 6);
+      T.eq('…and their 54 seconds', six9.shortGapSec, 54);
+      T.eq('ANTI-VACUITY · the contiguous twin names none — a MEASURED 0, every interval examined', clean.nShortGaps, 0);
+      T.eq('…and no seconds', clean.shortGapSec, 0);
+
+      /* THE CUT, FROM BOTH SIDES. 2 s is 30 bpm, which is where `buildNN`'s own repair gate stops
+         calling an interval a heart-beat interval (`nn[k] > 2000`). A mutant that moves the cut to 1 s
+         or to 3 s fails one of these two. */
+      T.eq('a 1500 ms interval is a slow beat, not a gap — it is named in neither population', plant(1500, 6).nShortGaps, 0);
+      T.eq('…and a 2500 ms interval is not a beat at any rate, so it IS named', plant(2500, 6).nShortGaps, 6);
+
+      /* NO DOUBLE COUNTING at the other cut: 12 s is a coverage gap, so it belongs to `nGaps` alone
+         and the coverage really does fall. This is the case Tern reports at 97.3 %. */
+      var four12 = plant(12000, 4);
+      T.eq('a 12 s lead-off is a coverage gap, counted once', four12.nGaps, 4);
+      T.eq('…and never also a short gap', four12.nShortGaps, 0);
+      T.ok('…and the coverage falls for it, as it already did', four12.coveragePct < 100, 'coveragePct=' + four12.coveragePct);
+
+      /* THE WHOLE POPULATION. Every delta lands in exactly one of three places, so the three counts
+         plus the clean beats account for every interval. A plant with both kinds proves it. */
+      var both = D.buildNN(
+        (function () {
+          var times = [],
+            t = 0;
+          for (var i = 0; i < 20; i++) {
+            t += i === 5 ? 9 : i === 12 ? 12 : 1;
+            times.push(t);
+          }
+          return times;
+        })(),
+        (function () {
+          var rr = [];
+          for (var i = 0; i < 20; i++) rr.push(i === 5 ? 9000 : i === 12 ? 12000 : 1000);
+          return rr;
+        })(),
+        (function () {
+          var sq = [];
+          for (var i = 0; i < 20; i++) sq.push(0.9);
+          return sq;
+        })()
+      );
+      T.eq('one 9 s hole and one 12 s hole — one of each, never one counted twice', JSON.stringify([both.nGaps, both.nShortGaps]), JSON.stringify([1, 1]));
+      T.eq('…and the short one contributes its 9 s, the long one none of its 12', both.shortGapSec, 9);
+
+      // The row and the export carry the pair, or the annotation reaches no reader.
+      var src = env.sources && env.sources['ecgdex-dsp.js'];
+      if (typeof src === 'string') {
+        T.ok('the analyze row carries shortGapSec beside activeMin', /shortGapSec:\s*nnRes\.shortGapSec/.test(src), 'ecgdex-dsp.js analyze row');
+        T.ok('…and the export carries the pair beside its gap count', /shortGaps:\s*r\.nShortGaps/.test(src) && /shortGapSec:\s*r\.shortGapSec/.test(src), 'ecgdex-dsp.js quality block');
+        /* ONE CUT, ONE QUESTION. `SHORT_GAP_S` and the repair gate's ceiling both answer "which
+           interval is not a heart-beat interval". The file's own comment at the `GAP_S` hoist warns
+           that two constants for one question eventually diverge, so this pins them together. */
+        T.ok('the annotation cut is 2 s', /SHORT_GAP_S\s*=\s*2\b/.test(src), 'ecgdex-dsp.js constant block');
+        T.ok('…and the repair gate still stops at the same 2000 ms', /nn\[k\]\s*>\s*2000/.test(src), 'ecgdex-dsp.js buildNN repair gate');
+      }
+    });
+
     group('ECGDex parseECG — mean-interval fs + raw-gap accounting (DEEP-AUDIT-II §4.3/§4.2)', 'ecgdex-dsp', function (T) {
       var D = env.ECGDSP;
       if (!(D && typeof D.parseECG === 'function')) {

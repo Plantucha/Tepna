@@ -68,6 +68,8 @@
     "spanMin": 1,
     "gapMin": 0,
     "gaps": 0,
+    "shortGaps": 0,
+    "shortGapSec": 0,
     "lowCoverage": false,
     "correctionRatePct": 0,
     "beatsCorrected": 0,
