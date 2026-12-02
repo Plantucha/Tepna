@@ -9,8 +9,21 @@
 (function () {
   'use strict';
   var PTS = []; // {age, ahi, rmssd, sev, cpap}
+  /* ∅ A job that THREW posts `{ type:'done', error }` with no `result` (cohort-worker.js), and this
+     page advanced `pdone` and the progress bar over it, so the run finished as `done · N nights`
+     over a population quietly smaller than `N` with nothing beside it. Failed jobs are reduced
+     COVERAGE, so they are ANNOTATED, not refused (CLAUDE.md §∅, owner ruling 2026-09-17). Same
+     remedy as `qrs-yield-analysis.js`'s `JOB_ERRORS`. The array rides the checkpoint, so a resumed
+     run reports the failures of the WHOLE population its rows came from, not just this session's. */
+  var JOB_ERRORS = [];
   var pend = new Map(),
     seq = 1;
+
+  /* The annotation every status line carries: a run that lost jobs says so beside its N, and names
+     the first reason a reader can act on. Silent when nothing failed. */
+  function jobNote() {
+    return JOB_ERRORS.length ? ' · ' + JOB_ERRORS.length + ' job(s) FAILED and contributed no patient — first: ' + JOB_ERRORS[0] : '';
+  }
 
   function $(id) {
     return document.getElementById(id);
@@ -114,7 +127,9 @@
       saa += da * da;
       sbb += db * db;
     }
-    return saa && sbb ? sab / Math.sqrt(saa * sbb) : 0;
+    /* ∅ Zero variance on either side leaves the correlation UNDEFINED, not 0. A published 0 reads
+       as a measured absence of association, which is the one thing this data cannot say. */
+    return saa && sbb ? sab / Math.sqrt(saa * sbb) : null;
   }
   // multiple OLS: y ~ design rows (incl. intercept col). Returns coefficients + inference.
   var olsFit = AnalysisStats.olsFit;
@@ -252,9 +267,11 @@
     if (resumeCk && resumeCk.ver === ver && resumeCk.N === N && resumeCk.nextSeed < N && Array.isArray(resumeCk.pts)) {
       PTS = resumeCk.pts;
       startSeed = resumeCk.nextSeed;
+      JOB_ERRORS = Array.isArray(resumeCk.jobErrors) ? resumeCk.jobErrors : [];
       setStatus('resuming ' + startSeed + '/' + N + ' (' + PTS.length + ' nights so far)…', 'run');
     } else {
       PTS = [];
+      JOB_ERRORS = [];
       await ckptClear();
     }
     // PARALLEL: each worker generates + scores a whole patient off the main thread; K lanes
@@ -275,6 +292,7 @@
         if (seed >= N) return;
         var m = await runSeed(rec, seed);
         pdone++;
+        if (m && m.error) JOB_ERRORS.push(String(m.error));
         if (m && m.result) {
           var res = m.result,
             prof = res.meta && res.meta.profile,
@@ -296,13 +314,13 @@
           var el = (performance.now() - t0) / 1000;
           lastRate = pdone / el;
           setProg(totalDone / N);
-          setStatus('patient ' + totalDone + '/' + N + ' · ' + rdy.length + '× · ' + lastRate.toFixed(0) + ' pt/s · ETA ' + fmtETA((N - totalDone) / (lastRate || 1)), 'run');
+          setStatus('patient ' + totalDone + '/' + N + ' · ' + rdy.length + '× · ' + lastRate.toFixed(0) + ' pt/s' + jobNote() + ' · ETA ' + fmtETA((N - totalDone) / (lastRate || 1)), 'run');
           await new Promise(function (r) {
             setTimeout(r, 0);
           });
         }
         // periodic durable checkpoint (fire-and-forget; throttled)
-        if (pdone % 256 === 0) ckptSave({ ver: ver, N: N, nextSeed: nextSeed, pts: PTS, savedAt: Date.now() });
+        if (pdone % 256 === 0) ckptSave({ ver: ver, N: N, nextSeed: nextSeed, pts: PTS, jobErrors: JOB_ERRORS, savedAt: Date.now() });
       }
     }
     await Promise.all(rdy.map(lane));
@@ -310,15 +328,24 @@
     lockRelease();
     var elapsed = (performance.now() - t0) / 1000;
     if (!CANCEL) await ckptClear();
-    else ckptSave({ ver: ver, N: N, nextSeed: nextSeed, pts: PTS, savedAt: Date.now() });
+    else ckptSave({ ver: ver, N: N, nextSeed: nextSeed, pts: PTS, jobErrors: JOB_ERRORS, savedAt: Date.now() });
     try {
       localStorage.setItem('hrvconf_ptPerSec', String(pdone / Math.max(0.001, elapsed)));
     } catch {}
     setProg(1);
     if ($('cancel')) $('cancel').style.display = 'none';
     setStatus(
-      (CANCEL ? 'cancelled — partial · ' : 'done · ') + PTS.length + ' nights · ' + (startSeed + pdone) + ' pt in ' + fmtETA(elapsed) + ' (' + (pdone / Math.max(0.001, elapsed)).toFixed(0) + ' pt/s)',
-      CANCEL ? 'idle' : 'done'
+      (CANCEL ? 'cancelled — partial · ' : 'done · ') +
+        PTS.length +
+        ' nights · ' +
+        (startSeed + pdone) +
+        ' pt in ' +
+        fmtETA(elapsed) +
+        ' (' +
+        (pdone / Math.max(0.001, elapsed)).toFixed(0) +
+        ' pt/s)' +
+        jobNote(),
+      CANCEL || JOB_ERRORS.length ? 'idle' : 'done'
     );
     try {
       updEta();
@@ -443,7 +470,8 @@
         fit.df +
         ' · 95% CI normal approx.<br>' +
         'Mean-centred predictors; r(age, AHI) = ' +
-        rAA.toFixed(2) +
+        /* ∅ `pearson` refuses on zero variance, so this reads the refusal instead of throwing. */
+        (rAA != null ? rAA.toFixed(2) : 'not measured') +
         ' (both retained — partial, not marginal, effects).<br>' +
         'Scaled: <span style="color:var(--blue)">' +
         perDecade.toFixed(1) +
@@ -474,8 +502,12 @@
         return p.rmssd;
       })
     );
+    /* ∅ With NO healthy arm there is no age reference to adjust against. The fallback was the
+       cohort mean of `ys`, which makes every residual the raw value shifted by one constant: the
+       ROC is then IDENTICAL to the raw ROC, and the page reported an adjusted AUC that had adjusted
+       for nothing. An absent reference refuses, and the adjusted arm reports the refusal. */
     var expectedFor = function (age) {
-      return ref ? ref.slope * age + ref.intercept : mean(ys);
+      return ref ? ref.slope * age + ref.intercept : null;
     };
 
     // ROC — full-N threshold sweep (NOT subgroups): raw rMSSD vs age-adjusted residual
@@ -485,11 +517,13 @@
     var rawScore = PTS.map(function (p) {
       return -p.rmssd;
     });
+    var adjRefused = !ref;
     var adjScore = PTS.map(function (p) {
-      return -(p.rmssd - expectedFor(p.age));
+      var e = expectedFor(p.age);
+      return e == null ? null : -(p.rmssd - e);
     });
     var rRaw = roc(rawScore, pos),
-      rAdj = roc(adjScore, pos);
+      rAdj = adjRefused ? { auc: null, pts: [] } : roc(adjScore, pos);
     $('hAuc').textContent = (rRaw.auc != null ? rRaw.auc.toFixed(2) : '—') + ' → ' + (rAdj.auc != null ? rAdj.auc.toFixed(2) : '—');
     $('rocTag').textContent = 'AUC ' + (rRaw.auc != null ? rRaw.auc.toFixed(2) : '—') + '→' + (rAdj.auc != null ? rAdj.auc.toFixed(2) : '—');
 
@@ -505,6 +539,8 @@
 
     RESULT = {
       n: n,
+      jobErrors: JOB_ERRORS.length,
+      jobErrorFirst: JOB_ERRORS.length ? String(JOB_ERRORS[0]) : null,
       model: fit
         ? { terms: ['intercept', 'age', 'ahi', 'age_x_ahi'], beta: fit.beta, se: fit.se, t: fit.t, p: fit.p, ci: fit.ci, r2: fit.r2, adjR2: fit.adjR2, df: fit.df, centered: { age: mAge, ahi: mAhi } }
         : null,

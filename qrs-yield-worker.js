@@ -113,8 +113,12 @@ var READY = false;
 var TOL = 0.12; // beat-match tolerance (s) after PAT lag correction
 
 // ── helpers ──
+/* ∅ An empty list has no median. Returning 0 published a LAG OF 0 ms — a legal, and the most
+   flattering, value — for a window where the detector found no beats at all, so a total miss read as
+   perfect timing (CLAUDE.md §∅: `0` is never a stand-in for an unmeasured value). The sole caller is
+   `matchWindow`'s PAT lag below, which now refuses with it. */
 function median(a) {
-  if (!a.length) return 0;
+  if (!a.length) return null;
   var s = a.slice().sort(function (x, y) {
     return x - y;
   });
@@ -186,7 +190,13 @@ function matchWindow(truth, det, winStartRel, tl) {
     }
     if (isFinite(best)) deltas.push(best);
   }
-  var lag = deltas.length ? median(deltas) : 0;
+  /* `deltas` is empty exactly when one side of the match has no beats: no detected beat (a total
+     detector miss) or no true beat in the window. There is no lag to measure, so `lag` is null and
+     `lagMs` publishes null. The two matching loops below still need a NUMBER, and 0 is correct for
+     them precisely because they cannot match anything: each iterates the side that is empty, or
+     compares against it. Keeping the two apart is what stops the refusal from changing recall. */
+  var lag = median(deltas);
+  var lagForMatch = lag == null ? 0 : lag;
 
   // 2) recall — for each true beat, is there a detected beat within TOL of (true + lag)?
   var rec = { apnea: { tot: 0, hit: 0 }, clean: { tot: 0, hit: 0 } };
@@ -194,7 +204,7 @@ function matchWindow(truth, det, winStartRel, tl) {
     var ti = truth.t[i],
       hit = false;
     for (var k = 0; k < det.t.length; k++) {
-      if (Math.abs(det.t[k] - ti - lag) <= TOL) {
+      if (Math.abs(det.t[k] - ti - lagForMatch) <= TOL) {
         hit = true;
         break;
       }
@@ -212,7 +222,7 @@ function matchWindow(truth, det, winStartRel, tl) {
     var dk = det.t[k],
       m = false;
     for (var i = 0; i < truth.t.length; i++) {
-      if (Math.abs(dk - truth.t[i] - lag) <= TOL) {
+      if (Math.abs(dk - truth.t[i] - lagForMatch) <= TOL) {
         m = true;
         break;
       }
@@ -231,7 +241,7 @@ function matchWindow(truth, det, winStartRel, tl) {
       }
     }
   }
-  return { recall: rec, prec: prec, sqiApnea: sqiApnea, sqiClean: sqiClean, lagMs: Math.round(lag * 1000) };
+  return { recall: rec, prec: prec, sqiApnea: sqiApnea, sqiClean: sqiClean, lagMs: lag == null ? null : Math.round(lag * 1000) };
 }
 
 // ── ECG arm ──
