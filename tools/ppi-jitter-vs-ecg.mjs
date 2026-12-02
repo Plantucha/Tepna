@@ -929,7 +929,9 @@ const USAGE =
 
 function selftest() {
   let fail = 0;
+  let total = 0;
   const ok = (n, c, d) => {
+    total++;
     console.log((c ? '  ok   ' : '  FAIL ') + n + (d != null && !c ? '  — ' + d : ''));
     if (!c) fail++;
   };
@@ -1013,6 +1015,52 @@ function selftest() {
   );
   ok('a non-consecutive pair contributes no jitter sample (too few ⇒ null)', gj === null, JSON.stringify(gj));
   ok('sd is the SAMPLE sd (÷ n−1)', Math.abs(sd([800, 900]) - Math.sqrt(5000)) < 1e-9);
+  /* THE REFUSALS AND BOUNDS OF ppi-match.mjs. Each leg below is a distinguishing input from the
+     2026-12-01 mutation sweep (Tern batch 19, unit A): the arithmetic above was pinned, the vocabulary of
+     "not measured" was not, and each mutant turned a refusal into a number. */
+  ok('a 100 ms offset is outside the 75 ms match tolerance (§3.3)', matchBeats([1000], [900], 0).length === 0);
+  ok('…and a 60 ms offset is inside it', JSON.stringify(matchBeats([1000], [940], 0)) === '[{"fi":0,"ei":0}]');
+  const steady = (n, gapMs) => Array.from({ length: n }, (_, i) => i * gapMs);
+  ok('an envelope over two beats is absent (fewer than 8 finite samples), not an array', hrEnvelope([1000, 2000], 0, 5000) === null);
+  // t0 = 500 puts the first interval's beat (1000 ms) in bin 0, so n bins of a steady 1 Hz train hold n finite samples
+  ok('…eight bins of a steady 1 Hz train are enough for one', Array.isArray(hrEnvelope(steady(9, 1000), 500, 8500)));
+  ok('…while seven bins are one short of it', hrEnvelope(steady(9, 1000), 500, 7500) === null);
+  ok('beats 5 s apart are a dropout, not a 12 bpm heart rate — the envelope is absent', hrEnvelope(steady(9, 5000), 0, 40000) === null);
+  ok('a peak vertex outside its own bracket is not shifted: [0,1,10] at index 1 stays 1', JSON.stringify(refinePeaks([0, 1, 10], [1])) === '[1]');
+  ok(
+    'a true parabola peak is still refined inside the bracket',
+    Math.abs(refinePeaks([0, 3, 4, 3, 0], [2])[0] - 2) < 1e-9 && refinePeaks([0, 4, 5, 0], [2])[0] > 1.5 && refinePeaks([0, 4, 5, 0], [2])[0] < 2
+  );
+  {
+    // A 2-bin pulse against a 1-bin delta correlates equally at lags k and k+1 (a TIE). The parabola vertex then sits
+    // exactly on the half-bin edge, which is not inside the bracket, so the lag stays on the coarse bin.
+    const pulse = Array(16).fill(0),
+      delta = Array(16).fill(0);
+    pulse[8] = pulse[9] = 1;
+    delta[8] = 1;
+    const lagTie = envelopeLagMs(pulse, delta);
+    ok(
+      'a tied envelope correlation does not shift the lag by half a bin (vertex on the bracket edge is refused)',
+      lagTie && lagTie.lagMs === lagTie.coarseMs && lagTie.lagMs === 1000,
+      JSON.stringify(lagTie)
+    );
+  }
+  ok('a window with NO finger beat has no rate agreement (null), not a ratio of 0', rateAgreement([], [1000, 2000], 0, 300000) === null);
+  ok('…and a window with no ECG beat has none either', rateAgreement([1000, 2000], [], 0, 300000) === null);
+  const ra = rateAgreement([1000, 2000, 3000], [1000, 2000], 0, 60000);
+  ok('a window with beats on both sides reports ratio and both rates', ra && ra.ratio === 1.5 && ra.fingerBpm === 3 && ra.ecgBpm === 2, JSON.stringify(ra));
+  {
+    // finger: 9 beats 1 s apart. ECG: the same nine plus ONE extra beat, so the matched ECG indices skip one.
+    const fing = steady(9, 1000);
+    const ecgX = [...fing.slice(0, 4), 3500, ...fing.slice(4)];
+    const pr = matchBeats(fing, ecgX, 0);
+    ok(
+      'an interval that spans a missed ECG beat is not a jitter sample (7 left, under the 8 needed ⇒ null)',
+      pr.length === 9 && ppiJitterMs(fing, ecgX, pr) === null,
+      JSON.stringify(ppiJitterMs(fing, ecgX, pr))
+    );
+    ok('…while the same nine beats without the extra one give 8 samples of 0 ms', ppiJitterMs(fing, fing, matchBeats(fing, fing, 0)).n === 8);
+  }
   ok('quantile interpolates — IQR is not a nearest-rank approximation', quantile([1, 2, 3, 4], 0.25) === 1.75, String(quantile([1, 2, 3, 4], 0.25)));
   /* ══ §POOLING'S LEGS. The tail is asserted against VALUES, not against itself, because the whole
      reason it exists is that the textbook approximation reads nought in the range the paper quotes. */
@@ -1666,7 +1714,7 @@ function selftest() {
     ok('a walk that cannot read a directory collects the reason instead of swallowing it', got.length === 0 && errs.length === 1 && typeof errs[0].reason === 'string' && errs[0].reason.length > 0);
   }
 
-  console.log(fail ? '\nselftest: ' + fail + ' FAILED' : '\nselftest: all green');
+  console.log(fail ? '\nselftest: ' + fail + ' FAILED' : '\nselftest: all green — ' + total + ' assertions passed');
   return fail;
 }
 if (SELFTEST) process.exit(selftest());
