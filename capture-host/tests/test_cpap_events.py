@@ -203,6 +203,19 @@ def test_parse_keeps_a_bool_or_string_value_OUT_of_the_numeric_slot():
     assert rows[2]["report_time"] is None, "a non-string reportTime is absent, not coerced"
 
 
+def test_a_BAD_element_costs_ITSELF_and_every_later_event_in_the_same_notification_still_parses():
+    """`continue` at `cpap_events.py:94`, never `break`. Every element of the refusal fixture above
+    is bad, so `break` reads the same there: a device that sent one junk element first would lose
+    the whole notification, and the suite would stay green (Tern E3, board #10966)."""
+    rows = E.parse_event_notification({"dataId": "_ZLE", "events": [1, _zle(0, "a"), None, _zle(1, "b"), "x"]}, 2.0)
+    assert [r["report_time"] for r in rows] == ["a", "b"], "the junk elements cost themselves only"
+    assert [r["value"] for r in rows] == [0, 1]
+    r = E.EventRecorder()
+    r.mark_trigger("start", host_epoch=1.0)
+    r.note({"dataId": "_ZLE", "events": ["junk", _zle(0, "a"), _zle(1, "b")]}, host_epoch=2.0)
+    assert r.snapshot()["witness_start_delta_s"] == 1.0, "the edge behind the junk still moved"
+
+
 # ══════════════════════════════════════════════════════════════════════════════════════════════════
 # THE RECORDER — edges, levels, deltas, the sidecar
 # ══════════════════════════════════════════════════════════════════════════════════════════════════
@@ -244,6 +257,44 @@ def test_a_delta_over_a_missing_edge_is_None_never_zero():
     r2 = E.EventRecorder()
     r2.note({"dataId": "_ZLE", "events": [_zle(0), _zle(1)]}, host_epoch=5.0)
     assert r2.snapshot()["witness_start_delta_s"] is None, "no trigger mark ⇒ no delta"
+
+
+def test_the_snapshot_carries_EXACTLY_the_sixteen_keys_a_reader_JOINS_ON():
+    """The gap-accounting line and the acquisition envelope read this record by KEY. A renamed key
+    is an absent measurement to every consumer, and it raises nothing (Tern E1 and E2)."""
+    r = E.EventRecorder()
+    r.mark_trigger("start", host_epoch=100.0)
+    r.mark_trigger("stop", host_epoch=200.0)
+    s = r.snapshot()
+    assert set(s) == {
+        "events_subscribe",
+        "events_notifications",
+        "events_rows",
+        "zle_edges",
+        "zle_rising_host",
+        "zle_falling_host",
+        "zle_rising_report",
+        "zle_falling_report",
+        "trigger_start_host",
+        "trigger_stop_host",
+        "witness_start_host",
+        "witness_start_source",
+        "witness_stop_host",
+        "witness_stop_source",
+        "witness_start_delta_s",
+        "witness_stop_delta_s",
+    }
+    assert (s["trigger_start_host"], s["trigger_stop_host"]) == (100.0, 200.0), "both marks, named"
+
+
+def test_a_DELTA_is_rounded_to_the_MILLISECOND_and_not_to_the_float_it_came_from():
+    """`round(b - a, 3)`. A delta is read against a stream whose stamps are milliseconds, so the
+    third decimal is the last one that measures anything. Two decimals throw a measured millisecond
+    away, and four publish a float artifact as a measurement (Tern E4)."""
+    r = E.EventRecorder()
+    r.mark_trigger("start", host_epoch=0.0)
+    r.note({"dataId": "_ZLE", "events": [_zle(0), _zle(1)]}, host_epoch=0.12345)
+    assert r.snapshot()["witness_start_delta_s"] == 0.123, "0.12 drops a ms, 0.1235 invents one"
 
 
 def _status(name, rt="2026-09-19T22:00:00.000Z"):
@@ -400,8 +451,8 @@ def test_the_SIDECAR_DECLARES_ITS_ENCODING(tmp_path):
 
 def test_mark_trigger_rejects_an_unknown_mark_and_stamps_the_host_clock_when_none_given():
     r = E.EventRecorder()
-    with pytest.raises(ValueError):
-        r.mark_trigger("pause")
+    with pytest.raises(ValueError, match=r"unknown trigger mark: 'pause'"):
+        r.mark_trigger("pause")  # the message NAMES the mark; an operator reads it in the log
     r.mark_trigger("start")
     assert isinstance(r.trigger_start_host, float) and r.trigger_start_host > 1.7e9
 
@@ -439,6 +490,17 @@ def test_a_recorder_with_no_path_records_in_memory_only():
     r.note({"dataId": "_ZLE", "events": [_zle(0)]}, host_epoch=1.0)
     assert r.rows and r.snapshot()["events_rows"] == 1
     r.close()
+
+
+def test_a_BARE_filename_writes_in_the_WORKING_directory_and_asks_for_no_empty_one(tmp_path, monkeypatch):
+    """`os.path.dirname("x.jsonl")` is `""`, and `os.makedirs("")` raises FileNotFoundError. The
+    daemon passes an absolute path today, so the `or "."` is unexercised and free (Tern E6)."""
+    monkeypatch.chdir(tmp_path)
+    r = E.EventRecorder("cpap-events-bare.jsonl")
+    r.note({"dataId": "_ZLE", "events": [_zle(1)]}, host_epoch=10.0)
+    r.close()
+    written = (tmp_path / "cpap-events-bare.jsonl").read_text(encoding="utf-8")
+    assert json.loads(written) == {"host_epoch": 10.0, "params": {"dataId": "_ZLE", "events": [_zle(1)]}}
 
 
 # ══════════════════════════════════════════════════════════════════════════════════════════════════
