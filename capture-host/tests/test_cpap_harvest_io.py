@@ -899,3 +899,138 @@ def test_wpa_down_names_the_interface_the_code_and_the_last_output_line(monkeypa
         )
     msgs = [r.getMessage() for r in caplog.records if "terminate" in r.getMessage()]
     assert msgs == [want], msgs
+
+
+# ── Tern batch 42, H2: what answered, and what counts ───────────────────────────────────────────────
+PORTAL = b"<html><body>Sign in to continue</body></html>"
+EMPTY_DIR = "   Total Entries: 0 Total Size: 0KB\n"
+
+
+def _site(monkeypatch, root=ROOT, settings=SETTINGS, datalog=DATALOG, night25=NIGHT, night24=NIGHT):
+    def enc(v):
+        return v if isinstance(v, bytes) else v.encode()
+
+    monkeypatch.setattr(ch.time, "sleep", lambda *_: None)
+    monkeypatch.setattr(
+        ch.urllib.request,
+        "urlopen",
+        _urlopen(
+            {
+                "dir?dir=A:%5CSETTINGS": enc(settings),
+                "dir?dir=A:%5CDATALOG": enc(datalog),
+                "20260725": enc(night25),
+                "20260724": enc(night24),
+                "dir?dir=A:": enc(root),
+                "download?file=STR.EDF": b"S" * (105 * 1024),
+                "download?file=CS.JSON": b"C" * 1024,
+                "download?file=BRP.EDF": b"B" * (2229 * 1024),
+            }
+        ),
+    )
+
+
+def test_a_listing_page_has_a_row_or_the_footer():
+    assert ch.is_listing_page(ROOT) is True
+    assert ch.is_listing_page(EMPTY_DIR) is True
+    assert ch.is_listing_page(PORTAL.decode()) is False
+    assert ch.is_listing_page("") is False
+
+
+def test_a_portal_page_at_the_root_is_an_error_not_an_empty_card(tmp_path, monkeypatch):
+    """F2: a 200 page that is no listing gave the empty-card blob, and the manual pull said `ok`."""
+    _site(monkeypatch, root=PORTAL)
+    st = ch.harvest(str(tmp_path))
+    assert st["answered"] == "not-a-listing"
+    assert st["errors"] == ["card root: the card answered with a page that is not a directory listing"]
+    assert st["nights_on_card"] is None and st["files"] == 0
+    assert ch.outcome(st) == "error"
+
+
+def test_an_empty_card_root_is_a_listing_and_barren(tmp_path, monkeypatch):
+    _site(monkeypatch, root=EMPTY_DIR)
+    st = ch.harvest(str(tmp_path))
+    assert st["answered"] == "listing" and st["errors"] == []
+    assert st["nights_on_card"] is None
+    assert ch.outcome(st) == "barren"
+
+
+def test_a_card_with_no_DATALOG_has_no_night_count(tmp_path, monkeypatch):
+    """F3: no DATALOG and an empty DATALOG both read `nights_on_card: 0`."""
+    _site(monkeypatch, root=ROOT.splitlines(keepends=True)[0] + ROOT.splitlines(keepends=True)[1])
+    st = ch.harvest(str(tmp_path))
+    assert st["nights_on_card"] is None and st["files"] == 2
+    assert ch.outcome(st) == "ok"
+
+
+def test_an_empty_DATALOG_counts_zero_nights(tmp_path, monkeypatch):
+    _site(monkeypatch, datalog=EMPTY_DIR)
+    st = ch.harvest(str(tmp_path))
+    assert st["nights_on_card"] == 0 and st["nights"] == 0
+
+
+def test_a_DATALOG_that_is_no_listing_is_an_error_with_no_night_count(tmp_path, monkeypatch):
+    _site(monkeypatch, datalog=PORTAL)
+    st = ch.harvest(str(tmp_path))
+    assert st["nights_on_card"] is None and st["nights"] == 0
+    assert st["errors"] == ["DATALOG: the card answered with a page that is not a directory listing"]
+
+
+def test_a_SETTINGS_page_that_is_no_listing_is_an_error_and_the_walk_goes_on(tmp_path, monkeypatch):
+    _site(monkeypatch, settings=PORTAL)
+    st = ch.harvest(str(tmp_path))
+    assert st["errors"] == ["SETTINGS: the card answered with a page that is not a directory listing"]
+    assert st["nights"] == 2 and st["nights_on_card"] == 2
+
+
+def test_a_night_that_is_no_listing_is_an_error_and_not_counted(tmp_path, monkeypatch):
+    _site(monkeypatch, night24=PORTAL)
+    st = ch.harvest(str(tmp_path))
+    assert st["night_keys"] == ["20260725"]
+    assert st["errors"] == ["20260724: the card answered with a page that is not a directory listing"]
+
+
+def test_an_empty_night_directory_is_not_a_harvested_night(tmp_path, monkeypatch):
+    """F4: the walk counted every night it entered, an empty one too."""
+    _site(monkeypatch, night24=EMPTY_DIR)
+    st = ch.harvest(str(tmp_path))
+    assert st["nights"] == 1 and st["night_keys"] == ["20260725"]
+    assert st["nights_on_card"] == 2
+
+
+def test_a_night_whose_files_are_all_present_still_counts(tmp_path, monkeypatch):
+    _site(monkeypatch)
+    ch.harvest(str(tmp_path))
+    st = ch.harvest(str(tmp_path))
+    assert st["files"] == 0 and st["skipped"] > 0
+    assert st["night_keys"] == ["20260724", "20260725"]
+
+
+def test_an_empty_night_set_pulls_no_night(tmp_path, monkeypatch):
+    """F5: `nights=set()` read as falsy, so it pulled every night. Only None means every night."""
+    _site(monkeypatch)
+    st = ch.harvest(str(tmp_path), nights=set())
+    assert st["nights"] == 0 and st["nights_on_card"] == 2
+    assert not (tmp_path / "DATALOG").exists()
+
+
+def test_listing_page_is_None_for_a_page_that_is_no_listing(monkeypatch):
+    _site(monkeypatch, root=PORTAL)
+    ez = ch.EzShare()
+    assert ez.listing_page() is None
+    _site(monkeypatch, root=EMPTY_DIR)
+    assert ch.EzShare().listing_page() == []
+
+
+def _blob(**kw):
+    b = {"files": 1, "skipped": 0, "short": [], "errors": [], "partial": False}
+    b.update(kw)
+    return b
+
+
+def test_outcome_reads_error_then_partial_then_barren():
+    assert ch.outcome(_blob()) == "ok"
+    assert ch.outcome(_blob(files=0, skipped=3)) == "ok"
+    assert ch.outcome(_blob(files=0)) == "barren"
+    assert ch.outcome(_blob(files=0, partial=True)) == "partial"
+    assert ch.outcome(_blob(files=0, partial=True, short=["x"])) == "error"
+    assert ch.outcome(_blob(errors=["x"])) == "error"
