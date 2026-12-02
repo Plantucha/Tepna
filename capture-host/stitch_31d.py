@@ -26,6 +26,7 @@ from typing import Any
 TOOL = "capture-host/stitch_31d.py"
 VERDICT_NAME = "SOLID-VERDICT.json"
 MANIFEST_NAME = "MANIFEST.json"
+VERDICT_OUT_NAME = "STITCH-VERDICT.json"
 GAP_MARKER = "#GAP"
 
 #: Fused tools and their input file glob patterns (from nights_index.DERIVED,
@@ -141,26 +142,29 @@ def collect_sidecars(night_dir: str) -> dict[str, Any]:
     return sidecars
 
 
+def _night_dirs(captures_dir: str) -> list[str]:
+    """Every night directory name (YYYY-MM-DD) under `captures_dir`, oldest first, whatever its verdict."""
+    try:
+        entries = sorted(os.listdir(captures_dir))
+    except OSError:
+        return []
+    nights: list[str] = []
+    for name in entries:
+        # Night dirs are YYYY-MM-DD; skip anything else.
+        if len(name) != 10 or name[4] != "-" or name[7] != "-":
+            continue
+        if os.path.isdir(os.path.join(captures_dir, name)):
+            nights.append(name)
+    return nights
+
+
 def solid_nights(captures_dir: str, max_nights: int = 31) -> list[str]:
     """Return the last `max_nights` night directory names with a PASS verdict.
 
     Sorted oldest-first. Nights without a readable PASS verdict are excluded —
     they become null gaps in the stitch, not silent inclusions.
     """
-    try:
-        entries = sorted(os.listdir(captures_dir))
-    except OSError:
-        return []
-    solid: list[str] = []
-    for name in entries:
-        # Night dirs are YYYY-MM-DD; skip anything else.
-        if len(name) != 10 or name[4] != "-" or name[7] != "-":
-            continue
-        night_dir = os.path.join(captures_dir, name)
-        if not os.path.isdir(night_dir):
-            continue
-        if _verdict_status(night_dir) == "PASS":
-            solid.append(name)
+    solid = [n for n in _night_dirs(captures_dir) if _verdict_status(os.path.join(captures_dir, n)) == "PASS"]
     return solid[-max_nights:]
 
 
@@ -332,6 +336,7 @@ def stitch_31d(
     `<stitched_dir>/<tool>/` with a MANIFEST.json beside the concatenated files.
     """
     nights = solid_nights(captures_dir, max_nights)
+    left_out = len(_night_dirs(captures_dir)) - len(nights)
     os.makedirs(stitched_dir, exist_ok=True)
     # Collect sidecars once: clock offsets and wear intervals per night.
     # The runner needs these to align timebases across nights before feeding
@@ -354,30 +359,36 @@ def stitch_31d(
             json.dump({"nights": nights, "sidecars": sidecars}, fh, indent=2)
             fh.write("\n")
         manifests[tool] = manifest
+    # ONE run-time verdict beside the per-tool manifests: `checked` is the nights written, `excluded` the
+    # night directories left out, so the counts agree with what the stitch did.
+    with open(os.path.join(stitched_dir, VERDICT_OUT_NAME), "w", encoding="utf-8") as fh:
+        json.dump(stitch_verdict(len(nights), left_out, max_nights), fh, indent=2)
+        fh.write("\n")
     return manifests
 
 
-def _verdict_sample(commit=None, at=None):
-    """The `--verdict-sample` object the adoption gate reads, built and validated by `verdict.make`."""
+def stitch_verdict(written: int, left_out: int, max_nights: int = 31, commit=None, at=None):
+    """The run's `tepna.verdict/1`: `checked` = nights written, `excluded` = night directories left out."""
     import verdict as VD
 
+    ok = written > 0
     return VD.make(
         gate="stitch-31d",
-        status="PASS",
-        population={"checked": 6, "eligible": 6, "excluded": 0},
-        criterion={
-            "name": "six fused tools stitched with null gaps",
-            "threshold": 6,
-            "unit": "tools",
-            "direction": "eq",
-        },
-        result={"tools": list(TOOLS.keys()), "gaps_are_null": True},
+        status="PASS" if ok else "NOT_RUN",
+        population={"checked": written, "eligible": written + left_out, "excluded": left_out},
+        criterion={"name": "solid nights stitched", "threshold": 1, "unit": "nights", "direction": "gte"},
+        result={"tools": list(TOOLS.keys()), "max_nights": max_nights, "gaps_are_null": True} if ok else None,
         evidence=["capture-host/stitch_31d.py", "capture-host/tests/test_stitch_31d.py"],
-        reason=None,
+        reason=None if ok else "no night directory carries a PASS solid-night verdict, so nothing was stitched",
         tool=TOOL,
         commit=commit,
         at=at,
     )
+
+
+def _verdict_sample(commit=None, at=None):
+    """The `--verdict-sample` object the adoption gate reads: one stitched night, none left out."""
+    return stitch_verdict(1, 0, commit=commit, at=at)
 
 
 if __name__ == "__main__":

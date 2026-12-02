@@ -162,6 +162,35 @@ def parse_features(value: bytes) -> set[int]:
 SETTING_NAME = {0x00: "rate_hz", 0x01: "resolution_bits", 0x02: "range", 0x04: "channels"}
 
 
+def tlv_settings(buf: bytes, start: int, accept=None) -> "list[tuple[int, list[int]]]":
+    """Tokenize the PMD settings TLV block of `buf` from `start`: one `(setting_id, values)` per block.
+
+    A block is `id, count, count x value`, the value being 1 byte for the channel count (0x04) and 2 bytes
+    little-endian for every other setting. `accept(id, count)` may end the scan: the first block it refuses,
+    and everything after it, is dropped. A value cut off by the end of `buf` ends that block with the
+    values it did carry. The scan is a bounded `for`, never a hand-advanced `while` index, so a mutated
+    step cannot hang it.
+    """
+    out: list[tuple[int, list[int]]] = []
+    i = start
+    for _ in range(len(buf)):
+        if i + 2 > len(buf):
+            break
+        sid, count = buf[i], buf[i + 1]
+        if accept is not None and not accept(sid, count):
+            break
+        i += 2
+        width = 2 if sid != 0x04 else 1
+        vals: list[int] = []
+        for _v in range(count):
+            if i + width > len(buf):
+                break
+            vals.append(int.from_bytes(buf[i : i + width], "little"))
+            i += width
+        out.append((sid, vals))
+    return out
+
+
 def get_settings_cmd(meas: int) -> bytes:
     """Control-point write asking the device to report the stream settings it supports for `meas`."""
     return bytes([_OP_GET_SETTINGS, meas])
