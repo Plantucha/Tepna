@@ -101,6 +101,14 @@ def round_filename(cursor_in: str, sha: str) -> str:
     return f"{compact_cursor(cursor_in)}-{sha[:12]}.bin"
 
 
+def zoned_cursor(cursor) -> bool:
+    """Is `cursor` a device stamp with its trailing Z? PURE. The header promises that every ledger cursor
+    keeps it (CLK-cpap_spool-1, Tern batch 27). No code checked the promise, so an unzoned cursor became
+    the restart point. The same instant then had two spellings, and the dedupe key is the raw text, so one
+    round could commit twice (CLK-cpap_spool-2). The device serves `…:SSZ` and `…:SS.sssZ`, and both pass."""
+    return isinstance(cursor, str) and cursor.endswith("Z")
+
+
 def ensure_layout(root: str) -> None:
     os.makedirs(os.path.join(root, COMMITTED_DIR), exist_ok=True)
     os.makedirs(os.path.join(root, INCOMPLETE_DIR), exist_ok=True)
@@ -307,6 +315,10 @@ async def sync_spool(
     summary: dict[str, Any] = {"rounds_committed": 0, "bytes": 0, "cursor": cursor, "stopped": None, "failure": None}
     if on_transition is not None:
         on_transition("SYNCING", f"spool sync from {cursor}")
+    if not zoned_cursor(cursor):
+        # C3 (Tern batch 27). The start cursor is the last committed one, or `epoch_start` on an empty
+        # ledger. With no trailing Z it is no device stamp, so the pass pulls nothing and names the stop.
+        return _unzoned(summary, spool_type, cursor, on_transition)
     for _ in range(max_rounds):
         if revalidate is not None:
             revalidate(cursor)
@@ -339,6 +351,10 @@ async def sync_spool(
             if on_transition is not None:
                 on_transition("ERROR", f"spool {spool_type}: MORE_DATA_PENDING with next address {next_from!r}")
             return summary
+        if more and not zoned_cursor(next_from):
+            # C3 (Tern batch 27). A next address with no trailing Z would become the committed cursor.
+            # Refuse it before any part file or ledger line, as P-1 does for a missing address.
+            return _unzoned(summary, spool_type, next_from, on_transition)
         sha = sha256_bytes(body)
         status = STATUS_MORE if more else STATUS_DONE
         filename = round_filename(cursor, sha)
@@ -394,4 +410,13 @@ async def sync_spool(
         cursor = committed_cursor
     else:
         summary["stopped"] = "max-rounds"
+    return summary
+
+
+def _unzoned(summary: dict, spool_type: str, cursor, on_transition) -> dict:
+    """Stop the pass on a cursor with no trailing Z (C3). A protocol stop: the cursor is no device stamp."""
+    summary["stopped"] = "unzoned-cursor"
+    summary["failure"] = FailureClass.PROTOCOL_FAILURE.label
+    if on_transition is not None:
+        on_transition("ERROR", f"spool {spool_type}: cursor {cursor!r} has no trailing Z")
     return summary
