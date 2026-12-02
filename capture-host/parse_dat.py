@@ -155,18 +155,23 @@ def consistency_verdict(samples, trailer, path: str = "<dat>") -> dict:
     pop = {"checked": len(valid), "eligible": n, "excluded": n - len(valid)}
     ev = ["capture-host/parse_dat.py", path]
     if not trailer:
+        # VRD-parse-dat-2: nothing was compared against anything, so nothing was checked.
         return VD.make(
             gate=VERDICT_GATE,
             status="NOT_RUN",
-            population=pop,
+            population={"checked": 0, "eligible": n, "excluded": n},
             criterion=VERDICT_CRITERION,
             result=None,
             evidence=ev,
             tool="capture-host/parse_dat.py",
             reason="no valid 48-byte trailer — nothing to compare the samples against",
         )
-    ok, notes = self_consistency(samples, trailer)
-    mean = round(sum(valid) / len(valid), 2) if valid else None
+    _ok, notes = self_consistency(samples, trailer)
+    # ONE VALUE decides the band and is reported: `ok` (self_consistency) tests the unrounded mean, and a
+    # rounded mean can land on the other side of the tolerance, so a FAIL could show `bands_violated` 0.
+    raw_mean = sum(valid) / len(valid) if valid else None
+    mean = round(raw_mean, 2) if raw_mean is not None else None
+    mean_ok = raw_mean is not None and abs(raw_mean - trailer["avg_spo2"]) <= SPO2_MEAN_TOL
     result = {
         "spo2_mean": mean,
         "trailer_avg_spo2": trailer["avg_spo2"],
@@ -174,18 +179,18 @@ def consistency_verdict(samples, trailer, path: str = "<dat>") -> dict:
         "n_samples": n,
         "trailer_total_seconds": trailer["total_seconds"],
         "n_tol": _count_tol(trailer["total_seconds"]),
-        "bands_violated": (0 if mean is not None and abs(mean - trailer["avg_spo2"]) <= SPO2_MEAN_TOL else 1)
+        "bands_violated": (0 if mean_ok else 1)
         + (0 if abs(n - trailer["total_seconds"]) <= _count_tol(trailer["total_seconds"]) else 1),
     }
     return VD.make(
         gate=VERDICT_GATE,
-        status="PASS" if ok else "FAIL",
+        status="PASS" if result["bands_violated"] == 0 else "FAIL",
         population=pop,
         criterion=VERDICT_CRITERION,
         result=result,
         evidence=ev,
         tool="capture-host/parse_dat.py",
-        reason=None if ok else "; ".join(notes),
+        reason=None if result["bands_violated"] == 0 else "; ".join(notes),
     )
 
 

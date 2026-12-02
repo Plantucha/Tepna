@@ -2710,8 +2710,6 @@ def night_verdict(audit: dict, *, night_dir: str, commit: str | None = None) -> 
     # agreement.
     checked = {n: v for n, v in devs.items() if isinstance(v, dict) and v.get("file") and "lost_min" in v}
     unreadable = sorted(n for n, v in devs.items() if isinstance(v, dict) and v.get("file") and "lost_min" not in v)
-    excluded = len(devs) - len(checked)
-    pop = {"checked": len(checked), "eligible": len(devs), "excluded": excluded}
     evidence = [TOOL, os.path.join(night_dir, AUDIT_NAME), "journalctl -u tepna-capture"]
     # 🔴 AN ABSENT WORN SPAN IS NOT THE WHOLE-FILE SPAN (2026-11-18). This used to substitute
     # `span_min` when `worn_span_min` was absent (an older LOSS-AUDIT.json), and the substitution moves
@@ -2728,6 +2726,26 @@ def night_verdict(audit: dict, *, night_dir: str, commit: str | None = None) -> 
     worn_lost_all = sum(v["worn_lost_min"] or 0.0 for v in checked.values() if v.get("worn_evidence"))
     worn_lost = sum(v["worn_lost_min"] or 0.0 for v in measured_worn.values())
     frac = round(worn_lost / worn_span, 4) if worn_span > 0 else None
+    # VRD-loss-audit-1 (2026-12-01): `checked` is the population the criterion's fraction is MEASURED OVER
+    # (the devices in `measured_worn`), not every device with a readable primary. A readable device with no
+    # worn evidence, or worn evidence and no worn span, adds nothing to the fraction, so counting it as
+    # checked made `checked + excluded = eligible` true while the denominator covered fewer devices.
+    # Those devices are EXCLUDED, and `excluded_reasons` names each one and why.
+    excluded_reasons = {}
+    for n, v in devs.items():
+        if n in measured_worn:
+            continue
+        if not isinstance(v, dict) or not v.get("file"):
+            excluded_reasons[n] = (
+                "night-absent" if isinstance(v, dict) and v.get("night_absent") is True else "no-primary-file"
+            )
+        elif "lost_min" not in v:
+            excluded_reasons[n] = "unreadable-primary"
+        elif not v.get("worn_evidence"):
+            excluded_reasons[n] = "no-worn-evidence"
+        else:
+            excluded_reasons[n] = "worn-span-unmeasured"
+    pop = {"checked": len(measured_worn), "eligible": len(devs), "excluded": len(devs) - len(measured_worn)}
     # EXPECTED devices that left no primary file. Excluded from `checked` (nothing to measure) but never
     # from the verdict: a PASS over the devices that DID record says nothing about these.
     absent = sorted(n for n, v in devs.items() if isinstance(v, dict) and v.get("night_absent") is True)
@@ -2736,6 +2754,7 @@ def night_verdict(audit: dict, *, night_dir: str, commit: str | None = None) -> 
         # THE PRIMARIES THAT EXISTED AND COULD NOT BE READ. They sit in `excluded`, so a reader of
         # `population` alone cannot tell them from a device that recorded nothing at all.
         "unreadable": unreadable,
+        "excluded_reasons": excluded_reasons,
         "worn_but_not_recorded_fraction": frac,
         "worn_lost_min": round(worn_lost_all, 1),
         # NO NULL ARM HERE, AND NOT BECAUSE 0.0 WOULD BE HONEST: a zero would read as "the device was
