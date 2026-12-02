@@ -120,6 +120,10 @@ RUN_MIN_BY_STREAM = {
     "acc": T_STUCK,  # Polar ACC
     "accraw": T_STUCK,  # O2Ring ACC — a zero-order hold; the classifier catches it
     "ecg": ECG_RUN_MIN,  # Polar H10 — derived above; NOT T_STUCK, and the table says why
+    # THE RING'S LOSSLESS PLETH (cmd 0x03). It had no key here at all, so `_runs` was None for
+    # the stream and nothing watched its waveform for a held run — the one optical stream of the
+    # fleet with no validity companion (§∅). `T_STUCK` like every other optical column.
+    "pletha": T_STUCK,
 }
 
 # ── THE COUNTER-GAP RULE — a second rule in the same RUNS file shape ────────────────────────────────
@@ -1376,8 +1380,12 @@ class _RunSidecar:
     value would silently stop working the day the vendor picks a different one — and would still
     READ as working, because a rule that matches nothing and a clean stream both emit no rows.
 
-    NOT wired to ACC on purpose: its triplets legitimately repeat 6-7x at rest, so a run rule there
-    would report physiology as absence.
+    WIRED TO ACC, and the hold classifier is why. Its triplets legitimately repeat 6-7x at rest, so
+    a bare run length would report physiology as absence. The classifier reads each channel's whole
+    run distribution instead, and it separates a held axis from that rest behaviour. It can only
+    classify a stream it is fed: `RUN_MIN_BY_STREAM` carried `acc`/`accraw` while `write_acc` fed
+    nothing, so every ACC sidecar said `runs=0` over nothing examined. `write_acc` feeds now, and
+    `examined` tells the two files apart.
 
     The captured bytes are untouched — this class only ever opens its own file.
     """
@@ -2168,6 +2176,12 @@ class StreamWriter:
         two-column-plus-flag row is neither of the others."""
         self._seams.feed(phone, sensor_ns)
         self._row(f"{_phone_ts(phone)};{_ns_col(sensor_ns)};{sample};{beat}\n", phone)
+        # The SAMPLE column feeds the run sidecar, like every other optical column. `beat` does not:
+        # it is a FLAG in its own column, so a held waveform needs no marker merge here, and a run of
+        # a 0/1 flag is not an absence of signal. The label names the column of THIS file's own header,
+        # so the sidecar cannot describe a layout the file does not have.
+        if self._runs is not None:
+            self._runs.feed("sample", sample, phone)
 
     def write_ppg2w(self, phone: _dt.datetime, sensor_ns: int | None, ch0: int, ch1: int, motion: int) -> None:
         """One raw dual-wavelength sample (O2Ring cmd=0x05).
