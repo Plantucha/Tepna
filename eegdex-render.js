@@ -834,7 +834,11 @@
     for (j = 0; j < BAND_ORDER.length; j++) {
       k = BAND_ORDER[j];
       var vals = [];
-      for (i = 0; i < n; i++) vals.push(rows[i].rel ? rows[i].rel[k] : null);
+      /* THE ROW SHARE IS A FRACTION and the axis prints a percentage (Tern batch 52 §6). The engine
+         writes each epoch's `rel` as `out / tot` (0 to 1), while the night's own `rel` is already a
+         percentage (`pct1`). The series scales here, once, so the axis, the note and the band table
+         read one unit. A null stays null, because 100 × null is 0 and a 0 % share is a measurement. */
+      for (i = 0; i < n; i++) vals.push(rows[i].rel && rows[i].rel[k] != null && isFinite(rows[i].rel[k]) ? 100 * rows[i].rel[k] : null);
       var pts = [];
       for (i = 0; i < bks.length; i++) {
         v = meanOf(vals, bks[i][0], bks[i][1]);
