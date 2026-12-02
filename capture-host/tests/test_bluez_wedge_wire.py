@@ -14,8 +14,41 @@ DETECTOR's status instead.
 
 from __future__ import annotations
 
+import pytest
+
 import capture
 import bluez_wedge
+
+
+@pytest.fixture(autouse=True)
+def _no_host_bus(monkeypatch):
+    """Cut this file's only line to the BOX it runs on.
+
+    Every test here drives `adapter_watchdog`, and the watchdog resolves its pin through
+    `adapter_hci` and looks for a spare through `list_adapters`. Neither one is a pure function:
+    `list_adapters` runs the real `hciconfig`, and `adapter_hci` asks the real BlueZ for an `hciN`.
+    So an unpatched test asks the HOST a question and reads the answer as code behaviour.
+
+    Measured 2026-12-02 (residue row `2026-12-01-bluez-wedge-bound-test-depends-on-test-order`):
+    `test_A_RESTART_THAT_DOES_NOT_HELP_IS_NOT_REPEATED_WITHOUT_BOUND` failed on the rig and passed
+    in CI. The rig carries one controller `UP RUNNING`, so `_pick_live_spare` found it, the
+    absent-pin failover fired, and the migration spent the iterations in which the second restart
+    would have happened. CI installs no bluez and has no controller, so `list_adapters` answered
+    `[]` there and the budget ran to its bound. The same test passed on the rig with `hciconfig`
+    off `PATH`.
+
+    Both stubs answer what CI already answers, so no branch changes and no coverage moves. A test
+    that wants a spare patches `list_adapters` again in its own body, which wins over this fixture.
+    """
+
+    async def _no_adapters():
+        return []
+
+    async def _unresolved_pin(spec=None):
+        return None
+
+    monkeypatch.setattr(capture, "list_adapters", _no_adapters)
+    monkeypatch.setattr(capture, "adapter_hci", _unresolved_pin)
 
 
 def _wire(monkeypatch, restarts):

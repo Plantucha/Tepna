@@ -233,6 +233,23 @@ def _stream(path, segments, step=1.0, start="2026-09-20T22:00:00"):
     path.write_text("\n".join(lines) + "\n")
 
 
+def _steps_stream(path, steps, start="2026-09-20T22:00:00"):
+    """ISO rows whose consecutive stamps differ by EXACTLY `steps` — one row more than there are steps.
+
+    `_stream` builds a stream from segments, so its step sizes are whatever the offsets leave. The
+    cadence estimator reads the step DISTRIBUTION, and three of its decisions sit on a boundary of that
+    distribution, so these tests state each step instead of deriving it."""
+    import datetime as dt
+
+    t0 = dt.datetime.fromisoformat(start)
+    t = 0.0
+    lines = ["Phone timestamp;x", t0.isoformat(timespec="milliseconds") + ";1"]
+    for d in steps:
+        t += d
+        lines.append((t0 + dt.timedelta(seconds=t)).isoformat(timespec="milliseconds") + ";1")
+    path.write_text("\n".join(lines) + "\n")
+
+
 def test_stream_stats_counts_the_holes_a_span_cannot_see(tmp_path):
     """2026-09-20 and 2026-09-17 both spanned 6.1 h; the 09-20 H10 held 41 % of it in 154 fragments."""
     p = tmp_path / "s.txt"
@@ -253,6 +270,180 @@ def test_the_gap_threshold_follows_the_stream_s_own_cadence(tmp_path):
     q = tmp_path / "few.txt"
     _stream(q, [(0, 3), (3600, 3)])  # six rows, an hour apart in the middle
     assert ni._cadence_gap(str(q)) == ni.GAP_S and ni.stream_stats(str(q))["fragments"] == 2
+
+
+def test_a_stream_whose_holes_outnumber_one_step_in_twenty_is_not_read_as_whole(tmp_path):
+    """THE HOLES USED TO SET THE CUT THAT WAS MEANT TO FIND THEM. `_cadence_gap` took its p95 over every
+    step in the head, and 5 × a hole is wider than that hole, so a head more than 5 % holes read the
+    night as whole: this stream gave `gap_s` 155.0 and `fragments: 1, coverage: 1.0` before the fix
+    (measured 2026-12-01, Tern N-3). It holds 37 % of its span.
+
+    `coverage` 1.0 also stays above the 0.95 that buys the wear read, so the torn night went
+    unexplained as well as uncounted."""
+    p = tmp_path / "burst.txt"
+    _stream(p, [(i * 49, 19) for i in range(60)])  # 19 rows at 1 s, then a 30 s hole, 60 times over
+    assert ni._cadence_gap(str(p)) == 5.0, "the cadence is the 1 s step, never the 30 s hole beside it"
+    st = ni.stream_stats(str(p))
+    assert st["fragments"] == 60 and st["coverage"] == 0.371, st
+    assert st["gaps_s"] == 1829.0 and st["span_s"] == 2909.0, st
+    assert st["coverage"] < 0.95, "and the cell now pays for the wear read that explains it"
+
+
+def test_a_batch_that_shares_one_stamp_states_no_cadence_and_keeps_its_own_cut(tmp_path):
+    """The Verity PPI arrives in ~5 s batches whose rows share one stamp, so four steps in five are 0 s.
+    A 0 s step is not a cadence and not a hole — it is the absence of either (§∅) — and a centre that
+    counts it reads 0, which turns every real 5 s arrival into a hole and the night into fragments."""
+    p = tmp_path / "batch.txt"
+    _steps_stream(p, [0.0, 0.0, 0.0, 0.0, 5.0] * 300)
+    assert ni._cadence_gap(str(p)) == 25.0, "5 × the 5 s batch arrival, the 0 s steps read out first"
+    assert ni.stream_stats(str(p))["fragments"] == 1
+
+
+def test_a_head_needs_twenty_steps_either_side_of_the_hole_cut_to_state_a_cadence(tmp_path):
+    """`_MIN_STEPS` is asserted on both of its sides, and on both of the cuts it guards: the count of
+    NONZERO steps, and the count that survives the hole test. Below either one the floor is the honest
+    answer, because nothing here knows the cadence."""
+    p = tmp_path / "twenty.txt"
+    _steps_stream(p, [5.0] * 20)
+    assert ni._cadence_gap(str(p)) == 25.0, "20 steps state a cadence"
+    q = tmp_path / "nineteen.txt"
+    _steps_stream(q, [5.0] * 19)
+    assert ni._cadence_gap(str(q)) == ni.GAP_S, "19 do not, and the floor says so"
+    r = tmp_path / "mostly-holes.txt"
+    _steps_stream(r, [1.0] * 11 + [50.0] * 29)
+    assert ni._cadence_gap(str(r)) == ni.GAP_S, (
+        "40 nonzero steps, of which only 11 survive the hole test — a head that is nearly all holes "
+        "states no cadence either, and it must not borrow the cadence of its eleven"
+    )
+
+
+def test_the_cadence_centre_is_the_p25_so_it_survives_a_head_that_is_mostly_holes(tmp_path):
+    """The centre of the step distribution decides which steps are holes, so it has to sit BELOW them.
+    A median does not: with more holes than cadence steps the median IS a hole, every step then reads as
+    cadence, and the cut goes back to 5 × a hole. The p25 survives a head up to three quarters holes."""
+    p = tmp_path / "ragged.txt"
+    _steps_stream(p, [1.0] * 25 + [50.0] * 54)
+    assert ni._cadence_gap(str(p)) == 5.0, (
+        "25 cadence steps against 54 holes — the p25 centre is 1 s, where the median is 50 s and would cut at 250 s"
+    )
+    assert ni.stream_stats(str(p))["fragments"] == 55
+
+
+def test_a_step_at_exactly_five_times_the_centre_is_cadence_and_one_above_it_is_a_hole(tmp_path):
+    """`_HOLE_K` is a boundary, so both of its sides are asserted. A stream whose jitter reaches exactly
+    5 × its centre is a stream with wide jitter, and its cut must widen with it. One step past that is a
+    hole, and a hole may not widen the cut at all."""
+    p = tmp_path / "at-the-cut.txt"
+    _steps_stream(p, [1.0] * 100 + [5.0] * 10)
+    assert ni._cadence_gap(str(p)) == 25.0, "a 5.0 s step is 5 × the 1 s centre, so it is still cadence"
+    q = tmp_path / "past-the-cut.txt"
+    _steps_stream(q, [1.0] * 100 + [5.5] * 10)
+    assert ni._cadence_gap(str(q)) == 5.0, "a 5.5 s step is a hole, and it leaves the cut on the cadence"
+
+
+def _o2_stream(path, steps, extra_iso=(), start="2026-09-20T22:00:00"):
+    """Rows in the RING'S CSV form, `HH:MM:SS DD/MM/YYYY`, optionally followed by ISO rows.
+
+    `_stream` and `_steps_stream` write ISO rows only, so every cadence test above reaches
+    `_cadence_gap` with `iso` latched True. The ring's own CSV is the other half of that branch."""
+    import datetime as dt
+
+    t0 = dt.datetime.fromisoformat(start)
+    t = 0.0
+    lines = ["Time,SpO2", t0.strftime("%H:%M:%S %d/%m/%Y") + ",98"]
+    for d in steps:
+        t += d
+        lines.append((t0 + dt.timedelta(seconds=t)).strftime("%H:%M:%S %d/%m/%Y") + ",98")
+    for d in extra_iso:
+        t += d
+        lines.append((t0 + dt.timedelta(seconds=t)).isoformat(timespec="milliseconds") + ";1")
+    path.write_text("\n".join(lines) + "\n")
+
+
+def test_the_cadence_of_a_RING_CSV_is_read_from_its_own_stamp_form(tmp_path):
+    """`_cadence_gap` picks the stamp form off the first row that declares one, and reads every later
+    row by SLICE under that form. Every other cadence test here writes ISO rows, so the ring's
+    `HH:MM:SS DD/MM/YYYY` half of that branch went unread: under the ISO slices its rows yield no
+    time at all, the head holds no steps, and the cut silently falls back to the 2 s floor."""
+    p = tmp_path / "ring.csv"
+    _o2_stream(p, [1.0] * 24)
+    assert ni._cadence_gap(str(p)) == 5.0, "25 ring rows at 1 Hz cut at 5 s, not at the floor"
+
+
+def test_the_stamp_FORM_LATCHES_on_the_first_row_that_declares_one(tmp_path):
+    """The form is read once and reused, because a regex per row costs 10× on a 3 M-row file. So a
+    stream that changes form mid-file is read under the form it opened with, and its later rows are
+    unreadable rather than re-detected. The cut therefore comes from the rows of the FIRST form."""
+    p = tmp_path / "mixed.csv"
+    _o2_stream(p, [1.0] * 24, extra_iso=[2.0] * 25)
+    assert ni._cadence_gap(str(p)) == 5.0, (
+        "the 25 ISO rows are unreadable under the ring's slices, so the 1 s cadence stands; "
+        "re-detecting the form mid-file would read their 2 s steps and widen the cut to 10 s"
+    )
+
+
+def test_a_row_whose_stamp_does_not_parse_costs_ITSELF_and_the_head_reads_on(tmp_path):
+    """A single unparseable row inside the head — a blank line, a comment, a half-written row at the
+    tail of a flushed buffer — must not end the head. Ending it there leaves too few steps to know
+    the cadence, and the cut then falls back to the floor over a stream that stated its cadence."""
+    p = tmp_path / "junk-inside.txt"
+    _steps_stream(p, [1.0] * 24)
+    rows = p.read_text().split("\n")
+    rows.insert(6, "-- the writer flushed half a row here --")
+    p.write_text("\n".join(rows))
+    assert ni._cadence_gap(str(p)) == 5.0, "24 steps minus the junk row still state a 1 s cadence"
+
+
+def test_the_HEAD_is_the_first_TWO_THOUSAND_steps_and_the_cut_moves_with_its_width(tmp_path):
+    """`head_rows` bounds the work on a 3 M-row stream, so it also decides WHICH steps the p95 reads.
+    This stream puts its hundred 3 s steps inside the first 2 000 and one more 1 s step just outside,
+    where the extra step moves the p95 off the 3 s steps and onto the cadence."""
+    p = tmp_path / "wide-head.txt"
+    _steps_stream(p, [1.0] * 1900 + [3.0] * 100 + [1.0])
+    assert ni._cadence_gap(str(p)) == 15.0, "the 2 000-step head ends on the 3 s steps"
+    assert ni._cadence_gap(str(p), head_rows=2001) == 5.0, "one step more and the p95 is back on 1 s"
+
+
+def test_the_head_counts_a_step_of_ZERO_too_so_a_BATCHED_stream_can_fill_it_with_them(tmp_path):
+    """A Verity PPI batch shares one stamp, so four of its five steps are 0 s. Those steps carry no
+    cadence, and they still consume the head: the head is a bound on WORK, which a zero step costs as
+    much as any other. A head filled with them states no cadence, and the floor is then the honest
+    cut — not the cadence of whichever few nonzero steps happened to fit."""
+    p = tmp_path / "batched-head.txt"
+    _steps_stream(p, [0.0, 0.0, 0.0, 0.0, 5.0] * 26)
+    assert ni._cadence_gap(str(p), head_rows=25) == ni.GAP_S, (
+        "25 steps of this stream are 5 batches, so 5 nonzero steps — below `_MIN_STEPS`"
+    )
+    assert ni._cadence_gap(str(p)) == 25.0, "the real 2 000-step head holds all 26 batches and cuts at 25 s"
+
+
+def test_the_head_STOPS_at_its_width_and_not_one_step_past_it(tmp_path):
+    """The 26th step of this stream is the one that moves the p95 off the cadence, so a head that
+    reads one step too many reads a different cut. Both sides of `>=` are asserted."""
+    p = tmp_path / "one-past.txt"
+    _steps_stream(p, [1.0] * 24 + [4.0] * 2)
+    assert ni._cadence_gap(str(p), head_rows=25) == 5.0, "25 steps: the p95 sits on the 1 s cadence"
+    assert ni._cadence_gap(str(p), head_rows=26) == 20.0, "26 steps: it sits on the second 4 s step"
+
+
+def test_the_CENTRE_is_the_p25_and_never_the_smallest_step_in_the_head(tmp_path):
+    """One step far below the cadence — a duplicated row, a clock nudge — must not become the centre.
+    It would put the hole cut at five times itself, cut away every real cadence step, and leave the
+    floor over a stream whose cadence the head states 24 times over."""
+    p = tmp_path / "one-tiny-step.txt"
+    _steps_stream(p, [0.1] + [1.0] * 24)
+    assert ni._cadence_gap(str(p)) == 5.0, "the p25 of these 25 steps is 1 s, and the smallest is 0.1 s"
+
+
+def test_the_p95_POSITION_is_read_at_the_SMALLEST_head_that_states_a_cadence(tmp_path):
+    """`_MIN_STEPS` steps is the smallest head the cut reads at all, and at exactly 20 steps the p95
+    position is the LAST of them. That is the one population where an off-by-one in the position is
+    not the same index, so it is where the position is pinned."""
+    p = tmp_path / "exactly-twenty.txt"
+    _steps_stream(p, [1.0] * 19 + [4.0])
+    assert ni._cadence_gap(str(p)) == 20.0, (
+        "20 steps, p95 position int(0.95 x 20) = 19, which is the 4 s step; the position before it is 1 s"
+    )
 
 
 def test_the_seconds_lost_survive_a_ratio_that_rounds_them_away(tmp_path):
