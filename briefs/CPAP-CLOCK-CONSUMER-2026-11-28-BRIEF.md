@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
-**Status:** IN-PROGRESS — 2026-12-02 (#6546 landed unit 2 on 2026-12-02, verified on origin/main 2026-12-02 by Plover: `CpapDsp.clockAlignment` is present and the §4 test group passes 28 of 28; unit 3 is open) · **Created:** 2026-11-28
+**Status:** IN-PROGRESS — 2026-12-02 (#6546 landed unit 2 on 2026-12-02, verified on origin/main 2026-12-02 by Plover: `CpapDsp.clockAlignment` is present and the §4 test group passes 28 of 28; unit 3 is built and gated, verified 2026-12-02; the night 20261127 check is open) · **Created:** 2026-11-28
 
 **Follows:** `AS11-CLOCK-DISCIPLINE-2026-08-24-BRIEF.md`, `POOLED-CLOCK-FIT-2026-07-31-BRIEF.md`, `CPAP-CLOCK-LONGITUDINAL-SEGMENT-2026-08-21-BRIEF.md` · **Affects:** `cpapdex-dsp.js`, `cpapdex-app.js`, `cpapdex-fusion.js`, `cpapdex-render.js`, `integrator-dsp.js`, `integrator-render.js`, `tests/dex-tests.js`
 
@@ -121,20 +121,20 @@ Rules:
 
 ## 5 · Unit 3 — Integrator
 
-- [ ] **Apply the rung.** When a CPAPDex record carries `clockAlignment.rung` 1 or 2, the Integrator
+- [x] **Apply the rung.** When a CPAPDex record carries `clockAlignment.rung` 1 or 2, the Integrator
       adds `clockAlignment.shiftMs` to that node's event `tMs`, ONCE, in the place where it applies a
       fitted skew today. That node then takes no fitted skew in `skewApplied` (amended 2026-11-29: the
       shift moved here from CPAPDex, §4).
-- [ ] **Keep the fit as the check.** The pooled fit (`fitClockOffsetPooled`; `fitClockOffset` is
+- [x] **Keep the fit as the check.** The pooled fit (`fitClockOffsetPooled`; `fitClockOffset` is
       deprecated) still runs on that node, on the shifted events. It estimates the residual. The rung-3
       equivalent of the whole offset is the measured shift plus that residual.
-- [ ] **The 10 s flag.** When rung 1 or 2 and a confident pooled fit both exist, show both numbers. A
+- [x] **The 10 s flag.** When rung 1 or 2 and a confident pooled fit both exist, show both numbers. A
       residual larger than 10 s (one scoreable event, #9603 rule 3) gets a visible flag on the page and
       `clockAlignment.disagreementFlag: true` in the Integrator output.
-- [ ] **Rung 3 unchanged.** A record without `clockAlignment`, an old export or a phone capture, takes
+- [x] **Rung 3 unchanged.** A record without `clockAlignment`, an old export or a phone capture, takes
       today's path. Do not weaken `fitClockOffsetPooled`, `detectClockSkew` or their thresholds (#9603
       rule 4).
-- [ ] **Tests.** A rung-1 record is not shifted twice; a 15 s residual flags and a 5 s residual does not;
+- [x] **Tests.** A rung-1 record is not shifted twice; a 15 s residual flags and a 5 s residual does not;
       an old export without the field reaches rung 3 with the same result as today.
 
 ## 6 · Combinator
