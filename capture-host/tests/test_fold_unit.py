@@ -508,3 +508,38 @@ def test_an_absent_input_refuses_and_names_it_before_touching_systemd(tmp_path, 
     assert "ABSENT" in r.stdout and missing in r.stdout
     assert not calls.exists(), "systemd was never called"
     assert not stamp.exists()
+
+
+# ── THE RUN MARKER ───────────────────────────────────────────────────────────────────────────────
+# `tepna-update.sh` holds its hourly pull while a fold runs, because a moved checkout voids every
+# night the run stamped (2026-12-02: 4 of 58 nights, then `⊘ STOPPED : code-split`). The wrapper
+# `exec`s the fold, so the PID it publishes before that `exec` IS the folding process.
+def _pid_node(tmp_path):
+    stub = tmp_path / "pid-node"
+    stub.write_text('#!/bin/sh\nprintf "%s\\n" "$$" > "$PID_OUT"\n')
+    stub.chmod(0o755)
+    return stub
+
+
+def test_the_run_marker_names_the_FOLDING_process_itself(tmp_path):
+    """Not the wrapper's parent, and not a number nobody can check: the marker must equal the PID the
+    fold itself reports. The `exec` is what makes those one number, and a reader checks `/proc`."""
+    env = _tree(tmp_path)
+    env["TEPNA_FOLD_NODE"] = str(_pid_node(tmp_path))
+    env["PID_OUT"] = tmp_path / "node.pid"
+    mark = tmp_path / "fold-running"
+    env["TEPNA_FOLD_RUN_MARK"] = mark
+    r = _run(tmp_path, **env)
+    assert r.returncode == 0, r.stderr
+    assert mark.read_text().strip() == (tmp_path / "node.pid").read_text().strip()
+
+
+def test_an_unwritable_run_marker_warns_and_FOLDS_ANYWAY(tmp_path):
+    """A box that cannot write the marker must still fold. The fold's own code-split guard is the
+    backstop, so the cost of an unwritable marker is one split run, never a lost night."""
+    env = _tree(tmp_path)
+    env["TEPNA_FOLD_RUN_MARK"] = tmp_path / "no-such-dir" / "fold-running"
+    r = _run(tmp_path, **env)
+    assert r.returncode == 0, r.stderr
+    assert "could not publish the run marker" in r.stdout
+    assert (tmp_path / "argv.txt").exists(), "warned about the marker and never folded"
