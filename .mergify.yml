@@ -12,7 +12,7 @@
 #   3. Watch one batch of two or more PRs land in one CI cycle (brief §4, acceptance item 4).
 #
 # DELIBERATE choices:
-#  - `batch_size: 4` equals the WIP cap of four ready PRs (CLAUDE.md §5), so one batch holds the
+#  - `batch_size: 8` equals the WIP cap of eight ready PRs (CLAUDE.md §5; owner 2026-12-02, was 4), so one batch holds the
 #    whole pool.
 #  - No `merge_conditions` list. `branch_protection_injection_mode` defaults to `queue`, so Mergify
 #    reads the required checks from the `protect-main` ruleset. A second list here would drift from it.
@@ -32,7 +32,7 @@
 #    because each member PR already passed that gate on its own head.
 queue_rules:
   - name: default
-    batch_size: 4
+    batch_size: 8
     batch_max_wait_time: 10 minutes
     checks_timeout: 90 minutes
     merge_method: squash
