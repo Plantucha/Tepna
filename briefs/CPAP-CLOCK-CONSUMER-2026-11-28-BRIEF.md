@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
-**Status:** IN-PROGRESS — 2026-12-01 (unit 2 is built and gated, verified 2026-12-01; unit 3 is open) · **Created:** 2026-11-28
+**Status:** IN-PROGRESS — 2026-12-02 (#6546 landed unit 2 on 2026-12-02, verified on origin/main 2026-12-02 by Plover: `CpapDsp.clockAlignment` is present and the §4 test group passes 28 of 28; unit 3 is open) · **Created:** 2026-11-28
 
 **Follows:** `AS11-CLOCK-DISCIPLINE-2026-08-24-BRIEF.md`, `POOLED-CLOCK-FIT-2026-07-31-BRIEF.md`, `CPAP-CLOCK-LONGITUDINAL-SEGMENT-2026-08-21-BRIEF.md` · **Affects:** `cpapdex-dsp.js`, `cpapdex-app.js`, `cpapdex-fusion.js`, `cpapdex-render.js`, `integrator-dsp.js`, `integrator-render.js`, `tests/dex-tests.js`
 
@@ -145,7 +145,7 @@ else rung 3 from the pooled fit. The Combinator does not compute a CPAP offset o
 
 ## 7 · Done when
 
-- [ ] Unit 2 merged: CPAPDex names the rung on the page and in the export, and the tests of §4 pass.
+- [x] Unit 2 merged (#6546, 2026-12-02): CPAPDex names the rung on the page and in the export, and the tests of §4 pass.
 - [ ] Unit 3 merged: the Integrator prefers rung 1 or 2, shows the pooled residual, and flags a
       residual over 10 s.
 - [ ] On night 20261127 the CPAPDex export reads `offsetSec` within 1 s of the CPAP row of board #9606
