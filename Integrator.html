@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="938437344374" data-compute-hash="709f4310d375"><head>
+<html lang="en" data-manifest-hash="c0a19f84991c" data-compute-hash="de63935008d8"><head>
 <!--
   Integrator.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/lPOk+s2QoSg4i0C35KgxSY1+/L0Dmv/E7Vcntix5gA=' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-1jzVwkI1MT5YI/yHixdQMgKWMduI/vDiWSSZKkcgxKk=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-Hjjq/dyCl54f7PO5KlTqSvb1kgh7Gm/NWD/7cWt770E=' 'sha256-IUiWAG/urJxXLAvi4o8p6WyIGtD2O8NmPGBBP1KiGI8=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-LQGOex4ZOGCh1gvBoHozHhsFLNlwtXMr2TTHI+3HpB4=' 'sha256-OB4ggprd6syVWtZotgE8dyvo1i+FXBpzZ90RbqT8ey8=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-fGkqo1InzXusfon2RDMp9a98flNCFaw3TSbxCC/xJUA=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-rGLXpq6j83e52OeAgGBacK4aHjjThJi9JZ+3sNfxISw=' 'sha256-sNY7+GqYOz/jVGiJvxLWrW2+A7KUxB1RXxEYmGs0/Ss=' 'sha256-z7YKSOVwgxuv84me1CE+MmjSqtiLyIZjZdlDcSxrQxk='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/lPOk+s2QoSg4i0C35KgxSY1+/L0Dmv/E7Vcntix5gA=' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-1jzVwkI1MT5YI/yHixdQMgKWMduI/vDiWSSZKkcgxKk=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-Hjjq/dyCl54f7PO5KlTqSvb1kgh7Gm/NWD/7cWt770E=' 'sha256-IUiWAG/urJxXLAvi4o8p6WyIGtD2O8NmPGBBP1KiGI8=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OB4ggprd6syVWtZotgE8dyvo1i+FXBpzZ90RbqT8ey8=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-fGkqo1InzXusfon2RDMp9a98flNCFaw3TSbxCC/xJUA=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-rGLXpq6j83e52OeAgGBacK4aHjjThJi9JZ+3sNfxISw=' 'sha256-uOtTAjySLbNxy/ei9TawlWoV9EOjGQZbdLa/7PKZJVU=' 'sha256-wWWyGRuVCOICDLMcxFKU5kVfJ8e1WFmpVuGd5CC7Jr4=' 'sha256-z7YKSOVwgxuv84me1CE+MmjSqtiLyIZjZdlDcSxrQxk='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>Integrator · Fusion Layer · v3.3.0</title>
@@ -8291,6 +8291,10 @@ function adaptEnvelopeNode(json, node, filename) {
         json.timingSource != null
           ? json.timingSource
           : (json.quality && json.quality.timingSource) || (json.hostAxis && json.hostAxis.timingSource) || (json.recording && json.recording.timingSource) || null,
+      /* CPAP-CLOCK-CONSUMER §5: the clock alignment the node MEASURED and declared (CPAPDex, from the
+         box's companion file). Carried verbatim; `runFusion` decides whether to apply it. An export
+         without it reads null and takes rung 3, the fitted path, exactly as before. */
+      clockAlignment: json.recording && json.recording.clockAlignment && typeof json.recording.clockAlignment === 'object' ? json.recording.clockAlignment : null,
       events: events,
       series: seriesOut,
       summary: summary,
@@ -15165,6 +15169,9 @@ function auditNodeKernels(recs) {
   });
   return { expected: expected, version: version, nodes: nodes, mismatches: mismatches, ok: mismatches.length === 0 };
 }
+/* CPAP-CLOCK-CONSUMER §5: a pooled residual larger than this on a measured rung flags. One scoreable
+   event is 10 s (#9603 rule 3), so a larger residual can move an event across a match boundary. */
+var CLOCK_ALIGN_FLAG_SEC = 10;
 function runFusion(recs, opts) {
   opts = opts || {};
   var dtMs = (opts.toleranceSec != null ? opts.toleranceSec : 120) * 1000;
@@ -15184,6 +15191,70 @@ function runFusion(recs, opts) {
 
      Applied to a SHALLOW COPY: the caller's recs keep their original timestamps, so nothing
      downstream inherits a shifted clock by surprise. */
+  /* A shallow copy of `r` with every event `tMs`, `t0Ms` and `endMs` moved by `shift` ms. */
+  function _shiftRec(r, shift) {
+    var copy = {};
+    for (var k in r) if (Object.prototype.hasOwnProperty.call(r, k)) copy[k] = r[k];
+    copy.events = (r.events || []).map(function (e) {
+      var e2 = {};
+      for (var k2 in e) if (Object.prototype.hasOwnProperty.call(e, k2)) e2[k2] = e[k2];
+      if (e2.tMs != null && isFinite(e2.tMs)) e2.tMs = e2.tMs + shift;
+      return e2;
+    });
+    if (copy.t0Ms != null && isFinite(copy.t0Ms)) copy.t0Ms = copy.t0Ms + shift;
+    if (copy.endMs != null && isFinite(copy.endMs)) copy.endMs = copy.endMs + shift;
+    return copy;
+  }
+
+  /* CPAP-CLOCK-CONSUMER §5 — A MEASURED RUNG GOES FIRST, AND ONCE.
+     A rec whose node declared `clockAlignment` rung 1 or 2 (the box measured the device clock against
+     its own, `cpap_clock_companion.py`) moves by that `shiftMs` before any detector or fit sees it.
+     That node then takes no fitted skew: the pooled fit still runs on it, on the SHIFTED events, and
+     what it finds is the RESIDUAL — the check on the measurement, never a second correction.
+     Refused, so the node takes rung 3 exactly as before, when:
+       · a night's sessions disagree (`mixed`): one shift would be wrong for part of the night;
+       · the rung names no finite `shiftMs`;
+       · only part of a node's recs carry a measured rung: the node-level fit and the fitted skew
+         would then mix two axes. */
+  var alignApplied = [];
+  var alignRefused = [];
+  var _measuredNodes = {};
+  if (opts.applyClockAlignment !== false) {
+    var _alignOf = function (r) {
+      var ca = r && r.clockAlignment;
+      if (!ca || (ca.rungLevel !== 1 && ca.rungLevel !== 2)) return null;
+      if (ca.mixed === true) return { refuse: 'sessions-disagree' };
+      if (typeof ca.shiftMs !== 'number' || !isFinite(ca.shiftMs)) return { refuse: 'shift-absent' };
+      return { ca: ca };
+    };
+    var _nodeOk = {};
+    (recs || []).forEach(function (r) {
+      if (!r || !r.events || !r.events.length) return;
+      var a = _alignOf(r);
+      var ok = !!(a && a.ca);
+      _nodeOk[r.node] = _nodeOk[r.node] == null ? ok : _nodeOk[r.node] && ok;
+    });
+    recs = (recs || []).map(function (r) {
+      var a = _alignOf(r);
+      if (!a) return r;
+      if (a.refuse || !_nodeOk[r.node]) {
+        alignRefused.push({ node: r.node, rung: r.clockAlignment.rung || null, reason: a.refuse || 'node-partly-measured' });
+        return r;
+      }
+      var copy = _shiftRec(r, a.ca.shiftMs);
+      copy.clockAlignmentApplied = { rung: a.ca.rung || null, rungLevel: a.ca.rungLevel, shiftMs: a.ca.shiftMs, offsetSec: a.ca.offsetSec != null ? a.ca.offsetSec : null };
+      _measuredNodes[r.node] = true;
+      alignApplied.push({
+        node: r.node,
+        rung: a.ca.rung || null,
+        rungLevel: a.ca.rungLevel,
+        shiftMs: a.ca.shiftMs,
+        offsetSec: a.ca.offsetSec != null ? a.ca.offsetSec : null,
+        night: a.ca.night != null ? a.ca.night : null
+      });
+      return copy;
+    });
+  }
   var skew = detectClockSkew(recs, { toleranceSec: opts.toleranceSec != null ? opts.toleranceSec : 120, minPeakOverFloor: opts.minPeakOverFloor });
   /* REFINE the coarse skew to seconds, and ATTRIBUTE it per contributing sensor.
      `detectClockSkew` scans a 30 s grid with a ±60 s match window, so its lag cannot honestly be
@@ -15297,7 +15368,7 @@ function runFusion(recs, opts) {
   var _tolSec = opts.toleranceSec != null ? opts.toleranceSec : 120;
   var _cands = Object.keys(skewFits)
     .filter(function (n) {
-      return Object.prototype.hasOwnProperty.call(UNDISCIPLINED_NODES, n);
+      return Object.prototype.hasOwnProperty.call(UNDISCIPLINED_NODES, n) && !_measuredNodes[n];
     })
     .map(function (n) {
       return { node: n, fit: skewFits[n] };
@@ -15323,6 +15394,20 @@ function runFusion(recs, opts) {
       return Math.abs(y.fit.offsetSec) - Math.abs(x.fit.offsetSec);
     });
   var _pooledPick = _cands.length ? _cands[0] : null;
+  /* A pairwise finding on a node that took a measured shift is a disagreement with the measurement,
+     not a correction to apply. It leaves `clockSkew.findings` (the banner says "realigned" for each
+     one) and rides in `clockAlignment.pairwiseFindings`; the 10 s flag below reports the size. */
+  var _onMeasured = skew.findings.filter(function (f) {
+    return _measuredNodes[f.node];
+  });
+  if (_onMeasured.length) {
+    var _skew2 = /** @type {any} */ ({});
+    for (var _sk in skew) if (Object.prototype.hasOwnProperty.call(skew, _sk)) _skew2[_sk] = skew[_sk];
+    _skew2.findings = skew.findings.filter(function (f) {
+      return !_measuredNodes[f.node];
+    });
+    skew = _skew2;
+  }
 
   var skewApplied = [];
   if ((skew.findings.length || _pooledPick) && opts.applyClockSkew !== false) {
@@ -15352,17 +15437,7 @@ function runFusion(recs, opts) {
     recs = recs.map(function (r) {
       var f = r && byNode[r.node];
       if (!f || !r.events || !r.events.length) return r;
-      var shift = f.offsetSec * 1000;
-      var copy = {};
-      for (var k in r) if (Object.prototype.hasOwnProperty.call(r, k)) copy[k] = r[k];
-      copy.events = r.events.map(function (e) {
-        var e2 = {};
-        for (var k2 in e) if (Object.prototype.hasOwnProperty.call(e, k2)) e2[k2] = e[k2];
-        if (e2.tMs != null && isFinite(e2.tMs)) e2.tMs = e2.tMs + shift;
-        return e2;
-      });
-      if (copy.t0Ms != null && isFinite(copy.t0Ms)) copy.t0Ms = copy.t0Ms + shift;
-      if (copy.endMs != null && isFinite(copy.endMs)) copy.endMs = copy.endMs + shift;
+      var copy = _shiftRec(r, f.offsetSec * 1000);
       /* `source` says WHICH estimator produced the number that moved this node's timestamps — a
          corrected value that does not say how it was corrected is the failure this line of work
          exists to stop, and 'pooled' vs 'pairwise' is now a real distinction. */
@@ -15379,6 +15454,21 @@ function runFusion(recs, opts) {
       return copy;
     });
   }
+  /* THE CHECK ON THE MEASUREMENT (CPAP-CLOCK-CONSUMER §5). The pooled fit on a measured node ran on
+     the shifted events, so its offset is the RESIDUAL. Both numbers are shown when the fit is
+     confident; a residual over CLOCK_ALIGN_FLAG_SEC (one scoreable event, #9603 rule 3) flags. No
+     confident fit ⇒ the residual is null and the flag is null: not checked, never "agreed" (§∅). */
+  alignApplied.forEach(function (a) {
+    var fit = skewFits[a.node] || null;
+    var ok = !!(fit && fit.confident && fit.offsetSec != null && isFinite(fit.offsetSec));
+    a.residualSec = ok ? fit.offsetSec : null;
+    a.rung3EquivalentSec = ok ? a.shiftMs / 1000 + fit.offsetSec : null;
+    a.disagreementFlag = ok ? Math.abs(fit.offsetSec) > CLOCK_ALIGN_FLAG_SEC : null;
+    a.residualReason = ok ? null : fit ? 'no-confident-fit' : 'no-fit';
+  });
+  var _flags = alignApplied.filter(function (a) {
+    return a.disagreementFlag != null;
+  });
   // R5 directionality gate params (asymmetric, seconds). Surge may lead the
   // nadir by ≤leadMaxSec and trail by ≤trailMaxSec.
   var gate = { leadMaxSec: opts.leadMaxSec != null ? opts.leadMaxSec : 15, trailMaxSec: opts.trailMaxSec != null ? opts.trailMaxSec : 60 };
@@ -15647,6 +15737,20 @@ function runFusion(recs, opts) {
        Wired rather than deleted because it joins a block that IS consumed (`fusion.clockSkew` is
        passed up at the end of runFusion); publishing it into an unread key would have recreated
        the defect one field over. */
+    /* CPAP-CLOCK-CONSUMER §5. `applied` names each rec a MEASURED rung moved, with the pooled residual
+       beside it; `refused` names each measured rung that was not applied, and why. `disagreementFlag`
+       is null when nothing was checked, never false for "unchecked". */
+    clockAlignment: {
+      applied: alignApplied,
+      refused: alignRefused,
+      pairwiseFindings: _onMeasured,
+      flagSec: CLOCK_ALIGN_FLAG_SEC,
+      disagreementFlag: _flags.length
+        ? _flags.some(function (a) {
+            return a.disagreementFlag;
+          })
+        : null
+    },
     clockSkew: {
       findings: skew.findings,
       applied: skewApplied,
@@ -20111,6 +20215,88 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     return out;
   }
 
+  /* ── A CORRECTION APPLIED WITHOUT A FINDING (2026-12-01; CROSS-DEVICE-CLOCK-SKEW §3.1) ─────────
+     The banner fires on `cs.findings`, which only the PAIRWISE detector writes. The POOLED path in
+     `runFusion` can still shift an undisciplined node (`cs.applied`, source 'pooled') when the
+     pairwise pass names nobody: on the 2026-11-22 night the CPAP moved −82.4 min because its ECG
+     pair peak (3.34) missed the pairwise floor (4), and no line on the page said so. A shift the
+     reader cannot see is what §3.1 forbids, so each applied node that no finding already names gets
+     one line: the offset, the estimator that produced it and its spread. Negative `offsetSec` moves
+     the events EARLIER, so that device's clock runs AHEAD of the others. */
+  function skewAppliedLines(cs) {
+    var out = [];
+    if (!cs || !cs.applied || !cs.applied.length) return out;
+    var named = {};
+    (cs.findings || []).forEach(function (f) {
+      if (f && f.node) named[f.node] = true;
+    });
+    cs.applied.forEach(function (a) {
+      if (!a || !a.node || named[a.node] || a.offsetSec == null || !isFinite(a.offsetSec)) return;
+      var abs = Math.abs(a.offsetSec);
+      var fit = cs.fits && cs.fits[a.node];
+      var how = [(a.source || 'unstated') + ' fit', a.spreadSec != null && isFinite(a.spreadSec) ? 'spread ' + a.spreadSec + ' s' : 'spread unstated'];
+      if (fit && fit.nChannels != null && fit.nNodes != null) how.push(fit.nChannels + ' channels on ' + fit.nNodes + ' nodes');
+      out.push(
+        '⏱ ' +
+          a.node +
+          "'s internal clock runs " +
+          (abs >= 60 ? (abs / 60).toFixed(1) + ' min' : Math.round(abs) + ' s') +
+          ' ' +
+          (a.offsetSec > 0 ? 'BEHIND' : 'AHEAD OF') +
+          ' the other nodes. The fusion moved its events by that amount before it compared anything (' +
+          how.join(', ') +
+          '). The pairwise check named no node, so this line is the only notice of the correction. Fix the device clock — this correction is fitted from the data, not authoritative.'
+      );
+    });
+    return out;
+  }
+
+  /* ── A MEASURED CLOCK AND ITS CHECK (CPAP-CLOCK-CONSUMER §5) ────────────────────────────────────
+     `fusion.clockAlignment` names each node that a MEASURED rung moved (the box's companion file),
+     the pooled-fit residual beside it, and each measured rung the fusion refused. A residual over
+     `flagSec` gets its own line, so a disagreement between the measurement and the fit is never quiet. */
+  function clockAlignmentLines(al) {
+    var out = [];
+    if (!al) return out;
+    var dur = function (sec) {
+      var a = Math.abs(sec);
+      return a >= 60 ? (a / 60).toFixed(1) + ' min' : Math.round(a * 10) / 10 + ' s';
+    };
+    (al.applied || []).forEach(function (a) {
+      if (!a || !a.node || a.shiftMs == null || !isFinite(a.shiftMs)) return;
+      var line =
+        '⏱ ' +
+        a.node +
+        ': the box measured this clock (rung ' +
+        a.rungLevel +
+        ', ' +
+        (a.rung || 'unnamed') +
+        '). The fusion moved its events ' +
+        dur(a.shiftMs / 1000) +
+        ' ' +
+        (a.shiftMs >= 0 ? 'later' : 'earlier') +
+        ' before it compared anything, and fitted no skew on top. ';
+      if (a.residualSec == null) line += 'No confident pooled fit, so nothing checked the measurement (' + (a.residualReason || 'no-fit') + ').';
+      else line += 'Pooled-fit residual: ' + (a.residualSec >= 0 ? '+' : '−') + dur(a.residualSec) + '; the fit alone would have moved it ' + dur(a.rung3EquivalentSec) + '.';
+      out.push(line);
+      if (a.disagreementFlag === true)
+        out.push(
+          '⚠ ' +
+            a.node +
+            ': the pooled fit disagrees with the measured clock by ' +
+            dur(a.residualSec) +
+            ', more than ' +
+            al.flagSec +
+            ' s. Check the companion file and the device clock before you trust an event match.'
+        );
+    });
+    (al.refused || []).forEach(function (r) {
+      if (!r || !r.node) return;
+      out.push('⏱ ' + r.node + ' declared a measured clock (' + (r.rung || 'unnamed') + ') that the fusion did not apply: ' + r.reason + '. The fitted path ran instead.');
+    });
+    return out;
+  }
+
   function recompute() {
     FUSION = D.runFusion(RECS, { toleranceSec: TOL });
     R.renderChips(RECS, removeAt, clearAll);
@@ -20195,6 +20381,11 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
        that guard is false because every rec was vetoed. */
     var _silence = skewSilenceLines(cs);
     for (var _s = 0; _s < _silence.length; _s++) warnAll.push(_silence[_s]);
+    var _applied = skewAppliedLines(cs);
+    for (var _a = 0; _a < _applied.length; _a++) warnAll.push(_applied[_a]);
+    var _al = FUSION && FUSION.clockAlignment;
+    var _measured = clockAlignmentLines(_al);
+    for (var _m = 0; _m < _measured.length; _m++) warnAll.push(_measured[_m]);
     R.renderAll(RECS, FUSION, warnAll);
     if (L) {
       try {
