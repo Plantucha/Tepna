@@ -309,5 +309,9 @@ capture-host/mutation-diff.json
 # rather than leaving it dependent on a tool's internal behaviour.
 capture-host/.hypothesis/
 
+# Per-night tables of the owner's own recordings (Kestrel, 2026-12-02). A study commits its
+# AGGREGATES and the recipe that rebuilds the rows; the dated per-night values stay on the box.
+analysis/local/
+
 # nsrr-criterion-sweep SpO2 cache — derived from the gitignored NSRR corpus, never committed
 .cache/
