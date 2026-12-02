@@ -206,7 +206,7 @@ def plan_ops(lo: int, hi: int, limit: int | None = None, skip=()) -> list:
     skip = set(skip)
     ops = [op for op in range(lo, hi + 1) if op not in KNOWN and op not in skip]
     ops.sort(key=lambda op: (min(abs(op - k) for k in KNOWN), op))
-    return ops[:limit] if limit else ops
+    return ops[:limit] if limit is not None else ops
 
 
 def _flush(path, out):
