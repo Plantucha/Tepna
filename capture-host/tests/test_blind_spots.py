@@ -396,3 +396,37 @@ def test_the_falsy_enclosure_constant_is_unkillable_and_the_battery_can_PROVE_it
     assert _bs_observe(_bs_variant(before, after)) == base, (
         f"{before!r} -> {after!r} IS distinguishable — a test gap, not an equivalence"
     )
+
+
+# ── Tern batch 43 M10 · Shrike item 76 r38 (F21, F22): the record's own fields ─────────────────────
+# `analyze` carries its caller's path into every record, and the default stands in for a caller that
+# has no file. Each test below observes one field that no assertion read before.
+
+
+def test_analyze_STAMPS_ITS_DEFAULT_PATH_when_the_caller_names_no_FILE():
+    """F21. The default is the ONE path a reader cannot look up, so it must say what it is.
+
+    `rank` and `summarize` group by `file`, and a report whose rows read `None` or an empty string
+    names no source at all. A caller passing a bare source string gets `<test>`, which reads as
+    "this text, not a file on disk".
+    """
+    src = "def test_x():\n    def d(a, b):\n        return a\n"
+    (rec,) = analyze(src)
+    assert rec["file"] == "<test>"
+    # And a named caller is never overwritten by the default.
+    (named,) = analyze(src, "tests/test_thing.py")
+    assert named["file"] == "tests/test_thing.py"
+
+
+def test_analyze_COUNTS_THE_DOUBLES_OWN_PARAMETERS_under_the_n_params_key():
+    """F22. `n_params` sizes the double, and `rank` reads it. Its NAME and its ARITHMETIC were unpinned.
+
+    The count is the double's named parameters — not the discarded ones, and not the `**kw` it
+    swallows. A double of three that drops one is a different finding from a double of one.
+    """
+    (rec,) = analyze("def test_x():\n    def d(a, b, c, **kw):\n        return a\n", "t.py")
+    assert rec["n_params"] == 3, "a, b, c are named; **kw is not one of them"
+    assert rec["discarded"] == ["b", "c"], "the count and the discards are different facts"
+    assert rec["swallowed"] == "kw"
+    (one,) = analyze("def test_x():\n    def d(a):\n        return 1\n", "t.py")
+    assert one["n_params"] == 1

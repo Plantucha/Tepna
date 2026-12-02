@@ -862,3 +862,82 @@ def test_run_verdict_file_is_indented_by_two_and_ends_in_a_newline(tmp_path):
     assert text.startswith('{\n  "schema": "tepna.verdict/1"')
     assert text.endswith("}\n")
     assert '\n    "' in text  # a nested key sits at four spaces, so the step is two
+
+
+# ── Tern batch 43 M10 · Shrike item 76 r38 — the names and the strip ──────────
+
+
+def test_collect_sidecars_COPIES_THE_NINE_LOSS_AUDIT_FIELDS_BY_NAME(tmp_path):
+    """🔴 The copy list is nine string literals, and the suite read one of them.
+
+    `test_collect_sidecars_treats_non_dict_loss_audit_shapes_as_absence` drives `span_min` only, so a
+    mutant that drops `lost_min` or renames `by_cause` keeps every assertion green and the runner
+    loses a field. Each name is pinned here with a value no other name carries."""
+    night_dir = str(tmp_path / "night")
+    os.makedirs(night_dir)
+    full = {
+        "span_min": 401,
+        "gap_cut_s": 7.5,
+        "fragments": 3,
+        "boundary_gaps": [["start", 12]],
+        "unwitnessed_min": 18.25,
+        "lost_min": 9.0,
+        "by_cause": {"battery": 4.0, "offwrist": 5.0},
+        "wear_start": "2026-10-16T23:02:00",
+        "wear_end": "2026-10-17T06:41:00",
+    }
+    with open(os.path.join(night_dir, "LOSS-AUDIT.json"), "w") as fh:
+        json.dump({"devices": {"H10": dict(full, unlisted="dropped")}}, fh)
+    wear = stitch_31d.collect_sidecars(night_dir)["wear"]["H10"]
+    assert wear == full
+    assert sorted(wear) == [
+        "boundary_gaps",
+        "by_cause",
+        "fragments",
+        "gap_cut_s",
+        "lost_min",
+        "span_min",
+        "unwitnessed_min",
+        "wear_end",
+        "wear_start",
+    ]
+
+
+def test_stitch_tool_MANIFEST_CARRIES_EXACTLY_ITS_THREE_KEYS_AND_THREE_PER_PATTERN(tmp_path):
+    """🔴 The manifest is built from key literals, and the tests read them one at a time.
+
+    A mutant that renames `nights` to `night`, or `contributing` to `contributing_`, moves a field
+    every reader of the manifest looks up by name. The two key sets are pinned whole."""
+    _make_night(str(tmp_path), "2026-10-16", "PASS", {"Polar_H10_X_HR.txt": HR_HEADER + HR_ROWS_A})
+    _make_night(str(tmp_path), "2026-10-17", "PASS")  # no source: a gap
+    pattern = "Polar_H10_*_HR.txt"
+    tool_dir = str(tmp_path / "stitched")
+    manifest = stitch_31d.stitch_tool(str(tmp_path), tool_dir, (pattern,), ["2026-10-16", "2026-10-17"])
+    assert sorted(manifest) == ["inputs", "nights", "tool"]
+    assert manifest["tool"] == stitch_31d.TOOL
+    assert manifest["nights"] == ["2026-10-16", "2026-10-17"]
+    assert sorted(manifest["inputs"]) == [pattern]
+    per = manifest["inputs"][pattern]
+    assert sorted(per) == ["contributing", "gaps", "output"]
+    assert per["contributing"] == ["2026-10-16"]
+    assert per["gaps"] == ["2026-10-17"]
+    assert os.path.exists(os.path.join(tool_dir, per["output"]))
+
+
+def test_stitch_tool_STRIPS_THE_NEWLINE_ONLY_AND_KEEPS_THE_REST_OF_THE_LINE(tmp_path):
+    """🔴 Both `rstrip("\\n")` calls carry that argument, and no test reads it.
+
+    A column can hold a trailing space or tab, and that is DATA. A bare `rstrip()` eats it; dropping
+    the call doubles every newline. The output bytes are pinned, so each mutant moves them. (A
+    `\\r\\n` row cannot separate them here: the reader opens the source with universal newlines, so
+    the carriage return is gone before the strip.)"""
+    header = "Phone timestamp;HR [bpm] ;\t\n"
+    rows = "2026-10-16T23:10:08.702;90 ;\n2026-10-16T23:10:09.752;91;\t\n"
+    _make_night(str(tmp_path), "2026-10-16", "PASS", {"Polar_H10_X_HR.txt": header + rows})
+    pattern = "Polar_H10_*_HR.txt"
+    tool_dir = str(tmp_path / "stitched")
+    manifest = stitch_31d.stitch_tool(str(tmp_path), tool_dir, (pattern,), ["2026-10-16"])
+    out = os.path.join(tool_dir, manifest["inputs"][pattern]["output"])
+    with open(out, encoding="utf-8", newline="") as fh:
+        text = fh.read()
+    assert text == ("Phone timestamp;HR [bpm] ;\t\n2026-10-16T23:10:08.702;90 ;\n2026-10-16T23:10:09.752;91;\t\n")
