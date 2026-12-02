@@ -264,7 +264,7 @@ export function surveyVerdict(rows, { bar = SWALLOW_BAR, commit } = {}) {
     criterion: { name: 'tools_that_swallow_an_unknown_token_as_a_path', threshold: bar, unit: 'tools', direction: 'lte' },
     /* NOT_RUN carries `result: null` — the contract rejects anything else, and it is right to: a tally
        of zero is a MEASUREMENT OF ZERO, and nothing was examined here. §∅ at the verdict layer. */
-    result: rows.length === 0 ? null : { swallows, tally },
+    result: rows.length === 0 ? null : { swallows, tally, swallowingTools: rows.filter((r) => r.verdict === 'SWALLOWS-AS-POSITIONAL').map((r) => r.tool) },
     evidence: ['tools/argv-survey.mjs'],
     reason,
     tool: 'tools/argv-survey.mjs',
@@ -359,6 +359,19 @@ function selftest() {
     (() => {
       const f = surveyVerdict(rows, { bar: 0 });
       return f.status === 'FAIL' && !!f.reason;
+    })()
+  );
+  ok(
+    'a FAIL names the swallowing tools in its result',
+    (() => {
+      const f = surveyVerdict(
+        [
+          { verdict: 'SWALLOWS-AS-POSITIONAL', treeMoved: false, tool: 'tools/a.mjs' },
+          { verdict: 'IGNORES', treeMoved: false, tool: 'tools/b.mjs' }
+        ],
+        { bar: 0 }
+      );
+      return f.status === 'FAIL' && JSON.stringify(f.result.swallowingTools) === '["tools/a.mjs"]';
     })()
   );
   ok('a moved tree ⇒ UNKNOWN, not a result', surveyVerdict([{ verdict: 'IGNORES', treeMoved: true, tool: 't' }], {}).status === 'UNKNOWN');

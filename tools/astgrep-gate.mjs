@@ -259,6 +259,12 @@ function verdictOf({ status, pairs, res, reason }) {
   return v;
 }
 
+/* A failed control examined the rule × plant/twin PAIRS (one per rule), so those are the population:
+   `pairs: 0` read as a FAIL over nothing. */
+function controlFailureVerdict(ctl) {
+  return verdictOf({ status: 'FAIL', pairs: RULES.length, res: { controls: ctl }, reason: `${ctl.length} positive control(s) failed — the rules cannot be shown to bite` });
+}
+
 function run(asJson) {
   const say = asJson ? (s) => process.stderr.write(s + '\n') : (s) => process.stdout.write(s + '\n');
   const emit = (v) => {
@@ -296,7 +302,7 @@ function run(asJson) {
   }
   const ctl = controls();
   if (ctl.length) {
-    const v = verdictOf({ status: 'FAIL', pairs: 0, res: { controls: ctl }, reason: `${ctl.length} positive control(s) failed — the rules cannot be shown to bite` });
+    const v = controlFailureVerdict(ctl);
     say(`✗ ${GATE}: the controls failed, so this run makes no claim about the tree:\n  · ${ctl.join('\n  · ')}`);
     emit(v);
     return 1;
@@ -379,6 +385,8 @@ function selftest() {
     SCOPES.py.keep('capture-host/capture.py') && SCOPES.py.keep('capture-host/tools/mutate.py') && !SCOPES.py.keep('capture-host/tests/test_capture.py'),
     'the Python scope takes the capture host and not its tests'
   );
+  const cf = controlFailureVerdict(['x: the plant was not matched']);
+  eq(cf.status === 'FAIL' && cf.population.checked === RULES.length && cf.population.checked > 0, 'a failed control is a FAIL over the control pairs, never over a population of zero');
   process.stdout.write(`all ${n} selftests passed\n`);
 }
 
