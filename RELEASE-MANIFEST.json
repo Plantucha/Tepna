@@ -2138,6 +2138,32 @@
         "EEGDEX-BUILD-BRIEF.md"
       ],
       "notes": ""
+    },
+    {
+      "version": "3.3.0",
+      "date": "2026-12-02",
+      "bump": "minor",
+      "name": "",
+      "manifestHashes": {
+        "ECGDex": "cc0576025c9e",
+        "OxyDex": "54e7224a41be",
+        "PulseDex": "6fb527d3ca52",
+        "GlucoDex": "39531de62baa",
+        "PpgDex": "1d48a69f092e",
+        "HRVDex": "c1aa70625434",
+        "CPAPDex": "17d06280dbc2",
+        "Integrator": "5efbd8a11e36",
+        "MotionDex": "1bbe98ea4e9d",
+        "EEGDex": "ea903f5c9d2c"
+      },
+      "briefs": [
+        "RESIDUE.md",
+        "AAI-AROUSAL-CONSTRUCT-2026-12-01-BRIEF.md",
+        "ECGDEX-STAGE-FORMULA-2026-11-29-BRIEF.md",
+        "HELD-OUT-BAND-CAMPAIGN-2026-09-22-BRIEF.md",
+        "PPG-FOOT-PLACEMENT-FOLLOWUPS-2026-09-01-BRIEF.md"
+      ],
+      "notes": ""
     }
   ]
 }

@@ -30,6 +30,71 @@ changesets.)
 
 ---
 
+## [3.3.0] — 2026-12-02
+
+### Added
+- The four NSRR pool scorers now have a DECIDED status over records they had never seen: two FAIL, two
+- `tools/trio-batch.mjs` takes a `--deadline` flag. A run starts another night only while the time left
+- **Diagnose the AAI/expert-arousal gap: the band, not the detector.** (`AAI-AROUSAL-CONSTRUCT-2026-12-01-BRIEF.md`)
+- Pin three parts of the cross-night envelope container that no fixture reached. An undated recording sorts last, the minus-2 sigma cut is inclusive, and the change block needs seven recordings.
+- `tools/wt-new.mjs` opens a worktree on a volume with room. Until now every unit ran
+- Add four mutation-kill groups for the three cross clones: the shared crossNight engine, and the OxyDex, ECGDex and HRVDex arms.
+
+### Changed
+- A string mutant that lands on bytes a consumer reads is now REQUIRED, and the gate names the rule that
+- Five mutation-kill test groups for the app shells of OverDex, OxyDex, PpgDex, PulseDex and resp-acc-analysis. They pin the 28 REAL survivors of Shrike's `MUT-2026-12-01-*-app.md` sweep. The groups change `tests/dex-tests.js` only, so no source file and no bundle moves.
+- Sixteen surfaced numbers in six apps now carry their registry disc. The CPAP periodic-breathing and
+- Twenty-five mutation survivors on five `capture-host` modules now die. I planted every one of them by
+- Kill 48 real mutation survivors in three capture-host modules, from Shrike's `MUT-probe_buzz_fiducial`, `MUT-adversarial_capture` and `MUT-mutation_set` reports (item 39). Tests only — no source change in `probe_buzz_fiducial.py`, `adversarial_capture.py` or `mutation_set.py`.
+- Seven CI gates now have tests for the edges that Shrike's mutation sweep found unpinned. pr-compliance
+- Four tools now keep the Clock Contract. The board prints a post time in UTC and names the zone. `usage-guard --since` refuses an ISO instant that has no zone. The PR walker reads an unparseable `mergedAt` as absent, never as epoch 0. The board no longer returns an unused UTC `today` field.
+- ECGDex now inlines the low-rank fit of 2026-11-29 as its built-in stage model. (`ECGDEX-STAGE-FORMULA-2026-11-29-BRIEF.md`)
+- `capture-host/tools/mutate_pure.py` was the weakest pin in `coverage_scope.py`'s (`RESIDUE.md`)
+- The OxyDex respiratory-rate and AAI surfaces now carry the result of the held-out runs, and the (`HELD-OUT-BAND-CAMPAIGN-2026-09-22-BRIEF.md`)
+- The PAT foot legs run on the raw O2Ring pleth by default again. The marker mask is opt-in.
+- Tests now pin the real survivors from Shrike's registry mutation sweep (item 34) at all nine node registries. Each badge must carry its citation. "date" and "Date" get no disc, and separator and empty rows also get no disc. Every registry id resolves to itself, and the CPAPDex glossary folds case. PulseDex `vo2gt` stays `measured`. MotionDex joins the registry ↔ `_DEFS` parity gate.
+- One mutation-kill test group for the `hrvdex-render.js`, `integrator-render.js`, `pulsedex-render.js` and `motiondex-render.js` survivors that Shrike's 2026-12-01 reports left, which need a DOM. The group runs each file in its own `vm` realm over a recording DOM stub and reads what the builders write. Tests only: `tests/dex-tests.js`, no source change.
+- Five mutation-kill test groups for `cpapdex-app.js`, `data-unifier-app.js`, `eegdex-app.js`, `integrator-app.js` and `motiondex-app.js`, from Shrike's 2026-12-01 app reports. Tests only: `tests/dex-tests.js`, no source change. Each group slices the named functions out of the app source and runs them with stubbed globals. 28 of 31 hand-planted mutants go red. Three stay green and are equivalent: `cpapdex-app.js` A3 and A7, and `eegdex-app.js` A7. Five have no reachable input and are not pinned: `data-unifier-app.js` A1 A4 A5 and `eegdex-app.js` A1 A5.
+- Add five test groups that kill 47 surviving mutants. They cover OxyDex render, ECGDex app, GlucoDex app, HRVDex DSP and PulseDex DSP.
+- Two mutation-kill test groups for `glucodex-dsp.js` (16 survivors) and `integrator-dsp.js` (10 survivors), from Shrike's Item 10 patches. Tests only: `tests/dex-tests.js`, no source change. The 2 duration assertions that pinned an already-killed mutant (G45) are not kept.
+- Add two test groups that kill 22 surviving mutants in the EEGDex and PpgDex DSP modules.
+- The suite now kills eight mutants that survived the Shrike spine sweeps of 2026-12-01 (`kernel-constants.js`, `dex-export.js`, `metric-registry.js`). The change adds tests only.
+- The held-out respiratory-rate run reads 4.6 breaths per minute below the belt reference, and a median (`HELD-OUT-BAND-CAMPAIGN-2026-09-22-BRIEF.md`)
+- `tools/trio-batch.mjs` planned the nights date-ascending, and the pool folded them in that order. On (`RESIDUE.md`)
+- Kill 10 mutation survivors in four `tools/*.mjs` modules. The reports are Shrike's `MUT-verdict-emit`, `MUT-net-bound`, `MUT-argv-guard` and `MUT-write-root`, triaged on the board in #10868. Tests only, so no source line moves and no bundle moves.
+- The `xss-sink-gate` whole-tree baseline falls from 205 to 199, which is the count the tree holds.
+- Add Tern, the triage bird, to the fleet roster in `CLAUDE.md`. The owner ordered the bird on 2026-12-01. `tools/board-note.mjs` now accepts Tern as an author. `tools/compute-feeder.mjs` now counts a Tern post as fleet activity.
+- One mutation-kill test group for `hrvdex-app.js` (8 survivors, A1–A8), from Shrike's `MUT-2026-12-01-hrvdex-app` report. Tests only: `tests/dex-tests.js`, no source change.
+- Three mutation-kill test groups for `cpapdex-render.js`, `ecgdex-render.js`, `eegdex-render.js`, `glucodex-render.js` and `ppgdex-render.js`, from Shrike's Item 15 reports. 14 survivors killed, each proved by a hand plant. Tests only: `tests/dex-tests.js`, no source change. Not covered: `hrvdex`, `integrator`, `motiondex` and `pulsedex` render survivors need a DOM stub, and the band-edge colour survivors are not pinned.
+
+### Fixed
+- A REFUTED verdict from the diff-scoped mutation gate now names a test that observed the mutant, and
+- Three papers printed a headline number that their own committed record contradicts, and two of the (`RESIDUE.md`)
+- Five `*-app.js` surfaces printed graded numbers with no evidence badge, from Shrike's Item 21 reports.
+- Three analysis-lane timestamp parsers now range-check their components before they build an instant.
+- `guard-format.sh` and `guard-ruff.sh` skipped their check when `--help` or `-h` appeared anywhere in a
+- Five corpus tools now have a test for each mutation survivor that Tern batch 3 found in them:
+- An undated CPAPDex element sorted first and blanked the clinical-summary date span. The span now sorts absence last, reads its ends from the dated nights, and states the undated count.
+- The CPAPDex legacy cross-night fallback no longer weighs a night with no mask-on hours as a full night.
+- `cpapdex-dsp.js` `prepare()` guarded the usage-hour DENOMINATOR and left the NUMERATOR open.
+- HRVDex measured its reader's drop count on every parse and then threw it away. `commitRows` kept only the surviving rows, so the Ganglior bus export published `rowsDropped: null`, which means "no counter on this path". A 4-row file that lost one row exported as a clean 3-measurement recording.
+- The diff-scoped mutation gate matched a recorded equivalence claim on the mutation KEY alone. A key is the mutant's changed text.
+- Skip only the negative-control leg that no tree outside a git checkout can reach, so a local mutation
+- `nsrr-adapter.js` wrote `motion: 0` on every adapted row, so OxyDex published `sleepEff 100.0` for a
+- Seven cross-night engines refused a flat x on an ABSOLUTE floor, `Math.abs(den) < 1e-12`, and `den`
+- Four windowed OxyDex night metrics added an ABSENT second to their arithmetic as a measured 0. The
+- Name the counter axis in the five PAT declarations that inherit the shared default, and hold the token against that default. (`PPG-FOOT-PLACEMENT-FOLLOWUPS-2026-09-01-BRIEF.md`)
+- `papers/ppg-quality-gate-pooling.html` §3.5 and §3.6 print their producer's command with (`RESIDUE.md`)
+- The PulseDex comparison card no longer draws a fabricated `experimental` disc on eight tiles.
+- A metric with one measured night now exports `central.median`, `central.iqr`, `central.min` and `central.max` as `null`, not as dropped keys.
+- Badge the result numbers on the Science page and the science-papers wiring page, and remove the literal hero score from the landing page.
+- The Clock-Contract re-audit of the app and render surfaces (23 files: ten `*-render.js`, twelve
+- Three verdict tools now give a status that matches their counts.
+- Two surfaces in `OxyDex.src.html`'s inline `renderAll` override read an absent measurement as a
+- Three gates no longer publish a verdict that contradicts its own population (Shrike items VRD-required-contexts-1, VRD-corpus-tier-1, VRD-write-root-1). `required-contexts` now reports `checked: 0` and `result: null` when it reads fewer than two copies, so its `NOT_RUN` object validates. `corpus-tier --json` emits `NOT_RUN` instead of a `PASS` over `checked: 0` when every tier-out file vanished or the walk offers none. `write-root-adoption` emits `NOT_RUN` with `result: null` when no tool matched a candidate shape. Each has a selftest leg. Tools only; no bundle, no DSP.
+
+---
+
 ## [3.2.0] — 2026-11-30
 
 ### Added
@@ -5046,7 +5111,8 @@ and establishes the release-governance layer over it.
 - **The shared test suite** (`Dex-Test-Suite.html` + `tests/dex-tests.js`) and the build/provenance
   manifests.
 
-[Unreleased]: https://github.com/Plantucha/Tepna/compare/v3.2.0...HEAD
+[Unreleased]: https://github.com/Plantucha/Tepna/compare/v3.3.0...HEAD
+[3.3.0]: https://github.com/Plantucha/Tepna/compare/v3.2.0...v3.3.0
 [3.2.0]: https://github.com/Plantucha/Tepna/compare/v3.1.0...v3.2.0
 [3.1.0]: https://github.com/Plantucha/Tepna/compare/v3.0.0...v3.1.0
 [3.0.0]: https://github.com/Plantucha/Tepna/compare/v2.38.0...v3.0.0
