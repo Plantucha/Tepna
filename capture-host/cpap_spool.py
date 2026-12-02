@@ -155,7 +155,22 @@ def committed_rows(rows: list[dict]) -> list[dict]:
     # The type test is repeated HERE, not only in `read_ledger`: this is a public function whose own docstring makes
     # the promise, and a caller that builds `rows` from anything but `read_ledger` (a test, a future reader) would
     # otherwise reach `in` on an int (TypeError) or on a str (a SUBSTRING test that ADMITS the row).
-    return [r for r in rows if isinstance(r, dict) and "committed_cursor" in r and "round_seq" in r]
+    #
+    # Two more shapes a row must hold, or the restart path stops on it each time (Tern batch 25):
+    #   * P-1 · `committed_cursor` must be a str. A null one became the next pull's cursor, and
+    #     `compact_cursor` stopped with an AttributeError. The row stayed in the ledger, so each restart
+    #     stopped at the same point. A row without a cursor is no commit; the restart resumes from the row
+    #     before it and pulls that round again.
+    #   * P-2 · `round`, when present, must be a dict. `_row_key` reads `row.get("round", {}).get(...)`, and
+    #     on a list or a str that second `.get` stops with an AttributeError.
+    return [
+        r
+        for r in rows
+        if isinstance(r, dict)
+        and isinstance(r.get("committed_cursor"), str)
+        and "round_seq" in r
+        and isinstance(r.get("round", {}), dict)
+    ]
 
 
 def last_committed_cursor(root: str) -> str | None:
@@ -312,6 +327,17 @@ async def sync_spool(
             summary["failure"] = FailureClass.TRANSPORT_FAILURE.label
             if on_transition is not None:
                 on_transition("RECOVERING", f"spool {spool_type}: {exc}")
+            return summary
+        if more and not (isinstance(next_from, str) and next_from):
+            # P-1 (Tern batch 25). MORE_DATA_PENDING with no usable next address. Committing it wrote
+            # `committed_cursor: null`, and the restart then stopped on that row each time. Refuse before
+            # any part file or ledger line, so the committed cursor stays where it was. A pull that names
+            # no address is a device answer we cannot follow, so it is a protocol stop and not a
+            # transport stop.
+            summary["stopped"] = "no-next-cursor"
+            summary["failure"] = FailureClass.PROTOCOL_FAILURE.label
+            if on_transition is not None:
+                on_transition("ERROR", f"spool {spool_type}: MORE_DATA_PENDING with next address {next_from!r}")
             return summary
         sha = sha256_bytes(body)
         status = STATUS_MORE if more else STATUS_DONE
