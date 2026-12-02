@@ -183,6 +183,40 @@ def test_the_UNKNOWN_reason_NAMES_an_absent_radio_instead_of_blaming_hciconfig()
     assert PIN not in v["reason"], "a radio that WAS on the bus must not be named as absent"
 
 
+def test_a_TWO_RADIO_reason_is_read_WHOLE_separator_and_pinned_mark_included():
+    """🔴 THE REASON STRING IS THE DELIVERABLE OF THIS PR, so it gets read whole and not by `in`.
+
+    Every other assertion here tests one radio and asks whether a substring is present. Three pieces of
+    the text then go unobserved, and the mutation gate found all three on PR #6631:
+
+      * the `", "` between two absent radios. A separator of `XX, XX` names no address a reader can
+        search for in `bluetoothctl`, and each `in` check still passes.
+      * the `' (pinned)'` conditional. A mutant that marks EVERY radio as pinned keeps the mark where
+        one test looks for it. The mark decides where the reader goes: a pinned radio that went absent
+        is a config that names a radio the box no longer has, and an unpinned one is any dongle.
+      * the `"; "` between two radios in the FAIL and SHORTFALL reasons.
+
+    So the three reasons are compared whole, with two radios and only one of them pinned."""
+    absent = H.verdict_object(_rows([None] * 3, hci="") + _rows([None] * 3, mac=OTHER, hci="", pinned=False))
+    assert ok(absent, "UNKNOWN")["reason"] == (
+        "2 radio(s) probed 6 time(s) and no probe was determinable — "
+        f"{PIN} (pinned), {OTHER} absent from the bus at every poll, so no probe reached a controller"
+    ), absent["reason"]
+
+    both_dead = _rows([False, False, True]) + _rows([False, False, True], mac=OTHER, hci="hci1", pinned=False)
+    assert ok(H.verdict_object(both_dead), "FAIL")["reason"] == (
+        f"hci0 {PIN} (pinned): 2 of 3 polls unanswered, longest run 2, first at {T0} ms, "
+        f"last at {T0 + 60_000} ms; "
+        f"hci1 {OTHER}: 2 of 3 polls unanswered, longest run 2, first at {T0} ms, "
+        f"last at {T0 + 60_000} ms"
+    ), H.verdict_object(both_dead)["reason"]
+
+    both_missed = _rows([True, False, True]) + _rows([True, False, True], mac=OTHER, hci="hci1", pinned=False)
+    assert ok(H.verdict_object(both_missed), "SHORTFALL")["reason"] == (
+        f"hci0 {PIN} (pinned): 1 isolated unanswered poll(s) of 3; hci1 {OTHER}: 1 isolated unanswered poll(s) of 3"
+    ), H.verdict_object(both_missed)["reason"]
+
+
 def test_a_radio_whose_every_probe_was_undeterminable_is_excluded_and_all_such_is_UNKNOWN():
     rows = _rows([True, True]) + _rows([None, None], mac=OTHER, hci="hci1", pinned=False)
     v = ok(H.verdict_object(rows), "PASS")
