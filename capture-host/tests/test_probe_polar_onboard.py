@@ -238,3 +238,124 @@ def test_a_ZERO_byte_file_is_sized_not_unsized():
     """0 is a legal size: the file exists and holds nothing. Only None and the -1 error row are unsized."""
     got = probe.summarize_fs([("/U/0/20260901/R/120000/Z.REC", 0, False)])
     assert got["unsized_entries"] == 0 and got["n_sessions"] == 1 and got["total_bytes"] == 0
+
+
+# ── Tern batch 40 unit M7 (probe_polar_onboard r35, F1-F7) ───────────────────────────────────────────
+
+
+class _RecFs(_FakeFs):
+    """A `_FakeFs` that records the root `probe` walks."""
+
+    def __init__(self, seen, **kw):
+        super().__init__(**kw)
+        self._seen = seen
+
+    async def walk(self, path="/"):
+        self._seen.append(path)
+        async for e in super().walk(path):
+            yield e
+
+
+class _RecClient(_FakeClient):
+    """A `_FakeClient` that records the characteristic `probe` reads."""
+
+    def __init__(self, seen, **kw):
+        super().__init__(**kw)
+        self._seen = seen
+
+    async def read_gatt_char(self, uuid):
+        self._seen.append(uuid)
+        return await super().read_gatt_char(uuid)
+
+
+def test_F1_exactly_one_stale_session_is_not_a_clear_flash():
+    """The H10 holds exactly one session, so ONE is already a blocker. `> 0` to `> 1` read it as clear."""
+    one = [("/U/0/20260716/E/170114/SAMPLES.BPB", 12000, False)]
+    fs = probe.summarize_fs(one)
+    assert fs["n_sessions"] == 1
+    v = probe.verdict(True, fs)
+    assert v["flash_is_clear"] is False
+    assert len(v["blockers"]) == 1 and "already on flash" in v["blockers"][0]
+
+
+def test_F3_the_verdict_sits_beside_offline_supported_in_one_run():
+    out = _run(probe.probe("AA:BB", None, _fs=lambda: _FakeFs(entries=_FS), _client=lambda: _FakeClient()))
+    assert out["offline_supported"] is True
+    assert out["verdict"]["offline_recording_supported"] is out["offline_supported"]
+    assert out["verdict"]["flash_is_clear"] is False
+    old = _run(probe.probe("AA:BB", None, _fs=lambda: _FakeFs(), _client=lambda: _FakeClient(fw=b"2.0.0")))
+    assert old["offline_supported"] is False and old["verdict"]["offline_recording_supported"] is False
+    unread = _run(probe.probe("AA:BB", None, _fs=lambda: _FakeFs(), _client=lambda: _FakeClient(raises=True)))
+    assert unread["offline_supported"] is None and unread["verdict"]["offline_recording_supported"] is None
+
+
+def test_F4_the_clock_offset_is_rounded_to_milliseconds_and_the_sign_is_device_minus_host():
+    h = _dt.datetime(2026, 8, 1, 23, 0, 0)
+    assert probe.clock_offset_sec(h + _dt.timedelta(seconds=5.4), h) == 5.4
+    assert probe.clock_offset_sec(h + _dt.timedelta(seconds=5, microseconds=400600), h) == 5.401
+    assert probe.clock_offset_sec(h - _dt.timedelta(seconds=5.4), h) == -5.4
+
+
+def test_F4_F5_the_probe_reports_a_5_point_4_second_offset_with_both_clock_keys(monkeypatch):
+    import types
+
+    host = _dt.datetime(2026, 8, 1, 23, 0, 0)
+    device = host + _dt.timedelta(seconds=5.4)
+
+    class _Clock:
+        @staticmethod
+        def now():
+            return host
+
+    monkeypatch.setattr(probe, "_dt", types.SimpleNamespace(datetime=_Clock))
+    out = _run(probe.probe("AA:BB", None, _fs=lambda: _FakeFs(when=device), _client=lambda: _FakeClient()))
+    assert out["clock_offset_sec"] == 5.4
+    assert out["device_time"] == device.isoformat()
+    assert out["host_time"] == host.isoformat()
+
+
+def test_F5_an_unreadable_device_clock_leaves_device_time_None_and_the_offset_None():
+    out = _run(probe.probe("AA:BB", None, _fs=lambda: _FakeFs(when=None), _client=lambda: _FakeClient()))
+    assert out["device_time"] is None and out["clock_offset_sec"] is None
+    assert out["host_time"]
+
+
+def test_F6_the_probe_walks_from_the_root_and_reads_the_firmware_characteristic():
+    walked, read = [], []
+    _run(probe.probe("AA:BB", None, _fs=lambda: _RecFs(walked), _client=lambda: _RecClient(read)))
+    assert walked == ["/"]
+    assert read == ["00002a26-0000-1000-8000-00805f9b34fb"]
+
+
+def test_F7_main_without_an_address_exits_2():
+    import pytest
+
+    with pytest.raises(SystemExit) as e:
+        probe.main([])
+    assert e.value.code == 2
+
+
+def test_F2_the_default_wiring_builds_the_psftp_and_bleak_clients_for_the_adapter(monkeypatch):
+    """`probe` builds both transports itself when none is injected. The pragma keeps the block out of the
+    coverage count, so this is the only thing that pins the bleak `bluez` shape and the PsFtp arguments."""
+    import sys
+    import types
+
+    built = {}
+
+    class _Ps(_FakeFs):
+        def __init__(self, address, adapter=None):
+            super().__init__()
+            built["ps"] = (address, adapter)
+
+    class _Bleak(_FakeClient):
+        def __init__(self, address, **kw):
+            super().__init__()
+            built.setdefault("bleak", []).append((address, kw))
+
+    monkeypatch.setitem(sys.modules, "polar_psftp", types.SimpleNamespace(PolarPsFtp=_Ps))
+    monkeypatch.setitem(sys.modules, "bleak", types.SimpleNamespace(BleakClient=_Bleak))
+    _run(probe.probe("AA:BB", "hci1"))
+    _run(probe.probe("CC:DD"))
+    assert built["ps"] == ("CC:DD", None)
+    assert built["bleak"] == [("AA:BB", {"bluez": {"adapter": "hci1"}}), ("CC:DD", {"bluez": {}})]
