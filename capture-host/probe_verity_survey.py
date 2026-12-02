@@ -391,18 +391,24 @@ async def phase_record(address, adapter, meas, seconds, out):
 
 
 def _settings_from_start(cmd: bytes) -> dict:
-    """Decode the TLV block a START carries — the same block the .REC header embeds verbatim."""
-    out, i = {}, 2
-    while i + 2 <= len(cmd):
-        sid, count = cmd[i], cmd[i + 1]
-        i += 2
-        width = 1 if sid == 0x04 else 2
+    """Decode the TLV block a START carries — the same block the .REC header embeds verbatim.
+
+    A TOKENIZER over one byte iterator, not a hand-advanced index: under the capture-host mutation gate
+    a `while` whose cursor moves by hand times out instead of failing, and `mutate_diff` then refuses
+    (CLAUDE.md §🧪). A truncated tail ends the walk, keeping every complete value read so far."""
+    out: dict = {}
+    it = iter(cmd[2:])
+    for sid in it:
+        count = next(it, None)
+        if count is None:
+            break
         vals = []
         for _ in range(count):
-            if i + width > len(cmd):
+            lo = next(it, None)
+            hi = 0 if sid == 0x04 else next(it, None)
+            if lo is None or hi is None:
                 break
-            vals.append(cmd[i] if width == 1 else cmd[i] | (cmd[i + 1] << 8))
-            i += width
+            vals.append(lo | (hi << 8))
         out[pmd.SETTING_NAME.get(sid, f"setting_{sid:#04x}")] = vals
     return out
 
