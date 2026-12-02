@@ -50,6 +50,10 @@ def test_row_writes_tri_state_as_empty_for_none_and_round_trips():
         "responds": False,
         "probe_ms": 12,
     }
+    # a synthesized row timed no probe: empty on disk, None back — never a measured 0 ms
+    r0 = H.row(T0, "", "aa:bb:cc:dd:ee:ff", True, None, None, None)
+    assert r0 == f"{T0};;AA:BB:CC:DD:EE:FF;1;;;"
+    assert H.parse_row(r0)["probe_ms"] is None
     assert H.parse_row(H.HEADER) is None and H.parse_row("") is None and H.parse_row("x;y") is None
     assert H.parse_row("abc;hci0;M;1;1;1;1") is None, "a torn line is None, not a crash"
 
@@ -267,7 +271,7 @@ def test_a_failed_enumeration_still_writes_the_pinned_radio_s_measured_row(tmp_p
             "pinned": True,
             "up": False,
             "responds": False,
-            "probe_ms": 0.0,
+            "probe_ms": None,
         }
     ]
     assert (tmp_path / H.FILE_NAME).read_text().count("\n") == 2
@@ -564,3 +568,16 @@ def test_a_pin_gone_all_night_with_no_other_radio_is_UNKNOWN_never_a_pass():
     v = ok(H.verdict_object(rows), "UNKNOWN")
     assert v["population"] == {"checked": 0, "eligible": 1, "excluded": 1}
     assert "no probe was determinable" in v["reason"]
+
+
+def test_row_writes_a_true_up_and_parse_row_reads_an_empty_last_field_with_its_newline():
+    assert H.row(T0, "hci0", "aa:bb:cc:dd:ee:ff", True, True, False, 5) == f"{T0};hci0;AA:BB:CC:DD:EE:FF;1;1;0;5"
+    back = H.parse_row(H.row(T0, "", "aa:bb:cc:dd:ee:ff", True, None, None, None) + "\n")
+    assert back is not None and back["probe_ms"] is None, (
+        "the trailing newline is stripped before the empty field is read"
+    )
+    assert H.parse_row(f"{T0};hci0;M;1;1;1;X") is None, (
+        "only the newline is stripped, so a stray letter is a torn field"
+    )
+    assert H.parse_row(f"{T0};probed_ms;M;1;1;1;5")["hci"] == "probed_ms", "only the first field names the header"
+    assert H.parse_row(f"{T0};hci0;M;1;1;1;5;9") is None, "eight fields is torn, not a row with a spare"

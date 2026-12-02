@@ -9273,7 +9273,7 @@ async def _record_adapter_hci(cfg: dict, pinned_hci, pinned_up, pinned_responds,
                 "pinned": True,
                 "up": pinned_up,
                 "responds": pinned_responds,
-                "probe_ms": 0.0,
+                "probe_ms": None,
             }
         )
     elif pm and not pinned_hci and not any(r["mac"] == pm for r in rows):
@@ -9288,7 +9288,7 @@ async def _record_adapter_hci(cfg: dict, pinned_hci, pinned_up, pinned_responds,
                 "pinned": True,
                 "up": None,
                 "responds": None,
-                "probe_ms": 0.0,
+                "probe_ms": None,
             }
         )
     _ahci.append_rows(
