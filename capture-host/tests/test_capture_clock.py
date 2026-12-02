@@ -566,3 +566,75 @@ def test_the_ring_push_and_the_rtc_offset_both_read_the_device_clock():
     )
     assert "ring_clock_offset_s(_rtc, _now())" in planted, "the scan still matches the defect it looks for"
     assert "_clk = _now()" in planted, "both legs of the scan are live"
+
+
+# ── the shift expires by the CLOSE, not by the order of two calls ──────────────────────────────────
+# Residue 2026-12-02-the-capture-shift-expires-by-call-order-not-by-the-close. The expiry used to read
+# only the open count, at the next `_now()`. A runner that opened its file BEFORE its first stamp showed
+# a count of 1 there, so the previous session's frame lived on. The idle epoch names the close itself.
+def _with_epoch(monkeypatch, clk, epoch: int = 7) -> None:
+    """Start the writers' idle epoch away from `_shift_epoch`'s 0, so an absorb that fails to record
+    the epoch is seen at the very next stamp."""
+    clk.idle_epoch = epoch
+    monkeypatch.setattr(capture, "sample_writers_idle_epoch", lambda: clk.idle_epoch)
+    monkeypatch.setattr(capture, "_shift_epoch", 0)
+
+
+def test_a_file_opened_before_the_first_stamp_does_not_inherit_the_old_frame(monkeypatch, caplog):
+    clk = _Clock(dt.datetime(2026, 10, 25, 2, 59, 50), offset_h=2.0)
+    _install(monkeypatch, clk)
+    _with_epoch(monkeypatch, clk)
+    capture._now()
+    clk.tick(20, wall_secs=20 - 3600)
+    clk.offset = dt.timedelta(hours=1)  # fall back: relabelled an hour earlier
+    held = capture._now()
+    assert capture._civil_shift == -3600.0 and held == clk.wall + dt.timedelta(hours=1)
+    clk.tick(1)
+    assert capture._now() == clk.wall + dt.timedelta(hours=1), "the same files are open: the frame holds"
+    assert capture._civil_shift == -3600.0
+
+    clk.idle_epoch += 1  # the last file closed, and the next runner opened its file at once
+    assert clk.writers_open == 1
+    clk.tick(1)
+    caplog.clear()
+    with caplog.at_level("WARNING", logger=capture.log.name):
+        assert capture._now() == clk.wall, "the new file's first stamp is civil time"
+    assert capture._civil_shift == 0.0
+    assert [r.getMessage() for r in caplog.records] == [
+        "absorbed civil shift -3600s expired — the files it protected have closed, so re-anchoring "
+        "to civil time; the next recording starts in the CURRENT offset frame"
+    ]
+
+
+def test_an_absorbed_backward_step_also_expires_by_the_close(monkeypatch):
+    clk = _Clock(dt.datetime(2026, 7, 1, 22, 0, 0))
+    _install(monkeypatch, clk)
+    _with_epoch(monkeypatch, clk)
+    capture._now()
+    clk.tick(10)
+    clk.step(-30)
+    capture._now()
+    assert capture._civil_shift == -30.0
+    clk.tick(1)
+    capture._now()
+    assert capture._civil_shift == -30.0, "the absorb recorded its epoch, so the open file keeps its frame"
+    clk.idle_epoch += 1
+    clk.tick(1)
+    assert capture._now() == clk.wall and capture._civil_shift == 0.0
+
+
+def test_a_stale_shift_expires_even_when_a_new_step_arrives_with_the_first_stamp(monkeypatch):
+    """The expiry runs before every branch. Were it only on the steady path, a backward step that lands
+    on the new file's first stamp would be absorbed on top of the old hour."""
+    clk = _Clock(dt.datetime(2026, 10, 25, 2, 59, 50), offset_h=2.0)
+    _install(monkeypatch, clk)
+    _with_epoch(monkeypatch, clk)
+    capture._now()
+    clk.tick(20, wall_secs=20 - 3600)
+    clk.offset = dt.timedelta(hours=1)
+    capture._now()
+    assert capture._civil_shift == -3600.0
+    clk.idle_epoch += 1
+    clk.tick(5)
+    clk.step(-30)
+    assert capture._now() == clk.wall and capture._civil_shift == 0.0
