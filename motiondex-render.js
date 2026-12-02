@@ -107,6 +107,36 @@
     return cov + ' recorded epochs' + (typeof span === 'number' && span > cov ? ' of ' + span + ' in the span' : '');
   }
 
+  /* ∅ A7 (Tern batch 62) — the immobile row divided by `coveredEpochs` and, where that was absent,
+     printed `epochs.length`. That length is the SPAN: `activity()` keeps a dense entry for every
+     non-recording epoch (motiondex-dsp.js:1486 pushes one per blanking run), so the substitute
+     overstates the population the percent describes. No producer reaches the fallback today, which
+     is why it must NAME the absence rather than fill it. `positionPop` above answers the same
+     question for the posture half, and this reads its shape deliberately. */
+  function actigraphyPop(act) {
+    var cov = act && act.coveredEpochs;
+    if (typeof cov !== 'number' || !isFinite(cov)) return 'recorded epoch count absent';
+    var span = act && act.epochs ? act.epochs.length : null;
+    return cov + ' recorded epochs' + (typeof span === 'number' && span > cov ? ' of ' + span + ' in the span' : '');
+  }
+
+  /* A5 (Tern batch 62) — the span printed `(durSec / 60).toFixed(0) + ' min'`, so a 24 s recording
+     read `0 min` and a reader saw a span of nothing. Under a minute the span prints seconds. An
+     absent or non-finite `durSec` stays an em dash, because a span nobody measured is not a zero. */
+  function mxSpan(durSec) {
+    if (typeof durSec !== 'number' || !isFinite(durSec) || durSec < 0) return '—';
+    if (durSec < 60) return durSec.toFixed(0) + ' s';
+    return (durSec / 60).toFixed(0) + ' min';
+  }
+
+  /* A6 (Tern batch 62) — an epoch with no `moving` verdict read "not recording" whatever the cause.
+     The node names the cause on the epoch itself (`reason: 'blanking-run'`, motiondex-dsp.js:1486),
+     so the tooltip carries it and the reader can tell a blanked span from a stream that stopped. */
+  function absentEpochWhy(e) {
+    var r = e && e.reason;
+    return r ? 'not recording · ' + r : 'not recording';
+  }
+
   // fraction of RECORDED (present!=null) epochs in which effort was present — coverage-honest:
   // no-chest-ACC epochs (present:null) are excluded from the denominator, never scored as absent.
   function effortPresentPct(series) {
@@ -147,8 +177,12 @@
     for (i = 0; i < epochs.length; i++) {
       var e = epochs[i];
       var cls = e.moving == null ? 'mx-sp mx-sp-nul' : e.moving ? 'mx-sp' : 'mx-sp mx-sp-off';
-      var h = e.count != null && maxC > 0 ? Math.max(8, Math.round((e.count / maxC) * 100)) : 100;
-      var ttl = e.moving == null ? 'not recording' : (e.moving ? 'moving' : 'still') + ' · ' + num(e.count, 2);
+      /* A2 (Tern batch 62) — a still night has `maxC` 0, so every MEASURED count of 0 took the
+         `: 100` arm and the chart drew a full bar for each epoch: the one input where stillness
+         reads as maximum movement. A measured count now takes the 8 % floor whatever the maximum,
+         and the 100 arm belongs to `count: null` alone, where `mx-sp-nul` already hatches the bar. */
+      var h = e.count == null ? 100 : maxC > 0 ? Math.max(8, Math.round((e.count / maxC) * 100)) : 8;
+      var ttl = e.moving == null ? absentEpochWhy(e) : (e.moving ? 'moving' : 'still') + ' · ' + num(e.count, 2);
       bars += '<span class="' + cls + '" style="height:' + h + '%" title="' + esc(ttl) + '"></span>';
     }
     return '<div class="mx-spark">' + bars + '</div>' + sparkKey('Activity counts', 'per 30 s epoch');
@@ -269,8 +303,35 @@
     return head + (lost.length ? ' Rows dropped by the parser: ' + lost.join(', ') + '.' : '');
   }
 
+  /* A1 (Tern batch 62) — THE SURFACE'S OWN MEMORY. `fill` reveals a card and nothing hid one again,
+     and `motiondex-app.js` clears no panel before it calls the render. A second drop therefore kept
+     the first drop's numbers under a KPI grid that described the new file, and the empty-state return
+     cleared the grid alone. Every panel starts hidden in `MotionDex.src.html`, so this restores the
+     first-load state. `mxKpiGrid` carries no `display:none` of its own, which is why the empty-state
+     sentence still shows after this clear. */
+  var MX_PANELS = [
+    ['mxPositionCard', 'mxPosition'],
+    ['mxEffortCard', 'mxEffort'],
+    ['mxActivityCard', 'mxActivity'],
+    ['mxQualityCard', 'mxQuality']
+  ];
+  function hidePanels() {
+    for (var i = 0; i < MX_PANELS.length; i++) {
+      var c = $(MX_PANELS[i][0]);
+      if (c) {
+        c.innerHTML = '';
+        c.style.display = 'none';
+      }
+      var t = $(MX_PANELS[i][1]);
+      if (t) t.style.display = 'none';
+    }
+    var kt = $('mxKPI');
+    if (kt) kt.style.display = 'none';
+  }
+
   // renderSummary(summary) → paints every section of the shared scaffold
   function renderSummary(summary) {
+    hidePanels(); // A1 — BEFORE the empty-state return, which clears the grid alone
     var grid = $('mxKpiGrid');
     if (!summary || !summary.streams || (!summary.streams.acc && !summary.streams.chestAcc)) {
       if (grid) grid.innerHTML = '<div class="mx-empty">' + esc(emptyNote(summary)) + ' Drop Polar Sensor Logger <code>_ACC / _GYRO / _MAGN</code> files (Verity or H10).</div>';
@@ -324,7 +385,7 @@
       var a = activitySpark(act.epochs);
       a += row('Activity counts', num(act.totalCounts, 1), 'Σ dynamic g');
       a += row('Movement index', num(act.movementIndex, 2), 'per 30 s epoch');
-      a += row('Immobile time', pct(act.immobileFrac), (act.coveredEpochs != null ? act.coveredEpochs : (act.epochs || []).length) + ' recorded epochs');
+      a += row('Immobile time', pct(act.immobileFrac), actigraphyPop(act));
       fill('mxActivityCard', 'mxActivity', a);
     }
 
@@ -337,23 +398,36 @@
       var q = prov;
       if (sqi.conf != null) {
         q += row('Signal quality', num(sqi.conf, 2) + '×', sqi.flags && sqi.flags.length ? sqi.flags.join(', ') : 'clean');
-        q +=
-          '<div class="mx-row"><span>Streams</span><b>ACC ' +
-          (summary.streams.acc || 0) +
-          ' · GYRO ' +
-          (summary.streams.gyro || 0) +
-          ' · MAGN ' +
-          (summary.streams.mag || 0) +
-          ' · chest ' +
-          (summary.streams.chestAcc || 0) +
-          '</b></div>';
-        q += '<div class="mx-row"><span>Recording span</span><b>' + (summary.durSec ? (summary.durSec / 60).toFixed(0) + ' min' : '—') + '</b></div>';
+        /* A5 (Tern batch 62) — these two rows were hand-built `.mx-row` markup, so they carried no
+           evidence badge at all, on labels no registry could resolve. `row()` is the badged path,
+           and `motiondex-registry.js` now declares both labels. §🎫: an unbadged number is a bug
+           of wrong-unit severity, and a new surface inherits nothing. */
+        q += row(
+          'Streams',
+          'ACC ' + (summary.streams.acc || 0) + ' · GYRO ' + (summary.streams.gyro || 0) + ' · MAGN ' + (summary.streams.mag || 0) + ' · chest ' + (summary.streams.chestAcc || 0),
+          'rows the parser kept, per stream'
+        );
+        q += row('Recording span', mxSpan(summary.durSec), 'first to last kept sample');
       }
       fill('mxQualityCard', 'mxQuality', q);
     }
   }
 
-  global.MOTIONUI = { renderSummary: renderSummary, positionBar: positionBar, effortSpark: effortSpark, activitySpark: activitySpark, effortPresentPct: effortPresentPct, positionPop: positionPop };
+  /* The helpers A1, A5, A6 and A7 added are EXPORTED, for the reason `positionPop` is: the node
+     lane executes this file with a document that returns null for every id, so a helper the
+     harness cannot call is a helper no gate judges. */
+  global.MOTIONUI = {
+    renderSummary: renderSummary,
+    positionBar: positionBar,
+    effortSpark: effortSpark,
+    activitySpark: activitySpark,
+    effortPresentPct: effortPresentPct,
+    positionPop: positionPop,
+    actigraphyPop: actigraphyPop,
+    mxSpan: mxSpan,
+    absentEpochWhy: absentEpochWhy,
+    hidePanels: hidePanels
+  };
 })(window);
 
 // ESM-from-birth dual-mode (mirrors glucodex-render): the IIFE attaches window.MOTIONUI for the
