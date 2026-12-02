@@ -25959,7 +25959,7 @@
       var pathM = env.nodePath;
       if (!probe || !fsM || !pathM || typeof env.repoRoot !== 'string') {
         if (nodeLane) T.ok('env.probeToolArgv, node:fs and env.repoRoot are wired in the node lane', false, 'absent — the CP-1 legs examined nothing');
-        else T.skip('the CP-1 legs', 'they spawn a tool; the node lane carries them');
+        else T.skip('the CP-1 legs', 'the browser lane cannot spawn a process: each leg spawns the tool, and the node lane carries them');
         return;
       }
       var seedCard = function (args) {
