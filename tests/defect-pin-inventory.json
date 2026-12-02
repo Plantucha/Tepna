@@ -210,6 +210,13 @@
       "mechanism": "expected-value",
       "reaimed": "2026-11-29",
       "why": "It asserted `scaleFarFromUnity === false` over a pair that fitted no slope, so the expectation was the defect's own output: the alarm's negative verdict about a fit nobody made."
+    },
+    {
+      "file": "tests/dex-tests.js",
+      "quote": "` until 2026-12-01 — it pinned the defect of row",
+      "mechanism": "expected-value",
+      "reaimed": null,
+      "why": "It asserted sentinelRejected/sentinelKept == 0 on a wrist layout that runs no sentinel pass; it now asserts null, which is what says no pass ran."
     }
   ]
 }
