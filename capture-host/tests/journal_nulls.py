@@ -18,9 +18,16 @@ def _null(*_args, **_kwargs):
     return None
 
 
+def _null_stall(_since, _until, night_dir, **_kwargs):
+    """What `read_stall_attribution` returns when the journal is unreadable: never `None` as a whole.
+
+    The callback half reads as unread and the sampler half still answers from the file beside the night."""
+    return loss_audit.stall_attribution(None, night_dir)
+
+
 def null_readers() -> dict:
-    """Every journal reader name mapped to a function that reports 'unavailable' (`None`)."""
-    return {name: _null for name in READER_NAMES}
+    """Every reader name mapped to its real 'journal unreadable' answer: `None`, but a dict for `stall_attr`."""
+    return {**{name: _null for name in READER_NAMES}, "stall_attr": _null_stall}
 
 
 def install(monkeypatch) -> None:
