@@ -2658,12 +2658,29 @@
     // a single decoded EDF set handed straight in
     if (!sets && (input.PLD || input.BRP || input.SA2 || input.EVE)) sets = [input];
     if (!Array.isArray(sets) || !sets.length) return null;
+    /* CPAP-CLOCK-CONSUMER §4 — the headless path (OverDex, the Unifier) takes the same companions the
+       app does, as `clockCompanions` beside the sets, and DECLARES each session's alignment by the same
+       function. It never moves a tMs: device time stays verbatim (INV3/INV4 of
+       CPAPDEX-STR-SUMMARY-INGEST), and a consumer that wants the host axis adds `shiftMs` (board #9704).
+       A caller that passes no companion gets rung none, and the export says so. */
+    var comps = Array.isArray(input.clockCompanions) ? input.clockCompanions : null;
     var sessions = [];
     for (var i = 0; i < sets.length; i++) {
+      var al = null;
+      if (comps) {
+        var th = sets[i] && (sets[i].PLD || sets[i].BRP || sets[i].SA2);
+        al = clockAlignment(comps, th && th.clock ? th.clock.t0Ms : null);
+      }
       var s = buildSessionFromEdf(sets[i], { fname: (sets[i] && sets[i]._fname) || 'set' + i });
-      if (s) sessions.push(s);
+      if (s) {
+        if (al) s.clockAlignment = al;
+        sessions.push(s);
+      }
     }
-    return sessions.length ? buildNight(sessions) : null;
+    if (!sessions.length) return null;
+    var night = buildNight(sessions);
+    if (comps) night.clockAlignment = nightClockAlignment(sessions);
+    return night;
   }
   // Headless public surface — decoded EDF → night → shared node-export builder.
   // Accepts the canonical cpap SignalFrame (edfSets sidecar), a decoded set, or a night.
@@ -2794,6 +2811,17 @@
     for (var n = 0; n < nights.length; n++) {
       var night = nights[n];
       if (!night || !night.sessions || !night.sessions.length) continue;
+      /* CPAP-CLOCK-CONSUMER §4: a night that the companion aligned has ONE measured shift, zone term
+         included. Its STR boundaries take that shift, additively as below, and the envelope path does
+         not run on top of it, so no boundary moves twice. */
+      var ca = night.clockAlignment;
+      if (ca && ca.shiftMs != null && isFinite(ca.shiftMs)) {
+        night.sessionsCorrected = night.sessions.map(function (ses) {
+          return { onMs: ses.onMs + ca.shiftMs, offMs: ses.offMs + ca.shiftMs };
+        });
+        night.strClockCorrection = { offsetSec: ca.offsetSec, appliedMs: ca.shiftMs, reference: ca.rung, method: 'companion', measuredAtMs: ca.measuredAtMs, source: 'cpap-clock-companion' };
+        continue;
+      }
       var ev = night.acquisitionEvidence;
       var off = ev && ev.clock_offset;
       var sec = off && off.offset_sec;
@@ -2815,6 +2843,140 @@
       };
     }
     return nights;
+  }
+  /* ── CPAP CLOCK CONSUMER (CPAP-CLOCK-CONSUMER-2026-11-28-BRIEF §2–§4, unit 2) ──────────────────────
+     The box measures the AS11 clock against its own PPS-disciplined clock on EVERY night and writes
+     the result beside that night's EDFs: `Tepna_CPAPCLOCK.json`, schema `tepna.cpap-clock/1`
+     (`capture-host/cpap_clock_companion.py` is the contract). This reads it.
+
+     🔴 PER NIGHT, NEVER A CONSTANT. The offset drifts (≈21 → 22 min across the corpus) and the box
+     zone steps (−240 → −300 on 2026-11-01). A session takes the companion whose anchor window covers
+     its OWN device start; no value is carried from one night to another, and a session that no
+     companion covers is not aligned (rung `none`), never given a neighbour's offset.
+
+     🔴 THE SIGN. `offsetSec` is DEVICE − HOST, positive when the AS11 reads later. It is SUBTRACTED.
+     🔴 THE ZONE TERM. The SD stamps sit at a fixed `deviceZoneMin`; the other nodes stamp in host civil
+     time at `hostZoneMin`. Both terms enter, or every event after 2026-11-01 lands one hour off:
+        shiftMs = (hostZoneMin − deviceZoneMin)·60 000 − offsetSec·1000
+
+     The ladder (§3): `measured-disciplined` (offset + host held on its reference) → `measured-host-
+     relative` (offset, host sync absent or not held) → `none`. Rung 3 (`estimated-xcorr`) needs partner
+     nodes, so only the Integrator reaches it. A companion with `offsetSec: null` is NOT a measurement:
+     the session stays on the device clock and carries the companion's reason. §∅: every number of
+     rung `none` is null, never 0 — a zero would say the two clocks agreed. CPAPDex carries no
+     `clock.js`, so nothing here touches `DexClock`. */
+  var CPAP_CLOCK_SCHEMA = 'tepna.cpap-clock/1';
+  var CPAP_CLOCK_FILENAME = 'Tepna_CPAPCLOCK.json';
+  function _ccNum(v) {
+    return typeof v === 'number' && isFinite(v) ? v : null;
+  }
+  /* A parsed JSON object → the companion, or null when it is not one. Strict on the fields the shift
+     reads: a companion whose zones or window are not numbers cannot be placed, so it is refused, never
+     guessed. `offsetSec: null` is legal (a night without anchors) and is kept with its reason. */
+  function parseClockCompanion(obj, name) {
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return null;
+    var named = typeof name === 'string' && /(^|[\\/])Tepna_CPAPCLOCK\.json$/i.test(name);
+    if (obj.schema !== CPAP_CLOCK_SCHEMA && !(named && obj.schema == null)) return null;
+    var w = obj.windowDeviceEpochS;
+    var lo = Array.isArray(w) ? _ccNum(w[0]) : null,
+      hi = Array.isArray(w) ? _ccNum(w[1]) : null;
+    var dz = _ccNum(obj.deviceZoneMin),
+      hz = _ccNum(obj.hostZoneMin);
+    if (lo == null || hi == null || hi < lo || dz == null || hz == null) return null;
+    var off = _ccNum(obj.offsetSec);
+    if (obj.offsetSec != null && off == null) return null; // a present, non-numeric offset is malformed
+    var hs = obj.hostSync && typeof obj.hostSync === 'object' ? obj.hostSync : null;
+    return {
+      night: typeof obj.night === 'string' ? obj.night : null,
+      offsetSec: off,
+      reason: typeof obj.reason === 'string' ? obj.reason : off == null ? 'offset-absent' : null,
+      deviceZoneMin: dz,
+      hostZoneMin: hz,
+      windowDeviceEpochS: [lo, hi],
+      anchors: _ccNum(obj.anchors),
+      spanS: _ccNum(obj.spanS),
+      measuredAtMs: _ccNum(obj.measuredAtMs),
+      hostSync: hs,
+      hostSyncReason: typeof obj.hostSyncReason === 'string' ? obj.hostSyncReason : null
+    };
+  }
+  function _ccNone(reason, comp) {
+    return {
+      rung: 'none',
+      rungLevel: 4,
+      offsetSec: null,
+      zoneShiftMin: null,
+      shiftMs: null,
+      source: comp ? CPAP_CLOCK_FILENAME : null,
+      night: comp ? comp.night : null,
+      anchors: comp ? comp.anchors : null,
+      spanS: comp ? comp.spanS : null,
+      measuredAtMs: comp ? comp.measuredAtMs : null,
+      hostSync: comp ? comp.hostSync : null,
+      reason: reason
+    };
+  }
+  /* (companions, the session's device start as floating device-civil ms) → the alignment of that
+     session. PURE. Coverage is by the companion's own anchor window on the device-epoch axis, never by
+     folder name, so a multi-night drop matches each session to its own night. */
+  function clockAlignment(companions, sessionDeviceStartMs) {
+    var t = _ccNum(sessionDeviceStartMs);
+    if (t == null) return _ccNone('no-device-start', null);
+    var list = (Array.isArray(companions) ? companions : []).filter(function (c) {
+      return c && c.windowDeviceEpochS;
+    });
+    if (!list.length) return _ccNone('no-companion', null);
+    var cover = [];
+    for (var i = 0; i < list.length; i++) {
+      var s = (t - list[i].deviceZoneMin * 60000) / 1000;
+      if (s >= list[i].windowDeviceEpochS[0] && s <= list[i].windowDeviceEpochS[1]) cover.push(list[i]);
+    }
+    if (!cover.length) return _ccNone('no-companion-covers-session', null);
+    var meas = cover.filter(function (c) {
+      return c.offsetSec != null;
+    });
+    if (!meas.length) return _ccNone(cover[0].reason || 'offset-absent', cover[0]);
+    /* Two companions with an offset over one session would be two answers to one question. The windows
+       are ±6 h around starts a day apart, so this does not occur on the box; if it does, refuse. */
+    if (meas.length > 1) return _ccNone('companions-overlap', meas[0]);
+    var c = meas[0];
+    var held = !!(c.hostSync && c.hostSync.held === true);
+    var zoneShiftMin = c.hostZoneMin - c.deviceZoneMin;
+    return {
+      rung: held ? 'measured-disciplined' : 'measured-host-relative',
+      rungLevel: held ? 1 : 2,
+      offsetSec: c.offsetSec,
+      zoneShiftMin: zoneShiftMin,
+      shiftMs: zoneShiftMin * 60000 - c.offsetSec * 1000,
+      source: CPAP_CLOCK_FILENAME,
+      night: c.night,
+      anchors: c.anchors,
+      spanS: c.spanS,
+      measuredAtMs: c.measuredAtMs,
+      hostSync: c.hostSync,
+      reason: held ? null : c.hostSyncReason || 'host-sync-not-held'
+    };
+  }
+  /* The night's alignment from its sessions'. One answer when they agree; when they do not, the first
+     session's answer with `mixed: true`, so a page never shows one rung for a night it only half
+     covers. */
+  function nightClockAlignment(sessions) {
+    var al = (sessions || [])
+      .map(function (s) {
+        return s && s.clockAlignment;
+      })
+      .filter(Boolean);
+    if (!al.length) return _ccNone('no-companion', null);
+    var first = al[0];
+    var mixed = al.some(function (a) {
+      return a.rung !== first.rung || a.shiftMs !== first.shiftMs;
+    });
+    var out = {};
+    Object.keys(first).forEach(function (k) {
+      out[k] = first[k];
+    });
+    if (mixed) out.mixed = true;
+    return out;
   }
   /* ACQUISITION EVIDENCE — the CPAP-side READ (ACQ-EVIDENCE-CONTRACT Phase C, the CPAP half).
      READ-ONLY SURFACING: this changes NO metric, gates nothing, and a night with no envelope behaves
@@ -2940,6 +3102,10 @@
     attachStrSummary: attachStrSummary,
     attachAcqEvidence: attachAcqEvidence,
     applyStrClockOffset: applyStrClockOffset,
+    parseClockCompanion: parseClockCompanion,
+    clockAlignment: clockAlignment,
+    nightClockAlignment: nightClockAlignment,
+    CPAP_CLOCK_SCHEMA: CPAP_CLOCK_SCHEMA,
     csrPbCrossCheck: csrPbCrossCheck,
     nightMetrics: nightMetrics,
     compute: compute,

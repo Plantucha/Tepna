@@ -1814,6 +1814,18 @@ function readEquiv() {
       }
     }
   }
+  // CPAPDex CLOCK GOLDEN (CPAP-CLOCK-CONSUMER §4): fixture-only; the gate rebuilds the synthetic set and
+  // its tepna.cpap-clock/1 companion in-code and diffs CPAPDex.compute against the committed export.
+  {
+    const fxP = join(ROOT, 'uploads', 'cpapdex_synthetic_clock_golden.node-export.json'); // fixture = repo artifact
+    if (existsSync(fxP)) {
+      try {
+        out.cpapdex_clock_golden = { fixture: JSON.parse(readFileSync(fxP, 'utf8')), fixtureFile: 'cpapdex_synthetic_clock_golden.node-export.json' };
+      } catch {
+        /* gate self-skips */
+      }
+    }
+  }
   // CPAPDex MULTI-NIGHT GOLDEN (CPAPDEX-PHASE9-FOLLOWUPS-III §1): pins exportNight's >=3-night
   // crossnight-wrapper envelope (the only fixture exercising it, cpapdex-multi17, was retired in -I).
   // No INPUT file — the gate rebuilds >=3 deterministic day-shifted synthetic nights in-code (needs

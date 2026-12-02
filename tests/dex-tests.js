@@ -1284,6 +1284,145 @@
       T.ok('the slice marker is present · ' + name, i >= 0 && j > i, 'moved: ' + head);
       return i < 0 || j < 0 ? '' : src.slice(i + 1, j + 4);
     }
+    /* CPAP-CLOCK-CONSUMER-2026-11-28-BRIEF §4, unit 2 — CPAPDex reads the box's measured AS11 clock.
+       Every row is a case the brief names: the sign, the zone term, coverage by the companion's own
+       window (per night, never a constant carried between nights), the `offsetSec: null` fall-through,
+       rung 2 when the host was not held, and rung `none` with its reason and no zero. */
+    group('CPAPDex clock consumer — the measured AS11 offset, per night, sign and zone term', 'cpapdex-dsp · cpapdex-fusion · clock · CPAP-CLOCK-CONSUMER · absence', function (T) {
+      var D = env.CpapDsp;
+      var F = env.CpapFusion;
+      if (!D || typeof D.clockAlignment !== 'function') {
+        T.skip('CpapDsp.clockAlignment', 'CPAPDex not co-loaded in this runner');
+        return;
+      }
+      /* The device-epoch window of a companion: device civil ms read as if UTC, minus the device zone. */
+      var dev = function (y, mo, d, h, mi) {
+        return Date.UTC(y, mo - 1, d, h, mi, 0);
+      };
+      var win = function (civilMs, zoneMin) {
+        var s = (civilMs - zoneMin * 60000) / 1000;
+        return [s - 6 * 3600, s + 6 * 3600];
+      };
+      var comp = function (over) {
+        var base = {
+          schema: 'tepna.cpap-clock/1',
+          night: '20261122',
+          offsetSec: 1300,
+          reason: null,
+          deviceZoneMin: -240,
+          hostZoneMin: -240,
+          windowDeviceEpochS: win(dev(2026, 11, 23, 0, 47), -240),
+          anchors: 600,
+          spanS: 40000,
+          measuredAtMs: dev(2026, 11, 23, 9, 0),
+          hostSync: { rows: 300, absoluteOkRows: 300, held: true, references: ['PPS'], stratumMax: 1, rootDispersionMsMax: 0.3 },
+          hostSyncReason: null
+        };
+        for (var k in over || {}) base[k] = over[k];
+        return D.parseClockCompanion(base, 'Tepna_CPAPCLOCK.json');
+      };
+      var start = dev(2026, 11, 23, 0, 47);
+
+      /* 1 · THE SIGN. +1300 s means the AS11 reads later, so its stamps move EARLIER. */
+      var a1 = D.clockAlignment([comp()], start);
+      T.eq('a disciplined companion is rung 1', a1.rung + '/' + a1.rungLevel, 'measured-disciplined/1');
+      T.eq('🔴 a +1300 s offset moves the stamps 1300 s EARLIER', a1.shiftMs, -1300000, 'an added offset doubles the error');
+
+      /* 2 · THE ZONE TERM. Host at −300 against a device fixed at −240 adds −60 min. */
+      var a2 = D.clockAlignment([comp({ hostZoneMin: -300 })], start);
+      T.eq('🔴 the zone term enters: −240 → −300 is 60 min more', a2.shiftMs, -3600000 - 1300000);
+      T.eq('…and the page reads it as its own field', a2.zoneShiftMin, -60);
+
+      /* 3 · COVERAGE IS PER NIGHT. Two companions, two nights a day apart, two different offsets:
+         each session takes its own night's, and a session neither covers takes none. */
+      var c22 = comp({ offsetSec: 1300 }),
+        c23 = comp({ night: '20261123', offsetSec: 1310, windowDeviceEpochS: win(dev(2026, 11, 24, 0, 40), -240) });
+      T.eq("the first night's session takes the first night's offset", D.clockAlignment([c22, c23], start).offsetSec, 1300);
+      T.eq("the second night's session takes its own, not a carried constant", D.clockAlignment([c23, c22], dev(2026, 11, 24, 0, 40)).offsetSec, 1310);
+      var far = D.clockAlignment([c22, c23], dev(2026, 11, 27, 0, 40));
+      T.ok('∅ a night no companion covers is not aligned, and says why', far.rung === 'none' && far.shiftMs === null && far.reason === 'no-companion-covers-session', JSON.stringify(far));
+
+      /* 4 · offsetSec null is not a measurement: no shift, and the companion's reason travels. */
+      var a4 = D.clockAlignment([comp({ offsetSec: null, reason: 'no-anchors-in-window' })], start);
+      T.ok(
+        '∅ a companion without an offset aligns nothing and carries its reason',
+        a4.rung === 'none' && a4.offsetSec === null && a4.shiftMs === null && a4.reason === 'no-anchors-in-window',
+        JSON.stringify(a4)
+      );
+
+      /* 5 · RUNG 2 — the offset is real, the host clock under it was not held (or not logged). */
+      var a5 = D.clockAlignment([comp({ hostSync: { held: false } })], start);
+      T.eq('a host not held on its reference is rung 2', a5.rung + '/' + a5.rungLevel, 'measured-host-relative/2');
+      T.eq('…and it still shifts by the measured offset', a5.shiftMs, -1300000);
+      var a5b = D.clockAlignment([comp({ hostSync: null, hostSyncReason: 'no-host-clock-rows' })], start);
+      T.ok('a companion without host-sync rows is rung 2 and names the reason', a5b.rungLevel === 2 && a5b.reason === 'no-host-clock-rows', JSON.stringify(a5b));
+
+      /* 6 · RUNG NONE with no file. §∅: null, never 0 — a zero says the two clocks agreed. */
+      var a6 = D.clockAlignment([], start);
+      T.ok(
+        '∅ no companion: rung none, every number null, reason no-companion',
+        a6.rung === 'none' && a6.offsetSec === null && a6.shiftMs === null && a6.zoneShiftMin === null && a6.reason === 'no-companion',
+        JSON.stringify(a6)
+      );
+
+      /* 7 · The parser refuses what it cannot place, and keeps a legal null offset. */
+      T.eq('a JSON with another schema is not a companion', D.parseClockCompanion({ schema: 'ganglior.node-export', offsetSec: 1 }, 'x.json'), null);
+      T.eq('a non-numeric offset is malformed, never read as absent', comp({ offsetSec: '1300' }), null);
+      T.eq('a companion without its zones cannot be placed', comp({ deviceZoneMin: null }), null);
+      T.ok('…but a null offset is legal and stays null', comp({ offsetSec: null, reason: 'analyze-refused' }).offsetSec === null);
+      T.eq('two measured companions over one session refuse, never pick one', D.clockAlignment([comp(), comp({ offsetSec: 1400 })], start).reason, 'companions-overlap');
+
+      /* 8 · DECLARE, NEVER SHIFT (board #9704; INV3/INV4 of CPAPDEX-STR-SUMMARY-INGEST). The module has
+         no function that moves a decoded set, so no path can shift device time, once or twice. */
+      T.eq('CpapDsp exposes no shifter of device time', typeof D.shiftEdfSet, 'undefined');
+
+      /* 9 · STR. An aligned night's STR boundaries take the companion shift, additively (INV3), and the
+         acquisition-evidence envelope does not shift them a second time. */
+      var on = dev(2026, 11, 23, 0, 47),
+        nt = {
+          t0Ms: on - 4903905,
+          sessions: [{ onMs: on, offMs: on + 3600000 }],
+          clockAlignment: a2,
+          acquisitionEvidence: { clock_offset: { offset_sec: -2520 } }
+        };
+      D.applyStrClockOffset([nt]);
+      T.eq('STR boundaries stay verbatim', nt.sessions[0].onMs, on);
+      T.eq('…the corrected copy takes the companion shift', nt.sessionsCorrected[0].onMs, on + a2.shiftMs);
+      T.eq('…and names the companion, not the envelope', nt.strClockCorrection.source, 'cpap-clock-companion');
+
+      /* 9b · THE HEADLESS PATH (OverDex, the Unifier) aligns by the same function, and only when it is
+         handed a companion. Without one it is the device clock, unchanged. */
+      if (env.CPAPDex && typeof env.CPAPDex.compute === 'function' && typeof D._synthEdfSet === 'function' && F) {
+        var raw0 = env.CPAPDex.compute({ edfSets: [D._synthEdfSet({ oxi: true, cs: true })] });
+        var setH = D._synthEdfSet({ oxi: true, cs: true });
+        var thH = setH.PLD || setH.BRP || setH.SA2;
+        var compH = comp({ hostZoneMin: -300, windowDeviceEpochS: win(thH.clock.t0Ms, -240) });
+        var al0 = env.CPAPDex.compute({ edfSets: [setH], clockCompanions: [compH] });
+        T.eq('the headless compute keeps the device start verbatim (INV3)', al0.recording.startEpochMs, raw0.recording.startEpochMs);
+        T.eq('…and declares the measured shift beside it', al0.recording.clockAlignment.shiftMs, -3600000 - 1300000);
+        T.eq('…and leaves every event time on the device axis', JSON.stringify(al0.ganglior_events), JSON.stringify(raw0.ganglior_events));
+        T.eq('…and names rung 1 in its export', al0.recording.clockAlignment.rung, 'measured-disciplined');
+        T.eq('∅ without a companion it states rung none', raw0.recording.clockAlignment.rung, 'none');
+      } else {
+        T.skip('CPAPDex.compute', 'the headless surface is not co-loaded in this runner');
+      }
+
+      /* 10 · EXPORT. Always written; a night without a companion states rung none, never omits it. */
+      if (F && typeof F.cpapBuildExport === 'function') {
+        var bare = { t0Ms: start, therapyHours: 7, nSessions: 1, metrics: { residualAHI: 2, largeLeakPct: 1, usageHours: 6 }, sessions: [{}] };
+        var ex0 = F.cpapBuildExport(bare);
+        T.ok(
+          '∅ an export without a companion states rung none and no-companion',
+          ex0.recording.clockAlignment && ex0.recording.clockAlignment.rung === 'none' && ex0.recording.clockAlignment.reason === 'no-companion',
+          JSON.stringify(ex0.recording.clockAlignment)
+        );
+        bare.clockAlignment = a2;
+        T.eq('an aligned night exports its shift', F.cpapBuildExport(bare).recording.clockAlignment.shiftMs, a2.shiftMs);
+      } else {
+        T.skip('CpapFusion.cpapBuildExport', 'cpapdex-fusion.js not co-loaded in this runner');
+      }
+    });
+
     group('CPAPDex app mutation-kill — A5 A6 A8 killed · A3 A7 equivalent', 'cpapdex-app · mutation-kill · absence-clock', function (T) {
       var src = (env.sources || {})['cpapdex-app.js'] || '';
       if (src.length < 1000 || !env.CpapEdf) {
@@ -100981,6 +101120,47 @@
         var gd = [];
         diff(gExp, gFix, '', gd);
         T.ok('CPAPDex cpapBuildExport ≡ committed golden export (full tree; vol excluded)', gd.length === 0, gd.length ? gd.slice(0, 8).join(' · ') : 'byte-identical');
+      })();
+
+      // ── CPAPDex CLOCK golden (CPAP-CLOCK-CONSUMER §4) ── the committed synthetic twin that carries a
+      // tepna.cpap-clock/1 companion. It re-runs CPAPDex.compute on the same set and companion as
+      // tools/regen-cpap-goldens.mjs and diffs the full export tree, so the rung, the subtracted sign and
+      // the zone term are pinned end to end. Wired into BOTH runners via env.equiv.cpapdex_clock_golden.
+      (function () {
+        var CDSPc = env.CpapDsp,
+          CAPc = env.CPAPDex,
+          cFix = EQ.cpapdex_clock_golden && EQ.cpapdex_clock_golden.fixture;
+        var wiredC = !!(CDSPc && typeof CDSPc._synthEdfSet === 'function' && typeof CDSPc.parseClockCompanion === 'function' && CAPc && typeof CAPc.compute === 'function' && cFix);
+        T.ok(
+          'CPAPDex clock golden: modules + committed golden fixture available',
+          wiredC,
+          cFix ? 'present' : 'uploads/cpapdex_synthetic_clock_golden.node-export.json not wired into env.equiv — gate skipped'
+        );
+        if (!wiredC) return;
+        var cSet = CDSPc._synthEdfSet({ oxi: true, cs: true });
+        var cTh = cSet.PLD || cSet.BRP || cSet.SA2;
+        var cDevS = (cTh.clock.t0Ms + 240 * 60000) / 1000;
+        var cComp = CDSPc.parseClockCompanion(
+          {
+            schema: 'tepna.cpap-clock/1',
+            night: 'synthetic',
+            offsetSec: 1305.9,
+            reason: null,
+            deviceZoneMin: -240,
+            hostZoneMin: -300,
+            windowDeviceEpochS: [cDevS - 21600, cDevS + 21600],
+            anchors: 680,
+            spanS: 43000,
+            measuredAtMs: cTh.clock.t0Ms + 9 * 3600000,
+            hostSync: { rows: 360, absoluteOkRows: 360, held: true, references: ['PPS'], stratumMax: 1, rootDispersionMsMax: 0.3 },
+            hostSyncReason: null
+          },
+          'Tepna_CPAPCLOCK.json'
+        );
+        var cExp = JSON.parse(JSON.stringify(CAPc.compute({ edfSets: [cSet], clockCompanions: [cComp] })));
+        var cd = [];
+        diff(cExp, cFix, '', cd);
+        T.ok('CPAPDex compute with a clock companion ≡ committed clock golden (full tree)', cd.length === 0, cd.length ? cd.slice(0, 8).join(' · ') : 'byte-identical');
       })();
 
       // ── CPAPDex MULTI-NIGHT golden-export gate (CPAPDEX-PHASE9-FOLLOWUPS-III §1) ──
