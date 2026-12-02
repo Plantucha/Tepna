@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
-**Status:** IN-PROGRESS — 2026-12-02 (the first unit holds a measured score, verified 2026-12-02; the later units stay open) · **Created:** 2026-12-02
+**Status:** IN-PROGRESS — 2026-12-02 (the first two units hold measured scores, verified 2026-12-02; the arrival-lag unit stays open) · **Created:** 2026-12-02
 
 **Follows:** `CPAP-CLOCK-CONSUMER-2026-11-28-BRIEF.md`, `POOLED-CLOCK-FIT-2026-07-31-BRIEF.md`, `CPAP-SA2-OXIMETRY-SOURCE-2026-08-01-BRIEF.md` · **Affects:** `analysis/cpap_no_host_clock_2026-12-02.json`
 
@@ -99,7 +99,7 @@ minute, which catches an hour-sized step at once and pairs events at a 60 s tole
 
 That minute is the honest ceiling of a no-host fit, as measured here.
 
-## Unit 2 — score the pooled fit against the same truth (PROPOSED)
+## Unit 2 — score the pooled fit against the same truth (DONE — 2026-12-02)
 
 `fitClockOffsetPooled` (`integrator-dsp.js`, `POOLED-CLOCK-FIT-2026-07-31`) is the shipped instrument
 with the best prior, and unit 1 did not test it. It anchors on the CPAP's own `_EVE.edf` scoring, pools
@@ -110,9 +110,41 @@ calibration reports 22 confident nights of 36 at a 15 s support and a 17 s cross
 Those numbers come from between-night agreement, never from a reference clock. The 90 truth nights can
 now score it directly.
 
-- [ ] Run `fitClockOffsetPooled` over the 90 truth nights and report error, confidence coverage and n.
-- [ ] Check whether its own confidence flag predicts its error.
-- [ ] Say whether it beats the 30 s drift. Nothing below that threshold replaces the companion.
+- [x] Run `fitClockOffsetPooled` over the 90 truth nights and report error, confidence coverage and n.
+- [x] Check whether its own confidence flag predicts its error.
+- [x] Say whether it beats the 30 s drift. Nothing below that threshold replaces the companion.
+
+### What unit 2 measured
+
+Two arms per night, both at the shipped defaults. Arm A is the shipped orientation: it anchors on the
+CPAP apnea and hypopnea scoring and pools the ring responder kinds. Arm B mirrors it, and anchors on
+the ring desat onsets to pool the four CPAP impulse kinds. No prior offset enters either arm.
+
+**1. It does not reach the companion, and it loses to the simpler legs.** Arm A gives a 196 s absolute
+median error over the 27 nights it could run. Unit 1's event lag gave 60.5 s, and the mask-and-wear
+midpoint gave 55.2 s. Only 10 of the 27 nights land within 60 s.
+
+**2. Its confidence flag does not predict its error.** It calls 5 of 27 nights confident. Their errors
+are -36, -196, -37, -2811 and +3637 s, so two of the five are hour-sized. The 22 nights it refuses
+carry a smaller absolute median error, 156 s against 196 s. The flag is no filter here.
+
+**3. The published support width understates the error about thirteen times.** The median support is
+15 s, which reproduces the `POOLED-CLOCK-FIT-FOLLOWUPS` §5 figure exactly. The measured error against
+truth is 196 s. Between-night agreement never bounded the error, exactly as §5 warned.
+
+**4. One night in four lands on an hour-sized alias.** 7 of 27 arm-A nights sit about one hour from
+truth. Removing every integer hour leaves a 78 s absolute median residual, and only 12 of 27 nights
+within 60 s. So the alias is a symptom and not the whole fault.
+
+**5. Coverage collapses without the trio.** 63 of the 90 nights fail because the paired ring session
+holds fewer than 5 desat onsets. The median night gives arm A one usable channel. The pooling in the instrument's own
+name has nothing to pool, which is the honest reading of its 36-night calibration.
+
+**Verdict: unit 2 does not beat the 30 s drift.** Nothing here replaces the companion, and unit 3 is
+the remaining lead.
+
+The commit also repairs unit 1's own record. The `methodB` rebuild line named `maxLagSec` 5400 and
+`stepSec` 30, which the aggregates beside it contradict. The scorer ran at 3600 and 5.
 
 ## Unit 3 — remove the ring's arrival lag (PROPOSED)
 
@@ -137,5 +169,5 @@ only if both fail.
 - [x] The aggregates and the rebuild recipe sit in `analysis/cpap_no_host_clock_2026-12-02.json`.
 - [x] The per-night tables stay local, under the gitignored `analysis/local/`.
 - [x] No leg reads a corrected CPAP clock, and the brief says where truth leaked into method C.
-- [ ] Unit 2 scores the pooled fit against the same 90 nights.
+- [x] Unit 2 scores the pooled fit against the same 90 nights.
 - [ ] Unit 3 reports whether the arrival lag explains the shared bias.
