@@ -385,7 +385,18 @@
     { id: 'hr', label: 'Mean HR', unit: 'bpm', goodDirection: 'down', evidence: 'measured', get: (s) => s.dispHr },
     { id: 'dfaAlpha1', label: 'DFA α1', unit: '', goodDirection: 'up', evidence: 'emerging', get: (s) => s.dfa1 },
     { id: 'qtc', label: 'QTc', unit: 'ms', goodDirection: 'down', evidence: 'validated', get: qtcOf },
-    { id: 'cvhrIndex', label: 'CVHR index', unit: '/h', goodDirection: 'down', evidence: 'emerging', get: (s) => (s.longRec && !s.ambulatory ? s.cvhr.index : null) },
+    /* IN-2 (Tern batch 58) — the getter REFUSES the index on a record under 90 min and on an
+       ambulatory one, and `detectCVHR` can refuse it with its own reason. `reason` names which, so
+       the envelope's `refused` block tells a refusal from an index the node never computed. */
+    {
+      id: 'cvhrIndex',
+      label: 'CVHR index',
+      unit: '/h',
+      goodDirection: 'down',
+      evidence: 'emerging',
+      get: (s) => (s.longRec && !s.ambulatory ? s.cvhr.index : null),
+      reason: (s) => (!s.longRec ? 'short-record' : s.ambulatory ? 'ambulatory' : (s.cvhr && s.cvhr.reason) || null)
+    },
     { id: 'decelCapacity', label: 'Decel. capacity', unit: 'ms', goodDirection: 'up', evidence: 'emerging', get: (s) => s.dc }
   ];
   // id-keyed projection of METRICS — the shape `registry-defs-parity` reads (it iterates Object.keys and
