@@ -138,6 +138,7 @@ def test_render_round_trips_into_importable_python(tmp_path):
     assert ns["TYPES"]["SA2"]["variants"] == 1
     assert "recording" in ns["TYPES"]["SA2"]["header_varies"]
     assert "reserved" in ns["TYPES"]["SA2"]["header_const"]
+    assert "unreadable" not in ns["TYPES"]["SA2"], "a clean type carries no unreadable key"
 
 
 def test_report_prints_the_thin_and_varying_notes(tmp_path, capsys):
@@ -200,3 +201,44 @@ def test_a_truncated_signal_block_is_refused(tmp_path):
     p.write_bytes(bytes(raw[: 256 + 100]))  # main header, then a stub of the signal block
     fields, rec, decl, n = d.read_header(str(p))
     assert decl is None and n == 0
+
+
+# ── Tern batch 25, unit C2 (D-1) ───────────────────────────────────────────────────────────────────
+# The generator counted an unreadable file and did not emit the count. A type with no readable file
+# vanished from the table, and the tool exited 0.
+
+
+def test_a_type_whose_every_file_is_unreadable_is_refused_not_dropped(tmp_path):
+    root = _card(
+        tmp_path,
+        {
+            "20260830": [
+                ("20260830_230000_SA2.edf", _sa2()),
+                ("20260830_230000_BRP.edf", b"too short"),
+                ("20260830_230100_BRP.edf", b"0" * 300),
+            ]
+        },
+    )
+    with pytest.raises(SystemExit) as exc:
+        d.survey(root)
+    msg = str(exc.value)
+    assert "BRP: all 2 files are unreadable" in msg
+    assert "SA2" not in msg, "the readable type is no problem"
+
+
+def test_an_unreadable_count_reaches_the_rendered_module(tmp_path):
+    root = _card(
+        tmp_path,
+        {
+            "20260830": [
+                ("20260830_230000_SA2.edf", _sa2()),
+                ("20260830_230100_SA2.edf", b"too short"),
+                ("20260830_230200_SA2.edf", b"X" * 256),
+            ]
+        },
+    )
+    text = d.render(d.survey(root), root)
+    ns = {}
+    exec(compile(text, "generated", "exec"), ns)  # noqa: S102 — the point is that it runs
+    assert ns["TYPES"]["SA2"]["unreadable"] == 2
+    assert ns["TYPES"]["SA2"]["files"] == 1
