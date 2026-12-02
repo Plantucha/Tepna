@@ -2164,6 +2164,31 @@
         "PPG-FOOT-PLACEMENT-FOLLOWUPS-2026-09-01-BRIEF.md"
       ],
       "notes": ""
+    },
+    {
+      "version": "3.4.0",
+      "date": "2026-12-02",
+      "bump": "minor",
+      "name": "",
+      "manifestHashes": {
+        "ECGDex": "2b53338a60a5",
+        "OxyDex": "2d21b2dd7bed",
+        "PulseDex": "a38455bf437d",
+        "GlucoDex": "8a3d918d3095",
+        "PpgDex": "dc3ea457a329",
+        "HRVDex": "893e4d14830a",
+        "CPAPDex": "5c29ba2f2455",
+        "Integrator": "c0a19f84991c",
+        "MotionDex": "d53c4890aa50",
+        "EEGDex": "246bfdedb723"
+      },
+      "briefs": [
+        "RESIDUE.md",
+        "CPAP-CLOCK-NO-HOST-2026-12-02-BRIEF.md",
+        "RADIO-DELAY-FLOOR-2026-11-03-BRIEF.md",
+        "CPAP-CLOCK-CONSUMER-2026-11-28-BRIEF.md"
+      ],
+      "notes": ""
     }
   ]
 }
