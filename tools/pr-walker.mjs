@@ -51,8 +51,10 @@
  * A PR THAT MERGIFY DEQUEUED IS REQUEUED ONCE PER HEAD. Mergify keeps a PR out of its queue after a
  * batch failure, even when the PR's own checks turn green later (measured 2026-11-19 on 5325 and
  * 5337). Under `queueBot === 'none'`, a green non-draft PR whose `Mergify Merge Queue` check run reads
- * `Dequeued` or `Checks aborted` gets one `@mergifyio queue` comment per head SHA. A second dequeue
- * of the same head is an alert, because a coder owns a head that fails the batch twice.
+ * `Dequeued` gets one `@mergifyio queue` comment per head SHA. A `Checks aborted` title gets a PROBE
+ * instead, which spends no requeue (see `REQUEUE_PROBE_MIN`). A second dequeue of the same head is an
+ * alert, because a coder owns a head that fails the batch twice, and the PR goes back to draft with
+ * that alert so its pool slot frees. The head stays draft until a coder pushes a new one.
  * A WALKER REGEN PR HAS NO CODER, so it gets `REGEN_REQUEUES_PER_HEAD` requeues per head before the
  * alert (residue `2026-11-23-a-dequeued-regen-pr-has-no-coder-to-requeue-it`). A batch failure on a
  * regen PR is usually another PR's red, and every build output waits behind the one open regen PR.
@@ -245,6 +247,19 @@ export function runIdOf(link) {
 /* Requeues per head for a walker regen PR. A coder's PR gets one; see the header. */
 export const REGEN_REQUEUES_PER_HEAD = 3;
 
+/* A requeue sent while the title reads `Checks aborted` is a PROBE. Mergify posts that title while it
+   still bisects a failed batch and the PR is still queued, so the comment gets "already queued" and the
+   one requeue per head is spent for nothing (#6233, 2026-11-29: sent 23:18Z, Mergify dequeued the PR
+   at 23:24Z, the PR then held a pool slot for two days). A probe never counts against the budget; it
+   is rate-limited and capped per head instead. */
+export const REQUEUE_PROBE_MIN = 10;
+export const REQUEUE_PROBES_PER_HEAD = 6;
+
+/* Only `Dequeued` says the PR has left the queue. */
+export function mergifyDequeuedFinal(title) {
+  return /^Dequeued\b/.test(String(title || ''));
+}
+
 export function mergifyDequeued(title) {
   return /^(Dequeued|Checks aborted)\b/.test(String(title || ''));
 }
@@ -284,6 +299,8 @@ export function plan(classified, state, ctx) {
       continue;
     }
     if (r.state === 'green' && r.draft) {
+      /* A head the walker returned to draft stays there until a coder pushes a new head. */
+      if ((state.drafted || {})[r.headSha]) continue;
       if (nonDraft < cap) {
         actions.push({ op: 'ready', number: r.number, why: `green draft, pool ${nonDraft}/${cap}` });
         nonDraft++;
@@ -330,15 +347,32 @@ export function plan(classified, state, ctx) {
           const n = (state.requeued || {})[r.headSha] || 0;
           const regen = String(r.branch || '').startsWith(REGEN_BRANCH_PREFIX);
           const cap = regen ? REGEN_REQUEUES_PER_HEAD : 1;
-          if (n < cap)
+          const final = mergifyDequeuedFinal(r.queueTitle);
+          if (!final) {
+            const pr = (state.probed || {})[r.headSha] || { n: 0, at: 0 };
+            if (pr.n < REQUEUE_PROBES_PER_HEAD && now - pr.at >= REQUEUE_PROBE_MIN * 60000)
+              actions.push({
+                op: 'requeue',
+                number: r.number,
+                headSha: r.headSha,
+                counts: false,
+                why: `Mergify reads "${r.queueTitle}", not yet Dequeued — a probe that spends no requeue (${pr.n + 1} of ${REQUEUE_PROBES_PER_HEAD})`
+              });
+          } else if (n < cap)
             actions.push({ op: 'requeue', number: r.number, headSha: r.headSha, why: `green, Mergify reads "${r.queueTitle}"${regen ? ` (walker regen PR, requeue ${n + 1} of ${cap})` : ''}` });
-          else if (regen)
-            alerts.push({
-              number: r.number,
-              kind: 'dequeued',
-              why: `Mergify dequeued walker regen head ${String(r.headSha).slice(0, 9)} ${cap + 1} times — no coder owns it; close it and the walker builds the next main`
-            });
-          else alerts.push({ number: r.number, kind: 'dequeued', why: `Mergify dequeued head ${String(r.headSha).slice(0, 9)} again after a requeue — a coder owns it` });
+          else {
+            /* No requeue left. The PR holds a pool slot and Mergify will not take it, so it goes back
+               to draft with one alert and the slot frees. A new head resets every counter. */
+            const h = String(r.headSha).slice(0, 9);
+            const why = regen
+              ? `Mergify dequeued walker regen head ${h} ${cap + 1} times — no coder owns it; close it and the walker builds the next main`
+              : `Mergify dequeued head ${h} again after a requeue — a coder owns it`;
+            if (!(state.drafted || {})[r.headSha]) {
+              actions.push({ op: 'draft', number: r.number, headSha: r.headSha, why: 'Mergify dequeued it and no requeue is left — back to draft so its pool slot frees' });
+              nonDraft--;
+            }
+            alerts.push({ number: r.number, kind: 'dequeued', why });
+          }
         }
         continue;
       }
@@ -479,7 +513,7 @@ function loadState() {
   try {
     return JSON.parse(readFileSync(STATE_FILE, 'utf8'));
   } catch {
-    return { reruns: {}, rebased: {}, firstPending: {}, requeued: {} };
+    return { reruns: {}, rebased: {}, firstPending: {}, requeued: {}, probed: {}, drafted: {} };
   }
 }
 function saveState(s) {
@@ -908,9 +942,19 @@ export function act(actions, state, opts) {
       } else if (a.op === 'update') run(['pr', 'update-branch', String(a.number)]);
       else if (a.op === 'requeue') {
         /* The attempt counts before the call, as in `rerun`. */
-        state.requeued ||= {};
-        state.requeued[a.headSha] = (state.requeued[a.headSha] || 0) + 1;
+        if (a.counts === false) {
+          state.probed ||= {};
+          const pr = state.probed[a.headSha] || { n: 0, at: 0 };
+          state.probed[a.headSha] = { n: pr.n + 1, at: opts.nowMs ?? Date.now() };
+        } else {
+          state.requeued ||= {};
+          state.requeued[a.headSha] = (state.requeued[a.headSha] || 0) + 1; // absence-ok: a head with no requeue on record has spent zero
+        }
         run(['pr', 'comment', String(a.number), '--body', '@mergifyio queue']);
+      } else if (a.op === 'draft') {
+        state.drafted ||= {};
+        state.drafted[a.headSha] = true;
+        run(['pr', 'ready', String(a.number), '--undo']);
       } else if (a.op === 'merge') run(['pr', 'merge', String(a.number), '--squash', '--match-head-commit', a.headSha]);
     } catch (e) {
       result = `failed: ${String(e.stderr || e.message || e)
@@ -941,11 +985,12 @@ const SIGN_VERB = {
   rebase: 'rebased this branch onto main with `tools/rebase-safe.mjs` and pushed it',
   update: 'updated this branch from main',
   merge: 'squash-merged this PR',
-  requeue: 'asked Mergify to queue this PR again'
+  requeue: 'asked Mergify to queue this PR again',
+  draft: 'returned this PR to draft, because Mergify dequeued it again and no requeue is left — push a new head to try again'
 };
 export function signature(a, at) {
   const ok = a.result === 'ok' || /^pushed:/.test(a.result || '');
-  if (!ok || !SIGN_VERB[a.op]) return null;
+  if (!ok || !SIGN_VERB[a.op] || (a.op === 'requeue' && a.counts === false)) return null;
   const m = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/.exec(at || '');
   const when = m ? `${m[2]} UTC, ${m[1]}` : 'an unknown time';
   const head = a.op === 'rebase' ? ` New head \`${a.result.slice(7, 16)}\`.` : '';
@@ -1169,6 +1214,8 @@ export function pass(opts) {
   state.rebased ||= {};
   state.firstPending ||= {};
   state.requeued ||= {};
+  state.probed ||= {};
+  state.drafted ||= {};
   const rows = snap.prs.map((p) => classify(p, snap.required));
   const now = Date.now();
   for (const r of rows) {
