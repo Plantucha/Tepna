@@ -167,6 +167,22 @@ def test_a_FAIL_outranks_a_SHORTFALL_on_another_radio():
     assert OTHER not in v["reason"] and v["result"]["radios"][OTHER]["isolated_misses"] == 1
 
 
+def test_the_UNKNOWN_reason_NAMES_an_absent_radio_instead_of_blaming_hciconfig():
+    """`determinable == 0` has two causes and the reason asserted one of them for both: a host with no
+    usable `hciconfig`, or a radio that was NOT ON THE BUS to be asked. The rows tell them apart with
+    no new column — `absent_polls == polls` (Tern batch 32 row H1). The two send a reader to different
+    boxes: one is a host to install a tool on, the other is a radio to go and plug back in."""
+    v = ok(H.verdict_object(_rows([None, None, None], hci="")), "UNKNOWN")
+    assert PIN in v["reason"] and "(pinned)" in v["reason"], v["reason"]
+    assert "absent from the bus at every poll" in v["reason"], v["reason"]
+    assert "hciconfig" not in v["reason"], "the tool was blamed for a radio that was not there"
+    assert v["result"]["radios"][PIN]["absent_polls"] == 3, "the count the reason reads"
+
+    v = ok(H.verdict_object(_rows([None, None, None])), "UNKNOWN")
+    assert "hciconfig absent or unparseable all night" in v["reason"], v["reason"]
+    assert PIN not in v["reason"], "a radio that WAS on the bus must not be named as absent"
+
+
 def test_a_radio_whose_every_probe_was_undeterminable_is_excluded_and_all_such_is_UNKNOWN():
     rows = _rows([True, True]) + _rows([None, None], mac=OTHER, hci="hci1", pinned=False)
     v = ok(H.verdict_object(rows), "PASS")

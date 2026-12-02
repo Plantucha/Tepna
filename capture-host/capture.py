@@ -9022,6 +9022,12 @@ async def _usb_rebind(dev_id: str) -> bool:
     return False
 
 
+# What the kernel says through `hciconfig` when the named `hciN` is NOT THERE, as opposed to there and
+# unanswering. Matched on stderr only, and deliberately narrow: an unmatched failure stays a verdict
+# about a named adapter, so a new wording degrades to the old behaviour rather than to silence.
+_ADAPTER_GONE = ("no such device", "invalid device", "can't open device")
+
+
 async def _adapter_is_up(hci: str) -> "bool | None":
     """True/False if the pinned adapter `hci` is UP RUNNING, else None when it can't be determined
     (hciconfig absent, errored, or unparseable). Bounded, never raises — the watchdog treats None as
@@ -9067,14 +9073,24 @@ async def _adapter_responds(hci: str, timeout: float = 6.0) -> "bool | None":
     """
     try:
         p = await asyncio.create_subprocess_exec(
-            "hciconfig", hci, "version", stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL
+            "hciconfig", hci, "version", stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE
         )
-        out, _ = await proc_util.communicate(p, timeout)
+        out, err = await proc_util.communicate(p, timeout)
     except asyncio.TimeoutError:
         return False  # the controller did not answer in time — the wedge signature
     except Exception:
         return None  # hciconfig absent / unspawnable — unknown, never a verdict
     if p.returncode != 0:
+        # 🔴 AN ABSENT RADIO DID NOT FAIL A PROBE IT WAS NEVER ASKED (§∅). `hciconfig <hci> version`
+        # exits non-zero for BOTH causes: a controller that would not answer, and an `hciN` the kernel
+        # no longer has. Reading the second as False made a pin that LEFT the bus between its
+        # resolution and this probe read as the wedge signature, while the sibling `_adapter_is_up`
+        # answered None for the same box. The row then counted it as unanswered with `absent_polls`
+        # 0 — a failed answer attributed to a radio nobody could ask (Tern batch 32 row A1).
+        # stderr is the only place the kernel says which: `Can't get info: No such device (19)`.
+        _said = (err or b"").decode("utf-8", "replace").lower()
+        if any(w in _said for w in _ADAPTER_GONE):
+            return None
         return False  # the command ran against a named adapter and failed
     text = out.decode("utf-8", "replace")
     if "Manufacturer:" not in text:
@@ -9747,7 +9763,24 @@ async def adapter_watchdog(adapter_mac, cfg: dict):
                 # power-cycle reads as "clearing the link was not enough" when clearing was never attempted.
                 log.warning("watchdog: clearing phantom link %s FAILED", addr, exc_info=True)
         if consecutive >= grace:  # L2: power-cycle the controller
-            if cycles >= max_cycles:
+            # 🔴 L2 NEEDS A TARGET IT CAN NAME. `select <addr>` aims at the wedged radio only while
+            # BlueZ LISTS that address; otherwise bluetoothctl prints `Controller ... not available`
+            # and CARRIES ON ON THE DEFAULT CONTROLLER, so a power-cycle "of the pinned radio" cycles
+            # a healthy one (`bonding.bluez_address` says so in the journal and hands back the
+            # configured value anyway, by design). A pin that LEFT the bus is exactly that state, and
+            # `absent_pin_action` hands this poll here as `ladder-owns-it` (:1307) — so the one rung
+            # that owns it must not be the rung that cannot reach it. L2 is REFUSED, and the episode
+            # goes to L3, which RE-POINTS the pin instead of resetting a radio nobody can address
+            # (Tern batch 32 row A3). Asked HERE and never cached: a pin that returns re-arms L2.
+            aimed = await bonding.bluez_lists(adapter_mac)
+            if not aimed:
+                log.warning(
+                    "watchdog: REFUSING the L2 power-cycle — BlueZ lists no controller at %s, so "
+                    "`select` would fall through to the default and cycle a healthy radio; the "
+                    "episode goes to L3",
+                    adapter_mac,
+                )
+            if cycles >= max_cycles or not aimed:
                 # L3 (P1.5): resetting THIS radio is spent — fail over to a healthy spare before giving up.
                 # hci1 sat idle for 110 min the night this brief was written; use it.
                 # RESERVE THE CPAP'S DEDICATED FREE RADIO (see _failover_reserved / _migrate_to_spare —
@@ -9767,21 +9800,28 @@ async def adapter_watchdog(adapter_mac, cfg: dict):
                     prev_mac = adapter_mac  # `adapter_mac` is repointed below; the event
                     # must say where it came FROM, not where it went
                     log.critical(
-                        "watchdog: %s STILL wedged after %d power-cycles — FAILING OVER to spare %s (failover %d/%d)",
+                        "watchdog: %s wedged after %d power-cycle(s) — FAILING OVER to spare %s (failover %d/%d)",
                         adapter_mac,
-                        max_cycles,
+                        cycles,
                         spare,
                         failovers,
                         max_failovers,
                     )
-                    # `cause` is `wedged` here because this branch IS the recovery ladder spent; the
-                    # continuous distress signal (`link_distress`) is the other cause, and it names itself.
+                    # `cause` is `wedged` here because this branch is the recovery ladder out of rungs
+                    # for this radio — either spent, or unable to aim at it. The continuous distress
+                    # signal (`link_distress`) is the other cause, and it names itself.
                     await _migrate_to_spare(
                         cfg,
                         prev_mac,
                         spare,
                         cause="wedged",
-                        verdict={"detail": f"recovery ladder spent after {max_cycles} power-cycle(s)"},
+                        verdict={
+                            "detail": (
+                                f"recovery ladder spent after {cycles} power-cycle(s)"
+                                if aimed
+                                else "L2 could not aim: the pinned adapter is not an address BlueZ lists"
+                            )
+                        },
                         device_label="(all wearables)",
                     )
                     adapter_mac = spare
@@ -9790,17 +9830,17 @@ async def adapter_watchdog(adapter_mac, cfg: dict):
                     continue
                 if wcfg.get("exit_on_giveup"):
                     log.critical(
-                        "watchdog: adapter STILL wedged after %d power-cycles — exiting non-zero "
-                        "so systemd re-execs with a fresh bleak/D-Bus stack",
-                        max_cycles,
+                        "watchdog: adapter wedged after %d power-cycle(s) and no spare to take it — "
+                        "exiting non-zero so systemd re-execs with a fresh bleak/D-Bus stack",
+                        cycles,
                     )
                     _STOP.set()
                     _EXIT_CODE[0] = 1
                     return  # VIGIL-DEEP-ANALYSIS §2C
                 log.error(
-                    "watchdog: adapter STILL wedged after %d power-cycles — stopping auto-recovery "
-                    "(needs external supervisor / manual reset)",
-                    max_cycles,
+                    "watchdog: adapter wedged after %d power-cycle(s) and no spare to take it — "
+                    "stopping auto-recovery (needs external supervisor / manual reset)",
+                    cycles,
                 )
                 continue
             cycles += 1
