@@ -362,7 +362,7 @@ def test_poll_cycle_surfaces_a_bad_connect_contract_as_the_real_error_not_NameEr
         raise AssertionError("expected the malformed contract to raise")
     except NameError:  # the pre-fix failure: `disconnect` unbound in the finally, real error buried
         raise AssertionError("finally raised NameError — the real error was masked") from None
-    except (ValueError, TypeError):
+    except ValueError:
         pass  # correct: the unpack error propagates, and the finally did not explode on top of it
     # The callable inside the malformed tuple was never bound, so nothing could have called it — an
     # entry here would mean `poll_cycle` reached into a contract it had just refused to unpack.
@@ -836,3 +836,108 @@ def test_a_SHORT_connect_TUPLE_raises_the_UNPACK_error_and_not_one_from_the_fina
                 get_date_time=None,
             )
         )
+
+
+# ── the unreachable row the loop WRITES, its three log lines and the sidecar file (Tern batch 39, M6) ──
+
+
+def _failing_loop(exc, host_value=1787000000.5):
+    """Run the loop through ONE failed poll with the production row writer, and return the row cells."""
+    from cpap_supervisor import Decision
+
+    sw = _Writer()
+    stops = iter([False, True])
+
+    async def failing_poll(**_kw):
+        raise exc
+
+    _run(
+        R.run_shadow_loop(
+            connect=None,
+            creds=CREDS,
+            supervisor=None,
+            is_capturing=lambda: False,
+            session_writer=sw,
+            clock_writer=_Writer(),
+            host_epoch=lambda: host_value,
+            sleep=_no_sleep,
+            poll_interval_s=1,
+            should_stop=lambda: next(stops),
+            poll_cycle=failing_poll,
+        )
+    )
+    assert len(sw.rows) == 1, "a failed poll writes exactly one journal row"
+    return dict(zip(Decision.ROW_FIELDS, sw.rows[0][0].as_row().split(";")))
+
+
+@pytest.mark.parametrize("exc", [OSError("refused"), RuntimeError("InProgress")])
+def test_the_unreachable_row_the_loop_writes_says_WHEN_in_whole_milliseconds_and_WHICH_class(exc):
+    """F3 first: the row exists to say when the look failed. Both failure branches must hand the
+    production writer the real clock, and the writer must scale it to whole milliseconds."""
+    cells = _failing_loop(exc)
+    assert cells["host_ms"] == "1787000000500"
+    assert cells["trigger"] == type(exc).__name__
+    assert cells["reachable"] == "False" and cells["action"] == "unreachable"
+
+
+def test_a_failed_record_of_an_unreachable_poll_logs_at_debug_and_names_what_failed(caplog):
+    class _Boom:
+        @staticmethod
+        def write(_row):
+            raise OSError("disk full")
+
+    with caplog.at_level("DEBUG", logger=R.log.name):
+        R._write_unreachable(_Boom(), lambda: 1787000000.0, ValueError("x"))
+    rec = [r for r in caplog.records if r.getMessage() == "could not record the unreachable poll"]
+    assert len(rec) == 1 and rec[0].levelname == "DEBUG" and rec[0].exc_info is not None
+
+
+def test_a_raising_unreachable_hook_logs_at_debug_and_names_the_hook(caplog):
+    def hook(_exc):
+        raise RuntimeError("hook broke")
+
+    with caplog.at_level("DEBUG", logger=R.log.name):
+        R._notify_unreachable(hook, ValueError("x"))
+    rec = [r for r in caplog.records if r.getMessage() == "on_unreachable hook failed"]
+    assert len(rec) == 1 and rec[0].levelname == "DEBUG" and rec[0].exc_info is not None
+
+
+def test_a_sidecar_that_cannot_close_warns_that_its_tail_may_be_unwritten(tmp_path, caplog):
+    sc = R.SessionSidecar(str(tmp_path / "s.csv"))
+    real = sc._fh
+
+    class _Bad:
+        def flush(self):
+            raise OSError("disk full")
+
+        def close(self):
+            real.close()
+
+    sc._fh = _Bad()
+    with caplog.at_level("WARNING", logger=R.log.name):
+        sc.close()
+    rec = [r for r in caplog.records if "did not close cleanly" in r.getMessage()]
+    assert len(rec) == 1 and rec[0].levelname == "WARNING" and rec[0].exc_info is not None
+    assert rec[0].getMessage() == "cpap shadow decision log did not close cleanly — its tail may be unwritten"
+
+
+def test_a_sidecar_over_a_file_that_holds_any_bytes_writes_no_second_header(tmp_path):
+    p = tmp_path / "s.csv"
+    p.write_bytes(b"x")  # one byte: not empty, so not fresh
+    sc = R.SessionSidecar(str(p))
+    sc.close()
+    assert p.read_bytes() == b"x"
+
+
+def test_a_sidecar_over_an_empty_file_writes_the_header_and_ends_each_line_with_a_bare_newline(tmp_path):
+    from cpap_supervisor import Decision
+
+    p = tmp_path / "s.csv"
+    p.write_bytes(b"")  # exists and empty: fresh
+    sc = R.SessionSidecar(str(p))
+    sc.write(R.UnreachableRow(5, "X"))
+    assert sc.rows == 1
+    sc.close()
+    raw = p.read_bytes()
+    assert raw.startswith(";".join(Decision.ROW_FIELDS).encode() + b"\n")
+    assert b"\r" not in raw and raw.endswith(b"\n") and raw.count(b"\n") == 2
