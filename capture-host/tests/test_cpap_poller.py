@@ -408,6 +408,49 @@ def test_a_deadline_capped_run_is_partial_not_failed(tmp_path, monkeypatch):
     assert capture.STATUS["cpap"]["state"] == "partial"
 
 
+def _partial_run(tmp_path, monkeypatch, files):
+    import cpap_job as J
+
+    spy = _Spy()
+    spy.install(monkeypatch, harvest=lambda *a, **k: _res(partial=True, files=files, skipped=0, nights=0))
+    monkeypatch.setattr(capture._dt, "datetime", _at())
+    _stop_after(monkeypatch, 2)
+    note = _Note()
+    _run(capture.cpap_poller(CFG, str(tmp_path), note))
+    return J, capture._cpap_read_job(str(tmp_path)), note
+
+
+def test_a_deadline_capped_walk_with_no_files_is_partial_not_barren(tmp_path, monkeypatch):
+    """F1 (Tern batch 42): the deadline cut the walk, so its zero files say nothing about the card."""
+    J, job, note = _partial_run(tmp_path, monkeypatch, files=0)
+    st = capture.STATUS["cpap"]
+    assert st["state"] == "partial" and st["partial"] is True
+    assert st["detail"] is None, "not the barren 'held no files' story"
+    assert note.sent == [], "a cut walk is no barren card"
+    assert job["state"] == J.HARVEST_DEFERRED, "the job stays owed"
+    assert job.get("completed_ms") is None
+    assert "cut at the deadline after 0 file(s)" in job["last_error"]
+
+
+def test_a_deadline_capped_walk_with_files_keeps_the_job_owed(tmp_path, monkeypatch):
+    """cpap_job's header rule: an interrupted harvest is never read as complete. Files or none."""
+    J, job, _ = _partial_run(tmp_path, monkeypatch, files=3)
+    assert capture.STATUS["cpap"]["state"] == "partial"
+    assert job["state"] == J.HARVEST_DEFERRED and job.get("completed_ms") is None
+    assert "cut at the deadline after 3 file(s)" in job["last_error"]
+
+
+def test_a_complete_walk_still_closes_the_job(tmp_path, monkeypatch):
+    import cpap_job as J
+
+    spy = _Spy()
+    spy.install(monkeypatch, harvest=lambda *a, **k: _res(files=3))
+    monkeypatch.setattr(capture._dt, "datetime", _at())
+    _stop_after(monkeypatch, 2)
+    _run(capture.cpap_poller(CFG, str(tmp_path)))
+    assert capture._cpap_read_job(str(tmp_path))["state"] == J.HARVEST_COMPLETED
+
+
 def test_fetch_errors_are_surfaced(tmp_path, monkeypatch):
     spy = _Spy()
     spy.install(monkeypatch, harvest=lambda *a, **k: _res(errors=["STR.EDF: timeout"]))
