@@ -214,7 +214,10 @@
      fix, because a key nobody declared never reaches the output.
      SELF-INGEST §5 acceptance: a scrubbed JSON contains no device serial, filename or input sha256. */
   function _uniqSorted(list) {
-    var seen = {};
+    /* A5 (Tern batch 59) — a prototype-free set. On a plain `{}` the inherited `constructor`,
+       `toString` and `__proto__` read as already seen, so a dropped key of that name vanished from
+       the report. */
+    var seen = Object.create(null);
     var out = [];
     for (var i = 0; i < list.length; i++) {
       if (seen[list[i]]) continue;

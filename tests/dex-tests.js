@@ -99505,6 +99505,39 @@
         marked.schema = { scrubbed: true };
         T.ok('…and the old mark could not have survived: JSON.stringify drops a non-index property', JSON.parse(JSON.stringify(marked)).schema === undefined);
         T.ok('control · an element ARRAY inside a plain envelope still scrubs', DX._scrubWith(S, { schema: {}, nights: [{ contentId: 'c' }] }).schema.scrubbed === true);
+
+        /* ── A4 (Tern batch 59) · A NON-OBJECT ONE LAYER DOWN IS REFUSED, NEVER PASSED THROUGH ──
+           `project` handed a string back as itself, so a filename in `provenance.inputs[]` survived
+           the scrub. The fixture name is a planted filename shape, not a real one. */
+        var a4 = DX._scrubWith(S, { schema: { provenance: { inputs: ['FIXTURE_Name_0000.csv', { bytes: 10, sha256: 'ab' }, ['FIXTURE-1.csv']] } } });
+        var a4in = a4.schema.provenance && a4.schema.provenance.inputs;
+        T.ok('A4 · no planted filename survives the scrub anywhere', JSON.stringify(a4).indexOf('FIXTURE') < 0, JSON.stringify(a4in));
+        T.eq('A4 · a string input element becomes null and keeps its position', JSON.stringify(a4in), '[null,{"bytes":10},null]');
+        T.ok('A4 · …and the refusal is named in scrubDropped', a4.schema.scrubDropped.indexOf('schema.provenance.inputs[]') >= 0, JSON.stringify(a4.schema.scrubDropped));
+        var a4n = DX._scrubWith(S, { schema: {}, nights: ['FIXTURE_night.csv', { contentId: 'c' }, null] });
+        T.eq('A4 · a string night element becomes null, and a null element stays null', JSON.stringify(a4n.nights), '[null,{"contentId":"c"},null]');
+        T.ok('A4 · …with the element path named', a4n.schema.scrubDropped.indexOf('nights[]') >= 0, JSON.stringify(a4n.schema.scrubDropped));
+        var a4c = DX._scrubWith(S, { schema: { provenance: 'FIXTURE_prov.csv' }, recording: ['FIXTURE_rec.csv'] });
+        T.ok('A4 · a declared child block that is a string or an array is dropped', !('provenance' in a4c.schema) && !('recording' in a4c), JSON.stringify(a4c));
+        T.ok('A4 · …and both are named', a4c.schema.scrubDropped.indexOf('schema.provenance') >= 0 && a4c.schema.scrubDropped.indexOf('recording') >= 0, JSON.stringify(a4c.schema.scrubDropped));
+        var a4z = DX._scrubWith(S, { schema: { provenance: null } });
+        T.ok(
+          'A4 · control · a null child block is an absence the node wrote, kept and not named',
+          a4z.schema.provenance === null && a4z.schema.scrubDropped.indexOf('schema.provenance') < 0,
+          JSON.stringify(a4z.schema)
+        );
+        /* `typeof null` is 'object', so the `v == null` arm of the shape check speaks for
+           `undefined` only. `scrubExport` clones through JSON and never meets one, but `project` is
+           a public pure function, so the direct call pins it. */
+        var a4u = [];
+        var a4uOut = S.project('schema', { provenance: undefined }, 'schema', a4u);
+        T.ok('A4 · control · project() keeps an undefined child as an absence and names nothing', 'provenance' in a4uOut && a4uOut.provenance === undefined && a4u.length === 0, JSON.stringify(a4u));
+        var a4ok = DX._scrubWith(S, { schema: { provenance: { inputs: [{ bytes: 3 }] } } });
+        T.eq('A4 · control · an object input element still projects, and nothing is named', JSON.stringify([a4ok.schema.provenance.inputs, a4ok.schema.scrubDropped]), '[[{"bytes":3}],[]]');
+
+        /* ── A5 (Tern batch 59) · A DROPPED KEY NAMED LIKE A PROTOTYPE MEMBER IS STILL REPORTED ── */
+        var a5 = DX._scrubWith(S, JSON.parse('{"schema":{},"constructor":1,"toString":2,"__proto__":3,"hasOwnProperty":4}'));
+        T.eq('A5 · constructor, toString, __proto__ and hasOwnProperty are each named', JSON.stringify(a5.schema.scrubDropped), '["__proto__","constructor","hasOwnProperty","toString"]');
       }
     });
 
