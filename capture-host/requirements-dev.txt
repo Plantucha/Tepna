@@ -22,7 +22,7 @@ pytest-timeout>=2.4.0  # the per-test bound in check.sh + the CI pytest job. A H
                        # was killed by something else — no exit code, no failing test, indistinguishable
                        # from a slow gate (CLAUDE.md §4c). check.sh ANNOUNCES it when absent rather than
                        # running unbounded in silence, so this line is what makes the guard real.
-hypothesis>=6.170.23      # property tests for the clock surface — invariants over an input space,
+hypothesis>=6.170.24      # property tests for the clock surface — invariants over an input space,
                        # where a known-answer table cannot go (tests/test_clock_properties.py)
 mutmut==3.8.1          # tools/mutate_diff.py (the diff-scoped mutation gate) and tools/mutate.py.
                        # ⚠️ PINNED EXACTLY, the only `==` in this file, on purpose (2026-09-21): the
