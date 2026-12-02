@@ -124,7 +124,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { basename, dirname, join, resolve } from 'node:path';
 import vm from 'node:vm';
 import { spawn, spawnSync, execSync } from 'node:child_process';
-import { cpus, tmpdir } from 'node:os';
+import { tmpdir } from 'node:os';
+import { autoJobsHere } from './auto-jobs.mjs';
 /* Node-only handles for the `tools · wt-done · self-match` gate: it drives `usersOfPath`
    against a SYNTHETIC /proc, so it needs real fs/os/path plus the tool. The browser lane
    skips the group rather than receiving these. */
@@ -604,7 +605,7 @@ const QUIET = (() => {
    the union of the shards IS the full gate, so this is the full gate — just on all your cores. The
    suite was still single-threaded locally (102 s on 1 of 6 cores) while CI finished in 78 s: your
    laptop was slower than CI at the same work. `--jobs` (or `npm run test:par`) closes that.
-   N defaults to the CI shard count; --jobs=auto sizes to the machine. */
+   N defaults to the CI shard count; --jobs=auto sizes to the CPU count and the free memory. */
 const JOBS = (() => {
   const a = process.argv.slice(2);
   let raw = '';
@@ -615,7 +616,7 @@ const JOBS = (() => {
   }
   raw = raw || process.env.DEX_JOBS || '';
   if (!raw) return 0;
-  if (/^auto$/i.test(raw)) return Math.max(2, Math.min(8, cpus().length - 1));
+  if (/^auto$/i.test(raw)) return autoJobsHere(); /* CPU and free memory: tests/auto-jobs.mjs */
   const n = Number(raw);
   if (!Number.isInteger(n) || n < 1) {
     console.error(`✗ bad --jobs "${raw}" — want a positive integer, or "auto"`);

@@ -135,6 +135,7 @@ export const STEPS = [
   'test:par',
   'verify:shard-union',
   'verify:shard-union-logic',
+  'verify:auto-jobs-logic',
   'verify:shard-timings',
   'verify:shard-timings-logic',
   'verify:no-names',
