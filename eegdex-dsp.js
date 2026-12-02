@@ -173,6 +173,72 @@
      not a tuned constant. */
   var BAND_COVER_FLOOR = 0.0005;
 
+  /* ── ONE RUN DEFINITION FOR THE EPOCH AND THE CENSUS (Tern batch 52 C1 + C3, EG-2) ──────────
+     The two limits are stated and argued beside `eegQualityCensus` below. They live here because
+     `epochBands` and `epochAbsence` read them too. Before EG-2 an epoch refused only when all of
+     its samples were bit-identical, while the census counted a run of half a second. Fifteen
+     seconds of a disconnected electrode inside one epoch therefore read as a flat run in the table
+     and as a scored stage in the walk, and its step edge lifted the sigma share from 0.1 % to 32 %.
+     `runCensus` is now the one counter. A counted flat or rail run inside an epoch puts a step edge
+     into its spectrum. That is a discontinuity, so the epoch refuses under the owner ruling of
+     2026-09-17. A constant stretch shorter than the limit is not a run: it stays signal, and the
+     epoch row carries `flatShare` so a reader sees the share the counted runs held. */
+  var EEG_FLAT_RUN_SEC = 0.5;
+  var EEG_RAIL_RUN_SEC = 0.1;
+  function runCensus(sig, from, to, fs, lo, hi) {
+    var flatLimit = Math.max(2, Math.round(EEG_FLAT_RUN_SEC * fs)),
+      railLimit = Math.max(1, Math.round(EEG_RAIL_RUN_SEC * fs)),
+      railable = lo != null && hi != null && hi > lo;
+    var finite = 0,
+      flatSamples = 0,
+      flatRuns = 0,
+      railSamples = 0,
+      railRuns = 0,
+      run = 1,
+      railRun = 0,
+      i;
+    for (i = from; i < to; i++) {
+      var v = sig[i],
+        ok = isFinite(v);
+      if (ok) finite++;
+      if (i > from && ok && v === sig[i - 1]) run++;
+      else {
+        if (run >= flatLimit) {
+          flatSamples += run;
+          flatRuns++;
+        }
+        run = 1;
+      }
+      if (railable && ok && (v <= lo || v >= hi)) railRun++;
+      else {
+        if (railRun >= railLimit) {
+          railSamples += railRun;
+          railRuns++;
+        }
+        railRun = 0;
+      }
+    }
+    if (run >= flatLimit) {
+      flatSamples += run;
+      flatRuns++;
+    }
+    if (railRun >= railLimit) {
+      railSamples += railRun;
+      railRuns++;
+    }
+    return { n: to - from, finite: finite, flatSamples: flatSamples, flatRuns: flatRuns, railable: railable, railSamples: railSamples, railRuns: railRuns };
+  }
+  /* The declared range as `runCensus` reads it, or null when the road declared none. */
+  function _rangeOf(lo, hi) {
+    return typeof lo === 'number' && isFinite(lo) && typeof hi === 'number' && isFinite(hi) && hi > lo ? { lo: lo, hi: hi } : null;
+  }
+  /* The two shares one epoch row carries. `railShare` is null when no range was declared, never 0. */
+  function epochRunShares(sig, from, to, fs, range) {
+    if (!sig || !(fs > 0) || !(to > from)) return { flatShare: null, railShare: null };
+    var rc = runCensus(sig, from, to, fs, range ? range.lo : null, range ? range.hi : null);
+    return { flatShare: +(rc.flatSamples / rc.n).toFixed(4), railShare: rc.railable ? +(rc.railSamples / rc.n).toFixed(4) : null };
+  }
+
   function epochBands(sig, from, to, fs, opts) {
     var n = to - from;
     if (!(fs > 0) || n < fs * 5) return null; // under 5 s is not an epoch
@@ -190,15 +256,9 @@
     }
     if (!cnt) return null;
     mean /= cnt;
-    var flat = true,
-      first = sig[from];
-    for (i = from; i < to; i++) {
-      if (sig[i] !== first) {
-        flat = false;
-        break;
-      }
-    }
-    if (flat) return null; // a constant stretch is a disconnected electrode, not a stage
+    var rng = opts && opts.range ? opts.range : null,
+      rc = runCensus(sig, from, to, fs, rng ? rng.lo : null, rng ? rng.hi : null);
+    if (rc.flatRuns || rc.railRuns) return null; // a counted run is a step edge, not a stage
     for (i = 0; i < n; i++) {
       var w = 0.5 * (1 - Math.cos((2 * Math.PI * i) / (n - 1))); // Hann
       re[i] = (sig[from + i] - mean) * w;
@@ -279,7 +339,7 @@
      constant stretch (a disconnected electrode), then the two shape guards. It runs NO FFT, so the
      last arm is a deduction rather than a measurement: when every cheap arm passes and the bands
      are still null, the only arm left in `epochBands` is its `tot > 0` guard. */
-  function epochAbsence(sig, from, to, fs) {
+  function epochAbsence(sig, from, to, fs, range) {
     if (!sig) return 'no-samples';
     if (!(fs > 0)) return 'no-sample-rate';
     var n = to - from;
@@ -288,15 +348,11 @@
       i;
     for (i = from; i < to; i++) if (!isFinite(sig[i])) holes++;
     if (holes) return holes === n ? 'signal-absent' : 'partial-hole';
-    var first = sig[from],
-      flat = true;
-    for (i = from; i < to; i++) {
-      if (sig[i] !== first) {
-        flat = false;
-        break;
-      }
-    }
-    if (flat) return 'flat-signal';
+    var rc = runCensus(sig, from, to, fs, range ? range.lo : null, range ? range.hi : null);
+    if (rc.flatSamples === n) return 'flat-signal';
+    // A clip sits at one value, so it is also a flat run. The rail is the narrower fact, so it names it.
+    if (rc.railRuns) return 'rail-run';
+    if (rc.flatRuns) return 'flat-run';
     return 'no-spectrum';
   }
 
@@ -306,9 +362,9 @@
      helper asks the narrower one the stage series needs: is this epoch one continuous stretch of
      real signal? A hole, a whole absent epoch, a frozen line, an absent rate and a stub of an epoch
      all answer no; `no-spectrum` is not in the set, because a healthy epoch answers it. */
-  var SIG_ABSENT = { 'no-samples': 1, 'no-sample-rate': 1, 'epoch-too-short': 1, 'signal-absent': 1, 'partial-hole': 1, 'flat-signal': 1 };
-  function epochDiscontinuity(sig, from, to, fs) {
-    var r = epochAbsence(sig, from, to, fs);
+  var SIG_ABSENT = { 'no-samples': 1, 'no-sample-rate': 1, 'epoch-too-short': 1, 'signal-absent': 1, 'partial-hole': 1, 'flat-signal': 1, 'flat-run': 1, 'rail-run': 1 };
+  function epochDiscontinuity(sig, from, to, fs, range) {
+    var r = epochAbsence(sig, from, to, fs, range);
     return SIG_ABSENT[r] ? r : null;
   }
 
@@ -602,7 +658,8 @@
        tone or an eye-movement ratio would be computed and read by nobody. */
     var bands = [],
       i;
-    for (i = 0; i < nEp; i++) bands.push(epochBands(sig, i * spe, (i + 1) * spe, fs));
+    var rng = rec.range || null;
+    for (i = 0; i < nEp; i++) bands.push(epochBands(sig, i * spe, (i + 1) * spe, fs, rng ? { range: rng } : null));
 
     /* ── THE STAGE SERIES ─────────────────────────────────────────────────────────────────────
        Two seams, and a caller gives at most one. `opts.model` is a parsed model file of EITHER
@@ -731,7 +788,8 @@
          epoch, so a stage kept here would be the ONE number on the page standing over a hole.
          A null stage then CARRIES ITS REASON: the signal's when the signal is absent, the
          evaluator's when the signal is whole and the fit still could not read it. */
-      var sigAbs = epochDiscontinuity(sig, i * spe, (i + 1) * spe, fs),
+      var sigAbs = epochDiscontinuity(sig, i * spe, (i + 1) * spe, fs, rng),
+        shares = epochRunShares(sig, i * spe, (i + 1) * spe, fs, rng),
         st2 = sigAbs ? null : stages[i];
       hypnogram.push({
         epoch: i,
@@ -743,7 +801,9 @@
            epoch came to deep rather than only the class that won. It is not a heart-signal figure
            and no cardiac input reaches it. */
         deepScore: sigAbs ? null : deeps[i],
-        absentReason: st2 == null ? sigAbs || reasons[i] || 'unscorable' : null
+        absentReason: st2 == null ? sigAbs || reasons[i] || 'unscorable' : null,
+        flatShare: shares.flatShare,
+        railShare: shares.railShare
       });
       if (st2 == null) nNull++;
       else if (counts[st2] != null) counts[st2]++;
@@ -928,12 +988,15 @@
       k;
     var rows = sink ? [] : null;
     for (var i = 0; i < nEp; i++) {
-      var b = epochBands(sig, i * step, (i + 1) * step, fs, sink ? { bins: true } : null);
+      var bRange = opts && opts.range ? opts.range : null,
+        sh = rows ? epochRunShares(sig, i * step, (i + 1) * step, fs, bRange) : null,
+        b = epochBands(sig, i * step, (i + 1) * step, fs, { bins: !!sink, range: bRange });
       if (!b) {
         /* ∅ · an epoch with no spectrum enters the series as an absence that NAMES ITSELF, out of
            the same vocabulary `epochAbsence` gives the hypnogram. A chart then draws a gap with a
            reason beside it, never a zero column. */
-        if (rows) rows.push({ epoch: i, reason: epochAbsence(sig, i * step, (i + 1) * step, fs), rel: null, total: null, sef95: null, bins: null });
+        if (rows)
+          rows.push({ epoch: i, reason: epochAbsence(sig, i * step, (i + 1) * step, fs, bRange), rel: null, total: null, sef95: null, bins: null, flatShare: sh.flatShare, railShare: sh.railShare });
         continue;
       }
       tot.push(b.total);
@@ -943,10 +1006,10 @@
          Its total and its edge are still measured, so both stay in. */
       if (!(b.bandCover >= BAND_COVER_FLOOR)) {
         noBand++;
-        if (rows) rows.push({ epoch: i, reason: 'no-band-power', rel: null, total: b.total, sef95: b.sef95, bins: b.bins });
+        if (rows) rows.push({ epoch: i, reason: 'no-band-power', rel: null, total: b.total, sef95: b.sef95, bins: b.bins, flatShare: sh.flatShare, railShare: sh.railShare });
         continue;
       }
-      if (rows) rows.push({ epoch: i, reason: null, rel: b.rel, total: b.total, sef95: b.sef95, bins: b.bins });
+      if (rows) rows.push({ epoch: i, reason: null, rel: b.rel, total: b.total, sef95: b.sef95, bins: b.bins, flatShare: sh.flatShare, railShare: sh.railShare });
       for (k in per) per[k].push(b.rel[k]);
       if (b.rel.theta > 0) ratio.push(b.rel.alpha / b.rel.theta);
     }
@@ -1622,12 +1685,13 @@
     /* §🔒.7 — the two placement fields travel to `analyze`, which owns the epoch arithmetic. A
        frame that carries neither (the EDF road, a synthetic frame, a serialised frame) reaches the
        same `analyze` and publishes `tMsBasis: 'device-index'` with its reason. */
-    var res = analyze({ eeg: sig, fs: fs, t0Ms: frame.t0Ms, devMs0: frame.devMs0, hostCorr: frame.hostCorr }, opts);
+    var range = _rangeOf(frame.physMin, frame.physMax);
+    var res = analyze({ eeg: sig, fs: fs, t0Ms: frame.t0Ms, devMs0: frame.devMs0, hostCorr: frame.hostCorr, range: range }, opts);
     if (!res || res.err) return res || { err: 'no EEG signal', reason: 'analyze-returned-nothing' };
     /* The per-epoch spectrum rides its OWN key. `buildNodeExport` copies `bands` whole, so a
        45-bin vector an epoch would otherwise reach the bus, where no consumer asked for it. */
     var spec = {};
-    res.bands = nightBands(sig, fs, { series: spec });
+    res.bands = nightBands(sig, fs, { series: spec, range: range });
     if (!spec.series && !spec.reason) spec.reason = res.bands.reason || 'no-epoch-with-a-spectrum';
     res.spectra = spec;
     res.t0Ms = frame.t0Ms == null ? null : frame.t0Ms;
@@ -2185,14 +2249,11 @@
          tenth of a second at the rail is an amplifier that ran out of range.
      §∅ A HOLE IS NOT A FLAT RUN. `NaN !== NaN`, so an absent sample breaks a constant run instead
      of extending it: the two absences stay separate facts, one on `coverage` and one on `flatline`. */
-  var EEG_FLAT_RUN_SEC = 0.5;
-  var EEG_RAIL_RUN_SEC = 0.1;
+  /* `EEG_FLAT_RUN_SEC` and `EEG_RAIL_RUN_SEC` are declared above `runCensus`, the one counter. */
   function eegQualityCensus(sig, fs, frame) {
     frame = frame || {};
     var n = sig ? sig.length : 0;
     if (!n || !(fs > 0)) return null;
-    var flatLimit = Math.max(2, Math.round(EEG_FLAT_RUN_SEC * fs)),
-      railLimit = Math.max(1, Math.round(EEG_RAIL_RUN_SEC * fs));
     var lo = typeof frame.physMin === 'number' && isFinite(frame.physMin) ? frame.physMin : null,
       hi = typeof frame.physMax === 'number' && isFinite(frame.physMax) ? frame.physMax : null;
     /* THE RAIL NEEDS A RANGE THE FILE DECLARED, and an EDF header is the only road that carries one
@@ -2200,43 +2261,12 @@
        none, so the rail is `not-applicable` there under the ACC-rail rule of board #9467 item 4 —
        never a zero, which would read as a channel that never clipped. */
     var railable = lo != null && hi != null && hi > lo;
-    var finite = 0,
-      flatSamples = 0,
-      flatRuns = 0,
-      railSamples = 0,
-      railRuns = 0,
-      run = 1,
-      railRun = 0,
-      i;
-    for (i = 0; i < n; i++) {
-      var v = sig[i],
-        ok = isFinite(v);
-      if (ok) finite++;
-      if (i > 0 && ok && v === sig[i - 1]) run++;
-      else {
-        if (run >= flatLimit) {
-          flatSamples += run;
-          flatRuns++;
-        }
-        run = 1;
-      }
-      if (railable && ok && (v <= lo || v >= hi)) railRun++;
-      else {
-        if (railRun >= railLimit) {
-          railSamples += railRun;
-          railRuns++;
-        }
-        railRun = 0;
-      }
-    }
-    if (run >= flatLimit) {
-      flatSamples += run;
-      flatRuns++;
-    }
-    if (railRun >= railLimit) {
-      railSamples += railRun;
-      railRuns++;
-    }
+    var rc = runCensus(sig, 0, n, fs, railable ? lo : null, railable ? hi : null),
+      finite = rc.finite,
+      flatSamples = rc.flatSamples,
+      flatRuns = rc.flatRuns,
+      railSamples = rc.railSamples,
+      railRuns = rc.railRuns;
     return {
       samples: n,
       finite: finite,
