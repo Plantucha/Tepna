@@ -1298,3 +1298,8 @@ def test_a_session_tail_must_be_exactly_six_digits():
     assert psv._session_matches("/pull/U_0_R_120005", e) is True
     assert psv._session_matches("/pull/U_0_R_12005", e) is False, "five digits parse but are not a stamp"
     assert psv._session_matches("/pull/U_0_R_1200055", e) is False, "seven digits are not a stamp"
+
+
+def test_the_start_tlv_tokenizer_ends_on_a_value_with_no_bytes_left_instead_of_raising():
+    """A count that promises a value, then nothing: the setting stays, empty, and no StopIteration escapes."""
+    assert psv._settings_from_start(bytes([0x02, 0x01, 0x00, 0x01])) == {"rate_hz": []}

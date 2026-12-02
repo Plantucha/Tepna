@@ -402,11 +402,10 @@ def _settings_from_start(cmd: bytes) -> dict:
         count = next(it, None)
         if count is None:
             break
-        width = 1 if sid == 0x04 else 2
         vals = []
         for _ in range(count):
             lo = next(it, None)
-            hi = 0 if width == 1 else next(it, None)
+            hi = 0 if sid == 0x04 else next(it, None)
             if lo is None or hi is None:
                 break
             vals.append(lo | (hi << 8))
