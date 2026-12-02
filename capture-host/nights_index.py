@@ -140,7 +140,28 @@ ARRIVAL: tuple[str, ...] = ("*_PMDARRIVAL.csv",)
 #
 # These names cannot open a session: `_OPENS` is built from `NODES` alone, and a sidecar is in neither
 # the node globs nor this field's reach into them.
-SIDECAR: tuple[str, ...] = ("*RUNS.txt", "*RUNS.csv", "*SEAMS.txt", "*SEAMS.csv")
+SIDECAR: tuple[str, ...] = (
+    "*RUNS.txt",
+    "*RUNS.csv",
+    "*SEAMS.txt",
+    "*SEAMS.csv",
+    # THE RING'S THREE OTHER COMPANIONS (Tern batch 13, N-1 and N-2; board #10940). OxyDex has a reader for
+    # each, and the index published none: the per-CONNECT clock log, the pull's acquisition-evidence
+    # envelope, and the live-frame file that alone carries the perfusion index.
+    #
+    # 🔴 OXYFRAME IS PER DEVICE AND PER SESSION, not box-wide: `capture.py` names it with `capture_filename`
+    # (`Wellue_O2Ring-S_<id>_<stamp>_OXYFRAME.txt`), and `writers.BOX_WIDE_SIDECAR_TAGS` lists the tag as
+    # "not device data" for the QC pass, which is a classification and not a naming claim. So the stamped
+    # glob bands to its own recording like any session file.
+    #
+    # 🔴 PUBLISHED, NOT INGESTED. OxyDex reads an OXYFRAME file as a recording of its own (a semicolon
+    # superset of the SpO2 CSV, `oxydex-dsp.js` DELIMITER), so handing it beside the night's SPO2.csv would
+    # load one night twice: the doubling `CPAP_EDF` documents. The field names the file; no node's ingest
+    # list and no click carries it.
+    "*_OXYFRAME.txt",
+    "*_RTCLOG.csv",
+    "*.meta.json",
+)
 
 
 # 🔴 ONLY A FILE AN ANALYZER READS OPENS A SESSION. Every `NODES` glob, flattened, minus the date-keyed

@@ -15,3 +15,7 @@ and a device chip keeps only its device's. OxyDex gets the ring's `_SPO2RUNS.csv
 
 The index now lists the CPAP clock companion `Tepna_CPAPCLOCK.json` in the CPAPDex cell, from the same
 tree the EDFs came from. The `*.edf` glob never reached it, so CPAPDex read the AS11's fast clock as real time.
+
+The index also lists the ring's `_OXYFRAME.txt`, `_RTCLOG.csv` and `.meta.json` in `sidecars`. OXYFRAME is
+written per device and per session, so its stamp bands it to its own recording. The three stay out of every
+ingest list: OxyDex reads an OXYFRAME file as a recording, so a click that carried it would load one night twice.

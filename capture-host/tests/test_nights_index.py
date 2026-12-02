@@ -3079,3 +3079,25 @@ def test_the_STAMP_FILTER_keeps_the_SIDECAR_of_a_session_that_opened_NO_RECORDIN
     rows = ni.index_nights(root, budget_s=None)
     assert len(rows) == 1, [r.get("recording_start") for r in rows]
     assert rows[0]["sidecars"] == ["2026-10-09/Polar_H10_0284_20261009220000_ECGRUNS.txt"], rows[0]["sidecars"]
+
+
+def test_a_whole_night_folder_publishes_the_rings_three_companions_and_ingests_none_of_them(tmp_path):
+    """Tern batch 13 N-1 and N-2. The folder is the real shape: every stream, the validity sidecars, and the
+    ring's `_OXYFRAME.txt`, `_RTCLOG.csv` and `<session>.meta.json`. The three reach `sidecars` (they were in
+    no field) and stay out of every node's ingest list, because OxyDex reads an OXYFRAME file as a recording
+    of its own and would load the night twice beside the SPO2.csv."""
+    root = str(tmp_path)
+    d = _night(root)
+    stamp = "20260919220000"
+    ring = f"Wellue_O2Ring-S_S8AW2100_{stamp}"
+    companions = (f"{ring}_OXYFRAME.txt", f"{ring}_RTCLOG.csv", f"{ring}.meta.json")
+    for name in companions + (f"{ring}_SPO2RUNS.csv",):
+        _w(os.path.join(d, name), "a;b\n")
+    e = ni.night_entry(os.path.join(root, "captures"), d)
+    want = sorted("2026-09-19/" + n for n in companions + (f"{ring}_SPO2RUNS.csv",))
+    assert e["sidecars"] == want, e["sidecars"]
+    ingest = [f for c in ni.NODES if e[c] for f in e[c]["files"]]
+    assert not any(f.endswith(("_OXYFRAME.txt", "_RTCLOG.csv", ".meta.json")) for f in ingest), ingest
+    assert e["OxyDex"]["files"] == [f"2026-09-19/{ring}_SPO2.csv"], "one ring recording, not two"
+    # the ring's PPG companion keeps its own cell; the new globs claim nothing outside the three classes
+    assert not any(f.endswith("_PPG.txt") for f in e["sidecars"])
