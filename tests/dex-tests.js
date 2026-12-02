@@ -23676,7 +23676,8 @@
         'tools/pat-window-oracle.mjs',
         'tools/pat-residual-structure.mjs',
         'tools/box-sample.mjs',
-        'tools/fold-generation.mjs'
+        'tools/fold-generation.mjs',
+        'tools/docs-constants.mjs'
       ].filter(function (k) {
         return !/producedByOf\(/.test(TT[k] || '');
       });
