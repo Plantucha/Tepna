@@ -206,4 +206,4 @@ def test_rate_reality_carries_the_middle_term_and_nulls_it_when_the_night_has_no
     assert row["requested_hz"] == 176, "the config's number stays what it always was"
     os.unlink(os.path.join(d, writers.PMDNEG_NAME))
     bare = nightqc.rate_reality(d, [dev])[0]
-    assert bare["negotiated_hz"] is None and bare["offered_hz"] is None and bare["negotiated_starts"] == 0
+    assert bare["negotiated_hz"] is None and bare["offered_hz"] is None and bare["negotiated_starts"] is None
