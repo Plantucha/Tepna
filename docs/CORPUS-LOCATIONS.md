@@ -317,8 +317,9 @@ They are fixture inputs, **not** a corpus — do not point `--root` at `uploads/
 
 ⚠️ **And the wrong-layout failure is silent.** `cpap-corpus.mjs --root` pointed at a directory holding
 the right files in the wrong shape does not error: it prints
-`nights: 0 | therapy hours: 0.0 | ganglior events: 0` and **writes a valid, empty exports file, exiting
-0**. Downstream that reads as *"the comparison ran and found no agreement"* — a different and much
+`nights: 0 | therapy hours: – (0 of 0 night(s) carry it) | ganglior events: 0` and **writes a valid,
+empty exports file**. It exits 2, because no night computed (`exitCodeFor`), but a caller that reads
+only the `--out` file never sees the exit code. Downstream that reads as *"the comparison ran and found no agreement"* — a different and much
 worse claim than *"the corpus was absent"*. Check the night count, never the exit code
 (`CLAUDE.md` §👥.4b).
 
