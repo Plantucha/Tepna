@@ -236,3 +236,38 @@ def test_the_gap_row_carries_the_PHONE_DURATION_the_absent_span_covered(tmp_path
     f = rows[0].split(";")
     assert f[2:5] == ["7", "12", "4"], f
     assert f[5] == "1500.0", f"the absent span lasted 1.5 s of phone time, not {f[5]!r}"
+
+
+class _RefusingFH:
+    """A handle that refuses every row, the way a full disk does. `_health.put` catches it, counts the
+    row lost and answers False — the fact both annotations below have to read."""
+
+    def write(self, _text):
+        raise OSError("no space left on device")
+
+    def flush(self):
+        pass
+
+    def close(self):
+        pass
+
+
+def test_a_sample_the_disk_REFUSED_is_annotated_by_NEITHER_sidecar(tmp_path):
+    """`_row` threw away its write result, so a sample the disk refused still took a record-index step
+    and could carry the one-shot gravity note. BOTH annotations describe a row of the FILE: the note
+    says `scope=first-sample`, and a gravity reading of a row that is in no file can never be checked
+    against the sample it claims to measure. The step is not taken either, so the first row that lands
+    reads as the start of the chain — which, in the file, is exactly what it is."""
+    w = _writer(tmp_path, "ref_MOTION.txt")
+    real, w._fh = w._fh, _RefusingFH()
+    w.write_muse_motion(T0, 1, 7, AT_REST)  # refused: in no file, so it measures nothing
+    w._fh = real
+    w.write_muse_motion(T0 + _dt.timedelta(seconds=1), 2, 9, (0, 0, 0, 0, 0, 0))
+    w.close()
+
+    assert (w.rows, w.rows_lost) == (1, 1)
+    body = open(str(tmp_path / "ref_MOTIONRUNS.txt")).read()
+    notes = [ln for ln in body.splitlines() if "motion-gravity" in ln]
+    assert len(notes) == 1, notes
+    assert "norm_g=0.0000" in notes[0] and "within_tol=0" in notes[0], "the note names a row nobody has"
+    assert "examined=0 rows=0 unexamined=1" in body, body

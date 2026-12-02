@@ -1569,3 +1569,91 @@ def test_an_EMPTY_counter_gap_file_is_NOT_a_resume_and_gets_its_header(tmp_path)
     body = (tmp_path / "f_MUSERUNS.txt").read_text()
     assert body.startswith("# stream=muse rule=counter-gap ")
     assert body.count(writers._RunSidecar.HEADER) == 1
+
+
+# ── a row the disk refused is annotated by NOTHING (ABS-2 · ABS-4) ───────────────────────────────────
+class _RefusingFH:
+    """A handle that refuses every row, the way a full disk does. `_health.put` catches the `OSError`,
+    counts the row as lost and returns False — which is the fact every sidecar below must read."""
+
+    def __init__(self):
+        self.text = ""
+
+    def write(self, _text):
+        raise OSError("no space left on device")
+
+    def flush(self):
+        pass
+
+    def close(self):
+        pass
+
+
+def test_a_row_the_disk_REFUSED_reaches_no_run_sidecar_so_examined_matches_the_file(tmp_path):
+    """`_row` discarded the result of `_health.put`, so every writer fed the run sidecar a sample the
+    file had just refused. The sidecar then described spans of a stream that is in NO file: `examined`
+    counted samples a reader cannot find, and a long enough refused span would have published a `stuck`
+    run over rows that do not exist. `examined` is the sidecar's own claim about what it read, so it is
+    held against the file's row count here, not against the number of calls."""
+    p = tmp_path / "REF_PPG.txt"
+    w = StreamWriter(str(p), "ppg1", fsync=False)
+    _push(w, 500, 10)  # ten rows that land
+    real, w._fh = w._fh, _RefusingFH()  # from here the disk refuses, and `rows_lost` counts
+    _push(w, 500, T_STUCK + 20, start=10)  # a span long enough to qualify — none of it written
+    w._fh = real
+    w.close()
+
+    body = open(_sidecar(p)).read()
+    data_rows = len(open(p).read().splitlines()) - 1  # minus the header
+    assert (w.rows, w.rows_lost, data_rows) == (10, T_STUCK + 20, 10)
+    assert "examined=10 channels=1" in body, body
+    assert _rows(_sidecar(p)) == [], "a stuck run was published over rows that are in no file"
+
+
+def test_a_muse_frame_the_disk_REFUSED_is_a_gap_in_the_file_not_a_clean_counter_step(tmp_path):
+    """The counter chain steps on the FILE. A frame that never landed is absent from it, so the chain
+    does not advance over that frame: the next frame that lands steps from the last one a reader can
+    find, and its sidecar row reports the hole the file really has. Stepping over the lost frame
+    instead wrote `absent=0` across a file that was short one frame."""
+    p = tmp_path / "Muse_S-Athena_TEST0001_20261115010000_MUSE.txt"
+    w = StreamWriter(str(p), "muse", device_axis=writers.DEVICE_AXIS_CLOCK)
+    w.write_muse(_phone(0, 1000.0), 1000, 1, bytes(9))
+    real, w._fh = w._fh, _RefusingFH()
+    w.write_muse(_phone(10, 1000.0), 1100, 2, bytes(9))  # refused: it is in no file
+    w._fh = real
+    w.write_muse(_phone(20, 1000.0), 1200, 3, bytes(9))
+    w.close()
+
+    assert [ln.split(";")[2] for ln in open(p).read().splitlines()[1:]] == ["1", "3"]
+    sc = _sidecar(p)
+    assert [(r[2], r[3], r[4]) for r in _rows(sc)] == [("1", "3", "1")], open(sc).read()
+    assert "examined=1 rows=1 unexamined=1" in open(sc).read()
+
+
+def test_a_failed_channel_final_no_longer_takes_the_trailer_that_says_the_file_LOOKED(tmp_path):
+    """The trailer is the only place `errors` is ever published — the counter lives in memory and the
+    process exits. It used to ride the same `try` as the per-channel final lines, so ONE failed channel
+    line took it with it and the file read exactly like a sidecar that never ran. Its own attempt also
+    reports that failure, because `errors` is counted before the trailer formats it."""
+    sc = _RunSidecar(str(tmp_path / "TRL_PPG.txt"), "ppg1", T_STUCK)
+    sc.feed("channel 0", 1, _phone(0))
+    sc.feed("channel 0", 2, _phone(1))
+
+    class _BoomOnTheChannelFinal:
+        def __init__(self):
+            self.lines = []
+
+        def write(self, text):
+            if text.startswith("# final channel="):
+                raise OSError("the disk filled on the census line")
+            self.lines.append(text)
+
+        def close(self):
+            pass
+
+    sc._fh = fh = _BoomOnTheChannelFinal()
+    sc.close()
+    trailer = [ln for ln in fh.lines if ln.startswith("# runs=")]
+    assert len(trailer) == 1, fh.lines
+    assert "errors=1" in trailer[0] and "examined=2 channels=1" in trailer[0], trailer
+    assert sc.errors == 1
