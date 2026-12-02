@@ -92,7 +92,8 @@
   /* ── entry(registry, id) → normalized metric def ──────────────────────────
    A metric with no registry entry defaults to advanced/experimental and logs
    a dev warning (forces coverage — brief §1). */
-  var _warned = {};
+  /* No prototype: an id named `constructor` or `toString` must not read as already warned (Tern #11544). */
+  var _warned = Object.create(null);
 
   /* ── A DECLARATION THE ENGINE OVERRULES IS REPORTED, never replaced in silence ──────────────
      The branch below warns when a registry holds no entry at all, and it names the default it
@@ -134,7 +135,8 @@
     return fallback;
   }
   function entry(registry, id) {
-    var r = (registry && registry[id]) || null;
+    /* An OWN key only: `registry['constructor']` read the Object function as an entry (Tern #11544). */
+    var r = (registry && Object.prototype.hasOwnProperty.call(registry, id) && registry[id]) || null;
     if (!r) {
       if (!_warned[id]) {
         _warned[id] = true;
