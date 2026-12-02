@@ -209,3 +209,110 @@ def test_every_state_in_the_table_names_a_remedy_not_just_a_condition():
     # 2^3 = 8 combinations, minus (False, False, False) which is not a night at all. COMPLETE is one
     # of the remaining seven, not an eighth — my first draft of this line double-counted it.
     assert len(ci.STATES) == 7
+
+
+# ── Tern batch 43 · M9 — F12-F20, pinned by value ─────────────────────────────────────────────────
+def test_M9_F12_two_unconsulted_absence_nights_give_two_records():
+    """`continue` → `break` on the NOT-DIAGNOSABLE arm dropped every night after the first one."""
+    r = ci.reconcile(spool=[], envelopes=["20260826", "20260827"], card=["20260826", "20260827"], spool_consulted=False)
+    assert [(x["night"], x["state"]) for x in r["records"]] == [
+        ("20260826", "NOT-DIAGNOSABLE"),
+        ("20260827", "NOT-DIAGNOSABLE"),
+    ]
+
+
+def test_M9_F12_a_diagnosable_night_after_an_undiagnosable_one_is_still_classified():
+    r = ci.reconcile(spool=["20260827"], envelopes=["20260826"], card=["20260826"], spool_consulted=False)
+    assert [(x["night"], x["state"]) for x in r["records"]] == [
+        ("20260826", "NOT-DIAGNOSABLE"),
+        ("20260827", "MISSED-BOTH"),
+    ]
+
+
+def test_M9_F13_the_record_keys_are_these_names_with_these_values():
+    r = ci.reconcile(
+        spool=["20260827"], envelopes=[], card=["20260826"], spool_consulted=True, envelopes_consulted=False
+    )
+    by_night = {x["night"]: x for x in r["records"]}
+    undiag = by_night["20260826"]
+    assert undiag == {
+        "night": "20260826",
+        "state": "NOT-DIAGNOSABLE",
+        "detail": ci.NOT_DIAGNOSABLE[1],
+        "in_spool": False,
+        "in_envelope": False,
+        "on_card": True,
+        "unconsulted": ["envelopes"],
+    }
+    plain = ci.reconcile(spool=["20260827"], envelopes=[], card=["20260827"])["records"][0]
+    assert plain == {
+        "night": "20260827",
+        "state": "MISSED-LIVE",
+        "detail": ci.STATES[(True, False, True)][1],
+        "in_spool": True,
+        "in_envelope": False,
+        "on_card": True,
+    }
+
+
+def test_M9_F14_the_result_carries_counts_complete_unparseable_and_consulted_by_name():
+    r = ci.reconcile(
+        spool=["20260827", "junk"],
+        envelopes=["20260827", "20260828"],
+        card=["20260827", "20260828", "20260829"],
+        spool_consulted=False,
+        card_consulted=False,
+    )
+    assert set(r) == {"ok", "records", "complete", "unparseable", "counts", "consulted"}
+    assert r["counts"] == {"spool": 1, "envelopes": 2, "card": 3}
+    assert r["complete"] == ["20260827"]
+    assert r["unparseable"] == ["junk"]
+    assert r["consulted"] == {"spool": False, "envelopes": True, "card": False}
+
+
+def test_M9_F14_the_refusal_carries_its_zero_counts_and_every_unparseable_input_in_order():
+    r = ci.reconcile(spool=["a"], envelopes=["b"], card=["c"])
+    assert set(r) == {"ok", "reason", "records", "unparseable", "counts"}
+    assert r["counts"] == {"spool": 0, "envelopes": 0, "card": 0}
+    assert r["unparseable"] == ["a", "b", "c"]
+
+
+def test_M9_F15_by_state_counts_two_nights_in_one_state_and_names_the_payload_keys():
+    r = ci.reconcile(spool=["20260826", "20260827"], envelopes=[], card=["20260825"])
+    q = ci.qc_field(r)
+    assert q["by_state"] == {"MISSED-BOTH": 2, "UNSPOOLED-CARD-NIGHT": 1}
+    assert set(q) == {"ok", "discrepancies", "by_state", "complete_nights", "counts", "unparseable"}
+    assert q["discrepancies"] == 3 and q["complete_nights"] == 0
+    assert q["counts"] == {"spool": 2, "envelopes": 0, "card": 1}
+    assert q["unparseable"] == 0
+    assert ci.qc_field({"ok": False}) == {"ok": False, "reason": "unknown", "discrepancies": None}
+
+
+def test_M9_F16_the_calendar_bounds_are_inclusive_at_both_ends():
+    for ok in ("20000101", "21001231", "20260101", "20261201", "20260131"):
+        assert ci.night_key(ok) == ok
+    for bad in ("19991231", "21010101", "20260001", "20261301", "20260100", "20260132"):
+        assert ci.night_key(bad) is None
+
+
+def test_M9_F17_a_second_run_of_digits_in_the_same_value_is_scanned():
+    assert ci.night_key("12_34_20260827") == "20260827"
+    assert ci.night_key("x2026082") is None
+    assert ci.night_key("1220260827") == "20260827"
+
+
+def test_M9_F18_the_journal_line_keys_are_these_names():
+    r = ci.reconcile(spool=["20260827"], envelopes=[], card=[])
+    assert ci.journal_lines(r) == [
+        {
+            "event": "cpap-inventory-discrepancy",
+            "ok": True,
+            "night": "20260827",
+            "state": "MISSED-BOTH",
+            "detail": ci.STATES[(True, False, False)][1],
+        }
+    ]
+    assert ci.journal_lines({"ok": False}) == [
+        {"event": "cpap-inventory-discrepancy", "ok": False, "reason": "unknown"}
+    ]
+    assert (ci.QC_FIELD, ci.JOURNAL_EVENT) == ("cpap_inventory", "cpap-inventory-discrepancy")
