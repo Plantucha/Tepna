@@ -43014,6 +43014,72 @@
       T.eq('the EDF provenance reaches the summary', JSON.stringify([res.channel, res.source, res.unit, res.durSec]), JSON.stringify(['EEG C4-A1', 'edf', 'uV', 60]));
     });
 
+    group('EG-3 — an EEGDex export states a cut file, its dropped tail and why each epoch is unscored', 'eegdex · export · eg-3', function (T) {
+      var D = env.EEGDSP;
+      if (!D || !env.CpapEdf) {
+        T.skip('env.EEGDSP and env.CpapEdf available', 'eegdex-dsp.js or cpapdex-edf.js is not executed by this lane');
+        return;
+      }
+      var opt = env.stageModel ? { model: env.stageModel } : {};
+      /* 125 records of 1 s at 100 Hz: four whole epochs and a 5 s tail. The cut copy keeps the
+         header (512 bytes for one signal), 95 whole records of 200 bytes and 77 bytes of the 96th.
+         The header still declares 125, so the reader decodes 95 and flags the cut. */
+      var whole = buildEegEdfBytes({ records: 125 });
+      var cut = whole.slice(0, 512 + 95 * 200 + 77);
+      var fw = D.ingestEDF(whole),
+        fc = D.ingestEDF(cut);
+      T.ok('the whole and the cut EDF both ingest', fw.ok && fc.ok, (fw.reason || '') + ' ' + (fc.reason || ''));
+      if (!fw.ok || !fc.ok) return;
+      T.eq('C4 · the cut frame reads 95 of 125 records and says it is cut', JSON.stringify([fc.truncated, fc.recordsRead, fc.numRecords]), JSON.stringify([true, 95, 125]));
+      var rc = D.compute(fc, opt),
+        rw = D.compute(fw, opt);
+      T.ok('both nights compute', !rc.err && !rw.err, (rc.err || '') + ' ' + (rw.err || ''));
+      if (rc.err || rw.err) return;
+      var xc = D.buildNodeExport(rc),
+        xw = D.buildNodeExport(rw);
+      T.eq('C4 · the cut export carries the flag and both counts', JSON.stringify([xc.quality.truncated, xc.quality.recordsRead, xc.quality.numRecords]), JSON.stringify([true, 95, 125]));
+      T.eq('C4 · control · the whole export reads not cut, 125 of 125', JSON.stringify([xw.quality.truncated, xw.quality.recordsRead, xw.quality.numRecords]), JSON.stringify([false, 125, 125]));
+      T.eq('C7 · 95 s is three epochs and a 5 s tail', JSON.stringify([xc.quality.nEpochs, xc.quality.tailSec]), JSON.stringify([3, 5]));
+      T.eq('C7 · control · 125 s is four epochs and a 5 s tail', JSON.stringify([xw.quality.nEpochs, xw.quality.tailSec]), JSON.stringify([4, 5]));
+      /* A frame that declares no flag measured nothing about completeness, so the flag is null. */
+      var xs = D.buildNodeExport(D.compute({ samples: fw.samples.slice(0, 9000), fs: 100 }, opt));
+      T.eq(
+        'C4 · a frame with no flag reads null, never false, and carries no counts',
+        JSON.stringify([xs.quality.truncated, xs.quality.recordsRead, xs.quality.numRecords]),
+        JSON.stringify([null, null, null])
+      );
+      T.eq('C7 · control · a night that ends on an epoch edge has a 0 s tail', xs.quality.tailSec, 0);
+      /* An epoch of NaN is a hole, so the engine refuses it by name. The export row must say so. */
+      var holed = new Float32Array(fw.samples);
+      for (var h = 3000; h < 6000; h++) holed[h] = NaN;
+      var rh = D.compute({ samples: holed, fs: 100, t0Ms: fw.t0Ms }, opt);
+      T.ok('the holed night computes', !rh.err, rh.err || '');
+      if (rh.err) return;
+      var xh = D.buildNodeExport(rh),
+        rows = xh.sleep.hypnogram;
+      T.eq(
+        'C9 · each exported row carries its epoch index',
+        JSON.stringify(
+          rows.map(function (r) {
+            return r.epoch;
+          })
+        ),
+        JSON.stringify([0, 1, 2, 3])
+      );
+      T.eq('C5 · the holed epoch exports its stage null and its reason', JSON.stringify([rows[1].stage, rows[1].absentReason]), JSON.stringify([null, rh.hypnogram[1].absentReason]));
+      T.ok('C5 · …and that reason is a non-empty name', typeof rows[1].absentReason === 'string' && rows[1].absentReason.length > 0, String(rows[1].absentReason));
+      var tally = {},
+        nNull = 0;
+      rows.forEach(function (r) {
+        if (r.stage == null) nNull++;
+        else T.eq('C5 · control · a scored row ' + r.epoch + ' carries no reason', r.absentReason, null);
+        if (r.absentReason) tally[r.absentReason] = (tally[r.absentReason] || 0) + 1;
+      });
+      T.eq('C5 · the export tally counts the reasons its own rows carry', JSON.stringify(xh.sleep.absentReasons), JSON.stringify(tally));
+      T.eq('C8 · scoredEpochs is the rows with a stage', xh.sleep.scoredEpochs, rows.length - nNull);
+      T.ok('C8 · …and the holed epoch is outside it', xh.sleep.scoredEpochs <= 3, String(xh.sleep.scoredEpochs));
+    });
+
     group('Every EEGDex ingest refusal is named, and the one that throws is named too', 'eegdex · ingest · refusals', function (T) {
       var D = env.EEGDSP;
       if (!D) {
