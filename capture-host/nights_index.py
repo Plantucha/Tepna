@@ -40,6 +40,11 @@ import nightqc
 Pattern = str | tuple[str, ...]
 CPAP_EDF: tuple[str, ...] = ("cpap/DATALOG/{ymd}/*.edf", "cpap-ble/DATALOG/{ymd}/*.edf")
 CPAP_BRP: tuple[str, ...] = ("cpap/DATALOG/{ymd}/*_BRP.edf", "cpap-ble/DATALOG/{ymd}/*_BRP.edf")
+# The clock companion (`cpap_clock_companion.FILENAME`) sits beside the EDFs of one date and is not an EDF, so
+# `CPAP_EDF` never reached it and CPAPDex read the AS11's ~21 fast minutes as real time (board #10936). It
+# is indexed like `CPAP_EDF`: the companion of the SAME tree the EDFs came from, never the other tree's.
+CPAP_CLOCK: tuple[str, ...] = ("cpap/DATALOG/{ymd}/Tepna_CPAPCLOCK.json", "cpap-ble/DATALOG/{ymd}/Tepna_CPAPCLOCK.json")
+COMPANIONS: dict[str, tuple[str, ...]] = {"CPAPDex": CPAP_CLOCK}
 NODES: dict[str, tuple[tuple[Pattern, ...], Pattern | None]] = {
     "ECGDex": (
         ("Polar_H10_*_ECG.txt", "Polar_H10_*_ACC.txt", "Polar_H10_*_HR.txt", "Polar_H10_*_RR.txt"),
@@ -135,7 +140,34 @@ ARRIVAL: tuple[str, ...] = ("*_PMDARRIVAL.csv",)
 #
 # These names cannot open a session: `_OPENS` is built from `NODES` alone, and a sidecar is in neither
 # the node globs nor this field's reach into them.
-SIDECAR: tuple[str, ...] = ("*RUNS.txt", "*RUNS.csv", "*SEAMS.txt", "*SEAMS.csv")
+SIDECAR: tuple[str, ...] = (
+    "*RUNS.txt",
+    "*RUNS.csv",
+    "*SEAMS.txt",
+    "*SEAMS.csv",
+    # THE RING'S THREE OTHER COMPANIONS (Tern batch 13, N-1 and N-2; board #10940). OxyDex has a reader for
+    # each, and the index published none: the per-CONNECT clock log, the pull's acquisition-evidence
+    # envelope, and the live-frame file that alone carries the perfusion index.
+    #
+    # 🔴 OXYFRAME IS PER DEVICE AND PER SESSION, not box-wide: `capture.py` names it with `capture_filename`
+    # (`Wellue_O2Ring-S_<id>_<stamp>_OXYFRAME.txt`), and `writers.BOX_WIDE_SIDECAR_TAGS` lists the tag as
+    # "not device data" for the QC pass, which is a classification and not a naming claim. So the stamped
+    # glob bands to its own recording like any session file.
+    #
+    # 🔴 PUBLISHED, NOT INGESTED. OxyDex reads an OXYFRAME file as a recording of its own (a semicolon
+    # superset of the SpO2 CSV, `oxydex-dsp.js` DELIMITER), so handing it beside the night's SPO2.csv would
+    # load one night twice: the doubling `CPAP_EDF` documents. The field names the file; no node's ingest
+    # list and no click carries it.
+    #
+    # 🔴 THE ENVELOPE GLOB NAMES THE RING. `.meta.json` is written by at least four sites (per-stream envelopes
+    # for the H10 and Verity, one per finished CPAP session, and a stampless `recording.meta.json`), and a bare
+    # `*.meta.json` claimed all of them: 13 sidecars on a suite night where the comment named three files
+    # (Heron's measurement on #6539). OxyDex reads the ring's; the other classes stay unpublished until a
+    # reader needs them.
+    "*_OXYFRAME.txt",
+    "*_RTCLOG.csv",
+    "Wellue_O2Ring-S_*.meta.json",
+)
 
 
 # 🔴 ONLY A FILE AN ANALYZER READS OPENS A SESSION. Every `NODES` glob, flattened, minus the date-keyed
@@ -897,6 +929,9 @@ def night_entry(
             got, i = _expand_alt(root, night_dir, p, scope=scope)
             files += got
             tree = i if tree is None else tree
+        companion = COMPANIONS.get(node)
+        if companion is not None and tree is not None:
+            files += _expand(root, night_dir, companion[tree])  # a date-keyed tree: `scope` never reaches this branch
         cand[node] = (sorted(set(files)), tree)
 
     for node, (patterns, primary) in NODES.items():

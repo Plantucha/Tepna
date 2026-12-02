@@ -491,6 +491,38 @@ def test_the_primary_is_read_from_the_same_cpap_tree_the_files_came_from(tmp_pat
     assert e["CPAPDex"]["hours"] is None, "hours read from the other tree's BRP"
 
 
+def test_the_cpap_clock_companion_of_the_trees_own_date_reaches_cpapdex(tmp_path):
+    """Board #10936: `Tepna_CPAPCLOCK.json` sits beside the EDFs and is not an EDF, so the `*.edf` glob never
+    handed it over. It rides with the tree the EDFs came from: the SD set's companion when the SD set wins,
+    and never the other tree's, so one night never carries two offsets."""
+    root = str(tmp_path)
+    d = _night(root)  # the BLE tree holds the BRP and wins alone
+    ble = os.path.join(root, "captures", "cpap-ble", "DATALOG", "20260919", "Tepna_CPAPCLOCK.json")
+    _w(ble, "{}")
+    e = ni.night_entry(os.path.join(root, "captures"), d)
+    assert e["CPAPDex"]["files"] == [
+        "cpap-ble/DATALOG/20260919/20260919_220000_BRP.edf",
+        "cpap-ble/DATALOG/20260919/Tepna_CPAPCLOCK.json",
+    ], e["CPAPDex"]["files"]
+    # the SD set now exists and wins: the BLE tree's companion is left behind, the SD tree's rides
+    _w(os.path.join(root, "captures", "cpap", "DATALOG", "20260919", "20260919_220000_PLD.edf"), "x")
+    _w(os.path.join(root, "captures", "cpap", "DATALOG", "20260919", "Tepna_CPAPCLOCK.json"), "{}")
+    e = ni.night_entry(os.path.join(root, "captures"), d)
+    assert e["CPAPDex"]["files"] == [
+        "cpap/DATALOG/20260919/20260919_220000_PLD.edf",
+        "cpap/DATALOG/20260919/Tepna_CPAPCLOCK.json",
+    ], e["CPAPDex"]["files"]
+    assert e["Integrator"]["files"] and not any("CPAPCLOCK" in f for f in e["Integrator"]["files"])
+
+
+def test_a_cpap_clock_companion_alone_is_no_cpap_night(tmp_path):
+    """∅ A companion with no EDF beside it hands CPAPDex nothing: the cell stays absent, never a file list."""
+    root = str(tmp_path)
+    d = _night(root, cpap=False)
+    _w(os.path.join(root, "captures", "cpap", "DATALOG", "20260919", "Tepna_CPAPCLOCK.json"), "{}")
+    assert ni.night_entry(os.path.join(root, "captures"), d)["CPAPDex"] is None
+
+
 def test_an_edf_primary_is_never_pending(tmp_path):
     """`pending` is a boolean the monitor counts; an EDF primary has no row stats to wait for, so it is False —
     never None, which the pending tally would read as a third state."""
@@ -3047,3 +3079,35 @@ def test_the_STAMP_FILTER_keeps_the_SIDECAR_of_a_session_that_opened_NO_RECORDIN
     rows = ni.index_nights(root, budget_s=None)
     assert len(rows) == 1, [r.get("recording_start") for r in rows]
     assert rows[0]["sidecars"] == ["2026-10-09/Polar_H10_0284_20261009220000_ECGRUNS.txt"], rows[0]["sidecars"]
+
+
+def test_a_whole_night_folder_publishes_the_rings_three_companions_and_ingests_none_of_them(tmp_path):
+    """Tern batch 13 N-1 and N-2. The folder is the real shape: every stream, the validity sidecars, and the
+    ring's `_OXYFRAME.txt`, `_RTCLOG.csv` and `<session>.meta.json`. The three reach `sidecars` (they were in
+    no field) and stay out of every node's ingest list, because OxyDex reads an OXYFRAME file as a recording
+    of its own and would load the night twice beside the SPO2.csv."""
+    root = str(tmp_path)
+    d = _night(root)
+    stamp = "20260919220000"
+    ring = f"Wellue_O2Ring-S_S8AW2100_{stamp}"
+    companions = (f"{ring}_OXYFRAME.txt", f"{ring}_RTCLOG.csv", f"{ring}.meta.json")
+    others = ("Polar_H10_02849638_20260919220000_ECG.txt.meta.json", "recording.meta.json")  # not the ring's
+    for name in companions + others:
+        _w(os.path.join(d, name), "a;b\n")
+    e = ni.night_entry(os.path.join(root, "captures"), d)
+    want = sorted("2026-09-19/" + n for n in companions)
+    assert e["sidecars"] == want, e["sidecars"]
+    ingest = [f for c in ni.NODES if e[c] for f in e[c]["files"]]
+    assert not any(f.endswith(("_OXYFRAME.txt", "_RTCLOG.csv", ".meta.json")) for f in ingest), ingest
+    assert e["OxyDex"]["files"] == [f"2026-09-19/{ring}_SPO2.csv"], "one ring recording, not two"
+    # the ring's PPG companion keeps its own cell; the new globs claim nothing outside the three classes
+    assert not any(f.endswith("_PPG.txt") for f in e["sidecars"])
+
+
+def test_every_companion_table_carries_one_glob_per_tree_of_the_edf_alternatives():
+    """`night_entry` reads `COMPANIONS[node][tree]`, where `tree` indexes the node's EDF alternatives. A third tree
+    added to `CPAP_EDF` alone would turn the next night on the box into an IndexError (Heron, #6539)."""
+    assert len(ni.CPAP_CLOCK) == len(ni.CPAP_EDF) == len(ni.CPAP_BRP)
+    for node in ni.COMPANIONS:
+        alts = [p for p in ni.NODES[node][0] if isinstance(p, tuple)]
+        assert alts and len(ni.COMPANIONS[node]) == len(alts[0]), node

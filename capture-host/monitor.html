@@ -1996,9 +1996,25 @@ function nightFiles(n, node, rec, dev){
        — §∅ with the roles reversed. The usable paths are still handed over; the drop is named.
        Stated limit: openNight surfaces `reason` only when NOTHING loads, so a PARTIAL drop loads the good
        paths and the reason goes unshown. That is a real gap and it is written down rather than hidden. */
-    const ok = v.files.filter(x => typeof x === 'string');
-    const dropped = v.files.length - ok.length;
-    const drop = dropped ? node+"'s file list carried "+dropped+' entr'+(dropped>1?'ies':'y')+' that is not a path string, so '+(ok.length?'only '+ok.length+' of '+v.files.length+' could be fetched':'none could be fetched') : null;
+    const ingest = v.files.filter(x => typeof x === 'string');
+    /* ── THE STREAM'S OWN VALIDITY COMPANIONS RIDE WITH ITS NODE (CLAUDE.md §∅) ─────────────────
+       ECGDex, PPGDex and MotionDex each cover a stream whose writer leaves `<base>RUNS.txt` and
+       `<base>SEAMS.txt` beside it (writers._RunSidecar / _SeamSidecar: `<base>.txt` -> `<base>RUNS.txt`).
+       The click used to hand over the ingest list alone, so the app could not tell unmeasured minutes
+       from covered ones: night 2026-11-22 read ECGDex coverage 99.9 % while `_ECGRUNS` said 31 min
+       unmeasured. The companion is DERIVED from each ingest file by the writer's rule and taken only
+       from the night's `sidecars` list, so a sidecar of a stream this node was not handed stays out. */
+    /* OxyDex is NOT in the list: no writer leaves a `_SPO2RUNS.csv` (`RUN_MIN_BY_STREAM` and
+       `COUNTER_GAP_STREAMS` carry no `spo2` key; 0 of the last 30 night folders on vigil hold one, Heron's
+       count on #6539). The ring's SpO2 stream has no validity companion, which is a gap of its own. */
+    const SIDE_NODES = ['ECGDex', 'PPGDex', 'MotionDex'];
+    const mate = SIDE_NODES.includes(node) ? SIDE(n).filter(sc => typeof sc === 'string' && ingest.some(f => {
+      const m = /^(.*)\.(txt|csv)$/.exec(f);
+      return m !== null && (sc === m[1] + 'RUNS.' + m[2] || sc === m[1] + 'SEAMS.' + m[2]);
+    })) : [];
+    const ok = ingest.concat(mate);
+    const dropped = v.files.length - ingest.length;
+    const drop = dropped ? node+"'s file list carried "+dropped+' entr'+(dropped>1?'ies':'y')+' that is not a path string, so '+(ingest.length?'only '+ingest.length+' of '+v.files.length+' could be fetched':'none could be fetched') : null;
     /* ── A PER-DEVICE CHIP OPENS THAT DEVICE'S FILES ONLY ────────────────────────────────────────────
        The drawer draws one chip per (device, analyzer) pair and LABELS it with that device's own
        suffixes, so `PPGDex  PPG PPI` under the Verity promised the Verity's two files. It handed over
