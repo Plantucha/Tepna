@@ -169,6 +169,20 @@
   // they cannot drift apart in value the way they drifted apart in presence.
   // Units follow the Welltory convention: mode = modal RR in ms, amo50 = amplitude of the mode
   // in %, mxDMn = variation range in SECONDS. Empty/all-non-finite NN → nulls (honest-null, never 0).
+  /* ∅ AN UNMEASURED SURGE HAS NO CONFIDENCE (row
+     `2026-12-01-three-ppgdex-and-ecgdex-sites-publish-a-floor-for-an-unmeasured-input`). CVHR surge
+     magnitude → likelihood: amplitudes run ~6–22 bpm, mapped monotonically into 0.45–0.95 so a strong
+     cyclic surge scores higher than a weak one. SQI no longer leaks into conf — it rides alongside as
+     its own field. The line read `Math.min(ampBpm || 0, 24)`, so an ABSENT amplitude published 0.45,
+     the floor of this mapping, as a stated confidence, and an absent surge then read within 0.02 of a
+     real 6 bpm one. `conf` null is the shape an absent fusion input already has (#6530). The PPGDex
+     twin this mapping is calibrated against takes the identical refusal.
+     ⚠️ LIVED INSIDE `detectCVHR`'s event loop, where no test could reach it; hoisted here and exported
+     for the same reason `_alignDevSeconds` is — its one caller passes an amplitude the detector
+     computed, so the refusal is a TRAP, and a trap nothing asserts is removed by the next refactor. */
+  function surgeConf(ampBpm) {
+    return ampBpm == null || !isFinite(ampBpm) ? null : +Math.max(0.45, Math.min(0.95, 0.45 + Math.min(ampBpm, 24) / 48)).toFixed(2);
+  }
   function baevskyGeom(nn) {
     nn = nn || [];
     if (!nn.length) return { mode: null, amo50: null, mxDMn: null };
@@ -3226,7 +3240,6 @@
     // CVHR surge magnitude → likelihood. Amplitudes run ~6–22 bpm; map monotonically
     // into 0.45–0.95 so a strong cyclic surge scores higher than a weak one. SQI no
     // longer leaks into conf — it rides alongside as its own field.
-    const surgeConf = (ampBpm) => +Math.max(0.45, Math.min(0.95, 0.45 + Math.min(ampBpm || 0, 24) / 48)).toFixed(2);
     /* ── WHICH INSTANT THIS STAMPS (POOLED-CLOCK-FIT-FOLLOWUPS §6.2) ────────────────────────────
        `t`/`tMs` are the **bradycardia TROUGH** — the local minimum of the HR residual that OPENS a
        cyclic-variation cycle. The tachycardic rebound this event is named for occurs `periodSec`
@@ -6511,6 +6524,9 @@
 
   global.ECGDSP = {
     genSynthetic,
+    /* ∅ Exported so the surge-confidence refusal is pinnable without a raw-ECG run: `detectCVHR`
+       cannot produce an absent amplitude. Additive; nothing else consumes it. */
+    surgeConf,
     analyze,
     classifyMode,
     validateRR,
