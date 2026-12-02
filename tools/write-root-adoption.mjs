@@ -157,7 +157,14 @@ export function findingLines(perArm, ratchet) {
    `eligible` is every `tools/*.mjs` this run read. So `excluded` counts the tools that match no shape,
    which is the honest reading of a population this gate looked at and let through. */
 export function verdictOf({ perArm, ratchet, lines, checked = 0, eligible = 0, commit, commitReason = null, status = null, reason = null }) {
-  const blind = status != null;
+  /* PASS over checked 0 claims a census this run never saw (VRD-write-root-1): no candidate site
+     means nothing was examined, so the verdict is NOT_RUN with no result. */
+  const empty = status == null && lines.length === 0 && checked === 0;
+  const blind = status != null || empty;
+  if (empty) {
+    status = 'NOT_RUN';
+    reason = 'no tool matched either candidate shape (' + eligible + ' tool(s) read) — nothing examined';
+  }
   /* A NULL IDENTITY OWES A REASON, and the reason derives from the lookup that failed: the verdict
      module refuses a null commit that carries none, so a mute refusal would throw instead of
      publishing. */
@@ -165,7 +172,7 @@ export function verdictOf({ perArm, ratchet, lines, checked = 0, eligible = 0, c
   return Verdict.make({
     gate: GATE,
     status: blind ? status : lines.length === 0 ? 'PASS' : 'FAIL',
-    population: blind ? { checked: 0, eligible: 0, excluded: 0 } : { checked: checked, eligible: eligible, excluded: eligible - checked },
+    population: blind ? { checked: 0, eligible: empty ? eligible : 0, excluded: empty ? eligible : 0 } : { checked: checked, eligible: eligible, excluded: eligible - checked },
     criterion: CRITERION,
     result: blind
       ? null
@@ -298,7 +305,7 @@ function main(argv) {
   const lines = findingLines(perArm, ratchet);
   const checked = new Set([...census.write.candidates, ...census.judge.candidates]).size;
   const v = verdictOf({ perArm, ratchet, lines, checked, eligible: texts.size, commit: gitCommit(ROOT) });
-  if (baseM == null) v.result.ratchet = 'unexamined';
+  if (baseM == null && v.result) v.result.ratchet = 'unexamined';
   console.log(JSON.stringify(v, null, prose ? 1 : 0));
   if (baseM == null) console.error('⚠ the ratchet examined nothing: no `' + MANIFEST + '` at merge-base(HEAD, ' + base + ')');
   if (prose) {
@@ -406,6 +413,9 @@ function selftest() {
   ok('a FAIL carries a reason', typeof fail.reason === 'string' && fail.reason.includes('2 site(s)'));
   eq('the result counts the dropped adoptions', fail.result.deAdopted, 1);
   const blind = verdictOf({ perArm: null, ratchet: null, lines: [], commit: null, status: 'NOT_RUN', reason: 'sample only' });
+  const none = verdictOf({ perArm: cleanArms, ratchet: { deAdopted: [] }, lines: [], checked: 0, eligible: 3, commit: 'abc1234' });
+  eq('a census with no candidate is NOT_RUN, never a PASS over nothing', [none.status, none.result, none.population], ['NOT_RUN', null, { checked: 0, eligible: 3, excluded: 3 }]);
+  eq('that object validates', Verdict.validate(none).errors, []);
   eq('a blind run examines nothing', [blind.status, blind.result, blind.population.checked], ['NOT_RUN', null, 0]);
   for (const [n, v] of [
     ['pass', pass],
