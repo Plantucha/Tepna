@@ -330,7 +330,7 @@ export function measureSeries(series, peaks, refined, fs, opts = {}) {
 }
 
 /* The verdict. The criterion is the ROW's question — does a committed producer reproduce the figure
-   the paper carries — and the control rides in `result`, where an inversion sets the status too. */
+   the paper carries — AND the control held; both are terms of the criterion, each counted in `conditionsFailed`. */
 export function verdictOf(nights, opts = {}) {
   const scored = nights.filter((n) => n.refined && n.refined.sdMs > 0);
   const measured = scored.length ? median(scored.map((n) => n.refined.sdMs)) : null;
@@ -350,7 +350,16 @@ export function verdictOf(nights, opts = {}) {
     gate: 'ecg-template-xcorr-residual',
     status: !scored.length ? 'NOT_RUN' : reasons.length ? 'FAIL' : 'PASS',
     population: { checked: scored.length, eligible: nights.length, excluded: nights.length - scored.length },
-    criterion: { name: 'carried_figure_relative_deviation', threshold: opts.band ?? CARRIED_BAND, unit: 'fraction', direction: 'lte' },
+    /* A CONJUNCTION counted as conditions failed, as ecg-rate-transfer counts bands: the carried figure is
+       reproduced within the pre-stated relative band (default CARRIED_BAND) AND the control holds (refined
+       residual below the integer-grid residual). An inverted or absent control sets the status, so it is a
+       criterion term — it no longer rides in `result` alone. */
+    criterion: {
+      name: 'conditions failed: carried figure reproduced within the pre-stated relative band AND control holds (refined residual below integer-grid residual)',
+      threshold: 0,
+      unit: 'conditions failed',
+      direction: 'eq'
+    },
     result: !scored.length
       ? null
       : {
@@ -361,6 +370,8 @@ export function verdictOf(nights, opts = {}) {
           carriedGridMs: CARRIED_GRID_MS,
           gridBoundMs: scored.length ? median(scored.map((n) => n.gridBoundMs)) : null,
           controlHolds,
+          conditionsFailed: (rep && rep.within ? 0 : 1) + (controlHolds === true ? 0 : 1),
+          relativeBand: opts.band ?? CARRIED_BAND,
           beats: scored.reduce((s, n) => s + (n.refined ? n.refined.beats : 0), 0),
           window: { from: opts.from ?? null, to: opts.to ?? null },
           capturesEligibleInWindow: opts.eligible ?? null,
@@ -528,6 +539,16 @@ function selftest() {
   ok(vFar.status === 'FAIL' && /outside the pre-stated/.test(vFar.reason), 'a figure outside the band FAILS and the reason says so');
   const vInv = verdictOf([{ refined: { sdMs: 0.25, beats: 100, segments: 1 }, grid: { sdMs: 0.1, beats: 100, segments: 1 }, gridBoundMs: 2.22 }], { commit: 'abcdef1' });
   ok(vInv.status === 'FAIL' && /control inverted/.test(vInv.reason), 'an inverted control FAILS even when the figure reproduces');
+  ok(
+    vOk.criterion.direction === 'eq' && vOk.criterion.threshold === 0 && vOk.criterion.unit === 'conditions failed' && vOk.result.conditionsFailed === 0,
+    'the control is a term of the criterion: PASS counts 0 conditions failed'
+  );
+  ok(vInv.result.conditionsFailed === 1 && vFar.result.conditionsFailed === 1, 'one failed term counts 1, whether the figure or the control missed');
+  const vBoth = verdictOf([{ refined: { sdMs: 1.4, beats: 100, segments: 1 }, grid: { sdMs: 0.1, beats: 100, segments: 1 }, gridBoundMs: 2.22 }], { commit: 'abcdef1' });
+  ok(vBoth.status === 'FAIL' && vBoth.result.conditionsFailed === 2, 'a missed figure AND an inverted control count 2');
+  ok(/AND control holds/.test(vOk.criterion.name), 'the criterion NAME states the control term');
+  const vNoGrid = verdictOf([{ refined: { sdMs: 0.25, beats: 100, segments: 1 }, grid: null, gridBoundMs: 2.22 }], { commit: 'abcdef1' });
+  ok(vNoGrid.status === 'FAIL' && vNoGrid.result.controlHolds === null && vNoGrid.result.conditionsFailed === 1, 'a control that produced no residual counts as a failed term, not a held one');
   const vNone = verdictOf([], { commit: 'abcdef1' });
   ok(vNone.status === 'NOT_RUN' && vNone.reason !== null, 'no night examined reads NOT_RUN with a reason, never PASS over nothing');
   ok(verdictOf(nightsOk, {}).producedBy.commitReason !== null, 'a run outside a checkout names why it has no commit');

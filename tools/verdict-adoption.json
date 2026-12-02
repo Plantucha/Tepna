@@ -1558,7 +1558,7 @@
      "--verdict-sample"
     ]
    },
-   "note": "gives the ppg-ecg-hrv paper's \u00a72.1 detector-validation residual a producer. Criterion is `carried_figure_relative_deviation` <= 0.5, pre-stated against the 0.244 ms the paper carries from Draft v2; the integer-peak arm is the CONTROL and is held against the \u0394/\u221a12 sample-grid bound, which is the only part of the published sentence that is a per-beat quantity. `segAggregateSdMs` rides in `result` as a DIAGNOSTIC and is never the criterion \u2014 a segment-aggregated residual is smaller by roughly \u221an and reads nothing about per-beat fiducial precision. scope: internal \u2014 one estimator held against a second estimator on the same ECG, not a second sensor"
+   "note": "gives the ppg-ecg-hrv paper's \u00a72.1 detector-validation residual a producer. Criterion is a conjunction counted as `conditions failed` = 0: the carried figure reproduced within a pre-stated relative band of 0.5 against the 0.244 ms the paper carries from Draft v2, AND the control held; the integer-peak arm is the CONTROL, held against the \u0394/\u221a12 sample-grid bound, which is the only part of the published sentence that is a per-beat quantity. `segAggregateSdMs` rides in `result` as a DIAGNOSTIC and is never the criterion \u2014 a segment-aggregated residual is smaller by roughly \u221an and reads nothing about per-beat fiducial precision. scope: internal \u2014 one estimator held against a second estimator on the same ECG, not a second sensor"
   },
   "tools/edge-settle.mjs": {
    "bin": "decides",
