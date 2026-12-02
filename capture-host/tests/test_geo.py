@@ -78,6 +78,21 @@ def test_a_weak_fix_is_discarded_rather_than_down_weighted():
     assert geo.usable(None) is False
 
 
+def test_four_satellites_and_an_HDOP_of_exactly_five_are_ACCEPTED():
+    """The two acceptance bounds are INCLUSIVE, and that is the half no other test states. The weak-fix
+    test above pins what is refused — 3 sats, HDOP 7.4 — so a bound that moved inward by one step
+    would keep every one of those assertions true while it silently discarded honest nights.
+
+    `MIN_SATS` 4 is the thinnest geometry that still fixes an altitude, and `MAX_HDOP` 5.0 is the
+    widest scatter the elevation may ride on. A fix sitting exactly on either is a measurement."""
+    on_both = GGA_GOOD.replace(",2,12,0.62,", ",2,04,5.00,")
+    assert geo.usable(geo.parse_gga(on_both)) is True, "4 sats and HDOP 5.0 are inside, not outside"
+    assert geo.parse_gga(on_both)["sats"] == 4 and geo.parse_gga(on_both)["hdop"] == 5.0
+    # One step outside each bound, so the pin above cannot pass by accepting everything.
+    assert geo.usable(geo.parse_gga(GGA_GOOD.replace(",2,12,0.62,", ",2,03,5.00,"))) is False
+    assert geo.usable(geo.parse_gga(GGA_GOOD.replace(",2,12,0.62,", ",2,04,5.01,"))) is False
+
+
 def test_usable_refuses_a_fix_with_fields_missing_rather_than_assuming_them():
     assert geo.usable({"elevation_m": 100.0, "sats": None, "hdop": 0.5}) is False
     assert geo.usable({"elevation_m": 100.0, "sats": 12, "hdop": None}) is False
@@ -92,6 +107,22 @@ def test_best_fix_takes_the_SHARPEST_not_the_LAST():
     assert geo.best_fix([blunt, sharp])["hdop"] == 0.62, "order must not decide it"
     assert geo.best_fix([GGA_NOFIX, GGA_SPARSE]) is None
     assert geo.best_fix([]) is None
+
+
+def test_an_UNUSABLE_SENTENCE_FIRST_IN_A_BATCH_does_not_end_the_scan():
+    """🔴 THE NIGHT-LOSING SHAPE (Tern batch 43 row F2). A receiver's first sentences after power-up
+    are routinely no-fix, so the no-fix-then-good batch is the COMMON case and not an edge one. The
+    scan must step over an unusable sentence and keep reading.
+
+    The sharpest-not-last test above cannot see this: its unusable batch holds nothing usable at all,
+    so a scan that stopped at the first rejection would return None there and read as correct. Here a
+    scan that stops loses an elevation the receiver actually reported, and the night then reads as a
+    host with no receiver — absent, which is honest about nothing."""
+    assert geo.best_fix([GGA_NOFIX, GGA_GOOD])["hdop"] == 0.62, "a no-fix sentence first ends nothing"
+    assert geo.best_fix([GGA_SPARSE, GGA_GOOD])["hdop"] == 0.62, "nor does a too-thin fix"
+    assert geo.best_fix(["", "$GNVTG,,,,,,,,,N*2E", GGA_SCATTER, GGA_GOOD])["hdop"] == 0.62
+    # The night-level claim, which is the one that matters: the record survives the leading rejects.
+    assert geo.session_geo([GGA_NOFIX, GGA_GOOD])["elevation_m"] == 619.7
 
 
 def test_position_is_DROPPED_unless_explicitly_requested():
@@ -146,6 +177,38 @@ def test_enabled_with_a_good_fix_returns_the_measurement(caplog):
         )
     assert got["elevation_m"] == 619.7 and got["sats"] == 12
     assert any("elevation 619.7 m" in r.getMessage() for r in caplog.records)
+
+
+def test_session_elevation_hands_the_reader_the_configured_port_baud_and_window():
+    """Assert the CALL, not the return value. Every other `session_elevation` test here passes a
+    `lambda *a:` that swallows its arguments, so the three values this entry point derives from config
+    are unpinned: a reader called with a stale baud, or with a zero read window, returns the same
+    empty list as a host with no receiver — absent, and absent for the wrong reason.
+
+    The defaults are part of the contract: 38400 baud and a 5-second window, with the types the serial
+    layer needs (`int` and `float`, never the strings a hand-edited YAML hands over)."""
+    calls = []
+
+    def reader(port, baud, seconds):
+        calls.append((port, baud, seconds))
+        return [GGA_GOOD]
+
+    geo.session_elevation(
+        {"geo": {"enabled": True, "port": "/dev/ttyACM0", "baud": 9600, "read_sec": 2.5}}, _reader=reader
+    )
+    assert calls == [("/dev/ttyACM0", 9600, 2.5)], calls
+
+    calls.clear()
+    geo.session_elevation({"geo": {"enabled": True, "port": "/dev/ttyUSB1"}}, _reader=reader)
+    assert calls == [("/dev/ttyUSB1", 38400, 5.0)], "the documented defaults"
+
+    calls.clear()
+    geo.session_elevation(
+        {"geo": {"enabled": True, "port": "/dev/ttyUSB1", "baud": "9600", "read_sec": "3"}}, _reader=reader
+    )
+    (one,) = calls
+    assert one == ("/dev/ttyUSB1", 9600, 3.0)
+    assert isinstance(one[1], int) and isinstance(one[2], float), "a string from config is converted"
 
 
 # ── read_nmea: the only impure function, so every failure path is pinned ────────────────────────
@@ -206,6 +269,33 @@ def test_a_corrupted_coordinate_field_yields_no_position_not_a_wrong_one():
     garbled = "$GNGGA,000002.00,AAAA.AAAAA,N,08234.48866,W,1,12,0.62,619.7,M,-32.4,M,,0000*4F"
     g2 = geo.session_geo([garbled], record_position=True)
     assert g2["lat"] is None and g2["elevation_m"] == 619.7
+
+
+def test_a_TORN_MINUTES_FIELD_is_an_absent_coordinate_and_never_an_exception():
+    """Tern batch 43 row F3. The test above tears the WHOLE field — blank, or all letters. These three
+    shapes tear it part way, and each one is a different clause of the guard in `_dm_to_deg`:
+
+      * `353` — non-empty, and shorter than degrees + two minute digits (the length clause).
+      * `3535.0x074` — the degrees read, and the MINUTES do not (the second half of the parse clause).
+      * a hemisphere of `Q` — present, and not one of N/S/E/W (the hemisphere clause).
+
+    Each must come back as an absent coordinate beside a sound altitude. Tern records that an
+    exception here reaches `capture.py` at debug level, where the night loses CLOCK.csv and its geo
+    record together, so "no position" and "no night" are one keystroke apart in this function."""
+    for field, why in (
+        ("353", "degrees without minutes"),
+        ("3535.0x074", "minutes torn mid-digit"),
+    ):
+        line = GGA_GOOD.replace("3535.05074", field)
+        fx = geo.parse_gga(line)  # raises nothing: the guard answers, it never propagates
+        assert fx is not None and fx["elevation_m"] == 619.7, why
+        assert fx["lat"] is None, f"{why} must be absent, never a plausible wrong place"
+        assert round(fx["lon"], 4) == -82.5748, f"{why} must not cost the OTHER coordinate"
+    hemi = geo.parse_gga(GGA_GOOD.replace(",N,", ",Q,"))
+    assert hemi["lat"] is None and hemi["elevation_m"] == 619.7, "an unknown hemisphere is absent"
+    # The same three through the night record, which is the only place a coordinate is written down.
+    torn = geo.session_geo([GGA_GOOD.replace("08234.48866", "0823")], record_position=True)
+    assert torn["lon"] is None and torn["lat"] is not None, "a torn longitude keeps the latitude"
 
 
 def test_southern_and_eastern_hemispheres_are_signed_correctly():
