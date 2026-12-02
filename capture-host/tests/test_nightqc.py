@@ -7900,6 +7900,39 @@ def test_qc_digest_PRINTS_THE_REASON_NOT_A_ZERO_AND_KEEPS_THE_RESET_FLAG():
     assert "O2Ring 90%" in line, "the segment itself stays"
 
 
+def test_qc_digest_RAISES_NO_DAT_DISAGREEMENT_FLAG_AGAINST_AN_UNMEASURED_DRIFT():
+    """The `.dat` cross-check compares two measurements of the same clock error. One readback
+    measures neither end of the free run, so there is nothing to compare the lag against.
+
+    This is the site Shrike read and nobody judged (Tern batch 46, board #11284). The guard at
+    `nightqc.py:5171` was already right; what it guarded was wrong. Before #6603 a single readback
+    gave `drift_s` of 0.0, so the guard held and the digest compared a real lag against a
+    manufactured zero: a 7 s lag printed `⚠±7s` over a night nothing watched, and a 0.5 s lag
+    printed agreement with the same nothing. The null closes both arms, and this test holds it
+    closed."""
+
+    def summ_for(rtc):
+        return {
+            "night": "n",
+            "devices": [
+                {
+                    "name": "O2Ring",
+                    "coverage": {"spo2": 0.9},
+                    "rtc": rtc,
+                    "datfit": {"ok": True, "lag_s": 7.0, "converged": True},
+                }
+            ],
+        }
+
+    one = nightqc.qc_digest(summ_for({"reads": 1, "drift_s": None, "drift_s_reason": "single-read", "resets": 0}))
+    assert ".dat +7s" in one, "the lag is a measurement of its own and stays"
+    assert "⚠±" not in one, "no disagreement, because one side of it was never measured"
+    assert "RTC single-read" in one, "and the digest names why the comparison is absent"
+
+    two = nightqc.qc_digest(summ_for({"reads": 2, "drift_s": 0.0, "resets": 0}))
+    assert ".dat +7s ⚠±7s" in two, "two reads MEASURE a 0 s free run, so the same lag now disagrees"
+
+
 def test_qc_digest_SEPARATES_TWO_ABSENT_DEVICES_WITH_ONE_COMMA():
     """The absent list is a LIST, and one name hides its separator. Two names read it.
 

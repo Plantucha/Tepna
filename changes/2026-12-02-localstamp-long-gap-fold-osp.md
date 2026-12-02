@@ -35,3 +35,10 @@ Tern batch 37 rows D1 and D2 (board #11181).
 first-stamp branch can never run twice, so no input separates `= 1` from `+= 1` there. The branches
 set a flag and the accumulation happens once. That flag is read by one truthiness test, so
 `False` -> `None` moves nothing. `tools/mutate-equivalence.json` holds that mutant with its probe.
+
+The null closes one more arm downstream. `qc_digest` cross-checks the `.dat` fit's `lag_s` against
+`drift_s`, and the comparison already guarded against a null. What it guarded was the manufactured
+zero: a single readback made a 7 s lag print `⚠±7s` over a night nothing watched, and a lag under a
+second read as agreement with the same nothing. The guard now holds, so the lag prints alone beside
+the reason. Two reads that measure a 0 s free run still raise the flag. Shrike read that site, and
+Tern left it unjudged (board #11284).
