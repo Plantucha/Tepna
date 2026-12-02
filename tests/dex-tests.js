@@ -36604,10 +36604,13 @@
             { t0Ms: U(2026, 5, 2), rmssd: 42, sdnn: 52, hr: 61 },
             { t0Ms: U(2026, 5, 3), analyzablePct: 80, rmssd: 41, sdnn: 51, hr: 59 }
           ],
+          /* The PulseDex getters read `dispRm`, `dispSd` and `dispHr` (pulsedex-cross.js PULSE_DEFS).
+             These items carried `rmssd`, `sdnn` and `hr`, so no metric measured anything on them.
+             CN-E A4 marks such an item weightAbsent, so the items now carry the fields the getters read. */
           PulseDex: [
-            { t0Ms: U(2026, 5, 1), coverage: 90, rmssd: 40, sdnn: 50, hr: 60 },
-            { t0Ms: U(2026, 5, 2), rmssd: 42, sdnn: 52, hr: 61 },
-            { t0Ms: U(2026, 5, 3), coverage: 80, rmssd: 41, sdnn: 51, hr: 59 }
+            { t0Ms: U(2026, 5, 1), coverage: 90, dispRm: 40, dispSd: 50, dispHr: 60 },
+            { t0Ms: U(2026, 5, 2), dispRm: 42, dispSd: 52, dispHr: 61 },
+            { t0Ms: U(2026, 5, 3), coverage: 80, dispRm: 41, dispSd: 51, dispHr: 59 }
           ]
         };
         nodes.forEach(function (n) {
@@ -36826,6 +36829,166 @@
         );
         T.eq('IN-2 · ECGDex · an index the detector never gave states no reason', cvDef.reason({ longRec: true, ambulatory: false, cvhr: { index: null } }), null);
       }
+    });
+    /* ════ CN-E · THE ENVELOPE SAYS WHICH ITEM ITS NUMBERS DESCRIBE (Tern batch 63 A1–A8) ═════════
+       A stub engine answers a fixed stats object, so `build()` and `_shapeMetric()` are the units
+       under test and the cross-night math stays out of the picture. */
+    group('CN-E — the crossnight envelope names the z item, its span, its weights and its own consistency', 'crossnight-envelope · absence · validate', function (T) {
+      var CNE = env.CrossNightEnvelope;
+      if (!(CNE && CNE.build && CNE.validate)) {
+        T.ok('CrossNightEnvelope.build and .validate present', false);
+        return;
+      }
+      var VDEF = {
+        id: 'v',
+        label: 'V',
+        unit: '',
+        goodDirection: 'up',
+        evidence: 'experimental',
+        get: function (it) {
+          return it.v;
+        }
+      };
+      var stub = function (st, seen) {
+        return function (series) {
+          if (seen) seen.push(series);
+          return st;
+        };
+      };
+      var B = function (items, st, extra) {
+        var o = { node: 'TEST', unit: 'night', items: items, metrics: [VDEF], crossNight: stub(st) };
+        Object.keys(extra || {}).forEach(function (k) {
+          o[k] = extra[k];
+        });
+        return CNE.build(o);
+      };
+      var d = function (k) {
+        return U(2026, 4, k);
+      };
+      var Z = { n: 3, zLatest: 3.0, baselineMean: 1, baselineSd: 0.5, mean: 2, sd: 1, cv: 50, trendLabel: 'stable' };
+
+      /* A1 · the newest item holds no value, so the z describes item 2, not item 3. */
+      var a1 = B(
+        [
+          { t0Ms: d(1), v: 1 },
+          { t0Ms: d(2), v: 1 },
+          { t0Ms: d(3), v: 2 },
+          { t0Ms: d(4), v: null }
+        ],
+        Z
+      );
+      T.eq('A1 · baseline names the z item as the last item that holds the metric', a1.metrics.v.baseline.zItem, 2);
+      T.eq('A1 · …and its stamp', a1.metrics.v.baseline.zT0Ms, d(3));
+      T.eq('A1 · no headline reads an older item as the newest night', a1.headline, []);
+      var a1c = B(
+        [
+          { t0Ms: d(1), v: 1 },
+          { t0Ms: d(2), v: 1 },
+          { t0Ms: d(3), v: 1 },
+          { t0Ms: d(4), v: 2 }
+        ],
+        { n: 4, zLatest: 3.0, mean: 1, sd: 1, cv: 1, trendLabel: 'stable' }
+      );
+      T.eq('A1 · control · the z of the newest item names item 3', a1c.metrics.v.baseline.zItem, 3);
+      /* A2 · the baseline is the n − 1 prior items. */
+      T.eq('A2 · the headline counts the n − 1 prior items as the baseline', a1c.headline, ['V +3σ vs your 3-night baseline']);
+      var a1n = B([{ t0Ms: d(1), v: 1 }], { n: 1, zLatest: null, mean: 1 });
+      T.eq('A1 · control · no z, no z item', [a1n.metrics.v.baseline.zItem, a1n.metrics.v.baseline.zT0Ms], [null, null]);
+
+      /* A3 · undated items. */
+      var a3 = B([{ t0Ms: d(1), v: 1 }, { t0Ms: null, v: 2 }, { v: 3 }], Z);
+      T.eq('A3 · the span is null when an item is undated', a3.window.spanDays, null);
+      T.eq('A3 · …and undatedCount names how many are', a3.window.undatedCount, 2);
+      var a3c = B(
+        [
+          { t0Ms: d(1), v: 1 },
+          { t0Ms: d(3), v: 2 }
+        ],
+        Z
+      );
+      T.eq('A3 · control · a fully dated window keeps its span and counts 0 undated', [a3c.window.spanDays, a3c.window.undatedCount], [2, 0]);
+
+      /* A4 · an item with no measured metric. */
+      var wOf = function () {
+        return 0.9;
+      };
+      var a4 = B(
+        [
+          { t0Ms: d(1), v: 1 },
+          { t0Ms: d(2), v: null },
+          { t0Ms: d(3), v: 2 }
+        ],
+        Z,
+        { weightOf: wOf }
+      );
+      T.eq('A4 · the item that measured nothing is weightAbsent', a4.series[1].weightAbsent, true);
+      T.eq('A4 · …its lowQuality is null', a4.series[1].lowQuality, null);
+      T.eq('A4 · …and the window counts it', a4.window.weightAbsentCount, 1);
+      T.eq('A4 · control · a measured item keeps its weight and carries no weightAbsent key', [a4.series[0].weight, 'weightAbsent' in a4.series[0]], [0.9, false]);
+
+      /* A5 · cross-block validation. */
+      var fresh = function () {
+        return JSON.parse(JSON.stringify(a4));
+      };
+      T.eq('A5 · control · a built envelope validates', CNE.validate(fresh()).errors, []);
+      var bad = fresh();
+      bad.window.count = 9;
+      T.ok(
+        'A5 · window.count ≠ series.length is an error',
+        CNE.validate(bad).errors.some(function (e) {
+          return /window\.count 9 ≠ series\.length 3/.test(e);
+        }),
+        CNE.validate(bad).errors.join(' | ')
+      );
+      bad = fresh();
+      bad.metrics.v.n = 4;
+      T.ok(
+        'A5 · a metric n above window.count is an error',
+        CNE.validate(bad).errors.some(function (e) {
+          return /metric "v" n 4 > window\.count 3/.test(e);
+        }),
+        CNE.validate(bad).errors.join(' | ')
+      );
+      bad = fresh();
+      bad.series[1].weight = 1;
+      T.ok(
+        'A5 · weightAbsent at a weight other than W_FLOOR is an error',
+        CNE.validate(bad).errors.some(function (e) {
+          return /series\[1\] weightAbsent but weight 1/.test(e);
+        }),
+        CNE.validate(bad).errors.join(' | ')
+      );
+      bad = fresh();
+      bad.window.weightAbsentCount = 0;
+      T.ok(
+        'A5 · a weightAbsentCount that disagrees with the series is an error',
+        CNE.validate(bad).errors.some(function (e) {
+          return /weightAbsentCount/.test(e);
+        }),
+        CNE.validate(bad).errors.join(' | ')
+      );
+
+      /* A6 · coverageWeighted follows weightOf. */
+      T.eq('A6 · no weightOf reads coverageWeighted false', B([{ t0Ms: d(1), v: 1 }], Z).window.coverageWeighted, false);
+      T.eq('A6 · a weightOf reads coverageWeighted true', a4.window.coverageWeighted, true);
+      T.eq('A6 · control · an explicit false still wins over a weightOf', B([{ t0Ms: d(1), v: 1 }], Z, { weightOf: wOf, coverageWeighted: false }).window.coverageWeighted, false);
+
+      /* A7 · an engine answer that omits a trend field publishes null under JSON. */
+      var a7 = JSON.parse(JSON.stringify(B([{ t0Ms: d(1), v: 1 }], { n: 1, mean: 1 })));
+      T.eq('A7 · slopePerIndex, r2 and r2date survive JSON as null', [a7.metrics.v.trend.slopePerIndex, a7.metrics.v.trend.r2, a7.metrics.v.trend.r2date], [null, null, null]);
+      T.ok('A7 · …as keys, not as dropped fields', 'slopePerIndex' in a7.metrics.v.trend && 'r2' in a7.metrics.v.trend && 'r2date' in a7.metrics.v.trend);
+
+      /* A8 · an engine answer with no n. */
+      var a8 = B([{ t0Ms: d(1), v: 1 }], { mean: 1, trendLabel: 'stable' });
+      T.eq('A8 · an absent n publishes n null', a8.metrics.v.n, null);
+      T.eq('A8 · …and the trend reads insufficient, never stable', a8.metrics.v.trend.label, 'insufficient');
+
+      /* A2 · the two app headlines count the prior items too. The surfaces need a DOM, so the pin
+         reads the source line. */
+      var ecgApp = (env.sources && env.sources['ecgdex-app.js']) || '';
+      var pulseApp = (env.sources && env.sources['pulsedex-app.js']) || '';
+      T.ok('A2 · ECGDex headline counts st.n − 1 prior nights', /\(st\.n - 1\) \+ '-night baseline'/.test(ecgApp) && !/st\.n \+ '-night baseline'/.test(ecgApp));
+      T.ok('A2 · PulseDex headline counts st.n − 1 prior recordings', /\(st\.n - 1\) \+ '-recording baseline'/.test(pulseApp) && !/st\.n \+ '-recording baseline'/.test(pulseApp));
     });
     /* ════ 7b · NODE-EXPORT structural validator (validateNodeExport) ════ */
     group('Node-export validator — validateNodeExport', 'crossnight-envelope', function (T) {
