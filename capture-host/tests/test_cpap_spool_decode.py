@@ -220,6 +220,19 @@ def test_main_reports_and_fails(tmp_path, capsys, raw, err):
         assert last["unknown_bytes"] == 3
 
 
+def test_a_round_that_CANNOT_be_read_NAMES_THE_FILE_beside_the_error(tmp_path, capsys):
+    """:338 and :345 print the file name with the error, and the tests above read only the error
+    word. A run over many rounds that named no file would say a round failed and never which one
+    (Tern row CSD-1, board #11098). Two unreadable rounds, so a single borrowed name shows."""
+    root = _store(tmp_path, [("gone.bin", None, "Summary"), ("torn.bin", b"\x10\x80", "Summary")])
+    assert D.main([root]) == 1
+    lines = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+    named = {line["file"]: line["error"] for line in lines if "error" in line}
+    assert named["gone.bin"] == "missing"
+    assert named["torn.bin"].startswith("truncated: ")
+    assert sorted(named) == ["gone.bin", "torn.bin"]
+
+
 def test_main_str_mismatch_fails(tmp_path, capsys, monkeypatch):
     root = _store(tmp_path, [("a.bin", _m(2, _record()), "Summary")])
     monkeypatch.setattr(D, "str_days", lambda raw: {"2026-10-03": {"duration_min": 1, "sessions": []}})
@@ -262,6 +275,19 @@ def test_main_help_names_the_store_and_the_card(capsys):
     out = capsys.readouterr().out
     assert "Decode committed AS11 Summary spool rounds" in out
     assert "cpap_spool_ledger.jsonl" in out and "STR.edf" in out
+
+
+def test_main_help_carries_the_WHOLE_description_and_BOTH_argument_lines(capsys):
+    """The test above reads a prefix and two words, so most of each help string at :327-:329 had no
+    reader. `argparse` wraps to the terminal width, so the comparison runs over collapsed
+    whitespace (Tern row CSD-2, board #11098)."""
+    with pytest.raises(SystemExit):
+        D.main(["--help"])
+    out = " ".join(capsys.readouterr().out.split())
+    assert "Decode committed AS11 Summary spool rounds to JSON lines. positional arguments:" in out
+    assert "root the spool store root (holds cpap_spool_ledger.jsonl and committed/) options:" in out
+    # The LAST help line, so `endswith` is what pins its tail: an `in` test passes on any suffix.
+    assert out.endswith("--str STR_PATH SD-card STR.edf: compare usage per day, to the minute")
 
 
 def test_the_problem_count_is_printed_not_collapsed_into_the_exit_code(tmp_path, capsys, monkeypatch):
