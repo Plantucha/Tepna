@@ -81337,7 +81337,62 @@
       T.eq("a 'Checks aborted' title is a dequeue too", ops(pl([abo], ST({}), QCTX('none'))), 'requeue:51');
       var rq = {};
       rq[SHA] = 1;
-      T.eq('one requeue per head: a second dequeue of the same head plans nothing', ops(pl([deq], ST({ requeued: rq }), QCTX('none'))), '');
+      /* ── #6233, 2026-11-29: the walker's one requeue was spent while Mergify still bisected ─────
+         23:18Z the title read "Checks aborted" and the PR was still queued ("already queued");
+         23:24Z Mergify dequeued it. The spent budget left a ready PR in a pool slot for two days. */
+      var probeCount = function (p) {
+        return p.actions.filter(function (a) {
+          return a.op === 'requeue' && a.counts === false;
+        }).length;
+      };
+      T.eq('#6233 23:18Z: "Checks aborted" plans a probe', probeCount(pl([abo], ST({}), QCTX('none'))), 1);
+      var fakeGh = function (calls) {
+        return function (args) {
+          calls.push(args.join(' '));
+          return '';
+        };
+      };
+      var st1 = ST({});
+      var calls1 = [];
+      env.pwAct(pl([abo], st1, QCTX('none')).actions, st1, { gh: fakeGh(calls1), nowMs: NOW });
+      T.eq('#6233: the probe spends no requeue', st1.requeued && st1.requeued[SHA] ? st1.requeued[SHA] : 0, 0);
+      T.eq('#6233: the probe is on record, once, at the pass time', JSON.stringify(st1.probed[SHA]), JSON.stringify({ n: 1, at: NOW }));
+      T.eq('#6233: the probe posts the queue command and no signature comment', calls1.join('|'), 'pr comment 51 --body @mergifyio queue');
+      var probedAt = function (n, ageMin) {
+        var o = {};
+        o[SHA] = { n: n, at: NOW - ageMin * MIN };
+        return ST({ probed: o });
+      };
+      T.eq('a probe 9 min ago holds the next one back', ops(pl([abo], probedAt(1, 9), QCTX('none'))), '');
+      T.eq('a probe 10 min ago allows the next one', ops(pl([abo], probedAt(1, 10), QCTX('none'))), 'requeue:51');
+      T.eq('six probes of one head are the cap', ops(pl([abo], probedAt(6, 60), QCTX('none'))), '');
+      T.eq('five probes leave one more', ops(pl([abo], probedAt(5, 60), QCTX('none'))), 'requeue:51');
+      T.eq('a probe raises no alert, and it does not draft the PR', kinds(pl([abo], probedAt(6, 60), QCTX('none'))), '');
+      var st2 = ST({});
+      var calls2 = [];
+      var deq1 = pl([deq], st2, QCTX('none'));
+      T.eq('#6233 23:24Z: "Dequeued" with the budget unspent plans the one real requeue', ops(deq1), 'requeue:50');
+      T.eq('…and it is not a probe', probeCount(deq1), 0);
+      env.pwAct(deq1.actions, st2, { gh: fakeGh(calls2), nowMs: NOW });
+      T.eq('…it spends the requeue', st2.requeued[SHA], 1);
+      var drafted = pl([deq], st2, QCTX('none'));
+      T.eq('#6233 after the requeue: a second Dequeued of the head returns the PR to draft', ops(drafted), 'draft:50');
+      T.eq('…with one alert', kinds(drafted), 'dequeued:50');
+      T.eq('…and its pool slot frees', drafted.nonDraft, 0);
+      var calls3 = [];
+      env.pwAct(drafted.actions, st2, { gh: fakeGh(calls3), nowMs: NOW });
+      T.eq('the return to draft runs `gh pr ready --undo`', calls3[0], 'pr ready 50 --undo');
+      T.eq('…and it is on record for this head', st2.drafted[SHA], true);
+      T.eq('a head returned to draft is not readied again', ops(pl([cl(P({ number: 50, queueTitle: null }), REQ)], st2, QCTX('none'))), '');
+      T.eq('…and it raises no second alert', kinds(pl([cl(P({ number: 50, queueTitle: null }), REQ)], st2, QCTX('none'))), '');
+      var again = pl([deq], st2, QCTX('none'));
+      T.eq('a head the owner readied by hand after the return is not drafted a second time', ops(again), '');
+      T.eq('…and it still carries the alert', kinds(again), 'dequeued:50');
+      var nh = 'f'.repeat(40);
+      T.eq('a NEW head of that PR is readied again', ops(pl([cl(P({ number: 50, headSha: nh }), REQ)], st2, QCTX('none'))), 'ready:50');
+      T.eq('the walker signs the return to draft', /returned this PR to draft/.test(env.pwSignature({ op: 'draft', number: 50, headSha: SHA, result: 'ok' }, '2026-12-01T00:00:00Z') || ''), true);
+      T.eq('a probe is never signed', env.pwSignature({ op: 'requeue', counts: false, number: 51, headSha: SHA, result: 'ok' }, '2026-12-01T00:00:00Z'), null);
+      T.eq('a second dequeue of the same head plans no requeue, only the return to draft', ops(pl([deq], ST({ requeued: rq }), QCTX('none'))), 'draft:50');
       T.eq('a second dequeue of the same head is an alert', kinds(pl([deq], ST({ requeued: rq }), QCTX('none'))), 'dequeued:50');
       /* A walker regen PR has no coder to read that alert (residue
          `2026-11-23-a-dequeued-regen-pr-has-no-coder-to-requeue-it`), so it gets three requeues per head. */
@@ -81349,7 +81404,7 @@
       T.eq('a regen PR still gets its third requeue', ops(pl([rgn], ST({ requeued: rq2 }), QCTX('none'))), 'requeue:53');
       var rq3 = {};
       rq3[SHA] = 3;
-      T.eq('a regen PR past three requeues of one head plans nothing', ops(pl([rgn], ST({ requeued: rq3 }), QCTX('none'))), '');
+      T.eq('a regen PR past three requeues of one head goes back to draft', ops(pl([rgn], ST({ requeued: rq3 }), QCTX('none'))), 'draft:53');
       T.eq('a regen PR past three requeues of one head is an alert', kinds(pl([rgn], ST({ requeued: rq3 }), QCTX('none'))), 'dequeued:53');
       T.eq('the regen cap is three', env.pwRegenRequeues, 3);
       var inq = cl(P({ number: 52, isDraft: false, queueTitle: 'Running merge queue checks' }), REQ);
