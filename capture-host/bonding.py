@@ -130,7 +130,16 @@ async def _btctl(script: str, timeout: float = 20.0) -> str | None:
 
 async def _delayed_script(lines: list[tuple[float, str]]) -> str:
     """Run bluetoothctl, emitting each (delay_before, command) with real waits between — needed so
-    `scan on` has time to discover before `pair`, in ONE session (cross-session loses the cache)."""
+    `scan on` has time to discover before `pair`, in ONE session (cross-session loses the cache).
+
+    Returns the transcript even when the session had to be killed: a partial transcript can still PROVE
+    something (`Pairing successful`). A caller that reads an ABSENCE from it uses `_delayed_session`."""
+    return (await _delayed_session(lines))[0]
+
+
+async def _delayed_session(lines: list[tuple[float, str]]) -> tuple[str, bool]:
+    """`(transcript, complete)`. `complete` is False when bluetoothctl hung or died and was killed, so
+    the transcript is cut short: what it LACKS is not evidence of anything."""
     proc = await asyncio.create_subprocess_exec(
         "bluetoothctl", stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT
     )
@@ -149,6 +158,7 @@ async def _delayed_script(lines: list[tuple[float, str]]) -> str:
     # to keep true, and the assertion states the precondition where it is established.
     assert proc.stdin is not None
     stdin = proc.stdin
+    complete = True
     try:
         for delay, cmd in lines:
             if delay:
@@ -159,9 +169,10 @@ async def _delayed_script(lines: list[tuple[float, str]]) -> str:
         stdin.close()
         await asyncio.wait_for(proc.wait(), timeout=5)
     except (asyncio.TimeoutError, ProcessLookupError):
+        complete = False
         proc.kill()
     await reader
-    return b"".join(chunks).decode(errors="replace")
+    return b"".join(chunks).decode(errors="replace"), complete
 
 
 def _adapter_prefix(adapter_mac: str | None) -> list[tuple[float, str]]:
@@ -232,15 +243,19 @@ async def select_line(adapter_mac: str | None) -> str:
     return f"select {a}\n" if a else ""
 
 
-async def scan(adapter_mac: str | None = None, seconds: float = 8.0) -> list[Found]:
-    """Discover advertising devices on `adapter_mac` (or the default controller)."""
+async def scan(adapter_mac: str | None = None, seconds: float = 8.0) -> list[Found] | None:
+    """Discover advertising devices on `adapter_mac` (or the default controller).
+
+    ∅ `None` when bluetoothctl hung and was killed before it showed a single device: the radio was NOT
+    read, and `[]` would say it heard nothing (the deafness rung restarts bluetooth on that). A cut-short
+    transcript that DID show devices still returns them: seeing a device is proof whatever came after."""
     script = _adapter_prefix(await bluez_address(adapter_mac)) + [
         (0.5, "scan on"),
         (seconds, "scan off"),
         (0.3, "devices"),
         (0.2, "quit"),
     ]
-    out = await _delayed_script(script)
+    out, complete = await _delayed_session(script)
     seen: dict[str, Found] = {}
     for m in _ADDR_RE.finditer(out):
         addr, name = m.group(1), m.group(2).strip()
@@ -253,6 +268,8 @@ async def scan(adapter_mac: str | None = None, seconds: float = 8.0) -> list[Fou
             seen[addr] = Found(
                 address=addr, name=name, health=bool(_HEALTH_HINT.search(name)), rssi=cur.rssi if cur else None
             )
+    if not seen and not complete:
+        return None
     # RSSI comes from the SCAN STREAM, which is the only place it exists for a device we are not
     # connected to — `info` reports it only for a live connection, so the enrichment below returned
     # None for every discovered device while the value sat in the very lines discarded above.

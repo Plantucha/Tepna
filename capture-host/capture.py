@@ -9396,6 +9396,8 @@ async def adapter_watchdog(adapter_mac, cfg: dict):
     # test can detect is a claim nobody is checking.
     recover = int(wcfg.get("recover_checks", 2))
     consecutive = cycles = silent = healthy_run = failovers = 0
+    unanswered = 0  # power-cycles bluetoothctl never answered: refunded from `cycles`, but only so far
+    deaf_restarts, deaf_day = 0, None  # deafness-rung restart budget, reset each day
     distress_fired = False  # rising-edge latch for the adapter-level distress log (once per episode)
     absent_fired = False  # the same latch for the ABSENT-pin cause: one line per episode
     wedge_restarts, wedge_day = 0, None  # per-device wedge budget, reset each day
@@ -9530,7 +9532,7 @@ async def adapter_watchdog(adapter_mac, cfg: dict):
                 )
                 adapter_mac = spare
                 sel = await bonding.select_line(adapter_mac)
-                cycles = consecutive = 0
+                cycles = consecutive = unanswered = 0
                 absent_fired = False
         if not h["wedged"]:
             # ── IS THE RADIO DEAF? ───────────────────────────────────────────────────────────
@@ -9549,7 +9551,8 @@ async def adapter_watchdog(adapter_mac, cfg: dict):
             else:
                 try:
                     found = await bonding.scan(adapter_mac, seconds=float(wcfg.get("deaf_scan_sec", 8)))
-                    n_seen = len(found or [])
+                    # ∅ `None`: bluetoothctl never finished, so the radio heard neither something nor nothing.
+                    n_seen = -1 if found is None else len(found)  # an unfinished scan is not evidence
                 except Exception as e:
                     n_seen = -1  # a failed PROBE is not evidence about the radio
                     log.debug("watchdog: deafness probe failed: %r", e)
@@ -9562,10 +9565,25 @@ async def adapter_watchdog(adapter_mac, cfg: dict):
                     )
                 elif n_seen > 0:
                     silent = 0
-                if radio_looks_deaf(max(n_seen, 0), connected_any, silent, int(wcfg.get("deaf_rounds", 2))):
-                    silent = 0
-                    log.error("watchdog: adapter reports UP but hears nothing — restarting bluetooth")
-                    await _restart_radio()
+                if n_seen >= 0 and radio_looks_deaf(n_seen, connected_any, silent, int(wcfg.get("deaf_rounds", 2))):
+                    # A restart that did not come back, or one with no budget left, must not look like
+                    # a cure: `silent` stays up so the next round sees the radio is still deaf, and the
+                    # day's restarts are capped like the CPAP rung's (bluez_wedge.restart_allowed).
+                    deaf_today = _dt.date.today()
+                    if deaf_day != deaf_today:
+                        deaf_day, deaf_restarts = deaf_today, 0
+                    deaf_ok, deaf_why = bluez_wedge.restart_allowed(deaf_restarts)
+                    if not deaf_ok:
+                        log.error("watchdog: adapter hears nothing but the restart budget is spent [%s]", deaf_why)
+                    else:
+                        deaf_restarts += 1
+                        log.error(
+                            "watchdog: adapter reports UP but hears nothing — restarting bluetooth [%s]", deaf_why
+                        )
+                        if await _restart_radio():
+                            silent = 0
+                        else:
+                            log.error("watchdog: bluetooth restart did NOT come back — the radio is still deaf")
             # ── IS BLUEZ BLIND TO ONE DEVICE? (the PARTIAL wedge) ────────────────────────────
             # The rung above cannot reach this failure and never could: it short-circuits on
             # `connected_any`, and a per-device wedge's SIGNATURE is that everything else keeps
@@ -9730,7 +9748,7 @@ async def adapter_watchdog(adapter_mac, cfg: dict):
                             )
                             adapter_mac = spare
                             sel = await bonding.select_line(adapter_mac)
-                            cycles = consecutive = 0
+                            cycles = consecutive = unanswered = 0
                             distress_fired = False  # fresh episode accounting on the new radio
                 else:
                     distress_fired = False
@@ -9826,7 +9844,7 @@ async def adapter_watchdog(adapter_mac, cfg: dict):
                     )
                     adapter_mac = spare
                     sel = await bonding.select_line(adapter_mac)
-                    cycles = consecutive = 0  # a fresh reset budget on the new radio
+                    cycles = consecutive = unanswered = 0  # a fresh reset budget on the new radio
                     continue
                 if wcfg.get("exit_on_giveup"):
                     log.critical(
@@ -9849,9 +9867,10 @@ async def adapter_watchdog(adapter_mac, cfg: dict):
             _RECOVER.set()
             try:
                 await asyncio.sleep(1.5)  # let device tasks drop their links first
-                await bonding._btctl(f"{sel}power off\nquit\n", timeout=8)
+                off_out = await bonding._btctl(f"{sel}power off\nquit\n", timeout=8)
                 await asyncio.sleep(2)
-                await bonding._btctl(f"{sel}power on\nquit\n", timeout=8)
+                on_out = await bonding._btctl(f"{sel}power on\nquit\n", timeout=8)
+                answered = off_out is not None and on_out is not None
                 await asyncio.sleep(3)
                 # A soft power off/on does not clear an RTL8761B firmware hang — the radio returns
                 # "powered but deaf". Escalate: HCI-reset the controller, and on the LAST cycle before
@@ -9889,6 +9908,13 @@ async def adapter_watchdog(adapter_mac, cfg: dict):
                         await asyncio.sleep(2)
             finally:
                 _RECOVER.clear()  # device tasks resume + reconnect on the fresh radio
+            if not answered:
+                # ∅ `None`: bluetoothctl never answered, so the cycle was NOT done. Refunded, but only
+                # `max_cycles` times, so a dead bluetoothctl still reaches the give-up rung.
+                unanswered += 1
+                log.error("watchdog: power-cycle UNANSWERED by bluetoothctl (%d) — not a done cycle", unanswered)
+                if unanswered <= max_cycles:
+                    cycles -= 1
 
 
 # ── PMD frame diagnostic ────────────────────────────────────────────────────────────────────────────

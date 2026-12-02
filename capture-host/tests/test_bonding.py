@@ -45,13 +45,13 @@ Device 11:22:33:44:55:66 (public)
 def _no_real_bluez(monkeypatch):
     """This box HAS bluetoothctl and the CI runner does not, so a test that forgets to stub a subprocess
     entry is green here and red there — which is how two tests below shipped reaching the real binary
-    (#937). `scan()` has TWO entries, `_delayed_script` and `_btctl`; stubbing one is not stubbing it.
+    (#937). `scan()` has TWO entries, `_delayed_session` and `_btctl`; stubbing one is not stubbing it.
     A test that means to drive the exec itself patches it after this fixture, so its own setattr wins."""
 
     async def _forbidden(*argv, **kw):
         raise AssertionError(
             f"a bonding test reached the real bluetoothctl ({argv!r}) — use _stub(), which patches "
-            "BOTH _delayed_script and _btctl"
+            "BOTH _delayed_session and _btctl"
         )
 
     monkeypatch.setattr(asyncio, "create_subprocess_exec", _forbidden)
@@ -61,11 +61,14 @@ def _run(coro):
     return asyncio.run(coro)
 
 
-def _stub(monkeypatch, *, delayed="", info_by_addr=None, record=None):
+def _stub(monkeypatch, *, delayed="", info_by_addr=None, record=None, complete=True):
     async def fake_delayed(lines):
         if record is not None:
             record.extend(lines)
         return delayed
+
+    async def fake_session(lines):
+        return await fake_delayed(lines), complete
 
     async def fake_btctl(script, timeout=20.0):
         if record is not None:
@@ -76,6 +79,7 @@ def _stub(monkeypatch, *, delayed="", info_by_addr=None, record=None):
         return delayed
 
     monkeypatch.setattr(bonding, "_delayed_script", fake_delayed)
+    monkeypatch.setattr(bonding, "_delayed_session", fake_session)
     monkeypatch.setattr(bonding, "_btctl", fake_btctl)
 
 
@@ -758,6 +762,9 @@ def _scan_with(monkeypatch, out, infos):
         seen["script"] = list(script)
         return out
 
+    async def fake_session(script):
+        return await fake_delayed(script), True
+
     async def fake_btctl(script, timeout=20.0):
         seen["timeouts"].append(timeout)
         addr = script.split("info ")[1].split("\n")[0]
@@ -770,6 +777,7 @@ def _scan_with(monkeypatch, out, infos):
         return None
 
     monkeypatch.setattr(bonding, "_delayed_script", fake_delayed)
+    monkeypatch.setattr(bonding, "_delayed_session", fake_session)
     monkeypatch.setattr(bonding, "_btctl", fake_btctl)
     monkeypatch.setattr(bonding, "select_line", no_sel)
     monkeypatch.setattr(bonding, "bluez_address", no_addr)
@@ -919,3 +927,33 @@ def test_scan_counts_a_paired_but_not_bonded_device_as_bonded_in_the_list(monkey
     )
     by = {f.address: f for f in _run(bonding.scan(seconds=0))}
     assert by["AA:BB:CC:00:00:01"].bonded is True and by["AA:BB:CC:00:00:02"].bonded is False
+
+
+# ── ∅ a session killed before it showed anything read NOTHING (Tern batch 32 B1) ──
+
+
+def test_a_scan_whose_session_was_killed_with_nothing_shown_is_None_not_empty(monkeypatch):
+    """`[]` says "the radio heard nothing" and the deafness rung restarts bluetooth on it. A bluetoothctl
+    that hung and was killed read nothing at all, so the answer is `None`."""
+    _stub(monkeypatch, delayed="", complete=False)
+    assert _run(bonding.scan(seconds=0)) is None
+
+
+def test_a_clean_session_with_no_devices_is_still_an_empty_list(monkeypatch):
+    """The control: a session that finished and listed nothing DID read the radio."""
+    _stub(monkeypatch, delayed="", complete=True)
+    assert _run(bonding.scan(seconds=0)) == []
+
+
+def test_a_killed_session_that_showed_a_device_still_returns_it(monkeypatch):
+    """Seeing a device is proof, whatever came after: only the ABSENCE of any is unread."""
+    _stub(monkeypatch, delayed="Device AA:BB:CC:DD:EE:FF Polar H10 ABCDEF\n", complete=False)
+    found = _run(bonding.scan(seconds=0))
+    assert found is not None and [f.address for f in found] == ["AA:BB:CC:DD:EE:FF"]
+
+
+def test_the_session_reports_whether_it_had_to_be_killed(monkeypatch):
+    _script_harness(monkeypatch, output=b"x\n", wait_raises=bonding.asyncio.TimeoutError())
+    assert _run(bonding._delayed_session([(0, "quit")])) == ("x\n", False)
+    _script_harness(monkeypatch, output=b"y\n")
+    assert _run(bonding._delayed_session([(0, "quit")])) == ("y\n", True)

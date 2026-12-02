@@ -258,6 +258,25 @@ def test_scan_runs_on_the_chosen_radio_or_the_wearables_one(tmp_path, monkeypatc
     assert calls[0] == ("scan", "AA:BB:CC:10:00:02") and calls[1][0] == "scan" and len(calls) == 2
 
 
+def test_a_scan_bluetoothctl_never_answered_is_a_504_not_an_empty_list(tmp_path, monkeypatch):
+    """∅ `bonding.scan` returns `None` for a session killed before it showed anything. `[]` would tell the
+    operator that nothing is advertising; the radio was not read."""
+    import bonding
+
+    async def scan(adapter):
+        return None
+
+    monkeypatch.setattr(bonding, "scan", scan)
+    app, *_ = _mk(tmp_path)
+
+    async def go(c):
+        r = await c.post("/api/scan")
+        return r.status, await r.json()
+
+    status, body = _serve(app, go)
+    assert status == 504 and body == {"ok": False, "error": "bluetoothctl did not answer"}
+
+
 def test_unbond_removes_the_bond_and_leaves_config_alone(tmp_path, monkeypatch):
     calls = []
     app = _with_bonding(monkeypatch, tmp_path, calls=calls)
