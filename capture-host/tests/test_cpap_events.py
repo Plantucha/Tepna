@@ -429,7 +429,7 @@ def test_a_sidecar_write_failure_is_RECORDED_and_does_not_end_the_night(tmp_path
     r._fh.close()  # the disk went away under us
     rows = r.note({"dataId": "_ZLE", "events": [_zle(1)]}, host_epoch=1.0)
     assert rows and r.zle_value == 1, "the in-memory witness is intact"
-    assert r.subscribe_status.startswith("record-error:ValueError")
+    assert r.record_error == "ValueError" and r.record_errors == 1
     r.close()
 
 
@@ -942,3 +942,72 @@ def test_config_example_documents_the_key_OFF():
     i = text.index("# events:")
     block = text[i : i + 200]
     assert "enabled: false" in block and "_ZLE" in block
+
+
+# ── Tern batch 25, unit C2 ─────────────────────────────────────────────────────────────────────────
+# E-1: `snapshot()` did not publish the `_ZLE` level. E-2: a sidecar write error wrote over
+# `subscribe_status`.
+
+
+def test_the_snapshot_of_a_fresh_recorder_is_exact():
+    """Every key, every absent value None. An extra key, a lost key or a 0 for an absence turns it red."""
+    assert E.EventRecorder(None).snapshot() == {
+        "events_subscribe": "not-requested",
+        "events_notifications": 0,
+        "events_rows": 0,
+        "events_record_error": None,
+        "events_record_errors": 0,
+        "zle_value": None,
+        "zle_edges": 0,
+        "zle_rising_host": None,
+        "zle_falling_host": None,
+        "zle_rising_report": None,
+        "zle_falling_report": None,
+        "trigger_start_host": None,
+        "trigger_stop_host": None,
+        "witness_start_host": None,
+        "witness_start_source": None,
+        "witness_stop_host": None,
+        "witness_stop_source": None,
+        "witness_start_delta_s": None,
+        "witness_stop_delta_s": None,
+    }
+
+
+@pytest.mark.parametrize("value", [0, 1])
+def test_one_zle_report_publishes_its_level_with_no_edge(value):
+    """One report is a level, not an edge. The snapshot must still tell it from a night with no report."""
+    r = E.EventRecorder(None)
+    r.note({"dataId": "_ZLE", "events": [_zle(value)]}, host_epoch=1.0)
+    s = r.snapshot()
+    assert s["zle_value"] == value and s["zle_edges"] == 0
+    assert E.EventRecorder(None).snapshot()["zle_value"] is None
+
+
+def test_the_snapshot_publishes_the_LAST_zle_level():
+    r = E.EventRecorder(None)
+    for t, v in ((1.0, 0), (2.0, 1), (3.0, 0)):
+        r.note({"dataId": "_ZLE", "events": [_zle(v)]}, host_epoch=t)
+    s = r.snapshot()
+    assert s["zle_value"] == 0 and s["zle_edges"] == 2
+
+
+def test_a_sidecar_write_error_keeps_the_subscription_result(tmp_path):
+    r = E.EventRecorder(str(tmp_path / "cpap-events-z.jsonl"))
+    r.note_subscribed("ok")
+    r._fh.close()  # the disk went away under us
+    r.note({"dataId": "_ZLE", "events": [_zle(1)]}, host_epoch=1.0)
+    r.note({"dataId": "_ZLE", "events": [_zle(0)]}, host_epoch=2.0)
+    s = r.snapshot()
+    assert s["events_subscribe"] == "ok", "a write error is no subscription result"
+    assert s["events_record_error"] == "ValueError" and s["events_record_errors"] == 2
+    assert s["events_notifications"] == 2 and s["zle_edges"] == 1
+    r.close()
+
+
+def test_a_clean_sidecar_reports_no_record_error(tmp_path):
+    r = E.EventRecorder(str(tmp_path / "cpap-events-c.jsonl"))
+    r.note({"dataId": "_ZLE", "events": [_zle(1)]}, host_epoch=1.0)
+    s = r.snapshot()
+    assert s["events_record_error"] is None and s["events_record_errors"] == 0
+    r.close()
