@@ -12299,6 +12299,19 @@
         interp.ok && interp.correctionAt(500) !== interp.correctionAt(0),
         'cA(500)=' + interp.correctionAt(500) + ' cA(0)=' + interp.correctionAt(0)
       );
+
+      /* ABS-clock-1. A NaN query has no position on the axis: null, never a 0 that a caller cannot
+         tell from a measured zero correction. ±Infinity is ordered and lies outside the anchors, so
+         it takes the FLAT clamp — the same answer as ±1e9 — and never 0. */
+      T.eq('a NaN query ⇒ null (no position, no correction), never 0', interp.correctionAt(NaN), null);
+      T.eq('an undefined query (Number → NaN) ⇒ null', interp.correctionAt(undefined), null);
+      T.eq('+Infinity ⇒ the flat clamp past the last anchor, same as +1e9', interp.correctionAt(Infinity), interp.correctionAt(1e9));
+      T.eq('−Infinity ⇒ the flat clamp before the first anchor, same as −1e9', interp.correctionAt(-Infinity), interp.correctionAt(-1e9));
+      T.ok(
+        'the clamped ends are not the fabricated 0',
+        interp.correctionAt(Infinity) !== 0 && interp.correctionAt(-Infinity) !== 0,
+        'cA(+∞)=' + interp.correctionAt(Infinity) + ' cA(−∞)=' + interp.correctionAt(-Infinity)
+      );
       T.approx('…and lands between its two bracketing anchors', interp.correctionAt(500), (interp.correctionAt(0) + interp.correctionAt(1000)) / 2, 1e-9);
     });
 
@@ -12748,7 +12761,12 @@
         Math.abs(ax7.correctionAt(600000) - ax7.correctionAt(0)) > 100,
         'total=' + ax7.correctionAt(600000)
       );
-      T.eq('§7 · a non-finite query returns 0 rather than NaN-poisoning every downstream beat time', ax7.correctionAt(Number.NaN), 0);
+      /* Until 2026-12-01 this asserted 0 for a NaN query, "rather than NaN-poisoning every downstream
+         beat time". A NaN query's beat time (`devMs + correctionAt(devMs)`) is NaN whatever the
+         correction is, so the 0 protected nothing, and a 0 reads as a measured zero correction (§∅,
+         ABS-clock-1). A query with no position gets null; ±Infinity takes the flat clamp. */
+      T.eq('§7 · a NaN query returns null — no position on the axis, never a fabricated 0', ax7.correctionAt(Number.NaN), null);
+      T.eq('§7 · +Infinity is past the last anchor: FLAT, same as +1e9', ax7.correctionAt(Number.POSITIVE_INFINITY), ax7.correctionAt(1e9));
 
       /* ── §7 · divergence is RELATIVE to the first anchor, which a zero-based fixture cannot show ──
          Every fixture above starts with host == device, so `r0` is 0 and dropping the `- r0` term
@@ -35606,6 +35624,37 @@
       // an event with absolute tMs but no t string is valid (the contract accepts t OR tMs)
       var tmsOnly = { schema: { name: 'ganglior.node-export', node: 'X' }, recording: { startEpochMs: t0 }, ganglior_events: [{ tMs: t0 + 5000, impulse: 'e', conf: 0.5 }] };
       T.ok('event with tMs only (no t) → ok', CNE.validateNodeExport(tmsOnly).ok === true);
+
+      /* ABS-crossnight-1. `typeof NaN === 'number'`, so a non-finite stamp used to validate as a
+         placeable clock and suppress the advisory. The spine sorter refuses it; so does the validator. */
+      [NaN, Infinity, -Infinity].forEach(function (bad) {
+        var badEv = { schema: { name: 'ganglior.node-export', node: 'X' }, ganglior_events: [{ tMs: bad, impulse: 'e' }] };
+        var rb = CNE.validateNodeExport(badEv);
+        T.ok(
+          'event tMs ' + bad + ' (no t) → ok:false, the stamp is not placeable',
+          rb.ok === false &&
+            (rb.errors || []).some(function (e) {
+              return /needs t/.test(e);
+            }),
+          (rb.errors || []).join('; ')
+        );
+        T.ok(
+          'event tMs ' + bad + ' does not suppress the clock-placement warning',
+          (rb.warnings || []).some(function (w) {
+            return /cannot be placed/.test(w);
+          })
+        );
+        var badT0 = { schema: { name: 'ganglior.node-export', node: 'X' }, recording: { startEpochMs: bad }, ganglior_events: [{ t: '00:00:01', impulse: 'e' }] };
+        var r0 = CNE.validateNodeExport(badT0);
+        T.ok(
+          'startEpochMs ' + bad + ' → the clock-placement warning, not a silent pass',
+          r0.ok === true &&
+            (r0.warnings || []).some(function (w) {
+              return /cannot be placed/.test(w);
+            }),
+          (r0.warnings || []).join('; ')
+        );
+      });
     });
 
     /* ════ 8 · EXPORT COMPLETENESS — validate REAL exports (fixtures) ════ */
