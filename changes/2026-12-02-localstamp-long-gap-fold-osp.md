@@ -19,3 +19,14 @@ whole file over the same hour. An unparsable stamp carries its own reason, and n
 `reads`, both offsets and `drift_s` need no fold, so they still answer.
 
 Tern batch 33 row LS1 (board #11147).
+
+The same summary measured a free run it never watched. With one readback, `drift_s` subtracted one
+offset from itself and read `0.0`. That is the value two agreeing reads give, so `qc_digest` printed
+`RTC +0s` for a night nothing watched. `span_h` read `0.0` for the same reason.
+
+Both now refuse with a reason of `single-read`, and `drift_s_reason` joins the record. The digest
+prints that reason in the number's place. It keeps the segment and the `⚠reset` flag, because a
+battery event can arrive on the first readback. `reads`, both offsets, `resets` and `pushes` still
+answer: one read measures each of those.
+
+Tern batch 37 rows D1 and D2 (board #11181).

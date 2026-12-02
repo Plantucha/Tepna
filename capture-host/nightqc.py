@@ -3402,7 +3402,10 @@ def rtc_drift_summary(path: str | Sequence[str]) -> dict | None:
     when there is no readback to summarise. The daemon watches the O2Ring's RTC against the host every
     ~10 min and logs each event; STATUS keeps only the latest, so WITHOUT this the night's drift and any
     battery-reset live only in a CSV nobody opens. Fields: `reads` (periodic readbacks), `drift_s`
-    (last − first offset — the free-run the 0xC0 push corrects), `span_h` (first→last read, `None` with `span_h_reason` when no fold could be decided or a stamp would not parse), `resets`
+    (last − first offset — the free-run the 0xC0 push corrects; `None` with `drift_s_reason` when one
+    readback leaves the change unmeasured), `span_h`
+    (first→last read, `None` with `span_h_reason` when one readback gives it no second endpoint, no
+    fold could be decided, or a stamp would not parse), `resets`
     (offset jumped past threshold = a battery event that silently ruins the stored .dat's timebase),
     `pushes` (0xC0 sent), `files` (sidecars pooled). Rows are `Phone timestamp;event;rtc_offset_s;…`;
     PURE-ish (reads paths).
@@ -3449,8 +3452,40 @@ def rtc_drift_summary(path: str | Sequence[str]) -> dict | None:
                 # narrower drift estimate
     if not offsets:
         return None
-    span_h = None
-    span_h_reason = None
+    drift_s = span_h = None
+    drift_s_reason = span_h_reason = None
+    if len(offsets) < 2:
+        # ONE READBACK MEASURES THE OFFSET, NEVER ITS CHANGE. `offsets[-1] - offsets[0]` subtracts one
+        # element from itself and reads 0.0 — the same value two agreeing reads give. So the digest
+        # printed `RTC +0s` for a night that never measured the free run at all, and a clean ring and
+        # an unwatched one read alike. A span needs two endpoints for the same reason. Both refuse and
+        # name the cause. `first_offset_s`, `last_offset_s`, `resets` and `pushes` stay: one read
+        # measures each of those four.
+        drift_s_reason = span_h_reason = "single-read"
+    else:
+        drift_s = round(offsets[-1] - offsets[0], 1)
+        span_h, span_h_reason = _rtc_span_h(times)
+    return {
+        "reads": len(offsets),
+        "first_offset_s": offsets[0],
+        "last_offset_s": offsets[-1],
+        "drift_s": drift_s,
+        # WHY the free run is absent, never a borrowed reason and never an in-range stand-in. `None`
+        # here means `drift_s` answered.
+        "drift_s_reason": drift_s_reason,
+        "span_h": span_h,
+        # WHY the span is absent, never a borrowed reason and never an in-range stand-in. `None` here
+        # means the span answered.
+        "span_h_reason": span_h_reason,
+        "resets": resets,
+        "pushes": pushes,
+        "files": files,
+    }
+
+
+def _rtc_span_h(times: Sequence[str]) -> tuple[float | None, str | None]:
+    """The first→last hours of a readback series, or `(None, reason)` naming what refused it. Split out
+    of `rtc_drift_summary` so the single-read guard reads as one branch; PURE."""
     try:
         # The endpoints alone cannot resolve a fall-back seam; walking the series with the
         # monotonicity rule can, so the span is the last resolved stamp minus the first.
@@ -3464,23 +3499,10 @@ def rtc_drift_summary(path: str | Sequence[str]) -> dict | None:
             # hour leaves monotonicity nothing to decide with. A shortened span reads as a gap that
             # never happened, so the span refuses and says why, as `file_host_span_sec` does over the
             # same hour. `reads`, the offsets and `drift_s` are untouched: they need no fold.
-            span_h, span_h_reason = None, "unresolved-fold"
+            return None, "unresolved-fold"
     except ValueError:
-        span_h = None
-        span_h_reason = "unparsable-stamp"
-    return {
-        "reads": len(offsets),
-        "first_offset_s": offsets[0],
-        "last_offset_s": offsets[-1],
-        "drift_s": round(offsets[-1] - offsets[0], 1),
-        "span_h": span_h,
-        # WHY the span is absent, never a borrowed reason and never an in-range stand-in. `None` here
-        # means the span answered.
-        "span_h_reason": span_h_reason,
-        "resets": resets,
-        "pushes": pushes,
-        "files": files,
-    }
+        return None, "unparsable-stamp"
+    return span_h, None
 
 
 def dat_timefit_summary(
@@ -5160,7 +5182,15 @@ def qc_digest(summ) -> str | None:
         # 0xC0 push is holding and whether a battery reset silently corrupted the night's stored .dat.
         rtc = d.get("rtc")
         if isinstance(rtc, dict) and rtc.get("reads"):
-            extra = f"RTC {rtc['drift_s']:+g}s"
+            if rtc.get("drift_s") is None:
+                # NO NUMBER WHERE NOTHING MEASURED THE FREE RUN. A single readback used to print
+                # `RTC +0s`, which an operator reads as a ring holding perfect time. The reason takes
+                # the number's place rather than the segment's: an omitted segment reads as a ring
+                # that logged no readback at all, and the `⚠reset` beside it is the one finding this
+                # field exists to surface — a battery event can arrive on the first read.
+                extra = "RTC " + str(rtc.get("drift_s_reason") or "unmeasured")
+            else:
+                extra = f"RTC {rtc['drift_s']:+g}s"
             if rtc.get("resets"):
                 extra += f"/{rtc['resets']}⚠reset"
             seg_dev += f" ({extra})"

@@ -7829,3 +7829,82 @@ def test_PLANT_a_POOLED_vote_moves_the_daemon_start_onto_the_voted_offset(tmp_pa
     assert s["writer_offset"]["voted_with"] == "2026-11-20", s["writer_offset"]
     assert s["daemon"]["stamps"] == [nightqc.floating_stamp_s("20261121030000") + _QV_OFF], s["daemon"]
     assert s["daemon"]["inside_capture"] == 1 and s["session_basis"] == "daemon-starts", s
+
+
+# ──────────────────────────────────────────────────────────────────────────────────────────────────
+# Tern batch 37 (Shrike item 72) D1/D2 — ONE readback measures the offset, never its change.
+# `offsets[-1] - offsets[0]` over a single element reads 0.0, the value two agreeing reads give, and
+# `qc_digest` printed `RTC +0s` for a night nothing watched. Both the free run and the span refuse and
+# name the cause.
+
+
+def test_ONE_READBACK_NULLS_THE_DRIFT_AND_THE_SPAN_AND_NAMES_THE_CAUSE(tmp_path):
+    r = nightqc.rtc_drift_summary(_write_rtclog(tmp_path, ["2026-08-19T22:00:00.000;read;1.5;;;;"]))
+    assert r is not None
+    assert r["reads"] == 1
+    assert r["drift_s"] is None, "one read cannot measure a change — not 0.0, which two agreeing reads give"
+    assert r["drift_s_reason"] == "single-read"
+    assert r["span_h"] is None, "a span needs two endpoints"
+    assert r["span_h_reason"] == "single-read"
+    # The four fields one read DOES measure still answer. A blanket null would throw real data away.
+    assert r["first_offset_s"] == 1.5 and r["last_offset_s"] == 1.5
+    assert r["resets"] == 0 and r["pushes"] == 0 and r["files"] == 1
+
+
+def test_TWO_READBACKS_STILL_MEASURE_BOTH_AND_NAME_NO_REASON(tmp_path):
+    """The control. Every assertion above is satisfied by a function that nulls both fields always."""
+    r = nightqc.rtc_drift_summary(
+        _write_rtclog(
+            tmp_path,
+            ["2026-08-19T22:00:00.000;read;1.5;;;;", "2026-08-20T01:00:00.000;read;4.0;;;;"],
+        )
+    )
+    assert r is not None
+    assert r["drift_s"] == 2.5 and r["drift_s_reason"] is None
+    assert r["span_h"] == 3.0 and r["span_h_reason"] is None
+
+
+def test_A_SINGLE_READ_NAMES_ITSELF_AHEAD_OF_AN_UNPARSABLE_STAMP(tmp_path):
+    """Both are true of one corrupt-stamped read, so the reason is pinned, never left to a branch
+    order. `single-read` holds whatever the stamp says: a perfect stamp bounds no span either."""
+    r = nightqc.rtc_drift_summary(_write_rtclog(tmp_path, ["not-a-stamp;read;1.5;;;;"]))
+    assert r is not None and r["reads"] == 1
+    assert r["span_h_reason"] == "single-read", "the structural cause, not the stamp's"
+
+
+def test_qc_digest_PRINTS_THE_REASON_NOT_A_ZERO_AND_KEEPS_THE_RESET_FLAG():
+    """A battery event can arrive on the first readback. Dropping the whole segment would read as a
+    ring that logged nothing, and would take the `⚠reset` with it."""
+    summ = {
+        "night": "n",
+        "devices": [
+            {
+                "name": "O2Ring",
+                "coverage": {"spo2": 0.9},
+                "rtc": {
+                    "reads": 1,
+                    "drift_s": None,
+                    "drift_s_reason": "single-read",
+                    "span_h": None,
+                    "span_h_reason": "single-read",
+                    "resets": 1,
+                    "pushes": 0,
+                },
+            }
+        ],
+    }
+    line = nightqc.qc_digest(summ)
+    assert "RTC single-read" in line
+    assert "+0s" not in line, "the free run was never measured, so no number stands for it"
+    assert "1⚠reset" in line, "the one finding a single read can still carry"
+    assert "O2Ring 90%" in line, "the segment itself stays"
+
+
+def test_qc_digest_NAMES_AN_UNMEASURED_DRIFT_EVEN_WITH_NO_REASON_FIELD():
+    """An older record, written before `drift_s_reason` existed, must still not print a number for a
+    null. The digest says `unmeasured` rather than borrowing a cause it was not given."""
+    summ = {
+        "night": "n",
+        "devices": [{"name": "O2Ring", "coverage": {"spo2": 0.9}, "rtc": {"reads": 1, "drift_s": None}}],
+    }
+    assert "RTC unmeasured" in nightqc.qc_digest(summ)
