@@ -291,7 +291,9 @@ export function verdictFor(r, commit, opts = {}) {
     gate: 'detector-change-advisory',
     status: bad === 0 ? 'PASS' : 'FAIL',
     scope: 'internal',
-    population: { checked: r.definitions, eligible, excluded: r.unresolved.length },
+    /* An unresolved declaration is half of `bad`, so it DECIDES this status. Counting it as
+       excluded published a FAIL whose population said the scan never looked at the cause. */
+    population: { checked: eligible, eligible, excluded: 0 },
     criterion: CRITERION,
     result,
     evidence,
@@ -386,6 +388,13 @@ function selftest() {
     'the population arithmetic holds on every one',
     [vPass, vFail, vDNR].every((v) => v.population.checked + v.population.excluded === v.population.eligible)
   );
+  /* 🔴 PROBE · the unresolved declaration that reds this status sat in `excluded`, so a FAIL named
+     a cause its own population said the scan never examined. Both halves of `bad` are CHECKED. */
+  check(
+    'an unresolved declaration is CHECKED, because it is half of what reds the status',
+    vFail.status === 'FAIL' && vFail.result.unresolvedDeclarations === 1 && vFail.population.checked === vFail.population.eligible && vFail.population.excluded === 0
+  );
+  check('…and the eligible set still counts the definitions and the unresolved sites together', vFail.population.eligible === vFail.result.definitions + vFail.result.unresolvedDeclarations);
   check('the criterion is pre-stated and bounded at zero', CRITERION.name === 'undeclared_detector_definitions' && CRITERION.threshold === 0 && CRITERION.direction === 'lte');
 
   const c1 = census(['oxydex-dsp.js', 'README.md'], DETECTORS);
