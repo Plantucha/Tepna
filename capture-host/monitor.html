@@ -1706,11 +1706,15 @@ function nFusCell(n, f){
      own geometry: the hat solves CORNERS, PAT solves SITES. A column with no `f.sites` keeps the
      plain wording, because a count would then name a geometry its page does not solve. */
   if(v===true){
-    const sl = f.sites ? nFusSiteList(n, f) : null;
+    const hd = f.sites ? nFusHandover(n, f) : null;
+    const sl = hd && !hd.ambiguous ? hd.sites : null;
     const noun = sl ? (sl.length===1 ? f.sites.replace(/s$/,'') : f.sites) : '';
-    const sub = sl ? `${sl.length} ${noun} · inputs on disk` : 'inputs on disk';
-    const ttl = sl
-      ? `open ${f.name} on this night's ${sl.length} ${noun} (${sl.map(x=>x.name).join(' · ')}) with its inputs loaded and run`
+    const side = sl ? (hd.sidecars.length ? `${hd.sidecars.length} validity sidecar${hd.sidecars.length>1?'s':''}` : 'no validity sidecar') : '';
+    const sub = hd && hd.ambiguous ? 'no recording of its own' : sl ? `${sl.length} ${noun} · ${side}` : 'inputs on disk';
+    const ttl = hd && hd.ambiguous
+      ? `${f.name}: this folder's sessions belong to ${hd.others.join(' and ')} — a click refuses and names them`
+      : sl
+      ? `open ${f.name} on this night's ${sl.length} ${noun} (${sl.map(x=>x.name).join(' · ')}) with its inputs loaded and run; ${hd.sidecars.length ? `${side} ${hd.sidecars.length===1?'arrives':'arrive'} with them` : 'no validity sidecar arrives with them'}`
       : `open ${f.name} with this night's inputs loaded and run`;
     return `<td><button type="button" class="ncell" data-night="${esc(nRowKey(n))}" data-node="${esc(f.node)}" data-view="${esc(f.view||'')}" title="${esc(ttl)}"><span class="top"><i class="ng ok">✓</i>open</span><span class="sub">${esc(sub)}</span><span class="nbar"><i class="ok" style="width:100%"></i></span></button></td>`;
   }
@@ -1951,10 +1955,23 @@ const NIGHT_SITES = [
   {k:'finger',   name:'finger',   re:/Wellue_O2Ring/},
   {k:'forehead', name:'forehead', re:/Muse_/i},
 ];
-function nFusSiteList(n, f){
-  const got = nightFiles(n, f.node).files.filter(x => typeof x === 'string' && !NIGHT_AUX.test(x));
-  return NIGHT_SITES.filter(s => got.some(x => s.re.test(x)));
+/* ── WHAT THE CLICK WILL ACTUALLY HAND OVER (Tern batch 18, H-2 and H-4) ────────────────────────
+   The cell used to read the whole FOLDER, while the click hands over ONE RECORDING (`pickRecording`,
+   NIGHT-IS-THE-RECORDING-2026-10-05 §⑥). A calendar folder holding two sessions therefore counted both
+   nights' corners in a cell that opens one of them, and a folder whose sessions all belong to other
+   nights counted corners for a click that REFUSES. It also reports the validity sidecars, because a
+   night with no `…RUNS`/`…SEAMS` companion drew exactly like a night with them, and the sidecar IS the
+   out-of-band validity those pages read (CLAUDE.md §∅). The site list stays a sidecar-free count: the
+   ring leaves a `_SPO2RUNS.csv` on a night whose raw pleth never recorded, so a sidecar names no site. */
+function nFusHandover(n, f){
+  const pick = pickRecording(n);
+  if(pick.ambiguous) return { sites: [], sidecars: [], ambiguous: true, others: pick.others };
+  const got = nightFiles(n, f.node, pick.rec).files.filter(x => typeof x === 'string');
+  const streams = got.filter(x => !NIGHT_AUX.test(x));
+  return { sites: NIGHT_SITES.filter(s => streams.some(x => s.re.test(x))), sidecars: got.filter(x => NIGHT_AUX.test(x)),
+           ambiguous: false, others: pick.others };
 }
+function nFusSiteList(n, f){ return nFusHandover(n, f).sites; }
 
 function nightFiles(n, node, rec, dev){
   const ARR = n2 => (rec ? (Array.isArray(rec.arrival) ? rec.arrival : []) : (Array.isArray(n2 && n2.arrival) ? n2.arrival : []));
@@ -2088,11 +2105,20 @@ async function openNight(key, node, view, dev){
      `night` threw after the files reached the page and before the Run press (2026-11-03). */
   const from = rec ? 'recording '+rec.recording : n.night;
   nToast('opening '+node+(dv?' for the '+dv.name:'')+' — fetching '+rels.length+' file'+(rels.length>1?'s':'')+' from '+from+extra+' …');
-  let files;
-  try{
-    files = await Promise.all(rels.map(async rel=>{ const r=await fetch('/captures/'+rel.split('/').map(encodeURIComponent).join('/')); if(!r.ok) throw new Error(r.status+' '+rel);
+  /* ONE MISSING FILE MUST NOT ABORT THE WHOLE HAND-OVER (Tern batch 18, H-1 and H-3). `Promise.all`
+     rejects on the FIRST 404, so a night whose index listed one sidecar the folder no longer holds handed
+     over NOTHING, and the toast named that one file as if it were the night. `allSettled` hands over what
+     ARRIVED and names what did not. CLAUDE.md §∅: a partial hand-over states its own coverage — it never
+     reads as a whole one, and an absent file is never silently the same as a present one. */
+  const settled = await Promise.allSettled(rels.map(async rel=>{ const r=await fetch('/captures/'+rel.split('/').map(encodeURIComponent).join('/')); if(!r.ok) throw new Error(r.status+' '+rel);
       const b=await r.blob(); return new File([b], nBase(rel), {type: rel.endsWith('.edf')?'application/octet-stream':'text/plain', lastModified: Date.now()}); }));
-  }catch(e){ nToast('could not fetch the night\'s files: '+e.message, true); return; }
+  const files = settled.filter(s => s.status==='fulfilled').map(s => s.value);
+  const lost = settled.map((s, i) => s.status==='rejected' ? ((s.reason && s.reason.message) || String(s.reason) || rels[i]) : null).filter(x => x !== null);
+  if(!files.length){ nToast('could not fetch the night\'s files: '+lost.join('; '), true); return; }
+  /* THE REASON TRAVELS WITH EVERY LATER MESSAGE, not only with the total failure: before this a night that
+     lost three of twelve files loaded the nine and said nothing at all about the three. */
+  const partial = lost.length ? ' — without '+lost.length+' file'+(lost.length>1?'s':'')+' that did not arrive: '+lost.join('; ') : '';
+  if(partial) nToast(node+' takes '+files.length+' of '+rels.length+' files'+partial, true);
   const total = files.reduce((a,f)=>a+f.size,0);
   // wait for the app to finish loading — its listeners attach on DOMContentLoaded
   await new Promise(res=>{ let tries=0; const t=setInterval(()=>{ let ready=false; try{ ready = w.document && w.document.readyState==='complete' && !!w.document.querySelector('input[type=file]'); }catch(_){ ready='foreign'; } if(ready||++tries>200){ clearInterval(t); res(); } }, 100); });
@@ -2112,7 +2138,7 @@ async function openNight(key, node, view, dev){
     const dt = new w.DataTransfer(); list.forEach(f=>dt.items.add(f));
     el.files = dt.files; el.dispatchEvent(new w.Event('change', {bubbles:true}));
   }
-  const loaded = node+': '+files.length+' file'+(files.length>1?'s':'')+' ('+nMB(total)+') loaded from '+from;
+  const loaded = node+': '+files.length+' file'+(files.length>1?'s':'')+' ('+nMB(total)+') loaded from '+from+partial;
   const runSel = NIGHT_RUN[node];
   if(!runSel){ nToast(loaded+' — processing in the new tab'); return; }
   // a batch tool: press Process for the user once the tool has indexed the night and enabled it
