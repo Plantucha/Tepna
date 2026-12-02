@@ -82860,6 +82860,45 @@
       T.ok('the earn step runs verify-fixtures, the only writer of verifiedUnder', /function earnStamps[\s\S]{0,1200}?verify-fixtures\.mjs/.test(src));
     });
 
+    group('Rebase-safe — a provenance ledger auto-resolved to the base keeps every record the BRANCH added for a fixture it holds (Wren #11126, #6546)', 'tools · rebase-safe', function (T) {
+      var carry = env.rebaseCarryBranchRecords;
+      if (typeof carry !== 'function') {
+        T.skip('the record carry is wired into this lane', 'Node-lane only (an ESM import of tools/rebase-safe.mjs) — the browser lane SKIPs');
+        return;
+      }
+      var base = { schema: 'p/1', app: 'CPAPDex', fixtures: { 'shared.json': { outputHash: 'BASE' } } };
+      var branch = {
+        schema: 'p/1',
+        app: 'CPAPDex',
+        fixtures: { 'shared.json': { outputHash: 'BRANCH' }, 'cpapdex_synthetic_clock_golden.json': { outputHash: 'NEW' }, 'ghost.json': { outputHash: 'G' } }
+      };
+      var HAVE = { 'cpapdex_synthetic_clock_golden.json': 1, 'shared.json': 1 };
+      var has = function (k) {
+        return Object.prototype.hasOwnProperty.call(HAVE, k);
+      };
+      var bt = JSON.stringify(base, null, 2) + '\n';
+      var r = carry(bt, JSON.stringify(branch), has);
+      var out = r && JSON.parse(r.text);
+      T.eq('the record the branch added, for a fixture file the tree holds, is KEPT', r && r.carried.join(','), 'cpapdex_synthetic_clock_golden.json');
+      T.eq('the kept record carries the branch bytes', out && out.fixtures['cpapdex_synthetic_clock_golden.json'].outputHash, 'NEW');
+      T.ok('a branch record whose fixture file is absent is NOT carried', out && !Object.prototype.hasOwnProperty.call(out.fixtures, 'ghost.json'));
+      T.eq('a key both sides hold keeps the BASE record (the regen pass refreshes it)', out && out.fixtures['shared.json'].outputHash, 'BASE');
+      T.eq('the fields beside the fixtures are the base copy', out && out.app + ':' + out.schema, 'CPAPDex:p/1');
+      T.ok('the result is written as 2-space JSON with a final newline', r && /\n {2}"schema"/.test(r.text) && /\}\n$/.test(r.text));
+      var compact = JSON.stringify(base); // not the 2-space form, so a needless rewrite shows
+      var same = carry(compact, JSON.stringify(base), has);
+      T.ok('with nothing to carry the base text is returned byte for byte, never re-serialised', same && same.text === compact && same.carried.length === 0);
+      T.eq('unreadable JSON on either side carries nothing (null)', carry(bt, '{not json', has), null);
+      var slash = carry(bt, JSON.stringify({ fixtures: { 'a/b.json': {} } }), function () {
+        return true;
+      });
+      T.ok('a key with a path separator is never carried', slash && slash.carried.length === 0);
+      var src = (env.sources || {})['tools/rebase-safe.mjs'] || '';
+      T.ok('ANTI-VACUITY · the rebase-safe source was read', src.length > 1000);
+      T.ok('the take step reads stage 3 (the branch side) before it checks out the base copy', /':3:' \+ p[\s\S]{0,200}?gitQuiet\('checkout', onto, '--', p\)/.test(src));
+      T.ok('a carried fixture goes to its recipe with the auto-resolved ones', /autoResolvedFixtures = drive\.resolved\.filter[\s\S]{0,300}?carriedFixtures/.test(src));
+    });
+
     /* ════ BIOME WAS GREEN ON THIS FILE BECAUSE IT NEVER OPENED IT ═══════════════════════════════
      `biome ci` refuses any file larger than `files.maxSize` and reports the refusal as a WARNING,
      which does not fail the job. The default cap is 1 MiB. `tests/dex-tests.js` passed that long ago

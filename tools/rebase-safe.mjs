@@ -8,6 +8,12 @@
  * ═══════════════════════════════════════════════════════════════════════════════════════════
  * REBASE ONTO origin/main WITHOUT SILENTLY REVERTING SOURCE.
  *
+ * WRITE-ROOT READING (brief WRITE-ROOT-ADOPTION-2026-11-03 §3, `pending` row 2026-12-02). The one
+ * direct write is the provenance ledger that the record carry rewrites during a rebase stop. It lands
+ * at `ROOT`, and every git call of the same rebase runs with `cwd: ROOT`, so the write and the rebase
+ * share one tree. A run by absolute path from another checkout rebases the tool's own checkout and
+ * writes there too; it never splits the two. The builders and recipes it spawns do their own writes.
+ *
  * WHY THIS EXISTS. Several sessions work this repo at once and `main` moves during every review
  * cycle, so almost every PR must rebase at least once. When it does, the conflicts are nearly always
  * in GENERATED artifacts — the two orchestrator bundles in particular are re-bundled by any change to
@@ -65,7 +71,7 @@
 import { execFileSync } from 'node:child_process';
 import { parseRows as parseLedgerRows } from './residue-ids.mjs';
 import { extractVerdicts } from './pr-compliance.mjs';
-import { readFileSync, existsSync, readdirSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
@@ -876,6 +882,33 @@ export function classifyStamps(before, after) {
   return { staled, pre, restored };
 }
 
+/* THE BRANCH'S OWN FIXTURE RECORDS SURVIVE A LEDGER AUTO-RESOLVE (Wren #11126, #6546 twice).
+   A conflict in `provenance/<App>.json` resolves to the base copy, and the base copy has no record for
+   a fixture the BRANCH added. No regenerator puts it back: a recipe mints a record only when the
+   fixture FILE is absent, and the branch's file is present. So the record vanished and browser-gates
+   red. The carry: every record the branch's side holds that the base lacks, whose fixture file exists
+   in the tree, goes back into the resolved ledger. Each carried fixture is then handed to its recipe
+   with the auto-resolved ones, so `rerecord` refreshes its manifestHash and hashes on the rebuilt code.
+   A key in both sides keeps the base's record; the regen pass owns any refresh of it.
+   Pure: `exists(name)` answers for `uploads/<name>`. Returns null on unreadable JSON (carry nothing). */
+export function carryBranchRecords(baseText, branchText, exists) {
+  let base, branch;
+  try {
+    base = JSON.parse(baseText);
+    branch = JSON.parse(branchText);
+  } catch {
+    return null;
+  }
+  if (!base || typeof base !== 'object' || !branch || typeof branch !== 'object' || typeof exists !== 'function') return null;
+  const bf = base.fixtures && typeof base.fixtures === 'object' ? base.fixtures : {};
+  const rf = branch.fixtures && typeof branch.fixtures === 'object' ? branch.fixtures : {};
+  const carried = Object.keys(rf).filter((k) => !Object.hasOwn(bf, k) && !k.includes('/') && exists(k));
+  if (!carried.length) return { text: baseText, carried };
+  const out = { ...base, fixtures: { ...bf } };
+  for (const k of carried) out.fixtures[k] = rf[k];
+  return { text: JSON.stringify(out, null, 2) + '\n', carried };
+}
+
 /* THE EARN STEP (`--earn`, walker only). A rebase onto a moved spine stales every stamp whose compute
    closure moved, and CI then reds `verify:fixture-currency` on a branch whose code is fine (measured
    2026-12-02: #6530, 5 Integrator fixtures, after #6524 moved clock.js). The remedy is a corpus run,
@@ -1264,6 +1297,7 @@ async function main() {
   /* The regen-owned fixtures this rebase auto-resolves, carried to the rebuild so the node's own
      regenerator puts their bytes back. Empty on a clean rebase, which costs nothing. */
   let autoResolvedFixtures = [];
+  const carriedFixtures = [];
   const r = gitQuiet('rebase', onto);
   if (!r.ok) {
     const drive = driveRebaseStops({
@@ -1272,7 +1306,17 @@ async function main() {
       take: (paths) => {
         console.log(paint('  auto-resolving ' + paths.length + ' generated artifact(s) (rebuilt below):', C.yel));
         paths.forEach((p) => console.log('    ' + p));
-        for (const p of paths) gitQuiet('checkout', onto, '--', p);
+        for (const p of paths) {
+          // Stage 3 is the commit being replayed — the branch's side of a rebase conflict.
+          const mine = /^provenance\/[^/]+\.json$/.test(p) ? gitQuiet('show', ':3:' + p) : null;
+          gitQuiet('checkout', onto, '--', p);
+          if (!mine || !mine.ok) continue;
+          const c = carryBranchRecords(readFileSync(join(ROOT, p), 'utf8'), mine.out, (k) => existsSync(join(ROOT, 'uploads', k)));
+          if (!c || !c.carried.length) continue;
+          writeFileSync(join(ROOT, p), c.text);
+          console.log(paint('    kept the branch’s record(s) in ' + p + ': ' + c.carried.join(', '), C.yel));
+          for (const k of c.carried) if (!carriedFixtures.includes('uploads/' + k)) carriedFixtures.push('uploads/' + k);
+        }
       },
       stage: (paths) => gitQuiet('add', ...paths),
       stagedEmpty: () => gitQuiet('diff', '--cached', '--quiet').ok,
@@ -1282,6 +1326,8 @@ async function main() {
     const source = drive.source;
     const generated = drive.generated;
     autoResolvedFixtures = drive.resolved.filter((p) => recipeForFixture(p));
+    // A carried record goes to its recipe too, so rerecord refreshes it on the rebuilt code.
+    for (const f of carriedFixtures) if (recipeForFixture(f) && !autoResolvedFixtures.includes(f)) autoResolvedFixtures.push(f);
     if (drive.skipped) console.log(paint('  skipped ' + drive.skipped + ' commit(s) left empty by the resolution (generated-only; rebuilt below)', C.yel));
 
     if (!drive.ok && !source.length) {
