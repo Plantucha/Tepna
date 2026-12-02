@@ -136678,6 +136678,41 @@
       }
     );
 
+    group('Tern batch 26 · V5 · three ECG verdicts count what they did not measure (F4, F5, F6)', 'tools · verdict · ecg-physionet-differential · ecg-rate-transfer · ecg-template-xcorr-residual · coverage', function (T) {
+      var probe = env.probeToolArgv;
+      if (!probe) {
+        T.skip('the selftest legs', 'Node-lane only (spawns each tool)');
+        return;
+      }
+      /* Each tool's own --selftest holds the new triples. The group runs it, requires exit 0 and requires
+         every NEW assertion name to print as passed, so a deleted assertion reds here and not silently. */
+      var LEGS = [
+        ['tools/ecg-physionet-differential.mjs', [
+          'object: no manifest and a met band ⇒ UNKNOWN naming the unknown corpus size, never PASS',
+          'object: no manifest and a missed band stays FAIL (an unseen record cannot undo the miss)',
+          'object: a manifest-sized corpus still reads PASS, so the UNKNOWN is the missing manifest and nothing else'
+        ]],
+        ['tools/ecg-rate-transfer.mjs', [
+          'object: records found but none measured ⇒ NOT_RUN {checked 0, eligible 6, excluded 6}, result null, reason says none measured',
+          'object: records measured but no matched beats stays UNKNOWN'
+        ]],
+        ['tools/ecg-template-xcorr-residual.mjs', [
+          'the control is a term of the criterion: PASS counts 0 conditions failed',
+          'one failed term counts 1, whether the figure or the control missed',
+          'a missed figure AND an inverted control count 2',
+          'the criterion NAME states the control term',
+          'a control that produced no residual counts as a failed term, not a held one'
+        ]]
+      ];
+      for (var i = 0; i < LEGS.length; i++) {
+        var r = probe(LEGS[i][0], ['--selftest'], { timeoutMs: 60000 });
+        T.eq(LEGS[i][0] + ' --selftest exits 0', r.status, 0);
+        for (var j = 0; j < LEGS[i][1].length; j++) {
+          T.ok(LEGS[i][0] + ' prints as passed: ' + LEGS[i][1][j], r.out.indexOf('✓ ' + LEGS[i][1][j]) >= 0);
+        }
+      }
+    });
+
     group('Shrike MUT render survivors — glucodex cadence note, day count and AGP name what they did not measure', 'glucodex-render · render-harness · known-answer · §∅', function (T) {
       var GU = env.GLUUI;
       if (!(GU && GU.cadNote && GU.durText && GU.agpChart)) {

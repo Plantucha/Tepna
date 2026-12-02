@@ -133,7 +133,7 @@ export function displacement(refMs, detMs, matchBeats, windowMs) {
    means the number is the resampler, not the detector, and the reason says so. */
 export function verdictObject(pooled, { records, found, dir, commit, commitReason, at } = {}) {
   const v = verdict(pooled);
-  const status = !found ? 'NOT_RUN' : v.transfers === null ? 'UNKNOWN' : v.transfers ? 'PASS' : 'FAIL';
+  const status = !records ? 'NOT_RUN' : v.transfers === null ? 'UNKNOWN' : v.transfers ? 'PASS' : 'FAIL';
   const ctrlNote = pooled && pooled.ctrlMedianAbsMs != null && pooled.ctrlMedianAbsMs !== 0 ? ' (⚠ control median |Δ| ' + pooled.ctrlMedianAbsMs + ' ms ≠ 0 — the resampler displaces beats)' : '';
   return makeVerdict({
     gate: 'ecg-rate-transfer',
@@ -153,7 +153,7 @@ export function verdictObject(pooled, { records, found, dir, commit, commitReaso
             bandsMissed: v.transfers === null ? null : (pooled.medianAbsMs <= BAND_MEDIAN_ABS_MS ? 0 : 1) + (pooled.correspondence >= BAND_CORRESPONDENCE ? 0 : 1)
           },
     evidence: ['tools/ecg-rate-transfer.mjs'].concat(dir ? [String(dir)] : []),
-    reason: status === 'PASS' ? null : status === 'NOT_RUN' ? 'no H10 ECG record found under ' + dir : v.why + ctrlNote,
+    reason: status === 'PASS' ? null : status === 'NOT_RUN' ? (found ? found + ' H10 ECG record(s) found under ' + dir + ', none measured' : 'no H10 ECG record found under ' + dir) : v.why + ctrlNote,
     tool: 'tools/ecg-rate-transfer.mjs',
     commit,
     commitReason,
@@ -279,6 +279,17 @@ async function selftest() {
   );
   A('object: a non-zero control is named in the FAIL reason', /resampler/.test(vo({ medianAbsMs: 9, correspondence: 1, ctrlMedianAbsMs: 3 }).reason));
   A('object: no matched beats ⇒ UNKNOWN, never PASS', vo({ medianAbsMs: null }).status === 'UNKNOWN');
+  const found6none = vo({ medianAbsMs: null }, { records: 0, found: 6 });
+  A(
+    'object: records found but none measured ⇒ NOT_RUN {checked 0, eligible 6, excluded 6}, result null, reason says none measured',
+    found6none.status === 'NOT_RUN' &&
+      found6none.result === null &&
+      found6none.population.checked === 0 &&
+      found6none.population.eligible === 6 &&
+      found6none.population.excluded === 6 &&
+      /none measured/.test(found6none.reason)
+  );
+  A('object: records measured but no matched beats stays UNKNOWN', vo({ medianAbsMs: null }, { records: 3, found: 6 }).status === 'UNKNOWN');
   A(
     'object: no record found ⇒ NOT_RUN with result null',
     vo({ medianAbsMs: null }, { records: 0, found: 0 }).status === 'NOT_RUN' && vo({ medianAbsMs: null }, { records: 0, found: 0 }).result === null
