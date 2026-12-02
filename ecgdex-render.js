@@ -540,7 +540,11 @@ window.evBadge = evBadge;
   }
 
   // Poincaré scatter with SD1/SD2 ellipse
-  function poincare(nn, sd1v, sd2v) {
+  /* §∅ — `skip[i]` marks the pair (i-1, i) as an adjacency a gap filter fabricated (ecgdex-dsp.js
+     publishes it as `poincareSplice`). A drawn point IS a pair, so a masked pair draws nothing: it
+     would otherwise put a dot at a dropout length and stretch the axis range over a stretch the
+     heart never beat, while the ellipse beside it described only the measured pairs. */
+  function poincare(nn, sd1v, sd2v, skip) {
     const W = 320,
       H = 300,
       P = 34;
@@ -549,9 +553,11 @@ window.evBadge = evBadge;
     const xs = [],
       ys = [];
     for (let i = 1; i < n; i++) {
+      if (skip && skip[i]) continue;
       xs.push(nn[i - 1]);
       ys.push(nn[i]);
     }
+    if (xs.length < 2) return ''; // every pair was spliced — there is no cloud to draw
     let mn = Math.min(arrMinL(xs), arrMinL(ys)),
       mx = Math.max(arrMaxL(xs), arrMaxL(ys));
     const pad = (mx - mn) * 0.06 || 30;
@@ -559,7 +565,9 @@ window.evBadge = evBadge;
     mx += pad;
     const sc = (v) => P + ((v - mn) / (mx - mn)) * (W - 2 * P);
     const scY = (v) => H - P - ((v - mn) / (mx - mn)) * (H - 2 * P);
-    const m = meanL(nn);
+    // An unmasked call keeps `meanL(nn)` byte-for-byte; a mask that dropped a pair centres the
+    // ellipse on the cloud that remains, never on a mean the dropout lengths moved.
+    const m = xs.length === n - 1 ? meanL(nn) : meanL(xs);
     // sample for performance
     const stepP = Math.max(1, Math.floor(xs.length / 2600));
     let dots = '';

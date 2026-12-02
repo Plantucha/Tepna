@@ -230,7 +230,12 @@
   // Geometric Poincaré: SD1/SD2 computed directly from the rotated coordinates of the
   // SAME NN array that gets plotted — guarantees the ellipse matches the scatter cloud.
   // SD1 = SDSD/√2 (short axis, beat-to-beat), SD2 = √(2·SDNN² − SD1²) (long axis).
-  function poincareGeo(nn) {
+  /* §∅ — `skip[i]` governs the PAIR (i-1, i), the convention `rmssd`, `pnn50` and `nn50c` take.
+     SD1 is a PAIR statistic: it reads adjacency, so a gap-FILTERED array hands it the adjacency the
+     cut removed, and the fabricated pair enters the dispersion as a real beat-to-beat step. SD2
+     reads `std(base)`, a DISTRIBUTION over the intervals, so it takes the gap-free values; `base`
+     defaults to `nn` for a caller whose array already carries no gap interval. */
+  function poincareGeo(nn, skip, base) {
     const n = nn.length;
     /* REFUSE (§2.6). sd1/sd2 are `validated` tier, so a fabricated 0 here is a badged claim that
        beat-to-beat variability WAS measured and was zero — the strongest statement this file can
@@ -239,12 +244,17 @@
     let ds = 0,
       dc = 0;
     for (let i = 1; i < n; i++) {
+      if (skip && skip[i]) continue;
       ds += nn[i] - nn[i - 1];
       dc++;
     }
+    /* REFUSE (§∅). The same argument the `n < 3` guard makes, now against the MEASURED pairs: one
+       surviving pair cannot define a dispersion either, and the sample SD divides by `dc - 1`. */
+    if (dc < 2) return { sd1: null, sd2: null };
     const dmean = ds / dc;
     let dvar = 0;
     for (let i = 1; i < n; i++) {
+      if (skip && skip[i]) continue;
       const d = nn[i] - nn[i - 1] - dmean;
       dvar += d * d;
     }
@@ -253,7 +263,8 @@
     // its siblings. Negligible for large N; the fleet now agrees by construction.
     const sdsd = Math.sqrt(dvar / Math.max(1, dc - 1));
     const s1 = sdsd / Math.sqrt(2);
-    const sdnnv = /** @type {number} */ (std(nn)); // n >= 3 here (refused above), so the SD is measured
+    const _sdBase = base && base.length >= 3 ? base : nn;
+    const sdnnv = /** @type {number} */ (std(_sdBase)); // length >= 3 here (refused above), so the SD is measured
     const s2 = Math.sqrt(Math.max(0, 2 * sdnnv * sdnnv - s1 * s1));
     return { sd1: s1, sd2: s2 };
   }
@@ -1783,11 +1794,18 @@
     return +(a.length / maxC).toFixed(2);
   }
 
-  function prsaCapacity(a, sign) {
+  /* §∅ — `spansGap[i]` marks element i as NOT an RR interval (the per-INTERVAL mask, not the
+     widened pair one). A PRSA window is five CONSECUTIVE intervals, so one dropout member makes the
+     window describe a stretch the heart never beat: it drags the anchor average toward the gap
+     length and the capacity with it. The window is dropped whole, and the capacity is the average
+     over the windows that were five real intervals. Every surviving window keeps its own adjacency,
+     which is why this takes the raw `a` with a mask and never a filtered array. */
+  function prsaCapacity(a, sign, spansGap) {
     const N = a.length,
       L = 2;
     const win = [];
     for (let i = L; i < N - L; i++) {
+      if (spansGap && (spansGap[i - 2] || spansGap[i - 1] || spansGap[i] || spansGap[i + 1] || spansGap[i + 2])) continue;
       const isAnchor = sign > 0 ? a[i] > a[i - 1] : a[i] < a[i - 1];
       if (!isAnchor) continue;
       if (Math.abs(a[i] - a[i - 1]) / a[i - 1] > 0.05) continue;
@@ -3734,6 +3752,19 @@
     // The removed spans, kept so the longest one can be published UNDER ITS OWN NAME rather than
     // inside `maxRR`, where a reader took it for the longest heartbeat interval.
     const _cutRR = nnSpansGap.some((v) => v) ? nn.filter((_, i) => nnSpansGap[i]) : [];
+    /* §∅ — the per-PAIR splice mask OF `_rrOnly`. Element j of the filtered array follows element
+       j-1 across a removed interval whenever their original indices are not adjacent, so the pair
+       (j-1, j) is an adjacency the filter fabricated. `_rrOnly` answers a DISTRIBUTION question on
+       its own; a PAIR statistic reading it needs this mask beside it. */
+    const _rrSplice = [];
+    if (nnSpansGap.some((v) => v)) {
+      let _prevKept = -2;
+      for (let i = 0; i < nn.length; i++) {
+        if (nnSpansGap[i]) continue;
+        _rrSplice.push(_prevKept === i - 1 ? 0 : 1);
+        _prevKept = i;
+      }
+    }
     const _base = _rrOnly.length >= 2 ? _rrOnly : nn; // never let the omission empty the record
     const meanRR = mean(_base),
       sdnn = /** @type {number} */ (std(_base)), // _base holds >= 2 values: N >= 12 above, and the gap-free set only replaces nn when it has >= 2
@@ -3873,6 +3904,10 @@
     // representative window for advanced metrics (epoch with rmssd closest to median)
     let repSeg = nn,
       repT = tt,
+      /* §∅ — the DEFAULT `repSeg` is the gap-CARRYING `nn`, so its pair mask is `_gapPair` and its
+         distribution base is `_base`. An adopted window replaces both below. */
+      repSplice = _gapPair,
+      repBase = _base,
       repTMin = null,
       repIdx = null;
     if (epochs.length >= 3) {
@@ -3902,17 +3937,29 @@
       const w0 = (found ? epochs[bi] : epochs[0]).tMin * 60,
         w1 = w0 + 300,
         seg = [],
-        segT = [];
+        segT = [],
+        segSplice = [];
+      /* §∅ — `seg` drops a non-interval, which splices the two beats that sat on either side of it.
+         `segSplice` marks the element that lands after such a drop, so a pair statistic reading
+         `seg` can exclude the adjacency this loop fabricated. */
+      let _segCut = false;
       for (let i = 0; i < N; i++) {
-        if (nnSpansGap[i]) continue; // §∅ — not an RR interval (see epochEngine)
+        if (nnSpansGap[i]) {
+          _segCut = true;
+          continue; // §∅ — not an RR interval (see epochEngine)
+        }
         if (tt[i] >= w0 && tt[i] < w1) {
           seg.push(nn[i]);
           segT.push(tt[i]);
+          segSplice.push(_segCut ? 1 : 0);
         }
+        _segCut = false;
       }
       if (found && seg.length >= 20) {
         repSeg = seg;
         repT = segT;
+        repSplice = segSplice;
+        repBase = seg;
         repTMin = epochs[bi].tMin;
         repIdx = bi;
       }
@@ -4012,14 +4059,23 @@
     // ∅ The HRV triangular index is a HISTOGRAM over RR intervals, so a 74 s absence is not one of
     // its bins — the same argument `meanRR`/`sdnn` make from `_base` 300 lines above.
     const triIdx = triangularIndex(_base);
-    const dc = prsaCapacity(nn, 1),
-      ac = prsaCapacity(nn, -1);
+    const dc = prsaCapacity(nn, 1, nnSpansGap),
+      ac = prsaCapacity(nn, -1, nnSpansGap);
     const frag = fragmentation(nn, nnSpansGap) || { pip: null, ials: null, pss: null };
     // Poincaré — geometric SD1/SD2 from the exact array that gets plotted.
     // Overnight: use the representative 5-min window (standard short-term Poincaré, norms apply);
     // shorter records: use the whole NN series. Guarantees ellipse == cloud.
-    const poincareNN = longRec && repSeg.length >= 20 ? repSeg : _rrOnly; // §∅ — `_rrOnly`, never the gap-carrying `nn`
-    const pg = poincareGeo(poincareNN);
+    /* §∅ — the plotted array travels with its own pair mask. The whole-record branch plots the
+       gap-free `_rrOnly`, whose splices `_rrSplice` names; the representative branch plots `repSeg`,
+       which is a gap-free window when one was adopted and the gap-carrying `nn` when none was. Both
+       branches hand the renderer the mask, so no drawn point stands on a dropout and the ellipse
+       keeps describing the cloud the reader sees. */
+    const _pcRep = longRec && repSeg.length >= 20;
+    const poincareNN = _pcRep ? repSeg : _rrOnly;
+    const poincareSplice = _pcRep ? repSplice : _rrSplice;
+    const pg = poincareGeo(poincareNN, poincareSplice, _pcRep ? repBase : _rrOnly);
+    let _pcCut = 0;
+    for (let i = 1; i < poincareNN.length; i++) if (poincareSplice[i]) _pcCut++;
     /* `.toFixed` on a refusal would throw, and `+null` would silently become 0 — the fabrication
        re-entering one line after the guard that removed it. Carry the null through. */
     const sd1v = pg.sd1 == null ? null : +pg.sd1.toFixed(2),
@@ -4380,7 +4436,9 @@
       sd1sd2: sd1v == null || sd2v == null || sd2v < ECG_SD2_MIN_MS ? null : +(sd1v / sd2v).toFixed(3),
       ellArea: sd1v == null || sd2v == null ? null : +(Math.PI * sd1v * sd2v).toFixed(0),
       poincareNN,
-      poincareRep: longRec && repSeg.length >= 20,
+      poincareSplice,
+      poincarePairsCut: _pcCut,
+      poincareRep: _pcRep,
       poincareRepTMin: repTMin,
       poincareRepIdx: repIdx,
       // frequency
@@ -6185,6 +6243,7 @@
           representativeWindow: r.poincareRep,
           representativeEpochIndex: r.poincareRepIdx ?? null,
           representativeEpochTMin: r.poincareRepTMin ?? null,
+          pairsExcludedForGaps: r.poincarePairsCut ?? null,
           representativeWindowNote: r.poincareRep ? 'SD1/SD2 from the rep 5-min epoch (index/tMin given) so another node can reconstruct which window was plotted' : 'whole-record NN'
         },
         frequency: {
@@ -6722,6 +6781,7 @@
     /* Exported so their refusal guards are directly assertable. Additive only — no existing caller
        reaches them through this surface, and the internal call sites are unchanged. */
     poincareGeo,
+    prsaCapacity,
     epochEngine, // §∅ epoch gap-exclusion + seam refusal, gated directly
     placeRecordedSeams, // SEAM-SIDECAR-CONSUMPTION §4 — box-recorded seams onto this node's beat axis
     ecgDriftProfile: _ecgDriftProfile, // §3d drift strip — exported so the step, spike and no-reference arms are gateable without a 900 s text fixture

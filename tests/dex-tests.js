@@ -57009,6 +57009,123 @@
       }
     });
 
+    group('ECGDex §∅ — a Poincare pair and a PRSA window never stand on a dropout (EC-5/EC-6)', 'ecgdex-dsp · known-answer · absence-as-value', function (T) {
+      var D = env.ECGDSP;
+      if (!(D && typeof D.poincareGeo === 'function' && typeof D.prsaCapacity === 'function')) {
+        T.skip('ECGDSP.poincareGeo/prsaCapacity not exported in this lane');
+        return;
+      }
+
+      /* ── EC-5 · SD1 is a PAIR statistic ──────────────────────────────────────────────────────
+         Index 3 is a 60 s dropout, and the intervals on the two sides of it sit 300 ms apart. So
+         the three readings separate: the MASK sees five real ±10 ms steps, the FILTERED array sees
+         a fabricated +300 ms step the cut created, and the RAW array sees a 59 s one. A 300 ms step
+         is 30x a real one here, so no tolerance can hide which array a reading came from. */
+      var nn = [1000, 1010, 1000, 60000, 1300, 1290, 1300, 1290];
+      var spansGap = [0, 0, 0, 1, 0, 0, 0, 0];
+      var gapPair = nn.map(function (_, i) {
+        return spansGap[i] || spansGap[i - 1] ? 1 : 0;
+      });
+      var filt = nn.filter(function (_, i) {
+        return !spansGap[i];
+      });
+      var masked = D.poincareGeo(nn, gapPair, filt);
+      var spliced = D.poincareGeo(filt);
+      var raw = D.poincareGeo(nn);
+
+      // ANTI-VACUITY, both halves: the plant must really carry a cut, and the mask must really
+      // leave enough pairs to measure one — otherwise every comparison below passes on a refusal.
+      T.eq('ANTI-VACUITY · the pair mask widens to both sides of the dropout', JSON.stringify(gapPair), JSON.stringify([0, 0, 0, 1, 1, 0, 0, 0]));
+      T.ok('ANTI-VACUITY · …and the masked reading is a MEASUREMENT, not a refusal', masked.sd1 != null && masked.sd1 > 0, 'sd1=' + masked.sd1);
+
+      T.ok('§∅ · the masked SD1 reads the real ±10 ms steps', masked.sd1 < 20, 'sd1=' + masked.sd1);
+      T.ok('§∅ · the filtered array fabricates a step, and SD1 climbs', spliced.sd1 > masked.sd1 * 5, 'filtered ' + spliced.sd1 + ' vs masked ' + masked.sd1);
+      T.ok('§∅ · the raw array reads the dropout itself as a beat-to-beat step', raw.sd1 > 1000, 'sd1=' + raw.sd1);
+      /* THE DISCRIMINATOR. A mask and a filter are not two spellings of one fix: the filter answers
+         a DISTRIBUTION question and splices the adjacency a PAIR statistic reads. */
+      T.ok('§∅ · so a mask and a filtered array are NOT the same answer', JSON.stringify(masked) !== JSON.stringify(spliced), JSON.stringify(masked) + ' vs ' + JSON.stringify(spliced));
+
+      /* SD2 reads a DISTRIBUTION (the SD of the intervals), so it takes the gap-free base. Without
+         the base the 60 s member enters the SD and the long axis carries the hole. */
+      T.ok('§∅ · SD2 takes the gap-free base', masked.sd2 != null && masked.sd2 < 1000, 'sd2=' + masked.sd2);
+      T.ok('…and the same pairs with no base let the dropout into the long axis', D.poincareGeo(nn, gapPair).sd2 > masked.sd2 * 5, 'no-base sd2=' + D.poincareGeo(nn, gapPair).sd2);
+
+      /* REFUSE. One surviving pair cannot define a dispersion, and the sample SD divides by dc-1. */
+      T.eq('§∅ · one measured pair refuses, never a 0 that reads as a measured collapse', JSON.stringify(D.poincareGeo([1000, 1010, 1000], [0, 1, 0])), JSON.stringify({ sd1: null, sd2: null }));
+      // BACK-COMPATIBLE: the two new parameters are last and optional, so every existing caller
+      // keeps its exact answer. The fleet contract in tests/dex-tests.js states this value already.
+      T.eq('a one-argument call keeps its answer to the byte', JSON.stringify(D.poincareGeo([800, 810, 790])), '{"sd1":15,"sd2":0}');
+
+      /* ── EC-6 · a PRSA window is five CONSECUTIVE intervals ───────────────────────────────────
+         The anchor test itself rejects the pair that touches the dropout, because the 5 % step
+         guard sees a 59 s jump. The windows anchored two and three beats AWAY do not: they carry
+         the dropout as a non-anchor member, and its length enters the window average. */
+      var pa = [];
+      for (var i = 0; i < 24; i++) pa.push(1000 + (i % 2) * 10);
+      pa[9] = 60000;
+      var paGap = pa.map(function (_, i) {
+        return i === 9 ? 1 : 0;
+      });
+      var dcMask = D.prsaCapacity(pa, 1, paGap);
+      var dcRaw = D.prsaCapacity(pa, 1);
+      T.ok('ANTI-VACUITY · the masked capacity is a measurement over the windows that were five real intervals', dcMask != null, 'dc=' + dcMask);
+      T.eq('§∅ · a perfect alternation has no deceleration capacity, and every window was examined', dcMask, 0);
+      T.ok('§∅ · …while the raw array lets the dropout into the window average', dcRaw != null && Math.abs(dcRaw) > 100, 'raw dc=' + dcRaw);
+      T.ok(
+        '§∅ · the acceleration side separates the same way',
+        Math.abs(D.prsaCapacity(pa, -1, paGap)) < Math.abs(D.prsaCapacity(pa, -1)),
+        'masked ' + D.prsaCapacity(pa, -1, paGap) + ' vs raw ' + D.prsaCapacity(pa, -1)
+      );
+      T.eq(
+        '§∅ · every window masked out refuses, never a 0 capacity',
+        D.prsaCapacity(
+          pa,
+          1,
+          pa.map(function () {
+            return 1;
+          })
+        ),
+        null
+      );
+      T.eq('a two-argument call keeps its answer', D.prsaCapacity(pa, 1), D.prsaCapacity(pa, 1, null));
+
+      /* ── the plotted array travels with its mask ──────────────────────────────────────────────
+         A drawn Poincare point IS a pair, so the renderer has to exclude the same pairs the engine
+         did; otherwise the ellipse describes one population and the cloud beside it another. */
+      var src = env.sources && env.sources['ecgdex-dsp.js'];
+      var rsrc = env.sources && env.sources['ecgdex-render.js'];
+      var asrc = env.sources && env.sources['ecgdex-app.js'];
+      if (typeof src === 'string') {
+        T.ok('the engine hands poincareGeo the mask, never a filtered array', /poincareGeo\(poincareNN,\s*poincareSplice,/.test(src), 'ecgdex-dsp.js analyze');
+        T.ok('…and PRSA takes the per-interval mask', /prsaCapacity\(nn,\s*1,\s*nnSpansGap\)/.test(src), 'ecgdex-dsp.js analyze');
+        T.ok('…and the row publishes the mask beside the plotted array', /poincareSplice,/.test(src) && /poincarePairsCut:\s*_pcCut/.test(src), 'ecgdex-dsp.js row');
+        T.ok('…and the export names how many pairs the dropout cost', /pairsExcludedForGaps:\s*r\.poincarePairsCut/.test(src), 'ecgdex-dsp.js poincare block');
+      }
+      if (typeof rsrc === 'string')
+        T.ok(
+          'the renderer draws no point that stands on a dropout',
+          /function poincare\(nn,\s*sd1v,\s*sd2v,\s*skip\)/.test(rsrc) && /if \(skip && skip\[i\]\) continue;/.test(rsrc),
+          'ecgdex-render.js poincare'
+        );
+      if (typeof asrc === 'string')
+        T.ok('…and the app passes the mask the engine published', /UI\.poincare\(r\.poincareNN \|\| r\.nn, r\.sd1, r\.sd2, r\.poincareSplice\)/.test(asrc), 'ecgdex-app.js');
+
+      /* ── end to end ───────────────────────────────────────────────────────────────────────────
+         The same 74 s plant the EC-1 group uses. The count is the reader-facing annotation: it
+         says how many pairs the dropout cost, and a contiguous record must read 0 because the
+         loop examined every pair and found none. */
+      if (typeof D.analyze === 'function' && typeof D.genSynthetic === 'function') {
+        var clean = D.genSynthetic({ durSec: 900, scenario: 'hour' });
+        var cRow = D.analyze(clean, function () {});
+        var gRow = D.analyze(Object.assign({}, clean, { gaps: [{ idx: Math.floor(clean.int16.length / 2), ms: 74000 }] }), function () {});
+        T.eq('§∅ · a contiguous record cost no pair, and the count says so', cRow.poincarePairsCut, 0);
+        T.ok('§∅ · …and the gappy twin names the pairs it excluded', gRow.poincarePairsCut > 0, 'cut=' + gRow.poincarePairsCut);
+        T.eq('…one mask entry per plotted interval', gRow.poincareSplice.length, gRow.poincareNN.length);
+        T.ok('§∅ · SD1 survives the dropout at the clean value', gRow.sd1 != null && cRow.sd1 != null && gRow.sd1 < cRow.sd1 * 2 + 5, 'clean ' + cRow.sd1 + ' vs gappy ' + gRow.sd1);
+        T.ok('§∅ · and the deceleration capacity does too', gRow.dc == null || Math.abs(gRow.dc) < Math.abs(cRow.dc) * 3 + 5, 'clean ' + cRow.dc + ' vs gappy ' + gRow.dc);
+      }
+    });
+
     group('ECGDex parseECG — mean-interval fs + raw-gap accounting (DEEP-AUDIT-II §4.3/§4.2)', 'ecgdex-dsp', function (T) {
       var D = env.ECGDSP;
       if (!(D && typeof D.parseECG === 'function')) {
