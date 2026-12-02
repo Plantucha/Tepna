@@ -5693,3 +5693,43 @@ def test_checked_is_the_population_the_fraction_is_measured_over():
         "C": "worn-span-unmeasured",
         "D": "night-absent",
     }
+
+
+_VRD_DEV = {"file": "f", "lost_min": 0.0, "fragments": 0, "by_cause": {}, "daemon_caused_min": 0.0}
+
+
+def test_a_device_with_no_file_is_night_absent_only_when_it_says_so():
+    """VRD-loss-audit-1: `night_absent` must be True, and a bare dict or a non-dict is `no-primary-file`."""
+    ok_dev = dict(_VRD_DEV, worn_evidence=True, worn_span_min=100.0, worn_lost_min=0.0)
+    a = {"devices": {"E": ok_dev, "A": {"night_absent": False}, "B": {}, "C": None, "D": {"night_absent": True}}}
+    o = loss_audit.night_verdict(a, night_dir="/n", commit="abc1234")
+    assert o["result"]["excluded_reasons"] == {
+        "A": "no-primary-file",
+        "B": "no-primary-file",
+        "C": "no-primary-file",
+        "D": "night-absent",
+    }
+
+
+def test_the_unreadable_and_unmeasured_reasons_join_their_names_with_a_comma_and_a_space():
+    """Kills the `", ".join` string mutants in the three UNKNOWN reasons."""
+    only = {"devices": {"U1": {"file": "f"}, "U2": {"file": "f"}}}
+    o = loss_audit.night_verdict(only, night_dir="/n", commit="abc1234")
+    assert "U1, U2" in o["reason"]
+    mixed = {
+        "devices": {
+            "A": dict(_VRD_DEV, worn_evidence=True, worn_span_min=100.0, worn_lost_min=0.0),
+            "U1": {"file": "f"},
+            "U2": {"file": "f"},
+        }
+    }
+    o = loss_audit.night_verdict(mixed, night_dir="/n", commit="abc1234")
+    assert "U1, U2" in o["reason"]
+    span = {
+        "devices": {
+            "S1": dict(_VRD_DEV, worn_evidence=True, worn_lost_min=1.0),
+            "S2": dict(_VRD_DEV, worn_evidence=True, worn_lost_min=1.0),
+        }
+    }
+    o = loss_audit.night_verdict(span, night_dir="/n", commit="abc1234")
+    assert "S1, S2" in o["reason"]
