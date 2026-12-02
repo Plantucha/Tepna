@@ -41703,7 +41703,7 @@
       T.eq('the five shares sum to 51.7 %, not 100 %', b.relSum, 51.7);
       T.eq('alphaRel and thetaRel are the same two medians, not a second calculation', JSON.stringify([b.alphaRel, b.thetaRel]), JSON.stringify([b.rel.alpha, b.rel.theta]));
       T.eq('the alpha-over-theta ratio', b.alphaTheta, 0.991);
-      T.eq('the ratio names the epochs it covers', JSON.stringify(b.population), JSON.stringify({ epochs: 60, withBands: 60, ratioEpochs: 60, sefEpochs: 60 }));
+      T.eq('the ratio names the epochs it covers', JSON.stringify(b.population), JSON.stringify({ epochs: 60, withBands: 60, shareEpochs: 60, noBandPowerEpochs: 0, ratioEpochs: 60, sefEpochs: 60 }));
       T.eq(
         'a nothing-to-band input refuses with its own reason, not a zero',
         JSON.stringify([D.nightBands(null, 100).reason, D.nightBands(fr.samples, 0).reason]),
@@ -41714,6 +41714,50 @@
         JSON.stringify([D.nightBands(null, 100).rel, D.nightBands(null, 100).relSum, D.nightBands(null, 100).totalPower]),
         JSON.stringify([null, null, null])
       );
+    });
+
+    /* Tern batch 52 C2 (Shrike ABS-eegdex-dsp C2). The five bands stop at 30 Hz and the total runs to
+       45 Hz, so a night of pure 40 Hz pickup published five measured 0.0 % shares, `reason: null` and
+       an alpha/theta ratio of two medians near 1e-20. The night now publishes the share of the total
+       the bands cover, and an epoch that holds no band power gives no shares. */
+    group('An EEGDex night whose power sits above 30 Hz refuses its band shares', 'eegdex · bands · band-cover', function (T) {
+      var D = env.EEGDSP;
+      if (!D) {
+        T.skip('env.EEGDSP available', 'eegdex-dsp.js is not executed by this lane');
+        return;
+      }
+      var fs = 100,
+        step = D.EPOCH_SEC * fs;
+      function night(hzPerEpoch) {
+        var x = new Float64Array(hzPerEpoch.length * step);
+        for (var e = 0; e < hzPerEpoch.length; e++) for (var j = 0; j < step; j++) x[e * step + j] = Math.sin((2 * Math.PI * hzPerEpoch[e] * (e * step + j)) / fs);
+        return x;
+      }
+      var pickup = night([40, 40, 40, 40]),
+        e0 = D.epochBands(pickup, 0, step, fs);
+      T.ok('a 40 Hz epoch still has a spectrum', !!e0 && e0.total > 0, JSON.stringify(e0 && e0.total));
+      T.ok('…and its band cover sits under the 0.05 % floor', e0.bandCover < 0.0005, String(e0.bandCover));
+      var b = D.nightBands(pickup, fs);
+      T.eq(
+        '∅ the five shares refuse with a named reason, never five 0.0 %',
+        JSON.stringify([b.rel, b.relSum, b.alphaRel, b.thetaRel, b.relReason]),
+        JSON.stringify([null, null, null, null, 'no-band-power'])
+      );
+      T.eq('∅ the alpha/theta ratio of two near-zero medians refuses too', JSON.stringify([b.alphaTheta, b.ratioReason]), JSON.stringify([null, 'no-band-power']));
+      T.eq('the night publishes how much of its power the bands cover', b.bandCover, 0);
+      T.ok('the total and the edge are measured, so both stay', b.totalPower > 0 && b.sef95 > 39 && b.sef95 < 41, JSON.stringify([b.totalPower, b.sef95]));
+      T.eq('the block reason stays null: the night has a spectrum', b.reason, null);
+      T.eq('the population counts the refused epochs', JSON.stringify([b.population.withBands, b.population.shareEpochs, b.population.noBandPowerEpochs]), '[4,0,4]');
+      var sink = {};
+      D.nightBands(pickup, fs, { series: sink });
+      T.eq('a series row of such an epoch names the reason and draws no share', JSON.stringify([sink.series[0].reason, sink.series[0].rel]), JSON.stringify(['no-band-power', null]));
+      /* A mixed night: two epochs of 10 Hz alpha, two of 40 Hz pickup. The shares come from the two
+         alpha epochs only, and the cover says half the night's epochs held band power. */
+      var m = D.nightBands(night([10, 40, 10, 40]), fs);
+      T.eq('a mixed night shares over the epochs with band power only', JSON.stringify([m.population.shareEpochs, m.population.noBandPowerEpochs, m.relReason]), '[2,2,null]');
+      T.ok('…and its alpha share is the alpha epochs’ share, not diluted by the pickup', m.rel.alpha > 90, String(m.rel.alpha));
+      var a = D.nightBands(night([10, 10, 10, 10]), fs);
+      T.ok('a clean alpha night covers nearly all of its power', a.bandCover > 99, String(a.bandCover));
     });
 
     /* ── THE OVERNIGHT SIMULATOR (owner order 2026-11-14, board #6256 items 1–4 and 8) ─────────

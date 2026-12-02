@@ -165,6 +165,13 @@
   /* The analysis ceiling, in Hz. Every power this engine sums stops here, so every share and every
      spectral edge is a share of the band 0 to this number and nothing wider. */
   var SEF_CEIL_HZ = 45;
+  /* THE BAND-COVER FLOOR (Tern batch 52 C2). The five bands stop at 30 Hz and `tot` runs to
+     `SEF_CEIL_HZ`, so power between 30 and 45 Hz enters `tot` and no band. An epoch of pure 40 Hz
+     pickup then gave five shares near 1e-15, published as five measured 0.0 % with `reason: null`.
+     The floor is the published precision: a band cover under 0.05 % rounds every share to 0.0 %, so
+     such an epoch holds no band power to share out and it gives no shares. It is a rounding bound,
+     not a tuned constant. */
+  var BAND_COVER_FLOOR = 0.0005;
 
   function epochBands(sig, from, to, fs, opts) {
     var n = to - from;
@@ -223,8 +230,15 @@
       }
     }
     if (!(tot > 0)) return null;
-    var rel = {};
-    for (var b2 in out) rel[b2] = out[b2] / tot;
+    var rel = {},
+      inBands = 0;
+    for (var b2 in out) {
+      rel[b2] = out[b2] / tot;
+      inBands += out[b2];
+    }
+    /* The share of `tot` the five bands cover. Below 1 when power sits above 30 Hz or below the
+       delta edge, so a reader can tell a boundary artefact from a band that measured little. */
+    var bandCover = inBands / tot;
     /* ── SPECTRAL EDGE FREQUENCY, 95 % (SEF95) ──────────────────────────────────────────────────
        The frequency below which 95 % of the epoch's power sits. It is a DEFINITION over the same
        spectrum the five bands come from, not a model of anything, so it is `measured`: no tuned
@@ -251,7 +265,7 @@
         break;
       }
     }
-    return { abs: out, rel: rel, total: tot, sef95: sef, bins: bins };
+    return { abs: out, rel: rel, total: tot, bandCover: bandCover, sef95: sef, bins: bins };
   }
 
   /* ── WHY AN EPOCH HAS NO SPECTRUM (∅) ─────────────────────────────────────────────────────────
@@ -876,11 +890,13 @@
       alphaTheta: null,
       rel: null,
       relSum: null,
+      bandCover: null,
       reason: null,
+      relReason: null,
       ratioReason: null,
       sef95: null,
       sefReason: null,
-      population: { epochs: 0, withBands: 0, ratioEpochs: 0, sefEpochs: 0 }
+      population: { epochs: 0, withBands: 0, shareEpochs: 0, noBandPowerEpochs: 0, ratioEpochs: 0, sefEpochs: 0 }
     };
     if (!sig || !sig.length) {
       out.reason = 'no-samples';
@@ -901,6 +917,8 @@
       per = { delta: [], theta: [], alpha: [], sigma: [], beta: [] },
       ratio = [],
       sefs = [],
+      covers = [],
+      noBand = 0,
       k;
     var rows = sink ? [] : null;
     for (var i = 0; i < nEp; i++) {
@@ -912,14 +930,24 @@
         if (rows) rows.push({ epoch: i, reason: epochAbsence(sig, i * step, (i + 1) * step, fs), rel: null, total: null, sef95: null, bins: null });
         continue;
       }
-      if (rows) rows.push({ epoch: i, reason: null, rel: b.rel, total: b.total, sef95: b.sef95, bins: b.bins });
       tot.push(b.total);
+      covers.push(b.bandCover);
+      if (b.sef95 != null) sefs.push(b.sef95);
+      /* ∅ · an epoch whose power sits outside the five bands gives NO shares, and its row names why.
+         Its total and its edge are still measured, so both stay in. */
+      if (!(b.bandCover >= BAND_COVER_FLOOR)) {
+        noBand++;
+        if (rows) rows.push({ epoch: i, reason: 'no-band-power', rel: null, total: b.total, sef95: b.sef95, bins: b.bins });
+        continue;
+      }
+      if (rows) rows.push({ epoch: i, reason: null, rel: b.rel, total: b.total, sef95: b.sef95, bins: b.bins });
       for (k in per) per[k].push(b.rel[k]);
       if (b.rel.theta > 0) ratio.push(b.rel.alpha / b.rel.theta);
-      if (b.sef95 != null) sefs.push(b.sef95);
     }
     if (sink) sink.series = rows;
     out.population.withBands = tot.length;
+    out.population.shareEpochs = per.delta.length;
+    out.population.noBandPowerEpochs = noBand;
     out.population.ratioEpochs = ratio.length;
     out.population.sefEpochs = sefs.length;
     if (!tot.length) {
@@ -927,6 +955,16 @@
       return out;
     }
     out.totalPower = round3(median(tot));
+    out.bandCover = pct1(median(covers));
+    /* ∅ · the edge is measured over every epoch with a spectrum, the shares over those with band
+       power. Computed first, so a night that refuses its shares still publishes its edge. */
+    if (sefs.length) out.sef95 = +median(sefs).toFixed(2);
+    else out.sefReason = 'no-epoch-with-a-spectral-edge';
+    if (!per.delta.length) {
+      out.relReason = 'no-band-power';
+      out.ratioReason = 'no-band-power';
+      return out;
+    }
     /* ONE MEDIAN PER BAND, each over the same epochs but taken independently, so the five shares do
        NOT sum to 100 %. A consumer drawing them as one stacked whole has to scale them by their own
        sum and say so, which is why `relSum` is PUBLISHED here rather than left to be re-derived from
@@ -943,10 +981,8 @@
     out.thetaRel = out.rel.theta;
     if (ratio.length) out.alphaTheta = round3(median(ratio));
     else out.ratioReason = 'no-epoch-with-theta-power';
-    /* ∅ · an epoch whose cumulative power never reaches 95 % inside the ceiling yields NO edge, so
-       it is left out and counted rather than entered at the ceiling. The ceiling is not an answer. */
-    if (sefs.length) out.sef95 = +median(sefs).toFixed(2);
-    else out.sefReason = 'no-epoch-with-a-spectral-edge';
+    /* (The edge above: an epoch whose cumulative power never reaches 95 % inside the ceiling yields
+       NO edge, so it is left out and counted rather than entered at the ceiling.) */
     return out;
   }
 
