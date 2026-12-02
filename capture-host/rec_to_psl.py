@@ -116,20 +116,7 @@ def parse_header(b: bytes) -> PslHeader:
         out["stamp_utc"] = b[HDR_STAMP_AT : HDR_STAMP_AT + HDR_STAMP_LEN].decode("ascii")
     except Exception:  # noqa: BLE001
         out["stamp_utc"] = None
-    tlv, i = {}, TLV_AT
-    while i + 2 <= len(b):
-        sid, count = b[i], b[i + 1]
-        if sid not in pmd.SETTING_NAME or count == 0 or count > 8:
-            break
-        i += 2
-        width = 1 if sid == 0x04 else 2
-        vals = []
-        for _ in range(count):
-            if i + width > len(b):
-                break
-            vals.append(b[i] if width == 1 else b[i] | (b[i + 1] << 8))
-            i += width
-        tlv[sid] = vals
+    tlv = dict(pmd.tlv_settings(b, TLV_AT, lambda sid, count: sid in pmd.SETTING_NAME and 0 < count <= 8))
     out["settings"] = tlv
     out["fs"] = _first_setting(tlv.get(0x00))
     out["channels"] = _first_setting(tlv.get(0x04))
