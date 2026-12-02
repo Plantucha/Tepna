@@ -1211,9 +1211,69 @@
         T.eq('a filter that DID remove a row nulls the count, which no longer describes the population', carry(three, [1, 2, 3, 4], rider), null);
       }
 
-      /* 4b · the DSP's accumulator, run from the shipped bytes. `commitRows` reaches into
-         `document.getElementById('uploadZone').style` with no guard (`hrvdex-dsp.js:588`), so no
-         headless lane can call it and the accumulator it owns is otherwise unreachable. Lift the
+      /* 4a · the commit's panel switch, run from the shipped bytes. Each of the four panels is
+         absent in turn: the switch must set the other three and still reach the chrome refresh and
+         the re-render. An unguarded `.style` on the null threw between the store and those two. */
+      var dspSrcPanels = (env.sources && env.sources['hrvdex-dsp.js']) || '';
+      var mp = /\n(    const _show = [\s\S]*?\n    _ui\.rerender\(\);)\n  \}/.exec(dspSrcPanels);
+      T.ok('the panel switch is extractable from hrvdex-dsp.js', !!mp, mp ? 'found' : 'the anchor stopped matching — this group tested nothing');
+      if (mp) {
+        var runSwitch = new Function('document', '_hrvRefreshChrome', '_ui', mp[1]);
+        var wanted = { uploadZone: 'none', emptyState: 'none', mainUI: 'block', profilePanel: 'block' };
+        var switchWith = function (absentId) {
+          var els = {},
+            reached = [],
+            asked = [],
+            threw = null;
+          Object.keys(wanted).forEach(function (id) {
+            if (id !== absentId) els[id] = { style: { display: 'unset' } };
+          });
+          var doc = {
+            getElementById: function (id) {
+              asked.push(id);
+              return els[id] || null;
+            }
+          };
+          try {
+            runSwitch(
+              doc,
+              function () {
+                reached.push('chrome');
+              },
+              {
+                rerender: function () {
+                  reached.push('rerender');
+                }
+              }
+            );
+          } catch (e) {
+            threw = String(e);
+          }
+          var shown = {};
+          Object.keys(els).forEach(function (id) {
+            shown[id] = els[id].style.display;
+          });
+          return { threw: threw, shown: shown, reached: reached, asked: asked };
+        };
+        var full = switchWith(null);
+        T.eq('CONTROL · a complete shell gets all four panels switched', JSON.stringify(full.shown), JSON.stringify(wanted));
+        T.eq('CONTROL · …and it asks for exactly those four ids', full.asked.slice().sort().join(','), Object.keys(wanted).sort().join(','));
+        T.eq('CONTROL · …then the chrome refresh, then the re-render', full.reached.join('>'), 'chrome>rerender');
+        Object.keys(wanted).forEach(function (absentId) {
+          var r = switchWith(absentId);
+          var rest = {};
+          Object.keys(wanted).forEach(function (id) {
+            if (id !== absentId) rest[id] = wanted[id];
+          });
+          T.eq('a shell without #' + absentId + ' does not throw in the commit', r.threw, null);
+          T.eq('…and the other three panels are still switched (no #' + absentId + ')', JSON.stringify(r.shown), JSON.stringify(rest));
+          T.eq('…and the chrome refresh and the re-render still run (no #' + absentId + ')', r.reached.join('>'), 'chrome>rerender');
+        });
+      }
+
+      /* 4b · the DSP's accumulator, run from the shipped bytes. `commitRows` is still not called
+         by a headless lane (it stores to `localStorage` and moves the module's row table), so the
+         accumulator it owns is reached the same way as the panel switch above. Lift the
          arithmetic out of the source and run it: the sum, and the rule that a contribution with no
          counter makes the whole sum unknown rather than a partial. */
       var dspSrc = (env.sources && env.sources['hrvdex-dsp.js']) || '';

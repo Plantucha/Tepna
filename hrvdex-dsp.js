@@ -569,11 +569,17 @@
         _ui.setStatus('✅ Added ' + added + ' measurement' + (added === 1 ? '' : 's') + skip + ' — ' + allRows.length + ' total · ' + span + note);
       }
     }
-    /** @type {HTMLElement} */ (document.getElementById('uploadZone')).style.display = 'none';
-    /** @type {HTMLElement} */ (document.getElementById('emptyState')).style.display = 'none';
-    /** @type {HTMLElement} */ (document.getElementById('mainUI')).style.display = 'block';
-    var _pp = document.getElementById('profilePanel');
-    if (_pp) _pp.style.display = 'block';
+    /* A shell that lacks one of these panels skips that panel. An unguarded `.style` on a null
+       threw HERE, after the rows were stored and the status line painted, so the export bar, the
+       sidebar card and the re-render below never ran over a commit that had succeeded. */
+    const _show = (id, display) => {
+      const el = document.getElementById(id);
+      if (el) el.style.display = display;
+    };
+    _show('uploadZone', 'none');
+    _show('emptyState', 'none');
+    _show('mainUI', 'block');
+    _show('profilePanel', 'block');
     _hrvRefreshChrome();
     _ui.rerender();
   }
