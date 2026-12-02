@@ -327,7 +327,9 @@ function hrvPaintEmptyScope(doc, reg) {
   const res = hrvClearSurfaces(d, reg);
   const hero = d ? d.getElementById('heroWrap') : null;
   // Inline-styled on purpose, so no .src.html <style> edit is needed and buildHash stays put.
-  if (hero) hero.innerHTML = '<div class="hrv-empty-scope" style="padding:18px;text-align:center;color:var(--text);opacity:.8">' + HRV_EMPTY_SCOPE_MSG + '</div>';
+  // `escapeHTML` (dex-escape.js) holds the one sink rule: every interpolated string goes through it,
+  // even this module constant, so `xss-sink-gate` reads the sink and never an exemption.
+  if (hero) hero.innerHTML = '<div class="hrv-empty-scope" style="padding:18px;text-align:center;color:var(--text);opacity:.8">' + escapeHTML(HRV_EMPTY_SCOPE_MSG) + '</div>';
   return res;
 }
 

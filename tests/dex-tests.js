@@ -52282,7 +52282,14 @@
          null-check (which would let an absent ari throw or coerce). */
       T.ok('…it requires a MEASURED index instead', /ari\s*!=\s*null\s*&&\s*ari\s*>=\s*1/.test(rnd), 'expected `ari != null && ari >= 1`');
       /* The fall-through must still exist, or the fix trades a false green for a missing note. */
-      T.ok('an absent index falls through to the measured `score >= 45` note', /score\s*>=\s*45\)\s*note\s*=\s*'Balanced autonomic state/.test(rnd), 'the balanced-state fall-through is gone');
+      /* Shrike A1 (2026-12-02) hoisted the whole note ladder out of `renderHero` into `hrvHeroNote`,
+         so the fall-through now RETURNS the balanced note instead of assigning it. The contract this
+         leg guards is unchanged: an absent index must still reach a note. Both shapes pass. */
+      T.ok(
+        'an absent index falls through to the measured `score >= 45` note',
+        /score\s*>=\s*45\)\s*(note\s*=|return)\s*'Balanced autonomic state/.test(rnd),
+        'the balanced-state fall-through is gone'
+      );
       /* And the DSP guard this rests on must stay — if `d_ari` stopped being NaN on an absent row,
          the render change would be guarding a state that no longer occurs, and Finding 5's red would
          be back. Gated here because the two halves are only correct together. */
