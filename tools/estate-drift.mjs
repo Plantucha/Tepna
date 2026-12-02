@@ -197,14 +197,26 @@ export function diffFindings(prev, cur) {
   return { added: cur.filter((f) => !p.has(key(f))), cleared: prev.filter((f) => !c.has(key(f))) };
 }
 
-export function verdictOf({ status, findings, checked, excluded, scripts, reason }) {
+// An unread host is not drift: nothing on it was compared, so it cannot fail the criterion.
+// It goes to result.unread. With no drift finding the gate cannot decide, so the status is UNKNOWN.
+export function statusOf(findings, unread = []) {
+  const hosts = unread.map((u) => u.host).join(', ');
+  if (findings.length) {
+    const tail = unread.length ? `; ${unread.length} host(s) unread (${hosts})` : '';
+    return { status: 'FAIL', reason: `${findings.length} drift finding(s) across the estate${tail}` };
+  }
+  if (unread.length) return { status: 'UNKNOWN', reason: `no drift on the hosts that were read, but ${unread.length} host(s) could not be read (${hosts}), so the estate is undecided` };
+  return { status: 'PASS', reason: null };
+}
+
+export function verdictOf({ status, findings, checked, excluded, scripts, reason, unread = [] }) {
   const failReason = status === 'FAIL' && !reason && findings.length ? `${findings.length} finding(s); first: ${findings[0].detail}` : reason;
   const v = Verdict.make({
     gate: 'estate-drift',
     status,
     population: { checked, eligible: checked + excluded, excluded },
     criterion: { name: 'installed-units-match-tracked-copies', threshold: 0, unit: 'findings', direction: 'eq' },
-    result: status === 'NOT_RUN' ? null : { findings, scripts },
+    result: status === 'NOT_RUN' ? null : { findings, scripts, unread },
     evidence: ['tools/estate-drift.mjs', 'tools/systemd', 'capture-host/systemd', 'systemctl list-unit-files'],
     reason: failReason ?? null,
     producedBy: { tool: 'tools/estate-drift.mjs', commit: gitHead() },
@@ -309,6 +321,27 @@ export function selftest() {
   t('a NOT_RUN verdict validates and carries no result', Verdict.validate(v).ok && v.result === null);
   const vf = verdictOf({ status: 'FAIL', findings: f1, checked: 3, excluded: 1, scripts: {} });
   t('a FAIL verdict validates and carries its findings', Verdict.validate(vf).ok && vf.result.findings.length === 1);
+
+  // Tern F7: the Shrike probe read the rig (5 compared, 2 by design) and timed out on vigil.
+  const u1 = [{ host: 'vigil', detail: 'vigil: the installed set could not be read (timeout)' }];
+  const su = statusOf([], u1);
+  const vu = verdictOf({ ...su, findings: [], checked: 5, excluded: 2, scripts: {}, unread: u1 });
+  t(
+    'an unread vigil host alone is UNKNOWN over the rig units, held in result.unread',
+    Verdict.validate(vu).ok &&
+      vu.status === 'UNKNOWN' &&
+      /vigil/.test(vu.reason) &&
+      vu.population.checked === 5 &&
+      vu.population.eligible === 7 &&
+      vu.population.excluded === 2 &&
+      vu.result.findings.length === 0 &&
+      vu.result.unread?.length === 1 &&
+      vu.result.unread?.[0]?.host === 'vigil'
+  );
+  const sf = statusOf(f1, u1);
+  t('drift plus an unread host stays FAIL and names the unread host', sf.status === 'FAIL' && /1 drift finding/.test(sf.reason) && /vigil/.test(sf.reason));
+  const sp = statusOf([], []);
+  t('no drift and no unread host is PASS', sp.status === 'PASS' && sp.reason === null);
 
   const line = fail.length ? `estate-drift selftest · ${fail.length} of ${ran} FAILED` : `all ${ran} selftests passed`;
   return { ran, fail, line };
@@ -478,6 +511,7 @@ async function main() {
   const { scripts, findings: scriptFindings } = await rigScripts(rigInstalled);
   let findings = [...rigCmp.findings, ...scriptFindings];
   let checked = rigCmp.compared;
+  const unread = [];
   let excluded = rigCmp.byDesignSeen;
 
   if (process.env.TEPNA_ESTATE_VIGIL !== 'off') {
@@ -496,13 +530,12 @@ async function main() {
         if (rel.endsWith('.sh')) scripts[`/opt/tepna/capture-host/systemd/${rel}`] = hash;
       }
     } catch (e) {
-      findings.push({ host: 'vigil', unit: '-', kind: 'host', detail: `vigil: the installed set could not be read (${e.message})` });
+      unread.push({ host: 'vigil', detail: `vigil: the installed set could not be read (${e.message})` });
     }
   }
 
   findings.sort((a, b) => `${a.host}:${a.unit}:${a.kind}`.localeCompare(`${b.host}:${b.unit}:${b.kind}`));
-  const status = findings.length ? 'FAIL' : 'PASS';
-  const reason = findings.length ? `${findings.length} drift finding(s) across the estate` : null;
+  const { status, reason } = statusOf(findings, unread);
 
   if (argv.includes('--post')) {
     const p = resolveStatePath(ROOT, 'estate-drift.json');
@@ -521,13 +554,14 @@ async function main() {
     }
   }
 
-  const v = verdictOf({ status, findings, checked, excluded, scripts, reason });
+  const v = verdictOf({ status, findings, checked, excluded, scripts, reason, unread });
   if (asJson) process.stdout.write(`${JSON.stringify(v, null, 1)}\n`);
   else {
     console.log(`estate-drift · ${checked} unit(s) compared · ${excluded} by-design · ${Object.keys(scripts).length} script(s) hashed · ${findings.length} finding(s)`);
     for (const f of findings) console.log(`  ✕ ${f.kind.padEnd(9)} ${f.detail}`);
+    for (const u of unread) console.log(`  ? unread    ${u.detail}`);
   }
-  process.exit(findings.length ? 1 : 0);
+  process.exit(status === 'FAIL' ? 1 : status === 'UNKNOWN' ? 2 : 0);
 }
 
 if (isCliEntry(import.meta.url)) {
