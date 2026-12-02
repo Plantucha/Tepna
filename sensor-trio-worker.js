@@ -426,8 +426,8 @@ var HR_MIN = 30,
    HOUR and leaves the date alone. A refused stamp is `null`, and every caller below drops that row —
    it is never dated by a rolled instant (§∅). */
 function _mkTMs(Y, M, D, h, mi, se, ms) {
-  se = se || 0;
-  ms = ms || 0;
+  if (se === undefined) se = 0;
+  if (ms === undefined) ms = 0;
   var day0 = Date.UTC(Y, M - 1, D),
     dd = new Date(day0);
   if (dd.getUTCFullYear() !== Y || dd.getUTCMonth() !== M - 1 || dd.getUTCDate() !== D) return null;
