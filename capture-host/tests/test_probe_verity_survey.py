@@ -1191,3 +1191,110 @@ def test_a_dead_phase_is_recorded_with_the_EXCEPTION_TYPE_not_just_its_message(m
     _stub_phases(monkeypatch, failing={"capability"})
     out = _run(psv.survey("AA:BB", None, PPG, 1.0, None, True))
     assert out["phase_errors"]["capability"] == "RuntimeError: capability died"
+
+
+# ══ Tern batch 15 unit 3 (board #10966) · S1, S2, S3, S4, S6, S7 and the TLV tokenizer ═════════════
+
+
+def test_the_start_tlv_tokenizer_reads_a_one_byte_setting_and_a_zero_count():
+    """Setting 0x04 is one byte wide; every other id is two. A zero count still names its setting."""
+    cmd = bytes([0x02, 0x01, 0x04, 0x02, 0x16, 0x20, 0x00, 0x00])
+    assert psv._settings_from_start(cmd) == {"channels": [0x16, 0x20], "rate_hz": []}
+
+
+def test_the_start_tlv_tokenizer_drops_a_lone_trailing_id_and_keeps_the_rest():
+    """An id with no count byte after it is a stub: the complete setting before it survives."""
+    assert psv._settings_from_start(bytes([0x02, 0x01, 0x00, 0x01, 0x37, 0x00, 0x04])) == {"rate_hz": [55]}
+
+
+def test_the_start_tlv_tokenizer_keeps_a_value_whose_high_byte_is_present():
+    assert psv._settings_from_start(bytes([0x02, 0x01, 0x00, 0x01, 0x01, 0x01])) == {"rate_hz": [257]}
+
+
+def test_address_is_required(capsys):
+    """S1: a survey with no address would scan for nothing and write to whatever it found."""
+    with pytest.raises(SystemExit) as e:
+        psv.main([])
+    assert e.value.code == 2
+    assert "--address" in capsys.readouterr().err
+
+
+def test_the_default_recording_is_twenty_five_seconds(monkeypatch, capsys):
+    """S2: the default is a number nobody passed, so nothing observed it."""
+    seen = {}
+
+    async def fake(address, adapter, meas, seconds, pull_dir, do_write):
+        seen["seconds"] = seconds
+        return {"ok": True}
+
+    monkeypatch.setattr(psv, "survey", fake)
+    assert psv.main(["--address", "AA:BB"]) == 0
+    capsys.readouterr()
+    assert seen["seconds"] == 25.0
+
+
+def _capture_bleak(monkeypatch, client):
+    seen = {}
+
+    async def find(_a, timeout=0):
+        return object()
+
+    def make(dev, **kw):
+        seen.update(kw)
+        return client
+
+    monkeypatch.setattr(psv.BleakScanner, "find_device_by_address", find)
+    monkeypatch.setattr(psv, "BleakClient", make)
+    return seen
+
+
+def test_the_link_names_the_adapter_to_bluez_only_when_one_was_given(monkeypatch):
+    """S3: the call shape that is known to work. A named adapter travels as bluez={"adapter": …}; no
+    adapter passes an empty dict, never None and never a bare string."""
+    seen = _capture_bleak(monkeypatch, _Verity())
+    _run(psv.phase_identity("AA:BB", "hci1", {}))
+    assert seen == {"bluez": {"adapter": "hci1"}}
+    seen = _capture_bleak(monkeypatch, _Verity())
+    _run(psv.phase_identity("AA:BB", None, {}))
+    assert seen == {"bluez": {}}
+
+
+def test_a_long_recording_is_slept_through_in_at_most_120_seconds(monkeypatch):
+    """S7: the status-during read waits the requested time, capped at 120 s. A short request is slept
+    in full, so the cap is not a constant 120."""
+    slept = []
+
+    async def fake_sleep(s):
+        slept.append(s)
+
+    monkeypatch.setattr(psv.asyncio, "sleep", fake_sleep)
+    for seconds, want in ((500.0, 120.0), (7.0, 7.0)):
+        _patch_link(monkeypatch, _Verity())
+        slept.clear()
+        _run(psv.phase_record("AA:BB", None, PPG, seconds, {}))
+        assert want in slept and max(slept) <= 120.0, (seconds, slept)
+
+
+def _frames_at(offsets_s):
+    anchor = _dt.datetime.fromisoformat(STAMP)
+    return anchor, [(_ns(anchor) + int(o * 1e9)) for o in offsets_s]
+
+
+def _found(offset_s):
+    anchor, (ns,) = _frames_at([offset_s])
+    return psv.find_rec_frames(_rec_header(STAMP) + _frame(PPG, ns), anchor)
+
+
+def test_the_frame_window_runs_from_sixty_seconds_before_the_stamp_for_24_hours():
+    """S6: lo = stamp − 60 s and hi = lo + 24 h. Each edge is probed one second on each side."""
+    assert _found(-59) and not _found(-61)
+    hi = 24 * 3600 - 60
+    assert _found(hi - 1) and not _found(hi + 1)
+
+
+def test_a_session_tail_must_be_exactly_six_digits():
+    """S4: `strptime` reads "12005" as 12:00:05, so only the length check refuses a five-digit tail."""
+    e = _dt.datetime(2026, 8, 3, 12, 0, 5)
+    assert psv._session_matches("/pull/U_0_R_120005", e) is True
+    assert psv._session_matches("/pull/U_0_R_12005", e) is False, "five digits parse but are not a stamp"
+    assert psv._session_matches("/pull/U_0_R_1200055", e) is False, "seven digits are not a stamp"

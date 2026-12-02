@@ -551,3 +551,40 @@ def test_no_device_exits_nonzero_with_an_actionable_message(monkeypatch, capsys)
     monkeypatch.setattr(probe, "find_device", lambda: None)
     assert probe.main([]) == 1
     assert "dock on USB" in capsys.readouterr().out
+
+
+# ══ Tern batch 15 unit 3 (board #10966) · P1, P2, P6 ═════════════════════════════════════════════════
+
+
+def test_a_request_carries_packet_number_zero():
+    """P1: byte 2 of the request is the packet number of a first request, and a device that is sent
+    anything else waits for a packet that never comes. Nothing read it, so it could become 1 unseen."""
+    assert probe.build_request("/U/0/")[2] == 0x00
+
+
+def test_a_polar_vendor_id_with_a_wrong_product_id_is_not_the_polar(tmp_path, monkeypatch):
+    """P2: `vid in id and pid in id` becomes `or` and then ANY Polar device, or ANY device whose PID
+    happens to match, is opened as the dock. A Polar VID with the wrong PID, and the dock's PID under
+    another VID, must both find nothing."""
+    _hidraw_tree(tmp_path, monkeypatch, {"hidraw0": "HID_ID=0003:00000DA4:00000999\nHID_NAME=Polar other\n"})
+    assert probe.find_device() is None
+
+
+def test_the_dock_product_id_under_another_vendor_is_not_the_polar(tmp_path, monkeypatch):
+    _hidraw_tree(tmp_path, monkeypatch, {"hidraw0": "HID_ID=0003:00001050:00000008\nHID_NAME=Other\n"})
+    assert probe.find_device() is None
+
+
+def test_the_window_option_reaches_fetch_as_a_float(monkeypatch, capsys):
+    """P6: `--window 3` must arrive as 3.0. With `type=float` gone it arrives as the string "3", and
+    a string window fails only inside the select call, on the device."""
+    seen = {}
+
+    def fake_fetch(dev, path, window):
+        seen["window"] = window
+        return {"ok": True}
+
+    monkeypatch.setattr(probe, "fetch", fake_fetch)
+    assert probe.main(["--device", "/dev/hidraw0", "--window", "3"]) == 0
+    capsys.readouterr()
+    assert seen["window"] == 3.0 and isinstance(seen["window"], float)
