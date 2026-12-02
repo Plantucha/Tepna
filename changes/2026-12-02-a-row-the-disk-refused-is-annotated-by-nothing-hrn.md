@@ -15,3 +15,11 @@ The seam feeds stay unconditional. `write_hr` already feeds a device clock for a
 `_RunSidecar.close` wrote its trailer inside the same `try` as the per-channel final lines. That trailer is the line that says the file looked, and it is the only place `errors` ever reaches a reader. So one failed channel line took the whole census with it. The trailer now gets its own attempt, after those lines. It also reports that failure, because the `except` above it increments `errors` first.
 
 Four tests hold the four halves. Each refuses rows through a handle that raises. A hand plant proved each one: the three absence tests read red with the write result discarded. The trailer test reads red with the trailer back inside the finals' `try`.
+
+The diff put four `_RunSidecar` methods in the mutation gate's scope and it reported 63 survivors. 50 are
+killed by 17 new cases in `capture-host/tests/test_run_sidecar.py`: the sidecar's name and its resume, the
+recent-window bound, a sidecar whose open failed, `emit_run`'s stamping and its window-less rows, a gap run
+left at EOF, the undecided channel that releases what it buffered, the teardown error census, and both
+edges of the before-window. The remaining 13 are unreachable defaults and one dead declaration; each is
+declared in `capture-host/tools/mutate-equivalence.json` with an argument about the code, and the
+`writers.py` ratchet catches up with the file it guards.
