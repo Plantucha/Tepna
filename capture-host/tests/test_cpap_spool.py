@@ -92,10 +92,14 @@ def test_restart_resumes_from_the_last_committed_cursor_not_epoch(tmp_path):
 
 
 def test_cursors_are_verbatim_device_stamps_z_included(tmp_path):
+    """C3 (Tern batch 27): the old form of this test passed for any string, because T0 ends with Z.
+    The device's millisecond stamp must stay verbatim too."""
     root = str(tmp_path)
-    sync(root, scripted([(b"x", False, None)]), max_rounds=1)
+    ms = "2026-08-14T16:00:00.000Z"
+    sync(root, scripted([(b"x", True, ms), (b"y", False, None)]), max_rounds=2)
     row = sp.read_ledger(root)[0]
-    assert row["round"]["from"] == T0 and row["round"]["from"].endswith("Z")
+    assert row["round"]["from"] == T0 and row["committed_cursor"] == ms
+    assert sp.read_ledger(root)[1]["round"]["from"] == ms
     assert row["spool_type"] == "Summary"  # stream identity in every row (contract §3a)
     assert row["file"] in committed_files(root)  # row ⇒ named file exists
 
@@ -530,10 +534,10 @@ def test_a_bare_NUMBER_in_the_ledger_does_not_crash_the_restart_path(tmp_path):
     p = sp.ledger_path(root)
     os.makedirs(os.path.dirname(p), exist_ok=True)
     with open(p, "w", encoding="utf-8") as fh:
-        fh.write(json.dumps({"round_seq": 1, "committed_cursor": "2026-10-01T00:00:00"}) + "\n")
+        fh.write(json.dumps({"round_seq": 1, "committed_cursor": "2026-10-01T00:00:00Z"}) + "\n")
         fh.write("42\n")
     assert [type(r).__name__ for r in sp.read_ledger(root)] == ["dict"], "the non-object must not be read"
-    assert sp.last_committed_cursor(root) == "2026-10-01T00:00:00"
+    assert sp.last_committed_cursor(root) == "2026-10-01T00:00:00Z"
 
 
 def test_a_JSON_STRING_containing_the_key_names_does_not_MASQUERADE_as_a_committed_row(tmp_path):
@@ -549,12 +553,12 @@ def test_a_JSON_STRING_containing_the_key_names_does_not_MASQUERADE_as_a_committ
     p = sp.ledger_path(root)
     os.makedirs(os.path.dirname(p), exist_ok=True)
     with open(p, "w", encoding="utf-8") as fh:
-        fh.write(json.dumps({"round_seq": 1, "committed_cursor": "2026-10-01T00:00:00"}) + "\n")
+        fh.write(json.dumps({"round_seq": 1, "committed_cursor": "2026-10-01T00:00:00Z"}) + "\n")
         fh.write(json.dumps("committed_cursor round_seq") + "\n")
     rows = sp.read_ledger(root)
     assert [type(r).__name__ for r in rows] == ["dict"], f"a string was read as a row: {rows}"
-    assert sp.committed_rows(rows) == [{"round_seq": 1, "committed_cursor": "2026-10-01T00:00:00"}]
-    assert sp.last_committed_cursor(root) == "2026-10-01T00:00:00", "the real cursor must still win"
+    assert sp.committed_rows(rows) == [{"round_seq": 1, "committed_cursor": "2026-10-01T00:00:00Z"}]
+    assert sp.last_committed_cursor(root) == "2026-10-01T00:00:00Z", "the real cursor must still win"
 
 
 def test_a_LIST_line_is_skipped_too_and_the_real_rows_survive(tmp_path):
@@ -762,3 +766,61 @@ def test_a_re_served_committed_round_with_no_more_data_reports_no_new_data(tmp_p
     sync(root, scripted([(b"x", False, None)]))
     summary, _log = _sync_logged(root, [(b"x", False, None)])
     assert summary == {"rounds_committed": 0, "bytes": 0, "cursor": T0, "stopped": "no-new-data", "failure": None}
+
+
+# ── Tern batch 27, unit C3 ─────────────────────────────────────────────────────────────────────────
+# CLK-cpap_spool-1: no code checked the trailing Z, so an unzoned cursor became the restart point.
+# CLK-cpap_spool-2: the dedupe key is the raw cursor text, so one instant in two spellings committed
+# one round twice. A cursor with no trailing Z now stops the pass, wherever it comes from.
+UNZONED = ["2026-08-14T16:00:00", "2026-08-14T16:00:00+00:00", "2026-08-14T16:00:00z"]
+
+
+@pytest.mark.parametrize("bad", UNZONED)
+def test_a_next_address_with_no_trailing_Z_commits_nothing_and_stops_named(tmp_path, bad):
+    root = str(tmp_path)
+    seen = []
+    pull = scripted([(b"round-one", True, bad)])
+    summary = sync(root, pull, on_transition=lambda step, reason: seen.append((step, reason)))
+    assert summary == {
+        "rounds_committed": 0,
+        "bytes": 0,
+        "cursor": T0,
+        "stopped": "unzoned-cursor",
+        "failure": "protocol_failure",
+    }
+    assert _ledger_lines(root) == [] and committed_files(root) == []
+    assert seen == [("SYNCING", f"spool sync from {T0}"), ("ERROR", f"spool Summary: cursor {bad!r} has no trailing Z")]
+    assert len(pull.calls) == 1
+
+
+@pytest.mark.parametrize("bad", UNZONED)
+def test_an_unzoned_committed_cursor_stops_the_pass_before_any_pull(tmp_path, bad):
+    root = str(tmp_path)
+    sync(root, scripted([(b"a", False, None)]))
+    with open(sp.ledger_path(root), "a", encoding="utf-8") as fh:
+        fh.write(json.dumps({"round_seq": 1, "committed_cursor": bad, "round": {}}) + "\n")
+    seen = []
+    pull = scripted([(b"b", False, None)])
+    summary = sync(root, pull, on_transition=lambda step, reason: seen.append(step))
+    assert summary["stopped"] == "unzoned-cursor" and summary["cursor"] == bad
+    assert summary["rounds_committed"] == 0 and pull.calls == []
+    assert seen == ["SYNCING", "ERROR"]
+    assert len(_ledger_lines(root)) == 2, "the refused pass appends no line"
+
+
+def test_an_unzoned_epoch_start_stops_the_pass_before_any_pull(tmp_path):
+    pull = scripted([(b"a", False, None)])
+    summary = sync(str(tmp_path), pull, epoch_start="2026-08-01T00:00:00.000")
+    assert summary["stopped"] == "unzoned-cursor" and pull.calls == []
+
+
+def test_the_unzoned_stop_needs_no_transition_seam(tmp_path):
+    summary = sync(str(tmp_path), scripted([(b"a", True, "2026-08-14T16:00:00")]), on_transition=None)
+    assert summary["stopped"] == "unzoned-cursor"
+
+
+def test_zoned_cursor_reads_the_trailing_Z_only():
+    assert sp.zoned_cursor(T0) is True
+    assert sp.zoned_cursor("2026-08-01T00:00:00.000Z") is True
+    for bad in [*UNZONED, None, 20260814, "", ["2026-08-14T16:00:00Z"]]:
+        assert sp.zoned_cursor(bad) is False, bad
