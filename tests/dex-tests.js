@@ -42462,7 +42462,7 @@
          is a MEASURED zero — all 60 epochs are scorable and deep was never the largest posterior —
          and the engine initialises all four keys, so an absent key could not read as this. */
       T.eq('the five authored blocks score as the page’s own model reads them', JSON.stringify(res.stageCounts), JSON.stringify({ wake: 33, light: 2, deep: 0, REM: 25 }));
-      T.eq('every epoch is scorable', JSON.stringify(res.quality), JSON.stringify({ analyzablePct: 100, nUnscorable: 0 }));
+      T.eq('every epoch is scorable', JSON.stringify(res.quality), JSON.stringify({ analyzablePct: 100, nUnscorable: 0, scoredEpochs: 60, tailSec: 0 }));
       T.eq(
         'the architecture over 27 sleep epochs',
         JSON.stringify(res.architecture),
@@ -43670,7 +43670,7 @@
         ),
         JSON.stringify([null, 'partial-hole', null])
       );
-      T.eq('the other two epochs still score', JSON.stringify(res.quality), JSON.stringify({ analyzablePct: 66.7, nUnscorable: 1 }));
+      T.eq('the other two epochs still score', JSON.stringify(res.quality), JSON.stringify({ analyzablePct: 66.7, nUnscorable: 1, scoredEpochs: 2, tailSec: 0.023 }));
       T.eq('the provenance the frame carried through compute', JSON.stringify([res.channel, res.source, res.fs, res.durSec, res.unit]), JSON.stringify(['left-ear', 'muse-raw', 256, 90, null]));
     });
 
