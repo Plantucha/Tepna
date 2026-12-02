@@ -762,7 +762,7 @@ self.onmessage = async (e) => {
     <div class="q-grid">
       <div class="q-stat">${evBadge('Analyzable')}<div class="q-val ${sc(r.analyzablePct, 90, 75)}">${pv(r.analyzablePct, '%')}</div><div class="q-lbl">Analyzable</div><div class="q-sub">clean-beat × coverage</div></div>
       <div class="q-stat">${evBadge('Beat coverage')}<div class="q-val ${sc(r.coveragePct, 90, 75)}">${pv(r.coveragePct, '%')}</div><div class="q-lbl">Beat coverage</div><div class="q-sub">${r.activeMin} of ${r.spanMin} min span${r.nGaps ? ` · ${r.nGaps} gap${r.nGaps === 1 ? '' : 's'}` : ''}</div></div>
-      <div class="q-stat">${evBadge('Correction rate')}<div class="q-val ${scLo(r.correctionRate, 3, 8)}">${pv(r.correctionRate, '%')}</div><div class="q-lbl">Correction rate</div><div class="q-sub">${r.nCorrected.toLocaleString()} of ${r.nBeats.toLocaleString()}${r.nEctopyCorrected ? ' · ' + r.nEctopyCorrected + ' ectopic' : ''}</div></div>
+      <div class="q-stat">${evBadge('Correction rate')}<div class="q-val ${scLo(r.correctionRate, 3, 8)}">${pv(r.correctionRate, '%')}</div><div class="q-lbl" title="The interval filter's own count of corrected intervals that looked ectopic (a jump from the local median). The Ectopy card counts beats the N / PVC / PAC classifier labelled, so the two counts measure different things and are not expected to agree.">Correction rate</div><div class="q-sub">${r.nCorrected.toLocaleString()} of ${r.nBeats.toLocaleString()}${r.nEctopyCorrected ? ' · ' + r.nEctopyCorrected + ' interval-filter ectopy' : ''}</div></div>
       <div class="q-stat">${evBadge('Mean SQI')}<div class="q-val ${r.meanSQI >= 0.7 ? 'ok' : r.meanSQI >= 0.5 ? 'warn' : 'bad'}">${r.meanSQI}</div><div class="q-lbl">Mean SQI</div><div class="q-sub">→ Ganglior conf</div></div>
     </div>
     ${r.lowCoverage ? `<div class="q-note" style="color:var(--amber);border:1px solid rgba(255,184,77,.25);background:rgba(255,184,77,.06);border-radius:8px;padding:10px 12px;margin-bottom:10px">⚠ <b>Low coverage:</b> beats span ${r.spanMin} min but only ${r.activeMin} min is continuously covered — ${r.gapMin} min of off-body / dropout across ${r.nGaps} gap${r.nGaps === 1 ? '' : 's'}. All metrics describe the usable signal only; duration and tier use active time, not the raw span.</div>` : ''}
@@ -920,7 +920,7 @@ self.onmessage = async (e) => {
       for (let i = 0; i < hs.length; i += stepC) pts.push({ x: i / 60, y: hs[i] });
       const marks = r.cvhr.events.map((e) => e.sec / 60);
       $('cvhrBody').innerHTML =
-        `<div class="mini-h">Smoothed HR with cyclic-variation events <span class="mini-sub">${r.cvhr.events.length} surges · index ${r.cvhr.index}/h</span></div>` +
+        `<div class="mini-h">Smoothed HR with cyclic-variation events <span class="mini-sub">${r.cvhr.events.length} surges · index ${r.cvhr.index}/h · axis spans this 1 Hz smoothed series' own minimum and maximum, so it can reach past the per-epoch mean HR range</span></div>` +
         UI.lineChart(pts, UI.COLORS.amber, { W: 680, H: 150, marks, xfmt: (x) => (x / 60).toFixed(1) + 'h', yfmt: (y) => y.toFixed(0) + ' bpm' }) +
         /* The "Est. AHI ≈ N /h · Moderate" pill that stood here is retired (§10). The two pills that
            remain state provenance rather than a clinical grade. */
@@ -981,9 +981,9 @@ self.onmessage = async (e) => {
     }
 
     $('crcBody').innerHTML =
-      `<div class="mini-h">Phase-averaged HR over the respiratory cycle <span class="mini-sub">RSA — inspiratory rise vs expiratory fall</span></div>` +
+      `<div class="mini-h">Phase-averaged HR over the respiratory cycle <span class="mini-sub">RSA — inspiratory rise vs expiratory fall · one 0–360° cycle drawn twice so the seam is visible</span></div>` +
       (pts.length > 4
-        ? UI.lineChart(pts, ratioCol, { W: 680, H: 150, xfmt: (x) => x.toFixed(0) + '°', yfmt: (y) => y.toFixed(0) + ' bpm' })
+        ? UI.lineChart(pts, ratioCol, { W: 680, H: 150, xfmt: (x) => (x % 360).toFixed(0) + '°', yfmt: (y) => y.toFixed(0) + ' bpm' })
         : `<div class="q-note" style="padding:18px 8px;text-align:center">RSA phase curve unavailable — too few clean respiratory cycles.</div>`) +
       `<div class="gang-summary" style="margin-top:10px">
          <div class="gang-pill" style="border-color:${ratioCol};color:${ratioCol}">${c.rsaEfficiencyRatio != null ? `<b>RSA efficiency ${c.rsaEfficiencyRatio}</b> insp:exp HR · higher = stronger` : 'RSA efficiency — <b>no estimate</b>'}</div>
@@ -1317,6 +1317,19 @@ self.onmessage = async (e) => {
       /* Built from nodes, not from an innerHTML template. xss-sink-gate flags every added
          innerHTML line whose interpolation it cannot parse, and it is right to: the escape it
          asks for would not protect the style attribute this chip needs anyway. */
+      /* Each share is rounded to a whole percent on its own, so Deep + Light + REM can read 101. */
+      if (r.totSleep) {
+        const roundedSum = ['Deep', 'Light', 'REM'].reduce((t, st) => t + Math.round((sm[st] / r.totSleep) * 100), 0);
+        if (roundedSum !== 100) {
+          const note = document.createElement('div');
+          note.className = 'sl-stat';
+          const nt = document.createElement('span');
+          nt.className = 'sl-pct';
+          nt.textContent = `Shares are rounded to whole percents and add to ${roundedSum}%.`;
+          note.append(nt);
+          $('sleepStats').append(note);
+        }
+      }
       if (r.unstagedMin > 0) {
         const chip = document.createElement('div');
         chip.className = 'sl-stat';
@@ -1347,7 +1360,7 @@ self.onmessage = async (e) => {
       const esc = r.surgeEsc;
       $('stabilityBody').innerHTML =
         `<div class="mini-h">bσ(ln RMSSD) — within-window instability across the night <span class="mini-sub">slope ${slopeArrow} ${hs.sigma_lnRMSSD_slope}/h over ${hs.nWindows} windows</span></div>` +
-        UI.lineChart(pts, sevColor, { W: 680, H: 150, xfmt: (x) => x.toFixed(1) + 'h' }) +
+        UI.lineChart(pts, sevColor, { W: 680, H: 150, xfmt: (x) => x.toFixed(1) + 'h', yfmt: (y) => y.toFixed(2) }) +
         `<div class="gang-summary" style="margin-top:10px">
            <div class="gang-pill" style="border-color:${sevColor};color:${sevColor}"><b>${hs.classification}</b></div>
            <div class="gang-pill">bσ slope <b>${hs.sigma_lnRMSSD_slope}</b>/h</div>
