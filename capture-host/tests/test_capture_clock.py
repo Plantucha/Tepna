@@ -434,7 +434,7 @@ def test_an_absorbed_backward_step_is_reported_with_its_size(monkeypatch):
     clk.step(-30.0)
     capture._now()
     assert capture.absorbed_shift_sec() == pytest.approx(-30.0, abs=0.01), (
-        "the session is 30 s behind civil time and must say so"
+        "the session's stamps run 30 s AHEAD of civil time — civil is the stamp plus this value"
     )
 
 

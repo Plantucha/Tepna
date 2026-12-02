@@ -2709,8 +2709,10 @@ class HostClockLogWriter:
         # chrony_skew_ppm = clock-frequency precision (ppm error bound), chrony-only, blank on timesyncd.
         # timebase = the RATE reference this capture is analysed on, 'device-crystal' | 'host-disciplined'
         # (host_clock.timebase_decision); the Stage-3 decision, recorded per capture (O2RING-ADAPTIVE-TIMEBASE).
-        # capture_absorbed_sec = seconds this session is deliberately behind civil time, so every absolute
-        # stamp in the night is off by that much (`capture.absorbed_shift_sec`). It reached the daemon
+        # capture_absorbed_sec = how far this session's stamps sit from civil time, so every absolute
+        # stamp in the night is off by that much (`capture.absorbed_shift_sec`, which owns the sign
+        # rule: civil time is the stamp PLUS this value, so a DST fall-back — the measured case — holds
+        # −3600 here and the stamps run an hour AHEAD of civil, not behind it). It reached the daemon
         # status surface and NO night artifact, which tells an operator and tells no downstream consumer
         # (CAPTURE-HOST-DEEP-AUDIT-FOLLOWUPS-II §3's named remainder). ZERO IS A MEASUREMENT HERE, not an
         # absence: zero is the steady state, and a blank cell means the poller never set the key.

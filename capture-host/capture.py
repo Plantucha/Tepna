@@ -221,8 +221,10 @@ _anchor_mono: float = 0.0
 _anchor_utcoff: _dt.timedelta = _dt.timedelta(0)  # UTC offset in force when we anchored
 _civil_shift: float = 0.0  # seconds ABSORBED since the anchor rather than applied: a DST relabelling,
 # or (since FOLLOWUPS §3) a BACKWARD wall-clock step that would have rewound an
-# open recording. Non-zero means this session's stamps are deliberately in an
-# older frame — monotonic, but absolute time is off by this much.
+# open recording. Non-zero means this session's stamps are deliberately in the
+# anchor's frame — monotonic, but absolute time is off by this much. SIGN: civil
+# time is the stamp PLUS this value, so a fall-back (the measured case) holds
+# −3600 and stamps AHEAD of civil. `absorbed_shift_sec` carries the whole rule.
 
 
 def _utcoffset(when: _dt.datetime) -> _dt.timedelta:
@@ -269,8 +271,22 @@ def reset_clock_anchor(reason: str = "") -> None:
 
 
 def absorbed_shift_sec() -> float:
-    """Seconds this session is deliberately behind civil time, and therefore how wrong its ABSOLUTE
+    """How far this session's stamps sit from civil time, and therefore how wrong its ABSOLUTE
     stamps are. Zero in the steady state.
+
+    🔴 THE SIGN RULE: **add this value to a capture stamp to get civil time.** `device_clock_now` IS
+    that addition, and it is the only form to trust — a direction word alone is wrong half the time,
+    because both absorbers can fire either way:
+
+    | what moved | `absorbed_shift_sec()` | the stamps are |
+    |---|---|---|
+    | fall-back relabelling, or a backward wall-clock step | NEGATIVE (−3600 s at a fall-back) | AHEAD of civil time |
+    | spring-forward relabelling | POSITIVE (+3600 s) | BEHIND civil time |
+
+    Measured 2026-11-01 and recorded in `device_clock_now`: a session anchored before the 02:00
+    fall-back read 05:43:05 EST and stamped 06:43:05 — an hour AHEAD, with the value at −3600. The
+    fall-back is the measured case, so "behind" was the wrong word here and at `writers.py`'s
+    `capture_absorbed_sec` comment until Tern batch 44 K5 (board #11266).
 
     Surfaced because the alternative is a silent trade. `_now()` absorbs a DST relabelling, and now a
     backward wall-clock step, to keep an open recording monotonic — the right call, since a rewind
@@ -322,6 +338,16 @@ def _boot_id() -> str | None:
 
 
 def _now() -> _dt.datetime:
+    """THE CAPTURE AXIS: monotonic inside one session, and not necessarily civil time.
+
+    🔴 THIS ANSWER CAN BE OFF CIVIL TIME, deliberately. It absorbs a DST relabelling and a backward
+    wall-clock step so that an open recording never rewinds, which keeps every file of the session in
+    the frame it anchored in. `absorbed_shift_sec()` says by how much, under the sign rule there:
+    `civil == _now() + absorbed_shift_sec()`.
+
+    🔴 **A STAMP THAT LEAVES THIS HOST TAKES `device_clock_now()`, NEVER THIS ONE.** A device RTC does
+    not share our frame, so a pushed stamp carries the shift into captured data, where no later reader
+    can see it as a frame at all (row 2026-11-01-the-ring-rtc-push-carries-the-absorbed-dst-shift)."""
     global _civil_shift
     # Bind a LOCAL rather than re-reading the global. `_anchor_wall` is `datetime | None`, and mypy
     # cannot narrow a global across the `_reanchor()` call that sets it — so the add below read as

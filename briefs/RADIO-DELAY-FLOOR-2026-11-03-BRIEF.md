@@ -319,8 +319,10 @@ the arm is now a corpus question and not a method question. A band decision wait
 
 ### 5c · Fixed 2026-11-04 (Heron): the sidecar now writes in ONE offset frame, and the archive does not
 
-§5b measured the disagreement; `radioclock.run` now anchors a `localstamp.CivilFrame` on its first row
-and renders every stamp in that offset. A fall-back night therefore counts on past `02:00` instead of
+§5b measured the disagreement; `radioclock.run` now anchors a `localstamp.CivilFrame` on the first row
+of EACH FILE and renders every stamp of that file in that offset. (One frame per RUN shipped first, and
+this service runs for days: every night after a transition then read an hour out until a restart. Tern
+batch 44 K4, board #11266, made it one frame per file.) A fall-back night therefore counts on past `02:00` instead of
 repeating `01:00`, which is the discipline `capture._now()` already keeps for the sample streams
 (`capture.py` §A1 rule 1). The run telemetry carries `civil_frame`, so a night that crossed a
 transition names the frame and the row count instead of reframing its rows in silence. Invariant 1 holds:

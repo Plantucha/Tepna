@@ -526,6 +526,22 @@ def test_a_frame_counts_the_rows_the_live_zone_disagreed_with(new_york):
     }, "offset_s names the frame the file is IN, which a reader needs to recover instants"
 
 
+def test_peek_renders_what_civil_renders_and_COUNTS_NOTHING(new_york):
+    """🔴 A render that DECIDES is not a written row — Tern batch 44 K4 (board #11266). `radioclock.run`
+    renders a row in the OPEN file's frame to find out whether the civil date rolled. A row that then
+    goes to a new file, in a frame anchored on itself, never read an hour from the wall clock, so
+    counting it would add one shifted row at every roll after a transition — and `shifted_rows` is read
+    as "rows that are deliberately an hour off". `civil` is `peek` plus the count, so one renderer
+    serves both and they cannot drift apart."""
+    seam = _seam_instant()
+    frame = L.CivilFrame(seam - 60)
+    assert frame.peek(seam + 7200).strftime("%H:%M:%S") == "04:00:00", "the anchored offset, counting on"
+    assert frame.peek(seam + 7200) == frame.peek(seam + 7200)
+    assert frame.shifted_rows == 0, "two peeks past the seam, and the telemetry says nothing happened"
+    assert frame.civil(seam + 7200) == frame.peek(seam + 7200), "one renderer: civil IS peek plus the count"
+    assert frame.shifted_rows == 1, "the written row counts, and only it"
+
+
 def test_a_frame_in_a_zone_without_DST_is_exactly_the_plain_render(utc):
     """Outside a transition the frame must be a no-op — the same bar the fold resolver is held to."""
     seam = _seam_instant()
