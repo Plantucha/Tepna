@@ -1587,7 +1587,7 @@ def test_the_hat_column_no_longer_promises_three_corners_in_its_own_name():
 
 
 def test_ecg_ppg_and_motion_clicks_carry_their_own_streams_validity_sidecars(tmp_path):
-    """Nights click -> ECGDex/PPGDex/MotionDex/OxyDex handed the ingest list alone, so the app counted unmeasured
+    """Nights click -> ECGDex/PPGDex/MotionDex handed the ingest list alone, so the app counted unmeasured
     minutes as covered (2026-11-22: ECGDex 99.9 % while `_ECGRUNS` said 31 min unmeasured). EXECUTED over the
     index's own row: each node gets the RUNS/SEAMS companion of ITS streams, no other stream's, and the
     per-device chip keeps only its device's companions."""
@@ -1641,6 +1641,6 @@ def test_ecg_ppg_and_motion_clicks_carry_their_own_streams_validity_sidecars(tmp
     assert side("e") == sorted(n for n in names if "_ECG" in n or "H10_02849638_20260919220000_ACC" in n)
     assert side("p") == ["Polar_VeritySense_0C301E3F_20260919220000_PPGRUNS.txt"]
     assert side("m") == sorted(n for n in names if "_ACC" in n)
-    assert [os.path.basename(f) for f in got["o"] if "RUNS" in f or "SEAMS" in f] == [
-        "Wellue_O2Ring-S_S8AW2100_20260919220000_SPO2RUNS.csv"
-    ], got["o"]
+    # OxyDex gets none: no writer leaves a `_SPO2RUNS.csv`, so the node is not in SIDE_NODES. The fixture
+    # file is here only to pin that a name nobody writes is not handed over on a guess.
+    assert [os.path.basename(f) for f in got["o"] if "RUNS" in f or "SEAMS" in f] == [], got["o"]

@@ -3091,7 +3091,8 @@ def test_a_whole_night_folder_publishes_the_rings_three_companions_and_ingests_n
     stamp = "20260919220000"
     ring = f"Wellue_O2Ring-S_S8AW2100_{stamp}"
     companions = (f"{ring}_OXYFRAME.txt", f"{ring}_RTCLOG.csv", f"{ring}.meta.json")
-    for name in companions + (f"{ring}_SPO2RUNS.csv",):
+    others = ("Polar_H10_02849638_20260919220000_ECG.txt.meta.json", "recording.meta.json")  # not the ring's
+    for name in companions + others + (f"{ring}_SPO2RUNS.csv",):
         _w(os.path.join(d, name), "a;b\n")
     e = ni.night_entry(os.path.join(root, "captures"), d)
     want = sorted("2026-09-19/" + n for n in companions + (f"{ring}_SPO2RUNS.csv",))
@@ -3101,3 +3102,12 @@ def test_a_whole_night_folder_publishes_the_rings_three_companions_and_ingests_n
     assert e["OxyDex"]["files"] == [f"2026-09-19/{ring}_SPO2.csv"], "one ring recording, not two"
     # the ring's PPG companion keeps its own cell; the new globs claim nothing outside the three classes
     assert not any(f.endswith("_PPG.txt") for f in e["sidecars"])
+
+
+def test_every_companion_table_carries_one_glob_per_tree_of_the_edf_alternatives():
+    """`night_entry` reads `COMPANIONS[node][tree]`, where `tree` indexes the node's EDF alternatives. A third tree
+    added to `CPAP_EDF` alone would turn the next night on the box into an IndexError (Heron, #6539)."""
+    assert len(ni.CPAP_CLOCK) == len(ni.CPAP_EDF) == len(ni.CPAP_BRP)
+    for node in ni.COMPANIONS:
+        alts = [p for p in ni.NODES[node][0] if isinstance(p, tuple)]
+        assert alts and len(ni.COMPANIONS[node]) == len(alts[0]), node

@@ -158,9 +158,15 @@ SIDECAR: tuple[str, ...] = (
     # superset of the SpO2 CSV, `oxydex-dsp.js` DELIMITER), so handing it beside the night's SPO2.csv would
     # load one night twice: the doubling `CPAP_EDF` documents. The field names the file; no node's ingest
     # list and no click carries it.
+    #
+    # 🔴 THE ENVELOPE GLOB NAMES THE RING. `.meta.json` is written by at least four sites (per-stream envelopes
+    # for the H10 and Verity, one per finished CPAP session, and a stampless `recording.meta.json`), and a bare
+    # `*.meta.json` claimed all of them: 13 sidecars on a suite night where the comment named three files
+    # (Heron's measurement on #6539). OxyDex reads the ring's; the other classes stay unpublished until a
+    # reader needs them.
     "*_OXYFRAME.txt",
     "*_RTCLOG.csv",
-    "*.meta.json",
+    "Wellue_O2Ring-S_*.meta.json",
 )
 
 
