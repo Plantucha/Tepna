@@ -339,6 +339,10 @@
       }
     ],
     "impression": "Moderate burden: HB rate 14.2 %-min/hr, SBII 64.317 %²·min/hr.",
+    "impressionCites": [
+      "Hypoxic Burden",
+      "SBII"
+    ],
     "overallScore": 9
   },
   "odi4": {
@@ -380,8 +384,8 @@
       },
       "sourceChannel": "O2Ring:spo2",
       "code": {
-        "manifestHash": "e0ede092d0bf",
-        "computeHash": "fe32bf069304"
+        "manifestHash": "ed4a04441a6c",
+        "computeHash": "782ec16302fa"
       },
       "evidence": {
         "envelopeRef": null,
@@ -409,8 +413,8 @@
       },
       "sourceChannel": "O2Ring:spo2",
       "code": {
-        "manifestHash": "e0ede092d0bf",
-        "computeHash": "fe32bf069304"
+        "manifestHash": "ed4a04441a6c",
+        "computeHash": "782ec16302fa"
       },
       "evidence": {
         "envelopeRef": null,
@@ -438,8 +442,8 @@
       },
       "sourceChannel": "O2Ring:spo2",
       "code": {
-        "manifestHash": "e0ede092d0bf",
-        "computeHash": "fe32bf069304"
+        "manifestHash": "ed4a04441a6c",
+        "computeHash": "782ec16302fa"
       },
       "evidence": {
         "envelopeRef": null,
@@ -467,8 +471,8 @@
       },
       "sourceChannel": "O2Ring:spo2",
       "code": {
-        "manifestHash": "e0ede092d0bf",
-        "computeHash": "fe32bf069304"
+        "manifestHash": "ed4a04441a6c",
+        "computeHash": "782ec16302fa"
       },
       "evidence": {
         "envelopeRef": null,
