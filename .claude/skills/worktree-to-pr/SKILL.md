@@ -10,8 +10,11 @@ Sequence only; rules live in `CLAUDE.md` §👥.1, §👥.2 and §📌.
 0. Read the open PRs and the last merges: `gh pr list --state open` and `git log --oneline origin/main -10`.
    Pick work whose files are far from what is in flight. Two PRs on one DSP make a fixture stale with no
    git conflict. Finish your open PR before you start the next one.
-1. `git worktree add ../wt-<task>-<3 chars> -b claude/<task>-<3 chars> origin/main`. The per-session
-   suffix stops two sessions deriving one branch name for one defect.
+1. `node tools/wt-new.mjs <task>-<3 chars>`. It creates branch `claude/<task>-<3 chars>` from
+   `origin/main` in `/srv/data/wt/wt-<task>-<3 chars>` and links `node_modules`. It refuses a disk
+   without room. Do not use `git worktree add ../wt-…`: those trees filled the root disk twice
+   (2026-12-01, 2026-12-02). The per-session suffix stops two sessions deriving one branch name for
+   one defect.
 2. Work there. Never write a file in the shared root checkout: the sync timer cannot fast-forward it
    when a root file also moved on main. Stage by **explicit path** only — the blanket forms are hook-denied in a shared
    checkout, and unrecognised files are another session's work unit.
