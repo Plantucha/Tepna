@@ -3650,22 +3650,30 @@ def selftest() -> int:
     if [x["key"] for x in _missing["not_decided"]] != ["a"]:
         fail(f"  selftest FAIL: an absent mutant must read not_decided, got {_missing}")
     # THE SECOND PLANT: a key ANOTHER MODULE generated is not this entry's own mutant. `generated`
-    # carried keys alone, so the test above read "this run generated it" over a module the run never
-    # mutated, and the run REFUSED a mutant that was never in scope (#6484, board #10956). Both
-    # buckets are checked: the refusing one must empty, and the entry must land in `orphaned`, which
-    # is the sentence a reader of an out-of-scope entry needs.
-    # BOTH BUCKETS IN ONE COMPARISON, and not two `if`s. The refusing bucket must EMPTY and the
-    # entry must land in `orphaned`, which is the sentence an out-of-scope entry owes its reader. A
-    # separate `if` on the empty bucket is a branch no stub can take from the other side, so it
-    # reads as uncovered while saying nothing more: a tuple still fails on either half alone.
-    _stranger = classify([dict(E[0], module="mine.py")], [], set(), generated={("theirs.py", "a")})
-    _stranger_got = ([x["key"] for x in _stranger["not_decided"]], [x["key"] for x in _stranger["orphaned"]])
-    if _stranger_got != ([], ["a"]):
-        fail(f"  selftest FAIL: a stranger module's mutant was not out of scope: {_stranger_got} != ([], ['a'])")
-    # And the entry's OWN module still refuses, or the two lines above would only disable the bucket.
-    _own = classify([dict(E[0], module="mine.py")], [], set(), generated={("mine.py", "a")})
-    if [x["key"] for x in _own["not_decided"]] != ["a"]:
-        fail(f"  selftest FAIL: the entry's own generated mutant stopped reading not_decided: {_own}")
+    # carried keys alone, so the test read "this run generated it" over a module the run never
+    # mutated, and the run REFUSED a mutant that was never in its scope (#6484, board #10956).
+    #
+    # ONE CALL, THREE BUCKETS, AND EVERY ARGUMENT OBSERVABLE. Two rows share the key `a` and differ
+    # only in their module, so the pair decides which of them the run generated. A third row rides
+    # an attributed kill, which is what makes `killed` readable here — a separate call with an empty
+    # `killed` and an empty expectation observes neither argument, and the gate measured that: the
+    # first shape of this pin left ten survivors in this function, among them `generated=None`,
+    # `killed=None` and a vacuous comprehension over a bucket that is empty in the passing case.
+    # THE EXPECTATION IS WRITTEN OUT, never derived from `_scope_rows`: a mutant edits the rows, so
+    # a derived expectation would move with them and the comparison would pass both ways.
+    _scope_rows = [
+        _eq_row("a", "no-distinguishing-input", module="mine.py"),
+        _eq_row("a", "no-distinguishing-input", module="theirs.py"),
+        _eq_row("z", "no-distinguishing-input", module="mine.py"),
+    ]
+    _scope = classify(_scope_rows, [], {"z"}, generated={("mine.py", "a")})
+    # `.get` ON THE MODULE, because a stub in the fault table above injects a row that carries only
+    # a key, and a subscript would raise there instead of letting that row's own check speak.
+    _scope_got = tuple(
+        sorted((x.get("module"), x["key"]) for x in _scope[b]) for b in ("not_decided", "orphaned", "refuted")
+    )
+    if _scope_got != ([("mine.py", "a")], [("theirs.py", "a")], [("mine.py", "z")]):
+        fail(f"  selftest FAIL: the generated pair is not read per module: {_scope_got}")
     # And a kill mutmut calls a kill but pytest called an internal error is NOT a detection. TWO
     # separate checks, not one `or`: with a single condition, `or` → `and` never fires and no fault
     # that breaks ONE half can show it. Each also pins the REASON, because the boolean alone is true
