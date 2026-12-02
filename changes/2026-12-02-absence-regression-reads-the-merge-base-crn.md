@@ -8,4 +8,6 @@ brief: none
 
 The full-tree scan keeps its range, because its base is the empty tree and has no merge base. Three new selftest legs build a real repository and pin both forms.
 
+`tools/xss-sink-gate.mjs` read the same two-dot range, so a sink that `main` removed read as a sink the branch added. It now reads the merge-base range too, with the same three selftest legs.
+
 Fleet-Session: Crane
