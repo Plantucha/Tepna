@@ -3184,7 +3184,10 @@ def test_adapter_watchdog_stops_after_the_power_cycle_cap(monkeypatch, caplog):
     give_ups = [
         r
         for r in caplog.records
-        if "STILL wedged after 1 power-cycles" in r.getMessage() and "stopping auto-recovery" in r.getMessage()
+        # The line reports `cycles`, not `max_adapter_cycles`, and names what it could not do (Tern
+        # batch 32 row A3): L2 can now be REFUSED for a pin `select` cannot aim at, and the old
+        # wording would then have claimed power-cycles that never ran.
+        if "wedged after 1 power-cycle(s)" in r.getMessage() and "stopping auto-recovery" in r.getMessage()
     ]
     assert len(give_ups) == 1, [r.getMessage() for r in caplog.records]
     assert give_ups[0].levelno == logging.ERROR

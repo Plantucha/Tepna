@@ -185,23 +185,45 @@ async def bluez_address(adapter_mac: str | None) -> str | None:
     BlueZ's D-Bus view. Unresolvable ⇒ the configured value, unchanged and WARNED — the failure then
     reads `Controller X not available` in the transcript instead of vanishing; refusing outright would
     turn a resolver hiccup into a strap that never bonds."""
+    addr, listed = await _resolve_bluez(adapter_mac)
+    if not listed:
+        log.warning(
+            "bonding: adapter %s is not an address BlueZ lists — bluetoothctl `select` will fall "
+            "through to the default controller",
+            adapter_mac,
+        )
+    return addr
+
+
+async def _resolve_bluez(adapter_mac: str | None) -> "tuple[str | None, bool]":
+    """(the address to hand `select`, whether BlueZ LISTS it). SILENT: each caller decides what to say.
+
+    One resolver, two readings of its failure. `bluez_address` above keeps the lenient one and warns,
+    because refusing outright would turn a resolver hiccup into a strap that never bonds. A caller
+    about to do something DISRUPTIVE needs the fact itself, and `bluez_lists` gives it that."""
     if not adapter_mac:
-        return None
+        return None, True  # unpinned: the default controller IS the intended target
     key = adapter_mac.upper()
     by_bluez = await link_rssi.dbus_hci()
     if key in by_bluez:
-        return key
+        return key, True
     hci = await link_rssi.resolve_hci(key, refresh=True)
     if hci:
         for addr, name in by_bluez.items():
             if name == hci:
-                return addr
-    log.warning(
-        "bonding: adapter %s is not an address BlueZ lists — bluetoothctl `select` will fall "
-        "through to the default controller",
-        adapter_mac,
-    )
-    return adapter_mac
+                return addr, True
+    return adapter_mac, False
+
+
+async def bluez_lists(adapter_mac: str | None) -> bool:
+    """Whether `bluetoothctl select` would really AIM at the configured adapter.
+
+    True when nothing is pinned, and when the resolution finds the pin in BlueZ's own view. FALSE
+    means `select` prints `Controller ... not available` and bluetoothctl CARRIES ON ON THE DEFAULT
+    CONTROLLER — so a caller that is about to power-cycle "the pinned radio" would cycle a healthy
+    one. A pinned radio that leaves the bus is exactly that state, and the watchdog's L2 rung reads
+    this before it resets anything (capture.py, Tern batch 32 row A3)."""
+    return (await _resolve_bluez(adapter_mac))[1]
 
 
 async def select_line(adapter_mac: str | None) -> str:
