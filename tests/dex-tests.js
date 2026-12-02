@@ -8092,6 +8092,30 @@
       T.eq('desat depth · a 6 % desat reads conf 0.70 (0.45 + 6/24)', confOf('desat_event'), 0.7);
       /* conf = 0.4 + min(rise,40)/80 = 0.4 + 20/80 = 0.65; the /40 mutant lifts it to the 0.90 clamp. */
       T.eq('arousal rise · a 20 bpm rise reads conf 0.65 (0.4 + 20/80)', confOf('autonomic_arousal'), 0.65);
+      // D-1/D-2 (Tern batch 7): a fractional stamp is placed, and a startEpochMs of 0 is a real instant.
+      var envD = I.normalizeFile(
+        { schema: { name: 'ganglior.node-export', node: 'ECGDex' }, recording: { startEpochMs: t0 }, ganglior_events: [{ t: '23:15:00.5', impulse: 'x', node: 'ECGDex', conf: 0.9 }] },
+        'ecgdex_frac_night.json'
+      );
+      var evD = envD && envD.recs && envD.recs[0] && envD.recs[0].events;
+      T.eq('D-1 · an event stamped 23:15:00.5 is kept, at .5 s', evD && evD.length === 1 ? evD[0].tMs % 1000 : evD, 500);
+      var envZ = I.normalizeFile(
+        { schema: { name: 'ganglior.node-export', node: 'ECGDex' }, recording: { startEpochMs: 0 }, ganglior_events: [{ t: '00:00:10', impulse: 'x', node: 'ECGDex', conf: 0.9 }] },
+        'ecgdex_epoch0_night.json'
+      );
+      var evZ = envZ && envZ.recs && envZ.recs[0] && envZ.recs[0].events;
+      T.eq('D-2 · startEpochMs 0 anchors the stamp (10 s), not an absent anchor', evZ && evZ.length === 1 ? evZ[0].tMs : evZ, 10000);
+      // D1/D2 (Tern batch 2): an absent depth or rise is conf null, never the 0.55 a stand-in 0.1/0.15 produced.
+      var rec2 = I.normalizeFile(
+        { node: 'OxyDex', t0Ms: t0, stats: { n: 3600, durationMin: 60 }, desatProfile: { events: [{ nadirIdx: 100, nadir: 88 }] }, hr_spikes: { events: [{ idx: 200 }] } },
+        'oxydex_absent_depth_night.json'
+      ).recs[0];
+      function confOf2(impulse) {
+        for (var i = 0; rec2 && i < rec2.events.length; i++) if (rec2.events[i].impulse === impulse) return rec2.events[i].conf;
+        return 'missing';
+      }
+      T.eq('D1 · a desat with no depth publishes conf null (not 0.55)', confOf2('desat_event'), null);
+      T.eq('D2 · an arousal with no rise publishes conf null (not 0.55)', confOf2('autonomic_arousal'), null);
       /* remFraction = remProxyPct / 100 = 0.2 beside deepFraction 0.1; the /50 mutant reads 0.4. */
       T.eq('REM · a 20 % proxy publishes remFraction 0.2', rec.summary.remFraction, 0.2);
       T.eq('REM · …beside the unchanged deepFraction 0.1, from the sibling /100', rec.summary.deepFraction, 0.1);
@@ -13650,6 +13674,14 @@
         T.eq('IntegratorLong · §2.7 month 12 ACCEPTED', IL._sortKey({ date: '2026-12-01' }), U(2026, 11, 1));
         T.eq('IntegratorLong · §2.7 day 31 ACCEPTED in a 31-day month', IL._sortKey({ date: '2026-07-31' }), U(2026, 6, 31));
         T.eq('IntegratorLong · an undated row anchors at 0, as it always did', IL._sortKey({}), 0);
+      }
+      // L1/L2 (Tern batch 2): an undeclared good direction is null, and the card says so, never a direction sentence.
+      if (IL && typeof IL._corCard === 'function' && typeof IL._defOf === 'function') {
+        T.eq('L2 · an unknown metric has goodDirection null, not "up"', IL._defOf('Nope', 'x').goodDirection, null);
+        var undeclared = IL._corCard({ r: 0.7, aNode: 'A', bNode: 'B', aLabel: 'a', bLabel: 'b', aGood: null, bGood: null });
+        T.ok('L1 · an undeclared direction card says it is not declared', /not declared/.test(undeclared), undeclared.slice(0, 80));
+        T.ok('L1 · …and writes no "consistent direction" sentence', !/consistent direction/.test(undeclared));
+        T.ok('declared directions still read as before', /consistent direction/.test(IL._corCard({ r: 0.7, aNode: 'A', bNode: 'B', aLabel: 'a', bLabel: 'b', aGood: 'up', bGood: 'up' })));
       }
       /* §∅ A CAPPED AXIS SAYS SO. The coverage strip kept the last 60 dates and dropped the rest with
          no word, while the store bar above it counted every stored date, so 90 stored dates drew 60
@@ -125867,6 +125899,18 @@
       T.ok('chest ACC NOT RECORDING ⇒ untyped, NEVER central (unchanged invariant)', !!gap && gap.untyped === 1 && gap.central === null, gap ? 'unt=' + gap.untyped + ' cen=' + gap.central : 'null');
       T.eq('…and coverage separates it from the covered case — 0, not 1', gap && gap.effortCovered, 0);
       T.ok('no MotionDex on the bus ⇒ null (graceful no-op, not an error)', TY([oxy(at)]) === null);
+      // D3 (Tern batch 2): OxyDex's export names the length `meta.duration`, not `durSec`. Effort recorded only
+      // 30-70 s after the nadir lies outside a 10 s default window but inside a 40 s desat.
+      var late = series(60, function (i) {
+        return i >= 33 && i <= 40 ? true : null;
+      });
+      function oxyDur(meta) {
+        return { node: 'OxyDex', t0Ms: t0, dateUnknown: false, events: [{ impulse: 'desat_event', tMs: at, conf: 1, meta: meta }], summary: {}, series: {} };
+      }
+      var dDur = TY([motion(late), oxyDur({ duration: 40 })]);
+      T.eq('D3 · an OxyDex `meta.duration` of 40 s sets the effort window (covered, not tested against 10 s)', dDur && dDur.effortCovered, 1);
+      var dNone = TY([motion(late), oxyDur({ duration: null })]);
+      T.eq('D3 · a desat with NO length has a null window — effortCovered 0, still untyped', dNone && dNone.effortCovered + '/' + dNone.untyped, '0/1');
       T.ok('typed + untyped == total desats (nothing invented or dropped)', !!obs && obs.typed + obs.untyped === obs.total, obs ? obs.typed + '+' + obs.untyped + '==' + obs.total : '');
       // Every pre-existing consumer gate must CLOSE — a reader gating on `usable` stops reading the split.
       T.ok(
