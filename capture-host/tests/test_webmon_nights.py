@@ -1012,7 +1012,9 @@ def test_ONE_ROW_PER_NIGHT_gets_distinct_keys_and_lists_its_recordings(tmp_path)
         sites = re.findall(attr + r'="\$\{esc\((.*?)\)\}', html)
         assert sites, f"{attr} is gone from monitor.html — this assertion would read nothing"
         assert all(s in ("nRowKey(n)", "k") for s in sites), (attr, sites)
-    assert re.findall(r'id="n(?:row|dr)-\$\{esc\(([^)]*)\)', html) == ["k", "k"], "both row ids key by the pair"
+    # THREE sites since Tern batch 18 N-1: the row, its drawer, and the row an unindexed night gets
+    # instead of the pair (that one has no drawer — there is no file list to open).
+    assert re.findall(r'id="n(?:row|dr)-\$\{esc\(([^)]*)\)', html) == ["k", "k", "k"], "every row id keys by the pair"
     assert "NIGHTS.find(x=>nRowKey(x)===key)" in html, "openNight resolved the band's FIRST row"
 
 
@@ -1058,6 +1060,7 @@ def test_a_night_WITHOUT_THE_VERITY_still_opens_the_rings_PPG():
             "const nSpan = n => 8;",
             _extract_fn(html, "nDevFiles", "\nfunction nHas"),
             _extract_fn(html, "nHas", "\n/* The device's state"),
+            _extract_fn(html, "nIsErr", "\nfunction nCls"),
             _extract_fn(html, "nCls", "\nfunction nLost"),
             _extract_fn(html, "nLost", "\n/* ── ROW IDENTITY"),
             _extract_fn(html, "nRowKey", "\n/* ── THE RING'S PPG"),
@@ -1411,6 +1414,7 @@ def test_a_device_column_on_the_fused_tab_reads_not_recorded_without_its_file():
             "const nFusDev = f => NIGHT_DEVICES.find(d=>d.k===f.dev);",
             _extract_fn(html, "nDevFiles", "\nfunction nHas"),
             _extract_fn(html, "nHas", "\n/* The device's state"),
+            _extract_fn(html, "nIsErr", "\nfunction nCls"),
             _extract_fn(html, "nCls", "\n/* NOT WORN"),
             _extract_fn(html, "nDevCell", "\nfunction nFusCell"),
             _extract_fn(html, "nFusCell", "\n/* ── SOLID NIGHT"),
@@ -1806,3 +1810,226 @@ def test_the_cell_says_whether_the_validity_sidecars_come_with_the_hand_over():
     assert "4 validity sidecars" in with_side, with_side
     assert "no validity sidecar" in without, without
     assert with_side != without, "a night with sidecars still draws the same as one without"
+
+
+# ── Tern batch 18 unit 2 (board #10989): the Nights page cells ────────────────────────────────────
+
+
+def _n18_html():
+    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    return open(os.path.join(here, "monitor.html"), encoding="utf-8").read()
+
+
+def _n18_slice(html, first, until):
+    """The shipped source from `function <first>(` up to `function <until>(`, comments and all."""
+    start = html.index(f"function {first}(")
+    end = html.index(f"function {until}(", start)
+    src = html[start:end]
+    assert "return" in src, f"{first} extracted no body — the shape moved and this test reads nothing"
+    return src
+
+
+_N18_CONST = (
+    "const esc = s => String(s).replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));\n"
+    "const NIGHT_COLS = ['ECGDex','OxyDex','PPGDex','PulseDex','CPAPDex','MotionDex','GlucoDex','HRVDex','EEGDex','Integrator'];\n"
+    "const NIGHT_GLYPH = {ok:'✓', part:'◐', low:'✕', rec:'●', unk:'?', none:'–', probe:'◔', unworn:'○'};\n"
+    "const NIGHT_WHY_NOT = {};\n" + _NDEV + "\n"
+)
+# The page's small helpers, stubbed ONLY where the extracted slice does not already ship them: a second
+# declaration of one is a SyntaxError, and a stub that shadows the real one would test the stub.
+_N18_STUBS = {
+    "nMB": "const nMB = (b) => b + ' B';",
+    "nHrs": "const nHrs = (h) => (h ? h + ' h' : '—');",
+    "nSpan": "const nSpan = () => 8;",
+    "nLost": "const nLost = () => '0 % lost';",
+}
+
+
+def _n18_node(html, body, *, cells=False):
+    """Run `body` against the shipped Nights helpers in node, and return its one JSON line."""
+    import json
+    import subprocess
+
+    node = _node_or_skip()
+    src = _n18_slice(html, "nDevFiles", "nRowKey") + _n18_slice(html, "nRowKey", "nSessions")
+    assert "nIsErr" in src, "the error-row predicate is gone — this test would read nothing"
+    if cells:
+        src += _n18_slice(html, "nRingPpgCell", "nDrawer")
+        assert "nFusCell" in src and "nDevCell" in src, "the cell builders moved — this test reads nothing"
+    stubs = "".join(v + "\n" for k, v in _N18_STUBS.items() if f"function {k}(" not in src and f"const {k} " not in src)
+    prog = _N18_CONST + stubs + src + "\n" + body
+    out = subprocess.run([node, "-e", prog], capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stderr[-2000:]
+    return json.loads(out.stdout.strip().splitlines()[-1])
+
+
+_N18_ERR = {"night": "2026-11-25", "error": "KeyError: 'gaps_s'"}
+_N18_EMPTY = {"night": "2026-11-26", "ECGDex": {"files": [], "loadable": True}}
+
+
+def test_an_unindexed_night_grades_unknown_and_not_recorded_nothing():
+    """N-1. `nights_index._night_row` keeps a night that raised and writes `error` in place of every node
+    key, so the page can show it as unindexed. `nCls` read `!v` and returned `none`, which is the page's
+    word for "this device recorded nothing this night" — a claim about the disk, from a read that failed.
+    The CONTROL is the night below it: a real, readable night whose device holds no file still grades
+    `none`, because there the absence IS measured."""
+    import json
+
+    body = (
+        "const E = " + json.dumps(_N18_ERR) + ", Z = " + json.dumps(_N18_EMPTY) + ";\n"
+        "console.log(JSON.stringify({ err: NIGHT_DEVICES.map(d => nCls(E, d)), empty: NIGHT_DEVICES.map(d => nCls(Z, d)),"
+        " isErr: [nIsErr(E), nIsErr(Z), nIsErr({night:'x', error:''})] }));"
+    )
+    got = _n18_node(_n18_html(), body)
+    assert got["err"] == ["unk", "unk", "unk"], got
+    assert got["empty"] == ["none", "none", "none"], got
+    assert got["isErr"] == [True, False, False], got
+
+
+def test_the_cell_of_an_unindexed_night_names_the_failure_rather_than_a_figure():
+    """N-1, second half: no cell of that row may read as a measurement, and `nDevCell` must stay TOTAL —
+    an error row carries no node record, so every figure in it would read a field of `undefined`."""
+    import json
+
+    body = (
+        "const E = " + json.dumps(_N18_ERR) + ";\nconsole.log(JSON.stringify({ cell: nDevCell(E, NIGHT_DEVICES[0]) }));"
+    )
+    got = _n18_node(_n18_html(), body, cells=True)
+    assert "not indexed" in got["cell"] and "KeyError" in got["cell"], got
+    assert "recorded nothing" not in got["cell"] and "data-night" not in got["cell"], got
+    assert "width:" not in got["cell"], got
+
+
+def test_the_row_of_an_unindexed_night_prints_the_error_and_offers_no_click():
+    """N-1, third half — the row itself, checked as text (this file's idiom for the HTML contract). The
+    row must name the failure, and must not build the cell line at all: a click would fetch files from a
+    night the box could not read."""
+    html = _n18_html()
+    ren = until_anchor(
+        split_segment(html, "const row = (n, i) => {", 1, where="monitor.html"),
+        "let h = `<thead>",
+        where="monitor.html (the end of the row builder)",
+    )
+    branch, _, rest = ren.partition("const sub = nWd(n.night)")
+    assert "nIsErr(n)" in branch and "esc(n.error)" in branch, branch
+    assert "not indexed" in branch and "colspan" in branch, branch
+    assert "data-night" not in branch and "ndrawer" not in branch, branch
+    assert "cols.map(" in rest, "the normal row stopped drawing its cells — this test reads nothing"
+
+
+def test_a_stream_with_no_measurement_draws_no_bar():
+    """N-3. The bar is the device cells' coverage language, and three cells that hold NO measurement drew
+    it at 100 %: the ring's PPG door, the Integrator's record cell, and the `inputs on disk` cell. A
+    stream nobody measured read as a stream that covered the whole night. The CONTROL is `nDevCell` on a
+    measured night, which must still draw its own bar at the coverage it was given."""
+    d = "2026-11-25/"
+    ring = {
+        "night": "2026-11-25",
+        "PPGDex": {"files": [d + "Wellue_O2Ring-S_SN01_20261125220000_PPG.txt"], "loadable": True},
+    }
+    rec = {
+        "night": "2026-11-25",
+        "Integrator": {"files": [d + "a.txt", d + "b.txt"], "bytes": 2048, "loadable": True},
+    }
+    measured = {
+        "night": "2026-11-25",
+        "ECGDex": {
+            "files": [d + "Polar_H10_SN03_20261125220000_ECG.txt"],
+            "loadable": True,
+            "hours": 7.6,
+            "coverage": 0.97,
+            "fragments": 1,
+        },
+    }
+    import json
+
+    body = (
+        "const R = " + json.dumps(ring) + ", C = " + json.dumps(rec) + ", M = " + json.dumps(measured) + ";\n"
+        "const F = {k:'int', name:'Integrator', node:'Integrator', rec:true};\n"
+        "console.log(JSON.stringify({ ring: nRingPpgCell(R), rec: nFusCell(C, F), off: nFusCell(R, F),"
+        " measured: nDevCell(M, NIGHT_DEVICES[0]) }));"
+    )
+    got = _n18_node(_n18_html(), body, cells=True)
+    assert got["ring"] and "O2Ring PPG" in got["ring"] and "width:" not in got["ring"], got["ring"]
+    assert "open" in got["rec"] and "width:" not in got["rec"], got["rec"]
+    assert "width:" not in got["off"], got["off"]
+    assert 'style="width:97%"' in got["measured"], got["measured"]
+
+
+def _n18_probe(body):
+    """Run the shipped capture-tree probe and `nLoadSolid` in node, with a scripted `fetch`."""
+    import json
+    import subprocess
+
+    node = _node_or_skip()
+    html = _n18_html()
+    start = html.index("const NIGHT_SOLID = {}")
+    src = html[start : html.index("function nSolidCls(", start)]
+    assert "nProbeCaptures" in src and "nLoadSolid" in src, "the probe moved — this test reads nothing"
+    prog = (
+        "const NIGHT_COLS = ['ECGDex','OxyDex'];\nlet RENDERS = 0;\nfunction renderNights(){ RENDERS++; }\n"
+        "let NIGHTS = [{night:'2026-11-25', ECGDex:{files:['2026-11-25/a.txt']}}];\n"
+        "const NO_FILES = [{night:'2026-11-26', ECGDex:{files:[]}}];\n" + src + "\n" + body
+    )
+    out = subprocess.run([node, "--input-type=module", "-e", prog], capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stderr[-2000:]
+    return json.loads(out.stdout.strip().splitlines()[-1])
+
+
+def test_one_failed_probe_does_not_decide_the_whole_session():
+    """N-4. The probe cached `false` for the session, so ONE failed HEAD — a blip while Caddy restarted —
+    hid every night's verdict behind "unavailable here" until the page was reloaded. Only a REACHED tree
+    is a durable answer; a failure leaves the cache unset, and the next render asks again."""
+    body = (
+        "let n = 0;\nglobalThis.fetch = async () => { n++; if(n === 1) throw new Error('network'); return { ok: true, status: 200 }; };\n"
+        "const first = await nProbeCaptures(NIGHTS);\nconst second = await nProbeCaptures(NIGHTS);\n"
+        "const third = await nProbeCaptures(NIGHTS);\nconsole.log(JSON.stringify({ first, second, third, calls: n }));"
+    )
+    got = _n18_probe(body)
+    assert got["first"] is False, got
+    assert got["second"] is True and got["third"] is True, got
+    assert got["calls"] == 2, got  # the success is cached; only the failure was retried
+
+
+def test_a_404_on_the_probed_file_is_not_an_unreachable_tree():
+    """N-4, second fault. The probe asks for ONE file the index listed. A 404 means that file moved or
+    the index is stale, and the origin ANSWERED — which is exactly what the probe set out to learn. The
+    page read it as "this page cannot reach /captures at all" and hid 90 nights' verdicts."""
+    body = (
+        "let n = 0;\nglobalThis.fetch = async () => { n++; return { ok: false, status: 404 }; };\n"
+        "const reach = await nProbeCaptures(NIGHTS);\nconsole.log(JSON.stringify({ reach, calls: n }));"
+    )
+    got = _n18_probe(body)
+    assert got["reach"] is True and got["calls"] == 1, got
+
+
+def test_no_file_to_probe_with_is_not_an_unreachable_tree():
+    """N-4, third fault (§∅). A first render whose rows list no file at all gave the same `false` as a
+    dead origin, so nights the page had not probed read "unavailable here". The probe returns `null`, and
+    `nLoadSolid` puts those nights back to un-probed rather than printing a claim it never measured."""
+    body = (
+        "let n = 0;\nglobalThis.fetch = async () => { n++; return { ok: true, status: 200 }; };\n"
+        "NIGHTS = NO_FILES;\n"
+        "const reach = await nProbeCaptures(NIGHTS);\n"
+        "await nLoadSolid(['2026-11-26']);\n"
+        "console.log(JSON.stringify({ reach, calls: n, states: Object.keys(NIGHT_SOLID), renders: RENDERS }));"
+    )
+    got = _n18_probe(body)
+    assert got["reach"] is None and got["calls"] == 0, got
+    assert got["states"] == [], got  # un-probed, not 'unreachable': the next render asks again
+    assert got["renders"] == 1, got
+
+
+def test_a_reachable_tree_still_reads_every_nights_verdict():
+    """N-4, the CONTROL: the ordinary path must be unchanged — one probe, then one verdict fetch per
+    night, and the verdict that arrives is the one the cell shows."""
+    body = (
+        "const seen = [];\nglobalThis.fetch = async (u, o) => { seen.push(((o||{}).method||'GET')+' '+u);\n"
+        "  return u.indexOf('SOLID-VERDICT') >= 0 ? { ok: true, status: 200, json: async () => ({ status: 'PASS' }) } : { ok: true, status: 200 }; };\n"
+        "await nLoadSolid(['2026-11-25']);\n"
+        "console.log(JSON.stringify({ seen, state: NIGHT_SOLID['2026-11-25'], renders: RENDERS }));"
+    )
+    got = _n18_probe(body)
+    assert got["state"] == {"state": "ok", "v": {"status": "PASS"}}, got
+    assert [s.split(" ")[0] for s in got["seen"]] == ["HEAD", "GET"], got["seen"]
+    assert got["renders"] == 1, got

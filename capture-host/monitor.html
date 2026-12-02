@@ -1621,8 +1621,14 @@ function nHas(n, k){
 /* The device's state, from its main analyzer record. `v.coverage` is the share of the span the stream
    recorded (nights_index.stream_stats); a stream with no row stamps (the CPAP's EDF) has none, and it
    reads RECORDED — never a coverage it was not measured to have. `v.pending` = still counting. */
+/* AN UNINDEXED NIGHT IS NOT AN EMPTY ONE (Tern batch 18, N-1). `nights_index._night_row` keeps a
+   night that raised and writes `error` instead of node keys, exactly so the page can show it as
+   unindexed. The page read none of it, so every cell of that row drew `none` — "recorded nothing this
+   night" about a night nobody could read. `unk` is the honest grade, and `row` prints the error text. */
+function nIsErr(n){ return !!(n && typeof n.error === 'string' && n.error); }
 function nCls(n, d){
   const v = n[d.node];
+  if(nIsErr(n)) return 'unk';
   if(!v || !nHas(n, d.k)) return 'none';
   if(v.pending) return 'unk';
   if(v.coverage==null) return v.hours ? 'rec' : 'unk';
@@ -1678,9 +1684,13 @@ function nSessions(n){
 function nRingPpgCell(n){
   const v = n.PPGDex;
   if(!v || !v.loadable || !nHas(n, 'ringppg')) return null;
-  return `<td><button type="button" class="ncell" data-night="${esc(nRowKey(n))}" data-node="PPGDex" title="the Verity recorded nothing this night — open PPGDex with the O2Ring PPG loaded"><span class="top"><i class="ng rec">●</i>O2Ring PPG</span><span class="sub">no Verity · ring PPG</span><span class="nbar"><i class="rec" style="width:100%"></i></span></button></td>`;
+  return `<td><button type="button" class="ncell" data-night="${esc(nRowKey(n))}" data-node="PPGDex" title="the Verity recorded nothing this night — open PPGDex with the O2Ring PPG loaded"><span class="top"><i class="ng rec">●</i>O2Ring PPG</span><span class="sub">no Verity · ring PPG</span><span class="nbar"></span></button></td>`;
 }
 function nDevCell(n, d){
+  /* An unindexed night has no node record at all, so every figure below would read a field of
+     `undefined`. `row` draws such a night as one error cell and never calls this, and the guard keeps
+     the function TOTAL rather than leaving that an invariant of its caller (Tern batch 18, N-1). */
+  if(nIsErr(n)) return `<td><div class="ncell off" title="${esc('this night was not indexed: '+n.error)}"><span class="top"><i class="ng unk">?</i>—</span><span class="sub">not indexed</span><span class="nbar"></span></div></td>`;
   const c = nCls(n, d), v = n[d.node];
   if(c==='none' && d.k==='verity'){ const ring = nRingPpgCell(n); if(ring) return ring; }
   if(c==='none') return `<td><div class="ncell none off" title="${esc(d.name)} recorded nothing this night"><div class="top"><i class="ng none">–</i>—</div><div class="sub">not recorded</div><div class="nbar"></div></div></td>`;
@@ -1694,11 +1704,14 @@ function nFusCell(n, f){
   const v = n[f.node];
   /* A node RECORD (the Integrator): its cell is the raw input the fold takes, and a click opens OverDex
      with those files and presses Run & fuse. */
+  /* A FULL BAR IS A MEASUREMENT, AND THESE CELLS HOLD NONE (Tern batch 18, N-3). The bar is the
+     coverage language of the device cells, and a `files on disk` cell drew it at 100 % — a stream
+     nobody measured read as a stream that covered the whole night. No coverage, no bar (§∅). */
   if(f.rec && v && v.loadable && Array.isArray(v.files) && v.files.length)
-    return `<td><button type="button" class="ncell" data-night="${esc(nRowKey(n))}" data-node="${esc(f.node)}" title="open OverDex with this night's raw files, run each analyzer and fuse"><span class="top"><i class="ng rec">●</i>open</span><span class="sub">${esc(`${v.files.length} files · ${nMB(v.bytes||0)}`)}</span><span class="nbar"><i class="rec" style="width:100%"></i></span></button></td>`;
+    return `<td><button type="button" class="ncell" data-night="${esc(nRowKey(n))}" data-node="${esc(f.node)}" title="open OverDex with this night's raw files, run each analyzer and fuse"><span class="top"><i class="ng rec">●</i>open</span><span class="sub">${esc(`${v.files.length} files · ${nMB(v.bytes||0)}`)}</span><span class="nbar"></span></button></td>`;
   if(f.rec || f.off){
     const sub = v && v.bytes ? `${(v.files||[]).length} files · ${nMB(v.bytes)}` : 'no inputs this night';
-    return `<td><div class="ncell off" title="${esc(f.off || 'no inputs this night')}"><span class="top"><i class="ng ${v?'rec':'none'}">${v?'●':'–'}</i>${v?'inputs on disk':'—'}</span><span class="sub">${esc(sub)}</span><span class="nbar"><i class="rec" style="width:${v?100:0}%"></i></span></div></td>`;
+    return `<td><div class="ncell off" title="${esc(f.off || 'no inputs this night')}"><span class="top"><i class="ng ${v?'rec':'none'}">${v?'●':'–'}</i>${v?'inputs on disk':'—'}</span><span class="sub">${esc(sub)}</span><span class="nbar"></span></div></td>`;
   }
   /* THE CELL NAMES THE CORNERS IT WILL SOLVE, from `nFusSiteList` over the arm's own file set. A
      static `3` here is what the owner read on a four-corner night, and a count that names the night
@@ -1724,22 +1737,35 @@ function nFusCell(n, f){
 /* ── SOLID NIGHT: the box's own verdict, read from the night's folder over the same origin. A 404 is
    "not judged"; a folder this page cannot reach at all (the monitor opened on :8760, not through Caddy)
    is "unavailable here" — the two are never collapsed (§∅). */
-const NIGHT_SOLID = {}; let NIGHTS_CAPTURES = null;   // null = not probed yet
+const NIGHT_SOLID = {}; let NIGHTS_CAPTURES = null;   // null = not reached yet; only a REACHED tree is cached (N-4)
 const N_SOLID_CLS = {PASS:'ok', FAIL:'low', UNKNOWN:'unk', NOT_APPLICABLE:'probe'};
 const N_SOLID_TXT = {PASS:'solid', FAIL:'not solid', UNKNOWN:'unknown', NOT_APPLICABLE:'probe night'};
+/* ONE FAILED PROBE IS NOT A VERDICT FOR THE SESSION (Tern batch 18, N-4). Three faults sat in one
+   line. (a) Only a REACHED tree may be cached: a `false` was kept for the whole session, so one blip
+   while Caddy restarted hid every night's verdict behind "unavailable here" until a reload. Only a
+   success is a durable answer; a failure leaves the cache unset and the next render probes again.
+   (b) A RESPONSE IS REACHABILITY, whatever its status. The probe asked for one listed file, so a 404 —
+   the file moved or the index is stale — read as "this page cannot reach /captures at all". A fetch
+   that answers proves the origin serves the path; only a thrown request proves it does not.
+   (c) NOTHING TO PROBE WITH IS NOT UNREACHABLE (§∅). A first render with no file in any row returned
+   the same `false` as a dead origin. It returns `null` now, and the caller says so in its own words. */
 async function nProbeCaptures(rows){
-  if(NIGHTS_CAPTURES!==null) return NIGHTS_CAPTURES;
+  if(NIGHTS_CAPTURES===true) return true;
   const any = rows.map(n=>NIGHT_COLS.map(c=>n[c]&&Array.isArray(n[c].files)?n[c].files[0]:null).find(Boolean)).find(Boolean);
-  if(!any){ NIGHTS_CAPTURES = false; return false; }
-  try{ const r = await fetch('/captures/'+any.split('/').map(encodeURIComponent).join('/'), {method:'HEAD'}); NIGHTS_CAPTURES = r.ok; }
-  catch(_){ NIGHTS_CAPTURES = false; }
-  return NIGHTS_CAPTURES;
+  if(!any) return null;
+  try{ const r = await fetch('/captures/'+any.split('/').map(encodeURIComponent).join('/'), {method:'HEAD'}); if(typeof r.status==='number'){ NIGHTS_CAPTURES = true; return true; } }
+  catch(_){ return false; }
+  return false;
 }
 async function nLoadSolid(nights){
   const want = nights.filter(d=>!(d in NIGHT_SOLID));
   if(!want.length) return;
   want.forEach(d=>{ NIGHT_SOLID[d] = {state:'loading'}; });
-  if(!(await nProbeCaptures(NIGHTS||[]))){ want.forEach(d=>{ NIGHT_SOLID[d] = {state:'unreachable'}; }); renderNights(); return; }
+  /* `null` = the probe had no file to ask for, which is neither a reachable tree nor an unreachable
+     one. Those nights go back to un-probed, so the next render asks again instead of printing a
+     reachability claim this page never measured. */
+  const reach = await nProbeCaptures(NIGHTS||[]);
+  if(reach !== true){ want.forEach(d=>{ if(reach===null) delete NIGHT_SOLID[d]; else NIGHT_SOLID[d] = {state:'unreachable'}; }); renderNights(); return; }
   await Promise.all(want.map(async d=>{
     try{
       const r = await fetch('/captures/'+encodeURIComponent(d)+'/SOLID-VERDICT.json', {cache:'no-store'});
@@ -1823,7 +1849,7 @@ function renderNights(){
   $('#navNightsN').style.display=''; $('#navNightsN').textContent=rows.length;
   document.querySelectorAll('[data-ntab]').forEach(b=>b.setAttribute('aria-selected', String(b.dataset.ntab===NIGHTS_TAB)));
   const dev = NIGHTS_TAB==='dev', cols = dev ? NIGHT_DEVICES : NIGHT_FUSED;
-  const sqCls = (n, c) => dev ? nCls(n, c) : c.dev ? nCls(n, nFusDev(c)) : (c.off || c.rec ? (n[c.node] ? 'rec' : 'none') : (n[c.node]===true ? 'ok' : 'none'));
+  const sqCls = (n, c) => nIsErr(n) ? 'unk' : dev ? nCls(n, c) : c.dev ? nCls(n, nFusDev(c)) : (c.off || c.rec ? (n[c.node] ? 'rec' : 'none') : (n[c.node]===true ? 'ok' : 'none'));
   // overview strip: oldest → newest, left to right; the solid-night row first
   const strip = [...recent].reverse();
   let o = `<div class="lab"><b>Solid night</b></div>` + strip.map(n=>`<button type="button" class="nsq ${n.daytime?'none':nSolidCls(n.night)}" data-go="${esc(nRowKey(n))}" aria-label="${esc(n.night)} solid night: ${esc(nSolidTxt(n.night)[0])}" title="${esc(n.night)} · solid night: ${esc(nSolidTxt(n.night)[0])}"></button>`).join('') + '<div class="sep"></div>';
@@ -1843,6 +1869,10 @@ function renderNights(){
   const open = new Set([...document.querySelectorAll('tr.ndrawer:not([hidden])')].map(e=>e.id));
   const span = cols.length + 2;
   const row = (n, i) => { const k = nRowKey(n);
+    /* The error row carries the night's DATE and no node key at all, so it gets one cell that names the
+       failure rather than a line of cells claiming absence (Tern batch 18, N-1). No drawer: there is no
+       file list to open, and a click would fetch a night the box could not read. */
+    if(nIsErr(n)) return `<tr class="${i%2?'nz':''}" id="nrow-${esc(k)}"><td><span class="ndate">${esc(n.night)}<small>${esc(nWd(n.night))} · not indexed</small></span></td><td class="nwhy" colspan="${span-1}" title="the box could not index this night, so no cell of it is a measurement">not indexed — ${esc(n.error)}</td></tr>`;
     const sub = nWd(n.night) + nSessions(n) + (n.daytime ? ' · daytime, outside the band' : '')
               + (dev ? ' · longest '+nHrs(nSpan(n)) : '');
     return `<tr class="${i%2?'nz':''}" id="nrow-${esc(k)}"><td><button type="button" class="ndate" data-drawer="${esc(k)}" aria-expanded="${open.has('ndr-'+k)}">${esc(n.night)}<small>${esc(sub)}</small></button></td>${nSolidCell(n)}${cols.map(c=>dev?nDevCell(n,c):nFusCell(n,c)).join('')}</tr>`
