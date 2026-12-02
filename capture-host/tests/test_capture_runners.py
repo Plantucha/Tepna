@@ -148,6 +148,33 @@ def _dev(**kw):
     return d
 
 
+@pytest.fixture(autouse=True)
+def _no_host_radio(monkeypatch):
+    """No test in this file reads the box's adapter list or its BlueZ address map. Before 2026-12-02
+    twenty-six of them did it anyway (Tern batch 30, row capture_runners-1).
+
+    `adapter_watchdog` and `main` both reach `list_adapters` and `bonding.bluez_address`. The first
+    shells `hciconfig`; the second queries BlueZ over D-Bus. The build rig lists no controller and the
+    capture box lists four, so each of those tests asserted over whichever machine ran it. Both readers
+    have their own tests in `test_capture_coverage_100.py`, where the real code runs. Here they answer
+    for a box that lists no radio, and the configured address resolves to itself.
+
+    A test that needs another answer sets its own: a later `monkeypatch.setattr` wins over this one."""
+
+    async def no_adapters():
+        return []  # the documented answer of `list_adapters` when it cannot confirm a controller
+
+    async def bluez_address(mac):
+        return (mac or "").upper() or None  # BlueZ lists the configured address: the Sena/Intel case
+
+    async def btctl(_script, timeout=6):
+        return ""  # nine `main` tests opened a real bluetoothctl session, and none reads its transcript
+
+    monkeypatch.setattr(capture, "list_adapters", no_adapters)
+    monkeypatch.setattr(capture.bonding, "bluez_address", bluez_address)
+    monkeypatch.setattr(capture.bonding, "_btctl", btctl)
+
+
 def _pin_present(monkeypatch, hci="hci0"):
     """The pinned radio RESOLVES, which is what a watchdog test means by a radio that is there.
 
@@ -1527,6 +1554,7 @@ def test_adapter_watchdog_recovers_a_phantom_link(monkeypatch):
     }
     capture.STATUS["devices"]["H10"] = {"connected": False, "address": "24:AC:AC:02:84:96"}  # ...we say no
     _stop_after(monkeypatch, 1)
+    _pin_present(monkeypatch)  # the three probes: unstubbed, they read the host's own radio
     _run(capture.adapter_watchdog("AC:A7:F1:29:9D:1D", cfg))
     assert any("disconnect" in d for d in disconnects), "a phantom link must be cleared (L1)"
 
@@ -3084,6 +3112,7 @@ def test_adapter_watchdog_swallows_a_btctl_info_error(monkeypatch):
     _stop_after(monkeypatch, 1)
     cfg = {"watchdog": {"enabled": True, "interval_sec": 1}, "devices": [_dev(name="H10")]}
     capture.STATUS["devices"]["H10"] = {"connected": True, "address": "24:AC:AC:02:84:96"}
+    _pin_present(monkeypatch)  # the three probes: unstubbed, they read the host's own radio
     _run(capture.adapter_watchdog("hci0", cfg))
 
 
@@ -3104,6 +3133,7 @@ def test_adapter_watchdog_logs_recovery_and_survives_a_disconnect_error(monkeypa
     _stop_after(monkeypatch, 2)
     cfg = {"watchdog": {"enabled": True, "interval_sec": 1, "grace_checks": 5}, "devices": [_dev(name="H10")]}
     capture.STATUS["devices"]["H10"] = {"connected": False, "address": "24:AC:AC:02:84:96"}
+    _pin_present(monkeypatch)  # the three probes: unstubbed, they read the host's own radio
     _run(capture.adapter_watchdog("hci0", cfg))
     assert calls["n"] >= 2  # both checks ran; the second read healthy
 
