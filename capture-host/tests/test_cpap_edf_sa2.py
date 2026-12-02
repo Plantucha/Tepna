@@ -160,6 +160,213 @@ def test_a_wrong_signal_COUNT_is_reported_before_the_field_walk():
     assert any("2 signals on disk, 3 in the dictionary" in d for d in diffs)
 
 
+# ── THE WHOLE DICTIONARY, not only its SA2 row (Tern D1-D3, board #10966) ─────────────────────────
+# `build_sa2` reproduces the SA2 declaration, so SA2's ranges are pinned by the round trip above.
+# Every other type's ranges and every file and record count were free: a changed digit in the PLD or
+# STR block raised nothing and no assertion read it. The values below came out of
+# `tools/derive_edf_dict.py` reading the reference card, the same card the docstring names.
+_DECLARED = {
+    "BRP": (
+        ("Flow.40ms", "L/s", "-2.00", "3.00", "-1000", "1500", "1500"),
+        ("Press.40ms", "cmH2O", "0.00", "40.00", "0", "2000", "1500"),
+        ("Crc16", "", "-32768.0", "32767.00", "-32768", "32767", "1"),
+    ),
+    "CSL": (
+        ("EDF Annotations", "", "-32768.0", "32767.00", "-32768", "32767", "31"),
+        ("Crc16", "", "-32768.0", "32767.00", "-32768", "32767", "1"),
+    ),
+    "EVE": (
+        ("EDF Annotations", "", "-32768.0", "32767.00", "-32768", "32767", "31"),
+        ("Crc16", "", "-32768.0", "32767.00", "-32768", "32767", "1"),
+    ),
+    "PLD": (
+        ("MaskPress.2s", "cmH2O", "0.00", "40.00", "0", "2000", "30"),
+        ("Press.2s", "cmH2O", "0.00", "50.00", "0", "2500", "30"),
+        ("EprPress.2s", "cmH2O", "0.00", "30.00", "0", "1500", "30"),
+        ("Leak.2s", "L/s", "0.00", "2.00", "0", "100", "30"),
+        ("RespRate.2s", "bpm", "0.00", "90.00", "0", "450", "30"),
+        ("TidVol.2s", "L", "0.00", "4.00", "0", "200", "30"),
+        ("MinVent.2s", "L/min", "0.00", "30.00", "0", "240", "30"),
+        ("Snore.2s", "", "0.00", "5.00", "0", "250", "30"),
+        ("FlowLim.2s", "", "0.00", "1.00", "0", "100", "30"),
+        ("Crc16", "", "-32768.0", "32767.00", "-32768", "32767", "1"),
+    ),
+    "SA2": (
+        ("Pulse.1s", "bpm", "0.00", "300.00", "0", "300", "60"),
+        ("SpO2.1s", "%", "0.00", "100.00", "0", "100", "60"),
+        ("Crc16", "", "-32768.0", "32767.00", "-32768", "32767", "1"),
+    ),
+}
+
+# `files` · `records` · `variants` · `record_seconds` · `header_bytes` · `reserved`, per type.
+_CARD = {
+    "BRP": (294, 96920, 1, "60.00", "1024", "EDF"),
+    "CSL": (303, 343, 1, "0.00", "768", "EDF+D"),
+    "EVE": (303, 5581, 1, "0.00", "768", "EDF+D"),
+    "PLD": (294, 96931, 1, "60.00", "2816", "EDF"),
+    "SA2": (294, 96928, 1, "60.00", "1024", "EDF"),
+    "STR": (1, 37, 1, "86400.00", "20224", "EDF"),
+}
+
+# The counts-per-unit the card declares for each quantity. A gain outside this set is not a channel
+# the AS11 wrote, so a changed digit in STR's 78 rows lands outside it.
+_GAINS = (0.002, 0.01, 0.02, 0.1, 0.125, 0.2, 1.0)
+
+
+# STR's 78 channel names, in the card's own order. The ranges below read as an invariant; the names
+# cannot, so they are pinned verbatim.
+_STR_LABELS = (
+    "Date",
+    "MaskOn",
+    "MaskOff",
+    "MaskEvents",
+    "Duration",
+    "Mode",
+    "S.C.StartPress",
+    "S.C.Press",
+    "S.A.StartPress",
+    "S.A.MaxPress",
+    "S.A.MinPress",
+    "S.AFH.StartPress",
+    "S.AFH.MaxPress",
+    "S.AFH.MinPress",
+    "S.AS.Comfort",
+    "S.RampEnable",
+    "S.RampTime",
+    "S.EPR.ClinEnable",
+    "S.EPR.EPREnable",
+    "S.EPR.Level",
+    "S.EPR.EPRType",
+    "S.SmartStart",
+    "S.PtAccess",
+    "S.ABFilter",
+    "S.Mask",
+    "S.Tube",
+    "S.ClimateControl",
+    "S.HumEnable",
+    "S.HumLevel",
+    "S.TempEnable",
+    "S.Temp",
+    "HeatedTube",
+    "Humidifier",
+    "BlowPress.95",
+    "BlowPress.5",
+    "Flow.95",
+    "Flow.5",
+    "BlowFlow.50",
+    "AmbHumidity.50",
+    "HumTemp.50",
+    "HTubeTemp.50",
+    "HTubePow.50",
+    "HumPow.50",
+    "SpO2.50",
+    "SpO2.95",
+    "SpO2.Max",
+    "SpO2Thresh",
+    "MaskPress.50",
+    "MaskPress.95",
+    "MaskPress.Max",
+    "TgtIPAP.50",
+    "TgtIPAP.95",
+    "TgtIPAP.Max",
+    "TgtEPAP.50",
+    "TgtEPAP.95",
+    "TgtEPAP.Max",
+    "Leak.50",
+    "Leak.95",
+    "Leak.70",
+    "Leak.Max",
+    "MinVent.50",
+    "MinVent.95",
+    "MinVent.Max",
+    "RespRate.50",
+    "RespRate.95",
+    "RespRate.Max",
+    "TidVol.50",
+    "TidVol.95",
+    "TidVol.Max",
+    "AHI",
+    "HI",
+    "AI",
+    "OAI",
+    "CAI",
+    "UAI",
+    "RIN",
+    "CSR",
+    "Crc16",
+)
+
+
+def test_the_dictionary_holds_the_SIX_types_the_card_wrote_and_no_other():
+    assert set(cpap_edf_dict.TYPES) == {"BRP", "CSL", "EVE", "PLD", "SA2", "STR"}
+    assert len(cpap_edf_dict.TYPES["STR"]["signals"]) == 78, "the summary block, all of it"
+
+
+def test_the_STR_block_NAMES_its_78_channels_in_the_cards_own_order():
+    assert tuple(s[0] for s in cpap_edf_dict.TYPES["STR"]["signals"]) == _STR_LABELS
+
+
+@pytest.mark.parametrize("kind", sorted(_DECLARED))
+def test_every_channel_of_a_RECORDING_type_declares_what_the_card_declared(kind):
+    """SA2 alone was pinned, by `build_sa2`'s round trip. BRP, PLD, CSL and EVE were free."""
+    assert cpap_edf_dict.TYPES[kind]["signals"] == _DECLARED[kind]
+
+
+@pytest.mark.parametrize("kind", sorted(_CARD))
+def test_every_type_declares_the_FILE_and_RECORD_counts_of_the_card_it_came_from(kind):
+    """The counts are the evidence behind every claim about this container. 294 SA2 files is why the
+    channel is known empty. A changed count is a changed claim, and nothing read them."""
+    spec = cpap_edf_dict.TYPES[kind]
+    got = (
+        spec["files"],
+        spec["records"],
+        spec["variants"],
+        spec["record_seconds"],
+        spec["header_const"]["header_bytes"],
+        spec["header_const"]["reserved"],
+    )
+    assert got == _CARD[kind]
+    assert spec["header_const"]["version"] == "0"
+    if kind == "STR":
+        # One file on the card, so its patient and recording lines are CONSTANT and recorded.
+        assert spec["header_const"]["patient"] == "X X X X 0DF4 D197"
+        assert spec["header_const"]["recording"] == ("Startdate 29-JUL-2026 X X X SRN=23221590541 MID=46 VID=3")
+        assert "header_varies" not in spec, "one file varies from nothing"
+    else:
+        assert spec["header_varies"] == ["patient", "recording"], "recorded, never guessed"
+        assert set(spec["header_const"]) == {"version", "header_bytes", "reserved"}
+
+
+def test_every_STR_channel_declares_a_PARSEABLE_range_whose_gain_the_card_uses():
+    """STR holds 78 summary channels and no round trip reaches them. Rather than transpose the
+    block, this reads the invariant every row of it carries: both ranges parse, both run upward, and
+    the implied counts-per-unit is one of the seven the AS11 declares."""
+    checked = 0
+    for label, _unit, pmin, pmax, dmin, dmax, spr in cpap_edf_dict.TYPES["STR"]["signals"]:
+        assert label and label == label.strip(), label
+        lo, hi, dlo, dhi = float(pmin), float(pmax), int(dmin), int(dmax)
+        assert lo < hi and dlo < dhi, (label, pmin, pmax, dmin, dmax)
+        assert int(spr) >= 1, (label, spr)
+        gain = round((hi - lo) / (dhi - dlo), 6)
+        assert gain in _GAINS, (label, gain, "not a gain this card declares")
+        checked += 1
+    assert checked == 78, "every row read, none skipped"
+
+
+@pytest.mark.parametrize("kind", ["BRP", "CSL", "EVE", "PLD", "SA2", "STR"])
+def test_declaration_matches_walks_EVERY_type_and_names_the_one_that_differs(kind):
+    """The card test calls `declaration_matches` for BRP, PLD and SA2 only when the card is mounted,
+    and the unit tests call it for SA2 alone. It must answer for all six, STR's 78 rows included."""
+    declared = list(cpap_edf_dict.TYPES[kind]["signals"])
+    assert cpap_edf.declaration_matches(kind, declared, cpap_edf_dict.TYPES) == []
+    wrong = list(declared)
+    first = list(wrong[0])
+    first[5] = str(int(first[5]) + 1)  # one digital maximum off by one
+    wrong[0] = tuple(first)
+    diffs = cpap_edf.declaration_matches(kind, wrong, cpap_edf_dict.TYPES)
+    assert len(diffs) == 1 and diffs[0].startswith(f"{kind} sig[0] {declared[0][0]} dig_max:"), diffs
+
+
 # ── the SA2 axis: device-stamped like its BRP neighbour, or refused ──────────────────────────────────
 class _Off:
     """Stands in for acq_evidence.ClockOffset — `measured` is `offset_sec is not None`, and
