@@ -664,8 +664,28 @@ export function ratchetVerdictObject({ expect, actual, eligible, noPr, orphaned 
   // entry IS examined to decide whether it is open — the open count is the RESULT, not the population.
   // And an EMPTY ledger genuinely examines nothing, so it is NOT_APPLICABLE with a reason rather than
   // a green over zero (§🧾: examined and the rule does not bind).
-  const status = eligible === 0 ? 'NOT_APPLICABLE' : v.status;
-  const reason = eligible === 0 ? 'the ledger holds no entries — there is nothing to ratchet' : v.reason;
+  // ⚠️ GUARD ON `checked`, NOT ON `eligible` (Tern batch 35 F4, board #11168; Shrike
+  // `VRD-mutation-survivors-1`). A ledger whose every entry is `stale-line` holds entries, so
+  // `eligible` is non-zero, while the exclusion below takes `checked` to 0. The old guard then let
+  // `ratchetVerdict` publish its PASS over an examined-nothing population, and `makeVerdict`
+  // refused the object: the tool threw where it owed a verdict. Both causes are NOT_APPLICABLE —
+  // the criterion binds on nothing — and each names its own cause, never the other's.
+  const checked = eligible - staleLine;
+  const status = checked === 0 ? 'NOT_APPLICABLE' : v.status;
+  const reason =
+    eligible === 0
+      ? 'the ledger holds no entries — there is nothing to ratchet'
+      : checked === 0
+        ? `all ${eligible} entries are stale-line — no run can produce those mutants again, so the criterion binds on nothing`
+        : /* ⚠️ A PASS WITH SLACK CARRIES NO REASON. `ratchetVerdict` answers a drain that fell under
+             the bar with PASS plus the advisory "lower the expected count in the same PR", and the
+             contract refuses a PASS that needs explaining — so this emitter threw for every PR that
+             answered more survivors than it lowered the bar by. The slack is a MEASUREMENT, and it
+             already rides in `result`: `open` under `expected` is the same sentence as a number.
+             Found beside F4, same function, same class (the tool threw where it owed an object). */
+          v.status === 'PASS'
+          ? null
+          : v.reason;
   return makeVerdict({
     gate: 'mutation-survivor-ratchet',
     tool: 'tools/mutation-survivors.mjs',
@@ -674,14 +694,14 @@ export function ratchetVerdictObject({ expect, actual, eligible, noPr, orphaned 
     /* ∅ A `stale-line` ENTRY IS EXAMINED AND UNJUDGEABLE, so it is an EXCLUSION rather than a
        silent shrink. No run can produce its mutant again, so the criterion cannot bind on it — and a
        reader who sees only a lower count cannot tell that from a survivor somebody killed. */
-    population: { checked: eligible - staleLine, eligible, excluded: staleLine },
+    population: { checked, eligible, excluded: staleLine },
     criterion: { name: 'open_survivors', threshold: expect, unit: 'entries', direction: 'lte' },
     // NOT_APPLICABLE carries result: null — the criterion does not bind, so there IS no result.
     // (The contract refused this too; both refusals are the type system doing the reviewing.)
     /* `answered` STAYS "killed or declared equivalent", so the orphans come off it rather than
        inflating it: an entry retired because its line was edited away answered nothing about the
        code, and a reader comparing the two numbers is reading the difference that matters. */
-    result: eligible === 0 ? null : { open: actual, expected: expect, answered: eligible - actual - orphaned - staleLine, orphaned, staleLine },
+    result: checked === 0 ? null : { open: actual, expected: expect, answered: eligible - actual - orphaned - staleLine, orphaned, staleLine },
     evidence: ['mutation-survivors.json'],
     reason
   });
@@ -1166,6 +1186,23 @@ function selftest() {
     orphaned: 1,
     staleLine: 1
   });
+  /* F4 (Tern batch 35, board #11168; Shrike `VRD-mutation-survivors-1`). A ledger of nothing but
+     stale lines HOLDS entries, so the old guard on `eligible` let a PASS through over `checked: 0`
+     and `makeVerdict` refused the object: the tool threw where it owed a verdict. The guard reads
+     `checked` now, and each cause names itself — an empty ledger and an all-stale ledger are not
+     the same absence. */
+  const allStale = ratchetVerdictObject({ expect: 3, actual: 0, eligible: 3, noPr: 0, staleLine: 3 });
+  ck('an all-stale ledger is NOT_APPLICABLE, not a PASS over nothing', [allStale.status, allStale.result], ['NOT_APPLICABLE', null]);
+  ck('…over the triple {0,3,3}, so the exclusion is visible', [allStale.population.checked, allStale.population.eligible, allStale.population.excluded], [0, 3, 3]);
+  ck('…and it names the stale lines, never the empty ledger', [/stale-line/.test(allStale.reason), /holds no entries/.test(allStale.reason)], [true, false]);
+  const empty = ratchetVerdictObject({ expect: 0, actual: 0, eligible: 0, noPr: 0 });
+  ck('…while an empty ledger keeps its own cause', [empty.status, /holds no entries/.test(empty.reason)], ['NOT_APPLICABLE', true]);
+  /* A drain that answers more survivors than the PR lowers the bar by. `ratchetVerdict` calls that a
+     PASS and adds an advisory, and the contract refuses a PASS that needs explaining. The slack is a
+     measurement, and `result` carries it as `open` under `expected`. */
+  const slack = ratchetVerdictObject({ expect: 5, actual: 2, eligible: 7, noPr: 0, staleLine: 1 });
+  ck('a PASS with slack carries no reason, and emits at all', [slack.status, slack.reason], ['PASS', null]);
+  ck('…and the slack rides in the result, as a number', [slack.result.open, slack.result.expected], [2, 5]);
   ck('an orphaned entry is not an open one', openCount({ entries: [{ state: 'orphaned' }, { state: 'open' }] }), 1);
   ck('the ratchet keeps `answered` clear of the orphans', ratchetVerdictObject({ expect: 1, actual: 1, eligible: 4, noPr: 0, orphaned: 2 }).result, {
     open: 1,

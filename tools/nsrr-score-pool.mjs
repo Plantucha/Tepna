@@ -99,7 +99,7 @@ import { dirname, join, basename } from 'node:path';
 import { cpus, tmpdir } from 'node:os';
 import { createHash } from 'node:crypto';
 import { isCliEntry } from './argv-guard.mjs';
-import { printVerdict } from './verdict-emit.mjs';
+import { Verdict, printVerdict } from './verdict-emit.mjs';
 import { gitCommitOf, notCovered, populationVerdict, ruleLine, snapshotEntries } from './corpus-scope-core.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -255,9 +255,18 @@ export function poolVerdict(scorer, stat, rows, pop, meta) {
     status = d.status;
     reason = d.reason == null ? null : d.reason;
   }
+  /* ⚠️ THE SCORER'S ANSWER IS A CLAIM, AND THIS IS THE EMITTER (Tern batch 35 F7, board #11168;
+     Shrike `VRD-nsrr-score-pool-1`). The three lines above COPY `status` and `reason` out of a
+     module this file does not own, and the object was hand-built with no validation — so a scorer
+     that answered `status: 'GREEN'`, or a FAIL with no reason, produced an object that `printVerdict`
+     refuses. The run reached that refusal AFTER writing the same object to the results file: the
+     corpus pass ended in a stack trace, and the invalid verdict was on disk. The check happens here,
+     before any caller can write it. A claim this file cannot validate is UNKNOWN — the one status
+     for a decision that could not be made — and the reason names the scorer and what it answered,
+     because `checked` records that the statistic WAS computed. */
   const producedBy = { tool: 'tools/nsrr-score-pool.mjs', commit: meta.commit == null ? null : meta.commit };
   if (meta.commit == null) producedBy.commitReason = meta.commitReason || 'not run inside a git checkout';
-  return {
+  const built = {
     schema: 'tepna.verdict/1',
     gate: 'nsrr-score-pool:' + name,
     scope: 'internal',
@@ -269,6 +278,20 @@ export function poolVerdict(scorer, stat, rows, pop, meta) {
     reason,
     producedBy,
     at: (meta.at || new Date().toISOString()).replace(/\.\d{3}Z$/, 'Z')
+  };
+  const chk = Verdict.validate(built);
+  if (chk.ok) return built;
+  return {
+    ...built,
+    status: 'UNKNOWN',
+    result: null,
+    reason:
+      name +
+      " answered a verdict this emitter cannot publish (status '" +
+      String(status) +
+      "'): " +
+      chk.errors.join('; ') +
+      ' — the statistic was computed, and no pre-stated rule could be applied to it'
   };
 }
 /* A scorer that DOES declare — the shape every real scorer can copy, and what --verdict-sample runs.
@@ -454,6 +477,21 @@ function selftest() {
     const bad = { ...SAMPLE_SCORER, verdict: () => ({ status: 'PASS', reason: null }) };
     const b = poolVerdict(bad, { label: 'x', value: 0, halfWidth: null, n: 0 }, [], { total: 0 }, meta);
     A('verdict: a scorer cannot smuggle PASS over checked 0 — the pool decides NOT_RUN first', b.status === 'NOT_RUN', b.status);
+    /* F7 (Tern batch 35, board #11168; Shrike `VRD-nsrr-score-pool-1`): the scorer's answer was
+       COPIED into a hand-built object with no validation, and the run wrote that object to the
+       results file BEFORE `printVerdict` refused it. Each claim below is one a real scorer can
+       make by accident, and each one used to reach the disk. */
+    const rows3 = [{ delta: 3 }, { delta: 4 }, { delta: 5 }];
+    const st3 = SAMPLE_SCORER.liveStat(rows3);
+    const claim = (v) => poolVerdict({ ...SAMPLE_SCORER, verdict: () => v }, st3, rows3, { total: 3 }, meta);
+    const bogus = claim({ status: 'GREEN', reason: 'looks fine' });
+    A('verdict: a status outside the seven becomes UNKNOWN, and the object VALIDATES', bogus.status === 'UNKNOWN' && val(bogus) === true, JSON.stringify({ s: bogus.status, valid: val(bogus) }));
+    A('verdict: …and the reason names the scorer and what it answered', bogus.reason.startsWith(bogus.gate.replace('nsrr-score-pool:', '')) && /GREEN/.test(bogus.reason), bogus.reason);
+    A('verdict: …over a result of null, because no rule was applied', bogus.result === null, JSON.stringify(bogus.result));
+    A('verdict: …while `checked` still records that the statistic WAS computed', bogus.population.checked === 3, JSON.stringify(bogus.population));
+    const reasonless = claim({ status: 'FAIL', reason: null });
+    A('verdict: a FAIL with no reason is UNKNOWN too, never a published FAIL', reasonless.status === 'UNKNOWN' && val(reasonless) === true, reasonless.status);
+    A('verdict: CONTROL · a well-formed claim is untouched and keeps its status', claim({ status: 'FAIL', reason: 'median |delta| 4 > 1' }).status, 'FAIL');
   }
 
   /* ── THE POPULATION, TESTED BOTH WAYS ───────────────────────────────────────────────────────
