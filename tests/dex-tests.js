@@ -1715,6 +1715,36 @@
       A.exportCSV();
       T.eq('A8 control · the CSV path agrees on the same window', named[0] && named[0].spanDays, 2);
     });
+    /* MD-2 / Tern batch 62 A4 — a GYRO-only drop is read, not "no IMU samples parsed". */
+    group('MotionDex render — the empty state names what was read and what the parser dropped', 'motiondex · render · empty-state', function (T) {
+      var MU = env.MOTIONUI;
+      if (!MU || !MU.renderSummary) {
+        T.ok('env.MOTIONUI publishes renderSummary', false, 'motiondex-render.js did not load');
+        return;
+      }
+      var g = MU.renderSummary.constructor('return this')(),
+        els = {},
+        had = Object.prototype.hasOwnProperty.call(g, 'document'),
+        prev = g.document;
+      g.document = {
+        getElementById: function (id) {
+          return els[id] || (els[id] = { innerHTML: '', style: {}, textContent: '' });
+        }
+      };
+      try {
+        MU.renderSummary({
+          streams: { acc: 0, gyro: 120, mag: 0, chestAcc: 0 },
+          ingest: { acc: null, gyro: { implausible: 2, unmapped: 3, unmappedReason: 'missing-axis', short: 1, blankX: 0 }, mag: null, chestAcc: null }
+        });
+      } finally {
+        if (had) g.document = prev;
+        else delete g.document;
+      }
+      var h = els.mxKpiGrid ? els.mxKpiGrid.innerHTML : '';
+      T.ok('a GYRO-only drop names the 120 rows it read', /GYRO 120 rows/.test(h) && !/No IMU samples parsed/.test(h), h);
+      T.ok('…and the rows the parser dropped, with the named reason', /GYRO 6 \(missing-axis\)/.test(h), h);
+    });
+
     group('MotionDex app mutation-kill — A2–A8 of the 2026-12-01 app sweep', 'motiondex-app · mutation-kill · absence-clock', function (T) {
       var src = (env.sources || {})['motiondex-app.js'] || '';
       if (src.length < 1000) {
@@ -3096,7 +3126,26 @@
 
       /* 15 · xyzColsFromHeader:142 — a header naming X and Y but not Z is not a column map. */
       var partial = 'Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Q\n2026-06-10T21:15:41.382;1000000000;0;0;0\n2026-06-10T21:15:41.402;1020000000;0;0;0\n';
-      T.eq('a header naming X and Y but not Z falls back to the tail map, not to a half map', M.parseSensorXYZ(partial).length, 2);
+      /* MD-2 (Tern batch 51 C3) reverses the old pin on purpose: a header that WROTE a two-axis map is a
+         refusal, not a headerless file, and the tail map under it would read the wrong columns. */
+      var pPart = M.parseSensorXYZ(partial);
+      T.eq('a header naming X and Y but not Z refuses: no row is kept under a half map', pPart.length, 0);
+      T.eq('…and both rows are counted as unmapped, with the named reason', [pPart._unmappedDropped, pPart._unmappedReason], [2, 'missing-axis']);
+      var pHeaderless = M.parseSensorXYZ('2026-06-10T21:15:41.382;1000000000;1;2;3\n2026-06-10T21:15:41.402;1020000000;1;2;3\n');
+      T.eq('control · a headerless file still takes the tail map', [pHeaderless.length, pHeaderless._unmappedReason], [2, null]);
+      var hdr = 'Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]\n';
+      var pDrops = M.parseSensorXYZ(
+        hdr + '2026-06-10T21:15:41.382;1000000000;1;2;3\n2026-06-10T21:15:41.402;1020000000\n2026-06-10T21:15:41.422;1040000000;;2;3\n2026-06-10T21:15:41.442;1060000000;1;;3\n' + hdr
+      );
+      T.eq('C4 · a short row is counted', pDrops._shortDropped, 1);
+      T.eq('C5 · a blank X cell is counted, and a repeated header row is not', pDrops._blankXDropped, 1);
+      T.eq('C5 control · a blank Y cell is counted as implausible', pDrops._implausibleDropped, 1);
+      T.eq('the compute summary publishes the counts per stream, null for a stream no parser saw', [M.compute({ acc: pDrops }).ingest.acc.blankX, M.compute({ acc: pDrops }).ingest.gyro], [1, null]);
+      T.eq(
+        'a base == null axis names "no row was kept" for an empty stream',
+        M.parseSensorXYZ(hdr)._hostAxis ? M.parseSensorXYZ(hdr)._hostAxis.reason : 'none',
+        'no row was kept — nothing to discipline'
+      );
 
       /* 16 · xyzPlausible:185 — 15 500 mg is inside the 16 g ACC bound. */
       var big = 'Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]\n';
