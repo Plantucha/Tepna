@@ -801,10 +801,14 @@ def test_an_unzoned_committed_cursor_stops_the_pass_before_any_pull(tmp_path, ba
         fh.write(json.dumps({"round_seq": 1, "committed_cursor": bad, "round": {}}) + "\n")
     seen = []
     pull = scripted([(b"b", False, None)])
-    summary = sync(root, pull, on_transition=lambda step, reason: seen.append(step))
+    summary = sync(root, pull, on_transition=lambda step, reason: seen.append((step, reason)))
     assert summary["stopped"] == "unzoned-cursor" and summary["cursor"] == bad
     assert summary["rounds_committed"] == 0 and pull.calls == []
-    assert seen == ["SYNCING", "ERROR"]
+    # The ERROR reason names the spool type and the committed cursor that stopped the pass.
+    assert seen == [
+        ("SYNCING", f"spool sync from {bad}"),
+        ("ERROR", f"spool Summary: cursor {bad!r} has no trailing Z"),
+    ]
     assert len(_ledger_lines(root)) == 2, "the refused pass appends no line"
 
 
