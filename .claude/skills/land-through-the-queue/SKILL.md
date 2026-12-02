@@ -29,7 +29,7 @@ description: Use when a finished PR has to reach main — the draft handoff to t
   branch adds a merge commit and restarts every check, so two drivers cost a full lap.
 - **A capture-host PR carries no deploy hold** (owner, 2026-11-02). vigil defers the daemon restart
   while the box records.
-- **WIP cap: ≤4 open non-draft PRs repo-wide.** A finished unit waits for a slot.
+- **WIP cap: ≤ 8 open non-draft PRs repo-wide** (owner, 2026-12-02; was 4). A finished unit waits for a slot.
 - **Never supersede a queued `tests` run under ~3 h.** And a body edit alone does not re-run
   `pr-compliance` (it reads the trigger payload) — push an empty commit after fixing a body.
 - After the merge: `node tools/wt-done.mjs <path>` from `~/Tepna`, **one path per call**. Remove a
@@ -85,7 +85,7 @@ CLAUDE.md keeps a short pointer to this section. The text below is verbatim.
 - **One PR per work-unit, not per increment.** Run the full gate once on the final state (a `-k` /
   `--group=` filter that matches nothing reads as a pass); push before writing the changeset and PR body;
   `git merge origin/main` locally and push once rather than `gh pr update-branch` + a second push.
-- **WIP cap: ≤ 4 open non-draft PRs repo-wide.** A finished unit waits for a slot.
+- **WIP cap: ≤ 8 open non-draft PRs repo-wide** (owner, 2026-12-02; was 4). A finished unit waits for a slot.
 - **Two open PRs per coder, draft or not** (owner order relayed by Kestrel, board #10552,
   2026-12-01; it replaces the one-PR cap of 2026-11-07). A coder that holds two open PRs
   lands one before it opens the next. The fleet's one RESIDUE-only PR and the walker's own closure PRs

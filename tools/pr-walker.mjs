@@ -15,7 +15,7 @@
  * REQUIRED set from the `protect-main` ruleset, classify each PR as exactly one of
  *   held · conflict · red · cancelled · pending · stuck · unknown · green
  * and plan actions from the classification alone:
- *   ready   a green draft is marked ready while fewer than CAP (4, CLAUDE.md §👥.5) are out of draft,
+ *   ready   a green draft is marked ready while fewer than CAP (8, CLAUDE.md §👥.5; owner 2026-12-02) are out of draft,
  *           oldest number first
  *   rerun   a PR red on a REQUIRED check gets its failed jobs re-run ONCE per head SHA; red again is
  *           a coder's, and the walker says so instead of looping
@@ -83,7 +83,7 @@ import { isCliEntry } from './argv-guard.mjs';
 import { REGEN_BRANCH_PREFIX } from './pr-compliance.mjs';
 import { classify as classifyPath, generatedSet, isBuildOutput, rebuildAdvice } from './rebase-safe.mjs';
 
-export const CAP = 4;
+export const CAP = 8;
 /* How many of the newest merges the closure pass reads. A `Residue-fixed:` line a body gains AFTER
    its merge is honoured only while that PR stays inside this window — the span of the 30 newest merges
    read between 8.1 h and 8.6 h across 2026-11-09, so the life of a late line is hours, not days.
