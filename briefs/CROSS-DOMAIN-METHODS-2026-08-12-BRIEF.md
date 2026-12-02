@@ -7,6 +7,11 @@ SPDX-License-Identifier: Apache-2.0
 
 # Most of what this suite keeps re-deriving is a solved problem in another field
 
+> **Night labels are ordinals, not dates (de-dated 2026-12-01).** Nights 1 to 2 are the nights this
+> brief names, in capture order. The ordinals are local to this brief. A night here is one of the owner's
+> own sleep recordings, and the owner ruled on 2026-09-24 that per-night values stay off the public repo.
+> Run dates and brief filenames keep their dates.
+
 A 2026-08-12 literature sweep across pulsar timing, frequency metrology, network time transfer,
 neuroimaging methodology and astrometry. Every item below either replaces something hand-rolled here,
 names a failure this repo discovered independently, or is recorded as REJECTED with the measurement
@@ -75,8 +80,8 @@ share a clock and a pulse, so a merely self-consistent estimator cannot move it:
 
 | night | tangents (shipped) | Fourier template | verdict |
 |---|---|---|---|
-| 2026-08-11, native **55 Hz** | 18.78 ms | **17.07 ms** | −9.1 %, a real but modest win |
-| 2026-08-02, native **176 Hz** | **1.70 ms** | 2.70 ms → 1.86 ms at kMax 48 | **LOSES**, at every harmonic count tried |
+| 2, native **55 Hz** | 18.78 ms | **17.07 ms** | −9.1 %, a real but modest win |
+| 1, native **176 Hz** | **1.70 ms** | 2.70 ms → 1.86 ms at kMax 48 | **LOSES**, at every harmonic count tried |
 
 **⛔ THE COMPOUNDING PREDICTION IN §2 WAS WRONG.** I argued the matched filter and the higher rate would
 multiply, because a point-based fiducial cannot spend extra samples. Measured, they do the opposite: at
