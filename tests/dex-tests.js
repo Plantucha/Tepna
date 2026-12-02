@@ -26028,7 +26028,11 @@
       /* The overshoot is a MEASURED DEFECT, pinned at its bound, not endorsed: an unterminated string makes
          the closing-quote blank write one character past the end, so the result is one longer than its input.
          `i < n` → `i <= n` on the escape arm adds a second. */
-      T.ok('B10 · an unterminated string ending in a backslash overshoots by at most one character', PE.stripNonCode("x = 'abc\\").length - "x = 'abc\\".length <= 1, 'got ' + (PE.stripNonCode("x = 'abc\\").length - "x = 'abc\\".length));
+      T.ok(
+        'B10 · an unterminated string ending in a backslash overshoots by at most one character',
+        PE.stripNonCode("x = 'abc\\").length - "x = 'abc\\".length <= 1,
+        'got ' + (PE.stripNonCode("x = 'abc\\").length - "x = 'abc\\".length)
+      );
       /* B11 · `<` → `<=`: a battery of exactly `minDistinct` distinct values is NOT degenerate. */
       T.eq('B11 · exactly minDistinct distinct values is not degenerate', PE.batteryIsDegenerate([1, 2], 2), false);
       T.eq('B11 · fewer than minDistinct distinct values is degenerate', PE.batteryIsDegenerate([1, 1], 2), true);
