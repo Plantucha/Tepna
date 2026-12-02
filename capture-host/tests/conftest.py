@@ -601,3 +601,11 @@ def _cpap_stop_grace_is_bounded_for_the_suite():
         yield
     finally:
         mod.STOP_GRACE_S = saved
+
+
+@_pytest.fixture
+def no_host_journal(monkeypatch):
+    """Every `loss_audit` journal reader a test does not name reads nothing (see `journal_nulls`)."""
+    import journal_nulls
+
+    journal_nulls.install(monkeypatch)

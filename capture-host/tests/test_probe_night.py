@@ -20,8 +20,13 @@ import json
 import os
 import subprocess
 
+import pytest
+
 import loss_audit as _la
 import probe_night as pn
+
+pytestmark = pytest.mark.usefixtures("no_host_journal")
+
 
 AT = "2026-10-13T18:36:15"
 ARMED = f"{AT} vigil tepna-capture[854652]: INFO heap probe: ARMED (tracemalloc, 25 frames)"

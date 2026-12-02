@@ -16,6 +16,8 @@ import nightqc
 import nights_index
 import oxyii
 import verdict
+
+pytestmark = pytest.mark.usefixtures("no_host_journal")
 from tests.test_verdict import js_validate
 
 T0 = dt.datetime(2026, 9, 20, 22, 0, 0)
