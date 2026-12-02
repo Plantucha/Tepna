@@ -18,6 +18,7 @@
   }
  },
  "readerFiles": {
+  "clockAlignment": "integrator-app.js",
   "clockSkew": "integrator-app.js",
   "kernelAudit": "integrator-app.js"
  },
@@ -30,6 +31,7 @@
   "apneaTyping": "export-only",
   "autoGly": "card",
   "bus": "export-only",
+  "clockAlignment": "card",
   "clockSkew": "card",
   "confirmedApneaIndex": "export-only",
   "confirmedApneaIndexContributions": "export-only",
@@ -299,6 +301,29 @@
    "nullWhen": "`fusion.cvhrCorroboration` is null when there is no finger-PPI index and no refusal to report: `integrator-dsp.js:3691` returns null when `wave` is absent or no O2Ring record is present, and the refusal route at :3667 needs both a reason and an O2Ring record. Both export routes attach the key only when the object is non-null, so a night with no finger PpgDex leg omits it entirely.",
    "depthNote": "Depth 3 is judged for this subtree. `corroborators` is an array of objects built by two `.map` callbacks, at integrator-dsp.js:3677 and :3695, and the `elements` block above declares the five keys of the measured route. No realm iterates the array, so every element key is `export-only` and no element read is credited. ONE KEY STAYS IN THE GATE\u2019S OWN DIAGNOSTIC, AND IT OWES NOTHING: `literalKeysNoLayerReadsWhere` names `cvhrCorroboration.note`, because `builderCandidates` counts a key whose value text holds a brace anywhere, and this note is a STRING concatenation that embeds a `.map(function (c) {` callback. The brace belongs to that callback and not to an object the subtree carries, so the diagnostic names a key that can never own a shape layer. The count is non-blocking and it moved from 0 to 1 with this declaration, which is the honest place to record it rather than silence it here."
   },
+  "clockAlignment": {
+  "inline": true,
+  "readerFile": "integrator-app.js",
+  "aliasPath": "FUSION.clockAlignment",
+  "enumeratedWith": "The inline `clockAlignment: {` literal at the fusion publish site in integrator-dsp.js, read in blanked code by `inlineShape`. No builder function, so the one literal is the whole key list.",
+  "readAs": "integrator-app.js passes `FUSION && FUSION.clockAlignment` to `clockAlignmentLines(al)`, which reads `al.<key>`. overdex-app.js does the same with `fusion.clockAlignment`.",
+  "seededFrom": "Hand-checked key by key against integrator-app.js and overdex-app.js on 2026-12-02 (CPAP-CLOCK-CONSUMER unit 3).",
+  "nullWhen": "Never. The block ships on every fusion. `applied` and `refused` are empty when no rec declared a measured rung, and `disagreementFlag` is then null: nothing was checked.",
+  "surfaces": {
+   "applied": "card",
+   "refused": "card",
+   "pairwiseFindings": "export-only",
+   "flagSec": "card",
+   "disagreementFlag": "export-only"
+  },
+  "notes": {
+   "applied": "card — `clockAlignmentLines` prints one line per rec a measured rung moved, with the shift, the rung, the pooled residual and the rung-3 equivalent, and a ⚠ line when `disagreementFlag` on the element is true.",
+   "refused": "card — one line per measured rung the fusion did not apply, with its reason.",
+   "pairwiseFindings": "export-only — the pairwise finding on a measured node, moved out of `clockSkew.findings` because the banner there says the events were realigned. The ⚠ line already states the size.",
+   "flagSec": "card — the threshold the ⚠ line quotes.",
+   "disagreementFlag": "export-only — the output-level flag the brief names; each element carries its own, and the page reads that."
+  }
+ },
   "clockSkew": {
    "inline": true,
    "readerFile": "integrator-app.js",
@@ -312,7 +337,7 @@
    },
    "surfaces": {
     "findings": "card",
-    "applied": "export-only",
+    "applied": "card",
     "pairs": "export-only",
     "fits": "card",
     "beatCheck": "export-only",
@@ -321,7 +346,7 @@
    },
    "notes": {
     "findings": "card — integrator-app.js:89-90 drives the permanent skew banner from it, and :65 reads it through the forwarded hop to decide whether the silence line is owed.",
-    "applied": "export-only — no read in the app or the render layer. The banner states the realignment from the finding, not from this key. tests/dex-tests.js:13678 asserts it, so the export carries the evidence a node-export consumer needs.",
+    "applied": "card — since 2026-12-02 `skewAppliedLines(cs)` in integrator-app.js prints one line for each applied node that no finding names (a pooled shift was silent before), and overdex-app.js reads it to date a shifted node from its corrected window.",
     "pairs": "export-only — the raw per-pair evidence behind a finding, carried for an offline reader and never drawn.",
     "fits": "card — integrator-app.js:116 refines the banner to seconds per node, with the spread and the z beside it.",
     "beatCheck": "export-only — wired into a consumed block rather than deleted, per the publish-site comment; no reader branches on it today.",

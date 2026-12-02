@@ -81,6 +81,88 @@
      folder name, so a bare " closed the attribute with no angle bracket involved. The canonical
      escaper covers & < > " ' — keeping this a one-line alias means every call site in this file is
      covered at once, and a future second escaper cannot drift from the first. */
+  /* ── A CORRECTION APPLIED WITHOUT A FINDING (2026-12-01; CROSS-DEVICE-CLOCK-SKEW §3.1) ─────────
+     The banner fires on `cs.findings`, which only the PAIRWISE detector writes. The POOLED path in
+     `runFusion` can still shift an undisciplined node (`cs.applied`, source 'pooled') when the
+     pairwise pass names nobody: on the 2026-11-22 night the CPAP moved −82.4 min because its ECG
+     pair peak (3.34) missed the pairwise floor (4), and no line on the page said so. A shift the
+     reader cannot see is what §3.1 forbids, so each applied node that no finding already names gets
+     one line: the offset, the estimator that produced it and its spread. Negative `offsetSec` moves
+     the events EARLIER, so that device's clock runs AHEAD of the others. */
+  function skewAppliedLines(cs) {
+    var out = [];
+    if (!cs || !cs.applied || !cs.applied.length) return out;
+    var named = {};
+    (cs.findings || []).forEach(function (f) {
+      if (f && f.node) named[f.node] = true;
+    });
+    cs.applied.forEach(function (a) {
+      if (!a || !a.node || named[a.node] || a.offsetSec == null || !isFinite(a.offsetSec)) return;
+      var abs = Math.abs(a.offsetSec);
+      var fit = cs.fits && cs.fits[a.node];
+      var how = [(a.source || 'unstated') + ' fit', a.spreadSec != null && isFinite(a.spreadSec) ? 'spread ' + a.spreadSec + ' s' : 'spread unstated'];
+      if (fit && fit.nChannels != null && fit.nNodes != null) how.push(fit.nChannels + ' channels on ' + fit.nNodes + ' nodes');
+      out.push(
+        '⏱ ' +
+          a.node +
+          "'s internal clock runs " +
+          (abs >= 60 ? (abs / 60).toFixed(1) + ' min' : Math.round(abs) + ' s') +
+          ' ' +
+          (a.offsetSec > 0 ? 'BEHIND' : 'AHEAD OF') +
+          ' the other nodes. The fusion moved its events by that amount before it compared anything (' +
+          how.join(', ') +
+          '). The pairwise check named no node, so this line is the only notice of the correction. Fix the device clock — this correction is fitted from the data, not authoritative.'
+      );
+    });
+    return out;
+  }
+
+  /* ── A MEASURED CLOCK AND ITS CHECK (CPAP-CLOCK-CONSUMER §5) ────────────────────────────────────
+     `fusion.clockAlignment` names each node that a MEASURED rung moved (the box's companion file),
+     the pooled-fit residual beside it, and each measured rung the fusion refused. A residual over
+     `flagSec` gets its own line, so a disagreement between the measurement and the fit is never quiet. */
+  function clockAlignmentLines(al) {
+    var out = [];
+    if (!al) return out;
+    var dur = function (sec) {
+      var a = Math.abs(sec);
+      return a >= 60 ? (a / 60).toFixed(1) + ' min' : Math.round(a * 10) / 10 + ' s';
+    };
+    (al.applied || []).forEach(function (a) {
+      if (!a || !a.node || a.shiftMs == null || !isFinite(a.shiftMs)) return;
+      var line =
+        '⏱ ' +
+        a.node +
+        ': the box measured this clock (rung ' +
+        a.rungLevel +
+        ', ' +
+        (a.rung || 'unnamed') +
+        '). The fusion moved its events ' +
+        dur(a.shiftMs / 1000) +
+        ' ' +
+        (a.shiftMs >= 0 ? 'later' : 'earlier') +
+        ' before it compared anything, and fitted no skew on top. ';
+      if (a.residualSec == null) line += 'No confident pooled fit, so nothing checked the measurement (' + (a.residualReason || 'no-fit') + ').';
+      else line += 'Pooled-fit residual: ' + (a.residualSec >= 0 ? '+' : '−') + dur(a.residualSec) + '; the fit alone would have moved it ' + dur(a.rung3EquivalentSec) + '.';
+      out.push(line);
+      if (a.disagreementFlag === true)
+        out.push(
+          '⚠ ' +
+            a.node +
+            ': the pooled fit disagrees with the measured clock by ' +
+            dur(a.residualSec) +
+            ', more than ' +
+            al.flagSec +
+            ' s. Check the companion file and the device clock before you trust an event match.'
+        );
+    });
+    (al.refused || []).forEach(function (r) {
+      if (!r || !r.node) return;
+      out.push('⏱ ' + r.node + ' declared a measured clock (' + (r.rung || 'unnamed') + ') that the fusion did not apply: ' + r.reason + '. The fitted path ran instead.');
+    });
+    return out;
+  }
+
   function esc(s) {
     return escapeHTML(s);
   }
@@ -802,20 +884,35 @@
     );
     html += '</div>';
 
+    /* CROSS-DEVICE-CLOCK-SKEW §3.1 on the Nights-page path: OverDex read no `clockSkew` at all, so a
+       fitted correction moved a node with no word on this page. The lines come from the same helper
+       as the Integrator banner; a node a finding names is the Integrator's banner, not repeated here. */
+    var _cs = fusion.clockSkew || null;
+    var _skewLines = skewAppliedLines(_cs).concat(clockAlignmentLines(fusion.clockAlignment || null));
+    if (_skewLines.length) {
+      html += '<div class="block"><div class="bt">Clock correction</div>';
+      _skewLines.forEach(function (l) {
+        html += '<div class="fnote warn">' + esc(l) + '</div>';
+      });
+      html += '</div>';
+    }
+    /* The card date of a SHIFTED node comes from its corrected window, so a CPAP whose clock ran
+       82 min ahead no longer reads as the next calendar day. Display only: the DSP's `date` stays the
+       device's own, and `computeHash` does not move. */
+    var _shifted = {};
+    ((_cs && _cs.applied) || []).concat((fusion.clockAlignment && fusion.clockAlignment.applied) || []).forEach(function (a) {
+      if (a && a.node) _shifted[a.node] = true;
+    });
+    function cardDate(n) {
+      if (_shifted[n.node] && n.window && n.window.startMs != null && isFinite(n.window.startMs) && D && D.fmtDate) return D.fmtDate(n.window.startMs) + ' · clock-corrected';
+      return n.date || (n.dateUnknown ? 'date unknown' : '');
+    }
+
     // nodes fused
     html += '<div class="block"><div class="bt">Nodes on the bus</div><div class="chips">';
     nodes.forEach(function (n) {
       var col = D.nodeColor(n.node);
-      html +=
-        '<span class="chip" style="--c:' +
-        col +
-        '"><span class="cdot"></span>' +
-        esc(n.node) +
-        '<span class="cmeta">' +
-        (n.date || (n.dateUnknown ? 'date unknown' : '')) +
-        ' · ' +
-        n.nEvents +
-        ' ev</span></span>';
+      html += '<span class="chip" style="--c:' + col + '"><span class="cdot"></span>' + esc(n.node) + '<span class="cmeta">' + esc(cardDate(n)) + ' · ' + n.nEvents + ' ev</span></span>';
     });
     html += '</div></div>';
 

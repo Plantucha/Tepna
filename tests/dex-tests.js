@@ -1554,7 +1554,7 @@
         'removeAt',
         'clearAll',
         'var FUSION = null;\n' +
-          ['skewSilenceLines', 'recompute', 'csvCell', 'csvDoc', 'exportFusion', 'exportCSV'].map(sl).join('\n') +
+          ['skewSilenceLines', 'skewAppliedLines', 'clockAlignmentLines', 'recompute', 'csvCell', 'csvDoc', 'exportFusion', 'exportCSV'].map(sl).join('\n') +
           '\nreturn {recompute:recompute,skew:skewSilenceLines,csvCell:csvCell,exportFusion:exportFusion,exportCSV:exportCSV};'
       )(
         D,
@@ -20697,6 +20697,129 @@
         var noApply = RF([mkRec('OxyDex', base), mkRec('ECGDex', base), mkRec('CPAPDex', shifted(-2370))], { toleranceSec: 120, applyClockSkew: false });
         T.eq('applyClockSkew:false still DECLARES the skew', (noApply.clockSkew.findings[0] || {}).node, 'CPAPDex');
         T.eq('…but applies nothing', noApply.clockSkew.applied.length, 0);
+      }
+    });
+
+    /* CPAP-CLOCK-CONSUMER §5 (unit 3) — A MEASURED RUNG GOES FIRST, ONCE, AND THE FIT CHECKS IT.
+       CPAPDex declares `recording.clockAlignment` from the box's companion file. The Integrator moves
+       that node by `shiftMs` before any detector runs, fits no skew on top, and reports the pooled
+       fit's residual beside the measurement. A residual over 10 s flags. Rung 3 is unchanged. */
+    group('Integrator applies a measured CPAP clock once and checks it with the pooled fit (CPAP-CLOCK-CONSUMER §5)', 'integrator-dsp · regression', function (T) {
+      var D = env.IntegratorDSP || env.D || null;
+      var RF = env.runFusion;
+      T.ok('runFusion exported', typeof RF === 'function');
+      if (typeof RF !== 'function') return;
+      var t0 = U(2026, 5, 12, 22, 0, 0);
+      var base = [];
+      for (var i = 0; i < 40; i++) base.push(t0 + (i * 600 + ((i * i * 31) % 61)) * 1000);
+      var sh = function (sec) {
+        return base.map(function (t) {
+          return t + sec * 1000;
+        });
+      };
+      var mk = function (node, times, ca) {
+        return {
+          node: node,
+          label: node + '.json',
+          t0Ms: times[0],
+          dateUnknown: false,
+          clockAlignment: ca || null,
+          events: times.map(function (t) {
+            return { tMs: t, t: '00:00:00', impulse: 'desat_event', node: node, conf: 0.8 };
+          })
+        };
+      };
+      var ca = function (lvl, ms, mixed) {
+        var o = { rung: lvl === 1 ? 'measured-disciplined' : lvl === 2 ? 'measured-host-relative' : 'none', rungLevel: lvl, shiftMs: ms, offsetSec: ms == null ? null : -ms / 1000 };
+        if (mixed) o.mixed = true;
+        return o;
+      };
+      var fuse = function (cpap, opts) {
+        var o = { toleranceSec: 120 };
+        for (var k in opts || {}) o[k] = opts[k];
+        return RF([mk('OxyDex', base), mk('ECGDex', base), cpap], o);
+      };
+
+      // ── applied once: the measured shift lines the CPAP up, and no fitted skew lands on top ──
+      var cpap = mk('CPAPDex', sh(-2370), ca(1, 2370000));
+      var before = cpap.events[0].tMs;
+      var f1 = fuse(cpap);
+      var a1 = (f1.clockAlignment && f1.clockAlignment.applied[0]) || {};
+      T.eq('a rung-1 record is applied, and named', a1.node, 'CPAPDex');
+      T.eq('…the fitted skew applies nothing to it (no second shift)', f1.clockSkew.applied.length, 0);
+      T.eq('…the pooled fit runs on the SHIFTED events, so its residual is 0 s, not −2370 s', a1.residualSec, 0);
+      T.eq('…the rung-3 equivalent is the measured shift plus the residual', a1.rung3EquivalentSec, 2370);
+      T.eq('…a 0 s residual does not flag', a1.disagreementFlag, false);
+      T.eq("…and the caller's rec keeps its device timestamps", cpap.events[0].tMs, before);
+
+      // ── the 10 s flag ──
+      var f15 = fuse(mk('CPAPDex', sh(-2385), ca(2, 2370000)));
+      var a15 = f15.clockAlignment.applied[0] || {};
+      T.ok(
+        'a 15 s residual flags, on the record and on the output',
+        a15.residualSec === 15 && a15.rung3EquivalentSec === 2385 && a15.disagreementFlag === true && f15.clockAlignment.disagreementFlag === true,
+        JSON.stringify(a15)
+      );
+      var f5 = fuse(mk('CPAPDex', sh(-2375), ca(1, 2370000)));
+      var a5 = f5.clockAlignment.applied[0] || {};
+      T.ok('a 5 s residual does not flag', a5.residualSec === 5 && a5.disagreementFlag === false && f5.clockAlignment.disagreementFlag === false, JSON.stringify(a5));
+      T.eq('the flag threshold rides in the output', f5.clockAlignment.flagSec, 10);
+
+      // ── a large residual: the pairwise finding is evidence, never a shift, and never on the banner ──
+      var f600 = fuse(mk('CPAPDex', sh(-2970), ca(1, 2370000)));
+      T.eq('a pairwise finding on a measured node leaves clockSkew.findings (the banner says "realigned")', f600.clockSkew.findings.length, 0);
+      T.eq('…and rides in clockAlignment.pairwiseFindings', (f600.clockAlignment.pairwiseFindings[0] || {}).node, 'CPAPDex');
+      T.eq('…while nothing fitted is applied', f600.clockSkew.applied.length, 0);
+
+      // ── rung 3 unchanged: an old export, a rung-4 export and the opt-out give today's result ──
+      var key = function (f) {
+        return JSON.stringify([f.clockSkew.findings, f.clockSkew.applied, f.clockSkew.fits.CPAPDex, f.findings.length]);
+      };
+      var fOld = fuse(mk('CPAPDex', sh(-2370)));
+      T.eq('an export without the field takes rung 3: the fitted skew moves the CPAP', (fOld.clockSkew.applied[0] || {}).node, 'CPAPDex');
+      T.eq('…and a rung-4 export gives the same result', key(fuse(mk('CPAPDex', sh(-2370), ca(4, null)))), key(fOld));
+      T.eq('…and applyClockAlignment:false gives the same result', key(fuse(mk('CPAPDex', sh(-2370), ca(1, 2370000)), { applyClockAlignment: false })), key(fOld));
+      T.eq('…with nothing checked, the flag is null, never false', fOld.clockAlignment.disagreementFlag, null);
+
+      // ── refusals: each one names itself, and the node takes rung 3 ──
+      var fMix = fuse(mk('CPAPDex', sh(-2370), ca(1, 2370000, true)));
+      T.ok(
+        'a night whose sessions disagree is refused, and the fitted path runs',
+        (fMix.clockAlignment.refused[0] || {}).reason === 'sessions-disagree' && (fMix.clockSkew.applied[0] || {}).node === 'CPAPDex',
+        JSON.stringify(fMix.clockAlignment.refused)
+      );
+      var fNs = fuse(mk('CPAPDex', sh(-2370), { rung: 'measured-disciplined', rungLevel: 1, shiftMs: null, offsetSec: 2370 }));
+      T.eq('a measured rung with no finite shiftMs is refused', (fNs.clockAlignment.refused[0] || {}).reason, 'shift-absent');
+      var fPart = RF([mk('OxyDex', base), mk('ECGDex', base), mk('CPAPDex', sh(-2370), ca(1, 2370000)), mk('CPAPDex', sh(-2370))], { toleranceSec: 120 });
+      T.ok(
+        'a node only partly measured is refused whole: two axes never share one fit',
+        fPart.clockAlignment.applied.length === 0 && (fPart.clockAlignment.refused[0] || {}).reason === 'node-partly-measured',
+        JSON.stringify(fPart.clockAlignment)
+      );
+
+      // ── no confident fit: the residual is unknown, so the flag is null (§∅) ──
+      var rnd = [];
+      for (var j = 0; j < 40; j++) rnd.push(t0 + ((j * 971 + 13) % 28800) * 1000);
+      var fNc = RF([mk('OxyDex', rnd), mk('CPAPDex', base, ca(1, 0))], { toleranceSec: 120 });
+      var aNc = fNc.clockAlignment.applied[0] || {};
+      T.ok('no confident fit ⇒ residual null, flag null, reason named', aNc.residualSec === null && aNc.disagreementFlag === null && aNc.residualReason === 'no-confident-fit', JSON.stringify(aNc));
+
+      // ── ingest: the field reaches the rec from a CPAPDex export, and an old export reads null ──
+      if (D && typeof D.normalizeFile === 'function') {
+        var envl = {
+          schema: { name: 'ganglior.node-export' },
+          node: 'CPAPDex',
+          recording: { startEpochMs: t0, clockAlignment: ca(1, 2370000) },
+          ganglior_events: [{ t: '22:10:00', impulse: 'apnea', node: 'CPAPDex', conf: 0.9 }]
+        };
+        var r1 = D.normalizeFile(envl, 'CPAPDex_2026-06-12.json').recs[0] || {};
+        T.ok(
+          'normalizeFile carries recording.clockAlignment onto the rec',
+          r1.clockAlignment && r1.clockAlignment.rungLevel === 1 && r1.clockAlignment.shiftMs === 2370000,
+          JSON.stringify(r1.clockAlignment)
+        );
+        delete envl.recording.clockAlignment;
+        T.eq('…and an export without it reads null', (D.normalizeFile(envl, 'CPAPDex_2026-06-12.json').recs[0] || {}).clockAlignment, null);
       }
     });
 
@@ -68812,6 +68935,129 @@
             'D17 · the app CALLS the surface before it renders, outside the finding guard',
             _callIdx > 0 && _renderIdx > _callIdx && /warnAll\.push\(_silence\[/.test(iaSrc),
             'call=' + _callIdx + ' guard=' + _guardIdx + ' render=' + _renderIdx
+          );
+
+          /* ── CDCS §3.1 · A CORRECTION APPLIED WITHOUT A FINDING MUST BE VISIBLE (2026-12-01) ──────
+             The pooled path shifts an undisciplined node when the pairwise pass names nobody. On the
+             2026-11-22 night the CPAP moved −82.4 min with `findings: []`, and neither page printed a
+             line: the banner reads `findings`, and OverDex read no `clockSkew` at all. Both apps carry
+             `skewAppliedLines`; each copy is lifted from the shipped source and EXECUTED. */
+          [
+            ['integrator-app.js', iaSrc],
+            ['overdex-app.js', _live((env.sources || {})['overdex-app.js'])]
+          ].forEach(function (pair) {
+            var _apSrc = pair[1] ? _liftFn(pair[1], 'skewAppliedLines') : null;
+            T.ok('CDCS §3.1 · ' + pair[0] + ' carries skewAppliedLines()', !!_apSrc, _apSrc ? _apSrc.length + ' chars lifted' : 'absent — a pooled correction is silent on this page');
+            var _apFn = null;
+            if (_apSrc) {
+              try {
+                _apFn = new Function('return (' + _apSrc + ');')();
+              } catch (_e) {
+                _apFn = null;
+              }
+            }
+            if (typeof _apFn !== 'function') return;
+            var _pooled = {
+              findings: [],
+              applied: [{ node: 'CPAPDex', offsetSec: -4946.145, source: 'pooled', spreadSec: 15 }],
+              fits: { CPAPDex: { nChannels: 8, nNodes: 3 } }
+            };
+            var _l = _apFn(_pooled);
+            T.ok(
+              'CDCS §3.1 · ' + pair[0] + ' · a pooled shift with no finding prints one line with node, size, direction, source and spread',
+              _l.length === 1 && /CPAPDex/.test(_l[0]) && /82\.4 min/.test(_l[0]) && /AHEAD OF/.test(_l[0]) && /pooled fit/.test(_l[0]) && /spread 15 s/.test(_l[0]),
+              _l.join(' | ')
+            );
+            var _behind = _apFn({ findings: [], applied: [{ node: 'CPAPDex', offsetSec: 40, source: 'pairwise', spreadSec: null }] });
+            T.ok(
+              'CDCS §3.1 · ' + pair[0] + ' · a positive offset reads BEHIND, in seconds, and an absent spread is stated',
+              _behind.length === 1 && /BEHIND/.test(_behind[0]) && /40 s/.test(_behind[0]) && /spread unstated/.test(_behind[0]),
+              _behind.join(' | ')
+            );
+            // Anti-vacuity: the line must not repeat a node the finding banner already names.
+            var _dup = _apFn({ findings: [{ node: 'CPAPDex', offsetSec: -4946 }], applied: _pooled.applied });
+            T.eq('CDCS §3.1 · ' + pair[0] + ' · a node a finding names gets no second line', _dup.length, 0);
+            T.eq('CDCS §3.1 · ' + pair[0] + ' · nothing applied says nothing', _apFn({ findings: [], applied: [] }).length, 0);
+            T.eq('CDCS §3.1 · ' + pair[0] + ' · an absent clockSkew block says nothing', _apFn(null).length, 0);
+          });
+          T.ok(
+            'CDCS §3.1 · integrator-app.js pushes the applied lines into the banner before it renders',
+            /warnAll\.push\(_applied\[/.test(iaSrc) && iaSrc.indexOf('skewAppliedLines(cs)') > 0 && iaSrc.indexOf('skewAppliedLines(cs)') < iaSrc.indexOf('R.renderAll('),
+            'call=' + iaSrc.indexOf('skewAppliedLines(cs)')
+          );
+          var _odSrc = _live((env.sources || {})['overdex-app.js']);
+          T.ok(
+            'CDCS §3.1 · overdex-app.js renders the lines and dates a shifted node from its corrected window',
+            /skewAppliedLines\(_cs\)/.test(_odSrc) && /esc\(cardDate\(n\)\)/.test(_odSrc) && /clock-corrected/.test(_odSrc),
+            _odSrc ? 'source present' : 'overdex-app.js not in env.sources'
+          );
+
+          /* CPAP-CLOCK-CONSUMER §5 · the measured clock and its check reach both pages. Each copy of
+             `clockAlignmentLines` is lifted from the shipped source and EXECUTED. */
+          [
+            ['integrator-app.js', iaSrc],
+            ['overdex-app.js', _live((env.sources || {})['overdex-app.js'])]
+          ].forEach(function (pair) {
+            var _caSrc = pair[1] ? _liftFn(pair[1], 'clockAlignmentLines') : null;
+            T.ok('CCC §5 · ' + pair[0] + ' carries clockAlignmentLines()', !!_caSrc, _caSrc ? _caSrc.length + ' chars lifted' : 'absent');
+            var _caFn = null;
+            try {
+              _caFn = _caSrc ? new Function('return (' + _caSrc + ');')() : null;
+            } catch (_e) {
+              _caFn = null;
+            }
+            if (typeof _caFn !== 'function') return;
+            var _flag = _caFn({
+              flagSec: 10,
+              applied: [{ node: 'CPAPDex', rung: 'measured-disciplined', rungLevel: 1, shiftMs: 1305800, residualSec: 15, rung3EquivalentSec: 1320.8, disagreementFlag: true }],
+              refused: []
+            });
+            T.ok(
+              'CCC §5 · ' + pair[0] + ' · a flagged residual prints the measurement, both numbers and a ⚠ line',
+              _flag.length === 2 &&
+                /rung 1/.test(_flag[0]) &&
+                /21\.8 min later/.test(_flag[0]) &&
+                /\+15 s/.test(_flag[0]) &&
+                /22\.0 min/.test(_flag[0]) &&
+                /^⚠ CPAPDex/.test(_flag[1]) &&
+                /more than 10 s/.test(_flag[1]),
+              _flag.join(' | ')
+            );
+            var _quiet = _caFn({
+              flagSec: 10,
+              applied: [
+                {
+                  node: 'CPAPDex',
+                  rung: 'measured-host-relative',
+                  rungLevel: 2,
+                  shiftMs: -60000,
+                  residualSec: null,
+                  rung3EquivalentSec: null,
+                  disagreementFlag: null,
+                  residualReason: 'no-confident-fit'
+                }
+              ],
+              refused: []
+            });
+            T.ok(
+              'CCC §5 · ' + pair[0] + ' · an unchecked measurement says so, and an earlier shift reads earlier',
+              _quiet.length === 1 && /1\.0 min earlier/.test(_quiet[0]) && /nothing checked the measurement \(no-confident-fit\)/.test(_quiet[0]),
+              _quiet.join(' | ')
+            );
+            var _ref = _caFn({ flagSec: 10, applied: [], refused: [{ node: 'CPAPDex', rung: 'measured-disciplined', reason: 'sessions-disagree' }] });
+            T.ok('CCC §5 · ' + pair[0] + ' · a refused rung names its reason', _ref.length === 1 && /did not apply: sessions-disagree/.test(_ref[0]), _ref.join(' | '));
+            T.eq('CCC §5 · ' + pair[0] + ' · no clockAlignment block says nothing', _caFn(null).length, 0);
+          });
+          T.ok(
+            'CCC §5 · integrator-app.js pushes the measured-clock lines into the banner before it renders',
+            /warnAll\.push\(_measured\[/.test(iaSrc) && iaSrc.indexOf('clockAlignmentLines(_al') > 0 && iaSrc.indexOf('clockAlignmentLines(_al') < iaSrc.indexOf('R.renderAll('),
+            'call=' + iaSrc.indexOf('clockAlignmentLines(_al')
+          );
+          var _odSrc2 = _live((env.sources || {})['overdex-app.js']);
+          T.ok(
+            'CCC §5 · overdex-app.js renders the measured-clock lines and dates a measured node as shifted',
+            /clockAlignmentLines\(fusion\.clockAlignment/.test(_odSrc2) && /fusion\.clockAlignment && fusion\.clockAlignment\.applied/.test(_odSrc2),
+            _odSrc2 ? 'source present' : 'absent'
           );
 
           /* ── DEEP-AUDIT-II §10.4 · the app must RELEASE what the recording took ────────────────────
