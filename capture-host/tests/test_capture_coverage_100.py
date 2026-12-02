@@ -445,9 +445,16 @@ def test_adapter_responds_None_changes_NOTHING_for_every_pre_existing_caller():
 # ══════════════════════════════════════════════════════════════════════════════════════════════════
 # adapter_watchdog — the escalation ladder's upper rungs
 # ══════════════════════════════════════════════════════════════════════════════════════════════════
-def _wedge_rig(monkeypatch, hci="hci0", adapter_up=False):
+def _wedge_rig(monkeypatch, hci="hci0", adapter_up=False, adapter_responds=None, adapters=()):
     """Make the watchdog see a DOWN radio: one non-optional device, no live BlueZ link, adapter probe
-    says down. That is the wedge signature `classify_adapter_health` is built to catch."""
+    says down. That is the wedge signature `classify_adapter_health` is built to catch.
+
+    EVERY HOST SEAM THE WATCHDOG REACHES IS STUBBED HERE, and the last three were added on 2026-12-02
+    (Tern batch 30 row coverage_100-1). Until then nine tests of this rig sent a real
+    `hciconfig <hci> version` to the box's own radio, six read the box's real adapter list, and eleven
+    resolved a BlueZ address over D-Bus. Each verdict then depended on the machine: the build rig has
+    no controller and answered nothing, while vigil answers for real. A rig that stubs one probe and
+    leaks the next tests the box it runs on."""
 
     async def btctl(_script, timeout=8):
         return ""  # no "Connected: yes" → no phantom link
@@ -463,6 +470,21 @@ def _wedge_rig(monkeypatch, hci="hci0", adapter_up=False):
         return adapter_up
 
     monkeypatch.setattr(capture, "_adapter_is_up", fake_up)
+
+    async def fake_responds(_hci, timeout=6.0):
+        return adapter_responds  # None by default: undeterminable, which convicts nothing (§∅)
+
+    monkeypatch.setattr(capture, "_adapter_responds", fake_responds)
+
+    async def fake_adapters():
+        return [dict(a) for a in adapters]  # () by default: enumeration offers this wedge no spare
+
+    monkeypatch.setattr(capture, "list_adapters", fake_adapters)
+
+    async def fake_bluez_address(mac):
+        return (mac or "").upper() or None  # BlueZ lists the configured address, the Sena/Intel case
+
+    monkeypatch.setattr(capture.bonding, "bluez_address", fake_bluez_address)
 
 
 def _quiet_deafness_probe(monkeypatch):
