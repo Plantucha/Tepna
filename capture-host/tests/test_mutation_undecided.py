@@ -122,6 +122,39 @@ def test_a_mutant_absent_from_the_run_ENTIRELY_is_orphaned_not_refuted():
     assert got["refuted"] == [] and [e["key"] for e in got["orphaned"]] == ["k"]
 
 
+def test_a_key_that_ANOTHER_MODULE_generated_leaves_an_entry_out_of_scope():
+    """THE PLANT for board #10956, measured on #6484. `generated` carried keys ALONE, so a mutant
+    generated in one module answered for an entry filed against another: the entry read as
+    generated-never-settled, and the run REFUSED (exit 2) over a mutant it never had in scope. 717
+    of the 822 entries in `tools/mutate-equivalence.json` name no function, so the function-aware
+    bucket above cannot separate them, and 10 keys are filed by more than one module."""
+    got = md.classify([_ENTRY], [], set(), generated={("other.py", "k")})
+    assert got["not_decided"] == [], "a stranger module's mutant settles nothing about this entry"
+    assert [e["key"] for e in got["orphaned"]] == ["k"]
+
+
+def test_the_entrys_OWN_module_generating_the_key_still_reads_as_never_settled():
+    """The counter-test. The real case must keep its refusal, or the fix would only disable it."""
+    got = md.classify([_ENTRY], [], set(), generated={("m.py", "k")})
+    assert [e["key"] for e in got["not_decided"]] == ["k"]
+    assert "never settled" in got["not_decided"][0]["why"]
+
+
+def test_an_entry_that_names_NO_module_reads_the_pair_on_its_key_alone():
+    """FAILS CLOSED, the same way `claim_covers` does. An entry with no module cannot be placed, so
+    it keeps the key-only reading and stays in the refusing bucket."""
+    got = md.classify([{"key": "k", "class": "no-distinguishing-input"}], [], set(), generated={("other.py", "k")})
+    assert [e["key"] for e in got["not_decided"]] == ["k"]
+
+
+def test_a_BARE_generated_key_and_a_PAIR_both_work_in_one_call():
+    """`--selftest` and every caller before the pair pass a flat set, so both forms must answer."""
+    other = {"key": "j", "class": "no-distinguishing-input", "module": "m.py"}
+    got = md.classify([_ENTRY, other], [], set(), generated={"k", ("m.py", "j")})
+    assert sorted(e["key"] for e in got["not_decided"]) == ["j", "k"]
+    assert got["orphaned"] == []
+
+
 def test_a_CORROBORATED_kill_does_refute_so_the_fix_did_not_just_disable_it():
     """The counter-test, and the reason this is not a weakening. A real distinguishing input must
     still reach REFUTED, or the gate would stop reporting stale claims at all."""
@@ -287,7 +320,10 @@ def test_an_isolated_run_finds_its_work_tree_by_MUTANT_NAME_not_by_key():
     import pathlib
 
     src = (pathlib.Path(__file__).resolve().parents[1] / "tools" / "mutate_diff.py").read_text()
-    assert "_work_of_key.get(_k, (None, None, None, None))" not in src, "an isolated run reads its tree by key again"
+    # THE WHOLE NAME, not one call shape. The key-keyed map is gone (board #10956), so a pin on one
+    # `.get(...)` spelling of it now passes over a name that does not exist — it would examine
+    # nothing. Nothing in this tool may hold a module or a work tree under the diff text alone.
+    assert "_work_of_key" not in src, "a map keyed on the diff text alone is back"
     for anchor in ("alone to corroborate", "alone to settle it"):
         before = split_segment(src, anchor, 0, where="tools/mutate_diff.py")
         assert "_work_of_mutant.get(_name, (None, None, None, None))" in before[-900:], anchor

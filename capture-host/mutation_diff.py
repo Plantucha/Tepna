@@ -1448,8 +1448,9 @@ def classify(entries, survivors, killed, generated=(), not_required=(), unchecke
 
     PURE, so `--selftest` can pin it without running a sweep. `survivors` are dicts carrying `key`;
     `killed` is the set of keys with a CORROBORATED, TRUSTED kill (see `kill_is_a_detection` and
-    `refutation_corroborated`); `generated` is every key this run produced, used only to tell a line
-    that MOVED from a mutant that was never decided.
+    `refutation_corroborated`); `generated` is every mutant this run produced, as a
+    `(module, key)` pair or as a bare key, and it tells a line that MOVED from a mutant that was
+    never decided.
 
     ⚠️ THE DEFAULT IS INVERTED FROM THE ONE THIS FUNCTION SHIPPED WITH. Membership in `surv` and in
     `killed` are both POSITIVE observations and are tested as such; everything else falls through to
@@ -1472,7 +1473,19 @@ def classify(entries, survivors, killed, generated=(), not_required=(), unchecke
     # survivor printer split it and rendered a mutant on this line as an unreadable no-op diff —
     # residue `2026-09-29-survivor-printer-splits-a-key-on-its-own-separator`, met here by writing a
     # line that walks into it. A line whose survivors cannot be read is a line nobody can drain.
-    gen = set(generated)
+    # PAIRS — `(module, key)` — and a flat set of keys still works. `gen` used to carry KEYS ALONE,
+    # so a key generated in one module answered for an entry filed against ANOTHER: the `k in gen`
+    # test below read "this run generated it" over a module the run never mutated, the entry fell
+    # through to `not_decided`, and the run REFUSED (exit 2) over a mutant that was never in its
+    # scope. Heron measured it on #6484 (board #10956, 2026-12-01). 717 of the 822 entries in
+    # `tools/mutate-equivalence.json` carry `function: null`, so `decided_in_another_function` above
+    # cannot separate them either, and 10 keys are filed by more than one module. The test is
+    # `claim_covers`, which #6511 wrote against the same defect one bucket over, and which fails
+    # closed on a module it cannot read by matching the key alone.
+    gen_pairs = {g for g in generated or () if isinstance(g, tuple)}
+    # A BARE KEY KEEPS ITS OLD MEANING, rather than matching nothing. `--selftest` pins this function
+    # with a flat set, and so does every caller that predates the pair.
+    gen = {g for g in generated or () if not isinstance(g, tuple)}
     # 🔴 THE KEYS THIS RUN DECIDED NOT TO REQUIRE, which is a THIRD state and was being read as a
     # missing measurement. A survivor whose diff is string-only (or empty) is dropped from `survivors`
     # on purpose — it is excluded, not unmeasured — but a registered claim naming it then matched
@@ -1554,7 +1567,7 @@ def classify(entries, survivors, killed, generated=(), not_required=(), unchecke
                     why=f"out of scope: this run decided the key in `{_elsewhere}`, which the entry does not speak for",
                 )
             )
-        elif k in gen:
+        elif k in gen or claim_covers(k, e.get("module"), gen_pairs):
             out["not_decided"].append(
                 dict(e, why="mutant not decided in this run — generated, never settled, so it is unmeasured")
             )
@@ -3636,6 +3649,23 @@ def selftest() -> int:
         fail("  selftest FAIL: an absent mutant was REFUTED — absence is not a kill")
     if [x["key"] for x in _missing["not_decided"]] != ["a"]:
         fail(f"  selftest FAIL: an absent mutant must read not_decided, got {_missing}")
+    # THE SECOND PLANT: a key ANOTHER MODULE generated is not this entry's own mutant. `generated`
+    # carried keys alone, so the test above read "this run generated it" over a module the run never
+    # mutated, and the run REFUSED a mutant that was never in scope (#6484, board #10956). Both
+    # buckets are checked: the refusing one must empty, and the entry must land in `orphaned`, which
+    # is the sentence a reader of an out-of-scope entry needs.
+    # BOTH BUCKETS IN ONE COMPARISON, and not two `if`s. The refusing bucket must EMPTY and the
+    # entry must land in `orphaned`, which is the sentence an out-of-scope entry owes its reader. A
+    # separate `if` on the empty bucket is a branch no stub can take from the other side, so it
+    # reads as uncovered while saying nothing more: a tuple still fails on either half alone.
+    _stranger = classify([dict(E[0], module="mine.py")], [], set(), generated={("theirs.py", "a")})
+    _stranger_got = ([x["key"] for x in _stranger["not_decided"]], [x["key"] for x in _stranger["orphaned"]])
+    if _stranger_got != ([], ["a"]):
+        fail(f"  selftest FAIL: a stranger module's mutant was not out of scope: {_stranger_got} != ([], ['a'])")
+    # And the entry's OWN module still refuses, or the two lines above would only disable the bucket.
+    _own = classify([dict(E[0], module="mine.py")], [], set(), generated={("mine.py", "a")})
+    if [x["key"] for x in _own["not_decided"]] != ["a"]:
+        fail(f"  selftest FAIL: the entry's own generated mutant stopped reading not_decided: {_own}")
     # And a kill mutmut calls a kill but pytest called an internal error is NOT a detection. TWO
     # separate checks, not one `or`: with a single condition, `or` → `and` never fires and no fault
     # that breaks ONE half can show it. Each also pins the REASON, because the boolean alone is true

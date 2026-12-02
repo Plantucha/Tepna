@@ -571,6 +571,12 @@ def main(argv=None) -> int:
     # `mutmut show` per mutant, paid ONLY for modules the equivalence file actually claims.
     _equiv_pre = load_equivalence()
     generated_keys: set = set()
+    # THE SAME SET, WITH ITS MODULE. `classify` reads this one, because a key alone cannot say which
+    # module generated the mutant, and a stranger module's key then sent a claimed entry into
+    # `not_decided` and refused the run (board #10956; the case is #6484). `generated_keys` keeps the
+    # bare form for the isolated-run scan below, which is already module-aware through
+    # `_work_of_mutant` and `claim_covers`.
+    generated_pairs: set = set()
     # The keys this run EXCLUDED from the required set rather than failed to measure — see
     # `mutation_diff.classify`'s `not_required`. Collected where the exclusion is decided, so the two
     # can never disagree about which mutants were dropped.
@@ -586,12 +592,12 @@ def main(argv=None) -> int:
     # a claim made about another (residue `2026-10-04-an-equivalence-key-cannot-name-its-function`).
     # This map keeps the pair, so a kill can be attributed to the function it happened in.
     _exit_by_pair: dict = {}
-    _work_of_key: dict = {}
-    # The work tree each mutant was GENERATED in, by its full name. `_work_of_key` is keyed on the diff
-    # text, so when two modules share one bare-statement key (`- continue | + break`) the LAST module's
-    # tree stood under it, and an isolated run of the other module's mutant asked mutmut for a name that
-    # tree never generated: "nothing matches", no exit code, and three claims REFUSED as unsettled on
-    # #4049 (nightqc mutants re-run in timeline's tree). An isolated run therefore looks up its tree here.
+    # The work tree each mutant was GENERATED in, BY ITS FULL NAME. A sibling map keyed on the diff
+    # text stood here, and when two modules shared one bare-statement key (`- continue | + break`)
+    # the LAST module's tree stood under it: an isolated run of the other module's mutant asked
+    # mutmut for a name that tree never generated — "nothing matches", no exit code, and three claims
+    # REFUSED as unsettled on #4049 (nightqc mutants re-run in timeline's tree). The key-keyed map is
+    # gone (board #10956): nothing may read a module off the diff text alone.
     _work_of_mutant: dict = {}
     # The preflight proves mutmut IMPORTS; these prove it actually ran. Measured on this repo's own
     # venv, importable-but-unusable is a real state, not a hypothetical — so an import check alone
@@ -1065,10 +1071,10 @@ def main(argv=None) -> int:
                         k = diff_key(gshow.stdout)
                         if k:
                             generated_keys.add(k)
+                            generated_pairs.add((module, k))
                             _exit_by_key[k] = _ecbk.get(full)
                             _mutant_of_key[k] = full
                             _exit_by_pair[(k, full)] = _ecbk.get(full)
-                            _work_of_key[k] = (module, work, _tests, _clean)
                             _work_of_mutant[full] = (module, work, _tests, _clean)
                 except OSError:
                     pass  # no mutants file ⇒ nothing to enumerate, stay silent
@@ -1470,25 +1476,28 @@ def main(argv=None) -> int:
                 (_k, "generated, and still no result after one isolated run — deterministically unchecked")
             )
         else:
-            _settled_late[_k] = _ec
+            # THE MODULE TRAVELS WITH THE EXIT CODE. The survivor built below used to read its
+            # module out of a map keyed on the diff text, which is last-write-wins,
+            # so a shared key labelled the survivor with the LAST module generated. `_mod` here came
+            # from `_work_of_mutant[_name]` and `claim_covers` has already matched it to the claim,
+            # so it is the module this isolated run actually ran in.
+            _settled_late[_k] = (_ec, _mod)
             _exit_by_key[_k] = _ec
             print(f"    ✓ settled in isolation: exit {_ec}", flush=True)
     if _settled_late:
         # A late survivor must JOIN the survivors, or settling it would have hidden it.
-        for _k, _ec in _settled_late.items():
+        for _k, (_ec, _mod_of_k) in _settled_late.items():
             if _ec == 0:
                 # `mutant` is carried because `classify` reads the survivor's FUNCTION off it; a
                 # survivor with no mutant name has no function, and a function-qualified entry then
                 # does not match it, which fails closed rather than excusing it.
-                verdict["survivors"].append(
-                    {"key": _k, "module": _work_of_key.get(_k, (None,))[0], "mutant": _mutant_of_key.get(_k)}
-                )
+                verdict["survivors"].append({"key": _k, "module": _mod_of_k, "mutant": _mutant_of_key.get(_k)})
 
     cls = classify(
         entries,
         verdict["survivors"],
         _corroborated,
-        generated=generated_keys,
+        generated=generated_pairs,
         not_required=not_required_keys,
         unchecked=dict(_unchecked_after_isolation),
         baseline=load_survivor_baseline(a.base),
