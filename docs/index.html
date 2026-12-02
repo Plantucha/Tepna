@@ -42,7 +42,7 @@
   "alternateName": "Tepna — the Dex Suite",
   "applicationCategory": "HealthApplication",
   "operatingSystem": "Any (modern web browser)",
-  "softwareVersion": "3.2.0",
+  "softwareVersion": "3.3.0",
   "url": "https://tepna.net/",
   "codeRepository": "https://github.com/Plantucha/Tepna",
   "description": "A fleet of local-only, single-signal physiological analyzers. Read one raw biosignal from a wearable you own, derive evidence-graded metrics, and fuse across signals — 100% in your browser: no upload, no account.",
@@ -291,8 +291,7 @@ footer{border-top:1px solid var(--border);padding:34px 0 56px;margin-top:24px;}
     <div class="hero-actions"><a href="#devices" class="btn btn-primary">Find your device</a><a href="How to Collect Data.html" class="btn btn-ghost">How to collect data →</a></div>
     <div class="hero-read">
       <div class="bars"><i style="animation-delay:0s"></i><i style="animation-delay:.15s"></i><i style="animation-delay:.3s"></i><i style="animation-delay:.45s"></i><i style="animation-delay:.6s"></i></div>
-      <div class="n" id="hscore">0</div>
-      <div class="meta"><div class="k">Last night · readiness</div><div class="t">Recovered · low strain</div></div>
+      <div class="meta"><div class="k">Illustration · no data</div><div class="t">One score a night, each number badged by its evidence</div></div>
     </div>
   </div>
 </section>
@@ -337,7 +336,7 @@ footer{border-top:1px solid var(--border);padding:34px 0 56px;margin-top:24px;}
 </div></section>
 
 <footer><div class="wrap foot-in">
-  <div class="foot-note"><b style="color:var(--text2)">Tepna</b> — the Dex Suite · © 2026 Michal Planicka · Apache-2.0 · v3.2.0
+  <div class="foot-note"><b style="color:var(--text2)">Tepna</b> — the Dex Suite · © 2026 Michal Planicka · Apache-2.0 · v3.3.0
     <div class="foot-links"><a href="How to Collect Data.html">Collect data</a><a href="Science.html">Science</a><a href="Architecture.html">Architecture</a><a href="Glossary.html">Glossary &amp; FAQ</a><a href="Why This Exists.html">About</a><a href="OxyDex.html">OxyDex</a><a href="ECGDex.html">ECGDex</a><a href="PulseDex.html">PulseDex</a><a href="PpgDex.html">PpgDex</a><a href="HRVDex.html">HRVDex</a><a href="GlucoDex.html">GlucoDex</a><a href="CPAPDex.html">CPAPDex</a><a href="Integrator.html">Integrator</a><a href="https://github.com/Plantucha/Tepna" target="_blank" rel="noopener">Source on GitHub ↗</a></div>
   </div>
   <div class="foot-note" style="text-align:right">100% on-device · no cloud · Apache-2.0</div>
@@ -396,8 +395,6 @@ const rndF=(seed)=>{let s=seed>>>0;return()=>{s=(s*1664525+1013904223)>>>0;retur
   }
   frame();
 })();
-// ── hero score count-up ──
-(function(){const el=document.getElementById('hscore');if(el)el.textContent='82';})();
 // ── section divider waves ──
 function dividerWave(id,seed,col){
   const c=document.getElementById(id);if(!c)return;const x=c.getContext('2d');const rnd=rndF(seed);
@@ -448,5 +445,5 @@ dividerWave('div1',7,'#3DE0D0');dividerWave('div2',31,'#58A6FF');
 })();
 </script>
 
-<div data-tepna-ver style="position:fixed;right:8px;bottom:8px;z-index:2147483000;font:600 11px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#dbeafe;background:rgba(15,23,34,.82);border:1px solid rgba(120,170,220,.4);border-radius:999px;padding:2px 9px;letter-spacing:.03em;box-shadow:0 1px 4px rgba(0,0,0,.3);pointer-events:none;user-select:none" title="Tepna suite version">v3.2.0</div>
+<div data-tepna-ver style="position:fixed;right:8px;bottom:8px;z-index:2147483000;font:600 11px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#dbeafe;background:rgba(15,23,34,.82);border:1px solid rgba(120,170,220,.4);border-radius:999px;padding:2px 9px;letter-spacing:.03em;box-shadow:0 1px 4px rgba(0,0,0,.3);pointer-events:none;user-select:none" title="Tepna suite version">v3.3.0</div>
 </body></html>
