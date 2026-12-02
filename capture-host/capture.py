@@ -38,6 +38,7 @@ from writers import (
     missing_identity,
     night_dir,
     open_sample_writers,
+    sample_writers_idle_epoch,
 )
 import writers  # the MODULE too: the live loss guard asks it for the open set
 from typing import TYPE_CHECKING, Any, Callable, Iterable
@@ -225,6 +226,8 @@ _civil_shift: float = 0.0  # seconds ABSORBED since the anchor rather than appli
 # anchor's frame — monotonic, but absolute time is off by this much. SIGN: civil
 # time is the stamp PLUS this value, so a fall-back (the measured case) holds
 # −3600 and stamps AHEAD of civil. `absorbed_shift_sec` carries the whole rule.
+_shift_epoch: int = 0  # `sample_writers_idle_epoch()` when the shift was absorbed. A later epoch means
+# the files it protected have ALL closed, whatever is open now.
 
 
 def _utcoffset(when: _dt.datetime) -> _dt.timedelta:
@@ -348,7 +351,7 @@ def _now() -> _dt.datetime:
     🔴 **A STAMP THAT LEAVES THIS HOST TAKES `device_clock_now()`, NEVER THIS ONE.** A device RTC does
     not share our frame, so a pushed stamp carries the shift into captured data, where no later reader
     can see it as a frame at all (row 2026-11-01-the-ring-rtc-push-carries-the-absorbed-dst-shift)."""
-    global _civil_shift
+    global _civil_shift, _shift_epoch
     # Bind a LOCAL rather than re-reading the global. `_anchor_wall` is `datetime | None`, and mypy
     # cannot narrow a global across the `_reanchor()` call that sets it — so the add below read as
     # `None + timedelta` and every `return predicted` as `datetime | timedelta`, five errors from one
@@ -358,23 +361,26 @@ def _now() -> _dt.datetime:
     anchor = _anchor_wall
     if anchor is None:
         anchor = _reanchor()
+    # §A1 rule 2 — the absorbed shift expires with the artefact it protects. `_civil_shift` is 0.0 in
+    # the steady state, so this costs one float truth-test per sample and never reaches the (cheap, but
+    # not free) writer calls on the hot path. It runs BEFORE every other branch, and it reads the idle
+    # epoch as well as the count: a runner that opens its file first and stamps second shows a count of
+    # 1 here, and the count alone would keep the previous session's frame for it. Such a file holds no
+    # stamp yet, so the re-anchor rewinds nothing.
+    if _civil_shift and (open_sample_writers() == 0 or sample_writers_idle_epoch() != _shift_epoch):
+        log.warning(
+            "absorbed civil shift %+.0fs expired — the files it protected have closed, so re-anchoring "
+            "to civil time; the next recording starts in the CURRENT offset frame",
+            _civil_shift,
+        )
+        _reanchor(0.0)
+        return _dt.datetime.now()
     predicted = anchor + _dt.timedelta(seconds=_time.monotonic() - _anchor_mono)
     actual = _dt.datetime.now()
     drift = (actual - predicted).total_seconds()  # wall-vs-monotonic divergence == a clock step
     # Fast path, and the steady state after a transition has been absorbed. Deliberately avoids the
     # tz lookup below: _now() runs per sample (ECG is 130 Hz), astimezone() is not free.
     if abs(drift - _civil_shift) <= _STEP_THRESH_S:
-        # §A1 rule 2 — the absorbed shift expires with the artefact it protects. `_civil_shift` is 0.0
-        # in the steady state, so this costs one float truth-test per sample and never reaches the
-        # (cheap, but not free) writer count on the hot path.
-        if _civil_shift and open_sample_writers() == 0:
-            log.warning(
-                "absorbed civil shift %+.0fs expired — no capture file is open, so re-anchoring "
-                "to civil time; the next recording starts in the CURRENT offset frame",
-                _civil_shift,
-            )
-            _reanchor(0.0)
-            return _dt.datetime.now()
         return predicted
     off_delta = (_utcoffset(actual) - _anchor_utcoff).total_seconds()
     if off_delta != _civil_shift and abs(drift - off_delta) <= _STEP_THRESH_S:
@@ -393,6 +399,7 @@ def _now() -> _dt.datetime:
             off_delta - _civil_shift,
         )
         _civil_shift = off_delta
+        _shift_epoch = sample_writers_idle_epoch()
         return predicted
     step = drift - _civil_shift
     # §A1 rule 1 AGAIN, for the case it was never applied to. The DST branch above absorbs a relabelling
@@ -415,6 +422,7 @@ def _now() -> _dt.datetime:
             step,
         )
         _civil_shift = drift
+        _shift_epoch = sample_writers_idle_epoch()
         return predicted
     log.warning("wall-clock step %.3fs — re-anchoring capture stamps here (NTP correction?)", step)
     _reanchor(_civil_shift)
