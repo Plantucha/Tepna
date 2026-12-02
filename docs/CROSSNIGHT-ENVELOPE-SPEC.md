@@ -151,7 +151,13 @@ It is self-describing and never depends on its surrounding wrapper.
   healthier (rMSSD, SpO₂, sleep-eff); `"down"` = lower is healthier (ODI-4, HR, NSI, AI, T90).
 - **`trend.label`** = `improving`/`declining` only when Mann–Kendall is significant
   (`p < 0.10` and `|tau| > 0.15`) **and** resolved against `goodDirection`; else `stable`;
-  `insufficient` when `n < 3`.
+  `insufficient` when `n < 4`. At `n = 3` the test cannot pass: the most extreme ordering gives
+  `p = 0.30`. At `n = 4` it gives `p = 0.089` (Tern batch 58 IN-6, 2026-12-02).
+- **`refused`** (optional, additive) is present only when the metric definition carries a
+  `reason(item)` getter. It counts the items whose value is absent: `n` with a stated reason,
+  `byReason` keyed by that reason, and `unexplained` for the absent items whose getter answered
+  nothing. A metric without the block cannot tell a refusal from a value the node never computed
+  (Tern batch 58 IN-2, 2026-12-02).
 - **`change`** is `null` for `n < 7` (bootstrap CI not meaningful on tiny samples).
 - **`baseline.zLatest`** uses prior-items mean±SD (excludes the newest), so the newest item reads
   as "_N_σ vs your baseline". `flag` set when `|z| ≥ 1`.
@@ -207,7 +213,7 @@ produced each stored aggregate so historical trends aren't silently re-mixed.
 - [ ] `schema.name === "ganglior.crossnight"`, `version` + `engineVersion` present.
 - [ ] All `t0Ms`/`firstT0Ms`/`lastT0Ms` are floating wall-clock; `date` is a `getUTC*` render.
 - [ ] Every metric carries `label`, `unit`, `goodDirection`.
-- [ ] `change` is `null` when `n < 7`; `trend.label === "insufficient"` when `n < 3`.
+- [ ] `change` is `null` when `n < 7`; `trend.label === "insufficient"` when `n < 4`.
 - [ ] Low-quality items appear in `series` flagged, not dropped.
 - [ ] An item with no measured coverage carries `weightAbsent`, weighs the floor, stays in `count`
       and in the span, and never weighs 1.

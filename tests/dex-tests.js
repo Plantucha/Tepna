@@ -36634,6 +36634,101 @@
       T.eq('E7 · …carrying the engine ci as ci95', JSON.stringify((changeAt(7, 3) || {}).ci95), '[1,5]');
       T.eq('E7 · …and reading significance off that interval', (changeAt(7, 3) || {}).significant, true);
       T.eq('E7 · §∅ — an ABSENT delta publishes no block at any n', changeAt(9, null), null);
+
+      /* ── IN-6 (Tern batch 58) · AT n = 3 THE TREND TEST CANNOT PASS, SO THE LABEL IS NOT `stable` ──
+         The engines test Mann–Kendall at `p < 0.10`. At n = 3 the most extreme ordering gives
+         p = 0.30, and at n = 4 it gives p = 0.089. The real PulseDex engine is the witness for both
+         numbers, so the floor is pinned to the test it describes, not to a constant. */
+      var labelAt = function (n, lbl) {
+        return mk([{ t0Ms: U(2026, 4, 1), v: 1 }], stubOf({ n: n, trendLabel: lbl })).metrics.v.trend.label;
+      };
+      T.eq('IN-6 · n = 3 reads insufficient, never stable', labelAt(3, 'stable'), 'insufficient');
+      T.eq('IN-6 · n = 4 is the floor and keeps the engine label', labelAt(4, 'stable'), 'stable');
+      T.eq('IN-6 · …and n = 4 keeps a significant label too', labelAt(4, 'improving'), 'improving');
+      var PCX = env.PulseCross;
+      T.ok('IN-6 · the PulseDex engine is in the realm, or the witness below examines nothing', !!(PCX && PCX.mannKendall), 'PulseCross.mannKendall absent');
+      if (PCX && PCX.mannKendall) {
+        T.ok('IN-6 · witness · the most extreme series of 3 cannot pass p < 0.10', PCX.mannKendall([1, 2, 3]).p >= 0.1, 'p=' + PCX.mannKendall([1, 2, 3]).p);
+        T.ok('IN-6 · witness · the most extreme series of 4 can', PCX.mannKendall([1, 2, 3, 4]).p < 0.1, 'p=' + PCX.mannKendall([1, 2, 3, 4]).p);
+      }
+      var w3 = CNE.validate(mk([{ t0Ms: U(2026, 4, 1), v: 1 }], stubOf({ n: 3, trendLabel: 'stable' })));
+      T.eq(
+        'IN-6 · validate() raises no warning on the n = 3 label it now publishes',
+        w3.warnings.filter(function (x) {
+          return /should label trend/.test(x);
+        }).length,
+        0
+      );
+
+      /* ── IN-2 (Tern batch 58) · A REFUSAL IS COUNTED BY ITS REASON ──────────────────────────────
+         Four items: one measured, two refused for two reasons, one absent with no reason given. */
+      var RDEF = {
+        id: 'r',
+        label: 'R',
+        unit: '',
+        goodDirection: 'up',
+        evidence: 'experimental',
+        get: function (it) {
+          return it.v;
+        },
+        reason: function (it) {
+          return it.why || null;
+        }
+      };
+      var cnN = function (series) {
+        return { n: series.length, trendLabel: 'stable' };
+      };
+      var itemsR = [
+        { t0Ms: U(2026, 4, 1), v: 5 },
+        { t0Ms: U(2026, 4, 2), v: null, why: 'short-record' },
+        { t0Ms: U(2026, 4, 3), v: NaN, why: 'ambulatory' },
+        { t0Ms: U(2026, 4, 4), v: null },
+        { t0Ms: U(2026, 4, 5), v: null, why: 'short-record' }
+      ];
+      var envR = CNE.build({ node: 'TEST', unit: 'night', items: itemsR, metrics: [RDEF, VDEF], crossNight: cnN });
+      var ref = envR.metrics.r.refused;
+      T.eq('IN-2 · the refusals are counted by reason', JSON.stringify(ref && ref.byReason), '{"short-record":2,"ambulatory":1}');
+      T.eq('IN-2 · …n is the refusals that state a reason', ref && ref.n, 3);
+      T.eq('IN-2 · …and an absent value with no reason is unexplained, never a refusal', ref && ref.unexplained, 1);
+      T.eq('IN-2 · a non-finite value is absent, so its reason is counted', ref && ref.byReason.ambulatory, 1);
+      T.eq('IN-2 · the measured item is the only one in n', envR.metrics.r.n, 1);
+      T.eq('IN-2 · a definition with no reason getter publishes no refused block', 'refused' in envR.metrics.v, false);
+      var called = 0;
+      CNE.build({
+        node: 'TEST',
+        unit: 'night',
+        items: [{ t0Ms: U(2026, 4, 1), v: 5 }],
+        metrics: [
+          {
+            id: 'c',
+            label: 'C',
+            unit: '',
+            goodDirection: 'up',
+            get: function (it) {
+              return it.v;
+            },
+            reason: function () {
+              called++;
+              return 'x';
+            }
+          }
+        ],
+        crossNight: cnN
+      });
+      T.eq('IN-2 · the reason getter is never asked about a measured item', called, 0);
+      var ECX = env.ECGCross;
+      var cvDef = ECX && ECX.ECG_DEFS && ECX.ECG_DEFS.cvhrIndex;
+      T.ok('IN-2 · ECGDex declares a reason for its CVHR refusal', !!(cvDef && typeof cvDef.reason === 'function'), 'ECG_DEFS.cvhrIndex.reason absent');
+      if (cvDef && cvDef.reason) {
+        T.eq('IN-2 · ECGDex · a record under 90 min refuses as short-record', cvDef.reason({ longRec: false, ambulatory: false, cvhr: { index: null } }), 'short-record');
+        T.eq('IN-2 · ECGDex · an ambulatory record refuses as ambulatory', cvDef.reason({ longRec: true, ambulatory: true, cvhr: { index: 3 } }), 'ambulatory');
+        T.eq(
+          'IN-2 · ECGDex · the detector refusal passes its own reason',
+          cvDef.reason({ longRec: true, ambulatory: null, cvhr: { index: null, reason: 'cvhr-exclusion-covers-most-of-span' } }),
+          'cvhr-exclusion-covers-most-of-span'
+        );
+        T.eq('IN-2 · ECGDex · an index the detector never gave states no reason', cvDef.reason({ longRec: true, ambulatory: false, cvhr: { index: null } }), null);
+      }
     });
     /* ════ 7b · NODE-EXPORT structural validator (validateNodeExport) ════ */
     group('Node-export validator — validateNodeExport', 'crossnight-envelope', function (T) {
@@ -128022,6 +128117,33 @@
       };
       T.eq('B2 · t90 measured, nadir and max HR not ⇒ still NOT_FULLY_ASSESSED', codes({ t90pct: 0, minSpo2: null, maxHr: null, t95pct: 0 }), 'NOT_FULLY_ASSESSED');
       T.eq('B2 · max HR measured alone ⇒ still NOT_FULLY_ASSESSED', codes({ t90pct: null, minSpo2: null, maxHr: 80, t95pct: null }), 'NOT_FULLY_ASSESSED');
+      // B6 (Tern batch 56, Kestrel #11476): below a 50 % measured SpO₂ share the night is not fully assessed
+      var core = function (n, nSpo2) {
+        return { t90pct: 0, minSpo2: 94, maxHr: 80, t95pct: 0, n: n, nSpo2: nSpo2 };
+      };
+      T.eq('B6 · 12.5 % measured ⇒ NOT_FULLY_ASSESSED, never OK', codes(core(800, 100)), 'NOT_FULLY_ASSESSED');
+      T.eq('B6 · the flag carries the measured share', B.buildFlags.apply(null, flagArgs(core(800, 100)))[0].measuredShare, 0.125);
+      T.eq('B6 · exactly 50 % measured is at the floor ⇒ OK', codes(core(800, 400)), 'OK');
+      T.eq('B6 · one row under 50 % ⇒ NOT_FULLY_ASSESSED', codes(core(800, 399)), 'NOT_FULLY_ASSESSED');
+      T.eq('B6 · CONTROL · fully measured ⇒ OK', codes(core(800, 800)), 'OK');
+      T.eq('B6 · no row count ⇒ the share is unread and changes nothing', codes(core(0, 100)), 'OK');
+      T.eq('B6 · a non-finite measured count ⇒ the share is unread', codes(core(800, NaN)), 'OK');
+      T.eq('B6 · an absent measured count is unread, never a 0 % share', codes(core(800, null)), 'OK');
+      var imp6 = function (worst, n, nSpo2) {
+        var all = [{ key: 'zzUnknown0', label: 'M0', score: worst, detail: '' }];
+        for (var i = 1; i < 6; i++) all.push({ key: 'zzUnknown' + i, label: 'M' + i, score: worst > 6 ? worst : 0, detail: '' });
+        return B.buildImpression({ stats: { minSpo2: 94, n: n, nSpo2: nSpo2 } }, all.slice(0, 5), all);
+      };
+      var word6 = function (s) {
+        return String(s).split(':')[0];
+      };
+      T.eq('B6 · a quiet night on 12.5 % measured never reads Clean night', word6(imp6(1, 800, 100)), 'Not fully assessed');
+      T.ok('B6 · …and its line carries the measured share', /SpO₂ measured on 12\.5% of the recording/.test(imp6(1, 800, 100)));
+      T.eq('B6 · CONTROL · the same night fully measured reads Clean night', word6(imp6(1, 800, 800)), 'Clean night');
+      T.ok('B6 · CONTROL · a fully measured line carries no share', !/measured on/.test(imp6(1, 800, 800)));
+      T.eq('B6 · at exactly 50 % the night may read Clean', word6(imp6(1, 800, 400)), 'Clean night');
+      T.eq('B6 · a burden found on 12.5 % keeps its word', word6(imp6(10, 800, 100)), 'Significant burden');
+      T.ok('B6 · …and carries the share too', /SpO₂ measured on 12\.5% of the recording/.test(imp6(10, 800, 100)));
       // the assumption fires at 0 too (`age > 0`, not `>= 0`), and assumes exactly the 49 an entered 49 gives
       var v0 = B.computeVO2maxEstimate(rows0, { rmssd: 2, hrFloor: 52 }, null, null, 0);
       T.eq('B2 · an age of 0 is not an age ⇒ assumed', v0 && v0.ageAssumed, true);
