@@ -40,6 +40,7 @@
   "rmssd": 43.29,
   "pnn50": 39,
   "hrvReason": null,
+  "ectopicRuns": null,
   "clockSeams": null,
   "clockGaps": null,
   "seamState": {

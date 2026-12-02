@@ -759,7 +759,10 @@ function calculate() {
      `_pdSeamScanWith` returns the scan it was given when nothing was placed, so a stream with no
      sidecar keeps today's numbers byte-for-byte. */
   const _pdSeam = pdSeamVerdict(parsed, parsed.tsMs);
-  const _pdRefuses = _pdSeam.refuses;
+  /* Tern batch 57 B1 — the SAME refusal `pulsedex-dsp.js` makes, read from the same producer rather
+     than re-derived here. `artifactClean` owns the rule, because it owns the pool the rule is about. */
+  const _ectopicRun = !!clean.runRefuses;
+  const _pdRefuses = _pdSeam.refuses || _ectopicRun;
 
   // ── whole-record metrics ──
   const meanRR = mean(a),
@@ -1005,7 +1008,10 @@ altitude factor then sat at 1 without saying whether a height was entered at all
     seamState: _pdSeam.ann,
     /* ∅ the reason NAMED beside the absence — an absent HRV figure a reader cannot explain is only
        half of the refusal, and `pulsedex-dsp.js` publishes the same key. */
-    hrvReason: _pdRefuses ? 'clock-seam' : null,
+    /* ONE refusal, TWO names on this road. `_pdRefuses` carried only the seam before, so an
+       ectopic-run refusal would have published a clock seam nobody measured. */
+    hrvReason: _pdSeam.refuses ? 'clock-seam' : _ectopicRun ? 'ectopic-run' : null,
+    ectopicRuns: clean.runMax > 0 ? { maxBeats: clean.runMax, medianWindowBeats: clean.medWinBeats, refuses: _ectopicRun } : null,
     N,
     meanRR: +meanRR.toFixed(1),
     hr,
