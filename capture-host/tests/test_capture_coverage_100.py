@@ -2903,12 +2903,16 @@ def test_list_adapters_runs_PLAIN_hciconfig_not_dash_a(monkeypatch):
     assert argv == [("hciconfig",)], argv
 
 
-def test_list_adapters_is_empty_when_hciconfig_is_missing(monkeypatch):
+def test_list_adapters_is_None_when_hciconfig_is_missing(monkeypatch, caplog):
+    """L1 (Tern batch 32): a failed listing is None and says so. [] is the answer of a box with one radio."""
+
     async def boom(*a, **k):
         raise FileNotFoundError("hciconfig")
 
     monkeypatch.setattr(capture.asyncio, "create_subprocess_exec", boom)
-    assert _run(capture.list_adapters()) == []
+    with caplog.at_level("WARNING"):
+        assert _run(capture.list_adapters()) is None
+    assert any("radio list was NOT obtained" in r.getMessage() for r in caplog.records)
 
 
 def _failover_rig(monkeypatch, spare_list, *, spare_responds=True):

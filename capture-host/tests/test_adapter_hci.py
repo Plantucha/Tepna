@@ -377,9 +377,19 @@ def test_a_failed_enumeration_still_writes_the_pinned_radio_s_measured_row(tmp_p
             "up": False,
             "responds": False,
             "probe_ms": None,
-        }
+        },
+        # L3: the poll had no radio list, so it carries the unenumerated marker.
+        {
+            "probed_ms": rows[0]["probed_ms"],
+            "hci": "",
+            "mac": "",
+            "pinned": False,
+            "up": None,
+            "responds": None,
+            "probe_ms": None,
+        },
     ]
-    assert (tmp_path / H.FILE_NAME).read_text().count("\n") == 2
+    assert (tmp_path / H.FILE_NAME).read_text().count("\n") == 3
 
 
 def test_no_pinned_radio_and_no_root_records_nothing_and_raises_nothing(tmp_path, monkeypatch):
@@ -686,3 +696,13 @@ def test_row_writes_a_true_up_and_parse_row_reads_an_empty_last_field_with_its_n
     )
     assert H.parse_row(f"{T0};probed_ms;M;1;1;1;5")["hci"] == "probed_ms", "only the first field names the header"
     assert H.parse_row(f"{T0};hci0;M;1;1;1;5;9") is None, "eight fields is torn, not a row with a spare"
+
+
+def test_each_convicted_radio_is_one_reason_clause_and_clauses_join_on_a_semicolon():
+    """The FAIL and SHORTFALL reasons list one clause per radio. A reader splits them on "; "."""
+    other = dict(mac=OTHER, hci="hci1", pinned=False)
+    for marks, status in (([True, False, False, True], "FAIL"), ([True, False, True, True], "SHORTFALL")):
+        v = ok(H.verdict_object(_rows(marks) + _rows(marks, **other)), status)
+        parts = v["reason"].split("; ")
+        assert sorted(p.split(" ")[0] for p in parts) == ["hci0", "hci1"], v["reason"]
+        assert all(p.endswith(" ms" if status == "FAIL" else " of 4") for p in parts), v["reason"]

@@ -245,8 +245,15 @@ def verdict_object(
     NOT_RUN with no `result` at all, so the block appears only where there was something to report."""
     ev = [TOOL, os.path.join(root, FILE_NAME), night]
     by_mac: dict[str, list[dict]] = {}
+    unenumerated = 0
     for r in sorted(rows, key=lambda r: r["probed_ms"]):
-        by_mac.setdefault(r["mac"], []).append(r)
+        if not r["mac"] and not r["hci"]:
+            # The capture writes this marker for a poll with no radio list (L3, Tern batch 32). It is
+            # no radio, so it is counted apart and joins no population.
+            unenumerated += 1
+            continue
+        # A radio with no addressable MAC is keyed by its hci name, so two of them stay two (L2).
+        by_mac.setdefault(r["mac"] or r["hci"], []).append(r)
     if not by_mac:
         return VD.make(
             gate=GATE,
@@ -256,7 +263,11 @@ def verdict_object(
             result=None,
             evidence=ev,
             tool=TOOL,
-            reason=f"no HCI probe rows fall in the night's window ({FILE_NAME} absent, or the watchdog did not run)",
+            reason=(
+                f"{unenumerated} poll(s) fall in the night's window, and none obtained a radio list"
+                if unenumerated
+                else f"no HCI probe rows fall in the night's window ({FILE_NAME} absent, or the watchdog did not run)"
+            ),
         )
     per: dict[str, dict] = {}
     for mac, rs in by_mac.items():
@@ -291,7 +302,8 @@ def verdict_object(
     answered = sum(1 for p in per.values() if p["determinable"] > p["unanswered"])
     result = {
         "radios": per,
-        "polls": len(rows),
+        "polls": len(rows) - unenumerated,
+        "unenumerated_polls": unenumerated,
         "sniffer": sniffer_block(sniff_enabled, sniff_active, radios_on_hci=answered),
     }
     if checked == 0:

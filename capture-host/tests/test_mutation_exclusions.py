@@ -671,7 +671,9 @@ def test_the_covered_function_count_is_MEASURED_from_the_ast_not_quoted():
     # 358 → 360 on 2026-11-28 (board #9602, the CPAP clock companion): `_cpap_harvest_complete`, the
     # harvest's `on_complete` consumer, and `_cpap_clock_companions`, which calls the writer and never
     # raises. test_cpap_clock_companion.py judges both. +2, the whole delta.
-    assert n == 360, f"capture.py now defines {n} functions — update the declaration's note deliberately"
+    # 360 → 362 on 2026-12-02 (Tern batch 32, unit R2): `_reservation_holds`, the one reservation
+    # matcher, and `_hci_of`. Both are pure, and test_adapter_enumeration.py judges both. +2, the whole delta.
+    assert n == 362, f"capture.py now defines {n} functions — update the declaration's note deliberately"
 
 
 def test_count_functions_counts_nested_and_methods_and_refuses_nothing():

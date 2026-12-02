@@ -323,6 +323,10 @@
    "bin": "test",
    "status": "exempt"
   },
+  "capture-host/tests/test_adapter_enumeration.py": {
+   "bin": "test",
+   "status": "exempt"
+  },
   "capture-host/tests/test_adapter_hci.py": {
    "bin": "test",
    "status": "exempt"
