@@ -852,3 +852,13 @@ def test_run_verdict_does_not_count_a_file_named_like_a_night(tmp_path):
     (tmp_path / "captures" / "2026-10-13").write_text("not a directory")
     v = _run_verdict(tmp_path, [("2026-10-14", "PASS")])
     assert v["population"] == {"checked": 1, "eligible": 1, "excluded": 0}
+
+
+def test_run_verdict_file_is_indented_by_two_and_ends_in_a_newline(tmp_path):
+    """The file is read by people and diffed: two-space indent, one trailing newline."""
+    _run_verdict(tmp_path, [("2026-10-14", "PASS")])
+    with open(tmp_path / "stitched" / "STITCH-VERDICT.json", encoding="utf-8") as fh:
+        text = fh.read()
+    assert text.startswith('{\n  "schema": "tepna.verdict/1"')
+    assert text.endswith("}\n")
+    assert '\n    "' in text  # a nested key sits at four spaces, so the step is two
