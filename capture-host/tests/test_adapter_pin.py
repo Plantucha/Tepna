@@ -71,6 +71,9 @@ def test_resolve_hci_refresh_drops_a_stale_cache_entry(monkeypatch):
         return "Devices:\n\thci0\t58:10:31:F3:2C:30\n"  # the cached MAC is gone
 
     monkeypatch.setattr(link_rssi, "_run", fake_run)
+    # sysfs is read FIRST and answers for the host's own controllers on an older kernel: stubbed empty so
+    # the `hcitool dev` text above is the only source (Tern batch 30, row adapter_pin-1).
+    monkeypatch.setattr(link_rssi, "sysfs_hci", lambda *a, **k: {})
     assert _run(link_rssi.resolve_hci("AA:BB:CC:DD:EE:FF", refresh=True)) is None
     assert "AA:BB:CC:DD:EE:FF" not in link_rssi._HCI_CACHE
 
