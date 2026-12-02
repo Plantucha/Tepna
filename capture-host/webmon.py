@@ -793,6 +793,12 @@ def make_app(
 
         nights = cpap_harvest.nights_for(scope, _d.datetime.now())
         dest = os.path.join(cfg.get("root", "/srv/tepna"), ccfg.get("dest_subdir", "captures/cpap"))
+        # A destination off the box root is the mounted-share case, and there an unmounted mountpoint
+        # is a present, empty, writable directory. `dest_requires_mount` states the same expectation
+        # for a share mounted INSIDE the root, which no path comparison can see.
+        require_mount = bool(ccfg.get("dest_requires_mount")) or cpap_harvest.escapes_root(
+            str(cfg.get("root", "/srv/tepna")), dest
+        )
         profile = str(ccfg.get("wifi_profile", "ezshare"))
         max_run = float(ccfg.get("max_run_sec", 5400))
 
@@ -817,7 +823,9 @@ def make_app(
                 if not cpap_harvest.wifi_up(profile, 45.0, guard, root=root):
                     return {"ok": False, "error": "could not associate to the card"}
             try:
-                r = cpap_harvest.harvest(dest, base, nights, __import__("time").monotonic() + max_run)
+                r = cpap_harvest.harvest(
+                    dest, base, nights, __import__("time").monotonic() + max_run, require_mount=require_mount
+                )
             finally:
                 if not direct:
                     cpap_harvest.wifi_down(profile, root=root)

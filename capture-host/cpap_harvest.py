@@ -238,7 +238,11 @@ def should_fetch(entry: dict, dest_path: str) -> bool:
     if not os.path.exists(dest_path):
         return True
     if want <= 0:
-        return False
+        # A SIZE-LESS LISTING CANNOT CONVICT A PRESENT FILE — with the one exception that needs no
+        # size: a 0-byte file holds no capture. Before this arm the card's occasional size-less row
+        # kept a 0-byte destination file forever, because every later run read it as present and
+        # unjudgeable (row `2026-12-02-cpap-harvest-trusts-a-size-less-listing-over-an-empty-file`).
+        return os.path.getsize(dest_path) == 0
     have = os.path.getsize(dest_path) / 1024.0
     lo, hi = size_window_kb(entry.get("size", ""))
     return not (lo < have <= hi)
@@ -264,7 +268,9 @@ def short_read(entry: dict, got_bytes: int, content_length: int | None = None) -
         return got_bytes < content_length
     want = size_kb(entry.get("size", ""))
     if want <= 0:
-        return False
+        # The same exception as `should_fetch`, on the body this time. With no declared length and no
+        # listed size, 0 bytes is the one read that needs neither number to read short.
+        return got_bytes == 0
     lo, hi = size_window_kb(entry.get("size", ""))
     return not (lo < got_bytes / 1024.0 <= hi)
 
@@ -982,6 +988,40 @@ def _nmcli(args: list[str], timeout: float) -> bool:
     return rc == 0
 
 
+def escapes_root(box_root: str, dest: str) -> bool:
+    """True when `dest` lands outside `box_root`: an absolute `dest_subdir`, or one that climbs out.
+
+    The harvest destination is `os.path.join(root, dest_subdir)`, and `os.path.join` returns an
+    absolute second argument verbatim. A destination off the box root is the mounted-share case, and
+    there an unmounted mountpoint is a present, empty, writable directory on the boot disk.
+    `storage_targets.py` owns that distinction, and the archive card in `capture.py` states it too.
+
+    PURE, and both paths come from the caller: only the caller knows the box root. Symlinks resolve
+    first, so a `captures/cpap` that points at a share reads as an escape, which it is."""
+    root = os.path.realpath(box_root)
+    target = os.path.realpath(dest)
+    if root == target:
+        return False
+    return not target.startswith(root.rstrip("/") + "/")
+
+
+def dest_refusal(dest_root: str, require_mount: bool) -> str | None:
+    """The sentence that refuses the walk before it writes, or None when the walk may write.
+
+    `os.path.ismount`, NEVER `os.path.isdir`: an unmounted mountpoint is a present, empty, writable
+    directory, so `makedirs(..., exist_ok=True)` in `fetch` creates the whole tree on the boot disk
+    and the walk reports a normal harvest (row
+    `2026-12-02-cpap-harvest-creates-an-unmounted-destination`). The two refusals read differently on
+    purpose: an operator fixes an absent mountpoint and an idle mount unit by different means."""
+    if not require_mount:
+        return None
+    if os.path.ismount(dest_root):
+        return None
+    if os.path.isdir(dest_root):
+        return f"{dest_root} exists and nothing is mounted on it, so a harvest would fill the boot disk"
+    return f"{dest_root} is absent, so nothing is mounted on it"
+
+
 def harvest(
     dest_root: str,
     base: str = DEFAULT_BASE,
@@ -990,6 +1030,7 @@ def harvest(
     ignore=DEFAULT_IGNORE,
     timeout: float = 20.0,
     retries: int = 5,
+    require_mount: bool = False,
 ) -> dict:
     """Mirror the card into `dest_root`, preserving the native ResMed layout verbatim (card-root files,
     SETTINGS/, DATALOG/<YYYYMMDD>/). §7's integration contract requires the vendor layout so files route
@@ -1026,7 +1067,22 @@ def harvest(
         # F2: what answered at the card root. "listing", or "not-a-listing" for a 200 page that is no
         # directory listing. Before this key, that page read as an empty card.
         "answered": None,
+        # The sentence that refused the walk, or None when the walk ran. A refusal is NOT an error
+        # the operator retries: the destination has to be mounted first, so it reads as its own key.
+        "refused": None,
     }
+
+    # THE DESTINATION GUARD RUNS BEFORE ANY WRITE. `fetch` creates its directory tree with
+    # `makedirs(..., exist_ok=True)`, so a walk over an unmounted mountpoint would fill the boot disk
+    # and report a normal harvest. `answered` stays None here: the card was never consulted.
+    refused = dest_refusal(dest_root, require_mount)
+    if refused:
+        st["refused"] = refused
+        # ALSO an error, so that both readings of a blob already call this a failure: `outcome` answers
+        # `error` for the manual pull, and the nightly loop's `bad` keeps the job owed. The named
+        # sentence lives in `refused`, which separates "we refused to write" from "a fetch failed".
+        st["errors"].append("dest: " + refused)
+        return st
 
     def expired() -> bool:
         if deadline is not None and time.monotonic() > deadline:
