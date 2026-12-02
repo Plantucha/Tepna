@@ -684,3 +684,81 @@ def test_a_non_dict_round_in_the_ledger_does_not_stop_the_sync(tmp_path):
     summary = sync(root, pull)
     assert pull.calls == [("Summary", T1)]
     assert summary["stopped"] == "no-more-data"
+
+
+# ── The whole summary and every transition, per stop path ───────────────────────────────────────────
+# The diff-scoped mutation gate on #6568 found 21 survivors in `sync_spool`: a renamed summary key, a
+# changed counter, a reason replaced by None. Each test below pins the WHOLE summary dict and every
+# (step, reason) pair, so an extra key, a wrong count or a lost reason turns it red.
+
+
+def _sync_logged(root, rounds):
+    log = []
+    summary = sync(root, scripted(rounds), on_transition=lambda step, reason: log.append((step, reason)))
+    return summary, log
+
+
+def test_two_committed_rounds_report_the_exact_summary_and_transitions(tmp_path):
+    summary, log = _sync_logged(str(tmp_path), [(b"aa", True, T1), (b"bbb", False, None)])
+    assert summary == {"rounds_committed": 2, "bytes": 5, "cursor": T1, "stopped": "no-more-data", "failure": None}
+    assert log == [("SYNCING", f"spool sync from {T0}"), ("VERIFIED", f"spool Summary: sync complete at {T1}")]
+
+
+def test_the_device_error_terminal_reports_the_exact_summary_and_reason(tmp_path):
+    summary, log = _sync_logged(str(tmp_path), [(FakeAs11Error("data unavailable"), False, None)])
+    assert summary == {
+        "rounds_committed": 0,
+        "bytes": 0,
+        "cursor": T0,
+        "stopped": "data-unavailable",
+        "failure": "protocol_failure",
+    }
+    assert log == [("SYNCING", f"spool sync from {T0}"), ("ERROR", "spool Summary: data unavailable")]
+
+
+def test_a_transport_loss_reports_the_exact_summary_and_reason(tmp_path):
+    summary, log = _sync_logged(str(tmp_path), [(OSError("link lost"), False, None)])
+    assert summary == {
+        "rounds_committed": 0,
+        "bytes": 0,
+        "cursor": T0,
+        "stopped": "transport",
+        "failure": "transport_failure",
+    }
+    assert log == [("SYNCING", f"spool sync from {T0}"), ("RECOVERING", "spool Summary: link lost")]
+
+
+def test_a_refused_next_address_reports_the_exact_summary_and_reason(tmp_path):
+    summary, log = _sync_logged(str(tmp_path), [(b"aa", True, None)])
+    assert summary == {
+        "rounds_committed": 0,
+        "bytes": 0,
+        "cursor": T0,
+        "stopped": "no-next-cursor",
+        "failure": "protocol_failure",
+    }
+    assert log == [
+        ("SYNCING", f"spool sync from {T0}"),
+        ("ERROR", "spool Summary: MORE_DATA_PENDING with next address None"),
+    ]
+
+
+def test_a_skipped_committed_round_moves_the_reported_cursor_to_its_next_address(tmp_path):
+    """The skip path reports the in-loop cursor. A transport loss right after the skip shows it."""
+    root = str(tmp_path)
+    sync(root, scripted([(b"x", False, None)]))
+    summary, _log = _sync_logged(root, [(b"x", True, T1), (OSError("link lost"), False, None)])
+    assert summary == {
+        "rounds_committed": 0,
+        "bytes": 0,
+        "cursor": T1,
+        "stopped": "transport",
+        "failure": "transport_failure",
+    }
+
+
+def test_a_re_served_committed_round_with_no_more_data_reports_no_new_data(tmp_path):
+    root = str(tmp_path)
+    sync(root, scripted([(b"x", False, None)]))
+    summary, _log = _sync_logged(root, [(b"x", False, None)])
+    assert summary == {"rounds_committed": 0, "bytes": 0, "cursor": T0, "stopped": "no-new-data", "failure": None}
