@@ -1309,7 +1309,7 @@
   }
 
   /* anchors: [{ devMs, hostMs }, …] — BOTH relative to the same first row, in device order.
-     Returns { ok, correctionAt(devMs) → ms to ADD to the device axis, n, maxStepMs, rawMaxStepMs,
+     Returns { ok, correctionAt(devMs) → ms to ADD to the device axis (null for a NaN query), n, maxStepMs, rawMaxStepMs,
      totalMs, ppm }.
      ok:false ⇒ caller keeps the raw device axis (honest: no correction beats a fabricated one).
      A refusal on a device epoch change also carries { epochStepMs, epochAtDevMs, epochHostStepMs,
@@ -1800,7 +1800,11 @@
          is no measurement, and extending a slope there would fabricate one — the same rule as §2.6. */
       correctionAt: function (devMs) {
         var x = Number(devMs);
-        if (!isFinite(x)) return 0;
+        /* A query with no position (NaN — an unparsed stamp, `Number(undefined)`) has no place on the
+           axis, so it gets NO correction: null, never a 0 that reads as a measured zero (§∅;
+           ABS-clock-1). ±Infinity IS ordered — it lies past the last / before the first anchor — so
+           it falls through to the FLAT clamp below, the same answer as ±1e9. */
+        if (Number.isNaN(x)) return null;
         if (x <= pts[0].d) return sm[0];
         if (x >= pts[n - 1].d) return sm[n - 1];
         var lo2 = 0,
