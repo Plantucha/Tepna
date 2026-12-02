@@ -36,8 +36,9 @@
  */
 
 import { execSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isCliEntry } from './argv-guard.mjs';
@@ -66,7 +67,14 @@ function verdictOf({ status, scanned, excluded = 0, citations = 0, declared = 0,
             ...(fullTree ? { mode: 'full-tree', baseline: baseline ? baseline.count : null } : {})
           },
     evidence: ['tools/absence-regression.mjs'],
-    reason: status === 'PASS' ? null : reason ? reason : status === 'NOT_RUN' ? `0 added lines in ${base}..HEAD — nothing was examined` : `${hits.length} added line(s) fabricate an absent value`,
+    reason:
+      status === 'PASS'
+        ? null
+        : reason
+          ? reason
+          : status === 'NOT_RUN'
+            ? `0 added lines in ${rangeOf(base, 'HEAD', fullTree)} — nothing was examined`
+            : `${hits.length} added line(s) fabricate an absent value`,
     producedBy: {
       tool: 'tools/absence-regression.mjs',
       commit: (() => {
@@ -529,8 +537,55 @@ export function selftest() {
   ok(exitFor('NOT_APPLICABLE', false) === 0 && exitFor('PASS', false) === 0, 'CONTROL: the two legitimate greens exit 0');
   ok(exitFor('FAIL', true) === 1, 'CONTROL: FAIL outranks the refusal code, so a real violation is never reported as unexaminable');
 
+  /* ── THE RANGE READS THE BRANCH, NOT THE DISTANCE TO MAIN (board #11641) ──
+     A real repository, because the defect lives in git's range semantics, not in the classifier.
+     main removes a planted `tMs: x || 0` line after the branch point; the branch never touches it. */
+  ok(rangeOf('origin/main', 'HEAD', false) === 'origin/main...HEAD', 'the diff-scoped range is the merge-base form');
+  ok(rangeOf(EMPTY_TREE, 'HEAD', true) === `${EMPTY_TREE}..HEAD`, 'CONTROL: the full-tree range keeps two dots, because the empty tree has no merge base');
+  const repo = mkdtempSync(join(tmpdir(), 'absence-range-'));
+  try {
+    const g = (args) =>
+      execSync(`git -c user.name=selftest -c user.email=selftest@invalid -c commit.gpgsign=false -c core.hooksPath=/dev/null ${args}`, {
+        cwd: repo,
+        encoding: 'utf-8',
+        stdio: ['ignore', 'pipe', 'pipe']
+      });
+    const added = (range) => classifyAdded(g(`diff ${range} -U0 -- '*.js'`).split('\n'));
+    g('init -q -b main');
+    writeFileSync(join(repo, 'a.js'), 'const keep = 1;\nconst ev = { tMs: f.stamp || 0 };\n');
+    g('add a.js');
+    g('commit -q -m base');
+    g('branch feat');
+    writeFileSync(join(repo, 'a.js'), 'const keep = 1;\n');
+    g('commit -q -am fix-on-main');
+    g('checkout -q feat');
+    writeFileSync(join(repo, 'b.js'), 'const ok = x ?? null;\n');
+    g('add b.js');
+    g('commit -q -m branch-work');
+    ok(added(rangeOf('main', 'HEAD', false)).hits.length === 0, 'a branch behind a main commit that removes a pattern line passes');
+    ok(added('main..HEAD').hits.length === 1, 'CONTROL: the two-dot range reads that removed line as an addition of the branch');
+    writeFileSync(join(repo, 'b.js'), 'const ok = x ?? null;\nconst ev2 = { tMs: g.stamp || 0 };\n');
+    g('commit -q -am branch-adds-a-fabrication');
+    ok(added(rangeOf('main', 'HEAD', false)).hits.length === 1, 'CONTROL: a line the branch adds is still caught under the merge-base range');
+  } catch (e) {
+    ok(false, `the range legs could not build their repository: ${String(e.message || e).split('\n')[0]}`);
+  } finally {
+    rmSync(repo, { recursive: true, force: true });
+  }
+
   const line = fail.length ? `absence-regression selftest · ${fail.length} of ${ran} FAILED` : `all ${ran} selftests passed`;
   return { ok: fail.length === 0, ran, fail, line };
+}
+
+/* THE RANGE IS THE MERGE-BASE FORM. CI passes `--base origin/main`. The two-dot form `base..HEAD`
+   compares HEAD with the TIP of main, so a line that main REMOVED after the branch point reads as an
+   ADDITION of the branch. #6717 removed a `|| 0` line from main, and every branch behind it went red
+   in this gate for a line it never wrote (board #11641). The three-dot form `base...HEAD` compares
+   HEAD with the merge base, so the diff holds only what the branch added.
+   The full-tree scan keeps the two-dot form: its base is the EMPTY TREE, a tree and not a commit, so
+   it has no merge base, and `git diff <tree>..HEAD` is the whole-tree diff that scan reads. */
+export function rangeOf(base, head, fullTree) {
+  return fullTree ? `${base}..${head}` : `${base}...${head}`;
 }
 
 /* THE EMPTY TREE — `git diff <empty>..HEAD` presents every tracked file as added, so this diff-scoped
@@ -590,8 +645,8 @@ export function classifyRun({ captureWhy, rangeFiles, scanned, hitCount, base, h
   if (captureWhy) return { status: 'NOT_RUN', reason: captureWhy, couldNotLook: true };
   if (hitCount) return { status: 'FAIL', reason: `${hitCount} added line(s) fabricate an absent value`, couldNotLook: false };
   if (scanned) return { status: 'PASS', reason: null, couldNotLook: false };
-  if (rangeFiles) return { status: 'NOT_APPLICABLE', reason: `the range ${base}..${head} changed ${rangeFiles} file(s) and the rule reads no added line in them`, couldNotLook: false };
-  return { status: 'NOT_RUN', reason: `the range ${base}..${head} changed no file, so the population is empty by construction`, couldNotLook: false };
+  if (rangeFiles) return { status: 'NOT_APPLICABLE', reason: `the range ${rangeOf(base, head, false)} changed ${rangeFiles} file(s) and the rule reads no added line in them`, couldNotLook: false };
+  return { status: 'NOT_RUN', reason: `the range ${rangeOf(base, head, false)} changed no file, so the population is empty by construction`, couldNotLook: false };
 }
 
 /**
@@ -634,11 +689,12 @@ function main() {
      The pathspec names `'*.mjs'` and `'*.py'` so that both trees reach that classifier at all. An
      exclusion list cannot declare a tree the diff never carries, and for `.mjs` there was nothing to
      declare: it belongs in the scan (residue 2026-11-19-the-absence-gate-diff-omits-mjs-and-python). */
-  const cap = sh(`git diff ${base}..${head} -U0 -- ${DIFF_PATHSPEC.join(' ')}`);
+  const range = rangeOf(base, head, fullTree);
+  const cap = sh(`git diff ${range} -U0 -- ${DIFF_PATHSPEC.join(' ')}`);
   const diff = cap.out;
   /* THE RANGE, WITH NO PATHSPEC. It separates a change that touches no code from the absence of any
      change, and those two earn different statuses. One `git diff --name-only` is the whole cost. */
-  const rangeCap = cap.ok ? sh(`git diff --name-only ${base}..${head}`) : { ok: false, out: '', why: cap.why };
+  const rangeCap = cap.ok ? sh(`git diff --name-only ${range}`) : { ok: false, out: '', why: cap.why };
   const rangeFiles = rangeCap.out ? rangeCap.out.split('\n').filter(Boolean).length : 0;
   /* THE PATTERN SET IS THE MODE. The general `|| 0` spelling reads 487 lines of this tree, so the
      shrink-only ratchet would carry a backlog nobody can move; it runs on the DIFF alone. */
@@ -687,9 +743,7 @@ function main() {
       }
     }
     if (status === 'NOT_RUN' || status === 'NOT_APPLICABLE')
-      process.stdout.write(
-        `absence-regression: ${status} — ${cls.reason}; 0 added lines in ${base}..${head} outside ${EXCLUDED_PATHS.map((e) => e.path).join(', ')} (${excluded} there, not scanned)\n`
-      );
+      process.stdout.write(`absence-regression: ${status} — ${cls.reason}; 0 added lines in ${range} outside ${EXCLUDED_PATHS.map((e) => e.path).join(', ')} (${excluded} there, not scanned)\n`);
     else if (status === 'FAIL') process.stderr.write('\nabsence-regression: FAIL — new absence-fabrication patterns introduced\n');
     else
       process.stdout.write(
