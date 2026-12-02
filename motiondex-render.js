@@ -17,11 +17,23 @@
 
   var POS_LABEL = { supine: 'Supine', prone: 'Prone', left: 'Lateral L', right: 'Lateral R', upright: 'Upright', unknown: 'Unknown' };
   var POS_ORDER = ['supine', 'left', 'right', 'prone', 'upright', 'unknown'];
-  /* §🎫 — the legend IS the series, so a posture share carries the grade of its LIVE registry row.
-     Only Supine has one. The lateral and upright rows are `dormant` (declared, grade never
-     adjudicated), and Prone and Unknown have no row, so those shares draw no disc rather than an
-     unreviewed or fabricated tier. */
-  var POS_REG = { supine: 'Supine time' };
+  /* §🎫 — the legend IS the series, so a posture share carries the grade of its LIVE registry row,
+     and EVERY share printed below now has one. Four did not: `lateralFrac` and `uprightFrac` carried
+     `dormant: true` while this legend printed their numbers, and Prone and Unknown had no row at all,
+     so 4 of the 5 drawn shares went out with no disc (row
+     `2026-12-01-motiondex-posture-legend-surfaces-two-dormant-shares`). The registry answers it: the
+     flag is gone where it was false, the grade is re-adjudicated off `classifyGravity`, and
+     `proneFrac` / `unknownFrac` are declared. Lateral L and Lateral R both read `lateralFrac`,
+     because one classifier produces both sides and the disc states trust, not side. 'Unknown' maps to
+     `unknownFrac`, which grades the classifier's refusal count and makes no posture claim. */
+  var POS_REG = {
+    supine: 'Supine time',
+    left: 'Lateral time',
+    right: 'Lateral time',
+    prone: 'Prone time',
+    upright: 'Upright time',
+    unknown: 'Unclassified time'
+  };
 
   function pct(f) {
     return f == null || !isFinite(f) ? '—' : (f * 100).toFixed(0) + '%';
