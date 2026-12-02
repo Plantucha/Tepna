@@ -255,6 +255,11 @@ RATCHET = {
     "glucodex-dsp.js": 48,
     "hrvdex-dsp.js": 62,
     "jitterfloor.py": 5,
+    # localstamp.py ENTERS at 1 on 2026-12-02 (Tern batch 33 row LS1, #6603). Counting a guessed
+    # fold put `resolve_ms` in diff scope, and the flag that carries the decision is read by ONE
+    # truthiness test, so `undecided = False` -> `None` moves nothing. Probed over 6174 call
+    # sequences, 0 differing. Its two sibling assignments ARE killable, and each has a test.
+    "localstamp.py": 1,
     "loss_audit.py": 19,
     "mmeta.py": 9,
     "motiondex-dsp.js": 100,

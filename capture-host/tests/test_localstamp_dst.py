@@ -604,6 +604,78 @@ def test_the_gap_ONE_STEP_EITHER_SIDE_of_the_fold_offset_decides_the_count(new_y
     assert out == {"one step under": 0, "exactly": 1, "one step over": 1}, out
 
 
+# ── the mutation gate's three survivors in `resolve_ms`, which LS1 put back in its scope ──────────
+# `mutate_diff` reports per FUNCTION, so widening `resolve_ms` re-exposed lines LS1 never touched.
+# Each test below is the input that separates one mutant from the original (#6603, 2026-12-02).
+
+
+def test_a_DEVICE_stamp_with_NO_PRIOR_OFFSET_falls_through_to_the_host_rule(new_york):
+    """The offset rule needs BOTH halves: a device stamp AND a previous offset to compare it with.
+
+    The first ambiguous row of a series carries no previous offset, so `min` has nothing to minimise
+    and the host rule answers. The same holds in reverse for a row with no device stamp once an
+    offset exists. Either half alone leaves `abs((h - dev_ms) - prev_offset)` with a `None` operand.
+    """
+    r = L.LocalStampResolver()
+    r.resolve_ms(datetime(2026, 10, 31, 23, 0, 0))  # no device stamp, so no offset is learnt
+    assert r.prev_offset_ms is None
+    a, _ = L.fold_candidates_ms(AMBIG)
+    got = r.resolve_ms(AMBIG, dev_ms=1000.0)
+    assert got == a, "a device stamp alone cannot decide a fold"
+    assert r.ambiguous_unresolved == 1, "the host rule ran, and it decided nothing over this gap"
+    assert r.prev_offset_ms == a - 1000.0, "and the row still TEACHES the offset for the next one"
+    # Now the mirror half: an offset is known and THIS row carries no device stamp.
+    got2 = r.resolve_ms(datetime(2026, 11, 1, 1, 40))
+    assert got2 == got + 600_000.0, "the host rule answers again, 10 minutes on"
+
+
+def test_a_FOLD_THE_DEVICE_COUNTER_DECIDES_IS_NOT_COUNTED_AS_A_GUESS(new_york):
+    """The counter is for guesses only. A fold the device clock decides is evidence, not a guess."""
+    r = L.LocalStampResolver()
+    a, b = L.fold_candidates_ms(AMBIG)
+    # Prime an offset on an unambiguous row, then hand the ambiguous row the device stamp that
+    # continues it. The second instant is the one whose offset matches, so fold 1 is DECIDED.
+    first = r.resolve_ms(datetime(2026, 11, 1, 0, 55), dev_ms=0.0)
+    got = r.resolve_ms(AMBIG, dev_ms=(b - first))
+    assert got == b, "the device counter named the second pass through the hour"
+    assert r.ambiguous == 1
+    assert r.ambiguous_unresolved == 0, "evidence decided this fold, so nothing here is a guess"
+
+
+def test_a_FOLD_LANDING_EXACTLY_ON_THE_PREVIOUS_STAMP_keeps_the_nearer_instant(new_york):
+    """The boundary of the host rule's own comparison, where fold 0 EQUALS the previous stamp.
+
+    Two readbacks of one wall-clock minute inside the repeated hour give this. Fold 0 implies a zero
+    step and fold 1 implies an hour, so the nearer instant is the only answer the cadence supports.
+    """
+    r = L.LocalStampResolver()
+    a, b = L.fold_candidates_ms(AMBIG)
+    first = r.resolve_ms(AMBIG)
+    assert first == a, "nothing preceded it, so fold 0 is the documented guess"
+    second = r.resolve_ms(AMBIG)
+    assert second == a, "an hour forward over a repeated stamp is not a step the cadence argues for"
+    assert second != b
+    assert r.ambiguous == 2
+    assert r.ambiguous_unresolved == 1, "the second row sits ON the previous stamp, so the rule decided"
+
+
+def test_TWO_FALL_BACK_NIGHTS_on_one_resolver_count_TWO_unresolved_folds(new_york):
+    """The counter ACCUMULATES, because one resolver can outlive one seam.
+
+    A resolver holds a series, and a series can cross two fall-back nights. The second night reaches
+    the rule over a gap of a year, which is longer than the fold, so it is a second guess and not a
+    repeat of the first. A counter that only ever reads 1 cannot tell a caller how much of its file
+    rests on a guess.
+    """
+    r = L.LocalStampResolver()
+    r.resolve_ms(datetime(2026, 10, 31, 23, 0, 0))
+    r.resolve_ms(AMBIG)
+    assert r.ambiguous_unresolved == 1
+    r.resolve_ms(datetime(2027, 11, 7, 1, 30))  # the next US fall-back night, first Sunday in November
+    assert r.ambiguous == 2, "both nights really repeat an hour"
+    assert r.ambiguous_unresolved == 2, "two guesses, counted as two"
+
+
 def _rtclog(path, stamps):
     rows = ["%s;read;1.0;;;;" % s for s in stamps]
     path.write_text("Phone timestamp;event;offset_s;a;b;c;d\n" + "\n".join(rows) + "\n")

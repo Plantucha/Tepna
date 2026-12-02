@@ -30,3 +30,8 @@ battery event can arrive on the first readback. `reads`, both offsets, `resets` 
 answer: one read measures each of those.
 
 Tern batch 37 rows D1 and D2 (board #11181).
+
+`resolve_ms` now counts in ONE place. Each fold branch had its own increment, and the copy in the
+first-stamp branch can never run twice, so no input separates `= 1` from `+= 1` there. The branches
+set a flag and the accumulation happens once. That flag is read by one truthiness test, so
+`False` -> `None` moves nothing. `tools/mutate-equivalence.json` holds that mutant with its probe.

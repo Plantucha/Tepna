@@ -7900,6 +7900,26 @@ def test_qc_digest_PRINTS_THE_REASON_NOT_A_ZERO_AND_KEEPS_THE_RESET_FLAG():
     assert "O2Ring 90%" in line, "the segment itself stays"
 
 
+def test_qc_digest_SEPARATES_TWO_ABSENT_DEVICES_WITH_ONE_COMMA():
+    """The absent list is a LIST, and one name hides its separator. Two names read it.
+
+    The digest goes to an operator over a webhook, so the separator carries the count: `H10, Verity`
+    is two silent devices and `H10Verity` is an unreadable one (#6603, the mutation gate's survivor
+    on this line).
+    """
+    summ = {
+        "night": "n",
+        "devices": [
+            {"name": "O2Ring", "coverage": {"spo2": 0.9}},
+            {"name": "H10", "coverage": {}},
+            {"name": "Verity", "coverage": {}},
+        ],
+    }
+    line = nightqc.qc_digest(summ)
+    assert "no data: H10, Verity" in line
+    assert "O2Ring 90%" in line, "a measured device still reports beside the silent ones"
+
+
 def test_qc_digest_NAMES_AN_UNMEASURED_DRIFT_EVEN_WITH_NO_REASON_FIELD():
     """An older record, written before `drift_s_reason` existed, must still not print a number for a
     null. The digest says `unmeasured` rather than borrowing a cause it was not given."""

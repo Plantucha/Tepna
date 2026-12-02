@@ -73,6 +73,11 @@ class LocalStampResolver:
             prev_offset = self.prev_offset_ms
             if dev_ms is not None and prev_offset is not None:
                 host = min((a, b), key=lambda h: abs((h - dev_ms) - prev_offset))
+                # The device counter decided it, which is the strongest evidence this resolver holds.
+                # ⚠️ The comment sits ABOVE the statement on purpose: an equivalence key is the mutant's
+                # changed lines, whitespace-normalised, so an inline comment rides in the key and a
+                # reworded comment orphans the entry (`mutation_diff.diff_key`).
+                undecided = False
             elif self.prev_host_ms is not None:
                 # THE RULE RESTS ON THE SERIES' CADENCE, so it holds only while the step it implies is
                 # SHORTER than the fold itself. Straddling the previous stamp decides outright: fold 0
@@ -84,12 +89,23 @@ class LocalStampResolver:
                 # the hour reads the counter and refuses (`nightqc.rtc_drift_summary`), exactly as
                 # `nightqc.file_host_span_sec` refuses a whole file over the same hour.
                 nearer = min(a, b)
-                if nearer - self.prev_host_ms >= abs(b - a):
-                    self.ambiguous_unresolved += 1
+                undecided = nearer - self.prev_host_ms >= abs(b - a)
                 host = a if a >= self.prev_host_ms else b
             else:
-                self.ambiguous_unresolved += 1
+                # Nothing precedes the first ambiguous stamp of a series, so the rule has no cadence
+                # to read and fold 0 is a documented guess.
+                undecided = True
                 host = a
+            # ONE COUNTING SITE, on purpose. The two branches above each used to carry their own
+            # `+= 1`, and the copy in the `else` could never run twice: it is reachable only while
+            # `prev_host_ms is None`, which every call ends by filling, so `= 1` and `+= 1` agreed
+            # there for every sequence a caller can produce (6174 sequences compared, 0 differing,
+            # 2026-12-02). A line no input can separate from its mutant is a line the gate reports
+            # for good. Counting once, where the accumulation is real, removes the class instead of
+            # excusing it — and the text of the two statements was identical, so one equivalence
+            # entry would have spoken for the live sibling in the same function as well.
+            if undecided:
+                self.ambiguous_unresolved += 1
         self.prev_host_ms = host
         if dev_ms is not None:
             self.prev_offset_ms = host - dev_ms
