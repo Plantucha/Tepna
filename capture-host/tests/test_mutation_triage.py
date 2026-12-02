@@ -454,7 +454,14 @@ def test_func_of_mutant_takes_the_LAST_dotted_segment_with_maxsplit_one():
     Every existing case had at most ONE dot, where `rsplit`/`split`, `[-1]`/`[0]` and the separator
     are indistinguishable — the assertions pinned the shape and observed none of the choices. A
     two-dot name separates all of them: the module prefix here is `a.b`, so taking the first segment,
-    splitting from the left, or failing to split at all each yields a different, wrong answer."""
+    splitting from the left, or failing to split at all each yields a different, wrong answer.
+
+    ⚠ TWO LIMITS of that reasoning, read 2026-12-02. Each wrong answer above arrives THROUGH the
+    `else core` fallback on the last line, because `a.b.x_foo` carries no `x_` prefix of its own. So
+    this test reads that arm in the MUTANT only, and the live path here never reaches it; the fallback
+    has its own test at the end of this file. And the method case takes the `ǁ` arm, which splits the
+    name again, so `pkg.mod.xǁCǁ_start` answers `_start` with the `rsplit` or without it — that case
+    separates the SEPARATOR, not the split."""
     assert _MT.func_of_mutant("a.b.x_foo__mutmut_1") == "foo"
     assert _MT.func_of_mutant("pkg.mod.xǁCǁ_start__mutmut_2") == "_start"
     # And with no module prefix at all, so the split cannot be load-bearing in the other direction.
@@ -492,3 +499,93 @@ def test_strip_strings_keeps_an_f_strings_fields_verbatim_and_folds_everything_e
     assert s('f"{a}}}"') == "STR{a}"  # a field then an escaped `}}`
     assert s('f"{d[{1: 2}[1]]} t"') == "STR{d[{1: 2}[1]]}"  # text AFTER a nested field is folded
     assert s('rf"{a}\\n"') == "STR{a}" and s('"plain"') == "STR" and s('f"no field"') == "STR"
+
+
+# ── Tern batch 43 M10 · Shrike item 76 r38 — the literals the arms are made of ─────────────────
+# Each test below pins ONE literal or ONE arm that the suite shaped but never observed. A mutant that
+# drops a single name from a vocabulary tuple, or one end of a rate, survives an assertion that only
+# reads the shape.
+
+
+def test_message_call_lines_SWEEPS_EVERY_NAME_IN_ITS_VOCABULARY_one_by_one():
+    """🔴 Each name in `("log", "logger", "_log", "print")` is its own literal.
+
+    The prior tests all drive `log.…`, so a mutant that drops `logger`, `_log` or `print` from the
+    tuple keeps every assertion green. The `sys … write` arm is a PAIR of literals, and both halves
+    are read here."""
+    for call in ("log.info('a')", "logger.info('a')", "_log.debug('a')", "print('a')", "sys.stderr.write('a')"):
+        src = f"def f():\n    {call}\n"
+        assert mutation_triage.message_call_lines(src) == frozenset({2}), call
+    # the near-misses the arm must still refuse: the level name alone, and a write on something else
+    assert mutation_triage.message_call_lines("def f(d):\n    d.info('a')\n") == frozenset()
+    assert mutation_triage.message_call_lines("def f(s):\n    s.stderr.write('a')\n") == frozenset()
+
+
+def test_message_call_lines_takes_an_ALIAS_from_each_of_the_THREE_logger_names():
+    """🔴 The alias arm holds its own copy of the vocabulary, as `[-1:] in (["log"], ["logger"],
+    ["_log"])`. One prior test drives `log` only, so two of the three lists are unobserved."""
+    for base in ("log", "logger", "_log"):
+        src = f"def f():\n    lvl = {base}.warning\n    lvl('a')\n"
+        # the assignment on line 2 holds no Call, so only the aliased call site is a message line
+        assert mutation_triage.message_call_lines(src) == frozenset({3}), base
+    # and the alias is read from the CODE, never from the name
+    src = "def f(cfg):\n    lvl = cfg.warning\n    lvl('a')\n"
+    assert mutation_triage.message_call_lines(src) == frozenset()
+
+
+def test_hunk_lineno_SKIPS_THE_FILE_HEADER_of_a_SECOND_file_in_one_show():
+    """🔴 The `("---", "+++")` skip carries the `---` literal, and nothing read it.
+
+    Every prior case holds ONE hunk. `git show` over two files puts `--- a/two.py` after the first
+    hunk, where `seen` is already set. Without the skip that header reads as a REMOVED line and the
+    answer is 13 — a number from the wrong file. The `+++` half of the literal is caught by the `+`
+    arm on this input space, so it is not separable here."""
+    show = (
+        "diff --git a/one.py b/one.py\n"
+        "--- a/one.py\n"
+        "+++ b/one.py\n"
+        "@@ -10,3 +10,4 @@ def f():\n"
+        "     ctx\n"
+        "+    added\n"
+        "     ctx\n"
+        "diff --git a/two.py b/two.py\n"
+        "--- a/two.py\n"
+        "+++ b/two.py\n"
+        "@@ -40,3 +40,3 @@ def g():\n"
+        "     ctx\n"
+        "-    removed\n"
+    )
+    assert _MT.hunk_lineno(show) == 41
+
+
+def test_ceiling_PINS_BOTH_ENDS_OF_ITS_RATE_all_survived_and_all_killed():
+    """🔴 `100.0 * killed / total` and `total - survived - timeouts` hold operators and an order.
+
+    The prior cases sit in the middle of the range, where a swapped operand or a `+` for a `-` still
+    gives a plausible percent. These two rows are the ends: nothing killed is 0.0 %, and one mutant
+    killed out of one is 100.0 %."""
+    allsurv = ceiling(100, 100, 0, 0, 0)
+    assert allsurv["killed"] == 0
+    assert allsurv["now_pct"] == 0.0
+    assert allsurv["ceiling"] == 100
+    assert allsurv["ceiling_pct"] == 100.0
+    assert allsurv["if_all_reachable"] == 0
+    assert allsurv["if_all_reachable_pct"] == 0.0
+    one = ceiling(1, 0, 0, 0, 0)
+    assert one["killed"] == 1
+    assert one["now_pct"] == 100.0
+    assert one["ceiling_pct"] == 100.0
+    assert one["if_all_reachable_pct"] == 100.0
+
+
+def test_func_of_mutant_RETURNS_A_NAME_THAT_CARRIES_NO_PREFIX_UNCHANGED():
+    """🔴 KILLS the mutants on the `else core` fallback of the last line.
+
+    The three cases above this one take the `ǁ` arm or the `x_` arm, so the live path never reaches
+    the fallback — its correctness is assumed by that test's own reasoning about an unsplit name, and
+    a mutant that returns `core[2:]` for every name, or an empty string, survives. A name with no
+    `x_` prefix and no `ǁ` separator reads the fallback directly."""
+    assert _MT.func_of_mutant("plain__mutmut_1") == "plain"
+    assert _MT.func_of_mutant("mod.plain__mutmut_7") == "plain"
+    # `x` alone is not the prefix: mutmut writes exactly `x_`
+    assert _MT.func_of_mutant("xray__mutmut_2") == "xray"
