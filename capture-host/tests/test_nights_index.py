@@ -491,6 +491,38 @@ def test_the_primary_is_read_from_the_same_cpap_tree_the_files_came_from(tmp_pat
     assert e["CPAPDex"]["hours"] is None, "hours read from the other tree's BRP"
 
 
+def test_the_cpap_clock_companion_of_the_trees_own_date_reaches_cpapdex(tmp_path):
+    """Board #10936: `Tepna_CPAPCLOCK.json` sits beside the EDFs and is not an EDF, so the `*.edf` glob never
+    handed it over. It rides with the tree the EDFs came from: the SD set's companion when the SD set wins,
+    and never the other tree's, so one night never carries two offsets."""
+    root = str(tmp_path)
+    d = _night(root)  # the BLE tree holds the BRP and wins alone
+    ble = os.path.join(root, "captures", "cpap-ble", "DATALOG", "20260919", "Tepna_CPAPCLOCK.json")
+    _w(ble, "{}")
+    e = ni.night_entry(os.path.join(root, "captures"), d)
+    assert e["CPAPDex"]["files"] == [
+        "cpap-ble/DATALOG/20260919/20260919_220000_BRP.edf",
+        "cpap-ble/DATALOG/20260919/Tepna_CPAPCLOCK.json",
+    ], e["CPAPDex"]["files"]
+    # the SD set now exists and wins: the BLE tree's companion is left behind, the SD tree's rides
+    _w(os.path.join(root, "captures", "cpap", "DATALOG", "20260919", "20260919_220000_PLD.edf"), "x")
+    _w(os.path.join(root, "captures", "cpap", "DATALOG", "20260919", "Tepna_CPAPCLOCK.json"), "{}")
+    e = ni.night_entry(os.path.join(root, "captures"), d)
+    assert e["CPAPDex"]["files"] == [
+        "cpap/DATALOG/20260919/20260919_220000_PLD.edf",
+        "cpap/DATALOG/20260919/Tepna_CPAPCLOCK.json",
+    ], e["CPAPDex"]["files"]
+    assert e["Integrator"]["files"] and not any("CPAPCLOCK" in f for f in e["Integrator"]["files"])
+
+
+def test_a_cpap_clock_companion_alone_is_no_cpap_night(tmp_path):
+    """∅ A companion with no EDF beside it hands CPAPDex nothing: the cell stays absent, never a file list."""
+    root = str(tmp_path)
+    d = _night(root, cpap=False)
+    _w(os.path.join(root, "captures", "cpap", "DATALOG", "20260919", "Tepna_CPAPCLOCK.json"), "{}")
+    assert ni.night_entry(os.path.join(root, "captures"), d)["CPAPDex"] is None
+
+
 def test_an_edf_primary_is_never_pending(tmp_path):
     """`pending` is a boolean the monitor counts; an EDF primary has no row stats to wait for, so it is False —
     never None, which the pending tally would read as a third state."""

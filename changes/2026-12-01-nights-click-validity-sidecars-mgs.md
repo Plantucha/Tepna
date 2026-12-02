@@ -11,4 +11,7 @@ The click handed over a node's ingest list alone. The index already lists every 
 coverage 99.9 % while `_ECGRUNS` said 31 minutes were unmeasured (CLAUDE.md §∅). `nightFiles` in
 `capture-host/monitor.html` now derives `<base>RUNS` and `<base>SEAMS` (`.txt`, or `.csv` for the ring's `_SPO2RUNS.csv`) from each ingest file by the
 writer's own rule and takes them from `sidecars`. A sidecar of a stream the node was not handed stays out,
-and a device chip keeps only its device's. OxyDex is not part of this change.
+and a device chip keeps only its device's. OxyDex gets the ring's `_SPO2RUNS.csv` too.
+
+The index now lists the CPAP clock companion `Tepna_CPAPCLOCK.json` in the CPAPDex cell, from the same
+tree the EDFs came from. The `*.edf` glob never reached it, so CPAPDex read the AS11's fast clock as real time.

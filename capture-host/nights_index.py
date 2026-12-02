@@ -40,6 +40,11 @@ import nightqc
 Pattern = str | tuple[str, ...]
 CPAP_EDF: tuple[str, ...] = ("cpap/DATALOG/{ymd}/*.edf", "cpap-ble/DATALOG/{ymd}/*.edf")
 CPAP_BRP: tuple[str, ...] = ("cpap/DATALOG/{ymd}/*_BRP.edf", "cpap-ble/DATALOG/{ymd}/*_BRP.edf")
+# The clock companion (`cpap_clock_companion.FILENAME`) sits beside the EDFs of one date and is not an EDF, so
+# `CPAP_EDF` never reached it and CPAPDex read the AS11's ~21 fast minutes as real time (board #10936). It
+# is indexed like `CPAP_EDF`: the companion of the SAME tree the EDFs came from, never the other tree's.
+CPAP_CLOCK: tuple[str, ...] = ("cpap/DATALOG/{ymd}/Tepna_CPAPCLOCK.json", "cpap-ble/DATALOG/{ymd}/Tepna_CPAPCLOCK.json")
+COMPANIONS: dict[str, tuple[str, ...]] = {"CPAPDex": CPAP_CLOCK}
 NODES: dict[str, tuple[tuple[Pattern, ...], Pattern | None]] = {
     "ECGDex": (
         ("Polar_H10_*_ECG.txt", "Polar_H10_*_ACC.txt", "Polar_H10_*_HR.txt", "Polar_H10_*_RR.txt"),
@@ -897,6 +902,9 @@ def night_entry(
             got, i = _expand_alt(root, night_dir, p, scope=scope)
             files += got
             tree = i if tree is None else tree
+        companion = COMPANIONS.get(node)
+        if companion is not None and tree is not None:
+            files += _expand(root, night_dir, companion[tree], scope)
         cand[node] = (sorted(set(files)), tree)
 
     for node, (patterns, primary) in NODES.items():
