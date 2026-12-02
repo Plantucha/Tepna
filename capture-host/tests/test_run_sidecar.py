@@ -171,6 +171,33 @@ def test_ppg2w_tracks_both_channels_and_ignores_motion(tmp_path):
     assert got == {"channel 0": str(n), "channel 1": str(n)}, got
 
 
+def test_the_rings_lossless_pleth_tracks_its_sample_column_and_ignores_the_beat_flag(tmp_path):
+    """`pletha` carried no `RUN_MIN_BY_STREAM` key, so `_runs` was None for the stream and nothing
+    watched the ring's lossless waveform for a held run (§∅).
+
+    `beat` feeds nothing, and it is not an exclusion by name. It is a FLAG in its own column, so a
+    run of 0s there is the ordinary absence of a marker and never an absence of signal."""
+    p = tmp_path / "R_PLETHA.txt"
+    w = StreamWriter(str(p), "pletha", fsync=False)
+    n = T_STUCK + 2
+    for i in range(n):
+        w.write_pletha(_phone(i), None, 4096, 0)  # the waveform is held, and so is the flag
+    w.close()
+
+    assert _sidecar(p).endswith("_PLETHARUNS.txt")
+    got = {r[1]: r[4] for r in _rows(_sidecar(p))}
+    assert got == {"sample": str(n)}, got
+
+    q = tmp_path / "R2_PLETHA.txt"
+    w2 = StreamWriter(str(q), "pletha", fsync=False)
+    for i in range(n):
+        w2.write_pletha(_phone(i), None, 4000 + (i % 5), 0)  # the waveform moves, the flag does not
+    w2.close()
+    assert _rows(_sidecar(q)) == [], "a held beat flag is not a held waveform"
+    text = open(_sidecar(q)).read()
+    assert "runs=0" in text and f"examined={n}" in text, text  # the DENOMINATOR: it looked
+
+
 def test_a_zero_order_hold_stream_is_classified_held_and_emits_no_run_rows(tmp_path):
     """The O2Ring ACC updates at 1.5625 Hz and is written at 10 Hz, so ~99.8 % of its runs are length
     6 or 7. Those runs are the SAMPLING CADENCE, not absence. The stream is not excluded by name —
@@ -620,10 +647,11 @@ def test_the_write_paths_guard_against_a_stream_that_has_no_sidecar(tmp_path):
     w.write_ppg2w(_phone(1), 0, 11, 22, 3)
     w.write_acc(_phone(2), None, 0.0, 1, 2, 3)  # ACC feeds the sidecar too, so it needs the guard
     w.write_ecg(_phone(3), 1_000_000, 0.0, -25)  # and ECG since 2026-09-24, for the same reason
+    w.write_pletha(_phone(4), None, 4096, 0)  # and the ring's pleth since 2026-12-02, likewise
     w.close()
 
     assert not os.path.exists(_sidecar(p))
-    assert w.rows == 4
+    assert w.rows == 5, "one row per write above — the guard skips the sidecar, never the row"
 
 
 def test_a_failure_DURING_feed_is_isolated_from_the_live_write_path(tmp_path):

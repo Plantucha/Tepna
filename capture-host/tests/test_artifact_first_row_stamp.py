@@ -202,7 +202,7 @@ def _expected_feeds(t):
         "ecg": {"seams": [(t, ns)], "runs": [("ecg [uV]", 120, t)]},
         "acc": {"seams": [(t, ns)], "runs": [("X [mg]", 1, t), ("Y [mg]", 2, t), ("Z [mg]", 3, t)]},
         "accraw": {"seams": [(t, None)], "runs": [("X [raw]", 1, t), ("Y [raw]", 2, t), ("Z [raw]", 3, t)]},
-        "pletha": {"seams": [(t, None)], "runs": None},
+        "pletha": {"seams": [(t, None)], "runs": [("sample", 4096, t)]},
         "ppg2w": {"seams": [(t, None)], "runs": [("channel 0", 7, t), ("channel 1", 8, t)]},
         "ppg": {
             "seams": [(t, ns)],
