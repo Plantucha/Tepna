@@ -35,12 +35,30 @@
 (function () {
   'use strict';
 
+  /* ∅ A job that THREW posts `{ type:'done', error }` with no `result` (cohort-worker.js), and this
+     page advanced `pdone` and the progress bar over it, so the run finished as `done · N patients`
+     over a population quietly smaller than `total` with nothing beside it. Failed jobs are reduced
+     COVERAGE, so they are ANNOTATED, not refused (CLAUDE.md §∅, owner ruling 2026-09-17). Same
+     remedy as `qrs-yield-analysis.js`'s `JOB_ERRORS`. The array rides the checkpoint, so a resumed
+     run reports the failures of the WHOLE population its rows came from, not just this session's.
+     `NOCT_ERRORS` counts the per-night refusals the worker names inside a successful job. */
+  var JOB_ERRORS = [],
+    NOCT_ERRORS = 0;
   var pend = new Map(),
     seq = 1;
   var ROWS = []; // one per patient-night
   var SUBJ = []; // grouped per patient
   var RESULT = null;
   var minNights, targetSubj;
+
+  /* The annotation every status line carries: a run that lost jobs says so beside its N, and names
+     the first reason a reader can act on. Silent when nothing failed. */
+  function jobNote() {
+    var p = [];
+    if (JOB_ERRORS.length) p.push(JOB_ERRORS.length + ' job(s) FAILED and contributed no patient — first: ' + JOB_ERRORS[0]);
+    if (NOCT_ERRORS) p.push(NOCT_ERRORS + ' night(s) refused by the CGM arm');
+    return p.length ? ' · ' + p.join(' · ') : '';
+  }
 
   var GCOL = { normal: '#58A6FF', preDM: '#FFB84D', T2D: '#FF6B7A' };
 
@@ -298,15 +316,24 @@
       resumeCk.minNights === minNights &&
       resumeCk.cursor < total &&
       Array.isArray(resumeCk.ROWS) &&
-      Array.isArray(resumeCk.SUBJ)
+      Array.isArray(resumeCk.SUBJ) &&
+      typeof resumeCk.noctErrors === 'number'
     ) {
+      /* The refusal count is a RESUME PRECONDITION, not a defaulted field. A checkpoint written
+         before this count existed carries the same `ver`, so a zero-default on that read would have
+         resumed it and published 0 refusals for a stretch that was never counted (CLAUDE.md §∅).
+         The guard above refuses such a checkpoint, and the run starts fresh from a real 0. */
       ROWS = resumeCk.ROWS;
       SUBJ = resumeCk.SUBJ;
+      JOB_ERRORS = Array.isArray(resumeCk.jobErrors) ? resumeCk.jobErrors : [];
+      NOCT_ERRORS = resumeCk.noctErrors;
       startCursor = resumeCk.cursor;
       setStatus('resuming ' + startCursor + '/' + total + '…', 'run');
     } else {
       ROWS = [];
       SUBJ = [];
+      JOB_ERRORS = [];
+      NOCT_ERRORS = 0;
       await ckptClear();
     }
 
@@ -324,6 +351,7 @@
         var sd = seeds[idx];
         var m = await runSeed(rec, sd);
         pdone++;
+        if (m && m.error) JOB_ERRORS.push(String(m.error));
         if (m && m.result && m.result.meta && m.result.meta.profile) {
           var res = m.result,
             prof = res.meta.profile;
@@ -333,6 +361,10 @@
           });
           var nocB = {};
           (res.nocturnal || []).forEach(function (x) {
+            if (x && x.error) {
+              NOCT_ERRORS++; // the worker named this night's refusal; count it, do not drop it
+              return;
+            }
             nocB[x.n] = x.score;
           });
           var subjNights = [];
@@ -368,12 +400,13 @@
           var el = (performance.now() - t0) / 1000,
             rate = pdone / el;
           setProg(done / total);
-          setStatus('patient ' + done + '/' + total + ' · ' + rdy.length + '× · ' + ROWS.length + ' nights · ETA ' + fmtETA((total - done) / (rate || 1)), 'run');
+          setStatus('patient ' + done + '/' + total + ' · ' + rdy.length + '× · ' + ROWS.length + ' nights' + jobNote() + ' · ETA ' + fmtETA((total - done) / (rate || 1)), 'run');
           await new Promise(function (r) {
             setTimeout(r, 0);
           });
         }
-        if (pdone % 64 === 0) ckptSave({ ver: ver, targetSubj: targetSubj, minNights: minNights, cursor: cursor, ROWS: ROWS, SUBJ: SUBJ, savedAt: Date.now() });
+        if (pdone % 64 === 0)
+          ckptSave({ ver: ver, targetSubj: targetSubj, minNights: minNights, cursor: cursor, ROWS: ROWS, SUBJ: SUBJ, jobErrors: JOB_ERRORS, noctErrors: NOCT_ERRORS, savedAt: Date.now() });
       }
     }
     await Promise.all(rdy.map(lane));
@@ -381,14 +414,17 @@
     lockRelease();
     var elapsed = (performance.now() - t0) / 1000;
     if (!CANCEL) await ckptClear();
-    else ckptSave({ ver: ver, targetSubj: targetSubj, minNights: minNights, cursor: cursor, ROWS: ROWS, SUBJ: SUBJ, savedAt: Date.now() });
+    else ckptSave({ ver: ver, targetSubj: targetSubj, minNights: minNights, cursor: cursor, ROWS: ROWS, SUBJ: SUBJ, jobErrors: JOB_ERRORS, noctErrors: NOCT_ERRORS, savedAt: Date.now() });
     try {
       localStorage.setItem('cgmcpl_ptPerSec', String(pdone / Math.max(0.001, elapsed)));
     } catch {}
 
     setProg(1);
     if ($('cancel')) $('cancel').style.display = 'none';
-    setStatus((CANCEL ? 'cancelled — partial · ' : 'done · ') + SUBJ.length + ' patients · ' + ROWS.length + ' nights in ' + fmtETA(elapsed), CANCEL ? 'idle' : 'done');
+    setStatus(
+      (CANCEL ? 'cancelled — partial · ' : 'done · ') + SUBJ.length + ' patients · ' + ROWS.length + ' nights in ' + fmtETA(elapsed) + jobNote(),
+      CANCEL || JOB_ERRORS.length ? 'idle' : 'done'
+    );
     try {
       updEta();
     } catch {}
@@ -522,7 +558,11 @@
     var cards = '';
     cards += hcard(
       '#3DE0D0',
-      pooled ? fmtR(within ? within.r : pooled.r) : '—',
+      /* ∅ The label says within-patient, so only the within-patient r may stand under it. This
+         used to fall back to the POOLED r, which answers a different question and reads as the
+         card's own headline. An absent within-patient fit refuses; the sub-line below still names
+         the pooled r, under its own name. */
+      within ? fmtR(within.r) : '—',
       'within-patient rMSSD ↔ ' + (yvar === 'gCV' ? 'CGM-CV' : 'nocturnal glucose'),
       within ? 'night-level, ' + within.n + ' nights · pooled ' + fmtR(pooled.r) : '—'
     );
@@ -545,6 +585,9 @@
       glucoseVar: yvar,
       minNights: minNights,
       nPatients: SUBJ.length,
+      jobErrors: JOB_ERRORS.length,
+      jobErrorFirst: JOB_ERRORS.length ? String(JOB_ERRORS[0]) : null,
+      noctErrors: NOCT_ERRORS,
       nNights: ROWS.length,
       framing:
         'Cross-node coupling on co-generated synthetic patients (FAST cohort). rMSSD (REAL pulsedex-dsp) and nocturnal glucose (REAL glucodex-dsp on the [t0,t0+dur] sleep-window slice) measured per night by two INDEPENDENT detectors on their own file formats. Coupling decomposed POOLED / WITHIN-patient / BETWEEN-patient; partial correlation controls for the planted apnea burden (AHI, the shared latent driver). Discrete nocturnal-hypo coupling scored as a paired within-patient hypo-vs-flat contrast + GlucoDex hypo-flag recall. Synthetic ground truth — certifies harness cross-node coherence + two-detector recovery, not a real-world CGM↔HRV effect size.',

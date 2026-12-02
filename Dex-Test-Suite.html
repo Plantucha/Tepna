@@ -2017,7 +2017,10 @@ async function oxyHangGate(){
   if(res.werr){ add(g, 'hang-probe worker ran without error', false, res.werr); return g; }
   if(res.type==='error'){ add(g, 'real OxyDex stack loaded + ran in worker', false, res.error+' (after '+(res.nNights||0)+' nights)'); return g; }
   add(g, 'real OxyDex DSP stack loaded in worker realm', res.type==='done');
-  add(g, 'processNight terminates on every heavy-dropout night (no hang)', res.type==='done' && res.nNights>0, (res.nNights||0)+' dropout nights scored');
+  // The count names only nights `processNight` actually ran: a CSV that parsed to zero rows is
+  // reported BESIDE it, never inside it (oxy-hang.worker.js nEmptyParse). A pass line over a
+  // population larger than the one measured is the §∅ shape this message used to carry.
+  add(g, 'processNight terminates on every heavy-dropout night (no hang)', res.type==='done' && res.nNights>0, (res.nNights||0)+' dropout nights scored'+(res.nEmptyParse ? ' · '+res.nEmptyParse+' night(s) parsed to 0 rows and were NOT scored' : ''));
   add(g, 'no night exceeds 1.5s (no pathological slowdown)', res.maxMs!=null && res.maxMs<1500, 'worst '+res.maxMs+'ms (seed '+res.worstSeed+')');
   return g;
 }
