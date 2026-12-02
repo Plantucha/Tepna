@@ -1035,6 +1035,20 @@ export function signature(a, at) {
   ].join('\n');
 }
 
+/* Orphaned queue runs (Crane decision #11235). Mergify closes a batch PR and its draft branch, but
+   the runs on that branch keep their runner slots: a concurrency group cancels only when a NEW run
+   enters it, and a closed PR starts none. Measured 2026-12-02 09:20Z: `tests` on the closed batch
+   #6617 waited 50 min for one of the free plan's 20 slots. The plan cancels every unfinished
+   pull_request run on a mergify/merge-queue/ branch whose PR is not open. The caller reads the
+   runs BEFORE the open PRs, so a run it sees belongs to a PR that existed at the PR read. An
+   unread open-PR list (null) cancels nothing: an unread list is not an empty queue. */
+export function planOrphanCancels(runs, openBranches) {
+  if (!Array.isArray(runs) || !Array.isArray(openBranches)) return [];
+  const open = new Set(openBranches);
+  return runs
+    .filter((r) => r && r.status !== 'completed' && r.event === 'pull_request' && typeof r.headBranch === 'string' && r.headBranch.startsWith(QUEUE_BRANCH_PREFIX) && !open.has(r.headBranch))
+    .map((r) => ({ id: r.databaseId, branch: r.headBranch, workflow: r.workflowName || '' }));
+}
 export function landingPage(rows, planned, done, meta) {
   const L = [];
   L.push(`pr-walker pass ${meta.at} · open ${rows.length} · out of draft ${planned.nonDraft}/${planned.cap} · required set: ${meta.requiredSource}`);
@@ -1317,6 +1331,10 @@ export function pass(opts) {
     resLines.push(`WAKE ${p.bird} ${p.numbers.map((n) => `#${n}`).join(', ')} → ${r}`);
   }
   if (!opts.dryRun) state.wakes = pw.next;
+  for (const c of planOrphanCancels(...readQueueRuns())) {
+    const r = opts.dryRun ? 'dry-run' : cancelRun(c.id);
+    resLines.push(`CANCEL run ${c.id} ${c.workflow} on closed ${c.branch} → ${r}`);
+  }
   const page =
     landingPage(rows, planned, done, {
       at: new Date(now).toISOString(),
@@ -1418,6 +1436,24 @@ function readBirds() {
     return parseBirds(sh(path.join(homedir(), '.local', 'bin', 'herdr'), ['--session', 'birds', 'agent', 'list'], { timeout: 20000 }));
   } catch {
     return null;
+  }
+}
+/* Runs first, then the open queue PRs: see planOrphanCancels. Either read failing gives null. */
+function readQueueRuns() {
+  let runs = null;
+  let open = null;
+  try {
+    runs = JSON.parse(gh(['run', 'list', '--limit', '200', '--json', 'databaseId,status,event,headBranch,workflowName'], { timeout: 60000 }));
+    open = JSON.parse(gh(['pr', 'list', '--state', 'open', '--search', `head:${QUEUE_BRANCH_PREFIX}`, '--limit', '100', '--json', 'headRefName', '--jq', '[.[].headRefName]'], { timeout: 60000 }));
+  } catch {}
+  return [runs, open];
+}
+function cancelRun(id) {
+  try {
+    gh(['run', 'cancel', String(id)], { timeout: 30000 });
+    return 'cancelled';
+  } catch (e) {
+    return `failed: ${String(e.message || e).split('\n')[0]}`;
   }
 }
 function postWake(p) {
@@ -1873,6 +1909,29 @@ function selftest() {
     eq(parseBirds('not json'), null, 'wake: unreadable herdr output is null');
     eq(parseBirds('{"result":{"agents":[{"name":"heron","agent_status":"done","state_change_seq":4},{"agent_status":"idle"}]}}').length, 1, 'wake: a pane with no name is not a bird');
     eq(wakeText([3, 7]).startsWith('#3, #7 merged'), true, 'wake: the note names each merge');
+    {
+      const Q = QUEUE_BRANCH_PREFIX;
+      const R = [
+        { databaseId: 1, status: 'queued', event: 'pull_request', headBranch: `${Q}aaa`, workflowName: 'tests' },
+        { databaseId: 2, status: 'in_progress', event: 'pull_request', headBranch: `${Q}bbb`, workflowName: 'tests' },
+        { databaseId: 3, status: 'completed', event: 'pull_request', headBranch: `${Q}aaa`, workflowName: 'tests' },
+        { databaseId: 4, status: 'queued', event: 'pull_request', headBranch: 'claude/x-crn', workflowName: 'tests' },
+        { databaseId: 5, status: 'queued', event: 'merge_group', headBranch: `${Q}aaa`, workflowName: 'tests' },
+        { databaseId: 6, status: 'waiting', event: 'pull_request', headBranch: `${Q}ccc`, workflowName: 'capture-host-ci' }
+      ];
+      eq(
+        planOrphanCancels(R, [`${Q}bbb`])
+          .map((c) => c.id)
+          .join(','),
+        '1,6',
+        'orphan: only unfinished pull_request runs on a closed queue branch'
+      );
+      eq(planOrphanCancels(R, [`${Q}aaa`, `${Q}bbb`, `${Q}ccc`]).length, 0, 'orphan: an open batch keeps its runs');
+      eq(planOrphanCancels(R, null).length, 0, 'orphan: an unread open-PR list cancels nothing');
+      eq(planOrphanCancels(null, []).length, 0, 'orphan: an unread run list cancels nothing');
+      eq(planOrphanCancels(R, [])[2].workflow, 'capture-host-ci', 'orphan: the plan names the workflow');
+      eq(planOrphanCancels([{ databaseId: 7, status: 'queued', event: 'pull_request', headBranch: 'xmergify/merge-queue/a' }], []).length, 0, 'orphan: the prefix is anchored');
+    }
     const R = [
       { number: 11, headSha: 'abc123456789', bird: 'crane' },
       { number: 12, headSha: 'def', bird: null },
