@@ -1718,6 +1718,26 @@ def test_the_existing_row_count_reads_past_one_block(tmp_path):
     assert writers._existing_rows(str(p)) == 4000
 
 
+def test_a_file_past_the_scan_bound_publishes_an_ABSENT_base_never_a_truncated_count(tmp_path, monkeypatch):
+    """∅ The block scan is BOUNDED, so that no mutant of it can run without end and leave the mutation
+    gate with a verdict about nothing. A bound can be reached, and then the row count is unknown: the
+    number the loop stopped at names a position the next row does not take. So the answer is None.
+
+    The three bounds shrink here instead of the file growing to 16 GiB."""
+    p = tmp_path / "LONG_PPG.txt"
+    p.write_text("# stream=ppg1\n" + _RunSidecar.HEADER + "\n" + "".join(f"row {i}\n" for i in range(50)))
+    monkeypatch.setattr(writers, "_SCAN_HEAD", 8)
+    monkeypatch.setattr(writers, "_SCAN_BLOCK", 8)
+    monkeypatch.setattr(writers, "_SCAN_MAX_BLOCKS", 2)
+    assert writers._existing_rows(str(p)) is None
+    # The same file under the real bounds answers with its count, so the None above is the bound
+    # speaking and never the file. The head bound returns too: a truncated head hides the comment and
+    # the header from the prefix regex, and then the count would include the two of them.
+    monkeypatch.setattr(writers, "_SCAN_HEAD", 1 << 16)
+    monkeypatch.setattr(writers, "_SCAN_MAX_BLOCKS", 1 << 14)
+    assert writers._existing_rows(str(p)) == 50
+
+
 def test_the_existing_row_count_tells_an_absent_file_from_an_unreadable_one(tmp_path):
     """An absent file holds no rows, and 0 is the true count. A file that cannot be read is UNKNOWN,
     and the two must never share an answer."""

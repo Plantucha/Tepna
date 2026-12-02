@@ -1005,6 +1005,13 @@ def _last_row_clocks(path: str, tail_bytes: int = 4096) -> "tuple[int, float] | 
     return None
 
 
+# The resumed-file row scan, in three bounds. They are module constants so a test can shrink them and
+# reach the refusal arm below on a small file, and so no mutant of the scan can run without end.
+_SCAN_HEAD = 1 << 16  # bytes of head read in one go, where every non-row line lives
+_SCAN_BLOCK = 1 << 20  # bytes per block of the rest of the file
+_SCAN_MAX_BLOCKS = 1 << 14  # 16 GiB of blocks, past any stream file this writer produces in a night
+
+
 def _existing_rows(path: str) -> "int | None":
     """How many DATA rows a stream file already holds, or None when it cannot be read.
 
@@ -1026,17 +1033,27 @@ def _existing_rows(path: str) -> "int | None":
         return 0  # no file, no rows: the next row written is row 0. The idiom `resumed` uses as well
     try:
         with open(path, "rb") as fh:
-            head = fh.read(1 << 16)
+            head = fh.read(_SCAN_HEAD)
             # The non-row prefix, by regex rather than by a hand-advanced scan: the maximal run of
             # leading lines that open with `#` or with the header's first word. `sub` strips it and
             # returns bytes, so the count needs no match object and no branch over a None one.
             total = head.count(b"\n")
             skip = total - _re.sub(rb"\A(?:(?:#|Phone)[^\n]*\n)*", b"", head).count(b"\n")
-            while True:
-                block = fh.read(1 << 20)
+            # 🔴 A BOUNDED SCAN, NEVER A `while True`. The mutation gate turns a `break` into a
+            # `continue`, and in a `while True` that mutant never returns: mutmut reports UNDECIDED
+            # and `mutate_diff` REFUSES the whole run, which is a verdict about nothing (CLAUDE.md
+            # §🧪). It happened to this function on PR #6588, `x__existing_rows__mutmut_38`. Every
+            # mutant of this `for` ends, so every one of them is decided.
+            for _ in range(_SCAN_MAX_BLOCKS):
+                block = fh.read(_SCAN_BLOCK)
                 if not block:
                     break
                 total += block.count(b"\n")
+            else:
+                # The bound ran out with bytes still unread, so the row count is UNKNOWN. §∅ publishes
+                # the absence: the count the loop happened to reach would name a position that is not
+                # the one the next row takes, and no reader could tell it from a real base.
+                return None
     except OSError:
         return None
     return total - skip  # `skip` counts newlines INSIDE `total`'s prefix, so this cannot go negative
