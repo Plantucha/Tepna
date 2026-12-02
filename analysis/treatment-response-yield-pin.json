@@ -24,7 +24,7 @@
       "dex-escape.js": "f0d38619047a",
       "oxydex-util.js": "46faf431bb51",
       "oxydex-profile.js": "75945b3093b7",
-      "oxydex-dsp.js": "9adf93c011c7"
+      "oxydex-dsp.js": "b8aa5028bb86"
     },
     "pulse": {
       "synth-gen.js": "a653cf5afb78",
@@ -543,11 +543,18 @@
       "old": "041d77c59e3f",
       "new": "75945b3093b7",
       "reason": "residue 2026-11-29-the-population-average-caption-calls-a-default-age-entered: the pop-avg caption stopped calling a population default an entered age. Three statements moved — the caption string, a new `upGivenBy()` origin reader, and the legacy-path flag it falls back to — so this is a RE-CUT and not a re-stamp. Re-cut at paper scale (`analysis-rerun.mjs --only treatment-response-analysis.html --paper-scale`, 410.5 s, 18291 seeds, target FILLED) gave 233 tx / 239 flat, the SAME counts. Expected: `cohort-gen.js` builds its profiles itself and reads no caption, and the detector path never calls `profileDerivedUpdate`."
+    },
+    {
+      "date": "2026-12-02",
+      "file": "oxydex-dsp.js",
+      "old": "9adf93c011c7",
+      "new": "b8aa5028bb86",
+      "reason": "residue 2026-12-01-oxydex-impression-prose-carries-unbadged-numbers: buildImpression gained an optional fourth parameter that collects the registry label of each metric the sentence prints a number for, and compute() returns that list as summary.impressionCites. THE COUNTS DID NOT CHANGE: the paper-scale re-cut on the rebased tree (`analysis-rerun.mjs --only treatment-response-analysis.html --paper-scale`, 494.7 s) reports 233 tx / 239 flat over the same 900/900 selection from 18291 seeds, the counts the pin already held. This re-cut replaces the one of 2026-12-01: the clock.js move of #6524 landed between them, so the earlier measurement no longer described this closure. A suite leg holds the impression string byte-identical with and without the new parameter, and no detector reads buildImpression."
     }
   ],
-  "measuredAt": "2026-12-01T20:32:20.083Z",
+  "measuredAt": "2026-12-02T04:10:52.775Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "e39a5c2b0"
+    "commit": "5caf8a47f"
   }
 }
