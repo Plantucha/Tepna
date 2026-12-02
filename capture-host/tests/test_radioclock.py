@@ -2692,6 +2692,105 @@ def test_the_SUMMARY_LINE_names_the_frame_and_the_rows_the_live_zone_disagreed_w
     assert "1 row(s) rendered while the live zone disagreed with the file's frame" in caplog.text
 
 
+def test_the_DEFAULT_ROOT_is_srv_tepna_EXACTLY_when_the_config_names_none(tmp_path, monkeypatch):
+    """Diff-scoped survivors `radioclock.x_main__mutmut_66` and `_67` (#6655): every test that drove
+    `main` set `root`, so the default literal `/srv/tepna` answered to nothing. A mutant that wrote
+    `XX/srv/tepnaXX` or `/SRV/TEPNA` kept the suite green, and on the box the collector would write
+    its whole night under a path no reader looks in.
+
+    `night_dir` is the one consumer of that value, so this reads the value it receives. The default
+    root is a REAL path on the capture host, which no test may create, so the recorder stands in."""
+    import writers
+
+    seen = []
+
+    def fake_night_dir(root, when):
+        seen.append(root)
+        return str(tmp_path / "night")
+
+    monkeypatch.setattr(writers, "night_dir", fake_night_dir)
+    (tmp_path / "night").mkdir()
+    sysfs = _sysfs(tmp_path, {"hci1": "28:0C:50:0C:18:FD"})
+    cfg = _cfg_file(tmp_path, CFG)  # CFG carries no `root`
+    stream = _stream(acls=((_ny_ns(2026, 9, 7, 3, 14),),))
+    assert rc.main(["--config", cfg], sysfs, probe=lambda i: (rc.NORDIC_COMPANY_ID, 0, None), packets=stream) == 0
+    assert seen == ["/srv/tepna"], "the default root, byte for byte: the box has no other one"
+
+
+def test_the_SUMMARY_LINE_SEPARATES_TWO_DEVICES_with_a_comma_and_a_space(tmp_path, caplog):
+    """Diff-scoped survivor `radioclock.x_main__mutmut_202` (#6655): every run in the suite held ONE
+    device, and a one-element join never shows its separator. A mutant that joined on `XX, XX` kept
+    the suite green, and the operator's one line per run would then name two devices as one token.
+
+    Two devices on two handles, so `got["devices"]` holds two addresses. The `no device` arm of the
+    same expression has its own case already."""
+    sysfs = _sysfs(tmp_path, {"hci1": "28:0C:50:0C:18:FD"})
+    root = tmp_path / "srv"
+    cfg = _cfg_file(
+        tmp_path,
+        dict(CFG, root=str(root), devices=[{"address": H10, "name": "Polar H10"}, {"address": VERITY}]),
+    )
+    stream = [
+        (rc.MONITOR_OPCODE_EVENT, ADAPTER, _le_conn_complete(0x0040, H10), 1),
+        (rc.MONITOR_OPCODE_EVENT, ADAPTER, _le_conn_complete(0x0041, VERITY), 2),
+        (rc.MONITOR_OPCODE_ACL_RX, ADAPTER, _pmd_acl(0x0040, 0x00, 819_000_000_000_000), _ny_ns(2026, 9, 7, 3, 14)),
+        (rc.MONITOR_OPCODE_ACL_RX, ADAPTER, _pmd_acl(0x0041, 0x00, 819_000_000_000_001), _ny_ns(2026, 9, 7, 3, 15)),
+    ]
+    with _in_zone("America/New_York"), caplog.at_level("INFO"):
+        assert rc.main(["--config", cfg], sysfs, probe=lambda i: (rc.NORDIC_COMPANY_ID, 0, None), packets=stream) == 0
+    assert "2 row(s) for %s, " % ", ".join(sorted((H10, VERITY))) in caplog.text, (
+        "two addresses, one comma and one space between them"
+    )
+
+
+def test_the_ROLL_CHECK_READS_THE_ROWS_OWN_SECOND_so_a_row_JUST_PAST_MIDNIGHT_opens_the_next_file(tmp_path):
+    """Diff-scoped survivor `radioclock.x_run__mutmut_81` (#6655): the roll check divides the host
+    nanoseconds by `1e9`, and a mutant divided by `1000000001.0`. On a 2026 stamp that reads about
+    1.8 s early, which every earlier case tolerated because its rows sat whole minutes from midnight.
+    A row inside that margin is the one that separates them: the night it belongs to decides which
+    file holds it, and a 1.8 s error puts the first rows of a night in the previous night's file."""
+    opened = []
+
+    def open_writer(address, when):
+        opened.append(when.strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3])
+        return rc.SidecarWriter(str(tmp_path / rc.sidecar_name(when.strftime("%Y%m%dT%H%M%S"), address)))
+
+    with _in_zone("America/New_York"):
+        acls = ((_ny_ns(2026, 9, 7, 23, 59),), (_ny_ns(2026, 9, 8, 0, 0) + 500_000_000,))
+        got = rc.run(_stream(acls=acls), _collector(), open_writer)
+    assert got["rows"] == 2 and got["frames_anchored"] == 2
+    assert got["rolled"] == 1, "0.5 s past midnight is the next night, so the file rolls"
+    assert opened == ["2026-09-07T23:59:00.000", "2026-09-08T00:00:00.500"], (
+        "the second file anchors on the row's own stamp, to the millisecond"
+    )
+
+
+def test_THE_RUN_TOTAL_ADDS_THE_LIVE_FRAMES_SHIFTED_ROWS_TO_THE_RETIRED_ONES(tmp_path):
+    """Diff-scoped survivor `radioclock.x_run__mutmut_162` (#6655): the total is the retired count
+    PLUS the open frames' own, and a mutant subtracted them. Every earlier case ended with a live
+    frame that had shifted nothing, where both signs read the same number.
+
+    This run ends with one retired shifted row and one live shifted row, so the sign decides: the
+    sum reads 2 and the difference reads 0. An operator who reads 0 reads a transition night as
+    untouched, which is the whole fact this telemetry carries."""
+
+    def open_writer(address, when):
+        return rc.SidecarWriter(str(tmp_path / rc.sidecar_name(when.strftime("%Y%m%dT%H%M%S"), address)))
+
+    with _in_zone("America/New_York"):
+        acls = (
+            (_ny_ns(2026, 11, 1, 0, 30),),  # file 1, frame EDT
+            (_ny_ns(2026, 11, 1, 1, 30, fold=1),),  # past the seam, same civil date: counted
+            (_ny_ns(2026, 11, 2, 12, 0),),  # rolls: frame 1 retires holding its 1
+            (_ny_ns(2027, 11, 7, 0, 30),),  # rolls: frame 2 retires holding 0
+            (_ny_ns(2027, 11, 7, 1, 30, fold=1),),  # the LIVE frame counts its own
+        )
+        got = rc.run(_stream(acls=acls), _collector(), open_writer)
+    assert got["rows"] == 5 and got["rolled"] == 2 and got["frames_anchored"] == 3
+    assert got["civil_frame"]["shifted_rows"] == 1, "the live frame holds one of the two"
+    assert got["frames_shifted_rows"] == 2, "1 retired + 1 live; a difference reads 0 and hides both"
+
+
 def test_a_ROW_is_on_DISK_before_any_flush_so_a_working_sidecar_cannot_read_EMPTY(tmp_path):
     """🔴 A 0-BYTE SIDECAR MUST MEAN ONE THING. This module promises that absence is the absence of a
     file, and a 64 KiB buffer broke that promise from the other side: the writer opens on the first

@@ -13,10 +13,13 @@ The radio-clock collector now anchors one civil frame per file. The capture cloc
 - `radioclock.phone_ts` now requires its frame. The parameter took a default that read the LIVE zone, which is the rewinding path. A test pinned that default as the function's answer.
 - `capture.absorbed_shift_sec` and two comments said the session runs "behind" civil time. At a fall-back the value is −3600, and the stamps run an hour AHEAD. The accessor now carries the sign rule: civil time is the stamp PLUS the value. A spring-forward absorbs +3600, so one direction word is wrong half the time. `_now()` now states that its answer can sit off civil time. A stamp that leaves the host takes `device_clock_now()`.
 
-Six new cases cover the change:
+Ten new cases cover the change:
 
 - One case drives a run across a DST transition and reads one frame per file.
 - One case holds the file name and the night folder against the frame stamp.
-- One case reads the summary line.
+- One case reads the summary line, and one reads its separator between two devices.
 - One case proves that `peek` counts nothing.
+- One case holds the default root against the value `night_dir` receives.
+- One case puts a row 0.5 s past midnight, so the roll check reads the row's own second.
+- One case ends a run with one retired shifted row and one live one.
 - Two rewritten cases pass a frame to `phone_ts`.
