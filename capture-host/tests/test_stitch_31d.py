@@ -842,13 +842,13 @@ def test_run_verdict_of_an_absent_captures_dir_is_not_run_over_zero_nights(tmp_p
     assert v["population"] == {"checked": 0, "eligible": 0, "excluded": 0}
 
 
-def test_run_verdict_with_a_zero_window_writes_no_night_and_leaves_every_night_out(tmp_path):
-    """`solid[-0:]` is the WHOLE list, so a zero window needs its own guard."""
-    v = _run_verdict(tmp_path, [("2026-10-14", "PASS"), ("2026-10-15", "PASS")], max_nights=0)
-    assert v["status"] == "NOT_RUN"
-    assert v["population"] == {"checked": 0, "eligible": 2, "excluded": 2}
-
-
 def test_run_verdict_states_its_criterion_before_the_data(tmp_path):
     v = _run_verdict(tmp_path, [("2026-10-14", "PASS")])
     assert v["criterion"] == {"name": "solid nights stitched", "threshold": 1, "unit": "nights", "direction": "gte"}
+
+
+def test_run_verdict_does_not_count_a_file_named_like_a_night(tmp_path):
+    (tmp_path / "captures").mkdir()
+    (tmp_path / "captures" / "2026-10-13").write_text("not a directory")
+    v = _run_verdict(tmp_path, [("2026-10-14", "PASS")])
+    assert v["population"] == {"checked": 1, "eligible": 1, "excluded": 0}

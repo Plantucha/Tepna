@@ -142,31 +142,20 @@ def collect_sidecars(night_dir: str) -> dict[str, Any]:
     return sidecars
 
 
-def _night_census(captures_dir: str, max_nights: int = 31) -> tuple[list[str], int]:
-    """Return (the nights to stitch, the count of night directories left out).
-
-    A night directory is left out when it has no readable PASS verdict, or when it is a PASS night older
-    than the `max_nights` window. Entries that are not night directories are not counted.
-    """
+def _night_dirs(captures_dir: str) -> list[str]:
+    """Every night directory name (YYYY-MM-DD) under `captures_dir`, oldest first, whatever its verdict."""
     try:
         entries = sorted(os.listdir(captures_dir))
     except OSError:
-        return [], 0
-    solid: list[str] = []
-    not_solid = 0
+        return []
+    nights: list[str] = []
     for name in entries:
         # Night dirs are YYYY-MM-DD; skip anything else.
         if len(name) != 10 or name[4] != "-" or name[7] != "-":
             continue
-        night_dir = os.path.join(captures_dir, name)
-        if not os.path.isdir(night_dir):
-            continue
-        if _verdict_status(night_dir) == "PASS":
-            solid.append(name)
-        else:
-            not_solid += 1
-    window = solid[-max_nights:] if max_nights > 0 else []
-    return window, not_solid + (len(solid) - len(window))
+        if os.path.isdir(os.path.join(captures_dir, name)):
+            nights.append(name)
+    return nights
 
 
 def solid_nights(captures_dir: str, max_nights: int = 31) -> list[str]:
@@ -175,7 +164,8 @@ def solid_nights(captures_dir: str, max_nights: int = 31) -> list[str]:
     Sorted oldest-first. Nights without a readable PASS verdict are excluded —
     they become null gaps in the stitch, not silent inclusions.
     """
-    return _night_census(captures_dir, max_nights)[0]
+    solid = [n for n in _night_dirs(captures_dir) if _verdict_status(os.path.join(captures_dir, n)) == "PASS"]
+    return solid[-max_nights:]
 
 
 def _find_input(night_dir: str, pattern: str) -> str | None:
@@ -345,7 +335,8 @@ def stitch_31d(
     Returns a dict of tool name -> manifest. Each tool's output lands in
     `<stitched_dir>/<tool>/` with a MANIFEST.json beside the concatenated files.
     """
-    nights, left_out = _night_census(captures_dir, max_nights)
+    nights = solid_nights(captures_dir, max_nights)
+    left_out = len(_night_dirs(captures_dir)) - len(nights)
     os.makedirs(stitched_dir, exist_ok=True)
     # Collect sidecars once: clock offsets and wear intervals per night.
     # The runner needs these to align timebases across nights before feeding

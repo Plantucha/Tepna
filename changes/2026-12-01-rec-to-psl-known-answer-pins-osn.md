@@ -10,4 +10,6 @@ the container, and they read back the text that the writer puts in each row.
 
 `stitch_31d` also writes one run-time `tepna.verdict/1` object, `STITCH-VERDICT.json`, beside the per-tool manifests. `checked` is the nights written. `excluded` is the night directories left out (no PASS verdict, or older than the window). A run that writes no night reports `NOT_RUN` with a reason. The `--verdict-sample` object comes from the same builder (VRD-stitch-31d-1).
 
-The same file also pins the trailing-byte trims (R4), the gap count and the predecessor after a gap (R5), the report span and delivered rate (R7) and the default output path (R8) of `rec_to_psl`.
+The same file also pins four more `rec_to_psl` facts. R4 is the trailing-byte trims. R5 is the gap count and the predecessor after a gap. R7 is the report span and delivered rate. R8 is the default output path.
+
+`polar_pmd.tlv_settings` is a new tokenizer for the PMD settings block. `rec_to_psl.parse_header` and `probe_verity_survey._settings_from_start` now call it, in place of two hand-advanced `while` loops. Output is unchanged (T).

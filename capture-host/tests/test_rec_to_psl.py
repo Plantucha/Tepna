@@ -592,3 +592,15 @@ def test_R8_a_rec_with_no_rows_reports_no_output_and_exits_one(tmp_path, capsys)
     assert rep["n_samples"] == 0
     assert "span_sec" not in rep
     assert not os.path.exists(str(tmp_path / "ACC.txt"))
+
+
+def _tlv_header(count, sid=0x00):
+    return _header()[: r2p.TLV_AT] + bytes([sid, count]) + struct.pack("<H", 52) * count
+
+
+def test_T_a_header_block_is_read_for_a_count_of_one_to_eight_and_refused_at_zero_and_nine():
+    assert r2p.parse_header(_tlv_header(8))["settings"] == {0x00: [52] * 8}
+    assert r2p.parse_header(_tlv_header(1))["settings"] == {0x00: [52]}
+    assert r2p.parse_header(_tlv_header(9))["settings"] == {}, "past the eight-value bound the block is not a setting"
+    assert r2p.parse_header(_tlv_header(0))["settings"] == {}, "a zero count is a stop, not an empty setting"
+    assert r2p.parse_header(_tlv_header(0))["fs"] is None
