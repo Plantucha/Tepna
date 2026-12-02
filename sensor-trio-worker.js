@@ -815,7 +815,11 @@ function tauInt(d, maxLag) {
   return { tau: 1 + 2 * sum, capped: true };
 }
 var BOOT_MIN_BLOCK = 30, // the block every earlier version of this page used — the floor, never shortened
-  BOOT_MAX_LAG = 900; // 15 min of 1 Hz lag: past this a difference series is drift, and the cap is reported
+  /* 900 lags of the shared-overlap series. That series is INDEXED, not timed: a gap removes seconds from
+     it, so 900 indices span AT LEAST 900 s of wall-clock time and more on a gappy night. The old comment
+     read "15 min", which is the floor and not the span (Tern batch 51, row O-1). Past this lag a
+     difference series is drift, and the cap is reported. */
+  BOOT_MAX_LAG = 900;
 /* The block length for this night's bootstrap, from every pairwise difference the hat reads. */
 function bootBlock(series, names) {
   var n = series[0].length,
