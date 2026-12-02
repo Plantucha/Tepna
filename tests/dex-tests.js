@@ -31523,6 +31523,36 @@
         'finger'
       );
 
+      /* ∅ Row `2026-12-01-ppgdex-site-label-defaults-to-finger-when-the-sample-count-is-absent`.
+         The replication scan read `Math.min(n || 0, …)`, so an ABSENT sample count ran the inner
+         comparison zero times, left `replicated` true, and returned 'finger' for ANY multi-channel
+         layout — the finger morphology tier stamped on a 3-LED wrist pleth, which is the mis-tier
+         this deriver exists to prevent. The scan decides on the DATA; with no count there is no data
+         to decide on. `nCh` was already guarded, so the coalesce was the whole defect. */
+      var twoCh = [
+        [1, 2, 3],
+        [4, 5, 6]
+      ];
+      T.eq('a multi-channel layout with NO sample count derives no site', D.deriveSiteFromLayout(twoCh, null, false), null);
+      T.eq('…and an undefined count reads the same way', D.deriveSiteFromLayout(twoCh, undefined, false), null);
+      T.eq('…and a count of 0 is no evidence of replication either', D.deriveSiteFromLayout(twoCh, 0, false), null);
+      T.eq('…and neither is a non-finite one', D.deriveSiteFromLayout(twoCh, NaN, false), null);
+      T.eq('control · the SAME two differing channels, counted, are still the strap', D.deriveSiteFromLayout(twoCh, 3, false), 'wrist');
+      T.eq(
+        'control · two byte-identical channels, counted, are still the ring',
+        D.deriveSiteFromLayout(
+          [
+            [1, 2, 3],
+            [1, 2, 3]
+          ],
+          3,
+          false
+        ),
+        'finger'
+      );
+      T.eq('control · one channel is the layout, not a scan result, so it needs no count', D.deriveSiteFromLayout([[1, 2, 3]], null, false), 'finger');
+      T.eq('control · a dual-wavelength layout needs no count either', D.deriveSiteFromLayout([[1], [2]], null, true), 'finger');
+
       var none = D.ppgSiteFields({});
       T.eq('a record carrying no site publishes none', none.site, null);
       T.eq('…and publishes no source for it either', none.siteSource, null);
@@ -31542,6 +31572,100 @@
         T.eq('…and the export agrees with it, field for field', none.site, id.site);
         T.eq('…including the reason both now carry', none.siteReason, id.siteReason);
       }
+    });
+
+    group('A recording that ran no sentinel pass counts no markers', 'ppgdex-dsp · trio-fold-merge · sentinel-count-absence', function (T) {
+      /* ∅ Row `2026-12-01-three-ppgdex-and-ecgdex-sites-publish-a-floor-for-an-unmeasured-input`,
+         second half. The O2Ring `156` marker pass runs on the FINGER layout only
+         (`sent = site === 'finger' ? markO2BeatMarkers(…) : null`), so on every wrist recording the
+         two counters read `sent ? … : 0` and published "0 rejected, 0 kept" — a tally for a
+         judgement nobody made, and indistinguishable from a ring night that kept every row. That is
+         the COMMON case, not a foreign record. The quality projection read the same absence as 0
+         again on the way out, and `tools/trio-fold-merge.mjs` summed it as 0 across fragments. */
+      var P = env.PPGDSP;
+      if (!(P && typeof P.parsePPG === 'function')) {
+        T.ok('PPGDSP exposes parsePPG', false, 'PPGDSP missing');
+        return;
+      }
+      var HDR = 'Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient\n';
+      function rows(sameChannels) {
+        var o = '',
+          s = 0;
+        for (var j = 0; j < 400; j++) {
+          var pleth = Math.round(20000 + 3000 * Math.sin((2 * Math.PI * j) / 176 / 0.9));
+          var v = j % 5 === 0 ? 156 : pleth;
+          o +=
+            new Date(Date.UTC(2026, 6, 26, 22, 0, 0) + Math.round((j / 176) * 1000)).toISOString().slice(0, 23) +
+            ';' +
+            s +
+            ';' +
+            v +
+            ';' +
+            (sameChannels ? v : v + 50) +
+            ';' +
+            (sameChannels ? v : v + 90) +
+            ';0\n';
+          s += 5681818;
+        }
+        return o;
+      }
+      var wrist = P.parsePPG(HDR + rows(false));
+      T.eq('control · three differing channels are a wrist recording', wrist.site, 'wrist');
+      T.eq('a recording with no sentinel pass reports no rejected markers', wrist.sentinelRejected, null);
+      T.eq('…and no kept ones either', wrist.sentinelKept, null);
+      var ring = P.parsePPG(HDR + rows(true));
+      T.eq('control · three identical channels are the ring', ring.site, 'finger');
+      T.ok(
+        'control · the ring recording still COUNTS both classes',
+        typeof ring.sentinelRejected === 'number' && typeof ring.sentinelKept === 'number',
+        ring.sentinelRejected + '/' + ring.sentinelKept
+      );
+      T.ok('control · and it found the markers it was given', ring.sentinelRejected + ring.sentinelKept > 0, String(ring.sentinelRejected + ring.sentinelKept));
+      /* The two re-reads downstream, each of which turned the null back into 0. The quality
+         projection is reached only from a full overnight `analyze`, so it is read off the source. */
+      var dsp = (env.sources || {})['ppgdex-dsp.js'] || '';
+      T.ok(
+        'the quality projection carries the absence out instead of coalescing it',
+        /sentinelRejected: rec\.sentinelRejected != null \? rec\.sentinelRejected : null/.test(dsp),
+        'the projection still reads `|| 0`'
+      );
+      T.ok('…both counters', /sentinelKept: rec\.sentinelKept != null \? rec\.sentinelKept : null/.test(dsp), 'the kept counter still reads `|| 0`');
+    });
+
+    group('Neither cardiac node states a confidence for a surge it did not measure', 'ppgdex-dsp · ecgdex-dsp · surge-conf-absence', function (T) {
+      /* ∅ Row `2026-12-01-three-ppgdex-and-ecgdex-sites-publish-a-floor-for-an-unmeasured-input`.
+         `surgeConf(ampBpm)` read `Math.min(ampBpm || 0, 24)` in BOTH nodes, so an absent amplitude
+         published the mapping's FLOOR — 0.45 in PPGDex, 0.45 in ECGDex — as a stated confidence for
+         an event whose magnitude nobody measured, indistinguishable from the value a real 0 bpm
+         surge earns. The mapping is calibrated across the two nodes (R7), so the refusal is too.
+         Both helpers are reached only through a detector that computes the amplitude, so this is a
+         TRAP: these legs are the only thing that holds the guard in place. */
+      var P = env.PPGDSP,
+        E = env.ECGDSP;
+      if (!(P && typeof P.surgeConf === 'function' && E && typeof E.surgeConf === 'function')) {
+        T.ok('both cardiac nodes expose their surge-confidence mapping', false, 'export surgeConf from ppgdex-dsp.js and ecgdex-dsp.js');
+        return;
+      }
+      T.eq('PPGDex states no confidence for an absent amplitude', P.surgeConf(null), null);
+      T.eq('…nor for an undefined one', P.surgeConf(undefined), null);
+      T.eq('…nor for a NaN one', P.surgeConf(NaN), null);
+      T.eq('ECGDex refuses the same three ways · null', E.surgeConf(null), null);
+      T.eq('…undefined', E.surgeConf(undefined), null);
+      T.eq('…NaN', E.surgeConf(NaN), null);
+      /* The controls. A guard that answered null for everything would pass the six legs above, and
+         the floor itself is still the right answer for a MEASURED small surge — that is the whole
+         distinction the row asked for. */
+      T.eq('control · PPGDex still floors a measured 0 bpm surge at 0.45', P.surgeConf(0), 0.45);
+      T.eq('control · ECGDex does the same', E.surgeConf(0), 0.45);
+      T.eq('control · a 12 bpm surge scores above the floor in PPGDex', P.surgeConf(12), 0.7);
+      T.eq('control · and in ECGDex', E.surgeConf(12), 0.7);
+      T.eq('control · PPGDex caps at its own ceiling', P.surgeConf(1000), 0.9);
+      T.eq('control · ECGDex caps at its own, which is higher on purpose', E.surgeConf(1000), 0.95);
+      /* And the rounding that would erase the refusal on the way out: `r2(null)` is 0, so the PPGDex
+         event builder had to carry the null through `r2n`. Read off the source, because the builder
+         is reachable only from a full overnight run. */
+      var dsp = (env.sources || {})['ppgdex-dsp.js'] || '';
+      T.ok('the event builder rounds `conf` through the NULLABLE rounder', /conf: r2n\(conf\)/.test(dsp), 'r2(conf) turns a refused confidence back into a measured 0');
     });
 
     group('PpgDex shows its PPI fiducial agreement, not just computes it', 'ppgdex-dsp · ppgdex-app · ppi-agreement', function (T) {
@@ -61783,7 +61907,12 @@
         var wrist = D.parsePPG(env.equiv.ppgdex_synth.input);
         T.eq('the 3-LED wrist twin is still tagged wrist', wrist.site, 'wrist');
         T.eq('the wrist layout carries NO gap mask (156 is meaningless in raw counts)', wrist.gap, null);
-        T.eq('the wrist layout runs no sentinel pass', wrist.sentinelRejected, 0);
+        /* ∅ This leg read `0` until 2026-12-01 — it pinned the defect of row
+           `2026-12-01-three-ppgdex-and-ecgdex-sites-publish-a-floor-for-an-unmeasured-input`: a
+           layout that runs NO sentinel pass published a tally of 0 for a judgement nobody made.
+           The claim the leg exists to make is "no pass ran here", and null is what says that. */
+        T.eq('the wrist layout runs no sentinel pass, and counts nothing', wrist.sentinelRejected, null);
+        T.eq('…nor a kept marker', wrist.sentinelKept, null);
       }
 
       // ── THE COLUMN COUNT IS NOT THE LAYOUT (2026-07-26) ───────────────────────────────────────
