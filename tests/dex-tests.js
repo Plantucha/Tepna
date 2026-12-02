@@ -13799,6 +13799,9 @@
         T.eq('OxyCross · §2.7 day 31 ACCEPTED in a 31-day month', OC.nightTms({ date: '2026-07-31' }), U(2026, 6, 31));
         T.eq('OxyCross · §2.7 day 0 → null', OC.nightTms({ date: '2026-09-00' }), null);
         T.eq('OxyCross · §∅ a night with no date at all is null, never 0', OC.nightTms({}), null);
+        T.eq('OxyCross · §∅ a NaN startTs is null, never the axis value', OC.nightTms({ stats: { startTs: NaN } }), null);
+        T.eq('OxyCross · §∅ an Infinity startTs is null', OC.nightTms({ stats: { startTs: Infinity } }), null);
+        T.eq('OxyCross · §∅ a string startTs is null, and it does not borrow the date', OC.nightTms({ stats: { startTs: 'x' }, date: '2026-09-19' }), null);
       }
 
       // ── 3 · `integrator-longitudinal.js` _sortKey — the longitudinal row order ──
@@ -66940,6 +66943,9 @@
       T.eq('∅ · a block that states NO duration is unmeasured, never NaN', OX.nightWeight({ stats: { coverage: { kind: 'sparse' } } }), null);
       T.eq('∅ · …and a block with a zero span has no share to divide by', OX.nightWeight({ stats: { coverage: { spanSec: 0, recordedSec: 0 } } }), null);
       T.eq('§∅ · a night stating neither field is still unmeasured', OX.nightWeight({ stats: {} }), null);
+      T.eq('§∅ · a NaN bare coverage is unmeasured, never NaN', OX.nightWeight({ stats: { coverage: NaN } }), null);
+      T.eq('§∅ · an Infinity bare coverage is unmeasured', OX.nightWeight({ stats: { coverage: Infinity } }), null);
+      T.eq('§∅ · a -Infinity bare coverage is unmeasured, never the 5 % floor', OX.nightWeight({ stats: { coverage: -Infinity } }), null);
       T.approx('CONTROL · a MEASURED zero still answers the floor', OX.nightWeight({ stats: { coverage: 0 } }), 0.05, 1e-9);
 
       /* ── B · the card's own series, built the way oxydex-render.js:1886-1891 builds it ── */
