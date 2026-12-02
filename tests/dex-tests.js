@@ -25944,6 +25944,109 @@
       dexExitWas(T, 'CONTROL · cpap-sa2-agreement passes its own selftest', sa2Self, 'tools/cpap-sa2-agreement.mjs');
       T.ok('…and counts the assertions it ran', /\d+ passed, 0 failed/.test(String(sa2Self.out)), String(sa2Self.out).slice(0, 160));
     });
+    /* ════ CP-1 · THE CPAP-CORPUS HEADLINE SAYS WHAT IT WALKED (Tern batch 48 rows 5, 6, 7) ═════════
+       One planted card, four day folders, built from the committed 2026-06-13 EDF set:
+         20260613 · the full set, the control night.
+         20260614 · the same set with its SA2 file cut to 300 bytes, so one EDF read fails (C4).
+         20260615 · an empty folder, the one day that may read "empty folder" (C2, C3).
+         20260616 · a stray `notes.txt` and an EDF name with month 13 (C2, C3).
+       Before CP-1 the stray name left no row, both 20260615 and 20260616 read "empty folder", the
+       cut night counted as fully covered, and the total added a null night as 0 h. ════ */
+    group('CP-1 — cpap-corpus names every file it drops, and its totals and verdict carry their population', 'tools · cpap-corpus · corpus-reads · absence', function (T) {
+      var probe = env.probeToolArgv;
+      var nodeLane = typeof process !== 'undefined' && process && process.env != null;
+      var fsM = typeof require === 'function' ? require('node:fs') : null;
+      var pathM = env.nodePath;
+      if (!probe || !fsM || !pathM || typeof env.repoRoot !== 'string') {
+        if (nodeLane) T.ok('env.probeToolArgv, node:fs and env.repoRoot are wired in the node lane', false, 'absent — the CP-1 legs examined nothing');
+        else T.skip('the CP-1 legs', 'they spawn a tool; the node lane carries them');
+        return;
+      }
+      var seedCard = function (args) {
+        return function (dir) {
+          var card = pathM.join(dir, 'card');
+          var src = function (t) {
+            return pathM.join(env.repoRoot, 'uploads', '20260613_231433_' + t + '.edf');
+          };
+          ['20260613', '20260614', '20260615', '20260616'].forEach(function (d) {
+            fsM.mkdirSync(pathM.join(card, d), { recursive: true });
+          });
+          ['BRP', 'CSL', 'EVE', 'PLD', 'SA2'].forEach(function (t) {
+            fsM.copyFileSync(src(t), pathM.join(card, '20260613', '20260613_231433_' + t + '.edf'));
+            var b = fsM.readFileSync(src(t));
+            fsM.writeFileSync(pathM.join(card, '20260614', '20260614_231433_' + t + '.edf'), t === 'SA2' ? b.subarray(0, 300) : b);
+          });
+          fsM.writeFileSync(pathM.join(card, '20260616', 'notes.txt'), 'x');
+          fsM.writeFileSync(pathM.join(card, '20260616', '20261332_225058_BRP.edf'), 'x');
+          args.push('--root', card);
+        };
+      };
+      var args = [];
+      var r = probe('tools/cpap-corpus.mjs', args, { timeoutMs: 60000, seedTmp: seedCard(args) });
+      var out = String(r.out);
+      var rowsOf = function (day) {
+        return out.split('\n').filter(function (l) {
+          return l.indexOf('  ! ' + day + ':') === 0;
+        });
+      };
+      T.eq('control · the run exits 0 over two computed nights', r.status, 0);
+      T.ok('control · the headline counts 2 nights', /^nights: 2 /m.test(out), out.slice(0, 200));
+      /* C2 · a name outside the stock layout is a row. */
+      T.ok(
+        'C2 · notes.txt is named as an unrecognised filename',
+        rowsOf('20260616').some(function (l) {
+          return /unrecognised filename/.test(l) && /\(notes\.txt\)/.test(l);
+        }),
+        rowsOf('20260616').join(' | ')
+      );
+      T.ok(
+        'C2 · …and the refused stamp keeps its own row',
+        rowsOf('20260616').some(function (l) {
+          return /DexClock\.fileStamp/.test(l) && /20261332_225058_BRP\.edf/.test(l);
+        }),
+        rowsOf('20260616').join(' | ')
+      );
+      /* C3 · "empty folder" only over an empty listing. */
+      T.ok(
+        'C3 · a folder that holds files never reads "empty folder"',
+        !rowsOf('20260616').some(function (l) {
+          return /empty folder/.test(l);
+        }),
+        rowsOf('20260616').join(' | ')
+      );
+      T.ok(
+        'C3 · …it says no file name reads as a stamp',
+        rowsOf('20260616').some(function (l) {
+          return /no session set/.test(l);
+        }),
+        rowsOf('20260616').join(' | ')
+      );
+      T.eq('C3 · control · the truly empty folder reads "empty folder", once', rowsOf('20260615'), ['  ! 20260615: empty folder']);
+      /* C4 · a failed EDF read on a computed day is reduced coverage, in the verdict, by name. */
+      var popLine = out.split('\n').filter(function (l) {
+        return l.indexOf('POPULATION ') === 0;
+      })[0];
+      var pop = popLine ? JSON.parse(popLine.slice('POPULATION '.length)) : null;
+      var rc = pop && pop.result ? pop.result.reducedCoverage : null;
+      T.eq('C4 · the verdict names the cut day as reduced coverage', rc ? rc.members : null, ['20260614']);
+      T.eq('C4 · …with its count, unit and reason', rc ? [rc.n, rc.unit, rc.reason] : null, [1, 'days', 'edf-read-failed']);
+      T.eq('C4 · …and it annotates: the verdict still passes', pop ? pop.status : null, 'PASS');
+      T.ok('C4 · the population line says REDUCED COVERAGE and names the day', /1 computed day folder\(s\) are REDUCED COVERAGE[^\n]*20260614/.test(out), out.slice(-600));
+      /* C1 · the total carries its population. */
+      T.ok('C1 · therapy hours print the nights they sum over', /therapy hours: \d+\.\d over 2 of 2 night\(s\)/.test(out), out.slice(0, 200));
+      /* C1 · the zero-night card prints "–", never 0.0, and exits 2. */
+      var args0 = [];
+      var r0 = probe('tools/cpap-corpus.mjs', args0, {
+        timeoutMs: 60000,
+        seedTmp: function (dir) {
+          fsM.mkdirSync(pathM.join(dir, 'card', '20260615'), { recursive: true });
+          args0.push('--root', pathM.join(dir, 'card'));
+        }
+      });
+      T.ok('C1 · a card with no night prints "–" for therapy hours', /therapy hours: – \(0 of 0 night\(s\) carry it\)/.test(String(r0.out)), String(r0.out).slice(0, 200));
+      T.ok('C1 · …and never a 0.0 total', !/therapy hours: 0\.0/.test(String(r0.out)), String(r0.out).slice(0, 200));
+      T.eq('C6 · …and it exits 2, as docs/CORPUS-LOCATIONS.md now says', r0.status, 2);
+    });
     /* ════ THREE NSRR COHORT READERS PUBLISH THE RECORD SET THEY WERE OFFERED ══════════════════
        Row 2026-10-21-forty-one-corpus-enumerators-report-no-population, the NSRR slice.
        `nsrr-stage-validate.mjs`, `nsrr-oxydex-odi.mjs` and `nsrr-criterion-sweep.mjs` read the same

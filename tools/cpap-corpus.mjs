@@ -158,7 +158,14 @@ export function cpapRealm() {
 export function sessionSetsForDay(dir) {
   const stampOf = (f) => {
     const m = /^(\d{8})_(\d{6})_([A-Z0-9]+)\.edf$/i.exec(f);
-    if (!m) return null;
+    /* A NAME OUTSIDE THE STOCK LAYOUT IS A ROW, never a silent drop (Tern batch 48 C2). The day
+       then read "empty folder" over a folder that held files. The stock card writes only stamped
+       EDF names into a day folder (0 others on the workshop card, 2026-12-02), so a row here costs
+       no noise on a real card. */
+    if (!m) {
+      stampRefusals.push({ day: path.basename(dir), why: 'unrecognised filename (not YYYYMMDD_HHMMSS_TYPE.edf)', file: f });
+      return null;
+    }
     const [, d, t, type] = m;
     /* THE FILENAME STAMP HAS ONE OWNER — `DexClock.fileStamp` (clock.js:255; Clock Contract §4,
        anchor source 2), off the realm this module already loads `clock.js` into. The slices that
@@ -207,6 +214,11 @@ export function sessionSetsForDay(dir) {
 const ctx = cpapRealm();
 const exports_ = [];
 const problems = [];
+/* Day folders where at least one EDF file failed to read (Tern batch 48 C4). Such a day can still
+   compute a night from the files that did read, so it counted as covered and the verdict said
+   nothing. It is REDUCED COVERAGE, not a discontinuity, so it annotates and never refuses (owner
+   ruling 2026-09-17, §∅). */
+const readFailedDays = new Set();
 
 const snapBefore = snapshotEntries(ROOT, { list: listDayFolders, unit: 'days' });
 if (!snapBefore.ok) {
@@ -223,7 +235,10 @@ for (const day of snapBefore.members) {
   const dir = path.join(ROOT, day);
   const clusters = sessionSetsForDay(dir);
   if (!clusters.length) {
-    problems.push({ day, why: 'empty folder' });
+    /* "empty folder" ONLY over an empty listing (Tern batch 48 C2, C3). A folder whose every name
+       was refused or unrecognised already carries one row per name, and this row says why the day
+       built no set, not that the card wrote nothing. */
+    problems.push({ day, why: fs.readdirSync(dir).length ? 'no session set: no file name reads as a ResMed EDF stamp' : 'empty folder' });
     continue;
   }
 
@@ -236,6 +251,7 @@ for (const day of snapBefore.members) {
         set[type] = ctx.CpapEdf.readEDF(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
       } catch (e) {
         problems.push({ day, why: 'EDF read: ' + e.message, file: s.file });
+        readFailedDays.add(day);
       }
     }
     set._fname = day + '/' + Object.values(c.byType)[0].file;
@@ -259,9 +275,13 @@ for (const day of snapBefore.members) {
 
 problems.push(...stampRefusals);
 
-const hours = exports_.reduce((s, e) => s + (e.recording?.therapyHours || 0), 0);
+/* THE TOTAL CARRIES ITS POPULATION (Tern batch 48 C1). `therapyHours || 0` added a null night as
+   0 h, so a total over 3 nights with 1 null read like a total over 3. The sum runs over the nights
+   that carry a finite value, prints that count beside it, and prints "–" when no night does. */
+const hoursOf = exports_.map((e) => e.recording?.therapyHours).filter((h) => typeof h === 'number' && Number.isFinite(h));
+const hoursTxt = hoursOf.length ? `${hoursOf.reduce((s, h) => s + h, 0).toFixed(1)} over ${hoursOf.length} of ${exports_.length} night(s)` : `– (0 of ${exports_.length} night(s) carry it)`;
 const evs = exports_.reduce((s, e) => s + (e.ganglior_events || []).length, 0);
-console.log(`nights: ${exports_.length}  |  therapy hours: ${hours.toFixed(1)}  |  ganglior events: ${evs}  |  problems: ${problems.length}`);
+console.log(`nights: ${exports_.length}  |  therapy hours: ${hoursTxt}  |  ganglior events: ${evs}  |  problems: ${problems.length}`);
 for (const p of problems) console.log(`  ! ${p.day}: ${p.why}${p.file ? ' (' + p.file + ')' : ''}`);
 
 if (STATS) {
@@ -308,6 +328,15 @@ function publishPopulation() {
   );
   const rule = ruleLine(population);
   if (rule) console.log(rule);
+  /* Reduced coverage rides the verdict, by name (Tern batch 48 C4). A computed day with a failed
+     EDF read stays in `checked`, and this block says it is not a full read. */
+  const reduced = exports_.map((e) => e._day).filter((d) => readFailedDays.has(d));
+  /* A NOT_RUN verdict carries `result: null` by contract, so the block rides a verdict that read. */
+  if (population.result) population.result = Object.assign({}, population.result, { reducedCoverage: { unit: 'days', n: reduced.length, members: reduced, reason: 'edf-read-failed' } });
+  if (reduced.length)
+    console.log(
+      `  ${reduced.length} computed day folder(s) are REDUCED COVERAGE — an EDF file failed to read: ${reduced.slice(0, 8).join(' · ')}${reduced.length > 8 ? ` · … (+${reduced.length - 8})` : ''}`
+    );
   /* The exports, not their names — `notCovered` reads `row[key]`, and the day folder rides each
      export as `_day`. */
   const unscored = notCovered(snapBefore, exports_, { key: '_day' });
