@@ -198,6 +198,9 @@ jobs:
       - name: verify:shard-union-logic
         if: ${{ !cancelled() }}
         run: npm run -s verify:shard-union-logic
+      - name: verify:auto-jobs-logic
+        if: ${{ !cancelled() }}
+        run: npm run -s verify:auto-jobs-logic
       - name: verify:shard-timings-logic
         if: ${{ !cancelled() }}
         run: npm run -s verify:shard-timings-logic
