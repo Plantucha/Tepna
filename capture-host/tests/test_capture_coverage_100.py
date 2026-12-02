@@ -236,14 +236,16 @@ def test_the_scan_filter_matches_on_address_only_and_refuses_a_ring_named_strang
 # adapter recovery primitives
 # ══════════════════════════════════════════════════════════════════════════════════════════════════
 class _Proc:
-    def __init__(self, rc=0, out=b""):
-        self.returncode, self._out = rc, out
+    def __init__(self, rc=0, out=b"", err=b""):
+        # `err` is last and optional: the stderr of `hciconfig <hci> version` is where the kernel says
+        # WHICH failure a non-zero exit was, and `_adapter_responds` reads it (Tern batch 32 row A1).
+        self.returncode, self._out, self._err = rc, out, err
 
     async def wait(self):
         return self.returncode
 
     async def communicate(self, _stdin=None):
-        return self._out, b""
+        return self._out, self._err
 
 
 def test_a_recovery_command_that_exits_nonzero_reports_failure(monkeypatch, caplog):
@@ -333,6 +335,33 @@ def test_adapter_responds_round_trips_and_a_HANG_is_False_while_everything_else_
 
     monkeypatch.setattr(capture.asyncio, "create_subprocess_exec", boom)
     assert _run(capture._adapter_responds("hci0")) is None, "an absent hciconfig is UNKNOWN, never 'wedged'"
+
+
+def test_an_hciN_THE_KERNEL_DOES_NOT_HAVE_is_undeterminable_never_the_wedge_signature(monkeypatch):
+    """§∅ A radio that LEFT the bus did not fail a probe it was never asked.
+
+    `hciconfig <hci> version` exits non-zero for two different causes, and only stderr tells them
+    apart: a controller that would not answer, and an `hciN` the kernel no longer has. Reading the
+    second as False made a pin that vanished between its resolution and this probe read as the wedge
+    signature, while the sibling `_adapter_is_up` answered None about the same box. The row then
+    counted the poll as unanswered with `absent_polls` 0 (Tern batch 32 row A1). The ladder's absent-pin
+    owner is `absent_pin_action`, and a probe that convicts the radio first takes that decision away."""
+
+    async def gone(*cmd, **kw):
+        assert kw["stderr"] == capture.asyncio.subprocess.PIPE, "stderr is the only place the cause is"
+        return _Proc(1, b"", b"Can't get info: No such device (19)\n")
+
+    monkeypatch.setattr(capture.asyncio, "create_subprocess_exec", gone)
+    assert _run(capture._adapter_responds("hci3")) is None, "an absent radio failed no probe"
+    assert _run(capture._adapter_is_up("hci3")) is None, "the sibling probe already said UNKNOWN"
+
+    async def refused(*cmd, **kw):
+        return _Proc(1, b"", b"Can't init device hci0: Connection timed out (110)\n")
+
+    monkeypatch.setattr(capture.asyncio, "create_subprocess_exec", refused)
+    assert _run(capture._adapter_responds("hci0")) is False, (
+        "a named adapter that ran and failed is still the wedge signature — the narrow match must not swallow it"
+    )
 
 
 def test_adapter_responds_maps_a_TIMEOUT_to_False_because_that_IS_the_wedge(monkeypatch):
@@ -445,9 +474,16 @@ def test_adapter_responds_None_changes_NOTHING_for_every_pre_existing_caller():
 # ══════════════════════════════════════════════════════════════════════════════════════════════════
 # adapter_watchdog — the escalation ladder's upper rungs
 # ══════════════════════════════════════════════════════════════════════════════════════════════════
-def _wedge_rig(monkeypatch, hci="hci0", adapter_up=False):
+def _wedge_rig(monkeypatch, hci="hci0", adapter_up=False, adapter_responds=None, adapters=()):
     """Make the watchdog see a DOWN radio: one non-optional device, no live BlueZ link, adapter probe
-    says down. That is the wedge signature `classify_adapter_health` is built to catch."""
+    says down. That is the wedge signature `classify_adapter_health` is built to catch.
+
+    EVERY HOST SEAM THE WATCHDOG REACHES IS STUBBED HERE, and the last three were added on 2026-12-02
+    (Tern batch 30 row coverage_100-1). Until then nine tests of this rig sent a real
+    `hciconfig <hci> version` to the box's own radio, six read the box's real adapter list, and eleven
+    resolved a BlueZ address over D-Bus. Each verdict then depended on the machine: the build rig has
+    no controller and answered nothing, while vigil answers for real. A rig that stubs one probe and
+    leaks the next tests the box it runs on."""
 
     async def btctl(_script, timeout=8):
         return ""  # no "Connected: yes" → no phantom link
@@ -463,6 +499,21 @@ def _wedge_rig(monkeypatch, hci="hci0", adapter_up=False):
         return adapter_up
 
     monkeypatch.setattr(capture, "_adapter_is_up", fake_up)
+
+    async def fake_responds(_hci, timeout=6.0):
+        return adapter_responds  # None by default: undeterminable, which convicts nothing (§∅)
+
+    monkeypatch.setattr(capture, "_adapter_responds", fake_responds)
+
+    async def fake_adapters():
+        return [dict(a) for a in adapters]  # () by default: enumeration offers this wedge no spare
+
+    monkeypatch.setattr(capture, "list_adapters", fake_adapters)
+
+    async def fake_bluez_address(mac):
+        return (mac or "").upper() or None  # BlueZ lists the configured address, the Sena/Intel case
+
+    monkeypatch.setattr(capture.bonding, "bluez_address", fake_bluez_address)
 
 
 def _quiet_deafness_probe(monkeypatch):

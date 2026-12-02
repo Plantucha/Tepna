@@ -7,12 +7,16 @@ loss audit's `wear` + per-gap `gaps`. A 2 Hz primary stream keeps the completene
 
 import os
 import datetime as dt
+
+import pytest
 import json
 import pathlib as _pathlib
 
 import loss_audit as _la
 import solid_night_inputs as si
 import writers as _writers
+
+pytestmark = pytest.mark.usefixtures("no_host_journal")
 
 H10 = {"name": "Polar H10 02849638", "model": "H10"}
 BASE = "Polar_H10_02849638_20260920230000"

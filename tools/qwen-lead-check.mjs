@@ -112,14 +112,23 @@ export function checkLeads(leads, src) {
 export function verdictFor(label, leads, { kept, dropped }, commit = '') {
   const excluded = leads.length - kept.length;
   const empty = leads.length === 0;
+  /* Every lead dropped: the criterion's own population (the kept leads) is empty, so a PASS would be
+     a pass over nothing. The filter did examine each lead, so this is UNKNOWN, not NOT_RUN (Tern batch 41). */
+  const allDropped = !empty && kept.length === 0;
   return Verdict.make({
     gate: GATE,
-    status: empty ? 'NOT_RUN' : 'PASS',
+    status: empty ? 'NOT_RUN' : allDropped ? 'UNKNOWN' : 'PASS',
     population: { checked: kept.length, eligible: leads.length, excluded },
     criterion: { name: 'quote_mismatch_leads_passed', threshold: 0, unit: 'leads', direction: 'lte' },
     result: empty ? null : { kept: kept.length, dropped },
     evidence: empty ? [] : [label, 'tools/qwen-lead-check.mjs'],
-    reason: empty ? 'the leads file held no lead' : null,
+    reason: empty
+      ? 'the leads file held no lead'
+      : allDropped
+        ? `every lead was dropped before the check (${Object.entries(dropped)
+            .map(([k, n]) => `${k} ${n}`)
+            .join(', ')}), so no lead was left to judge`
+        : null,
     producedBy: /^[0-9a-f]{7,40}$/.test(commit)
       ? { tool: 'tools/qwen-lead-check.mjs', commit }
       : { tool: 'tools/qwen-lead-check.mjs', commit: null, commitReason: 'the tool did not run in a checkout' }
@@ -221,6 +230,10 @@ function selftest() {
   ck('verdict arithmetic checked + excluded = eligible', [v.population.checked + v.population.excluded, v.population.eligible], [3, 3]);
   ck('verdict validates', Verdict.validate(v).errors, []);
   ck('a verdict with a real sha validates', Verdict.validate(verdictFor('l', leads, r, 'abc1234')).errors, []);
+  {
+    const allGone = verdictFor('d', leads, { kept: [], dropped: { comment: leads.length } }, 'abc1234');
+    ck('every lead dropped is a valid UNKNOWN over checked 0, never a PASS', [allGone.status, allGone.population.checked, Verdict.validate(allGone).ok], ['UNKNOWN', 0, true]);
+  }
   ck('an empty file is NOT_RUN with a reason', [verdictFor('e', [], { kept: [], dropped: {} }).status, !!verdictFor('e', [], { kept: [], dropped: {} }).reason], ['NOT_RUN', true]);
   const OLD3 = ['// x ?? 0 here', 'const a = v != null ? v : 0;', 'const t = (n ?? 0).toFixed(1);'].join('\n'); // absence-ok: selftest fixture text, the lens bait
   const files3 = { 'aaaaaaa:z-dsp.js': OLD3, 'bbbbbbb:z-dsp.js': OLD3 };
@@ -259,6 +272,12 @@ if (isCliEntry(import.meta.url)) {
     const oi = argv.indexOf('--out');
     if (oi >= 0) writeFileSync(argv[oi + 1], res.kept.map((l) => JSON.stringify(l)).join('\n') + (res.kept.length ? '\n' : ''));
     const commit = (gitText(['rev-parse', '--short=9', 'HEAD']) || '').trim();
-    console.log(JSON.stringify(verdictFor(path, leads, res, commit)));
+    const v = verdictFor(path, leads, res, commit);
+    const chk = Verdict.validate(v);
+    if (!chk.ok) {
+      console.error(`qwen-lead-check: verdict invalid: ${chk.errors.join('; ')}`);
+      process.exit(2);
+    }
+    console.log(JSON.stringify(v));
   }
 }

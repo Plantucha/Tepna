@@ -81,6 +81,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { isCliEntry } from './argv-guard.mjs';
 import { REGEN_BRANCH_PREFIX } from './pr-compliance.mjs';
 import { classify as classifyPath, generatedSet, isBuildOutput, rebuildAdvice } from './rebase-safe.mjs';
@@ -95,10 +96,36 @@ export const MERGED_WINDOW = 30;
 export const KODIAK_IDLE_MIN = 20;
 /* The birds whose pane sits in this machine's herdr. A bird on another host, a person, the walker
    itself and an agent of another vendor are outside the set, so no merge ever prompts them. */
-export const RIG_BIRDS = ['kestrel', 'heron', 'osprey', 'magpie', 'crane', 'plover'];
+export const RIG_BIRDS = ['kestrel', 'heron', 'osprey', 'magpie', 'crane', 'plover', 'tern', 'crane-sonnet', 'magpie-sonnet', 'osprey-sonnet'];
 /* The board names an author note may address. A note needs no pane read (the board nudge wakes the
    pane), so a bird on another host is inside this set even though no merge wake reaches it. */
-export const NOTE_BIRDS = ['kestrel', 'heron', 'osprey', 'magpie', 'finch', 'wren', 'crane', 'plover'];
+export const NOTE_BIRDS = ['kestrel', 'heron', 'osprey', 'magpie', 'finch', 'wren', 'crane', 'plover', 'tern', 'crane-sonnet', 'magpie-sonnet', 'osprey-sonnet'];
+/* THE BRANCH SUFFIX NAMES THE SESSION; THE TRAILER NAMES ONLY THE BIRD. Two sessions share one bird
+   name: `crane` and `crane-sonnet` both sign `Fleet-Session: Crane`. So a note for a `-cr1` branch went
+   to @crane, and crane-sonnet never heard of its own merge (#11149) or its own red (#11165). The roster
+   gives each session a 3-character suffix (CLAUDE.md §👥.0, §👥.1), and the suffix is the one piece of
+   self-applied evidence that tells the two apart. Measured 2026-12-02 over the newest 300 PRs: each
+   suffix below carried its session's trailer or its bird's trailer, never another bird's.
+   An unknown suffix falls back to the trailer. The names are herdr pane names and board names. */
+export const SUFFIX_BIRDS = Object.freeze({
+  kes: 'kestrel',
+  hrn: 'heron',
+  osp: 'osprey',
+  osn: 'osprey-sonnet',
+  mgp: 'magpie',
+  mgs: 'magpie-sonnet',
+  crn: 'crane',
+  cr1: 'crane-sonnet',
+  plv: 'plover',
+  trn: 'tern',
+  wrn: 'wren'
+});
+/* The session a PR belongs to: its branch suffix when the roster knows it, else its trailer. */
+export function prBird(branch, body) {
+  const m = /-([a-z0-9]{3})$/.exec(String(branch || ''));
+  if (m && Object.hasOwn(SUFFIX_BIRDS, m[1])) return SUFFIX_BIRDS[m[1]];
+  return trailerBird(body);
+}
 /* The alert kinds that end in "a coder owns it": the walker can do no more, so the author hears of it. */
 export const OWNER_KINDS = ['red', 'cancelled', 'dequeued', 'hand-rebase'];
 export const WAKE_IDLE_MIN = 20;
@@ -458,7 +485,7 @@ export function snapshot() {
       labels: (p.labels || []).map((l) => l.name),
       headSha: p.headRefOid,
       branch: p.headRefName,
-      bird: trailerBird(p.body),
+      bird: prBird(p.headRefName, p.body),
       updatedAtMs: stampMs(p.updatedAt),
       checks,
       readable,
@@ -470,9 +497,9 @@ export function snapshot() {
      unreadable, so a failed read plans no closure instead of reading as "nothing merged". */
   let merged = null;
   try {
-    const m = JSON.parse(gh(['pr', 'list', '--state', 'merged', '--limit', String(MERGED_WINDOW), '--json', 'number,body,mergedAt']));
+    const m = JSON.parse(gh(['pr', 'list', '--state', 'merged', '--limit', String(MERGED_WINDOW), '--json', 'number,body,mergedAt,headRefName']));
     mainMovedAtMs = newestMergeMs(m);
-    merged = m.map((x) => ({ number: x.number, body: x.body || '', mergedAtMs: stampMs(x.mergedAt) }));
+    merged = m.map((x) => ({ number: x.number, body: x.body || '', branch: x.headRefName || '', mergedAtMs: stampMs(x.mergedAt) }));
   } catch {
     mainMovedAtMs = null;
   }
@@ -1008,6 +1035,20 @@ export function signature(a, at) {
   ].join('\n');
 }
 
+/* Orphaned queue runs (Crane decision #11235). Mergify closes a batch PR and its draft branch, but
+   the runs on that branch keep their runner slots: a concurrency group cancels only when a NEW run
+   enters it, and a closed PR starts none. Measured 2026-12-02 09:20Z: `tests` on the closed batch
+   #6617 waited 50 min for one of the free plan's 20 slots. The plan cancels every unfinished
+   pull_request run on a mergify/merge-queue/ branch whose PR is not open. The caller reads the
+   runs BEFORE the open PRs, so a run it sees belongs to a PR that existed at the PR read. An
+   unread open-PR list (null) cancels nothing: an unread list is not an empty queue. */
+export function planOrphanCancels(runs, openBranches) {
+  if (!Array.isArray(runs) || !Array.isArray(openBranches)) return [];
+  const open = new Set(openBranches);
+  return runs
+    .filter((r) => r && r.status !== 'completed' && r.event === 'pull_request' && typeof r.headBranch === 'string' && r.headBranch.startsWith(QUEUE_BRANCH_PREFIX) && !open.has(r.headBranch))
+    .map((r) => ({ id: r.databaseId, branch: r.headBranch, workflow: r.workflowName || '' }));
+}
 export function landingPage(rows, planned, done, meta) {
   const L = [];
   L.push(`pr-walker pass ${meta.at} · open ${rows.length} · out of draft ${planned.nonDraft}/${planned.cap} · required set: ${meta.requiredSource}`);
@@ -1290,6 +1331,10 @@ export function pass(opts) {
     resLines.push(`WAKE ${p.bird} ${p.numbers.map((n) => `#${n}`).join(', ')} → ${r}`);
   }
   if (!opts.dryRun) state.wakes = pw.next;
+  for (const c of planOrphanCancels(...readQueueRuns())) {
+    const r = opts.dryRun ? 'dry-run' : cancelRun(c.id);
+    resLines.push(`CANCEL run ${c.id} ${c.workflow} on closed ${c.branch} → ${r}`);
+  }
   const page =
     landingPage(rows, planned, done, {
       at: new Date(now).toISOString(),
@@ -1327,7 +1372,7 @@ export function trailerBird(body) {
   const all = [...String(body || '').matchAll(/^Fleet-Session:[ \t]*([A-Za-z-]+)/gm)];
   return all.length ? all[all.length - 1][1].toLowerCase() : null;
 }
-/* merged: [{ number, body, mergedAtMs }]; birds: [{ name, status, seq }] or null when herdr did not
+/* merged: [{ number, body, branch, mergedAtMs }]; birds: [{ name, status, seq }] or null when herdr did not
    answer; wakes: { number: 'old' | 'moved' | 'posted@<ms>' | { bird, seq, sinceMs } }.
    Returns the next state and one post per bird. A failed post keeps its record, so the caller retries. */
 export function planWakes(merged, birds, wakes, nowMs) {
@@ -1335,7 +1380,7 @@ export function planWakes(merged, birds, wakes, nowMs) {
   const next = {};
   const due = {};
   for (const pr of merged) {
-    const name = trailerBird(pr.body);
+    const name = prBird(pr.branch, pr.body);
     if (!RIG_BIRDS.includes(name)) continue;
     const prior = (wakes || {})[pr.number];
     if (typeof prior === 'string') {
@@ -1391,6 +1436,24 @@ function readBirds() {
     return parseBirds(sh(path.join(homedir(), '.local', 'bin', 'herdr'), ['--session', 'birds', 'agent', 'list'], { timeout: 20000 }));
   } catch {
     return null;
+  }
+}
+/* Runs first, then the open queue PRs: see planOrphanCancels. Either read failing gives null. */
+function readQueueRuns() {
+  let runs = null;
+  let open = null;
+  try {
+    runs = JSON.parse(gh(['run', 'list', '--limit', '200', '--json', 'databaseId,status,event,headBranch,workflowName'], { timeout: 60000 }));
+    open = JSON.parse(gh(['pr', 'list', '--state', 'open', '--search', `head:${QUEUE_BRANCH_PREFIX}`, '--limit', '100', '--json', 'headRefName', '--jq', '[.[].headRefName]'], { timeout: 60000 }));
+  } catch {}
+  return [runs, open];
+}
+function cancelRun(id) {
+  try {
+    gh(['run', 'cancel', String(id)], { timeout: 30000 });
+    return 'cancelled';
+  } catch (e) {
+    return `failed: ${String(e.message || e).split('\n')[0]}`;
   }
 }
 function postWake(p) {
@@ -1787,6 +1850,33 @@ function selftest() {
     eq(trailerBird('a\nFleet-Session: Wren (relay: Osprey)'), 'wren', 'wake: a relayed trailer names the author');
     eq(trailerBird('> Fleet-Session: Heron'), null, 'wake: a quoted trailer is not a trailer');
     eq(trailerBird('no trailer'), null, 'wake: no trailer, no bird');
+    eq(prBird('claude/probes-cr1', 'Fleet-Session: Crane'), 'crane-sonnet', 'suffix: a -cr1 branch signed Crane belongs to crane-sonnet (#11149)');
+    eq(prBird('claude/earn-crn', 'Fleet-Session: Crane'), 'crane', 'suffix: a -crn branch belongs to crane');
+    eq(prBird('claude/x-crn', 'Fleet-Session: crane-sonnet'), 'crane', 'suffix: the suffix wins over a disagreeing trailer');
+    eq(prBird('claude/x-zzz', 'Fleet-Session: Heron'), 'heron', 'suffix: an unknown suffix falls back to the trailer');
+    eq(prBird('claude/no-suffix-here', 'no trailer'), null, 'suffix: neither gives no bird');
+    eq(prBird(undefined, 'Fleet-Session: Wren'), 'wren', 'suffix: an unread branch falls back to the trailer');
+    {
+      /* The two IO reads must hand the branch over, or prBird falls back to the trailer everywhere. */
+      const own = readFileSync(fileURLToPath(import.meta.url), 'utf8');
+      eq(/bird: prBird\(p\.headRefName, p\.body\)/.test(own), true, 'suffix: the open-PR row is addressed by prBird on its branch');
+      eq(/'number,body,mergedAt,headRefName'/.test(own) && /branch: x\.headRefName/.test(own), true, 'suffix: the merged read carries each branch to planWakes');
+    }
+    eq(
+      Object.values(SUFFIX_BIRDS).every((b) => NOTE_BIRDS.includes(b)),
+      true,
+      'suffix: every session the roster names may receive a note'
+    );
+    {
+      const cr1 = [{ number: 9, body: 'Fleet-Session: Crane', branch: 'claude/probes-cr1', mergedAtMs: T }];
+      const panes = [
+        { name: 'crane', status: 'done', seq: 1 },
+        { name: 'crane-sonnet', status: 'done', seq: 4 }
+      ];
+      const w1 = planWakes(cr1, panes, {}, min(1));
+      const w2 = planWakes(cr1, panes, w1.next, min(1 + WAKE_IDLE_MIN));
+      eq(JSON.stringify(w2.posts), '[{"bird":"crane-sonnet","numbers":[9]}]', 'suffix: the merge wake for a -cr1 PR goes to crane-sonnet, not crane');
+    }
     const s1 = planWakes(M, at('done', 5), {}, min(1));
     eq(s1.posts.length, 0, 'wake: the first sight posts nothing');
     eq(s1.next[7].seq, 5, 'wake: the first sight of an idle pane starts the clock');
@@ -1819,6 +1909,29 @@ function selftest() {
     eq(parseBirds('not json'), null, 'wake: unreadable herdr output is null');
     eq(parseBirds('{"result":{"agents":[{"name":"heron","agent_status":"done","state_change_seq":4},{"agent_status":"idle"}]}}').length, 1, 'wake: a pane with no name is not a bird');
     eq(wakeText([3, 7]).startsWith('#3, #7 merged'), true, 'wake: the note names each merge');
+    {
+      const Q = QUEUE_BRANCH_PREFIX;
+      const R = [
+        { databaseId: 1, status: 'queued', event: 'pull_request', headBranch: `${Q}aaa`, workflowName: 'tests' },
+        { databaseId: 2, status: 'in_progress', event: 'pull_request', headBranch: `${Q}bbb`, workflowName: 'tests' },
+        { databaseId: 3, status: 'completed', event: 'pull_request', headBranch: `${Q}aaa`, workflowName: 'tests' },
+        { databaseId: 4, status: 'queued', event: 'pull_request', headBranch: 'claude/x-crn', workflowName: 'tests' },
+        { databaseId: 5, status: 'queued', event: 'merge_group', headBranch: `${Q}aaa`, workflowName: 'tests' },
+        { databaseId: 6, status: 'waiting', event: 'pull_request', headBranch: `${Q}ccc`, workflowName: 'capture-host-ci' }
+      ];
+      eq(
+        planOrphanCancels(R, [`${Q}bbb`])
+          .map((c) => c.id)
+          .join(','),
+        '1,6',
+        'orphan: only unfinished pull_request runs on a closed queue branch'
+      );
+      eq(planOrphanCancels(R, [`${Q}aaa`, `${Q}bbb`, `${Q}ccc`]).length, 0, 'orphan: an open batch keeps its runs');
+      eq(planOrphanCancels(R, null).length, 0, 'orphan: an unread open-PR list cancels nothing');
+      eq(planOrphanCancels(null, []).length, 0, 'orphan: an unread run list cancels nothing');
+      eq(planOrphanCancels(R, [])[2].workflow, 'capture-host-ci', 'orphan: the plan names the workflow');
+      eq(planOrphanCancels([{ databaseId: 7, status: 'queued', event: 'pull_request', headBranch: 'xmergify/merge-queue/a' }], []).length, 0, 'orphan: the prefix is anchored');
+    }
     const R = [
       { number: 11, headSha: 'abc123456789', bird: 'crane' },
       { number: 12, headSha: 'def', bird: null },
@@ -1831,6 +1944,7 @@ function selftest() {
     eq(planOwnerNotes([red(12)], R).length, 0, 'note: a PR with no trailer posts nothing');
     eq(planOwnerNotes([red(13, 'hand-rebase')], R)[0].bird, 'wren', 'note: a bird off the rig is addressed too');
     eq(planOwnerNotes([red(99)], R).length, 0, 'note: an alert for a PR no row names posts nothing');
+    eq(planOwnerNotes([red(14)], [{ number: 14, headSha: 'c0c', bird: 'crane-sonnet' }])[0].bird, 'crane-sonnet', 'note: a crane-sonnet row is addressed to crane-sonnet (#11165)');
     const f1 = freshAlerts([red(11)], R, {});
     eq(planOwnerNotes(freshAlerts([red(11)], R, f1.seen).fresh, R).length, 0, 'note: a standing alert posts once per head');
     eq(planOwnerNotes(freshAlerts([red(11)], [{ ...R[0], headSha: 'new' }], f1.seen).fresh, R).length, 1, 'note: a new head posts again');

@@ -120,6 +120,10 @@ class EventRecorder:
         self.rows: list[dict] = []
         self.notifications = 0
         self.subscribe_status: str = "not-requested"  # set by the pump: ok / failed:<why> / off
+        # E-2 (Tern batch 25). A sidecar write error has its own fields. It once wrote over
+        # `subscribe_status`, and then the result of the subscription was lost.
+        self.record_error: str | None = None  # class name of the LAST sidecar write error; None if none
+        self.record_errors = 0  # notifications that did not reach the sidecar
         self.zle_value: int | None = None  # last _ZLE value seen; None until one arrives
         self.zle_rising_host: float | None = None  # FIRST rising edge (data begins)
         self.zle_falling_host: float | None = None  # LAST falling edge (data ends)
@@ -140,7 +144,8 @@ class EventRecorder:
     # ── the pump calls these ────────────────────────────────────────────────────────────────────
     def note(self, params, host_epoch: float | None = None) -> list[dict]:
         """Record one notification. Returns its rows (for the caller's own use). Never raises into the
-        pump: a recorder failure is counted in `subscribe_status`, not propagated."""
+        pump: a sidecar write failure is counted in `record_errors` and named in `record_error`, not
+        propagated. `subscribe_status` keeps the result of the subscription."""
         now = time.time() if host_epoch is None else host_epoch
         rows = parse_event_notification(params, now)
         self.notifications += 1
@@ -155,7 +160,8 @@ class EventRecorder:
                 self._fh.write(json.dumps({"host_epoch": now, "params": params}, separators=(",", ":")) + "\n")
                 self._fh.flush()
             except Exception as exc:  # noqa: BLE001 — a note about the night must not end the night
-                self.subscribe_status = f"record-error:{type(exc).__name__}"
+                self.record_errors += 1
+                self.record_error = type(exc).__name__
         return rows
 
     def note_subscribed(self, status: str) -> None:
@@ -221,6 +227,11 @@ class EventRecorder:
             "events_subscribe": self.subscribe_status,
             "events_notifications": self.notifications,
             "events_rows": len(self.rows),
+            "events_record_error": self.record_error,
+            "events_record_errors": self.record_errors,
+            # E-1 (Tern batch 25). The last `_ZLE` level, None when no report arrived. Without it a
+            # night with one `_ZLE = 1` report and a night with no report both read `zle_edges: 0`.
+            "zle_value": self.zle_value,
             "zle_edges": self.zle_edges,
             "zle_rising_host": self.zle_rising_host,
             "zle_falling_host": self.zle_falling_host,

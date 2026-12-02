@@ -301,7 +301,21 @@ function buildSummary(b) {
     verdict
   };
 }
-function buildVerdict(b, s) {
+/** Fuzzed iterations with at least one failing P2 assertion. A bundle written before the
+ *  count existed carries no `failing_iters`; it reads 0 only when nothing failed, else null. */
+function failingIters(b) {
+  if (typeof b.stats.failing_iters === 'number') return b.stats.failing_iters;
+  return b.failure_count === 0 ? 0 : null;
+}
+/** Folds one completed seed's buffered failures into the iteration count (P1 runs at iter -1,
+ *  outside the fuzzed iterations, so it is not counted here; its failures still FAIL the run). */
+function countFailingIters(b, failures) {
+  b.stats.failing_iters = (failingIters(b) ?? 0) + new Set(failures.filter((f) => f.iter >= 0).map((f) => f.iter)).size;
+}
+/* The population counts fuzzed iterations, so the criterion counts them too (Tern batch 35 F9). */
+const ITER_CRITERION = { name: 'fuzzed_iterations_with_a_failing_assertion', threshold: 0, unit: 'iterations', direction: 'eq' };
+/** The per-target verdict, pure (no exit) so `--selftest` can validate every arm. */
+function makeTargetVerdict(b, s) {
   const plannedIters = b.seeds * b.iters;
   const complete = b.completed_seeds.length >= b.seeds;
   let status = 'FAIL';
@@ -317,20 +331,29 @@ function buildVerdict(b, s) {
     gate: `null-fuzz-${TARGET}`,
     status,
     population: { checked: b.stats.iters_run, eligible: plannedIters, excluded: Math.max(0, plannedIters - b.stats.iters_run) },
-    criterion: { name: 'fabrication_groups', threshold: 0, unit: 'groups', direction: 'eq' },
-    result: {
-      groups: s.groups,
-      novel: s.novel_groups.length,
-      known: s.known_groups.length,
-      failures: s.failures,
-      seeds_run: s.seeds_run,
-      skipped: b.stats.skipped || {},
-      absentP1: b.stats.absentP1 || {}
-    },
+    criterion: ITER_CRITERION,
+    /* NOT_RUN examined nothing, so it measured nothing: verdict.js refuses a result on that arm (F8). */
+    result:
+      status === 'NOT_RUN'
+        ? null
+        : {
+            failing_iterations: failingIters(b),
+            groups: s.groups,
+            novel: s.novel_groups.length,
+            known: s.known_groups.length,
+            failures: s.failures,
+            seeds_run: s.seeds_run,
+            skipped: b.stats.skipped || {},
+            absentP1: b.stats.absentP1 || {}
+          },
     evidence: ['tools/null-fuzz.mjs', OUT_PATH.replace(/^.*\//, '')],
     reason,
     producedBy: { tool: 'tools/null-fuzz.mjs', commit: null, commitReason: 'the bundle is a scratch artefact; the commit is the checkout that ran it' }
   });
+  return v;
+}
+function buildVerdict(b, s) {
+  const v = makeTargetVerdict(b, s);
   const chk = Verdict.validate(v);
   if (!chk.ok) {
     console.error(`verdict object INVALID: ${chk.errors.join('; ')}`);
@@ -1076,6 +1099,41 @@ if (has('selftest')) {
     }
   }
   console.log(`selftest aggregate status map: ${mapCases.length - mapBad.length}/${mapCases.length} arms ✓${mapBad.length ? ` ✗ ${mapBad.join(' | ')}` : ''}`);
+  /* Tern batch 35 F8/F9: the per-target verdict validates on every arm, NOT_RUN carries no result,
+     and the criterion counts the population's unit. Each leg reads a field, never a thrown object. */
+  const vLegs = [];
+  {
+    const b0 = blankBundle();
+    const v0 = makeTargetVerdict(b0, buildSummary(b0));
+    const c0 = Verdict.validate(v0);
+    vLegs.push(['NOT_RUN over --iters 0 is a valid object', c0.ok, (c0.errors || []).join('; ')]);
+    vLegs.push(['…and its result is null', v0.status === 'NOT_RUN' && v0.result === null, `${v0.status} ${JSON.stringify(v0.result)}`]);
+    const b1 = blankBundle();
+    b1.stats.iters_run = 4;
+    b1.completed_seeds = Array.from({ length: b1.seeds }, (_, i) => i + 1);
+    const fx = [
+      { property: 'P1', metric: 'm1', seed: 1, iter: -1, fuzzed: 0, clean: null },
+      { property: 'P2', metric: 'm2', seed: 1, iter: 2, fuzzed: 0, clean: 1 },
+      { property: 'P2', metric: 'm3', seed: 1, iter: 2, fuzzed: 0, clean: 1 },
+      { property: 'P2', metric: 'm2', seed: 1, iter: 3, fuzzed: 0, clean: 1 }
+    ];
+    countFailingIters(b1, fx);
+    for (const f of fx) addFailure(b1, f);
+    const v1 = makeTargetVerdict(b1, buildSummary(b1));
+    const c1 = Verdict.validate(v1);
+    vLegs.push(['a failing run is a valid FAIL', c1.ok && v1.status === 'FAIL', `${v1.status} ${(c1.errors || []).join('; ')}`]);
+    vLegs.push(['…whose criterion counts iterations, the population unit', v1.criterion.unit === 'iterations', v1.criterion.unit]);
+    vLegs.push(['…and counts 2 failing iterations: P1 and a repeated iteration add none', (v1.result || {}).failing_iterations === 2, JSON.stringify((v1.result || {}).failing_iterations)]);
+    const bOld = blankBundle();
+    bOld.failure_count = 3;
+    delete bOld.stats.failing_iters;
+    vLegs.push(['a pre-count bundle with failures reads null, never 0', failingIters(bOld) === null, String(failingIters(bOld))]);
+  }
+  for (const [name, ok, got] of vLegs) {
+    ran += 1;
+    if (!ok) bad++;
+    console.log(`selftest verdict leg: ${ok ? '✓' : '✗'} ${name}${ok ? '' : ` — got ${got}`}`);
+  }
   console.log(bad === 0 ? `selftest PASS — ${ran} assertions passed` : `selftest FAIL (${bad} of ${ran})`);
   process.exit(bad === 0 ? 0 : 1);
 }
@@ -1099,6 +1157,7 @@ if (SAMPLE) {
   const fabricating = [];
   const absent = [];
   let totalIters = 0;
+  let totalFailingIters = 0;
   let totalFailures = 0;
   let totalGroups = 0;
   let totalNovel = 0;
@@ -1130,11 +1189,13 @@ if (SAMPLE) {
         bundle.stats.iters_run++;
       }
     }
+    countFailingIters(bundle, seedFailures);
     for (const f of seedFailures) addFailure(bundle, f);
     seedFailures = [];
     const s = buildSummary(bundle);
     perTarget.push({ target: name, iters_run: bundle.stats.iters_run, failures: s.failures, groups: s.groups, novel: s.novel_groups.length, known: s.known_groups.length });
     totalIters += bundle.stats.iters_run;
+    totalFailingIters = totalFailingIters === null || failingIters(bundle) === null ? null : totalFailingIters + failingIters(bundle);
     totalFailures += s.failures;
     totalGroups += s.groups;
     totalNovel += s.novel_groups.length;
@@ -1147,17 +1208,21 @@ if (SAMPLE) {
     gate: 'null-fuzz',
     status,
     population: { checked: totalIters, eligible: plannedIters, excluded: Math.max(0, plannedIters - totalIters) },
-    criterion: { name: 'fabrication_groups', threshold: 0, unit: 'groups', direction: 'eq' },
-    result: {
-      targets: perTarget,
-      targets_run: names.length - absent.length,
-      targets_eligible: names.length,
-      iters_per_target: ITERS,
-      seed: SEED_START,
-      groups: totalGroups,
-      novel: totalNovel,
-      failures: totalFailures
-    },
+    criterion: ITER_CRITERION,
+    result:
+      status === 'NOT_RUN'
+        ? null
+        : {
+            failing_iterations: totalFailingIters,
+            targets: perTarget,
+            targets_run: names.length - absent.length,
+            targets_eligible: names.length,
+            iters_per_target: ITERS,
+            seed: SEED_START,
+            groups: totalGroups,
+            novel: totalNovel,
+            failures: totalFailures
+          },
     evidence: ['tools/null-fuzz.mjs'],
     reason,
     producedBy: { tool: 'tools/null-fuzz.mjs', commit: null, commitReason: 'the sample writes no bundle; the commit is the checkout that ran it' }
@@ -1236,6 +1301,7 @@ for (let s = 0; s < SEEDS; s++) {
     heartbeat(false);
   }
   bundle.completed_seeds.push(seed);
+  countFailingIters(bundle, seedFailures);
   for (const f of seedFailures) addFailure(bundle, f); // merge only on completion
   seedFailures = [];
   saveBundle(); // §2.2: atomic checkpoint per completed unit

@@ -397,12 +397,20 @@ def _bonding_select_is_the_configured_address(request):
     async def identity(adapter_mac):
         return adapter_mac
 
-    saved = mod.bluez_address
-    mod.bluez_address = identity
+    async def listed(_adapter_mac):
+        # The SAME pin, for the reader that answers whether BlueZ lists the address (`bluez_lists`,
+        # 2026-12-02). Identity above means `select` gets the configured address, so the matching
+        # answer here is "yes, it aims" — otherwise every watchdog test would ask the HOST's D-Bus
+        # which radios it has and read the answer as code behaviour. The watchdog's L2 refusal is
+        # tested by patching this name in the test body, which wins over the fixture.
+        return True
+
+    saved, saved_lists = mod.bluez_address, mod.bluez_lists
+    mod.bluez_address, mod.bluez_lists = identity, listed
     try:
         yield
     finally:
-        mod.bluez_address = saved
+        mod.bluez_address, mod.bluez_lists = saved, saved_lists
 
 
 @_pytest.fixture(autouse=True)
@@ -601,3 +609,11 @@ def _cpap_stop_grace_is_bounded_for_the_suite():
         yield
     finally:
         mod.STOP_GRACE_S = saved
+
+
+@_pytest.fixture
+def no_host_journal(monkeypatch):
+    """Every `loss_audit` journal reader a test does not name reads nothing (see `journal_nulls`)."""
+    import journal_nulls
+
+    journal_nulls.install(monkeypatch)

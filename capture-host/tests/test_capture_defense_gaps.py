@@ -56,6 +56,19 @@ def test_usb_power_control_path_swallows_a_sysfs_error(monkeypatch):
 
 
 # ── startup_defense_check ───────────────────────────────────────────────────────────────────────────
+def _empty_usb_tree(tmp_path, monkeypatch):
+    """Point `usb_rung_probe` at an empty tmp tree. A test whose cfg names a `usb_path` otherwise reads the
+    HOST's /sys/bus/usb/devices and /sys/class/bluetooth, so its warnings depend on the machine running it
+    (Tern batch 30, row defense_gaps-1)."""
+    real = capture.usb_rung_probe
+    dev, bt = tmp_path / "usb-devices", tmp_path / "bt-class"
+    dev.mkdir()
+    bt.mkdir()
+    monkeypatch.setattr(
+        capture, "usb_rung_probe", lambda usb_path: real(usb_path, devices_dir=str(dev), bt_dir=str(bt))
+    )
+
+
 def test_startup_defense_check_reads_autosuspend_and_warns(tmp_path, monkeypatch, caplog):
     """`power/control=auto` on the pinned radio is the exact setting that cost ~110 min on 2026-07-23,
     so the daemon says so at boot rather than waiting for the night to lose data."""
@@ -91,6 +104,7 @@ def test_startup_defense_check_uses_ISMOUNT_not_isdir_for_the_archive_dest(tmp_p
     ctrl = tmp_path / "control"
     ctrl.write_text("on\n")
     monkeypatch.setattr(capture, "_usb_power_control_path", lambda _h: str(ctrl))
+    _empty_usb_tree(tmp_path, monkeypatch)
     dest = tmp_path / "archive"  # exists, writable, NOT a mountpoint
     dest.mkdir()
     cfg = {"watchdog": {"usb_path": "11-1.2"}, "archive": {"enabled": True, "dest": str(dest)}}
@@ -107,6 +121,7 @@ def test_startup_defense_check_warns_when_nothing_offloads(tmp_path, monkeypatch
     ctrl = tmp_path / "control"
     ctrl.write_text("on\n")
     monkeypatch.setattr(capture, "_usb_power_control_path", lambda _h: str(ctrl))
+    _empty_usb_tree(tmp_path, monkeypatch)
     with caplog.at_level("WARNING"):
         asyncio.run(capture.startup_defense_check("hci0", {"watchdog": {"usb_path": "x"}}))
     msgs = [r.getMessage() for r in caplog.records]
@@ -120,6 +135,7 @@ def test_archive_enabled_with_NO_destination_still_counts_as_unconfigured(tmp_pa
     ctrl = tmp_path / "control"
     ctrl.write_text("on\n")
     monkeypatch.setattr(capture, "_usb_power_control_path", lambda _h: str(ctrl))
+    _empty_usb_tree(tmp_path, monkeypatch)
     cfg = {"watchdog": {"usb_path": "x"}, "archive": {"enabled": True}}  # no dest, no target
     with caplog.at_level("WARNING"):
         asyncio.run(capture.startup_defense_check("hci0", cfg))
@@ -134,6 +150,7 @@ def test_an_unprobeable_archive_dest_is_silent_rather_than_alarming(tmp_path, mo
     ctrl = tmp_path / "control"
     ctrl.write_text("on\n")
     monkeypatch.setattr(capture, "_usb_power_control_path", lambda _h: str(ctrl))
+    _empty_usb_tree(tmp_path, monkeypatch)
 
     def boom(_p):
         raise OSError("permission denied")

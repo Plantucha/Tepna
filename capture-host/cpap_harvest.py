@@ -57,6 +57,10 @@ _ROW = re.compile(
 
 _NIGHT = re.compile(r"\d{8}")
 
+# The footer every listing page ends with, an empty directory included. A page with no row and no footer
+# is some other page: a captive portal, or a router's catch-all answer.
+_FOOTER = re.compile(r"Total\s+Entries:\s*\d+", re.I)
+
 
 # ── pure ────────────────────────────────────────────────────────────────────────────────────────────
 def parse_listing(text: str, ignore=DEFAULT_IGNORE) -> list[dict]:
@@ -76,6 +80,27 @@ def parse_listing(text: str, ignore=DEFAULT_IGNORE) -> list[dict]:
             }
         )
     return out
+
+
+def is_listing_page(text: str) -> bool:
+    """Is this page an ez Share directory listing? PURE. F2 (Tern batch 42): `parse_listing` gives []
+    for an empty directory AND for a page that is no listing at all, so a 200 from a captive portal read
+    as an empty card. A listing has a row or the `Total Entries:` footer; any other page has neither."""
+    return bool(_ROW.search(text or "") or _FOOTER.search(text or ""))
+
+
+def outcome(res: dict) -> str:
+    """The one reading of a harvest blob: `error`, `partial`, `barren` or `ok`. PURE. The manual pull
+    in webmon.py reads it (F2, Tern batch 42), with the same order as the nightly loop in capture.py.
+    A deadline-cut walk is `partial`, never `barren`: the walk did not finish, so it cannot say the card
+    is empty (H1)."""
+    if res["short"] or res["errors"]:
+        return "error"
+    if res["partial"]:
+        return "partial"
+    if res["files"] == 0 and res["skipped"] == 0:
+        return "barren"
+    return "ok"
 
 
 def size_kb(s: str) -> float:
@@ -382,6 +407,12 @@ class EzShare:
     def listing(self, href: str = "dir?dir=A:") -> list[dict]:
         url = urllib.parse.urljoin(self.base + "/", href)
         return parse_listing(self._get(url).decode("utf-8", "replace"), self.ignore)
+
+    def listing_page(self, href: str = "dir?dir=A:") -> "list[dict] | None":
+        """The rows of one listing, or None when the page that answered is no listing (F2)."""
+        url = urllib.parse.urljoin(self.base + "/", href)
+        text = self._get(url).decode("utf-8", "replace")
+        return parse_listing(text, self.ignore) if is_listing_page(text) else None
 
     def fetch(self, entry: dict, dest_dir: str) -> tuple[str, int]:
         """Download one entry. Returns (path, bytes). Writes via a .part temp then renames, so
@@ -988,8 +1019,13 @@ def harvest(
         "short": [],
         "errors": [],
         "partial": False,
-        "nights_on_card": 0,
+        # F3 (Tern batch 42): None until a DATALOG listing is read. 0 is an EMPTY DATALOG; a card with
+        # no DATALOG, or a walk that never reached it, counted no nights and says so.
+        "nights_on_card": None,
         "reaped": 0,
+        # F2: what answered at the card root. "listing", or "not-a-listing" for a 200 page that is no
+        # directory listing. Before this key, that page read as an empty card.
+        "answered": None,
     }
 
     def expired() -> bool:
@@ -1023,23 +1059,42 @@ def harvest(
             st["files"] += 1
             st["bytes"] += n
 
-    root = ez.listing()
+    def ls(href: str, where: str) -> "list[dict] | None":
+        # A page that is no listing is an error, so the job stays owed. It is never an empty directory.
+        rows = ez.listing_page(href)
+        if rows is None:
+            st["errors"].append(f"{where}: the card answered with a page that is not a directory listing")
+        return rows
+
+    root = ls("dir?dir=A:", "card root")
+    if root is None:
+        st["answered"] = "not-a-listing"
+        return st
+    st["answered"] = "listing"
     pull_into(root, dest_root)  # STR.edf, Identification.*
 
     for e in root:  # SETTINGS/
         if e["isdir"] and e["name"].upper() == "SETTINGS" and not expired():
-            pull_into(ez.listing(e["href"]), os.path.join(dest_root, e["name"]))
+            pull_into(ls(e["href"], e["name"]) or [], os.path.join(dest_root, e["name"]))
 
     for e in root:  # DATALOG/<night>/
         if not (e["isdir"] and e["name"].upper() == "DATALOG") or expired():
             continue
-        found = [n for n in ez.listing(e["href"]) if is_night_dir(n)]
+        listed = ls(e["href"], e["name"])
+        if listed is None:
+            continue
+        found = [n for n in listed if is_night_dir(n)]
         st["nights_on_card"] = len(found)
-        todo = sorted((n for n in found if not nights or n["name"] in nights), key=lambda x: x["name"])
+        # F5: `nights=set()` asks for no night. Only None means every night.
+        todo = sorted((n for n in found if nights is None or n["name"] in nights), key=lambda x: x["name"])
         for n in todo:
             if expired():
                 break
-            pull_into(ez.listing(n["href"]), os.path.join(dest_root, "DATALOG", n["name"]))
-            st["nights"] += 1
-            st["night_keys"].append(n["name"])
+            held = st["files"] + st["skipped"]
+            pull_into(ls(n["href"], n["name"]) or [], os.path.join(dest_root, "DATALOG", n["name"]))
+            # F4: a night counts only when its walk wrote a file or found one present. An empty night
+            # directory, or one whose every fetch failed, is no harvested night.
+            if st["files"] + st["skipped"] > held:
+                st["nights"] += 1
+                st["night_keys"].append(n["name"])
     return st

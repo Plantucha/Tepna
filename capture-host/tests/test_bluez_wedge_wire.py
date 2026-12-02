@@ -51,6 +51,41 @@ def _no_host_bus(monkeypatch):
     monkeypatch.setattr(capture, "adapter_hci", _unresolved_pin)
 
 
+# AND A TEST THAT WANTS THE PIN HEALTHY CALLS THIS, which patches the same two names again plus the
+# three the fixture above leaves to the host. A call in a test body wins over the autouse fixture, so
+# the two compose: the fixture is the floor for every test, and this is the ladder's own precondition.
+def _healthy_pin(monkeypatch):
+    """Every probe the watchdog sends to a radio, answered for a healthy pinned one."""
+    # THE PINNED RADIO IS HEALTHY HERE, and until 2026-12-02 nothing said so (residue row
+    # `2026-12-01-bluez-wedge-bound-test-depends-on-test-order`, Tern batch 30). `_poll` means one poll
+    # over a healthy radio and a connected sensor: the CPAP wedge ladder is what these tests read. The
+    # four probes below were unstubbed, so the poll resolved the HOST's radio. On a box that lists none
+    # the watchdog logged "pinned adapter hci0 is ABSENT ... FAILING OVER" and ran the failover ladder
+    # instead, and `adapter_hci` carries a module-level resolve cache that another test can have filled
+    # first. That is the order-dependence the row names.
+
+    async def fake_hci():
+        return "hci0"
+
+    async def fake_up(_h):
+        return True
+
+    async def fake_responds(_h, timeout=6.0):
+        return True
+
+    async def no_adapters():
+        return []  # no spare is offered: a healthy pin needs none, and the ladder must not run
+
+    async def bluez_address(mac):
+        return (mac or "").upper() or None  # BlueZ lists the configured address: the Sena/Intel case
+
+    monkeypatch.setattr(capture, "adapter_hci", fake_hci)
+    monkeypatch.setattr(capture, "_adapter_is_up", fake_up)
+    monkeypatch.setattr(capture, "_adapter_responds", fake_responds)
+    monkeypatch.setattr(capture, "list_adapters", no_adapters)
+    monkeypatch.setattr(capture.bonding, "bluez_address", bluez_address)
+
+
 def _wire(monkeypatch, restarts):
     async def fake_btctl(script, timeout=6):
         return "Connected: yes\n"
@@ -61,6 +96,8 @@ def _wire(monkeypatch, restarts):
 
     monkeypatch.setattr(capture.bonding, "_btctl", fake_btctl)
     monkeypatch.setattr(capture, "_restart_radio", fake_restart)
+
+    _healthy_pin(monkeypatch)
 
 
 def _poll(monkeypatch, cpap_status, restarts):
@@ -158,6 +195,7 @@ def test_A_RESTART_THAT_DOES_NOT_HELP_IS_NOT_REPEATED_WITHOUT_BOUND(monkeypatch)
 
     monkeypatch.setattr(capture.bonding, "_btctl", fake_btctl)
     monkeypatch.setattr(capture, "_restart_radio", unhelpful_restart)
+    _healthy_pin(monkeypatch)  # this rig leaked the same four probes as `_wire` did
     capture._STOP.clear()
     _stop_after(monkeypatch, bluez_wedge.MAX_RESTARTS_PER_DAY + 3)
     capture.STATUS["devices"]["H10"] = {"connected": True, "address": "24:AC:AC:02:84:96"}
@@ -231,6 +269,7 @@ def test_A_FIRING_IS_RECORDED_BEFORE_THE_RESTART_NOT_AFTER(tmp_path, monkeypatch
 
     monkeypatch.setattr(capture.bonding, "_btctl", fake_btctl)
     monkeypatch.setattr(capture, "_restart_radio", watch_restart)
+    _healthy_pin(monkeypatch)  # this rig leaked the same four probes as `_wire` did
     real_record = capture._wedge_fire_record
 
     def watched_record(root, device, reason, cls):
@@ -524,6 +563,7 @@ def test_an_UNANSWERED_bluez_probe_is_said_as_such_not_reached_through_a_TypeErr
         return None
 
     monkeypatch.setattr(capture.bonding, "_btctl", silent_btctl)
+    _healthy_pin(monkeypatch)  # the radio answers; bluetoothctl is the one that does not
     capture._STOP.clear()
     _stop_after(monkeypatch, 1)
     capture.STATUS["devices"]["H10"] = {"connected": True, "address": "11:22:33:44:55:66"}
