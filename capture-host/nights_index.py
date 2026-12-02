@@ -497,7 +497,10 @@ def _cadence_gap(path: str, head_rows: int = 2000, floor: float = GAP_S) -> floa
     kept = _cadence_steps(steps)
     if not kept:  # too few rows to know the cadence: the floor is the honest cut
         return floor
-    return max(floor, 5.0 * kept[min(len(kept) - 1, int(0.95 * len(kept)))])
+    # The p95 position needs no clamp: `_cadence_steps` returns at least `_MIN_STEPS` steps or
+    # nothing at all, and int(0.95 · n) <= n - 1 holds for every n >= 20. A clamp here would be dead
+    # code, and dead code is a branch no test can reach.
+    return max(floor, 5.0 * kept[int(0.95 * len(kept))])
 
 
 def stream_stats(path: str, gap_s: float | None = None) -> dict | None:
