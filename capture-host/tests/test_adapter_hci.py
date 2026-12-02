@@ -260,6 +260,19 @@ def _watchdog_rig(monkeypatch, tmp_path, *, other_responds=False):
     monkeypatch.setattr(capture, "_adapter_is_up", is_up)
     monkeypatch.setattr(capture, "_adapter_responds", responds)
     monkeypatch.setattr(capture, "list_adapters", adapters)
+
+    async def btctl(_script, timeout=8):
+        return ""  # no "Connected: yes" → no phantom link, and no real bluetoothctl session
+
+    async def bluez_address(mac):
+        return (mac or "").upper() or None  # BlueZ lists the configured address: the Sena/Intel case
+
+    # THE LAST TWO HOST SEAMS OF THIS RIG, stubbed on 2026-12-02 (Tern batch 30, row adapter_hci-2).
+    # The watchdog clears a phantom link through `bonding._btctl`, and it resolves the pin through
+    # `bonding.bluez_address`, which reads BlueZ over D-Bus. Unstubbed, this rig opened a real
+    # bluetoothctl session on the machine that ran the suite, so its recorder rows described that box.
+    monkeypatch.setattr(capture.bonding, "_btctl", btctl)
+    monkeypatch.setattr(capture.bonding, "bluez_address", bluez_address)
     cfg = {
         "root": str(tmp_path),
         "watchdog": {
