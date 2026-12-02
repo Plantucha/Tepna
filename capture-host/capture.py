@@ -13379,11 +13379,15 @@ async def _cpap_loop(
         # while this function's own docstring promised "zero files is an ALERT, not a silent no-op".
         # The promise was in prose and nothing enforced it, which is the `writers.IDENTITY_FIELDS`
         # shape exactly: remembered ✓, then never captured.
-        barren = not bad and res["files"] == 0 and res["skipped"] == 0
+        # `not partial` (F1, Tern batch 42): a walk the deadline cut was never COMPLETED, so its zero files
+        # say nothing about the card. It once read `barren` and closed the job as `harvest_completed`.
+        barren = not bad and not res["partial"] and res["files"] == 0 and res["skipped"] == 0
         # COMPLETED — written only HERE, only after the walk returned, and only when it did not fail.
         # `bad` keeps the job owed so the next tick or the 13:00 window retries it; a `barren` walk DID
         # complete against the card and is a real answer, so it closes the job rather than looping on a
-        # card that genuinely holds nothing new.
+        # card that genuinely holds nothing new. A `partial` walk keeps the job owed too, with or without
+        # files: the deadline INTERRUPTED it, and cpap_job's header rule is that an interrupted harvest
+        # is never read as complete. The next walk skips what is already present, so each retry progresses.
         #
         # `pragma: no branch` for the same proof as the ATTEMPTED guard above: `job` is non-None on
         # every path that reaches the harvest, and the two guards are the same invariant read twice.
@@ -13391,6 +13395,12 @@ async def _cpap_loop(
             if bad:
                 job = _cpap_defer_job(root, job, "harvest failed: " + "; ".join(res["errors"][:2])[:180])
                 log.info("[HARVEST] FAILED id=%s attempt=%s — job stays owed", job["job_id"], job["retry_count"])
+            elif res["partial"]:
+                job = _cpap_defer_job(
+                    root,
+                    job,
+                    "walk cut at the deadline after %d file(s) — the rest of the card is still owed" % res["files"],
+                )
             else:
                 job = cpap_job.transition(
                     job,
@@ -13409,7 +13419,7 @@ async def _cpap_loop(
                     int(dur * 1000),
                 )
         _st(
-            state="error" if bad else ("barren" if barren else ("partial" if res["partial"] else "ok")),
+            state="error" if bad else ("partial" if res["partial"] else ("barren" if barren else "ok")),
             last_ok=None if (bad or barren) else now.isoformat(timespec="seconds"),
             files=res["files"],
             bytes=res["bytes"],
@@ -13447,7 +13457,7 @@ async def _cpap_loop(
             dict(
                 res,
                 consulted=True,
-                state=("error" if bad else ("barren" if barren else ("partial" if res["partial"] else "ok"))),
+                state=("error" if bad else ("partial" if res["partial"] else ("barren" if barren else "ok"))),
             )
         )
         log.info(
