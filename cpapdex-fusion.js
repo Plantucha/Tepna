@@ -300,6 +300,10 @@
               })
             : null,
         startEpochMs: night.t0Ms, // floating t0Ms (first session)
+        /* CPAP-CLOCK-CONSUMER §4: which clock these stamps are on. Always written: a night with no
+           companion states rung "none" and its reason, so a reader never takes the device clock for
+           real time by default. On rung 1 or 2 every tMs / t below is already on the host axis. */
+        clockAlignment: night.clockAlignment || (D && D.nightClockAlignment ? D.nightClockAlignment(night.sessions) : null),
         // Declare the recording's WALL-CLOCK SPAN so the Integrator can place a window on this leg even
         // when the night scored ZERO events. NODE-EXPORT-RECORDING-DURATION brief: without a duration key,
         // integrator-dsp adaptEnvelopeNode derives endMs from the last event only, so an EVENT-SPARSE CPAP
