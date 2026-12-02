@@ -269,7 +269,7 @@ Instead: stage by EXPLICIT PATH —
 Run 'git status' first; if files you don't recognize are there, LEAVE them.
 
 Better still: work in your own worktree, where this cannot arise —
-    git worktree add ../wt-<task> -b claude/<task> origin/main"
+    node tools/wt-new.mjs <task>-<3 chars>   (claude/<task>-<3 chars> on /srv/data/wt, node_modules linked)"
 fi
 
 # `git commit -a` / `-am` / `--all`  — blanket staging via commit.
@@ -479,7 +479,7 @@ if grep -qE "$GITX"'stash([[:space:]]|$)' <<<"$cmd_nohere" \
   deny "BLOCKED: 'git stash' in a SHARED checkout would sweep another session's uncommitted work into your stash — invisible to them, and easy to lose.
 
 If you need a clean tree, use your OWN worktree instead:
-    git worktree add ../wt-<task> -b claude/<task> origin/main
+    node tools/wt-new.mjs <task>-<3 chars>   (claude/<task>-<3 chars> on /srv/data/wt, node_modules linked)
 ('git stash list' / 'git stash show' are allowed.)"
 fi
 

@@ -19,9 +19,12 @@
  * THE ROOT, in order (the first one that passes wins):
  *   1. `$TEPNA_WT_ROOT`, when set. It is the ONLY candidate then — an explicit choice is never
  *      overridden by a fallback, so a full or absent one REFUSES.
- *   2. `/srv/fast/wt` — the rig's SSD data volume (board #10289: an HDD makes every gate slower).
- *      Created on first use when its parent exists and is writable. Absent on other hosts.
- *   3. the parent of the primary checkout — the old `../`. A fallback, and the tool says so.
+ *   2. `/srv/data/wt` — the rig's large data volume. Created on first use when its parent exists and
+ *      is writable. Absent on other hosts. FIRST since 2026-12-02 (Kestrel #11220): the root disk
+ *      filled twice in two days, and /srv/fast held 9.9 GB against 142 GB here. Board #10289 measured
+ *      an HDD as slower per gate; a full disk stops the gate, which costs more.
+ *   3. `/srv/fast/wt` — the rig's SSD data volume, when the data volume lacks room.
+ *   4. the parent of the primary checkout — the old `../`. A fallback, and the tool says so.
  * A candidate passes when it is (or can be created) writable AND its filesystem keeps
  * RESERVE_BYTES free after the checkout. The checkout size is the sum of the blob sizes on the
  * base ref, times CHECKOUT_FACTOR for block rounding (780 MB on disk for 711 MB of blobs, measured).
@@ -61,6 +64,7 @@ export const GIB = 1024 ** 3;
 export const RESERVE_BYTES = 4 * GIB;
 /* On-disk / blob-sum ratio, measured 2026-12-01 on a fresh rig worktree: 780 MB / 711 MB = 1.10. */
 export const CHECKOUT_FACTOR = 1.15;
+export const DATA_ROOT = '/srv/data/wt';
 export const FAST_ROOT = '/srv/fast/wt';
 /* `<task>-<sfx>`: lowercase words joined by `-`, ending in the 3-character session suffix. */
 export const NAME_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*-[a-z0-9]{3}$/;
@@ -75,6 +79,7 @@ export function validName(name) {
 export function candidateDirs({ envRoot, primary }) {
   if (envRoot) return [{ dir: path.resolve(envRoot), source: 'TEPNA_WT_ROOT', explicit: true }];
   return [
+    { dir: DATA_ROOT, source: 'data volume', explicit: false },
     { dir: FAST_ROOT, source: 'fast volume', explicit: false },
     { dir: path.dirname(primary), source: 'parent of the primary checkout (fallback)', explicit: false }
   ];
@@ -265,7 +270,7 @@ function selftest() {
   // candidates
   const prim = '/planted/home/repo';
   const cd = candidateDirs({ envRoot: '', primary: prim });
-  ok(cd.length === 2 && cd[0].dir === FAST_ROOT && cd[1].dir === '/planted/home', 'default order: fast volume, then the parent of the primary');
+  ok(cd.length === 3 && cd[0].dir === DATA_ROOT && cd[1].dir === FAST_ROOT && cd[2].dir === '/planted/home', 'default order: data volume, then fast volume, then the parent of the primary');
   const ce = candidateDirs({ envRoot: '/planted/x', primary: prim });
   ok(ce.length === 1 && ce[0].explicit && ce[0].dir === '/planted/x', 'an explicit root is the only candidate');
   // probe
