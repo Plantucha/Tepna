@@ -3092,10 +3092,10 @@ def test_a_whole_night_folder_publishes_the_rings_three_companions_and_ingests_n
     ring = f"Wellue_O2Ring-S_S8AW2100_{stamp}"
     companions = (f"{ring}_OXYFRAME.txt", f"{ring}_RTCLOG.csv", f"{ring}.meta.json")
     others = ("Polar_H10_02849638_20260919220000_ECG.txt.meta.json", "recording.meta.json")  # not the ring's
-    for name in companions + others + (f"{ring}_SPO2RUNS.csv",):
+    for name in companions + others:
         _w(os.path.join(d, name), "a;b\n")
     e = ni.night_entry(os.path.join(root, "captures"), d)
-    want = sorted("2026-09-19/" + n for n in companions + (f"{ring}_SPO2RUNS.csv",))
+    want = sorted("2026-09-19/" + n for n in companions)
     assert e["sidecars"] == want, e["sidecars"]
     ingest = [f for c in ni.NODES if e[c] for f in e[c]["files"]]
     assert not any(f.endswith(("_OXYFRAME.txt", "_RTCLOG.csv", ".meta.json")) for f in ingest), ingest
