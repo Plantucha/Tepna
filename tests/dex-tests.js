@@ -2224,6 +2224,134 @@
       T.ok('the seamed record still annotates the run it found', seamed && seamed.ectopicRuns && seamed.ectopicRuns.refuses === true, JSON.stringify(seamed && seamed.ectopicRuns));
     });
 
+    /* PU-2 · the beats that reached a published window, summed. A window drop is invisible in any
+       metric (every whole-record figure is computed off the grid), so the test compares the beats
+       that survived the grid against the clean night's. */
+    function _pdSegBeats(w) {
+      var tot = 0;
+      for (var s = 0; s < w.segs.length; s++) tot += w.segs[s].length;
+      return tot;
+    }
+
+    /* PU-2 (Tern batch 57 row B2; the accepted decision reads "one NaN stamp reduces coverage and
+       makes no seam"). `windowAnalysis` advanced its cursor with `while (i < N && t[i] < w1)`.
+       `NaN < w1` is FALSE, so one beat whose stamp was absent held the cursor for every remaining
+       window: the grid still ran on to `tEnd`, but each later segment came up empty and was dropped
+       for holding under 20 beats. Tern measured it on an 8 h night of 28 800 stamps with ONE absent
+       member at beat 14 400 — 44 windows instead of 87, and an epoch `lnRMSSD` of -0.357 against
+       2.067 — beside a whole-record `rmssd` that never moved. Both numbers shipped in one export, and
+       nothing in it said that half the night had left the epoch grid.
+
+       THE DISCRIMINATOR IS THE WINDOW COUNT, not a metric. Every whole-record figure is computed off
+       the grid and reads the same either way, so a test that compares `rmssd` passes on the defect.
+       The plant below is deliberately a SMOOTH one (a sine, no ectopy, no seam): the absence is the
+       only thing under test, and a plant that also refused would hide the grid behind a null.
+
+       THE SECOND DEFECT in the same line: `tEnd` read `t[N - 1]` outright, so a night whose LAST
+       stamp was absent gave `w0 <= NaN` on the first iteration and published ZERO windows. The fix
+       scans back for the last finite stamp, which is why `lastAbsent` below pins 96 and not 0. */
+    group('PulseDex §∅ — one absent stamp reduces coverage and must not end the epoch grid (PU-2)', 'pulsedex-dsp · absence · clock', function (T) {
+      var P = (env.PulseDex && env.PulseDex._bare) || null;
+      if (!P || typeof P.windowAnalysis !== 'function' || typeof P.pdComputeResult !== 'function' || typeof P.beatTimes !== 'function') {
+        T.skip('PulseDex._bare.windowAnalysis, beatTimes and pdComputeResult exposed', 'PulseDex not co-loaded in this runner');
+        return;
+      }
+      var NB = 28800,
+        T0 = Date.UTC(2026, 5, 10, 22, 0, 0);
+      var rr = [];
+      for (var i = 0; i < NB; i++) rr.push(Math.round(1000 + 30 * Math.sin(i / 7)));
+      /* The stamp column, with the named members replaced by NaN — the shape `parseTimestamp`
+         produces for a row it refuses, carried through `beatTimes` as `(NaN - t0) / 1000`. */
+      var stamps = function (holes) {
+        var ts = [],
+          acc = T0,
+          h = {};
+        for (var k = 0; k < holes.length; k++) h[holes[k]] = 1;
+        for (var j = 0; j < NB; j++) {
+          ts.push(h[j] ? NaN : acc);
+          acc += rr[j];
+        }
+        return ts;
+      };
+      var runHoles = [];
+      for (var m = 14400; m < 15000; m++) runHoles.push(m);
+      var res = function (holes) {
+        var ts = stamps(holes);
+        return { r: P.pdComputeResult({ vals: rr, tsMs: ts, t0Ms: T0 }), w: P.windowAnalysis(rr, P.beatTimes(rr, ts), 300, {}) };
+      };
+      var clean = res([]),
+        one = res([14400]),
+        runCase = res(runHoles),
+        lastAbs = res([NB - 1]),
+        firstAbs = res([0]);
+
+      /* ANTI-VACUITY FIRST — the clean night, so a plant that stopped measuring cannot pass. */
+      T.eq('CONTROL · a fully stamped 8 h night publishes every 5-min epoch', clean.r.windows.length, 96);
+      T.eq('CONTROL · and its last epoch sits at the last 5 min of the night', clean.r.windows[95].tMin, 475);
+      T.eq('CONTROL · a whole stamp column reports zero untimed beats, not null', clean.r.untimedBeats, 0);
+      T.eq('CONTROL · and it claims a timed axis', clean.r.timedAxis, true);
+      T.eq('CONTROL · and it covers its envelope', clean.r.coverage, 100);
+
+      /* THE ROW. One absent stamp at beat 14 400 of 28 800. */
+      T.eq('one absent stamp keeps every epoch the night measured', one.r.windows.length, 96);
+      T.eq('…and the grid still reaches the end of the night', one.r.windows[95].tMin, 475);
+      T.eq('…and the epoch median matches the clean night', one.r.lnrmssd, clean.r.lnrmssd);
+      T.eq('…and the whole-record figure is unchanged, which is why the count is the discriminator', one.r.rmssd, clean.r.rmssd);
+      T.eq('…and no interval left the statistic', _pdSegBeats(one.w), _pdSegBeats(clean.w));
+      T.eq('…and the absence is COUNTED, not silent', one.r.untimedBeats, 1);
+      T.eq('…and the window loop reports the same beat', one.r.untimedWindowBeats, 1);
+      T.eq('…and the axis no longer CLAIMS every beat is timed', one.r.timedAxis, false);
+      T.eq('…while the envelope stays measurable from the two ends', one.r.coverage, 100);
+      T.eq('…and one absent stamp places NO seam', one.r.clockSeams, null);
+      T.eq('…and refuses nothing, because the stream is one continuous stretch', one.r.hrvReason, null);
+
+      /* THE LAST STAMP, which the old `tEnd` turned into a grid of nothing. */
+      T.eq('a night whose LAST stamp is absent still publishes its epochs', lastAbs.r.windows.length, 96);
+      T.eq('…measured to the last finite stamp', lastAbs.r.windows[95].tMin, 475);
+      T.eq('…and names the beat-sum basis, because the envelope has no end', lastAbs.r.durationBasis, 'beat-sum');
+      T.eq('…so the envelope span is absent, never estimated', lastAbs.r.spanMin, null);
+      T.eq('…and coverage is absent with it, never 100', lastAbs.r.coverage, null);
+      T.eq('…and the absent stamp is still counted', lastAbs.r.untimedBeats, 1);
+
+      /* THE FIRST STAMP separates the two questions the two keys answer. `beatTimes` needs the first
+         stamp as its origin, so with that one absent it falls back to the beat sum and every beat on
+         the grid IS timed — `untimedWindowBeats` 0 is correct there. `untimedBeats` still reads 1,
+         because the STAMP COLUMN had a hole. A single key could not say both. */
+      T.eq('the first stamp absent is counted in the column', firstAbs.r.untimedBeats, 1);
+      T.eq('…while the beat-sum axis it forces times every beat', firstAbs.r.untimedWindowBeats, 0);
+      T.eq('…and the grid is whole', firstAbs.r.windows.length, 96);
+
+      /* A RUN of absent stamps annotates and does not refuse. The beats pile into the window the
+         cursor is filling, so the two windows the run spans cannot be placed and are not published —
+         94, not 96, with all 600 beats declared. Reduced coverage, named. */
+      T.eq('a 600-beat hole in the stamp column still publishes most of the grid', runCase.r.windows.length, 94);
+      T.eq('…and declares every beat it could not place', runCase.r.untimedBeats, 600);
+      T.eq('…and still loses no interval', _pdSegBeats(runCase.w), _pdSegBeats(clean.w));
+      T.eq('…and still places no seam', runCase.r.clockSeams, null);
+      T.eq('…and still refuses nothing', runCase.r.hrvReason, null);
+
+      /* NO STAMP COLUMN AT ALL is absence, never a measured 0. */
+      var noCol = P.pdComputeResult({ vals: rr.slice(0, 600) });
+      T.eq('a stream with no stamp column reports no untimed count', noCol.untimedBeats, null);
+      T.eq('…and no window count either', noCol.untimedWindowBeats, null);
+      T.eq('…and makes no claim about its axis', noCol.timedAxis, null);
+
+      /* EVERY STAMP ABSENT is a grid the node could not place, not a grid with no windows in it. */
+      var allAbs = P.windowAnalysis(
+        rr.slice(0, 600),
+        (function () {
+          var z = [];
+          for (var q = 0; q < 600; q++) z.push(NaN);
+          return z;
+        })(),
+        300,
+        {}
+      );
+      T.eq('an axis with no finite stamp publishes no window', allAbs.wins.length, 0);
+      T.eq('…and reports every beat as untimed rather than an empty grid', allAbs.nUntimed, 600);
+      T.eq('…and holds no segment a median could be taken over', allAbs.segs.length, 0);
+    });
+
     group('PulseDex dsp mutation-kill — the REAL survivors of the 2026-11-30 sweep', 'pulsedex-dsp · mutation-kill · absence-clock', function (T) {
       var B = (env.PulseDex && env.PulseDex._bare) || null;
       if (!B || typeof B.absIdx !== 'function') {
@@ -3974,6 +4102,24 @@
         'the ectopic-run refusal is wired on BOTH roads, not only the export one',
         /_ectopicRun = !!clean\.runRefuses/.test(app) && /_ectopicRun = !!cleanR\.runRefuses/.test(dsp) && /\|\| _ectopicRun/.test(app) && /\|\| _ectopicRun/.test(dsp),
         'one road still publishes whole-record variability over a run that filled the median pool'
+      );
+      /* PU-2. The epoch grid is built by ONE function, which both roads call, so the window fix needs
+         no second wiring — the leg below pins that the app road still calls it rather than growing its
+         own loop. What the app road DOES owe is the count: the two keys beside `coverage` say that the
+         stamp column had holes, and a reader who compares an export against the live page must read
+         the same two numbers on both. */
+      T.ok(
+        'both roads build the epoch grid with the one shared windowAnalysis',
+        /windowAnalysis\(a, times, 300,/.test(app) && /function windowAnalysis\(a, t, winSec, opts\)/.test(dsp) && !/while \(i < N && t\[i\] < w1\)/.test(app),
+        'the app road grew a second window loop, so the absence fix reaches only the export'
+      );
+      T.ok(
+        'the untimed-beat counts are published on BOTH roads',
+        /untimedBeats: _nUntimedStamps/.test(app) &&
+          /untimedWindowBeats: win \? win\.nUntimed : null/.test(app) &&
+          /untimedBeats: _hasStampArray \? _nUntimedStamps : null/.test(dsp) &&
+          /untimedWindowBeats: win \? win\.nUntimed : null/.test(dsp),
+        'one road reports a hole in the stamp column and the other does not'
       );
       T.ok(
         'nothing calls `.toFixed` on a value that can now be null',

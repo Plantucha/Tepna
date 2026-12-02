@@ -32,7 +32,7 @@
       "kernel-constants.js": "0050ad3f9dc7",
       "clock.js": "e6efbc5a6dea",
       "clock-seam.js": "2f0de1c7c5c7",
-      "pulsedex-dsp.js": "fec9defe55cc"
+      "pulsedex-dsp.js": "c1fbbe7c1198"
     }
   },
   "yield": {
@@ -564,11 +564,18 @@
       "old": "6cac449289f9",
       "new": "fec9defe55cc",
       "reason": "Tern batch 57 row B1 (unit PU-1): `artifactClean` now measures its longest run of flagged beats and reports it beside the width of its own median pool, and `pdComputeResult` refuses `sdnn`, `rmssd`, `pnn50` and the Poincare pair under the reason `ectopic-run` when one run fills that pool. THE COUNTS DID NOT CHANGE: the paper-scale re-cut on the REBASED tree, which already carries main's oxydex-dsp.js move of the note above (`analysis-rerun.mjs --only treatment-response-analysis.html --paper-scale`, 464.6 s), reports 233 tx / 239 flat over the same 900/900 selection from 18291 seeds, target FILLED. Those are the counts the pin held before either move. Expected, and this re-cut is what proves it rather than the argument: the refusal is reachable only when 11 consecutive intervals are flagged, and the synthetic cohort the detector reads carries no such run. The largest run in the shipped PulseDex goldens measures 2 beats, which refuses nothing."
+    },
+    {
+      "date": "2026-12-03",
+      "file": "pulsedex-dsp.js",
+      "old": "fec9defe55cc",
+      "new": "c1fbbe7c1198",
+      "reason": "Unit PU-2, on PU-1: the epoch-grid cursor advanced on `t[i] < w1`, and that test is false for an absent stamp, so one untimed beat held the cursor for the rest of the night and every later window came up empty. The beat now stays in the window the cursor is filling, the grid runs to the last finite stamp, and the node publishes `untimedBeats` and `untimedWindowBeats` beside the grid. THE COUNTS DID NOT CHANGE: the paper-scale re-cut on this rebased tree, which carries the cross-night naming work of #6723 and PU-1's refusal (`analysis-rerun.mjs --only treatment-response-analysis.html --paper-scale`, 457 s), reports 233 tx / 239 flat over the same 900/900 selection from 18291 seeds, target FILLED. Those are the counts the pin held before every one of those moves. Expected, and this re-cut is what proves it rather than the argument: the synthetic cohort the detector reads carries a whole stamp column, so no beat is untimed and the cursor never stalled in it."
     }
   ],
-  "measuredAt": "2026-12-03T00:37:45.628Z",
+  "measuredAt": "2026-12-03T01:10:33.462Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "b812ae759"
+    "commit": "2fcf80b08"
   }
 }
