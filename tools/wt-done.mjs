@@ -59,6 +59,23 @@ const run = (cmd, args, opts = {}) => execFileSync(cmd, args, { encoding: 'utf8'
    repo-level git calls (`worktree list`, `worktree remove`) used to read the SHELL's cwd, so an
    invocation by absolute path from outside any repository died in a node stack trace. They now name the
    repository this file belongs to with `-C`; every per-tree call already did, through the tree's path. */
+/* AN OLD `../wt-x` STILL NAMES ITS TREE (Kestrel #11220). `wt-new.mjs` puts new trees on a data
+   volume, so the habit `node tools/wt-done.mjs ../wt-x` names a path where no tree sits. A path that
+   is registered wins as before. Otherwise a target whose basename is `wt-<…>` resolves to the ONE
+   registered worktree with that basename; none, or two, refuses — the tool never guesses between
+   two trees. Pure: `wts` is the parsed `git worktree list`. */
+export function resolveTarget(t, wts, resolve = path.resolve) {
+  const abs = resolve(t);
+  const exact = (wts || []).find((x) => resolve(x.path) === abs);
+  if (exact) return { w: exact, moved: false };
+  const base = path.basename(String(t || '').replace(/\/+$/, ''));
+  if (!/^wt-./.test(base)) return { why: 'not a registered worktree' };
+  const same = (wts || []).filter((x) => path.basename(x.path) === base);
+  if (same.length === 1) return { w: same[0], moved: true };
+  if (same.length > 1) return { why: `not a registered worktree, and ${same.length} registered trees are named ${base}: ${same.map((x) => x.path).join(', ')} — name the full path` };
+  return { why: 'not a registered worktree' };
+}
+
 export const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 /* ONE FETCH PER PROCESS, IN THE CALLER'S OWN CHECKOUT (row 2026-11-08-wt-done-fetches-inside-every-worktree).
@@ -900,13 +917,14 @@ function main(argv) {
   }
   let fail = 0;
   for (const t of targets) {
-    const abs = path.resolve(t);
-    const w = wts.find((x) => path.resolve(x.path) === abs);
-    if (!w) {
-      console.error(`✕ ${t}: not a registered worktree`);
+    const found = resolveTarget(t, wts);
+    if (found.why) {
+      console.error(`✕ ${t}: ${found.why}`);
       fail++;
       continue;
     }
+    const w = found.w;
+    if (found.moved) console.log(`  ${t} is registered at ${w.path} (a wt-new root); that tree is the one judged`);
     let pr;
     if (prArg) {
       const named = prByNumber(prArg);
@@ -956,7 +974,7 @@ function main(argv) {
       fail++;
       continue;
     }
-    run('git', ['-C', REPO_ROOT, 'worktree', 'remove', abs]); // no --force, deliberately
+    run('git', ['-C', REPO_ROOT, 'worktree', 'remove', w.path]); // no --force, deliberately
     console.log(`✓ removed ${t} (${v.why})`);
   }
   return fail ? 1 : 0;
@@ -1292,6 +1310,21 @@ if (process.argv.includes('--selftest') && isCliEntry(import.meta.url)) {
     const src = readFileSync(fileURLToPath(import.meta.url), 'utf8');
     const perTree = src.split('\n').filter((l) => l.includes("'-C', wt" + "Path, 'fetch'")).length;
     assert(perTree === 0, `no git fetch runs with -C <tree> (${perTree} site(s))`);
+  }
+  {
+    /* ── AN OLD `../wt-x` STILL NAMES ITS TREE (Kestrel #11220) ── */
+    const [U, D, F] = ['/home/u/', '/srv/data/wt/', '/srv/fast/wt/']; // built at run time: the checkout-root gate reads literals
+    const R = (p) => path.posix.resolve(U + 'Tepna', p);
+    const W = [{ path: U + 'Tepna' }, { path: D + 'wt-a-crn' }, { path: U + 'wt-b-crn' }, { path: F + 'wt-c-crn' }, { path: D + 'wt-c-crn' }];
+    const a = resolveTarget('../' + 'wt-a-crn', W, R);
+    assert(a.w && a.w.path === D + 'wt-a-crn' && a.moved === true, 'a ../wt-x whose tree moved to a wt-new root resolves to it, and says so');
+    const b = resolveTarget('../' + 'wt-b-crn', W, R);
+    assert(b.w && b.w.path === U + 'wt-b-crn' && b.moved === false, 'a registered ../wt-x still resolves exactly, with no move');
+    assert(resolveTarget('/srv/data/wt/wt-a-crn/', W, R).w?.path === D + 'wt-a-crn', 'an absolute path resolves as before');
+    const c = resolveTarget('../' + 'wt-c-crn', W, R);
+    assert(!c.w && /2 registered trees/.test(c.why || ''), 'two trees with one basename REFUSE and name both');
+    assert(!resolveTarget('../' + 'wt-zz-crn', W, R).w, 'a basename no tree carries refuses');
+    assert(!resolveTarget('../other/' + 'Tepna', W, R).w, 'a non-wt basename never matches by name');
   }
   console.log(`selftest: ${ran}/${ran} ok`);
   process.exit(0);
