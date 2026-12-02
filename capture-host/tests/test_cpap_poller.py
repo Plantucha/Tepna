@@ -948,3 +948,16 @@ def test_the_window_STILL_RUNS_when_the_completed_job_answered_a_DIFFERENT_night
     _run(capture.cpap_poller(CFG, str(tmp_path)))
     assert spy.up == 1, "a new night is owed a harvest even after a successful previous one"
     assert capture.STATUS["cpap"]["state"] == "ok"
+
+
+def test_the_state_is_the_one_reading_cpap_harvest_outcome_gives(tmp_path, monkeypatch):
+    """The nightly loop and the manual pull read one rule. A changed rule moves both."""
+    spy = _Spy()
+    spy.install(monkeypatch, harvest=lambda *a, **k: _res(files=3))
+    seen = []
+    monkeypatch.setattr(cpap_harvest, "outcome", lambda r: seen.append(r) or "barren")
+    monkeypatch.setattr(capture._dt, "datetime", _at())
+    _stop_after(monkeypatch, 2)
+    _run(capture.cpap_poller(CFG, str(tmp_path), None))
+    assert capture.STATUS["cpap"]["state"] == "barren"
+    assert len(seen) == 1 and seen[0]["files"] == 3
