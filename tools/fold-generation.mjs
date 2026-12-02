@@ -569,7 +569,10 @@ export function eraReason(disagreements, violations) {
 }
 
 export function eraVerdict(census, { commit = null, at = null } = {}) {
-  const total = census.ok ? census.exports.total : 0;
+  /* The criterion's unit is NIGHTS, so the population counts nights. It counted exports, and a
+     corpus holds several exports per night, so the published population was larger than the set
+     the threshold ranges over. The export totals stay in `result.exports`. */
+  const total = census.ok ? census.nights : 0;
   const bad = census.ok ? census.proxy.disagreements : null;
   /* The fold triple's disagreement list and every OTHER reader triple's own violations are one
      judged quantity: a night a three-leg reader can reach while no stamp names the code that wrote
@@ -1262,7 +1265,13 @@ function selftest() {
         `${v.status} · ${v.reason}`
       );
       ok('the criterion is pre-stated and is the disagreement count', v.criterion.name === 'stamp_three_leg_disagreements' && v.criterion.threshold === 0 && v.criterion.direction === 'lte');
-      ok('checked + excluded = eligible over the exports', v.population.checked + v.population.excluded === v.population.eligible && v.population.checked === 9);
+      /* The criterion's unit is nights, so the population counts nights. The fixture holds 9
+         exports over 3 nights, so the leg reds the moment the count goes back to the exports. */
+      ok(
+        'checked + excluded = eligible over the NIGHTS the criterion counts, never the exports',
+        v.population.checked + v.population.excluded === v.population.eligible && v.population.checked === c.nights && c.nights === 3 && c.exports.total === 9,
+        `checked ${v.population.checked} · nights ${c.nights} · exports ${c.exports.total}`
+      );
       ok(
         'the era verdict validates under verdict.js',
         createRequire(import.meta.url)(join(ROOT, 'verdict.js')).validate(v).ok,
