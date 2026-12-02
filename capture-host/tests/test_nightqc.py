@@ -7829,3 +7829,135 @@ def test_PLANT_a_POOLED_vote_moves_the_daemon_start_onto_the_voted_offset(tmp_pa
     assert s["writer_offset"]["voted_with"] == "2026-11-20", s["writer_offset"]
     assert s["daemon"]["stamps"] == [nightqc.floating_stamp_s("20261121030000") + _QV_OFF], s["daemon"]
     assert s["daemon"]["inside_capture"] == 1 and s["session_basis"] == "daemon-starts", s
+
+
+# ──────────────────────────────────────────────────────────────────────────────────────────────────
+# Tern batch 37 (Shrike item 72) D1/D2 — ONE readback measures the offset, never its change.
+# `offsets[-1] - offsets[0]` over a single element reads 0.0, the value two agreeing reads give, and
+# `qc_digest` printed `RTC +0s` for a night nothing watched. Both the free run and the span refuse and
+# name the cause.
+
+
+def test_ONE_READBACK_NULLS_THE_DRIFT_AND_THE_SPAN_AND_NAMES_THE_CAUSE(tmp_path):
+    r = nightqc.rtc_drift_summary(_write_rtclog(tmp_path, ["2026-08-19T22:00:00.000;read;1.5;;;;"]))
+    assert r is not None
+    assert r["reads"] == 1
+    assert r["drift_s"] is None, "one read cannot measure a change — not 0.0, which two agreeing reads give"
+    assert r["drift_s_reason"] == "single-read"
+    assert r["span_h"] is None, "a span needs two endpoints"
+    assert r["span_h_reason"] == "single-read"
+    # The four fields one read DOES measure still answer. A blanket null would throw real data away.
+    assert r["first_offset_s"] == 1.5 and r["last_offset_s"] == 1.5
+    assert r["resets"] == 0 and r["pushes"] == 0 and r["files"] == 1
+
+
+def test_TWO_READBACKS_STILL_MEASURE_BOTH_AND_NAME_NO_REASON(tmp_path):
+    """The control. Every assertion above is satisfied by a function that nulls both fields always."""
+    r = nightqc.rtc_drift_summary(
+        _write_rtclog(
+            tmp_path,
+            ["2026-08-19T22:00:00.000;read;1.5;;;;", "2026-08-20T01:00:00.000;read;4.0;;;;"],
+        )
+    )
+    assert r is not None
+    assert r["drift_s"] == 2.5 and r["drift_s_reason"] is None
+    assert r["span_h"] == 3.0 and r["span_h_reason"] is None
+
+
+def test_A_SINGLE_READ_NAMES_ITSELF_AHEAD_OF_AN_UNPARSABLE_STAMP(tmp_path):
+    """Both are true of one corrupt-stamped read, so the reason is pinned, never left to a branch
+    order. `single-read` holds whatever the stamp says: a perfect stamp bounds no span either."""
+    r = nightqc.rtc_drift_summary(_write_rtclog(tmp_path, ["not-a-stamp;read;1.5;;;;"]))
+    assert r is not None and r["reads"] == 1
+    assert r["span_h_reason"] == "single-read", "the structural cause, not the stamp's"
+
+
+def test_qc_digest_PRINTS_THE_REASON_NOT_A_ZERO_AND_KEEPS_THE_RESET_FLAG():
+    """A battery event can arrive on the first readback. Dropping the whole segment would read as a
+    ring that logged nothing, and would take the `⚠reset` with it."""
+    summ = {
+        "night": "n",
+        "devices": [
+            {
+                "name": "O2Ring",
+                "coverage": {"spo2": 0.9},
+                "rtc": {
+                    "reads": 1,
+                    "drift_s": None,
+                    "drift_s_reason": "single-read",
+                    "span_h": None,
+                    "span_h_reason": "single-read",
+                    "resets": 1,
+                    "pushes": 0,
+                },
+            }
+        ],
+    }
+    line = nightqc.qc_digest(summ)
+    assert "RTC single-read" in line
+    assert "+0s" not in line, "the free run was never measured, so no number stands for it"
+    assert "1⚠reset" in line, "the one finding a single read can still carry"
+    assert "O2Ring 90%" in line, "the segment itself stays"
+
+
+def test_qc_digest_RAISES_NO_DAT_DISAGREEMENT_FLAG_AGAINST_AN_UNMEASURED_DRIFT():
+    """The `.dat` cross-check compares two measurements of the same clock error. One readback
+    measures neither end of the free run, so there is nothing to compare the lag against.
+
+    This is the site Shrike read and nobody judged (Tern batch 46, board #11284). The guard at
+    `nightqc.py:5171` was already right; what it guarded was wrong. Before #6603 a single readback
+    gave `drift_s` of 0.0, so the guard held and the digest compared a real lag against a
+    manufactured zero: a 7 s lag printed `⚠±7s` over a night nothing watched, and a 0.5 s lag
+    printed agreement with the same nothing. The null closes both arms, and this test holds it
+    closed."""
+
+    def summ_for(rtc):
+        return {
+            "night": "n",
+            "devices": [
+                {
+                    "name": "O2Ring",
+                    "coverage": {"spo2": 0.9},
+                    "rtc": rtc,
+                    "datfit": {"ok": True, "lag_s": 7.0, "converged": True},
+                }
+            ],
+        }
+
+    one = nightqc.qc_digest(summ_for({"reads": 1, "drift_s": None, "drift_s_reason": "single-read", "resets": 0}))
+    assert ".dat +7s" in one, "the lag is a measurement of its own and stays"
+    assert "⚠±" not in one, "no disagreement, because one side of it was never measured"
+    assert "RTC single-read" in one, "and the digest names why the comparison is absent"
+
+    two = nightqc.qc_digest(summ_for({"reads": 2, "drift_s": 0.0, "resets": 0}))
+    assert ".dat +7s ⚠±7s" in two, "two reads MEASURE a 0 s free run, so the same lag now disagrees"
+
+
+def test_qc_digest_SEPARATES_TWO_ABSENT_DEVICES_WITH_ONE_COMMA():
+    """The absent list is a LIST, and one name hides its separator. Two names read it.
+
+    The digest goes to an operator over a webhook, so the separator carries the count: `H10, Verity`
+    is two silent devices and `H10Verity` is an unreadable one (#6603, the mutation gate's survivor
+    on this line).
+    """
+    summ = {
+        "night": "n",
+        "devices": [
+            {"name": "O2Ring", "coverage": {"spo2": 0.9}},
+            {"name": "H10", "coverage": {}},
+            {"name": "Verity", "coverage": {}},
+        ],
+    }
+    line = nightqc.qc_digest(summ)
+    assert "no data: H10, Verity" in line
+    assert "O2Ring 90%" in line, "a measured device still reports beside the silent ones"
+
+
+def test_qc_digest_NAMES_AN_UNMEASURED_DRIFT_EVEN_WITH_NO_REASON_FIELD():
+    """An older record, written before `drift_s_reason` existed, must still not print a number for a
+    null. The digest says `unmeasured` rather than borrowing a cause it was not given."""
+    summ = {
+        "night": "n",
+        "devices": [{"name": "O2Ring", "coverage": {"spo2": 0.9}, "rtc": {"reads": 1, "drift_s": None}}],
+    }
+    assert "RTC unmeasured" in nightqc.qc_digest(summ)
