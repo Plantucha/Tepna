@@ -85,7 +85,36 @@ export const COLLAPSE_FRACTION = 0.5;
 export function bandOf(fraction) {
   return fraction >= BAND_TRANSFERS ? 'TRANSFERS' : fraction >= BAND_PARTIAL ? 'PARTIAL' : 'ARTIFACT';
 }
-export function verdictObject(C, O, { records, commit, commitReason, at } = {}) {
+/**
+ * One record's events against one belt signal: the ratios it produced, and the central apneas it
+ * EXAMINED and could not use.
+ *
+ * ∅ This function exists so the exclusion has a test. The decision used to sit inline in the corpus
+ * loop, which no selftest can reach without an EDF corpus, so `excluded` was published as the
+ * literal 0 and nobody could see that half a corpus had dropped out (Tern batch 35 F6, board
+ * #11168). `windowAmp` and `localBaseline` read a plain array, so a synthetic belt drives every arm
+ * of this one.
+ *
+ * A `mixed` apnea is neither central nor obstructive, so it is outside the population the criterion
+ * is about: it is skipped, never excluded. An OBSTRUCTIVE drop is a control, not the measurement, so
+ * it leaves the control thinner and the central count untouched.
+ */
+export function scanEvents(evs, sig, fs) {
+  const ratios = { central: [], obstructive: [] };
+  let droppedCentral = 0;
+  for (const ev of evs || []) {
+    if (ev.kind !== 'central' && ev.kind !== 'obstructive') continue;
+    const during = windowAmp(sig, fs, ev.start, ev.start + ev.dur);
+    const base = localBaseline(sig, fs, ev);
+    if (during == null || base == null || !(base > 0)) {
+      if (ev.kind === 'central') droppedCentral++;
+      continue;
+    }
+    ratios[ev.kind].push(during / base);
+  }
+  return { ratios, droppedCentral };
+}
+export function verdictObject(C, O, { records, droppedCentral = 0, commit, commitReason, at } = {}) {
   const status = !C || !C.n ? 'NOT_RUN' : bandOf(C.belowHalfPct / 100) === 'TRANSFERS' ? 'PASS' : 'FAIL';
   const band = C && C.n ? bandOf(C.belowHalfPct / 100) : null;
   const ctrlNote = O
@@ -98,10 +127,18 @@ export function verdictObject(C, O, { records, commit, commitReason, at } = {}) 
   return makeVerdict({
     gate: 'nsrr-effort-typing',
     status,
-    population: { checked: status === 'NOT_RUN' ? 0 : C.n, eligible: C && C.n ? C.n : 0, excluded: 0 },
+    /* ∅ A CENTRAL APNEA THE AMPLITUDE PATH COULD NOT USE IS EXAMINED AND EXCLUDED, never absent
+       from the population. `excluded` was the literal 0, so a corpus where the belt gave no window
+       or no baseline for half its central events published the surviving half as the whole eligible
+       set, and a reader could not tell reduced coverage from a smaller corpus (Tern batch 35 F6,
+       board #11168; Shrike `VRD-nsrr-effort-typing-1`). `checked + excluded = eligible` holds on
+       every arm, including NOT_RUN, where every central apnea seen was dropped. */
+    population: { checked: status === 'NOT_RUN' ? 0 : C.n, eligible: (C && C.n ? C.n : 0) + droppedCentral, excluded: droppedCentral },
     criterion: { name: 'central_apneas_below_half_baseline_fraction', threshold: BAND_TRANSFERS, unit: 'fraction', direction: 'gte' },
     result:
-      status === 'NOT_RUN' ? null : { band, central: C, obstructive: O || null, records: records ?? null, bands: { transfers: BAND_TRANSFERS, partial: BAND_PARTIAL, collapse: COLLAPSE_FRACTION } },
+      status === 'NOT_RUN'
+        ? null
+        : { band, central: C, obstructive: O || null, records: records ?? null, droppedCentral, bands: { transfers: BAND_TRANSFERS, partial: BAND_PARTIAL, collapse: COLLAPSE_FRACTION } },
     evidence: ['tools/nsrr-effort-typing.mjs'],
     reason:
       status === 'PASS'
@@ -305,6 +342,40 @@ function selftest() {
   A('CONTROL: an uncollapsed belt gives a ratio near 1, not near 0', Math.abs(dFlat / bFlat - 1) < 0.1, String((dFlat / bFlat).toFixed(3)));
 
   A('bands: pre-stated and constant', BAND_TRANSFERS === 0.7 && BAND_PARTIAL === 0.4 && COLLAPSE_FRACTION === 0.5);
+  // ── scanEvents: the exclusion COUNTED, on a synthetic belt (F6) ──
+  const belt = new Float32Array(400 * fs);
+  for (let i = 0; i < belt.length; i++) belt[i] = 0.5 * Math.sin((2 * Math.PI * (i / fs)) / 4);
+  const evAt = (kind, start) => ({ kind, start, dur: 12.5 });
+  const usable = scanEvents([evAt('central', 100), evAt('obstructive', 200)], belt, fs);
+  A(
+    'scan: a usable event produces one ratio and no exclusion',
+    usable.ratios.central.length === 1 && usable.ratios.obstructive.length === 1 && usable.droppedCentral === 0,
+    JSON.stringify(usable.droppedCentral)
+  );
+  /* An event past the end of the belt: `windowAmp` has no samples, so there is no ratio to take. */
+  const past = scanEvents([evAt('central', 100000), evAt('central', 100)], belt, fs);
+  A('scan: a central apnea the belt cannot answer is COUNTED, not dropped in silence', past.droppedCentral === 1 && past.ratios.central.length === 1, JSON.stringify(past));
+  A('scan: CONTROL · an obstructive drop leaves the central count alone', scanEvents([evAt('obstructive', 100000)], belt, fs).droppedCentral === 0);
+  A('scan: CONTROL · a mixed apnea is outside the population, so it is skipped and never excluded', scanEvents([evAt('mixed', 100000)], belt, fs).droppedCentral === 0);
+  /* A mixed apnea the belt CAN answer separates the kind guard from everything under it: with no
+     guard the scan reaches `ratios.mixed`, which this function does not hold. */
+  let mixedUsable;
+  try {
+    mixedUsable = scanEvents([evAt('mixed', 100)], belt, fs);
+  } catch (err) {
+    mixedUsable = { ratios: { central: [], obstructive: [] }, droppedCentral: -1, threw: String((err && err.message) || err) };
+  }
+  A(
+    'scan: a mixed apnea on a readable belt is skipped BY KIND, before any amplitude is taken',
+    mixedUsable.droppedCentral === 0 && mixedUsable.ratios.central.length === 0 && mixedUsable.ratios.obstructive.length === 0 && !mixedUsable.threw,
+    JSON.stringify(mixedUsable)
+  );
+  const flatBelt = new Float32Array(400 * fs); // a belt at rest: a baseline of 0 is not a baseline
+  A(
+    'scan: a zero baseline is examined and excluded, never divided by',
+    scanEvents([evAt('central', 100)], flatBelt, fs).droppedCentral === 1,
+    JSON.stringify(scanEvents([evAt('central', 100)], flatBelt, fs))
+  );
   // ── the object: every status through the real bands ──
   const vo = (c, o) => verdictObject(c, o, { records: 1, commit: null, commitReason: 'selftest', at: '2026-09-22T00:00:00Z' });
   A('object: ≥ 70 % below half ⇒ PASS, reason null', vo({ n: 10, median: 0.3, belowHalfPct: 80 }, null).status === 'PASS' && vo({ n: 10, median: 0.3, belowHalfPct: 80 }, null).reason === null);
@@ -315,6 +386,25 @@ function selftest() {
     /reading low amplitude/.test(vo({ n: 10, median: 0.5, belowHalfPct: 55 }, { n: 20, median: 0.5, belowHalfPct: 52 }).reason)
   );
   A('object: no central apnea scored ⇒ NOT_RUN, result null', vo(null, null).status === 'NOT_RUN' && vo(null, null).result === null);
+  /* F6 (Tern batch 35, board #11168; Shrike `VRD-nsrr-effort-typing-1`): `excluded` was the literal
+     0, so a central apnea the amplitude path examined and could not use left no count at all. The
+     triple holds `checked + excluded = eligible` on every arm now, including the arm where every
+     central apnea seen was dropped. */
+  const dropped = (c, n) => verdictObject(c, null, { records: 1, droppedCentral: n, commit: null, commitReason: 'selftest', at: '2026-09-22T00:00:00Z' });
+  const withDrops = dropped({ n: 10, median: 0.3, belowHalfPct: 80 }, 4);
+  A(
+    'object: a dropped central apnea is EXCLUDED, not absent from the population',
+    withDrops.population.checked === 10 && withDrops.population.excluded === 4 && withDrops.population.eligible === 14,
+    JSON.stringify(withDrops.population)
+  );
+  A('object: …and the count rides in the result as well', withDrops.result.droppedCentral === 4);
+  A('object: no drops keeps the triple at {n,n,0}, so the band still reads a whole corpus', vo({ n: 10, median: 0.3, belowHalfPct: 80 }, null).population.excluded === 0);
+  const allDropped = dropped(null, 7);
+  A(
+    'object: every central apnea dropped ⇒ NOT_RUN over {0,7,7}, never over an empty population',
+    allDropped.status === 'NOT_RUN' && allDropped.population.checked === 0 && allDropped.population.eligible === 7 && allDropped.population.excluded === 7,
+    JSON.stringify(allDropped.population)
+  );
   A('object: the sample is a PASS (validated by makeVerdict)', verdictSample().status === 'PASS');
   A('median: ignores nulls rather than scoring them 0', median([null, 3, 3, null]) === 3);
 
@@ -422,7 +512,8 @@ function main(argv) {
   const scoredRows = [];
   let scanned = 0,
     withCentral = 0,
-    noBelt = 0;
+    noBelt = 0,
+    droppedCentral = 0;
   for (const id of ids) {
     if (scanned >= limit) break;
     let evs;
@@ -448,16 +539,10 @@ function main(argv) {
     }
     const sig = sigs[key].data,
       fs = sigs[key].fs;
-    let ratios = 0;
-    for (const ev of evs) {
-      if (ev.kind === 'mixed') continue;
-      const during = windowAmp(sig, fs, ev.start, ev.start + ev.dur);
-      const base = localBaseline(sig, fs, ev);
-      if (during == null || base == null || !(base > 0)) continue;
-      per[ev.kind].push(during / base);
-      ratios++;
-    }
-    if (ratios) scoredRows.push({ record: id });
+    const scan = scanEvents(evs, sig, fs);
+    for (const k of Object.keys(per)) for (const r of scan.ratios[k]) per[k].push(r);
+    droppedCentral += scan.droppedCentral;
+    if (scan.ratios.central.length + scan.ratios.obstructive.length) scoredRows.push({ record: id });
   }
 
   const summarise = (v) => {
@@ -481,11 +566,14 @@ function main(argv) {
     console.log('POPULATION ' + JSON.stringify(population));
   };
   console.log('  records with ≥1 central apnea scanned: ' + withCentral + (noBelt ? '   (' + noBelt + ' had no usable belt)' : ''));
+  /* The exclusion is printed, not only published: a reader of the text report sees the same
+     denominator the verdict object carries. */
+  console.log('  central apneas examined and excluded: ' + droppedCentral + (droppedCentral ? '   (no window, or no baseline above zero)' : ''));
   if (!C) {
     console.error('✕ no central apnea produced a usable amplitude ratio');
     /* A `--json` run stays ONE parseable object, so the population rides inside it rather than on a
        line beside it. */
-    if (json) console.log(JSON.stringify({ verdict: verdictObject(null, null, { records: withCentral }), population, unscored }));
+    if (json) console.log(JSON.stringify({ verdict: verdictObject(null, null, { records: withCentral, droppedCentral }), population, unscored }));
     else sayPopulation();
     return 2;
   }
@@ -499,7 +587,7 @@ function main(argv) {
   console.log('  VERDICT  ' + C.belowHalfPct + ' % of central apneas fall below half baseline → ' + verdict);
   if (O) console.log('  CONTROL  obstructive at ' + O.belowHalfPct + ' % — if this is close to the central figure, the measure is reading low amplitude, not effort');
   // the object IS the verdict (stdout under --json; the report above is its explanation)
-  if (json) console.log(JSON.stringify({ verdict: verdictObject(C, O, { records: withCentral }), population, unscored }));
+  if (json) console.log(JSON.stringify({ verdict: verdictObject(C, O, { records: withCentral, droppedCentral }), population, unscored }));
   else sayPopulation();
   return exitCodeFor(population, snapBefore.n, scoredRows.length);
 }

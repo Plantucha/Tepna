@@ -2001,7 +2001,7 @@
      "--verdict-sample"
     ]
    },
-   "note": "wave-2 adopter (Magpie): canaryVerdictObject() over canaryVerdict(), the driver's one decision per file \u2014 PASS the canary mutant died (kills detected, 1 of 1) \u00b7 UNKNOWN canary failed / sweep voided / no machine-readable result (the counts measure NOTHING) \u00b7 NOT_RUN no canary available (unverified is not disproved, and not a pass). Logged per parsed file beside the prose; the mutant counts ride in result and are what UNKNOWN refuses to vouch for."
+   "note": "wave-2 adopter (Magpie): canaryVerdictObject() over canaryVerdict(), the driver's one decision per file \u2014 PASS the canary mutant died (kills detected, 1 of 1) \u00b7 UNKNOWN canary failed or sweep voided, so the canary RAN and the counts measure NOTHING \u00b7 NOT_RUN no canary available, or no machine-readable result, so no canary check was performed (unverified is not disproved, and not a pass). Logged per parsed file beside the prose; the mutant counts ride in result and are what UNKNOWN refuses to vouch for."
   },
   "tools/mutation-summary.mjs": {
    "bin": "word-only",
