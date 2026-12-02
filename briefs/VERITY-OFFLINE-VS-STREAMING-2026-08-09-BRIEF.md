@@ -8,6 +8,11 @@
 
 # Record PPG to the armband's flash and stream only ACC? — measured, and it cannot cover a night
 
+> **Night labels are ordinals, not dates (de-dated 2026-12-01).** Nights 1 to 8 are the nights this
+> brief names, in capture order. The ordinals are local to this brief. A night here is one of the owner's
+> own sleep recordings, and the owner ruled on 2026-09-24 that per-night values stay off the public repo.
+> Run dates and brief filenames keep their dates.
+
 `POLAR-ONBOARD-BACKUP` §5 floats the "stronger form": **stop streaming Verity PPG and record it
 offline as the primary**, streaming only ACC, then pull the waveform in the morning. It is an
 attractive shape — the SDK says *"the recording continues even though the BLE connection is lost"* —
@@ -195,9 +200,9 @@ and one informational flag — 17.0 MB/night, for that. No dispute.
 
 ## 4 · 176 Hz is not a setting today — it needs SDK-mode entry code that does not exist
 
-Measured Verity PPG rate, first two inter-sample deltas of the largest file per night:
+Measured Verity PPG rate, first two inter-sample deltas of the largest file per night (nights 1 to 8):
 
-| 08-01 | 08-02 | 08-03 | 08-04 | 08-05 | 08-06 | 08-07 | 08-09 |
+| 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
 |---|---|---|---|---|---|---|---|
 | 55 | 55 **+ 176** | 55 **+ 176** | 55 | 55 | 55 | 55 | **55** |
 
