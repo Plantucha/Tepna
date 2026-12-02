@@ -999,3 +999,16 @@ def test_the_nightly_harvest_carries_the_configured_mount_requirement(tmp_path, 
     _stop_after(monkeypatch, 2)
     _run(capture.cpap_poller(cfg, str(tmp_path)))
     assert seen and seen[0][7] is True
+
+
+def test_the_state_is_the_one_reading_cpap_harvest_outcome_gives(tmp_path, monkeypatch):
+    """The nightly loop and the manual pull read one rule. A changed rule moves both."""
+    spy = _Spy()
+    spy.install(monkeypatch, harvest=lambda *a, **k: _res(files=3))
+    seen = []
+    monkeypatch.setattr(cpap_harvest, "outcome", lambda r: seen.append(r) or "barren")
+    monkeypatch.setattr(capture._dt, "datetime", _at())
+    _stop_after(monkeypatch, 2)
+    _run(capture.cpap_poller(CFG, str(tmp_path), None))
+    assert capture.STATUS["cpap"]["state"] == "barren"
+    assert len(seen) == 1 and seen[0]["files"] == 3
