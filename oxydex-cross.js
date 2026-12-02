@@ -423,7 +423,11 @@
     }
   };
   function nightTms(n) {
-    if (n.stats && n.stats.startTs != null) return n.stats.startTs;
+    /* §∅ — a stated `startTs` must be a finite number. A NaN, an `Infinity` or a string reached the
+       cross-night time axis as the night's `tMs` (residue 2026-12-01-the-oxydex-night-time-passes-a-
+       non-finite-start-through). A stated but unusable stamp answers null; it does not borrow the
+       date field, because a broken stamp is not an absent one. */
+    if (n.stats && n.stats.startTs != null) return typeof n.stats.startTs === 'number' && isFinite(n.stats.startTs) ? n.stats.startTs : null;
     // The shape test stays here, so this still accepts exactly the nights it accepted. The INSTANT
     // comes from clock.js, which range-validates the components (Clock Contract §2.7) — the bare
     // `Date.UTC` that stood here turned a `2026-02-30` night into 2026-03-02. `parseTimestamp`
@@ -461,7 +465,10 @@
        unmeasured night must not outweigh a night measured at 90 %. `crossnight-envelope.js` reads
        this null, flags the row with `weightAbsent`, weights the fits at its floor and publishes
        that floor as the coefficient it applied. */
-    return c != null ? Math.max(0.05, c / 100) : null;
+    /* §∅ — a non-finite share is unmeasured too. `-Infinity` passed the null test and went through
+       `Math.max` as a measured 5 % night (residue 2026-12-01-the-oxydex-night-weight-passes-a-non-
+       finite-coverage-through). The global `isFinite` keeps a numeric string weighing as before. */
+    return c != null && isFinite(c) ? Math.max(0.05, c / 100) : null;
   }
   // build the cross-night EXPORT block. MIGRATED to ganglior.crossnight v1.0 via the
   // shared CrossNightEnvelope.build (shape only) — math is OxyDex's local crossNight().
