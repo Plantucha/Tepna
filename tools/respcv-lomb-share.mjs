@@ -216,7 +216,10 @@ export function decide(per, pop) {
     criterion: CRITERION
   };
   if (pop.checked === 0 || shareOfLomb == null) {
-    return { status: 'NOT_RUN', reason: pop.reason || 'no product-path arm completed, so no call site was timed', result };
+    /* NOT_RUN examined nothing, so it measured nothing: the contract wants `result: null` here, not a
+       shell of nulls that reads like a measurement. `validate` refuses the shell, so the tool used to
+       exit 2 with no object at all on the one arm that most needs one. */
+    return { status: 'NOT_RUN', reason: pop.reason || 'no product-path arm completed, so no call site was timed', result: null };
   }
   if (untagged == null || untagged > 0) {
     return {
@@ -400,22 +403,26 @@ function main() {
       preStated:
         "83.3 % is the residue row 2026-11-08-ecg-respcv-spends-five-lomb-calls-per-epoch-with-no-consumer's own 'about 5/6 of the ECG Lomb-Scargle time', which it infers from the call count. No threshold here comes from this run."
     },
-    result: {
-      ...d.result,
-      runs,
-      realms: [...REALMS],
-      /* The row's fourth claim, in two measurements. The runtime one: `compute()`'s return carries
+    /* `decide` nulls the result on NOT_RUN, and the enrichment below must not resurrect it. */
+    result:
+      d.result == null
+        ? null
+        : {
+            ...d.result,
+            runs,
+            realms: [...REALMS],
+            /* The row's fourth claim, in two measurements. The runtime one: `compute()`'s return carries
          no epoch series at all, so the field cannot ride in one. The source one: the export the
          fleet actually consumes is `ecgBuildNodeExport` (`ecgdex-dsp.js:7011` says so in those
          words), and `respCv` appears nowhere from that builder to the end of the file. */
-      computeEpochSeriesEpochs: mainRows.length ? median(mainRows.map((x) => x.computeEpochSeries)) : null,
-      respCvInComputeReturn: mainRows.length ? mainRows[0].respCvInComputeReturn : null,
-      ...(source ? { exportBuilder: source } : {}),
-      outputDigests: [...new Set(rows.map((x) => x.digest))],
-      corpusPopulation,
-      refusals,
-      note: 'the wrapper resets the site tag after every call, so untaggedCalls > 0 means the attribution missed a call site and the verdict is UNKNOWN rather than a share quoted over part of the time'
-    },
+            computeEpochSeriesEpochs: mainRows.length ? median(mainRows.map((x) => x.computeEpochSeries)) : null,
+            respCvInComputeReturn: mainRows.length ? mainRows[0].respCvInComputeReturn : null,
+            ...(source ? { exportBuilder: source } : {}),
+            outputDigests: [...new Set(rows.map((x) => x.digest))],
+            corpusPopulation,
+            refusals,
+            note: 'the wrapper resets the site tag after every call, so untaggedCalls > 0 means the attribution missed a call site and the verdict is UNKNOWN rather than a share quoted over part of the time'
+          },
     evidence: [TOOL, 'ecgdex-dsp.js', 'briefs/REM-STAGING-REDESIGN-2026-07-28-BRIEF.md', 'tools/lomb-share-profile.mjs'],
     reason: d.reason,
     producedBy: { tool: TOOL, commit }
@@ -567,7 +574,27 @@ function selftest() {
   const dUn = decide(summarise([row('main', 1000, 600, 300, 300, 7)]), { checked: 1, eligible: 1, excluded: 0, reason: null });
   ok('an untagged call makes the attribution UNKNOWN rather than a share over part of the time', dUn.status === 'UNKNOWN' && /no site tag/.test(dUn.reason), `${dUn.status}/${dUn.reason}`);
   const dNone = decide(summarise([]), { checked: 0, eligible: 3, excluded: 3, reason: 'the corpus holds no night' });
-  ok('no arm at all reports NOT_RUN and never a 0 % share', dNone.status === 'NOT_RUN' && dNone.result.respCvShareOfLombPct === null, `${dNone.status}/${dNone.result.respCvShareOfLombPct}`);
+  ok('no arm at all reports NOT_RUN and never a 0 % share', dNone.status === 'NOT_RUN' && dNone.result === null, `${dNone.status}/${JSON.stringify(dNone.result)}`);
+  /* Tern batch 45 V12: the NOT_RUN arm used to carry the whole result shell, which `validate` refuses,
+     so the tool exited 2 with NO object on the one arm that reports "nothing was examined". */
+  const Verdict = req('../verdict.js');
+  ok(
+    'the NOT_RUN arm builds a verdict that validates',
+    Verdict.validate(
+      Verdict.make({
+        gate: 'respcv-lomb-share',
+        status: dNone.status,
+        scope: 'internal',
+        population: { checked: 0, eligible: 3, excluded: 3 },
+        criterion: { ...CRITERION, preStated: 'the selftest states the threshold, so no number comes from a run' },
+        result: dNone.result,
+        evidence: [TOOL],
+        reason: dNone.reason,
+        producedBy: { tool: TOOL, commit: null, commitReason: 'the selftest builds the object outside any checkout read' }
+      })
+    ).ok,
+    'the NOT_RUN object did not validate'
+  );
   const dUnres = decide(summarise([row('main', 1000, 600, 300, 300), row('main', 1100, 600, 300, 300), row('clean', 1040, null, 0, 0)]), { checked: 3, eligible: 3, excluded: 0, reason: null });
   ok('an overhead smaller than the arm spread reads as unresolved, not as absent', dUnres.result.instrumentOverheadResolved === false, String(dUnres.result.instrumentOverheadResolved));
 

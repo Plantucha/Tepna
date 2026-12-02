@@ -39,8 +39,8 @@
  * ∅: a sample outside physiology (SpO2 < 50 or > 100) is null, never clamped; an unscored epoch is -1.
  */
 import { spawn } from 'node:child_process';
-import { closeSync, existsSync, fstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, renameSync, writeFileSync, appendFileSync } from 'node:fs';
-import { cpus } from 'node:os';
+import { closeSync, existsSync, fstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync, readdirSync, renameSync, rmSync, writeFileSync, appendFileSync } from 'node:fs';
+import { cpus, tmpdir } from 'node:os';
 import { basename, join, dirname } from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -561,15 +561,25 @@ function loadCached(cache, cohort, tag) {
   const d = join(cache, cohort);
   if (!existsSync(d)) return [];
   const out = [];
+  const skipped = [];
   for (const f of readdirSync(d)
     .filter((f) => f.endsWith(`.${tag}.json`))
     .sort()) {
     const m = JSON.parse(readFileSync(join(d, f), 'utf8'));
-    if (m.skipped) continue;
+    if (m.skipped) {
+      /* The feature pass wrote this cache and marked it skipped, so no matrix exists to score. The
+         night was ELIGIBLE and went unexamined, and a silent `continue` used to leave it out of the
+         population altogether — the verdict then read as full coverage of a set it never had. */
+      skipped.push(m.id || f.replace(`.${tag}.json`, ''));
+      continue;
+    }
     // LAZY (§2.8 pool sizing, owner 2026-09-30 "max 8 GB at a time"): only the path is held; `xOf(t)` reads the matrix
     // when a model needs it and lets it go. A night with `keep` (bench --drop) is projected on read.
     out.push({ id: m.id, n: m.n, k: m.k, names: m.names, y: Int8Array.from(m.labels), bin: join(d, f.replace(/\.json$/, '.f32')) });
   }
+  /* Non-enumerable, so every `{ ...t }` spread, every JSON write and every `.map` of the rows stays
+     byte-identical; only a caller that asks by name reads it. */
+  Object.defineProperty(out, 'skipped', { value: skipped, enumerable: false });
   return out;
 }
 
@@ -816,7 +826,7 @@ async function cmdEval(a) {
     );
   }
   hb.stop();
-  return emitVerdict(a, results, cv.length, extra.length);
+  return emitVerdict(a, results, cv.length, extra.length, false, cv.skipped || []);
 }
 
 /* ── formula: train the explicit formula (and the teacher trees, as a ceiling) on some cohorts, test on others ──
@@ -1406,7 +1416,7 @@ function benchSummary(dir, tag = 'spo2h') {
    published offline decode, Challenge-2018 holdout — a CROSS-STUDY comparison), P1 plant must fire. ── */
 export const CRITERION = { name: 'grouped-CV Cohen kappa vs the proprietary comparator published offline 0.390', threshold: 0.39, unit: 'kappa', direction: 'gte' };
 
-function emitVerdict(a, results, nCv, nExtra, sample = false) {
+function emitVerdict(a, results, nCv, nExtra, sample = false, skippedCaches = []) {
   const V = require_(join(ROOT, 'verdict.js'));
   const best = results.reduce((b, r) => (r.kappa > b.kappa ? r : b), results[0]);
   const status = !best.plantFires ? 'UNKNOWN' : best.kappa >= CRITERION.threshold ? 'PASS' : 'FAIL';
@@ -1426,11 +1436,13 @@ function emitVerdict(a, results, nCv, nExtra, sample = false) {
     status,
     reason,
     criterion: CRITERION,
-    population: { checked: nCv, eligible: nCv, excluded: 0 }, // every cached night was scored; nights skipped at feature time are not in this population
+    // Reduced coverage ANNOTATES (§∅): a cache the feature pass skipped is eligible and unexamined, so it is excluded by name, never dropped from the set.
+    population: { checked: nCv, eligible: nCv + skippedCaches.length, excluded: skippedCaches.length },
     result: {
       value: +best.kappa.toFixed(4),
       ci95: best.ci.map((x) => +x.toFixed(4)),
       n: nCv,
+      skippedCaches: { n: skippedCaches.length, reason: skippedCaches.length ? 'the feature pass marked these caches skipped, so no matrix exists to score' : null },
       label: `${a.cv} grouped ${a.folds || 5}-fold CV`,
       extraTraining: `${a.extra || 'none'}:${best.extra}/${nExtra}`,
       curve: results.map((r) => ({ extra: r.extra, kappa: +r.kappa.toFixed(4) }))
@@ -1506,6 +1518,27 @@ async function selftest() {
     for (let i = 0; i < y.length; i++) if (p[i] !== y[i]) wrong++;
     ok(wrong === 0, 'hsmm decodes planted bouts (' + wrong + ' wrong)');
     ok(Math.abs(S.logDur[1].reduce((a, v) => a + (Number.isFinite(v) ? Math.exp(v) : 0), 0) + Math.exp(S.logTail[1]) - 1) < 1e-9, 'hsmm duration mass sums to one');
+  }
+  {
+    /* A SKIPPED CACHE IS EXCLUDED, NEVER ABSENT. `loadCached` drops it from the rows, and the verdict
+       keeps it inside `eligible` with a reason, so `checked + excluded = eligible` describes the set
+       the run actually had. */
+    const d = mkdtempSync(join(tmpdir(), 'stage-lab-selftest-'));
+    try {
+      mkdirSync(join(d, 'c'));
+      writeFileSync(join(d, 'c', 'a.spo2.json'), JSON.stringify({ id: 'a', n: 2, k: 1, names: ['f'], labels: [0, 1] }));
+      writeFileSync(join(d, 'c', 'b.spo2.json'), JSON.stringify({ id: 'b', skipped: 'no usable SpO2 channel' }));
+      const V = require_(join(ROOT, 'verdict.js'));
+      const got = loadCached(d, 'c', 'spo2');
+      ok(got.length === 1 && got[0].id === 'a' && got.skipped.length === 1 && got.skipped[0] === 'b', 'a skipped cache leaves the rows and is counted by name');
+      const v = emitVerdict({ blocks: 'spo2', cv: 'c', folds: 5 }, [{ kappa: 0.41, ci: [0.4, 0.42], plantFires: true, extra: 0 }], got.length, 0, true, got.skipped);
+      ok(
+        v.population.checked === 1 && v.population.excluded === 1 && v.population.eligible === 2 && v.result.skippedCaches.n === 1 && !!v.result.skippedCaches.reason && V.validate(v).ok,
+        'the verdict counts the skipped cache as excluded, names it in the result, and validates'
+      );
+    } finally {
+      rmSync(d, { recursive: true, force: true });
+    }
   }
   if (process.exitCode) console.error('\u2717 ' + n + ' assertion(s) ran, at least one failed');
   else console.log('\u2713 all ' + n + ' selftests passed');
