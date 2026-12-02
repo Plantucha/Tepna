@@ -1657,3 +1657,77 @@ def test_a_failed_channel_final_no_longer_takes_the_trailer_that_says_the_file_L
     assert len(trailer) == 1, fh.lines
     assert "errors=1" in trailer[0] and "examined=2 channels=1" in trailer[0], trailer
     assert sc.errors == 1
+
+
+# ── `first_index` is a row of the FILE, across a resume (ABS-3 part 1) ───────────────────────────────
+def test_a_RESUMED_run_sidecar_indexes_the_FILE_not_its_own_session(tmp_path):
+    """`first_index` names the position of a span's first sample in the stream file. The per-channel
+    counter starts at 0 every session, so on a resumed file every index was short by the rows the
+    earlier session wrote: the column pointed into a file nobody has, and the rows above it in the
+    SAME sidecar pointed into the real one. `examined` is the other half, and it must not move: it is
+    this session's census of what it read, not a claim about the file."""
+    p = tmp_path / "RS_PPG.txt"
+    w = StreamWriter(str(p), "ppg1", fsync=False)
+    _push(w, 7, 5)  # five samples, no span: 5 is far below `min_run`
+    w.close()
+    assert len(open(p).read().splitlines()) - 1 == 5
+
+    after = writers.BRACKET_WINDOW
+    w2 = StreamWriter(str(p), "ppg1", fsync=False)  # the reopen: both files append
+    i = _push(w2, 1, 3, start=5)
+    i = _push(w2, 500, T_STUCK, start=i)
+    for k in range(after):  # a VARIED tail: it completes the bracket window and is no span itself
+        w2.write_ppg(_phone(i + k), 0, 0.0, (9 + k % 2,), 0)
+    w2.close()
+
+    (row,) = [r for r in _rows(_sidecar(p)) if r[7] == "stuck"]
+    assert row[3] == str(5 + 3), "the span starts at row 8 of the file, after five resumed rows"
+    data = [ln.split(";") for ln in open(p).read().splitlines()[1:]]
+    assert data[8][2] == "500", "and row 8 of the file is the one the index names"
+    final = [ln for ln in open(_sidecar(p)).read().splitlines() if ln.startswith("# runs=")][-1]
+    assert f"examined={3 + T_STUCK + after}" in final, final
+
+
+def test_a_stream_file_the_sidecar_CANNOT_read_gives_an_absent_index_never_a_zero(tmp_path):
+    """§∅ at the base. A 0 would say "the top of the file", which is exactly what a reader could not
+    tell from "nobody knew". The sidecar still opens, still detects, and still says it looked."""
+    d = tmp_path / "UNR_PPG.txt"
+    d.mkdir()  # a directory where the stream file belongs: it exists and it cannot be read
+    sc = _RunSidecar(str(d), "ppg1", T_STUCK)
+    assert sc._base is None
+    after = writers.BRACKET_WINDOW
+    _feed_seq(sc, [1] * (T_STUCK + 2) + [9 + k % 2 for k in range(after)])
+    sc.close()
+    (row,) = [r for r in _rows(sc.path) if r[7] == "stuck"]
+    assert row[3] == "", row
+    assert f"examined={T_STUCK + 2 + after}" in open(sc.path).read()
+
+
+def test_the_existing_row_count_reads_past_one_block(tmp_path):
+    """A night's stream file is megabytes, so the count reads BLOCKS and never one Python object per
+    row. The first block is 64 KB; this file is larger, which is the case the loop exists for."""
+    p = tmp_path / "BIG_PPG.txt"
+    with open(p, "w", newline="\n") as fh:
+        fh.write("# stream=ppg1 rule=stuck min_run=30\n")
+        fh.write(_RunSidecar.HEADER + "\n")
+        # The bytes of a row do not matter to a newline count, and a real stamp here would put this
+        # whole test file in the fixture-provenance population for no assertion's sake.
+        for i in range(4000):
+            fh.write(f"row {i}{' ' * 20}\n")
+    assert os.path.getsize(str(p)) > (1 << 16), "the file must exceed one block or the loop is unread"
+    assert writers._existing_rows(str(p)) == 4000
+
+
+def test_the_existing_row_count_tells_an_absent_file_from_an_unreadable_one(tmp_path):
+    """An absent file holds no rows, and 0 is the true count. A file that cannot be read is UNKNOWN,
+    and the two must never share an answer."""
+    assert writers._existing_rows(str(tmp_path / "never-written.txt")) == 0
+    hdr = tmp_path / "h_PPG.txt"
+    hdr.write_text("# stream=ppg1 rule=stuck\n" + _RunSidecar.HEADER + "\n")
+    assert writers._existing_rows(str(hdr)) == 0, "a header is not a row"
+    torn = tmp_path / "t_PPG.txt"
+    torn.write_text("# stream=ppg1\nPhone timestamp;a;b")  # no newline after the header
+    assert writers._existing_rows(str(torn)) == 0
+    d = tmp_path / "d_PPG.txt"
+    d.mkdir()
+    assert writers._existing_rows(str(d)) is None

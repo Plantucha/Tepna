@@ -1005,6 +1005,43 @@ def _last_row_clocks(path: str, tail_bytes: int = 4096) -> "tuple[int, float] | 
     return None
 
 
+def _existing_rows(path: str) -> "int | None":
+    """How many DATA rows a stream file already holds, or None when it cannot be read.
+
+    A run sidecar publishes `first_index`, the position of a span's first sample IN THE STREAM FILE.
+    Its per-channel counter starts at 0, so on a RESUMED file every index was short by the rows the
+    earlier session had already written: the column named a position in a file nobody had, and the
+    rows above it in the same sidecar named real ones. This is the base that makes the whole column
+    read on one axis.
+
+    None, never 0, when the file cannot be read: an unknown base publishes an ABSENT index (§∅). A 0
+    would claim the span started at the top of a file it did not start in, which is the one answer a
+    reader cannot tell from the truth.
+
+    Counts newlines in blocks rather than iterating lines, so the cost is a byte scan and not one
+    Python object per sample row — the sibling resume readers here are deliberately cheap for the
+    same reason (`_last_row_clocks` reads only the tail). The non-row lines are the `#` comments and
+    the header, which only ever sit at the top: a resumed file appends rows and no second header."""
+    if not os.path.exists(path):
+        return 0  # no file, no rows: the next row written is row 0. The idiom `resumed` uses as well
+    try:
+        with open(path, "rb") as fh:
+            head = fh.read(1 << 16)
+            # The non-row prefix, by regex rather than by a hand-advanced scan: the maximal run of
+            # leading lines that open with `#` or with the header's first word. `sub` strips it and
+            # returns bytes, so the count needs no match object and no branch over a None one.
+            total = head.count(b"\n")
+            skip = total - _re.sub(rb"\A(?:(?:#|Phone)[^\n]*\n)*", b"", head).count(b"\n")
+            while True:
+                block = fh.read(1 << 20)
+                if not block:
+                    break
+                total += block.count(b"\n")
+    except OSError:
+        return None
+    return total - skip  # `skip` counts newlines INSIDE `total`'s prefix, so this cannot go negative
+
+
 def _ns_col(sensor_ns: int | None) -> str:
     """The `sensor timestamp [ns]` field, with ABSENCE written as absence.
 
@@ -1413,6 +1450,10 @@ class _RunSidecar:
         # drift away from the stream names it claims to cover.
         base, dot, ext = path.rpartition(".")
         self.path = f"{base}RUNS.{ext}" if dot else path + "RUNS"
+        # `first_index` is a position in the STREAM file, so a sidecar opening onto a file that
+        # already holds rows starts counting where those rows end. Read ONCE, here, so `feed` stays
+        # O(1); `_existing_rows` answers None when it cannot read, and the index is then absent.
+        self._base = _existing_rows(path)
         self.stream = stream
         self.min_run = min_run
         self.annotations = annotations
@@ -1420,7 +1461,7 @@ class _RunSidecar:
         self.runs = 0
         self.errors = 0  # swallowed exceptions — isolation must not be silence
         self._open: dict[str, list] = {}  # channel -> [value, first_index, n, first_phone, last_phone]
-        self._idx: dict[str, int] = {}  # per-channel sample index, independent of row count
+        self._idx: dict[str, int] = {}  # per-channel samples THIS session fed — the `examined` census
         self._held: dict[str, list] = {}  # a closed run awaiting a possible merge across a gap
         self._gap: dict[str, list] = {}  # the candidate interruption RUN itself, if one is pending
         self._merges: dict[str, int] = {}  # spans joined across an interruption, per channel
@@ -1498,13 +1539,22 @@ class _RunSidecar:
                 return
             if cur is not None:
                 self._close_run(channel, cur)
-            self._open[channel] = [value, i, 1, phone, phone, False, None]
+            self._open[channel] = [value, self._pub_index(i), 1, phone, phone, False, None]
             self._note_sample(channel, value)
         except Exception:
             # DIAGNOSTIC PATH, ISOLATED FROM P0. The sample stream is the recording; this file is a
             # note about it. An exception here is counted and dropped, never propagated into the
             # writer — but it IS counted, because a silent isolation reads exactly like a clean run.
             self.errors += 1
+
+    def _pub_index(self, local: int) -> "int | str":
+        """A local sample index as the position it has IN THE FILE, or `""` when that is unknown.
+
+        `_idx` counts what this session fed, which is what `examined` must report. The column names a
+        row of the stream file, which is a different number the moment a session resumes onto rows it
+        did not write. An unknown base gives an EMPTY field, never 0 (§∅): a reader cannot tell a 0
+        that means "the top of the file" from a 0 that means "nobody knew"."""
+        return "" if self._base is None else self._base + local
 
     def note(self, text: str) -> None:
         """One `# ` comment line: a MEASUREMENT about the stream that is not a run.
@@ -1651,7 +1701,7 @@ class _RunSidecar:
         self,
         stream: str,
         value,
-        first_index: int,
+        first_index: "int | str",  # a str is the ABSENT form: `_pub_index` could not read the base
         n: int,
         dur_ms: float,
         closed: int,
