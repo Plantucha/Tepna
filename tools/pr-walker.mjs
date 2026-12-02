@@ -948,7 +948,7 @@ export function act(actions, state, opts) {
           state.probed[a.headSha] = { n: pr.n + 1, at: opts.nowMs ?? Date.now() };
         } else {
           state.requeued ||= {};
-          state.requeued[a.headSha] = (state.requeued[a.headSha] || 0) + 1;
+          state.requeued[a.headSha] = (state.requeued[a.headSha] || 0) + 1; // absence-ok: a head with no requeue on record has spent zero
         }
         run(['pr', 'comment', String(a.number), '--body', '@mergifyio queue']);
       } else if (a.op === 'draft') {
