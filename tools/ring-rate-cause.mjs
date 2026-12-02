@@ -556,6 +556,15 @@ export function verdictObject(rows, { eligible, excluded, excludedNights = [], f
 
 /* ── THE WALK ────────────────────────────────────────────────────────────────────────────────── */
 
+/* `--limit N` stops the walk, so the nights after it were EXCLUDED, never examined. They used to
+   stay inside `eligible` with nothing against them, so `checked + excluded` fell short of `eligible`
+   and the verdict refused to build on the one arm a truncated run always takes. Reduced coverage is
+   named and counted (§∅). */
+export function notReachedUnderLimit(eligibleRows, reached, limit) {
+  if (limit == null) return [];
+  return eligibleRows.slice(reached).map((el) => ({ night: el.night, reason: `not reached under --limit ${limit}` }));
+}
+
 export function runCause({ uploads = CORPUS.dir, night = null, limit = null, log = () => {} } = {}) {
   const f = floors();
   if (!Number.isFinite(f.rateMinSpanS) || !Number.isFinite(f.drawnShare) || !Number.isFinite(f.anchorEvery)) {
@@ -616,6 +625,8 @@ export function runCause({ uploads = CORPUS.dir, night = null, limit = null, log
         `  delivered ${row.minDeliveredHz == null ? 'null' : row.minDeliveredHz.toFixed(3)}–${row.maxDeliveredHz == null ? 'null' : row.maxDeliveredHz.toFixed(3)} Hz`
     );
   }
+  const notReachedNights = notReachedUnderLimit(eligibleRows, n, limit);
+  for (const u of notReachedNights) excludedNights.push(u.night);
   const after = snapshotNights(capturesRoot);
   return {
     rows,
@@ -623,6 +634,7 @@ export function runCause({ uploads = CORPUS.dir, night = null, limit = null, log
     eligible: eligibleRows.length + folded.unreadable.length,
     excludedNights: [...new Set([...excludedNights, ...folded.unreadable.map((u) => u.night)])],
     unreadableNights,
+    notReachedNights,
     before,
     after,
     capturesRoot
@@ -843,6 +855,15 @@ function selftest() {
   const none = nightRow('2026-08-31', [{ ...fr(null), axisPpm: null, cause: null, outsideFloors: false, floorReasons: [] }]);
   eq('a night that rated nothing has no worst rate and no cause', [none.worstAxisPpm, none.worstCause, none.fragmentsOutsideFloors], [null, null, 0]);
 
+  /* THE TRUNCATED WALK. `--limit` leaves nights unexamined, and each one is excluded with its
+     own reason, so the population arithmetic closes on the arm a truncated run always takes. */
+  const nrl = notReachedUnderLimit([{ night: 'a' }, { night: 'b' }, { night: 'c' }], 1, 1);
+  eq(
+    'the nights --limit never reached are excluded, each with its reason',
+    [nrl.length, nrl.map((u) => u.night), nrl[0].reason, notReachedUnderLimit([{ night: 'a' }], 1, null)],
+    [2, ['b', 'c'], 'not reached under --limit 1', []]
+  );
+
   /* THE VERDICT. `checked + excluded = eligible`, a non-PASS carries a reason, and PASS over
      nothing is invalid — `makeVerdict` enforces the contract, these assertions pin the branches. */
   const empty = verdictObject([], { eligible: 74, excluded: 74, excludedNights: ['2026-07-25'], floorsUsed: f, commit: null, commitReason: 'selftest', at: '2026-10-29T00:00:00Z' });
@@ -954,7 +975,7 @@ if (isCliEntry(import.meta.url)) {
       console.error(`  corpus search:\n${formatCorpusSearch(CORPUS)}`);
       process.exit(2);
     }
-    const { rows, floorsUsed, eligible, excludedNights, unreadableNights, before, after, capturesRoot } = walk;
+    const { rows, floorsUsed, eligible, excludedNights, unreadableNights, notReachedNights, before, after, capturesRoot } = walk;
     const { commit, reason: commitReason } = gitCommitOf(ROOT);
     const pop = populationVerdict(before, after, { commit, commitReason, tool: 'tools/ring-rate-cause.mjs', evidence: [collapseHome(capturesRoot)] });
     const v = verdictObject(rows, { eligible, excluded: excludedNights.length, excludedNights, floorsUsed, commit, commitReason, evidence: ['uploads/trio', 'uploads/vigil-archive/captures'] });
@@ -965,7 +986,7 @@ if (isCliEntry(import.meta.url)) {
       const allFragments = argv.includes('--all-fragments');
       const nights = rows.map((r) => projectNight(r, { allFragments }));
       const blind = homeBlind(
-        `${JSON.stringify({ schema: 'tepna.ring-rate-cause/1', at: v.at, producedBy: v.producedBy, verdict: v, population: pop, floors: floorsUsed, fragmentRecords: allFragments ? 'every rated fragment' : "each night's worst fragment by |ppm|, the rest counted in fragsOmitted", excludedNights, unreadableNights, nights }, null, 1)}\n`
+        `${JSON.stringify({ schema: 'tepna.ring-rate-cause/1', at: v.at, producedBy: v.producedBy, verdict: v, population: pop, floors: floorsUsed, fragmentRecords: allFragments ? 'every rated fragment' : "each night's worst fragment by |ppm|, the rest counted in fragsOmitted", excludedNights, unreadableNights, notReachedNights, nights }, null, 1)}\n`
       );
       if (blind.replaced) console.error(`⚠ ${blind.replaced} absolute home path(s) collapsed to ~ before the write`);
       writeFileSync(out, blind.text);
@@ -976,6 +997,7 @@ if (isCliEntry(import.meta.url)) {
     if (ruleAccount) console.error(`  ${ruleAccount}`);
     console.error(
       `  ${rows.length} night(s) decomposed, ${excludedNights.length} excluded` +
+        (notReachedNights.length ? `, ${notReachedNights.length} of them never reached under --limit` : '') +
         (unreadableNights.length ? `, ${unreadableNights.length} unreadable (${unreadableNights.map((u) => `${u.night}: ${u.errno}`).join('; ')})` : '') +
         `, in ${((Date.now() - t0) / 1000).toFixed(1)} s`
     );
