@@ -89,6 +89,26 @@ def test_the_unchecked_bucket_carries_the_MEASURED_reason_and_still_takes_a_bare
     assert "no result after one isolated run" in bare["claimed_unchecked"][0]["why"]
 
 
+def test_the_tool_hands_classify_the_generated_set_WITH_its_modules():
+    """Reads the tool's own source. `generated` was a set of keys, so a key generated in one module
+    sent an entry filed against another into `not_decided` and refused the run (#6484, board
+    #10956). The classifier reads the pair. The bare set stays for the late-settle scan, which is
+    already module-aware through `_work_of_mutant` and `claim_covers`."""
+    src = TOOL.read_text(encoding="utf-8")
+    assert "generated_pairs.add((module, k))" in src, "the generated set drops the module again"
+    assert "generated=generated_pairs," in src, "classify reads the generated keys without modules again"
+    assert "generated=generated_keys," not in src, "classify reads the module-less set again"
+
+
+def test_a_LATE_settled_survivor_takes_the_module_its_OWN_isolated_run_ran_in():
+    """Reads the tool's own source. The survivor read its module out of a map keyed on the diff
+    text, which is last-write-wins, so a shared key labelled the survivor with the last module
+    generated. `_mod` comes from `_work_of_mutant[_name]`, which the name makes unambiguous."""
+    src = TOOL.read_text(encoding="utf-8")
+    assert '"module": _mod_of_k,' in src, "the late survivor reads its module off the diff text again"
+    assert "_settled_late[_k] = (_ec, _mod)" in src, "the late-settle map drops the module again"
+
+
 def test_the_tool_matches_a_detected_kill_on_the_PAIR_and_never_on_the_key_alone():
     """Reads the tool's own source: the two loops live inside `main`, and the gate's suite runs the
     tool in a subprocess on purpose (see tests/test_mutate_diff_emit_scope.py)."""

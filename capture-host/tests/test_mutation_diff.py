@@ -282,6 +282,22 @@ def test_selftest_FAILS_when_classify_buckets_wrongly(monkeypatch):
     assert M.selftest() != 0
 
 
+def test_selftest_NAMES_the_cross_module_check_WHEN_IT_FAILS(monkeypatch, capsys):
+    """THE PRINTED SENTENCE IS THE ASSERTION. `fail(None)` and a mutated message both leave the exit
+    code at 1, so a test that reads the code alone observes neither. The gate measured it on #6556:
+    `fail(None)` survived in this function over a green suite. The stub collapses each `(module,
+    key)` pair back to a bare key, which is the defect the pin exists for."""
+    real = M.classify
+
+    def key_alone(entries, survivors, killed, generated=(), **kw):
+        bare = {g[1] if isinstance(g, tuple) else g for g in generated or ()}
+        return real(entries, survivors, killed, generated=bare, **kw)
+
+    monkeypatch.setattr(M, "classify", key_alone)
+    assert M.selftest() != 0
+    assert "the generated pair is not read per module" in capsys.readouterr().out
+
+
 def test_selftest_FAILS_when_a_killed_mutant_leaks_into_unclassified(monkeypatch):
     real = M.classify
 
