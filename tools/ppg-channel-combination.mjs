@@ -409,6 +409,20 @@ async function loadPpg() {
 }
 
 /* ═══════════════════════════════════════════ SELFTEST ═════════════════════════════════════════ */
+/** The verdict, with the result built only when something was examined. NOT_RUN scored no block, so
+ *  verdict.js refuses a result on that arm; before, the tool exited 2 with no object (Tern batch 41). */
+export function comboVerdict({ status, reason, checked, offered, commitOf, result }) {
+  return Verdict.make({
+    gate: 'ppg-channel-combination',
+    status,
+    population: { checked, eligible: offered, excluded: offered - checked },
+    criterion: { name: 'max_fusion_advantage', threshold: ADV_MAX, unit: 'ratio', direction: 'lte' },
+    result: status === 'NOT_RUN' ? null : result(),
+    evidence: [TOOL, 'papers/ppg-ecg-hrv-validation.html', 'ppgdex-dsp.js'],
+    reason,
+    producedBy: { tool: TOOL, commit: commitOf.commit, commitReason: commitOf.reason }
+  });
+}
 async function selftest() {
   let asserted = 0;
   let failed = 0;
@@ -609,6 +623,11 @@ async function selftest() {
   const flat = [new Float32Array(N), new Float32Array(N), new Float32Array(N)];
   ok(scoreBlock(P, flat, rec, 0, N).excluded === 'flat-fit-channel', 'a flat channel EXCLUDES the block by name rather than scoring it zero', scoreBlock(P, flat, rec, 0, N).excluded);
 
+  {
+    const nr = comboVerdict({ status: 'NOT_RUN', reason: 'no block was scored', checked: 0, offered: 2, commitOf: { commit: null, reason: 'selftest' }, result: () => ({ maxAdvantage: null }) });
+    const nrChk = Verdict.validate(nr);
+    ok(nrChk.ok && nr.result === null, 'a NOT_RUN over no scored block is a valid object with result null', nrChk.errors.join('; '));
+  }
   console.log(failed ? `\nselftest: ${failed} of ${asserted} selftests FAILED` : `\nselftest: all ${asserted} selftests passed`);
   return failed;
 }
@@ -795,12 +814,13 @@ if (!blocks.length) {
   reason = `${winner} reads ${maxAdvantage.toFixed(3)}x above the published direction's bound of ${ADV_MAX}, so on this corpus a combination BEATS selection and Draft v2's negative result does not reproduce`;
 }
 
-const verdict = Verdict.make({
-  gate: 'ppg-channel-combination',
+const verdict = comboVerdict({
   status,
-  population: { checked: blocks.length, eligible: offered, excluded: offered - blocks.length },
-  criterion: { name: 'max_fusion_advantage', threshold: ADV_MAX, unit: 'ratio', direction: 'lte' },
-  result: {
+  reason,
+  checked: blocks.length,
+  offered,
+  commitOf,
+  result: () => ({
     maxAdvantage,
     winner,
     byVariant,
@@ -808,10 +828,7 @@ const verdict = Verdict.make({
     channelRho: blocks.length ? median(blocks.map((r) => r.chRho)) : null,
     files: fileRows.length,
     excludedByReason: excluded
-  },
-  evidence: [TOOL, 'papers/ppg-ecg-hrv-validation.html', 'ppgdex-dsp.js'],
-  reason,
-  producedBy: { tool: TOOL, commit: commitOf.commit, commitReason: commitOf.reason }
+  })
 });
 const chk = Verdict.validate(verdict);
 if (!chk.ok) {

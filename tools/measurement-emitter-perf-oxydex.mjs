@@ -148,6 +148,8 @@ export function replicate(prior, perNight, worstPct) {
 export function judge(perNight, adapter, bands = BANDS) {
   const miss = [];
   const noisy = [];
+  /* The criterion names runtime, but four bands feed `miss`. This names each band that decided. */
+  const bandsMissed = new Set();
   let worstPct = -Infinity;
   for (const [name, r] of Object.entries(perNight)) {
     const dMs = r.wallMs.delta;
@@ -156,13 +158,25 @@ export function judge(perNight, adapter, bands = BANDS) {
     if (dMs > bands.runtimeAbsMs || dPct > bands.runtimePct) {
       const msg = `${name}: runtime +${dMs} ms (+${dPct} %) over ≤ +${bands.runtimePct} % and ≤ +${bands.runtimeAbsMs} ms`;
       if (r.noiseMs != null && dMs <= r.noiseMs) noisy.push(`${msg}, but the same arm's runs spread ${r.noiseMs} ms`);
-      else miss.push(msg);
+      else {
+        miss.push(msg);
+        bandsMissed.add('runtime');
+      }
     }
-    if (r.peakMB.delta > bands.peakRssMB) miss.push(`${name}: peak RSS +${r.peakMB.delta} MB over +${bands.peakRssMB} MB`);
-    if (r.bytes.delta > bands.exportBytes) miss.push(`${name}: export +${r.bytes.delta} B over +${bands.exportBytes} B`);
+    if (r.peakMB.delta > bands.peakRssMB) {
+      miss.push(`${name}: peak RSS +${r.peakMB.delta} MB over +${bands.peakRssMB} MB`);
+      bandsMissed.add('peakRssMB');
+    }
+    if (r.bytes.delta > bands.exportBytes) {
+      miss.push(`${name}: export +${r.bytes.delta} B over +${bands.exportBytes} B`);
+      bandsMissed.add('exportBytes');
+    }
   }
-  if (adapter.deltaMs > bands.runtimeAbsMs) miss.push(`Integrator adapter: +${adapter.deltaMs} ms per call over +${bands.runtimeAbsMs} ms`);
-  return { miss, noisy, worstPct: r2(worstPct) };
+  if (adapter.deltaMs > bands.runtimeAbsMs) {
+    miss.push(`Integrator adapter: +${adapter.deltaMs} ms per call over +${bands.runtimeAbsMs} ms`);
+    bandsMissed.add('adapter');
+  }
+  return { miss, noisy, worstPct: r2(worstPct), bandsMissed: [...bandsMissed] };
 }
 
 /* ── realms ── */
@@ -366,7 +380,7 @@ async function main() {
   let v;
   try {
     const { perNight, adapter } = measure();
-    const { miss, noisy, worstPct } = judge(perNight, adapter);
+    const { miss, noisy, worstPct, bandsMissed } = judge(perNight, adapter);
     const noises = Object.values(perNight)
       .map((x) => x.noiseMs)
       .filter((x) => x != null)
@@ -389,6 +403,7 @@ async function main() {
       population: { checked: NIGHTS.length, eligible: NIGHTS.length, excluded: 0 },
       result: {
         bands: BANDS,
+        bandsMissed,
         power: {
           rule: "a runtime delta no larger than its own night's within-arm spread leaves the ≤ " + BANDS.runtimeAbsMs + ' ms band UNRESOLVED, so the runtime leg reads UNDERPOWERED and never FAIL',
           bandMs: BANDS.runtimeAbsMs,
@@ -457,6 +472,10 @@ function selftest() {
   ok(judge({ x: night(1, 1, 51, 1000) }, A).miss.length === 1, 'RSS +51 MB ⇒ named miss');
   ok(judge({ x: night(1, 1, 1, 5000) }, A).miss.length === 1, 'export +5000 B ⇒ named miss');
   ok(judge({ x: night(1, 1, 1, 1000) }, { deltaMs: 51 }).miss.length === 1, 'adapter +51 ms ⇒ named miss');
+  ok(judge({ x: night(1, 1, 51, 1000) }, A).bandsMissed.join() === 'peakRssMB', 'an RSS miss names the RSS band, not runtime');
+  ok(judge({ x: night(1, 1, 1, 5000) }, A).bandsMissed.join() === 'exportBytes', 'an export miss names the export band');
+  ok(judge({ x: night(1, 1, 1, 1000) }, { deltaMs: 51 }).bandsMissed.join() === 'adapter', 'an adapter miss names the adapter');
+  ok(judge({ x: night(6, 6, 1, 1000) }, A).bandsMissed.join() === 'runtime' && judge({ x: night(1, 1, 1, 1000) }, A).bandsMissed.length === 0, 'a runtime miss names runtime; no miss names none');
   ok(judge({ x: night(1, 1, 1, 1000), y: night(1, 7, 1, 1000) }, A).worstPct === 7, 'worst-night % is the headline');
   // noise floor: a delta over the band but inside the arm's own spread is `noisy`, not `miss`; above the spread it is a miss
   const noisyNight = (wd, wp, noise) => ({ ...night(wd, wp, 1, 1000), noiseMs: noise });

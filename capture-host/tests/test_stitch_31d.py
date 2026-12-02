@@ -386,14 +386,14 @@ def test_verdict_sample_is_the_exact_validated_pass_object():
         "schema": "tepna.verdict/1",
         "gate": "stitch-31d",
         "status": "PASS",
-        "population": {"checked": 6, "eligible": 6, "excluded": 0},
+        "population": {"checked": 1, "eligible": 1, "excluded": 0},
         "criterion": {
-            "name": "six fused tools stitched with null gaps",
-            "threshold": 6,
-            "unit": "tools",
-            "direction": "eq",
+            "name": "solid nights stitched",
+            "threshold": 1,
+            "unit": "nights",
+            "direction": "gte",
         },
-        "result": {"tools": list(stitch_31d.TOOLS.keys()), "gaps_are_null": True},
+        "result": {"tools": list(stitch_31d.TOOLS.keys()), "max_nights": 31, "gaps_are_null": True},
         "evidence": ["capture-host/stitch_31d.py", "capture-host/tests/test_stitch_31d.py"],
         "reason": None,
         "producedBy": {"tool": "capture-host/stitch_31d.py", "commit": "9bb6267"},
@@ -784,3 +784,81 @@ def test_sources_records_size_and_mtime_and_absence(tmp_path, monkeypatch):
     # Listed, then gone before the stat: absent, never a size of 0.
     monkeypatch.setattr(stitch_31d, "_find_input", lambda d, p: os.path.join(d, "vanished.txt"))
     assert stitch_31d._sources(captures, (HR,), ["2026-10-16"]) == {HR: [["2026-10-16", None, None, None]]}
+
+
+def _run_verdict(tmp_path, nights, max_nights=31):
+    captures = str(tmp_path / "captures")
+    stitched = str(tmp_path / "stitched")
+    for night, verdict in nights:
+        _make_night(captures, night, verdict, {"Polar_H10_x_HR.txt": HR_HEADER + HR_ROWS_A})
+    stitch_31d.stitch_31d(captures, stitched, max_nights=max_nights)
+    with open(os.path.join(stitched, "STITCH-VERDICT.json")) as fh:
+        return json.load(fh)
+
+
+def test_run_verdict_counts_nights_written_and_night_dirs_left_out(tmp_path):
+    """Three PASS nights, one FAIL, one with no verdict file; a stray file is no night at all."""
+    (tmp_path / "captures").mkdir()
+    (tmp_path / "captures" / "notes.txt").write_text("x")
+    v = _run_verdict(
+        tmp_path,
+        [
+            ("2026-10-14", "PASS"),
+            ("2026-10-15", "PASS"),
+            ("2026-10-16", "FAIL"),
+            ("2026-10-17", None),
+            ("2026-10-18", "PASS"),
+        ],
+    )
+    assert v["status"] == "PASS"
+    assert v["population"] == {"checked": 3, "eligible": 5, "excluded": 2}
+    assert v["reason"] is None
+    assert v["producedBy"]["tool"] == stitch_31d.TOOL
+
+
+def test_run_verdict_counts_a_pass_night_older_than_the_window_as_left_out(tmp_path):
+    v = _run_verdict(
+        tmp_path,
+        [("2026-10-14", "PASS"), ("2026-10-15", "PASS"), ("2026-10-16", "PASS")],
+        max_nights=2,
+    )
+    assert v["population"] == {"checked": 2, "eligible": 3, "excluded": 1}
+    assert v["result"]["max_nights"] == 2
+
+
+def test_run_verdict_with_no_solid_night_is_not_run_with_a_reason_never_a_pass_over_zero(tmp_path):
+    v = _run_verdict(tmp_path, [("2026-10-14", "FAIL"), ("2026-10-15", None)])
+    assert v["status"] == "NOT_RUN"
+    assert v["population"] == {"checked": 0, "eligible": 2, "excluded": 2}
+    assert "nothing was stitched" in v["reason"]
+
+
+def test_run_verdict_of_an_absent_captures_dir_is_not_run_over_zero_nights(tmp_path):
+    stitched = str(tmp_path / "stitched")
+    stitch_31d.stitch_31d(str(tmp_path / "nope"), stitched)
+    with open(os.path.join(stitched, "STITCH-VERDICT.json")) as fh:
+        v = json.load(fh)
+    assert v["status"] == "NOT_RUN"
+    assert v["population"] == {"checked": 0, "eligible": 0, "excluded": 0}
+
+
+def test_run_verdict_states_its_criterion_before_the_data(tmp_path):
+    v = _run_verdict(tmp_path, [("2026-10-14", "PASS")])
+    assert v["criterion"] == {"name": "solid nights stitched", "threshold": 1, "unit": "nights", "direction": "gte"}
+
+
+def test_run_verdict_does_not_count_a_file_named_like_a_night(tmp_path):
+    (tmp_path / "captures").mkdir()
+    (tmp_path / "captures" / "2026-10-13").write_text("not a directory")
+    v = _run_verdict(tmp_path, [("2026-10-14", "PASS")])
+    assert v["population"] == {"checked": 1, "eligible": 1, "excluded": 0}
+
+
+def test_run_verdict_file_is_indented_by_two_and_ends_in_a_newline(tmp_path):
+    """The file is read by people and diffed: two-space indent, one trailing newline."""
+    _run_verdict(tmp_path, [("2026-10-14", "PASS")])
+    with open(tmp_path / "stitched" / "STITCH-VERDICT.json", encoding="utf-8") as fh:
+        text = fh.read()
+    assert text.startswith('{\n  "schema": "tepna.verdict/1"')
+    assert text.endswith("}\n")
+    assert '\n    "' in text  # a nested key sits at four spaces, so the step is two

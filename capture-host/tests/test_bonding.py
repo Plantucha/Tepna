@@ -152,6 +152,24 @@ def test_select_line_is_the_bluez_address(monkeypatch):
     assert _run(bonding.select_line("99:67:24:2E:CD:98")) == "select DA:44:2D:51:0F:54\n"
 
 
+def test_bluez_lists_says_whether_select_would_AIM_and_never_hides_it_behind_the_fallback(monkeypatch):
+    """`bluez_address` answers the lenient question and WARNS, because refusing a resolver hiccup
+    outright would turn it into a strap that never bonds. A caller about to power-cycle "the pinned
+    radio" needs the other reading: `select <unlisted address>` prints `Controller ... not available`
+    and bluetoothctl carries on ON THE DEFAULT CONTROLLER, so that caller would reset a healthy radio
+    (Tern batch 32 row A3). The two answers come from ONE resolver, so they cannot drift."""
+    _bluez_view(monkeypatch, {"DA:44:2D:51:0F:54": "hci0"}, hci_of={"99:67:24:2E:CD:98": "hci0"})
+    assert _run(bonding.bluez_lists("99:67:24:2E:CD:98")) is True, "resolved through hciN and back"
+    assert _run(bonding.bluez_lists("DA:44:2D:51:0F:54")) is True, "already the BlueZ form"
+    assert _run(bonding.bluez_lists(None)) is True, "unpinned: the default controller IS the target"
+
+    _bluez_view(monkeypatch, {"DA:44:2D:51:0F:54": "hci0"}, hci_of={"AA:AA:AA:AA:AA:AA": "hci7"})
+    assert _run(bonding.bluez_lists("AA:AA:AA:AA:AA:AA")) is False, "BlueZ lists no controller there"
+    assert _run(bonding.bluez_address("AA:AA:AA:AA:AA:AA")) == "AA:AA:AA:AA:AA:AA", (
+        "the lenient reading must not change: the transcript shows `Controller X not available`"
+    )
+
+
 def test_every_public_entry_point_selects_by_the_bluez_address(monkeypatch):
     """scan · bond · is_bonded · trusted_flags · forget — all five reach bluetoothctl through the
     resolver, so a pinned Zephyr dongle is addressed by the identity BlueZ has for it."""

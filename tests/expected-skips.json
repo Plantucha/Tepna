@@ -32,6 +32,9 @@
       "render not wired"
     ],
     "pins": [
+      "Tern batch 19 · B · js-lex and argv-reads keep their mask in sync after a regex :: the lexer sync probes",
+      "Tern batch 19 · B · probe-equivalence masks non-code without moving an offset :: the probe-equivalence mask",
+      "Tern batch 19 · B12 · strip-markup removes an element whatever the case of the tag it is asked for :: stripElement",
       "build-docs --check reds each planted drift class by name :: env.buildDocsDriftProbe provided to the runner",
       ".gitignore — the trio un-ignore is not justified by a claim the exports contradict :: .gitignore readable",
       "A biome override may not lower a rule the top level makes an error :: env.biomeCoverage provided to the runner",
@@ -120,6 +123,8 @@
       "Rebase-safe — a rebase that drops a quoted verdict says so, and only then :: the quoted-verdict guard is wired into this lane",
       "Rebase-safe — a regenerator-owned golden is GENERATED only when the rebuild can restore it (REBASE-SAFE) :: the golden-ownership cores are wired into this lane",
       "Rebase-safe — every stopped commit is resolved, and an emptied commit is skipped (REBASE-SAFE) :: the stop driver is wired into this lane",
+      "Rebase-safe --earn — a corpus golden is GENERATED only when this host holds every input, and a stale stamp is earned, never copied (REBASE-SAFE) :: the earn cores are wired into this lane",
+      "Rebase-safe — a provenance ledger auto-resolved to the base keeps every record the BRANCH added for a fixture it holds (Wren #11126, #6546) :: the record carry is wired into this lane",
       "Rebase-safe — the REAL generated set covers every docs/ builder (REBASE-SAFE) :: the real generated set is wired into this lane",
       "Rebase-safe — the generated/source classifier fails CLOSED (REBASE-SAFE) :: rebase classifier is wired into this lane",
       "Rebase-safe — the porcelain parse keeps the first path intact (REBASE-SAFE) :: porcelain parser is wired into this lane",
@@ -227,7 +232,8 @@
       "BADGE Item 17 · render chips, legends and series keys carry their registry disc (§🎫) :: render builders and MetricRegistry co-loaded",
       "verdict-emit — makeVerdict REFUSES an invalid object, and aggregateChildren obeys §3d :: env.toolSources and env.Verdict provided to the runner",
       "net-bound — an EMPTY client-bound env var keeps the cap, never removes it :: env.toolSources provided to the runner",
-      "write-root — a SYMLINKED checkout is the same checkout, not a mismatch :: env.toolSources provided to the runner"
+      "write-root — a SYMLINKED checkout is the same checkout, not a mismatch :: env.toolSources provided to the runner",
+      "Tern batch 26 · V5 · three ECG verdicts count what they did not measure (F4, F5, F6) :: the selftest legs"
     ],
     "corpusPins": [
       "HRVDex recording block — startEpochMs earliest, spanDays ≥ 0 (VII §1) :: HRVDex recording block (committed Welltory CSV)",

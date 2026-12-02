@@ -318,3 +318,21 @@ def test_the_run_is_bounded_by_the_configured_max_run_sec(tmp_path):
         after = _t.monotonic()
     deadline = next(c for c in seen if c["op"] == "harvest")["args"][3]
     assert before + 120 <= deadline <= after + 120, f"deadline {deadline} is not now+max_run_sec"
+
+
+# ── Tern batch 42, H2: the manual pull reads the nightly loop's rule ────────────────────────────────
+def test_a_barren_manual_pull_is_not_ok(tmp_path, monkeypatch):
+    """F2: a walk that found nothing reported `ok`. The nightly loop calls the same blob `barren`."""
+    _stub(monkeypatch, harvest=lambda *a, **k: _res(files=0, nights=0, nights_on_card=None))
+    app, cfg, st, *_ = _mk(tmp_path)
+    cfg["cpap"] = dict(CFG)
+    status, body = _post(app, {"scope": "last"})
+    assert status == 200 and body["ok"] is False and body["state"] == "barren"
+    assert st["cpap"]["state"] == "barren", "the monitor shows the state the nightly loop would show"
+    assert st["cpap"]["nights_on_card"] is None
+
+
+def test_a_partial_manual_pull_is_no_error(tmp_path, monkeypatch):
+    _stub(monkeypatch, harvest=lambda *a, **k: _res(files=0, partial=True))
+    status, body = _post(_app(tmp_path), {"scope": "last"})
+    assert status == 200 and body["ok"] is True and body["state"] == "partial"

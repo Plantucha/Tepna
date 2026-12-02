@@ -14,6 +14,7 @@
 #   * timing comes from `sensor_ns`, never a frame index — cadence varies with stream bandwidth.
 
 import datetime as _dt
+import json
 import os
 import struct
 
@@ -400,3 +401,206 @@ def test_first_setting_keeps_a_falsy_first_value():
     # `0` is a legitimate setting value and must NOT be confused with absence — the `or` in the
     # old idiom guarded the LIST, never its contents, and that distinction has to survive.
     assert r2p._first_setting([0, 9]) == 0
+
+
+# ── KNOWN ANSWERS: a test that compares two runs cancels the sign (Tern batch 15, R1-R3 and R6) ─────
+# Every expected value below is computed by hand from the container, never by calling the code under
+# test. `_build` puts frame k at STAMP + 2 s + 2.4 s * k, and a frame's stamp is its LAST sample.
+
+
+def _gyro_frame(ns, vals):
+    """An UNCOMPRESSED GYRO frame (frame_type 0), int16 x, y, z per sample, no trailing bytes."""
+    body = b"".join(struct.pack("<hhh", *v) for v in vals)
+    return bytes([pmd.GYRO]) + struct.pack("<Q", ns) + b"\x00" + body
+
+
+def test_R1_every_row_is_stamped_from_the_device_clock_in_2026_with_the_shift_added(tmp_path):
+    res = r2p.convert(_write(tmp_path, _build(nframes=1)))
+    stamps = [r[0] for r in res["rows"]]
+    assert stamps[-1] == _dt.datetime(2026, 8, 3, 12, 1, 22), "the last sample IS the frame stamp"
+    assert stamps[0] == _dt.datetime(2026, 8, 3, 12, 1, 21, 923077), "four 1/52 s steps earlier"
+    assert res["rows"][0][1] == 839073681923076923, "the device's own nanoseconds, exactly"
+    shifted = r2p.convert(_write(tmp_path, _build(nframes=1), "S.REC"), tz_offset_min=-240)
+    assert shifted["rows"][-1][0] == _dt.datetime(2026, 8, 3, 8, 1, 22), "the offset is ADDED, minus four hours"
+    assert shifted["rows"][-1][1] == 839073682000000000
+
+
+def test_R3_the_header_rate_sets_the_sample_spacing_and_the_stream_default_is_only_a_fallback(tmp_path):
+    ns = [r[1] for r in r2p.convert(_write(tmp_path, _build(nframes=1)))["rows"]]
+    assert [b - a for a, b in zip(ns, ns[1:])] == [19230769, 19230770, 19230769, 19230769], (
+        "1/52 s, not the ACC default"
+    )
+    # a header with no rate falls back to the stream's own nominal rate
+    bare = bytearray(_build(nframes=1))
+    bare[0x26:0x2A] = bytes([0x7F, 0x00, 0x00, 0x00])  # the rate TLV becomes an unknown id, so none is read
+    res = r2p.convert(_write(tmp_path, bytes(bare), "B.REC"))
+    assert res["header"]["fs"] is None
+    nom = pmd.SAMPLE_HZ[pmd.ACC]
+    got = [r[1] for r in res["rows"]]
+    assert got[-1] - got[0] == round(4 * 1e9 / nom) and nom != 52
+
+
+def test_R2_the_spacing_of_a_frame_follows_the_previous_frame_stamp(tmp_path):
+    """Two frames 97.5 ms apart with five samples each: the device's own step is 19.5 ms, inside 10 % of
+    the nominal 19.23 ms, so the second frame is back-timed by 19.5 ms and not by the nominal step."""
+    t0 = _dt.datetime.fromisoformat(STAMP) + _dt.timedelta(seconds=2)
+    data = _header(rate=52, res=16, ch=3) + _acc_frame(_ns(t0)) + _acc_frame(_ns(t0) + 97_500_000)
+    rows = r2p.convert(_write(tmp_path, data))["rows"]
+    second = [r[1] for r in rows[5:]]
+    assert [b - a for a, b in zip(second, second[1:])] == [19_500_000] * 4
+    first = [r[1] for r in rows[:5]]
+    assert first[-1] - first[0] == 76_923_077, "the first frame has no predecessor and uses the nominal step"
+
+
+def test_R2_the_gyro_scale_comes_from_the_header_range_and_resolution(tmp_path):
+    hdr = _header(rate=52, res=16, ch=3) + bytes([0x02, 0x01]) + struct.pack("<H", 500)
+    t0 = _dt.datetime.fromisoformat(STAMP) + _dt.timedelta(seconds=2)
+    data = hdr + _gyro_frame(_ns(t0), [(16384, -16384, 1)] * 5)
+    res = r2p.convert(_write(tmp_path, data, "G.REC"))
+    assert res["meas"] == "gyro"
+    assert res["rows"][0][2] == (250.0, -250.0, 500 / 32768), "500 dps over 2^15 counts, per axis"
+    # no range setting: the stream's own default range applies
+    res2 = r2p.convert(
+        _write(tmp_path, _header(rate=52, res=16, ch=3) + _gyro_frame(_ns(t0), [(16384, 0, 0)] * 5), "G2.REC")
+    )
+    assert res2["rows"][0][2][0] == 2000 * 16384 / 32768
+
+
+def test_R6_the_written_rows_carry_the_decoded_values_as_text_in_psl_column_order(tmp_path):
+    res = r2p.convert(_write(tmp_path, _build(nframes=1)))
+    dest = str(tmp_path / "o.txt")
+    r2p.write_psl(res, dest)
+    lines = open(dest).read().splitlines()
+    assert lines[1] == "2026-08-03T12:01:21.923;839073681923076923;10;20;1000"
+    assert lines[5] == "2026-08-03T12:01:22.000;839073682000000000;14;24;1004"
+    # a scaled (float) value is written to whole units, never as a repr; no range setting means the default 2000 dps
+    t0 = _dt.datetime.fromisoformat(STAMP) + _dt.timedelta(seconds=2)
+    g = r2p.convert(
+        _write(tmp_path, _header(rate=52, res=16, ch=3) + _gyro_frame(_ns(t0), [(16384, -16384, 1)] * 5), "G.REC")
+    )
+    gd = str(tmp_path / "g.txt")
+    r2p.write_psl(g, gd)
+    assert open(gd).read().splitlines()[1].endswith(";1000;-1000;0")
+
+
+def _delta_acc_frame(ns, count=4, pad=0, cut=0, keep=None):
+    """A COMPRESSED ACC frame (frame_type 0x80): one 3 x 16-bit reference sample, then ONE block of
+    `count` samples with 8-bit deltas, then `pad` stray 0xab bytes. `cut` drops that many bytes off the
+    end of the block, which makes the block shorter than its own header says. `keep` keeps only that many
+    payload bytes, so a value under 6 cuts the reference sample itself. Decodes to 1 + count samples."""
+    ref = struct.pack("<hhh", 100, 200, 300)
+    block = bytes([8, count]) + bytes([1, 2, 3] * count)
+    payload = ref + block
+    if cut:
+        payload = payload[:-cut]
+    if keep is not None:
+        payload = payload[:keep]
+    return bytes([pmd.ACC]) + struct.pack("<Q", ns) + b"\x80" + payload + b"\xab" * pad
+
+
+def _delta_file(*frames):
+    return _header(rate=52, res=16, ch=3) + b"".join(frames)
+
+
+_T0 = _dt.datetime.fromisoformat(STAMP) + _dt.timedelta(seconds=2)
+
+
+@pytest.mark.parametrize("pad", [0, 1, 2, 3, 4])
+def test_R4_a_delta_frame_with_up_to_four_stray_trailing_bytes_still_decodes_whole(tmp_path, pad):
+    """Stray bytes after a delta block read as a second block header, which the decoder refuses; the
+    converter then trims one byte at a time. Four stray bytes need three trims and leave one, which is
+    too short to be a header. Each frame is 5 samples; 0xab (171) is a delta size past the 16-bit reference."""
+    data = _delta_file(_delta_acc_frame(_ns(_T0), pad=pad), _delta_acc_frame(_ns(_T0) + 100_000_000, pad=pad))
+    res = r2p.convert(_write(tmp_path, data))
+    assert len(res["rows"]) == 10
+    assert res["warnings"] == []
+
+
+def test_R4_five_stray_trailing_bytes_are_one_more_than_the_trims_can_remove_and_say_so(tmp_path):
+    data = _delta_file(_delta_acc_frame(_ns(_T0)), _delta_acc_frame(_ns(_T0) + 100_000_000, pad=5))
+    res = r2p.convert(_write(tmp_path, data))
+    assert len(res["rows"]) == 5, "the first frame only: the padded frame is a gap, not a guess"
+    assert len(res["warnings"]) == 1
+    assert res["warnings"][0].startswith("frame 1 @0x")
+
+
+def test_R5_a_frame_cut_inside_its_reference_sample_is_counted_as_a_gap_and_the_next_keeps_nominal_spacing(tmp_path):
+    """Frame B keeps 3 of its 6 reference bytes. The decoder returns no samples and no error, and the
+    converter counts a gap. Frame C then has NO good predecessor but A. C stamps 99 ms after B, which would
+    give a 19.8 ms step (inside 10 % of nominal 19.23 ms) if B had been kept as the predecessor, and the
+    nominal 19.23 ms step when the previous GOOD frame, A, is the predecessor."""
+    a = _ns(_T0)
+    data = _delta_file(
+        _delta_acc_frame(a),
+        _delta_acc_frame(a + 2_400_000_000, keep=3),
+        _delta_acc_frame(a + 2_499_000_000),
+    )
+    res = r2p.convert(_write(tmp_path, data))
+    assert len(res["rows"]) == 10, "frames A and C, five samples each"
+    assert res["warnings"] == ["1 frame(s) decoded to nothing (treated as gaps, not filled)"]
+    c = [r[1] for r in res["rows"][5:]]
+    assert c[-1] - c[0] == 76_923_077, "back-timed by the nominal step, not by the 19.8 ms the gap implies"
+
+
+def test_R5_a_block_shorter_than_its_header_says_is_named_by_frame_and_offset_not_counted_as_nothing(tmp_path):
+    data = _delta_file(_delta_acc_frame(_ns(_T0)), _delta_acc_frame(_ns(_T0) + 100_000_000, cut=3))
+    res = r2p.convert(_write(tmp_path, data))
+    assert len(res["rows"]) == 5
+    assert len(res["warnings"]) == 1
+    assert res["warnings"][0].startswith("frame 1 @0x")
+    assert "truncated" in res["warnings"][0]
+
+
+def test_R7_main_reports_the_span_and_the_delivered_rate_of_the_rows_it_wrote(tmp_path, capsys):
+    """Three 5-sample frames 2.4 s apart: the first row sits 76.923 ms before the first frame stamp, so
+    the span is 4.8 + 0.076923 = 4.88 s over 14 intervals = 2.87 Hz."""
+    rec = _write(tmp_path, _build(nframes=3))
+    assert r2p.main([rec]) == 0
+    rep = json.loads(capsys.readouterr().out)
+    assert rep["n_samples"] == 15
+    assert rep["span_sec"] == 4.88
+    assert rep["delivered_fs"] == 2.87
+    assert rep["first_row"] == "2026-08-03T12:01:21.923077"
+    assert rep["last_row"] == "2026-08-03T12:01:26.800000"
+
+
+def test_R7_a_single_row_has_a_zero_span_and_no_delivered_rate_rather_than_a_division(tmp_path, capsys):
+    data = _header(rate=52, res=16, ch=3) + _acc_frame(_ns(_T0), n=1)
+    assert r2p.main([_write(tmp_path, data)]) == 0
+    rep = json.loads(capsys.readouterr().out)
+    assert rep["n_samples"] == 1
+    assert rep["span_sec"] == 0.0
+    assert rep["delivered_fs"] is None
+
+
+def test_R8_the_default_output_sits_beside_the_rec_with_a_txt_suffix_and_an_explicit_out_wins(tmp_path, capsys):
+    rec = _write(tmp_path, _build(nframes=1), "night.v2.REC")
+    assert r2p.main([rec]) == 0
+    rep = json.loads(capsys.readouterr().out)
+    assert rep["out"] == str(tmp_path / "night.v2.txt")
+    assert os.path.exists(rep["out"])
+    other = str(tmp_path / "chosen.psl")
+    assert r2p.main([rec, "--out", other]) == 0
+    assert json.loads(capsys.readouterr().out)["out"] == other
+    assert os.path.exists(other)
+
+
+def test_R8_a_rec_with_no_rows_reports_no_output_and_exits_one(tmp_path, capsys):
+    assert r2p.main([_write(tmp_path, b"\x00" * 64)]) == 1
+    rep = json.loads(capsys.readouterr().out)
+    assert rep["out"] is None
+    assert rep["n_samples"] == 0
+    assert "span_sec" not in rep
+    assert not os.path.exists(str(tmp_path / "ACC.txt"))
+
+
+def _tlv_header(count, sid=0x00):
+    return _header()[: r2p.TLV_AT] + bytes([sid, count]) + struct.pack("<H", 52) * count
+
+
+def test_T_a_header_block_is_read_for_a_count_of_one_to_eight_and_refused_at_zero_and_nine():
+    assert r2p.parse_header(_tlv_header(8))["settings"] == {0x00: [52] * 8}
+    assert r2p.parse_header(_tlv_header(1))["settings"] == {0x00: [52]}
+    assert r2p.parse_header(_tlv_header(9))["settings"] == {}, "past the eight-value bound the block is not a setting"
+    assert r2p.parse_header(_tlv_header(0))["settings"] == {}, "a zero count is a stop, not an empty setting"
+    assert r2p.parse_header(_tlv_header(0))["fs"] is None

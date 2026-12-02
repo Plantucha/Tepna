@@ -932,6 +932,103 @@
       depth: 'advanced',
       evidence: 'heuristic',
       cite: 'Highest T95 over any 30-min rolling window; T95 itself is a threshold statistic (time below 95%)'
+    },
+
+    /* ── ECG CROSS-CONFIRMATION AND THE FULL TABLE'S LAST UNREGISTERED ROWS ───────────────
+       Tern batch 14 rows O-3, O-4 and O-5. Twelve numbers reached a reader with NO entry here: the
+       six tiles of `oxyEcgFusionSection` carried no disc at all, five rows of
+       `buildFullMetricsTable` took the hollow `experimental` fallback with no cite, and `Sample rate`
+       sat in `_META_DENY` beside `date` and `start` although the DSP MEASURES it. A fallback disc is
+       a grade nobody declared, so each number below now carries the tier its own method earns. The
+       fusion numbers are computed in `oxyComputeFusion`; the ECG time-domain values arrive from a
+       paired ECGDex export, which measures them on real RR intervals. */
+    confirmedApnea: {
+      label: 'Confirmed apnea',
+      unit: '',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'experimental',
+      cite: 'Count of ECG-covered desaturations that co-occur with a directionally-consistent heart-rate surge inside an internal lead/trail gate (oxyComputeFusion). The gate widths and the chance-level test are ours; no external study validates this cross-confirmation rule'
+    },
+    ecgRmssd: {
+      label: 'Real rMSSD (ECG)',
+      unit: 'ms',
+      goodDirection: 'up',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'rMSSD over the paired ECGDex export’s RR intervals (Pan–Tompkins R-peaks, Malik correction) — a direct time-domain reading, not the 1 Hz pulse-rate proxy this node computes itself (rmssd)'
+    },
+    ecgMeanHr: {
+      label: 'ECG mean HR',
+      unit: 'bpm',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Mean heart rate over the paired export’s R-peak intervals — a direct reading of detected beats'
+    },
+    ecgSdnn: {
+      label: 'SDNN',
+      unit: 'ms',
+      goodDirection: 'up',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Standard deviation of the paired export’s corrected RR intervals — a direct time-domain reading'
+    },
+    ecgPnn50: {
+      label: 'pNN50',
+      unit: '%',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'measured',
+      cite: 'Share of successive RR differences above 50 ms in the paired export — a direct count over corrected intervals. Sibling of the 1 Hz pNN3 (pnn3), which is a proxy'
+    },
+    ansAgeEcg: {
+      label: 'ANS age (ECG)',
+      unit: 'yr',
+      goodDirection: 'down',
+      depth: 'research',
+      evidence: 'heuristic',
+      cite: 'A population age regression over an rMSSD·SDNN·resting-HR composite, read back as one person’s age. The node’s own projected ANS-age card was removed in 2026-06 for exactly this shape (external review WP-A); the row survives in the full table and is tiered as the age proxy it is'
+    },
+    pulseVsEcgHr: {
+      label: 'Pulse vs ECG HR',
+      unit: 'bpm',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Difference between two measured mean heart rates — the oximeter’s pulse rate and the paired export’s R-peak rate. Arithmetic over two direct readings, with no model between them'
+    },
+    desatArousalLatency: {
+      label: 'Desat→arousal latency',
+      unit: 's',
+      goodDirection: 'down',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'Median lag from a desaturation nadir to its paired heart-rate surge, and the event typing drawn from that lag (oxyComputeFusion). Both the pairing gate and the type boundaries are internal'
+    },
+    hypoxicDosePerEvent: {
+      label: 'Hypoxic dose / event',
+      unit: '%·min',
+      goodDirection: 'down',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'Fixed-94% hypoxic burden divided by an event count — same family as the registered hypoxicBurden (experimental) and no better established'
+    },
+    oscTotalCrossings: {
+      label: 'Total crossings',
+      unit: '',
+      goodDirection: 'down',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'Total envelope crossings over the oscillation episodes — the same internal oscillation family as oscIndex and oscPeakCrossings, and no better established'
+    },
+    sampleRate: {
+      label: 'Sample rate',
+      unit: 'Hz',
+      goodDirection: 'up',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Median step between consecutive sample stamps, measured per recording (ctPrec.ctCadenceMs). It was a constant 1 Hz until residue 2026-09-29-oxydex-counts-rows-as-seconds. With no usable stamps the DSP falls back to 1 Hz and marks the source assumed-1Hz, which the row prints beside the number'
     }
   };
 
@@ -1041,6 +1138,21 @@
     'rsa power': 'rsaPeakPow',
     'flagged windows': 'oscEpisodeCount',
     'peak crossings': 'oscPeakCrossings',
+    /* The fusion tiles and the full table name these metrics in their own words (rows O-3/O-4/O-5).
+       `cvhr index (ecg)` is the registered CVHR index read off real RR instead of the 1 Hz pulse, so
+       it resolves to that entry rather than to an invented tier of its own. */
+    'confirmed apnea': 'confirmedApnea',
+    'cvhr index (ecg)': 'cvhrIndex',
+    'pulse vs ecg hr': 'pulseVsEcgHr',
+    'real rmssd (ecg)': 'ecgRmssd',
+    'desat→arousal latency': 'desatArousalLatency',
+    'hypoxic dose / event': 'hypoxicDosePerEvent',
+    'ecg mean hr': 'ecgMeanHr',
+    sdnn: 'ecgSdnn',
+    pnn50: 'ecgPnn50',
+    'ans age (ecg)': 'ansAgeEcg',
+    'total crossings': 'oscTotalCrossings',
+    'sample rate': 'sampleRate',
     'restless windows': 'restlessWindows',
     'arousal index': 'arousalIndex',
     'total burden': 'hbTotal',
@@ -1194,7 +1306,12 @@
      `minHr + '–' + maxHr` — TWO separately-registered `measured` metrics in one field, which is the
      chart-caption rule (§🎫) arriving in a KPI. None of the three is a measurement that can carry one
      tier, so they are denied rather than tiered. Owner-ratified 2026-08-16. */
-  var _META_DENY = { date: 1, start: 1, end: 1, source: 1, 'sample rate': 1, recording: 1, 'active flags': 1, 'best night': 1, 'worst night': 1, 'hr range': 1 };
+  /* `sample rate` LEFT this list on 2026-12-02 (row O-5). It sat here as recording metadata, beside
+     `date` and `start`, from when the row printed a constant 1 Hz. The DSP now MEASURES the cadence
+     from the stamps, so the row is a number a reader can be wrong about, and it carries a tier like
+     every other measured number (CLAUDE.md §🎫). The rest of this list renders a date, a filename,
+     a flag list or two separate metrics in one field — none is one measurement. */
+  var _META_DENY = { date: 1, start: 1, end: 1, source: 1, recording: 1, 'active flags': 1, 'best night': 1, 'worst night': 1, 'hr range': 1 };
 
   /* badgeForLabel(label, fallback) → '<span class="ev …">' | '' — the zero-touch
    hook the render helpers call to place an evidence dot IMMEDIATELY BEFORE any label

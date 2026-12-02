@@ -381,7 +381,11 @@ export function verdictObject(summary, { dir, commit, commitReason, at } = {}) {
   const band = summary ? summary.verdict : 'NO DATA';
   const scored = summary ? summary.records || 0 : 0;
   const expected = summary && summary.recordsExpected ? summary.recordsExpected : scored;
-  const status = !scored || band === 'NO DATA' ? 'NOT_RUN' : band === 'CONSISTENT' ? 'PASS' : 'FAIL';
+  /* No manifest ⇒ recordsExpected is null and `expected` above falls back to `scored`, so the population
+     would read complete (excluded 0) over a corpus of unknown size. A met band over an unsized corpus is
+     UNKNOWN, never PASS; a missed band stays FAIL, since no unseen record can undo the miss. */
+  const unsized = scored > 0 && !(summary && summary.recordsExpected);
+  const status = !scored || band === 'NO DATA' ? 'NOT_RUN' : band === 'CONSISTENT' ? (unsized ? 'UNKNOWN' : 'PASS') : 'FAIL';
   const m = summary && summary.sensitivityPct != null && summary.ppvPct != null ? Math.min(summary.sensitivityPct, summary.ppvPct) : null;
   const partial = summary && summary.partialCorpus ? ' (PARTIAL CORPUS: ' + scored + ' of ' + expected + ' records — not the published 48-record figure)' : '';
   return makeVerdict({
@@ -411,9 +415,11 @@ export function verdictObject(summary, { dir, commit, commitReason, at } = {}) {
     reason:
       status === 'PASS'
         ? null
-        : status === 'NOT_RUN'
-          ? 'no MIT-BIH record scored' + (dir ? ' under ' + dir : ' — records absent (100 % local; nothing is downloaded)')
-          : band + ' — min(Se, PPV) = ' + (m == null ? '?' : m.toFixed(3)) + ' % against the pre-stated 99.0 %' + partial,
+        : status === 'UNKNOWN'
+          ? 'corpus size unknown (no manifest): ' + scored + ' records scored, band ' + band + ', and nothing says how many records exist — excluded 0 is not a count'
+          : status === 'NOT_RUN'
+            ? 'no MIT-BIH record scored' + (dir ? ' under ' + dir : ' — records absent (100 % local; nothing is downloaded)')
+            : band + ' — min(Se, PPV) = ' + (m == null ? '?' : m.toFixed(3)) + ' % against the pre-stated 99.0 %' + partial,
     tool: 'tools/ecg-physionet-differential.mjs',
     commit,
     commitReason,
@@ -733,6 +739,12 @@ function selftest() {
   ok('object: CONSISTENT ⇒ PASS, reason null', vo(99.5, 99.5, 48, 48).status === 'PASS' && vo(99.5, 99.5, 48, 48).reason === null);
   ok('object: SHORTFALL band ⇒ FAIL naming the band and the min', vo(98, 99.9, 48, 48).status === 'FAIL' && /SHORTFALL.*98\.000/.test(vo(98, 99.9, 48, 48).reason));
   ok('object: DEFECT band ⇒ FAIL naming DEFECT', /DEFECT/.test(vo(94.9, 99.9, 48, 48).reason));
+  ok(
+    'object: no manifest and a met band ⇒ UNKNOWN naming the unknown corpus size, never PASS',
+    vo(99.5, 99.5, 48, null).status === 'UNKNOWN' && /corpus size unknown/.test(vo(99.5, 99.5, 48, null).reason)
+  );
+  ok('object: no manifest and a missed band stays FAIL (an unseen record cannot undo the miss)', vo(98, 99.9, 3, null).status === 'FAIL' && /SHORTFALL/.test(vo(98, 99.9, 3, null).reason));
+  ok('object: a manifest-sized corpus still reads PASS, so the UNKNOWN is the missing manifest and nothing else', vo(99.5, 99.5, 48, 48).status === 'PASS');
   ok(
     'object: a partial corpus is IN the population (3 of 48 ⇒ excluded 45) and named in a FAIL reason',
     vo(98, 99.9, 3, 48).population.excluded === 45 && /PARTIAL CORPUS/.test(vo(98, 99.9, 3, 48).reason)

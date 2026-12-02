@@ -33,7 +33,10 @@ import {
   resolvePlan as rebaseResolvePlan,
   rebuildAdvice as rebaseRebuildAdvice,
   driveRebaseStops as rebaseDriveStops,
-  trackedOracle as rebaseTrackedOracle
+  trackedOracle as rebaseTrackedOracle,
+  corpusOracle as rebaseCorpusOracle,
+  staleStamps as rebaseStaleStamps,
+  carryBranchRecords as rebaseCarryBranchRecords
 } from '../tools/rebase-safe.mjs';
 /* AND THIS IMPORT IS ITSELF AN ASSERTION. `tools/pr-compliance.mjs` ended in a bare
    `process.exit(main())`, so importing it ran the whole gate and exited the importer before the
@@ -96,7 +99,8 @@ import { parseStamps as tpParseStamps, STAMP_ROOTS as TP_ROOTS, STAMP_FILES as T
 import { docsConstantsPins, pinnedByDocsConstants, resolveSourcedClaim } from '../tools/claim-source.mjs';
 import * as claimSource from '../tools/claim-source.mjs';
 import { CHECKS as DOCS_CONSTANTS_CHECKS } from '../tools/docs-constants.mjs';
-import { elementBlocks, stripTags } from '../tools/strip-markup.mjs';
+import * as probeEquivalence from '../tools/probe-equivalence.mjs';
+import { elementBlocks, stripElement, stripTags } from '../tools/strip-markup.mjs';
 /* The node-lane dissent core, imported so the suite can hold the BROWSER lane's labelling
    (`consensus-dissent.js`) equal to it. Two lanes name the same five abstentions or the suite reds —
    row 2026-11-05-the-two-bundle-workers-still-discard-the-polarity-return. */
@@ -4165,6 +4169,11 @@ async function main() {
     rebaseRebuildAdvice: rebaseRebuildAdvice,
     rebaseDriveStops: rebaseDriveStops,
     rebaseTrackedOracle: rebaseTrackedOracle,
+    /* The --earn rail (walker only): the corpus membership test and the stale-stamp reader. */
+    rebaseCorpusOracle: rebaseCorpusOracle,
+    rebaseStaleStamps: rebaseStaleStamps,
+    /* The ledger auto-resolve keeps the branch's own fixture records (Wren #11126). */
+    rebaseCarryBranchRecords: rebaseCarryBranchRecords,
     /* The gate's own verdict extractor, single-sourced: `rebase-safe` reads a PR body with the same
        parser that judges it, so the two cannot disagree about what a quoted verdict is. */
     prExtractVerdicts: prExtractVerdicts,
@@ -4580,6 +4589,8 @@ async function main() {
       return HOOK_TEXTS;
     },
     jsLex,
+    probeEquivalence, // Tern batch 19 unit B — `stripNonCode` and `batteryIsDegenerate` had no group that executes them
+    stripElement, // the same file's element remover; only its sibling `elementBlocks` was driven before
     // §F1.5 — the TCH golden's input builder, shared with tools/regen-integrator-goldens.mjs
     tchGoldenInputs: (() => {
       try {

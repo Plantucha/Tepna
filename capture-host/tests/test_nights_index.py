@@ -3044,6 +3044,47 @@ def test_a_full_stream_reads_no_wear(tmp_path):
     assert v["coverage"] == 1.0 and v["wear"] is None
 
 
+# ── WHICH FILE THE COVERAGE FIGURE DESCRIBES (Tern N-4, Kestrel #10940) ────────────────────────────
+
+
+def test_a_night_of_three_sessions_says_how_many_files_its_one_coverage_describes(tmp_path):
+    """`coverage` is the LARGEST primary file's own first-to-last span. Only that one file is measured,
+    because a stats pass reads every stamp and the request holds a time budget. So a night of three
+    sessions published a ratio that covered one of them and said nothing about the other two.
+
+    The shape here is the ordinary one: the long session recorded whole, and the two short reconnects
+    around it are torn. `coverage` reads 1.0, which is TRUE of the file it measured and false of the
+    night. Owner ruling 2026-09-17 (ABSENCE IS NULL): reduced coverage ANNOTATES, so the count travels
+    beside the ratio and the surface can state which file the ratio is one of."""
+    nd = tmp_path / "captures" / "2026-11-07"
+    nd.mkdir(parents=True)
+    pre = "Polar_VeritySense_TEST0009_20261107"
+    _stream(nd / f"{pre}180000_PPG.txt", [(0, 600)], start="2026-11-07T18:00:00")
+    _stream(nd / f"{pre}210000_PPG.txt", [(0, 50), (400, 50)], start="2026-11-07T21:00:00")
+    _stream(nd / f"{pre}220000_PPG.txt", [(0, 50), (400, 50)], start="2026-11-07T22:00:00")
+    v = ni.night_entry(str(tmp_path), str(nd), deadline=None)["PPGDex"]
+    assert v["primaries"] == 3, v
+    assert v["coverage"] == 1.0 and v["fragments"] == 1, (v, "the measured file is the whole one")
+    assert v["span_s"] == 599.0, (v, "and the span is that file's own, not the 4 h the three cover")
+
+
+def test_a_single_session_night_and_an_unmeasured_one_carry_no_count_to_explain(tmp_path):
+    """One primary file needs no annotation: "1 of 1" would sit on every ordinary night and state
+    nothing. Where nothing was measured there is no ratio to qualify either, so the count is `null` --
+    never 0 and never 1. The page's guard reads `primaries > 1`, so both arms must be distinguishable
+    from a night of three."""
+    nd = _desk_night(tmp_path, [("18:00:00", 0)], segments=((0, 300),))
+    assert ni.night_entry(str(tmp_path), str(nd), deadline=None)["PPGDex"]["primaries"] == 1
+    other = tmp_path / "flat"
+    flat = other / "captures" / "2026-11-07"
+    flat.mkdir(parents=True)
+    (flat / "Polar_VeritySense_TEST0009_20261107180000_PPG.txt").write_text(
+        "Phone timestamp;x\n2026-11-07T18:00:00.000;1\n"
+    )
+    v = ni.night_entry(str(other), str(flat), deadline=None)["PPGDex"]
+    assert v["coverage"] is None and v["primaries"] is None, v
+
+
 # ── the wear read: one case per mutant that mutate-diff found on #4556 ─────────────────────────────────
 def test_worn_changes_reads_a_crlf_file_with_padded_cells_and_worn_in_the_last_column(tmp_path):
     p = tmp_path / "WORN.csv"
