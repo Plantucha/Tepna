@@ -155,6 +155,42 @@ const FIXTURES = [
     }
   },
   {
+    // CPAP-CLOCK-CONSUMER §4 — the committed synthetic twin that CARRIES a clock companion. The corpus
+    // fixtures carry none, so they keep rung none; this one pins rung 1, the sign and the zone term
+    // through the headless compute, with the device axis unchanged (board #9704). The companion is synthetic: the
+    // offset (+1305.9 s) and zones (−240 device, −300 host) are the 20261127 values of board #9606.
+    name: 'cpapdex_synthetic_clock_golden.node-export.json',
+    builtFrom: ['cpapdex-dsp.js'],
+    newRecord: {
+      added: '2026-12-01',
+      note: 'Committed SYNTHETIC twin carrying a tepna.cpap-clock/1 companion (CPAP-CLOCK-CONSUMER §4). Pins rung measured-disciplined, the subtracted sign and the −60 min zone term through CPAPDex.compute, with the device axis unchanged.',
+      inputs: []
+    },
+    build: () => {
+      const set = CpapDsp._synthEdfSet({ oxi: true, cs: true });
+      const th = set.PLD || set.BRP || set.SA2;
+      const devS = (th.clock.t0Ms + 240 * 60000) / 1000;
+      const companion = CpapDsp.parseClockCompanion(
+        {
+          schema: 'tepna.cpap-clock/1',
+          night: 'synthetic',
+          offsetSec: 1305.9,
+          reason: null,
+          deviceZoneMin: -240,
+          hostZoneMin: -300,
+          windowDeviceEpochS: [devS - 21600, devS + 21600],
+          anchors: 680,
+          spanS: 43000,
+          measuredAtMs: th.clock.t0Ms + 9 * 3600000,
+          hostSync: { rows: 360, absoluteOkRows: 360, held: true, references: ['PPS'], stratumMax: 1, rootDispersionMsMax: 0.3 },
+          hostSyncReason: null
+        },
+        'Tepna_CPAPCLOCK.json'
+      );
+      return ctx.CPAPDex.compute({ edfSets: [set], clockCompanions: [companion] });
+    }
+  },
+  {
     name: 'cpapdex_synthetic_multinight_golden.node-export.json',
     builtFrom: ['cpapdex-dsp.js'],
     build: () => {
