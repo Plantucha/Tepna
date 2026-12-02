@@ -136438,6 +136438,222 @@
       );
     });
 
+    /* ── THE COHORT-POOL PAGES' VM REALM (Shrike MUT-2026-12-01-INDEX-analysis-pool) ────────────────
+       The five `*-analysis.js` pages that own a worker pool were executed by NO group: the delegation
+       registry only greps them for a kernel call. A comparison inside a page body is exactly what a grep
+       cannot see. `_poolPage` runs a page's shipped text in a `new Function` realm with DOM, storage,
+       IndexedDB and Worker stubbed (nothing boots a worker), appends a test hook INSIDE the page IIFE
+       (the page keeps its closure; the hook only reads and writes it), and hands back that hook.
+       Both lanes: it needs `env.sources` only, never `fs` or `vm`. Start: Shrike's work/an37/probe.mjs. */
+    function _poolPage(file, hook) {
+      var srcs = env.sources || {};
+      var page = srcs[file];
+      var stats = srcs['analysis-stats.js'];
+      if (!page || !stats) return null;
+      var els = {};
+      function ctxStub() {
+        return new Proxy(
+          {
+            measureText: function () {
+              return { width: 10 };
+            }
+          },
+          {
+            get: function (o, p) {
+              return p in o ? o[p] : function () {};
+            },
+            set: function () {
+              return true;
+            }
+          }
+        );
+      }
+      function element() {
+        return {
+          textContent: '',
+          innerHTML: '',
+          className: '',
+          disabled: false,
+          value: '',
+          checked: false,
+          style: new Proxy(
+            {},
+            {
+              get: function () {
+                return '';
+              },
+              set: function () {
+                return true;
+              }
+            }
+          ),
+          width: 800,
+          height: 400,
+          getContext: function () {
+            return ctxStub();
+          },
+          addEventListener: function () {},
+          removeEventListener: function () {},
+          toBlob: function () {},
+          click: function () {},
+          appendChild: function () {},
+          getBoundingClientRect: function () {
+            return { left: 0, top: 0, width: 800, height: 400 };
+          },
+          querySelector: function () {
+            return element();
+          },
+          querySelectorAll: function () {
+            return [];
+          }
+        };
+      }
+      var box = {};
+      new Function('globalThis', stats)(box);
+      var doc = {
+        getElementById: function (id) {
+          if (!els[id]) els[id] = element();
+          return els[id];
+        },
+        createElement: function () {
+          return element();
+        },
+        addEventListener: function () {},
+        body: element(),
+        documentElement: element()
+      };
+      var store = {};
+      var win = { AnalysisStats: box.AnalysisStats, __T: null };
+      win.window = win;
+      win.self = win;
+      var tail = page.lastIndexOf('})();');
+      if (tail < 0) return null;
+      var code = page.slice(0, tail) + '\n' + hook + '\n' + page.slice(tail);
+      new Function('window', 'self', 'document', 'AnalysisStats', 'navigator', 'performance', 'localStorage', 'indexedDB', 'Worker', 'Blob', 'URL', code)(
+        win,
+        win,
+        doc,
+        box.AnalysisStats,
+        { hardwareConcurrency: 4, userAgent: 'pool-realm' },
+        {
+          now: function () {
+            return 0;
+          }
+        },
+        {
+          getItem: function (k) {
+            return Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null;
+          },
+          setItem: function (k, v) {
+            store[k] = String(v);
+          },
+          removeItem: function (k) {
+            delete store[k];
+          }
+        },
+        {
+          open: function () {
+            throw new Error('pool-realm: no idb');
+          }
+        },
+        function () {
+          throw new Error('pool-realm: no worker');
+        },
+        function () {},
+        {
+          createObjectURL: function () {
+            return 'blob:pool';
+          },
+          revokeObjectURL: function () {}
+        }
+      );
+      if (!win.__T || win.__T.err) return { err: win.__T ? win.__T.err : 'hook did not run' };
+      win.__T.el = function (id) {
+        return doc.getElementById(id);
+      };
+      return win.__T;
+    }
+    var _POOL_HOOK = {
+      hf: 'try { window.__T = { setPts: function (p) { PTS = p; }, analyze: analyze, result: function () { return RESULT; } }; } catch (e) { window.__T = { err: String(e) }; }',
+      ch: 'try { window.__T = { setState: function (r, s, mn) { ROWS = r; SUBJ = s; minNights = mn; }, analyze: analyze, result: function () { return RESULT; } }; } catch (e) { window.__T = { err: String(e) }; }'
+    };
+
+    group('hrv-confound-analysis page · mutation-kill · the AHI < 5 healthy reference (Shrike HF7)', 'hrv-confound-analysis · pool-realm · mutation-kill · §∅', function (T) {
+      var P = _poolPage('hrv-confound-analysis.js', _POOL_HOOK.hf);
+      if (!P) {
+        T.skip('hrv-confound-analysis.js is readable in this lane', 'not in env.sources, or its IIFE tail moved');
+        return;
+      }
+      T.ok('the page executes in the realm and hands its hook back', !P.err, P.err || '');
+      if (P.err) return;
+      /* HF7 :466-468 — `p.ahi < 5` → `p.ahi <= 5`. An AHI of exactly 5 is the mild-OSA floor, graded
+         `mild` by `sevOf`; the age reference is fitted on patients with NO apnoea. Mutant: the reference
+         fits on the AHI-5 patient too, so `ref.n` grows and every age-adjusted figure shifts. */
+      function cohort(ahiOfFirst) {
+        var pts = [];
+        for (var i = 0; i < 40; i++) {
+          var age = 22 + ((i * 7) % 62);
+          var ahi = i === 0 ? ahiOfFirst : (i * 3) % 40;
+          pts.push({ age: age, ahi: ahi, rmssd: 58 - age * 0.32 - ahi * 0.28 + ((i % 5) - 2) * 2.5, sev: ahi < 5 ? 'none' : ahi < 15 ? 'mild' : ahi < 30 ? 'mod' : 'severe', cpap: i % 3 === 0 });
+        }
+        return pts;
+      }
+      function run(pts) {
+        P.setPts(pts);
+        P.analyze();
+        return P.result();
+      }
+      var at5 = cohort(5);
+      var below = at5.filter(function (p) {
+        return p.ahi < 5;
+      }).length;
+      var atOrBelow = at5.filter(function (p) {
+        return p.ahi <= 5;
+      }).length;
+      T.ok('anti-vacuity · the cohort has patients at exactly 5 that the two comparisons separate', atOrBelow > below && below >= 3, JSON.stringify({ below: below, atOrBelow: atOrBelow }));
+      var r5 = run(at5);
+      T.eq('🔴 HF7 · the healthy reference holds ONLY patients with AHI below 5 — one at exactly 5 stays out', r5.ref.n, below);
+      T.eq('HF7 · the age-adjusted AUC is the one fitted on that reference (hand-planted `<= 5` reads 0.843 here)', +r5.aucAdj.toFixed(2), 0.8);
+      var r4 = run(cohort(4));
+      T.eq('HF7 · CONTROL · the same patient at AHI 4 IS healthy, so the reference gains exactly one', r4.ref.n, below + 1);
+    });
+
+    group('cgm-hrv-coupling-analysis page · mutation-kill · a paired delta needs both arms (Shrike CH1)', 'cgm-hrv-coupling-analysis · pool-realm · mutation-kill · §∅', function (T) {
+      var P = _poolPage('cgm-hrv-coupling-analysis.js', _POOL_HOOK.ch);
+      if (!P) {
+        T.skip('cgm-hrv-coupling-analysis.js is readable in this lane', 'not in env.sources, or its IIFE tail moved');
+        return;
+      }
+      T.ok('the page executes in the realm and hands its hook back', !P.err, P.err || '');
+      if (P.err) return;
+      function row(o) {
+        var r = { seed: 0, age: 50, glyc: 'normal', arc: 'fast', night: 0, ahi: 10, gluc: 'flat', cpap: false, rmssd: 40, gMean: 100, gCV: 12, nHypo: null, nHypoWin: null, dawn: null };
+        Object.keys(o).forEach(function (k) {
+          r[k] = o[k];
+        });
+        return r;
+      }
+      function run(rows) {
+        P.el('gvar').value = 'gMean';
+        P.setState(rows, [{ seed: 0, glyc: 'normal', age: 50, nights: rows }], 3);
+        P.analyze();
+        return P.result().hypo;
+      }
+      /* CH1 :491 — `if (hyp.length && flat.length)` → `if (hyp.length)`. `mean([])` is 0, so a patient
+         with hypo nights and NO flat night would publish the hypo level as a contrast. */
+      var hypoOnly = [];
+      for (var i = 0; i < 4; i++) hypoOnly.push(row({ night: i, ahi: 10 + i, gluc: 'hypo', nHypo: 1, nHypoWin: 1, rmssd: 40 + i, gCV: 11 + i }));
+      var h = run(hypoOnly);
+      T.eq('🔴 CH1 · a patient with four hypo nights and NO flat night pairs nowhere', h.pairedPatients, 0);
+      T.eq('CH1 · ...so the median rMSSD delta is absent (null), never the hypo level against a zero mean', h.medianDeltaRmssd, null);
+      T.eq('CH1 · ...and the median CV delta is absent too', h.medianDeltaCV, null);
+      var both = hypoOnly.concat([row({ night: 4, ahi: 14, gluc: 'flat', nHypo: 0, nHypoWin: 0, rmssd: 38, gCV: 9 })]);
+      var b = run(both);
+      var hyMean = (40 + 41 + 42 + 43) / 4;
+      T.eq('CH1 · CONTROL · with one flat night the same patient pairs', b.pairedPatients, 1);
+      T.ok('CH1 · CONTROL · ...and the rMSSD delta is the hypo mean minus the flat mean', Math.abs(b.medianDeltaRmssd - (hyMean - 38)) < 1e-9, String(b.medianDeltaRmssd));
+    });
+
     group('resp-acc-analysis app · mutation-kill · 7 real survivors of the least-exercised file of the sweep', 'resp-acc-analysis-app · mutation-kill · absence · §∅', function (T) {
       var app = (env.sources || {})['resp-acc-analysis-app.js'] || '';
       if (!app) {
