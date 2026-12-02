@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="17d06280dbc2" data-compute-hash="2ca172cffb27">
+<html lang="en" data-manifest-hash="2ac935edddef" data-compute-hash="7cbb43cd7236">
 <head>
 <!--
   CPAPDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-1jzVwkI1MT5YI/yHixdQMgKWMduI/vDiWSSZKkcgxKk=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-G3CHfgda7hNrHZfkG23EK9EDocxQtmgGhbaXePhb75I=' 'sha256-Hjjq/dyCl54f7PO5KlTqSvb1kgh7Gm/NWD/7cWt770E=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-ZmbS45VAhtSwx4FsDl5bHNV5Wwx7pLEeXzgUTewwpR4=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-d5zPfuxw/aX+FLxtKpSJP7q1Wh2EUoQ/HC6BDzoqxJk=' 'sha256-en+jxvZuIudKgHjNv7RA94JLmc65XqYpeCBz5jvCZuo=' 'sha256-gzMSVeRjxsEaaMxOAOo+vnjU+FI6yIfYHbeieQtZ14c=' 'sha256-otJpzsyX//Juj5QK36oGeBPUcuyX0XmlwzmYzuV48jA=' 'sha256-q+9Pi8P82VAsmuUsUZSYpk/lZhxNb3pOE67DCzZzKTA=' 'sha256-rGLXpq6j83e52OeAgGBacK4aHjjThJi9JZ+3sNfxISw=' 'sha256-tNA+Z0bcxEDDSAtStUUWR6iaE5gbxxPZMmCJPSWoD0o=' 'sha256-uHCIYK0VFoAHUV7O0Tf+ty3eYxF8sNy3/yyfQM29B7Y='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-1jzVwkI1MT5YI/yHixdQMgKWMduI/vDiWSSZKkcgxKk=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-Hjjq/dyCl54f7PO5KlTqSvb1kgh7Gm/NWD/7cWt770E=' 'sha256-IUiWAG/urJxXLAvi4o8p6WyIGtD2O8NmPGBBP1KiGI8=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-ZmbS45VAhtSwx4FsDl5bHNV5Wwx7pLEeXzgUTewwpR4=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-d5zPfuxw/aX+FLxtKpSJP7q1Wh2EUoQ/HC6BDzoqxJk=' 'sha256-en+jxvZuIudKgHjNv7RA94JLmc65XqYpeCBz5jvCZuo=' 'sha256-gzMSVeRjxsEaaMxOAOo+vnjU+FI6yIfYHbeieQtZ14c=' 'sha256-otJpzsyX//Juj5QK36oGeBPUcuyX0XmlwzmYzuV48jA=' 'sha256-q+9Pi8P82VAsmuUsUZSYpk/lZhxNb3pOE67DCzZzKTA=' 'sha256-rGLXpq6j83e52OeAgGBacK4aHjjThJi9JZ+3sNfxISw=' 'sha256-tNA+Z0bcxEDDSAtStUUWR6iaE5gbxxPZMmCJPSWoD0o=' 'sha256-uHCIYK0VFoAHUV7O0Tf+ty3eYxF8sNy3/yyfQM29B7Y='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>CPAPDex — PAP Therapy Analyzer · v3.3.0</title>
@@ -5570,13 +5570,13 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     W(evs != null, 'no ganglior_events[] — nothing to fuse (a metrics-only summary export is valid but contributes no events)');
     // clock placement: needs a floating t0 OR events carrying absolute tMs
     const t0 = json.recording && json.recording.startEpochMs != null ? json.recording.startEpochMs : json.startEpochMs != null ? json.startEpochMs : json.t0Ms;
-    const hasAbs = Array.isArray(evs) && evs.some((e) => e && typeof e.tMs === 'number');
-    W(typeof t0 === 'number' || hasAbs, 'no recording.startEpochMs and no event carries absolute tMs — events cannot be placed on the clock (date unknown, never fabricated)');
+    const hasAbs = Array.isArray(evs) && evs.some((e) => e && Number.isFinite(e.tMs));
+    W(Number.isFinite(t0) || hasAbs, 'no recording.startEpochMs and no event carries absolute tMs — events cannot be placed on the clock (date unknown, never fabricated)');
     (Array.isArray(evs) ? evs : []).forEach((e, i) => {
       E(e && typeof e === 'object', 'ganglior_events[' + i + '] is not an object');
       if (!e || typeof e !== 'object') return;
       E(typeof e.impulse === 'string' && e.impulse !== '', 'ganglior_events[' + i + '] missing impulse');
-      E(typeof e.t === 'string' || typeof e.tMs === 'number', 'ganglior_events[' + i + '] needs t "HH:MM:SS" or absolute tMs');
+      E(typeof e.t === 'string' || Number.isFinite(e.tMs), 'ganglior_events[' + i + '] needs t "HH:MM:SS" or absolute tMs');
       W(e.conf == null || (typeof e.conf === 'number' && e.conf >= 0 && e.conf <= 1), 'ganglior_events[' + i + '] conf should be 0..1 or null');
       W(typeof e.t !== 'string' || /^\d{1,2}:\d{2}(:\d{2})?$/.test(e.t), 'ganglior_events[' + i + '] t "' + e.t + '" is not HH:MM[:SS]');
     });
