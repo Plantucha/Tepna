@@ -259,7 +259,7 @@ def test_a_delta_over_a_missing_edge_is_None_never_zero():
     assert r2.snapshot()["witness_start_delta_s"] is None, "no trigger mark ⇒ no delta"
 
 
-def test_the_snapshot_carries_EXACTLY_the_sixteen_keys_a_reader_JOINS_ON():
+def test_the_snapshot_carries_EXACTLY_the_nineteen_keys_a_reader_JOINS_ON():
     """The gap-accounting line and the acquisition envelope read this record by KEY. A renamed key
     is an absent measurement to every consumer, and it raises nothing (Tern E1 and E2)."""
     r = E.EventRecorder()
@@ -270,7 +270,10 @@ def test_the_snapshot_carries_EXACTLY_the_sixteen_keys_a_reader_JOINS_ON():
         "events_subscribe",
         "events_notifications",
         "events_rows",
+        "events_record_error",
+        "events_record_errors",
         "zle_edges",
+        "zle_value",
         "zle_rising_host",
         "zle_falling_host",
         "zle_rising_report",
