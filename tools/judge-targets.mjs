@@ -429,12 +429,17 @@ export function verdict(rows, pop, opts = {}) {
   const reasons = [...absent.map((n) => `${n}: the manifest names it and this scan never read it`), ...excluded];
   let status = 'PASS';
   let reason = null;
-  if (absent.length || examined.length === 0) {
-    status = 'NOT_RUN';
-    reason = `no adopted judge row was examined — ${reasons.join('; ')}`;
-  } else if (bad.length) {
+  /* A contradiction on an examined row is a finding whatever else went unread, so FAIL comes first.
+     NOT_RUN is for examining nothing; a scan that read some rows and missed others is a SHORTFALL. */
+  if (bad.length) {
     status = 'FAIL';
     reason = `${bad.length} adopted judge tool(s) still hand a child the checkout they live in: ${bad.map((b) => `${b.name} — ${b.msg}`).join('; ')}`;
+  } else if (examined.length === 0) {
+    status = 'NOT_RUN';
+    reason = `no adopted judge row was examined — ${reasons.join('; ')}`;
+  } else if (absent.length) {
+    status = 'SHORTFALL';
+    reason = `${absent.length} adopted judge row(s) were never read, so the scan covers ${examined.length} of ${eligible} — ${reasons.join('; ')}`;
   }
   return makeVerdict({
     gate: GATE,
@@ -639,6 +644,13 @@ function selftest() {
   const v3 = verdict(rows, { adopted: ['a.mjs', 'c.mjs'], readings: {} }, { commit: 'deadbeef' });
   ok(v3.status === 'PASS' && v3.population.excluded === 1, 'an abstaining row is excluded, not read as agreement');
   ok(/c\.mjs: this scan abstains/.test(v3.result.unexaminable[0]), 'and the excluded row is named with its reason');
+  const v3f = verdict(rows, { adopted: ['b.mjs', 'zzz.mjs'], readings: {} }, { commit: 'deadbeef' });
+  ok(v3f.status === 'FAIL' && v3f.result.contradictions === 1, 'a contradiction on an examined row fails even when another adopted row was never read');
+  const v3s = verdict(rows, { adopted: ['a.mjs', 'zzz.mjs'], readings: {} }, { commit: 'deadbeef' });
+  ok(
+    v3s.status === 'SHORTFALL' && v3s.population.checked === 1 && v3s.population.eligible === 2 && v3s.result.contradictions === 0,
+    'one row read and one never read is a SHORTFALL over the examined row, never NOT_RUN'
+  );
   const v4 = verdict([], { adopted: ['a.mjs'], readings: {} }, { commit: 'deadbeef' });
   ok(v4.status === 'NOT_RUN' && /a\.mjs: the manifest names it/.test(v4.reason) && v4.result === null, 'an adopted row this scan never read examined nothing, and carries no number');
   const v5 = verdict([rows[2]], { adopted: ['c.mjs'], readings: {} }, { commit: 'deadbeef' });
