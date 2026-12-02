@@ -66,23 +66,32 @@ export function bundleNames(index) {
 export function classify(rootPages, sets, exclusions) {
   const declared = new Set();
   for (const list of Object.values(sets)) for (const n of list) declared.add(n);
-  const globs = [];
-  const literals = new Set();
+  const keys = [];
   const reasonless = [];
   for (const [k, why] of Object.entries(exclusions)) {
-    if (!String(why || '').trim()) reasonless.push(k);
-    if (k.includes('*')) globs.push(new RegExp('^' + k.split('*').map(escapeRe).join('.*') + '$'));
-    else literals.add(k);
+    const hasReason = Boolean(String(why || '').trim());
+    if (!hasReason) reasonless.push(k);
+    const re = k.includes('*') ? new RegExp('^' + k.split('*').map(escapeRe).join('.*') + '$') : null;
+    keys.push({ test: (f) => (re ? re.test(f) : f === k), hasReason });
   }
   const excluded = [];
   const unclassified = [];
   const scanned = [];
+  /* A page that only a reason-less key excludes was examined and found wanting: it is one of the
+     pages the FAIL is about, so the population counts it as checked, never as excluded. */
+  const reasonlessPages = [];
   for (const f of rootPages) {
     if (declared.has(f)) scanned.push(f);
-    else if (literals.has(f) || globs.some((g) => g.test(f))) excluded.push(f);
-    else unclassified.push(f);
+    else {
+      const hits = keys.filter((k) => k.test(f));
+      if (!hits.length) unclassified.push(f);
+      else {
+        excluded.push(f);
+        if (!hits.some((k) => k.hasReason)) reasonlessPages.push(f);
+      }
+    }
   }
-  return { scanned, excluded, unclassified, reasonless };
+  return { scanned, excluded, unclassified, reasonless, reasonlessPages };
 }
 
 function headCommit() {
@@ -122,6 +131,10 @@ export function readRepo(root = ROOT) {
 export function buildVerdict(r, { commit, at } = {}) {
   const eligible = r.rootPages.length;
   const bad = r.unclassified.length + r.reasonless.length;
+  /* checked = every page this gate examined and judged: the declared pages, plus the bad pages the
+     verdict is about (in no set, or excused only by a reason-less key). Only a page excluded WITH a
+     reason sits outside the population. */
+  const checked = r.scanned.length + r.unclassified.length + (r.reasonlessPages || []).length;
   const reasons = [];
   if (r.unreadable.length) reasons.push('unreadable declaration(s): ' + r.unreadable.join(', '));
   if (r.unclassified.length) reasons.push(r.unclassified.length + ' root page(s) in no declared set: ' + r.unclassified.join(', '));
@@ -130,7 +143,7 @@ export function buildVerdict(r, { commit, at } = {}) {
   return Verdict.make({
     gate: 'no-network-surface-parity',
     status,
-    population: { checked: r.scanned.length, eligible, excluded: eligible - r.scanned.length },
+    population: { checked, eligible, excluded: eligible - checked },
     criterion: { name: 'root_pages_in_no_declared_set', threshold: 0, unit: 'pages', direction: 'lte' },
     result: { unclassified: r.unclassified.length, reasonless: r.reasonless.length, scanned: r.scanned.length, excluded: r.excluded.length },
     evidence: ['no-network.html', 'tools/no-network-surface-parity.mjs', 'provenance/index.json'],
@@ -168,6 +181,21 @@ if (IS_MAIN && process.argv.includes('--selftest')) {
   ok('a glob exclusion matches by suffix', c1.excluded.includes('thing.src.html'));
   ok('AN UNDECLARED PAGE IS NAMED, which is the whole check', c1.unclassified.join(',') === 'NEW.html');
   ok('a reason-less exclusion is named too', classify([], {}, { 'x.html': '  ' }).reasonless.join(',') === 'x.html');
+  const c2 = classify(['x.html'], {}, { 'x.html': '' });
+  ok('a page excused only by a reason-less key is listed as such', c2.reasonlessPages.join(',') === 'x.html');
+  const v2 = buildVerdict({ ...c2, unreadable: [], rootPages: ['x.html'] }, { commit: 'deadbeef', at: '2026-01-01T00:00:00Z' });
+  ok(
+    'A REASON-LESS EXCLUSION FAILS OVER THE PAGE IT EXAMINED: checked 1 of 1, excluded 0',
+    v2.status === 'FAIL' && v2.population.checked === 1 && v2.population.excluded === 0,
+    JSON.stringify(v2.population)
+  );
+  const vU = buildVerdict({ ...classify(['in.html', 'NEW.html'], { a: ['in.html'] }, {}), unreadable: [], rootPages: ['in.html', 'NEW.html'] }, { commit: 'deadbeef', at: '2026-01-01T00:00:00Z' });
+  ok('an undeclared page is counted as checked, because the FAIL is about it', vU.status === 'FAIL' && vU.population.checked === 2 && vU.population.excluded === 0, JSON.stringify(vU.population));
+  ok(
+    'a page excluded WITH a reason stays out of the population',
+    buildVerdict({ ...classify(['in.html', 'out.html'], { a: ['in.html'] }, { 'out.html': 'r' }), unreadable: [], rootPages: ['in.html', 'out.html'] }, { commit: 'deadbeef' }).population.excluded ===
+      1
+  );
   ok('a glob never swallows a different suffix', !classify(['a.src.htm'], {}, { '*.src.html': 'r' }).excluded.length);
 
   /* THE PLANT: the real repo must read clean, and one invented page must red it. A check that
