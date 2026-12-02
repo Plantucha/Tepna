@@ -708,16 +708,27 @@ async function selftest() {
   const cNo = childRun(sdNoMan, cdNoMan);
   ok('38 CONTROL · no MANIFEST.json exits 2 and writes NO marker, because systemd reports that exit', cNo.status === 2 && !existsSync(join(sdNoMan, '3corner', 'RUN.json')), `exit ${cNo.status}`);
 
+  const idSelf = gitCommit();
+  const idNowhere = gitCommit(dir);
+  const namesItself = idSelf.commit === null ? typeof idSelf.commitReason === 'string' && idSelf.commitReason.length > 0 : /^[0-9a-f]{7,40}$/.test(idSelf.commit);
+  const saysWhyNot = idNowhere.commit === null && typeof idNowhere.commitReason === 'string' && idNowhere.commitReason.length > 0;
+  ok('39 the commit is read from the TOOL directory, and a null one carries its reason', namesItself && saysWhyNot, `self ${JSON.stringify(idSelf)} / outside ${JSON.stringify(idNowhere)}`);
+
   console.log(fail === 0 ? `\n  all ${pass} selftests passed` : `\n  ${pass} passed, ${fail} failed`);
   if (fail > 0) process.exit(1);
 }
 
-function gitSha() {
+/* THE COMMIT IS THIS TOOL'S CODE IDENTITY, so it is read from the tool's OWN directory. The daemon
+   runs this file with the stitched tree as its cwd, where a bare `rev-parse` either names another
+   checkout's HEAD or throws — and the throw used to leave `commit: null` with nothing beside it, which
+   the verdict contract refuses. A null commit now carries the reason it is null. */
+function gitCommit(dir = ROOT) {
   try {
     const { execFileSync } = require('child_process');
-    return execFileSync('git', ['rev-parse', '--short', 'HEAD'], { encoding: 'utf8', timeout: 5000 }).trim() || null;
-  } catch {
-    return null;
+    const sha = execFileSync('git', ['-C', dir, 'rev-parse', '--short', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 5000 }).trim();
+    return sha ? { commit: sha, commitReason: undefined } : { commit: null, commitReason: 'git named no HEAD for the tool directory' };
+  } catch (e) {
+    return { commit: null, commitReason: `git would not read the tool directory: ${String((e && e.code) || (e && e.message) || e).slice(0, 80)}` };
   }
 }
 
@@ -742,7 +753,7 @@ function main() {
           criterion: { name: 'per-night TCH aggregation', threshold: 6, unit: 'tools', direction: 'eq' },
           result: { model: 'per-night-then-aggregate' },
           evidence: ['tools/stitch-31d-run.mjs'],
-          producedBy: { tool: 'tools/stitch-31d-run.mjs', commit: gitSha() },
+          producedBy: { tool: 'tools/stitch-31d-run.mjs', ...gitCommit() },
           at: utcNow(),
           scope: 'internal'
         },
