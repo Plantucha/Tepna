@@ -567,7 +567,7 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           # DELIBERATELY 3.13 AND NOT THE BOX'S 3.14. The mutant GENERATOR is the gate, and
-          # requirements-dev.txt pins `mutmut==3.8.1` exactly because two generators disagree on the
+          # requirements-dev.txt pins `mutmut==3.9.0` exactly because two generators disagree on the
           # mutant set. An interpreter change is the same hazard by another route, and nothing here
           # has measured mutmut's mutant set under 3.14. Moving THIS pin is its own unit:
           # generate on a known-clean module under both, diff the sets, then re-baseline survivors.
@@ -600,7 +600,11 @@ jobs:
           # construction mutant, and `tools/mutate.py devfloors --only 'devfloors.x*survey*'` decides
           # 14 of 14 where the old pair decided none). They still move together, because the PAIR is
           # the hazard — a runner that cannot read a mutant reports NOT_RUN, which is not a verdict.
-          pip install pytest==9.2.0 mutmut==3.8.1 hypothesis shellcheck-py
+          # 3.8.1 → 3.9.0 moved on 2026-12-02 under the same read, recorded in requirements-dev.txt:
+          # `tools/mutate_set.py` read 141 of 141 declared modules under each version — a byte-
+          # identical ordered mutant list, 80772 mutants each side, 0 moved — and 3.9.0 reads the
+          # public `item.nodeid` as 3.8.1 does.
+          pip install pytest==9.2.0 mutmut==3.9.0 hypothesis shellcheck-py
           pip install -r requirements.txt
       - name: Mutate only what this PR changed
         # `tools/mutate.py` shells out to `.venv/bin/python`; on the runner the venv is the ambient
