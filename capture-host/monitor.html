@@ -2059,10 +2059,13 @@ function nightFiles(n, node, rec, dev){
        from covered ones: night 2026-11-22 read ECGDex coverage 99.9 % while `_ECGRUNS` said 31 min
        unmeasured. The companion is DERIVED from each ingest file by the writer's rule and taken only
        from the night's `sidecars` list, so a sidecar of a stream this node was not handed stays out. */
-    /* OxyDex is NOT in the list: no writer leaves a `_SPO2RUNS.csv` (`RUN_MIN_BY_STREAM` and
-       `COUNTER_GAP_STREAMS` carry no `spo2` key; 0 of the last 30 night folders on vigil hold one, Heron's
-       count on #6539). The ring's SpO2 stream has no validity companion, which is a gap of its own. */
-    const SIDE_NODES = ['ECGDex', 'PPGDex', 'MotionDex'];
+    /* OXYDEX JOINED ON 2026-12-02. `Spo2CsvWriter` now leaves a `_SPO2RUNS.csv` beside the ring's
+       stream (writers._ClockGapSidecar), so the node has a companion to hand over. The rule there is
+       the CLOCK and not the value: `RUN_MIN_BY_STREAM` still carries no `spo2` key, because an SpO2
+       percent is an integer a steady sleeper holds for minutes, and the table beside `CLOCK_GAP_MIN_S`
+       measures the 611 physiologic spans a stuck rule would publish over 68 night folders. Until that
+       writer existed the ring's stream was the fleet's one stream with no validity companion. */
+    const SIDE_NODES = ['ECGDex', 'PPGDex', 'MotionDex', 'OxyDex'];
     const mate = SIDE_NODES.includes(node) ? SIDE(n).filter(sc => typeof sc === 'string' && ingest.some(f => {
       const m = /^(.*)\.(txt|csv)$/.exec(f);
       return m !== null && (sc === m[1] + 'RUNS.' + m[2] || sc === m[1] + 'SEAMS.' + m[2]);

@@ -2130,3 +2130,135 @@ def test_a_span_reportable_ONLY_BY_MERGING_reads_its_window_at_the_MERGE_not_at_
             "none",
         ]
     ], _rows(sc.path)
+
+
+# ── CLOCK_GAP_RULE · absence on the ring's stamped ~1 Hz SpO2 stream (decision, board #11414) ────────
+#
+# The ring drops a ROW, never a value. A census over all 68 night folders on the capture-host read 0
+# blank `Oxygen Level` cells in 1,514,501 rows, and 611 constant runs reach T_STUCK while every one of
+# them holds a value in 93-98 % SpO2. No value rule can judge this column, so this sidecar judges the
+# stamps. Every test below plants a KNOWN gap, for the reason the top of this file states.
+
+
+def _clock(tmp_path, offsets_s, name="ring_SPO2.csv", **kw):
+    """Feed stamps at `offsets_s` seconds from T0, close, and return the sidecar with its own path."""
+    sc = writers._ClockGapSidecar(str(tmp_path / name), "spo2", **kw)
+    for s in offsets_s:
+        sc.stamp_step(T0 + _dt.timedelta(seconds=s))
+    sc.close()
+    return sc, sc.path
+
+
+def test_a_three_second_stamp_step_writes_one_row_that_counts_the_absent_rows(tmp_path):
+    """The minimum gap is 3 s, so 2 -> 5 is the first step that publishes. It holds 2 absent rows."""
+    sc, p = _clock(tmp_path, [0, 1, 2, 5])
+    (row,) = _rows(p)
+    assert (row[1], row[4], row[5], row[6], row[7]) == ("spo2", "2", "3000.0", "1", "clock-gap")
+    assert float(row[3]) - float(row[2]) == 3000.0, "`value` and `first_index` bracket the gap in ms"
+    assert "examined=3 rows=1 unexamined=1 backward=0 errors=0" in open(p).read()
+
+
+def test_the_jitter_band_under_three_seconds_writes_nothing_and_the_next_gap_still_does(tmp_path):
+    """Steps of 0 s and 2 s nearly cancel over the census (29,241 and 31,303 of 1,514,501 rows), so
+    they are the poll jitter of a 1 Hz loop. A 2 s minimum would publish 31,538 jitter rows per 68
+    nights. The 4 -> 7 step is the control: a rule that matched nothing would also write no row."""
+    sc, p = _clock(tmp_path, [0, 2, 2, 4, 7])
+    assert [r[5] for r in _rows(p)] == ["3000.0"]
+    assert (sc.steps, sc.runs) == (4, 1), "a step under the minimum is EXAMINED, never skipped"
+
+
+def test_the_first_stamp_has_nothing_to_step_from_and_is_never_a_gap(tmp_path):
+    """A file's first row cannot be late. Counting it as a gap would open every night with one."""
+    sc, p = _clock(tmp_path, [0])
+    assert _rows(p) == []
+    assert "examined=0 rows=0 unexamined=1" in open(p).read()
+
+
+def test_a_backward_stamp_is_counted_and_writes_no_row(tmp_path):
+    """A host clock that steps back is never absence. `backward` says the file saw one, and the next
+    step runs from the backward stamp rather than from the high-water mark."""
+    sc, p = _clock(tmp_path, [0, 10, 4, 5])
+    assert [r[4] for r in _rows(p)] == ["9"], "only the 0 -> 10 gap publishes, holding 9 absent rows"
+    assert (sc.steps, sc.backward) == (2, 1)
+    assert "backward=1" in open(p).read()
+
+
+def test_a_fractional_gap_counts_whole_periods_only(tmp_path):
+    """3.5 s holds 2 absent rows at 1 Hz, not 2.5: `n_samples` counts ROWS, and `dur_ms` the duration."""
+    sc, p = _clock(tmp_path, [0, 3.5])
+    (row,) = _rows(p)
+    assert (row[4], row[5]) == ("2", "3500.0")
+
+
+def test_the_minimum_gap_is_a_parameter_and_the_header_names_the_value_in_force(tmp_path):
+    """A reader of the file must not have to guess the cut. A 5 s step is silent under a 10 s minimum."""
+    sc, p = _clock(tmp_path, [0, 5, 16], min_gap_s=10)
+    assert [(r[4], r[5]) for r in _rows(p)] == [("10", "11000.0")]
+    assert "min_gap_s=10 period_s=1" in open(p).read()
+
+
+def test_a_resumed_clock_gap_file_writes_no_second_header_and_its_first_stamp_is_unexamined(tmp_path):
+    """A reconnect reopens the file. The 1 -> 600 step crosses the resume, so the sidecar judges it
+    never: the rows between the two runs are the writer's absence, not the ring's."""
+    _clock(tmp_path, [0, 1])
+    sc, p = _clock(tmp_path, [600, 601])
+    text = open(p).read()
+    assert text.count("Phone timestamp;stream;") == 1
+    assert text.count("rule=clock-gap min_gap_s=") == 1
+    assert _rows(p) == []
+    assert text.rstrip().endswith("examined=1 rows=0 unexamined=1 backward=0 errors=0")
+
+
+def test_the_clock_gap_file_is_named_from_the_last_dot_and_a_name_with_no_dot_gets_a_suffix(tmp_path, monkeypatch):
+    """`a.b/ring_SPO2.csv` keeps its directory, and a name with no dot takes `RUNS` at its end."""
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "a.b").mkdir()
+    named = writers._ClockGapSidecar("a.b/ring_SPO2.csv", "spo2")
+    assert named.path == "a.b/ring_SPO2RUNS.csv"
+    named.close()
+    sc = writers._ClockGapSidecar("f", "spo2")
+    assert sc.path == "fRUNS"
+    sc.close()
+    assert open("fRUNS").read().startswith("# stream=spo2 rule=clock-gap ")
+
+
+def test_a_clock_gap_file_that_cannot_open_counts_one_error_and_takes_no_step(tmp_path):
+    """A sidecar is an annotation. One that cannot open must never stop the night's capture."""
+    sc = writers._ClockGapSidecar(str(tmp_path / "absent-dir" / "ring_SPO2.csv"), "spo2")
+    assert (sc._fh, sc.errors) == (None, 1)
+    sc.stamp_step(T0)
+    sc.close()
+    assert (sc.steps, sc.runs, sc.unexamined, sc.errors) == (0, 0, 0, 1)
+
+
+def test_a_clock_gap_write_that_raises_is_counted_and_never_ends_the_recording(tmp_path):
+    sc = writers._ClockGapSidecar(str(tmp_path / "x_SPO2.csv"), "spo2")
+    real = sc._fh
+
+    class _Boom:
+        def write(self, _):
+            raise OSError("disk")
+
+        def close(self):
+            raise OSError("disk")
+
+    sc._fh = _Boom()
+    sc.stamp_step(T0)
+    sc.stamp_step(T0 + _dt.timedelta(seconds=4))
+    sc.stamp_step(T0 + _dt.timedelta(seconds=8))
+    assert (sc.errors, sc.runs, sc.steps) == (2, 0, 2)  # each failed write counts once
+    sc.close()
+    assert sc.errors == 3 and sc._fh is None
+    sc.stamp_step(T0 + _dt.timedelta(seconds=12))  # a closed sidecar takes no more steps
+    assert sc.steps == 2
+    real.close()
+
+
+def test_the_clock_gap_sidecar_builds_none_of_the_stuck_rules_run_state(tmp_path):
+    """No value rule can read this column, so `feed` is never wired here. The deque and the per-channel
+    run state of the `stuck` rule are deliberately absent, and an edit that feeds a sample trips this."""
+    sc = writers._ClockGapSidecar(str(tmp_path / "s_SPO2.csv"), "spo2")
+    for attr in ("_open", "_idx", "_recent", "min_run", "klass"):
+        assert not hasattr(sc, attr), f"the stuck rule's `{attr}` is not built on a clock-gap sidecar"
+    assert "spo2" not in RUN_MIN_BY_STREAM, "no value rule reads the ring's SpO2 column"
+    sc.close()

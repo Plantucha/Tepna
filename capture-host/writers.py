@@ -142,6 +142,29 @@ COUNTER_GAP_STREAMS = ("muse", "musemotion")
 # false label on a true measurement.
 COUNTER_GAP_BASIS = {"muse": "packet-counter", "musemotion": "record-index"}
 
+# ── THE CLOCK-GAP RULE — absence on a stamped ~1 Hz stream, in the same RUNS file shape ─────────────
+# The ring's SpO2 CSV carries one stamped row per valid reading at about 1 Hz. No column on it can
+# carry a run rule: SpO2 is an integer percent that a healthy sleeper HOLDS for minutes, so the `stuck`
+# rule would read physiology as absence here — the error §∅ names on ACC, inverted the same way.
+#
+# MEASURED on vigil 2026-12-02 over all 68 night folders that hold a ring SpO2 file: 63 files,
+# 1,514,501 rows, 74,568 constant runs. 611 runs reach T_STUCK (0.819 % of runs), and every one of
+# them holds a value in 93-98 — 96 ×462, 95 ×75, 97 ×65, 98 ×7, 93 ×1, 94 ×1. Two end at end of file.
+# Run length reads p50 10, p90 41, p99 178, p99.9 569, max 2384 rows, so no cut separates a held link
+# from a steady sleeper. T_STUCK on this column publishes 611 spans of ordinary nocturnal SpO2.
+#
+# WHAT THIS STREAM DROPS IS A ROW. The same census read 0 blank `Oxygen Level` cells in 1,514,501
+# rows, so the writer's absent-value path never fired: the ring sends nothing rather than an
+# out-of-range value, and its absence is a stamp that never arrived.
+#
+# THE MINIMUM IS 3 s BECAUSE THE JITTER BAND ENDS AT 2 s. Stamp steps over the census: 0 s ×29,241
+# (1.93 %), 1 s ×1,453,659 (95.99 %), 2 s ×31,303 (2.07 %), 3 s ×133, 4 s ×26, 5 s ×17, largest 500 s,
+# 0 backward. The 0 s and 2 s counts nearly cancel, so they are the poll jitter of a 1 Hz loop rather
+# than absence, and a 2 s minimum would publish 31,538 jitter rows per 68 nights. At 3 s the rule
+# publishes 235 spans carrying 2,816 absent rows, of which 45 spans reach 10 s and one reaches 500 s.
+CLOCK_GAP_RULE = "clock-gap"
+CLOCK_GAP_MIN_S = 3
+
 # ── BRACKETING — the sidecar EMITS THE MEASUREMENT and names nothing (owner ruling D5, 2026-09-19) ────
 # What shipped for one afternoon (#2675) named two kinds from the morning's finger-off capture: `absence`
 # (value 100 ⇒ no finger) and `in-wear-rail` (0 / 199). The evening's pre-registered capture on a WORN
@@ -2000,6 +2023,90 @@ class _CounterGapSidecar(_RunSidecar):
             self._fh.write(
                 f"# final rule={COUNTER_GAP_RULE} examined={self.steps} rows={self.runs} "
                 f"unexamined={self.unexamined} errors={self.errors}\n"
+            )
+            self._fh.close()
+        except Exception:  # noqa: BLE001 - closing an annotation cannot fail a night
+            self.errors += 1
+        finally:
+            self._fh = None
+
+
+class _ClockGapSidecar(_RunSidecar):
+    """CLOCK_GAP_RULE: a stamped ~1 Hz stream judged by its own stamps, in the `_RunSidecar` file shape.
+
+    It writes the same columns to the same `<base>RUNS.csv` and runs its own detector (`stamp_step`), so
+    none of the `stuck` rule's run state is built. `feed` is never called on it: the table above measures
+    why no value rule can read this stream.
+
+    It judges the FILE a consumer opens, so it steps on landed rows only. A row the health object could
+    not persist leaves a gap in the file, and `Spo2CsvWriter.rows_lost` is where that row is counted."""
+
+    def __init__(self, path: str, stream: str, min_gap_s: int = CLOCK_GAP_MIN_S) -> None:
+        base, dot, ext = path.rpartition(".")
+        self.path = f"{base}RUNS.{ext}" if dot else path + "RUNS"
+        self.stream = stream
+        self.min_gap_s = min_gap_s
+        self.runs = 0  # rows written
+        self.errors = 0  # swallowed exceptions, named on the final line
+        self.steps = 0  # stamp steps examined
+        self.unexamined = 0  # rows with no previous stamp to step from (the first row, a resume)
+        self.backward = 0  # a stamp earlier than the one before it: never a gap, and never nothing
+        self._prev_ms: float | None = None
+        resumed = os.path.exists(self.path) and os.path.getsize(self.path) > 0  # the file's own size decides
+        try:
+            self._fh = open(self.path, "a" if resumed else "w", buffering=1 << 16, newline="\n")
+            if not resumed:
+                self._fh.write(
+                    f"# stream={stream} rule={CLOCK_GAP_RULE} min_gap_s={min_gap_s} period_s=1 "
+                    f"value=previous-stamp-ms first_index=this-stamp-ms n_samples=absent-rows "
+                    f"dur_ms=gap\n"
+                )
+                self._fh.write(self.HEADER + "\n")
+        except OSError:
+            self._fh = None  # a sidecar that cannot open must never stop the capture
+            self.errors = 1  # the first and only swallowed error a sidecar that never opened can have
+
+    def stamp_step(self, phone: _dt.datetime) -> None:
+        """One landed row's stamp against the previous landed row's (CLOCK_GAP_RULE).
+
+        A step under `min_gap_s` writes nothing. A longer step writes one row: the previous stamp in
+        `value`, this stamp in `first_index`, the rows the gap holds in `n_samples`, and the gap itself
+        in `dur_ms`. A step BACKWARD is counted and never written — it is a clock correction rather than
+        a dropout, and a negative gap would read as a measurement of absence that nothing observed.
+        O(1) per row: this runs on the notify path."""
+        if self._fh is None:
+            return
+        now_ms = _phone_ms(phone)
+        prev, self._prev_ms = self._prev_ms, now_ms
+        if prev is None:
+            self.unexamined += 1
+            return
+        gap_ms = now_ms - prev
+        if gap_ms < 0:
+            self.backward += 1
+            return
+        self.steps += 1
+        if gap_ms < self.min_gap_s * 1000.0:
+            return
+        absent = int(gap_ms // 1000.0) - 1  # whole periods the gap holds, at the 1 Hz the header names
+        try:
+            self._fh.write(
+                f"{_phone_ts(phone)};{self.stream};{prev:.0f};{now_ms:.0f};{absent};"
+                f"{gap_ms:.1f};1;{CLOCK_GAP_RULE};"
+                f"{BRACKET_UNAVAILABLE}/{BRACKET_UNAVAILABLE};{CONTACT_NONE}\n"
+            )
+            self.runs += 1  # counted once the row is on the file, as `_CounterGapSidecar` counts rows
+        except Exception:  # noqa: BLE001 - an annotation must never end a recording
+            self.errors += 1
+
+    def close(self) -> None:
+        """The final line says the file LOOKED: an empty gap file and one that never ran differ here."""
+        if self._fh is None:
+            return
+        try:
+            self._fh.write(
+                f"# final rule={CLOCK_GAP_RULE} examined={self.steps} rows={self.runs} "
+                f"unexamined={self.unexamined} backward={self.backward} errors={self.errors}\n"
             )
             self._fh.close()
         except Exception:  # noqa: BLE001 - closing an annotation cannot fail a night
@@ -3922,6 +4029,11 @@ class Spo2CsvWriter:
         self._fh = open(path, "a" if _resumed else "w", buffering=1 << 16, newline="\n")
         if not _resumed:
             self._fh.write("Time,Oxygen Level,Pulse Rate,Motion\n")
+        # THE VALIDITY COMPANION (§∅, row `2026-12-02-ring-spo2-stream-has-no-validity-companion`).
+        # Before this the ring's SpO2 was the fleet's one stream with no file beside it, so a reader
+        # could only count rows and could never tell an unmeasured second from a covered one. The rule
+        # is the CLOCK, not the value, and the table beside `CLOCK_GAP_MIN_S` measures why.
+        self._runs = _ClockGapSidecar(path, "spo2")
         self._n = 0
         # WHAT DATES THIS FILE (row `2026-09-22-filename-stamp-still-wrong-for-other-consumers`, part
         # (a)). The session start does not: the ring's name and its envelope both carry the moment the
@@ -3965,6 +4077,7 @@ class Spo2CsvWriter:
                 # health object could not persist left no sample in the file, so it cannot date it
                 self._first_row_ms = _phone_ms(when)
             self._last_row_ms = _phone_ms(when)
+            self._runs.stamp_step(when)  # landed rows only: the sidecar judges the file a reader opens
         now = _time.monotonic()
         if now - self._last_flush >= self._flush_interval:
             self.flush()
@@ -4011,6 +4124,7 @@ class Spo2CsvWriter:
         return self._last_row_ms
 
     def close(self) -> None:
+        self._runs.close()  # the companion's final line states what it examined, even over an empty file
         try:
             self.flush()
             self._fh.close()

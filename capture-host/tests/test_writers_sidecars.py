@@ -1508,3 +1508,50 @@ def test_a_lost_LINK_row_names_the_file_it_was_lost_from(tmp_path, caplog):
     assert said, caplog.records
     assert said[0].startswith(f"{path}: ROW LOST ("), said[0]
     assert "ValueError" in said[0], f"the errno or exception name, not a bare complaint: {said[0]}"
+
+
+# ── The ring's SpO2 stream carries its validity BESIDE it (decision, board #11414) ───────────────────
+
+
+def _gap_rows(text):
+    """Data rows of a RUNS file: `#` comment lines and the column header are not rows."""
+    return [
+        ln.split(";")
+        for ln in text.splitlines()
+        if ln and not ln.startswith("#") and not ln.startswith("Phone timestamp;")
+    ]
+
+
+def test_the_ring_spo2_csv_leaves_a_clock_gap_companion_beside_it(tmp_path):
+    """Every optical stream states its own validity in a `*RUNS` file. The ring's SpO2 column stated
+    none, so a reader could not tell a 10 s dropout from a sleeper holding 96 %. The companion judges
+    the stamps, because the census found no blank value cell to judge: the ring drops a ROW."""
+    p = tmp_path / "ring_SPO2.csv"
+    w = Spo2CsvWriter(str(p), fsync=False)
+    for i in (0, 1, 2, 12):
+        w.write(WHEN + dt.timedelta(seconds=i), 96, 58, 0)
+    w.close()
+    text = (tmp_path / "ring_SPO2RUNS.csv").read_text()
+    assert [(r[1], r[4], r[5], r[7]) for r in _gap_rows(text)] == [("spo2", "9", "10000.0", "clock-gap")]
+    assert "# final rule=clock-gap examined=3 rows=1 unexamined=1 backward=0 errors=0" in text
+
+
+def test_an_empty_spo2_stream_still_leaves_a_companion_that_says_it_looked(tmp_path):
+    """An absent RUNS file reads as "nobody looked". A night with no row must still say `rows=0`."""
+    p = tmp_path / "quiet_SPO2.csv"
+    w = Spo2CsvWriter(str(p), fsync=False)
+    w.close()
+    text = (tmp_path / "quiet_SPO2RUNS.csv").read_text()
+    assert _gap_rows(text) == []
+    assert "# final rule=clock-gap examined=0 rows=0 unexamined=0 backward=0 errors=0" in text
+
+
+def test_a_second_close_of_the_spo2_writer_writes_no_second_final_line(tmp_path):
+    """`close` is idempotent across every writer here, and the companion inherits that: a doubled
+    final line would make a reader count the file's verdict twice."""
+    p = tmp_path / "twice_SPO2.csv"
+    w = Spo2CsvWriter(str(p), fsync=False)
+    w.write(WHEN, 95, 50, 0)
+    w.close()
+    w.close()
+    assert (tmp_path / "twice_SPO2RUNS.csv").read_text().count("# final rule=clock-gap") == 1

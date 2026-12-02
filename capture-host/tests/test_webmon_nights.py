@@ -1722,6 +1722,7 @@ def test_ecg_ppg_and_motion_clicks_carry_their_own_streams_validity_sidecars(tmp
         "Polar_VeritySense_0C301E3F_20260919220000_PPGRUNS.txt",
         "Polar_VeritySense_0C301E3F_20260919220000_ACCRUNS.txt",
         "Polar_H10_02849638_20260919220000_ACCRUNS.txt",
+        "Wellue_O2Ring-S_S8AW2100_20260919220000_SPO2RUNS.csv",
     ]
     (d / "Wellue_O2Ring-S_S8AW2100_20260919220000_SPO2.csv").write_text("Time,SpO2,PR\n")
     for nm in names:
@@ -1752,9 +1753,12 @@ def test_ecg_ppg_and_motion_clicks_carry_their_own_streams_validity_sidecars(tmp
     assert side("e") == sorted(n for n in names if "_ECG" in n or "H10_02849638_20260919220000_ACC" in n)
     assert side("p") == ["Polar_VeritySense_0C301E3F_20260919220000_PPGRUNS.txt"]
     assert side("m") == sorted(n for n in names if "_ACC" in n)
-    # OxyDex gets none: no writer leaves a `_SPO2RUNS.csv`, so the node is not in SIDE_NODES and the
-    # fixture holds no such file. The leg returns with a fixture that matches the writer.
-    assert [os.path.basename(f) for f in got["o"] if "RUNS" in f or "SEAMS" in f] == [], got["o"]
+    # OxyDex joined the list on 2026-12-02: `Spo2CsvWriter` now leaves a `_SPO2RUNS.csv` beside the
+    # ring's stream under the clock-gap rule, so the node reads its own absence spans. It gets that
+    # file and no other stream's.
+    assert [os.path.basename(f) for f in got["o"] if "RUNS" in f or "SEAMS" in f] == [
+        "Wellue_O2Ring-S_S8AW2100_20260919220000_SPO2RUNS.csv"
+    ], got["o"]
 
 
 # ── Tern batch 18 (board #10989): the hand-over, and the cell that names it ───────────────────────
