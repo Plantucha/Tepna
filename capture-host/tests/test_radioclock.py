@@ -21,6 +21,7 @@ import os
 import re
 import struct
 
+import localstamp
 import polar_pmd as pmd
 import pytest
 import radioclock as rc
@@ -914,7 +915,7 @@ def test_A_RUN_ROLLS_A_DEVICES_FILE_AT_MIDNIGHT_SO_NO_FINISHED_NIGHT_STAYS_OPEN(
     that night's folder open (board #3840). Two rows 24 h apart now go to two files."""
     opened = []
 
-    def open_writer(address):
+    def open_writer(address, when):
         opened.append(address)
         return rc.SidecarWriter(str(tmp_path / rc.sidecar_name(f"2026090{len(opened)}T030000", address)))
 
@@ -933,7 +934,7 @@ def test_A_RUN_ROLLS_A_DEVICES_FILE_AT_MIDNIGHT_SO_NO_FINISHED_NIGHT_STAYS_OPEN(
 def test_run_writes_one_file_per_device_and_reports_its_telemetry(tmp_path):
     made = {}
 
-    def open_writer(address):
+    def open_writer(address, when):
         made[address] = rc.SidecarWriter(str(tmp_path / rc.sidecar_name("20260907T030000", address)))
         return made[address]
 
@@ -957,7 +958,7 @@ def test_a_device_that_sends_NO_PMD_FRAME_never_causes_a_file_to_exist(tmp_path)
     measurement — and a different, worse statement than "we have nothing on it"."""
     calls = []
 
-    def open_writer(address):
+    def open_writer(address, when):
         calls.append(address)
         raise AssertionError("must not be called")
 
@@ -971,7 +972,7 @@ def test_the_writers_are_CLOSED_even_when_the_stream_raises(tmp_path):
     Rows buffered and never flushed would lose the tail of every night."""
     opened = []
 
-    def open_writer(address):
+    def open_writer(address, when):
         w = rc.SidecarWriter(str(tmp_path / rc.sidecar_name("s", address)))
         opened.append(w)
         return w
@@ -997,7 +998,7 @@ def test_run_flushes_periodically_so_a_kill_9_does_not_lose_the_whole_night(tmp_
             flushes.append(self.rows)
             super().flush()
 
-    def open_writer(address):
+    def open_writer(address, when):
         return _Counting(str(tmp_path / rc.sidecar_name("s", address)))
 
     acls = tuple((1_051_300_000 + i,) for i in range(5))
@@ -1018,7 +1019,7 @@ def test_the_DEFAULT_flush_interval_is_the_one_a_caller_that_passes_nothing_gets
             super().flush()
 
     acls = tuple((1_051_300_000 + i,) for i in range(64))
-    rc.run(_stream(acls=acls), _collector(), lambda a: _Counting(str(tmp_path / rc.sidecar_name("s", a))))
+    rc.run(_stream(acls=acls), _collector(), lambda a, _when: _Counting(str(tmp_path / rc.sidecar_name("s", a))))
     assert flushes == [64, 64], (
         "the 64th row flushed, and `close` flushed the same 64 again. ONE entry means the close did "
         "it alone, which happens under EVERY interval — so `flushes[0] == 64` asserts nothing"
@@ -1039,7 +1040,7 @@ def test_the_writer_trims_COLUMNS_and_never_CHARACTERS_inside_the_last_one(tmp_p
 
 
 def test_the_missed_anchor_count_reaches_the_caller_as_TELEMETRY(tmp_path):
-    def open_writer(address):
+    def open_writer(address, when):
         return rc.SidecarWriter(str(tmp_path / rc.sidecar_name("s", address)))
 
     got = rc.run(_stream(anchors=((10, 1_000_000), (11, 1_050_000), (15, 1_100_000))), _collector(), open_writer)
@@ -1048,13 +1049,21 @@ def test_the_missed_anchor_count_reaches_the_caller_as_TELEMETRY(tmp_path):
 
 def test_phone_ts_matches_the_writer_the_rest_of_the_corpus_uses():
     """One formatter, not two: the column exists so a reader who only knows *_PMDARRIVAL.csv can read
-    this file, and a second implementation would eventually disagree on a boundary."""
+    this file, and a second implementation would eventually disagree on a boundary.
+
+    🔴 THE FRAME IS ANCHORED ON THE INSTANT BEING ASKED ABOUT — Tern batch 44 K4 F2 (board #11266).
+    This assertion read `rc.phone_ts(ns)` while the parameter had the LIVE zone as its default, so it
+    pinned the rewinding path as this function's answer. A frame anchored on `ns` renders `ns` in the
+    offset in force AT `ns`, which is what `datetime.fromtimestamp` means, so the formatter check is
+    the same check — and it now says nothing about a frame-less call, because there is none."""
     import datetime as _dt
 
     import writers
 
     ns = 1_757_300_000_123_000_000
-    assert rc.phone_ts(ns) == writers._phone_ts(_dt.datetime.fromtimestamp(ns / 1e9))
+    frame = localstamp.CivilFrame(ns / 1e9)
+    assert rc.phone_ts(ns, frame) == writers._phone_ts(_dt.datetime.fromtimestamp(ns / 1e9))
+    assert frame.shifted_rows == 0, "a frame anchored on the instant it renders can never disagree"
 
 
 # ─── feature detection: every way this box cannot, named ─────────────────────────────────────────
@@ -1323,6 +1332,9 @@ def test_main_with_a_capable_box_but_NO_TRAFFIC_still_writes_no_file(tmp_path, c
     with caplog.at_level("INFO"):
         assert rc.main(["--config", cfg], sysfs, probe=lambda i: (rc.NORDIC_COMPANY_ID, 0, None), packets=[]) == 0
     assert "0 row(s)" in caplog.text and "no device" in caplog.text
+    assert "0 civil frame(s) anchored (newest offset none)" in caplog.text, (
+        "a run with no file has no frame, and `none` is not `+0` (K4 F4)"
+    )
     assert not root.exists()
 
 
@@ -1607,7 +1619,7 @@ def test_re_arm_does_NOT_fire_when_the_adapter_is_GOING_AWAY():
 def test_run_CALLS_the_re_arm_and_counts_it(tmp_path):
     calls = []
 
-    def open_writer(address):
+    def open_writer(address, when):
         return rc.SidecarWriter(str(tmp_path / rc.sidecar_name("s", address)))
 
     stream = (
@@ -1623,7 +1635,7 @@ def test_run_CALLS_the_re_arm_and_counts_it(tmp_path):
 def test_run_without_a_re_arm_callback_is_unchanged(tmp_path):
     """Back-compat: the parameter is optional and its absence must not raise on an index packet."""
 
-    def open_writer(address):
+    def open_writer(address, when):
         return rc.SidecarWriter(str(tmp_path / rc.sidecar_name("s", address)))
 
     got = rc.run([(rc.MONITOR_OPCODE_OPEN_INDEX, ADAPTER, b"", 1)] + _stream(), _collector(), open_writer)
@@ -2415,7 +2427,7 @@ def test_the_run_REPORTS_the_absent_stamps_per_reason(tmp_path):
     where the reason is stated for those rows. It is reported per reason for the same purpose the
     column exists: two different absences must not read as one."""
 
-    def open_writer(address):
+    def open_writer(address, when):
         return rc.SidecarWriter(str(tmp_path / rc.sidecar_name("20260907T030000", address)))
 
     stream = [(rc.MONITOR_OPCODE_EVENT, ADAPTER, _le_conn_complete(0x0040, RING), 1)]
@@ -2534,7 +2546,7 @@ def test_a_FALL_BACK_NIGHT_does_not_rewind_the_sidecar_mid_file(tmp_path):
         acls = ((seam_ns - 60_000_000_000,), (seam_ns + 60_000_000_000,))
         name = rc.sidecar_name("20261101T015000", H10)
 
-        def open_writer(address):
+        def open_writer(address, when):
             return rc.SidecarWriter(str(tmp_path / rc.sidecar_name("20261101T015000", address)))
 
         got = rc.run(_stream(acls=acls), _collector(), open_writer)
@@ -2542,8 +2554,10 @@ def test_a_FALL_BACK_NIGHT_does_not_rewind_the_sidecar_mid_file(tmp_path):
         assert got["rows"] == 2
         assert stamps == ["2026-11-01T01:59:00.000", "2026-11-01T02:01:00.000"]
         assert stamps[0] < stamps[1], "a file that rewinds mid-night is the defect this closes"
-        assert rc.phone_ts(seam_ns + 60_000_000_000) == "2026-11-01T01:01:00.000", (
-            "the plant: without the frame the same instant renders an hour back"
+        late = seam_ns + 60_000_000_000
+        assert rc.phone_ts(late, localstamp.CivilFrame(late / 1e9)) == "2026-11-01T01:01:00.000", (
+            "the plant: the same instant in a frame anchored AFTER the seam — which is what the live "
+            "zone, and so the frame-less default this function used to carry, renders — reads an hour back"
         )
         assert got["civil_frame"] == {
             "anchor_epoch_s": (seam_ns - 60_000_000_000) / 1e9,
@@ -2558,11 +2572,223 @@ def test_a_FALL_BACK_NIGHT_does_not_rewind_the_sidecar_mid_file(tmp_path):
 def test_a_run_that_writes_NO_ROW_reports_NO_civil_frame(tmp_path):
     """A frame with no file is a claim about nothing — the same rule as the absent sidecar itself."""
 
-    def open_writer(address):  # pragma: no cover — reaching it would mean a row was written
+    def open_writer(address, when):  # pragma: no cover — reaching it would mean a row was written
         raise AssertionError("no row, so no writer")
 
     got = rc.run(_stream(acls=()), _collector(), open_writer)
     assert got["rows"] == 0 and got["civil_frame"] is None
+    assert got["frames_anchored"] == 0 and got["frames_shifted_rows"] == 0, "no file, no frame, no shift"
+
+
+def _ny_ns(y, m, d, h, mi, fold=0):
+    """A host-clock nanosecond stamp for a civil minute in America/New_York, fold and all."""
+    import datetime as _dt
+    import zoneinfo
+
+    tz = zoneinfo.ZoneInfo("America/New_York")
+    return int(_dt.datetime(y, m, d, h, mi, tzinfo=tz, fold=fold).timestamp()) * 1_000_000_000
+
+
+def test_EACH_FILE_GETS_ITS_OWN_FRAME_so_a_run_that_OUTLIVES_a_transition_stays_civil(tmp_path):
+    """🔴 Tern batch 44 K4 F1/F5/F6 (board #11266), HIGH. The frame was anchored once per RUN, and
+    this service runs for DAYS. A run that opened before the 2026-11-01 fall-back rendered every
+    LATER night in the pre-seam offset too, so each stamp read an hour ahead of the box's own wall
+    clock until the unit was restarted — and the sidecar then joined no sample stream, because
+    `capture._now()` re-anchors at every session. A zone that was reconfigured did the same thing
+    for good (F5), and a resumed file could hold two frames (F6).
+
+    One frame per FILE closes all three: a file keeps the frame anchored on its own first row for its
+    whole life, and a file that closes takes its frame with it, so the next one anchors afresh."""
+    opened = []
+
+    def open_writer(address, when):
+        opened.append(when)
+        return rc.SidecarWriter(str(tmp_path / rc.sidecar_name(when.strftime("%Y%m%dT%H%M%S"), address)))
+
+    with _in_zone("America/New_York"):
+        before = _ny_ns(2026, 10, 31, 23, 0)  # EDT, −0400: the frame the old code kept for the run
+        after = _ny_ns(2026, 11, 2, 12, 0)  # EST, −0500, two civil days later
+        got = rc.run(_stream(acls=((before,), (after,))), _collector(), open_writer)
+    assert got["rows"] == 2 and got["rolled"] == 1
+    assert got["frames_anchored"] == 2, "one per FILE: the first row of each, never one per run"
+    assert [w.strftime("%Y-%m-%dT%H:%M") for w in opened] == ["2026-10-31T23:00", "2026-11-02T12:00"], (
+        "the second file anchors on its OWN first row; in the run's first frame it would read 13:00"
+    )
+    second = tmp_path / rc.sidecar_name("20261102T120000", H10)
+    assert [line.split(";")[0] for line in second.read_text(encoding="utf-8").splitlines()[1:]] == [
+        "2026-11-02T12:00:00.000"
+    ], "the row is in the file's own frame, so it agrees with the box's wall clock on that night"
+    assert got["civil_frame"]["offset_s"] == -18000.0, "the NEWEST file's frame, not the run's first"
+    assert got["frames_shifted_rows"] == 0, (
+        "no row was rendered against a frame the live zone disagreed with: each file re-anchored "
+        "BEFORE the offset it would have disagreed with arrived"
+    )
+
+
+def test_NO_RETIRED_FRAME_TAKES_ITS_SHIFTED_ROWS_WITH_IT_when_its_file_closes(tmp_path):
+    """A frame dies with its file, so the run-wide count has to be accumulated as each one retires.
+    Three fall-back nights, each with one row written after its own seam: the first two frames retire
+    holding one shifted row each, and the live third holds none. A count that only remembers the LAST
+    retirement reads 1, and the operator then reads two of the three nights as untouched."""
+
+    def open_writer(address, when):
+        return rc.SidecarWriter(str(tmp_path / rc.sidecar_name(when.strftime("%Y%m%dT%H%M%S"), address)))
+
+    with _in_zone("America/New_York"):
+        acls = (
+            (_ny_ns(2026, 11, 1, 1, 59),),  # file 1, frame EDT
+            (_ny_ns(2026, 11, 1, 1, 1, fold=1),),  # past the seam, same civil date: written, and counted
+            (_ny_ns(2027, 11, 7, 1, 59),),  # rolls: frame 1 retires with its 1
+            (_ny_ns(2027, 11, 7, 1, 1, fold=1),),  # file 2 counts its own
+            (_ny_ns(2028, 11, 5, 1, 59),),  # rolls: frame 2 retires with its 1
+        )
+        got = rc.run(_stream(acls=acls), _collector(), open_writer)
+    assert got["rows"] == 5 and got["rolled"] == 2 and got["frames_anchored"] == 3
+    assert got["frames_shifted_rows"] == 2, "one from each retired frame; the live third shifted nothing"
+    assert got["civil_frame"]["shifted_rows"] == 0.0, (
+        "the per-frame number is the NEWEST file's own, one level down — it is not the run's total"
+    )
+
+
+def test_the_FILE_NAME_and_its_NIGHT_FOLDER_come_from_the_FRAME_STAMP_not_from_a_second_clock_read(tmp_path):
+    """🔴 Tern batch 44 K4 F3 (board #11266). `main`'s `open_writer` read `datetime.now()` twice —
+    once for `night_dir`, once for the name stamp — while the ROWS came from the frame. Three reads of
+    two clocks could disagree: across a second, across a midnight, and across a DST seam, where the
+    folder and the name could both name a date no row in the file ever claims.
+
+    The row's own stamp is the only clock read now, so this asserts the folder and the name against a
+    row whose civil date is NOT today's. Under two live reads both would name the day the test ran."""
+    sysfs = _sysfs(tmp_path, {"hci1": "28:0C:50:0C:18:FD"})
+    root = tmp_path / "srv"
+    cfg = _cfg_file(tmp_path, dict(CFG, root=str(root)))
+    with _in_zone("America/New_York"):
+        stream = _stream(acls=((_ny_ns(2026, 9, 7, 3, 14),),))
+        assert rc.main(["--config", cfg], sysfs, probe=lambda i: (rc.NORDIC_COMPANY_ID, 0, None), packets=stream) == 0
+    written = list((root / "captures").rglob("*_RADIOCLOCK.csv"))
+    assert len(written) == 1, "one sidecar, beside the night"
+    assert written[0].parent.name == "2026-09-07", "the night folder is the first row's civil date"
+    assert written[0].name == rc.sidecar_name("20260907T031400", H10), "and so is the name, to the second"
+    row = written[0].read_text(encoding="utf-8").splitlines()[1]
+    assert row.startswith("2026-09-07T03:14:00"), "one stamp: the folder, the name and the row agree"
+
+
+def test_the_SUMMARY_LINE_names_the_frame_and_the_rows_the_live_zone_disagreed_with(tmp_path, caplog):
+    """🔴 Tern batch 44 K4 F4 (board #11266). `shifted_rows` reached the returned telemetry and no log
+    line and no column, so the one fact an operator needs about a transition night — the stamps are
+    deliberately an hour from the wall clock, and the file is RIGHT to hold them — was readable only
+    by a caller that kept the dict. `main` discards the dict after one log line, so the line is where
+    it has to be. A run with no row has no frame and says `none`, which is not `+0`."""
+    sysfs = _sysfs(tmp_path, {"hci1": "28:0C:50:0C:18:FD"})
+    root = tmp_path / "srv"
+    cfg = _cfg_file(tmp_path, dict(CFG, root=str(root)))
+    with _in_zone("America/New_York"):
+        seam = _ny_ns(2026, 11, 1, 1, 0, fold=1)
+        stream = _stream(acls=((seam - 60_000_000_000,), (seam + 60_000_000_000,)))
+        with caplog.at_level("INFO"):
+            assert (
+                rc.main(["--config", cfg], sysfs, probe=lambda i: (rc.NORDIC_COMPANY_ID, 0, None), packets=stream) == 0
+            )
+    assert "1 civil frame(s) anchored (newest offset -14400s)" in caplog.text
+    assert "1 row(s) rendered while the live zone disagreed with the file's frame" in caplog.text
+
+
+def test_the_DEFAULT_ROOT_is_srv_tepna_EXACTLY_when_the_config_names_none(tmp_path, monkeypatch):
+    """Diff-scoped survivors `radioclock.x_main__mutmut_66` and `_67` (#6655): every test that drove
+    `main` set `root`, so the default literal `/srv/tepna` answered to nothing. A mutant that wrote
+    `XX/srv/tepnaXX` or `/SRV/TEPNA` kept the suite green, and on the box the collector would write
+    its whole night under a path no reader looks in.
+
+    `night_dir` is the one consumer of that value, so this reads the value it receives. The default
+    root is a REAL path on the capture host, which no test may create, so the recorder stands in."""
+    import writers
+
+    seen = []
+
+    def fake_night_dir(root, when):
+        seen.append(root)
+        return str(tmp_path / "night")
+
+    monkeypatch.setattr(writers, "night_dir", fake_night_dir)
+    (tmp_path / "night").mkdir()
+    sysfs = _sysfs(tmp_path, {"hci1": "28:0C:50:0C:18:FD"})
+    cfg = _cfg_file(tmp_path, CFG)  # CFG carries no `root`
+    stream = _stream(acls=((_ny_ns(2026, 9, 7, 3, 14),),))
+    assert rc.main(["--config", cfg], sysfs, probe=lambda i: (rc.NORDIC_COMPANY_ID, 0, None), packets=stream) == 0
+    assert seen == ["/srv/tepna"], "the default root, byte for byte: the box has no other one"
+
+
+def test_the_SUMMARY_LINE_SEPARATES_TWO_DEVICES_with_a_comma_and_a_space(tmp_path, caplog):
+    """Diff-scoped survivor `radioclock.x_main__mutmut_202` (#6655): every run in the suite held ONE
+    device, and a one-element join never shows its separator. A mutant that joined on `XX, XX` kept
+    the suite green, and the operator's one line per run would then name two devices as one token.
+
+    Two devices on two handles, so `got["devices"]` holds two addresses. The `no device` arm of the
+    same expression has its own case already."""
+    sysfs = _sysfs(tmp_path, {"hci1": "28:0C:50:0C:18:FD"})
+    root = tmp_path / "srv"
+    cfg = _cfg_file(
+        tmp_path,
+        dict(CFG, root=str(root), devices=[{"address": H10, "name": "Polar H10"}, {"address": VERITY}]),
+    )
+    stream = [
+        (rc.MONITOR_OPCODE_EVENT, ADAPTER, _le_conn_complete(0x0040, H10), 1),
+        (rc.MONITOR_OPCODE_EVENT, ADAPTER, _le_conn_complete(0x0041, VERITY), 2),
+        (rc.MONITOR_OPCODE_ACL_RX, ADAPTER, _pmd_acl(0x0040, 0x00, 819_000_000_000_000), _ny_ns(2026, 9, 7, 3, 14)),
+        (rc.MONITOR_OPCODE_ACL_RX, ADAPTER, _pmd_acl(0x0041, 0x00, 819_000_000_000_001), _ny_ns(2026, 9, 7, 3, 15)),
+    ]
+    with _in_zone("America/New_York"), caplog.at_level("INFO"):
+        assert rc.main(["--config", cfg], sysfs, probe=lambda i: (rc.NORDIC_COMPANY_ID, 0, None), packets=stream) == 0
+    assert "2 row(s) for %s, " % ", ".join(sorted((H10, VERITY))) in caplog.text, (
+        "two addresses, one comma and one space between them"
+    )
+
+
+def test_the_ROLL_CHECK_READS_THE_ROWS_OWN_SECOND_so_a_row_JUST_PAST_MIDNIGHT_opens_the_next_file(tmp_path):
+    """Diff-scoped survivor `radioclock.x_run__mutmut_81` (#6655): the roll check divides the host
+    nanoseconds by `1e9`, and a mutant divided by `1000000001.0`. On a 2026 stamp that reads about
+    1.8 s early, which every earlier case tolerated because its rows sat whole minutes from midnight.
+    A row inside that margin is the one that separates them: the night it belongs to decides which
+    file holds it, and a 1.8 s error puts the first rows of a night in the previous night's file."""
+    opened = []
+
+    def open_writer(address, when):
+        opened.append(when.strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3])
+        return rc.SidecarWriter(str(tmp_path / rc.sidecar_name(when.strftime("%Y%m%dT%H%M%S"), address)))
+
+    with _in_zone("America/New_York"):
+        acls = ((_ny_ns(2026, 9, 7, 23, 59),), (_ny_ns(2026, 9, 8, 0, 0) + 500_000_000,))
+        got = rc.run(_stream(acls=acls), _collector(), open_writer)
+    assert got["rows"] == 2 and got["frames_anchored"] == 2
+    assert got["rolled"] == 1, "0.5 s past midnight is the next night, so the file rolls"
+    assert opened == ["2026-09-07T23:59:00.000", "2026-09-08T00:00:00.500"], (
+        "the second file anchors on the row's own stamp, to the millisecond"
+    )
+
+
+def test_THE_RUN_TOTAL_ADDS_THE_LIVE_FRAMES_SHIFTED_ROWS_TO_THE_RETIRED_ONES(tmp_path):
+    """Diff-scoped survivor `radioclock.x_run__mutmut_162` (#6655): the total is the retired count
+    PLUS the open frames' own, and a mutant subtracted them. Every earlier case ended with a live
+    frame that had shifted nothing, where both signs read the same number.
+
+    This run ends with one retired shifted row and one live shifted row, so the sign decides: the
+    sum reads 2 and the difference reads 0. An operator who reads 0 reads a transition night as
+    untouched, which is the whole fact this telemetry carries."""
+
+    def open_writer(address, when):
+        return rc.SidecarWriter(str(tmp_path / rc.sidecar_name(when.strftime("%Y%m%dT%H%M%S"), address)))
+
+    with _in_zone("America/New_York"):
+        acls = (
+            (_ny_ns(2026, 11, 1, 0, 30),),  # file 1, frame EDT
+            (_ny_ns(2026, 11, 1, 1, 30, fold=1),),  # past the seam, same civil date: counted
+            (_ny_ns(2026, 11, 2, 12, 0),),  # rolls: frame 1 retires holding its 1
+            (_ny_ns(2027, 11, 7, 0, 30),),  # rolls: frame 2 retires holding 0
+            (_ny_ns(2027, 11, 7, 1, 30, fold=1),),  # the LIVE frame counts its own
+        )
+        got = rc.run(_stream(acls=acls), _collector(), open_writer)
+    assert got["rows"] == 5 and got["rolled"] == 2 and got["frames_anchored"] == 3
+    assert got["civil_frame"]["shifted_rows"] == 1, "the live frame holds one of the two"
+    assert got["frames_shifted_rows"] == 2, "1 retired + 1 live; a difference reads 0 and hides both"
 
 
 def test_a_ROW_is_on_DISK_before_any_flush_so_a_working_sidecar_cannot_read_EMPTY(tmp_path):
@@ -2606,7 +2832,7 @@ def test_the_FLUSH_INTERVAL_is_no_longer_what_puts_a_row_on_disk(tmp_path):
             super().write(line)
             sizes.append(os.path.getsize(self.path))
 
-    def open_writer(address):
+    def open_writer(address, when):
         return _Watch(str(tmp_path / rc.sidecar_name("20260907T030000", address)))
 
     stream = [(rc.MONITOR_OPCODE_EVENT, ADAPTER, _le_conn_complete(0x0040, RING), 1)]
