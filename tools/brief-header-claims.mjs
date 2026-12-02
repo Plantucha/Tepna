@@ -366,6 +366,10 @@ export function selftest() {
   ok(part('DONE — 26 nights scored', []).located === 0, 'an unbaselined count is outside the measured population');
   ok(measureStatus(part('DONE — 26 nights scored', ['26 nights'])) === 'SHORTFALL', 'grandfathered debt that remains is a SHORTFALL');
   ok(measureStatus(part('DONE — nothing numeric', [])) === 'NOT_APPLICABLE', 'an empty baseline is NOT_APPLICABLE, never a PASS over checked: 0');
+  // THE DEBT VERDICT: every grandfathered tuple was read, so `checked` is the baseline and nothing is `excluded`.
+  const mv = measureVerdictOf(pm, 1);
+  ok(mv.population.checked === 2 && mv.population.excluded === 0 && mv.population.eligible === 2, 'the debt verdict checks every baselined tuple and excludes none');
+  ok(mv.result.undischarged === 1 && mv.result.discharged === 1, 'the undischarged debt rides in the result beside the discharged count');
 
   const line = fail.length ? `brief-header-claims selftest · ${fail.length} of ${ran} FAILED` : `all ${ran} selftests passed`;
   return { ok: fail.length === 0, ran, fail, line };
@@ -417,7 +421,8 @@ function measureVerdictOf(p, scanned) {
   const v = Verdict.make({
     gate: 'brief-header-claim-debt',
     status,
-    population: { checked: p.located, eligible: p.baselineTuples, excluded: p.unlocated },
+    /* Every grandfathered tuple was read; a discharged one is a finding about the debt, not an unread row. */
+    population: { checked: p.baselineTuples, eligible: p.baselineTuples, excluded: 0 },
     criterion: {
       name: 'every_grandfathered_header_count_is_discharged',
       threshold: 0,
@@ -428,6 +433,7 @@ function measureVerdictOf(p, scanned) {
       briefsScanned: scanned,
       grandfathered: p.baselineTuples,
       discharged: p.unlocated,
+      undischarged: p.located,
       realCounts: p.classes.count,
       extractionArtifacts: p.artifacts,
       byClass: p.classes,
