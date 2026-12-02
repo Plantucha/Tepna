@@ -545,7 +545,8 @@
          before the label is §🎫's second placement. `escHtml` keeps the switch to `innerHTML` safe — the
          text is composed from gate labels and fixed-digit numbers, and this cell never trusted that. */
       // The corrected verdict is unconfirmed when its own motion check rejects the floor axes (see accFails).
-      vd.innerHTML = evb('verdict') + ' ' + escHtml(cell.text + (m.vdCorr && accFails(m.floorSync) ? ' · motion check fails' : ''));
+      var vdTail = m.vdCorr && accFails(m.floorSync) ? ' · motion check fails' : '';
+      vd.innerHTML = evb('verdict') + ' ' + escHtml(cell.text + vdTail);
       vd.title = cell.title;
       vd.style.color = tierColor(m.vd.tier);
     }
@@ -863,14 +864,20 @@
         go = oks.filter(function (m) {
           return m.vd.tier === 'go';
         }).length;
+      /* The verdict-of-verdicts is the same classification the rows carry, so it reads the same grade
+         (F-2). The badge goes on the SENTENCE here and not at the `innerHTML` write below: that write
+         assembles markup, so the sink gate can credit no identifier inside it, and a statement nobody
+         has to exempt is the better of the two places to put one disc. */
       var concl =
-        go === oks.length
+        evb('verdict') +
+        ' ' +
+        (go === oks.length
           ? 'All nights FEASIBLE even before correction — build the provisional trend panel.'
           : drift >= oks.length * 0.5
             ? 'Raw: drift-dominated across nights (' +
               (ppm.n ? '~' + ppm.value.toFixed(0) + ' ppm' + covNote(ppm) : ppm.reason) +
               ') — systematic device-clock drift confirmed, not viable from phone timestamps alone.'
-            : 'Raw: mixed — coupling holds but drift varies night to night.';
+            : 'Raw: mixed — coupling holds but drift varies night to night.');
       if (corrN.length) {
         /* The SAME `bufs` the card above drew, not a second pass over the same nights: one source,
            so the card and this sentence cannot report two different buffering medians. */
@@ -916,9 +923,7 @@
         return m.floorSync && !m.floorSync.available;
       }).length;
       if (refusedFloor) concl += ' <span class="muted">' + refusedFloor + ' night(s) have no usable arrival floor and show only the raw lag.</span>';
-      /* The verdict-of-verdicts is the same classification the rows carry, so it carries the same grade
-         (F-2). The count beside it is a count of nights and reads `count`. */
-      el('aggConcl').innerHTML = '<b style="color:' + (go === oks.length ? C.green : C.amber) + '">' + evb('count') + ' Across ' + oks.length + ' nights:</b> ' + evb('verdict') + ' ' + concl;
+      el('aggConcl').innerHTML = '<b style="color:' + (go === oks.length ? C.green : C.amber) + '">Across ' + oks.length + ' nights:</b> ' + concl;
     } else {
       el('aggConcl').innerHTML = refused.length
         ? '<span class="muted">No night is certified.</span>'
