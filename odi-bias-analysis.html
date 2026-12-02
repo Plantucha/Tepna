@@ -6425,12 +6425,17 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
     var top5 = metrics.slice(0, 5);
 
     // ── Generate one-line clinical impression ──
-    var impression = buildImpression(n, top5, metrics);
+    /* The labels of the metrics the sentence prints a number for, collected by `buildImpression`
+       itself (see the comment on its `citesOut` parameter). A NEW FIELD beside the unchanged string,
+       so a consumer that reads only `impression` is unaffected. */
+    var impressionCites = [];
+    var impression = buildImpression(n, top5, metrics, impressionCites);
 
     return {
       ranked: metrics,
       top5: top5,
       impression: impression,
+      impressionCites: impressionCites,
       // ∅ ABSENCE-SURVEY d975e352ce7b: with nothing scoreable this was 0, the HEALTHY end of the 0-10 scale; null,
       // as buildImpression already says "insufficient" for the same condition (cf. #3283's COMPLETE).
       overallScore: top5.length
@@ -6443,7 +6448,22 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
     };
   }
 
-  function buildImpression(n, top5, all) {
+  /* §🎫 — `citesOut` IS AN OPTIONAL FOURTH PARAMETER, and it collects the registry LABEL of every
+     metric this sentence prints a NUMBER for. The impression is one DSP-built string, so a render file
+     cannot place a disc before each number inside it, and the numbers went out unbadged (row
+     `2026-12-01-oxydex-impression-prose-carries-unbadged-numbers`). The reader of the list badges the
+     BLOCK with the weakest grade in it.
+     THE LIST IS COLLECTED HERE AND NOT MIRRORED BY A SECOND READER. A sibling function re-deriving
+     "which metrics did it cite" would have to re-walk the `context` cascade below, and the day a
+     branch moves the two disagree silently — a disc then states the grade of a metric the sentence
+     does not name. Every `cite()` call sits beside the text it describes. The branches that print no
+     number ('otherwise stable baseline', 'high PB burden', the isolated-finding clause) cite nothing,
+     which is why this is not simply `top5`.
+     Back-compatible: the parameter is last and optional, and the return value is unchanged. */
+  function buildImpression(n, top5, all, citesOut) {
+    var cite = function (lbl) {
+      if (citesOut && lbl && citesOut.indexOf(lbl) < 0) citesOut.push(lbl);
+    };
     if (!top5.length) return 'Insufficient data for clinical impression.';
 
     var parts = [];
@@ -6548,9 +6568,11 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
     };
 
     var leadTxt = leads[worstKey] ? leads[worstKey]() : top5[0].label + ' ' + top5[0].displayVal;
+    cite(top5[0].label);
 
     // Supporting finding
     var supportTxt = top5.length > 1 ? (leads[top5[1].key] ? leads[top5[1].key]() : top5[1].label + ' ' + top5[1].displayVal) : '';
+    if (supportTxt) cite(top5[1].label);
 
     /* Context qualifier — an OBSERVATION, never an instruction (OXYDEX-PB-OVERCALL §4 item 3).
        These two lines used to read "CS pattern likely — review CPAP pressure" and "UARS pattern —
@@ -6574,9 +6596,13 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
        no defensible threshold on this corpus, so retuning would be guessing; naming the thing honestly
        does not require a number nobody can derive. */
     var context = '';
-    if (n.patScore && n.patScore.csScore >= 2) context = '; CS pattern indicators ' + n.patScore.csScore + '/3 — screening signal, no periodicity test';
-    else if (n.patScore && n.patScore.uarsScore >= 2) context = '; UARS pattern indicators ' + n.patScore.uarsScore + '/3 — screening signal';
-    else if (n.stab && n.stab.score != null && n.stab.score >= 80) context = '; otherwise stable baseline';
+    if (n.patScore && n.patScore.csScore >= 2) {
+      context = '; CS pattern indicators ' + n.patScore.csScore + '/3 — screening signal, no periodicity test';
+      cite('CS Score');
+    } else if (n.patScore && n.patScore.uarsScore >= 2) {
+      context = '; UARS pattern indicators ' + n.patScore.uarsScore + '/3 — screening signal';
+      cite('UARS Score');
+    } else if (n.stab && n.stab.score != null && n.stab.score >= 80) context = '; otherwise stable baseline';
     else if (n.osc && n.osc.episodeCount >= 10) context = '; high PB burden';
 
     parts.push(severity + ': ' + leadTxt);
