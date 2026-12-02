@@ -952,6 +952,34 @@ def test_a_killed_session_that_showed_a_device_still_returns_it(monkeypatch):
     assert found is not None and [f.address for f in found] == ["AA:BB:CC:DD:EE:FF"]
 
 
+def test_the_reader_stops_at_end_of_output_instead_of_spinning(monkeypatch):
+    """A drain loop that carries on after EOF spins forever on a closed pipe: mutmut sees that as a TIMEOUT,
+    which is unmeasured. Here a read after EOF raises, so the same mutant FAILS this test instead."""
+    _script_harness(monkeypatch, output=b"x\n")
+    calls = {"after_eof": 0}
+
+    class _Strict:
+        def __init__(self):
+            self._d = [b"x\n"]
+
+        async def read(self, _n):
+            if self._d:
+                return self._d.pop(0)
+            calls["after_eof"] += 1
+            assert calls["after_eof"] == 1, "the drain read again after EOF"
+            return b""
+
+    real = bonding.asyncio.create_subprocess_exec
+
+    async def exec_(*a, **k):
+        p = await real(*a, **k)
+        p.stdout = _Strict()
+        return p
+
+    monkeypatch.setattr(bonding.asyncio, "create_subprocess_exec", exec_)
+    assert _run(bonding._delayed_session([(0, "quit")])) == ("x\n", True)
+
+
 def test_the_session_reports_whether_it_had_to_be_killed(monkeypatch):
     _script_harness(monkeypatch, output=b"x\n", wait_raises=bonding.asyncio.TimeoutError())
     assert _run(bonding._delayed_session([(0, "quit")])) == ("x\n", False)
