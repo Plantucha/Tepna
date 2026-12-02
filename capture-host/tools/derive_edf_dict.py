@@ -97,6 +97,11 @@ def survey(card_root):
             hdr[kind][k].add(v)
 
     out, problems = {}, []
+    # D-1 (Tern batch 25). A type whose every file is unreadable has no declaration, so the loop below
+    # never sees it, and the type would vanish from the table with exit 0. A type missing from the
+    # table reads as "absent from the card", and that is false here, so refuse.
+    for kind in sorted(set(unreadable) - set(decls)):
+        problems.append(f"{kind}: all {unreadable[kind]} files are unreadable — no declaration to write")
     for kind, counter in sorted(decls.items()):
         if len(counter) != 1:
             problems.append(
@@ -171,6 +176,11 @@ def render(found, card_root):
         L.append(f"    {kind!r}: {{")
         L.append(f'        "record_seconds": {d["rec"]!r},')
         L.append(f'        "files": {d["files"]}, "records": {d["records"]}, "variants": 1,')
+        # D-1. The unreadable count reaches the module, written as `header_varies` is: only when it
+        # is above zero. The generator always counts, so in a module it wrote, no key means 0 counted.
+        # A key on every row would make the checked-in module stale against a card that read clean.
+        if d["unreadable"]:
+            L.append(f'        "unreadable": {d["unreadable"]},')
         # no-branch: a type always has at least `version` constant across its own files, so this
         # dict is never empty. Forcing the empty case would need a fixture whose files disagree
         # on EVERY header field, which is not a card — it is two different machines.
