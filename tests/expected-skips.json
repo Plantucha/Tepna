@@ -229,7 +229,8 @@
       "BADGE Item 17 · render chips, legends and series keys carry their registry disc (§🎫) :: render builders and MetricRegistry co-loaded",
       "verdict-emit — makeVerdict REFUSES an invalid object, and aggregateChildren obeys §3d :: env.toolSources and env.Verdict provided to the runner",
       "net-bound — an EMPTY client-bound env var keeps the cap, never removes it :: env.toolSources provided to the runner",
-      "write-root — a SYMLINKED checkout is the same checkout, not a mismatch :: env.toolSources provided to the runner"
+      "write-root — a SYMLINKED checkout is the same checkout, not a mismatch :: env.toolSources provided to the runner",
+      "Tern batch 26 · V5 · three ECG verdicts count what they did not measure (F4, F5, F6) :: the selftest legs"
     ],
     "corpusPins": [
       "HRVDex recording block — startEpochMs earliest, spanDays ≥ 0 (VII §1) :: HRVDex recording block (committed Welltory CSV)",
