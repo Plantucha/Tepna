@@ -113,13 +113,17 @@
         "beta": 2.8
       },
       "relSum": 99.9,
+      "bandCover": 100,
       "reason": null,
+      "relReason": null,
       "ratioReason": null,
       "sef95": 10.58,
       "sefReason": null,
       "population": {
         "epochs": 2,
         "withBands": 2,
+        "shareEpochs": 2,
+        "noBandPowerEpochs": 0,
         "ratioEpochs": 2,
         "sefEpochs": 2
       }
