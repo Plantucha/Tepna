@@ -7,6 +7,11 @@
 
 # Vigil audit — the PPG grid was inventing time, and two guards that failed open
 
+> **Night labels are ordinals, not dates (de-dated 2026-12-01).** Nights 1 to 6 are the nights this
+> brief names, in capture order. The ordinals are local to this brief. A night here is one of the owner's
+> own sleep recordings, and the owner ruled on 2026-09-24 that per-night values stay off the public repo.
+> Run dates and brief filenames keep their dates.
+
 > **Scope:** out-of-suite (`capture-host/`). No Dex bundle, no `manifestHash`, no provenance impact —
 > `verify-provenance` and `Dex-Test-Suite` are untouched by this work. The gate that applies is the
 > capture-host pytest suite: **947 green at baseline → 961 green after** (+14 tests, 0 regressions).
@@ -52,13 +57,13 @@ Two properties combine badly. The reference is the **previous frame's arrival**,
 compensating negative one. Symmetric jitter is **rectified into net drift**. The threshold does not
 prevent this; it *selects the tail that gets banked*.
 
-### 1.2 Evidence — real corpus (12 largest PPG fragments, 07-20 → 07-25)
+### 1.2 Evidence — real corpus (12 largest PPG fragments, nights 1 to 6)
 
 | night | `rows/wall` | `rows/dev` | `dev/wall` | verdict |
 |---|---|---|---|---|
-| 07-20, 07-21 | 125.74 Hz | 125.738 Hz | 1.00001 | clean |
-| 07-22 | 125.71 Hz | 125.246 Hz | 1.00372 | appears |
-| 07-25 | 125.66 Hz | 123.448 Hz | **1.01794** | +37.5 s fabricated |
+| 1 and 2 | 125.74 Hz | 125.738 Hz | 1.00001 | clean |
+| 3 | 125.71 Hz | 125.246 Hz | 1.00372 | appears |
+| 6 | 125.66 Hz | 123.448 Hz | **1.01794** | +37.5 s fabricated |
 | **TOTAL (11.18 h)** | **125.747 Hz** | **125.095 Hz** | **1.00522** | **+210 s** |
 
 The decisive column is `rows/wall`: it sits at nominal (125.747 vs 125.738) on **every** file, so the
@@ -81,7 +86,7 @@ Feeding frames that carry **every** sample at exactly nominal rate, varying only
 
 PpgDex's **`fs` survives** — it takes the *median* ns delta, and 99.8% of steps are the exact grid step.
 But `relSec[i] = nsArr[i]/1e9` takes the **timeline** straight from the inflated column. At ~49 bpm on
-the 07-25 file, ~23% of inter-beat intervals cross ≥1 inserted gap and are stretched by a median 48 ms on
+night 6's file, ~23% of inter-beat intervals cross ≥1 inserted gap and are stretched by a median 48 ms on
 a ~1230 ms RR. RMSSD is a **successive-difference** metric, so injected jumps hit it directly. This is
 the **finger** PPG path — the leg validated against paired chest ECG.
 
@@ -174,7 +179,7 @@ unreadable → holdover**; **genuinely absent → keeps the documented benefit o
 
 `parse_rssi` accepted `-127 <= val <= 20`. BlueZ returns `0` (occasionally a small positive) from
 `HCI_Read_RSSI` when it has **no valid measurement** — a stale handle, a link being torn down. Measured
-on the 2026-07-25 LINK sidecar: `0`, `+1` and `+8` dBm across three devices (5 rows of 9141). A receiver
+on night 6's LINK sidecar: `0`, `+1` and `+8` dBm across three devices (5 rows of 9141). A receiver
 cannot measure positive signal strength, and these poison any min/max or threshold over the column.
 Bound tightened to `-127 <= val <= -1`.
 
@@ -187,7 +192,7 @@ It was changed deliberately, with the reason recorded inline, not edited to make
 
 ### 5.1 Already-captured nights carry the inflated grid — RESOLVED as *mark*, not *repair*
 
-07-22 → 07-25 O2Ring PPG files have up to +1.8% fabricated elapsed time baked into `sensor timestamp
+The O2Ring PPG files of nights 3 to 6 have up to +1.8% fabricated elapsed time baked into `sensor timestamp
 [ns]`, and the fix is forward-only. The open question was **re-derive or mark**. Re-derivation was
 investigated and is **impossible**, for two independent reasons:
 
@@ -231,10 +236,10 @@ Still latent regardless: 0 occurrences across 110k real rows.
 
 ### 5.3 Still open — not this brief's work
 
-1. **The O2Ring live link is thrashing** — 112 sessions on 07-25 (median 5 s, 36% of the night off-link),
+1. **The O2Ring live link is thrashing** — 112 sessions on night 6 (median 5 s, 36% of the night off-link),
    265 across the full cross-midnight night. Pre-existing and already characterised in
    `VIGIL-OVERNIGHT-FINDINGS-2026-07-24`; it is what drives the jitter this brief's §1 was rectifying.
-   Consequence now measured: **`trio-batch` rejects 07-23 and 07-24 outright** (three-way overlap 0.4–0.6 h
+   Consequence now measured: **`trio-batch` rejects nights 4 and 5 outright** (three-way overlap 0.4–0.6 h
    < 1 h) because the ring's longest continuous fragment collapsed from 65–242 min to ~34 min.
 4. **The second-disk archive is not mounted** — `dest_present: false`, **0 of 10 nights mirrored**, with
    `keep_nights: 14`. Pruning begins deleting unmirrored nights in ~4 days. Unrelated to this brief but

@@ -3,6 +3,11 @@
 
 # What PPG sample rate actually buys — and where PAT's floor really is
 
+> **Night labels are ordinals, not dates (de-dated 2026-12-01).** Nights 1 to 2 are the nights this
+> brief names, in capture order. The ordinals are local to this brief. A night here is one of the owner's
+> own sleep recordings, and the owner ruled on 2026-09-24 that per-night values stay off the public repo.
+> Run dates and brief filenames keep their dates.
+
 SDK mode raised the Verity's PPG ceiling from 55 Hz to **176 Hz** (`POLAR-PMD-COMMAND-SURFACE` §2.2a),
 and we switched it on in production on 2026-08-02. This brief is the measurement that should have come
 first: **what does the extra rate change?**
@@ -135,9 +140,9 @@ Same device, same ~8 h window, consecutive nights (`Tepna_*_LINK.csv` `battery_p
 
 | night | rate | battery | drain | runtime from full |
 |---|---|---|---|---|
-| 2026-08-01→02 | 55 Hz | 100 % → 61 % over 8.2 h | **4.74 %/h** | **21.1 h** |
-| 2026-08-02→03 | 176 Hz | 86 % → 16 % over 8.1 h | **8.60 %/h** | **11.6 h** |
-| 2026-08-02 daytime | idle | 94 % → 97 % | −0.15 %/h | — |
+| 1 | 55 Hz | 100 % → 61 % over 8.2 h | **4.74 %/h** | **21.1 h** |
+| 2 | 176 Hz | 86 % → 16 % over 8.1 h | **8.60 %/h** | **11.6 h** |
+| the day between them | idle | 94 % → 97 % | −0.15 %/h | — |
 
 **1.81× the battery for 1.5 % of a term that is not the limiting one.** It also costs the
 two-nights-per-charge margin, which is a real operational property: at 55 Hz a missed charge costs
@@ -175,7 +180,7 @@ Recorded because each is cheap to repeat and none produced an error message.
    downstream was limited by it. `refineFeet` was three lines away.
 2. **Cross-night comparison** (§1) — showed a 35 % rMSSD change that was physiology. Decimation is the
    only control that holds the subject fixed.
-3. **Epochs paired by array index.** The nodes have different epoch counts and start times (2026-08-01:
+3. **Epochs paired by array index.** The nodes have different epoch counts and start times (night 1:
    ECG 113, Ppg 118, Oxy 112), so index pairing silently compared different times. `tMin` does not fix
    it either — it is relative to each node's own start. Only `startEpochMs + tMin×60000` is an instant.
    This produced a confident, wrong claim that the Verity was excellent (SD 0.95) on a night where it
