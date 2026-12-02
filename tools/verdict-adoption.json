@@ -753,6 +753,10 @@
    "status": "exempt",
    "reason": "a READ-ONLY report that reads the verify-fixtures verdict (PASS and FAIL appear only as values it compares, not as an emitted verdict); the fixture decision belongs to tools/verify-fixtures.mjs (adopted), and this tool exits 0 always"
   },
+  "tests/registry-gen-tests.mjs": {
+   "bin": "test",
+   "status": "exempt"
+  },
   "tests/run-tests.mjs": {
    "bin": "decides",
    "status": "adopted",
