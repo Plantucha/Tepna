@@ -307,6 +307,14 @@ def verdict_object(
         "sniffer": sniffer_block(sniff_enabled, sniff_active, radios_on_hci=answered),
     }
     if checked == 0:
+        # 🔴 NAME THE CAUSE THE ROWS SHOW. `determinable` reads 0 for two different reasons, and the
+        # old text asserted one of them for both: `hciconfig` answered nothing all night, OR the
+        # radio was NOT ON THE BUS to be asked. The rows tell them apart with no new column —
+        # `absent_polls == polls` means every poll resolved no `hciN` at all (Tern batch 32 row H1).
+        # Blaming the tool for an absent radio sends a reader to the wrong box: one is a host with
+        # no bluez, the other is a radio to go and plug back in.
+        gone = sorted(m for m, p in per.items() if p["absent_polls"] == p["polls"])
+        named = ", ".join(f"{m}{' (pinned)' if per[m]['pinned'] else ''}" for m in gone)
         return VD.make(
             gate=GATE,
             status="UNKNOWN",
@@ -316,7 +324,11 @@ def verdict_object(
             evidence=ev,
             tool=TOOL,
             reason=f"{len(per)} radio(s) probed {len(rows)} time(s) and no probe was determinable — "
-            "hciconfig absent or unparseable all night",
+            + (
+                f"{named} absent from the bus at every poll, so no probe reached a controller"
+                if gone
+                else "hciconfig absent or unparseable all night"
+            ),
         )
     dead = {m: p for m, p in per.items() if p["longest_run"] >= 2}
     missed = {m: p for m, p in per.items() if p["longest_run"] == 1}

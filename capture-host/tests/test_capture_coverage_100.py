@@ -236,14 +236,16 @@ def test_the_scan_filter_matches_on_address_only_and_refuses_a_ring_named_strang
 # adapter recovery primitives
 # ══════════════════════════════════════════════════════════════════════════════════════════════════
 class _Proc:
-    def __init__(self, rc=0, out=b""):
-        self.returncode, self._out = rc, out
+    def __init__(self, rc=0, out=b"", err=b""):
+        # `err` is last and optional: the stderr of `hciconfig <hci> version` is where the kernel says
+        # WHICH failure a non-zero exit was, and `_adapter_responds` reads it (Tern batch 32 row A1).
+        self.returncode, self._out, self._err = rc, out, err
 
     async def wait(self):
         return self.returncode
 
     async def communicate(self, _stdin=None):
-        return self._out, b""
+        return self._out, self._err
 
 
 def test_a_recovery_command_that_exits_nonzero_reports_failure(monkeypatch, caplog):
@@ -333,6 +335,33 @@ def test_adapter_responds_round_trips_and_a_HANG_is_False_while_everything_else_
 
     monkeypatch.setattr(capture.asyncio, "create_subprocess_exec", boom)
     assert _run(capture._adapter_responds("hci0")) is None, "an absent hciconfig is UNKNOWN, never 'wedged'"
+
+
+def test_an_hciN_THE_KERNEL_DOES_NOT_HAVE_is_undeterminable_never_the_wedge_signature(monkeypatch):
+    """§∅ A radio that LEFT the bus did not fail a probe it was never asked.
+
+    `hciconfig <hci> version` exits non-zero for two different causes, and only stderr tells them
+    apart: a controller that would not answer, and an `hciN` the kernel no longer has. Reading the
+    second as False made a pin that vanished between its resolution and this probe read as the wedge
+    signature, while the sibling `_adapter_is_up` answered None about the same box. The row then
+    counted the poll as unanswered with `absent_polls` 0 (Tern batch 32 row A1). The ladder's absent-pin
+    owner is `absent_pin_action`, and a probe that convicts the radio first takes that decision away."""
+
+    async def gone(*cmd, **kw):
+        assert kw["stderr"] == capture.asyncio.subprocess.PIPE, "stderr is the only place the cause is"
+        return _Proc(1, b"", b"Can't get info: No such device (19)\n")
+
+    monkeypatch.setattr(capture.asyncio, "create_subprocess_exec", gone)
+    assert _run(capture._adapter_responds("hci3")) is None, "an absent radio failed no probe"
+    assert _run(capture._adapter_is_up("hci3")) is None, "the sibling probe already said UNKNOWN"
+
+    async def refused(*cmd, **kw):
+        return _Proc(1, b"", b"Can't init device hci0: Connection timed out (110)\n")
+
+    monkeypatch.setattr(capture.asyncio, "create_subprocess_exec", refused)
+    assert _run(capture._adapter_responds("hci0")) is False, (
+        "a named adapter that ran and failed is still the wedge signature — the narrow match must not swallow it"
+    )
 
 
 def test_adapter_responds_maps_a_TIMEOUT_to_False_because_that_IS_the_wedge(monkeypatch):

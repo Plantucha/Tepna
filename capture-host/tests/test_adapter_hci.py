@@ -167,6 +167,56 @@ def test_a_FAIL_outranks_a_SHORTFALL_on_another_radio():
     assert OTHER not in v["reason"] and v["result"]["radios"][OTHER]["isolated_misses"] == 1
 
 
+def test_the_UNKNOWN_reason_NAMES_an_absent_radio_instead_of_blaming_hciconfig():
+    """`determinable == 0` has two causes and the reason asserted one of them for both: a host with no
+    usable `hciconfig`, or a radio that was NOT ON THE BUS to be asked. The rows tell them apart with
+    no new column — `absent_polls == polls` (Tern batch 32 row H1). The two send a reader to different
+    boxes: one is a host to install a tool on, the other is a radio to go and plug back in."""
+    v = ok(H.verdict_object(_rows([None, None, None], hci="")), "UNKNOWN")
+    assert PIN in v["reason"] and "(pinned)" in v["reason"], v["reason"]
+    assert "absent from the bus at every poll" in v["reason"], v["reason"]
+    assert "hciconfig" not in v["reason"], "the tool was blamed for a radio that was not there"
+    assert v["result"]["radios"][PIN]["absent_polls"] == 3, "the count the reason reads"
+
+    v = ok(H.verdict_object(_rows([None, None, None])), "UNKNOWN")
+    assert "hciconfig absent or unparseable all night" in v["reason"], v["reason"]
+    assert PIN not in v["reason"], "a radio that WAS on the bus must not be named as absent"
+
+
+def test_a_TWO_RADIO_reason_is_read_WHOLE_separator_and_pinned_mark_included():
+    """🔴 THE REASON STRING IS THE DELIVERABLE OF THIS PR, so it gets read whole and not by `in`.
+
+    Every other assertion here tests one radio and asks whether a substring is present. Three pieces of
+    the text then go unobserved, and the mutation gate found all three on PR #6631:
+
+      * the `", "` between two absent radios. A separator of `XX, XX` names no address a reader can
+        search for in `bluetoothctl`, and each `in` check still passes.
+      * the `' (pinned)'` conditional. A mutant that marks EVERY radio as pinned keeps the mark where
+        one test looks for it. The mark decides where the reader goes: a pinned radio that went absent
+        is a config that names a radio the box no longer has, and an unpinned one is any dongle.
+      * the `"; "` between two radios in the FAIL and SHORTFALL reasons.
+
+    So the three reasons are compared whole, with two radios and only one of them pinned."""
+    absent = H.verdict_object(_rows([None] * 3, hci="") + _rows([None] * 3, mac=OTHER, hci="", pinned=False))
+    assert ok(absent, "UNKNOWN")["reason"] == (
+        "2 radio(s) probed 6 time(s) and no probe was determinable — "
+        f"{PIN} (pinned), {OTHER} absent from the bus at every poll, so no probe reached a controller"
+    ), absent["reason"]
+
+    both_dead = _rows([False, False, True]) + _rows([False, False, True], mac=OTHER, hci="hci1", pinned=False)
+    assert ok(H.verdict_object(both_dead), "FAIL")["reason"] == (
+        f"hci0 {PIN} (pinned): 2 of 3 polls unanswered, longest run 2, first at {T0} ms, "
+        f"last at {T0 + 60_000} ms; "
+        f"hci1 {OTHER}: 2 of 3 polls unanswered, longest run 2, first at {T0} ms, "
+        f"last at {T0 + 60_000} ms"
+    ), H.verdict_object(both_dead)["reason"]
+
+    both_missed = _rows([True, False, True]) + _rows([True, False, True], mac=OTHER, hci="hci1", pinned=False)
+    assert ok(H.verdict_object(both_missed), "SHORTFALL")["reason"] == (
+        f"hci0 {PIN} (pinned): 1 isolated unanswered poll(s) of 3; hci1 {OTHER}: 1 isolated unanswered poll(s) of 3"
+    ), H.verdict_object(both_missed)["reason"]
+
+
 def test_a_radio_whose_every_probe_was_undeterminable_is_excluded_and_all_such_is_UNKNOWN():
     rows = _rows([True, True]) + _rows([None, None], mac=OTHER, hci="hci1", pinned=False)
     v = ok(H.verdict_object(rows), "PASS")
