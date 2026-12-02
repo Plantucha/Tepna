@@ -79,13 +79,13 @@ function gitHead() {
   }
 }
 
-export function verdictOf({ status, findings, checked, reason, tolerated = [], classes = null }) {
+export function verdictOf({ status, findings, checked, reason, tolerated = [], classes = null, newlyManifested = null }) {
   const v = Verdict.make({
     gate: 'archive-manifest',
     status,
     population: { checked, eligible: checked, excluded: 0 },
     criterion: { name: 'blocking-findings', threshold: 0, unit: 'findings', direction: 'eq' },
-    result: status === 'NOT_RUN' ? null : { findings, tolerated, classes: classes ?? emptyClasses(), failedTransientScopes: [] },
+    result: status === 'NOT_RUN' ? null : { findings, tolerated, classes: classes ?? emptyClasses(), failedTransientScopes: [], ...(Number.isInteger(newlyManifested) ? { newlyManifested } : {}) },
     evidence: ['tools/archive-manifest.mjs'],
     reason: reason ?? (status === 'FAIL' ? findings.join('; ') : null),
     producedBy: { tool: 'tools/archive-manifest.mjs', commit: gitHead() },
@@ -507,19 +507,26 @@ async function doSync() {
     .filter((e) => e.isDirectory() && NIGHT_RE.test(e.name) && e.name < today)
     .map((e) => e.name)
     .sort();
+  /* An archive with no settled night gives the run nothing to examine: NOT_RUN with the reason, never a
+     PASS over zero (Tern batch 21 F2). */
+  if (!nights.length) return { status: 'NOT_RUN', reason: `the archive at ${dest} holds no settled night, so there is nothing to certify`, findings: [], checked: 0 };
   const findings = [];
   const tolerated = [];
   const classes = emptyClasses();
-  let checked = 0;
+  /* `checked` is the archive this run examined: every settled night, whether its manifest already stood
+     or this run wrote it. The nights written now are `newlyManifested`. Before, `checked` counted only the
+     new manifests, so the steady state (all nights manifested) was a PASS over 0 and `verdictOf` threw. */
+  const checked = nights.length;
+  let newlyManifested = 0;
   for (const night of nights) {
     const have = await readManifest(night);
     if (have && !certifiesNothing(have)) continue;
-    checked++;
     const probe = await probeSourceNight(src, night);
     if (probe === 'error') {
       findings.push(`${night}: source unreachable over ssh; manifest deferred`);
     } else if (probe === 'yes') {
       const r = await doWrite(night);
+      if (r.status === 'PASS') newlyManifested++;
       tolerated.push(...(r.tolerated || []));
       for (const c of ALL_CLASSES) classes[c] += r.classes?.[c] || 0;
       if (r.status !== 'PASS') findings.push(...(r.findings || [`${night}: ${r.reason || r.status}`]));
@@ -531,16 +538,17 @@ async function doSync() {
       }
       const manifest = buildManifest({ night, basis: 'copy-only-backfill', source: null, files: destFiles });
       await writeManifest(manifest);
+      newlyManifested++;
       console.log(`${night}: manifest written · ${manifest.file_count} files · basis copy-only-backfill`);
     }
   }
   const population = populationVerdict(popBefore, snapshotNights(dest), { tool: 'tools/archive-manifest.mjs', evidence: ['tools/archive-manifest.mjs'] });
   console.error(`population: ${popBefore.n} archived night(s) · movement ${population.status}${population.reason ? ` — ${population.reason}` : ''}`);
-  console.log(`sync-manifests: ${nights.length} settled nights · ${checked} newly manifested · ${findings.length} blocking finding(s) · ${tolerated.length} tolerated`);
+  console.log(`sync-manifests: ${nights.length} settled nights · ${newlyManifested} newly manifested · ${findings.length} blocking finding(s) · ${tolerated.length} tolerated`);
   // Print every class, including the ones that hold zero, so a reader sees
   // which classes this run examined rather than which ones it happened to hit.
   console.log(`classes: ${ALL_CLASSES.map((c) => `${c}=${classes[c]}`).join(' · ')}`);
-  return { status: findings.length ? 'FAIL' : 'PASS', findings, tolerated, classes, checked, population };
+  return { status: findings.length ? 'FAIL' : 'PASS', findings, tolerated, classes, checked, newlyManifested, population };
 }
 
 /* ── selftest ─────────────────────────────────────────────────────────── */
@@ -794,6 +802,49 @@ export async function selftest() {
     const rw0 = await doWrite('2026-02-04', { quiet: true });
     t('write refuses to certify a source night that holds no file', rw0.status === 'NOT_RUN' && (await readManifest('2026-02-04')) === null);
 
+    t('sync counts every settled night it examined as checked, and the new ones as newlyManifested', rs.checked === 3 && rs.newlyManifested === 2);
+
+    // ── the steady state: every settled night already manifested (Tern batch 21 F2) ──
+    const srcS = join(base, 'srcS');
+    const destS = join(base, 'destS');
+    const manS = join(base, 'manS');
+    await mkdir(srcS, { recursive: true });
+    await mkdir(manS, { recursive: true });
+    for (const n of ['2026-03-01', '2026-03-02']) {
+      await mkdir(join(destS, n), { recursive: true });
+      await wf(join(destS, n, 'a.bin'), Buffer.alloc(5, 3));
+    }
+    process.env.TEPNA_ARCHIVE_SRC = srcS;
+    process.env.TEPNA_ARCHIVE_DEST = destS;
+    process.env.TEPNA_ARCHIVE_MANIFEST_DIR = manS;
+    const first = await doSync();
+    t('a first sync manifests both settled nights', first.status === 'PASS' && first.checked === 2 && first.newlyManifested === 2);
+    const steady = await doSync();
+    t('a second sync with zero new nights still checks the whole archive', steady.status === 'PASS' && steady.checked === 2 && steady.newlyManifested === 0);
+    let vs = null;
+    try {
+      vs = verdictOf(steady);
+    } catch {}
+    t('the steady state is a valid PASS verdict over the archive, never a throw', vs !== null && vs.status === 'PASS' && vs.population.checked === 2 && vs.result.newlyManifested === 0);
+    const cli = await new Promise((res) =>
+      execFile(process.execPath, [fileURLToPath(import.meta.url), 'sync-manifests', '--json'], { env: process.env, encoding: 'utf8' }, (err, stdout) => res({ code: err ? err.code : 0, stdout }))
+    );
+    let cliV = null;
+    try {
+      cliV = JSON.parse(cli.stdout.slice(cli.stdout.indexOf('{')));
+    } catch {}
+    t('sync-manifests --json on a settled archive prints a PASS verdict and exits 0', cli.code === 0 && cliV !== null && cliV.status === 'PASS' && cliV.population.checked === 2);
+
+    const destE = join(base, 'destE');
+    await mkdir(destE, { recursive: true });
+    process.env.TEPNA_ARCHIVE_DEST = destE;
+    const empty = await doSync();
+    let ve = null;
+    try {
+      ve = verdictOf(empty);
+    } catch {}
+    t('an archive with no settled night is a NOT_RUN that names why', empty.status === 'NOT_RUN' && /no settled night/.test(empty.reason) && ve !== null && ve.population.checked === 0);
+
     const v = verdictOf({ status: 'PASS', findings: [], checked: 1 });
     t('verdict validates as tepna.verdict/1', v && v.gate === 'archive-manifest');
     t('a verdict publishes a count for every class', ALL_CLASSES.length === 6 && ALL_CLASSES.every((c) => v.result.classes[c] === 0));
@@ -834,7 +885,9 @@ if (isCliEntry(import.meta.url)) {
   const mode = positionalArgs(argv, ARGV_SPEC)[0];
   const nightAt = argv.indexOf('--night');
   const night = nightAt >= 0 ? argv[nightAt + 1] : null;
+  const asJson = argv.includes('--json');
   let result;
+  let verdict = null;
   try {
     if (mode === 'write') {
       if (!night || !NIGHT_RE.test(night)) throw new Error('write needs --night YYYY-MM-DD');
@@ -848,11 +901,14 @@ if (isCliEntry(import.meta.url)) {
       console.error('usage: archive-manifest.mjs write|verify --night YYYY-MM-DD | sync-manifests | --selftest');
       process.exit(2);
     }
+    /* Inside the try: an invalid verdict becomes a FAIL verdict naming why, never a stack trace. */
+    if (asJson) verdict = verdictOf(result);
   } catch (e) {
     result = { status: 'FAIL', findings: [String(e.message || e)], checked: 0 };
+    if (asJson) verdict = verdictOf(result);
   }
-  if (argv.includes('--json')) {
-    console.log(JSON.stringify(verdictOf(result), null, 1));
+  if (asJson) {
+    console.log(JSON.stringify(verdict, null, 1));
   } else {
     for (const f of result.findings || []) console.log(`FINDING ${f}`);
     if (result.reason) console.log(`reason: ${result.reason}`);
