@@ -14,8 +14,8 @@ that must be understood before anything writes the type. Refusing is the feature
 
 ⚠️ A type's confidence comes from RECORDS, not files. `STR.edf` is ONE rolling file by design, so a
 file-count threshold libels the only type that cannot have siblings. `--check` is what keeps the
-checked-in module honest: it regenerates and compares, so drift is a test failure rather than a
-discovery.
+checked-in module honest: it regenerates and compares the DATA — `SOURCE_CARD` and `TYPES` — so
+drift is a failure and a formatter is not.
 
 The card is never modified.
 """
@@ -23,6 +23,7 @@ The card is never modified.
 from __future__ import annotations
 
 import argparse
+import ast
 import collections
 import glob
 import os
@@ -199,6 +200,44 @@ def render(found, card_root):
     return "\n".join(L) + "\n"
 
 
+def module_values(text):
+    """`SOURCE_CARD` and `TYPES` as the text declares them, read by `ast` and never imported.
+
+    A value compare is the only honest one here. `render` writes single-quoted reprs and one key per
+    line, and `ruff format` rewrote the checked-in copy with double quotes (#3196). A byte compare
+    therefore reported STALE for a card that holds exactly this data, and a tripwire that cannot
+    pass gives no information. The trade is deliberate: this reads the DATA, so a hand-edit of the
+    prose above `TYPES` passes. The data is the contract, and the module says who writes it."""
+    out = {}
+    for node in ast.parse(text).body:
+        if isinstance(node, ast.Assign) and len(node.targets) == 1:
+            target = node.targets[0]
+            if isinstance(target, ast.Name) and target.id in ("SOURCE_CARD", "TYPES"):
+                out[target.id] = ast.literal_eval(node.value)
+    return out
+
+
+def differences(want, have):
+    """What the card yields against what the module declares, field by field, or an empty list.
+
+    A bare STALE sends a reader to a diff of the whole table. The 2026-12-02 card drifted in
+    `files`, `records` and one `header_const` only, and that is the line this prints."""
+    out = []
+    if want.get("SOURCE_CARD") != have.get("SOURCE_CARD"):
+        out.append(f"SOURCE_CARD: card {want.get('SOURCE_CARD')!r}, module {have.get('SOURCE_CARD')!r}")
+    wt, ht = want.get("TYPES", {}), have.get("TYPES", {})
+    for kind in sorted(set(wt) - set(ht)):
+        out.append(f"{kind}: on the card, absent from the module")
+    for kind in sorted(set(ht) - set(wt)):
+        out.append(f"{kind}: in the module, absent from the card")
+    for kind in sorted(set(wt) & set(ht)):
+        w, h = wt[kind], ht[kind]
+        for key in sorted(set(w) | set(h)):
+            if w.get(key) != h.get(key):
+                out.append(f"{kind}.{key}: card {w.get(key)!r}, module {h.get(key)!r}")
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("card_root")
@@ -214,8 +253,17 @@ def main():
         print(f"\nwrote {a.emit}")
     if a.check:
         cur = open(a.check, encoding="utf-8").read() if os.path.exists(a.check) else ""
-        if cur != text:
-            print(f"\nSTALE: {a.check} does not match what this card yields. Re-run with --emit.")
+        try:
+            have = module_values(cur)
+        except (SyntaxError, ValueError) as e:
+            print(f"\nSTALE: {a.check} declares no readable table ({e}). Re-run with --emit.")
+            return 1
+        diff = differences(module_values(text), have)
+        if diff:
+            print(f"\nSTALE: {a.check} does not match what this card yields:")
+            for line in diff:
+                print(f"  {line}")
+            print("Re-run with --emit.")
             return 1
         print(f"\n{a.check} is current.")
     return 0
