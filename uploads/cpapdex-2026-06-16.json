@@ -572,6 +572,9 @@
     "obstructiveIndex": 0.65,
     "centralIndex": 1.29,
     "hypopneaIndex": 0.97,
+    "eveObservedHours": 6.2,
+    "eveObservedSessions": 1,
+    "residualAHIReason": null,
     "reraIndex": null,
     "periodicBreathingPct": 0,
     "pbObservedHours": 6.2,
@@ -579,6 +582,7 @@
     "medianPressure": 8.68,
     "p95Pressure": 12.52,
     "pressureRange": 2.12,
+    "pressureObservedSessions": 1,
     "maskOnReason": null,
     "mode": null,
     "pressureEnvIqr": 2.2,
@@ -586,6 +590,8 @@
     "epap95": 9.52,
     "medianLeak": 0,
     "p95Leak": 0,
+    "leakObservedSessions": 1,
+    "leakReason": null,
     "maxLeak": 12,
     "largeLeakPct": 0,
     "leakCV": null,
@@ -627,7 +633,8 @@
       "spo2Mean": null,
       "desatCount": null,
       "artifactCount": null,
-      "selfGate": "active"
+      "pulseLane": null,
+      "selfGate": null
     }
   ],
   "quality": {

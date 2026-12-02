@@ -107,6 +107,9 @@
     "obstructiveIndex": 0.57,
     "centralIndex": 1.27,
     "hypopneaIndex": 0.99,
+    "eveObservedHours": 7.067,
+    "eveObservedSessions": 2,
+    "residualAHIReason": null,
     "reraIndex": null,
     "periodicBreathingPct": 0,
     "pbObservedHours": 7.067,
@@ -114,6 +117,7 @@
     "medianPressure": 6.24,
     "p95Pressure": 8.1,
     "pressureRange": 1.54,
+    "pressureObservedSessions": 2,
     "maskOnReason": null,
     "mode": null,
     "pressureEnvIqr": 1.2,
@@ -121,6 +125,8 @@
     "epap95": 5.1,
     "medianLeak": 0,
     "p95Leak": 0,
+    "leakObservedSessions": 2,
+    "leakReason": null,
     "maxLeak": 12,
     "largeLeakPct": 0,
     "leakCV": null,
@@ -162,7 +168,8 @@
       "spo2Mean": null,
       "desatCount": null,
       "artifactCount": null,
-      "selfGate": "active"
+      "pulseLane": null,
+      "selfGate": null
     },
     {
       "session": 1,
@@ -175,7 +182,8 @@
       "spo2Mean": null,
       "desatCount": null,
       "artifactCount": null,
-      "selfGate": "active"
+      "pulseLane": null,
+      "selfGate": null
     }
   ],
   "quality": {

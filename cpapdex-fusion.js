@@ -213,6 +213,14 @@
       }
     } else if (!oxiAvailable) {
       concordanceNote = 'no oximeter this night — AHI stands on the airflow scoring alone';
+    } else if (ahi == null) {
+      /* ∅ A3 — the HALF-ABSENT pair read as a blank. An oximeter answered and the airflow
+         scoring did not, and the frame published a null concordance with no word about which
+         side was missing. A reader then cannot tell this night from a night with no oximeter.
+         The node's own reason travels when it has one (`residualAHIReason`, CX-1). */
+      concordanceNote = 'oximetry answered and the airflow scoring did not' + (nm.residualAHIReason ? ' (' + nm.residualAHIReason + ')' : '') + ' — the desaturation lane stands alone';
+    } else if (odi == null) {
+      concordanceNote = 'the oximeter carried no desaturation rate this night — AHI stands alone';
     }
     // leak↔AHI: does residual AHI rise when leak is high → "treat the leak"
     var leakImpact = null,
@@ -367,7 +375,14 @@
           spo2Mean: o.spo2Mean != null ? o.spo2Mean : null,
           desatCount: o.desatCount != null ? o.desatCount : null,
           artifactCount: o.artifactCount != null ? o.artifactCount : null,
-          selfGate: 'active'
+          /* ∅ A2 — `selfGate: 'active'` was a LITERAL here, so every exported session claimed a
+             perfusion self-gate that ran, including a session with no oximetry at all and a
+             session whose device wrote no Pulse channel. The node already measures the fact
+             (`pulseLane`, cpapdex-dsp.js:1060), and that field never reached the frame. The
+             consumer's own warning there — do not read `artifactCount: 0` as "no artifacts" when
+             the lane is absent — needs exactly this token to be readable. */
+          pulseLane: o.pulseLane || null,
+          selfGate: !o.available ? null : o.pulseLane === 'present' ? 'active' : 'ungated'
         };
       }),
       quality: {
