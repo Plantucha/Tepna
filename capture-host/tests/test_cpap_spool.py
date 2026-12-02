@@ -601,3 +601,164 @@ def test_committed_rows_is_PUBLIC_so_it_gates_at_its_OWN_boundary():
     # every non-dict shape, alone, must be a no-op rather than a raise
     for one in (42, "x committed_cursor y round_seq z", None, [1, 2], 3.5, True):
         assert sp.committed_rows([one]) == [], one
+
+
+# ── Tern batch 25, unit C1 ─────────────────────────────────────────────────────────────────────────
+# P-1: a MORE_DATA_PENDING round with no usable next address committed `committed_cursor: null`, and
+# each restart then stopped on that row. P-2: a row whose `round` is not a dict stopped `_row_key`.
+
+
+def _ledger_lines(root):
+    p = sp.ledger_path(root)
+    if not os.path.exists(p):
+        return []
+    with open(p, encoding="utf-8") as fh:
+        return [json.loads(x) for x in fh if x.strip()]
+
+
+@pytest.mark.parametrize("bad", [None, "", 20260814, ["2026-08-20T09:30:00Z"]])
+def test_more_pending_with_no_usable_next_address_commits_nothing_and_stops_named(tmp_path, bad):
+    root = str(tmp_path)
+    seen = []
+    pull = scripted([(b"round-one", True, bad)])
+    summary = sync(root, pull, on_transition=lambda step, reason: seen.append(step))
+    assert summary["stopped"] == "no-next-cursor"
+    assert summary["failure"] == "protocol_failure"
+    assert summary["rounds_committed"] == 0
+    assert summary["cursor"] == T0
+    assert _ledger_lines(root) == []
+    assert committed_files(root) == []
+    assert seen == ["SYNCING", "ERROR"]
+    assert len(pull.calls) == 1
+
+
+def test_a_refused_next_address_leaves_the_restart_on_the_last_good_cursor(tmp_path):
+    """The second pass must pull the same address again, not stop where the first pass stopped."""
+    root = str(tmp_path)
+    sync(root, scripted([(b"one", True, T1), (b"two", True, None)]))
+    assert [r["committed_cursor"] for r in _ledger_lines(root)] == [T1]
+    assert sp.last_committed_cursor(root) == T1
+    pull = scripted([(b"two", False, None)])
+    summary = sync(root, pull)
+    assert pull.calls == [("Summary", T1)]
+    assert summary["stopped"] == "no-more-data"
+
+
+def test_a_null_cursor_row_already_in_the_ledger_is_no_commit(tmp_path):
+    """A ledger that an older build poisoned: the restart skips the null row and resumes from the row before it."""
+    root = str(tmp_path)
+    p = sp.ledger_path(root)
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    with open(p, "w", encoding="utf-8") as fh:
+        fh.write(json.dumps({"round_seq": 0, "committed_cursor": T1, "round": {"from": T0, "sha256": "a"}}) + "\n")
+        fh.write(json.dumps({"round_seq": 1, "committed_cursor": None, "round": {"from": T1, "sha256": "b"}}) + "\n")
+    assert sp.last_committed_cursor(root) == T1
+    pull = scripted([(b"again", False, None)])
+    summary = sync(root, pull)
+    assert pull.calls == [("Summary", T1)]
+    assert summary["stopped"] == "no-more-data"
+    assert _ledger_lines(root)[-1]["round_seq"] == 1
+
+
+@pytest.mark.parametrize("bad_round", [["from", "sha256"], "round", 7, None])
+def test_a_row_whose_round_is_not_a_dict_is_no_commit(bad_round):
+    good = {"round_seq": 0, "committed_cursor": "A", "round": {"from": "Z", "sha256": "s"}}
+    bad = {"round_seq": 1, "committed_cursor": "B", "round": bad_round}
+    assert sp.committed_rows([good, bad]) == [good]
+
+
+def test_a_row_with_no_round_key_still_commits():
+    """`round` is optional at this boundary; only a present, non-dict `round` is refused."""
+    row = {"round_seq": 3, "committed_cursor": "C"}
+    assert sp.committed_rows([row]) == [row]
+
+
+def test_a_non_dict_round_in_the_ledger_does_not_stop_the_sync(tmp_path):
+    root = str(tmp_path)
+    p = sp.ledger_path(root)
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    with open(p, "w", encoding="utf-8") as fh:
+        fh.write(json.dumps({"round_seq": 0, "committed_cursor": T1, "round": {"from": T0, "sha256": "a"}}) + "\n")
+        fh.write(json.dumps({"round_seq": 1, "committed_cursor": T2, "round": "foreign"}) + "\n")
+    pull = scripted([(b"next", False, None)])
+    summary = sync(root, pull)
+    assert pull.calls == [("Summary", T1)]
+    assert summary["stopped"] == "no-more-data"
+
+
+# ── The whole summary and every transition, per stop path ───────────────────────────────────────────
+# The diff-scoped mutation gate on #6568 found 21 survivors in `sync_spool`: a renamed summary key, a
+# changed counter, a reason replaced by None. Each test below pins the WHOLE summary dict and every
+# (step, reason) pair, so an extra key, a wrong count or a lost reason turns it red.
+
+
+def _sync_logged(root, rounds):
+    log = []
+    summary = sync(root, scripted(rounds), on_transition=lambda step, reason: log.append((step, reason)))
+    return summary, log
+
+
+def test_two_committed_rounds_report_the_exact_summary_and_transitions(tmp_path):
+    summary, log = _sync_logged(str(tmp_path), [(b"aa", True, T1), (b"bbb", False, None)])
+    assert summary == {"rounds_committed": 2, "bytes": 5, "cursor": T1, "stopped": "no-more-data", "failure": None}
+    assert log == [("SYNCING", f"spool sync from {T0}"), ("VERIFIED", f"spool Summary: sync complete at {T1}")]
+
+
+def test_the_device_error_terminal_reports_the_exact_summary_and_reason(tmp_path):
+    summary, log = _sync_logged(str(tmp_path), [(FakeAs11Error("data unavailable"), False, None)])
+    assert summary == {
+        "rounds_committed": 0,
+        "bytes": 0,
+        "cursor": T0,
+        "stopped": "data-unavailable",
+        "failure": "protocol_failure",
+    }
+    assert log == [("SYNCING", f"spool sync from {T0}"), ("ERROR", "spool Summary: data unavailable")]
+
+
+def test_a_transport_loss_reports_the_exact_summary_and_reason(tmp_path):
+    summary, log = _sync_logged(str(tmp_path), [(OSError("link lost"), False, None)])
+    assert summary == {
+        "rounds_committed": 0,
+        "bytes": 0,
+        "cursor": T0,
+        "stopped": "transport",
+        "failure": "transport_failure",
+    }
+    assert log == [("SYNCING", f"spool sync from {T0}"), ("RECOVERING", "spool Summary: link lost")]
+
+
+def test_a_refused_next_address_reports_the_exact_summary_and_reason(tmp_path):
+    summary, log = _sync_logged(str(tmp_path), [(b"aa", True, None)])
+    assert summary == {
+        "rounds_committed": 0,
+        "bytes": 0,
+        "cursor": T0,
+        "stopped": "no-next-cursor",
+        "failure": "protocol_failure",
+    }
+    assert log == [
+        ("SYNCING", f"spool sync from {T0}"),
+        ("ERROR", "spool Summary: MORE_DATA_PENDING with next address None"),
+    ]
+
+
+def test_a_skipped_committed_round_moves_the_reported_cursor_to_its_next_address(tmp_path):
+    """The skip path reports the in-loop cursor. A transport loss right after the skip shows it."""
+    root = str(tmp_path)
+    sync(root, scripted([(b"x", False, None)]))
+    summary, _log = _sync_logged(root, [(b"x", True, T1), (OSError("link lost"), False, None)])
+    assert summary == {
+        "rounds_committed": 0,
+        "bytes": 0,
+        "cursor": T1,
+        "stopped": "transport",
+        "failure": "transport_failure",
+    }
+
+
+def test_a_re_served_committed_round_with_no_more_data_reports_no_new_data(tmp_path):
+    root = str(tmp_path)
+    sync(root, scripted([(b"x", False, None)]))
+    summary, _log = _sync_logged(root, [(b"x", False, None)])
+    assert summary == {"rounds_committed": 0, "bytes": 0, "cursor": T0, "stopped": "no-new-data", "failure": None}
