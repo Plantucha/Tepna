@@ -1009,6 +1009,10 @@ altitude factor then sat at 1 without saying whether a height was entered at all
     untimedWindowBeats: win ? win.nUntimed : null,
     artifactPct: clean.pct,
     nArtifact: clean.nArt,
+    /* B5: the parser's device-blocked count travels to the export. This road parses text, and the
+       parser emits finite intervals only, so no boundary drop is measured here (null, §∅). */
+    nBlocked: typeof parsed.nBlocked === 'number' && isFinite(parsed.nBlocked) ? parsed.nBlocked : null,
+    shortWindows: win && win.shortWins && win.shortWins.length ? win.shortWins : null,
     health,
     nWindows: win ? win.wins.length : 0,
     windows: win ? win.wins : null,

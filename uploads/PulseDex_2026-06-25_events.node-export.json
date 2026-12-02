@@ -39,6 +39,8 @@
     },
     "artifactPct": 0,
     "nArtifact": 0,
+    "nBlocked": null,
+    "nAbsent": 0,
     "spanMin": 92,
     "recordedMin": 92,
     "durationBasis": "envelope",
@@ -108,7 +110,8 @@
         "rmssd": 44,
         "sdnn": 22,
         "pnn50": 0,
-        "meanRR": 900
+        "meanRR": 900,
+        "measuredSec": 300.6
       },
       {
         "tMin": 5,
@@ -117,7 +120,8 @@
         "rmssd": 44,
         "sdnn": 22,
         "pnn50": 0,
-        "meanRR": 899.9
+        "meanRR": 899.9,
+        "measuredSec": 299.7
       },
       {
         "tMin": 10,
@@ -126,7 +130,8 @@
         "rmssd": 44,
         "sdnn": 22,
         "pnn50": 0,
-        "meanRR": 900.1
+        "meanRR": 900.1,
+        "measuredSec": 299.7
       },
       {
         "tMin": 15,
@@ -135,7 +140,8 @@
         "rmssd": 44,
         "sdnn": 22,
         "pnn50": 0,
-        "meanRR": 900
+        "meanRR": 900,
+        "measuredSec": 300.6
       },
       {
         "tMin": 20,
@@ -144,7 +150,8 @@
         "rmssd": 44,
         "sdnn": 22,
         "pnn50": 0,
-        "meanRR": 899.9
+        "meanRR": 899.9,
+        "measuredSec": 299.7
       },
       {
         "tMin": 25,
@@ -153,7 +160,8 @@
         "rmssd": 44,
         "sdnn": 22,
         "pnn50": 0,
-        "meanRR": 900.1
+        "meanRR": 900.1,
+        "measuredSec": 299.7
       },
       {
         "tMin": 30,
@@ -162,7 +170,8 @@
         "rmssd": 10,
         "sdnn": 5,
         "pnn50": 0,
-        "meanRR": 850
+        "meanRR": 850,
+        "measuredSec": 300
       },
       {
         "tMin": 35,
@@ -171,7 +180,8 @@
         "rmssd": 44,
         "sdnn": 22,
         "pnn50": 0,
-        "meanRR": 900
+        "meanRR": 900,
+        "measuredSec": 300.6
       },
       {
         "tMin": 40,
@@ -180,7 +190,8 @@
         "rmssd": 44,
         "sdnn": 22,
         "pnn50": 0,
-        "meanRR": 900.1
+        "meanRR": 900.1,
+        "measuredSec": 299.7
       },
       {
         "tMin": 45,
@@ -189,7 +200,8 @@
         "rmssd": 44,
         "sdnn": 22,
         "pnn50": 0,
-        "meanRR": 899.9
+        "meanRR": 899.9,
+        "measuredSec": 299.7
       },
       {
         "tMin": 50,
@@ -198,7 +210,8 @@
         "rmssd": 44,
         "sdnn": 22,
         "pnn50": 0,
-        "meanRR": 900
+        "meanRR": 900,
+        "measuredSec": 300.6
       },
       {
         "tMin": 55,
@@ -207,7 +220,8 @@
         "rmssd": 44,
         "sdnn": 22,
         "pnn50": 0,
-        "meanRR": 900.1
+        "meanRR": 900.1,
+        "measuredSec": 299.7
       },
       {
         "tMin": 60,
@@ -216,7 +230,8 @@
         "rmssd": 44,
         "sdnn": 22,
         "pnn50": 0,
-        "meanRR": 899.9
+        "meanRR": 899.9,
+        "measuredSec": 299.7
       },
       {
         "tMin": 65,
@@ -225,7 +240,8 @@
         "rmssd": 44,
         "sdnn": 22,
         "pnn50": 0,
-        "meanRR": 900
+        "meanRR": 900,
+        "measuredSec": 300.6
       },
       {
         "tMin": 70,
@@ -234,7 +250,8 @@
         "rmssd": 44,
         "sdnn": 22,
         "pnn50": 0,
-        "meanRR": 900.1
+        "meanRR": 900.1,
+        "measuredSec": 299.7
       },
       {
         "tMin": 75,
@@ -243,7 +260,8 @@
         "rmssd": 44,
         "sdnn": 22,
         "pnn50": 0,
-        "meanRR": 899.9
+        "meanRR": 899.9,
+        "measuredSec": 299.7
       },
       {
         "tMin": 80,
@@ -252,7 +270,8 @@
         "rmssd": 44,
         "sdnn": 22,
         "pnn50": 0,
-        "meanRR": 900
+        "meanRR": 900,
+        "measuredSec": 300.6
       },
       {
         "tMin": 85,
@@ -261,7 +280,8 @@
         "rmssd": 44,
         "sdnn": 22,
         "pnn50": 0,
-        "meanRR": 900.1
+        "meanRR": 900.1,
+        "measuredSec": 299.7
       },
       {
         "tMin": 90,
@@ -270,7 +290,8 @@
         "rmssd": 44,
         "sdnn": 22.1,
         "pnn50": 0,
-        "meanRR": 899.8
+        "meanRR": 899.8,
+        "measuredSec": 119.7
       }
     ]
   },

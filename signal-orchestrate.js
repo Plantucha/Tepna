@@ -138,6 +138,7 @@
         tsMs: frame.tsMs,
         t0Ms: frame.t0Ms != null ? frame.t0Ms : null,
         offsetMin: frame.offsetMin != null ? frame.offsetMin : null,
+        nBlocked: frame && frame.counts && frame.counts.nBlocked != null ? frame.counts.nBlocked : null,
         seamsSidecar: (frame && frame.seamsSidecar) || null
       },
       { kernel: pw.DexKernel || root.DexKernel || null, ingest: ingest }
