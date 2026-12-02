@@ -111,7 +111,10 @@ export function verdictObject(readings, { files = [], commit, commitReason, at }
     direction: 'eq'
   };
   const base = { gate: 'adev-curve', criterion, evidence: files.slice(), tool: 'tools/adev-curve.mjs', commit, commitReason, at };
-  const withCurve = readings.filter((r) => r.points >= 3);
+  /* A curve of 3+ points whose slope outcome is null (no refit, or no published slope) was read but
+     decided nothing: it is EXCLUDED, never counted as a checked curve that passed. */
+  const withCurve = readings.filter((r) => r.points >= 3 && r.reproduces != null);
+  const undecided = readings.filter((r) => r.points >= 3 && r.reproduces == null);
   const bad = withCurve.filter((r) => r.reproduces === false);
   const knees = withCurve.filter((r) => r.knee && r.knee.split);
   const population = { checked: withCurve.length, eligible: readings.length, excluded: readings.length - withCurve.length };
@@ -123,7 +126,7 @@ export function verdictObject(readings, { files = [], commit, commitReason, at }
       population,
       result: null,
       reason: readings.length
-        ? `${readings.length} stability object(s) carry no curve of 3+ points — nothing to re-derive (an export from before the curve was published?)`
+        ? `${readings.length} stability object(s) carry no curve of 3+ points with a slope outcome — nothing to re-derive (an export from before the curve was published?)`
         : 'no stability object in the input'
     });
   }
@@ -143,6 +146,15 @@ export function verdictObject(readings, { files = [], commit, commitReason, at }
       population,
       result,
       reason: `${knees.length} of ${withCurve.length} curve(s) have a KNEE — the headline slope describes neither side: ${knees.map((r) => `at τ=${r.knee.atTauSec}s, ${r.knee.slopeBefore.toFixed(2)} → ${r.knee.slopeAfter.toFixed(2)} (gap ${r.knee.gap.toFixed(2)} > ${r.knee.tol.toFixed(2)})`).join('; ')}`
+    });
+  }
+  if (undecided.length) {
+    return makeVerdict({
+      ...base,
+      status: 'SHORTFALL',
+      population,
+      result,
+      reason: `${undecided.length} curve(s) of 3+ points have no slope outcome (no refit or no published slope), so ${withCurve.length} of ${readings.length} reproduce their slope and the rest are unread`
     });
   }
   return makeVerdict({ ...base, status: 'PASS', population, result, reason: null });
@@ -204,6 +216,12 @@ function selftest() {
   /* 5 · absence is NOT a pass */
   eq(verdictObject([readCurve({ slope: -1, slopeSE: 0.1, curve: [] })], AT).status, 'NOT_RUN', 'NOT_RUN: a stability object with no curve (a pre-2026-09-22 export)');
   eq(verdictObject([], AT).status, 'NOT_RUN', 'NOT_RUN: no stability object at all');
+  /* A curve with no published slope reads reproduces:null. It is excluded, never a checked PASS. */
+  const noSlope = readCurve({ curve: c1 });
+  eq(noSlope.reproduces, null, 'a curve with no published slope has a null outcome');
+  const vn = verdictObject([r1, noSlope], AT);
+  eq(vn.status === 'SHORTFALL' && vn.population.checked === 1 && vn.population.excluded === 1, true, 'SHORTFALL: a null outcome is excluded, not counted as a checked pass');
+  eq(verdictObject([noSlope], AT).status, 'NOT_RUN', 'NOT_RUN: every curve has a null outcome, so nothing was decided');
   eq(readCurve({ slope: -1, slopeSE: 0.1, curve: c1.slice(0, 2) }).refitSlope, null, 'two points fit any line and are refused');
   /* 6 · both node shapes are found */
   eq(stabilitiesIn({ validation: { stability: { slope: -1 } } })[0].where, 'validation.stability', 'PpgDex shape found');
