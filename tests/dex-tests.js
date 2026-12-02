@@ -34862,6 +34862,35 @@
         }).length,
         1
       );
+      /* Tern #11544 — an id named like a prototype member. `registry[id]` read the Object function as
+         the entry, and `_warned[id]` read as already warned, so no report printed. */
+      var idWarns = [];
+      var origI = console.warn;
+      console.warn = function (m) {
+        idWarns.push(String(m));
+      };
+      var ctorEntry;
+      try {
+        ctorEntry = M.entry({ rg1Real: { evidence: 'validated' } }, 'constructor');
+        M.entry({}, 'toString');
+      } finally {
+        console.warn = origI;
+      }
+      T.ok('#11544 · entry() over an id named constructor is the absent-entry default', !!ctorEntry && ctorEntry._missing === true && ctorEntry.evidence === 'experimental', JSON.stringify(ctorEntry));
+      T.ok(
+        '#11544 · …and prints the absent-entry report for constructor',
+        idWarns.some(function (w) {
+          return /no registry entry for "constructor"/.test(w);
+        }),
+        idWarns.join(' | ')
+      );
+      T.ok(
+        '#11544 · …and for toString',
+        idWarns.some(function (w) {
+          return /no registry entry for "toString"/.test(w);
+        }),
+        idWarns.join(' | ')
+      );
       /* Controls: every published grade still passes all four readers unchanged. */
       M.EVIDENCE_ORDER.forEach(function (k) {
         T.ok('control · badge(' + k + ') keeps its own disc', new RegExp('class="ev ev-' + k + '"').test(M.badge(k, '')));
