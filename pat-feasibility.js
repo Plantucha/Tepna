@@ -1080,7 +1080,16 @@
   function ppmText(cp) {
     if (!isFinite(cp.ppm)) return escHtml(cp.ppmReason || '');
     if (isFinite(cp.linR2) && cp.linR2 < PPM_R2_MIN) return 'no linear rate: R²=' + cp.linR2.toFixed(2) + ', the drift is non-linear';
-    return cp.ppm.toFixed(0) + ' ppm' + (isFinite(cp.linR2) ? ' · R²=' + cp.linR2.toFixed(2) : '');
+    return cp.ppm.toFixed(0) + ' ppm' + (isFinite(cp.linR2) ? ' · R²=' + cp.linR2.toFixed(2) : '') + ppmSpanText(cp);
+  }
+  /* P-2 · The rate divides the drift range by the PAIRED span, not by the nominal ECG∩PPG overlap. The
+     reader needs the span to read the number, and the overlap to see the coverage: a reduced coverage
+     annotates (owner, 2026-09-17). Absent spans print nothing — they are never a 0 (§∅). */
+  function ppmSpanText(cp) {
+    if (!isFinite(cp.ppmSpanMin)) return '';
+    var t = ' · over ' + cp.ppmSpanMin.toFixed(0) + ' min paired';
+    if (isFinite(cp.ppmSpanNominalMin)) t += ' of ' + cp.ppmSpanNominalMin.toFixed(0) + ' min overlap';
+    return t;
   }
   function renderFocus(m) {
     var cp = m.cp,

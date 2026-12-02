@@ -55058,7 +55058,10 @@
          where it can be — once, over every axis, naming the axis and the beat. */
       T.eq('the sortedness refusal is there, exactly once', (wsrc.match(/broke sortedness at beat/g) || []).length, 1);
       T.ok('…and it guards EVERY axis rather than a requested one', /for \(var _s = 1; _s < t\.length; _s\+\+\)/.test(wsrc), 'the loop runs unconditionally');
-      T.ok('…and the message names the axis and the beat', /throw new Error\(axis \+ ' ECG axis broke sortedness at beat ' \+ _s\)/.test(wsrc), 'the throw');
+      /* The message names the axis that TIMED the beats, which after Tern batch 12 row P-1 is `axisUsed`
+         and not the request: a refusal that named an axis the record could not serve would send the
+         reader to the wrong clock. */
+      T.ok('…and the message names the axis it USED and the beat', /throw new Error\(axisUsed \+ ' ECG axis broke sortedness at beat ' \+ _s\)/.test(wsrc), 'the throw');
       /* CONTROL — the two clocks agree, so the knob changes nothing and the difference above belongs
          to the drift rather than to the arithmetic. */
       var flat = mk(function (i) {
@@ -112458,6 +112461,144 @@
           return c && c.length === 2 && c[0] === 1 && c[1] === 2;
         })()
       );
+    });
+
+    /* ── Tern batch 12, rows P-1, P-2 and P-4 in `pat-feasibility-worker.js` ───────────────────────────
+       Neither runner evaluates a `*-worker.js`, so this group lifts the worker body into its own realm,
+       the same way the two PAT groups above do, and runs the REAL functions. Each leg states the defect
+       it pins: a fallback that lied about which axis timed the beats (P-1), a rate charged to a span it
+       was never measured over (P-2), and a sidecar refusal that named no row counts (P-4). */
+    group('PAT feasibility worker · the axis it names, the span it divides and the rows it drops (Tern batch 12)', 'pat · axis · ppm · accounting · plant', function (T) {
+      var wsrc = (env.sources && env.sources['pat-feasibility-worker.js']) || '';
+      if (!wsrc || !env.PATGate || !env.PATAlign || !env.DexClock) {
+        T.skip('worker source / PATGate / PATAlign / DexClock not in env');
+        return;
+      }
+      var W = null;
+      try {
+        var shim = { postMessage: function () {} };
+        shim.self = shim;
+        W = new Function(
+          'ECGDSP',
+          'PPGDSP',
+          'PATGate',
+          'PATAlign',
+          'DexClock',
+          'AnalysisStats',
+          'self',
+          'importScripts',
+          'XMLHttpRequest',
+          wsrc.replace(/self\.onmessage[\s\S]*$/, '') +
+            '\nreturn { ecgAxisAvailable: ecgAxisAvailable, ecgBeatTimes: typeof ecgBeatTimes === "function" ? ecgBeatTimes : null, driftPpmWithReason: driftPpmWithReason, coupledPAT: coupledPAT, floorMap: floorMap, stampedPacket: stampedPacket, ringPacket: ringPacket };'
+        )(
+          env.ECGDSP,
+          env.PPGDSP,
+          env.PATGate,
+          env.PATAlign,
+          env.DexClock,
+          env.AnalysisStats,
+          shim,
+          function () {},
+          function () {}
+        );
+      } catch (e) {
+        T.ok('the worker body EVALUATES', false, e.message);
+        return;
+      }
+      T.ok('the realm exposes the three functions under test', !!(W && W.ecgAxisAvailable && W.driftPpmWithReason && W.coupledPAT && W.floorMap), W ? Object.keys(W).join(',') : 'null');
+      if (!W || !W.ecgAxisAvailable) return;
+
+      // ── P-1 · the axis the record can actually carry ───────────────────────────────────────────────
+      var full = {
+          tMsAt: function (i) {
+            return i;
+          },
+          devMsAt: function (i) {
+            return i;
+          }
+        },
+        bare = {};
+      T.ok('P-1 · a record with no host map cannot serve the piecewise axis', W.ecgAxisAvailable(bare, 'piecewise') === false, String(W.ecgAxisAvailable(bare, 'piecewise')));
+      T.ok('P-1 · …and no device counter cannot serve the counter axis', W.ecgAxisAvailable(bare, 'counter') === false, String(W.ecgAxisAvailable(bare, 'counter')));
+      T.ok('P-1 · a record carrying both serves both', W.ecgAxisAvailable(full, 'piecewise') === true && W.ecgAxisAvailable(full, 'counter') === true, 'both');
+      T.ok('P-1 · the linear axis needs nothing from the record, so it is always available', W.ecgAxisAvailable(bare, 'linear') === true, String(W.ecgAxisAvailable(bare, 'linear')));
+      /* THE PLANT is in the SOURCE, because the fallback sits inside the message handler this realm
+         strips. The published axis must be the one that was USED, and the request must survive beside
+         it with a named reason — otherwise a card reads `counter` over beats a mean rate timed. */
+      T.ok('P-1 · the worker publishes the axis it USED, not the one asked for', /ecgAxis:\s*axisUsed\b/.test(wsrc), 'ecgAxis is not bound to axisUsed');
+      T.ok('P-1 · …and keeps the REQUEST beside it', /ecgAxisRequested:\s*axis\b/.test(wsrc), 'no ecgAxisRequested key');
+      T.ok('P-1 · …with a reason when the two differ', /ecgAxisReason:\s*axisReason\b/.test(wsrc) && /not available: the record carries no/.test(wsrc), 'no named fallback reason');
+      T.ok('P-1 · the reason is null when nothing fell back (§∅: a reason is not a label)', /axisReason\s*=\s*axisUsed === axis \? null :/.test(wsrc), 'the reason is not null on the happy path');
+
+      // ── P-2 · the rate divides by the span it was measured over ────────────────────────────────────
+      /* A drift range of 60 ms accumulated over 20 min of PAIRED beats is 50 ppm. Charged to a 5 h
+         nominal overlap the same range reads 3.3 ppm — a 15× understatement, and the measured corpus
+         shape Shrike reported was 16×. The known answers below fail on the old denominator. */
+      var pp = W.driftPpmWithReason(60, 20, 300);
+      T.ok('P-2 · the rate divides the drift range by the PAIRED span', Math.abs(pp.ppm - 50) < 1e-6, String(pp.ppm));
+      T.ok('P-2 · …and reports the nominal overlap beside it, so the coverage is readable', pp.coveredMin === 20 && pp.nominalMin === 300, JSON.stringify(pp));
+      T.ok(
+        'P-2 · the nominal overlap alone would have read 15× low',
+        Math.abs((60 / (300 * 60000)) * 1e6 - 3.3333) < 1e-3 && pp.ppm / ((60 / (300 * 60000)) * 1e6) > 14,
+        'the arithmetic that was shipped: ' + ((60 / (300 * 60000)) * 1e6).toFixed(2) + ' ppm against ' + pp.ppm.toFixed(2)
+      );
+      var ppNo = W.driftPpmWithReason(60, NaN, 300);
+      T.ok('P-2 · an absent paired span REFUSES with a reason, never a number (§∅)', !isFinite(ppNo.ppm) && /PAIRED span/.test(ppNo.reason || ''), JSON.stringify(ppNo));
+      T.ok('P-2 · a zero paired span refuses too, rather than dividing by it', !isFinite(W.driftPpmWithReason(60, 0, 300).ppm), String(W.driftPpmWithReason(60, 0, 300).ppm));
+      T.ok(
+        'P-2 · an absent drift range refuses, and says it was the numerator',
+        !isFinite(W.driftPpmWithReason(NaN, 20, 300).ppm) && /drift range/.test(W.driftPpmWithReason(NaN, 20, 300).reason || ''),
+        JSON.stringify(W.driftPpmWithReason(NaN, 20, 300))
+      );
+      T.ok(
+        'P-2 · the nominal span is OPTIONAL and LAST, so an old two-argument call still measures',
+        Math.abs(W.driftPpmWithReason(60, 20).ppm - 50) < 1e-6 && W.driftPpmWithReason(60, 20).nominalMin === null,
+        JSON.stringify(W.driftPpmWithReason(60, 20))
+      );
+      /* `coupledPAT` is what measures the span: beats paired over a 20-min stretch inside a 5-h night. */
+      var R2 = [],
+        F2 = [],
+        base = Date.UTC(2026, 10, 1, 23, 0, 0);
+      for (var q = 0; q < 1200; q++) {
+        R2.push(base + q * 1000);
+        F2.push(base + q * 1000 + 400);
+      }
+      var cp2 = W.coupledPAT(R2, F2);
+      T.ok('P-2 · coupledPAT couples the plant night', cp2.ok === true, cp2.ok ? cp2.patAtR.length + ' pairs' : cp2.reason);
+      T.ok('P-2 · …and publishes the paired span, first pair to last', cp2.ok && Math.abs(cp2.pairedSpanMin - 1199 / 60) < 0.02, String(cp2.pairedSpanMin));
+      var cpOne = W.coupledPAT([base], [base + 400]);
+      T.ok('P-2 · a night with fewer than two pairs reports NO span, never 0 (§∅)', !cpOne.ok || !isFinite(cpOne.pairedSpanMin), JSON.stringify({ ok: cpOne.ok, span: cpOne.pairedSpanMin }));
+      T.ok(
+        'P-2 · the call site hands the rate the PAIRED span and the overlap, in that order',
+        /driftPpmWithReason\(c\.driftRange,\s*c\.pairedSpanMin,\s*ovL\.min\)/.test(wsrc),
+        'the call site still divides by the overlap'
+      );
+      T.ok('P-2 · both spans reach the payload, so the card can state the coverage', /ppmSpanMin:/.test(wsrc) && /ppmSpanNominalMin:/.test(wsrc), 'the spans are not published');
+      var fsrc = (env.sources && env.sources['pat-feasibility.js']) || '';
+      T.ok('P-2 · and the page READS them (an unread payload key is a dead key)', !fsrc || (/cp\.ppmSpanMin/.test(fsrc) && /cp\.ppmSpanNominalMin/.test(fsrc)), 'the page never reads the spans');
+
+      // ── P-4 · the arrival sidecar accounts for every row it drops ───────────────────────────────────
+      /* THE PLANT. 40 `ppg` rows that carry NO device position (E11 writes the ns columns blank for a
+         device with no clock) beside 5 `ecg` rows that do. The old refusal said "0 `ppg` packets" and
+         left the reader unable to tell an empty sidecar from a full one that this extractor declines. */
+      var head = 'phone_ts;x;meas;y;last_sensor_ns;n;first_sample_idx',
+        rws = [head],
+        z;
+      for (z = 0; z < 40; z++) rws.push('2026-11-01 23:' + String(10 + Math.floor(z / 60)).slice(-2) + ':' + ('0' + (z % 60)).slice(-2) + '.000;a;ppg;b;;8;');
+      for (z = 0; z < 5; z++) rws.push('2026-11-01 23:00:0' + z + '.000;a;ecg;b;' + 1e6 * (z + 1) + ';8;0');
+      var f4 = W.floorMap(rws.join('\n'), 'ppg');
+      T.ok('P-4 · the sidecar still REFUSES: no `ppg` row carries a position', f4.ok === false, JSON.stringify(f4).slice(0, 160));
+      T.ok('P-4 · …and the refusal counts every data row it read', f4.rows && f4.rows.data === 45, JSON.stringify(f4.rows));
+      T.ok('P-4 · …the rows belonging to another measurement', f4.rows && f4.rows.otherMeas === 5, JSON.stringify(f4.rows));
+      T.ok('P-4 · …and the `ppg` rows this extractor DECLINED, which is the repair the reader needs', f4.rows && f4.rows.declined === 40 && f4.rows.kept === 0, JSON.stringify(f4.rows));
+      T.ok(
+        'P-4 · the reason itself names the accounting, not just the packet count',
+        /of 45 data row\(s\)/.test(f4.reason || '') && /carried no usable device position/.test(f4.reason || ''),
+        f4.reason
+      );
+      var f4b = W.floorMap(head + '\n', 'ppg');
+      T.ok('P-4 · an EMPTY sidecar is now DISTINGUISHABLE from a full one that is all declined', f4b.rows && f4b.rows.data === 0 && f4b.rows.declined === 0, JSON.stringify(f4b.rows));
+      T.ok('P-4 · a blank line is not a row', (W.floorMap(head + '\n\n\n', 'ppg').rows || {}).data === 0, JSON.stringify(W.floorMap(head + '\n\n\n', 'ppg').rows));
     });
 
     group('PAT matchRate — the shipped definition cannot fail; the strict one can (PAT-UNDER-PERBLOCK-ALIGNMENT §4)', 'pat · matchrate · chance-floor', function (T) {

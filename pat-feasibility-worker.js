@@ -60,10 +60,16 @@ try {
    until now — hands the page an em-dash and the download a `null` with nothing beside either.
    Bare `isFinite` is the RIGHT form on both arguments and not the null-admitting one: `driftRange` and
    `overlapMin` are numbers-or-NaN by construction here, never null. */
-function driftPpmWithReason(driftRange, overlapMin) {
-  if (!(overlapMin > 0)) return { ppm: NaN, reason: 'drift rate not measurable: ' + (isFinite(overlapMin) ? overlapMin.toFixed(1) : 'no') + ' min of ECG∩PPG overlap (≤ 0)' };
+/* P-2 (Tern batch 12) · THE DENOMINATOR IS THE SPAN THE NUMERATOR WAS MEASURED OVER. `driftRange` is
+   the spread of the BIN MEDIANS, and a bin exists only where beats paired, so dividing it by the
+   NOMINAL ECG∩PPG overlap charged the range to stretches that contributed no bin — a 16× understatement
+   on the measured corpus, on a figure that reaches a card. `coveredMin` is the paired span, first
+   paired beat to last. `nominalMin` (OPTIONAL, LAST) is the overlap, kept so the published rate can
+   state its coverage beside it: a reduced coverage ANNOTATES, it does not refuse (owner, 2026-09-17). */
+function driftPpmWithReason(driftRange, coveredMin, nominalMin) {
+  if (!(coveredMin > 0)) return { ppm: NaN, reason: 'drift rate not measurable: ' + (isFinite(coveredMin) ? coveredMin.toFixed(1) : 'no') + ' min of PAIRED span (≤ 0)' };
   if (!isFinite(driftRange)) return { ppm: NaN, reason: 'drift rate not measurable: the drift range it divides is absent' };
-  return { ppm: (driftRange / (overlapMin * 60000)) * 1e6, reason: null };
+  return { ppm: (driftRange / (coveredMin * 60000)) * 1e6, reason: null, coveredMin: coveredMin, nominalMin: isFinite(nominalMin) ? nominalMin : null };
 }
 
 var LAG_SEARCH_MS = 2000,
@@ -128,6 +134,17 @@ var ECG_AXES = ['piecewise', 'counter', 'linear'];
    `piecewise` is the record's own host-disciplined map, `counter` is the device counter under the
    ppm scale the axis applied, and `linear` is the mean rate. Each falls back to the mean rate when
    the file carries no counter, so no axis here can fabricate a clock the device never wrote. */
+/* P-1 (Tern batch 12) · WHICH AXIS THIS RECORD CAN ACTUALLY CARRY, asked ONCE per record and before
+   any beat is timed. `ecgAxisTimeMs` below falls back to the mean rate when the file carries no
+   counter or no host map — which is right, because an axis must never fabricate a clock the device
+   never wrote — but the caller then reported the axis it ASKED for, so a consumer read `counter` off
+   a train the mean rate timed. The predicate is the same condition the fallback arms test, kept here
+   so the answer travels out beside the train with a named reason (§∅). */
+function ecgAxisAvailable(rec, axis) {
+  if (axis === 'piecewise') return typeof rec.tMsAt === 'function';
+  if (axis === 'counter') return typeof rec.devMsAt === 'function';
+  return true;
+}
 function ecgAxisTimeMs(rec, pos, axis) {
   var lin = rec.t0Ms + (pos / rec.fs) * 1000;
   if (axis === 'linear') return lin;
@@ -211,8 +228,23 @@ function ecgRpeakTimes(text, runsText, opts) {
     var p = refined && isFinite(refined[k]) ? refined[k] : peaks[k];
     return p;
   };
-  for (var i = 0; i < peaks.length; i++) t[i] = ecgAxisTimeMs(rec, posAt(i), axis);
-  for (var _s = 1; _s < t.length; _s++) if (!(t[_s] >= t[_s - 1])) throw new Error(axis + ' ECG axis broke sortedness at beat ' + _s);
+  /* P-1 · The axis the beats were TIMED ON, decided before the loop so the whole train sits on one
+     clock, and a record that cannot carry the request is timed by the mean rate under its own name. */
+  var axisUsed = ecgAxisAvailable(rec, axis) ? axis : 'linear',
+    axisReason =
+      axisUsed === axis ? null : 'ECG axis ' + axis + ' not available: the record carries no ' + (axis === 'counter' ? 'device counter' : 'host map') + ', so the mean rate timed these beats';
+  /* AND THE BEATS THE COUNTER ITSELF COULD NOT PLACE. `devMsAt` may answer for the record and still
+     return nothing at a position, and that beat falls to the mean rate inside `ecgAxisTimeMs`. A
+     mixed train is reported as a COUNT beside the axis rather than hidden under its name. */
+  var offAxis = 0;
+  for (var i = 0; i < peaks.length; i++) {
+    if (axisUsed === 'counter') {
+      var dvi = rec.devMsAt(posAt(i));
+      if (dvi == null || !isFinite(dvi)) offAxis++;
+    }
+    t[i] = ecgAxisTimeMs(rec, posAt(i), axisUsed);
+  }
+  for (var _s = 1; _s < t.length; _s++) if (!(t[_s] >= t[_s - 1])) throw new Error(axisUsed + ' ECG axis broke sortedness at beat ' + _s);
   /* FORWARDED, because this reshape drops anything it does not name — the lesson ppgdex-dsp.js states
      three lines above `timingSource`'s own definition, re-applied one layer down. `parseECG` already
      decided this fragment's axis provenance and it died here, which is why `PATGate.verdict`'s
@@ -222,8 +254,13 @@ function ecgRpeakTimes(text, runsText, opts) {
     t0Ms: rec.t0Ms,
     fs: rec.fs,
     /* THE AXIS TRAVELS WITH THE TRAIN, so a consumer reads which clock timed these beats rather than
-       assuming the default. A scalar, and never a nested object: the brace rule below binds. */
-    ecgAxis: axis,
+       assuming the default. A scalar, and never a nested object: the brace rule below binds.
+       `ecgAxis` is the axis that TIMED the beats; `ecgAxisRequested` is what the caller asked for,
+       and the two differ exactly when `ecgAxisReason` says why (P-1, Tern batch 12). */
+    ecgAxis: axisUsed,
+    ecgAxisRequested: axis,
+    ecgAxisReason: axisReason,
+    ecgAxisBeatsOffAxis: axisUsed === 'counter' ? offAxis : null,
     durSec: rec.durSec,
     times: t,
     n: peaks.length,
@@ -917,9 +954,14 @@ function coupledPAT(rTimes, fTimes, band, names) {
     });
     linR2 = ssTot > 0 ? 1 - ssRes / ssTot : NaN;
   }
+  /* P-2 · The span the bin medians cover: first paired beat to last. `driftRange` is their spread, so
+     this is the interval it accumulated over, and the nominal overlap is not (a night can pair beats
+     over 20 min inside a 5 h overlap). NaN with fewer than two pairs, never 0 (§∅). */
+  var pairedSpanMin = patAtR.length >= 2 ? (patAtR[patAtR.length - 1].t - patAtR[0].t) / 60000 : NaN;
   return {
     ok: true,
     modal: modal,
+    pairedSpanMin: pairedSpanMin,
     patAtR: patAtR,
     pat: pat,
     med: median(pat),
@@ -1154,15 +1196,48 @@ function floorMap(sidecarText, meas, pick) {
   var L = String(sidecarText).split(/\r?\n/),
     pk = [],
     get = pick || stampedPacket;
+  /* P-4 (Tern batch 12) · ROW ACCOUNTING. Two silent drops met here: a row for ANOTHER measurement, and
+     a row this extractor declines (a blank counter, a pre-E11 six-column frame, an unparsable arrival).
+     Counting them apart is the difference between "this sidecar holds no `ppg` rows" and "it holds 40,000
+     and every one lacks a position" — the same refusal, two different repairs. The counts annotate; they
+     never relax a refusal, and an absent count is `null`, never a 0 (§∅). */
+  var rows = { data: 0, otherMeas: 0, declined: 0, kept: 0 };
   for (var i = 1; i < L.length; i++) {
     if (!L[i]) continue;
+    rows.data++;
     var c = L[i].split(';');
-    if (c[2] !== meas) continue;
+    if (c[2] !== meas) {
+      rows.otherMeas++;
+      continue;
+    }
     var da = get(c);
-    if (!da) continue;
+    if (!da) {
+      rows.declined++;
+      continue;
+    }
+    rows.kept++;
     pk.push([da[0], da[1] - da[0]]);
   }
-  if (pk.length < FLOOR_MIN_PACKETS) return { ok: false, reason: pk.length + ' `' + meas + '` packets in the arrival sidecar (< ' + FLOOR_MIN_PACKETS + ')' };
+  if (pk.length < FLOOR_MIN_PACKETS)
+    return {
+      ok: false,
+      rows: rows,
+      reason:
+        pk.length +
+        ' `' +
+        meas +
+        '` packets in the arrival sidecar (< ' +
+        FLOOR_MIN_PACKETS +
+        '; of ' +
+        rows.data +
+        ' data row(s): ' +
+        rows.otherMeas +
+        ' for another measurement, ' +
+        rows.declined +
+        ' `' +
+        meas +
+        '` row(s) carried no usable device position or arrival)'
+    };
   var segs = [[pk[0]]];
   for (var k = 1; k < pk.length; k++) {
     var prev = pk[k - 1];
@@ -1176,7 +1251,7 @@ function floorMap(sidecarText, meas, pick) {
     return x.lo - y.lo;
   });
   for (var j = 1; j < sorted.length; j++)
-    if (sorted[j].lo < sorted[j - 1].hi) return { ok: false, reason: 'device-counter segments overlap (the counter went backwards) — one device time would map to two host times' };
+    if (sorted[j].lo < sorted[j - 1].hi) return { ok: false, rows: rows, reason: 'device-counter segments overlap (the counter went backwards) — one device time would map to two host times' };
   var windows = 0,
     refused = 0,
     spreads = [];
@@ -1223,6 +1298,7 @@ function floorMap(sidecarText, meas, pick) {
   if (valid < FLOOR_MIN_WINDOWS)
     return {
       ok: false,
+      rows: rows,
       reason:
         valid +
         ' usable 10-min floor window(s) for `' +
@@ -1250,7 +1326,7 @@ function floorMap(sidecarText, meas, pick) {
     }
     return null;
   }
-  return { ok: true, meas: meas, packets: pk.length, windows: windows, refused: refused, segments: S.length, spreadMedianMs: median(spreads), map: map };
+  return { ok: true, meas: meas, rows: rows, packets: pk.length, windows: windows, refused: refused, segments: S.length, spreadMedianMs: median(spreads), map: map };
 }
 /* ── THE RING'S FLOOR: the device's OWN counter, never the host-synthesized grid ─────────────────────────
    The O2Ring has no clock, so E11 (#3267) writes `PPG_FRAME` rows carrying the host arrival, the frame's
@@ -1764,7 +1840,7 @@ self.onmessage = function (e) {
            recording would be worse than the silence it replaces. Each call now names its own overlap. */
         function packCp(c, ovL) {
           if (!c.ok) return { ok: false, reason: c.reason };
-          var dpr = driftPpmWithReason(c.driftRange, ovL.min);
+          var dpr = driftPpmWithReason(c.driftRange, c.pairedSpanMin, ovL.min);
           return {
             ok: true,
             med: c.med,
@@ -1785,6 +1861,10 @@ self.onmessage = function (e) {
             linR2: c.linR2,
             ppm: dpr.ppm,
             ppmReason: dpr.reason,
+            /* P-2 · The rate's own denominator, and the overlap it used to be charged to. The card
+               prints both, so a reader sees the coverage the number describes (§∅). */
+            ppmSpanMin: dpr.coveredMin == null ? null : dpr.coveredMin,
+            ppmSpanNominalMin: isFinite(ovL.min) ? ovL.min : null,
             residIQRReason: c.residIQRReason,
             driftRangeReason: c.driftRangeReason,
             binMed: c.binMed,
