@@ -70,6 +70,9 @@ on:
   push:
     branches: [main, master]
   pull_request:
+    # `ready_for_review` starts the full run at undraft: a draft defers its heavy legs (Crane
+    # decision #11235 D2). The first three are GitHub's defaults, which a `types:` list replaces.
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
   # MERGE QUEUE. The queue tests a PR against the tip it will actually land on, so the required
   # checks MUST fire on `merge_group` — a queue whose checks never run waits forever and jams
@@ -121,7 +124,9 @@ jobs:
     # max over the six shards
     timeout-minutes: 8
     needs: reuse
-    if: ${{ !cancelled() && needs.reuse.outputs.reused != 'true' }}
+    # D2 (Crane decision #11235): a draft defers the six shards to its undraft run. The shards are not
+    # required checks (`test` is), so a job-level skip is safe; a merge-queue batch never defers.
+    if: ${{ !cancelled() && needs.reuse.outputs.reused != 'true' && !(github.event_name == 'pull_request' && github.event.pull_request.draft && !startsWith(github.head_ref, 'mergify/merge-queue/')) }}
     name: suite (shard ${{ matrix.shard }}/6)
     runs-on: ubuntu-latest
     strategy:
@@ -353,8 +358,35 @@ jobs:
         run: |
           echo "suite:  ${{ needs.suite.result }}"
           echo "static: ${{ needs.static.result }}"
+          # D2: on a deferring draft the shards are SKIPPED by design. Only that case passes without
+          # them, and it says so; the `full-run` job below is what the queue waits for.
+          if [ "${{ (github.event_name == 'pull_request' && github.event.pull_request.draft && !startsWith(github.head_ref, 'mergify/merge-queue/')) }}" = "true" ] && [ "${{ needs.suite.result }}" = "skipped" ] && [ "${{ needs.static.result }}" = "success" ]; then
+            echo "DEFERRED-UNTIL-UNDRAFT: static green; the 6 shards run at undraft"
+            exit 0
+          fi
           if [ "${{ needs.suite.result }}" != "success" ] || [ "${{ needs.static.result }}" != "success" ]; then
             echo "::error::the test gate is RED — a shard or the static job did not succeed"
             exit 1
           fi
           echo "✓ all 6 shards + static green — their union is the full gate"
+
+  # ── full-run: the check the Mergify queue waits for (D2, Crane decision #11235) ──
+  # A draft's `test` can be green with the shards deferred, and in the seconds after an undraft the
+  # queue could read that green before the undraft run registers. This job exists only on a run that
+  # did NOT defer, and it is green only when every shard and static are green. On a draft it is
+  # SKIPPED, and Mergify's `check-success=full-run` does not accept a skip.
+  full-run:
+    timeout-minutes: 1
+    name: full-run
+    if: ${{ always() && github.event_name == 'pull_request' && !(github.event_name == 'pull_request' && github.event.pull_request.draft && !startsWith(github.head_ref, 'mergify/merge-queue/')) }}
+    needs: [suite, static]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every shard and static ran and passed
+        run: |
+          echo "suite:  ${{ needs.suite.result }}"
+          echo "static: ${{ needs.static.result }}"
+          if [ "${{ needs.suite.result }}" != "success" ] || [ "${{ needs.static.result }}" != "success" ]; then
+            echo "::error::full-run is RED — a shard or static did not succeed"
+            exit 1
+          fi

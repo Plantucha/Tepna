@@ -308,14 +308,14 @@ export function reviewVerdict({ status, reason, model, version, ids = 0, answerB
        and Anthropic's is 'end_turn', so `finish !== 'STOP'` scored every healthy non-Gemini reply as
        TRUNCATED — against this verdict's own `truncated_replies lte 0` criterion. The caller passes
        its provider's `stop`; with none passed, an UNKNOWN finish cannot be classified, so §∅ applies
-       and `truncated` is null rather than a guessed 0 or 1. */
+       and `truncated` is null rather than a guessed 0 or 1. An ABSENT finish reason is the same case. */
     result: {
       model,
       version,
       ids,
       answerBytes,
       finishReason: finish,
-      truncated: finish === null || finish === undefined ? 0 : stop === null ? null : finish === stop ? 0 : 1
+      truncated: finish === null || finish === undefined || stop === null ? null : finish === stop ? 0 : 1
     },
     evidence: ['tools/gemini-review.mjs'],
     reason: reason ?? null,
@@ -637,7 +637,11 @@ function selftest() {
   const vBlind = reviewVerdict({ status: 'PASS', model: 'm', version: 'v', finish: 'whatever', stop: null, at: '2026-10-10T22:00:00Z' });
   ck('an unclassifiable finish reason is null, never a guessed 0', vBlind.result.truncated, null);
   const vNone = reviewVerdict({ status: 'PASS', model: 'm', version: 'v', finish: null, stop: null, at: '2026-10-10T22:00:00Z' });
-  ck('no finish reason at all means nothing was truncated', vNone.result.truncated, 0);
+  ck('no finish reason at all is unknown, never a guessed 0', vNone.result.truncated, null);
+  const vNoneStop = reviewVerdict({ status: 'PASS', model: 'm', version: 'v', finish: null, stop: 'STOP', at: '2026-10-10T22:00:00Z' });
+  ck('no finish reason with a known stop is still unknown', vNoneStop.result.truncated, null);
+  const vDone = reviewVerdict({ status: 'PASS', model: 'm', version: 'v', finish: 'STOP', stop: 'STOP', at: '2026-10-10T22:00:00Z' });
+  ck('CONTROL · a finish equal to the provider stop is 0', vDone.result.truncated, 0);
   ck('a grouped id line is detected', groupedIdLines(' 36/70/85: a round digit count\n A1: x\n'), ['36/70/85: a round digit count']);
   ck('a one-id-per-line prompt is clean', groupedIdLines(' A1: x\n B2: y\n'), []);
   ck('a bare number line is not a group', groupedIdLines(' 13: s["count"] > 0\n'), []);

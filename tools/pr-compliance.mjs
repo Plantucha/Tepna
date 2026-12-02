@@ -394,6 +394,15 @@ export function selftest() {
   ok(clean.checked.length === ELIGIBLE_CHECKS, 'CONTROL: every check was evaluated, so the pass is not a skip');
   /* THE POPULATION BOUND. Twice on 2026-10-12 the verdict's `eligible` stayed one below the checks that
      ran (6 of 7, then 7 of 8 after #3510), so `--json` threw on every full PR context: excluded = -1 fails Verdict.validate. */
+  {
+    let na = null;
+    try {
+      na = verdictOf({ status: 'NOT_APPLICABLE', failures: [], checked: ['bot-manifest-scope'], reason: 'a bot PR' });
+    } catch (e) {
+      na = { threw: e.message };
+    }
+    ok(na && na.status === 'NOT_APPLICABLE' && na.result === null, 'a NOT_APPLICABLE arm is a valid verdict with result null, never a throw');
+  }
   ok(verdictOf({ status: 'PASS', failures: [], checked: clean.checked }).population.excluded === 0, 'a full run validates as a verdict — excluded is 0, never negative');
 
   /* PLANTED VIOLATION 8 — a quoted verdict older than the code. The plant is #3506's shape: a local
@@ -598,7 +607,8 @@ function verdictOf({ status, failures, checked, reason, advisories = [] }) {
     status,
     population: { checked: checked.length, eligible: ELIGIBLE_CHECKS, excluded: ELIGIBLE_CHECKS - checked.length },
     criterion: { name: 'pr-body-and-changeset-satisfy-every-applicable-compliance-check', threshold: 0, unit: 'failed checks', direction: 'eq' },
-    result: status === 'NOT_RUN' ? null : { checksEvaluated: checked, failures, advisories },
+    /* NOT_RUN examined nothing and NOT_APPLICABLE binds no criterion: verdict.js refuses a result on both (Tern batch 41). */
+    result: status === 'NOT_RUN' || status === 'NOT_APPLICABLE' ? null : { checksEvaluated: checked, failures, advisories },
     evidence: ['tools/pr-compliance.mjs', 'CLAUDE.md'],
     reason: reason === undefined ? (status === 'PASS' ? null : failures.join('; ')) : reason,
     producedBy: {

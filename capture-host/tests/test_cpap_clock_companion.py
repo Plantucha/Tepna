@@ -7,7 +7,11 @@ import calendar
 import datetime as dt
 import json
 import os
+import subprocess
+import sys
 import time
+
+import pytest
 
 import as11_clock
 import capture
@@ -186,6 +190,33 @@ def test_the_companion_reads_the_host_rows_over_the_anchor_span():
     assert doc["hostSyncReason"] is None
 
 
+def test_the_NO_ANCHORS_document_carries_EVERY_KEY_a_consumer_reads():
+    """:166-:171 write six null fields, and a consumer that reads a MISSING key cannot tell it from
+    a measured absence. The key set is the contract, so it is asserted whole (Tern row CCC-2,
+    board #11098). The keys above them ride along: a dropped `night` is the same defect."""
+    far = [(DEV1 + 30 * 3600 - AHEAD_S, DEV1 + 30 * 3600)]
+    doc = C.night_companion(NIGHT, EDFS, far, [])
+    assert set(doc) == {
+        "schema",
+        "night",
+        "sign",
+        "deviceZoneMin",
+        "windowDeviceEpochS",
+        "edfFiles",
+        "anchors",
+        "offsetSec",
+        "spanS",
+        "measuredAtMs",
+        "hostZoneMin",
+        "hostSync",
+        "hostSyncReason",
+        "reason",
+    }
+    nulls = ("offsetSec", "spanS", "measuredAtMs", "hostZoneMin", "hostSync", "hostSyncReason")
+    assert [doc[k] for k in nulls] == [None] * 6
+    assert doc["reason"] == "no-anchors-in-window"
+
+
 # ── the writer ─────────────────────────────────────────────────────────────────────────────────
 
 
@@ -212,6 +243,98 @@ def test_the_writer_puts_one_file_in_the_night_folder_and_a_rerun_writes_nothing
     assert doc["offsetSec"] == AHEAD_S and doc["night"] == NIGHT
     assert not os.path.exists(path + ".tmp")
     assert C.write_companions(dest, clock, caps) == 0
+
+
+def test_BOTH_readers_declare_UTF_8_and_do_not_inherit_the_boxes_locale(tmp_path):
+    """:215 reads the box's CLOCK log and :241 reads the AS11 clock log. The NTP `reference` column
+    carries a server name, and the `host_wall` column a label, so either file can hold non-ASCII
+    bytes. Under an ASCII locale an undeclared reader raises UnicodeDecodeError, which no `except
+    OSError` here catches, and the night loses its companion (Tern row CCC-1, board #11098).
+
+    The in-process call comes FIRST so the mutation selector records it: a kill that happens only
+    in a subprocess is invisible to mutmut, which selects by the trampoline hits of the test
+    process. The subprocess is the witness for what only another interpreter can show — the
+    ambient encoding — on the probe shape of test_battery_alerts.py:731.
+    """
+    (tmp_path / "a").mkdir()
+    dest, clock, caps = _box(tmp_path / "a")
+    a = _around()
+    lo, hi = DEV0 - C.PAD_S, DEV1 + C.PAD_S
+    inside = dt.datetime.fromtimestamp(min(h for h, d in a if lo <= d <= hi) + 60).strftime("%Y-%m-%dT%H:%M:%S")
+    day = dt.datetime.strptime(NIGHT, "%Y%m%d").date().isoformat()
+    log_dir = os.path.join(caps, day)
+    os.mkdir(log_dir)
+    # Non-ASCII in BOTH files: the NTP reference, and the AS11 log's own host_wall label.
+    with open(os.path.join(log_dir, "Tepna_1_CLOCK.csv"), "w", encoding="utf-8") as fh:
+        fh.write("\n".join([CLK, _clk(inside, ref="PPS-é")]) + "\n")
+    with open(clock, encoding="utf-8") as fh:
+        rows = fh.read().replace("w;", "wé;")
+    with open(clock, "w", encoding="utf-8") as fh:
+        fh.write(rows)
+
+    assert any("PPS-é" in t for t in C._clock_logs(caps, NIGHT)), "decoded as UTF-8 here, or the probe compares nothing"
+    assert C.write_companions(dest, clock, caps) == 1
+    doc = json.loads(open(os.path.join(dest, "DATALOG", NIGHT, C.FILENAME)).read())
+    assert doc["hostSync"]["rows"] == 1 and doc["offsetSec"] == AHEAD_S
+
+    (tmp_path / "b").mkdir()
+    dest2, clock2, caps2 = _box(tmp_path / "b")
+    for src, dst in ((os.path.join(caps, day), os.path.join(caps2, day)), (clock, clock2)):
+        if os.path.isdir(src):
+            os.mkdir(dst)
+            name = "Tepna_1_CLOCK.csv"
+            with open(os.path.join(src, name), "rb") as r, open(os.path.join(dst, name), "wb") as w:
+                w.write(r.read())
+        else:
+            with open(src, "rb") as r, open(dst, "wb") as w:
+                w.write(r.read())
+    env = {**os.environ, "LC_ALL": "C", "LANG": "C", "PYTHONUTF8": "0", "PYTHONCOERCECLOCALE": "0"}
+    script = (
+        f"import json,locale,sys; sys.path.insert(0,{os.path.dirname(os.path.abspath(C.__file__))!r});"
+        f"import cpap_clock_companion as C; print(locale.getencoding());"
+        f"print(C.write_companions({dest2!r},{clock2!r},{caps2!r}));"
+        f"print(json.dumps(json.load(open(__import__('os').path.join({dest2!r},'DATALOG',{NIGHT!r},C.FILENAME))),"
+        f" sort_keys=True))"
+    )
+    r = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, env=env)
+    assert r.returncode == 0, f"the probe itself failed, which says nothing about encoding:\n{r.stderr[-700:]}"
+    enc, wrote, got = r.stdout.splitlines()
+    if enc.lower().replace("-", "") == "utf8":
+        pytest.skip(f"this host forces UTF-8 even under LC_ALL=C ({enc}) — the condition was not reached")
+    assert wrote == "1", f"the writer skipped the night under {enc}"
+    assert json.loads(got)["hostSync"] == doc["hostSync"], f"the companion changed with the locale ({enc})"
+
+
+def test_BOTH_clock_readers_PASS_encoding_utf_8_TO_OPEN(tmp_path, monkeypatch):
+    """The claim about :241 is about the CALL, not about a value. `errors="replace"` means the read
+    never raises, and `as11_clock.anchor_rows` parses only the two numeric columns, so no decoded
+    text from the AS11 log reaches a consumer and no output can separate an undeclared read. A spy
+    on `builtins.open` reads the keyword off each call instead — the remedy Heron measured on
+    #6215. :215 is covered by the locale probe above as well, and by this spy."""
+    import builtins
+
+    dest, clock, caps = _box(tmp_path)
+    a = _around()
+    lo, hi = DEV0 - C.PAD_S, DEV1 + C.PAD_S
+    inside = dt.datetime.fromtimestamp(min(h for h, d in a if lo <= d <= hi) + 60).strftime("%Y-%m-%dT%H:%M:%S")
+    day = dt.datetime.strptime(NIGHT, "%Y%m%d").date().isoformat()
+    os.mkdir(os.path.join(caps, day))
+    with open(os.path.join(caps, day, "Tepna_1_CLOCK.csv"), "w", encoding="utf-8") as fh:
+        fh.write("\n".join([CLK, _clk(inside)]) + "\n")
+
+    real, seen = builtins.open, {}
+
+    def spy(path, mode="r", *a, **kw):
+        name = os.path.basename(str(path))
+        if name.endswith(".csv") and "r" in mode:
+            seen[name] = kw.get("encoding")
+        return real(path, mode, *a, **kw)
+
+    monkeypatch.setattr(builtins, "open", spy)
+    wrote = C.write_companions(dest, clock, caps)
+    monkeypatch.undo()
+    assert wrote == 1
+    assert seen == {"AS11CLOCK.csv": "utf-8", "Tepna_1_CLOCK.csv": "utf-8"}
 
 
 def test_the_writer_skips_an_open_window_and_writes_it_later(tmp_path):

@@ -170,11 +170,16 @@ function _oxySev(good, warn, val, lowerBetter) {
 }
 
 /* ════════════════════════════════════════════════════════════════════════
-   VALIDATED BENCH CARD — sits beside the readiness hero (replaces the former
+   APNEA BENCH CARD — sits beside the readiness hero (replaces the former
    "Projected ANS Age" card, removed 2026-06-21 per external-review WP-A).
-   Surfaces the node's VALIDATED apnea bench — hypoxic burden (Azarbarzin 2019)
-   headline + ODI-4 / ODI-3 (AASM) — instead of a heuristic age number. No
-   disclaimer needed; these are the clinically meaningful summary metrics.
+   Surfaces the node's apnea bench — the hypoxic-burden headline + ODI-4 / ODI-3
+   (AASM) — instead of a heuristic age number.
+   ROW W10896-C1: this card called itself VALIDATED and took credit it does not
+   hold for the headline. The headline is the node's fixed-94% integral, which
+   the registry tiers EXPERIMENTAL and whose cite says in so many words that it
+   is not Azarbarzin's event-baseline method (hypoxicBurden, FINDING 8). The chip
+   now reads the headline metric's own registry tier, and no surface here claims
+   the paper. The ODI rows are the validated pair, and they say so themselves.
    ════════════════════════════════════════════════════════════════════════ */
 function oxyHeroBenchCard(n, ecg) {
   if (!n) return '';
@@ -204,11 +209,21 @@ function oxyHeroBenchCard(n, ecg) {
   var _ev = function (l) {
     return typeof evBadge === 'function' ? evBadge(l) : '';
   };
+  /* The tier of ONE registered metric, read from the registry rather than written here. With no
+     registry in the realm it returns null, and the chip below then claims nothing at all — an
+     unknown tier is not a tier (CLAUDE.md §∅). */
+  var _tier = function (id) {
+    var R = typeof OXY_REGISTRY !== 'undefined' ? OXY_REGISTRY : null;
+    return R && R[id] && R[id].evidence ? R[id].evidence : null;
+  };
+  var headId = hb && hb.rate != null ? 'hypoxicBurden' : od4 && od4.rate != null ? 'odi4' : 'odi3';
+  var headTier = _tier(headId);
+  var tierChip = headTier ? '<span class="opc-badge' + (headTier === 'validated' ? ' real' : '') + '">' + headTier + '</span>' : '';
   var row = function (lbl, sub, v, unit) {
     return '<div class="opc-row"><span>' + _ev(lbl) + lbl + ' <span style="opacity:.55">' + sub + '</span></span><span class="v">' + (v != null ? '→ ' + v + ' ' + unit : '—') + '</span></div>';
   };
   var rows = '';
-  if (hb && hb.rate != null) rows += row('Hypoxic burden', 'Azarbarzin 2019 · AUC<94%', hb.rate, '%·min/h');
+  if (hb && hb.rate != null) rows += row('Hypoxic burden', 'internal fixed-94% AUC · not Azarbarzin 2019', hb.rate, '%·min/h');
   if (od4 && od4.rate != null) rows += row('ODI-4', 'AASM 4% desat index', od4.rate, '/hr');
   if (od3 && od3.rate != null) rows += row('ODI-3', 'AASM 3% desat index', od3.rate, '/hr');
   // ── Measured oximetry KPIs — fill out the card with the raw severity
@@ -227,7 +242,8 @@ function oxyHeroBenchCard(n, ecg) {
     sev +
     '">' +
     '<div class="opc-head"><span class="opc-icon">🫁</span><span class="opc-title">Apnea Bench · Last Night</span>' +
-    '<span class="opc-badge real">validated</span></div>' +
+    tierChip +
+    '</div>' +
     '<div class="opc-main"><div class="opc-val" style="color:' +
     vc +
     '">' +
@@ -242,7 +258,7 @@ function oxyHeroBenchCard(n, ecg) {
     rows +
     '</div>' +
     (kpis ? '<div class="opc-kpis">' + kpis + '</div>' : '') +
-    '<div class="opc-cite">Validated apnea-severity bench — hypoxic burden (Azarbarzin 2019), AASM oxygen-desaturation indices, and the measured SpO₂ severity descriptors. The clinically meaningful summary for the night.</div>' +
+    '<div class="opc-cite">Apnea-severity bench — the AASM oxygen-desaturation indices (validated), the hypoxic burden as a fixed-94% integral of this node’s own (experimental, and not the Azarbarzin 2019 event-baseline method), and the measured SpO₂ severity descriptors. Each number carries its own tier; the chip above carries the headline’s.</div>' +
     '</div>'
   );
 }
@@ -528,9 +544,25 @@ function oxyEcgFusionSection(n, ecg) {
     ecgFloor = F.ecgFloor;
   var rstat = F.rstat;
 
+  /* ROW O-3: this helper took no badge, so all six tiles of the section surfaced a number with no
+     tier — the severity CLAUDE.md §🎫 gives a wrong unit. The disc leads the label, which is the
+     placement for dense text, and each of the six labels now has its own OXY_REGISTRY entry. */
+  var _evT = function (l) {
+    return typeof evBadge === 'function' ? evBadge(l) : '';
+  };
   var tile = function (val, cls, lbl, sub) {
     return (
-      '<div class="efz-tile"><div class="efz-val ' + (cls || '') + '">' + val + '</div>' + '<div class="efz-lbl">' + lbl + '</div>' + (sub ? '<div class="efz-sub">' + sub + '</div>' : '') + '</div>'
+      '<div class="efz-tile"><div class="efz-val ' +
+      (cls || '') +
+      '">' +
+      val +
+      '</div>' +
+      '<div class="efz-lbl">' +
+      _evT(lbl) +
+      lbl +
+      '</div>' +
+      (sub ? '<div class="efz-sub">' + sub + '</div>' : '') +
+      '</div>'
     );
   };
 
@@ -918,7 +950,7 @@ function buildFullMetricsTable(n) {
        said 90 % for the same number, so two reader surfaces named two thresholds for one value. The
        cited method integrates under each event's own pre-event baseline rather than under a fixed
        level, so the note names the method and the level this code actually uses. */
-    r('Hypoxic burden', _oxyFmt(n.hb.total, 1), '%·min', '—', '', 'Area under 94% (Azarbarzin-style)');
+    r('Hypoxic burden', _oxyFmt(n.hb.total, 1), '%·min', '—', '', 'Area under a flat 94% line — internal, not the Azarbarzin event-baseline method');
     r('Hypoxic burden rate', _oxyFmt(n.hb.rate, 2), '%·min/h', '—');
   }
 

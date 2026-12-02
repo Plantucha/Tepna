@@ -99,7 +99,8 @@ import { parseStamps as tpParseStamps, STAMP_ROOTS as TP_ROOTS, STAMP_FILES as T
 import { docsConstantsPins, pinnedByDocsConstants, resolveSourcedClaim } from '../tools/claim-source.mjs';
 import * as claimSource from '../tools/claim-source.mjs';
 import { CHECKS as DOCS_CONSTANTS_CHECKS } from '../tools/docs-constants.mjs';
-import { elementBlocks, stripTags } from '../tools/strip-markup.mjs';
+import * as probeEquivalence from '../tools/probe-equivalence.mjs';
+import { elementBlocks, stripElement, stripTags } from '../tools/strip-markup.mjs';
 /* The node-lane dissent core, imported so the suite can hold the BROWSER lane's labelling
    (`consensus-dissent.js`) equal to it. Two lanes name the same five abstentions or the suite reds —
    row 2026-11-05-the-two-bundle-workers-still-discard-the-polarity-return. */
@@ -4588,6 +4589,8 @@ async function main() {
       return HOOK_TEXTS;
     },
     jsLex,
+    probeEquivalence, // Tern batch 19 unit B — `stripNonCode` and `batteryIsDegenerate` had no group that executes them
+    stripElement, // the same file's element remover; only its sibling `elementBlocks` was driven before
     // §F1.5 — the TCH golden's input builder, shared with tools/regen-integrator-goldens.mjs
     tchGoldenInputs: (() => {
       try {

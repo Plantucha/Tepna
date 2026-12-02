@@ -40,6 +40,8 @@ class _FakeClient:
     def __init__(self, replies):
         self.replies, self.writes, self._cb = list(replies), [], None
         self.exit_args = None
+        self.calls: list[tuple[str, bytes, bool]] = []  # (characteristic, data, response) per write
+        self.notify_chars: list[str] = []
 
     async def __aenter__(self):
         return self
@@ -52,11 +54,13 @@ class _FakeClient:
         self.exit_args = a
         return False
 
-    async def start_notify(self, _char, cb):
+    async def start_notify(self, char, cb):
+        self.notify_chars.append(char)
         self._cb = cb
 
-    async def write_gatt_char(self, _char, data, response=False):
+    async def write_gatt_char(self, char, data, response=False):
         self.writes.append(bytes(data))
+        self.calls.append((char, bytes(data), response))
         reply = self.replies.pop(0) if self.replies else None
         if reply is not None and self._cb:
             self._cb(0, bytearray(reply))
@@ -547,9 +551,11 @@ def _bluetoothctl(monkeypatch, *, stdout="", raises=None):
         # timeout`; the value is the contract, because an unbounded (or absurdly long) bluetoothctl
         # hangs the very diagnosis it exists to produce.
         assert timeout == 15, f"the bond read must be bounded at 15 s, got {timeout!r}"
+        assert capture_output is True, "the bond read must capture bluetoothctl's output"
         if raises:
             raise raises
-        return types.SimpleNamespace(stdout=stdout)
+        # Honour text=: without it subprocess hands back BYTES, and `"Bonded: yes" in bytes` raises.
+        return types.SimpleNamespace(stdout=stdout if text else stdout.encode())
 
     monkeypatch.setattr(probe.subprocess, "run", _run)
 
@@ -571,3 +577,145 @@ def test_bond_read_reports_UNKNOWN_when_bluetoothctl_cannot_be_asked(monkeypatch
     and defaulting to False would tell the operator to re-pair a device that is already paired."""
     _bluetoothctl(monkeypatch, raises=FileNotFoundError("bluetoothctl"))
     assert _run(probe._is_bonded("AA:BB")) is None
+
+
+# ── Tern batch 39 · M5 — the probe's own contract, pinned by value (F1-F6) ───────────────────────────
+
+
+def test_M5_F1_the_bond_read_asks_for_text_so_a_bonded_device_reads_as_bonded(monkeypatch):
+    """The fake honours `text=`: with `text` dropped it returns bytes, the substring test raises, and the
+    broad `except` turns a bonded device into `None` — "could not ask" — which sends the operator to pair."""
+    _bluetoothctl(monkeypatch, stdout="Device AA:BB\n\tBonded: yes\n")
+    assert _run(probe._is_bonded("AA:BB")) is True
+
+
+def test_M5_F2_a_bare_run_is_refused_because_the_address_is_required(capsys):
+    with pytest.raises(SystemExit) as e:
+        probe.main([])
+    assert e.value.code == 2
+    assert "--address" in capsys.readouterr().err
+
+
+def test_M5_F3_the_options_have_their_declared_kinds_and_defaults(monkeypatch):
+    seen = {}
+
+    async def fake(address, adapter, meas, force, seconds):
+        seen.update(address=address, adapter=adapter, meas=meas, force=force, seconds=seconds)
+        return {"verdict": "x"}
+
+    monkeypatch.setattr(probe, "run", fake)
+    probe.main(["--address", "AA:BB"])
+    assert seen == {"address": "AA:BB", "adapter": None, "meas": pmd.ACC, "force": False, "seconds": 20.0}
+    assert isinstance(seen["seconds"], float)
+    probe.main(["--address", "AA:BB", "--force-record", "--seconds", "5", "--meas", "ppg", "--adapter", "hci1"])
+    assert seen == {"address": "AA:BB", "adapter": "hci1", "meas": pmd.PPG, "force": True, "seconds": 5.0}
+    assert isinstance(seen["seconds"], float) and seen["force"] is True
+
+
+def test_M5_F3_a_measurement_outside_the_menu_and_a_flag_with_a_value_are_refused(monkeypatch, capsys):
+    async def fake(*a, **k):
+        raise AssertionError("run must not be reached")
+
+    monkeypatch.setattr(probe, "run", fake)
+    for argv in (["--address", "A", "--meas", "bogus"], ["--address", "A", "--force-record", "yes"]):
+        with pytest.raises(SystemExit) as e:
+            probe.main(argv)
+        assert e.value.code == 2
+    capsys.readouterr()
+    menu = sorted(probe._MEAS_BY_NAME)
+    assert "acc" in menu and "bogus" not in menu
+
+
+def test_M5_F4_every_write_goes_to_the_control_point_with_a_response_and_the_indication_is_subscribed(monkeypatch):
+    c = _FakeClient(
+        [
+            _status(acc=pmd.NO_MEASUREMENT),
+            _ack(0x00, op=0x03),
+            b"\xf0\x01\x02\x00\x00",
+            _ack(0x00),
+            _status(acc=pmd.OFFLINE_ACTIVE),
+            _ack(0x00, op=0x03),
+            _status(acc=pmd.NO_MEASUREMENT),
+        ]
+    )
+    _install(monkeypatch, c)
+    _run(probe.run("AA:BB", None, pmd.ACC, force=True, seconds=0))
+    assert len(c.calls) == 7
+    assert {(ch, resp) for ch, _, resp in c.calls} == {(pmd.PMD_CONTROL, True)}
+    assert c.notify_chars == [pmd.PMD_CONTROL]
+
+
+def test_M5_F4_an_unanswered_command_waits_the_default_budget_and_an_explicit_one_overrides_it(monkeypatch):
+    waits = []
+
+    async def fake_wait_for(coro, timeout):
+        waits.append(timeout)
+        coro.close()
+        raise asyncio.TimeoutError
+
+    monkeypatch.setattr(probe.asyncio, "wait_for", fake_wait_for)
+    monkeypatch.setattr(probe, "CP_REPLY_TIMEOUT_S", 6.0)
+    cp = probe._Control(_FakeClient([]))
+    assert _run(cp.send(b"\x05")) is None
+    assert _run(cp.send(b"\x05", timeout=0.5)) is None
+    assert _run(cp.send(b"\x05", timeout=0)) is None
+    assert waits == [6.0, 0.5, 0]
+
+
+def test_M5_F5_a_forced_run_reports_exactly_these_keys_and_values(monkeypatch):
+    c = _FakeClient(
+        [
+            _status(acc=pmd.NO_MEASUREMENT),
+            _ack(0x00, op=0x03),
+            b"\xf0\x01\x02\x00\x00",
+            _ack(0x00),
+            _status(acc=pmd.OFFLINE_ACTIVE),
+            _ack(0x00, op=0x03),
+            _status(acc=pmd.NO_MEASUREMENT),
+        ]
+    )
+    _install(monkeypatch, c)
+    out = _run(probe.run("AA:BB", None, pmd.ACC, force=True, seconds=0))
+    assert set(out) == {
+        "address",
+        "measurement",
+        "forced",
+        "reached_by",
+        "status_before",
+        "pre_stop_ack",
+        "start_cmd",
+        "start_ack",
+        "status_during",
+        "recording_confirmed_by_device",
+        "verdict",
+        "stop_ack",
+        "status_after",
+    }
+    assert out["address"] == "AA:BB" and out["measurement"] == "acc" and out["forced"] is True
+    assert (out["pre_stop_ack"], out["start_ack"], out["stop_ack"]) == ("ok", "ok", "ok")
+    assert out["status_before"] == {"acc": "none"}
+    assert out["status_during"] == {"acc": "offline"}
+    assert out["start_cmd"] == c.writes[3].hex()
+
+
+def test_M5_F5_a_read_only_run_reports_exactly_these_keys(monkeypatch):
+    _install(monkeypatch, _FakeClient([_status(acc=pmd.NO_MEASUREMENT)]))
+    out = _run(probe.run("AA:BB", None, pmd.ACC, force=False, seconds=1))
+    assert set(out) == {"address", "measurement", "forced", "reached_by", "status_before", "verdict"}
+    assert out["forced"] is False
+
+
+def test_M5_F6_an_ack_code_outside_the_table_is_reported_raw_and_the_length_bounds_hold():
+    assert probe._ack_status(None) == (pmd.NO_ACK, "no_response")
+    assert probe._ack_status(bytes([0xF0, 0x02, 0x04, 0x7F, 0x00])) == (0x7F, "unknown_0x7f")
+    # Four bytes is the shortest reply with a status at index 3; three fall through to the last byte.
+    assert probe._ack_status(bytes([0xF0, 0x02, 0x04, 0x0D])) == (0x0D, "in_charger")
+    assert probe._ack_status(bytes([0xF0, 0x02, 0x0D])) == (0x0D, "in_charger")
+    # Not an ACK header: the last byte answers, never index 3.
+    assert probe._ack_status(bytes([0x01, 0x02, 0x03, 0x04, 0x0C])) == (0x0C, "invalid_state")
+
+
+def test_M5_F6_a_status_state_outside_the_table_is_reported_as_its_raw_code(monkeypatch):
+    monkeypatch.setattr(pmd, "parse_status_response", lambda reply: {pmd.ACC: 9, pmd.PPG: 1})
+    assert probe._status_of(b"\x00") == {"ppg": "online", "acc": 9}
+    assert probe._status_of(None) == {"error": "no reply to status"}
