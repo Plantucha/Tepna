@@ -633,7 +633,7 @@ def test_the_pair_script_revokes_trust_and_ends_cleanly(monkeypatch):
 # ── _delayed_script: the session that must stay open, and be closed ─────────────────────────────────
 def _script_harness(monkeypatch, output=b"", wait_raises=None):
     """A bluetoothctl stand-in that records the pipes, every byte written, and whether it was reaped."""
-    seen = {"writes": [], "killed": False, "stdin_closed": False, "sleeps": []}
+    seen = {"writes": [], "killed": False, "stdin_closed": False, "sleeps": [], "reads": [], "reaps": []}
 
     class _Stdin:
         def write(self, b):
@@ -647,10 +647,13 @@ def _script_harness(monkeypatch, output=b"", wait_raises=None):
 
     class _Stdout:
         def __init__(self, data):
-            self._d = [data, b""]
+            self._d = [*data, b""] if isinstance(data, list) else [data, b""]
 
         async def read(self, n):
-            return self._d.pop(0) if self._d else b""
+            seen["reads"].append(n)
+            # Strict: a read after EOF raises (IndexError). A lenient `b""` forever lets a drain loop that
+            # ignores EOF spin without ever yielding, which the mutation gate reads as a TIMEOUT.
+            return self._d.pop(0)
 
     class P:
         returncode = 0
@@ -674,7 +677,13 @@ def _script_harness(monkeypatch, output=b"", wait_raises=None):
         seen["sleeps"].append(d)
 
     monkeypatch.setattr(bonding.asyncio, "create_subprocess_exec", fake_exec)
+
+    async def fake_wait_for(aw, timeout):
+        seen["reaps"].append(timeout)
+        return await aw
+
     monkeypatch.setattr(bonding.asyncio, "sleep", fake_sleep)
+    monkeypatch.setattr(bonding.asyncio, "wait_for", fake_wait_for)
     return seen
 
 
@@ -978,6 +987,19 @@ def test_the_reader_stops_at_end_of_output_instead_of_spinning(monkeypatch):
 
     monkeypatch.setattr(bonding.asyncio, "create_subprocess_exec", exec_)
     assert _run(bonding._delayed_session([(0, "quit")])) == ("x\n", True)
+
+
+def test_the_session_names_its_program_its_read_size_its_settle_and_its_reap_bound(monkeypatch):
+    """Each literal the session is made of. The program name is what gets spawned. The settle after the
+    last command lets bluetoothctl print its answer. The reap bound is how long a hung session may hold
+    the adapter. Chunks join with nothing between them, or a split line reads as two."""
+    seen = _script_harness(monkeypatch, output=[b"Device AA:BB Po", b"lar H10\n"])
+    out = _run(bonding._delayed_session([(2.0, "scan on"), (0, "quit")]))
+    assert out == ("Device AA:BB Polar H10\n", True), "chunks join with no separator"
+    assert seen["argv"] == ["bluetoothctl"]
+    assert seen["reads"] == [4096, 4096, 4096], "two chunks and the EOF read, each of one page"
+    assert seen["sleeps"] == [2.0, 0.5], "the stated delay, then the 0.5 s settle before stdin closes"
+    assert seen["reaps"] == [5], "the reap is bounded at 5 s"
 
 
 def test_the_session_reports_whether_it_had_to_be_killed(monkeypatch):

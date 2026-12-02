@@ -331,8 +331,10 @@ def test_delayed_script_runs_timed_commands(monkeypatch):
         returncode = 0
 
         class _S:
+            _eof = [b""]  # EOF immediately, ONCE: a second read raises, so a drain that ignores EOF fails
+
             async def read(self, _n):
-                return b""  # EOF immediately
+                return self._eof.pop(0)
 
         stdout = _S()
 

@@ -146,10 +146,8 @@ async def _delayed_session(lines: list[tuple[float, str]]) -> tuple[str, bool]:
     chunks: list[bytes] = []
 
     async def drain():
-        while True:
-            b = await proc.stdout.read(4096)
-            if not b:
-                break
+        # One condition, no `break`: an inverted EOF test here spins on a closed pipe without yielding.
+        while b := await proc.stdout.read(4096):
             chunks.append(b)
 
     reader = asyncio.create_task(drain())

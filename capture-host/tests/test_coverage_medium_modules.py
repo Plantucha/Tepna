@@ -172,7 +172,7 @@ def test_delayed_script_collects_stdout_and_survives_a_wait_timeout(monkeypatch)
 
         class _S:
             async def read(self, _n):
-                return reads.pop(0) if reads else b""
+                return reads.pop(0)  # strict: a read after EOF raises instead of spinning
 
         stdout = _S()
 
