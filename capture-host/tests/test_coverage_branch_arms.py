@@ -43,10 +43,10 @@ def test_scan_ignores_an_rssi_line_for_a_device_it_never_saw_announce(monkeypatc
         "Device 11:22:33:44:55:66 RSSI: 0xffffffc4 (-60)\n"
     )  # never announced
 
-    async def fake_script(_lines):
-        return out
+    async def fake_session(_lines):
+        return out, True
 
-    monkeypatch.setattr(bonding, "_delayed_script", fake_script)
+    monkeypatch.setattr(bonding, "_delayed_session", fake_session)
 
     # `scan` ALSO runs a per-device `info` after the RSSI pass. Left unpatched that spawns a real
     # bluetoothctl, which a dev box has and CI does not — the test then passes locally and dies with
