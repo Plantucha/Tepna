@@ -206,7 +206,7 @@
           metric: mid,
           label: m.label || mid,
           unit: m.unit || '',
-          goodDirection: m.goodDirection || 'up',
+          goodDirection: m.goodDirection === 'up' || m.goodDirection === 'down' ? m.goodDirection : null, // ∅ undeclared stays null
           evidence: m.evidence || null,
           cite: m.cite || '',
           engineVersion: eng
@@ -451,7 +451,7 @@
     return days + 'd (' + n + (n === 1 ? ' recording' : ' recordings') + ')';
   }
   function defOf(node, mid) {
-    return _defs[node + '|' + mid] || { label: mid, unit: '', goodDirection: 'up' };
+    return _defs[node + '|' + mid] || { label: mid, unit: '', goodDirection: null };
   }
 
   // evidence badge straight from the envelope's self-described evidence field
@@ -860,7 +860,9 @@
     var arrow = c.r > 0 ? 'co-vary together' : 'move oppositely';
     // physiological reading against good-direction
     var reading;
-    if (c.r >= 0.4) {
+    if ((c.r >= 0.4 || c.r <= -0.4) && (c.aGood == null || c.bGood == null)) {
+      reading = 'good direction not declared by the node — improving or worsening cannot be read';
+    } else if (c.r >= 0.4) {
       reading = c.aGood === c.bGood ? 'rise and fall together — consistent direction' : 'one improving tracks the other worsening';
     } else if (c.r <= -0.4) {
       reading = c.aGood === c.bGood ? 'one rises as the other falls — divergent' : 'as one improves the other does too (inverse metrics)';
@@ -908,6 +910,8 @@
   }
 
   global.IntegratorLong = {
+    _corCard: _corCard, // ∅ pure, exposed so the undeclared-direction reading is gateable
+    _defOf: defOf,
     _covCap: _covCap, // §∅ — pure, exposed so the silent date cap is gateable
     _spanLabel: _spanLabel, // §8.4 — pure, exposed so the span/count distinction is gateable
     _sortKey: _sortKey, // §2.7 — pure, exposed so the out-of-range refusal is gateable
