@@ -12,4 +12,4 @@ the container, and they read back the text that the writer puts in each row.
 
 The same file also pins four more `rec_to_psl` facts. R4 is the trailing-byte trims. R5 is the gap count and the predecessor after a gap. R7 is the report span and delivered rate. R8 is the default output path.
 
-`polar_pmd.tlv_settings` is a new tokenizer for the PMD settings block. `rec_to_psl.parse_header` and `probe_verity_survey._settings_from_start` now call it, in place of two hand-advanced `while` loops. Output is unchanged (T).
+`polar_pmd.tlv_settings` is a new tokenizer for the PMD settings block. `rec_to_psl.parse_header` now calls it, in place of a hand-advanced `while` loop. Output is unchanged (T). The twin loop in `probe_verity_survey.py` belongs to #6553 and stays out of this change.

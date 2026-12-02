@@ -392,7 +392,19 @@ async def phase_record(address, adapter, meas, seconds, out):
 
 def _settings_from_start(cmd: bytes) -> dict:
     """Decode the TLV block a START carries — the same block the .REC header embeds verbatim."""
-    return {pmd.SETTING_NAME.get(sid, f"setting_{sid:#04x}"): vals for sid, vals in pmd.tlv_settings(cmd, 2)}
+    out, i = {}, 2
+    while i + 2 <= len(cmd):
+        sid, count = cmd[i], cmd[i + 1]
+        i += 2
+        width = 1 if sid == 0x04 else 2
+        vals = []
+        for _ in range(count):
+            if i + width > len(cmd):
+                break
+            vals.append(cmd[i] if width == 1 else cmd[i] | (cmd[i + 1] << 8))
+            i += width
+        out[pmd.SETTING_NAME.get(sid, f"setting_{sid:#04x}")] = vals
+    return out
 
 
 # ── phase 4 · the flash ─────────────────────────────────────────────────────────────────────────────
