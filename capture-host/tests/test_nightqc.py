@@ -1063,7 +1063,16 @@ def test_summarize_pools_a_crossing_when_this_folder_OPENS_AFTER_NOON(tmp_path):
     _utime(_cap(d14, "Polar_H10_02849638_20261114232400_HR.txt", 28740), night + 28740)
     _utime(_cap(d15, "Polar_H10_02849638_20261115140000_HR.txt", 600), aft + 600)
     devs = [{"name": "H10", "device_id": "02849638", "streams": ["hr"]}]
-    assert not nightqc.prev_probe_window(aft, nightqc._midnight_of(d15)), "the premise: the clock arm refuses"
+    # ⚠️ THE PREMISE READS THE STAMP FRAME, NEVER `aft`. `aft` is an INSTANT, because the two `_utime`
+    # calls below need one, and `prev_probe_window` compares its first argument against
+    # `_midnight_of`, which is FLOATING (§🔒 §1). Mixing the two subtracts a floating midnight from an
+    # instant, so the difference moved with the reader's zone: this premise read 08:30 in
+    # Asia/Kolkata and in Pacific/Kiritimati, inside the old noon window, and the assertion failed on
+    # a frame error of its own (Tern batch H-1, board #11338). The stamp is the same string the
+    # filename carries, so `floating_stamp_s` is the one conversion of it.
+    assert not nightqc.prev_probe_window(nightqc.floating_stamp_s("20261115140000"), nightqc._midnight_of(d15)), (
+        "the premise: the clock arm refuses"
+    )
     s = _summarize(d15, devs)
     assert s["searched_dirs"] == ["2026-11-15", "2026-11-14"], s["searched_dirs"]  # it ASKED next door
     assert s["devices"][0]["streams"]["hr"] == 28740, s["devices"][0]["streams"]  # the night, judged here too
