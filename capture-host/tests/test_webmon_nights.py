@@ -1097,8 +1097,11 @@ def test_a_night_WITHOUT_THE_VERITY_still_opens_the_rings_PPG():
     assert "O2Ring PPG" not in out["both"] and 'data-node="PPGDex"' in out["both"], "a Verity night is unchanged"
 
 
-def _open_night_run(html, rels, reason=""):
-    """Run the shipped `openNight` in node with a stubbed window, fetch and analyzer page; return the toasts."""
+def _open_night_run(html, rels, reason="", fail=()):
+    """Run the shipped `openNight` in node with a stubbed window, fetch and analyzer page; return the toasts.
+
+    `fail` names the relative paths whose fetch answers 404, so a PARTIAL hand-over can be measured and
+    not only a total one (Tern batch 18, H-1 and H-3)."""
     import json
     import shutil
     import subprocess
@@ -1123,7 +1126,10 @@ def _open_night_run(html, rels, reason=""):
         "const nMB = (b) => b + ' B';\n"
         "const NIGHT_APP = { hat: 'hat.html' }, NIGHT_INPUT = { hat: '#fileInput' }, NIGHT_RUN = { hat: '#procBtn' };\n"
         "const NIGHT_RUN_WAIT = {}, NIGHT_RUN_LATE = {};\n"
-        "globalThis.fetch = async () => ({ ok: true, blob: async () => new Blob(['x']) });\n"
+        "const FAIL = " + json.dumps(list(fail)) + ";\n"
+        "globalThis.fetch = async (u) => FAIL.some((f) => u.indexOf(f) >= 0)\n"
+        "  ? ({ ok: false, status: 404 })\n"
+        "  : ({ ok: true, blob: async () => new Blob(['x']) });\n"
         "const input = { files: null, dispatchEvent() {} };\n"
         "const btn = { disabled: false, click() { CLICKED++; } };\n"
         "const doc = { readyState: 'complete', querySelector: (s) => (s === '#procBtn' ? btn : input) };\n"
@@ -1643,3 +1649,160 @@ def test_ecg_ppg_and_motion_clicks_carry_their_own_streams_validity_sidecars(tmp
     # OxyDex gets none: no writer leaves a `_SPO2RUNS.csv`, so the node is not in SIDE_NODES and the
     # fixture holds no such file. The leg returns with a fixture that matches the writer.
     assert [os.path.basename(f) for f in got["o"] if "RUNS" in f or "SEAMS" in f] == [], got["o"]
+
+
+# ── Tern batch 18 (board #10989): the hand-over, and the cell that names it ───────────────────────
+
+
+def _b18_html():
+    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    return open(os.path.join(here, "monitor.html"), encoding="utf-8").read()
+
+
+_B18_RELS = [
+    "2026-09-19/Polar_H10_SN03_20260919220000_ECG.txt",
+    "2026-09-19/Polar_VeritySense_SN02_20260919220000_PPG.txt",
+    "2026-09-19/Polar_VeritySense_SN02_20260919220000_PPGRUNS.txt",
+]
+
+
+def test_one_file_that_does_not_arrive_still_hands_over_the_rest():
+    """Tern batch 18 H-1. `Promise.all` rejects on the FIRST 404, so a night whose index listed one
+    companion the folder no longer holds handed over NOTHING at all — the three-corner page then read as
+    a night that never recorded. `allSettled` hands over what arrived, and the Run press still happens."""
+    got = _open_night_run(_b18_html(), _B18_RELS, fail=["_PPGRUNS.txt"])
+    assert got["CLICKED"] == 1, got
+    loaded = [t["m"] for t in got["TOASTS"] if "loaded from" in t["m"]]
+    assert loaded and "2 files" in loaded[0], got["TOASTS"]
+
+
+def test_a_partial_hand_over_names_every_file_that_did_not_arrive():
+    """Tern batch 18 H-3. The reason showed only when NOTHING loaded, so a night that lost one file of
+    three loaded the two and said nothing about the third. CLAUDE.md §∅: a partial hand-over states its
+    own coverage, in the one place the user looks, and never reads as a whole one."""
+    got = _open_night_run(_b18_html(), _B18_RELS, fail=["_PPGRUNS.txt"])
+    warned = [t["m"] for t in got["TOASTS"] if t["bad"]]
+    assert warned, got["TOASTS"]
+    assert any("_PPGRUNS.txt" in m and "did not arrive" in m for m in warned), warned
+    loaded = [t["m"] for t in got["TOASTS"] if "loaded from" in t["m"]]
+    assert "_PPGRUNS.txt" in loaded[0], loaded
+
+
+def test_a_night_whose_every_file_is_gone_refuses_and_names_them_all():
+    """The CONTROL on the other side of H-1: a total failure still refuses, and it now names EVERY file
+    rather than the first rejection alone."""
+    got = _open_night_run(_b18_html(), _B18_RELS, fail=["2026-09-19/"])
+    assert got["CLICKED"] == 0, got
+    bad = [t["m"] for t in got["TOASTS"] if t["bad"]]
+    assert bad and "could not fetch" in bad[-1], got["TOASTS"]
+    for rel in _B18_RELS:
+        assert rel in bad[-1], (rel, bad[-1])
+
+
+def test_a_night_whose_files_all_arrive_says_nothing_about_absence():
+    """The CONTROL that the new wording stays silent when it has nothing to report: no warning toast, and
+    no 'did not arrive' clause on the message that reports what loaded."""
+    got = _open_night_run(_b18_html(), _B18_RELS)
+    assert got["CLICKED"] == 1, got
+    assert [t["m"] for t in got["TOASTS"] if t["bad"]] == [], got["TOASTS"]
+    assert not any("did not arrive" in t["m"] for t in got["TOASTS"]), got["TOASTS"]
+
+
+def _b18_two_recording_night(named_only=True):
+    """A CALENDAR FOLDER holding two recordings: the one it is named for, and another night's session."""
+    d = "2026-11-25/"
+    chest = d + "Polar_H10_SN03_20261125220000_ECG.txt"
+    ankle = d + "Polar_VeritySense_SN02_20261124213000_PPG.txt"
+    ring = d + "Wellue_O2Ring-S_SN01_20261124213000_PPG.txt"
+    mine = "2026-11-25" if named_only else "2026-11-23"
+    return {
+        "night": "2026-11-25",
+        "3 corner hat": True,
+        "ECGDex": {"files": [chest], "loadable": True},
+        "PPGDex": {"files": [ankle, ring], "loadable": True},
+        "OxyDex": {"files": [], "loadable": True},
+        "arrival": [],
+        "sidecars": [],
+        "recordings": [
+            {
+                "recording": mine,
+                "files": {"ECGDex": [chest], "PPGDex": [], "OxyDex": []},
+                "arrival": [],
+                "sidecars": [],
+            },
+            {
+                "recording": "2026-11-24",
+                "files": {"ECGDex": [], "PPGDex": [ankle, ring], "OxyDex": []},
+                "arrival": [],
+                "sidecars": [],
+            },
+        ],
+    }
+
+
+def test_the_cell_counts_the_recordings_corners_and_never_the_whole_folder():
+    """Tern batch 18 H-2. A calendar folder holds every session stamped that DATE, and the click hands over
+    ONE recording (`pickRecording`). The cell read the folder, so a folder holding two sessions promised
+    the corners of both — the same independent-selection mistake NIGHT-IS-THE-RECORDING removed from the
+    hand-over itself. Measured against the folder-wide read, which answers three corners here."""
+    got = _run_arms([_b18_two_recording_night()])[0]
+    for arm in _HAT_ARMS:
+        assert got["sites"][arm] == ["chest"], (arm, got["sites"][arm])
+
+
+def test_a_folder_that_holds_no_recording_of_its_own_counts_no_corner():
+    """H-2, the other arm: `pickRecording` refuses to choose between two unnamed recordings, so the click
+    REFUSES. A count there would name corners for a hand-over that never happens (CLAUDE.md §∅ — absence
+    is not a number)."""
+    got = _run_arms([_b18_two_recording_night(named_only=False)])[0]
+    for arm in _HAT_ARMS:
+        assert got["sites"][arm] == [], (arm, got["sites"][arm])
+
+
+def _b18_fus_cell(nights, col):
+    """`nFusCell` over the shipped source, for one column of the fused tab."""
+    import json
+    import subprocess
+
+    node = _node_or_skip()
+    html = _b18_html()
+    src = "\n".join(
+        [
+            "const esc = s => String(s);",
+            "const nRowKey = n => n.night;",
+            "const nMB = b => b + ' B';",
+            "const NIGHT_DERIVED = ['3 corner hat','PAT','PAT fused'];",
+            _NDEV,
+            _extract_fn(html, "nodeFileList", "\nasync function openNight"),
+            _extract_fn(html, "nFusCell", "\n/* ── SOLID NIGHT"),
+        ]
+    )
+    assert "nFusHandover(n, f)" in src, "the cell no longer reads the hand-over — this test reads nothing"
+    prog = (
+        src
+        + "\nconst F = "
+        + json.dumps(col)
+        + ";\nconsole.log(JSON.stringify("
+        + json.dumps(nights)
+        + ".map(n => nFusCell(n, F))));"
+    )
+    r = subprocess.run([node, "-e", prog], capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0, r.stderr
+    return json.loads(r.stdout)
+
+
+_B18_COL = {"name": "3 corner hat", "node": "3 corner hat", "sites": "corners"}
+
+
+def test_the_cell_says_whether_the_validity_sidecars_come_with_the_hand_over():
+    """Tern batch 18 H-4. A night with no `…RUNS`/`…SEAMS` companion drew exactly like a night with them,
+    and the sidecar IS the out-of-band validity both derived pages read (CLAUDE.md §∅). The count of SITES
+    stays sidecar-free: the ring leaves a `_SPO2RUNS.csv` on a night whose raw pleth never recorded."""
+    with_side, without = _b18_fus_cell(
+        [dict(_hat_night(), **{"3 corner hat": True}), dict(_hat_night(sidecars=False), **{"3 corner hat": True})],
+        _B18_COL,
+    )
+    assert "4 corners" in with_side and "4 corners" in without, (with_side, without)
+    assert "4 validity sidecars" in with_side, with_side
+    assert "no validity sidecar" in without, without
+    assert with_side != without, "a night with sidecars still draws the same as one without"
