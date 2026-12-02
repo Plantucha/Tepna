@@ -69,7 +69,7 @@
   }
 
   // Validate + normalize the manifest's metric set; throws on a contract breach
-  // (missing/invalid evidence, retired vocabulary) so a bad manifest never ships.
+  // (missing/invalid evidence, tier or cite, retired vocabulary) so a bad manifest never ships.
   function collectMetrics(manifest) {
     var out = [],
       deny = {},
@@ -85,6 +85,10 @@
         var ev = m.evidence;
         if (RETIRED[ev]) throw new Error('metric ' + m.id + ' uses RETIRED evidence vocabulary "' + ev + '" — use "' + RETIRED[ev] + '"');
         if (EVIDENCE.indexOf(ev) < 0) throw new Error('metric ' + m.id + ' has invalid/missing evidence "' + ev + '" — must be one of ' + EVIDENCE.join('|'));
+        /* ∅ absence is null, never a default: an absent tier used to become depth 'advanced' and an absent
+           cite became the metric's own name, so a registry entry could ship a grade with no source. */
+        if (!TIER_DEPTH[m.tier]) throw new Error('metric ' + m.id + ' has invalid/missing tier "' + m.tier + '" — must be one of ' + Object.keys(TIER_DEPTH).join('|'));
+        if (typeof m.cite !== 'string' || !m.cite.trim()) throw new Error('metric ' + m.id + ' has missing cite — every graded metric names its source');
         var gd = m.goodDirection || 'neutral';
         if (['up', 'down', 'neutral'].indexOf(gd) < 0) throw new Error('metric ' + m.id + ' bad goodDirection "' + gd + '"');
         out.push({
@@ -92,9 +96,9 @@
           label: m.abbr || m.name || m.id,
           unit: m.unit || '',
           goodDirection: gd,
-          depth: TIER_DEPTH[m.tier] || 'advanced',
+          depth: TIER_DEPTH[m.tier],
           evidence: ev,
-          cite: m.cite || m.fullName || m.name || m.id,
+          cite: m.cite,
           aliasLabels: [m.name, m.abbr, m.fullName].concat(m.aliases || [])
         });
       });
