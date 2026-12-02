@@ -247,7 +247,7 @@ ALLOW_FUNCS = {
     # cpap_edf_writer.EdfSink writes BRP from the live BLE stream; the O2Ring produces 1 Hz SpO2
     # and pulse on the same nights, and SA2 is the ResMed container for exactly that. Nothing
     # wires the ring into the CPAP EDF tree YET, which is why these have no caller. They are not
-    # speculative: the declarations they write were derived from 294 real SA2 files and are
+    # speculative: the declarations they write were derived from 386 real SA2 files and are
     # checked against the card by tests/test_cpap_edf_sa2.py. RETIRE when an SA2 sink lands; if
     # the ring is never written into the CPAP tree, DELETE both with these entries.
     # ── Adapter-visibility log, WRITE half (2026-09-04). PENDING, and the consumer is NAMED.
