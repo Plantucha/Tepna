@@ -167,8 +167,12 @@
   }
 
   /* fleet .kpi tile — badge LEADS the label inside .kpi-label > .kpi-ev (the cohesion-gated pattern) */
-  function kpi(label, val, sub) {
+  /* `absent` is the reason of an unmeasured value. A tile whose value is the dash prints that reason in
+     place of its unit sentence, so a refused tile names why instead of describing a number it lacks
+     (Tern batch 65, A3). */
+  function kpi(label, val, sub, absent) {
     var b = evBadge(label);
+    if (val === '—' && absent) sub = absent;
     return (
       '<div class="kpi"><div class="kpi-label">' +
       (b ? '<span class="kpi-ev">' + b + '</span>' : '') +
@@ -284,7 +288,7 @@
     var src = summary && summary.stageSource;
     if (!src) return 'this summary names no stage source';
     if (src.kind === 'given') return 'the stage series was supplied to this node, which measured none of it';
-    if (src.kind !== 'model') return 'no model file reached this node' + (src.err ? ' — ' + src.err : '');
+    if (src.kind !== 'model') return 'no model file reached this node' + (src.err && src.err !== 'no model file reached this node' ? ' — ' + src.err : '');
     return (ENGINE_WORD[src.engine] || 'model') + ' ' + (src.id || 'unnamed') + ' · file ' + (src.sha16 || 'hash absent');
   }
 
@@ -332,11 +336,9 @@
     var tr = '';
     if (truth && truth.hypnogram && truth.hypnogram.length) {
       var th = truth.hypnogram,
-        tst = [],
-        bothN = 0;
+        tst = [];
       for (i = 0; i < th.length; i++) {
         tst.push(th[i].absent ? null : th[i].stage);
-        if (i < hyp.length && hyp[i].stage != null && tst[i] != null) bothN++;
       }
       var tcols = hypStrip(tst, per, function (from, to, cls) {
         return 'planned · epoch ' + th[from].epoch + ' · ' + (cls == null ? 'absent' : cls) + (to - from > 1 ? ' · ' + (to - from) + ' epochs merged' : '');
@@ -352,9 +354,7 @@
             th.length +
             ' planned epochs against ' +
             hyp.length +
-            ' scored, and ' +
-            bothN +
-            ' epochs where both name a class. A column is the plan and not a score, so it is authored arithmetic and carries no evidence grade. The test lane holds the agreement against its own floor; this figure prints none.'
+            ' scored. A column is the plan and not a score, so it is authored arithmetic and carries no evidence grade. This figure prints no agreement number: this node’s registry grades none, and the test lane holds the agreement against its own floor.'
         ) +
         '</p>';
     }
@@ -488,7 +488,7 @@
     var scored = q.nEpochs != null && q.nUnscorable != null ? q.nEpochs - q.nUnscorable : summary.nEpochs != null && q.nUnscorable != null ? summary.nEpochs - q.nUnscorable : null;
     out += row('% Analyzable', pct(q.analyzablePct), (scored == null ? '—' : scored) + ' of ' + (summary.nEpochs == null ? '—' : summary.nEpochs) + ' epochs scored');
     /* Every label below sits on the registry's meta denylist, so none of them mints a badge. */
-    out += row('Channel', summary.channel || '—', [summary.source ? 'source ' + summary.source : '', channelRuleNote(summary)].filter(Boolean).join(' · '));
+    out += row('Channel', summary.channel || 'channel label absent', [summary.source ? 'source ' + summary.source : '', channelRuleNote(summary)].filter(Boolean).join(' · '));
     out += row('Sample rate', summary.fs == null ? '—' : num(summary.fs, 0) + ' Hz', '');
     out += row('Duration', summary.durSec == null ? '—' : num(summary.durSec / 60, 0) + ' min', '');
     out += row('Start', clock(summary.t0Ms), summary.t0Reason || '');
@@ -1032,6 +1032,13 @@
 
      On the simulator path the generator's PLANTED spindles draw underneath, so a reader sees the
      detector against the plant. A recording has no plant and the second row is simply absent. */
+  /* THE RUN STATE COMES FROM `stage`, the way the strip reads it: an epoch with no stage IS unscored,
+     and its reason is a label on that fact, never the fact itself. An unscored epoch with no reason
+     says so (Tern batch 65, A10). */
+  function unscoredReason(e) {
+    return e && e.stage == null ? e.absentReason || 'no-reason-given' : null;
+  }
+
   function spindleRasterHtml(summary, truth) {
     var sp = summary && summary.spindles;
     if (!sp) return '<p class="eg-empty">This summary carries no spindle answer.</p>';
@@ -1061,16 +1068,37 @@
       stepD = {},
       runStart = 0,
       stageKeys = Object.keys(STAGE_DEPTH),
+      unscoredRects = '',
+      nScoredRun = 0,
       ki,
       kk;
     for (i = 1; i <= hyp.length; i++) {
       if (i < hyp.length && hyp[i].stage === hyp[runStart].stage) continue;
       s = hyp[runStart].stage;
+      if (s == null) {
+        /* An unscored run is HATCHED, not left as a gap: a gap reads as a stage the line forgot. */
+        unscoredRects +=
+          '<rect x="' +
+          sxSec(runStart * ep).toFixed(1) +
+          '" y="' +
+          hypTop +
+          '" width="' +
+          (sxSec(i * ep) - sxSec(runStart * ep)).toFixed(1) +
+          '" height="' +
+          hypH.toFixed(1) +
+          '" fill="' +
+          C.dim +
+          '" opacity=".18"><title>' +
+          esc('epochs ' + runStart + '–' + (i - 1) + ' · unscored') +
+          '</title></rect>';
+      } else nScoredRun++;
       if (s != null && STAGE_DEPTH[s] != null) {
         stepD[s] = (stepD[s] || '') + 'M' + sxSec(runStart * ep).toFixed(1) + ',' + (hypBot - STAGE_DEPTH[s] * hypH).toFixed(1) + 'H' + sxSec(i * ep).toFixed(1);
       }
       runStart = i;
     }
+    body += unscoredRects;
+    if (!nScoredRun) body += tx(P.l + 6, hypTop + hypH / 2, 'no scored epoch in this night — nothing to stage', 'start');
     for (ki = 0; ki < stageKeys.length; ki++) {
       kk = stageKeys[ki];
       if (stepD[kk]) body += '<path d="' + stepD[kk] + '" fill="none" stroke="' + (STAGE_COLOR[kk] || C.dim) + '" stroke-width="1.6" opacity=".45"/>';
@@ -1142,7 +1170,7 @@
       cw = span / hyp.length,
       i,
       run = 0,
-      cur = hyp[0].absentReason || null,
+      cur = unscoredReason(hyp[0]),
       rects = '',
       spans = 0,
       absent = 0;
@@ -1169,7 +1197,7 @@
       );
     };
     for (i = 1; i <= hyp.length; i++) {
-      var r = i < hyp.length ? hyp[i].absentReason || null : '\u0000';
+      var r = i < hyp.length ? unscoredReason(hyp[i]) : '\u0000';
       if (r === cur) continue;
       rects += emit(run, i, cur);
       run = i;
@@ -1180,7 +1208,12 @@
     return (
       row('% Analyzable', pct(q.analyzablePct), hyp.length - absent + ' of ' + hyp.length + ' epochs scored') +
       svg(H, body) +
-      absenceLegend(hyp, 'Every epoch in this night was scored.') +
+      absenceLegend(
+        hyp.map(function (e) {
+          return { reason: unscoredReason(e) };
+        }),
+        'Every epoch in this night was scored.'
+      ) +
       '<p class="chart-note">' +
       esc(
         'The pale strip is the scored night and each shaded stretch is unscored, in its own reason’s colour. ' +
@@ -1219,20 +1252,30 @@
       b = summary.bands || {},
       pop = b.population || {};
     var k = '';
+    var ab = summary.architectureAbsence || {},
+      archWhy = function (key) {
+        return ab[key] ? ARCH_WHY[ab[key]] || ab[key] : 'absent, with no reason given';
+      };
     k += kpi('% Analyzable', pct(summary.quality ? summary.quality.analyzablePct : null), (summary.nEpochs == null ? '—' : summary.nEpochs) + ' epochs');
-    k += kpi('TST', arch.TST == null ? '—' : num(arch.TST, 2) + ' h', 'sleep epochs × ' + (summary.epochSec || '—') + ' s');
-    k += kpi('SE', pct(arch.SE), 'of scored epochs, not of the span');
-    k += kpi('Light %', pct(arch.lightPct), 'of total sleep time');
-    k += kpi('Deep %', pct(arch.deepPct), 'of total sleep time');
-    k += kpi('REM %', pct(arch.remPct), 'of total sleep time');
+    k += kpi('TST', arch.TST == null ? '—' : num(arch.TST, 2) + ' h', 'sleep epochs × ' + (summary.epochSec || '—') + ' s', archWhy('TST'));
+    k += kpi('SE', pct(arch.SE), 'of scored epochs, not of the span', archWhy('SE'));
+    k += kpi('Light %', pct(arch.lightPct), 'of total sleep time', archWhy('lightPct'));
+    k += kpi('Deep %', pct(arch.deepPct), 'of total sleep time', archWhy('deepPct'));
+    k += kpi('REM %', pct(arch.remPct), 'of total sleep time', archWhy('remPct'));
     var spk = summary.spindles || null;
     k += kpi(
       'Spindles',
       spk && spk.density != null ? num(spk.density, 2) + ' /min' : '—',
-      spk && spk.density != null ? 'over ' + num(spk.population ? spk.population.eligibleMin : null, 0) + ' staged NREM min' : (spk && spk.reason) || 'no spindle answer'
+      spk && spk.density != null ? 'over ' + num(spk.population ? spk.population.eligibleMin : null, 0) + ' staged NREM min' : (spk && spk.reason) || 'no spindle answer',
+      (spk && spk.reason) || 'no spindle answer'
     );
-    k += kpi('Total Power', num(b.totalPower, 3), powerSub(summary));
-    k += kpi('α/θ', num(b.alphaTheta, 3), b.alphaTheta == null ? b.ratioReason || 'refused' : 'median over ' + (pop.ratioEpochs == null ? '—' : pop.ratioEpochs) + ' epochs');
+    k += kpi('Total Power', num(b.totalPower, 3), powerSub(summary), b.reason || 'no band summary');
+    k += kpi(
+      'α/θ',
+      num(b.alphaTheta, 3),
+      b.alphaTheta == null ? b.ratioReason || 'refused' : 'median over ' + (pop.ratioEpochs == null ? '—' : pop.ratioEpochs) + ' epochs',
+      b.ratioReason || b.reason || 'refused'
+    );
     var grid = $('egKpiGrid');
     if (grid) setHTML(grid, k);
     var title = $('egKPI');
@@ -1253,7 +1296,7 @@
     if (st) {
       st.textContent =
         (summary.source === 'synthetic' ? 'synthetic — not a recording · ' : '') +
-        (summary.channel || 'EEG') +
+        (summary.channel || 'channel label absent') +
         ' · ' +
         (summary.nEpochs == null ? '—' : summary.nEpochs) +
         ' epochs · ' +
