@@ -3846,6 +3846,18 @@
     const durSec = nnRes.activeSec > 0 ? nnRes.activeSec : rec.durSec > 0 ? rec.durSec : null;
     const longRec = durSec != null && durSec >= 90 * 60;
     const lowCoverage = nnRes.coveragePct != null && nnRes.coveragePct < 80;
+    /* ∅ A BEAT SERIES THAT SPANS NO TIME HOLDS NO INTERVAL. When every beat carries one stamp, each
+       successive difference is 0 ms. `computeSQI` seeds the first interval at 1000 ms, and the
+       interval filter then replaces every other one with that seed. Measured on a 60 s synthetic
+       record under a stuck counter: 65 of 66 intervals corrected, `meanRR 1000`, `hr 60`, `sdnn 0`,
+       `rmssd 0`, `sd1 0`, `tp 0`, and one 5-min epoch with the same figures. Each of those is a
+       statistic of a constant this module supplied. The span refuses above (`spanMin: null`), so the
+       statistics refuse with it under their own named reason, and the epoch moves to the refused
+       list. A measured 0 on a record that spans time is untouched (Tern batch 68, row A2). */
+    const zeroSpan = spanSec == null; // N >= 12 above, so a null span here is never the one-beat case
+    /** @type {<T>(v: T) => T | null} */
+    const _zs = (v) => (zeroSpan ? null : v);
+    const ZERO_SPAN_NONLINEAR_REASON = 'zero-span — the beats of the record span no time';
 
     prog(72, '5-min epoch engine…');
     /* A clock seam on the beat axis: the first kept beat at or after the resync's sample index. §7
@@ -3890,6 +3902,7 @@
       _recSeamUnplaced = _rsPlaced.unplaced;
     const epochsRefused = [];
     const epochs = epochEngine(nn, tt, 300, nnSqi, nnSpansGap, _seamSec, epochsRefused, _blankSec);
+    if (zeroSpan) for (const e of epochs.splice(0)) epochsRefused.push({ tMin: e.tMin, n: e.n, reason: 'zero-span' });
     /* THE SIDECAR EFFECT ON THE EPOCH POPULATION — §6 asks every fact a sidecar changes to show its
        value before and after the sidecar applies. MEASURED FIRST, over one synthetic 20-minute 130 Hz
        stream of 1199 beats (four runs of this module: no sidecar, runs only, seams only, both): of the
@@ -4489,38 +4502,41 @@
       nBeats: N,
       meanSQI: +mean(Array.from(sqi)).toFixed(3),
       // time domain
-      hr,
-      meanRR: +meanRR.toFixed(1),
-      sdnn: +sdnn.toFixed(1),
+      /* ∅ `hrvAbsentReason` names the one refusal that takes the whole statistic family at once. It is
+         null on every record whose beats span time, so a reader tells that state from a measured 0. */
+      hrvAbsentReason: zeroSpan ? 'zero-span' : null,
+      hr: _zs(hr),
+      meanRR: _zs(+meanRR.toFixed(1)),
+      sdnn: _zs(+sdnn.toFixed(1)),
       /* The rich `ganglior.node-export` already routed this through `nz()` (null-or-non-finite → null,
          :6561), so the export shape was protected while `analyze`'s OWN return — what the renderer
          reads — was not. This brings the direct consumer up to the standard the export path kept. */
-      rmssd: _rmOrNull(rm, 1),
-      pnn50: _rmOrNull(pn, 1),
-      nn50: nn50c(nn, _gapPair),
-      cv: +((sdnn / meanRR) * 100).toFixed(2),
+      rmssd: _zs(_rmOrNull(rm, 1)),
+      pnn50: _zs(_rmOrNull(pn, 1)),
+      nn50: _zs(nn50c(nn, _gapPair)),
+      cv: _zs(+((sdnn / meanRR) * 100).toFixed(2)),
       /* ∅ EVERY ORDER STATISTIC HERE READS THE CUT TRAIN. `maxRR` over the raw `nn` published the
          longest DROPOUT as the longest heart-beat interval — 74 000 ms on the 2026-08-25 H10 night —
          and `ecgdex-registry.js` describes the field as "Longest NN (post-clean)", which only the cut
          train makes true. The median and the quartiles carry the same spans in their upper tail. This
          is `meanRR`/`sdnn`'s own argument (`_base`, 300 lines above) applied to the rest of the row. */
-      minRR: +arrMin(_base).toFixed(0),
-      maxRR: +arrMax(_base).toFixed(0),
+      minRR: _zs(+arrMin(_base).toFixed(0)),
+      maxRR: _zs(+arrMax(_base).toFixed(0)),
       /* The removed extreme, under its OWN name and never inside `maxRR`. `null` when the record is
          contiguous, so a reader can tell "nothing was cut" from "a span was cut". */
-      maxRRGapSpanning: _cutRR.length ? +arrMax(_cutRR).toFixed(0) : null,
-      medianRR: +median(_base).toFixed(0),
-      q25: +quant(_base, 0.25).toFixed(0),
-      q75: +quant(_base, 0.75).toFixed(0),
-      dispRm,
-      dispSd,
-      dispHr,
-      dispPn,
+      maxRRGapSpanning: _zs(_cutRR.length ? +arrMax(_cutRR).toFixed(0) : null),
+      medianRR: _zs(+median(_base).toFixed(0)),
+      q25: _zs(+quant(_base, 0.25).toFixed(0)),
+      q75: _zs(+quant(_base, 0.75).toFixed(0)),
+      dispRm: _zs(dispRm),
+      dispSd: _zs(dispSd),
+      dispHr: _zs(dispHr),
+      dispPn: _zs(dispPn),
       sdann,
       sdnnIdx,
       // poincaré
-      sd1: sd1v,
-      sd2: sd2v,
+      sd1: _zs(sd1v),
+      sd2: _zs(sd2v),
       /* `sd1v / (sd2v || 1)` is the same fabrication as `hfnu` below: with sd2v null the `|| 1`
          substitutes a denominator that was never measured, and `null / 1` is 0 in JS — so a
          refusal would have surfaced as a ratio of exactly 0.000. Both derived metrics refuse
@@ -4531,7 +4547,7 @@
          because it publishes one decimal. `ellArea` keeps its 0: a product over a measured zero width
          is a measured zero area. */
       sd1sd2: sd1v == null || sd2v == null || sd2v < ECG_SD2_MIN_MS ? null : +(sd1v / sd2v).toFixed(3),
-      ellArea: sd1v == null || sd2v == null ? null : +(Math.PI * sd1v * sd2v).toFixed(0),
+      ellArea: zeroSpan || sd1v == null || sd2v == null ? null : +(Math.PI * sd1v * sd2v).toFixed(0),
       poincareNN,
       poincareSplice,
       poincarePairsCut: _pcCut,
@@ -4539,11 +4555,11 @@
       poincareRepTMin: repTMin,
       poincareRepIdx: repIdx,
       // frequency
-      tp: spec.tp,
-      hf: spec.hf,
-      lf: spec.lf,
-      vlf: spec.vlf,
-      lfhf: spec.lfhf,
+      tp: _zs(spec.tp),
+      hf: _zs(spec.hf),
+      lf: _zs(spec.lf),
+      vlf: _zs(spec.vlf),
+      lfhf: _zs(spec.lfhf),
       respRate: spec.respRate,
       /* The reason travels with the refusal, so a surface prints WHY rather than a blank. The epoch
          path builds its own `spec`, so an absent median carries its own sentence. */
@@ -4558,29 +4574,30 @@
          so they sum to 100. Over no power they published 0.0 and 0.0: a share of nothing is not a
          share. `hf`, `lf` and `tp` stay published as their measured zeros. `lfhf` guards itself
          on the unrounded HF. */
-      hfnu: nuOf(spec.hf, spec.lf),
-      lfnu: nuOf(spec.lf, spec.hf),
+      hfnu: _zs(nuOf(spec.hf, spec.lf)),
+      lfnu: _zs(nuOf(spec.lf, spec.hf)),
       // non-linear
-      dfa1,
-      sampen,
+      dfa1: _zs(dfa1),
+      sampen: _zs(sampen),
       /* §∅ a null carries a NAMED reason, never a borrowed one — and `repLongestRun` is the figure
-         both reasons are decided from, published so a reader can check the decision. */
-      dfa1Reason,
-      sampenReason,
+         both reasons are decided from, published so a reader can check the decision. A zero-span
+         record refuses both above, so it names that refusal and never the dropout reason. */
+      dfa1Reason: zeroSpan ? ZERO_SPAN_NONLINEAR_REASON : dfa1Reason,
+      sampenReason: zeroSpan ? ZERO_SPAN_NONLINEAR_REASON : sampenReason,
       repLongestRun: repSeg.length ? _repLongest : null,
-      triIdx,
-      dc,
-      ac,
-      pip: frag.pip,
-      ials: frag.ials,
-      pss: frag.pss,
+      triIdx: _zs(triIdx),
+      dc: _zs(dc),
+      ac: _zs(ac),
+      pip: _zs(frag.pip),
+      ials: _zs(frag.ials),
+      pss: _zs(frag.pss),
       /* Guarded exactly as HRVDex guards its own (`hrvdex-dsp.js`: `r._rmssd > 0 ? Math.log(...) : NaN`).
          Math.log(0) is -Infinity and Math.log(null) is -Infinity too, and `JSON.stringify` renders
          -Infinity as `null` — so an unguarded sink shipped a JSON export that LOOKED like clean absence
          while the live object handed the renderer -Infinity. `<= 0` covers both absence and a legal 0. */
       lnrmssd: _lnSrc == null || _lnSrc <= 0 ? null : +Math.log(_lnSrc).toFixed(3),
       /* §∅: a null carries a NAMED reason, never a borrowed one. */
-      rmssdAbsentReason: rm == null ? 'no-successive-pairs' : null,
+      rmssdAbsentReason: zeroSpan ? 'zero-span' : rm == null ? 'no-successive-pairs' : null,
       // epochs + sleep + cvhr + events
       epochs,
       epochsRefused,
@@ -6225,7 +6242,7 @@
     const accEx = r._accEx || (r.deviceACC && r.deviceACC.length && accExtras ? accExtras(r.deviceACC, r.accFs, r.t0Ms, r.durSec, r.epochs, r.stages) : null);
     // per-5-min RRacc (median of high-confidence 30-s epochs) for timeseries alignment
     const accRespAt = ecgAccRespAt(accEx, r.epochs);
-    const _geom = baevskyGeom(r.nn); // Baevsky-SI inputs for the envelope (FOLLOWUP P4)
+    const _geom = baevskyGeom(r.hrvAbsentReason ? [] : r.nn); // ∅ a zero-span series holds no interval · Baevsky-SI inputs for the envelope (FOLLOWUP P4)
     const out = {
       kernel: opts.kernel ? { version: opts.kernel.VERSION, hash: opts.kernel.HASH } : null,
       schema: {
@@ -6306,6 +6323,8 @@
         coverageNote: 'analyzablePct = cleanBeatPct × coverage. coverage = active(beat-covered) time ÷ raw span; stray beats after strap-off do not inflate duration.'
       },
       hrv: {
+        /* ∅ The key exists only on a record whose statistics all refused, so no other export moves. */
+        ...(r.hrvAbsentReason ? { absentReason: r.hrvAbsentReason } : {}),
         time: {
           hr: r.dispHr,
           meanRR: r.meanRR,
@@ -10423,7 +10442,7 @@
       };
       var amb = !!r.ambulatory,
         lng = !!r.longRec;
-      var _geom = baevskyGeom(r.nn); // Baevsky-SI inputs for the envelope (FOLLOWUP-FINDINGS P4)
+      var _geom = baevskyGeom(r.hrvAbsentReason ? [] : r.nn); // ∅ a zero-span series holds no interval · Baevsky-SI inputs for the envelope (FOLLOWUP-FINDINGS P4)
       out.quality = { analyzablePct: nz(r.analyzablePct), cleanBeatPct: nz(r.cleanBeatPct), coveragePct: nz(r.coveragePct), ecgRail: r.ecgRail || null };
       /* …AND THE SIGNAL-QUALITY TABLE BESIDE IT (SIGNAL-QUALITY-TABLE-2026-11-14 §4). `quality`
          above is four headline numbers; this is the table a reader sees BEFORE the first result
@@ -10433,6 +10452,8 @@
          which the light block above has already built, for the one reference fact this node holds. */
       out.signalQuality = ecgSignalQuality(r, out);
       out.hrv = {
+        /* ∅ The key exists only on a record whose statistics all refused, so no other export moves. */
+        ...(r.hrvAbsentReason ? { absentReason: r.hrvAbsentReason } : {}),
         time: {
           hr: nz(r.dispHr),
           meanRR: nz(r.meanRR),

@@ -592,8 +592,8 @@ self.onmessage = async (e) => {
       '<br>' +
       r.nBeats.toLocaleString() +
       ' beats · ' +
-      r.hr +
-      ' bpm · ' +
+      pv(r.hr, ' bpm') +
+      ' · ' +
       durTxt(r.durSec) +
       '<br>' +
       pv(r.analyzablePct, '%') +
@@ -631,7 +631,12 @@ self.onmessage = async (e) => {
   /* …and the same two halves where LOWER is better. The correction rate repeated this ternary at
      three surfaces with no refusal arm, so a null correction rate graded `bad` and printed `null%`. */
   const scLo = (v, ok, warn) => (v == null || !isFinite(v) ? 'neutral' : v < ok ? 'ok' : v < warn ? 'warn' : 'bad');
-  const hrStat = (v) => (v < 35 ? 'bad' : v <= 80 ? 'ok' : v <= 95 ? 'warn' : 'bad');
+  /* ∅ `null < 35` is true, so a refused heart rate graded `bad`. A refusal is `neutral`. */
+  const hrStat = (v) => (v == null || !isFinite(v) ? 'neutral' : v < 35 ? 'bad' : v <= 80 ? 'ok' : v <= 95 ? 'warn' : 'bad');
+  /* ∅ THE REASON TRAVELS WITH THE DASH. `analyze` refuses the whole HRV family when the beat series
+     spans no time, and it names the cause in `hrvAbsentReason`. A tile or a table row that prints an
+     em dash for one of those figures prints that name beside it, in place of its normal sub-line. */
+  const hrvWhy = (r, v, sub) => ((v == null || !isFinite(v)) && r.hrvAbsentReason ? 'unmeasured · ' + r.hrvAbsentReason : sub);
 
   function renderContext(r) {
     const tierColor = { insufficient: 'bad', 'ultra-short': 'warn', short: 'ok', overnight: 'ok' }[r.tier] || 'neutral';
@@ -677,13 +682,14 @@ self.onmessage = async (e) => {
        were `cvhrIndex` under AHI's name, units and cut-points, and §9 measured that index against
        device-scored residual AHI at r = −0.151 (p = 0.36). Replaced by the index itself, under its
        own name and with a neutral severity: there is no validated cut-point to colour it by. */
-    if (r.longRec && !r.ambulatory && r.cvhr) personalized.push({ l: 'CVHR index', v: r.cvhr.index, sub: '/h · cyclic HR variation — not an apnea count', s: 'neutral' });
+    if (r.longRec && !r.ambulatory && r.cvhr) personalized.push({ l: 'CVHR index', v: pv(r.cvhr.index), sub: '/h · cyclic HR variation — not an apnea count', s: 'neutral' });
     if (r.morph) {
       personalized.push({
         l: 'Ectopy',
         v: r.morph.nPVC + r.morph.nPAC,
-        sub: r.morph.ectopyBurden + '% · ' + r.morph.nPVC + 'V/' + r.morph.nPAC + 'S',
-        s: r.morph.ectopyBurden < 0.5 ? 'ok' : r.morph.ectopyBurden < 3 ? 'warn' : 'bad'
+        /* ∅ a null burden printed `null%` and graded `ok`, because `null < 0.5` is true */
+        sub: pv(r.morph.ectopyBurden, '%') + ' · ' + r.morph.nPVC + 'V/' + r.morph.nPAC + 'S',
+        s: scLo(r.morph.ectopyBurden, 0.5, 3)
       });
       const qtc = r.morph.delin.valid ? r.morph.delin.qtcBazett : null;
       personalized.push({ l: 'QTc', v: qtc == null ? '—' : qtc, sub: r.morph.delin.valid ? 'ms · Bazett' : 'withheld', s: qtc == null ? 'neutral' : qtc > 470 ? 'bad' : qtc > 450 ? 'warn' : 'ok' });
@@ -706,25 +712,36 @@ self.onmessage = async (e) => {
       });
     }
     const items = personalized.concat([
-      { l: 'Mean HR', v: r.dispHr, sub: r.longRec ? 'bpm · median' : 'bpm', s: hrStat(r.dispHr) },
+      /* ∅ EVERY VALUE BELOW GOES THROUGH `pv` (Tern batch 68, rows A2 and A5). The tiles concatenated
+         the raw field, so a refusal printed `nullms` or the word `null`, and a ladder with no null
+         arm graded it `bad`. A tile of the HRV family carries its raw value in `hv`, and the grid prints the refusal's
+         name as that tile's sub-line when `analyze` named one. */
+      { l: 'Mean HR', v: pv(r.dispHr), hv: r.dispHr, sub: r.longRec ? 'bpm · median' : 'bpm', s: hrStat(r.dispHr) },
       {
         l: 'rMSSD' + (r.longRec ? ' (med)' : ''),
-        v: r.dispRm + 'ms',
+        v: pv(r.dispRm, 'ms'),
+        hv: r.dispRm,
         sub: r.ageEntered && r.expRmssd ? 'age norm ~' + r.expRmssd : '≥30 good',
-        s: r.ageEntered && r.expRmssd ? (r.dispRm >= r.expRmssd ? 'ok' : r.dispRm > r.expRmssd * 0.7 ? 'warn' : 'bad') : sc(r.dispRm, 30, 20)
+        s: r.ageEntered && r.expRmssd ? (r.dispRm == null ? 'neutral' : r.dispRm >= r.expRmssd ? 'ok' : r.dispRm > r.expRmssd * 0.7 ? 'warn' : 'bad') : sc(r.dispRm, 30, 20)
       },
-      { l: 'SDNN' + (r.longRec ? ' (med)' : ''), v: r.dispSd + 'ms', sub: r.tier === 'ultra-short' ? 'needs ≥5min' : '≥50 good', s: r.tier === 'ultra-short' ? 'neutral' : sc(r.dispSd, 50, 30) },
+      {
+        l: 'SDNN' + (r.longRec ? ' (med)' : ''),
+        v: pv(r.dispSd, 'ms'),
+        hv: r.dispSd,
+        sub: r.tier === 'ultra-short' ? 'needs ≥5min' : '≥50 good',
+        s: r.tier === 'ultra-short' ? 'neutral' : sc(r.dispSd, 50, 30)
+      },
       {
         l: '% Analyzable',
         v: pv(r.analyzablePct, '%'),
         sub: r.coveragePct == null ? r.coveragePctReason || 'beat coverage unmeasured' : r.coveragePct < 99 ? r.coveragePct + '% covered · ' + pv(r.cleanBeatPct, '%') + ' clean' : 'night usable',
         s: sc(r.analyzablePct, 90, 75)
       },
-      ...(r.lowCoverage ? [{ l: 'Coverage', v: r.coveragePct + '%', sub: r.gapMin + ' min off-body · ' + r.nGaps + ' gap' + (r.nGaps === 1 ? '' : 's'), s: 'bad' }] : []),
+      ...(r.lowCoverage ? [{ l: 'Coverage', v: pv(r.coveragePct, '%'), sub: r.gapMin + ' min off-body · ' + r.nGaps + ' gap' + (r.nGaps === 1 ? '' : 's'), s: 'bad' }] : []),
       { l: 'Correction', v: pv(r.correctionRate, '%'), sub: 'beats fixed', s: scLo(r.correctionRate, 3, 8) },
       {
         l: 'CVHR Index',
-        v: r.longRec && !r.ambulatory && r.cvhr ? r.cvhr.index : '—',
+        v: r.longRec && !r.ambulatory && r.cvhr ? pv(r.cvhr.index) : '—',
         /* §10 retirement, second copy (residue 2026-11-08-ecgdex-cvhr-keeps-ahi-cut-points-in-two-render-copies):
            no validated cut-point exists for a CVHR index (r = −0.151 against device AHI), so the tile is
            neutral and names no apnea. The <5 / <15 ladder was AHI's. */
@@ -737,20 +754,21 @@ self.onmessage = async (e) => {
         ? [
             {
               l: 'RSA Efficiency',
-              v: r.crc.rsaEfficiencyRatio,
+              v: pv(r.crc.rsaEfficiencyRatio),
               sub: r.crc.rsaEfficiencyRatio == null ? 'insp:exp HR · not computable' : 'insp:exp HR',
               s: r.crc.rsaEfficiencyRatio == null ? 'neutral' : r.crc.rsaEfficiencyRatio >= 1.08 ? 'ok' : r.crc.rsaEfficiencyRatio >= 1.04 ? 'warn' : 'neutral'
             },
-            { l: 'CR Coupling', v: r.crc.crcPLV, sub: 'PLV · RR↔resp', s: r.crc.crcPLV >= 0.5 ? 'ok' : r.crc.crcPLV >= 0.3 ? 'warn' : 'bad' }
+            /* ∅ a null PLV printed the word `null` in `bad`; the card and the table answer "no estimate" */
+            { l: 'CR Coupling', v: pv(r.crc.crcPLV), sub: r.crc.crcPLV == null ? 'PLV · no estimate' : 'PLV · RR↔resp', s: sc(r.crc.crcPLV, 0.5, 0.3) }
           ]
         : []),
-      { l: 'LF/HF', v: r.lfhf, sub: '0.5–2.0', s: 'neutral' },
-      { l: 'Mean SQI', v: r.meanSQI, sub: '0–1 · conf', s: r.meanSQI >= 0.7 ? 'ok' : r.meanSQI >= 0.5 ? 'warn' : 'bad' }
+      { l: 'LF/HF', v: pv(r.lfhf), hv: r.lfhf, sub: '0.5–2.0', s: 'neutral' },
+      { l: 'Mean SQI', v: pv(r.meanSQI), sub: '0–1 · conf', s: sc(r.meanSQI, 0.7, 0.5) }
     ]);
     $('kpiGrid').innerHTML = items
       .map(
         (k) => `<div class="kpi ${k.s}">
-    <div class="kpi-label">${evBadge(k.l)}${k.l}</div><div class="kpi-val ${k.s}">${k.v}</div><div class="kpi-sub">${k.sub}</div></div>`
+    <div class="kpi-label">${evBadge(k.l)}${k.l}</div><div class="kpi-val ${k.s}">${k.v}</div><div class="kpi-sub">${'hv' in k ? hrvWhy(r, k.hv, k.sub) : k.sub}</div></div>`
       )
       .join('');
     $('kpiGrid').classList.add('show');
@@ -761,9 +779,9 @@ self.onmessage = async (e) => {
     $('qualityCard').innerHTML = `
     <div class="q-grid">
       <div class="q-stat">${evBadge('Analyzable')}<div class="q-val ${sc(r.analyzablePct, 90, 75)}">${pv(r.analyzablePct, '%')}</div><div class="q-lbl">Analyzable</div><div class="q-sub">clean-beat × coverage</div></div>
-      <div class="q-stat">${evBadge('Beat coverage')}<div class="q-val ${sc(r.coveragePct, 90, 75)}">${pv(r.coveragePct, '%')}</div><div class="q-lbl">Beat coverage</div><div class="q-sub">${r.activeMin} of ${r.spanMin} min span${r.nGaps ? ` · ${r.nGaps} gap${r.nGaps === 1 ? '' : 's'}` : ''}</div></div>
+      <div class="q-stat">${evBadge('Beat coverage')}<div class="q-val ${sc(r.coveragePct, 90, 75)}">${pv(r.coveragePct, '%')}</div><div class="q-lbl">Beat coverage</div><div class="q-sub">${r.spanMin == null ? pv(r.activeMin, ' min') + ' covered · span unmeasured' : pv(r.activeMin) + ' of ' + r.spanMin + ' min span'}${r.nGaps ? ` · ${r.nGaps} gap${r.nGaps === 1 ? '' : 's'}` : ''}</div></div>
       <div class="q-stat">${evBadge('Correction rate')}<div class="q-val ${scLo(r.correctionRate, 3, 8)}">${pv(r.correctionRate, '%')}</div><div class="q-lbl" title="The interval filter's own count of corrected intervals that looked ectopic (a jump from the local median). The Ectopy card counts beats the N / PVC / PAC classifier labelled, so the two counts measure different things and are not expected to agree.">Correction rate</div><div class="q-sub">${r.nCorrected.toLocaleString()} of ${r.nBeats.toLocaleString()}${r.nEctopyCorrected ? ' · ' + r.nEctopyCorrected + ' interval-filter ectopy' : ''}</div></div>
-      <div class="q-stat">${evBadge('Mean SQI')}<div class="q-val ${r.meanSQI >= 0.7 ? 'ok' : r.meanSQI >= 0.5 ? 'warn' : 'bad'}">${r.meanSQI}</div><div class="q-lbl">Mean SQI</div><div class="q-sub">→ Ganglior conf</div></div>
+      <div class="q-stat">${evBadge('Mean SQI')}<div class="q-val ${sc(r.meanSQI, 0.7, 0.5)}">${pv(r.meanSQI)}</div><div class="q-lbl">Mean SQI</div><div class="q-sub">→ Ganglior conf</div></div>
     </div>
     ${r.lowCoverage ? `<div class="q-note" style="color:var(--amber);border:1px solid rgba(255,184,77,.25);background:rgba(255,184,77,.06);border-radius:8px;padding:10px 12px;margin-bottom:10px">⚠ <b>Low coverage:</b> beats span ${r.spanMin} min but only ${r.activeMin} min is continuously covered — ${r.gapMin} min of off-body / dropout across ${r.nGaps} gap${r.nGaps === 1 ? '' : 's'}. All metrics describe the usable signal only; duration and tier use active time, not the raw span.</div>` : ''}
     <div class="q-note">Per-beat SQI = kurtosis (kSQI) · two-detector agreement (bSQI ±50 ms) · RR plausibility (300–2000 ms) · flatline/rail · amplitude range. Coverage = active (beat-covered) time ÷ raw span — stray beats in noise after the strap comes off no longer inflate duration. Excluded spans are greyed on the waveform; SQI feeds the <b>conf</b> of every Ganglior event. <span style="opacity:.7">ACC motion-gating deferred to the Integrator (v1 is ECG-only).</span></div>`;
@@ -1935,6 +1953,12 @@ self.onmessage = async (e) => {
     return DSP.fsReadable(fs);
   }
 
+  /* The table rows whose value `analyze` nulls under `hrvAbsentReason` (the whole-record statistics). */
+  const HRV_ROWS = new Set(
+    'Mean HR|Mean RR|Median RR|SDNN|rMSSD|pNN50|NN50|CV|Min RR|Max RR|SD1|SD2|SD1/SD2|Ellipse area|Total power|HF power|LF power|VLF power|LF/HF|HF nu|LF nu|ln(rMSSD)|Tri index|DFA α1|SampEn|Decel cap|Accel cap|PIP'.split(
+      '|'
+    )
+  );
   function renderTable(r) {
     const insuf = (st) => (r.tier === 'ultra-short' ? 'neutral' : st);
     const D = r.morph ? r.morph.delin : null;
@@ -1946,7 +1970,7 @@ self.onmessage = async (e) => {
       ['Beats (NN)', r.nBeats, 'beats', '—', 'neutral', 'After SQI gate + interpolation'],
       ['Analyzable', r.analyzablePct == null ? '—' : r.analyzablePct, '%', '≥90', sc(r.analyzablePct, 90, 75), '% night above SQI threshold'],
       ['Correction', r.correctionRate == null ? '—' : r.correctionRate, '%', '<3', scLo(r.correctionRate, 3, 8), 'Beats interpolated'],
-      ['Mean SQI', r.meanSQI, '0–1', '≥0.7', r.meanSQI >= 0.7 ? 'ok' : r.meanSQI >= 0.5 ? 'warn' : 'bad', '→ Ganglior conf'],
+      ['Mean SQI', r.meanSQI, '0–1', '≥0.7', sc(r.meanSQI, 0.7, 0.5), '→ Ganglior conf'],
       ['— Personalised —', '', '', '', 'neutral', 'derived against your profile (age ' + (r.profile ? r.profile.age : '—') + ')'],
       [
         'HRV Score',
@@ -2141,7 +2165,9 @@ self.onmessage = async (e) => {
     window.__summaryRows = rows; // structured source for the tidy CSV export (not a DOM scrape)
     $('tblBody').innerHTML = rows
       .map(
-        ([m, v, u, nr, g, n]) => [m, v == null ? '—' : v, u, nr, v == null ? 'neutral' : g, n] // ∅ an absent value prints a dash and takes no grade
+        /* ∅ an absent value prints a dash and takes no grade. A figure of the HRV family that `analyze`
+           refused over a zero span also states that reason in place of its note (batch 68, row A2). */
+        ([m, v, u, nr, g, n]) => [m, v == null ? '—' : v, u, nr, v == null ? 'neutral' : g, (v == null || v === '—') && r.hrvAbsentReason && HRV_ROWS.has(m) ? 'unmeasured · ' + r.hrvAbsentReason : n]
       )
       .map(
         ([m, v, u, nr, s, n]) => `<tr>
@@ -2244,7 +2270,7 @@ self.onmessage = async (e) => {
     return window.ECGDSP.baevskyGeom(nn);
   }
   function _welltoryRowFor(r) {
-    const g = _baevskyGeom(r.nn);
+    const g = r.hrvAbsentReason ? _baevskyGeom([]) : _baevskyGeom(r.nn); // ∅ a zero-span series holds no interval
     const mode = g.mode == null ? '' : g.mode,
       amo50 = g.amo50 == null ? '' : g.amo50,
       mxdmn = g.mxDMn == null ? '' : g.mxDMn;
