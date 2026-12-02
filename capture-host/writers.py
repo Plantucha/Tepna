@@ -454,8 +454,9 @@ class _FlushHealth:
         self.path = path
         self.failures = 0
         self.rows_lost = 0
-        self.fsync_max_ms = 0.0
-        self.fsync_last_ms = 0.0
+        # None, NOT 0.0 — a file that has timed no barrier has not measured a fast one (§∅).
+        self.fsync_max_ms: float | None = None
+        self.fsync_last_ms: float | None = None
         self._failing = False
         self._slow_said = False
         self._fsync_pending = False
@@ -533,8 +534,7 @@ class _FlushHealth:
         """Record one completed barrier. Called FROM THE WORKER THREAD — assignments only, no I/O."""
         self._fsync_pending = False
         self.fsync_last_ms = ms
-        if ms > self.fsync_max_ms:
-            self.fsync_max_ms = ms
+        self.fsync_max_ms = ms if self.fsync_max_ms is None else max(self.fsync_max_ms, ms)
         if ms >= self.SLOW_FSYNC_MS and not self._slow_said:
             self._slow_said = True  # once per file: the onset is the fact, the max is in STATUS
             # ⚠️ NO LONGER "on the event loop" — that clause was true of the old call site and would be
@@ -2459,7 +2459,7 @@ class StreamWriter:
         return self._seams.seams
 
     @property
-    def fsync_max_ms(self) -> float:
+    def fsync_max_ms(self) -> float | None:
         """The longest single `fsync` this file has cost the event loop (§S2 — measured, not moved)."""
         return self._health.fsync_max_ms
 
@@ -2646,7 +2646,7 @@ class OxyFrameLogWriter:
         return self._health.rows_lost
 
     @property
-    def fsync_max_ms(self) -> float:
+    def fsync_max_ms(self) -> float | None:
         """The longest single `fsync` this file has cost the event loop (§S2 — measured, not moved)."""
         return self._health.fsync_max_ms
 
@@ -2777,7 +2777,7 @@ class HostClockLogWriter:
         return self._health.rows_lost
 
     @property
-    def fsync_max_ms(self) -> float:
+    def fsync_max_ms(self) -> float | None:
         """The longest single `fsync` this file has cost the event loop (§S2 — measured, not moved)."""
         return self._health.fsync_max_ms
 
@@ -3239,7 +3239,7 @@ class RingClockLogWriter:
         return self._health.rows_lost
 
     @property
-    def fsync_max_ms(self) -> float:
+    def fsync_max_ms(self) -> float | None:
         """The longest single `fsync` this file has cost the event loop (§S2 — measured, not moved)."""
         return self._health.fsync_max_ms
 
@@ -3501,7 +3501,7 @@ class LinkLogWriter:
         return self._health.rows_lost
 
     @property
-    def fsync_max_ms(self) -> float:
+    def fsync_max_ms(self) -> float | None:
         """The longest single `fsync` this file has cost the event loop (§S2 — measured, not moved)."""
         return self._health.fsync_max_ms
 
@@ -3598,7 +3598,7 @@ class OxyLifeLogWriter:
         return self._health.rows_lost
 
     @property
-    def fsync_max_ms(self) -> float:
+    def fsync_max_ms(self) -> float | None:
         """The longest single `fsync` this file has cost the event loop (§S2 — measured, not moved)."""
         return self._health.fsync_max_ms
 
@@ -3763,7 +3763,7 @@ class PmdArrivalLogWriter:
         return self._health.rows_lost
 
     @property
-    def fsync_max_ms(self) -> float:
+    def fsync_max_ms(self) -> float | None:
         """The longest single `fsync` this file has cost the event loop (§S2 — measured, not moved)."""
         return self._health.fsync_max_ms
 
@@ -3900,7 +3900,7 @@ class Spo2CsvWriter:
         return self._health.rows_lost
 
     @property
-    def fsync_max_ms(self) -> float:
+    def fsync_max_ms(self) -> float | None:
         """The longest single `fsync` this file has cost the event loop (§S2 — measured, not moved)."""
         return self._health.fsync_max_ms
 
