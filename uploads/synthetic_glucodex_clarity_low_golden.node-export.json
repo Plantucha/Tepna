@@ -3021,6 +3021,7 @@
       "firstT0Ms": 1778371200000,
       "lastT0Ms": 1778457600000,
       "spanDays": 1,
+      "undatedCount": 0,
       "coverageWeighted": false,
       "qualityFloorPct": 50,
       "lowQualityCount": 0,
@@ -3063,6 +3064,8 @@
           "mean": null,
           "sd": null,
           "zLatest": null,
+          "zItem": null,
+          "zT0Ms": null,
           "zSaturated": false,
           "flag": null
         }
@@ -3103,6 +3106,8 @@
           "mean": null,
           "sd": null,
           "zLatest": null,
+          "zItem": null,
+          "zT0Ms": null,
           "zSaturated": false,
           "flag": null
         }
@@ -3143,6 +3148,8 @@
           "mean": null,
           "sd": null,
           "zLatest": null,
+          "zItem": null,
+          "zT0Ms": null,
           "zSaturated": false,
           "flag": null
         }
@@ -3183,6 +3190,8 @@
           "mean": null,
           "sd": null,
           "zLatest": null,
+          "zItem": null,
+          "zT0Ms": null,
           "zSaturated": false,
           "flag": null
         }
@@ -3223,6 +3232,8 @@
           "mean": null,
           "sd": null,
           "zLatest": null,
+          "zItem": null,
+          "zT0Ms": null,
           "zSaturated": false,
           "flag": null
         }
@@ -3263,6 +3274,8 @@
           "mean": null,
           "sd": null,
           "zLatest": null,
+          "zItem": null,
+          "zT0Ms": null,
           "zSaturated": false,
           "flag": null
         }
