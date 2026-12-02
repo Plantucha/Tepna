@@ -583,6 +583,10 @@ def stream_stats(path: str, gap_s: float | None = None) -> dict | None:
     span = prev - first
     return {
         "fragments": frags,
+        # 🔴 THE DENOMINATOR IS THIS FILE'S OWN FIRST→LAST SPAN, NEVER THE NIGHT. `coverage` says what
+        # share of the span it measured holds rows, so a file that starts at 02:00 and ends at 04:00
+        # reads 1.0 over a 10 h night. `night_entry` publishes `span_s` beside it, and `primaries` says
+        # how many primary files the night holds — the figure describes ONE of them (Tern N-4, #10940).
         "coverage": round(max(0.0, 1.0 - gaps / span), 3),
         # the summed over-threshold gap, unrounded past 1 dp — see the docstring: `coverage` cannot be
         # inverted back to it once rounded, so it travels on its own or not at all.
@@ -1021,6 +1025,13 @@ def night_entry(
             "gaps_s": stats["gaps_s"] if stats else None,
             "gap_s": stats["gap_s"] if stats else None,
             "span_s": stats["span_s"] if stats else None,
+            # HOW MANY PRIMARY FILES THE NIGHT HOLDS, beside the ONE that `coverage` describes. Only the
+            # largest is measured, because a stats pass reads every stamp and the request holds a time
+            # budget. So on a night of three sessions the published ratio covered one of them and said
+            # nothing about the other two, and the page called the figure the night's. §∅ owner ruling
+            # 2026-09-17: reduced coverage ANNOTATES, so the count travels and the surface can say
+            # "1 of 3" (Tern N-4, #10940). `null` when nothing was measured, never 0.
+            "primaries": len(prims) if stats else None,
             "pending": pending,
             "files": [os.path.relpath(f, root) for f in files],
             "loadable": node not in NOT_LOADABLE,
