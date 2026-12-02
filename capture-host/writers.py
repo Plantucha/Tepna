@@ -454,7 +454,11 @@ class _FlushHealth:
         self.path = path
         self.failures = 0
         self.rows_lost = 0
-        # None, NOT 0.0 — a file that has timed no barrier has not measured a fast one (§∅).
+        # ⚠️ None, NOT 0.0 — an untimed barrier must not report the fastest possible one. 0.0 ms means
+        # "a barrier was timed, and it cost nothing"; None means no barrier has completed on this file
+        # at all (§∅). The two are reachable apart: `fsync()` returns without submitting when `os.dup`
+        # raises, and only the off-loop worker calls `note_fsync`, so a file can write rows for a whole
+        # night and time nothing. `cpap_ingest.GapCounters` states this same contract for `sink_max_ms`.
         self.fsync_max_ms: float | None = None
         self.fsync_last_ms: float | None = None
         self._failing = False

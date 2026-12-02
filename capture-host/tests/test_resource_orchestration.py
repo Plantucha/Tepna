@@ -496,6 +496,22 @@ def test_A_BARRIER_EXACTLY_AT_THE_THRESHOLD_IS_NAMED(tmp_path, caplog):
     assert "SLOW fsync" not in caplog.text, "just below it stays silent"
 
 
+def test_A_BARRIER_EQUAL_TO_THE_MAXIMUM_DOES_NOT_REPLACE_IT():
+    """`note_fsync` keeps a high-water mark with `max(self.fsync_max_ms, ms)`. `max` returns its FIRST
+    argument when the two compare equal, so a mutant that swaps the arguments differs from the source
+    only where a completed barrier EQUALS the recorded maximum.
+
+    One input separates them. `0.0` and `-0.0` compare equal and are not the same number, so a
+    needless re-record shows in the sign. The earlier `if ms > self.fsync_max_ms` form of this line
+    carried the same near-equivalence as a `>=` mutant, and a probe of 82,814 barriers over 4,009
+    sequences found this sign the only differing input (#6484)."""
+    h = writers._FlushHealth("/x/hw.txt")
+    h.note_fsync(0.0)
+    h.note_fsync(-0.0)
+    assert repr(h.fsync_max_ms) == "0.0", "an equal barrier leaves the maximum alone, sign and all"
+    assert repr(h.fsync_last_ms) == "-0.0", "and the LAST barrier is always the one just completed"
+
+
 def test_THE_DRAIN_IS_A_NO_OP_WHEN_NOTHING_EVER_STARTED():
     """∅ Draining with no worker must not hang or raise — the state of every process that never wrote
     a file, including most of this suite."""
