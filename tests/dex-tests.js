@@ -84441,6 +84441,112 @@
       );
       T.eq('and a page written before drift existed still renders', /DRIFT/.test(page([quietCur], { nonDraft: 1, cap: 4, alerts: [] }, [], { at: 'x', requiredSource: 'ruleset(11)' })), false);
     });
+
+    /* ════ WK-1 (board #11730, #11731) — `gh pr list --state merged` sorts by CREATION, not by merge.
+       The walker read the 30 newest-created merges, so #6443 (opened 2026-12-01 10:40Z, merged
+       2026-12-02 00:06Z after 52 later-opened PRs had merged) never reached the closure pass, and its
+       `Residue-fixed:` row stayed OPEN. The walker now reads MERGED_SCAN rows and keeps the
+       MERGED_WINDOW newest by `mergedAt`. ════ */
+    group('WK-1 — the walker keeps its merged window by merge time, not by creation order', 'tools · pr-walker · residue', function (T) {
+      var nm = env.pwNewestMerges,
+        pcl = env.pwPlanClosures,
+        W = env.pwMergedWindow,
+        S = env.pwMergedScan;
+      if (typeof nm !== 'function' || typeof pcl !== 'function') {
+        T.skip('pr-walker newestMerges is wired into this lane', 'browser lane cannot import tools/pr-walker.mjs');
+        return;
+      }
+      T.ok('the scan reads more rows than the window keeps', Number.isInteger(S) && Number.isInteger(W) && S > W, JSON.stringify([S, W]));
+      /* The #6443 shape: 31 PRs, listed newest-CREATED first. The OLDEST-created one merged LAST. */
+      var base = Date.UTC(2026, 11, 2, 0, 0, 0);
+      var list = [];
+      for (var i = 0; i < 31; i++) list.push({ number: 1000 - i, body: '', mergedAt: new Date(base - (i + 1) * 60000).toISOString() });
+      list[30] = { number: 970, body: 'Residue-fixed: 2020-01-07-a-b', mergedAt: new Date(base + 60000).toISOString() };
+      var top = nm(list, 30);
+      T.eq('the window keeps 30 rows', top.length, 30);
+      T.eq('the PR that merged last leads the window, though it was created first', top[0].number, 970);
+      T.ok(
+        'the oldest MERGE drops out of the window instead',
+        top.every(function (x) {
+          return x.number !== 971;
+        }),
+        JSON.stringify(
+          top.map(function (x) {
+            return x.number;
+          })
+        )
+      );
+      T.ok(
+        'the window is newest first by merge time',
+        top.every(function (x, k) {
+          return k === 0 || Date.parse(top[k - 1].mergedAt) >= Date.parse(x.mergedAt);
+        })
+      );
+      var LED = ['| key | logged | source | defect | evidence | state |', '|---|---|---|---|---|---|', '| 2020-01-07-a-b | 2020-01-07 | `x.js` | **d.** | e | OPEN |'].join('\n');
+      var NOW = base + 3600000;
+      var mapIt = function (xs) {
+        return xs.map(function (x) {
+          return { number: x.number, body: x.body, branch: '', mergedAtMs: Date.parse(x.mergedAt) };
+        });
+      };
+      T.eq(
+        'end to end: the late merge closes its row',
+        pcl(mapIt(top), LED, {}, NOW)
+          .close.map(function (c) {
+            return c.key + '#' + c.number;
+          })
+          .join(','),
+        '2020-01-07-a-b#970'
+      );
+      T.eq('CONTROL — the creation-order slice (the old read) closes nothing', pcl(mapIt(list.slice(0, 30)), LED, {}, NOW).close.length, 0);
+      /* ∅: an unreadable stamp cannot be ranked. It sorts after every readable stamp, never as 1970. */
+      var odd = nm(
+        [
+          { number: 5, mergedAt: 'not a date' },
+          { number: 4, mergedAt: '2026-12-01T00:00:00Z' },
+          { number: 6, mergedAt: null },
+          { number: 3, mergedAt: '2026-12-02T00:00:00Z' }
+        ],
+        4
+      );
+      T.eq(
+        'readable stamps lead, newest first, and the unreadable ones follow by number',
+        odd
+          .map(function (x) {
+            return x.number;
+          })
+          .join(','),
+        '3,4,6,5'
+      );
+      T.eq(
+        'a window of 1 never picks an unreadable stamp over a readable one',
+        nm(
+          [
+            { number: 9, mergedAt: null },
+            { number: 1, mergedAt: '2020-01-01T00:00:00Z' }
+          ],
+          1
+        )[0].number,
+        1
+      );
+      T.eq(
+        'a tie on the stamp falls back to the higher number',
+        nm(
+          [
+            { number: 7, mergedAt: '2026-12-01T00:00:00Z' },
+            { number: 8, mergedAt: '2026-12-01T00:00:00Z' }
+          ],
+          2
+        )
+          .map(function (x) {
+            return x.number;
+          })
+          .join(','),
+        '8,7'
+      );
+      T.eq('an absent list reads as no merges', nm(null, 30).length, 0);
+      /* The source pin on the pass itself lives in `tools/residue-promises.mjs --selftest`. */
+    });
     /* ── queue-doctor: A QUEUED RUN AND AN UNCLAIMABLE RUN READ IDENTICALLY (measured 2026-11-11).
        GitHub creates a workflow-run record, then expands it into jobs. When the second step never
        happens the record stays `queued` for ever — no runner can claim a run holding no job, nothing

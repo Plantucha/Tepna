@@ -93,6 +93,12 @@ export const CAP = 8;
    `tools/residue-promises.mjs` imports this constant and reports every declaration that has left the
    window with its row still OPEN, so the two cannot drift. */
 export const MERGED_WINDOW = 30;
+/* How many merged PRs a pass reads to find the `MERGED_WINDOW` newest BY MERGE TIME. `gh pr list
+   --state merged` sorts by creation, not by merge (WK-1, board #11730): #6443 opened 2026-12-01 10:40Z
+   and merged 2026-12-02 00:06Z, after 52 PRs opened later had merged, so a 30-row read never held it
+   and its `Residue-fixed:` row stayed OPEN. A PR that waits longer than this many creations is still
+   lost; `tools/residue-promises.mjs` reads the same depth and reports it as `dropped`. */
+export const MERGED_SCAN = 200;
 export const KODIAK_IDLE_MIN = 20;
 /* The birds whose pane sits in this machine's herdr. A bird on another host, a person, the walker
    itself and an agent of another vendor are outside the set, so no merge ever prompts them. */
@@ -190,6 +196,21 @@ export function stampMs(raw) {
 export function newestMergeMs(merges) {
   const ms = (merges || []).map((x) => stampMs(x && x.mergedAt)).filter((v) => v !== null);
   return ms.length ? Math.max(...ms) : null;
+}
+
+/** The `window` newest merges by `mergedAt`, newest first, from a list in any order (WK-1). An
+    unreadable stamp cannot be ranked, so it sorts after every readable one and is never epoch 0. A
+    tie on the stamp falls back to the higher number, so the order is total. */
+export function newestMerges(list, window = MERGED_WINDOW) {
+  const rank = (x) => stampMs(x && x.mergedAt);
+  return [...(list || [])]
+    .sort((a, b) => {
+      const ra = rank(a),
+        rb = rank(b);
+      if (ra === null || rb === null) return ra === rb ? (b && b.number) - (a && a.number) : ra === null ? 1 : -1;
+      return rb - ra || (b && b.number) - (a && a.number);
+    })
+    .slice(0, window);
 }
 
 export function classify(pr, required, fallback = FALLBACK_REQUIRED) {
@@ -518,8 +539,9 @@ export function snapshot() {
      unreadable, so a failed read plans no closure instead of reading as "nothing merged". */
   let merged = null;
   try {
-    const m = JSON.parse(gh(['pr', 'list', '--state', 'merged', '--limit', String(MERGED_WINDOW), '--json', 'number,body,mergedAt,headRefName']));
-    mainMovedAtMs = newestMergeMs(m);
+    const all = JSON.parse(gh(['pr', 'list', '--state', 'merged', '--limit', String(MERGED_SCAN), '--json', 'number,body,mergedAt,headRefName']));
+    mainMovedAtMs = newestMergeMs(all);
+    const m = newestMerges(all, MERGED_WINDOW);
     merged = m.map((x) => ({ number: x.number, body: x.body || '', branch: x.headRefName || '', mergedAtMs: stampMs(x.mergedAt) }));
   } catch {
     mainMovedAtMs = null;
