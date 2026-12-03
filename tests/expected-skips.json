@@ -243,7 +243,10 @@
       "HRVDex render — an absent score, an empty scope and a Clear that clears (Shrike A1/A2/A6/A9/A12) :: render-harness HRVDex hero/scope/clear helpers wired (env.HrvHeroTier)",
       "HRVDex render — one OTR ladder, and all three sites read it :: render-harness HRVDex chart fill helper wired (env.HrvFillFor)",
       "∅ HRVDex KPI deltas and heatmap coverage — an uncomputable delta is absent :: render-harness HRVDex diagonal count helper wired (env.HrvPatDiagonal)",
-      "HRVDex surfaces — a graded review card, a named cap, a refusing diagonal and a transparent absence (Shrike A3/A4/A7/A8/A10) :: render-harness HRVDex surface helpers wired (env.HrvPatDiagonal)"
+      "HRVDex surfaces — a graded review card, a named cap, a refusing diagonal and a transparent absence (Shrike A3/A4/A7/A8/A10) :: render-harness HRVDex surface helpers wired (env.HrvPatDiagonal)",
+      "PulseDex trend — the line breaks at a refused window and the caption counts it (Tern batch 69 A4, PR-4) :: a clean night keeps the caption it had",
+      "PulseDex trend — the line breaks at a refused window and the caption counts it (Tern batch 69 A4, PR-4) :: 🔴 the caption states the published windows against all of them and names each refusal",
+      "PulseDex trend — the line breaks at a refused window and the caption counts it (Tern batch 69 A4, PR-4) :: two windows with one reason are one count of 2"
     ],
     "corpusPins": [
       "HRVDex recording block — startEpochMs earliest, spanDays ≥ 0 (VII §1) :: HRVDex recording block (committed Welltory CSV)",
