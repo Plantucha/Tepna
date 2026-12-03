@@ -19208,7 +19208,23 @@ const OxyDex = window.OxyDex;
   ];
   var SRC_COLOR = { subjectA: '#58A6FF', synthetic: '#B98AFF', nsrr: '#39D98A' };
   var SEV_COLOR = { none: '#39D98A', mild: '#3DE0D0', mod: '#FFB84D', severe: '#FF6B7A' };
-  var POINTS = []; // {src, id, odi4, ahi, sev, minSpo2, durMin, ahiSrc}
+  var POINTS = []; // {src, id, odi4, ahi, sev, minSpo2, durMin, ahiSrc, cov}
+  /* ∅ COVERAGE FLOOR (Tern batch 101 F1, Kestrel #11877). The OxyDex DSP refuses an ODI below 60
+     measured samples, because that guards a division. A pair above that floor can still rest on a
+     night with most of its SpO2 absent, and the bias then compares an ODI over part of the night with
+     an AHI over all of it. A pair whose measured share is below the floor is REFUSED and counted with
+     its reason. A pair whose source publishes no share (the synthetic cohort) stays in, and the page
+     counts it as `coverage not measured`. 0.95 is the value in the Tern evidence: 2462 of 5136 SHHS
+     pairs rest on a night below it. */
+  var COVERAGE_FLOOR = 0.95;
+  var REFUSED = []; // {src, id, reason, cov}
+  // The verdict for one pair. Pure, so the suite evaluates it from the source.
+  function pairCoverageVerdict(cov, floor) {
+    if (cov == null) return { admit: true, reason: 'coverage-not-measured' };
+    if (typeof cov !== 'number' || !isFinite(cov) || cov < 0 || cov > 1) return { admit: false, reason: 'coverage-unreadable' };
+    if (cov < floor) return { admit: false, reason: 'coverage-below-floor' };
+    return { admit: true, reason: null };
+  } // end pairCoverageVerdict
   var NSRR_FILES = {}; // base name → {edf?, xml?}
   var AHI_CSV = { byKey: {} }; // NSRR.parseAhiCsv table: key → scoredAHI, plus the chosen variable
 
@@ -19411,9 +19427,18 @@ const OxyDex = window.OxyDex;
     return m ? Math.sqrt(se / m) : null;
   }
 
-  function addPoint(src, id, odi4, ahi, minSpo2, durMin, ahiSrc) {
-    if (odi4 == null || ahi == null || !isFinite(odi4) || !isFinite(ahi)) return false;
-    POINTS.push({ src: src, id: id, odi4: +odi4, ahi: +ahi, sev: window.NSRR.severityOf(ahi), minSpo2: minSpo2, durMin: durMin, ahiSrc: ahiSrc || src });
+  // `cov` is the measured SpO2 share of the night, 0..1, or null when the source publishes none.
+  function addPoint(src, id, odi4, ahi, minSpo2, durMin, ahiSrc, cov) {
+    if (odi4 == null || ahi == null || !isFinite(odi4) || !isFinite(ahi)) {
+      REFUSED.push({ src: src, id: id, reason: odi4 == null || !isFinite(odi4) ? 'no-odi' : 'no-reference-ahi', cov: cov == null ? null : cov });
+      return false;
+    }
+    var v = pairCoverageVerdict(cov == null ? null : cov, COVERAGE_FLOOR);
+    if (!v.admit) {
+      REFUSED.push({ src: src, id: id, reason: v.reason, cov: cov });
+      return false;
+    }
+    POINTS.push({ src: src, id: id, odi4: +odi4, ahi: +ahi, sev: window.NSRR.severityOf(ahi), minSpo2: minSpo2, durMin: durMin, ahiSrc: ahiSrc || src, cov: cov == null ? null : cov });
     return true;
   }
 
@@ -19436,7 +19461,9 @@ const OxyDex = window.OxyDex;
         var odi4 = night.odi4 ? night.odi4.rate : null;
         var minSpo2 = night.stats ? night.stats.minSpo2 : null;
         var durMin = night.stats ? night.stats.durationMin : null;
-        if (addPoint('subjectA', 'night ' + cfg.n, odi4, gt.ahiTarget, minSpo2, durMin, 'planted')) added++;
+        // `stats.n` is the row count and `stats.nSpo2` the measured count (oxydex-dsp.js stats block).
+        var cov = night.stats && night.stats.n > 0 && typeof night.stats.nSpo2 === 'number' ? night.stats.nSpo2 / night.stats.n : null;
+        if (addPoint('subjectA', 'night ' + cfg.n, odi4, gt.ahiTarget, minSpo2, durMin, 'planted', cov)) added++;
       } catch (e) {
         console.warn('SubjectA night', cfg.n, e);
       }
@@ -19572,7 +19599,8 @@ const OxyDex = window.OxyDex;
           console.warn('NSRR', keys[k], 'no reference AHI (need XML or CSV)');
           continue;
         }
-        if (addPoint('nsrr', keys[k], res.odi4, res.scoredAHI, res.minSpo2, res.durMin, res.ahiSource)) added++;
+        var nCov = typeof res.spo2CoveragePct === 'number' && isFinite(res.spo2CoveragePct) ? res.spo2CoveragePct / 100 : null;
+        if (addPoint('nsrr', keys[k], res.odi4, res.scoredAHI, res.minSpo2, res.durMin, res.ahiSource, nCov)) added++;
       } catch (e) {
         console.warn('NSRR', keys[k], e);
       }
@@ -19674,6 +19702,7 @@ const OxyDex = window.OxyDex;
   function render() {
     var n = POINTS.length;
     $('rowsTag').textContent = n + ' rows';
+    renderRefused();
     if (!n) return;
     var xs = POINTS.map(function (p) {
         return p.odi4;
@@ -19704,8 +19733,8 @@ const OxyDex = window.OxyDex;
     $('hN').textContent = n;
     $('hSlope').textContent = fitScatter ? fitScatter.slope.toFixed(3) : '—';
     $('hR2').textContent = fitScatter ? fitScatter.r2.toFixed(3) : '—';
-    $('hBias').textContent = meanBias != null ? meanBias.toFixed(1) : '—';
-    $('hSevere').textContent = severeUnder != null ? '−' + severeUnder.toFixed(1) + '/h' : '—';
+    $('hBias').textContent = meanBias != null ? meanBias.toFixed(1) + ' over ' + n + ' nights' : '—';
+    $('hSevere').textContent = severeUnder != null ? '−' + severeUnder.toFixed(1) + '/h over ' + severe.length + ' severe nights' : '—';
     $('fitTag').textContent = fitScatter ? 'ODI≈' + fitScatter.slope.toFixed(2) + '·AHI · R²=' + fitScatter.r2.toFixed(2) : 'fit —';
 
     drawScatter(fitScatter);
@@ -19717,6 +19746,43 @@ const OxyDex = window.OxyDex;
     ['dlCsv', 'dlStats', 'dlFig'].forEach(function (id) {
       $(id).disabled = false;
     });
+  }
+
+  /* The refused pairs, counted and named. The line sits under the headline tiles, so a reader sees
+     the population that the tiles exclude. A night id stays in the page and never in an export. */
+  function renderRefused() {
+    var el = $('refusedLine');
+    if (!el) {
+      var anchor = $('hN');
+      var row = anchor && anchor.parentNode && anchor.parentNode.parentNode;
+      if (!row || !row.parentNode) return;
+      el = document.createElement('div');
+      el.id = 'refusedLine';
+      el.className = 'note';
+      row.parentNode.insertBefore(el, row.nextSibling);
+    }
+    var byReason = {};
+    REFUSED.forEach(function (r) {
+      if (!(r.reason in byReason)) byReason[r.reason] = 0; // a tally starts at zero before its first count
+      byReason[r.reason]++;
+    });
+    var unmeasured = POINTS.filter(function (p) {
+      return p.cov == null;
+    }).length;
+    var parts = Object.keys(byReason).map(function (k) {
+      return byReason[k] + ' ' + k;
+    });
+    el.textContent =
+      'Coverage floor ' +
+      Math.round(COVERAGE_FLOOR * 100) +
+      ' % measured SpO2. Refused: ' +
+      (REFUSED.length ? REFUSED.length + ' pair(s) (' + parts.join(', ') + ')' : '0 pairs') +
+      '. Coverage not measured: ' +
+      unmeasured +
+      ' kept pair(s).';
+    el.title = REFUSED.map(function (r) {
+      return r.src + ' ' + r.id + ': ' + r.reason + (r.cov != null ? ' (' + (100 * r.cov).toFixed(1) + ' %)' : '');
+    }).join('\n');
   }
 
   function drawScatter(fit) {
@@ -19910,7 +19976,9 @@ const OxyDex = window.OxyDex;
     $('blandLegend').innerHTML =
       'Mean bias <b style="color:#FFB84D">' +
       (meanBias != null ? meanBias.toFixed(1) : '—') +
-      '/h</b>, 95% LoA ±' +
+      '/h</b> over ' +
+      POINTS.length +
+      ' nights, 95% LoA ±' +
       (sdBias != null ? (1.96 * sdBias).toFixed(1) : '—') +
       '. Points trend more negative at higher mean → proportional under-count.';
   }
@@ -20244,6 +20312,18 @@ const OxyDex = window.OxyDex;
     var out = {
       generated: new Date().toISOString(),
       n: POINTS.length,
+      coverageFloor: COVERAGE_FLOOR,
+      refused: (function () {
+        var by = {};
+        REFUSED.forEach(function (r) {
+          if (!(r.reason in by)) by[r.reason] = 0; // a tally starts at zero before its first count
+          by[r.reason]++;
+        });
+        return { n: REFUSED.length, byReason: by };
+      })(),
+      coverageNotMeasured: POINTS.filter(function (p) {
+        return p.cov == null;
+      }).length,
       sources: srcCounts,
       perSource: perSource,
       olsOdiVsAhi: fit,
