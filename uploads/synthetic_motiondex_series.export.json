@@ -354,6 +354,12 @@
           "mag": 0,
           "chestAcc": 3120
         },
+        "ingest": {
+          "acc": null,
+          "gyro": null,
+          "mag": null,
+          "chestAcc": null
+        },
         "supineFrac": 1,
         "dwellFrac": {
           "supine": 1,
@@ -549,6 +555,12 @@
           "gyro": 0,
           "mag": 0,
           "chestAcc": 3120
+        },
+        "ingest": {
+          "acc": null,
+          "gyro": null,
+          "mag": null,
+          "chestAcc": null
         },
         "supineFrac": 1,
         "dwellFrac": {

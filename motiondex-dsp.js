@@ -142,6 +142,22 @@
     }
     return idx.x >= 0 && idx.y >= 0 && idx.z >= 0 ? idx : null;
   }
+  /* HOW MANY OF THE THREE AXES A HEADER NAMES. One or two is a header that WROTE a column map and
+     left it incomplete, which is a refusal and not a headerless file: the tail map would read the
+     wrong columns under a header that said otherwise (Tern batch 51, C3). */
+  function xyzAxesNamed(headerLine) {
+    var p = String(headerLine || '').split(';'),
+      n = 0,
+      seen = { x: 0, y: 0, z: 0 };
+    for (var i = 0; i < p.length; i++) {
+      var m = /^([xyz])(\s|\[|$)/.exec(p[i].trim().toLowerCase());
+      if (m && !seen[m[1]]) {
+        seen[m[1]] = 1;
+        n++;
+      }
+    }
+    return n;
+  }
   // Fallback for a headerless/unknown file: the LAST THREE numeric columns. Correct for BOTH the 5-
   // and 6-column layouts and for any future LEADING column, because XYZ is always the tail.
   function xyzColsByTail(p) {
@@ -922,23 +938,33 @@
     var tailCols = xyzColsPinnedFromPrefix(lines);
     var nImplausible = 0;
     var nUnmapped = 0;
+    var nShort = 0,
+      nBlankX = 0,
+      axisRefusal = null;
     for (var li = 0; li < lines.length; li++) {
       var t = lines[li].trim();
       if (!t) continue;
       if (headerKind === null && /timestamp/i.test(t)) {
         headerKind = streamKindFromHeader(t);
         cols = xyzColsFromHeader(t) || cols;
+        if (!cols && xyzAxesNamed(t) > 0) axisRefusal = 'missing-axis';
         continue;
       }
       var p = t.split(';');
-      if (p.length < 5) continue;
-      var c = cols || tailCols;
+      if (p.length < 5) {
+        nShort++;
+        continue;
+      }
+      var c = axisRefusal ? null : cols || tailCols;
       if (!c) {
         nUnmapped++;
         continue;
       }
       var x = parseFloat(p[c.x]);
-      if (!isFinite(x)) continue; // skips a stray header row too
+      if (!isFinite(x)) {
+        if (!/timestamp/i.test(t)) nBlankX++; // a stray header row is not a dropped sample
+        continue;
+      }
       var y = parseFloat(p[c.y]),
         z = parseFloat(p[c.z]);
       /* PHYSICAL PLAUSIBILITY (DEEP-AUDIT-III §4.3). Only X was finite-checked and NOTHING was
@@ -1034,6 +1060,9 @@
     /* Unconditional, like `_nonFiniteDropped`: a reader must tell "every row had a column map" from
        "nobody counted". A row counted here reached the parser with no usable column map at all. */
     out._unmappedDropped = nUnmapped;
+    out._unmappedReason = nUnmapped ? axisRefusal || 'no-column-map' : null;
+    out._shortDropped = nShort;
+    out._blankXDropped = nBlankX;
     /* Present only when it happened, so every clean stream keeps today's bytes (§1.1). Each entry:
        { idx, deviceStepMs, phoneDeltaMs (null when the seam stamps did not parse) }. */
     if (resyncs.length) out._clockResyncs = resyncs;
@@ -1145,7 +1174,13 @@
     /* §∅ — a stream whose rows carry no host stamp was never disciplined. That is an absence with a
        name, never a zero correction silently applied. */
     if (base == null) {
-      rows._hostAxis = { ok: false, n: 0, applied: false, timingSource: 'device-only', reason: 'no row carried a host stamp — nothing to discipline the device counter with' };
+      rows._hostAxis = {
+        ok: false,
+        n: 0,
+        applied: false,
+        timingSource: 'device-only',
+        reason: rows.length ? 'no row carried a host stamp — nothing to discipline the device counter with' : 'no row was kept — nothing to discipline'
+      };
       return;
     }
     var lastResyncRow = resyncs && resyncs.length ? resyncs[resyncs.length - 1].idx : null;
@@ -2443,6 +2478,17 @@
     return null;
   }
 
+  function _mdIngestCounts(rows) {
+    if (!rows || rows._implausibleDropped == null) return null;
+    return {
+      implausible: rows._implausibleDropped,
+      unmapped: rows._unmappedDropped == null ? null : rows._unmappedDropped,
+      unmappedReason: rows._unmappedReason || null,
+      short: rows._shortDropped == null ? null : rows._shortDropped,
+      blankX: rows._blankXDropped == null ? null : rows._blankXDropped
+    };
+  }
+
   function compute(input) {
     input = input || {};
     var acc = asRows(input.acc, input.accRuns, input.accSeams),
@@ -2531,6 +2577,15 @@
         gyro: gyro ? gyro.length : 0,
         mag: mag ? mag.length : 0,
         chestAcc: chest ? chest.length : 0
+      },
+      /* THE ROWS THE PARSER DROPPED, per stream, beside the rows it kept. A stream the parser never saw
+         (an array built by a caller) carries no counters, and that is `null`, never a zero: a zero would
+         claim "nothing was dropped" about rows nobody counted (Tern batch 51, C3). */
+      ingest: {
+        acc: _mdIngestCounts(input.acc),
+        gyro: _mdIngestCounts(input.gyro),
+        mag: _mdIngestCounts(input.mag),
+        chestAcc: _mdIngestCounts(input.chestAcc)
       },
       position: position,
       activity: activity,
@@ -2839,6 +2894,7 @@
       },
       motion: {
         streams: summary.streams,
+        ingest: summary.ingest,
         supineFrac: summary.position ? summary.position.supineFrac : null,
         dwellFrac: summary.position ? summary.position.dwellFrac : null,
         /* THE REASON THE DISTRIBUTION IS ABSENT, beside the absence itself (row
