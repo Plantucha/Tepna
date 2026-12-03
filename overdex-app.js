@@ -419,12 +419,14 @@
     var b = document.getElementById('runBtn');
     if (b) b.disabled = !ok;
   }
-  function ingest(files) {
+  function ingest(files, unreadable) {
+    files = files || [];
+    unreadable = unreadable || [];
     /* ∅ AN EMPTY PICK CLEARS THE BOARD, and it states what happened. This returned ahead of the
        four lines below, so a pick the walker filtered to zero readable files left the previous
        night's fused board, its export and its ready pill on screen. A reader then read a stale
        night as the answer to a new pick. */
-    if (!files || !files.length) {
+    if (!files.length && !unreadable.length) {
       FUSION = null;
       FUSED_EXPORT = null;
       SEALS = [];
@@ -435,14 +437,17 @@
       setStatus('the selection held no file this page reads', 'bad');
       return;
     }
-    setStatus('reading ' + files.length + ' file' + (files.length === 1 ? '' : 's') + '…', 'run');
+    /* A drop of refusals alone still has something to say, so the reading line never claims a
+       count it does not have. The classification status then names the unreadable tally. */
+    if (files.length) setStatus('reading ' + files.length + ' file' + (files.length === 1 ? '' : 's') + '…', 'run');
+    else setStatus('the walk read no file, and ' + unreadable.length + ' path' + (unreadable.length === 1 ? '' : 's') + ' refused', 'bad');
     setRunReady(false);
     FUSION = null;
     FUSED_EXPORT = null;
     SEALS = [];
     expandSeals(files).then(
       function (ex) {
-        return ingestFiles(ex.files, ex.refused);
+        return ingestFiles(ex.files, ex.refused, unreadable);
       },
       function (e) {
         setRunReady(ITEMS.length > 0);
@@ -450,9 +455,10 @@
       }
     );
   }
-  function ingestFiles(files, refused) {
+  function ingestFiles(files, refused, unreadable) {
     refused = refused || [];
-    if (!files.length && !refused.length) {
+    unreadable = unreadable || [];
+    if (!files.length && !refused.length && !unreadable.length) {
       setRunReady(ITEMS.length > 0);
       return;
     }
@@ -483,6 +489,11 @@
           note: b.text || (rf.outcome.kind ? rf.outcome.kind + ': ' + rf.outcome.detail : rf.outcome.detail || 'seal not opened'),
           seal: rf.outcome
         });
+      });
+      /* ∅ A PATH THE WALK COULD NOT READ IS AN ITEM TOO, listed under `error` with the reason the
+         browser gave. It carries no File, and the row renderer reads `it.file || {}`. */
+      unreadable.forEach(function (u) {
+        items.push({ file: null, relPath: u.path, klass: 'error', note: 'the browser refused this path: ' + u.reason });
       });
       ITEMS = items;
       renderManifest();
@@ -1116,7 +1127,18 @@
     });
     dropEl.addEventListener('drop', function (e) {
       if (!e.dataTransfer) return;
-      WALK.fromDataTransfer(e.dataTransfer).then(ingest);
+      WALK.fromDataTransfer(e.dataTransfer).then(
+        function (walked) {
+          ingest(walked.files, walked.refused);
+        },
+        /* The walk files a refused file or folder instead of rejecting, so this arm catches what
+           is left: a throw from the entry API itself. A rejection with no handler printed NOTHING,
+           so the page kept the previous night on screen. It names the error and draws the bad
+           pill, like the seal arm in ingest(). */
+        function (err) {
+          setStatus('could not read the drop: ' + ((err && err.message) || err), 'bad');
+        }
+      );
     });
     dirInput.addEventListener('change', function () {
       ingest(WALK.fromInput(dirInput.files));
@@ -1217,8 +1239,8 @@
         setCard: function (boxId, keyId, card) {
           return window.NightSeal.cards.put(boxId, keyId, card);
         },
-        ingestFiles: function (files) {
-          return ingest(files);
+        ingestFiles: function (files, unreadable) {
+          return ingest(files, unreadable);
         }
       }
     };
