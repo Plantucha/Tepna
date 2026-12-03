@@ -14488,11 +14488,53 @@
         T.eq('IntegratorLong · a measured t0Ms still WINS over the date field', IL._sortKey({ t0Ms: 7, date: '2026-02-30' }), 7);
         T.eq('IntegratorLong · t0Ms 0 is a real instant, not an absence', IL._sortKey({ t0Ms: 0, date: '2026-09-19' }), 0);
         T.eq('IntegratorLong · a valid date keeps its midnight instant', IL._sortKey({ date: '2026-09-19' }), U(2026, 8, 19));
-        T.eq('IntegratorLong · Feb 30 → the undated anchor (was 2026-03-02)', IL._sortKey({ date: '2026-02-30' }), 0);
-        T.eq('IntegratorLong · 2026-13-45 → the undated anchor (was 2027-02-14)', IL._sortKey({ date: '2026-13-45' }), 0);
+        /* ∅ THESE THREE ANSWERS MOVED FROM 0 TO null ON PURPOSE (Tern batch 83 L2, IL-1). The
+           0 anchor read as 1970-01-01, so an unplaceable row sorted ahead of every real night and
+           the trend delta read its value as the series start. `OxyCross.nightTms` above already
+           answers null for the same three shapes; this key now agrees with it. The order lives in
+           `_byKey` below, which sorts a null key LAST. */
+        T.eq('∅ IntegratorLong · Feb 30 → null, never the 1970 anchor (was 0)', IL._sortKey({ date: '2026-02-30' }), null);
+        T.eq('∅ IntegratorLong · 2026-13-45 → null, never the 1970 anchor (was 0)', IL._sortKey({ date: '2026-13-45' }), null);
         T.eq('IntegratorLong · §2.7 month 12 ACCEPTED', IL._sortKey({ date: '2026-12-01' }), U(2026, 11, 1));
         T.eq('IntegratorLong · §2.7 day 31 ACCEPTED in a 31-day month', IL._sortKey({ date: '2026-07-31' }), U(2026, 6, 31));
-        T.eq('IntegratorLong · an undated row anchors at 0, as it always did', IL._sortKey({}), 0);
+        T.eq('∅ IntegratorLong · a row with no date at all is null, never 0 (was 0)', IL._sortKey({}), null);
+        T.eq('IntegratorLong · a t0Ms still beats an unplaceable date', IL._sortKey({ t0Ms: 5, date: 'last night' }), 5);
+      }
+      /* ∅ One comparator carries the order, and an unplaceable row sorts LAST. Pinned here because
+         `_sortKey(a) - _sortKey(b)` over a null answers NaN, which leaves the order of the whole
+         series undefined — the trap the 0 anchor was hiding. */
+      if (IL && typeof IL._byKey === 'function') {
+        var kBad = { date: '2026-13-45' },
+          kGood = { date: '2026-09-19' },
+          kBad2 = { date: 'last night' };
+        T.eq('∅ _byKey · an unplaceable row sorts after a placed one', IL._byKey(kBad, kGood), 1);
+        T.eq('∅ _byKey · …and a placed one sorts before it, whichever side it is on', IL._byKey(kGood, kBad), -1);
+        T.eq('∅ _byKey · two unplaceable rows keep their arrival order', IL._byKey(kBad, kBad2), 0);
+        T.eq('∅ _byKey · two placed rows still compare by instant', IL._byKey({ t0Ms: 2 }, { t0Ms: 9 }), -7);
+        var mixed = [kBad, kGood, { date: '2026-09-18' }, kBad2].slice().sort(IL._byKey);
+        T.eq(
+          '∅ _byKey · a sort puts both real nights first, in order',
+          JSON.stringify(
+            mixed.map(function (r) {
+              return r.date;
+            })
+          ),
+          JSON.stringify(['2026-09-18', '2026-09-19', '2026-13-45', 'last night'])
+        );
+      }
+      /* ∅ The trend grid draws a cell per metric it can draw, and this line names the rest.
+         Before it, a metric with one night, a metric whose only cell is a string and a metric no
+         date could place all left the grid with no word. */
+      if (IL && typeof IL._trendSupLine === 'function') {
+        T.eq('∅ _trendSupLine · nothing suppressed prints nothing', IL._trendSupLine({ one: 0, unplaced: 0, nonNumeric: 0 }), '');
+        T.ok('∅ _trendSupLine · one night, no trend — singular', /1 metric with one night, no trend/.test(IL._trendSupLine({ one: 1, unplaced: 0, nonNumeric: 0 })));
+        T.ok('∅ _trendSupLine · …and plural past one', /3 metrics with one night, no trend/.test(IL._trendSupLine({ one: 3, unplaced: 0, nonNumeric: 0 })));
+        var allThree = IL._trendSupLine({ one: 2, unplaced: 1, nonNumeric: 4 });
+        T.ok(
+          '∅ _trendSupLine · each reason keeps its own clause',
+          /2 metrics with one night, no trend/.test(allThree) && /1 metric with no date the axis can place/.test(allThree) && /4 metrics with no numeric value/.test(allThree),
+          allThree
+        );
       }
       // L1/L2 (Tern batch 2): an undeclared good direction is null, and the card says so, never a direction sentence.
       if (IL && typeof IL._corCard === 'function' && typeof IL._defOf === 'function') {
@@ -113141,6 +113183,84 @@
         var hid = draw();
         T.ok('stored preference "0" → the toggle offers "Show synthetic"', hid.bar.indexOf('Show synthetic') >= 0, hid.bar);
         T.eq('stored preference "0" → the synthetic node draws no trend cell', cells(hid.body), 4);
+      } finally {
+        if (hadOwn) doc.getElementById = origGet;
+        else delete doc.getElementById;
+        if (prevPref == null) ls.removeItem(KEY);
+        else ls.setItem(KEY, prevPref);
+        L.clear();
+      }
+    });
+
+    /* IL-1 (Tern batch 83 — L2, I1, note 1). Three absences, read off the DRAWN view: a date no
+       calendar holds, a metric with one night, and a cell that is a string. Each one used to leave
+       the grid with no word, or — worse — to sort first and become the series start. */
+    group('Integrator longitudinal — an unplaceable date, a one-night metric and a string cell', 'integrator-longitudinal · absence', function (T) {
+      var L = env.IntegratorLong;
+      var G = env.realmGlobal;
+      if (!(L && typeof L.render === 'function' && typeof L.state === 'function' && G && G.document && G.localStorage)) {
+        T.ok('IntegratorLong.render + state + a realm document present', false, 'not loaded');
+        return;
+      }
+      function envOf(node, metrics, series) {
+        return { schema: { name: 'ganglior.crossnight', node: node }, metrics: metrics, series: series };
+      }
+      L.clear();
+      // OxyDex: three real nights, and a fourth stamped with a date no calendar holds.
+      L.ingest(
+        envOf('OxyDex', { odi: { label: 'ODI-4', unit: '/h' } }, [
+          { date: '2026-05-01', values: { odi: 1 }, weight: 1 },
+          { date: '2026-05-02', values: { odi: 2 }, weight: 1 },
+          { date: '2026-05-03', values: { odi: 3 }, weight: 1 },
+          { date: '2026-13-45', values: { odi: 99 }, weight: 1 }
+        ]),
+        'oxy.json'
+      );
+      // HRVDex: one night, so no direction exists — plus a metric whose only cell is a string.
+      L.ingest(envOf('HRVDex', { rmssd: { label: 'RMSSD', unit: 'ms' }, txt: { label: 'Note', unit: '' } }, [{ date: '2026-05-02', values: { rmssd: 50, txt: 'fine' }, weight: 1 }]), 'hrv.json');
+      // PpgDex: one row, and February 30 never happened, so this node reaches no axis at all.
+      L.ingest(envOf('PpgDex', { hr: { label: 'HR', unit: 'bpm' } }, [{ date: '2026-02-30', values: { hr: 60 }, weight: 1 }]), 'ppg.json');
+
+      var st = L.state(true);
+      T.eq('∅ an unplaceable date keeps its column, and both of them sort LAST', JSON.stringify(st.dates), JSON.stringify(['2026-05-01', '2026-05-02', '2026-05-03', '2026-13-45', '2026-02-30']));
+      var ser = L.seriesFor('OxyDex', 'odi', true);
+      T.eq(
+        '∅ …and the series carries it last, never as the start (was 99 first, from 1970)',
+        JSON.stringify(
+          ser.map(function (p) {
+            return p.v;
+          })
+        ),
+        JSON.stringify([1, 2, 3, 99])
+      );
+      T.eq('∅ a string cell is absent from the series, so no NaN reaches the arithmetic', JSON.stringify(L.seriesFor('HRVDex', 'txt', true)), '[]');
+      T.eq('CONTROL · the numeric metric beside it still reads its one night', L.seriesFor('HRVDex', 'rmssd', true).length, 1);
+
+      var doc = G.document,
+        ls = G.localStorage,
+        KEY = 'ganglior_long_includeSynth';
+      var hadOwn = Object.prototype.hasOwnProperty.call(doc, 'getElementById'),
+        origGet = doc.getElementById,
+        prevPref = ls.getItem(KEY);
+      var body = { innerHTML: '' },
+        bar = { innerHTML: '' };
+      try {
+        doc.getElementById = function (id) {
+          if (id === 'longBody') return body;
+          if (id === 'longStoreBar') return bar;
+          return origGet.call(doc, id);
+        };
+        L.render();
+        var html = body.innerHTML;
+        T.ok('∅ render draws, and no NaN reaches the page', html.length > 200 && html.indexOf('NaN') < 0, html.slice(0, 120));
+        T.eq('∅ the strip marks every column the axis cannot place', (html.match(/cg-date-offaxis/g) || []).length, 2);
+        T.ok('∅ …and the marked column names the reason', html.indexOf('not placeable on the time axis') >= 0);
+        T.eq('the trend grid draws the ONE metric it can draw', (html.match(/class="long-trend-cell"/g) || []).length, 1);
+        T.ok('∅ the delta reads placed rows alone: 3 − 1, never 99 − 1', /↑ \+2(\.00)? over/.test(html), (html.match(/ltc-dir">[^<]*/) || [''])[0]);
+        T.ok('∅ …and the foot counts the row it left out', html.indexOf('1 off-axis') >= 0);
+        T.ok('∅ the one-night metric is counted under the grid, not dropped in silence', html.indexOf('1 metric with one night, no trend') >= 0);
+        T.ok('∅ …so is the node no date could place', html.indexOf('1 metric with no date the axis can place') >= 0);
+        T.ok('∅ …and so is the string cell', html.indexOf('1 metric with no numeric value') >= 0);
       } finally {
         if (hadOwn) doc.getElementById = origGet;
         else delete doc.getElementById;
