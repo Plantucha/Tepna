@@ -82,6 +82,14 @@ export function agreement(pairs) {
   const dev = sd(d);
   return { n: d.length, bias: b, medianDiff: quant(s, 0.5), sd: dev, loa: b != null && dev != null ? [b - 1.96 * dev, b + 1.96 * dev] : null };
 }
+/* ∅ THE COVERAGE FLOOR (Tern batch 101 F2, Kestrel #11877). A record whose measured SpO2 share is under
+   this floor compares an ODI over part of the night with an AHI over all of it. 2462 of the 5136 SHHS1
+   records sit below 95 %. Table 3 therefore reports the bias twice, over all records and over the
+   records at or above the floor, each with its n, and never filters in silence. A record with no
+   measured share is counted beside the floored block and stays out of it. One constant serves both
+   tools (`nsrr-oxydex-odi.mjs` imports it). */
+export const COVERAGE_FLOOR_PCT = 95;
+
 export const STRATA = [
   ['none', 0, 5],
   ['mild', 5, 15],
@@ -107,6 +115,12 @@ export function recut(rows) {
     vsDes.map((r) => r.odi4)
   );
   const ratios = sorted(vsDes.filter((r) => r.expertDesat4Idx > 0).map((r) => r.odi4 / r.expertDesat4Idx));
+  const atFloor = vsAhi.filter((r) => fin(r.coveragePct) && r.coveragePct >= COVERAGE_FLOOR_PCT);
+  const AF = agreement(atFloor.map((r) => ({ a: r.odi4, b: r.scoredAHI })));
+  const fitAF = ols(
+    atFloor.map((r) => r.scoredAHI),
+    atFloor.map((r) => r.odi4)
+  );
   const strata = {};
   for (const [name, lo, hi] of STRATA) {
     const g = vsAhi.filter((r) => r.scoredAHI >= lo && r.scoredAHI < hi);
@@ -130,6 +144,12 @@ export function recut(rows) {
     table3: {
       vsScoredAhi: { n: A.n, olsSlope: fitA.slope, r2: fitA.r2, bias: A.bias, medianDiff: A.medianDiff, loa: A.loa },
       vsExpertDesat: { n: D.n, bias: D.bias, medianDiff: D.medianDiff, loa: D.loa, medianRatio: quant(ratios, 0.5), ratioN: ratios.length, olsSlope: fitD.slope, r2: fitD.r2 }
+    },
+    table3AtFloor: {
+      floorPct: COVERAGE_FLOOR_PCT,
+      vsScoredAhi: { n: AF.n, olsSlope: fitAF.slope, r2: fitAF.r2, bias: AF.bias, medianDiff: AF.medianDiff, loa: AF.loa },
+      belowFloor: vsAhi.filter((r) => fin(r.coveragePct) && r.coveragePct < COVERAGE_FLOOR_PCT).length,
+      coverageNotMeasured: vsAhi.filter((r) => !fin(r.coveragePct)).length
     },
     table4Real: strata,
     coverage,
@@ -156,6 +176,13 @@ export function claimsOf(R) {
     medianDiffVsAhi: f(t.vsScoredAhi.medianDiff, 2),
     loaLoVsAhi: f(t.vsScoredAhi.loa && t.vsScoredAhi.loa[0], 2),
     loaHiVsAhi: f(t.vsScoredAhi.loa && t.vsScoredAhi.loa[1], 2),
+    coverageFloorPct: R.table3AtFloor.floorPct,
+    nVsScoredAhiAtFloor: R.table3AtFloor.vsScoredAhi.n,
+    olsSlopeVsAhiAtFloor: f(R.table3AtFloor.vsScoredAhi.olsSlope, 3),
+    biasVsAhiAtFloor: f(R.table3AtFloor.vsScoredAhi.bias, 2),
+    medianDiffVsAhiAtFloor: f(R.table3AtFloor.vsScoredAhi.medianDiff, 2),
+    loaLoVsAhiAtFloor: f(R.table3AtFloor.vsScoredAhi.loa && R.table3AtFloor.vsScoredAhi.loa[0], 2),
+    loaHiVsAhiAtFloor: f(R.table3AtFloor.vsScoredAhi.loa && R.table3AtFloor.vsScoredAhi.loa[1], 2),
     biasVsDesat: f(t.vsExpertDesat.bias, 2),
     medianDiffVsDesat: f(t.vsExpertDesat.medianDiff, 2),
     loaLoVsDesat: f(t.vsExpertDesat.loa && t.vsExpertDesat.loa[0], 2),
@@ -223,6 +250,25 @@ function selftest() {
   );
   ok('Table 4: strata partition the vs-AHI population (n sums to 40)', Object.values(R.table4Real).reduce((a, s) => a + s.n, 0) === 40, JSON.stringify(Object.values(R.table4Real).map((s) => s.n)));
   ok('Table 4: mean bias in the none stratum is −3.5 (AHI 2 → ODI −1 → bias −3; AHI 4 → ODI 0 → bias −4)', Math.abs(R.table4Real.none.meanBias + 3.5) < 1e-12, String(R.table4Real.none.meanBias));
+  {
+    // The floor: the 10 rows at 90 % leave; the 30 at 99 % stay. ODI-4 − AHI = −(0.5·AHI + 2) on every row.
+    const kept = rows.filter((r) => !r.err && r.coveragePct >= 95);
+    const want = kept.reduce((a, r) => a - (0.5 * r.scoredAHI + 2), 0) / kept.length;
+    const F = R.table3AtFloor;
+    ok('floor: 30 of 40 pairs at or above 95 %, 10 below, 0 unmeasured', F.vsScoredAhi.n === 30 && F.belowFloor === 10 && F.coverageNotMeasured === 0, JSON.stringify(F));
+    ok(
+      'floor: the bias over the kept pairs is their own mean, not the all-record bias',
+      Math.abs(F.vsScoredAhi.bias - want) < 1e-12 && F.vsScoredAhi.bias !== R.table3.vsScoredAhi.bias,
+      F.vsScoredAhi.bias + ' vs ' + want
+    );
+    const U = recut(rows.filter((r) => !r.err).map((r, i) => (i === 1 ? { ...r, coveragePct: null } : r)));
+    ok(
+      'floor: a row with no measured share is counted apart, never read as covered',
+      U.table3AtFloor.coverageNotMeasured === 1 && U.table3AtFloor.vsScoredAhi.n === 29,
+      JSON.stringify(U.table3AtFloor)
+    );
+    ok('floor: the claims carry both populations with their n', claimsOf(R).nVsScoredAhiAtFloor === 30 && claimsOf(R).nVsScoredAhi === 40 && claimsOf(R).coverageFloorPct === 95);
+  }
   ok('coverage: 10 of 40 below 95, min 90', R.coverage.below95 === 10 && R.coverage.min === 90 && R.coverage.median === 99);
   const t = R.saturation.t90;
   ok(
