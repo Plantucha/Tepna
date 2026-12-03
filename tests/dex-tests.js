@@ -2823,18 +2823,59 @@
       T.ok('a 1e-7 rise still interpolates the foot (' + f260.toFixed(6) + ')', Math.abs(f260 - 205.6) < 0.001);
       T.ok('CONTROL · a 1e-4 rise interpolates too', Math.abs(P.refineFeet(steep, [300], 100)[0] - 205.6) < 0.001);
 
-      /* 4 · consensusBeats — two channels 70 ms apart are NOT one heartbeat at ±50 ms. */
+      /* 4 · consensusBeats — two channels 70 ms apart are NOT one heartbeat at ±50 ms.
+         THE TRAIN RUNS AT 100 SAMPLES = 60 bpm, not the 300 samples (20 bpm) it carried before
+         PC-1. A1 gives every channel a voter test on its OWN cadence, and a 20 bpm train is not a
+         cadence, so both channels abstained and the vote never ran. The ±50 ms window is what this
+         leg pins, and the 7-sample and 3-sample offsets still bracket it: a tol one sample wider
+         clusters the 70 ms pair, a tol one sample narrower splits the 30 ms pair. */
       var bpC = new Float64Array(1200),
         b4;
-      for (b4 = 0; b4 < 4; b4++) bpC[100 + b4 * 300] = 1;
-      var chA = { bp: bpC, peaks: [100, 400, 700, 1000], feet: [90, 390, 690, 990] },
-        chB = { bp: bpC, peaks: [107, 407, 707, 1007], feet: [97, 397, 697, 997] },
+      for (b4 = 0; b4 < 4; b4++) bpC[100 + b4 * 100] = 1;
+      var chA = { bp: bpC, peaks: [100, 200, 300, 400], feet: [90, 190, 290, 390] },
+        chB = { bp: bpC, peaks: [107, 207, 307, 407], feet: [97, 197, 297, 397] },
         c280 = P.consensusBeats([chA, chB], 0, FS);
       T.eq('channels 70 ms apart agree on no beat', c280.peaks.length, 0);
       T.eq('…and all eight single-channel events are dropped', c280.nDropped, 8);
-      var chC = { bp: bpC, peaks: [103, 403, 703, 1003], feet: [93, 393, 693, 993] },
+      var chC = { bp: bpC, peaks: [103, 203, 303, 403], feet: [93, 193, 293, 393] },
         c280b = P.consensusBeats([chA, chC], 0, FS);
       T.eq('CONTROL · channels 30 ms apart keep all four', c280b.peaks.length, 4);
+
+      /* 4b · A1 (Tern batch 64) — A DEAD COLUMN IS NOT A VOTER. `nCh` counted every distinct
+         waveform, so one live LED beside two flat columns lost every beat to `nAgree >= 2`. */
+      var cFlat = { bp: bpC, peaks: [10, 11, 12], feet: [9, 10, 11] },
+        cDead = { bp: bpC, peaks: [], feet: [] },
+        cA1 = P.consensusBeats([chA, cFlat, cDead], 0, FS);
+      T.eq('A1 · a 6000 bpm column and an empty one leave ONE voter', cA1.nVoters, 1);
+      T.ok('…so the live channel keeps its four beats instead of losing them to the vote', cA1.peaks.length === 4 && cA1.nDropped === 0, JSON.stringify([cA1.peaks.length, cA1.nDropped]));
+      T.eq('…and the record says no vote ran', cA1.singleChannel, true);
+      T.eq('CONTROL · three channels at one cadence are three voters', P.consensusBeats([chA, chC, { bp: bpC, peaks: [102, 202, 302, 402], feet: [92, 192, 292, 392] }], 0, FS).nVoters, 3);
+      T.eq('…and NO voter at all publishes NO beat, never the reference peaks', P.consensusBeats([cFlat, cDead], 0, FS).peaks.length, 0);
+
+      /* 4c · A3 — THE DENOMINATOR IS THE VOTER COUNT. `nAgree / nCh` read 2/3 = 67 for a beat both
+         live LEDs placed, and 67 EQUALS the epoch gate's floor. Over the voters it reads 1. */
+      var cA3 = P.consensusBeats([chA, chC, cDead], 0, FS);
+      T.eq('A3 · two live channels beside a dead one are two voters', cA3.nVoters, 2);
+      T.eq('…and a beat both voters placed reads 1, not 0.67', cA3.agree[0], 1);
+
+      /* 4d · A7 — the kept-beat counters run AFTER the refractory merge, so a folded boundary
+         split is counted once. A 2-voter vote also reaches no 3-of-3 beat, which it now says. */
+      T.eq('A7 · four merged beats, counted once each', cA3.kept22 + cA3.kept33, 4);
+      T.eq('…and a two-voter vote reports no 3-of-3 beat', cA3.kept33, 0);
+
+      /* 4e · §∅ — A ONE-PEAK COLUMN IS UNJUDGED, NEVER DEAD. A record shorter than two beat
+         periods places one peak per LED, so no column carries an interval and the cadence test
+         cannot look. Measured on the 0.8 s synthetic in the ppi-spine absence group: all three
+         columns placed one peak at sample 22, an earlier draft read every column as dead, and the
+         record reported no pulse population at all. */
+      var cOne = { bp: bpC, peaks: [100], feet: [90] },
+        cOneB = { bp: bpC, peaks: [103], feet: [93] },
+        cOneC = { bp: bpC, peaks: [98], feet: [88] },
+        cE = P.consensusBeats([cOne, cOneB, cOneC], 0, FS);
+      T.eq('4e · a column with ONE peak carries no interval, so all three stay voters', cE.nVoters, 3);
+      T.eq('…and the single beat they agree on survives the vote', cE.peaks.length, 1);
+      T.eq('…so a record under two beat periods is not read as a dead sensor', cE.nDropped, 0);
+      T.eq('CONTROL · an EMPTY column certifies nothing even beside two unjudged ones', P.consensusBeats([cOne, cOneB, cDead], 0, FS).nVoters, 2);
 
       /* 5 · beatRegularity — fewer than four peaks has no local cadence to judge against. */
       T.eq('three peaks have no cadence', JSON.stringify(P.beatRegularity([10, 110, 210], FS)), '[null,null,null]');
@@ -18916,6 +18957,47 @@
       T.eq('🔴 the DSP refuses the mean over no beats, rather than publishing a 0', dead.meanSQI, null);
       T.eq('...and names the cause, so a consumer that cannot read `sqi` still learns why', dead.meanSQIReason, 'no beats were detected — no pulse population to score');
       T.eq('control: a record with beats carries no cause beside its mean', live.meanSQIReason, null);
+      /* A8 — THE TWO CAUSES OF AN EMPTY SCORE POPULATION ARE DIFFERENT FAULTS. Above, no detector
+         placed a beat. Here every detector placed a plausible 60 bpm train, and the three trains sit
+         a third of a period apart, so no cluster reaches two voters and the vote refuses every
+         candidate. One reason read "no beats were detected" for both, which sends a reader to the
+         sensor when the fault is the disagreement between its LEDs. */
+      var shifted = (function () {
+        var fs = 55,
+          n = Math.round(120 * fs),
+          step = 1000 / fs,
+          out = ['Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient'],
+          shape = function (ph) {
+            return Math.exp(-Math.pow((ph - 0.15) / 0.07, 2)) + 0.35 * Math.exp(-Math.pow((ph - 0.42) / 0.1, 2)) - 0.15 * Math.exp(-Math.pow((ph - 0.75) / 0.25, 2));
+          };
+        for (var i = 0; i < n; i++) {
+          var t = new Date(Date.UTC(2026, 6, 1, 0, 0, 0) + Math.round(i * step));
+          var ts =
+            t.getUTCFullYear() +
+            '-' +
+            p2(t.getUTCMonth() + 1) +
+            '-' +
+            p2(t.getUTCDate()) +
+            ' ' +
+            p2(t.getUTCHours()) +
+            ':' +
+            p2(t.getUTCMinutes()) +
+            ':' +
+            p2(t.getUTCSeconds()) +
+            '.' +
+            String(t.getUTCMilliseconds()).padStart(3, '0');
+          var cols = [];
+          for (var k = 0; k < 3; k++) cols.push(Math.round(20000 + 800 * shape((i / fs + k / 3) % 1)));
+          out.push(ts + ';' + Math.round(i * step * 1e6) + ';' + cols.join(';') + ';400');
+        }
+        return out.join('\n');
+      })();
+      var disagree = run(shifted);
+      /* ANTI-VACUITY — every column must have voted, or this leg tests the branch above again. */
+      T.ok('the shifted file gives each LED a plausible cadence of its own', disagree.ledVoterCount === 3, 'voters=' + JSON.stringify(disagree.ledVoterCount));
+      T.ok('…and the vote still refused every candidate beat', disagree.nBeats === 0 && disagree.nDroppedBeats > 0, 'nBeats=' + disagree.nBeats + ' dropped=' + disagree.nDroppedBeats);
+      T.ok('…so the cause names the VOTE, never an absent detection', /did not survive|survived the 3-LED vote/.test(String(disagree.meanSQIReason)), String(disagree.meanSQIReason));
+      T.ok('…and it carries the refused cluster count a reader needs', String(disagree.meanSQIReason).indexOf(String(disagree.nDroppedBeats)) >= 0, String(disagree.meanSQIReason));
       T.eq('...with an EMPTY population beside it — which is how the app tells 0 from not-measured', dead.sqi ? dead.sqi.length : null, 0);
       T.ok(
         'control: a record with beats publishes a measured mean and a populated SQI',
@@ -33527,6 +33609,17 @@
       );
       T.eq('…keeps its foot spine', ok.an && ok.an.ppiSpine, 'foot');
       T.eq('…and carries no refusal reason', qo.correctionRateReason, undefined);
+      /* A5 and A8 — THE TWO VOTE COUNTS REACH THE EXPORT THE INTEGRATOR READS. `analyze` held both,
+         and the rich node-export published neither, so a consumer weighing `ledAgreementPct` could
+         see neither its denominator nor how much the vote threw away. */
+      T.ok('the rich node-export carries the voter count analyze measured', qo.ledVoterCount === ok.an.ledVoterCount, JSON.stringify([qo.ledVoterCount, ok.an.ledVoterCount]));
+      T.ok('…and the refused-cluster count too', qo.droppedBeatClusters === ok.an.nDroppedBeats, JSON.stringify([qo.droppedBeatClusters, ok.an.nDroppedBeats]));
+      /* ANTI-VACUITY — a pair of nulls would satisfy both legs above. */
+      T.ok(
+        '…and both are MEASURED numbers on a 400 s three-LED record',
+        typeof qo.ledVoterCount === 'number' && qo.ledVoterCount >= 2 && typeof qo.droppedBeatClusters === 'number',
+        JSON.stringify([qo.ledVoterCount, qo.droppedBeatClusters])
+      );
       /* THE CONSUMER — the app's two Correction readers. `null < 5` is `true`, so an absence graded
          'ok' in the KPI and in the metrics table; both must read neutral and print a dash. */
       var srcApp = (env.sources || {})['ppgdex-app.js'] || '';
@@ -66135,6 +66228,16 @@
       if (env.equiv && env.equiv.ppgdex_synth && env.equiv.ppgdex_synth.input) {
         // BOTH directions: a real 3-LED session must still report the LED axis.
         T.eq('a genuine 3-LED session reports the LED axis', D.analyze(D.parsePPG(env.equiv.ppgdex_synth.input)).beatConfidenceAxis, 'led');
+      }
+      /* A8 — THE DENOMINATOR THE AGREEMENT RAN OVER IS SURFACED. `ledAgreementPct` is a share of
+         the VOTERS, and a reader held no way to tell three voters from two. The count rides out
+         beside the axis, so a 67 % on two voters cannot be read as a 67 % on three. */
+      T.eq('a single-channel record reports ONE voter, never a fabricated three', r.ledVoterCount, 1);
+      if (env.equiv && env.equiv.ppgdex_synth && env.equiv.ppgdex_synth.input) {
+        var _v3 = D.analyze(D.parsePPG(env.equiv.ppgdex_synth.input));
+        // BOTH directions: the count must MOVE with the record, or a hard-coded 1 would pass above.
+        T.ok('a genuine 3-LED session reports more than one voter', _v3.ledVoterCount > 1, 'got ' + JSON.stringify(_v3.ledVoterCount));
+        T.ok('…and the agreement share it published rests on that many voters', _v3.ledAgreementPct != null && _v3.ledVoterCount >= 2, JSON.stringify([_v3.ledAgreementPct, _v3.ledVoterCount]));
       }
       if (typeof D.beatRegularity === 'function') {
         var FS = 125;
