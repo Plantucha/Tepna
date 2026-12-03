@@ -1,0 +1,93 @@
+#!/usr/bin/env node
+/*
+ * tools/pr-caps.mjs — Tepna
+ * Copyright 2026 Michal Planicka
+ * SPDX-License-Identifier: Apache-2.0
+ * Licensed under the Apache License, Version 2.0. See LICENSE and NOTICE at the
+ * project root, or http://www.apache.org/licenses/LICENSE-2.0
+ * ═══════════════════════════════════════════════════════════════════════════════════════════
+ * THE OPEN-PR CAP, IN ONE PLACE — every reader imports the number from here.
+ *
+ * The cap moved three times in four weeks, and on 2026-12-03 three artefacts disagreed at once:
+ * `tools/pr-open.mjs` refused a second PR citing CLAUDE.md §5, `land-through-the-queue` stated two,
+ * and Kestrel's decision #11342 stated five. The measurement is board #11967, and the ruling that
+ * answered it is board #11972. A number written in three places drifts in two of them, so it is
+ * written here once and `tools/docs-constants.mjs` holds the skill text to it.
+ *
+ * DRAFTS COUNT. A draft skips the heavy CI legs since #6637, so it costs little; it still holds a
+ * slot, and the walker readies it without asking. Counting only the ready PRs would let one bird
+ * hold every slot of the fleet WIP cap the moment its drafts turn green.
+ *
+ * A JUNIOR BIRD STAYS AT ONE (#11342 item 2, and #11344 for osprey-fable). The branch suffix is the
+ * only self-applied evidence of which bird did a piece of work, so the suffix is what this file
+ * keys on — never a PR author, which is one GitHub login for the whole fleet.
+ *
+ * AN UNKNOWN SUFFIX GETS THE ADULT CAP, and that is a decision, not an oversight. Most birds are
+ * adults, and a new junior joins `JUNIOR_SUFFIXES` in the same commit that names its bird. The cost
+ * of the other default is a new adult bird capped at one PR with no visible reason.
+ *
+ * NOT HERE: the fleet WIP cap of 8 non-draft PRs (CLAUDE.md §5). That one guards the CI jobs and the
+ * walker owns it, so it lives with the walker.
+ *
+ *   node tools/pr-caps.mjs            # print the caps
+ *   node tools/pr-caps.mjs --selftest # the table and its edges
+ */
+import { isCliEntry } from './argv-guard.mjs';
+
+/** Open PRs an adult bird may hold at once, drafts included (board #11342, #11972). */
+export const ADULT_CAP = 5;
+
+/** Open PRs a junior bird may hold at once, drafts included (board #11342 item 2, #11344). */
+export const JUNIOR_CAP = 1;
+
+/**
+ * The junior branch suffixes: magpie-sonnet, crane-sonnet and osprey-fable. Lower-case, no dash.
+ * A bird joins this list in the commit that gives it a suffix, never by a reader's guess.
+ */
+export const JUNIOR_SUFFIXES = Object.freeze(['mgs', 'cr1', 'osn']);
+
+/**
+ * The cap for one branch suffix. An absent or unknown suffix reads as an adult bird (see the banner).
+ *
+ * @param {string|null} suffix  the value `branchSuffix()` returned, e.g. `hrn`
+ * @returns {number} open PRs that bird may hold, drafts included
+ */
+export function capForSuffix(suffix) {
+  const s = String(suffix ?? '')
+    .trim()
+    .toLowerCase();
+  return JUNIOR_SUFFIXES.includes(s) ? JUNIOR_CAP : ADULT_CAP;
+}
+
+export function selftest() {
+  const fail = [];
+  let ran = 0;
+  const ok = (why, cond) => {
+    ran += 1;
+    if (!cond) fail.push(why);
+  };
+  ok('an adult suffix gets the adult cap', capForSuffix('hrn') === ADULT_CAP);
+  ok(
+    'every junior suffix gets the junior cap',
+    JUNIOR_SUFFIXES.every((s) => capForSuffix(s) === JUNIOR_CAP)
+  );
+  ok('the suffix reads case-insensitively', capForSuffix('MGS') === JUNIOR_CAP);
+  ok('a padded suffix still reads', capForSuffix(' cr1 ') === JUNIOR_CAP);
+  ok('an unknown suffix reads as an adult bird', capForSuffix('zzz') === ADULT_CAP);
+  ok('null reads as an adult bird, and never as 0', capForSuffix(null) === ADULT_CAP);
+  ok('an empty suffix reads as an adult bird', capForSuffix('') === ADULT_CAP);
+  ok('the junior cap sits below the adult cap', JUNIOR_CAP < ADULT_CAP);
+  ok('both caps are positive integers', Number.isInteger(ADULT_CAP) && Number.isInteger(JUNIOR_CAP) && JUNIOR_CAP > 0);
+  ok('the junior list refuses a write', Object.isFrozen(JUNIOR_SUFFIXES));
+  return { ok: fail.length === 0, fail, line: fail.length ? `${fail.length} of ${ran} selftests failed` : `all ${ran} selftests passed` };
+}
+
+if (isCliEntry(import.meta.url)) {
+  if (process.argv.includes('--selftest')) {
+    const r = selftest();
+    console.log(r.line);
+    for (const f of r.fail) console.log(`  ✕ ${f}`);
+    process.exit(r.ok ? 0 : 1);
+  }
+  console.log(`adult ${ADULT_CAP} · junior ${JUNIOR_CAP} · junior suffixes ${JUNIOR_SUFFIXES.join(', ')}`);
+}

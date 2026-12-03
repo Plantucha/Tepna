@@ -45,6 +45,28 @@ export const CHECKS = [
     // doc is percent, code is fraction
     compare: (docPct, codeFrac) => Math.abs(parseFloat(docPct) - parseFloat(codeFrac) * 100) < 0.5,
     why: 'CLAUDE.md §🔒.7 must match clock.js CK_AXIS_DRAWN_SHARE (#3367)'
+  },
+  {
+    name: 'open-pr-cap-adult',
+    docFile: '.claude/skills/land-through-the-queue/SKILL.md',
+    // Matches "At most 5 open PRs for an adult bird"
+    docRegex: /At most (\d+) open PRs for an adult bird/,
+    unit: '',
+    codeFile: 'tools/pr-caps.mjs',
+    codeRegex: /ADULT_CAP\s*=\s*(\d+)/,
+    compare: (doc, code) => parseInt(doc, 10) === parseInt(code, 10),
+    why: 'the queue skill must match tools/pr-caps.mjs ADULT_CAP (board #11967, #11972)'
+  },
+  {
+    name: 'open-pr-cap-junior',
+    docFile: '.claude/skills/land-through-the-queue/SKILL.md',
+    // Matches "and 1 for a junior bird" in the same sentence
+    docRegex: /open PRs for an adult bird and (\d+) for a junior bird/,
+    unit: '',
+    codeFile: 'tools/pr-caps.mjs',
+    codeRegex: /JUNIOR_CAP\s*=\s*(\d+)/,
+    compare: (doc, code) => parseInt(doc, 10) === parseInt(code, 10),
+    why: 'the queue skill must match tools/pr-caps.mjs JUNIOR_CAP (board #11344, #11972)'
   }
 ];
 
@@ -102,7 +124,8 @@ export function evaluate(checks, readFn) {
     if (docVal === null) status = 'doc-pattern-missing';
     else if (codeVal === null) status = 'code-pattern-missing';
     else status = c.compare(docVal, codeVal) ? 'match' : 'drift';
-    rows.push({ name: c.name, status, docVal, codeVal, why: c.why });
+    /* `unit` travels with the row: the printer reads it, and a count must not print as a percent. */
+    rows.push({ name: c.name, status, docVal, codeVal, why: c.why, unit: c.unit });
   }
   return { rows, violations: rows.filter((r) => r.status !== 'match').length };
 }
@@ -321,7 +344,10 @@ function main() {
     for (const r of rows) {
       /* The unit comes from the ROW, not from an assumption: CLAUDE.md states a percent and a paper may
          state either, so a hardcoded `%` printed "0.67%" for a fraction. */
-      const u = (v) => (v != null && /%/.test(String(v)) ? String(v) : `${v}${r.name.startsWith('papers/') ? '' : '%'}`);
+      /* A COUNT IS NOT A PERCENT. The row may state its own unit; the share rows keep the old default,
+         and a cap of 5 open PRs printed as "5%" is a false unit on a true measurement. */
+      const unit = r.unit ?? (r.name.startsWith('papers/') ? '' : '%');
+      const u = (v) => (v != null && /%/.test(String(v)) ? String(v) : `${v}${unit}`);
       if (r.status === 'match') process.stdout.write(`✓ ${r.name}: doc ${u(r.docVal)} ≡ code ${r.codeVal}\n`);
       else if (r.status === 'drift') process.stderr.write(`✕ ${r.name}: doc says ${u(r.docVal)}, code says ${r.codeVal} — ${r.why}\n`);
       else process.stderr.write(`✕ ${r.name}: ${r.status} — the gate could not compare, which is not agreement (${r.why})\n`);
