@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="f4e14d6ec81c" data-compute-hash="c1ba186fcd84"><head>
+<html lang="en" data-manifest-hash="63bf1cc5b706" data-compute-hash="530de50ad6ea"><head>
 <!--
   OverDex.html — Tepna
   Copyright 2026 Michal Planicka
@@ -20,7 +20,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/Qad8vH+X7gN4Pa2IDGbnbECUamLVwxbp/cxcAF56nA=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-/lPOk+s2QoSg4i0C35KgxSY1+/L0Dmv/E7Vcntix5gA=' 'sha256-25xf3IdS1Flc9d6XLnt/O6BMl1u2/V1x/dgFC/FLt14=' 'sha256-2c3velFfSLNAC5jrCyn6cBTvi048ZOdXnJBmosvpvTE=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6vRsd8wVQoTSJKZCJmwjUOk0mO0dhv4yfkPzZA204MI=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-BQ2yU3Evsi10eKDlqNdjCZKV7gf50+Qu5e00R1euzs4=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-Ek9XwYfR95ZmnmKXfs9XwFDS+wD3KtfLvBM0iA3HVIM=' 'sha256-FUVU7Y1r3+KOeE96M26NSxydq1r+PINO6+V5WF1ciiM=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-GZmQppzeUTAibwQZdS3r5vbNKiPDmFL9YLM1RV1gwdk=' 'sha256-GxKS1kDdGS9ahv8SnzOBcd7Jp7r6MuvRZajqVM3eZIc=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-MSx+gWiaD2b8QNRhFAIpCf/83jQNbFEuC7JUS2m+ELs=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-OhpJ0jDjZiBYM4xw0laT8Hxxv3b6uluQLKCkUMD6MUA=' 'sha256-OjFw5SzuoM3mO8yed1StziEZ8zKmqLnsd3bLCp4pgwU=' 'sha256-QwMsZ9lD/yy6nbb3W+f6RRaWml36jKtSe1wnj5VTR1M=' 'sha256-Ty5sbmjrYDif1HD/obwEp7p6XtZVUcgPeg5bshSHXHk=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-cLBYFI3J5H02pAUopcJ9doIXJSTGsqu+eC/Iu4LbI+k=' 'sha256-cYMY4+Ww28VPhr3apzm8TcmhGgyGOtf/sCkvNuOos20=' 'sha256-diEPnnZL940DqJww+Wyv7Wolh9qLmpu1FFu9cXq1jsQ=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-feYsk9Y2d80ulUP+RSiux9xDVfbj2XJYLsqcFL/CFgQ=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-kbfSG5AxsWZZ3nUevlrC42KIeFI+t3HaR24CrL0dQ6Q=' 'sha256-lcm1xhl0+Lp5IehOhQQZBhxLp95vDFjIR865XoXVAzQ=' 'sha256-oI3TPO0THmY7rdfyfZHJQ2NhveTVnTmjUhOeKM7jHro=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-odWNP3A45HPWdNK0jGlUE+XW4BEm7zHqjx3iczKPBW8=' 'sha256-oxWus2gAr2wY3r6QVxFXYSaAAiTw+q2nlwRuk/QjHks=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-q+9Pi8P82VAsmuUsUZSYpk/lZhxNb3pOE67DCzZzKTA=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-voG5FOxK9EscA+uaXp7M2jU1JtX/IItWxJB4xuUEhEg=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-yGiWN8RlPgsIc8wYmSD8pXkxnQJHE2qF99mEZ4jsgl8=' 'sha256-zxZGfeI+TZrfyflI7HDXfyq10hCWVjPCxcE2kCjze5A='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/Qad8vH+X7gN4Pa2IDGbnbECUamLVwxbp/cxcAF56nA=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-/lPOk+s2QoSg4i0C35KgxSY1+/L0Dmv/E7Vcntix5gA=' 'sha256-25xf3IdS1Flc9d6XLnt/O6BMl1u2/V1x/dgFC/FLt14=' 'sha256-2c3velFfSLNAC5jrCyn6cBTvi048ZOdXnJBmosvpvTE=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6vRsd8wVQoTSJKZCJmwjUOk0mO0dhv4yfkPzZA204MI=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-BQ2yU3Evsi10eKDlqNdjCZKV7gf50+Qu5e00R1euzs4=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-Ek9XwYfR95ZmnmKXfs9XwFDS+wD3KtfLvBM0iA3HVIM=' 'sha256-FUVU7Y1r3+KOeE96M26NSxydq1r+PINO6+V5WF1ciiM=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-GMcUTi3v8fYThNMBO6W0VXot50r2zsrgCXl849rVWVo=' 'sha256-GxKS1kDdGS9ahv8SnzOBcd7Jp7r6MuvRZajqVM3eZIc=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-MSx+gWiaD2b8QNRhFAIpCf/83jQNbFEuC7JUS2m+ELs=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-OhpJ0jDjZiBYM4xw0laT8Hxxv3b6uluQLKCkUMD6MUA=' 'sha256-OjFw5SzuoM3mO8yed1StziEZ8zKmqLnsd3bLCp4pgwU=' 'sha256-QwMsZ9lD/yy6nbb3W+f6RRaWml36jKtSe1wnj5VTR1M=' 'sha256-Ty5sbmjrYDif1HD/obwEp7p6XtZVUcgPeg5bshSHXHk=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-bDNdB+kBtaGCcXFQQyfCZV7zgWPOvECHPJD5DS8CW8U=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-cLBYFI3J5H02pAUopcJ9doIXJSTGsqu+eC/Iu4LbI+k=' 'sha256-diEPnnZL940DqJww+Wyv7Wolh9qLmpu1FFu9cXq1jsQ=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-feYsk9Y2d80ulUP+RSiux9xDVfbj2XJYLsqcFL/CFgQ=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-kbfSG5AxsWZZ3nUevlrC42KIeFI+t3HaR24CrL0dQ6Q=' 'sha256-lcm1xhl0+Lp5IehOhQQZBhxLp95vDFjIR865XoXVAzQ=' 'sha256-oI3TPO0THmY7rdfyfZHJQ2NhveTVnTmjUhOeKM7jHro=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-odWNP3A45HPWdNK0jGlUE+XW4BEm7zHqjx3iczKPBW8=' 'sha256-oxWus2gAr2wY3r6QVxFXYSaAAiTw+q2nlwRuk/QjHks=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-q+9Pi8P82VAsmuUsUZSYpk/lZhxNb3pOE67DCzZzKTA=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-voG5FOxK9EscA+uaXp7M2jU1JtX/IItWxJB4xuUEhEg=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-yGiWN8RlPgsIc8wYmSD8pXkxnQJHE2qF99mEZ4jsgl8=' 'sha256-zxZGfeI+TZrfyflI7HDXfyq10hCWVjPCxcE2kCjze5A='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>OverDex — one-drop folder → fused result</title>
 <style data-inline-src="inline:style:0">
@@ -9043,25 +9043,101 @@ function _tchConsensus(like) {
    independent; the Integrator is optional; MotionDex is optional to the Integrator).
    EMERGING tier — a confidence annotation, not a correction: no HRV value is altered. */
 var HRV_QUIET_FRAC = 0.8; // ≥80% of recorded epochs immobile ⇒ motion-clean window
+/* IM-1 (Tern batch 110 A2) — the COVERAGE floor under the class. `coveredEpochs` counts the epochs the
+   accelerometer recorded, and `windowEpochs` counts the epochs the window HOLDS. One recorded epoch of
+   240 described a two-hour night, and `coverageAssumed: false` then stated that the gate assumed
+   nothing while it assumed exactly that. Half the window is the floor: it is the same half-coverage
+   bar the window's own sources face (`DexKernel.K.QFLOOR` is 50 %), and the pinned gap leg sits ON it
+   with 120 recorded epochs of 240. Below it the CLASS refuses and names the reason; the fraction, both
+   counts and the window still publish, because reduced coverage annotates and a discontinuity refuses. */
+var HRV_GATE_MIN_COV = 0.5;
 var HRV_SOURCE_NODES = ['ECGDex', 'PulseDex', 'HRVDex', 'PpgDex'];
 
-function gateHRVByMotion(recs) {
-  var motion = _byNode(recs, 'MotionDex').filter(function (r) {
+/* The MotionDex records that carry a movement track. Shared, because runFusion must know whether the
+   bus holds one BEFORE it decides to attach a gate to each HRV block (a bus with no MotionDex keeps a
+   byte-identical export). */
+function _motionTracks(recs) {
+  return _byNode(recs, 'MotionDex').filter(function (r) {
     return r.summary && Array.isArray(r.summary.activitySeries) && r.summary.activitySeries.length;
   });
-  if (!motion.length) return null;
-  var hrvSrc = recs.filter(function (r) {
-    return HRV_SOURCE_NODES.indexOf(r.node) >= 0 && !r.dateUnknown && r.summary && (r.summary.rmssd != null || r.summary.sdnn != null);
+}
+
+/* IM-1 (A1) — the window the HRV sources SHARE, which is the quantity the header above names: the
+   INTERSECTION of their windows, never the envelope of all of them. Two nights that do not overlap
+   share nothing, and the old `lo = min(start), hi = max(end)` answered a 26 h union over which it then
+   counted one night's epochs. A source whose window is unknown shares no window either (ID-1), so
+   `recWindow` decides each bound and a null refuses the whole intersection. */
+function _hrvSharedWindow(srcs) {
+  var lo = -Infinity,
+    hi = Infinity,
+    n = 0;
+  for (var i = 0; i < srcs.length; i++) {
+    var w = recWindow(srcs[i]);
+    if (!w) return null;
+    lo = Math.max(lo, w.startMs);
+    hi = Math.min(hi, w.endMs);
+    n++;
+  }
+  return n && isFinite(lo) && isFinite(hi) && hi > lo ? [lo, hi] : null;
+}
+
+/* The epoch cadence, for the window's own epoch total. The declared `activityCadenceSec` is
+   authoritative; without it the MEASURED median inter-epoch delta of the series stands in, and a
+   series too short to hold one delta yields null — never a default, because a wrong cadence would
+   manufacture a denominator and the floor would then rest on it. */
+function _motionCadenceMs(motion) {
+  for (var i = 0; i < motion.length; i++) {
+    var c = motion[i].summary.activityCadenceSec;
+    if (c != null && isFinite(c) && c > 0) return c * 1000;
+  }
+  var d = [];
+  for (var j = 0; j < motion.length; j++) {
+    var ser = motion[j].summary.activitySeries;
+    for (var k = 1; k < ser.length; k++) {
+      var a = ser[k - 1] && ser[k - 1].tMs,
+        b = ser[k] && ser[k].tMs;
+      if (a != null && b != null && b > a) d.push(b - a);
+    }
+  }
+  if (!d.length) return null;
+  d.sort(function (x, y) {
+    return x - y;
   });
-  if (!hrvSrc.length) return null;
-  var lo = Infinity,
-    hi = -Infinity;
-  hrvSrc.forEach(function (r) {
-    if (r.t0Ms != null) lo = Math.min(lo, r.t0Ms);
-    if (r.endMs != null) hi = Math.max(hi, r.endMs);
-  });
-  if (!isFinite(lo) || !isFinite(hi) || hi <= lo) return null;
-  var covered = 0,
+  return d[Math.floor(d.length / 2)];
+}
+
+function _motionGateRefusal(reason, win, windowEpochs) {
+  return {
+    immobileFrac: null,
+    movingEpochs: null,
+    coveredEpochs: 0,
+    windowEpochs: windowEpochs != null ? windowEpochs : null,
+    quiet: null,
+    quietReason: reason,
+    coverageAssumed: false,
+    windowMs: win || null
+  };
+}
+
+/* `winMs` scopes the gate to ONE window, which is how runFusion scores each HRV block against its own
+   night. Called with no window the gate answers for the window every HRV source shares. */
+function gateHRVByMotion(recs, winMs) {
+  var motion = _motionTracks(recs);
+  if (!motion.length) return null; // MotionDex absent — the silent no-op, unchanged
+  var win = winMs || null;
+  if (!win) {
+    var hrvSrc = recs.filter(function (r) {
+      return HRV_SOURCE_NODES.indexOf(r.node) >= 0 && !r.dateUnknown && r.summary && (r.summary.rmssd != null || r.summary.sdnn != null);
+    });
+    if (!hrvSrc.length) return null; // no HRV to annotate — unchanged
+    win = _hrvSharedWindow(hrvSrc);
+    /* The bus holds both halves and they overlap nowhere, so the answer is unmeasurable rather than
+       absent. It refuses under its own name instead of borrowing the no-MotionDex null. */
+    if (!win) return _motionGateRefusal('sources-share-no-window', null, null);
+  }
+  var lo = win[0],
+    hi = win[1],
+    covered = 0,
     moving = 0;
   motion.forEach(function (r) {
     r.summary.activitySeries.forEach(function (e) {
@@ -9071,13 +9147,26 @@ function gateHRVByMotion(recs) {
       if (e.moving) moving++;
     });
   });
-  if (!covered) return null; // motion track present but none of it overlaps the HRV window
+  var cadMs = _motionCadenceMs(motion);
+  var windowEpochs = cadMs ? Math.round((hi - lo) / cadMs) : null;
+  if (!covered) return _motionGateRefusal('no-recorded-epoch-in-window', win, windowEpochs);
   var immobileFrac = (covered - moving) / covered;
+  var quiet = /** @type {boolean|null} */ (immobileFrac >= HRV_QUIET_FRAC);
+  var quietReason = /** @type {string|null} */ (null);
+  if (windowEpochs == null) {
+    quiet = null;
+    quietReason = 'window-epochs-unknown'; // no cadence, so the floor has no denominator to test
+  } else if (covered / windowEpochs < HRV_GATE_MIN_COV) {
+    quiet = null;
+    quietReason = 'coverage-below-floor';
+  }
   return {
     immobileFrac: +immobileFrac.toFixed(2),
     movingEpochs: moving,
     coveredEpochs: covered,
-    quiet: immobileFrac >= HRV_QUIET_FRAC,
+    windowEpochs: windowEpochs,
+    quiet: quiet,
+    quietReason: quietReason,
     coverageAssumed: false,
     windowMs: [lo, hi]
   };
@@ -9895,6 +9984,11 @@ function fuseHRVConsensus(recs, dtMs) {
           return s.node;
         }),
         window: fmtDayShort(g[0].t0Ms),
+        /* IM-1 (Tern batch 110 A1) — the bounds behind the `window` LABEL above, which names a day and
+           carries no span. A per-block gate needs the block's own stretch of wall clock, so the block
+           publishes the window its own sources share. Null when they share none, and null when one
+           source leaves a bound unknown (ID-1). */
+        windowMs: _hrvSharedWindow(like),
         hrvWindow: win,
         units: 'ms',
         crossWindowExcluded: crossWindow,
@@ -13716,11 +13810,16 @@ function runFusion(recs, opts) {
   var pulseCrossCheck = fusePulseCrossCheck(recs);
   var hrvResource = fuseHrvResource(recs);
   var cvhrCorroboration = fuseCvhrCorroboration(recs);
-  if (hrv && hrv.blocks && hrvMotionGate)
+  /* IM-1 (A1) — one gate PER BLOCK, over that block's own window. The single top-level gate used to
+     ride on every block, so a second night read the first night's stillness: two nights a day apart
+     produced one 26-hour window, and whichever night held the motion epochs decided `quiet` for both.
+     The condition reads the bus for a motion track rather than that gate, so a bus with no MotionDex
+     still attaches nothing and keeps a byte-identical export. */
+  if (hrv && hrv.blocks && _motionTracks(recs).length)
     hrv.blocks.forEach(function (b) {
-      // Attach ONLY when a gate exists, so a night without MotionDex keeps a byte-identical export
-      // (no `motionGate: null` noise on every block). Cast because the block literal is inferred.
-      /** @type {any} */ (b).motionGate = hrvMotionGate;
+      /* A block whose sources share no window gets a refusal under its own name, never the gate of a
+         window nobody measured. Cast because the block literal is inferred. */
+      /** @type {any} */ (b).motionGate = b.windowMs ? gateHRVByMotion(recs, b.windowMs) : _motionGateRefusal('block-sources-share-no-window', null, null);
     });
   var staging = anyOverlap ? fuseStagingConsensus(recs) : null;
   var sleepWake = anyOverlap ? fuseSleepWakeReconciliation(recs) : null;
@@ -53361,6 +53460,18 @@ __exports.PpgDex = window.PpgDex;
     const durSec = nnRes.activeSec > 0 ? nnRes.activeSec : rec.durSec > 0 ? rec.durSec : null;
     const longRec = durSec != null && durSec >= 90 * 60;
     const lowCoverage = nnRes.coveragePct != null && nnRes.coveragePct < 80;
+    /* ∅ A BEAT SERIES THAT SPANS NO TIME HOLDS NO INTERVAL. When every beat carries one stamp, each
+       successive difference is 0 ms. `computeSQI` seeds the first interval at 1000 ms, and the
+       interval filter then replaces every other one with that seed. Measured on a 60 s synthetic
+       record under a stuck counter: 65 of 66 intervals corrected, `meanRR 1000`, `hr 60`, `sdnn 0`,
+       `rmssd 0`, `sd1 0`, `tp 0`, and one 5-min epoch with the same figures. Each of those is a
+       statistic of a constant this module supplied. The span refuses above (`spanMin: null`), so the
+       statistics refuse with it under their own named reason, and the epoch moves to the refused
+       list. A measured 0 on a record that spans time is untouched (Tern batch 68, row A2). */
+    const zeroSpan = spanSec == null; // N >= 12 above, so a null span here is never the one-beat case
+    /** @type {<T>(v: T) => T | null} */
+    const _zs = (v) => (zeroSpan ? null : v);
+    const ZERO_SPAN_NONLINEAR_REASON = 'zero-span — the beats of the record span no time';
 
     prog(72, '5-min epoch engine…');
     /* A clock seam on the beat axis: the first kept beat at or after the resync's sample index. §7
@@ -53405,6 +53516,7 @@ __exports.PpgDex = window.PpgDex;
       _recSeamUnplaced = _rsPlaced.unplaced;
     const epochsRefused = [];
     const epochs = epochEngine(nn, tt, 300, nnSqi, nnSpansGap, _seamSec, epochsRefused, _blankSec);
+    if (zeroSpan) for (const e of epochs.splice(0)) epochsRefused.push({ tMin: e.tMin, n: e.n, reason: 'zero-span' });
     /* THE SIDECAR EFFECT ON THE EPOCH POPULATION — §6 asks every fact a sidecar changes to show its
        value before and after the sidecar applies. MEASURED FIRST, over one synthetic 20-minute 130 Hz
        stream of 1199 beats (four runs of this module: no sidecar, runs only, seams only, both): of the
@@ -54004,38 +54116,41 @@ __exports.PpgDex = window.PpgDex;
       nBeats: N,
       meanSQI: +mean(Array.from(sqi)).toFixed(3),
       // time domain
-      hr,
-      meanRR: +meanRR.toFixed(1),
-      sdnn: +sdnn.toFixed(1),
+      /* ∅ `hrvAbsentReason` names the one refusal that takes the whole statistic family at once. It is
+         null on every record whose beats span time, so a reader tells that state from a measured 0. */
+      hrvAbsentReason: zeroSpan ? 'zero-span' : null,
+      hr: _zs(hr),
+      meanRR: _zs(+meanRR.toFixed(1)),
+      sdnn: _zs(+sdnn.toFixed(1)),
       /* The rich `ganglior.node-export` already routed this through `nz()` (null-or-non-finite → null,
          :6561), so the export shape was protected while `analyze`'s OWN return — what the renderer
          reads — was not. This brings the direct consumer up to the standard the export path kept. */
-      rmssd: _rmOrNull(rm, 1),
-      pnn50: _rmOrNull(pn, 1),
-      nn50: nn50c(nn, _gapPair),
-      cv: +((sdnn / meanRR) * 100).toFixed(2),
+      rmssd: _zs(_rmOrNull(rm, 1)),
+      pnn50: _zs(_rmOrNull(pn, 1)),
+      nn50: _zs(nn50c(nn, _gapPair)),
+      cv: _zs(+((sdnn / meanRR) * 100).toFixed(2)),
       /* ∅ EVERY ORDER STATISTIC HERE READS THE CUT TRAIN. `maxRR` over the raw `nn` published the
          longest DROPOUT as the longest heart-beat interval — 74 000 ms on the 2026-08-25 H10 night —
          and `ecgdex-registry.js` describes the field as "Longest NN (post-clean)", which only the cut
          train makes true. The median and the quartiles carry the same spans in their upper tail. This
          is `meanRR`/`sdnn`'s own argument (`_base`, 300 lines above) applied to the rest of the row. */
-      minRR: +arrMin(_base).toFixed(0),
-      maxRR: +arrMax(_base).toFixed(0),
+      minRR: _zs(+arrMin(_base).toFixed(0)),
+      maxRR: _zs(+arrMax(_base).toFixed(0)),
       /* The removed extreme, under its OWN name and never inside `maxRR`. `null` when the record is
          contiguous, so a reader can tell "nothing was cut" from "a span was cut". */
-      maxRRGapSpanning: _cutRR.length ? +arrMax(_cutRR).toFixed(0) : null,
-      medianRR: +median(_base).toFixed(0),
-      q25: +quant(_base, 0.25).toFixed(0),
-      q75: +quant(_base, 0.75).toFixed(0),
-      dispRm,
-      dispSd,
-      dispHr,
-      dispPn,
+      maxRRGapSpanning: _zs(_cutRR.length ? +arrMax(_cutRR).toFixed(0) : null),
+      medianRR: _zs(+median(_base).toFixed(0)),
+      q25: _zs(+quant(_base, 0.25).toFixed(0)),
+      q75: _zs(+quant(_base, 0.75).toFixed(0)),
+      dispRm: _zs(dispRm),
+      dispSd: _zs(dispSd),
+      dispHr: _zs(dispHr),
+      dispPn: _zs(dispPn),
       sdann,
       sdnnIdx,
       // poincaré
-      sd1: sd1v,
-      sd2: sd2v,
+      sd1: _zs(sd1v),
+      sd2: _zs(sd2v),
       /* `sd1v / (sd2v || 1)` is the same fabrication as `hfnu` below: with sd2v null the `|| 1`
          substitutes a denominator that was never measured, and `null / 1` is 0 in JS — so a
          refusal would have surfaced as a ratio of exactly 0.000. Both derived metrics refuse
@@ -54046,7 +54161,7 @@ __exports.PpgDex = window.PpgDex;
          because it publishes one decimal. `ellArea` keeps its 0: a product over a measured zero width
          is a measured zero area. */
       sd1sd2: sd1v == null || sd2v == null || sd2v < ECG_SD2_MIN_MS ? null : +(sd1v / sd2v).toFixed(3),
-      ellArea: sd1v == null || sd2v == null ? null : +(Math.PI * sd1v * sd2v).toFixed(0),
+      ellArea: zeroSpan || sd1v == null || sd2v == null ? null : +(Math.PI * sd1v * sd2v).toFixed(0),
       poincareNN,
       poincareSplice,
       poincarePairsCut: _pcCut,
@@ -54054,11 +54169,11 @@ __exports.PpgDex = window.PpgDex;
       poincareRepTMin: repTMin,
       poincareRepIdx: repIdx,
       // frequency
-      tp: spec.tp,
-      hf: spec.hf,
-      lf: spec.lf,
-      vlf: spec.vlf,
-      lfhf: spec.lfhf,
+      tp: _zs(spec.tp),
+      hf: _zs(spec.hf),
+      lf: _zs(spec.lf),
+      vlf: _zs(spec.vlf),
+      lfhf: _zs(spec.lfhf),
       respRate: spec.respRate,
       /* The reason travels with the refusal, so a surface prints WHY rather than a blank. The epoch
          path builds its own `spec`, so an absent median carries its own sentence. */
@@ -54073,29 +54188,30 @@ __exports.PpgDex = window.PpgDex;
          so they sum to 100. Over no power they published 0.0 and 0.0: a share of nothing is not a
          share. `hf`, `lf` and `tp` stay published as their measured zeros. `lfhf` guards itself
          on the unrounded HF. */
-      hfnu: nuOf(spec.hf, spec.lf),
-      lfnu: nuOf(spec.lf, spec.hf),
+      hfnu: _zs(nuOf(spec.hf, spec.lf)),
+      lfnu: _zs(nuOf(spec.lf, spec.hf)),
       // non-linear
-      dfa1,
-      sampen,
+      dfa1: _zs(dfa1),
+      sampen: _zs(sampen),
       /* §∅ a null carries a NAMED reason, never a borrowed one — and `repLongestRun` is the figure
-         both reasons are decided from, published so a reader can check the decision. */
-      dfa1Reason,
-      sampenReason,
+         both reasons are decided from, published so a reader can check the decision. A zero-span
+         record refuses both above, so it names that refusal and never the dropout reason. */
+      dfa1Reason: zeroSpan ? ZERO_SPAN_NONLINEAR_REASON : dfa1Reason,
+      sampenReason: zeroSpan ? ZERO_SPAN_NONLINEAR_REASON : sampenReason,
       repLongestRun: repSeg.length ? _repLongest : null,
-      triIdx,
-      dc,
-      ac,
-      pip: frag.pip,
-      ials: frag.ials,
-      pss: frag.pss,
+      triIdx: _zs(triIdx),
+      dc: _zs(dc),
+      ac: _zs(ac),
+      pip: _zs(frag.pip),
+      ials: _zs(frag.ials),
+      pss: _zs(frag.pss),
       /* Guarded exactly as HRVDex guards its own (`hrvdex-dsp.js`: `r._rmssd > 0 ? Math.log(...) : NaN`).
          Math.log(0) is -Infinity and Math.log(null) is -Infinity too, and `JSON.stringify` renders
          -Infinity as `null` — so an unguarded sink shipped a JSON export that LOOKED like clean absence
          while the live object handed the renderer -Infinity. `<= 0` covers both absence and a legal 0. */
       lnrmssd: _lnSrc == null || _lnSrc <= 0 ? null : +Math.log(_lnSrc).toFixed(3),
       /* §∅: a null carries a NAMED reason, never a borrowed one. */
-      rmssdAbsentReason: rm == null ? 'no-successive-pairs' : null,
+      rmssdAbsentReason: zeroSpan ? 'zero-span' : rm == null ? 'no-successive-pairs' : null,
       // epochs + sleep + cvhr + events
       epochs,
       epochsRefused,
@@ -55740,7 +55856,7 @@ __exports.PpgDex = window.PpgDex;
     const accEx = r._accEx || (r.deviceACC && r.deviceACC.length && accExtras ? accExtras(r.deviceACC, r.accFs, r.t0Ms, r.durSec, r.epochs, r.stages) : null);
     // per-5-min RRacc (median of high-confidence 30-s epochs) for timeseries alignment
     const accRespAt = ecgAccRespAt(accEx, r.epochs);
-    const _geom = baevskyGeom(r.nn); // Baevsky-SI inputs for the envelope (FOLLOWUP P4)
+    const _geom = baevskyGeom(r.hrvAbsentReason ? [] : r.nn); // ∅ a zero-span series holds no interval · Baevsky-SI inputs for the envelope (FOLLOWUP P4)
     const out = {
       kernel: opts.kernel ? { version: opts.kernel.VERSION, hash: opts.kernel.HASH } : null,
       schema: {
@@ -55821,6 +55937,8 @@ __exports.PpgDex = window.PpgDex;
         coverageNote: 'analyzablePct = cleanBeatPct × coverage. coverage = active(beat-covered) time ÷ raw span; stray beats after strap-off do not inflate duration.'
       },
       hrv: {
+        /* ∅ The key exists only on a record whose statistics all refused, so no other export moves. */
+        ...(r.hrvAbsentReason ? { absentReason: r.hrvAbsentReason } : {}),
         time: {
           hr: r.dispHr,
           meanRR: r.meanRR,
@@ -59938,7 +60056,7 @@ __exports.PpgDex = window.PpgDex;
       };
       var amb = !!r.ambulatory,
         lng = !!r.longRec;
-      var _geom = baevskyGeom(r.nn); // Baevsky-SI inputs for the envelope (FOLLOWUP-FINDINGS P4)
+      var _geom = baevskyGeom(r.hrvAbsentReason ? [] : r.nn); // ∅ a zero-span series holds no interval · Baevsky-SI inputs for the envelope (FOLLOWUP-FINDINGS P4)
       out.quality = { analyzablePct: nz(r.analyzablePct), cleanBeatPct: nz(r.cleanBeatPct), coveragePct: nz(r.coveragePct), ecgRail: r.ecgRail || null };
       /* …AND THE SIGNAL-QUALITY TABLE BESIDE IT (SIGNAL-QUALITY-TABLE-2026-11-14 §4). `quality`
          above is four headline numbers; this is the table a reader sees BEFORE the first result
@@ -59948,6 +60066,8 @@ __exports.PpgDex = window.PpgDex;
          which the light block above has already built, for the one reference fact this node holds. */
       out.signalQuality = ecgSignalQuality(r, out);
       out.hrv = {
+        /* ∅ The key exists only on a record whose statistics all refused, so no other export moves. */
+        ...(r.hrvAbsentReason ? { absentReason: r.hrvAbsentReason } : {}),
         time: {
           hr: nz(r.dispHr),
           meanRR: nz(r.meanRR),
