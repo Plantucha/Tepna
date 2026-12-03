@@ -64779,7 +64779,12 @@
 
     group('CPAPDex co-import CC-1/F3 — three SA2 oximetry refusals are three sentences', 'cpapdex-coimport · borrowedOximetry · cpapdex-render', function (T) {
       var CN = env.CpapCoimport,
-        CR2 = env.CpapRender;
+        /* The browser lane does not put CpapRender in `env` (it renders inside iframe rigs), but
+           Dex-Test-Suite.html classic-loads the module before `env` is built, so the global IS
+           there. Reading `env` first and the global second is what the other cross-lane render
+           legs in this file do, and it is what makes this leg RUN in both lanes instead of
+           skipping in one — a skip shrinks the browser gate. */
+        CR2 = env.CpapRender || (typeof window !== 'undefined' ? window.CpapRender : null);
       if (!CN || typeof CN.ingest !== 'function' || typeof CN.borrowedOximetry !== 'function') {
         T.skip('CpapCoimport reachable', 'cpapdex-coimport.js not co-loaded into env');
         return;
