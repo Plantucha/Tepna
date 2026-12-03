@@ -37008,6 +37008,39 @@
        (unchanged), the ring's real cadence (recovered), doubled stamps (a repeated second counted
        once), a dropout (excluded, not attributed to the sample before it) and no stamps at all
        (annotated, never refused). */
+    /* B2 (Tern batch 56) — the ceiling after a gap needs a stated fill. 400 samples at 97, a 600 s gap,
+       then a plateau at 90 and the night resumes at 97. */
+    group('OxyDex ceiling — no ceiling until the window after a gap holds 60 measured samples', 'oxydex-util · ceiling · absence', function (T) {
+      var CB = env.computeCeilingBaselineArr;
+      if (typeof CB !== 'function') {
+        T.skip('env.computeCeilingBaselineArr available', 'Node lane only — oxydex-util.js is not wired into the browser lane');
+        return;
+      }
+      var series = [],
+        i;
+      for (i = 0; i < 400; i++) series.push(97);
+      for (i = 0; i < 600; i++) series.push(null);
+      for (i = 0; i < 100; i++) series.push(90);
+      for (i = 0; i < 500; i++) series.push(97);
+      var bl = CB(series, 300, 90),
+        gapEnd = 1000;
+      T.eq('control · a clean start has a ceiling by its tenth sample', bl[10], 97);
+      T.eq('50 plateau samples after the gap set no ceiling (the old p90 read 90 from the plateau alone)', bl[gapEnd + 50], null);
+      T.ok('100 measured samples in the window give a ceiling again', bl[gapEnd + 160] != null, JSON.stringify(bl[gapEnd + 160]));
+      T.ok('the span is counted, not silent', bl.underfilled > 0, 'underfilled=' + bl.underfilled);
+      var clean = CB(series.slice(0, 400), 300, 90);
+      T.eq('control · a night with no absent sample counts nothing as underfilled', clean.underfilled, 0);
+      var OD = env.OxyDex && (env.OxyDex._bare || env.OxyDex);
+      if (OD && typeof OD.detectODI === 'function') {
+        var o = OD.detectODI(series, 4, 1000, bl);
+        T.ok(
+          'detectODI publishes the unjudged measured samples with a named reason',
+          o.ceilingUnjudgedSec > 0 && o.ceilingUnjudgedReason === 'ceiling-window-underfilled-after-gap',
+          JSON.stringify(o)
+        );
+      }
+    });
+
     group('OxyDex CT — seconds derive from the stamps, and the 1 Hz case is unchanged', 'oxydex-dsp · math-correctness · clock · absence', function (T) {
       var B = (env.OxyDex && env.OxyDex._bare) || null;
       if (!B || typeof B.computeCTprecise !== 'function') {
@@ -37035,6 +37068,14 @@
       T.eq('1 Hz · ct88s is unchanged at 600 s', ct1.ct88s, 600);
       T.eq('1 Hz · the row count agrees with it', ct1.ct88n, 600);
       T.eq('1 Hz · ct88m is the same 10.0 min', ct1.ct88m, 10);
+      /* B4 (Tern batch 56) — the dwell of a row with no reading is NOT covered time. 3600 rows at 1 Hz
+         with 500 of them absent cover 3100 s and leave 500 s absent. */
+      var rowsAbs = mk(1000, 3600);
+      for (var ai = 1000; ai < 1500; ai++) rowsAbs[ai].spo2 = null;
+      var ctAbs = B.computeCTprecise(rowsAbs);
+      T.eq('B4 · ctCoveredSec holds to the 3100 measured samples, not the 3600 rows', ctAbs.ctCoveredSec, 3100);
+      T.eq('B4 · the 500 absent seconds are named beside the cap uncovered time', [ctAbs.ctAbsentSec, ctAbs.ctUncoveredSec], [500, 500]);
+      T.eq('B4 control · a night with no absent row reports 0 absent and 3600 covered', [ct1.ctAbsentSec, ct1.ctCoveredSec], [0, 3600]);
       /* THE DEFECT · the ring's own cadence. 600 samples 1015 ms apart cover 609 s, and the old row
          count read 600 — the ~1.5 % the row measured on a real night. */
       var ctRing = B.computeCTprecise(mk(1015, 3600));
@@ -102165,8 +102206,21 @@
       T.eq('§5 · ODI-4/hr uses the SAMPLE basis (count / analyzable-hours), not the elapsed span', o.rate, sampleRate);
       T.ok('§5 · …and is NOT the span-basis rate (the retired denominator)', o.rate !== spanRate, 'rate ' + o.rate + ' vs span ' + spanRate);
       // odi41ratio, when present, must divide two rates on the SAME clock → equals the raw count ratio.
-      if (n.odi41ratio != null && n.odi1 && n.odi1.odi1Total) {
-        T.eq('§5 · odi41ratio is count4/count1 (same clock cancels), not a cross-basis mix', n.odi41ratio, +(o.count / n.odi1.odi1Total).toFixed(3));
+      var ex = n.extras || {};
+      /* The ratio leg read `n.odi41ratio`, a key that lives under `extras`, so it never ran. It runs when
+         the twin has a ratio and skips nothing when it does not. */
+      if (ex.odi41ratio != null && n.odi1 && n.odi1.odi1Total) {
+        T.eq('§5 · odi41ratio is count4/count1 (same clock cancels), not a cross-basis mix', ex.odi41ratio, +(o.count / n.odi1.odi1Total).toFixed(3));
+      }
+      /* B3 (Tern batch 56) — ODI-1 divides by the MEASURED samples like ODI-3 and ODI-4. 120 rows, 60
+         of them absent, with one 3 % dip in the measured half. */
+      var b3rows = [];
+      for (var bi = 0; bi < 120; bi++) b3rows.push({ spo2: bi % 2 ? null : bi >= 40 && bi < 48 ? 92 : 96 });
+      var b3 = (OD._bare || OD).computeODI1(b3rows, null);
+      T.ok('B3 · the 60 absent rows still leave a computable ODI-1', !!b3 && b3.odi1Total >= 1, JSON.stringify(b3));
+      if (b3) {
+        T.eq('B3 · ODI-1/hr divides by the 60 measured samples, not the 120 rows', b3.odi1Rate, +(b3.odi1Total / (60 / 3600)).toFixed(1));
+        T.ok('B3 control · the row basis would read half that rate', +(b3.odi1Total / (120 / 3600)).toFixed(1) !== b3.odi1Rate, 'bases agree');
       }
       /* DEEP-AUDIT-II §2.1 — SBII AND desSev MUST SCORE THE ARTIFACT-GATED DESAT SET.
          `computeSBII` and `computeDesSev` each used to re-run `detectDesatEvents` themselves and never

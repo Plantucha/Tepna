@@ -140,8 +140,18 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
   var NB = 101; // bins 0..100 (% SpO2, integer)
   var hist = new Int32Array(NB);
   var cnt = 0,
+    nul = 0,
+    underfilled = 0,
     i,
     b;
+  /* B2 (Tern batch 56) — A STATED FILL AFTER A GAP. A FULL-LENGTH window that holds an absent sample
+     and fewer than 60 measured ones is a window the gap emptied: its p90 comes only from the signal
+     that returned, so a plateau at the gap end sets the ceiling and a dip is judged against a reference
+     the night never held. Such an index has NO ceiling, and `underfilled` counts it so the span is
+     named rather than silent. 60 is this file's own support floor for a published statistic over this
+     column (`ODI_MIN_MEASURED`). A window shorter than WIN is a night's start, not a gap's aftermath,
+     and a dropout that leaves 60 or more samples keeps its ceiling, so neither changes. */
+  var MIN_FILL = 60;
   function bin(v) {
     v = Math.round(v);
     return v < 0 ? 0 : v > 100 ? 100 : v;
@@ -154,16 +164,19 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
       if (prev != null) {
         hist[bin(prev)]++;
         cnt++;
-      }
+      } else nul++;
     }
     if (i > WIN) {
       var old = spo2[i - WIN - 1];
       if (old != null) {
         hist[bin(old)]--;
         cnt--;
-      }
+      } else nul--;
     }
-    if (cnt > 0) {
+    if (cnt > 0 && nul > 0 && i > WIN && cnt < MIN_FILL) {
+      bl[i] = null;
+      underfilled++;
+    } else if (cnt > 0) {
       var target = Math.ceil((pct / 100) * cnt);
       if (target < 1) target = 1;
       var acc = 0,
@@ -190,5 +203,6 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
       bl[i] = null;
     }
   }
+  /** @type {any} */ (bl).underfilled = underfilled;
   return bl;
 }

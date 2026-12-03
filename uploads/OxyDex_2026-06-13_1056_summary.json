@@ -76,8 +76,8 @@
         {
           "key": "odi1",
           "label": "ODI-1/hr",
-          "value": 48.4,
-          "displayVal": "48.4/hr",
+          "value": 48.5,
+          "displayVal": "48.5/hr",
           "score": 8,
           "sev": "r",
           "cat": "spo2"
@@ -321,8 +321,8 @@
         {
           "key": "odi1",
           "label": "ODI-1/hr",
-          "value": 48.4,
-          "displayVal": "48.4/hr",
+          "value": 48.5,
+          "displayVal": "48.5/hr",
           "score": 8,
           "sev": "r",
           "cat": "spo2"
@@ -392,8 +392,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "9b710306ff59",
-          "computeHash": "b50d500208ef"
+          "manifestHash": "d4767f5957dd",
+          "computeHash": "2601d553e1c6"
         },
         "evidence": {
           "envelopeRef": null,
@@ -421,8 +421,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "9b710306ff59",
-          "computeHash": "b50d500208ef"
+          "manifestHash": "d4767f5957dd",
+          "computeHash": "2601d553e1c6"
         },
         "evidence": {
           "envelopeRef": null,
@@ -450,8 +450,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "9b710306ff59",
-          "computeHash": "b50d500208ef"
+          "manifestHash": "d4767f5957dd",
+          "computeHash": "2601d553e1c6"
         },
         "evidence": {
           "envelopeRef": null,
@@ -479,8 +479,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "9b710306ff59",
-          "computeHash": "b50d500208ef"
+          "manifestHash": "d4767f5957dd",
+          "computeHash": "2601d553e1c6"
         },
         "evidence": {
           "envelopeRef": null,
@@ -1156,8 +1156,9 @@
       "ct80n": 0,
       "ctSource": "stamps",
       "ctCadenceMs": 1000,
-      "ctCoveredSec": 26155,
-      "ctUncoveredSec": 0
+      "ctCoveredSec": 26145,
+      "ctUncoveredSec": 10,
+      "ctAbsentSec": 10
     },
     "sleepStability": {
       "score": 69,
@@ -1656,7 +1657,7 @@
         "ultradianValleys": 7
       },
       "odi1": {
-        "odi1Rate": 48.4,
+        "odi1Rate": 48.5,
         "odi1Total": 352
       },
       "mos": {

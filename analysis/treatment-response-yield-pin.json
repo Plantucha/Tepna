@@ -22,9 +22,9 @@
       "clock.js": "e6efbc5a6dea",
       "clock-seam.js": "2f0de1c7c5c7",
       "dex-escape.js": "f0d38619047a",
-      "oxydex-util.js": "46faf431bb51",
+      "oxydex-util.js": "312c7e81689a",
       "oxydex-profile.js": "75945b3093b7",
-      "oxydex-dsp.js": "8dab31b50487"
+      "oxydex-dsp.js": "f334db787599"
     },
     "pulse": {
       "synth-gen.js": "a653cf5afb78",
@@ -592,6 +592,20 @@
       "old": "8ebb25916822",
       "new": "d96aedc673cf",
       "reason": "Tern batch 69 A4, PR-4 (Kestrel #11610): `lineChartSVG` breaks its path at a point with `y: null` and draws a lone window as a dot, and a new `pdTrendSeries` merges `windows` with the three refused-window lists for the trend chart, with its per-reason tally declared `absence-ok`. THE COUNTS DID NOT CHANGE: the paper-scale re-cut on this tree (`analysis-rerun.mjs --only treatment-response-analysis.html --paper-scale`) reports 233 tx / 239 flat over the same 900/900 selection from 18291 seeds, target FILLED, the counts the pin already held. The re-cut is the evidence. Both functions build a chart and no detector calls them."
+    },
+    {
+      "date": "2026-12-03",
+      "file": "oxydex-util.js",
+      "old": "46faf431bb51",
+      "new": "312c7e81689a",
+      "reason": "OX-1 (Tern B2/B3/B4): computeCeilingBaselineArr returns a null ceiling for a row whose window after an absent gap holds fewer than 60 measured samples, and reports the count as bl.underfilled. THE COUNTS DID NOT CHANGE: the paper-scale re-cut (analysis-rerun.mjs --only treatment-response-analysis.html --paper-scale) left every pinned yield as it was, and only the two digests moved."
+    },
+    {
+      "date": "2026-12-03",
+      "file": "oxydex-dsp.js",
+      "old": "8dab31b50487",
+      "new": "f334db787599",
+      "reason": "OX-1 (Tern B2/B3/B4): computeODI1 divides by the measured seconds, computeCTprecise moves absent-row dwell from covered to uncovered seconds, and detectODI publishes ceilingUnjudgedSec and ceilingUnjudgedReason. THE COUNTS DID NOT CHANGE: the paper-scale re-cut (analysis-rerun.mjs --only treatment-response-analysis.html --paper-scale) left every pinned yield as it was, and only the two digests moved."
     }
   ],
   "measuredAt": "2026-12-03T05:33:18.466Z",
