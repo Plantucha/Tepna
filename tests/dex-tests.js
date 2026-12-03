@@ -104423,6 +104423,157 @@
       }
     });
 
+    /* ════ ES-1 (Tern batch 89) · THE SCRUB KEEPS THE PPG CARRIER FLAG AND THE TOP-LEVEL NODE, STRIPS IDENTITY INSIDE A LEAF,
+       AND THE SCHEMA STATES WHICH KEYS THE VALIDATOR NEEDS ════
+       Shrike ABS-export-schema §6 named four gaps, one per finding, and each leg below closes one.
+         F1 · no leg scrubbed a multi-record wrapper before the Integrator read it, so the dropped
+              `multiSession` flag stayed green: two PpgDex sessions became one record with no events.
+         F2 · `ALLOW.schema` says what may SURVIVE. `SCHEMA_PRESENCE` says what must EXIST, and the
+              validator is held to it key by key.
+         F3 · a declared leaf passed whole, so a serial or a filename inside `stats` or `measurement`
+              survived with an empty report.
+         F4 · the validator accepted a top-level `node` that the scrub then dropped, so a valid export
+              left the app as an invalid one.
+       The fixture names are planted shapes, not real files. */
+    group(
+      'ES-1 — the scrub keeps multiSession and a top-level node, strips identity inside a leaf, and SCHEMA_PRESENCE matches the validator',
+      'dex-export · export-schema · scrub · crossnight-envelope · integrator',
+      function (T) {
+        var DX = env.DexExport;
+        var S = env.ExportSchema;
+        var CNE = env.CrossNightEnvelope;
+        var NF = env.normalizeFile;
+        if (!(DX && typeof DX.scrubExport === 'function' && S && typeof S.project === 'function' && CNE && typeof CNE.validateNodeExport === 'function' && typeof NF === 'function')) {
+          T.ok('env.DexExport + env.ExportSchema + env.CrossNightEnvelope + env.normalizeFile available', false, 'namespace not wired');
+          return;
+        }
+        var t0 = Date.UTC(2026, 5, 12, 22, 0, 0);
+        var evs = function (n, base) {
+          var out = [];
+          for (var i = 0; i < n; i++) out.push({ t: '22:00:' + String(10 + i), tMs: base + (10 + i) * 1000, impulse: 'autonomic_surge', node: 'PpgDex', conf: 0.8 });
+          return out;
+        };
+
+        // ── F1 · scrub a two-session wrapper, THEN normalize it ──
+        var wrap = {
+          schema: { name: 'ganglior.node-export', version: '2.0', node: 'PpgDex', multiSession: true },
+          sessions: [
+            { schema: { name: 'ganglior.node-export', node: 'PpgDex' }, recording: { startEpochMs: t0 }, ganglior_events: evs(2, t0) },
+            { schema: { name: 'ganglior.node-export', node: 'PpgDex' }, recording: { startEpochMs: t0 + 86400000 }, ganglior_events: evs(3, t0 + 86400000) }
+          ]
+        };
+        var count = function (res) {
+          return [
+            (res.recs || []).length,
+            (res.recs || []).reduce(function (n, r) {
+              return n + ((r.events && r.events.length) || 0);
+            }, 0)
+          ].join();
+        };
+        var sw = DX.scrubExport(JSON.parse(JSON.stringify(wrap)));
+        T.ok('F1 · the scrub keeps schema.multiSession', sw.schema.multiSession === true, JSON.stringify(sw.schema));
+        T.ok('F1 · …and does not name it in scrubDropped', sw.schema.scrubDropped.indexOf('schema.multiSession') < 0, JSON.stringify(sw.schema.scrubDropped));
+        T.eq('F1 · a scrubbed two-session export still reads as 2 records and 5 events', count(NF(sw, 'PpgDex_multi.json')), '2,5');
+        T.eq('F1 · control · the unscrubbed export reads the same', count(NF(JSON.parse(JSON.stringify(wrap)), 'PpgDex_multi.json')), '2,5');
+
+        // ── F2 · SCHEMA_PRESENCE against the validator, one leg per declared schema key ──
+        var P = S.SCHEMA_PRESENCE || {};
+        var req = P.required || [];
+        var warn = P.warnIfAbsent || [];
+        T.eq('F2 · the validator needs name and node, and warns on version', JSON.stringify([req, warn]), '[["name","node"],["version"]]');
+        T.ok(
+          'F2 · every SCHEMA_PRESENCE key is a declared schema key',
+          req.concat(warn).every(function (k) {
+            return S.allows('schema', k);
+          })
+        );
+        var full = function () {
+          return {
+            schema: {
+              name: 'ganglior.node-export',
+              version: '2.0',
+              node: 'OxyDex',
+              nodeVersion: '1.0',
+              generated: '2026-06-12T22:00:00',
+              doc: 'd',
+              units: {},
+              bus: 'ganglior',
+              multiNight: false,
+              multiRecording: false,
+              multiSession: false,
+              provenance: {},
+              scrubbed: false,
+              scrubDropped: []
+            },
+            recording: { startEpochMs: t0 },
+            ganglior_events: evs(1, t0)
+          };
+        };
+        var base = CNE.validateNodeExport(full());
+        T.ok('F2 · control · the export with every declared schema key validates with no warning', base.ok === true && base.warnings.length === 0, JSON.stringify([base.errors, base.warnings]));
+        T.eq('F2 · control · the probe export carries every key of ALLOW.schema', Object.keys(full().schema).sort().join(), S.ALLOW.schema.slice().sort().join());
+        S.ALLOW.schema.forEach(function (k) {
+          var x = full();
+          delete x.schema[k];
+          var v = CNE.validateNodeExport(x);
+          var kind = req.indexOf(k) >= 0 ? 'required' : warn.indexOf(k) >= 0 ? 'warnIfAbsent' : 'optional';
+          var got = !v.ok ? 'required' : v.warnings.length ? 'warnIfAbsent' : 'optional';
+          T.eq('F2 · schema.' + k + ' absent reads as ' + kind, got, kind);
+        });
+
+        // ── F3 · identity keys leave a declared leaf at any depth, and each one is named ──
+        var raw = {
+          schema: { name: 'ganglior.node-export', node: 'OxyDex' },
+          nights: [
+            {
+              stats: { mean: 95.1, sha256: 'ab12', device: 'PLANT-DEV', serial: 'PLANT-SN', list: [{ serial: 'PLANT-SN2', n: 3 }] },
+              measurement: { rmssd: { value: 41, evidence: { inputRef: 'PLANT_NAME_20260612230016.csv', device: 'PLANT-DEV', serial: 'PLANT-SN', inputHash: 'cid' } } }
+            }
+          ],
+          ganglior_events: [{ t: '22:00:10', impulse: 'desat', conf: 0.9, meta: { device: 'PLANT-DEV', note: 'n' } }]
+        };
+        var keep = JSON.stringify(raw);
+        var s3 = DX.scrubExport(raw);
+        var n3 = s3.nights[0];
+        T.eq('F3 · IDENTITY_KEYS are device, serial, inputRef and sha256', JSON.stringify(S.IDENTITY_KEYS), '["device","serial","inputRef","sha256"]');
+        T.eq(
+          'F3 · no identity key survives inside stats, measurement or event meta',
+          JSON.stringify([n3.stats, n3.measurement.rmssd.evidence, s3.ganglior_events[0].meta]),
+          '[{"mean":95.1,"list":[{"n":3}]},{"inputHash":"cid"},{"note":"n"}]'
+        );
+        T.eq('F3 · scrubDropped names each one by its dotted path', s3.schema.scrubDropped, [
+          'ganglior_events[].meta.device',
+          'nights[].measurement.rmssd.evidence.device',
+          'nights[].measurement.rmssd.evidence.inputRef',
+          'nights[].measurement.rmssd.evidence.serial',
+          'nights[].stats.device',
+          'nights[].stats.list[].serial',
+          'nights[].stats.serial',
+          'nights[].stats.sha256'
+        ]);
+        /* `scrubExport` clones before it projects, so the purity leg calls `project` itself. */
+        var pure = JSON.parse(keep);
+        S.project('envelope', pure, '', []);
+        T.ok('F3 · project() writes nothing into its input', JSON.stringify(pure) === keep);
+        var leaf = { rmssd: 42, bands: [1, 2] };
+        var cow = [];
+        T.ok(
+          'F3 · control · a leaf with no identity key comes back as the same value, and nothing is named',
+          S.project('envelope', { hrv: leaf }, '', cow).hrv === leaf && cow.length === 0,
+          JSON.stringify(cow)
+        );
+
+        // ── F4 · a top-level node and bus survive, so a valid export stays valid ──
+        var top = { node: 'OxyDex', bus: 'ganglior', schema: { name: 'ganglior.node-export', version: '2.0' }, recording: { startEpochMs: t0 }, ganglior_events: evs(1, t0) };
+        var v1 = CNE.validateNodeExport(top);
+        T.ok('F4 · control · the top-level form validates', v1.ok === true, JSON.stringify(v1.errors));
+        var s4 = DX.scrubExport(JSON.parse(JSON.stringify(top)));
+        T.eq('F4 · the scrub keeps node and bus at the top level and names neither', JSON.stringify([s4.node, s4.bus, s4.schema.scrubDropped]), '["OxyDex","ganglior",[]]');
+        var v2 = CNE.validateNodeExport(s4);
+        T.ok('F4 · the scrubbed export still validates', v2.ok === true, JSON.stringify(v2.errors));
+      }
+    );
+
     /* ════ THE SCRUB KEEPS THE TIMEBASE AND THE MEASUREMENT BLOCKS (2026-11-09) ════
        The share-scrub defaults ON from this change, so what it drops is what a user shares. Two
        measurements set this group. The GATE C leg `app exportJSON() ≡ compute()` in
