@@ -61,10 +61,20 @@ uploadZone.addEventListener('drop', (e) => {
   if (fs && fs.length) Array.from(fs).forEach(processFile);
 });
 
+/* ∅ Shrike A5 — `setProgress(10)` ran before the file was read, and only the SUCCESSFUL road
+   reached `setProgress(100)`. A file with no parseable row, a picker the reader closed, and a read
+   error each left the bar standing at 10 %, which reads as a load still in flight. Every load now
+   ends the bar, on every road. */
+function _hrvProgressEnd() {
+  if (typeof setProgress === 'function') setProgress(100);
+}
 function loadFile(e) {
   setProgress(10);
   const fs = e.target.files;
-  if (!fs || !fs.length) return;
+  if (!fs || !fs.length) {
+    _hrvProgressEnd(); // A5 — a picker that handed over no file is a load that ended
+    return;
+  }
   Array.from(fs).forEach(processFile);
 }
 function loadPasted() {
@@ -105,6 +115,12 @@ function genSyntheticPatient() {
 function processFile(file) {
   if (!file) return;
   const reader = new FileReader();
+  /* ∅ A5 — a read failure had no arm at all: no status, and the bar left at 10 %. The reason is
+     named, because "nothing happened" is what the page said before. */
+  reader.onerror = function () {
+    _hrvProgressEnd();
+    if (typeof setStatus === 'function') setStatus('\u26a0 Could not read ' + (file.name ? String(file.name) : 'that file') + ' \u2014 the browser refused the read. Nothing was imported.');
+  };
   const name = (file.name || '').toLowerCase();
   reader.onload = (ev) => {
     const text = ev.target.result || '';
@@ -123,6 +139,7 @@ function processFile(file) {
     _hrvLeaveReviewMode();
     if (looksJSON && typeof ingestGangliorJSON === 'function') ingestGangliorJSON(text, {});
     else parseCSV(text, {});
+    _hrvProgressEnd(); // A5 — the import road ended, whether it committed a row or warned
     try {
       var fi = document.getElementById('fileInput');
       if (fi) fi.value = '';
@@ -163,6 +180,23 @@ function _hrvesc(s) {
    registry-resolved disc; it never assigns a tier. */
 function _hrvBadge(label) {
   return typeof evBadge === 'function' ? evBadge(label) : '';
+}
+/* 🎫 Shrike A7 — the event timeline printed `conf 0.71` beside an impulse and carried no disc,
+   while the KPI grid above it graded every number it showed. The tier is a fact of the EVENT, not
+   of a label: `hrvEventsFromRows` writes `meta.evidence` ('measured' for the rMSSD rule,
+   'heuristic' for the Welltory composite). So the disc comes from `MetricRegistry.badge(tier)`, and
+   never from a label lookup — `idForLabel('stress_high')` answers null.
+   ∅ — an event that names no tier, or names one outside the published ladder, gets NO disc. A
+   fabricated tier is the worse answer, and `badge()` coerces an unknown grade to `experimental`. */
+function _hrvEvDisc(e) {
+  var tier = e && e.meta && typeof e.meta.evidence === 'string' ? e.meta.evidence : null;
+  try {
+    var R = typeof window !== 'undefined' ? window.MetricRegistry : null;
+    if (!tier || !R || typeof R.badge !== 'function' || !R.EVIDENCE_ORDER || R.EVIDENCE_ORDER.indexOf(tier) < 0) return '';
+    return R.badge(tier, 'ganglior event meta.evidence');
+  } catch {
+    return '';
+  }
 }
 function _hrvD(tMs) {
   if (tMs == null) return '\u2014';
@@ -227,7 +261,12 @@ function _hrvInjectReviewCSS() {
   (document.head || document.documentElement).appendChild(st);
 }
 function hrvReviewView(review) {
-  var ms = Array.isArray(review.measurements) ? review.measurements : [],
+  /* ∅ Shrike A8 — `hrvLoadOwnExport` answers `measurements: null` for an export that carries no
+     table, and this view read `ms.length`. A null table became `[]`, so the header read
+     "0 measurements" over three scored events that came FROM measurements. An absent table is
+     named, and the KPI prints a dash. */
+  var msAbsent = !Array.isArray(review.measurements);
+  var ms = msAbsent ? [] : review.measurements,
     rec = review.recording || {};
   var prov = review.provenance || {},
     bh = prov.buildHash || (review.derivedFrom && review.derivedFrom.buildHash) || null,
@@ -272,9 +311,9 @@ function hrvReviewView(review) {
   h +=
     '<div class="hrvrv-head"><span class="hrvrv-title">HRVDex \u2014 HRV ledger review</span>' +
     '<span class="hrvrv-sub">' +
-    ms.length +
-    ' measurement' +
-    (ms.length === 1 ? '' : 's') +
+    (msAbsent
+      ? 'no measurement table in this export \u00b7 ' + (review.events || []).length + ' scored event' + ((review.events || []).length === 1 ? '' : 's')
+      : ms.length + ' measurement' + (ms.length === 1 ? '' : 's')) +
     (rec.spanDays != null ? ' \u00b7 ' + _hrvesc(rec.spanDays) + ' days' : '') +
     ' \u00b7 ' +
     _hrvD(rec.firstTMs) +
@@ -309,7 +348,7 @@ function hrvReviewView(review) {
     ['SD1', nv(last.sd1), 'ms'],
     ['SD2', nv(last.sd2), 'ms'],
     ['Mean rMSSD', nv(meanRm), 'ms (window)'],
-    ['Measurements', ms.length, 'count']
+    ['Measurements', msAbsent ? nv(null) : ms.length, msAbsent ? 'table absent' : 'count']
   ];
   h +=
     '<div class="hrvrv-sec">Key metrics</div><div class="hrvrv-kpis">' +
@@ -382,6 +421,7 @@ function hrvReviewView(review) {
             '<div class="hrvrv-tlrow"><span class="tl-t">' +
             _hrvesc(_hrvD(e.tMs) + ' ' + (e.t || '')) +
             '</span><span>' +
+            _hrvEvDisc(e) +
             _hrvesc(e.impulse || 'event') +
             '</span><span class="tl-t">conf ' +
             _hrvesc(e.conf != null ? e.conf : '\u2014') +
@@ -500,10 +540,35 @@ function csvDoc(rows) {
   return '\uFEFF' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
 }
 
+/* ∅ Shrike A4 — both view exports wrote a file over no row. An empty scope wrote a 55-column
+   header and no data row, or a bare `[]`, under an `undated` name, and the status line kept reading
+   the last successful import. An EMPTY STORE was worse: `getFilteredRows` reads the last row's
+   stamp before any length test, so the click threw a TypeError and the page said nothing. This arm
+   tests the store and then the view, names which one is empty, and writes no file. The guard inside
+   `getFilteredRows` belongs to the next HRVDex DSP unit (Tern #11710). */
+function _hrvViewRowsOrRefuse(what) {
+  var store = typeof allRows !== 'undefined' && Array.isArray(allRows) ? allRows : [];
+  if (!store.length) {
+    if (typeof setStatus === 'function') setStatus('Refused ' + what + ' \u2014 no measurement is loaded.');
+    return null;
+  }
+  var rows = getFilteredRows();
+  if (!rows || !rows.length) {
+    /* The hero says the same thing in the same words, so a reader meets ONE sentence for this
+       state. `HRV_EMPTY_SCOPE_MSG` lives in `hrvdex-render.js`; a realm without it gets the
+       fallback rather than a ReferenceError. */
+    var why = typeof HRV_EMPTY_SCOPE_MSG === 'string' ? HRV_EMPTY_SCOPE_MSG : 'No measurement in this scope. Widen the window, or turn the morning-only filter off.';
+    if (typeof setStatus === 'function') setStatus('Refused ' + what + ' \u2014 ' + why);
+    return null;
+  }
+  return rows;
+}
+
 /* ===== EXPORT CSV ===== */
 function exportCSV() {
   if (_hrvExportRefusedInReview('the CSV export')) return;
-  const rows = getFilteredRows();
+  const rows = _hrvViewRowsOrRefuse('the CSV export');
+  if (!rows) return;
   const keys = TABLE_COLS.filter((c) => c.key !== '_date').map((c) => c.key);
   const out = [['Date', ...TABLE_COLS.filter((c) => c.key !== '_date').map((c) => c.label)]];
   rows.forEach((r) => {
@@ -543,7 +608,8 @@ function _hrvClickAndRevoke(a) {
 // JSONL export — one JSON object per measurement (AI-friendly, like OxyDex)
 function exportJSONL() {
   if (_hrvExportRefusedInReview('the JSONL export')) return;
-  const rows = getFilteredRows();
+  const rows = _hrvViewRowsOrRefuse('the JSONL export');
+  if (!rows) return;
   const keys = TABLE_COLS.filter((c) => c.key !== '_date').map((c) => c.key);
   const lines = rows.map(function (r) {
     const o = { date: r._date instanceof Date ? r._date.toISOString().split('T')[0] : null };
@@ -606,8 +672,22 @@ function exportGanglior() {
     const _rd = out.recording.rowsDropped;
     const _lost =
       _rd && typeof _rd.total === 'number' ? (_rd.total > 0 ? ' · ' + _rd.total + ' row' + (_rd.total === 1 ? '' : 's') + ' the reader could not use' : '') : ' · drop count unknown for this session';
+    /* ∅ Shrike A6 — a healthy ledger scores no event, and the line still read ✅ with "Drop into
+       Integrator to fuse". The glyph and the instruction overstated what the Integrator would find.
+       The file is not empty, so it is kept; the line now names the two rules that found no row.
+       The thresholds are the ones `hrvEventsFromRows` applies (`hrvdex-dsp.js`), and a suite leg
+       holds this sentence against them. */
+    const _nEv = out.ganglior_events.length;
     if (typeof setStatus === 'function')
-      setStatus('✅ Ganglior bus export — ' + out.ganglior_events.length + ' events from ' + out.recording.measurements + ' measurements' + _lost + '. Drop into Integrator to fuse.');
+      setStatus(
+        _nEv
+          ? '✅ Ganglior bus export — ' + _nEv + ' events from ' + out.recording.measurements + ' measurements' + _lost + '. Drop into Integrator to fuse.'
+          : 'ℹ Ganglior bus export — no event from ' +
+              out.recording.measurements +
+              ' measurements' +
+              _lost +
+              '. An event needs an rMSSD under 20 ms, or a stress score of 70 or more. The file carries the measurement table and the recording block, so the Integrator still reads the node.'
+      );
   }
 }
 
