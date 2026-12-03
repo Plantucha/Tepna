@@ -35,8 +35,9 @@
  */
 
 import { execSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { blankComments, classify, CLS_CODE } from './js-lex.mjs';
@@ -639,6 +640,42 @@ export function selftest() {
 
   ok(EXCLUDED_PATHS.length > 0 && EXCLUDED_PATHS.every((e) => /\/$/.test(e.path) && typeof e.why === 'string' && e.why.length > 0), 'every path the gate does not scan is named, with its reason');
 
+  /* ── THE RANGE READS THE BRANCH, NOT THE DISTANCE TO MAIN (board #11647) ──
+     A real repository, because the defect lives in git's range semantics, not in the classifier.
+     main removes a planted unescaped sink after the branch point; the branch never touches it. */
+  ok(rangeOf('origin/main', 'HEAD', false) === 'origin/main...HEAD', 'the diff-scoped range is the merge-base form');
+  ok(rangeOf(EMPTY_TREE, 'HEAD', true) === `${EMPTY_TREE}..HEAD`, 'CONTROL: the full-tree range keeps two dots, because the empty tree has no merge base');
+  const repo = mkdtempSync(join(tmpdir(), 'xss-range-'));
+  try {
+    const g = (args) =>
+      execSync(`git -c user.name=selftest -c user.email=selftest@invalid -c commit.gpgsign=false -c core.hooksPath=/dev/null ${args}`, {
+        cwd: repo,
+        encoding: 'utf-8',
+        stdio: ['ignore', 'pipe', 'pipe']
+      });
+    const added = (range) => scanDiff(g(`diff ${range} -U3 -- '*.js'`).split('\n'));
+    g('init -q -b main');
+    writeFileSync(join(repo, 'a.js'), 'const keep = 1;\nel.innerHTML = userInput;\n');
+    g('add a.js');
+    g('commit -q -m base');
+    g('branch feat');
+    writeFileSync(join(repo, 'a.js'), 'const keep = 1;\n');
+    g('commit -q -am fix-on-main');
+    g('checkout -q feat');
+    writeFileSync(join(repo, 'b.js'), 'const ok = 1;\n');
+    g('add b.js');
+    g('commit -q -m branch-work');
+    ok(added(rangeOf('main', 'HEAD', false)).violations.length === 0, 'a branch behind a main commit that removes a sink passes');
+    ok(added('main..HEAD').violations.length === 1, 'CONTROL: the two-dot range reads that removed sink as an addition of the branch');
+    writeFileSync(join(repo, 'b.js'), 'const ok = 1;\nel2.innerHTML = otherInput;\n');
+    g('commit -q -am branch-adds-a-sink');
+    ok(added(rangeOf('main', 'HEAD', false)).violations.length === 1, 'CONTROL: a sink the branch adds is still caught under the merge-base range');
+  } catch (e) {
+    ok(false, `the range legs could not build their repository: ${String(e.message || e).split('\n')[0]}`);
+  } finally {
+    rmSync(repo, { recursive: true, force: true });
+  }
+
   const line = fail.length ? `xss-sink-gate selftest · ${fail.length} of ${ran} FAILED` : `all ${ran} selftests passed`;
   return { ok: fail.length === 0, ran, fail, line };
 }
@@ -677,7 +714,8 @@ function verdictOf({ status, sinksAdded, violations, base, fullTree, files, base
     reason:
       status === 'PASS'
         ? null
-        : reason || (status === 'NOT_RUN' ? `no innerHTML sink was added in ${base}..HEAD — nothing was examined` : `${violations.length} added sink(s) carry an unescaped identifier`),
+        : reason ||
+          (status === 'NOT_RUN' ? `no innerHTML sink was added in ${rangeOf(base, 'HEAD', fullTree)} — nothing was examined` : `${violations.length} added sink(s) carry an unescaped identifier`),
     producedBy: {
       tool: 'tools/xss-sink-gate.mjs',
       commit: (() => {
@@ -693,6 +731,17 @@ function verdictOf({ status, sinksAdded, violations, base, fullTree, files, base
   const chk = Verdict.validate(v);
   if (!chk.ok) throw new Error(`xss-sink-gate produced an invalid verdict: ${chk.errors.join('; ')}`);
   return v;
+}
+
+/* THE RANGE IS THE MERGE-BASE FORM. CI passes `--base origin/main`. The two-dot form `base..HEAD`
+   compares HEAD with the TIP of main, so a sink that main REMOVED after the branch point reads as a
+   sink the branch ADDED, and a stale branch fails for a line it never wrote (board #11641, #11647;
+   the same defect `tools/absence-regression.mjs` carried). The three-dot form `base...HEAD` compares
+   HEAD with the merge base, so the diff holds only what the branch added.
+   The full-tree scan keeps the two-dot form: its base is the EMPTY TREE, a tree and not a commit, so
+   it has no merge base, and `git diff <tree>..HEAD` is the whole-tree diff that scan reads. */
+export function rangeOf(base, head, fullTree) {
+  return fullTree ? `${base}..${head}` : `${base}...${head}`;
 }
 
 /* THE EMPTY TREE. `git diff <empty>..HEAD` presents every tracked file as added, which turns this
@@ -759,7 +808,8 @@ function main() {
   const baseIdx = process.argv.indexOf('--base');
   const base = fullTree ? EMPTY_TREE : baseIdx >= 0 ? process.argv[baseIdx + 1] : 'HEAD';
 
-  const diff = sh(`git diff ${base}..HEAD -U3 -- '*.js' '*.src.html' ${EXCLUDED_PATHS.map((e) => `':!${e.path}'`).join(' ')}`);
+  const range = rangeOf(base, 'HEAD', fullTree);
+  const diff = sh(`git diff ${range} -U3 -- '*.js' '*.src.html' ${EXCLUDED_PATHS.map((e) => `':!${e.path}'`).join(' ')}`);
 
   /* The earned escaper set is a property of the FILE, so it is read from the file on disk and
      memoised: a file holds about five sinks, and --full-tree reads every sink in the tree. A file the
@@ -834,7 +884,7 @@ function main() {
     process.stderr.write('\nRoute untrusted strings through dex-escape.js escapeHTML (#3318).\n');
     process.stderr.write('If the input is statically trusted, document why and add to ALLOW.\n');
   } else if (status === 'NOT_RUN') {
-    process.stdout.write(`xss-sink-gate: NOT_RUN — no innerHTML sink added in ${base}..HEAD, so nothing was examined\n`);
+    process.stdout.write(`xss-sink-gate: NOT_RUN — no innerHTML sink added in ${range}, so nothing was examined\n`);
   } else {
     process.stdout.write(`xss-sink-gate: ✓ PASS — ${sinksAdded} added sink(s) examined, ${sinksAdded - allowed.length} escaped, ${allowed.length} exempt by ALLOW\n`);
     for (const a of allowed) process.stdout.write(`    EXEMPT ${a.file}: ${a.line}\n      ${a.reason}\n`);

@@ -107,13 +107,15 @@
     }
    },
    "exempt": {
+    "tools/absence-regression.mjs": "its writes sit in its selftest, which builds a two-branch git fixture repo under `mkdtempSync(tmpdir())` and removes it, so the write regex reads its own test data; the gate writes no tracked artifact and nothing under the checkout",
     "tools/consensus-polarity-wiring.mjs": "both writes sit in its selftest, which makes one `mkdtempSync(tmpdir())` sandbox, plants a file and a broken symlink inside it and removes it; the tool writes no tracked artifact, writes nothing under any checkout, and calls no write wrapper",
     "tools/nsrr-effort-typing.mjs": "its one write plants four filename fixtures in a selftest `mkdtempSync(tmpdir())` directory, so the write regex reads its own test data; it writes no tracked artifact and calls no write wrapper",
     "tools/pr-compliance.mjs": "both writes build a two-changeset fixture repo inside a selftest `mkdtempSync(tmpdir())` directory, so the write regex reads its own test data; the gate writes no tracked artifact and calls no write wrapper",
     "tools/read-ref-drift.mjs": "both write calls sit in its selftest, which builds a two-clone git fixture under mkdtemp and removes it; the tool writes no tracked artifact, writes nothing under any checkout, and calls no write wrapper",
     "tools/ste-lint.mjs": "its one write builds a `docs/GLOSSARY.md` fixture inside a selftest `mkdtempSync(tmpdir())` directory, so the write regex reads its own test data; it writes no tracked artifact and calls no write wrapper",
     "tools/write-root-adoption.mjs": "its selftests plant both shapes as fixture strings, so the write regexes read its own test data; it writes no tracked artifact and calls no write wrapper",
-    "tools/write-targets.mjs": "every write call and every wrapper name in it is a fixture string in `PLANT` or a detection regex, so both shapes read the tool’s own test data; the census prints to stdout, writes no tracked artifact, and calls no write wrapper"
+    "tools/write-targets.mjs": "every write call and every wrapper name in it is a fixture string in `PLANT` or a detection regex, so both shapes read the tool’s own test data; the census prints to stdout, writes no tracked artifact, and calls no write wrapper",
+    "tools/xss-sink-gate.mjs": "its writes sit in its selftest, which builds a two-branch git fixture repo under `mkdtempSync(tmpdir())` and removes it, so the write regex reads its own test data; the gate writes no tracked artifact and nothing under the checkout"
    },
    "pending": [
     "tools/analysis-rerun.mjs",
