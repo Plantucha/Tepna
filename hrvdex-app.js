@@ -537,6 +537,10 @@ function clearAll() {
     eb.classList.remove('show');
     eb.style.display = 'none';
   }
+  // A12: empty the surfaces a hidden `mainUI` does not cover — the review card, the hero, the KPI
+  // strip, the alerts, the table and every live chart.
+  if (typeof hrvClearReviewCard === 'function') hrvClearReviewCard(document.getElementById('hrvReviewCard'));
+  if (typeof hrvClearSurfaces === 'function') hrvClearSurfaces();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 

@@ -180,10 +180,12 @@ function rerender() {
   // X §2: keep the export-bar scope hint in sync with the window / morning-only filter
   if (typeof _hrvUpdateExportHint === 'function') _hrvUpdateExportHint();
   const sm = parseInt(document.getElementById('smoothRange') ? document.getElementById('smoothRange').value : 0, 10);
-  if (!rows.length) return;
-  // KPI strip always uses morning-only rows (hour < 10) for consistency
-  const morningRows = allRows.filter((r) => r._date.getUTCHours() < 10);
-  const kpiRows = morningRows.length >= 3 ? morningRows : rows; // fallback if <3 morning rows
+  if (!rows.length) {
+    hrvPaintEmptyScope();
+    return;
+  }
+  // KPI strip uses the morning-only rows OF THIS SCOPE (hour < 10), with the fewer-than-3 fallback.
+  const kpiRows = hrvKpiRows(rows);
   renderKPIs(kpiRows);
   renderAlerts(kpiRows);
   renderAllCharts(rows, sm);
@@ -204,6 +206,133 @@ function hrvRmssdClass(v) {
   return v > 35 ? 'ok' : v > 20 ? 'warn' : 'bad';
 }
 
+/* §RN render-harness + Shrike ABS-hrvdex-render-app A1 — the hero's headline band, hoisted so one
+   TESTABLE function holds it. An import with no Welltory score is a MEASUREMENT missing one column,
+   and not an absent import: the subscore grid under the headline fills from the row's own rMSSD,
+   SDNN, Stress and Recovery. Until 2026-12-02 the null arm painted `bad` with `--status-concern` and
+   the headline "Upload data to analyze", over four measured subscores, and an ECGDex envelope of
+   eight all-night records drew the same string. The absence now reads in the neutral hue, and the
+   headline names the column it lacks (Tern decision, board #11586 A1). */
+function hrvHeroTier(score) {
+  if (score == null) return { color: 'neutral', tier: 'No Welltory score in this import' };
+  if (score >= 55) return { color: 'good', tier: 'Primed · Peak readiness' };
+  if (score >= 45) return { color: 'good', tier: 'Ready · Train as planned' };
+  if (score >= 33) return { color: 'warn', tier: 'Moderate · Keep it easy' };
+  return { color: 'bad', tier: 'Strained · Prioritize rest' };
+}
+
+/* The hero's hue. The `neutral` arm is the ordinary text colour, the idiom `kgrade` and the Baevsky
+   SI cell already use for a value this row does not grade. */
+function hrvHeroCss(color) {
+  return color === 'good' ? 'var(--status-ok)' : color === 'warn' ? 'var(--status-caution)' : color === 'neutral' ? 'var(--text)' : 'var(--status-concern)';
+}
+
+/* The hero note, hoisted with A1's headline. The null-score arm names the absent column and asks for
+   no upload: the rows this hero draws ARE the import.
+
+   AN ABSENT RECOVERY INDEX MUST NOT READ AS A PASSING ONE (DEEP-AUDIT-IV §3, executed 2026-08-20).
+   The `score >= 55` arm used to accept a NULL index as equivalent to a passing one, so an absent
+   `d_ari` satisfied it and the user was told "strong parasympathetic recovery" on the strength of the
+   one input that names recovery being unavailable — while the subscore grid directly below rendered
+   Recovery as absent. The absence is deliberate and structural: `hrvdex-dsp.js` sets `d_ari = NaN`
+   when the row's own rMSSD is absent OR `window7.length < 4`, so the first three days of ANY series,
+   and every day with no rMSSD reading, arrive here as null. DEEP-AUDIT §Finding 5 introduced that
+   guard to stop a fabricated `d_ari = 0` firing a false RED "recovery collapse" alert, and the
+   permissive test converted that careful red into an equally fabricated GREEN, on a recommendation to
+   train harder. Requiring the measurement positively drops those rows to the next arm, "Balanced
+   autonomic state", which rests only on `score`, is measured, and claims nothing about recovery. */
+function hrvHeroNote(score, ari) {
+  if (score == null) return 'This import carries no Welltory HRV score. The measured subscores below stand on their own.';
+  if (score >= 55 && ari != null && ari >= 1) return 'Strong parasympathetic recovery — a green light for higher-intensity training.';
+  if (score >= 45) return 'Balanced autonomic state — proceed with your planned training load.';
+  if (score >= 33) return 'HRV is below your baseline — favour easy aerobic work and recovery today.';
+  return 'Marked autonomic strain — prioritise rest, sleep and downregulation.';
+}
+
+/* Shrike A6 — the Resting HR cell passed the `good` class unconditionally, so an absent HR read in
+   the green band. An absence carries no grade, so it takes `neutral`, the way the Baevsky SI cell
+   beside it already does. */
+function hrvRestingHrClass(hr) {
+  return hr == null || isNaN(hr) ? 'neutral' : 'good';
+}
+
+/* Shrike A9 — the KPI strip's own population. The morning filter ran over `allRows`, so the strip
+   answered the whole history while the hero, the charts and the table answered the selected window:
+   a 7-day view published 90-day KPIs. The filter now runs over the SCOPE's rows, and the fewer-than-3
+   fallback falls back to that same scope and never to the history. */
+function hrvKpiRows(rows) {
+  const morning = rows.filter((r) => r._date.getUTCHours() < 10);
+  return morning.length >= 3 ? morning : rows;
+}
+
+/* ∅ Shrike A2 — a scope that holds no measurement used to RETURN and clear nothing, so the previous
+   scope's verdict stayed on every surface: the hero kept its score and its "Primed · Peak readiness",
+   the strip kept its KPIs, the table kept its rows, and 65 charts kept their lines, for a window with
+   no measurement in it. A scope is a VIEW, so this is reduced coverage and never a refusal: the page
+   states the empty view and paints no number (Tern decision, board #11586 A2). */
+const HRV_EMPTY_SCOPE_MSG = 'No measurement in this scope. Widen the window, or turn the morning-only filter off.';
+
+/* Every chart the page drew. `mkChart` holds them in `charts`, so an empty scope destroys them
+   instead of redrawing 65 empty canvases. */
+function hrvDestroyCharts(reg) {
+  const r = reg || charts;
+  let n = 0;
+  Object.keys(r).forEach((id) => {
+    const c = r[id];
+    if (c && typeof c.destroy === 'function') {
+      c.destroy();
+      n++;
+    }
+    delete r[id];
+  });
+  return n;
+}
+
+/* The five surfaces a stale verdict survives on, plus the sidebar badge. `doc` and `reg` are
+   optional and last, so the suite drives this function with a stub document and a stub registry
+   (§RN render-harness): the node harness resolves every id to null, so an uninjected call clears
+   nothing and asserts nothing. */
+const HRV_CLEARED_IDS = ['heroWrap', 'kpiStrip', 'alertPanel', 'tableHead', 'tableBody'];
+function hrvClearSurfaces(doc, reg) {
+  const d = doc || (typeof document !== 'undefined' ? document : null);
+  let cleared = 0;
+  if (d) {
+    HRV_CLEARED_IDS.forEach((id) => {
+      const el = d.getElementById(id);
+      if (el) {
+        el.innerHTML = '';
+        cleared++;
+      }
+    });
+    const srb = d.getElementById('sidebarReadinessBadge');
+    if (srb) srb.style.display = 'none';
+  }
+  return { cleared, destroyed: hrvDestroyCharts(reg) };
+}
+
+/* ∅ Shrike A12 — Clear wiped the rows and left the self-ingest review card on the page, because
+   the card is a SIBLING of `mainUI` and never a child of it. A reader then read a full review over no
+   measurement at all. `host` is a parameter, so the suite drives this with a stub element: the node
+   harness resolves every id to null. The function lives here, beside the other clear helpers, and
+   `clearAll` in `hrvdex-app.js` calls it. Answers false when the page carries no card. */
+function hrvClearReviewCard(host) {
+  if (!host) return false;
+  host.innerHTML = '';
+  host.style.display = 'none';
+  return true;
+}
+
+function hrvPaintEmptyScope(doc, reg) {
+  const d = doc || (typeof document !== 'undefined' ? document : null);
+  const res = hrvClearSurfaces(d, reg);
+  const hero = d ? d.getElementById('heroWrap') : null;
+  // Inline-styled on purpose, so no .src.html <style> edit is needed and buildHash stays put.
+  // `escapeHTML` (dex-escape.js) holds the one sink rule: every interpolated string goes through it,
+  // even this module constant, so `xss-sink-gate` reads the sink and never an exemption.
+  if (hero) hero.innerHTML = '<div class="hrv-empty-scope" style="padding:18px;text-align:center;color:var(--text);opacity:.8">' + escapeHTML(HRV_EMPTY_SCOPE_MSG) + '</div>';
+  return res;
+}
+
 /* ===== READINESS HERO ===== */
 function renderHero(r, prev) {
   const wrap = document.getElementById('heroWrap');
@@ -212,48 +341,13 @@ function renderHero(r, prev) {
 
   // Headline = HRV Score (the app's primary "today" readiness indicator)
   const score = num(r._hrv);
-  let color, tier;
-  if (score == null) {
-    color = 'bad';
-    tier = 'Upload data to analyze';
-  } else if (score >= 55) {
-    color = 'good';
-    tier = 'Primed · Peak readiness';
-  } else if (score >= 45) {
-    color = 'good';
-    tier = 'Ready · Train as planned';
-  } else if (score >= 33) {
-    color = 'warn';
-    tier = 'Moderate · Keep it easy';
-  } else {
-    color = 'bad';
-    tier = 'Strained · Prioritize rest';
-  }
-  const cssColor = color === 'good' ? 'var(--status-ok)' : color === 'warn' ? 'var(--status-caution)' : 'var(--status-concern)';
+  const band = hrvHeroTier(score);
+  const tier = band.tier;
+  const cssColor = hrvHeroCss(band.color);
 
   // Recommendation note
   const ari = num(r.d_ari);
-  let note;
-  if (score == null) note = 'Upload a Welltory export to see your autonomic readiness.';
-  /* AN ABSENT RECOVERY INDEX MUST NOT READ AS A PASSING ONE (DEEP-AUDIT-IV §3, executed 2026-08-20).
-     This branch used to accept a NULL index as equivalent to a passing one, so a MISSING `d_ari`
-     satisfied it and the user
-     was told "strong parasympathetic recovery" on the strength of the one input that names recovery
-     being unavailable — while the subscore grid directly below rendered Recovery as absent.
-
-     The absence is deliberate and structural, not exotic. `hrvdex-dsp.js:869` sets
-     `d_ari = ... : NaN` when the row's own rMSSD is absent OR `window7.length < 4`, and its comment
-     says why: DEEP-AUDIT §Finding 5 introduced that guard to stop a fabricated `d_ari = 0` firing a
-     false RED "recovery collapse" alert. So the first three days of ANY series, and every day with no
-     rMSSD reading, arrive here as null — and the permissive test converted Finding 5's careful red
-     into an equally fabricated GREEN, on a recommendation to train harder.
-
-     Requiring the measurement positively drops those rows to the `score >= 55` case below — "Balanced
-     autonomic state — proceed with your planned training load" — which rests only on `score`, is
-     measured, and claims nothing about recovery. */ else if (score >= 55 && ari != null && ari >= 1) note = 'Strong parasympathetic recovery — a green light for higher-intensity training.';
-  else if (score >= 45) note = 'Balanced autonomic state — proceed with your planned training load.';
-  else if (score >= 33) note = 'HRV is below your baseline — favour easy aerobic work and recovery today.';
-  else note = 'Marked autonomic strain — prioritise rest, sleep and downregulation.';
+  const note = hrvHeroNote(score, ari);
 
   // Subscores (mirror KPI thresholds)
   const subs = [
@@ -371,7 +465,7 @@ function renderHrvBench(r) {
     f('HF n.u.', 'parasympathetic %', hf != null ? hf.toFixed(0) : null, '%', hf >= 35 ? 'good' : hf >= 20 ? 'warn' : 'bad') +
     `</div>` +
     `<div class="proj-extra">` +
-    st('Resting HR', hr != null ? hr.toFixed(0) : null, 'bpm', 'good') +
+    st('Resting HR', hr != null ? hr.toFixed(0) : null, 'bpm', hrvRestingHrClass(hr)) +
     st('Baevsky SI', si != null ? si.toFixed(0) : null, '', si == null ? 'neutral' : si < 150 ? 'good' : si < 250 ? 'warn' : 'bad') +
     `</div>` +
     `<div class="proj-subline" style="margin-top:auto;opacity:.8">Validated time-domain HRV — RMSSD · SDNN · Poincaré (CAI) · HF (Task Force 1996). The reference-grade autonomic summary for this reading.</div>` +
@@ -1911,6 +2005,17 @@ function drawSimpleLine(canvasId, dates, values, opts) {
 // through window at call time. (Same pattern as pulsedex-render.js.)
 Object.assign(window, {
   evBadge,
+  hrvHeroTier, // Shrike A1: the hero band, testable
+  hrvHeroCss,
+  hrvHeroNote,
+  hrvRestingHrClass, // Shrike A6
+  hrvKpiRows, // Shrike A9
+  hrvClearSurfaces, // Shrike A2
+  hrvClearReviewCard, // Shrike A12
+  hrvDestroyCharts,
+  hrvPaintEmptyScope,
+  HRV_EMPTY_SCOPE_MSG,
+  HRV_CLEARED_IDS,
   setStatus,
   setWindow,
   switchTab,

@@ -3923,6 +3923,20 @@ async function main() {
        now, and the absent-confidence tick geometry is pinned through the pure function it exports. */
     IntegratorRender: ctx.IntegratorRender,
     HrvRmssdClass: ctx.hrvRmssdClass,
+    /* §RN — the five HRVDex render decisions Shrike ABS-hrvdex-render-app named (A1, A2, A6, A9,
+       A12). Each one is a hoisted pure function, so the node lane reads the value the page paints.
+       The clear helpers take a stub document, because this harness resolves every id to null. */
+    HrvHeroTier: ctx.hrvHeroTier,
+    HrvHeroCss: ctx.hrvHeroCss,
+    HrvHeroNote: ctx.hrvHeroNote,
+    HrvRestingHrClass: ctx.hrvRestingHrClass,
+    HrvKpiRows: ctx.hrvKpiRows,
+    HrvClearSurfaces: ctx.hrvClearSurfaces,
+    HrvClearReviewCard: ctx.hrvClearReviewCard,
+    HrvDestroyCharts: ctx.hrvDestroyCharts,
+    HrvPaintEmptyScope: ctx.hrvPaintEmptyScope,
+    HrvEmptyScopeMsg: ctx.HRV_EMPTY_SCOPE_MSG,
+    HrvClearedIds: ctx.HRV_CLEARED_IDS,
     OxySpo2NightCV: ctx.oxySpo2NightCV,
     /* §∅ — `spikeTimeline` is a PURE SVG builder, so the harness can drive the desaturation dot
        layer and read the discs it draws. That layer read a field no producer ever wrote, and no
