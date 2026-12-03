@@ -144,11 +144,23 @@
     return GP.stamp();
   }
 
+  /* SO-1 F2 (Tern batch 100) — a frame the adapter refused reaches no DSP. Both hosts check
+     `usable` before they emit (data-unifier-app.js, overdex-app.js), but this module is the one
+     shared middle, and its emitters are public: a refused frame handed to one still computed
+     (`adapters/coospo-rr.js` records the shipped case). Each emitter now answers such a frame with
+     `{ refused: true, reason }` and calls nothing. The reason is the adapter's own (§∅). */
+  function _refusal(frame) {
+    if (frame && frame.usable === true) return null;
+    return { refused: true, reason: (frame && frame.reason) || (frame ? 'frame-not-usable' : 'no-frame') };
+  }
+
   // ── RR SignalFrame → ganglior.node-export via PulseDex's PUBLIC headless compute ──
   // Hand the normalized frame to PulseDex.compute() on the co-loaded host, which runs
   // PulseDex's real artifact-clean + windowed HRV + the full event windowing (hrv_drop
   // + stress_peak + short branch) — the SAME path PulseDex.html's exportGanglior uses.
   function emitRRNodeExport(frame, pw) {
+    var refused = _refusal(frame);
+    if (refused) return refused;
     pw = pw || _win;
     if (!(pw && pw.PulseDex && typeof pw.PulseDex.compute === 'function')) throw new Error('signal-orchestrate: PulseDex.compute unavailable (co-load the namespaced pulsedex-dsp.js)');
     var ingest = { adapter: frame.provenance.adapter, vendor: frame.provenance.vendor, device: frame.provenance.device, via: frame.provenance.via || 'signal-orchestrate' };
@@ -173,6 +185,8 @@
   // night summary node-export (same shape OxyDex.html exportJSON emits; the Integrator's
   // adaptOxyDex synthesizes spo2_desaturation + autonomic_arousal from desatProfile/hr_spikes).
   function emitSpO2NodeExport(frame, ow) {
+    var refused = _refusal(frame);
+    if (refused) return refused;
     ow = ow || _oxyWin;
     if (!(ow && ow.OxyDex && typeof ow.OxyDex.compute === 'function')) throw new Error('signal-orchestrate: OxyDex.compute unavailable (co-load the namespaced oxydex-dsp.js)');
     var ingest = { adapter: frame.provenance.adapter, vendor: frame.provenance.vendor, device: frame.provenance.device, via: frame.provenance.via || 'signal-orchestrate' };
@@ -190,6 +204,8 @@
   // (hrv_low measured + stress_high heuristic/derived). The welltory-summary adapter already
   // applied the Baevsky unit guard + stamped provenance.derived at ingest; that flag rides in.
   function emitSummaryNodeExport(frame, hw) {
+    var refused = _refusal(frame);
+    if (refused) return refused;
     hw = hw || _hrvWin;
     if (!(hw && hw.HRVDex && typeof hw.HRVDex.compute === 'function')) throw new Error('signal-orchestrate: HRVDex.compute unavailable (co-load the namespaced hrvdex-dsp.js)');
     var ingest = {
@@ -243,6 +259,8 @@
   // frame's `samples` PACKS the multi-channel waveform (ch[3]+amb+relSec); compute() reads it
   // straight (the §1 compute()-shape contract — accept the canonical frame, not only {text}).
   function emitPpgNodeExport(frame, pw) {
+    var refused = _refusal(frame);
+    if (refused) return refused;
     pw = pw || _ppgWin;
     if (!(pw && pw.PpgDex && typeof pw.PpgDex.compute === 'function')) throw new Error('signal-orchestrate: PpgDex.compute unavailable (co-load the namespaced ppgdex-dsp.js)');
     var ingest = { adapter: frame.provenance.adapter, vendor: frame.provenance.vendor, device: frame.provenance.device, via: frame.provenance.via || 'signal-orchestrate' };
@@ -284,6 +302,8 @@
   // multi-channel object — PPGDEX-FOLLOWUPS §8); compute() reads it straight (the §1 compute()-
   // shape contract — accept the canonical frame, not only {text}).
   function emitEcgNodeExport(frame, ew) {
+    var refused = _refusal(frame);
+    if (refused) return refused;
     ew = ew || _ecgWin;
     if (!(ew && ew.ECGDex && typeof ew.ECGDex.compute === 'function')) throw new Error('signal-orchestrate: ECGDex.compute unavailable (co-load the namespaced ecgdex-dsp.js)');
     var ingest = { adapter: frame.provenance.adapter, vendor: frame.provenance.vendor, device: frame.provenance.device, via: frame.provenance.via || 'signal-orchestrate' };
@@ -306,6 +326,8 @@
   // node-export (recording + ganglior_events) — the SAME shape glucodex-app.js
   // exportGanglior emits, via the shared glucoBuildNodeExport builder (brief §1B parity).
   function emitCgmNodeExport(frame, gw) {
+    var refused = _refusal(frame);
+    if (refused) return refused;
     gw = gw || _glucoWin;
     if (!(gw && gw.GlucoDex && typeof gw.GlucoDex.compute === 'function')) throw new Error('signal-orchestrate: GlucoDex.compute unavailable (co-load the namespaced glucodex-dsp.js)');
     var ingest = { adapter: frame.provenance.adapter, vendor: frame.provenance.vendor, device: frame.provenance.device, via: frame.provenance.via || 'signal-orchestrate' };
@@ -342,6 +364,8 @@
   // CPAPDex APP's job (the readAsText host boundary can't carry binary), so there is no
   // text-stream adapter; canEmit('cpap') + this emitter are the gated emit path (DRIVER 2).
   function emitCpapNodeExport(frame, cw) {
+    var refused = _refusal(frame);
+    if (refused) return refused;
     cw = cw || _cpapWin;
     if (!(cw && cw.CPAPDex && typeof cw.CPAPDex.compute === 'function')) throw new Error('signal-orchestrate: CPAPDex.compute unavailable (co-load the namespaced cpapdex-dsp.js + cpapdex-fusion.js)');
     var ingest = { adapter: frame.provenance.adapter, vendor: frame.provenance.vendor, device: frame.provenance.device, via: frame.provenance.via || 'signal-orchestrate' };
@@ -378,6 +402,9 @@
      site. Two separate runs would publish two MotionDex records with one stamp, and the Integrator's
      ±30 s dedupe would drop the second as a duplicate. */
   function emitAccNodeExport(frame, mw) {
+    // SO-1 F2 — the pair computes when either frame is usable; with none usable, it refuses.
+    // Before, each refused frame was skipped and MotionDex.compute({}) ran on nothing.
+    if (_refusal(frame) && _refusal(frame && frame.partner)) return _refusal(frame);
     mw = mw || _motionWin;
     if (!(mw && mw.MotionDex && typeof mw.MotionDex.compute === 'function' && typeof mw.MotionDex.buildNodeExport === 'function'))
       throw new Error('signal-orchestrate: MotionDex.compute unavailable (co-load motiondex-dsp.js)');

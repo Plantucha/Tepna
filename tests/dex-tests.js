@@ -86551,6 +86551,7 @@
           }
         };
         var frame = {
+          usable: true, // SO-1 F2 — an emitter refuses a frame that is not usable, so the probe frame says so
           intervals: [1000, 1000],
           tsMs: null,
           t0Ms: null,
@@ -115699,6 +115700,166 @@
       T.eq('control · a single-session night reports nSessions = 1', one.nSessions, 1);
       T.eq('control · and its ODI is that one session own rate (6/h), pooling a no-op', F.cpapCrossMetrics(one).odi, 6);
     });
+
+    /* ════ SO-1 · a usable frame counts readings, and a refused frame reaches no DSP (Tern batch 100) ════
+       F1. `oxydex-spo2` and `welltory-summary` set `usable` from the ROW count, so 300 rows with a blank
+       SpO₂ cell, or three Welltory rows with every metric blank, were usable and both hosts emitted a
+       record. Now SpO₂ needs 10 rows with a finite reading, and Welltory needs one row with a finite
+       metric. Blank rows stay in `samples`, so the DSP can still report the coverage loss.
+       F2. No emitter read `frame.usable`, so a refused frame handed to the public API still computed,
+       and the ACC emitter called MotionDex.compute({}) on nothing. Each emitter now returns
+       `{ refused: true, reason }` and calls no DSP. The hosts are recording stubs: a call is a failure. */
+    group(
+      'SO-1 — a usable frame counts readings, not rows, and a refused frame reaches no DSP (Tern batch 100)',
+      'signal-orchestrate · signal-adapters · oxydex-spo2 · welltory-summary · regression',
+      function (T) {
+        var SA = env.SignalAdapters,
+          SO = env.SignalOrchestrate;
+        if (!(SA && typeof SA.byId === 'function' && SO && typeof SO.emitNodeExport === 'function')) {
+          T.ok('env.SignalAdapters + env.SignalOrchestrate available', false, 'not wired');
+          return;
+        }
+        var T0 = Date.UTC(2026, 5, 17, 22, 0, 0);
+
+        // ── F1 · oxydex-spo2 ──
+        var OX = SA.byId('oxydex-spo2');
+        function oxRows(nFinite, nTotal) {
+          var rows = [];
+          for (var i = 0; i < nTotal; i++) rows.push({ tMs: T0 + i * 1000, spo2: i < nFinite ? 96 : null, hr: 60, motion: 0 });
+          return rows;
+        }
+        function ox(nFinite, nTotal) {
+          return OX.parse('stub', {
+            parseCSV: function () {
+              return oxRows(nFinite, nTotal);
+            }
+          });
+        }
+        function sum(fr) {
+          return fr.usable + '|' + (fr.reason || '') + '|' + (fr.samples ? fr.samples.length : 'none');
+        }
+        T.eq('F1 · 300 rows with a blank SpO₂ cell are NOT usable, and the reason counts the readings', sum(ox(0, 300)), 'false|only 0 of 300 rows carry a SpO₂ reading (need ≥10)|300');
+        T.eq('F1 · nine readings among 300 rows are not usable', sum(ox(9, 300)), 'false|only 9 of 300 rows carry a SpO₂ reading (need ≥10)|300');
+        T.eq('F1 control · ten readings among 300 rows are usable, and the blank rows stay in samples', sum(ox(10, 300)), 'true||300');
+        T.eq('F1 control · 300 readings are usable', sum(ox(300, 300)), 'true||300');
+        var nanRows = oxRows(300, 300).map(function (r, i) {
+          if (i >= 5) r.spo2 = NaN;
+          return r;
+        });
+        T.eq(
+          'F1 · a NaN reading does not count',
+          sum(
+            OX.parse('stub', {
+              parseCSV: function () {
+                return nanRows;
+              }
+            })
+          ).split('|')[0],
+          'false'
+        );
+
+        // ── F1 · welltory-summary ──
+        var WT = SA.byId('welltory-summary');
+        function wtRow(i, metrics) {
+          var r = { _tMs: T0 + i * 3600000, _offsetMin: 120, _rmssd: null, _sdnn: null, _meanRR: null, _hr: null, _stress: null };
+          for (var k in metrics || {}) r[k] = metrics[k];
+          return r;
+        }
+        function wt(rows) {
+          return WT.parse('stub', {
+            parseRows: function () {
+              return rows;
+            }
+          });
+        }
+        T.eq('F1 · three Welltory rows with every metric blank are NOT usable', sum(wt([wtRow(0), wtRow(1), wtRow(2)])), 'false|none of 3 rows carry a finite HRV metric|3');
+        T.eq('F1 · the stamp and its offset are not metrics (a finite _offsetMin counts nothing)', sum(wt([wtRow(0)])).split('|')[0], 'false');
+        T.eq('F1 control · one finite rMSSD among three rows is usable, and the blank rows stay', sum(wt([wtRow(0), wtRow(1, { _rmssd: 42 }), wtRow(2)])), 'true||3');
+        T.eq('F1 control · a vendor score alone counts as a measured row', sum(wt([wtRow(0, { _stress: 31 })])).split('|')[0], 'true');
+
+        // ── F2 · every emitter refuses a refused frame and calls nothing ──
+        function recHost(log) {
+          return new Proxy(
+            {},
+            {
+              get: function (_t, ns) {
+                if (ns === 'DexKernel') return null;
+                return new Proxy(
+                  {},
+                  {
+                    get: function (_u, fn) {
+                      return function () {
+                        log.push(String(ns) + '.' + String(fn));
+                        return { schema: {} };
+                      };
+                    }
+                  }
+                );
+              }
+            }
+          );
+        }
+        var EMIT = {
+          rr: 'emitRRNodeExport',
+          spo2: 'emitSpO2NodeExport',
+          hrv: 'emitSummaryNodeExport',
+          ppg: 'emitPpgNodeExport',
+          ecg: 'emitEcgNodeExport',
+          cgm: 'emitCgmNodeExport',
+          cpap: 'emitCpapNodeExport',
+          acc: 'emitAccNodeExport'
+        };
+        Object.keys(EMIT).forEach(function (st) {
+          var fn = SO[EMIT[st]];
+          if (typeof fn !== 'function') {
+            T.ok('F2 · SignalOrchestrate.' + EMIT[st] + ' is public', false);
+            return;
+          }
+          var refusedFrame = { signalType: st, kind: 'samples', usable: false, reason: 'planted-' + st, provenance: { adapter: 'so1-test' } };
+          var log = [];
+          var got = fn(refusedFrame, recHost(log));
+          T.eq(
+            'F2 · ' + EMIT[st] + ' answers a refused frame with its reason and calls no DSP',
+            JSON.stringify(got) + ' calls=' + log.length,
+            '{"refused":true,"reason":"planted-' + st + '"} calls=0'
+          );
+          var log2 = [];
+          var got2 = SO.emitNodeExport(refusedFrame, recHost(log2));
+          T.eq('F2 · emitNodeExport routes a refused ' + st + ' frame to the same refusal', JSON.stringify(got2) + ' calls=' + log2.length, '{"refused":true,"reason":"planted-' + st + '"} calls=0');
+        });
+        var logN = [];
+        T.eq('F2 · a null frame refuses with "no-frame"', JSON.stringify(SO.emitRRNodeExport(null, recHost(logN))) + ' calls=' + logN.length, '{"refused":true,"reason":"no-frame"} calls=0');
+        var logR = [];
+        T.eq(
+          'F2 · a refused frame with no reason names the state, never a borrowed reason',
+          JSON.stringify(SO.emitRRNodeExport({ signalType: 'rr', usable: false, provenance: {} }, recHost(logR))),
+          '{"refused":true,"reason":"frame-not-usable"}'
+        );
+        // control · a usable frame still reaches the DSP
+        var logU = [];
+        SO.emitRRNodeExport({ signalType: 'rr', kind: 'intervals', usable: true, intervals: [800, 810], tsMs: null, t0Ms: null, provenance: { adapter: 'so1-test' } }, recHost(logU));
+        T.eq('F2 control · a usable RR frame still reaches PulseDex.compute', logU.join(','), 'PulseDex.compute');
+        // ACC · the pair computes when either frame is usable
+        var accRef = { signalType: 'acc', usable: false, reason: 'planted-arm', site: 'arm', provenance: {} };
+        var accOk = { signalType: 'acc', usable: true, site: 'chest', samples: [{ x: 1 }], provenance: { adapter: 'so1-test', files: [] } };
+        var logA = [];
+        var gotA = SO.emitAccNodeExport({ signalType: 'acc', usable: false, reason: 'planted-chest', site: 'chest', provenance: {}, partner: accRef }, recHost(logA));
+        T.eq(
+          'F2 · ACC with no usable frame refuses with the frame reason and never calls MotionDex.compute({})',
+          JSON.stringify(gotA) + ' calls=' + logA.length,
+          '{"refused":true,"reason":"planted-chest"} calls=0'
+        );
+        var logB = [];
+        accRef.partner = null;
+        var arm = { signalType: 'acc', usable: false, reason: 'planted-arm', site: 'arm', provenance: { adapter: 'so1-test' }, partner: accOk };
+        try {
+          SO.emitAccNodeExport(arm, recHost(logB));
+        } catch (_e) {
+          /* the stub export is not a real one; only the call list matters */
+        }
+        T.eq('F2 control · ACC computes when the partner is usable', logB.join(','), 'MotionDex.compute,MotionDex.buildNodeExport');
+      }
+    );
 
     /* ════ Phase-9 GENERIC adapter → emit → schema-valid export — every signalType (PPGDEX-FOLLOWUPS §10) ════
      The recurring Phase-9 trap (brief §1 / §4 #2): each node's signal-orchestrate emit hands
