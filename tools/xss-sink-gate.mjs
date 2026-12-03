@@ -232,6 +232,12 @@ export const ALLOW = [
   },
   {
     file: 'ecgdex-app.js',
+    match: "$('poincareBody').innerHTML = UI.poincare",
+    reason:
+      'the Poincare scatter card, read when this diff gave the builder its gap mask. poincare (ecgdex-render.js) writes text in exactly two places, the two literal axis labels. Every other interpolated value is a number through toFixed(1) or a C.* colour constant, and the ellipse arm is guarded by a boolean. The four arguments are numbers and flags: r.poincareNN holds RR intervals, r.sd1 and r.sd2 are numbers or null, and r.poincareSplice holds 0/1 pair flags. So no filename and no other input string reaches the call.'
+  },
+  {
+    file: 'ecgdex-app.js',
     match: "$('hypnoBody').innerHTML = UI.hypnogram",
     reason:
       'the hypnogram card, read when this diff gave the builder its epoch width. hypnogram (ecgdex-render.js) writes text in exactly two places, the four literal level labels and the x-axis hour ticks through Number.toFixed(1). Every other interpolated value is a number through toFixed(1), or a C.* colour constant looked up BY the stage name through colOf, so the stage string itself never reaches the markup. `r.stages` holds {tMin, stage} pairs from stageSleep, so no filename and no other input string reaches the call.'

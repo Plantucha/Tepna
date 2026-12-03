@@ -117,6 +117,7 @@
       "representativeWindow": false,
       "representativeEpochIndex": null,
       "representativeEpochTMin": null,
+      "pairsExcludedForGaps": 0,
       "representativeWindowNote": "whole-record NN"
     },
     "frequency": {
