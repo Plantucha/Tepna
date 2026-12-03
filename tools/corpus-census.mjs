@@ -233,7 +233,10 @@ export function verdictObject(mode, payload, { name, root, path, commit, commitR
   const base = { gate: 'corpus-census', criterion, evidence: [path || `${collapseHome(String(root), home)}/`].filter(Boolean), tool: 'tools/corpus-census.mjs', commit, commitReason, at };
   if (mode === 'diff') {
     const moved = payload.added.length + payload.removed.length + payload.changed.length;
-    const population = { checked: payload.after, eligible: payload.after, excluded: 0 };
+    /* The diff compared the files that remain AND the files that left, so a diff that only removes
+       files still examined them. `after` alone read {0, 0, 0} over a SHORTFALL. */
+    const compared = payload.after + payload.removed.length;
+    const population = { checked: compared, eligible: compared, excluded: 0 };
     if (!payload.before) {
       return makeVerdict({
         ...base,
@@ -352,6 +355,8 @@ function selftest() {
   eq(v.status, 'SHORTFALL', 'a moved population is SHORTFALL — a corpus grows; that is not a failure');
   eq(/5 file\(s\) moved/.test(v.reason) && /n\/new0\.txt/.test(v.reason), true, '…and the reason names them');
   eq(verdictObject('diff', diff(m, rows), AT).status, 'PASS', 'an unmoved population is a PASS');
+  const rmOnly = verdictObject('diff', { added: [], removed: ['a.csv', 'b.csv'], changed: [], before: 2, after: 0 }, AT);
+  eq(rmOnly.status === 'SHORTFALL' && rmOnly.population.checked === 2 && rmOnly.population.eligible === 2, true, 'a diff that only removes files counts the removed files, never {0, 0, 0}');
   eq(verdictObject('diff', { added: [], removed: [], changed: [], before: 0, after: 0 }, AT).status, 'NOT_RUN', 'diffing against an empty manifest is NOT_RUN, never a pass');
   eq(verdictObject('write', m, AT).status, 'PASS', 'a written census over 3 files is a PASS');
   eq(verdictObject('write', manifest([], { root: '/c', glob: '*.nope', name: 'x' }), AT).status, 'NOT_RUN', 'an EMPTY census is NOT_RUN — "0 files" must not read as a clean census');
