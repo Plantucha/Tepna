@@ -84460,8 +84460,8 @@
       /* The #6443 shape: 31 PRs, listed newest-CREATED first. The OLDEST-created one merged LAST. */
       var base = Date.UTC(2026, 11, 2, 0, 0, 0);
       var list = [];
-      for (var i = 0; i < 31; i++) list.push({ number: 1000 - i, body: '', mergedAt: new Date(base - (i + 1) * 60000).toISOString() });
-      list[30] = { number: 970, body: 'Residue-fixed: 2020-01-07-a-b', mergedAt: new Date(base + 60000).toISOString() };
+      for (var i = 0; i < 31; i++) list.push({ number: 1000 - i, body: '', ms: base - (i + 1) * 60000, mergedAt: new Date(base - (i + 1) * 60000).toISOString() });
+      list[30] = { number: 970, body: 'Residue-fixed: 2020-01-07-a-b', ms: base + 60000, mergedAt: new Date(base + 60000).toISOString() };
       var top = nm(list, 30);
       T.eq('the window keeps 30 rows', top.length, 30);
       T.eq('the PR that merged last leads the window, though it was created first', top[0].number, 970);
@@ -84479,14 +84479,14 @@
       T.ok(
         'the window is newest first by merge time',
         top.every(function (x, k) {
-          return k === 0 || Date.parse(top[k - 1].mergedAt) >= Date.parse(x.mergedAt);
+          return k === 0 || top[k - 1].ms >= x.ms;
         })
       );
       var LED = ['| key | logged | source | defect | evidence | state |', '|---|---|---|---|---|---|', '| 2020-01-07-a-b | 2020-01-07 | `x.js` | **d.** | e | OPEN |'].join('\n');
       var NOW = base + 3600000;
       var mapIt = function (xs) {
         return xs.map(function (x) {
-          return { number: x.number, body: x.body, branch: '', mergedAtMs: Date.parse(x.mergedAt) };
+          return { number: x.number, body: x.body, branch: '', mergedAtMs: x.ms };
         });
       };
       T.eq(
