@@ -856,12 +856,43 @@ function landedElsewhereFor(wtPath, base = 'origin/main') {
     { base }
   );
 }
-/* One spelling of "this is the primary checkout", read by the list and by the removal path. */
-function isMainWt(w) {
-  return w.branch === 'main' || w.branch === 'master';
+/* One spelling of "this is the primary checkout", read by the list and by the removal path.
+   WD-1 A3 (Tern batch 108): the branch name alone missed a DETACHED primary, which read REMOVABLE.
+   The primary is now the FIRST tree in `git worktree list`: git always lists the main working tree
+   first, also on a detached HEAD. REPO_ROOT is not the test, because it is the location of the tool
+   that runs, so a copy run from a linked tree would call that tree the primary (decision #11940).
+   The branch test stays, so no tree the old rule kept goes. */
+export function isMainWt(w, wts) {
+  if (w.branch === 'main' || w.branch === 'master') return true;
+  return !!(wts && wts.length && path.resolve(w.path) === path.resolve(wts[0].path));
 }
-function dirtyCountFor(wtPath) {
-  return run('git', ['-C', wtPath, 'status', '--porcelain']).split('\n').filter(Boolean).length;
+/* WD-1 A1: `--untracked-files=all`, because `status.showUntrackedFiles=no` in a peer's config hid an
+   untracked only-copy file from a bare `--porcelain`, and the removal then ran. The flag overrides
+   the config, and `all` also counts each file inside an untracked directory. */
+export function dirtyCountFor(wtPath) {
+  return run('git', ['-C', wtPath, 'status', '--porcelain', '--untracked-files=all']).split('\n').filter(Boolean).length;
+}
+/* WD-1 A2: what the tree on disk is, as a NAMED state. A registered tree with no directory read
+   `dirty=-1`, which `Math.max(0, …)` turned into a clean count. A status read that fails refuses in
+   a sentence, never a stack.
+     { state: 'present', dirty } · { state: 'absent' } · { state: 'unreadable', why } */
+export function treeState(wtPath) {
+  if (!existsSync(wtPath)) return { state: 'absent' };
+  try {
+    return { state: 'present', dirty: dirtyCountFor(wtPath) };
+  } catch (e) {
+    return {
+      state: 'unreadable',
+      why: String((e && e.stderr) || (e && e.message) || e)
+        .trim()
+        .split('\n')[0]
+    };
+  }
+}
+/* The sentence a non-present tree prints, in the list and in the refusal alike. */
+export function treeStateWhy(ts) {
+  if (ts.state === 'absent') return 'the registered directory is absent, so nothing was measured (`git worktree prune` clears the entry)';
+  return `git status could not read the tree (${ts.why}), so nothing was measured`;
 }
 
 function main(argv) {
@@ -883,7 +914,12 @@ function main(argv) {
   if (argv.includes('--list')) {
     console.log(`DENOMINATOR: ${wts.length} worktree(s) registered`);
     for (const w of wts) {
-      const dirty = existsSync(w.path) ? dirtyCountFor(w.path) : -1;
+      const ts = treeState(w.path);
+      if (ts.state !== 'present') {
+        console.log(`keep       ${w.path}  [${w.branch ?? 'detached'}]  dirty=${ts.state} — ${treeStateWhy(ts)}`);
+        continue;
+      }
+      const dirty = ts.dirty;
       const pr = prFor(w.branch);
       const use = existsSync(w.path) ? usersOfPath(w.path) : { ok: true, users: [] };
       const unl = existsSync(w.path) && pr.state === 'MERGED' ? unlandedFor(w.path, pr.mergedAt) : undefined;
@@ -892,8 +928,8 @@ function main(argv) {
          goes and does it by hand, which is the failure the flag-naming note above already records once.
          `emptyOnly` keeps it to one rev-list per tree; `contained` stays behind --pushed, which a list
          never passes. */
-      const lnd = existsSync(w.path) && !isMainWt(w) && pr.state !== 'OPEN' ? pushedFor(w.path, w.branch, { emptyOnly: true }) : undefined;
-      const v = verdict({ prState: pr.state, dirtyCount: Math.max(0, dirty), isMain: isMainWt(w), inUse: use, unlanded: unl, landless: lnd, declared: declaredConsumers(w.path) });
+      const lnd = existsSync(w.path) && !isMainWt(w, wts) && pr.state !== 'OPEN' ? pushedFor(w.path, w.branch, { emptyOnly: true }) : undefined;
+      const v = verdict({ prState: pr.state, dirtyCount: dirty, isMain: isMainWt(w, wts), inUse: use, unlanded: unl, landless: lnd, declared: declaredConsumers(w.path) });
       console.log(`${v.ok ? 'REMOVABLE ' : 'keep      '} ${w.path}  [${w.branch ?? 'detached'}]  pr=${pr.state ?? '-'} dirty=${dirty} — ${v.why}`);
     }
     return 0;
@@ -925,6 +961,14 @@ function main(argv) {
     }
     const w = found.w;
     if (found.moved) console.log(`  ${t} is registered at ${w.path} (a wt-new root); that tree is the one judged`);
+    /* WD-1 A2 — measure the tree first. An absent directory or a failed status read refuses here in
+       a sentence, so no verdict is reached over a tree nobody measured. */
+    const ts = treeState(w.path);
+    if (ts.state !== 'present') {
+      console.error(`✕ REFUSE ${t}: ${treeStateWhy(ts)}`);
+      fail++;
+      continue;
+    }
     let pr;
     if (prArg) {
       const named = prByNumber(prArg);
@@ -951,8 +995,8 @@ function main(argv) {
     const land = pr.state === 'OPEN' ? undefined : pushedFor(w.path, w.branch, { emptyOnly: pr.state === 'MERGED' });
     const v = verdict({
       prState: pr.state,
-      dirtyCount: dirtyCountFor(w.path),
-      isMain: isMainWt(w),
+      dirtyCount: ts.dirty,
+      isMain: isMainWt(w, wts),
       inUse: usersOfPath(w.path),
       /* The same question the dashboard asks, from the same function, so the two cannot disagree. */
       declared: declaredConsumers(w.path),
@@ -1079,6 +1123,16 @@ if (process.argv.includes('--selftest') && isCliEntry(import.meta.url)) {
   }
   const wts = parseWorktrees('worktree /a\nHEAD abc\nbranch refs/heads/x\n\nworktree /b\nHEAD def\ndetached\n');
   assert(wts.length === 2 && wts[0].branch === 'x' && wts[1].branch === null, 'porcelain parse');
+  assert(isMainWt(wts[0], wts) && !isMainWt(wts[1], wts), 'the first listed tree is the primary on any branch, and a detached linked tree is not');
+  assert(
+    !isMainWt({ path: REPO_ROOT, branch: null }, [
+      { path: '/elsewhere', branch: null },
+      { path: REPO_ROOT, branch: null }
+    ]),
+    'the tree this tool runs from is not the primary unless git lists it first'
+  );
+  assert(treeState('/no/such/tree-wd1').state === 'absent', 'a registered tree with no directory is ABSENT, never a clean count');
+  assert(/absent/.test(treeStateWhy({ state: 'absent' })), 'and the refusal names the absent directory');
   /* ── the UNLANDED leg (row 2026-09-22-wt-done-merged-is-not-landed) ───────────────────────────
      MERGED + clean + idle was the whole verdict, and it is satisfied by a branch whose PR merged
      and which then kept committing. Asserted directly, including the back-compat case: a caller

@@ -98340,6 +98340,71 @@
       T.ok("--list from outside any repository reads the tool's own repository", /DENOMINATOR: \d+ worktree\(s\) registered/.test(l.stdout), l.stdout + l.stderr);
     });
 
+    /* WD-1 (Tern batch 108) — wt-done measures the tree it would remove, whatever the local config says.
+       A1: a bare `status --porcelain` obeys `status.showUntrackedFiles=no`, so an untracked only-copy
+       file counted 0 and the removal ran. A2: a registered tree with no directory read as clean.
+       A3: the primary checkout was known by its branch name alone, so a detached primary read
+       REMOVABLE. This group drives the real git commands against a temp repository. */
+    group('wt-done — the tree count ignores a hiding config, an absent tree is named, and a detached primary stays (WD-1)', 'tools · wt-done · tree-state', function (T) {
+      var W = env.wtDone;
+      if (!env.nodeSpawnSync || !env.nodeFs || !env.nodeOs || !W || typeof W.treeState !== 'function') {
+        T.skip('needs Node child_process and tools/wt-done.mjs — not available in the browser lane', 'the group drives real git against a temp repository, and the browser lane has no child_process');
+        return;
+      }
+      var fs = env.nodeFs,
+        pathMod = env.nodePath;
+      var repo = fs.mkdtempSync(pathMod.join(env.nodeOs.tmpdir(), 'wtdone-state-'));
+      function git() {
+        var a = Array.prototype.slice.call(arguments);
+        return env.nodeSpawnSync('git', ['-C', repo, '-c', 'user.name=T', '-c', 'user.email=t@e', '-c', 'commit.gpgsign=false'].concat(a), { encoding: 'utf8' });
+      }
+      var init = git('init', '-q', '-b', 'main');
+      if (init.status !== 0) {
+        T.ok('git init -b runs here', false, String(init.stderr || '').split('\n')[0]);
+        return;
+      }
+      fs.writeFileSync(pathMod.join(repo, 'a.txt'), 'base\n');
+      git('add', 'a.txt');
+      git('commit', '-q', '-m', 'base');
+
+      // ── A1 · a config that hides untracked files hides nothing from the count ──
+      T.eq('control · a clean tree counts 0', W.dirtyCountFor(repo), 0);
+      git('config', 'status.showUntrackedFiles', 'no');
+      fs.mkdirSync(pathMod.join(repo, 'handoffs'));
+      fs.writeFileSync(pathMod.join(repo, 'handoffs', 'only-copy.md'), 'the only copy\n');
+      var bare = git('status', '--porcelain');
+      T.eq('control · the config is live: a bare status shows nothing', String(bare.stdout).trim(), '');
+      T.eq('A1 · the untracked only-copy file still counts', W.dirtyCountFor(repo), 1);
+      fs.writeFileSync(pathMod.join(repo, 'handoffs', 'second.md'), 'x\n');
+      T.eq('A1 · each file inside an untracked directory counts', W.dirtyCountFor(repo), 2);
+      T.eq('A1 · treeState reads the same count', JSON.stringify(W.treeState(repo)), '{"state":"present","dirty":2}');
+
+      // ── A2 · an absent or unreadable tree is a named state, never a count ──
+      var gone = pathMod.join(repo, 'no-such-tree');
+      T.eq('A2 · a tree with no directory reads absent', JSON.stringify(W.treeState(gone)), '{"state":"absent"}');
+      T.ok('A2 · and its sentence says nothing was measured', /absent, so nothing was measured/.test(W.treeStateWhy(W.treeState(gone))), W.treeStateWhy(W.treeState(gone)));
+      var notRepo = fs.mkdtempSync(pathMod.join(env.nodeOs.tmpdir(), 'wtdone-notrepo-'));
+      var ur = W.treeState(notRepo);
+      T.eq('A2 · a directory git cannot read is unreadable, not clean', ur.state, 'unreadable');
+      T.ok(
+        'A2 · the refusal is one sentence that names the git error',
+        /^git status could not read the tree \(.+\), so nothing was measured$/.test(W.treeStateWhy(ur)) && !/\n/.test(W.treeStateWhy(ur)),
+        W.treeStateWhy(ur)
+      );
+
+      // ── A3 · the primary is known by its path ──
+      var wts = [
+        { path: repo, branch: null },
+        { path: pathMod.join(repo, '..', 'linked'), branch: null }
+      ];
+      T.eq('A3 · a DETACHED primary (listed first) is the primary', W.isMainWt(wts[0], wts), true);
+      T.eq('A3 control · a detached linked tree is not', W.isMainWt(wts[1], wts), false);
+      T.eq('A3 control · the checkout this tool runs from is not the primary unless git lists it first', W.isMainWt({ path: W.REPO_ROOT, branch: null }, wts), false);
+      T.eq('A3 control · a tree on main is still the primary by name', W.isMainWt({ path: '/elsewhere', branch: 'main' }, wts), true);
+      fs.rmSync(repo, { recursive: true, force: true });
+      fs.rmSync(notRepo, { recursive: true, force: true });
+    });
+
     /* Row 2026-11-04-wt-done-removes-a-tree-over-a-commit-stamped-before-the-merge. `unlandedFor`
        counts commits STAMPED after the merge, so a commit written minutes BEFORE it and never pushed
        counts zero, and the tool removed the only checkout where its files existed.
