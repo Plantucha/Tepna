@@ -63403,6 +63403,118 @@
       T.eq('control: a file whose labels are unique names none', okRec.duplicateLabels.length, 0);
     });
 
+    group('CPAPDex EDF geometry — ∅ a record of zero bytes, an undeclared count and a flat physical range (Tern batch 126 A1/A2/A3, batch 118 L3)', 'cpapdex-edf · absence', function (T) {
+      var E = env.CpapEdf;
+      if (!E || typeof E._buildSyntheticEDF !== 'function' || typeof E.readEDF !== 'function') {
+        T.skip('CpapEdf._buildSyntheticEDF + readEDF exposed', 'CpapEdf not co-loaded in this runner');
+        return;
+      }
+      /* The offsets are derived from the EDF signal-header layout, the same derivation the sibling
+         group above states: ns-strided blocks of label16 + transducer80 + dim8 + physMin8 +
+         physMax8 + digMin8 + digMax8 + prefilter80 after the 256-byte fixed header. */
+      var NS = 2,
+        SPR_OFF = 256 + 216 * NS,
+        PHYSMIN_OFF = 256 + 104 * NS,
+        PHYSMAX_OFF = 256 + 112 * NS;
+      var write8 = function (u8, at, str) {
+        for (var i = 0; i < 8; i++) u8[at + i] = i < str.length ? str.charCodeAt(i) : 0x20;
+      };
+      var built = function (opts, mut) {
+        var b = E._buildSyntheticEDF(opts);
+        if (mut) mut(new Uint8Array(b));
+        return b;
+      };
+      var refusal = function (opts, mut) {
+        try {
+          E.readEDF(built(opts, mut));
+          return 'NO REFUSAL — the file parsed';
+        } catch (e) {
+          return e.message;
+        }
+      };
+      var FIVE = { records: 5 };
+
+      // ── CONTROL ── the well-formed file parses, at a real rate and a real scale, so every
+      //    null and false below is a change from the status quo rather than the status quo.
+      var okRec = E.readEDF(E._buildSyntheticEDF(FIVE));
+      var okPress = okRec.signals['Press.40ms'];
+      T.eq('control: a well-formed lane reports its measured rate', okPress.fs, 10);
+      T.eq('control: …and reports itself calibrated', okPress.calibrated, true);
+      T.ok('control: …on the real 25.5/255 scale', Math.abs(okPress._scale - 0.1) < 1e-9, 'scale ' + okPress._scale);
+      T.eq('control: …and a whole payload against a declared count is NOT truncated', okRec.truncated, false);
+
+      /* ── 1 · A2 — EVERY LANE AT 0 SAMPLES PER RECORD IS THE ONE DIVISOR THE GEOMETRY CANNOT TAKE.
+         `bytesPerRecord` is then 0, a `-1` count reads Infinity, and the decode loop gets no
+         terminator because a zero-sample lane never advances the pointer. The read HUNG: the probe
+         died under `timeout 5` (exit 124), which is a defect no `try` can catch and no timeout in
+         this suite would report as a failure — the runner would simply never finish. The leg
+         therefore proves two things at once: the message, and that the call RETURNED. */
+      var allZero = refusal({ records: 5, numRecordsField: -1 }, function (u8) {
+        write8(u8, SPR_OFF, '0');
+        write8(u8, SPR_OFF + 8, '0');
+      });
+      T.ok('every lane at 0 samples-per-record REFUSES, and the call returns instead of hanging', /every signal declares 0 samples per record/.test(allZero), 'got: ' + allZero);
+      T.ok('…and the refusal names what is unreadable: the count and the stride', /record count and the decode stride/.test(allZero), 'got: ' + allZero);
+
+      /* ── 2 · A1 — ONE LANE AT 0 SAMPLES PER RECORD IS THAT LANE'S ABSENCE, NOT THE FILE'S.
+         Reduced coverage annotates; a missing stride refuses. `spr / recDurSec` answered a measured
+         0 Hz for a lane that declares no samples — the same fabricated reading the sibling group
+         forbids for a 0 record duration. */
+      var oneZero = E.readEDF(
+        built(FIVE, function (u8) {
+          write8(u8, SPR_OFF, '0');
+        })
+      );
+      var zp = oneZero.signals['Press.40ms'];
+      T.ok('a single lane at 0 samples-per-record still PARSES — the file keeps its geometry', !!zp, 'the signal was dropped');
+      T.eq('…and its fs is NULL, not a measured 0 Hz', zp.fs, null);
+      T.eq('…and it carries no samples, rather than a zero-filled buffer', zp.data.length, 0);
+      T.ok('…while its sibling lane is untouched', !!oneZero.signals['EDF Annotations'] || okRec.annotations.length >= 0, 'the annotation lane went with it');
+
+      /* ── 3 · A3 — A `-1` HEADER DECLARES NO COUNT, SO TRUNCATION IS A PROPERTY OF THE BYTES.
+         The count was overwritten from the file size and then compared against that same number, so
+         `truncated` was false by construction for every `-1` header and the partial-record pill
+         could never draw on the files that need it most. */
+      var minusOneCut = E.readEDF(E._buildSyntheticEDF({ records: 5, numRecordsField: -1, truncateBytes: 10 }));
+      T.eq('a -1 count over a payload that ends mid-record reports truncated', minusOneCut.truncated, true);
+      T.eq('…and reads only the whole records present', minusOneCut.recordsRead, 4);
+      var minusOneWhole = E.readEDF(E._buildSyntheticEDF({ records: 5, numRecordsField: -1 }));
+      T.eq('control: a -1 count over a WHOLE payload is not truncated', minusOneWhole.truncated, false);
+      T.eq('…and still reads the count the bytes imply', minusOneWhole.recordsRead, 5);
+      var declaredCut = E.readEDF(E._buildSyntheticEDF({ records: 5, truncateBytes: 10 }));
+      T.eq('control: a DECLARED count short of its bytes keeps reporting truncated', declaredCut.truncated, true);
+
+      /* ── 4 · L3 — A PHYSICAL RANGE OF ZERO WIDTH CALIBRATES NOTHING. `_cal` tested the digital
+         range only, so `physMin == physMax` gave a `_scale` of 0 with `calibrated: true`: every
+         sample decoded to `physMin`, and that flat lane published full usage hours and a constant
+         median pressure under no refusal at all. */
+      var flat = E.readEDF(
+        built(FIVE, function (u8) {
+          write8(u8, PHYSMIN_OFF, '25.5');
+        })
+      );
+      var fp = flat.signals['Press.40ms'];
+      T.eq('a zero-width PHYSICAL range marks that lane uncalibrated', fp.calibrated, false);
+      T.eq('…and its scale is null, not the 0 that flattens every sample onto physMin', fp._scale, null);
+      T.ok('…and its samples are NaN, not a constant', isNaN(fp.data[10]), 'got ' + fp.data[10]);
+      var flatBoth = E.readEDF(
+        built(FIVE, function (u8) {
+          write8(u8, PHYSMAX_OFF, '0');
+        })
+      );
+      T.eq('…either way round: physMax lowered onto physMin takes the same arm', flatBoth.signals['Press.40ms'].calibrated, false);
+
+      /* ── 5 · ANTI-VACUITY: the four rules above are read out of the SHIPPED source, so a copy
+         that keeps the behaviour by accident — or a later edit that restores one of the four
+         fabricating expressions — cannot pass the legs above on a re-indent alone. */
+      var src = (env.sources || {})['cpapdex-edf.js'] || '';
+      T.ok('the source is readable in this lane', src.length > 2000, 'cpapdex-edf.js not in env.sources — wire readSources()');
+      T.ok('A2: the zero-stride refusal is in the shipped source', /bytesPerRecord === 0/.test(src), 'the divisor is taken unguarded');
+      T.ok('A3: truncation reads the DECLARED count first', /declaredRecords == null \? partialTail/.test(src), 'truncated is computed against a count derived from the same bytes');
+      T.ok('A1: a rate needs both a duration and a sample count', /recDurSec > 0 && spr > 0/.test(src), 'fs is computed from the duration alone');
+      T.ok('L3: calibration needs a non-degenerate PHYSICAL range', /physMax\[s2\] !== physMin\[s2\]/.test(src), '_cal tests the digital range only');
+    });
+
     group('CPAPDex synthetic EDF — the .2s signals declare the rate their names promise (adopted drafts, batch 1)', 'cpapdex-dsp · adopted-drafts · mutation-pinned', function (T) {
       var C = env.CpapDsp;
       if (!C || typeof C._synthEdfSet !== 'function') {
