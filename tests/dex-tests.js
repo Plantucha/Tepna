@@ -29063,11 +29063,30 @@
         /if\s*\(ringClock\)\s*artefact\.ringClock\s*=\s*ringClock/.test(tb),
         'the block is added unconditionally — every existing arrival JSON gets a null field'
       );
-      /* Header-only sidecars are treated as absent, matching `writeArrival`'s own \`if (!rows.length)\` posture. */
+      /* Tern batch 46 T-2 CHANGED THIS PIN DELIBERATELY. It held "a header-only sidecar returns null",
+         which made a matched sidecar with no row in the night read exactly like no sidecar at all. The
+         reader now REFUSES with what it saw, and `null` means only that no sidecar file matched.
+         `--selftest` executes both cases on planted files; these pins hold the shape in source. */
+      var _rcBody = (/function\s+readRingClockLog\s*\([\s\S]*?\n\}/.exec(tb) || [''])[0];
       T.ok(
-        "…a header-only sidecar returns null (matches writeArrival's empty-arrival posture)",
-        /if\s*\(!rows\.length\)\s*return\s*null/.test(tb),
-        'header-only sidecars would attach an empty ringClock block instead of being treated as absent'
+        '…a sidecar with no row in the night REFUSES with rowsSeen and a reason (Tern b46 T-2)',
+        /if\s*\(!rows\.length\)\s*\{[\s\S]{0,400}?refused[\s\S]{0,400}?rowsSeen/.test(_rcBody) && !/if\s*\(!rows\.length\)\s*return\s*null/.test(_rcBody),
+        'an empty-window sidecar returns null again — it reads like a night with no ring at all'
+      );
+      T.ok('…and publishes filesRead beside filesMatched', /filesMatched:\s*files\.length,\s*filesRead/.test(_rcBody), 'filesRead or filesMatched dropped from the roll-up');
+      /* The roll-up must run BEFORE the PMD-arrival gate: a ring night with no PMD row still carries it. */
+      var _waBody = (/function\s+writeArrival\s*\([\s\S]*?\n\}/.exec(tb) || [''])[0];
+      var _rcAt = _waBody.search(/const\s+ringClock\s*=/),
+        _gateAt = _waBody.search(/if\s*\(!rows\)/);
+      T.ok(
+        '…writeArrival computes ringClock before its PMD-row gate (Tern b46 T-2)',
+        _rcAt > 0 && _gateAt > 0 && _rcAt < _gateAt,
+        'ringClock is computed after `if (!rows)` — a ring night with no PMD row loses its roll-up'
+      );
+      T.ok(
+        '…the fold prints the examined ring-clock count every run, not only on a disagreement',
+        /\nconsole\.log\(ringClockFoldLine\(arrivalRead\)\)/.test(tb),
+        'the examined count is gone or conditional — "0 disagreements" and "nothing examined" print the same silence'
       );
     });
 
