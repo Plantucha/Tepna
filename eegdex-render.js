@@ -708,6 +708,8 @@
       cw = (CH.W - P.l - P.r) / bks.length,
       body = frameOf(H, nb + ' Hz', '0 Hz') + xTicks(H, n, sp.epochSec, summary.t0Ms),
       absentCols = 0,
+      partialCols = 0,
+      refusedEpochs = 0,
       cells = 0;
     /* ONE GROUP PER LEVEL, so the fill and the opacity are written ten times rather than once per
        rect. The merged runs of an 8 h night number in the hundreds, and those two attributes cost
@@ -727,6 +729,10 @@
         lv = [],
         withBins = 0;
       for (e = from; e < to; e++) if (rows[e].bins) withBins++;
+      /* F1 (Tern batch 128) — a column with one refused epoch of eight still paints, so the note counts
+         the refused EPOCHS and the columns that average over a refusal, beside the column count. */
+      refusedEpochs += to - from - withBins;
+      if (withBins && withBins < to - from) partialCols++;
       if (!withBins) {
         var why = rows[from].reason || 'no-spectrum';
         absentCols++;
@@ -799,6 +805,12 @@
           ' of ' +
           bks.length +
           ' columns carry no spectrum and are drawn in their own reason’s colour. ' +
+          refusedEpochs +
+          ' of ' +
+          n +
+          ' epochs carry no spectrum; ' +
+          partialCols +
+          ' painted columns average over at least one of them. ' +
           cells +
           ' rects paint the rest, merged from ' +
           (bks.length - absentCols) * nb +
@@ -859,6 +871,7 @@
        with no spectrum, so `meanOf` drops it and an all-absent group stays null. */
     var series = {},
       ymx = 0,
+      refusedCols = 0,
       drawn = 0;
     for (j = 0; j < BAND_ORDER.length; j++) {
       k = BAND_ORDER[j];
@@ -871,6 +884,15 @@
       var pts = [];
       for (i = 0; i < bks.length; i++) {
         v = meanOf(vals, bks[i][0], bks[i][1]);
+        /* F2 (Tern batch 128) — a column holding a refused epoch is null, so the line lifts over it
+           rather than averaging the rest as if the group were whole. */
+        for (var ge = bks[i][0]; ge < bks[i][1]; ge++) {
+          if (vals[ge] == null) {
+            v = null;
+            if (j === 0) refusedCols++;
+            break;
+          }
+        }
         if (v != null && v > ymx) ymx = v;
         pts.push(v);
       }
@@ -914,7 +936,11 @@
           num(ymx, 1) +
           ' %. The five are independent shares of (0, ' +
           sp.ceilHz +
-          '] Hz power and do not sum to 100 %. A line LIFTS over a group whose every epoch is absent, because a segment drawn across it would claim a share this night never measured.'
+          '] Hz power and do not sum to 100 %. A line LIFTS over a group that holds any absent epoch (' +
+          refusedCols +
+          ' of ' +
+          bks.length +
+          ' groups), because a segment drawn across it would claim a share this night never measured.'
       ) +
       '</p>'
     );
@@ -1112,12 +1138,22 @@
        the export, which is where a reader can hold them. */
     var tickD = {};
     for (i = 0; i < ev.length; i++) {
-      kk = STAGE_DEPTH[ev[i].stage] == null ? 'wake' : ev[i].stage;
+      /* F3 (Tern batch 128) — a detection with no stage is NOT a wake detection. It takes its own key
+         and is drawn in the absence grey below, with a title naming the absence. */
+      kk = STAGE_DEPTH[ev[i].stage] == null ? (ev[i].stage == null ? 'absent' : 'wake') : ev[i].stage;
       tickD[kk] = (tickD[kk] || '') + 'M' + sxSec(ev[i].atSec).toFixed(1) + ',' + (detRow - 7) + 'v8';
     }
     for (ki = 0; ki < stageKeys.length; ki++) {
       kk = stageKeys[ki];
       if (tickD[kk]) body += '<path d="' + tickD[kk] + '" fill="none" stroke="' + (STAGE_COLOR[kk] || C.dim) + '" stroke-width="1.1"/>';
+    }
+    if (tickD.absent) {
+      body +=
+        '<path d="' +
+        tickD.absent +
+        '" fill="none" stroke="' +
+        C.dim +
+        '" stroke-width="1.1" opacity=".6"><title>Detections with no stage: the hypnogram holds no scored epoch there, so no stage is claimed.</title></path>';
     }
     body += tx(P.l - 5, detRow - 1, 'found', 'end');
     var planted = truth && truth.spindles ? truth.spindles : null;

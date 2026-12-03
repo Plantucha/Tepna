@@ -197,13 +197,26 @@
       run = 1,
       railRun = 0,
       i;
+    /* A2 (Tern batch 112) — a flat run is counted at its FULL length, across the window edge. A 0.6 s
+       run split 0.3 s and 0.3 s by an epoch edge fell under the 0.5 s limit on both sides and read as
+       signal. The limit is tested on the whole run; only the samples INSIDE the window are counted,
+       the way `eegQualityCensus` counts a run over the whole record. The look-behind and look-ahead
+       stop at the limit, so a long run costs no more than one limit's worth of samples. */
+    var lead = 0,
+      trail = 0;
+    if (from > 0 && from < to && isFinite(sig[from])) {
+      for (i = from - 1; i >= 0 && lead < flatLimit && sig[i] === sig[from]; i--) lead++;
+    }
+    if (to < sig.length && to > from && isFinite(sig[to - 1])) {
+      for (i = to; i < sig.length && trail < flatLimit && sig[i] === sig[to - 1]; i++) trail++;
+    }
     for (i = from; i < to; i++) {
       var v = sig[i],
         ok = isFinite(v);
       if (ok) finite++;
       if (i > from && ok && v === sig[i - 1]) run++;
       else {
-        if (run >= flatLimit) {
+        if (run + (i - run === from ? lead : 0) >= flatLimit) {
           flatSamples += run;
           flatRuns++;
         }
@@ -218,7 +231,7 @@
         railRun = 0;
       }
     }
-    if (run >= flatLimit) {
+    if (run + (to - run === from ? lead : 0) + (isFinite(sig[to - 1]) ? trail : 0) >= flatLimit) {
       flatSamples += run;
       flatRuns++;
     }
@@ -818,7 +831,13 @@
     }
     /* The twelve architecture numbers come from ONE function over the stage series, so the four
        this engine published before unit B and the eight it adds now cannot drift apart. */
-    var archPair = sleepArchitecture(stages),
+    /* A1 (Tern batch 112) — the architecture reads the series AFTER the hypnogram nulls it. `stages`
+       is the fit's raw answer, so an epoch the table refused over a hole still counted as a scored
+       stage in TST, SE, the shares and the latencies. */
+    var staged = hypnogram.map(function (h) {
+      return h.stage;
+    });
+    var archPair = sleepArchitecture(staged),
       arch = archPair.arch;
 
     return {
@@ -837,6 +856,8 @@
       architecture: arch,
       /* ∅ · one entry per architecture key that is null, each naming its own reason. */
       architectureAbsence: archPair.absence,
+      /* The epochs the architecture did NOT count, so TST and SE read against a stated denominator. */
+      architectureUnscoredEpochs: nNull,
       /* The SWA fall across NREM stretches, measured over the per-epoch bands this function
          already computed, so the night is spectrally analysed exactly once. */
       swa: swaTrend(bands, stages),
@@ -2801,6 +2822,7 @@
     nightPlan: nightPlan,
     epochAbsence: epochAbsence,
     sleepArchitecture: sleepArchitecture,
+    epochRunShares: epochRunShares,
     swaTrend: swaTrend,
     remPeriodSpans: remPeriodSpans,
     detectSpindles: detectSpindles,
