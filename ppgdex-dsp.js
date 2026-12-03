@@ -6694,6 +6694,60 @@
       });
       if (channelStability) channelStability.polarityFlipped = polarityFlipped;
     }
+    /* A2 — THE INTERVAL'S TIME IS ONE CHANNEL'S FOOT, AND THE VOTE THAT CERTIFIED THE BEAT NEVER
+       CHECKED IT (Tern batch 64 A2, `ext:shrike-outbox/ABS-ppgdex-consensus.md` section A2).
+       `cons.peaks` carries a channel vote. `cons.feet` is `refineFeet` on the ONE reference channel,
+       so a reference LED that loses its pulse moves foot times while every voted peak holds, and the
+       spine arbiter downstream sees nothing: both spines still repair almost nothing over such a run.
+       Measured on a 300-beat synthetic (`tests/dex-tests.js`, plant P7): a flat 6 s run on the
+       reference LED moved no voted peak, left `ppiSpine` at 'foot', and displaced 3 feet by up to
+       1.9 s. The same plant on a non-reference LED moved nothing (plant P8).
+       §∅ — A BEAT WITH NO PULSE ON THE CHANNEL THAT TIMES IT IS NOT A MEASUREMENT. It leaves the
+       fiducial list by the SAME path §3's gap beat takes, so §4's `bridged` marks the interval that
+       spans it and the clean-interval mask excludes it. The record then carries `refFlatBeats`,
+       `refFlatPct` and `refFlatReason`, so a shorter beat train states its own cause.
+       WHAT THIS DOES NOT REPAIR, and it is measured: rMSSD reads 6.3 ms on plant P7 either side of
+       the exclusion, because `correctRR` already rejected the wild intervals those feet produced.
+       The residual belongs to a SECOND mechanism — the band-pass recovery past the end of a
+       pulse-less stretch displaces the next feet by ~40 ms with normal amplitude — and it is logged
+       as residue rather than answered by a constant fitted to this plant. A foot rebuilt from the
+       voted peak and a median foot-to-peak offset was measured too: it also published 6.3 ms, and it
+       invents an offset the record never carried.
+       A RUN DECIDES, NEVER A VALUE: the floor is a fraction of the record's own median beat
+       amplitude, so a dim LED is not a flat one, and one low beat is not a dropout. */
+    const REF_FLAT_FRAC = 0.15; // of the record's own median beat amplitude
+    const REF_FLAT_MIN_RUN = 3; // consecutive beats — one low beat is a beat
+    const refFlatSet = new Set();
+    let refFlatReason = null;
+    {
+      const nB = cons.peaks.length;
+      const amp = [];
+      for (let k = 0; k < nB; k++) {
+        const ip = Math.round(cons.peaks[k]),
+          ifo = Math.round(cons.feet[k]);
+        const a = ip >= 0 && ip < bp.length && ifo >= 0 && ifo < bp.length ? Math.abs(bp[ip] - bp[ifo]) : null;
+        amp.push(Number.isFinite(a) ? a : null);
+      }
+      const aMed = median(amp.filter((a) => a != null && a > 0));
+      const aFloor = aMed > 0 ? REF_FLAT_FRAC * aMed : null;
+      const flat = amp.map((a) => (aFloor == null ? false : a == null || a < aFloor));
+      for (let k = 0; k < nB; ) {
+        if (!flat[k]) {
+          k++;
+          continue;
+        }
+        let j = k;
+        while (j < nB && flat[j]) j++;
+        if (j - k >= REF_FLAT_MIN_RUN) for (let m = k; m < j; m++) refFlatSet.add(m);
+        k = j;
+      }
+    }
+    const refFlatBeats = refFlatSet.size;
+
+    const refFlatPct = cons.peaks.length > 0 ? (100 * refFlatBeats) / cons.peaks.length : null;
+    if (refFlatBeats > 0)
+      refFlatReason =
+        'the reference channel lost its pulse over ' + refFlatBeats + ' beat(s), so those beats left the fiducial list, and every interval that bridges them is excluded from the clean mask';
     // A beat whose foot→peak span touches a rejected sentinel is a GAP, not a measurement — its
     // timing would rest on held values. Drop it. This is the same discipline the 3-LED path applies
     // to a 1-of-3 beat: dropped, never median-filled, never interpolated.
@@ -6701,9 +6755,10 @@
     /* §4 — per-INTERVAL: true where the interval BRIDGES one or more beats §3 removed. Null until a
        drop actually happens, so a file with no gap allocates nothing and behaves exactly as before. */
     let bridged = null;
-    if (rec.gap) {
-      const bad = gapBeats(cons.peaks, cons.feet, rec.gap);
-      nGapBeats = bad.size;
+    if (rec.gap || refFlatBeats > 0) {
+      const bad = rec.gap ? gapBeats(cons.peaks, cons.feet, rec.gap) : new Set();
+      nGapBeats = bad.size; // GAP beats only — A2's pulse-less beats carry their own count
+      for (const k of refFlatSet) bad.add(k);
       if (bad.size) {
         /* A dropped beat leaves its two surviving NEIGHBOURS adjacent in the array but NOT adjacent in
            TIME — the interval between them silently spans the removed beat and reads ~2x true. That
@@ -7608,6 +7663,11 @@
          still has a waveform; a record whose every channel scored null never picked a reference, and
          the banner's "ch0 (best SNR)" was a rank with no measurement behind it. */
       channel: sel.scored ? sel.idx : null,
+      /* A2 — THE EXPORT NAMES THE CHANNEL THE FEET CAME FROM. `channel` is the SCORER's pick, and
+         `harmonicOutlierRefIdx` may move the reference off it, so the two answer different questions.
+         A consumer that reads an interval needs the second one. */
+      footChannel: keepIdx[refIdxUsed] != null ? keepIdx[refIdxUsed] : null,
+      footChannelReason: sel.scored ? null : 'no channel carried a scoreable window, so the feet rode the layout’s first channel',
       channelScores: sel.scores,
       channelReason: sel.scored ? null : 'no channel carried a scoreable window — the analysis ran on the layout’s first channel, which is a position, not a measured best',
       disp: bp,
@@ -7729,6 +7789,8 @@
       // not just the winner's: the loser's rate is the most discriminating number the node has, and a
       // consumer that throws it away cannot re-derive it. `correctionRate` above is the WINNING spine's.
       //   ppiSpine            'foot' (default) | 'peak' (single-channel feet displaced by the voted spine)
+      //   refFlatBeats        beats whose reference-channel pulse went flat (A2), with refFlatPct
+      //                       and refFlatReason — they left the fiducial list, so nBeats excludes them
       //   ppiAgreementPct     how closely the two corrected medians agree (100 = the halves concur)
       //   ppiCorrFootPct      correctRR repair rate on the foot spine   ┐ the arbiter's own evidence —
       //   ppiCorrPeakPct      correctRR repair rate on the peak spine   ┘ a coherent series needs few
@@ -7739,6 +7801,9 @@
       // on records where all 3 LEDs mis-detect — bimodal, with nothing in between. These four fields are
       // what let that consumer make the call with evidence instead of a guess.
       ppiSpine,
+      refFlatBeats,
+      refFlatPct: refFlatPct == null ? null : Math.round(refFlatPct * 10) / 10,
+      refFlatReason,
       ppiAgreementPct: ppiAgreement == null ? null : Math.round(100 * ppiAgreement),
       ppiCorrFootPct: r1n(_rateFoot),
       ppiCorrPeakPct: r1n(_ratePeak),
@@ -9574,6 +9639,12 @@
            subtracted from one. */
         droppedBeatClusters: nz(r.nDroppedBeats),
         ppiSpine: r.ppiSpine || null,
+        /* A2 — THE SPINE'S MIXED STATE TRAVELS WITH ITS COUNT AND ITS CAUSE. `mixed` without the
+           count tells a consumer nothing about how much of the record moved. */
+        refFlatReason: r.refFlatReason || null,
+        refFlatBeats: nz(r.refFlatBeats),
+        refFlatPct: nz(r.refFlatPct),
+        footChannel: nz(r.footChannel),
         ppiAgreementPct: nz(r.ppiAgreementPct),
         ppiCorrFootPct: nz(r.ppiCorrFootPct),
         ppiCorrPeakPct: nz(r.ppiCorrPeakPct),
