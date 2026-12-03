@@ -86154,7 +86154,7 @@
         var j2 = jt(PG.replace('18:00:00Z', '18:01:30Z'), f2.fresh, null);
         T.ok('a standing alert collapses to a count', !/\nALERT #7/.test(j2.text) && /1 standing alert\(s\) unchanged/.test(j2.text));
         var j3 = jt(PG.replace('18:00:00Z', '18:03:00Z'), f2.fresh, j2.body);
-        T.eq('a pass that changed nothing prints one line', j3.text, 'pr-walker pass 2020-01-07T18:03:00Z · unchanged\n');
+        T.eq('a pass that changed nothing prints one line', j3.text, 'pr-walker pass 2020-01-07T18:03:00Z · unchanged · open 1\n');
         T.ok('CONTROL: a changed row prints the full body', /\n#7 ready green/.test(jt(PG.replace('red      required red: test', 'green    green, current'), f2.fresh, j2.body).text));
       } else T.skip('journal dedup wired', 'pwFreshAlerts absent in this lane');
 
@@ -86285,7 +86285,11 @@
         T.eq('a blocked pane waits on a person', pwk(wM, wAt('blocked', 5), w1.next, wMin(60)).posts.length, 0);
         T.eq('an unread herdr wakes nobody', pwk(wM, null, w1.next, wMin(60)).posts.length, 0);
         T.eq('an old merge wakes nobody', pwk(wM, wAt('done', 5), {}, wMin(121)).next[7], 'old');
-        T.eq('an unread merge time wakes nobody', pwk([{ number: 7, body: wM[0].body, mergedAtMs: null }], wAt('done', 5), {}, wMin(1)).next[7], 'old');
+        T.eq(
+          'an unread merge time is recorded as nothing, never the permanent old (WK-2 A2)',
+          pwk([{ number: 7, body: wM[0].body, mergedAtMs: null }], wAt('done', 5), {}, wMin(1)).next[7],
+          undefined
+        );
         T.eq(
           'an agent outside the rig set is never planned',
           Object.keys(pwk([{ number: 8, body: 'Fleet-Session: Shrike', mergedAtMs: T0 }], [{ name: 'shrike', status: 'done', seq: 1 }], {}, wMin(1)).next).length,
