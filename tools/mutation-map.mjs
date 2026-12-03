@@ -69,10 +69,14 @@ export const sha16 = (s) => createHash('sha256').update(String(s)).digest('hex')
  * one copy serves all of them. The in-tree path is kept as a fallback so existing caches keep
  * working and nothing has to be migrated in a hurry.
  */
-export function sharedStatePath(root, name) {
+export function sharedStatePath(root, name, commonFn = (r) => execFileSync('git', ['rev-parse', '--git-common-dir'], { cwd: r, encoding: 'utf8' }).trim()) {
   const out = [];
   try {
-    const common = execFileSync('git', ['rev-parse', '--git-common-dir'], { cwd: root, encoding: 'utf8' }).trim();
+    /* `commonFn` is the test seam, LAST and optional, so every existing caller is unchanged. Git
+       answers this question two ways: `.git` from the main checkout, and an ABSOLUTE path from a
+       linked worktree. One of the two branches below is unreachable in any single checkout, which
+       is why the selftest injects the reader rather than reading this tree (Tern batch 19, C3). */
+    const common = commonFn(root);
     if (common) out.push(join(common.startsWith('/') ? common : join(root, common), 'tepna-mutation', name));
   } catch {
     /* not a git checkout ⇒ no shared location; the in-tree path below still works */
@@ -312,6 +316,37 @@ function selftest() {
   ck('sharedStatePath is general, not map-specific', /tepna-mutation\/worklist\.json$/.test(sharedStatePath(process.cwd(), 'worklist.json')[0]), true);
   ck('…and always offers the legacy in-tree path as a fallback', /\.mutation-sweeps\/worklist\.json$/.test(sharedStatePath(process.cwd(), 'worklist.json')[1]), true);
   ck('mapCandidates is now just one caller of it', mapCandidates(process.cwd())[0], sharedStatePath(process.cwd(), MAP_BASENAME)[0]);
+  /* 🔴 THE LINKED-WORKTREE BRANCH, injected (Tern batch 19, C3). The whole point of the shared path
+     is that a linked worktree resolves it to the same place as the main checkout. Git answers an
+     ABSOLUTE path there, and a plain `join(root, common, …)` would nest that answer under the
+     worktree, which hands every tool a private cache that reads as a cold start. */
+  ck(
+    'an absolute common dir is used WHOLE, never nested under the worktree',
+    sharedStatePath('/tmp/wt54', 'per-group.json', () => '/home/u/Tepna/.git')[0],
+    '/home/u/Tepna/.git/tepna-mutation/per-group.json'
+  );
+  ck('a relative common dir joins the root it was read from', sharedStatePath('/tmp/wt54', 'per-group.json', () => '.git')[0], '/tmp/wt54/.git/tepna-mutation/per-group.json');
+  ck(
+    'a reader that throws leaves only the legacy in-tree path',
+    sharedStatePath('/tmp/wt54', 'per-group.json', () => {
+      throw new Error('not a checkout');
+    }),
+    ['/tmp/wt54/.mutation-sweeps/per-group.json']
+  );
+  ck(
+    'an empty answer is no shared location, never the root itself',
+    sharedStatePath('/tmp/wt54', 'per-group.json', () => ''),
+    ['/tmp/wt54/.mutation-sweeps/per-group.json']
+  );
+  /* 🔴 THE HASH WIDTH IS THE IDENTITY (Tern batch 19, C2). `buildIdentity` stores these, and a
+     narrower projection weakens every stamp comparison above while every assertion stays green.
+     The known answer is what pins the width AND the algorithm together. */
+  ck('sha16 is 16 hex characters of sha256, by known answer', sha16('x'), '2d711642b726b044');
+  ck(
+    '…and the width is the same for every input',
+    [sha16(''), sha16('a'.repeat(4096))].map((h) => h.length),
+    [16, 16]
+  );
 
   /* `all N selftests passed` is the form tools/selftest-all.mjs parses for a COUNT; a bare
      'all green' is recognised but countless, and a count is what makes a silent drop from 30
