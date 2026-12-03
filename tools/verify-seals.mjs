@@ -152,7 +152,9 @@ function bagInfo(entries) {
   return info;
 }
 
-async function checkManifest(entries, name) {
+/* ∅ ONE PARSER for the hash walk and for the listing checks, so a tagmanifest line reads the same
+   way in both. It hashes nothing, which is what lets a listing check run before the Oxum arithmetic. */
+function manifestPaths(entries, name) {
   if (!entries[name]) throw new SealRefused('zip', `${name} missing`);
   let text;
   try {
@@ -160,15 +162,31 @@ async function checkManifest(entries, name) {
   } catch {
     throw new SealRefused('zip', `${name} is not UTF-8`);
   }
+  const want = {};
   for (const line of text.split('\n')) {
     if (!line.trim()) continue;
     const i = line.indexOf('  ');
     if (i < 0) throw new SealRefused('zip', `${name}: unparseable line`);
-    const want = line.slice(0, i),
-      path = line.slice(i + 2);
+    want[line.slice(i + 2)] = line.slice(0, i);
+  }
+  return want;
+}
+
+/* ∅ A CONSENT FIELD READS `yes`, `no`, or an absence. Every other value is a refusal, never a fold
+   to null: `yes` and `maybe` are different answers, and one of the two is no token. */
+function consentToken(raw, where) {
+  if (raw == null) return null;
+  if (raw === 'null') return null; // the `bag-info.txt` spelling of an absence (§∅)
+  if (raw === 'yes' || raw === 'no') return raw;
+  throw new SealRefused('consent', `${where} says ${JSON.stringify(raw)}, and the format defines "yes" and "no" only`);
+}
+
+async function checkManifest(entries, name) {
+  const want = manifestPaths(entries, name);
+  for (const path of Object.keys(want)) {
     if (!entries[path]) throw new SealRefused(`manifest:${path}`, `listed in ${name} but absent from the bag`);
     const got = hex(await sha256(entries[path]));
-    if (got !== want) throw new SealRefused(`manifest:${path}`, `SHA-256 ${got.slice(0, 12)}… does not match ${want.slice(0, 12)}…`);
+    if (got !== want[path]) throw new SealRefused(`manifest:${path}`, `SHA-256 ${got.slice(0, 12)}… does not match ${want[path].slice(0, 12)}…`);
   }
 }
 
@@ -213,17 +231,36 @@ export async function unseal(blob, { cardKey, pinnedFingerprint, knownRevision =
     throw new SealRefused('payload', 'AES-GCM tag does not verify');
   }
   const entries = unzip(plain);
+  /* ∅ A TAG FILE THE TAGMANIFEST DOES NOT LIST CARRIES NO HASH. `checkManifest` walks the
+     tagmanifest's own keys, so a tagmanifest that omits `manifest-sha256.txt` left the manifest
+     unhashed, and all three readers printed ok. This check hashes nothing, so the Oxum arithmetic
+     below is still the first completeness test. */
+  const tags = manifestPaths(entries, 'tagmanifest-sha256.txt');
+  for (const f of ['bag-info.txt', 'manifest-sha256.txt']) {
+    if (!(f in tags)) throw new SealRefused('manifest', `${f} is not listed in tagmanifest-sha256.txt`);
+  }
   const info = bagInfo(entries);
   const files = {};
   for (const [k, v] of Object.entries(entries)) if (k.startsWith('data/')) files[k.slice(5)] = v;
   const got = `${Object.values(files).reduce((n, v) => n + v.length, 0)}.${Object.keys(files).length}`;
   if ((info['Payload-Oxum'] ?? '') !== got) throw new SealRefused('oxum', `Payload-Oxum says ${info['Payload-Oxum']}, data/ holds ${got} — checked before any hashing`);
+  /* ∅ A BAG WITH NO STREAM VERIFIED NOTHING. `0.0` equals `0.0`, so the Oxum check above passes a
+     payload that holds no data file, and this reader printed ok over 0 streams. */
+  if (Object.keys(files).length === 0) throw new SealRefused('payload', 'the bag holds no stream');
   await checkManifest(entries, 'tagmanifest-sha256.txt');
+  /* ∅ AN UNLISTED STREAM OPENS UNHASHED. `checkManifest` walks the keys of the UNTRUSTED manifest,
+     so a file in `data/` with no manifest line was never hashed, and this CLI exited 0 with ok. The
+     key sets must agree in BOTH directions: `checkManifest` names a listed path absent from the bag,
+     and the loop below names a present path the manifest omits. */
+  const want = manifestPaths(entries, 'manifest-sha256.txt');
+  for (const name of Object.keys(files)) {
+    if (!(`data/${name}` in want)) throw new SealRefused(`manifest:data/${name}`, 'present in data/ and not listed in manifest-sha256.txt');
+  }
   await checkManifest(entries, 'manifest-sha256.txt');
-  const consent = header.consent === 'yes' || header.consent === 'no' ? header.consent : null; // absent ⇒ null, never "no"
+  const consent = consentToken(header.consent, 'the clear header');
   // The header MIRRORS bag-info's consent (format §2). Two answers to one question is a seal that was
   // assembled wrong, and a reader must not pick either: refuse by name (plant 8).
-  const inBag = info['Tepna-Research-Consent'] === 'yes' || info['Tepna-Research-Consent'] === 'no' ? info['Tepna-Research-Consent'] : null;
+  const inBag = consentToken(info['Tepna-Research-Consent'], 'bag-info.txt');
   if (inBag !== consent) throw new SealRefused('consent', `clear header says ${JSON.stringify(consent)} but bag-info.txt says ${JSON.stringify(inBag)}`);
   return { header, consent, bagInfo: info, files };
 }
