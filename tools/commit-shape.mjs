@@ -97,6 +97,7 @@ export function verdictOf({ status, rows, flagged, reason }) {
             rootZeroByte: {
               scanned: rootRows.length,
               clean: rootRows.filter((r) => r.verdict === 'clean').length,
+              unmeasured: rootRows.filter((r) => r.verdict === 'unmeasured').length,
               notApplicable: rootRows.filter((r) => r.verdict === 'not-applicable').length,
               baseline: rootRows.filter((r) => r.verdict === 'baseline').length,
               exempt: rootRows.filter((r) => r.verdict === 'exempt').length,
@@ -175,14 +176,22 @@ export function classify(commit) {
   const files = commit?.files ?? [];
   const subject = commit?.subject ?? '';
 
-  const deletesChangeset = files.some((f) => f.status.startsWith('D') && f.path.startsWith('changes/'));
+  /* A RENAME OUT OF changes/ REMOVES A CHANGESET TOO (Tern batch 109 A5). `--name-status` names a
+     rename by its NEW path, so `R100 changes/x.md → docs/x.md` read as a docs/ add, and the commit
+     left the population as clean. `from` carries the old path for an R or C row. */
+  const leavesChanges = (f) =>
+    (f.status.startsWith('D') && f.path.startsWith('changes/')) || (f.status.startsWith('R') && String(f.from || '').startsWith('changes/') && !f.path.startsWith('changes/'));
+  const deletesChangeset = files.some(leavesChanges);
   if (!deletesChangeset) {
     return { verdict: 'not-applicable', reason: 'deletes no changeset', outsideDeletions: 0, ledgerTouched: 0 };
   }
 
   const outsideDeletions = files.filter((f) => f.status.startsWith('D') && !f.path.startsWith('changes/')).length;
+  /* A TOUCHED LEDGER IS NOT A VERSION BUMP (Tern batch 109 A4). When the I/O layer read the version
+     before and after (`versionBumped`), an unmoved version leaves the release short. `versionBumped`
+     omitted ⇒ the caller did not read it, and the touched-file rule stays. */
   const touched = new Set(files.map((f) => f.path));
-  const ledgerTouched = LEDGER.filter((p) => touched.has(p)).length;
+  const ledgerTouched = commit?.versionBumped === false ? 0 : LEDGER.filter((p) => touched.has(p)).length;
 
   // A release deletes ONLY changesets and ALWAYS bumps the version. Both, not either:
   // the accident satisfied neither, and requiring both is what gives 0 false positives.
@@ -201,7 +210,8 @@ export function classify(commit) {
 
   const why = [];
   if (outsideDeletions > 0) why.push(`${outsideDeletions} deletion(s) outside changes/`);
-  if (ledgerTouched < LEDGER.length) why.push(`ledger ${ledgerTouched}/${LEDGER.length} — no version bump`);
+  if (commit?.versionBumped === false) why.push('the ledger moved, but suite.manifest.json#version did not');
+  else if (ledgerTouched < LEDGER.length) why.push(`ledger ${ledgerTouched}/${LEDGER.length} — no version bump`);
   return { verdict: 'FLAGGED', reason: why.join('; '), outsideDeletions, ledgerTouched };
 }
 
@@ -242,10 +252,15 @@ export function classifyRootAdd(commit) {
 
   /* `size === null` means the I/O layer could not read the blob (a dangling or rewritten object).
      It is NOT treated as zero: a detector that cannot measure must not convict — §∅, absence is not
-     a value. Such a commit reads 'clean' here and the unreadable path is named in the reason. */
+     a value. Such a commit reads 'unmeasured' below, never 'clean', and the reason names the path. */
   const unreadable = rootAdds.filter((f) => f.size == null).map((f) => f.path);
   const empty = rootAdds.filter((f) => f.size === 0).map((f) => f.path);
 
+  /* AN UNREAD SIZE IS NOT A CLEAN ONE (Tern batch 109 A6). The summary line counts `clean` as "every
+     top-level add carries bytes", so a commit with an unread blob reads `unmeasured`, never `clean`. */
+  if (empty.length === 0 && unreadable.length) {
+    return { verdict: 'unmeasured', reason: `${unreadable.length} top-level add(s) with no size read: ${unreadable.join(', ')}`, rootAdds: rootAdds.length, emptyRootAdds: [] };
+  }
   if (empty.length === 0) {
     return {
       verdict: 'clean',
@@ -279,26 +294,63 @@ const git = (args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 6
 /** Read one commit into the shape `classify` expects. */
 export function readCommit(sha) {
   const subject = git(['log', '-1', '--format=%s', sha]).trim();
-  const out = git(['show', '--name-status', '--format=', '-m', '--first-parent', sha]);
-  const files = [];
-  for (const line of out.split('\n')) {
-    const parts = line.split('\t');
-    if (parts.length < 2) continue;
-    const path = parts[parts.length - 1];
+  /* `-z` (Tern batch 109 A6): without it git QUOTES a path that holds a special byte, and the quoted
+     form went to `cat-file` as the blob name, which failed, so the size read null. */
+  const files = parseNameStatusZ(git(['show', '--name-status', '-z', '--format=', '-m', '--first-parent', sha]));
+  for (const f of files) {
+    const path = f.path;
     /* SIZE only for top-level adds — the only files `classifyRootAdd` can convict, and a blob read per
        file over all history would be the expensive way to learn nothing. `null` on an unreadable blob,
        never 0: a detector that cannot measure must not convict (§∅). */
-    let size = null;
-    if (parts[0].startsWith('A') && !path.includes('/')) {
+    if (f.status.startsWith('A') && !path.includes('/')) {
       try {
-        size = Number(git(['cat-file', '-s', `${sha}:${path}`]).trim());
+        f.size = Number(git(['cat-file', '-s', `${sha}:${path}`]).trim());
       } catch {
-        size = null;
+        f.size = null;
       }
     }
-    files.push({ status: parts[0], path, size });
   }
-  return { sha, subject, files };
+  const commit = { sha, subject, files };
+  /* A4: read the version on both sides only for a commit that removes a changeset, the only kind a
+     release can be. `undefined` when either side cannot be read: the pure core then keeps its rule. */
+  if (files.some((f) => (f.status.startsWith('D') && f.path.startsWith('changes/')) || (f.status.startsWith('R') && String(f.from || '').startsWith('changes/')))) {
+    try {
+      const v = (rev) => JSON.parse(git(['show', `${rev}:suite.manifest.json`])).version;
+      const before = v(`${sha}^`);
+      const after = v(sha);
+      if (before != null && after != null) commit.versionBumped = before !== after;
+    } catch {
+      /* unreadable on either side: not measured, so not decided */
+    }
+  }
+  return commit;
+}
+
+/** Parse `git show --name-status -z` into [{status, path, from?, size}]. R and C rows carry two paths. */
+export function parseNameStatusZ(out) {
+  const tok = String(out).split('\0');
+  const files = [];
+  for (let i = 0; i < tok.length; ) {
+    const status = tok[i].trim();
+    if (!status) {
+      i += 1;
+      continue;
+    }
+    if (/^[RC]/.test(status)) {
+      if (i + 2 < tok.length) files.push({ status, from: tok[i + 1], path: tok[i + 2], size: null });
+      i += 3;
+    } else {
+      if (i + 1 < tok.length) files.push({ status, path: tok[i + 1], size: null });
+      i += 2;
+    }
+  }
+  return files;
+}
+
+/** A3: a --range that holds 0 commits examined nothing, so it refuses. → a sentence, or null. */
+export function rangeRefusal(range, commitCount) {
+  if (range && commitCount === 0) return `the range ${range} holds 0 commits, so the scan examined nothing`;
+  return null;
 }
 
 /**
@@ -345,7 +397,7 @@ export function selftest() {
   // 6 · AN UNREADABLE BLOB IS NOT A CONVICTION (§∅). `size: null` means the size could not be measured;
   //     treating it as 0 would convict on absence.
   const unknown = classifyRootAdd({ subject: 'chore: whatever', files: [A('Mystery', null)] });
-  ok(unknown.verdict === 'clean', 'an unreadable size does not convict');
+  ok(unknown.verdict === 'unmeasured', 'an unreadable size does not convict, and it does not read clean (Tern batch 109 A6)');
   const byB = verdictOf({
     status: 'FAIL',
     rows: [],
@@ -355,7 +407,7 @@ export function selftest() {
     reason: 'root'
   });
   ok(byB.status === 'FAIL' && byB.population.checked === 2 && byB.population.eligible === 2, 'a FAIL by the root detector alone reads over the rows that detector examined, never {0, 0, 0}');
-  ok(/unreadable/.test(unknown.reason), 'and the unreadable path is named in the reason');
+  ok(/no size read: Mystery/.test(unknown.reason), 'and the unreadable path is named in the reason');
 
   /* 7 · EVERY BASELINE ENTRY IS AN ANCESTOR OF HEAD — REACHABILITY, not resolvability.
    *     `rev-parse --verify` was the first version of this leg and it was too weak: it passes for a sha
@@ -410,6 +462,34 @@ export function selftest() {
     ok(na.result === null && na.population.eligible === 0, 'NOT_APPLICABLE carries a null result, as the contract wants');
   }
 
+  /* ── Tern batch 109 CS-2 ── */
+  {
+    const D = (path) => ({ status: 'D', path, size: null });
+    const ledger = LEDGER.map((p) => M(p));
+    // A3 · a range with 0 commits refuses; a range with commits can decide.
+    ok(/0 commits/.test(rangeRefusal('a..a', 0) || ''), 'A3 · a --range with 0 commits refuses, never a ✓ over nothing');
+    ok(rangeRefusal('a..b', 3) === null && rangeRefusal(null, 0) === null, 'A3 CONTROL · a range with commits, and a whole-history scan, decide');
+    // A4 · a deleted ledger is not a bump, and an unmoved version is not one either.
+    ok(classify({ subject: 'release: v9', files: [D('changes/x.md'), ...ledger] }).verdict === 'release', 'A4 CONTROL · changesets plus a moved ledger is a release');
+    const still = classify({ subject: 'x', versionBumped: false, files: [D('changes/x.md'), ...ledger] });
+    ok(still.verdict === 'FLAGGED' && /did not/.test(still.reason), 'A4 · a touched ledger with an unmoved version is FLAGGED and says so');
+    ok(classify({ subject: 'release: v9', versionBumped: true, files: [D('changes/x.md'), ...ledger] }).verdict === 'release', 'A4 CONTROL · a moved version is a release');
+    // A5 · a rename out of changes/ removes a changeset.
+    const ren = { status: 'R100', from: 'changes/x.md', path: 'docs/x.md', size: null };
+    ok(classify({ subject: 'x', files: [ren] }).verdict === 'FLAGGED', 'A5 · a changeset renamed out of changes/ joins the population, and is not clean');
+    ok(
+      classify({ subject: 'x', files: [{ status: 'R100', from: 'changes/x.md', path: 'changes/y.md', size: null }] }).verdict === 'not-applicable',
+      'A5 CONTROL · a rename inside changes/ removes no changeset'
+    );
+    // A6 · -z parsing keeps a special path verbatim, and an unread size is not clean.
+    const z = parseNameStatusZ('\nA\0Data Unifier.html\0R087\0changes/a.md\0docs/a.md\0M\0caf\u00e9.md\0');
+    ok(
+      z.length === 3 && z[0].path === 'Data Unifier.html' && z[1].from === 'changes/a.md' && z[1].path === 'docs/a.md' && z[2].path === 'caf\u00e9.md',
+      'A6 · -z output parses to verbatim paths, with both sides of a rename'
+    );
+    ok(classifyRootAdd({ subject: 'x', files: [A('README.md', null)] }).verdict === 'unmeasured', 'A6 · a top-level add with no size read is UNMEASURED, never clean');
+    ok(classifyRootAdd({ subject: 'x', files: [A('README.md', 12)] }).verdict === 'clean', 'A6 CONTROL · a measured non-empty add is clean');
+  }
   /* The summary line `selftest-all.mjs` parses — `all <N> selftests passed`, with N COUNTED. A new tool
      may not join UNPARSEABLE_RATCHET, and the count is that script's whole added value: a suite
      silently shrinking from 12 assertions to 3 is visible only here, since CI reads PASS either way. */
@@ -446,6 +526,23 @@ function main() {
     process.exit(2);
   }
 
+  if (range) {
+    let count = null;
+    try {
+      count = Number(git(['rev-list', '--count', range]).trim());
+    } catch (e) {
+      count = null;
+      process.stderr.write(`commit-shape: REFUSING — cannot count the commits in ${range}: ${String(e.message || e).split('\n')[0]}\n`);
+      if (asJson) process.stdout.write(`${JSON.stringify(verdictOf({ status: 'NOT_RUN', rows: [], reason: `cannot count the commits in ${range}` }), null, 1)}\n`);
+      process.exit(2);
+    }
+    const refusal = rangeRefusal(range, count);
+    if (refusal) {
+      process.stderr.write(`commit-shape: REFUSING — ${refusal}.\n`);
+      if (asJson) process.stdout.write(`${JSON.stringify(verdictOf({ status: 'NOT_RUN', rows: [], reason: refusal }), null, 1)}\n`);
+      process.exit(2);
+    }
+  }
   const shas = git(args).split('\n').filter(Boolean);
 
   // THE SECOND POPULATION: commits that ADD a top-level file. The exclude pathspec below drops every
@@ -530,6 +627,7 @@ function main() {
     if (!flagged.length) process.stdout.write('  ✓ no commit carries the blanket-add / ref-move shape\n');
     process.stdout.write(`commit-shape · ${rootRows.length} commit(s) adding a top-level file\n`);
     process.stdout.write(`  clean (every top-level add carries bytes)   : ${rootRows.filter((r) => r.verdict === 'clean').length}\n`);
+    process.stdout.write(`  unmeasured (a top-level add with no size)   : ${rootRows.filter((r) => r.verdict === 'unmeasured').length}\n`);
     process.stdout.write(`  declared historical baseline               : ${rootRows.filter((r) => r.verdict === 'baseline').length}\n`);
     process.stdout.write(`  FLAGGED (0-byte add at the repo root)      : ${rootFlagged.length}\n`);
     for (const f of rootRows.filter((r) => r.verdict === 'baseline')) process.stdout.write(`    - ${f.sha}  ${f.reason}\n`);
