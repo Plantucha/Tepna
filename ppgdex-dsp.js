@@ -3265,21 +3265,79 @@
   //  re-derived on the reference channel so PPI stays foot-to-foot on the best waveform.
   //    perChannel : [{ bp, peaks, feet }, …]  (1..3 channels)
   //    refIdx     : reference channel index (best windowed SNR, §2)
-  //  → { peaks, feet, agree:[frac∈{2/3,3/3} per kept beat|null], clusters:[{s,nAgree}],
-  //      nDropped, kept33, kept22, singleChannel }
+  //  → { peaks, feet, agree:[nAgree/nVoters per kept beat|null], clusters:[{s,nAgree}],
+  //      nDropped (CLUSTERS, not beats), kept33, kept22, singleChannel, nVoters }
+  //    `nVoters` counts the channels whose own detector placed beats at a plausible cadence (A1).
+  //    Fewer than two voters takes the single-channel path, whatever `nCh` says.
   // ════════════════════════════════════════════════════════════════════════
+  /* A1 — A DEAD COLUMN IS NOT A VOTER (Tern batch 64, `ext:shrike-outbox/ABS-ppgdex-consensus.md`).
+     `nCh` counted every distinct waveform, so one live LED beside two flat columns still needed
+     `nAgree >= 2`. Every beat fell to the 1-of-3 drop, and the record then reported no pulse
+     population at all. A channel votes only when its OWN detector placed beats at a plausible
+     CADENCE. The test reads the MEDIAN inter-peak interval, never a count over the record: a channel
+     that carries half a dropout-heavy night keeps its vote, where a count-over-duration test strikes
+     it off for the dropout alone. `PPGDEX-MULTICHANNEL-FUSION-2026-07-18-BRIEF.md` names this test as
+     absent in its middle-case residue; a monotonic ramp places its peaks at no cadence, so it fails
+     here.
+     §∅ — THE TEST REFUSES A MEASURED CADENCE, NEVER AN UNMEASURABLE ONE. Three states, not two:
+     a column with NO peak places nothing and certifies nothing, so it never votes; a column with ONE
+     peak placed a beat and carries no interval, so no cadence exists to judge and the column stays in
+     the vote UNJUDGED; a column with two or more peaks is judged on its median interval. A record
+     shorter than two beat periods lands in the middle state, and an earlier draft of this test read
+     its one honest beat as a dead column and emptied the spine. */
+  const CONS_VOTER_MIN_PEAKS = 2; // one interval is the smallest cadence a column can carry
+  const CONS_VOTER_BPM_MIN = 30;
+  const CONS_VOTER_BPM_MAX = 220;
+  function _consVoterOk(pks, fs) {
+    if (!pks || pks.length === 0) return false; // placed nothing ⇒ certifies nothing
+    if (pks.length < CONS_VOTER_MIN_PEAKS || !(fs > 0)) return true; // no interval ⇒ no cadence to refuse
+    const dd = [];
+    for (let k = 1; k < pks.length; k++) dd.push(pks[k] - pks[k - 1]);
+    const md = median(dd);
+    if (!(md > 0)) return false;
+    const bpm = (60 * fs) / md;
+    return bpm >= CONS_VOTER_BPM_MIN && bpm <= CONS_VOTER_BPM_MAX;
+  }
   function consensusBeats(perChannel, refIdx, fs) {
     const nCh = perChannel.length;
     const refBp = perChannel[refIdx].bp;
-    // single channel (companion LEDs unavailable) → no consensus possible: pass the
-    // reference channel's own beats through, agreement unknown (null ⇒ ribbon hidden).
-    if (nCh < 2) {
-      const pk = perChannel[refIdx].peaks.slice();
-      return { peaks: pk, feet: perChannel[refIdx].feet.slice(), agree: pk.map(() => null), clusters: pk.map((s) => ({ s, nAgree: 1 })), nDropped: 0, kept33: 0, kept22: 0, singleChannel: true };
+    const voter = perChannel.map((pc) => _consVoterOk(pc && pc.peaks, fs));
+    let nVoters = 0,
+      lastVoter = -1;
+    for (let c = 0; c < voter.length; c++)
+      if (voter[c]) {
+        nVoters++;
+        lastVoter = c;
+      }
+    /* NO VOTER AT ALL ⇒ NO BEAT POPULATION. An all-zero or railed record places a few spurious
+       peaks on every column, and the old code reached the honest answer the long way: each cluster
+       carried one channel, so the 1-of-N drop emptied the spine. Passing the reference channel's
+       own peaks through here would publish beats that record never had, so this path answers with
+       the same empty spine and says no vote ran. */
+    if (nVoters === 0) return { peaks: [], feet: [], agree: [], clusters: [], nDropped: 0, kept33: 0, kept22: 0, singleChannel: true, nVoters: 0 };
+    // single channel (companion LEDs unavailable), or one voter → no consensus possible: pass that
+    // channel's own beats through, agreement unknown (null ⇒ ribbon hidden). The reference is the
+    // best-SNR pick, which on a record with ONE plausible column can be a column that placed no
+    // cadence at all, so the voter is the only honest source here.
+    if (nCh < 2 || nVoters < 2) {
+      const src = voter[refIdx] ? refIdx : lastVoter;
+      const pk = perChannel[src].peaks.slice();
+      return {
+        peaks: pk,
+        feet: perChannel[src].feet.slice(),
+        agree: pk.map(() => null),
+        clusters: pk.map((s) => ({ s, nAgree: 1 })),
+        nDropped: 0,
+        kept33: 0,
+        kept22: 0,
+        singleChannel: true,
+        nVoters
+      };
     }
     const tol = Math.max(1, Math.round(0.05 * fs)); // ±50 ms agreement window
     const ev = [];
     for (let c = 0; c < nCh; c++) {
+      if (!voter[c]) continue; // a non-voter certifies nothing, so its peaks raise no agreement
       const pks = perChannel[c].peaks;
       for (let k = 0; k < pks.length; k++) ev.push({ s: pks[k], c });
     }
@@ -3288,10 +3346,9 @@
     // the next beat is ≥ refr(0.3 s) away, so a tol(50 ms) window cleanly splits heartbeats.
     const rawPeaks = [],
       rawAgree = [],
+      rawN = [],
       clusters = [];
-    let nDropped = 0,
-      kept33 = 0,
-      kept22 = 0;
+    let nDropped = 0;
     let i = 0;
     while (i < ev.length) {
       const chans = {};
@@ -3314,26 +3371,42 @@
       clusters.push({ s: cs, nAgree });
       if (nAgree >= 2) {
         rawPeaks.push(cs);
-        rawAgree.push(nAgree / nCh);
-        if (nAgree >= 3) kept33++;
-        else kept22++;
+        /* A3 — THE DENOMINATOR IS THE VOTER COUNT, NOT THE COLUMN COUNT. `nAgree / nCh` published
+           2/3 = 67 for a beat both live LEDs certified beside one dead column, and 67 EQUALS the
+           epoch gate's floor, so a unanimous pair sat on the pass/fail line. Over the voters the
+           same beat reads 2/2 = 100, and the tie is gone. */
+        rawAgree.push(nAgree / nVoters);
+        rawN.push(nAgree);
       } else nDropped++;
       i = j;
     }
     // enforce refractory on the merged spine (a boundary split could double a beat)
     const refr = Math.round(fs * 0.3);
     const peaks = [],
-      agree = [];
+      agree = [],
+      nAgreeKept = [];
     for (let k = 0; k < rawPeaks.length; k++) {
       if (peaks.length && rawPeaks[k] - peaks[peaks.length - 1] < refr) {
         if (refBp[rawPeaks[k]] > refBp[peaks[peaks.length - 1]]) {
           peaks[peaks.length - 1] = rawPeaks[k];
           agree[agree.length - 1] = rawAgree[k];
+          nAgreeKept[nAgreeKept.length - 1] = rawN[k];
         }
       } else {
         peaks.push(rawPeaks[k]);
         agree.push(rawAgree[k]);
+        nAgreeKept.push(rawN[k]);
       }
+    }
+    /* A7 — COUNT THE KEPT BEATS AFTER THE MERGE. The counters ran inside the cluster loop, so a
+       boundary split that this merge then folded into ONE beat was counted TWICE, and
+       `ledAgree3of3Pct` read a share over a population no field publishes. The merge is also where a
+       2-of-3 cluster can replace a 3-of-3 one, which the old order could not see. */
+    let kept33 = 0,
+      kept22 = 0;
+    for (let k = 0; k < nAgreeKept.length; k++) {
+      if (nAgreeKept[k] >= 3) kept33++;
+      else kept22++;
     }
     let T = Math.round(fs * 0.85);
     if (peaks.length > 2) {
@@ -3343,7 +3416,7 @@
       if (md > 0) T = Math.round(md);
     }
     const feet = refineFeet(refBp, peaks, T);
-    return { peaks, feet, agree, clusters, nDropped, kept33, kept22, singleChannel: false };
+    return { peaks, feet, agree, clusters, nDropped, kept33, kept22, singleChannel: false, nVoters };
   }
   /* §∅ — AN ABSENCE REACHES ITS OWN WINDOW, NEVER THE WHOLE TAIL. NaN is the fleet's absence form
      inside a typed array (`new Float64Array(M).fill(NaN)`), so a non-finite sample is reachable
@@ -7105,7 +7178,15 @@
        clean-beat share two lines below refuses with its own cause; the mean now answers the same way.
        A record whose beats ALL scored zero keeps its measured 0 and its grade. */
     const meanSQI = sqi.length ? r2(mean(sqi)) : null;
-    const meanSQIReason = sqi.length ? null : 'no beats were detected — no pulse population to score';
+    /* A1 — TWO ABSENCES, TWO CAUSES. A record whose channels placed beats that the vote then
+       dropped is NOT a record with no pulse population, and the old single reason said it was. The
+       voter test above keeps a live LED beside dead columns, so the remaining case is a genuine
+       disagreement between voters, which the count of dropped clusters measures. */
+    const meanSQIReason = sqi.length
+      ? null
+      : cons.nDropped > 0
+        ? 'no beat survived the 3-LED vote — ' + cons.nDropped + ' cluster(s) carried one voter only'
+        : 'no beats were detected — no pulse population to score';
     const cleanBeats = sqi.filter((s) => s >= 0.5).length;
     /* §∅ — A SHARE OF NO BEATS IS UNMEASURED, NOT 0 %. `sqi` holds one entry per detected beat, so an
        empty array means the detector placed NO beats: a record with no pulse population, not a record
@@ -7673,6 +7754,10 @@
       // left every other assertion green, because ledAgreementPct is gated on `singleChannel` and
       // never consults the vector, while beatSQI silently swapped axes.)
       beatConfidenceAxis: cons.singleChannel ? 'cadence' : 'led',
+      /* A8 — `led` WITHOUT THE VOTER COUNT IS HALF AN ANSWER. The axis says a vote ran; it never
+         said how many channels stood in it, and a 2-voter vote is weaker than a 3-voter one at the
+         same `ledAgreementPct`. Published beside the axis, so one read gives both. */
+      ledVoterCount: cons.nVoters != null ? cons.nVoters : null,
       nDroppedBeats: cons.nDropped,
       // ── FINGER SITE (PPGDEX-O2RING-FINGER-SITE) ──
       // `site` is a layout fact from the parser ('wrist' 3-LED Verity | 'finger' 1-channel O2Ring),
@@ -9476,6 +9561,18 @@
            reconstruct, and an unconditional `null` key would restamp every golden to say nothing. */
         ...(r.correctionRateReason ? { correctionRateReason: r.correctionRateReason } : {}),
         ledAgreementPct: nz(r.ledAgreementPct),
+        /* A8 — THE SHARE TRAVELS WITH ITS DENOMINATOR. `ledAgreementPct` is a share of the VOTERS,
+           so a 67 % over two voters and a 67 % over three are different facts, and the export carried
+           no way to tell them apart. The count rides beside the share for the same reason the drop
+           count does below: the Integrator reads THIS export, not `analyze`. */
+        ledVoterCount: nz(r.ledVoterCount),
+        /* A5 — THE DROP COUNT NEVER REACHED THE EXPORT THE INTEGRATOR READS. `analyze` holds
+           `nDroppedBeats` and the summary export publishes it; this one did not, so a consumer
+           weighing `ledAgreementPct` could not see how much the vote threw away. NAMED FOR ITS
+           UNIT: it counts the CLUSTERS the vote refused. One cluster is one candidate beat that
+           fewer than two voters placed, so the number is not a beat count and must not be
+           subtracted from one. */
+        droppedBeatClusters: nz(r.nDroppedBeats),
         ppiSpine: r.ppiSpine || null,
         ppiAgreementPct: nz(r.ppiAgreementPct),
         ppiCorrFootPct: nz(r.ppiCorrFootPct),
