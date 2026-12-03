@@ -1075,6 +1075,7 @@
       "firstT0Ms": 1779169322000,
       "lastT0Ms": 1781674922000,
       "spanDays": 29,
+      "undatedCount": 0,
       "coverageWeighted": false,
       "qualityFloorPct": 50,
       "lowQualityCount": 0,
@@ -1124,6 +1125,8 @@
           "mean": 45.54,
           "sd": 7,
           "zLatest": -0.08,
+          "zItem": 29,
+          "zT0Ms": 1781674922000,
           "zSaturated": false,
           "flag": null
         }
@@ -1171,6 +1174,8 @@
           "mean": 90.8,
           "sd": 13.6,
           "zLatest": -0.06,
+          "zItem": 29,
+          "zT0Ms": 1781674922000,
           "zSaturated": false,
           "flag": null
         }
@@ -1218,6 +1223,8 @@
           "mean": 61.42,
           "sd": 2.1,
           "zLatest": -0.2,
+          "zItem": 29,
+          "zT0Ms": 1781674922000,
           "zSaturated": false,
           "flag": null
         }
@@ -1265,6 +1272,8 @@
           "mean": 26.32,
           "sd": 5.8,
           "zLatest": -0.23,
+          "zItem": 29,
+          "zT0Ms": 1781674922000,
           "zSaturated": false,
           "flag": null
         }
@@ -1312,6 +1321,8 @@
           "mean": 56.02,
           "sd": 3.6,
           "zLatest": -0.01,
+          "zItem": 29,
+          "zT0Ms": 1781674922000,
           "zSaturated": false,
           "flag": null
         }
