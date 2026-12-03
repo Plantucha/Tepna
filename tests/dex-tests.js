@@ -1022,7 +1022,7 @@
          element is read before a fixture supplies it. */
       body = body.replace(
         INIT,
-        'globalThis.__cap = { runPipeline: runPipeline, renderQuality: renderQuality, renderVariability: renderVariability, renderPPGR: renderPPGR, renderTable: renderTable, renderGanglior: renderGanglior, glucoReviewView: glucoReviewView, _summaryCSV: _summaryCSV, exportCleanCSV: exportCleanCSV };'
+        'globalThis.__cap = { runPipeline: runPipeline, renderQuality: renderQuality, renderVariability: renderVariability, renderPPGR: renderPPGR, renderTable: renderTable, renderGanglior: renderGanglior, glucoReviewView: glucoReviewView, _summaryCSV: _summaryCSV, exportCleanCSV: exportCleanCSV, computeFusion: computeFusion, ecgNightSpan: ecgNightSpan, ecgNightHypos: ecgNightHypos };'
       );
 
       var els = {};
@@ -1208,6 +1208,7 @@
         }
       };
       box.GLUUI.GlucoScope.prototype = { setData: function () {}, draw: function () {}, drawMini: function () {}, zoom: function () {}, fitAll: function () {}, setSpanMin: function () {} };
+      var realHypoQtcRead = (env.GLUDSP && env.GLUDSP.hypoQtcRead) || null;
       box.GLUDSP = {
         hhmm: function () {
           return 'hh:mm:ss';
@@ -1430,6 +1431,137 @@
       for (var gi = 0; gi < 200; gi++) rG.events.push({ t: '02:00', impulse: 'glucose_excursion', node: 'GlucoDex', conf: 0.8, meta: {} });
       cap.renderGanglior(rG);
       T.ok('the footer counts only the rows the stream hides', els.gangBody.innerHTML.indexOf('+ 40 more') >= 0, 'html=' + JSON.stringify(els.gangBody.innerHTML.slice(-160)));
+
+      /* ── 10 · THE NIGHT-ALIGNMENT VERDICT AND THE HYPO SCOPE (Tern batch 134 F1–F3) ──────────
+         Three defects of one mechanism, so they share this harness: the page held no ECG SPAN, only an
+         ECG START, and every same-night claim was built on it.
+         F1 · `gT[0] <= ecgStartMs + 24 h && gT[N-1] >= ecgStartMs − 12 h` is a 59 h 55 min BAND. A CGM
+            window that ENDS twelve hours before the ECG begins passes both halves, and the page printed
+            the green "Aligned night" banner over two records that share no second (report probes
+            P14–P19). The verdict is now the intersection of the two spans.
+         F2 · the hypo⟷QTc reader got EVERY night low of the whole record, so a low 34 hours from the
+            ECG raised the same-night flag (P23–P25). The episodes are scoped to the ECG span first.
+         F3 · `hypo_qtc_arrhythmia_risk` shipped at conf 0.95 beside `nightOverlap: false` and carried no
+            overlap field (P20, controls P21–P22). It is raised only on an overlapping night and states
+            the overlap it rests on. */
+      var CGM0 = Date.UTC(2026, 5, 10, 0, 0, 0),
+        CGM1 = Date.UTC(2026, 5, 10, 8, 0, 0),
+        HOUR = 3600000;
+      function fusionFixture() {
+        var fx = fixture();
+        fx.pctActive = 80;
+        fx.series = { N: 2, gT: [CGM0, CGM1], gV: [120, 130], gF: [0, 0], cadence: 5, FLAG: { WARMUP: 1, COMPRESSION: 3, GAP_LONG: 4 } };
+        fx.t0Ms = CGM0;
+        fx.nocturnalHypo = [
+          { startMs: Date.UTC(2026, 5, 10, 2, 0, 0), endMs: Date.UTC(2026, 5, 10, 2, 30, 0), min: 58, durMin: 30, belowRange: false },
+          { startMs: Date.UTC(2026, 5, 12, 2, 0, 0), endMs: Date.UTC(2026, 5, 12, 2, 30, 0), min: 54, durMin: 30, belowRange: false }
+        ];
+        return fx;
+      }
+      function ecgJson(startMs, extra) {
+        var rec = { startEpochMs: startMs };
+        for (var k in extra || {}) rec[k] = extra[k];
+        return { recording: rec, morphology: { intervals: { qtcBazett: 500, pr: 160, qrsDur: 90, stLevel: 20, pWaveResolved: true } } };
+      }
+
+      /* 10a · THE SPAN ITSELF. An end read from the file and an end derived from the declared length
+         are different facts, so the basis travels with the number, and neither is invented. */
+      var sp = cap.ecgNightSpan({ endEpochMs: CGM0 + HOUR }, CGM0);
+      T.eq('the ECG end read from the file is the end, and says so', JSON.stringify([sp.endMs - CGM0, sp.basis]), JSON.stringify([HOUR, 'end-clock']));
+      var sp2 = cap.ecgNightSpan({ durSec: 3600 }, CGM0);
+      T.eq('a declared duration bounds the end, and says which it is', JSON.stringify([sp2.endMs - CGM0, sp2.basis]), JSON.stringify([HOUR, 'declared-duration']));
+      var sp3 = cap.ecgNightSpan({}, CGM0);
+      T.eq('an export with neither declares NO span — null, never a point', JSON.stringify([sp3.endMs, sp3.basis]), JSON.stringify([null, null]));
+      T.eq('and no start is no span either', JSON.stringify(cap.ecgNightSpan({ endEpochMs: CGM1 }, null).endMs), 'null');
+
+      /* 10b · F1 · THE PAIR THE BAND PASSED. The ECG begins twelve hours after the CGM window ends. */
+      var farJson = ecgJson(Date.UTC(2026, 5, 10, 20, 0, 0), { durSec: 3600 });
+      var farStart = farJson.recording.startEpochMs;
+      T.ok('CONTROL · the retired 60-hour band DID pass this pair', CGM0 <= farStart + 86400000 && CGM1 >= farStart - 43200000, 'the hazard this fix answers');
+      box.GLUDSP.hypoQtcRead = realHypoQtcRead || box.GLUDSP.hypoQtcRead;
+      var fFar = cap.computeFusion(fusionFixture(), farJson);
+      T.eq('two records that share no second are NOT an aligned night', fFar.nightOverlap, false);
+      T.ok('…and the note says different nights', String(fFar.alignNote).indexOf('different nights') >= 0, 'note=' + JSON.stringify(fFar.alignNote));
+
+      /* 10c · F1 · a real intersection, and the minutes it covers. */
+      var fNear = cap.computeFusion(fusionFixture(), ecgJson(Date.UTC(2026, 5, 10, 2, 0, 0), { durSec: 3600 }));
+      T.eq('CONTROL · an ECG hour inside the CGM window IS an aligned night', fNear.nightOverlap, true);
+      T.eq('…and the overlap it measured is published in ms', fNear.overlapMs, HOUR);
+      T.ok('…and stated in the note', String(fNear.alignNote).indexOf('60 min') >= 0, 'note=' + JSON.stringify(fNear.alignNote));
+
+      /* 10d · F1 · spans that merely TOUCH cover no second of shared signal. */
+      var fTouch = cap.computeFusion(fusionFixture(), ecgJson(CGM1, { durSec: 3600 }));
+      T.eq('an ECG that starts as the CGM window ends overlaps it by nothing', fTouch.nightOverlap, false);
+
+      /* 10e · F1 · NO SPAN → no verdict. `false` would state a measured miss; `true` would state an
+         alignment nobody checked. The reason is named, never borrowed. */
+      var fNoSpan = cap.computeFusion(fusionFixture(), ecgJson(Date.UTC(2026, 5, 10, 2, 0, 0)));
+      T.eq('an ECG export with no span yields NO overlap verdict', fNoSpan.nightOverlap, null);
+      T.eq('…and names why', fNoSpan.alignReason, 'ecg-span-unknown');
+      T.eq('…and publishes no overlap figure', fNoSpan.overlapMs, null);
+      var fNoStart = cap.computeFusion(fusionFixture(), { morphology: { intervals: { qtcBazett: 500 } } });
+      T.eq('an ECG export with no start yields none either', fNoStart.nightOverlap, null);
+      T.eq('…and names its own reason', fNoStart.alignReason, 'ecg-start-absent');
+
+      /* 10f · F2 · THE SCOPE. One episode is on the ECG night and one is 34 hours away. */
+      var hs = cap.ecgNightHypos(fusionFixture().nocturnalHypo, Date.UTC(2026, 5, 10, 1, 0, 0), Date.UTC(2026, 5, 10, 6, 0, 0));
+      T.eq('only the episodes on the ECG night survive the scope', JSON.stringify([hs.nInEcgNight, hs.nOutsideEcgNight, hs.nUnstamped, hs.reason]), JSON.stringify([1, 1, 0, null]));
+      T.eq('an episode with no stamps is counted apart, never placed', cap.ecgNightHypos([{ min: 50 }], CGM0, CGM1).nUnstamped, 1);
+      T.eq('no episode list refuses with the cadence reason', cap.ecgNightHypos(null, CGM0, CGM1).reason, 'hypo-cadence-unmeasured');
+      T.eq('no ECG start refuses with its own', cap.ecgNightHypos([], null, CGM1).reason, 'ecg-start-absent');
+      T.eq('no ECG span refuses with its own', cap.ecgNightHypos([], CGM0, null).reason, 'ecg-span-unknown');
+      T.eq('…and a refused scope counts NOTHING — null, never 0', JSON.stringify(cap.ecgNightHypos([], CGM0, null).nOutsideEcgNight), 'null');
+
+      /* 10g · F2 · through the page: the far night's low no longer raises the same-night flag. */
+      T.eq('a low 34 hours from the ECG is not a hypo of the ECG night', fNear.morph.nNocturnalHypo, 1);
+      T.eq('…and the page publishes how many the scope dropped', fNear.morph.nHyposOutsideEcgNight, 1);
+      T.eq('…and what it scoped by', fNear.morph.hypoScopeBasis, 'declared-duration');
+      var fLate = cap.computeFusion(fusionFixture(), ecgJson(Date.UTC(2026, 5, 10, 4, 0, 0), { durSec: 3600 }));
+      T.eq('an ECG hour with no low inside it reads qtc-only, not elevated', fLate.morph.hypoQtcRisk, 'qtc-only');
+      T.eq('CONTROL · the ECG hour that holds the low still reads elevated', fNear.morph.hypoQtcRisk, 'elevated');
+
+      /* 10h · F3 · the impulse is a SAME-NIGHT claim. The reader is held at `elevated` here, so the
+         leg tests the guard on the event and nothing else. */
+      box.GLUDSP.hypoQtcRead = function () {
+        return { nNocturnalHypo: 2, minNightGlucose: 54, hypoQtcRisk: 'elevated', hypoQtcNote: 'held elevated for this leg' };
+      };
+      function impulses(f) {
+        return f.events.map(function (e) {
+          return e.impulse;
+        });
+      }
+      var eFar = cap.computeFusion(fusionFixture(), farJson);
+      T.ok('no same-night arrhythmic impulse ships over different nights', impulses(eFar).indexOf('hypo_qtc_arrhythmia_risk') < 0, 'impulses=' + impulses(eFar).join(','));
+      var eNoSpan = cap.computeFusion(fusionFixture(), ecgJson(Date.UTC(2026, 5, 10, 2, 0, 0)));
+      T.ok('…nor over an overlap that was never measured', impulses(eNoSpan).indexOf('hypo_qtc_arrhythmia_risk') < 0, 'impulses=' + impulses(eNoSpan).join(','));
+      var eNear = cap.computeFusion(fusionFixture(), ecgJson(Date.UTC(2026, 5, 10, 2, 0, 0), { durSec: 3600 }));
+      var ev = eNear.events.filter(function (e) {
+        return e.impulse === 'hypo_qtc_arrhythmia_risk';
+      })[0];
+      T.ok('CONTROL · an overlapping night still raises it', !!ev, 'impulses=' + impulses(eNear).join(','));
+      if (ev) {
+        T.eq('…and the event states the overlap it rests on', JSON.stringify([ev.meta.nightOverlap, ev.meta.overlapMin, ev.meta.ecgSpanBasis]), JSON.stringify([true, 60, 'declared-duration']));
+      }
+      box.GLUDSP.hypoQtcRead = realHypoQtcRead || box.GLUDSP.hypoQtcRead;
+
+      /* 10i · F2 · THE READER'S OWN REASON. One refusal text served every refusal, so an ECG export
+         with no duration was explained as "no measured cadence" — a reason that was not the one. The
+         scope argument is optional and LAST, so a caller that passes nothing reads exactly as before. */
+      if (!realHypoQtcRead) {
+        T.skip('GLUDSP.hypoQtcRead reachable', 'glucodex-dsp not co-loaded in this runner');
+      } else {
+        var nSpan = realHypoQtcRead(null, 500, 450, 470, 'M', { reason: 'ecg-span-unknown' }).hypoQtcNote;
+        T.ok('an unscopable ECG night is explained by the ECG, not by the cadence', nSpan.indexOf('declares no duration') >= 0, 'note=' + JSON.stringify(nSpan));
+        T.ok('…and never borrows the cadence refusal', nSpan.indexOf('no measured cadence') < 0, 'note=' + JSON.stringify(nSpan));
+        var nStart = realHypoQtcRead(null, 500, 450, 470, 'M', { reason: 'ecg-start-absent' }).hypoQtcNote;
+        T.ok('an ECG with no start timestamp is explained by that', nStart.indexOf('carries no start timestamp') >= 0, 'note=' + JSON.stringify(nStart));
+        var nCad = realHypoQtcRead(null, 500, 450, 470, 'M', { reason: 'hypo-cadence-unmeasured' }).hypoQtcNote;
+        T.ok('an unmeasured cadence still reads as the cadence', nCad.indexOf('no measured cadence') >= 0, 'note=' + JSON.stringify(nCad));
+        T.eq('CONTROL · a caller that passes no scope reads exactly as before', realHypoQtcRead(null, 500, 450, 470, 'M').hypoQtcNote, nCad);
+        var nScoped = realHypoQtcRead([], 500, 450, 470, 'M', { reason: null }).hypoQtcNote;
+        T.ok('a scoped read says WHICH night held no low', nScoped.indexOf('on the ECG night') >= 0, 'note=' + JSON.stringify(nScoped));
+        T.ok('…while an unscoped read still says the period', realHypoQtcRead([], 500, 450, 470, 'M').hypoQtcNote.indexOf('this period') >= 0);
+      }
     });
 
     /* ── §∅ · THE 2026-11-30 MUTATION SWEEP, PINNED ───────────────────────────────────────────────
@@ -13173,10 +13305,11 @@
         });
         T.eq('every toLocaleDate/TimeString carries timeZone UTC', zoned.length, locs.length);
         T.ok(
-          'the night-overlap verdict still bounds the CGM window in floating ms',
-          /nightOverlap = r\.series\.gT\[0\] <= ecgStartMs \+ 86400000/.test(gc),
-          'the overlap test moved — re-read §5 before changing it'
+          'the night-overlap verdict is a span INTERSECTION in floating ms',
+          /overlapMs = Math\.min\(cgmEndMs, ecgEndMs\) - Math\.max\(cgmStartMs, ecgStartMs\)/.test(gc),
+          'the overlap test moved — re-read §5 and Tern batch 134 F1 before changing it'
         );
+        T.eq('…and the retired 60-hour band is gone from the file', (gc.match(/ecgStartMs \+ 86400000/g) || []).length, 0);
       }
 
       /* ── D · resp-acc-analysis-app.js — the Item 22 F1, already closed on main by #6448 ──
