@@ -365,6 +365,9 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     }
     return out;
   }
+  /* ∅ A7 — THE CHIP COUNTS STAY WITHOUT A DISC BY DECISION (Tern batch 73). The event count,
+     the unstamped count and the undated count tally the rows of one input file. A tally of a file is
+     not a measurement, so the ladder holds no tier for it, and a disc here would claim one. */
   function renderChips(recs, onRemove, onClear) {
     var box = $('chips');
     if (!box) return;
@@ -697,6 +700,15 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
   function TL_EV_MEASURED() {
     return mrBadge('measured', 'Each tick is an event the node itself recorded, placed on the shared clock — an input event, not a model output.');
   }
+  /* ∅ A7 (Tern batch 73) — THE TICK HEIGHT AND THE READOUT ARE THE ONLY PLACES A PER-EVENT
+     CONFIDENCE REACHES A READER, and both were bare. `tickGeom` draws the height as `6 + conf*18`
+     and the opacity as `0.35 + conf*0.55`, so a reader takes the number in as a glyph before it is
+     a figure. The disc grades the stated confidence of the emitting node: that node recorded it, so
+     it is `measured`, and no fusion model derived it. The legend states the height rule beside the
+     same disc, because a reader cannot otherwise know what the height encodes. */
+  function TL_EV_CONF() {
+    return mrBadge('measured', 'The tick height and opacity read the stated confidence of the emitting node for that event, and never a fusion output.');
+  }
   function renderTimeline(recs, fusion) {
     var box = $('timeline');
     if (!box) return;
@@ -809,6 +821,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     // overlap shading (union of pairwise CROSS-NODE overlaps — one node's own two files share
     // no timeline with anything, so shading them would draw corroboration that is not there)
     var drewOverlap = false;
+    var drewTick = false;
     (fusion.pairs || []).forEach(function (p) {
       if (!p.overlap || p.sameNode) return;
       drewOverlap = true;
@@ -868,6 +881,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       }
       // event ticks
       r.events.forEach(function (e) {
+        drewTick = true;
         var ex = X(e.tMs);
         var g = tickGeom(e.conf);
         var hasConf = g.has;
@@ -910,7 +924,12 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       /* ∅ A8 (Tern batch 73) — A LEGEND NAMES ONLY WHAT THE CHART DREW. The overlap swatch
          printed on every night, and the shading loop above draws no rect when no cross-node pair
          overlaps, so the key pointed at a band that was not on the axis. */
-      (drewOverlap ? '<span class="tl-leg">' + TL_EV_MEASURED() + '<span class="tl-leg-ov"></span>overlap window</span>' : '');
+      (drewOverlap ? '<span class="tl-leg">' + TL_EV_MEASURED() + '<span class="tl-leg-ov"></span>overlap window</span>' : '') +
+      /* ∅ A7 — the entry rides `drewTick`, so a night that drew no tick states no height rule. */
+      (drewTick ? '<span class="tl-leg">' + TL_EV_CONF() + 'tick height and opacity = event conf</span>' : '');
+    /* ∅ A7 — THESE TWO NOTES STAY WITHOUT A DISC BY DECISION (Tern batch 73). Each one counts
+       input files this view did not draw: the lanes it capped for legibility, and the nodes with no
+       date. A tally of files is not a measurement, so the evidence ladder holds no tier for it. */
     var notes = '';
     if (capped > 0) notes += '<div class="tl-undated">' + capped + ' more recording(s) hidden for legibility — showing overlap-relevant + busiest lanes (' + MAX_LANES + ' max).</div>';
     if (undated.length) notes += '<div class="tl-undated">' + undated.length + ' node(s) excluded from the axis — date unknown, not fabricated.</div>';
@@ -977,7 +996,9 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       var frac = (vbX - meta.padL) / meta.innerW;
       var ms = meta.t0 + frac * meta.span;
       var tickTip = ev.target && ev.target.getAttribute && ev.target.getAttribute('data-tip');
-      tip.innerHTML = tickTip ? esc(tickTip) : '<b>' + esc(D.fmtClock(ms)) + '</b> · ' + esc(D.fmtDate(ms));
+      /* ∅ A7 — the tick readout carries the conf disc; the bare clock scrub is Clock-Contract
+         display metadata, so it owes none. */
+      tip.innerHTML = tickTip ? TL_EV_CONF() + esc(tickTip) : '<b>' + esc(D.fmtClock(ms)) + '</b> · ' + esc(D.fmtDate(ms));
       tip.style.display = 'block';
       tip.style.left = ev.clientX + 14 + 'px';
       tip.style.top = ev.clientY + 14 + 'px';
@@ -1002,7 +1023,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
         if (cross) cross.style.display = 'none';
         return;
       }
-      tip.innerHTML = esc(hit.tip);
+      tip.innerHTML = TL_EV_CONF() + esc(hit.tip);
       tip.style.display = 'block';
       var pos = tipAnchor(ev.clientX, ev.clientY, tip.offsetWidth, tip.offsetHeight, window.innerWidth || 0, window.innerHeight || 0);
       tip.style.left = pos.left + 'px';
