@@ -236,7 +236,8 @@
       "write-root — a SYMLINKED checkout is the same checkout, not a mismatch :: env.toolSources provided to the runner",
       "Tern batch 26 · V5 · three ECG verdicts count what they did not measure (F4, F5, F6) :: the selftest legs",
       "CP-1 — cpap-corpus names every file it drops, and its totals and verdict carry their population :: the CP-1 legs",
-      "WK-1 — the walker keeps its merged window by merge time, not by creation order :: pr-walker newestMerges is wired into this lane"
+      "WK-1 — the walker keeps its merged window by merge time, not by creation order :: pr-walker newestMerges is wired into this lane",
+      "HRVDex render — an absent score, an empty scope and a Clear that clears (Shrike A1/A2/A6/A9/A12) :: render-harness HRVDex hero/scope/clear helpers wired (env.HrvHeroTier)"
     ],
     "corpusPins": [
       "HRVDex recording block — startEpochMs earliest, spanDays ≥ 0 (VII §1) :: HRVDex recording block (committed Welltory CSV)",
