@@ -2016,6 +2016,22 @@
          `reason: 'clock-seam'`, the epoch is absent from the series and present in `refusedOut`.
        · fewer than 20 scorable beats  ⇒ refused, `reason: 'too-few-beats'` (was a silent skip).
      A window with no beats at all is a dropout hole, already counted in gapSec, and stays silent. */
+  /* ── THE SECONDS A 5-MIN WINDOW ACTUALLY COVERS (Tern batch 121 A3) ─────────────────────────────
+     Sum of the within-window intervals that do not straddle an absence. `segSkip[k] === 1` marks the
+     first survivor after a removed interval, so the difference it ends spans the gap — the same mask
+     `rmssd` and `pnn50` read, for the same reason.
+     ∅ A window with one kept beat spans no interval, so the sum refuses rather than publishing 0. */
+  function _epCovered(segT, segSkip) {
+    let s = 0,
+      n = 0;
+    for (let k = 1; k < segT.length; k++) {
+      if (segSkip[k]) continue;
+      s += segT[k] - segT[k - 1];
+      n++;
+    }
+    return n ? +s.toFixed(1) : null;
+  }
+
   function epochEngine(nn, tt, winSec, sqiPerBeat, spansGap, seamSec, refusedOut, blankSec) {
     winSec = winSec || 300;
     const N = nn.length,
@@ -2083,6 +2099,12 @@
           // follow-up brief rather than in a half-calibrated gate.
           respCv: _respCv(seg, segT, w0, w1),
           n: seg.length,
+          /* THE SPAN THOSE BEATS COVER, so a reader can separate a full window from an island
+             inside one. The engine admits a window with 20 or more beats and published only the
+             count, so a 20 s island read like 5 min: measured on a 300-to-600 s window holding one
+             279 s hole — `n` 23, `hr` 62.5, `gaps` 1, and 21 s of rate behind all three. The
+             record's own `coveragePct` read 96.9 there, above its cut, so the tier stayed silent. */
+          coveredSec: _epCovered(segT, segSkip),
           /* EPOCH-LEVEL SIGNAL QUALITY (TRIO-ARTIFACT-GATE §1). `null` when no per-beat SQI reached
              this epoch — an absent measurement, never a default 1, which would read as "clean" and be
              exactly the fabricated-absence the Clock Contract §2.6 forbids one signal over. */
@@ -3486,7 +3508,7 @@
   //  duration/time heuristic cannot override it. Low-activity records keep the existing
   //  overnight / nap / short-reading classes. Decision is recorded transparently in modeWhy.
   // ════════════════════════════════════════════════════════════════════════
-  function classifyMode(durSec, t0Ms, accEx, longRec) {
+  function classifyMode(durSec, t0Ms, accEx, longRec, fileSpanSec) {
     const durMin = durSec == null ? null : durSec / 60;
     const _p = (x) => String(x).padStart(2, '0');
     let clockStr = '—';
@@ -3496,6 +3518,18 @@
       const d = new Date(t0Ms);
       clockStr = _p(d.getUTCHours()) + ':' + _p(d.getUTCMinutes());
     }
+
+    /* ── THE FILE'S OWN LENGTH IN THE MODE SENTENCE (Tern batch 121 A1) ───────────────────────────
+       `durSec` arrives as the beat-covered seconds, so a 3-h record whose first 2 h carry no beat
+       reached here as 60 min and the label read "😴 Nap". Measured on two plants of a 3-h control:
+       a 2-h head plant published 59 min and a nap, and a 2-h tail plant published 60 min and a nap.
+       The sentence names the file now. The mode still grades on the usable signal, because a label
+       is not a licence to analyse one hour as three.
+       LAST and optional: a caller that passes nothing gets today's bytes. Same cut as `analyze`,
+       stated before the data — 1 min AND 5 % of the file. */
+    const _fileMin = typeof fileSpanSec === 'number' && fileSpanSec > 0 ? fileSpanSec / 60 : null;
+    const _edgeMin = _fileMin != null && durMin != null ? _fileMin - durMin : null;
+    const _fileWhy = _edgeMin != null && _fileMin != null && _edgeMin >= 1 && _edgeMin / _fileMin >= 0.05 ? ' — inside a ' + Math.round(_fileMin) + '-min file' : '';
 
     // ── activity evidence (all from ACC the node already computes) ──
     /* ∅ ABSENCE IS NULL. `accEx` is null whenever the record carried no usable ACC stream
@@ -3556,17 +3590,17 @@
     } else if (longRec && durMin != null) {
       mode = 'overnight';
       modeLabel = '🌙 Overnight';
-      modeWhy = (durMin / 60).toFixed(1) + ' h from ' + clockStr;
+      modeWhy = (durMin / 60).toFixed(1) + ' h from ' + clockStr + _fileWhy;
       modeConf = 90;
     } else if (durMin != null && durMin >= 20) {
       mode = 'nap';
       modeLabel = '😴 Nap';
-      modeWhy = Math.round(durMin) + ' min from ' + clockStr;
+      modeWhy = Math.round(durMin) + ' min from ' + clockStr + _fileWhy;
       modeConf = 80;
     } else {
       mode = 'short-reading';
       modeLabel = '⏱ Short reading';
-      modeWhy = durMin == null ? 'duration unmeasured — the beat series spans no time' : Math.round(durMin) + ' min reading';
+      modeWhy = durMin == null ? 'duration unmeasured — the beat series spans no time' : Math.round(durMin) + ' min reading' + _fileWhy;
       modeConf = 80;
     }
     return {
@@ -3845,7 +3879,31 @@
     const spanSec = nnRes.spanSec > 0 ? nnRes.spanSec : null;
     const durSec = nnRes.activeSec > 0 ? nnRes.activeSec : rec.durSec > 0 ? rec.durSec : null;
     const longRec = durSec != null && durSec >= 90 * 60;
-    const lowCoverage = nnRes.coveragePct != null && nnRes.coveragePct < 80;
+    /* ── THE FILE'S OWN LENGTH, MEASURED BESIDE THE BEAT-COVERED ONE (Tern batch 121 A1, batch
+       131 F1) ───────────────────────────────────────────────────────────────────────────────────
+       `durSec` above is the ACTIVE time between beats and `spanSec` is the span of the beats. A
+       lead-off at the head or the tail of a file produces no interval at all, so `buildNN` keeps no
+       counter of it: `nGaps` 0, `nShortGaps` 0, and both lengths start and end on the beats.
+       Measured on a 60-min record whose first 40 min carry no beat: `durationMin` 20, `spanMin` 20,
+       `coveragePct` 100 — beside `timing.spanMs` 3 599 992 from the host anchors. One export, two
+       lengths of one record, and no field named the difference. The parser measured the file span
+       and `analyze` dropped it, so the three fields below carry it.
+       ∅ `null`, never 0, where the parser published no length of its own. */
+    const fileSpanSec = rec.durSec > 0 ? rec.durSec : null;
+    /* The minutes the beats never reached. `Math.max` guards the one case that is not a lead-off: a
+       stray beat after the parser's last sample would make the subtraction negative, and a negative
+       edge is not a measurement. */
+    const uncoveredEdgeSec = fileSpanSec != null && spanSec != null ? Math.max(0, +(fileSpanSec - spanSec).toFixed(1)) : null;
+    /* The coverage `coverageNote` has always claimed: active time over the RAW span. `coveragePct`
+       divides by the beat span instead, which is why it reads 100 on the record above. Both travel
+       now, each named by its divisor, so no consumer's existing number changes meaning. */
+    const fileCoveragePct = fileSpanSec != null && nnRes.activeSec > 0 ? +((nnRes.activeSec / fileSpanSec) * 100).toFixed(1) : null;
+    /* THE CUT IS STATED BEFORE THE DATA: 60 s AND 5 % of the file. Below either one the two lengths
+       agree inside a beat interval or a rounding step, and a clause would say nothing. */
+    const edgeMaterial = uncoveredEdgeSec != null && fileSpanSec != null && uncoveredEdgeSec >= 60 && uncoveredEdgeSec / fileSpanSec >= 0.05;
+    /* Either divisor may be the one that falls short, so the flag reads both. The record above left
+       this false while 40 of its 60 min carried no beat. */
+    const lowCoverage = (nnRes.coveragePct != null && nnRes.coveragePct < 80) || (fileCoveragePct != null && fileCoveragePct < 80);
     /* ∅ A BEAT SERIES THAT SPANS NO TIME HOLDS NO INTERVAL. When every beat carries one stamp, each
        successive difference is 0 ms. `computeSQI` seeds the first interval at 1000 ms, and the
        interval filter then replaces every other one with that seed. Measured on a 60 s synthetic
@@ -4217,7 +4275,7 @@
       rec.deviceACC && rec.accFs && _accRateSrc(rec.deviceACC) !== 'assumed' && rec.deviceACC.length >= rec.accFs * 30 && accExtras
         ? accExtras(rec.deviceACC, rec.accFs, rec.t0Ms, durSec, epochs, stages)
         : null;
-    const modeInfo = classifyMode(durSec, rec.t0Ms, _accEx, longRec);
+    const modeInfo = classifyMode(durSec, rec.t0Ms, _accEx, longRec, fileSpanSec);
     const ambulatory = modeInfo.ambulatory;
 
     // suppress-with-reason (NOT delete): a walk is not a sleep study, but consumers must
@@ -4352,8 +4410,17 @@
       tier = 'overnight';
       tierMsg = 'Overnight: + VLF · DFA α1 · CVHR/apnea · sleep staging';
     }
-    if (lowCoverage && spanSec != null && durMin != null) {
+    /* TWO SHORTFALLS, TWO CLAUSES, EACH UNDER ITS OWN DIVISOR. `lowCoverage` now fires from either
+       coverage number (`:3848`), so a single clause keyed on it would have printed "only 100 % beat
+       coverage" on a file whose edge carried no beat at all. */
+    if (nnRes.coveragePct != null && nnRes.coveragePct < 80 && spanSec != null && durMin != null) {
       tierMsg += ` · ⚠ only ${nnRes.coveragePct}% beat coverage across a ${(spanSec / 60).toFixed(0)}-min span (${nnRes.nGaps} gap${nnRes.nGaps === 1 ? '' : 's'}, ${(nnRes.gapSec / 60).toFixed(0)} min off-body) — metrics reflect the ${durMin.toFixed(0)} min of usable signal only`;
+    }
+    /* ∅ REDUCED COVERAGE ANNOTATES (owner ruling 2026-09-17). The beats of this record are one
+       continuous stretch, so the tier still grades the usable signal — the file is what carries
+       less than the grade describes, and the grade says so rather than hiding it. */
+    if (edgeMaterial && durMin != null && fileSpanSec != null && uncoveredEdgeSec != null) {
+      tierMsg += ` · ⚠ graded over ${durMin.toFixed(0)} min of beats inside a ${(fileSpanSec / 60).toFixed(0)}-min file — ${(uncoveredEdgeSec / 60).toFixed(0)} min of it carry no beat, so this tier describes the usable signal and not the recording`;
     }
 
     prog(100, 'Done');
@@ -4491,6 +4558,12 @@
       artifactSecReason: _conf.calibrated ? null : _conf.reason,
       artifactGate: { calibrated: !!_conf.calibrated, sqiSource: _conf.sqiSource || null, nSqi: _conf.nSqi != null ? _conf.nSqi : null },
       spanMin: spanSec == null ? null : +(spanSec / 60).toFixed(1),
+      /* THE FILE'S OWN LENGTH, beside the span of its beats — see the measurement block at the top
+         of `analyze`. `spanMin` is the beats, `activeMin` is the time between them, and neither is
+         the length of the file. */
+      fileSpanMin: fileSpanSec == null ? null : +(fileSpanSec / 60).toFixed(1),
+      uncoveredEdgeMin: uncoveredEdgeSec == null ? null : +(uncoveredEdgeSec / 60).toFixed(1),
+      fileCoveragePct,
       gapMin: +(nnRes.gapSec / 60).toFixed(1),
       activeMin: +(nnRes.activeSec / 60).toFixed(1),
       /* SECONDS, not minutes, beside two minute fields — deliberately. The spans this names are 2 to
@@ -6274,6 +6347,16 @@
       recording: {
         source: r.source,
         sampleRateHz: r.fs,
+        /* ── WHERE THAT RATE CAME FROM (Tern batch 121 A2) ──────────────────────────────────────
+           `ecgTimingResolve` falls back to 130 Hz with `fsSource 'assumed'` when no counter in the
+           file is usable. The label reached the parser, `analyze` and one optional quality cell,
+           and no export block beside the number it explains. Measured on three 20-min files of one
+           beat per second and no stamp column: a 100 Hz file published `hr 78.0` and `durMin 15.4`,
+           a 250 Hz file published `hr 31.2` and `durMin 38.4`, and the word `assumed` appeared zero
+           times in either summary. ∅ `null`, never a guess, where the node holds no label.
+           The SHARED timing block below carries no `fsSource` yet: that key lands in `dex-export.js`,
+           a spine module in 11 bundles, and the fleet serializes it behind DW-1 (board #12142). */
+        sampleRateSource: r.fsSource != null ? r.fsSource : null,
         durationSec: round(r.durSec, 1),
         durationMin: r.durMin,
         tier: r.tier,
@@ -6301,6 +6384,9 @@
         coveragePct: r.coveragePct,
         activeMin: r.activeMin,
         spanMin: r.spanMin,
+        fileSpanMin: r.fileSpanMin,
+        uncoveredEdgeMin: r.uncoveredEdgeMin,
+        fileCoveragePct: r.fileCoveragePct,
         gapMin: r.gapMin,
         gaps: r.nGaps,
         shortGaps: r.nShortGaps,
@@ -6320,7 +6406,11 @@
               r.meanSQI +
               ' is borderline (<0.6) — derived HRV/morphology are usable but lower-confidence; treat intervals & frequency metrics as directional and weight cross-node consensus accordingly.'
             : null,
-        coverageNote: 'analyzablePct = cleanBeatPct × coverage. coverage = active(beat-covered) time ÷ raw span; stray beats after strap-off do not inflate duration.'
+        /* THE NOTE NAMED A DIVISOR THE CODE DOES NOT USE. It read "active time ÷ raw span", which
+           is the division that would show a file edge carrying no beat; `coveragePct` divides by the
+           beat span. Each number names its own divisor now. */
+        coverageNote:
+          'analyzablePct = cleanBeatPct × coveragePct. coveragePct = active(beat-covered) time ÷ the BEAT span (spanMin), so a file edge with no beat leaves it at 100. fileCoveragePct divides the same active time by the file span (fileSpanMin), and uncoveredEdgeMin names the minutes the beats never reached. Stray beats after strap-off do not inflate either one.'
       },
       hrv: {
         /* ∅ The key exists only on a record whose statistics all refused, so no other export moves. */
@@ -6709,6 +6799,9 @@
           const o = {
             tMin: e.tMin,
             beats: e.n,
+            /* The seconds those beats cover — see the node export's own projection (Tern batch
+               121 A3). The two lists move together by the SHARED-SHAPE mandate. */
+            coveredSec: e.coveredSec == null ? null : e.coveredSec,
             hr: e.hr,
             meanRR: e.meanRR,
             rmssd: e.rmssd,
@@ -10711,6 +10804,11 @@
                118 bpm epoch backed by 590 clean beats from one backed by 40. */
             sqi: nz(e.sqi),
             beats: e.n == null ? null : e.n,
+            /* …and the SECONDS those beats cover (Tern batch 121 A3). `beats` alone cannot separate a
+               full 5-min window from a 20 s island inside one: the engine admits a window at 20 beats,
+               and 23 beats sat on 21 s of signal in the measured case. ∅ `null` where one kept beat
+               spans no interval. */
+            coveredSec: e.coveredSec == null ? null : e.coveredSec,
             motionIndex: _mot == null ? null : _mot,
             position: e.position || 'unknown',
             /* The reason rides this seam as well, because the exported epoch is built separately
