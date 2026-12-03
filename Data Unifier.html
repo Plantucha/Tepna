@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="0917b4da3bff" data-compute-hash="039327daa810"><head>
+<html lang="en" data-manifest-hash="b8681d0afd79" data-compute-hash="1c762dcd0ec6"><head>
 <!--
   Data Unifier.html — Tepna
   Copyright 2026 Michal Planicka
@@ -14,7 +14,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-/pkHuM9hRMRMvVtxCx01ksyFJtfqrQ4Q7xGmVXeYjv8=' 'sha256-25xf3IdS1Flc9d6XLnt/O6BMl1u2/V1x/dgFC/FLt14=' 'sha256-2c3velFfSLNAC5jrCyn6cBTvi048ZOdXnJBmosvpvTE=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4BzFQbcQHzbhPdBrGy+rxgBmQAeWH3XrDpJ1NdCfQbM=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6I7vSw3rW8KJWEEj7XYlbc6UxVdLPJUfJrRbvpw+tf4=' 'sha256-6vRsd8wVQoTSJKZCJmwjUOk0mO0dhv4yfkPzZA204MI=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-BQ2yU3Evsi10eKDlqNdjCZKV7gf50+Qu5e00R1euzs4=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-Ek9XwYfR95ZmnmKXfs9XwFDS+wD3KtfLvBM0iA3HVIM=' 'sha256-FUVU7Y1r3+KOeE96M26NSxydq1r+PINO6+V5WF1ciiM=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-GxKS1kDdGS9ahv8SnzOBcd7Jp7r6MuvRZajqVM3eZIc=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-JNIWn0QEHDgqHWwenYnAbGPATbTZzsiIfGbFsp8mn7k=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-OhpJ0jDjZiBYM4xw0laT8Hxxv3b6uluQLKCkUMD6MUA=' 'sha256-Rvr0MbtRxWaeEoFxtupMNSDrKLW+P5I8Lccx3cYaV1c=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-cLBYFI3J5H02pAUopcJ9doIXJSTGsqu+eC/Iu4LbI+k=' 'sha256-cumr3An7W+Q6iJlTfa/0x/W0WcDr47x/lyahofIzqPo=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-kbfSG5AxsWZZ3nUevlrC42KIeFI+t3HaR24CrL0dQ6Q=' 'sha256-lcm1xhl0+Lp5IehOhQQZBhxLp95vDFjIR865XoXVAzQ=' 'sha256-oI3TPO0THmY7rdfyfZHJQ2NhveTVnTmjUhOeKM7jHro=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-q+9Pi8P82VAsmuUsUZSYpk/lZhxNb3pOE67DCzZzKTA=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-voG5FOxK9EscA+uaXp7M2jU1JtX/IItWxJB4xuUEhEg=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-yGiWN8RlPgsIc8wYmSD8pXkxnQJHE2qF99mEZ4jsgl8=' 'sha256-zxZGfeI+TZrfyflI7HDXfyq10hCWVjPCxcE2kCjze5A='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/Qad8vH+X7gN4Pa2IDGbnbECUamLVwxbp/cxcAF56nA=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-/pkHuM9hRMRMvVtxCx01ksyFJtfqrQ4Q7xGmVXeYjv8=' 'sha256-25xf3IdS1Flc9d6XLnt/O6BMl1u2/V1x/dgFC/FLt14=' 'sha256-2c3velFfSLNAC5jrCyn6cBTvi048ZOdXnJBmosvpvTE=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6vRsd8wVQoTSJKZCJmwjUOk0mO0dhv4yfkPzZA204MI=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-BQ2yU3Evsi10eKDlqNdjCZKV7gf50+Qu5e00R1euzs4=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-Ek9XwYfR95ZmnmKXfs9XwFDS+wD3KtfLvBM0iA3HVIM=' 'sha256-FUVU7Y1r3+KOeE96M26NSxydq1r+PINO6+V5WF1ciiM=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-GxKS1kDdGS9ahv8SnzOBcd7Jp7r6MuvRZajqVM3eZIc=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-OhpJ0jDjZiBYM4xw0laT8Hxxv3b6uluQLKCkUMD6MUA=' 'sha256-Rvr0MbtRxWaeEoFxtupMNSDrKLW+P5I8Lccx3cYaV1c=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-cLBYFI3J5H02pAUopcJ9doIXJSTGsqu+eC/Iu4LbI+k=' 'sha256-cumr3An7W+Q6iJlTfa/0x/W0WcDr47x/lyahofIzqPo=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-kbfSG5AxsWZZ3nUevlrC42KIeFI+t3HaR24CrL0dQ6Q=' 'sha256-lcm1xhl0+Lp5IehOhQQZBhxLp95vDFjIR865XoXVAzQ=' 'sha256-oI3TPO0THmY7rdfyfZHJQ2NhveTVnTmjUhOeKM7jHro=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-q+9Pi8P82VAsmuUsUZSYpk/lZhxNb3pOE67DCzZzKTA=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-tTzhAGZr8XDWCatqktaEGgkcUDJKeM0uxl4sTP0CI48=' 'sha256-ue5jC1ZE8hts/Lj1TVLQBBy65JRGd6RvCaTmYVUnXl4=' 'sha256-voG5FOxK9EscA+uaXp7M2jU1JtX/IItWxJB4xuUEhEg=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-yGiWN8RlPgsIc8wYmSD8pXkxnQJHE2qF99mEZ4jsgl8=' 'sha256-zxZGfeI+TZrfyflI7HDXfyq10hCWVjPCxcE2kCjze5A='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Data Unifier — Tepna universal ingest front-door</title>
 <style data-inline-src="inline:style:0">
@@ -23146,9 +23146,16 @@ __exports.HRVDex = window.HRVDex;
        threshold from `runMax`: one rule, one place. */
     let runMax = 0,
       run = 0;
+    /* …AND WHERE EACH REFUSING RUN SITS (Tern #11556, PU-4). `runRefuses` says the record holds one;
+       `windowAnalysis` needs to know WHICH beats, to drop the windows over them. A run enters the
+       list on the same test as `runRefuses` — `ART_MED_WIN`, no second constant — so a shorter run,
+       which the cleaner corrects from clean neighbours, is never listed. `i0`..`i1` are inclusive
+       beat indices into `clean`. */
+    const refusedRuns = [];
     for (let i = 0; i < n; i++) {
       run = flags[i] ? run + 1 : 0;
       if (run > runMax) runMax = run;
+      if (run >= ART_MED_WIN && (i + 1 === n || !flags[i + 1])) refusedRuns.push({ i0: i - run + 1, i1: i, beats: run });
     }
     return {
       clean: out,
@@ -23157,7 +23164,8 @@ __exports.HRVDex = window.HRVDex;
       pct: +((nArt / n) * 100).toFixed(2),
       runMax,
       medWinBeats: ART_MED_WIN,
-      runRefuses: runMax >= ART_MED_WIN
+      runRefuses: runMax >= ART_MED_WIN,
+      refusedRuns
     };
   }
 
@@ -23243,16 +23251,19 @@ __exports.HRVDex = window.HRVDex;
     const wins = [],
       segs = [],
       seamWins = [],
-      shortWins = [];
+      shortWins = [],
+      runWins = [];
+    const _runs = opts && Array.isArray(opts.runs) && opts.runs.length ? opts.runs : null;
     let nUntimed = 0;
     /* NO FINITE STAMP AT ALL is not a grid with zero windows — it is a grid the node could not place.
        It reports every beat as untimed rather than an empty `wins` a reader would read as "measured". */
-    if (tEnd == null) return { wins, segs, seamWins, shortWins, nUntimed: N };
+    if (tEnd == null) return { wins, segs, seamWins, shortWins, runWins, nUntimed: N };
     const _scan = opts && opts.scan && opts.scan.ok && opts.scan.seams && opts.scan.seams.length ? opts.scan : null;
     const _t0 = opts && opts.t0Ms != null && isFinite(opts.t0Ms) ? +opts.t0Ms : null;
     for (let w0 = 0; w0 <= tEnd; w0 += winSec) {
       const w1 = w0 + winSec,
-        seg = [];
+        seg = [],
+        _i0 = i;
       while (i < N && (!isFinite(t[i]) || t[i] < w1)) {
         if (!isFinite(t[i])) nUntimed++;
         seg.push(a[i]);
@@ -23265,6 +23276,21 @@ __exports.HRVDex = window.HRVDex;
         const _wv = seamWindowVerdict(_scan, _t0 + w0 * 1000, _t0 + w1 * 1000);
         if (_wv.continuous === false) {
           seamWins.push({ tMin: +(w0 / 60).toFixed(1), reason: 'clock-seam', seams: _wv.seams.length, beats: seg.length });
+          continue;
+        }
+      }
+      /* A WINDOW THAT HOLDS ANY BEAT OF A REFUSED RUN PUBLISHES NO METRICS (Tern #11556). Inside a
+         run of `ART_MED_WIN` flagged beats the cleaner replaced each beat with the run's own median,
+         so those intervals are ours and not the heart's (§∅). The window refuses for the reason the
+         whole record refuses, under the same token. One beat of the run is enough, so a run that
+         crosses a window edge drops both windows. The test sits AFTER the seam test: a window that
+         holds a seam and a run reads `clock-seam`, the order `hrvReason` uses. The row carries its
+         beat count and the longest run it touches, as a seam row carries its seams. */
+      if (_runs && seg.length) {
+        let _rb = 0;
+        for (const r of _runs) if (r.i0 < i && r.i1 >= _i0 && r.beats > _rb) _rb = r.beats;
+        if (_rb > 0) {
+          runWins.push({ tMin: +(w0 / 60).toFixed(1), reason: 'ectopic-run', beats: seg.length, runBeats: _rb });
           continue;
         }
       }
@@ -23293,7 +23319,7 @@ __exports.HRVDex = window.HRVDex;
         shortWins.push({ tMin: +(w0 / 60).toFixed(1), reason: seg.length ? 'short-window' : 'no-beats', beats: seg.length });
       }
     }
-    return { wins, segs, seamWins, shortWins, nUntimed };
+    return { wins, segs, seamWins, shortWins, runWins, nUntimed };
   }
 
   // ─── SIMPLE SVG LINE CHART (no external libs, x in minutes) ──────────────────
@@ -23757,7 +23783,7 @@ __exports.HRVDex = window.HRVDex;
        array has no stamps at all, and the scan then refuses rather than reporting a clean file. */
     const _seamScan = seamScan(Array.isArray(f.tsMs) ? f.tsMs : [], { label: 'pulsedex' });
     if (longRec) {
-      win = windowAnalysis(a, times, 300, { scan: _pdSeamScanWith(_seamScan, _pdSeam.seamIdx, f.tsMs), t0Ms: f.t0Ms });
+      win = windowAnalysis(a, times, 300, { scan: _pdSeamScanWith(_seamScan, _pdSeam.seamIdx, f.tsMs), t0Ms: f.t0Ms, runs: cleanR.refusedRuns });
       if (win.wins.length >= 3) {
         const rmA = win.wins.map((w) => w.rmssd),
           sdA = win.wins.map((w) => w.sdnn),
@@ -23831,18 +23857,14 @@ __exports.HRVDex = window.HRVDex;
       cPn = longRec ? dispPn : pn;
     /* §2e: the composites refuse on the SAME refusal, and `cRm == null` is the test because the
        window medians above can put a number back where the whole-record statistic refused. Two of the
-       three refusal reasons carry into those medians and one deliberately does not:
+       three refusal reasons carry into those medians and the third drops its own windows:
          · `clock-seam` and `record-discontinuous` — `windowAnalysis` runs under the seam scan, which
            drops the windows the seam falls in, so `dispRm`/`dispSd` follow the whole-record null (when
            every window drops, fewer than 3 remain and the initialiser `dispRm = rm` stands).
-         · `ectopic-run` — nothing drops the run's OWN windows, so on a long record the composites
-           still compute from the median over windows. That is a decision, not an oversight: the
-           stream is CONTINUOUS here (owner ruling 2026-09-17 — a discontinuity refuses, reduced
-           coverage annotates), one run occupies at most `ceil(runSec/300) + 1` of the 300 s windows,
-           and a median moves only once the contaminated windows are more than half of them. The run
-           is ANNOTATED instead, on `ectopicRuns` and in the export, so a reader of a composite can
-           see it. Dropping the run's own windows is the better answer and it belongs to
-           `windowAnalysis`, which this unit does not own.
+         · `ectopic-run` — `windowAnalysis` drops each window that holds a beat of a refused run
+           (Tern #11556, PU-4) and lists it on `ectopicRunWindows`, so on a long record the
+           composites compute from the median over the windows the run did not touch. The earlier
+           form kept those windows, and a median over them held intervals this file manufactured.
        Feeding null into the estimators fabricates: stressEst → 100 (the
        1.2295*null term vanishes into the clamp), hrvEst → 0, energyEst → 1, focusEst → 0,
        cohEst → NaN, lnR → −Infinity. The composite is null; the named hrvReason (exported
@@ -23889,6 +23911,7 @@ __exports.HRVDex = window.HRVDex;
       clockSeamScan: seamSummary(_seamScan),
       clockSeamWindows: win && win.seamWins && win.seamWins.length ? win.seamWins : null,
       shortWindows: win && win.shortWins && win.shortWins.length ? win.shortWins : null,
+      ectopicRunWindows: win && win.runWins && win.runWins.length ? win.runWins : null,
       contentId: _cid,
       mode,
       modeLabel: MODE_LABEL[mode] || mode,
@@ -24111,6 +24134,7 @@ __exports.HRVDex = window.HRVDex;
         nAbsent: r.nAbsentIn ?? null,
         ...(r.clockSeamWindows ? { clockSeamWindows: r.clockSeamWindows } : {}),
         ...(r.shortWindows ? { shortWindows: r.shortWindows } : {}),
+        ...(r.ectopicRunWindows ? { ectopicRunWindows: r.ectopicRunWindows } : {}),
         /* FOLLOWUPS-II §1 — `durationMin` is kept for the envelope consumers that already read it
            (`adaptEnvelopeNode`), and these three say what it actually IS. `spanMin` null ⇒ the stream
            carries no wall clock, so it has no envelope and `coveragePct` is null too: absent, not 100. */
@@ -24750,6 +24774,7 @@ __exports.PulseDex = window.PulseDex;
       let dateHits = 0,
         numHits = 0,
         intHits = 0,
+        atFloor = 0,
         inBand = 0,
         censHits = 0,
         total = 0;
@@ -24776,6 +24801,7 @@ __exports.PulseDex = window.PulseDex;
         if (isFinite(num)) {
           numHits++;
           if ((num >= 2 && num <= 30) || (num >= 30 && num <= 600)) inBand++;
+          if (num >= 2) atFloor++;
           if (Number.isInteger(num)) intHits++;
           if (prevNum !== null) {
             const st = num - prevNum;
@@ -24802,7 +24828,14 @@ __exports.PulseDex = window.PulseDex;
          alert words is never a series. */
       const readHits = numHits + censHits;
       const sc = (inBand + censHits) / total - dateHits / total + (gHead ? 1 : 0);
-      if (numHits >= 3 && readHits / total > 0.6 && sc > gScore) {
+      /* A column with no cell at the band floor (2) and no censored cell holds no glucose reading. A Libre
+         export with a blank glucose column left only the all-zero `Record Type` column, and it won on
+         sc 0 > -1. The parser then refused each 0 and named zero readings, not the absent column (Tern
+         batch 100 F3). The floor is the low edge of the band, not the band itself: the band ranks the
+         columns and never vetoes one, so an all-high column stays a candidate. A glucose header still
+         claims the column, because the vendor declared it. */
+      const anyReading = atFloor + censHits > 0 || gHead;
+      if (numHits >= 3 && readHits / total > 0.6 && anyReading && sc > gScore) {
         gScore = sc;
         gCol = c;
       }
@@ -39439,14 +39472,25 @@ __exports.PpgDex = window.PpgDex;
     // GAP_S is declared above, where the same cut decides which intervals are absences.
     let activeSec = 0,
       gapSec = 0,
-      nGaps = 0;
+      nGaps = 0,
+      shortGapSec = 0,
+      nShortGaps = 0;
     for (let k = 1; k < n; k++) {
       const d = tt[k] - tt[k - 1];
       if (d <= 0) continue;
       if (d > GAP_S) {
         gapSec += d;
         nGaps++;
-      } else activeSec += d;
+      } else {
+        activeSec += d;
+        /* ANNOTATION ONLY — the second the line above already counted, named. `activeSec` keeps it,
+           `coveragePct` keeps its value and `lowCoverage` keeps its meaning. A reader that sees
+           100 % coverage beside 54 s over 6 short gaps can tell the dead time was there. */
+        if (d > SHORT_GAP_S) {
+          shortGapSec += d;
+          nShortGaps++;
+        }
+      }
     }
     const spanSec = n > 1 ? tt[n - 1] - tt[0] : 0;
     /* §∅ — A COVERAGE OVER A ZERO SPAN IS UNMEASURED, NOT COMPLETE ────────────────────────────────
@@ -39496,7 +39540,13 @@ __exports.PpgDex = window.PpgDex;
       activeSec,
       spanSec,
       gapSec,
-      nGaps
+      nGaps,
+      /* Dead time INSIDE `activeSec`: the seconds of intervals over `SHORT_GAP_S` that stayed under
+         `GAP_S`, and their count. `0` is a MEASURED answer here, not an absence — the loop examined
+         every interval, so a contiguous record really did carry no short gap. The population is
+         `nGaps + nShortGaps` over `n - 1` intervals. */
+      shortGapSec: +shortGapSec.toFixed(1),
+      nShortGaps
     };
   }
 
@@ -40682,6 +40732,15 @@ __exports.PpgDex = window.PpgDex;
   // sibling guard added after 2026-08-23's +2792-day sensor rebase OOM-killed the fold there).
   // 48 h — over twice any real recording, so a gappy night still fits.
   const GAP_S = 10; // any inter-beat interval longer than this is a coverage gap, not a missed beat
+  /* SHORT-GAP ANNOTATION CUT (EC-2). An interval over 2 s is 30 bpm or slower, so `buildNN`'s repair
+     gate already calls it out of physiological range (`nn[k] > 2000`) and writes the local median
+     over it. Below `GAP_S` it is NOT a coverage gap, so its real seconds still land in `activeSec`
+     and the record reads full coverage over dead time: six 9 s lead-offs read 100 %. This cut names
+     that time; it does NOT move it. Per the 2026-09-17 ruling, reduced COVERAGE ANNOTATES, and only
+     a discontinuity refuses — a 9 s lead-off is one continuous stretch of signal with a hole in it.
+     The value tracks the repair gate's own 2000 ms ceiling, so the two cannot disagree about which
+     intervals are not heart-beat intervals. A test pins the pair. */
+  const SHORT_GAP_S = 2;
   /* HOISTED TO MODULE SCOPE 2026-09-19. It was `buildNN`-local, and `cardiorespCoupling` needed the
      same cut to say which interpolated grid cells were drawn across an absence. Copying the literal
      would have been the second constant for one question that this cut's own comment warns about —
@@ -42463,6 +42522,11 @@ __exports.PpgDex = window.PpgDex;
       spanMin: spanSec == null ? null : +(spanSec / 60).toFixed(1),
       gapMin: +(nnRes.gapSec / 60).toFixed(1),
       activeMin: +(nnRes.activeSec / 60).toFixed(1),
+      /* SECONDS, not minutes, beside two minute fields — deliberately. The spans this names are 2 to
+         10 s each, and `+(9 / 60).toFixed(1)` reads 0.2 min, which hides exactly what the field
+         exists to show. The unit is in the name. */
+      shortGapSec: nnRes.shortGapSec,
+      nShortGaps: nnRes.nShortGaps,
       lowCoverage,
       nBeats: N,
       meanSQI: +mean(Array.from(sqi)).toFixed(3),
@@ -44257,6 +44321,8 @@ __exports.PpgDex = window.PpgDex;
         spanMin: r.spanMin,
         gapMin: r.gapMin,
         gaps: r.nGaps,
+        shortGaps: r.nShortGaps,
+        shortGapSec: r.shortGapSec,
         lowCoverage: !!r.lowCoverage,
         correctionRatePct: r.correctionRate,
         beatsCorrected: r.nCorrected,
