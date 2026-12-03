@@ -138,6 +138,25 @@
         if (rec.recordedSeamsReason) frame.recordedSeamsReason = rec.recordedSeamsReason;
       }
 
+      /* ∅ THE PRIMARY'S OWN DROP COUNT, on the same footing as the sidecar keys above. `compute()`
+         rebuilds the analyze-rec from `samples` and keeps nothing this adapter does not carry, so a
+         file that lost rows reached every consumer as a file that lost none. Attached only when a row
+         actually dropped, which keeps a clean drop's frame byte-identical. */
+      if (rec.rowsDropped && rec.rowsDropped.total) {
+        frame.rowsDropped = rec.rowsDropped;
+        prov.warnings.push(
+          'ECG: ' +
+            rec.rowsDropped.total +
+            ' of ' +
+            (rec.int16.length + rec.rowsDropped.total) +
+            ' rows dropped (' +
+            rec.rowsDropped.sample +
+            ' the sample column refused, ' +
+            rec.rowsDropped.short +
+            ' too short to hold it)'
+        );
+      }
+
       // COMPANION-BUNDLE INGEST (ECG-PPG-FOLLOWUPS-HANDOFF §2(b)). The host pairs the matched device
       // `*_RR/_HR/_ACC` sidecars by stamp and hands their TEXT via ctx.companions = { rr, hr, acc };
       // parse them with the DSP-resident parsers (by reference, never copied) and attach to the frame so
@@ -179,7 +198,9 @@
                assertions pin it, because `parsePinnedRuns` reads an empty text as null either way. */
             if (comp.accruns === '') prov.warnings.push('ACCRUNS companion present, and it gave no usable data');
             var da = comp.accruns ? ecg.parseDeviceACC(comp.acc, { runsText: comp.accruns }) : ecg.parseDeviceACC(comp.acc);
-            noteRows('ACC', da && da.acc && da.acc.length, 0);
+            /* ∅ THE LITERAL 0 HERE WAS A COUNT NOTHING MEASURED. The ACC parser now counts the rows
+               it drops, so the adapter states them the way it already states the RR and HR ones. */
+            noteRows('ACC', da && da.acc && da.acc.length, da && da.rowsDropped ? da.rowsDropped.total : null);
             if (da && da.acc && da.acc.length) {
               // a stampless ACC is relative-from-0 → re-base onto the ECG anchor (Clock Contract — never now()).
               if (da.acc._relBase && frame.t0Ms != null) {

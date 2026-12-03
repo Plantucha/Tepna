@@ -66,7 +66,7 @@ import { ECGUI } from './ecgdex-render.js';
 self.onmessage = async (e) => {
   const files = e.data.files || (e.data.file ? [e.data.file] : []);
   let cap = 1<<20, arr = new Int16Array(cap), n = 0;
-  let scan = ecgTimingScan(), sawHeader = false;
+  let scan = ecgTimingScan(), sawHeader = false, ecgCol = null;
   const push = v => { if(n>=cap){ cap*=2; const na=new Int16Array(cap); na.set(arr); arr=na; } arr[n++]=v; };
   // CLOCK-UNIFY: THE WORKER DOES NOT PARSE TIMESTAMPS. It used to carry '_ckPF', an inline copy of
   // the Clock Contract parser, because "workers can't see page scope" — true, but the conclusion was
@@ -78,12 +78,19 @@ self.onmessage = async (e) => {
   // spine, which re-stamps all 8 provenance fragments for a bug that lives in one app.
   // So the worker ships the raw stamp STRINGS back (inside the scan) and the main thread resolves
   // them once, with DexClock. Three parsers become one, and the one is the gated one.
+  // THE SAMPLE COLUMN IS THE ONE THE HEADER NAMES. 'scan.header' resolves it, so this body and the
+  // DSP's own 'parseECGLines' read one rule out of one text: a row truncated after the '[ms]' column
+  // used to hand its millisecond counter over as a microvolt sample, clamped to the +32767 rail.
+  // A row the named column refuses is reported through 'scan.dropped', which carries the count home
+  // inside 'scan.done()' — the same channel the rate and the seam candidates already travel on.
   const handle = (line) => {
     line = line.trim(); if(!line) return;
     const p = line.split(/[;\\t,]/);
-    const v = parseFloat(p[p.length-1]);
+    const tooShort = ecgCol !== null && p.length <= ecgCol;
+    const v = parseFloat(tooShort ? '' : ecgCol !== null ? p[ecgCol] : p[p.length-1]);
     if(!isFinite(v)){                              // header / junk row
-      if(!sawHeader && n===0){ sawHeader = true; scan.header(p); }
+      if(!sawHeader && n===0){ sawHeader = true; ecgCol = scan.header(p); }
+      else scan.dropped(tooShort ? 'short' : 'sample');
       return;
     }
     push(Math.max(-32768, Math.min(32767, Math.round(v))));
@@ -117,7 +124,7 @@ self.onmessage = async (e) => {
     // It fails silently — the output is a plausible, longer ECG — which is why nothing caught it.
     // The fallback re-reads from byte zero, so it must start from zero state — INCLUDING the scan,
     // whose sums and seam candidates are per-recording accumulations exactly like \`arr\`.
-    n = 0; scan = ecgTimingScan(); sawHeader = false;
+    n = 0; scan = ecgTimingScan(); sawHeader = false; ecgCol = null;
     for(const file of files){
       const txt = await file.text();
       for(const line of txt.split(/\\r?\\n/)) handle(line);

@@ -69689,6 +69689,278 @@
       });
     });
 
+    /* ════ EA-1 (Tern batch 105, rows A2/A3/A4) ═══════════════════════════════════════════════════
+       Three defects of one shape: a cell the file did not carry became a NUMBER from the column
+       beside it, and no counter said a cell was missing. The three groups below pin each one in both
+       directions, and the measurements in their comments were taken on this file against
+       `origin/main`. ════ */
+    group('ECGDex EA-1/A2 — the ECG sample column is the one the header names', 'ecgdex-dsp · ecgdex-app · absence', function (T) {
+      var D = env.ECGDSP;
+      if (!(D && typeof D.parseECG === 'function')) {
+        T.ok('ECGDSP.parseECG exported', false, 'not loaded');
+        return;
+      }
+      var HDR = 'Phone timestamp;sensor timestamp [ns];timestamp [ms];ecg [uV]';
+      var STP = 1000 / 130;
+      var build = function (n, mut) {
+        var r = [HDR];
+        for (var z = 0; z < n; z++) {
+          var l = '2026-06-17T01:06:17.723;' + Math.round(z * STP * 1e6) + ';' + Math.round(z * STP) + ';' + (100 + (z % 50));
+          r.push(mut ? mut(l, z) : l);
+        }
+        return r.join('\n');
+      };
+      var maxAbs = function (a) {
+        var m = 0;
+        for (var i = 0; i < a.length; i++) if (Math.abs(a[i]) > m) m = Math.abs(a[i]);
+        return m;
+      };
+      var clean = D.parseECG(build(4000));
+      T.eq('CONTROL · a clean file keeps every row', clean.int16.length, 4000);
+      T.eq('CONTROL · and drops nothing', clean.rowsDropped.total, 0);
+
+      /* A row truncated after `timestamp [ms]` handed its MILLISECOND COUNTER to the sample reader.
+         Measured on this input against origin/main: all 4000 rows "parsed" and the largest sample
+         read 26977, where the recording's own range is 100 to 149. */
+      var trunc = D.parseECG(
+        build(4000, function (l, z) {
+          return z % 500 === 7 ? l.split(';').slice(0, 3).join(';') : l;
+        })
+      );
+      T.eq('a row too short to hold the sample column is dropped', trunc.int16.length, 3992);
+      T.eq('…and counted as a short row', trunc.rowsDropped.short, 8);
+      T.eq('…with nothing re-labelled a refused cell', trunc.rowsDropped.sample, 0);
+      T.eq('…under a total that is a measurement, not a null', trunc.rowsDropped.total, 8);
+      T.ok('DEFECT direction · no millisecond counter reaches the sample buffer', maxAbs(trunc.int16) <= 149, 'max |sample| = ' + maxAbs(trunc.int16));
+
+      var blank = D.parseECG(
+        build(4000, function (l, z) {
+          return z % 500 === 7 ? l.split(';').slice(0, 3).join(';') + ';' : l;
+        })
+      );
+      T.eq('a blank sample cell is a refused cell, not a short row', blank.rowsDropped.sample, 8);
+      T.eq('…and it is not counted twice', blank.rowsDropped.total, 8);
+      T.eq('…and the short counter stays a measured zero', blank.rowsDropped.short, 0);
+
+      /* The NAMED column wins over position: a field after the sample column cannot become the
+         sample, which is the whole reason the header is read. */
+      var extra = D.parseECG(
+        build(400, function (l) {
+          return l + ';9999';
+        })
+      );
+      T.eq('CONTROL · a row with a trailing extra field is still data', extra.int16.length, 400);
+      T.ok('a trailing extra field does not become the sample', maxAbs(extra.int16) <= 149, 'max |sample| = ' + maxAbs(extra.int16));
+
+      var noHdr = D.parseECG(build(400).split('\n').slice(1).join('\n'));
+      T.eq('CONTROL · a headerless file keeps the last-field read', noHdr.int16.length, 400);
+      T.eq('CONTROL · and drops nothing', noHdr.rowsDropped.total, 0);
+
+      /* ∅ A SCAN THAT CARRIES NO COUNTER RESOLVES TO `null`, never a zeroed object: the app's Worker
+         ships a PLAIN object across `postMessage`, and one an earlier build produced holds no
+         `rowsDropped` key. A 0 there would read as "this file lost nothing". */
+      if (typeof D.ecgTimingScan === 'function' && typeof D.ecgTimingResolve === 'function') {
+        var sc = D.ecgTimingScan();
+        var raw = sc.done();
+        delete raw.rowsDropped;
+        T.eq('a scan with no counter resolves to null, never 0', D.ecgTimingResolve(raw).rowsDropped, null);
+        T.ok('CONTROL · a scan that carries one keeps it through resolve', D.ecgTimingResolve(sc.done()).rowsDropped != null, 'the counter did not survive resolve');
+      } else T.skip('ECGDSP.ecgTimingScan/ecgTimingResolve available', 'not loaded');
+      T.ok('the parse reshape carries the counter onto the rec', clean.rowsDropped != null && typeof clean.rowsDropped.total === 'number', JSON.stringify(clean.rowsDropped));
+
+      /* The app's Worker is the SECOND parse body over the same bytes, and it reads the column out of
+         the same `scan.header`. A mirror that drifts is the defect DEEP-AUDIT-VI F2 measured. */
+      var app = env.sources && env.sources['ecgdex-app.js'];
+      if (app) {
+        T.ok('the Worker reads the sample from the resolved column', /ecgCol !== null \? p\[ecgCol\]/.test(app), 'the worker still reads the last field unconditionally');
+        T.ok('…resolving it through the shared scan', /ecgCol = scan\.header\(p\)/.test(app), 'the worker resolves the column itself — a mirror that can drift');
+        T.ok('…and reporting the rows it drops', /scan\.dropped\(/.test(app), 'the worker drops rows and counts none');
+      } else T.skip('ecgdex-app.js source available', 'env.sources not wired in this lane');
+    });
+
+    group('ECGDex EA-1/A3 — a device step that spans a dropped row is not a sample period', 'ecgdex-dsp · clock · absence', function (T) {
+      var D = env.ECGDSP;
+      if (!(D && typeof D.parseECG === 'function' && typeof D.ecgTimingScan === 'function' && typeof D.ecgTimingResolve === 'function')) {
+        T.ok('ECGDSP.parseECG + the timing scan exported', false, 'not loaded');
+        return;
+      }
+      var HDR = 'Phone timestamp;sensor timestamp [ns];timestamp [ms];ecg [uV]';
+      var STP = 1000 / 130;
+      var lines = function (n, mut) {
+        var r = [HDR];
+        for (var z = 0; z < n; z++) {
+          var l = '2026-06-17T01:06:17.723;' + Math.round(z * STP * 1e6) + ';' + Math.round(z * STP) + ';' + (100 + (z % 50));
+          r.push(mut ? mut(l, z) : l);
+        }
+        return r;
+      };
+      var blankCell = function (l, z) {
+        return z % 500 === 7 ? l.split(';').slice(0, 3).join(';') + ';' : l;
+      };
+      /* A dropped row leaves the NEXT row's device delta spanning two sample intervals. At 130 Hz
+         that is 15.4 ms — under the 50 ms dropout threshold — so both rate chains folded it in as ONE
+         period. Measured on this input against origin/main: 8 such steps in 4000 rows published
+         129.73993498 Hz for a 130 Hz stream, which is 2000 ppm low. */
+      var holed = lines(4000, blankCell);
+      var fixed = D.parseECG(holed.join('\n'));
+      T.ok('the published rate stays the device rate', Math.abs(fixed.fs - 130) < 1e-6, 'fs = ' + fixed.fs);
+      T.eq('…and the steps that spanned a drop are counted', fixed.rowsDropped.rateStepsAfterDrop, 8);
+      T.eq('CONTROL · a clean file counts no spanning step', D.parseECG(lines(4000).join('\n')).rowsDropped.rateStepsAfterDrop, 0);
+
+      /* DEFECT direction, executed: drive the shipped scan the way the pre-fix bodies did — skip the
+         row and tell the scan nothing — and the same bytes give the deflated rate. */
+      var sc = D.ecgTimingScan(),
+        m = 0;
+      for (var i = 0; i < holed.length; i++) {
+        var p = holed[i].split(';'),
+          v = parseFloat(p[p.length - 1]);
+        if (!isFinite(v)) {
+          if (i === 0) sc.header(p);
+          continue;
+        }
+        m++;
+        sc.row(p, m);
+      }
+      var silent = D.ecgTimingResolve(sc.done());
+      T.ok('DEFECT direction · a drop the scan is not told about deflates the rate', silent.fs < 129.8, 'fs = ' + silent.fs);
+      T.ok('…by about 2000 ppm on 8 rows in 4000', Math.abs((1e6 * (130 - silent.fs)) / 130 - 2000) < 200, 'ppm = ' + (1e6 * (130 - silent.fs)) / 130);
+
+      /* A REAL dropout is a different thing and keeps its own treatment: the gap walk owns it, and
+         the rate exclusion above must not swallow it. */
+      var jumped = D.parseECG(
+        lines(4000, function (l, z) {
+          if (z < 2000) return l;
+          var c = l.split(';');
+          c[1] = String(Math.round((z * STP + 2000) * 1e6));
+          c[2] = String(Math.round(z * STP + 2000));
+          return c.join(';');
+        }).join('\n')
+      );
+      T.ok('CONTROL · a planted 2 s hole is still recorded as a gap', (jumped.gaps || []).length >= 1, 'gaps = ' + JSON.stringify(jumped.gaps));
+      T.eq('CONTROL · and a hole is not a dropped row', jumped.rowsDropped.total, 0);
+    });
+
+    group('ECGDex EA-1/A4 — a blank ACC axis is a drop, never the column beside it', 'ecgdex-dsp · absence', function (T) {
+      var D = env.ECGDSP;
+      if (!(D && typeof D.parseDeviceACC === 'function')) {
+        T.ok('ECGDSP.parseDeviceACC exported', false, 'not loaded');
+        return;
+      }
+      var AHDR = 'Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]';
+      var acc = function (n, mut, hdr) {
+        var r = [hdr == null ? AHDR : hdr];
+        for (var z = 0; z < n; z++) {
+          var l = '2026-06-17T01:0' + (z % 6) + ':17.723;' + (600000000000000000 + z * 4000000) + ';10;20;30';
+          r.push(mut ? mut(l, z) : l);
+        }
+        return r.join('\n');
+      };
+      var dropZ = function (l, z) {
+        return z === 5 ? l.split(';').slice(0, 4).join(';') + ';' : l;
+      };
+      var a1 = D.parseDeviceACC(acc(100));
+      T.eq('CONTROL · a clean file keeps every row', a1.acc.length, 100);
+      T.eq('CONTROL · reading X from the column X names', a1.acc[0].x, 10);
+      T.eq('CONTROL · and dropping nothing', a1.rowsDropped.total, 0);
+
+      /* The finite-value collection COMPACTS, so a blank Z handed back the three fields before it and
+         the device NS COUNTER became X. Measured on this input against origin/main: row 5 published
+         x = 600000000020000000 as milli-g, with Y and Z each one axis out of place. */
+      var a2 = D.parseDeviceACC(acc(100, dropZ));
+      T.eq('a row with a blank axis cell is dropped', a2.acc.length, 99);
+      T.eq('…and counted as an axis drop', a2.rowsDropped.axis, 1);
+      T.eq('…under a total that is a measurement', a2.rowsDropped.total, 1);
+      T.eq('…with nothing re-labelled a short row', a2.rowsDropped.short, 0);
+      var mx = 0;
+      for (var i = 0; i < a2.acc.length; i++) if (Math.abs(a2.acc[i].x) > mx) mx = Math.abs(a2.acc[i].x);
+      T.ok('DEFECT direction · no device counter is published as an axis', mx <= 30, 'max |x| = ' + mx);
+      T.ok('the counter rides on the stream as well as the return', a2.acc.rowsDropped === a2.rowsDropped, 'a companion graft keeps the array and drops the return object');
+
+      /* The transitional six-column layout carries `timestamp [ms]` as well, so the axes sit one
+         column further right. A named column does not care. */
+      var six = D.parseDeviceACC(
+        acc(
+          100,
+          function (l, z) {
+            var c = l.split(';');
+            return [c[0], c[1], String(z * 20), c[2], c[3], c[4]].join(';');
+          },
+          'Phone timestamp;sensor timestamp [ns];timestamp [ms];X [mg];Y [mg];Z [mg]'
+        )
+      );
+      T.eq('a six-column layout still reads X from its own column', six.acc[0].x, 10);
+      T.eq('…and Z from its own', six.acc[0].z, 30);
+
+      /* A headerless file offers nothing but position, so it keeps the trailing-three read — on the
+         RAW cells in place, so a blank there is a drop and not a shift. */
+      var bare = D.parseDeviceACC(acc(100).split('\n').slice(1).join('\n'));
+      T.eq('CONTROL · a headerless file keeps the trailing-three read', bare.acc.length, 100);
+      T.eq('CONTROL · and reads the axes in place', bare.acc[0].x, 10);
+      var bareDrop = D.parseDeviceACC(acc(100, dropZ).split('\n').slice(1).join('\n'));
+      T.eq('a headerless row with a blank trailing cell is a drop', bareDrop.acc.length, 99);
+      T.eq('…and it is counted', bareDrop.rowsDropped.total, 1);
+
+      /* ∅ The floor refuses the STREAM, and a caller that reads `acc: null` with no count cannot tell
+         a short file from a damaged one. */
+      var tiny = D.parseDeviceACC(acc(10, dropZ));
+      T.eq('a file under the floor publishes no stream', tiny.acc, null);
+      T.eq('…and still states what it dropped', tiny.rowsDropped.total, 1);
+    });
+
+    group('ECGDex EA-1 — the adapter states the rows each stream dropped', 'polar-h10-ecg · absence', function (T) {
+      var SA = env.SignalAdapters;
+      if (!SA || typeof SA.byId !== 'function' || !env.SignalFrame) {
+        T.ok('SignalAdapters loaded', false, 'not loaded');
+        return;
+      }
+      var ecg = SA.byId('polar-h10-ecg');
+      var stamp = function (ms) {
+        return new Date(Date.UTC(2026, 5, 17, 1, 0, 0) + ms).toISOString().slice(0, 23);
+      };
+      var el = function (mut) {
+        var r = ['Phone timestamp;sensor timestamp [ns];timestamp [ms];ecg [uV]'];
+        for (var i = 0; i < 1300; i++) {
+          var l = stamp((i * 1000) / 130) + ';' + Math.round(((i * 1000) / 130) * 1e6) + ';' + ((i * 1000) / 130).toFixed(3) + ';' + (i % 104 === 40 ? 1200 : i % 7);
+          r.push(mut ? mut(l, i) : l);
+        }
+        return r.join('\n');
+      };
+      var warn = function (f) {
+        return ((f && f.provenance && f.provenance.warnings) || []).join(' | ');
+      };
+      var cleanFrame = SA.runAdapter(ecg, el(), {});
+      T.eq('CONTROL · a clean ECG file warns about nothing', warn(cleanFrame), '');
+      T.ok('CONTROL · and carries no drop counter, so its frame is byte-identical', !('rowsDropped' in cleanFrame), JSON.stringify(cleanFrame.rowsDropped));
+      var lost = SA.runAdapter(
+        ecg,
+        el(function (l, i) {
+          return i % 200 === 3 ? l.split(';').slice(0, 3).join(';') : l;
+        }),
+        {}
+      );
+      T.ok('a file that lost rows says so by count', /ECG: 7 of 1300 rows dropped/.test(warn(lost)), warn(lost));
+      T.eq('…and the count reaches the frame', lost.rowsDropped && lost.rowsDropped.total, 7);
+      /* ∅ The ACC leg passed a LITERAL 0 as its drop count — a number nothing measured. */
+      var accText = function (n, mut) {
+        var r = ['Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]'];
+        for (var z = 0; z < n; z++) {
+          var l = stamp(z * 250) + ';' + (600000000000000000 + z * 250000000) + ';10;20;30';
+          r.push(mut ? mut(l, z) : l);
+        }
+        return r.join('\n');
+      };
+      var accLost = SA.runAdapter(ecg, el(), {
+        companions: {
+          acc: accText(100, function (l, z) {
+            return z % 25 === 4 ? l.split(';').slice(0, 4).join(';') + ';' : l;
+          })
+        }
+      });
+      T.ok('the ACC companion states the rows IT dropped', /ACC companion: 4 of 100 rows dropped/.test(warn(accLost)), warn(accLost));
+      var accClean = SA.runAdapter(ecg, el(), { companions: { acc: accText(100) } });
+      T.ok('CONTROL · a clean ACC companion warns about nothing', !/ACC companion/.test(warn(accClean)), warn(accClean));
+    });
+
     group('ECGDex device cross-check parsers — floating clock, no Date-parse/now() (Finding 2)', 'ecgdex-dsp · ecgdex-app', function (T) {
       var D = env.ECGDSP;
       if (!(D && typeof D.parseDeviceRR === 'function' && typeof D.parseDeviceHR === 'function' && typeof D.parseDeviceACC === 'function')) {
@@ -70208,7 +70480,11 @@
          had). Re-creating the scan clears all of them at once — so the list shrinks, but the
          invariant is the same one and it is now stated as: nothing handle() mutates may survive
          into the re-read. */
-      ['n = 0', 'scan = ecgTimingScan()', 'sawHeader = false'].forEach(function (reset) {
+      /* `ecgCol = null` joins the list with the column the header names (EA-1/A2): it is state
+         `handle()` mutates, so the sentence above — nothing handle() mutates may survive into the
+         re-read — covers it, and a fallback that kept a column resolved from the FIRST part's header
+         would read the second part's rows through it. */
+      ['n = 0', 'scan = ecgTimingScan()', 'sawHeader = false', 'ecgCol = null'].forEach(function (reset) {
         var at = fallback.indexOf(reset);
         T.ok('fallback resets `' + reset + '`', at > 0, 'not reset — the re-read will append to stale state');
         if (at > 0) T.ok('`' + reset + '` happens BEFORE the re-read', at < reread, 'reset is after the re-read loop, so it clears the wrong thing');
@@ -101456,8 +101732,18 @@
       T.eq('stampEpochPositions(null) is an empty list, not a crash', JSON.stringify(E.stampEpochPositions(null)), '[]');
       // (duck-typed: instanceof Map fails across the co-load realm boundary)
       T.ok('hrConfidence(null) is an EMPTY MAP — the shape consumers iterate', typeof E.hrConfidence(null).get === 'function' && E.hrConfidence(null).size === 0, 'not an empty Map');
-      T.eq('parseDeviceACC(null) reports acc null, never a fabricated series', JSON.stringify(E.parseDeviceACC(null)), '{"acc":null,"accFs":null}');
-      T.eq('parseDeviceACC on unparseable rows likewise', JSON.stringify(E.parseDeviceACC([1, 2, 3])), '{"acc":null,"accFs":null}');
+      /* FIELD BY FIELD, not by whole-object equality (EA-1/A4, deliberate per §🧪): the refusal now
+         carries `rowsDropped` beside the two nulls, because a caller that reads `acc: null` with no
+         count cannot tell a file too short to use from one whose rows were damaged. The assertion
+         this replaces pinned the OBJECT, so it also pinned the absence of any such companion field.
+         What it was written to catch — a fabricated series behind a refusal — is pinned below. */
+      var accNull = E.parseDeviceACC(null),
+        accJunk = E.parseDeviceACC([1, 2, 3]);
+      T.eq('parseDeviceACC(null) reports acc null, never a fabricated series', accNull.acc, null);
+      T.eq('…and no rate behind it', accNull.accFs, null);
+      T.eq('…stating a measured zero for what it dropped', accNull.rowsDropped.total, 0);
+      T.eq('parseDeviceACC on unparseable rows likewise', accJunk.acc, null);
+      T.eq('…and no rate behind that either', accJunk.accFs, null);
 
       // ── 2 · POINCARÉ GEOMETRY — three beats is the floor (< 3, not <= 3), and the ellipse axes
       //      are the SDSD-family values, not zeros.
