@@ -15,7 +15,7 @@
         "lingo-glucose-data-2026-MAY-23.csv"
       ],
       "note": "ADDED 2026-06-27 (SIGNAL-ADAPTER-PHASE9-REMAINING-NODES — GlucoDex leg) — GlucoDex's FIRST code-gated fixture + the input for the Phase-9 'compute() ≡ committed export' equivalence gate. REGENERATED 2026-06-27 (GLUCODEX-FOLLOWUPS §2 clamp-saturation honesty): re-run via GlucoDex.compute({text: lingo-glucose-data-2026-MAY-23.csv}) under the patched glucodex-dsp.js. The export shape moved (glucoBuildNodeExport now emits recording.clamp), so the fixture gained recording.clamp:{detected:false} — its ONLY delta; the 42 events are unchanged because the committed Lingo CSV does NOT trip detectClampSaturation (readings tail naturally, no hard-floor pile-up → clean path, no meta.clampFloor stamp). manifestHash re-recorded d8bf3b24036c→5bd14ef5c05b (GlucoDex re-bundled, buildHash ebb3b3ab196a UNCHANGED). GATE B asserts the producing bundle's CURRENT manifestHash still equals 5bd14ef5c05b. The clamp-DETECTED path is covered by the Dex-Test-Suite 'GlucoDex clamp-saturation honesty flag' group (synthetic clamped r), not this clean fixture.",
-      "outputHash": "653f0cee6fba4ce1",
+      "outputHash": "e5b324ee4e29aa6a",
       "inputHashes": {
         "lingo-glucose-data-2026-MAY-23.csv": "d84e259aefa07283"
       },
@@ -32,7 +32,7 @@
       "inputHashes": {
         "synthetic_glucodex_lingo.csv": "c33d5886a941bcc0"
       },
-      "outputHash": "042f7b80de8e628e",
+      "outputHash": "085dea18bd796c72",
       "note": "ADDED 2026-07-12 (CPAP-REAL-CORPUS-2026-07-11-BRIEF §P9, resolving §M5) — a COMMITTED, content-addressed equivalence input for GlucoDex. Before P9, every node's equivalence input was a REAL recording, hence gitignored, hence absent on a fresh clone: ALL EIGHT compute()-equivalence legs SKIPPED in CI. The suite's strongest correctness gate — the GATE-C surface that catches a code change which moved a fixture's OUTPUT — therefore ran only on the maintainer's machine, and a regression that moved an export would have gone green through CI. This input is SYNTHETIC (tools/make-synthetic-inputs.mjs): the vendor FORMAT is reproduced exactly, the DATA never is — closed-form, physiologically plausible waveforms containing no recording of any person and no device identifier. Deterministic (no RNG, no Date.now()), so re-running the generator reproduces it byte-for-byte and inputHashes stay stable. It ADDS to the real-recording leg (which still runs locally and exercises genuine vendor quirks); it does not replace it. REGENERATE the input and this golden together whenever the export shape changes."
     },
     "synthetic_glucodex_gap_golden.node-export.json": {
@@ -43,7 +43,7 @@
       "inputs": [
         "synthetic_glucodex_lingo_gap.csv"
       ],
-      "outputHash": "0aa3804f4df75cf4",
+      "outputHash": "097ab7d584bb4019",
       "inputHashes": {
         "synthetic_glucodex_lingo_gap.csv": "1b8610b6fefc56bd"
       }
@@ -56,7 +56,7 @@
       "inputs": [
         "synthetic_glucodex_clarity_low.csv"
       ],
-      "outputHash": "f9c583e9afeb79ca",
+      "outputHash": "e9d2f975f69bbb3e",
       "inputHashes": {
         "synthetic_glucodex_clarity_low.csv": "5a9b597e0cbc0ef6"
       }
@@ -69,7 +69,7 @@
       "inputs": [
         "synthetic_glucodex_lingo.csv"
       ],
-      "outputHash": "b793dfbd5870735e",
+      "outputHash": "b8327678bf535605",
       "inputHashes": {
         "synthetic_glucodex_lingo.csv": "c33d5886a941bcc0"
       }
