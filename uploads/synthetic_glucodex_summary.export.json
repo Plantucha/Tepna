@@ -66,11 +66,18 @@
       "belowMin": 0,
       "aboveMin": 0
     },
+    "warmedOver": {
+      "below": 0,
+      "above": 0,
+      "belowMin": 0,
+      "aboveMin": 0
+    },
+    "warmupWears": 0,
     "rowsDropped": {
       "value": 0,
       "stamp": 0
     },
-    "outOfRangeNote": "Low / High cells, where the sensor reported a glucose outside its measuring range. They count as active time and as time below 54 / above 250 mg/dL, and they carry no value: min is null under a Low and max is null under a High, and mean, SD, CV and GMI are over the numeric readings alone. LBGI, HBGI, ADRR and the dawn rise are floors when a Low or a High sits in their window.",
+    "outOfRangeNote": "Low / High cells, where the sensor reported a glucose outside its measuring range. They count as active time and as time below 54 / above 250 mg/dL, and they carry no value: min is null under a Low and max is null under a High, and mean, SD, CV and GMI are over the numeric readings alone. LBGI, HBGI, ADRR and the dawn rise are floors when a Low or a High sits in their window. A cell inside a suppressed warm-up hour is counted in warmedOver instead of here: it is out of the time-below share on purpose, and the file still held it.",
     "sensorSessions": [
       {
         "idx": 1,
@@ -88,8 +95,8 @@
       "offsetsMgdl": [],
       "note": "leveling aligns each wear median to the global median (between-sensor step removal); de-drift removes the within-wear linear trend (experimental). Both reference-free, off unless enabled."
     },
-    "note": "sensorActivePct = analyzable cells ÷ timeline. Warm-up suppressed; gaps interpolated+greyed; compression lows (sustained nocturnal dip with bracketing recovery — positional artifact) flagged & held out of TBR/LBGI/hypo so they do not inflate them. AGP needs ≥70%. dataQualityConfidence scales the stability-score interpretation.",
-    "compressionDetector": "night-hours sustained low ≥25 min, both 2-h shoulders euglycemic (>95/>92) and dip >32 mg/dL below them with fast bilateral recovery",
+    "note": "sensorActivePct = cells that are neither a gap nor a suppressed warm-up ÷ timeline. It is NOT the analysable share: a compression low and a censored Low/High cell count as active time here, while the analysis mask drops them (G5). Warm-up suppressed per wear; gaps interpolated+greyed; compression lows (sustained nocturnal dip with bracketing recovery — positional artifact) flagged & held out of TBR/LBGI/hypo so they do not inflate them. AGP needs ≥70%. dataQualityConfidence scales the stability-score interpretation.",
+    "compressionDetector": "night-hours (23:00-08:00) sustained low ≥25 min and ≤150 min, with a nadir under min(80, 0.78 × the record median) and both 2-h shoulder medians over a RELATIVE floor, max(72, 0.86 × that median); the nadir must sit 30 mg/dL under the shoulder before it and 26 mg/dL under the one after it, and a run that leaves the sensor range has no nadir and is never judged. The bounds follow the baseline of the record itself, so a low-set-point record does not escape the test and a high-set-point one does not over-trigger it.",
     "agpValid": true
   },
   "glycemic": {
