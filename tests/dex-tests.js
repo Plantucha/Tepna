@@ -75517,7 +75517,11 @@
       T.ok('the sidebar pulse rate carries the Pulse HR disc', /evBadge\('Pulse HR'\) \+\s*r\.dispHr/.test(app), 'no disc before r.dispHr');
       T.ok('the sidebar analyzable share carries the % Analyzable disc', /evBadge\('% Analyzable'\) \+ r\.analyzablePct/.test(app), 'no disc before r.analyzablePct');
       T.ok('the quality note count carries a measured disc', /MetricRegistry\.badge\('measured', '[^']+'\)\}\$\{r\.nCorrected\} of/.test(app), 'no disc before r.nCorrected');
-      T.ok('the quality note motion index carries the Mean motion idx disc', /evBadge\('Mean motion idx'\) \+ m\.meanMotionIndex/.test(app), 'no disc before m.meanMotionIndex');
+      T.ok(
+        'the quality note motion index carries the Mean motion idx disc',
+        /m\.meanMotionIndex != null \? evBadge\('Mean motion idx'\) : ''\}\$\{m\.meanMotionIndex != null \? m\.meanMotionIndex :/.test(app),
+        'no disc before m.meanMotionIndex'
+      );
       T.ok('the validation Beats row carries a measured disc', /<td>Beats\$\{MetricRegistry\.badge\('measured', '[^']+'\)\}<\/td>/.test(app), 'the Beats cell is bare');
       var R = env.PpgRegistry;
       if (R && env.MetricRegistry) {
