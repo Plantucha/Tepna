@@ -44555,6 +44555,13 @@
       /* The render reads the global `document` of ITS realm, which is not this lane's: reach it through
          the render's own Function constructor. */
       g = U.renderSummary.constructor('return this')();
+      /* The browser lane runs the render in the page's own window, whose `document` has a getter and no
+         setter: nothing can stub it there. The node lane runs this leg. */
+      var dsc = Object.getOwnPropertyDescriptor(g, 'document');
+      if (dsc && !dsc.writable && !dsc.set) {
+        T.skip('the render reads a stubbed document', 'the lane runs the render in a window whose document cannot be replaced');
+        return;
+      }
       var els = {};
       U.SUMMARY_SLOTS.forEach(function (pr) {
         els[pr[0]] = { innerHTML: 'OLD NIGHT', style: { display: 'block' } };
