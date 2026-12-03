@@ -59740,16 +59740,23 @@
       /* The observable has to be the record MINIMUM, not a daily median: a median over 288 readings
          does not move when the handful beneath the floor are lifted, so an assertion on medians
          passes whether the clamp is there or not. `analyze().min` is the reading the clamp touches.
-         A wide diurnal swing is what carries the troughs under: with amplitude 120 the corrected
-         session spans −13…227, so the floor is genuinely exercised rather than merely approached. */
+         A wide diurnal swing is what carries the troughs under.
+         GL-2 (A5) rebuilt this frame. The old one sat two sessions at 20 and 22 mg/dL with amplitude
+         120, so it swung to −100 mg/dL. A non-positive reading is no reading, so the absence gate
+         drops it now and the session split moves with it. Every reading here stays positive: two
+         narrow sessions at 130 ± 20, and one at 800 ± 160. Levelling moves every session onto the
+         record median, so each corrected trough lands at `median − amplitude`: 144 − 160 is under the
+         floor, and the clamp is what lifts the record minimum back to 20. */
       var mkAmp = function (levels, amp) {
         var T2 = [],
           V = [],
           t = Date.UTC(2026, 6, 1, 0, 0, 0);
         for (var s = 0; s < levels.length; s++) {
+          // one amplitude per session when an array arrives; a number still applies to every session
+          var a = Array.isArray(amp) ? amp[s] : amp;
           for (var i = 0; i < 4 * 288; i++) {
             T2.push(t);
-            V.push(levels[s] + amp * Math.sin((2 * Math.PI * i) / 288));
+            V.push(levels[s] + a * Math.sin((2 * Math.PI * i) / 288));
             t += 300000;
           }
           t += 12 * 3600000;
@@ -59758,11 +59765,11 @@
       };
       var clamp;
       try {
-        clamp = G.analyze(mkAmp([20, 22, 800], 120), null, { levelSessions: true });
+        clamp = G.analyze(mkAmp([130, 130, 800], [20, 20, 160]), null, { levelSessions: true });
       } catch (e) {
         clamp = { error: String(e.message) };
       }
-      T.ok('a session at 800 against 22 gets a large negative offset', clamp.sessionCorr && clamp.sessionCorr.offsets[2] < -600, JSON.stringify(clamp.sessionCorr && clamp.sessionCorr.offsets));
+      T.ok('a session at 800 against 130 gets a large negative offset', clamp.sessionCorr && clamp.sessionCorr.offsets[2] < -600, JSON.stringify(clamp.sessionCorr && clamp.sessionCorr.offsets));
       T.ok('…and the 20 mg/dL FLOOR holds — no corrected reading goes under it', clamp.min === 20, 'min=' + clamp.min + ' p10=' + clamp.p10);
 
       /* KNOWN REMAINING GAP, stated rather than papered over: the loop bound `p < sess.e` mutated to
@@ -59953,8 +59960,13 @@
         T.eq('G.detectClampSaturation([1,2,3]) → "null"', JSON.stringify(out.floor), 'null');
         out = G.coreMetrics('');
         T.eq('G.coreMetrics("") → "null" (zero readings carry no spread — §∅)', JSON.stringify(out.cv), 'null');
+        /* GL-2 (A5) — this leg pinned `cv` 0 % over three zero cells, which is the best possible
+           control over nothing. A 0 mg/dL cell is no reading now, so the panel refuses and names its
+           reason, and the `m > 0 ? … : 0` fallback the leg reached is gone: every member the panel
+           keeps is a positive concentration. */
         out = G.coreMetrics([0, 0, 0], [0]);
-        T.eq('G.coreMetrics([0,0,0],[0]) → "0"', JSON.stringify(out.cv), '0');
+        T.eq('G.coreMetrics([0,0,0],[0]) publishes no CV', JSON.stringify(out.cv), 'null');
+        T.eq('…and names the refusal rather than reporting a spread of 0 %', out.reason, 'no-positive-readings');
         out = G.coreMetrics([100, 150, 200, 250, 300], [100, 150, 200, 250, 300]);
         T.eq('G.coreMetrics([100,150,200,250,300],[100,150,200,250,300]) → "250"', JSON.stringify(out.p75), '250');
         out = G.detectClampSaturation([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20], null);

@@ -1119,7 +1119,9 @@
     vals = meas;
     const m = meanOf(vals),
       sd = vals.length >= 2 ? std(vals, m) : null;
-    const cv = sd == null ? null : m > 0 ? (sd / m) * 100 : 0;
+    /* §∅ A5 — every member of `meas` is a positive concentration, so `m > 0` holds by construction
+       and the old `m > 0 ? … : 0` fallback is gone with the zero readings that reached it. */
+    const cv = sd == null ? null : (sd / m) * 100;
     const gmi = 3.31 + 0.02392 * m; // GMI % (lab-A1c proxy, NOT A1c)
     const ea1c = (m + 46.7) / 28.7; // ADAG eHbA1c %
     let tbr2 = 0,
