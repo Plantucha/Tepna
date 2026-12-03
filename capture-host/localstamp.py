@@ -47,7 +47,15 @@ from datetime import datetime, timedelta, timezone
 
 def fold_candidates_ms(dt: datetime) -> tuple[float, float]:
     """`(fold=0, fold=1)` epoch milliseconds for a naive local `dt`. Equal except inside a repeated
-    hour, where they differ by exactly the offset change (3 600 000 ms for a one-hour fall-back)."""
+    hour, where they differ by exactly the offset change (3 600 000 ms for a one-hour fall-back).
+
+    An AWARE `dt` is refused. Its instant does not depend on `fold`, so the two candidates come back
+    equal and the stamp reads as "unambiguous" with no count — an answer about a question that was
+    never asked of it. A caller that holds a real zone already holds the instant (`dt.timestamp()`),
+    as `nightqc._host_ms_at` does. `ValueError`, because every reader treats that as "this row is
+    unusable"."""
+    if dt.tzinfo is not None:
+        raise ValueError(f"fold_candidates_ms needs a NAIVE local datetime; this one carries tzinfo={dt.tzinfo!r}")
     return (dt.replace(fold=0).timestamp() * 1000.0, dt.replace(fold=1).timestamp() * 1000.0)
 
 

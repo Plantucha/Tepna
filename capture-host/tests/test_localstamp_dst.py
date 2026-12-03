@@ -705,3 +705,70 @@ def test_rtc_drift_summary_NAMES_AN_UNPARSABLE_STAMP_APART_from_a_guessed_fold(n
     got = nightqc.rtc_drift_summary(p)
     assert got["span_h"] is None
     assert got["span_h_reason"] == "unparsable-stamp", "two absences, two reasons, never one borrowed"
+
+
+# ─── Tern batch 48 unit K6: the frame's DATE, and the aware stamp ─────────────────────────────────
+
+
+def test_a_frame_rolls_its_DATE_at_midnight_with_the_instant(new_york):
+    """Every other frame test reads `%H:%M:%S`. A frame pinned to its anchor's date would pass them
+    all, so this one compares whole datetimes on both sides of midnight."""
+    import zoneinfo
+
+    ny = zoneinfo.ZoneInfo("America/New_York")
+    anchor = datetime(2026, 3, 7, 23, 0, 0, tzinfo=ny).timestamp()  # EST, the eve of spring-forward
+    frame = L.CivilFrame(anchor)
+    assert frame.civil(anchor) == datetime(2026, 3, 7, 23, 0, 0)
+    assert frame.civil(anchor + 3599) == datetime(2026, 3, 7, 23, 59, 59)
+    assert frame.civil(anchor + 3600) == datetime(2026, 3, 8, 0, 0, 0), "the date rolls with the instant"
+    assert frame.peek(anchor + 3600) == datetime(2026, 3, 8, 0, 0, 0), "and in the uncounted render too"
+    assert frame.shifted_rows == 0
+
+
+def test_a_shifted_frame_rolls_its_date_at_ITS_OWN_midnight(new_york):
+    """After the fall-back the frame is an hour ahead of the wall clock. Its next midnight is the
+    frame's midnight: the live zone still reads 23:00 of the day before."""
+    seam = _seam_instant()
+    frame = L.CivilFrame(seam - 9000)  # 2026-10-31 23:30 EDT
+    assert frame.civil(seam - 9000) == datetime(2026, 10, 31, 23, 30, 0)
+    assert frame.civil(seam - 7200) == datetime(2026, 11, 1, 0, 0, 0)
+    roll = seam + 22 * 3600  # 2026-11-02 00:00 in the EDT frame
+    assert frame.civil(roll - 1) == datetime(2026, 11, 1, 23, 59, 59)
+    assert frame.civil(roll) == datetime(2026, 11, 2, 0, 0, 0)
+    assert datetime.fromtimestamp(roll) == datetime(2026, 11, 1, 23, 0, 0), "the control: the live zone"
+    assert frame.shifted_rows == 2, "the two rows after the seam, and only those"
+
+
+def test_an_AWARE_stamp_is_refused_rather_than_read_as_unambiguous(new_york):
+    """An aware datetime ignores `fold`, so both candidates were equal and the stamp read as plain
+    with no count. The refusal is a ValueError, which every reader treats as an unusable row."""
+    import zoneinfo
+    from datetime import timezone
+
+    naive = datetime(2026, 11, 1, 1, 30, 0)
+    a, b = L.fold_candidates_ms(naive)
+    assert b - a == 3_600_000.0, "the control: the naive stamp names two instants"
+    for zone in (timezone.utc, timezone(timedelta(hours=-4)), zoneinfo.ZoneInfo("America/New_York")):
+        aware = naive.replace(tzinfo=zone)
+        with pytest.raises(ValueError) as e:
+            L.fold_candidates_ms(aware)
+        assert str(e.value) == f"fold_candidates_ms needs a NAIVE local datetime; this one carries tzinfo={zone!r}"
+
+
+def test_a_refused_stamp_leaves_the_resolver_as_it_was(new_york):
+    """The refusal comes before any state moves, so the next good row resolves against the last good one."""
+    from datetime import timezone
+
+    r = L.LocalStampResolver()
+    first = r.resolve_ms(datetime(2026, 11, 1, 0, 30, 0), dev_ms=1000.0)
+    state = (r.prev_host_ms, r.prev_offset_ms, r.ambiguous, r.ambiguous_unresolved)
+    with pytest.raises(ValueError):
+        r.resolve_ms(datetime(2026, 11, 1, 1, 30, 0, tzinfo=timezone.utc), dev_ms=3_601_000.0)
+    assert (r.prev_host_ms, r.prev_offset_ms, r.ambiguous, r.ambiguous_unresolved) == state
+    assert r.resolve_ms(datetime(2026, 11, 1, 0, 30, 1), dev_ms=2000.0) == first + 1000.0
+
+
+def test_the_span_reader_still_takes_an_aware_stamp_at_its_own_instant(new_york, tmp_path):
+    """`_host_ms_at` reads the instant of a zoned stamp itself, so the guard never reaches it."""
+    assert nightqc._host_ms_at("2026-11-01T01:30:00.000-04:00;;1", 0) == (1793511000000.0, False)
+    assert nightqc._host_ms_at("2026-11-01T01:30:00.000;;1", 0) == (None, True)
