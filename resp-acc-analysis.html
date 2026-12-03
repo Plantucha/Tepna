@@ -11631,11 +11631,24 @@ window.IntegratorDSP = {
     var epochs = [],
       immobile = 0,
       covered = 0,
+      nLowCovEpochs = 0,
       total = 0;
     for (var e = 0; e < nE; e++) {
       var tEp = t0Ms != null ? t0Ms + e * epoch * 1000 : null;
       if (!seen[e]) {
         epochs.push({ tStartMs: tEp, count: null, moving: null }); // NOT RECORDING — never "immobile"
+        continue;
+      }
+      /* ∅ ONE SAMPLE IS NOT COVERAGE. `seen[e] > 0` marked an epoch covered on a single row, so a
+         dropout that left a few samples scored `moving:false` — IMMOBILE — over a window nobody
+         measured (`immobileFrac 0.8` where the intact stream reads 0). An epoch holding under
+         ACT_MIN_EPOCH_COVERAGE of the samples its own length should hold, at the measured rate, is
+         refused at the EPOCH and annotated at the NIGHT, by the RR_MIN_WIN_COVERAGE precedent. The
+         last epoch is judged against its own, shorter span. */
+      var epLen = Math.min(epoch, durSec - e * epoch);
+      if (epLen > 0 && seen[e] < ACT_MIN_EPOCH_COVERAGE * hz * epLen) {
+        nLowCovEpochs++;
+        epochs.push({ tStartMs: tEp, count: null, moving: null, reason: 'low-coverage' });
         continue;
       }
       if (blanked[e]) {
@@ -11656,7 +11669,11 @@ window.IntegratorDSP = {
       hz: hz,
       epochs: epochs,
       coveredEpochs: covered,
-      totalCounts: total,
+      /* ∅ a Σ over NO covered epoch is absent, not 0: `Activity counts 0.0` read as a measured still
+         night. The `bodyPosition` posture: null with a named reason. */
+      totalCounts: covered ? total : null,
+      totalCountsReason: covered ? null : 'no-covered-epoch',
+      lowCoverageEpochs: nLowCovEpochs,
       /* ── §∅ REFUSE-VS-ANNOTATE (CLAUDE.md §∅, owner ruling 2026-09-17) ──────────────────────
          "A DISCONTINUITY refuses; reduced COVERAGE annotates. The line is whether the window still
          describes ONE continuous stretch of signal."
@@ -11726,7 +11743,8 @@ window.IntegratorDSP = {
   // is not measured at all. A rate is a measurement of a recording, not of a straight line drawn
   // through the place a recording should have been.
   var RR_GAP_NATIVE_PERIODS = 4,
-    RR_MIN_WIN_COVERAGE = 0.8;
+    RR_MIN_WIN_COVERAGE = 0.8,
+    ACT_MIN_EPOCH_COVERAGE = RR_MIN_WIN_COVERAGE;
   var RR_FS = 5.0; // Hz — analysis rate after decimation
   var RR_BAND_LO = 0.13,
     RR_BAND_HI = 0.5; // respiratory band-pass (Hz)
