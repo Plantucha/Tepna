@@ -82923,6 +82923,297 @@
       }
     );
 
+    group(
+      'ECGDex page — an excluded epoch breaks the RRacc line, the review sentence is badged, the bus card shows no invented event, a saturated QRS says so (Tern batch 68, EC-R3)',
+      'ecgdex-app · ecgdex-render · absence · §∅ · §🎫',
+      function (T) {
+        var E = env.ECGDSP || env.EcgDsp,
+          EU = env.ECGUI;
+        if (!E || typeof E.analyze !== 'function' || typeof E.genSynthetic !== 'function' || !EU || typeof EU.medianBeatChart !== 'function') {
+          T.skip('ECGDSP.analyze + genSynthetic + ECGUI.medianBeatChart available', 'not loaded');
+          return;
+        }
+        var EP = Object.create(E);
+        var src = String((env.sources || {})['ecgdex-app.js'] || '');
+        var body = src.replace(/^import .*$/gm, '');
+        var MARK = "  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);";
+        T.ok('ANTI-VACUITY · the IIFE tail this group hooks is where it was', body.indexOf(MARK) >= 0);
+        if (body.indexOf(MARK) < 0) return;
+        body = body.replace(
+          MARK,
+          '  __cap._accRRChart = _accRRChart; __cap.renderGanglior = renderGanglior; __cap.renderMorph = renderMorph; __cap.renderTable = renderTable; __cap.ecgReviewView = ecgReviewView;\n' + MARK
+        );
+        var noop = function () {};
+        var els = {};
+        var mkEl = function () {
+          return {
+            innerHTML: '',
+            textContent: '',
+            style: {},
+            dataset: {},
+            children: [],
+            classList: {
+              add: noop,
+              remove: noop,
+              toggle: noop,
+              contains: function () {
+                return false;
+              }
+            },
+            querySelectorAll: function () {
+              return [];
+            },
+            querySelector: function () {
+              return null;
+            },
+            append: function () {
+              for (var i = 0; i < arguments.length; i++) this.children.push(arguments[i]);
+            },
+            appendChild: noop,
+            insertBefore: noop,
+            closest: function () {
+              return null;
+            },
+            addEventListener: noop,
+            setAttribute: noop,
+            getAttribute: function () {
+              return null;
+            }
+          };
+        };
+        var el = function (id) {
+          return els[id] || (els[id] = mkEl());
+        };
+        var docStub = {
+          getElementById: el,
+          querySelector: function () {
+            return null;
+          },
+          querySelectorAll: function () {
+            return [];
+          },
+          createElement: mkEl,
+          body: mkEl(),
+          head: mkEl(),
+          documentElement: mkEl(),
+          readyState: 'loading',
+          addEventListener: noop
+        };
+        var Ing = { ecgKind: noop, deviceKey: noop, planIngest: noop, sniffFirstLine: noop, stampMs: noop, pickNearestByStamp: noop };
+        var win = {
+          DexIngest: Ing,
+          ECGDSP: EP,
+          ECGUI: EU,
+          matchMedia: function () {
+            return { addEventListener: noop };
+          },
+          addEventListener: noop,
+          localStorage: {
+            getItem: function () {
+              return null;
+            },
+            setItem: noop
+          },
+          alert: noop,
+          requestAnimationFrame: noop
+        };
+        win.window = win;
+        var cap = {};
+        try {
+          new Function(
+            'window',
+            'document',
+            'ECGDSP',
+            'ECGUI',
+            'DexIngest',
+            'evBadge',
+            'DexClock',
+            'DexActions',
+            'DexKernel',
+            'localStorage',
+            'IntersectionObserver',
+            'FileReader',
+            'Worker',
+            'Blob',
+            'URL',
+            'matchMedia',
+            'addEventListener',
+            'setTimeout',
+            'clearTimeout',
+            'setInterval',
+            'navigator',
+            '__cap',
+            body
+          )(
+            win,
+            docStub,
+            EP,
+            EU,
+            Ing,
+            function () {
+              return '<span class="ev">b</span>';
+            },
+            {
+              sortEventsByClock: function (a) {
+                return a;
+              }
+            },
+            { registerAll: noop },
+            { K: { Z_BAD: 2, Z_WARN: 1, Z_HEADLINE: 2 } },
+            win.localStorage,
+            function () {
+              this.observe = noop;
+            },
+            noop,
+            noop,
+            noop,
+            {
+              createObjectURL: function () {
+                return '';
+              },
+              revokeObjectURL: noop
+            },
+            win.matchMedia,
+            noop,
+            function () {
+              return 0;
+            },
+            noop,
+            function () {
+              return 0;
+            },
+            {},
+            cap
+          );
+        } catch (_appErr) {
+          T.ok('the app module evaluates in the isolated realm', false, String(_appErr && _appErr.stack).slice(0, 300));
+          return;
+        }
+        var NAMES = ['_accRRChart', 'renderGanglior', 'renderMorph', 'renderTable', 'ecgReviewView'];
+        T.eq(
+          'ANTI-VACUITY · the five functions were captured',
+          NAMES.filter(function (n) {
+            return typeof cap[n] === 'function';
+          }).join(' '),
+          NAMES.join(' ')
+        );
+        if (typeof cap._accRRChart !== 'function') return;
+        var reset = function () {
+          Object.keys(els).forEach(function (k) {
+            delete els[k];
+          });
+        };
+
+        // ── A6 · the RRacc line ──
+        var chart = function (confs) {
+          var svg = cap._accRRChart({
+            durMin: confs.length * 5,
+            rracc: confs.map(function (c, i) {
+              return { tStartMin: i * 5, rr: 14 + i, conf: c };
+            })
+          });
+          var m = /<path d="([^"]*)"/.exec(svg);
+          var d = m ? m[1] : null;
+          return d == null ? null : [(d.match(/M/g) || []).length, (d.match(/L/g) || []).length, (svg.match(/<circle/g) || []).length];
+        };
+        T.eq('RRacc line · CONTROL five high epochs: one subpath, four segments, five dots', JSON.stringify(chart(['high', 'high', 'high', 'high', 'high'])), '[1,4,5]');
+        T.eq('RRacc line · an excluded epoch in the middle starts a new subpath (was one line across it)', JSON.stringify(chart(['high', 'high', 'low', 'high', 'high'])), '[2,2,5]');
+        T.eq('RRacc line · two excluded runs give three subpaths', JSON.stringify(chart(['high', 'high', 'low', 'high', 'high', 'low', 'low', 'high', 'high'])), '[3,3,9]');
+        T.eq('RRacc line · a lone high epoch between two excluded ones joins nothing', JSON.stringify(chart(['high', 'low', 'high', 'low', 'high'])), '[3,0,5]');
+        T.eq('RRacc line · a leading excluded epoch does not start the line', JSON.stringify(chart(['low', 'high', 'high'])), '[1,1,3]');
+        T.eq('RRacc line · no high epoch draws no path', chart(['low', 'low', 'low']), null);
+
+        // ── A8 · the review sentence ──
+        var review = {
+          recording: { beats: 4000, durationMin: 60 },
+          hrv: { time: { hr: 58, sdnn: 81, rmssd: 42, pnn50: 12 }, frequency: { lfhf: 1.2 } },
+          quality: { analyzablePct: 97, meanSQI: 0.9 },
+          events: []
+        };
+        var impOf = function (rv) {
+          var m = /<div class="erv-imp">([\s\S]*?)<\/div>/.exec(cap.ecgReviewView(rv));
+          return m ? m[1] : null;
+        };
+        var B = '<span class="ev">b</span>';
+        T.eq(
+          'review sentence · each of the four numbers follows its disc',
+          impOf(review),
+          B + 'Mean HR 58 bpm \u00b7 ' + B + 'SDNN 81 ms \u00b7 ' + B + 'rMSSD 42 ms \u00b7 ' + B + 'analyzable 97%. Rendered from the export\u2019s stored values \u2014 no waveform recomputation.'
+        );
+        var noQ = impOf(Object.assign({}, review, { quality: {} }));
+        T.ok('review sentence · an absent analyzable share draws no disc for it', !!noQ && noQ.split(B).length - 1 === 3 && noQ.indexOf('analyzable') < 0, String(noQ));
+
+        // ── A10 · the bus card ──
+        var gang = function (events) {
+          reset();
+          cap.renderGanglior({ events: events });
+          return String(el('gangBody').innerHTML);
+        };
+        var empty = gang([]);
+        T.ok('bus card · no event: the two invented literals are gone', empty.indexOf('02:14:31') < 0 && empty.indexOf('0.82') < 0, empty.slice(-300));
+        T.ok('bus card · no event: no sample line at all', empty.indexOf('Canonical bus shape') < 0 && empty.indexOf('<code>') < 0);
+        T.ok('bus card · no event: the count still reads zero', empty.indexOf('<b>0</b> autonomic_surge') >= 0);
+        var STAGE = { t: '01:00:00', impulse: 'sleep_stage_shift', node: 'ECGDex', conf: null },
+          SURGE = { t: '03:10:00', impulse: 'autonomic_surge', node: 'ECGDex', conf: 0.6, meta: {} };
+        var both = gang([STAGE, SURGE]);
+        T.ok('bus card · a null confidence in the stream is an em dash (was `conf null`)', both.indexOf('>conf —</span>') >= 0 && both.indexOf('conf null') < 0);
+        T.ok('bus card · CONTROL a measured confidence prints', both.indexOf('>conf 0.6</span>') >= 0);
+        T.ok(
+          'bus card · the sample is ONE event: the first surge, with its own stamp and confidence',
+          both.indexOf('<code>{ "t":"03:10:00", "impulse":"autonomic_surge", "node":"ECGDex", "conf":0.6 }</code>') >= 0,
+          (/<code>[^<]*<\/code>/.exec(both) || [''])[0]
+        );
+        var stageOnly = gang([STAGE]);
+        T.ok(
+          'bus card · with no surge the sample is the first event, and its null confidence stays null',
+          stageOnly.indexOf('<code>{ "t":"01:00:00", "impulse":"sleep_stage_shift", "node":"ECGDex", "conf":null }</code>') >= 0,
+          (/<code>[^<]*<\/code>/.exec(stageOnly) || [''])[0]
+        );
+        var noConf = gang([{ t: '01:00:00', impulse: 'sleep_stage_shift', node: 'ECGDex' }]);
+        T.ok(
+          'bus card · an event with no confidence key reads null in the sample, never `undefined`',
+          noConf.indexOf('"conf":null }</code>') >= 0 && noConf.indexOf('undefined') < 0,
+          (/<code>[^<]*<\/code>/.exec(noConf) || [''])[0]
+        );
+
+        // ── A11 · the saturated QRS width, on three surfaces ──
+        var SYN = E.genSynthetic({ durSec: 60, fs: 130, scenario: 'overnight' });
+        var ctrl = E.analyze({ int16: SYN.int16, fs: 130, source: 'synthetic', t0Ms: Date.UTC(2026, 6, 31, 0, 0, 0) });
+        /* The 60 s synthetic record builds no valid median beat, so the delineation is planted. */
+        var MK = { B: 0, Pon: 1, Ppk: 2, Qon: 3, R: 3, Joff: 4, Tpk: 6, Tend: 9 };
+        var BEAT = { valid: true, nUsed: 40, beat: [0, 10, 50, 200, -30, 0, 20, 60, 10, 0] };
+        var dl = { valid: true, marks: MK, pr: 160, qrsDur: 131, qt: 380, qtcBazett: 400, qtcFrid: 395, st: 10, pPresent: true, qrsSaturated: false };
+        T.ok('ANTI-VACUITY · the record carries a morphology block to plant into', !!ctrl.morph && !!ctrl.morph.af, ctrl.morph ? Object.keys(ctrl.morph).join(' ').slice(0, 200) : 'no morph');
+        ctrl = Object.assign({}, ctrl, { morph: Object.assign({}, ctrl.morph, { delin: dl, medianBeat: BEAT }) });
+        if (dl && dl.valid) {
+          var sat = Object.assign({}, ctrl, { morph: Object.assign({}, ctrl.morph, { delin: Object.assign({}, dl, { qrsSaturated: true }) }) });
+          var SATNOTE = 'Ventricular depolarisation width · saturated: the baseline walk reached its window edge';
+          var ivNote = function (r) {
+            reset();
+            cap.renderMorph(r);
+            var m = />QRS duration<\/td><td class="\w+">([^<]*)<\/td>(?:<td[^>]*>[^<]*<\/td>){2}<td[^>]*>([^<]*)<\/td>/.exec(String(el('morphIntervals').innerHTML));
+            return m ? [m[1], m[2]] : null;
+          };
+          T.eq('interval table · a saturated width keeps its value and names the saturation', JSON.stringify(ivNote(sat)), JSON.stringify([String(dl.qrsDur), SATNOTE]));
+          T.eq('interval table · CONTROL an unsaturated width keeps the plain note', JSON.stringify(ivNote(ctrl)), JSON.stringify([String(dl.qrsDur), 'Ventricular depolarisation width']));
+          var tblNote = function (r) {
+            reset();
+            cap.renderTable(r);
+            var m = />QRS duration<\/td>[\s\S]*?<td[^>]*>([^<]*)<\/td>\s*<\/tr>/.exec(String(el('tblBody').innerHTML));
+            return m ? m[1] : null;
+          };
+          T.eq('full table · a saturated width names the saturation', tblNote(sat), SATNOTE);
+          T.eq('full table · CONTROL keeps the plain note', tblNote(ctrl), 'Ventricular depolarisation width');
+        }
+        var lbl = function (d) {
+          var m = />(QRS [^<]*)</.exec(EU.medianBeatChart(BEAT, d));
+          return m ? m[1] : null;
+        };
+        T.eq('beat chart · a saturated width says so in its label', lbl({ marks: MK, pr: 160, qrsDur: 131, qt: 380, qrsSaturated: true }), 'QRS 131ms (saturated)');
+        T.eq('beat chart · CONTROL an unsaturated width keeps the bare label', lbl({ marks: MK, pr: 160, qrsDur: 96, qt: 380, qrsSaturated: false }), 'QRS 96ms');
+      }
+    );
+
     group('SEAM-SIDECAR-NODE-COVERAGE §6.1 — the OxyDex export states its seam-sidecar channel as UNKNOWN', 'oxydex-dsp · clock-contract · absence · §∅', function (T) {
       var O = env.OxyDex;
       T.ok('OxyDex namespace co-loaded (env.OxyDex.compute)', !!(O && typeof O.compute === 'function'));

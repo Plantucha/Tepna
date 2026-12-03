@@ -1023,6 +1023,10 @@ self.onmessage = async (e) => {
     _chartCardBadge('crcBody', 'CRC PLV');
   }
 
+  /* ∅ A SATURATED QRS WIDTH SAYS SO (Tern batch 68, A11). `delineate` sets `qrsSaturated` when the
+     return-to-baseline walk reaches its window edge. The export publishes the flag; the page printed
+     the width beside a grade with no word about it. */
+  const qrsSatNote = (d) => (d && d.qrsSaturated ? ' · saturated: the baseline walk reached its window edge' : '');
   function renderMorph(r) {
     const m = r.morph;
     if (!m) {
@@ -1066,7 +1070,7 @@ self.onmessage = async (e) => {
     const afLabel = { 'no-af': 'No AF pattern', 'occasional-irregular': 'Occasional irregularity', 'possible-af': '⚠ Possible AF — confirm 12-lead', insufficient: 'Insufficient' }[af.verdict];
     const intervalsRows = delinOK
       ? `
-      ${cell('QRS duration', d.qrsDur, 'ms', '&lt;110', qrsSev, 'Ventricular depolarisation width')}
+      ${cell('QRS duration', d.qrsDur, 'ms', '&lt;110', qrsSev, 'Ventricular depolarisation width' + qrsSatNote(d))}
       ${cell('QT', d.qt, 'ms', '—', 'neutral', 'Q-onset → T-end (tangent)')}
       ${cell('QTc (Bazett)', d.qtcBazett, 'ms', '&lt;450 M / &lt;460 F', qtcSev, 'Rate-corrected QT')}
       ${cell('QTc (Fridericia)', d.qtcFrid, 'ms', '&lt;450', !delinOK || d.qtcFrid == null ? 'neutral' : d.qtcFrid > 460 ? 'warn' : 'ok', 'Less rate-biased')}
@@ -1712,8 +1716,20 @@ self.onmessage = async (e) => {
       ymx = 30;
     const sx = (x) => P.l + ((x - xmn) / (xmx - xmn || 1)) * (W - P.l - P.r);
     const sy = (y) => H - P.b - ((Math.max(ymn, Math.min(ymx, y)) - ymn) / (ymx - ymn)) * (H - P.t - P.b);
-    const hiPts = pts.filter((p) => p.conf === 'high');
-    const line = hiPts.length ? hiPts.map((p, k) => (k ? 'L' : 'M') + sx(p.tStartMin).toFixed(1) + ' ' + sy(p.rr).toFixed(1)).join(' ') : '';
+    /* ∅ AN EXCLUDED EPOCH BREAKS THE LINE (Tern batch 68, A6). The path joined every `high` epoch to
+       the next one, so it drew a measured slope across each epoch the motion gate had excluded.
+       `_rrNightChart` below already lifts the pen at an absent epoch; this chart now does too. */
+    const segs = [];
+    let pen = false;
+    for (const p of pts) {
+      if (p.conf !== 'high') {
+        pen = false;
+        continue;
+      }
+      segs.push((pen ? 'L' : 'M') + sx(p.tStartMin).toFixed(1) + ' ' + sy(p.rr).toFixed(1));
+      pen = true;
+    }
+    const line = segs.join(' ');
     const dots = pts
       .map(
         (p) =>
@@ -1956,6 +1972,11 @@ self.onmessage = async (e) => {
     const ev = r.events;
     $('gangCount').textContent = ev.length;
     const surges = ev.filter((e) => e.impulse === 'autonomic_surge');
+    /* ∅ THE SAMPLE LINE SHOWS A REAL EVENT OR NOTHING (Tern batch 68, A10). With no event the card
+       printed the literals `02:14:31` and `0.82`, a stamp and a confidence that no recording made.
+       It also took `t` from the first event and `conf` from the first surge, so one sample could
+       mix two events. */
+    const sample = surges[0] || ev[0] || null;
     $('gangBody').innerHTML = `
     <div class="gang-summary">
       <div class="gang-pill"><b>${surges.length}</b> autonomic_surge</div>
@@ -1966,10 +1987,10 @@ self.onmessage = async (e) => {
       .slice(0, 160)
       .map((e) => {
         const isS = e.impulse === 'autonomic_surge';
-        return `<div class="gang-ev ${isS ? 'surge' : ''}"><span class="ge-t">${e.t}</span><span class="ge-imp">${e.impulse}</span><span class="ge-meta">${e.meta && e.meta.ampBpm ? 'Δ' + e.meta.ampBpm + ' bpm / ' + e.meta.periodSec + 's' + (e.meta.position && e.meta.position !== 'unknown' ? ' · ' + e.meta.position : '') : ''}</span><span class="ge-conf" title="signal quality">conf ${e.conf}</span></div>`;
+        return `<div class="gang-ev ${isS ? 'surge' : ''}"><span class="ge-t">${e.t}</span><span class="ge-imp">${e.impulse}</span><span class="ge-meta">${e.meta && e.meta.ampBpm ? 'Δ' + e.meta.ampBpm + ' bpm / ' + e.meta.periodSec + 's' + (e.meta.position && e.meta.position !== 'unknown' ? ' · ' + e.meta.position : '') : ''}</span><span class="ge-conf" title="signal quality">conf ${e.conf == null ? '—' : e.conf}</span></div>`;
       })
       .join('')}${ev.length > 160 ? `<div class="gang-more">+ ${ev.length - 160} more in JSON export</div>` : ''}</div>
-    <div class="q-note">Canonical bus shape: <code>{ "t":"${ev[0] ? ev[0].t : '02:14:31'}", "impulse":"autonomic_surge", "node":"ECGDex", "conf":${surges[0] ? surges[0].conf : 0.82} }</code>. The fusion layer (Ganglior) correlates these against OxyDex desaturation events on the shared timeline to confirm sleep-apnea — neither node can claim it alone.</div>`;
+    <div class="q-note">${sample ? `Canonical bus shape: <code>{ "t":"${sample.t}", "impulse":"${sample.impulse}", "node":"ECGDex", "conf":${sample.conf == null ? 'null' : sample.conf} }</code>.` : ''} The fusion layer (Ganglior) correlates these against OxyDex desaturation events on the shared timeline to confirm sleep-apnea — neither node can claim it alone.</div>`;
     $('gangSection').style.display = 'block';
   }
 
@@ -2047,7 +2068,7 @@ self.onmessage = async (e) => {
             ['Bigeminy', r.morph.bigeminyCycles, 'cycles', '—', 'neutral', 'N-V alternation'],
             ...(D.valid
               ? [
-                  ['QRS duration', D.qrsDur, 'ms', '<110', D.qrsDur > 120 ? 'bad' : D.qrsDur > 110 ? 'warn' : 'ok', 'Ventricular depolarisation width'],
+                  ['QRS duration', D.qrsDur, 'ms', '<110', D.qrsDur > 120 ? 'bad' : D.qrsDur > 110 ? 'warn' : 'ok', 'Ventricular depolarisation width' + qrsSatNote(D)],
                   ['QT', D.qt, 'ms', '—', 'neutral', 'Q-onset → T-end (tangent)'],
                   [
                     'QTc (Bazett)',
@@ -2673,15 +2694,26 @@ self.onmessage = async (e) => {
       (rec.beats != null ? ' \u00b7 ' + _eesc(rec.beats) + ' beats' : '') +
       '</span></div>';
     h += '<div class="erv-sec">Impression</div>';
+    /* 🎫 EACH NUMBER IN THE SENTENCE TAKES ITS DISC (Tern batch 68, A8). The eight KPI labels below
+       were badged and this sentence, the line a clinician prints, stated the same figures bare. */
+    var impB = function (label) {
+      return typeof evBadge === 'function' ? evBadge(label) : '';
+    };
     h +=
-      '<div class="erv-imp">Mean HR ' +
+      '<div class="erv-imp">' +
+      impB('Mean HR') +
+      'Mean HR ' +
       _eesc(nv(t.hr)) +
-      ' bpm \u00b7 SDNN ' +
+      ' bpm \u00b7 ' +
+      impB('SDNN') +
+      'SDNN ' +
       _eesc(nv(t.sdnn)) +
-      ' ms \u00b7 rMSSD ' +
+      ' ms \u00b7 ' +
+      impB('rMSSD') +
+      'rMSSD ' +
       _eesc(nv(t.rmssd)) +
       ' ms' +
-      (q.analyzablePct != null ? ' \u00b7 analyzable ' + _eesc(q.analyzablePct) + '%' : '') +
+      (q.analyzablePct != null ? ' \u00b7 ' + impB('Analyzable') + 'analyzable ' + _eesc(q.analyzablePct) + '%' : '') +
       '. Rendered from the export\u2019s stored values \u2014 no waveform recomputation.</div>';
     var kpis = [
       ['Mean HR', nv(t.hr), 'bpm'],
