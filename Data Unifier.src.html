@@ -170,6 +170,9 @@
 <script src="dex-actions.js"></script>
 <script src="kernel-constants.js"></script>
 <script src="dex-escape.js"></script>
+<!-- Tern batch 133 F1: load the provenance module BEFORE any ingest, so the read hook
+     records the inputs and every emit of signal-orchestrate.js carries a build stamp. -->
+<script src="ganglior-provenance.js"></script>
 <script src="signal-spec.js"></script>
 <script src="signal-frame.js"></script>
 <script src="signal-adapters.js"></script>

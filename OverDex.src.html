@@ -257,6 +257,9 @@
 <script src="dex-actions.js"></script>
 <script src="kernel-constants.js"></script>
 <script src="dex-escape.js"></script>
+<!-- Tern batch 133 F1: load the provenance module BEFORE any ingest, so the read hook
+     records the inputs and every emit of signal-orchestrate.js carries a build stamp. -->
+<script src="ganglior-provenance.js"></script>
 <!-- shared export naming (exportName → 'undated', never a fabricated now()) + the evidence-badge
      engine, which OverDex previously did not load at all while rendering a fused clinical KPI grid
      (DEEP-AUDIT §17/§21) -->

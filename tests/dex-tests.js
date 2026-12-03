@@ -33256,6 +33256,146 @@
        for everything (a broken harness) cannot read as a closed route — the failure mode that would make
        this whole group vacuous. The day a route DOES open, the matching line reds and names the row, and
        whichever route opened owes the sidecar. */
+    /* ── THE SHARED EMIT PATH AND ITS BUILD STAMP (Tern batch 133 F1) ───────────────────────────
+       Every node's own page passes `GangliorProvenance.stamp()` into its export, and the shared
+       dispatcher passed nothing, so the same intervals carried a build hash from `PulseDex.html`
+       and none from the Data Unifier. The Integrator then stamped its OWN build on the fused
+       number, and no artifact said whose code computed it. These legs read the OPTION the emit
+       hands the node, not the export, because the option is the hand-off this defect sat in.
+       The reason arm matters as much as the stamp: a page that ships no provenance module must
+       say so by name, never by a bare null that reads like a dropped stamp. */
+    group('∅ the shared emit path names the build that computed the number, or names why it cannot (Tern batch 133 F1)', 'signal-orchestrate · provenance · absence', function (T) {
+      var SO = env.SignalOrchestrate;
+      if (!SO || typeof SO.emitRRNodeExport !== 'function') {
+        T.ok('SignalOrchestrate reachable in env', false, 'the emit path is unchecked');
+        return;
+      }
+      var STAMP = { buildHash: 'abc123def456', generated: '2026-12-03T20:00:00.000Z', inputs: [{ bytes: 3 }] };
+      var GP = {
+        stamp: function () {
+          return STAMP;
+        }
+      };
+      var FRAME = {
+        provenance: { adapter: 'polar-rr', vendor: 'Polar', device: 'H10-01', via: 'Data Unifier', files: ['polar_RR.txt'] },
+        intervals: [1000, 1000, 1000],
+        tsMs: [0, 1000, 2000],
+        t0Ms: Date.UTC(2026, 5, 13, 22, 0, 0),
+        offsetMin: null,
+        samples: new Int16Array([1, 2, 3]),
+        fs: 130,
+        usable: true,
+        site: 'arm',
+        counts: {}
+      };
+      /* The shim IS the realm the orchestrator was handed. `gp === null` states "this page ships no
+         provenance module", and `gp === undefined` leaves the shim silent about it. */
+      function emitOpts(name, gp) {
+        var opts = null;
+        function cap(_input, o) {
+          opts = o || {};
+          return { schema: {} };
+        }
+        var sh = { DexKernel: null };
+        if (gp !== undefined) sh.GangliorProvenance = gp;
+        if (name === 'emitRRNodeExport') sh.PulseDex = { compute: cap };
+        if (name === 'emitSpO2NodeExport') sh.OxyDex = { compute: cap };
+        if (name === 'emitSummaryNodeExport') sh.HRVDex = { compute: cap };
+        if (name === 'emitPpgNodeExport') sh.PpgDex = { compute: cap };
+        if (name === 'emitEcgNodeExport') sh.ECGDex = { compute: cap };
+        if (name === 'emitCgmNodeExport') sh.GlucoDex = { compute: cap };
+        if (name === 'emitCpapNodeExport') sh.CPAPDex = { compute: cap };
+        if (name === 'emitAccNodeExport')
+          sh.MotionDex = {
+            compute: function () {
+              return { nights: [] };
+            },
+            buildNodeExport: cap
+          };
+        SO[name](FRAME, sh);
+        return opts;
+      }
+      var STAMPERS = ['emitRRNodeExport', 'emitSpO2NodeExport', 'emitSummaryNodeExport', 'emitPpgNodeExport', 'emitEcgNodeExport', 'emitCgmNodeExport', 'emitAccNodeExport'];
+      STAMPERS.forEach(function (name) {
+        var o = emitOpts(name, GP);
+        T.eq(name + ' · the host build stamp reaches the node', (o.provenance || {}).buildHash, 'abc123def456');
+        T.ok(name + ' · …and it is the stamp object itself, not a copy of some fields', o.provenance === STAMP, JSON.stringify(o.provenance));
+        /* The control keeps each leg non-vacuous: the option object carries the adapter block too, so
+           a capture that recorded nothing cannot read as a passing stamp. The ACC emit is the one that
+           hangs its ingest on the EXPORT rather than on the option, so it carries the kernel instead. */
+        if (name === 'emitAccNodeExport')
+          T.ok(name + ' · control · the option object is the real one (it carries the kernel key)', Object.prototype.hasOwnProperty.call(o, 'kernel'), JSON.stringify(Object.keys(o)));
+        else T.ok(name + ' · control · the ingest block still rides beside it', !!(o.ingest && o.ingest.via === 'Data Unifier'), JSON.stringify(o.ingest));
+      });
+      STAMPERS.forEach(function (name) {
+        var o = emitOpts(name, null);
+        T.eq(name + ' · §∅ no provenance module → a NAMED reason, never a bare null', (o.provenance || {}).reason, 'provenance-module-unloaded');
+      });
+      /* …and the reason block keeps every key the stamp carries, so a consumer that reads
+         `provenance.buildHash` sees an explicit null rather than a dropped key. */
+      var rr = emitOpts('emitRRNodeExport', null);
+      T.eq('the reason block keeps buildHash, generated and inputs present and null', JSON.stringify([rr.provenance.buildHash, rr.provenance.generated, rr.provenance.inputs]), '[null,null,null]');
+      /* A shim that says nothing about the module falls through to the page. In this realm the page
+         loads none, so the fall-through arm is the reason too — and that is the honest answer for a
+         headless test realm. The leg exists to prove the fall-through does not throw. */
+      var quiet = emitOpts('emitRRNodeExport', undefined);
+      T.ok('a shim silent about the module falls through to the page without throwing', !!quiet.provenance && typeof quiet.provenance === 'object', JSON.stringify(quiet.provenance));
+      /* THE CPAP EMIT IS THE ONE DELIBERATE OMISSION. `CpapFusion.cpapBuildExport` reads the module
+         out of its own realm, so an option here would be a key the builder drops — dead code that
+         reads like coverage. */
+      var cp = emitOpts('emitCpapNodeExport', GP);
+      T.eq('the CPAP emit passes NO provenance option (its shared builder reads the realm itself)', 'provenance' in cp, false);
+      T.ok(
+        'control · the CPAP emit does pass its other options, so the line above is not a dead call',
+        !!(cp.ingest && cp.ingest.via === 'Data Unifier') && 'kernel' in cp && 'fname' in cp,
+        JSON.stringify(Object.keys(cp))
+      );
+      /* THE RECEIVING BUILDER. HRVDex wrote no `provenance` key at all, so the option above would
+         have been dead code on that one node. */
+      var H = env.HRVDex;
+      if (H && typeof H.buildNodeExport === 'function') {
+        var hStamped = H.buildNodeExport([], { kernel: null, provenance: STAMP });
+        T.ok('HRVDex.buildNodeExport · the stamp reaches schema.provenance', hStamped.schema.provenance === STAMP, JSON.stringify(hStamped.schema.provenance));
+        var hBare = H.buildNodeExport([], { kernel: null });
+        T.eq('HRVDex.buildNodeExport · §∅ no option → the key is PRESENT and null, never dropped', JSON.stringify(hBare.schema.provenance), 'null');
+        T.ok('HRVDex.buildNodeExport · …and the key really is on the object', Object.prototype.hasOwnProperty.call(hBare.schema, 'provenance'), JSON.stringify(Object.keys(hBare.schema)));
+      } else T.ok('HRVDex.buildNodeExport reachable in env', false, 'the HRVDex half is unchecked');
+      /* ── THE SOURCE LEGS ── a re-indent or a restored fabricating expression must not pass. */
+      var oSrc = (env.sources || {})['signal-orchestrate.js'] || '';
+      if (oSrc) {
+        T.ok(
+          'signal-orchestrate.js · the helper believes a shim that declares the key, even as null',
+          /hasOwnProperty\.call\(shim, 'GangliorProvenance'\)/.test(oSrc),
+          'the shim arm is gone — the reason arm above is then untestable'
+        );
+        T.ok(
+          'signal-orchestrate.js · the reason string is the one the emits write',
+          /reason: 'provenance-module-unloaded'/.test(oSrc),
+          'the reason was renamed — every explaining surface owes an update'
+        );
+      } else T.skip('signal-orchestrate.js readable', 'env.sources entry missing in this lane');
+      var SH = env.srcHtml || {};
+      ['Data Unifier.src.html', 'OverDex.src.html'].forEach(function (page) {
+        var h = SH[page] || '';
+        if (!h) {
+          T.skip(page + ' readable', 'env.srcHtml entry missing in this lane');
+          return;
+        }
+        T.ok(
+          page + ' loads ganglior-provenance.js, so the stamp exists at emit time',
+          /<script src="ganglior-provenance\.js">/.test(h),
+          'without the module every export of this page carries the reason, not a build'
+        );
+        /* …and it loads BEFORE the orchestrator, because the module's read hook has to be installed
+           before the first ingest or the input list is empty. */
+        T.ok(
+          page + ' · …and its script tag sits before the orchestrator one',
+          h.indexOf('<script src="ganglior-provenance.js">') < h.indexOf('<script src="signal-orchestrate.js">'),
+          'the read hook misses every file read before it installs'
+        );
+      });
+    });
+
     group('SAMPLE-VALIDITY-ENVELOPE §3.2 — only the PpgDex drop reaches the ppgdex-dsp dual path with a _PPG2W (tripwire)', 'dex-ingest · signal-adapters · signal-orchestrate · §3.2', function (T) {
       var DI = env.DexIngest,
         SA = env.SignalAdapters,
