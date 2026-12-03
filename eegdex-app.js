@@ -202,8 +202,10 @@ import { EEGUI } from './eegdex-render.js';
     });
     if (models.length) {
       takeModel(models[0]).then(function (r) {
-        setStatus(r.why);
+        /* `rescore` paints the summary, and a refused summary writes the status line, so the model's own
+           reason goes AFTER it or the reader never sees why the file was not taken (Tern batch 65, A5). */
         rescore();
+        setStatus(r.why);
       });
       if (!files.length) return;
     }
@@ -222,7 +224,21 @@ import { EEGUI } from './eegdex-render.js';
       ingestMuseFiles(raws);
       return;
     }
-    if (files.length > 1) setStatus('Reading ' + files[0].name + ' only — ' + (files.length - 1) + ' other file(s) ignored.');
+    /* The ignore notice rides the final status line too: `showFrame` writes that line last, so a notice
+       set here alone is overwritten before anyone reads it (Tern batch 65, A4). */
+    var ignored =
+      files.length > 1
+        ? ' · ' +
+          (files.length - 1) +
+          ' other file(s) ignored: ' +
+          files
+            .slice(1)
+            .map(function (f) {
+              return f.name;
+            })
+            .join(', ')
+        : '';
+    if (ignored) setStatus('Reading ' + files[0].name + ' only' + ignored + '.');
     var file = files[0];
     readBuffer(file).then(function (buf) {
       if (!buf) {
@@ -232,7 +248,7 @@ import { EEGUI } from './eegdex-render.js';
         RESULT = null;
         setExportReady(false);
         EEGUI.renderSummary(null);
-        setStatus('Could not read ' + file.name + '.');
+        setStatus('Could not read ' + file.name + '.' + ignored);
         return;
       }
       /* `readEDF` REFUSES AN UNKNOWN RECORD GEOMETRY BY THROWING — samples-per-record is the stride
@@ -246,13 +262,13 @@ import { EEGUI } from './eegdex-render.js';
       } catch (e) {
         frame = { ok: false, reason: 'edf-header-refused — ' + ((e && e.message) || String(e)) };
       }
-      showFrame(frame, file.name, 'edf-unreadable', frame && frame.truncated ? ' · the last data record is truncated' : '');
+      showFrame(frame, file.name, 'edf-unreadable', frame && frame.truncated ? ' · the last data record is truncated' : '', ignored);
     });
   }
 
   /* One path from a frame to the screen, for the EDF and the Muse reader alike. A refusal names the
      reader's own reason, and a frame never reaches `compute` unless the reader said ok. */
-  function showFrame(frame, label, fallbackReason, note) {
+  function showFrame(frame, label, fallbackReason, note, ignored) {
     if (!frame || !frame.ok) {
       FRAME = null;
       RESULT = null;
@@ -262,7 +278,8 @@ import { EEGUI } from './eegdex-render.js';
         label +
           ' — no EEG analyzed: ' +
           ((frame && frame.reason) || fallbackReason) +
-          (frame && frame.channels && frame.channels.length ? '. Channels in the header: ' + frame.channels.join(', ') : '')
+          (frame && frame.channels && frame.channels.length ? '. Channels in the header: ' + frame.channels.join(', ') : '') +
+          (ignored || '')
       );
       return;
     }
@@ -272,7 +289,7 @@ import { EEGUI } from './eegdex-render.js';
     renderSqTable(RESULT);
     if (RESULT && RESULT.err) {
       setExportReady(false);
-      setStatus(label + ' — ' + RESULT.err + (RESULT.reason ? ' (' + RESULT.reason + ')' : ''));
+      setStatus(label + ' — ' + RESULT.err + (RESULT.reason ? ' (' + RESULT.reason + ')' : '') + (ignored || ''));
       return;
     }
     /* The pick rule on success too, not only on a refusal: a second EEG derivation in the same file
@@ -281,7 +298,12 @@ import { EEGUI } from './eegdex-render.js';
       return l !== frame.channel;
     });
     setStatus(
-      label + ' · channel ' + frame.channel + (others.length ? ' (' + (frame.channelRule === 'named' ? 'named' : 'the first EEG label') + '; also in the file: ' + others.join(', ') + ')' : '') + note
+      label +
+        ' · channel ' +
+        frame.channel +
+        (others.length ? ' (' + (frame.channelRule === 'named' ? 'named' : 'the first EEG label') + '; also in the file: ' + others.join(', ') + ')' : '') +
+        note +
+        (ignored || '')
     );
     setExportReady(true);
   }

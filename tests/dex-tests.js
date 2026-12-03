@@ -44749,6 +44749,85 @@
       T.ok('Clear all holds no id list of its own', !/egHypnoCard|egArchCard|egBandsCard/.test(cl), 'a hard-coded card id is back in the Clear all handler');
     });
 
+    /* EG-R2 (Tern batch 65, A4/A5) — two status lines that a later write erased. The ignore notice of a
+       multi-file drop is overwritten by `showFrame`'s own last write, and a dropped model's reason is
+       overwritten by the render `rescore` runs after it. */
+    group('EEGDex app — the ignore notice and the model reason survive the later status write', 'eegdex-app · status · ignored-files', function (T) {
+      var src = (env.sources || {})['eegdex-app.js'] || '';
+      if (src.length < 1000) {
+        T.skip('eegdex-app.js readable', 'env.sources entry missing in this lane');
+        return;
+      }
+      var sl = function (n) {
+        return _appSlice(T, src, n);
+      };
+      function SP(v) {
+        return {
+          then: function (fn) {
+            return SP(fn(v));
+          }
+        };
+      }
+      var body =
+        'var RESULT = null, FRAME = null, MODEL = null, BUILTIN = null, BUILTIN_NET = null, BUILTIN_WHY = null, BUILTIN_NET_WHY = null, ENGINE = "formula";\n' +
+        ['activeModel', 'engineWord', 'rescore', 'ingestFiles', 'showFrame', 'setExportReady', 'setStatus'].map(sl).join('\n') +
+        '\nreturn {ingest:ingestFiles};';
+      function mk(frame, modelWhy) {
+        var st = { els: { egStatus: {}, egExport: {}, exportBar: { classList: { toggle: function () {} } } } };
+        var UI = {
+          renderSummary: function () {
+            /* the real render writes the status line of a refused summary */
+            if (st.refuse) st.els.egStatus.textContent = 'render wrote this';
+          }
+        };
+        var sandbox = {
+          renderSqTable: function () {}
+        };
+        st.F = new Function('$', 'EEGDSP', 'EEGUI', 'readBuffer', 'takeModel', 'renderSqTable', 'ingestMuseFiles', 'window', body)(
+          function (id) {
+            return st.els[id] || null;
+          },
+          {
+            ingestEDF: function () {
+              return frame;
+            },
+            compute: function () {
+              return { ok: true };
+            }
+          },
+          UI,
+          function () {
+            return SP(new ArrayBuffer(4));
+          },
+          function () {
+            return SP({ why: modelWhy });
+          },
+          sandbox.renderSqTable,
+          function () {},
+          {}
+        );
+        st.status = function () {
+          return st.els.egStatus.textContent || '';
+        };
+        return st;
+      }
+      var good = { ok: true, channel: 'F7', channelCandidates: ['F7'] };
+      var a = mk(good);
+      a.F.ingest([{ name: 'a.edf' }, { name: 'b.edf' }, { name: 'c.edf' }]);
+      T.ok('A4 · the final success line names the count and the ignored files', /2 other file\(s\) ignored: b\.edf, c\.edf/.test(a.status()), a.status());
+      var b = mk({ ok: false, reason: 'no-eeg' });
+      b.F.ingest([{ name: 'a.edf' }, { name: 'b.edf' }]);
+      T.ok('A4 · a refusal line carries the ignored name as well', /1 other file\(s\) ignored: b\.edf/.test(b.status()), b.status());
+      var c = mk(good);
+      c.F.ingest([{ name: 'a.edf' }]);
+      T.ok('A4 control · a single file names nothing as ignored', !/ignored/.test(c.status()), c.status());
+      var d = mk(good, 'model refused: bad schema');
+      d.F.ingest([{ name: 'a.edf' }]);
+      d.refuse = true;
+      d.F.ingest([{ name: 'm.json' }]);
+      T.eq('A5 · the model reason is the LAST write, after the render that writes the status line', d.status(), 'model refused: bad schema');
+    });
+
     /* ONE 8 h night per plant state, memoised. The pre-stated spindle criterion and the pre-stated
        SWA criterion name the SAME recording, so generating it once per state keeps the two legs
        honest about each other and costs the suite one generation rather than three. */
