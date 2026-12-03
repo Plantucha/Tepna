@@ -62538,6 +62538,29 @@
         offSet.PLD.signals['Leak.2s'].data.length + ' leak samples'
       );
 
+      /* ── ∅ A1 · A SESSION THAT LOST ITS EVE FILE SCORED NOTHING, AND SAID 0.00 ──────────────
+         `eveEvents` answers `[]` for an absent lane, so `nApnea` read 0 over real therapy hours
+         and all four indices published a measured-looking "no residual events". The guard keys on
+         FILE PRESENCE, so an EVE file that scored nothing keeps its real 0. */
+      var noEveSet = C._synthEdfSet();
+      noEveSet.EVE = null;
+      var noEveSess = C.buildSessionFromEdf(noEveSet, {});
+      var IDX = ['residualAHI', 'obstructiveIndex', 'centralIndex', 'hypopneaIndex', 'eveObserved', 'residualAHIReason'];
+      T.eq(
+        '∅ an EDF set with no EVE lane publishes no index, and names the absent lane',
+        pick(noEveSess.metrics, IDX),
+        '{"residualAHI":null,"obstructiveIndex":null,"centralIndex":null,"hypopneaIndex":null,"eveObserved":false,"residualAHIReason":"no-eve-lane"}'
+      );
+      T.ok('ANTI-VACUITY · the refusal is about the EVE LANE, not the hours — the session still measured usage', noEveSess.metrics.usageHours != null, String(noEveSess.metrics.usageHours));
+      var emptyEveSet = C._synthEdfSet();
+      emptyEveSet.EVE = { annotations: [] };
+      var emptyEveSess = C.buildSessionFromEdf(emptyEveSet, {});
+      T.eq(
+        'CONTROL · an EVE file that scored NOTHING keeps its real zero — presence is the discriminator',
+        pick(emptyEveSess.metrics, IDX),
+        '{"residualAHI":0,"obstructiveIndex":0,"centralIndex":0,"hypopneaIndex":0,"eveObserved":true,"residualAHIReason":null}'
+      );
+
       var ctlSess = C.buildSessionFromEdf(C._synthEdfSet(), {});
       T.eq(
         'CONTROL · the untouched synthetic set still reports every measured lane',
@@ -74563,6 +74586,33 @@
           // CONTROL: a single-session night is unchanged by pooling — the fix cannot pass vacuously.
           var one = CF.cpapCrossMetrics({ metrics: { residualAHI: 4.2 }, sessions: [night.sessions[0]] });
           T.eq('§20 · control — a single-session night still reports its own rate', one.odi, 4.7);
+
+          /* ── ∅ A2 and A3 · WHAT THE EXPORT FRAME CLAIMED ABOUT ITS OWN GATING ─────────────
+             A3: an oximeter answered and the airflow scoring did not. The frame published a
+             null concordance and NO note, so the night read like a night with no oximeter. */
+          var noAhi = CF.cpapCrossMetrics({
+            metrics: { residualAHI: null, residualAHIReason: 'no-eve-lane' },
+            sessions: [night.sessions[0]]
+          });
+          T.eq('∅ A3 · the half-absent pair answers no concordance', noAhi.concordance, null);
+          T.ok('∅ A3 · …and the note says WHICH side answered', /oximetry answered and the airflow scoring did not/.test(noAhi.concordanceNote || ''), noAhi.concordanceNote);
+          T.ok('∅ A3 · …and carries the node’s own reason for the absent side', /no-eve-lane/.test(noAhi.concordanceNote || ''), noAhi.concordanceNote);
+          T.ok('ANTI-VACUITY · a night with BOTH sides still grades, so the new arm steals nothing', CF.cpapCrossMetrics(night).concordance != null, String(CF.cpapCrossMetrics(night).concordance));
+          if (typeof CF.cpapBuildExport === 'function') {
+            var gated = CF.cpapBuildExport({
+              t0Ms: Date.UTC(2026, 5, 12, 22, 0, 0),
+              metrics: { residualAHI: 4.2 },
+              sessions: [
+                { oximetry: { available: true, pulseLane: 'present', odi: 4.7, analyzedHours: 6 } },
+                { oximetry: { available: true, pulseLane: 'absent', odi: 4.7, analyzedHours: 6 } },
+                { oximetry: { available: false, reason: 'no-sa2-file' } }
+              ]
+            });
+            var _sg = (gated.oximetry || []).map(function (o) {
+              return o.selfGate + '/' + o.pulseLane;
+            });
+            T.eq('∅ A2 · selfGate reads the Pulse lane the node measured, and claims nothing where no lane answered', _sg.join(' '), 'active/present ungated/absent null/null');
+          }
         } else {
           T.ok('§20 · env.CpapFusion.cpapCrossMetrics available', false, 'not wired — gate skipped');
         }
@@ -75081,6 +75131,11 @@
           nRE: 0,
           pbSec: 0,
           pbObserved: false,
+          /* A pooled session now declares whether its device wrote an EVE lane, exactly as
+             `pbObserved` above declares the CSL one. The default is a SCORED session, so every
+             assertion below reads the same rate it always read, and the absence cases say so
+             by name. `buildSessionFromEdf` is the only producer of a real `_pool`. */
+          eveObserved: true,
           durSec: 14400,
           maskOnLatency: 1
         };
@@ -75159,6 +75214,47 @@
       T.eq('S · periodicBreathingPct = 240 / 28800', S.periodicBreathingPct, 0.83);
       T.eq('S · pbObservedHours', S.pbObservedHours, 8);
       T.eq('S · pbObservedSessions', S.pbObservedSessions, 2);
+
+      /* ── ∅ THE FOUR GAPS §9 OF THE ABSENCE READ NAMED (gaps 1, 2, 5 and 6) ──────────────────
+         Every case below pools TWO sessions, because each defect reads correctly at one session
+         and wrong at two: that is the layer `nightMetrics` owns and the layer no test reached. */
+
+      // gap 6 · one session of a two-session night lost its EVE file (#11412 row 3, CX-1's token).
+      var eveHalf = D.nightMetrics([
+        pool({ usageHours: 4, nApnea: 8, nOA: 4, nCA: 2, nH: 2, nRE: 2, durSec: 14400 }),
+        pool({ usageHours: 4, nApnea: 0, nOA: 0, nCA: 0, nH: 0, nRE: 0, durSec: 14400, eveObserved: false })
+      ]);
+      T.eq('gap 6 · the index divides by the SCORED hours, so 8 events over 4 h read 2', eveHalf.residualAHI, 2);
+      T.eq('…and the unscored session leaves the denominator, never dilutes it to 1', eveHalf.eveObservedHours, 4);
+      T.eq('…and the population says one session of two was scored', eveHalf.eveObservedSessions, 1);
+      T.eq('…with no reason, because something WAS scored', eveHalf.residualAHIReason, null);
+      T.eq('ANTI-VACUITY · the night still reports the usage BOTH sessions carried', eveHalf.usageHours, 8);
+      var eveNone = D.nightMetrics([pool({ usageHours: 4, nApnea: 8, durSec: 14400, eveObserved: false }), pool({ usageHours: 4, nApnea: 0, durSec: 14400, eveObserved: false })]);
+      T.eq('gap 6 · a night no session scored answers null, never 0.00', eveNone.residualAHI, null);
+      T.eq('…and names the absent lane', eveNone.residualAHIReason, 'no-eve-lane');
+      T.eq('…and the three siblings refuse with it', [eveNone.obstructiveIndex, eveNone.centralIndex, eveNone.hypopneaIndex].join(','), ',,');
+
+      // gap 2 · a pooled session with a CSL lane and an unknown envelope (#11412 row 2).
+      var pbNoDur = D.nightMetrics([pool({ usageHours: 4, pbSec: 1200, pbObserved: true, durSec: 14400 }), pool({ usageHours: 4, pbSec: 1200, pbObserved: true, durSec: null })]);
+      T.eq('gap 2 · the unknown envelope leaves BOTH sides, so the share stays 1200 / 14400', pbNoDur.periodicBreathingPct, 8.33);
+      T.ok('…and no share above 100 % reaches a reader', pbNoDur.periodicBreathingPct <= 100, pbNoDur.periodicBreathingPct);
+      T.eq('…and the population counts the one session that could answer', pbNoDur.pbObservedSessions, 1);
+
+      // gaps 1 and 5 · one session of the night carried no leak channel (#11412 row 1).
+      var leakHalf = D.nightMetrics([pool({ leakMaskOn: [10, 20, 30], leakLane: true }), pool({ leakMaskOn: [], leakLane: false })]);
+      T.eq('gap 1 · the pooled leak answers from the lane that existed', leakHalf.medianLeak, 20);
+      T.eq('gap 5 · …and the night publishes how many sessions it read it from', leakHalf.leakObservedSessions, 1);
+      T.eq('…with no reason, because a lane answered', leakHalf.leakReason, null);
+      T.eq('gap 5 · the pressure population travels the same way', leakHalf.pressureObservedSessions, 2);
+      var leakNone = D.nightMetrics([pool({ leakMaskOn: [], leakLane: false }), pool({ leakMaskOn: [], leakLane: false })]);
+      T.eq('gap 5 · a night with no leak channel at all names the missing lane', leakNone.leakReason, 'no-leak-lane');
+      T.eq('…and counts no session behind the null', leakNone.leakObservedSessions, 0);
+      var leakUnsampled = D.nightMetrics([pool({ leakMaskOn: [], leakLane: true }), pool({ leakMaskOn: [], leakLane: true })]);
+      T.eq('…while a lane the mask was never on for reads the OTHER token', leakUnsampled.leakReason, 'no-mask-on-leak-sample');
+      var pressNone = D.nightMetrics([pool({ pressureMaskOn: [], pressureLane: null }), pool({ pressureMaskOn: [], pressureLane: null })]);
+      T.eq('gap 5 · a night with no pressure channel stops borrowing the mask-on reason', pressNone.maskOnReason, 'no-pressure-lane');
+      var pressBrp = D.nightMetrics([pool({ pressureMaskOn: [], pressureLane: 'BRP' }), pool({ pressureMaskOn: [], pressureLane: 'BRP' })]);
+      T.eq('…and a BRP-sourced night names its source, where the empty slice is the design', pressBrp.maskOnReason, 'pressure-source-brp');
       T.eq('S · medianPressure (pooled sorted 4..12, idx 3.5)', S.medianPressure, 7.5);
       T.eq('S · p95Pressure (idx 6.65)', S.p95Pressure, 11.3);
       T.eq('S · pressureRange = p75 − p25', S.pressureRange, 3.5);

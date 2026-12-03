@@ -1440,6 +1440,16 @@
     var pbSec = periodicBreathingSec(set.CSL && set.CSL.annotations, durSec);
     // Did this session's device write a CSL lane AT ALL? (§3a — see periodicBreathingPct below.)
     var pbObserved = !!set.CSL;
+    /* ∅ AND DID IT WRITE AN EVE LANE AT ALL? Without this token a session that lost its EVE file
+       scored `events: []`, so `nApnea` read 0 and the four indices below published `0.00` over a
+       real `idxHours` — a measured-looking "no residual events tonight" for a night nobody scored.
+       That is the strongest claim in the wrong direction this file can make.
+
+       The discriminator is FILE PRESENCE, exactly as `pbObserved` above argues: whether the device
+       wrote an EVE lane IS knowable from one session, so an EVE file that scored nothing keeps its
+       real 0, and only the absent file answers `null`. `reraIndex` below stays on its own `nRE > 0`
+       proxy, because RERA CAPABILITY is not knowable from one session. */
+    var eveObserved = !!(set.EVE && set.EVE.annotations);
 
     // ── EPR delta + mode (CPAP fixed vs APAP variable) ──
     var eprDelta = null;
@@ -1528,11 +1538,16 @@
       eprDelta: eprDelta,
       epap95: epap95,
       mode: mode,
-      // Residual events (device-scored EVE — top tier)
-      residualAHI: idxHours > 0 ? +(nApnea / idxHours).toFixed(2) : null,
-      obstructiveIndex: idxHours > 0 ? +(aCount('OA') / idxHours).toFixed(2) : null,
-      centralIndex: idxHours > 0 ? +(aCount('CA') / idxHours).toFixed(2) : null,
-      hypopneaIndex: idxHours > 0 ? +(aCount('H') / idxHours).toFixed(2) : null,
+      // Residual events (device-scored EVE — top tier). `eveObserved` guards all four: see its
+      // definition above for why file presence, and not an event count, is the discriminator.
+      residualAHI: eveObserved && idxHours > 0 ? +(nApnea / idxHours).toFixed(2) : null,
+      obstructiveIndex: eveObserved && idxHours > 0 ? +(aCount('OA') / idxHours).toFixed(2) : null,
+      centralIndex: eveObserved && idxHours > 0 ? +(aCount('CA') / idxHours).toFixed(2) : null,
+      hypopneaIndex: eveObserved && idxHours > 0 ? +(aCount('H') / idxHours).toFixed(2) : null,
+      eveObserved: eveObserved,
+      /* ∅ The reason a consumer reads beside the four nulls above. An absent lane and an
+         unmeasured denominator are DIFFERENT absences, so each names itself. */
+      residualAHIReason: !eveObserved ? 'no-eve-lane' : idxHours > 0 ? null : 'no-usage-hours',
       /* MULTINIGHT-CORPUS-FINDINGS-FOLLOWUPS §3 — `0.00` on all 197 nights of the reference corpus,
          and not because the subject had no RERAs: this device does not score them AT ALL. Its EVE
          vocabulary is exactly `Central Apnea · Hypopnea · Obstructive Apnea · Arousal · Recording
@@ -1658,6 +1673,10 @@
         epapMaskOn: epapMaskOn,
         leakMaskOn: leakMaskOn,
         usageHours: usageHours,
+        /* ∅ The night pools these counts, so the token travels with them: without it a session
+           that lost its EVE file contributed 0 events and its full hours, and the night's indices
+           read a diluted rate as a measurement (#11412 row 3). */
+        eveObserved: eveObserved,
         nApnea: nApnea,
         nOA: aCount('OA'),
         nCA: aCount('CA'),
@@ -1666,6 +1685,12 @@
         nRE: aCount('RE'),
         pbSec: pbSec,
         pbObserved: pbObserved,
+        /* ∅ CX-2 C1 — the LANE facts, which the mask-on slices beside them cannot answer: an
+           empty slice reads the same whether the device wrote no leak channel at all or wrote one
+           the mask was never on for. The night's reasons below distinguish the two, and they can
+           only do that if the fact travels here. */
+        leakLane: !!leak,
+        pressureLane: pressureSource,
         durSec: durSec,
         rrMaskOn: rrMaskOn,
         tvMaskOn: tvMaskOn,
@@ -1729,6 +1754,18 @@
       ieWsum = 0;
     var usageUnknown = 0; // F8 — sessions whose usage is null (no pressure lane), not zero
     var usageTokens = {}; // the DISTINCT reasons those sessions gave, so the night borrows none
+    /* ∅ The EVE-scored denominator, separate from `totHours`, exactly as `pbDurSec` is separate
+       from the night's duration. `totHours` stays the night's USAGE, which every session carries
+       whether or not a scorer looked at it. */
+    var eveHours = 0,
+      eveSessions = 0,
+      eveLanes = 0;
+    // ∅ CX-2 C1 — the population behind the pooled leak and pressure percentiles below.
+    var leakSessions = 0,
+      pressSessions = 0,
+      leakLanes = 0,
+      pressLanes = 0,
+      brpLanes = 0;
     pools.forEach(function (p) {
       for (var i = 0; i < p.pressureMaskOn.length; i++) P.push(p.pressureMaskOn[i]);
       if (p.epapMaskOn) for (var k = 0; k < p.epapMaskOn.length; k++) E.push(p.epapMaskOn[k]);
@@ -1742,17 +1779,36 @@
         if (p.usageReason) usageTokens[p.usageReason] = 1;
       } else {
         totHours += p.usageHours;
-        nA += p.nApnea;
-        nOA += p.nOA;
-        nCA += p.nCA;
-        nH += p.nH;
-        nRE += p.nRE;
+        /* ∅ A session with no EVE lane leaves the EVENT INDICES on the same argument F8 makes
+           for unmeasured usage: its events were never scored, so its hours are not a denominator
+           for the sessions that were. Before this the unscored hours stayed in and the counts did
+           not, so a two-session night with one EVE file halved every index (#11412 row 3). */
+        if (p.eveObserved) {
+          eveHours += p.usageHours;
+          eveSessions++;
+          nA += p.nApnea;
+          nOA += p.nOA;
+          nCA += p.nCA;
+          nH += p.nH;
+          nRE += p.nRE;
+        }
       }
-      pbSec += p.pbSec;
+      if (p.eveObserved) eveLanes++;
+      if (p.leakMaskOn && p.leakMaskOn.length) leakSessions++;
+      if (p.pressureMaskOn && p.pressureMaskOn.length) pressSessions++;
+      if (p.leakLane) leakLanes++;
+      if (p.pressureLane) pressLanes++;
+      if (p.pressureLane === 'BRP') brpLanes++;
       /* §3a — a session with no CSL lane leaves the PB DENOMINATOR, it does not merely add
          zero to the numerator. Dividing PB seconds by the whole night's duration when only
-         one of three sessions was scored dilutes the percentage threefold. */
-      if (p.pbObserved) {
+         one of three sessions was scored dilutes the percentage threefold.
+
+         ∅ CX-2 C2 — the numerator moved INSIDE this guard, and a session whose envelope is
+         unknown now leaves both sides. `pbSec += p.pbSec` outside the guard put an unscored
+         session's seconds over the scored sessions' duration, and `pbDurSec += null` coerces to
+         `+0`, so one `durSec:null` session published a 500 % share (#11412 row 2). */
+      if (p.pbObserved && p.durSec != null) {
+        pbSec += p.pbSec;
         pbDurSec += p.durSec;
         pbSessions++;
       }
@@ -1779,6 +1835,8 @@
        as non-compliant. The night's usage is then null, with the session count that made it so;
        the event INDICES still divide by the hours that were measured (a rate over known time is a
        rate), and every pooled distribution is unaffected. */
+    // Every pressure lane this night came from BRP, so an empty mask-on pool is the design, not a gap.
+    var brpOnly = pressLanes > 0 && brpLanes === pressLanes;
     var nightSnPress = _snPressCorr(SN, P, true);
     var night = {
       usageHours: usageUnknown ? null : +totHours.toFixed(3),
@@ -1786,14 +1844,25 @@
       // sorted chronologically by buildNight(), so the first pool owns it — averaging it
       // across a fragmented night would be meaningless.
       maskOnLatency: pools[0].maskOnLatency != null && isFinite(pools[0].maskOnLatency) ? +pools[0].maskOnLatency.toFixed(2) : null,
-      residualAHI: totHours > 0 ? +(nA / totHours).toFixed(2) : null,
-      obstructiveIndex: totHours > 0 ? +(nOA / totHours).toFixed(2) : null,
-      centralIndex: totHours > 0 ? +(nCA / totHours).toFixed(2) : null,
-      hypopneaIndex: totHours > 0 ? +(nH / totHours).toFixed(2) : null,
+      /* ∅ The denominator is the EVE-SCORED usage, not the night's. A night where no session
+         carried an EVE lane answers `null` with a reason, rather than `0.00` over hours that no
+         scorer read, and a partly scored night divides by the hours that were (#11412 row 3).
+         `eveObservedHours` and `eveObservedSessions` publish that population, as the PB pair
+         below already does. */
+      residualAHI: eveHours > 0 ? +(nA / eveHours).toFixed(2) : null,
+      obstructiveIndex: eveHours > 0 ? +(nOA / eveHours).toFixed(2) : null,
+      centralIndex: eveHours > 0 ? +(nCA / eveHours).toFixed(2) : null,
+      hypopneaIndex: eveHours > 0 ? +(nH / eveHours).toFixed(2) : null,
+      eveObservedHours: +eveHours.toFixed(3),
+      eveObservedSessions: eveSessions,
+      /* ∅ Two different absences, each named. `eveLanes` counts the sessions that carried the
+         lane at all, so a night that was scored over hours nobody measured never borrows the
+         absent-lane reason. */
+      residualAHIReason: eveHours > 0 ? null : eveLanes ? 'no-usage-hours' : 'no-eve-lane',
       // §3 sibling: the night pools its sessions, so a device that scored a RERA in ANY session of
       // this night is demonstrably capable of it — and a zero across the others is then a real
       // measurement, not an absent one. Same rule, more evidence to apply it to.
-      reraIndex: totHours > 0 && nRE > 0 ? +(nRE / totHours).toFixed(2) : null,
+      reraIndex: eveHours > 0 && nRE > 0 ? +(nRE / eveHours).toFixed(2) : null,
       /* §3a — see the session-level twin. The denominator is the duration ACTUALLY SCORED for
          periodic breathing, not the night's total: null when no session carried a CSL lane,
          and correctly scaled when only some did. `pbObservedHours` is published so a partial
@@ -1808,7 +1877,13 @@
       medianPressure: P.length ? +_p(P, 50).toFixed(2) : null,
       p95Pressure: P.length ? +_p(P, 95).toFixed(2) : null,
       pressureRange: P.length ? +_iqr(P).toFixed(2) : null,
-      maskOnReason: P.length ? null : 'no-mask-on-pressure-sample',
+      // ∅ CX-2 C1 — the twin of `leakObservedSessions` above, for the same reason.
+      pressureObservedSessions: pressSessions,
+      /* ∅ CX-2 C1 — `no-mask-on-pressure-sample` was a LITERAL here, so a night whose sessions
+         carried no pressure channel at all, and a night sourced from BRP where the mask-on slice
+         is empty BY DESIGN (`:1411`), both read as a mask that never came on. The three tokens are
+         the session twin's (`:1534`). */
+      maskOnReason: P.length ? null : pressLanes ? (brpOnly ? 'pressure-source-brp' : 'no-mask-on-pressure-sample') : 'no-pressure-lane',
       // ⛔ THE PER-NIGHT MODE LABEL IS RETIRED — always null. (CPAP-REAL-CORPUS-FOLLOWUPS §1,
       // measured on the real 182-night corpus 2026-07-12.)
       //
@@ -1843,8 +1918,16 @@
       // sessions that reported one (not a sample-pooled percentile).
       eprDelta: eprs.length ? +_p(eprs, 50).toFixed(1) : null,
       epap95: E.length ? +_p(E, 95).toFixed(2) : null,
+      /* ∅ CX-2 C1 — the pooled leak percentiles answered from WHICHEVER sessions carried a leak
+         lane, with no population beside them, so a three-session night with one leak lane read
+         exactly like a night where every session had one (#11412 row 1). The count travels with
+         the value, as `pbObservedSessions` above does, and a night with no lane at all names the
+         absence instead of leaving the reader to infer it from a `null`. */
       medianLeak: L.length ? +_p(L, 50).toFixed(2) : null,
       p95Leak: L.length ? +_p(L, 95).toFixed(2) : null,
+      leakObservedSessions: leakSessions,
+      /* The tokens are the session twin's own (`:1604`), never a second spelling of one fact. */
+      leakReason: L.length ? null : leakLanes ? 'no-mask-on-leak-sample' : 'no-leak-lane',
       maxLeak: L.length ? +Math.max.apply(null, L).toFixed(2) : null,
       largeLeakPct: L.length
         ? +(
