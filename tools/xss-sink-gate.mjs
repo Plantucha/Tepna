@@ -333,6 +333,18 @@ export const ALLOW = [
       'the findings empty state, read when Tern batch 73 A2 gave it the denominator it examined. The one interpolated value is `nIn`, which is fusion.window.nEventsInWindow: runFusion builds it with an integer counter over the dated recs, so it is a number or null and never a parsed string. Every other argument is a literal sentence written here. emptyState (this file) puts its title and its sub through esc(), the local escaper this gate credits, and its glyph argument is a literal from this call site. So no record, node name, file name or event string reaches the markup.'
   },
   {
+    file: 'integrator-render.js',
+    match: 'tip.innerHTML = tickTip ? TL_EV_CONF()',
+    reason:
+      'the timeline hover readout, read when Tern batch 73 A7 gave the tick height its disc. TL_EV_CONF (this file) returns MetricRegistry.badge() over two literals written at its own definition, so it carries no input. tickTip reaches the markup only through esc(), the local escaper this gate credits, and the bare tickTip here is the ternary test rather than a written value. The other arm interpolates D.fmtClock and D.fmtDate, two getUTC formatters over a number, and each one still goes through esc(). So no record, node name, file name or event string reaches the markup.'
+  },
+  {
+    file: 'integrator-render.js',
+    match: 'tip.innerHTML = TL_EV_CONF() + esc(hit.tip)',
+    reason:
+      'the timeline tap readout, the same A7 change. TL_EV_CONF (this file) returns MetricRegistry.badge() over two literals written at its own definition, so it carries no input. hit.tip is the one other argument and it goes through esc(), the local escaper this gate credits. So no record, node name, file name or event string reaches the markup.'
+  },
+  {
     file: 'pat-feasibility.js',
     match: "vd.innerHTML = evb('verdict') + ' ' + escHtml(cell.text",
     reason:
