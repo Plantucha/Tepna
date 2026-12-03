@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="8487cb39582b" data-compute-hash="cb69aecccb5d">
+<html lang="en" data-manifest-hash="a439af447dbf" data-compute-hash="9a82e46c5228">
 <head>
 <!--
   EEGDex.src.html — Tepna
@@ -12,7 +12,7 @@
 <!-- CSP: browser-enforces the no-network invariant. connect-src 'none' blocks every outbound request;
      script-src is STRICT ('self' + per-inline-script sha256, NO 'unsafe-inline'). EEGDex ships zero
      inline scripts (all init lives in eegdex-app.js), so the hash list is empty by construction. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6yO7Zr7SYdmbKn34xvzsEpbq6KNoQdnY+bU6DJDzhVE=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-70qn+jnQ3DeHxGdxRZO5WvH6fvY0qFaH6yr6wHnumZ4=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-HlbHnO9dM/tdLnDeFCUvfPqZVl0IrxIYcNVPMpC8wVs=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-TQ0YT845jGGtigItPtnqydlfEL2apmNomGxLLz4xckc=' 'sha256-UA8acfbKPhhV3JBlmiNVsFnpxvYMPSgnVdL/vRk9zb4=' 'sha256-UshGW8plWbHVv3E8MsTAnnit/TT7e6u4sLcg1t/k7As=' 'sha256-Z6usTyBc2vmm67RGP2CVMzynSCyTsNgljqXK/qIS2Z0=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-ihM5jTN4kvm/WXAwi+BZxdfDvKJHKqvx3rjPC+4keeU=' 'sha256-m5NYnAPwv9HAtAPj4nXMIAMwr28mAapuwxKXeuPfpJU=' 'sha256-odWNP3A45HPWdNK0jGlUE+XW4BEm7zHqjx3iczKPBW8=' 'sha256-q+9Pi8P82VAsmuUsUZSYpk/lZhxNb3pOE67DCzZzKTA=' 'sha256-wYDQbx7BnjeWBpxiSXeMr45U444dBQ1yup2hvhEudhU=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6yO7Zr7SYdmbKn34xvzsEpbq6KNoQdnY+bU6DJDzhVE=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-70qn+jnQ3DeHxGdxRZO5WvH6fvY0qFaH6yr6wHnumZ4=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-HlbHnO9dM/tdLnDeFCUvfPqZVl0IrxIYcNVPMpC8wVs=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-TQ0YT845jGGtigItPtnqydlfEL2apmNomGxLLz4xckc=' 'sha256-UA8acfbKPhhV3JBlmiNVsFnpxvYMPSgnVdL/vRk9zb4=' 'sha256-Z6usTyBc2vmm67RGP2CVMzynSCyTsNgljqXK/qIS2Z0=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-ihM5jTN4kvm/WXAwi+BZxdfDvKJHKqvx3rjPC+4keeU=' 'sha256-m5NYnAPwv9HAtAPj4nXMIAMwr28mAapuwxKXeuPfpJU=' 'sha256-odWNP3A45HPWdNK0jGlUE+XW4BEm7zHqjx3iczKPBW8=' 'sha256-q+9Pi8P82VAsmuUsUZSYpk/lZhxNb3pOE67DCzZzKTA=' 'sha256-wYDQbx7BnjeWBpxiSXeMr45U444dBQ1yup2hvhEudhU=' 'sha256-xmXpL0rB8Fo9x1arbbxZcnY8dXfUjIcXv79CLdXALGY=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>EEGDex — Sleep EEG Analyzer · v3.4.0</title>
@@ -11881,7 +11881,13 @@ global.EegRegistry = {
           : { kind: 'none', engine: null, id: null, sha16: null, err: 'no model file reached this node' },
       quality: {
         analyzablePct: +((100 * scored) / nEp).toFixed(1),
-        nUnscorable: nNull
+        nUnscorable: nNull,
+        /* THE EPOCHS THE STAGER NAMED, as a count beside `nEpochs` (Tern batch 52 C8). */
+        scoredEpochs: scored,
+        /* THE DROPPED TAIL (Tern batch 52 C7). `nEp` is the whole 30 s epochs, so the samples after
+           the last whole epoch reach no epoch, no band and no stage. The export states their span,
+           so a reader can tell a 29 s tail from a recording that ends on an epoch edge. */
+        tailSec: +((sig.length - nEp * spe) / fs).toFixed(3)
       }
     };
   }
@@ -12339,6 +12345,12 @@ global.EegRegistry = {
       physMin: ch.physMin == null ? null : ch.physMin,
       physMax: ch.physMax == null ? null : ch.physMax,
       truncated: edf.truncated === true,
+      /* THE RECORD COUNTS BESIDE THE FLAG (Tern batch 52 C4). `numRecords` is the count the header
+         declares (or the count the file size gives when the header says -1), and `recordsRead` is
+         the whole records the reader decoded. A file cut from 1800 to 1200 records reads 1200 of
+         1800, so its export cannot pass for a complete 1200-record night. */
+      recordsRead: edf.recordsRead == null ? null : edf.recordsRead,
+      numRecords: edf.numRecords == null ? null : edf.numRecords,
       source: 'edf'
     };
   }
@@ -12708,6 +12720,14 @@ global.EegRegistry = {
        says the amplitude unit is undeclared instead of asserting µV². */
     res.unit = frame.unit || null;
     res.durSec = +(sig.length / fs).toFixed(1);
+    /* ∅ · THE INGEST'S OWN COMPLETENESS FLAG, carried and never derived here (Tern batch 52 C4).
+       The EDF road sets it when the last data record is cut, and the raw Muse road sets it when the
+       stream lost records. A frame that declares no flag (a synthetic or a serialised frame) reads
+       `null`: nothing measured whether it is whole, so it is neither true nor false. The record
+       counts exist on the EDF road only. */
+    res.truncated = typeof frame.truncated === 'boolean' ? frame.truncated : null;
+    res.recordsRead = frame.recordsRead == null ? null : frame.recordsRead;
+    res.numRecords = frame.numRecords == null ? null : frame.numRecords;
     res.source = frame.source || null;
     /* EVERY LABEL THE FILE CARRIES, not only the one this node staged. The signal-quality table
        draws a column per channel, and a label this node did not read is a fact about the file that
@@ -13520,8 +13540,19 @@ global.EegRegistry = {
            (`export-schema.js` declares no child projection for it), so this field needs no spine
            change. */
         hypnogram: hyp.map(function (e) {
-          return { tMs: e.tMs, stage: e.stage, deepScore: e.deepScore == null ? null : e.deepScore };
+          /* THE EPOCH INDEX AND THE REFUSAL TRAVEL WITH THE ROW (Tern batch 52 C5, C9). A row with
+             a null `tMs` (no start stamp) still says which epoch it is, and a null stage says why. */
+          return {
+            epoch: e.epoch == null ? null : e.epoch,
+            tMs: e.tMs,
+            stage: e.stage,
+            deepScore: e.deepScore == null ? null : e.deepScore,
+            absentReason: e.absentReason || null
+          };
         }),
+        /* THE REFUSAL TALLY (C5) and THE SCORED COUNT (C8) beside the series they count. */
+        absentReasons: summary.absentReasons || {},
+        scoredEpochs: summary.quality && summary.quality.scoredEpochs != null ? summary.quality.scoredEpochs : null,
         stageCounts: summary.stageCounts || null,
         tstHours: arch.TST == null ? null : arch.TST,
         sleepEfficiencyPct: arch.SE == null ? null : arch.SE,
@@ -13558,6 +13589,13 @@ global.EegRegistry = {
         analyzablePct: summary.quality ? summary.quality.analyzablePct : null,
         nUnscorable: summary.quality ? summary.quality.nUnscorable : null,
         nEpochs: summary.nEpochs == null ? null : summary.nEpochs,
+        /* THE DROPPED TAIL, in seconds (C7). */
+        tailSec: summary.quality && summary.quality.tailSec != null ? summary.quality.tailSec : null,
+        /* THE INGEST'S COMPLETENESS (C4). These ride `quality` and not `recording` for the reason the
+           pick rule gives below: `recording` is scrubbed to an allow-list, and `quality` survives. */
+        truncated: summary.truncated == null ? null : summary.truncated,
+        recordsRead: summary.recordsRead == null ? null : summary.recordsRead,
+        numRecords: summary.numRecords == null ? null : summary.numRecords,
         /* The reason the start stamp is absent, beside the absence itself. */
         t0Reason: summary.t0Reason || null,
         /* THE PICK RULE rides `quality` and not `recording`: `export-schema.js` scrubs `recording` to an
