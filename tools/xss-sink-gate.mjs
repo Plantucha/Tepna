@@ -361,6 +361,12 @@ export const ALLOW = [
     match: "vc.innerHTML = '<div class=\"vlabel\" style=\"color:' + tierColor(m.vd.tier) + '\">' + evb('verdict')",
     reason:
       "the focus-night verdict card, read when Tern batch 14 F-2 gave its label a grade. tierColor() maps m.vd.tier to one of three colour constants in this file and writes the tier nowhere. The label goes through escHtml(), which this file earns. evb('verdict') is MetricRegistry.badge() over one static EV key. notCertifiedSig() interpolates literal markup plus the gate's own refusal reason through the same escHtml(). So the only unescaped terms are a colour constant, badge markup and markup assembled in a builder, which is the limit this table exists for."
+  },
+  {
+    file: 'integrator-render.js',
+    match: 'box.innerHTML = \'<table class="data-table">',
+    reason:
+      "the fusion findings table, read when IR-4 renamed its fifth column header from Evidence to Note. `body` is assembled in the map directly above, and every value the fusion supplies passes an escaper or a number: D.fmtDateTime(f.tMs) over a numeric stamp, f.conf.toFixed(2), esc(f.type), (f.nodes || []).map(esc) and esc(f.note || ''). The only raw markup is evBadge(TYPE_EV[f.type]), which is MetricRegistry.badge() over a registry key, plus one of two literal colour strings. No file name and no other input string reaches the builder, so the sink writes markup this file assembled."
   }
 ];
 
