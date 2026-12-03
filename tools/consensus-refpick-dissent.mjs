@@ -590,6 +590,15 @@ function selftest() {
   fail += ok(tal.streams === 2 && tal.unread === 1 && tal.unanimous === 0 && tal.tie === 1, 'an unread stream never pads an agreeing class');
   fail += ok(tal.corrected === 1 && tal.channels === 1, 'the tally counts corrected STREAMS and re-detected CHANNELS apart');
   fail += ok(/a tie is not agreement/.test(dissentTallyLine([])), 'the printed line names the tie class even when it is empty');
+  /* 🔴 THE FIXED VOCABULARY IS THE GUARD (Tern batch 19, C4). `dissentTally` increments `t[s.shape]`
+     only behind `Object.hasOwn`, so a shape nobody declared cannot join the tally. Without the guard
+     the tally grows a key whose value is `NaN`, which JSON then publishes as `null` — a §∅ absence
+     the run never measured — while `streams` reads the same. Every stamp from `dissentStampOf`
+     carries a declared shape, so only a hand-written stamp reaches this line. */
+  const VOCAB = 'streams,corrected,channels,majority,unanimous,tie,unsigned,alone,unread';
+  const utal = dissentTally([{ shape: 'not-a-shape' }]);
+  fail += ok(Object.keys(utal).join() === VOCAB, 'an undeclared shape writes no new key into the dissent tally');
+  fail += ok(utal.streams === 1 && Object.values(utal).every(Number.isFinite), 'the undeclared shape still counts as a stream, and no counter reads NaN');
   /* The picks, including the finiteness trap `null > -Infinity`. */
   fail += ok(picksOf([10, 30, 20], [1, 2, 3]).peakArgmax === 1, 'the most peaks wins the peak rule');
   fail += ok(picksOf([10, 30, 20], [1, 2, 3]).snrPick === 2, 'the best SNR wins the SNR rule');
@@ -707,6 +716,13 @@ function selftest() {
   fail += ok(ptal.streams === 2 && ptal.picked === 1 && ptal.unscored === 1 && ptal.unread === 1, 'an unread stream never pads a rule nothing picked it under');
   fail += ok(ptal.byRule['peak-argmax'] === 2, 'the rule tally counts every stream the rule ran on, scored or not');
   fail += ok(/no readable score/.test(refpickTallyLine([])), 'the pooled line names the unscored class even when it is empty');
+  /* 🔴 CHANNEL ZERO IS A PICK, NOT AN ABSENCE (Tern batch 19, C5). `refpickTally` reads `s.idx == null`
+     because channel 0 is falsy and is the FIRST channel every caller writes. A truthiness test files
+     that pick under `unscored`, and `refpickTallyLine` then prints it as "1 with no readable score"
+     over a stream the rule did score. The `PICKED` stamp above carries a non-zero index, so this is
+     the one leg that separates the two tests. */
+  const ztal = refpickTally([{ rule: 'peak-argmax', idx: 0, ties: 0 }]);
+  fail += ok(ztal.picked === 1 && ztal.unscored === 0, 'a pick on channel 0 counts as picked, never as no readable score');
   fail += ok(
     declarationAudit([{ ...ROW('a.mjs', 'snr-pick'), read: 'named' }], T).rows[0].declarationState === 'diverged',
     'naming a rule in code never overrides the table: a named site that disagrees with it still diverges'

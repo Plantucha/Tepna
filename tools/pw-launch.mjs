@@ -171,6 +171,29 @@ async function selftest() {
   );
   ok(b2 === 'B2' && calls.length === 2 && calls[1].includes('--no-sandbox') && calls[1].includes('--x'), 'sandbox death: relaunched --no-sandbox with extras kept');
   ok(logged.length === 1 && /= 1;/.test(logged[0]) && /no-sandbox/.test(logged[0]), 'sandbox death: says so once, with the sysctl');
+  /* 🔴 THE RELAUNCH CARRIES EVERY OPTION, NOT ONLY THE ARGS (Tern batch 19, C8). The leg above reads
+     `o.args` alone, so a relaunch that rebuilt the option object from the args would pass it. Then a
+     caller's `timeout`, `executablePath` or `headless` would hold on the sandboxed attempt and drop
+     on the one that actually runs — a silently different browser, under one green assertion. This
+     leg captures the WHOLE object both times. */
+  const objs = [];
+  logged.length = 0;
+  const b2o = await launch(
+    null,
+    { args: ['--x'], timeout: 1234, headless: false },
+    {
+      tryOnce: async (o) => {
+        objs.push(o);
+        if (!o.args.includes('--no-sandbox')) throw new Error('browser.newPage: Target page, context or browser has been closed');
+        return 'B2o';
+      },
+      log: (m) => logged.push(m),
+      sysctlPath: dir + '/on'
+    }
+  );
+  ok(b2o === 'B2o' && objs.length === 2, 'sandbox death: the whole option object reaches both attempts');
+  ok(objs[1].timeout === 1234 && objs[1].headless === false, 'sandbox death: every non-args option survives the relaunch');
+  ok(Object.keys(objs[1]).sort().join() === Object.keys(objs[0]).sort().join(), 'sandbox death: the relaunch adds no key and drops none');
   // an unrelated failure is NOT retried without the sandbox
   calls.length = 0;
   let thrown = null;
