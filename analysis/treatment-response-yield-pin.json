@@ -32,7 +32,7 @@
       "kernel-constants.js": "0050ad3f9dc7",
       "clock.js": "e6efbc5a6dea",
       "clock-seam.js": "2f0de1c7c5c7",
-      "pulsedex-dsp.js": "c1fbbe7c1198"
+      "pulsedex-dsp.js": "539ed5e142a3"
     }
   },
   "yield": {
@@ -571,11 +571,18 @@
       "old": "fec9defe55cc",
       "new": "c1fbbe7c1198",
       "reason": "Unit PU-2, on PU-1: the epoch-grid cursor advanced on `t[i] < w1`, and that test is false for an absent stamp, so one untimed beat held the cursor for the rest of the night and every later window came up empty. The beat now stays in the window the cursor is filling, the grid runs to the last finite stamp, and the node publishes `untimedBeats` and `untimedWindowBeats` beside the grid. THE COUNTS DID NOT CHANGE: the paper-scale re-cut on this rebased tree, which carries the cross-night naming work of #6723 and PU-1's refusal (`analysis-rerun.mjs --only treatment-response-analysis.html --paper-scale`, 457 s), reports 233 tx / 239 flat over the same 900/900 selection from 18291 seeds, target FILLED. Those are the counts the pin held before every one of those moves. Expected, and this re-cut is what proves it rather than the argument: the synthetic cohort the detector reads carries a whole stamp column, so no beat is untimed and the cursor never stalled in it."
+    },
+    {
+      "date": "2026-12-03",
+      "file": "pulsedex-dsp.js",
+      "old": "c1fbbe7c1198",
+      "new": "539ed5e142a3",
+      "reason": "Tern batch 55, PU-3 (board #11487): `windowAnalysis` now puts `measuredSec` on each window row and lists each window under the 20-beat gate in a new `shortWins` array, and the result and the export publish that list and the two removal counts `nBlocked` and `nAbsent`. THE COUNTS DID NOT CHANGE: the paper-scale re-cut on this tree, rebased over PU-2 (`analysis-rerun.mjs --only treatment-response-analysis.html --paper-scale`, 581 s), reports 233 tx / 239 flat over the same 900/900 selection from 18291 seeds, target FILLED, the counts the pin already held. The re-cut is the evidence. Each added statement writes a new key or a new list; the beat gate and the window metrics are the same statements."
     }
   ],
-  "measuredAt": "2026-12-03T01:10:33.462Z",
+  "measuredAt": "2026-12-03T04:13:36.557Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "2fcf80b08"
+    "commit": "f7dcdc8c3"
   }
 }

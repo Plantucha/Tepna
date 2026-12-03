@@ -1580,11 +1580,12 @@
     }
     const wins = [],
       segs = [],
-      seamWins = [];
+      seamWins = [],
+      shortWins = [];
     let nUntimed = 0;
     /* NO FINITE STAMP AT ALL is not a grid with zero windows — it is a grid the node could not place.
        It reports every beat as untimed rather than an empty `wins` a reader would read as "measured". */
-    if (tEnd == null) return { wins, segs, seamWins, nUntimed: N };
+    if (tEnd == null) return { wins, segs, seamWins, shortWins, nUntimed: N };
     const _scan = opts && opts.scan && opts.scan.ok && opts.scan.seams && opts.scan.seams.length ? opts.scan : null;
     const _t0 = opts && opts.t0Ms != null && isFinite(opts.t0Ms) ? +opts.t0Ms : null;
     for (let w0 = 0; w0 <= tEnd; w0 += winSec) {
@@ -1608,11 +1609,29 @@
       if (seg.length >= 20) {
         // need enough beats for a valid window
         const m = mean(seg);
-        wins.push({ tMin: +(w0 / 60).toFixed(1), hr: +(60000 / m).toFixed(1), rmssd: +rmssd(seg).toFixed(1), sdnn: _pdOrNull(std(seg), 1), pnn: +pnn50(seg).toFixed(1), meanRR: +m.toFixed(1) });
+        /* `measuredSec` IS THE SIGNAL THE WINDOW HOLDS (Tern batch 55, B3): the sum of its intervals.
+           A window passes on a beat COUNT, so 20 beats at 900 ms publish a row over 18 s of a 300 s
+           window. The row now states that span beside its metrics; no floor is set here. */
+        let _ms = 0;
+        for (const v of seg) _ms += v;
+        wins.push({
+          tMin: +(w0 / 60).toFixed(1),
+          hr: +(60000 / m).toFixed(1),
+          rmssd: +rmssd(seg).toFixed(1),
+          sdnn: _pdOrNull(std(seg), 1),
+          pnn: +pnn50(seg).toFixed(1),
+          meanRR: +m.toFixed(1),
+          measuredSec: +(_ms / 1000).toFixed(1)
+        });
         segs.push(seg);
+      } else {
+        /* A WINDOW UNDER THE BEAT GATE IS LISTED WITH ITS REASON (B4), in the shape `seamWins` uses.
+           19 measured beats and no beat at all are different facts: the first is `short-window`, the
+           second is `no-beats`, and `beats` carries the count. */
+        shortWins.push({ tMin: +(w0 / 60).toFixed(1), reason: seg.length ? 'short-window' : 'no-beats', beats: seg.length });
       }
     }
-    return { wins, segs, seamWins, nUntimed };
+    return { wins, segs, seamWins, shortWins, nUntimed };
   }
 
   // ─── SIMPLE SVG LINE CHART (no external libs, x in minutes) ──────────────────
@@ -1865,10 +1884,15 @@
     return { vals: keptV, tsMs: keptT, nAbsent: vals.length - keptV.length };
   }
 
+  /** A count that was measured, or null. @param {*} v @returns {number|null} */
+  function _pdCount(v) {
+    return typeof v === 'number' && isFinite(v) && v >= 0 ? v : null;
+  }
+
   function _pdNormalizeRRInput(input) {
     if (Array.isArray(input)) {
       const d = _pdDropAbsent(input, null);
-      return { vals: d.vals, tsMs: null, t0Ms: null, offsetMin: null, nAbsentIn: d.nAbsent };
+      return { vals: d.vals, tsMs: null, t0Ms: null, offsetMin: null, nAbsentIn: d.nAbsent, nBlocked: null };
     }
     if (input && typeof input === 'object') {
       const vals = input.intervals || input.vals || null;
@@ -1883,13 +1907,16 @@
             vals: _d.vals,
             tsMs: _d.tsMs,
             nAbsentIn: _d.nAbsent,
+            /* The parser's device-blocked count (B5). null when the caller carried none: a bare
+               interval list never passed the parser, so nothing measured a count for it (§∅). */
+            nBlocked: _pdCount(input.nBlocked),
             t0Ms: input.t0Ms != null ? input.t0Ms : null,
             offsetMin: input.offsetMin != null ? input.offsetMin : null
           },
           input._seamsSidecar || input.seamsSidecar || null
         );
     }
-    return { vals: null, tsMs: null, t0Ms: null, offsetMin: null, nAbsentIn: null };
+    return { vals: null, tsMs: null, t0Ms: null, offsetMin: null, nAbsentIn: null, nBlocked: null };
   }
 
   // Pure reproduction of the EXPORT-relevant subset of calculate(): artifact-clean
@@ -2199,6 +2226,7 @@
          distribution scan and the windows it refused. */
       clockSeamScan: seamSummary(_seamScan),
       clockSeamWindows: win && win.seamWins && win.seamWins.length ? win.seamWins : null,
+      shortWindows: win && win.shortWins && win.shortWins.length ? win.shortWins : null,
       contentId: _cid,
       mode,
       modeLabel: MODE_LABEL[mode] || mode,
@@ -2230,6 +2258,7 @@
          cleaner ran, so a consumer can tell 610 beats out of 610 from 610 out of 900. It is null, not
          0, when the input carried no array to count (§∅: a number that was not measured is not 0). */
       nAbsentIn: f.nAbsentIn != null ? f.nAbsentIn : null,
+      nBlocked: f.nBlocked != null ? f.nBlocked : null,
       windows: win ? win.wins : null,
       meanRR: +meanRR.toFixed(1),
       hr,
@@ -2393,7 +2422,8 @@
         rmssd: _pdEpNz(w.rmssd),
         sdnn: _pdEpNz(w.sdnn),
         pnn50: _pdEpNz(w.pnn),
-        meanRR: _pdEpNz(w.meanRR)
+        meanRR: _pdEpNz(w.meanRR),
+        measuredSec: _pdEpNz(w.measuredSec)
       }));
     return {
       kernel: opts.kernel ? { version: opts.kernel.VERSION, hash: opts.kernel.HASH } : null,
@@ -2412,7 +2442,13 @@
            these, so a `null` here names a result object from neither — never a clean record. */
         artifactPct: r.artifactPct ?? null,
         nArtifact: r.nArtifact ?? null,
+        /* B5: the two removals BEFORE the cleaner, named by where each happened. `nBlocked` is the
+           device's own invalid flag, counted by the parser; `nAbsent` is the non-finite members the
+           boundary dropped. null means that no step measured the count, never a clean record. */
+        nBlocked: r.nBlocked ?? null,
+        nAbsent: r.nAbsentIn ?? null,
         ...(r.clockSeamWindows ? { clockSeamWindows: r.clockSeamWindows } : {}),
+        ...(r.shortWindows ? { shortWindows: r.shortWindows } : {}),
         /* FOLLOWUPS-II §1 — `durationMin` is kept for the envelope consumers that already read it
            (`adaptEnvelopeNode`), and these three say what it actually IS. `spanMin` null ⇒ the stream
            carries no wall clock, so it has no envelope and `coveragePct` is null too: absent, not 100. */
