@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="852f5cf447f4" data-compute-hash="14ebd1557088"><head>
+<html lang="en" data-manifest-hash="3867e7ec2392" data-compute-hash="6cbf7a4e6fac"><head>
 <!--
   PulseDex.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6YANY+MsJpTxdGuAR5SON7eQjiBGY7bbKMKM/Bwg/k0=' 'sha256-6dpSqdXSxr/+CJbnshtjiFUg4NJd8ehF/5QrGz4Nk3E=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-LHSARtf66uRZKEYES9cRXPAPbyZP+iTIjxffZj97B1U=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-OFxGPwNcyMXv2Wk/kLb+sr8mjmKJizx/uGUPkCVNb7s=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Uh5382E++cpj6yleTAC5NlVxoP0AXl/385iBbTIw3T0=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-hy7Fipv/9+q3vmApVK/TMa/MMqSC2g7iX6y/i0Of9FM=' 'sha256-odWNP3A45HPWdNK0jGlUE+XW4BEm7zHqjx3iczKPBW8=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0=' 'sha256-xbmeVVbrKAkCqY1uvdal4k8umFkIwBMI/kNR839eFIs='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6YANY+MsJpTxdGuAR5SON7eQjiBGY7bbKMKM/Bwg/k0=' 'sha256-6dpSqdXSxr/+CJbnshtjiFUg4NJd8ehF/5QrGz4Nk3E=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Uh5382E++cpj6yleTAC5NlVxoP0AXl/385iBbTIw3T0=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-hy7Fipv/9+q3vmApVK/TMa/MMqSC2g7iX6y/i0Of9FM=' 'sha256-odWNP3A45HPWdNK0jGlUE+XW4BEm7zHqjx3iczKPBW8=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-q649RTn6nWpJbTMOOMM75A6Ft+ztxhlQv7Lgo7JBB9Y=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0=' 'sha256-xbmeVVbrKAkCqY1uvdal4k8umFkIwBMI/kNR839eFIs=' 'sha256-xmJyJQOFaOJnyVQ6lFOAqbODM4a/npZyVIiGzvn1724='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PulseDex — Raw RR Analyzer · v3.4.0</title>
@@ -9506,16 +9506,42 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
   function windowAnalysis(a, t, winSec, opts) {
     const N = a.length;
     let i = 0;
-    const tEnd = t[N - 1];
+    /* §∅ PU-2 — A BEAT WITH NO CLOCK MUST NOT END THE GRID. `t[i]` is non-finite for a beat whose
+       stamp was absent (`beatTimes` carries the NaN through, and `:1800` documents the shape), and
+       `NaN < w1` is FALSE. The old test therefore left `i` on that beat for every remaining window:
+       the grid ran on to `tEnd` with empty segments, and the epoch median below described only the
+       part of the night before the absent stamp. Measured by Tern on an 8 h night of 28 800 stamps
+       with ONE absent member at beat 14 400: 44 windows instead of 87, and `lnRMSSD` 2.067 → -0.357,
+       beside a whole-record `rmssd` that never moved. Both numbers then shipped in one export.
+       The remedy keeps the beat in the RECORD and drops it from the AXIS only, which is the owner's
+       2026-09-17 ruling: the stream is continuous, so reduced coverage annotates. The beat STAYS in
+       the window the loop is filling, and `nUntimed` counts it. Dropping its interval instead would
+       pair its two neighbours in `rmssd`, which is a successive difference between beats that were
+       never successive — the absent member is a hole in the CLOCK column, not in the RR stream, and
+       every interval around it was measured. The cost is that the beat's window is decided by the
+       loop position rather than by a stamp, which is a one-beat ambiguity at a grid edge and never a
+       statistic drawn from beats that did not follow each other. */
+    let tEnd = null;
+    for (let k = N - 1; k >= 0; k--) {
+      if (isFinite(t[k])) {
+        tEnd = t[k];
+        break;
+      }
+    }
     const wins = [],
       segs = [],
       seamWins = [];
+    let nUntimed = 0;
+    /* NO FINITE STAMP AT ALL is not a grid with zero windows — it is a grid the node could not place.
+       It reports every beat as untimed rather than an empty `wins` a reader would read as "measured". */
+    if (tEnd == null) return { wins, segs, seamWins, nUntimed: N };
     const _scan = opts && opts.scan && opts.scan.ok && opts.scan.seams && opts.scan.seams.length ? opts.scan : null;
     const _t0 = opts && opts.t0Ms != null && isFinite(opts.t0Ms) ? +opts.t0Ms : null;
     for (let w0 = 0; w0 <= tEnd; w0 += winSec) {
       const w1 = w0 + winSec,
         seg = [];
-      while (i < N && t[i] < w1) {
+      while (i < N && (!isFinite(t[i]) || t[i] < w1)) {
+        if (!isFinite(t[i])) nUntimed++;
         seg.push(a[i]);
         i++;
       }
@@ -9536,7 +9562,7 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
         segs.push(seg);
       }
     }
-    return { wins, segs, seamWins };
+    return { wins, segs, seamWins, nUntimed };
   }
 
   // ─── SIMPLE SVG LINE CHART (no external libs, x in minutes) ──────────────────
@@ -9848,11 +9874,27 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
        `durationMin` is, and `spanMin`/`recordedMin` publish them separately and unambiguously. */
     const times = beatTimes(a, f.tsMs);
     const durSec = times[N - 1] || (N * mean(a)) / 1000;
-    const timedAxis = !!(f.tsMs && isFinite(f.tsMs[0]) && isFinite(f.tsMs[N - 1]));
+    /* §∅ PU-2 — TWO DIFFERENT QUESTIONS, WHICH ONE TEST USED TO ANSWER FOR BOTH.
+       `timedAxis` CLAIMS that the beats sit on a clock, and it tested the first stamp and the last.
+       An absent stamp anywhere between them passed, so the claim outran the evidence.
+         · `_axisEnds` — can the node measure the ENVELOPE? Two finite ends are enough, and they stay
+           enough: one absent stamp in 28 800 reduces coverage, and the owner's 2026-09-17 ruling
+           annotates a reduction rather than refusing it. So the envelope, the coverage, the seam scan
+           and `durationBasis` all keep reading this one. The scan is already safe here, because it
+           skips a pair whose delta is non-finite, so an absent stamp places no seam.
+         · `timedAxis` — is EVERY beat timed? This is the claim the name makes, and `untimedBeats`
+           below carries the count that answers it. */
+    let _nUntimedStamps = 0;
+    const _hasStampArray = !!(f.tsMs && f.tsMs.length >= N);
+    if (_hasStampArray) {
+      for (let i = 0; i < N; i++) if (!isFinite(f.tsMs[i])) _nUntimedStamps++;
+    }
+    const _axisEnds = !!(_hasStampArray && isFinite(f.tsMs[0]) && isFinite(f.tsMs[N - 1]));
+    const timedAxis = _axisEnds && _nUntimedStamps === 0;
     let rrSumSec = 0;
     for (let i = 0; i < N; i++) rrSumSec += a[i] / 1000;
     // ENVELOPE — wall span. Unknowable without timestamps, so null, never estimated from the beats.
-    const spanSec = timedAxis ? (f.tsMs[N - 1] - f.tsMs[0]) / 1000 : null;
+    const spanSec = _axisEnds ? (f.tsMs[N - 1] - f.tsMs[0]) / 1000 : null;
     // COVERAGE — data over envelope. Needs BOTH, so it is null exactly when the envelope is.
     const coverage = spanSec != null && spanSec > 0 ? +Math.min(100, (rrSumSec / spanSec) * 100).toFixed(1) : null;
 
@@ -9916,7 +9958,7 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
       _gapN = 0,
       _gapMaxMs = 0,
       _gapTotalMs = 0;
-    if (timedAxis && f.tsMs && f.tsMs.length >= N) {
+    if (_axisEnds && f.tsMs && f.tsMs.length >= N) {
       for (let i = 0; i + 1 < N; i++) {
         const hostDelta = f.tsMs[i + 1] - f.tsMs[i],
           devDelta = a[i];
@@ -10115,8 +10157,16 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
       // The two, named apart (FOLLOWUPS-II §1). `durationBasis` says which one `durMin` equals.
       spanMin: spanSec != null ? +(spanSec / 60).toFixed(1) : null,
       recordedMin: +(rrSumSec / 60).toFixed(1),
-      durationBasis: timedAxis ? 'envelope' : 'beat-sum',
+      durationBasis: _axisEnds ? 'envelope' : 'beat-sum',
       coverage,
+      /* ∅ PU-2 — THE AXIS STATES ITS OWN COMPLETENESS, and both keys are measured whenever a stamp
+         array arrived: a fully timed record reads `false` and 0, and that 0 is a measurement. With no
+         stamp array at all there is no axis to be incomplete, so both answer null rather than 0. */
+      timedAxis: _hasStampArray ? timedAxis : null,
+      untimedBeats: _hasStampArray ? _nUntimedStamps : null,
+      /* The window pass counts the beats it could not PLACE. It is the same absence seen from the
+         grid, and it stays separate because a caller can reach `windowAnalysis` on its own. */
+      untimedWindowBeats: win ? win.nUntimed : null,
       N,
       /* ∅ N1-33 — THE CLEANER'S OWN COUNT, PUBLISHED, UNDER THE APP ROAD'S OWN TWO NAMES.
          `artifactClean` returns `{ clean, flags, nArt, pct }` and this road used to read `.clean`
@@ -10325,6 +10375,11 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
         windows: r.windows ? r.windows.length : 0,
         beats: r.N,
         coveragePct: r.coverage,
+        /* ∅ `coveragePct` says how much of the envelope the beats filled. It cannot say that the
+           envelope itself was measured over a stamp column with holes in it, so the count travels
+           beside it: `untimedBeats` 0 is a whole axis, a number is the beats no clock placed, and
+           `null` is a stream that carried no stamp column at all. */
+        untimedBeats: r.untimedBeats ?? null,
         /* ── THE SHARED TIMING BLOCK (DEVICE-TIME-HANDLING-2026-10-29-BRIEF U5) ──────────────────
            One shape on every node-export, built by one function (`dex-export.js timingBlock`, which
            carries the field list and the null discipline). An RR stream is a list of intervals with one device clock behind
@@ -16103,6 +16158,15 @@ function calculate() {
      zero span is the same absence: it is not a measured envelope either. */
   const times = beatTimes(a, parsed.tsMs);
   const durSec = times[N - 1] || (N * mean(a)) / 1000;
+  /* ∅ the beats this road could not place on the clock, counted over EVERY stamp and not the two
+     ends. One absent member inside the column leaves the envelope measurable, so `coverage` below
+     keeps its two-end guard; the count is what tells a reader the axis is not whole. `pulsedex-dsp.js`
+     publishes the same two keys, so a reader who compares the two roads reads one number twice. */
+  let _nUntimedStamps = null;
+  if (parsed.tsMs && parsed.tsMs.length >= N) {
+    _nUntimedStamps = 0;
+    for (let i = 0; i < N; i++) if (!isFinite(parsed.tsMs[i])) _nUntimedStamps++;
+  }
   let coverage = null;
   if (parsed.tsMs && isFinite(parsed.tsMs[0]) && isFinite(parsed.tsMs[N - 1])) {
     const wall = (parsed.tsMs[N - 1] - parsed.tsMs[0]) / 1000;
@@ -16367,6 +16431,8 @@ altitude factor then sat at 1 without saying whether a height was entered at all
     longRec,
     durMin: +(durSec / 60).toFixed(1),
     coverage,
+    untimedBeats: _nUntimedStamps,
+    untimedWindowBeats: win ? win.nUntimed : null,
     artifactPct: clean.pct,
     nArtifact: clean.nArt,
     health,
