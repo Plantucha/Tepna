@@ -121135,7 +121135,13 @@
 
       /* ── F4 · the row floor NAMES the day it excludes ──────────────────────────────────────── */
       var wsrc = read('cohort-worker.js');
-      T.ok('cohort-worker.js is readable', !!wsrc, wsrc ? wsrc.length + ' bytes' : 'absent');
+      /* The BROWSER lane carries no `cohort-worker.js` in SOURCE_FILES and no `fs`: the
+         worker-boundary gate pins that file INVENTORY_ABSENT, and scanning it is its own triage
+         unit (`tests/run-tests.mjs`). So this leg declares the lane instead of reding in it, and
+         the pin in `tests/expected-skips.json` reds the moment the lane starts to serve the file.
+         The NODE lane reads it from disk, so every F4 leg below runs there. */
+      if (!wsrc) T.skip('cohort-worker.js is readable', 'not readable in the browser lane');
+      else T.ok('cohort-worker.js is readable', true, wsrc.length + ' bytes');
       if (wsrc) {
         var fa = wsrc.indexOf('function splitCgmByDay(csv) {');
         T.eq('the splitCgmByDay anchor appears exactly once', fa < 0 ? -1 : wsrc.split('function splitCgmByDay(csv) {').length - 1, 1);
