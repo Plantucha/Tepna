@@ -97,7 +97,12 @@
           odiBasis: n.odi4 && n.odi4.rate != null ? 'ODI-4' : n.odi3 && n.odi3.rate != null ? 'ODI-3' : null,
           hypoxicBurden: n.hypoxicBurden && n.hypoxicBurden.rate != null ? n.hypoxicBurden.rate : null,
           meanHr: s.meanHr != null ? s.meanHr : null,
-          nsi: n.comp && n.comp.nsi != null ? n.comp.nsi : null,
+          /* The node-export writes the block as `composite` (oxydex-dsp.js, the export builder);
+             `comp` is the IN-MEMORY night's own name for it, which only an internally rehydrated
+             night carries. Reading `comp` alone nulled the NSI of every real OxyDex export file.
+             Read the export's key first, and keep the in-memory one so a night handed over
+             without a round-trip still answers. */
+          nsi: n.composite && n.composite.nsi != null ? n.composite.nsi : n.comp && n.comp.nsi != null ? n.comp.nsi : null,
           date: n.date || null
         };
       })
@@ -106,7 +111,25 @@
       });
   }
 
-  /* ECGDex export = single node-export object. */
+  /* The `ganglior.node-export` measurement map: `measurement.<id>.value`. It is the 2.1 home of the
+     whole-record HRV summaries that the 2.0 shape published under `hrv.time`, and a 2.1 file carries
+     no `hrv` block at all unless the node also exported its rich sections. */
+  function _mv(json, id) {
+    var m = json && json.measurement && json.measurement[id];
+    return m && m.value != null ? m.value : null;
+  }
+  /* §∅ THE REASON IS WRITTEN WHERE THE ABSENCE IS MADE. A block the export never carried is not a
+     measurement that failed, and a block the NODE withheld states its own reason — so answer with
+     the node's `suppressedReason` when there is one, and with `not-in-node-export` when the block
+     itself is missing. A value that IS published answers `null`, so a reason that is present can
+     never come to mean "this was published". */
+  function _absenceReason(block, published) {
+    if (published) return null;
+    if (block == null) return 'not-in-node-export';
+    return block.suppressedReason != null ? block.suppressedReason : 'the block is present and the value is not';
+  }
+
+  /* ECGDex export = single node-export object, in either the 2.0 or the 2.1 shape. */
   function normalizeEcg(json) {
     if (!json || Array.isArray(json)) return [];
     var rec = json.recording || {},
@@ -116,7 +139,28 @@
       freq = (json.hrv && json.hrv.frequency) || {};
     var t0 = rec.startEpochMs != null ? rec.startEpochMs : json.startEpochMs != null ? json.startEpochMs : null;
     if (t0 == null) return [];
-    var dur = rec.durationMin != null ? rec.durationMin : rec.durationSec != null ? rec.durationSec / 60 : null;
+    /* ∅ A DURATION THE FILE CARRIED UNDER ANOTHER KEY IS NOT AN ABSENT DURATION. The 2.1 export states
+       the span as `recording.durSec` and `recording.endEpochMs`; this line read only the 2.0
+       `durationMin` / `durationSec`, so EVERY 2.1 file answered `endMs: null`, `autonomicCorroboration`
+       refused the apnea window, and the refusal sentence said the export carried no duration while the
+       file stated both. Precedence: an END the file states beats a duration we derive from it, and both
+       beat nothing. `durKeys` records what the file actually carried, so the refusal can name it. */
+    var durKeys = [];
+    if (rec.endEpochMs != null) durKeys.push('recording.endEpochMs');
+    if (rec.durationMin != null) durKeys.push('recording.durationMin');
+    if (rec.durationSec != null) durKeys.push('recording.durationSec');
+    if (rec.durSec != null) durKeys.push('recording.durSec');
+    var endMs =
+      rec.endEpochMs != null && rec.endEpochMs > t0
+        ? rec.endEpochMs
+        : rec.durationMin > 0
+          ? t0 + rec.durationMin * 60000
+          : rec.durationSec > 0
+            ? t0 + rec.durationSec * 1000
+            : rec.durSec > 0
+              ? t0 + rec.durSec * 1000
+              : null;
+    var dur = endMs != null ? (endMs - t0) / 60000 : null;
     // autonomic-surge event times (absolute floating ms)
     var surges = [],
       prev = null;
@@ -131,17 +175,32 @@
       });
     }
     var rrStats = freq.respRateEpochStats || (json.hrv && json.hrv.respRateEpochStats) || null;
+    /* ∅ A WITHHELD SCREEN IS NOT A SCREEN THAT FOUND NOTHING. An ambulatory recording publishes
+       `apnea: { reportable: false, suppressedReason: … , cvhrIndex: null }` and emits no
+       `autonomic_surge` event, and a lean 2.1 export carries no `apnea` block at all. Both arrived
+       here as zero surges, which `autonomicCorroboration` divided by the night's scored apneas and
+       published as "0 % of 6 scored apneas" — a confident corroboration failure for a screen that
+       never ran. The screen DEMONSTRABLY ran only when the file shows it: an `apnea` block that does
+       not say `reportable: false`, or at least one surge event. */
+    var surgeScreenRan = surges.length > 0 || (json.apnea != null && ap.reportable !== false);
+    var surgeScreenReason = surgeScreenRan ? null : ap.suppressedReason != null ? ap.suppressedReason : json.apnea == null ? 'not-in-node-export' : 'surge-screen-state-unknown';
     return [
       {
         node: 'ECGDex',
         t0Ms: t0,
-        endMs: dur != null ? t0 + dur * 60000 : null,
+        endMs: endMs,
         durMin: dur,
-        rmssd: t.rmssd != null ? t.rmssd : null,
-        sdnn: t.sdnn != null ? t.sdnn : null,
-        hr: t.hr != null ? t.hr : null,
+        durKeys: durKeys,
+        /* 2.0 `hrv.time` first, then the 2.1 `measurement` map — one value, two homes, never two
+           spellings of one fact in the record below. */
+        rmssd: t.rmssd != null ? t.rmssd : _mv(json, 'rmssd'),
+        sdnn: t.sdnn != null ? t.sdnn : _mv(json, 'sdnn'),
+        hr: t.hr != null ? t.hr : _mv(json, 'hr'),
         cvhrIndex: ap.cvhrIndex != null ? ap.cvhrIndex : null,
         cvhrEvents: ap.cvhrEvents != null ? ap.cvhrEvents : null,
+        cvhrReason: _absenceReason(json.apnea, ap.cvhrIndex != null),
+        surgeScreenRan: surgeScreenRan,
+        surgeScreenReason: surgeScreenReason,
         /* estAHI / estAHIband / riskCategory are pinned null: ECGDex's `estimatedAHI` + `riskCategory`
            are RETIRED (ECGDEX-CARDIOPULMONARY-COUPLING §10) — they were `cvhrIndex` under AHI's name
            and clinical bands, measured at r = −0.151 (p = 0.36) against device-scored residual AHI.
@@ -154,9 +213,11 @@
         riskCategory: null,
         ansAge: json.personalization && json.personalization.ansAge && json.personalization.ansAge.composite != null ? json.personalization.ansAge.composite : null,
         respRateSd: rrStats && rrStats.sd != null ? rrStats.sd : null,
+        respRateReason: _absenceReason(json.hrv, !!(rrStats && rrStats.sd != null)),
         respRateMedian: rrStats && rrStats.median != null ? rrStats.median : freq.respRate != null ? freq.respRate : null,
         plvBaseline: cr.plvBaseline != null ? cr.plvBaseline : null,
         plvDuringSurges: cr.plvDuringSurges != null ? cr.plvDuringSurges : null,
+        plvReason: _absenceReason(json.cardiorespiratory, cr.plvBaseline != null && cr.plvDuringSurges != null),
         surges: surges
       }
     ];
@@ -257,8 +318,23 @@
 
   /* ════════════════ BORROWED OXIMETRY (OxyDex) ════════════════ */
   function borrowedOximetry(night) {
-    var nativeOxi = (night.sessions || []).some(function (s) {
-      return s.oximetry && s.oximetry.available;
+    /* ∅ THREE REFUSALS ARE NOT ONE FACT. `oximetryLane` refuses with `no-spo2-channel` (the EDF
+       carries no SpO₂ channel at all), `oximeter-not-connected` (the lane exists and not one sample
+       is valid) or `low-coverage` (the lane fell under the coverage floor). All three collapsed into
+       `nativeAvailable: false`, and the card then said the AirSense has no oximeter — which is true
+       of the first reason and wrong about the other two. Carry the session's OWN token through.
+       `nativeReasons` holds the distinct tokens in session order, because a two-session night can
+       refuse twice for two different reasons and one of them is not the night's answer. */
+    var nativeOxi = false,
+      nativeReasons = [];
+    (night.sessions || []).forEach(function (s) {
+      if (!s || !s.oximetry) return;
+      if (s.oximetry.available) {
+        nativeOxi = true;
+        return;
+      }
+      var why = s.oximetry.reason != null ? s.oximetry.reason : 'lane-refused-without-a-reason';
+      if (nativeReasons.indexOf(why) < 0) nativeReasons.push(why);
     });
     var oxy = oxyForNight(night);
     if (!oxy) return null;
@@ -267,6 +343,7 @@
       date: oxy.date,
       overlapPct: _overlapPct(_nightWindow(night), oxy),
       nativeAvailable: nativeOxi, // if true, native SA2 wins; this is corroboration
+      nativeReasons: nativeOxi ? [] : nativeReasons,
       odi: oxy.odi,
       odiBasis: oxy.odiBasis,
       t90: oxy.t90,
@@ -333,22 +410,40 @@
           matched++;
         }
       });
-    var corroboratedPct = apneas.length ? +((matched / apneas.length) * 100).toFixed(0) : null;
+    /* ∅ A SHARE NEEDS A NUMERATOR THAT WAS MEASURED. `matched` counts surges, and a withheld or
+       absent surge screen supplies none — so the share is refused, with the node's own reason,
+       instead of being published as a zero. */
+    var screenRan = ecg.surgeScreenRan !== false;
+    var corroboratedPct = endUnmeasured || !screenRan ? null : apneas.length ? +((matched / apneas.length) * 100).toFixed(0) : null;
     var plvDrop = ecg.plvBaseline != null && ecg.plvDuringSurges != null ? +(ecg.plvBaseline - ecg.plvDuringSurges).toFixed(3) : null;
     return {
       source: 'ECGDex',
       overlapPct: _overlapPct(_nightWindow(night), ecg),
       apneasInWindow: endUnmeasured ? null : apneas.length,
-      surges: ecg.surges.length,
-      matched: endUnmeasured ? null : matched,
+      surges: screenRan ? ecg.surges.length : null,
+      surgesReason: screenRan ? null : ecg.surgeScreenReason,
+      matched: endUnmeasured || !screenRan ? null : matched,
       corroboratedPct: corroboratedPct,
+      corroboratedPctReason:
+        corroboratedPct != null
+          ? null
+          : !screenRan
+            ? 'the ECGDex autonomic-surge screen did not run, or the export does not state that it ran (' + ecg.surgeScreenReason + '), so a corroboration share has no numerator'
+            : endUnmeasured
+              ? 'the shared apnea window is not measurable, so no share can be rated over it'
+              : 'no device-scored apnea falls inside the shared window, so the share has no denominator',
       /* §∅ THE REASON IS WRITTEN WHERE THE ABSENCE IS MADE. `null` when the numbers above are
          published, so a key that is present can never come to mean "this failed". */
       apneasInWindowReason: endUnmeasured
-        ? 'apnea window not measurable: the ECGDex export carried no duration, so the peer span has no measured end — its overlap share is null for the same reason'
+        ? 'apnea window not measurable: the ECGDex export states no usable end for the recording — ' +
+          (ecg.durKeys && ecg.durKeys.length
+            ? 'the span keys it carried (' + ecg.durKeys.join(', ') + ') did not give one'
+            : 'it carried none of recording.endEpochMs, recording.durSec, recording.durationSec or recording.durationMin') +
+          ' — so the peer span has no measured end, and its overlap share is null for the same reason'
         : null,
       cvhrIndex: ecg.cvhrIndex,
       cvhrEvents: ecg.cvhrEvents,
+      cvhrReason: ecg.cvhrReason != null ? ecg.cvhrReason : null,
       estAHI: ecg.estAHI,
       estAHIband: ecg.estAHIband,
       riskCategory: ecg.riskCategory,
@@ -357,10 +452,12 @@
       hr: ecg.hr,
       ansAge: ecg.ansAge,
       respRateSd: ecg.respRateSd,
+      respRateReason: ecg.respRateReason != null ? ecg.respRateReason : null,
       respRateMedian: ecg.respRateMedian,
       plvBaseline: ecg.plvBaseline,
       plvDuringSurges: ecg.plvDuringSurges,
-      plvDrop: plvDrop
+      plvDrop: plvDrop,
+      plvReason: plvDrop != null ? null : ecg.plvReason != null ? ecg.plvReason : null
     };
   }
 
