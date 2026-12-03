@@ -6524,7 +6524,12 @@
      grids the moment the two numbers drift apart. */
   const _PPG_EPOCH_SEC = 300;
 
-  function buildEpochs(nn, tt, motion, perfWindow, cleanMask, agreeI, adj) {
+  /* `omit` is OPTIONAL and LAST (CLAUDE.md §🧪 back-compat): it marks kept intervals that are NOT
+     measurements, in the same frame as `nn`. Without it the epoch path passed a hardcoded `null`
+     to `timeDomain` and could not drop what the record path drops, so one blanked or gap-straddling
+     interval sat inside an epoch's `sdnn`, `meanRR` and `hr` while the record's own numbers excluded
+     it. Two grids, one record, and the pair never agreed (C9). */
+  function buildEpochs(nn, tt, motion, perfWindow, cleanMask, agreeI, adj, omit) {
     const epochs = [];
     if (nn.length < 2) return epochs;
     const epLen = _PPG_EPOCH_SEC; // sec
@@ -6539,7 +6544,8 @@
       const segMask = cleanMask ? idx.map((i) => cleanMask[i]) : null; // §4: per-epoch clean adjacency
       // `idx` is a contiguous run of `nn` (tt is monotone), so the record-level adjacency slices 1:1
       const segAdj = adj ? idx.map((i) => adj[i]) : null;
-      const td = timeDomain(seg, segMask, null, segAdj);
+      const segOmit = omit ? idx.map((i) => omit[i]) : null;
+      const td = timeDomain(seg, segMask, segOmit, segAdj);
       if (!td) continue;
       const ls = lombScargle(
         idx.map((i) => tt[i]),
@@ -6592,6 +6598,11 @@
            only when a band refused, so a full-support epoch keeps a byte-stable shape. */
         spanSec: epSpanSec,
         ...(ls && ls.bandReason ? { bandReason: ls.bandReason } : {}),
+        /* ∅ `omit` opens a new null path on this epoch: an epoch whose kept intervals are mostly
+           blanking leaves under two measurements, and `meanRR`, `sdnn`, `hr` and `triIdx` refuse.
+           A null needs its reason, so the reason rides along — present only on a refusal, like
+           `bandReason` above, so a fully measured epoch keeps a byte-stable shape. */
+        ...(td.dispersionReason ? { dispersionReason: td.dispersionReason } : {}),
         // §1.6 link 2 — was a hardcoded `null` sitting among computed siblings, which is why the
         // modulation showed up as hf power on every epoch and never as a rate.
         respRate: ls ? ls.respRate : null,
@@ -7051,8 +7062,19 @@
     for (let i = 0; i < nIn; i++) {
       let hit = false;
       if (pinRanges.length && pinFid && pinFid[i] != null && pinFid[i + 1] != null) {
-        const a = pinFid[i],
-          b = pinFid[i + 1];
+        /* ── §∅ C4: THE TWO SIDES OF THIS TEST LIVE ON DIFFERENT GRIDS ───────────────────────────
+           A pin range is a pair of INTEGER sample indices, and `hi0` names the LAST HELD sample. A
+           foot is FRACTIONAL — `det.feet` interpolates between samples — so an interval that starts
+           inside the last held sample has `a` in `(hi0, hi0 + 1)`, and the bare `hi0 >= a` read
+           false. That interval crosses blanking at one end and stayed in SDNN: 12.4 ms against a
+           clean 0.6 ms on the planted run below.
+
+           So each endpoint snaps OUTWARD onto the sample grid the ranges already use: the interval
+           `[a, b]` touches samples `floor(a)` through `ceil(b)`. The direction is deliberate. A
+           sample index covers a span of time, not an instant, so a foot anywhere inside sample
+           `hi0` read that sample, and the union rule above is conservative on purpose. */
+        const a = Math.floor(pinFid[i]),
+          b = Math.ceil(pinFid[i + 1]);
         for (const [lo0, hi0] of pinRanges) {
           if (lo0 > b) break; // sorted ⇒ nothing later can overlap
           if (hi0 >= a) {
@@ -7283,7 +7305,7 @@
     };
 
     P(80, 'Epochs…');
-    const epochs = buildEpochs(nn, corr.tt, motion, perfWindow, cleanMask, agreeI, adj);
+    const epochs = buildEpochs(nn, corr.tt, motion, perfWindow, cleanMask, agreeI, adj, spansOmit);
 
     // quality
     /* §∅ — A MEAN OVER AN EMPTY BEAT POPULATION IS UNMEASURED, NEVER 0. `sqi` carries one entry per

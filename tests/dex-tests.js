@@ -58491,6 +58491,179 @@
        PEAK-CONDITIONAL, examining only ±130 ms around a DETECTED peak, and saturation is what
        suppresses detection (55 runs examined, 57 not). Repairing the constant does not repair the
        coverage hole. */
+    /* ════ PpgDex §∅ PG-1 — TWO GRIDS AND ONE ABSENCE (Tern batch 53 C4, C9) ════════════════════
+       Both rows are the same failure read twice: a detected absence that does not reach a number.
+
+       **C4.** A pin range is a pair of INTEGER sample indices and `hi0` names the LAST HELD sample.
+       A foot is FRACTIONAL, because `det.feet` interpolates between samples. So an interval that
+       starts inside the last held sample had `a` in `(hi0, hi0 + 1)`, and `hi0 >= a` read false: the
+       interval crossed blanking at one end and stayed in SDNN. Each endpoint now snaps OUTWARD onto
+       the grid the ranges use, which is the conservative direction the union rule already takes.
+
+       **C9.** `buildEpochs` passed a hardcoded `null` for `omit`, so the epoch path could not drop
+       what the record path drops. One record then published two grids: the record's `sdnn` excluded
+       a blanked interval and the epoch's `sdnn` counted it.
+
+       THE REALMS. Both sites are LOCAL to `analyze`, so each lifts out by anchored slice and runs
+       with its own inputs — the pin loop over hand-built ranges and fiducials, and the epoch walk
+       over a hand-built interval series. The realm's `std` and `mean` are stubs, so no leg below
+       reads an absolute dispersion: each one reads a refusal, a difference, or an equality. */
+    group('PpgDex §∅ PG-1 — a pinned bound snaps to the foot grid, and an epoch omits what the record omits (C4, C9)', 'ppgdex-dsp · absence-as-value · pinned · epochs · known-answer', function (T) {
+      var src = (env.sources && env.sources['ppgdex-dsp.js']) || '';
+      T.ok('ppgdex-dsp.js is readable', src.length > 0, src.length + ' bytes');
+      if (!src) return;
+
+      /* ── the SHAPE legs: each one reds if a later edit un-does the fix ─────────────────────── */
+      T.ok('C4 · the left foot snaps DOWN onto the sample grid', /const a = Math\.floor\(pinFid\[i\]\)/.test(src));
+      T.ok('C4 · the right foot snaps UP onto the sample grid', /b = Math\.ceil\(pinFid\[i \+ 1\]\)/.test(src));
+      T.ok('C4 · no unsnapped foot reaches the overlap test', src.indexOf('const a = pinFid[i],') < 0);
+      T.ok('C9 · `omit` is the LAST parameter of buildEpochs (back-compat)', /function buildEpochs\(nn, tt, motion, perfWindow, cleanMask, agreeI, adj, omit\)/.test(src));
+      T.ok('C9 · the epoch slice reaches timeDomain', /timeDomain\(seg, segMask, segOmit, segAdj\)/.test(src));
+      T.ok('C9 · no hardcoded null is passed for the epoch omit', src.indexOf('timeDomain(seg, segMask, null') < 0);
+      T.ok('C9 · the record walk hands its own omit channel to the epochs', /buildEpochs\(nn, corr\.tt, motion, perfWindow, cleanMask, agreeI, adj, spansOmit\)/.test(src));
+      T.ok('∅ the epoch names its refusal, and only on a refusal', /\.\.\.\(td\.dispersionReason \? \{ dispersionReason: td\.dispersionReason \} : \{\}\)/.test(src));
+      T.ok('the epoch grid is still 300 s (the realm below pins the same number)', /const _PPG_EPOCH_SEC = 300;/.test(src));
+
+      /* ── REALM 1: the pin overlap loop, over hand-built ranges and fiducials ───────────────── */
+      var p0 = src.indexOf('    const spansPinIn = new Array(nIn);'),
+        p1 = src.indexOf('    const spansGapIn = new Array(nIn);');
+      T.ok('anti-vacuity · the pin loop slices out', p0 > 0 && p1 > p0, 'slice ' + p0 + '…' + p1);
+      var runPin = null;
+      if (p0 > 0 && p1 > p0) {
+        runPin = new Function('nIn', 'pinRanges', 'pinFid', src.slice(p0, p1) + '\nreturn { mask: spansPinIn, n: nPinSpanIntervals };');
+      }
+      if (!runPin) T.ok('the pin realm builds', false, 'anchors moved');
+      else {
+        /* A measured absence of blanking is not an exclusion. */
+        var none = runPin(3, [], [100, 110.4, 121.2, 130]);
+        T.eq('control · no pinned range excludes nothing', none.n, 0);
+        T.ok('control · and no interval carries a hit', none.mask.indexOf(true) < 0);
+
+        /* THE C4 DISCRIMINATOR: the foot sits strictly INSIDE the last held sample. */
+        T.ok('anti-vacuity · the planted foot lies inside the last held sample', 110.4 > 110 && 110.4 < 111);
+        var left = runPin(1, [[100, 110]], [110.4, 115.2]);
+        T.eq('C4 · an interval starting inside the last held sample is EXCLUDED', left.n, 1);
+        T.ok('C4 · …and the mask names that interval', left.mask[0] === true);
+
+        /* The right endpoint needs the same snap, in the other direction. */
+        var right = runPin(1, [[120, 130]], [118.3, 119.6]);
+        T.eq('C4 · an interval ending inside the first blanked sample is EXCLUDED', right.n, 1);
+
+        /* Over-exclusion stops at the grid: a foot a whole sample clear stays a measurement. */
+        var clear = runPin(1, [[100, 110]], [111.2, 116]);
+        T.eq('C4 · an interval one clear sample past the run stays a MEASUREMENT', clear.n, 0);
+        T.ok('C4 · …and its mask cell is false, not absent', clear.mask[0] === false);
+
+        var over = runPin(1, [[105, 108]], [100.5, 115.5]);
+        T.eq('an interval spanning a whole run is excluded', over.n, 1);
+
+        /* The sorted `break` must not stop the walk before a later range. */
+        var two = runPin(
+          2,
+          [
+            [10, 20],
+            [100, 110]
+          ],
+          [110.4, 115.2, 130.6]
+        );
+        T.eq('the sorted break still reaches a later range', two.mask[0], true);
+        T.eq('…and the interval past every range stays measured', two.mask[1], false);
+        T.eq('…so the count holds one of the two', two.n, 1);
+
+        var mid = runPin(
+          2,
+          [
+            [10, 20],
+            [100, 110]
+          ],
+          [30.5, 40.5, 50.5]
+        );
+        T.eq('an interval between two runs is measured', mid.n, 0);
+
+        /* An interval needs BOTH endpoints. The last fiducial has no partner. */
+        var tail = runPin(2, [[100, 110]], [110.4]);
+        T.eq('an interval with no second fiducial is never a hit', tail.mask[1], false);
+        var holey = runPin(1, [[100, 110]], [null, 115.2]);
+        T.eq('an absent fiducial is never a hit', holey.n, 0);
+      }
+
+      /* ── REALM 2: timeDomain + buildEpochs, over a hand-built interval series ──────────────── */
+      var t0 = src.indexOf('  function timeDomain(nn, cleanMask, omit, adj) {'),
+        t1 = src.indexOf("  /* Half of `r1`'s last published decimal place"),
+        b0 = src.indexOf('  function buildEpochs(nn, tt, motion, perfWindow, cleanMask, agreeI, adj, omit) {'),
+        b1 = src.indexOf('  //  fmt helpers (Clock Contract');
+      T.ok('anti-vacuity · timeDomain slices out', t0 > 0 && t1 > t0, 'slice ' + t0 + '…' + t1);
+      T.ok('anti-vacuity · buildEpochs slices out', b0 > 0 && b1 > b0, 'slice ' + b0 + '…' + b1);
+      var runEp = null;
+      if (t0 > 0 && t1 > t0 && b0 > 0 && b1 > b0) {
+        var stubs = [
+          'function mean(a){var s=0;for(var i=0;i<a.length;i++)s+=a[i];return a.length?s/a.length:null;}',
+          'function std(a){if(a.length<2)return null;var m=mean(a),s=0;for(var i=0;i<a.length;i++)s+=(a[i]-m)*(a[i]-m);return Math.sqrt(s/(a.length-1));}',
+          'function r1(v){return v==null?null:Math.round(v*10)/10;}',
+          'function r2(v){return v==null?null:Math.round(v*100)/100;}',
+          'function r1n(v){return v==null||!isFinite(v)?null:Math.round(v*10)/10;}',
+          'function r2n(v){return v==null||!isFinite(v)?null:Math.round(v*100)/100;}',
+          'function lombScargle(){return null;}',
+          'var _PPG_EPOCH_SEC = 300;'
+        ].join('\n');
+        runEp = new Function('nn', 'tt', 'omit', stubs + '\n' + src.slice(t0, t1) + '\n' + src.slice(b0, b1) + '\nreturn buildEpochs(nn, tt, null, null, null, null, null, omit);');
+      }
+      if (!runEp) T.ok('the epoch realm builds', false, 'anchors moved');
+      else {
+        /* 600 beats, one per second: two full 300 s epochs. Ten intervals of the first epoch stand
+           over blanking, and `omit` is the channel that says so. */
+        var nn = [],
+          tt = [],
+          om = [],
+          t = 0,
+          i;
+        for (i = 0; i < 600; i++) {
+          var blanked = i >= 100 && i < 110;
+          nn.push(blanked ? 2000 : 1000);
+          om.push(blanked);
+          tt.push(t);
+          t += 1;
+        }
+        var withOmit = runEp(nn, tt, om),
+          noOmit = runEp(nn, tt, null);
+        T.ok('anti-vacuity · the walk builds two epochs', withOmit.length === 2 && noOmit.length === 2, 'epochs ' + withOmit.length);
+        T.ok('anti-vacuity · the plant moves the unfiltered epoch off the clean value', noOmit[0].meanRR !== 1000, 'noOmit meanRR ' + noOmit[0].meanRR);
+        T.eq('C9 · the omitted intervals leave the epoch mean', withOmit[0].meanRR, 1000);
+        T.ok('C9 · …and the epoch dispersion moves with them', withOmit[0].sdnn !== noOmit[0].sdnn, withOmit[0].sdnn + ' vs ' + noOmit[0].sdnn);
+        T.ok('C9 · …and the epoch rate moves with them', withOmit[0].hr !== noOmit[0].hr, withOmit[0].hr + ' vs ' + noOmit[0].hr);
+        T.ok('C9 · the beat-to-beat arm reads the same omission', withOmit[0].rmssd !== noOmit[0].rmssd, withOmit[0].rmssd + ' vs ' + noOmit[0].rmssd);
+        T.eq('a CLEAN epoch is byte-stable under the new channel', JSON.stringify(withOmit[1]), JSON.stringify(noOmit[1]));
+        T.ok('the measured epoch carries no refusal reason', withOmit[1].dispersionReason === undefined && withOmit[0].dispersionReason === undefined);
+        T.eq('the epoch still reports every beat it covered', withOmit[0].beats, 300);
+
+        /* An absent or empty channel is byte-identical to the old call. */
+        var allFalse = runEp(
+          nn,
+          tt,
+          nn.map(function () {
+            return false;
+          })
+        );
+        T.eq('an all-false channel is byte-identical to no channel', JSON.stringify(allFalse), JSON.stringify(noOmit));
+
+        /* ∅ THE REFUSAL. One measurement left in the epoch is not a dispersion. */
+        var om2 = om.slice();
+        for (i = 0; i < 299; i++) om2[i] = true;
+        var starved = runEp(nn, tt, om2);
+        T.eq('∅ an epoch with one measurement refuses its mean', starved[0].meanRR, null);
+        T.eq('∅ …its dispersion', starved[0].sdnn, null);
+        T.eq('∅ …and its rate', starved[0].hr, null);
+        T.eq('∅ and the null carries its NAMED reason', starved[0].dispersionReason, 'omit-leaves-under-2-intervals');
+        T.eq('∅ the next epoch still measures (the refusal is per epoch)', starved[1].meanRR, 1000);
+        T.ok('∅ …and it carries no reason key', starved[1].dispersionReason === undefined);
+
+        /* A MEASURED ZERO stays a measurement: a perfectly regular epoch has dispersion 0. */
+        var flat = runEp(nn, tt, null);
+        T.eq('a regular epoch publishes a dispersion of 0, which is a MEASUREMENT', flat[1].sdnn, 0);
+        T.ok('…and it is not read as an absence', flat[1].sdnn !== null && flat[1].dispersionReason === undefined);
+      }
+    });
+
     group('ECGDex §∅ — the rail is a PER-FILE quantity, and an unqualified rail is ABSENT not clean', 'ecgdex-dsp · absence-as-value · rail', function (T) {
       var E = env.ECGDSP;
       if (!E || typeof E.ecgRails !== 'function') {
