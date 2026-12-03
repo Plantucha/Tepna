@@ -52352,7 +52352,14 @@
          null-check (which would let an absent ari throw or coerce). */
       T.ok('…it requires a MEASURED index instead', /ari\s*!=\s*null\s*&&\s*ari\s*>=\s*1/.test(rnd), 'expected `ari != null && ari >= 1`');
       /* The fall-through must still exist, or the fix trades a false green for a missing note. */
-      T.ok('an absent index falls through to the measured `score >= 45` note', /score\s*>=\s*45\)\s*note\s*=\s*'Balanced autonomic state/.test(rnd), 'the balanced-state fall-through is gone');
+      /* Shrike A1 (2026-12-02) hoisted the whole note ladder out of `renderHero` into `hrvHeroNote`,
+         so the fall-through now RETURNS the balanced note instead of assigning it. The contract this
+         leg guards is unchanged: an absent index must still reach a note. Both shapes pass. */
+      T.ok(
+        'an absent index falls through to the measured `score >= 45` note',
+        /score\s*>=\s*45\)\s*(note\s*=|return)\s*'Balanced autonomic state/.test(rnd),
+        'the balanced-state fall-through is gone'
+      );
       /* And the DSP guard this rests on must stay — if `d_ari` stopped being NaN on an absent row,
          the render change would be guarding a state that no longer occurs, and Finding 5's red would
          be back. Gated here because the two halves are only correct together. */
@@ -109978,6 +109985,135 @@
       T.ok('clinicalSummary · one night does not — there is no ambiguity to resolve', /<div class="ccl-sec">Key Measurements<\/div>/.test(summ({ residualAHI: 3 })));
     });
 
+    /* ════ HRVDex render — the five Shrike ABS-hrvdex-render-app findings (A1, A2, A6, A9, A12) ════
+       Every one of them was an inline expression inside a DOM-mutating render function, so no lane
+       executed it. Each decision now sits in a pure hoisted function at its original call site
+       (§RN render-harness), and the two clear helpers take an optional stub document, because this
+       harness resolves every id to null. The function legs are node-lane only; the source-shape
+       legs read `env.sources` and run in both lanes. Tern batch 67, board #11586. */
+    group('HRVDex render — an absent score, an empty scope and a Clear that clears (Shrike A1/A2/A6/A9/A12)', 'hrvdex-render · hrvdex-app · render-harness · absence · known-answer', function (T) {
+      var rsrc = (env.sources || {})['hrvdex-render.js'] || '';
+      var asrc = (env.sources || {})['hrvdex-app.js'] || '';
+      if (typeof env.HrvHeroTier !== 'function') {
+        T.skip(
+          'render-harness HRVDex hero/scope/clear helpers wired (env.HrvHeroTier)',
+          'Node-lane only (run-tests.mjs executes *-render.js headless); the browser lane runs render in iframe rigs so it SKIPs'
+        );
+      } else {
+        /* A1 — a row with no Welltory score is a MEASUREMENT short one column, and not an absent
+           import. The null arm painted `bad`, `--status-concern` and "Upload data to analyze" over
+           four measured subscores (Tern decision, board #11586 A1). */
+        T.eq('A1 · an absent HRV score paints the NEUTRAL hue, not the concern hue', env.HrvHeroTier(null).color, 'neutral');
+        T.eq('A1 · the headline names the absent column', env.HrvHeroTier(null).tier, 'No Welltory score in this import');
+        T.eq('A1 · neutral resolves to the ordinary text colour', env.HrvHeroCss('neutral'), 'var(--text)');
+        T.eq('A1 · the note asks for no upload and names the column', env.HrvHeroNote(null, 1.2), 'This import carries no Welltory HRV score. The measured subscores below stand on their own.');
+        T.ok('A1 · the absent-score note carries no "Upload" imperative', !/[Uu]pload/.test(env.HrvHeroNote(null, null)), env.HrvHeroNote(null, null));
+        // The graded ladder keeps its four bands at 55 / 45 / 33, and its hues.
+        T.eq('A1 · 55 is the top band (a >55 cut would drop it one band)', env.HrvHeroTier(55).tier, 'Primed · Peak readiness');
+        T.eq('A1 · 54 falls to the ready band', env.HrvHeroTier(54).tier, 'Ready · Train as planned');
+        T.eq('A1 · 45 is still ready', env.HrvHeroTier(45).color, 'good');
+        T.eq('A1 · 44 is moderate, in the caution hue', env.HrvHeroCss(env.HrvHeroTier(44).color), 'var(--status-caution)');
+        T.eq('A1 · 32 is strained, in the concern hue', env.HrvHeroCss(env.HrvHeroTier(32).color), 'var(--status-concern)');
+        T.eq('A1 · a high score with a recovered ARI keeps its own note', env.HrvHeroNote(60, 1.1), 'Strong parasympathetic recovery — a green light for higher-intensity training.');
+        T.eq('A1 · a high score with an ABSENT ARI falls to the balanced note', env.HrvHeroNote(60, null), 'Balanced autonomic state — proceed with your planned training load.');
+
+        /* A6 — an absent Resting HR used to paint the `good` class, so a dash read as a healthy
+           reading. An unmeasured value is graded by nothing. */
+        T.eq('A6 · an absent Resting HR is neutral, never good', env.HrvRestingHrClass(null), 'neutral');
+        T.eq('A6 · a NaN Resting HR is neutral too', env.HrvRestingHrClass(NaN), 'neutral');
+        T.eq('A6 · a measured Resting HR keeps the good class', env.HrvRestingHrClass(55), 'good');
+
+        /* A9 — the KPI strip filtered the WHOLE history for morning rows, so a 7-day view published
+           90-day KPIs. The filter now runs over the scope's own rows. */
+        var mk = function (h) {
+          return { _date: new Date(Date.UTC(2026, 5, 21, h, 0, 0)) };
+        };
+        var scope4 = [mk(6), mk(7), mk(8), mk(20)];
+        T.eq('A9 · four scope rows with three mornings give the three mornings', env.HrvKpiRows(scope4).length, 3);
+        T.eq('A9 · two mornings fall back to the SCOPE, not the history', env.HrvKpiRows([mk(6), mk(7), mk(20), mk(21)]).length, 4);
+        T.eq('A9 · the fallback hands back the same rows it was given', env.HrvKpiRows([mk(20)])[0], env.HrvKpiRows([mk(20)])[0]);
+        T.ok('A9 · the morning filter cuts at 10:00 UTC', env.HrvKpiRows([mk(9), mk(9), mk(9), mk(10)]).length === 3, String(env.HrvKpiRows([mk(9), mk(9), mk(9), mk(10)]).length));
+
+        /* A2 — a scope with no measurement RETURNED and cleared nothing, so the previous scope's
+           verdict stayed on the hero, the strip, the alerts, the table and 65 charts. */
+        var asked = [];
+        var els = {};
+        env.HrvClearedIds.concat(['sidebarReadinessBadge']).forEach(function (id) {
+          els[id] = { innerHTML: '<stale verdict>', style: {} };
+        });
+        var doc = {
+          getElementById: function (id) {
+            asked.push(id);
+            return els[id] || null;
+          }
+        };
+        var killed = [];
+        var reg = {
+          ch_a: {
+            destroy: function () {
+              killed.push('ch_a');
+            }
+          },
+          ch_b: {
+            destroy: function () {
+              killed.push('ch_b');
+            }
+          }
+        };
+        var res = env.HrvPaintEmptyScope(doc, reg);
+        T.eq('A2 · an empty scope clears all five verdict surfaces', res.cleared, 5);
+        T.eq('A2 · it destroys every live chart', res.destroyed, 2);
+        T.eq('A2 · and empties the registry it destroyed', Object.keys(reg).length, 0);
+        T.eq('A2 · both charts got the destroy call', killed.join(','), 'ch_a,ch_b');
+        T.eq('A2 · the table body holds no stale row', els.tableBody.innerHTML, '');
+        T.eq('A2 · the KPI strip holds no stale number', els.kpiStrip.innerHTML, '');
+        T.eq('A2 · the sidebar readiness badge is hidden', els.sidebarReadinessBadge.style.display, 'none');
+        T.ok('A2 · the hero states the empty scope', els.heroWrap.innerHTML.indexOf(env.HrvEmptyScopeMsg) >= 0, els.heroWrap.innerHTML);
+        T.ok('A2 · the message names the two filters a reader can widen', /Widen the window/.test(env.HrvEmptyScopeMsg) && /morning-only/.test(env.HrvEmptyScopeMsg), env.HrvEmptyScopeMsg);
+        T.ok('A2 · the paint asked for every id it cleared (ANTI-VACUITY)', asked.length >= 6, asked.join(','));
+        // A doc-less call clears nothing and still answers, so no shell throws on it.
+        T.eq(
+          'A2 · a shell that resolves no id clears nothing and does not throw',
+          env.HrvClearSurfaces(
+            {
+              getElementById: function () {
+                return null;
+              }
+            },
+            {}
+          ).cleared,
+          0
+        );
+      }
+
+      /* A12 — Clear wiped the rows and left the self-ingest review card on the page, because the
+         card is a SIBLING of `mainUI`. A reader then read a full review over no measurement. */
+      if (typeof env.HrvClearReviewCard === 'function') {
+        var host = { innerHTML: '<section>a whole review</section>', style: { display: '' } };
+        T.eq('A12 · Clear reports the card it emptied', env.HrvClearReviewCard(host), true);
+        T.eq('A12 · the review card holds no review', host.innerHTML, '');
+        T.eq('A12 · and it is hidden', host.style.display, 'none');
+        T.eq('A12 · a page with no review card answers false', env.HrvClearReviewCard(null), false);
+      }
+
+      /* Source shape — both lanes. Each leg pins the call SITE, which no value leg can reach. */
+      if (!rsrc || !asrc) {
+        T.skip('hrvdex-render.js and hrvdex-app.js readable as source', 'env.sources entry absent in this lane');
+      } else {
+        T.ok('A1 · renderHero reads its band from the hoisted function', /const band = hrvHeroTier\(score\);/.test(rsrc));
+        T.ok('A1 · and its hue from hrvHeroCss', /const cssColor = hrvHeroCss\(band\.color\);/.test(rsrc));
+        T.ok('A1 · and its note from hrvHeroNote', /const note = hrvHeroNote\(score, ari\);/.test(rsrc));
+        T.ok('A1 · no code line still ASSIGNS the old upload headline (ANTI-VACUITY)', !/'Upload data to analyze'/.test(rsrc));
+        T.ok('A6 · the Resting HR cell passes the class function', /st\('Resting HR'[^\n]*hrvRestingHrClass\(hr\)\)/.test(rsrc));
+        T.ok('A6 · no Resting HR cell hardcodes the good class any more', !/st\('Resting HR'[^\n]*'good'\)/.test(rsrc));
+        T.ok('A9 · rerender takes its KPI rows from the SCOPE', /const kpiRows = hrvKpiRows\(rows\);/.test(rsrc));
+        T.ok('A9 · the allRows morning filter is gone (ANTI-VACUITY)', !/morningRows = allRows\.filter/.test(rsrc));
+        T.ok('A2 · the empty scope paints before it returns', /if \(!rows\.length\) \{\s*\n\s*hrvPaintEmptyScope\(\);\s*\n\s*return;/.test(rsrc));
+        T.ok('A12 · clearAll empties the review card', /hrvClearReviewCard\(document\.getElementById\('hrvReviewCard'\)\)/.test(asrc));
+        T.ok('A12 · clearAll clears the render surfaces too', /if \(typeof hrvClearSurfaces === 'function'\) hrvClearSurfaces\(\);/.test(asrc));
+      }
+    });
+
     /* ════ RENDER EXECUTION — hoisted classifiers (§RN wave 2) ════
        The remaining §RN findings were inline expressions inside non-exported DOM-mutating render functions
        (renderHero / renderAll / reRender) the harness can't drive. Each is now HOISTED to a pure, exposed
@@ -140423,7 +140559,12 @@
           var h0 = hero({ _hrv: 0, _date: d0 });
           T.ok('hrvdex R3 · a MEASURED readiness score of 0 reads as the strained tier, not as a missing upload', h0.indexOf('Strained') >= 0 && h0.indexOf('Upload a Welltory') < 0, h0.slice(0, 200));
           var hN = hero({ _hrv: null, _date: d0 });
-          T.ok('hrvdex R3 control · an ABSENT score does read as a missing upload', hN.indexOf('Upload a Welltory') >= 0, hN.slice(0, 200));
+          /* Shrike A1, Tern decision of 2026-12-02 (board #11586): a row with no Welltory score is a
+             MEASUREMENT short one column, and never an absent import, so the hero names the column
+             and asks for no upload. This control leg read the old sentence; it now reads the new one
+             and the neutral hue beside it, over the same DOM-stub realm. */
+          T.ok('hrvdex R3 control · an ABSENT score names the absent column and asks for no upload', hN.indexOf('carries no Welltory HRV score') >= 0 && hN.indexOf('Upload') < 0, hN.slice(0, 200));
+          T.ok('hrvdex R3 control · and it paints the neutral hue, not the concern hue', hN.indexOf('--readiness-color:var(--text)') >= 0 && hN.indexOf('--status-concern') < 0, hN.slice(0, 120));
           T.ok('hrvdex R2 · a score of exactly 55 is the top tier', hero({ _hrv: 55, _date: d0 }).indexOf('Primed') >= 0);
           T.ok('hrvdex R2 · …and 54 is one tier lower', hero({ _hrv: 54, _date: d0 }).indexOf('Ready') >= 0);
           var cls = function (html, label) {
