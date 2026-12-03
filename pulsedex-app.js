@@ -798,7 +798,7 @@ function calculate() {
     dispMeanRR = meanRR;
   if (longRec) {
     progress(50, 'Windowing ' + (durSec / 3600).toFixed(1) + ' h into 5-min epochs…');
-    win = windowAnalysis(a, times, 300, { scan: _pdSeamScanWith(null, _pdSeam.seamIdx, parsed.tsMs), t0Ms: parsed.t0Ms });
+    win = windowAnalysis(a, times, 300, { scan: _pdSeamScanWith(null, _pdSeam.seamIdx, parsed.tsMs), t0Ms: parsed.t0Ms, runs: clean.refusedRuns });
     if (win.wins.length >= 3) {
       const rmA = win.wins.map((w) => w.rmssd),
         sdA = win.wins.map((w) => w.sdnn),
@@ -1013,6 +1013,7 @@ altitude factor then sat at 1 without saying whether a height was entered at all
        parser emits finite intervals only, so no boundary drop is measured here (null, §∅). */
     nBlocked: typeof parsed.nBlocked === 'number' && isFinite(parsed.nBlocked) ? parsed.nBlocked : null,
     shortWindows: win && win.shortWins && win.shortWins.length ? win.shortWins : null,
+    ectopicRunWindows: win && win.runWins && win.runWins.length ? win.runWins : null,
     health,
     nWindows: win ? win.wins.length : 0,
     windows: win ? win.wins : null,
