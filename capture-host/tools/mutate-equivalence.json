@@ -6300,6 +6300,14 @@
       "key": "- for line in path.read_text(encoding=\"utf-8\", errors=\"replace\").splitlines(): | + for line in path.read_text(errors=\"replace\").splitlines():",
       "probe": "MEASURED 2026-10-04, same probe: identical floors.",
       "why": "A PROOF for THIS ENVIRONMENT, not in general — the same shape and the same words as ble_visibility.py's four `encoding` entries, which is the precedent I should have matched from the start. Dropping `encoding` is passing None. See the entry above."
+    },
+    {
+      "brief": "#6902 (a non-positive host gap is an unmeasured interval, never a 0 ms delivery)",
+      "class": "no-distinguishing-input",
+      "function": "_folded_base",
+      "key": "- best_base, best_fit = max(med, 8.0), -1.0 | + best_base, best_fit = max(med, 8.0), -2.0",
+      "probe": "MEASURED 2026-12-03: planted `-2.0` by hand and ran tests/test_jitterfloor.py — 52 passed, exit 0. ANTI-VACUITY: the twelve sibling survivors of the same diff were planted in the same loop and every one of them reds that file, so the plant observes the module.",
+      "why": "`best_fit` is read on one line, `if fit > best_fit`, and `fit` comes from `_lattice_fit`, which returns `sum(1 for ...) / len(deltas)` — a share in [0, 1]. Every reachable fit therefore beats -1.0 and -2.0 alike, so the first candidate the loop scores overwrites the seed either way. The one path that returns `best_base` with the seed intact is the `m=1` break, which never reads `best_fit` at all. The sentinel must stay BELOW 0.0 — a 0.0 seed would reject a candidate whose own fit is 0.0, which the 150 ms candidate in test_a_LATTICE_SHARE_EXACTLY_AT_THE_DRAWN_BAR_LIFTS_THE_SMALLEST_GAP_BOUND is — and this entry claims nothing beyond the gap between -1.0 and -2.0."
     }
   ],
   "diskguard.py": [
