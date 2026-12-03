@@ -138,24 +138,31 @@ function headCommit() {
 }
 
 export function verdictOf({ status, steps, covered, uncovered, gap, reason }) {
-  return Verdict.make({
+  const v = Verdict.make({
     gate: 'ci-step-parity',
     status,
     population: { checked: steps, eligible: steps, excluded: 0 },
     criterion: { name: 'local_gate_steps_no_workflow_runs', threshold: UNCOVERED_PIN, unit: 'steps', direction: 'eq' },
-    result: {
-      steps,
-      covered: covered.length,
-      uncovered: gap.counted,
-      pin: UNCOVERED_PIN,
-      uncoveredSteps: uncovered.map((u) => u.step),
-      toolRunsUnderOtherFlags: uncovered.filter((u) => u.toolRunsUnderOtherFlags.length > 0).map((u) => u.step)
-    },
+    /* NOT_RUN examined nothing, and the contract gives it `result: null`. */
+    result:
+      status === 'NOT_RUN'
+        ? null
+        : {
+            steps,
+            covered: covered.length,
+            uncovered: gap.counted,
+            pin: UNCOVERED_PIN,
+            uncoveredSteps: uncovered.map((u) => u.step),
+            toolRunsUnderOtherFlags: uncovered.filter((u) => u.toolRunsUnderOtherFlags.length > 0).map((u) => u.step)
+          },
     evidence: ['tools/ci-step-parity.mjs', 'tools/run-check.mjs', 'package.json', WF_DIR],
     reason: reason ?? null,
     producedBy: { tool: 'tools/ci-step-parity.mjs', commit: headCommit() },
     at: new Date().toISOString()
   });
+  const chk = Verdict.validate(v);
+  if (!chk.ok) throw new Error(`ci-step-parity produced an invalid verdict: ${chk.errors.join('; ')}`);
+  return v;
 }
 
 const PLANT_WF = new Map([
@@ -221,6 +228,8 @@ export function selftest() {
     reason: null
   });
   ok('the real verdict validates under verdict.js', Verdict.validate(realVerdict).ok === true);
+  const nr = verdictOf({ status: 'NOT_RUN', steps: 0, covered: [], uncovered: [], gap: pinGap([], 0), reason: 'no step' });
+  ok('a NOT_RUN verdict carries a null result and validates', nr.result === null && Verdict.validate(nr).ok === true);
   ok('the population arithmetic closes', realVerdict.population.checked + realVerdict.population.excluded === realVerdict.population.eligible);
   ok('CONTROL: validate rejects a FAIL that carries no reason', Verdict.validate({ ...realVerdict, status: 'FAIL', reason: null }).ok === false);
   ok(

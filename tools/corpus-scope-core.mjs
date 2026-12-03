@@ -142,7 +142,8 @@ export function censusVerdict(pattern, rows, { commit = null, commitReason = nul
     status,
     scope: 'internal',
     population: { checked: counted.length, eligible: rows.length, excluded },
-    criterion: { name: 'documented_roots_counted', threshold: rows.length, unit: '', direction: 'eq' },
+    /* The PASS test is `counted.length >= 1`; an uncounted root is EXCLUDED with its reason, so the bar says that and not `eq rows.length`. */
+    criterion: { name: 'documented_roots_counted_at_least_one', threshold: 1, unit: 'roots', direction: 'gte' },
     result: status === 'NOT_RUN' ? null : { pattern, files: total, summedRoots: summed.length, byRoot: rows },
     evidence: ['tools/corpus-scope.mjs', DOC],
     reason,
@@ -364,7 +365,7 @@ export function nightCensusVerdict(rows, { commit = null, commitReason = null, r
     status,
     scope: 'internal',
     population: { checked: counted.length, eligible: rows.length, excluded },
-    criterion: { name: 'documented_roots_walked', threshold: rows.length, unit: '', direction: 'eq' },
+    criterion: { name: 'documented_roots_walked_at_least_one', threshold: 1, unit: 'roots', direction: 'gte' },
     result:
       status === 'NOT_RUN'
         ? null
