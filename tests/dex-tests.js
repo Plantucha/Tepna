@@ -19364,6 +19364,92 @@
       );
       T.eq('...and the neighbouring clean-beat share refuses on the same record, as it already did', dead.cleanBeatPct, null);
     });
+    group('PpgDex earns each interval foot per beat, and names the channel it came from', 'ppgdex-dsp a2 reference-foot ppi-spine absence', function (T) {
+      var P = env.PPGDSP;
+      if (!P || typeof P.parsePPG !== 'function' || typeof P.analyze !== 'function') {
+        T.skip('PPGDSP.parsePPG + analyze available', 'PPGDSP not co-loaded');
+        return;
+      }
+      /* A2 (Tern batch 64) — THE VOTE CERTIFIES THE PEAK, AND THE FOOT RODE ONE LED UNCHECKED.
+         Shrike planted 36 s of constant counts on the LED the whole-night SNR rank chose: no voted
+         peak moved, 37 of 300 feet moved by up to 0.745 s, and the record still published 96 % LED
+         agreement beside `lowConfidence false`. The identical plant on a NON-reference LED moved 0
+         feet, so one physical fault published two different numbers. The plants below are P7 and P8
+         at test scale, and the control pins the second half: an innocent channel stays innocent.
+         A 6 s plant is the blind spot the whole-record arbiter cannot see: it left `ppiSpine` at
+         'foot' and carried rMSSD from 0.1 ms to 6.3 ms, both measured on this fixture. */
+      var p2 = function (x) {
+        return String(x).padStart(2, '0');
+      };
+      var file = function (flatCol, flatFrom, flatSec) {
+        var fs = 55,
+          n = Math.round(300 * fs),
+          step = 1000 / fs;
+        var out = ['Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient'];
+        for (var i = 0; i < n; i++) {
+          var t = new Date(Date.UTC(2026, 6, 1, 0, 0, 0) + Math.round(i * step));
+          var ts =
+            t.getUTCFullYear() +
+            '-' +
+            p2(t.getUTCMonth() + 1) +
+            '-' +
+            p2(t.getUTCDate()) +
+            ' ' +
+            p2(t.getUTCHours()) +
+            ':' +
+            p2(t.getUTCMinutes()) +
+            ':' +
+            p2(t.getUTCSeconds()) +
+            '.' +
+            String(t.getUTCMilliseconds()).padStart(3, '0');
+          var ph = (i / fs) % 1;
+          var w = Math.exp(-Math.pow((ph - 0.15) / 0.07, 2)) + 0.35 * Math.exp(-Math.pow((ph - 0.42) / 0.1, 2)) - 0.15 * Math.exp(-Math.pow((ph - 0.75) / 0.25, 2));
+          var lvl = [20000 + 800 * w, 19000 + 760 * w + 30, 20600 + 824 * w - 25];
+          var sec = i / fs,
+            cols = [];
+          var flat = flatCol != null && sec >= flatFrom && sec < flatFrom + flatSec;
+          for (var k = 0; k < 3; k++) cols.push(Math.round(flat && k === flatCol ? 100 : lvl[k]));
+          out.push(ts + ';' + Math.round(i * step * 1e6) + ';' + cols.join(';') + ';400');
+        }
+        return out.join('\n');
+      };
+      var run = function (text) {
+        try {
+          return P.analyze(P.parsePPG(text, undefined), null);
+        } catch (e) {
+          return { error: String(e.message) };
+        }
+      };
+      var base = run(file(null, 0, 0));
+      T.ok('the clean 3-LED record carries a real beat train (anti-vacuity for every leg below)', base && base.nBeats > 200, 'nBeats=' + (base && base.nBeats) + ' err=' + (base && base.error));
+      T.ok('🔴 the export NAMES the channel the feet came from', typeof base.footChannel === 'number', 'footChannel=' + JSON.stringify(base.footChannel));
+      T.eq('…and that channel carries a pulse on every beat', base.refFlatBeats, 0);
+      T.eq('…so the foot spine stands', base.ppiSpine, 'foot');
+      T.eq('…and the record states no cause, because nothing happened to state', base.refFlatReason, null);
+      var hit = run(file(base.footChannel, 120, 6));
+      T.eq('P7 · a 6 s flat run on the REFERENCE LED keeps that LED as the reference', hit.footChannel, base.footChannel);
+      T.ok('…and the record counts the beats whose reference pulse went flat', hit.refFlatBeats >= 3, 'refFlat=' + hit.refFlatBeats + ' pct=' + hit.refFlatPct);
+      T.ok('…and the cause carries the count a reader needs', String(hit.refFlatReason).indexOf(String(hit.refFlatBeats)) >= 0, String(hit.refFlatReason));
+      T.eq('🔴 …those beats LEAVE the fiducial list, so nBeats excludes them', hit.nBeats, base.nBeats - hit.refFlatBeats);
+      T.ok(
+        '🔴 …and the interval that bridges them never reaches the kept series',
+        hit.nn.length <= base.nn.length - hit.refFlatBeats,
+        'nn=' + hit.nn.length + ' base=' + base.nn.length + ' removed=' + hit.refFlatBeats
+      );
+      /* THE NUMBER THIS DOES NOT REPAIR, measured and deliberate. rMSSD reads 6.3 ms here either
+         side of the exclusion, because `correctRR` already rejected the wild intervals the displaced
+         feet produced. What survives into rMSSD is a SECOND mechanism — the band-pass recovery past
+         the end of a pulse-less stretch displaces the next feet by ~40 ms while their amplitude
+         already reads normal, and a 2 s margin from the 0.5 Hz corner stopped 0.03 s short of it.
+         That is logged as residue rather than fixed by a constant fitted to this plant. */
+      T.ok('…and the record still publishes a measured rMSSD over what survived', hit.rmssd != null && hit.rmssd > 0, 'rmssd=' + hit.rmssd + ' base=' + base.rmssd);
+      T.ok('…over a real interval population, so the exclusion is not a refusal', hit.sdnn != null && hit.hr != null, 'sdnn=' + hit.sdnn + ' hr=' + hit.hr);
+      var miss = run(file((base.footChannel + 1) % 3, 120, 36));
+      T.eq('P8 · CONTROL · the identical run on a NON-reference LED flags no beat', miss.refFlatBeats, 0);
+      T.eq('…states no cause', miss.refFlatReason, null);
+      T.eq('…keeps every beat', miss.nBeats, base.nBeats);
+      T.eq('…and leaves the foot spine standing', miss.ppiSpine, 'foot');
+    });
     group('PpgDex scores an empty beat population as UNMEASURED, not as 0 percent', 'ppgdex-dsp ppgdex-app absence clean-beat-share', function (T) {
       var P = env.PPGDSP;
       if (!P || typeof P.parsePPG !== 'function' || typeof P.analyze !== 'function') {
