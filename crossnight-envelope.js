@@ -279,9 +279,18 @@
     })(zs.zLatest);
     /* A8 (Tern batch 63) — an engine answer with no `n` read `n: 0` and a `stable` trend. An absent
        count is `null`, and a trend over an absent count is `insufficient`. */
-    const label = st.n == null || st.n < MK_MIN_N ? 'insufficient' : st.trendLabel || 'stable';
+    /* C1 (Tern batch 81, CN-F) — an engine that cannot place every point on a day reads the points in
+       sort order, and the sort puts an undated item last. That order is not a measured sequence, so
+       a trend label and a first-half-to-second-half change over it describe the sort, not the
+       nights. The basis is `day` only when every point carries a stamp; any other basis refuses the
+       label with the reason `undated-item` and writes no change block. The n<2 early return carries
+       `slopeBasis: null` and is already `insufficient` by count, so it keeps its count reason. */
+    const undated = st.n != null && st.n >= MK_MIN_N && st.slopeBasis !== 'day';
+    const label = st.n == null || st.n < MK_MIN_N || undated ? 'insufficient' : st.trendLabel || 'stable';
     const change =
-      st.n != null && st.n >= 7 && st.deltaHalves != null ? { deltaFirstHalfToSecond: st.deltaHalves, ci95: st.ci || null, significant: !!(st.ci && (st.ci[0] > 0 || st.ci[1] < 0)) } : null;
+      !undated && st.n != null && st.n >= 7 && st.deltaHalves != null
+        ? { deltaFirstHalfToSecond: st.deltaHalves, ci95: st.ci || null, significant: !!(st.ci && (st.ci[0] > 0 || st.ci[1] < 0)) }
+        : null;
     const out = {
       label: m.label,
       unit: m.unit || '',
@@ -310,7 +319,10 @@
       },
       change,
       baseline: {
-        window: st.n != null && st.n > 1 ? 'prior-' + (st.n - 1) : null,
+        /* C2 (Tern batch 81, CN-F) — a baseline needs at least two prior items for a mean and an sd,
+           and the engines publish neither below n 3. A window at n 2 named a one-item baseline that
+           no figure in this block describes. */
+        window: st.n != null && st.n >= 3 ? 'prior-' + (st.n - 1) : null,
         mean: _safe(zs.baselineMean),
         sd: _safe(zs.baselineSd),
         zLatest: zs.zLatest != null ? zs.zLatest : null,
@@ -324,6 +336,8 @@
         flag: zFlag
       }
     };
+    // C1 — additive, present only when the trend refused for want of a dated order.
+    if (undated) out.trend.labelReason = 'undated-item';
     // A4 — additive, present only when the z refused for want of a dated item.
     if (zReason) out.baseline.zReason = zReason;
     // IN-2 — present only when the definition carries `reason`; see `_refusals`.
@@ -360,7 +374,8 @@
       E(m.label != null && m.unit != null, `metric "${id}" missing label/unit`);
       E(m.goodDirection === 'up' || m.goodDirection === 'down', `metric "${id}" goodDirection must be up|down`);
       E(m.trend && m.trend.mannKendall, `metric "${id}" missing trend.mannKendall`);
-      W(!(m.n >= 7) || m.change != null, `metric "${id}" n≥7 but change block is null`);
+      // C1 — an undated order refuses the change block by design, and names the reason.
+      W(!(m.n >= 7) || m.change != null || (m.trend && m.trend.labelReason === 'undated-item'), `metric "${id}" n≥7 but change block is null`);
       W(!(m.n < 7) || m.change == null, `metric "${id}" n<7 but change block present (should be null)`);
       if (m.n != null && m.n < MK_MIN_N) W(m.trend.label === 'insufficient', `metric "${id}" n<${MK_MIN_N} should label trend "insufficient"`);
     });
