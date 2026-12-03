@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="c1be14636ec3" data-compute-hash="4d99535e8b31">
+<html lang="en" data-manifest-hash="8192a6bbb542" data-compute-hash="c403626797dd">
 <head>
 <!--
   ECGDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/YluzYSzOnZQemAhPOl4Gcj+PuiKDTc2xbW+i4bhHww=' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-3Rmm66R5AQhptpQcI1AZUNPHBRNv77wdQwoivpYgOk4=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-Tm/2IgfxZbWk6w+yIGtxAEq3vB+fiS+Z3tWezuN7fT0=' 'sha256-X8zUs0XMvO8neK98Wb8LRLo/f80DisUg4i8wa3yNOFc=' 'sha256-Z6usTyBc2vmm67RGP2CVMzynSCyTsNgljqXK/qIS2Z0=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-clMF2jhvRgcD45Ab/7G6C5VYhHyX+Sa/KPeVYWiNZGA=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-g6tp7fxCd0NbF14ZM2WUkj7dbpfStP2YduvKYlXzkfU=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-hy7Fipv/9+q3vmApVK/TMa/MMqSC2g7iX6y/i0Of9FM=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-n333tCHCq5QHNLMIJW6D8N6suUDs/5fbHgT0FSjvBdI=' 'sha256-odWNP3A45HPWdNK0jGlUE+XW4BEm7zHqjx3iczKPBW8=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-tdR2/OclYfy6veOqw+K1om2JMWw+Rl17zfDnWOpuvC8=' 'sha256-w+K4SClv2KqkqS1q3YkYrs1abMotyr4n5k3ifd3W5es=' 'sha256-w3bOWyLU17SvzIIUZcYV7sI9k/BNDM8hQvgemwvXb3I='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/YluzYSzOnZQemAhPOl4Gcj+PuiKDTc2xbW+i4bhHww=' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-3Rmm66R5AQhptpQcI1AZUNPHBRNv77wdQwoivpYgOk4=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6I7vSw3rW8KJWEEj7XYlbc6UxVdLPJUfJrRbvpw+tf4=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-Tm/2IgfxZbWk6w+yIGtxAEq3vB+fiS+Z3tWezuN7fT0=' 'sha256-X8zUs0XMvO8neK98Wb8LRLo/f80DisUg4i8wa3yNOFc=' 'sha256-Z6usTyBc2vmm67RGP2CVMzynSCyTsNgljqXK/qIS2Z0=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-clMF2jhvRgcD45Ab/7G6C5VYhHyX+Sa/KPeVYWiNZGA=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-g6tp7fxCd0NbF14ZM2WUkj7dbpfStP2YduvKYlXzkfU=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-hy7Fipv/9+q3vmApVK/TMa/MMqSC2g7iX6y/i0Of9FM=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-odWNP3A45HPWdNK0jGlUE+XW4BEm7zHqjx3iczKPBW8=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-tdR2/OclYfy6veOqw+K1om2JMWw+Rl17zfDnWOpuvC8=' 'sha256-w+K4SClv2KqkqS1q3YkYrs1abMotyr4n5k3ifd3W5es=' 'sha256-w3bOWyLU17SvzIIUZcYV7sI9k/BNDM8hQvgemwvXb3I='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>ECGDex — Raw ECG Analyzer · v3.4.0</title>
@@ -13044,10 +13044,22 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
        `_rmOrNull`, because `+null.toFixed(1)` throws and `+null` is 0. */
     return d ? (n / d) * 100 : null;
   };
-  const nn50c = (a) => {
-    let n = 0;
-    for (let i = 1; i < a.length; i++) if (Math.abs(a[i] - a[i - 1]) > 50) n++;
-    return n;
+  /* `skip` as in `rmssd` and `pnn50` — NN50 is the COUNT its sibling percentage is built from, so a
+     pair that left the pNN50 population must leave this one too. A gap-spanning interval differs from
+     its neighbour by the whole dropout, so every cut pair scored here, and the count read high while
+     the percentage beside it did not. */
+  const nn50c = (a, skip) => {
+    let n = 0,
+      d = 0;
+    for (let i = 1; i < a.length; i++) {
+      if (skip && skip[i]) continue;
+      d++;
+      if (Math.abs(a[i] - a[i - 1]) > 50) n++;
+    }
+    /* ∅ ABSENCE IS NULL. `d === 0` means NO pair entered the population. A 0 is a LEGAL NN50 (no pair
+       differs by more than 50 ms), so a consumer handed 0 cannot tell a steady-but-measured record
+       from one that was never measured — CLAUDE.md §∅. */
+    return d ? n : null;
   };
   // ∅ an empty input has no median — `null`, never a 0 that reads as a measured one.
   const median = (a) => {
@@ -14666,6 +14678,8 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
   }
 
   function triangularIndex(a) {
+    // ∅ an empty base has no histogram — `null`, never the NaN that `+(0 / 0).toFixed(2)` produces.
+    if (!a.length) return null;
     const binW = 1000 / 128;
     const f = {};
     let maxC = 0;
@@ -14697,7 +14711,9 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     return +((X[2] + X[3] - X[1] - X[0]) / 4).toFixed(2);
   }
 
-  function fragmentation(a) {
+  // The raw counts of ONE continuous stretch: inflection points, acceleration-run lengths, and the
+  // beats they cover. `fragmentation` pools these across stretches; it never pools a sign series.
+  function _fragCounts(a) {
     const N = a.length;
     if (N < 4) return null;
     const d = [];
@@ -14708,7 +14724,6 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     }
     let ip = 0;
     for (let i = 1; i < s.length; i++) if (s[i] !== s[i - 1]) ip++;
-    const PIP = (ip / N) * 100;
     const runs = [];
     let len = 1;
     for (let i = 1; i < s.length; i++) {
@@ -14719,14 +14734,56 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       }
     }
     runs.push(len);
-    const IALS = runs.length / N;
-    let tot = 0,
-      shortNN = 0;
-    runs.forEach((L) => {
-      tot += L;
-      if (L < 3) shortNN += L;
+    return { N, ip, runs };
+  }
+
+  /* `spansGap[i]` marks INTERVAL i as not an RR interval — the per-interval mask `nnSpansGap`, NOT
+     `rmssd`'s per-pair `skip`. The distinction is load-bearing: a bad interval at k spoils the pairs
+     (k-1,k) and (k,k+1), and removing interval k breaks both of them at once, which is what a
+     segment boundary does. Taking the widened per-pair mask here would drop interval k+1 as well,
+     and that one is a real RR interval.
+
+     FRAGMENTATION IS A PAIR STATISTIC, so it cannot read a FILTERED array: dropping the gap-spanning
+     intervals makes the two sides of each dropout adjacent, and the acceleration sign the splice
+     invents is the same fabrication the cut removed. PIP, IALS and PSS count successive differences
+     and run lengths, so the honest treatment is to SEGMENT at each cut, count inside every stretch,
+     and pool the counts — numerator and denominator then shrink together (the pNN50 lesson one
+     statistic along). A stretch under 4 beats carries no run structure and leaves the population
+     with its beats. All-zero mask ⇒ one stretch ⇒ byte-identical to the former whole-array
+     arithmetic. */
+  function fragmentation(a, spansGap) {
+    const segs = [];
+    let cur = [];
+    for (let i = 0; i < a.length; i++) {
+      if (spansGap && spansGap[i]) {
+        if (cur.length) segs.push(cur);
+        cur = [];
+        continue;
+      }
+      cur.push(a[i]);
+    }
+    if (cur.length) segs.push(cur);
+    let N = 0,
+      ip = 0,
+      runs = 0,
+      tot = 0,
+      shortNN = 0,
+      seen = 0;
+    segs.forEach((seg) => {
+      const c = _fragCounts(seg);
+      if (!c) return;
+      seen++;
+      N += c.N;
+      ip += c.ip;
+      runs += c.runs.length;
+      c.runs.forEach((L) => {
+        tot += L;
+        if (L < 3) shortNN += L;
+      });
     });
-    return { pip: +PIP.toFixed(1), ials: +IALS.toFixed(3), pss: +((shortNN / tot) * 100).toFixed(1) };
+    // ∅ no stretch long enough to carry run structure — UNKNOWN, never a fabricated 0.
+    if (!seen || !tot) return null;
+    return { pip: +((ip / N) * 100).toFixed(1), ials: +(runs / N).toFixed(3), pss: +((shortNN / tot) * 100).toFixed(1) };
   }
 
   /* RESPIRATORY-RATE VARIABILITY over one epoch (REM-STAGING-REDESIGN §3).
@@ -16573,6 +16630,9 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     // leaves the second pair live and rMSSD stayed at 1020 ms, which is how this was caught.
     const _gapPair = nnSpansGap.length ? nnSpansGap.map((_, i) => (nnSpansGap[i] || nnSpansGap[i - 1] ? 1 : 0)) : nnSpansGap;
     const _rrOnly = nnSpansGap.some((v) => v) ? nn.filter((_, i) => !nnSpansGap[i]) : nn;
+    // The removed spans, kept so the longest one can be published UNDER ITS OWN NAME rather than
+    // inside `maxRR`, where a reader took it for the longest heartbeat interval.
+    const _cutRR = nnSpansGap.some((v) => v) ? nn.filter((_, i) => nnSpansGap[i]) : [];
     const _base = _rrOnly.length >= 2 ? _rrOnly : nn; // never let the omission empty the record
     const meanRR = mean(_base),
       sdnn = /** @type {number} */ (std(_base)), // _base holds >= 2 values: N >= 12 above, and the gap-free set only replaces nn when it has >= 2
@@ -16848,10 +16908,12 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     prog(86, 'Non-linear (DFA · SampEn · fragmentation)…');
     const dfa1 = dfaAlpha1(repSeg);
     const sampen = sampEn(repSeg, 2, 0.2 * /** @type {number} */ (std(repSeg))); // repSeg is nn (N >= 12) or a >= 20-beat window
-    const triIdx = triangularIndex(nn);
+    // ∅ The HRV triangular index is a HISTOGRAM over RR intervals, so a 74 s absence is not one of
+    // its bins — the same argument `meanRR`/`sdnn` make from `_base` 300 lines above.
+    const triIdx = triangularIndex(_base);
     const dc = prsaCapacity(nn, 1),
       ac = prsaCapacity(nn, -1);
-    const frag = fragmentation(nn) || { pip: null, ials: null, pss: null };
+    const frag = fragmentation(nn, nnSpansGap) || { pip: null, ials: null, pss: null };
     // Poincaré — geometric SD1/SD2 from the exact array that gets plotted.
     // Overnight: use the representative 5-min window (standard short-term Poincaré, norms apply);
     // shorter records: use the whole NN series. Guarantees ellipse == cloud.
@@ -17176,13 +17238,21 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
          reads — was not. This brings the direct consumer up to the standard the export path kept. */
       rmssd: _rmOrNull(rm, 1),
       pnn50: _rmOrNull(pn, 1),
-      nn50: nn50c(nn),
+      nn50: nn50c(nn, _gapPair),
       cv: +((sdnn / meanRR) * 100).toFixed(2),
-      minRR: +arrMin(nn).toFixed(0),
-      maxRR: +arrMax(nn).toFixed(0),
-      medianRR: +median(nn).toFixed(0),
-      q25: +quant(nn, 0.25).toFixed(0),
-      q75: +quant(nn, 0.75).toFixed(0),
+      /* ∅ EVERY ORDER STATISTIC HERE READS THE CUT TRAIN. `maxRR` over the raw `nn` published the
+         longest DROPOUT as the longest heart-beat interval — 74 000 ms on the 2026-08-25 H10 night —
+         and `ecgdex-registry.js` describes the field as "Longest NN (post-clean)", which only the cut
+         train makes true. The median and the quartiles carry the same spans in their upper tail. This
+         is `meanRR`/`sdnn`'s own argument (`_base`, 300 lines above) applied to the rest of the row. */
+      minRR: +arrMin(_base).toFixed(0),
+      maxRR: +arrMax(_base).toFixed(0),
+      /* The removed extreme, under its OWN name and never inside `maxRR`. `null` when the record is
+         contiguous, so a reader can tell "nothing was cut" from "a span was cut". */
+      maxRRGapSpanning: _cutRR.length ? +arrMax(_cutRR).toFixed(0) : null,
+      medianRR: +median(_base).toFixed(0),
+      q25: +quant(_base, 0.25).toFixed(0),
+      q75: +quant(_base, 0.75).toFixed(0),
       dispRm,
       dispSd,
       dispHr,
@@ -18979,6 +19049,8 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
           cv: r.cv,
           minRR: r.minRR,
           maxRR: r.maxRR,
+          // The longest REMOVED span, so a consumer of the export can also tell the two apart.
+          maxRRGapSpanning: r.maxRRGapSpanning,
           q25RR: r.q25,
           q75RR: r.q75,
           sdann: r.sdann,
@@ -19530,6 +19602,10 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
        empty successive-pair population or an epoch series whose rMSSD is null. Export-only — no call
        site changes. */
     pnn50,
+    /* Additive, same rule: `nn50c` now takes the pair mask its percentage twin takes, and refuses an
+       empty pair population. Both behaviours were reachable only through a full `analyze` run, which
+       cannot hand the counter a crafted mask. Export-only — no call site changes, compute-inert. */
+    nn50c,
     hrvStability,
     partKey,
     mergeMultipart,

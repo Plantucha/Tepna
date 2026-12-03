@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="a439af447dbf" data-compute-hash="9a82e46c5228">
+<html lang="en" data-manifest-hash="9f8de33d4641" data-compute-hash="9a82e46c5228">
 <head>
 <!--
   EEGDex.src.html — Tepna
@@ -12,7 +12,7 @@
 <!-- CSP: browser-enforces the no-network invariant. connect-src 'none' blocks every outbound request;
      script-src is STRICT ('self' + per-inline-script sha256, NO 'unsafe-inline'). EEGDex ships zero
      inline scripts (all init lives in eegdex-app.js), so the hash list is empty by construction. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6yO7Zr7SYdmbKn34xvzsEpbq6KNoQdnY+bU6DJDzhVE=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-70qn+jnQ3DeHxGdxRZO5WvH6fvY0qFaH6yr6wHnumZ4=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-HlbHnO9dM/tdLnDeFCUvfPqZVl0IrxIYcNVPMpC8wVs=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-TQ0YT845jGGtigItPtnqydlfEL2apmNomGxLLz4xckc=' 'sha256-UA8acfbKPhhV3JBlmiNVsFnpxvYMPSgnVdL/vRk9zb4=' 'sha256-Z6usTyBc2vmm67RGP2CVMzynSCyTsNgljqXK/qIS2Z0=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-ihM5jTN4kvm/WXAwi+BZxdfDvKJHKqvx3rjPC+4keeU=' 'sha256-m5NYnAPwv9HAtAPj4nXMIAMwr28mAapuwxKXeuPfpJU=' 'sha256-odWNP3A45HPWdNK0jGlUE+XW4BEm7zHqjx3iczKPBW8=' 'sha256-q+9Pi8P82VAsmuUsUZSYpk/lZhxNb3pOE67DCzZzKTA=' 'sha256-wYDQbx7BnjeWBpxiSXeMr45U444dBQ1yup2hvhEudhU=' 'sha256-xmXpL0rB8Fo9x1arbbxZcnY8dXfUjIcXv79CLdXALGY=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6yO7Zr7SYdmbKn34xvzsEpbq6KNoQdnY+bU6DJDzhVE=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-TQ0YT845jGGtigItPtnqydlfEL2apmNomGxLLz4xckc=' 'sha256-UA8acfbKPhhV3JBlmiNVsFnpxvYMPSgnVdL/vRk9zb4=' 'sha256-WLvRl5CAKv9w/A7QE+1fPnSuhT1VqHoej8BsuVd7upc=' 'sha256-YIdrjI6FYWUm0gx1VWXutmpGKPV4q/R+cPsb8lLI4gQ=' 'sha256-Z6usTyBc2vmm67RGP2CVMzynSCyTsNgljqXK/qIS2Z0=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-ihM5jTN4kvm/WXAwi+BZxdfDvKJHKqvx3rjPC+4keeU=' 'sha256-m5NYnAPwv9HAtAPj4nXMIAMwr28mAapuwxKXeuPfpJU=' 'sha256-odWNP3A45HPWdNK0jGlUE+XW4BEm7zHqjx3iczKPBW8=' 'sha256-q+9Pi8P82VAsmuUsUZSYpk/lZhxNb3pOE67DCzZzKTA=' 'sha256-wYDQbx7BnjeWBpxiSXeMr45U444dBQ1yup2hvhEudhU=' 'sha256-xmXpL0rB8Fo9x1arbbxZcnY8dXfUjIcXv79CLdXALGY=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>EEGDex — Sleep EEG Analyzer · v3.4.0</title>
@@ -13998,6 +13998,35 @@ __exports.EEGDSP = window.EEGDSP;
     el.innerHTML = html;
   }
 
+  /* THE ONE LIST OF THE ELEVEN SLOTS THE PAGE DECLARES — [content id, heading id]. The KPI grid and ten
+     cards. `renderSummary` clears every one on every road before it fills what the new summary has, and
+     the app's Clear all reads the same list, so a fourth caller cannot miss a card (Tern batch 65, A1/A2). */
+  var SUMMARY_SLOTS = [
+    ['egKpiGrid', 'egKPI'],
+    ['egHypnoCard', 'egHypno'],
+    ['egArchCard', 'egArch'],
+    ['egBandsCard', 'egBands'],
+    ['egSpectroCard', 'egSpectro'],
+    ['egBandTimeCard', 'egBandTime'],
+    ['egSwaCard', 'egSwa'],
+    ['egRasterCard', 'egRaster'],
+    ['egAbsenceCard', 'egAbsence'],
+    ['egQualityCard', 'egQuality'],
+    ['egSqTableCard', 'egSqTable']
+  ];
+
+  function clearSummary() {
+    for (var i = 0; i < SUMMARY_SLOTS.length; i++) {
+      var c = $(SUMMARY_SLOTS[i][0]);
+      if (c) {
+        setHTML(c, '');
+        if (SUMMARY_SLOTS[i][0] !== 'egKpiGrid') c.style.display = 'none';
+      }
+      var t = $(SUMMARY_SLOTS[i][1]);
+      if (t) t.style.display = 'none';
+    }
+  }
+
   function fill(cardId, titleId, html) {
     var c = $(cardId);
     if (c) {
@@ -15056,6 +15085,8 @@ __exports.EEGDSP = window.EEGDSP;
 
   function renderSummary(summary, truth) {
     var st = $('egStatus');
+    /* A refused or empty summary fills nothing, so it must not leave the previous night on screen. */
+    clearSummary();
     if (!summary || summary.err) {
       if (st) {
         st.textContent = summary && summary.err ? summary.err + (summary.reason ? ' (' + summary.reason + ')' : '') : 'nothing to render';
@@ -15127,6 +15158,8 @@ __exports.EEGDSP = window.EEGDSP;
   global.EEGUI = {
     synthNote: synthNote,
     renderSummary: renderSummary,
+    clearSummary: clearSummary,
+    SUMMARY_SLOTS: SUMMARY_SLOTS,
     hypnoHtml: hypnoHtml,
     modelLine: modelLine,
     hypPer: hypPer,
@@ -15389,6 +15422,11 @@ const { EEGUI } = __require('eegdex-render.js');
     var file = files[0];
     readBuffer(file).then(function (buf) {
       if (!buf) {
+        /* A failed read keeps no night: the previous export must not stay armed over a surface that no
+           longer shows it, as `showFrame` already guarantees for a refused frame. */
+        FRAME = null;
+        RESULT = null;
+        setExportReady(false);
         EEGUI.renderSummary(null);
         setStatus('Could not read ' + file.name + '.');
         return;
@@ -15648,17 +15686,7 @@ const { EEGUI } = __require('eegdex-render.js');
         RESULT = null;
         FRAME = null;
         MODEL = null;
-        ['egKpiGrid', 'egHypnoCard', 'egBandsCard', 'egQualityCard', 'egSqTableCard'].forEach(function (id) {
-          var el = $(id);
-          if (el) {
-            el.innerHTML = '';
-            if (id !== 'egKpiGrid') el.style.display = 'none';
-          }
-        });
-        ['egKPI', 'egHypno', 'egBands', 'egQuality', 'egSqTable'].forEach(function (id) {
-          var el = $(id);
-          if (el) el.style.display = 'none';
-        });
+        EEGUI.clearSummary();
         setExportReady(false);
         if ($('egInput')) $('egInput').value = '';
         /* The READER's model is dropped by a clear, and the page's own model is not: it is part of

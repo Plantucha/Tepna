@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="7f0301468f09" data-compute-hash="e65e986644f2"><head>
+<html lang="en" data-manifest-hash="d7822e9c5cdf" data-compute-hash="32a9799ee365"><head>
 <!--
   Data Unifier.html — Tepna
   Copyright 2026 Michal Planicka
@@ -14,7 +14,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-/pkHuM9hRMRMvVtxCx01ksyFJtfqrQ4Q7xGmVXeYjv8=' 'sha256-0uqN6HcQ2cQ8AjBTiykXCEPSanJYEH+KqW86otw2F5g=' 'sha256-25xf3IdS1Flc9d6XLnt/O6BMl1u2/V1x/dgFC/FLt14=' 'sha256-2c3velFfSLNAC5jrCyn6cBTvi048ZOdXnJBmosvpvTE=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6vRsd8wVQoTSJKZCJmwjUOk0mO0dhv4yfkPzZA204MI=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-Ek9XwYfR95ZmnmKXfs9XwFDS+wD3KtfLvBM0iA3HVIM=' 'sha256-FUVU7Y1r3+KOeE96M26NSxydq1r+PINO6+V5WF1ciiM=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-GxKS1kDdGS9ahv8SnzOBcd7Jp7r6MuvRZajqVM3eZIc=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-OhpJ0jDjZiBYM4xw0laT8Hxxv3b6uluQLKCkUMD6MUA=' 'sha256-Rvr0MbtRxWaeEoFxtupMNSDrKLW+P5I8Lccx3cYaV1c=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-VwGqHWLSbaEDNL4p+AGh+MW4SneiHEn07RjprPzHgDU=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-cLBYFI3J5H02pAUopcJ9doIXJSTGsqu+eC/Iu4LbI+k=' 'sha256-cumr3An7W+Q6iJlTfa/0x/W0WcDr47x/lyahofIzqPo=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-hy7Fipv/9+q3vmApVK/TMa/MMqSC2g7iX6y/i0Of9FM=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lcm1xhl0+Lp5IehOhQQZBhxLp95vDFjIR865XoXVAzQ=' 'sha256-n333tCHCq5QHNLMIJW6D8N6suUDs/5fbHgT0FSjvBdI=' 'sha256-oI3TPO0THmY7rdfyfZHJQ2NhveTVnTmjUhOeKM7jHro=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-q+9Pi8P82VAsmuUsUZSYpk/lZhxNb3pOE67DCzZzKTA=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-q649RTn6nWpJbTMOOMM75A6Ft+ztxhlQv7Lgo7JBB9Y=' 'sha256-voG5FOxK9EscA+uaXp7M2jU1JtX/IItWxJB4xuUEhEg=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-yGiWN8RlPgsIc8wYmSD8pXkxnQJHE2qF99mEZ4jsgl8=' 'sha256-zxZGfeI+TZrfyflI7HDXfyq10hCWVjPCxcE2kCjze5A='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-/pkHuM9hRMRMvVtxCx01ksyFJtfqrQ4Q7xGmVXeYjv8=' 'sha256-25xf3IdS1Flc9d6XLnt/O6BMl1u2/V1x/dgFC/FLt14=' 'sha256-2c3velFfSLNAC5jrCyn6cBTvi048ZOdXnJBmosvpvTE=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6I7vSw3rW8KJWEEj7XYlbc6UxVdLPJUfJrRbvpw+tf4=' 'sha256-6vRsd8wVQoTSJKZCJmwjUOk0mO0dhv4yfkPzZA204MI=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-Ek9XwYfR95ZmnmKXfs9XwFDS+wD3KtfLvBM0iA3HVIM=' 'sha256-FUVU7Y1r3+KOeE96M26NSxydq1r+PINO6+V5WF1ciiM=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-GxKS1kDdGS9ahv8SnzOBcd7Jp7r6MuvRZajqVM3eZIc=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-JNIWn0QEHDgqHWwenYnAbGPATbTZzsiIfGbFsp8mn7k=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-OhpJ0jDjZiBYM4xw0laT8Hxxv3b6uluQLKCkUMD6MUA=' 'sha256-Rvr0MbtRxWaeEoFxtupMNSDrKLW+P5I8Lccx3cYaV1c=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-VwGqHWLSbaEDNL4p+AGh+MW4SneiHEn07RjprPzHgDU=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-cLBYFI3J5H02pAUopcJ9doIXJSTGsqu+eC/Iu4LbI+k=' 'sha256-cumr3An7W+Q6iJlTfa/0x/W0WcDr47x/lyahofIzqPo=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-hy7Fipv/9+q3vmApVK/TMa/MMqSC2g7iX6y/i0Of9FM=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lcm1xhl0+Lp5IehOhQQZBhxLp95vDFjIR865XoXVAzQ=' 'sha256-oI3TPO0THmY7rdfyfZHJQ2NhveTVnTmjUhOeKM7jHro=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-q+9Pi8P82VAsmuUsUZSYpk/lZhxNb3pOE67DCzZzKTA=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-q649RTn6nWpJbTMOOMM75A6Ft+ztxhlQv7Lgo7JBB9Y=' 'sha256-voG5FOxK9EscA+uaXp7M2jU1JtX/IItWxJB4xuUEhEg=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-yGiWN8RlPgsIc8wYmSD8pXkxnQJHE2qF99mEZ4jsgl8=' 'sha256-zxZGfeI+TZrfyflI7HDXfyq10hCWVjPCxcE2kCjze5A='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Data Unifier — Tepna universal ingest front-door</title>
 <style data-inline-src="inline:style:0">
@@ -25426,6 +25426,18 @@ __exports.PulseDex = window.PulseDex;
   // ════════════════════════════════════════════════════════════════════════
   const TIR_CUT = { vlow: 54, low: 70, high: 180, vhigh: 250 }; // mg/dL consensus 2019
 
+  /* ── ∅ ONE PREDICATE FOR "THIS IS A GLUCOSE READING" (A5) ─────────────────────────────────
+     A CGM reports a concentration, so 0 and every negative number name no reading. The module asked
+     that question in four spellings: `bgRisk` and `adrr` skipped `bg <= 0`, `grade` skipped its
+     log-log domain floor, and the absence gate skipped a non-finite member alone. The panel held the
+     one spelling that let 0 through, so a frame of 288 zero cells published mean 0, GMI 3.3 %, CV 0 %
+     and 100 % time below 54, while `lbgi` and `grade` read null over the same readings. This is now
+     the single spelling. The GRADE domain floor stays beside it, because 1 mmol/L is that formula's
+     own limit and not an absence test. */
+  function _gIsReading(v) {
+    return typeof v === 'number' && Number.isFinite(v) && v > 0;
+  }
+
   function coreMetrics(vals, outOfRange) {
     /* §∅ — the panel is computed over MEASURED readings only. The old body fed every entry to the
        TIR loop (`null < 54` is true, so ten nulls read as 100 % time below range) and divided by
@@ -25441,10 +25453,15 @@ __exports.PulseDex = window.PulseDex;
       nAbove = oor && oor.above > 0 ? oor.above : 0;
     const all = vals || [];
     const meas = [];
+    /* ∅ A5 — a finite non-positive member is neither a reading nor an absence, so it rides its own
+       count. `nAbsent` keeps its meaning: the members that carried no number at all. */
+    let nNonPositive = 0;
     for (let i = 0; i < all.length; i++) {
-      if (typeof all[i] === 'number' && Number.isFinite(all[i])) meas.push(all[i]);
+      const v = all[i];
+      if (_gIsReading(v)) meas.push(v);
+      else if (typeof v === 'number' && Number.isFinite(v)) nNonPositive++;
     }
-    const nAbsent = all.length - meas.length;
+    const nAbsent = all.length - meas.length - nNonPositive;
     if (!meas.length) {
       return {
         mean: null,
@@ -25467,13 +25484,16 @@ __exports.PulseDex = window.PulseDex;
         nBelow,
         nAbove,
         nAbsent,
-        reason: 'no-readings'
+        nNonPositive,
+        reason: nNonPositive ? 'no-positive-readings' : 'no-readings'
       };
     }
     vals = meas;
     const m = meanOf(vals),
       sd = vals.length >= 2 ? std(vals, m) : null;
-    const cv = sd == null ? null : m > 0 ? (sd / m) * 100 : 0;
+    /* §∅ A5 — every member of `meas` is a positive concentration, so `m > 0` holds by construction
+       and the old `m > 0 ? … : 0` fallback is gone with the zero readings that reached it. */
+    const cv = sd == null ? null : (sd / m) * 100;
     const gmi = 3.31 + 0.02392 * m; // GMI % (lab-A1c proxy, NOT A1c)
     const ea1c = (m + 46.7) / 28.7; // ADAG eHbA1c %
     let tbr2 = 0,
@@ -25519,6 +25539,7 @@ __exports.PulseDex = window.PulseDex;
       nBelow,
       nAbove,
       nAbsent,
+      nNonPositive,
       reason: null
     };
   }
@@ -25620,7 +25641,7 @@ __exports.PulseDex = window.PulseDex;
       rh = 0,
       n = 0;
     for (const bg of vals) {
-      if (bg <= 0) continue;
+      if (!_gIsReading(bg)) continue;
       const f = 1.509 * (Math.pow(Math.log(bg), 1.084) - 5.381);
       const r = 10 * f * f;
       if (f < 0) rl += r;
@@ -25672,7 +25693,9 @@ __exports.PulseDex = window.PulseDex;
       eu = 0,
       hyper = 0;
     for (const bg of vals) {
+      if (!_gIsReading(bg)) continue;
       const mmol = bg / MGDL_PER_MMOL;
+      // the GRADE log-log domain floor, not an absence test: the formula has no value under 1 mmol/L
       if (mmol <= 1) continue;
       let g = 425 * Math.pow(Math.log10(Math.log10(mmol)) + 0.16, 2);
       if (!isFinite(g)) continue;
@@ -25700,7 +25723,7 @@ __exports.PulseDex = window.PulseDex;
       for (const i of cells) {
         if (!_ana(c, i)) continue;
         const bg = c.gV[i];
-        if (bg <= 0) continue;
+        if (!_gIsReading(bg)) continue;
         const f = 1.509 * (Math.pow(Math.log(bg), 1.084) - 5.381);
         const r = 10 * f * f;
         if (f < 0) lrMax = Math.max(lrMax, r);
@@ -26294,17 +26317,22 @@ __exports.PulseDex = window.PulseDex;
      now throws where it used to publish a fabricated zero.
      `parseCSV` never carried the defect: it drops a non-numeric glucose cell and a stamp it cannot
      place, and counts both in `rowsDropped`. A CSV-fed `nAbsentIn` of 0 says this function found every
-     member finite — never that the file held no absence. */
+     member finite — never that the file held no absence.
+     A5 (2026-12-03) adds the second arm: a FINITE non-positive reading leaves here too, because a
+     concentration of 0 mg/dL names no glucose. `_gNumCell` accepts a `0` cell as a number, so the
+     parser kept it with `rowsDropped.value` 0 and the panel computed over it. It rides its own count,
+     `nNonPositiveIn`, and never `nAbsentIn`: the file did carry a cell there. */
   function _gdDropAbsent(frame) {
     const tIn = frame && Array.isArray(frame.tMs) ? frame.tMs : null;
     const vIn = frame && Array.isArray(frame.vMgdl) ? frame.vMgdl : null;
     // Not a parallel-array frame: this function examined nothing, so the count is null, never 0.
-    if (!tIn || !vIn) return { frame: frame, nAbsentIn: null };
+    if (!tIn || !vIn) return { frame: frame, nAbsentIn: null, nNonPositiveIn: null };
     const T = [],
       V = [];
     // Two arrays of different length have lost the pairing for the excess members. Those are absent
     // readings too, not a short record — count them rather than truncating in silence.
     let nAbsentIn = Math.abs(tIn.length - vIn.length);
+    let nNonPositiveIn = 0;
     const n = Math.min(tIn.length, vIn.length);
     for (let i = 0; i < n; i++) {
       const t = tIn[i],
@@ -26313,11 +26341,16 @@ __exports.PulseDex = window.PulseDex;
         nAbsentIn++;
         continue;
       }
+      // A5 — a finite 0 or a negative concentration leaves here, under its own count
+      if (!_gIsReading(v)) {
+        nNonPositiveIn++;
+        continue;
+      }
       T.push(t);
       V.push(v);
     }
-    if (nAbsentIn === 0) return { frame: frame, nAbsentIn: 0 };
-    return { frame: { ...frame, tMs: T, vMgdl: V }, nAbsentIn: nAbsentIn };
+    if (nAbsentIn === 0 && nNonPositiveIn === 0) return { frame: frame, nAbsentIn: 0, nNonPositiveIn: 0 };
+    return { frame: { ...frame, tMs: T, vMgdl: V }, nAbsentIn: nAbsentIn, nNonPositiveIn: nNonPositiveIn };
   }
 
   function analyze(parsed, progress, opts) {
@@ -26402,6 +26435,10 @@ __exports.PulseDex = window.PulseDex;
          which is a frame that is not two parallel arrays. See `_gdDropAbsent` for why a CSV-fed 0
          does not describe the file. */
       nAbsentIn: _ab.nAbsentIn,
+      /* §∅ A5 — the finite non-positive readings this function dropped. 0 means it looked and found
+         every reading positive; `null` means it could not look. Separate from `nAbsentIn`, because a
+         0 cell is a cell the file held. */
+      nNonPositiveIn: _ab.nNonPositiveIn,
       // null when the frame came from a producer that does not count rows (only `parseCSV` does)
       rowsDropped: frame.rowsDropped || null,
       outOfRange:
@@ -26939,6 +26976,8 @@ __exports.PulseDex = window.PulseDex;
         outOfRange: r.outOfRange || null,
         warmedOver: r.warmedOver || null,
         warmupWears: r.warmupWears,
+        // §∅ A5 — readings of 0 or less, dropped at the absence gate. null = the producer never looked.
+        nNonPositiveIn: r.nNonPositiveIn != null ? r.nNonPositiveIn : null,
         rowsDropped: r.rowsDropped || null,
         outOfRangeNote:
           'Low / High cells, where the sensor reported a glucose outside its measuring range. They count as active time and as time below 54 / above 250 mg/dL, and they carry no value: min is null under a Low and max is null under a High, and mean, SD, CV and GMI are over the numeric readings alone. LBGI, HBGI, ADRR and the dawn rise are floors when a Low or a High sits in their window. A cell inside a suppressed warm-up hour is counted in warmedOver instead of here: it is out of the time-below share on purpose, and the file still held it.',
@@ -27283,6 +27322,8 @@ __exports.PulseDex = window.PulseDex;
         events: events.length,
         // §∅ — the absence the input carried, beside the coverage below. `null` = not examined.
         nAbsentIn: r.nAbsentIn != null ? r.nAbsentIn : null,
+        // §∅ A5 — the non-positive readings the absence gate dropped. null = not examined.
+        nNonPositiveIn: r.nNonPositiveIn != null ? r.nNonPositiveIn : null,
         // rows the CSV parser read and could not use; null when this frame did not come from it
         rowsDropped: r.rowsDropped || null,
         // Low / High cells: below / above the sensor range, with no value. null = the producer never looked.
@@ -27525,6 +27566,8 @@ __exports.PulseDex = window.PulseDex;
     TIR_CUT,
     MGDL_PER_MMOL,
     _mean: mean,
+    // exposed for the §∅ A5 group: the one predicate that decides whether a number is a reading
+    _isReading: _gIsReading,
     _std: std,
     _median: median,
     _quantile: quantile,
@@ -38170,10 +38213,22 @@ __exports.PpgDex = window.PpgDex;
        `_rmOrNull`, because `+null.toFixed(1)` throws and `+null` is 0. */
     return d ? (n / d) * 100 : null;
   };
-  const nn50c = (a) => {
-    let n = 0;
-    for (let i = 1; i < a.length; i++) if (Math.abs(a[i] - a[i - 1]) > 50) n++;
-    return n;
+  /* `skip` as in `rmssd` and `pnn50` — NN50 is the COUNT its sibling percentage is built from, so a
+     pair that left the pNN50 population must leave this one too. A gap-spanning interval differs from
+     its neighbour by the whole dropout, so every cut pair scored here, and the count read high while
+     the percentage beside it did not. */
+  const nn50c = (a, skip) => {
+    let n = 0,
+      d = 0;
+    for (let i = 1; i < a.length; i++) {
+      if (skip && skip[i]) continue;
+      d++;
+      if (Math.abs(a[i] - a[i - 1]) > 50) n++;
+    }
+    /* ∅ ABSENCE IS NULL. `d === 0` means NO pair entered the population. A 0 is a LEGAL NN50 (no pair
+       differs by more than 50 ms), so a consumer handed 0 cannot tell a steady-but-measured record
+       from one that was never measured — CLAUDE.md §∅. */
+    return d ? n : null;
   };
   // ∅ an empty input has no median — `null`, never a 0 that reads as a measured one.
   const median = (a) => {
@@ -39792,6 +39847,8 @@ __exports.PpgDex = window.PpgDex;
   }
 
   function triangularIndex(a) {
+    // ∅ an empty base has no histogram — `null`, never the NaN that `+(0 / 0).toFixed(2)` produces.
+    if (!a.length) return null;
     const binW = 1000 / 128;
     const f = {};
     let maxC = 0;
@@ -39823,7 +39880,9 @@ __exports.PpgDex = window.PpgDex;
     return +((X[2] + X[3] - X[1] - X[0]) / 4).toFixed(2);
   }
 
-  function fragmentation(a) {
+  // The raw counts of ONE continuous stretch: inflection points, acceleration-run lengths, and the
+  // beats they cover. `fragmentation` pools these across stretches; it never pools a sign series.
+  function _fragCounts(a) {
     const N = a.length;
     if (N < 4) return null;
     const d = [];
@@ -39834,7 +39893,6 @@ __exports.PpgDex = window.PpgDex;
     }
     let ip = 0;
     for (let i = 1; i < s.length; i++) if (s[i] !== s[i - 1]) ip++;
-    const PIP = (ip / N) * 100;
     const runs = [];
     let len = 1;
     for (let i = 1; i < s.length; i++) {
@@ -39845,14 +39903,56 @@ __exports.PpgDex = window.PpgDex;
       }
     }
     runs.push(len);
-    const IALS = runs.length / N;
-    let tot = 0,
-      shortNN = 0;
-    runs.forEach((L) => {
-      tot += L;
-      if (L < 3) shortNN += L;
+    return { N, ip, runs };
+  }
+
+  /* `spansGap[i]` marks INTERVAL i as not an RR interval — the per-interval mask `nnSpansGap`, NOT
+     `rmssd`'s per-pair `skip`. The distinction is load-bearing: a bad interval at k spoils the pairs
+     (k-1,k) and (k,k+1), and removing interval k breaks both of them at once, which is what a
+     segment boundary does. Taking the widened per-pair mask here would drop interval k+1 as well,
+     and that one is a real RR interval.
+
+     FRAGMENTATION IS A PAIR STATISTIC, so it cannot read a FILTERED array: dropping the gap-spanning
+     intervals makes the two sides of each dropout adjacent, and the acceleration sign the splice
+     invents is the same fabrication the cut removed. PIP, IALS and PSS count successive differences
+     and run lengths, so the honest treatment is to SEGMENT at each cut, count inside every stretch,
+     and pool the counts — numerator and denominator then shrink together (the pNN50 lesson one
+     statistic along). A stretch under 4 beats carries no run structure and leaves the population
+     with its beats. All-zero mask ⇒ one stretch ⇒ byte-identical to the former whole-array
+     arithmetic. */
+  function fragmentation(a, spansGap) {
+    const segs = [];
+    let cur = [];
+    for (let i = 0; i < a.length; i++) {
+      if (spansGap && spansGap[i]) {
+        if (cur.length) segs.push(cur);
+        cur = [];
+        continue;
+      }
+      cur.push(a[i]);
+    }
+    if (cur.length) segs.push(cur);
+    let N = 0,
+      ip = 0,
+      runs = 0,
+      tot = 0,
+      shortNN = 0,
+      seen = 0;
+    segs.forEach((seg) => {
+      const c = _fragCounts(seg);
+      if (!c) return;
+      seen++;
+      N += c.N;
+      ip += c.ip;
+      runs += c.runs.length;
+      c.runs.forEach((L) => {
+        tot += L;
+        if (L < 3) shortNN += L;
+      });
     });
-    return { pip: +PIP.toFixed(1), ials: +IALS.toFixed(3), pss: +((shortNN / tot) * 100).toFixed(1) };
+    // ∅ no stretch long enough to carry run structure — UNKNOWN, never a fabricated 0.
+    if (!seen || !tot) return null;
+    return { pip: +((ip / N) * 100).toFixed(1), ials: +(runs / N).toFixed(3), pss: +((shortNN / tot) * 100).toFixed(1) };
   }
 
   /* RESPIRATORY-RATE VARIABILITY over one epoch (REM-STAGING-REDESIGN §3).
@@ -41699,6 +41799,9 @@ __exports.PpgDex = window.PpgDex;
     // leaves the second pair live and rMSSD stayed at 1020 ms, which is how this was caught.
     const _gapPair = nnSpansGap.length ? nnSpansGap.map((_, i) => (nnSpansGap[i] || nnSpansGap[i - 1] ? 1 : 0)) : nnSpansGap;
     const _rrOnly = nnSpansGap.some((v) => v) ? nn.filter((_, i) => !nnSpansGap[i]) : nn;
+    // The removed spans, kept so the longest one can be published UNDER ITS OWN NAME rather than
+    // inside `maxRR`, where a reader took it for the longest heartbeat interval.
+    const _cutRR = nnSpansGap.some((v) => v) ? nn.filter((_, i) => nnSpansGap[i]) : [];
     const _base = _rrOnly.length >= 2 ? _rrOnly : nn; // never let the omission empty the record
     const meanRR = mean(_base),
       sdnn = /** @type {number} */ (std(_base)), // _base holds >= 2 values: N >= 12 above, and the gap-free set only replaces nn when it has >= 2
@@ -41974,10 +42077,12 @@ __exports.PpgDex = window.PpgDex;
     prog(86, 'Non-linear (DFA · SampEn · fragmentation)…');
     const dfa1 = dfaAlpha1(repSeg);
     const sampen = sampEn(repSeg, 2, 0.2 * /** @type {number} */ (std(repSeg))); // repSeg is nn (N >= 12) or a >= 20-beat window
-    const triIdx = triangularIndex(nn);
+    // ∅ The HRV triangular index is a HISTOGRAM over RR intervals, so a 74 s absence is not one of
+    // its bins — the same argument `meanRR`/`sdnn` make from `_base` 300 lines above.
+    const triIdx = triangularIndex(_base);
     const dc = prsaCapacity(nn, 1),
       ac = prsaCapacity(nn, -1);
-    const frag = fragmentation(nn) || { pip: null, ials: null, pss: null };
+    const frag = fragmentation(nn, nnSpansGap) || { pip: null, ials: null, pss: null };
     // Poincaré — geometric SD1/SD2 from the exact array that gets plotted.
     // Overnight: use the representative 5-min window (standard short-term Poincaré, norms apply);
     // shorter records: use the whole NN series. Guarantees ellipse == cloud.
@@ -42302,13 +42407,21 @@ __exports.PpgDex = window.PpgDex;
          reads — was not. This brings the direct consumer up to the standard the export path kept. */
       rmssd: _rmOrNull(rm, 1),
       pnn50: _rmOrNull(pn, 1),
-      nn50: nn50c(nn),
+      nn50: nn50c(nn, _gapPair),
       cv: +((sdnn / meanRR) * 100).toFixed(2),
-      minRR: +arrMin(nn).toFixed(0),
-      maxRR: +arrMax(nn).toFixed(0),
-      medianRR: +median(nn).toFixed(0),
-      q25: +quant(nn, 0.25).toFixed(0),
-      q75: +quant(nn, 0.75).toFixed(0),
+      /* ∅ EVERY ORDER STATISTIC HERE READS THE CUT TRAIN. `maxRR` over the raw `nn` published the
+         longest DROPOUT as the longest heart-beat interval — 74 000 ms on the 2026-08-25 H10 night —
+         and `ecgdex-registry.js` describes the field as "Longest NN (post-clean)", which only the cut
+         train makes true. The median and the quartiles carry the same spans in their upper tail. This
+         is `meanRR`/`sdnn`'s own argument (`_base`, 300 lines above) applied to the rest of the row. */
+      minRR: +arrMin(_base).toFixed(0),
+      maxRR: +arrMax(_base).toFixed(0),
+      /* The removed extreme, under its OWN name and never inside `maxRR`. `null` when the record is
+         contiguous, so a reader can tell "nothing was cut" from "a span was cut". */
+      maxRRGapSpanning: _cutRR.length ? +arrMax(_cutRR).toFixed(0) : null,
+      medianRR: +median(_base).toFixed(0),
+      q25: +quant(_base, 0.25).toFixed(0),
+      q75: +quant(_base, 0.75).toFixed(0),
       dispRm,
       dispSd,
       dispHr,
@@ -44105,6 +44218,8 @@ __exports.PpgDex = window.PpgDex;
           cv: r.cv,
           minRR: r.minRR,
           maxRR: r.maxRR,
+          // The longest REMOVED span, so a consumer of the export can also tell the two apart.
+          maxRRGapSpanning: r.maxRRGapSpanning,
           q25RR: r.q25,
           q75RR: r.q75,
           sdann: r.sdann,
@@ -44656,6 +44771,10 @@ __exports.PpgDex = window.PpgDex;
        empty successive-pair population or an epoch series whose rMSSD is null. Export-only — no call
        site changes. */
     pnn50,
+    /* Additive, same rule: `nn50c` now takes the pair mask its percentage twin takes, and refuses an
+       empty pair population. Both behaviours were reachable only through a full `analyze` run, which
+       cannot hand the counter a crafted mask. Export-only — no call site changes, compute-inert. */
+    nn50c,
     hrvStability,
     partKey,
     mergeMultipart,
