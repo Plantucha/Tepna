@@ -15162,11 +15162,18 @@ const OxyDex = window.OxyDex;
      beat the function itself considers an artifact. */
   const RR_MIN = 300,
     RR_MAX = 2200;
+  /* The half-width of the local median pool, and the pool's own width in beats. Named because the
+     REFUSAL below is a statement about this pool: a beat's pool is the 2*ART_W neighbours around it,
+     so a flag run of ART_MED_WIN beats leaves the centre beat no clean neighbour at all. The cleaner
+     then replaces each beat of the run with the run's OWN median, and the replacement carries the
+     ectopy it was meant to remove. The number and the rule it governs stay in one place. */
+  const ART_W = 5,
+    ART_MED_WIN = 2 * ART_W + 1;
   function artifactClean(vals) {
     const n = vals.length,
       out = vals.slice(),
       flags = new Uint8Array(n),
-      W = 5;
+      W = ART_W;
     for (let i = 0; i < n; i++) {
       const lo = Math.max(0, i - W),
         hi = Math.min(n, i + W + 1),
@@ -15190,7 +15197,25 @@ const OxyDex = window.OxyDex;
     }
     let nArt = 0;
     for (let i = 0; i < n; i++) nArt += flags[i];
-    return { clean: out, flags, nArt, pct: +((nArt / n) * 100).toFixed(2) };
+    /* THE LONGEST RUN, measured here because this is where the flags are made (Tern batch 57 B1).
+       A run of in-range ectopic beats passes the [RR_MIN, RR_MAX] filter, so it enters the pool of
+       the very beats it contaminates. Both roads read `runRefuses` rather than deriving a second
+       threshold from `runMax`: one rule, one place. */
+    let runMax = 0,
+      run = 0;
+    for (let i = 0; i < n; i++) {
+      run = flags[i] ? run + 1 : 0;
+      if (run > runMax) runMax = run;
+    }
+    return {
+      clean: out,
+      flags,
+      nArt,
+      pct: +((nArt / n) * 100).toFixed(2),
+      runMax,
+      medWinBeats: ART_MED_WIN,
+      runRefuses: runMax >= ART_MED_WIN
+    };
   }
 
   // Beat times (seconds): real wall-clock if present, else cumulative RR.
@@ -15687,9 +15712,17 @@ const OxyDex = window.OxyDex;
        `_pdSeamState` names those rows instead. */
     const _pdSeam = pdSeamVerdict(f, f.tsMs);
     const clockSeam = _seamN > 0 || _pdSeam.refuses;
-    /* ONE refusal, TWO reasons. A proven step keeps `clock-seam`; an undecidable hole gets its own
-       name, so a reader never reads an attribution out of an absence. */
-    const _pdRefuses = clockSeam || _recordSplit;
+    /* …AND THE CLEANER'S OWN CONTAMINATION (Tern batch 57 B1, decision accepted at #11487). A flag
+       run as long as the median pool leaves its centre beat no clean neighbour, so every beat of the
+       run is replaced by the run's own median. The whole-record variability metrics then describe a
+       series this file manufactured, not one the heart beat (§∅). No second pass over `flags` can
+       repair it, because no clean neighbour exists to draw from. So the family refuses, under its
+       own name, with the run and the pool width published beside it. */
+    const _ectopicRun = !!cleanR.runRefuses;
+    /* ONE refusal, THREE reasons. A proven step keeps `clock-seam`; an undecidable hole and a
+       contaminated correction each get their own name, so a reader never reads an attribution out of
+       an absence. */
+    const _pdRefuses = clockSeam || _recordSplit || _ectopicRun;
     /* `meanRR`/`hr` are PER-BEAT averages, not window statistics over the axis, and they are kept
        deliberately: `classifyRecording` and `adaptEnvelopeNode` consume the duration immediately, and
        collapsing them is the DEEP-AUDIT-III §6.2 regression the envelope comment above already
@@ -15784,9 +15817,21 @@ const OxyDex = window.OxyDex;
     const cSd = longRec ? dispSd : sdnn,
       cRm = longRec ? dispRm : rm,
       cPn = longRec ? dispPn : pn;
-    /* §2e: the composites refuse on the SAME refusal. cRm/cSd are null exactly when the
-       variability metrics refused — the clock-seam path above nulls rm/sdnn (and dispRm/dispSd
-       follow them). Feeding null into the estimators fabricates: stressEst → 100 (the
+    /* §2e: the composites refuse on the SAME refusal, and `cRm == null` is the test because the
+       window medians above can put a number back where the whole-record statistic refused. Two of the
+       three refusal reasons carry into those medians and one deliberately does not:
+         · `clock-seam` and `record-discontinuous` — `windowAnalysis` runs under the seam scan, which
+           drops the windows the seam falls in, so `dispRm`/`dispSd` follow the whole-record null (when
+           every window drops, fewer than 3 remain and the initialiser `dispRm = rm` stands).
+         · `ectopic-run` — nothing drops the run's OWN windows, so on a long record the composites
+           still compute from the median over windows. That is a decision, not an oversight: the
+           stream is CONTINUOUS here (owner ruling 2026-09-17 — a discontinuity refuses, reduced
+           coverage annotates), one run occupies at most `ceil(runSec/300) + 1` of the 300 s windows,
+           and a median moves only once the contaminated windows are more than half of them. The run
+           is ANNOTATED instead, on `ectopicRuns` and in the export, so a reader of a composite can
+           see it. Dropping the run's own windows is the better answer and it belongs to
+           `windowAnalysis`, which this unit does not own.
+       Feeding null into the estimators fabricates: stressEst → 100 (the
        1.2295*null term vanishes into the clamp), hrvEst → 0, energyEst → 1, focusEst → 0,
        cohEst → NaN, lnR → −Infinity. The composite is null; the named hrvReason (exported
        below) explains it. */
@@ -15863,7 +15908,11 @@ const OxyDex = window.OxyDex;
       sdnn: sdnn == null ? null : +sdnn.toFixed(2),
       rmssd: rm == null ? null : +rm.toFixed(2),
       pnn50: pn == null ? null : +pn.toFixed(1),
-      hrvReason: clockSeam ? 'clock-seam' : _recordSplit ? 'record-discontinuous' : null,
+      hrvReason: clockSeam ? 'clock-seam' : _recordSplit ? 'record-discontinuous' : _ectopicRun ? 'ectopic-run' : null,
+      /* THE RUN, AND WHETHER IT REFUSED — the shape `clockGaps` already uses. A run under the pool
+         width is the ordinary night: the metrics are published and `artifactPct` carries the cost.
+         `medianWindowBeats` travels so a reader sees which bound judged the run. */
+      ectopicRuns: cleanR.runMax > 0 ? { maxBeats: cleanR.runMax, medianWindowBeats: cleanR.medWinBeats, refuses: _ectopicRun } : null,
       /* THIS BLOCK IS THE CROSS-CHECK'S OWN, keyed on its own count — a recorded seam publishes in
          `seamState` below, and `n: 0` here beside `hrvReason: 'clock-seam'` would read as a
          disagreement nobody measured. One verdict, two instruments, two blocks of evidence. */
@@ -16027,6 +16076,7 @@ const OxyDex = window.OxyDex;
         clockSeamScan: r.clockSeamScan ?? null,
         ...(r.clockSeams ? { clockSeams: r.clockSeams } : {}),
         ...(r.clockGaps ? { clockGaps: r.clockGaps } : {}),
+        ...(r.ectopicRuns ? { ectopicRuns: r.ectopicRuns } : {}),
         /* N1-33: the share the cleaner replaced travels WITH the metrics it shaped. Both roads set
            these, so a `null` here names a result object from neither — never a clean record. */
         artifactPct: r.artifactPct ?? null,
