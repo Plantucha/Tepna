@@ -15,7 +15,8 @@
  *
  * In order, and the first failure stops it:
  *   1. The branch is not main, and no tracked file is modified: a PR carries commits only.
- *   2. No other open PR carries this branch's suffix (CLAUDE.md §5, one open PR per coder). `--second`
+ *   2. The open PRs carrying this branch's suffix stay under the cap in `tools/pr-caps.mjs` (an adult
+ *      bird and a junior bird have different caps, and that file holds both numbers). `--second`
  *      passes over it, for the RESIDUE-only PR that the rule exempts.
  *   3. `tools/pr-compliance.mjs` on the body against `origin/main`, the required gate of the PR.
  *      Then `tools/secret-scan.mjs`, whose exit code is the verdict: a pushed secret is public.
@@ -33,6 +34,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { isCliEntry } from './argv-guard.mjs';
 import { lintNote, parseArgs as parseNoteArgs, postNote } from './board-note.mjs';
+import { capForSuffix } from './pr-caps.mjs';
 import { branchSuffix } from './unit-start.mjs';
 
 const USAGE = 'usage: node tools/pr-open.mjs --as <bird> --title "<title>" <body.md> [--note note.md] [--thread 7] [--second] [--dry-run]';
@@ -92,7 +94,17 @@ export function openPr(o, { run, lint, post, body, noteBody = null, log = () => 
     }
     if (!Array.isArray(prs)) return stop(2, `cannot list the open PRs: ${out(ls)}`);
     const mine = otherPrs(prs, branch);
-    if (mine.length) return stop(2, `one open PR per coder: ${mine.map((p) => `#${p.number} ${p.headRefName}`).join(', ')} (\`--second\` for the RESIDUE-only PR)`);
+    /* The cap is ONE number, in `tools/pr-caps.mjs`. It read `mine.length` against a literal 1 here
+       until 2026-12-03, by which time the skill said two and board #11342 said five — three
+       artefacts, three numbers, and the tool was the one that bound (board #11967, #11972). */
+    const cap = capForSuffix(branchSuffix(branch));
+    if (mine.length >= cap)
+      return stop(
+        2,
+        `the open-PR cap for suffix \`${branchSuffix(branch)}\` is ${cap}, and ${mine.length} already open: ${mine
+          .map((p) => `#${p.number} ${p.headRefName}`)
+          .join(', ')} (\`--second\` for the RESIDUE-only PR)`
+      );
   }
   const f = git('fetch', '-q', 'origin', 'main');
   if (f.status !== 0) return stop(2, `cannot fetch origin/main: ${out(f)}`);
@@ -176,6 +188,10 @@ export function selftest() {
   ok(noteText({ title: 'Fix it.' }, 5, null) === 'Opened #5: Fix it.\n', 'the default note has one period');
   ok(noteText({ title: 'T' }, 5, 'See {PR} and {PR}.') === 'See #5 and #5.', 'every {PR} becomes the number');
 
+  /* FIVE open PRs on this branch's suffix: the adult cap of `tools/pr-caps.mjs`, one short of which
+     every open must still pass. `slice(1)` is the four-PR world. */
+  const atCap = [1, 2, 3, 4, 5].map((n) => ({ number: n, headRefName: `claude/y${n}-k9` }));
+
   /* A world whose every step passes; one leg breaks one step and reads what ran after it. */
   const drive = (over = {}, opts = {}) => {
     const ran2 = [];
@@ -221,7 +237,8 @@ export function selftest() {
     ['a detached head', { 'git rev-parse': { status: 0, stdout: 'HEAD\n' } }],
     ['a modified tracked file', { 'git status': { status: 0, stdout: ' M a.js\n' } }],
     ['an unreadable tree', { 'git status': { status: 128, stdout: '' } }],
-    ['another open PR of this coder', { 'gh pr list': { status: 0, stdout: '[{"number":3,"headRefName":"claude/y-k9"}]' } }],
+    ['an adult bird AT its cap', { 'gh pr list': { status: 0, stdout: JSON.stringify(atCap) } }],
+    ['a junior bird at its cap of one', { 'git rev-parse': { status: 0, stdout: 'claude/x-cr1\n' }, 'gh pr list': { status: 0, stdout: '[{"number":3,"headRefName":"claude/y-cr1"}]' } }],
     ['an unreadable PR list', { 'gh pr list': { status: 1, stdout: '' } }],
     ['a PR list that is not JSON', { 'gh pr list': { status: 0, stdout: 'oops' } }],
     ['a failed fetch', { 'git fetch': { status: 1, stdout: '' } }],
@@ -232,7 +249,15 @@ export function selftest() {
     const d = drive(over, opts);
     ok(d.r.code === 2 && !d.sent, `${name} refuses, and nothing left the machine`);
   }
-  ok(drive({ 'gh pr list': { status: 0, stdout: '[{"number":3,"headRefName":"claude/y-k9"}]' } }, { second: true }).r.code === 0, '--second passes over the one-PR rule');
+  ok(drive({ 'gh pr list': { status: 0, stdout: JSON.stringify(atCap) } }, { second: true }).r.code === 0, '--second passes over the cap');
+  /* UNDER the cap is the case the one-PR rule could not express: an adult bird at four open PRs
+     opens the fifth. A cap read as `mine.length` against 1 refused here. */
+  ok(drive({ 'gh pr list': { status: 0, stdout: JSON.stringify(atCap.slice(1)) } }).r.code === 0, 'an adult bird under its cap opens the next PR');
+  ok(
+    drive({ 'gh pr list': { status: 0, stdout: JSON.stringify(atCap.map((p) => ({ ...p, headRefName: `${p.headRefName}-osp` }))) } }).r.code === 0,
+    'CONTROL: another coder at its cap blocks nothing'
+  );
+  ok(/cap for suffix `k9` is 5/.test(drive({ 'gh pr list': { status: 0, stdout: JSON.stringify(atCap) } }).r.why || ''), 'the refusal names the suffix and the cap');
   const dry = drive({}, { dry: true });
   ok(dry.r.code === 0 && !dry.sent && dry.ran.includes('compliance'), '--dry-run runs every check and sends nothing');
   const rej = drive({ 'git push': { status: 1, stdout: '', stderr: 'non-fast-forward' } });
