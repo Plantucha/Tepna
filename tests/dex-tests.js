@@ -75243,7 +75243,7 @@
      (`20\d{2}`). This mirrors the SOURCE fn (not a copy) so it cannot drift, and drives the pick end-to-end. ════ */
     group('PpgDex app filename-stamp — anchored, all-digit serials (AUDIT-K)', 'ppgdex-app · dex-ingest · clock-contract', function (T) {
       var src = env.sources || {};
-      var appSrc = (env.sources || {})['ppgdex-app.js'] || '';
+      var appSrc = src['ppgdex-app.js'] || '';
       // source-mirror: lift the app's own fnameStampMs (2-space-indented closer; regex `{n}` quantifiers
       // never sit at a `\n  }` so the lazy match ends at the real close brace) and exercise it directly.
       var m = appSrc.match(/function fnameStampMs\(name\)\s*\{[\s\S]*?\n  \}/);
