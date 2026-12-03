@@ -53,6 +53,33 @@ window.evBadge = evBadge;
   // ════════════════════════════════════════════════════════════════════════
   //  PPGScope — interactive canvas
   // ════════════════════════════════════════════════════════════════════════
+  const HOLE_FILL = 'rgba(139,148,158,.16)';
+  const HOLE_TICK = 'rgba(248,81,73,.7)';
+  /* ∅ THE LOST SPANS OF ONE RECORDING, ON THE SAMPLE AXIS (Tern batch 72 A2). Pure and exported.
+     `coverage` is the DSP's `ppgCoverage` object: segment k starts at `t0Ms + (relSec[i] − relSec[0])·1000`
+     for the first sample i after a jump. So each segment after the first names one hole, and a binary
+     search finds its sample. `iAfter` is that first sample; `s0`/`s1` are the `relSec` values on either
+     side. A contiguous recording has `coverage === null` and no hole. */
+  function scopeHoles(relSec, coverage, t0Ms) {
+    const out = [];
+    if (!relSec || relSec.length < 2 || !coverage || !Array.isArray(coverage.segments) || coverage.segments.length < 2 || t0Ms == null || !isFinite(t0Ms)) return out;
+    const n = relSec.length,
+      base = relSec[0];
+    for (let k = 1; k < coverage.segments.length; k++) {
+      const sMs = coverage.segments[k] && coverage.segments[k].startMs;
+      if (sMs == null || !isFinite(sMs)) continue;
+      const target = base + (sMs - t0Ms) / 1000 - 1e-6;
+      let lo = 1,
+        hi = n;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (relSec[mid] < target) lo = mid + 1;
+        else hi = mid;
+      }
+      if (lo < n) out.push({ iAfter: lo, s0: relSec[lo - 1], s1: relSec[lo] });
+    }
+    return out;
+  }
   class PPGScope {
     constructor(canvas, mini) {
       this.canvas = canvas;
@@ -87,6 +114,15 @@ window.evBadge = evBadge;
       this.footSamp = r.footSamp || [];
       this.times = r.beatTimes || []; // systolic-peak times (sec)
       this.relSec = r.relSec;
+      /* ∅ THE HOLES ARE THE DSP'S, READ FROM `r.coverage` (Tern batch 72 A2). `ppgCoverage` cuts the
+         recording at every `relSec` jump past `TIME_GAP_STEPS` sample periods, and a hole is real time
+         in which no signal arrived. The scope reads that decision instead of a second threshold. */
+      this.holes = scopeHoles(r.relSec, r.coverage, r.t0Ms);
+      /* A NEW SESSION OWNS NO CACHED SCALE (Tern batch 72 A7). `_viewScale` caches by
+         `start|span|factor`, and a second session of the same length opens on the same key. Without
+         this reset, its first view drew with the y window of the first session. */
+      this._vsKey = null;
+      this._vs = null;
       this.sqi = r.sqi || [];
       this.motion = r.motion && r.motion.hasData ? r.motion : null;
       let ylo = 32767,
@@ -203,6 +239,11 @@ window.evBadge = evBadge;
       const secStart = this._secAt(start),
         secEnd = this._secAt(start + span),
         secSpan = secEnd - secStart || span / this.fs;
+      /* ∅ X IS TIME, THE SAME AXIS THE TICKS READ (Tern batch 72 A2). The trace used to place a sample
+         by its INDEX while the ticks and the motion overlay placed by `relSec`. Across a lost span
+         the two disagreed, and the pen ran straight over the hole. Every mark now reads `relSec`. */
+      const xAt = (samp) => padL + ((this._secAt(samp) - secStart) / secSpan) * plotW;
+      const holes = this.holes || [];
       // gridlines
       ctx.strokeStyle = C.grid;
       ctx.lineWidth = 1;
@@ -235,6 +276,20 @@ window.evBadge = evBadge;
           }
         }
       }
+      /* ∅ A LOST SPAN IS SHADED AND NAMED, never drawn through. The label states the length of the
+         hole when the hole is wide enough to carry it. */
+      for (const h of holes) {
+        if (h.s1 < secStart || h.s0 > secEnd) continue;
+        const hx0 = Math.max(padL, padL + ((h.s0 - secStart) / secSpan) * plotW),
+          hx1 = Math.min(padL + plotW, padL + ((h.s1 - secStart) / secSpan) * plotW);
+        ctx.fillStyle = HOLE_FILL;
+        ctx.fillRect(hx0, padT, Math.max(dpr, hx1 - hx0), plotH);
+        if (hx1 - hx0 > 70 * dpr) {
+          const gs = h.s1 - h.s0;
+          ctx.fillStyle = C.dim;
+          ctx.fillText('no signal ' + (gs >= 120 ? (gs / 60).toFixed(1) + ' min' : gs.toFixed(1) + ' s'), (hx0 + hx1) / 2, padT + 12 * dpr);
+        }
+      }
       // waveform via envelope — CLIPPED to the plot box: the window scale can leave a percentile-
       // clipped spike outside it, and the path must stop at the axis, not paint over it
       ctx.save();
@@ -248,10 +303,11 @@ window.evBadge = evBadge;
         const i0 = Math.max(0, Math.floor(start)),
           i1 = Math.min(this.N - 1, Math.ceil(start + span));
         let first = true;
+        const breakAt = new Set(holes.map((h) => h.iAfter));
         for (let i = i0; i <= i1; i++) {
-          const x = padL + ((i - start) / span) * plotW,
+          const x = xAt(i),
             y = sy(this.int16[i]);
-          if (first) {
+          if (first || breakAt.has(i)) {
             ctx.moveTo(x, y);
             first = false;
           } else ctx.lineTo(x, y);
@@ -262,7 +318,7 @@ window.evBadge = evBadge;
         const b0 = Math.max(0, Math.floor(start / f)),
           b1 = Math.min(env.mins.length - 1, Math.ceil((start + span) / f));
         for (let b = b0; b <= b1; b++) {
-          const x = padL + ((b * f - start) / span) * plotW;
+          const x = xAt(b * f);
           ctx.moveTo(x, sy(env.maxs[b]));
           ctx.lineTo(x, sy(env.mins[b]));
         }
@@ -273,7 +329,7 @@ window.evBadge = evBadge;
         for (let k = 0; k < this.peakSamp.length; k++) {
           const ps = this.peakSamp[k];
           if (ps < start || ps > start + span) continue;
-          const x = padL + ((ps - start) / span) * plotW;
+          const x = xAt(ps);
           const good = !this.sqi.length || this.sqi[k] >= 0.4;
           ctx.fillStyle = good ? C.amber : C.red;
           const yTop = sy(this.int16[Math.round(ps)] || 0) - 6 * dpr;
@@ -283,7 +339,7 @@ window.evBadge = evBadge;
           // foot tick
           const fsmp = this.footSamp[k];
           if (fsmp != null && fsmp >= start && fsmp <= start + span) {
-            const fx = padL + ((fsmp - start) / span) * plotW;
+            const fx = xAt(fsmp);
             ctx.strokeStyle = 'rgba(88,166,255,.6)';
             ctx.lineWidth = 1 * dpr;
             ctx.beginPath();
@@ -314,6 +370,9 @@ window.evBadge = evBadge;
         ctx.lineTo(px, sy(env.mins[b]));
       }
       ctx.stroke();
+      /* The mini-map runs on the sample index, so a hole has no width there. A tick marks each one. */
+      ctx.fillStyle = HOLE_TICK;
+      for (const h of this.holes || []) ctx.fillRect(Math.round((h.iAfter / this.N) * W), 0, 1, H);
       const x0 = (this.view.start / this.N) * W,
         x1 = ((this.view.start + this.view.span) / this.N) * W;
       ctx.fillStyle = 'rgba(88,166,255,.18)';
@@ -686,6 +745,7 @@ window.evBadge = evBadge;
 
   global.PPGUI = {
     PPGScope,
+    scopeHoles,
     lineChart,
     poincare,
     medianPulseChart,

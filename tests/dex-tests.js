@@ -106163,6 +106163,172 @@
     });
 
     group(
+      'PS-1 — the PpgDex scope places a sample by time and breaks at a lost span, and the drift charts break at a refused window',
+      'ppgdex-render · ppgdex-app · render-harness · absence',
+      function (T) {
+        /* Tern batch 72 A2, A3, A7. A2: the scope placed x by sample index while the ticks read `relSec`,
+         and the pen ran over a lost span. A7: a second session of the same length opened on the
+         cached y window of the first. A3: the drift charts filtered each refused window out, so
+         `lineChart` never saw the hole. */
+        var U = env.PPGUI;
+        if (!U || !U.PPGScope || typeof U.scopeHoles !== 'function' || typeof U.buildEnvelope !== 'function' || typeof U.lineChart !== 'function') {
+          T.skip('env.PPGUI.scopeHoles available', 'PPGUI not co-loaded in this runner');
+          return;
+        }
+        var fs = 50,
+          n1 = 500,
+          N = 1000,
+          t0Ms = Date.UTC(2026, 5, 10, 22, 0, 0),
+          i;
+        var relSec = new Float64Array(N),
+          flat = new Float64Array(N);
+        for (i = 0; i < N; i++) {
+          relSec[i] = i < n1 ? i / fs : 30 + i / fs; // a 30 s loss between sample 499 and sample 500
+          flat[i] = i / fs;
+        }
+        var cov =
+          env.PpgDex && typeof env.PpgDex.coverage === 'function'
+            ? env.PpgDex.coverage({ t0Ms: t0Ms, relSec: relSec, fs: fs })
+            : { segments: [{ startMs: t0Ms }, { startMs: t0Ms + (relSec[n1] - relSec[0]) * 1000 }] };
+        T.ok('the DSP coverage names two segments around the 30 s loss', !!(cov && cov.segments && cov.segments.length === 2), JSON.stringify(cov && cov.segments));
+        var holes = U.scopeHoles(relSec, cov, t0Ms);
+        T.eq('A2 · scopeHoles finds one hole, at the first sample after the jump', holes.length + '@' + (holes[0] && holes[0].iAfter), '1@' + n1);
+        T.ok('A2 · …and its edges are the relSec values on each side of the jump', !!holes[0] && holes[0].s0 === relSec[n1 - 1] && holes[0].s1 === relSec[n1], JSON.stringify(holes[0]));
+        T.eq('CONTROL · a contiguous recording (coverage null) has no hole', U.scopeHoles(flat, null, t0Ms).length, 0);
+        T.eq('CONTROL · with no t0Ms the scope claims no hole', U.scopeHoles(relSec, cov, null).length, 0);
+
+        function fakeCtx() {
+          var c = { ops: [], fillStyle: '' };
+          ['clearRect', 'beginPath', 'moveTo', 'lineTo', 'stroke', 'fillRect', 'fillText', 'save', 'restore', 'rect', 'clip', 'arc', 'fill', 'strokeRect'].forEach(function (k) {
+            c[k] = function () {
+              c.ops.push({ op: k, a: [].slice.call(arguments), fill: c.fillStyle });
+            };
+          });
+          return c;
+        }
+        var wave = new Int16Array(N);
+        for (i = 0; i < N; i++) wave[i] = Math.round(1000 * Math.sin((2 * Math.PI * i) / 40));
+        function drawn(rs, hs) {
+          var s = Object.create(U.PPGScope.prototype),
+            ctx = fakeCtx();
+          Object.assign(s, {
+            ctx: ctx,
+            canvas: { width: 1008, height: 200 },
+            fs: fs,
+            N: N,
+            int16: wave,
+            relSec: rs,
+            holes: hs,
+            factors: [1, 8, 64, 512, 4096],
+            pyr: { 1: null, 8: U.buildEnvelope(wave, 8) },
+            peakSamp: [],
+            footSamp: [],
+            sqi: [],
+            motion: null,
+            yLo: -2000,
+            yHi: 2000,
+            view: { start: 0, span: N - 1 }
+          });
+          s.draw();
+          var c = ctx.ops.findIndex(function (o) {
+            return o.op === 'clip';
+          });
+          var trace = [];
+          for (var k = c + 1; k < ctx.ops.length && ctx.ops[k].op !== 'stroke'; k++) trace.push(ctx.ops[k]);
+          return { ops: ctx.ops, moves: trace.filter((o) => o.op === 'moveTo'), lines: trace.filter((o) => o.op === 'lineTo') };
+        }
+        var g = drawn(relSec, holes),
+          secSpan = relSec[N - 1] - relSec[0],
+          xTime = 4 + ((relSec[n1] - relSec[0]) / secSpan) * 1000,
+          xIndex = 4 + (n1 / (N - 1)) * 1000;
+        T.eq('A2 · the trace lifts the pen at the hole: two subpaths', g.moves.length, 2);
+        T.ok(
+          'A2 · the first sample after the hole sits at its time, not at its index',
+          !!g.moves[1] && Math.abs(g.moves[1].a[0] - xTime) < 0.01 && Math.abs(xTime - xIndex) > 100,
+          'x=' + (g.moves[1] && g.moves[1].a[0]) + ' time=' + xTime + ' index=' + xIndex
+        );
+        var shade = g.ops.filter((o) => o.op === 'fillRect' && o.fill === 'rgba(139,148,158,.16)');
+        var xs0 = 4 + ((relSec[n1 - 1] - relSec[0]) / secSpan) * 1000;
+        T.ok(
+          'A2 · the hole is shaded from one edge to the other',
+          shade.length === 1 && Math.abs(shade[0].a[0] - xs0) < 0.01 && Math.abs(shade[0].a[0] + shade[0].a[2] - xTime) < 0.01,
+          JSON.stringify(shade.map((o) => o.a))
+        );
+        T.ok(
+          'A2 · …and named with its length',
+          g.ops.some((o) => o.op === 'fillText' && o.a[0] === 'no signal 30.0 s')
+        );
+        var c0 = drawn(flat, []);
+        T.eq('CONTROL · a contiguous recording draws one subpath', c0.moves.length, 1);
+        T.eq('CONTROL · …and no shaded hole', c0.ops.filter((o) => o.op === 'fillRect' && o.fill === 'rgba(139,148,158,.16)').length, 0);
+
+        /* A7 — the second session's first view takes its own scale. */
+        var s2 = Object.create(U.PPGScope.prototype);
+        Object.assign(s2, {
+          ctx: fakeCtx(),
+          canvas: { width: 1008, height: 200, getBoundingClientRect: () => ({ width: 1008, height: 200 }) },
+          mini: null,
+          mctx: null,
+          view: { start: 0, span: 0 }
+        });
+        var A = new Float64Array(2000),
+          B = new Float64Array(2000);
+        for (i = 0; i < 2000; i++) {
+          A[i] = (i < 1000 ? 1 : 1000) * Math.sin((2 * Math.PI * i) / 40);
+          B[i] = Math.sin((2 * Math.PI * i) / 40);
+        }
+        s2.setData({ fs: fs, disp: A, relSec: null });
+        var firstVs = s2._vs;
+        s2.setData({ fs: fs, disp: B, relSec: null });
+        var held = s2._vs,
+          parts = String(s2._vsKey).split('|').map(Number);
+        s2._vsKey = null;
+        var fresh = s2._viewScale(parts[0], parts[1], parts[2]);
+        T.ok('A7 · the first view of a second session draws with its own y window', !!held && held.lo === fresh.lo && held.hi === fresh.hi, JSON.stringify({ held: held, fresh: fresh }));
+        T.ok('CONTROL · the two sessions need different windows, so the leg can fail', !!firstVs && firstVs.hi !== fresh.hi, JSON.stringify({ first: firstVs, second: fresh }));
+
+        /* A3 — the drift charts get every window, with its null. The app runs in the browser lane only,
+         so this leg runs the real `renderMorph` body with stubbed elements. */
+        var appSrc = (env.sources || {})['ppgdex-app.js'] || '';
+        var a0 = appSrc.indexOf('  function renderMorph(r) {'),
+          a1 = appSrc.indexOf('\n  function renderMotion(', a0);
+        T.ok('the renderMorph body is readable', a0 >= 0 && a1 > a0);
+        if (!(a0 >= 0 && a1 > a0)) return;
+        var els = {};
+        var $ = function (id) {
+          return els[id] || (els[id] = { style: {}, innerHTML: '' });
+        };
+        var renderMorph = new Function('$', 'UI', 'evBadge', appSrc.slice(a0, a1) + '\nreturn renderMorph;')($, U, function () {
+          return '';
+        });
+        var win = [];
+        for (i = 0; i < 6; i++) win.push({ tMin: i * 5, ai: i === 3 ? null : 10 + i, pi: i === 3 ? null : 2 + (i * i) / 10 });
+        renderMorph({ morph: { delin: null, medianBeat: null, perWindow: win } });
+        /* The AI chart alone: the panel draws the PI chart after it. */
+        var html = (els.morphTrendBody ? els.morphTrendBody.innerHTML : '').split('Perfusion index drift')[0];
+        /* `lineChart` stamps a random gradient id per call, so the legs compare the path geometry. */
+        var geom = function (h) {
+          return (h.match(/ d="[^"]*"/g) || []).join('|');
+        };
+        var expect = U.lineChart(
+          win.map((w) => ({ x: w.tMin, y: w.ai })),
+          U.COLORS.amber,
+          { W: 680, H: 130, xfmt: (x) => x.toFixed(0) + 'm' }
+        );
+        T.ok('A3 · the AI drift chart is the chart of every window, the refused one included', !!geom(expect) && geom(html).indexOf(geom(expect)) >= 0, 'chart geometry not found in the panel');
+        var joined = U.lineChart(
+          win.filter((w) => w.ai != null).map((w) => ({ x: w.tMin, y: w.ai })),
+          U.COLORS.amber,
+          { W: 680, H: 130, xfmt: (x) => x.toFixed(0) + 'm' }
+        );
+        T.ok('CONTROL · the chart of the filtered windows differs, so the leg can fail', geom(joined) !== geom(expect) && geom(html).indexOf(geom(joined)) < 0, geom(joined).slice(0, 80));
+        els = {};
+        renderMorph({ morph: { delin: null, medianBeat: null, perWindow: win.map((w, k) => ({ tMin: w.tMin, ai: k < 2 ? w.ai : null, pi: null })) } });
+        T.eq('A3 · two measured windows of six draw no drift chart (the floor counts measured windows)', els.morphTrendCard && els.morphTrendCard.style.display, 'none');
+      }
+    );
+
+    group(
       'BADGE Item 17 · render chips, legends and series keys carry their registry disc (§🎫)',
       'cpapdex-render · glucodex-render · motiondex-render · ecgdex-render · pulsedex-render · hrvdex-render · badges',
       function (T) {
