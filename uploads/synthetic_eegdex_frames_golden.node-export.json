@@ -38,16 +38,22 @@
     "epochSec": 30,
     "hypnogram": [
       {
+        "epoch": 0,
         "tMs": 1767308400000,
         "stage": "wake",
-        "deepScore": 0
+        "deepScore": 0,
+        "absentReason": null
       },
       {
+        "epoch": 1,
         "tMs": 1767308430002,
         "stage": "wake",
-        "deepScore": 0
+        "deepScore": 0,
+        "absentReason": null
       }
     ],
+    "absentReasons": {},
+    "scoredEpochs": 2,
     "stageCounts": {
       "wake": 2,
       "light": 0,
@@ -133,6 +139,10 @@
     "analyzablePct": 100,
     "nUnscorable": 0,
     "nEpochs": 2,
+    "tailSec": 0,
+    "truncated": false,
+    "recordsRead": null,
+    "numRecords": null,
     "t0Reason": null,
     "channelRule": "first-electrode-in-packing-order",
     "channelCandidates": [

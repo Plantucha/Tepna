@@ -803,7 +803,13 @@
           : { kind: 'none', engine: null, id: null, sha16: null, err: 'no model file reached this node' },
       quality: {
         analyzablePct: +((100 * scored) / nEp).toFixed(1),
-        nUnscorable: nNull
+        nUnscorable: nNull,
+        /* THE EPOCHS THE STAGER NAMED, as a count beside `nEpochs` (Tern batch 52 C8). */
+        scoredEpochs: scored,
+        /* THE DROPPED TAIL (Tern batch 52 C7). `nEp` is the whole 30 s epochs, so the samples after
+           the last whole epoch reach no epoch, no band and no stage. The export states their span,
+           so a reader can tell a 29 s tail from a recording that ends on an epoch edge. */
+        tailSec: +((sig.length - nEp * spe) / fs).toFixed(3)
       }
     };
   }
@@ -1261,6 +1267,12 @@
       physMin: ch.physMin == null ? null : ch.physMin,
       physMax: ch.physMax == null ? null : ch.physMax,
       truncated: edf.truncated === true,
+      /* THE RECORD COUNTS BESIDE THE FLAG (Tern batch 52 C4). `numRecords` is the count the header
+         declares (or the count the file size gives when the header says -1), and `recordsRead` is
+         the whole records the reader decoded. A file cut from 1800 to 1200 records reads 1200 of
+         1800, so its export cannot pass for a complete 1200-record night. */
+      recordsRead: edf.recordsRead == null ? null : edf.recordsRead,
+      numRecords: edf.numRecords == null ? null : edf.numRecords,
       source: 'edf'
     };
   }
@@ -1630,6 +1642,14 @@
        says the amplitude unit is undeclared instead of asserting µV². */
     res.unit = frame.unit || null;
     res.durSec = +(sig.length / fs).toFixed(1);
+    /* ∅ · THE INGEST'S OWN COMPLETENESS FLAG, carried and never derived here (Tern batch 52 C4).
+       The EDF road sets it when the last data record is cut, and the raw Muse road sets it when the
+       stream lost records. A frame that declares no flag (a synthetic or a serialised frame) reads
+       `null`: nothing measured whether it is whole, so it is neither true nor false. The record
+       counts exist on the EDF road only. */
+    res.truncated = typeof frame.truncated === 'boolean' ? frame.truncated : null;
+    res.recordsRead = frame.recordsRead == null ? null : frame.recordsRead;
+    res.numRecords = frame.numRecords == null ? null : frame.numRecords;
     res.source = frame.source || null;
     /* EVERY LABEL THE FILE CARRIES, not only the one this node staged. The signal-quality table
        draws a column per channel, and a label this node did not read is a fact about the file that
@@ -2442,8 +2462,19 @@
            (`export-schema.js` declares no child projection for it), so this field needs no spine
            change. */
         hypnogram: hyp.map(function (e) {
-          return { tMs: e.tMs, stage: e.stage, deepScore: e.deepScore == null ? null : e.deepScore };
+          /* THE EPOCH INDEX AND THE REFUSAL TRAVEL WITH THE ROW (Tern batch 52 C5, C9). A row with
+             a null `tMs` (no start stamp) still says which epoch it is, and a null stage says why. */
+          return {
+            epoch: e.epoch == null ? null : e.epoch,
+            tMs: e.tMs,
+            stage: e.stage,
+            deepScore: e.deepScore == null ? null : e.deepScore,
+            absentReason: e.absentReason || null
+          };
         }),
+        /* THE REFUSAL TALLY (C5) and THE SCORED COUNT (C8) beside the series they count. */
+        absentReasons: summary.absentReasons || {},
+        scoredEpochs: summary.quality && summary.quality.scoredEpochs != null ? summary.quality.scoredEpochs : null,
         stageCounts: summary.stageCounts || null,
         tstHours: arch.TST == null ? null : arch.TST,
         sleepEfficiencyPct: arch.SE == null ? null : arch.SE,
@@ -2480,6 +2511,13 @@
         analyzablePct: summary.quality ? summary.quality.analyzablePct : null,
         nUnscorable: summary.quality ? summary.quality.nUnscorable : null,
         nEpochs: summary.nEpochs == null ? null : summary.nEpochs,
+        /* THE DROPPED TAIL, in seconds (C7). */
+        tailSec: summary.quality && summary.quality.tailSec != null ? summary.quality.tailSec : null,
+        /* THE INGEST'S COMPLETENESS (C4). These ride `quality` and not `recording` for the reason the
+           pick rule gives below: `recording` is scrubbed to an allow-list, and `quality` survives. */
+        truncated: summary.truncated == null ? null : summary.truncated,
+        recordsRead: summary.recordsRead == null ? null : summary.recordsRead,
+        numRecords: summary.numRecords == null ? null : summary.numRecords,
         /* The reason the start stamp is absent, beside the absence itself. */
         t0Reason: summary.t0Reason || null,
         /* THE PICK RULE rides `quality` and not `recording`: `export-schema.js` scrubs `recording` to an
