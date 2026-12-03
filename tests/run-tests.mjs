@@ -3937,6 +3937,19 @@ async function main() {
     HrvPaintEmptyScope: ctx.hrvPaintEmptyScope,
     HrvEmptyScopeMsg: ctx.HRV_EMPTY_SCOPE_MSG,
     HrvClearedIds: ctx.HRV_CLEARED_IDS,
+    /* §RN — the five HRVDex surface decisions Shrike named next (A3, A4, A7, A8, A10). Each one
+       is a hoisted pure function, and `HrvRegistry` rides along so a leg can read the tier the page
+       paints rather than the tier a label was expected to resolve to. */
+    HrvTableCountText: ctx.hrvTableCountText,
+    HrvTableCap: ctx.HRV_TABLE_CAP,
+    HrvFillFor: ctx.hrvFillFor,
+    HrvAbsentFill: ctx.HRV_ABSENT_FILL,
+    HrvPatDiagonal: ctx._patDiagonal,
+    HrvPatHeatHeader: ctx._patHeatHeader,
+    HrvPatPearson: ctx._patPearson,
+    HrvPatLabel: ctx._patLabel,
+    HrvPatMinPairs: ctx.PAT_MIN_PAIRS,
+    HrvHeatmapMetrics: ctx.HEATMAP_METRICS,
     OxySpo2NightCV: ctx.oxySpo2NightCV,
     /* §∅ — `spikeTimeline` is a PURE SVG builder, so the harness can drive the desaturation dot
        layer and read the discs it draws. That layer read a field no producer ever wrote, and no
