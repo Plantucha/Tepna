@@ -53520,7 +53520,11 @@
       // ── 3 · GUARDS RETURN NULL, NEVER THROW — the `||` guards read null.length as `&&`.
       T.eq('pdComputeResult(null) refuses, not throws', B.pdComputeResult(null), null);
       T.eq('_pdSeriesStats(null) refuses, not throws', B._pdSeriesStats(null), null);
-      T.eq('_pdNormalizeRRInput(null) normalizes to honest nulls', JSON.stringify(B._pdNormalizeRRInput(null)), '{"vals":null,"tsMs":null,"t0Ms":null,"offsetMin":null,"nAbsentIn":null}');
+      T.eq(
+        '_pdNormalizeRRInput(null) normalizes to honest nulls',
+        JSON.stringify(B._pdNormalizeRRInput(null)),
+        '{"vals":null,"tsMs":null,"t0Ms":null,"offsetMin":null,"nAbsentIn":null,"nBlocked":null}'
+      );
       /* ∅ ABSENCE IS NOT A BEAT, AND THE COUNT TRAVELS OUT OF BAND. `pdComputeResult` is published as
          `PulseDex.computeResult`, and its object road took `input.intervals` verbatim — where
          `artifactClean` read a null as out of range and REPLACED it with the local median, so an
@@ -79500,6 +79504,194 @@
         T.eq('HR Range · with the high end absent the card is neutral', (/^<div class="metric metric-primary ([a-z]*)"/.exec(noMax) || [])[1], '');
       }
     );
+
+    group('PulseDex windows and removals — each epoch states its span, each refused window its reason (Tern batch 55, PU-3)', 'pulsedex-dsp · absence · coverage · §∅', function (T) {
+      var P = env.PulseDex;
+      var pick = function (k) {
+        return P && (P[k] || (P._bare && P._bare[k]));
+      };
+      var windowAnalysis = pick('windowAnalysis'),
+        parseRRInput = pick('parseRRInput'),
+        pdComputeResult = pick('pdComputeResult'),
+        pdBuildNodeExport = pick('pdBuildNodeExport'),
+        normalize = pick('_pdNormalizeRRInput');
+      if (
+        typeof windowAnalysis !== 'function' ||
+        typeof pdComputeResult !== 'function' ||
+        typeof pdBuildNodeExport !== 'function' ||
+        typeof parseRRInput !== 'function' ||
+        typeof normalize !== 'function'
+      ) {
+        T.ok('PulseDex windowAnalysis / pdComputeResult / pdBuildNodeExport / parseRRInput available', false, 'not wired');
+        return;
+      }
+      /* A night of 300 s windows. `plan[w]` is the beat count the device delivered at the start of
+         window w, each beat 900 ms. Stamps place each beat, so a thin window stays a thin window. */
+      var T0 = Date.UTC(2026, 5, 10, 22, 0, 0);
+      var night = function (plan) {
+        var vals = [],
+          tsMs = [];
+        plan.forEach(function (n, w) {
+          for (var k = 0; k < n; k++) {
+            vals.push(900);
+            tsMs.push(T0 + w * 300000 + k * 900);
+          }
+        });
+        /* No `t0Ms`: the seam tripwire stays unarmed, so the beat gate alone decides each window. */
+        return { intervals: vals, tsMs: tsMs, t0Ms: null, offsetMin: null };
+      };
+      var secs = function (inp) {
+        return inp.tsMs.map(function (t) {
+          return (t - T0) / 1000;
+        });
+      };
+
+      // ── B3 · the window row states the seconds of signal it holds
+      var thin = night([20, 300, 20]);
+      var wa = windowAnalysis(thin.intervals, secs(thin), 300);
+      T.eq('three windows over the beat gate publish three rows', wa.wins.length, 3);
+      T.eq('a 20-beat window at 900 ms holds 18 s, and the row says 18', wa.wins[0].measuredSec, 18);
+      T.eq('a 300-beat window at 900 ms holds 270 s, and the row says 270', wa.wins[1].measuredSec, 270);
+      T.eq('the span is the sum of the intervals, to one decimal', windowAnalysis([901, 901, 901].concat(new Array(17).fill(900)), secs(night([20])), 300).wins[0].measuredSec, 18);
+      T.eq('…and a longer interval moves it', windowAnalysis(new Array(20).fill(1005), secs(night([20])), 300).wins[0].measuredSec, 20.1);
+      T.eq('no floor is set: the 18 s window still publishes its metrics', wa.wins[0].hr, 66.7);
+      T.eq('a night with every window over the gate lists no short window', JSON.stringify(wa.shortWins), '[]');
+
+      // ── B4 · a window under the gate is listed with its reason and its beat count
+      var mixed = night([20, 19, 0, 1, 20]);
+      var wm = windowAnalysis(mixed.intervals, secs(mixed), 300);
+      T.eq(
+        'two windows publish rows',
+        JSON.stringify(
+          wm.wins.map(function (w) {
+            return w.tMin;
+          })
+        ),
+        '[0,20]'
+      );
+      T.eq(
+        '19 beats is short-window, no beat is no-beats, one beat is short-window — each with its count',
+        JSON.stringify(wm.shortWins),
+        JSON.stringify([
+          { tMin: 5, reason: 'short-window', beats: 19 },
+          { tMin: 10, reason: 'no-beats', beats: 0 },
+          { tMin: 15, reason: 'short-window', beats: 1 }
+        ])
+      );
+      T.eq('the segment list still holds the published windows only', wm.segs.length, 2);
+
+      // ── the two lists reach the result and the export (the DSP road)
+      var plan = [];
+      for (var w = 0; w < 96; w++) plan.push(w === 1 ? 19 : w === 2 ? 0 : 20);
+      var res = pdComputeResult(night(plan));
+      T.ok('an 8 h night computes as a long record', !!(res && res.longRec && res.windows));
+      if (res && res.windows) {
+        T.eq('94 of the 96 windows publish a row', res.windows.length, 94);
+        T.eq('each row carries its measured span', res.windows[0].measuredSec, 18);
+        T.eq(
+          'the result lists the two refused windows',
+          JSON.stringify(res.shortWindows),
+          JSON.stringify([
+            { tMin: 5, reason: 'short-window', beats: 19 },
+            { tMin: 10, reason: 'no-beats', beats: 0 }
+          ])
+        );
+        var ex = pdBuildNodeExport(res, {});
+        T.eq('the export lists them in the recording block', JSON.stringify(ex.recording.shortWindows), JSON.stringify(res.shortWindows));
+        T.eq('each export epoch states its measured span', ex.timeseries.epochs[0].measuredSec, 18);
+        T.eq(
+          '…on every epoch row',
+          ex.timeseries.epochs.filter(function (e) {
+            return e.measuredSec === 18;
+          }).length,
+          94
+        );
+        var full = pdComputeResult(night(new Array(96).fill(20)));
+        T.eq('a night with no refused window publishes null on the result', full.shortWindows, null);
+        T.eq('…and no key in the export', 'shortWindows' in pdBuildNodeExport(full, {}).recording, false);
+        var bare = Object.assign({}, res.windows[0]);
+        delete bare.measuredSec;
+        T.eq('a window row from an older result exports a null span, never 0', pdBuildNodeExport(Object.assign({}, res, { windows: [bare] }), {}).timeseries.epochs[0].measuredSec, null);
+      }
+
+      // ── B5 · the two removal counts reach the export under their own names
+      var PPI_HDR = 'Phone Data RX timestamp;PP-interval [ms];error estimate [ms];blocker;contact;contact;hr [bpm]';
+      var rows = [];
+      for (var i = 0; i < 40; i++) {
+        var blocked = i === 7 || i === 19 || i === 31;
+        var s = String(i).padStart(2, '0');
+        rows.push('2026-08-09T22:01:' + s + '.000;' + (blocked ? 398 : 1000 + (i % 3)) + ';' + (blocked ? 30 : 10) + ';' + (blocked ? 1 : 0) + ';1;1;' + (blocked ? 0 : 60));
+      }
+      var parsed = parseRRInput(PPI_HDR + '\n' + rows.join('\n'));
+      T.eq('the parser blocks three intervals', parsed.nBlocked, 3);
+      var rb = pdComputeResult(parsed);
+      T.ok('the parsed record computes', !!rb);
+      if (rb) {
+        T.eq('the result carries the blocked count', rb.nBlocked, 3);
+        var eb = pdBuildNodeExport(rb, {});
+        T.eq('the export names the device-blocked count', eb.recording.nBlocked, 3);
+        T.eq('the export names the boundary drop, a measured 0 here', eb.recording.nAbsent, 0);
+        T.eq('the cleaner count stays beside them', eb.recording.artifactPct, rb.artifactPct);
+      }
+      var holes = new Array(40).fill(1000);
+      holes[5] = NaN;
+      holes[9] = null;
+      var rh = pdComputeResult(holes);
+      T.ok('a bare interval list computes', !!rh);
+      if (rh) {
+        var eh = pdBuildNodeExport(rh, {});
+        T.eq('two non-finite members are the boundary drop', eh.recording.nAbsent, 2);
+        T.eq('a bare list never passed the parser: its blocked count is null, not 0', eh.recording.nBlocked, null);
+        T.eq('the beat count explains itself: 38 beats and 2 absent', eh.recording.beats + eh.recording.nAbsent, 40);
+      }
+      T.eq('a measured zero blocked count stays 0', normalize({ intervals: holes, nBlocked: 0 }).nBlocked, 0);
+      T.eq('a count that is not a number is null', normalize({ intervals: holes, nBlocked: '3' }).nBlocked, null);
+      T.eq('a negative count is null', normalize({ intervals: holes, nBlocked: -1 }).nBlocked, null);
+      T.eq('a non-finite count is null', normalize({ intervals: holes, nBlocked: NaN }).nBlocked, null);
+      T.eq(
+        'a result from neither road exports null for both counts',
+        JSON.stringify([
+          pdBuildNodeExport(Object.assign({}, rh, { nBlocked: undefined, nAbsentIn: undefined }), {}).recording.nBlocked,
+          pdBuildNodeExport(Object.assign({}, rh, { nBlocked: undefined, nAbsentIn: undefined }), {}).recording.nAbsent
+        ]),
+        '[null,null]'
+      );
+
+      // ── the orchestrator road rebuilds the compute input from the frame: the count must cross
+      var SO = env.SignalOrchestrate;
+      if (SO && typeof SO.emitRRNodeExport === 'function') {
+        var seen = null;
+        var pw = {
+          PulseDex: {
+            compute: function (input) {
+              seen = input;
+              return {};
+            }
+          }
+        };
+        var frame = {
+          intervals: [1000, 1000],
+          tsMs: null,
+          t0Ms: null,
+          offsetMin: null,
+          provenance: { adapter: 'a', vendor: 'v', device: 'd' },
+          counts: { nRaw: 5, nUsable: 2, nBlocked: 3, timeRatio: null }
+        };
+        SO.emitRRNodeExport(frame, pw);
+        T.eq('emitRRNodeExport carries the frame count into the compute input', seen && seen.nBlocked, 3);
+        SO.emitRRNodeExport(Object.assign({}, frame, { counts: { nRaw: 2, nUsable: 2, nBlocked: 0, timeRatio: null } }), pw);
+        T.eq('…a measured 0 stays 0', seen && seen.nBlocked, 0);
+        SO.emitRRNodeExport(Object.assign({}, frame, { counts: null }), pw);
+        T.eq('…and a frame with no counts carries null', seen && seen.nBlocked, null);
+      } else T.skip('SignalOrchestrate.emitRRNodeExport unavailable');
+
+      // ── the app road builds its own result object: it must set the same two keys
+      var app = env.sources && env.sources['pulsedex-app.js'];
+      if (app) {
+        T.ok('the app result carries the parser count', /nBlocked: typeof parsed\.nBlocked === 'number' && isFinite\(parsed\.nBlocked\) \? parsed\.nBlocked : null,/.test(app));
+        T.ok('the app result lists its refused windows', /shortWindows: win && win\.shortWins && win\.shortWins\.length \? win\.shortWins : null,/.test(app));
+      } else T.skip('pulsedex-app.js source unavailable');
+    });
 
     group('SEAM-SIDECAR-NODE-COVERAGE §6.1 — the OxyDex export states its seam-sidecar channel as UNKNOWN', 'oxydex-dsp · clock-contract · absence · §∅', function (T) {
       var O = env.OxyDex;
