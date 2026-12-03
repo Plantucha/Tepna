@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="b8681d0afd79" data-compute-hash="1c762dcd0ec6"><head>
+<html lang="en" data-manifest-hash="efffe431b342" data-compute-hash="7f600400a4ca"><head>
 <!--
   Data Unifier.html — Tepna
   Copyright 2026 Michal Planicka
@@ -14,7 +14,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/Qad8vH+X7gN4Pa2IDGbnbECUamLVwxbp/cxcAF56nA=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-/pkHuM9hRMRMvVtxCx01ksyFJtfqrQ4Q7xGmVXeYjv8=' 'sha256-25xf3IdS1Flc9d6XLnt/O6BMl1u2/V1x/dgFC/FLt14=' 'sha256-2c3velFfSLNAC5jrCyn6cBTvi048ZOdXnJBmosvpvTE=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6vRsd8wVQoTSJKZCJmwjUOk0mO0dhv4yfkPzZA204MI=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-BQ2yU3Evsi10eKDlqNdjCZKV7gf50+Qu5e00R1euzs4=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-Ek9XwYfR95ZmnmKXfs9XwFDS+wD3KtfLvBM0iA3HVIM=' 'sha256-FUVU7Y1r3+KOeE96M26NSxydq1r+PINO6+V5WF1ciiM=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-GxKS1kDdGS9ahv8SnzOBcd7Jp7r6MuvRZajqVM3eZIc=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-OhpJ0jDjZiBYM4xw0laT8Hxxv3b6uluQLKCkUMD6MUA=' 'sha256-Rvr0MbtRxWaeEoFxtupMNSDrKLW+P5I8Lccx3cYaV1c=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-cLBYFI3J5H02pAUopcJ9doIXJSTGsqu+eC/Iu4LbI+k=' 'sha256-cumr3An7W+Q6iJlTfa/0x/W0WcDr47x/lyahofIzqPo=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-kbfSG5AxsWZZ3nUevlrC42KIeFI+t3HaR24CrL0dQ6Q=' 'sha256-lcm1xhl0+Lp5IehOhQQZBhxLp95vDFjIR865XoXVAzQ=' 'sha256-oI3TPO0THmY7rdfyfZHJQ2NhveTVnTmjUhOeKM7jHro=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-q+9Pi8P82VAsmuUsUZSYpk/lZhxNb3pOE67DCzZzKTA=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-tTzhAGZr8XDWCatqktaEGgkcUDJKeM0uxl4sTP0CI48=' 'sha256-ue5jC1ZE8hts/Lj1TVLQBBy65JRGd6RvCaTmYVUnXl4=' 'sha256-voG5FOxK9EscA+uaXp7M2jU1JtX/IItWxJB4xuUEhEg=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-yGiWN8RlPgsIc8wYmSD8pXkxnQJHE2qF99mEZ4jsgl8=' 'sha256-zxZGfeI+TZrfyflI7HDXfyq10hCWVjPCxcE2kCjze5A='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/Qad8vH+X7gN4Pa2IDGbnbECUamLVwxbp/cxcAF56nA=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-/pkHuM9hRMRMvVtxCx01ksyFJtfqrQ4Q7xGmVXeYjv8=' 'sha256-25xf3IdS1Flc9d6XLnt/O6BMl1u2/V1x/dgFC/FLt14=' 'sha256-2c3velFfSLNAC5jrCyn6cBTvi048ZOdXnJBmosvpvTE=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6vRsd8wVQoTSJKZCJmwjUOk0mO0dhv4yfkPzZA204MI=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-BQ2yU3Evsi10eKDlqNdjCZKV7gf50+Qu5e00R1euzs4=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-Ek9XwYfR95ZmnmKXfs9XwFDS+wD3KtfLvBM0iA3HVIM=' 'sha256-FUVU7Y1r3+KOeE96M26NSxydq1r+PINO6+V5WF1ciiM=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-GxKS1kDdGS9ahv8SnzOBcd7Jp7r6MuvRZajqVM3eZIc=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MKelWy1/eEo/H/XulzhTUIB5e8Jc7NAaGSInKenGb/c=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-OhpJ0jDjZiBYM4xw0laT8Hxxv3b6uluQLKCkUMD6MUA=' 'sha256-Rvr0MbtRxWaeEoFxtupMNSDrKLW+P5I8Lccx3cYaV1c=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-cLBYFI3J5H02pAUopcJ9doIXJSTGsqu+eC/Iu4LbI+k=' 'sha256-cumr3An7W+Q6iJlTfa/0x/W0WcDr47x/lyahofIzqPo=' 'sha256-diEPnnZL940DqJww+Wyv7Wolh9qLmpu1FFu9cXq1jsQ=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-kbfSG5AxsWZZ3nUevlrC42KIeFI+t3HaR24CrL0dQ6Q=' 'sha256-lcm1xhl0+Lp5IehOhQQZBhxLp95vDFjIR865XoXVAzQ=' 'sha256-oI3TPO0THmY7rdfyfZHJQ2NhveTVnTmjUhOeKM7jHro=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-q+9Pi8P82VAsmuUsUZSYpk/lZhxNb3pOE67DCzZzKTA=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-voG5FOxK9EscA+uaXp7M2jU1JtX/IItWxJB4xuUEhEg=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-yGiWN8RlPgsIc8wYmSD8pXkxnQJHE2qF99mEZ4jsgl8=' 'sha256-zxZGfeI+TZrfyflI7HDXfyq10hCWVjPCxcE2kCjze5A='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Data Unifier — Tepna universal ingest front-door</title>
 <style data-inline-src="inline:style:0">
@@ -23333,17 +23333,44 @@ __exports.HRVDex = window.HRVDex;
       ymx = -Infinity,
       xmn = Infinity,
       xmx = -Infinity;
+    /* A POINT WITH `y: null` IS A REFUSED WINDOW (Tern batch 69, A4). It keeps its place on the x
+       axis, so the gap has the width of the window, and it takes no part in the y scale. */
     for (const p of pts) {
-      if (p.y < ymn) ymn = p.y;
-      if (p.y > ymx) ymx = p.y;
       if (p.x < xmn) xmn = p.x;
       if (p.x > xmx) xmx = p.x;
+      if (p.y == null) continue;
+      if (p.y < ymn) ymn = p.y;
+      if (p.y > ymx) ymx = p.y;
     }
     if (ymx === ymn) ymx = ymn + 1;
     if (xmx === xmn) xmx = xmn + 1;
     const sx = (x) => P.l + ((x - xmn) / (xmx - xmn)) * (W - P.l - P.r);
     const sy = (y) => H - P.b - ((y - ymn) / (ymx - ymn)) * (H - P.t - P.b);
-    const line = pts.map((p, k) => (k ? 'L' : 'M') + sx(p.x).toFixed(1) + ' ' + sy(p.y).toFixed(1)).join(' ');
+    /* THE LINE BREAKS AT A REFUSED WINDOW. A join across it would draw a value for a stretch the
+       DSP refused to describe (§∅). Each run of published windows is its own subpath, and a run of
+       one window is drawn as a dot, because a subpath of one point has no stroke. */
+    const segs = [];
+    let dots = '',
+      pen = false,
+      runLen = 0,
+      last = null;
+    const flush = () => {
+      if (runLen === 1 && last) dots += `<circle cx="${sx(last.x).toFixed(1)}" cy="${sy(last.y).toFixed(1)}" r="1.8" fill="${color}"/>`;
+      runLen = 0;
+    };
+    for (const p of pts) {
+      if (p.y == null) {
+        flush();
+        pen = false;
+        continue;
+      }
+      segs.push((pen ? 'L' : 'M') + sx(p.x).toFixed(1) + ' ' + sy(p.y).toFixed(1));
+      pen = true;
+      runLen++;
+      last = p;
+    }
+    flush();
+    const line = segs.join(' ');
     const my = sy(medVal).toFixed(1);
     const xt = [];
     for (let h = Math.ceil(xmn / 60) * 60; h <= xmx; h += 60) xt.push(h);
@@ -23354,8 +23381,34 @@ __exports.HRVDex = window.HRVDex;
     <text x="${P.l - 6}" y="${(sy(ymx) + 4).toFixed(1)}" fill="#6F8096" font-size="9" text-anchor="end" font-family="IBM Plex Mono,monospace">${ymx.toFixed(0)}</text>
     <text x="${P.l - 6}" y="${(sy(ymn) + 4).toFixed(1)}" fill="#6F8096" font-size="9" text-anchor="end" font-family="IBM Plex Mono,monospace">${ymn.toFixed(0)}</text>
     ${xt.map((h) => `<text x="${sx(h).toFixed(1)}" y="${H - 8}" fill="#6F8096" font-size="9" text-anchor="middle" font-family="IBM Plex Mono,monospace">${(h / 60).toFixed(0)}h</text>`).join('')}
-    <path d="${line}" fill="none" stroke="${color}" stroke-width="1.6" stroke-linejoin="round"/>
+    <path d="${line}" fill="none" stroke="${color}" stroke-width="1.6" stroke-linejoin="round"/>${dots}
   </svg>`;
+  }
+
+  /* THE NIGHT TREND, WITH ITS REFUSED WINDOWS IN PLACE (Tern batch 69, A4). The window pass lists a
+     refused window on one of three lists — `clockSeamWindows`, `shortWindows`, `ectopicRunWindows` —
+     and `windows` holds the published rows only. A chart drawn from `windows` alone joins the two
+     neighbours of a refused window, and its caption counts the published rows as the whole night.
+     This merges the four lists on `tMin`. A refused window is a row with `reason` set and null
+     metrics; a published one has `reason: null`. `byReason` counts the refused rows per token, in
+     the order `hrvReason` uses. No list at all is `null` — an absent trend, not an empty one. */
+  function pdTrendSeries(r) {
+    if (!r || !Array.isArray(r.windows)) return null;
+    const rows = [];
+    for (const w of r.windows) rows.push({ tMin: w.tMin, reason: null, rmssd: w.rmssd, hr: w.hr });
+    const byReason = {};
+    let refused = 0;
+    for (const k of ['clockSeamWindows', 'ectopicRunWindows', 'shortWindows']) {
+      const list = Array.isArray(r[k]) ? r[k] : [];
+      for (const w of list) {
+        if (!w || w.tMin == null || !isFinite(w.tMin) || !w.reason) continue;
+        rows.push({ tMin: w.tMin, reason: String(w.reason), rmssd: null, hr: null });
+        byReason[w.reason] = (byReason[w.reason] || 0) + 1; // absence-ok: a tally starts at zero
+        refused++;
+      }
+    }
+    rows.sort((a, b) => a.tMin - b.tMin);
+    return { rows, published: r.windows.length, refused, total: r.windows.length + refused, byReason };
   }
 
   // ═══════════════════════════════════════════════════════════════════════════
@@ -24422,6 +24475,7 @@ __exports.HRVDex = window.HRVDex;
     classifyRecording,
     windowAnalysis,
     lineChartSVG,
+    pdTrendSeries,
     _pdPearson,
     _pdSeriesStats,
     compareIntervalSeries,
@@ -38425,7 +38479,12 @@ __exports.PpgDex = window.PpgDex;
   // Geometric Poincaré: SD1/SD2 computed directly from the rotated coordinates of the
   // SAME NN array that gets plotted — guarantees the ellipse matches the scatter cloud.
   // SD1 = SDSD/√2 (short axis, beat-to-beat), SD2 = √(2·SDNN² − SD1²) (long axis).
-  function poincareGeo(nn) {
+  /* §∅ — `skip[i]` governs the PAIR (i-1, i), the convention `rmssd`, `pnn50` and `nn50c` take.
+     SD1 is a PAIR statistic: it reads adjacency, so a gap-FILTERED array hands it the adjacency the
+     cut removed, and the fabricated pair enters the dispersion as a real beat-to-beat step. SD2
+     reads `std(base)`, a DISTRIBUTION over the intervals, so it takes the gap-free values; `base`
+     defaults to `nn` for a caller whose array already carries no gap interval. */
+  function poincareGeo(nn, skip, base) {
     const n = nn.length;
     /* REFUSE (§2.6). sd1/sd2 are `validated` tier, so a fabricated 0 here is a badged claim that
        beat-to-beat variability WAS measured and was zero — the strongest statement this file can
@@ -38434,12 +38493,17 @@ __exports.PpgDex = window.PpgDex;
     let ds = 0,
       dc = 0;
     for (let i = 1; i < n; i++) {
+      if (skip && skip[i]) continue;
       ds += nn[i] - nn[i - 1];
       dc++;
     }
+    /* REFUSE (§∅). The same argument the `n < 3` guard makes, now against the MEASURED pairs: one
+       surviving pair cannot define a dispersion either, and the sample SD divides by `dc - 1`. */
+    if (dc < 2) return { sd1: null, sd2: null };
     const dmean = ds / dc;
     let dvar = 0;
     for (let i = 1; i < n; i++) {
+      if (skip && skip[i]) continue;
       const d = nn[i] - nn[i - 1] - dmean;
       dvar += d * d;
     }
@@ -38448,7 +38512,8 @@ __exports.PpgDex = window.PpgDex;
     // its siblings. Negligible for large N; the fleet now agrees by construction.
     const sdsd = Math.sqrt(dvar / Math.max(1, dc - 1));
     const s1 = sdsd / Math.sqrt(2);
-    const sdnnv = /** @type {number} */ (std(nn)); // n >= 3 here (refused above), so the SD is measured
+    const _sdBase = base && base.length >= 3 ? base : nn;
+    const sdnnv = /** @type {number} */ (std(_sdBase)); // length >= 3 here (refused above), so the SD is measured
     const s2 = Math.sqrt(Math.max(0, 2 * sdnnv * sdnnv - s1 * s1));
     return { sd1: s1, sd2: s2 };
   }
@@ -39978,11 +40043,18 @@ __exports.PpgDex = window.PpgDex;
     return +(a.length / maxC).toFixed(2);
   }
 
-  function prsaCapacity(a, sign) {
+  /* §∅ — `spansGap[i]` marks element i as NOT an RR interval (the per-INTERVAL mask, not the
+     widened pair one). A PRSA window is five CONSECUTIVE intervals, so one dropout member makes the
+     window describe a stretch the heart never beat: it drags the anchor average toward the gap
+     length and the capacity with it. The window is dropped whole, and the capacity is the average
+     over the windows that were five real intervals. Every surviving window keeps its own adjacency,
+     which is why this takes the raw `a` with a mask and never a filtered array. */
+  function prsaCapacity(a, sign, spansGap) {
     const N = a.length,
       L = 2;
     const win = [];
     for (let i = L; i < N - L; i++) {
+      if (spansGap && (spansGap[i - 2] || spansGap[i - 1] || spansGap[i] || spansGap[i + 1] || spansGap[i + 2])) continue;
       const isAnchor = sign > 0 ? a[i] > a[i - 1] : a[i] < a[i - 1];
       if (!isAnchor) continue;
       if (Math.abs(a[i] - a[i - 1]) / a[i - 1] > 0.05) continue;
@@ -41929,6 +42001,19 @@ __exports.PpgDex = window.PpgDex;
     // The removed spans, kept so the longest one can be published UNDER ITS OWN NAME rather than
     // inside `maxRR`, where a reader took it for the longest heartbeat interval.
     const _cutRR = nnSpansGap.some((v) => v) ? nn.filter((_, i) => nnSpansGap[i]) : [];
+    /* §∅ — the per-PAIR splice mask OF `_rrOnly`. Element j of the filtered array follows element
+       j-1 across a removed interval whenever their original indices are not adjacent, so the pair
+       (j-1, j) is an adjacency the filter fabricated. `_rrOnly` answers a DISTRIBUTION question on
+       its own; a PAIR statistic reading it needs this mask beside it. */
+    const _rrSplice = [];
+    if (nnSpansGap.some((v) => v)) {
+      let _prevKept = -2;
+      for (let i = 0; i < nn.length; i++) {
+        if (nnSpansGap[i]) continue;
+        _rrSplice.push(_prevKept === i - 1 ? 0 : 1);
+        _prevKept = i;
+      }
+    }
     const _base = _rrOnly.length >= 2 ? _rrOnly : nn; // never let the omission empty the record
     const meanRR = mean(_base),
       sdnn = /** @type {number} */ (std(_base)), // _base holds >= 2 values: N >= 12 above, and the gap-free set only replaces nn when it has >= 2
@@ -42068,6 +42153,10 @@ __exports.PpgDex = window.PpgDex;
     // representative window for advanced metrics (epoch with rmssd closest to median)
     let repSeg = nn,
       repT = tt,
+      /* §∅ — the DEFAULT `repSeg` is the gap-CARRYING `nn`, so its pair mask is `_gapPair` and its
+         distribution base is `_base`. An adopted window replaces both below. */
+      repSplice = _gapPair,
+      repBase = _base,
       repTMin = null,
       repIdx = null;
     if (epochs.length >= 3) {
@@ -42097,17 +42186,29 @@ __exports.PpgDex = window.PpgDex;
       const w0 = (found ? epochs[bi] : epochs[0]).tMin * 60,
         w1 = w0 + 300,
         seg = [],
-        segT = [];
+        segT = [],
+        segSplice = [];
+      /* §∅ — `seg` drops a non-interval, which splices the two beats that sat on either side of it.
+         `segSplice` marks the element that lands after such a drop, so a pair statistic reading
+         `seg` can exclude the adjacency this loop fabricated. */
+      let _segCut = false;
       for (let i = 0; i < N; i++) {
-        if (nnSpansGap[i]) continue; // §∅ — not an RR interval (see epochEngine)
+        if (nnSpansGap[i]) {
+          _segCut = true;
+          continue; // §∅ — not an RR interval (see epochEngine)
+        }
         if (tt[i] >= w0 && tt[i] < w1) {
           seg.push(nn[i]);
           segT.push(tt[i]);
+          segSplice.push(_segCut ? 1 : 0);
         }
+        _segCut = false;
       }
       if (found && seg.length >= 20) {
         repSeg = seg;
         repT = segT;
+        repSplice = segSplice;
+        repBase = seg;
         repTMin = epochs[bi].tMin;
         repIdx = bi;
       }
@@ -42207,14 +42308,23 @@ __exports.PpgDex = window.PpgDex;
     // ∅ The HRV triangular index is a HISTOGRAM over RR intervals, so a 74 s absence is not one of
     // its bins — the same argument `meanRR`/`sdnn` make from `_base` 300 lines above.
     const triIdx = triangularIndex(_base);
-    const dc = prsaCapacity(nn, 1),
-      ac = prsaCapacity(nn, -1);
+    const dc = prsaCapacity(nn, 1, nnSpansGap),
+      ac = prsaCapacity(nn, -1, nnSpansGap);
     const frag = fragmentation(nn, nnSpansGap) || { pip: null, ials: null, pss: null };
     // Poincaré — geometric SD1/SD2 from the exact array that gets plotted.
     // Overnight: use the representative 5-min window (standard short-term Poincaré, norms apply);
     // shorter records: use the whole NN series. Guarantees ellipse == cloud.
-    const poincareNN = longRec && repSeg.length >= 20 ? repSeg : _rrOnly; // §∅ — `_rrOnly`, never the gap-carrying `nn`
-    const pg = poincareGeo(poincareNN);
+    /* §∅ — the plotted array travels with its own pair mask. The whole-record branch plots the
+       gap-free `_rrOnly`, whose splices `_rrSplice` names; the representative branch plots `repSeg`,
+       which is a gap-free window when one was adopted and the gap-carrying `nn` when none was. Both
+       branches hand the renderer the mask, so no drawn point stands on a dropout and the ellipse
+       keeps describing the cloud the reader sees. */
+    const _pcRep = longRec && repSeg.length >= 20;
+    const poincareNN = _pcRep ? repSeg : _rrOnly;
+    const poincareSplice = _pcRep ? repSplice : _rrSplice;
+    const pg = poincareGeo(poincareNN, poincareSplice, _pcRep ? repBase : _rrOnly);
+    let _pcCut = 0;
+    for (let i = 1; i < poincareNN.length; i++) if (poincareSplice[i]) _pcCut++;
     /* `.toFixed` on a refusal would throw, and `+null` would silently become 0 — the fabrication
        re-entering one line after the guard that removed it. Carry the null through. */
     const sd1v = pg.sd1 == null ? null : +pg.sd1.toFixed(2),
@@ -42575,7 +42685,9 @@ __exports.PpgDex = window.PpgDex;
       sd1sd2: sd1v == null || sd2v == null || sd2v < ECG_SD2_MIN_MS ? null : +(sd1v / sd2v).toFixed(3),
       ellArea: sd1v == null || sd2v == null ? null : +(Math.PI * sd1v * sd2v).toFixed(0),
       poincareNN,
-      poincareRep: longRec && repSeg.length >= 20,
+      poincareSplice,
+      poincarePairsCut: _pcCut,
+      poincareRep: _pcRep,
       poincareRepTMin: repTMin,
       poincareRepIdx: repIdx,
       // frequency
@@ -44380,6 +44492,7 @@ __exports.PpgDex = window.PpgDex;
           representativeWindow: r.poincareRep,
           representativeEpochIndex: r.poincareRepIdx ?? null,
           representativeEpochTMin: r.poincareRepTMin ?? null,
+          pairsExcludedForGaps: r.poincarePairsCut ?? null,
           representativeWindowNote: r.poincareRep ? 'SD1/SD2 from the rep 5-min epoch (index/tMin given) so another node can reconstruct which window was plotted' : 'whole-record NN'
         },
         frequency: {
@@ -44917,6 +45030,7 @@ __exports.PpgDex = window.PpgDex;
     /* Exported so their refusal guards are directly assertable. Additive only — no existing caller
        reaches them through this surface, and the internal call sites are unchanged. */
     poincareGeo,
+    prsaCapacity,
     epochEngine, // §∅ epoch gap-exclusion + seam refusal, gated directly
     placeRecordedSeams, // SEAM-SIDECAR-CONSUMPTION §4 — box-recorded seams onto this node's beat axis
     ecgDriftProfile: _ecgDriftProfile, // §3d drift strip — exported so the step, spike and no-reference arms are gateable without a 900 s text fixture

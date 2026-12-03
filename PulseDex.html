@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="fa8be2595400" data-compute-hash="121bfdbef435"><head>
+<html lang="en" data-manifest-hash="e457a5416d5d" data-compute-hash="47caa701a46b"><head>
 <!--
   PulseDex.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6YANY+MsJpTxdGuAR5SON7eQjiBGY7bbKMKM/Bwg/k0=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-Neb9Ao2fQtw7fSYWHVewqYoeTXN8kk2UZU1P1gbePQQ=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Uh5382E++cpj6yleTAC5NlVxoP0AXl/385iBbTIw3T0=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-fnC+ioxTS9fxFWBIjoaE9KM7AIymubpHdh+xNvh4Its=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-kbfSG5AxsWZZ3nUevlrC42KIeFI+t3HaR24CrL0dQ6Q=' 'sha256-odWNP3A45HPWdNK0jGlUE+XW4BEm7zHqjx3iczKPBW8=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0=' 'sha256-ue5jC1ZE8hts/Lj1TVLQBBy65JRGd6RvCaTmYVUnXl4=' 'sha256-xbmeVVbrKAkCqY1uvdal4k8umFkIwBMI/kNR839eFIs='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+Of3T016PpK7HJeo9ETYuU9m1lAjaAbFf81CJCLiaz8=' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6YANY+MsJpTxdGuAR5SON7eQjiBGY7bbKMKM/Bwg/k0=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-Neb9Ao2fQtw7fSYWHVewqYoeTXN8kk2UZU1P1gbePQQ=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Uh5382E++cpj6yleTAC5NlVxoP0AXl/385iBbTIw3T0=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-diEPnnZL940DqJww+Wyv7Wolh9qLmpu1FFu9cXq1jsQ=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-kbfSG5AxsWZZ3nUevlrC42KIeFI+t3HaR24CrL0dQ6Q=' 'sha256-o0vYxk4h0HWtUTH/TB25uKJqWx/bZ57xuSM5DKbFeH4=' 'sha256-odWNP3A45HPWdNK0jGlUE+XW4BEm7zHqjx3iczKPBW8=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PulseDex — Raw RR Analyzer · v3.4.0</title>
@@ -9621,17 +9621,44 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
       ymx = -Infinity,
       xmn = Infinity,
       xmx = -Infinity;
+    /* A POINT WITH `y: null` IS A REFUSED WINDOW (Tern batch 69, A4). It keeps its place on the x
+       axis, so the gap has the width of the window, and it takes no part in the y scale. */
     for (const p of pts) {
-      if (p.y < ymn) ymn = p.y;
-      if (p.y > ymx) ymx = p.y;
       if (p.x < xmn) xmn = p.x;
       if (p.x > xmx) xmx = p.x;
+      if (p.y == null) continue;
+      if (p.y < ymn) ymn = p.y;
+      if (p.y > ymx) ymx = p.y;
     }
     if (ymx === ymn) ymx = ymn + 1;
     if (xmx === xmn) xmx = xmn + 1;
     const sx = (x) => P.l + ((x - xmn) / (xmx - xmn)) * (W - P.l - P.r);
     const sy = (y) => H - P.b - ((y - ymn) / (ymx - ymn)) * (H - P.t - P.b);
-    const line = pts.map((p, k) => (k ? 'L' : 'M') + sx(p.x).toFixed(1) + ' ' + sy(p.y).toFixed(1)).join(' ');
+    /* THE LINE BREAKS AT A REFUSED WINDOW. A join across it would draw a value for a stretch the
+       DSP refused to describe (§∅). Each run of published windows is its own subpath, and a run of
+       one window is drawn as a dot, because a subpath of one point has no stroke. */
+    const segs = [];
+    let dots = '',
+      pen = false,
+      runLen = 0,
+      last = null;
+    const flush = () => {
+      if (runLen === 1 && last) dots += `<circle cx="${sx(last.x).toFixed(1)}" cy="${sy(last.y).toFixed(1)}" r="1.8" fill="${color}"/>`;
+      runLen = 0;
+    };
+    for (const p of pts) {
+      if (p.y == null) {
+        flush();
+        pen = false;
+        continue;
+      }
+      segs.push((pen ? 'L' : 'M') + sx(p.x).toFixed(1) + ' ' + sy(p.y).toFixed(1));
+      pen = true;
+      runLen++;
+      last = p;
+    }
+    flush();
+    const line = segs.join(' ');
     const my = sy(medVal).toFixed(1);
     const xt = [];
     for (let h = Math.ceil(xmn / 60) * 60; h <= xmx; h += 60) xt.push(h);
@@ -9642,8 +9669,34 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
     <text x="${P.l - 6}" y="${(sy(ymx) + 4).toFixed(1)}" fill="#6F8096" font-size="9" text-anchor="end" font-family="IBM Plex Mono,monospace">${ymx.toFixed(0)}</text>
     <text x="${P.l - 6}" y="${(sy(ymn) + 4).toFixed(1)}" fill="#6F8096" font-size="9" text-anchor="end" font-family="IBM Plex Mono,monospace">${ymn.toFixed(0)}</text>
     ${xt.map((h) => `<text x="${sx(h).toFixed(1)}" y="${H - 8}" fill="#6F8096" font-size="9" text-anchor="middle" font-family="IBM Plex Mono,monospace">${(h / 60).toFixed(0)}h</text>`).join('')}
-    <path d="${line}" fill="none" stroke="${color}" stroke-width="1.6" stroke-linejoin="round"/>
+    <path d="${line}" fill="none" stroke="${color}" stroke-width="1.6" stroke-linejoin="round"/>${dots}
   </svg>`;
+  }
+
+  /* THE NIGHT TREND, WITH ITS REFUSED WINDOWS IN PLACE (Tern batch 69, A4). The window pass lists a
+     refused window on one of three lists — `clockSeamWindows`, `shortWindows`, `ectopicRunWindows` —
+     and `windows` holds the published rows only. A chart drawn from `windows` alone joins the two
+     neighbours of a refused window, and its caption counts the published rows as the whole night.
+     This merges the four lists on `tMin`. A refused window is a row with `reason` set and null
+     metrics; a published one has `reason: null`. `byReason` counts the refused rows per token, in
+     the order `hrvReason` uses. No list at all is `null` — an absent trend, not an empty one. */
+  function pdTrendSeries(r) {
+    if (!r || !Array.isArray(r.windows)) return null;
+    const rows = [];
+    for (const w of r.windows) rows.push({ tMin: w.tMin, reason: null, rmssd: w.rmssd, hr: w.hr });
+    const byReason = {};
+    let refused = 0;
+    for (const k of ['clockSeamWindows', 'ectopicRunWindows', 'shortWindows']) {
+      const list = Array.isArray(r[k]) ? r[k] : [];
+      for (const w of list) {
+        if (!w || w.tMin == null || !isFinite(w.tMin) || !w.reason) continue;
+        rows.push({ tMin: w.tMin, reason: String(w.reason), rmssd: null, hr: null });
+        byReason[w.reason] = (byReason[w.reason] || 0) + 1; // absence-ok: a tally starts at zero
+        refused++;
+      }
+    }
+    rows.sort((a, b) => a.tMin - b.tMin);
+    return { rows, published: r.windows.length, refused, total: r.windows.length + refused, byReason };
   }
 
   // ═══════════════════════════════════════════════════════════════════════════
@@ -10710,6 +10763,7 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
     classifyRecording,
     windowAnalysis,
     lineChartSVG,
+    pdTrendSeries,
     _pdPearson,
     _pdSeriesStats,
     compareIntervalSeries,
@@ -10764,7 +10818,7 @@ __exports.PulseDex = window.PulseDex;
 // ESM-MIGRATION Phase 4: explicit DSP-helper imports — destructured from the namespace's
 // _bare surface (the app shell sets __DEX_NAMESPACED__, so the bare-global spray no longer
 // runs on this page; every DSP helper this module uses is named here, import-style).
-const { fmtClock, vo2Adj, altitudeVO2, lineChartSVG, triIdxGrade } = window.PulseDex._bare;
+const { fmtClock, vo2Adj, altitudeVO2, lineChartSVG, pdTrendSeries, triIdxGrade } = window.PulseDex._bare;
 
 // ── evidence badge hook (System-Cohesion) — resolves a badge from a rendered
 // label via PulseRegistry (pulsedex-registry.js). Zero-touch; safe no-op if the
@@ -10909,6 +10963,17 @@ function renderContext(r) {
 }
 
 // ─── RENDER NIGHT-TREND GRAPHS ─────────────────────────────────────────────────
+/* The window count of the trend caption. With no refused window it reads "36 × 5-min windows", the
+   text it always had. With one it reads "34 of 36 × 5-min windows · 2 refused (1 clock-seam,
+   1 ectopic-run)", so a reader sees that the line has gaps and why. */
+function pdTrendCaption(tr) {
+  if (!tr.refused) return tr.published + ' × 5-min windows';
+  const why = Object.keys(tr.byReason)
+    .map((k) => tr.byReason[k] + ' ' + escapeHTML(k))
+    .join(', ');
+  return tr.published + ' of ' + tr.total + ' × 5-min windows · ' + tr.refused + ' refused (' + why + ')';
+}
+
 function renderGraphs(r) {
   const wrap = document.getElementById('graphWrap'),
     sl = document.getElementById('slGraph');
@@ -10918,11 +10983,14 @@ function renderGraphs(r) {
     sl.style.display = 'none';
     return;
   }
-  const rmPts = r.windows.map((w) => ({ x: w.tMin, y: w.rmssd }));
-  const hrPts = r.windows.map((w) => ({ x: w.tMin, y: w.hr }));
+  /* A4: a refused window stays on the axis as a point with no value, so the line breaks there, and
+     the caption states the published windows against all of them and names each refusal. */
+  const tr = pdTrendSeries(r);
+  const rmPts = tr.rows.map((w) => ({ x: w.tMin, y: w.rmssd }));
+  const hrPts = tr.rows.map((w) => ({ x: w.tMin, y: w.hr }));
   wrap.innerHTML = `
     <div class="graph-card">
-      <h4>${evBadge('rMSSD')}rMSSD across the night <span class="gc-sub">median ${r.dispRm} ms · ${r.windows.length} × 5-min windows</span></h4>
+      <h4>${evBadge('rMSSD')}rMSSD across the night <span class="gc-sub">median ${r.dispRm} ms · ${pdTrendCaption(tr)}</span></h4>
       ${lineChartSVG(rmPts, '#3DE0D0', r.dispRm)}
     </div>
     <div class="graph-card">
@@ -11538,6 +11606,7 @@ try {
     window.PulseDex.reviewView = pulseReviewView;
     window.PulseDex.renderReview = pulseRenderReview;
     window.PulseDex.tanakaHRmax = tanakaHRmax; // §RN render-harness: testable Tanaka HRmax
+    window.PulseDex.trendCaption = pdTrendCaption; // §RN render-harness: the trend's window count
   }
 } catch (_rvx) {}
 
@@ -11550,6 +11619,7 @@ Object.assign(window, {
   reRender,
   renderContext,
   renderGraphs,
+  pdTrendCaption,
   renderANS,
   renderTable,
   wtRowObj,
@@ -16533,6 +16603,9 @@ altitude factor then sat at 1 without saying whether a height was entered at all
     /* B5: the parser's device-blocked count travels to the export. This road parses text, and the
        parser emits finite intervals only, so no boundary drop is measured here (null, §∅). */
     nBlocked: typeof parsed.nBlocked === 'number' && isFinite(parsed.nBlocked) ? parsed.nBlocked : null,
+    /* A4: the window pass on this road refuses a window over a seam, and the result must list it,
+       as the export road does. Without the list the trend cannot show where the window was. */
+    clockSeamWindows: win && win.seamWins && win.seamWins.length ? win.seamWins : null,
     shortWindows: win && win.shortWins && win.shortWins.length ? win.shortWins : null,
     ectopicRunWindows: win && win.runWins && win.runWins.length ? win.runWins : null,
     health,
