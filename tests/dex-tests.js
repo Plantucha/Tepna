@@ -80300,10 +80300,16 @@
       var pdTrendSeries = B.pdTrendSeries,
         lineChartSVG = B.lineChartSVG,
         caption = P && P.trendCaption;
-      if (typeof pdTrendSeries !== 'function' || typeof lineChartSVG !== 'function' || typeof caption !== 'function') {
-        T.ok('PulseDex._bare.pdTrendSeries / lineChartSVG and PulseDex.trendCaption available', false, 'not wired');
+      if (typeof pdTrendSeries !== 'function' || typeof lineChartSVG !== 'function') {
+        T.ok('PulseDex._bare.pdTrendSeries / lineChartSVG available', false, 'not wired');
         return;
       }
+      // `trendCaption` is published by pulsedex-render.js. The browser lane runs that file in iframe
+      // rigs only, so there the caption assertions SKIP by name; the Node lane executes it headless.
+      var capEq = function (name, tr, want) {
+        if (typeof caption === 'function') T.eq(name, caption(tr), want);
+        else T.skip(name, 'Node-lane only (run-tests.mjs executes pulsedex-render.js headless); the browser lane runs it in iframe rigs');
+      };
       var win = function (tMin, rmssd, hr) {
         return { tMin: tMin, rmssd: rmssd, hr: hr };
       };
@@ -80318,7 +80324,7 @@
       var clean = { windows: [win(0, 40, 60), win(5, 42, 61), win(10, 44, 62), win(15, 46, 63)], clockSeamWindows: null, shortWindows: null, ectopicRunWindows: null };
       var tClean = pdTrendSeries(clean);
       T.eq('a clean night counts 4 published of 4, and no refusal', [tClean.published, tClean.total, tClean.refused, JSON.stringify(tClean.byReason)].join('/'), '4/4/0/{}');
-      T.eq('a clean night keeps the caption it had', caption(tClean), '4 × 5-min windows');
+      capEq('a clean night keeps the caption it had', tClean, '4 × 5-min windows');
       var dClean = dOf(
         lineChartSVG(
           tClean.rows.map(function (w) {
@@ -80362,9 +80368,9 @@
       );
       T.eq('the series counts 5 published of 9 windows, 4 refused', [tr.published, tr.total, tr.refused].join('/'), '5/9/4');
       T.eq('each reason has its own count', JSON.stringify(tr.byReason), JSON.stringify({ 'clock-seam': 1, 'ectopic-run': 1, 'short-window': 1, 'no-beats': 1 }));
-      T.eq(
+      capEq(
         '🔴 the caption states the published windows against all of them and names each refusal',
-        caption(tr),
+        tr,
         '5 of 9 × 5-min windows · 4 refused (1 clock-seam, 1 ectopic-run, 1 short-window, 1 no-beats)'
       );
       var two = pdTrendSeries({
@@ -80374,7 +80380,7 @@
           { tMin: 25, reason: 'clock-seam', seams: 2, beats: 300 }
         ]
       });
-      T.eq('two windows with one reason are one count of 2', caption(two), '4 of 6 × 5-min windows · 2 refused (2 clock-seam)');
+      capEq('two windows with one reason are one count of 2', two, '4 of 6 × 5-min windows · 2 refused (2 clock-seam)');
 
       // ── a row that names no minute or no reason is not drawn as a window
       var odd = pdTrendSeries({ windows: clean.windows, shortWindows: [{ tMin: null, reason: 'short-window', beats: 3 }, { tMin: 20, beats: 3 }, null] });
