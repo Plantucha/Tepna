@@ -144,6 +144,14 @@ import { CpapDsp } from './cpapdex-dsp.js';
     'unpaired-lane-pool': 'the pooled lanes differ in length, so the pairing is unknown',
     'too-few-paired-samples': 'fewer than three paired samples, so r is not estimable',
     'no-lane-variance': 'a lane holds one value, so r is undefined and never zero',
+    /* The five tokens the leak lane can write (Tern batch 111 A2, A3). The lane's absence, its
+       emptiness, its unit and the mask are four different facts, and each one printed as a bare
+       token before this. */
+    'no-leak-lane': 'the recording carries no leak channel',
+    'leak-lane-empty': 'the leak channel holds no sample, so no leak was measured',
+    'leak-unit-unstated': 'the leak channel states no unit, so L/min and L/s cannot be told apart',
+    'leak-unit-unrecognised': 'the leak channel states a unit this reader does not convert',
+    'no-mask-on-leak-sample': 'the mask was never on while the leak channel ran',
     unstated: 'the lane refused and stated no reason'
   };
   function _cpReason(token) {

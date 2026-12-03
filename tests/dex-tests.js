@@ -3823,6 +3823,120 @@
            mutant still answers 0/0;
          · `t90Pct`'s empty-array arm is unreachable — a lane with no valid sample is refused above it.
        ══════════════════════════════════════════════════════════════════════════════════════════════ */
+    /* ══ Tern batch 111 A1-A3 — a lane's LENGTH is not a sample, and a blank unit is not L/min ══
+       Three absences read as measurements before this group. The probe values are the report's own
+       (`/srv/shrike-outbox`, probes P2, P10, P12, P15-P18), re-measured here against the modules. */
+    group('CPAPDex absence — an empty flow lane, an unstated leak unit, an empty leak lane', 'cpapdex-dsp · cpapdex-render · §∅ · known-answer', function (T) {
+      var C = env.CpapDsp || env.CPAPDex;
+      if (!C || typeof C.detectBreaths !== 'function') {
+        T.skip('the CPAPDex DSP executes in this lane', 'env.CpapDsp absent');
+        return;
+      }
+      var FS = 25,
+        DUR = 60;
+      var sine = function (n, holes) {
+        var a = new Float64Array(n);
+        for (var i = 0; i < n; i++) a[i] = Math.sin((2 * Math.PI * i) / (FS * 4)); // 15 breaths/min
+        (holes || []).forEach(function (i) {
+          a[i] = NaN;
+        });
+        return a;
+      };
+      var mask = function (n) {
+        var m = new Uint8Array(n);
+        m.fill(1);
+        return m;
+      };
+      var N = FS * DUR;
+      var opts = { maskOn: mask(N), maskFs: FS };
+
+      /* A1 · P10 — every sample NaN. The old guard tested `data.length`, so the floor was NaN,
+         every comparison read false, and the night published a measured zero. */
+      var allNaN = new Float64Array(N);
+      allNaN.fill(NaN);
+      var rNaN = C.detectBreaths({ data: allNaN, fs: FS }, DUR, opts);
+      T.eq('A1 · a flow lane of only NaN counts no breath (it read 0 before)', rNaN.breathCount, null);
+      T.eq('A1 · …and no rate (it read 0.0 before)', rNaN.breathRate, null);
+      T.eq('A1 · …and no mask-on window (it read 600 s before)', rNaN.breathMaskOnSec, null);
+      T.eq('A1 · …and names the lane, not the rate', rNaN.breathRateReason, 'flow lane holds no finite sample');
+
+      /* CONTROL · a measured lane is untouched, and its export carries no new key. */
+      var rOk = C.detectBreaths({ data: sine(N), fs: FS }, DUR, opts);
+      T.eq('CONTROL · a clean 15/min lane still counts 15 breaths in the minute', rOk.breathCount, 15);
+      T.eq('CONTROL · …and states no reason', rOk.breathRateReason, undefined);
+      T.eq('CONTROL · …and carries no covered share, so a measured export does not move', rOk.breathFiniteShare, undefined);
+
+      /* A1 · one NaN in 1500 zeroed the whole count, because the floor and the detrend baseline
+         both carried it. The covered share annotates; the count stands. */
+      var rHole = C.detectBreaths({ data: sine(N, [700]), fs: FS }, DUR, opts);
+      T.ok('A1 · one non-finite sample leaves the breath count standing', rHole.breathCount >= 14 && rHole.breathCount !== null, 'count ' + rHole.breathCount);
+      T.eq('A1 · …and the count is within one breath of the clean lane', Math.abs(rHole.breathCount - rOk.breathCount) <= 1, true);
+      T.eq('A1 · …and the covered share travels beside it', rHole.breathFiniteShare, +((N - 1) / N).toFixed(3));
+      T.eq('A1 · …and a dropout annotates rather than refuses', rHole.breathRateReason, undefined);
+
+      /* A1 · the reason reached no reader: the session block copied four numbers and dropped it. */
+      var dspSrc = (env.sources || {})['cpapdex-dsp.js'];
+      if (dspSrc) {
+        T.ok(
+          'A1 · the session metrics block carries the detector’s reason through',
+          /metrics\.breathRateReason = breath\.breathRateReason/.test(dspSrc),
+          'the session block drops breathRateReason again'
+        );
+        T.ok('A1 · …and the covered share with it', /metrics\.breathFiniteShare = breath\.breathFiniteShare/.test(dspSrc), 'the covered share stops at the detector');
+        T.ok('A1 · the floor divides by the FINITE count, never the cell count', /noise = \(noise \/ nFinite\) \* 0\.15/.test(dspSrc), 'the noise floor reads every cell again');
+        T.ok('A1 · the detrend baseline divides by its own finite count', /var base = \(ps\[hi\] - ps\[lo\]\) \/ nBase/.test(dspSrc), 'the baseline divides by the window width again');
+      } else {
+        T.skip('A1 · the source legs', 'cpapdex-dsp.js source not in this lane');
+      }
+
+      /* A2 · P15-P18 — 0.5 L/s at every sample, one changed header field. */
+      var lane = function (dim) {
+        var o = { data: Float32Array.from([0.5, 0.5, 0.5, 0.5]) };
+        if (dim !== undefined) o.dim = dim;
+        return o;
+      };
+      T.eq('A2 · a blank unit converts nothing (it read 0.5 L/min before)', C.leakToLpm(lane('')), null);
+      T.eq('A2 · …and names the unstated unit', C.leakUnitReason(lane('')), 'leak-unit-unstated');
+      T.eq('A2 · an absent `dim` key refuses the same way', C.leakUnitReason(lane(undefined)), 'leak-unit-unstated');
+      T.eq('A2 · a unit this reader does not convert refuses', C.leakToLpm(lane('kg')), null);
+      T.eq('A2 · …and says which it was', C.leakUnitReason(lane('kg')), 'leak-unit-unrecognised');
+      T.eq('A2 · CONTROL · a stated L/s still reads 30 L/min', C.leakToLpm(lane('L/s'))[0], 30);
+      T.eq('A2 · CONTROL · a stated L/min is unchanged', C.leakToLpm(lane('L/min'))[0], 0.5);
+      T.eq('A2 · CONTROL · the spelled-out second converts too', C.leakToLpm(lane('l / sec'))[0], 30);
+      T.eq('A2 · CONTROL · a stated unit states no reason', C.leakUnitReason(lane('L/min')), null);
+      T.eq('A2 · a channel that is not there is the caller’s fact, not the unit’s', C.leakUnitReason(null), null);
+
+      /* A3 · P2, P12 — 300 mask-on pressure samples beside a leak lane with no sample. */
+      var press = new Float32Array(300);
+      press.fill(8);
+      var empty = C.computeMetrics(C.prepare({ t0Ms: 1780000000000, fs: 1, pressure: press, leak: new Float32Array(0) }));
+      T.eq('A3 · an empty leak lane names the lane (it blamed the mask before)', empty.leakReason, 'leak-lane-empty');
+      T.eq('A3 · …and still publishes no median leak', empty.medianLeak, null);
+      var noLane = C.computeMetrics(C.prepare({ t0Ms: 1780000000000, fs: 1, pressure: press, leak: null }));
+      T.eq('A3 · CONTROL · a recording with no leak channel keeps its own token', noLane.leakReason, 'no-leak-lane');
+      var off = new Float32Array(300); // pressure 0 at every sample — the mask never came on
+      var maskOff = C.computeMetrics(C.prepare({ t0Ms: 1780000000000, fs: 1, pressure: off, leak: Float32Array.from([1, 2, 3]) }));
+      T.eq('A3 · CONTROL · a lane whose mask never came on keeps the mask reason', maskOff.leakReason, 'no-mask-on-leak-sample');
+      if (dspSrc) {
+        T.ok(
+          'A3 · the EDF session reads the unit refusal before the absent lane',
+          /leakReason: !leak \? leakUnitWhy \|\| 'no-leak-lane' : !leak\.length \? 'leak-lane-empty'/.test(dspSrc),
+          'the EDF session publishes one token for four facts again'
+        );
+      }
+
+      /* Every token the leak lane can write reaches the reader as words. A new refusal reason makes
+         every explaining surface wrong, so the five are pinned against the render map. */
+      var rndSrc = (env.sources || {})['cpapdex-render.js'];
+      if (rndSrc) {
+        ['no-leak-lane', 'leak-lane-empty', 'leak-unit-unstated', 'leak-unit-unrecognised', 'no-mask-on-leak-sample'].forEach(function (tok) {
+          T.ok('the reader has words for `' + tok + '`', new RegExp("'" + tok + "': '").test(rndSrc), 'the token prints bare');
+        });
+      } else {
+        T.skip('the render prose legs', 'cpapdex-render.js source not in this lane');
+      }
+    });
+
     group('CPAPDex dsp mutation-kill — the REAL survivors of the 2026-11-30 sweep', 'cpapdex-dsp · mutation-kill · absence-clock', function (T) {
       var C = env.CpapDsp || env.CPAPDex;
       if (!C || typeof C.classifyMode !== 'function') {
@@ -105003,7 +105117,7 @@
         pinPass('cpapdex-edf.js', ED.selfTest(), 20);
       } else T.ok('cpapdex-edf.js loaded with selfTest()', false, 'env.CpapEdf missing in this runner');
       if (DS && typeof DS.selfTest === 'function') {
-        pinPass('cpapdex-dsp.js', DS.selfTest(), 118); // +2 · a PB marker with no onset, the End arm and the Start arm
+        pinPass('cpapdex-dsp.js', DS.selfTest(), 124); // +6 · the two leak-unit refusals and their tokens, and the all-NaN flow lane (Tern batch 111 A1, A2)
       } else T.ok('cpapdex-dsp.js loaded with selfTest()', false, 'env.CpapDsp missing in this runner');
       T.ok('ecgdex-morph.js exposes analyze() (exercised via ECGDSP.analyze)', !!(EM && typeof EM.analyze === 'function'));
       T.ok('ppgdex-morph.js exposes analyze() (exercised via PPGDSP morphology)', !!(PM && typeof PM.analyze === 'function'));
