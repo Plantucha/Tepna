@@ -2735,6 +2735,11 @@
       glycemic: {
         mean: r.mean,
         gmi: r.gmi,
+        /* §∅ — the count behind the mean and the GMI (Tern batch 116 B2). Without it a consumer
+           that reads `gmi` alone cannot tell ten readings over 50 min from a 14-day wear.
+           `nTir` is the TIR denominator: the analysable readings plus the censored Low/High rows. */
+        n: r.n == null ? null : r.n,
+        nTir: r.nTir == null ? null : r.nTir,
         estA1c: r.ea1c,
         sd: r.sd,
         cv: r.cv,
@@ -3145,6 +3150,9 @@
       glucose: {
         mean: r.mean,
         gmi: r.gmi,
+        // §∅ — the count behind the mean and the GMI, as in the summary `glycemic` block (Tern batch 116 B2).
+        n: r.n == null ? null : r.n,
+        nTir: r.nTir == null ? null : r.nTir,
         ea1c: r.ea1c,
         sd: r.sd,
         cv: r.cv,
