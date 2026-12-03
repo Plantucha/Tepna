@@ -207,7 +207,14 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       cite: 'Cross-signal corroboration — O\u2082 desaturation ⟷ autonomic surge in a directional window (AASM ODI framing; Azarbarzin 2019). A corroboration signal, not a scored AHI.'
     },
     device_ahi: { evidence: 'validated', cite: 'Firmware-scored AHI on the PAP / oximeter device itself (AASM-style). Used here as the clinical reference; not re-derived.' },
-    positional_apnea: { evidence: 'experimental', cite: 'Supine vs non-supine event rate from ECGDex ACC posture. Directional, small-n.' },
+    /* ∅ N1 — the cite named ONE posture source, and `labelPositionalApnea` falls through
+       three: the ECGDex chest strap, then the MotionDex IMU, then a limb-worn optical ACC. The
+       card's own tag now states which one answered, so the cite states the precedence instead of
+       a single node. The tier is unchanged — the weakest source in that chain sets it. */
+    positional_apnea: {
+      evidence: 'experimental',
+      cite: 'Supine vs non-supine event rate from body-position samples: an ECGDex chest ACC first, else a MotionDex IMU, else a limb-worn PpgDex ACC. Directional, small-n.'
+    },
     auto_glycemic: { evidence: 'heuristic', cite: 'Directional night-to-night association between glucose variability and autonomic load. Hypothesis-generating, not causal.' },
     hrv_consensus: { evidence: 'emerging', cite: 'Cross-device consensus of time-domain HRV (rMSSD / SDNN; Task Force 1996). Divergence flags a QC conflict, not a disease state.' },
     /* THE SAME CONSENSUS, ONE TIER DOWN, when a source of one optical site is resolved on another
@@ -595,9 +602,16 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       var _pNull = a.nullModel && a.nullModel.pAtLeastObserved != null ? a.nullModel.pAtLeastObserved : null;
       var cSub = below ? 'p(spurious)=' + (_pNull != null ? _pNull : '—') + ' · ' + a.overlapHours + ' h' : a.overlapHours + ' h overlap';
       k.push(kpi('Confirmed events', a.findings.length + (below ? ' (unconfirmed)' : ''), cSub, below ? 'neutral' : 'good', 'confirmed_apnea'));
-      k.push(
-        kpi('Desat match rate', a.total.desat ? Math.round((100 * a.matched.desat) / a.total.desat) + '%' : '—', a.matched.desat + '/' + a.total.desat + ' desats paired', 'neutral', 'desat_match')
-      );
+      /* ∅ F1 (Tern batch 127) — A RATE NEEDS BOTH OF ITS COUNTS. The guard read the
+         denominator alone, so a null numerator reached `100 * null`, which is 0, and the tile
+         printed "0%" over the sub-line "null/2 desats paired". A match rate of zero is a real
+         measurement on this axis, so the two cannot share a face. Both counts now gate the tile,
+         and the sub-line names whichever count is absent. */
+      var _md = a.matched && a.matched.desat != null ? a.matched.desat : null;
+      var _td = a.total && a.total.desat != null ? a.total.desat : null;
+      var _dmVal = _md != null && _td ? Math.round((100 * _md) / _td) + '%' : '—';
+      var _dmSub = _md == null || _td == null ? 'desat pairing unmeasured — ' + (_md == null ? 'matched' : 'total') + ' count absent' : _md + '/' + _td + ' desats paired';
+      k.push(kpi('Desat match rate', _dmVal, _dmSub, 'neutral', 'desat_match'));
       /* Overlap coverage — INTEGRATOR-GAP-AWARE-OVERLAP-FOLLOWUPS §2.3. The block was published in
          the export but rendered nowhere, so a reader had to open the JSON to tell 7 h-of-7 from
          2 h-of-7 — and that ratio IS the denominator the confirmed index above is divided by. Shown
@@ -638,7 +652,10 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     }
     if (fusion.periodicBreathing && fusion.periodicBreathing.blocks && fusion.periodicBreathing.blocks.length) {
       var pb0 = fusion.periodicBreathing.blocks[0];
-      k.push(kpi('Periodic breathing', pb0.nObservers, 'signals corroborate · ' + pb0.observerNodes.join(' + '), 'warn', 'periodic_breathing'));
+      /* ∅ F4 (Tern batch 93) — AN UNCOUNTED CORROBORATION IS NOT ZERO AND NOT THE WORD
+         "null". The tile printed `null` and the card below printed a blank. Both now print a
+         dash, and the sub-line still names every observer the block listed. */
+      k.push(kpi('Periodic breathing', pb0.nObservers != null ? pb0.nObservers : '—', 'signals corroborate · ' + (pb0.observerNodes || []).join(' + '), 'warn', 'periodic_breathing'));
     }
     strip.innerHTML = k.join('');
     if (k.length) strip.classList.add('show');
@@ -862,6 +879,12 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     // no timeline with anything, so shading them would draw corroboration that is not there)
     var drewOverlap = false;
     var drewTick = false;
+    /* ∅ F2 (Tern batch 127) — A LEGEND NAMES ONLY WHAT THE CHART DREW, the A8 rule below.
+       The legend and the zoom hint keyed on the finding TYPE alone, while the band loop also
+       requires a finite `tMs`. A fusion holding one stampless confirmed event therefore printed
+       the red key and told the reader to click a marker that is not on the axis. Both now ride
+       this flag, which the band loop sets after its own guard. */
+    var drewBand = false;
     (fusion.pairs || []).forEach(function (p) {
       if (!p.overlap || p.sameNode) return;
       drewOverlap = true;
@@ -877,6 +900,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     });
     (fusion.findings || []).forEach(function (f) {
       if (f.type !== 'confirmed_apnea_event' || f.tMs == null) return;
+      drewBand = true;
       var fx = X(f.tMs);
       svg +=
         '<line x1="' +
@@ -917,7 +941,13 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       // window bar
       var w = D.recWindow(r);
       if (w) {
-        svg += '<line x1="' + X(w.startMs).toFixed(1) + '" y1="' + cy + '" x2="' + X(w.endMs).toFixed(1) + '" y2="' + cy + '" stroke="' + col + '" stroke-opacity=".18" stroke-width="2"/>';
+        /* ∅ F3 (Tern batch 127) — A DECLARED WINDOW IS DRAWN, however short. A start that
+           equals the end put x1 on x2, and the lane then read like a recording this view never
+           received. The overlap rect above already floors its width at one unit, so the bar
+           follows the same rule. */
+        var wx1 = X(w.startMs),
+          wx2 = Math.max(X(w.endMs), wx1 + 1);
+        svg += '<line x1="' + wx1.toFixed(1) + '" y1="' + cy + '" x2="' + wx2.toFixed(1) + '" y2="' + cy + '" stroke="' + col + '" stroke-opacity=".18" stroke-width="2"/>';
       }
       // event ticks
       r.events.forEach(function (e) {
@@ -955,12 +985,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
           return '<span class="tl-leg">' + TL_EV_MEASURED() + '<span class="tl-leg-dot" style="background:' + D.nodeColor(r.node) + '"></span>' + esc(r.node) + '</span>';
         })
         .join('') +
-      (fusion.findings &&
-      fusion.findings.some(function (f) {
-        return f.type === 'confirmed_apnea_event';
-      })
-        ? '<span class="tl-leg">' + evBadge('confirmed_apnea') + '<span class="tl-leg-bar"></span>confirmed apnea</span>'
-        : '') +
+      (drewBand ? '<span class="tl-leg">' + evBadge('confirmed_apnea') + '<span class="tl-leg-bar"></span>confirmed apnea</span>' : '') +
       /* ∅ A8 (Tern batch 73) — A LEGEND NAMES ONLY WHAT THE CHART DREW. The overlap swatch
          printed on every night, and the shading loop above draws no rect when no cross-node pair
          overlaps, so the key pointed at a band that was not on the axis. */
@@ -973,11 +998,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     var notes = '';
     if (capped > 0) notes += '<div class="tl-undated">' + capped + ' more recording(s) hidden for legibility — showing overlap-relevant + busiest lanes (' + MAX_LANES + ' max).</div>';
     if (undated.length) notes += '<div class="tl-undated">' + undated.length + ' node(s) excluded from the axis — date unknown, not fabricated.</div>';
-    var hasBands =
-      fusion.findings &&
-      fusion.findings.some(function (f) {
-        return f.type === 'confirmed_apnea_event';
-      });
+    var hasBands = drewBand;
     var toolbar =
       '<div class="tl-toolbar">' +
       '<span class="tl-zoom-label">Zoom</span>' +
@@ -1177,7 +1198,12 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
             ') may be central / low-arousal; unmatched surges (' +
             a.unmatched.surge.length +
             ') may be non-respiratory arousals.',
-          ['OxyDex', 'ECGDex'],
+          /* ∅ N1 (Tern batch 87) — A TAG NAMES THE NODE THAT ANSWERED. The literal pair read
+             "OxyDex + ECGDex" on every night, and `integrator-dsp.js` builds each finding's own
+             pair as `[d.node, s.node]`. A night whose surge came from PpgDex therefore carried a
+             tag for a node that contributed nothing. The tags now come from the findings this
+             card counts, and a card over no finding names nobody. */
+          _findingNodes(a.findings),
           'confirmed_apnea'
         )
       );
@@ -1232,7 +1258,12 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
             ? '<div class="fc-big">' + (p.supineRate != null ? Math.round(p.supineRate * 100) + '%' + '<span class="fc-unit"> supine</span>' : '—') + '</div>'
             : '<div class="fc-big fc-na">N/A</div>',
           p.note,
-          ['ECGDex (ACC)'],
+          /* ∅ N1 — THE TAG FOLLOWS THE SOURCE THE DSP ACTUALLY READ. The literal said
+             `ECGDex (ACC)` on every night, and `labelPositionalApnea` falls through a precedence of
+             three nodes: the chest strap, then the MotionDex IMU, then a limb-worn optical ACC. A
+             night placed by MotionDex therefore credited a node that measured no posture. The DSP
+             publishes `postureSource`, so the card reads it. An unavailable block names nobody. */
+          _POSTURE_TAG[p.postureSource] ? [_POSTURE_TAG[p.postureSource]] : [],
           'positional_apnea'
         )
       );
@@ -1318,7 +1349,8 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
           findingCard(
             'Periodic breathing · ' + b.window,
             '#FFB84D',
-            '<div class="fc-big">' + b.nObservers + '<span class="fc-unit"> signals agree</span></div>',
+            // ∅ F4 (Tern batch 93) — the same dash the KPI prints; see the comment on that tile.
+            '<div class="fc-big">' + (b.nObservers != null ? b.nObservers : '—') + '<span class="fc-unit"> signals agree</span></div>',
             b.note,
             b.observerNodes,
             'periodic_breathing'
@@ -1326,6 +1358,29 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
         );
       });
     }
+    /* ∅ F1 (Tern batch 93) — EVERY GRADED FINDING EARNS A CARD. This function built its cards
+       from five fusion BLOCKS and never read `fusion.findings`, so `staging_disagreement` and
+       `sleep_wake_unreconciled` reached the table at the foot of the page and nowhere else. Worse,
+       the empty state below then declared "no findings" over a fusion that held one. The loop runs
+       over every finding whose type no block above draws, and `TYPE_EV` already grades both. */
+    var BLOCK_DRAWN_TYPES = {
+      confirmed_apnea_event: 1,
+      glucose_autonomic_correlation: 1,
+      periodic_breathing: 1
+    };
+    (fusion.findings || []).forEach(function (f) {
+      if (!f || BLOCK_DRAWN_TYPES[f.type]) return;
+      cards.push(
+        findingCard(
+          FINDING_TITLE[f.type] || String(f.type),
+          '#FFB84D',
+          '<div class="fc-big">' + (f.tMs != null ? D.fmtClock(f.tMs) : '—') + '<span class="fc-unit"> ' + (f.tMs != null ? 'wall clock' : 'no stamp') + '</span></div>',
+          f.note || '',
+          f.nodes,
+          TYPE_EV[f.type] || ''
+        )
+      );
+    });
     if (!cards.length) {
       /* ∅ A2 (Tern batch 73) — "A CLEAN NIGHT" IS A FINDING, and this branch had measured
          nothing. An empty list over hundreds of events says the rules found nothing. Over zero
@@ -1362,6 +1417,34 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
   function hrvConsensusBig(pct) {
     return '<div class="fc-big">' + (pct != null ? pct + '%' : '\u2014') + '<span class="fc-unit"> max divergence</span></div>';
   }
+  /* ∅ N1 — the union of the nodes the findings themselves name, in first-seen order. An
+     empty list draws no tag, which is the honest face of a card that counts no finding. */
+  function _findingNodes(findings) {
+    var seen = {},
+      out = [];
+    (findings || []).forEach(function (f) {
+      (f.nodes || []).forEach(function (n) {
+        if (n == null || seen[n]) return;
+        seen[n] = 1;
+        out.push(n);
+      });
+    });
+    return out;
+  }
+  /* ∅ N1 — a readable title for a finding type the five blocks do not carry. The map holds the
+     two types `integrator-dsp.js` publishes with no block; the fallback prints the type itself
+     rather than invent a name for one this file has never seen. */
+  var FINDING_TITLE = {
+    staging_disagreement: 'Staging disagreement',
+    sleep_wake_unreconciled: 'Sleep and wake unreconciled'
+  };
+  /* ∅ N1 — the three posture sources `labelPositionalApnea` can report, each named as the
+     node that carries the sensor. A source this map does not hold draws no tag. */
+  var _POSTURE_TAG = {
+    'chest-acc': 'ECGDex (ACC)',
+    'motion-acc': 'MotionDex (IMU)',
+    'limb-acc': 'PpgDex (ACC)'
+  };
   function findingCard(title, color, big, note, nodes, evKey) {
     var tags = (nodes || [])
       .map(function (n) {
@@ -1407,17 +1490,25 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     var keys = Object.keys(t.sigma2),
       sig = {},
       max = 0;
+    /* ∅ F3 (Tern batch 93) — `Math.sqrt(null)` IS 0, AND 0 IS A LEGAL SIGMA. A sensor whose
+       variance the hat could not solve therefore read as the most precise one in the night, and it
+       also owned the bar scale. The square root now runs only over a finite, non-negative variance.
+       An absent sigma stays null, it sets no `max`, it draws no bar, and it sorts last. */
     keys.forEach(function (k) {
-      var s = t.sigma && t.sigma[k] != null ? t.sigma[k] : Math.sqrt(t.sigma2[k]);
+      var v = t.sigma2[k];
+      var s = t.sigma && t.sigma[k] != null ? t.sigma[k] : typeof v === 'number' && isFinite(v) && v >= 0 ? Math.sqrt(v) : null;
       sig[k] = s;
-      if (s > max) max = s;
+      if (s != null && s > max) max = s;
     });
     keys.sort(function (a, c) {
+      if (sig[a] == null) return sig[c] == null ? 0 : 1;
+      if (sig[c] == null) return -1;
       return sig[c] - sig[a];
     });
     var rows = keys
       .map(function (k) {
-        var pct = max > 0 ? Math.max(4, Math.round((sig[k] / max) * 100)) : 0;
+        // ∅ F3 — a null sigma draws no bar at all, rather than a floored 4 % that reads as a figure.
+        var pct = sig[k] != null && max > 0 ? Math.max(4, Math.round((sig[k] / max) * 100)) : 0;
         var base = k.split(' ')[0],
           isC = k === t.culprit;
         return (
@@ -1436,7 +1527,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
           D.nodeColor(base) +
           '"></i></span>' +
           '<span class="tch-val mono">\u03C3\u2009' +
-          sig[k].toFixed(1) +
+          (sig[k] != null ? sig[k].toFixed(1) : '\u2014') +
           '</span></div>'
         );
       })
@@ -1590,7 +1681,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
         );
       })
       .join('');
-    box.innerHTML = '<table class="data-table"><thead><tr><th>Wall clock</th><th>Type</th><th>Conf</th><th>Nodes</th><th>Evidence</th></tr></thead><tbody>' + body + '</tbody></table>';
+    box.innerHTML = '<table class="data-table"><thead><tr><th>Wall clock</th><th>Type</th><th>Conf</th><th>Nodes</th><th>Note</th></tr></thead><tbody>' + body + '</tbody></table>';
   }
 
   /* ── per-pair overlap report ─────────────────────────────────────────── */

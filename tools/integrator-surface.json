@@ -914,7 +914,7 @@
     "supineRate": "card",
     "positional": "card",
     "positionalReason": "card",
-    "postureSource": "export-only",
+    "postureSource": "card",
     "note": "card"
    },
    "notes": {
@@ -928,7 +928,7 @@
     "supineRate": "The supine share of labelled events, rounded to two decimals. Read at integrator-render.js:514 and :1053, as the KPI value and the card figure.",
     "positional": "The verdict, TRI-STATE from 2026-11-16: at least 3 supine events, a supine share of 0.7 and a supine-to-non-supine ratio of 2, or `null` when no confirmed event carries a measured body position. Read at integrator-render.js:518, :521 and :1056, where it picks the KPI subtitle, the KPI tone and the card colour, and all three hold a null arm.",
     "positionalReason": "Why `positional` refuses, with the three unmeasured counts in words, and null when the verdict is a real boolean. Read at integrator-render.js:519 as the KPI subtitle of the refusing state.",
-    "postureSource": "Which series produced the position labels, one of `limb-acc`, `motion-acc` or a chest-ACC default. The note already states the source in prose, so no realm reads this key and it stays `export-only`.",
+    "postureSource": "Which series produced the position labels, one of `chest-acc`, `motion-acc` or `limb-acc`. It earns `card` from 2026-12-03: `_POSTURE_TAG` at integrator-render.js:1266 maps it to the node tag on the positional finding card, because `labelPositionalApnea` falls through three posture sources and the card tagged a literal `ECGDex (ACC)` on every night. The note still states the source in prose beside it.",
     "note": "The provisional caveat, which names the posture source and the verdict in words. Read at integrator-render.js:1054 as the finding card's body, so the card prints this string and never a label of its own."
    },
    "nullWhen": "`fusion.positional` is null when the apnea pass produced no result, or when it produced no findings: `integrator-dsp.js:7815` writes `apnea ? labelPositionalApnea(recs, apnea) : null` and the builder returns null at :2611 on an empty finding list. Both render sites guard the subtree before they read it.",
