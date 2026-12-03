@@ -165,8 +165,13 @@ It is self-describing and never depends on its surrounding wrapper.
 - **`change`** is `null` for `n < 7` (bootstrap CI not meaningful on tiny samples).
 - **`baseline.zLatest`** uses prior-items mean±SD over the items that hold the metric. It describes
   the LAST item that holds the metric, which `zItem` and `zT0Ms` name. That item is not always the
-  newest item. A headline callout fires only when `zItem` is the newest item, and it counts the
-  baseline as the `n − 1` prior items. `flag` set when `|z| ≥ 1`.
+  newest item. A headline callout fires only when `zItem` is the newest DATED item, and it counts
+  the baseline as the `n − 1` prior items. `flag` set when `|z| ≥ 1`.
+- **An undated item is never the z subject** (Tern batch 76 A4, 2026-12-03). The undated item stays
+  in `central`, `trend` and the baseline mean and SD. When the last item that holds the metric is
+  undated, the envelope gives the engine the undated items first, so `zItem` names the newest dated
+  item. With no dated item, `zLatest` and `zItem` are `null` and `baseline.zReason` is
+  `"no-dated-item"`. `zReason` is additive and optional, so §4 holds the shape at v1.0.
 - **Quality:** low-quality items are **shown** in `series` (with `lowQuality:true`) but
   down-weighted in every fit/aggregate via `weight`. Never silently dropped.
 - **Absent coverage (§∅):** a `weightOf` that returns `null` states that NOBODY MEASURED this
@@ -186,6 +191,7 @@ It is self-describing and never depends on its surrounding wrapper.
   holds the shape at v1.0.
 - **Undated items** sort last. When any item is undated, `spanDays` is `null` and `undatedCount`
   says how many items have no stamp, because a span over the dated items does not describe the window.
+  An undated item does not take the z or the headline (see `baseline.zLatest`).
 - **Missing metric on an item** → omit from that metric's `n`/series-value; never coerce to 0.
 
 ---

@@ -37496,14 +37496,19 @@
            mutant    [ (undated) → 99, 2026-05-02 → 10 ]   series[0].values.v = 99
          The engine-facing series is captured as well as the published one, because the shift the
          mutation causes is an ENGINE input before it is an export row. */
-      var seen = null;
+      /* A4 (Tern batch 76): the envelope calls the engine twice when the last item is undated. The
+         FIRST call feeds the central statistics and the trend in sorted order, and E5 pins it. The
+         SECOND call feeds the z, with the undated items first, so the newest dated item is last. */
+      var seen = null,
+        seenZ = null;
       var envU = mk(
         [
           { t0Ms: U(2026, 4, 2), v: 10 },
           { t0Ms: null, v: 99 }
         ],
         function (series) {
-          seen = (series || []).slice();
+          if (!seen) seen = (series || []).slice();
+          else seenZ = (series || []).slice();
           return { n: series.length, trendLabel: 'stable' };
         }
       );
@@ -37515,6 +37520,8 @@
       T.eq('E5 · the ENGINE receives the dated value at x = 0', ((seen || [])[0] || {}).v, 10);
       T.eq('E5 · …and the undated value last', ((seen || [])[1] || {}).v, 99);
       T.eq('E5 · the undated point carries t null, never a 1970 stamp', ((seen || [])[1] || {}).t, null);
+      T.eq('A4 · the z call puts the undated value first', ((seenZ || [])[0] || {}).v, 99);
+      T.eq('A4 · …and the newest dated value last, as the z subject', ((seenZ || [])[1] || {}).v, 10);
 
       /* ── E6 · `:193` — THE −2σ CUT IS INCLUSIVE ────────────────────────────────────────────
          The one assertion in this area pins that −1.70σ reads `below-1sigma`, never that −2.00
@@ -37804,6 +37811,80 @@
       var pulseApp = (env.sources && env.sources['pulsedex-app.js']) || '';
       T.ok('A2 · ECGDex headline counts st.n − 1 prior nights', /\(st\.n - 1\) \+ '-night baseline'/.test(ecgApp) && !/st\.n \+ '-night baseline'/.test(ecgApp));
       T.ok('A2 · PulseDex headline counts st.n − 1 prior recordings', /\(st\.n - 1\) \+ '-recording baseline'/.test(pulseApp) && !/st\.n \+ '-recording baseline'/.test(pulseApp));
+    });
+
+    /* ════ A4 (Tern batch 76, decision on board #7) — an undated item sorts last in the envelope, and
+       each node engine takes its last point as the z subject. The undated item stays in the central
+       statistics, but the z and the headline describe the newest DATED item. Run on five real node
+       engines. The independent oracle: the same items with the undated one given the EARLIEST date
+       put it in the baseline by construction, so the z must agree. ════ */
+    group('A4 — the crossnight z describes the newest dated item, never an undated one (Tern batch 76)', 'crossnight-envelope · absence · plant', function (T) {
+      var CNE = env.CrossNightEnvelope;
+      var engines = { OXY: env.OXYCross, HRV: env.HRVCross, PPG: env.PPGCross, CPAP: env.CPAPCross, GLU: env.GluCross };
+      T.ok('the envelope reaches this lane', !!(CNE && CNE.build), 'env.CrossNightEnvelope missing');
+      if (!(CNE && CNE.build)) return;
+      var VDEF = {
+        id: 'v',
+        label: 'V',
+        unit: '',
+        goodDirection: 'up',
+        get: function (it) {
+          return it.v;
+        }
+      };
+      var d = function (k) {
+        return U(2026, 4, k);
+      };
+      var dated = [50, 51, 49, 50, 51, 80].map(function (v, i) {
+        return { t0Ms: d(2 + i), v: v };
+      });
+      Object.keys(engines).forEach(function (k) {
+        var E = engines[k];
+        if (!(E && E.crossNight)) {
+          T.ok(k + ' · engine reaches this lane', false, 'crossNight missing');
+          return;
+        }
+        var B = function (items) {
+          return CNE.build({ node: 'TEST', unit: 'night', items: items, metrics: [VDEF], crossNight: E.crossNight });
+        };
+        var mixed = B(dated.concat([{ t0Ms: null, v: 50 }]));
+        var oracle = B([{ t0Ms: d(1), v: 50 }].concat(dated));
+        var bm = mixed.metrics.v.baseline,
+          bo = oracle.metrics.v.baseline;
+        T.eq(k + ' · the z names the newest dated item (index 5), not the undated item (index 6)', bm.zItem, 5);
+        T.eq(k + ' · …and its stamp', bm.zT0Ms, d(7));
+        T.ok(
+          k + ' · the z equals the z with the undated item dated first, inside the baseline',
+          bm.zLatest != null && bm.zLatest === bo.zLatest && bm.mean === bo.mean && bm.sd === bo.sd,
+          JSON.stringify([bm.zLatest, bo.zLatest, bm.mean, bo.mean, bm.sd, bo.sd])
+        );
+        T.ok(k + ' · the headline fires for the newest dated night', mixed.headline.length === 1 && mixed.headline[0] === oracle.headline[0], JSON.stringify([mixed.headline, oracle.headline]));
+        T.ok(
+          k + ' · the undated item stays in the central statistics',
+          mixed.metrics.v.n === 7 && mixed.metrics.v.central.mean === oracle.metrics.v.central.mean,
+          JSON.stringify([mixed.metrics.v.n, mixed.metrics.v.central.mean, oracle.metrics.v.central.mean])
+        );
+        T.ok(k + ' · no zReason when a dated item exists', !('zReason' in bm), JSON.stringify(bm));
+        var none = B([{ v: 50 }, { v: 51 }, { v: 49 }, { v: 80 }]);
+        T.ok(
+          k + ' · with no dated item the z is null, with the reason no-dated-item',
+          none.metrics.v.baseline.zLatest === null && none.metrics.v.baseline.zReason === 'no-dated-item' && none.metrics.v.baseline.zItem === null,
+          JSON.stringify(none.metrics.v.baseline)
+        );
+        T.eq(k + ' · …and no headline names a newest night', none.headline, []);
+        var ctl = B(dated);
+        T.ok(
+          k + ' · CONTROL — an all-dated series keeps the z of its last item and carries no zReason',
+          ctl.metrics.v.baseline.zItem === 5 && !('zReason' in ctl.metrics.v.baseline) && ctl.metrics.v.baseline.zLatest != null,
+          JSON.stringify(ctl.metrics.v.baseline)
+        );
+        var skip = B(dated.concat([{ t0Ms: null, v: null }]));
+        T.ok(
+          k + ' · CONTROL — an undated item that holds no value leaves the z on item 5',
+          skip.metrics.v.baseline.zItem === 5 && skip.metrics.v.baseline.zLatest === ctl.metrics.v.baseline.zLatest,
+          JSON.stringify(skip.metrics.v.baseline)
+        );
+      });
     });
     /* ════ 7b · NODE-EXPORT structural validator (validateNodeExport) ════ */
     group('Node-export validator — validateNodeExport', 'crossnight-envelope', function (T) {
@@ -53355,7 +53436,8 @@
           T.eq(fname + ' prints the inequality at the cell AND the headline', txt.split(_cnZ).length - 1, 2);
         });
         var _env = _cnSrc['crossnight-envelope.js'] || '';
-        T.ok('the export projection names the flag beside the number', _env.indexOf('zSaturated: !!st.zSaturated') !== -1);
+        /* A4 (Tern batch 76): the flag reads `zs`, the z statistics of the newest dated item, beside the z it qualifies. */
+        T.ok('the export projection names the flag beside the number', _env.indexOf('zSaturated: !!zs.zSaturated') !== -1);
         T.ok('the headline callout reads the flag from the baseline block', _env.indexOf('M.baseline.zSaturated') !== -1);
       }
       if (typeof P === 'function') {
