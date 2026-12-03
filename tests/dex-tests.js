@@ -64633,6 +64633,231 @@
       CN.reset();
     });
 
+    /* ════ CC-1 (F1–F4) — the co-import must read the node-export shape the fleet actually writes ════
+       Every ECGDex and OxyDex export on main is `ganglior.node-export` 2.1. The importer read the 2.0
+       summary shape only, so a real 2.1 file arrived as a long row of nulls and the card still said
+       "paired". Four separate defects, one group each below:
+         F1  the span lives in `recording.durSec` + `recording.endEpochMs`, and the HRV summaries in
+             `measurement.<id>.value` — so `endMs` was null and the refusal sentence said the export
+             carried no duration while the file stated it twice.
+         F2  an ambulatory recording WITHHOLDS the surge screen (`apnea.reportable: false` + a
+             `suppressedReason`) and emits no surge, which the importer could not tell from a screen
+             that ran and matched nothing — so it published "0 % of 6 scored apneas".
+         F3  `oximetryLane` declines three different ways and all three read as one boolean, so the
+             card said the AirSense has no oximeter about a lane that was present and unusable.
+         F4  the OxyDex export writes the block as `composite`; the importer read `comp`. */
+    group('CPAPDex co-import CC-1/F1 — a 2.1 node-export states its span and its HRV, and both are read', 'cpapdex-coimport · normalizeEcg · node-export 2.1', function (T) {
+      var CN = env.CpapCoimport;
+      if (!CN || typeof CN.normalizeEcg !== 'function' || typeof CN.autonomicCorroboration !== 'function') {
+        T.skip('CpapCoimport reachable', 'cpapdex-coimport.js not co-loaded into env');
+        return;
+      }
+      var H = 3600000,
+        T0 = Date.UTC(2026, 0, 10, 22, 0);
+      /* The 2.1 shape, field-for-field as `uploads/synthetic_ecgdex_golden.node-export.json` carries it:
+         no `hrv` block at all, the span under `durSec` + `endEpochMs`, the summaries under `measurement`. */
+      function ecg21() {
+        return {
+          schema: { name: 'ganglior.node-export', version: '2.1', node: 'ECGDex' },
+          recording: { source: 'ecg', startEpochMs: T0, durSec: 8 * 3600, endEpochMs: T0 + 8 * H, offsetMin: null },
+          measurement: {
+            hr: { metricId: 'hr', value: 58.4 },
+            rmssd: { metricId: 'rmssd', value: 41.7 },
+            sdnn: { metricId: 'sdnn', value: 75.2 }
+          },
+          ganglior_events: [{ t: '22:30:00', tMs: T0 + 1800000, impulse: 'autonomic_surge', node: 'ECGDex', conf: 0.8 }],
+          reserved: null
+        };
+      }
+      var rec = CN.normalizeEcg(ecg21())[0] || null;
+      T.ok('F1 · a 2.1 export is normalized, never refused', !!rec, rec ? 'record present' : 'empty');
+      T.eq('F1 · the end comes from recording.endEpochMs', rec ? rec.endMs : 'no record', T0 + 8 * H);
+      T.eq('F1 · …and the duration is derived from it, in minutes', rec ? rec.durMin : 'no record', 480);
+      T.eq('F1 · rmssd is read from measurement.rmssd.value', rec ? rec.rmssd : 'no record', 41.7);
+      T.eq('F1 · sdnn is read from measurement.sdnn.value', rec ? rec.sdnn : 'no record', 75.2);
+      T.eq('F1 · hr is read from measurement.hr.value', rec ? rec.hr : 'no record', 58.4);
+      T.ok(
+        'F1 · durKeys records the span keys the file carried',
+        !!(rec && rec.durKeys.indexOf('recording.durSec') >= 0 && rec.durKeys.indexOf('recording.endEpochMs') >= 0),
+        rec && JSON.stringify(rec.durKeys)
+      );
+      /* `durSec` ALONE, with no end stated — the key the pre-fix reader ignored entirely. */
+      var noEnd = ecg21();
+      delete noEnd.recording.endEpochMs;
+      var recD = CN.normalizeEcg(noEnd)[0] || null;
+      T.eq('F1 · recording.durSec alone still measures the end', recD ? recD.endMs : 'no record', T0 + 8 * H);
+      /* The 2.0 shape must keep working, and `hrv.time` must still WIN where both are present. */
+      var both = ecg21();
+      both.hrv = { time: { rmssd: 10, sdnn: 20, hr: 30 } };
+      var recB = CN.normalizeEcg(both)[0] || null;
+      T.eq('control · the 2.0 hrv.time value wins over the 2.1 measurement map', recB ? recB.rmssd + '/' + recB.sdnn + '/' + recB.hr : 'no record', '10/20/30');
+      var only20 = { schema: { node: 'ECGDex' }, recording: { startEpochMs: T0, durationMin: 480 }, hrv: { time: { rmssd: 42 } } };
+      T.eq('control · a 2.0 export with durationMin alone is unchanged', (CN.normalizeEcg(only20)[0] || {}).endMs, T0 + 8 * H);
+      /* ∅ A STATED END THAT IS NOT AFTER THE START MEASURES NOTHING, and the refusal names the keys. */
+      var bad = ecg21();
+      bad.recording.endEpochMs = T0 - 1000;
+      delete bad.recording.durSec;
+      var recX = CN.normalizeEcg(bad)[0] || null;
+      T.eq('∅ · an end before the start is not an end', recX ? recX.endMs : 'no record', null);
+      CN.reset();
+      CN.ingest(bad, 'ecg.json');
+      var aut = CN.autonomicCorroboration({ t0Ms: T0, therapyHours: 8, sessions: [{ t0Ms: T0, events: [{ type: 'OA', tMs: T0 + 1800000 }] }] });
+      T.ok('∅ · the refusal sentence names the span keys the file carried', !!(aut && /recording\.endEpochMs/.test(aut.apneasInWindowReason || '')), aut && aut.apneasInWindowReason);
+      CN.reset();
+    });
+
+    group('CPAPDex co-import CC-1/F2 — a withheld surge screen publishes no corroboration share', 'cpapdex-coimport · autonomicCorroboration · ABSENCE-SURVEY', function (T) {
+      var CN = env.CpapCoimport;
+      if (!CN || typeof CN.ingest !== 'function' || typeof CN.autonomicCorroboration !== 'function') {
+        T.skip('CpapCoimport reachable', 'cpapdex-coimport.js not co-loaded into env');
+        return;
+      }
+      var H = 3600000,
+        T0 = Date.UTC(2026, 0, 10, 22, 0);
+      /* `apnea` as ecgdex-dsp.js writes it for an AMBULATORY recording: the index is withheld, the
+         reason is stated, and no `autonomic_surge` is emitted. */
+      function ecgExport(apnea, events) {
+        return {
+          schema: { name: 'ganglior.node-export', version: '2.1', node: 'ECGDex' },
+          recording: { startEpochMs: T0, durSec: 8 * 3600, endEpochMs: T0 + 8 * H },
+          measurement: { hr: { value: 101 }, rmssd: { value: 12 } },
+          apnea: apnea,
+          ganglior_events: events || [],
+          reserved: null
+        };
+      }
+      function night() {
+        return {
+          t0Ms: T0,
+          therapyHours: 8,
+          sessions: [
+            {
+              t0Ms: T0,
+              events: [
+                { type: 'OA', tMs: T0 + 1800000 },
+                { type: 'OA', tMs: T0 + 3600000 },
+                { type: 'H', tMs: T0 + 2 * H },
+                { type: 'OA', tMs: T0 + 3 * H },
+                { type: 'H', tMs: T0 + 4 * H },
+                { type: 'OA', tMs: T0 + 5 * H }
+              ]
+            }
+          ]
+        };
+      }
+      var run = function (apnea, events) {
+        CN.reset();
+        CN.ingest(ecgExport(apnea, events), 'ecg.json');
+        var a = CN.autonomicCorroboration(night());
+        CN.reset();
+        return a;
+      };
+      var withheld = run({ reportable: false, suppressedReason: 'ambulatory — CVHR invalid under exercise', cvhrIndex: null }, []);
+      T.ok('F2 · the withheld peer still pairs — the refusal is per value, not per file', !!withheld, withheld ? 'record present' : 'null');
+      T.eq('F2 · corroboratedPct is null, never 0 — the screen did not run', withheld ? withheld.corroboratedPct : 'no record', null);
+      T.eq('F2 · matched is null too — nothing was screened to match', withheld ? withheld.matched : 'no record', null);
+      T.eq('F2 · the surge COUNT is null, not a measured zero', withheld ? withheld.surges : 'no record', null);
+      T.ok('F2 · the reason is the node’s own suppressedReason', !!(withheld && /ambulatory/.test(withheld.corroboratedPctReason || '')), withheld && withheld.corroboratedPctReason);
+      T.ok('F2 · …and the apnea window itself is still measured', !!(withheld && withheld.apneasInWindow === 6), withheld && withheld.apneasInWindow);
+      T.ok('F2 · the withheld CVHR index carries the same reason', !!(withheld && /ambulatory/.test(withheld.cvhrReason || '')), withheld && withheld.cvhrReason);
+      /* A LEAN 2.1 file carries no `apnea` block at all — an absent block, not a withheld one. */
+      var lean = run(undefined, []);
+      T.eq('∅ · no apnea block is also no share', lean ? lean.corroboratedPct : 'no record', null);
+      T.ok('∅ · …and its reason names the absent block', !!(lean && /not-in-node-export/.test(lean.corroboratedPctReason || '')), lean && lean.corroboratedPctReason);
+      /* CONTROL · a screen that RAN publishes its share, zero included. An `apnea` block that does not
+         say `reportable: false` is the file stating the screen ran; one surge of six apneas is 17 %. */
+      var ran = run({ cvhrIndex: 4.2, cvhrEvents: 9 }, [{ t: '22:30:00', tMs: T0 + 1800000, impulse: 'autonomic_surge', node: 'ECGDex', conf: 0.8 }]);
+      T.eq('control · a screen that ran publishes its share (1 of 6)', ran ? ran.corroboratedPct : 'no record', 17);
+      T.eq('control · …and the reason key is null, the published-value shape', ran ? ran.corroboratedPctReason : 'no record', null);
+      T.eq('control · …and the surge count is the measured one', ran ? ran.surges : 'no record', 1);
+      T.eq('control · a measured CVHR index rides through with no reason', ran ? ran.cvhrIndex + '/' + ran.cvhrReason : 'no record', '4.2/null');
+      /* CONTROL · a screen that ran and matched NOTHING is a real 0 and must stay one. */
+      var zero = run({ cvhrIndex: 1.1 }, [{ t: '06:00:00', tMs: T0 + 7.9 * H, impulse: 'autonomic_surge', node: 'ECGDex', conf: 0.5 }]);
+      T.eq('control · a screen that ran and matched nothing publishes 0, not null', zero ? zero.corroboratedPct : 'no record', 0);
+      CN.reset();
+    });
+
+    group('CPAPDex co-import CC-1/F3 — three SA2 oximetry refusals are three sentences', 'cpapdex-coimport · borrowedOximetry · cpapdex-render', function (T) {
+      var CN = env.CpapCoimport,
+        CR2 = env.CpapRender;
+      if (!CN || typeof CN.ingest !== 'function' || typeof CN.borrowedOximetry !== 'function') {
+        T.skip('CpapCoimport reachable', 'cpapdex-coimport.js not co-loaded into env');
+        return;
+      }
+      var H = 3600000,
+        T0 = Date.UTC(2026, 0, 10, 22, 0);
+      function withOxyPeer(sessions) {
+        CN.reset();
+        CN.ingest([{ t0Ms: T0, date: '2026-01-10', stats: { startTs: T0, durationMin: 480, meanSpo2: 95, minSpo2: 88, t90pct: 1.2 }, odi3: { rate: 6 } }], 'oxydex.json');
+        var b = CN.borrowedOximetry({ t0Ms: T0, therapyHours: 8, metrics: { residualAHI: 10 }, sessions: sessions });
+        var card = CR2 && typeof CR2.crossNodeCard === 'function' ? CR2.crossNodeCard({ t0Ms: T0, therapyHours: 8, metrics: { residualAHI: 10 }, sessions: sessions }) : null;
+        CN.reset();
+        return { b: b, card: card };
+      }
+      var lowCov = withOxyPeer([{ t0Ms: T0, oximetry: { available: false, reason: 'low-coverage', coverage: 0.21 } }]);
+      T.eq('F3 · the session’s own refusal token travels to the consumer', lowCov.b ? JSON.stringify(lowCov.b.nativeReasons) : 'no record', '["low-coverage"]');
+      T.eq('F3 · …and nativeAvailable is still false, unchanged', lowCov.b ? lowCov.b.nativeAvailable : 'no record', false);
+      var noChan = withOxyPeer([{ t0Ms: T0, oximetry: { available: false, reason: 'no-spo2-channel', coverage: 0 } }]);
+      T.eq('F3 · a file with no SpO₂ channel reports that token, not the coverage one', noChan.b ? JSON.stringify(noChan.b.nativeReasons) : 'no record', '["no-spo2-channel"]');
+      /* A two-session night can refuse twice for two reasons, and neither is the night’s single answer. */
+      var mixed = withOxyPeer([
+        { t0Ms: T0, oximetry: { available: false, reason: 'oximeter-not-connected' } },
+        { t0Ms: T0 + 4 * H, oximetry: { available: false, reason: 'low-coverage' } }
+      ]);
+      T.eq('F3 · two sessions refusing differently keep both tokens, in session order', mixed.b ? JSON.stringify(mixed.b.nativeReasons) : 'no record', '["oximeter-not-connected","low-coverage"]');
+      var dup = withOxyPeer([
+        { t0Ms: T0, oximetry: { available: false, reason: 'low-coverage' } },
+        { t0Ms: T0 + 4 * H, oximetry: { available: false, reason: 'low-coverage' } }
+      ]);
+      T.eq('F3 · …and one reason twice is still one reason', dup.b ? JSON.stringify(dup.b.nativeReasons) : 'no record', '["low-coverage"]');
+      /* CONTROL · a session that DID publish oximetry wins, and carries no refusal token. */
+      var ok = withOxyPeer([
+        { t0Ms: T0, oximetry: { available: false, reason: 'low-coverage' } },
+        { t0Ms: T0 + 4 * H, oximetry: { available: true, spo2Nadir: 91 } }
+      ]);
+      T.eq('control · one available session makes the night corroboration', ok.b ? ok.b.nativeAvailable : 'no record', true);
+      T.eq('control · …and publishes no refusal token at all', ok.b ? JSON.stringify(ok.b.nativeReasons) : 'no record', '[]');
+      if (!CR2 || typeof CR2.crossNodeCard !== 'function') {
+        T.skip('F3 · the card sentence (needs CpapRender)', 'cpapdex-render.js not co-loaded into env');
+      } else {
+        T.ok(
+          'F3 · the card no longer says the AirSense has no oximeter about a low-coverage lane',
+          !/no oximeter on the AirSense/.test(lowCov.card || '') && /coverage floor/.test(lowCov.card || ''),
+          (lowCov.card || '').slice(0, 0) + 'coverage-floor sentence present: ' + /coverage floor/.test(lowCov.card || '')
+        );
+        T.ok('F3 · …and an absent SpO₂ channel gets its own sentence', /no SpO₂ channel/.test(noChan.card || ''), 'no-spo2-channel sentence present: ' + /no SpO₂ channel/.test(noChan.card || ''));
+        T.ok('F3 · …and a two-reason night says both', /different reasons/.test(mixed.card || ''), 'mixed sentence present: ' + /different reasons/.test(mixed.card || ''));
+        T.ok(
+          'control · an available native lane still reads as corroboration',
+          /corroborates the on-device SA2 lane/.test(ok.card || ''),
+          'corroboration sentence present: ' + /corroborates the on-device SA2 lane/.test(ok.card || '')
+        );
+      }
+      CN.reset();
+    });
+
+    group('CPAPDex co-import CC-1/F4 — the OxyDex export writes `composite`, not `comp`', 'cpapdex-coimport · normalizeOxy', function (T) {
+      var CN = env.CpapCoimport;
+      if (!CN || typeof CN.normalizeOxy !== 'function') {
+        T.skip('CpapCoimport reachable', 'cpapdex-coimport.js not co-loaded into env');
+        return;
+      }
+      var T0 = Date.UTC(2026, 0, 10, 22, 0);
+      function oxy(block) {
+        var n = { t0Ms: T0, date: '2026-01-10', stats: { startTs: T0, durationMin: 480, meanSpo2: 95 } };
+        if (block) {
+          for (var k in block) n[k] = block[k];
+        }
+        return [n];
+      }
+      T.eq('F4 · the export key `composite` is read', (CN.normalizeOxy(oxy({ composite: { nsi: 63 } }))[0] || {}).nsi, 63);
+      T.eq('control · the in-memory key `comp` still answers', (CN.normalizeOxy(oxy({ comp: { nsi: 41 } }))[0] || {}).nsi, 41);
+      T.eq('control · the export key wins when a night carries both', (CN.normalizeOxy(oxy({ composite: { nsi: 63 }, comp: { nsi: 41 } }))[0] || {}).nsi, 63);
+      T.eq('∅ · neither block present is null, never 0', (CN.normalizeOxy(oxy(null))[0] || {}).nsi, null);
+      T.eq('∅ · a composite block with no nsi is null too', (CN.normalizeOxy(oxy({ composite: {} }))[0] || {}).nsi, null);
+      CN.reset();
+    });
+
     group('CPAPDex co-import ∅ — no measured overlap is no AHI↔ODI verdict', 'cpapdex-coimport · absence · concordance', function (T) {
       var CN = env.CpapCoimport;
       if (!CN || typeof CN.crossNode !== 'function' || typeof CN.ingest !== 'function') {
