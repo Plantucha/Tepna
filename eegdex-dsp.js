@@ -185,6 +185,32 @@
      epoch row carries `flatShare` so a reader sees the share the counted runs held. */
   var EEG_FLAT_RUN_SEC = 0.5;
   var EEG_RAIL_RUN_SEC = 0.1;
+  /* ONE COUNT (Tern batch 138 F1, EG-5). An electrode that keeps its least significant bit writes
+     samples that differ by one count, so an exact-equality test counted no run and a dead epoch
+     staged `wake`. The count is the record's own smallest non-zero step between two finite
+     neighbours: an EDF road stores integers times one scale, and the Muse road stores raw counts,
+     so that step is the quantum on both roads with nothing declared. A run is a stretch whose
+     spread stays within one count either side of a centre (max − min ≤ 2 counts). A spread, not a
+     chain of neighbours: a chain admits a 1-count-per-sample ramp, which is signal. A rail run is
+     a sample within one count of the declared bound. A constant record has no step, so its count
+     is 0 and the test is exact equality. */
+  var _countCache = typeof WeakMap === 'function' ? new WeakMap() : null;
+  function countOf(sig) {
+    if (!sig || typeof sig !== 'object') return 0;
+    if (_countCache && _countCache.has(sig)) return _countCache.get(sig);
+    var q = Infinity,
+      i;
+    for (i = 1; i < sig.length; i++) {
+      var a = sig[i - 1],
+        b = sig[i];
+      if (!isFinite(a) || !isFinite(b)) continue;
+      var d = Math.abs(b - a);
+      if (d > 0 && d < q) q = d;
+    }
+    if (!isFinite(q)) q = 0;
+    if (_countCache) _countCache.set(sig, q);
+    return q;
+  }
   function runCensus(sig, from, to, fs, lo, hi) {
     var flatLimit = Math.max(2, Math.round(EEG_FLAT_RUN_SEC * fs)),
       railLimit = Math.max(1, Math.round(EEG_RAIL_RUN_SEC * fs)),
@@ -196,6 +222,10 @@
       railRuns = 0,
       run = 1,
       railRun = 0,
+      q = countOf(sig),
+      span = 2 * q,
+      rMin = NaN,
+      rMax = NaN,
       i;
     /* A2 (Tern batch 112) — a flat run is counted at its FULL length, across the window edge. A 0.6 s
        run split 0.3 s and 0.3 s by an epoch edge fell under the 0.5 s limit on both sides and read as
@@ -204,25 +234,31 @@
        stop at the limit, so a long run costs no more than one limit's worth of samples. */
     var lead = 0,
       trail = 0;
-    if (from > 0 && from < to && isFinite(sig[from])) {
-      for (i = from - 1; i >= 0 && lead < flatLimit && sig[i] === sig[from]; i--) lead++;
-    }
-    if (to < sig.length && to > from && isFinite(sig[to - 1])) {
-      for (i = to; i < sig.length && trail < flatLimit && sig[i] === sig[to - 1]; i++) trail++;
+    if (from < to && isFinite(sig[from])) {
+      rMin = rMax = sig[from];
+      for (i = from - 1; i >= 0 && lead < flatLimit && isFinite(sig[i]) && Math.max(rMax, sig[i]) - Math.min(rMin, sig[i]) <= span; i--) {
+        rMin = Math.min(rMin, sig[i]);
+        rMax = Math.max(rMax, sig[i]);
+        lead++;
+      }
     }
     for (i = from; i < to; i++) {
       var v = sig[i],
         ok = isFinite(v);
       if (ok) finite++;
-      if (i > from && ok && v === sig[i - 1]) run++;
-      else {
+      if (i > from && ok && isFinite(sig[i - 1]) && Math.max(rMax, v) - Math.min(rMin, v) <= span) {
+        run++;
+        rMin = Math.min(rMin, v);
+        rMax = Math.max(rMax, v);
+      } else {
         if (run + (i - run === from ? lead : 0) >= flatLimit) {
           flatSamples += run;
           flatRuns++;
         }
         run = 1;
+        if (i > from) rMin = rMax = ok ? v : NaN; // at `from` the span keeps the look-behind
       }
-      if (railable && ok && (v <= lo || v >= hi)) railRun++;
+      if (railable && ok && (v <= lo + q || v >= hi - q)) railRun++;
       else {
         if (railRun >= railLimit) {
           railSamples += railRun;
@@ -231,7 +267,14 @@
         railRun = 0;
       }
     }
-    if (run + (to - run === from ? lead : 0) + (isFinite(sig[to - 1]) ? trail : 0) >= flatLimit) {
+    if (to < sig.length && to > from && isFinite(sig[to - 1])) {
+      for (i = to; i < sig.length && trail < flatLimit && isFinite(sig[i]) && Math.max(rMax, sig[i]) - Math.min(rMin, sig[i]) <= span; i++) {
+        rMin = Math.min(rMin, sig[i]);
+        rMax = Math.max(rMax, sig[i]);
+        trail++;
+      }
+    }
+    if (run + (to - run === from ? lead : 0) + trail >= flatLimit) {
       flatSamples += run;
       flatRuns++;
     }
