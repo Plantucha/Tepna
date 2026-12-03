@@ -44403,6 +44403,34 @@
       T.ok('the spectrogram declares its own column budget, narrower than a line chart’s', U.SPEC_COLS < U.MAX_COLS, U.SPEC_COLS + ' against ' + U.MAX_COLS);
     });
 
+    group('EG-4 — the EEGDex band series prints a per-epoch fraction as a percentage', 'eegdex · charts · band-series unit', function (T) {
+      var U = env.EEGUI;
+      if (!U || typeof U.bandSeriesHtml !== 'function') {
+        T.skip('env.EEGUI.bandSeriesHtml available', 'eegdex-render.js is not executed by this lane');
+        return;
+      }
+      /* Each row's `rel` is a fraction, as `epochBands` writes it: delta holds half the power. */
+      function row(d) {
+        return { rel: { delta: d, theta: 0.2, alpha: 0.1, sigma: 0.05, beta: 0.05 } };
+      }
+      var sum = { spectra: { series: [row(0.5), row(0.5), row(0.5), row(0.5)], epochSec: 30, ceilHz: 45 }, t0Ms: null },
+        html = U.bandSeriesHtml(sum);
+      T.ok('the axis top reads 50.0 %, the largest share as a percentage', html.indexOf('>50.0 %<') >= 0, html.slice(0, 400));
+      T.ok('the note reads 50.0 % too', html.indexOf('largest group mean, 50.0 %') >= 0, html.slice(-500));
+      T.ok('no label reads the fraction 0.5 % as a percentage', html.indexOf('0.5 %') < 0);
+      /* A null share is absent. It must stay out of the line, and never draw as 0 %. */
+      var holed = { spectra: { series: [row(0.5), { rel: null }, row(0.5), row(0.5)], epochSec: 30, ceilHz: 45 }, t0Ms: null },
+        h2 = U.bandSeriesHtml(holed);
+      T.eq('control · a null row still draws five lines', (h2.match(/<path /g) || []).length, 5);
+      /* A band whose every share is null draws no line. A 100 × null would draw it flat at 0 %. */
+      function noDelta() {
+        return { rel: { delta: null, theta: 0.2, alpha: 0.1, sigma: 0.05, beta: 0.05 } };
+      }
+      var nb = U.bandSeriesHtml({ spectra: { series: [noDelta(), noDelta(), noDelta()], epochSec: 30, ceilHz: 45 }, t0Ms: null });
+      T.eq('a band with no share draws no line: four lines, not five', (nb.match(/<path /g) || []).length, 4);
+      T.ok('…and the axis reads the theta share, 20.0 %', nb.indexOf('>20.0 %<') >= 0, nb.slice(0, 400));
+    });
+
     group('The EEGDex charts draw the engine answer and badge every series', 'eegdex · charts · known-answer', function (T) {
       var D = env.EEGDSP,
         U = env.EEGUI;
