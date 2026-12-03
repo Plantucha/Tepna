@@ -818,13 +818,10 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       var _noEnd = dated.some(function (r) {
         return r.t0Ms != null && !D.recWindow(r);
       });
-      box.innerHTML = emptyState(
-        '▦',
-        'No timeline yet',
-        _noEnd
-          ? 'The dated exports declare a start and no end, so there is no span to draw them across. The hero names each one under the reason end-unknown.'
-          : 'The dated exports carry no readable start or end, so there is no shared wall-clock to draw them on.'
-      );
+      var _sub = _noEnd
+        ? 'The dated exports declare a start and no end, so there is no span to draw them across. The hero names each one under the reason end-unknown.'
+        : 'The dated exports carry no readable start or end, so there is no shared wall-clock to draw them on.';
+      box.innerHTML = emptyState('▦', 'No timeline yet', _sub);
       return;
     }
     if (t1 <= t0) t1 = t0 + 3600000;
