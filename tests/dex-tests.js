@@ -110827,6 +110827,88 @@
       T.ok('the reason rides with the provenance fields, outside the numeric filter', /'_valueReason'/.test(src2) && /HRV_PROV_FIELDS = \[[^\]]*_valueReason/.test(src2));
       T.ok('a positive count refuses and a zero does not', /seamRefused = upSeams != null && upSeams >= 1/.test(src2));
     });
+    group('HRVDex ingest — one row holds one population, and the artefact share travels (Tern batch 54, HV-2)', 'hrvdex-dsp · absence · ingest · bus-export', function (T) {
+      var B = (env.HRVDex && env.HRVDex._bare) || env.HRVDex || null;
+      if (!B || typeof B._envToSeed !== 'function' || typeof B.hrvBuildNodeExport !== 'function') {
+        T.skip('HRVDex ingest + export helpers available', 'HRVDex not co-loaded in this runner');
+        return;
+      }
+      /* Shrike `ABS-hrvdex-dsp.md` B1 and B2. `o.time` overrides `hrv.time`, `o.rec` the recording
+         block; `o.quality` is the envelope's quality block, absent when the key is. */
+      var t0 = Date.UTC(2026, 5, 10, 22, 0, 0);
+      var envOf = function (o) {
+        var time = { hr: 55, meanRR: 1090, sdnn: 62, rmssd: 28, pnn50: 0.4 };
+        var rec = { startEpochMs: t0, offsetMin: null, durationMin: 480, validity: { seams: 0, seamsExamined: 50000 } };
+        var k;
+        for (k in o.time || {}) time[k] = o.time[k];
+        for (k in o.rec || {}) rec[k] = o.rec[k];
+        var e = { schema: { name: 'ganglior.node-export', node: 'ECGDex' }, recording: rec, hrv: { time: time, frequency: { totalPower: 2000, hf: 500, lf: 900, vlf: 600 } } };
+        if ('quality' in o) e.quality = o.quality;
+        return e;
+      };
+      var REASON = 'epoch-pnn50-beside-whole-record-rmssd';
+      T.eq('the pNN50 reason vocabulary is pre-stated and closed', JSON.stringify(B.HRV_PNN50_REASONS || null), '["' + REASON + '"]');
+
+      /* ── B1 · the pNN50 is taken only when it describes the rMSSD's population ─────────────────── */
+      var mixed = B._envToSeed(envOf({ time: { wholeRecordRMSSD: 42 }, rec: { longRecording: true } }));
+      T.eq('an overnight record: the row holds the WHOLE-RECORD rMSSD', mixed._rmssd, 42);
+      T.eq('…so the epoch-median pNN50 is not joined to it', mixed._pnn50, null);
+      T.eq('…and the null carries its named reason', mixed._pnn50Reason, REASON);
+      T.eq('…while the row’s other values stand', mixed._valueReason + '/' + mixed._sdnn + '/' + mixed._hr, 'null/62/55');
+      var unstated = B._envToSeed(envOf({ time: { wholeRecordRMSSD: 42 } }));
+      T.eq('an UNSTATED record length is not a short record: the pNN50 is refused', unstated._pnn50 + '/' + unstated._pnn50Reason, 'null/' + REASON);
+      var shortRec = B._envToSeed(envOf({ time: { wholeRecordRMSSD: 42 }, rec: { longRecording: false } }));
+      T.eq('CONTROL · a stated SHORT record keeps its pNN50: its display values are whole-record', shortRec._pnn50 + '/' + shortRec._pnn50Reason, '0.4/null');
+      var epochOnly = B._envToSeed(envOf({ rec: { longRecording: true } }));
+      T.eq('CONTROL · a row on the EPOCH rMSSD keeps the epoch pNN50: one population', epochOnly._rmssd + '/' + epochOnly._pnn50 + '/' + epochOnly._pnn50Reason, '28/0.4/null');
+      var noPnn = B._envToSeed(envOf({ time: { wholeRecordRMSSD: 42, pnn50: null }, rec: { longRecording: true } }));
+      T.eq('an upstream that offered NO pNN50 gets no reason: nothing was refused', noPnn._pnn50 + '/' + noPnn._pnn50Reason, 'null/null');
+      var zeroPnn = B._envToSeed(envOf({ time: { pnn50: 0 }, rec: { longRecording: true } }));
+      T.eq('CONTROL · a measured pNN50 of 0 on one population stays 0', zeroPnn._pnn50, 0);
+      var zeroMixed = B._envToSeed(envOf({ time: { wholeRecordRMSSD: 42, pnn50: 0 }, rec: { longRecording: true } }));
+      T.eq('…and a measured 0 from the other population is still refused BY NAME, not dropped as blank', zeroMixed._pnn50 + '/' + zeroMixed._pnn50Reason, 'null/' + REASON);
+      var seamed = B._envToSeed(envOf({ time: { wholeRecordRMSSD: 42 }, rec: { longRecording: true, validity: { seams: 2, seamsExamined: 50000 } } }));
+      T.eq('a seam refusal answers for the pNN50 too: one reason per absence', seamed._valueReason + '/' + seamed._pnn50 + '/' + seamed._pnn50Reason, 'clock-seam/null/null');
+
+      /* ── B2 · the artefact share is carried, and it moves no value ─────────────────────────────── */
+      var dirty = B._envToSeed(envOf({ quality: { analyzablePct: 42, cleanBeatPct: 60 } }));
+      T.eq('the upstream artefact share lands on the row', dirty._analyzablePct, 42);
+      T.eq('…as an ANNOTATION: the rMSSD stands and no reason is set', dirty._rmssd + '/' + dirty._valueReason, '28/null');
+      T.eq('a missing quality block is a null share, never 100 and never 0', B._envToSeed(envOf({}))._analyzablePct, null);
+      T.eq('a quality block with no share is null too', B._envToSeed(envOf({ quality: { cleanBeatPct: 60 } }))._analyzablePct, null);
+      T.eq('a non-numeric share is null', B._envToSeed(envOf({ quality: { analyzablePct: '42' } }))._analyzablePct, null);
+      T.eq('CONTROL · a measured share of 0 stays 0', B._envToSeed(envOf({ quality: { analyzablePct: 0 } }))._analyzablePct, 0);
+      var seamedQ = B._envToSeed(envOf({ quality: { analyzablePct: 42 }, rec: { validity: { seams: 1, seamsExamined: 50000 } } }));
+      T.eq('a seam refusal keeps the share: it describes the record, not a value', seamedQ._rmssd + '/' + seamedQ._analyzablePct, 'null/42');
+
+      /* ── both survive storage, and both reach the bus ──────────────────────────────────────────── */
+      var both = B._envToSeed(envOf({ time: { wholeRecordRMSSD: 42 }, rec: { longRecording: true }, quality: { analyzablePct: 42 } }));
+      var row = B._rowFromSeed(both);
+      T.eq('the row carries the reason and the share', row._pnn50Reason + '/' + row._analyzablePct, REASON + '/42');
+      var again = B._rowFromSeed(JSON.parse(JSON.stringify(B._seedFromRow(row))));
+      T.eq('…and both survive a persist round trip', again._pnn50Reason + '/' + again._analyzablePct + '/' + again._pnn50, REASON + '/42/null');
+      var clean = B._rowFromSeed(B._envToSeed(envOf({ rec: { longRecording: true } })));
+      var out = B.hrvBuildNodeExport(
+        [row, clean].map(function (r, i) {
+          r._tMs = t0 + i * 86400000;
+          return r;
+        }),
+        { generated: 'fixed' }
+      );
+      var ms = (out && out.measurements) || [];
+      T.eq('the export has both measurements', ms.length, 2);
+      if (ms.length === 2) {
+        T.eq('the refused measurement publishes pnn50 null with its reason', ms[0].pnn50 + '/' + ms[0].pnn50Reason, 'null/' + REASON);
+        T.eq('…and the share the upstream published', ms[0].analyzablePct, 42);
+        T.eq('…beside a standing rMSSD and no value reason', ms[0].rmssd + '/' + ms[0].valueReason, '42/null');
+        T.ok(
+          'a clean measurement carries BOTH keys as null, so an absent key is never read as a clean one',
+          'pnn50Reason' in ms[1] && 'analyzablePct' in ms[1] && ms[1].pnn50Reason === null && ms[1].analyzablePct === null,
+          JSON.stringify([ms[1].pnn50Reason, ms[1].analyzablePct])
+        );
+        T.eq('CONTROL · …and its pNN50 stands', ms[1].pnn50, 0.4);
+      }
+    });
 
     /* ════ GlucoDex synthetic patient-coherence — DexPatientGen → renderGlucoAll → parseCSV ════
      Gates the June-2026 coherence change: GlucoDex's generator is the SHARED patient (so it
