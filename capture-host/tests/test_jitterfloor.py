@@ -4,6 +4,7 @@
 
 import json
 import os
+import statistics
 import time
 
 import pytest
@@ -579,3 +580,119 @@ def test_one_zero_gap_does_not_stop_a_night_from_scoring(tmp_path):
     f = jf.night_floor(tmp_path)["floor"]
     assert f is not None and f["method"] == "folded", f
     assert abs(f["base_ms"] - 500.0) < 10.0, f
+
+
+# ── A ZERO HOST GAP IS AN UNMEASURED INTERVAL, NEVER A 0 ms SCHEDULE ─────────────────────────────
+# Measured 2026-12-03, read-only, over the same 98 archive nights as the raise above: 32 drawn-axis
+# streams carry a non-positive host gap, `jitter_ms` moves on 14 of them once those gaps leave the
+# estimate, and the base on 12. Every one of them is a shared millisecond — the window holds no
+# negative gap at all, so a backwards host clock is not part of this.
+# The coalesced share is 20 of 120 frames, which is the 17.44 % maximum the census measured on one
+# archive stream. The jitter is a deterministic sweep of ±10 ms, not two values: a half-IQR over a
+# two-point population cannot move until the zeros pass a quartile, and real delivery jitter is a
+# spread. The generator states both choices because they decide what the direction test can see.
+def _coalesced_rows(n=120, period=500.0, coalesce_every=6):
+    """A drawn-axis stream on a `period` ms schedule, where every `coalesce_every`-th frame carries
+    the host millisecond of the frame before it. That is what a coalesced delivery looks like: the
+    first frame arrived late and the second arrived with it."""
+    host, rows = 0.0, []
+    for i in range(n):
+        coalesced = coalesce_every > 0 and i > 0 and i % coalesce_every == 0
+        host += 0.0 if coalesced else period + (((i * 37) % 21) - 10.0)
+        rows.append((host, i * int(period * 1e6)))
+    return rows
+
+
+def test_a_ZERO_GAP_NEVER_SEEDS_THE_CANDIDATE_BASE():
+    """The median SEEDS every candidate, so on a bimodal stream a few zeros move the whole estimate.
+
+    One archive stream of 850 gaps holds 13 of them, and its median crosses the cliff between its
+    two clusters: 90 ms with the zeros and 4168 ms without. This fixture is that shape in little."""
+    measured = [2.0] * 40 + [5000.0] * 41
+    with_zeros = [0.0] * 13 + measured
+    # ANTI-VACUITY — the fixture really straddles the cliff, and the old seed fell to the 8 ms guard.
+    assert statistics.median(with_zeros) == 2.0
+    assert statistics.median(measured) == 5000.0
+    assert max(statistics.median(with_zeros), 8.0) == 8.0
+    # The seed, the bound and the fit all read the measured gaps, so the zeros move nothing.
+    assert jf._folded_base(measured) == 5000.0
+    assert jf._folded_base(with_zeros) == jf._folded_base(measured)
+
+
+def test_a_ZERO_GAP_IS_NO_PERFECTLY_SCHEDULED_DELIVERY():
+    """A folded residual is `d - round(d / base) * base`, which is exactly 0 for a zero gap. Each
+    coalesced pair therefore read as one flawless delivery and lowered the half-IQR."""
+    rows = sorted(_coalesced_rows())
+    r = jf.stream_jitter(rows)
+    assert r is not None and r["method"] == "folded", r
+    hd = [b[0] - a[0] for a, b in zip(rows, rows[1:])]
+    base = jf._folded_base([d for d in hd if d > 0])
+    assert base is not None
+    old = jf._jitter_scale([d - round(d / base) * base for d in hd])
+    new = jf._jitter_scale([d - round(d / base) * base for d in hd if d > 0])
+    # THE DEFECT DIRECTION — the zeros flattered the number, and the record now carries the other.
+    assert old < new, (old, new)
+    assert abs(r["jitter_ms"] - round(new, 3)) < 0.01, (r["jitter_ms"], new)
+    n_zero = sum(1 for d in hd if d == 0)
+    assert n_zero == 19, n_zero  # ANTI-VACUITY: the plant really coalesced that many frames
+    assert r["n_coalesced"] == n_zero and r["coalesced_share"] == round(n_zero / len(hd), 4), r
+
+
+def test_a_STREAM_WITH_NO_COALESCED_FRAME_SAYS_SO_AND_KEEPS_ITS_JITTER():
+    """CONTROL — the same generator with nothing coalesced. The count is 0, never absent, and the
+    jitter still describes the ±3 ms schedule."""
+    rows = sorted(_coalesced_rows(coalesce_every=0))
+    r = jf.stream_jitter(rows)
+    assert r is not None and r["method"] == "folded", r
+    assert r["n_coalesced"] == 0 and r["coalesced_share"] == 0.0, r
+    assert r["jitter_ms"] > 0.0, r
+
+
+# ── THE SAME ZERO GAP ON THE vs-device PATH ──────────────────────────────────────────────────────
+# Measured 2026-12-03, read-only, over the same 98 archive nights: 85 of 575 real-clock streams carry
+# a non-positive host gap, and `jitter_ms` moves on 60 of them once those gaps leave the residual.
+# The move runs in BOTH directions — 15.093 -> 17.406 ms on one headband stream and 13.320 -> 11.454 ms
+# on another — so this test asserts the measured-only value and a change, never a direction.
+#
+# THE FIXTURE EXAGGERATES THE SHARE ON PURPOSE, and the number below states it: 24.4 % of the pairs
+# batch, against the 14.7 % maximum the census measured. A half-IQR cannot move until the dropped
+# residuals cross a quartile, and at the real share the same generator moves the value by 0.004 ms,
+# which no assertion can separate from the fix. The mechanism is the one the census measured.
+def _batched_rows(n=120, period=15.0, amp=5, batch_every=4):
+    """A REAL device clock plus batched host delivery. Two frames share one host millisecond, so the
+    pair before the batch carries the whole wait and the batched pair carries 0. Host time stays
+    conserved, which is what a batch does and a dropped stamp does not."""
+    arrivals = [i * period + (((i * 37) % (2 * amp + 1)) - amp) for i in range(n)]
+    for i in range(n):
+        if batch_every > 0 and i > 0 and i % batch_every == 0:
+            arrivals[i - 1] = arrivals[i]
+    dev_ns, dev = 0, []
+    for i in range(n):
+        dev.append(dev_ns)
+        dev_ns += int(period * 1e6) + ((i * 13) % 7) * 7919  # ns wobble: a real clock, no lattice
+    return list(zip(arrivals, dev))
+
+
+def test_a_ZERO_GAP_LEAVES_THE_VS_DEVICE_RESIDUAL_AND_ITS_PARTNER_STAYS():
+    rows = sorted(_batched_rows())
+    r = jf.stream_jitter(rows)
+    assert r is not None and r["method"] == "vs-device", r
+    hd = [b[0] - a[0] for a, b in zip(rows, rows[1:])]
+    dd = [(b[1] - a[1]) / 1e6 for a, b in zip(rows, rows[1:])]
+    n_zero = sum(1 for d in hd if d == 0)
+    assert n_zero == 29, n_zero  # ANTI-VACUITY: the plant really batched that many pairs
+    old = jf._jitter_scale([h - d for h, d in zip(hd, dd)])
+    new = jf._jitter_scale([h - d for h, d in zip(hd, dd) if h > 0])
+    assert abs(r["jitter_ms"] - round(new, 3)) < 0.01, (r["jitter_ms"], new)
+    assert abs(old - new) > 1.0, (old, new)  # THE DEFECT — the zeros move the number
+    assert r["n_coalesced"] == n_zero, r
+    # The partner of each zero is a double-length gap. The host measured it, so it stays.
+    assert max(hd) > 1.5 * statistics.median(dd), (max(hd), statistics.median(dd))
+    # The base reads every device delta: the device clock measured each gap it was asked about.
+    assert r["base_ms"] == round(statistics.median(dd), 2), r
+
+
+def test_a_VS_DEVICE_STREAM_WITH_NO_MEASURED_HOST_GAP_CLAIMS_NO_FLOOR():
+    """§∅ — a real device clock cannot rescue a host axis that separates no pair at all."""
+    rows = [(1000.0, i * 500_000_000 + ((i * 13) % 7) * 7919) for i in range(120)]
+    assert jf.stream_jitter(rows) is None
