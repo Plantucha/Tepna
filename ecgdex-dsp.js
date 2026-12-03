@@ -6269,6 +6269,8 @@
                     qt: r.morph.delin.qt,
                     qtcBazett: r.morph.delin.qtcBazett,
                     qtcFridericia: r.morph.delin.qtcFrid,
+                    // The beats the median template was built from: a QT off 8 beats reads like one off 808 otherwise.
+                    nBeats: r.morph.medianBeat && r.morph.medianBeat.nUsed != null ? r.morph.medianBeat.nUsed : null,
                     pr: r.morph.delin.pr,
                     stLevel: r.morph.delin.st,
                     rAmplitude: r.morph.delin.Ramp,

@@ -122880,6 +122880,53 @@
       } else T.skip('ecgdex-app.js source unavailable');
     });
 
+    /* ── ECGDex INTERVALS BLOCK CARRIES THE BEATS BEHIND ITS MEDIAN TEMPLATE (Tern batch 55 · B3) ──
+       The summary QT, QTc, PR and ST come from ONE median beat. A median of 8 beats and one of 808
+       beats printed the same, while the trend rows beside it already carried `nBeats`. The block now
+       carries `medianBeat.nUsed` under the same name. Absent template, absent count: null, never 0. */
+    group('ECGDex intervals block carries nBeats from the median template', 'ecgdex-dsp · absence · intervals', function (T) {
+      var E = env.ECGDSP || env.ECGDex;
+      var eq = (env.equiv || {}).ecgdex_summary_export;
+      if (!(E && typeof E.computeResult === 'function' && typeof E.buildSummaryExport === 'function' && eq && eq.inputs && eq.inputs[0])) {
+        T.ok('ECGDSP and the committed input are wired for the intervals pin', false, 'co-load ecgdex-dsp.js and wire env.equiv.ecgdex_summary_export');
+        return;
+      }
+      /* The committed input is 59 s, too short for a median beat, so it carries no morphology. Hand it a
+         morphology of the shape `ECGMorph.analyze` returns and read what the export makes of it. */
+      var r = E.computeResult({ text: eq.inputs[0] });
+      T.ok('the committed input computed a result object', !!r);
+      if (!r) return;
+      r.morph = {
+        nPVC: 0,
+        nPAC: 0,
+        pvcBurden: 0,
+        pacBurden: 0,
+        couplets: 0,
+        runsGE3: 0,
+        bigeminyCycles: 0,
+        medW: 90,
+        delin: { valid: true, qrsDur: 90, qt: 400, qtcBazett: 410, qtcFrid: 405, pr: 150, st: 0, Ramp: 800, Tamp: 200, pPresent: true },
+        medianBeat: { nUsed: 808 },
+        qtcTrend: [],
+        twa: null,
+        af: { verdict: 'no', suspiciousPct: 0, shannon: 0 }
+      };
+      var build = function () {
+        return E.buildSummaryExport(r, { kernel: null, provenance: null, generated: null }).morphology.intervals;
+      };
+      var real = 808;
+      T.eq('the block carries the count the median template used', build().nBeats, real);
+      r.morph.medianBeat.nUsed = 8;
+      T.eq('…and follows it: a template of 8 beats reads 8', build().nBeats, 8);
+      r.morph.medianBeat.nUsed = null;
+      T.eq('§∅ an absent count is null, never 0', build().nBeats, null);
+      var mb = r.morph.medianBeat;
+      r.morph.medianBeat = null;
+      T.eq('§∅ an absent template is null too', build().nBeats, null);
+      r.morph.medianBeat = mb;
+      mb.nUsed = real;
+    });
+
     /* ── THE PpgDex SUMMARY / SERIES EXPORT PAYLOAD ≡ ITS COMMITTED FIXTURE ────────────────────
        The payload the app's JSON button writes was built INLINE in `ppgdex-app.js` (`buildV2`, and
        the envelope in `exportJSON`). The suite drives `compute()` for this node, so NOTHING re-ran
