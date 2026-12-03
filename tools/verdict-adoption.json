@@ -2031,7 +2031,7 @@
      "tools/example-new-file-mg.mjs"
     ]
    },
-   "note": "who already holds a proposed filename (residue 2026-09-22-two-sessions-name-one-new-file): one tepna.verdict/1 over the paths named on argv, against the pre-stated criterion that a free name is held by no rail \u2014 origin/main, every local and remote-tracking ref of this checkout, and every sibling worktree's working tree on disk. FAIL names each holder, PASS states the ref and worktree counts it scanned, NOT_RUN when no path is proposed. Rails 2 and 3 are visible only because the fleet's worktrees share one object store, and the verdict's blindTo field says what no rail can see."
+   "note": "who already holds a proposed filename (residue 2026-09-22-two-sessions-name-one-new-file): one tepna.verdict/1 over the paths named on argv, against the pre-stated criterion that a free name is held by no rail \u2014 origin/main, every local and remote-tracking ref of this checkout, and every sibling worktree's working tree on disk. FAIL names each holder, PASS states the ref and worktree counts it scanned, NOT_RUN when no path is proposed, when the scan read 0 refs, or when origin/main is not among the refs. PASS carries the commit date of origin/main as mainCommitDate. Rails 2 and 3 are visible only because the fleet's worktrees share one object store, and the verdict's blindTo field says what no rail can see."
   },
   "tools/nearest-advocate.mjs": {
    "bin": "word-only",

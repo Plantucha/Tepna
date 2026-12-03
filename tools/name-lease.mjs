@@ -105,6 +105,15 @@ export function judge(claims) {
   return { taken, free };
 }
 
+/* A SCAN THAT READ NO REF EXAMINED NOTHING (Tern batch 108 A4). A PASS over `refsScanned: 0` says
+   "free" about names it never looked up. The same holds when origin/main, the first rail, is absent.
+   → a refusal sentence, or null when the scan can decide. */
+export function scanRefusal({ refsScanned, hasMain }) {
+  if (!refsScanned) return 'the scan read 0 refs, so it examined no branch — fetch origin, or run it in a checkout with refs';
+  if (!hasMain) return `the scan read ${refsScanned} ref(s), but ${MAIN} is not among them, so the first rail examined nothing — run \`git fetch origin main\``;
+  return null;
+}
+
 export function short(ref) {
   return ref.replace(/^refs\/(heads|remotes)\//, '');
 }
@@ -136,7 +145,16 @@ function measure(paths) {
       worktrees: worktrees.filter((w) => w.path !== REPO && fs.existsSync(path.join(w.path, p))).map((w) => w.path)
     };
   });
-  return { claims, refsScanned: refs.length, worktreesScanned: worktrees.length };
+  /* The age of origin/main goes beside the count (A5): the answer is only as fresh as the last fetch. */
+  let mainCommitDate = null;
+  if (refs.includes(MAIN)) {
+    try {
+      mainCommitDate = git(['log', '-1', '--format=%cI', MAIN]).trim() || null;
+    } catch (_) {
+      mainCommitDate = null;
+    }
+  }
+  return { claims, refsScanned: refs.length, worktreesScanned: worktrees.length, hasMain: refs.includes(MAIN), mainCommitDate };
 }
 
 function main() {
@@ -169,23 +187,33 @@ function main() {
     });
   } else {
     try {
-      const { claims, refsScanned, worktreesScanned } = measure(paths);
+      const { claims, refsScanned, worktreesScanned, hasMain, mainCommitDate } = measure(paths);
       const { taken, free } = judge(claims);
-      v = Verdict.make({
-        ...base,
-        status: taken.length ? 'FAIL' : 'PASS',
-        population: { checked: paths.length, eligible: paths.length, excluded: 0 },
-        result: {
-          takenCount: taken.length,
-          freeCount: free.length,
-          refsScanned,
-          worktreesScanned,
-          rails: ['origin/main', 'every local and remote-tracking ref of this checkout', "every worktree's working tree on disk"],
-          blindTo: "a clone on another machine, a name held only in a peer's head, and anything claimed after this instant — the answer decays",
-          claims
-        },
-        reason: taken.length ? taken.join(' | ') : null
-      });
+      const refusal = scanRefusal({ refsScanned, hasMain });
+      v = refusal
+        ? Verdict.make({
+            ...base,
+            status: 'NOT_RUN',
+            population: { checked: 0, eligible: paths.length, excluded: paths.length },
+            result: null,
+            reason: refusal
+          })
+        : Verdict.make({
+            ...base,
+            status: taken.length ? 'FAIL' : 'PASS',
+            population: { checked: paths.length, eligible: paths.length, excluded: 0 },
+            result: {
+              takenCount: taken.length,
+              freeCount: free.length,
+              refsScanned,
+              worktreesScanned,
+              mainCommitDate,
+              rails: ['origin/main', 'every local and remote-tracking ref of this checkout', "every worktree's working tree on disk"],
+              blindTo: "a clone on another machine, a name held only in a peer's head, and anything claimed after this instant — the answer decays",
+              claims
+            },
+            reason: taken.length ? taken.join(' | ') : null
+          });
     } catch (e) {
       v = Verdict.make({
         ...base,
@@ -210,6 +238,7 @@ function main() {
       const { taken } = judge([t]);
       console.log(taken.length ? '✗ ' + taken[0] : `✓ ${p} — free across ${v.result.refsScanned} ref(s) and ${v.result.worktreesScanned} worktree(s)`);
     }
+    console.log(`  origin/main commit dated ${v.result.mainCommitDate ?? 'unknown'} — the answer is as fresh as that fetch`);
   } else console.log(`${v.status} · ${v.reason}`);
   process.exit(v.status === 'FAIL' ? 1 : v.status === 'NOT_RUN' ? 2 : 0);
 }
@@ -253,6 +282,9 @@ function selftest() {
   ok(!judge([{ ...free, ownTree: true }]).taken[0].includes('worktree(s)'), 'my own tree is never counted among the sibling worktrees');
   ok(short('refs/remotes/origin/main') === 'origin/main' && short('refs/heads/claude/a-mg') === 'claude/a-mg', 'short() strips both namespaces');
   ok(Object.isFrozen(CRITERION) && CRITERION.threshold === 0, 'the criterion is pre-stated and frozen');
+  ok(/0 refs/.test(scanRefusal({ refsScanned: 0, hasMain: false }) || ''), 'a scan over 0 refs refuses, never a PASS');
+  ok(/origin\/main/.test(scanRefusal({ refsScanned: 4, hasMain: false }) || ''), 'a scan with no origin/main refuses and names the rail');
+  ok(scanRefusal({ refsScanned: 4, hasMain: true }) === null, 'a scan that read origin/main can decide');
   console.log(`all ${n} selftests passed`);
 }
 
