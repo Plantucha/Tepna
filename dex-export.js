@@ -596,6 +596,15 @@
     if (quoted && ppmU === null) why.push('nothing here sizes the published ppm: the spine measured no sigma-y curve on this axis, so the rate travels without its spread');
     if (quoted && arm === null) why.push('the published ppm names no estimator arm, so a reader cannot tell which of the two documented biases applies to it');
 
+    /* THE RATE'S OWN PROVENANCE (DW-1, Tern batch 121 A2). `timingSource` names what disciplines the
+       axis. `fsSource` names where the node's sample rate came from: `'assumed'` for a nominal
+       fallback, a measured label otherwise. The node owns that vocabulary, so this block carries the
+       label verbatim and checks only that it is a non-empty string. ECGDex falls back to 130 Hz with
+       `fsSource:'assumed'`, and before this key no export clock block said so.
+       `null` means the node stated no label: a node without a fixed sample rate, or one that does not
+       pass it yet. It is a label, not a measurement, so it owes no clause in `reason`. */
+    var fsSource = typeof opts.fsSource === 'string' && opts.fsSource ? opts.fsSource : null;
+
     return {
       timingSource: src,
       independent: independent,
@@ -610,6 +619,7 @@
       rate: rate,
       rateRaw: rateRaw,
       rateApplied: rateApplied,
+      fsSource: fsSource,
       reason: why.length ? why.join('; ') : null
     };
   }

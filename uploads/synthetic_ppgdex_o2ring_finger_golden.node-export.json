@@ -37,6 +37,7 @@
       "rate": 125.74,
       "rateRaw": 125.74,
       "rateApplied": false,
+      "fsSource": null,
       "reason": "device inter-sample deltas concentrate on one value (77.91 % share) — a synthesised counter, not a clock, whatever ppm it reports; host ≡ device — residual spread 0.75 ms ≤ 2 ms (one stamp quantum); this host column is not an independent clock; the rate correction did not reach the published rate: the correction rounded out at the 0.01 Hz step the published rate carries — -6.87 ppm is under the ~80 ppm that step spans at 125.74 Hz"
     },
     "validity": {
@@ -100,8 +101,8 @@
       },
       "sourceChannel": "O2Ring:ppg",
       "code": {
-        "manifestHash": "68a104484944",
-        "computeHash": "b49086d4640c"
+        "manifestHash": "493a4873a052",
+        "computeHash": "73992d099300"
       },
       "evidence": {
         "envelopeRef": null,
@@ -130,8 +131,8 @@
       },
       "sourceChannel": "O2Ring:ppg",
       "code": {
-        "manifestHash": "68a104484944",
-        "computeHash": "b49086d4640c"
+        "manifestHash": "493a4873a052",
+        "computeHash": "73992d099300"
       },
       "evidence": {
         "envelopeRef": null,
