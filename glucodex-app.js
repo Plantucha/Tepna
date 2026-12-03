@@ -709,7 +709,7 @@ import './glucodex-profile.js';
       UI.tirBar(r.tir) +
       `<div class="q-note" style="margin-top:10px"><b>Time in Tight Range (70–140)</b>: <b style="color:${r.titr >= 50 ? 'var(--green)' : r.titr >= 30 ? 'var(--amber)' : 'var(--red)'}">${r.titr}%</b> — the stricter 2023-consensus target (vs ${r.tir.tir}% in the standard 70–180 range). A useful stretch goal once standard TIR is solid.</div>`;
     $('agpBody').innerHTML =
-      `<div class="mini-h">${evBadge('Mean glucose')}Ambulatory Glucose Profile <span class="mini-sub">median (teal) · IQR 25–75 · 10–90 band · ${r.durDays == null ? UI.durText(r) + ',' : r.durDays.toFixed(1) + ' days'} stacked onto one 24-h clock</span></div>` +
+      `<div class="mini-h">${evBadge('Mean glucose')}Ambulatory Glucose Profile <span class="mini-sub">median (teal) · IQR 25–75 · 10–90 band · ${r.durDays == null ? UI.durText(r) + ',' : r.durDays.toFixed(1) + ' days'} stacked onto one 24-h clock${Array.isArray(r.hourly) ? ' · ' + r.hourly.filter((b) => b.p50 != null).length + ' of ' + r.hourly.length + ' half-hour columns hold data' : ''}</span></div>` +
       UI.agpChart(r.hourly, { W: 720, H: 230 }) +
       `<div class="q-note" style="margin-top:8px">Every day's readings collapsed onto a single 24-h day: the <b>teal line</b> is the median glucose at each time, the darker band the middle 50% (IQR), the lighter band the 10–90th percentile spread. The green zone is the ${window.GluDisp.range(70, 180)} ${window.GluDisp.label()} target. ${r.tier !== 'agp' ? '<b>Bands shown but provisional</b> — the AGP standard wants ≥14 days; with ' + (r.durDays == null ? UI.durText(r) + ' they cannot be sized' : r.durDays.toFixed(1) + ' days they will tighten as more data accrues') + '.' : '≥14 days — bands meet the AGP reporting standard.'}</div>`;
     $('agpSection').style.display = 'block';
@@ -852,14 +852,15 @@ import './glucodex-profile.js';
     // build per-day 24h overlay traces from cleaned series
     const days = new Map();
     for (let i = 0; i < r.series.N; i++) {
-      if (r.series.gF[i] === r.series.FLAG.WARMUP || r.series.gF[i] === r.series.FLAG.GAP_LONG) continue;
-      if (!isFinite(r.series.gV[i])) continue; // a Low/High cell has no value
+      const skipped = r.series.gF[i] === r.series.FLAG.WARMUP || r.series.gF[i] === r.series.FLAG.GAP_LONG || !isFinite(r.series.gV[i]); // a Low/High cell has no value
       const d = new Date(r.series.gT[i]);
       const k = d.getUTCFullYear() + '-' + d.getUTCMonth() + '-' + d.getUTCDate();
       if (!days.has(k)) days.set(k, []);
-      days.get(k).push({ h: d.getUTCHours() + d.getUTCMinutes() / 60, v: r.series.gV[i] });
+      // A3 · a skipped cell leaves a gap marker, so the overlay breaks its path there and never joins across it.
+      days.get(k).push(skipped ? { h: d.getUTCHours() + d.getUTCMinutes() / 60, v: null, gap: true } : { h: d.getUTCHours() + d.getUTCMinutes() / 60, v: r.series.gV[i] });
     }
     const daysCells = [...days.values()].map((pts) => ({ pts: pts.sort((a, b) => a.h - b.h) }));
+    const daysDrawn = UI.dayOverlayDrawn(daysCells);
     // distribution values (analyzable)
     // DEEP-AUDIT §5: long-gap cells are interpolation, not measurement — keep them out of the daily distribution.
     const dvals = [];
@@ -877,7 +878,7 @@ import './glucodex-profile.js';
 
     $('dailyBody').innerHTML = `
     <div class="ch-grid">
-      <div><div class="mini-h">${evBadge('Mean glucose')}Daily overlay <span class="mini-sub">${daysCells.length} days · each faint line is one 24-h trace</span></div>${UI.dayOverlay(daysCells, { ymx: Math.max(300, r.max + 20) })}</div>
+      <div><div class="mini-h">${evBadge('Mean glucose')}Daily overlay <span class="mini-sub">${daysDrawn === daysCells.length ? daysCells.length + ' days' : daysDrawn + ' of ' + daysCells.length + ' days drawn (the rest hold under 3 measured points)'} · each faint line is one 24-h trace</span></div>${UI.dayOverlay(daysCells, { ymx: Math.max(300, r.max + 20) })}</div>
       <div><div class="mini-h">${evBadge('Mean glucose')}Glucose distribution <span class="mini-sub">all readings · coloured by zone</span></div>${UI.distribution(dvals, { max: r.max + 20 })}</div>
     </div>
     <div class="tbl-wrap show" style="margin-top:12px">
