@@ -84660,10 +84660,12 @@
       T.eq('declared provenance is exempt', c({ subject: 'Revert "chore: sync"', files: [A('Data', 0)] }).verdict, 'exempt');
 
       /* §∅ — AN UNREADABLE SIZE IS NOT A CONVICTION. `size: null` means the blob could not be measured;
-         treating it as 0 would convict on absence, which is the bug class this repo refuses. */
+         treating it as 0 would convict on absence, which is the bug class this repo refuses. It does not
+         read clean either, because the summary counts clean as "every top-level add carries bytes"
+         (Tern batch 109 A6). */
       var unknown = c({ subject: 'chore: whatever', files: [A('Mystery', null)] });
-      T.eq('an unreadable size does not convict', unknown.verdict, 'clean');
-      T.ok('…and the unreadable path is named', /unreadable/.test(unknown.reason), unknown.reason);
+      T.eq('an unreadable size does not convict, and it reads unmeasured, never clean', unknown.verdict, 'unmeasured');
+      T.ok('…and the unreadable path is named', /no size read: Mystery/.test(unknown.reason), unknown.reason);
 
       /* THE POPULATION IS STATED, so a green over nothing cannot pass. The baseline is keyed by COMMIT:
          a path-keyed list would let an OLD `Data` entry excuse a NEW `Data`, which is the whole point of
