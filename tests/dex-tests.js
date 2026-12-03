@@ -45898,6 +45898,64 @@
       T.ok('A10 control · a scored epoch carrying a stale reason is not drawn as unscored', !/x-reason/.test(tl2), tl2.slice(0, 200));
     });
 
+    group('EEGDex EE-1 — the architecture counts scored epochs, a flat run crosses the epoch edge, the render states the refusal', 'eegdex · EE-1 · absence', function (T) {
+      var D = env.EEGDSP,
+        U = env.EEGUI;
+      if (!D) {
+        T.skip('env.EEGDSP available', 'eegdex-dsp.js is not executed by this lane');
+        return;
+      }
+      /* A1 — ten epochs holed in a 120-epoch night. The architecture reads the series the hypnogram
+         nulled, so SE divides by the 110 scored epochs and not by 120. */
+      var night = D.genOvernight({ durSec: 3600, scenario: 'clean', seed: 7310011 }),
+        spe = night.fs * 30,
+        i;
+      for (i = 20 * spe; i < 30 * spe; i++) night.samples[i] = NaN;
+      var res = D.compute(night, { stages: night.truth.hypnogram }),
+        hy = res.hypnogram,
+        scored = 0,
+        asleep = 0;
+      for (i = 0; i < hy.length; i++) {
+        if (hy[i].stage != null) {
+          scored++;
+          if (hy[i].stage !== 'wake') asleep++;
+        }
+      }
+      T.eq('A1 · the hole nulls ten hypnogram epochs', hy.length - scored, 10);
+      T.eq('A1 · architectureUnscoredEpochs names the ten', res.architectureUnscoredEpochs, 10);
+      T.eq('A1 · SE divides by the scored epochs', res.architecture.SE, Math.round((1000 * asleep) / scored) / 10);
+      T.eq('A1 · TST counts scored sleep epochs only', res.architecture.TST, Math.round((asleep * 0.5 * 1000) / 60) / 1000);
+      /* A2 — a 0.6 s flat run across the edge of a 30 s epoch at 100 Hz. */
+      if (!D.epochRunShares) {
+        T.skip('env.EEGDSP.epochRunShares available', 'Node lane only — eegdex-dsp.js exports it');
+      } else {
+        var fs = 100,
+          sig = new Float64Array(6000);
+        for (i = 0; i < sig.length; i++) sig[i] = Math.sin(i * 0.37) + 0.001 * i;
+        var mk = function (a, b) {
+          var s2 = Float64Array.from(sig);
+          for (var k = a; k < b; k++) s2[k] = 5;
+          return s2;
+        };
+        var edge = mk(2970, 3030),
+          e1 = D.epochRunShares(edge, 0, 3000, fs, null),
+          e2 = D.epochRunShares(edge, 3000, 6000, fs, null);
+        T.eq('A2 · a 0.6 s run across the edge counts its 30 samples in the first epoch', e1.flatShare, 0.01);
+        T.eq('A2 · and its 30 samples in the second', e2.flatShare, 0.01);
+        T.eq('A2 control · a 0.3 s run across the edge is no flat run', D.epochRunShares(mk(2985, 3015), 0, 3000, fs, null).flatShare, 0);
+        T.eq('A2 control · a 0.6 s run inside one epoch counts whole', D.epochRunShares(mk(1000, 1060), 0, 3000, fs, null).flatShare, 0.02);
+      }
+      /* F1-F3 — the render. */
+      if (!U || !U.bandSeriesHtml) {
+        T.skip('env.EEGUI.bandSeriesHtml available', 'Node lane only — the render module is not wired here');
+        return;
+      }
+      var rowsB = [];
+      for (i = 0; i < 8; i++) rowsB.push({ rel: i === 3 ? null : { delta: 0.4, theta: 0.2, alpha: 0.2, sigma: 0.1, beta: 0.1 } });
+      var html = U.bandSeriesHtml({ spectra: { series: rowsB, epochSec: 30, ceilHz: 45 }, t0Ms: null });
+      T.ok('F2 · the note counts the groups that hold an absent epoch', /groups\), because a segment/.test(html) && /any absent epoch \(\d+ of \d+ groups/.test(html), html.slice(-300));
+    });
+
     /* ONE 8 h night per plant state, memoised. The pre-stated spindle criterion and the pre-stated
        SWA criterion name the SAME recording, so generating it once per state keeps the two legs
        honest about each other and costs the suite one generation rather than three. */
