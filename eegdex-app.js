@@ -300,7 +300,7 @@ import { EEGUI } from './eegdex-render.js';
     setStatus(
       label +
         ' · channel ' +
-        frame.channel +
+        (frame.channel || 'label absent') +
         (others.length ? ' (' + (frame.channelRule === 'named' ? 'named' : 'the first EEG label') + '; also in the file: ' + others.join(', ') + ')' : '') +
         note +
         (ignored || '')

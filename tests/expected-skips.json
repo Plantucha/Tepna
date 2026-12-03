@@ -71,6 +71,7 @@
       "Docs-ledger — brief lifecycle machine-checked (DOCS-LEDGER-GATE) :: env.docsLedger provided to the runner",
       "ECGScope canvas axis — minute-tick label known-answer (§RN wave 3) :: env.ECGScope + ECGDSP.genSynthetic wired",
       "EEGDex render — a refused summary clears every slot of the previous one :: the render reads a stubbed document",
+      "EEGDex render — the absent tile names its reason, the raster hatches, the label is never invented :: the render reads a stubbed document",
       "EXPORT-HYGIENE §2.3 — the exportName kind vocabulary is closed over its call sites :: env.exportKindScan provided to the runner",
       "Every registry id has a DECLARED binding — emitted, in *_DEFS, or dormant :: emittedAt paths resolve on a committed export",
       "Every runtime source layer is readable by at least one lane :: env.sourceVisibility provided to the runner",

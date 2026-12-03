@@ -44828,6 +44828,71 @@
       T.eq('A5 · the model reason is the LAST write, after the render that writes the status line', d.status(), 'model refused: bad schema');
     });
 
+    /* EG-R3 (Tern batch 65, A3 A6 A7 A8 A9 A10) — six places where the page said less than it knew, or
+       more. Every leg asserts the SENTENCE the reader sees, over one stubbed DOM for the two that
+       write into it. */
+    group('EEGDex render — the absent tile names its reason, the raster hatches, the label is never invented', 'eegdex · render · absence-wording', function (T) {
+      var U = env.EEGUI;
+      if (!U || !U.renderSummary || !U.spindleRasterHtml || !U.absenceHtml || !U.modelLine) {
+        T.ok('env.EEGUI publishes the builders', false, 'eegdex-render.js is missing a builder');
+        return;
+      }
+      var g = U.renderSummary.constructor('return this')(),
+        dsc = Object.getOwnPropertyDescriptor(g, 'document'),
+        els = { egKpiGrid: { innerHTML: '' }, egStatus: { textContent: '' } },
+        had = Object.prototype.hasOwnProperty.call(g, 'document'),
+        prev = g.document;
+      /* The browser lane runs the render in the page's own window, whose `document` has a getter and no
+         setter: nothing can stub it there. The node lane runs this group. */
+      if (dsc && !dsc.writable && !dsc.set) {
+        T.skip('the render reads a stubbed document', 'Node lane only — the browser runs the render in a window whose document accepts no stub');
+        return;
+      }
+      g.document = {
+        getElementById: function (id) {
+          return els[id] || (els[id] = { innerHTML: '', style: {}, textContent: '' });
+        }
+      };
+      try {
+        U.renderSummary({
+          ok: true,
+          architecture: {},
+          architectureAbsence: { TST: 'no-sleep-epoch' },
+          bands: { reason: 'band-fail-reason' },
+          spindles: { reason: 'spindle-fail-reason' },
+          hypnogram: [],
+          nEpochs: 0
+        });
+      } finally {
+        if (had) g.document = prev;
+        else delete g.document;
+      }
+      var grid = els.egKpiGrid.innerHTML;
+      T.ok('A3 · an absent TST tile prints its own architecture reason', /no epoch was scored as sleep/.test(grid), grid.slice(0, 300));
+      T.ok('A3 · an absent Total Power tile prints the band reason', /band-fail-reason/.test(grid), grid.slice(0, 300));
+      T.ok('A3 · an absent Spindles tile prints the spindle reason', /spindle-fail-reason/.test(grid), grid.slice(0, 300));
+      T.ok('A3 · an absent TST tile no longer prints its unit sentence', !/sleep epochs × /.test(grid), grid.slice(0, 300));
+      T.ok(
+        'A7 · a summary with no channel label does not print EEG in its place',
+        !/^EEG ·/.test(els.egStatus.textContent) && /channel label absent/.test(els.egStatus.textContent),
+        els.egStatus.textContent
+      );
+      var hyp = [{ stage: 'n2' }, { stage: 'n2' }];
+      var withTruth = U.hypnoHtml({ hypnogram: hyp, epochSec: 30, stageCounts: {} }, { hypnogram: [{ stage: 'n2' }, { stage: 'wake' }] });
+      T.ok('A8 · the demo strip prints no agreement count', !/where both name a class/.test(withTruth), 'the count sentence is back');
+      T.ok('A8 control · the plan strip still renders', /planned epochs against/.test(withTruth), withTruth.slice(0, 200));
+      var none = U.modelLine({ stageSource: { kind: 'none', err: 'no model file reached this node' } });
+      T.eq('A9 · the no-model sentence appears once', none.split('no model file reached this node').length - 1, 1);
+      T.ok('A9 control · a different err is still appended', /— disk gone/.test(U.modelLine({ stageSource: { kind: 'none', err: 'disk gone' } })), 'err dropped');
+      var raster = U.spindleRasterHtml({ spindles: { spindles: [] }, durSec: 90, epochSec: 30, hypnogram: [{ stage: null }, { stage: null }, { stage: null }] }, null);
+      T.ok('A6 · an unscored run is hatched with its own title', /epochs 0–2 · unscored/.test(raster), raster.slice(0, 200));
+      T.ok('A6 · a night with no scored epoch says so on the figure', /no scored epoch in this night/.test(raster), 'no figure sentence');
+      var tl = U.absenceHtml({ hypnogram: [{ stage: null }, { stage: 'n2' }], epochSec: 30, quality: {} });
+      T.ok('A10 · an unscored epoch with no reason is still drawn as unscored', /no-reason-given/.test(tl), tl.slice(0, 200));
+      var tl2 = U.absenceHtml({ hypnogram: [{ stage: 'n2', absentReason: 'x-reason' }, { stage: 'n2' }], epochSec: 30, quality: {} });
+      T.ok('A10 control · a scored epoch carrying a stale reason is not drawn as unscored', !/x-reason/.test(tl2), tl2.slice(0, 200));
+    });
+
     /* ONE 8 h night per plant state, memoised. The pre-stated spindle criterion and the pre-stated
        SWA criterion name the SAME recording, so generating it once per state keeps the two legs
        honest about each other and costs the suite one generation rather than three. */
