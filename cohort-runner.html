@@ -429,7 +429,10 @@ function finishPatient(seed, meta, envelopes, oxyScore, pulsePerNight, glucoScor
   let hypoRecall=null;
   if(glucoScore){
     const truthHypoNights=gt.nights.filter(n=>n.gluc==='hypo').length;
-    if(truthHypoNights>0) hypoRecall = glucoScore.nHypo>0 ? +(Math.min(1,glucoScore.nHypo/truthHypoNights).toFixed(3)) : 0;
+    /* ∅ Row CW-1 F6: `nHypo>0 ? ratio : 0` published a hypo recall of 0 for a null `nHypo`, so an
+       UNMEASURED flag count read as a detector that found nothing. A null is absent and stays null,
+       which keeps it out of the recall quantiles; a measured 0 is a real recall of 0. */
+    if(truthHypoNights>0) hypoRecall = glucoScore.nHypo==null ? null : +(Math.min(1,glucoScore.nHypo/truthHypoNights).toFixed(3));
     if(glucoScore.cv!=null && (glucoScore.cv<1||glucoScore.cv>120)) flags.push('cv_oob');
   }
 

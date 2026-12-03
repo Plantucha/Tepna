@@ -121037,8 +121037,8 @@
          group throws `X is not defined` — which is what a new count on one page used to do here.
          Each is applied as 0, so the rows below still measure the two counts they are about. */
       [
-        ['nights-icc-analysis.js', 'PERDAY_ERRORS', 'subject', ['EMPTY_SUBJ', 'LATENT_UNPAIRED']],
-        ['cgm-hrv-coupling-analysis.js', 'NOCT_ERRORS', 'patient', []],
+        ['nights-icc-analysis.js', 'PERDAY_ERRORS', 'subject', ['EMPTY_SUBJ', 'LATENT_UNPAIRED', 'PERDAY_SKIPPED', 'INADMISSIBLE_SUBJ', 'minNights']],
+        ['cgm-hrv-coupling-analysis.js', 'NOCT_ERRORS', 'patient', ['NOCT_SKIPPED']],
         ['treatment-response-analysis.js', null, 'patient', []],
         ['hrv-confound-analysis.js', null, 'patient', []]
       ].forEach(function (row) {
@@ -121106,6 +121106,216 @@
         T.eq('…and the probe moves to the next night instead of scoring an empty one', hsrc.split('nEmptyParse++;').length - 1, 1);
         T.eq('…and the empty parses are reported BESIDE the count, in both messages', hsrc.split('nEmptyParse: nEmptyParse').length - 1, 2);
         T.ok('control · the night count still rises for a night that HAS rows', hsrc.indexOf('nNights++') >= 0);
+      }
+    });
+
+    /* ════ CW-1 · A SKIPPED DAY, A SKIPPED NIGHT AND AN INADMISSIBLE SUBJECT ARE COUNTED ═════════
+       Tern batch 92 rows F4, F5 and F6, plus batch 97 row F1. The four sites share one shape with
+       the batch-1 group above: a population the page reports, measured over a smaller one, with no
+       counter naming the gap (CLAUDE.md §∅, owner ruling 2026-09-17 — reduced COVERAGE annotates).
+         F4 `splitCgmByDay` dropped a day under the 200-row floor with NO record, so the worker's
+            own caller could not count it and `nights-icc-analysis.js` named no day population.
+         F5 a night with no CGM slice left BOTH arms empty, and the status line read
+            `SUBJ.length patients · ROWS.length nights`, which is two populations in one phrase.
+         F6 `nHypo > 0 ? ratio : 0` published a hypo recall of 0 for a NULL flag count.
+         b97 F1 the admission test read "all three arms empty", not "admissible", so a subject with
+            one occasion entered `SUBJ`, failed every `minNights` filter, and inflated `nSubjects`.
+       `splitCgmByDay`, `admissible` and both `jobNote`s are EXECUTED here, not scanned. Every
+       nulling leg carries its measured-zero control, because §∅ runs both ways. */
+    group('CW-1 · a skipped CGM day, a skipped night and an inadmissible subject are counted (§∅)', 'absence-as-value · §∅ · cohort · worker · analysis-page · coverage', function (T) {
+      function read(name) {
+        var s = (env.sources && env.sources[name]) || '';
+        if (!s && typeof require === 'function') {
+          try {
+            s = require('fs').readFileSync(name, 'utf8');
+          } catch {}
+        }
+        return s;
+      }
+
+      /* ── F4 · the row floor NAMES the day it excludes ──────────────────────────────────────── */
+      var wsrc = read('cohort-worker.js');
+      T.ok('cohort-worker.js is readable', !!wsrc, wsrc ? wsrc.length + ' bytes' : 'absent');
+      if (wsrc) {
+        var fa = wsrc.indexOf('function splitCgmByDay(csv) {');
+        T.eq('the splitCgmByDay anchor appears exactly once', fa < 0 ? -1 : wsrc.split('function splitCgmByDay(csv) {').length - 1, 1);
+        if (fa >= 0) {
+          var fb = wsrc.indexOf('\n}\n', fa); // column 0 in the worker, not inside an IIFE
+          var split = new Function('CGM_DAY_MIN_ROWS', wsrc.slice(fa, fb + 3) + '\nreturn splitCgmByDay;')(200);
+          function day(d, n) {
+            var out = [];
+            for (var i = 0; i < n; i++) out.push(d + ' 00:' + String(i % 60).padStart(2, '0') + ',5.5');
+            return out;
+          }
+          var csv = ['stamp,mmol'].concat(day('2026-06-10', 250)).concat(day('2026-06-11', 10)).join('\n') + '\n';
+          var rec = split(csv);
+          T.eq(
+            'both days leave a record — the short one is NOT dropped',
+            rec.length,
+            2,
+            JSON.stringify(
+              rec.map(function (r) {
+                return r.day;
+              })
+            )
+          );
+          var long = rec[0],
+            short = rec[1];
+          T.eq('control · the day over the floor still carries its row count', long.n, 250);
+          T.ok('control · …and its CSV, so the detector runs over it', typeof long.csv === 'string' && long.csv.length > 0);
+          T.eq('§∅ · the short day names the reason it was skipped', short.skipped, 'short-day');
+          T.eq('…and carries the rows it DID have', short.rows, 10);
+          T.eq('…and the floor that excluded it, so the reader sees the test', short.floor, 200);
+          T.eq('§∅ · a skipped day carries NO csv, so no detector can score it', short.csv, undefined);
+          T.eq('…and no cv, so the consumer contributes no measurement', short.cv, undefined);
+          /* The floor is INCLUSIVE at 200: a day exactly on it is measured. */
+          var edge = split(['stamp,mmol'].concat(day('2026-06-12', 200)).join('\n') + '\n');
+          T.eq('the floor is inclusive — exactly 200 rows is a measured day', edge[0].n, 200);
+          T.eq('…and carries no skip reason', edge[0].skipped, undefined);
+          var below = split(['stamp,mmol'].concat(day('2026-06-13', 199)).join('\n') + '\n');
+          T.eq('…while 199 rows is skipped', below[0].skipped, 'short-day');
+        }
+        /* F5 · the worker names WHICH half of the coupling row is absent. */
+        T.eq('§∅ · a night with no window names it', wsrc.split("skipped: 'no-night-window'").length - 1, 1);
+        T.eq('§∅ · a refused slice and an absent stream are DIFFERENT reasons', wsrc.split("'slice-refused' : 'no-cgm-stream'").length - 1, 1);
+        T.eq('§∅ · a detector that published no finite mean names that too', wsrc.split("skipped: 'no-glucose-mean'").length - 1, 1);
+        T.ok('control · the measured arm still pushes a score', wsrc.indexOf('nocturnal.push({ n: nt.n, score:') >= 0);
+      }
+
+      /* ── b97 F1 · admissible, not merely non-empty ─────────────────────────────────────────── */
+      var isrc = read('nights-icc-analysis.js');
+      T.ok('nights-icc-analysis.js is readable', !!isrc, isrc ? isrc.length + ' bytes' : 'absent');
+      if (isrc) {
+        var aa = isrc.indexOf('  function admissible(rec) {');
+        T.eq('the admissible anchor appears exactly once', aa < 0 ? -1 : isrc.split('  function admissible(rec) {').length - 1, 1);
+        if (aa >= 0) {
+          var ab = isrc.indexOf('\n  }\n', aa);
+          var body = isrc.slice(aa, ab + 5);
+          var mk = new Function('minNights', 'ADMIT_ARMS', body + '\nreturn admissible;');
+          var ARMS = ['odi', 'rmssd', 'cv', 'odiLatent', 'rmssdLatent'];
+          var adm5 = mk(5, ARMS);
+          function subj(o) {
+            var r = { odi: [], rmssd: [], cv: [], odiLatent: [], rmssdLatent: [] };
+            Object.keys(o).forEach(function (k) {
+              r[k] = new Array(o[k]).fill(1);
+            });
+            return r;
+          }
+          T.eq('§∅ · one occasion on one arm is NOT admissible at minNights 5', adm5(subj({ rmssd: 1 })), false);
+          T.eq('…nor four, one short of the floor', adm5(subj({ rmssd: 4 })), false);
+          T.eq('control · exactly five IS admissible — the floor is inclusive', adm5(subj({ rmssd: 5 })), true);
+          T.eq('control · a subject admissible on the CGM arm alone still counts', adm5(subj({ cv: 6 })), true);
+          T.eq('control · …and on a latent arm, whose ICC the page also publishes', adm5(subj({ odiLatent: 5 })), true);
+          T.eq('the floor moves with minNights — three occasions pass at 3', mk(3, ARMS)(subj({ odi: 3 })), true);
+          T.eq('…and the SAME subject fails at 4', mk(4, ARMS)(subj({ odi: 3 })), false);
+          T.eq('every arm a published estimate reads is in the list', ARMS.length, 5);
+        }
+        T.eq('§∅ · the inadmissible subject leaves SUBJ and is counted', isrc.split('else if (!admissible(rec)) INADMISSIBLE_SUBJ++;').length - 1, 1);
+        T.ok('control · a subject measured on NO arm is still the EMPTY_SUBJ case', isrc.indexOf('if (!rec.odi.length && !rec.rmssd.length && !rec.cv.length) EMPTY_SUBJ++;') >= 0);
+        T.eq('§∅ · the skipped CGM days are counted, not dropped', isrc.split('else if (d.skipped) PERDAY_SKIPPED++;').length - 1, 1);
+        /* Both counters ride the checkpoint and the export, and a checkpoint that predates them is
+           REFUSED rather than read as a zero — the same precondition the refusal counts carry. */
+        T.eq('both counters ride the two checkpoints and the export', isrc.split('perDaySkipped: PERDAY_SKIPPED').length - 1, 3);
+        T.eq('…and so does the inadmissible count', isrc.split('inadmissibleSubjects: INADMISSIBLE_SUBJ').length - 1, 3);
+        T.eq('§∅ · a checkpoint without the new counts is REFUSED, never defaulted to 0', isrc.split("typeof resumeCk.perDaySkipped === 'number'").length - 1, 1);
+        T.eq('…for the inadmissible count too', isrc.split("typeof resumeCk.inadmissibleSubjects === 'number'").length - 1, 1);
+        T.eq('control · a fresh run resets both to a real 0', isrc.split('\n      PERDAY_SKIPPED = 0;').length - 1, 1);
+        T.eq('…and so does the inadmissible count', isrc.split('\n      INADMISSIBLE_SUBJ = 0;').length - 1, 1);
+      }
+
+      /* ── F5 · the status line states TWO populations ───────────────────────────────────────── */
+      var csrc = read('cgm-hrv-coupling-analysis.js');
+      T.ok('cgm-hrv-coupling-analysis.js is readable', !!csrc, csrc ? csrc.length + ' bytes' : 'absent');
+      if (csrc) {
+        var pa = csrc.indexOf('  function popLine() {');
+        T.eq('the popLine anchor appears exactly once', pa < 0 ? -1 : csrc.split('  function popLine() {').length - 1, 1);
+        if (pa >= 0) {
+          var pb = csrc.indexOf('\n  }\n', pa);
+          var rows = [{ seed: 1 }, { seed: 1 }, { seed: 2 }];
+          var line = new Function('SUBJ', 'ROWS', 'ptOwningRows', csrc.slice(pa, pb + 5) + '\nreturn popLine;')([{ seed: 1 }], rows, function () {
+            return 2;
+          })();
+          T.ok('§∅ · the line names the patients with 2+ nights', line.indexOf('1 patient(s) with 2+ nights') >= 0, line);
+          T.ok('…and the nights with the patients that OWN them', line.indexOf('3 night(s) from 2 patient(s)') >= 0, line);
+          T.eq('…so one number can never stand for both populations', line.split('patient(s)').length - 1, 2, line);
+        }
+        var oa = csrc.indexOf('  function ptOwningRows() {');
+        if (oa >= 0) {
+          var ob = csrc.indexOf('\n  }\n', oa);
+          var own = new Function('ROWS', csrc.slice(oa, ob + 5) + '\nreturn ptOwningRows;');
+          T.eq('two nights of one patient are ONE owner', own([{ seed: 7 }, { seed: 7 }])(), 1);
+          T.eq('control · two patients are two', own([{ seed: 7 }, { seed: 8 }])(), 2);
+          T.eq('§∅ · a row with no seed names no owner', own([{ seed: null }])(), 0);
+        }
+        T.eq('§∅ · each skipped night is counted under its OWN reason', csrc.split('NOCT_SKIPPED[x.skipped] = (NOCT_SKIPPED[x.skipped] || 0) + 1;').length - 1, 1);
+        T.ok('control · a night the worker ERRORED on is still the NOCT_ERRORS case', csrc.indexOf('if (x && x.error) {') >= 0);
+        T.eq('§∅ · a checkpoint without the skip map is REFUSED, never read as empty', csrc.split("typeof resumeCk.noctSkipped === 'object'").length - 1, 1);
+        T.eq('the map rides both checkpoint writes', csrc.split('noctSkipped: NOCT_SKIPPED').length - 1, 2);
+      }
+
+      /* ── F4 + F5 + b97 F1 · each count reaches the status line ─────────────────────────────── */
+      function jobNote(src, label, args, vals) {
+        var a = src.indexOf('  function jobNote() {');
+        if (a < 0) {
+          T.ok(label + ' has a jobNote', false);
+          return null;
+        }
+        var b = src.indexOf('\n  }\n', a);
+        return Function.apply(null, args.concat([src.slice(a, b + 5) + '\nreturn jobNote;'])).apply(null, vals);
+      }
+      if (isrc) {
+        var iNote = jobNote(
+          isrc,
+          'nights-icc-analysis.js',
+          ['JOB_ERRORS', 'PERDAY_ERRORS', 'EMPTY_SUBJ', 'LATENT_UNPAIRED', 'PERDAY_SKIPPED', 'INADMISSIBLE_SUBJ', 'minNights'],
+          [[], 0, 0, 0, 3, 2, 5]
+        );
+        if (iNote) {
+          var txt = iNote();
+          T.ok('§∅ · the ICC status line names the skipped days', txt.indexOf('3 CGM day(s) under the row floor') >= 0, txt);
+          T.ok('…and the inadmissible subjects, with the floor they missed', txt.indexOf('2 subject(s) reached 5 occasions on no arm') >= 0, txt);
+          var quiet = jobNote(
+            isrc,
+            'nights-icc-analysis.js',
+            ['JOB_ERRORS', 'PERDAY_ERRORS', 'EMPTY_SUBJ', 'LATENT_UNPAIRED', 'PERDAY_SKIPPED', 'INADMISSIBLE_SUBJ', 'minNights'],
+            [[], 0, 0, 0, 0, 0, 5]
+          )();
+          T.eq('control · a run that lost nothing says nothing', quiet, '');
+        }
+      }
+      if (csrc) {
+        var cNote = jobNote(csrc, 'cgm-hrv-coupling-analysis.js', ['JOB_ERRORS', 'NOCT_ERRORS', 'NOCT_SKIPPED'], [[], 0, { 'no-cgm-stream': 2, 'slice-refused': 1 }]);
+        if (cNote) {
+          var ctxt = cNote();
+          T.ok('§∅ · the coupling status line totals the skipped nights', ctxt.indexOf('3 night(s) carried no CGM slice') >= 0, ctxt);
+          T.ok('…and names each reason with its own count', ctxt.indexOf('no-cgm-stream 2, slice-refused 1') >= 0, ctxt);
+          var cQuiet = jobNote(csrc, 'cgm-hrv-coupling-analysis.js', ['JOB_ERRORS', 'NOCT_ERRORS', 'NOCT_SKIPPED'], [[], 0, {}])();
+          T.eq('control · an empty map says nothing', cQuiet, '');
+        }
+      }
+
+      /* ── F6 · a null hypo flag count is absent, a measured 0 is a recall of 0 ──────────────── */
+      var rsrc = read('cohort-runner.html');
+      T.ok('cohort-runner.html is readable', !!rsrc, rsrc ? rsrc.length + ' bytes' : 'absent');
+      if (rsrc) {
+        var ha = rsrc.indexOf('  let hypoRecall=null;');
+        T.eq('the hypo-recall anchor appears exactly once', ha < 0 ? -1 : rsrc.split('  let hypoRecall=null;').length - 1, 1);
+        if (ha >= 0) {
+          var hb = rsrc.indexOf('\n  }\n', ha);
+          var body2 = rsrc.slice(ha, hb + 5);
+          function recall(nHypo, truthNights) {
+            var gt = { nights: [] };
+            for (var i = 0; i < truthNights; i++) gt.nights.push({ gluc: 'hypo' });
+            return new Function('glucoScore', 'gt', 'flags', body2 + '\nreturn hypoRecall;')({ nHypo: nHypo, cv: 40 }, gt, []);
+          }
+          T.eq('§∅ · a NULL flag count is absent — never a recall of 0', recall(null, 4), null);
+          T.eq('control · a MEASURED zero is a real recall of 0', recall(0, 4), 0);
+          T.eq('control · two of four hypo nights found is 0.5', recall(2, 4), 0.5);
+          T.eq('control · the recall is capped at 1', recall(9, 4), 1);
+          T.eq('§∅ · no hypo night in the truth leaves the recall unmeasurable', recall(0, 0), null);
+        }
+        T.ok('§∅ · an absent recall stays out of the quantiles', rsrc.indexOf('if(r.gluco.hypoRecall!=null) hypoRecallArr.push(r.gluco.hypoRecall);') >= 0);
+        T.ok('…and the table prints an em dash for a null quantile set', rsrc.indexOf("c.glucoHypoRecall? c.glucoHypoRecall.median:'—'") >= 0);
       }
     });
 
