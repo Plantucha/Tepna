@@ -214,6 +214,26 @@
       evidence: 'experimental',
       cite: 'Respiration from chest-axis accelerometer FFT (0.15–0.45 Hz) — device-dependent surrogate. Against EDR over 45 real nights: median r 0.07, MAE 2.5 br/min, LoA −4…+7.5 br/min (docs/ECGDEX-RRACC-EDR-AGREEMENT-2026-09-01.md) — not cross-validated by the ECG'
     },
+    /* ── Device-HR cross-check card (ecgdex-app.js renderHRValidation) — tiers added 2026-12-02,
+       Tern batch 68 A7. These two labels resolved to nothing, so the rows stayed bare (#6481). Each
+       inherits its PulseDex sibling's tier verbatim (decision #10743): the node computes both
+       directly from the two paired HR series. */
+    hrCmpMae: {
+      label: 'Mean abs error',
+      unit: 'bpm',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Mean absolute difference of ECG-derived HR and device HR over the paired seconds — direct (sibling: pulsedex-registry cmpMad)'
+    },
+    hrCmpCorr: {
+      label: 'Correlation r',
+      unit: 'r',
+      goodDirection: 'up',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Pearson r of ECG-derived HR and device HR over the paired seconds — direct (sibling: pulsedex-registry cmpCorr)'
+    },
     edrAgreement: {
       label: 'RRacc–EDR Agreement',
       unit: '',
