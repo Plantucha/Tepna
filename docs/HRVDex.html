@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="56fd2d63ea4a" data-compute-hash="f934f9e39aad">
+<html lang="en" data-manifest-hash="9408712b4817" data-compute-hash="819dc57a8c77">
 <head>
 <!--
   HRVDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-25xf3IdS1Flc9d6XLnt/O6BMl1u2/V1x/dgFC/FLt14=' 'sha256-3xTMUI9v7mNyi0t3WJ6aGc4GP9SIivjSOo9CzGve0C0=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8PRBTa79fUaN2zhWDMHlkkyA9S3dSTeqfWILOdsEo0k=' 'sha256-8uGkzHbQAd3I80hXGNPa1aYxZwhmEZKxkoCNC87gEQc=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-hy7Fipv/9+q3vmApVK/TMa/MMqSC2g7iX6y/i0Of9FM=' 'sha256-odWNP3A45HPWdNK0jGlUE+XW4BEm7zHqjx3iczKPBW8=' 'sha256-pA0YzNa10RWukDkd4FvKIIBjDLaFnlI9lJCJ3Hlh38A=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-sXS+F5AgpDYCMfplVFt9gWL4+aAE6RDiXruikDilhhM=' 'sha256-tclHkNwg+2dKpRyJIzSZ7fW91m+OM+yo33xZjagY4Yc=' 'sha256-vl6tow0L7WsGiN4dVUarolrMpkD739GxIfw/7QK+aBs='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-25xf3IdS1Flc9d6XLnt/O6BMl1u2/V1x/dgFC/FLt14=' 'sha256-3xTMUI9v7mNyi0t3WJ6aGc4GP9SIivjSOo9CzGve0C0=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8PRBTa79fUaN2zhWDMHlkkyA9S3dSTeqfWILOdsEo0k=' 'sha256-8uGkzHbQAd3I80hXGNPa1aYxZwhmEZKxkoCNC87gEQc=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-Ek9XwYfR95ZmnmKXfs9XwFDS+wD3KtfLvBM0iA3HVIM=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-hy7Fipv/9+q3vmApVK/TMa/MMqSC2g7iX6y/i0Of9FM=' 'sha256-odWNP3A45HPWdNK0jGlUE+XW4BEm7zHqjx3iczKPBW8=' 'sha256-pA0YzNa10RWukDkd4FvKIIBjDLaFnlI9lJCJ3Hlh38A=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-tclHkNwg+2dKpRyJIzSZ7fW91m+OM+yo33xZjagY4Yc=' 'sha256-vl6tow0L7WsGiN4dVUarolrMpkD739GxIfw/7QK+aBs='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>HRVDex — Heart Rate Variability Analyzer · v3.4.0</title>
@@ -10983,7 +10983,9 @@ body.light .topbar::after{ opacity:.25; }
   function crossNight(series, opts) {
     opts = opts || {};
     const good = opts.good || 'up';
-    const pts = series.filter((p) => p.v != null && isFinite(p.v));
+    /* §∅ — the global `isFinite` converts its argument, so `''`, `[]` and `false` entered as 0 and `true` as 1
+       (Tern batch 76 A1). A series value is a number or it is absent; the reader is not a parser. */
+    const pts = series.filter((p) => typeof p.v === 'number' && isFinite(p.v));
     const n = pts.length;
     if (n < 2)
       return {
@@ -11011,7 +11013,8 @@ body.light .topbar::after{ opacity:.25; }
     // OLS vs night index (coverage-weighted)
     const byIdx = ols(idx, vals, w);
     // OLS vs real date (days since first) honours uneven gaps
-    const haveT = pts.every((p) => p.t != null);
+    // A NaN stamp is no date: it declared a day basis with no rate (Tern batch 76 A2).
+    const haveT = pts.every((p) => Number.isFinite(p.t));
     let slopePerDay = null,
       slopePerRecording = null,
       r2date = null;
@@ -11143,9 +11146,11 @@ body.light .topbar::after{ opacity:.25; }
   /* A row field is a number, null, or absent. The engine reads `v` and drops a non-finite one, so
      this reader states the absence once rather than at five call sites. NaN is what the CSV parser
      writes for an unreadable cell, and `0` is a legal rMSSD on a flat trace, so the test is
-     finiteness and never truthiness. */
+     finiteness and never truthiness. The test also reads the TYPE: the global `isFinite` converts
+     `''`, `[]` and `false` to 0 and `true` to 1, so they entered a series as measured values (Tern
+     batch 76 A1). A numeric string answers null too, because this reader is not a parser. */
   function _v(x) {
-    return x == null || !isFinite(x) ? null : +x;
+    return typeof x === 'number' && isFinite(x) ? x : null;
   }
 
   /* Each metric self-describes its `evidence` tier so the Integrator Longitudinal view BADGES the
