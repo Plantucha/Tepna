@@ -60295,6 +60295,84 @@
       T.approx('…while a real list is unchanged', G._mean([120, 130]), 125, 1e-9);
     });
 
+    /* ════ ∅ · GW-1 · THE WARM-UP WINDOW IS TIME, AND AN OFF-GRID `Low` STILL HOLDS ITS TIME ════
+       (Tern batch 116 B1 and B3, from ABS-glucodex-tir-gmi-warmup.)
+       B3 — the pass read `Math.round(60 / step)` cells with a `> 4` cell floor. A 2-h warm-up then
+       published its second hour as a measured hypo, and a 15-min export (4 cells an hour) could never
+       fire at all. The window is now time from the wear start: the declared `warmupMin`, else the
+       first hour plus each next hour that still reads as warm-up, to 2 h.
+       B1 — a `Low` row stamped beside a numeric reading owned no cell, and the file's `Low` left no
+       below-range time. The censor wins a tie now, and a row that owns no cell rides beside its
+       nearest cell as one censored span (`outOfRange.offGrid`). */
+    group('GlucoDex ∅ — warm-up window in time, declared length, off-grid censored rows', 'glucodex-dsp · absence · warmup-window', function (T) {
+      var G = env.GLUDSP || (env.GlucoDex && env.GlucoDex._bare) || env.GlucoDex;
+      if (!G || typeof G.analyze !== 'function') {
+        T.skip('GLUDSP.analyze available', 'GlucoDex not co-loaded in this runner');
+        return;
+      }
+      var M = 60000,
+        T0 = Date.UTC(2026, 0, 1, 0, 0, 0);
+      function rec(cadMin, n, lowCells, lowV, cens, warmupMin) {
+        var tMs = [],
+          v = [];
+        for (var i = 0; i < n; i++) {
+          tMs.push(T0 + i * cadMin * M);
+          v.push(i < lowCells ? lowV : 120);
+        }
+        var f = { tMs: tMs, vMgdl: v, unit: 'mg/dL', t0Ms: tMs[0], censored: cens || [] };
+        if (warmupMin != null) f.warmupMin = warmupMin;
+        return f;
+      }
+      function hypos(r) {
+        return (r.nocturnalHypo || []).length;
+      }
+
+      // B3 leg a — a 2-h warm-up at 50 mg/dL: the second hour no longer publishes as a hypo
+      var b3a = G.analyze(rec(5, 288, 24, 50), null, {});
+      T.eq('B3a: an undeclared 2-h warm-up is suppressed whole', b3a.warmupMin, 120);
+      T.eq('…so no time below 54 survives it', b3a.tir.tbr2, 0);
+      T.eq('…and no nocturnal hypo is built from its second hour', hypos(b3a), 0);
+      T.eq('…and the window names the default that ran', (b3a.warmupWindow || {}).source, 'default');
+      var b3a1 = G.analyze(rec(5, 288, 12, 50), null, {});
+      T.eq('a 1-h warm-up still stops after its hour', b3a1.warmupMin, 60);
+
+      // the extension stops at the cap: a 3-h low opening is beyond any declared warm-up
+      var b3cap = G.analyze(rec(5, 288, 36, 50), null, {});
+      T.ok('a 3-h low opening is not all warm-up (the cap is 2 h)', b3cap.warmupMin <= 120);
+
+      // B3 leg b — a 15-min export: four cells an hour now clear the time floor
+      var b3b = G.analyze(rec(15, 96, 4, 50), null, {});
+      T.eq('B3b: a 15-min export suppresses its 1-h warm-up', b3b.warmupMin, 60);
+      T.eq('…and publishes no hypo from it', hypos(b3b), 0);
+
+      // a declared length governs: 120 suppresses two hours, 30 suppresses half an hour
+      var d120 = G.analyze(rec(5, 288, 24, 50, [], 120), null, {});
+      T.eq('a declared 120-min warm-up suppresses two hours', d120.warmupMin, 120);
+      T.eq('…and the window names the declaration', (d120.warmupWindow || {}).source, 'declared');
+      T.eq('…with its length', (d120.warmupWindow || {}).min, 120);
+      var d30 = G.analyze(rec(5, 288, 12, 50), null, { warmupMin: 30 });
+      T.eq('opts.warmupMin 30 suppresses half an hour', d30.warmupMin, 30);
+      T.ok('…and the low half-hour after it is published, as the device declared it settled', d30.tir.tbr2 > 0);
+
+      // B1 — a `Low` row 1 min after a numeric reading, the numeric grid intact
+      var b1 = G.analyze(rec(5, 288, 0, 0, [{ tMs: T0 + 72 * 5 * M + M, side: 'low' }]), null, {});
+      T.eq('B1: an off-grid Low is counted below range', b1.outOfRange.below, 1);
+      T.eq('…and named as off-grid', (b1.outOfRange.offGrid || {}).below, 1);
+      T.ok('…and it holds time below 54', b1.tir.tbr2 > 0);
+      T.eq('…and the record minimum is unknowable under it', b1.min, null);
+      // the tie: a `Low` at the same stamp as a numeric reading owns the cell
+      var b1t = G.analyze(rec(5, 288, 0, 0, [{ tMs: T0 + 72 * 5 * M, side: 'low' }]), null, {});
+      T.eq('B1: a Low at a numeric stamp owns the cell', b1t.outOfRange.below, 1);
+      T.eq('…so it is not off-grid', (b1t.outOfRange.offGrid || {}).below, 0);
+      var b1h = G.analyze(rec(5, 288, 0, 0, [{ tMs: T0 + 72 * 5 * M + M, side: 'high' }]), null, {});
+      T.eq('B1: an off-grid High is counted above range', (b1h.outOfRange.offGrid || {}).above, 1);
+      T.ok('…and holds time above 250', b1h.tir.tar2 > 0);
+      // an off-grid Low inside a suppressed warm-up moves to the warmedOver census
+      var b1w = G.analyze(rec(5, 288, 12, 50, [{ tMs: T0 + 3 * 5 * M + M, side: 'low' }]), null, {});
+      T.eq('an off-grid Low inside a warm-up is out of the share', b1w.outOfRange.below, 0);
+      T.eq('…and counted where the suppressed census lives', b1w.warmedOver.below, 1);
+    });
+
     /* ════ ∅ · A WEAR'S LENGTH IS `cells × cadence`, AND THE CADENCE CAN BE NULL ════
        `clean` publishes `cadence: null` beside its reason when no inter-sample delta lands in
        (0,240) min. `detectSessions` then computed the wear's day count as `(e - s) * c.cadence`:
@@ -96653,7 +96731,7 @@
 
       // ── control: a file with no Low/High looked and found none
       var ctl = G.compute({ text: day(function () {}) });
-      T.eq('control · the parser looked, and no cell is out of range', JSON.stringify(ctl.recording.outOfRange), '{"below":0,"above":0,"belowMin":0,"aboveMin":0}');
+      T.eq('control · the parser looked, and no cell is out of range', JSON.stringify(ctl.recording.outOfRange), '{"below":0,"above":0,"belowMin":0,"aboveMin":0,"offGrid":{"below":0,"above":0}}');
       T.eq('control · no row was dropped', JSON.stringify(ctl.recording.rowsDropped), '{"value":0,"stamp":0}');
       T.eq('control · 100 % in range', ctl.glucose.tir.tir, 100);
 
@@ -96668,7 +96746,7 @@
       T.eq('…that lasts 100 min', evs(low)[0] && evs(low)[0].meta.durMin, 100);
       T.eq('…with a null nadir', evs(low)[0] && evs(low)[0].meta.minMgdl, null);
       T.eq('…that says why', evs(low)[0] && evs(low)[0].meta.belowSensorRange, true);
-      T.eq('the export counts them', JSON.stringify(low.recording.outOfRange), '{"below":20,"above":0,"belowMin":100,"aboveMin":0}');
+      T.eq('the export counts them', JSON.stringify(low.recording.outOfRange), '{"below":20,"above":0,"belowMin":100,"aboveMin":0,"offGrid":{"below":0,"above":0}}');
       T.eq('20 trace cells carry flag 5', cellsOf(low, 5).length, 20);
       T.ok(
         '…and none of them carries a value',
@@ -96788,7 +96866,7 @@
       var ep = rLow.nocturnalHypo && rLow.nocturnalHypo[0];
       T.eq('the episode behind the event has a null nadir', ep && ep.min, null);
       var sx = GD.glucoBuildSummaryExport(rLow, { generated: '2026-11-25T00:00:00Z' });
-      T.eq('summary export · quality counts the Low cells', JSON.stringify(sx.quality.outOfRange), '{"below":20,"above":0,"belowMin":100,"aboveMin":0}');
+      T.eq('summary export · quality counts the Low cells', JSON.stringify(sx.quality.outOfRange), '{"below":20,"above":0,"belowMin":100,"aboveMin":0,"offGrid":{"below":0,"above":0}}');
       T.eq('summary export · …and the dropped rows', JSON.stringify(sx.quality.rowsDropped), '{"value":0,"stamp":0}');
       T.eq('summary export · min is null under a Low', sx.glycemic.min, null);
       T.ok('summary export · cellsNote names both flags', /5 Low/.test(sx.timeseries.cellsNote) && /6 High/.test(sx.timeseries.cellsNote));
