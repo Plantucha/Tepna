@@ -228,6 +228,7 @@
       "wt-done — an added path the base never carried refuses, and a consumed changeset does not :: needs Node child_process and tools/wt-done.mjs — not available in the browser lane",
       "wt-done — resolves its repository from its own location, not the shell cwd :: needs Node child_process and tools/wt-done.mjs — not available in the browser lane",
       "wt-done — the INVOCATION is not a user, but a peer session is :: needs Node fs/os and tools/wt-done.mjs — not available in the browser lane",
+      "wt-done — the tree count ignores a hiding config, an absent tree is named, and a detached primary stays (WD-1) :: needs Node child_process and tools/wt-done.mjs — not available in the browser lane",
       "§∅ pin constants agree with capture-host, and the one that does not is pinned as a DISAGREEMENT :: ppgdex-dsp.js + capture-host/writers.py in env.sources",
       "§∅ · OxyDex — delta-index does not bridge a missing 12s window :: source assertions",
       "∅ CPAPDex adherence — an unscored night leaves the ratio, and the tile states its population :: CpapRender.renderHistory",
