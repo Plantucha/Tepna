@@ -662,7 +662,7 @@ self.onmessage = async (e) => {
     const modeName = r.modeLabel || { insufficient: 'Insufficient', ['ultra-short']: 'Ultra-short', short: '5-min standard', overnight: 'Overnight' }[r.tier];
     $('ctxBanner').innerHTML = `<div class="ctx-main">
       <div><div class="ctx-mode">${modeName}</div>
-      <div class="ctx-why">${r.durMin != null ? r.durMin + ' min' : 'duration unmeasured'} · ${r.nBeats.toLocaleString()} beats · ${_fsReadable(r.fs)} Hz · ${r.epochs.length} × 5-min epochs</div></div>
+      <div class="ctx-why">${r.durMin != null ? r.durMin + ' min' : 'duration unmeasured'}${_fileSpanWhy(r)} · ${r.nBeats.toLocaleString()} beats · ${_fsReadable(r.fs)} Hz${_rateSrcWhy(r)} · ${r.epochs.length} × 5-min epochs</div></div>
       <div class="ctx-conf ${r.ambulatory ? 'warn' : tierColor}">${r.ambulatory ? 'Ambulatory — sleep/apnea suppressed' : r.tierMsg}</div>
     </div>${notes}`;
     $('ctxBanner').style.display = 'flex';
@@ -744,7 +744,22 @@ self.onmessage = async (e) => {
         sub: r.coveragePct == null ? r.coveragePctReason || 'beat coverage unmeasured' : r.coveragePct < 99 ? r.coveragePct + '% covered · ' + pv(r.cleanBeatPct, '%') + ' clean' : 'night usable',
         s: sc(r.analyzablePct, 90, 75)
       },
-      ...(r.lowCoverage ? [{ l: 'Coverage', v: pv(r.coveragePct, '%'), sub: r.gapMin + ' min off-body · ' + r.nGaps + ' gap' + (r.nGaps === 1 ? '' : 's'), s: 'bad' }] : []),
+      /* ⚠ The tile fires on `lowCoverage`, which now reads either divisor, so the sub-line names the
+         one that fell short. A file-edge shortfall leaves `gapMin` 0 and `nGaps` 0: the minutes are
+         real and no interval exists to count them. */
+      ...(r.lowCoverage
+        ? [
+            {
+              l: 'Coverage',
+              v: pv(r.coveragePct, '%'),
+              sub:
+                r.coveragePct != null && r.coveragePct < 80
+                  ? r.gapMin + ' min off-body · ' + r.nGaps + ' gap' + (r.nGaps === 1 ? '' : 's')
+                  : r.uncoveredEdgeMin + ' min of a ' + r.fileSpanMin + ' min file carry no beat',
+              s: 'bad'
+            }
+          ]
+        : []),
       { l: 'Correction', v: pv(r.correctionRate, '%'), sub: 'beats fixed', s: scLo(r.correctionRate, 3, 8) },
       {
         l: 'CVHR Index',
@@ -782,15 +797,30 @@ self.onmessage = async (e) => {
     $('slKPI').style.display = 'flex';
   }
 
+  /* ⚠ `lowCoverage` NOW FIRES FROM EITHER DIVISOR (`ecgdex-dsp.js:3848`), so one sentence keyed on
+     the beat span printed "beats span 20 min but only 20 min is covered" on a file whose first 40 min
+     carried no beat — a true sentence about the wrong shortfall. Each divisor states its own, and a
+     record that trips both states both. */
+  function _covShortfall(r) {
+    const bits = [];
+    if (r.coveragePct != null && r.coveragePct < 80 && r.spanMin != null)
+      bits.push(`beats span ${r.spanMin} min but only ${r.activeMin} min is continuously covered — ${r.gapMin} min of off-body / dropout across ${r.nGaps} gap${r.nGaps === 1 ? '' : 's'}.`);
+    if (r.fileCoveragePct != null && r.fileCoveragePct < 80 && r.fileSpanMin != null)
+      bits.push(
+        `the file runs ${r.fileSpanMin} min and ${r.activeMin} min of it carries beats (${r.fileCoveragePct}%) — ${r.uncoveredEdgeMin} min at the edges produced no interval at all, so no gap counter saw them.`
+      );
+    return bits.length ? bits.join(' ') : 'coverage fell below its cut.';
+  }
+
   function renderQuality(r) {
     $('qualityCard').innerHTML = `
     <div class="q-grid">
       <div class="q-stat">${evBadge('Analyzable')}<div class="q-val ${sc(r.analyzablePct, 90, 75)}">${pv(r.analyzablePct, '%')}</div><div class="q-lbl">Analyzable</div><div class="q-sub">clean-beat × coverage</div></div>
-      <div class="q-stat">${evBadge('Beat coverage')}<div class="q-val ${sc(r.coveragePct, 90, 75)}">${pv(r.coveragePct, '%')}</div><div class="q-lbl">Beat coverage</div><div class="q-sub">${r.spanMin == null ? pv(r.activeMin, ' min') + ' covered · span unmeasured' : pv(r.activeMin) + ' of ' + r.spanMin + ' min span'}${r.nGaps ? ` · ${r.nGaps} gap${r.nGaps === 1 ? '' : 's'}` : ''}</div></div>
+      <div class="q-stat">${evBadge('Beat coverage')}<div class="q-val ${sc(r.coveragePct, 90, 75)}">${pv(r.coveragePct, '%')}</div><div class="q-lbl">Beat coverage</div><div class="q-sub">${r.spanMin == null ? pv(r.activeMin, ' min') + ' covered · span unmeasured' : pv(r.activeMin) + ' of ' + r.spanMin + ' min beat span'}${r.fileSpanMin != null && r.uncoveredEdgeMin != null && r.uncoveredEdgeMin >= 1 ? ` · ${r.fileSpanMin} min file, ${r.uncoveredEdgeMin} min with no beat` : ''}${r.nGaps ? ` · ${r.nGaps} gap${r.nGaps === 1 ? '' : 's'}` : ''}</div></div>
       <div class="q-stat">${evBadge('Correction rate')}<div class="q-val ${scLo(r.correctionRate, 3, 8)}">${pv(r.correctionRate, '%')}</div><div class="q-lbl" title="The interval filter's own count of corrected intervals that looked ectopic (a jump from the local median). The Ectopy card counts beats the N / PVC / PAC classifier labelled, so the two counts measure different things and are not expected to agree.">Correction rate</div><div class="q-sub">${r.nCorrected.toLocaleString()} of ${r.nBeats.toLocaleString()}${r.nEctopyCorrected ? ' · ' + r.nEctopyCorrected + ' interval-filter ectopy' : ''}</div></div>
       <div class="q-stat">${evBadge('Mean SQI')}<div class="q-val ${sc(r.meanSQI, 0.7, 0.5)}">${pv(r.meanSQI)}</div><div class="q-lbl">Mean SQI</div><div class="q-sub">→ Ganglior conf</div></div>
     </div>
-    ${r.lowCoverage ? `<div class="q-note" style="color:var(--amber);border:1px solid rgba(255,184,77,.25);background:rgba(255,184,77,.06);border-radius:8px;padding:10px 12px;margin-bottom:10px">⚠ <b>Low coverage:</b> beats span ${r.spanMin} min but only ${r.activeMin} min is continuously covered — ${r.gapMin} min of off-body / dropout across ${r.nGaps} gap${r.nGaps === 1 ? '' : 's'}. All metrics describe the usable signal only; duration and tier use active time, not the raw span.</div>` : ''}
+    ${r.lowCoverage ? `<div class="q-note" style="color:var(--amber);border:1px solid rgba(255,184,77,.25);background:rgba(255,184,77,.06);border-radius:8px;padding:10px 12px;margin-bottom:10px">⚠ <b>Low coverage:</b> ${_covShortfall(r)} All metrics describe the usable signal only; duration and tier use active time, not the raw span.</div>` : ''}
     <div class="q-note">Per-beat SQI = kurtosis (kSQI) · two-detector agreement (bSQI ±50 ms) · RR plausibility (300–2000 ms) · flatline/rail · amplitude range. Coverage = active (beat-covered) time ÷ raw span — stray beats in noise after the strap comes off no longer inflate duration. Excluded spans are greyed on the waveform; SQI feeds the <b>conf</b> of every Ganglior event. <span style="opacity:.7">ACC motion-gating deferred to the Integrator (v1 is ECG-only).</span></div>`;
     /* SIGNAL-QUALITY-TABLE-2026-11-14 §6 (boxes 6, 7, 8) — the per-channel table and the three
        drift series, ABOVE this section's first result card. The owner's direction put the table in
@@ -2000,6 +2030,19 @@ self.onmessage = async (e) => {
      is 77 ppm at this rate); the export keeps every digit at `sampleRateHz`, which is the number
      a consumer computes on. An absent rate is an em dash, never 0 (∅). */
   // one road — `ecgdex-dsp.js` owns this helper, beside the builder that is its only other caller.
+  /* ── THE FILE'S OWN LENGTH, AND THE RATE'S OWN SOURCE, IN EVERY SURFACE THAT PRINTS EITHER ─────
+     Tern batch 121 A1 and A2, batch 131 F1. The banner printed `durMin` — the beat-covered minutes —
+     under a scope that draws the whole file, so a 60-min record whose first 40 min carry no beat read
+     "20 min" beside a 60-min trace. It printed `fs` the same way, with no sign that 130 Hz was a
+     fallback. Both helpers return the EMPTY STRING when the node published nothing to add, so a
+     clean record keeps today's text byte for byte. */
+  function _fileSpanWhy(r) {
+    return r.fileSpanMin != null && r.durMin != null && r.uncoveredEdgeMin != null && r.uncoveredEdgeMin >= 1 ? ' of a ' + r.fileSpanMin + ' min file' : '';
+  }
+  function _rateSrcWhy(r) {
+    return r.fsSource === 'assumed' ? ' (assumed)' : '';
+  }
+
   function _fsReadable(fs) {
     return DSP.fsReadable(fs);
   }
@@ -2016,8 +2059,24 @@ self.onmessage = async (e) => {
     const rows = [
       ['Source', r.source === 'synthetic' ? 'Synthetic ECG (demo)' : 'Raw ECG file', '—', '—', 'neutral', 'Single signal in — RR computed from ECG'],
       ['Tier', r.tier, '—', '—', 'neutral', r.tierMsg],
-      ['Duration', r.durMin == null ? '—' : r.durMin, 'min', '—', 'neutral', r.epochs.length + ' × 5-min epochs'],
-      ['Sample rate', _fsReadable(r.fs), 'Hz', '130', 'neutral', 'Polar-H10-style chest sensor · measured rate at two decimals; the export keeps every digit'],
+      [
+        'Duration',
+        r.durMin == null ? '—' : r.durMin,
+        'min',
+        '—',
+        'neutral',
+        r.epochs.length + ' × 5-min epochs' + (r.fileSpanMin != null ? ' · beat-covered minutes inside a ' + r.fileSpanMin + ' min file' : '')
+      ],
+      [
+        'Sample rate',
+        _fsReadable(r.fs),
+        'Hz',
+        '130',
+        'neutral',
+        r.fsSource === 'assumed'
+          ? '⚠ ASSUMED — no usable counter in the file, so 130 Hz is a fallback and every derived second rests on it'
+          : 'Polar-H10-style chest sensor · measured rate at two decimals; the export keeps every digit · source: ' + (r.fsSource || 'unstated')
+      ],
       ['Beats (NN)', r.nBeats, 'beats', '—', 'neutral', 'After SQI gate + interpolation'],
       ['Analyzable', r.analyzablePct == null ? '—' : r.analyzablePct, '%', '≥90', sc(r.analyzablePct, 90, 75), '% night above SQI threshold'],
       ['Correction', r.correctionRate == null ? '—' : r.correctionRate, '%', '<3', scLo(r.correctionRate, 3, 8), 'Beats interpolated'],
