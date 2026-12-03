@@ -21,6 +21,7 @@
   },
   "clockSeamWindows": null,
   "shortWindows": null,
+  "ectopicRunWindows": null,
   "contentId": "86effda82fe2",
   "mode": "spot",
   "modeLabel": "⏱ Spot reading",

@@ -80059,6 +80059,176 @@
       } else T.skip('pulsedex-app.js source unavailable');
     });
 
+    group('PulseDex windows — a window that holds a beat of a refused flag run publishes no metrics (Tern #11556, PU-4)', 'pulsedex-dsp · absence · ectopic-run · §∅', function (T) {
+      var P = env.PulseDex;
+      var pick = function (k) {
+        return P && (P[k] || (P._bare && P._bare[k]));
+      };
+      var windowAnalysis = pick('windowAnalysis'),
+        artifactClean = pick('artifactClean'),
+        pdComputeResult = pick('pdComputeResult'),
+        pdBuildNodeExport = pick('pdBuildNodeExport'),
+        scanWith = pick('_pdSeamScanWith');
+      if (
+        typeof windowAnalysis !== 'function' ||
+        typeof artifactClean !== 'function' ||
+        typeof pdComputeResult !== 'function' ||
+        typeof pdBuildNodeExport !== 'function' ||
+        typeof scanWith !== 'function'
+      ) {
+        T.ok('PulseDex windowAnalysis / artifactClean / pdComputeResult / pdBuildNodeExport / _pdSeamScanWith available', false, 'not wired');
+        return;
+      }
+      /* A 15-minute record at one beat per second: beats 0–299 fill window 0, 300–599 window 5 and
+         600–899 window 10. An alternating ectopic run of L beats is planted at index `at`. */
+      var T0 = Date.UTC(2026, 5, 10, 22, 0, 0);
+      var flat = function (n) {
+        var v = [];
+        for (var i = 0; i < n; i++) v.push(1000);
+        return v;
+      };
+      var alt = function (n, at, L) {
+        var v = flat(n);
+        for (var j = 0; j < L; j++) v[at + j] = j % 2 ? 1300 : 700;
+        return v;
+      };
+      var stamps = function (n) {
+        var s = [];
+        for (var i = 0; i < n; i++) s.push(T0 + i * 1000);
+        return s;
+      };
+      var secs = function (n) {
+        var s = [];
+        for (var i = 0; i < n; i++) s.push(i);
+        return s;
+      };
+      var mins = function (rows) {
+        return JSON.stringify(
+          rows.map(function (w) {
+            return w.tMin;
+          })
+        );
+      };
+      var wa = function (runs) {
+        return windowAnalysis(flat(900), secs(900), 300, runs === undefined ? undefined : { runs: runs });
+      };
+
+      // ── condition 1 · the cleaner lists a run on the PU-1 threshold, and no shorter run
+      var c11 = artifactClean(alt(900, 400, 11)),
+        c10 = artifactClean(alt(900, 400, 10)),
+        c0 = artifactClean(flat(900));
+      T.eq('a run that fills the median pool is listed with its first beat, its last beat and its length', JSON.stringify(c11.refusedRuns), JSON.stringify([{ i0: 400, i1: 410, beats: 11 }]));
+      T.eq('the list and the record refusal agree on the 11-beat run', c11.runRefuses + '/' + c11.medWinBeats, 'true/11');
+      T.eq('a run one beat under the pool is not listed', JSON.stringify(c10.refusedRuns), '[]');
+      T.eq('a run one beat under the pool is still measured, so the empty list is not an unread record', c10.runMax, 10);
+      T.eq('a clean record lists no run', JSON.stringify(c0.refusedRuns), '[]');
+      var tail = flat(120);
+      for (var q = 108; q < 120; q++) tail[q] = 200;
+      T.eq('a run that reaches the last beat of the record is listed', JSON.stringify(artifactClean(tail).refusedRuns), JSON.stringify([{ i0: 108, i1: 119, beats: 12 }]));
+      var two = alt(900, 100, 11);
+      for (var z = 0; z < 13; z++) two[500 + z] = z % 2 ? 1300 : 700;
+      T.eq(
+        'two runs in one record are two rows, each with its own length',
+        JSON.stringify(artifactClean(two).refusedRuns),
+        JSON.stringify([
+          { i0: 100, i1: 110, beats: 11 },
+          { i0: 500, i1: 512, beats: 13 }
+        ])
+      );
+
+      var down = alt(900, 100, 13);
+      for (var y = 0; y < 11; y++) down[500 + y] = y % 2 ? 1300 : 700;
+      T.eq(
+        'a shorter run after a longer run keeps its own length, not the longest so far',
+        JSON.stringify(artifactClean(down).refusedRuns),
+        JSON.stringify([
+          { i0: 100, i1: 112, beats: 13 },
+          { i0: 500, i1: 510, beats: 11 }
+        ])
+      );
+
+      // ── ANTI-VACUITY · with no run the same record publishes each window
+      var wNone = wa(undefined),
+        wEmpty = wa([]);
+      T.eq('with no run list each of the three windows publishes', mins(wNone.wins) + '/' + JSON.stringify(wNone.runWins), '[0,5,10]/[]');
+      T.eq('with an empty run list each of the three windows publishes', mins(wEmpty.wins) + '/' + JSON.stringify(wEmpty.runWins), '[0,5,10]/[]');
+
+      // ── conditions 2 and 3 · the window over the run drops, and its row carries both counts
+      var wMid = wa([{ i0: 400, i1: 410, beats: 11 }]);
+      T.eq('🔴 the window that holds the run publishes no metrics', mins(wMid.wins), '[0,10]');
+      T.eq(
+        'the dropped window is listed with its reason, its beat count and the run length',
+        JSON.stringify(wMid.runWins),
+        JSON.stringify([{ tMin: 5, reason: 'ectopic-run', beats: 300, runBeats: 11 }])
+      );
+      T.eq('the dropped window is kept out of the segments the aggregates read', wMid.segs.length, 2);
+      T.eq('a run window is not a short window and not a seam window', JSON.stringify(wMid.shortWins) + '/' + JSON.stringify(wMid.seamWins), '[]/[]');
+
+      // ── condition 2 · the window edge
+      var wCross = wa([{ i0: 295, i1: 305, beats: 11 }]);
+      T.eq('🔴 a run that crosses a window edge drops both windows', mins(wCross.runWins) + '/' + mins(wCross.wins), '[0,5]/[10]');
+      var wLast = wa([{ i0: 289, i1: 299, beats: 11 }]);
+      T.eq('a run whose last beat is the last beat of a window drops that window only', mins(wLast.runWins) + '/' + mins(wLast.wins), '[0]/[5,10]');
+      var wFirst = wa([{ i0: 300, i1: 310, beats: 11 }]);
+      T.eq('a run whose first beat is the first beat of a window drops that window only', mins(wFirst.runWins) + '/' + mins(wFirst.wins), '[5]/[0,10]');
+      var wOne = wa([{ i0: 299, i1: 309, beats: 11 }]);
+      T.eq('one beat of the run inside a window is enough to drop it', mins(wOne.runWins), '[0,5]');
+      var wInto = wa([{ i0: 290, i1: 300, beats: 11 }]);
+      T.eq('a run whose last beat is the first beat of the next window drops both windows', mins(wInto.runWins) + '/' + mins(wInto.wins), '[0,5]/[10]');
+      var wLong = wa([{ i0: 290, i1: 610, beats: 321 }]);
+      T.eq('a run longer than a window drops each window it touches', mins(wLong.runWins) + '/' + wLong.wins.length, '[0,5,10]/0');
+
+      // ── condition 3 · two runs in one window report the longer one
+      var wTwo = wa([
+        { i0: 310, i1: 320, beats: 11 },
+        { i0: 400, i1: 414, beats: 15 },
+        { i0: 500, i1: 511, beats: 12 }
+      ]);
+      T.eq('a window that holds three runs is one row, and it states the longest run', JSON.stringify(wTwo.runWins), JSON.stringify([{ tMin: 5, reason: 'ectopic-run', beats: 300, runBeats: 15 }]));
+
+      // ── condition 4 · a seam in the same window reads `clock-seam`
+      var ts = stamps(900);
+      var both = windowAnalysis(flat(900), secs(900), 300, { scan: scanWith(null, [450], ts), t0Ms: T0, runs: [{ i0: 400, i1: 410, beats: 11 }] });
+      T.eq('🔴 a window that holds a seam and a run reads clock-seam', mins(both.seamWins) + '/' + (both.seamWins[0] && both.seamWins[0].reason), '[5]/clock-seam');
+      T.eq('and it is not listed a second time as a run window', JSON.stringify(both.runWins), '[]');
+      var apart = windowAnalysis(flat(900), secs(900), 300, { scan: scanWith(null, [150], ts), t0Ms: T0, runs: [{ i0: 400, i1: 410, beats: 11 }] });
+      T.eq('a seam in one window and a run in the next are one row on each list', mins(apart.seamWins) + '/' + mins(apart.runWins) + '/' + mins(apart.wins), '[0]/[5]/[10]');
+
+      // ── the result and the export carry the list (a 2-hour record, so the window pass runs)
+      var rec = function (vals) {
+        return { intervals: vals, tsMs: stamps(vals.length), t0Ms: null, offsetMin: null };
+      };
+      var has5 = function (r) {
+        return (
+          ((r && r.windows) || []).filter(function (w) {
+            return w.tMin === 5;
+          }).length +
+          '/' +
+          ((r && r.windows) || []).length
+        );
+      };
+      var rRun = pdComputeResult(rec(alt(7200, 400, 11))),
+        rClean = pdComputeResult(rec(flat(7200))),
+        rShort = pdComputeResult(rec(alt(7200, 400, 10)));
+      T.eq('the result lists the dropped window', JSON.stringify(rRun && rRun.ectopicRunWindows), JSON.stringify([{ tMin: 5, reason: 'ectopic-run', beats: 300, runBeats: 11 }]));
+      T.eq('the result publishes the 23 other windows and not the window at minute 5', has5(rRun), '0/23');
+      T.eq('the record refusal stands beside the list, under the same token', rRun && rRun.hrvReason, 'ectopic-run');
+      T.ok('a clean record publishes null, not an empty list', !!rClean && rClean.ectopicRunWindows === null);
+      T.eq('a clean record publishes each of its 24 windows', has5(rClean), '1/24');
+      T.ok('a 10-beat run keeps its window, because the cleaner corrects it from clean neighbours', !!rShort && rShort.ectopicRunWindows === null && has5(rShort) === '1/24');
+      var xRun = rRun && pdBuildNodeExport(rRun, {}),
+        xClean = rClean && pdBuildNodeExport(rClean, {});
+      T.eq('the export carries the list in `recording`', JSON.stringify(xRun && xRun.recording.ectopicRunWindows), JSON.stringify([{ tMin: 5, reason: 'ectopic-run', beats: 300, runBeats: 11 }]));
+      T.ok('the export of a clean record carries no key', !!xClean && !('ectopicRunWindows' in xClean.recording));
+
+      // ── the app road passes the run list and carries the result line
+      var app = env.sources && env.sources['pulsedex-app.js'];
+      if (app) {
+        T.ok('the app road passes the refused runs to the window pass', /windowAnalysis\(a, times, 300, \{[^}]*runs: clean\.refusedRuns/.test(app));
+        T.ok('the app road carries the list on the result', /ectopicRunWindows: win && win\.runWins && win\.runWins\.length \? win\.runWins : null/.test(app));
+      } else T.skip('pulsedex-app.js source unavailable');
+    });
+
     group('SEAM-SIDECAR-NODE-COVERAGE §6.1 — the OxyDex export states its seam-sidecar channel as UNKNOWN', 'oxydex-dsp · clock-contract · absence · §∅', function (T) {
       var O = env.OxyDex;
       T.ok('OxyDex namespace co-loaded (env.OxyDex.compute)', !!(O && typeof O.compute === 'function'));
