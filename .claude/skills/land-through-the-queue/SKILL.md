@@ -86,10 +86,11 @@ CLAUDE.md keeps a short pointer to this section. The text below is verbatim.
   `--group=` filter that matches nothing reads as a pass); push before writing the changeset and PR body;
   `git merge origin/main` locally and push once rather than `gh pr update-branch` + a second push.
 - **WIP cap: ≤ 8 open non-draft PRs repo-wide** (owner, 2026-12-02; was 4). A finished unit waits for a slot.
-- **Two open PRs per coder, draft or not** (owner order relayed by Kestrel, board #10552,
-  2026-12-01; it replaces the one-PR cap of 2026-11-07). A coder that holds two open PRs
-  lands one before it opens the next. The fleet's one RESIDUE-only PR and the walker's own closure PRs
-  do not count against a coder.
+- **At most 5 open PRs for an adult bird and 1 for a junior bird, drafts included** (Kestrel #11342
+  and #11344, confirmed on #11972; it replaces the two-PR reading of 2026-12-01 and the one-PR cap of
+  2026-11-07). `tools/pr-caps.mjs` holds both numbers, `pr-open.mjs` reads them, and
+  `verify:docs-constants` holds this line to them. A bird at its cap lands one PR before it opens the
+  next. The fleet's one RESIDUE-only PR and the walker's own closure PRs do not count against a bird.
 - **Collect when** the pool has drained AND (`pend=0` OR wedged against that workflow's own history)
   AND every required check has a terminal SUCCESS/SKIPPED conclusion — a cancelled check reads as
   `pend=0`. Never supersede a queued `tests` run under ~3 h. Check the pool before an update:
