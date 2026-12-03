@@ -64407,6 +64407,200 @@
       /* ANTI-VACUITY — the legs above rendered real HTML from the real module. */
       T.ok('ANTI-VACUITY · the summary rendered a clinical section', mixedHtml.indexOf('cpap-clinical') >= 0 && mixed.length > 0);
     });
+    group('∅ CPAPDex render — the hour axis is a span, the leak card carries its population, and a trend breaks at an absent night (Tern batch 130 F1-F4)', 'cpapdex-render · absence', function (T) {
+      var CR = env.CpapRender || (typeof window !== 'undefined' ? window.CpapRender : null);
+      if (!CR || typeof CR.ahiByHourBuckets !== 'function' || typeof CR.leakCard !== 'function' || typeof CR.renderHistory !== 'function') {
+        T.skip('CpapRender.ahiByHourBuckets + leakCard + renderHistory', 'cpapdex-render.js not co-loaded in this runner');
+        return;
+      }
+      var H = 3600000;
+      var T0 = Date.UTC(2026, 0, 10, 22, 0, 0);
+      /* The report's own input (probe P1): therapy 22:00–00:00, the mask off for two hours, then
+         therapy 02:00–06:00. `therapyHours` is 6 and the SPAN is 8. */
+      var twoSession = {
+        t0Ms: T0,
+        therapyHours: 6,
+        nSessions: 2,
+        sessions: [
+          { t0Ms: T0, endMs: T0 + 2 * H, durMin: 120, events: [{ type: 'OA', tMs: T0 + 0.5 * H }] },
+          { t0Ms: T0 + 4 * H, endMs: T0 + 8 * H, durMin: 240, events: [{ type: 'OA', tMs: T0 + 4.5 * H }] }
+        ]
+      };
+
+      // ── 1 · F1 — the axis is the SPAN, and each hour states its covered minutes.
+      var B = CR.ahiByHourBuckets(twoSession);
+      T.eq('F1: the axis spans the night, not the sum of the sessions', B.hours, 8);
+      T.eq('…and it says which quantity answered', B.axisBasis, 'session-span');
+      T.eq('…every hour states its covered minutes', (B.coveredMin || []).join(','), '60,60,0,0,60,60,60,60');
+      T.eq('…so the two off-mask hours are the two that read 0', B.coverageKnown, true);
+      T.eq('…and no event falls off the end any more', [B.outside, B.untimed], [0, 0]);
+      T.eq('…the events sit in the hours their stamps name', B.buckets.join(','), '1,0,0,0,1,0,0,0');
+
+      /* CONTROLS the old arm keeps. A night that states no end has no span to read, so
+         `therapyHours` still answers and the one-hour floor still holds. */
+      var noSpan = CR.ahiByHourBuckets({ sessions: [], therapyHours: null });
+      T.eq('control: an absent duration still draws the one-hour floor', [noSpan.hours, noSpan.buckets.length], [1, 1]);
+      T.eq('…and it says so, rather than claiming a span', noSpan.axisBasis, 'therapy-hours');
+      T.eq('…with no covered minutes to report', [noSpan.coverageKnown, noSpan.coveredMin], [false, null]);
+      var stampless = CR.ahiByHourBuckets({ t0Ms: 0, therapyHours: 3, sessions: [{ events: [{ type: 'OA', tMs: 3 * H }] }] });
+      T.eq('control: a session with no end keeps the therapy-hour axis and the outside count', [stampless.hours, stampless.outside], [3, 1]);
+
+      // ── 2 · F1 · the DRAWN glyph: an hour with no therapy is not a quiet hour.
+      var recCv = function (cssW) {
+        var calls = [];
+        var ctx = {
+          fillStyle: '',
+          strokeStyle: '',
+          font: '',
+          textAlign: '',
+          textBaseline: '',
+          lineWidth: 0,
+          setTransform: function () {},
+          save: function () {},
+          restore: function () {},
+          beginPath: function () {},
+          closePath: function () {},
+          moveTo: function (x, y) {
+            calls.push({ op: 'moveTo', x: x, y: y });
+          },
+          lineTo: function (x, y) {
+            calls.push({ op: 'lineTo', x: x, y: y });
+          },
+          stroke: function () {
+            calls.push({ op: 'stroke', style: ctx.strokeStyle });
+          },
+          fill: function () {
+            calls.push({ op: 'fill', style: ctx.fillStyle });
+          },
+          arc: function (x, y, r) {
+            calls.push({ op: 'arc', x: x, y: y, r: r, style: ctx.fillStyle });
+          },
+          clearRect: function () {},
+          fillRect: function (x, y, w, h) {
+            calls.push({ op: 'fillRect', x: x, y: y, w: w, h: h, style: ctx.fillStyle });
+          },
+          fillText: function (t, x, y) {
+            calls.push({ op: 'fillText', text: String(t), x: x, y: y });
+          },
+          createLinearGradient: function () {
+            return {
+              addColorStop: function () {}
+            };
+          }
+        };
+        return {
+          calls: calls,
+          cv: {
+            clientWidth: cssW,
+            clientHeight: 0,
+            width: 0,
+            height: 0,
+            style: {},
+            dataset: {},
+            getContext: function () {
+              return ctx;
+            }
+          }
+        };
+      };
+      var opsOf = function (c, op) {
+        return c.calls.filter(function (k) {
+          return k.op === op;
+        });
+      };
+      if (typeof CR.drawAhiByHour === 'function') {
+        var cv1 = recCv(600);
+        CR.drawAhiByHour(cv1.cv, twoSession);
+        var rects = opsOf(cv1, 'fillRect');
+        var shaded = rects.filter(function (r) {
+          return r.style === 'rgba(125,133,144,.10)';
+        });
+        T.eq('F1 drawn: the two off-mask hours paint the shaded absent slot', shaded.length, 2);
+        T.ok('…over the whole plot height, so it reads as a band and not as a tall bar', shaded[0] && shaded[0].h > 100, shaded[0] ? 'h ' + shaded[0].h : 'no slot');
+        var zeroBars = rects.filter(function (r) {
+          return r.style === 'rgba(125,133,144,.22)';
+        });
+        T.eq('…while the four therapy hours with no event keep the 2 px quiet bar', zeroBars.length, 4);
+        T.ok(
+          '…and the chart NAMES the off-mask hours',
+          opsOf(cv1, 'fillText').some(function (t) {
+            return /2 hours off mask/.test(t.text);
+          }),
+          opsOf(cv1, 'fillText')
+            .map(function (t) {
+              return t.text;
+            })
+            .join(',')
+        );
+        var ctrl = recCv(600);
+        CR.drawAhiByHour(ctrl.cv, { t0Ms: T0, therapyHours: 4, nSessions: 1, sessions: [{ t0Ms: T0, events: [{ type: 'OA', tMs: T0 + 0.5 * H }] }] });
+        T.eq(
+          'control: a night with no stated end paints no absent slot at all',
+          opsOf(ctrl, 'fillRect').filter(function (r) {
+            return r.style === 'rgba(125,133,144,.10)';
+          }).length,
+          0
+        );
+      }
+
+      // ── 3 · F2 — the leak card reads the refusal token and the population.
+      var noLane = CR.leakCard({ nSessions: 1, metrics: { leakReason: 'no-leak-lane', leakObservedSessions: 0, medianLeak: null, p95Leak: null, largeLeakPct: null, leakCV: null } });
+      var noSample = CR.leakCard({ nSessions: 1, metrics: { leakReason: 'no-mask-on-leak-sample', leakObservedSessions: 0, medianLeak: null, p95Leak: null, largeLeakPct: null, leakCV: null } });
+      T.ok('F2: a leak card over no lane states the refusal', /leak unmeasured/.test(noLane) && /no-leak-lane/.test(noLane), noLane.slice(0, 200));
+      T.ok('…and the two refusals no longer render the same bytes', noLane !== noSample, 'byte-identical cards');
+      T.ok('…each naming its own token', /no-mask-on-leak-sample/.test(noSample), noSample.slice(0, 200));
+      var pooled = CR.leakCard({ nSessions: 3, metrics: { leakReason: null, leakObservedSessions: 1, medianLeak: 8.4, p95Leak: 19.2, largeLeakPct: 3.1, leakCV: 11 } });
+      T.ok('F2: a pooled percentile carries its denominator', /1 of 3 sessions carried a leak lane/.test(pooled), pooled.slice(0, 400));
+      T.ok('control: a measured card states no refusal', /leak unmeasured/.test(pooled) === false, pooled.slice(0, 200));
+      T.ok('control: it still prints the four measured numbers', /8\.4/.test(pooled) && /19\.2/.test(pooled) && /3\.1/.test(pooled) && /11\.0/.test(pooled), pooled.slice(0, 400));
+
+      // ── 4 · F4 — a unit belongs to a value.
+      /* `renderHistory` refuses a list under two nights, so each row leg carries a measured twin. */
+      var row = CR.renderHistory([
+        { t0Ms: T0, nSessions: 1, sessions: [], metrics: { residualAHI: 2, largeLeakPct: null } },
+        { t0Ms: T0 - 86400000, nSessions: 1, sessions: [], metrics: { residualAHI: 3, largeLeakPct: 1 } }
+      ]);
+      T.ok('F4: an unmeasured leak prints an em dash with no percent sign', /leak — /.test(row), row.indexOf('leak') >= 0 ? row.slice(row.indexOf('leak'), row.indexOf('leak') + 60) : 'no row at all');
+      T.ok('…and it never prints the sign over nothing', /leak —%/.test(row) === false, row.slice(0, 600));
+      var rowM = CR.renderHistory([
+        { t0Ms: T0, nSessions: 1, sessions: [], metrics: { residualAHI: 2, largeLeakPct: 4 } },
+        { t0Ms: T0 - 86400000, nSessions: 1, sessions: [], metrics: { residualAHI: 3, largeLeakPct: 4 } }
+      ]);
+      T.ok('control: a measured leak keeps its sign', /leak 4%/.test(rowM), rowM.slice(0, 600));
+
+      // ── 5 · F3 — the sparkline ends at an absent night.
+      if (typeof CR.drawNightTrend === 'function') {
+        var mkN = function (i, v) {
+          return { t0Ms: T0 + i * 86400000, metrics: { largeLeakPct: v } };
+        };
+        var gap = recCv(120);
+        CR.drawNightTrend(gap.cv, [mkN(0, 12), mkN(1, null), mkN(2, 20)], 'largeLeakPct');
+        var strokes = opsOf(gap, 'stroke').length;
+        var lines = opsOf(gap, 'lineTo').length;
+        T.ok('F3: three nights reading 12, null, 20 draw NO segment across the gap', lines === 0, lines + ' lineTo op(s) — a line still joins the two measured nights');
+        T.ok('…and the absent night carries a drawn tick', opsOf(gap, 'fillRect').length >= 1, 'no tick over the absent slot');
+        T.ok('…with at least one stroke call, so the drawer still ran', strokes >= 1, 'no stroke at all');
+        var solid = recCv(120);
+        CR.drawNightTrend(solid.cv, [mkN(0, 12), mkN(1, 16), mkN(2, 20)], 'largeLeakPct');
+        T.eq('control: three measured nights still draw one unbroken line', opsOf(solid, 'lineTo').length, 2);
+        T.eq(
+          '…and no absence tick',
+          opsOf(solid, 'fillRect').filter(function (r) {
+            return r.w === 1;
+          }).length,
+          0
+        );
+      }
+
+      /* ── 6 · ANTI-VACUITY: the four rules read out of the shipped source, so a re-indent or a
+         later edit that restores one of the fabricating expressions cannot pass the legs above. */
+      var src = (env.sources || {})['cpapdex-render.js'] || '';
+      T.ok('the source is readable in this lane', src.length > 2000, 'cpapdex-render.js not in env.sources');
+      T.ok('F1: the axis reads the last session end', /axisBasis/.test(src) && /coveredMin/.test(src), 'the bucketing states no basis');
+      T.ok('F2: the card reads the refusal token and the population', /_cpLeakPopulation/.test(src) && /leakReason \? /.test(src), 'the leak card reads four numbers only');
+      T.ok('F3: the trend breaks its path at a null', /if \(started\) \{\n\s*ctx\.stroke\(\);/.test(src) || /segLen/.test(src), 'the null is skipped with a bare continue');
+    });
+
     group('∅ CPAPDex AHI-by-hour — an event with no time has no hour', 'cpapdex-dsp · cpapdex-render · absence', function (T) {
       /* The browser env leaves CpapRender unset on purpose (its canvas groups are node-lane only), but this
          helper is pure, so read the page global the suite already evaluated and pin it in both lanes. */
