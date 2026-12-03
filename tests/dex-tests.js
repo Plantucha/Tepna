@@ -19032,6 +19032,135 @@
       }
     });
 
+    /* ════ PX-1 · THE RANK AND THE VOTE NAME ONE REFERENCE (Tern batch 132 F1, F2) ════
+       MEASURED 2026-12-03 against the shipped module, on the constructed file below. A column stuck
+       at one value bandpasses to its own filter transient, which holds pulse-band energy and little
+       4-8 Hz noise. So it scored `snr 2.89` and WON the rank over two real pulse columns at 2.74 and
+       2.87. `_consVoterOk` refused that same column on cadence, and the reference stayed on it: the
+       feet rode a flat line, the vote kept 22 of 120 beats, and `channelReason` read null. The guard
+       holds the rank to the voter test, so the reference moves onto the highest-SNR column that
+       voted, 120 beats survive, and the record names the move. F2: the same two-voter file published
+       `ledAgree3of3Pct: 0`, which the cards printed as `0% all-3 LEDs` — a share of a population two
+       voters can never raise. */
+    group('PpgDex ∅ — a stuck column wins the SNR rank and the beat vote refuses it (PX-1)', 'ppgdex-dsp · ppgdex-app · absence · channel-pick', function (T) {
+      var P = env.PPGDSP;
+      if (!P || typeof P.voterRefIdx !== 'function' || typeof P.parsePPG !== 'function') {
+        T.skip('PPGDSP.voterRefIdx + parsePPG exposed', 'PPGDSP not co-loaded');
+        return;
+      }
+      /* ── THE GUARD ITSELF ─────────────────────────────────────────────── */
+      var FS = 55,
+        pc = function (pks) {
+          return { peaks: pks };
+        },
+        train = function (step, n) {
+          var a = [];
+          for (var i = 0; i < n; i++) a.push(i * step);
+          return a;
+        };
+      var beat = train(55, 20), // 60 bpm at 55 Hz — a cadence the vote accepts
+        ring = train(5, 20); // 660 bpm — the cadence a stuck column's transient rings at
+      /* ANTI-VACUITY — the two plants must land on opposite sides of the voter test, or every leg
+         below reads the same branch twice. The test itself is module-private, so read it here through
+         the only surface that publishes its answer. */
+      T.eq('anti-vacuity: a column carrying the beat train VOTES, so the guard is inert', JSON.stringify(P.voterRefIdx(0, [pc(beat)], FS, [1])), JSON.stringify({ idx: 0, reason: null }));
+      T.ok('anti-vacuity: a column carrying the ring is REFUSED', P.voterRefIdx(0, [pc(ring)], FS, [1]).reason != null, JSON.stringify(P.voterRefIdx(0, [pc(ring)], FS, [1])));
+      T.eq(
+        'three voting columns keep the rank’s own pick and publish no reason',
+        JSON.stringify(P.voterRefIdx(1, [pc(beat), pc(beat), pc(beat)], FS, [3, 2, 1])),
+        JSON.stringify({ idx: 1, reason: null })
+      );
+      var moved = P.voterRefIdx(0, [pc(ring), pc(beat), pc(beat)], FS, [2.89, 1.0, 1.5]);
+      T.eq('a refused pick moves onto the HIGHEST-SNR column that voted', moved.idx, 2);
+      T.ok('…and the move is named, never silent', /placed no plausible cadence/.test(String(moved.reason)), String(moved.reason));
+      T.eq('a voting column with no finite SNR still beats a non-voter', P.voterRefIdx(0, [pc(ring), pc(beat)], FS, [2.89, null]).idx, 1);
+      var none = P.voterRefIdx(0, [pc(ring), pc([]), pc(ring)], FS, [2.89, 0, 1]);
+      T.eq('∅ no column placed a cadence: the index stays a position…', none.idx, 0);
+      T.ok('…and the reason says the rank rests on nothing', /no channel placed a plausible cadence/.test(String(none.reason)), String(none.reason));
+
+      /* ── THE WHOLE PATH, OVER A FILE WHOSE BEST-SNR COLUMN IS STUCK ───────────────────── */
+      var p2 = function (x) {
+        return String(x).padStart(2, '0');
+      };
+      var mkFile = function (stuck) {
+        var n = Math.round(120 * FS),
+          step = 1000 / FS,
+          seed = 7,
+          rnd = function () {
+            seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+            return seed / 0x7fffffff - 0.5;
+          },
+          out = ['Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient'];
+        for (var i = 0; i < n; i++) {
+          var t = new Date(Date.UTC(2026, 6, 1, 0, 0, 0) + Math.round(i * step));
+          var ts =
+            t.getUTCFullYear() +
+            '-' +
+            p2(t.getUTCMonth() + 1) +
+            '-' +
+            p2(t.getUTCDate()) +
+            ' ' +
+            p2(t.getUTCHours()) +
+            ':' +
+            p2(t.getUTCMinutes()) +
+            ':' +
+            p2(t.getUTCSeconds()) +
+            '.' +
+            String(t.getUTCMilliseconds()).padStart(3, '0');
+          var ph = (i / FS) % 1;
+          var w = Math.exp(-Math.pow((ph - 0.15) / 0.07, 2)) + 0.35 * Math.exp(-Math.pow((ph - 0.42) / 0.1, 2)) - 0.15 * Math.exp(-Math.pow((ph - 0.75) / 0.25, 2));
+          var real = function () {
+            return Math.round(20000 + 800 * w + 400 * rnd());
+          };
+          /* channel 0 is STUCK at one value when the caller asks for it; the companions carry the
+             same pulse under noise. The LIVE form is the control, and it must stay a THREE-voter
+             record, or the guard reads as inert for the wrong reason. */
+          var c0 = stuck ? '512' : String(real());
+          out.push(ts + ';' + Math.round(i * step * 1e6) + ';' + c0 + ';' + real() + ';' + real() + ';400');
+        }
+        return out.join('\n');
+      };
+      var stuckFile = mkFile(true);
+      var rec = P.parsePPG(stuckFile, undefined),
+        sel = P.pickChannel(P.parsePPG(stuckFile, undefined)),
+        an = P.analyze(rec, null);
+      /* ANTI-VACUITY — the stuck column must really WIN the rank here, or this leg proves nothing. */
+      T.ok(
+        'anti-vacuity: the rank scored the stuck column highest',
+        sel.scored === true && sel.idx === 0,
+        JSON.stringify({
+          idx: sel.idx,
+          snr: sel.scores.map(function (x) {
+            return x.snr;
+          })
+        })
+      );
+      T.eq('🔴 the feet ride a column that VOTED, never the stuck one', an.footChannel, 2);
+      T.ok('…and the record names why the rank’s own pick was left', /placed no plausible cadence/.test(String(an.channelReason)), String(an.channelReason));
+      T.ok('…so the real beat train survives the vote', an.nPulses > 100, 'nPulses=' + an.nPulses);
+      /* F2 — the share and its population. Two voters cannot raise an all-3 beat, so the share is
+         ABSENT; it read a flat 0 % that the cards printed as `0% all-3 LEDs`. */
+      T.eq('two columns voted on this file', an.ledVoterCount, 2);
+      T.eq('∅ …so the all-3 share is absent rather than 0 %', an.ledAgree3of3Pct, null);
+      /* THE CONTROL — the same generator with three live columns. The guard must stay inert there,
+         and the all-3 share must still publish, or this unit traded one wrong number for a refusal. */
+      var an3 = P.analyze(P.parsePPG(mkFile(false), undefined), null);
+      T.eq('control: three live columns all vote', an3.ledVoterCount, 3);
+      T.ok('control: the guard publishes no reason over a record whose pick voted', an3.channelReason === null, String(an3.channelReason));
+      T.ok('control: the all-3 share still publishes on a three-voter record', an3.ledAgree3of3Pct != null && an3.ledAgree3of3Pct > 90, 'all3=' + an3.ledAgree3of3Pct);
+
+      /* ── THE CARDS READ THE COUNT (F2) ─────────────────────────────────────── */
+      var app = (env.sources || {})['ppgdex-app.js'] || '';
+      if (!app) {
+        T.skip('ppgdex-app.js source readable', 'source map carries no app text here');
+        return;
+      }
+      T.ok('no card hard-codes a third LED any more', app.indexOf("l: '3-LED agree'") < 0 && app.indexOf('3-LED agree${') < 0, 'a hard-coded label survives');
+      T.eq('the KPI, the quality stat and the ribbon header all label by the voter count', (app.match(/ledLabel\(r\)(?! \{)/g) || []).length, 3); // the declaration itself reads `ledLabel(r) {`
+      T.ok('the kept-beat rule reads the voter count too', app.indexOf("'≥2 of ' + r.ledVoterCount") > 0, 'the rule still says 2 of 3');
+      T.ok('the channel row reads the PUBLISHED reason rather than inventing one', app.indexOf('r.channelReason ||') > 0, 'the row still explains the null itself');
+    });
+
     group('PpgDex render/app ∅ — one unmeasured epoch cannot abort the render, and a no-beat record draws no SQI', 'ppgdex-render · ppgdex-app · absence · in-band-defaults', function (T) {
       /* WHY THIS EXISTS. Two absences travelled from `ppgdex-dsp.js` into these two files as if they
          were numbers.

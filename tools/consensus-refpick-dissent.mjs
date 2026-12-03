@@ -70,7 +70,7 @@ const MAX_NIGHTS = 18;
 
 /* The vocabulary is CLOSED, and `unknown` is a member of it rather than an absence: a site whose
    rule cannot be read must be visible in the census, never dropped from it. */
-export const PICK_RULES = ['peak-argmax', 'variance-argmax', 'snr-pick', 'snr-pick-guarded', 'literal', 'unknown'];
+export const PICK_RULES = ['peak-argmax', 'variance-argmax', 'snr-pick', 'snr-pick-guarded', 'snr-pick-voter-held', 'literal', 'unknown'];
 /* A rebinding guard may sit between the pick and the consumer; four hops is far more than any live
    caller writes, and a cap is what keeps a cycle from spinning. */
 export const CHAIN_HOPS = 4;
@@ -90,7 +90,15 @@ export const CHAIN_HOPS = 4;
    line-keyed table would red this gate on diffs that change no pick at all. Each declared file
    carries exactly one call today. A second call in one file must read the same rule, or an author
    splits the entry by hand and says which call got which rule. */
-export const SHIPPED_RULE = 'snr-pick-guarded';
+/* 🔴 THE SHIPPED RULE MOVED ON 2026-12-03, AND THE DELEGATE DID NOT. `ppgdex-dsp.js` now holds the
+   SNR pick to the beat vote: `voterRefIdx` moves the reference off a column whose own detector placed
+   no plausible cadence. So the shipped path reads `snr-pick-voter-held`, and
+   `consensus-dissent-core.mjs#refpickOf` still implements `GUARDED_RULE` only. The two names record
+   that gap rather than hiding it under one word: a PAT leg that declares the guarded rule reproduces
+   the shipped pick up to the voter guard, and no further. Every published PAT figure was measured
+   under the guarded rule, so those legs keep it. */
+export const GUARDED_RULE = 'snr-pick-guarded';
+export const SHIPPED_RULE = 'snr-pick-voter-held';
 export const DECLARED_PICKS = {
   'pat-feasibility-worker.js': 'peak-argmax',
   'ppgdex-dsp.js': SHIPPED_RULE,
@@ -101,7 +109,7 @@ export const DECLARED_PICKS = {
   'tools/pat-finger-coupler.mjs': 'peak-argmax',
   'tools/pat-host-offset.mjs': 'snr-pick-guarded',
   'tools/pat-literature-spec.mjs': 'peak-argmax',
-  'tools/pat-matchrate-strict.mjs': SHIPPED_RULE,
+  'tools/pat-matchrate-strict.mjs': GUARDED_RULE,
   'tools/pat-ppg-ppg-control.mjs': 'peak-argmax',
   'tools/ppg-foot-consensus-e1.mjs': 'snr-pick',
   'tools/ppg-fusion-e3.mjs': 'snr-pick'
@@ -139,6 +147,10 @@ const ARGMAX_SCORES = [
 ];
 const SNR_PICK_RE = /\bsel\.idx\b|\bpickChannel\s*\(/;
 const GUARD_SRC = 'harmonicOutlierRefIdx';
+/* The second rebinding guard. It reads the same chain hop as the first, and it carries its own flag,
+   because it moves the pick by a DIFFERENT question: the first asks which channels agree on a rate,
+   and this one asks whether the picked channel certified a cadence at all. */
+const VOTER_SRC = 'voterRefIdx';
 
 /* The last binding of `name` that sits before `before`, on the masked copy so a binding inside a
    string or a comment cannot win. Returns null when the file binds the name nowhere earlier — a
@@ -207,12 +219,20 @@ function readPick(text, masked, call) {
   let name = expr;
   let before = call.index;
   let guarded = false;
+  let voterHeld = false;
   for (let hop = 0; hop < CHAIN_HOPS; hop++) {
     const at = bindingBefore(masked, name, before);
     if (at === null) return { rule: 'unknown', expr, why: `\`${name}\` is bound nowhere earlier in this file` };
     const region = masked.slice(at, before);
     const stmtEnd = region.indexOf('\n');
     const stmt = stmtEnd === -1 ? region : region.slice(0, stmtEnd);
+    const hop3 = stmt.match(new RegExp(`${VOTER_SRC}\\s*\\(\\s*([A-Za-z_$][\\w$]*)`));
+    if (hop3) {
+      voterHeld = true;
+      name = hop3[1];
+      before = at;
+      continue;
+    }
     const hop2 = stmt.match(new RegExp(`${GUARD_SRC}\\s*\\(\\s*([A-Za-z_$][\\w$]*)`));
     if (hop2) {
       guarded = true;
@@ -222,7 +242,7 @@ function readPick(text, masked, call) {
     }
     const tregion = text.slice(at, before);
     const named = namedPickOf(stmt, stmtEnd === -1 ? tregion : tregion.slice(0, stmtEnd));
-    if (named) return { rule: named.rule, expr, read: 'named', why: named.why + (guarded ? ', then moved by the harmonic-outlier guard' : '') };
+    if (named) return { rule: named.rule, expr, read: 'named', why: named.why + (guarded ? ', then moved by the harmonic-outlier guard' : '') + (voterHeld ? ', then held to the beat vote' : '') };
     /* 🔴 A STAMP-CARRYING SITE DECLARES ITS RULE ONE HOP FURTHER BACK.
        `CONSENSUS-REFPICK-FOLLOWUPS-2026-11-06-BRIEF.md` §3 asks each leg to print the rule behind its
        feet, so a leg keeps the whole `refpickOf` return and reads `.idx` off it on the next line. The
@@ -236,12 +256,16 @@ function readPick(text, masked, call) {
       continue;
     }
     const am = argmaxOf(region, name);
-    if (am) return { rule: am.rule, expr, why: am.why + (guarded ? ', then moved by the harmonic-outlier guard' : '') };
+    if (am) return { rule: am.rule, expr, why: am.why + (guarded ? ', then moved by the harmonic-outlier guard' : '') + (voterHeld ? ', then held to the beat vote' : '') };
     if (SNR_PICK_RE.test(region))
       return {
-        rule: guarded ? 'snr-pick-guarded' : 'snr-pick',
+        rule: voterHeld ? 'snr-pick-voter-held' : guarded ? 'snr-pick-guarded' : 'snr-pick',
         expr,
-        why: guarded ? 'the SNR pick, moved onto a coherent majority by the harmonic-outlier guard' : 'the channel with the best pulse-band SNR wins'
+        why: voterHeld
+          ? 'the SNR pick, held to the beat vote, so the reference names a channel that placed a cadence'
+          : guarded
+            ? 'the SNR pick, moved onto a coherent majority by the harmonic-outlier guard'
+            : 'the channel with the best pulse-band SNR wins'
       };
     return { rule: 'unknown', expr, why: `\`${name}\` is bound at line ${lineAt(text, at)} by a rule this scan does not read` };
   }
@@ -560,6 +584,15 @@ function selftest() {
   fail += ok(pickOf(ARGMAX).rule === 'peak-argmax', 'the peak-count argmax is named');
   fail += ok(pickOf(SNR).rule === 'snr-pick', 'the SNR pick is named');
   fail += ok(pickOf(GUARDED).rule === 'snr-pick-guarded', 'the guarded SNR pick is named apart from the bare one');
+  /* The shipped shape since 2026-12-03: the voter guard rebinds, and the consumer reads `.idx` off
+     its return, so the chain hops twice before it reaches the pick. */
+  const VOTED =
+    'const sel = P.pickChannel(rec);\nconst refIdx = Math.max(0, keepIdx.indexOf(sel.idx));\nconst refIdxSnr = harmonicOutlierRefIdx(refIdx, _chRates, _chSnr);\nconst _voted = voterRefIdx(refIdxSnr, perChannel, rec.fs, _chSnr);\nconst refIdxUsed = _voted.idx;\nconst cons = consensusBeats(perChannel, refIdxUsed, rec.fs);\n';
+  fail += ok(pickOf(VOTED).rule === 'snr-pick-voter-held', 'the voter-held pick is named apart from the guarded one');
+  fail += ok(/beat vote/.test(pickOf(VOTED).why), 'the voter-held reason names the vote that holds the rank');
+  /* CONTROL · the voter flag is not a window. The guarded fixture names the same guard and the same
+     consumer, and it carries no voter call, so it keeps the guarded rule. */
+  fail += ok(pickOf(GUARDED + VOTED).rule === 'snr-pick-guarded', 'CONTROL · a voter call AFTER the consumer does not reach back to it');
   fail += ok(pickOf('const cons = consensusBeats(per, 0, rec.fs);\n').rule === 'literal', 'a constant reference reads as a literal');
   fail += ok(pickOf('const cons = consensusBeats(per, ri, rec.fs);\n').rule === 'unknown', 'an unbound identifier reads unknown, never a guess');
   /* CONTROL · THE BOUND IS THE BINDING, NOT A WINDOW. The argmax loop below belongs to the FIRST
@@ -806,21 +839,39 @@ function selftest() {
   const recS = { fs: FS, durSec: SEC, n: Math.round(FS * SEC), ch: [synthCh(FS, SEC, 60, 1, 0.9), synthCh(FS, SEC, 60, 1, 0.4), synthCh(FS, SEC, 60, 1, 0.05)] };
   const perS = recS.ch.map((c) => PP.detectChannel(c, recS.fs));
   const selS = PP.pickChannel(recS);
-  /* `analyze`'s own three lines, with the dedupe remap reduced to the identity it takes on a record
-     whose channels are distinct — the case this leg builds, and the case every ported leg runs. */
+  /* `analyze`'s own first three lines, with the dedupe remap reduced to the identity it takes on a
+     record whose channels are distinct — the case this leg builds, and the case every ported leg runs.
+     `analyze` carries a FOURTH line since 2026-12-03, the `voterRefIdx` guard, and `refpickOf` carries
+     no voter step. So this block measures the delegate against the GUARDED pick, and the legs below
+     measure where the shipped rule parts from it. */
   const ratesS = perS.map((pc) => (pc && pc.peaks && pc.peaks.length > 10 && recS.durSec > 0 ? (pc.peaks.length / recS.durSec) * 60 : null));
   const snrS = recS.ch.map((_, c) => (selS.scores && selS.scores[c] ? selS.scores[c].snr : 0));
   const refIdxUsedS = PP.harmonicOutlierRefIdx(selS.idx, ratesS, snrS);
   const shipped = { pickChannel: PP.pickChannel, harmonicOutlierRefIdx: PP.harmonicOutlierRefIdx, rec: recS };
   const sameArr = (a, b) => Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, i) => String(v) === String(b[i]));
-  const got = refpickOf(perS, SHIPPED_RULE, shipped);
-  fail += ok(got.rule === SHIPPED_RULE && got.idx === refIdxUsedS, `the delegated pick is the shipped pick — ${got.idx} against ${refIdxUsedS}`);
+  const got = refpickOf(perS, GUARDED_RULE, shipped);
+  fail += ok(got.rule === GUARDED_RULE && got.idx === refIdxUsedS, `the delegated pick is the guarded pick — ${got.idx} against ${refIdxUsedS}`);
   fail += ok(got.snrIdx === selS.idx, 'the SNR pick travels beside the guarded one, so a leg can report that the guard moved it');
   fail += ok(got.scored === !!selS.scored && got.channels === perS.length, 'the record-level score flag and the channel count come from the shipped pick');
   fail += ok(got.score !== null && Number.isFinite(got.score), 'a scored channel reports its own SNR as the score');
+  /* ── the shipped rule against the delegate ─────────────────────────────────────────────────── */
+  /* The voter guard is INERT on a record whose channels all place a cadence, which is why the parity
+     leg above still holds on this record. The legs after it build the record where the two part. */
+  const inertV = PP.voterRefIdx(refIdxUsedS, perS, recS.fs, snrS);
+  fail += ok(inertV.idx === refIdxUsedS && inertV.reason === null, 'the voter guard moves nothing and names no reason where every channel placed a cadence');
+  const stuckCh = new Float32Array(Math.round(FS * SEC)).fill(512);
+  const recV = { fs: FS, durSec: SEC, n: Math.round(FS * SEC), ch: [stuckCh, synthCh(FS, SEC, 60, 800, 400), synthCh(FS, SEC, 60, 800, 400)] };
+  const perV = recV.ch.map((c) => PP.detectChannel(c, recV.fs));
+  /* The rank is PASSED, not measured, so this leg tests the guard and not the scorer: column 0 tops
+     the rank by construction, and its own detector placed nothing. */
+  const votedV = PP.voterRefIdx(0, perV, recV.fs, [9, 1, 1]);
+  fail += ok(votedV.idx !== 0 && /placed no plausible cadence/.test(votedV.reason || ''), `MEASURED · the voter guard refuses a stuck column that tops the rank, and says why — ch${votedV.idx}`);
+  const delegatedV = refpickOf(perV, GUARDED_RULE, { ...shipped, rec: recV, harmonicOutlierRefIdx: () => 0 });
+  fail += ok(delegatedV.idx === 0, 'MEASURED · the delegate carries no voter step, so it keeps the column the rank handed it');
+  fail += ok(delegatedV.idx !== votedV.idx, 'MEASURED · the two rules name different references on this record, which is why they carry different names');
   let seenRates = null;
   let seenSnr = null;
-  const spy = refpickOf(perS, SHIPPED_RULE, {
+  const spy = refpickOf(perS, GUARDED_RULE, {
     ...shipped,
     harmonicOutlierRefIdx: (ri, rates, snr) => {
       seenRates = rates;
@@ -831,7 +882,7 @@ function selftest() {
   fail += ok(sameArr(seenRates, ratesS), 'the guard reads the rate array `analyze` builds, element for element');
   fail += ok(sameArr(seenSnr, snrS), 'the guard reads the SNR array `analyze` builds, pad for pad');
   fail += ok(spy.idx === selS.idx && spy.movedByGuard === false, 'a guard that keeps the pick reports no move');
-  const moved = refpickOf(perS, SHIPPED_RULE, { ...shipped, harmonicOutlierRefIdx: () => (selS.idx === 0 ? 1 : 0) });
+  const moved = refpickOf(perS, GUARDED_RULE, { ...shipped, harmonicOutlierRefIdx: () => (selS.idx === 0 ? 1 : 0) });
   fail += ok(moved.idx !== selS.idx && moved.movedByGuard === true, 'a guard that moves the pick is reported as a move, never folded into the SNR pick');
   /* ∅ A RECORD NOTHING SCORED. Every sample below is absent, so `channelSNR` scores no window and
      returns `snr: null` — its own §∅ branch. `analyze` still derives its feet on channel 0, so this
@@ -839,7 +890,7 @@ function selftest() {
      and a leg annotates it rather than refusing where the node does not. */
   const recNull = { fs: FS, durSec: SEC, n: 64, ch: [new Float32Array(64).fill(Number.NaN)] };
   const perNull = recNull.ch.map((c) => PP.detectChannel(c, recNull.fs));
-  const unscored = refpickOf(perNull, SHIPPED_RULE, { pickChannel: PP.pickChannel, harmonicOutlierRefIdx: PP.harmonicOutlierRefIdx, rec: recNull });
+  const unscored = refpickOf(perNull, GUARDED_RULE, { pickChannel: PP.pickChannel, harmonicOutlierRefIdx: PP.harmonicOutlierRefIdx, rec: recNull });
   fail += ok(unscored.scored === false && unscored.score === null, 'a record no channel scored reports score null and scored false, never a zero');
   fail += ok(unscored.idx === 0, 'the index stays the real position `analyze` derives feet on, so a leg still measures the node');
   /* ↻ RE-AIMED 2026-11-29 (TOP30 #26). This used to assert that an ALL-ZERO channel is SCORED, at
@@ -852,7 +903,7 @@ function selftest() {
   const recZero = { fs: FS, durSec: SEC, n: 64, ch: [new Float32Array(64)] };
   const zero = refpickOf(
     recZero.ch.map((c) => PP.detectChannel(c, recZero.fs)),
-    SHIPPED_RULE,
+    GUARDED_RULE,
     { pickChannel: PP.pickChannel, harmonicOutlierRefIdx: PP.harmonicOutlierRefIdx, rec: recZero }
   );
   fail += ok(zero.scored === false && zero.score === null, 'MEASURED · the shipped pick scores no window on an all-zero channel, and this helper reports that absence rather than a floored zero');
@@ -866,19 +917,19 @@ function selftest() {
     }
   };
   fail += ok(
-    throws(() => refpickOf(perS, SHIPPED_RULE)),
+    throws(() => refpickOf(perS, GUARDED_RULE)),
     'the shipped rule with no injected functions refuses, never falls back to the peak rule'
   );
   fail += ok(
-    throws(() => refpickOf(perS, SHIPPED_RULE, { pickChannel: PP.pickChannel, harmonicOutlierRefIdx: PP.harmonicOutlierRefIdx })),
+    throws(() => refpickOf(perS, GUARDED_RULE, { pickChannel: PP.pickChannel, harmonicOutlierRefIdx: PP.harmonicOutlierRefIdx })),
     'the shipped rule with no record refuses'
   );
   fail += ok(
-    throws(() => refpickOf(perS.slice(0, 2), SHIPPED_RULE, shipped)),
+    throws(() => refpickOf(perS.slice(0, 2), GUARDED_RULE, shipped)),
     'a perChannel in another index space than rec.ch refuses, because the pick would land on the wrong channel'
   );
   fail += ok(
-    throws(() => refpickOf(perS, SHIPPED_RULE, { ...shipped, keepIdx: [0, 1, 2] })),
+    throws(() => refpickOf(perS, GUARDED_RULE, { ...shipped, keepIdx: [0, 1, 2] })),
     'a deduping caller that passes no remapped refIdx refuses'
   );
   fail += ok(
@@ -922,13 +973,13 @@ if (isCliEntry(import.meta.url)) {
     if (has('--json')) console.log(JSON.stringify({ rows, verdict: v }, null, 2));
     else {
       console.log(`${CONSUMER} reference-pick census — which rule chooses the channel every foot is derived on\n`);
-      console.log('file                                            line  rule                declared            read      expr');
+      console.log('file                                            line  rule                  declared              read      expr');
       const audit = declarationAudit(rows);
       for (const r of audit.rows)
         console.log(
-          `${r.in.padEnd(46)}  ${String(r.line).padStart(4)}  ${r.rule.padEnd(18)}  ${(r.declarationState === 'declared' ? r.declaredRule : r.declarationState.toUpperCase()).padEnd(18)}  ${r.read.padEnd(8)}  ${r.expr || '—'}`
+          `${r.in.padEnd(46)}  ${String(r.line).padStart(4)}  ${r.rule.padEnd(20)}  ${(r.declarationState === 'declared' ? r.declaredRule : r.declarationState.toUpperCase()).padEnd(20)}  ${r.read.padEnd(8)}  ${r.expr || '—'}`
         );
-      for (const f of audit.orphans) console.log(`${f.padEnd(46)}     —  ORPHAN              a declared file no call site answers for`);
+      for (const f of audit.orphans) console.log(`${f.padEnd(46)}     —  ORPHAN                a declared file no call site answers for`);
       console.log('');
       printVerdict(v);
     }

@@ -2812,6 +2812,41 @@
     return pick >= 0 ? pick : refIdx;
   }
 
+  // ── VOTER-HELD REFERENCE (Tern batch 132 F1) ──────────────────────────────────────────────────
+  // `pickChannel` ranks by pulse-band SNR, and the vote judges a column on the CADENCE its own
+  // detector placed. The two rules disagreed, and a stuck column won the pick: a constant column
+  // bandpasses to its own filter transient, which carries pulse-band energy and little 4-8 Hz
+  // noise, so it scored `snr 2.26` and became the reference. `_consVoterOk` then refused the same
+  // column, so the scope drew it at full scale beside an empty beat spine.
+  // ∅ A COLUMN THAT CERTIFIES NOTHING IS NO REFERENCE. This guard holds the pick to the voter
+  // test. The reference moves onto the highest-SNR column whose own detector placed a plausible
+  // cadence, and a record where no column placed one says so, because the rank then rests on
+  // nothing. The guard is INERT where the two rules already agree: a record whose picked column
+  // votes keeps that column and publishes no reason.
+  function voterRefIdx(refIdx, perChannel, fs, snr) {
+    const okAt = (i) => !!(perChannel && perChannel[i]) && _consVoterOk(perChannel[i].peaks, fs);
+    if (okAt(refIdx)) return { idx: refIdx, reason: null };
+    let pick = -1,
+      bestSnr = -Infinity;
+    for (let i = 0; i < perChannel.length; i++) {
+      if (!okAt(i)) continue;
+      const s = snr && Number.isFinite(snr[i]) ? snr[i] : -Infinity;
+      if (pick < 0 || s > bestSnr) {
+        bestSnr = s;
+        pick = i;
+      }
+    }
+    if (pick < 0)
+      return {
+        idx: refIdx,
+        reason: 'no channel placed a plausible cadence, so the rank names a position rather than a measured reference'
+      };
+    return {
+      idx: pick,
+      reason: 'the best-SNR channel placed no plausible cadence, so the reference moved onto the highest-SNR channel that did'
+    };
+  }
+
   /* ── POLARITY BY UPSTROKE DURATION (PPG-FOOT-PLACEMENT §0, 2026-08-13) ────────────────────────
      `orient` below decides polarity from the SKEWNESS OF THE FIRST DERIVATIVE. The reasoning is right
      — a fast upstroke and slow decay do give positive derivative skew — but it is a THIRD MOMENT on a
@@ -6675,7 +6710,12 @@
     // the adaptive refractory de-doubles every channel on the real corpus, so this is defense-in-depth).
     const _chRates = perChannel.map((pc) => (pc && pc.peaks && pc.peaks.length > 10 && rec.durSec > 0 ? (pc.peaks.length / rec.durSec) * 60 : null));
     const _chSnr = keepIdx.map((c) => (sel.scores && sel.scores[c] ? sel.scores[c].snr : 0));
-    const refIdxUsed = harmonicOutlierRefIdx(refIdx, _chRates, _chSnr);
+    const refIdxSnr = harmonicOutlierRefIdx(refIdx, _chRates, _chSnr);
+    /* F1 — the rank and the vote must name one reference. `voterRefIdx` is inert on every record
+       whose picked column places a cadence, and on a record where the rank picked a column the vote
+       refuses it moves the reference onto a column that voted, or names the refusal. */
+    const _voted = voterRefIdx(refIdxSnr, perChannel, rec.fs, _chSnr);
+    const refIdxUsed = _voted.idx;
     const bp = perChannel[refIdxUsed].bp; // reference-channel band-passed waveform
     const cons = consensusBeats(perChannel, refIdxUsed, rec.fs);
     // A source whose 8 Hz foot is noisy (`rec.footHiHz`, set by the app per device) re-times the same
@@ -7471,7 +7511,12 @@
     if (!cons.singleChannel) {
       const kept = cons.agree.filter((a) => a != null);
       ledAgreementPct = kept.length ? Math.round(100 * mean(kept)) : null;
-      ledAgree3of3Pct = cons.kept33 + cons.kept22 > 0 ? Math.round((100 * cons.kept33) / (cons.kept33 + cons.kept22)) : null;
+      /* ∅ A SHARE OVER A POPULATION THE RECORD CANNOT HAVE IS ABSENT, NEVER 0 %. `kept33` counts
+         the kept beats that THREE channels placed, so a two-voter record raises none of them and the
+         share read a flat 0 %, which the cards printed as `0% all-3 LEDs`. Fewer than three voters
+         carry no all-3 population, so the share is null and the card labels the agreement by the
+         voter count instead. */
+      ledAgree3of3Pct = cons.nVoters >= 3 && cons.kept33 + cons.kept22 > 0 ? Math.round((100 * cons.kept33) / (cons.kept33 + cons.kept22)) : null;
       const epLen = 300,
         bins = {},
         relOf = (s) => rec.relSec[Math.max(0, Math.min(rec.n - 1, Math.round(s)))];
@@ -7722,7 +7767,7 @@
       footChannel: keepIdx[refIdxUsed] != null ? keepIdx[refIdxUsed] : null,
       footChannelReason: sel.scored ? null : 'no channel carried a scoreable window, so the feet rode the layout’s first channel',
       channelScores: sel.scores,
-      channelReason: sel.scored ? null : 'no channel carried a scoreable window — the analysis ran on the layout’s first channel, which is a position, not a measured best',
+      channelReason: sel.scored ? _voted.reason : 'no channel carried a scoreable window — the analysis ran on the layout’s first channel, which is a position, not a measured best',
       disp: bp,
       peakSamp: det.peaks,
       footSamp: det.feet,
@@ -8419,6 +8464,7 @@
     gapBeats,
     pickChannel,
     harmonicOutlierRefIdx,
+    voterRefIdx,
     cadenceSamples,
     beatRegularity,
     markO2BeatMarkers,

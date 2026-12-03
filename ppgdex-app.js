@@ -597,7 +597,7 @@ import { PPGUI } from './ppgdex-render.js';
       notes = '<div class="ctx-note">Overnight — per-epoch medians representative; CVHR apnea screen from the PPI bradycardia-rebound signature is unlocked at this length.</div>';
     $('ctxBanner').innerHTML = `<div class="ctx-main">
       <div><div class="ctx-mode">${{ ['ultra-short']: 'Spot / ultra-short', short: '5-min standard', overnight: 'Overnight' }[r.tier]} recording</div>
-      <div class="ctx-why">${r.durMin} min · ${r.nPulses.toLocaleString()} pulses · ${r.fs} Hz · ${r.channel == null ? 'reference channel unscored' : 'ch' + r.channel + ' (best SNR)'} · ${r.epochs.length} × 5-min epoch${r.epochs.length === 1 ? '' : 's'}</div></div>
+      <div class="ctx-why">${r.durMin} min · ${r.nPulses.toLocaleString()} pulses · ${r.fs} Hz · ${r.channel == null ? 'no reference channel' : 'ch' + r.channel + (r.channelReason ? ' (best SNR, refused by the vote)' : ' (best SNR)')} · ${r.epochs.length} × 5-min epoch${r.epochs.length === 1 ? '' : 's'}</div></div>
       <div class="ctx-conf ${tierColor}">${r.tierMsg}</div></div>${notes}${siteControlHtml(r)}`;
     $('ctxBanner').style.display = 'flex';
     const sel = $('siteDecl');
@@ -692,9 +692,9 @@ import { PPGUI } from './ppgdex-render.js';
       });
     if (r.ledAgreementPct != null)
       items.push({
-        l: '3-LED agree',
+        l: ledLabel(r) + ' agree',
         v: r.ledAgreementPct + '%',
-        sub: r.ledAgree3of3Pct != null ? r.ledAgree3of3Pct + '% all-3 LEDs' : 'optical bSQI',
+        sub: r.ledAgree3of3Pct != null ? r.ledAgree3of3Pct + '% all-3 LEDs' : ledSub(r, 'optical bSQI'),
         s: r.ledAgreementPct >= 90 ? 'ok' : r.ledAgreementPct >= 75 ? 'warn' : 'bad'
       });
     $('kpiGrid').innerHTML = items
@@ -702,6 +702,18 @@ import { PPGUI } from './ppgdex-render.js';
       .join('');
     $('kpiGrid').classList.add('show');
     $('slKPI').style.display = 'flex';
+  }
+
+  /* F2 — A CARD NAMES THE VOTERS IT COUNTED. `ledVoterCount` is the number of channels whose own
+     detector placed a plausible cadence, and it travelled in the export while no card read it. So a
+     two-voter session still read `3-LED agree` and `0% all-3 LEDs`, which claimed a third observer
+     the vote never had. An absent count claims no number: the label drops to `LED`. */
+  function ledLabel(r) {
+    return r.ledVoterCount != null ? r.ledVoterCount + '-LED' : 'LED';
+  }
+  function ledSub(r, fallback) {
+    if (r.ledVoterCount != null && r.ledVoterCount < 3) return r.ledVoterCount + ' of 3 LEDs voted, so no all-3 share exists';
+    return fallback;
   }
 
   function renderQuality(r) {
@@ -712,10 +724,10 @@ import { PPGUI } from './ppgdex-render.js';
       <div class="q-stat"><div class="q-val ${pctCls(r.cleanBeatPct, 85, 65)}">${pctTxt(r.cleanBeatPct)}</div><div class="q-lbl">Clean pulses${evBadge('Clean pulses')}</div><div class="q-sub">SQI ≥ 0.5</div></div>
       <div class="q-stat"><div class="q-val ${pctClsDown(r.motionRejectedPct, 10, 30)}">${pctTxt(r.motionRejectedPct)}</div><div class="q-lbl">Motion-rejected${evBadge('Motion-rejected')}</div><div class="q-sub">${r.motionRejectedPctReason ? 'the gate did not run' : 'ACC+GYRO'}</div></div>
       <div class="q-stat"><div class="q-val ${sqiCls(r, 0.7, 0.5)}">${sqiTxt(r)}</div><div class="q-lbl">Mean SQI${evBadge('Mean SQI')}</div><div class="q-sub">${sqiAbsent(r) ? 'no beats detected' : '→ Ganglior conf'}</div></div>
-      ${r.ledAgreementPct != null ? `<div class="q-stat"><div class="q-val ${r.ledAgreementPct >= 90 ? 'ok' : r.ledAgreementPct >= 75 ? 'warn' : 'bad'}">${r.ledAgreementPct}%</div><div class="q-lbl">3-LED agree${evBadge('LED agreement')}</div><div class="q-sub">${r.ledAgree3of3Pct != null ? r.ledAgree3of3Pct + '% all-3' : 'optical consensus'}</div></div>` : ''}
+      ${r.ledAgreementPct != null ? `<div class="q-stat"><div class="q-val ${r.ledAgreementPct >= 90 ? 'ok' : r.ledAgreementPct >= 75 ? 'warn' : 'bad'}">${r.ledAgreementPct}%</div><div class="q-lbl">${ledLabel(r)} agree${evBadge('LED agreement')}</div><div class="q-sub">${r.ledAgree3of3Pct != null ? r.ledAgree3of3Pct + '% all-3' : ledSub(r, 'optical consensus')}</div></div>` : ''}
     </div>
     <div class="q-note">Per-pulse SQI = template cross-correlation against the median pulse × the <b>ACC+GYRO motion gate</b>. PPIs &gt;20% off the local median (Malik) are corrected; ${MetricRegistry.badge('measured', 'Malik-corrected pulse intervals — a direct count over the detected pulses')}${r.nCorrected} of ${r.nPulses.toLocaleString()} fixed. ${m && m.hasData ? `Motion bursts (accel-magnitude variance + gyro magnitude, resampled to the PPG base) <b>down-weight</b> pulses — wrist PPG's signature quality channel that OxyDex/ECGDex don't have. Mean motion index ${m.meanMotionIndex != null ? evBadge('Mean motion idx') : ''}${m.meanMotionIndex != null ? m.meanMotionIndex : '— (no inertial coverage)'}.` : '<b>No ACC/GYRO loaded</b> — motion gating skipped; load the companion files for the full quality channel.'} SQI feeds the <b>conf</b> of every Ganglior event.</div>
-    ${r.ledSeries && r.ledSeries.length && UI.ledRibbon ? `<div class="mini-h" style="margin-top:14px">${evBadge('LED agreement')}3-LED agreement ribbon <span class="mini-sub">green 3/3 · amber 2/3 (kept) · red 1/3 (dropped) · ref ch${r.channel}</span></div>${UI.ledRibbon(r.ledSeries, { W: 680, H: 120 })}<div class="q-note" style="margin-top:4px">The Polar Sense streams 3 optical channels; a beat is kept only when <b>≥2 of 3</b> place a systolic peak within ±50 ms (optical bSQI) — single-LED beats are <b>dropped, not median-filled</b> (${r.nDroppedBeats || 0} dropped this session). Low-agreement spans line up with the motion / poor-perfusion windows.</div>` : ''}`;
+    ${r.ledSeries && r.ledSeries.length && UI.ledRibbon ? `<div class="mini-h" style="margin-top:14px">${evBadge('LED agreement')}${ledLabel(r)} agreement ribbon <span class="mini-sub">green 3/3 · amber 2/3 (kept) · red 1/3 (dropped) · ${r.channel == null ? 'no scored reference' : 'ref ch' + r.channel}</span></div>${UI.ledRibbon(r.ledSeries, { W: 680, H: 120 })}<div class="q-note" style="margin-top:4px">The Polar Sense streams 3 optical channels; a beat is kept only when <b>${r.ledVoterCount != null ? '≥2 of ' + r.ledVoterCount : '≥2 channels'}</b> place a systolic peak within ±50 ms (optical bSQI) — single-LED beats are <b>dropped, not median-filled</b> (${r.nDroppedBeats != null ? r.nDroppedBeats + ' dropped this session' : 'the dropped count is absent from this export'}). Low-agreement spans line up with the motion / poor-perfusion windows.</div>` : ''}`;
     const _sq = _sqObject(r);
     _sqSet('sqTableCard', UI.sqTable(_sq.sq, _sq.why));
     $('qualitySection').style.display = 'block';
@@ -1101,7 +1113,10 @@ import { PPGUI } from './ppgdex-render.js';
       ['Start (wall clock)', f.fmtDateTime(r.t0Ms), '', 'floating tMs · getUTC*'],
       ['Duration', r.durMin, 'min', r.tier, us ? 'warn' : 'ok'],
       ['Sample rate', r.fs, 'Hz', 'median ns delta'],
-      ['Channel used', r.channel == null ? '—' : 'ch' + r.channel, '', r.channel == null ? 'no channel scored; ran on the first channel' : 'best SNR of 3 green'],
+      /* F1 — THE REASON IS PUBLISHED, SO NO SURFACE INVENTS ITS OWN. `channelReason` now names a
+         second refusal beside the unscored one: a rank whose column the beat vote refuses. A row
+         that explained the null itself read the older cause onto the newer one. */
+      ['Channel used', r.channel == null ? '—' : 'ch' + r.channel, '', r.channelReason || (r.ledVoterCount != null ? 'best SNR of ' + r.ledVoterCount + ' green' : 'best SNR')],
       ['Pulses detected', r.nPulses, '', 'optical foot/peak']
     ]);
     html += sec('Time-domain HRV (PPI-derived)', [
