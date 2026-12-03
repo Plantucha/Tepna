@@ -2189,6 +2189,28 @@
         "CPAP-CLOCK-CONSUMER-2026-11-28-BRIEF.md"
       ],
       "notes": ""
+    },
+    {
+      "version": "3.5.0",
+      "date": "2026-12-03",
+      "bump": "minor",
+      "name": "",
+      "manifestHashes": {
+        "ECGDex": "4dad508eeb4a",
+        "OxyDex": "636b581392da",
+        "PulseDex": "c8871221eeb4",
+        "GlucoDex": "1f5630f95350",
+        "PpgDex": "165d1a94723d",
+        "HRVDex": "66405a0dd442",
+        "CPAPDex": "e905eb04570b",
+        "Integrator": "af72f59efc66",
+        "MotionDex": "c24a412a5d2b",
+        "EEGDex": "5afc5683c8c5"
+      },
+      "briefs": [
+        "CPAP-CLOCK-NO-HOST-2026-12-02-BRIEF.md"
+      ],
+      "notes": ""
     }
   ]
 }

@@ -1718,7 +1718,15 @@ function _eventsFromEnvelope(json, node) {
   var t0Ms = _fin(json.recording && json.recording.startEpochMs);
   if (t0Ms == null) t0Ms = _fin(json.startEpochMs);
   if (t0Ms == null) t0Ms = _fin(json.t0Ms);
-  var raw = Array.isArray(json.ganglior_events) ? json.ganglior_events : Array.isArray(json.fascia_events) ? json.fascia_events : Array.isArray(json.events) ? json.events : [];
+  /* ∅ ID-2 A3 — WHICH CHANNEL THE ENVELOPE CARRIED, because an ABSENT channel and an EMPTY one are
+     not one fact. The fallback below turned a missing key into `[]`, so a node-export with no
+     `ganglior_events` key published `nEvents: 0` and a drop count of 0 — two numbers that read as
+     measurements of a channel nobody wrote. `present` means the key exists and holds a row, `empty`
+     means the node wrote the channel and recorded nothing in it, and `absent` means no channel
+     reached this adapter. The record carries the word, and the counts refuse under it. */
+  var rawCh = Array.isArray(json.ganglior_events) ? json.ganglior_events : Array.isArray(json.fascia_events) ? json.fascia_events : Array.isArray(json.events) ? json.events : null;
+  var channel = rawCh == null ? 'absent' : rawCh.length ? 'present' : 'empty';
+  var raw = rawCh || [];
   // If no t0Ms but events carry absolute tMs, derive t0Ms from earliest.
   if (t0Ms == null) {
     var abs = raw
@@ -1756,7 +1764,7 @@ function _eventsFromEnvelope(json, node) {
   events.sort(function (a, b) {
     return a.tMs - b.tMs;
   });
-  return { t0Ms: t0Ms, events: events, nDropped: nDropped };
+  return { t0Ms: t0Ms, events: events, nDropped: nDropped, channel: channel };
 }
 
 /* ── THE NODE'S RECORDED-SEAM CHANNEL, READ AT THE FUSION BOUNDARY (board finding #3933, brief
@@ -2349,11 +2357,17 @@ function adaptEnvelopeNode(json, node, filename) {
       events: events,
       series: seriesOut,
       summary: summary,
-      nEvents: events.length,
+      /* ∅ ID-2 A3 — `null` when no event channel reached this adapter. `0` is the count of an
+         EMPTY channel, which the node wrote and left empty, and the word beside it says which case
+         a reader holds. Every surface that prints this count reads `eventsChannel` first. */
+      nEvents: r.channel === 'absent' ? null : events.length,
+      eventsChannel: r.channel,
       /* ∅ A3 — the stampless drops this adapter MEASURED, with the only cause this path has.
          `total: 0` says the adapter read every event in the envelope. A record from an adapter that
-         never counted publishes `null` here, and an unknown count is not a zero. */
-      nEventsDropped: { total: r.nDropped, reason: 'no-stamp' },
+         never counted publishes `null` here, and an unknown count is not a zero. ID-2: an absent
+         channel holds no events to drop, so the count refuses under its own cause and never says
+         that this path read every event of a channel that never existed. */
+      nEventsDropped: r.channel === 'absent' ? { total: null, reason: 'no-event-channel' } : { total: r.nDropped, reason: 'no-stamp' },
       // P8/kernel: carry the source build's physiology-kernel stamp so the fusion can
       // detect a node built against a DIFFERENT rulebook (cross-deployment drift).
       kernelHash: _kernelHash(json.kernel),
@@ -2389,7 +2403,10 @@ function adaptEnvelopeNode(json, node, filename) {
          packed Float64Array, and nothing else from `timeseries`. A 7 h night is ~30 k beats ≈ 240 kB,
          against the several MB the full block cost. Null for every node that emits no interval series. */
       beats: _beatTimes(json, t0Ms),
-      raw: { ganglior_events: json.ganglior_events || json.events || null },
+      /* ∅ ID-2 A2 — the comparable-content digest, computed here because the envelope does not
+         survive this adapter. `_recSig` reads it when a stampless record carries no event and no
+         HRV channel to sign with. */
+      raw: { ganglior_events: json.ganglior_events || json.events || null, sig: _sigContent(json) },
       _src: filename
     }
   ];
@@ -3099,6 +3116,55 @@ function _sameSite(a, b) {
   // only a known-and-different pair is evidence of two distinct sensors.
   return sa == null || sb == null ? true : sa === sb;
 }
+/* ∅ ID-2 A2 — THE CONTENT A STAMPLESS SIGNATURE READS WHEN THE EVENT AND HRV CHANNELS ARE BOTH
+   EMPTY. `_recSig` held the node, the site, the event count, the first and last event stamp and the
+   RMSSD/SDNN pair, and nothing else. A metrics-only export carries none of those, so every such file
+   of one node hashed alike: two ECGDex exports of 1000 and 9000 beats both signed
+   `ECGDex@?|n0|→|`, the dedupe kept whichever loaded first, and the warning called the second a
+   duplicate. No count reported the loss.
+   So the signature now also reads the COMPARABLE CONTENT of the envelope — the summary blocks a node
+   writes its numbers into, with the event channel and the `recording` envelope left out. Stamps and
+   identifiers live in `recording`, and `dedupeRecs` already decides on those; folding them in here
+   would make every re-loaded copy distinct.
+   The digest is the canonical text, not a hash: the strings are short, the comparison is equality
+   alone, and a hash would add a collision class for nothing. An envelope that carries no comparable
+   scalar at all yields the empty digest on both sides, so identical content-less copies still
+   collapse — which is the behaviour the stampless-duplicate legs pin. */
+var SIG_BLOCKS = ['metrics', 'motion', 'hrv', 'glucose', 'oxygen', 'respiration', 'summary', 'quality', 'cpap', 'eeg', 'ecg', 'ppg'];
+var SIG_MAX_SCALARS = 80;
+function _sigScalars(o, prefix, out, depth) {
+  if (!o || typeof o !== 'object' || depth > 3 || out.length >= SIG_MAX_SCALARS) return;
+  var keys = Object.keys(o).sort();
+  for (var i = 0; i < keys.length && out.length < SIG_MAX_SCALARS; i++) {
+    var k = keys[i],
+      v = o[k];
+    if (v == null) continue;
+    if (typeof v === 'number') {
+      if (isFinite(v)) out.push(prefix + k + '=' + v);
+    } else if (typeof v === 'boolean') out.push(prefix + k + '=' + (v ? 1 : 0));
+    else if (typeof v === 'string') {
+      if (v.length <= 40) out.push(prefix + k + '=' + v);
+    } else if (Array.isArray(v)) out.push(prefix + k + '#' + v.length);
+    else if (typeof v === 'object') _sigScalars(v, prefix + k + '.', out, depth + 1);
+  }
+}
+/* The digest reads the ENVELOPE, and the adapter stores the result on the record. `raw` keeps the
+   event array alone by decision (P9 dropped the whole `json`, because a multi-MB timeseries per
+   recording bloated multi-night batches), so a digest computed at signature time would have nothing
+   left to read. The string is a few dozen characters, which is why it can ride where the envelope
+   cannot. */
+function _sigContent(src) {
+  var o = src || {};
+  var out = [];
+  for (var i = 0; i < SIG_BLOCKS.length; i++) _sigScalars(o[SIG_BLOCKS[i]], SIG_BLOCKS[i] + '.', out, 1);
+  return out.join(',');
+}
+function _recSigContent(r) {
+  var raw = r.raw || {};
+  // the adapter's precomputed digest first; the OxyDex path keeps its whole night on `raw`, so the
+  // same reader answers for both record builders.
+  return typeof raw.sig === 'string' ? raw.sig : _sigContent(raw);
+}
 function _recSig(r) {
   // content fingerprint for a STAMPLESS recording (no clock to dedupe on).
   // Uses RAW events (which survive even when normalized events are dropped for
@@ -3113,7 +3179,7 @@ function _recSig(r) {
   var sd = r.summary && r.summary.sdnn != null ? r.summary.sdnn : '';
   // site rides the signature too, so a stampless finger and a stampless wrist cannot collide on
   // matching event counts — the same identity rule as the dated path, stated in one more place.
-  return r.node + '@' + (_recSite(r) || '?') + '|n' + ev.length + '|' + first + '→' + last + '|' + rm + '/' + sd;
+  return r.node + '@' + (_recSite(r) || '?') + '|n' + ev.length + '|' + first + '→' + last + '|' + rm + '/' + sd + '|' + _recSigContent(r);
 }
 function dedupeRecs(existing, incoming) {
   var kept = [],
@@ -5667,7 +5733,9 @@ function fuseRespirationRate(recs) {
   best.forEach(function (c) {
     if (seenNode[c.node]) return;
     seenNode[c.node] = 1;
-    sources.push({ node: c.node, method: c.method, brpm: c.brpm });
+    // ID-2 A1: the record rides along, so the verification fold below reads every source's own
+    // window. `srcOut` drops it again before the block publishes.
+    sources.push({ node: c.node, method: c.method, brpm: c.brpm, rec: c.rec });
   });
   if (sources.length < 2) return null;
   /* (c) ONE OBSERVER PER MECHANISM IS NOT THE SAME AS ONE PER NODE
@@ -5704,13 +5772,45 @@ function fuseRespirationRate(recs) {
     md = median(vals);
   var spread = +(mx - mn).toFixed(1);
   var agree = spread <= RR_AGREE_BRPM;
-  var ovAllVerified = sources.length > 1 && best.length > 1 && _overlapVerified(best[0].rec, best[1].rec);
+  /* ∅ ID-2 A1 — THE FLAG FOLDS OVER EVERY SOURCE IT PRINTS FOR. It used to ask `_overlapVerified`
+     about `best[0]` and `best[1]` alone, so two records answered for three: three files published
+     `n: 3` beside `overlapVerified: true` while nobody had measured the third window. The flag also
+     moved with load order, because `_mayOverlap` admits an unknown window, every seed then grows a
+     group of the same size, and the first seed survives — so the same three files read `true` or
+     `false` by array position. Folding over every PAIR of the sources removes both: the claim now
+     covers exactly the set the block names, and the answer no longer depends on which record seeded
+     the group. `windowUnknownSources` names the records whose own window nobody measured, because a
+     reader of a `false` could not see WHICH source was never checked. */
+  var ovPairs = 0,
+    ovVerified = 0;
+  for (var oi = 0; oi < sources.length; oi++) {
+    for (var oj = oi + 1; oj < sources.length; oj++) {
+      ovPairs++;
+      if (_overlapVerified(sources[oi].rec, sources[oj].rec)) ovVerified++;
+    }
+  }
+  var ovAllVerified = ovPairs > 0 && ovVerified === ovPairs;
+  var windowUnknown = sources
+    .filter(function (s) {
+      return recWindow(s.rec) == null;
+    })
+    .map(function (s) {
+      return s.node;
+    });
+  var srcOut = sources.map(function (s) {
+    return { node: s.node, method: s.method, brpm: s.brpm };
+  });
   return {
-    sources: sources,
-    n: sources.length,
+    sources: srcOut,
+    n: srcOut.length,
     // §3.4 — n is DISTINCT observers on one overlapping group; false ⇒ a window was unknown, so the
     // simultaneity is unverified rather than proven.
     overlapVerified: ovAllVerified,
+    /* ID-2 A1 — the named cause behind a `false`, and `[]` when every window is known. The flag says
+       the simultaneity is unverified; this says whose window left it that way. */
+    windowUnknownSources: windowUnknown,
+    overlapPairsVerified: ovVerified,
+    overlapPairs: ovPairs,
     consensusBrpm: +Number(md).toFixed(1),
     minBrpm: mn,
     maxBrpm: mx,
@@ -5740,7 +5840,19 @@ function fuseRespirationRate(recs) {
           uniqMech.join('/') +
           ', so a mechanism-level failure (Cheyne-Stokes, irregular rhythm, a sub-HF rate) moves them together and the agreement above is partly tautological. The ±' +
           RR_AGREE_BRPM +
-          " br/min band is Ryser 2022's CHEST-ACC band, derived against an independent comparator.")
+          " br/min band is Ryser 2022's CHEST-ACC band, derived against an independent comparator.") +
+      /* ID-2 A1 — the prose rode the same block as the flag and said nothing about an unverified
+         window, so a reader who checked only the sentence read "3 independent estimates" over a
+         record whose simultaneity nobody measured. The sentence now names them. */
+      (ovAllVerified
+        ? ''
+        : ' \u26a0 The simultaneity of these estimates is UNVERIFIED: ' +
+          (windowUnknown.length ? windowUnknown.join(' + ') + ' declare no window' : 'a window pair could not be verified') +
+          ', so ' +
+          ovVerified +
+          ' of ' +
+          ovPairs +
+          ' source pairs are proven to overlap. They may describe different stretches of the night.')
   };
 }
 
@@ -10173,6 +10285,9 @@ function runFusion(recs, opts) {
       /* M1 — a dated card with no window says WHY it has none. Conditional, so every card that carries
          a window stays byte-identical. A card with `dateUnknown` already states its own absence. */
       if (!card.window && !r.dateUnknown) card.windowReason = 'end-unknown';
+      /* ∅ ID-2 A3 — a card whose `nEvents` is null says which channel it lacked. Conditional, so
+         every card from an envelope that carried a channel stays byte-identical. */
+      if (r.nEvents == null) card.eventsReason = 'no-event-channel';
       /* §8/§4 — the consumed measurements' REFS ride forward on the node card (value + identity + join +
          provenance verdict), never the block's payload. Conditional: a node that emitted no blocks adds no key. */
       if (r.measurements) card.measurements = r.measurements;

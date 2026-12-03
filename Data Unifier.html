@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="c6f80c1a29dd" data-compute-hash="e56a65a8087c"><head>
+<html lang="en" data-manifest-hash="bcd416ad3c3b" data-compute-hash="df1b684f684a"><head>
 <!--
   Data Unifier.html — Tepna
   Copyright 2026 Michal Planicka
@@ -14,7 +14,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/Qad8vH+X7gN4Pa2IDGbnbECUamLVwxbp/cxcAF56nA=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-25xf3IdS1Flc9d6XLnt/O6BMl1u2/V1x/dgFC/FLt14=' 'sha256-2c3velFfSLNAC5jrCyn6cBTvi048ZOdXnJBmosvpvTE=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6vRsd8wVQoTSJKZCJmwjUOk0mO0dhv4yfkPzZA204MI=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-BQ2yU3Evsi10eKDlqNdjCZKV7gf50+Qu5e00R1euzs4=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-Ek9XwYfR95ZmnmKXfs9XwFDS+wD3KtfLvBM0iA3HVIM=' 'sha256-FUVU7Y1r3+KOeE96M26NSxydq1r+PINO6+V5WF1ciiM=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-GxKS1kDdGS9ahv8SnzOBcd7Jp7r6MuvRZajqVM3eZIc=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-MSx+gWiaD2b8QNRhFAIpCf/83jQNbFEuC7JUS2m+ELs=' 'sha256-OhpJ0jDjZiBYM4xw0laT8Hxxv3b6uluQLKCkUMD6MUA=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-bDNdB+kBtaGCcXFQQyfCZV7zgWPOvECHPJD5DS8CW8U=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-cLBYFI3J5H02pAUopcJ9doIXJSTGsqu+eC/Iu4LbI+k=' 'sha256-cumr3An7W+Q6iJlTfa/0x/W0WcDr47x/lyahofIzqPo=' 'sha256-diEPnnZL940DqJww+Wyv7Wolh9qLmpu1FFu9cXq1jsQ=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-kbfSG5AxsWZZ3nUevlrC42KIeFI+t3HaR24CrL0dQ6Q=' 'sha256-lcm1xhl0+Lp5IehOhQQZBhxLp95vDFjIR865XoXVAzQ=' 'sha256-oI3TPO0THmY7rdfyfZHJQ2NhveTVnTmjUhOeKM7jHro=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-oxWus2gAr2wY3r6QVxFXYSaAAiTw+q2nlwRuk/QjHks=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-q+9Pi8P82VAsmuUsUZSYpk/lZhxNb3pOE67DCzZzKTA=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-voG5FOxK9EscA+uaXp7M2jU1JtX/IItWxJB4xuUEhEg=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-yGiWN8RlPgsIc8wYmSD8pXkxnQJHE2qF99mEZ4jsgl8=' 'sha256-zxZGfeI+TZrfyflI7HDXfyq10hCWVjPCxcE2kCjze5A='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+1KIIV3ufOgoGuHDDXfeDnVZp9Xoe115jo6nkyACY1A=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-17h4A9tWU026KxDYY3Ma1AIZ67qT/hk5fZ1x0WO2XZ0=' 'sha256-25xf3IdS1Flc9d6XLnt/O6BMl1u2/V1x/dgFC/FLt14=' 'sha256-2c3velFfSLNAC5jrCyn6cBTvi048ZOdXnJBmosvpvTE=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6vRsd8wVQoTSJKZCJmwjUOk0mO0dhv4yfkPzZA204MI=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-BQ2yU3Evsi10eKDlqNdjCZKV7gf50+Qu5e00R1euzs4=' 'sha256-BQOnQb8C9nqTYszzVgRMHn689Dxqh9jchN+G1fIxOuc=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-Ek9XwYfR95ZmnmKXfs9XwFDS+wD3KtfLvBM0iA3HVIM=' 'sha256-FUVU7Y1r3+KOeE96M26NSxydq1r+PINO6+V5WF1ciiM=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-GxKS1kDdGS9ahv8SnzOBcd7Jp7r6MuvRZajqVM3eZIc=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-MSx+gWiaD2b8QNRhFAIpCf/83jQNbFEuC7JUS2m+ELs=' 'sha256-OhpJ0jDjZiBYM4xw0laT8Hxxv3b6uluQLKCkUMD6MUA=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-cLBYFI3J5H02pAUopcJ9doIXJSTGsqu+eC/Iu4LbI+k=' 'sha256-cR2uY1R5xD8y4qob4sQzICNo3uoyRhmYMSMZUQ/g5CQ=' 'sha256-cumr3An7W+Q6iJlTfa/0x/W0WcDr47x/lyahofIzqPo=' 'sha256-diEPnnZL940DqJww+Wyv7Wolh9qLmpu1FFu9cXq1jsQ=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-kbfSG5AxsWZZ3nUevlrC42KIeFI+t3HaR24CrL0dQ6Q=' 'sha256-mRHuPYy6acpEV/0YqPpSoZj6P8ELEeNnwrp2H1cStYE=' 'sha256-oI3TPO0THmY7rdfyfZHJQ2NhveTVnTmjUhOeKM7jHro=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-rS+0lJmUELVmNC70dDEfvRbW27yGaH/v66gAQAc69Bc=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-yGiWN8RlPgsIc8wYmSD8pXkxnQJHE2qF99mEZ4jsgl8=' 'sha256-zxZGfeI+TZrfyflI7HDXfyq10hCWVjPCxcE2kCjze5A='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Data Unifier — Tepna universal ingest front-door</title>
 <style data-inline-src="inline:style:0">
@@ -2442,6 +2442,25 @@
         if (rec.recordedSeamsReason) frame.recordedSeamsReason = rec.recordedSeamsReason;
       }
 
+      /* ∅ THE PRIMARY'S OWN DROP COUNT, on the same footing as the sidecar keys above. `compute()`
+         rebuilds the analyze-rec from `samples` and keeps nothing this adapter does not carry, so a
+         file that lost rows reached every consumer as a file that lost none. Attached only when a row
+         actually dropped, which keeps a clean drop's frame byte-identical. */
+      if (rec.rowsDropped && rec.rowsDropped.total) {
+        frame.rowsDropped = rec.rowsDropped;
+        prov.warnings.push(
+          'ECG: ' +
+            rec.rowsDropped.total +
+            ' of ' +
+            (rec.int16.length + rec.rowsDropped.total) +
+            ' rows dropped (' +
+            rec.rowsDropped.sample +
+            ' the sample column refused, ' +
+            rec.rowsDropped.short +
+            ' too short to hold it)'
+        );
+      }
+
       // COMPANION-BUNDLE INGEST (ECG-PPG-FOLLOWUPS-HANDOFF §2(b)). The host pairs the matched device
       // `*_RR/_HR/_ACC` sidecars by stamp and hands their TEXT via ctx.companions = { rr, hr, acc };
       // parse them with the DSP-resident parsers (by reference, never copied) and attach to the frame so
@@ -2483,7 +2502,9 @@
                assertions pin it, because `parsePinnedRuns` reads an empty text as null either way. */
             if (comp.accruns === '') prov.warnings.push('ACCRUNS companion present, and it gave no usable data');
             var da = comp.accruns ? ecg.parseDeviceACC(comp.acc, { runsText: comp.accruns }) : ecg.parseDeviceACC(comp.acc);
-            noteRows('ACC', da && da.acc && da.acc.length, 0);
+            /* ∅ THE LITERAL 0 HERE WAS A COUNT NOTHING MEASURED. The ACC parser now counts the rows
+               it drops, so the adapter states them the way it already states the RR and HR ones. */
+            noteRows('ACC', da && da.acc && da.acc.length, da && da.rowsDropped ? da.rowsDropped.total : null);
             if (da && da.acc && da.acc.length) {
               // a stampless ACC is relative-from-0 → re-base onto the ECG anchor (Clock Contract — never now()).
               if (da.acc._relBase && frame.t0Ms != null) {
@@ -10538,6 +10559,10 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
       stats.minSpo2 = _gatedNadir.min;
       stats.nadirArtifactExcluded = _gatedNadir.excluded;
     }
+    /* B7 (Tern batch 56; Kestrel decision #11476) — NO SpO2 metric drops a motion-flagged sample: a moving
+       body can still desaturate, so an exclusion would turn a measurement into absence. The overlap is
+       published BESIDE T90, CT90 and the nadir as an annotation. */
+    stats.motionOverlap = computeMotionOverlap(rows, stats.minSpo2, _motionAbsent ? 'motion-column-absent' : _motionStuck === true ? 'motion-column-stuck' : null);
     var hrProf = computeHRProfile(rows);
     var motSleep = computeMotionSleep(rows);
     /* MULTINIGHT-CORPUS-FINDINGS §3 — a motion column that is NEVER zero is a sensor/writer fault,
@@ -15830,6 +15855,46 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
       uncovered += dt - d;
     }
     return { dwellMs: dwell, cadenceMs: cad, coveredMs: covered, uncoveredMs: uncovered, source: 'stamps' };
+  }
+
+  /* B7 — how much of the time T90 and CT90 count (SpO2 below 90) and the nadir fall on a MOVING sample.
+     Both T90 and CT90 read the same below-90 population, so one pair of counts annotates both. A row
+     with no motion reading is counted apart (`below90MotionAbsentN`) and never read as stillness; the
+     share divides by the rows that carry a motion reading. A night whose whole motion column is absent
+     or stuck publishes null and names the reason. Annotation only: no metric changes. */
+  function computeMotionOverlap(rows, nadir, unusableReason) {
+    if (unusableReason) {
+      return { reason: unusableReason, below90N: null, below90MovingN: null, below90MotionAbsentN: null, below90MovingPct: null, nadirMoving: null };
+    }
+    var below = 0,
+      moving = 0,
+      absent = 0,
+      nadirRows = 0,
+      nadirMoving = 0;
+    for (var i = 0; rows && i < rows.length; i++) {
+      var v = rows[i].spo2;
+      if (v == null || !isFinite(v)) continue;
+      var m = rows[i].motion;
+      var has = m != null && isFinite(m);
+      if (v < 90) {
+        below++;
+        if (!has) absent++;
+        else if (m > 0) moving++;
+      }
+      if (nadir != null && v === nadir && has) {
+        nadirRows++;
+        if (m > 0) nadirMoving++;
+      }
+    }
+    var measured = below - absent;
+    return {
+      reason: null,
+      below90N: below,
+      below90MovingN: moving,
+      below90MotionAbsentN: absent,
+      below90MovingPct: measured > 0 ? +((100 * moving) / measured).toFixed(1) : null,
+      nadirMoving: nadirRows > 0 ? nadirMoving > 0 : null
+    };
   }
 
   function computeCTprecise(rows) {
@@ -25102,6 +25167,17 @@ __exports.PulseDex = window.PulseDex;
      `detectSessions` needs 6 h before it will PUBLISH a session row. The two counts answer
      different questions and are not meant to agree. */
   const WEAR_BOUNDARY_MIN = 90;
+  /* B3 (Tern batch 116) — the warm-up pass reads TIME on the grid's own clock, never a cell count.
+     WARMUP_DEFAULT_MIN is the block the pass tests when no producer declared the device's warm-up
+     length (`warmupMin` on the frame or `opts.warmupMin`); an undeclared wear may extend one block at
+     a time to WARMUP_MAX_MIN, the longest warm-up a current CGM declares (2 h). WARMUP_POST_MIN is
+     the climb baseline after a block, and WARMUP_FLOOR_MIN the coverage a block needs before its
+     mean means anything: the old `> 4` cells at a 5-min cadence, which a 15-min export (4 cells an
+     hour) could never clear. */
+  const WARMUP_DEFAULT_MIN = 60;
+  const WARMUP_MAX_MIN = 120;
+  const WARMUP_POST_MIN = 120;
+  const WARMUP_FLOOR_MIN = 20;
   function _wearStarts(gF, N, stepMin) {
     const starts = N ? [0] : [];
     let i = 0;
@@ -25174,6 +25250,7 @@ __exports.PulseDex = window.PulseDex;
     // pointer walk through raw samples
     let j = 0,
       cj = 0;
+    const censOwns = new Uint8Array(cens.length);
     for (let i = 0; i < N; i++) {
       const t = gridT0 + i * stepMs;
       gT[i] = t;
@@ -25202,15 +25279,37 @@ __exports.PulseDex = window.PulseDex;
         gV[i] = tR > tL ? vL + (vR - vL) * f : vL;
         gF[i] = FLAG.GAP_LONG;
       }
-      // a censored reading that is nearer to this cell than every numeric one owns the cell
+      /* a censored reading at least as near to this cell as every numeric one owns the cell. B1 —
+         the censor wins a TIE: a `Low` row at the same stamp as a numeric one owned nothing under
+         the strict `<`, and the file's own `Low` vanished from the census and the share. */
       if (cens.length) {
         while (cj < cens.length - 1 && Math.abs(cens[cj + 1].tMs - t) <= Math.abs(cens[cj].tMs - t)) cj++;
         const dC = Math.abs(cens[cj].tMs - t) / 60000;
-        if (dC <= step * 0.75 && dC < Math.min(gapL, gapR)) {
+        if (dC <= step * 0.75 && dC <= Math.min(gapL, gapR)) {
           gV[i] = NaN;
           gF[i] = cens[cj].side === 'low' ? FLAG.BELOW : FLAG.ABOVE;
+          censOwns[cj] = 1;
         }
       }
+    }
+    /* B1 (Tern batch 116) — A CENSORED ROW THAT OWNS NO CELL STILL HOLDS OUT-OF-RANGE TIME. A `Low`
+       row stamped between two grid cells loses both cells to the numeric readings stamped on them.
+       The old pass then dropped the row: no flag, no count, and a file whose parser saw a `Low`
+       published `outOfRange.below` 0 and TBR 0, the direction that hides hypoglycaemia. The row is a
+       measurement (the sensor read under its range at that time), so it is not dropped, and it does
+       not overwrite the measured value beside it either. It rides on its nearest cell as one
+       censored span of one cell (`offBelow` / `offAbove`), and every count of censored time reads it
+       there (`_censoredIn`, `belowCells`). A cell that already carries a censored flag holds that
+       time already, so a second row on it adds nothing. A row past the truncation cap is part of
+       `truncated`, as every other reading there is. */
+    const offBelow = new Uint8Array(N),
+      offAbove = new Uint8Array(N);
+    for (let q = 0; q < cens.length; q++) {
+      if (censOwns[q]) continue;
+      const k = Math.round((cens[q].tMs - gridT0) / stepMs);
+      if (k < 0 || k >= N || gF[k] === FLAG.BELOW || gF[k] === FLAG.ABOVE) continue;
+      if (cens[q].side === 'low') offBelow[k] = 1;
+      else offAbove[k] = 1;
     }
 
     /* ── warm-up suppression, ONE PASS PER WEAR (GX-1: G1, A1, A2, I1) ─────────────────────
@@ -25231,38 +25330,75 @@ __exports.PulseDex = window.PulseDex;
        25 mg/dL under the two hours that follow it.
 
        Nothing is dropped silently. `warmupMin` publishes the suppressed minutes, `warmupWears`
-       how many wears fired, and `warmedOver` the censored cells this flag overwrote (A2). */
-    const warmCells = Math.min(N, Math.round(60 / step));
-    let warmedOverBelow = 0,
-      warmedOverAbove = 0,
-      warmupWears = 0;
-    for (const s of _wearStarts(gF, N, step)) {
-      const end = Math.min(N, s + warmCells);
+       how many wears fired, and `warmedOver` the censored cells this flag overwrote (A2).
+
+       B3 (Tern batch 116) — the window was `Math.round(60 / step)` cells with a `> 4` cell floor. A
+       2-h warm-up therefore published its second hour (a `nocturnal_hypo` event at conf 0.97), and a
+       15-min export could never fire at all. The window is now time from the wear start: the
+       declared warm-up length when a producer knows the device, else the first hour plus each next
+       hour that still reads as warm-up, to WARMUP_MAX_MIN. `warmupWindow` publishes which ran. */
+    const _wd = parsed.warmupMin == null || parsed.warmupMin === '' ? null : +parsed.warmupMin;
+    const warmupDeclared = _wd != null && isFinite(_wd) && _wd > 0 ? _wd : null;
+    const hourMs = WARMUP_DEFAULT_MIN * 60000,
+      postMs = WARMUP_POST_MIN * 60000;
+    // first cell at or after `ms` from cell `s`, read on the grid's own clock
+    const cellAt = (s, ms) => {
+      let k = s;
+      while (k < N && gT[k] - gT[s] < ms) k++;
+      return k;
+    };
+    /* One block [a, b) is a warm-up block when it is implausible as glucose: censored `Low` over
+       most of it, or a numeric mean under the hypoglycaemia cut and 25 mg/dL under the 2 h after
+       it. Both floors are TIME (> WARMUP_FLOOR_MIN of cells), never a cell count. */
+    const blockFires = (a, b) => {
       let sum = 0,
         wc = 0,
         censLow = 0;
-      for (let i = s; i < end; i++) {
+      for (let i = a; i < b; i++) {
         if (gF[i] === FLAG.OK) {
           sum += gV[i];
           wc++;
         } else if (gF[i] === FLAG.BELOW) censLow++;
       }
-      /* I1 — an opening hour with no numeric cell has NO mean. The sentinel 999 was a fabricated
-         glucose inside a cleaner that refuses fabrication everywhere else; it reached no output,
-         because `999 < 55` is false, but every later reader of this variable had to know that. */
+      /* I1 — a block with no numeric cell has NO mean. The sentinel 999 was a fabricated glucose
+         inside a cleaner that refuses fabrication everywhere else. */
       const warmMean = wc ? sum / wc : null;
       const post = [];
-      for (let i = end; i < Math.min(N, s + warmCells * 3); i++) if (gF[i] === FLAG.OK) post.push(gV[i]);
+      for (let i = b; i < N && gT[i] - gT[b] < postMs; i++) if (gF[i] === FLAG.OK) post.push(gV[i]);
       const postMean = post.length ? mean(post) : warmMean;
       /* A censored opening block IS an implausible opening hour: the sensor reported under its own
          measuring range for most of the window, so there is no numeric mean to test and the climb
          test has nothing to read. The census keeps those cells (`warmedOver`). */
-      const censoredOpening = wc === 0 && censLow > 4 && censLow * 2 > end - s;
-      const numericOpening = wc > 4 && warmMean != null && postMean != null && warmMean < TIR_CUT.low && warmMean < postMean - 25;
-      if (!censoredOpening && !numericOpening) continue;
+      const censoredOpening = wc === 0 && censLow * step > WARMUP_FLOOR_MIN && censLow * 2 > b - a;
+      const numericOpening = wc * step > WARMUP_FLOOR_MIN && warmMean != null && postMean != null && warmMean < TIR_CUT.low && warmMean < postMean - 25;
+      return censoredOpening || numericOpening;
+    };
+    let warmedOverBelow = 0,
+      warmedOverAbove = 0,
+      warmupWears = 0;
+    for (const s of _wearStarts(gF, N, step)) {
+      let end;
+      if (warmupDeclared != null) {
+        // the device's own warm-up length, tested as one block
+        end = cellAt(s, warmupDeclared * 60000);
+        if (!blockFires(s, end)) continue;
+      } else {
+        // undeclared: the first hour, then each next hour that still reads as warm-up, to the cap
+        end = cellAt(s, hourMs);
+        if (!blockFires(s, end)) continue;
+        while (end < N && gT[end] - gT[s] < WARMUP_MAX_MIN * 60000) {
+          const next = cellAt(s, Math.min(WARMUP_MAX_MIN * 60000, gT[end] - gT[s] + hourMs));
+          if (next <= end || !blockFires(end, next)) break;
+          end = next;
+        }
+      }
       for (let i = s; i < end; i++) {
         if (gF[i] === FLAG.BELOW) warmedOverBelow++;
         else if (gF[i] === FLAG.ABOVE) warmedOverAbove++;
+        warmedOverBelow += offBelow[i];
+        warmedOverAbove += offAbove[i];
+        offBelow[i] = 0;
+        offAbove[i] = 0;
         gF[i] = FLAG.WARMUP;
       }
       warmupWears++;
@@ -25363,12 +25499,16 @@ __exports.PulseDex = window.PulseDex;
     let warmupCells = 0,
       compCells = 0,
       belowCells = 0,
-      aboveCells = 0;
+      aboveCells = 0,
+      offGridBelow = 0,
+      offGridAbove = 0;
     for (let i = 0; i < N; i++) {
       if (gF[i] === FLAG.WARMUP) warmupCells++;
       else if (gF[i] === FLAG.COMPRESSION) compCells++;
       else if (gF[i] === FLAG.BELOW) belowCells++;
       else if (gF[i] === FLAG.ABOVE) aboveCells++;
+      offGridBelow += offBelow[i];
+      offGridAbove += offAbove[i];
     }
 
     const activeCells = N - gapCells - warmupCells;
@@ -25396,13 +25536,24 @@ __exports.PulseDex = window.PulseDex;
       warmupMin: cadence == null ? null : Math.round(warmupCells * cadence),
       compMin: cadence == null ? null : Math.round(compCells * cadence),
       // null when the producer of this frame never looked for Low/High cells; 0 when it looked and found none
-      belowCells: Array.isArray(parsed.censored) ? belowCells : null,
-      aboveCells: Array.isArray(parsed.censored) ? aboveCells : null,
+      // B1 — the off-grid censored spans count here too; `offGridBelow` / `offGridAbove` name them
+      belowCells: Array.isArray(parsed.censored) ? belowCells + offGridBelow : null,
+      aboveCells: Array.isArray(parsed.censored) ? aboveCells + offGridAbove : null,
+      offGridBelow: Array.isArray(parsed.censored) ? offGridBelow : null,
+      offGridAbove: Array.isArray(parsed.censored) ? offGridAbove : null,
+      offBelow,
+      offAbove,
       // A2 — the censored cells the warm-up flag overwrote. null under the same condition as
       // `belowCells`: a producer that never looked for censored cells counted none of them either.
       warmedOverBelow: Array.isArray(parsed.censored) ? warmedOverBelow : null,
       warmedOverAbove: Array.isArray(parsed.censored) ? warmedOverAbove : null,
       warmupWears,
+      // B3 — the warm-up block the pass tested: the device's declared length, or the 60-min default
+      warmupWindow: {
+        min: warmupDeclared != null ? warmupDeclared : WARMUP_DEFAULT_MIN,
+        maxMin: warmupDeclared != null ? warmupDeclared : WARMUP_MAX_MIN,
+        source: warmupDeclared != null ? 'declared' : 'default'
+      },
       nGaps,
       pctActive,
       nRaw: n,
@@ -25433,9 +25584,13 @@ __exports.PulseDex = window.PulseDex;
       above = 0;
     const n = cells ? cells.length : c.N;
     for (let k = 0; k < n; k++) {
-      const f = c.gF[cells ? cells[k] : k];
+      const i = cells ? cells[k] : k;
+      const f = c.gF[i];
       if (f === c.FLAG.BELOW) below++;
       else if (f === c.FLAG.ABOVE) above++;
+      // B1 — an off-grid censored row rides beside its cell as one censored span
+      if (c.offBelow) below += c.offBelow[i];
+      if (c.offAbove) above += c.offAbove[i];
     }
     return { below, above };
   }
@@ -26559,7 +26714,10 @@ __exports.PulseDex = window.PulseDex;
     // above). `frame` is the same object when nothing was absent, so a clean record is untouched.
     const _ab = _gdDropAbsent(parsed);
     const frame = _ab.frame;
-    const c = clean(frame, progress);
+    /* B3 — a caller that knows the device declares its warm-up length here; the frame's own value
+       (an adapter's) stands when the caller passes none. */
+    const _ow = opts.warmupMin == null || opts.warmupMin === '' ? null : +opts.warmupMin;
+    const c = clean(_ow != null && isFinite(_ow) && _ow > 0 ? Object.assign({}, frame, { warmupMin: _ow }) : frame, progress);
     // sensor-bias calibration: shift the whole series by a lab-A1c-derived offset (mg/dL)
     if (biasOffset) {
       for (let i = 0; i < c.N; i++) c.gV[i] = Math.max(20, c.gV[i] + biasOffset);
@@ -26639,7 +26797,9 @@ __exports.PulseDex = window.PulseDex;
               below: c.belowCells,
               above: c.aboveCells,
               belowMin: c.cadence == null ? null : Math.round(c.belowCells * c.cadence),
-              aboveMin: c.cadence == null ? null : Math.round(c.aboveCells * c.cadence)
+              aboveMin: c.cadence == null ? null : Math.round(c.aboveCells * c.cadence),
+              // B1 — of those, the censored rows that owned no cell and ride beside one as a span
+              offGrid: { below: c.offGridBelow, above: c.offGridAbove }
             },
       /* A2 (GX-1) — the censored cells a warm-up suppression overwrote. `outOfRange` counts the
          flags the grid CARRIES, and dropping a suppressed hour out of the time-below share is the
@@ -26657,6 +26817,8 @@ __exports.PulseDex = window.PulseDex;
             },
       // how many wears the warm-up pass fired on; 0 means it looked at every wear and suppressed none
       warmupWears: c.warmupWears,
+      // B3 — the warm-up block the pass tested, and whether a producer declared it or the default ran
+      warmupWindow: c.warmupWindow,
       clampSat,
       tier: t.tier,
       tierLabel: t.label,
@@ -27167,11 +27329,12 @@ __exports.PulseDex = window.PulseDex;
         outOfRange: r.outOfRange || null,
         warmedOver: r.warmedOver || null,
         warmupWears: r.warmupWears,
+        warmupWindow: r.warmupWindow || null,
         // §∅ A5 — readings of 0 or less, dropped at the absence gate. null = the producer never looked.
         nNonPositiveIn: r.nNonPositiveIn != null ? r.nNonPositiveIn : null,
         rowsDropped: r.rowsDropped || null,
         outOfRangeNote:
-          'Low / High cells, where the sensor reported a glucose outside its measuring range. They count as active time and as time below 54 / above 250 mg/dL, and they carry no value: min is null under a Low and max is null under a High, and mean, SD, CV and GMI are over the numeric readings alone. LBGI, HBGI, ADRR and the dawn rise are floors when a Low or a High sits in their window. A cell inside a suppressed warm-up hour is counted in warmedOver instead of here: it is out of the time-below share on purpose, and the file still held it.',
+          'Low / High cells, where the sensor reported a glucose outside its measuring range. They count as active time and as time below 54 / above 250 mg/dL, and they carry no value: min is null under a Low and max is null under a High, and mean, SD, CV and GMI are over the numeric readings alone. LBGI, HBGI, ADRR and the dawn rise are floors when a Low or a High sits in their window. A cell inside a suppressed warm-up hour is counted in warmedOver instead of here: it is out of the time-below share on purpose, and the file still held it. A Low or High row that owns no grid cell (a numeric reading sits on it) rides beside its nearest cell as one censored cell of time and is named in outOfRange.offGrid.',
         dataQualityConfidence: r.dataQualityConf,
         dataQualityLabel: r.dqLabel,
         sensorSessions: (r.sessions || []).map((s) => ({ idx: s.idx, startEpochMs: s.startMs, days: s.days, median: s.median, mean: s.mean, driftMgdlPerDay: s.driftPerDay })),
@@ -27521,6 +27684,8 @@ __exports.PulseDex = window.PulseDex;
         outOfRange: r.outOfRange || null,
         // the censored cells a warm-up suppression overwrote (A2); null = the producer never looked
         warmedOver: r.warmedOver || null,
+        // B3 — the warm-up block the pass tested: { min, maxMin, source: 'declared' | 'default' }
+        warmupWindow: r.warmupWindow || null,
         /* §F1.1 — CONTINUOUS coverage, the sibling of HRVDex's sparse block (§6.2). GlucoDex declared no
            duration key `adaptEnvelopeNode` reads, so a well-controlled ZERO-EVENT CGM record collapsed to
            a point at t0Ms — the healthiest record was the one that dropped out of fusion.
@@ -27725,7 +27890,9 @@ __exports.PulseDex = window.PulseDex;
         t0Ms: input.t0Ms != null ? input.t0Ms : _t0,
         // §∅ — the Low/High readings and the drop counts travel beside the samples (libre-cgm adapter)
         censored: Array.isArray(input.censored) ? input.censored : undefined,
-        rowsDropped: input.rowsDropped || undefined
+        rowsDropped: input.rowsDropped || undefined,
+        // B3 — the device's declared warm-up length, when the producer knows it
+        warmupMin: input.warmupMin != null ? input.warmupMin : undefined
       };
     } else {
       const text =
@@ -31158,21 +31325,79 @@ __exports.GlucoDex = window.GlucoDex;
   //  re-derived on the reference channel so PPI stays foot-to-foot on the best waveform.
   //    perChannel : [{ bp, peaks, feet }, …]  (1..3 channels)
   //    refIdx     : reference channel index (best windowed SNR, §2)
-  //  → { peaks, feet, agree:[frac∈{2/3,3/3} per kept beat|null], clusters:[{s,nAgree}],
-  //      nDropped, kept33, kept22, singleChannel }
+  //  → { peaks, feet, agree:[nAgree/nVoters per kept beat|null], clusters:[{s,nAgree}],
+  //      nDropped (CLUSTERS, not beats), kept33, kept22, singleChannel, nVoters }
+  //    `nVoters` counts the channels whose own detector placed beats at a plausible cadence (A1).
+  //    Fewer than two voters takes the single-channel path, whatever `nCh` says.
   // ════════════════════════════════════════════════════════════════════════
+  /* A1 — A DEAD COLUMN IS NOT A VOTER (Tern batch 64, `ext:shrike-outbox/ABS-ppgdex-consensus.md`).
+     `nCh` counted every distinct waveform, so one live LED beside two flat columns still needed
+     `nAgree >= 2`. Every beat fell to the 1-of-3 drop, and the record then reported no pulse
+     population at all. A channel votes only when its OWN detector placed beats at a plausible
+     CADENCE. The test reads the MEDIAN inter-peak interval, never a count over the record: a channel
+     that carries half a dropout-heavy night keeps its vote, where a count-over-duration test strikes
+     it off for the dropout alone. `PPGDEX-MULTICHANNEL-FUSION-2026-07-18-BRIEF.md` names this test as
+     absent in its middle-case residue; a monotonic ramp places its peaks at no cadence, so it fails
+     here.
+     §∅ — THE TEST REFUSES A MEASURED CADENCE, NEVER AN UNMEASURABLE ONE. Three states, not two:
+     a column with NO peak places nothing and certifies nothing, so it never votes; a column with ONE
+     peak placed a beat and carries no interval, so no cadence exists to judge and the column stays in
+     the vote UNJUDGED; a column with two or more peaks is judged on its median interval. A record
+     shorter than two beat periods lands in the middle state, and an earlier draft of this test read
+     its one honest beat as a dead column and emptied the spine. */
+  const CONS_VOTER_MIN_PEAKS = 2; // one interval is the smallest cadence a column can carry
+  const CONS_VOTER_BPM_MIN = 30;
+  const CONS_VOTER_BPM_MAX = 220;
+  function _consVoterOk(pks, fs) {
+    if (!pks || pks.length === 0) return false; // placed nothing ⇒ certifies nothing
+    if (pks.length < CONS_VOTER_MIN_PEAKS || !(fs > 0)) return true; // no interval ⇒ no cadence to refuse
+    const dd = [];
+    for (let k = 1; k < pks.length; k++) dd.push(pks[k] - pks[k - 1]);
+    const md = median(dd);
+    if (!(md > 0)) return false;
+    const bpm = (60 * fs) / md;
+    return bpm >= CONS_VOTER_BPM_MIN && bpm <= CONS_VOTER_BPM_MAX;
+  }
   function consensusBeats(perChannel, refIdx, fs) {
     const nCh = perChannel.length;
     const refBp = perChannel[refIdx].bp;
-    // single channel (companion LEDs unavailable) → no consensus possible: pass the
-    // reference channel's own beats through, agreement unknown (null ⇒ ribbon hidden).
-    if (nCh < 2) {
-      const pk = perChannel[refIdx].peaks.slice();
-      return { peaks: pk, feet: perChannel[refIdx].feet.slice(), agree: pk.map(() => null), clusters: pk.map((s) => ({ s, nAgree: 1 })), nDropped: 0, kept33: 0, kept22: 0, singleChannel: true };
+    const voter = perChannel.map((pc) => _consVoterOk(pc && pc.peaks, fs));
+    let nVoters = 0,
+      lastVoter = -1;
+    for (let c = 0; c < voter.length; c++)
+      if (voter[c]) {
+        nVoters++;
+        lastVoter = c;
+      }
+    /* NO VOTER AT ALL ⇒ NO BEAT POPULATION. An all-zero or railed record places a few spurious
+       peaks on every column, and the old code reached the honest answer the long way: each cluster
+       carried one channel, so the 1-of-N drop emptied the spine. Passing the reference channel's
+       own peaks through here would publish beats that record never had, so this path answers with
+       the same empty spine and says no vote ran. */
+    if (nVoters === 0) return { peaks: [], feet: [], agree: [], clusters: [], nDropped: 0, kept33: 0, kept22: 0, singleChannel: true, nVoters: 0 };
+    // single channel (companion LEDs unavailable), or one voter → no consensus possible: pass that
+    // channel's own beats through, agreement unknown (null ⇒ ribbon hidden). The reference is the
+    // best-SNR pick, which on a record with ONE plausible column can be a column that placed no
+    // cadence at all, so the voter is the only honest source here.
+    if (nCh < 2 || nVoters < 2) {
+      const src = voter[refIdx] ? refIdx : lastVoter;
+      const pk = perChannel[src].peaks.slice();
+      return {
+        peaks: pk,
+        feet: perChannel[src].feet.slice(),
+        agree: pk.map(() => null),
+        clusters: pk.map((s) => ({ s, nAgree: 1 })),
+        nDropped: 0,
+        kept33: 0,
+        kept22: 0,
+        singleChannel: true,
+        nVoters
+      };
     }
     const tol = Math.max(1, Math.round(0.05 * fs)); // ±50 ms agreement window
     const ev = [];
     for (let c = 0; c < nCh; c++) {
+      if (!voter[c]) continue; // a non-voter certifies nothing, so its peaks raise no agreement
       const pks = perChannel[c].peaks;
       for (let k = 0; k < pks.length; k++) ev.push({ s: pks[k], c });
     }
@@ -31181,10 +31406,9 @@ __exports.GlucoDex = window.GlucoDex;
     // the next beat is ≥ refr(0.3 s) away, so a tol(50 ms) window cleanly splits heartbeats.
     const rawPeaks = [],
       rawAgree = [],
+      rawN = [],
       clusters = [];
-    let nDropped = 0,
-      kept33 = 0,
-      kept22 = 0;
+    let nDropped = 0;
     let i = 0;
     while (i < ev.length) {
       const chans = {};
@@ -31207,26 +31431,42 @@ __exports.GlucoDex = window.GlucoDex;
       clusters.push({ s: cs, nAgree });
       if (nAgree >= 2) {
         rawPeaks.push(cs);
-        rawAgree.push(nAgree / nCh);
-        if (nAgree >= 3) kept33++;
-        else kept22++;
+        /* A3 — THE DENOMINATOR IS THE VOTER COUNT, NOT THE COLUMN COUNT. `nAgree / nCh` published
+           2/3 = 67 for a beat both live LEDs certified beside one dead column, and 67 EQUALS the
+           epoch gate's floor, so a unanimous pair sat on the pass/fail line. Over the voters the
+           same beat reads 2/2 = 100, and the tie is gone. */
+        rawAgree.push(nAgree / nVoters);
+        rawN.push(nAgree);
       } else nDropped++;
       i = j;
     }
     // enforce refractory on the merged spine (a boundary split could double a beat)
     const refr = Math.round(fs * 0.3);
     const peaks = [],
-      agree = [];
+      agree = [],
+      nAgreeKept = [];
     for (let k = 0; k < rawPeaks.length; k++) {
       if (peaks.length && rawPeaks[k] - peaks[peaks.length - 1] < refr) {
         if (refBp[rawPeaks[k]] > refBp[peaks[peaks.length - 1]]) {
           peaks[peaks.length - 1] = rawPeaks[k];
           agree[agree.length - 1] = rawAgree[k];
+          nAgreeKept[nAgreeKept.length - 1] = rawN[k];
         }
       } else {
         peaks.push(rawPeaks[k]);
         agree.push(rawAgree[k]);
+        nAgreeKept.push(rawN[k]);
       }
+    }
+    /* A7 — COUNT THE KEPT BEATS AFTER THE MERGE. The counters ran inside the cluster loop, so a
+       boundary split that this merge then folded into ONE beat was counted TWICE, and
+       `ledAgree3of3Pct` read a share over a population no field publishes. The merge is also where a
+       2-of-3 cluster can replace a 3-of-3 one, which the old order could not see. */
+    let kept33 = 0,
+      kept22 = 0;
+    for (let k = 0; k < nAgreeKept.length; k++) {
+      if (nAgreeKept[k] >= 3) kept33++;
+      else kept22++;
     }
     let T = Math.round(fs * 0.85);
     if (peaks.length > 2) {
@@ -31236,7 +31476,7 @@ __exports.GlucoDex = window.GlucoDex;
       if (md > 0) T = Math.round(md);
     }
     const feet = refineFeet(refBp, peaks, T);
-    return { peaks, feet, agree, clusters, nDropped, kept33, kept22, singleChannel: false };
+    return { peaks, feet, agree, clusters, nDropped, kept33, kept22, singleChannel: false, nVoters };
   }
   /* §∅ — AN ABSENCE REACHES ITS OWN WINDOW, NEVER THE WHOLE TAIL. NaN is the fleet's absence form
      inside a typed array (`new Float64Array(M).fill(NaN)`), so a non-finite sample is reachable
@@ -34998,7 +35238,15 @@ __exports.GlucoDex = window.GlucoDex;
        clean-beat share two lines below refuses with its own cause; the mean now answers the same way.
        A record whose beats ALL scored zero keeps its measured 0 and its grade. */
     const meanSQI = sqi.length ? r2(mean(sqi)) : null;
-    const meanSQIReason = sqi.length ? null : 'no beats were detected — no pulse population to score';
+    /* A1 — TWO ABSENCES, TWO CAUSES. A record whose channels placed beats that the vote then
+       dropped is NOT a record with no pulse population, and the old single reason said it was. The
+       voter test above keeps a live LED beside dead columns, so the remaining case is a genuine
+       disagreement between voters, which the count of dropped clusters measures. */
+    const meanSQIReason = sqi.length
+      ? null
+      : cons.nDropped > 0
+        ? 'no beat survived the 3-LED vote — ' + cons.nDropped + ' cluster(s) carried one voter only'
+        : 'no beats were detected — no pulse population to score';
     const cleanBeats = sqi.filter((s) => s >= 0.5).length;
     /* §∅ — A SHARE OF NO BEATS IS UNMEASURED, NOT 0 %. `sqi` holds one entry per detected beat, so an
        empty array means the detector placed NO beats: a record with no pulse population, not a record
@@ -35566,6 +35814,10 @@ __exports.GlucoDex = window.GlucoDex;
       // left every other assertion green, because ledAgreementPct is gated on `singleChannel` and
       // never consults the vector, while beatSQI silently swapped axes.)
       beatConfidenceAxis: cons.singleChannel ? 'cadence' : 'led',
+      /* A8 — `led` WITHOUT THE VOTER COUNT IS HALF AN ANSWER. The axis says a vote ran; it never
+         said how many channels stood in it, and a 2-voter vote is weaker than a 3-voter one at the
+         same `ledAgreementPct`. Published beside the axis, so one read gives both. */
+      ledVoterCount: cons.nVoters != null ? cons.nVoters : null,
       nDroppedBeats: cons.nDropped,
       // ── FINGER SITE (PPGDEX-O2RING-FINGER-SITE) ──
       // `site` is a layout fact from the parser ('wrist' 3-LED Verity | 'finger' 1-channel O2Ring),
@@ -37369,6 +37621,18 @@ __exports.GlucoDex = window.GlucoDex;
            reconstruct, and an unconditional `null` key would restamp every golden to say nothing. */
         ...(r.correctionRateReason ? { correctionRateReason: r.correctionRateReason } : {}),
         ledAgreementPct: nz(r.ledAgreementPct),
+        /* A8 — THE SHARE TRAVELS WITH ITS DENOMINATOR. `ledAgreementPct` is a share of the VOTERS,
+           so a 67 % over two voters and a 67 % over three are different facts, and the export carried
+           no way to tell them apart. The count rides beside the share for the same reason the drop
+           count does below: the Integrator reads THIS export, not `analyze`. */
+        ledVoterCount: nz(r.ledVoterCount),
+        /* A5 — THE DROP COUNT NEVER REACHED THE EXPORT THE INTEGRATOR READS. `analyze` holds
+           `nDroppedBeats` and the summary export publishes it; this one did not, so a consumer
+           weighing `ledAgreementPct` could not see how much the vote threw away. NAMED FOR ITS
+           UNIT: it counts the CLUSTERS the vote refused. One cluster is one candidate beat that
+           fewer than two voters placed, so the number is not a beat count and must not be
+           subtracted from one. */
+        droppedBeatClusters: nz(r.nDroppedBeats),
         ppiSpine: r.ppiSpine || null,
         ppiAgreementPct: nz(r.ppiAgreementPct),
         ppiCorrFootPct: nz(r.ppiCorrFootPct),
@@ -45241,7 +45505,16 @@ __exports.PpgDex = window.PpgDex;
     var AXIS_EVERY = 500; // ≈3.8 s at 130 Hz → ~4000 anchors on a 434 min file
     var SAMPLE_MAX_MS = 50; // above this a delta is a dropout candidate, never a sample interval
     var nsCol = null,
+      ecgCol = null,
       sawFirstRow = false;
+    /* ∅ THE DROP COUNTER AND THE STEP IT MUST NOT BE SPENT AS. A data row the sample column refuses
+       is skipped, and before this counter a file that lost rows published the same shape as a file
+       that lost none. `brokeAfter` carries the skip one row forward: the next accepted row's device
+       step spans TWO sample intervals, and at 130 Hz that is 15.4 ms — under the 50 ms dropout
+       threshold, so both rate chains below folded it in as ONE period and DEFLATED the published
+       rate. `rateStepsAfterDrop` is the population that answers how often that happened. */
+    var brokeAfter = false,
+      rowsDropped = { sample: 0, short: 0, total: 0, rateStepsAfterDrop: 0 };
     var prevMs = null,
       msStep = null,
       stepSum = 0,
@@ -45264,6 +45537,34 @@ __exports.PpgDex = window.PpgDex;
          wrong on a layout it was not written for. */
       header: function (cols) {
         for (var hc = 0; hc < cols.length; hc++) if (/sensor\s*timestamp/i.test(cols[hc])) nsCol = hc;
+        /* THE SAMPLE COLUMN BY HEADER NAME, the same rule the HR column follows one screen down and
+           for the same measured reason. Both parse bodies read `p[p.length - 1]`, and on the one real
+           layout (`Phone timestamp;sensor timestamp [ns];timestamp [ms];ecg [uV]`) that is the sample
+           column only while every row carries four fields. A row truncated after the `[ms]` column
+           hands the LAST field, and the last field is then a MILLISECOND COUNTER read as microvolts:
+           a ~2.8e6 value clamped to the +32767 rail, a full-scale sample the device never emitted.
+           A named column cannot slide, and a row too short to hold it is a drop with a reason.
+           Returned rather than only remembered, because the caller owns the cell read. */
+        for (var ec = 0; ec < cols.length; ec++) {
+          var eh = String(cols[ec] == null ? '' : cols[ec])
+            .trim()
+            .toLowerCase();
+          if (/\becg\b/.test(eh) || /\[(u|\u00b5|\u03bc)v\]/.test(eh)) {
+            ecgCol = ec;
+            break;
+          }
+        }
+        return ecgCol;
+      },
+      /* Called for a DATA row the caller could not read a sample from. `kind` is `'short'` when the
+         row cannot hold the named sample column at all and `'sample'` when the cell is there and
+         refuses — two different file defects, counted apart (the §∅ shape `_hrvParseSummaryRows`
+         already publishes). */
+      dropped: function (kind) {
+        if (kind === 'short') rowsDropped.short++;
+        else rowsDropped.sample++;
+        rowsDropped.total++;
+        brokeAfter = true;
       },
       /* One DATA row. `sampleIdx` is the caller's post-push sample count (1 for the first row), so
          `sampleIdx - 1` is the index of this row's sample — the `gaps[].idx` first-after-the-hole
@@ -45288,6 +45589,14 @@ __exports.PpgDex = window.PpgDex;
            outside its declared window on 11 of 11 nights, by +8 min to +326 min. */
         lastStamp = p[0];
         sawFirstRow = true;
+        /* This row follows a dropped one, so every device delta it opens spans the hole. The two rate
+           chains below exclude it; the dropout CANDIDATE test does not, because the samples really
+           are discontinuous here and that is the gap walk's business. */
+        var spansDrop = brokeAfter;
+        if (brokeAfter) {
+          brokeAfter = false;
+          rowsDropped.rateStepsAfterDrop++;
+        }
         // Device counter for THIS row, in ms, RAW. `Number('')` is 0, not NaN, so the empty-string
         // case is excluded explicitly rather than by a sign test — and `> 0` would be WRONG: a
         // counter legitimately STARTS at 0, and rejecting row 0 anchors `firstNsMs` one sample late,
@@ -45304,7 +45613,7 @@ __exports.PpgDex = window.PpgDex;
               var dn = nsMs - prevNsMs;
               // The ns column carries no float noise, so it needs no `msStep * 2.5` slack — the same
               // `< 50` guard the `[ms]` path uses excludes dropout rows from the rate.
-              if (dn > 0 && dn < SAMPLE_MAX_MS) {
+              if (dn > 0 && dn < SAMPLE_MAX_MS && !spansDrop) {
                 nsStepSum += dn;
                 nsStepN++;
               }
@@ -45324,13 +45633,13 @@ __exports.PpgDex = window.PpgDex;
             if (prevMs !== null) {
               var d = ms - prevMs;
               if (d > 0) {
-                if (msStep === null && d < SAMPLE_MAX_MS) msStep = d; // provisional step — anchors the gap threshold
+                if (msStep === null && d < SAMPLE_MAX_MS && !spansDrop) msStep = d; // provisional step — anchors the gap threshold
                 if (msStep && d > msStep * 2.5) {
                   /* A CANDIDATE, not a verdict. Which clock says so is `ecgTimingResolve`'s
                      question, and answering it needs the phone stamps parsed — so both stamps
                      travel out and nothing here decides. */
                   candidates.push({ idx: sampleIdx - 1, d: d, rawMs: ms, prevRawMs: prevMs, rawNsMs: nsMs, prevRawNsMs: prevNsOfRow, stamp: stamp, prevStamp: prevStamp });
-                } else if (d < SAMPLE_MAX_MS) {
+                } else if (d < SAMPLE_MAX_MS && !spansDrop) {
                   stepSum += d;
                   stepN++;
                 }
@@ -45354,6 +45663,8 @@ __exports.PpgDex = window.PpgDex;
       done: function () {
         return {
           nsCol: nsCol,
+          ecgCol: ecgCol,
+          rowsDropped: rowsDropped,
           sawFirstRow: sawFirstRow,
           msStep: msStep,
           stepSum: stepSum,
@@ -45940,6 +46251,11 @@ __exports.PpgDex = window.PpgDex;
          whether the division happened and `hostAxis.reason` names the gate that refused it, so the
          shared timing block can publish the rate and its provenance together. */
       fsRaw: fsDevice,
+      /* ∅ `null`, never a zeroed object, when the scan carries no counter: the app's Worker ships a
+         PLAIN object across `postMessage`, and one an earlier build produced holds no `rowsDropped`
+         key at all. A fabricated 0 there would read as "this file lost nothing", which is the one
+         thing an absent counter cannot say. */
+      rowsDropped: scan.rowsDropped != null ? scan.rowsDropped : null,
       /* §∅ — the rate's PROVENANCE travels with the rate. 'ns-counter' | 'ms-step' | 'ms-delta' are
          measured from the file; 'assumed' means no counter was usable and `fs` is the H10's nominal
          130 with nothing behind it. A consumer that spends `fs` as a timebase can now tell the two
@@ -46595,6 +46911,7 @@ __exports.PpgDex = window.PpgDex;
       n = 0;
     var scan = ecgTimingScan();
     var sawHeaderRow = false;
+    var ecgCol = null;
     function push(v) {
       if (n >= cap) {
         cap *= 2;
@@ -46608,13 +46925,18 @@ __exports.PpgDex = window.PpgDex;
       var line = String(line0).trim();
       if (!line) continue;
       var p = line.split(/[;\t,]/);
-      var v = parseFloat(p[p.length - 1]);
+      /* The header NAMES the sample column; a headerless file keeps the last-field read, which is the
+         only thing such a file offers. `scan.header` resolves the column, so this body and the app's
+         Worker read the same rule out of one text. */
+      var tooShort = ecgCol !== null && p.length <= ecgCol;
+      var cell = tooShort ? '' : ecgCol !== null ? p[ecgCol] : p[p.length - 1];
+      var v = parseFloat(cell == null ? '' : cell);
       if (!isFinite(v)) {
-        // header / junk row (non-numeric last column) — only the FIRST one is read for the layout
+        // header / junk row (non-numeric sample column) — only the FIRST one is read for the layout
         if (!sawHeaderRow && n === 0) {
           sawHeaderRow = true;
-          scan.header(p);
-        }
+          ecgCol = scan.header(p);
+        } else scan.dropped(tooShort ? 'short' : 'sample');
         continue;
       }
       push(Math.max(-32768, Math.min(32767, Math.round(v))));
@@ -46626,6 +46948,7 @@ __exports.PpgDex = window.PpgDex;
       fs: t.fs,
       fsRaw: t.fsRaw,
       fsSource: t.fsSource,
+      rowsDropped: t.rowsDropped,
       /* ⚠️ THIS IS A RESHAPE AND IT DROPS WHATEVER IT DOES NOT NAME. `ecgTimingResolve` returns the
          node's whole timing product; this literal copies a fixed list out of it, so a field added
          there is INERT until it is added here too — silently, with no error and no failing test.
@@ -46929,16 +47252,65 @@ __exports.PpgDex = window.PpgDex;
     var lines = String(text == null ? '' : text).split(/\r?\n/),
       out = [],
       ns0 = null;
+    /* ∅ THE AXES BY HEADER NAME, AND A BLANK ONE IS A DROP — NEVER THE COLUMN BESIDE IT. This loop
+       used to collect every FINITE field of the row and read the last three as X, Y, Z. The
+       collection COMPACTS, so a row whose Z cell is blank handed back the three fields before it, and
+       on the shipped layout (`Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]`) that puts
+       the device NS COUNTER into X: a ~6e17 value published as milli-g, with Y and Z each one axis
+       out of place, and no counter anywhere saying a cell was missing. A named column cannot slide,
+       and a row the named cells refuse is counted as the drop it is.
+         short  the row cannot hold the three axis columns at all
+         axis   the cells are there and at least one carries no number
+       The headerless file keeps the trailing-three read — it offers nothing else — but it reads the
+       RAW cells in place, so a blank there is also a drop rather than a shift. */
+    var axCols = null,
+      sawAccHeader = false,
+      rowsDropped = { short: 0, axis: 0, total: 0 };
     for (var i = 0; i < lines.length; i++) {
       var t = lines[i].trim();
       if (!t) continue;
       var p = t.split(/[;\t,]/);
-      var nums = [];
-      for (var k = 0; k < p.length; k++) {
-        var v = parseFloat(p[k]);
-        if (isFinite(v)) nums.push(v);
+      if (!sawAccHeader) {
+        sawAccHeader = true;
+        var cnd = { x: -1, y: -1, z: -1 };
+        for (var hk = 0; hk < p.length; hk++) {
+          var hh = String(p[hk] == null ? '' : p[hk])
+            .trim()
+            .toLowerCase();
+          if (cnd.x < 0 && /^x\b/.test(hh)) cnd.x = hk;
+          else if (cnd.y < 0 && /^y\b/.test(hh)) cnd.y = hk;
+          else if (cnd.z < 0 && /^z\b/.test(hh)) cnd.z = hk;
+        }
+        if (cnd.x >= 0 && cnd.y >= 0 && cnd.z >= 0) {
+          axCols = cnd;
+          continue; // the header line is not data
+        }
       }
-      if (nums.length < 3) continue;
+      var ax, ay, az;
+      if (axCols) {
+        if (p.length <= axCols.x || p.length <= axCols.y || p.length <= axCols.z) {
+          rowsDropped.short++;
+          rowsDropped.total++;
+          continue;
+        }
+        ax = parseFloat(p[axCols.x]);
+        ay = parseFloat(p[axCols.y]);
+        az = parseFloat(p[axCols.z]);
+      } else {
+        if (p.length < 3) {
+          rowsDropped.short++;
+          rowsDropped.total++;
+          continue;
+        }
+        ax = parseFloat(p[p.length - 3]);
+        ay = parseFloat(p[p.length - 2]);
+        az = parseFloat(p[p.length - 1]);
+      }
+      if (!(Number.isFinite(ax) && Number.isFinite(ay) && Number.isFinite(az))) {
+        rowsDropped.axis++;
+        rowsDropped.total++;
+        continue;
+      }
       // Column 1 is `sensor timestamp [ns]` (ns since 2000-01-01) on EVERY PSL stream variant —
       // verified across 104 real Polar Sensor Logger ACC files and both of our own capture-host
       // layouts (the transitional 6-col one that carried `timestamp [ms]`, and the current 5-col).
@@ -46957,9 +47329,12 @@ __exports.PpgDex = window.PpgDex;
         } catch {}
       }
       var ts = parseTimestamp(p[0]);
-      out.push({ tsMs: ts && ts.tMs != null ? ts.tMs : null, relNs: relNs, x: nums[nums.length - 3], y: nums[nums.length - 2], z: nums[nums.length - 1] });
+      out.push({ tsMs: ts && ts.tMs != null ? ts.tMs : null, relNs: relNs, x: ax, y: ay, z: az });
     }
-    if (out.length < 30) return { acc: null, accFs: null };
+    /* The counter travels even where the stream does not: a file this floor refuses may be refused
+       BECAUSE its rows dropped, and a caller that reads `acc: null` with no count cannot tell a short
+       file from a damaged one. */
+    if (out.length < 30) return { acc: null, accFs: null, rowsDropped: rowsDropped };
     // ── Per-sample time comes from the DEVICE clock, anchored ONCE on the phone stamp ──────────────
     // The phone column is a host ARRIVAL stamp: decode_frame back-times each BLE frame from its own
     // notification arrival, and arrival jitters (bursty delivery) while the device clock does not. So
@@ -47360,9 +47735,13 @@ __exports.PpgDex = window.PpgDex;
     /** @type {any} */ (out)._accFsSource = accFsSource;
     /** @type {any} */ (out)._accTiming = accTiming;
     /** @type {any} */ (out)._accQuality = accQuality;
+    /* On the STREAM as well as in the return, the reason the three fields above state: the app keeps
+       the array across a companion graft and the return object does not survive it. */
+    /** @type {any} */ (out).rowsDropped = rowsDropped;
     return {
       acc: out,
       accFs: fs,
+      rowsDropped: rowsDropped,
       accFsSource: accFsSource,
       accClockSteps: accClockSteps,
       accMaxStepMs: accClockSteps ? Math.round(accMaxStepMs) : null,
@@ -52615,13 +52994,31 @@ __exports.MotionDex = window.MotionDex;
     }, 0);
     var bytesPerRecord = samplesPerRecTotal * 2; // int16
     var dataStart = headerBytes;
-    if (numRecords == null || numRecords < 0) {
-      // -1 ⇒ compute from file size
-      numRecords = Math.floor((total - dataStart) / bytesPerRecord);
-    }
+    /* ∅ A RECORD OF ZERO BYTES IS NOT A RECORD, AND IT IS THE ONE DIVISOR THIS BLOCK CANNOT TAKE.
+       Every signal declaring 0 samples per record makes `bytesPerRecord` 0. A `-1` count then reads
+       `Math.floor(payload / 0)` as Infinity, `recordsRead` as Infinity, and the decode loop below
+       has no terminator, because a zero-sample signal never advances its pointer: the read does not
+       return and no `try` catches it. Measured: the probe hung under `timeout 5` (exit 124) while
+       the same bytes with a positive count returned in 0 ms.
+       The refusal is narrow on purpose. A 0 record DURATION stays legal, because two real ResMed
+       event nights declare it — the paragraph above measures that. A single lane at 0 samples per
+       record also stays legal, and publishes `fs: null` below. Only a file whose EVERY lane declares
+       0 carries no sample bytes at all, so it has no geometry to read and nothing to decode.
+       No file in the 25-file EDF corpus declares it. */
+    if (bytesPerRecord === 0) throw new Error('EDF: every signal declares 0 samples per record — the record carries no bytes, so the record count and the decode stride are both unreadable');
+    var payloadBytes = total - dataStart;
     // truncated final record (power-loss): clamp to whole records actually present
-    var maxWhole = Math.floor((total - dataStart) / bytesPerRecord);
-    var truncated = maxWhole < numRecords;
+    var maxWhole = Math.floor(payloadBytes / bytesPerRecord);
+    /* ∅ TRUNCATION IS A PROPERTY OF THE BYTES, AND A `-1` HEADER DECLARES NO COUNT TO COMPARE.
+       This block used to overwrite `numRecords` from the file size and then compare `maxWhole`
+       against that same number, so `truncated` was false BY CONSTRUCTION for every `-1` header and
+       the partial-record pill in `cpapdex-render.js` could never draw. The declared count is read
+       FIRST, and the `-1` case answers from the bytes instead: a payload that does not divide into
+       whole records ends in a partial one, which is the power-loss shape the flag exists to name. */
+    var declaredRecords = numRecords == null || numRecords < 0 ? null : numRecords;
+    var partialTail = payloadBytes % bytesPerRecord !== 0;
+    var truncated = declaredRecords == null ? partialTail : maxWhole < declaredRecords;
+    if (declaredRecords == null) numRecords = maxWhole; // -1 ⇒ compute from file size
     var recordsRead = Math.min(numRecords, maxWhole);
 
     // ── identify annotation signals (EDF+) ──
@@ -52650,11 +53047,20 @@ __exports.MotionDex = window.MotionDex;
       // calibration header used to fall back on `|| 1`, which silently rescales the signal by a
       // factor of (digMax-digMin) — and `NaN || 1` is 1, so an ABSENT range took that path too.
       // An uncalibrated signal cannot be converted to physical units, so it is null, not rescaled.
+      /* ∅ A PHYSICAL RANGE OF ZERO WIDTH CALIBRATES NOTHING. `_cal` tested the DIGITAL range only,
+         so a header writing `physMin == physMax` gave `_scale: 0` with `calibrated: true`, and every
+         sample decoded to `physMin`: a flat lane that published full usage hours and a constant
+         median pressure under no refusal. A zero physical width is the same absence as a zero
+         digital one, so it takes the same uncalibrated arm. No file in the 25-file EDF corpus
+         declares it. Tern batch 118 L3. */
       var _dr = digMax[s2] - digMin[s2];
-      var _cal = digMin[s2] != null && digMax[s2] != null && physMin[s2] != null && physMax[s2] != null && _dr !== 0;
+      var _cal = digMin[s2] != null && digMax[s2] != null && physMin[s2] != null && physMax[s2] != null && _dr !== 0 && physMax[s2] !== physMin[s2];
       signals[key] = {
         data: new Float32Array(spr * recordsRead),
-        fs: recDurSec > 0 ? spr / recDurSec : null, // 0 ⇒ no periodic sampling: absent, not zero
+        /* ∅ 0 SAMPLES PER RECORD IS NO RATE, THE WAY A 0 DURATION IS NO RATE. The expression read
+           `spr / recDurSec`, which answers a measured 0 Hz for a lane declaring no samples — the
+           very reading the duration comment two screens up forbids. Both absences now answer null. */
+        fs: recDurSec > 0 && spr > 0 ? spr / recDurSec : null, // 0 ⇒ no periodic sampling: absent, not zero
         calibrated: _cal,
         _scale: _cal ? (physMax[s2] - physMin[s2]) / _dr : null,
         dim: dims[s2],
