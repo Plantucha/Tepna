@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="26ffa8c3eeca" data-compute-hash="cda8ec415981">
+<html lang="en" data-manifest-hash="c373e37f5d16" data-compute-hash="1688b394f038">
 <head>
 <!--
   CPAPDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-OhpJ0jDjZiBYM4xw0laT8Hxxv3b6uluQLKCkUMD6MUA=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-TSthM/EukKDymbzxsi/YGTKA3BRk5nq+BR4pb6toUc4=' 'sha256-X9Q2hIp8FMLJ5pcQR+zJbMcBcRdkxZ+oVDcP6xxd+bU=' 'sha256-ZmbS45VAhtSwx4FsDl5bHNV5Wwx7pLEeXzgUTewwpR4=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-en+jxvZuIudKgHjNv7RA94JLmc65XqYpeCBz5jvCZuo=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-hy7Fipv/9+q3vmApVK/TMa/MMqSC2g7iX6y/i0Of9FM=' 'sha256-odWNP3A45HPWdNK0jGlUE+XW4BEm7zHqjx3iczKPBW8=' 'sha256-otJpzsyX//Juj5QK36oGeBPUcuyX0XmlwzmYzuV48jA=' 'sha256-q+9Pi8P82VAsmuUsUZSYpk/lZhxNb3pOE67DCzZzKTA=' 'sha256-tNA+Z0bcxEDDSAtStUUWR6iaE5gbxxPZMmCJPSWoD0o='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-DXH4+UoVJTH45g4x89sgbP67eoYKL38CwM0YtW6AVTk=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-OhpJ0jDjZiBYM4xw0laT8Hxxv3b6uluQLKCkUMD6MUA=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-TSthM/EukKDymbzxsi/YGTKA3BRk5nq+BR4pb6toUc4=' 'sha256-X9Q2hIp8FMLJ5pcQR+zJbMcBcRdkxZ+oVDcP6xxd+bU=' 'sha256-ZmbS45VAhtSwx4FsDl5bHNV5Wwx7pLEeXzgUTewwpR4=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-en+jxvZuIudKgHjNv7RA94JLmc65XqYpeCBz5jvCZuo=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-hy7Fipv/9+q3vmApVK/TMa/MMqSC2g7iX6y/i0Of9FM=' 'sha256-odWNP3A45HPWdNK0jGlUE+XW4BEm7zHqjx3iczKPBW8=' 'sha256-q+9Pi8P82VAsmuUsUZSYpk/lZhxNb3pOE67DCzZzKTA=' 'sha256-tNA+Z0bcxEDDSAtStUUWR6iaE5gbxxPZMmCJPSWoD0o='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>CPAPDex — PAP Therapy Analyzer · v3.4.0</title>
@@ -10393,7 +10393,9 @@ __exports.CPAPDex = window.CPAPDex;
   function crossNight(series, opts) {
     opts = opts || {};
     const good = opts.good || 'up';
-    const pts = series.filter((p) => p.v != null && isFinite(p.v));
+    /* §∅ — the global `isFinite` converts its argument, so `''`, `[]` and `false` entered as 0 and `true` as 1
+       (Tern batch 76 A1). A series value is a number or it is absent; the reader is not a parser. */
+    const pts = series.filter((p) => typeof p.v === 'number' && isFinite(p.v));
     const n = pts.length;
     if (n < 2)
       return {
@@ -10421,7 +10423,8 @@ __exports.CPAPDex = window.CPAPDex;
     // OLS vs night index (coverage-weighted)
     const byIdx = ols(idx, vals, w);
     // OLS vs real date (days since first) honours uneven gaps
-    const haveT = pts.every((p) => p.t != null);
+    // A NaN stamp is no date: it declared a day basis with no rate (Tern batch 76 A2).
+    const haveT = pts.every((p) => Number.isFinite(p.t));
     let slopePerDay = null,
       slopePerRecording = null,
       r2date = null;
@@ -10555,8 +10558,9 @@ __exports.CPAPDex = window.CPAPDex;
   function _p2(x) {
     return (x < 10 ? '0' : '') + x;
   }
+  /* A non-finite instant is absent too: `ms == null` alone printed `NaN-NaN-NaN` (Tern batch 77 A2). */
   function fmtDateUTC(ms) {
-    if (ms == null) return null;
+    if (typeof ms !== 'number' || !isFinite(ms)) return null;
     const d = new Date(ms);
     return d.getUTCFullYear() + '-' + _p2(d.getUTCMonth() + 1) + '-' + _p2(d.getUTCDate());
   }
@@ -10606,6 +10610,11 @@ __exports.CPAPDex = window.CPAPDex;
     return n.therapyHours != null ? n.therapyHours : null;
   }
 
+  /* A metric field is a number or it is absent. The getters returned the field as found, so an empty
+     string reached the export and made the Integrator Pearson r NaN (Tern batch 77 A3). */
+  function _num(x) {
+    return typeof x === 'number' && isFinite(x) ? x : null;
+  }
   var CPAP_DEFS = {
     residualAHI: {
       good: 'down',
@@ -10613,7 +10622,7 @@ __exports.CPAPDex = window.CPAPDex;
       unit: '/hr',
       evidence: 'measured',
       get: function (n) {
-        return n.metrics ? n.metrics.residualAHI : null;
+        return n.metrics ? _num(n.metrics.residualAHI) : null;
       }
     },
     usageHours: {
@@ -10622,7 +10631,7 @@ __exports.CPAPDex = window.CPAPDex;
       unit: 'hr',
       evidence: 'measured',
       get: function (n) {
-        return nightUsageHours(n);
+        return _num(nightUsageHours(n));
       }
     },
     largeLeakPct: {
@@ -10631,7 +10640,7 @@ __exports.CPAPDex = window.CPAPDex;
       unit: '%',
       evidence: 'validated',
       get: function (n) {
-        return n.metrics ? n.metrics.largeLeakPct : null;
+        return n.metrics ? _num(n.metrics.largeLeakPct) : null;
       }
     },
     centralIndex: {
@@ -10640,7 +10649,7 @@ __exports.CPAPDex = window.CPAPDex;
       unit: '/hr',
       evidence: 'measured',
       get: function (n) {
-        return n.metrics ? n.metrics.centralIndex : null;
+        return n.metrics ? _num(n.metrics.centralIndex) : null;
       }
     },
     odi: { good: 'down', label: 'ODI', unit: '/hr', evidence: 'validated', get: nightOdi },
@@ -10655,12 +10664,14 @@ __exports.CPAPDex = window.CPAPDex;
       evidence: 'measured',
       cite: '% therapy in CSL Cheyne-Stokes/PB spans — device-scored',
       get: function (n) {
-        return n.metrics ? n.metrics.periodicBreathingPct : null;
+        return n.metrics ? _num(n.metrics.periodicBreathingPct) : null;
       }
     }
   };
+  /* A NaN stamp is no date: `!= null` alone made it a dated night that the envelope sorted first
+     (Tern batch 77 A2). */
   function nightTms(n) {
-    return n && n.t0Ms != null ? n.t0Ms : null;
+    return n && typeof n.t0Ms === 'number' && isFinite(n.t0Ms) ? n.t0Ms : null;
   }
   // weight each night by MASK-ON completeness (a 40-min session weighs less than a full night)
   function nightWeight(n) {
@@ -10773,7 +10784,7 @@ __exports.CPAPDex = window.CPAPDex;
       if (s && typeof s.v === 'number' && isFinite(s.v)) {
         vals.push(s.v);
         xs.push(typeof s.x === 'number' ? s.x : i);
-        ts.push(s.t != null ? s.t : null);
+        ts.push(typeof s.t === 'number' && isFinite(s.t) ? s.t : null);
       }
     }
     var n = vals.length;
