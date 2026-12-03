@@ -124117,6 +124117,379 @@
       }
     });
 
+    /* ── OC-1 (Tern batch 129 F1-F4) · A HOST THAT COUNTED ENTRIES, AND THREE ZEROS NOBODY MEASURED ──
+       F1 `overdex-app.js` · `emitNodeExport()` answers null for a frame whose node compute measured
+          nothing, the two pushes took that null, and the guard below tested the ARRAY. Two raw files
+          that measured nothing printed `fused 0 recordings` in the DONE pill.
+       F2 `cohort-runner.html` · `runFusion([])` answers a document with `overlapMin:0`, so a patient
+          with no envelope entered the cohort overlap mean as a measured zero.
+       F3 · a 180 s `dispatchWorker` timeout wrote `errors.RRGluco`, which the node-health row does
+          not read, so four nodes that never ran printed `0 / 0 / 0 / 0` throws.
+       F4 · the worker lane opened every timing key at 0, so a FAST run drew `ecg 0` and `ppg 0` for
+          nodes it never booted.
+       Both pages are tool pages with no bundle, so each leg EXECUTES the shipped block in a realm
+       built from `env.sources`, with stubbed hosts. */
+    group('OC-1 · a node that measured nothing, and three zeros nobody measured (§∅)', 'absence-as-value · §∅ · overdex-app · cohort-runner · cohort · known-answer', function (T) {
+      var OA = (env.sources || {})['overdex-app.js'];
+      var CR = (env.sources || {})['cohort-runner.html'];
+      T.ok('overdex-app.js is in env.sources (both lanes) — else the F1 legs read nothing', !!OA, 'env.sources["overdex-app.js"] missing');
+      T.ok('cohort-runner.html is in env.sources (both lanes) — else the F2-F4 legs read nothing', !!CR, 'env.sources["cohort-runner.html"] missing');
+      if (!OA || !CR) return;
+
+      function cut(src, from, to) {
+        var a = src.indexOf(from);
+        if (a < 0) return null;
+        var b = src.indexOf(to, a + from.length);
+        return b < 0 ? null : src.slice(a, b);
+      }
+
+      /* ── F1 · the emit arm: a null export is a refusal with a name, never a pushed entry ─────── */
+      var emitArm = cut(OA, 'if (frame && frame.usable && valid.ok && ORCH.canEmit(sigType)) {', '\n        }\n      } catch (e) {');
+      var nothingFusible = cut(OA, '    if (!exports.length) {', '\n    // ── feed the Integrator');
+      var pill = cut(OA, "    setStatus(\n      'fused ' +", '\n    );');
+      T.ok('F1 · the three shipped blocks were extracted by anchor (emit arm, empty guard, done pill)', !!(emitArm && nothingFusible && pill), 'an anchor moved — re-read overdex-app.js');
+      if (emitArm && nothingFusible && pill) {
+        var runEmit, runGuard, runPill;
+        try {
+          // biome-ignore lint/security/noGlobalEval: the shipped page block is the subject under test
+          runEmit = new Function('ORCH', 'frame', 'valid', 'it', 'sigType', 'hostFail', 'exports', 'noExport', emitArm + '\nreturn { exports: exports, noExport: noExport, it: it };');
+          // biome-ignore lint/security/noGlobalEval: the shipped page block is the subject under test
+          runGuard = new Function('exports', 'noExport', 'setStatus', 'renderManifest', 'renderFusion', nothingFusible);
+          // biome-ignore lint/security/noGlobalEval: the shipped page block is the subject under test
+          runPill = new Function('RECS', 'FUSION', 'noExport', 'setStatus', pill + '\n    );');
+        } catch (e) {
+          T.ok('F1 · the extracted blocks evaluate', false, String(e && e.message));
+        }
+        if (runEmit && runGuard && runPill) {
+          var FRAME = { usable: true, provenance: { adapter: 'rr-polar' } };
+          var emitting = {
+            canEmit: function () {
+              return true;
+            },
+            emitNodeExport: function () {
+              return { schema: { ingest: {} }, hrv: {} };
+            }
+          };
+          var measuredNothing = {
+            canEmit: function () {
+              return true;
+            },
+            emitNodeExport: function () {
+              return null;
+            }
+          };
+
+          var good = runEmit(emitting, FRAME, { ok: true }, { relPath: 'night-1.txt' }, 'rr', {}, [], []);
+          T.eq('F1 · an export with a document is pushed', good.exports.length, 1);
+          T.eq('F1 · …and the refusal list stays empty', good.noExport.length, 0);
+          T.eq('F1 · …and the item keeps no run note', good.it.runNote, undefined);
+          T.eq('F1 · …and the push carries the label and the adapter', [good.exports[0].label, good.exports[0].from], ['night-1.txt', 'computed rr-polar']);
+          T.eq('F1 · …and the ingest stamp still names this host', good.exports[0].json.schema.ingest.via, 'OverDex');
+
+          var none = runEmit(measuredNothing, FRAME, { ok: true }, { relPath: 'night-2.txt' }, 'rr', {}, [], []);
+          T.eq('F1 · a node that measured nothing pushes NO entry', none.exports.length, 0);
+          T.eq('F1 · …and the file is named in the refusal list', none.noExport, ['night-2.txt']);
+          T.ok('F1 · …and its run note names the node that answered no export', /^the rr compute answered no export/.test(String(none.it.runNote)), String(none.it.runNote));
+          T.eq('F1 · …and `computed` stays null, so the manifest cannot read a document', none.it.computed, null);
+          T.ok('F1 · …and the note says the file reached the fusion with nothing', /no document$/.test(String(none.it.runNote)), String(none.it.runNote));
+          var hrvNone = runEmit(measuredNothing, FRAME, { ok: true }, { relPath: 'night-3.txt' }, 'hrv', {}, [], []);
+          T.ok('F1 · the note names the SIGNAL that refused, never a borrowed one', /^the hrv compute/.test(String(hrvNone.it.runNote)), String(hrvNone.it.runNote));
+
+          var unusable = runEmit(emitting, { usable: false, reason: 'no row carried a stamp' }, { ok: true }, { relPath: 'night-4.txt' }, 'rr', {}, [], []);
+          T.eq('F1 · an unusable frame keeps its own older note, and pushes nothing', [unusable.exports.length, unusable.noExport.length], [0, 0]);
+          T.eq('F1 · …and that note still reads the frame reason', unusable.it.runNote, 'unusable frame: no row carried a stamp');
+
+          var said = null;
+          var say = function (text, kind) {
+            said = [text, kind];
+          };
+          runGuard(
+            [],
+            [],
+            say,
+            function () {},
+            function () {}
+          );
+          T.ok('F1 · an empty drop with no refusal keeps the drop-files sentence', /nothing fusible — drop raw RR/.test(String(said[0])), String(said[0]));
+          T.eq('F1 · …in the bad tone', said[1], 'bad');
+          runGuard(
+            [],
+            ['a.txt', 'b.txt'],
+            say,
+            function () {},
+            function () {}
+          );
+          T.ok('F1 · two files that measured nothing are COUNTED, never called unfusible input', /^2 file\(s\) ran and their node compute answered no export/.test(String(said[0])), String(said[0]));
+          T.ok('F1 · …and the status names them', /a\.txt, b\.txt/.test(String(said[0])), String(said[0]));
+          runGuard(
+            [],
+            ['a.txt', 'b.txt', 'c.txt', 'd.txt'],
+            say,
+            function () {},
+            function () {}
+          );
+          T.ok('F1 · a longer list is capped at three names and says there are more', /a\.txt, b\.txt, c\.txt, …/.test(String(said[0])), String(said[0]));
+          T.ok('F1 · …and the count is the whole population, not the printed three', /^4 file\(s\)/.test(String(said[0])), String(said[0]));
+
+          runPill([1, 2], { findings: [1] }, [], say);
+          T.eq('F1 · a clean run reads exactly as before', said[0], 'fused 2 recordings · 1 finding');
+          runPill([1], { findings: [] }, ['e.txt'], say);
+          T.eq('F1 · a run with one refusal counts it beside the recordings', said[0], 'fused 1 recording · 0 findings · 1 file(s) measured nothing');
+          T.eq('F1 · …and the pill is still the done tone, because the fusion did run', said[1], 'done');
+        }
+      }
+
+      /* ── F2 · the fusion over no recording measures no overlap ────────────────────────────────── */
+      var fpSrc = cut(CR, 'function finishPatient(seed, meta, envelopes', '/* ══════════════ per-patient pipeline (engine B');
+      var rpwSrc = cut(CR, 'async function runPatientWorkers(seed){', '\nfunction parseHRV(csv){');
+      var olsSrc = cut(CR, 'function ols(xs,ys){', 'function quantiles(arr){');
+      var quantSrc = cut(CR, 'function quantiles(arr){', 'const SEV_COLOR=');
+      var aggSrc = cut(CR, 'function aggregate(){', '/* ══════════════ rendering');
+      var rtSrc = cut(CR, 'function renderTiming(t){', '\nfunction renderCoverage');
+      T.ok('F2-F4 · the five shipped kernels were extracted by anchor', !!(fpSrc && rpwSrc && olsSrc && quantSrc && aggSrc && rtSrc), 'an anchor moved — re-read cohort-runner.html');
+      if (fpSrc && rpwSrc && olsSrc && quantSrc && aggSrc && rtSrc) {
+        var INT = {
+          normalizeFile: function (env2) {
+            return { recs: env2.__recs || [], warnings: [] };
+          },
+          runFusion: function (recs) {
+            return { findings: [], nodes: recs.length, window: { overlapMin: recs.length ? 30 : 0, nodesExcluded: [] }, anyOverlap: recs.length > 1, kernelAudit: { ok: true } };
+          }
+        };
+        var META = {
+          profile: {
+            age: 50,
+            sex: 'M',
+            bmi: 30,
+            osaSeverity: 'mod',
+            baseAHI: 12,
+            arc: 'flat',
+            nNights: 2,
+            glycemic: 'normal',
+            cpapState: 'none',
+            interventionNight: null,
+            nocturnalHypo: false,
+            dawnPhenomenon: false,
+            nodes: {}
+          },
+          groundTruth: { nights: [], pid: 'P1' }
+        };
+        var WINDOW = { DexKernel: { VERSION: 'test', HASH: 'test-hash' }, SYNTH: null };
+        var finish, runWorkers, runAgg, renderTiming;
+        try {
+          // biome-ignore lint/security/noGlobalEval: the shipped page script is the subject under test
+          finish = new Function('IntegratorDSP', 'matchRecall', 'window', fpSrc + '\nreturn finishPatient;')(
+            INT,
+            function () {
+              return { recall: 1, nTruth: 0 };
+            },
+            WINDOW
+          );
+          // biome-ignore lint/security/noGlobalEval: the shipped page script is the subject under test
+          runWorkers = new Function('MODE', 'dispatchWorker', 'finishPatient', 'window', rpwSrc + '\nreturn runPatientWorkers;');
+          // biome-ignore lint/security/noGlobalEval: the shipped page script is the subject under test
+          runAgg = new Function('RESULTS', 'N', 'MODE', 'document', 'window', 'CohortGen', 'poolReady', 'poolSize', 'CORES', 'DexKernel', olsSrc + quantSrc + aggSrc + '\nreturn aggregate();');
+          // biome-ignore lint/security/noGlobalEval: the shipped page script is the subject under test
+          renderTiming = new Function('document', rtSrc + '\nreturn renderTiming;');
+        } catch (e) {
+          T.ok('F2-F4 · the extracted kernels evaluate', false, String(e && e.message));
+        }
+        if (finish && runWorkers && runAgg && renderTiming) {
+          var NOTIMING = { oxydex: null, pulsedex: null, glucodex: null, ecg: null, ppg: null, cpap: null };
+          var starved = finish(1, META, [], null, [], null, [], NOTIMING, [], {});
+          T.eq('F2 · a patient with no envelope reports NO overlap, never a measured zero', starved.fusion.overlapMin, null);
+          T.eq('F2 · …and names why the fusion measured none', starved.fusion.overlapReason, 'no recording reached the fusion');
+          T.eq('F2 · …and nulls the overlap verdict too, because nothing was compared', starved.fusion.anyOverlap, null);
+          T.eq('F2 · …and keeps the record count that explains it', starved.fusion.nRecs, 0);
+          T.eq('F2 · …and does NOT claim the fusion threw, because it ran', starved.fusion.threw, undefined);
+          T.eq('F4 · …and reports no total runtime, because no node ran', starved.timing.total, null);
+
+          var fused = finish(
+            2,
+            META,
+            [{ env: { __recs: [{ a: 1 }, { b: 2 }] }, name: 'oxydex.json' }],
+            null,
+            [],
+            null,
+            [],
+            { oxydex: 12, pulsedex: null, glucodex: null, ecg: null, ppg: null, cpap: null },
+            [],
+            {}
+          );
+          T.eq('F2 · a fusion over two recordings keeps its measured overlap', fused.fusion.overlapMin, 30);
+          T.eq('F2 · …and carries no refusal reason', fused.fusion.overlapReason, undefined);
+          T.eq('F4 · …and the total counts only the node that ran', fused.timing.total, 12);
+
+          var DOC = {
+            getElementById: function () {
+              return { value: 'workers' };
+            }
+          };
+          var agg = function (R, N) {
+            return runAgg(
+              R,
+              N,
+              'fast',
+              DOC,
+              WINDOW,
+              { VERSION: 'cohort-gen/test' },
+              true,
+              function () {
+                return 1;
+              },
+              1,
+              WINDOW.DexKernel
+            );
+          };
+          var rec = function (seed, fusion, extra) {
+            var r = {
+              seed: seed,
+              pid: 'P' + seed,
+              profile: { osaSeverity: 'mod', arc: 'flat' },
+              oxy: null,
+              flags: [],
+              errors: {},
+              timing: { oxydex: 3, pulsedex: null, glucodex: null, ecg: null, ppg: null, cpap: null, total: 3 },
+              fusion: fusion
+            };
+            for (var k in extra || {}) r[k] = extra[k];
+            return r;
+          };
+          var mixed = agg(
+            [
+              rec(1, { nRecs: 2, anyOverlap: true, overlapMin: 30, kernelOK: true }),
+              rec(2, { nRecs: 0, anyOverlap: null, overlapMin: null, overlapReason: 'no recording reached the fusion', kernelOK: true })
+            ],
+            2
+          );
+          T.eq('F2 · the cohort mean divides over the runs that MEASURED an overlap', mixed.fusion.meanOverlapMin, 30);
+          T.eq('F2 · …and publishes that population beside it', mixed.fusion.overlapMeasuredRuns, 1);
+          T.eq('F2 · …and counts the runs that had no recording apart', mixed.fusion.runsOverNoRecording, 1);
+          T.eq('F2 · …and the overlap rate reads the same population', mixed.fusion.anyOverlapRate, 1);
+          T.eq('F2 · `counts.fusionRuns` still counts every fusion that did not throw', mixed.counts.fusionRuns, 2);
+          var allStarved = agg([rec(3, { nRecs: 0, anyOverlap: null, overlapMin: null, kernelOK: true })], 1);
+          T.eq('F2 · a cohort where nothing fused reports NO mean overlap', allStarved.fusion.meanOverlapMin, null);
+          T.eq('F2 · …and says no run measured one', allStarved.fusion.overlapMeasuredRuns, 0);
+          T.eq('F2 · …and the rate is null too, never a rate of zero', allStarved.fusion.anyOverlapRate, null);
+
+          var timedOut = agg(
+            [
+              rec(
+                4,
+                { nRecs: 0, anyOverlap: null, overlapMin: null, kernelOK: true },
+                { nodesNotRun: { PulseDex: 'lane rrgluco: timeout', GlucoDex: 'lane rrgluco: timeout', HRVDex: 'lane rrgluco: timeout', CPAPDex: 'lane rrgluco: timeout' } }
+              )
+            ],
+            1
+          );
+          T.eq(
+            'F3 · a refused lane counts each of its nodes as never run',
+            [
+              timedOut.failureLedger.nodeLaneFailed.PulseDex,
+              timedOut.failureLedger.nodeLaneFailed.GlucoDex,
+              timedOut.failureLedger.nodeLaneFailed.HRVDex,
+              timedOut.failureLedger.nodeLaneFailed.CPAPDex
+            ],
+            [1, 1, 1, 1]
+          );
+          T.eq('F3 · …and that population stays OUT of the throw tally', [timedOut.failureLedger.nodeThrew.PulseDex, timedOut.failureLedger.nodeThrew.GlucoDex], [0, 0]);
+          T.eq('F3 · …and a node the lane did run is counted in neither', [timedOut.failureLedger.nodeLaneFailed.OxyDex, timedOut.failureLedger.nodeThrew.OxyDex], [0, 0]);
+          T.ok(
+            'F3 · the ledger carries the new tally over every node key it reports',
+            Object.keys(timedOut.failureLedger.nodeLaneFailed).length >= 7,
+            Object.keys(timedOut.failureLedger.nodeLaneFailed).join(',')
+          );
+
+          T.eq('F4 · a key no patient measured reaches the panel as null, never a zero median', timedOut.timingMsPerPatient.ecg, null);
+          T.eq('F4 · …while a key that ran keeps its median and its count', [timedOut.timingMsPerPatient.oxydex.median, timedOut.timingMsPerPatient.oxydex.n], [3, 1]);
+          var drawn = '';
+          var panel = renderTiming({
+            getElementById: function () {
+              return {
+                set innerHTML(v) {
+                  drawn = v;
+                },
+                get innerHTML() {
+                  return drawn;
+                }
+              };
+            }
+          });
+          panel(timedOut.timingMsPerPatient);
+          T.ok('F4 · the panel draws the node that ran', /oxydex/.test(drawn), drawn.slice(0, 120));
+          T.ok('F4 · …draws NO bar for a node the lane never booted', !/>ecg</.test(drawn) && !/>ppg</.test(drawn), drawn.slice(0, 200));
+          T.ok('F4 · …and NAMES the unmeasured keys instead of printing a zero for them', /no patient measured: .*ecg.*ppg/.test(drawn), drawn.slice(-160));
+          panel({ oxydex: null, pulsedex: null, glucodex: null, cpap: null, ecg: null, ppg: null, total: null });
+          T.ok('F4 · a panel with no measurement at all still says so', /run to measure…/.test(drawn), drawn);
+
+          /* The lane itself is `async`, and this harness is synchronous, so the two legs below
+             run the lane's own helpers out of the shipped block and assert the WIRING by source.
+             `nodesNotRun` is the object the helpers write into. */
+          var laneBlock = cut(CR, 'const LANE_NODES={', '  const jobs=[');
+          T.ok('F3 · the lane map and its refusal helper were extracted by anchor', !!laneBlock, 'an anchor moved — re-read runPatientWorkers');
+          if (laneBlock) {
+            var notRun = {};
+            // biome-ignore lint/security/noGlobalEval: the shipped page block is the subject under test
+            var lane = new Function('nodesNotRun', laneBlock + '\nreturn { LANE_NODES: LANE_NODES, laneRefused: laneRefused };')(notRun);
+            T.eq('F3 · the oxy lane covers OxyDex', lane.LANE_NODES.oxy, ['OxyDex']);
+            T.eq('F3 · the rrgluco lane covers all four nodes it runs', lane.LANE_NODES.rrgluco, ['PulseDex', 'GlucoDex', 'HRVDex', 'CPAPDex']);
+            T.eq('F3 · the full lane covers the two waveform nodes', lane.LANE_NODES.full, ['ECGDex', 'PpgDex']);
+            lane.laneRefused('rrgluco', 'timeout');
+            T.eq('F3 · a refused lane writes EVERY node it covers, never two keys the health row skips', Object.keys(notRun).sort(), ['CPAPDex', 'GlucoDex', 'HRVDex', 'PulseDex']);
+            T.eq('F3 · …and each entry names the lane and the reason', notRun.PulseDex, 'lane rrgluco: timeout');
+            lane.laneRefused('full', 'the FAST lane boots no waveform node');
+            T.eq('F3 · …and a second refusal adds its nodes beside the first', [notRun.ECGDex, notRun.PulseDex], ['lane full: the FAST lane boots no waveform node', 'lane rrgluco: timeout']);
+          }
+          var msBlock = cut(CR, 'const msOrNull=', '\n  const LANE_NODES');
+          T.ok('F4 · the timing reader was extracted by anchor', !!msBlock, 'an anchor moved — re-read runPatientWorkers');
+          if (msBlock) {
+            // biome-ignore lint/security/noGlobalEval: the shipped page block is the subject under test
+            var ms = new Function(msBlock + '\nreturn msOrNull;')();
+            T.eq('F4 · a measured 0 ms stays a measurement', ms(0), 0);
+            T.eq('F4 · a real duration passes through', ms(7.5), 7.5);
+            T.eq('F4 · an absent key is null, never 0', ms(undefined), null);
+            T.eq('F4 · …and so is a key the worker never wrote', ms(null), null);
+            T.eq('F4 · a non-finite reading is absence too', ms(Infinity), null);
+            T.eq('F4 · …and so is a string', ms('12'), null);
+          }
+          T.ok(
+            'F4 · the worker lane opens every timing key as null, never 0',
+            /const timing=\{oxydex:null,pulsedex:null,glucodex:null,gen:0,ecg:null,ppg:null,cpap:null\}/.test(CR),
+            'a key opens at 0 again'
+          );
+          T.ok('F4 · …and reads each one through msOrNull', (CR.match(/timing\.\w+=msOrNull\(/g) || []).length >= 5, String((CR.match(/timing\.\w+=msOrNull\(/g) || []).length));
+          T.ok(
+            'F3 · each of the three lane refusals is wired to its own lane key',
+            /laneRefused\('oxy', oxyRes\.error\)/.test(CR) && /laneRefused\('rrgluco', rrRes\.error\)/.test(CR) && /laneRefused\('full', fullRes\.error\)/.test(CR),
+            'a lane refusal reaches no node key'
+          );
+          T.ok(
+            'F3 · …and a FAST run declares the waveform nodes it never boots',
+            /if\(MODE!=='full'\) laneRefused\('full', 'the FAST lane boots no waveform node'\)/.test(CR),
+            'the FAST lane leaves the waveform nodes unstated'
+          );
+          T.ok(
+            'F3 · the record carries the map, or null when every node ran',
+            /nodesNotRun: Object\.keys\(extra\.nodesNotRun\|\|\{\}\)\.length\? extra\.nodesNotRun : null/.test(CR),
+            'the record drops the map'
+          );
+          T.ok(
+            'F3 · and `aggregate\(\)` tallies it per node key',
+            /for\(const k in \(r\.nodesNotRun\|\|\{\}\)\) if\(nodeLaneFailed\[k\]!=null\) nodeLaneFailed\[k\]\+\+/.test(CR),
+            'the tally reads nothing'
+          );
+        }
+      }
+
+      /* ── the three rendered rows that publish the new populations ──────────────────────────── */
+      T.ok('F2 · the overlap card prints the measured population beside the mean', /meanOverlapMin\+' min \(n='\+f\.overlapMeasuredRuns/.test(CR), 'the card prints a bare mean again');
+      T.ok('F2 · …and says no run measured one when none did', /no run measured one/.test(CR), 'the card prints a bare dash');
+      T.ok('F3 · the health table carries a never-ran row beside the throw row', /node never ran \(Oxy\/Pulse\/Gluco\/HRV\)/.test(CR), 'the lane-failed population is unprinted');
+      T.ok('F3 · …and the FULL lane prints its own', /ECG\/PPG never ran/.test(CR), 'the waveform lane-failed population is unprinted');
+      T.ok('F3 · …and the CPAP block prints its own', /CPAP never ran/.test(CR), 'the CPAP lane-failed population is unprinted');
+      T.ok('F2 · a fusion that ran over no recording gets its own row when it happened', /fusion ran over no recording/.test(CR), 'the starved-fusion population is unprinted');
+    });
+
     /* ════ 21f · HRVDex PROFILE PERSONALIZATION — known-answer (TEST-COVERAGE-FOLLOWUPS-II §1b) ════
      hrvdex-profile.js carries cited VO₂/age-norm physiology that shipped unasserted. Unlike the DOM-only
      assumption in the brief, it already leaks its PURE kernels as bare globals (Object.assign(window,{…}))
