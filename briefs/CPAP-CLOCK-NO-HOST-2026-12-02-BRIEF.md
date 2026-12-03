@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
-**Status:** IN-PROGRESS — 2026-12-02 (the first two units hold measured scores, verified 2026-12-02; the arrival-lag unit stays open) · **Created:** 2026-12-02
+**Status:** DONE — 2026-12-02 (every unit holds a measured answer, verified 2026-12-02; the arrival-lag unit answers as a refusal with its bound) · **Created:** 2026-12-02
 
 **Follows:** `CPAP-CLOCK-CONSUMER-2026-11-28-BRIEF.md`, `POOLED-CLOCK-FIT-2026-07-31-BRIEF.md`, `CPAP-SA2-OXIMETRY-SOURCE-2026-08-01-BRIEF.md` · **Affects:** `analysis/cpap_no_host_clock_2026-12-02.json`
 
@@ -146,15 +146,34 @@ the remaining lead.
 The commit also repairs unit 1's own record. The `methodB` rebuild line named `maxLagSec` 5400 and
 `stepSec` 30, which the aggregates beside it contradict. The scorer ran at 3600 and 5.
 
-## Unit 3 — remove the ring's arrival lag (PROPOSED)
+## Unit 3 — remove the ring's arrival lag (DONE — 2026-12-02, as a refusal with its bound)
 
 The capture already writes the sidecars that carry the lag. `*_PMDARRIVAL.csv` holds `first_sensor_ns`
 beside each `Phone timestamp`, and `*_RTCLOG.csv` holds `rtc_offset_s`. That is a second clock on the
 ring, so `DexClock.hostAxis` is the instrument and no node may hand-roll the correction (§🔒.7).
 
-- [ ] Read `independent` first, and never a near-zero ppm (§🔒.7).
-- [ ] Re-run methods B and C on the corrected host axis.
-- [ ] Report whether the shared bias of finding 1 falls away.
+**The premise above is half right, and the measurement says which half.** `*_PMDARRIVAL.csv` is real:
+the ring writes 901 of them. Its device column is not a clock. On the SpO₂ lane the value steps by
+exactly 1e9 ns, so it counts whole seconds of stream duration drawn from the host-paced delivery
+itself. `hostAxis` reads `deviceDrawn: true` on 117 of the 119 well-sampled sessions it accepted.
+`*_RTCLOG.csv` is the ring's one genuinely independent readback, and it is coarse (0.1 s) and
+periodic (~10 min), never per frame.
+
+🔴 **AND ITEM 1 NAMED THE WRONG FIELD.** `independent` is `spreadMs > CK_AXIS_INERT_MS`
+(`clock.js:742`): it reports whether the HOST column carried information, never whether the device
+column is a clock. It reads `true` on 119 of 119. Read alone it waves a drawn axis straight through.
+`deviceDrawn` is the field (`clock.js:721`), and `integrator-dsp.js` already refuses on it.
+
+- [x] Read `independent` first, and never a near-zero ppm (§🔒.7). Answered, and corrected:
+      `deviceDrawn` is the field. The ppm the axis reports is 103 at the median, which is the
+      near-zero §🔒.7 forbids reading as a measurement.
+- [x] ~~Re-run methods B and C on the corrected host axis.~~ **REFUSED, not skipped.** There is no
+      corrected host axis, because the column the correction would come from is drawn.
+- [x] Report whether the shared bias of finding 1 falls away. It does not, and the suspected carrier
+      cannot reach it. The bias is −47.5 s and −19.9 s. The lag's SPREAD is 15.5 ms at the median
+      and 56.5 ms at the worst of 97 ring streams. The ring clock's own offset is −0.9 s at the
+      per-night median over 750 nights, with one −23.6 s excursion. A constant lag would not show in
+      a spread, so the readback is the bound on the constant part, never the jitter.
 
 ## What this brief does NOT propose
 
@@ -170,4 +189,4 @@ only if both fail.
 - [x] The per-night tables stay local, under the gitignored `analysis/local/`.
 - [x] No leg reads a corrected CPAP clock, and the brief says where truth leaked into method C.
 - [x] Unit 2 scores the pooled fit against the same 90 nights.
-- [ ] Unit 3 reports whether the arrival lag explains the shared bias.
+- [x] Unit 3 reports whether the arrival lag explains the shared bias. It does not.
