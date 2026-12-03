@@ -11,7 +11,7 @@
  * folder-pick it; recurse every subfolder; collect a flat File[] each tagged
  * with its relative path. Pure browser, 100% local — no server, no network.
  * Two entry points cover both browser affordances:
- *   · fromDataTransfer(dt) → Promise<File[]>  (drag-drop; webkitGetAsEntry recursion)
+ *   · fromDataTransfer(dt) → Promise<{ files: File[], refused: [{ path, reason }] }>  (drag-drop)
  *   · fromInput(fileList)  → File[]           (<input type=file webkitdirectory>)
  * Each returned File carries a `.relPath` (folder-relative) for display + a
  * stable de-dupe key. Hidden / system files (dotfiles, __MACOSX) are skipped.
@@ -66,40 +66,67 @@
     });
   }
 
+  // ── a refusal is a RECORD, never an empty list (§∅) ────────────────────
+  // The browser hands a DOMException and names it. A refused path leaves the walk beside the files,
+  // as { path, reason }, so the caller files it and the manifest counts it.
+  function reasonOf(err) {
+    if (!err) return 'the browser refused the read and gave no reason';
+    if (err.name) return err.name + (err.message ? ': ' + err.message : '');
+    return String(err.message || err);
+  }
+  function nothing() {
+    return { files: [], refused: [] };
+  }
+  function joinWalks(parts) {
+    var out = { files: [], refused: [] };
+    for (var i = 0; i < parts.length; i++) {
+      out.files = out.files.concat(parts[i].files);
+      out.refused = out.refused.concat(parts[i].refused);
+    }
+    return out;
+  }
+
   function walkEntry(entry, prefix) {
-    if (!entry) return Promise.resolve([]);
-    if (isJunk(entry.name)) return Promise.resolve([]);
+    if (!entry) return Promise.resolve(nothing());
+    if (isJunk(entry.name)) return Promise.resolve(nothing());
     var here = prefix ? prefix + '/' + entry.name : entry.name;
     if (entry.isFile) {
       return new Promise(function (resolve) {
         entry.file(
           function (f) {
-            resolve([tag(f, here)]);
+            resolve({ files: [tag(f, here)], refused: [] });
           },
-          function () {
-            resolve([]);
+          /* ∅ A FILE THE BROWSER REFUSES IS NOT AN ABSENT FILE. This arm resolved [], so a refused
+             file left the walk with no name and no count, and every surface read the drop as if the
+             file had never been there. The refusal now travels out of band beside the files. */
+          function (e) {
+            resolve({ files: [], refused: [{ path: here, reason: reasonOf(e) }] });
           }
         );
       });
     }
     if (entry.isDirectory) {
-      return readEntries(entry.createReader()).then(function (children) {
-        return Promise.all(
-          children.map(function (c) {
-            return walkEntry(c, here);
-          })
-        ).then(function (lists) {
-          return lists.reduce(function (a, b) {
-            return a.concat(b);
-          }, []);
-        });
-      });
+      return readEntries(entry.createReader()).then(
+        function (children) {
+          return Promise.all(
+            children.map(function (c) {
+              return walkEntry(c, here);
+            })
+          ).then(joinWalks);
+        },
+        /* One refused listing rejected the WHOLE walk, so a single unreadable folder lost every
+           sibling the drop carried. The folder becomes one named refusal, and the walk keeps what it
+           read. The caller still holds a rejection arm for a throw from the entry API itself. */
+        function (e) {
+          return { files: [], refused: [{ path: here + '/', reason: reasonOf(e) }] };
+        }
+      );
     }
-    return Promise.resolve([]);
+    return Promise.resolve(nothing());
   }
 
   function fromDataTransfer(dt) {
-    if (!dt) return Promise.resolve([]);
+    if (!dt) return Promise.resolve(nothing());
     var items = dt.items ? Array.prototype.slice.call(dt.items) : [];
     var entries = [];
     for (var i = 0; i < items.length; i++) {
@@ -112,14 +139,10 @@
         entries.map(function (e) {
           return walkEntry(e, '');
         })
-      ).then(function (lists) {
-        return lists.reduce(function (a, b) {
-          return a.concat(b);
-        }, []);
-      });
+      ).then(joinWalks);
     }
     // no entry API (or plain file drop) → fall back to the flat file list
-    return Promise.resolve(fromInput(dt.files));
+    return Promise.resolve({ files: fromInput(dt.files), refused: [] });
   }
 
   // ── folder-pick: <input webkitdirectory> hands a flat list with
@@ -139,6 +162,10 @@
     fromDataTransfer: fromDataTransfer,
     fromInput: fromInput,
     relOf: relOf,
-    mergePages: mergePages
+    mergePages: mergePages,
+    /* Exported for the same reason as mergePages: the async recursion has no test seam, so the two
+       sync pieces that carry a refusal out of it are pinned on their own. */
+    joinWalks: joinWalks,
+    reasonOf: reasonOf
   };
 })(typeof globalThis !== 'undefined' ? globalThis : typeof self !== 'undefined' ? self : this);

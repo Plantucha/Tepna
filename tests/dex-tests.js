@@ -121718,6 +121718,46 @@
       T.eq('fromInput · null list → [] (no throw)', W.fromInput(null).length, 0);
       T.eq('fromInput · empty list → []', W.fromInput([]).length, 0);
       T.eq('relOf · an untagged file falls back to its name', W.relOf({ name: 'z.csv' }), 'z.csv');
+
+      /* ── OW-1 (Tern batch 92 F1, F2) · A REFUSED PATH IS A RECORD, NEVER A SHORTER LIST ─────────
+         `walkEntry`'s file arm resolved [] on a refusal, so a file the browser would not open left
+         the walk with no name and no count. One refused directory listing REJECTED the whole walk,
+         and the drop handler held no rejection arm, so the page printed nothing and kept the
+         previous night on screen. `fromDataTransfer` now resolves { files, refused }, each refusal
+         { path, reason }. The recursion is async and this harness has no async group, so the two
+         sync pieces it is built from are exported and pinned here, exactly as mergePages is, and the
+         wiring legs read the shipped source of both files. The browser lane drives the real drop. */
+      if (W.joinWalks && W.reasonOf) {
+        var jw = W.joinWalks([
+          { files: ['f1'], refused: [{ path: 'trip/locked.csv', reason: 'NotReadableError' }] },
+          { files: ['f2', 'f3'], refused: [] },
+          { files: [], refused: [{ path: 'trip/sealed/', reason: 'SecurityError' }] }
+        ]);
+        T.eq('OW-1 joinWalks keeps every file across the parts', jw.files, ['f1', 'f2', 'f3']);
+        T.eq(
+          'OW-1 joinWalks keeps every refusal, in walk order',
+          jw.refused.map(function (r) {
+            return r.path;
+          }),
+          ['trip/locked.csv', 'trip/sealed/']
+        );
+        T.eq('OW-1 joinWalks([]) gives two empty lists, never undefined', [W.joinWalks([]).files.length, W.joinWalks([]).refused.length], [0, 0]);
+        T.eq('OW-1 reasonOf names a DOMException by name AND message', W.reasonOf({ name: 'NotReadableError', message: 'the file moved' }), 'NotReadableError: the file moved');
+        T.eq('OW-1 reasonOf · a name with no message gives the name alone', W.reasonOf({ name: 'SecurityError' }), 'SecurityError');
+        T.eq('OW-1 reasonOf · a message with no name gives the message', W.reasonOf({ message: 'read failed' }), 'read failed');
+        T.ok('OW-1 reasonOf · no error object still names the refusal, never an empty string', /refused the read/.test(W.reasonOf(null)));
+      } else {
+        T.ok('OW-1 OverDexWalk exports joinWalks + reasonOf', false, 'export joinWalks and reasonOf from overdex-walk.js');
+      }
+      var owWalkSrc = (env.sources && env.sources['overdex-walk.js']) || '';
+      var owAppSrc = (env.sources && env.sources['overdex-app.js']) || '';
+      T.ok('OW-1 source · both shipped files are readable here', !!(owWalkSrc && owAppSrc), 'env.sources holds no overdex-walk.js or no overdex-app.js');
+      T.eq('OW-1 F1 · the file arm resolves a named refusal, never an empty list', /refused: \[\{ path: here, reason: reasonOf\(e\) \}\]/.test(owWalkSrc), true);
+      T.eq('OW-1 F1 · no arm of the walk resolves a bare [] any more', (owWalkSrc.match(/resolve\(\[\]\)/g) || []).length, 0);
+      T.eq('OW-1 F2 · a refused listing becomes ONE named folder refusal, and the walk goes on', /path: here \+ '\/', reason: reasonOf\(e\)/.test(owWalkSrc), true);
+      T.eq('OW-1 F2 · the drop handler holds a rejection arm that names the error', /could not read the drop: /.test(owAppSrc), true);
+      T.eq('OW-1 · ingest hands the walk refusals to ingestFiles', /ingestFiles\(ex\.files, ex\.refused, unreadable\)/.test(owAppSrc), true);
+      T.eq('OW-1 · an unreadable path reaches the manifest as an error item', /the browser refused this path: /.test(owAppSrc), true);
     });
 
     /* ════ 21e · ANALYSIS-KERNEL COVERAGE — known-answer (TEST-COVERAGE-FOLLOWUPS-II §3, Route A) ════
@@ -146254,12 +146294,15 @@
       T.ok('the ingest notes print their own cap remainder', /moreLine\(warns\.length, 8, 'note'\)/.test(oa), '8 of N notes still read as N');
 
       /* 5 · an empty pick clears the board, and it says so. */
-      var gm = oa.match(/function ingest\(files\) \{[\s\S]*?\n  \}/);
+      var gm = oa.match(/function ingest\(files, unreadable\) \{[\s\S]*?\n  \}/);
       T.ok('overdex-app.js defines ingest', !!gm, 'the empty-pick path is unreadable');
       if (gm) {
         var g = gm[0];
         T.ok('ingest no longer returns bare on an empty list', !/\|\| !files\.length\) return;/.test(g), 'the stale board survives an empty pick');
-        var iGuard = g.indexOf('if (!files || !files.length)');
+        /* OW-1 widened the guard: a pick of refusals alone is NOT an empty pick, and it keeps its
+           own path to the manifest. The clear-and-return arm now needs both lists empty. */
+        T.ok('the empty-pick guard reads BOTH lists, so a refusal alone still reaches the manifest', /if \(!files\.length && !unreadable\.length\)/.test(g), 'the guard swallows a refused-only drop');
+        var iGuard = g.indexOf('if (!files.length && !unreadable.length)');
         var iRet = g.indexOf('return;');
         ['FUSION = null', 'FUSED_EXPORT = null', 'SEALS = []', 'ITEMS = []', 'renderManifest()', 'renderFusion(null)', 'setRunReady(false)'].forEach(function (stmt) {
           var i = g.indexOf(stmt);
