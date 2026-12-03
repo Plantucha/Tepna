@@ -310,6 +310,7 @@
       let dateHits = 0,
         numHits = 0,
         intHits = 0,
+        atFloor = 0,
         inBand = 0,
         censHits = 0,
         total = 0;
@@ -336,6 +337,7 @@
         if (isFinite(num)) {
           numHits++;
           if ((num >= 2 && num <= 30) || (num >= 30 && num <= 600)) inBand++;
+          if (num >= 2) atFloor++;
           if (Number.isInteger(num)) intHits++;
           if (prevNum !== null) {
             const st = num - prevNum;
@@ -362,7 +364,14 @@
          alert words is never a series. */
       const readHits = numHits + censHits;
       const sc = (inBand + censHits) / total - dateHits / total + (gHead ? 1 : 0);
-      if (numHits >= 3 && readHits / total > 0.6 && sc > gScore) {
+      /* A column with no cell at the band floor (2) and no censored cell holds no glucose reading. A Libre
+         export with a blank glucose column left only the all-zero `Record Type` column, and it won on
+         sc 0 > -1. The parser then refused each 0 and named zero readings, not the absent column (Tern
+         batch 100 F3). The floor is the low edge of the band, not the band itself: the band ranks the
+         columns and never vetoes one, so an all-high column stays a candidate. A glucose header still
+         claims the column, because the vendor declared it. */
+      const anyReading = atFloor + censHits > 0 || gHead;
+      if (numHits >= 3 && readHits / total > 0.6 && anyReading && sc > gScore) {
         gScore = sc;
         gCol = c;
       }
