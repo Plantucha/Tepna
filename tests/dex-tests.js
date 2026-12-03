@@ -43033,6 +43033,57 @@
       T.ok('a clean alpha night covers nearly all of its power', a.bandCover > 99, String(a.bandCover));
     });
 
+    group('An EEGDex epoch with a flat or rail span refuses through compute, and every row carries its flat share', 'eegdex · epoch · flat-run', function (T) {
+      var D = env.EEGDSP;
+      if (!D) {
+        T.skip('env.EEGDSP available', 'eegdex-dsp.js is not executed by this lane');
+        return;
+      }
+      /* Tern batch 52 C1 + C3 (EG-2). Six epochs of a mixed rhythm with a little noise, so no two
+         neighbouring samples are equal. Epoch 3 holds 15 s at zero: the Shrike case, where the
+         census counted a flat run and the walk still scored the epoch. Epoch 4 holds 10 s at the
+         declared upper bound. Epoch 1 holds a 0.3 s constant stretch, under the 0.5 s run limit. */
+      var fs = 100,
+        step = D.EPOCH_SEC * fs,
+        nE = 6,
+        x = new Float64Array(nE * step),
+        seed = 7,
+        j;
+      for (j = 0; j < x.length; j++) {
+        seed = (seed * 1103515245 + 12345) % 2147483648;
+        x[j] = 40 * Math.sin((2 * Math.PI * 10 * j) / fs) + 25 * Math.sin((2 * Math.PI * 2.3 * j) / fs) + (seed / 2147483648 - 0.5);
+      }
+      for (j = 3 * step + step / 2; j < 4 * step; j++) x[j] = 0;
+      for (j = 4 * step; j < 4 * step + 10 * fs; j++) x[j] = 200;
+      for (j = step + 1000; j < step + 1030; j++) x[j] = x[step + 1000];
+      var r = D.compute({ samples: x, fs: fs, physMin: -200, physMax: 200 });
+      T.ok('compute returns a night', r && !r.err, JSON.stringify(r && r.err));
+      var h = r.hypnogram;
+      T.eq('∅ a 15 s flat span is a discontinuity: the epoch refuses with its own reason', JSON.stringify([h[3].stage, h[3].absentReason]), JSON.stringify([null, 'flat-run']));
+      T.eq('…and its row carries the flat share the counted run held', h[3].flatShare, 0.5);
+      T.eq('∅ 10 s at the declared bound refuses as a rail run', JSON.stringify([h[4].stage, h[4].absentReason]), JSON.stringify([null, 'rail-run']));
+      T.ok('…and its row carries the rail share', Math.abs(h[4].railShare - 1 / 3) < 0.001, String(h[4].railShare));
+      T.eq('a 0.3 s constant stretch is under the run limit: no refusal from the run rule', h[1].absentReason === 'flat-run' || h[1].absentReason === 'rail-run', false);
+      T.eq('…so its flat share is 0, and a declared range gives a rail share of 0', JSON.stringify([h[1].flatShare, h[1].railShare]), '[0,0]');
+      T.eq(
+        'the spectrum series refuses the same two epochs with the same reasons',
+        JSON.stringify([r.spectra.series[3].reason, r.spectra.series[4].reason, r.spectra.series[3].rel]),
+        JSON.stringify(['flat-run', 'rail-run', null])
+      );
+      T.eq('a series row carries its flat share too', r.spectra.series[3].flatShare, 0.5);
+      /* The clip holds one value, so the census counts it as a flat run and as a rail run. */
+      T.eq('the census counts the same runs the walk refused', JSON.stringify([r.sqCensus.flatRuns, r.sqCensus.railRuns]), '[2,1]');
+      var refused = h.filter(function (row) {
+        return row.absentReason === 'flat-run' || row.absentReason === 'rail-run';
+      }).length;
+      T.eq('each counted flat run in the census has a refused epoch in the walk', refused, r.sqCensus.flatRuns);
+      var nr = D.compute({ samples: x, fs: fs });
+      T.eq('∅ with no declared range the rail share is null, never 0', nr.hypnogram[1].railShare, null);
+      T.eq('…and the rail span is not a rail run then; its 10 s at one value is a flat run', nr.hypnogram[4].absentReason, 'flat-run');
+      T.eq('epochAbsence names a whole flat epoch flat-signal, as before', D.epochAbsence(new Float64Array(step), 0, step, fs), 'flat-signal');
+      T.eq('epochBands refuses the epoch with the flat span', D.epochBands(x, 3 * step, 4 * step, fs), null);
+    });
+
     /* ── THE OVERNIGHT SIMULATOR (owner order 2026-11-14, board #6256 items 1–4 and 8) ─────────
        THE CRITERION IS STATED HERE, BEFORE ANY NUMBER BELOW, because a threshold read off the data it
        judges is `UNKNOWN` per §🧾. The stager must beat BOTH halves on the artefactual night:
