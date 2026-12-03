@@ -88,6 +88,7 @@
    "surfaces": {
     "apneaAuthority": "card",
     "confirmedAHI": "card",
+    "confirmedAHIReason": "card",
     "confirmedAHIReportable": "card",
     "consequence": "export-only",
     "contributions": "export-only",
@@ -132,8 +133,9 @@
     }
    },
    "notes": {
-    "confirmedAHI": "the Confirmed apnea index KPI value (integrator-render.js:478, :480) and the finding card headline (:988).",
-    "confirmedAHIReportable": "integrator-render.js:478 decides with it whether the index may be shown at all.",
+    "confirmedAHI": "the Confirmed apnea index KPI value (integrator-render.js:330, :527) and the finding card headline (:1069).",
+    "confirmedAHIReason": "integrator-render.js:331 turns it into the dash's explanation for the KPI subtitle (:529) and the finding card (:1069), and :1114 uses it to say which pool was empty in the device reconciliation.",
+    "confirmedAHIReportable": "integrator-render.js:330 decides with it whether the index may be shown at all.",
     "nullModel": "integrator-render.js:477 reads `belowChance`, and :479 reads `expectedConfirmed` for the below-chance subtitle.",
     "apneaAuthority": "the Device-scored AHI KPI (integrator-render.js:481, :482) and the finding card (:1012, :1013).",
     "overlapHours": "the Confirmed events subtitle, both branches (integrator-render.js:486).",
