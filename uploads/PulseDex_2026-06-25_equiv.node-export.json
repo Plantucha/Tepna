@@ -50,6 +50,7 @@
     "windows": 0,
     "beats": 534,
     "coveragePct": 100,
+    "untimedBeats": 0,
     "timing": {
       "timingSource": "device-only",
       "independent": false,
