@@ -1054,6 +1054,18 @@
   // ════════════════════════════════════════════════════════════════════════
   const TIR_CUT = { vlow: 54, low: 70, high: 180, vhigh: 250 }; // mg/dL consensus 2019
 
+  /* ── ∅ ONE PREDICATE FOR "THIS IS A GLUCOSE READING" (A5) ─────────────────────────────────
+     A CGM reports a concentration, so 0 and every negative number name no reading. The module asked
+     that question in four spellings: `bgRisk` and `adrr` skipped `bg <= 0`, `grade` skipped its
+     log-log domain floor, and the absence gate skipped a non-finite member alone. The panel held the
+     one spelling that let 0 through, so a frame of 288 zero cells published mean 0, GMI 3.3 %, CV 0 %
+     and 100 % time below 54, while `lbgi` and `grade` read null over the same readings. This is now
+     the single spelling. The GRADE domain floor stays beside it, because 1 mmol/L is that formula's
+     own limit and not an absence test. */
+  function _gIsReading(v) {
+    return typeof v === 'number' && Number.isFinite(v) && v > 0;
+  }
+
   function coreMetrics(vals, outOfRange) {
     /* §∅ — the panel is computed over MEASURED readings only. The old body fed every entry to the
        TIR loop (`null < 54` is true, so ten nulls read as 100 % time below range) and divided by
@@ -1069,10 +1081,15 @@
       nAbove = oor && oor.above > 0 ? oor.above : 0;
     const all = vals || [];
     const meas = [];
+    /* ∅ A5 — a finite non-positive member is neither a reading nor an absence, so it rides its own
+       count. `nAbsent` keeps its meaning: the members that carried no number at all. */
+    let nNonPositive = 0;
     for (let i = 0; i < all.length; i++) {
-      if (typeof all[i] === 'number' && Number.isFinite(all[i])) meas.push(all[i]);
+      const v = all[i];
+      if (_gIsReading(v)) meas.push(v);
+      else if (typeof v === 'number' && Number.isFinite(v)) nNonPositive++;
     }
-    const nAbsent = all.length - meas.length;
+    const nAbsent = all.length - meas.length - nNonPositive;
     if (!meas.length) {
       return {
         mean: null,
@@ -1095,7 +1112,8 @@
         nBelow,
         nAbove,
         nAbsent,
-        reason: 'no-readings'
+        nNonPositive,
+        reason: nNonPositive ? 'no-positive-readings' : 'no-readings'
       };
     }
     vals = meas;
@@ -1147,6 +1165,7 @@
       nBelow,
       nAbove,
       nAbsent,
+      nNonPositive,
       reason: null
     };
   }
@@ -1248,7 +1267,7 @@
       rh = 0,
       n = 0;
     for (const bg of vals) {
-      if (bg <= 0) continue;
+      if (!_gIsReading(bg)) continue;
       const f = 1.509 * (Math.pow(Math.log(bg), 1.084) - 5.381);
       const r = 10 * f * f;
       if (f < 0) rl += r;
@@ -1300,7 +1319,9 @@
       eu = 0,
       hyper = 0;
     for (const bg of vals) {
+      if (!_gIsReading(bg)) continue;
       const mmol = bg / MGDL_PER_MMOL;
+      // the GRADE log-log domain floor, not an absence test: the formula has no value under 1 mmol/L
       if (mmol <= 1) continue;
       let g = 425 * Math.pow(Math.log10(Math.log10(mmol)) + 0.16, 2);
       if (!isFinite(g)) continue;
@@ -1328,7 +1349,7 @@
       for (const i of cells) {
         if (!_ana(c, i)) continue;
         const bg = c.gV[i];
-        if (bg <= 0) continue;
+        if (!_gIsReading(bg)) continue;
         const f = 1.509 * (Math.pow(Math.log(bg), 1.084) - 5.381);
         const r = 10 * f * f;
         if (f < 0) lrMax = Math.max(lrMax, r);
@@ -1922,17 +1943,22 @@
      now throws where it used to publish a fabricated zero.
      `parseCSV` never carried the defect: it drops a non-numeric glucose cell and a stamp it cannot
      place, and counts both in `rowsDropped`. A CSV-fed `nAbsentIn` of 0 says this function found every
-     member finite — never that the file held no absence. */
+     member finite — never that the file held no absence.
+     A5 (2026-12-03) adds the second arm: a FINITE non-positive reading leaves here too, because a
+     concentration of 0 mg/dL names no glucose. `_gNumCell` accepts a `0` cell as a number, so the
+     parser kept it with `rowsDropped.value` 0 and the panel computed over it. It rides its own count,
+     `nNonPositiveIn`, and never `nAbsentIn`: the file did carry a cell there. */
   function _gdDropAbsent(frame) {
     const tIn = frame && Array.isArray(frame.tMs) ? frame.tMs : null;
     const vIn = frame && Array.isArray(frame.vMgdl) ? frame.vMgdl : null;
     // Not a parallel-array frame: this function examined nothing, so the count is null, never 0.
-    if (!tIn || !vIn) return { frame: frame, nAbsentIn: null };
+    if (!tIn || !vIn) return { frame: frame, nAbsentIn: null, nNonPositiveIn: null };
     const T = [],
       V = [];
     // Two arrays of different length have lost the pairing for the excess members. Those are absent
     // readings too, not a short record — count them rather than truncating in silence.
     let nAbsentIn = Math.abs(tIn.length - vIn.length);
+    let nNonPositiveIn = 0;
     const n = Math.min(tIn.length, vIn.length);
     for (let i = 0; i < n; i++) {
       const t = tIn[i],
@@ -1941,11 +1967,16 @@
         nAbsentIn++;
         continue;
       }
+      // A5 — a finite 0 or a negative concentration leaves here, under its own count
+      if (!_gIsReading(v)) {
+        nNonPositiveIn++;
+        continue;
+      }
       T.push(t);
       V.push(v);
     }
-    if (nAbsentIn === 0) return { frame: frame, nAbsentIn: 0 };
-    return { frame: { ...frame, tMs: T, vMgdl: V }, nAbsentIn: nAbsentIn };
+    if (nAbsentIn === 0 && nNonPositiveIn === 0) return { frame: frame, nAbsentIn: 0, nNonPositiveIn: 0 };
+    return { frame: { ...frame, tMs: T, vMgdl: V }, nAbsentIn: nAbsentIn, nNonPositiveIn: nNonPositiveIn };
   }
 
   function analyze(parsed, progress, opts) {
@@ -2030,6 +2061,10 @@
          which is a frame that is not two parallel arrays. See `_gdDropAbsent` for why a CSV-fed 0
          does not describe the file. */
       nAbsentIn: _ab.nAbsentIn,
+      /* §∅ A5 — the finite non-positive readings this function dropped. 0 means it looked and found
+         every reading positive; `null` means it could not look. Separate from `nAbsentIn`, because a
+         0 cell is a cell the file held. */
+      nNonPositiveIn: _ab.nNonPositiveIn,
       // null when the frame came from a producer that does not count rows (only `parseCSV` does)
       rowsDropped: frame.rowsDropped || null,
       outOfRange:
@@ -2567,6 +2602,8 @@
         outOfRange: r.outOfRange || null,
         warmedOver: r.warmedOver || null,
         warmupWears: r.warmupWears,
+        // §∅ A5 — readings of 0 or less, dropped at the absence gate. null = the producer never looked.
+        nNonPositiveIn: r.nNonPositiveIn != null ? r.nNonPositiveIn : null,
         rowsDropped: r.rowsDropped || null,
         outOfRangeNote:
           'Low / High cells, where the sensor reported a glucose outside its measuring range. They count as active time and as time below 54 / above 250 mg/dL, and they carry no value: min is null under a Low and max is null under a High, and mean, SD, CV and GMI are over the numeric readings alone. LBGI, HBGI, ADRR and the dawn rise are floors when a Low or a High sits in their window. A cell inside a suppressed warm-up hour is counted in warmedOver instead of here: it is out of the time-below share on purpose, and the file still held it.',
@@ -2911,6 +2948,8 @@
         events: events.length,
         // §∅ — the absence the input carried, beside the coverage below. `null` = not examined.
         nAbsentIn: r.nAbsentIn != null ? r.nAbsentIn : null,
+        // §∅ A5 — the non-positive readings the absence gate dropped. null = not examined.
+        nNonPositiveIn: r.nNonPositiveIn != null ? r.nNonPositiveIn : null,
         // rows the CSV parser read and could not use; null when this frame did not come from it
         rowsDropped: r.rowsDropped || null,
         // Low / High cells: below / above the sensor range, with no value. null = the producer never looked.
@@ -3153,6 +3192,8 @@
     TIR_CUT,
     MGDL_PER_MMOL,
     _mean: mean,
+    // exposed for the §∅ A5 group: the one predicate that decides whether a number is a reading
+    _isReading: _gIsReading,
     _std: std,
     _median: median,
     _quantile: quantile,

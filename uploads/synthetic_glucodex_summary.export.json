@@ -73,6 +73,7 @@
       "aboveMin": 0
     },
     "warmupWears": 0,
+    "nNonPositiveIn": 0,
     "rowsDropped": {
       "value": 0,
       "stamp": 0
