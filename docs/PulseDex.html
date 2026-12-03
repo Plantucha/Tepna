@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="f0a889f69c35" data-compute-hash="6291e4347e99"><head>
+<html lang="en" data-manifest-hash="70434832b2c6" data-compute-hash="d16beca1d8cc"><head>
 <!--
   PulseDex.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6YANY+MsJpTxdGuAR5SON7eQjiBGY7bbKMKM/Bwg/k0=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-Neb9Ao2fQtw7fSYWHVewqYoeTXN8kk2UZU1P1gbePQQ=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Uh5382E++cpj6yleTAC5NlVxoP0AXl/385iBbTIw3T0=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-hy7Fipv/9+q3vmApVK/TMa/MMqSC2g7iX6y/i0Of9FM=' 'sha256-odWNP3A45HPWdNK0jGlUE+XW4BEm7zHqjx3iczKPBW8=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-q649RTn6nWpJbTMOOMM75A6Ft+ztxhlQv7Lgo7JBB9Y=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0=' 'sha256-xbmeVVbrKAkCqY1uvdal4k8umFkIwBMI/kNR839eFIs=' 'sha256-xmJyJQOFaOJnyVQ6lFOAqbODM4a/npZyVIiGzvn1724='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-4BzFQbcQHzbhPdBrGy+rxgBmQAeWH3XrDpJ1NdCfQbM=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6YANY+MsJpTxdGuAR5SON7eQjiBGY7bbKMKM/Bwg/k0=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-AiVtfioylSdpKnNCD96yCrdZqwK12VUOL+YuD+sZP1w=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-Neb9Ao2fQtw7fSYWHVewqYoeTXN8kk2UZU1P1gbePQQ=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Uh5382E++cpj6yleTAC5NlVxoP0AXl/385iBbTIw3T0=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-kbfSG5AxsWZZ3nUevlrC42KIeFI+t3HaR24CrL0dQ6Q=' 'sha256-odWNP3A45HPWdNK0jGlUE+XW4BEm7zHqjx3iczKPBW8=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0=' 'sha256-xbmeVVbrKAkCqY1uvdal4k8umFkIwBMI/kNR839eFIs='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PulseDex — Raw RR Analyzer · v3.4.0</title>
@@ -9530,11 +9530,12 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
     }
     const wins = [],
       segs = [],
-      seamWins = [];
+      seamWins = [],
+      shortWins = [];
     let nUntimed = 0;
     /* NO FINITE STAMP AT ALL is not a grid with zero windows — it is a grid the node could not place.
        It reports every beat as untimed rather than an empty `wins` a reader would read as "measured". */
-    if (tEnd == null) return { wins, segs, seamWins, nUntimed: N };
+    if (tEnd == null) return { wins, segs, seamWins, shortWins, nUntimed: N };
     const _scan = opts && opts.scan && opts.scan.ok && opts.scan.seams && opts.scan.seams.length ? opts.scan : null;
     const _t0 = opts && opts.t0Ms != null && isFinite(opts.t0Ms) ? +opts.t0Ms : null;
     for (let w0 = 0; w0 <= tEnd; w0 += winSec) {
@@ -9558,11 +9559,29 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
       if (seg.length >= 20) {
         // need enough beats for a valid window
         const m = mean(seg);
-        wins.push({ tMin: +(w0 / 60).toFixed(1), hr: +(60000 / m).toFixed(1), rmssd: +rmssd(seg).toFixed(1), sdnn: _pdOrNull(std(seg), 1), pnn: +pnn50(seg).toFixed(1), meanRR: +m.toFixed(1) });
+        /* `measuredSec` IS THE SIGNAL THE WINDOW HOLDS (Tern batch 55, B3): the sum of its intervals.
+           A window passes on a beat COUNT, so 20 beats at 900 ms publish a row over 18 s of a 300 s
+           window. The row now states that span beside its metrics; no floor is set here. */
+        let _ms = 0;
+        for (const v of seg) _ms += v;
+        wins.push({
+          tMin: +(w0 / 60).toFixed(1),
+          hr: +(60000 / m).toFixed(1),
+          rmssd: +rmssd(seg).toFixed(1),
+          sdnn: _pdOrNull(std(seg), 1),
+          pnn: +pnn50(seg).toFixed(1),
+          meanRR: +m.toFixed(1),
+          measuredSec: +(_ms / 1000).toFixed(1)
+        });
         segs.push(seg);
+      } else {
+        /* A WINDOW UNDER THE BEAT GATE IS LISTED WITH ITS REASON (B4), in the shape `seamWins` uses.
+           19 measured beats and no beat at all are different facts: the first is `short-window`, the
+           second is `no-beats`, and `beats` carries the count. */
+        shortWins.push({ tMin: +(w0 / 60).toFixed(1), reason: seg.length ? 'short-window' : 'no-beats', beats: seg.length });
       }
     }
-    return { wins, segs, seamWins, nUntimed };
+    return { wins, segs, seamWins, shortWins, nUntimed };
   }
 
   // ─── SIMPLE SVG LINE CHART (no external libs, x in minutes) ──────────────────
@@ -9815,10 +9834,15 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
     return { vals: keptV, tsMs: keptT, nAbsent: vals.length - keptV.length };
   }
 
+  /** A count that was measured, or null. @param {*} v @returns {number|null} */
+  function _pdCount(v) {
+    return typeof v === 'number' && isFinite(v) && v >= 0 ? v : null;
+  }
+
   function _pdNormalizeRRInput(input) {
     if (Array.isArray(input)) {
       const d = _pdDropAbsent(input, null);
-      return { vals: d.vals, tsMs: null, t0Ms: null, offsetMin: null, nAbsentIn: d.nAbsent };
+      return { vals: d.vals, tsMs: null, t0Ms: null, offsetMin: null, nAbsentIn: d.nAbsent, nBlocked: null };
     }
     if (input && typeof input === 'object') {
       const vals = input.intervals || input.vals || null;
@@ -9833,13 +9857,16 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
             vals: _d.vals,
             tsMs: _d.tsMs,
             nAbsentIn: _d.nAbsent,
+            /* The parser's device-blocked count (B5). null when the caller carried none: a bare
+               interval list never passed the parser, so nothing measured a count for it (§∅). */
+            nBlocked: _pdCount(input.nBlocked),
             t0Ms: input.t0Ms != null ? input.t0Ms : null,
             offsetMin: input.offsetMin != null ? input.offsetMin : null
           },
           input._seamsSidecar || input.seamsSidecar || null
         );
     }
-    return { vals: null, tsMs: null, t0Ms: null, offsetMin: null, nAbsentIn: null };
+    return { vals: null, tsMs: null, t0Ms: null, offsetMin: null, nAbsentIn: null, nBlocked: null };
   }
 
   // Pure reproduction of the EXPORT-relevant subset of calculate(): artifact-clean
@@ -10149,6 +10176,7 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
          distribution scan and the windows it refused. */
       clockSeamScan: seamSummary(_seamScan),
       clockSeamWindows: win && win.seamWins && win.seamWins.length ? win.seamWins : null,
+      shortWindows: win && win.shortWins && win.shortWins.length ? win.shortWins : null,
       contentId: _cid,
       mode,
       modeLabel: MODE_LABEL[mode] || mode,
@@ -10180,6 +10208,7 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
          cleaner ran, so a consumer can tell 610 beats out of 610 from 610 out of 900. It is null, not
          0, when the input carried no array to count (§∅: a number that was not measured is not 0). */
       nAbsentIn: f.nAbsentIn != null ? f.nAbsentIn : null,
+      nBlocked: f.nBlocked != null ? f.nBlocked : null,
       windows: win ? win.wins : null,
       meanRR: +meanRR.toFixed(1),
       hr,
@@ -10343,7 +10372,8 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
         rmssd: _pdEpNz(w.rmssd),
         sdnn: _pdEpNz(w.sdnn),
         pnn50: _pdEpNz(w.pnn),
-        meanRR: _pdEpNz(w.meanRR)
+        meanRR: _pdEpNz(w.meanRR),
+        measuredSec: _pdEpNz(w.measuredSec)
       }));
     return {
       kernel: opts.kernel ? { version: opts.kernel.VERSION, hash: opts.kernel.HASH } : null,
@@ -10362,7 +10392,13 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
            these, so a `null` here names a result object from neither — never a clean record. */
         artifactPct: r.artifactPct ?? null,
         nArtifact: r.nArtifact ?? null,
+        /* B5: the two removals BEFORE the cleaner, named by where each happened. `nBlocked` is the
+           device's own invalid flag, counted by the parser; `nAbsent` is the non-finite members the
+           boundary dropped. null means that no step measured the count, never a clean record. */
+        nBlocked: r.nBlocked ?? null,
+        nAbsent: r.nAbsentIn ?? null,
         ...(r.clockSeamWindows ? { clockSeamWindows: r.clockSeamWindows } : {}),
+        ...(r.shortWindows ? { shortWindows: r.shortWindows } : {}),
         /* FOLLOWUPS-II §1 — `durationMin` is kept for the envelope consumers that already read it
            (`adaptEnvelopeNode`), and these three say what it actually IS. `spanMin` null ⇒ the stream
            carries no wall clock, so it has no envelope and `coveragePct` is null too: absent, not 100. */
@@ -12406,7 +12442,28 @@ Object.assign(window, {
     metricsDef.forEach((m) => {
       const series = items.map((x, i) => ({ x: i, t: x.t0, v: _safe(m.get(x.it)), w: weights[i] })).filter((p) => p.v != null);
       const st = CN(series, { good: m.goodDirection || 'up' }); // ← local node math, untouched
-      metrics[m.id] = _shapeMetric(m, st, _refusals(m, items), series.length ? series[series.length - 1] : null);
+      /* A4 (Tern batch 76) — the sort above puts an undated item LAST, and every node engine takes
+         its last point as the subject of `zLatest` and every earlier point as the baseline. An
+         undated item therefore became the "newest night" of the z and of the headline. The undated
+         item keeps its place in the central statistics and the trend, which read `st`. The z is
+         read from a second engine call on the same points, with the undated ones moved to the
+         front: they stay in the baseline, and the newest DATED item is the subject. With no dated
+         item there is no newest night, so the z is null with the reason `no-dated-item`. */
+      let zSt = st,
+        zLast = series.length ? series[series.length - 1] : null,
+        zReason = null;
+      if (zLast && zLast.t == null) {
+        const dated = series.filter((p) => p.t != null);
+        if (dated.length) {
+          zSt = CN(series.filter((p) => p.t == null).concat(dated), { good: m.goodDirection || 'up' });
+          zLast = dated[dated.length - 1];
+        } else {
+          zSt = { zLatest: null, baselineMean: null, baselineSd: null, zSaturated: false };
+          zLast = null;
+          zReason = 'no-dated-item';
+        }
+      }
+      metrics[m.id] = _shapeMetric(m, st, _refusals(m, items), zLast, zSt, zReason);
     });
 
     // ── series block (raw provenance for the Integrator to re-align/re-derive) ──
@@ -12426,6 +12483,13 @@ Object.assign(window, {
     });
 
     // ── ranked headline callouts (|z| × significance) ──
+    // A4 (Tern batch 76) — the newest night is the newest DATED item; undated items sort last.
+    let newestDated = -1;
+    for (let i = n - 1; i >= 0; i--)
+      if (items[i].t0 != null) {
+        newestDated = i;
+        break;
+      }
     const cand = [];
     metricsDef.forEach((m) => {
       const M = metrics[m.id];
@@ -12434,7 +12498,7 @@ Object.assign(window, {
       /* A1 (Tern batch 63) — the z describes the LAST item that holds this metric, which need not
          be the newest item. The callout reads as the newest night, so it fires only when the z
          item IS the newest item. An older z stays in `baseline` with its own `zItem`/`zT0Ms`. */
-      if (z != null && Math.abs(z) >= DexKernel.K.Z_HEADLINE && M.baseline.zItem === n - 1) {
+      if (z != null && Math.abs(z) >= DexKernel.K.Z_HEADLINE && M.baseline.zItem === newestDated) {
         /* §∅ — AT the clamp bound the published z is a FLOOR on |z|, not the ratio (residue
            `2026-11-11-crossnight-z-prints-a-saturated-clamp`). A headline callout is the loudest
            surface in the envelope, so it carries the inequality rather than a bare sigma. */
@@ -12515,8 +12579,10 @@ Object.assign(window, {
   }
 
   // map a raw crossNight() stats object → the contract's nested metric shape
-  function _shapeMetric(m, st, refused, last) {
+  function _shapeMetric(m, st, refused, last, zSt, zReason) {
     st = st || {};
+    // A4 (Tern batch 76) — the baseline and its z may come from the dated-subject engine call.
+    const zs = zSt || st;
     const zFlag = ((z) => {
       if (z == null) return null;
       if (z <= -2) return 'below-2sigma';
@@ -12524,7 +12590,7 @@ Object.assign(window, {
       if (z <= -1) return 'below-1sigma';
       if (z >= 1) return 'above-1sigma';
       return null;
-    })(st.zLatest);
+    })(zs.zLatest);
     /* A8 (Tern batch 63) — an engine answer with no `n` read `n: 0` and a `stable` trend. An absent
        count is `null`, and a trend over an absent count is `insufficient`. */
     const label = st.n == null || st.n < MK_MIN_N ? 'insufficient' : st.trendLabel || 'stable';
@@ -12559,19 +12625,21 @@ Object.assign(window, {
       change,
       baseline: {
         window: st.n != null && st.n > 1 ? 'prior-' + (st.n - 1) : null,
-        mean: _safe(st.baselineMean),
-        sd: _safe(st.baselineSd),
-        zLatest: st.zLatest != null ? st.zLatest : null,
+        mean: _safe(zs.baselineMean),
+        sd: _safe(zs.baselineSd),
+        zLatest: zs.zLatest != null ? zs.zLatest : null,
         /* A1 (Tern batch 63) — the item the z describes: the last item that holds this metric. It
            is not always the newest item, so the z names its own item and stamp. */
-        zItem: st.zLatest != null && last ? last.x : null,
-        zT0Ms: st.zLatest != null && last ? _safe(last.t) : null,
+        zItem: zs.zLatest != null && last ? last.x : null,
+        zT0Ms: zs.zLatest != null && last ? _safe(last.t) : null,
         // §∅ — the projection above is HAND-PICKED, so the saturation flag is invisible to every
         // export consumer until it is named here beside the number it qualifies.
-        zSaturated: !!st.zSaturated,
+        zSaturated: !!zs.zSaturated,
         flag: zFlag
       }
     };
+    // A4 — additive, present only when the z refused for want of a dated item.
+    if (zReason) out.baseline.zReason = zReason;
     // IN-2 — present only when the definition carries `reason`; see `_refusals`.
     if (refused) out.refused = refused;
     return out;
@@ -16438,6 +16506,10 @@ altitude factor then sat at 1 without saying whether a height was entered at all
     untimedWindowBeats: win ? win.nUntimed : null,
     artifactPct: clean.pct,
     nArtifact: clean.nArt,
+    /* B5: the parser's device-blocked count travels to the export. This road parses text, and the
+       parser emits finite intervals only, so no boundary drop is measured here (null, §∅). */
+    nBlocked: typeof parsed.nBlocked === 'number' && isFinite(parsed.nBlocked) ? parsed.nBlocked : null,
+    shortWindows: win && win.shortWins && win.shortWins.length ? win.shortWins : null,
     health,
     nWindows: win ? win.wins.length : 0,
     windows: win ? win.wins : null,

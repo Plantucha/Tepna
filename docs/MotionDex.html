@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="5b163cc7cbd2" data-compute-hash="f096461a6ae2">
+<html lang="en" data-manifest-hash="94f8c5e2d87e" data-compute-hash="839abe93338f">
 <head>
 <!--
   MotionDex.src.html — Tepna
@@ -12,7 +12,7 @@
 <!-- CSP: browser-enforces the no-network invariant. connect-src 'none' blocks every outbound request;
      script-src is STRICT ('self' + per-inline-script sha256, NO 'unsafe-inline'). MotionDex ships zero
      inline scripts (all init lives in motiondex-app.js), so the hash list is empty by construction. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-HpOhkY6OqQnGijJYgmWCWtbmKNen6FzhlU1Z4v2bEMA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eT2g4kGB+h49Xs4A5ZSVW3x7q1Np+KR3n4sWSMbA4Jg=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-hy7Fipv/9+q3vmApVK/TMa/MMqSC2g7iX6y/i0Of9FM=' 'sha256-oI3TPO0THmY7rdfyfZHJQ2NhveTVnTmjUhOeKM7jHro=' 'sha256-odWNP3A45HPWdNK0jGlUE+XW4BEm7zHqjx3iczKPBW8=' 'sha256-r0Pgup+rb8bic6TuP/hONbG9l91VUa9ang6aWZrcvA4=' 'sha256-yGiWN8RlPgsIc8wYmSD8pXkxnQJHE2qF99mEZ4jsgl8='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-HpOhkY6OqQnGijJYgmWCWtbmKNen6FzhlU1Z4v2bEMA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eT2g4kGB+h49Xs4A5ZSVW3x7q1Np+KR3n4sWSMbA4Jg=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-kbfSG5AxsWZZ3nUevlrC42KIeFI+t3HaR24CrL0dQ6Q=' 'sha256-oI3TPO0THmY7rdfyfZHJQ2NhveTVnTmjUhOeKM7jHro=' 'sha256-odWNP3A45HPWdNK0jGlUE+XW4BEm7zHqjx3iczKPBW8=' 'sha256-r0Pgup+rb8bic6TuP/hONbG9l91VUa9ang6aWZrcvA4=' 'sha256-yGiWN8RlPgsIc8wYmSD8pXkxnQJHE2qF99mEZ4jsgl8='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>MotionDex — Motion / IMU Analyzer · v3.4.0</title>
@@ -6878,7 +6878,28 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
     metricsDef.forEach((m) => {
       const series = items.map((x, i) => ({ x: i, t: x.t0, v: _safe(m.get(x.it)), w: weights[i] })).filter((p) => p.v != null);
       const st = CN(series, { good: m.goodDirection || 'up' }); // ← local node math, untouched
-      metrics[m.id] = _shapeMetric(m, st, _refusals(m, items), series.length ? series[series.length - 1] : null);
+      /* A4 (Tern batch 76) — the sort above puts an undated item LAST, and every node engine takes
+         its last point as the subject of `zLatest` and every earlier point as the baseline. An
+         undated item therefore became the "newest night" of the z and of the headline. The undated
+         item keeps its place in the central statistics and the trend, which read `st`. The z is
+         read from a second engine call on the same points, with the undated ones moved to the
+         front: they stay in the baseline, and the newest DATED item is the subject. With no dated
+         item there is no newest night, so the z is null with the reason `no-dated-item`. */
+      let zSt = st,
+        zLast = series.length ? series[series.length - 1] : null,
+        zReason = null;
+      if (zLast && zLast.t == null) {
+        const dated = series.filter((p) => p.t != null);
+        if (dated.length) {
+          zSt = CN(series.filter((p) => p.t == null).concat(dated), { good: m.goodDirection || 'up' });
+          zLast = dated[dated.length - 1];
+        } else {
+          zSt = { zLatest: null, baselineMean: null, baselineSd: null, zSaturated: false };
+          zLast = null;
+          zReason = 'no-dated-item';
+        }
+      }
+      metrics[m.id] = _shapeMetric(m, st, _refusals(m, items), zLast, zSt, zReason);
     });
 
     // ── series block (raw provenance for the Integrator to re-align/re-derive) ──
@@ -6898,6 +6919,13 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
     });
 
     // ── ranked headline callouts (|z| × significance) ──
+    // A4 (Tern batch 76) — the newest night is the newest DATED item; undated items sort last.
+    let newestDated = -1;
+    for (let i = n - 1; i >= 0; i--)
+      if (items[i].t0 != null) {
+        newestDated = i;
+        break;
+      }
     const cand = [];
     metricsDef.forEach((m) => {
       const M = metrics[m.id];
@@ -6906,7 +6934,7 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
       /* A1 (Tern batch 63) — the z describes the LAST item that holds this metric, which need not
          be the newest item. The callout reads as the newest night, so it fires only when the z
          item IS the newest item. An older z stays in `baseline` with its own `zItem`/`zT0Ms`. */
-      if (z != null && Math.abs(z) >= DexKernel.K.Z_HEADLINE && M.baseline.zItem === n - 1) {
+      if (z != null && Math.abs(z) >= DexKernel.K.Z_HEADLINE && M.baseline.zItem === newestDated) {
         /* §∅ — AT the clamp bound the published z is a FLOOR on |z|, not the ratio (residue
            `2026-11-11-crossnight-z-prints-a-saturated-clamp`). A headline callout is the loudest
            surface in the envelope, so it carries the inequality rather than a bare sigma. */
@@ -6987,8 +7015,10 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
   }
 
   // map a raw crossNight() stats object → the contract's nested metric shape
-  function _shapeMetric(m, st, refused, last) {
+  function _shapeMetric(m, st, refused, last, zSt, zReason) {
     st = st || {};
+    // A4 (Tern batch 76) — the baseline and its z may come from the dated-subject engine call.
+    const zs = zSt || st;
     const zFlag = ((z) => {
       if (z == null) return null;
       if (z <= -2) return 'below-2sigma';
@@ -6996,7 +7026,7 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
       if (z <= -1) return 'below-1sigma';
       if (z >= 1) return 'above-1sigma';
       return null;
-    })(st.zLatest);
+    })(zs.zLatest);
     /* A8 (Tern batch 63) — an engine answer with no `n` read `n: 0` and a `stable` trend. An absent
        count is `null`, and a trend over an absent count is `insufficient`. */
     const label = st.n == null || st.n < MK_MIN_N ? 'insufficient' : st.trendLabel || 'stable';
@@ -7031,19 +7061,21 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
       change,
       baseline: {
         window: st.n != null && st.n > 1 ? 'prior-' + (st.n - 1) : null,
-        mean: _safe(st.baselineMean),
-        sd: _safe(st.baselineSd),
-        zLatest: st.zLatest != null ? st.zLatest : null,
+        mean: _safe(zs.baselineMean),
+        sd: _safe(zs.baselineSd),
+        zLatest: zs.zLatest != null ? zs.zLatest : null,
         /* A1 (Tern batch 63) — the item the z describes: the last item that holds this metric. It
            is not always the newest item, so the z names its own item and stamp. */
-        zItem: st.zLatest != null && last ? last.x : null,
-        zT0Ms: st.zLatest != null && last ? _safe(last.t) : null,
+        zItem: zs.zLatest != null && last ? last.x : null,
+        zT0Ms: zs.zLatest != null && last ? _safe(last.t) : null,
         // §∅ — the projection above is HAND-PICKED, so the saturation flag is invisible to every
         // export consumer until it is named here beside the number it qualifies.
-        zSaturated: !!st.zSaturated,
+        zSaturated: !!zs.zSaturated,
         flag: zFlag
       }
     };
+    // A4 — additive, present only when the z refused for want of a dated item.
+    if (zReason) out.baseline.zReason = zReason;
     // IN-2 — present only when the definition carries `reason`; see `_refusals`.
     if (refused) out.refused = refused;
     return out;
