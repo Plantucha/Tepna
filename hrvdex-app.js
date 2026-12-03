@@ -77,6 +77,7 @@ function loadPasted() {
   // Paste is an import too → additive (a leading { or [ means a pasted ECGDex/Ganglior JSON).
   const head = text.replace(/^\uFEFF/, '').trimStart();
   if ((head[0] === '{' || head[0] === '[') && _hrvMaybeReview(text)) return; // SELF-INGEST: HRVDex-own export → review
+  _hrvLeaveReviewMode(); // A3 — a pasted non-review import clears the card too
   if ((head[0] === '{' || head[0] === '[') && typeof ingestGangliorJSON === 'function') ingestGangliorJSON(text, {});
   else parseCSV(text, {});
 }
@@ -116,6 +117,10 @@ function processFile(file) {
       } catch (_r) {}
       return;
     } // SELF-INGEST review
+    /* ∅ Shrike A3 — a drop that is NOT an HRVDex export used to render its rows UNDER the review
+       card of the previous file, so a reader read one file's table beside another file's review.
+       The import leaves review mode first, as GlucoDex does. */
+    _hrvLeaveReviewMode();
     if (looksJSON && typeof ingestGangliorJSON === 'function') ingestGangliorJSON(text, {});
     else parseCSV(text, {});
     try {
@@ -206,7 +211,16 @@ function _hrvInjectReviewCSS() {
     '.hrvrv-none{font-size:13px;color:var(--text3,#5E7187);font-style:italic;padding:6px 2px}' +
     '.hrvrv-disc{margin-top:20px;padding-top:14px;border-top:1px solid var(--border,#1f2e45);font-size:11px;line-height:1.55;color:var(--text3,#5E7187)}' +
     '.hrvrv-disc .dxl{font-weight:700;color:var(--text2,#9FB0C3)}' +
-    '@media print{body > *:not(#hrvReviewCard){display:none !important} #hrvReviewCard .hrvrv-print{display:none !important}}';
+    /* ∅ Shrike A1 — the old rule was `body > *:not(#hrvReviewCard)`, and the card is not a child of
+       `body`: the chain is body > .app-shell > main > #hrvReviewCard. So the selector matched
+       `.app-shell` and printed a blank page, the card included. The rule now hides the non-keepers at
+       EVERY level of that chain: `_hrvMarkPrintChain` marks each ancestor up to (not including) body
+       as `.hrvrv-print-keep` and the card itself as `.hrvrv-print-card`. The card is deliberately NOT
+       a keeper, so the second selector never reaches inside it. */
+    '@media print{' +
+    'body.hrvrv-reviewing > *:not(.hrvrv-print-keep){display:none !important}' +
+    'body.hrvrv-reviewing .hrvrv-print-keep > *:not(.hrvrv-print-keep):not(.hrvrv-print-card){display:none !important}' +
+    '#hrvReviewCard .hrvrv-print{display:none !important}}';
   var st = document.createElement('style');
   st.id = 'hrv-selfingest-css';
   st.textContent = css;
@@ -384,6 +398,68 @@ function hrvReviewView(review) {
     '</div></div>';
   return h;
 }
+/* Review mode is a MODE, and three surfaces read it: the print rule (A1), the export buttons (A2)
+   and the next import (A3). It lives in one flag so no surface can disagree with another. */
+var _hrvReviewing = false;
+var _hrvBarBeforeReview = null;
+function _hrvMarkPrintChain(host) {
+  if (!host || typeof document === 'undefined') return 0;
+  _hrvClearPrintChain();
+  host.classList.add('hrvrv-print-card');
+  var n = host.parentNode;
+  var marked = 0;
+  while (n && n.nodeType === 1 && n !== document.body) {
+    n.classList.add('hrvrv-print-keep');
+    marked += 1;
+    n = n.parentNode;
+  }
+  if (document.body) document.body.classList.add('hrvrv-reviewing');
+  return marked;
+}
+function _hrvClearPrintChain() {
+  if (typeof document === 'undefined') return 0;
+  var k = document.querySelectorAll ? document.querySelectorAll('.hrvrv-print-keep,.hrvrv-print-card') : [];
+  for (var i = 0; i < k.length; i += 1) {
+    k[i].classList.remove('hrvrv-print-keep');
+    k[i].classList.remove('hrvrv-print-card');
+  }
+  if (document.body) document.body.classList.remove('hrvrv-reviewing');
+  return k.length;
+}
+/* ∅ Shrike A2 — the export buttons stayed live under the review card and wrote the OLD ledger, which
+   a reader read as the export of the file on screen. The bar goes away while the card shows, and its
+   prior state is remembered so a later import or Clear restores exactly what was there. */
+function _hrvEnterReviewMode(host) {
+  _hrvReviewing = true;
+  _hrvMarkPrintChain(host);
+  if (typeof document === 'undefined') return false;
+  var eb = document.getElementById('exportBar');
+  if (!eb) return false;
+  if (!_hrvBarBeforeReview) _hrvBarBeforeReview = { show: eb.classList.contains('show'), display: eb.style.display };
+  eb.classList.remove('show');
+  eb.style.display = 'none';
+  return true;
+}
+function _hrvLeaveReviewMode() {
+  _hrvReviewing = false;
+  _hrvClearPrintChain();
+  if (typeof document === 'undefined') return false;
+  if (typeof hrvClearReviewCard === 'function') hrvClearReviewCard(document.getElementById('hrvReviewCard'));
+  var eb = document.getElementById('exportBar');
+  if (eb && _hrvBarBeforeReview) {
+    eb.style.display = _hrvBarBeforeReview.display;
+    if (_hrvBarBeforeReview.show) eb.classList.add('show');
+  }
+  _hrvBarBeforeReview = null;
+  return true;
+}
+/* The bar is gone in review mode, so this covers the route the bar does not: a console call or a
+   keyboard action. It REFUSES and names the reason — it never writes a file of the wrong ledger. */
+function _hrvExportRefusedInReview(what) {
+  if (!_hrvReviewing) return false;
+  if (typeof setStatus === 'function') setStatus('Refused ' + what + ' \u2014 review mode: the page shows a loaded export, not this browser\u2019s measurement ledger. Clear the review first.');
+  return true;
+}
 function hrvRenderReview(review) {
   if (typeof document === 'undefined' || !review) return;
   _hrvInjectReviewCSS();
@@ -396,6 +472,7 @@ function hrvRenderReview(review) {
   }
   host.innerHTML = hrvReviewView(review);
   host.style.display = '';
+  _hrvEnterReviewMode(host);
   try {
     window.scrollTo(0, 0);
   } catch {}
@@ -425,6 +502,7 @@ function csvDoc(rows) {
 
 /* ===== EXPORT CSV ===== */
 function exportCSV() {
+  if (_hrvExportRefusedInReview('the CSV export')) return;
   const rows = getFilteredRows();
   const keys = TABLE_COLS.filter((c) => c.key !== '_date').map((c) => c.key);
   const out = [['Date', ...TABLE_COLS.filter((c) => c.key !== '_date').map((c) => c.label)]];
@@ -464,6 +542,7 @@ function _hrvClickAndRevoke(a) {
 
 // JSONL export — one JSON object per measurement (AI-friendly, like OxyDex)
 function exportJSONL() {
+  if (_hrvExportRefusedInReview('the JSONL export')) return;
   const rows = getFilteredRows();
   const keys = TABLE_COLS.filter((c) => c.key !== '_date').map((c) => c.key);
   const lines = rows.map(function (r) {
@@ -491,6 +570,7 @@ function exportJSONL() {
 // are now built by the SHARED hrvBuildNodeExport (hrvdex-dsp.js) that HRVDex.compute
 // ALSO uses — so a Unifier/OverDex summary export is byte-identical to this one.
 function exportGanglior() {
+  if (_hrvExportRefusedInReview('the Ganglior bus export')) return;
   // SIGNAL-ADAPTER-FOLLOWUPS-IX §1: the Ganglior BUS export carries the FULL ingested recording
   // (every accumulated measurement, full precision) — NOT the dashboard's getFilteredRows() VIEW,
   // which defaults to the last windowDays (7) + optional morning-only. The window is a HUMAN view
@@ -554,6 +634,7 @@ function clearAll() {
   // A12: empty the surfaces a hidden `mainUI` does not cover — the review card, the hero, the KPI
   // strip, the alerts, the table and every live chart.
   if (typeof hrvClearReviewCard === 'function') hrvClearReviewCard(document.getElementById('hrvReviewCard'));
+  _hrvLeaveReviewMode(); // A1/A2 — the print chain and the export bar belong to the card, so they go with it
   if (typeof hrvClearSurfaces === 'function') hrvClearSurfaces();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }

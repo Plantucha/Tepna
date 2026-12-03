@@ -590,7 +590,9 @@
       /* A7 · :473 — exportGanglior drops the rows the DSP wrote tMs:null for. */
       var seen = null;
       var G = (function () {
-        var code = slice('exportGanglior') + '\nreturn exportGanglior;';
+        /* HV-A1/A2 — exportGanglior now refuses in review mode, so this realm carries the guard
+           and a flag that says the page is NOT in review. Without it the slice throws on the name. */
+        var code = 'var _hrvReviewing = false;\n' + slice('_hrvExportRefusedInReview') + slice('exportGanglior') + '\nreturn exportGanglior;';
         var fakeA = { click: noop };
         var fn = new Function('allRows', 'hrvBuildNodeExport', 'setStatus', 'Blob', 'URL', 'window', 'document', 'exportName', '_hrvClickAndRevoke', code);
         return fn(
@@ -641,6 +643,157 @@
       T.ok('A8 · a completed bar schedules the hide', timers.length === 1 && timers[0].ms === 700, 'timers ' + timers.length);
       if (timers.length) timers[0].fn();
       T.ok('A8 · …and the hide runs', pw.style.display === 'none');
+    });
+
+    /* ── HV-A1 · THE REVIEW-MODE SURFACES (Shrike ABS-hrvdex-app-2 A1/A2/A3) ─────────────────────
+       A1 the print rule hid the very card it meant to keep, because `#hrvReviewCard` is a
+       grandchild of `body` (body > .app-shell > main > #hrvReviewCard) and the rule read
+       `body > *:not(#hrvReviewCard)`. A2 the export buttons stayed live under the review card and
+       wrote the browser's OLD ledger, which a reader read as the export of the file on screen.
+       A3 the card survived the next drop, so one file's table sat under another file's review.
+       The three helpers are SLICED OUT OF THE APP AND RUN against a stub shell that reproduces the
+       real parent chain — a source scan cannot tell a two-deep card from a one-deep one.
+       Tern decisions, board #11915. */
+    group('HRVDex review mode — the print parent chain, the silenced exports and the next drop (Shrike A1/A2/A3)', 'hrvdex-app · review-mode · print · absence', function (T) {
+      var src = (env.sources || {})['hrvdex-app.js'] || '';
+      if (src.length < 1000) {
+        T.skip('hrvdex-app.js readable', 'env.sources entry missing in this lane');
+        return;
+      }
+      function slice(name) {
+        var head = '\nfunction ' + name + '(';
+        var i = src.indexOf(head);
+        var j = i < 0 ? -1 : src.indexOf('\n}\n', i);
+        T.ok('the slice marker is present · ' + name, i >= 0 && j > i, 'moved: ' + head);
+        return i < 0 || j < 0 ? '' : src.slice(i + 1, j + 3);
+      }
+      var ALL = [];
+      function mkEl(id) {
+        var cls = {};
+        var el = {
+          id: id || '',
+          nodeType: 1,
+          style: {},
+          innerHTML: '',
+          parentNode: null,
+          _cls: cls,
+          classList: {
+            add: function (c) {
+              cls[c] = true;
+            },
+            remove: function (c) {
+              delete cls[c];
+            },
+            contains: function (c) {
+              return !!cls[c];
+            }
+          }
+        };
+        ALL.push(el);
+        return el;
+      }
+      /* The REAL chain, read from HRVDex.src.html: the card is two elements below body. */
+      var body = mkEl('');
+      var shell = mkEl('');
+      var main = mkEl('');
+      var card = mkEl('hrvReviewCard');
+      var kid = mkEl('');
+      var bar = mkEl('exportBar');
+      shell.parentNode = body;
+      main.parentNode = shell;
+      card.parentNode = main;
+      kid.parentNode = card;
+      var qsSeen = [];
+      var doc = {
+        body: body,
+        getElementById: function (i) {
+          return i === 'hrvReviewCard' ? card : i === 'exportBar' ? bar : null;
+        },
+        querySelectorAll: function (sel) {
+          qsSeen.push(sel);
+          return ALL.filter(function (el) {
+            return el._cls['hrvrv-print-keep'] || el._cls['hrvrv-print-card'];
+          });
+        }
+      };
+      var said = [];
+      var cleared = [];
+      var H = new Function(
+        'document',
+        'setStatus',
+        'hrvClearReviewCard',
+        'var _hrvReviewing = false;\nvar _hrvBarBeforeReview = null;\n' +
+          slice('_hrvMarkPrintChain') +
+          slice('_hrvClearPrintChain') +
+          slice('_hrvEnterReviewMode') +
+          slice('_hrvLeaveReviewMode') +
+          slice('_hrvExportRefusedInReview') +
+          '\nreturn { enter: _hrvEnterReviewMode, leave: _hrvLeaveReviewMode, mark: _hrvMarkPrintChain, clear: _hrvClearPrintChain, refused: _hrvExportRefusedInReview };'
+      )(
+        doc,
+        function (m) {
+          said.push(m);
+        },
+        function (h) {
+          cleared.push(h ? h.id : null);
+          return !!h;
+        }
+      );
+
+      /* A1 — the chain. Two ancestors below body are marked, the card is marked as the card, and
+         the card's own child is marked NEITHER, so the inner selector never reaches into it. */
+      bar._cls.show = true;
+      bar.style.display = '';
+      T.eq('A1 · entering review mode answers true', H.enter(card), true);
+      var marked = H.mark(card);
+      T.ok('A1 · the chain marks the shell and the main, and stops below body', marked === 2, 'marked: ' + marked);
+      T.ok('A1 · every ancestor up to body is a print keeper', shell.classList.contains('hrvrv-print-keep') && main.classList.contains('hrvrv-print-keep'));
+      T.ok('A1 · body is NOT a keeper — it carries the mode class instead', !body.classList.contains('hrvrv-print-keep') && body.classList.contains('hrvrv-reviewing'));
+      T.ok('A1 · the card is the card, never a keeper', card.classList.contains('hrvrv-print-card') && !card.classList.contains('hrvrv-print-keep'));
+      T.ok('A1 · the card’s own child is unmarked, so the rule never hides the review itself', !kid.classList.contains('hrvrv-print-keep') && !kid.classList.contains('hrvrv-print-card'));
+
+      /* A2 — the bar goes away and its prior state is REMEMBERED, not guessed. */
+      T.eq('A2 · the export bar is hidden while the card shows', bar.style.display, 'none');
+      T.ok('A2 · …and it no longer carries the class that reveals it', !bar.classList.contains('show'));
+      T.ok('A2 · every export refuses, and names review mode as the reason', H.refused('the CSV export') === true && /review mode/.test(said[said.length - 1]), said.join(' | '));
+      T.ok('A2 · the refusal names the export it refused', /the CSV export/.test(said[said.length - 1]), said[said.length - 1]);
+
+      /* A3 — the next drop leaves the mode: the card is emptied and the chain comes off. */
+      var left = H.leave();
+      T.eq('A3 · leaving review mode answers true', left, true);
+      T.eq('A3 · it empties the review card by id', cleared.join(','), 'hrvReviewCard');
+      T.ok(
+        'A3 · no element carries a print mark any more',
+        !shell.classList.contains('hrvrv-print-keep') && !main.classList.contains('hrvrv-print-keep') && !card.classList.contains('hrvrv-print-card')
+      );
+      T.ok('A3 · body leaves the mode too', !body.classList.contains('hrvrv-reviewing'));
+      T.ok('A3 · the export bar is restored to exactly the state it had', bar.style.display === '' && bar.classList.contains('show'), 'display ' + JSON.stringify(bar.style.display));
+      T.ok('A3 · CONTROL · outside review mode nothing refuses', H.refused('the CSV export') === false);
+      T.ok('A3 · the clear asked the DOM for the marks it removes (ANTI-VACUITY)', qsSeen.indexOf('.hrvrv-print-keep,.hrvrv-print-card') >= 0, qsSeen.join(' | '));
+
+      /* A bar that was hidden before the review stays hidden after it — the state is read, never
+         assumed. A restore that always shows the bar would pass the leg above and fail this one. */
+      bar.style.display = 'none';
+      delete bar._cls.show;
+      H.enter(card);
+      H.leave();
+      T.ok('A2 · a bar that was hidden before the review is hidden after it', bar.style.display === 'none' && !bar.classList.contains('show'));
+
+      /* Source shape — the call SITES, which no value leg above can reach. */
+      T.ok(
+        'A1 · the print rule keys on the marked chain',
+        /body\.hrvrv-reviewing > \*:not\(\.hrvrv-print-keep\)/.test(src) && /\.hrvrv-print-keep > \*:not\(\.hrvrv-print-keep\):not\(\.hrvrv-print-card\)/.test(src)
+      );
+      T.ok('A1 · the rule that hid the card is gone (ANTI-VACUITY — the comment still quotes it, so this reads the RULE)', !/print\{body > \*:not\(#hrvReviewCard\)/.test(src));
+      T.ok('A1 · the renderer enters review mode with the card it just filled', /host\.style\.display = '';\s*\n\s*_hrvEnterReviewMode\(host\);/.test(src));
+      T.ok(
+        'A2 · all three exports carry the review-mode refusal',
+        (src.match(/if \(_hrvExportRefusedInReview\(/g) || []).length === 3,
+        'sites: ' + (src.match(/if \(_hrvExportRefusedInReview\(/g) || []).length
+      );
+      T.ok('A3 · the dropped-file path leaves review mode before it ingests', /_hrvLeaveReviewMode\(\);\s*\n\s*if \(looksJSON && typeof ingestGangliorJSON/.test(src));
+      T.ok('A3 · the pasted path leaves it too', /_hrvLeaveReviewMode\(\); \/\/ A3/.test(src));
+      T.ok('A3 · Clear leaves it as well', /_hrvLeaveReviewMode\(\); \/\/ A1\/A2/.test(src));
     });
 
     group('GlucoDex app mutation-kill — the REAL survivors of the 2026-11-30 sweep', 'glucodex-app · mutation-kill · absence-clock', function (T) {
