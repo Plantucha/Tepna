@@ -1,4 +1,9 @@
 {
+  "bag holds no stream": {
+    "expect": "payload",
+    "file": "plant-bag_holds_no_stream.tepna",
+    "sha256": "2aebd238ff56f0cef9cbd1fc2f102efaab8cf6cda4d4defc10f2778afc772746"
+  },
   "consent absent": {
     "expect": null,
     "file": "plant-consent_absent.tepna",
@@ -9,10 +14,20 @@
     "file": "plant-consent_disagrees.tepna",
     "sha256": "27f46535d5ee40a633696a741408e3803b47421aed30f2d6c29112193894371c"
   },
+  "consent outside the two tokens": {
+    "expect": "consent",
+    "file": "plant-consent_outside_the_two_tokens.tepna",
+    "sha256": "b28ed83af54ad5c9d1b1afd6902df9dc7271ecda2967cc75e6c081f66a596616"
+  },
   "flipped byte in one stream": {
     "expect": "manifest:data/synthetic_oxydex_o2ring.csv",
     "file": "plant-flipped_byte_in_one_stream.tepna",
     "sha256": "fbfa045b7680171b4aeadc1439d4cddb97ca8fd9d8956e71d2a5d9ea6e88ad4c"
+  },
+  "tagmanifest omits the manifest": {
+    "expect": "manifest",
+    "file": "plant-tagmanifest_omits_the_manifest.tepna",
+    "sha256": "b4afc81589fff9a4b898540db4fe5018f31eec2ee954243abf30b2fc7eaf6b5a"
   },
   "truncated payload": {
     "expect": "oxum",
@@ -23,5 +38,10 @@
     "expect": "fingerprint",
     "file": "plant-unknown_signing_key.tepna",
     "sha256": "122b92479703fae9147337750a9cd2a0e704b8df76c00178d48c41d43996d0aa"
+  },
+  "unlisted stream with a flipped byte": {
+    "expect": "manifest:data/synthetic_ecgdex_h10.txt",
+    "file": "plant-unlisted_stream_with_a_flipped_byte.tepna",
+    "sha256": "f51a59b09b817092ad5c7844db6b03a787e54d40017018e6e117bcb03476a237"
   }
 }

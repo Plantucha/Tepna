@@ -119821,14 +119821,16 @@
 
     /* ═══ CAPTURE-NIGHT-SEAL phase C — the in-page tepna-seal/1 reader, judged on the SAME bytes ═══
        night-seal.js is the browser twin of tools/verify-seals.mjs and capture-host/unseal.py. Three
-       readers, one committed vector, one set of eight plants: the runner RAN the co-loaded reader
+       readers, one committed vector, one set of twelve plants: the runner RAN the co-loaded reader
        (WebCrypto is promise-only and this harness is synchronous, so `env.sealRun` carries what it
        returned) and this group asserts on the outcome — the vector opens with every stream verified;
-       each of the EIGHT plants reds BY NAME (the flipped byte on THAT stream's manifest line, not on
+       each of the TWELVE plants reds BY NAME (the flipped byte on THAT stream's manifest line, not on
        the signature; the truncation on the Oxum, not on a hash); `consent` absent reads null, never
        "no"; the refusal vocabulary is byte-identical to the Node twin's; the badge texts are the
-       brief's; the verdict objects validate under verdict.js. Denominator: eight plants, an equality. */
-    group('Night seal — the in-page reader opens the vector and reds all eight plants by name', 'night-seal · tepna-seal · provenance · plant · verdict-contract', function (T) {
+       brief's; the verdict objects validate under verdict.js. Denominator: twelve plants, an equality.
+       The four plants Tern sized in #11826 join the eight: a stream the manifest omits, a bag with no
+       stream, a tagmanifest that omits the manifest, and a consent value outside the two tokens. */
+    group('Night seal — the in-page reader opens the vector and reds all twelve plants by name', 'night-seal · tepna-seal · provenance · plant · verdict-contract', function (T) {
       var R = env.sealRun;
       if (!R) {
         T.skip('env.sealRun provided to the runner', 'Node-lane only — the runner runs night-seal.js on the committed vector (fs + WebCrypto)');
@@ -119844,19 +119846,37 @@
         T.eq('…consent null (the vector was sealed with consent null — "not asked")', R.vector.consent, null);
         T.eq('…the header the reader returns is the header the vector was sealed with', R.vector.header.boxKeyFingerprint, exp.boxKeyFingerprint);
       }
-      // ── the eight plants, each BY NAME ──
+      // ── the twelve plants, each BY NAME ──
       var names = Object.keys(R.plants);
-      T.eq('EIGHT plants were run (the denominator, an equality)', names.length, 8);
-      var expectedSet = ['flipped byte in one stream', 'truncated payload', 'wrong card key', 'unknown signing key', 'forged header', 'stale revision', 'consent absent', 'consent disagrees']
+      T.eq('TWELVE plants were run (the denominator, an equality)', names.length, 12);
+      var expectedSet = [
+        'flipped byte in one stream',
+        'truncated payload',
+        'wrong card key',
+        'unknown signing key',
+        'forged header',
+        'stale revision',
+        'consent absent',
+        'consent disagrees',
+        'unlisted stream with a flipped byte',
+        'bag holds no stream',
+        'tagmanifest omits the manifest',
+        'consent outside the two tokens'
+      ]
         .sort()
         .join(',');
-      T.eq("…and they are the format's eight (the brief's seven + the consent-mirror plant), no more, no fewer", names.slice().sort().join(','), expectedSet);
+      T.eq("…and they are the format's twelve (the brief's seven, the consent-mirror plant, and Tern's four), no more, no fewer", names.slice().sort().join(','), expectedSet);
+      // A `manifest:` expect has TWO browser shapes, and the manifest LINE is the difference. A stream
+      // the manifest lists opens and reds on its own per-file verify, so the night still opens. A
+      // stream the manifest OMITS has no line to check, so `unseal` refuses the bag before any stream
+      // opens (Tern #11826, F1). The first shape is NAMED here, never derived from the kind.
+      var OPENS_WITH_A_TAMPERED_STREAM = ['flipped byte in one stream'];
       names.forEach(function (name) {
         var o = R.plants[name];
         if (o.expect === null) {
           T.ok('plant "' + name + '" is NOT a refusal — the night opens', o.ok === true, o.ok ? 'opened' : o.kind + ': ' + o.detail);
           T.eq('plant "' + name + '" reads consent null, never "no"', o.consent, null);
-        } else if (o.expect.indexOf('manifest:') === 0) {
+        } else if (OPENS_WITH_A_TAMPERED_STREAM.indexOf(name) >= 0) {
           // a tampered STREAM: the seal itself opens (signature, key, tag, oxum all hold) and the
           // per-file verify reds THAT stream by name — the night still opens
           T.ok('plant "' + name + '": the seal opens (the tamper is inside one stream)', o.ok === true, o.ok ? 'opened' : o.kind + ': ' + o.detail);
@@ -119876,11 +119896,11 @@
         }
       });
       T.eq(
-        'the seven refusing plants red on SEVEN DISTINCT kinds — seven defects, not one defect seven times',
+        'the eleven refusing plants red on TEN DISTINCT kinds — the two consent plants share the field, and the detail tells them apart',
         Object.keys(R.plants)
           .map(function (k) {
             var o = R.plants[k];
-            return o.expect === null ? null : o.expect && o.expect.indexOf('manifest:') === 0 ? o.tampered && o.tampered[0] && o.tampered[0].kind : o.kind;
+            return o.expect === null ? null : OPENS_WITH_A_TAMPERED_STREAM.indexOf(k) >= 0 ? o.tampered && o.tampered[0] && o.tampered[0].kind : o.kind;
           })
           .filter(function (k) {
             return k;
@@ -119888,7 +119908,7 @@
           .filter(function (k, i, a) {
             return a.indexOf(k) === i;
           }).length,
-        7
+        10
       );
       // ── the vocabulary is the Node twin's, byte for byte ──
       var m = /KINDS\s*=\s*\[([^\]]*)\]/.exec(R.kindsSource || '');
@@ -119906,6 +119926,11 @@
       T.ok('badge · a verified seal reads "sealed · box <id> · closed HH:MM · verified"', /^sealed · box TESTBOX0 · closed \d\d:\d\d · verified$/.test(R.badges.pass.text), R.badges.pass.text);
       T.eq('badge · a tampered stream reads TAMPERED: <stream>', R.badges.tampered.text, 'TAMPERED: a.csv');
       T.eq('badge · an unknown key says so', R.badges.unknownKey.text, 'signature: unknown key — not on card');
+      T.eq(
+        'badge · a stream the manifest omits reads REFUSED with the reason, never TAMPERED (nothing hashed it)',
+        R.badges.unlisted.text,
+        'REFUSED: a.csv — present in data/ and not listed in manifest-sha256.txt'
+      );
       T.eq('badge · a file from no seal carries the honest default', R.badges.legacy.text, 'unsealed folder — provenance unknown');
       // ── the verdict objects validate under verdict.js (the page emits these) ──
       var V = env.Verdict;
@@ -119918,6 +119943,28 @@
         T.ok('verdict · FAIL names the tampered stream in reason', /manifest:data\/x\.csv/.test(R.verdicts.fail.reason), R.verdicts.fail.reason);
         T.eq('verdict · population is the OPENED streams, as an equality', R.verdicts.pass.population.checked + R.verdicts.pass.population.excluded, R.verdicts.pass.population.eligible);
       } else T.skip('Verdict.validate available', 'verdict.js not co-loaded');
+      // ── the four fixes Tern sized in #11826 stand in BOTH JS readers, by the SAME words ──
+      // The plants above judge the browser reader on bytes. These legs hold the two JS readers to one
+      // shape and one wording: a drift here is a seal one reader opens and the other refuses.
+      var bSrc = (env.sources || {})['night-seal.js'] || '';
+      var nSrc = R.kindsSource || '';
+      T.ok('both JS reader sources are readable', bSrc.length > 2000 && nSrc.length > 2000, bSrc.length + ' / ' + nSrc.length);
+      [
+        ['one consent reader per file, not a ternary per field', 'function consentToken(raw, where)'],
+        ['…which maps the bag-info literal `null` back to an absence (§∅)', "raw === 'null') return null"],
+        ['…and refuses a value outside the two tokens, naming the value', 'and the format defines "yes" and "no" only'],
+        ['the tagmanifest must LIST every tag file the reader parses', 'is not listed in tagmanifest-sha256.txt'],
+        ['a bag whose data/ holds no stream refuses as `payload`', 'the bag holds no stream'],
+        ['a stream the manifest omits refuses by name', 'present in data/ and not listed in manifest-sha256.txt']
+      ].forEach(function (c) {
+        T.ok('night-seal.js · ' + c[0], bSrc.indexOf(c[1]) >= 0, 'absent: ' + c[1]);
+        T.ok('verify-seals.mjs · ' + c[0], nSrc.indexOf(c[1]) >= 0, 'absent: ' + c[1]);
+      });
+      T.ok(
+        'verifyAll() walks the STREAMS and then the manifest, so an unlisted stream is hashed too',
+        /verifyAll: function \(\) \{[\s\S]{0,400}?Object\.keys\(files\)[\s\S]{0,400}?checkManifest\(entries, 'manifest-sha256\.txt'\)/.test(bSrc),
+        'verifyAll no longer walks files before the manifest'
+      );
     });
 
     /* ═══ VERDICT-CONTRACT §2 — `tepna.verdict/1`: a gate answers in a fixed shape ═══

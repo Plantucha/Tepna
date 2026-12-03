@@ -804,17 +804,23 @@ async function gateNightSeal() {
   // the EIGHT plants — an equality on the count, each by name
   const names = Object.keys(r.plants);
   say('   plants seen:', names.length, '—', names.join(' · '));
-  if (names.length !== 8) FAILS.push('night-seal: ' + names.length + ' plants seen, the denominator is EIGHT');
+  if (names.length !== 12) FAILS.push('night-seal: ' + names.length + ' plants seen, the denominator is TWELVE');
   for (const [name, o] of Object.entries(r.plants)) {
     const tag = '   plant ' + name + ': ' + o.status + ' ' + (o.kind || '') + (o.badge ? ' — ' + o.badge : '');
     say(tag);
     if (o.expect === null) {
       if (o.status !== 'PASS' || o.consent !== null) FAILS.push('night-seal plant "' + name + '": must OPEN with consent null, got ' + o.status + ' consent=' + JSON.stringify(o.consent));
-    } else if (o.expect.indexOf('manifest:') === 0) {
-      // a tampered stream reds BY NAME and the night still opens (PASS is not available: status FAIL, but streams opened)
+    } else if (name === 'flipped byte in one stream') {
+      // a LISTED stream whose bytes moved: the night opens and that stream reds BY NAME (status FAIL, streams opened)
       if (!(o.status === 'FAIL' && o.kind === o.expect && o.opened === 3 && o.tampered && o.tampered.length === 1))
         FAILS.push('night-seal plant "' + name + '": want FAIL ' + o.expect + ' with the other streams open, got ' + JSON.stringify(o));
       if (!/^TAMPERED: synthetic_oxydex_o2ring\.csv$/.test(o.badge || '')) FAILS.push('night-seal plant "' + name + '": badge must name the stream, got ' + JSON.stringify(o.badge));
+    } else if (name === 'unlisted stream with a flipped byte') {
+      // a stream with NO manifest line: nothing hashes it, so the bag refuses BEFORE any stream opens,
+      // and the badge gives the reason rather than a tamper claim the reader never measured (Tern #11826 F1)
+      if (!(o.status === 'FAIL' && o.kind === o.expect && o.opened === 0)) FAILS.push('night-seal plant "' + name + '": want FAIL ' + o.expect + ' before any stream opens, got ' + JSON.stringify(o));
+      if (!/^REFUSED: synthetic_ecgdex_h10\.txt — present in data\/ and not listed in manifest-sha256\.txt$/.test(o.badge || ''))
+        FAILS.push('night-seal plant "' + name + '": the badge must name the omission, got ' + JSON.stringify(o.badge));
     } else if (!(o.status === 'FAIL' && o.kind === o.expect)) FAILS.push('night-seal plant "' + name + '": want FAIL ' + o.expect + ', got ' + o.status + ' ' + (o.kind || ''));
     if (o.verdictValid === false) FAILS.push('night-seal plant "' + name + '": its tepna.verdict/1 does not validate');
   }

@@ -2220,6 +2220,7 @@ async function runSealReader(ctx) {
     pass: NS.badge({ status: 'PASS', header: exp.header, streams: { opened: 3, verified: 3, tampered: [] } }),
     tampered: NS.badge({ status: 'FAIL', kind: 'manifest:data/a.csv', streams: { opened: 3, verified: 2, tampered: ['a.csv'] } }),
     unknownKey: NS.badge({ status: 'FAIL', kind: 'fingerprint' }),
+    unlisted: NS.badge({ status: 'FAIL', kind: 'manifest:data/a.csv', detail: 'present in data/ and not listed in manifest-sha256.txt', streams: { opened: 0, verified: 0, tampered: [] } }),
     legacy: NS.badge(null)
   };
   return out;

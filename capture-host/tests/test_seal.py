@@ -1,12 +1,12 @@
 # tepna-capture — tests/test_seal.py
 # Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0
-"""`tepna-seal/1` — the committed vectors, the seven plants, and the two readers judged on the SAME bytes.
+"""`tepna-seal/1` — the committed vectors, the twelve plants, and the two readers judged on the SAME bytes.
 
 CAPTURE-NIGHT-SEAL §6: one synthetic night sealed under a committed TEST key pair and TEST card key,
 deterministic nonces from the test key only; a byte-identical re-seal asserted; the Python sealer and
-the Node reader verified against the same vectors so they cannot diverge unseen; seven plants, each red
-BY NAME; anti-vacuity — the runner asserts each plant was SEEN, and the denominator is published as an
-equality (seven, not ≥ seven).
+the Node reader verified against the same vectors so they cannot diverge unseen; twelve plants, each
+red BY NAME; anti-vacuity — the runner asserts each plant was SEEN, and the denominator is published as
+an equality (twelve, not ≥ twelve).
 
 The plants are built here by the sealer's own hooks, written to a temp dir, and handed to BOTH readers:
 `unseal.unseal` in-process and `tools/verify-seals.mjs` as a child process with `--json`. A plant one
@@ -143,7 +143,7 @@ def test_the_clear_header_reads_WITHOUT_a_key():
     assert h["boxId"] == V.BOX_ID and h["night"] == V.NIGHT and h["consent"] is None
 
 
-# ── the eight plants — each red BY NAME, in both readers, and each SEEN ──────────────────────────
+# ── the twelve plants — each red BY NAME, in both readers, and each SEEN ────────────────────────
 # Built by tools/seal_vectors.py (PLANTS / build_plant), so the committed plant vectors and this test
 # build the SAME bytes; the "unknown signing key" plant signs with the SECOND committed test key.
 PLANTS = V.PLANTS
@@ -173,12 +173,12 @@ def test_the_committed_plant_vectors_are_byte_identical_to_a_regeneration(night,
         assert rec["expect"] == PLANTS[name]["expect"], name
 
 
-def test_the_EIGHT_plants_red_by_name_in_BOTH_readers_and_each_is_SEEN(night, key, tmp_path):
-    """The denominator is an EQUALITY: eight plants enumerated (§6's seven plus the consent-agreement
-    plant from the #2796 review), eight verdicts from each reader, and every plant that must refuse DID
-    refuse — a plant that came back `ok` is the vacuous green `verify-the-plant-was-seen` records, and
-    reds here by the plant's name."""
-    assert len(PLANTS) == 8, "the denominator is eight, not ≥ eight"
+def test_the_TWELVE_plants_red_by_name_in_BOTH_readers_and_each_is_SEEN(night, key, tmp_path):
+    """The denominator is an EQUALITY: twelve plants enumerated (§6's seven, the consent-agreement plant
+    from the #2796 review, and the four Tern sized in #11826), twelve verdicts from each reader, and
+    every plant that must refuse DID refuse — a plant that came back `ok` is the vacuous green
+    `verify-the-plant-was-seen` records, and reds here by the plant's name."""
+    assert len(PLANTS) == 12, "the denominator is twelve, not ≥ twelve"
     seen = {}
     for name, spec in PLANTS.items():
         path = _build_plant(name, spec, night, key, tmp_path)
@@ -197,9 +197,13 @@ def test_the_EIGHT_plants_red_by_name_in_BOTH_readers_and_each_is_SEEN(night, ke
     assert sorted(seen) == sorted(PLANTS), "every enumerated plant produced a verdict"
 
 
-def test_the_plants_are_DISTINCT_defects_not_one_defect_seven_times(night, key, tmp_path):
+def test_the_plants_are_DISTINCT_defects_not_one_defect_many_times(night, key, tmp_path):
     """Each plant must red on ITS OWN check — the flipped byte on the stream hash, not on the signature;
-    the truncation on the Oxum, not on the manifest — or the taxonomy is decoration."""
+    the truncation on the Oxum, not on the manifest — or the taxonomy is decoration.
+
+    Eleven plants refuse and ten kinds name them. The two consent plants share the kind on purpose: the
+    kind names the FIELD, and the two branches (a disagreement, a value outside the two tokens) are
+    told apart by the detail, which `test_a_consent_value_outside_the_two_tokens` reads."""
     kinds = set()
     for name, spec in PLANTS.items():
         if spec["expect"] is None:
@@ -210,7 +214,9 @@ def test_the_plants_are_DISTINCT_defects_not_one_defect_seven_times(night, key, 
                 path, card_key=spec.get("read_card_key", V.TEST_CARD_KEY), known_revision=spec.get("known_revision")
             )["kind"]
         )
-    assert len(kinds) == 7, kinds
+    assert kinds == {s["expect"] for s in PLANTS.values() if s["expect"]}, kinds
+    assert len(kinds) == 10, kinds
+    assert sum(1 for s in PLANTS.values() if s["expect"] == "consent") == 2, "the one deliberate pair"
 
 
 # ── the framing refusals a plant does not reach ───────────────────────────────────────────────────
@@ -742,6 +748,97 @@ def test_the_consent_plant_is_symmetric_a_bag_that_disagrees_with_a_null_header_
     p = str(tmp_path / "cd.tepna")
     seal.seal_night(night, p, **V.seal_kwargs(key), mutate_bag=m)
     assert _python(p)["kind"] == "consent" and _node(p)["kind"] == "consent"
+
+
+# ── the four defects Tern sized in #11826 — the MECHANISM, not only the kind ───────────────────────
+def _base_bag(night):
+    """The plant hooks take the sealer's own bag, so a test reads what a hook changed without crypto."""
+    return seal.build_bag(night, box_id=V.BOX_ID, night=V.NIGHT, consent=None, revision=1, bagging_date="2026-09-21")
+
+
+def _hashes_agree(bag, manifest_name):
+    """Every line of one manifest, held against the bag's own bytes."""
+    for name, want in unseal._manifest_paths(bag, manifest_name).items():
+        assert hashlib.sha256(bag[name]).hexdigest() == want, (manifest_name, name)
+
+
+def test_the_unlisted_stream_plant_hides_a_FLIPPED_BYTE_from_every_manifest_line(night):
+    """The defect is the OMISSION, not the flip. Every line the manifest still carries hashes correctly
+    and so does every tag file, so a reader that walks the manifest prints ok over a stream it never
+    read. The flipped byte keeps the SIZE, so the Oxum arithmetic passes too."""
+    base = _base_bag(night)
+    bag = V._unlist_one_stream_and_flip_a_byte(_base_bag(night))
+    want = unseal._manifest_paths(bag, "manifest-sha256.txt")
+    assert V.UNLISTED_STREAM not in want, "the plant must omit the line"
+    assert V.UNLISTED_STREAM in bag, "the stream itself stays in data/"
+    assert bag[V.UNLISTED_STREAM] != base[V.UNLISTED_STREAM], "one byte moved"
+    assert len(bag[V.UNLISTED_STREAM]) == len(base[V.UNLISTED_STREAM]), "the size holds, so Oxum passes"
+    _hashes_agree(bag, "manifest-sha256.txt")
+    _hashes_agree(bag, "tagmanifest-sha256.txt")
+
+
+def test_the_empty_bag_plant_SATISFIES_the_oxum_arithmetic_and_still_refuses(night, key, tmp_path):
+    """ "0.0" equals "0.0", so the completeness test the format asks for passes over a bag that holds no
+    stream. Both readers must name `payload`, because a seal that opened no stream verified nothing."""
+    bag = V._drop_every_stream(_base_bag(night))
+    assert not [k for k in bag if k.startswith("data/")], "no stream is left"
+    assert unseal._bag_info(bag)["Payload-Oxum"] == "0.0", "the Oxum agrees with the empty payload"
+    _hashes_agree(bag, "tagmanifest-sha256.txt")
+    path = _build_plant("bag holds no stream", PLANTS["bag holds no stream"], night, key, tmp_path)
+    py, js = _python(path), _node(path)
+    assert py["kind"] == "payload" and js["kind"] == "payload", (py, js)
+    assert "no stream" in py["detail"] and "no stream" in js["detail"], (py, js)
+
+
+def test_the_tagmanifest_plant_leaves_every_OTHER_tag_hash_correct(night, key, tmp_path):
+    """A tagmanifest that omits `manifest-sha256.txt` leaves the manifest unhashed, and a reader walking
+    the tagmanifest's own keys checks everything it lists. Both readers name the file they wanted."""
+    bag = V._untag_the_manifest(_base_bag(night))
+    tags = unseal._manifest_paths(bag, "tagmanifest-sha256.txt")
+    assert "manifest-sha256.txt" not in tags, "the plant must omit the line"
+    assert "bag-info.txt" in tags and "bagit.txt" in tags, "the other tag files stay listed"
+    _hashes_agree(bag, "tagmanifest-sha256.txt")
+    _hashes_agree(bag, "manifest-sha256.txt")
+    path = _build_plant(
+        "tagmanifest omits the manifest", PLANTS["tagmanifest omits the manifest"], night, key, tmp_path
+    )
+    py, js = _python(path), _node(path)
+    assert py["kind"] == "manifest" and js["kind"] == "manifest", (py, js)
+    assert "manifest-sha256.txt" in py["detail"] and "manifest-sha256.txt" in js["detail"], (py, js)
+
+
+def test_a_consent_value_outside_the_two_tokens_refuses_and_names_WHICH_side_said_it(night, key, tmp_path):
+    """`maybe` is an answer and it is no token. A reader that folded every non-token value to null let
+    two different non-token answers mirror each other and read as "not asked". Both readers refuse on
+    either side, and the detail names the side and the value."""
+
+    def m(bag):
+        bag["bag-info.txt"] = bag["bag-info.txt"].replace(
+            b"Tepna-Research-Consent: null", b"Tepna-Research-Consent: maybe"
+        )
+        return V._retag(bag)
+
+    inbag = str(tmp_path / "consent-in-the-bag.tepna")
+    V.build_plant("bag-info consent outside the tokens", dict(mutate_bag=m), night, key, inbag)
+    for r in (_python(inbag), _node(inbag)):
+        assert r["kind"] == "consent", r
+        assert "bag-info.txt" in r["detail"] and "maybe" in r["detail"], r
+    hdr = _build_plant("consent outside the two tokens", PLANTS["consent outside the two tokens"], night, key, tmp_path)
+    for r in (_python(hdr), _node(hdr)):
+        assert r["kind"] == "consent", r
+        assert "the clear header" in r["detail"] and "YES" in r["detail"], r
+
+
+def test_the_bag_info_literal_null_reads_as_an_ABSENCE_not_as_a_non_token_value():
+    """`bag-info.txt` spells "not asked" as the literal `null` (§∅ applies to consent), so the token
+    reader maps it back. A reader that refused every non-token value would refuse every unasked night,
+    which is the committed vector."""
+    assert unseal._consent("null", "bag-info.txt") is None
+    assert unseal._consent(None, "the clear header") is None
+    assert unseal._consent("yes", "the clear header") == "yes"
+    assert unseal._consent("no", "bag-info.txt") == "no"
+    v = _python(os.path.join(V.VECTOR_DIR, EXPECTED["seal"]))
+    assert v["ok"] and v["consent"] is None, v
 
 
 # ── THE SEALER DOES NOT HOLD THE NIGHT (residue 2026-09-22-seal-bags-the-whole-night-in-memory) ────
