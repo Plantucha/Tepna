@@ -12733,7 +12733,9 @@
         T.eq('the timeline legend carries a disc on each of its 4 entries (node lanes, apnea markers, overlap window, tick-height rule)', tlLeg.length, 4);
         T.eq('…and no legend entry is left bare', (tl.match(/<span class="tl-leg">/g) || []).length, tlLeg.length);
         T.ok('the timeline axis never falls back to now()', tl.indexOf('Date.now(') < 0, '§2.6 — a fabricated axis is indistinguishable from a measured one');
-        T.ok('…and refuses with the empty state when no bound exists', /if \(t0 == null \|\| t1 == null\) \{[\s\S]{0,260}emptyState\(/.test(tl), 'the refusal arm moved — re-read §2.6');
+        /* ID-1 widened the window from 260: the arm now picks its sentence into `_sub` first, because an
+           undeclared end reads as an unknown window and the reader states which half it lacks. */
+        T.ok('…and refuses with the empty state when no bound exists', /if \(t0 == null \|\| t1 == null\) \{[\s\S]{0,700}emptyState\(/.test(tl), 'the refusal arm moved — re-read §2.6');
         var gm = tl.match(/if \(!\((typeof e\.tMs === 'number' && isFinite\(e\.tMs\))\)\) return;/);
         T.ok('the event loop holds the finiteness guard', !!gm, 'without it one null-stamped event nulls the whole axis');
         if (gm) {
