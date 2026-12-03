@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="a4dd99bc092f" data-compute-hash="2010dd1b013c"><head>
+<html lang="en" data-manifest-hash="645038685c73" data-compute-hash="cb4a41bac617"><head>
 <!--
   OverDex.html — Tepna
   Copyright 2026 Michal Planicka
@@ -20,7 +20,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+XfsGHrBOQosgl6jE5ToCMsBQqgR7li7I6SY0UybCEE=' 'sha256-/SfKtxqOiP/aaDoMhGp8WPctCfHqaXlHjf0y8vZHOAw=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-/lPOk+s2QoSg4i0C35KgxSY1+/L0Dmv/E7Vcntix5gA=' 'sha256-/pkHuM9hRMRMvVtxCx01ksyFJtfqrQ4Q7xGmVXeYjv8=' 'sha256-1yq0o/X9ZTvX1xawfCvjN3x1ibBczUdWmwD+8VwLQ7A=' 'sha256-2c3velFfSLNAC5jrCyn6cBTvi048ZOdXnJBmosvpvTE=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6vRsd8wVQoTSJKZCJmwjUOk0mO0dhv4yfkPzZA204MI=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-FUVU7Y1r3+KOeE96M26NSxydq1r+PINO6+V5WF1ciiM=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-GxKS1kDdGS9ahv8SnzOBcd7Jp7r6MuvRZajqVM3eZIc=' 'sha256-Hr7rLm558RP+rv1vT2DNajF+JCcsdVixUT5GJ5B5ot0=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-LHSARtf66uRZKEYES9cRXPAPbyZP+iTIjxffZj97B1U=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-OjFw5SzuoM3mO8yed1StziEZ8zKmqLnsd3bLCp4pgwU=' 'sha256-QwMsZ9lD/yy6nbb3W+f6RRaWml36jKtSe1wnj5VTR1M=' 'sha256-Rvr0MbtRxWaeEoFxtupMNSDrKLW+P5I8Lccx3cYaV1c=' 'sha256-SFj5wC68ZQmkS155ukbhQj+8TsDIC1KmFS4L8GwoRwo=' 'sha256-Ty5sbmjrYDif1HD/obwEp7p6XtZVUcgPeg5bshSHXHk=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-VwGqHWLSbaEDNL4p+AGh+MW4SneiHEn07RjprPzHgDU=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-fNB9QKcT9+endtWuJP5JfY9qXpvKfStAA1pG/y5geGg=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-hy7Fipv/9+q3vmApVK/TMa/MMqSC2g7iX6y/i0Of9FM=' 'sha256-iMSUYCSgH5UuiROeM6KtHMb/dqBhDaWIbbpccMRaCZI=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lcm1xhl0+Lp5IehOhQQZBhxLp95vDFjIR865XoXVAzQ=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-odWNP3A45HPWdNK0jGlUE+XW4BEm7zHqjx3iczKPBW8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-q+9Pi8P82VAsmuUsUZSYpk/lZhxNb3pOE67DCzZzKTA=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-sXS+F5AgpDYCMfplVFt9gWL4+aAE6RDiXruikDilhhM=' 'sha256-uOtTAjySLbNxy/ei9TawlWoV9EOjGQZbdLa/7PKZJVU=' 'sha256-voG5FOxK9EscA+uaXp7M2jU1JtX/IItWxJB4xuUEhEg=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-y69LponRqaqJ2+G/xvG6q2X7Xo483ae16eWXkE0WLsw=' 'sha256-yhnfNUt+wYT4FTwZpxZGKOrkEDCRpPpXVZQwABg4wB0='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+XfsGHrBOQosgl6jE5ToCMsBQqgR7li7I6SY0UybCEE=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-/lPOk+s2QoSg4i0C35KgxSY1+/L0Dmv/E7Vcntix5gA=' 'sha256-/pkHuM9hRMRMvVtxCx01ksyFJtfqrQ4Q7xGmVXeYjv8=' 'sha256-1yq0o/X9ZTvX1xawfCvjN3x1ibBczUdWmwD+8VwLQ7A=' 'sha256-2c3velFfSLNAC5jrCyn6cBTvi048ZOdXnJBmosvpvTE=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6vRsd8wVQoTSJKZCJmwjUOk0mO0dhv4yfkPzZA204MI=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-FUVU7Y1r3+KOeE96M26NSxydq1r+PINO6+V5WF1ciiM=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G0kfNitFLlMsL3MDcLvKMJPAbV6WS4lrjt0VZCWvxGQ=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-GxKS1kDdGS9ahv8SnzOBcd7Jp7r6MuvRZajqVM3eZIc=' 'sha256-Hr7rLm558RP+rv1vT2DNajF+JCcsdVixUT5GJ5B5ot0=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-OjFw5SzuoM3mO8yed1StziEZ8zKmqLnsd3bLCp4pgwU=' 'sha256-PjDf6IAwLkuOYVnsz28ChE0Rdp2RvX3ngDOfNYXUJr4=' 'sha256-QwMsZ9lD/yy6nbb3W+f6RRaWml36jKtSe1wnj5VTR1M=' 'sha256-Rvr0MbtRxWaeEoFxtupMNSDrKLW+P5I8Lccx3cYaV1c=' 'sha256-SFj5wC68ZQmkS155ukbhQj+8TsDIC1KmFS4L8GwoRwo=' 'sha256-Ty5sbmjrYDif1HD/obwEp7p6XtZVUcgPeg5bshSHXHk=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-VwGqHWLSbaEDNL4p+AGh+MW4SneiHEn07RjprPzHgDU=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-fNB9QKcT9+endtWuJP5JfY9qXpvKfStAA1pG/y5geGg=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-hy7Fipv/9+q3vmApVK/TMa/MMqSC2g7iX6y/i0Of9FM=' 'sha256-iMSUYCSgH5UuiROeM6KtHMb/dqBhDaWIbbpccMRaCZI=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lcm1xhl0+Lp5IehOhQQZBhxLp95vDFjIR865XoXVAzQ=' 'sha256-n333tCHCq5QHNLMIJW6D8N6suUDs/5fbHgT0FSjvBdI=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-odWNP3A45HPWdNK0jGlUE+XW4BEm7zHqjx3iczKPBW8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-q+9Pi8P82VAsmuUsUZSYpk/lZhxNb3pOE67DCzZzKTA=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-q649RTn6nWpJbTMOOMM75A6Ft+ztxhlQv7Lgo7JBB9Y=' 'sha256-sXS+F5AgpDYCMfplVFt9gWL4+aAE6RDiXruikDilhhM=' 'sha256-voG5FOxK9EscA+uaXp7M2jU1JtX/IItWxJB4xuUEhEg=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-y69LponRqaqJ2+G/xvG6q2X7Xo483ae16eWXkE0WLsw='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>OverDex — one-drop folder → fused result</title>
 <style data-inline-src="inline:style:0">
@@ -5606,10 +5606,18 @@ function _eventsFromEnvelope(json, node) {
     if (abs.length) t0Ms = Math.min.apply(null, abs);
   }
   var events = [];
+  /* ∅ A3 (Tern batch 73) — a stampless event left this loop with no record of the drop, so a file
+     carrying three desats read as a node with 0 events and no surface said why. Count the drops here
+     and carry the count onto the record. The count is a MEASUREMENT: 0 says this path read every
+     event in the envelope, and an ABSENT count says no adapter counted, which is not the same claim. */
+  var nDropped = 0;
   for (var i = 0; i < raw.length; i++) {
     var e = raw[i] || {};
     var tMs = reconstructEventTMs(e, t0Ms);
-    if (tMs == null) continue;
+    if (tMs == null) {
+      nDropped++;
+      continue;
+    }
     events.push({
       tMs: tMs,
       t: e.t || fmtClockS(tMs),
@@ -5623,7 +5631,7 @@ function _eventsFromEnvelope(json, node) {
   events.sort(function (a, b) {
     return a.tMs - b.tMs;
   });
-  return { t0Ms: t0Ms, events: events };
+  return { t0Ms: t0Ms, events: events, nDropped: nDropped };
 }
 
 /* ── THE NODE'S RECORDED-SEAM CHANNEL, READ AT THE FUSION BOUNDARY (board finding #3933, brief
@@ -6209,6 +6217,10 @@ function adaptEnvelopeNode(json, node, filename) {
       series: seriesOut,
       summary: summary,
       nEvents: events.length,
+      /* ∅ A3 — the stampless drops this adapter MEASURED, with the only cause this path has.
+         `total: 0` says the adapter read every event in the envelope. A record from an adapter that
+         never counted publishes `null` here, and an unknown count is not a zero. */
+      nEventsDropped: { total: r.nDropped, reason: 'no-stamp' },
       // P8/kernel: carry the source build's physiology-kernel stamp so the fusion can
       // detect a node built against a DIFFERENT rulebook (cross-deployment drift).
       kernelHash: _kernelHash(json.kernel),
@@ -6526,10 +6538,14 @@ function adaptOxyDex(json, filename) {
   // ONCE, then bucket each event to exactly one night (the latest-starting night whose [t0Ms,endMs]
   // window contains its tMs) so a multi-night export can't double-count an event across nights.
   var _topT0 = json && !Array.isArray(json) && json.recording && json.recording.startEpochMs != null ? json.recording.startEpochMs : null;
-  var _topEvents =
+  /* ∅ A3 — keep the whole envelope read, not just its events. The drops on this path belong to the
+     FILE, because the per-night buckets below slice an already-parsed list and no night owns them. */
+  var _topEnv =
     json && !Array.isArray(json) && Array.isArray(json.ganglior_events) && json.ganglior_events.length
-      ? _eventsFromEnvelope({ ganglior_events: json.ganglior_events, startEpochMs: _topT0 }, 'OxyDex').events
+      ? _eventsFromEnvelope({ ganglior_events: json.ganglior_events, startEpochMs: _topT0 }, 'OxyDex')
       : null;
+  var _topEvents = _topEnv ? _topEnv.events : null;
+  var _topDropped = _topEnv ? _topEnv.nDropped : null;
   var _eventBuckets = null;
   if (_topEvents) {
     var _wins = nights.map(function (nn) {
@@ -6586,6 +6602,10 @@ function adaptOxyDex(json, filename) {
     var endMs = t0Ms != null && durMs != null ? t0Ms + durMs : null;
     var events = [];
     var _undated = 0;
+    /* ∅ A3 — `null` until a path that counts runs. The bucketed top-level path below slices an
+       already-parsed list, so this night cannot own that file's drops, and the honest answer there
+       stays unknown. */
+    var _nDropped = null;
     // 0) v2.0 envelope: this night's slice of the authoritative top-level ganglior_events[]
     if (_topEvents) {
       events = (_eventBuckets[ni] || []).slice();
@@ -6593,6 +6613,7 @@ function adaptOxyDex(json, filename) {
     } else if (Array.isArray(n.ganglior_events) && n.ganglior_events.length) {
       var rr = _eventsFromEnvelope({ ganglior_events: n.ganglior_events, startEpochMs: t0Ms }, 'OxyDex');
       events = rr.events;
+      _nDropped = rr.nDropped;
     } else {
       // 2) synthesize desaturation events from the desat profile
       var dp = n.desatProfile || n.desat || null;
@@ -6752,6 +6773,11 @@ function adaptOxyDex(json, filename) {
          (oxydex-app.js `_aCov`), so the top-level read is single-night only. */
       coverage: n.coverage || (nights.length === 1 && json && !Array.isArray(json) && json.recording && json.recording.coverage) || null,
       nEvents: events.length,
+      /* ∅ A3 — the per-night envelope count first, then the file-level count the bucketed path
+         measured. `perFile: true` says the number describes the FILE, so a reader and the warning
+         builder count it once. `null` says no path here counted, and branch 2 publishes its own
+         `summary.undatedEvents` instead. */
+      nEventsDropped: _nDropped != null ? { total: _nDropped, reason: 'no-stamp' } : _topDropped != null ? { total: _topDropped, reason: 'no-stamp', perFile: true } : null,
       raw: n,
       _src: filename
     });
@@ -6776,6 +6802,24 @@ var MULTI_CARRIERS = [
   { key: 'recordings', flag: 'multiRecording' },
   { key: 'sessions', flag: 'multiSession' }
 ];
+
+/* ∅ A3 — ONE WARNING PER FILE, from the counts the adapters measured. A reader who sees a node with
+   0 events must also see that the file HELD events this path could not place. A `null` count is an
+   adapter that never counted, and it raises no warning: an unknown count is not a zero. */
+function _dropWarnings(recs, filename) {
+  var tot = 0,
+    perFile = 0;
+  for (var i = 0; i < (recs || []).length; i++) {
+    var d = recs[i] && recs[i].nEventsDropped;
+    if (!d || typeof d.total !== 'number' || !isFinite(d.total)) continue;
+    // a perFile count describes the whole file and rides on every record of it, so take it once
+    if (d.perFile) perFile = Math.max(perFile, d.total);
+    else tot += d.total;
+  }
+  tot += perFile;
+  if (!tot) return [];
+  return ['"' + (filename || 'file') + '" — ' + tot + ' event' + (tot === 1 ? '' : 's') + ' carried no usable stamp, so the fusion never saw ' + (tot === 1 ? 'it' : 'them') + ' (no-stamp)'];
+}
 
 /* ── Top-level normalize: returns { recs:[NodeRec], warnings:[] } ──────────── */
 function normalizeFile(json, filename) {
@@ -6827,7 +6871,8 @@ function normalizeFile(json, filename) {
   }
   try {
     if (node === 'OxyDex' && (Array.isArray(json) || json.desatProfile || json.hr_spikes || json.nights)) {
-      return { recs: adaptOxyDex(json, filename), warnings: warnings };
+      var _oxyRecs = adaptOxyDex(json, filename);
+      return { recs: _oxyRecs, warnings: warnings.concat(_dropWarnings(_oxyRecs, filename)) };
     }
     // §2 (DEEP-AUDIT-2026-07-14): a MULTI-NIGHT wrapper carries its per-night node-exports under
     // nights[] and NO top-level recording / ganglior_events / metrics. Only OxyDex (above) unwrapped
@@ -6871,12 +6916,13 @@ function normalizeFile(json, filename) {
           warnings: warnings.concat(['"' + (filename || 'file') + '" — ' + node + ' multi-record export (' + _carrier.key + '[' + _list.length + ']) yielded no usable records'])
         };
       }
-      return { recs: mnRecs, warnings: warnings };
+      return { recs: mnRecs, warnings: warnings.concat(_dropWarnings(mnRecs, filename)) };
     }
     if (node === 'Unknown' && !json.ganglior_events && !json.events && !json.fascia_events) {
       return { recs: [], warnings: warnings.concat(['"' + (filename || 'file') + '" — unrecognized format, no events found; skipped']) };
     }
-    return { recs: adaptEnvelopeNode(json, node, filename), warnings: warnings };
+    var _envOut = adaptEnvelopeNode(json, node, filename);
+    return { recs: _envOut, warnings: warnings.concat(_dropWarnings(_envOut, filename)) };
   } catch (err) {
     return { recs: [], warnings: warnings.concat(['"' + (filename || 'file') + '" — parse error: ' + err.message]) };
   }
@@ -7553,6 +7599,9 @@ function fuseApneaEvents(recs, dtMs, gate) {
     return {
       findings: [],
       confirmedAHI: null,
+      /* ∅ A1 (Tern batch 73) — a null index says WHY on every path, so the card and the KPI can
+         explain the dash instead of printing a 0 or inventing a verdict. */
+      confirmedAHIReason: 'no-overlap',
       confirmedAHIReportable: false,
       // Same key on this path as on the fused one, so a reader never branches on its presence.
       contributions: null,
@@ -7833,7 +7882,17 @@ function fuseApneaEvents(recs, dtMs, gate) {
   }
 
   // AHI over the *union* hours; keep 2 decimals so a real but low index isn't rounded to 0.
-  var ahi = totHrs > 0 ? +(nConf / totHrs).toFixed(2) : null;
+  /* ∅ A1 — a 0 over an EMPTY SURGE POOL is not a measured index. With no surge in the union nothing
+     could confirm a desat, so the matcher examined no candidate pair at all, and the honest answer is
+     `null` with the reason. A 0 over a REAL pool stays a measured zero: the pairs existed and none
+     held. The desat side is deliberately NOT a refusal reason here, because a night with surges and
+     no desat measured an index of 0 against a real population. */
+  var _ahiReason = !(totHrs > 0) ? 'no-overlap' : surges.length === 0 ? 'no-surge-population' : null;
+  var ahi = _ahiReason == null ? +(nConf / totHrs).toFixed(2) : null;
+  /* ∅ A1 — one reportability answer, read by the return field below AND by the device
+     reconciliation. An index that does not clear the chance null is not a figure to reconcile
+     against a device, so the reconciliation takes `null` and its gap and verdict go with it. */
+  var _ahiReportable = !belowChance && nConf > 0;
   /* VERDICT-CONTRIBUTIONS §1 — attribution rides WITH the figure rather than at one call site, so
      the golden builder, the suite and `runFusion` cannot drift on whether it was attached.
      `_noAttribution` is set only by the reduced runs below; it suppresses the recursion and nothing
@@ -7842,7 +7901,8 @@ function fuseApneaEvents(recs, dtMs, gate) {
   return {
     findings: findings,
     confirmedAHI: ahi,
-    confirmedAHIReportable: !belowChance && nConf > 0,
+    confirmedAHIReason: _ahiReason,
+    confirmedAHIReportable: _ahiReportable,
     contributions: contributions,
     overlapHours: +totHrs.toFixed(2),
     /* WHAT THAT DENOMINATOR IS (INTEGRATOR-GAP-AWARE-OVERLAP §6 — "the fusion export publishes the
@@ -7852,7 +7912,7 @@ function fuseApneaEvents(recs, dtMs, gate) {
        moved it, and count the segments. `basis:'envelope'` means no node declared coverage — the two
        hours figures are then equal by construction, which is itself the honest statement. */
     overlapCoverage: _overlapCoverage(oxy, cardiac, _u, totHrs),
-    apneaAuthority: _deviceScoredAuthority(recs, ahi),
+    apneaAuthority: _deviceScoredAuthority(recs, _ahiReportable ? ahi : null),
     desatObserver: desatObserver,
     matched: { desat: nConf, surge: nConf },
     total: { desat: desats.length, surge: surges.length },
@@ -7951,7 +8011,11 @@ function apneaIndexContributions(recs, dtMs, gate, confirmedIndex) {
         key: 'node.' + n,
         share: null,
         delta: null,
-        reason: red ? 'reduced-bus-no-overlap' : 'reduced-bus-unfusable'
+        /* ∅ (IR-1) — THE REDUCED RUN SAYS WHY IT REFUSED, and this block may not borrow a reason
+           it never measured. Until A1 the only null here came from a bus with no overlap, so the
+           flat label read true by accident. A bus that still overlaps and holds no surge refuses
+           too, and `reduced-bus-no-overlap` would have named the wrong cause for it. */
+        reason: red ? 'reduced-bus-' + (red.confirmedAHIReason || 'refused') : 'reduced-bus-unfusable'
       };
     // Both operands carry 2 decimals, so this is the exact difference, not a display rounding.
     return { key: 'node.' + n, share: null, delta: +(confirmedIndex - val).toFixed(2) };
@@ -31226,11 +31290,17 @@ __exports.OxyDex = window.OxyDex;
         _ui.setStatus('✅ Added ' + added + ' measurement' + (added === 1 ? '' : 's') + skip + ' — ' + allRows.length + ' total · ' + span + note);
       }
     }
-    /** @type {HTMLElement} */ (document.getElementById('uploadZone')).style.display = 'none';
-    /** @type {HTMLElement} */ (document.getElementById('emptyState')).style.display = 'none';
-    /** @type {HTMLElement} */ (document.getElementById('mainUI')).style.display = 'block';
-    var _pp = document.getElementById('profilePanel');
-    if (_pp) _pp.style.display = 'block';
+    /* A shell that lacks one of these panels skips that panel. An unguarded `.style` on a null
+       threw HERE, after the rows were stored and the status line painted, so the export bar, the
+       sidebar card and the re-render below never ran over a commit that had succeeded. */
+    const _show = (id, display) => {
+      const el = document.getElementById(id);
+      if (el) el.style.display = display;
+    };
+    _show('uploadZone', 'none');
+    _show('emptyState', 'none');
+    _show('mainUI', 'block');
+    _show('profilePanel', 'block');
     _hrvRefreshChrome();
     _ui.rerender();
   }
@@ -34067,16 +34137,42 @@ __exports.HRVDex = window.HRVDex;
   function windowAnalysis(a, t, winSec, opts) {
     const N = a.length;
     let i = 0;
-    const tEnd = t[N - 1];
+    /* §∅ PU-2 — A BEAT WITH NO CLOCK MUST NOT END THE GRID. `t[i]` is non-finite for a beat whose
+       stamp was absent (`beatTimes` carries the NaN through, and `:1800` documents the shape), and
+       `NaN < w1` is FALSE. The old test therefore left `i` on that beat for every remaining window:
+       the grid ran on to `tEnd` with empty segments, and the epoch median below described only the
+       part of the night before the absent stamp. Measured by Tern on an 8 h night of 28 800 stamps
+       with ONE absent member at beat 14 400: 44 windows instead of 87, and `lnRMSSD` 2.067 → -0.357,
+       beside a whole-record `rmssd` that never moved. Both numbers then shipped in one export.
+       The remedy keeps the beat in the RECORD and drops it from the AXIS only, which is the owner's
+       2026-09-17 ruling: the stream is continuous, so reduced coverage annotates. The beat STAYS in
+       the window the loop is filling, and `nUntimed` counts it. Dropping its interval instead would
+       pair its two neighbours in `rmssd`, which is a successive difference between beats that were
+       never successive — the absent member is a hole in the CLOCK column, not in the RR stream, and
+       every interval around it was measured. The cost is that the beat's window is decided by the
+       loop position rather than by a stamp, which is a one-beat ambiguity at a grid edge and never a
+       statistic drawn from beats that did not follow each other. */
+    let tEnd = null;
+    for (let k = N - 1; k >= 0; k--) {
+      if (isFinite(t[k])) {
+        tEnd = t[k];
+        break;
+      }
+    }
     const wins = [],
       segs = [],
       seamWins = [];
+    let nUntimed = 0;
+    /* NO FINITE STAMP AT ALL is not a grid with zero windows — it is a grid the node could not place.
+       It reports every beat as untimed rather than an empty `wins` a reader would read as "measured". */
+    if (tEnd == null) return { wins, segs, seamWins, nUntimed: N };
     const _scan = opts && opts.scan && opts.scan.ok && opts.scan.seams && opts.scan.seams.length ? opts.scan : null;
     const _t0 = opts && opts.t0Ms != null && isFinite(opts.t0Ms) ? +opts.t0Ms : null;
     for (let w0 = 0; w0 <= tEnd; w0 += winSec) {
       const w1 = w0 + winSec,
         seg = [];
-      while (i < N && t[i] < w1) {
+      while (i < N && (!isFinite(t[i]) || t[i] < w1)) {
+        if (!isFinite(t[i])) nUntimed++;
         seg.push(a[i]);
         i++;
       }
@@ -34097,7 +34193,7 @@ __exports.HRVDex = window.HRVDex;
         segs.push(seg);
       }
     }
-    return { wins, segs, seamWins };
+    return { wins, segs, seamWins, nUntimed };
   }
 
   // ─── SIMPLE SVG LINE CHART (no external libs, x in minutes) ──────────────────
@@ -34409,11 +34505,27 @@ __exports.HRVDex = window.HRVDex;
        `durationMin` is, and `spanMin`/`recordedMin` publish them separately and unambiguously. */
     const times = beatTimes(a, f.tsMs);
     const durSec = times[N - 1] || (N * mean(a)) / 1000;
-    const timedAxis = !!(f.tsMs && isFinite(f.tsMs[0]) && isFinite(f.tsMs[N - 1]));
+    /* §∅ PU-2 — TWO DIFFERENT QUESTIONS, WHICH ONE TEST USED TO ANSWER FOR BOTH.
+       `timedAxis` CLAIMS that the beats sit on a clock, and it tested the first stamp and the last.
+       An absent stamp anywhere between them passed, so the claim outran the evidence.
+         · `_axisEnds` — can the node measure the ENVELOPE? Two finite ends are enough, and they stay
+           enough: one absent stamp in 28 800 reduces coverage, and the owner's 2026-09-17 ruling
+           annotates a reduction rather than refusing it. So the envelope, the coverage, the seam scan
+           and `durationBasis` all keep reading this one. The scan is already safe here, because it
+           skips a pair whose delta is non-finite, so an absent stamp places no seam.
+         · `timedAxis` — is EVERY beat timed? This is the claim the name makes, and `untimedBeats`
+           below carries the count that answers it. */
+    let _nUntimedStamps = 0;
+    const _hasStampArray = !!(f.tsMs && f.tsMs.length >= N);
+    if (_hasStampArray) {
+      for (let i = 0; i < N; i++) if (!isFinite(f.tsMs[i])) _nUntimedStamps++;
+    }
+    const _axisEnds = !!(_hasStampArray && isFinite(f.tsMs[0]) && isFinite(f.tsMs[N - 1]));
+    const timedAxis = _axisEnds && _nUntimedStamps === 0;
     let rrSumSec = 0;
     for (let i = 0; i < N; i++) rrSumSec += a[i] / 1000;
     // ENVELOPE — wall span. Unknowable without timestamps, so null, never estimated from the beats.
-    const spanSec = timedAxis ? (f.tsMs[N - 1] - f.tsMs[0]) / 1000 : null;
+    const spanSec = _axisEnds ? (f.tsMs[N - 1] - f.tsMs[0]) / 1000 : null;
     // COVERAGE — data over envelope. Needs BOTH, so it is null exactly when the envelope is.
     const coverage = spanSec != null && spanSec > 0 ? +Math.min(100, (rrSumSec / spanSec) * 100).toFixed(1) : null;
 
@@ -34477,7 +34589,7 @@ __exports.HRVDex = window.HRVDex;
       _gapN = 0,
       _gapMaxMs = 0,
       _gapTotalMs = 0;
-    if (timedAxis && f.tsMs && f.tsMs.length >= N) {
+    if (_axisEnds && f.tsMs && f.tsMs.length >= N) {
       for (let i = 0; i + 1 < N; i++) {
         const hostDelta = f.tsMs[i + 1] - f.tsMs[i],
           devDelta = a[i];
@@ -34676,8 +34788,16 @@ __exports.HRVDex = window.HRVDex;
       // The two, named apart (FOLLOWUPS-II §1). `durationBasis` says which one `durMin` equals.
       spanMin: spanSec != null ? +(spanSec / 60).toFixed(1) : null,
       recordedMin: +(rrSumSec / 60).toFixed(1),
-      durationBasis: timedAxis ? 'envelope' : 'beat-sum',
+      durationBasis: _axisEnds ? 'envelope' : 'beat-sum',
       coverage,
+      /* ∅ PU-2 — THE AXIS STATES ITS OWN COMPLETENESS, and both keys are measured whenever a stamp
+         array arrived: a fully timed record reads `false` and 0, and that 0 is a measurement. With no
+         stamp array at all there is no axis to be incomplete, so both answer null rather than 0. */
+      timedAxis: _hasStampArray ? timedAxis : null,
+      untimedBeats: _hasStampArray ? _nUntimedStamps : null,
+      /* The window pass counts the beats it could not PLACE. It is the same absence seen from the
+         grid, and it stays separate because a caller can reach `windowAnalysis` on its own. */
+      untimedWindowBeats: win ? win.nUntimed : null,
       N,
       /* ∅ N1-33 — THE CLEANER'S OWN COUNT, PUBLISHED, UNDER THE APP ROAD'S OWN TWO NAMES.
          `artifactClean` returns `{ clean, flags, nArt, pct }` and this road used to read `.clean`
@@ -34886,6 +35006,11 @@ __exports.HRVDex = window.HRVDex;
         windows: r.windows ? r.windows.length : 0,
         beats: r.N,
         coveragePct: r.coverage,
+        /* ∅ `coveragePct` says how much of the envelope the beats filled. It cannot say that the
+           envelope itself was measured over a stamp column with holes in it, so the count travels
+           beside it: `untimedBeats` 0 is a whole axis, a number is the beats no clock placed, and
+           `null` is a stream that carried no stamp column at all. */
+        untimedBeats: r.untimedBeats ?? null,
         /* ── THE SHARED TIMING BLOCK (DEVICE-TIME-HANDLING-2026-10-29-BRIEF U5) ──────────────────
            One shape on every node-export, built by one function (`dex-export.js timingBlock`, which
            carries the field list and the null discipline). An RR stream is a list of intervals with one device clock behind
@@ -55041,6 +55166,8 @@ __exports.PpgDex = window.PpgDex;
                     qt: r.morph.delin.qt,
                     qtcBazett: r.morph.delin.qtcBazett,
                     qtcFridericia: r.morph.delin.qtcFrid,
+                    // The beats the median template was built from: a QT off 8 beats reads like one off 808 otherwise.
+                    nBeats: r.morph.medianBeat && r.morph.medianBeat.nUsed != null ? r.morph.medianBeat.nUsed : null,
                     pr: r.morph.delin.pr,
                     stLevel: r.morph.delin.st,
                     rAmplitude: r.morph.delin.Ramp,

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="3957b6e2acc4" data-compute-hash="359bc67ea6af"><head>
+<html lang="en" data-manifest-hash="d7fdc8146dba" data-compute-hash="5e37dd788c91"><head>
 <!--
   Integrator.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/lPOk+s2QoSg4i0C35KgxSY1+/L0Dmv/E7Vcntix5gA=' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-OB4ggprd6syVWtZotgE8dyvo1i+FXBpzZ90RbqT8ey8=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-fGkqo1InzXusfon2RDMp9a98flNCFaw3TSbxCC/xJUA=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-hy7Fipv/9+q3vmApVK/TMa/MMqSC2g7iX6y/i0Of9FM=' 'sha256-odWNP3A45HPWdNK0jGlUE+XW4BEm7zHqjx3iczKPBW8=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-uOtTAjySLbNxy/ei9TawlWoV9EOjGQZbdLa/7PKZJVU=' 'sha256-wWWyGRuVCOICDLMcxFKU5kVfJ8e1WFmpVuGd5CC7Jr4=' 'sha256-z7YKSOVwgxuv84me1CE+MmjSqtiLyIZjZdlDcSxrQxk='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/lPOk+s2QoSg4i0C35KgxSY1+/L0Dmv/E7Vcntix5gA=' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-OB4ggprd6syVWtZotgE8dyvo1i+FXBpzZ90RbqT8ey8=' 'sha256-PjDf6IAwLkuOYVnsz28ChE0Rdp2RvX3ngDOfNYXUJr4=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-e1bM29SVKjpvc6vlvlwH8aKZZ5YU1q4j38iyhsfEHwM=' 'sha256-fGkqo1InzXusfon2RDMp9a98flNCFaw3TSbxCC/xJUA=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-hy7Fipv/9+q3vmApVK/TMa/MMqSC2g7iX6y/i0Of9FM=' 'sha256-odWNP3A45HPWdNK0jGlUE+XW4BEm7zHqjx3iczKPBW8=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-wWWyGRuVCOICDLMcxFKU5kVfJ8e1WFmpVuGd5CC7Jr4='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>Integrator · Fusion Layer · v3.4.0</title>
@@ -7746,10 +7746,18 @@ function _eventsFromEnvelope(json, node) {
     if (abs.length) t0Ms = Math.min.apply(null, abs);
   }
   var events = [];
+  /* ∅ A3 (Tern batch 73) — a stampless event left this loop with no record of the drop, so a file
+     carrying three desats read as a node with 0 events and no surface said why. Count the drops here
+     and carry the count onto the record. The count is a MEASUREMENT: 0 says this path read every
+     event in the envelope, and an ABSENT count says no adapter counted, which is not the same claim. */
+  var nDropped = 0;
   for (var i = 0; i < raw.length; i++) {
     var e = raw[i] || {};
     var tMs = reconstructEventTMs(e, t0Ms);
-    if (tMs == null) continue;
+    if (tMs == null) {
+      nDropped++;
+      continue;
+    }
     events.push({
       tMs: tMs,
       t: e.t || fmtClockS(tMs),
@@ -7763,7 +7771,7 @@ function _eventsFromEnvelope(json, node) {
   events.sort(function (a, b) {
     return a.tMs - b.tMs;
   });
-  return { t0Ms: t0Ms, events: events };
+  return { t0Ms: t0Ms, events: events, nDropped: nDropped };
 }
 
 /* ── THE NODE'S RECORDED-SEAM CHANNEL, READ AT THE FUSION BOUNDARY (board finding #3933, brief
@@ -8349,6 +8357,10 @@ function adaptEnvelopeNode(json, node, filename) {
       series: seriesOut,
       summary: summary,
       nEvents: events.length,
+      /* ∅ A3 — the stampless drops this adapter MEASURED, with the only cause this path has.
+         `total: 0` says the adapter read every event in the envelope. A record from an adapter that
+         never counted publishes `null` here, and an unknown count is not a zero. */
+      nEventsDropped: { total: r.nDropped, reason: 'no-stamp' },
       // P8/kernel: carry the source build's physiology-kernel stamp so the fusion can
       // detect a node built against a DIFFERENT rulebook (cross-deployment drift).
       kernelHash: _kernelHash(json.kernel),
@@ -8666,10 +8678,14 @@ function adaptOxyDex(json, filename) {
   // ONCE, then bucket each event to exactly one night (the latest-starting night whose [t0Ms,endMs]
   // window contains its tMs) so a multi-night export can't double-count an event across nights.
   var _topT0 = json && !Array.isArray(json) && json.recording && json.recording.startEpochMs != null ? json.recording.startEpochMs : null;
-  var _topEvents =
+  /* ∅ A3 — keep the whole envelope read, not just its events. The drops on this path belong to the
+     FILE, because the per-night buckets below slice an already-parsed list and no night owns them. */
+  var _topEnv =
     json && !Array.isArray(json) && Array.isArray(json.ganglior_events) && json.ganglior_events.length
-      ? _eventsFromEnvelope({ ganglior_events: json.ganglior_events, startEpochMs: _topT0 }, 'OxyDex').events
+      ? _eventsFromEnvelope({ ganglior_events: json.ganglior_events, startEpochMs: _topT0 }, 'OxyDex')
       : null;
+  var _topEvents = _topEnv ? _topEnv.events : null;
+  var _topDropped = _topEnv ? _topEnv.nDropped : null;
   var _eventBuckets = null;
   if (_topEvents) {
     var _wins = nights.map(function (nn) {
@@ -8726,6 +8742,10 @@ function adaptOxyDex(json, filename) {
     var endMs = t0Ms != null && durMs != null ? t0Ms + durMs : null;
     var events = [];
     var _undated = 0;
+    /* ∅ A3 — `null` until a path that counts runs. The bucketed top-level path below slices an
+       already-parsed list, so this night cannot own that file's drops, and the honest answer there
+       stays unknown. */
+    var _nDropped = null;
     // 0) v2.0 envelope: this night's slice of the authoritative top-level ganglior_events[]
     if (_topEvents) {
       events = (_eventBuckets[ni] || []).slice();
@@ -8733,6 +8753,7 @@ function adaptOxyDex(json, filename) {
     } else if (Array.isArray(n.ganglior_events) && n.ganglior_events.length) {
       var rr = _eventsFromEnvelope({ ganglior_events: n.ganglior_events, startEpochMs: t0Ms }, 'OxyDex');
       events = rr.events;
+      _nDropped = rr.nDropped;
     } else {
       // 2) synthesize desaturation events from the desat profile
       var dp = n.desatProfile || n.desat || null;
@@ -8892,6 +8913,11 @@ function adaptOxyDex(json, filename) {
          (oxydex-app.js `_aCov`), so the top-level read is single-night only. */
       coverage: n.coverage || (nights.length === 1 && json && !Array.isArray(json) && json.recording && json.recording.coverage) || null,
       nEvents: events.length,
+      /* ∅ A3 — the per-night envelope count first, then the file-level count the bucketed path
+         measured. `perFile: true` says the number describes the FILE, so a reader and the warning
+         builder count it once. `null` says no path here counted, and branch 2 publishes its own
+         `summary.undatedEvents` instead. */
+      nEventsDropped: _nDropped != null ? { total: _nDropped, reason: 'no-stamp' } : _topDropped != null ? { total: _topDropped, reason: 'no-stamp', perFile: true } : null,
       raw: n,
       _src: filename
     });
@@ -8916,6 +8942,24 @@ var MULTI_CARRIERS = [
   { key: 'recordings', flag: 'multiRecording' },
   { key: 'sessions', flag: 'multiSession' }
 ];
+
+/* ∅ A3 — ONE WARNING PER FILE, from the counts the adapters measured. A reader who sees a node with
+   0 events must also see that the file HELD events this path could not place. A `null` count is an
+   adapter that never counted, and it raises no warning: an unknown count is not a zero. */
+function _dropWarnings(recs, filename) {
+  var tot = 0,
+    perFile = 0;
+  for (var i = 0; i < (recs || []).length; i++) {
+    var d = recs[i] && recs[i].nEventsDropped;
+    if (!d || typeof d.total !== 'number' || !isFinite(d.total)) continue;
+    // a perFile count describes the whole file and rides on every record of it, so take it once
+    if (d.perFile) perFile = Math.max(perFile, d.total);
+    else tot += d.total;
+  }
+  tot += perFile;
+  if (!tot) return [];
+  return ['"' + (filename || 'file') + '" — ' + tot + ' event' + (tot === 1 ? '' : 's') + ' carried no usable stamp, so the fusion never saw ' + (tot === 1 ? 'it' : 'them') + ' (no-stamp)'];
+}
 
 /* ── Top-level normalize: returns { recs:[NodeRec], warnings:[] } ──────────── */
 function normalizeFile(json, filename) {
@@ -8967,7 +9011,8 @@ function normalizeFile(json, filename) {
   }
   try {
     if (node === 'OxyDex' && (Array.isArray(json) || json.desatProfile || json.hr_spikes || json.nights)) {
-      return { recs: adaptOxyDex(json, filename), warnings: warnings };
+      var _oxyRecs = adaptOxyDex(json, filename);
+      return { recs: _oxyRecs, warnings: warnings.concat(_dropWarnings(_oxyRecs, filename)) };
     }
     // §2 (DEEP-AUDIT-2026-07-14): a MULTI-NIGHT wrapper carries its per-night node-exports under
     // nights[] and NO top-level recording / ganglior_events / metrics. Only OxyDex (above) unwrapped
@@ -9011,12 +9056,13 @@ function normalizeFile(json, filename) {
           warnings: warnings.concat(['"' + (filename || 'file') + '" — ' + node + ' multi-record export (' + _carrier.key + '[' + _list.length + ']) yielded no usable records'])
         };
       }
-      return { recs: mnRecs, warnings: warnings };
+      return { recs: mnRecs, warnings: warnings.concat(_dropWarnings(mnRecs, filename)) };
     }
     if (node === 'Unknown' && !json.ganglior_events && !json.events && !json.fascia_events) {
       return { recs: [], warnings: warnings.concat(['"' + (filename || 'file') + '" — unrecognized format, no events found; skipped']) };
     }
-    return { recs: adaptEnvelopeNode(json, node, filename), warnings: warnings };
+    var _envOut = adaptEnvelopeNode(json, node, filename);
+    return { recs: _envOut, warnings: warnings.concat(_dropWarnings(_envOut, filename)) };
   } catch (err) {
     return { recs: [], warnings: warnings.concat(['"' + (filename || 'file') + '" — parse error: ' + err.message]) };
   }
@@ -9693,6 +9739,9 @@ function fuseApneaEvents(recs, dtMs, gate) {
     return {
       findings: [],
       confirmedAHI: null,
+      /* ∅ A1 (Tern batch 73) — a null index says WHY on every path, so the card and the KPI can
+         explain the dash instead of printing a 0 or inventing a verdict. */
+      confirmedAHIReason: 'no-overlap',
       confirmedAHIReportable: false,
       // Same key on this path as on the fused one, so a reader never branches on its presence.
       contributions: null,
@@ -9973,7 +10022,17 @@ function fuseApneaEvents(recs, dtMs, gate) {
   }
 
   // AHI over the *union* hours; keep 2 decimals so a real but low index isn't rounded to 0.
-  var ahi = totHrs > 0 ? +(nConf / totHrs).toFixed(2) : null;
+  /* ∅ A1 — a 0 over an EMPTY SURGE POOL is not a measured index. With no surge in the union nothing
+     could confirm a desat, so the matcher examined no candidate pair at all, and the honest answer is
+     `null` with the reason. A 0 over a REAL pool stays a measured zero: the pairs existed and none
+     held. The desat side is deliberately NOT a refusal reason here, because a night with surges and
+     no desat measured an index of 0 against a real population. */
+  var _ahiReason = !(totHrs > 0) ? 'no-overlap' : surges.length === 0 ? 'no-surge-population' : null;
+  var ahi = _ahiReason == null ? +(nConf / totHrs).toFixed(2) : null;
+  /* ∅ A1 — one reportability answer, read by the return field below AND by the device
+     reconciliation. An index that does not clear the chance null is not a figure to reconcile
+     against a device, so the reconciliation takes `null` and its gap and verdict go with it. */
+  var _ahiReportable = !belowChance && nConf > 0;
   /* VERDICT-CONTRIBUTIONS §1 — attribution rides WITH the figure rather than at one call site, so
      the golden builder, the suite and `runFusion` cannot drift on whether it was attached.
      `_noAttribution` is set only by the reduced runs below; it suppresses the recursion and nothing
@@ -9982,7 +10041,8 @@ function fuseApneaEvents(recs, dtMs, gate) {
   return {
     findings: findings,
     confirmedAHI: ahi,
-    confirmedAHIReportable: !belowChance && nConf > 0,
+    confirmedAHIReason: _ahiReason,
+    confirmedAHIReportable: _ahiReportable,
     contributions: contributions,
     overlapHours: +totHrs.toFixed(2),
     /* WHAT THAT DENOMINATOR IS (INTEGRATOR-GAP-AWARE-OVERLAP §6 — "the fusion export publishes the
@@ -9992,7 +10052,7 @@ function fuseApneaEvents(recs, dtMs, gate) {
        moved it, and count the segments. `basis:'envelope'` means no node declared coverage — the two
        hours figures are then equal by construction, which is itself the honest statement. */
     overlapCoverage: _overlapCoverage(oxy, cardiac, _u, totHrs),
-    apneaAuthority: _deviceScoredAuthority(recs, ahi),
+    apneaAuthority: _deviceScoredAuthority(recs, _ahiReportable ? ahi : null),
     desatObserver: desatObserver,
     matched: { desat: nConf, surge: nConf },
     total: { desat: desats.length, surge: surges.length },
@@ -10091,7 +10151,11 @@ function apneaIndexContributions(recs, dtMs, gate, confirmedIndex) {
         key: 'node.' + n,
         share: null,
         delta: null,
-        reason: red ? 'reduced-bus-no-overlap' : 'reduced-bus-unfusable'
+        /* ∅ (IR-1) — THE REDUCED RUN SAYS WHY IT REFUSED, and this block may not borrow a reason
+           it never measured. Until A1 the only null here came from a bus with no overlap, so the
+           flat label read true by accident. A bus that still overlaps and holds no surge refuses
+           too, and `reduced-bus-no-overlap` would have named the wrong cause for it. */
+        reason: red ? 'reduced-bus-' + (red.confirmedAHIReason || 'refused') : 'reduced-bus-unfusable'
       };
     // Both operands carry 2 decimals, so this is the exact difference, not a display rounding.
     return { key: 'node.' + n, share: null, delta: +(confirmedIndex - val).toFixed(2) };
@@ -19093,6 +19157,38 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
   }
 
   /* ── loaded-node chips ───────────────────────────────────────────────── */
+  /* ∅ A1 (Tern batch 73) — ONE place decides what the confirmed apnea index may print, so the KPI,
+     the finding card and the device reconciliation cannot drift. A REPORTABLE index prints its number.
+     Anything else prints a dash with the reason the fusion gave, and a dash is never a 0. */
+  function _ahiText(a) {
+    if (a && a.confirmedAHIReportable && a.confirmedAHI != null) return { value: a.confirmedAHI, why: null };
+    var r = a ? a.confirmedAHIReason : null;
+    var why =
+      r === 'no-overlap'
+        ? 'no recorded overlap to score'
+        : r === 'no-surge-population'
+          ? 'no autonomic surge in the overlap'
+          : a && a.total && a.total.desat === 0
+            ? 'no desaturation in the overlap'
+            : 'below the chance null';
+    return { value: '—', why: why };
+  }
+
+  /* ∅ A3 — the chip carries the event count, so it carries what the count LEFT OUT. A positive
+     drop count prints beside it. A `null` count means no adapter counted on that path, and branch 2
+     of the OxyDex adapter publishes its own `summary.undatedEvents`, which prints here too. */
+  function _chipDrops(r) {
+    var out = '';
+    var d = r && r.nEventsDropped;
+    if (d && typeof d.total === 'number' && isFinite(d.total) && d.total > 0) {
+      out += ' <span class="chip-warn">· ' + d.total + ' unstamped' + (d.perFile ? ' in this file' : '') + '</span>';
+    }
+    var u = r && r.summary && r.summary.undatedEvents;
+    if (typeof u === 'number' && isFinite(u) && u > 0) {
+      out += ' <span class="chip-warn">· ' + u + ' undated</span>';
+    }
+    return out;
+  }
   function renderChips(recs, onRemove, onClear) {
     var box = $('chips');
     if (!box) return;
@@ -19121,7 +19217,9 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
             win +
             ' · ' +
             r.nEvents +
-            ' events</div></div>' +
+            ' events' +
+            _chipDrops(r) +
+            '</div></div>' +
             provStamp(r) +
             '<button class="chip-x" data-rm="' +
             i +
@@ -19257,9 +19355,14 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       k = [];
     if (a) {
       var below = a.nullModel && a.nullModel.belowChance;
-      var ahiShown = a.confirmedAHIReportable && a.confirmedAHI != null ? a.confirmedAHI : '—';
-      var ahiSub = below ? 'below chance · expected ' + (a.nullModel ? a.nullModel.expectedConfirmed : '?') + '/night' : 'events/h · desat⟷surge';
-      k.push(kpi('Confirmed apnea index', ahiShown, ahiSub, below ? 'neutral' : a.confirmedAHI > 5 ? 'warn' : 'good', 'confirmed_apnea'));
+      /* ∅ A1 — the tile read "below chance" over an EMPTY POOL, where the chance null scored nothing
+         at all, and it graded a refused index by `> 5`, which reads false for a null and printed
+         "good". The reason decides both the subtitle and the grade now. */
+      var _at = _ahiText(a);
+      var ahiShown = _at.value;
+      var ahiSub =
+        _at.why == null ? 'events/h · desat⟷surge' : _at.why === 'below the chance null' ? 'below chance · expected ' + (a.nullModel ? a.nullModel.expectedConfirmed : '?') + '/night' : _at.why;
+      k.push(kpi('Confirmed apnea index', ahiShown, ahiSub, _at.why != null ? 'neutral' : a.confirmedAHI > 5 ? 'warn' : 'good', 'confirmed_apnea'));
       if (a.apneaAuthority) {
         var aa = a.apneaAuthority;
         var aaSub = aa.confirmedIndex != null ? 'reference · confirmed ' + aa.confirmedIndex + '/h, +' + aa.residualGap + ' central/non-desat' : aa.node + ' firmware-scored';
@@ -19792,7 +19895,13 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
         findingCard(
           'Confirmed apnea events',
           '#FF6B7A',
-          '<div class="fc-big">' + a.findings.length + '<span class="fc-unit"> events · index ' + (a.confirmedAHI != null ? a.confirmedAHI : '—') + '/h</span></div>',
+          '<div class="fc-big">' +
+            a.findings.length +
+            '<span class="fc-unit"> events · index ' +
+            // ∅ A1 — the card printed the index with no reportability check, so a withheld figure read
+            // as a measurement. It now prints the dash and the reason, from the same reader as the KPI.
+            (_ahiText(a).why == null ? a.confirmedAHI + '/h' : '— · ' + _ahiText(a).why) +
+            '</span></div>',
           'Each is an OxyDex O₂ desaturation matched to an ECGDex/PpgDex autonomic surge inside a directional window (surge −' +
             fusion.matchWindow.leadMaxSec +
             's…+' +
@@ -19833,7 +19942,14 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
               (aa.agreement === 'consistent'
                 ? 'expected, since firmware AHI also counts central and non-desaturating events that carry no desat→surge signature.'
                 : 'the confirmed index EXCEEDS device scoring — review for a scoring conflict or clock offset.')
-            : 'No desat⟷surge confirmation overlapped this night; the device figure stands alone as the apnea reference.';
+            : /* ∅ A1 — three different answers wore one sentence. A null confirmed index now means one of
+                 three things, and the reader is told which: nothing overlapped, nothing could confirm,
+                 or the figure did not clear the chance null and is withheld from the reconciliation. */
+              a.confirmedAHIReason === 'no-surge-population'
+              ? 'The overlap held no autonomic surge, so no desaturation could be confirmed and there is nothing to reconcile; the device figure stands alone.'
+              : a.confirmedAHI != null
+                ? 'The confirmed index (' + a.confirmedAHI + '/h) did not clear the chance null, so it is withheld from this reconciliation; the device figure stands alone.'
+                : 'No desat⟷surge confirmation overlapped this night; the device figure stands alone as the apnea reference.';
         cards.push(
           findingCard(
             'Device-scored AHI (reference)',
