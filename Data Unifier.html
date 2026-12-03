@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="e6cded124791" data-compute-hash="4e4f2bcadf6f"><head>
+<html lang="en" data-manifest-hash="9917301f521e" data-compute-hash="86c3904d3ab0"><head>
 <!--
   Data Unifier.html — Tepna
   Copyright 2026 Michal Planicka
@@ -14,7 +14,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+XfsGHrBOQosgl6jE5ToCMsBQqgR7li7I6SY0UybCEE=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-/pkHuM9hRMRMvVtxCx01ksyFJtfqrQ4Q7xGmVXeYjv8=' 'sha256-1yq0o/X9ZTvX1xawfCvjN3x1ibBczUdWmwD+8VwLQ7A=' 'sha256-2c3velFfSLNAC5jrCyn6cBTvi048ZOdXnJBmosvpvTE=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6vRsd8wVQoTSJKZCJmwjUOk0mO0dhv4yfkPzZA204MI=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-FUVU7Y1r3+KOeE96M26NSxydq1r+PINO6+V5WF1ciiM=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G0kfNitFLlMsL3MDcLvKMJPAbV6WS4lrjt0VZCWvxGQ=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-GxKS1kDdGS9ahv8SnzOBcd7Jp7r6MuvRZajqVM3eZIc=' 'sha256-Hr7rLm558RP+rv1vT2DNajF+JCcsdVixUT5GJ5B5ot0=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-Rvr0MbtRxWaeEoFxtupMNSDrKLW+P5I8Lccx3cYaV1c=' 'sha256-SFj5wC68ZQmkS155ukbhQj+8TsDIC1KmFS4L8GwoRwo=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-VwGqHWLSbaEDNL4p+AGh+MW4SneiHEn07RjprPzHgDU=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-cumr3An7W+Q6iJlTfa/0x/W0WcDr47x/lyahofIzqPo=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-fNB9QKcT9+endtWuJP5JfY9qXpvKfStAA1pG/y5geGg=' 'sha256-hy7Fipv/9+q3vmApVK/TMa/MMqSC2g7iX6y/i0Of9FM=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lcm1xhl0+Lp5IehOhQQZBhxLp95vDFjIR865XoXVAzQ=' 'sha256-n333tCHCq5QHNLMIJW6D8N6suUDs/5fbHgT0FSjvBdI=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-q+9Pi8P82VAsmuUsUZSYpk/lZhxNb3pOE67DCzZzKTA=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-q649RTn6nWpJbTMOOMM75A6Ft+ztxhlQv7Lgo7JBB9Y=' 'sha256-sXS+F5AgpDYCMfplVFt9gWL4+aAE6RDiXruikDilhhM=' 'sha256-voG5FOxK9EscA+uaXp7M2jU1JtX/IItWxJB4xuUEhEg=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-y69LponRqaqJ2+G/xvG6q2X7Xo483ae16eWXkE0WLsw='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-/pkHuM9hRMRMvVtxCx01ksyFJtfqrQ4Q7xGmVXeYjv8=' 'sha256-0uqN6HcQ2cQ8AjBTiykXCEPSanJYEH+KqW86otw2F5g=' 'sha256-1yq0o/X9ZTvX1xawfCvjN3x1ibBczUdWmwD+8VwLQ7A=' 'sha256-2c3velFfSLNAC5jrCyn6cBTvi048ZOdXnJBmosvpvTE=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6vRsd8wVQoTSJKZCJmwjUOk0mO0dhv4yfkPzZA204MI=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-FUVU7Y1r3+KOeE96M26NSxydq1r+PINO6+V5WF1ciiM=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-GxKS1kDdGS9ahv8SnzOBcd7Jp7r6MuvRZajqVM3eZIc=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-OhpJ0jDjZiBYM4xw0laT8Hxxv3b6uluQLKCkUMD6MUA=' 'sha256-Rvr0MbtRxWaeEoFxtupMNSDrKLW+P5I8Lccx3cYaV1c=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-VwGqHWLSbaEDNL4p+AGh+MW4SneiHEn07RjprPzHgDU=' 'sha256-WLtiwHyLf4e/Ac+EyC5LULMgv5szI2f61EKyW/dorzM=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-cLBYFI3J5H02pAUopcJ9doIXJSTGsqu+eC/Iu4LbI+k=' 'sha256-cumr3An7W+Q6iJlTfa/0x/W0WcDr47x/lyahofIzqPo=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-hy7Fipv/9+q3vmApVK/TMa/MMqSC2g7iX6y/i0Of9FM=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lcm1xhl0+Lp5IehOhQQZBhxLp95vDFjIR865XoXVAzQ=' 'sha256-n333tCHCq5QHNLMIJW6D8N6suUDs/5fbHgT0FSjvBdI=' 'sha256-oI3TPO0THmY7rdfyfZHJQ2NhveTVnTmjUhOeKM7jHro=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-q+9Pi8P82VAsmuUsUZSYpk/lZhxNb3pOE67DCzZzKTA=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-q649RTn6nWpJbTMOOMM75A6Ft+ztxhlQv7Lgo7JBB9Y=' 'sha256-sXS+F5AgpDYCMfplVFt9gWL4+aAE6RDiXruikDilhhM=' 'sha256-voG5FOxK9EscA+uaXp7M2jU1JtX/IItWxJB4xuUEhEg=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-y69LponRqaqJ2+G/xvG6q2X7Xo483ae16eWXkE0WLsw='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Data Unifier — Tepna universal ingest front-door</title>
 <style data-inline-src="inline:style:0">
@@ -19812,24 +19812,43 @@ __exports.OxyDex = window.OxyDex;
      inline walks produced. An undated row (`_tMs` not finite) can anchor no span, so its
      window is EMPTY and every rolling metric on that row reports absent. A dated row skips
      undated neighbours exactly as the day-key test did. The array is ascending by `_tMs`,
-     so the first row older than the floor ends the walk. */
-  function _dayWindow(arr, i, days) {
+     so the first row older than the floor ends the walk.
+
+     `carries` (optional) names the reading the caller will take from the window. A day with two
+     sessions kept its LATEST row whatever that row measured, so a blank evening session removed
+     the morning reading of the same day: the same two readings gave a different 7-day mean when
+     only their time of day changed. With `carries`, a day keeps its latest row that carries the
+     reading, and falls back to its latest row when none does. So the DAY count is the same with
+     or without it, and a window read with no `carries` is unchanged. */
+  function _dayWindow(arr, i, days, carries) {
     const out = [];
     const anchor = arr[i] && isFinite(arr[i]._tMs) ? Math.floor(arr[i]._tMs / 86400000) : null;
     if (anchor == null) return out;
-    const seen = new Set();
+    const kept = new Map();
     for (let j = i; j >= 0; j--) {
       const t = arr[j]._tMs;
       if (!isFinite(t)) continue;
       if (anchor - Math.floor(t / 86400000) > days - 1) break;
       const k = utcDayKey(t);
-      if (!seen.has(k)) {
-        seen.add(k);
-        out.unshift(arr[j]);
+      const slot = kept.get(k);
+      if (!slot) {
+        const fresh = { row: arr[j], has: !carries || !!carries(arr[j]) };
+        kept.set(k, fresh);
+        out.unshift(fresh);
+      } else if (!slot.has && carries(arr[j])) {
+        slot.row = arr[j];
+        slot.has = true;
       }
     }
-    return out;
+    return out.map((slot) => slot.row);
   }
+  /* The readings the rolling pass takes, each stated ONCE: the window's tie-break and the filter
+     that follows it must agree on what "carries a reading" means. */
+  const _hasRmssd = (x) => x._rmssd > 0;
+  const _hasSdnn = (x) => x._sdnn > 0;
+  const _hasStress = (x) => Number.isFinite(x._stress);
+  const _hasPnn50 = (x) => Number.isFinite(x._pnn50);
+  const _hasAri = (x) => Number.isFinite(x.d_ari);
 
   // PURE summary-CSV parser (Phase-9, SIGNAL-ADAPTER-FOLLOWUPS §4): READING split from
   // COMMITTING. Returns the parsed per-measurement rows ({_tMs, _rmssd, _sdnn, …}) with
@@ -20772,9 +20791,12 @@ __exports.OxyDex = window.OxyDex;
     // Rolling windows  (`_rows`, not `allRows` — see the note on the pass above)
     _rows.forEach((r, i, arr) => {
       // v2.9 date-keyed, SPAN-BOUNDED since the row cited in `_dayWindow`
-      const window7 = _dayWindow(arr, i, 7);
-      const rmssd7 = window7.map((x) => x._rmssd).filter((v) => !isNaN(v) && v > 0);
-      const sdnn7 = window7.map((x) => x._sdnn).filter((v) => !isNaN(v) && v > 0); // Finding 1: symmetric w/ rmssd7 — drop null/≤0 (absent SDNN) so a fabricated 0 never biases meanSDNN7/stdSDNN7
+      const rmssd7 = _dayWindow(arr, i, 7, _hasRmssd)
+        .map((x) => x._rmssd)
+        .filter((v) => !isNaN(v) && v > 0);
+      const sdnn7 = _dayWindow(arr, i, 7, _hasSdnn)
+        .map((x) => x._sdnn)
+        .filter((v) => !isNaN(v) && v > 0); // Finding 1: symmetric w/ rmssd7 — drop null/≤0 (absent SDNN) so a fabricated 0 never biases meanSDNN7/stdSDNN7
       /* §∅ — `!isNaN(null)` is TRUE (null coerces to 0), so an ABSENT subjective Stress survived this
          filter and entered the window as a real 0. The sibling one line below was repaired for
          exactly this and names the mechanism — "§2 (FOLLOWUPS): drop absent (null), KEEP a real 0 …
@@ -20786,17 +20808,26 @@ __exports.OxyDex = window.OxyDex;
          at all. Every ECGDex/Ganglior-ingested row lacks that column, so this is the COMMON case,
          not an edge. `Number.isFinite` drops absent and keeps a real 0, which is a legitimate
          Stress reading. */
-      const stress7 = window7.map((x) => x._stress).filter((v) => Number.isFinite(v));
-      const pnn507 = window7.map((x) => x._pnn50).filter((v) => Number.isFinite(v)); // §2 (FOLLOWUPS): drop absent (null), KEEP a real 0 (pNN50=0 is physiological); !isNaN(null) was true → a blank pNN50 polluted the slope as 0
+      const stress7 = _dayWindow(arr, i, 7, _hasStress)
+        .map((x) => x._stress)
+        .filter((v) => Number.isFinite(v));
+      const pnn50rows7 = _dayWindow(arr, i, 7, _hasPnn50).filter(_hasPnn50);
+      const pnn507 = pnn50rows7.map((x) => x._pnn50); // §2 (FOLLOWUPS): drop absent (null), KEEP a real 0 (pNN50=0 is physiological); !isNaN(null) was true → a blank pNN50 polluted the slope as 0
 
       const mean7rmssd = rmssd7.length ? rmssd7.reduce((a, b) => a + b, 0) / rmssd7.length : NaN;
       const mean7lnrmssd = rmssd7.length ? rmssd7.map((v) => Math.log(v)).reduce((a, b) => a + b, 0) / rmssd7.length : NaN;
-      r.d_ari = r._rmssd > 0 && mean7rmssd > 0 && window7.length >= 4 ? r._rmssd / mean7rmssd : NaN; // Finding 5: guard the row's OWN rMSSD (mirror d_sdnn_z) — a null numerator coerces to 0, rendering d_ari=0 RED and firing a false d_ari<0.85 "recovery collapse" alert on a no-reading night
+      /* ∅ — the coverage gate counts MEASURED READINGS. It counted day-rows (`window7.length`), so
+         four rows with one reading passed it: the 7-day mean WAS that one reading, the ratio was
+         exactly 1.00, and the hero read a green light from a baseline of one. `d_rmssd7_n` is the
+         count behind this ratio and behind the two rolling columns below; it is null when the
+         window holds no reading, never a 0 that stands for a covered window. */
+      r.d_rmssd7_n = rmssd7.length ? rmssd7.length : null;
+      r.d_ari = r._rmssd > 0 && mean7rmssd > 0 && rmssd7.length >= 4 ? r._rmssd / mean7rmssd : NaN; // Finding 5: guard the row's OWN rMSSD (mirror d_sdnn_z) — a null numerator coerces to 0, rendering d_ari=0 RED and firing a false d_ari<0.85 "recovery collapse" alert on a no-reading night
       r.d_rmssd_rolling_ln = mean7lnrmssd;
       /* ∅ — A 7-DAY SUM OVER A PARTIAL WINDOW IS REDUCED COVERAGE, NOT A DISCONTINUITY, so the
          owner ruling of 2026-09-17 annotates here instead of refusing. One measured reading used to
          publish a full-magnitude "Stress AUC 7d" with nothing beside it, while BOTH siblings gate
-         their own coverage — `d_ari` needs `window7.length >= 4` and `d_rmssd_cv7` needs `length > 1`.
+         their own coverage — `d_ari` needs `rmssd7.length >= 4` and `d_rmssd_cv7` needs `length > 1`.
          A sum stays defined over one reading, so the value travels with the count that produced it
          and the table prints that count (hrvdex-render.js TABLE_COLS). `_dayWindow` is span-bounded
          and holds no fixed row-per-day, so the count is CONTRIBUTING READINGS, never days. It is
@@ -20812,7 +20843,7 @@ __exports.OxyDex = window.OxyDex;
 
       // Stress autocorrelation lag-1 (14-day window)
       // v2.9 date-keyed, SPAN-BOUNDED since the row cited in `_dayWindow`
-      const _win14ac = _dayWindow(arr, i, 14);
+      const _win14ac = _dayWindow(arr, i, 14, _hasStress);
       const ac_raw = _win14ac.map((x) => x._stress);
       const ac_pairs = [];
       for (let j = 0; j < ac_raw.length - 1; j++) {
@@ -20831,16 +20862,15 @@ __exports.OxyDex = window.OxyDex;
 
       // pNN50 rolling slope (7d linear regression slope)
       if (pnn507.length > 2) {
-        const win_dates = window7.filter((x) => Number.isFinite(x._pnn50)).map((x) => x._tMs / 86400000);
-        const win_pnn = window7.filter((x) => Number.isFinite(x._pnn50)).map((x) => x._pnn50);
-        r.d_pnn50_slope = linRegSlope(win_dates, win_pnn);
+        const win_dates = pnn50rows7.map((x) => x._tMs / 86400000);
+        r.d_pnn50_slope = linRegSlope(win_dates, pnn507);
       } else r.d_pnn50_slope = NaN;
 
       // v2.9 date-keyed, SPAN-BOUNDED since the row cited in `_dayWindow`
-      const window14 = _dayWindow(arr, i, 14);
-      const lnrmssd14 = window14.filter((x) => x._rmssd > 0).map((x) => Math.log(x._rmssd));
+      const rmssdRows14 = _dayWindow(arr, i, 14, _hasRmssd).filter(_hasRmssd);
+      const lnrmssd14 = rmssdRows14.map((x) => Math.log(x._rmssd));
       if (lnrmssd14.length >= 5) {
-        const dates14 = window14.filter((x) => x._rmssd > 0).map((x) => x._tMs / 86400000);
+        const dates14 = rmssdRows14.map((x) => x._tMs / 86400000);
         r.d_hrv_momentum = linRegSlope(dates14, lnrmssd14);
       } else r.d_hrv_momentum = NaN;
 
@@ -20848,8 +20878,15 @@ __exports.OxyDex = window.OxyDex;
       /* A window with NO measured ARI day is absent, not a debt of 0 (§∅). The old line published
          `.length` over an empty list, so a fortnight of unmeasured days read as a clean, green "0" —
          the same answer as a fully measured healthy fortnight. Same shape as `d_stress_auc` above. */
-      const ari14 = window14.map((x) => x.d_ari).filter((v) => !isNaN(v));
+      /* ∅ — and a window with ONE measured ARI day is reduced coverage, so the count travels with
+         its denominator. A debt of 0 over 1 day and a debt of 0 over 14 days were the same green
+         "0/14d"; `d_recovery_debt_n` is the number of measured ARI days the debt was counted over,
+         null exactly when the debt refuses. */
+      const ari14 = _dayWindow(arr, i, 14, _hasAri)
+        .map((x) => x.d_ari)
+        .filter((v) => Number.isFinite(v));
       r.d_recovery_debt = ari14.length ? ari14.filter((v) => v < 0.9).length : NaN;
+      r.d_recovery_debt_n = ari14.length ? ari14.length : null;
     });
   }
 
@@ -24306,6 +24343,11 @@ __exports.PulseDex = window.PulseDex;
   const MGDL_PER_MMOL = 18.018;
 
   // ─── small stats helpers (avoid spread on large arrays) ───────────────────────
+  /* §∅ (GX-1, G6) — the mean of no finite member is NOT 0. A caller that passed an empty list
+     used to read a glucose of 0 mg/dL, which is a reading no sensor can report, and `isFinite(0)`
+     cannot tell it from a measured one downstream. Every call site in this file guards on length
+     before it spends the value (`std` tolerates the null: its own loop never runs over an empty
+     list, so it returns 0 for a spread it could not measure, as before). */
   function mean(a) {
     let s = 0,
       n = 0;
@@ -24315,7 +24357,13 @@ __exports.PulseDex = window.PulseDex;
         n++;
       }
     }
-    return n ? s / n : 0;
+    return n ? s / n : null;
+  }
+  /* The mean of a list the caller has already proved non-empty. Every call site below guards on
+     `length` one line above, and `mean` now answers an empty list with null (G6), so this states
+     the guard the type checker cannot see instead of spreading a cast over ten call sites. */
+  function meanOf(a) {
+    return /** @type {number} */ (mean(a));
   }
   function std(a, m) {
     if (m == null) m = mean(a);
@@ -24806,6 +24854,31 @@ __exports.PulseDex = window.PulseDex;
     return true; // sustained + deep + ≥1 gradual edge ⇒ genuine hypo
   }
 
+  /* The first grid cell of every WEAR (GX-1, G1). A run of absent cells at or over
+     `WEAR_BOUNDARY_MIN` is a sensor change, which is the same rule `detectSessions` applies
+     (`boundaryGapMin`); only the run's LENGTH decides, never the gap's flag class, because a
+     short-GAP run cannot reach 90 min by construction.
+     This reads the gap flags alone and never `FLAG.WARMUP`. `detectSessions` also splits on a
+     warm-up block, and the warm-up pass is what writes those flags, so a boundary scan that read
+     them from inside that pass would be circular.
+     No minimum wear length: a wear of two hours still opens with a warm-up hour, while
+     `detectSessions` needs 6 h before it will PUBLISH a session row. The two counts answer
+     different questions and are not meant to agree. */
+  const WEAR_BOUNDARY_MIN = 90;
+  function _wearStarts(gF, N, stepMin) {
+    const starts = N ? [0] : [];
+    let i = 0;
+    while (i < N) {
+      if (gF[i] === FLAG.GAP || gF[i] === FLAG.GAP_LONG) {
+        let j = i;
+        while (j < N && (gF[j] === FLAG.GAP || gF[j] === FLAG.GAP_LONG)) j++;
+        if ((j - i) * stepMin >= WEAR_BOUNDARY_MIN && j < N) starts.push(j);
+        i = j;
+      } else i++;
+    }
+    return starts;
+  }
+
   function clean(parsed, progress) {
     const { tMs, vMgdl, unit, t0Ms } = parsed;
     const cens = /** @type {{ tMs: number, side: string }[]} */ (Array.isArray(parsed.censored) ? parsed.censored : []);
@@ -24903,24 +24976,59 @@ __exports.PulseDex = window.PulseDex;
       }
     }
 
-    // warm-up suppression: first ~60 min reads low/erratic on a fresh sensor.
-    // Heuristic — only suppress if the opening hour is physiologically implausible
-    // (very low mean or steep monotonic climb out of the weeds).
+    /* ── warm-up suppression, ONE PASS PER WEAR (GX-1: G1, A1, A2, I1) ─────────────────────
+       A fresh sensor reads low or erratic for its first ~60 min. The pass is a heuristic and
+       suppresses only an opening hour that is physiologically implausible: a low mean with a
+       steep climb out of the weeds behind it.
+
+       G1 — it used to read the FILE's first hour and nothing else, so the opening hour of every
+       LATER wear was published as measured. It also read `FLAG.OK` cells only, so an opening
+       hour the vendor censored as `Low` never met the test at all: `warmMean` was the mean of
+       the numeric cells beside the censored ones, or the sentinel below.
+
+       A1 — the bound IS the hypoglycaemia cut (`TIR_CUT.low`), not a second number. At 55 an
+       opening hour of 60 mg/dL was published as a measured hypo (TBR1 and a `nocturnal_hypo`
+       event) while the same hour at 54 was suppressed: one input, two bounds, no reader able to
+       see which one fired. The steep-climb test is what separates a warm-up from a real low and
+       is unchanged, so raising the bound widens the suppressed band only where the hour is also
+       25 mg/dL under the two hours that follow it.
+
+       Nothing is dropped silently. `warmupMin` publishes the suppressed minutes, `warmupWears`
+       how many wears fired, and `warmedOver` the censored cells this flag overwrote (A2). */
     const warmCells = Math.min(N, Math.round(60 / step));
-    let warmMean = 0,
-      wc = 0;
-    for (let i = 0; i < warmCells; i++) {
-      if (gF[i] === FLAG.OK) {
-        warmMean += gV[i];
-        wc++;
+    let warmedOverBelow = 0,
+      warmedOverAbove = 0,
+      warmupWears = 0;
+    for (const s of _wearStarts(gF, N, step)) {
+      const end = Math.min(N, s + warmCells);
+      let sum = 0,
+        wc = 0,
+        censLow = 0;
+      for (let i = s; i < end; i++) {
+        if (gF[i] === FLAG.OK) {
+          sum += gV[i];
+          wc++;
+        } else if (gF[i] === FLAG.BELOW) censLow++;
       }
-    }
-    warmMean = wc ? warmMean / wc : 999;
-    const post = [];
-    for (let i = warmCells; i < Math.min(N, warmCells * 3); i++) if (gF[i] === FLAG.OK) post.push(gV[i]);
-    const postMean = post.length ? mean(post) : warmMean;
-    if (wc > 4 && warmMean < 55 && warmMean < postMean - 25) {
-      for (let i = 0; i < warmCells; i++) gF[i] = FLAG.WARMUP;
+      /* I1 — an opening hour with no numeric cell has NO mean. The sentinel 999 was a fabricated
+         glucose inside a cleaner that refuses fabrication everywhere else; it reached no output,
+         because `999 < 55` is false, but every later reader of this variable had to know that. */
+      const warmMean = wc ? sum / wc : null;
+      const post = [];
+      for (let i = end; i < Math.min(N, s + warmCells * 3); i++) if (gF[i] === FLAG.OK) post.push(gV[i]);
+      const postMean = post.length ? mean(post) : warmMean;
+      /* A censored opening block IS an implausible opening hour: the sensor reported under its own
+         measuring range for most of the window, so there is no numeric mean to test and the climb
+         test has nothing to read. The census keeps those cells (`warmedOver`). */
+      const censoredOpening = wc === 0 && censLow > 4 && censLow * 2 > end - s;
+      const numericOpening = wc > 4 && warmMean != null && postMean != null && warmMean < TIR_CUT.low && warmMean < postMean - 25;
+      if (!censoredOpening && !numericOpening) continue;
+      for (let i = s; i < end; i++) {
+        if (gF[i] === FLAG.BELOW) warmedOverBelow++;
+        else if (gF[i] === FLAG.ABOVE) warmedOverAbove++;
+        gF[i] = FLAG.WARMUP;
+      }
+      warmupWears++;
     }
 
     // ── compression lows (positional artifact: sleeping on the sensor) ──
@@ -24982,7 +25090,12 @@ __exports.PulseDex = window.PulseDex;
             // both shoulders solidly above baseline and the dip deep & fast-recovering on BOTH sides…
             // …but DON'T eat a genuine sharp insulin hypo (sustained sub-70, real nadir, gradual edges).
             if (before != null && after != null && before > shoulderFloor && after > shoulderFloor && before - lo > 30 && after - lo > 26 && !_looksLikeGenuineHypo(gV, gF, N, i, j, lo, cadence)) {
-              for (let k = i; k < j; k++) if (gF[k] === FLAG.OK) gF[k] = FLAG.COMPRESSION;
+              /* A4 (GX-1) — the run is collected BY VALUE, so a cell the grid bridged
+                 (`FLAG.GAP`) can be a member of it. The old test converted `FLAG.OK` alone, and
+                 `_ana` admits `GAP`, so the rejected artefact's own nadir survived into `min`
+                 and into the time-below share. A long-gap interpolation keeps its own class:
+                 `_ana` already rejects it, and `GAP_LONG` names a hole the sensor never saw. */
+              for (let k = i; k < j; k++) if (gF[k] === FLAG.OK || gF[k] === FLAG.GAP) gF[k] = FLAG.COMPRESSION;
             }
           }
           i = j;
@@ -24990,8 +25103,11 @@ __exports.PulseDex = window.PulseDex;
       }
     }
 
-    // count gaps (runs of GAP cells longer than one cadence) — BOTH gap classes count as gap/inactive time,
-    // so pctActive / gapMin keep their previous meaning exactly (only analyzability changes below).
+    /* count gaps — BOTH gap classes count as gap/inactive time, so pctActive / gapMin keep their
+       previous meaning exactly (only analyzability changes below).
+       G3 (GX-1): a run of ONE cell used to count in `gapMin` and not in `gaps`, so a record of
+       twelve single-cell holes published `gaps: 0` beside an hour of gap minutes. Every run of one
+       or more cells is one gap now, and the two fields answer the same population. */
     let nGaps = 0,
       gapCells = 0,
       run = 0;
@@ -25001,11 +25117,11 @@ __exports.PulseDex = window.PulseDex;
         run++;
         gapCells++;
       } else {
-        if (run >= 2) nGaps++;
+        if (run >= 1) nGaps++;
         run = 0;
       }
     }
-    if (run >= 2) nGaps++;
+    if (run >= 1) nGaps++;
 
     let warmupCells = 0,
       compCells = 0,
@@ -25045,6 +25161,11 @@ __exports.PulseDex = window.PulseDex;
       // null when the producer of this frame never looked for Low/High cells; 0 when it looked and found none
       belowCells: Array.isArray(parsed.censored) ? belowCells : null,
       aboveCells: Array.isArray(parsed.censored) ? aboveCells : null,
+      // A2 — the censored cells the warm-up flag overwrote. null under the same condition as
+      // `belowCells`: a producer that never looked for censored cells counted none of them either.
+      warmedOverBelow: Array.isArray(parsed.censored) ? warmedOverBelow : null,
+      warmedOverAbove: Array.isArray(parsed.censored) ? warmedOverAbove : null,
+      warmupWears,
       nGaps,
       pctActive,
       nRaw: n,
@@ -25169,7 +25290,7 @@ __exports.PulseDex = window.PulseDex;
         ys.push(c.gV[p]);
       }
       if (ys.length < 10) return { idx: k + 1, s, e, startMs: c.gT[s], endMs: c.gT[e - 1], days: sessionDays(c, e - s), n: ys.length, mean: null, median: null, driftPerDay: null };
-      const m = mean(ys),
+      const m = meanOf(ys),
         md = quantile(
           ys.slice().sort((a, b) => a - b),
           0.5
@@ -25186,7 +25307,7 @@ __exports.PulseDex = window.PulseDex;
       let slope = null;
       if (xRange >= 0.5) {
         // need ≥½-day span before a per-day drift slope is meaningful
-        const mx = mean(xs);
+        const mx = meanOf(xs);
         let num = 0,
           den = 0;
         for (let q = 0; q < xs.length; q++) {
@@ -25304,7 +25425,7 @@ __exports.PulseDex = window.PulseDex;
       };
     }
     vals = meas;
-    const m = mean(vals),
+    const m = meanOf(vals),
       sd = vals.length >= 2 ? std(vals, m) : null;
     const cv = sd == null ? null : m > 0 ? (sd / m) * 100 : 0;
     const gmi = 3.31 + 0.02392 * m; // GMI % (lab-A1c proxy, NOT A1c)
@@ -25413,7 +25534,7 @@ __exports.PulseDex = window.PulseDex;
       diffs.push(Math.abs(c.gV[i] - c.gV[i - lag]));
     }
     if (diffs.length < 5) return null;
-    return round(mean(diffs), 0);
+    return round(meanOf(diffs), 0);
   }
 
   // GVP: glucose variability percentage = trace path length vs flat line, %
@@ -25569,7 +25690,7 @@ __exports.PulseDex = window.PulseDex;
         }
         if (seq.length < 6 || base.length < 2) continue;
         seq.sort((a, b) => a.rel - b.rel);
-        const baseline = mean(base);
+        const baseline = meanOf(base);
         let peak = -1,
           ttp = 0;
         for (const s of seq) {
@@ -25603,11 +25724,11 @@ __exports.PulseDex = window.PulseDex;
         label: pm.label,
         category: pm.category,
         nDays: pm.peaks.length,
-        baseline: pm.baselines.length ? round(mean(pm.baselines), 0) : null,
-        peakDelta: pm.peaks.length ? round(mean(pm.peaks), 0) : null,
-        timeToPeakMin: pm.ttp.length ? round(mean(pm.ttp), 0) : null,
-        delta2h: pm.d2h.length ? round(mean(pm.d2h), 0) : null,
-        returnedPct: pm.ret.length ? round(mean(pm.ret) * 100, 0) : null
+        baseline: pm.baselines.length ? round(meanOf(pm.baselines), 0) : null,
+        peakDelta: pm.peaks.length ? round(meanOf(pm.peaks), 0) : null,
+        timeToPeakMin: pm.ttp.length ? round(meanOf(pm.ttp), 0) : null,
+        delta2h: pm.d2h.length ? round(meanOf(pm.d2h), 0) : null,
+        returnedPct: pm.ret.length ? round(meanOf(pm.ret) * 100, 0) : null
       }))
       .filter((s) => s.nDays > 0);
     return out.length ? out : null;
@@ -25659,7 +25780,7 @@ __exports.PulseDex = window.PulseDex;
         else if (h >= 6 && h < 8) pre.push(c.gV[i]);
       }
       if (isFinite(nadir) && pre.length >= 2) {
-        const preMean = mean(pre);
+        const preMean = meanOf(pre);
         deltas.push({
           day: k,
           nadir: sawLow ? null : Math.round(nadir), // the nadir is below every reading when one was Low
@@ -25787,7 +25908,7 @@ __exports.PulseDex = window.PulseDex;
     }
     const stat = (a) => {
       if (a.length < 5) return { cv: null, mean: null, n: a.length };
-      const m = mean(a);
+      const m = meanOf(a);
       return { cv: round((std(a, m) / m) * 100, 1), mean: round(m, 0), n: a.length };
     };
     return {
@@ -26246,6 +26367,22 @@ __exports.PulseDex = window.PulseDex;
               belowMin: c.cadence == null ? null : Math.round(c.belowCells * c.cadence),
               aboveMin: c.cadence == null ? null : Math.round(c.aboveCells * c.cadence)
             },
+      /* A2 (GX-1) — the censored cells a warm-up suppression overwrote. `outOfRange` counts the
+         flags the grid CARRIES, and dropping a suppressed hour out of the time-below share is the
+         behaviour the panel wants; the file's own `Low` census then lived nowhere, and a reader
+         asking "did the sensor report out-of-range readings" got a 0 over a file that held six.
+         The two facts are two fields. `null` under the same condition as `outOfRange`. */
+      warmedOver:
+        c.warmedOverBelow == null || c.warmedOverAbove == null
+          ? null
+          : {
+              below: c.warmedOverBelow,
+              above: c.warmedOverAbove,
+              belowMin: c.cadence == null ? null : Math.round(c.warmedOverBelow * c.cadence),
+              aboveMin: c.cadence == null ? null : Math.round(c.warmedOverAbove * c.cadence)
+            },
+      // how many wears the warm-up pass fired on; 0 means it looked at every wear and suppressed none
+      warmupWears: c.warmupWears,
       clampSat,
       tier: t.tier,
       tierLabel: t.label,
@@ -26754,9 +26891,11 @@ __exports.PulseDex = window.PulseDex;
         compressionLowMin: r.compMin,
         // the same two facts `glucoBuildNodeExport` carries on `recording`; null = the producer never looked
         outOfRange: r.outOfRange || null,
+        warmedOver: r.warmedOver || null,
+        warmupWears: r.warmupWears,
         rowsDropped: r.rowsDropped || null,
         outOfRangeNote:
-          'Low / High cells, where the sensor reported a glucose outside its measuring range. They count as active time and as time below 54 / above 250 mg/dL, and they carry no value: min is null under a Low and max is null under a High, and mean, SD, CV and GMI are over the numeric readings alone. LBGI, HBGI, ADRR and the dawn rise are floors when a Low or a High sits in their window.',
+          'Low / High cells, where the sensor reported a glucose outside its measuring range. They count as active time and as time below 54 / above 250 mg/dL, and they carry no value: min is null under a Low and max is null under a High, and mean, SD, CV and GMI are over the numeric readings alone. LBGI, HBGI, ADRR and the dawn rise are floors when a Low or a High sits in their window. A cell inside a suppressed warm-up hour is counted in warmedOver instead of here: it is out of the time-below share on purpose, and the file still held it.',
         dataQualityConfidence: r.dataQualityConf,
         dataQualityLabel: r.dqLabel,
         sensorSessions: (r.sessions || []).map((s) => ({ idx: s.idx, startEpochMs: s.startMs, days: s.days, median: s.median, mean: s.mean, driftMgdlPerDay: s.driftPerDay })),
@@ -26768,8 +26907,9 @@ __exports.PulseDex = window.PulseDex;
           globalMedian: r.sessionCorr ? r.sessionCorr.globalMedian : null,
           note: 'leveling aligns each wear median to the global median (between-sensor step removal); de-drift removes the within-wear linear trend (experimental). Both reference-free, off unless enabled.'
         },
-        note: 'sensorActivePct = analyzable cells ÷ timeline. Warm-up suppressed; gaps interpolated+greyed; compression lows (sustained nocturnal dip with bracketing recovery — positional artifact) flagged & held out of TBR/LBGI/hypo so they do not inflate them. AGP needs ≥70%. dataQualityConfidence scales the stability-score interpretation.',
-        compressionDetector: 'night-hours sustained low ≥25 min, both 2-h shoulders euglycemic (>95/>92) and dip >32 mg/dL below them with fast bilateral recovery',
+        note: 'sensorActivePct = cells that are neither a gap nor a suppressed warm-up ÷ timeline. It is NOT the analysable share: a compression low and a censored Low/High cell count as active time here, while the analysis mask drops them (G5). Warm-up suppressed per wear; gaps interpolated+greyed; compression lows (sustained nocturnal dip with bracketing recovery — positional artifact) flagged & held out of TBR/LBGI/hypo so they do not inflate them. AGP needs ≥70%. dataQualityConfidence scales the stability-score interpretation.',
+        compressionDetector:
+          'night-hours (23:00-08:00) sustained low ≥25 min and ≤150 min, with a nadir under min(80, 0.78 × the record median) and both 2-h shoulder medians over a RELATIVE floor, max(72, 0.86 × that median); the nadir must sit 30 mg/dL under the shoulder before it and 26 mg/dL under the one after it, and a run that leaves the sensor range has no nadir and is never judged. The bounds follow the baseline of the record itself, so a low-set-point record does not escape the test and a high-set-point one does not over-trigger it.',
         agpValid: r.pctActive >= 70
       },
       glycemic: {
@@ -27101,6 +27241,8 @@ __exports.PulseDex = window.PulseDex;
         rowsDropped: r.rowsDropped || null,
         // Low / High cells: below / above the sensor range, with no value. null = the producer never looked.
         outOfRange: r.outOfRange || null,
+        // the censored cells a warm-up suppression overwrote (A2); null = the producer never looked
+        warmedOver: r.warmedOver || null,
         /* §F1.1 — CONTINUOUS coverage, the sibling of HRVDex's sparse block (§6.2). GlucoDex declared no
            duration key `adaptEnvelopeNode` reads, so a well-controlled ZERO-EVENT CGM record collapsed to
            a point at t0Ms — the healthiest record was the one that dropped out of fusion.
@@ -48666,6 +48808,22 @@ __exports.ECGDex = window.ECGDex;
     }
     return idx.x >= 0 && idx.y >= 0 && idx.z >= 0 ? idx : null;
   }
+  /* HOW MANY OF THE THREE AXES A HEADER NAMES. One or two is a header that WROTE a column map and
+     left it incomplete, which is a refusal and not a headerless file: the tail map would read the
+     wrong columns under a header that said otherwise (Tern batch 51, C3). */
+  function xyzAxesNamed(headerLine) {
+    var p = String(headerLine || '').split(';'),
+      n = 0,
+      seen = { x: 0, y: 0, z: 0 };
+    for (var i = 0; i < p.length; i++) {
+      var m = /^([xyz])(\s|\[|$)/.exec(p[i].trim().toLowerCase());
+      if (m && !seen[m[1]]) {
+        seen[m[1]] = 1;
+        n++;
+      }
+    }
+    return n;
+  }
   // Fallback for a headerless/unknown file: the LAST THREE numeric columns. Correct for BOTH the 5-
   // and 6-column layouts and for any future LEADING column, because XYZ is always the tail.
   function xyzColsByTail(p) {
@@ -49446,23 +49604,33 @@ __exports.ECGDex = window.ECGDex;
     var tailCols = xyzColsPinnedFromPrefix(lines);
     var nImplausible = 0;
     var nUnmapped = 0;
+    var nShort = 0,
+      nBlankX = 0,
+      axisRefusal = null;
     for (var li = 0; li < lines.length; li++) {
       var t = lines[li].trim();
       if (!t) continue;
       if (headerKind === null && /timestamp/i.test(t)) {
         headerKind = streamKindFromHeader(t);
         cols = xyzColsFromHeader(t) || cols;
+        if (!cols && xyzAxesNamed(t) > 0) axisRefusal = 'missing-axis';
         continue;
       }
       var p = t.split(';');
-      if (p.length < 5) continue;
-      var c = cols || tailCols;
+      if (p.length < 5) {
+        nShort++;
+        continue;
+      }
+      var c = axisRefusal ? null : cols || tailCols;
       if (!c) {
         nUnmapped++;
         continue;
       }
       var x = parseFloat(p[c.x]);
-      if (!isFinite(x)) continue; // skips a stray header row too
+      if (!isFinite(x)) {
+        if (!/timestamp/i.test(t)) nBlankX++; // a stray header row is not a dropped sample
+        continue;
+      }
       var y = parseFloat(p[c.y]),
         z = parseFloat(p[c.z]);
       /* PHYSICAL PLAUSIBILITY (DEEP-AUDIT-III §4.3). Only X was finite-checked and NOTHING was
@@ -49558,6 +49726,9 @@ __exports.ECGDex = window.ECGDex;
     /* Unconditional, like `_nonFiniteDropped`: a reader must tell "every row had a column map" from
        "nobody counted". A row counted here reached the parser with no usable column map at all. */
     out._unmappedDropped = nUnmapped;
+    out._unmappedReason = nUnmapped ? axisRefusal || 'no-column-map' : null;
+    out._shortDropped = nShort;
+    out._blankXDropped = nBlankX;
     /* Present only when it happened, so every clean stream keeps today's bytes (§1.1). Each entry:
        { idx, deviceStepMs, phoneDeltaMs (null when the seam stamps did not parse) }. */
     if (resyncs.length) out._clockResyncs = resyncs;
@@ -49669,7 +49840,13 @@ __exports.ECGDex = window.ECGDex;
     /* §∅ — a stream whose rows carry no host stamp was never disciplined. That is an absence with a
        name, never a zero correction silently applied. */
     if (base == null) {
-      rows._hostAxis = { ok: false, n: 0, applied: false, timingSource: 'device-only', reason: 'no row carried a host stamp — nothing to discipline the device counter with' };
+      rows._hostAxis = {
+        ok: false,
+        n: 0,
+        applied: false,
+        timingSource: 'device-only',
+        reason: rows.length ? 'no row carried a host stamp — nothing to discipline the device counter with' : 'no row was kept — nothing to discipline'
+      };
       return;
     }
     var lastResyncRow = resyncs && resyncs.length ? resyncs[resyncs.length - 1].idx : null;
@@ -50967,6 +51144,17 @@ __exports.ECGDex = window.ECGDex;
     return null;
   }
 
+  function _mdIngestCounts(rows) {
+    if (!rows || rows._implausibleDropped == null) return null;
+    return {
+      implausible: rows._implausibleDropped,
+      unmapped: rows._unmappedDropped == null ? null : rows._unmappedDropped,
+      unmappedReason: rows._unmappedReason || null,
+      short: rows._shortDropped == null ? null : rows._shortDropped,
+      blankX: rows._blankXDropped == null ? null : rows._blankXDropped
+    };
+  }
+
   function compute(input) {
     input = input || {};
     var acc = asRows(input.acc, input.accRuns, input.accSeams),
@@ -51055,6 +51243,15 @@ __exports.ECGDex = window.ECGDex;
         gyro: gyro ? gyro.length : 0,
         mag: mag ? mag.length : 0,
         chestAcc: chest ? chest.length : 0
+      },
+      /* THE ROWS THE PARSER DROPPED, per stream, beside the rows it kept. A stream the parser never saw
+         (an array built by a caller) carries no counters, and that is `null`, never a zero: a zero would
+         claim "nothing was dropped" about rows nobody counted (Tern batch 51, C3). */
+      ingest: {
+        acc: _mdIngestCounts(input.acc),
+        gyro: _mdIngestCounts(input.gyro),
+        mag: _mdIngestCounts(input.mag),
+        chestAcc: _mdIngestCounts(input.chestAcc)
       },
       position: position,
       activity: activity,
@@ -51363,6 +51560,7 @@ __exports.ECGDex = window.ECGDex;
       },
       motion: {
         streams: summary.streams,
+        ingest: summary.ingest,
         supineFrac: summary.position ? summary.position.supineFrac : null,
         dwellFrac: summary.position ? summary.position.dwellFrac : null,
         /* THE REASON THE DISTRIBUTION IS ABSENT, beside the absence itself (row
@@ -53668,6 +53866,16 @@ __exports.MotionDex = window.MotionDex;
     var pbSec = periodicBreathingSec(set.CSL && set.CSL.annotations, durSec);
     // Did this session's device write a CSL lane AT ALL? (§3a — see periodicBreathingPct below.)
     var pbObserved = !!set.CSL;
+    /* ∅ AND DID IT WRITE AN EVE LANE AT ALL? Without this token a session that lost its EVE file
+       scored `events: []`, so `nApnea` read 0 and the four indices below published `0.00` over a
+       real `idxHours` — a measured-looking "no residual events tonight" for a night nobody scored.
+       That is the strongest claim in the wrong direction this file can make.
+
+       The discriminator is FILE PRESENCE, exactly as `pbObserved` above argues: whether the device
+       wrote an EVE lane IS knowable from one session, so an EVE file that scored nothing keeps its
+       real 0, and only the absent file answers `null`. `reraIndex` below stays on its own `nRE > 0`
+       proxy, because RERA CAPABILITY is not knowable from one session. */
+    var eveObserved = !!(set.EVE && set.EVE.annotations);
 
     // ── EPR delta + mode (CPAP fixed vs APAP variable) ──
     var eprDelta = null;
@@ -53756,11 +53964,16 @@ __exports.MotionDex = window.MotionDex;
       eprDelta: eprDelta,
       epap95: epap95,
       mode: mode,
-      // Residual events (device-scored EVE — top tier)
-      residualAHI: idxHours > 0 ? +(nApnea / idxHours).toFixed(2) : null,
-      obstructiveIndex: idxHours > 0 ? +(aCount('OA') / idxHours).toFixed(2) : null,
-      centralIndex: idxHours > 0 ? +(aCount('CA') / idxHours).toFixed(2) : null,
-      hypopneaIndex: idxHours > 0 ? +(aCount('H') / idxHours).toFixed(2) : null,
+      // Residual events (device-scored EVE — top tier). `eveObserved` guards all four: see its
+      // definition above for why file presence, and not an event count, is the discriminator.
+      residualAHI: eveObserved && idxHours > 0 ? +(nApnea / idxHours).toFixed(2) : null,
+      obstructiveIndex: eveObserved && idxHours > 0 ? +(aCount('OA') / idxHours).toFixed(2) : null,
+      centralIndex: eveObserved && idxHours > 0 ? +(aCount('CA') / idxHours).toFixed(2) : null,
+      hypopneaIndex: eveObserved && idxHours > 0 ? +(aCount('H') / idxHours).toFixed(2) : null,
+      eveObserved: eveObserved,
+      /* ∅ The reason a consumer reads beside the four nulls above. An absent lane and an
+         unmeasured denominator are DIFFERENT absences, so each names itself. */
+      residualAHIReason: !eveObserved ? 'no-eve-lane' : idxHours > 0 ? null : 'no-usage-hours',
       /* MULTINIGHT-CORPUS-FINDINGS-FOLLOWUPS §3 — `0.00` on all 197 nights of the reference corpus,
          and not because the subject had no RERAs: this device does not score them AT ALL. Its EVE
          vocabulary is exactly `Central Apnea · Hypopnea · Obstructive Apnea · Arousal · Recording
@@ -53886,6 +54099,10 @@ __exports.MotionDex = window.MotionDex;
         epapMaskOn: epapMaskOn,
         leakMaskOn: leakMaskOn,
         usageHours: usageHours,
+        /* ∅ The night pools these counts, so the token travels with them: without it a session
+           that lost its EVE file contributed 0 events and its full hours, and the night's indices
+           read a diluted rate as a measurement (#11412 row 3). */
+        eveObserved: eveObserved,
         nApnea: nApnea,
         nOA: aCount('OA'),
         nCA: aCount('CA'),
@@ -53894,6 +54111,12 @@ __exports.MotionDex = window.MotionDex;
         nRE: aCount('RE'),
         pbSec: pbSec,
         pbObserved: pbObserved,
+        /* ∅ CX-2 C1 — the LANE facts, which the mask-on slices beside them cannot answer: an
+           empty slice reads the same whether the device wrote no leak channel at all or wrote one
+           the mask was never on for. The night's reasons below distinguish the two, and they can
+           only do that if the fact travels here. */
+        leakLane: !!leak,
+        pressureLane: pressureSource,
         durSec: durSec,
         rrMaskOn: rrMaskOn,
         tvMaskOn: tvMaskOn,
@@ -53957,6 +54180,18 @@ __exports.MotionDex = window.MotionDex;
       ieWsum = 0;
     var usageUnknown = 0; // F8 — sessions whose usage is null (no pressure lane), not zero
     var usageTokens = {}; // the DISTINCT reasons those sessions gave, so the night borrows none
+    /* ∅ The EVE-scored denominator, separate from `totHours`, exactly as `pbDurSec` is separate
+       from the night's duration. `totHours` stays the night's USAGE, which every session carries
+       whether or not a scorer looked at it. */
+    var eveHours = 0,
+      eveSessions = 0,
+      eveLanes = 0;
+    // ∅ CX-2 C1 — the population behind the pooled leak and pressure percentiles below.
+    var leakSessions = 0,
+      pressSessions = 0,
+      leakLanes = 0,
+      pressLanes = 0,
+      brpLanes = 0;
     pools.forEach(function (p) {
       for (var i = 0; i < p.pressureMaskOn.length; i++) P.push(p.pressureMaskOn[i]);
       if (p.epapMaskOn) for (var k = 0; k < p.epapMaskOn.length; k++) E.push(p.epapMaskOn[k]);
@@ -53970,17 +54205,36 @@ __exports.MotionDex = window.MotionDex;
         if (p.usageReason) usageTokens[p.usageReason] = 1;
       } else {
         totHours += p.usageHours;
-        nA += p.nApnea;
-        nOA += p.nOA;
-        nCA += p.nCA;
-        nH += p.nH;
-        nRE += p.nRE;
+        /* ∅ A session with no EVE lane leaves the EVENT INDICES on the same argument F8 makes
+           for unmeasured usage: its events were never scored, so its hours are not a denominator
+           for the sessions that were. Before this the unscored hours stayed in and the counts did
+           not, so a two-session night with one EVE file halved every index (#11412 row 3). */
+        if (p.eveObserved) {
+          eveHours += p.usageHours;
+          eveSessions++;
+          nA += p.nApnea;
+          nOA += p.nOA;
+          nCA += p.nCA;
+          nH += p.nH;
+          nRE += p.nRE;
+        }
       }
-      pbSec += p.pbSec;
+      if (p.eveObserved) eveLanes++;
+      if (p.leakMaskOn && p.leakMaskOn.length) leakSessions++;
+      if (p.pressureMaskOn && p.pressureMaskOn.length) pressSessions++;
+      if (p.leakLane) leakLanes++;
+      if (p.pressureLane) pressLanes++;
+      if (p.pressureLane === 'BRP') brpLanes++;
       /* §3a — a session with no CSL lane leaves the PB DENOMINATOR, it does not merely add
          zero to the numerator. Dividing PB seconds by the whole night's duration when only
-         one of three sessions was scored dilutes the percentage threefold. */
-      if (p.pbObserved) {
+         one of three sessions was scored dilutes the percentage threefold.
+
+         ∅ CX-2 C2 — the numerator moved INSIDE this guard, and a session whose envelope is
+         unknown now leaves both sides. `pbSec += p.pbSec` outside the guard put an unscored
+         session's seconds over the scored sessions' duration, and `pbDurSec += null` coerces to
+         `+0`, so one `durSec:null` session published a 500 % share (#11412 row 2). */
+      if (p.pbObserved && p.durSec != null) {
+        pbSec += p.pbSec;
         pbDurSec += p.durSec;
         pbSessions++;
       }
@@ -54007,6 +54261,8 @@ __exports.MotionDex = window.MotionDex;
        as non-compliant. The night's usage is then null, with the session count that made it so;
        the event INDICES still divide by the hours that were measured (a rate over known time is a
        rate), and every pooled distribution is unaffected. */
+    // Every pressure lane this night came from BRP, so an empty mask-on pool is the design, not a gap.
+    var brpOnly = pressLanes > 0 && brpLanes === pressLanes;
     var nightSnPress = _snPressCorr(SN, P, true);
     var night = {
       usageHours: usageUnknown ? null : +totHours.toFixed(3),
@@ -54014,14 +54270,25 @@ __exports.MotionDex = window.MotionDex;
       // sorted chronologically by buildNight(), so the first pool owns it — averaging it
       // across a fragmented night would be meaningless.
       maskOnLatency: pools[0].maskOnLatency != null && isFinite(pools[0].maskOnLatency) ? +pools[0].maskOnLatency.toFixed(2) : null,
-      residualAHI: totHours > 0 ? +(nA / totHours).toFixed(2) : null,
-      obstructiveIndex: totHours > 0 ? +(nOA / totHours).toFixed(2) : null,
-      centralIndex: totHours > 0 ? +(nCA / totHours).toFixed(2) : null,
-      hypopneaIndex: totHours > 0 ? +(nH / totHours).toFixed(2) : null,
+      /* ∅ The denominator is the EVE-SCORED usage, not the night's. A night where no session
+         carried an EVE lane answers `null` with a reason, rather than `0.00` over hours that no
+         scorer read, and a partly scored night divides by the hours that were (#11412 row 3).
+         `eveObservedHours` and `eveObservedSessions` publish that population, as the PB pair
+         below already does. */
+      residualAHI: eveHours > 0 ? +(nA / eveHours).toFixed(2) : null,
+      obstructiveIndex: eveHours > 0 ? +(nOA / eveHours).toFixed(2) : null,
+      centralIndex: eveHours > 0 ? +(nCA / eveHours).toFixed(2) : null,
+      hypopneaIndex: eveHours > 0 ? +(nH / eveHours).toFixed(2) : null,
+      eveObservedHours: +eveHours.toFixed(3),
+      eveObservedSessions: eveSessions,
+      /* ∅ Two different absences, each named. `eveLanes` counts the sessions that carried the
+         lane at all, so a night that was scored over hours nobody measured never borrows the
+         absent-lane reason. */
+      residualAHIReason: eveHours > 0 ? null : eveLanes ? 'no-usage-hours' : 'no-eve-lane',
       // §3 sibling: the night pools its sessions, so a device that scored a RERA in ANY session of
       // this night is demonstrably capable of it — and a zero across the others is then a real
       // measurement, not an absent one. Same rule, more evidence to apply it to.
-      reraIndex: totHours > 0 && nRE > 0 ? +(nRE / totHours).toFixed(2) : null,
+      reraIndex: eveHours > 0 && nRE > 0 ? +(nRE / eveHours).toFixed(2) : null,
       /* §3a — see the session-level twin. The denominator is the duration ACTUALLY SCORED for
          periodic breathing, not the night's total: null when no session carried a CSL lane,
          and correctly scaled when only some did. `pbObservedHours` is published so a partial
@@ -54036,7 +54303,13 @@ __exports.MotionDex = window.MotionDex;
       medianPressure: P.length ? +_p(P, 50).toFixed(2) : null,
       p95Pressure: P.length ? +_p(P, 95).toFixed(2) : null,
       pressureRange: P.length ? +_iqr(P).toFixed(2) : null,
-      maskOnReason: P.length ? null : 'no-mask-on-pressure-sample',
+      // ∅ CX-2 C1 — the twin of `leakObservedSessions` above, for the same reason.
+      pressureObservedSessions: pressSessions,
+      /* ∅ CX-2 C1 — `no-mask-on-pressure-sample` was a LITERAL here, so a night whose sessions
+         carried no pressure channel at all, and a night sourced from BRP where the mask-on slice
+         is empty BY DESIGN (`:1411`), both read as a mask that never came on. The three tokens are
+         the session twin's (`:1534`). */
+      maskOnReason: P.length ? null : pressLanes ? (brpOnly ? 'pressure-source-brp' : 'no-mask-on-pressure-sample') : 'no-pressure-lane',
       // ⛔ THE PER-NIGHT MODE LABEL IS RETIRED — always null. (CPAP-REAL-CORPUS-FOLLOWUPS §1,
       // measured on the real 182-night corpus 2026-07-12.)
       //
@@ -54071,8 +54344,16 @@ __exports.MotionDex = window.MotionDex;
       // sessions that reported one (not a sample-pooled percentile).
       eprDelta: eprs.length ? +_p(eprs, 50).toFixed(1) : null,
       epap95: E.length ? +_p(E, 95).toFixed(2) : null,
+      /* ∅ CX-2 C1 — the pooled leak percentiles answered from WHICHEVER sessions carried a leak
+         lane, with no population beside them, so a three-session night with one leak lane read
+         exactly like a night where every session had one (#11412 row 1). The count travels with
+         the value, as `pbObservedSessions` above does, and a night with no lane at all names the
+         absence instead of leaving the reader to infer it from a `null`. */
       medianLeak: L.length ? +_p(L, 50).toFixed(2) : null,
       p95Leak: L.length ? +_p(L, 95).toFixed(2) : null,
+      leakObservedSessions: leakSessions,
+      /* The tokens are the session twin's own (`:1604`), never a second spelling of one fact. */
+      leakReason: L.length ? null : leakLanes ? 'no-mask-on-leak-sample' : 'no-leak-lane',
       maxLeak: L.length ? +Math.max.apply(null, L).toFixed(2) : null,
       largeLeakPct: L.length
         ? +(
@@ -55585,6 +55866,14 @@ __exports.CPAPDex = window.CPAPDex;
       }
     } else if (!oxiAvailable) {
       concordanceNote = 'no oximeter this night — AHI stands on the airflow scoring alone';
+    } else if (ahi == null) {
+      /* ∅ A3 — the HALF-ABSENT pair read as a blank. An oximeter answered and the airflow
+         scoring did not, and the frame published a null concordance with no word about which
+         side was missing. A reader then cannot tell this night from a night with no oximeter.
+         The node's own reason travels when it has one (`residualAHIReason`, CX-1). */
+      concordanceNote = 'oximetry answered and the airflow scoring did not' + (nm.residualAHIReason ? ' (' + nm.residualAHIReason + ')' : '') + ' — the desaturation lane stands alone';
+    } else if (odi == null) {
+      concordanceNote = 'the oximeter carried no desaturation rate this night — AHI stands alone';
     }
     // leak↔AHI: does residual AHI rise when leak is high → "treat the leak"
     var leakImpact = null,
@@ -55739,7 +56028,14 @@ __exports.CPAPDex = window.CPAPDex;
           spo2Mean: o.spo2Mean != null ? o.spo2Mean : null,
           desatCount: o.desatCount != null ? o.desatCount : null,
           artifactCount: o.artifactCount != null ? o.artifactCount : null,
-          selfGate: 'active'
+          /* ∅ A2 — `selfGate: 'active'` was a LITERAL here, so every exported session claimed a
+             perfusion self-gate that ran, including a session with no oximetry at all and a
+             session whose device wrote no Pulse channel. The node already measures the fact
+             (`pulseLane`, cpapdex-dsp.js:1060), and that field never reached the frame. The
+             consumer's own warning there — do not read `artifactCount: 0` as "no artifacts" when
+             the lane is absent — needs exactly this token to be readable. */
+          pulseLane: o.pulseLane || null,
+          selfGate: !o.available ? null : o.pulseLane === 'present' ? 'active' : 'ungated'
         };
       }),
       quality: {
