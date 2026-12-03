@@ -142,6 +142,7 @@
       "Shrike MUT render survivors — glucodex cadence note, day count and AGP name what they did not measure :: env.GLUUI cadNote, durText and agpChart wired",
       "Stage-lab — GBDT, HMM, kappa, absence and the WFDB adapter (STAGE-LAB) :: StageLab not in env (browser lane — .mjs)",
       "Tern batch 1 · a dropped day, night, lag or job is counted beside N (§∅) :: cohort-worker.js scan",
+      "Tern batch 71 · GR-1 — GlucoDex draws a hole as a hole :: env.GLUUI agpChart, dayOverlay, dayOverlayDrawn and GlucoScope wired",
       "Tern batch 1 · a dropped day, night, lag or job is counted beside N (§∅) :: tests/oxy-hang.worker.js scan",
       "The browser dissent labelling ≡ the node core (a tie is not agreement, in both lanes) :: the node dissent core is not reachable in this lane",
       "The dead-zone rule is armed for the whole tree :: env.biomeCoverage provided to the runner",

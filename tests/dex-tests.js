@@ -818,6 +818,9 @@
         dayOverlay: function () {
           return '<overlay/>';
         },
+        dayOverlayDrawn: function (d) {
+          return d.length;
+        },
         distribution: function () {
           return '<dist/>';
         },
@@ -143427,6 +143430,125 @@
       };
       T.eq('four measured hours and one empty hour draw four median points', medianPath(GU.agpChart([hr(0, 100), hr(3, null), hr(6, 110), hr(12, 120), hr(18, 105)])), 4);
       T.ok('three measured hours plus an empty one are too few for an envelope', /Not enough coverage/.test(GU.agpChart([hr(0, 100), hr(6, null), hr(12, 120), hr(18, 105)])), 'an envelope was drawn');
+    });
+
+    /* Tern batch 71 · GR-1 — a hole in the record is drawn as a hole (A1, A2, A3, A8). The AGP breaks its
+       paths at an absent column and states each column's n; the scope draws a bridged cell thin, dashed
+       and faint; the minimap shades each GAP_LONG run; the overlay lifts its pen at a gap and counts the
+       days it drew. The render file is Node-lane only, so a browser rig SKIPs. */
+    group('Tern batch 71 · GR-1 — GlucoDex draws a hole as a hole', 'glucodex-render · render-harness · known-answer · absence', function (T) {
+      var GU = env.GLUUI;
+      if (!(GU && GU.agpChart && GU.dayOverlay && GU.dayOverlayDrawn && GU.GlucoScope)) {
+        T.skip(
+          'env.GLUUI agpChart, dayOverlay, dayOverlayDrawn and GlucoScope wired',
+          'Node-lane only (run-tests.mjs executes *-render.js headless); the browser lane runs render in iframe rigs so it SKIPs'
+        );
+        return;
+      }
+      var hr = function (h, p, n) {
+        return { h: h, n: n == null ? 4 : n, p10: p == null ? null : p - 20, p25: p == null ? null : p - 10, p50: p, p75: p == null ? null : p + 10, p90: p == null ? null : p + 20 };
+      };
+      var count = function (re, s) {
+        return (s.match(re) || []).length;
+      };
+      /* A1 · six columns, one absent: the median path breaks there, so it holds two M and no line across. */
+      var agp = GU.agpChart([hr(0, 100), hr(0.5, 105), hr(1, null, 1), hr(1.5, 110), hr(2, 115), hr(2.5, 120)]);
+      var med = /<path d="([^"]*)" fill="none" stroke="[^"]*" stroke-width="2.4"/.exec(agp)[1];
+      T.eq('A1 · the median breaks at the absent column: two runs, two pen-downs', count(/M/g, med), 2);
+      T.eq('A1 · …and every one of the five measured columns is still a point', count(/[ML]/g, med), 5);
+      T.eq('A1 · the 10-90 and IQR bands each break there too', count(/M/g, /<path d="([^"]*)" fill="[^"]*" opacity="\.12"/.exec(agp)[1]), 2);
+      /* A8 · each column states its own n, and the absent one says it has no median. */
+      T.ok('A8 · a measured column states its n', /00:30 · median 105 · n=4/.test(agp), 'no column title');
+      T.ok('A8 · the absent column says so, with its n', /01:00 · no median \(n=1\)/.test(agp), 'no absent title');
+      var lone = GU.agpChart([hr(0, 100), hr(0.5, null), hr(1, 105), hr(1.5, null), hr(2, 110), hr(2.5, null), hr(3, 115)]);
+      T.eq('A1 · a measured column between two holes is a dot, not an invisible path', count(/<circle /g, lone), 4);
+
+      /* A3 · the overlay lifts its pen at a gap marker and counts the days it drew. */
+      var P = function (h, v) {
+        return { h: h, v: v };
+      };
+      var G = function (h) {
+        return { h: h, v: null, gap: true };
+      };
+      var day = { pts: [P(0, 100), P(1, 110), G(2), P(3, 120), P(4, 130)] };
+      var thin = { pts: [P(0, 100), P(1, 110), G(2), G(3), G(4), G(5)] };
+      var ov = GU.dayOverlay([day, thin]);
+      var paths = ov.match(/<path d="[^"]*" fill="none" stroke="[^"]*" stroke-width="1"/g) || [];
+      T.eq('A3 · a day with 3 or more measured points draws; a day with 2 measured and 4 gaps draws nothing', paths.length, 1);
+      T.eq('A3 · the drawn day breaks at its gap', count(/M/g, paths[0]), 2);
+      T.eq('A3 · the drawn-day count is the days that drew', GU.dayOverlayDrawn([day, thin]), 1);
+
+      /* A2 · the scope: a recording context reads the pen state at each stroke. */
+      var FLAG = { WARMUP: 1, GAP: 2, GAP_LONG: 3, COMPRESSION: 4 };
+      var N = 40,
+        gT = [],
+        gV = [],
+        gF = [];
+      for (var i = 0; i < N; i++) {
+        gT.push(i * 300000);
+        gV.push(100);
+        gF.push(i >= 10 && i < 20 ? FLAG.GAP_LONG : i >= 25 && i < 30 ? FLAG.GAP : 0);
+      }
+      var strokes = [],
+        rects = [];
+      var ctx = {
+        globalAlpha: 1,
+        lineWidth: 1,
+        fillStyle: '',
+        strokeStyle: '',
+        _dash: [],
+        setLineDash: function (d) {
+          this._dash = d;
+        },
+        stroke: function () {
+          strokes.push({ a: this.globalAlpha, w: this.lineWidth, dash: this._dash.length });
+        },
+        fillRect: function (x, y, w, h) {
+          rects.push({ x: x, w: w, fill: this.fillStyle });
+        }
+      };
+      ['clearRect', 'beginPath', 'moveTo', 'lineTo', 'fillText', 'strokeRect', 'save', 'restore'].forEach(function (m) {
+        ctx[m] = function () {};
+      });
+      var rec = {
+        ctx: ctx,
+        mctx: ctx,
+        canvas: { width: 400, height: 200 },
+        mini: { width: 400, height: 40 },
+        gV: gV,
+        gT: gT,
+        gF: gF,
+        FLAG: FLAG,
+        N: N,
+        cad: 5,
+        yLo: 40,
+        yHi: 260,
+        view: { start: 0, span: N }
+      };
+      GU.GlucoScope.prototype.draw.call(rec);
+      var dashed = strokes.filter(function (s) {
+        return s.dash > 0 && s.a < 1;
+      });
+      T.eq('A2 · the GAP_LONG run strokes once, dashed and faint', dashed.length, 1);
+      T.eq('A2 · …at 0.35 opacity and a thin line', [dashed[0] && dashed[0].a, dashed[0] && dashed[0].w], [0.35, 1]);
+      var reduced = strokes.filter(function (s) {
+        return s.a === 0.6 && s.dash === 0;
+      });
+      T.eq('A2 · the short GAP strokes once at reduced opacity, solid', reduced.length, 1);
+      T.ok(
+        'A2 · measured cells stroke at full opacity and full width',
+        strokes.some(function (s) {
+          return s.a === 1 && s.w === 1.8 && s.dash === 0;
+        }),
+        JSON.stringify(strokes)
+      );
+      rects.length = 0;
+      GU.GlucoScope.prototype.drawMini.call(rec);
+      var shade = rects.filter(function (r) {
+        return r.fill === 'rgba(150,160,175,.3)';
+      });
+      T.eq('A2 · the minimap shades the GAP_LONG run once', shade.length, 1);
+      T.eq('A2 · …from cell 10 to cell 20 of 40 across 400 px', [shade[0] && shade[0].x, shade[0] && shade[0].w], [100, 100]);
     });
 
     group('Shrike MUT render survivors — ppgdex Poincaré draws nothing from fewer than three intervals', 'ppgdex-render · render-harness · known-answer · §∅', function (T) {
