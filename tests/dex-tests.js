@@ -63725,6 +63725,56 @@
       T.ok('seam: while the seamed night exported a covered track — the two absences are not one state', cov(exSeam) > 0, 'coveredEpochs=' + cov(exSeam));
     });
 
+    group('MotionDex MX-2 — the node-export keeps each epoch reason and carries both refusal counts', 'motiondex-dsp · absence · node-export · MX-2', function (T) {
+      var M = env.MOTIONDSP || (env.MotionDex && env.MotionDex._bare);
+      if (!M || typeof M.compute !== 'function' || typeof M.buildNodeExport !== 'function') {
+        T.skip('MOTIONDSP compute + buildNodeExport available', 'MotionDex not co-loaded in this runner');
+        return;
+      }
+      var rows = function () {
+        var r = [];
+        for (var i = 0; i < 1200; i++) {
+          var mov = i % 120 < 30 ? 0.08 : 0.001;
+          r.push({ tMs: i * 1000, x: 0, y: 0, z: 1 + (i % 2 ? mov : -mov) });
+        }
+        r._unit = 'g';
+        return r;
+      };
+      var exOf = function (acc) {
+        return M.buildNodeExport(M.compute({ acc: acc }), {}).motion;
+      };
+      var clean = exOf(rows());
+      T.ok(
+        'MX-2 control · a clean night keeps a null reason on every epoch',
+        clean.activitySeries.length > 0 &&
+          clean.activitySeries.every(function (e) {
+            return 'reason' in e && e.reason === null;
+          }),
+        'a clean epoch lost its reason key'
+      );
+      T.eq('MX-2 control · and refuses no epoch', [clean.lowCoverageEpochs, clean.blankedEpochs], [0, 0]);
+      /* ten epochs blanked by the box's sidecar */
+      var b = rows();
+      b._blankSpans = [{ t0Ms: 0, t1Ms: 299000 }];
+      var eb = exOf(b);
+      var blankedReasons = eb.activitySeries.filter(function (e) {
+        return e.reason === 'blanking-run';
+      }).length;
+      T.eq('MX-2 · the blanked epochs export the reason blanking-run', blankedReasons, 10);
+      T.eq('MX-2 · the export counts the blanked epochs', eb.blankedEpochs, 10);
+      /* three epochs thinned under the coverage floor */
+      var thin = rows().filter(function (r) {
+        return !(r.tMs >= 60000 && r.tMs < 150000 && r.tMs % 10000 !== 0);
+      });
+      thin._unit = 'g';
+      var el = exOf(thin);
+      var lowReasons = el.activitySeries.filter(function (e) {
+        return e.reason === 'low-coverage';
+      }).length;
+      T.ok('MX-2 · a thinned epoch exports the reason low-coverage', lowReasons > 0, 'no low-coverage epoch in the series');
+      T.eq('MX-2 · the export counts the low-coverage epochs, the same number as the reasons', el.lowCoverageEpochs, lowReasons);
+    });
+
     /* ════ MotionDex host-disciplined axis — DEVICE-TIME-HANDLING U4, Clock Contract §7 ═══════════
        MotionDex detected a device-counter step and corrected nothing, so every position it publishes
        rode the device crystal. It now builds `DexClock.hostAxis` from anchors AFTER the last resync
