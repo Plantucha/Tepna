@@ -2098,6 +2098,132 @@
        The app renderers are IIFE-private, so its group builds the module from source text (both
        lanes carry it) and drives the renderers directly; the two DSPs expose `_bare`.
        Records: /srv/shrike-outbox 2026-11-30-MUT-* and 2026-11-30-FIX-*. */
+    /* PU-1 (Tern batch 57 row B1; board #11485, accepted #11487). `artifactClean` replaces a flagged
+       beat with the median of the 2*ART_W neighbours around it. That pool is ART_MED_WIN beats wide,
+       so a FLAG RUN of ART_MED_WIN beats leaves its centre beat no clean neighbour to borrow from —
+       the pool is then drawn from the artifacts the pass is correcting, and the correction carries the
+       run's own level. The refusal is a statement about the pool, not a tuned knob, which is why the
+       threshold reads `ART_MED_WIN` and the cleaner publishes that width beside the run it measured.
+       Tern rejected a second pass over `flags` for the same reason: inside such a run there is no
+       clean neighbour for a second pass to find either.
+
+       THE PLANT IS ALTERNATING, and that choice is load-bearing. Real ectopy alternates — a premature
+       beat shortens one interval and lengthens the next — and an alternating run is flagged whole, so
+       the run and the flag run have the same length. The next reader will reach for a plant held at ONE
+       level instead, and that shape measures nothing here: since §3.3 the pool admits only in-range
+       neighbours, so an in-range level sits in its own pool, `dev` falls to ~0, and only the run's two
+       EDGES are flagged (measured on this build: a 20-beat 1400 ms run gives `nArt` 2 and `runMax` 1,
+       and the run passes through unchanged). That is NOT a defect and must not be `fixed`: a sustained
+       in-range RR level is physiology — bradycardia, a posture change — and the cleaner is right to
+       pass it through. The refusal below therefore measures the CLUSTER the pool cannot see past, which
+       is what ectopy and a dropout burst both look like, and never a level the pool can. */
+    group('PulseDex §∅ — a flag run that fills the median pool refuses the HRV family (PU-1)', 'pulsedex-dsp · absence · ectopic-run', function (T) {
+      var P = (env.PulseDex && env.PulseDex._bare) || null;
+      if (!P || typeof P.artifactClean !== 'function' || typeof P.pdComputeResult !== 'function') {
+        T.skip('PulseDex._bare.artifactClean and pdComputeResult exposed', 'PulseDex not co-loaded in this runner');
+        return;
+      }
+      var flat = function (n) {
+        var v = [];
+        for (var i = 0; i < n; i++) v.push(1000);
+        return v;
+      };
+      /* An alternating ectopic run of L beats, planted at index `at` in an otherwise flat record. */
+      var alt = function (n, at, L) {
+        var v = flat(n);
+        for (var j = 0; j < L; j++) v[at + j] = j % 2 ? 1300 : 700;
+        return v;
+      };
+
+      var cleanRec = P.artifactClean(flat(120));
+      T.eq('the cleaner publishes the width of its own median pool', cleanRec.medWinBeats, 11);
+
+      /* ANTI-VACUITY: the record with nothing planted in it must refuse nothing. */
+      T.eq('a clean record flags no beat', cleanRec.nArt, 0);
+      T.eq('a clean record measures no flag run', cleanRec.runMax, 0);
+      T.eq('a clean record refuses nothing', cleanRec.runRefuses, false);
+
+      /* A run INSIDE the pool is the case the local median was built for: it is flagged whole, it is
+           corrected to the surrounding level, and it keeps every metric. */
+      var r4 = P.artifactClean(alt(120, 40, 4));
+      T.eq('a 4-beat run is flagged whole', r4.runMax, 4);
+      T.eq('a run inside the pool refuses nothing', r4.runRefuses, false);
+      T.ok('a run inside the pool is corrected to the surrounding level', Math.abs(r4.clean[41] - 1000) < 1, 'clean[41]=' + r4.clean[41] + ' (raw 1300)');
+
+      /* THE BOUNDARY, measured on both sides of the pool width. */
+      var r10 = P.artifactClean(alt(120, 40, 10)),
+        r11 = P.artifactClean(alt(120, 40, 11));
+      T.eq('a 10-beat run still leaves the centre beat a clean neighbour', r10.runMax, 10);
+      T.eq('a run one beat under the pool refuses nothing', r10.runRefuses, false);
+      T.eq('a run that fills the pool is measured whole', r11.runMax, 11);
+      T.eq('a run that fills the pool refuses', r11.runRefuses, true);
+
+      /* The OUT-OF-RANGE run reaches the same refusal by the other flag test (`< RR_MIN`,
+           `> RR_MAX`), so the threshold is not a property of the in-range branch alone. */
+      var oor = flat(120);
+      for (var k = 0; k < 12; k++) oor[40 + k] = 2500;
+      var rOor = P.artifactClean(oor);
+      T.eq('an out-of-range run of 12 fills the pool too', rOor.runMax, 12);
+      T.eq('an out-of-range run that fills the pool refuses', rOor.runRefuses, true);
+
+      /* END TO END, on the shipped `pdComputeResult`. */
+      var pClean = P.pdComputeResult({ intervals: flat(600) }),
+        pRun = P.pdComputeResult({ intervals: alt(600, 300, 20) });
+      T.ok(
+        'control: a record with no run keeps the whole HRV family',
+        pClean && pClean.sdnn != null && pClean.rmssd != null && pClean.pnn50 != null,
+        JSON.stringify(pClean && { s: pClean.sdnn, r: pClean.rmssd, p: pClean.pnn50 })
+      );
+      T.eq('control: a record with no run names no reason', pClean && pClean.hrvReason, null);
+      T.eq('control: a record with no run annotates no run', pClean && pClean.ectopicRuns, null);
+
+      T.eq('a run that fills the pool names its own reason', pRun && pRun.hrvReason, 'ectopic-run');
+      T.eq('the refused record nulls sdnn', pRun && pRun.sdnn, null);
+      T.eq('the refused record nulls rmssd', pRun && pRun.rmssd, null);
+      T.eq('the refused record nulls pnn50', pRun && pRun.pnn50, null);
+      T.eq('the refused record nulls the Poincare pair', pRun && pRun.sd1, null);
+      T.ok(
+        'the refusal carries the run it measured and the pool it measured it against',
+        pRun && pRun.ectopicRuns && pRun.ectopicRuns.refuses === true && pRun.ectopicRuns.maxBeats >= 11 && pRun.ectopicRuns.medianWindowBeats === 11,
+        JSON.stringify(pRun && pRun.ectopicRuns)
+      );
+
+      /* PRECEDENCE. A record carrying BOTH a clock seam and an ectopic run reads the SEAM, because a
+           discontinuity in time is the stronger statement about the window. A host step BEHIND the
+           beats is the seam; a hole longer than the longest recording the classifier recognises is a
+           record SPLIT, and it carries its own name. One refusal, three names, and they never blend. */
+      var rr = alt(120, 40, 20),
+        t0 = Date.UTC(2026, 5, 10, 22, 0, 0);
+      var stamps = function (seamMs) {
+        var ts = [],
+          acc = t0;
+        for (var i = 0; i < rr.length; i++) {
+          if (i === 90 && seamMs) acc += seamMs;
+          ts.push(acc);
+          acc += rr[i];
+        }
+        return ts;
+      };
+      var seamed = P.pdComputeResult({ vals: rr, tsMs: stamps(-90000), t0Ms: t0 }),
+        split = P.pdComputeResult({ vals: rr, tsMs: stamps(7 * 365 * 24 * 3600e3), t0Ms: t0 }),
+        runOnly = P.pdComputeResult({ vals: rr, tsMs: stamps(0), t0Ms: t0 });
+      T.eq('a seam and a run together read the seam', seamed && seamed.hrvReason, 'clock-seam');
+      T.eq('a split and a run together read the split', split && split.hrvReason, 'record-discontinuous');
+      T.eq('the same record without either reads the run', runOnly && runOnly.hrvReason, 'ectopic-run');
+      /* THE LONG-RECORD CONVENTION, pinned so it stays a decision. Over 90 min the composites read
+           the MEDIAN over 300 s windows, and nothing drops the run's own windows, so they still
+           compute while the whole-record family refuses. The annotation is what carries the run to a
+           reader of a composite. See the `cRm` note in `pulsedex-dsp.js`. */
+      var longRec = flat(7200);
+      for (var m = 0; m < 20; m++) longRec[3000 + m] = m % 2 ? 1300 : 700;
+      var pLong = P.pdComputeResult({ intervals: longRec });
+      T.eq('a long record still refuses the whole-record rmssd', pLong && pLong.rmssd, null);
+      T.eq('a long record still names the run', pLong && pLong.hrvReason, 'ectopic-run');
+      T.ok('a long record still annotates the run beside its composites', pLong && pLong.ectopicRuns && pLong.ectopicRuns.refuses === true, JSON.stringify(pLong && pLong.ectopicRuns));
+
+      T.ok('the seamed record still annotates the run it found', seamed && seamed.ectopicRuns && seamed.ectopicRuns.refuses === true, JSON.stringify(seamed && seamed.ectopicRuns));
+    });
+
     group('PulseDex dsp mutation-kill — the REAL survivors of the 2026-11-30 sweep', 'pulsedex-dsp · mutation-kill · absence-clock', function (T) {
       var B = (env.PulseDex && env.PulseDex._bare) || null;
       if (!B || typeof B.absIdx !== 'function') {
@@ -3833,7 +3959,22 @@
         /sdnn = _pdRefuses \? null : std\(a\)/.test(app) && /rm = _pdRefuses \? null : rmssd\(a\)/.test(app) && /pn = _pdRefuses \? null : pnn50\(a\)/.test(app),
         'one of sdnn / rmssd / pnn50 still publishes over a seam'
       );
-      T.ok('and names the SAME reason the export road names', /hrvReason: _pdRefuses \? 'clock-seam' : null/.test(app) && /'clock-seam'/.test(dsp), 'the two roads disagree on the reason string');
+      /* PU-1 widened this parity. The export road now names THREE reasons — `clock-seam`,
+         `record-discontinuous` and `ectopic-run` — and the app road carries no record-split detector,
+         so it names two. The claim that holds is that every name the APP road can produce is one the
+         export road produces too, and that the new refusal reached BOTH roads: the app road duplicates
+         the compute math, so a refusal wired on one side only is the shape this group exists to catch
+         (residue `2026-11-06-the-pulsedex-app-road-publishes-whole-record-variability-over-a-seam`). */
+      T.ok(
+        'and names the SAME reasons the export road names',
+        /hrvReason: _pdSeam\.refuses \? 'clock-seam' : _ectopicRun \? 'ectopic-run' : null/.test(app) && /'clock-seam'/.test(dsp) && /'ectopic-run'/.test(dsp),
+        'the two roads disagree on the reason string'
+      );
+      T.ok(
+        'the ectopic-run refusal is wired on BOTH roads, not only the export one',
+        /_ectopicRun = !!clean\.runRefuses/.test(app) && /_ectopicRun = !!cleanR\.runRefuses/.test(dsp) && /\|\| _ectopicRun/.test(app) && /\|\| _ectopicRun/.test(dsp),
+        'one road still publishes whole-record variability over a run that filled the median pool'
+      );
       T.ok(
         'nothing calls `.toFixed` on a value that can now be null',
         !/\+\s*(sdnn|rm|pn|dispSd|dispRm|dispPn|sfg|efc|vo2a)\.toFixed/.test(app),
@@ -106255,6 +106396,15 @@
             var _ref = _note({ hrvReason: 'clock-seam' });
             T.ok("D17 §PD · a refused record names the node's OWN reason token to the reader", _ref.indexOf('clock-seam') >= 0, JSON.stringify(_ref).slice(0, 160));
             T.ok('D17 §PD · …and says the figures refused rather than measured low', /refused/i.test(_ref), JSON.stringify(_ref).slice(0, 160));
+            /* PU-1 · THE SENTENCE FOLLOWS THE TOKEN. A clock reason refuses because the record is not
+               one continuous stretch. `ectopic-run` refuses while it IS one, because a run of flagged
+               beats filled the cleaner's median pool. One shared sentence would explain the absence
+               with a fault the record does not have, and the reader cannot tell the two apart. */
+            var _ect = _note({ hrvReason: 'ectopic-run' });
+            T.ok('PU-1 · an ectopic-run refusal names its own token too', _ect.indexOf('ectopic-run') >= 0, JSON.stringify(_ect).slice(0, 160));
+            T.ok('PU-1 · …and does NOT explain itself as a clock seam', !/clock seam|continuous stretch/i.test(_ect), JSON.stringify(_ect).slice(0, 200));
+            T.ok('PU-1 · …and names the pool that could not correct the run', /artifact window/i.test(_ect), JSON.stringify(_ect).slice(0, 200));
+            T.ok('PU-1 · …while a clock reason still carries the continuity sentence', /continuous stretch/i.test(_ref), JSON.stringify(_ref).slice(0, 200));
             /* THREE STATES. A sidecar the box wrote and this node could not place is UNKNOWN; a
                MEASURED zero and a stream with no sidecar at all both stay silent, deliberately. */
             var _unk = _note({ hrvReason: null, seamState: { seams: null, reason: 'seam-rows-unplaced' } });

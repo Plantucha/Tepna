@@ -182,7 +182,10 @@ function renderHeroPx(r) {
   let color, tier;
   if (_noScore) {
     color = 'neutral';
-    tier = 'Not scored · the recording is not one continuous stretch';
+    /* The tier NAMES the fault, and the two faults are different (PU-1): a clock reason means the
+       record is not one continuous stretch, and `ectopic-run` means it is, but one run of beats in it
+       could not be corrected. */
+    tier = r.hrvReason === 'ectopic-run' ? 'Not scored · a run of flagged beats filled the artifact window' : 'Not scored · the recording is not one continuous stretch';
   } else if (score >= 55) {
     color = 'good';
     tier = 'Primed · Peak readiness';
