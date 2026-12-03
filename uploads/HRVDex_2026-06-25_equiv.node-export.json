@@ -1072,6 +1072,7 @@
       "firstT0Ms": 1779254174000,
       "lastT0Ms": 1781674922000,
       "spanDays": 28.02,
+      "undatedCount": 0,
       "coverageWeighted": false,
       "qualityFloorPct": 50,
       "lowQualityCount": 0,
@@ -1121,6 +1122,8 @@
           "mean": 38.02,
           "sd": 7.5,
           "zLatest": 1.38,
+          "zItem": 29,
+          "zT0Ms": 1781674922000,
           "zSaturated": false,
           "flag": "above-1sigma"
         }
@@ -1168,6 +1171,8 @@
           "mean": 59.71,
           "sd": 16.4,
           "zLatest": 2.5,
+          "zItem": 29,
+          "zT0Ms": 1781674922000,
           "zSaturated": false,
           "flag": "above-2sigma"
         }
@@ -1215,6 +1220,8 @@
           "mean": 55.69,
           "sd": 4.5,
           "zLatest": 1.39,
+          "zItem": 29,
+          "zT0Ms": 1781674922000,
           "zSaturated": false,
           "flag": "above-1sigma"
         }
@@ -1262,6 +1269,8 @@
           "mean": 44.55,
           "sd": 12.1,
           "zLatest": -1.7,
+          "zItem": 29,
+          "zT0Ms": 1781674922000,
           "zSaturated": false,
           "flag": "below-1sigma"
         }
@@ -1309,6 +1318,8 @@
           "mean": 43.48,
           "sd": 11.4,
           "zLatest": 1.27,
+          "zItem": 29,
+          "zT0Ms": 1781674922000,
           "zSaturated": false,
           "flag": "above-1sigma"
         }
@@ -1737,9 +1748,9 @@
       }
     ],
     "headline": [
-      "SDNN +2.5σ vs your 30-night baseline",
-      "Stress -1.7σ vs your 30-night baseline",
-      "Resting HR +1.39σ vs your 30-night baseline"
+      "SDNN +2.5σ vs your 29-night baseline",
+      "Stress -1.7σ vs your 29-night baseline",
+      "Resting HR +1.39σ vs your 29-night baseline"
     ]
   },
   "ganglior_events": [],

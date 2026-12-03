@@ -73,6 +73,10 @@
     if (typeof CN !== 'function') throw new Error('CrossNightEnvelope.build: opts.crossNight (local engine fn) is required');
     const t0Of = opts.t0Of || ((it) => (it && it.t0Ms != null ? it.t0Ms : null));
     const weightOf = opts.weightOf || (() => 1);
+    /* A6 (Tern batch 63) — the flag defaulted to true, so a node that passed no `weightOf` said its
+       aggregates were coverage-weighted while every item weighed 1. The default now reads whether
+       the caller passed a weight function. An explicit `coverageWeighted` still wins. */
+    const coverageWeighted = opts.coverageWeighted != null ? opts.coverageWeighted !== false : typeof opts.weightOf === 'function';
     const floor = opts.qualityFloorPct != null ? opts.qualityFloorPct : 50;
     const metricsDef = opts.metrics || [];
 
@@ -84,6 +88,10 @@
 
     const n = items.length;
     const t0s = items.map((x) => x.t0).filter((v) => v != null);
+    /* A3 (Tern batch 63) — an item with no stamp sorts last and sits outside first/last, so the
+       span described the dated items only and read 0 over one dated item among undated ones. The
+       span is null when any item is undated, and `undatedCount` says how many are. */
+    const undatedCount = n - t0s.length;
     const firstT0 = t0s.length ? t0s[0] : null,
       lastT0 = t0s.length ? t0s[t0s.length - 1] : null;
 
@@ -107,7 +115,11 @@
        which is uniform weighting DECLARED, and such a node carries `coverageWeighted:false` to say
        which it is. */
     const wRaw = items.map((x) => weightOf(x.it));
-    const wAbsent = wRaw.map((w) => w == null || !isFinite(w));
+    /* A4 (Tern batch 63) — an item on which no metric measured anything (a refused session) took
+       the full weight its provider gave, and `lowQuality` read false. It measured nothing, so its
+       weight is absent like an unmeasured coverage: `weightAbsent` true and `lowQuality` null. */
+    const measuredAny = items.map((x) => !metricsDef.length || metricsDef.some((m) => _safe(m.get(x.it)) != null));
+    const wAbsent = wRaw.map((w, i) => w == null || !isFinite(w) || !measuredAny[i]);
     const weights = wRaw.map((w, i) => (wAbsent[i] ? W_FLOOR : Math.max(W_FLOOR, Math.min(1, w))));
     const lowQ = weights.map((w, i) => (wAbsent[i] ? null : w * 100 < floor));
 
@@ -116,7 +128,7 @@
     metricsDef.forEach((m) => {
       const series = items.map((x, i) => ({ x: i, t: x.t0, v: _safe(m.get(x.it)), w: weights[i] })).filter((p) => p.v != null);
       const st = CN(series, { good: m.goodDirection || 'up' }); // ← local node math, untouched
-      metrics[m.id] = _shapeMetric(m, st, _refusals(m, items));
+      metrics[m.id] = _shapeMetric(m, st, _refusals(m, items), series.length ? series[series.length - 1] : null);
     });
 
     // ── series block (raw provenance for the Integrator to re-align/re-derive) ──
@@ -141,13 +153,17 @@
       const M = metrics[m.id];
       if (!M) return;
       const z = M.baseline && M.baseline.zLatest;
-      if (z != null && Math.abs(z) >= DexKernel.K.Z_HEADLINE) {
+      /* A1 (Tern batch 63) — the z describes the LAST item that holds this metric, which need not
+         be the newest item. The callout reads as the newest night, so it fires only when the z
+         item IS the newest item. An older z stays in `baseline` with its own `zItem`/`zT0Ms`. */
+      if (z != null && Math.abs(z) >= DexKernel.K.Z_HEADLINE && M.baseline.zItem === n - 1) {
         /* §∅ — AT the clamp bound the published z is a FLOOR on |z|, not the ratio (residue
            `2026-11-11-crossnight-z-prints-a-saturated-clamp`). A headline callout is the loudest
            surface in the envelope, so it carries the inequality rather than a bare sigma. */
         const zSat = !!(M.baseline && M.baseline.zSaturated);
         const zTxt = zSat ? (z > 0 ? '≥ +' : '≤ −') + Math.abs(z) : (z > 0 ? '+' : '') + z;
-        cand.push({ score: Math.abs(z), txt: `${m.label} ${zTxt}σ vs your ${M.n}-night baseline` });
+        /* A2 — the baseline holds the PRIOR items, `n − 1`, never `n` (`baseline.window` says so). */
+        cand.push({ score: Math.abs(z), txt: `${m.label} ${zTxt}σ vs your ${M.n - 1}-night baseline` });
       }
       if (M.change && M.change.significant)
         cand.push({
@@ -175,8 +191,9 @@
         count: n,
         firstT0Ms: firstT0,
         lastT0Ms: lastT0,
-        spanDays: firstT0 != null && lastT0 != null ? _round((lastT0 - firstT0) / 86400000, 2) : null,
-        coverageWeighted: opts.coverageWeighted !== false,
+        spanDays: undatedCount === 0 && firstT0 != null && lastT0 != null ? _round((lastT0 - firstT0) / 86400000, 2) : null,
+        undatedCount,
+        coverageWeighted,
         qualityFloorPct: floor,
         lowQualityCount: lowQ.filter(Boolean).length,
         /* The population of items whose coverage nobody measured. `lowQualityCount` counts items
@@ -220,7 +237,7 @@
   }
 
   // map a raw crossNight() stats object → the contract's nested metric shape
-  function _shapeMetric(m, st, refused) {
+  function _shapeMetric(m, st, refused, last) {
     st = st || {};
     const zFlag = ((z) => {
       if (z == null) return null;
@@ -230,7 +247,9 @@
       if (z >= 1) return 'above-1sigma';
       return null;
     })(st.zLatest);
-    const label = st.n != null && st.n < MK_MIN_N ? 'insufficient' : st.trendLabel || 'stable';
+    /* A8 (Tern batch 63) — an engine answer with no `n` read `n: 0` and a `stable` trend. An absent
+       count is `null`, and a trend over an absent count is `insufficient`. */
+    const label = st.n == null || st.n < MK_MIN_N ? 'insufficient' : st.trendLabel || 'stable';
     const change =
       st.n != null && st.n >= 7 && st.deltaHalves != null ? { deltaFirstHalfToSecond: st.deltaHalves, ci95: st.ci || null, significant: !!(st.ci && (st.ci[0] > 0 || st.ci[1] < 0)) } : null;
     const out = {
@@ -239,7 +258,7 @@
       goodDirection: m.goodDirection || 'up',
       evidence: m.evidence || null,
       cite: m.cite || null,
-      n: st.n != null ? st.n : 0,
+      n: _safe(st.n),
       // §∅ — the n<2 early return of crossNight() omits median/iqr/min/max; `_safe` writes null, never a dropped key.
       central: { mean: st.mean, sd: st.sd, median: _safe(st.median), iqr: _safe(st.iqr), min: _safe(st.min), max: _safe(st.max), cv: st.cv },
       // §9.3 — dirDisagree rides along: this projection is HAND-PICKED, so a field added to the
@@ -248,12 +267,13 @@
       // reading `slopePerDay: null` cannot otherwise tell "no trend" from "the series is undated, so
       // a per-day rate does not exist"; `slopePerRecording` carries the figure that DOES exist.
       trend: {
-        slopePerIndex: st.slope,
+        // A7 (Tern batch 63) — `_safe`, so an engine answer that omits a field publishes null, never a dropped key.
+        slopePerIndex: _safe(st.slope),
         slopePerDay: st.slopePerDay,
         slopePerRecording: st.slopePerRecording,
         slopeBasis: st.slopeBasis,
-        r2: st.r2,
-        r2date: st.r2date,
+        r2: _safe(st.r2),
+        r2date: _safe(st.r2date),
         mannKendall: { tau: st.tau, p: st.p },
         label,
         dirDisagree: !!st.trendDirDisagree
@@ -264,6 +284,10 @@
         mean: _safe(st.baselineMean),
         sd: _safe(st.baselineSd),
         zLatest: st.zLatest != null ? st.zLatest : null,
+        /* A1 (Tern batch 63) — the item the z describes: the last item that holds this metric. It
+           is not always the newest item, so the z names its own item and stamp. */
+        zItem: st.zLatest != null && last ? last.x : null,
+        zT0Ms: st.zLatest != null && last ? _safe(last.t) : null,
         // §∅ — the projection above is HAND-PICKED, so the saturation flag is invisible to every
         // export consumer until it is named here beside the number it qualifies.
         zSaturated: !!st.zSaturated,
@@ -308,6 +332,19 @@
       W(!(m.n < 7) || m.change == null, `metric "${id}" n<7 but change block present (should be null)`);
       if (m.n != null && m.n < MK_MIN_N) W(m.trend.label === 'insufficient', `metric "${id}" n<${MK_MIN_N} should label trend "insufficient"`);
     });
+    /* A5 (Tern batch 63) — CROSS-BLOCK checks. Each block above read alone, so a window that
+       disagreed with its own series, or an absent weight published at full weight, passed. */
+    const ser = Array.isArray(env.series) ? env.series : [];
+    if (env.window && Array.isArray(env.series)) E(env.window.count === ser.length, `window.count ${env.window.count} ≠ series.length ${ser.length}`);
+    Object.keys(env.metrics || {}).forEach((id) => {
+      const mn = env.metrics[id].n;
+      if (mn != null && env.window) E(mn <= env.window.count, `metric "${id}" n ${mn} > window.count ${env.window.count}`);
+    });
+    ser.forEach((it, i) => {
+      if (it.weightAbsent === true) E(it.weight === _round(W_FLOOR, 3), `series[${i}] weightAbsent but weight ${it.weight} ≠ W_FLOOR ${_round(W_FLOOR, 3)}`);
+    });
+    if (env.window && env.window.weightAbsentCount != null)
+      E(env.window.weightAbsentCount === ser.filter((it) => it.weightAbsent === true).length, 'window.weightAbsentCount ≠ the series rows marked weightAbsent');
     // floating-clock sanity: series dates must match a getUTC* render of t0Ms
     (env.series || []).forEach((it, i) => {
       if (it.t0Ms != null) W(it.date === fmtDateUTC(it.t0Ms), `series[${i}].date is not a getUTC* render of t0Ms (Clock Contract)`);

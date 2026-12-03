@@ -55,6 +55,17 @@
   };
   var EVIDENCE_ORDER = ['measured', 'validated', 'emerging', 'experimental', 'heuristic'];
 
+  /* ── _isGrade(x) — THE one validity predicate for an evidence grade ───────
+   A grade is valid only when it is a STRING and an OWN key of EVIDENCE.
+   A bare `EVIDENCE[x]` lookup reads the prototype chain, so `toString` or
+   `constructor` passed and the label printed "undefined" (Tern batch 60 A2,
+   A4). It also coerces its key, so the array `['measured']` read as the
+   grade `measured` and minted the highest tier from an envelope field (A3).
+   entry(), evClass(), badge() and legend() all ask this predicate. */
+  function _isGrade(x) {
+    return typeof x === 'string' && Object.prototype.hasOwnProperty.call(EVIDENCE, x);
+  }
+
   /* ── DEPTH axis ↔ existing tier attributes ────────────────────────────────
    basic   → (no data-tier)      → always visible / Core
    advanced→ data-tier=secondary → Advanced+
@@ -81,7 +92,8 @@
   /* ── entry(registry, id) → normalized metric def ──────────────────────────
    A metric with no registry entry defaults to advanced/experimental and logs
    a dev warning (forces coverage — brief §1). */
-  var _warned = {};
+  /* No prototype: an id named `constructor` or `toString` must not read as already warned (Tern #11544). */
+  var _warned = Object.create(null);
 
   /* ── A DECLARATION THE ENGINE OVERRULES IS REPORTED, never replaced in silence ──────────────
      The branch below warns when a registry holds no entry at all, and it names the default it
@@ -105,14 +117,26 @@
       if (!_warned[k]) {
         _warned[k] = true;
         try {
-          console.warn('[MetricRegistry] "' + id + '" declares ' + field + ':' + String(declared) + ' outside the published vocabulary \u2014 publishing ' + field + ':' + fallback);
+          console.warn(
+            '[MetricRegistry] "' +
+              id +
+              '" declares ' +
+              field +
+              ':' +
+              (typeof declared === 'string' ? declared : '(' + typeof declared + ') ' + JSON.stringify(declared)) +
+              ' outside the published vocabulary \u2014 publishing ' +
+              field +
+              ':' +
+              fallback
+          );
         } catch {}
       }
     }
     return fallback;
   }
   function entry(registry, id) {
-    var r = (registry && registry[id]) || null;
+    /* An OWN key only: `registry['constructor']` read the Object function as an entry (Tern #11544). */
+    var r = (registry && Object.prototype.hasOwnProperty.call(registry, id) && registry[id]) || null;
     if (!r) {
       if (!_warned[id]) {
         _warned[id] = true;
@@ -128,14 +152,14 @@
       unit: r.unit != null ? r.unit : '',
       goodDirection: r.goodDirection || r.good || 'up',
       depth: _declared(id, 'depth', r.depth, DEPTHS.indexOf(r.depth) >= 0, 'advanced'),
-      evidence: _declared(id, 'evidence', r.evidence, !!EVIDENCE[r.evidence], 'experimental'),
+      evidence: _declared(id, 'evidence', r.evidence, _isGrade(r.evidence), 'experimental'),
       cite: r.cite || ''
     };
   }
 
   /* ── evClass(evidence) → the badge CSS class (defensive) ── */
   function evClass(evidence) {
-    return EVIDENCE[evidence] ? 'ev-' + evidence : 'ev-experimental';
+    return _isGrade(evidence) ? 'ev-' + evidence : 'ev-experimental';
   }
 
   /* ── badge(evidence, cite) → '<span class="ev ev-…" title="…"></span>' ────
@@ -148,7 +172,7 @@
       .replace(/>/g, '&gt;');
   }
   function badge(evidence, cite) {
-    var e = EVIDENCE[evidence] ? evidence : 'experimental';
+    var e = _isGrade(evidence) ? evidence : 'experimental';
     var name = EVIDENCE[e].label;
     var title = name + (cite ? ' \u2014 ' + cite : '');
     return '<span class="ev ev-' + e + '" title="' + _escAttr(title) + '" aria-label="' + _escAttr(name + ' evidence') + '"></span>';
@@ -161,7 +185,7 @@
     var keys = opts.only && opts.only.length ? opts.only : EVIDENCE_ORDER;
     var parts = ['<span class="lg-title">Evidence</span>'];
     keys.forEach(function (k, i) {
-      if (!EVIDENCE[k]) return;
+      if (!_isGrade(k)) return;
       if (i) parts.push('<span class="ev-sep"></span>');
       parts.push('<span class="lg-item"><span class="ev ev-' + k + '"></span><b>' + EVIDENCE[k].label + '</b></span>');
     });

@@ -35026,6 +35026,103 @@
          per-file legs above are what catch a single file vanishing. */
       T.ok('the population is non-vacuous', total >= 400, 'parsed ' + total + ' grade(s) across ' + NODES.length + ' node registries (523 at 2026-10-11)');
     });
+    group('RG-1 — an evidence grade is a string and an own key of EVIDENCE (Tern batch 60 A2–A4)', 'registry · metric-registry · cohesion-badges · prototype-key', function (T) {
+      var M = env.MetricRegistry;
+      T.ok('MetricRegistry present', !!M);
+      if (!M) return;
+      /* A bare EVIDENCE[x] lookup read the prototype chain and coerced its key. Each planted grade
+         below passed that lookup before RG-1. None is a published tier, so each must fall to
+         'experimental', the default for a grade outside the vocabulary. */
+      var PROTO = ['toString', 'constructor', 'hasOwnProperty', '__proto__', 'valueOf'];
+      PROTO.forEach(function (k) {
+        var b = M.badge(k, 'cite');
+        T.ok('A2 · badge(' + k + ') draws the experimental disc', /class="ev ev-experimental"/.test(b), b);
+        T.ok('A2 · badge(' + k + ') prints no "undefined" label', !/undefined/.test(b), b);
+        T.eq('A2 · evClass(' + k + ') is ev-experimental', M.evClass(k), 'ev-experimental');
+      });
+      var lg = M.legend({ only: ['toString', 'constructor', 'validated'] });
+      T.ok('A2 · legend() skips a prototype key and prints no "undefined"', !/undefined/.test(lg) && !/ev-toString|ev-constructor/.test(lg), lg);
+      T.ok('A2 · control · legend() still draws a real grade from the same list', /ev ev-validated/.test(lg), lg);
+      /* A3 — an ARRAY grade. String(['measured']) is 'measured', so the bare lookup minted the top tier
+         from an envelope field that integrator-longitudinal.js passes straight to badge(). */
+      T.ok('A3 · badge([measured]) does not draw the measured disc', !/ev-measured/.test(M.badge(['measured'], '')));
+      T.ok('A3 · badge([measured]) draws the experimental disc', /ev ev-experimental/.test(M.badge(['measured'], '')));
+      T.eq('A3 · evClass([validated]) is ev-experimental', M.evClass(['validated']), 'ev-experimental');
+      var arrWarns = [];
+      var origW = console.warn;
+      console.warn = function (m) {
+        arrWarns.push(String(m));
+      };
+      var arrEntry;
+      try {
+        arrEntry = M.entry({ rg1Arr: { evidence: ['measured'] } }, 'rg1Arr');
+      } finally {
+        console.warn = origW;
+      }
+      T.eq('A3 · entry() refuses an array grade', arrEntry.evidence, 'experimental');
+      T.ok(
+        'A3 · …and its report shows an array, not the word measured alone',
+        arrWarns.some(function (w) {
+          return /rg1Arr/.test(w) && /evidence:\(object\) \["measured"\]/.test(w);
+        }),
+        arrWarns.join(' | ')
+      );
+      /* A4 — entry() published the prototype key and printed no report. Count the warnings it prints. */
+      var warns = [];
+      var orig = console.warn;
+      console.warn = function (m) {
+        warns.push(String(m));
+      };
+      var got;
+      try {
+        got = M.entry({ rg1Ctor: { evidence: 'constructor' } }, 'rg1Ctor');
+      } finally {
+        console.warn = orig;
+      }
+      T.eq('A4 · entry() publishes experimental for evidence:constructor', got.evidence, 'experimental');
+      T.eq(
+        'A4 · …and prints one report that names the declared grade',
+        warns.filter(function (w) {
+          return /rg1Ctor/.test(w) && /evidence:constructor/.test(w);
+        }).length,
+        1
+      );
+      /* Tern #11544 — an id named like a prototype member. `registry[id]` read the Object function as
+         the entry, and `_warned[id]` read as already warned, so no report printed. */
+      var idWarns = [];
+      var origI = console.warn;
+      console.warn = function (m) {
+        idWarns.push(String(m));
+      };
+      var ctorEntry;
+      try {
+        ctorEntry = M.entry({ rg1Real: { evidence: 'validated' } }, 'constructor');
+        M.entry({}, 'toString');
+      } finally {
+        console.warn = origI;
+      }
+      T.ok('#11544 · entry() over an id named constructor is the absent-entry default', !!ctorEntry && ctorEntry._missing === true && ctorEntry.evidence === 'experimental', JSON.stringify(ctorEntry));
+      T.ok(
+        '#11544 · …and prints the absent-entry report for constructor',
+        idWarns.some(function (w) {
+          return /no registry entry for "constructor"/.test(w);
+        }),
+        idWarns.join(' | ')
+      );
+      T.ok(
+        '#11544 · …and for toString',
+        idWarns.some(function (w) {
+          return /no registry entry for "toString"/.test(w);
+        }),
+        idWarns.join(' | ')
+      );
+      /* Controls: every published grade still passes all four readers unchanged. */
+      M.EVIDENCE_ORDER.forEach(function (k) {
+        T.ok('control · badge(' + k + ') keeps its own disc', new RegExp('class="ev ev-' + k + '"').test(M.badge(k, '')));
+        T.eq('control · evClass(' + k + ')', M.evClass(k), 'ev-' + k);
+        T.eq('control · entry() keeps ' + k, M.entry({ rg1Ok: { evidence: k } }, 'rg1Ok').evidence, k);
+      });
+    });
 
     group('§∅ · OxyDex — the two sites #3427 missed', 'oxydex-dsp · absence', function (T) {
       var B = env.OxyDex && env.OxyDex._bare;
@@ -36732,10 +36829,13 @@
             { t0Ms: U(2026, 5, 2), rmssd: 42, sdnn: 52, hr: 61 },
             { t0Ms: U(2026, 5, 3), analyzablePct: 80, rmssd: 41, sdnn: 51, hr: 59 }
           ],
+          /* The PulseDex getters read `dispRm`, `dispSd` and `dispHr` (pulsedex-cross.js PULSE_DEFS).
+             These items carried `rmssd`, `sdnn` and `hr`, so no metric measured anything on them.
+             CN-E A4 marks such an item weightAbsent, so the items now carry the fields the getters read. */
           PulseDex: [
-            { t0Ms: U(2026, 5, 1), coverage: 90, rmssd: 40, sdnn: 50, hr: 60 },
-            { t0Ms: U(2026, 5, 2), rmssd: 42, sdnn: 52, hr: 61 },
-            { t0Ms: U(2026, 5, 3), coverage: 80, rmssd: 41, sdnn: 51, hr: 59 }
+            { t0Ms: U(2026, 5, 1), coverage: 90, dispRm: 40, dispSd: 50, dispHr: 60 },
+            { t0Ms: U(2026, 5, 2), dispRm: 42, dispSd: 52, dispHr: 61 },
+            { t0Ms: U(2026, 5, 3), coverage: 80, dispRm: 41, dispSd: 51, dispHr: 59 }
           ]
         };
         nodes.forEach(function (n) {
@@ -36954,6 +37054,166 @@
         );
         T.eq('IN-2 · ECGDex · an index the detector never gave states no reason', cvDef.reason({ longRec: true, ambulatory: false, cvhr: { index: null } }), null);
       }
+    });
+    /* ════ CN-E · THE ENVELOPE SAYS WHICH ITEM ITS NUMBERS DESCRIBE (Tern batch 63 A1–A8) ═════════
+       A stub engine answers a fixed stats object, so `build()` and `_shapeMetric()` are the units
+       under test and the cross-night math stays out of the picture. */
+    group('CN-E — the crossnight envelope names the z item, its span, its weights and its own consistency', 'crossnight-envelope · absence · validate', function (T) {
+      var CNE = env.CrossNightEnvelope;
+      if (!(CNE && CNE.build && CNE.validate)) {
+        T.ok('CrossNightEnvelope.build and .validate present', false);
+        return;
+      }
+      var VDEF = {
+        id: 'v',
+        label: 'V',
+        unit: '',
+        goodDirection: 'up',
+        evidence: 'experimental',
+        get: function (it) {
+          return it.v;
+        }
+      };
+      var stub = function (st, seen) {
+        return function (series) {
+          if (seen) seen.push(series);
+          return st;
+        };
+      };
+      var B = function (items, st, extra) {
+        var o = { node: 'TEST', unit: 'night', items: items, metrics: [VDEF], crossNight: stub(st) };
+        Object.keys(extra || {}).forEach(function (k) {
+          o[k] = extra[k];
+        });
+        return CNE.build(o);
+      };
+      var d = function (k) {
+        return U(2026, 4, k);
+      };
+      var Z = { n: 3, zLatest: 3.0, baselineMean: 1, baselineSd: 0.5, mean: 2, sd: 1, cv: 50, trendLabel: 'stable' };
+
+      /* A1 · the newest item holds no value, so the z describes item 2, not item 3. */
+      var a1 = B(
+        [
+          { t0Ms: d(1), v: 1 },
+          { t0Ms: d(2), v: 1 },
+          { t0Ms: d(3), v: 2 },
+          { t0Ms: d(4), v: null }
+        ],
+        Z
+      );
+      T.eq('A1 · baseline names the z item as the last item that holds the metric', a1.metrics.v.baseline.zItem, 2);
+      T.eq('A1 · …and its stamp', a1.metrics.v.baseline.zT0Ms, d(3));
+      T.eq('A1 · no headline reads an older item as the newest night', a1.headline, []);
+      var a1c = B(
+        [
+          { t0Ms: d(1), v: 1 },
+          { t0Ms: d(2), v: 1 },
+          { t0Ms: d(3), v: 1 },
+          { t0Ms: d(4), v: 2 }
+        ],
+        { n: 4, zLatest: 3.0, mean: 1, sd: 1, cv: 1, trendLabel: 'stable' }
+      );
+      T.eq('A1 · control · the z of the newest item names item 3', a1c.metrics.v.baseline.zItem, 3);
+      /* A2 · the baseline is the n − 1 prior items. */
+      T.eq('A2 · the headline counts the n − 1 prior items as the baseline', a1c.headline, ['V +3σ vs your 3-night baseline']);
+      var a1n = B([{ t0Ms: d(1), v: 1 }], { n: 1, zLatest: null, mean: 1 });
+      T.eq('A1 · control · no z, no z item', [a1n.metrics.v.baseline.zItem, a1n.metrics.v.baseline.zT0Ms], [null, null]);
+
+      /* A3 · undated items. */
+      var a3 = B([{ t0Ms: d(1), v: 1 }, { t0Ms: null, v: 2 }, { v: 3 }], Z);
+      T.eq('A3 · the span is null when an item is undated', a3.window.spanDays, null);
+      T.eq('A3 · …and undatedCount names how many are', a3.window.undatedCount, 2);
+      var a3c = B(
+        [
+          { t0Ms: d(1), v: 1 },
+          { t0Ms: d(3), v: 2 }
+        ],
+        Z
+      );
+      T.eq('A3 · control · a fully dated window keeps its span and counts 0 undated', [a3c.window.spanDays, a3c.window.undatedCount], [2, 0]);
+
+      /* A4 · an item with no measured metric. */
+      var wOf = function () {
+        return 0.9;
+      };
+      var a4 = B(
+        [
+          { t0Ms: d(1), v: 1 },
+          { t0Ms: d(2), v: null },
+          { t0Ms: d(3), v: 2 }
+        ],
+        Z,
+        { weightOf: wOf }
+      );
+      T.eq('A4 · the item that measured nothing is weightAbsent', a4.series[1].weightAbsent, true);
+      T.eq('A4 · …its lowQuality is null', a4.series[1].lowQuality, null);
+      T.eq('A4 · …and the window counts it', a4.window.weightAbsentCount, 1);
+      T.eq('A4 · control · a measured item keeps its weight and carries no weightAbsent key', [a4.series[0].weight, 'weightAbsent' in a4.series[0]], [0.9, false]);
+
+      /* A5 · cross-block validation. */
+      var fresh = function () {
+        return JSON.parse(JSON.stringify(a4));
+      };
+      T.eq('A5 · control · a built envelope validates', CNE.validate(fresh()).errors, []);
+      var bad = fresh();
+      bad.window.count = 9;
+      T.ok(
+        'A5 · window.count ≠ series.length is an error',
+        CNE.validate(bad).errors.some(function (e) {
+          return /window\.count 9 ≠ series\.length 3/.test(e);
+        }),
+        CNE.validate(bad).errors.join(' | ')
+      );
+      bad = fresh();
+      bad.metrics.v.n = 4;
+      T.ok(
+        'A5 · a metric n above window.count is an error',
+        CNE.validate(bad).errors.some(function (e) {
+          return /metric "v" n 4 > window\.count 3/.test(e);
+        }),
+        CNE.validate(bad).errors.join(' | ')
+      );
+      bad = fresh();
+      bad.series[1].weight = 1;
+      T.ok(
+        'A5 · weightAbsent at a weight other than W_FLOOR is an error',
+        CNE.validate(bad).errors.some(function (e) {
+          return /series\[1\] weightAbsent but weight 1/.test(e);
+        }),
+        CNE.validate(bad).errors.join(' | ')
+      );
+      bad = fresh();
+      bad.window.weightAbsentCount = 0;
+      T.ok(
+        'A5 · a weightAbsentCount that disagrees with the series is an error',
+        CNE.validate(bad).errors.some(function (e) {
+          return /weightAbsentCount/.test(e);
+        }),
+        CNE.validate(bad).errors.join(' | ')
+      );
+
+      /* A6 · coverageWeighted follows weightOf. */
+      T.eq('A6 · no weightOf reads coverageWeighted false', B([{ t0Ms: d(1), v: 1 }], Z).window.coverageWeighted, false);
+      T.eq('A6 · a weightOf reads coverageWeighted true', a4.window.coverageWeighted, true);
+      T.eq('A6 · control · an explicit false still wins over a weightOf', B([{ t0Ms: d(1), v: 1 }], Z, { weightOf: wOf, coverageWeighted: false }).window.coverageWeighted, false);
+
+      /* A7 · an engine answer that omits a trend field publishes null under JSON. */
+      var a7 = JSON.parse(JSON.stringify(B([{ t0Ms: d(1), v: 1 }], { n: 1, mean: 1 })));
+      T.eq('A7 · slopePerIndex, r2 and r2date survive JSON as null', [a7.metrics.v.trend.slopePerIndex, a7.metrics.v.trend.r2, a7.metrics.v.trend.r2date], [null, null, null]);
+      T.ok('A7 · …as keys, not as dropped fields', 'slopePerIndex' in a7.metrics.v.trend && 'r2' in a7.metrics.v.trend && 'r2date' in a7.metrics.v.trend);
+
+      /* A8 · an engine answer with no n. */
+      var a8 = B([{ t0Ms: d(1), v: 1 }], { mean: 1, trendLabel: 'stable' });
+      T.eq('A8 · an absent n publishes n null', a8.metrics.v.n, null);
+      T.eq('A8 · …and the trend reads insufficient, never stable', a8.metrics.v.trend.label, 'insufficient');
+
+      /* A2 · the two app headlines count the prior items too. The surfaces need a DOM, so the pin
+         reads the source line. */
+      var ecgApp = (env.sources && env.sources['ecgdex-app.js']) || '';
+      var pulseApp = (env.sources && env.sources['pulsedex-app.js']) || '';
+      T.ok('A2 · ECGDex headline counts st.n − 1 prior nights', /\(st\.n - 1\) \+ '-night baseline'/.test(ecgApp) && !/st\.n \+ '-night baseline'/.test(ecgApp));
+      T.ok('A2 · PulseDex headline counts st.n − 1 prior recordings', /\(st\.n - 1\) \+ '-recording baseline'/.test(pulseApp) && !/st\.n \+ '-recording baseline'/.test(pulseApp));
     });
     /* ════ 7b · NODE-EXPORT structural validator (validateNodeExport) ════ */
     group('Node-export validator — validateNodeExport', 'crossnight-envelope', function (T) {
@@ -99730,6 +99990,39 @@
         marked.schema = { scrubbed: true };
         T.ok('…and the old mark could not have survived: JSON.stringify drops a non-index property', JSON.parse(JSON.stringify(marked)).schema === undefined);
         T.ok('control · an element ARRAY inside a plain envelope still scrubs', DX._scrubWith(S, { schema: {}, nights: [{ contentId: 'c' }] }).schema.scrubbed === true);
+
+        /* ── A4 (Tern batch 59) · A NON-OBJECT ONE LAYER DOWN IS REFUSED, NEVER PASSED THROUGH ──
+           `project` handed a string back as itself, so a filename in `provenance.inputs[]` survived
+           the scrub. The fixture name is a planted filename shape, not a real one. */
+        var a4 = DX._scrubWith(S, { schema: { provenance: { inputs: ['FIXTURE_Name_0000.csv', { bytes: 10, sha256: 'ab' }, ['FIXTURE-1.csv']] } } });
+        var a4in = a4.schema.provenance && a4.schema.provenance.inputs;
+        T.ok('A4 · no planted filename survives the scrub anywhere', JSON.stringify(a4).indexOf('FIXTURE') < 0, JSON.stringify(a4in));
+        T.eq('A4 · a string input element becomes null and keeps its position', JSON.stringify(a4in), '[null,{"bytes":10},null]');
+        T.ok('A4 · …and the refusal is named in scrubDropped', a4.schema.scrubDropped.indexOf('schema.provenance.inputs[]') >= 0, JSON.stringify(a4.schema.scrubDropped));
+        var a4n = DX._scrubWith(S, { schema: {}, nights: ['FIXTURE_night.csv', { contentId: 'c' }, null] });
+        T.eq('A4 · a string night element becomes null, and a null element stays null', JSON.stringify(a4n.nights), '[null,{"contentId":"c"},null]');
+        T.ok('A4 · …with the element path named', a4n.schema.scrubDropped.indexOf('nights[]') >= 0, JSON.stringify(a4n.schema.scrubDropped));
+        var a4c = DX._scrubWith(S, { schema: { provenance: 'FIXTURE_prov.csv' }, recording: ['FIXTURE_rec.csv'] });
+        T.ok('A4 · a declared child block that is a string or an array is dropped', !('provenance' in a4c.schema) && !('recording' in a4c), JSON.stringify(a4c));
+        T.ok('A4 · …and both are named', a4c.schema.scrubDropped.indexOf('schema.provenance') >= 0 && a4c.schema.scrubDropped.indexOf('recording') >= 0, JSON.stringify(a4c.schema.scrubDropped));
+        var a4z = DX._scrubWith(S, { schema: { provenance: null } });
+        T.ok(
+          'A4 · control · a null child block is an absence the node wrote, kept and not named',
+          a4z.schema.provenance === null && a4z.schema.scrubDropped.indexOf('schema.provenance') < 0,
+          JSON.stringify(a4z.schema)
+        );
+        /* `typeof null` is 'object', so the `v == null` arm of the shape check speaks for
+           `undefined` only. `scrubExport` clones through JSON and never meets one, but `project` is
+           a public pure function, so the direct call pins it. */
+        var a4u = [];
+        var a4uOut = S.project('schema', { provenance: undefined }, 'schema', a4u);
+        T.ok('A4 · control · project() keeps an undefined child as an absence and names nothing', 'provenance' in a4uOut && a4uOut.provenance === undefined && a4u.length === 0, JSON.stringify(a4u));
+        var a4ok = DX._scrubWith(S, { schema: { provenance: { inputs: [{ bytes: 3 }] } } });
+        T.eq('A4 · control · an object input element still projects, and nothing is named', JSON.stringify([a4ok.schema.provenance.inputs, a4ok.schema.scrubDropped]), '[[{"bytes":3}],[]]');
+
+        /* ── A5 (Tern batch 59) · A DROPPED KEY NAMED LIKE A PROTOTYPE MEMBER IS STILL REPORTED ── */
+        var a5 = DX._scrubWith(S, JSON.parse('{"schema":{},"constructor":1,"toString":2,"__proto__":3,"hasOwnProperty":4}'));
+        T.eq('A5 · constructor, toString, __proto__ and hasOwnProperty are each named', JSON.stringify(a5.schema.scrubDropped), '["__proto__","constructor","hasOwnProperty","toString"]');
       }
     });
 

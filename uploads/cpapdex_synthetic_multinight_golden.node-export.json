@@ -31,6 +31,7 @@
       "firstT0Ms": 1781303310000,
       "lastT0Ms": 1781476110000,
       "spanDays": 2,
+      "undatedCount": 0,
       "coverageWeighted": true,
       "qualityFloorPct": 50,
       "lowQualityCount": 3,
@@ -73,6 +74,8 @@
           "mean": 24,
           "sd": 0,
           "zLatest": 0,
+          "zItem": 2,
+          "zT0Ms": 1781476110000,
           "zSaturated": false,
           "flag": null
         }
@@ -113,6 +116,8 @@
           "mean": 0.17,
           "sd": 0,
           "zLatest": 0,
+          "zItem": 2,
+          "zT0Ms": 1781476110000,
           "zSaturated": false,
           "flag": null
         }
@@ -153,6 +158,8 @@
           "mean": 0,
           "sd": 0,
           "zLatest": 0,
+          "zItem": 2,
+          "zT0Ms": 1781476110000,
           "zSaturated": false,
           "flag": null
         }
@@ -193,6 +200,8 @@
           "mean": 6,
           "sd": 0,
           "zLatest": 0,
+          "zItem": 2,
+          "zT0Ms": 1781476110000,
           "zSaturated": false,
           "flag": null
         }
@@ -233,6 +242,8 @@
           "mean": 6,
           "sd": 0,
           "zLatest": 0,
+          "zItem": 2,
+          "zT0Ms": 1781476110000,
           "zSaturated": false,
           "flag": null
         }
@@ -273,6 +284,8 @@
           "mean": 20,
           "sd": 0,
           "zLatest": 0,
+          "zItem": 2,
+          "zT0Ms": 1781476110000,
           "zSaturated": false,
           "flag": null
         }

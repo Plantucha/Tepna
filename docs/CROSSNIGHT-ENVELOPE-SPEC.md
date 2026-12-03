@@ -70,8 +70,10 @@ It is self-describing and never depends on its surrounding wrapper.
     "count": 6,                        // items included
     "firstT0Ms": 1781724240000,        // floating tMs of earliest item (Clock Contract)
     "lastT0Ms": 1782156240000,         // floating tMs of latest item
-    "spanDays": 5.0,                   // (last − first) / 86_400_000, or null if t0 unknown
+    "spanDays": 5.0,                   // (last − first) / 86_400_000; null if ANY item is undated
+    "undatedCount": 0,                 // # items with no t0 (they sort last; the span excludes none)
     "coverageWeighted": true,          // were aggregates weighted by per-item quality?
+                                       //   default: true only when the node passed `weightOf`
     "qualityFloorPct": 50,             // items below this are flagged lowQuality (still shown)
     "lowQualityCount": 1,              // # items flagged
     "weightAbsentCount": 0             // # items whose coverage NOBODY MEASURED (flagged, floored)
@@ -85,7 +87,7 @@ It is self-describing and never depends on its surrounding wrapper.
       "label": "rMSSD",
       "unit": "ms",
       "goodDirection": "up",           // "up" | "down" — which way is healthy
-      "n": 6,                          // items with a finite value for this metric
+      "n": 6,                          // items with a finite value for this metric; null if the engine gave none
 
       "central": {
         "mean": 41.2, "sd": 6.8, "median": 40.5,
@@ -111,7 +113,9 @@ It is self-describing and never depends on its surrounding wrapper.
       "baseline": {
         "window": "prior-5",           // which items formed the personal baseline
         "mean": 40.1, "sd": 5.9,
-        "zLatest": -1.8,               // newest item vs personal baseline, in σ
+        "zLatest": -1.8,               // last item that holds this metric vs personal baseline, in σ
+        "zItem": 5,                    // series index `i` of the item the z describes
+        "zT0Ms": 1782156240000,        // that item's floating t0Ms, or null if undated
         "flag": "below-1sigma"         // null | "below-1sigma" | "above-1sigma" | "below-2sigma" | "above-2sigma"
       }
     }
@@ -159,8 +163,10 @@ It is self-describing and never depends on its surrounding wrapper.
   nothing. A metric without the block cannot tell a refusal from a value the node never computed
   (Tern batch 58 IN-2, 2026-12-02).
 - **`change`** is `null` for `n < 7` (bootstrap CI not meaningful on tiny samples).
-- **`baseline.zLatest`** uses prior-items mean±SD (excludes the newest), so the newest item reads
-  as "_N_σ vs your baseline". `flag` set when `|z| ≥ 1`.
+- **`baseline.zLatest`** uses prior-items mean±SD over the items that hold the metric. It describes
+  the LAST item that holds the metric, which `zItem` and `zT0Ms` name. That item is not always the
+  newest item. A headline callout fires only when `zItem` is the newest item, and it counts the
+  baseline as the `n − 1` prior items. `flag` set when `|z| ≥ 1`.
 - **Quality:** low-quality items are **shown** in `series` (with `lowQuality:true`) but
   down-weighted in every fit/aggregate via `weight`. Never silently dropped.
 - **Absent coverage (§∅):** a `weightOf` that returns `null` states that NOBODY MEASURED this
@@ -174,8 +180,12 @@ It is self-describing and never depends on its surrounding wrapper.
   confidence without removing the record; dropping the item instead would move the absence into the
   count and the published span. An unmeasured coverage **never** weighs 1 — that made an unmeasured
   night outweigh a night measured at 90 %. A node with no coverage notion at all omits `weightOf`
-  entirely, weighs every item 1 and says so through `coverageWeighted: false`. `weightAbsent` is
-  additive and optional, so §4 holds the shape at v1.0.
+  entirely, weighs every item 1 and says so through `coverageWeighted: false` (the default when no
+  `weightOf` is passed). An item on which NO metric measured a value takes the same `weightAbsent`
+  path: it measured nothing, so it earned no weight. `weightAbsent` is additive and optional, so §4
+  holds the shape at v1.0.
+- **Undated items** sort last. When any item is undated, `spanDays` is `null` and `undatedCount`
+  says how many items have no stamp, because a span over the dated items does not describe the window.
 - **Missing metric on an item** → omit from that metric's `n`/series-value; never coerce to 0.
 
 ---
@@ -195,8 +205,10 @@ produced each stored aggregate so historical trends aren't silently re-mixed.
 
 ## 5. Consumer guidance (Integrator)
 
-1. Validate with `CrossNightEnvelope.validate(env)` (or check `schema.name === "ganglior.crossnight"`
-   and major version).
+1. Validate with `CrossNightEnvelope.validate(env)`. It also checks the blocks against each other:
+   `window.count` equals `series.length`, each metric `n` is at most `window.count`, a `weightAbsent`
+   row carries the `W_FLOOR` weight, and `weightAbsentCount` equals the flagged rows. At minimum,
+   check `schema.name === "ganglior.crossnight"` and the major version.
 2. Align across nodes by **`series[].t0Ms` / `date`** — two nodes recording the same civil night
    produce the same floating `t0Ms` by construction (Clock Contract), so a date join is exact
    without anyone sharing a timezone.

@@ -40998,6 +40998,7 @@
       "firstT0Ms": 1775391720000,
       "lastT0Ms": 1777766520000,
       "spanDays": 27.49,
+      "undatedCount": 0,
       "coverageWeighted": false,
       "qualityFloorPct": 50,
       "lowQualityCount": 0,
@@ -41047,6 +41048,8 @@
           "mean": 78.54,
           "sd": 5.3,
           "zLatest": 2.37,
+          "zItem": 28,
+          "zT0Ms": 1777766520000,
           "zSaturated": false,
           "flag": "above-2sigma"
         }
@@ -41094,6 +41097,8 @@
           "mean": 5.19,
           "sd": 0.1,
           "zLatest": 2.42,
+          "zItem": 28,
+          "zT0Ms": 1777766520000,
           "zSaturated": false,
           "flag": "above-2sigma"
         }
@@ -41141,6 +41146,8 @@
           "mean": 11.3,
           "sd": 2.6,
           "zLatest": 6.49,
+          "zItem": 28,
+          "zT0Ms": 1777766520000,
           "zSaturated": false,
           "flag": "above-2sigma"
         }
@@ -41188,6 +41195,8 @@
           "mean": 81.75,
           "sd": 16.3,
           "zLatest": 0.66,
+          "zItem": 28,
+          "zT0Ms": 1777766520000,
           "zSaturated": false,
           "flag": null
         }
@@ -41235,6 +41244,8 @@
           "mean": 18.25,
           "sd": 16.3,
           "zLatest": -0.66,
+          "zItem": 28,
+          "zT0Ms": 1777766520000,
           "zSaturated": false,
           "flag": null
         }
@@ -41282,6 +41293,8 @@
           "mean": 0,
           "sd": 0,
           "zLatest": 0,
+          "zItem": 28,
+          "zT0Ms": 1777766520000,
           "zSaturated": false,
           "flag": null
         }
@@ -41725,7 +41738,7 @@
       }
     ],
     "headline": [
-      "CV +6.49σ vs your 29-night baseline",
+      "CV +6.49σ vs your 28-night baseline",
       "Time in Range shifted -23.89% (95% CI excludes 0)",
       "Time Below shifted +23.89% (95% CI excludes 0)"
     ]
