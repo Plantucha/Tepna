@@ -81433,6 +81433,359 @@
       } else T.skip('pulsedex-render.js / pulsedex-app.js source unavailable');
     });
 
+    /* ∅ A RECORD WHOSE BEATS SPAN NO TIME — THE DSP REFUSAL AND THE PAGE THAT DRAWS IT (Tern batch 68,
+       unit EC-R1: rows A2, A3, A4, A5). The duration group above stops at the span fields. This group
+       reads the statistics `analyze` published beside that refusal, and then drives the SHIPPED
+       `renderKPI`, `renderQuality` and `renderTable` with the same result. The control arm runs the
+       same samples on the index axis, so the beat clock is the only difference between the arms.
+       The app module runs in an isolated `new Function` realm over the REAL `ECGDSP` and `ECGUI`. */
+    group(
+      'ECGDex zero-span record — the HRV family refuses with a named reason, and the page draws the refusal (Tern batch 68, EC-R1)',
+      'ecgdex-dsp · ecgdex-app · ecgdex-render · absence',
+      function (T) {
+        var E = env.ECGDSP || env.EcgDsp,
+          EU = env.ECGUI;
+        if (!E || typeof E.analyze !== 'function' || typeof E.genSynthetic !== 'function' || !EU || typeof EU.medianBeatChart !== 'function') {
+          T.skip('ECGDSP.analyze + genSynthetic + ECGUI.medianBeatChart available', 'not loaded');
+          return;
+        }
+        var SYN = E.genSynthetic({ durSec: 60, fs: 130, scenario: 'overnight' });
+        var T0 = Date.UTC(2026, 6, 31, 0, 0, 0);
+        var ctrl = E.analyze({ int16: SYN.int16, fs: 130, source: 'synthetic', t0Ms: T0 });
+        var stuck = E.analyze({
+          int16: SYN.int16,
+          fs: 130,
+          source: 'synthetic',
+          t0Ms: T0,
+          devMsAt: function () {
+            return 5000;
+          }
+        });
+        var FAMILY =
+          'hr meanRR sdnn rmssd pnn50 nn50 cv minRR maxRR medianRR q25 q75 dispRm dispSd dispHr dispPn sd1 sd2 sd1sd2 ellArea tp hf lf vlf lfhf hfnu lfnu dfa1 sampen triIdx dc ac pip ials pss lnrmssd'.split(
+            ' '
+          );
+
+        // ── 1 · the DSP ──
+        T.eq('ANTI-VACUITY · the stuck arm is the zero-span record', stuck.spanMin, null);
+        T.ok('ANTI-VACUITY · the stuck arm holds beats', stuck.nBeats > 12, 'nBeats=' + stuck.nBeats);
+        T.eq('CONTROL · a record that spans time names no family refusal', ctrl.hrvAbsentReason, null);
+        T.ok('CONTROL · and it publishes a heart rate, an SDNN and an rMSSD', ctrl.hr > 0 && ctrl.sdnn > 0 && ctrl.rmssd > 0, [ctrl.hr, ctrl.sdnn, ctrl.rmssd].join(' '));
+        T.eq('a zero span names the family refusal', stuck.hrvAbsentReason, 'zero-span');
+        T.eq('the rMSSD reason is the same name, never the borrowed `no-successive-pairs`', stuck.rmssdAbsentReason, 'zero-span');
+        FAMILY.forEach(function (k) {
+          T.ok('zero span · `' + k + '` is a published null', k in stuck && stuck[k] === null, k + '=' + String(stuck[k]));
+        });
+        T.eq(
+          'zero span · the DFA and the sample entropy name the zero span, never the dropout reason',
+          JSON.stringify([stuck.dfa1Reason, stuck.sampenReason]),
+          JSON.stringify(['zero-span — the beats of the record span no time', 'zero-span — the beats of the record span no time'])
+        );
+        T.ok('CONTROL · a record that spans time carries no zero-span reason on either', !/zero-span/.test(String(ctrl.dfa1Reason) + String(ctrl.sampenReason)), String(ctrl.dfa1Reason));
+        T.eq('zero span · no 5-min epoch is scored', stuck.epochs.length, 0);
+        T.eq('zero span · the window is refused under the same name, with its beat count', JSON.stringify(stuck.epochsRefused), JSON.stringify([{ tMin: 0, n: stuck.nBeats, reason: 'zero-span' }]));
+        T.eq('zero span · the epoch population counts that refusal', JSON.stringify(stuck.sidecarEpochEffect.population), '{"analysed":0,"refused":1,"byReason":{"zero-span":1}}');
+        T.ok(
+          'zero span · the signal-based facts stay measured',
+          stuck.meanSQI > 0 && stuck.correctionRate > 90 && stuck.nCorrected === stuck.nBeats - 1,
+          stuck.meanSQI + ' ' + stuck.correctionRate + ' ' + stuck.nCorrected
+        );
+        T.ok(
+          'CONTROL · the spanning record refuses no window as zero-span',
+          !ctrl.epochsRefused.some(function (e) {
+            return e.reason === 'zero-span';
+          })
+        );
+
+        // ── 2 · the exports ──
+        var sumS = E.buildSummaryExport(stuck),
+          sumC = E.buildSummaryExport(ctrl);
+        T.eq('summary export · the HRV block names the refusal', sumS.hrv.absentReason, 'zero-span');
+        T.ok('summary export · CONTROL carries no such key', !('absentReason' in sumC.hrv));
+        T.eq(
+          'summary export · no heart rate, rMSSD, SDNN or total power',
+          JSON.stringify([sumS.hrv.time.hr, sumS.hrv.time.rmssd, sumS.hrv.time.sdnn, sumS.hrv.frequency.totalPower]),
+          '[null,null,null,null]'
+        );
+        T.eq(
+          'summary export · the Baevsky geometry refuses too (was amo50 100, mode 1000, mxDMn 0)',
+          JSON.stringify([sumS.hrv.time.amo50, sumS.hrv.time.mode, sumS.hrv.time.mxDMn]),
+          '[null,null,null]'
+        );
+        T.ok('summary export · CONTROL keeps its Baevsky geometry', sumC.hrv.time.mode > 0 && sumC.hrv.time.amo50 > 0, sumC.hrv.time.mode + ' ' + sumC.hrv.time.amo50);
+        var richS = E.buildNodeExport(stuck, { rich: true }),
+          richC = E.buildNodeExport(ctrl, { rich: true });
+        T.eq('rich node export · the HRV block names the refusal', richS.hrv && richS.hrv.absentReason, 'zero-span');
+        T.ok('rich node export · CONTROL carries no such key', !!richC.hrv && !('absentReason' in richC.hrv));
+        T.eq(
+          'rich node export · no heart rate, rMSSD, mode or total power',
+          JSON.stringify([richS.hrv.time.hr, richS.hrv.time.rmssd, richS.hrv.time.mode, richS.hrv.frequency.totalPower]),
+          '[null,null,null,null]'
+        );
+
+        // ── 3 · the page ──
+        var src = String((env.sources || {})['ecgdex-app.js'] || '');
+        var body = src.replace(/^import .*$/gm, '');
+        var MARK = "  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);";
+        T.ok('ANTI-VACUITY · the IIFE tail this group hooks is where it was', body.indexOf(MARK) >= 0);
+        if (body.indexOf(MARK) < 0) return;
+        body = body.replace(MARK, '  __cap.renderKPI = renderKPI; __cap.renderQuality = renderQuality; __cap.renderTable = renderTable; __cap.hrStat = hrStat;\n' + MARK);
+        var noop = function () {};
+        var els = {};
+        var mkEl = function () {
+          return {
+            innerHTML: '',
+            textContent: '',
+            style: {},
+            dataset: {},
+            children: [],
+            classList: {
+              add: noop,
+              remove: noop,
+              toggle: noop,
+              contains: function () {
+                return false;
+              }
+            },
+            querySelectorAll: function () {
+              return [];
+            },
+            querySelector: function () {
+              return null;
+            },
+            append: noop,
+            appendChild: noop,
+            insertBefore: noop,
+            closest: function () {
+              return null;
+            },
+            addEventListener: noop,
+            setAttribute: noop,
+            getAttribute: function () {
+              return null;
+            }
+          };
+        };
+        var el = function (id) {
+          return els[id] || (els[id] = mkEl());
+        };
+        var docStub = {
+          getElementById: el,
+          querySelector: function () {
+            return null;
+          },
+          querySelectorAll: function () {
+            return [];
+          },
+          createElement: mkEl,
+          body: mkEl(),
+          head: mkEl(),
+          documentElement: mkEl(),
+          readyState: 'loading',
+          addEventListener: noop
+        };
+        var Ing = { ecgKind: noop, deviceKey: noop, planIngest: noop, sniffFirstLine: noop, stampMs: noop, pickNearestByStamp: noop };
+        var win = {
+          DexIngest: Ing,
+          ECGDSP: E,
+          ECGUI: EU,
+          matchMedia: function () {
+            return { addEventListener: noop };
+          },
+          addEventListener: noop,
+          localStorage: {
+            getItem: function () {
+              return null;
+            },
+            setItem: noop
+          },
+          alert: noop,
+          requestAnimationFrame: noop
+        };
+        win.window = win;
+        var cap = {};
+        try {
+          new Function(
+            'window',
+            'document',
+            'ECGDSP',
+            'ECGUI',
+            'DexIngest',
+            'evBadge',
+            'DexClock',
+            'DexActions',
+            'DexKernel',
+            'localStorage',
+            'IntersectionObserver',
+            'FileReader',
+            'Worker',
+            'Blob',
+            'URL',
+            'matchMedia',
+            'addEventListener',
+            'setTimeout',
+            'clearTimeout',
+            'setInterval',
+            'navigator',
+            '__cap',
+            body
+          )(
+            win,
+            docStub,
+            E,
+            EU,
+            Ing,
+            function () {
+              return '<span class="ev">b</span>';
+            },
+            {
+              sortEventsByClock: function (a) {
+                return a;
+              }
+            },
+            { registerAll: noop },
+            { K: { Z_BAD: 2, Z_WARN: 1, Z_HEADLINE: 2 } },
+            win.localStorage,
+            function () {
+              this.observe = noop;
+            },
+            noop,
+            noop,
+            noop,
+            {
+              createObjectURL: function () {
+                return '';
+              },
+              revokeObjectURL: noop
+            },
+            win.matchMedia,
+            noop,
+            function () {
+              return 0;
+            },
+            noop,
+            function () {
+              return 0;
+            },
+            {},
+            cap
+          );
+        } catch (_appErr) {
+          T.ok('the app module evaluates in the isolated realm', false, String(_appErr && _appErr.stack).slice(0, 300));
+          return;
+        }
+        T.ok('ANTI-VACUITY · the three renderers were captured', typeof cap.renderKPI === 'function' && typeof cap.renderQuality === 'function' && typeof cap.renderTable === 'function');
+        if (typeof cap.renderKPI !== 'function') return;
+        /* One tile, by its label: [grade class, value, sub-line]. */
+        var tile = function (html, label) {
+          var m = new RegExp(
+            '<div class="kpi (\\w+)">\\s*<div class="kpi-label">(?:<span[^>]*>[^<]*</span>)?' +
+              label.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&') +
+              '</div><div class="kpi-val \\w+">([^<]*)</div><div class="kpi-sub">([^<]*)</div>'
+          ).exec(html);
+          return m ? [m[1], m[2], m[3]] : null;
+        };
+        var kpi = function (r) {
+          cap.renderKPI(r);
+          return String(el('kpiGrid').innerHTML);
+        };
+        var kS = kpi(stuck),
+          kC = kpi(ctrl);
+        T.eq('KPI · Mean HR over a zero span is a neutral em dash with the reason', JSON.stringify(tile(kS, 'Mean HR')), '["neutral","—","unmeasured · zero-span"]');
+        T.eq('KPI · rMSSD likewise (was `0ms` in `bad`)', JSON.stringify(tile(kS, 'rMSSD')), '["neutral","—","unmeasured · zero-span"]');
+        T.eq('KPI · SDNN likewise (was `0ms` in `bad`)', JSON.stringify(tile(kS, 'SDNN')), '["neutral","—","unmeasured · zero-span"]');
+        T.eq('KPI · LF/HF likewise (was the word `null`)', JSON.stringify(tile(kS, 'LF/HF')), '["neutral","—","unmeasured · zero-span"]');
+        T.eq('KPI · an absent PLV is a neutral em dash (was `null` in `bad`)', JSON.stringify(tile(kS, 'CR Coupling')), '["neutral","—","PLV · no estimate"]');
+        T.ok('KPI · no tile prints `null`, `NaN` or `undefined`', !/null|NaN|undefined/.test(kS.replace(/<span class="ev">b<\/span>/g, '')), (/.{40}(null|NaN|undefined).{20}/.exec(kS) || [''])[0]);
+        T.eq(
+          'KPI · the measured Mean SQI keeps its value and its grade',
+          JSON.stringify(tile(kS, 'Mean SQI')),
+          JSON.stringify([stuck.meanSQI >= 0.7 ? 'ok' : stuck.meanSQI >= 0.5 ? 'warn' : 'bad', String(stuck.meanSQI), '0–1 · conf'])
+        );
+        T.eq('KPI · CONTROL Mean HR prints its value, its unit line and a grade', JSON.stringify(tile(kC, 'Mean HR')), JSON.stringify([cap.hrStat(ctrl.dispHr), String(ctrl.dispHr), 'bpm']));
+        T.eq('KPI · CONTROL rMSSD prints its value with the unit', (tile(kC, 'rMSSD') || [])[1], ctrl.dispRm + 'ms');
+        T.eq('KPI · CONTROL SDNN prints its value with the unit', (tile(kC, 'SDNN') || [])[1], ctrl.dispSd + 'ms');
+        T.eq('KPI · CONTROL LF/HF keeps its range line', (tile(kC, 'LF/HF') || [])[2], '0.5–2.0');
+        /* Row A5 through the same tiles, on a hand-built refusal with no family reason. */
+        var bare = Object.assign({}, ctrl, { dispHr: null, dispRm: null, dispSd: null, lfhf: null, meanSQI: null, hrvAbsentReason: null });
+        bare.crc = Object.assign({}, ctrl.crc, { crcPLV: null, rsaEfficiencyRatio: null });
+        bare.morph = ctrl.morph ? Object.assign({}, ctrl.morph, { ectopyBurden: null }) : null;
+        var kB = kpi(bare);
+        T.eq('KPI · a null rMSSD with no family reason keeps its own sub-line', JSON.stringify(tile(kB, 'rMSSD')), '["neutral","—","≥30 good"]');
+        T.eq('KPI · a null Mean HR grades neutral', JSON.stringify(tile(kB, 'Mean HR')), '["neutral","—","bpm"]');
+        T.eq('KPI · a null Mean SQI is a neutral em dash (was `null` in `bad`)', JSON.stringify(tile(kB, 'Mean SQI')), '["neutral","—","0–1 · conf"]');
+        T.eq('KPI · a null RSA ratio is an em dash', (tile(kB, 'RSA Efficiency') || [])[1], '—');
+        if (bare.morph)
+          T.eq(
+            'KPI · a null ectopy burden is neutral with a dash share (was `null%` in `ok`)',
+            JSON.stringify((tile(kB, 'Ectopy') || []).slice(0, 1).concat(/^—/.test((tile(kB, 'Ectopy') || ['', '', ''])[2]))),
+            '["neutral",true]'
+          );
+        T.ok('KPI · that refusal prints no `null` either', !/null|NaN|undefined/.test(kB.replace(/<span class="ev">b<\/span>/g, '')), (/.{40}(null|NaN|undefined).{20}/.exec(kB) || [''])[0]);
+        /* The reason is for the REFUSED tile alone, and a null rMSSD takes no grade against an age norm. */
+        var kM = kpi(Object.assign({}, ctrl, { hrvAbsentReason: 'zero-span' }));
+        T.eq('KPI · a measured tile keeps its own sub-line beside a named refusal', JSON.stringify([(tile(kM, 'Mean HR') || [])[2], (tile(kM, 'LF/HF') || [])[2]]), '["bpm","0.5–2.0"]');
+        var kA = kpi(Object.assign({}, bare, { ageEntered: true, expRmssd: 40 }));
+        T.eq('KPI · a null rMSSD grades neutral against an entered age norm too', JSON.stringify(tile(kA, 'rMSSD')), '["neutral","—","age norm ~40"]');
+        var kA2 = kpi(Object.assign({}, ctrl, { ageEntered: true, expRmssd: 1, dispRm: 5 }));
+        T.eq('KPI · CONTROL a measured rMSSD still grades against that norm', (tile(kA2, 'rMSSD') || [])[0], 'ok');
+        T.eq(
+          'hrStat · a null grades neutral, and a measured 0 still grades',
+          JSON.stringify([cap.hrStat(null), cap.hrStat(NaN), cap.hrStat(0), cap.hrStat(60), cap.hrStat(90), cap.hrStat(120)]),
+          '["neutral","neutral","bad","ok","warn","bad"]'
+        );
+
+        // row A4 — the coverage sub-line
+        var qsub = function (r) {
+          cap.renderQuality(r);
+          var m = /Beat coverage<\/div><div class="q-sub">([^<]*)<\/div>/.exec(String(el('qualityCard').innerHTML));
+          return m ? m[1] : null;
+        };
+        T.eq('quality card · a null span reads unmeasured (was "0 of null min span")', qsub(stuck), stuck.activeMin + ' min covered · span unmeasured');
+        T.eq(
+          'quality card · CONTROL keeps the measured sentence',
+          qsub(ctrl),
+          ctrl.activeMin + ' of ' + ctrl.spanMin + ' min span' + (ctrl.nGaps ? ' · ' + ctrl.nGaps + ' gap' + (ctrl.nGaps === 1 ? '' : 's') : '')
+        );
+        T.ok('quality card · prints no `null`', !/null|NaN|undefined/.test(String(el('qualityCard').innerHTML).replace(/<span class="ev">b<\/span>/g, '')) || (qsub(stuck), false));
+
+        // row A2 — the table
+        var rowOf = function (r, label) {
+          cap.renderTable(r);
+          var rows = String(el('tblBody').innerHTML).split('<tr>');
+          for (var i = 0; i < rows.length; i++) {
+            var m =
+              /<td class="ecg-tbl-m"[^>]*>(?:<span[^>]*>[^<]*<\/span>)?([^<]*)<\/td>\s*<td class="(\w+)">([^<]*)<\/td><td[^>]*>[^<]*<\/td><td[^>]*>[^<]*<\/td>\s*<td class="\w+">([^<]*)<\/td>\s*<td[^>]*>([^<]*)<\/td>/.exec(
+                rows[i]
+              );
+            if (m && m[1] === label) return [m[2], m[3], m[4], m[5]];
+          }
+          return null;
+        };
+        ['Mean HR', 'Mean RR', 'SDNN', 'rMSSD', 'pNN50', 'SD1', 'SD2', 'Ellipse area', 'Total power', 'LF/HF', 'Tri index', 'ln(rMSSD)', 'SampEn', 'Decel cap'].forEach(function (l) {
+          T.eq('table · `' + l + '` over a zero span is a neutral em dash with the reason', JSON.stringify(rowOf(stuck, l)), '["neutral","—","—","unmeasured · zero-span"]');
+        });
+        T.eq(
+          'table · CONTROL SDNN prints its value and its own note',
+          JSON.stringify([(rowOf(ctrl, 'SDNN') || [])[1], (rowOf(ctrl, 'SDNN') || [])[3]]),
+          JSON.stringify([String(ctrl.sdnn), 'Total HRV spread'])
+        );
+        T.eq('table · a row outside the family keeps its note beside a dash', (rowOf(stuck, 'Duration') || [])[3], stuck.epochs.length + ' × 5-min epochs');
+        T.eq('table · a null rMSSD with no family reason keeps its own note', (rowOf(Object.assign({}, ctrl, { rmssd: null }), 'rMSSD') || [])[3], 'No successive pair was measured');
+
+        // row A3 — a withheld QT draws no bar and no key
+        var MK = { B: 0, Pon: 1, Ppk: 2, Qon: 3, R: 3, Joff: 4, Tpk: 6, Tend: 9 };
+        var BEAT = { beat: [0, 10, 50, 200, -30, 0, 20, 60, 10, 0] };
+        var withQt = EU.medianBeatChart(BEAT, { marks: MK, pr: 160, qrsDur: 96, qt: 380 });
+        var noQt = EU.medianBeatChart(BEAT, { marks: MK, pr: 160, qrsDur: 96, qt: null });
+        T.ok('median beat · CONTROL a measured QT draws its bar and its key', withQt.indexOf('QT 380ms') >= 0 && withQt.indexOf('QT</span>') >= 0);
+        T.ok('median beat · a withheld QT draws no "QT nullms" bar', noQt.indexOf('QT null') < 0 && noQt.indexOf('nullms') < 0, (/.{30}null.{10}/.exec(noQt) || [''])[0]);
+        T.ok('median beat · and no QT key (nothing to grade)', noQt.indexOf('QT</span>') < 0);
+        T.eq('median beat · exactly the QT bar left: three line elements fewer', (withQt.match(/<line /g) || []).length - (noQt.match(/<line /g) || []).length, 3);
+        T.ok('median beat · the QRS bar and the PR bar stay', noQt.indexOf('QRS 96ms') >= 0 && noQt.indexOf('PR 160ms') >= 0);
+      }
+    );
+
     group('SEAM-SIDECAR-NODE-COVERAGE §6.1 — the OxyDex export states its seam-sidecar channel as UNKNOWN', 'oxydex-dsp · clock-contract · absence · §∅', function (T) {
       var O = env.OxyDex;
       T.ok('OxyDex namespace co-loaded (env.OxyDex.compute)', !!(O && typeof O.compute === 'function'));
