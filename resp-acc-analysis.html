@@ -1816,7 +1816,15 @@ function adaptEnvelopeNode(json, node, filename) {
   var t0Ms = r.t0Ms,
     events = r.events;
   var dateUnknown = t0Ms == null;
-  var endMs = events.length ? events[events.length - 1].tMs : t0Ms;
+  /* ── ∅ M1 · AN UNDECLARED END IS NOT A ZERO-LENGTH RECORDING (Tern #11745) ──────────────────────
+     This read `: t0Ms` — so an envelope with no events and no declared length collapsed to a POINT at
+     its own start. `recWindow` then answered a 0 min window, `overlapInterval` found nothing, and the
+     page asserted that the healthy 8 h partner on the bus "does not overlap" it. The input said one
+     measured fact, a start; the end was unknown, and the fold published that absence as a duration.
+     The end now stays null until the declared length, the summary fallback or the coverage segments
+     below supply one, and `recWindow` refuses rather than inventing a span. Rejected: a default
+     length, because a default is a manufactured duration. */
+  var endMs = events.length ? events[events.length - 1].tMs : null;
   // honor the declared recording length when present — a node with sparse / early-
   // clustered events (e.g. a short PulseDex reading) otherwise collapses to a
   // ~zero-length window, overlaps nothing, and is wrongly dropped as 'excluded'.
@@ -3137,9 +3145,16 @@ function dedupeRecs(existing, incoming) {
 /* ════════════════════════════════════════════════════════════════════════
    §4 OVERLAP DETECTION
    ════════════════════════════════════════════════════════════════════════ */
+/* ∅ M1 — THE WINDOW IS NULL WHEN THE END IS UNKNOWN, never a point at the start. A record with a
+   start and no end carries no span, and `Math.max(t0Ms, t0Ms)` published that absence as 0 min, which
+   every overlap rule then read as a proven non-overlap. A caller that cannot handle null already had
+   to: `r.t0Ms == null` returns null on the line above, and `_mayOverlap`, `overlapInterval`,
+   `overlapIntervals` and the window accumulator in `runFusion` each test the result. The fusion names
+   such a record under the reason `end-unknown`. */
 function recWindow(r) {
   if (r.t0Ms == null) return null;
-  var end = r.endMs != null ? r.endMs : r.events.length ? r.events[r.events.length - 1].tMs : r.t0Ms;
+  var end = r.endMs != null ? r.endMs : r.events && r.events.length ? r.events[r.events.length - 1].tMs : null;
+  if (end == null) return null;
   return { startMs: r.t0Ms, endMs: Math.max(end, r.t0Ms) };
 }
 
@@ -3195,22 +3210,26 @@ function overlapInterval(a, b) {
     wb = recWindow(b);
   if (!wa || !wb) return null;
   // same-day different-timezone: align on real instants only when BOTH offsets present AND differ
-  var sa = wa.startMs,
-    ea = wa.endMs,
-    sb = wb.startMs,
-    eb = wb.endMs,
+  /* ── L2 · THE MINUTES AND THE BOUNDS COME FROM ONE FRAME (Tern #11745) ───────────────────────────
+     `overlapMin` was measured in the ALIGNED frame while the returned bounds were the raw wall-clock
+     intersection, so two 8 h records declaring `offsetMin` 0 and −60 printed 420 min beside bounds
+     spanning 480 — one page, one pair, two numbers. The union, the apnea denominator and the timeline
+     shading read the bounds; the pair card and `pairwiseSumMin` read the minutes. Intersect once, and
+     report the result in `a`'s own wall-clock frame, which is what `overlapIntervals` already does.
+     With no declared offsets, or two equal ones, both shifts are 0 and this returns exactly the old
+     interval, so a corpus that declares no zone is byte-identical. */
+  var shA = 0,
+    shB = 0,
     basis = 'wall-clock';
   if (a.offsetMin != null && b.offsetMin != null && a.offsetMin !== b.offsetMin) {
-    sa -= a.offsetMin * 60000;
-    ea -= a.offsetMin * 60000;
-    sb -= b.offsetMin * 60000;
-    eb -= b.offsetMin * 60000;
+    shA = a.offsetMin * 60000;
+    shB = b.offsetMin * 60000;
     basis = 'utc-instant';
   }
-  var s = Math.max(sa, sb),
-    e = Math.min(ea, eb);
+  var s = Math.max(wa.startMs - shA, wb.startMs - shB),
+    e = Math.min(wa.endMs - shA, wb.endMs - shB);
   if (e <= s) return null;
-  return { startMs: Math.max(wa.startMs, wb.startMs), endMs: Math.min(wa.endMs, wb.endMs), overlapMin: +((e - s) / 60000).toFixed(1), basis: basis };
+  return { startMs: s + shA, endMs: e + shA, overlapMin: +((e - s) / 60000).toFixed(1), basis: basis };
 }
 
 /* EVERY intersected RECORDED interval between two records — the quantity-bearing sibling of
@@ -3274,6 +3293,33 @@ function _mayOverlap(a, b) {
 }
 function _overlapVerified(a, b) {
   return !!(recWindow(a) && recWindow(b) && overlapInterval(a, b));
+}
+
+/* ── M2 · ONE SESSION, AND THE LOAD ORDER DOES NOT CHOOSE IT (Tern #11745) ──────────────────────────
+   `fuseHrvResource` and `fuseCvhrCorroboration` took the FIRST finger record and the FIRST partner
+   record on the bus and published a one-session claim over them. A bus holding several nights is the
+   normal upload shape, so that joined a waveform from one night to a ring night a week later and
+   reported a bridge ratio and a CVHR gap as if one night produced both. Their sibling
+   `fusePulseCrossCheck` already carried the window test; this is that test, shared.
+   THE CHOICE IS DETERMINISTIC: the largest MEASURED overlap wins, so a second finger export cannot
+   change the answer by arriving first. A pair whose window is unknown stays eligible as the last
+   resort, because `_mayOverlap` cannot disprove it and refusing it would drop whole nodes out of
+   fusion — the mirror-image defect. `overlapVerified` says which of the two happened.
+   Returns null when every pair is proven disjoint. */
+function _pickOverlappingPair(as, bs) {
+  var best = null;
+  for (var i = 0; i < as.length; i++) {
+    for (var j = 0; j < bs.length; j++) {
+      var ra = as[i].rec,
+        rb = bs[j].rec;
+      if (!_mayOverlap(ra, rb)) continue;
+      var ov = _overlapVerified(ra, rb) ? overlapInterval(ra, rb) : null;
+      var cand = { a: as[i], b: bs[j], overlapMin: ov ? ov.overlapMin : null, overlapVerified: !!ov };
+      if (best == null) best = cand;
+      else if (cand.overlapMin != null && (best.overlapMin == null || cand.overlapMin > best.overlapMin)) best = cand;
+    }
+  }
+  return best;
 }
 
 /* ════════════════════════════════════════════════════════════════════════
@@ -5270,31 +5316,38 @@ function fusePulseCrossCheck(recs) {
 // OxyDex keeps its 1 Hz proxies as the single-signal fallback for nights with no finger capture. Returns null
 // unless BOTH a finger PpgDex ms-HRV and an O2Ring OxyDex proxy are present (both non-dateUnknown).
 function fuseHrvResource(recs) {
-  var wave = /** @type {any} */ (null),
-    proxy = /** @type {any} */ (null);
+  /* M2 — every candidate, then the pair that was recorded together (`_pickOverlappingPair`). This
+     collected the first of each and compared them whatever their nights. */
+  var waves = [],
+    proxies = [];
   recs.forEach(function (r) {
     if (!r || r.dateUnknown || !r.summary) return;
     var s = r.summary;
-    if (r.node === 'PpgDex' && s.site === 'finger' && s.rmssdMs != null && isFinite(s.rmssdMs) && s.rmssdMs > 0 && !wave) {
+    if (r.node === 'PpgDex' && s.site === 'finger' && s.rmssdMs != null && isFinite(s.rmssdMs) && s.rmssdMs > 0) {
       var robust = s.sdnnRobustMs != null && isFinite(s.sdnnRobustMs);
-      wave = {
+      waves.push({
+        rec: r,
         node: r.node,
         rmssdMs: +Number(s.rmssdMs).toFixed(1),
         sdnnMs: robust ? +Number(s.sdnnRobustMs).toFixed(1) : s.sdnnMs != null && isFinite(s.sdnnMs) ? +Number(s.sdnnMs).toFixed(1) : null,
         sdnnMetric: robust ? 'sdnnRobust' : 'sdnn',
         lowConfidence: !!s.hrvLowConfidence
-      };
+      });
     }
-    if (r.node === 'OxyDex' && s.rmssd1Hz != null && isFinite(s.rmssd1Hz) && s.pulseHr1Hz != null && isFinite(s.pulseHr1Hz) && s.pulseHr1Hz > 0 && !proxy) {
-      proxy = {
+    if (r.node === 'OxyDex' && s.rmssd1Hz != null && isFinite(s.rmssd1Hz) && s.pulseHr1Hz != null && isFinite(s.pulseHr1Hz) && s.pulseHr1Hz > 0) {
+      proxies.push({
+        rec: r,
         node: r.node,
         rmssdBpm: +Number(s.rmssd1Hz).toFixed(2),
         hrVarSdBpm: s.hrVarSd1Hz != null && isFinite(s.hrVarSd1Hz) ? +Number(s.hrVarSd1Hz).toFixed(2) : null,
         meanHr: +Number(s.pulseHr1Hz).toFixed(1)
-      };
+      });
     }
   });
-  if (!wave || !proxy) return null;
+  var _pair = _pickOverlappingPair(waves, proxies);
+  if (!_pair) return null;
+  var wave = _pair.a,
+    proxy = _pair.b;
   // cross-unit BRIDGE (first-order, order-of-magnitude ONLY): interval(ms) = 60000/rate(bpm) ⇒
   // |δinterval| ≈ (60000/HR²)·|δrate|, so an approximate ms-equivalent of the ring's bpm rate-RMSSD is
   // rmssdBpm·60000/HR². The 1 Hz stream is SMOOTHED so it under-states — the waveform ms-RMSSD is expected
@@ -5303,6 +5356,11 @@ function fuseHrvResource(recs) {
   var proxyRmssdAsMs = +(proxy.rmssdBpm * k).toFixed(1);
   var ratio = proxyRmssdAsMs > 0 ? +(wave.rmssdMs / proxyRmssdAsMs).toFixed(2) : null;
   var concordance = ratio == null ? null : ratio >= 1 / HRV_CONCORDANCE_FACTOR && ratio <= HRV_CONCORDANCE_FACTOR ? 'concordant' : 'diverges';
+  /* ∅ I1 — THE PROSE DOES NOT PRINT THE WORD "null". The structured `resourced.hrVarSd.value` is
+     correctly null when the finger export carries neither SDNN field, and the note concatenated that
+     same value beside " ms", so a reader saw "SDNN null ms". The clause leaves with the value. With an
+     SDNN present the sentence is character-identical to the old one. */
+  var _sdnnClause = wave.sdnnMs == null ? '' : ' / ' + (wave.sdnnMetric === 'sdnnRobust' ? 'SDNN(robust) ' : 'SDNN ') + wave.sdnnMs + ' ms';
   return {
     reference: 'waveform', // the finger PPI is the honest RR-interval leg; the 1 Hz rate proxy is superseded
     tier: 'emerging', // NOT validated — see the function header (real-corpus PulseDex-path reproduction owed)
@@ -5320,13 +5378,17 @@ function fuseHrvResource(recs) {
     // an approximate cross-unit sanity bridge, not a published value (see the header + the constant)
     bridge: { meanHr: proxy.meanHr, proxyRmssdAsMs: proxyRmssdAsMs, ratio: ratio, factorBand: HRV_CONCORDANCE_FACTOR, concordance: concordance },
     lowConfidence: wave.lowConfidence,
+    /* M2 — the pair this block compared, and whether their windows were measured to overlap. `null`
+       minutes with `false` beside them say the two records could not be disproved, never that they
+       were measured together. */
+    overlapVerified: _pair.overlapVerified,
+    overlapMin: _pair.overlapMin,
     note:
       'Finger-waveform HRV RMSSD ' +
       wave.rmssdMs +
-      ' ms / ' +
-      (wave.sdnnMetric === 'sdnnRobust' ? 'SDNN(robust) ' : 'SDNN ') +
-      wave.sdnnMs +
-      ' ms is the RE-SOURCED (real RR-interval) HRV and supersedes the ring’s 1 Hz proxy (RMSSD ' +
+      ' ms' +
+      _sdnnClause +
+      ' is the RE-SOURCED (real RR-interval) HRV and supersedes the ring’s 1 Hz proxy (RMSSD ' +
       proxy.rmssdBpm +
       ' bpm*, HR-Var SD ' +
       (proxy.hrVarSdBpm != null ? proxy.hrVarSdBpm : 'n/a') +
@@ -5352,28 +5414,47 @@ function fuseHrvResource(recs) {
 // Returns null unless a finger PpgDex cvhrIndexWave AND an OxyDex rec are present (both non-dateUnknown).
 var CVHR_AGREE_PER_H = 5.0; // events/h — CVHR indices within this band corroborate (mirrors PB_CVHR_MIN scale)
 function fuseCvhrCorroboration(recs) {
-  var wave = /** @type {any} */ (null),
-    refusedWave = /** @type {any} */ (null),
-    hasOxy = false;
-  var corroborators = [];
+  /* M2 — candidates first, then the finger-and-ring pair that was recorded together, and a
+     corroborator list held to the chosen finger record's own night. */
+  var waves = [],
+    refusedWaves = [],
+    oxys = [];
+  var cands = [];
   recs.forEach(function (r) {
     if (!r || r.dateUnknown || !r.summary) return;
     var s = r.summary;
-    if (r.node === 'PpgDex' && s.site === 'finger' && s.cvhrIndexWave != null && isFinite(s.cvhrIndexWave) && s.cvhrIndexWave >= 0 && !wave) {
-      wave = { node: r.node, cvhrIndex: +Number(s.cvhrIndexWave).toFixed(1) };
+    if (r.node === 'PpgDex' && s.site === 'finger' && s.cvhrIndexWave != null && isFinite(s.cvhrIndexWave) && s.cvhrIndexWave >= 0) {
+      waves.push({ rec: r, node: r.node, cvhrIndex: +Number(s.cvhrIndexWave).toFixed(1) });
     }
     /* A finger leg that was PRESENT and produced no index, WITH a reason. `cvhrIndexWave == null` alone
        is not enough — an old export predating #3220 carries a null and no reason, and that is
        indistinguishable from absence, so it stays absence rather than becoming a refusal with an empty
        explanation. */
-    if (r.node === 'PpgDex' && s.site === 'finger' && s.cvhrIndexWave == null && s.cvhrWaveReason && !refusedWave) {
-      refusedWave = { node: r.node, reason: String(s.cvhrWaveReason) };
+    if (r.node === 'PpgDex' && s.site === 'finger' && s.cvhrIndexWave == null && s.cvhrWaveReason) {
+      refusedWaves.push({ rec: r, node: r.node, reason: String(s.cvhrWaveReason) });
     }
-    if (r.node === 'OxyDex') hasOxy = true;
+    if (r.node === 'OxyDex') oxys.push({ rec: r, node: r.node });
     // any OTHER node carrying a cardiac CVHR index (ECGDex today) is a corroborator — NOT the finger leg
     if (r.node !== 'PpgDex' && s.cvhrIndex != null && isFinite(s.cvhrIndex) && s.cvhrIndex >= 0) {
-      corroborators.push({ node: r.node, cvhrIndex: +Number(s.cvhrIndex).toFixed(1), channel: r.node === 'ECGDex' ? 'cardiac CVHR (ECG R-R)' : 'CVHR' });
+      cands.push({ rec: r, node: r.node, cvhrIndex: +Number(s.cvhrIndex).toFixed(1), channel: r.node === 'ECGDex' ? 'cardiac CVHR (ECG R-R)' : 'CVHR' });
     }
+  });
+  var _pair = _pickOverlappingPair(waves, oxys);
+  var wave = _pair ? _pair.a : null;
+  /* The refusal branch below needs its own pair: a refused finger leg still has to have been recorded
+     beside a ring night for this block to speak about one. */
+  var _refPair = wave ? null : _pickOverlappingPair(refusedWaves, oxys);
+  var refusedWave = _refPair ? _refPair.a : null;
+  var hasOxy = !!(_pair || _refPair);
+  /* M2 — a corroborator must be a witness of the SAME night. This list took any other node's cardiac
+     CVHR, on any night, so a gap of 9.6/h could be published across a week. The reference record is
+     the chosen finger leg, or the refused one; with neither, nothing is compared anyway. */
+  var _ref = wave ? wave.rec : refusedWave ? refusedWave.rec : null;
+  var corroborators = [],
+    corroboratorsExcluded = [];
+  cands.forEach(function (c) {
+    if (_ref && !_mayOverlap(_ref, c.rec)) corroboratorsExcluded.push({ node: c.node, cvhrIndex: c.cvhrIndex, reason: 'no-overlap' });
+    else corroborators.push({ node: c.node, cvhrIndex: c.cvhrIndex, channel: c.channel });
   });
   /* ── AN ABSENT NODE IS NOT A REFUSED METRIC ──────────────────────────────────────────────────────
      `return null` used to answer both "no finger PpgDex this night" and "a finger PpgDex that could not
@@ -5398,6 +5479,9 @@ function fuseCvhrCorroboration(recs) {
       agreeThresholdPerH: CVHR_AGREE_PER_H,
       ahiPublished: false,
       ahiOwner: 'OxyDex.ahiEst',
+      overlapVerified: _refPair ? _refPair.overlapVerified : null,
+      overlapMin: _refPair ? _refPair.overlapMin : null,
+      corroboratorsExcluded: corroboratorsExcluded.length ? corroboratorsExcluded : null,
       /* The corroborators are carried WITHOUT a gap: there is no finger reading to measure them against,
          and a gap computed from a missing reference would be the fabrication this block exists to avoid.
          `agree: null` says "not assessed", never "disagrees". */
@@ -5409,7 +5493,9 @@ function fuseCvhrCorroboration(recs) {
         'No AHI is published here — the only AHI is OxyDex’s ahiEst (§3.1 owner decision b).'
     };
   }
-  if (!wave || !hasOxy) return null;
+  /* `_pair` carries both legs, so a non-null pair IS "a finger index beside a ring night" — the test
+     `hasOxy` used to make on its own, over any night. */
+  if (!_pair || !wave) return null;
   // agreement vs each corroborator (events/h). The finger PPI is the reference; we report the gap.
   var checked = corroborators.map(function (c) {
     var gap = +Math.abs(c.cvhrIndex - wave.cvhrIndex).toFixed(1);
@@ -5428,6 +5514,12 @@ function fuseCvhrCorroboration(recs) {
     unit: 'events/h',
     tier: 'emerging', // NOT validated — owed a real-corpus PSG/PulseDex comparison, same standing as verifiedUnder
     corroborators: checked, // OTHER nodes' cardiac CVHR, each with the gap vs the finger leg (never averaged)
+    /* M2 — the nodes this block REFUSED to corroborate against, each with its reason, so a dropped
+       witness is visible rather than silent. `null` when every candidate was eligible; the list is
+       computed on every night, so a null here says "none excluded", never "not checked". */
+    corroboratorsExcluded: corroboratorsExcluded.length ? corroboratorsExcluded : null,
+    overlapVerified: _pair.overlapVerified,
+    overlapMin: _pair.overlapMin,
     agreeThresholdPerH: CVHR_AGREE_PER_H,
     // §3.1 (b): this fusion publishes NO AHI — the only AHI on the bus stays OxyDex's ahiEst.
     ahiPublished: false,
@@ -5696,7 +5788,19 @@ function fuseHRVConsensus(recs, dtMs) {
         var mn = Math.min.apply(null, vs),
           mx = Math.max.apply(null, vs),
           md = median(vs);
-        var divPct = md ? +(((mx - mn) / md) * 100).toFixed(0) : null;
+        /* ── ∅ L1 · A MEASURED ZERO WAS COMPARED (Tern #11745) ─────────────────────────────────────
+           This read `md ? … : null`, so two sources that both measured RMSSD 0 — a median of 0 — got
+           `divergencePct: null`, which `_divs` dropped, `comparable` read false, and the note then
+           explained the absence with a cause that was false: "No HRV metric is carried by ≥2 of these
+           sources". Two sources carried it, and they agreed exactly.
+           EQUAL VALUES PUBLISH 0 and name the metric, whatever the median. A SPREAD over a zero median
+           has no percentage to publish — the denominator is 0 — so it stays null and says `zero-median`
+           beside it, which is an absence with a reason rather than a borrowed one. */
+        var divPct = null,
+          divReason = null;
+        if (mx === mn) divPct = 0;
+        else if (md) divPct = +(((mx - mn) / md) * 100).toFixed(0);
+        else divReason = 'zero-median';
         return {
           values: like
             .map(function (s) {
@@ -5727,7 +5831,11 @@ function fuseHRVConsensus(recs, dtMs) {
           min: mn,
           max: mx,
           median: md,
-          divergencePct: divPct
+          divergencePct: divPct,
+          /* The reason the percentage is absent, `null` whenever one exists. Always present, because a
+             consumer reading a null divergence has to be able to ask why without first testing whether
+             the key is there. */
+          divergenceReason: divReason
         };
       }
       var rm = spread('rmssd'),
@@ -5762,9 +5870,20 @@ function fuseHRVConsensus(recs, dtMs) {
       _divByMetric.forEach(function (m) {
         if (_worstMetric === null && m.pct != null && m.pct === worst) _worstMetric = m.name;
       });
+      /* L1 — a metric refused for a zero median is NOT "not compared": two sources carried it. */
+      var _zeroMedian = [rm, sd].some(function (sp) {
+        return !!(sp && sp.divergenceReason === 'zero-median');
+      });
+      var _reasonOf = function (sp) {
+        return sp && sp.divergenceReason ? ' (' + sp.divergenceReason + ')' : '';
+      };
+      var _divReasons = [
+        { name: 'RMSSD', why: _reasonOf(rm) },
+        { name: 'SDNN', why: _reasonOf(sd) }
+      ];
       var _perMetric = _divByMetric
-        .map(function (m) {
-          return m.name + ' ' + (m.pct == null ? 'not compared' : m.pct + '%');
+        .map(function (m, i) {
+          return m.name + ' ' + (m.pct == null ? 'not compared' + _divReasons[i].why : m.pct + '%');
         })
         .join(', ');
       // TCH (INTEGRATOR-THREE-CORNERED-HAT §3): reference-free per-sensor error across ≥3
@@ -5841,17 +5960,21 @@ function fuseHRVConsensus(recs, dtMs) {
         if (_hw > 0) hrReconciled = +(_ha / _hw).toFixed(1);
       }
       var note =
-        (!comparable
-          ? 'No HRV metric is carried by ≥2 of these sources (' +
-            like
-              .map(function (s) {
-                return s.node;
-              })
-              .join(', ') +
-            ') — nothing could be compared, so agreement is UNKNOWN, not confirmed.'
-          : worst > 30
-            ? 'Cross-device divergence ' + worst + '% on ' + _worstMetric + ' (' + win + ') — flag as data-quality issue; reconcile before trusting a single value. Per metric: ' + _perMetric + '.'
-            : 'Sources agree within ' + worst + '% on ' + win + ' HRV — reconciled autonomic state is reliable. Per metric: ' + _perMetric + '.') +
+        (!comparable && _zeroMedian
+          ? 'A shared HRV metric has a median of 0, so its divergence has no denominator (zero-median) and no percentage is published — the values are compared, and the ratio is not. Per metric: ' +
+            _perMetric +
+            '.'
+          : !comparable
+            ? 'No HRV metric is carried by ≥2 of these sources (' +
+              like
+                .map(function (s) {
+                  return s.node;
+                })
+                .join(', ') +
+              ') — nothing could be compared, so agreement is UNKNOWN, not confirmed.'
+            : worst > 30
+              ? 'Cross-device divergence ' + worst + '% on ' + _worstMetric + ' (' + win + ') — flag as data-quality issue; reconcile before trusting a single value. Per metric: ' + _perMetric + '.'
+              : 'Sources agree within ' + worst + '% on ' + win + ' HRV — reconciled autonomic state is reliable. Per metric: ' + _perMetric + '.') +
         (lowQExcluded ? ' Excluded low-quality source(s): ' + lowQExcluded.join(', ') + '.' : '');
       if (axisCaveats)
         note +=
@@ -5917,6 +6040,9 @@ function fuseHRVConsensus(recs, dtMs) {
         tchHRStatus: tchHR ? (tchHR.ok ? 'ok' : tchHR.reason) : 'not-attempted',
         hrReconciled: hrReconciled,
         qc: !comparable ? 'incomparable' : worst > 30 ? 'divergent' : 'agreement',
+        /* L1 — why `divergencePct` is null, when it is. `zero-median` says the metric WAS carried by
+           two sources; a null reason beside an `incomparable` qc says no metric was shared. */
+        divergenceReason: _zeroMedian ? 'zero-median' : null,
         note: note
       };
     });
@@ -9662,16 +9788,40 @@ function runFusion(recs, opts) {
   if (interIvs) for (var ii = 0; ii < interIvs.length; ii++) intersectionMs += interIvs[ii][1] - interIvs[ii][0];
   var intersectionMin = intersectionMs / 60000;
   var intersectionSegments = interIvs ? interIvs.length : 0;
+  /* ── ∅ M1 · "NO OVERLAP" IS A MEASUREMENT, AND AN UNKNOWN END IS NOT ONE (Tern #11745) ───────────
+     `nodesExcluded` means "measured against every other node and shares no minute". A record whose end
+     the input never declared was measured against nothing, so naming it here published an absence as a
+     verdict. It rides its own list under the reason `end-unknown`, and the hero names that reason
+     rather than saying the pair does not overlap. Inside `dated` a null window can mean only this:
+     `t0Ms == null` is what `dateUnknown` already filtered out. */
+  var _label = function (r) {
+    return r.node + (r.dateStr ? ' · ' + r.dateStr : '');
+  };
+  var nodesEndUnknown = dated
+    .filter(function (r) {
+      return !recWindow(r);
+    })
+    .map(function (r) {
+      return { node: _label(r), reason: 'end-unknown' };
+    });
+  /* M1, the other half: a record whose PARTNER has no declared end was not measured against it
+     either, so it cannot be reported as overlapping nothing. The 8 h ECGDex beside an end-unknown
+     MotionDex was marked "Excluded (no temporal overlap)" on exactly this line. A bus with no
+     cross-node partner at all keeps its old answer, because nothing there is unknown. */
+  var _unknownPartner = function (r) {
+    return dated.some(function (o) {
+      return o !== r && o.node !== r.node && !recWindow(o);
+    });
+  };
   // a dated node is "excluded" if it overlaps no OTHER node at all
   var nodesExcluded = dated
     .filter(function (r) {
+      if (!recWindow(r) || _unknownPartner(r)) return false;
       return !crossPairs.some(function (p) {
         return p.overlap && (p.a === r.label || p.b === r.label);
       });
     })
-    .map(function (r) {
-      return r.node + (r.dateStr ? ' · ' + r.dateStr : '');
-    });
+    .map(_label);
 
   var apnea = anyOverlap ? fuseApneaEvents(recs, dtMs, gate) : null;
   var positional = apnea ? labelPositionalApnea(recs, apnea) : null;
@@ -9708,12 +9858,26 @@ function runFusion(recs, opts) {
   // never opens the gate to a false event on signal B (desats stay independently
   // self-gated at the node + consequence-checked above). Additive — does not
   // change any fusion count. ─────────────────────────────────────────────────
+  /* ── L3 · A QUIET CHEST STRAP IS STILL THE HR WITNESS (Tern #11745) ──────────────────────────────
+     The filter asked whether the node detected an EVENT, not whether it measured HR. An ECGDex export
+     that measured HRV and an epoch HR series but scored no event therefore dropped out, `hrSource`
+     named the next authority, and the note said "Chest ECG unavailable" about a recording that was
+     there and measuring. `nEvents` stays on each entry, and the fallback note still reads it; it no
+     longer decides who is on the bus. A live-HR field is a finite mean HR in the summary or a non-empty
+     per-epoch HR series — the same series the HR hat consumes. */
+  var _liveHrOf = function (r) {
+    var s = r.summary || {};
+    if (s.pulseHr != null && isFinite(s.pulseHr) && s.pulseHr > 0) return 'summary.pulseHr';
+    if (s.pulseHr1Hz != null && isFinite(s.pulseHr1Hz) && s.pulseHr1Hz > 0) return 'summary.pulseHr1Hz';
+    if (_hrPts(r).length) return 'series.hrvEpochs[].hr';
+    return null;
+  };
   var hrLive = dated
     .filter(function (r) {
-      return HR_AUTHORITY[r.node] != null && r.nEvents > 0;
+      return HR_AUTHORITY[r.node] != null && (r.nEvents > 0 || _liveHrOf(r) != null);
     })
     .map(function (r) {
-      return { node: r.node, label: r.label, nEvents: r.nEvents };
+      return { node: r.node, label: r.label, nEvents: r.nEvents, hrField: _liveHrOf(r) };
     });
   var hrPick = pickHRAuthority(hrLive);
   var hrSource = hrLive.length
@@ -9845,7 +10009,10 @@ function runFusion(recs, opts) {
       intersectionSegments: intersectionSegments,
       pairwiseSumMin: +pairwiseSumMin.toFixed(1),
       samePairsExcluded: samePairsExcluded,
-      nodesExcluded: nodesExcluded
+      nodesExcluded: nodesExcluded,
+      // M1 — dated records whose end the input never declared, each with its reason. Always an array:
+      // an empty one says every dated record carried a window.
+      nodesEndUnknown: nodesEndUnknown
     },
     matchWindow: { leadMaxSec: gate.leadMaxSec, trailMaxSec: gate.trailMaxSec, directionalWindowSec: gate.leadMaxSec + gate.trailMaxSec, unionPrefilterSec: dtMs / 1000 },
     anyOverlap: anyOverlap,
@@ -9904,6 +10071,9 @@ function runFusion(recs, opts) {
     unmatched: apnea ? apnea.unmatched : { desat: [], surge: [] },
     nodes: recs.map(function (r) {
       var card = { node: r.node, label: r.label, date: r.dateStr, window: recWindow(r), nEvents: r.nEvents, dateUnknown: r.dateUnknown };
+      /* M1 — a dated card with no window says WHY it has none. Conditional, so every card that carries
+         a window stays byte-identical. A card with `dateUnknown` already states its own absence. */
+      if (!card.window && !r.dateUnknown) card.windowReason = 'end-unknown';
       /* §8/§4 — the consumed measurements' REFS ride forward on the node card (value + identity + join +
          provenance verdict), never the block's payload. Conditional: a node that emitted no blocks adds no key. */
       if (r.measurements) card.measurements = r.measurements;
@@ -9961,7 +10131,9 @@ function buildFusionExport(recs, fusion) {
       intersectionSegments: fusion.window.intersectionSegments,
       pairwiseSumMin: fusion.window.pairwiseSumMin,
       samePairsExcluded: fusion.window.samePairsExcluded,
-      nodesExcluded: fusion.window.nodesExcluded
+      nodesExcluded: fusion.window.nodesExcluded,
+      // M1 — the hand-picked projection reaches no consumer unless the key is named here.
+      nodesEndUnknown: fusion.window.nodesEndUnknown
     },
     matchWindow: fusion.matchWindow,
     nodes: fusion.nodes,
