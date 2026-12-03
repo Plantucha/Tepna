@@ -97902,7 +97902,7 @@
     group('wt-done — the tree count ignores a hiding config, an absent tree is named, and a detached primary stays (WD-1)', 'tools · wt-done · tree-state', function (T) {
       var W = env.wtDone;
       if (!env.nodeSpawnSync || !env.nodeFs || !env.nodeOs || !W || typeof W.treeState !== 'function') {
-        T.skip('needs Node child_process and tools/wt-done.mjs — not available in the browser lane');
+        T.skip('needs Node child_process and tools/wt-done.mjs — not available in the browser lane', 'the group drives real git against a temp repository, and the browser lane has no child_process');
         return;
       }
       var fs = env.nodeFs,
