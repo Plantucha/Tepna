@@ -587,7 +587,7 @@ body.light #heroTop .proj-card .proj-waterfall {
 /* Defect-C (BADGE-PLACEMENT-SWEEP): inline evidence disc gets a small trailing
    gap so it never touches the label text. Corner-anchored tiles (.kpi/.rs-label
    via metric-registry.js) are unaffected — that rule sets their margin:0. */
-.proj-factor .ev, .ps-label .ev, .proj-unit .ev, .proj-title .ev, #tableHead th .ev { margin-right: 5px; }
+.proj-factor .ev, .ps-label .ev, .proj-unit .ev, .proj-title .ev, #tableHead th .ev, .heatmap th .ev { margin-right: 5px; }
 .readiness-zones { margin-top: var(--sp-4); display: flex; gap: var(--sp-2); align-items: center; flex-wrap: wrap; justify-content: center; }
 .readiness-zone-chip { padding: 5px 14px; border-radius: 999px; font-size: 12px; font-weight: var(--fw-semibold); }
 .readiness-zone-chip.ok   { background: rgba(45,212,191,.10);  color: var(--status-ok);      border: 1px solid rgba(45,212,191,.2); }
@@ -1383,6 +1383,7 @@ body.light .topbar::after{ opacity:.25; }
   <!-- RAW TABLE TAB -->
   <div class="tab-content" id="tab-raw">
     <div class="section-title">📋 Full Derived Metrics Table</div>
+    <p>The table prints one row per night. <span id="tableCount" class="pattern-stat">—</span></p>
     <div class="table-wrap">
       <table id="derivedTable">
         <thead><tr id="tableHead"></tr></thead>

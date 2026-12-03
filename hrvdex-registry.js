@@ -32,6 +32,13 @@
     /* ── VALIDATED — established HRV ────────────────────────────────────────── */
     rmssd: { label: 'rMSSD', unit: 'ms', goodDirection: 'up', depth: 'basic', evidence: 'validated', cite: 'RMSSD — short-term parasympathetic HRV (Task Force 1996)' },
     sdnn: { label: 'SDNN', unit: 'ms', goodDirection: 'up', depth: 'basic', evidence: 'validated', cite: 'SDNN — overall HRV (Task Force 1996)' },
+    /* pNN50 REACHED THE REVIEW CARD WITH NO ENTRY, so `badgeForLabel`'s fallback drew a FABRICATED
+       `experimental` disc over a number three sibling nodes grade `validated` (Shrike A3, escalated
+       on 2026-12-01 as board #10741). The grade is not mine to invent: `pulsedex-registry.js:53`,
+       `ppgdex-registry.js:198` and `ecgdex-registry.js:306` each carry pNN50 at `validated` /
+       `advanced` under Task Force 1996, and HRVDex reads the same quantity from the daily RR
+       summary. This is the `vlfPct` precedent below — a sibling-cited grade, never a new claim. */
+    pnn50: { label: 'pNN50', unit: '%', goodDirection: 'up', depth: 'advanced', evidence: 'validated', cite: 'pNN50 — % successive RR > 50 ms (Task Force 1996)' },
     lfhf: { label: 'LF/HF', unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'validated', cite: 'LF:HF — sympatho-vagal balance (Task Force 1996)' },
     hfnu: { label: 'HF n.u.', unit: '%', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'Normalised HF power — parasympathetic (Task Force 1996)' },
     /* THE BAND WAS GRADED EVERYWHERE BUT HERE. `d_vlf_pct` reaches the reader in the metrics table
@@ -327,6 +334,21 @@
     // entry of their own and kept the floor; they have one now, with its citation.
     'ln(rmssd)': 'lnRMSSD',
     lnrmssd: 'lnRMSSD',
+    /* 🎫 A3 — THE CLINICAL REVIEW CARD GRADED THE SAME METRICS TWO TIERS LOWER. Its labels
+       carry a scope suffix (`rMSSD (latest)`, `Mean rMSSD`) or its own spelling (`Mean HR`), so
+       `idForLabel` answered null and `badgeForLabel`'s fallback drew a FABRICATED `experimental`
+       disc over three numbers the dashboard grades `validated` and one it grades `measured`.
+       Measured 2026-12-02 over all 13 review labels: 3 under-graded by two tiers, 1 by one tier.
+       `Mean HR` is the export's per-measurement `hr`, which `hrvdex-dsp.js:1595` writes from the
+       same `_hr` column the dashboard labels `Resting HR (bpm)`, so the alias states no new claim.
+       Shrike ABS-hrvdex-render-app A3. */
+    'rmssd (latest)': 'rmssd',
+    'sdnn (latest)': 'sdnn',
+    'mean rmssd': 'rmssd',
+    'mean hr': 'hrRest',
+    /* The review table heads that column `HR`, so the head's own text is the label the badge site
+       passes. The quantity is the same `hrRest` the two spellings above resolve to. */
+    hr: 'hrRest',
     'sd1 (ms)': 'sd1',
     'sd2 (ms)': 'sd2',
     'rmssd (ms)': 'rmssd',
@@ -386,7 +408,11 @@
     return _labelIdx[k] || null;
   }
 
-  var _META_DENY = { date: 1, start: 1, end: 1, source: 1, 'sample rate': 1, recording: 1, 'active flags': 1, tier: 1, today: 1 };
+  /* 🎫 `measurements` IS A COUNT, NOT A METRIC. The review card's KPI grid publishes the number of
+   measurements in the export beside seven graded metrics, and the fallback drew an `experimental`
+   disc over it — a tier on a row count. It joins the metadata list, which stays bare by design
+   (Shrike ABS-hrvdex-render-app A3). */
+  var _META_DENY = { date: 1, start: 1, end: 1, source: 1, 'sample rate': 1, recording: 1, 'active flags': 1, tier: 1, today: 1, measurements: 1 };
 
   /* badgeForLabel(label, fallback) → '<span class="ev …">' | '' — resolves a
    label to its registry id → evidence → MetricRegistry.badge, to place an
