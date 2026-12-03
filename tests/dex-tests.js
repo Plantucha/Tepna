@@ -37634,6 +37634,28 @@
        A1: `97 - null` read as a 97 %/s fall and dropped the event as `nonphysiologic-kinetics`.
        A2: an absent row counted in the pulse window, so a 60 s gap dropped the event as `perfusion-collapse`.
        Series: 97 % for 100 s, a 1 %/s glide to 92 %, back to 97 %, pulse 60 bpm throughout. */
+    group('OxyDex IN-3 — the trend card floors a null night weight, it never reads it as full weight', 'oxydex · IN-3 · absence', function (T) {
+      var OC = env.OXYCross,
+        rnd = (env.sources || {})['oxydex-render.js'];
+      if (!OC || typeof rnd !== 'string' || !rnd.length) {
+        T.skip('env.OXYCross and the render source available', 'Node lane only — the render layer is held as text here');
+        return;
+      }
+      /* The engine reads a null weight as 1, which is why the call site must floor it. */
+      var mk = function (wUnmeasured) {
+        return [
+          { x: 0, t: 0, v: 90, w: 0.2 },
+          { x: 1, t: 86400000, v: 99, w: wUnmeasured }
+        ];
+      };
+      var asNull = OC.crossNight(mk(null), { good: 'high' }),
+        floored = OC.crossNight(mk(0.05), { good: 'high' });
+      T.ok('IN-3 · the engine reads a null weight as full weight (why the floor lives at the call site)', asNull.mean > floored.mean, asNull.mean + ' vs ' + floored.mean);
+      var flat = rnd.replace(/\s+/g, ' ');
+      T.ok('IN-3 · the card floors a null or non-finite night weight at 0.05', /nw == null \|\| !isFinite\(nw\) \? 0\.05 : nw/.test(flat), 'the card call site lost its floor');
+      T.ok('IN-3 control · the card no longer hands nightWeight straight to the series', !/w: window\.OXYCross\.nightWeight\(n\) \}/.test(flat), 'the raw weight still reaches crossNight');
+    });
+
     group('OxyDex selfGateDesat — an absent SpO2 row is no fall and no dead pulse', 'oxydex-dsp · selfgate · absence', function (T) {
       var _od5 = env.OxyDex || env.OxyDSP || env.OXYDSP;
       var OB = (_od5 && _od5._bare) || _od5;
