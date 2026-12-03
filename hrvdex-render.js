@@ -280,7 +280,11 @@ function renderHero(r, prev) {
   const debt = num(r.d_recovery_debt);
   if (debt != null) {
     const c = debt < 3 ? 'ok' : debt < 7 ? 'warn' : 'bad';
-    chips += `<div class="readiness-zone-chip ${c}">${evBadge('Recov Debt')}Recovery debt ${debt}/14d</div>`;
+    /* ∅ — the denominator is the count of MEASURED Recovery Index days in the 14-day window, not
+       the window's name. A debt of 0 over one measured day printed the same green "0/14d" as a
+       measured fortnight. An older row that carries no count prints the bare debt. */
+    const debtN = num(r.d_recovery_debt_n);
+    chips += `<div class="readiness-zone-chip ${c}">${evBadge('Recov Debt')}Recovery debt ${debt}${debtN != null ? '/' + debtN + ' measured days (14d window)' : ''}</div>`;
   }
 
   const dateStr = r._date ? r._date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }) : '';
@@ -774,6 +778,13 @@ function _hrvProvenanceAlerts(rows) {
    ('Optimal Coherence + Energy'), because the two numbers under it each carry one. `VLF%` is the
    label the metrics table already uses for this quantity (:1572), so the alert shows the same badge
    the table head shows and this file invents no grade. */
+/* ∅ — a Recovery Index alert names the baseline it compared against: the count of measured rMSSD
+   days in the 7-day window (`d_rmssd7_n`). Reduced coverage annotates, so the alert keeps its
+   verdict and states its population. A row with no count adds nothing. */
+function _ariCoverage(r) {
+  const n = r && Number.isFinite(r.d_rmssd7_n) ? r.d_rmssd7_n : null;
+  return n == null ? '' : ' (' + n + ' measured day' + (n === 1 ? '' : 's') + ' of 7)';
+}
 function renderAlerts(rows) {
   // v2.9: use the chronologically latest measurement for alerts,
   // not the last of the morning-filtered kpiRows (which may be days old).
@@ -815,7 +826,7 @@ function renderAlerts(rows) {
     alerts.push({
       type: 'yellow',
       icon: '📉',
-      msg: `<strong>${evBadge('Recov Index')}Recovery Index ${r.d_ari != null ? r.d_ari.toFixed(2) : undefined}</strong> — rMSSD significantly below 7-day baseline. Rest day indicated.`
+      msg: `<strong>${evBadge('Recov Index')}Recovery Index ${r.d_ari != null ? r.d_ari.toFixed(2) : undefined}</strong> — rMSSD significantly below 7-day baseline${_ariCoverage(r)}. Rest day indicated.`
     });
   if (r.d_sdnn_z < -1.5)
     alerts.push({
@@ -833,7 +844,7 @@ function renderAlerts(rows) {
     alerts.push({
       type: 'green',
       icon: '🔋',
-      msg: `<strong>Recovery above baseline</strong> — ${evBadge('rMSSD')}rMSSD ${(r.d_ari * 100 - 100).toFixed(0)}% above 7-day mean. Good day for higher intensity training.`
+      msg: `<strong>Recovery above baseline</strong> — ${evBadge('rMSSD')}rMSSD ${(r.d_ari * 100 - 100).toFixed(0)}% above 7-day mean${_ariCoverage(r)}. Good day for higher intensity training.`
     });
 
   /* D17 — the node's own refusals and unexamined channels lead, because they qualify every
@@ -1671,6 +1682,7 @@ const TABLE_COLS = [
   // ∅ the AUC sums the window's MEASURED readings, so its coverage count travels beside it
   // through this table and through the CSV/JSONL keys (row hrvdex-dsp.js:886).
   { key: 'd_stress_auc_n', label: 'Stress AUC n', fmt: (v) => fmt0(v) },
+  { key: 'd_rmssd7_n', label: 'rMSSD 7d n', fmt: (v) => fmt0(v) },
   { key: 'd_rmssd_cv7', label: 'rMSSD CV%', fmt: (v) => fmt1(v) + '%' },
   { key: 'd_bap', label: 'BAP (full)', fmt: (v) => fmt2(v), color: (v) => (v < 2.1 ? 'green' : v < 2.6 ? 'yellow' : 'red') },
   { key: 'd_hile', label: '⚑ Hi-Stress', fmt: (v) => _hileCell(v), noColor: true },
@@ -1708,7 +1720,8 @@ const TABLE_COLS = [
   { key: 'd_welfare', label: 'Welfare Idx', fmt: (v) => fmt1(v), color: (v) => (v > 40 ? 'green' : v > 20 ? 'yellow' : 'red') },
   { key: 'd_rmssd_delta_pct', label: 'rMSSD Δ% ¹', fmt: (v) => (isNaN(v) ? '—' : (v > 0 ? '+' : '') + fmt1(v) + '%'), color: (v) => (v > 5 ? 'green' : v < -10 ? 'red' : '') },
   { key: 'd_hrv_momentum', label: 'HRV Momentum', fmt: (v) => (isNaN(v) ? '—' : fmt4(v)), color: (v) => (v > 0 ? 'green' : v > -0.01 ? 'yellow' : 'red') },
-  { key: 'd_recovery_debt', label: 'Recov Debt 14d', fmt: (v) => (isNaN(v) ? '—' : fmt0(v)), color: (v) => (v < 3 ? 'green' : v < 7 ? 'yellow' : 'red') }
+  { key: 'd_recovery_debt', label: 'Recov Debt 14d', fmt: (v) => (isNaN(v) ? '—' : fmt0(v)), color: (v) => (v < 3 ? 'green' : v < 7 ? 'yellow' : 'red') },
+  { key: 'd_recovery_debt_n', label: 'Recov Debt n', fmt: (v) => fmt0(v) }
 ];
 // FOLLOWUPS-II §1: guard null explicitly. A nullable transparent field (_sdnn/_rmssd, numOrNull) reaches
 // these via renderTable's fmt; isNaN(null)===false would fall through to null.toFixed() and THROW (a crash
