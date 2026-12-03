@@ -216,7 +216,9 @@
   function crossNight(series, opts) {
     opts = opts || {};
     const good = opts.good || 'up';
-    const pts = series.filter((p) => p.v != null && isFinite(p.v));
+    /* §∅ — the global `isFinite` converts its argument, so `''`, `[]` and `false` entered as 0 and `true` as 1
+       (Tern batch 76 A1). A series value is a number or it is absent; the reader is not a parser. */
+    const pts = series.filter((p) => typeof p.v === 'number' && isFinite(p.v));
     const n = pts.length;
     if (n < 2)
       return {
@@ -244,7 +246,8 @@
     // OLS vs night index (coverage-weighted)
     const byIdx = ols(idx, vals, w);
     // OLS vs real date (days since first) honours uneven gaps
-    const haveT = pts.every((p) => p.t != null);
+    // A NaN stamp is no date: it declared a day basis with no rate (Tern batch 76 A2).
+    const haveT = pts.every((p) => Number.isFinite(p.t));
     let slopePerDay = null,
       slopePerRecording = null,
       r2date = null;
@@ -377,7 +380,9 @@
      this reader states the absence once rather than at five call sites. `0` is a legal movement index
      on a motionless night, so the test is finiteness and never truthiness. */
   function _v(x) {
-    return x == null || !isFinite(x) ? null : +x;
+    /* The type test too: the global `isFinite` converts `''`, `[]` and `false` to 0 and `true` to 1
+       (Tern batch 76 A1, batch 77 A6). A numeric string answers null, because this reader is not a parser. */
+    return typeof x === 'number' && isFinite(x) ? x : null;
   }
   /* THE REGISTRY DECLARES `%` AND THE EXPORT CARRIES A FRACTION. `motiondex-render.js` renders both
      `supineFrac` and `immobileFrac` through `pct(f) = (f * 100).toFixed(0) + '%'`, so 0..1 is the

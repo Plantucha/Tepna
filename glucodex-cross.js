@@ -207,7 +207,9 @@
   function crossNight(series, opts) {
     opts = opts || {};
     const good = opts.good || 'up';
-    const pts = series.filter((p) => p.v != null && isFinite(p.v));
+    /* §∅ — the global `isFinite` converts its argument, so `''`, `[]` and `false` entered as 0 and `true` as 1
+       (Tern batch 76 A1). A series value is a number or it is absent; the reader is not a parser. */
+    const pts = series.filter((p) => typeof p.v === 'number' && isFinite(p.v));
     const n = pts.length;
     if (n < 2)
       return {
@@ -235,7 +237,8 @@
     // OLS vs night index (coverage-weighted)
     const byIdx = ols(idx, vals, w);
     // OLS vs real date (days since first) honours uneven gaps
-    const haveT = pts.every((p) => p.t != null);
+    // A NaN stamp is no date: it declared a day basis with no rate (Tern batch 76 A2).
+    const haveT = pts.every((p) => Number.isFinite(p.t));
     let slopePerDay = null,
       slopePerRecording = null,
       r2date = null;
@@ -369,7 +372,9 @@
      writes for an unreadable cell, and `0` is a legal rMSSD on a flat trace, so the test is
      finiteness and never truthiness. */
   function _v(x) {
-    return x == null || !isFinite(x) ? null : +x;
+    /* The type test too: the global `isFinite` converts `''`, `[]` and `false` to 0 and `true` to 1
+       (Tern batch 76 A1, batch 77 A6). A numeric string answers null, because this reader is not a parser. */
+    return typeof x === 'number' && isFinite(x) ? x : null;
   }
 
   /* Each metric self-describes its `evidence` tier so the Integrator Longitudinal view BADGES the
@@ -437,7 +442,8 @@
     });
     const out = { doc: 'day-to-day robust stats — same crossNight() engine as ECGDex/OxyDex', metrics: {} };
     for (const m of METRICS) {
-      const ser = sorted.map((r, i) => ({ x: i, t: r.startMs, v: m.get(r), w: 1 }));
+      // The stamp is the guarded sort key, so a NaN `startMs` travels as absent (Tern batch 77 A7).
+      const ser = sorted.map((r, i) => ({ x: i, t: _sortKey(r), v: m.get(r), w: 1 }));
       out.metrics[m.id] = crossNight(ser, { good: m.goodDirection });
     }
     return out;

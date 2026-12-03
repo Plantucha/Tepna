@@ -69675,6 +69675,187 @@
       T.eq('HRV_DEFS stays keyed by metric ID', Object.keys(HC.HRV_DEFS), ['rmssd', 'sdnn', 'hrRest', 'stress', 'hrvScore']);
     });
 
+    /* Tern batch 76 XC-1. A1: the global `isFinite` converts its argument, so `''`, `[]` and `false`
+       entered a cross-night series as 0 and `true` as 1. A2: a NaN stamp declared a day basis, and the
+       OxyDex date formatters printed `NaN-NaN-NaN`. A3: the OxyDex fallback arm numbered the nights in
+       caller order, so reversed input flipped the sign of `zLatest`. */
+    group(
+      '∅ cross-night engines read a value only when it is a number, a stamp only when it is finite, and the OxyDex fallback sorts by night (Tern batch 76 XC-1)',
+      'crossnight · absence · oxydex-cross · hrvdex-cross',
+      function (T) {
+        var srcO = env.sources && env.sources['oxydex-cross.js'];
+        var srcH = env.sources && env.sources['hrvdex-cross.js'];
+        if (!(srcO && srcH)) {
+          T.skip('oxydex-cross.js + hrvdex-cross.js sources', 'env.sources entry absent in this lane');
+          return;
+        }
+        var OC, HC;
+        try {
+          var ro = {},
+            rh = {};
+          new Function('window', 'module', 'DexKernel', 'DexClock', srcO)(ro, undefined, env.DexKernel, env.DexClock);
+          new Function('window', 'module', 'DexKernel', 'DexClock', srcH)(rh, undefined, env.DexKernel, env.DexClock);
+          OC = ro.OXYCross;
+          HC = rh.HRVCross;
+        } catch (e) {
+          T.ok('both cross modules evaluate against a bare window', false, String(e));
+          return;
+        }
+        if (!(OC && OC.crossNightBlock && HC && HC.crossNight)) {
+          T.ok('the bare realms expose OXYCross and HRVCross', false);
+          return;
+        }
+        var D = 86400000,
+          T0 = Date.UTC(2026, 5, 10);
+        var junk = [{ v: '' }, { v: ' ' }, { v: [] }, { v: false }, { v: true }, { v: '52' }];
+        var real = [
+          { v: 50, t: T0 },
+          { v: 54, t: T0 + D }
+        ];
+        [
+          ['OxyDex', OC],
+          ['HRVDex', HC]
+        ].forEach(function (pair) {
+          var name = pair[0],
+            C = pair[1];
+          var cn = C.crossNight(junk.concat(real));
+          T.eq('∅ ' + name + ' · an empty string, an array, a boolean or a numeric string is no value, so n counts the 2 numbers', cn.n, 2);
+          T.eq('∅ ' + name + ' · …and the mean is the mean of the two numbers', cn.mean, 52);
+          var nan = C.crossNight([
+            { v: 50, t: NaN },
+            { v: 52, t: NaN },
+            { v: 54, t: NaN }
+          ]);
+          T.eq('∅ ' + name + ' · a NaN stamp declares no day basis', nan.slopeBasis, 'recording');
+          T.eq('∅ ' + name + ' · …and gives no per-day slope', nan.slopePerDay, null);
+          var dated = C.crossNight([
+            { v: 50, t: T0 },
+            { v: 52, t: T0 + D },
+            { v: 54, t: T0 + 2 * D }
+          ]);
+          T.eq('CONTROL · ' + name + ' · finite stamps keep the day basis', dated.slopeBasis, 'day');
+        });
+
+        var rm = HC.METRICS.filter(function (m) {
+          return m.id === 'rmssd';
+        })[0];
+        T.eq('∅ HRVDex _v · an empty string reads as absent', rm.get({ _rmssd: '' }), null);
+        T.eq('∅ HRVDex _v · …and so do true, false and an array', [rm.get({ _rmssd: true }), rm.get({ _rmssd: false }), rm.get({ _rmssd: [] })], [null, null, null]);
+        T.eq('∅ HRVDex _v · a numeric string reads as absent, because the reader is not a parser', rm.get({ _rmssd: '52' }), null);
+        T.eq('CONTROL · HRVDex _v · a measured 0 stays 0', rm.get({ _rmssd: 0 }), 0);
+
+        T.eq('∅ fmtDateUTC answers null for a NaN instant, never NaN-NaN-NaN', OC.fmtDateUTC(NaN), null);
+        T.eq('∅ fmtDateTimeUTC answers its em dash for a NaN instant', OC.fmtDateTimeUTC(NaN), '—');
+        T.eq('CONTROL · fmtDateUTC still prints a finite instant', OC.fmtDateUTC(T0), '2026-06-10');
+
+        var night = function (day, rate) {
+          return { date: OC.fmtDateUTC(T0 + day * D), odi4: { rate: rate }, coveragePct: 90 };
+        };
+        var fwd = [night(0, 4), night(1, 5), night(2, 6), night(3, 20)];
+        var a = OC.crossNightBlock(fwd);
+        var b = OC.crossNightBlock(fwd.slice().reverse());
+        T.ok('the bare realm runs the fallback arm (no envelope)', a && a.metrics && !a.schema, JSON.stringify(Object.keys(a || {})));
+        T.eq('reversed input gives the same zLatest, because the arm sorts by night', b.metrics.odi4.zLatest, a.metrics.odi4.zLatest);
+        T.eq('…and the same trend label', b.metrics.odi4.trendLabel, a.metrics.odi4.trendLabel);
+        T.eq('…and lists the nights oldest first', b.nights[0].date, '2026-06-10');
+        var und = OC.crossNightBlock([{ odi4: { rate: 30 } }, night(1, 5), night(0, 4)]);
+        T.eq(
+          '∅ an undated night sorts LAST in the fallback arm',
+          und.nights.map(function (n) {
+            return n.date;
+          }),
+          ['2026-06-10', '2026-06-11', null]
+        );
+      }
+    );
+
+    /* Tern batch 77 joins XC-1. The six shared engine copies and the CPAPDex engine carry the same
+       type test, CPAPDex reads its stamp and its metric fields by type (A2, A3), and the GlucoDex and
+       MotionDex row readers drop a non-number (A6). The GlucoDex fallback stamps each row with its
+       guarded sort key (A7). */
+    group(
+      '∅ every cross engine reads a value only when it is a number, and CPAPDex, GlucoDex and MotionDex read their fields by type (Tern batch 77 XC-1)',
+      'crossnight · absence · cpapdex-cross · glucodex-cross · motiondex-cross',
+      function (T) {
+        var load = function (file, name) {
+          var src = env.sources && env.sources[file];
+          if (!src) return null;
+          var realm = {};
+          new Function('window', 'module', 'DexKernel', 'DexClock', src)(realm, undefined, env.DexKernel, env.DexClock);
+          return realm[name] || null;
+        };
+        var mods;
+        try {
+          mods = {
+            PulseDex: load('pulsedex-cross.js', 'PulseCross'),
+            PpgDex: load('ppgdex-cross.js', 'PPGCross'),
+            ECGDex: load('ecgdex-cross.js', 'ECGCross'),
+            GlucoDex: load('glucodex-cross.js', 'GluCross'),
+            MotionDex: load('motiondex-cross.js', 'MotionCross'),
+            CPAPDex: load('cpapdex-cross.js', 'CPAPCross')
+          };
+        } catch (e) {
+          T.ok('the cross modules evaluate against a bare window', false, String(e));
+          return;
+        }
+        var missing = Object.keys(mods).filter(function (k) {
+          return !(mods[k] && mods[k].crossNight);
+        });
+        if (missing.length) {
+          T.skip('cross module sources', 'absent in this lane: ' + missing.join(', '));
+          return;
+        }
+        var D = 86400000,
+          T0 = Date.UTC(2026, 5, 10);
+        Object.keys(mods).forEach(function (name) {
+          var C = mods[name];
+          var cn = C.crossNight([{ v: '' }, { v: [] }, { v: false }, { v: true }, { v: 50, t: T0 }, { v: 54, t: T0 + D }]);
+          T.eq('∅ ' + name + ' · a string, an array or a boolean is no value, so n counts the 2 numbers', cn.n, 2);
+          var nan = C.crossNight([
+            { v: 50, t: NaN },
+            { v: 52, t: NaN },
+            { v: 54, t: NaN }
+          ]);
+          T.eq('∅ ' + name + ' · a NaN stamp declares no day basis', nan.slopeBasis, 'recording');
+        });
+
+        var CP = mods.CPAPDex;
+        T.eq('∅ CPAPDex nightTms · a NaN t0Ms is no stamp', CP.nightTms({ t0Ms: NaN }), null);
+        T.eq('CONTROL · CPAPDex nightTms · a finite t0Ms passes through', CP.nightTms({ t0Ms: T0 }), T0);
+        T.eq('∅ CPAPDex fmtDateUTC answers null for a NaN instant', CP.fmtDateUTC(NaN), null);
+        T.eq('∅ CPAPDex residualAHI · an empty string reads as absent', CP.CPAP_DEFS.residualAHI.get({ metrics: { residualAHI: '' } }), null);
+        T.eq('∅ CPAPDex usageHours · …and so does a boolean', CP.CPAP_DEFS.usageHours.get({ metrics: { usageHours: true } }), null);
+        T.eq(
+          '∅ CPAPDex largeLeakPct, centralIndex, periodicBreathingPct · a numeric string reads as absent',
+          [
+            CP.CPAP_DEFS.largeLeakPct.get({ metrics: { largeLeakPct: '3' } }),
+            CP.CPAP_DEFS.centralIndex.get({ metrics: { centralIndex: '1' } }),
+            CP.CPAP_DEFS.periodicBreathingPct.get({ metrics: { periodicBreathingPct: [] } })
+          ],
+          [null, null, null]
+        );
+        T.eq('CONTROL · CPAPDex residualAHI · a measured 0 stays 0', CP.CPAP_DEFS.residualAHI.get({ metrics: { residualAHI: 0 } }), 0);
+
+        var gm = mods.GlucoDex.METRICS.filter(function (m) {
+          return m.id === 'mean';
+        })[0];
+        T.eq('∅ GlucoDex _v · an empty string, true and a numeric string read as absent', [gm.get({ mean: '' }), gm.get({ mean: true }), gm.get({ mean: '110' })], [null, null, null]);
+        T.eq('CONTROL · GlucoDex _v · a number passes through', gm.get({ mean: 110 }), 110);
+        var mm = mods.MotionDex.METRICS.filter(function (m) {
+          return m.id === 'movementIndex';
+        })[0];
+        T.eq('∅ MotionDex _v · an empty string and false read as absent', [mm.get({ motion: { movementIndex: '' } }), mm.get({ motion: { movementIndex: false } })], [null, null]);
+        T.eq('CONTROL · MotionDex _v · a measured 0 stays 0', mm.get({ motion: { movementIndex: 0 } }), 0);
+
+        var day = function (t, mean) {
+          return { startMs: t, mean: mean };
+        };
+        var gb = mods.GlucoDex.crossNightBlock([day(T0, 100), day(T0 + D, 110), day(NaN, 120)]);
+        T.ok('the bare realm runs the GlucoDex fallback arm (no envelope)', gb && gb.metrics && !gb.schema, JSON.stringify(Object.keys(gb || {})));
+        T.eq('∅ GlucoDex fallback · a NaN startMs travels as no stamp, so the basis is per recording', gb.metrics.mean.slopeBasis, 'recording');
+      }
+    );
+
     group('ECGDex R-peak seed — survives a startup settling transient (ECG-RPEAK-SEED-FIX)', 'ecgdex-dsp', function (T) {
       var D = env.ECGDSP;
       if (!(D && typeof D.analyze === 'function' && typeof D.genSynthetic === 'function')) {
