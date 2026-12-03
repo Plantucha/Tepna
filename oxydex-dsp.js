@@ -3783,6 +3783,10 @@
       stats.minSpo2 = _gatedNadir.min;
       stats.nadirArtifactExcluded = _gatedNadir.excluded;
     }
+    /* B7 (Tern batch 56; Kestrel decision #11476) — NO SpO2 metric drops a motion-flagged sample: a moving
+       body can still desaturate, so an exclusion would turn a measurement into absence. The overlap is
+       published BESIDE T90, CT90 and the nadir as an annotation. */
+    stats.motionOverlap = computeMotionOverlap(rows, stats.minSpo2, _motionAbsent ? 'motion-column-absent' : _motionStuck === true ? 'motion-column-stuck' : null);
     var hrProf = computeHRProfile(rows);
     var motSleep = computeMotionSleep(rows);
     /* MULTINIGHT-CORPUS-FINDINGS §3 — a motion column that is NEVER zero is a sensor/writer fault,
@@ -9075,6 +9079,46 @@
       uncovered += dt - d;
     }
     return { dwellMs: dwell, cadenceMs: cad, coveredMs: covered, uncoveredMs: uncovered, source: 'stamps' };
+  }
+
+  /* B7 — how much of the time T90 and CT90 count (SpO2 below 90) and the nadir fall on a MOVING sample.
+     Both T90 and CT90 read the same below-90 population, so one pair of counts annotates both. A row
+     with no motion reading is counted apart (`below90MotionAbsentN`) and never read as stillness; the
+     share divides by the rows that carry a motion reading. A night whose whole motion column is absent
+     or stuck publishes null and names the reason. Annotation only: no metric changes. */
+  function computeMotionOverlap(rows, nadir, unusableReason) {
+    if (unusableReason) {
+      return { reason: unusableReason, below90N: null, below90MovingN: null, below90MotionAbsentN: null, below90MovingPct: null, nadirMoving: null };
+    }
+    var below = 0,
+      moving = 0,
+      absent = 0,
+      nadirRows = 0,
+      nadirMoving = 0;
+    for (var i = 0; rows && i < rows.length; i++) {
+      var v = rows[i].spo2;
+      if (v == null || !isFinite(v)) continue;
+      var m = rows[i].motion;
+      var has = m != null && isFinite(m);
+      if (v < 90) {
+        below++;
+        if (!has) absent++;
+        else if (m > 0) moving++;
+      }
+      if (nadir != null && v === nadir && has) {
+        nadirRows++;
+        if (m > 0) nadirMoving++;
+      }
+    }
+    var measured = below - absent;
+    return {
+      reason: null,
+      below90N: below,
+      below90MovingN: moving,
+      below90MotionAbsentN: absent,
+      below90MovingPct: measured > 0 ? +((100 * moving) / measured).toFixed(1) : null,
+      nadirMoving: nadirRows > 0 ? nadirMoving > 0 : null
+    };
   }
 
   function computeCTprecise(rows) {

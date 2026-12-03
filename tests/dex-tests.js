@@ -37041,6 +37041,58 @@
       }
     });
 
+    /* B7 (Tern batch 56; Kestrel decision #11476) — the motion overlap is an ANNOTATION beside T90, CT90
+       and the nadir. No SpO2 metric drops a moving sample. 1200 rows at 1 Hz: 96 % with 100 rows at 85 %
+       (rows 300-399). Of those 100, rows 300-324 move and rows 380-399 carry NO motion reading. */
+    group('OxyDex motion overlap — T90, CT90 and the nadir are annotated, never filtered', 'oxydex-dsp · motion · absence', function (T) {
+      var _od4 = env.OxyDex || env.OxyDSP || env.OXYDSP;
+      var OD = (_od4 && _od4._bare) || _od4;
+      if (!OD || typeof OD.processNight !== 'function') {
+        T.ok('OxyDex.processNight is reachable', false, 'not loaded — this group cannot run and must not read as a pass');
+        return;
+      }
+      var t0 = Date.UTC(2026, 0, 1, 22, 0, 0);
+      var mk = function (motionFor) {
+        var rows = [];
+        for (var i = 0; i < 1200; i++) {
+          var r = { tMs: t0 + i * 1000, t: new Date(t0 + i * 1000), spo2: i >= 300 && i < 400 ? 85 : 96, hr: 60 };
+          var m = motionFor(i);
+          if (m !== undefined) r.motion = m;
+          rows.push(r);
+        }
+        return rows;
+      };
+      var mixed = OD.processNight(
+        mk(function (i) {
+          if (i >= 380 && i < 400) return null;
+          return i >= 300 && i < 325 ? 3 : 0;
+        }),
+        'overlap.csv'
+      );
+      var mo = mixed.stats.motionOverlap;
+      T.eq('B7 · 100 rows sit below 90 %', mo.below90N, 100);
+      T.eq('B7 · 25 of them are moving', mo.below90MovingN, 25);
+      T.eq('B7 · 20 carry no motion reading and are counted apart', mo.below90MotionAbsentN, 20);
+      T.eq('B7 · the share divides by the 80 rows that carry a reading, so 31.3 %, not 25 % or 20.8 %', mo.below90MovingPct, 31.3);
+      T.eq('B7 · a measured overlap has no refusal reason', mo.reason, null);
+      T.eq('B7 · NO metric drops a moving sample: T90 still counts all 100 below-90 rows of 1200 (8.3 %)', mixed.stats.t90pct, 8.3);
+      var still = OD.processNight(
+        mk(function () {
+          return 0;
+        }),
+        'still.csv'
+      );
+      T.eq('B7 control · a still night reads 0 % moving, a measured zero', still.stats.motionOverlap.below90MovingPct, 0);
+      var noCol = OD.processNight(
+        mk(function () {
+          return undefined;
+        }),
+        'nocol.csv'
+      );
+      var nc = noCol.stats.motionOverlap;
+      T.eq('B7 §∅ · a night with no motion column publishes null and names the reason', [nc.reason, nc.below90MovingPct, nc.nadirMoving], ['motion-column-absent', null, null]);
+    });
+
     group('OxyDex CT — seconds derive from the stamps, and the 1 Hz case is unchanged', 'oxydex-dsp · math-correctness · clock · absence', function (T) {
       var B = (env.OxyDex && env.OxyDex._bare) || null;
       if (!B || typeof B.computeCTprecise !== 'function') {
