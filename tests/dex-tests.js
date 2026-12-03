@@ -142083,6 +142083,91 @@
       };
     }
 
+    /* ════ OverDex states what a capped list cut, what overlapped nothing, and what a seal did not
+       open (Tern batch 91 · OD-1) ═════════════════════════════════════════════════
+       Five absences this page drew as presences. The findings list drew 12 of N and said nothing of
+       the rest, and the ingest notes drew 8 of N. `Excluded (overlap nothing)` printed in the
+       no-findings branch alone, so a night WITH findings hid the nodes that overlapped nothing. A
+       seal that opened no stream read PASS over 0 of 0 verified streams. A sealed night this box
+       holds no card for wore the badge of an unsealed folder. An empty pick kept the previous
+       night's board, its export and its ready pill on screen. ══════════════════════════ */
+    group('OverDex names a capped list, an excluded node, a stream-less seal and an empty pick', 'overdex-app · absence · §∅', function (T) {
+      var oa = (env.sources || {})['overdex-app.js'] || '';
+      T.ok('sources carry overdex-app.js', oa.length > 0, 'a missing source makes every leg below vacuous');
+      if (!oa) return;
+
+      /* 1 · moreLine — the remainder of a capped list, counted, and in the page's own muted class. */
+      var mm = oa.match(/function moreLine\(total, cap, noun\) \{[\s\S]*?\n  \}/);
+      T.ok('overdex-app.js defines moreLine', !!mm, 'what a cap cut is still unstated');
+      if (mm) {
+        var moreLine = new Function(mm[0] + '\nreturn moreLine;')();
+        T.eq('a list at the cap adds nothing', moreLine(12, 12, 'finding'), '');
+        T.eq('a list under the cap adds nothing', moreLine(3, 12, 'finding'), '');
+        T.eq('an empty list adds nothing', moreLine(0, 12, 'finding'), '');
+        var one = moreLine(13, 12, 'finding');
+        T.ok('one cut row reads singular and names the total', /1 more finding /.test(one) && /first 12 of 13/.test(one), one);
+        var many = moreLine(40, 8, 'note');
+        T.ok('32 cut rows read plural, muted, with the total', /32 more notes/.test(many) && /class="small muted"/.test(many) && /first 8 of 40/.test(many), many);
+      }
+
+      /* 2 · sealText — a seal this page could not open is not an unsealed folder. `NightSeal.badge()`
+         keeps its legacy default, because other pages read it. */
+      var sm = oa.match(/function sealText\(outcome, badge\) \{[\s\S]*?\n  \}/);
+      T.ok('overdex-app.js defines sealText', !!sm, 'the page still denies a seal it could not open');
+      if (sm) {
+        var sealText = new Function(sm[0] + '\nreturn sealText;')();
+        var legacy = { cls: 'seal-unknown', text: 'unsealed folder — provenance unknown' };
+        T.eq('a folder with no header keeps the NightSeal default', sealText({ status: 'NOT_RUN' }, legacy).text, legacy.text);
+        var refused = sealText({ status: 'NOT_RUN', header: { boxId: 'box-1' }, detail: 'no card key for box box-1 (keyId 2) — not opened' }, legacy);
+        T.ok('a sealed night with no card key says the seal was not opened', /^sealed · not opened: /.test(refused.text) && /no card key/.test(refused.text), refused.text);
+        T.eq('…and the chip keeps the unknown class, never the verified one', sealText({ status: 'NOT_RUN', header: {} }, legacy).cls, 'seal-unknown');
+        T.eq('a refusal with no detail states the absence, never a borrowed reason', sealText({ status: 'NOT_RUN', header: {} }, legacy).text, 'sealed · not opened: reason unstated');
+        var pass = { cls: 'seal-ok', text: 'sealed · box box-1 · closed 23:12 · verified' };
+        T.eq('a PASS outcome passes the badge through untouched', sealText({ status: 'PASS', header: {} }, pass).text, pass.text);
+        T.eq('a FAIL outcome with no badge yields null', sealText({ status: 'FAIL' }, null), null);
+        T.ok('both page sites read the helper', /b = sealText\(rf\.outcome,/.test(oa) && /b = sealText\(it\.seal,/.test(oa), 'a site still reads the badge directly');
+      }
+
+      /* 3 · a seal that opened no stream verified nothing, so it is NOT_RUN. */
+      T.ok(
+        'a seal that opened no stream is NOT_RUN with kind seal:no-stream',
+        /if \(!outcome\.streams\.opened\) \{[\s\S]{0,260}?'seal:no-stream'/.test(oa),
+        'PASS over 0 of 0 verified streams is still reachable'
+      );
+      var iPass = oa.indexOf("outcome.status = 'PASS';");
+      var iNo = oa.indexOf('if (!outcome.streams.opened)');
+      var iTam = oa.indexOf('if (outcome.streams.tampered.length)');
+      T.ok('…tested after the PASS line and before the tampered check', iPass > 0 && iNo > iPass && iTam > iNo, 'PASS=' + iPass + ' noStream=' + iNo + ' tampered=' + iTam);
+
+      /* 4 · the excluded-node line is single-sourced, and both findings branches print it. */
+      T.eq('the excluded-node text exists once in the file', oa.split('Excluded (overlap nothing)').length - 1, 1);
+      var iExcl = oa.indexOf('var exclLine =');
+      var iFind = oa.indexOf('// findings');
+      T.ok('exclLine is built before the findings branch, outside it', iExcl > 0 && iFind > iExcl, 'exclLine=' + iExcl + ' findings=' + iFind);
+      T.ok(
+        'the drawn findings list prints the cap remainder and the excluded nodes',
+        /moreLine\(fusion\.findings\.length, 12, 'finding'\)[\s\S]{0,120}exclLine \?/.test(oa),
+        'a night with findings still hides one of the two'
+      );
+      T.ok('the ingest notes print their own cap remainder', /moreLine\(warns\.length, 8, 'note'\)/.test(oa), '8 of N notes still read as N');
+
+      /* 5 · an empty pick clears the board, and it says so. */
+      var gm = oa.match(/function ingest\(files\) \{[\s\S]*?\n  \}/);
+      T.ok('overdex-app.js defines ingest', !!gm, 'the empty-pick path is unreadable');
+      if (gm) {
+        var g = gm[0];
+        T.ok('ingest no longer returns bare on an empty list', !/\|\| !files\.length\) return;/.test(g), 'the stale board survives an empty pick');
+        var iGuard = g.indexOf('if (!files || !files.length)');
+        var iRet = g.indexOf('return;');
+        ['FUSION = null', 'FUSED_EXPORT = null', 'SEALS = []', 'ITEMS = []', 'renderManifest()', 'renderFusion(null)', 'setRunReady(false)'].forEach(function (stmt) {
+          var i = g.indexOf(stmt);
+          T.ok('an empty pick runs `' + stmt + '` before it returns', i > iGuard && i < iRet, 'at ' + i + ' guard=' + iGuard + ' return=' + iRet);
+        });
+        var im = g.indexOf('the selection held no file this page reads');
+        T.ok('…and the pill states what the pick held', im > iGuard && im < iRet, 'at ' + im);
+      }
+    });
+
     group('OverDex app · mutation-kill · 8 real survivors of the 0-killed app lane', 'overdex-app · mutation-kill · absence · §∅', function (T) {
       var app = (env.sources || {})['overdex-app.js'] || '';
       if (!app) {
