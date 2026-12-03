@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="e212e9da7a49" data-compute-hash="389967068436">
+<html lang="en" data-manifest-hash="1243a2798beb" data-compute-hash="389967068436">
 <head>
 <!--
   GlucoDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/Qad8vH+X7gN4Pa2IDGbnbECUamLVwxbp/cxcAF56nA=' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-Cv0u2I9YwZm5jvAom4gFQfIMWPy64JRPiXEm2o7elJ4=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-e3lYbSaQ1c4d3RrcThac0ONV7kOgx7c985GJvMrRvAI=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-hZvaM2vhQtbDhHuSBujpp7tRxz3qNdaap+Ow8SpAY+M=' 'sha256-kbfSG5AxsWZZ3nUevlrC42KIeFI+t3HaR24CrL0dQ6Q=' 'sha256-odWNP3A45HPWdNK0jGlUE+XW4BEm7zHqjx3iczKPBW8=' 'sha256-pSrsAFUVUQ5GIhZ0zOzpnsuSJ3I3YxzEEsdlsUtXvEA=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-zxZGfeI+TZrfyflI7HDXfyq10hCWVjPCxcE2kCjze5A='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/Qad8vH+X7gN4Pa2IDGbnbECUamLVwxbp/cxcAF56nA=' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-Cv0u2I9YwZm5jvAom4gFQfIMWPy64JRPiXEm2o7elJ4=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-VzC9IAIvP9bhIxe9tN1w9xBzq+PJVFtpJH/Bo8iUuHo=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-e3lYbSaQ1c4d3RrcThac0ONV7kOgx7c985GJvMrRvAI=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-kbfSG5AxsWZZ3nUevlrC42KIeFI+t3HaR24CrL0dQ6Q=' 'sha256-odWNP3A45HPWdNK0jGlUE+XW4BEm7zHqjx3iczKPBW8=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-tSeCVQx6oJfKtMgFXQLRhGxe0ZPmW6Hyhu3C5XTWfBc=' 'sha256-zxZGfeI+TZrfyflI7HDXfyq10hCWVjPCxcE2kCjze5A='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>GlucoDex — Continuous Glucose Analyzer · v3.4.0</title>
@@ -12077,22 +12077,35 @@ window.evBadge = evBadge;
           continue;
         }
         const col = colOf(this.gV[i]);
+        /* A2 · a bridged cell was never measured. GAP_LONG draws as a thin dashed line at low opacity and a
+           short GAP at reduced opacity, so the pen never reads a carried value as a reading. */
+        const f = this.gF[i];
+        const cls = f === this.FLAG.GAP_LONG ? 'long' : f === this.FLAG.GAP ? 'gap' : 'meas';
+        const key = col + '|' + cls;
+        const style = () => {
+          ctx.strokeStyle = col;
+          ctx.globalAlpha = cls === 'long' ? 0.35 : cls === 'gap' ? 0.6 : 1;
+          ctx.lineWidth = (cls === 'long' ? 1 : 1.8) * dpr;
+          ctx.setLineDash(cls === 'long' ? [4 * dpr, 4 * dpr] : []);
+        };
         if (!pen) {
           ctx.beginPath();
-          ctx.strokeStyle = col;
+          style();
           ctx.moveTo(x, y);
           pen = true;
-          prevCol = col;
-        } else if (col !== prevCol) {
+          prevCol = key;
+        } else if (key !== prevCol) {
           ctx.lineTo(x, y);
           ctx.stroke();
           ctx.beginPath();
-          ctx.strokeStyle = col;
+          style();
           ctx.moveTo(x, y);
-          prevCol = col;
+          prevCol = key;
         } else ctx.lineTo(x, y);
       }
       if (pen) ctx.stroke();
+      ctx.globalAlpha = 1;
+      ctx.setLineDash([]);
     }
     drawMini() {
       if (!this.mctx) return;
@@ -12121,6 +12134,17 @@ window.evBadge = evBadge;
         } else ctx.lineTo(px, y);
       }
       ctx.stroke();
+      // A2 · the minimap marks each GAP_LONG run, which the line above bridges.
+      ctx.fillStyle = 'rgba(150,160,175,.3)';
+      let gapS = null;
+      for (let px = 0; px <= W; px++) {
+        const longGap = px < W && this.gF[Math.floor((px / W) * this.N)] === this.FLAG.GAP_LONG;
+        if (longGap && gapS === null) gapS = px;
+        if (!longGap && gapS !== null) {
+          ctx.fillRect(gapS, 0, Math.max(1, px - gapS), H);
+          gapS = null;
+        }
+      }
       const x0 = (this.view.start / this.N) * W,
         x1 = ((this.view.start + this.view.span) / this.N) * W;
       ctx.fillStyle = 'rgba(88,166,255,.18)';
@@ -12236,26 +12260,55 @@ window.evBadge = evBadge;
       ymx = Math.max(260, Math.ceil((Math.max(...pts.map((b) => b.p90)) + 20) / 20) * 20);
     const sx = (h) => P.l + (h / 24) * (W - P.l - P.r);
     const sy = (v) => H - P.b - ((Math.min(ymx, Math.max(ymn, v)) - ymn) / (ymx - ymn)) * (H - P.t - P.b);
-    const band = (key0, key1) => {
-      const up = [],
-        dn = [];
-      for (const b of pts) {
-        up.push(sx(b.h).toFixed(1) + ' ' + sy(b[key1]).toFixed(1));
+    /* A1 · a column with no median is a HOLE in the 24-h clock, and a path never crosses it: the band and
+       the median break at each absent column, so no line is drawn through hours nobody measured. */
+    const runs = [];
+    let cur = [];
+    for (const b of hourly) {
+      if (b.p50 != null) cur.push(b);
+      else if (cur.length) {
+        runs.push(cur);
+        cur = [];
       }
-      for (let i = pts.length - 1; i >= 0; i--) {
-        dn.push(sx(pts[i].h).toFixed(1) + ' ' + sy(pts[i][key0]).toFixed(1));
-      }
-      return 'M' + up.join(' L') + ' L' + dn.join(' L') + ' Z';
-    };
-    const line = (key) => pts.map((b, k) => (k ? 'L' : 'M') + sx(b.h).toFixed(1) + ' ' + sy(b[key]).toFixed(1)).join(' ');
+    }
+    if (cur.length) runs.push(cur);
+    const band = (key0, key1) =>
+      runs
+        .map((run) => {
+          const up = run.map((b) => sx(b.h).toFixed(1) + ' ' + sy(b[key1]).toFixed(1));
+          const dn = run
+            .slice()
+            .reverse()
+            .map((b) => sx(b.h).toFixed(1) + ' ' + sy(b[key0]).toFixed(1));
+          return 'M' + up.join(' L') + ' L' + dn.join(' L') + ' Z';
+        })
+        .join(' ');
+    const line = (key) => runs.map((run) => run.map((b, k) => (k ? 'L' : 'M') + sx(b.h).toFixed(1) + ' ' + sy(b[key]).toFixed(1)).join(' ')).join(' ');
+    // A single measured column between two holes has no neighbour to join, so it gets a dot.
+    const dots = runs
+      .filter((run) => run.length === 1)
+      .map((run) => `<circle cx="${sx(run[0].h).toFixed(1)}" cy="${sy(run[0].p50).toFixed(1)}" r="2.4" fill="${C.teal}"/>`)
+      .join('');
+    // Each column states its own n; an absent column is shaded and says so.
+    const colW = (W - P.l - P.r) / hourly.length;
+    const clock = (h) => String(Math.floor(h)).padStart(2, '0') + ':' + (h % 1 ? '30' : '00');
+    const cols = hourly
+      .map((b) => {
+        const absent = b.p50 == null;
+        const tip = clock(b.h) + ' · ' + (absent ? 'no median (n=' + (b.n == null ? 0 : b.n) + ')' : 'median ' + b.p50 + ' · n=' + b.n);
+        return `<rect x="${sx(b.h).toFixed(1)}" y="${P.t}" width="${colW.toFixed(1)}" height="${H - P.t - P.b}" fill="${absent ? C.axis : 'transparent'}" opacity="${absent ? '.14' : '1'}"><title>${tip}</title></rect>`;
+      })
+      .join('');
     // target band shading 70-180
     return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:auto">
+    ${cols}
     <rect x="${P.l}" y="${sy(180).toFixed(1)}" width="${W - P.l - P.r}" height="${(sy(70) - sy(180)).toFixed(1)}" fill="${C.green}" opacity=".06"/>
     <line x1="${P.l}" y1="${sy(180).toFixed(1)}" x2="${W - P.r}" y2="${sy(180).toFixed(1)}" stroke="${C.green}" stroke-dasharray="4 4" opacity=".45"/>
     <line x1="${P.l}" y1="${sy(70).toFixed(1)}" x2="${W - P.r}" y2="${sy(70).toFixed(1)}" stroke="${C.green}" stroke-dasharray="4 4" opacity=".45"/>
     <path d="${band('p10', 'p90')}" fill="${C.blue}" opacity=".12"/>
     <path d="${band('p25', 'p75')}" fill="${C.blue}" opacity=".22"/>
     <path d="${line('p50')}" fill="none" stroke="${C.teal}" stroke-width="2.4" stroke-linejoin="round"/>
+    ${dots}
     <line x1="${P.l}" y1="${H - P.b}" x2="${W - P.r}" y2="${H - P.b}" stroke="${C.axis}"/>
     <line x1="${P.l}" y1="${P.t}" x2="${P.l}" y2="${H - P.b}" stroke="${C.axis}"/>
     ${[54, 70, 180, 250]
@@ -12329,6 +12382,9 @@ window.evBadge = evBadge;
   </svg>`;
   }
 
+  const dayOverlayMeasured = (d) => d.pts.filter((p) => !p.gap).length;
+  const dayOverlayDrawn = (daysCells) => daysCells.filter((d) => dayOverlayMeasured(d) >= 3).length;
+
   // daily small-multiple overlay — every day's 24h trace, faint, with median day bold
   function dayOverlay(daysCells, opts) {
     opts = opts || {};
@@ -12339,10 +12395,23 @@ window.evBadge = evBadge;
       ymx = opts.ymx || 300;
     const sx = (h) => P.l + (h / 24) * (W - P.l - P.r),
       sy = (v) => H - P.b - ((Math.min(ymx, Math.max(ymn, v)) - ymn) / (ymx - ymn)) * (H - P.t - P.b);
+    /* A3 · a gap marker (`gap: true`, no value) lifts the pen: the path breaks there and never joins the
+       cells on either side. A day with fewer than 3 measured points draws nothing, and dayOverlayDrawn
+       counts the days that did draw. */
     const traces = daysCells
       .map((d) => {
-        if (d.pts.length < 3) return '';
-        return `<path d="${d.pts.map((p, k) => (k ? 'L' : 'M') + sx(p.h).toFixed(1) + ' ' + sy(p.v).toFixed(1)).join(' ')}" fill="none" stroke="${C.teal}" stroke-width="1" opacity=".18"/>`;
+        if (dayOverlayMeasured(d) < 3) return '';
+        const segs = [];
+        let seg = [];
+        for (const p of d.pts) {
+          if (p.gap) {
+            if (seg.length) segs.push(seg);
+            seg = [];
+          } else seg.push(p);
+        }
+        if (seg.length) segs.push(seg);
+        const dpath = segs.map((sg) => sg.map((p, k) => (k ? 'L' : 'M') + sx(p.h).toFixed(1) + ' ' + sy(p.v).toFixed(1)).join(' ')).join(' ');
+        return `<path d="${dpath}" fill="none" stroke="${C.teal}" stroke-width="1" opacity=".18"/>`;
       })
       .join('');
     return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:auto">
@@ -12434,6 +12503,7 @@ window.evBadge = evBadge;
     tirBar,
     lineChart,
     dayOverlay,
+    dayOverlayDrawn,
     distribution,
     fusionScatter,
     riskGauge,
@@ -14865,7 +14935,7 @@ __require('glucodex-profile.js');
       UI.tirBar(r.tir) +
       `<div class="q-note" style="margin-top:10px"><b>Time in Tight Range (70–140)</b>: <b style="color:${r.titr >= 50 ? 'var(--green)' : r.titr >= 30 ? 'var(--amber)' : 'var(--red)'}">${r.titr}%</b> — the stricter 2023-consensus target (vs ${r.tir.tir}% in the standard 70–180 range). A useful stretch goal once standard TIR is solid.</div>`;
     $('agpBody').innerHTML =
-      `<div class="mini-h">${evBadge('Mean glucose')}Ambulatory Glucose Profile <span class="mini-sub">median (teal) · IQR 25–75 · 10–90 band · ${r.durDays == null ? UI.durText(r) + ',' : r.durDays.toFixed(1) + ' days'} stacked onto one 24-h clock</span></div>` +
+      `<div class="mini-h">${evBadge('Mean glucose')}Ambulatory Glucose Profile <span class="mini-sub">median (teal) · IQR 25–75 · 10–90 band · ${r.durDays == null ? UI.durText(r) + ',' : r.durDays.toFixed(1) + ' days'} stacked onto one 24-h clock${Array.isArray(r.hourly) ? ' · ' + r.hourly.filter((b) => b.p50 != null).length + ' of ' + r.hourly.length + ' half-hour columns hold data' : ''}</span></div>` +
       UI.agpChart(r.hourly, { W: 720, H: 230 }) +
       `<div class="q-note" style="margin-top:8px">Every day's readings collapsed onto a single 24-h day: the <b>teal line</b> is the median glucose at each time, the darker band the middle 50% (IQR), the lighter band the 10–90th percentile spread. The green zone is the ${window.GluDisp.range(70, 180)} ${window.GluDisp.label()} target. ${r.tier !== 'agp' ? '<b>Bands shown but provisional</b> — the AGP standard wants ≥14 days; with ' + (r.durDays == null ? UI.durText(r) + ' they cannot be sized' : r.durDays.toFixed(1) + ' days they will tighten as more data accrues') + '.' : '≥14 days — bands meet the AGP reporting standard.'}</div>`;
     $('agpSection').style.display = 'block';
@@ -15008,14 +15078,15 @@ __require('glucodex-profile.js');
     // build per-day 24h overlay traces from cleaned series
     const days = new Map();
     for (let i = 0; i < r.series.N; i++) {
-      if (r.series.gF[i] === r.series.FLAG.WARMUP || r.series.gF[i] === r.series.FLAG.GAP_LONG) continue;
-      if (!isFinite(r.series.gV[i])) continue; // a Low/High cell has no value
+      const skipped = r.series.gF[i] === r.series.FLAG.WARMUP || r.series.gF[i] === r.series.FLAG.GAP_LONG || !isFinite(r.series.gV[i]); // a Low/High cell has no value
       const d = new Date(r.series.gT[i]);
       const k = d.getUTCFullYear() + '-' + d.getUTCMonth() + '-' + d.getUTCDate();
       if (!days.has(k)) days.set(k, []);
-      days.get(k).push({ h: d.getUTCHours() + d.getUTCMinutes() / 60, v: r.series.gV[i] });
+      // A3 · a skipped cell leaves a gap marker, so the overlay breaks its path there and never joins across it.
+      days.get(k).push(skipped ? { h: d.getUTCHours() + d.getUTCMinutes() / 60, v: null, gap: true } : { h: d.getUTCHours() + d.getUTCMinutes() / 60, v: r.series.gV[i] });
     }
     const daysCells = [...days.values()].map((pts) => ({ pts: pts.sort((a, b) => a.h - b.h) }));
+    const daysDrawn = UI.dayOverlayDrawn(daysCells);
     // distribution values (analyzable)
     // DEEP-AUDIT §5: long-gap cells are interpolation, not measurement — keep them out of the daily distribution.
     const dvals = [];
@@ -15033,7 +15104,7 @@ __require('glucodex-profile.js');
 
     $('dailyBody').innerHTML = `
     <div class="ch-grid">
-      <div><div class="mini-h">${evBadge('Mean glucose')}Daily overlay <span class="mini-sub">${daysCells.length} days · each faint line is one 24-h trace</span></div>${UI.dayOverlay(daysCells, { ymx: Math.max(300, r.max + 20) })}</div>
+      <div><div class="mini-h">${evBadge('Mean glucose')}Daily overlay <span class="mini-sub">${daysDrawn === daysCells.length ? daysCells.length + ' days' : daysDrawn + ' of ' + daysCells.length + ' days drawn (the rest hold under 3 measured points)'} · each faint line is one 24-h trace</span></div>${UI.dayOverlay(daysCells, { ymx: Math.max(300, r.max + 20) })}</div>
       <div><div class="mini-h">${evBadge('Mean glucose')}Glucose distribution <span class="mini-sub">all readings · coloured by zone</span></div>${UI.distribution(dvals, { max: r.max + 20 })}</div>
     </div>
     <div class="tbl-wrap show" style="margin-top:12px">
