@@ -336,3 +336,43 @@ def test_a_partial_manual_pull_is_no_error(tmp_path, monkeypatch):
     _stub(monkeypatch, harvest=lambda *a, **k: _res(files=0, partial=True))
     status, body = _post(_app(tmp_path), {"scope": "last"})
     assert status == 200 and body["ok"] is True and body["state"] == "partial"
+
+
+# ── the destination guard reaches the harvest ───────────────────────────────────────────────────────
+def test_the_pull_requires_no_mount_on_an_ordinary_destination(tmp_path):
+    """The box root is an ordinary directory on most installs, so the guard stays off by default. A
+    guard that is always on refuses every normal harvest."""
+    seen = []
+    with pytest.MonkeyPatch.context() as mp:
+        _stub(mp, seen=seen)
+        status, _ = _post(_app(tmp_path))
+    assert status == 200
+    h = next(c for c in seen if c["op"] == "harvest")
+    assert h["kw"]["require_mount"] is False
+
+
+def test_the_pull_carries_the_configured_mount_requirement(tmp_path):
+    """`dest_requires_mount` is the operator's declaration that the destination is a mount. Accepted
+    and dropped, it reads exactly like a box that honours it."""
+    seen = []
+    app = _app(tmp_path, cpap={**CFG, "dest_requires_mount": True})
+    with pytest.MonkeyPatch.context() as mp:
+        _stub(mp, seen=seen)
+        status, _ = _post(app)
+    assert status == 200
+    h = next(c for c in seen if c["op"] == "harvest")
+    assert h["kw"]["require_mount"] is True
+
+
+def test_the_pull_requires_a_mount_when_the_destination_leaves_the_box_root(tmp_path):
+    """An absolute `dest_subdir` aims the walk off the box tree, where only a mount makes it writable
+    on purpose. The caller computes this because only the caller knows the root."""
+    seen = []
+    app = _app(tmp_path, cpap={**CFG, "dest_subdir": "/mnt/nas-export/cpap"})
+    with pytest.MonkeyPatch.context() as mp:
+        _stub(mp, seen=seen)
+        status, _ = _post(app)
+    assert status == 200
+    h = next(c for c in seen if c["op"] == "harvest")
+    assert h["args"][0] == "/mnt/nas-export/cpap"
+    assert h["kw"]["require_mount"] is True
