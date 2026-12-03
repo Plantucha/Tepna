@@ -325,6 +325,15 @@
                   })
                 ).then(function (checks) {
                   outcome.status = 'PASS';
+                  /* ∅ A SEAL THAT OPENED NO STREAM VERIFIED NOTHING, so it is NOT_RUN, never PASS.
+                     `names` can be empty, every check list is then empty, and the page still read
+                     PASS over 0 of 0 streams. A reader saw a verified night that holds no data. It is
+                     not FAIL, because no stream failed a check. */
+                  if (!outcome.streams.opened) {
+                    outcome.status = 'NOT_RUN';
+                    outcome.kind = 'seal:no-stream';
+                    outcome.detail = 'the seal holds no stream, so nothing was verified';
+                  }
                   if (outcome.streams.tampered.length) {
                     outcome.status = 'FAIL';
                     outcome.kind = 'manifest:data/' + outcome.streams.tampered[0];
@@ -374,6 +383,18 @@
         return res;
       });
   }
+  /* ∅ A SEAL THIS PAGE COULD NOT OPEN IS NOT AN UNSEALED FOLDER. `NightSeal.badge()` prints
+     "unsealed folder — provenance unknown" for every NOT_RUN outcome. That text is right for a
+     legacy folder, and other pages read it, so it stays. A header proves the seal exists, so this
+     page names the refusal rather than deny the seal. */
+  function sealText(outcome, badge) {
+    var o = outcome || {};
+    if (o.status === 'NOT_RUN' && o.header) {
+      return { cls: 'seal-unknown', text: 'sealed · not opened: ' + (o.detail || 'reason unstated') };
+    }
+    return badge || null;
+  }
+
   function expandSeals(files) {
     var seals = files.filter(isSeal),
       plain = files.filter(function (f) {
@@ -399,7 +420,21 @@
     if (b) b.disabled = !ok;
   }
   function ingest(files) {
-    if (!files || !files.length) return;
+    /* ∅ AN EMPTY PICK CLEARS THE BOARD, and it states what happened. This returned ahead of the
+       four lines below, so a pick the walker filtered to zero readable files left the previous
+       night's fused board, its export and its ready pill on screen. A reader then read a stale
+       night as the answer to a new pick. */
+    if (!files || !files.length) {
+      FUSION = null;
+      FUSED_EXPORT = null;
+      SEALS = [];
+      ITEMS = [];
+      renderManifest();
+      renderFusion(null);
+      setRunReady(false);
+      setStatus('the selection held no file this page reads', 'bad');
+      return;
+    }
     setStatus('reading ' + files.length + ' file' + (files.length === 1 ? '' : 's') + '…', 'run');
     setRunReady(false);
     FUSION = null;
@@ -440,7 +475,7 @@
     ).then(function (items) {
       // a refused seal is an item too: listed under `error` with its refusal kind, never dropped silently
       refused.forEach(function (rf) {
-        var b = rf.outcome.badge || {};
+        var b = sealText(rf.outcome, rf.outcome.badge) || {};
         items.push({
           file: rf.file,
           relPath: WALK.relOf(rf.file),
@@ -760,7 +795,7 @@
     var f = it.file || {};
     var s = f.__seal;
     var b;
-    if (it.seal) b = it.seal.badge || (NS ? NS.badge(it.seal) : null);
+    if (it.seal) b = sealText(it.seal, it.seal.badge || (NS ? NS.badge(it.seal) : null));
     else if (s)
       b = s.tampered
         ? { cls: 'seal-bad', text: 'TAMPERED: ' + f.name }
@@ -797,6 +832,14 @@
       (it.skipped ? ' selected' : '') +
       '>skip — set aside</option>';
     return '<select class="ambsel" data-idx="' + it._idx + '">' + opts + '</select> <span class="muted">' + esc(it.note) + '</span>';
+  }
+
+  /* ∅ A CAPPED LIST NAMES WHAT IT CUT. A slice drew the first N rows, so a longer list read as a
+     list of exactly N. One helper writes the remainder for every capped list on this page. */
+  function moreLine(total, cap, noun) {
+    var rest = total - cap;
+    if (rest <= 0) return '';
+    return '<div class="small muted">· ' + rest + ' more ' + noun + (rest === 1 ? '' : 's') + ' not drawn — this list shows the first ' + cap + ' of ' + total + '.</div>';
   }
 
   function renderFusion(fusion, exports, warns, recs) {
@@ -916,6 +959,11 @@
     });
     html += '</div></div>';
 
+    /* ∅ THE EXCLUDED NODES ARE A FACT ABOUT EVERY NIGHT, not an empty one alone. This line printed
+       in the no-findings branch only, so a night WITH findings hid the nodes that overlapped
+       nothing. A reader read the findings as the whole bus. */
+    var exclLine = w && w.nodesExcluded && w.nodesExcluded.length ? 'Excluded (overlap nothing): ' + esc(w.nodesExcluded.join(', ')) + '.' : '';
+
     // findings
     if (fusion.findings.length) {
       html += '<div class="block"><div class="bt">Findings</div><div class="findings">';
@@ -936,11 +984,11 @@
           (f.belowChance ? '<div class="fnote warn">The null model expects at least this many coincidences by chance on this night, so the page does not assert this event.</div>' : '') +
           '</div>';
       });
-      html += '</div></div>';
+      html += '</div>' + moreLine(fusion.findings.length, 12, 'finding') + (exclLine ? '<div class="small muted">' + exclLine + '</div>' : '') + '</div>';
     } else {
       html +=
         '<div class="block"><div class="bt">Findings</div><div class="muted small">No cross-signal coincidences in the overlap window — the nodes did not co-witness a fusible event (honest null, not an error). ' +
-        (w.nodesExcluded && w.nodesExcluded.length ? 'Excluded (overlap nothing): ' + esc(w.nodesExcluded.join(', ')) + '.' : '') +
+        exclLine +
         '</div></div>';
     }
 
@@ -997,6 +1045,7 @@
             return '<div class="small muted">· ' + esc(x) + '</div>';
           })
           .join('') +
+        moreLine(warns.length, 8, 'note') +
         '</div>';
     }
 
