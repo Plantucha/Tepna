@@ -19450,6 +19450,94 @@
       T.eq('…keeps every beat', miss.nBeats, base.nBeats);
       T.eq('…and leaves the foot spine standing', miss.ppiSpine, 'foot');
     });
+    group('PpgDex grades a saturation refusal as a refusal, and publishes an absent metric as null', 'ppgdex-dsp a4 a6 saturation low-confidence absence', function (T) {
+      var P = env.PPGDSP;
+      if (!P || typeof P.parsePPG !== 'function' || typeof P.analyze !== 'function') {
+        T.skip('PPGDSP.parsePPG + analyze available', 'PPGDSP not co-loaded');
+        return;
+      }
+      /* A4 and A6 (Tern batch 64). A4: saturation is a pinned RUN, so every interval that touches one
+         joins `spansOmit`, and `timeDomain` then refuses the whole-record base. Shrike's P9 clipped one
+         LED and omitted all 299 intervals: `hr`, `sdnn` and `rmssd` all read null, while
+         `analyzablePct` 100 and `correctionRate` 0 left every `hrvLowConfidence` arm false. The export
+         published `lowConfidence: false` beside `hr: null` — a refusal graded as confidence.
+         A6: `timeDomain` returns null below two intervals and the caller bound `|| {}`, so the result
+         held `hr: undefined`, which `JSON.stringify` drops. §∅ asks for null.
+         The union itself stays as it is: whether saturation should be excluded from a NARROWER set of
+         statistics than absence went to the owner and is DEFERRED (2026-09-18, `ppgdex-dsp.js`). */
+      var p2 = function (x) {
+        return String(x).padStart(2, '0');
+      };
+      var file = function (opt) {
+        var o = opt || {},
+          fs = 55,
+          n = Math.round((o.sec != null ? o.sec : 300) * fs),
+          step = 1000 / fs;
+        var out = ['Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient'];
+        for (var i = 0; i < n; i++) {
+          var t = new Date(Date.UTC(2026, 6, 1, 0, 0, 0) + Math.round(i * step));
+          var ts =
+            t.getUTCFullYear() +
+            '-' +
+            p2(t.getUTCMonth() + 1) +
+            '-' +
+            p2(t.getUTCDate()) +
+            ' ' +
+            p2(t.getUTCHours()) +
+            ':' +
+            p2(t.getUTCMinutes()) +
+            ':' +
+            p2(t.getUTCSeconds()) +
+            '.' +
+            String(t.getUTCMilliseconds()).padStart(3, '0');
+          var ph = (i / fs) % 1;
+          var w = Math.exp(-Math.pow((ph - 0.15) / 0.07, 2)) + 0.35 * Math.exp(-Math.pow((ph - 0.42) / 0.1, 2)) - 0.15 * Math.exp(-Math.pow((ph - 0.75) / 0.25, 2));
+          var lvl = [20000 + 800 * w, 19000 + 760 * w + 30, 20600 + 824 * w - 25];
+          var cols = [];
+          for (var k = 0; k < 3; k++) {
+            var v = lvl[k];
+            if (o.clipCol === k) v = Math.min(v, o.clipAt);
+            cols.push(Math.round(v));
+          }
+          out.push(ts + ';' + Math.round(i * step * 1e6) + ';' + cols.join(';') + ';400');
+        }
+        return out.join('\n');
+      };
+      var run = function (text) {
+        try {
+          return P.analyze(P.parsePPG(text, undefined), null);
+        } catch (e) {
+          return { error: String(e.message) };
+        }
+      };
+      var base = run(file(null));
+      T.ok('the clean 3-LED record carries a real beat train (anti-vacuity for every leg below)', base && base.nBeats > 200, 'nBeats=' + (base && base.nBeats) + ' err=' + (base && base.error));
+      T.ok('…and it measures a whole-record HR, so the refusal below is conditional', base.hr != null && base.sdnn != null, 'hr=' + base.hr + ' sdnn=' + base.sdnn);
+      T.eq('…and it reads as confident', base.hrvLowConfidence, false);
+      T.eq('…with no reason to state', base.hrvLowConfidenceReason, null);
+      var clip = run(file({ clipCol: 1, clipAt: 19120 }));
+      T.ok('P9 · the clipped record still parses and still detects beats', clip && clip.nBeats > 200, 'nBeats=' + (clip && clip.nBeats) + ' err=' + (clip && clip.error));
+      T.ok('…and the pinned runs omit the whole-record base, so HR and SDNN refuse', clip.hr == null && clip.sdnn == null, 'hr=' + clip.hr + ' sdnn=' + clip.sdnn);
+      T.eq('🔴 …and the record no longer grades that refusal as confidence', clip.hrvLowConfidence, true);
+      T.ok('🔴 …and it names the omitted population as the cause', String(clip.hrvLowConfidenceReason).indexOf('omit') >= 0, 'reason=' + clip.hrvLowConfidenceReason);
+      T.ok('…while the epoch pool survives, so the refusal is not a blanket', clip.sdnnRobust != null, 'sdnnRobust=' + clip.sdnnRobust);
+      var short = run(file({ sec: 1.6 }));
+      T.ok('A6 · a record under two intervals carries no interval series', short && short.nBeats != null && short.nBeats < 3, 'nBeats=' + (short && short.nBeats) + ' err=' + (short && short.error));
+      /* `JSON.stringify` maps `undefined` INSIDE AN ARRAY to null, so an array round-trip passes
+         over the defect. Each field is tested against null itself. */
+      T.eq(
+        '🔴 …and each absent whole-record metric reads null, never undefined',
+        JSON.stringify([short.hr === null, short.sdnn === null, short.rmssd === null, short.meanRR === null, short.pnn50 === null]),
+        '[true,true,true,true,true]'
+      );
+      T.eq('🔴 …so a serializer keeps every key', JSON.stringify(Object.keys(JSON.parse(JSON.stringify({ hr: short.hr, sdnn: short.sdnn, rmssd: short.rmssd }))).sort()), '["hr","rmssd","sdnn"]');
+      T.eq('…and that record reads as low confidence too', short.hrvLowConfidence, true);
+      /* THE ARM STAYS NARROW. A record with no interval series keeps its OWN sentence — the group
+         `PpgDex answers an empty interval series with null` pins the unmeasured-correction wording,
+         and a wider arm (`dispersionReason != null`) took it away. That red is why the arm reads one
+         reason by name. */
+      T.ok('🔴 …and the omission arm does not swallow a record that never had a base', String(short.hrvLowConfidenceReason).indexOf('omitted intervals') < 0, 'reason=' + short.hrvLowConfidenceReason);
+    });
     group('PpgDex scores an empty beat population as UNMEASURED, not as 0 percent', 'ppgdex-dsp ppgdex-app absence clean-beat-share', function (T) {
       var P = env.PPGDSP;
       if (!P || typeof P.parsePPG !== 'function' || typeof P.analyze !== 'function') {

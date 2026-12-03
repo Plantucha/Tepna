@@ -7099,7 +7099,29 @@
             a1 = cons.agree[i + 1];
           return a0 != null && a1 != null ? (a0 + a1) / 2 : a0 != null ? a0 : a1 != null ? a1 : null;
         });
-    const td = /** @type {any} */ (timeDomain(nn, cleanMask, spansOmit, adj) || {});
+    /* A6 — `|| {}` PUBLISHED `undefined`, AND `JSON.stringify` DROPS THE KEY (Tern batch 64 A6).
+       `timeDomain` returns null under two intervals, so the result object read `hr: td.hr` off an
+       empty object: the key existed with the value `undefined`. An in-realm reader testing
+       `r.hr === null` saw false, and a serializer that copies keys emitted no key at all. §∅ asks
+       for null, so the absent twin below carries one null per field the function would have
+       measured, and it names its own reason. The twin is NOT `timeDomain`'s return: the per-epoch
+       call at the epoch loop above tests `if (!td) continue`, and an object there would publish an
+       epoch the function refused. */
+    const TD_ABSENT = {
+      meanRR: null,
+      sdnn: null,
+      rmssd: null,
+      pnn50: null,
+      hr: null,
+      lnRMSSD: null,
+      triIdx: null,
+      nDispersionIntervals: null,
+      nBeatPairs: null,
+      nBeatPairsOmitted: null,
+      dispersionReason: 'no-interval-series',
+      beatPairReason: 'no-interval-series'
+    };
+    const td = /** @type {any} */ (timeDomain(nn, cleanMask, spansOmit, adj) || TD_ABSENT);
     const poin = poincare(nn, cleanMask, adj);
     /* ── #2 treatment (1): the frequency domain must not see correctRR's substitutes ──────────────
        A rejected interval is replaced by the local-median reference and pushed into `nn`, so at this
@@ -7501,7 +7523,26 @@
        and the sentence below printed "analyzable 0 %" for a share that was never computed. The arms
        state the intent; they are behaviour-identical to the coercions they replace. The shape
        violation keeps the first arm, so a real finding still wins over an absence. */
-    const hrvLowConfidence = analyzablePct == null || analyzablePct < 60 || correctionRate == null || correctionRate > 20 || hrvShapeViolation;
+    /* A4 — A REFUSAL GRADED AS CONFIDENCE (Tern batch 64 A4). Saturation is a pinned RUN, not a
+       value, so every interval that touches one joins `spansOmit`, and `timeDomain` refuses the
+       whole-record base when the omission empties it. Nothing above could see that: `analyzablePct`
+       reads the epoch pool, and `correctionRate` divides by the INPUT interval count, so a clipped
+       LED published `analyzable 100 %` and `correction 0 %` beside `hr: null`. Shrike measured P9
+       clipping one LED and omitting all 299 intervals, with `lowConfidence: false` on the export.
+       The arm reads `td`'s OWN refusal reason rather than a share I choose, so no threshold enters:
+       either the base survived or it did not. The exclusion set itself does not move — whether
+       saturation should be excluded from a NARROWER set of statistics than absence went to the
+       owner and is DEFERRED (2026-09-18; the note at the `samplesUnmeasured` label below). */
+    const nOmitKept = spansOmit.reduce((n, o) => n + (o ? 1 : 0), 0);
+    const nPinKept = _spansPin.reduce((n, o) => n + (o ? 1 : 0), 0);
+    const nGapKept = _spansGap.reduce((n, o) => n + (o ? 1 : 0), 0);
+    /* NARROWED TO THE OMISSION, and a red assertion is why. `td.dispersionReason != null` also
+       covered the absent twin above, so a record with NO interval series took this arm and lost its
+       own sentence — the group `PpgDex answers an empty interval series with null` pins that the
+       reason names the unmeasured correction rate. A4 is the case where a base EXISTED and the
+       omission emptied it, so the arm reads that one reason by name. */
+    const hrvOmitRefusal = td.dispersionReason === 'omit-leaves-under-2-intervals';
+    const hrvLowConfidence = hrvOmitRefusal || analyzablePct == null || analyzablePct < 60 || correctionRate == null || correctionRate > 20 || hrvShapeViolation;
     const hrvLowConfidenceReason = hrvShapeViolation
       ? 'interval-shape violation — rMSSD ' +
         r1(td.rmssd) +
@@ -7516,11 +7557,23 @@
             '%' +
             (correctionRate == null ? '' : ' / correction ' + correctionRate + '%') +
             ' → whole-record short-term HRV down-weighted; use per-5-min epochs[] + ledAgreementPct'
-          : correctionRate == null
-            ? 'no interval series — the correction rate is unmeasured, so nothing clears the whole-record short-term HRV on that axis; use per-5-min epochs[] and prefer a chest-ECG leg'
-            : hrvLowConfidence
-              ? 'heavy correction — ' + correctionRate + '% of intervals repaired → whole-record short-term HRV down-weighted; use per-5-min epochs[] + ledAgreementPct'
-              : null;
+          : hrvOmitRefusal
+            ? 'omitted intervals — ' +
+              nOmitKept +
+              ' of ' +
+              spansOmit.length +
+              ' kept intervals sit inside a pinned or blanked span (' +
+              nPinKept +
+              ' pinned, ' +
+              nGapKept +
+              ' gap), so the whole-record meanRR, hr, sdnn, rmssd and pnn50 refuse; analyzable ' +
+              analyzablePct +
+              '% describes the epoch pool rather than this base; use per-5-min epochs[], sdnnRobust and ledAgreementPct'
+            : correctionRate == null
+              ? 'no interval series — the correction rate is unmeasured, so nothing clears the whole-record short-term HRV on that axis; use per-5-min epochs[] and prefer a chest-ECG leg'
+              : hrvLowConfidence
+                ? 'heavy correction — ' + correctionRate + '% of intervals repaired → whole-record short-term HRV down-weighted; use per-5-min epochs[] + ledAgreementPct'
+                : null;
 
     // tier (mirror ECGDex)
     const durMin = rec.durSec / 60;
