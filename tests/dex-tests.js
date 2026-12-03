@@ -59921,16 +59921,23 @@
       /* The observable has to be the record MINIMUM, not a daily median: a median over 288 readings
          does not move when the handful beneath the floor are lifted, so an assertion on medians
          passes whether the clamp is there or not. `analyze().min` is the reading the clamp touches.
-         A wide diurnal swing is what carries the troughs under: with amplitude 120 the corrected
-         session spans −13…227, so the floor is genuinely exercised rather than merely approached. */
+         A wide diurnal swing is what carries the troughs under.
+         GL-2 (A5) rebuilt this frame. The old one sat two sessions at 20 and 22 mg/dL with amplitude
+         120, so it swung to −100 mg/dL. A non-positive reading is no reading, so the absence gate
+         drops it now and the session split moves with it. Every reading here stays positive: two
+         narrow sessions at 130 ± 20, and one at 800 ± 160. Levelling moves every session onto the
+         record median, so each corrected trough lands at `median − amplitude`: 144 − 160 is under the
+         floor, and the clamp is what lifts the record minimum back to 20. */
       var mkAmp = function (levels, amp) {
         var T2 = [],
           V = [],
           t = Date.UTC(2026, 6, 1, 0, 0, 0);
         for (var s = 0; s < levels.length; s++) {
+          // one amplitude per session when an array arrives; a number still applies to every session
+          var a = Array.isArray(amp) ? amp[s] : amp;
           for (var i = 0; i < 4 * 288; i++) {
             T2.push(t);
-            V.push(levels[s] + amp * Math.sin((2 * Math.PI * i) / 288));
+            V.push(levels[s] + a * Math.sin((2 * Math.PI * i) / 288));
             t += 300000;
           }
           t += 12 * 3600000;
@@ -59939,11 +59946,11 @@
       };
       var clamp;
       try {
-        clamp = G.analyze(mkAmp([20, 22, 800], 120), null, { levelSessions: true });
+        clamp = G.analyze(mkAmp([130, 130, 800], [20, 20, 160]), null, { levelSessions: true });
       } catch (e) {
         clamp = { error: String(e.message) };
       }
-      T.ok('a session at 800 against 22 gets a large negative offset', clamp.sessionCorr && clamp.sessionCorr.offsets[2] < -600, JSON.stringify(clamp.sessionCorr && clamp.sessionCorr.offsets));
+      T.ok('a session at 800 against 130 gets a large negative offset', clamp.sessionCorr && clamp.sessionCorr.offsets[2] < -600, JSON.stringify(clamp.sessionCorr && clamp.sessionCorr.offsets));
       T.ok('…and the 20 mg/dL FLOOR holds — no corrected reading goes under it', clamp.min === 20, 'min=' + clamp.min + ' p10=' + clamp.p10);
 
       /* KNOWN REMAINING GAP, stated rather than papered over: the loop bound `p < sess.e` mutated to
@@ -60134,8 +60141,13 @@
         T.eq('G.detectClampSaturation([1,2,3]) → "null"', JSON.stringify(out.floor), 'null');
         out = G.coreMetrics('');
         T.eq('G.coreMetrics("") → "null" (zero readings carry no spread — §∅)', JSON.stringify(out.cv), 'null');
+        /* GL-2 (A5) — this leg pinned `cv` 0 % over three zero cells, which is the best possible
+           control over nothing. A 0 mg/dL cell is no reading now, so the panel refuses and names its
+           reason, and the `m > 0 ? … : 0` fallback the leg reached is gone: every member the panel
+           keeps is a positive concentration. */
         out = G.coreMetrics([0, 0, 0], [0]);
-        T.eq('G.coreMetrics([0,0,0],[0]) → "0"', JSON.stringify(out.cv), '0');
+        T.eq('G.coreMetrics([0,0,0],[0]) publishes no CV', JSON.stringify(out.cv), 'null');
+        T.eq('…and names the refusal rather than reporting a spread of 0 %', out.reason, 'no-positive-readings');
         out = G.coreMetrics([100, 150, 200, 250, 300], [100, 150, 200, 250, 300]);
         T.eq('G.coreMetrics([100,150,200,250,300],[100,150,200,250,300]) → "250"', JSON.stringify(out.p75), '250');
         out = G.detectClampSaturation([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20], null);
@@ -60354,6 +60366,118 @@
           threwOnNullSample = 'threw';
         }
         T.eq('a null sample object is dropped, not dereferenced', threwOnNullSample, 'dropped');
+      }
+    });
+
+    /* ════ ∅ · GL-2 · A GLUCOSE OF 0 IS NOT A READING (row A5) ════════════════════════════════
+       `coreMetrics` kept every finite member, and 0 is finite, so a cell of 0 mg/dL was a
+       measurement to the panel. Three functions in the same file refused it: `bgRisk` and `adrr`
+       skipped `bg <= 0`, and `grade` skipped its log-log domain floor. The Shrike probes measured
+       the disagreement: 288 zero cells published mean 0, GMI 3.3 %, eA1c 1.6 %, CV 0 % and 100 %
+       time below 54, with a `nocturnal_hypo` event at conf 0.97, while `lbgi` and `grade` read null
+       over the same readings. Five zero cells among 288 inflated CV from 0.5 % to 13.3 % and
+       published a minimum of 0 mg/dL. `nAbsentIn` read 0 throughout, correctly by its own
+       definition, so no exported field separated that record from a measured one.
+       The fix names ONE predicate, `_gIsReading`, and drops a non-positive reading at the same
+       boundary that drops a non-finite one. The count is its own: a 0 cell is a cell the file held,
+       so it is not an absence. No CGM CSV in this repo carries one, so every leg below constructs
+       its input. (unit GL-2, row A5 of the GlucoDex warm-up report, Tern batch 61.) */
+    group('GlucoDex ∅ — a reading of 0 mg/dL is refused at the absence gate and counted (A5)', 'glucodex-dsp · absence · non-positive-reading', function (T) {
+      var G = env.GLUDSP || (env.GlucoDex && env.GlucoDex._bare) || env.GlucoDex;
+      if (!G || typeof G._isReading !== 'function' || typeof G.analyze !== 'function') {
+        T.skip('GLUDSP._isReading available', 'GlucoDex not co-loaded in this runner');
+        return;
+      }
+
+      /* ── 1 · THE PREDICATE ── */
+      T.eq('0 mg/dL is not a reading', G._isReading(0), false);
+      T.eq('a negative concentration is not a reading', G._isReading(-5), false);
+      T.eq('NaN is not a reading', G._isReading(NaN), false);
+      T.eq('an absent member is not a reading', G._isReading(null), false);
+      T.eq('a numeric string is not a reading', G._isReading('110'), false);
+      T.eq('a real concentration is', G._isReading(110), true);
+      T.eq('…and so is a small positive one', G._isReading(0.5), true);
+
+      /* ── 2 · THE PANEL ── */
+      var z0 = G.coreMetrics([0, 0, 0]);
+      T.eq('three zero cells publish no mean', JSON.stringify(z0.mean), 'null');
+      T.eq('…no GMI, where the panel read 3.3 %', JSON.stringify(z0.gmi), 'null');
+      T.eq('…no CV, where the panel read 0 %', JSON.stringify(z0.cv), 'null');
+      T.eq('…no time below 54, where the panel read 100 %', JSON.stringify(z0.tir.tbr2), 'null');
+      T.eq('…and n counts none of them', z0.n, 0);
+      T.eq('the three cells are counted as non-positive', z0.nNonPositive, 3);
+      T.eq('…and not as absent, because the file held a cell there', z0.nAbsent, 0);
+      T.eq('…and the refusal names its own reason', z0.reason, 'no-positive-readings');
+      var zMix = G.coreMetrics([110, 0, 110, 110]);
+      T.eq('a mixed panel counts only the positive readings', zMix.n, 3);
+      T.eq('…whose mean is the measured one', zMix.mean, 110);
+      T.eq('…whose CV is 0, not 50 %', zMix.cv, 0);
+      T.eq('…whose minimum is a concentration the sensor reported', zMix.min, 110);
+      T.eq('…and the zero cell reads 0 % time below range', zMix.tir.tbr2 + zMix.tir.tbr1, 0);
+      T.eq('…while the count of what left is published', zMix.nNonPositive, 1);
+
+      /* ── 3 · THE SIBLINGS NOW AGREE WITH THE PANEL ── */
+      T.eq('bgRisk already refused a 0, and the panel now agrees with it', JSON.stringify(G._bgRisk([110, 0, 110, 120])), JSON.stringify(G._bgRisk([110, 110, 120])));
+
+      /* ── 4 · THE BOUNDARY, THROUGH analyze ── */
+      var T0 = Date.UTC(2026, 4, 10, 0, 0, 0);
+      var bT = [],
+        bV = [];
+      for (var i = 0; i < 288; i++) {
+        bT.push(T0 + i * 300000);
+        bV.push(110);
+      }
+      var pT = bT.slice(),
+        pV = bV.slice(),
+        planted = 0;
+      for (var k = 20; k < 288; k += 50) {
+        pV[k] = 0;
+        planted++;
+      }
+      var rP = G.analyze({ tMs: pT, vMgdl: pV, unit: 'mg/dL', t0Ms: T0 }, null, {});
+      T.eq('the zero cells are dropped at the gate, and counted there', rP.nNonPositiveIn, planted);
+      T.eq('…and never as an absence, which found every member finite', rP.nAbsentIn, 0);
+      T.eq('…so the mean is the plateau, not pulled toward 0', rP.mean, 110);
+      T.eq('…the minimum is a reported concentration', rP.min, 110);
+      T.eq('…the CV stays 0, where six zero cells read 14.6 %', rP.cv, 0);
+      T.approx('…and no time sits below 54', rP.tir.tbr2, 0, 1e-9);
+
+      var allZero = 'published';
+      try {
+        var rZ = G.analyze(
+          {
+            tMs: bT.slice(),
+            vMgdl: bV.map(function () {
+              return 0;
+            }),
+            unit: 'mg/dL',
+            t0Ms: T0
+          },
+          null,
+          {}
+        );
+        allZero = 'published mean ' + JSON.stringify(rZ.mean) + ' gmi ' + JSON.stringify(rZ.gmi);
+      } catch (_e) {
+        allZero = 'refused';
+      }
+      T.eq('288 zero cells refuse — they published mean 0, GMI 3.3 % and TBR2 100 %', allZero, 'refused');
+
+      /* ── 5 · THE CSV ROAD AND THE TWO EXPORTS ── */
+      var rows = ['Timestamp,Glucose'];
+      for (var q = 0; q < 288; q++) {
+        rows.push(new Date(T0 + q * 300000).toISOString().slice(0, 19) + ',' + (q === 40 ? '0' : '110'));
+      }
+      var rCsv = G.analyze(G.parseCSV(rows.join('\n')), null, {});
+      T.eq('a CSV cell of 0 is a number to the parser, and no reading to the gate', rCsv.nNonPositiveIn, 1);
+      T.eq('…and the parser dropped no row, which is why the gate must look', JSON.stringify(rCsv.rowsDropped && rCsv.rowsDropped.value), '0');
+      T.eq('the summary export publishes the count', G.glucoBuildSummaryExport(rCsv, {}).quality.nNonPositiveIn, 1);
+      var GX = env.GlucoDex;
+      if (GX && typeof GX.compute === 'function') {
+        var nx = GX.compute({ tMs: pT.slice(), vMgdl: pV.slice(), unit: 'mg/dL', t0Ms: T0 });
+        T.eq('the node export publishes it on the recording block', nx.recording.nNonPositiveIn, planted);
+        T.eq('…beside an absence count of 0, which is a different fact', nx.recording.nAbsentIn, 0);
+      } else {
+        T.skip('GlucoDex.compute available', 'the node-export road is not co-loaded in this runner');
       }
     });
 
