@@ -210,7 +210,9 @@
   function crossNight(series, opts) {
     opts = opts || {};
     const good = opts.good || 'up';
-    const pts = series.filter((p) => p.v != null && isFinite(p.v));
+    /* §∅ — the global `isFinite` converts its argument, so `''`, `[]` and `false` entered as 0 and `true` as 1
+       (Tern batch 76 A1). A series value is a number or it is absent; the reader is not a parser. */
+    const pts = series.filter((p) => typeof p.v === 'number' && isFinite(p.v));
     const n = pts.length;
     if (n < 2)
       return {
@@ -238,7 +240,8 @@
     // OLS vs night index (coverage-weighted)
     const byIdx = ols(idx, vals, w);
     // OLS vs real date (days since first) honours uneven gaps
-    const haveT = pts.every((p) => p.t != null);
+    // A NaN stamp is no date: it declared a day basis with no rate (Tern batch 76 A2).
+    const haveT = pts.every((p) => Number.isFinite(p.t));
     let slopePerDay = null,
       slopePerRecording = null,
       r2date = null;
@@ -372,8 +375,9 @@
   function _p2(x) {
     return (x < 10 ? '0' : '') + x;
   }
+  /* A non-finite instant is absent too: `ms == null` alone printed `NaN-NaN-NaN` (Tern batch 77 A2). */
   function fmtDateUTC(ms) {
-    if (ms == null) return null;
+    if (typeof ms !== 'number' || !isFinite(ms)) return null;
     const d = new Date(ms);
     return d.getUTCFullYear() + '-' + _p2(d.getUTCMonth() + 1) + '-' + _p2(d.getUTCDate());
   }
@@ -423,6 +427,11 @@
     return n.therapyHours != null ? n.therapyHours : null;
   }
 
+  /* A metric field is a number or it is absent. The getters returned the field as found, so an empty
+     string reached the export and made the Integrator Pearson r NaN (Tern batch 77 A3). */
+  function _num(x) {
+    return typeof x === 'number' && isFinite(x) ? x : null;
+  }
   var CPAP_DEFS = {
     residualAHI: {
       good: 'down',
@@ -430,7 +439,7 @@
       unit: '/hr',
       evidence: 'measured',
       get: function (n) {
-        return n.metrics ? n.metrics.residualAHI : null;
+        return n.metrics ? _num(n.metrics.residualAHI) : null;
       }
     },
     usageHours: {
@@ -439,7 +448,7 @@
       unit: 'hr',
       evidence: 'measured',
       get: function (n) {
-        return nightUsageHours(n);
+        return _num(nightUsageHours(n));
       }
     },
     largeLeakPct: {
@@ -448,7 +457,7 @@
       unit: '%',
       evidence: 'validated',
       get: function (n) {
-        return n.metrics ? n.metrics.largeLeakPct : null;
+        return n.metrics ? _num(n.metrics.largeLeakPct) : null;
       }
     },
     centralIndex: {
@@ -457,7 +466,7 @@
       unit: '/hr',
       evidence: 'measured',
       get: function (n) {
-        return n.metrics ? n.metrics.centralIndex : null;
+        return n.metrics ? _num(n.metrics.centralIndex) : null;
       }
     },
     odi: { good: 'down', label: 'ODI', unit: '/hr', evidence: 'validated', get: nightOdi },
@@ -472,12 +481,14 @@
       evidence: 'measured',
       cite: '% therapy in CSL Cheyne-Stokes/PB spans — device-scored',
       get: function (n) {
-        return n.metrics ? n.metrics.periodicBreathingPct : null;
+        return n.metrics ? _num(n.metrics.periodicBreathingPct) : null;
       }
     }
   };
+  /* A NaN stamp is no date: `!= null` alone made it a dated night that the envelope sorted first
+     (Tern batch 77 A2). */
   function nightTms(n) {
-    return n && n.t0Ms != null ? n.t0Ms : null;
+    return n && typeof n.t0Ms === 'number' && isFinite(n.t0Ms) ? n.t0Ms : null;
   }
   // weight each night by MASK-ON completeness (a 40-min session weighs less than a full night)
   function nightWeight(n) {
@@ -590,7 +601,7 @@
       if (s && typeof s.v === 'number' && isFinite(s.v)) {
         vals.push(s.v);
         xs.push(typeof s.x === 'number' ? s.x : i);
-        ts.push(s.t != null ? s.t : null);
+        ts.push(typeof s.t === 'number' && isFinite(s.t) ? s.t : null);
       }
     }
     var n = vals.length;

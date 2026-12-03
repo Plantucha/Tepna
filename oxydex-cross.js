@@ -180,7 +180,9 @@
   function crossNight(series, opts) {
     opts = opts || {};
     const good = opts.good || 'up';
-    const pts = series.filter((p) => p.v != null && isFinite(p.v));
+    /* §∅ — the global `isFinite` converts its argument, so `''`, `[]` and `false` entered as 0 and `true` as 1
+       (Tern batch 76 A1). A series value is a number or it is absent; the reader is not a parser. */
+    const pts = series.filter((p) => typeof p.v === 'number' && isFinite(p.v));
     const n = pts.length;
     if (n < 2)
       return {
@@ -208,7 +210,8 @@
     // OLS vs night index (coverage-weighted)
     const byIdx = ols(idx, vals, w);
     // OLS vs real date (days since first) honours uneven gaps
-    const haveT = pts.every((p) => p.t != null);
+    // A NaN stamp is no date: it declared a day basis with no rate (Tern batch 76 A2).
+    const haveT = pts.every((p) => Number.isFinite(p.t));
     let slopePerDay = null,
       slopePerRecording = null,
       r2date = null;
@@ -338,13 +341,14 @@
   function _p2(x) {
     return (x < 10 ? '0' : '') + x;
   }
+  /* A non-finite instant is absent too: `ms == null` alone printed `NaN-NaN-NaN` (Tern batch 76 A2). */
   function fmtDateUTC(ms) {
-    if (ms == null) return null;
+    if (typeof ms !== 'number' || !isFinite(ms)) return null;
     const d = new Date(ms);
     return d.getUTCFullYear() + '-' + _p2(d.getUTCMonth() + 1) + '-' + _p2(d.getUTCDate());
   }
   function fmtDateTimeUTC(ms) {
-    if (ms == null) return '—';
+    if (typeof ms !== 'number' || !isFinite(ms)) return '—';
     const d = new Date(ms);
     return fmtDateUTC(ms) + ' ' + _p2(d.getUTCHours()) + ':' + _p2(d.getUTCMinutes());
   }
@@ -491,6 +495,16 @@
       });
     }
     // ── legacy fallback (pre-envelope shape) ──
+    /* The caller's order numbered the nights here, so reversed input flipped the sign of `zLatest`
+       and the trend label (Tern batch 76 A3). Sort by `nightTms`, undated nights last, as the
+       envelope arm does; the sort is stable, so equal stamps keep the caller's order. */
+    nightsChrono = (nightsChrono || []).slice().sort(function (a, b) {
+      var ta = nightTms(a),
+        tb = nightTms(b);
+      if (ta == null) return tb == null ? 0 : 1;
+      if (tb == null) return -1;
+      return ta - tb;
+    });
     var out = { doc: 'night-to-night robust stats — same crossNight() engine as PpgDex/ECGDex', metrics: {} };
     /* §∅ — THE FALLBACK ARM CANNOT ANSWER `null`. `nightWeight` answers null for a night that states
        neither coverage nor an analysed share, and `crossNight` reads `p.w != null ? p.w : 1` one stack
