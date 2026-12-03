@@ -206,14 +206,28 @@
         n,
         mean: n ? r2(pts[0].v) : null,
         sd: null,
+        // XC-2 (A6) — this return carries every key of the full return, so no key leaves the JSON.
+        // One item gives no order statistic, no spread, no trend and no baseline: each key is null.
+        median: null,
+        iqr: null,
+        min: null,
+        max: null,
         cv: null,
+        slope: null,
         slopePerDay: null,
         slopePerRecording: null,
         slopeBasis: null,
+        r2: null,
+        r2date: null,
         tau: null,
         p: null,
+        trendDirDisagree: null,
         zLatest: null,
         zSaturated: false,
+        baselineMean: null,
+        baselineSd: null,
+        deltaHalves: null,
+        ci: null,
         trendLabel: '—'
       };
     const vals = pts.map((p) => p.v),
@@ -436,6 +450,15 @@
       }
     }
   };
+  /* XC-2 (Tern batch 78, A5) — the fallback date comes from this local helper. It reads the floating
+     stamp through getUTC* (Clock Contract §5) and needs no other module. A stamp that is absent or
+     not finite has no date, as in the envelope. */
+  function _fmtDateUTC(ms) {
+    if (typeof ms !== 'number' || !isFinite(ms)) return null;
+    const d = new Date(ms),
+      p2 = (x) => (x < 10 ? '0' : '') + x;
+    return d.getUTCFullYear() + '-' + p2(d.getUTCMonth() + 1) + '-' + p2(d.getUTCDate());
+  }
   function ppgSessionT0(s) {
     return s && s.t0Ms != null ? s.t0Ms : null;
   }
@@ -481,16 +504,16 @@
       out.metrics[k] = crossNight(ser, { good: PPG_DEFS[k].good });
     }
     out.weightAbsentCount = covAbsent.filter(Boolean).length;
-    out.nights = sorted.map((s, i) => ({
-      t0Ms: s.t0Ms,
-      ...(covAbsent[i] ? { weightAbsent: true } : {}),
-      date: window.PPGDSP ? window.PPGDSP.fmtDate(s.t0Ms) : null,
-      analyzablePct: s.analyzablePct,
-      rmssd: s.rmssd,
-      sdnn: s.sdnn,
-      hr: s.dispHr,
-      pi: s.perfusionIndex
-    }));
+    /* XC-2 (Tern batch 78, A4) — a fallback row carries EVERY metric of the list, under the metric id.
+       A metric with no finite value on the row is `null`, so the key stays in the JSON. */
+    out.nights = sorted.map((s, i) => {
+      const row = { t0Ms: s.t0Ms, ...(covAbsent[i] ? { weightAbsent: true } : {}), date: _fmtDateUTC(s.t0Ms), analyzablePct: s.analyzablePct };
+      for (const k in PPG_DEFS) {
+        const v = PPG_DEFS[k].get(s);
+        row[k] = typeof v === 'number' && isFinite(v) ? v : null;
+      }
+      return row;
+    });
     return out;
   }
 
