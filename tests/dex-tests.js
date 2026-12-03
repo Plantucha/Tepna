@@ -545,8 +545,10 @@
         /* 🎫 — `_hrvBadge` joined the slice list when `hrvReviewView` began to badge its two
            measurement columns. This realm loads the app WITHOUT `hrvdex-render.js`, so it is
            also the witness that the alias degrades to '' instead of throwing on `evBadge`. */
-        ['_hrvesc', '_hrvD', '_hrvFmtGen', 'csvCell', '_hrvBadge', 'hrvReviewView'].map(slice).join('\n') +
-          '\nreturn {_hrvesc:_hrvesc,_hrvD:_hrvD,csvCell:csvCell,_hrvBadge:_hrvBadge,hrvReviewView:hrvReviewView};'
+        /* 🎫 HV-A2/A7 — `_hrvEvDisc` joined the list when the event timeline began to badge its
+           impulse. `hrvReviewView` calls it for every event it draws. */
+        ['_hrvesc', '_hrvD', '_hrvFmtGen', 'csvCell', '_hrvBadge', '_hrvEvDisc', 'hrvReviewView'].map(slice).join('\n') +
+          '\nreturn {_hrvesc:_hrvesc,_hrvD:_hrvD,csvCell:csvCell,_hrvBadge:_hrvBadge,_hrvEvDisc:_hrvEvDisc,hrvReviewView:hrvReviewView};'
       ).apply(null, [env.DexClock, undefined, noop, [], noop, noop, noop, noop, {}, noop, noop]);
 
       /* A1 · :151 — `s == null` → `s || ''` turns a measured zero into an empty cell. */
@@ -794,6 +796,209 @@
       T.ok('A3 · the dropped-file path leaves review mode before it ingests', /_hrvLeaveReviewMode\(\);\s*\n\s*if \(looksJSON && typeof ingestGangliorJSON/.test(src));
       T.ok('A3 · the pasted path leaves it too', /_hrvLeaveReviewMode\(\); \/\/ A3/.test(src));
       T.ok('A3 · Clear leaves it as well', /_hrvLeaveReviewMode\(\); \/\/ A1\/A2/.test(src));
+    });
+
+    /* ── HV-A2 · THE FOUR SILENT OUTPUTS (Shrike ABS-hrvdex-app-2 A4 to A8) ──────────────────────
+       A4 both view exports wrote a file over no row, and threw over an empty store. A5 a load that
+       found no row left the progress bar at 10 %, and a read error had no arm at all. A6 the bus
+       export stamped ✅ over zero events and said "Drop into Integrator to fuse". A7 the event
+       timeline printed a confidence with no disc. A8 an export with no measurement table read
+       "0 measurements" above events that came from measurements.
+       Each function is SLICED OUT OF THE APP AND RUN. Tern decisions, board #11710 and #11717. */
+    group('HRVDex app — an export that refuses, a bar that ends, and an absent table that says so (Shrike A4 to A8)', 'hrvdex-app · absence · badges · export · known-answer', function (T) {
+      var src = (env.sources || {})['hrvdex-app.js'] || '';
+      var dsp = (env.sources || {})['hrvdex-dsp.js'] || '';
+      if (src.length < 1000) {
+        T.skip('hrvdex-app.js readable', 'env.sources entry missing in this lane');
+        return;
+      }
+      function slice(name) {
+        var head = '\nfunction ' + name + '(';
+        var i = src.indexOf(head);
+        var j = i < 0 ? -1 : src.indexOf('\n}\n', i);
+        T.ok('the slice marker is present · ' + name, i >= 0 && j > i, 'moved: ' + head);
+        return i < 0 || j < 0 ? '' : src.slice(i + 1, j + 3);
+      }
+      var noop = function () {};
+
+      /* ── A4 · the view export arm, over three stores ─────────────────────────────────────── */
+      function viewRealm(store, view) {
+        var said = [];
+        var fn = new Function('allRows', 'getFilteredRows', 'setStatus', 'HRV_EMPTY_SCOPE_MSG', slice('_hrvViewRowsOrRefuse') + '\nreturn _hrvViewRowsOrRefuse;')(
+          store,
+          function () {
+            return view;
+          },
+          function (m) {
+            said.push(m);
+          },
+          'No measurement in this scope. Widen the window, or turn the morning-only filter off.'
+        );
+        return { rows: fn('the CSV export'), said: said };
+      }
+      var r0 = viewRealm([], []);
+      T.eq('A4 · an empty store writes no file', r0.rows, null);
+      T.ok('A4 · …and the status says no measurement is loaded', /no measurement is loaded/.test(r0.said.join(' ')), r0.said.join(' | '));
+      T.ok('A4 · the refusal names the export it refused', /the CSV export/.test(r0.said.join(' ')), r0.said.join(' | '));
+      var r1 = viewRealm([{ _tMs: 1 }], []);
+      T.eq('A4 · a loaded store with an empty view writes no file either', r1.rows, null);
+      T.ok('A4 · …and the status names the two filters a reader can widen', /Widen the window/.test(r1.said.join(' ')) && /morning-only/.test(r1.said.join(' ')), r1.said.join(' | '));
+      var r2 = viewRealm([{ _tMs: 1 }], [{ _tMs: 1 }]);
+      T.ok('A4 · CONTROL · one row in scope exports, and says nothing', r2.rows && r2.rows.length === 1 && r2.said.length === 0, 'said: ' + r2.said.join(' | '));
+      T.ok(
+        'A4 · the arm runs BEFORE getFilteredRows in both view exports (ANTI-VACUITY)',
+        (src.match(/_hrvViewRowsOrRefuse\('the (CSV|JSONL) export'\)/g) || []).length === 2 && !/const rows = getFilteredRows\(\);/.test(src),
+        'sites: ' + (src.match(/_hrvViewRowsOrRefuse\(/g) || []).length
+      );
+
+      /* ── A5 · every load ends the bar ────────────────────────────────────────────────────── */
+      var pcts = [];
+      var PE = new Function('setProgress', slice('_hrvProgressEnd') + '\nreturn _hrvProgressEnd;')(function (p) {
+        pcts.push(p);
+      });
+      PE();
+      T.eq('A5 · the end of a load drives the bar to 100', pcts.join(','), '100');
+      var PE2 = new Function(slice('_hrvProgressEnd') + '\nreturn _hrvProgressEnd;')();
+      T.ok(
+        'A5 · a realm with no setProgress does not throw',
+        (function () {
+          try {
+            PE2();
+            return true;
+          } catch (_e) {
+            return false;
+          }
+        })()
+      );
+      T.ok('A5 · the picker that hands over no file ends the bar', /if \(!fs \|\| !fs\.length\) \{\s*\n\s*_hrvProgressEnd\(\);/.test(src));
+      T.ok('A5 · the import road ends it too', /_hrvProgressEnd\(\); \/\/ A5 — the import road ended/.test(src));
+      T.ok('A5 · a read error has an arm, and it names the file', /reader\.onerror = function \(\) \{[\s\S]{0,240}Could not read/.test(src));
+
+      /* ── A6 · the bus status over zero events ────────────────────────────────────────────── */
+      function busStatus(nEv) {
+        var said = [];
+        var fakeA = { click: noop };
+        var fn = new Function(
+          'allRows',
+          'hrvBuildNodeExport',
+          'setStatus',
+          'Blob',
+          'URL',
+          'window',
+          'document',
+          'exportName',
+          '_hrvClickAndRevoke',
+          'var _hrvReviewing = false;\n' + slice('_hrvExportRefusedInReview') + slice('exportGanglior') + '\nreturn exportGanglior;'
+        )(
+          [{ _tMs: 1000 }, { _tMs: 2000 }],
+          function (rows) {
+            var ev = [];
+            for (var i = 0; i < nEv; i += 1) ev.push({ impulse: 'hrv_low', conf: 0.7 });
+            return { recording: { startEpochMs: 1, spanDays: 1, measurements: rows.length, rowsDropped: { total: 0 } }, ganglior_events: ev };
+          },
+          function (m) {
+            said.push(m);
+          },
+          function () {},
+          {
+            createObjectURL: function () {
+              return 'blob:x';
+            }
+          },
+          {},
+          {
+            createElement: function () {
+              return fakeA;
+            }
+          },
+          function () {
+            return 'n.json';
+          },
+          noop
+        );
+        fn();
+        return said.join(' | ');
+      }
+      var zero = busStatus(0);
+      T.ok('A6 · zero events never carry the success glyph', zero.indexOf('✅') < 0, zero);
+      T.ok('A6 · …and the line names the two rules that found no row', /rMSSD under 20 ms/.test(zero) && /stress score of 70 or more/.test(zero), zero);
+      T.ok('A6 · …and it says the file still carries the table', /measurement table and the recording block/.test(zero), zero);
+      T.ok('A6 · …and it does not tell the reader to fuse it', zero.indexOf('Drop into Integrator') < 0, zero);
+      var one = busStatus(1);
+      T.ok('A6 · CONTROL · one event keeps the success line', one.indexOf('✅') === 0 && /1 events/.test(one) && /Drop into Integrator/.test(one), one);
+      /* The sentence quotes two thresholds. They are the DSP's, and this leg reds when either moves. */
+      if (dsp.length > 1000) {
+        T.ok(
+          'A6 · the quoted thresholds are the ones the event builder applies',
+          /_rmssd < 20\b/.test(dsp) && /_stress >= 70\b/.test(dsp),
+          'the DSP rules moved — the status sentence now misquotes them'
+        );
+      } else T.skip('A6 · the DSP thresholds are readable', 'env.sources entry for hrvdex-dsp.js missing in this lane');
+
+      /* ── A7 · the timeline disc comes from the event, not from a label ──────────────────── */
+      var asked = [];
+      var D = new Function('window', slice('_hrvEvDisc') + '\nreturn _hrvEvDisc;')({
+        MetricRegistry: {
+          EVIDENCE_ORDER: ['measured', 'validated', 'emerging', 'experimental', 'heuristic'],
+          badge: function (tier, cite) {
+            asked.push(tier + '/' + cite);
+            return '<span class="ev ev-' + tier + '"></span>';
+          }
+        }
+      });
+      T.eq('A7 · a measured event gets the measured disc', D({ meta: { evidence: 'measured' } }), '<span class="ev ev-measured"></span>');
+      T.eq('A7 · a heuristic event gets the heuristic disc', D({ meta: { evidence: 'heuristic' } }), '<span class="ev ev-heuristic"></span>');
+      T.ok('A7 · the disc cites where the tier came from', asked.length === 2 && /ganglior event meta\.evidence/.test(asked[0]), asked.join(' | '));
+      T.eq('A7 · ∅ an event that names no tier gets NO disc', D({ meta: {} }), '');
+      T.eq('A7 · ∅ an event with no meta gets none either', D({}), '');
+      T.eq('A7 · ∅ a tier outside the published ladder is never coerced into one', D({ meta: { evidence: 'proxy' } }), '');
+      var D2 = new Function('window', slice('_hrvEvDisc') + '\nreturn _hrvEvDisc;')({});
+      T.eq('A7 · a realm with no registry degrades to an empty string', D2({ meta: { evidence: 'measured' } }), '');
+
+      /* ── A8 · an absent measurement table says so ───────────────────────────────────────── */
+      var V = new Function('DexClock', 'window', 'evBadge', ['_hrvesc', '_hrvD', '_hrvFmtGen', '_hrvBadge', '_hrvEvDisc', 'hrvReviewView'].map(slice).join('\n') + '\nreturn hrvReviewView;')(
+        env.DexClock,
+        {},
+        undefined
+      );
+      var absent = V({
+        measurements: null,
+        recording: { spanDays: 2, startEpochMs: Date.UTC(2026, 10, 1), firstTMs: Date.UTC(2026, 10, 1), lastTMs: Date.UTC(2026, 10, 3) },
+        events: [
+          { t: '01:00:00', impulse: 'hrv_low', conf: 0.71, meta: { evidence: 'measured' } },
+          { t: '02:00:00', impulse: 'stress_high', conf: 0.78, meta: { evidence: 'heuristic' } },
+          { t: '03:00:00', impulse: 'hrv_low', conf: 0.6, meta: { evidence: 'measured' } }
+        ]
+      });
+      T.ok(
+        'A8 · the header says the table is absent from this export',
+        absent.indexOf('no measurement table in this export') >= 0,
+        absent.slice(absent.indexOf('hrvrv-sub'), absent.indexOf('hrvrv-sub') + 160)
+      );
+      T.ok('A8 · …and it counts the events it DOES carry', /3 scored events/.test(absent), 'header: ' + absent.slice(absent.indexOf('hrvrv-sub'), absent.indexOf('hrvrv-sub') + 160));
+      T.ok('A8 · the header never reads "0 measurements"', absent.indexOf('0 measurements') < 0 && absent.indexOf('0 measurement<') < 0);
+      T.ok(
+        'A8 · the Measurements KPI prints a dash and names the absence',
+        /Measurements<\/div><div class="k-val">—<\/div><div class="k-sub">table absent/.test(absent.replace(/\s+/g, '')) || /table absent/.test(absent),
+        absent.slice(absent.indexOf('Measurements'), absent.indexOf('Measurements') + 140)
+      );
+      var present = V({
+        measurements: [{ tMs: Date.UTC(2026, 10, 1), rmssd: 40, sdnn: 50, hr: 60 }],
+        recording: { spanDays: 1, startEpochMs: Date.UTC(2026, 10, 1), firstTMs: Date.UTC(2026, 10, 1), lastTMs: Date.UTC(2026, 10, 1) },
+        events: []
+      });
+      T.ok(
+        'A8 · CONTROL · a one-row table still counts one measurement',
+        /1 measurement \u00b7|1 measurement ·/.test(present) && present.indexOf('no measurement table') < 0,
+        present.slice(present.indexOf('hrvrv-sub'), present.indexOf('hrvrv-sub') + 120)
+      );
+      T.ok(
+        'A8 · CONTROL · an empty table is a measured 0, and keeps the count',
+        (function () {
+          var z = V({ measurements: [], recording: {}, events: [] });
+          return z.indexOf('0 measurements') >= 0 && z.indexOf('no measurement table') < 0;
+        })()
+      );
     });
 
     group('GlucoDex app mutation-kill — the REAL survivors of the 2026-11-30 sweep', 'glucodex-app · mutation-kill · absence-clock', function (T) {
