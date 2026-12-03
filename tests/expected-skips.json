@@ -92,6 +92,7 @@
       "No badge carries a tier nobody assigned — BADGE-COVERAGE-AUDIT §5 :: env.nodeUiSources provided to the runner",
       "One noise-type rule, three implementations — the tables must agree :: all three noise-table sources wired into this lane",
       "OxyDex R · render · an unmeasured night is not drawn as a 0 or a verdict :: R · OxyDex.reviewView header check",
+      "OxyDex ceiling — no ceiling until the window after a gap holds 60 measured samples :: env.computeCeilingBaselineArr available",
       "OxyDex profile · an unentered setting or unmeasured term is not a number :: oxydex-profile co-loaded with its realm accessor",
       "OxyDex spike timeline — the desaturation dots read the STAMPED events (§∅) :: render-harness spikeTimeline wired (env.OxySpikeTimeline)",
       "OxyDex stage formula — the evaluator reproduces the fit, and absence stays null :: the feature columns are main’s own",

@@ -1701,7 +1701,12 @@
     // qualifying dip (minSec:0, no 10s floor) — but now shares the ONE ceiling-baseline
     // primitive instead of a private trailing-mean loop. (DEX-EVENT-UNIFY Task A)
     var events = detectDesatEvents(spo2, { dropPct: 1, exitPct: 0.5, minSec: 0, blArr: blArr }).length;
-    var durationHr = n / 3600;
+    /* THE BASE IS THE MEASURED SAMPLES, as ODI-3 and ODI-4 already take it (`_measuredN`). A row
+       carrying no SpO₂ is an hour nobody measured, and dividing by the row count made ODI-1 a rate
+       over time the sensor never saw (Tern batch 56, B3). */
+    var measuredN = 0;
+    for (var mi = 0; mi < n; mi++) if (spo2[mi] != null && isFinite(spo2[mi])) measuredN++;
+    var durationHr = measuredN / 3600;
     /* §∅ — the second fabrication in the same function: a per-hour RATE with no duration to divide
        by is undefined, not zero. The event COUNT survives — it was really counted. */
     return { odi1Rate: durationHr > 0 ? +(events / durationHr).toFixed(1) : null, odi1Total: events };
@@ -4682,7 +4687,16 @@
     var ODI_MIN_MEASURED = 60;
     if (!(n >= ODI_MIN_MEASURED)) return { count: null, rate: null };
     var hrs = n / 3600;
-    return { count: events.length, rate: +(events.length / Math.max(hrs, 0.01)).toFixed(1) };
+    /* B2 — the measured samples no ceiling judged: the window after a gap held under half its length of
+       signal. Published beside the count so the unjudged span is a number, not a silence. */
+    var unjudged = 0;
+    for (var ui = 0; ui < spo2.length; ui++) if (blArr && blArr[ui] == null && spo2[ui] != null) unjudged++;
+    return {
+      count: events.length,
+      rate: +(events.length / Math.max(hrs, 0.01)).toFixed(1),
+      ceilingUnjudgedSec: unjudged,
+      ceilingUnjudgedReason: blArr && blArr.underfilled ? 'ceiling-window-underfilled-after-gap' : unjudged ? 'ceiling-window-empty' : null
+    };
   }
 
   function detectSpikes(rows) {
@@ -9077,8 +9091,15 @@
       c88 = 0,
       c85 = 0,
       c80 = 0;
+    var ctAbsentMs = 0;
     for (var i = 0; i < n; i++) {
       var v = rows[i].spo2;
+      /* B4 (Tern batch 56) — the dwell of a row with no reading is time nobody measured. It leaves the
+         covered span and is named as absent beside the cap's own uncovered time. */
+      if (v == null || !isFinite(v)) {
+        const dm = dw.dwellMs[i];
+        if (Number.isFinite(dm) && dm > 0) ctAbsentMs += dm;
+      }
       /* 🔴 §∅ — `null < 90` IS TRUE IN JS, so an absent second counted as time below EVERY threshold.
          Latent until 2026-10-11: `parseCSV` deleted the device's `'- -'` rows, so no null ever reached
          this loop. #3408 carries them, which made the defect live — measured on the extracted function,
@@ -9139,8 +9160,9 @@
       ct80n: c80,
       ctSource: dw.source,
       ctCadenceMs: dw.cadenceMs,
-      ctCoveredSec: _sec(dw.coveredMs),
-      ctUncoveredSec: _sec(dw.uncoveredMs)
+      ctCoveredSec: _sec(dw.coveredMs - ctAbsentMs),
+      ctUncoveredSec: _sec(dw.uncoveredMs + ctAbsentMs),
+      ctAbsentSec: _sec(ctAbsentMs)
     };
   }
 
