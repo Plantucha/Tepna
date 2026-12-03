@@ -13521,7 +13521,9 @@ async def _cpap_loop(
             log.info("cpap: %s", rwhy)
 
         dur = _time.monotonic() - started
-        bad = bool(res["short"] or res["errors"])
+        # One reading of the blob, shared with the manual pull in webmon.py (Tern batch 42, H2).
+        verdict = cpap_harvest.outcome(res)
+        bad = verdict == "error"
         # A RUN THAT SAW NOTHING AT ALL. Zero fetched AND zero skipped means the walk found no files —
         # the card was unreachable, empty, or answering with a catch-all. It is NOT the steady state:
         # a healthy day with no new night still skips every file already on disk (1249 of them here),
@@ -13534,7 +13536,7 @@ async def _cpap_loop(
         # shape exactly: remembered ✓, then never captured.
         # `not partial` (F1, Tern batch 42): a walk the deadline cut was never COMPLETED, so its zero files
         # say nothing about the card. It once read `barren` and closed the job as `harvest_completed`.
-        barren = not bad and not res["partial"] and res["files"] == 0 and res["skipped"] == 0
+        barren = verdict == "barren"
         # COMPLETED — written only HERE, only after the walk returned, and only when it did not fail.
         # `bad` keeps the job owed so the next tick or the 13:00 window retries it; a `barren` walk DID
         # complete against the card and is a real answer, so it closes the job rather than looping on a
@@ -13572,7 +13574,7 @@ async def _cpap_loop(
                     int(dur * 1000),
                 )
         _st(
-            state="error" if bad else ("partial" if res["partial"] else ("barren" if barren else "ok")),
+            state=verdict,
             last_ok=None if (bad or barren) else now.isoformat(timespec="seconds"),
             files=res["files"],
             bytes=res["bytes"],
@@ -13610,7 +13612,7 @@ async def _cpap_loop(
             dict(
                 res,
                 consulted=True,
-                state=("error" if bad else ("partial" if res["partial"] else ("barren" if barren else "ok"))),
+                state=verdict,
             )
         )
         log.info(
