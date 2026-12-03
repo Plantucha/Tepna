@@ -90,6 +90,7 @@
       "cv": 2.8,
       "minRR": 963,
       "maxRR": 1050,
+      "maxRRGapSpanning": null,
       "q25RR": 980,
       "q75RR": 1035,
       "sdann": null,

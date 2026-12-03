@@ -119,10 +119,22 @@
        `_rmOrNull`, because `+null.toFixed(1)` throws and `+null` is 0. */
     return d ? (n / d) * 100 : null;
   };
-  const nn50c = (a) => {
-    let n = 0;
-    for (let i = 1; i < a.length; i++) if (Math.abs(a[i] - a[i - 1]) > 50) n++;
-    return n;
+  /* `skip` as in `rmssd` and `pnn50` — NN50 is the COUNT its sibling percentage is built from, so a
+     pair that left the pNN50 population must leave this one too. A gap-spanning interval differs from
+     its neighbour by the whole dropout, so every cut pair scored here, and the count read high while
+     the percentage beside it did not. */
+  const nn50c = (a, skip) => {
+    let n = 0,
+      d = 0;
+    for (let i = 1; i < a.length; i++) {
+      if (skip && skip[i]) continue;
+      d++;
+      if (Math.abs(a[i] - a[i - 1]) > 50) n++;
+    }
+    /* ∅ ABSENCE IS NULL. `d === 0` means NO pair entered the population. A 0 is a LEGAL NN50 (no pair
+       differs by more than 50 ms), so a consumer handed 0 cannot tell a steady-but-measured record
+       from one that was never measured — CLAUDE.md §∅. */
+    return d ? n : null;
   };
   // ∅ an empty input has no median — `null`, never a 0 that reads as a measured one.
   const median = (a) => {
@@ -1741,6 +1753,8 @@
   }
 
   function triangularIndex(a) {
+    // ∅ an empty base has no histogram — `null`, never the NaN that `+(0 / 0).toFixed(2)` produces.
+    if (!a.length) return null;
     const binW = 1000 / 128;
     const f = {};
     let maxC = 0;
@@ -1772,7 +1786,9 @@
     return +((X[2] + X[3] - X[1] - X[0]) / 4).toFixed(2);
   }
 
-  function fragmentation(a) {
+  // The raw counts of ONE continuous stretch: inflection points, acceleration-run lengths, and the
+  // beats they cover. `fragmentation` pools these across stretches; it never pools a sign series.
+  function _fragCounts(a) {
     const N = a.length;
     if (N < 4) return null;
     const d = [];
@@ -1783,7 +1799,6 @@
     }
     let ip = 0;
     for (let i = 1; i < s.length; i++) if (s[i] !== s[i - 1]) ip++;
-    const PIP = (ip / N) * 100;
     const runs = [];
     let len = 1;
     for (let i = 1; i < s.length; i++) {
@@ -1794,14 +1809,56 @@
       }
     }
     runs.push(len);
-    const IALS = runs.length / N;
-    let tot = 0,
-      shortNN = 0;
-    runs.forEach((L) => {
-      tot += L;
-      if (L < 3) shortNN += L;
+    return { N, ip, runs };
+  }
+
+  /* `spansGap[i]` marks INTERVAL i as not an RR interval — the per-interval mask `nnSpansGap`, NOT
+     `rmssd`'s per-pair `skip`. The distinction is load-bearing: a bad interval at k spoils the pairs
+     (k-1,k) and (k,k+1), and removing interval k breaks both of them at once, which is what a
+     segment boundary does. Taking the widened per-pair mask here would drop interval k+1 as well,
+     and that one is a real RR interval.
+
+     FRAGMENTATION IS A PAIR STATISTIC, so it cannot read a FILTERED array: dropping the gap-spanning
+     intervals makes the two sides of each dropout adjacent, and the acceleration sign the splice
+     invents is the same fabrication the cut removed. PIP, IALS and PSS count successive differences
+     and run lengths, so the honest treatment is to SEGMENT at each cut, count inside every stretch,
+     and pool the counts — numerator and denominator then shrink together (the pNN50 lesson one
+     statistic along). A stretch under 4 beats carries no run structure and leaves the population
+     with its beats. All-zero mask ⇒ one stretch ⇒ byte-identical to the former whole-array
+     arithmetic. */
+  function fragmentation(a, spansGap) {
+    const segs = [];
+    let cur = [];
+    for (let i = 0; i < a.length; i++) {
+      if (spansGap && spansGap[i]) {
+        if (cur.length) segs.push(cur);
+        cur = [];
+        continue;
+      }
+      cur.push(a[i]);
+    }
+    if (cur.length) segs.push(cur);
+    let N = 0,
+      ip = 0,
+      runs = 0,
+      tot = 0,
+      shortNN = 0,
+      seen = 0;
+    segs.forEach((seg) => {
+      const c = _fragCounts(seg);
+      if (!c) return;
+      seen++;
+      N += c.N;
+      ip += c.ip;
+      runs += c.runs.length;
+      c.runs.forEach((L) => {
+        tot += L;
+        if (L < 3) shortNN += L;
+      });
     });
-    return { pip: +PIP.toFixed(1), ials: +IALS.toFixed(3), pss: +((shortNN / tot) * 100).toFixed(1) };
+    // ∅ no stretch long enough to carry run structure — UNKNOWN, never a fabricated 0.
+    if (!seen || !tot) return null;
+    return { pip: +((ip / N) * 100).toFixed(1), ials: +(runs / N).toFixed(3), pss: +((shortNN / tot) * 100).toFixed(1) };
   }
 
   /* RESPIRATORY-RATE VARIABILITY over one epoch (REM-STAGING-REDESIGN §3).
@@ -3648,6 +3705,9 @@
     // leaves the second pair live and rMSSD stayed at 1020 ms, which is how this was caught.
     const _gapPair = nnSpansGap.length ? nnSpansGap.map((_, i) => (nnSpansGap[i] || nnSpansGap[i - 1] ? 1 : 0)) : nnSpansGap;
     const _rrOnly = nnSpansGap.some((v) => v) ? nn.filter((_, i) => !nnSpansGap[i]) : nn;
+    // The removed spans, kept so the longest one can be published UNDER ITS OWN NAME rather than
+    // inside `maxRR`, where a reader took it for the longest heartbeat interval.
+    const _cutRR = nnSpansGap.some((v) => v) ? nn.filter((_, i) => nnSpansGap[i]) : [];
     const _base = _rrOnly.length >= 2 ? _rrOnly : nn; // never let the omission empty the record
     const meanRR = mean(_base),
       sdnn = /** @type {number} */ (std(_base)), // _base holds >= 2 values: N >= 12 above, and the gap-free set only replaces nn when it has >= 2
@@ -3923,10 +3983,12 @@
     prog(86, 'Non-linear (DFA · SampEn · fragmentation)…');
     const dfa1 = dfaAlpha1(repSeg);
     const sampen = sampEn(repSeg, 2, 0.2 * /** @type {number} */ (std(repSeg))); // repSeg is nn (N >= 12) or a >= 20-beat window
-    const triIdx = triangularIndex(nn);
+    // ∅ The HRV triangular index is a HISTOGRAM over RR intervals, so a 74 s absence is not one of
+    // its bins — the same argument `meanRR`/`sdnn` make from `_base` 300 lines above.
+    const triIdx = triangularIndex(_base);
     const dc = prsaCapacity(nn, 1),
       ac = prsaCapacity(nn, -1);
-    const frag = fragmentation(nn) || { pip: null, ials: null, pss: null };
+    const frag = fragmentation(nn, nnSpansGap) || { pip: null, ials: null, pss: null };
     // Poincaré — geometric SD1/SD2 from the exact array that gets plotted.
     // Overnight: use the representative 5-min window (standard short-term Poincaré, norms apply);
     // shorter records: use the whole NN series. Guarantees ellipse == cloud.
@@ -4251,13 +4313,21 @@
          reads — was not. This brings the direct consumer up to the standard the export path kept. */
       rmssd: _rmOrNull(rm, 1),
       pnn50: _rmOrNull(pn, 1),
-      nn50: nn50c(nn),
+      nn50: nn50c(nn, _gapPair),
       cv: +((sdnn / meanRR) * 100).toFixed(2),
-      minRR: +arrMin(nn).toFixed(0),
-      maxRR: +arrMax(nn).toFixed(0),
-      medianRR: +median(nn).toFixed(0),
-      q25: +quant(nn, 0.25).toFixed(0),
-      q75: +quant(nn, 0.75).toFixed(0),
+      /* ∅ EVERY ORDER STATISTIC HERE READS THE CUT TRAIN. `maxRR` over the raw `nn` published the
+         longest DROPOUT as the longest heart-beat interval — 74 000 ms on the 2026-08-25 H10 night —
+         and `ecgdex-registry.js` describes the field as "Longest NN (post-clean)", which only the cut
+         train makes true. The median and the quartiles carry the same spans in their upper tail. This
+         is `meanRR`/`sdnn`'s own argument (`_base`, 300 lines above) applied to the rest of the row. */
+      minRR: +arrMin(_base).toFixed(0),
+      maxRR: +arrMax(_base).toFixed(0),
+      /* The removed extreme, under its OWN name and never inside `maxRR`. `null` when the record is
+         contiguous, so a reader can tell "nothing was cut" from "a span was cut". */
+      maxRRGapSpanning: _cutRR.length ? +arrMax(_cutRR).toFixed(0) : null,
+      medianRR: +median(_base).toFixed(0),
+      q25: +quant(_base, 0.25).toFixed(0),
+      q75: +quant(_base, 0.75).toFixed(0),
       dispRm,
       dispSd,
       dispHr,
@@ -6054,6 +6124,8 @@
           cv: r.cv,
           minRR: r.minRR,
           maxRR: r.maxRR,
+          // The longest REMOVED span, so a consumer of the export can also tell the two apart.
+          maxRRGapSpanning: r.maxRRGapSpanning,
           q25RR: r.q25,
           q75RR: r.q75,
           sdann: r.sdann,
@@ -6605,6 +6677,10 @@
        empty successive-pair population or an epoch series whose rMSSD is null. Export-only — no call
        site changes. */
     pnn50,
+    /* Additive, same rule: `nn50c` now takes the pair mask its percentage twin takes, and refuses an
+       empty pair population. Both behaviours were reachable only through a full `analyze` run, which
+       cannot hand the counter a crafted mask. Export-only — no call site changes, compute-inert. */
+    nn50c,
     hrvStability,
     partKey,
     mergeMultipart,

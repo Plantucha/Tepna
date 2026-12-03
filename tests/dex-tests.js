@@ -56415,6 +56415,110 @@
       }
     });
 
+    /* ── EC-1 · THE REST OF THE ROW READS THE CUT TRAIN (Tern batch 55 row B1) ────────────────────
+       The group above fixed rMSSD, pNN50, meanRR and SDNN. Five more published statistics still read
+       the raw `nn`, so the SAME 74 s absence stayed inside them: `maxRR` reported the dropout as the
+       longest heart-beat interval, `nn50` counted every cut pair, `triangularIndex` binned the hole,
+       the median and the quartiles carried it in their upper tail, and `fragmentation` read its sign.
+
+       TWO KINDS OF STATISTIC, TWO REMEDIES — and reading them the same way is the defect:
+         · DISTRIBUTION (maxRR, minRR, medianRR, q25, q75, triangularIndex) — the gap-free array
+           `_base` is the honest base, exactly as meanRR and SDNN already use it.
+         · PAIR (nn50, fragmentation) — a FILTERED array makes the two sides of the dropout adjacent,
+           so the splice invents the very successive difference the cut removed. These take the mask.
+       The last assertions below plant that difference, so a later edit cannot quietly swap one
+       remedy for the other. */
+    group('ECGDex §∅ — the published order statistics and the pair counts exclude a dropout (EC-1)', 'ecgdex-dsp · absence-as-value · regression', function (T) {
+      var D = env.ECGDSP;
+      if (!(D && typeof D.analyze === 'function' && typeof D.genSynthetic === 'function')) {
+        T.skip('ECGDSP.analyze/genSynthetic not exported in this lane');
+        return;
+      }
+      var clean = D.genSynthetic({ durSec: 900, scenario: 'hour' });
+      var base = D.analyze(clean, function () {});
+      var gappy = D.analyze(Object.assign({}, clean, { gaps: [{ idx: Math.floor(clean.int16.length / 2), ms: 74000 }] }), function () {});
+
+      /* ANTI-VACUITY, both halves. The gappy twin must really carry a CUT interval, and the clean
+         twin must really carry none — otherwise every comparison below passes on an untouched pair. */
+      T.ok('ANTI-VACUITY · the gappy twin reports a removed span under its own name', gappy.maxRRGapSpanning != null && gappy.maxRRGapSpanning > 70000, 'maxRRGapSpanning=' + gappy.maxRRGapSpanning);
+      T.eq('§∅ · …and the contiguous twin reports null, never a 0 that reads as a measured span', base.maxRRGapSpanning, null);
+
+      /* THE FABRICATION. 74 000 ms is ~74x any real NN interval, so no tolerance hides it: the bar is
+         the CLEAN twin's own maximum, which cannot be met by the statistic merely being small. */
+      T.ok('§∅ · maxRR is the longest NN, not the longest DROPOUT', gappy.maxRR < base.maxRR * 2 + 100, 'clean ' + base.maxRR + ' vs gappy ' + gappy.maxRR);
+      T.ok('…and the removed extreme is PUBLISHED, not discarded', gappy.maxRRGapSpanning > gappy.maxRR * 10, 'maxRR ' + gappy.maxRR + ' vs cut ' + gappy.maxRRGapSpanning);
+      T.ok('§∅ · the upper quartile does not carry the hole either', gappy.q75 < base.q75 * 2 + 100, 'clean ' + base.q75 + ' vs gappy ' + gappy.q75);
+      T.ok('§∅ · nor the median', gappy.medianRR < base.medianRR * 2 + 100, 'clean ' + base.medianRR + ' vs gappy ' + gappy.medianRR);
+      T.ok('§∅ · nor the triangular index, which binned the hole as an RR interval', gappy.triIdx != null && gappy.triIdx < base.triIdx * 3 + 5, 'clean ' + base.triIdx + ' vs gappy ' + gappy.triIdx);
+      /* NN50 is the COUNT the pNN50 percentage beside it is built from. The cut pairs scored here
+         while the percentage excluded them, so one record published two populations. */
+      T.ok('§∅ · NN50 counts no pair the pNN50 beside it excluded', gappy.nn50 <= base.nn50 + 4, 'clean ' + base.nn50 + ' vs gappy ' + gappy.nn50);
+      T.ok(
+        '…while the record still reports every one of them (the exclusion did not empty the row)',
+        gappy.maxRR > 100 && gappy.medianRR > 100 && gappy.nn50 != null && gappy.pip != null,
+        'maxRR=' + gappy.maxRR + ' nn50=' + gappy.nn50 + ' pip=' + gappy.pip
+      );
+
+      /* The rich export carries the removed span beside `maxRR` as well — pinned by the committed
+         `synthetic_ecgdex_summary.export.json` fixture, which reds on a key the export does not
+         publish, so this group asserts the source line that puts it there. */
+      var src = env.sources && env.sources['ecgdex-dsp.js'];
+      if (typeof src === 'string') {
+        T.ok('the export maps the field straight from the row it was computed on', /maxRRGapSpanning:\s*r\.maxRRGapSpanning/.test(src), 'ecgdex-dsp.js export block');
+      }
+    });
+
+    group('ECGDex §∅ — nn50c and fragmentation take a MASK, never a filtered array (EC-1)', 'ecgdex-dsp · known-answer · absence-as-value', function (T) {
+      var D = env.ECGDSP;
+      if (!(D && typeof D.fragmentation === 'function' && typeof D.nn50c === 'function' && typeof D.triangularIndex === 'function')) {
+        T.skip('ECGDSP.nn50c/fragmentation/triangularIndex not exported in this lane');
+        return;
+      }
+      // Index 3 is the absence: a 60 s hole among 1000 ms beats, alternating ±10 ms either side.
+      var nn = [1000, 1010, 1000, 60000, 1010, 1000, 1010, 1000],
+        spansGap = [0, 0, 0, 1, 0, 0, 0, 0],
+        pairMask = spansGap.map(function (_, i) {
+          return spansGap[i] || spansGap[i - 1] ? 1 : 0;
+        }),
+        filtered = nn.filter(function (_, i) {
+          return !spansGap[i];
+        });
+
+      /* NN50 · the hole differs from both neighbours by ~59 s, so it scores TWO pairs that are not
+         heart-beat pairs. Every surviving pair differs by 10 ms, under the 50 ms threshold. */
+      T.eq('the raw count scores the two pairs that touch the absence', D.nn50c(nn), 2);
+      T.eq('§∅ · the masked count scores none of them — every real pair differs by 10 ms', D.nn50c(nn, pairMask), 0);
+      T.eq('∅ ABSENCE IS NULL · an all-masked population is null, never the 0 that reads as measured', D.nn50c(nn, [0, 1, 1, 1, 1, 1, 1, 1]), null);
+      T.eq('…and a single beat has no pair either', D.nn50c([1000]), null);
+
+      /* FRAGMENTATION · the mask is the PER-INTERVAL one, and the segmented answer must differ from
+         the FILTERED one. Filtering joins 1000 and 1010 across the hole and invents a rise there;
+         segmenting breaks the series into [1000,1010,1000] and [1010,1000,1010,1000]. The first is
+         under the 4-beat floor, so it leaves the population with its beats. */
+      var segd = D.fragmentation(nn, spansGap),
+        filt = D.fragmentation(filtered);
+      T.ok('ANTI-VACUITY · the segmented answer is a real one, not a refusal', segd != null && segd.pip != null, 'segd=' + JSON.stringify(segd));
+      T.ok(
+        'the FILTERED array answers DIFFERENTLY — the splice fabricates a successive difference',
+        JSON.stringify(segd) !== JSON.stringify(filt),
+        'segmented ' + JSON.stringify(segd) + ' vs filtered ' + JSON.stringify(filt)
+      );
+      T.eq('§∅ · the surviving stretch alternates, so every run is length 1 and PSS is 100 %', segd.pss, 100);
+      T.eq('…and PIP counts the 2 inflections of that stretch over its 4 beats', segd.pip, 50);
+      T.eq('∅ no stretch long enough to carry run structure ⇒ null, never a fabricated 0', D.fragmentation([1000, 1010, 1000, 60000, 1010], [0, 0, 0, 1, 0]), null);
+
+      /* BACK-COMPATIBILITY · an absent or all-zero mask must reproduce the former whole-array
+         arithmetic exactly, or every committed golden moves for a contiguous record. */
+      var plain = [1000, 1010, 1000, 1010, 1000, 1010];
+      T.eq('an absent mask ≡ an all-zero mask', JSON.stringify(D.fragmentation(plain)), JSON.stringify(D.fragmentation(plain, [0, 0, 0, 0, 0, 0])));
+      T.eq('…and the answer is the hand-derived one: 4 inflections over 6 beats', D.fragmentation(plain).pip, 66.7);
+      T.eq('an absent mask ≡ an all-zero mask for the count too', D.nn50c(plain), D.nn50c(plain, [0, 0, 0, 0, 0, 0]));
+
+      // ∅ triangularIndex over an empty base is UNKNOWN — `+(0 / 0).toFixed(2)` published NaN.
+      T.eq('∅ an empty histogram base is null, not NaN', D.triangularIndex([]), null);
+      T.eq('ANTI-VACUITY · …and a real base still answers', D.triangularIndex([800, 800, 800, 810, 810, 790]), 2);
+    });
+
     group('ECGDex parseECG — mean-interval fs + raw-gap accounting (DEEP-AUDIT-II §4.3/§4.2)', 'ecgdex-dsp', function (T) {
       var D = env.ECGDSP;
       if (!(D && typeof D.parseECG === 'function')) {
