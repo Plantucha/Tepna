@@ -285,13 +285,31 @@
     }, 0);
     var bytesPerRecord = samplesPerRecTotal * 2; // int16
     var dataStart = headerBytes;
-    if (numRecords == null || numRecords < 0) {
-      // -1 ⇒ compute from file size
-      numRecords = Math.floor((total - dataStart) / bytesPerRecord);
-    }
+    /* ∅ A RECORD OF ZERO BYTES IS NOT A RECORD, AND IT IS THE ONE DIVISOR THIS BLOCK CANNOT TAKE.
+       Every signal declaring 0 samples per record makes `bytesPerRecord` 0. A `-1` count then reads
+       `Math.floor(payload / 0)` as Infinity, `recordsRead` as Infinity, and the decode loop below
+       has no terminator, because a zero-sample signal never advances its pointer: the read does not
+       return and no `try` catches it. Measured: the probe hung under `timeout 5` (exit 124) while
+       the same bytes with a positive count returned in 0 ms.
+       The refusal is narrow on purpose. A 0 record DURATION stays legal, because two real ResMed
+       event nights declare it — the paragraph above measures that. A single lane at 0 samples per
+       record also stays legal, and publishes `fs: null` below. Only a file whose EVERY lane declares
+       0 carries no sample bytes at all, so it has no geometry to read and nothing to decode.
+       No file in the 25-file EDF corpus declares it. */
+    if (bytesPerRecord === 0) throw new Error('EDF: every signal declares 0 samples per record — the record carries no bytes, so the record count and the decode stride are both unreadable');
+    var payloadBytes = total - dataStart;
     // truncated final record (power-loss): clamp to whole records actually present
-    var maxWhole = Math.floor((total - dataStart) / bytesPerRecord);
-    var truncated = maxWhole < numRecords;
+    var maxWhole = Math.floor(payloadBytes / bytesPerRecord);
+    /* ∅ TRUNCATION IS A PROPERTY OF THE BYTES, AND A `-1` HEADER DECLARES NO COUNT TO COMPARE.
+       This block used to overwrite `numRecords` from the file size and then compare `maxWhole`
+       against that same number, so `truncated` was false BY CONSTRUCTION for every `-1` header and
+       the partial-record pill in `cpapdex-render.js` could never draw. The declared count is read
+       FIRST, and the `-1` case answers from the bytes instead: a payload that does not divide into
+       whole records ends in a partial one, which is the power-loss shape the flag exists to name. */
+    var declaredRecords = numRecords == null || numRecords < 0 ? null : numRecords;
+    var partialTail = payloadBytes % bytesPerRecord !== 0;
+    var truncated = declaredRecords == null ? partialTail : maxWhole < declaredRecords;
+    if (declaredRecords == null) numRecords = maxWhole; // -1 ⇒ compute from file size
     var recordsRead = Math.min(numRecords, maxWhole);
 
     // ── identify annotation signals (EDF+) ──
@@ -320,11 +338,20 @@
       // calibration header used to fall back on `|| 1`, which silently rescales the signal by a
       // factor of (digMax-digMin) — and `NaN || 1` is 1, so an ABSENT range took that path too.
       // An uncalibrated signal cannot be converted to physical units, so it is null, not rescaled.
+      /* ∅ A PHYSICAL RANGE OF ZERO WIDTH CALIBRATES NOTHING. `_cal` tested the DIGITAL range only,
+         so a header writing `physMin == physMax` gave `_scale: 0` with `calibrated: true`, and every
+         sample decoded to `physMin`: a flat lane that published full usage hours and a constant
+         median pressure under no refusal. A zero physical width is the same absence as a zero
+         digital one, so it takes the same uncalibrated arm. No file in the 25-file EDF corpus
+         declares it. Tern batch 118 L3. */
       var _dr = digMax[s2] - digMin[s2];
-      var _cal = digMin[s2] != null && digMax[s2] != null && physMin[s2] != null && physMax[s2] != null && _dr !== 0;
+      var _cal = digMin[s2] != null && digMax[s2] != null && physMin[s2] != null && physMax[s2] != null && _dr !== 0 && physMax[s2] !== physMin[s2];
       signals[key] = {
         data: new Float32Array(spr * recordsRead),
-        fs: recDurSec > 0 ? spr / recDurSec : null, // 0 ⇒ no periodic sampling: absent, not zero
+        /* ∅ 0 SAMPLES PER RECORD IS NO RATE, THE WAY A 0 DURATION IS NO RATE. The expression read
+           `spr / recDurSec`, which answers a measured 0 Hz for a lane declaring no samples — the
+           very reading the duration comment two screens up forbids. Both absences now answer null. */
+        fs: recDurSec > 0 && spr > 0 ? spr / recDurSec : null, // 0 ⇒ no periodic sampling: absent, not zero
         calibrated: _cal,
         _scale: _cal ? (physMax[s2] - physMin[s2]) / _dr : null,
         dim: dims[s2],
