@@ -61634,6 +61634,69 @@
       T.eq('…and counted where the suppressed census lives', b1w.warmedOver.below, 1);
     });
 
+    /* Tern batch 116 B2 (GW-2) — a GMI left the node with no count. `coreMetrics` publishes `n`
+       and `nTir` beside the GMI, but the node-export `glucose` block and the summary `glycemic`
+       block dropped both, so ten readings over 50 min read the same as a 14-day wear. */
+    group('GlucoDex ∅ — the GMI carries its count on both export roads (Tern batch 116 B2)', 'glucodex-dsp · absence · export', function (T) {
+      var G = env.GLUDSP || (env.GlucoDex && env.GlucoDex._bare) || env.GlucoDex;
+      var X = env.GlucoDex || G;
+      var buildNode = X && (X.buildNodeExport || X._build);
+      var buildSum = X && X.buildSummaryExport;
+      if (!G || typeof G.analyze !== 'function' || typeof buildNode !== 'function' || typeof buildSum !== 'function') {
+        T.skip('GlucoDex analyze and both export builders available', 'GlucoDex not co-loaded in this runner');
+        return;
+      }
+      var M = 60000,
+        T0 = Date.UTC(2026, 0, 1, 0, 0, 0);
+      function rec(n, cens) {
+        var tMs = [],
+          v = [];
+        for (var i = 0; i < n; i++) {
+          tMs.push(T0 + i * 5 * M);
+          v.push(110 + (i % 5) * 4);
+        }
+        return { tMs: tMs, vMgdl: v, unit: 'mg/dL', t0Ms: tMs[0], censored: cens || [] };
+      }
+      function glu(r) {
+        try {
+          return buildNode(r, {}).glucose || {};
+        } catch (e) {
+          return { _err: String(e) };
+        }
+      }
+      function gly(r) {
+        try {
+          return buildSum(r, {}).glycemic || {};
+        } catch (e) {
+          return { _err: String(e) };
+        }
+      }
+
+      // P4 — a short record: the GMI publishes, and so does the count behind it
+      var short = G.analyze(rec(10), null, {});
+      T.ok('P4: the short record publishes a GMI', short.gmi != null, 'gmi = ' + short.gmi);
+      T.eq('the node-export glucose block carries n', glu(short).n, short.n);
+      T.eq('…and that n is the analysable count, not the timeline', glu(short).n > 0 && glu(short).n <= 10, true);
+      T.eq('the node-export glucose block carries nTir', glu(short).nTir, short.nTir);
+      T.eq('the summary glycemic block carries n', gly(short).n, short.n);
+      T.eq('the summary glycemic block carries nTir', gly(short).nTir, short.nTir);
+
+      // a long record: the count tells it apart from the short one under a similar GMI
+      var long = G.analyze(rec(288 * 3), null, {});
+      T.ok('a 3-day record carries a larger n on both roads', glu(long).n > glu(short).n && gly(long).n > gly(short).n, 'long ' + glu(long).n + ' / short ' + glu(short).n);
+
+      // a censored Low row: nTir counts it, n does not
+      var cens = G.analyze(rec(288, [{ tMs: T0 + 100 * 5 * M, side: 'low' }]), null, {});
+      T.eq('a censored Low widens nTir past n by one, on the node road', glu(cens).nTir - glu(cens).n, 1);
+      T.eq('…and on the summary road', gly(cens).nTir - gly(cens).n, 1);
+
+      // §∅ — a result with no count publishes null, never a manufactured 0
+      var bare = Object.assign({}, short);
+      delete bare.n;
+      delete bare.nTir;
+      T.eq('an absent n publishes null on the node road', glu(bare).n, null);
+      T.eq('an absent nTir publishes null on the summary road', gly(bare).nTir, null);
+    });
     /* ════ ∅ · A WEAR'S LENGTH IS `cells × cadence`, AND THE CADENCE CAN BE NULL ════
        `clean` publishes `cadence: null` beside its reason when no inter-sample delta lands in
        (0,240) min. `detectSessions` then computed the wear's day count as `(e - s) * c.cadence`:
