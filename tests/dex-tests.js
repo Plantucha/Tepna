@@ -52416,47 +52416,58 @@
       T.eq('the KPI tile grades a 20 bad, where 50/150 called it good', kpiColor(otrRank, kgrade, { d_otr: 20 }), 'bad');
       T.eq('the KPI tile grades an unmeasured value neutral', kpiColor(otrRank, kgrade, { d_otr: NaN }), 'neutral');
 
-      var bgExpr = sites[1].hit[0]
-        .trim()
-        .replace(/^backgroundColor: /, '')
-        .replace(/,$/, '');
-      /* `hrvFillFor` joined this realm on 2026-12-02 (Shrike A10): the fill is now wrapped, so the
-         extracted expression needs the helper the render file publishes. */
-      var bgFill = new Function('otrRank', 'rows', 'rgba', 'hrvFillFor', 'return (' + bgExpr + ');');
-      var rgbaStub = function (c, a) {
-        return c + ':' + a;
-      };
-      var fills = bgFill(otrRank, [{ d_otr: 7 }, { d_otr: 15 }, { d_otr: 20 }], rgbaStub, env.HrvFillFor);
-      T.eq('the chart fills a 7 orange', fills[0], 'orange:0.1');
-      T.eq('the chart fills the high threshold itself red, where the bare `> 15` left it orange', fills[1], 'red:0.2');
-      T.eq('the chart fills a 20 red', fills[2], 'red:0.2');
-      T.eq('an unmeasured night takes the transparent fill, never the low-band hue', bgFill(otrRank, [{ d_otr: Number.NaN }], rgbaStub, env.HrvFillFor)[0], env.HrvAbsentFill);
-
-      var colExpr = sites[2].hit[0].trim().replace(/,$/, '');
-      var otrCol = new Function('otrRank', 'fmt1', 'return (' + colExpr + ');')(otrRank, function (v) {
-        return String(v);
-      });
-      T.eq('the table column is still keyed d_otr', otrCol.key, 'd_otr');
-      T.eq('the table grades a 4 green', otrCol.color(4), 'green');
-      T.eq('the table grades a 7 yellow', otrCol.color(7), 'yellow');
-      T.eq('the table grades a 20 red', otrCol.color(20), 'red');
-
-      /* THE AGREEMENT · the three palettes are different words for ONE rank, so one reading can no
-         longer wear two verdicts. This is the leg the defect itself would have reded, and it is a
-         SET over the three sites rather than a sum. The chart carries only two bands, so what it can
-         report is 'high or not' — compared against the rank, never against a fallback that borrows it.
-         The boundary value 15 is in the list because the chart's retired `> 15` differed from the
-         other two sites at exactly that reading and nowhere else. */
-      [4, 7, 15, 20].forEach(function (v) {
-        var want = ['good', 'warn', 'bad'][otrRank(v)];
-        var chartHigh = bgFill(otrRank, [{ d_otr: v }], rgbaStub, env.HrvFillFor)[0] === 'red:0.2';
-        var tableWord = ['good', 'warn', 'bad'][['green', 'yellow', 'red'].indexOf(otrCol.color(v))];
-        T.eq(
-          'a reading of ' + v + ' wears ONE rank at all three sites',
-          [kpiColor(otrRank, kgrade, { d_otr: v }), tableWord, String(chartHigh)].join('/'),
-          [want, want, String(otrRank(v) === 2)].join('/')
+      /* The chart fill reads `hrvFillFor`, and `tests/run-tests.mjs` publishes that helper as
+         `env.HrvFillFor` in the Node lane alone. The browser lane runs render inside iframe rigs,
+         so the fill legs and the three-site agreement stand down there. The source legs above
+         still run, and the Node lane runs every leg. */
+      if (typeof env.HrvFillFor !== 'function') {
+        T.skip(
+          'render-harness HRVDex chart fill helper wired (env.HrvFillFor)',
+          'Node-lane only (run-tests.mjs executes *-render.js headless); the browser lane runs render in iframe rigs so it SKIPs'
         );
-      });
+      } else {
+        var bgExpr = sites[1].hit[0]
+          .trim()
+          .replace(/^backgroundColor: /, '')
+          .replace(/,$/, '');
+        /* `hrvFillFor` joined this realm on 2026-12-02 (Shrike A10): the fill is now wrapped, so the
+           extracted expression needs the helper the render file publishes. */
+        var bgFill = new Function('otrRank', 'rows', 'rgba', 'hrvFillFor', 'return (' + bgExpr + ');');
+        var rgbaStub = function (c, a) {
+          return c + ':' + a;
+        };
+        var fills = bgFill(otrRank, [{ d_otr: 7 }, { d_otr: 15 }, { d_otr: 20 }], rgbaStub, env.HrvFillFor);
+        T.eq('the chart fills a 7 orange', fills[0], 'orange:0.1');
+        T.eq('the chart fills the high threshold itself red, where the bare `> 15` left it orange', fills[1], 'red:0.2');
+        T.eq('the chart fills a 20 red', fills[2], 'red:0.2');
+        T.eq('an unmeasured night takes the transparent fill, never the low-band hue', bgFill(otrRank, [{ d_otr: Number.NaN }], rgbaStub, env.HrvFillFor)[0], env.HrvAbsentFill);
+
+        var colExpr = sites[2].hit[0].trim().replace(/,$/, '');
+        var otrCol = new Function('otrRank', 'fmt1', 'return (' + colExpr + ');')(otrRank, function (v) {
+          return String(v);
+        });
+        T.eq('the table column is still keyed d_otr', otrCol.key, 'd_otr');
+        T.eq('the table grades a 4 green', otrCol.color(4), 'green');
+        T.eq('the table grades a 7 yellow', otrCol.color(7), 'yellow');
+        T.eq('the table grades a 20 red', otrCol.color(20), 'red');
+
+        /* THE AGREEMENT · the three palettes are different words for ONE rank, so one reading can no
+           longer wear two verdicts. This is the leg the defect itself would have reded, and it is a
+           SET over the three sites rather than a sum. The chart carries only two bands, so what it can
+           report is 'high or not' — compared against the rank, never against a fallback that borrows it.
+           The boundary value 15 is in the list because the chart's retired `> 15` differed from the
+           other two sites at exactly that reading and nowhere else. */
+        [4, 7, 15, 20].forEach(function (v) {
+          var want = ['good', 'warn', 'bad'][otrRank(v)];
+          var chartHigh = bgFill(otrRank, [{ d_otr: v }], rgbaStub, env.HrvFillFor)[0] === 'red:0.2';
+          var tableWord = ['good', 'warn', 'bad'][['green', 'yellow', 'red'].indexOf(otrCol.color(v))];
+          T.eq(
+            'a reading of ' + v + ' wears ONE rank at all three sites',
+            [kpiColor(otrRank, kgrade, { d_otr: v }), tableWord, String(chartHigh)].join('/'),
+            [want, want, String(otrRank(v) === 2)].join('/')
+          );
+        });
+      }
     });
 
     /* ════ AN ABSENT RECOVERY INDEX MUST NOT GRANT A TRAINING GREEN LIGHT ══════════════════════════
@@ -118178,7 +118189,17 @@
         /_patDiagonal\(series\[i\]\)/.test(src) && /const n = vals\.filter\(\(v\) => Number\.isFinite\(v\)\)\.length;/.test(src),
         'the diagonal reports no count'
       );
-      T.eq('…and that count reaches the caller', (env.HrvPatDiagonal([1, 2, Number.NaN, 4]) || {}).n, 3);
+      /* `_patDiagonal` reaches this lane as `env.HrvPatDiagonal`, which `tests/run-tests.mjs`
+         wires in the Node lane alone. The browser lane runs render inside iframe rigs, so this
+         leg stands down there instead of throwing the whole group away. */
+      if (typeof env.HrvPatDiagonal !== 'function') {
+        T.skip(
+          'render-harness HRVDex diagonal count helper wired (env.HrvPatDiagonal)',
+          'Node-lane only (run-tests.mjs executes *-render.js headless); the browser lane runs render in iframe rigs so it SKIPs'
+        );
+      } else {
+        T.eq('…and that count reaches the caller', (env.HrvPatDiagonal([1, 2, Number.NaN, 4]) || {}).n, 3);
+      }
 
       var shell = (env.srcHtml || {})['HRVDex.src.html'] || '';
       T.ok('ANTI-VACUITY · the HRVDex shell is readable in this lane', shell.length > 1000, String(shell.length));
