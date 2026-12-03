@@ -41761,6 +41761,10 @@
       "Time Below shifted +23.89% (95% CI excludes 0)"
     ]
   },
+  "crossNightRefused": {
+    "count": 0,
+    "days": []
+  },
   "ganglior_events": [
     {
       "t": "00:02:00",

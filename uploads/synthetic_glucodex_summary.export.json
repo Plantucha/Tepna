@@ -122,6 +122,7 @@
     "p25": 94,
     "p75": 101,
     "p90": 129,
+    "pctRefused": null,
     "min": 89,
     "max": 147,
     "timeInRanges": {
@@ -5099,7 +5100,11 @@
         "tbr": 0,
         "tar": 0
       }
-    ]
+    ],
+    "perDayRefused": {
+      "count": 0,
+      "days": []
+    }
   },
   "nutrition": null,
   "ganglior_events": [
