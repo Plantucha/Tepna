@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="1243a2798beb" data-compute-hash="389967068436">
+<html lang="en" data-manifest-hash="375a85273391" data-compute-hash="e2283bfacc71">
 <head>
 <!--
   GlucoDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/Qad8vH+X7gN4Pa2IDGbnbECUamLVwxbp/cxcAF56nA=' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-Cv0u2I9YwZm5jvAom4gFQfIMWPy64JRPiXEm2o7elJ4=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-VzC9IAIvP9bhIxe9tN1w9xBzq+PJVFtpJH/Bo8iUuHo=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-e3lYbSaQ1c4d3RrcThac0ONV7kOgx7c985GJvMrRvAI=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-kbfSG5AxsWZZ3nUevlrC42KIeFI+t3HaR24CrL0dQ6Q=' 'sha256-odWNP3A45HPWdNK0jGlUE+XW4BEm7zHqjx3iczKPBW8=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-tSeCVQx6oJfKtMgFXQLRhGxe0ZPmW6Hyhu3C5XTWfBc=' 'sha256-zxZGfeI+TZrfyflI7HDXfyq10hCWVjPCxcE2kCjze5A='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/Qad8vH+X7gN4Pa2IDGbnbECUamLVwxbp/cxcAF56nA=' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-Cv0u2I9YwZm5jvAom4gFQfIMWPy64JRPiXEm2o7elJ4=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-VzC9IAIvP9bhIxe9tN1w9xBzq+PJVFtpJH/Bo8iUuHo=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-e3lYbSaQ1c4d3RrcThac0ONV7kOgx7c985GJvMrRvAI=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-kbfSG5AxsWZZ3nUevlrC42KIeFI+t3HaR24CrL0dQ6Q=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-tSeCVQx6oJfKtMgFXQLRhGxe0ZPmW6Hyhu3C5XTWfBc=' 'sha256-zxZGfeI+TZrfyflI7HDXfyq10hCWVjPCxcE2kCjze5A='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>GlucoDex — Continuous Glucose Analyzer · v3.4.0</title>
@@ -4198,6 +4198,24 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
  * writes it under a key that means a tag and nothing else, and that key is a
  * one-line addition here.
  *
+ * ⚠ WHERE THE ALLOW-LIST STOPS, AND THE ONE RULE BELOW IT (ES-1 F3, Tern batch 89).
+ * The allow-list decides keys at the BLOCK level: `schema`, `recording`, `provenance`
+ * and the per-element twins, which BLOCK_CHILDREN wires. Every other declared key is
+ * a LEAF, and a leaf passes by value, so a metric bag (`stats`, `measurement`,
+ * `ganglior_events[].meta`) is not walked key by key. One rule reaches inside it:
+ * IDENTITY_KEYS below (`device`, `serial`, `inputRef`, `sha256`) leave a leaf at any
+ * depth, and `scrubDropped` names each one by its dotted path. Measured on
+ * 2026-12-03: 0 of 605 committed envelopes carry one of the four inside a declared
+ * leaf, so the rule moves no committed value. It exists so that a serial a node
+ * writes into a bag next month does not reach a shared file with an empty report.
+ *
+ * WHICH `schema` KEYS MUST BE PRESENT (ES-1 F2). Fourteen keys are declared
+ * in `ALLOW.schema`, and a declared key is a key that may SURVIVE, not one that must
+ * EXIST. SCHEMA_PRESENCE below states what `CrossNightEnvelope.validateNodeExport`
+ * checks: `name` and `node` are required (an absent one is an error), an absent
+ * `version` is a warning, and every other declared key is optional. A test holds the
+ * validator to this declaration key by key, so the two cannot drift.
+ *
  * DOM-free; sync; loadable in node:vm. Declares data and one pure projection
  * helper, and reads nothing from its environment.
  * ──────────────────────────────────────────────────────────────────────── */
@@ -4219,6 +4237,13 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
        name: a node adding a tenth bag adds it here, which is the reviewable decision §3 asks for. */
     envelope: [
       'schema',
+      /* ES-1 F4 (Tern batch 89). `validateNodeExport` accepts a top-level `node` when
+         `schema.node` is absent, and it prefers a top-level `bus`. `cohort-worker.js` writes that
+         shape and `cpapdex-coimport.js` reads `json.node`. Undeclared, the scrub dropped both,
+         so a valid export left the app as one the validator rejects. Both are node and bus
+         NAMES, never a device. */
+      'node',
+      'bus',
       'recording',
       'kernel',
       'measurement',
@@ -4259,7 +4284,10 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     ],
     /* `scrubbed` and `scrubDropped` are the scrub's own marks, declared so the projection that
        writes them does not have to make an exception for itself. */
-    schema: ['name', 'version', 'node', 'nodeVersion', 'generated', 'doc', 'units', 'bus', 'multiNight', 'multiRecording', 'provenance', 'scrubbed', 'scrubDropped'],
+    /* `multiSession` (ES-1 F1, Tern batch 89) is the PpgDex carrier flag beside `multiNight` and
+       `multiRecording`. The Integrator unwraps `sessions[]` only when the flag stands, so a scrub
+       that dropped it turned a two-session export into one record with no events. */
+    schema: ['name', 'version', 'node', 'nodeVersion', 'generated', 'doc', 'units', 'bus', 'multiNight', 'multiRecording', 'multiSession', 'provenance', 'scrubbed', 'scrubDropped'],
     /* COARSE build stamp kept (integrity, not identity); `inputs[]` recursed to the byte count. */
     provenance: ['buildHash', 'generated', 'scrubbed', 'inputs'],
     /* The byte count is non-identifying integrity. `name`, `sha256` and `lastModifiedMs` are the
@@ -4511,6 +4539,63 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     element: { source: _tagNotPath }
   };
 
+  /* ES-1 F2 — what `validateNodeExport` (crossnight-envelope.js) needs in `schema`. `required`
+     keys error when absent (`node` may stand at the top level instead, see `envelope` above),
+     `warnIfAbsent` keys warn, and every other key in ALLOW.schema is optional. Rejected: one
+     required list for all declared keys, because 595 of 604 committed exports carry no `units`
+     and each of them would then fail. */
+  var SCHEMA_PRESENCE = { required: ['name', 'node'], warnIfAbsent: ['version'] };
+
+  /* ES-1 F3 — the keys that leave a declared LEAF at any depth (see the file header). */
+  var IDENTITY_KEYS = ['device', 'serial', 'inputRef', 'sha256'];
+  var _identitySet = {};
+  for (var _ik = 0; _ik < IDENTITY_KEYS.length; _ik++) _identitySet[IDENTITY_KEYS[_ik]] = true;
+
+  function _shallow(o) {
+    var c = {};
+    var ks = Object.keys(o);
+    for (var i = 0; i < ks.length; i++) c[ks[i]] = o[ks[i]];
+    return c;
+  }
+
+  /* Copy-on-write: a leaf with no identity key comes back as the SAME value, so the common case
+     allocates nothing. A leaf with one comes back as a fresh copy along the path to it, and the
+     input is never written. */
+  function _stripIdentity(v, path, dropped) {
+    if (!v || typeof v !== 'object') return v;
+    var out = v;
+    var i;
+    if (Array.isArray(v)) {
+      var ap = path + '[]';
+      for (i = 0; i < v.length; i++) {
+        var x = _stripIdentity(v[i], ap, dropped);
+        if (x !== v[i]) {
+          if (out === v) out = v.slice();
+          out[i] = x;
+        }
+      }
+      return out;
+    }
+    var keys = Object.keys(v);
+    for (i = 0; i < keys.length; i++) {
+      var k = keys[i];
+      if (_identitySet[k] === true) {
+        if (dropped) dropped.push(path + '.' + k);
+        if (out === v) out = _shallow(v);
+        delete out[k];
+        continue;
+      }
+      var c = v[k];
+      if (!c || typeof c !== 'object') continue;
+      var y = _stripIdentity(c, path + '.' + k, dropped);
+      if (y !== c) {
+        if (out === v) out = _shallow(v);
+        out[k] = y;
+      }
+    }
+    return out;
+  }
+
   var _allowSets = {};
   function allowSet(block) {
     if (!_allowSets[block]) {
@@ -4591,7 +4676,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
         }
         out[k] = project(children[k], obj[k], here, dropped);
       } else {
-        out[k] = obj[k];
+        out[k] = _stripIdentity(obj[k], here, dropped);
       }
     }
     return out;
@@ -4603,6 +4688,8 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     BLOCK_CHILDREN: BLOCK_CHILDREN,
     BLOCK_CHILD_ARRAYS: BLOCK_CHILD_ARRAYS,
     GUARDS: GUARDS,
+    SCHEMA_PRESENCE: SCHEMA_PRESENCE,
+    IDENTITY_KEYS: IDENTITY_KEYS,
     allows: allows,
     project: project
   };
