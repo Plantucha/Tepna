@@ -44,6 +44,10 @@
      `NOCT_ERRORS` counts the per-night refusals the worker names inside a successful job. */
   var JOB_ERRORS = [],
     NOCT_ERRORS = 0;
+  /* ∅ Row CW-1 F5: a night with no CGM slice left BOTH arms with no record, so this page joined
+     over what survived and named no population. The worker names each such night now, and the map
+     counts it under its own reason. A skipped night is reduced COVERAGE, so it is annotated. */
+  var NOCT_SKIPPED = {};
   var pend = new Map(),
     seq = 1;
   var ROWS = []; // one per patient-night
@@ -51,12 +55,45 @@
   var RESULT = null;
   var minNights, targetSubj;
 
+  /* ∅ Row CW-1 F5: `SUBJ.length + ' patients · ' + ROWS.length + ' nights'` read as one
+     population and is two. `SUBJ` holds the patients with 2 or more nights, which is what every
+     within-patient estimate reads; `ROWS` holds every scored night, including the nights of a
+     one-night patient that no within-patient estimate sees. Name both counts. */
+  function ptOwningRows() {
+    var seen = {};
+    ROWS.forEach(function (r) {
+      if (r && r.seed != null) seen[r.seed] = 1;
+    });
+    return Object.keys(seen).length;
+  }
+  function popLine() {
+    var owners = ptOwningRows();
+    return SUBJ.length + ' patient(s) with 2+ nights · ' + ROWS.length + ' night(s) from ' + owners + ' patient(s)';
+  }
+
   /* The annotation every status line carries: a run that lost jobs says so beside its N, and names
      the first reason a reader can act on. Silent when nothing failed. */
   function jobNote() {
     var p = [];
     if (JOB_ERRORS.length) p.push(JOB_ERRORS.length + ' job(s) FAILED and contributed no patient — first: ' + JOB_ERRORS[0]);
     if (NOCT_ERRORS) p.push(NOCT_ERRORS + ' night(s) refused by the CGM arm');
+    /* The reasons are read off `NOCT_SKIPPED` itself, with no helper call: the suite extracts this
+       body and applies each free variable, so a helper here would arrive as a non-function. */
+    var skKeys = Object.keys(NOCT_SKIPPED).sort();
+    var sk = skKeys.reduce(function (s, k) {
+      return s + NOCT_SKIPPED[k];
+    }, 0);
+    if (sk)
+      p.push(
+        sk +
+          ' night(s) carried no CGM slice (' +
+          skKeys
+            .map(function (k) {
+              return k + ' ' + NOCT_SKIPPED[k];
+            })
+            .join(', ') +
+          ')'
+      );
     return p.length ? ' · ' + p.join(' · ') : '';
   }
 
@@ -317,7 +354,9 @@
       resumeCk.cursor < total &&
       Array.isArray(resumeCk.ROWS) &&
       Array.isArray(resumeCk.SUBJ) &&
-      typeof resumeCk.noctErrors === 'number'
+      typeof resumeCk.noctErrors === 'number' &&
+      resumeCk.noctSkipped != null &&
+      typeof resumeCk.noctSkipped === 'object'
     ) {
       /* The refusal count is a RESUME PRECONDITION, not a defaulted field. A checkpoint written
          before this count existed carries the same `ver`, so a zero-default on that read would have
@@ -327,6 +366,7 @@
       SUBJ = resumeCk.SUBJ;
       JOB_ERRORS = Array.isArray(resumeCk.jobErrors) ? resumeCk.jobErrors : [];
       NOCT_ERRORS = resumeCk.noctErrors;
+      NOCT_SKIPPED = resumeCk.noctSkipped;
       startCursor = resumeCk.cursor;
       setStatus('resuming ' + startCursor + '/' + total + '…', 'run');
     } else {
@@ -334,6 +374,7 @@
       SUBJ = [];
       JOB_ERRORS = [];
       NOCT_ERRORS = 0;
+      NOCT_SKIPPED = {};
       await ckptClear();
     }
 
@@ -363,6 +404,11 @@
           (res.nocturnal || []).forEach(function (x) {
             if (x && x.error) {
               NOCT_ERRORS++; // the worker named this night's refusal; count it, do not drop it
+              return;
+            }
+            if (x && x.skipped) {
+              // the worker named which half was absent; count it under that reason
+              NOCT_SKIPPED[x.skipped] = (NOCT_SKIPPED[x.skipped] || 0) + 1; // absence-ok: a tally of skipped nights starts at a legal zero
               return;
             }
             nocB[x.n] = x.score;
@@ -400,13 +446,24 @@
           var el = (performance.now() - t0) / 1000,
             rate = pdone / el;
           setProg(done / total);
-          setStatus('patient ' + done + '/' + total + ' · ' + rdy.length + '× · ' + ROWS.length + ' nights' + jobNote() + ' · ETA ' + fmtETA((total - done) / (rate || 1)), 'run');
+          setStatus('patient ' + done + '/' + total + ' · ' + rdy.length + '× · ' + popLine() + jobNote() + ' · ETA ' + fmtETA((total - done) / (rate || 1)), 'run');
           await new Promise(function (r) {
             setTimeout(r, 0);
           });
         }
         if (pdone % 64 === 0)
-          ckptSave({ ver: ver, targetSubj: targetSubj, minNights: minNights, cursor: cursor, ROWS: ROWS, SUBJ: SUBJ, jobErrors: JOB_ERRORS, noctErrors: NOCT_ERRORS, savedAt: Date.now() });
+          ckptSave({
+            ver: ver,
+            targetSubj: targetSubj,
+            minNights: minNights,
+            cursor: cursor,
+            ROWS: ROWS,
+            SUBJ: SUBJ,
+            jobErrors: JOB_ERRORS,
+            noctErrors: NOCT_ERRORS,
+            noctSkipped: NOCT_SKIPPED,
+            savedAt: Date.now()
+          });
       }
     }
     await Promise.all(rdy.map(lane));
@@ -414,17 +471,26 @@
     lockRelease();
     var elapsed = (performance.now() - t0) / 1000;
     if (!CANCEL) await ckptClear();
-    else ckptSave({ ver: ver, targetSubj: targetSubj, minNights: minNights, cursor: cursor, ROWS: ROWS, SUBJ: SUBJ, jobErrors: JOB_ERRORS, noctErrors: NOCT_ERRORS, savedAt: Date.now() });
+    else
+      ckptSave({
+        ver: ver,
+        targetSubj: targetSubj,
+        minNights: minNights,
+        cursor: cursor,
+        ROWS: ROWS,
+        SUBJ: SUBJ,
+        jobErrors: JOB_ERRORS,
+        noctErrors: NOCT_ERRORS,
+        noctSkipped: NOCT_SKIPPED,
+        savedAt: Date.now()
+      });
     try {
       localStorage.setItem('cgmcpl_ptPerSec', String(pdone / Math.max(0.001, elapsed)));
     } catch {}
 
     setProg(1);
     if ($('cancel')) $('cancel').style.display = 'none';
-    setStatus(
-      (CANCEL ? 'cancelled — partial · ' : 'done · ') + SUBJ.length + ' patients · ' + ROWS.length + ' nights in ' + fmtETA(elapsed) + jobNote(),
-      CANCEL || JOB_ERRORS.length ? 'idle' : 'done'
-    );
+    setStatus((CANCEL ? 'cancelled — partial · ' : 'done · ') + popLine() + ' in ' + fmtETA(elapsed) + jobNote(), CANCEL || JOB_ERRORS.length ? 'idle' : 'done');
     try {
       updEta();
     } catch {}

@@ -42,10 +42,29 @@
      `PERDAY_ERRORS` counts the per-day refusals the worker names inside a successful job. */
   var JOB_ERRORS = [],
     PERDAY_ERRORS = 0;
+  /* ∅ Row CW-1 F4: a CGM day under the worker's row floor left the split with no record, so this
+     page could not count it. The worker names it now (`skipped: 'short-day'`), and a skipped day is
+     reduced COVERAGE, so it is counted and annotated, never dropped. */
+  var PERDAY_SKIPPED = 0;
   /* ∅ A subject whose three arms ALL came back empty (row NI-1), and a latent night with no
      measured partner (row NI-2). Both are reduced COVERAGE, so both are counted and annotated. */
   var EMPTY_SUBJ = 0;
   var LATENT_UNPAIRED = 0;
+  /* ∅ Row b97 F1: the admission test read "all three arms empty", not "admissible". A subject with
+     one occasion on one arm entered `SUBJ`, then failed every `minNights` filter, so `nSubjects`
+     read one more than the count every estimate in the table saw, and no counter named the gap.
+     It carries an occasion, so `EMPTY_SUBJ` cannot hold it: that line says "measured on NO arm". */
+  var INADMISSIBLE_SUBJ = 0;
+  /* Admissible = this subject reaches `minNights` occasions on an arm that a published estimate
+     reads. Every ICC below filters each arm on that same floor, so a subject that clears it
+     nowhere contributes to no estimate, and `nSubjects` must not count it. The latent arms are in
+     the list because the non-circular note publishes their ICC too. */
+  var ADMIT_ARMS = ['odi', 'rmssd', 'cv', 'odiLatent', 'rmssdLatent'];
+  function admissible(rec) {
+    return ADMIT_ARMS.some(function (a) {
+      return (rec[a] || []).length >= minNights;
+    });
+  }
   var pend = new Map(),
     seq = 1;
 
@@ -55,6 +74,8 @@
     var p = [];
     if (JOB_ERRORS.length) p.push(JOB_ERRORS.length + ' job(s) FAILED and contributed no subject — first: ' + JOB_ERRORS[0]);
     if (PERDAY_ERRORS) p.push(PERDAY_ERRORS + ' CGM day(s) refused');
+    if (PERDAY_SKIPPED) p.push(PERDAY_SKIPPED + ' CGM day(s) under the row floor');
+    if (INADMISSIBLE_SUBJ) p.push(INADMISSIBLE_SUBJ + ' subject(s) reached ' + minNights + ' occasions on no arm');
     if (EMPTY_SUBJ) p.push(EMPTY_SUBJ + ' subject(s) measured on NO arm and carry no occasion');
     if (LATENT_UNPAIRED) p.push(LATENT_UNPAIRED + ' latent night(s) had no measured partner');
     return p.length ? ' · ' + p.join(' · ') : '';
@@ -276,7 +297,9 @@
     });
     (iccRes.result.perDay || []).forEach(function (d) {
       if (d.cv != null && isFinite(d.cv)) rec.cv.push(d.cv);
-      else if (d.error) PERDAY_ERRORS++; // the worker named this day's refusal; count it, do not drop it
+      else if (d.error)
+        PERDAY_ERRORS++; // the worker named this day's refusal; count it, do not drop it
+      else if (d.skipped) PERDAY_SKIPPED++; // the worker named the floor that excluded this day
     });
     /* ∅ The latent arms were filled from EVERY ground-truth night while the measured arms hold
        only the nights a detector actually scored, so the non-circular note compared two ICCs over
@@ -385,7 +408,9 @@
       resumeCk.cursor < total &&
       Array.isArray(resumeCk.SUBJ) &&
       typeof resumeCk.perDayErrors === 'number' &&
+      typeof resumeCk.perDaySkipped === 'number' &&
       typeof resumeCk.emptySubjects === 'number' &&
+      typeof resumeCk.inadmissibleSubjects === 'number' &&
       typeof resumeCk.latentUnpaired === 'number'
     ) {
       /* The refusal count is a RESUME PRECONDITION, not a defaulted field — see the same guard in
@@ -395,7 +420,9 @@
       SUBJ = resumeCk.SUBJ;
       JOB_ERRORS = Array.isArray(resumeCk.jobErrors) ? resumeCk.jobErrors : [];
       PERDAY_ERRORS = resumeCk.perDayErrors;
+      PERDAY_SKIPPED = resumeCk.perDaySkipped;
       EMPTY_SUBJ = resumeCk.emptySubjects;
+      INADMISSIBLE_SUBJ = resumeCk.inadmissibleSubjects;
       LATENT_UNPAIRED = resumeCk.latentUnpaired;
       startCursor = resumeCk.cursor;
       setStatus('resuming ' + startCursor + '/' + total + '…', 'run');
@@ -403,7 +430,9 @@
       SUBJ = [];
       JOB_ERRORS = [];
       PERDAY_ERRORS = 0;
+      PERDAY_SKIPPED = 0;
       EMPTY_SUBJ = 0;
+      INADMISSIBLE_SUBJ = 0;
       LATENT_UNPAIRED = 0;
       await ckptClear();
     }
@@ -427,6 +456,7 @@
            population the estimates never saw. It leaves `SUBJ` and is counted beside N instead. */
         if (rec) {
           if (!rec.odi.length && !rec.rmssd.length && !rec.cv.length) EMPTY_SUBJ++;
+          else if (!admissible(rec)) INADMISSIBLE_SUBJ++;
           else SUBJ.push(rec);
         }
         var done = startCursor + pdone;
@@ -448,7 +478,9 @@
             SUBJ: SUBJ,
             jobErrors: JOB_ERRORS,
             perDayErrors: PERDAY_ERRORS,
+            perDaySkipped: PERDAY_SKIPPED,
             emptySubjects: EMPTY_SUBJ,
+            inadmissibleSubjects: INADMISSIBLE_SUBJ,
             latentUnpaired: LATENT_UNPAIRED,
             savedAt: Date.now()
           });
@@ -471,7 +503,9 @@
         SUBJ: SUBJ,
         jobErrors: JOB_ERRORS,
         perDayErrors: PERDAY_ERRORS,
+        perDaySkipped: PERDAY_SKIPPED,
         emptySubjects: EMPTY_SUBJ,
+        inadmissibleSubjects: INADMISSIBLE_SUBJ,
         latentUnpaired: LATENT_UNPAIRED,
         savedAt: Date.now()
       });
@@ -595,7 +629,9 @@
       jobErrors: JOB_ERRORS.length,
       jobErrorFirst: JOB_ERRORS.length ? String(JOB_ERRORS[0]) : null,
       perDayErrors: PERDAY_ERRORS,
+      perDaySkipped: PERDAY_SKIPPED,
       emptySubjects: EMPTY_SUBJ,
+      inadmissibleSubjects: INADMISSIBLE_SUBJ,
       latentUnpaired: LATENT_UNPAIRED,
       framing:
         'Test-retest reliability on STABLE (flat-arc) synthetic patients, 1–12-night longitudinal lane. Each occasion measured by the REAL detector (ODI-4 OxyDex / rMSSD PulseDex / CGM-CV GlucoDex day-split). ICC(1,1) one-way random effects; Spearman–Brown → minimum occasions per target. Latent ICC = same ANOVA on planted targets (non-circular detector check). Synthetic ground truth — certifies the reliability structure of the pipeline, not real-world clinical reliability.',

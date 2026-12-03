@@ -351,7 +351,16 @@ function runCpap(night) {
   };
 }
 
-/* ── split a continuous CGM CSV into per-calendar-day CSVs (floating wall-clock prefix) ── */
+/* The daily-CV row floor: ~16 h of 5-min readings. A day below it carries `skipped: 'short-day'`
+   and its own row count, so a reader can see the floor that excluded it. */
+var CGM_DAY_MIN_ROWS = 200;
+
+/* ── split a continuous CGM CSV into per-calendar-day CSVs (floating wall-clock prefix) ──
+   ∅ A day under the row floor used to leave this function with NO record at all (row CW-1 F4),
+   so `nights-icc-analysis.js` reported `done · N subjects` over a day population it never named.
+   A short day is reduced COVERAGE, so it is ANNOTATED, not dropped (CLAUDE.md ∅, owner ruling
+   2026-09-17). The record carries `skipped` and `rows` and NO `csv`, so the caller cannot run a
+   detector over it, and the page counts it beside the refusals the worker already names. */
 function splitCgmByDay(csv) {
   var lines = (csv || '').split(/\r?\n/);
   if (lines.length < 3) return [];
@@ -371,7 +380,11 @@ function splitCgmByDay(csv) {
     .sort()
     .forEach(function (day) {
       var rows = byDay[day];
-      if (rows.length < 200) return; // need ~16h of 5-min readings for a stable daily CV
+      // need ~16h of 5-min readings for a stable daily CV; a shorter day is NAMED, never dropped
+      if (rows.length < CGM_DAY_MIN_ROWS) {
+        out.push({ day: day, skipped: 'short-day', rows: rows.length, floor: CGM_DAY_MIN_ROWS });
+        return;
+      }
       out.push({ day: day, n: rows.length, csv: header + '\n' + rows.join('\n') + '\n' });
     });
   return out;
@@ -529,6 +542,12 @@ function doJob(seed) {
       tgi = performance.now();
     if (pi.files.glucoCSV) {
       splitCgmByDay(pi.files.glucoCSV).forEach(function (d) {
+        /* A day the splitter refused carries its reason and its row count, and no detector runs
+           over it. The consumer filters on `d.cv != null`, so it contributes no measurement. */
+        if (d.skipped) {
+          perDay.push({ day: d.day, skipped: d.skipped, rows: d.rows, floor: d.floor });
+          return;
+        }
         try {
           var rg = runGluco(d.csv);
           if (rg && rg.score && rg.score.cv != null && isFinite(rg.score.cv)) perDay.push({ day: d.day, cv: rg.score.cv, mean: rg.score.mean });
@@ -565,15 +584,27 @@ function doJob(seed) {
       var gn = gtByN[nt.n];
       if (!gn || gn.t0Ms == null) {
         pulseC.push(rp);
+        /* ∅ Row CW-1 F5: this night left BOTH arms with no record, so the page joined over what
+           remained and named no population. The CGM arm needs a window to slice, and this night
+           declares none. The record carries that reason and no `score`, so the join still skips
+           it (`!g || g.mean == null`) while the page counts it. */
+        nocturnal.push({ n: nt.n, skipped: 'no-night-window' });
         return;
       }
       var sub = pc.files.glucoCSV ? sliceNocturnalCsv(pc.files.glucoCSV, gn.t0Ms, nt.cfg.durSec) : null;
-      if (!sub) return; // require BOTH rMSSD and a nocturnal glucose slice for a coupling row
+      if (!sub) {
+        // a coupling row needs BOTH arms; name which half is absent, and count it
+        nocturnal.push({ n: nt.n, skipped: pc.files.glucoCSV ? 'slice-refused' : 'no-cgm-stream' });
+        return;
+      }
       try {
         var rg = runGluco(sub);
         if (rg && rg.score && rg.score.mean != null && isFinite(rg.score.mean)) {
           pulseC.push(rp);
           nocturnal.push({ n: nt.n, score: { mean: rg.score.mean, cv: rg.score.cv, nHypo: rg.score.nHypo, winHypo: rg.score.winHypo, dawnSurge: rg.score.dawnSurge } });
+        } else {
+          // the detector ran and published no finite mean: a named refusal, never a silent drop
+          nocturnal.push({ n: nt.n, skipped: 'no-glucose-mean' });
         }
       } catch (e) {
         /* ∅ Same defect as the `iccpg` loop above: the night left `nocturnal` with no error and no
