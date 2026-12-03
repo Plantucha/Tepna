@@ -75790,6 +75790,115 @@
       }
     );
 
+    /* ════ PS-2 (Tern batch, decisions on board #7) — A5: a refused drop leaves a refusal line that names the
+       file and outlives the 9 s alert; a drop that refuses nothing clears it. A6: the measured counts on the
+       sidebar, the quality note and the validation Beats row carry an evidence disc. The refusal functions run
+       from the app's own source in a fake DOM; the drop wiring and the A6 call sites are read from the source. ════ */
+    group('PS-2 — a refused PpgDex drop keeps a refusal line, and the measured counts carry a disc', 'ppgdex-app · absence · badges · plant', function (T) {
+      var app = (env.sources || {})['ppgdex-app.js'] || '';
+      T.ok('ppgdex-app.js is wired into this lane', app.length > 0, 'env.sources has no ppgdex-app.js — every leg below would read nothing');
+      if (!app) return;
+      var a = app.indexOf('  function showRefusal('),
+        b = app.indexOf('  function showOK(');
+      T.ok('showRefusal and clearRefusal sit before showOK', a > 0 && b > a, 'a=' + a + ' b=' + b);
+      if (!(a > 0 && b > a)) return;
+      function fakeDom() {
+        var els = {},
+          order = [];
+        function mk(id) {
+          return {
+            id: id,
+            className: '',
+            textContent: '',
+            attrs: {},
+            setAttribute: function (k, v) {
+              this.attrs[k] = v;
+            }
+          };
+        }
+        var parent = {
+          insertBefore: function (el, ref) {
+            order.push([el.id, ref.id]);
+            els[el.id] = el;
+          }
+        };
+        els.deviceLine = mk('deviceLine');
+        els.deviceLine.parentNode = parent;
+        var doc = {
+          createElement: function () {
+            return mk('');
+          },
+          body: {
+            appendChild: function (el) {
+              order.push([el.id, 'body']);
+              els[el.id] = el;
+            }
+          }
+        };
+        return {
+          els: els,
+          order: order,
+          doc: doc,
+          $: function (id) {
+            return els[id] || null;
+          }
+        };
+      }
+      function lift(dom, sessions) {
+        return new Function('$', 'document', 'allSessions', app.slice(a, b) + 'return { showRefusal: showRefusal, clearRefusal: clearRefusal };')(dom.$, dom.doc, sessions);
+      }
+      var d1 = fakeDom(),
+        f1 = lift(d1, { 1: {} });
+      f1.showRefusal(['B_PPG.txt (no rows)']);
+      var line = d1.els.refusalLine;
+      T.ok('a refusal creates the line above the cards, before #deviceLine', !!line && d1.order.length === 1 && d1.order[0][1] === 'deviceLine', JSON.stringify(d1.order));
+      T.ok('the line names the refused file and its reason', !!line && /B_PPG\.txt \(no rows\)/.test(line.textContent), line && line.textContent);
+      T.ok('the line says the cards still show the earlier session', !!line && /cards below still show the earlier session/.test(line.textContent), line && line.textContent);
+      T.ok('the line is shown, and no timer hides it', !!line && /\bshow\b/.test(line.className) && !/setTimeout/.test(app.slice(a, b)), line && line.className);
+      f1.showRefusal(['C_PPG.txt']);
+      T.ok('a second refusal reuses the one line', d1.order.length === 1 && /C_PPG\.txt/.test(line.textContent) && !/B_PPG/.test(line.textContent), line.textContent);
+      f1.clearRefusal();
+      T.ok('clearRefusal hides and empties the line', !/\bshow\b/.test(line.className) && line.textContent === '', line.className + ' | ' + line.textContent);
+      var d2 = fakeDom(),
+        f2 = lift(d2, {});
+      f2.showRefusal(['X_PPG.txt']);
+      T.ok(
+        'CONTROL — with no session loaded, the line does not claim cards',
+        /No session is loaded/.test(d2.els.refusalLine.textContent) && !/cards below/.test(d2.els.refusalLine.textContent),
+        d2.els.refusalLine.textContent
+      );
+      f2.showRefusal([]);
+      T.ok('CONTROL — an empty list keeps the earlier line', /X_PPG\.txt/.test(d2.els.refusalLine.textContent), d2.els.refusalLine.textContent);
+      // the drop wiring — read from the source
+      var catchN = (app.match(/showErr\(e\.message \|\| String\(e\)\);\n\s+refused\.push\(pf\.name/g) || []).length;
+      T.eq('both per-file catch sites (parse, analyze) record the refused file', catchN, 2);
+      T.ok(
+        'a drop that refuses nothing clears the line; a drop that refuses a file sets it',
+        /if \(refused\.length \|\| museRefused\.length\) showRefusal\(refused\.concat\(museRefused\)\);\s*else if \(added\) clearRefusal\(\);/.test(app),
+        'the post-loop wiring is gone'
+      );
+      T.ok('a drop with no PPG file sets the line', /reportNoPPG\(skipped\);\s*showRefusal\(/.test(app), 'reportNoPPG is not followed by showRefusal');
+      T.ok('a Muse-only refusal sets the line', /showErr\('No PPG in ' \+ museRefused\.join\(', '\) \+ '\.'\);\s*showRefusal\(museRefused\);/.test(app), 'the Muse refusal does not set the line');
+      T.ok('Clear removes the line', /function clearAll\(\) \{\s*clearRefusal\(\);/.test(app), 'clearAll does not call clearRefusal');
+      // A6 — each measured count carries a disc, through a call the badge gates read
+      T.ok('the sidebar pulse rate carries the Pulse HR disc', /evBadge\('Pulse HR'\) \+\s*r\.dispHr/.test(app), 'no disc before r.dispHr');
+      T.ok('the sidebar analyzable share carries the % Analyzable disc', /evBadge\('% Analyzable'\) \+ r\.analyzablePct/.test(app), 'no disc before r.analyzablePct');
+      T.ok('the quality note count carries a measured disc', /MetricRegistry\.badge\('measured', '[^']+'\)\}\$\{r\.nCorrected\} of/.test(app), 'no disc before r.nCorrected');
+      T.ok(
+        'the quality note motion index carries the Mean motion idx disc',
+        /m\.meanMotionIndex != null \? evBadge\('Mean motion idx'\) : ''\}\$\{m\.meanMotionIndex != null \? m\.meanMotionIndex :/.test(app),
+        'no disc before m.meanMotionIndex'
+      );
+      T.ok('the validation Beats row carries a measured disc', /<td>Beats\$\{MetricRegistry\.badge\('measured', '[^']+'\)\}<\/td>/.test(app), 'the Beats cell is bare');
+      var R = env.PpgRegistry;
+      if (R && env.MetricRegistry) {
+        ['Pulse HR', '% Analyzable', 'Mean motion idx'].forEach(function (l) {
+          var h = R.badgeForLabel(l, false);
+          T.ok('the label ' + l + ' resolves to a registered measured disc, not the fallback', /ev-measured/.test(h), h);
+        });
+      } else T.ok('PpgRegistry and MetricRegistry reach this lane', false, 'the three label legs did not run');
+    });
+
     /* ════ AUDIT-K — the PpgDex APP filename-stamp was the LONE unanchored sibling. ppgdex-app.js:fnameStampMs
      computes each dropped file's `.stampMs` — the reference the companion pick (pickNearestByStamp) uses. Its
      old regex `/(\d{4})(\d{2})(\d{2})_…/` was UNANCHORED with no `20\d{2}` year floor, so on an ALL-DIGIT

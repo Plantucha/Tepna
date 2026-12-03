@@ -118,6 +118,7 @@ import { PPGUI } from './ppgdex-render.js';
     if (!files.length) return;
     progress(6, 'Reading ' + files.length + ' file' + (files.length > 1 ? 's' : '') + '…');
     const museRefused = []; // a Muse recording that answered no PPG, named in the result line
+    const refused = []; // PS-2 A5: each file this drop refused, named on the refusal line
     const readPlain = (f) => f.text().then((text) => ({ name: f.name, text, kind: classify(f.name), stampMs: fnameStampMs(f.name) }));
     Promise.all(files.filter((f) => !MUSE_RAW_RE.test(f.name)).map(readPlain))
       .then(async (parsed) => {
@@ -131,6 +132,7 @@ import { PPGUI } from './ppgdex-render.js';
         }
         if (!parsed.length && museRefused.length) {
           showErr('No PPG in ' + museRefused.join(', ') + '.');
+          showRefusal(museRefused);
           progress(0, '');
           return;
         }
@@ -179,6 +181,7 @@ import { PPGUI } from './ppgdex-render.js';
           showOK('Ignored ' + plan.hr.length + ' Polar `*_HR.txt` device-HR file' + (plan.hr.length > 1 ? 's' : '') + ' — PpgDex analyzes the raw PPG waveform; drop the matching `*_PPG.txt`.');
         if (!ppgFiles.length) {
           reportNoPPG(skipped);
+          showRefusal(skipped.length ? skipped.map((x) => x.name) : files.map((x) => x.name));
           progress(0, '');
           return;
         }
@@ -207,6 +210,7 @@ import { PPGUI } from './ppgdex-render.js';
                 : DSP.parsePPG(pf.text);
           } catch (e) {
             showErr(e.message || String(e));
+            refused.push(pf.name + ' (' + (e.message || String(e)) + ')');
             continue;
           }
           rec.source = 'file';
@@ -266,6 +270,7 @@ import { PPGUI } from './ppgdex-render.js';
             if (muse) r.opticalDevice = 'Muse';
           } catch (e) {
             showErr(e.message || String(e));
+            refused.push(pf.name + ' (' + (e.message || String(e)) + ')');
             continue;
           }
           const key = r.t0Ms != null ? String(r.t0Ms) : 'nodate_' + pf.name;
@@ -274,6 +279,9 @@ import { PPGUI } from './ppgdex-render.js';
           addedKeys.push(key);
           added++;
         }
+        /* PS-2 A5 — a refusal outlives the 9 s alert. The line stays until a drop refuses nothing. */
+        if (refused.length || museRefused.length) showRefusal(refused.concat(museRefused));
+        else if (added) clearRefusal();
         if (added) {
           /* Show the LONGEST session of this drop, not the last one parsed. A night handed over with
              its next-morning fragment parsed the 3-min fragment last, so the overnight recording sat
@@ -314,6 +322,7 @@ import { PPGUI } from './ppgdex-render.js';
       })
       .catch((e) => {
         showErr(e.message || String(e));
+        showRefusal(files.map((x) => x.name + ' (' + (e.message || String(e)) + ')'));
         progress(0, '');
       });
   }
@@ -386,11 +395,12 @@ import { PPGUI } from './ppgdex-render.js';
       ' Hz<br>' +
       r.nPulses.toLocaleString() +
       ' pulses · ' +
+      evBadge('Pulse HR') +
       r.dispHr +
       ' bpm · ' +
       (r.durSec >= 3600 ? (r.durSec / 3600).toFixed(1) + ' h' : (r.durSec / 60).toFixed(1) + ' min') +
       '<br>' +
-      (pctAbsent(r.analyzablePct) ? 'analyzable not scored — no beats detected' : r.analyzablePct + '% analyzable');
+      (pctAbsent(r.analyzablePct) ? 'analyzable not scored — no beats detected' : evBadge('% Analyzable') + r.analyzablePct + '% analyzable');
   }
 
   function updateScopeReadout(view, fs, N, secAt) {
@@ -704,7 +714,7 @@ import { PPGUI } from './ppgdex-render.js';
       <div class="q-stat"><div class="q-val ${sqiCls(r, 0.7, 0.5)}">${sqiTxt(r)}</div><div class="q-lbl">Mean SQI${evBadge('Mean SQI')}</div><div class="q-sub">${sqiAbsent(r) ? 'no beats detected' : '→ Ganglior conf'}</div></div>
       ${r.ledAgreementPct != null ? `<div class="q-stat"><div class="q-val ${r.ledAgreementPct >= 90 ? 'ok' : r.ledAgreementPct >= 75 ? 'warn' : 'bad'}">${r.ledAgreementPct}%</div><div class="q-lbl">3-LED agree${evBadge('LED agreement')}</div><div class="q-sub">${r.ledAgree3of3Pct != null ? r.ledAgree3of3Pct + '% all-3' : 'optical consensus'}</div></div>` : ''}
     </div>
-    <div class="q-note">Per-pulse SQI = template cross-correlation against the median pulse × the <b>ACC+GYRO motion gate</b>. PPIs &gt;20% off the local median (Malik) are corrected; ${r.nCorrected} of ${r.nPulses.toLocaleString()} fixed. ${m && m.hasData ? `Motion bursts (accel-magnitude variance + gyro magnitude, resampled to the PPG base) <b>down-weight</b> pulses — wrist PPG's signature quality channel that OxyDex/ECGDex don't have. Mean motion index ${m.meanMotionIndex != null ? m.meanMotionIndex : '— (no inertial coverage)'}.` : '<b>No ACC/GYRO loaded</b> — motion gating skipped; load the companion files for the full quality channel.'} SQI feeds the <b>conf</b> of every Ganglior event.</div>
+    <div class="q-note">Per-pulse SQI = template cross-correlation against the median pulse × the <b>ACC+GYRO motion gate</b>. PPIs &gt;20% off the local median (Malik) are corrected; ${MetricRegistry.badge('measured', 'Malik-corrected pulse intervals — a direct count over the detected pulses')}${r.nCorrected} of ${r.nPulses.toLocaleString()} fixed. ${m && m.hasData ? `Motion bursts (accel-magnitude variance + gyro magnitude, resampled to the PPG base) <b>down-weight</b> pulses — wrist PPG's signature quality channel that OxyDex/ECGDex don't have. Mean motion index ${m.meanMotionIndex != null ? evBadge('Mean motion idx') : ''}${m.meanMotionIndex != null ? m.meanMotionIndex : '— (no inertial coverage)'}.` : '<b>No ACC/GYRO loaded</b> — motion gating skipped; load the companion files for the full quality channel.'} SQI feeds the <b>conf</b> of every Ganglior event.</div>
     ${r.ledSeries && r.ledSeries.length && UI.ledRibbon ? `<div class="mini-h" style="margin-top:14px">${evBadge('LED agreement')}3-LED agreement ribbon <span class="mini-sub">green 3/3 · amber 2/3 (kept) · red 1/3 (dropped) · ref ch${r.channel}</span></div>${UI.ledRibbon(r.ledSeries, { W: 680, H: 120 })}<div class="q-note" style="margin-top:4px">The Polar Sense streams 3 optical channels; a beat is kept only when <b>≥2 of 3</b> place a systolic peak within ±50 ms (optical bSQI) — single-LED beats are <b>dropped, not median-filled</b> (${r.nDroppedBeats || 0} dropped this session). Low-agreement spans line up with the motion / poor-perfusion windows.</div>` : ''}`;
     const _sq = _sqObject(r);
     _sqSet('sqTableCard', UI.sqTable(_sq.sq, _sq.why));
@@ -1012,7 +1022,7 @@ import { PPGUI } from './ppgdex-render.js';
       const nPill = Math.abs(v.nSelf - v.nDevice) / v.nDevice < 0.03 ? `<span class="pill pill-green">match</span>` : `<span class="pill pill-yellow">check</span>`;
       body = `<table class="data-table">
       <tr><th>Metric</th><th>Self (waveform)</th><th>Firmware</th><th>Δ</th><th>Verdict</th></tr>
-      <tr><td>Beats</td><td class="mono">${v.nSelf}</td><td class="mono">${v.nDevice}</td><td class="mono dim">${((100 * Math.abs(v.nSelf - v.nDevice)) / v.nDevice).toFixed(1)}%</td><td>${nPill}</td></tr>
+      <tr><td>Beats${MetricRegistry.badge('measured', 'Beat counts — self from the waveform, firmware from the device file; each a direct count')}</td><td class="mono">${v.nSelf}</td><td class="mono">${v.nDevice}</td><td class="mono dim">${((100 * Math.abs(v.nSelf - v.nDevice)) / v.nDevice).toFixed(1)}%</td><td>${nPill}</td></tr>
       <tr><td>Mean PPI${evBadge('Mean PPI')}</td><td class="mono">${v.selfMean} ms</td><td class="mono">${v.devMean} ms</td>${cell(v.dMean)}<td>${v.dMean < 2 ? `<span class="pill pill-green">match</span>` : `<span class="pill pill-yellow">drift</span>`}</td></tr>
       <tr><td>rMSSD${evBadge('rMSSD')}</td><td class="mono">${v.selfRMSSD} ms</td><td class="mono">${v.devRMSSD} ms</td>${cell(v.dRMSSD)}<td>${pill(v.dRMSSD, 5, 12)}</td></tr>
       <tr><td>SDNN${evBadge('SDNN')}</td><td class="mono">${v.selfSDNN} ms</td><td class="mono">${v.devSDNN} ms</td>${cell(v.dSDNN)}<td>${pill(v.dSDNN, 5, 12)}</td></tr>
@@ -1650,6 +1660,7 @@ import { PPGUI } from './ppgdex-render.js';
   }
 
   function clearAll() {
+    clearRefusal();
     allSessions = {};
     activeKey = null;
     if (SCOPE) {
@@ -1688,6 +1699,32 @@ import { PPGUI } from './ppgdex-render.js';
     a.textContent = '⚠ ' + msg;
     clearTimeout(a._t);
     a._t = setTimeout(() => a.classList.remove('show'), 9000);
+  }
+  /* PS-2 A5 (Tern batch, decision on board #7) — a refused drop used to leave the earlier session's
+     cards on the page with no mark, and its only notice was the 9 s alert. A reader who looked up after
+     10 s saw the first file's cards and took them for the second file. The refusal line names each
+     refused file and stays above the cards until a drop refuses nothing. The cards stay, because they
+     still describe the session the switcher names. .textContent only: a name or a reason is file-derived. */
+  function showRefusal(names) {
+    if (!names || !names.length) return;
+    let el = $('refusalLine');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'refusalLine';
+      el.setAttribute('role', 'status');
+      const anchor = $('deviceLine');
+      if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(el, anchor);
+      else document.body.appendChild(el);
+    }
+    el.className = 'alert err show';
+    el.textContent = '⚠ Refused: ' + names.join(', ') + '.' + (Object.keys(allSessions).length ? ' The cards below still show the earlier session, not the refused file.' : ' No session is loaded.');
+  }
+  function clearRefusal() {
+    const el = $('refusalLine');
+    if (el) {
+      el.className = 'alert';
+      el.textContent = '';
+    }
   }
   function showOK(msg) {
     const a = $('alert');
