@@ -12736,7 +12736,9 @@
         T.eq('the timeline legend carries a disc on each of its 4 entries (node lanes, apnea markers, overlap window, tick-height rule)', tlLeg.length, 4);
         T.eq('…and no legend entry is left bare', (tl.match(/<span class="tl-leg">/g) || []).length, tlLeg.length);
         T.ok('the timeline axis never falls back to now()', tl.indexOf('Date.now(') < 0, '§2.6 — a fabricated axis is indistinguishable from a measured one');
-        T.ok('…and refuses with the empty state when no bound exists', /if \(t0 == null \|\| t1 == null\) \{[\s\S]{0,260}emptyState\(/.test(tl), 'the refusal arm moved — re-read §2.6');
+        /* ID-1 widened the window from 260: the arm now picks its sentence into `_sub` first, because an
+           undeclared end reads as an unknown window and the reader states which half it lacks. */
+        T.ok('…and refuses with the empty state when no bound exists', /if \(t0 == null \|\| t1 == null\) \{[\s\S]{0,700}emptyState\(/.test(tl), 'the refusal arm moved — re-read §2.6');
         var gm = tl.match(/if \(!\((typeof e\.tMs === 'number' && isFinite\(e\.tMs\))\)\) return;/);
         T.ok('the event loop holds the finiteness guard', !!gm, 'without it one null-stamped event nulls the whole axis');
         if (gm) {
@@ -15520,6 +15522,299 @@
       });
       var ov = OV(pulse, ecg);
       T.ok('sparse PulseDex now overlaps spanning ECG (not excluded)', !!ov && ov.overlapMin === 5, ov && 'overlapMin=' + ov.overlapMin);
+    });
+
+    /* ════════════════════════════════════════════════════════════════════════════════════════════
+       ID-1 (Tern batch 84, board #11745) — the six rows of the Shrike absence read on
+       `integrator-dsp.js` + `integrator-render.js`. Each row is driven through the REAL adapter and
+       the REAL fusion, so a leg fails on the shipped path and not on a re-implementation of it.
+       §5 of that report names one test gap per row, and these are those gaps.
+       ════════════════════════════════════════════════════════════════════════════════════════════ */
+    group('Integrator ∅ — an unknown end, a cross-night join and a measured zero each say what they are (ID-1)', 'integrator-dsp · integrator-render · absence · §∅', function (T) {
+      var A = env.adaptEnvelopeNode,
+        RW = env.recWindow,
+        OV = env.overlapInterval,
+        I = env.IntegratorDSP;
+      if (typeof A !== 'function' || typeof RW !== 'function' || !I || typeof I.runFusion !== 'function') {
+        T.skip('adaptEnvelopeNode + recWindow + IntegratorDSP.runFusion available', 'not wired in this lane');
+        return;
+      }
+      var D1 = U(2026, 4, 1, 22, 0, 0),
+        D8 = U(2026, 4, 8, 22, 0, 0),
+        HR = 3600000;
+      var ev = function (node, tMs) {
+        return [{ t: '22:00:10', tMs: tMs + 10000, impulse: 'x', node: node, conf: 0.8 }];
+      };
+
+      /* ── M1 · an export with no events and no declared end ───────────────────────────────────── */
+      var noEnd = A({ schema: { node: 'MotionDex' }, recording: { startEpochMs: D1 }, ganglior_events: [] }, 'MotionDex', 'm.json')[0];
+      T.eq('M1 recipe · the envelope is dated, which is what makes the end the only absence', noEnd && noEnd.t0Ms, D1);
+      T.eq('M1 · an envelope with no events and no declared end keeps endMs null, never the start', noEnd.endMs, null);
+      T.eq('M1 · …so the window is UNKNOWN rather than a zero-length point at 22:00', RW(noEnd), null);
+      var declEnd = A({ schema: { node: 'MotionDex' }, recording: { startEpochMs: D1, durationMin: 480 }, ganglior_events: [] }, 'MotionDex', 'm2.json')[0];
+      T.eq('M1 CONTROL · a DECLARED length still answers, with no event to carry it', (RW(declEnd).endMs - RW(declEnd).startMs) / 60000, 480);
+      T.eq(
+        'M1 CONTROL · an explicitly declared zero length is still a window, and still zero',
+        (function () {
+          var w = RW({ t0Ms: D1, endMs: D1, events: [] });
+          return w && w.endMs - w.startMs;
+        })(),
+        0
+      );
+
+      var ecg8 = A(
+        {
+          schema: { node: 'ECGDex' },
+          recording: { startEpochMs: D1, durationMin: 480 },
+          quality: { analyzablePct: 95 },
+          hrv: { time: { rmssd: 40, sdnn: 58 } },
+          ganglior_events: ev('ECGDex', D1)
+        },
+        'ECGDex',
+        'e.json'
+      )[0];
+      var fus = I.runFusion([noEnd, ecg8], {});
+      var unk = (fus.window && fus.window.nodesEndUnknown) || [];
+      T.eq('M1 · the fusion lists the end-unknown record, and lists one', unk.length, 1);
+      T.eq('M1 · …under its own named reason', unk[0] && unk[0].reason, 'end-unknown');
+      T.ok('M1 · …and the entry names the node', !!(unk[0] && /^MotionDex/.test(unk[0].node)), JSON.stringify(unk[0]));
+      T.eq('M1 · the 8 h ECGDex is NOT reported as overlapping nothing: it was measured against nothing', JSON.stringify(fus.window.nodesExcluded), '[]');
+      var card = (fus.nodes || []).filter(function (n) {
+        return n.node === 'MotionDex';
+      })[0];
+      T.eq('M1 · the node card says why it carries no window', card && card.windowReason, 'end-unknown');
+      T.eq(
+        'M1 · …and the card for the record that HAS one gains no such key',
+        (function () {
+          var c = (fus.nodes || []).filter(function (n) {
+            return n.node === 'ECGDex';
+          })[0];
+          return c && c.windowReason === undefined;
+        })(),
+        true
+      );
+      var xp = I.buildFusionExport([noEnd, ecg8], fus);
+      T.eq('M1 · the export projection carries the list, so a consumer can read the reason', (xp.window.nodesEndUnknown || []).length, 1);
+      /* The renderer reads the same two fields rather than re-deriving them, and the hero must not
+         keep asserting a non-overlap it never measured. Source-mirror legs: the DOM lane cannot run
+         here, and these are the exact strings that lane renders. */
+      var rsrc = (env.sources || {})['integrator-render.js'] || '';
+      T.ok('M1 · the hero reads nodesEndUnknown', /nodesEndUnknown/.test(rsrc), 'the render never names the reason');
+      T.ok('M1 · …and names the reason to the reader', /Overlap unknown \(end-unknown\)/.test(rsrc), 'the reason string is absent');
+      T.ok('M1 · the pair card prints "end unknown" for the missing bound, not a question mark', /'end unknown'/.test(rsrc), 'the pair card still prints ?');
+
+      /* ── M2 · two sibling fusions must not join two nights ───────────────────────────────────── */
+      var finger = function (t0, opt) {
+        opt = opt || {};
+        return A(
+          {
+            schema: { node: 'PpgDex' },
+            recording: { startEpochMs: t0, durationMin: opt.durationMin != null ? opt.durationMin : 480, site: 'finger' },
+            hrv: { time: { rmssd: 42.1, sdnn: opt.sdnn, sdnnRobust: opt.sdnnRobust, hr: 58 } },
+            apnea: { cvhrIndex: opt.cvhr != null ? opt.cvhr : 12.4 },
+            ganglior_events: ev('PpgDex', t0)
+          },
+          'PpgDex',
+          'p.json'
+        )[0];
+      };
+      var ring = function (t0, meanHr, durationMin) {
+        return A(
+          {
+            schema: { node: 'OxyDex' },
+            recording: { startEpochMs: t0, durationMin: durationMin != null ? durationMin : 480 },
+            stats: { meanHr: meanHr },
+            hrv: { rmssd: 1.8, hrSdnn: 3.2 },
+            ganglior_events: ev('OxyDex', t0)
+          },
+          'OxyDex',
+          'o.json'
+        )[0];
+      };
+      var f1 = finger(D1, { sdnnRobust: 55 });
+      T.eq('M2 recipe · the finger leg carries the ms-HRV the block re-sources', f1.summary.rmssdMs, 42.1);
+      T.eq('M2 · a finger waveform and a ring night SEVEN DAYS apart are not one session, so no HRV is re-sourced', I.fuseHrvResource([f1, ring(D8, 61)]), null);
+      var okRes = I.fuseHrvResource([f1, ring(D1, 61)]);
+      T.ok('M2 CONTROL · the same two on ONE night still publish the re-sourced HRV', !!(okRes && okRes.resourced.rmssd.value === 42.1), JSON.stringify(okRes && okRes.resourced));
+      T.eq('M2 · …and the block says the overlap was measured', okRes && okRes.overlapVerified, true);
+      T.eq('M2 · …with the minutes it measured', okRes && okRes.overlapMin, 480);
+      var two = I.fuseHrvResource([f1, ring(D1, 61, 60), ring(D1, 70, 480)]);
+      T.eq('M2 · with two eligible rings the LARGEST overlap wins, not the first loaded', two && two.bridge.meanHr, 70);
+      var twoRev = I.fuseHrvResource([ring(D1, 70, 480), ring(D1, 61, 60), f1]);
+      T.eq('M2 · …and the load order cannot change the answer', twoRev && twoRev.bridge.meanHr, 70);
+      T.eq('M2 · …nor the minutes it reports', twoRev && twoRev.overlapMin, 480);
+      T.eq('M2 · a cross-night CVHR corroboration is refused the same way', I.fuseCvhrCorroboration([f1, ring(D8, 61)]), null);
+      var cv = I.fuseCvhrCorroboration([f1, ring(D1, 61)]);
+      T.eq('M2 CONTROL · one night publishes the finger-PPI CVHR', cv && cv.cvhrIndex, 12.4);
+      T.eq('M2 · …and names the overlap it verified', cv && cv.overlapVerified, true);
+      var ecgOther = A(
+        {
+          schema: { node: 'ECGDex' },
+          recording: { startEpochMs: D8, durationMin: 480 },
+          quality: { analyzablePct: 95 },
+          apnea: { cvhrIndex: 22 },
+          hrv: { time: { rmssd: 40, sdnn: 58 } },
+          ganglior_events: ev('ECGDex', D8)
+        },
+        'ECGDex',
+        'e8.json'
+      )[0];
+      T.eq('M2 recipe · the other-night ECG does carry a cardiac CVHR, so the refusal below is about the NIGHT', ecgOther.summary.cvhrIndex, 22);
+      var cvX = I.fuseCvhrCorroboration([f1, ring(D1, 61), ecgOther]);
+      T.eq('M2 · a corroborator from another night corroborates nothing', (cvX && cvX.corroborators.length) || 0, 0);
+      T.eq('M2 · …it is named as excluded, with its reason', cvX && cvX.corroboratorsExcluded && cvX.corroboratorsExcluded[0].reason, 'no-overlap');
+      T.ok('M2 · …and the note publishes no gap across the week', !/Δ/.test((cvX && cvX.note) || ''), (cvX && cvX.note) || '');
+      var ecgSame = A(
+        {
+          schema: { node: 'ECGDex' },
+          recording: { startEpochMs: D1, durationMin: 480 },
+          quality: { analyzablePct: 95 },
+          apnea: { cvhrIndex: 14 },
+          hrv: { time: { rmssd: 40, sdnn: 58 } },
+          ganglior_events: ev('ECGDex', D1)
+        },
+        'ECGDex',
+        'e1.json'
+      )[0];
+      var cvOk = I.fuseCvhrCorroboration([f1, ring(D1, 61), ecgSame]);
+      T.eq('M2 CONTROL · a corroborator on the SAME night is still corroborated', cvOk && cvOk.corroborators.length, 1);
+      T.eq('M2 CONTROL · …and the excluded list is null, which says none was dropped', cvOk && cvOk.corroboratorsExcluded, null);
+      T.eq('M2 CONTROL · …and the gap against it is measured', cvOk && cvOk.corroborators[0].gapPerH, 1.6);
+
+      /* ── I1 · the re-sourced note never prints the word null ─────────────────────────────────── */
+      var noSdnn = I.fuseHrvResource([finger(D1, {}), ring(D1, 61)]);
+      T.eq('I1 · an absent SDNN stays null in the structured field', noSdnn && noSdnn.resourced.hrVarSd.value, null);
+      T.ok('I1 · …and the note drops the clause rather than printing "null ms"', !/null/.test((noSdnn && noSdnn.note) || ''), (noSdnn && noSdnn.note) || '');
+      T.ok('I1 · …so the sentence names no SDNN at all', !/SDNN/.test((noSdnn && noSdnn.note) || ''), (noSdnn && noSdnn.note) || '');
+      T.ok(
+        'I1 CONTROL · a finger leg WITH an SDNN still states it, in the same clause as before',
+        /RMSSD 42\.1 ms \/ SDNN\(robust\) 55 ms is the RE-SOURCED/.test((okRes && okRes.note) || ''),
+        (okRes && okRes.note) || ''
+      );
+
+      /* ── L2 · the minutes and the bounds come from one frame ─────────────────────────────────── */
+      var zoned = function (node, off) {
+        return A(
+          {
+            schema: { node: node },
+            recording: { startEpochMs: D1, durationMin: 480, offsetMin: off },
+            quality: { analyzablePct: 95 },
+            hrv: { time: { rmssd: 40, sdnn: 58 } },
+            ganglior_events: ev(node, D1)
+          },
+          node,
+          node + '.json'
+        )[0];
+      };
+      var za = zoned('OxyDex', 0),
+        zb = zoned('ECGDex', -60);
+      var ovz = OV(za, zb);
+      T.eq('L2 recipe · the two records declare DIFFERENT zone offsets', [za.offsetMin, zb.offsetMin].join(','), '0,-60');
+      T.eq('L2 · the aligned overlap is 420 min', ovz && ovz.overlapMin, 420);
+      T.eq('L2 · …and the returned bounds span those same 420 min, not 480', ovz && (ovz.endMs - ovz.startMs) / 60000, 420);
+      T.eq('L2 · …on the real-instant basis that produced them', ovz && ovz.basis, 'utc-instant');
+      T.eq('L2 · …reported in the first record own wall-clock frame', ovz && ovz.startMs, D1 + HR);
+      var ovp = OV(zoned('OxyDex', 0), zoned('ECGDex', 0));
+      T.eq('L2 CONTROL · two equal offsets keep the wall-clock answer, span and minutes agreeing', ovp && [ovp.overlapMin, (ovp.endMs - ovp.startMs) / 60000].join(','), '480,480');
+      T.eq('L2 CONTROL · …and the basis stays wall-clock', ovp && ovp.basis, 'wall-clock');
+
+      /* ── L3 · a quiet chest strap that measured HR is still the authority ────────────────────── */
+      var eps = [];
+      for (var k = 0; k < 20; k++) eps.push({ tMin: k * 5, hr: 61 + (k % 3) });
+      var quietEcg = A(
+        {
+          schema: { node: 'ECGDex' },
+          recording: { startEpochMs: D1, durationMin: 480 },
+          quality: { analyzablePct: 95 },
+          hrv: { time: { rmssd: 30, sdnn: 40 } },
+          timeseries: { epochs: eps },
+          ganglior_events: []
+        },
+        'ECGDex',
+        'q.json'
+      )[0];
+      var ppgEv = A(
+        {
+          schema: { node: 'PpgDex' },
+          recording: { startEpochMs: D1, durationMin: 480, site: 'wrist' },
+          hrv: { time: { rmssd: 35, sdnn: 45, hr: 64 } },
+          ganglior_events: ev('PpgDex', D1)
+        },
+        'PpgDex',
+        'pe.json'
+      )[0];
+      T.eq('L3 recipe · the chest record scored NO event', quietEcg.nEvents, 0);
+      var hs = I.runFusion([quietEcg, ppgEv], {}).hrSource;
+      T.eq('L3 · a chest ECG that measured HR and scored no event is still the HR authority', hs && hs.node, 'ECGDex');
+      T.eq('L3 · …so the fusion reports no fallback', hs && hs.fellBack, false);
+      T.ok('L3 · …and the note calls it the primary authority', /primary authority/.test((hs && hs.note) || ''), (hs && hs.note) || '');
+      T.eq('L3 · …and both nodes stay available to the reader', (hs && hs.available.join(',')) || '', 'ECGDex,PpgDex');
+      var muteEcg = A(
+        {
+          schema: { node: 'ECGDex' },
+          recording: { startEpochMs: D1, durationMin: 480 },
+          quality: { analyzablePct: 95 },
+          hrv: { time: { rmssd: 30, sdnn: 40 } },
+          ganglior_events: []
+        },
+        'ECGDex',
+        'mu.json'
+      )[0];
+      var hs2 = I.runFusion([muteEcg, ppgEv], {}).hrSource;
+      T.eq('L3 CONTROL · a chest record with no event AND no HR still falls back', hs2 && hs2.node, 'PpgDex');
+      T.ok('L3 CONTROL · …and the note names the absence it found', /Chest ECG unavailable/.test((hs2 && hs2.note) || ''), (hs2 && hs2.note) || '');
+
+      /* ── L1 · two sources that both measured zero WERE compared ───────────────────────── */
+      var FC = env.fuseHRVConsensus;
+      if (typeof FC !== 'function') {
+        T.skip('fuseHRVConsensus available', 'not wired in this lane');
+        return;
+      }
+      var hrvNode = function (node, rm, sd) {
+        var time = { rmssd: rm };
+        if (sd != null) time.sdnn = sd;
+        return A(
+          {
+            schema: { node: node },
+            recording: { startEpochMs: D1, durationMin: 480, site: node === 'PpgDex' ? 'wrist' : undefined },
+            quality: { analyzablePct: 95 },
+            hrv: { time: time },
+            ganglior_events: ev(node, D1)
+          },
+          node,
+          node + '.json'
+        )[0];
+      };
+      var zeros = FC([hrvNode('ECGDex', 0, 0), hrvNode('PulseDex', 0, 0)], 1000);
+      var zblk = zeros && zeros.blocks && zeros.blocks[0];
+      T.eq(
+        'L1 recipe · both sources carried the metric, and both read zero',
+        zblk &&
+          JSON.stringify(
+            zblk.rmssd.values.map(function (o) {
+              return o.v;
+            })
+          ),
+        '[0,0]'
+      );
+      T.eq('L1 · two sources that both measured RMSSD 0 publish a divergence of 0, never null', zblk && zblk.rmssd.divergencePct, 0);
+      T.eq('L1 · …with no refusal reason, because nothing was refused', zblk && zblk.rmssd.divergenceReason, null);
+      T.eq('L1 · …so the block is comparable and says the sources agree', zblk && zblk.qc, 'agreement');
+      T.eq('L1 · …and the metric that carries the divergence is named', zblk && zblk.divergenceMetric, 'RMSSD');
+      T.ok('L1 · …and the note no longer states a cause that is false', !/nothing could be compared/.test((zblk && zblk.note) || ''), (zblk && zblk.note) || '');
+      /* Three sources, two measuring zero and one not: the median is 0 and the spread is real, which
+         is the arm with no denominator. OxyDex cannot be the third — it carries no RMSSD into this
+         consensus by design. */
+      var zmed = FC([hrvNode('ECGDex', 0, null), hrvNode('PulseDex', 0, null), hrvNode('PpgDex', 6, null)], 1000);
+      var zm = zmed && zmed.blocks && zmed.blocks[0];
+      T.eq('L1 · a SPREAD over a zero median has no denominator, so the percentage stays null', zm && zm.rmssd.divergencePct, null);
+      T.eq('L1 · …and names the reason it has none', zm && zm.rmssd.divergenceReason, 'zero-median');
+      T.eq('L1 · …which the block repeats, so a consumer need not open the metric', zm && zm.divergenceReason, 'zero-median');
+      T.ok('L1 · …and the note names it rather than claiming no metric was shared', /zero-median/.test((zm && zm.note) || ''), (zm && zm.note) || '');
+      var ord = FC([hrvNode('ECGDex', 30, 40), hrvNode('PulseDex', 40, 50)], 1000);
+      var ob = ord && ord.blocks && ord.blocks[0];
+      T.eq('L1 CONTROL · ordinary values keep the published divergence, to the point', ob && ob.rmssd.divergencePct, 29);
+      T.eq('L1 CONTROL · …and carry no reason beside it', ob && ob.rmssd.divergenceReason, null);
     });
 
     /* ════ 5 · INTEGRATOR HRV consensus quality gate (#5) ════ */
@@ -142256,7 +142551,11 @@
               return x.replace(/.*>/, '');
             });
           };
-          var rec0 = { node: 'oxydex', file: 'a', events: [], t0Ms: Date.UTC(2026, 0, 1, 22, 0, 0) };
+          /* M1 (Tern #11745) — THE RECORD NOW DECLARES ITS ZERO LENGTH. R6 is about an axis over a
+             window of zero width, and this record carried no `endMs` at all, which `recWindow` read as
+             a point at the start. An undeclared end is an UNKNOWN window today, not a zero-length one,
+             so the leg states the end it means to test. The new group below pins the other arm. */
+          var rec0 = { node: 'oxydex', file: 'a', events: [], t0Ms: Date.UTC(2026, 0, 1, 22, 0, 0), endMs: Date.UTC(2026, 0, 1, 22, 0, 0) };
           T.eq('integrator R6 · a zero-length window opens a one-HOUR axis (22:00 to 23:00), not one minute', axis(rec0), ['22:00', '22:30', '23:00']);
           /* IR-3 (A7, Tern batch 73) — THE TICK HEIGHT IS A MEASUREMENT DRAWN AS A GLYPH. The
              legend now states the height rule, and the entry leads with the disc that grades the
