@@ -12725,9 +12725,12 @@
       if (tlBody) {
         var tl = stripC(tlBody);
         /* GAP-1 (Shrike item 41): the timeline draws three series and each legend entry must carry a disc.
-           Counted on the legend site, so a fourth series added without one is not hidden by the others. */
-        var tlLeg = tl.match(/<span class="tl-leg">'\s*\+\s*(?:TL_EV_MEASURED\(\)|evBadge\('confirmed_apnea'\))\s*\+/g) || [];
-        T.eq('the timeline legend carries a disc on each of its 3 series (node lanes, apnea markers, overlap window)', tlLeg.length, 3);
+           Counted on the legend site, so a fourth series added without one is not hidden by the others.
+           IR-3 (A7) added the FOURTH entry, the tick-height rule. It is a scale rather than a series,
+           and it carries `TL_EV_CONF()`, the disc that grades the stated confidence of the emitting
+           node. A fifth entry with no disc still reds the bare leg below. */
+        var tlLeg = tl.match(/<span class="tl-leg">'\s*\+\s*(?:TL_EV_MEASURED\(\)|TL_EV_CONF\(\)|evBadge\('confirmed_apnea'\))\s*\+/g) || [];
+        T.eq('the timeline legend carries a disc on each of its 4 entries (node lanes, apnea markers, overlap window, tick-height rule)', tlLeg.length, 4);
         T.eq('…and no legend entry is left bare', (tl.match(/<span class="tl-leg">/g) || []).length, tlLeg.length);
         T.ok('the timeline axis never falls back to now()', tl.indexOf('Date.now(') < 0, '§2.6 — a fabricated axis is indistinguishable from a measured one');
         T.ok('…and refuses with the empty state when no bound exists', /if \(t0 == null \|\| t1 == null\) \{[\s\S]{0,260}emptyState\(/.test(tl), 'the refusal arm moved — re-read §2.6');
@@ -140048,6 +140051,34 @@
           };
           var rec0 = { node: 'oxydex', file: 'a', events: [], t0Ms: Date.UTC(2026, 0, 1, 22, 0, 0) };
           T.eq('integrator R6 · a zero-length window opens a one-HOUR axis (22:00 to 23:00), not one minute', axis(rec0), ['22:00', '22:30', '23:00']);
+          /* IR-3 (A7, Tern batch 73) — THE TICK HEIGHT IS A MEASUREMENT DRAWN AS A GLYPH. The
+             legend now states the height rule, and the entry leads with the disc that grades the
+             stated confidence of the emitting node. The entry rides `drewTick`, so a night that
+             drew no tick states no rule, exactly as A8 did for the overlap swatch. */
+          var tlHTML = function (rec) {
+            I.sb.__IR_T.renderTimeline([rec], {});
+            return I.doc.els.timeline.innerHTML;
+          };
+          var recTick = {
+            node: 'oxydex',
+            file: 'a',
+            events: [{ tMs: Date.UTC(2026, 0, 1, 22, 30, 0), impulse: 'desat', conf: 0.7 }],
+            t0Ms: Date.UTC(2026, 0, 1, 22, 0, 0),
+            endMs: Date.UTC(2026, 0, 1, 23, 0, 0)
+          };
+          var tlTick = tlHTML(recTick);
+          T.ok('integrator A7 · the legend names the height rule once a tick is drawn', /tick height and opacity = event conf/.test(tlTick), tlTick.replace(/<[^>]+>/g, '|').slice(0, 240));
+          T.ok(
+            'integrator A7 · …and that entry LEADS with the measured disc, never a bare caption',
+            /<span class="tl-leg"><span class="ev ev-measured"[^>]*><\/span>tick height and opacity = event conf<\/span>/.test(tlTick),
+            'measured disc(s) in the legend: ' + (tlTick.match(/ev-measured/g) || []).length
+          );
+          var tlEmpty = tlHTML(rec0);
+          T.ok(
+            'integrator A7 · a night that drew NO tick states no height rule',
+            !/tick height and opacity/.test(tlEmpty),
+            'height-rule mention(s) over an empty lane: ' + (tlEmpty.match(/tick height and opacity/g) || []).length
+          );
           var box = I.doc.getElementById('timeline');
           var svg = mkEl('svg'),
             zval = mkEl('zv'),
