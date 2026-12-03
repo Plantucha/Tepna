@@ -2162,6 +2162,57 @@ if (flag('--selftest')) {
     eq('one record per run · and the second call reaches the writer not at all', seen.join(','), 'a');
   }
 
+  /* ── ONE RING READBACK MEASURES NO DRIFT (Tern batch 38 T-1, batch 46 F1) ────────────────────
+     A planted sidecar with ONE offset read. Before the fix `driftS` read 0 (the read minus itself)
+     and the .dat cross-check graded the fit at an allowance of 0. The reader runs on real files in a
+     scratch dir, with a regex stamp parser standing in for DexClock. */
+  {
+    const tmp = mkdtempSync(join(os.tmpdir(), 'trio-rtclog-'));
+    const stub = {
+      parseTimestamp: (raw) => {
+        const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})$/.exec(String(raw).trim());
+        return m ? { tMs: Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]), offsetMin: null } : null;
+      }
+    };
+    const all = () => true;
+    const head = 'Phone timestamp;event;rtc_offset_s\n';
+    try {
+      const one = join(tmp, 'one');
+      const two = join(tmp, 'two');
+      const none = join(tmp, 'none');
+      for (const d of [one, two, none]) mkdirSync(d);
+      writeFileSync(join(one, 'X_RTCLOG.csv'), head + '2026-07-25 23:00:00;push;\n2026-07-26 01:00:00;read;-4.0\n');
+      writeFileSync(join(two, 'X_RTCLOG.csv'), head + '2026-07-25 23:00:00;read;-4.0\n2026-07-26 05:00:00;read;-5.5\n');
+      writeFileSync(join(none, 'X_RTCLOG.csv'), head + '2026-07-25 23:00:00;push;\n');
+      const r1 = readRingClockLog([one], all, stub);
+      eq('∅ ring clock · one offset read gives driftS null, never 0', r1.driftS, null);
+      eq('∅ ring clock · …and names why, with the word nightqc uses', r1.driftSReason, 'single-read');
+      eq('∅ ring clock · the span refuses for the same reason', `${r1.spanH}|${r1.spanHReason}`, 'null|single-read');
+      eq('ring clock · the one read still reports its offset', r1.lastOffsetS, -4);
+      const r0 = readRingClockLog([none], all, stub);
+      eq('∅ ring clock · no offset read names its own reason, not a borrowed one', `${r0.driftS}|${r0.driftSReason}`, 'null|no-offset-read');
+      const r2 = readRingClockLog([two], all, stub);
+      eq('ring clock · two reads measure the free run', `${r2.driftS}|${r2.driftSReason}|${r2.spanH}|${r2.spanHReason}`, '-1.5|null|6|null');
+      const c1 = ringCrossCheck(-30, r1);
+      eq('∅ dat cross-check · an unmeasured drift gives no allowance, never 0', c1.driftAllowanceS, null);
+      eq('∅ dat cross-check · …says so', c1.driftAllowanceReason, 'drift unmeasured (single-read)');
+      eq('∅ dat cross-check · …and decides nothing, though the fit is 26 s off the readback', c1.disagrees, null);
+      eq('dat cross-check · the delta still travels for a consumer to re-judge', c1.deltaS, -26);
+      const c2 = ringCrossCheck(-30, r2);
+      eq('dat cross-check · a measured drift widens the allowance', `${c2.driftAllowanceS}|${c2.driftAllowanceReason}`, '1.5|null');
+      eq('dat cross-check · …and a 24.5 s gap beyond it still disagrees', c2.disagrees, true);
+      eq('dat cross-check · within the allowance it agrees', ringCrossCheck(-6, r2).disagrees, false);
+      const cn = ringCrossCheck(-30, null);
+      eq(
+        '∅ dat cross-check · no sidecar: no allowance, and the reason says so',
+        `${cn.driftAllowanceS}|${cn.driftAllowanceReason}|${cn.disagrees}`,
+        'null|drift unmeasured (no ring-clock sidecar)|null'
+      );
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  }
+
   console.log(fail ? `\n  ${fail} FAILED` : '\n  all green');
   process.exit(fail ? 1 : 0);
 }
@@ -4515,8 +4566,10 @@ function writeArrival(dir, key, p) {
     `    ⇄ arrival sidecar: ${devices.length} device(s), ${rows} packet(s)` +
       `  usable-clock: ${indep}/${devices.length}` +
       devices.map((d) => `  ${d.device.split(' ')[1] || d.device}:${d.ppm == null ? '—' : d.ppm + 'ppm'}/${d.spreadMs == null ? '—' : d.spreadMs + 'ms'}`).join('') +
-      (ringClock ? `  ring-rtc: ${ringClock.reads}r/${ringClock.pushes}p/${ringClock.resets}x  drift ${ringClock.driftS == null ? '—' : ringClock.driftS + 's'}` : '') +
-      (datTimefit ? `  dat-timefit: ${datTimefit.converged ? datTimefit.lagS + 's' : 'unconverged'}${datTimefit.disagrees ? ' ⚠DISAGREES' : ''}` : '')
+      (ringClock ? `  ring-rtc: ${ringClock.reads}r/${ringClock.pushes}p/${ringClock.resets}x  drift ${ringClock.driftS == null ? `— (${ringClock.driftSReason})` : ringClock.driftS + 's'}` : '') +
+      (datTimefit
+        ? `  dat-timefit: ${datTimefit.converged ? datTimefit.lagS + 's' : 'unconverged'}${datTimefit.disagrees ? ' ⚠DISAGREES' : ''}${datTimefit.driftAllowanceReason && datTimefit.reportedOffsetS != null ? ` ${datTimefit.driftAllowanceReason}` : ''}`
+        : '')
   );
   const artefact = { night: key, packets: rows, files: files.length, devices };
   if (ringClock) artefact.ringClock = ringClock;
@@ -4634,12 +4687,7 @@ function readDatTimefit(dirs, winLo, winHi, ringClock) {
      `lagS` is what its stored data SHOWS. They should match to the second, plus whatever the clock
      drifted between the readback and the session. Beyond that the two disagree, and a disagreement
      between two independent measurements of one quantity is the finding — not something to average. */
-  const reported = ringClock && ringClock.lastOffsetS != null ? ringClock.lastOffsetS : null;
-  const driftAllowance = ringClock && ringClock.driftS != null ? Math.abs(ringClock.driftS) : 0;
-  const delta = reported != null ? Math.round((lagS - reported) * 10) / 10 : null;
-  /* `null`, not `false`, when there is no readback to compare against — see `timefitDisagrees`. A
-     consumer must be able to tell "the two measurements agree" from "there is only one". */
-  const disagrees = timefitDisagrees(lagS, reported, ringClock ? ringClock.driftS : null);
+  const cross = ringCrossCheck(lagS, ringClock);
   return {
     converged: true,
     attempts,
@@ -4651,10 +4699,32 @@ function readDatTimefit(dirs, winLo, winHi, ringClock) {
     dat: basename(best.dat),
     csv: basename(best.csv),
     /* Both sides of the cross-check travel, so a consumer can re-judge it without re-fitting. */
+    ...cross
+  };
+}
+
+/* THE CROSS-CHECK'S ARITHMETIC, PURE, so `--selftest` pins it without a .dat or a fit.
+   `timefitDisagrees` widens its ±1 s floor by the drift the readback observed. When the readback
+   never measured that drift (no `ringClock`, or fewer than 2 offset reads, so `driftS` is null), the
+   allowance is UNMEASURED, not 0: before Tern batch 46 this line wrote `driftAllowanceS: 0` and graded
+   an unmeasured free run at the 1 s floor. So an absent drift gives `driftAllowanceS: null` with a
+   reason, and `disagrees: null`, because a comparison with an unknown allowance decides nothing.
+   `null`, not `false`, when there is nothing to compare against: a consumer must be able to tell
+   "the two measurements agree" from "there is only one". */
+function ringCrossCheck(lagS, ringClock) {
+  const reported = ringClock && ringClock.lastOffsetS != null ? ringClock.lastOffsetS : null;
+  const delta = reported != null && Number.isFinite(lagS) ? Math.round((lagS - reported) * 10) / 10 : null;
+  const driftS = ringClock && ringClock.driftS != null ? ringClock.driftS : null;
+  if (driftS == null) {
+    const why = ringClock && ringClock.driftSReason ? ` (${ringClock.driftSReason})` : ringClock ? '' : ' (no ring-clock sidecar)';
+    return { reportedOffsetS: reported, deltaS: delta, driftAllowanceS: null, driftAllowanceReason: `drift unmeasured${why}`, disagrees: null };
+  }
+  return {
     reportedOffsetS: reported,
     deltaS: delta,
-    driftAllowanceS: driftAllowance,
-    disagrees
+    driftAllowanceS: Math.abs(driftS),
+    driftAllowanceReason: null,
+    disagrees: timefitDisagrees(lagS, reported, driftS)
   };
 }
 
@@ -4662,8 +4732,10 @@ function readDatTimefit(dirs, winLo, winHi, ringClock) {
    is present or holds a readable row. Mirrors `nightqc.rtc_drift_summary` (Python) exactly:
      • reads / pushes / resets / batteries — per-event counts across every file, WINDOW-scoped.
      • firstOffsetS / lastOffsetS — the first and last periodic READ offset (push has no offset).
-     • driftS — the free run between them.
-     • firstReadMs / lastReadMs / spanH — clock-time bounds of the read events.
+     • driftS — the free run between them; null with `driftSReason` when fewer than 2 reads carry an
+       offset (`single-read` for one, `no-offset-read` for none), as `drift_s_reason` does.
+     • firstReadMs / lastReadMs / spanH — clock-time bounds of the read events; `spanHReason` beside
+       spanH under the same rule, as `span_h_reason` does.
      • rows — the raw window-scoped rows so the fold consumer can re-derive anything else without
        reaching back to the sidecar (the point of persisting them beside the arrival JSON). */
 function readRingClockLog(dirs, inWindow, DexClock) {
@@ -4687,6 +4759,7 @@ function readRingClockLog(dirs, inWindow, DexClock) {
     pushes = 0,
     resets = 0,
     batteries = 0;
+  let offsetReads = 0;
   let firstOffsetS = null,
     lastOffsetS = null,
     firstReadMs = null,
@@ -4713,6 +4786,7 @@ function readRingClockLog(dirs, inWindow, DexClock) {
       else if (event === 'battery') batteries++;
       else if (event === 'read') reads++;
       if (event === 'read' && offS != null) {
+        offsetReads++;
         if (firstOffsetS == null) {
           firstOffsetS = offS;
           firstReadMs = t.tMs;
@@ -4724,9 +4798,29 @@ function readRingClockLog(dirs, inWindow, DexClock) {
     }
   }
   if (!rows.length) return null; // header-only sidecars ⇒ treated as absent, same as `writeArrival`
-  const driftS = firstOffsetS != null && lastOffsetS != null ? Math.round((lastOffsetS - firstOffsetS) * 10) / 10 : null;
-  const spanH = firstReadMs != null && lastReadMs != null && lastReadMs > firstReadMs ? Math.round(((lastReadMs - firstReadMs) / 3.6e6) * 10) / 10 : null;
-  return { files: files.length, reads, pushes, resets, batteries, firstOffsetS, lastOffsetS, driftS, firstReadMs, lastReadMs, spanH, rows };
+  /* ONE READBACK MEASURES THE OFFSET, NEVER ITS CHANGE. `lastOffsetS - firstOffsetS` over one read
+     subtracts the read from itself and gives 0, the same value two agreeing reads give, so a night
+     that never measured the free run printed `drift 0s` (Tern batch 38 T-1). Fewer than 2 offset
+     reads ⇒ null and a named reason. */
+  const fewReason = offsetReads === 0 ? 'no-offset-read' : offsetReads === 1 ? 'single-read' : null;
+  const driftS = fewReason ? null : Math.round((lastOffsetS - firstOffsetS) * 10) / 10;
+  const spanH = !fewReason && lastReadMs > firstReadMs ? Math.round(((lastReadMs - firstReadMs) / 3.6e6) * 10) / 10 : null;
+  return {
+    files: files.length,
+    reads,
+    pushes,
+    resets,
+    batteries,
+    firstOffsetS,
+    lastOffsetS,
+    driftS,
+    driftSReason: fewReason,
+    firstReadMs,
+    lastReadMs,
+    spanH,
+    spanHReason: fewReason,
+    rows
+  };
 }
 
 /* ── THE CROSS-NODE AGREEMENT GATE, AND THE FIRST ARTEFACT THIS FOLD PERSISTS (2026-08-13) ───────
