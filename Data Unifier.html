@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="efffe431b342" data-compute-hash="7f600400a4ca"><head>
+<html lang="en" data-manifest-hash="74a6755aaece" data-compute-hash="dee8fa7ff89b"><head>
 <!--
   Data Unifier.html — Tepna
   Copyright 2026 Michal Planicka
@@ -14,7 +14,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/Qad8vH+X7gN4Pa2IDGbnbECUamLVwxbp/cxcAF56nA=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-/pkHuM9hRMRMvVtxCx01ksyFJtfqrQ4Q7xGmVXeYjv8=' 'sha256-25xf3IdS1Flc9d6XLnt/O6BMl1u2/V1x/dgFC/FLt14=' 'sha256-2c3velFfSLNAC5jrCyn6cBTvi048ZOdXnJBmosvpvTE=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6vRsd8wVQoTSJKZCJmwjUOk0mO0dhv4yfkPzZA204MI=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-BQ2yU3Evsi10eKDlqNdjCZKV7gf50+Qu5e00R1euzs4=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-Ek9XwYfR95ZmnmKXfs9XwFDS+wD3KtfLvBM0iA3HVIM=' 'sha256-FUVU7Y1r3+KOeE96M26NSxydq1r+PINO6+V5WF1ciiM=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-GxKS1kDdGS9ahv8SnzOBcd7Jp7r6MuvRZajqVM3eZIc=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MKelWy1/eEo/H/XulzhTUIB5e8Jc7NAaGSInKenGb/c=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-OhpJ0jDjZiBYM4xw0laT8Hxxv3b6uluQLKCkUMD6MUA=' 'sha256-Rvr0MbtRxWaeEoFxtupMNSDrKLW+P5I8Lccx3cYaV1c=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-cLBYFI3J5H02pAUopcJ9doIXJSTGsqu+eC/Iu4LbI+k=' 'sha256-cumr3An7W+Q6iJlTfa/0x/W0WcDr47x/lyahofIzqPo=' 'sha256-diEPnnZL940DqJww+Wyv7Wolh9qLmpu1FFu9cXq1jsQ=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-kbfSG5AxsWZZ3nUevlrC42KIeFI+t3HaR24CrL0dQ6Q=' 'sha256-lcm1xhl0+Lp5IehOhQQZBhxLp95vDFjIR865XoXVAzQ=' 'sha256-oI3TPO0THmY7rdfyfZHJQ2NhveTVnTmjUhOeKM7jHro=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-q+9Pi8P82VAsmuUsUZSYpk/lZhxNb3pOE67DCzZzKTA=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-voG5FOxK9EscA+uaXp7M2jU1JtX/IItWxJB4xuUEhEg=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-yGiWN8RlPgsIc8wYmSD8pXkxnQJHE2qF99mEZ4jsgl8=' 'sha256-zxZGfeI+TZrfyflI7HDXfyq10hCWVjPCxcE2kCjze5A='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/Qad8vH+X7gN4Pa2IDGbnbECUamLVwxbp/cxcAF56nA=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-25xf3IdS1Flc9d6XLnt/O6BMl1u2/V1x/dgFC/FLt14=' 'sha256-2c3velFfSLNAC5jrCyn6cBTvi048ZOdXnJBmosvpvTE=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6vRsd8wVQoTSJKZCJmwjUOk0mO0dhv4yfkPzZA204MI=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-BQ2yU3Evsi10eKDlqNdjCZKV7gf50+Qu5e00R1euzs4=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-Ek9XwYfR95ZmnmKXfs9XwFDS+wD3KtfLvBM0iA3HVIM=' 'sha256-FUVU7Y1r3+KOeE96M26NSxydq1r+PINO6+V5WF1ciiM=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-GZmQppzeUTAibwQZdS3r5vbNKiPDmFL9YLM1RV1gwdk=' 'sha256-GxKS1kDdGS9ahv8SnzOBcd7Jp7r6MuvRZajqVM3eZIc=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-MSx+gWiaD2b8QNRhFAIpCf/83jQNbFEuC7JUS2m+ELs=' 'sha256-OhpJ0jDjZiBYM4xw0laT8Hxxv3b6uluQLKCkUMD6MUA=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-cLBYFI3J5H02pAUopcJ9doIXJSTGsqu+eC/Iu4LbI+k=' 'sha256-cumr3An7W+Q6iJlTfa/0x/W0WcDr47x/lyahofIzqPo=' 'sha256-diEPnnZL940DqJww+Wyv7Wolh9qLmpu1FFu9cXq1jsQ=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-kbfSG5AxsWZZ3nUevlrC42KIeFI+t3HaR24CrL0dQ6Q=' 'sha256-lcm1xhl0+Lp5IehOhQQZBhxLp95vDFjIR865XoXVAzQ=' 'sha256-oI3TPO0THmY7rdfyfZHJQ2NhveTVnTmjUhOeKM7jHro=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-oxWus2gAr2wY3r6QVxFXYSaAAiTw+q2nlwRuk/QjHks=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-q+9Pi8P82VAsmuUsUZSYpk/lZhxNb3pOE67DCzZzKTA=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-voG5FOxK9EscA+uaXp7M2jU1JtX/IItWxJB4xuUEhEg=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-yGiWN8RlPgsIc8wYmSD8pXkxnQJHE2qF99mEZ4jsgl8=' 'sha256-zxZGfeI+TZrfyflI7HDXfyq10hCWVjPCxcE2kCjze5A='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Data Unifier — Tepna universal ingest front-door</title>
 <style data-inline-src="inline:style:0">
@@ -4009,8 +4009,18 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
   var NB = 101; // bins 0..100 (% SpO2, integer)
   var hist = new Int32Array(NB);
   var cnt = 0,
+    nul = 0,
+    underfilled = 0,
     i,
     b;
+  /* B2 (Tern batch 56) — A STATED FILL AFTER A GAP. A FULL-LENGTH window that holds an absent sample
+     and fewer than 60 measured ones is a window the gap emptied: its p90 comes only from the signal
+     that returned, so a plateau at the gap end sets the ceiling and a dip is judged against a reference
+     the night never held. Such an index has NO ceiling, and `underfilled` counts it so the span is
+     named rather than silent. 60 is this file's own support floor for a published statistic over this
+     column (`ODI_MIN_MEASURED`). A window shorter than WIN is a night's start, not a gap's aftermath,
+     and a dropout that leaves 60 or more samples keeps its ceiling, so neither changes. */
+  var MIN_FILL = 60;
   function bin(v) {
     v = Math.round(v);
     return v < 0 ? 0 : v > 100 ? 100 : v;
@@ -4023,16 +4033,19 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
       if (prev != null) {
         hist[bin(prev)]++;
         cnt++;
-      }
+      } else nul++;
     }
     if (i > WIN) {
       var old = spo2[i - WIN - 1];
       if (old != null) {
         hist[bin(old)]--;
         cnt--;
-      }
+      } else nul--;
     }
-    if (cnt > 0) {
+    if (cnt > 0 && nul > 0 && i > WIN && cnt < MIN_FILL) {
+      bl[i] = null;
+      underfilled++;
+    } else if (cnt > 0) {
       var target = Math.ceil((pct / 100) * cnt);
       if (target < 1) target = 1;
       var acc = 0,
@@ -4059,6 +4072,7 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
       bl[i] = null;
     }
   }
+  /** @type {any} */ (bl).underfilled = underfilled;
   return bl;
 }
 </script>
@@ -8442,7 +8456,12 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
     // qualifying dip (minSec:0, no 10s floor) — but now shares the ONE ceiling-baseline
     // primitive instead of a private trailing-mean loop. (DEX-EVENT-UNIFY Task A)
     var events = detectDesatEvents(spo2, { dropPct: 1, exitPct: 0.5, minSec: 0, blArr: blArr }).length;
-    var durationHr = n / 3600;
+    /* THE BASE IS THE MEASURED SAMPLES, as ODI-3 and ODI-4 already take it (`_measuredN`). A row
+       carrying no SpO₂ is an hour nobody measured, and dividing by the row count made ODI-1 a rate
+       over time the sensor never saw (Tern batch 56, B3). */
+    var measuredN = 0;
+    for (var mi = 0; mi < n; mi++) if (spo2[mi] != null && isFinite(spo2[mi])) measuredN++;
+    var durationHr = measuredN / 3600;
     /* §∅ — the second fabrication in the same function: a per-hour RATE with no duration to divide
        by is undefined, not zero. The event COUNT survives — it was really counted. */
     return { odi1Rate: durationHr > 0 ? +(events / durationHr).toFixed(1) : null, odi1Total: events };
@@ -11423,7 +11442,16 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
     var ODI_MIN_MEASURED = 60;
     if (!(n >= ODI_MIN_MEASURED)) return { count: null, rate: null };
     var hrs = n / 3600;
-    return { count: events.length, rate: +(events.length / Math.max(hrs, 0.01)).toFixed(1) };
+    /* B2 — the measured samples no ceiling judged: the window after a gap held under half its length of
+       signal. Published beside the count so the unjudged span is a number, not a silence. */
+    var unjudged = 0;
+    for (var ui = 0; ui < spo2.length; ui++) if (blArr && blArr[ui] == null && spo2[ui] != null) unjudged++;
+    return {
+      count: events.length,
+      rate: +(events.length / Math.max(hrs, 0.01)).toFixed(1),
+      ceilingUnjudgedSec: unjudged,
+      ceilingUnjudgedReason: blArr && blArr.underfilled ? 'ceiling-window-underfilled-after-gap' : unjudged ? 'ceiling-window-empty' : null
+    };
   }
 
   function detectSpikes(rows) {
@@ -15818,8 +15846,15 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
       c88 = 0,
       c85 = 0,
       c80 = 0;
+    var ctAbsentMs = 0;
     for (var i = 0; i < n; i++) {
       var v = rows[i].spo2;
+      /* B4 (Tern batch 56) — the dwell of a row with no reading is time nobody measured. It leaves the
+         covered span and is named as absent beside the cap's own uncovered time. */
+      if (v == null || !isFinite(v)) {
+        const dm = dw.dwellMs[i];
+        if (Number.isFinite(dm) && dm > 0) ctAbsentMs += dm;
+      }
       /* 🔴 §∅ — `null < 90` IS TRUE IN JS, so an absent second counted as time below EVERY threshold.
          Latent until 2026-10-11: `parseCSV` deleted the device's `'- -'` rows, so no null ever reached
          this loop. #3408 carries them, which made the defect live — measured on the extracted function,
@@ -15880,8 +15915,9 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
       ct80n: c80,
       ctSource: dw.source,
       ctCadenceMs: dw.cadenceMs,
-      ctCoveredSec: _sec(dw.coveredMs),
-      ctUncoveredSec: _sec(dw.uncoveredMs)
+      ctCoveredSec: _sec(dw.coveredMs - ctAbsentMs),
+      ctUncoveredSec: _sec(dw.uncoveredMs + ctAbsentMs),
+      ctAbsentSec: _sec(ctAbsentMs)
     };
   }
 
@@ -39971,34 +40007,65 @@ __exports.PpgDex = window.PpgDex;
     };
   }
 
-  function dfaAlpha1(a) {
+  /* §∅ EC-7 — THE CUMULATIVE PROFILE MUST NOT CROSS A SPLICE. `a` reaches this function with the
+     dropout intervals already removed, so the two beats on either side of a removed span sit next to
+     each other in the array and the integration below reads their difference as one fluctuation the
+     heart never produced. `splice[i] === 1` marks element i as the one that lands AFTER such a cut
+     (the same per-element mask `poincareGeo` takes), so the series is a list of CONTINUOUS STRETCHES
+     and this function integrates inside each one. The boxes at every scale pool across the stretches,
+     which is what keeps the fluctuation function a measurement over all the signal there is rather
+     than over the longest stretch alone.
+
+     An absent or all-zero mask is ONE stretch, so a contiguous record is byte-identical — the mask
+     parameter is last and optional for that reason (the shared assertions are the contract). */
+  function dfaAlpha1(a, splice) {
     const N = a.length;
     if (N < 16) return null;
-    const m = mean(a);
-    let acc = 0;
-    const y = [];
-    for (let i = 0; i < N; i++) {
-      acc += a[i] - m;
-      y.push(acc);
+    /* The stretch boundaries, as [start, end) index pairs. A flag at 0 cuts before the first element,
+       which is the same stretch, so the scan starts at 1. */
+    const runs = [];
+    let _rs = 0;
+    for (let i = 1; i < N; i++) {
+      if (splice && splice[i]) {
+        runs.push([_rs, i]);
+        _rs = i;
+      }
+    }
+    runs.push([_rs, N]);
+    /* The profile is built per stretch, each one detrended against ITS OWN mean. A single stretch
+       therefore reproduces the whole-record mean exactly. */
+    const prof = [];
+    for (const [r0, r1] of runs) {
+      const m = mean(a.slice(r0, r1));
+      let acc = 0;
+      const y = [];
+      for (let i = r0; i < r1; i++) {
+        acc += a[i] - m;
+        y.push(acc);
+      }
+      prof.push(y);
     }
     const logn = [],
       logF = [];
     for (let n = 4; n <= 16; n++) {
-      const nB = Math.floor(N / n);
-      if (nB < 1) continue;
       let sumSq = 0,
         cnt = 0;
       const xs = [];
       for (let i = 0; i < n; i++) xs.push(i);
-      for (let b = 0; b < nB; b++) {
-        const seg = y.slice(b * n, (b + 1) * n);
-        const { slope, intercept } = linfit(xs, seg);
-        for (let i = 0; i < n; i++) {
-          const r = seg[i] - (slope * i + intercept);
-          sumSq += r * r;
-          cnt++;
+      for (const y of prof) {
+        const nB = Math.floor(y.length / n);
+        if (nB < 1) continue; // a stretch shorter than the scale holds no box at it
+        for (let b = 0; b < nB; b++) {
+          const seg = y.slice(b * n, (b + 1) * n);
+          const { slope, intercept } = linfit(xs, seg);
+          for (let i = 0; i < n; i++) {
+            const r = seg[i] - (slope * i + intercept);
+            sumSq += r * r;
+            cnt++;
+          }
         }
       }
+      if (cnt === 0) continue; // ∅ no stretch reached this scale, so the scale was never measured
       const F = Math.sqrt(sumSq / cnt);
       // ∅ a residue below the floor is no fluctuation, so the scale gives no point (RR_VAR_MIN_MS2)
       if (F * F >= RR_VAR_MIN_MS2) {
@@ -40010,13 +40077,34 @@ __exports.PpgDex = window.PpgDex;
     return +linfit(logn, logF).slope.toFixed(3);
   }
 
-  function sampEn(a, m, r) {
+  /* §∅ EC-7 — A TEMPLATE VECTOR THAT STRADDLES A SPLICE IS NOT A TEMPLATE. Sample entropy counts
+     matches between vectors of m and m+1 CONSECUTIVE intervals, so a vector spanning a removed span
+     describes a stretch the heart never beat. Only the vector's own members have to be consecutive:
+     two vectors far apart in the record are compared by design, so the mask excludes vectors and
+     never pairs of them. `splice[i] === 1` marks element i as the one after a cut, the same mask DFA
+     takes. An absent or all-zero mask excludes nothing, so a contiguous record is byte-identical. */
+  function sampEn(a, m, r, splice) {
     const N = a.length;
     if (N < m + 2) return null;
+    /* `whole[i]` — the m+1 elements from i carry no fabricated adjacency. A cut at any of
+       i+1 … i+m breaks the vector; a cut AT i does not, because i is its first member. */
+    const whole = new Array(Math.max(0, N - m)).fill(true);
+    if (splice) {
+      for (let i = 0; i < N - m; i++) {
+        for (let k = 1; k <= m; k++) {
+          if (splice[i + k]) {
+            whole[i] = false;
+            break;
+          }
+        }
+      }
+    }
     let B = 0,
       A = 0;
     for (let i = 0; i < N - m; i++) {
+      if (!whole[i]) continue;
       for (let j = i + 1; j < N - m; j++) {
+        if (!whole[j]) continue;
         let k = 0;
         while (k < m && Math.abs(a[i + k] - a[j + k]) <= r) k++;
         if (k === m) {
@@ -42014,6 +42102,10 @@ __exports.PpgDex = window.PpgDex;
         _prevKept = i;
       }
     }
+    /* §∅ EC-7b — the beat offsets OF `_rrOnly`, filtered by the same predicate so index j of one
+       array describes index j of the other. A transform that reads real stamps (`lombScargle`) takes
+       this axis, never `tt`, whose extra entries would pair a kept value with a dropped beat's time. */
+    const _rrT = nnSpansGap.some((v) => v) ? tt.filter((_, i) => !nnSpansGap[i]) : tt;
     const _base = _rrOnly.length >= 2 ? _rrOnly : nn; // never let the omission empty the record
     const meanRR = mean(_base),
       sdnn = /** @type {number} */ (std(_base)), // _base holds >= 2 values: N >= 12 above, and the gap-free set only replaces nn when it has >= 2
@@ -42151,11 +42243,17 @@ __exports.PpgDex = window.PpgDex;
     }
 
     // representative window for advanced metrics (epoch with rmssd closest to median)
-    let repSeg = nn,
-      repT = tt,
-      /* §∅ — the DEFAULT `repSeg` is the gap-CARRYING `nn`, so its pair mask is `_gapPair` and its
-         distribution base is `_base`. An adopted window replaces both below. */
-      repSplice = _gapPair,
+    /* §∅ EC-7b — THE DEFAULT MUST NOT CARRY THE DROPOUT ITSELF. A record under three epochs, or
+       one whose epochs all came up unmeasured, adopts no window and falls through to this default.
+       The default used to be the gap-CARRYING `nn` on the gap-carrying axis `tt`. Each removed span
+       then entered the spectrum, DFA and sample entropy as ONE interval value of its own full length
+       — a single "beat" of several seconds, which is not a heartbeat interval and was never measured
+       as one. So the default is the gap-free `_rrOnly` on its own axis `_rrT`, with `_rrSplice`
+       naming the adjacencies the filter fabricated. A record with no dropout has `_rrOnly === nn`
+       and an empty mask, so it reads exactly as before. An adopted window replaces all three. */
+    let repSeg = _rrOnly,
+      repT = _rrT,
+      repSplice = _rrSplice,
       repBase = _base,
       repTMin = null,
       repIdx = null;
@@ -42181,7 +42279,7 @@ __exports.PpgDex = window.PpgDex;
       }
       // rebuild the representative segment beats from tt window
       // `found` false ⇒ no epoch had a measured RMSSD, so there is no representative window to pick
-      // and the whole-record default (repSeg = nn) stands. Before, `bd = Infinity` guaranteed the
+      // and the whole-record default (repSeg = `_rrOnly`) stands. Before, `bd = Infinity` guaranteed
       // first epoch was always adopted, which would now adopt an UNMEASURED one.
       const w0 = (found ? epochs[bi] : epochs[0]).tMin * 60,
         w1 = w0 + 300,
@@ -42303,8 +42401,43 @@ __exports.PpgDex = window.PpgDex;
     }
 
     prog(86, 'Non-linear (DFA · SampEn · fragmentation)…');
-    const dfa1 = dfaAlpha1(repSeg);
-    const sampen = sampEn(repSeg, 2, 0.2 * /** @type {number} */ (std(repSeg))); // repSeg is nn (N >= 12) or a >= 20-beat window
+    /* §∅ EC-7 — both statistics read ADJACENCY, so both take `repSplice`: the mask that names which
+       elements of `repSeg` follow their predecessor across a removed span. The tolerance `r` is a
+       DISTRIBUTION figure, so it comes off `repBase`, which holds the same values with the omission
+       never allowed to empty the record. */
+    const dfa1 = dfaAlpha1(repSeg, repSplice);
+    const sampen = sampEn(repSeg, 2, 0.2 * /** @type {number} */ (std(repBase)), repSplice);
+    /* §∅ EC-7 — THE MASK ADDS A WAY TO BE UNMEASURABLE, SO IT ADDS A REASON TO SAY SO. Splitting at
+       each cut can leave every stretch shorter than the statistic needs, and the two functions above
+       then answer `null` exactly as they do for a short record. A reader cannot tell those apart from
+       the value, so the longest stretch is measured here and the reason names which one applied.
+       `repSplice[0]` is 1 by construction in `_rrSplice`, and the stretch before index 0 is empty, so
+       the run length is counted from index 0 forward. */
+    let _repLongest = repSeg.length ? 1 : 0,
+      _repRun = repSeg.length ? 1 : 0;
+    for (let i = 1; i < repSeg.length; i++) {
+      _repRun = repSplice && repSplice[i] ? 1 : _repRun + 1;
+      if (_repRun > _repLongest) _repLongest = _repRun;
+    }
+    /* Three fitted points need three box scales, and the smallest three are n = 4, 5 and 6 — so a
+       stretch under 6 intervals carries no fit, however many stretches there are. */
+    const dfa1Reason =
+      dfa1 != null
+        ? null
+        : repSeg.length < 16
+          ? 'fewer than 16 intervals in the analysed window — the fluctuation function has no scale to fit'
+          : _repLongest < 6
+            ? 'the longest unbroken stretch between dropouts is ' + _repLongest + ' interval(s) — fewer than the three box scales a scaling exponent is fitted over'
+            : 'no box scale produced a fluctuation above the variance floor, so the exponent has no two points to join';
+    /* m = 2, so a whole template vector is 3 CONSECUTIVE intervals. */
+    const sampenReason =
+      sampen != null
+        ? null
+        : repSeg.length < 4
+          ? 'fewer than 4 intervals in the analysed window — no template vector and its successor exist'
+          : _repLongest < 3
+            ? 'the longest unbroken stretch between dropouts is ' + _repLongest + ' interval(s) — every template vector of 3 intervals would span a dropout'
+            : 'no two template vectors matched inside the tolerance, so the entropy has no ratio to take';
     // ∅ The HRV triangular index is a HISTOGRAM over RR intervals, so a 74 s absence is not one of
     // its bins — the same argument `meanRR`/`sdnn` make from `_base` 300 lines above.
     const triIdx = triangularIndex(_base);
@@ -42715,6 +42848,11 @@ __exports.PpgDex = window.PpgDex;
       // non-linear
       dfa1,
       sampen,
+      /* §∅ a null carries a NAMED reason, never a borrowed one — and `repLongestRun` is the figure
+         both reasons are decided from, published so a reader can check the decision. */
+      dfa1Reason,
+      sampenReason,
+      repLongestRun: repSeg.length ? _repLongest : null,
       triIdx,
       dc,
       ac,
@@ -44511,6 +44649,8 @@ __exports.PpgDex = window.PpgDex;
         nonlinear: {
           dfaAlpha1: r.dfa1,
           sampleEntropy: r.sampen,
+          ...(r.dfa1 == null && r.dfa1Reason ? { dfaAlpha1Reason: r.dfa1Reason } : {}),
+          ...(r.sampen == null && r.sampenReason ? { sampleEntropyReason: r.sampenReason } : {}),
           decelCapacity: r.dc,
           accelCapacity: r.ac,
           fragmentationPIP: r.pip,
