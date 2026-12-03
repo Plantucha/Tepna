@@ -348,6 +348,9 @@ const SOURCE_FILES = ['tools/trio-batch.mjs','tools/pat-host-offset.mjs','tools/
  'pat-classic-vs-fused.js',
  /* FOLLOWUPS §3 — both cohort recall sites; the Node lane lists the same pair. */
  'cohort-regression.js','cohort-runner.html',
+ /* CR-1 F2 — the headless cohort driver, read as TEXT for its aggregate gate. BOTH LANES OR
+    NEITHER: the Node lane's readSources() carries the same entry. */
+ 'tools/cohort-runner-headless.mjs',
   /* DEEP-SCOUT-HOLLOW-GATES-FOLLOWUPS §AD — the ANALYSIS lane's two OxyDex consumers. Their text is
      read by the 'no bare OxyDex._bare helper' scan: oxydex-dsp's back-compat global spray was removed,
      so a bare `processNight(...)` here resolves to nothing. Both files had exactly that and neither lane
