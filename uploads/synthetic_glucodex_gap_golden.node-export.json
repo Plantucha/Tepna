@@ -26,6 +26,12 @@
       "belowMin": 0,
       "aboveMin": 0
     },
+    "warmedOver": {
+      "below": 0,
+      "above": 0,
+      "belowMin": 0,
+      "aboveMin": 0
+    },
     "coverage": {
       "kind": "continuous",
       "spanSec": 258900,
