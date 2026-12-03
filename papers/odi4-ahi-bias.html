@@ -206,6 +206,13 @@
     CLAIM shhsMedAhi = -31.37 FROM analysis/published-numbers/odi4-shhs-2026-09-22.json#claims/medianDiffVsAhi, was &minus;30.35; 95&nbsp;% LoA CLAIM shhsLoaLoAhi = -83.45 FROM analysis/published-numbers/odi4-shhs-2026-09-22.json#claims/loaLoVsAhi to
     CLAIM shhsLoaHiAhi = 10.19 FROM analysis/published-numbers/odi4-shhs-2026-09-22.json#claims/loaHiVsAhi, was &minus;81.32 to 10.40. <b>Direction: further below the reference</b>, as
     the 2026-09-20 residue predicted &mdash; masking removes desaturations, so the under-count vs AHI grows.</p>
+    <p><b>The population behind that bias (added 2026-12-03, Tern batch 101 F2).</b> The vs-AHI bias above covers every
+    record at any SpO&#8322; coverage. CLAIM shhsCovBelow95 = 2462 FROM analysis/published-numbers/odi4-shhs-2026-09-22.json#claims/coverageBelow95 of the
+    CLAIM shhsNAhi = 5136 FROM analysis/published-numbers/odi4-shhs-2026-09-22.json#claims/nVsScoredAhi records have less than 95&nbsp;% measured SpO&#8322;. On those nights the ODI-4
+    covers part of the night and the scored AHI covers all of it. <code>tools/odi4-shhs-recut.mjs</code> now also reports
+    the bias over the records at or above 95&nbsp;%, with its own n (<code>table3AtFloor</code>), and counts the records
+    below the floor and the records with no measured share. The record that this section cites predates that block, so this
+    paper states no floored figure yet. The next pool run writes it, and this paragraph then cites it.</p>
     <p><b>Table 3, vs the expert desaturation index (n = CLAIM shhsNDesat = 4932 FROM analysis/published-numbers/odi4-shhs-2026-09-22.json#claims/nVsExpertDesat, the records with a
     non-zero expert index, unchanged):</b> bias CLAIM shhsBiasDesat = -2.20 FROM analysis/published-numbers/odi4-shhs-2026-09-22.json#claims/biasVsDesat events/h, was &minus;0.99;
     median difference CLAIM shhsMedDesat = -0.81 FROM analysis/published-numbers/odi4-shhs-2026-09-22.json#claims/medianDiffVsDesat, was &minus;0.22; 95&nbsp;% LoA
