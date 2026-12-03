@@ -783,6 +783,15 @@ async function gateNightSeal() {
       await O.seals.ingestFiles([new File(['Time,Oxygen Level,Pulse Rate,Motion\n2026-09-20T22:00:00,97,60,0\n'], 'loose.csv')]);
       out.badges.legacySettled = await manifestReady();
       out.badges.legacy = (document.querySelector('#manifest .seal') || {}).textContent || null;
+      /* OW-1 (Tern batch 92 F1, F2) · the APP side of a walk refusal. `fromDataTransfer` resolves
+         { files, refused }, and this seam takes both. A path the browser would not open reaches the
+         manifest as an `error` row that names the reason, and it carries no File at all. The node
+         lane pins the walk's two sync pieces; only this leg sees the wiring. */
+      await O.seals.ingestFiles([], [{ path: 'trip/locked/', reason: 'NotReadableError: the folder refused' }]);
+      out.walkRefusal = {
+        settled: await manifestReady(),
+        items: (O.items() || []).map((it) => ({ rel: it.relPath, klass: it.klass, note: it.note || null, file: !!it.file }))
+      };
       return out;
     },
     { exp, vector, plants }
@@ -828,6 +837,14 @@ async function gateNightSeal() {
     FAILS.push('night-seal: the unknown-key badge must say so, got ' + JSON.stringify(r.plants['unknown signing key'].badge));
   if (r.badges.legacySettled !== true) FAILS.push('night-seal: the page did not finish reading the loose file within 10 s, so the badge below was never rendered');
   if (r.badges.legacy !== 'unsealed folder — provenance unknown') FAILS.push('night-seal: a loose file must carry "unsealed folder — provenance unknown", got ' + JSON.stringify(r.badges.legacy));
+  const wr = r.walkRefusal || {};
+  const wrRow = (wr.items || []).find((it) => it.rel === 'trip/locked/');
+  if (wr.settled !== true) FAILS.push('OW-1: the page never settled the manifest over a refused walk path, so the row below was never rendered');
+  else if (!wrRow) FAILS.push('OW-1: a refused walk path reached no manifest row, got ' + JSON.stringify(wr.items || []));
+  else if (wrRow.klass !== 'error') FAILS.push('OW-1: a refused walk path must list under error, got ' + wrRow.klass);
+  else if (!/NotReadableError/.test(wrRow.note || '')) FAILS.push('OW-1: the refused-path row names no reason, got ' + JSON.stringify(wrRow.note));
+  else if (wrRow.file) FAILS.push('OW-1: the refused-path row carries a File the browser never opened');
+  else say('   walk refusal: 1 error row ·', wrRow.note);
   await page.close();
 }
 
