@@ -251,6 +251,7 @@ def test_a_non_integer_or_zero_revision_is_a_header_refusal(night, key, tmp_path
     p = str(tmp_path / "r.tepna")
     seal.seal_night(night, p, **V.seal_kwargs(key), mutate_header=lambda h: {**h, "revision": 0})
     assert _python(p)["kind"] == "header" and _node(p)["kind"] == "header"
+    assert _python(p)["detail"] == "header: revision is 0, not a positive integer"
 
 
 def test_a_missing_card_recipient_is_a_header_refusal(night, key, tmp_path):
@@ -563,6 +564,7 @@ def test_a_payload_whose_GCM_tag_fails_under_a_VALID_signature_is_named_payload(
     f = str(tmp_path / "gcm.tepna")
     open(f, "wb").write(_reframe(hb, bytes(bad), key))
     assert _python(f)["kind"] == "payload" and _node(f)["kind"] == "payload"
+    assert _python(f)["detail"] == "payload: AES-GCM tag does not verify"
 
 
 def _encrypt_as_the_sealer(plain, header_bytes):
@@ -577,6 +579,7 @@ def test_a_decrypted_payload_that_is_not_a_zip_is_named_zip(key, tmp_path):
     f = str(tmp_path / "nz.tepna")
     open(f, "wb").write(_reframe(hb, _encrypt_as_the_sealer(b"not a zip at all", hb), key))
     assert _python(f)["kind"] == "zip" and _node(f)["kind"] == "zip"
+    assert _python(f)["detail"].startswith("zip: payload is not the sealer's zip: BadZipFile(")
 
 
 @pytest.mark.parametrize("drop", ["bag-info.txt", "tagmanifest-sha256.txt"])
@@ -748,6 +751,7 @@ def test_the_consent_plant_is_symmetric_a_bag_that_disagrees_with_a_null_header_
     p = str(tmp_path / "cd.tepna")
     seal.seal_night(night, p, **V.seal_kwargs(key), mutate_bag=m)
     assert _python(p)["kind"] == "consent" and _node(p)["kind"] == "consent"
+    assert _python(p)["detail"] == "consent: clear header says None but bag-info.txt says 'no'"
 
 
 # ── the four defects Tern sized in #11826 — the MECHANISM, not only the kind ───────────────────────
@@ -950,3 +954,151 @@ def test_sealing_does_not_hold_the_night_in_memory(tmp_path, key):
     assert peak < 1.25 * night_bytes, (
         f"the sealer held {peak / night_bytes:.2f}x the night ({peak / 1e6:.1f} MB of {night_bytes / 1e6:.1f} MB)"
     )
+
+
+# ── THE REFUSAL MESSAGE, not only the kind (#6829: the 30 mutants mutate-diff named) ──────────────
+# A test that reads the kind and not the detail lets every message fall to `None` with the suite still
+# green: 30 of this diff's mutants were exactly that, plus the arguments the messages interpolate and
+# the separator the manifest parser splits on. `unseal.verdict` publishes `<kind>: <detail>`, so the
+# assertions below read the string a consumer reads. They are the PYTHON reader's prose; both readers
+# are held to the same KIND above, and the Node twin writes its own sentences.
+VECTOR = os.path.join(V.VECTOR_DIR, EXPECTED["seal"])
+
+
+def test_the_manifest_parser_splits_on_TWO_spaces_and_names_what_it_could_not_parse():
+    """BagIt separates the hash from the path by exactly two spaces, so a path may CONTAIN spaces and a
+    single-space line is unparseable. A whitespace split would read both lines the same way, and the
+    rest of the line IS the path — a split that keeps going, or one that takes the last field, renames
+    the file the hash belongs to."""
+    h = "a" * 64
+    kept = unseal._manifest_paths({"m.txt": ("%s  data/a  b.csv\n" % h).encode()}, "m.txt")
+    assert kept == {"data/a  b.csv": h}, "two spaces separate; every later space belongs to the path"
+    one_space = "%s data/a.csv" % h
+    with pytest.raises(unseal.SealRefused) as bad:
+        unseal._manifest_paths({"m.txt": (one_space + "\n").encode()}, "m.txt")
+    assert bad.value.kind == "zip"
+    assert bad.value.detail == "m.txt: unparseable line %r" % one_space
+    with pytest.raises(unseal.SealRefused) as gone:
+        unseal._manifest_paths({}, "m.txt")
+    assert gone.value.kind == "zip" and gone.value.detail == "m.txt missing or not UTF-8"
+
+
+def test_a_hash_mismatch_names_TWELVE_digits_of_each_hash_and_an_absent_file_names_the_manifest():
+    """The message is the whole value of this refusal: it tells the operator which stream moved and by
+    how much it differs. Twelve digits of each hash, the one the bag holds first."""
+    body = b"ecg bytes"
+    got = hashlib.sha256(body).hexdigest()
+    want = "b" * 64
+    with pytest.raises(unseal.SealRefused) as bad:
+        unseal._check_manifest({"data/a.csv": body, "m.txt": ("%s  data/a.csv\n" % want).encode()}, "m.txt")
+    assert bad.value.kind == "manifest:data/a.csv"
+    assert bad.value.detail == "SHA-256 %s… does not match the manifest's %s…" % (got[:12], want[:12])
+    assert got[:12] in bad.value.detail and got[:13] not in bad.value.detail, "twelve digits, not thirteen"
+    with pytest.raises(unseal.SealRefused) as absent:
+        unseal._check_manifest({"m.txt": ("%s  data/ghost.csv\n" % want).encode()}, "m.txt")
+    assert absent.value.kind == "manifest:data/ghost.csv"
+    assert absent.value.detail == "listed in m.txt but absent from the bag"
+
+
+def test_a_fingerprint_field_that_LIES_about_its_own_box_key_is_a_fingerprint_refusal(night, key, tmp_path):
+    """BOTH halves must agree — the field, and the key the field claims to describe. A reader that
+    refused only when the two disagreed TOGETHER would accept a header that names the pinned key and
+    carries another one, which is §6 plant 4 with the fingerprint field repaired."""
+    import base64 as b64
+
+    garbage = b"\x04" + b"\x00" * 64
+
+    def m(h):
+        return {**h, "boxKey": b64.b64encode(garbage).decode(), "boxKeyFingerprint": PIN}
+
+    p = str(tmp_path / "lie.tepna")
+    seal.seal_night(night, p, **V.seal_kwargs(key), mutate_header=m)
+    py = _python(p)
+    assert py["kind"] == "fingerprint", py
+    assert py["detail"] == (
+        "fingerprint: box key %s is not the pinned %s — an unknown key, whatever its signature says" % (PIN, PIN)
+    )
+
+
+def test_a_header_with_NO_box_key_is_a_fingerprint_refusal_and_not_a_crash(night, key, tmp_path):
+    """An absent key reads as no key — the empty default is what keeps the hash of it a refusal rather
+    than a TypeError, and a crash is UNKNOWN, which is not a refusal anybody can act on."""
+
+    def m(h):
+        return {**{k: v for k, v in h.items() if k != "boxKey"}, "boxKeyFingerprint": PIN}
+
+    p = str(tmp_path / "nokey.tepna")
+    seal.seal_night(night, p, **V.seal_kwargs(key), mutate_header=m)
+    py = _python(p)
+    assert py["kind"] == "fingerprint", py
+    assert py["detail"].startswith("fingerprint: box key %s is not the pinned %s" % (PIN, PIN))
+
+
+def test_a_card_recipient_for_ANOTHER_keyId_is_no_recipient_for_THIS_seal(night, key, tmp_path):
+    """The filter needs the kind AND the keyId. A card recipient minted for another key of the same box
+    is not this seal's recipient, and the refusal names the keyId the reader wanted."""
+
+    def m(h):
+        return {**h, "recipients": [{**h["recipients"][0], "keyId": h["keyId"] + 1}]}
+
+    p = str(tmp_path / "kid.tepna")
+    seal.seal_night(night, p, **V.seal_kwargs(key), mutate_header=m)
+    py = _python(p)
+    assert py["kind"] == "header", py
+    assert py["detail"] == "header: no AES-KW card recipient for keyId %r" % (unseal.read_header(p)["keyId"],)
+
+
+def test_a_stale_reissue_names_BOTH_revisions_and_the_box_and_the_night():
+    """§4: a seal is re-issued, never patched. The message is how an operator tells a stale copy from a
+    replay of another night, so it carries both revisions, the box and the night."""
+    h = unseal.read_header(VECTOR)
+    py = _python(VECTOR, known_revision=2)
+    assert py["kind"] == "revision", py
+    assert py["detail"] == (
+        "revision: revision %d presented after revision %d was already seen for %s/%s — a stale re-issue"
+        % (h["revision"], 2, h["boxId"], h["night"])
+    )
+
+
+def test_a_card_key_that_does_not_unwrap_names_the_keyId_it_tried():
+    """One box holds several card keys over its life, so the keyId is what tells the holder of the wrong
+    card which card the seal wants."""
+    py = _python(VECTOR, card_key=bytes(range(16, 32)))
+    assert py["kind"] == "card-key", py
+    assert py["detail"] == (
+        "card-key: the card key does not unwrap this seal's data key (keyId %s)" % unseal.read_header(VECTOR)["keyId"]
+    )
+
+
+def test_an_absent_Payload_Oxum_reads_as_an_EMPTY_string_and_the_refusal_prints_what_it_read(night, key, tmp_path):
+    """∅ A `bag-info.txt` with no Payload-Oxum line carries no count, and the refusal must print what the
+    reader actually held. `None` in that message would name a value the format never writes."""
+
+    def m(bag):
+        kept = [l for l in bag["bag-info.txt"].decode().splitlines() if not l.startswith("Payload-Oxum")]
+        bag["bag-info.txt"] = ("\n".join(kept) + "\n").encode()
+        lines = [l for l in bag["tagmanifest-sha256.txt"].decode().splitlines() if not l.endswith("bag-info.txt")]
+        lines.append("%s  bag-info.txt" % hashlib.sha256(bag["bag-info.txt"]).hexdigest())
+        bag["tagmanifest-sha256.txt"] = ("\n".join(sorted(lines)) + "\n").encode()
+        return bag
+
+    p = str(tmp_path / "ox.tepna")
+    seal.seal_night(night, p, **V.seal_kwargs(key), mutate_bag=m)
+    data = {k: v for k, v in _base_bag(night).items() if k.startswith("data/")}
+    got = "%d.%d" % (sum(len(v) for v in data.values()), len(data))
+    py = _python(p)
+    assert py["kind"] == "oxum", py
+    assert py["detail"] == (
+        "oxum: Payload-Oxum says , data/ holds %s (bytes.files) — the bag is not complete, "
+        "checked before any hashing" % got
+    )
+
+
+def test_a_stream_in_data_that_the_manifest_omits_names_the_file_and_the_manifest(night, key, tmp_path):
+    """The plant's whole point is that the manifest walk never reads the stream, so the refusal has to
+    name the file the manifest omits and the manifest that omits it."""
+    name = "unlisted stream with a flipped byte"
+    path = _build_plant(name, PLANTS[name], night, key, tmp_path)
+    py = _python(path)
+    assert py["kind"] == "manifest:" + V.UNLISTED_STREAM, py
+    assert py["detail"] == ("manifest:%s: present in data/ and not listed in manifest-sha256.txt" % V.UNLISTED_STREAM)
