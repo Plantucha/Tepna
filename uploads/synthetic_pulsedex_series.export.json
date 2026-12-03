@@ -151,7 +151,7 @@
         },
         "change": null,
         "baseline": {
-          "window": "prior-1",
+          "window": null,
           "mean": null,
           "sd": null,
           "zLatest": null,
@@ -235,7 +235,7 @@
         },
         "change": null,
         "baseline": {
-          "window": "prior-1",
+          "window": null,
           "mean": null,
           "sd": null,
           "zLatest": null,
@@ -277,7 +277,7 @@
         },
         "change": null,
         "baseline": {
-          "window": "prior-1",
+          "window": null,
           "mean": null,
           "sd": null,
           "zLatest": null,
