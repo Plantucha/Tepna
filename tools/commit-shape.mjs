@@ -77,14 +77,14 @@ export function verdictOf({ status, rows, flagged, reason }) {
   const rootRows = arguments[0].rootRows || [];
   const rootFlagged = arguments[0].rootFlagged || [];
   /* Two detectors read two row sets; the population is both, so a FAIL by the second reads over rows. */
-  const examined = scanned + rootRows.length;
+  const examined = examinedCount({ scanned, rootScanned: rootRows.length });
   const v = Verdict.make({
     gate: 'commit-shape',
     status,
     population: { checked: status === 'NOT_RUN' ? 0 : examined, eligible: examined, excluded: status === 'NOT_RUN' ? examined : 0 },
     criterion: { name: 'no-commit-carries-an-undeclared-corruption-shape', threshold: 0, unit: 'flagged commits', direction: 'eq' },
     result:
-      status === 'NOT_RUN'
+      status === 'NOT_RUN' || status === 'NOT_APPLICABLE'
         ? null
         : {
             scanned,
@@ -110,6 +110,22 @@ export function verdictOf({ status, rows, flagged, reason }) {
   const check = Verdict.validate(v);
   if (!check.ok) throw new Error(`commit-shape produced an invalid verdict: ${check.errors.join('; ')}`);
   return v;
+}
+
+/* THE POPULATION IS BOTH DETECTORS' COMMITS. `population.checked` used to count only the commits that
+   DELETE a changeset, and an ordinary pull request range holds none — so the old `PASS` was a pass over
+   zero, which `validate` refuses at the type level. The tool THREW a stack trace instead of printing a
+   verdict, on the arm every `--json` caller over a PR range takes (measured 2026-12-02 by
+   `tools/pr-preflight.mjs` on its own range). The root-add detector DID examine that range, so its
+   commits belong in the same population; each detector keeps its own count inside `result`. A range
+   where neither detector classified anything is NOT_APPLICABLE: examined, and the rule does not bind. */
+export function examinedCount({ scanned = 0, rootScanned = 0 }) {
+  return scanned + rootScanned;
+}
+
+export function statusFor({ examined, flagged = 0, rootFlagged = 0 }) {
+  if (flagged || rootFlagged) return 'FAIL';
+  return examined === 0 ? 'NOT_APPLICABLE' : 'PASS';
 }
 
 /** The three files a release always co-modifies. Absent together ⇒ no version was cut. */
@@ -381,6 +397,19 @@ export function selftest() {
   ok(classify({ subject: 'rescue: WIP snapshot', files: [D('changes/a.md'), D('tools/x.mjs')] }).verdict === 'exempt', 'classify · a declared rescue: is exempt');
   ok(classify({ subject: 'chore', files: [M('tools/x.mjs')] }).verdict === 'not-applicable', 'CONTROL · classify · a commit that deletes no changeset is not-applicable');
 
+  /* THE ARM A PULL REQUEST RANGE ALWAYS TAKES. No commit deletes a changeset, so there is nothing to
+     classify: the verdict says the rule does not bind, and it still BUILDS. */
+  ok(examinedCount({ scanned: 0, rootScanned: 4 }) === 4, 'the population counts BOTH detectors, so a root-only range is a counted set');
+  ok(statusFor({ examined: 4 }) === 'PASS' && statusFor({ examined: 4, flagged: 1 }) === 'FAIL', 'CONTROL · a counted population passes clean and fails flagged');
+  ok(statusFor({ examined: 0 }) === 'NOT_APPLICABLE', 'a range neither detector classified is NOT_APPLICABLE, never a PASS over zero');
+  ok(statusFor({ examined: 0, rootFlagged: 1 }) === 'FAIL', 'a flagged root add convicts whatever the population');
+  {
+    const v = verdictOf({ status: 'PASS', rows: [], flagged: [], rootRows: [{ verdict: 'clean' }, { verdict: 'clean' }], rootFlagged: [], reason: null });
+    ok(v.population.checked === 2 && v.result.scanned === 0, 'a PR range with 0 changeset deletions and 2 root adds is a PASS over 2, where it threw before');
+    const na = verdictOf({ status: 'NOT_APPLICABLE', rows: [], flagged: [], rootRows: [], rootFlagged: [], reason: 'no shape rule binds' });
+    ok(na.result === null && na.population.eligible === 0, 'NOT_APPLICABLE carries a null result, as the contract wants');
+  }
+
   /* The summary line `selftest-all.mjs` parses — `all <N> selftests passed`, with N COUNTED. A new tool
      may not join UNPARSEABLE_RATCHET, and the count is that script's whole added value: a suite
      silently shrinking from 12 assertions to 3 is visible only here, since CI reads PASS either way. */
@@ -464,8 +493,10 @@ function main() {
     const reasons = [];
     if (flagged.length) reasons.push(`${flagged.length} commit(s) delete a changeset outside a release: ${flagged.map((f) => f.sha).join(', ')}`);
     if (rootFlagged.length) reasons.push(`${rootFlagged.length} commit(s) add a 0-byte file at the repo root: ${rootFlagged.map((f) => `${f.sha} (${f.emptyRootAdds.join(', ')})`).join('; ')}`);
+    const status = statusFor({ examined: examinedCount({ scanned: rows.length, rootScanned: rootRows.length }), flagged: flagged.length, rootFlagged: rootFlagged.length });
+    if (status === 'NOT_APPLICABLE') reasons.push('neither detector classified a commit in this range, so no shape rule binds');
     const v = verdictOf({
-      status: flagged.length || rootFlagged.length ? 'FAIL' : 'PASS',
+      status,
       rows,
       flagged,
       rootRows,
