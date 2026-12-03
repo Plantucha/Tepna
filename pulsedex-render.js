@@ -65,10 +65,20 @@ const _ansPct = (v) => (v == null ? 0 : Math.min(100, v));
 function seamContextNote(r) {
   if (!r) return '';
   if (r.hrvReason) {
+    /* THE SENTENCE MUST MATCH THE TOKEN (PU-1). The two clock reasons refuse because the record is not
+       one continuous stretch. `ectopic-run` refuses for the opposite kind of fault: the stretch IS
+       continuous and the BEATS inside one run of it could not be corrected, because the run filled the
+       cleaner's own median pool. Printing the seam sentence under that token would explain the absence
+       with a fault the record does not have, which is the half-refusal this note exists to close. */
+    const _clockSeam = r.hrvReason !== 'ectopic-run';
     return (
-      '⏱ <b>Whole-record HRV refused</b> — <code>' +
+      (_clockSeam ? '⏱' : '∅') +
+      ' <b>Whole-record HRV refused</b> — <code>' +
       escapeHTML(String(r.hrvReason)) +
-      '</code>. The figures below that read “—” are absent for that reason, not low. A record carrying a clock seam is not one continuous stretch of signal, so an average over it would span two.'
+      '</code>. The figures below that read “—” are absent for that reason, not low. ' +
+      (_clockSeam
+        ? 'A record carrying a clock seam is not one continuous stretch of signal, so an average over it would span two.'
+        : 'One run of flagged beats filled the artifact window, so no beat in that run had a clean neighbour to be corrected from, and a whole-record average would read the run as real variability.')
     );
   }
   const st = r.seamState;

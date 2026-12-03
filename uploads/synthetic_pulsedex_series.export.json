@@ -443,6 +443,7 @@
       "rmssd": 43.29,
       "pnn50": 39,
       "hrvReason": null,
+      "ectopicRuns": null,
       "clockSeams": null,
       "clockGaps": null,
       "seamState": {
@@ -516,6 +517,11 @@
       "rmssd": 20.19,
       "pnn50": 1.1,
       "hrvReason": null,
+      "ectopicRuns": {
+        "maxBeats": 2,
+        "medianWindowBeats": 11,
+        "refuses": false
+      },
       "clockSeams": null,
       "clockGaps": null,
       "seamState": {
