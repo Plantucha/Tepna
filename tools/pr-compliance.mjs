@@ -197,7 +197,8 @@ export function checkCompliance({
   newDocs = null,
   freshness = null,
   buildOutputs = null,
-  headRef = null
+  headRef = null,
+  changesetText = null
 }) {
   const failures = [];
   const checked = [];
@@ -330,8 +331,15 @@ export function checkCompliance({
 
     checked.push('changeset-for-code-change');
     const codeChanged = files.some((f) => CODE_RE.test(f) && !BUNDLE_RE.test(f) && !f.startsWith('changes/'));
-    const changesetAdded = files.some((f) => f.startsWith('changes/') && f.endsWith('.md'));
-    if (codeChanged && !changesetAdded) failures.push('code files changed but no changes/ changeset was added');
+    /* Tern batch 109 A1: the NAME alone passed a 0-byte file. `changesetText` reads the blob at the
+       head (null for a path the head does not carry, such as a deleted changeset). Omitted ⇒ the
+       caller read no blob, and the name-only rule stays, so older callers keep their verdict. */
+    const named = files.filter((f) => f.startsWith('changes/') && f.endsWith('.md'));
+    const changesetAdded = changesetText ? named.some((f) => changesetHasText(changesetText(f))) : named.length > 0;
+    if (codeChanged && !changesetAdded)
+      failures.push(
+        named.length && changesetText ? `code files changed, but no changes/ changeset in this diff carries text: ${named.join(', ')}` : 'code files changed but no changes/ changeset was added'
+      );
   }
   /* 10 · A BUILD OUTPUT IN THE DIFF — BLOCKING (GENERATED-OUT-OF-PRS §5.3 stage 4; advisory in stage 2).
      `buildOutputs` is the subset of `files` that `rebase-safe.mjs --build-outputs` names: generated
@@ -351,6 +359,24 @@ export function checkCompliance({
   return { failures, checked, advisories };
 }
 
+/* A changeset carries text when something other than white space follows its front matter.
+   A null text (the head does not carry the file) carries none. */
+export function changesetHasText(text) {
+  if (typeof text !== 'string') return false;
+  const body = text.replace(/^---\r?\n[\s\S]*?\r?\n---[ \t]*(\r?\n|$)/, '');
+  return /\S/.test(body);
+}
+
+/* The local arm evaluates 1 check of ELIGIBLE_CHECKS, so a clean run is UNDERPOWERED, never PASS
+   (Tern batch 109 A2): the body checks and the diff checks need a PR context. */
+export function localStatus(failures) {
+  if (failures.length) return { status: 'FAIL', reason: failures.join('; ') };
+  return {
+    status: 'UNDERPOWERED',
+    reason: `1 of ${ELIGIBLE_CHECKS} checks evaluated: the ${ELIGIBLE_CHECKS - 1} body and diff checks need a PR context`
+  };
+}
+
 export function selftest() {
   const fail = [];
   let ran = 0;
@@ -365,6 +391,21 @@ export function selftest() {
   const clean = checkCompliance({ body: good, files: ['tools/x.mjs', 'changes/2026-10-10-x.md'], ste: [], steChecked: 1, prStates: {}, newDocs: [], freshness: [], buildOutputs: [] });
   ok(clean.failures.length === 0, 'CONTROL: a compliant body and changeset pass');
   ok(clean.advisories.length === 0, 'CONTROL: a diff with no build output carries no advisory');
+
+  /* A1 · A CHANGESET IS ITS TEXT, not its name (Tern batch 109). */
+  const csBase = { body: good, files: ['tools/x.mjs', 'changes/2026-10-10-x.md'], ste: [], steChecked: 1, prStates: {}, newDocs: [], freshness: [], buildOutputs: [] };
+  const csWith = (text) => checkCompliance({ ...csBase, changesetText: () => text });
+  ok(csWith('---\nbump: patch\n---\n\nFix the thing.\n').failures.length === 0, 'A1 CONTROL: a changeset with text passes');
+  ok(has(csWith(''), 'carries text: changes/2026-10-10-x.md'), 'A1: a 0-byte changeset fails, and the failure names it');
+  ok(has(csWith('---\nbump: patch\ntype: fixed\n---\n  \n'), 'carries text'), 'A1: a changeset with front matter only fails');
+  ok(has(csWith(null), 'carries text'), 'A1: a changeset the head does not carry (deleted) does not count');
+  ok(changesetHasText('No front matter, but text.') && !changesetHasText(' \n\t'), 'A1: text with no front matter counts, and white space alone does not');
+
+  /* A2 · THE LOCAL ARM IS UNDERPOWERED, never a PASS over 1 check of 10. */
+  const ls = localStatus([]);
+  ok(ls.status === 'UNDERPOWERED' && /1 of 10/.test(ls.reason), 'A2: a clean local run is UNDERPOWERED and names 1 of 10');
+  ok(Verdict.validate(verdictOf({ status: ls.status, failures: [], checked: ['new-doc-writing-rules'], reason: ls.reason })).ok, 'A2: the UNDERPOWERED verdict validates');
+  ok(localStatus(['x']).status === 'FAIL', 'A2: a local finding still FAILS');
 
   /* CHECK 10 · A BUILD OUTPUT IN THE DIFF FAILS THE PR, and the regeneration branch is exempt. */
   const withBundle = { body: good, files: ['oxydex-dsp.js', 'OxyDex.html', 'changes/2026-10-10-x.md'], ste: [], steChecked: 1, prStates: {}, newDocs: [], freshness: [] };
@@ -703,10 +744,10 @@ function main() {
     const local = localNewDocs();
     if (local) {
       const failures = newDocFailures(local);
-      const status = failures.length ? 'FAIL' : 'PASS';
-      if (asJson) process.stdout.write(`${JSON.stringify(verdictOf({ status, failures, checked: ['new-doc-writing-rules'], reason: failures.length ? failures.join('; ') : null }), null, 1)}\n`);
+      const { status, reason } = localStatus(failures);
+      if (asJson) process.stdout.write(`${JSON.stringify(verdictOf({ status, failures, checked: ['new-doc-writing-rules'], reason }), null, 1)}\n`);
       else {
-        console.log(`pr-compliance (local): ${status} — ${local.length} new Markdown file(s) against origin/main; the body checks run on the PR`);
+        console.log(`pr-compliance (local): ${status} — ${local.length} new Markdown file(s) against origin/main; ${reason}`);
         for (const f of failures) console.log(`  ✕ ${f}`);
       }
       return failures.length ? 1 : 0;
@@ -952,7 +993,14 @@ function main() {
     newDocs,
     freshness,
     buildOutputs,
-    headRef: process.env.PR_HEAD_REF || null
+    headRef: process.env.PR_HEAD_REF || null,
+    changesetText: (f) => {
+      try {
+        return execFileSync('git', ['show', `${head}:${f}`], { encoding: 'utf-8', stdio: ['ignore', 'pipe', 'ignore'] });
+      } catch {
+        return null; // the head does not carry the path: a deleted or renamed-away changeset
+      }
+    }
   });
   if (diffError) failures.push(diffError);
   const status = failures.length ? 'FAIL' : 'PASS';
