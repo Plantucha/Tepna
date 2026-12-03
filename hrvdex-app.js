@@ -269,14 +269,23 @@ function hrvReviewView(review) {
     '</span></div>';
   h += '<div class="hrvrv-sec">Impression</div>';
   h +=
-    '<div class="hrvrv-imp">Latest rMSSD ' +
+    /* 🎫 A3 — the Impression carried four numbers and no badge, while the KPI grid below it
+       graded the same four. CLAUDE.md §🎫 puts an inline `.ev` before the label in dense text, so each
+       disc sits before the metric it grades and the sentence needs no caption badge. */
+    '<div class="hrvrv-imp">' +
+    _hrvBadge('rMSSD (latest)') +
+    'Latest rMSSD ' +
     _hrvesc(nv(last.rmssd)) +
-    ' ms \u00b7 SDNN ' +
+    ' ms \u00b7 ' +
+    _hrvBadge('SDNN (latest)') +
+    'SDNN ' +
     _hrvesc(nv(last.sdnn)) +
-    ' ms \u00b7 mean HR ' +
+    ' ms \u00b7 ' +
+    _hrvBadge('Mean HR') +
+    'mean HR ' +
     _hrvesc(nv(last.hr)) +
     ' bpm' +
-    (meanRm != null ? ' \u00b7 window mean rMSSD ' + meanRm + ' ms' : '') +
+    (meanRm != null ? ' \u00b7 ' + _hrvBadge('Mean rMSSD') + 'window mean rMSSD ' + meanRm + ' ms' : '') +
     '. Rendered from the export\u2019s stored per-measurement table \u2014 no re-analysis.</div>';
   var kpis = [
     ['rMSSD (latest)', nv(last.rmssd), 'ms'],
@@ -318,16 +327,21 @@ function hrvReviewView(review) {
       /* 🎫 — the KPI grid above badges every label (`:290`), and this table badged none, so one
          surface graded its numbers and the surface beneath it did not. A table takes ONE disc per
          COLUMN, in the header, never one per cell: the column is the series (owner 2026-08-16).
-         `Date` is a `_META_DENY` key. `HR` and `pNN50` stay BARE: `HRV_REGISTRY` holds no entry for
-         either, and `badgeForLabel`'s fallback would draw a FABRICATED `experimental` disc with no
-         cite over two values HRVDex measures — graver than the missing badge (§🎫, and the headline
-         of `BADGE-COVERAGE-AUDIT-2026-08-04-BRIEF.md`). Registering them is a tier decision, which
-         is a node fact; measured and escalated 2026-12-01 (board #10741). */
+         `Date` is a `_META_DENY` key. The other four columns now lead with a cited disc. `HR`
+         aliases to `hrRest`, whose `measured` grade and cite cover the very column
+         `hrvdex-dsp.js:1595` writes it from, so that disc states no new claim. `pNN50` took a real
+         `HRV_REGISTRY` entry in this change: three sibling nodes already grade it `validated`
+         under Task Force 1996, so the grade is cited rather than invented, and the fabricated
+         fallback disc that stood there is gone (§🎫, board #10741). */
       '<table class="hrvrv-tbl"><thead><tr><th>Date</th><th>' +
       _hrvBadge('rMSSD') +
       'rMSSD</th><th>' +
       _hrvBadge('SDNN') +
-      'SDNN</th><th>HR</th><th>pNN50</th></tr></thead><tbody>' +
+      'SDNN</th><th>' +
+      _hrvBadge('HR') +
+      'HR</th><th>' +
+      _hrvBadge('pNN50') +
+      'pNN50</th></tr></thead><tbody>' +
       rowsDesc
         .map(function (m) {
           return (
