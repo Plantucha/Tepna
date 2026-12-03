@@ -85990,7 +85990,11 @@
         T.eq('a blocked pane waits on a person', pwk(wM, wAt('blocked', 5), w1.next, wMin(60)).posts.length, 0);
         T.eq('an unread herdr wakes nobody', pwk(wM, null, w1.next, wMin(60)).posts.length, 0);
         T.eq('an old merge wakes nobody', pwk(wM, wAt('done', 5), {}, wMin(121)).next[7], 'old');
-        T.eq('an unread merge time is recorded as nothing, never the permanent old (WK-2 A2)', pwk([{ number: 7, body: wM[0].body, mergedAtMs: null }], wAt('done', 5), {}, wMin(1)).next[7], undefined);
+        T.eq(
+          'an unread merge time is recorded as nothing, never the permanent old (WK-2 A2)',
+          pwk([{ number: 7, body: wM[0].body, mergedAtMs: null }], wAt('done', 5), {}, wMin(1)).next[7],
+          undefined
+        );
         T.eq(
           'an agent outside the rig set is never planned',
           Object.keys(pwk([{ number: 8, body: 'Fleet-Session: Shrike', mergedAtMs: T0 }], [{ name: 'shrike', status: 'done', seq: 1 }], {}, wMin(1)).next).length,
