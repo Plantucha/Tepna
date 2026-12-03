@@ -20,6 +20,7 @@
     "forwardDecidable": false
   },
   "clockSeamWindows": null,
+  "shortWindows": null,
   "contentId": "86effda82fe2",
   "mode": "spot",
   "modeLabel": "⏱ Spot reading",
@@ -36,6 +37,7 @@
   "artifactPct": 0,
   "nArtifact": 0,
   "nAbsentIn": 0,
+  "nBlocked": null,
   "windows": null,
   "meanRR": 1000.3,
   "hr": 60,
