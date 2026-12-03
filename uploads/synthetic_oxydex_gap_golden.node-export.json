@@ -203,8 +203,8 @@
       {
         "key": "odi1",
         "label": "ODI-1/hr",
-        "value": 2.5,
-        "displayVal": "2.5/hr",
+        "value": 3.3,
+        "displayVal": "3.3/hr",
         "score": 0,
         "sev": "g",
         "cat": "spo2"
@@ -384,8 +384,8 @@
       },
       "sourceChannel": "O2Ring:spo2",
       "code": {
-        "manifestHash": "9b710306ff59",
-        "computeHash": "b50d500208ef"
+        "manifestHash": "d4767f5957dd",
+        "computeHash": "2601d553e1c6"
       },
       "evidence": {
         "envelopeRef": null,
@@ -413,8 +413,8 @@
       },
       "sourceChannel": "O2Ring:spo2",
       "code": {
-        "manifestHash": "9b710306ff59",
-        "computeHash": "b50d500208ef"
+        "manifestHash": "d4767f5957dd",
+        "computeHash": "2601d553e1c6"
       },
       "evidence": {
         "envelopeRef": null,
@@ -442,8 +442,8 @@
       },
       "sourceChannel": "O2Ring:spo2",
       "code": {
-        "manifestHash": "9b710306ff59",
-        "computeHash": "b50d500208ef"
+        "manifestHash": "d4767f5957dd",
+        "computeHash": "2601d553e1c6"
       },
       "evidence": {
         "envelopeRef": null,
@@ -471,8 +471,8 @@
       },
       "sourceChannel": "O2Ring:spo2",
       "code": {
-        "manifestHash": "9b710306ff59",
-        "computeHash": "b50d500208ef"
+        "manifestHash": "d4767f5957dd",
+        "computeHash": "2601d553e1c6"
       },
       "evidence": {
         "envelopeRef": null,
@@ -738,8 +738,9 @@
     "ct80n": 29,
     "ctSource": "stamps",
     "ctCadenceMs": 1000,
-    "ctCoveredSec": 7200,
-    "ctUncoveredSec": 0
+    "ctCoveredSec": 5400,
+    "ctUncoveredSec": 1800,
+    "ctAbsentSec": 1800
   },
   "sleepStability": {
     "score": 59,
@@ -856,7 +857,7 @@
       "ceilingLabel": "None"
     },
     "odri": {
-      "odri": 0.8,
+      "odri": 0.606,
       "odriLabel": "Moderate"
     },
     "spo2Pct": {
@@ -1218,7 +1219,7 @@
       "ultradianValleys": 2
     },
     "odi1": {
-      "odi1Rate": 2.5,
+      "odi1Rate": 3.3,
       "odi1Total": 5
     },
     "mos": {
@@ -1241,7 +1242,7 @@
       "longestCleanRun": 27.6,
       "nadirDensity": 1.5,
       "t95BurdenScore": 12.92,
-      "odi41ratio": 0.8
+      "odi41ratio": 0.606
     },
     "rolling": {
       "worst10minSpo2": 94.29,

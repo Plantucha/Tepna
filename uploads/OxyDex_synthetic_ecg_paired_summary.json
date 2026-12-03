@@ -383,8 +383,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "9b710306ff59",
-          "computeHash": "b50d500208ef"
+          "manifestHash": "d4767f5957dd",
+          "computeHash": "2601d553e1c6"
         },
         "evidence": {
           "envelopeRef": null,
@@ -412,8 +412,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "9b710306ff59",
-          "computeHash": "b50d500208ef"
+          "manifestHash": "d4767f5957dd",
+          "computeHash": "2601d553e1c6"
         },
         "evidence": {
           "envelopeRef": null,
@@ -441,8 +441,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "9b710306ff59",
-          "computeHash": "b50d500208ef"
+          "manifestHash": "d4767f5957dd",
+          "computeHash": "2601d553e1c6"
         },
         "evidence": {
           "envelopeRef": null,
@@ -470,8 +470,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "9b710306ff59",
-          "computeHash": "b50d500208ef"
+          "manifestHash": "d4767f5957dd",
+          "computeHash": "2601d553e1c6"
         },
         "evidence": {
           "envelopeRef": null,
@@ -753,7 +753,8 @@
       "ctSource": "stamps",
       "ctCadenceMs": 1000,
       "ctCoveredSec": 7200,
-      "ctUncoveredSec": 0
+      "ctUncoveredSec": 0,
+      "ctAbsentSec": 0
     },
     "sleepStability": {
       "score": 85,
