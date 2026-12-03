@@ -226,6 +226,11 @@ import { EEGUI } from './eegdex-render.js';
     var file = files[0];
     readBuffer(file).then(function (buf) {
       if (!buf) {
+        /* A failed read keeps no night: the previous export must not stay armed over a surface that no
+           longer shows it, as `showFrame` already guarantees for a refused frame. */
+        FRAME = null;
+        RESULT = null;
+        setExportReady(false);
         EEGUI.renderSummary(null);
         setStatus('Could not read ' + file.name + '.');
         return;
@@ -485,17 +490,7 @@ import { EEGUI } from './eegdex-render.js';
         RESULT = null;
         FRAME = null;
         MODEL = null;
-        ['egKpiGrid', 'egHypnoCard', 'egBandsCard', 'egQualityCard', 'egSqTableCard'].forEach(function (id) {
-          var el = $(id);
-          if (el) {
-            el.innerHTML = '';
-            if (id !== 'egKpiGrid') el.style.display = 'none';
-          }
-        });
-        ['egKPI', 'egHypno', 'egBands', 'egQuality', 'egSqTable'].forEach(function (id) {
-          var el = $(id);
-          if (el) el.style.display = 'none';
-        });
+        EEGUI.clearSummary();
         setExportReady(false);
         if ($('egInput')) $('egInput').value = '';
         /* The READER's model is dropped by a clear, and the page's own model is not: it is part of
