@@ -2387,8 +2387,18 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
   var NB = 101; // bins 0..100 (% SpO2, integer)
   var hist = new Int32Array(NB);
   var cnt = 0,
+    nul = 0,
+    underfilled = 0,
     i,
     b;
+  /* B2 (Tern batch 56) — A STATED FILL AFTER A GAP. A FULL-LENGTH window that holds an absent sample
+     and fewer than 60 measured ones is a window the gap emptied: its p90 comes only from the signal
+     that returned, so a plateau at the gap end sets the ceiling and a dip is judged against a reference
+     the night never held. Such an index has NO ceiling, and `underfilled` counts it so the span is
+     named rather than silent. 60 is this file's own support floor for a published statistic over this
+     column (`ODI_MIN_MEASURED`). A window shorter than WIN is a night's start, not a gap's aftermath,
+     and a dropout that leaves 60 or more samples keeps its ceiling, so neither changes. */
+  var MIN_FILL = 60;
   function bin(v) {
     v = Math.round(v);
     return v < 0 ? 0 : v > 100 ? 100 : v;
@@ -2401,16 +2411,19 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
       if (prev != null) {
         hist[bin(prev)]++;
         cnt++;
-      }
+      } else nul++;
     }
     if (i > WIN) {
       var old = spo2[i - WIN - 1];
       if (old != null) {
         hist[bin(old)]--;
         cnt--;
-      }
+      } else nul--;
     }
-    if (cnt > 0) {
+    if (cnt > 0 && nul > 0 && i > WIN && cnt < MIN_FILL) {
+      bl[i] = null;
+      underfilled++;
+    } else if (cnt > 0) {
       var target = Math.ceil((pct / 100) * cnt);
       if (target < 1) target = 1;
       var acc = 0,
@@ -2437,6 +2450,7 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
       bl[i] = null;
     }
   }
+  /** @type {any} */ (bl).underfilled = underfilled;
   return bl;
 }
 
@@ -4721,7 +4735,12 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
     // qualifying dip (minSec:0, no 10s floor) — but now shares the ONE ceiling-baseline
     // primitive instead of a private trailing-mean loop. (DEX-EVENT-UNIFY Task A)
     var events = detectDesatEvents(spo2, { dropPct: 1, exitPct: 0.5, minSec: 0, blArr: blArr }).length;
-    var durationHr = n / 3600;
+    /* THE BASE IS THE MEASURED SAMPLES, as ODI-3 and ODI-4 already take it (`_measuredN`). A row
+       carrying no SpO₂ is an hour nobody measured, and dividing by the row count made ODI-1 a rate
+       over time the sensor never saw (Tern batch 56, B3). */
+    var measuredN = 0;
+    for (var mi = 0; mi < n; mi++) if (spo2[mi] != null && isFinite(spo2[mi])) measuredN++;
+    var durationHr = measuredN / 3600;
     /* §∅ — the second fabrication in the same function: a per-hour RATE with no duration to divide
        by is undefined, not zero. The event COUNT survives — it was really counted. */
     return { odi1Rate: durationHr > 0 ? +(events / durationHr).toFixed(1) : null, odi1Total: events };
@@ -7702,7 +7721,16 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
     var ODI_MIN_MEASURED = 60;
     if (!(n >= ODI_MIN_MEASURED)) return { count: null, rate: null };
     var hrs = n / 3600;
-    return { count: events.length, rate: +(events.length / Math.max(hrs, 0.01)).toFixed(1) };
+    /* B2 — the measured samples no ceiling judged: the window after a gap held under half its length of
+       signal. Published beside the count so the unjudged span is a number, not a silence. */
+    var unjudged = 0;
+    for (var ui = 0; ui < spo2.length; ui++) if (blArr && blArr[ui] == null && spo2[ui] != null) unjudged++;
+    return {
+      count: events.length,
+      rate: +(events.length / Math.max(hrs, 0.01)).toFixed(1),
+      ceilingUnjudgedSec: unjudged,
+      ceilingUnjudgedReason: blArr && blArr.underfilled ? 'ceiling-window-underfilled-after-gap' : unjudged ? 'ceiling-window-empty' : null
+    };
   }
 
   function detectSpikes(rows) {
@@ -12097,8 +12125,15 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
       c88 = 0,
       c85 = 0,
       c80 = 0;
+    var ctAbsentMs = 0;
     for (var i = 0; i < n; i++) {
       var v = rows[i].spo2;
+      /* B4 (Tern batch 56) — the dwell of a row with no reading is time nobody measured. It leaves the
+         covered span and is named as absent beside the cap's own uncovered time. */
+      if (v == null || !isFinite(v)) {
+        const dm = dw.dwellMs[i];
+        if (Number.isFinite(dm) && dm > 0) ctAbsentMs += dm;
+      }
       /* 🔴 §∅ — `null < 90` IS TRUE IN JS, so an absent second counted as time below EVERY threshold.
          Latent until 2026-10-11: `parseCSV` deleted the device's `'- -'` rows, so no null ever reached
          this loop. #3408 carries them, which made the defect live — measured on the extracted function,
@@ -12159,8 +12194,9 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
       ct80n: c80,
       ctSource: dw.source,
       ctCadenceMs: dw.cadenceMs,
-      ctCoveredSec: _sec(dw.coveredMs),
-      ctUncoveredSec: _sec(dw.uncoveredMs)
+      ctCoveredSec: _sec(dw.coveredMs - ctAbsentMs),
+      ctUncoveredSec: _sec(dw.uncoveredMs + ctAbsentMs),
+      ctAbsentSec: _sec(ctAbsentMs)
     };
   }
 
