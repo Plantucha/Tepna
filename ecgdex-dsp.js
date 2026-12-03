@@ -6956,7 +6956,16 @@
     var AXIS_EVERY = 500; // ≈3.8 s at 130 Hz → ~4000 anchors on a 434 min file
     var SAMPLE_MAX_MS = 50; // above this a delta is a dropout candidate, never a sample interval
     var nsCol = null,
+      ecgCol = null,
       sawFirstRow = false;
+    /* ∅ THE DROP COUNTER AND THE STEP IT MUST NOT BE SPENT AS. A data row the sample column refuses
+       is skipped, and before this counter a file that lost rows published the same shape as a file
+       that lost none. `brokeAfter` carries the skip one row forward: the next accepted row's device
+       step spans TWO sample intervals, and at 130 Hz that is 15.4 ms — under the 50 ms dropout
+       threshold, so both rate chains below folded it in as ONE period and DEFLATED the published
+       rate. `rateStepsAfterDrop` is the population that answers how often that happened. */
+    var brokeAfter = false,
+      rowsDropped = { sample: 0, short: 0, total: 0, rateStepsAfterDrop: 0 };
     var prevMs = null,
       msStep = null,
       stepSum = 0,
@@ -6979,6 +6988,34 @@
          wrong on a layout it was not written for. */
       header: function (cols) {
         for (var hc = 0; hc < cols.length; hc++) if (/sensor\s*timestamp/i.test(cols[hc])) nsCol = hc;
+        /* THE SAMPLE COLUMN BY HEADER NAME, the same rule the HR column follows one screen down and
+           for the same measured reason. Both parse bodies read `p[p.length - 1]`, and on the one real
+           layout (`Phone timestamp;sensor timestamp [ns];timestamp [ms];ecg [uV]`) that is the sample
+           column only while every row carries four fields. A row truncated after the `[ms]` column
+           hands the LAST field, and the last field is then a MILLISECOND COUNTER read as microvolts:
+           a ~2.8e6 value clamped to the +32767 rail, a full-scale sample the device never emitted.
+           A named column cannot slide, and a row too short to hold it is a drop with a reason.
+           Returned rather than only remembered, because the caller owns the cell read. */
+        for (var ec = 0; ec < cols.length; ec++) {
+          var eh = String(cols[ec] == null ? '' : cols[ec])
+            .trim()
+            .toLowerCase();
+          if (/\becg\b/.test(eh) || /\[(u|\u00b5|\u03bc)v\]/.test(eh)) {
+            ecgCol = ec;
+            break;
+          }
+        }
+        return ecgCol;
+      },
+      /* Called for a DATA row the caller could not read a sample from. `kind` is `'short'` when the
+         row cannot hold the named sample column at all and `'sample'` when the cell is there and
+         refuses — two different file defects, counted apart (the §∅ shape `_hrvParseSummaryRows`
+         already publishes). */
+      dropped: function (kind) {
+        if (kind === 'short') rowsDropped.short++;
+        else rowsDropped.sample++;
+        rowsDropped.total++;
+        brokeAfter = true;
       },
       /* One DATA row. `sampleIdx` is the caller's post-push sample count (1 for the first row), so
          `sampleIdx - 1` is the index of this row's sample — the `gaps[].idx` first-after-the-hole
@@ -7003,6 +7040,14 @@
            outside its declared window on 11 of 11 nights, by +8 min to +326 min. */
         lastStamp = p[0];
         sawFirstRow = true;
+        /* This row follows a dropped one, so every device delta it opens spans the hole. The two rate
+           chains below exclude it; the dropout CANDIDATE test does not, because the samples really
+           are discontinuous here and that is the gap walk's business. */
+        var spansDrop = brokeAfter;
+        if (brokeAfter) {
+          brokeAfter = false;
+          rowsDropped.rateStepsAfterDrop++;
+        }
         // Device counter for THIS row, in ms, RAW. `Number('')` is 0, not NaN, so the empty-string
         // case is excluded explicitly rather than by a sign test — and `> 0` would be WRONG: a
         // counter legitimately STARTS at 0, and rejecting row 0 anchors `firstNsMs` one sample late,
@@ -7019,7 +7064,7 @@
               var dn = nsMs - prevNsMs;
               // The ns column carries no float noise, so it needs no `msStep * 2.5` slack — the same
               // `< 50` guard the `[ms]` path uses excludes dropout rows from the rate.
-              if (dn > 0 && dn < SAMPLE_MAX_MS) {
+              if (dn > 0 && dn < SAMPLE_MAX_MS && !spansDrop) {
                 nsStepSum += dn;
                 nsStepN++;
               }
@@ -7039,13 +7084,13 @@
             if (prevMs !== null) {
               var d = ms - prevMs;
               if (d > 0) {
-                if (msStep === null && d < SAMPLE_MAX_MS) msStep = d; // provisional step — anchors the gap threshold
+                if (msStep === null && d < SAMPLE_MAX_MS && !spansDrop) msStep = d; // provisional step — anchors the gap threshold
                 if (msStep && d > msStep * 2.5) {
                   /* A CANDIDATE, not a verdict. Which clock says so is `ecgTimingResolve`'s
                      question, and answering it needs the phone stamps parsed — so both stamps
                      travel out and nothing here decides. */
                   candidates.push({ idx: sampleIdx - 1, d: d, rawMs: ms, prevRawMs: prevMs, rawNsMs: nsMs, prevRawNsMs: prevNsOfRow, stamp: stamp, prevStamp: prevStamp });
-                } else if (d < SAMPLE_MAX_MS) {
+                } else if (d < SAMPLE_MAX_MS && !spansDrop) {
                   stepSum += d;
                   stepN++;
                 }
@@ -7069,6 +7114,8 @@
       done: function () {
         return {
           nsCol: nsCol,
+          ecgCol: ecgCol,
+          rowsDropped: rowsDropped,
           sawFirstRow: sawFirstRow,
           msStep: msStep,
           stepSum: stepSum,
@@ -7655,6 +7702,11 @@
          whether the division happened and `hostAxis.reason` names the gate that refused it, so the
          shared timing block can publish the rate and its provenance together. */
       fsRaw: fsDevice,
+      /* ∅ `null`, never a zeroed object, when the scan carries no counter: the app's Worker ships a
+         PLAIN object across `postMessage`, and one an earlier build produced holds no `rowsDropped`
+         key at all. A fabricated 0 there would read as "this file lost nothing", which is the one
+         thing an absent counter cannot say. */
+      rowsDropped: scan.rowsDropped != null ? scan.rowsDropped : null,
       /* §∅ — the rate's PROVENANCE travels with the rate. 'ns-counter' | 'ms-step' | 'ms-delta' are
          measured from the file; 'assumed' means no counter was usable and `fs` is the H10's nominal
          130 with nothing behind it. A consumer that spends `fs` as a timebase can now tell the two
@@ -8310,6 +8362,7 @@
       n = 0;
     var scan = ecgTimingScan();
     var sawHeaderRow = false;
+    var ecgCol = null;
     function push(v) {
       if (n >= cap) {
         cap *= 2;
@@ -8323,13 +8376,18 @@
       var line = String(line0).trim();
       if (!line) continue;
       var p = line.split(/[;\t,]/);
-      var v = parseFloat(p[p.length - 1]);
+      /* The header NAMES the sample column; a headerless file keeps the last-field read, which is the
+         only thing such a file offers. `scan.header` resolves the column, so this body and the app's
+         Worker read the same rule out of one text. */
+      var tooShort = ecgCol !== null && p.length <= ecgCol;
+      var cell = tooShort ? '' : ecgCol !== null ? p[ecgCol] : p[p.length - 1];
+      var v = parseFloat(cell == null ? '' : cell);
       if (!isFinite(v)) {
-        // header / junk row (non-numeric last column) — only the FIRST one is read for the layout
+        // header / junk row (non-numeric sample column) — only the FIRST one is read for the layout
         if (!sawHeaderRow && n === 0) {
           sawHeaderRow = true;
-          scan.header(p);
-        }
+          ecgCol = scan.header(p);
+        } else scan.dropped(tooShort ? 'short' : 'sample');
         continue;
       }
       push(Math.max(-32768, Math.min(32767, Math.round(v))));
@@ -8341,6 +8399,7 @@
       fs: t.fs,
       fsRaw: t.fsRaw,
       fsSource: t.fsSource,
+      rowsDropped: t.rowsDropped,
       /* ⚠️ THIS IS A RESHAPE AND IT DROPS WHATEVER IT DOES NOT NAME. `ecgTimingResolve` returns the
          node's whole timing product; this literal copies a fixed list out of it, so a field added
          there is INERT until it is added here too — silently, with no error and no failing test.
@@ -8644,16 +8703,65 @@
     var lines = String(text == null ? '' : text).split(/\r?\n/),
       out = [],
       ns0 = null;
+    /* ∅ THE AXES BY HEADER NAME, AND A BLANK ONE IS A DROP — NEVER THE COLUMN BESIDE IT. This loop
+       used to collect every FINITE field of the row and read the last three as X, Y, Z. The
+       collection COMPACTS, so a row whose Z cell is blank handed back the three fields before it, and
+       on the shipped layout (`Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]`) that puts
+       the device NS COUNTER into X: a ~6e17 value published as milli-g, with Y and Z each one axis
+       out of place, and no counter anywhere saying a cell was missing. A named column cannot slide,
+       and a row the named cells refuse is counted as the drop it is.
+         short  the row cannot hold the three axis columns at all
+         axis   the cells are there and at least one carries no number
+       The headerless file keeps the trailing-three read — it offers nothing else — but it reads the
+       RAW cells in place, so a blank there is also a drop rather than a shift. */
+    var axCols = null,
+      sawAccHeader = false,
+      rowsDropped = { short: 0, axis: 0, total: 0 };
     for (var i = 0; i < lines.length; i++) {
       var t = lines[i].trim();
       if (!t) continue;
       var p = t.split(/[;\t,]/);
-      var nums = [];
-      for (var k = 0; k < p.length; k++) {
-        var v = parseFloat(p[k]);
-        if (isFinite(v)) nums.push(v);
+      if (!sawAccHeader) {
+        sawAccHeader = true;
+        var cnd = { x: -1, y: -1, z: -1 };
+        for (var hk = 0; hk < p.length; hk++) {
+          var hh = String(p[hk] == null ? '' : p[hk])
+            .trim()
+            .toLowerCase();
+          if (cnd.x < 0 && /^x\b/.test(hh)) cnd.x = hk;
+          else if (cnd.y < 0 && /^y\b/.test(hh)) cnd.y = hk;
+          else if (cnd.z < 0 && /^z\b/.test(hh)) cnd.z = hk;
+        }
+        if (cnd.x >= 0 && cnd.y >= 0 && cnd.z >= 0) {
+          axCols = cnd;
+          continue; // the header line is not data
+        }
       }
-      if (nums.length < 3) continue;
+      var ax, ay, az;
+      if (axCols) {
+        if (p.length <= axCols.x || p.length <= axCols.y || p.length <= axCols.z) {
+          rowsDropped.short++;
+          rowsDropped.total++;
+          continue;
+        }
+        ax = parseFloat(p[axCols.x]);
+        ay = parseFloat(p[axCols.y]);
+        az = parseFloat(p[axCols.z]);
+      } else {
+        if (p.length < 3) {
+          rowsDropped.short++;
+          rowsDropped.total++;
+          continue;
+        }
+        ax = parseFloat(p[p.length - 3]);
+        ay = parseFloat(p[p.length - 2]);
+        az = parseFloat(p[p.length - 1]);
+      }
+      if (!(Number.isFinite(ax) && Number.isFinite(ay) && Number.isFinite(az))) {
+        rowsDropped.axis++;
+        rowsDropped.total++;
+        continue;
+      }
       // Column 1 is `sensor timestamp [ns]` (ns since 2000-01-01) on EVERY PSL stream variant —
       // verified across 104 real Polar Sensor Logger ACC files and both of our own capture-host
       // layouts (the transitional 6-col one that carried `timestamp [ms]`, and the current 5-col).
@@ -8672,9 +8780,12 @@
         } catch {}
       }
       var ts = parseTimestamp(p[0]);
-      out.push({ tsMs: ts && ts.tMs != null ? ts.tMs : null, relNs: relNs, x: nums[nums.length - 3], y: nums[nums.length - 2], z: nums[nums.length - 1] });
+      out.push({ tsMs: ts && ts.tMs != null ? ts.tMs : null, relNs: relNs, x: ax, y: ay, z: az });
     }
-    if (out.length < 30) return { acc: null, accFs: null };
+    /* The counter travels even where the stream does not: a file this floor refuses may be refused
+       BECAUSE its rows dropped, and a caller that reads `acc: null` with no count cannot tell a short
+       file from a damaged one. */
+    if (out.length < 30) return { acc: null, accFs: null, rowsDropped: rowsDropped };
     // ── Per-sample time comes from the DEVICE clock, anchored ONCE on the phone stamp ──────────────
     // The phone column is a host ARRIVAL stamp: decode_frame back-times each BLE frame from its own
     // notification arrival, and arrival jitters (bursty delivery) while the device clock does not. So
@@ -9075,9 +9186,13 @@
     /** @type {any} */ (out)._accFsSource = accFsSource;
     /** @type {any} */ (out)._accTiming = accTiming;
     /** @type {any} */ (out)._accQuality = accQuality;
+    /* On the STREAM as well as in the return, the reason the three fields above state: the app keeps
+       the array across a companion graft and the return object does not survive it. */
+    /** @type {any} */ (out).rowsDropped = rowsDropped;
     return {
       acc: out,
       accFs: fs,
+      rowsDropped: rowsDropped,
       accFsSource: accFsSource,
       accClockSteps: accClockSteps,
       accMaxStepMs: accClockSteps ? Math.round(accMaxStepMs) : null,
