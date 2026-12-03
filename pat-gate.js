@@ -501,7 +501,12 @@
        one line. `driftStatOf` decides measurability once; a null `rangeMs` omits the figure. */
     var dg = driftStatOf(m.cp),
       dgCorr = driftStatOf(m.cpCorr);
-    if (m.cp && m.cp.ok && Number.isFinite(dg.rangeMs)) t += ' \u00b7 ' + dg.rangeMs.toFixed(0) + 'ms';
+    /* 🔴 THE FIGURE NAMES ITS STATISTIC NOW (Tern batch 14, G-4). `rangeMs` is the RANGE of the 5-min lag
+       medians, and `DRIFT_MAX_MS` has judged `stepP95` since 2026-08-10 — so `FEASIBLE · 22ms` put a
+       diagnostic beside a label decided on a different number, with nothing on the line to say which of
+       the two the reader was looking at. One word in the text, and the title states the quantity the bar
+       actually weighed, with its bar. The numbers are untouched; only their names are new. */
+    if (m.cp && m.cp.ok && Number.isFinite(dg.rangeMs)) t += ' \u00b7 range ' + dg.rangeMs.toFixed(0) + 'ms';
     if (m.cpCorr && m.cpCorr.ok && Number.isFinite(dgCorr.rangeMs)) t += ' \u2192 ' + dgCorr.rangeMs.toFixed(0) + 'ms\u2726';
     var hasCorr = !!(m.vdCorr && m.vdCorr.label);
     if (hasCorr) t += ' \u00b7 corrected(floor): ' + m.vdCorr.label;
@@ -513,7 +518,11 @@
       '\n' +
       (hasCorr
         ? 'arrival-floor-corrected verdict: ' + m.vdCorr.label + (m.vdCorr.label === m.vd.label ? ' (agrees)' : ' (DIFFERS from primary)')
-        : 'arrival-floor-corrected verdict: not available for this night');
+        : 'arrival-floor-corrected verdict: not available for this night') +
+      '\n' +
+      (dg.stat
+        ? 'the bar judged ' + dg.name + ': ' + dg.ms.toFixed(0) + ' ms against ' + PAT_GATE.DRIFT_MAX_MS + ' ms. The figure beside the label is the range of the 5-min lag medians.'
+        : dg.reason || 'no drift statistic was measurable');
     return { text: t, title: title, differs: hasCorr && m.vdCorr.label !== m.vd.label };
   }
 
