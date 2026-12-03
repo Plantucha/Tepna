@@ -78,6 +78,7 @@ import { createRequire } from 'node:module';
 import { dirname, join, basename } from 'node:path';
 import vm from 'node:vm';
 import { isCliEntry } from './argv-guard.mjs';
+import { COVERAGE_FLOOR_PCT } from './odi4-shhs-recut.mjs';
 import { gitCommitOf, notCovered, populationVerdict, ruleLine, snapshotEntries } from './corpus-scope-core.mjs';
 
 const require_ = createRequire(import.meta.url);
@@ -546,7 +547,22 @@ export function summarise(rows) {
   const n = ok.length;
   /* the stable statistic, on the scale the quantity is actually measured in */
   const desatAbs = absAgreement(rows.filter((r) => !r.err).map((r) => ({ a: r.odi4, b: r.expertDesat4Idx })));
+  /* ∅ Tern batch 101 F2. The bias above is over every scored record, whatever its SpO2 coverage. The
+     same bias over the records at or above the floor sits beside it, each with its n. A record with no
+     measured share is counted apart and stays out of the floored block. */
+  const isCov = (r) => typeof r.coveragePct === 'number' && Number.isFinite(r.coveragePct);
+  const okFloor = ok.filter((r) => isCov(r) && r.coveragePct >= COVERAGE_FLOOR_PCT);
+  const baFloor = okFloor.length ? AnalysisStats.blandAltman(okFloor.map((r) => r.residual)) : { n: 0, bias: null, sd: null, loa: null };
   return {
+    atCoverageFloor: {
+      floorPct: COVERAGE_FLOOR_PCT,
+      scored: okFloor.length,
+      biasEventsPerHour: baFloor.bias,
+      sd: baFloor.sd,
+      loaHalfWidth: baFloor.loa,
+      belowFloor: ok.filter((r) => isCov(r) && r.coveragePct < COVERAGE_FLOOR_PCT).length,
+      coverageNotMeasured: ok.filter((r) => !isCov(r)).length
+    },
     desatAbsDiff: desatAbs,
     records: rows.length,
     scored: n,
@@ -652,6 +668,22 @@ function selftest() {
   // a row the adapter could not score must not silently enter the denominator
   const sMixed = summarise([...perfect, { id: 'bad', err: 'no SpO₂ channel' }]);
   A('an errored record is counted as failed, NOT scored', sMixed.scored === perfect.length && sMixed.failed === 1, JSON.stringify({ scored: sMixed.scored, failed: sMixed.failed }));
+  // The floor: a perfect half at full coverage and an under-counting half below it.
+  const covRows = rows
+    .map((r) => ({ ...r, coveragePct: 80 }))
+    .concat(perfect.map((r) => ({ ...r, coveragePct: 99 })))
+    .concat([{ ...perfect[0], id: 'nocov', coveragePct: null }]);
+  const sc = summarise(covRows);
+  A(
+    'the floored bias reads only the records at or above the floor',
+    sc.atCoverageFloor.scored === perfect.length && sc.atCoverageFloor.biasEventsPerHour === 0 && sc.biasEventsPerHour < 0,
+    JSON.stringify(sc.atCoverageFloor)
+  );
+  A(
+    'a record below the floor and one with no share are counted, each apart',
+    sc.atCoverageFloor.belowFloor === rows.length && sc.atCoverageFloor.coverageNotMeasured === 1,
+    JSON.stringify(sc.atCoverageFloor)
+  );
 
   // the realm must actually load the real modules — a stub would make every number meaningless
   try {
@@ -838,6 +870,12 @@ function main(argv) {
       paint((sum.biasEventsPerHour == null ? '—' : sum.biasEventsPerHour.toFixed(2)) + ' /h', okc(sum.biasEventsPerHour, BANDS.biasAbs)) +
       '   95 % LoA ±' +
       (sum.loaHalfWidth == null ? '—' : sum.loaHalfWidth.toFixed(2))
+  );
+  const fl = sum.atCoverageFloor;
+  console.log(
+    `  at ≥ ${fl.floorPct} % SpO₂ coverage  bias ` +
+      (fl.biasEventsPerHour == null ? '—' : fl.biasEventsPerHour.toFixed(2)) +
+      ` /h over ${fl.scored} record(s) · ${fl.belowFloor} below the floor · ${fl.coverageNotMeasured} with no measured share`
   );
   console.log(
     '  Severity gradient  slope ' +
