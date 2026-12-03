@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="f9ae2361f73e" data-compute-hash="417c772b6a68">
+<html lang="en" data-manifest-hash="56fd2d63ea4a" data-compute-hash="f934f9e39aad">
 <head>
 <!--
   HRVDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-3xTMUI9v7mNyi0t3WJ6aGc4GP9SIivjSOo9CzGve0C0=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8PRBTa79fUaN2zhWDMHlkkyA9S3dSTeqfWILOdsEo0k=' 'sha256-8uGkzHbQAd3I80hXGNPa1aYxZwhmEZKxkoCNC87gEQc=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-WLtiwHyLf4e/Ac+EyC5LULMgv5szI2f61EKyW/dorzM=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-hy7Fipv/9+q3vmApVK/TMa/MMqSC2g7iX6y/i0Of9FM=' 'sha256-odWNP3A45HPWdNK0jGlUE+XW4BEm7zHqjx3iczKPBW8=' 'sha256-pA0YzNa10RWukDkd4FvKIIBjDLaFnlI9lJCJ3Hlh38A=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-sXS+F5AgpDYCMfplVFt9gWL4+aAE6RDiXruikDilhhM=' 'sha256-tclHkNwg+2dKpRyJIzSZ7fW91m+OM+yo33xZjagY4Yc=' 'sha256-vl6tow0L7WsGiN4dVUarolrMpkD739GxIfw/7QK+aBs='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-25xf3IdS1Flc9d6XLnt/O6BMl1u2/V1x/dgFC/FLt14=' 'sha256-3xTMUI9v7mNyi0t3WJ6aGc4GP9SIivjSOo9CzGve0C0=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8PRBTa79fUaN2zhWDMHlkkyA9S3dSTeqfWILOdsEo0k=' 'sha256-8uGkzHbQAd3I80hXGNPa1aYxZwhmEZKxkoCNC87gEQc=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-hy7Fipv/9+q3vmApVK/TMa/MMqSC2g7iX6y/i0Of9FM=' 'sha256-odWNP3A45HPWdNK0jGlUE+XW4BEm7zHqjx3iczKPBW8=' 'sha256-pA0YzNa10RWukDkd4FvKIIBjDLaFnlI9lJCJ3Hlh38A=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-sXS+F5AgpDYCMfplVFt9gWL4+aAE6RDiXruikDilhhM=' 'sha256-tclHkNwg+2dKpRyJIzSZ7fW91m+OM+yo33xZjagY4Yc=' 'sha256-vl6tow0L7WsGiN4dVUarolrMpkD739GxIfw/7QK+aBs='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>HRVDex — Heart Rate Variability Analyzer · v3.4.0</title>
@@ -11617,7 +11617,11 @@ body.light .topbar::after{ opacity:.25; }
      That is the right filter for a metric, and it silently deletes a string or an object. The
      upstream validity block and the node name that owns it are neither, so they need their own copy
      or persistence drops exactly the annotation the row travels to carry. */
-  const HRV_PROV_FIELDS = ['_upNode', '_upValidity', '_upReason', '_valueReason'];
+  const HRV_PROV_FIELDS = ['_upNode', '_upValidity', '_upReason', '_valueReason', '_pnn50Reason', '_analyzablePct'];
+  /* PRE-STATED AND CLOSED. One fact refuses a transcribed pNN50 on its own: the row holds the
+     upstream's WHOLE-RECORD rMSSD, and the only pNN50 the upstream offers is the median of its
+     5-minute epochs. `null` means the pNN50 stands, or that the upstream offered none. */
+  const HRV_PNN50_REASONS = ['epoch-pnn50-beside-whole-record-rmssd'];
   /* A row persisted before provenance travelled cannot say whether its upstream annotated anything.
      `'no-upstream-export'` would assert it came from a summary table, which is a claim about a file
      nobody read; this fourth term claims nothing (§∅). */
@@ -11938,6 +11942,22 @@ body.light .topbar::after{ opacity:.25; }
        WHERE the seam falls cannot say the numbers avoid it. */
     const upSeams = upV && typeof upV.seams === 'number' && isFinite(upV.seams) ? upV.seams : null;
     const seamRefused = upSeams != null && upSeams >= 1;
+    /* ∅ — ONE ROW, ONE POPULATION (Tern batch 54, B1). The rMSSD above is the whole-record figure
+       when the envelope offers one. ECGDex publishes no whole-record pNN50: on an overnight record
+       `hrv.time.pnn50` is the median of the 5-minute epochs (its own `windowNote`). The pair then
+       gave `d_nn50` about one successive difference in five minutes beside an rMSSD of 42 ms, and
+       `d_crs`, `d_pns_eff` and `d_otr` combined the two populations. So the pNN50 is taken only
+       when it describes the rMSSD's population: the row uses the epoch rMSSD, or the upstream
+       states a short record (`recording.longRecording === false`), where its display values ARE
+       whole-record. An unstated length is not a short record. */
+    const usesWholeRmssd = tm.wholeRecordRMSSD != null;
+    const upPnn50 = n(tm.pnn50);
+    const pnn50Mixed = upPnn50 != null && usesWholeRmssd && rec.longRecording !== false;
+    /* ∅ — THE ARTEFACT SHARE TRAVELS AS AN ANNOTATION (B2). `quality.analyzablePct` is the share of
+       the record the upstream's artefact gate kept. Reduced coverage annotates (owner ruling
+       2026-09-17), so no value moves: the row and the export carry the share, null when the
+       upstream published none. A seam refusal keeps it, because it describes the record. */
+    const upQ = env.quality && typeof env.quality === 'object' ? env.quality : null;
     const seed = {
       tMs,
       offsetMin: rec.offsetMin == null ? null : rec.offsetMin,
@@ -11950,7 +11970,7 @@ body.light .topbar::after{ opacity:.25; }
       _sdnn: sdnn,
       _rmssd: rmssd,
       _mxdmn: n(tm.mxDMn),
-      _pnn50: n(tm.pnn50),
+      _pnn50: pnn50Mixed ? null : upPnn50,
       _amo50: n(tm.amo50),
       _mode: n(tm.mode),
       _totalPow: n(fq.totalPower),
@@ -11969,13 +11989,17 @@ body.light .topbar::after{ opacity:.25; }
       /* Beside the values, never inside them: `null` means the numbers stand. A row refused here
          carries the reason through storage (HRV_PROV_FIELDS) and onto the export, so a consumer
          reading a null never has to ask which absence it is. */
-      _valueReason: /** @type {string | null} */ (null)
+      _valueReason: /** @type {string | null} */ (null),
+      _pnn50Reason: /** @type {string | null} */ (pnn50Mixed ? HRV_PNN50_REASONS[0] : null),
+      _analyzablePct: upQ ? n(upQ.analyzablePct) : null
     };
     if (seamRefused) {
       HRV_VALUE_FIELDS.forEach(function (k) {
         seed[k] = null;
       });
       seed._valueReason = 'clock-seam';
+      // The seam answers for every null on the row, the pNN50 included: one reason per absence.
+      seed._pnn50Reason = null;
     }
     return seed;
   }
@@ -12881,7 +12905,12 @@ body.light .topbar::after{ opacity:.25; }
           /* WHY THESE NUMBERS ARE NULL, when they are. `validityReason` says why no upstream BLOCK
              sits beside the row; this says why the row's VALUES do not stand. The two are different
              questions, and a reader that cannot tell them apart reads a refusal as a missing file. */
-          valueReason: typeof r._valueReason === 'string' && r._valueReason ? r._valueReason : null
+          valueReason: typeof r._valueReason === 'string' && r._valueReason ? r._valueReason : null,
+          /* Why the pNN50 alone is null beside a standing rMSSD (HRV_PNN50_REASONS), and the share
+             of the record the upstream's artefact gate kept. Both ride on every measurement, null
+             when there is nothing to state, so an absent key is never read as a clean one. */
+          pnn50Reason: typeof r._pnn50Reason === 'string' && r._pnn50Reason ? r._pnn50Reason : null,
+          analyzablePct: typeof r._analyzablePct === 'number' && isFinite(r._analyzablePct) ? r._analyzablePct : null
         };
         var comp = {};
         if (r._stress > 0) comp.stress = r._stress;
@@ -13035,6 +13064,7 @@ body.light .topbar::after{ opacity:.25; }
     HRV_PROV_FIELDS,
     HRV_VALUE_FIELDS,
     HRV_VALUE_REASONS,
+    HRV_PNN50_REASONS,
     HRV_PROV_REASONS,
     _hrvValidityBlock,
     _hrvNum,
