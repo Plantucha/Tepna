@@ -8374,6 +8374,28 @@ function runFusion(recs, opts) {
     return (a.tMs == null ? Infinity : a.tMs) - (b.tMs == null ? Infinity : b.tMs);
   });
 
+  /* ∅ A2 (Tern batch 73) — THE FINDINGS VIEW NEEDS THE DENOMINATOR IT EXAMINED. An empty
+     findings list over hundreds of events means the rules found nothing. Over zero events it means
+     nothing ever reached them, and the render called both "a clean night". The count runs over the
+     SHIFTED and DATED recs, so a clock-corrected node is counted where the fusion scored it and an
+     undated node adds nothing it never reached. It is `null` when the window carries no bounds,
+     never 0, because 0 is a measured answer here. */
+  /** @type {number|null} */
+  var nEventsInWindow = null;
+  if (startMs != null && endMs != null) {
+    var _winA = +startMs;
+    var _winB = +endMs;
+    var _nInWin = 0;
+    for (var _wri = 0; _wri < dated.length; _wri++) {
+      var _wevs = dated[_wri].events || [];
+      for (var _wei = 0; _wei < _wevs.length; _wei++) {
+        var _wt = _wevs[_wei].tMs;
+        if (_wt != null && isFinite(_wt) && _wt >= _winA && _wt <= _winB) _nInWin++;
+      }
+    }
+    nEventsInWindow = _nInWin;
+  }
+
   return {
     bus: BUS,
     kind: 'fusion',
@@ -8381,6 +8403,7 @@ function runFusion(recs, opts) {
     window: {
       startMs: startMs,
       endMs: endMs,
+      nEventsInWindow: nEventsInWindow,
       spanMin: startMs != null && endMs != null ? +(/** @type {any} */ ((endMs - /** @type {any} */ (startMs)) / 60000).toFixed(1)) : null,
       // overlapMin now = TRUE merged-union minutes (was: sum of pairwise — see R3)
       overlapMin: +(overlapUnionMs / 60000).toFixed(1),
@@ -8491,6 +8514,7 @@ function buildFusionExport(recs, fusion) {
     window: {
       startMs: fusion.window.startMs,
       endMs: fusion.window.endMs,
+      nEventsInWindow: fusion.window.nEventsInWindow,
       start: fusion.window.startMs != null ? fmtDateTime(fusion.window.startMs) : null,
       end: fusion.window.endMs != null ? fmtDateTime(fusion.window.endMs) : null,
       spanMin: fusion.window.spanMin,

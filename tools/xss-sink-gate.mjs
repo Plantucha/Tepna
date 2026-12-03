@@ -327,6 +327,12 @@ export const ALLOW = [
       'the §2.6 refusal arm of renderTimeline, added when the timeline stopped answering an absent axis with Date.now(). All three arguments are literal strings written here — the glyph, the heading and the reason — so no record, node name, file name or event string reaches the call. emptyState interpolates its parameters into markup, and escaping them would escape the markup itself, which is the limit this table exists for. The sibling write at the top of the same function is the same statement over the same three literals.'
   },
   {
+    file: 'integrator-render.js',
+    match: 'box.innerHTML = nIn === 0',
+    reason:
+      'the findings empty state, read when Tern batch 73 A2 gave it the denominator it examined. The one interpolated value is `nIn`, which is fusion.window.nEventsInWindow: runFusion builds it with an integer counter over the dated recs, so it is a number or null and never a parsed string. Every other argument is a literal sentence written here. emptyState (this file) puts its title and its sub through esc(), the local escaper this gate credits, and its glyph argument is a literal from this call site. So no record, node name, file name or event string reaches the markup.'
+  },
+  {
     file: 'pat-feasibility.js',
     match: "vd.innerHTML = evb('verdict') + ' ' + escHtml(cell.text",
     reason:

@@ -152,6 +152,7 @@
 
   function recompute() {
     FUSION = D.runFusion(RECS, { toleranceSec: TOL });
+    _syncExportButtons();
     R.renderChips(RECS, removeAt, clearAll);
     // P8/kernel: surface any node built against a different physiology kernel as a
     // visible banner alongside ingest warnings — a silent threshold drift otherwise.
@@ -439,8 +440,27 @@
       URL.revokeObjectURL(url);
     }, 100);
   }
+  /* ∅ A6 (Tern batch 73) — AN EXPORT OVER ZERO RECORDINGS IS STILL A FILE. `recompute()` runs
+     `runFusion([])` after a Clear, so FUSION stays a truthy object and every Export button wrote a
+     fusion of nothing: a window with no bounds, no nodes and no findings, named "undated". The
+     guard refuses, and `_syncExportButtons` disables the buttons so the refusal reaches the reader
+     before the click. */
+  function _hasRecs() {
+    return !!(RECS && RECS.length);
+  }
+  function _syncExportButtons() {
+    // A realm with no `getElementById` holds no buttons, so there is nothing to sync. The test
+    // harness slices `recompute` into exactly such a realm.
+    if (!document || typeof document.getElementById !== 'function') return;
+    ['exportBtn', 'csvBtn', 'copyBtn', 'exportBtnMain', 'csvBtnMain', 'copyBtnMain'].forEach(function (id) {
+      var b = document.getElementById(id);
+      if (!b) return;
+      if (_hasRecs()) b.removeAttribute('disabled');
+      else b.setAttribute('disabled', '');
+    });
+  }
   function exportFusion() {
-    if (!FUSION) {
+    if (!FUSION || !_hasRecs()) {
       return;
     }
     var out = D.buildFusionExport(RECS, FUSION);
@@ -454,7 +474,7 @@
     download(exportName({ node: 'Integrator', t0Ms: _ws != null ? _ws : null, kind: 'summary', ext: 'json', spanDays: _span }), out);
   }
   function copyFusion() {
-    if (!FUSION) return;
+    if (!FUSION || !_hasRecs()) return;
     var out = D.buildFusionExport(RECS, FUSION);
     navigator.clipboard &&
       navigator.clipboard.writeText(JSON.stringify(out, null, 2)).then(function () {
@@ -472,7 +492,7 @@
      data: one row per finding, built from FUSION.findings (not a DOM scrape) so Type /
      Confidence / Duration are clean machine-readable values, missing→blank, real 0 kept. */
   function exportCSV() {
-    if (!FUSION) return;
+    if (!FUSION || !_hasRecs()) return;
     var head = ['Wall clock', 'Type', 'Confidence', 'Duration (s)', 'Nodes', 'Below chance', 'p(spurious)', 'Evidence'];
     var rows = [head];
     (FUSION.findings || []).forEach(function (f) {
@@ -558,6 +578,8 @@
       });
       $('copyBtnMain').addEventListener('click', copyFusion);
     }
+    // The buttons are built after the first recompute, so set their state once here too.
+    _syncExportButtons();
   }
 
   /* ── load bundled sample exports from uploads/ (verification convenience) ─
