@@ -1400,34 +1400,50 @@ self.onmessage = async (e) => {
        `devReason` when no device interval was finite. Every cell below would then print the string
        "null", `null < 5` is false, so each verdict graded `bad` — a red judgement over a comparison
        that never ran. CLAUDE.md §∅: an output over absent input reports the absence. */
-    if (v.devReason) {
+    /* ∅ ONE FINITE DEVICE INTERVAL IS NO COMPARISON EITHER (Tern batch 68, A1). `validateRR` keeps
+       `devOK` true for it, so `devRMSSD`, `devSDNN` and both differences answer null: a successive
+       difference needs two intervals. The card read each null as a small number and drew two green
+       pills and "Self-RR validated" over a truncated export. The card is the surface that grades,
+       so the card names the refusal. */
+    const devReason = v.devReason || (v.nDev < 2 ? 'no-successive-pairs' : null);
+    if (devReason) {
       /* 🔒 THIS PANEL BUILDS DOM, SO IT OPENS NO HTML SINK AT ALL. Gate `verify:xss-sink`
          assembles the whole statement when `innerHTML =` ends a line, and its string pattern skips
          any template that carries a `${`. So every literal word in such a template reads as an
          untracked identifier, and a new sink there costs an ALLOW row plus a trust claim about
          today's producer. `textContent` needs neither. It cannot execute markup, whatever string
          `devReason` carries on the day someone feeds it a capture byte. */
-      const absent = v.nDevAbsent ? ` The series carried ${v.nDevAbsent} interval${v.nDevAbsent > 1 ? 's' : ''}, none of them finite.` : '';
+      const absent = !v.devReason
+        ? ` The device series holds ${v.nDev} finite interval, and RMSSD and SDNN need two.`
+        : v.nDevAbsent
+          ? ` The series carried ${v.nDevAbsent} interval${v.nDevAbsent > 1 ? 's' : ''}, none of them finite.`
+          : '';
       const note = document.createElement('div');
       note.className = 'q-note';
       const lead = document.createElement('b');
       lead.textContent = 'No device-RR comparison.';
-      note.append(lead, ` ${v.devReason}${absent} The self-computed RR (${v.nSelf.toLocaleString()} beats) stands on its own; this card compares nothing.`);
+      note.append(lead, ` ${devReason}${absent} The self-computed RR (${v.nSelf.toLocaleString()} beats) stands on its own; this card compares nothing.`);
       const panel = $('valBody');
       panel.textContent = '';
       panel.append(note);
       $('valCard').style.display = 'block';
       return;
     }
-    const cell = (a, b, d, unit) => `<td class="mono">${a}</td><td class="mono">${b}</td><td class="mono ${d < 5 ? 'ok' : d < 12 ? 'warn' : 'bad'}">${d}%</td>`;
+    /* ∅ A NULL COMPARISON IS AN EM DASH IN THE NEUTRAL CLASS, NEVER A PILL. `null < 5` is true, so
+       each bare comparison below graded an unmeasured difference as the best one. */
+    const cell = (a, b, d) => `<td class="mono">${pv(a)}</td><td class="mono">${pv(b)}</td><td class="mono ${d == null ? 'neutral' : d < 5 ? 'ok' : d < 12 ? 'warn' : 'bad'}">${pv(d, '%')}</td>`;
+    const NOPILL = '<span class="neutral" style="color:var(--text3)">—</span>';
+    const pct = (d) =>
+      d == null ? NOPILL : d < 5 ? '<span class="pill pill-green">within %</span>' : d < 12 ? '<span class="pill pill-yellow">close</span>' : '<span class="pill pill-red">off</span>';
+    const bothMeasured = v.dRMSSD != null && v.dSDNN != null;
     $('valBody').innerHTML = `
     <div class="tbl-scroll"><table><thead><tr><th>Metric</th><th>Self (ECG)</th><th>Device RR</th><th>Δ</th><th>Verdict</th></tr></thead><tbody>
     <tr><td>${evBadge('Beats')}Beats</td><td class="mono">${v.nSelf.toLocaleString()}</td><td class="mono">${v.nDev.toLocaleString()}</td><td class="mono">${Math.abs(v.nSelf - v.nDev)}</td><td>${Math.abs(v.nSelf - v.nDev) / v.nDev < 0.03 ? '<span class="pill pill-green">match</span>' : '<span class="pill pill-yellow">check</span>'}</td></tr>
-    <tr><td>${evBadge('Mean RR')}Mean RR</td>${cell(v.selfMean, v.devMean, v.dMean)}<td>${v.dMean < 2 ? '<span class="pill pill-green">match</span>' : '<span class="pill pill-yellow">drift</span>'}</td></tr>
-    <tr><td>${evBadge('RMSSD')}RMSSD</td>${cell(v.selfRMSSD, v.devRMSSD, v.dRMSSD)}<td>${v.dRMSSD < 5 ? '<span class="pill pill-green">within %</span>' : v.dRMSSD < 12 ? '<span class="pill pill-yellow">close</span>' : '<span class="pill pill-red">off</span>'}</td></tr>
-    <tr><td>${evBadge('SDNN')}SDNN</td>${cell(v.selfSDNN, v.devSDNN, v.dSDNN)}<td>${v.dSDNN < 5 ? '<span class="pill pill-green">within %</span>' : v.dSDNN < 12 ? '<span class="pill pill-yellow">close</span>' : '<span class="pill pill-red">off</span>'}</td></tr>
+    <tr><td>${evBadge('Mean RR')}Mean RR</td>${cell(v.selfMean, v.devMean, v.dMean)}<td>${v.dMean == null ? NOPILL : v.dMean < 2 ? '<span class="pill pill-green">match</span>' : '<span class="pill pill-yellow">drift</span>'}</td></tr>
+    <tr><td>${evBadge('RMSSD')}RMSSD</td>${cell(v.selfRMSSD, v.devRMSSD, v.dRMSSD)}<td>${pct(v.dRMSSD)}</td></tr>
+    <tr><td>${evBadge('SDNN')}SDNN</td>${cell(v.selfSDNN, v.devSDNN, v.dSDNN)}<td>${pct(v.dSDNN)}</td></tr>
     </tbody></table></div>
-    <div class="q-note">One-time offline check (§3a): self-computed RR (sub-sample-refined Pan-Tompkins R-peaks) vs the device's firmware RR — <b>both Malik-corrected</b> so the comparison is artifact-free on each side. Clean signal should agree within a few %. ${r.source === 'synthetic' ? '<b>Device RR here is the synthetic ground truth.</b>' : ''} ${v.dRMSSD < 5 && v.dSDNN < 8 ? '<b style="color:var(--green)">✓ Self-RR validated — Plan A (full HRV from ECG) is sound.</b>' : 'Larger gaps would trigger the Plan-B fallback: export computed RR for PulseDex.'}${v.devEctopyCorrected ? ` <span style="opacity:.8">· ${v.devEctopyCorrected} ectopic/artifact beat${v.devEctopyCorrected > 1 ? 's' : ''} corrected in the device RR (raw device rMSSD ${v.devRawRMSSD} → ${v.devRMSSD} ms; ectopy, or a strap-missed beat, inflates the uncorrected value).</span>` : ''}</div>`;
+    <div class="q-note">One-time offline check (§3a): self-computed RR (sub-sample-refined Pan-Tompkins R-peaks) vs the device's firmware RR — <b>both Malik-corrected</b> so the comparison is artifact-free on each side. Clean signal should agree within a few %. ${r.source === 'synthetic' ? '<b>Device RR here is the synthetic ground truth.</b>' : ''} ${!bothMeasured ? '<b>A comparison is unmeasured, so this card validates nothing.</b>' : v.dRMSSD < 5 && v.dSDNN < 8 ? '<b style="color:var(--green)">✓ Self-RR validated — Plan A (full HRV from ECG) is sound.</b>' : 'Larger gaps would trigger the Plan-B fallback: export computed RR for PulseDex.'}${v.devEctopyCorrected ? ` <span style="opacity:.8">· ${v.devEctopyCorrected} ectopic/artifact beat${v.devEctopyCorrected > 1 ? 's' : ''} corrected in the device RR (raw device rMSSD ${v.devRawRMSSD} → ${v.devRMSSD} ms; ectopy, or a strap-missed beat, inflates the uncorrected value).</span>` : ''}</div>`;
     _chartCardBadge('valBody', 'Mean RR');
     $('valCard').style.display = 'block';
   }
@@ -1489,6 +1505,10 @@ self.onmessage = async (e) => {
   </svg>`;
   }
 
+  /* Registry id behind each agreement row of the device-HR card (Tern batch 68, A7). `evBadge`
+     resolves by label; the row also carries the id as `data-metric-id`, so the binding is readable
+     and the id-to-emission gate finds it (the PulseDex comparison card does the same, #10743). */
+  const HR_CMP_ID = { 'Mean abs error': 'hrCmpMae', 'Correlation r': 'hrCmpCorr' };
   function renderHRValidation(r) {
     const v = DSP.validateHR(r.cvhr && r.cvhr.hrSeries, r.deviceHR, r.t0Ms);
     if (!v) {
@@ -1512,8 +1532,8 @@ self.onmessage = async (e) => {
     <div class="tbl-scroll"><table><thead><tr><th>Metric</th><th>ECG-derived</th><th>Device HR</th><th>Δ / verdict</th></tr></thead><tbody>
     <tr><td>${evBadge('Mean HR')}Mean HR</td><td class="mono">${v.ecgMean}</td><td class="mono">${v.devMean}</td><td class="mono ${v.dMean < 2 ? 'ok' : v.dMean < 5 ? 'warn' : 'bad'}">Δ ${v.dMean} bpm</td></tr>
     <tr><td>Range (bpm)</td><td class="mono">${v.ecgMin}–${v.ecgMax}</td><td class="mono">${v.devMin}–${v.devMax}</td><td>—</td></tr>
-    <tr><td>Mean abs error</td><td class="mono" colspan="2" style="text-align:center">${v.mae} bpm <span style="color:var(--text3)">(max ${v.maxErr}${v.coverage != null ? ` · over ${v.n} of ${v.comparableSec}s` : ''})</span></td><td>${v.mae < 2 ? '<span class="pill pill-green">tight</span>' : v.mae < 5 ? '<span class="pill pill-yellow">close</span>' : '<span class="pill pill-red">off</span>'}</td></tr>
-    <tr><td>Correlation r</td><td class="mono" colspan="2" style="text-align:center">${v.rMeaningful ? v.r : '—'}</td><td>${rPill}</td></tr>
+    <tr data-metric-id="${HR_CMP_ID['Mean abs error']}"><td>${evBadge('Mean abs error')}Mean abs error</td><td class="mono" colspan="2" style="text-align:center">${v.mae} bpm <span style="color:var(--text3)">(max ${v.maxErr}${v.coverage != null ? ` · over ${v.n} of ${v.comparableSec}s` : ''})</span></td><td>${v.mae < 2 ? '<span class="pill pill-green">tight</span>' : v.mae < 5 ? '<span class="pill pill-yellow">close</span>' : '<span class="pill pill-red">off</span>'}</td></tr>
+    <tr data-metric-id="${HR_CMP_ID['Correlation r']}"><td>${evBadge('Correlation r')}Correlation r</td><td class="mono" colspan="2" style="text-align:center">${v.rMeaningful ? v.r : '—'}</td><td>${rPill}</td></tr>
     </tbody></table></div>
     <div class="mini-h" style="margin-top:12px">HR across the recording <span class="mini-sub"><span style="color:${UI.COLORS.teal}">●</span> ECG-derived&nbsp;&nbsp;<span style="color:${UI.COLORS.amber}">●</span> device</span></div>
     ${dualLineSVG(overlay, { ca: UI.COLORS.teal, cb: UI.COLORS.amber, xfmt })}
@@ -1814,6 +1834,9 @@ self.onmessage = async (e) => {
   </svg>`;
   }
   function _blandAltman(ag) {
+    /* ∅ NO LIMITS, NO PLOT (Tern batch 68, A12). `ag.loa[0]` threw on a null `loa`, and
+       `Math.min.apply(null, [])` is Infinity, which drew every coordinate as NaN. */
+    if (!ag || !Array.isArray(ag.loa) || !Array.isArray(ag.ba) || !ag.ba.length) return '';
     const C = UI.COLORS,
       W = 420,
       H = 190,

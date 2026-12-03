@@ -53563,6 +53563,9 @@
           ['ECGDex', ER, env.ECG_REGISTRY, 'RMSSD', 'rmssd'],
           ['ECGDex', ER, env.ECG_REGISTRY, 'SDNN', 'sdnn'],
           ['ECGDex', ER, env.ECG_REGISTRY, 'Mean HR', 'hr'],
+          /* Registered 2026-12-02 (Tern batch 68 A7), so these two left the bare list below. */
+          ['ECGDex', ER, env.ECG_REGISTRY, 'Mean abs error', 'hrCmpMae'],
+          ['ECGDex', ER, env.ECG_REGISTRY, 'Correlation r', 'hrCmpCorr'],
           ['HRVDex', HR, env.HRV_REGISTRY, 'rMSSD', 'rmssd'],
           ['HRVDex', HR, env.HRV_REGISTRY, 'SDNN', 'sdnn'],
           /* `HR` and `pNN50` sat in the BARE set below until 2026-12-02 (Shrike A3). `HR` took the
@@ -53590,13 +53593,10 @@
 
         /* ── 2 · THE BARE SET. Each resolves to NOTHING, which is the whole reason it stays bare.
               If a later change registers one, this leg reds and says to badge that surface too.
-              It did: the two HRVDex labels moved up to leg 1 on 2026-12-02, and the three that
-              remain are agreement statistics and a two-metric field that no node registry grades. */
-        [
-          [ER, 'Range (bpm)', 'renders min–max: two separately-registered metrics in one field'],
-          [ER, 'Mean abs error', 'an agreement statistic no node registry grades'],
-          [ER, 'Correlation r', 'an agreement statistic no node registry grades']
-        ].forEach(function (c) {
+              It did, twice on 2026-12-02: the two HRVDex labels moved up to leg 1 (Shrike A3), and
+              `Mean abs error` and `Correlation r` took a registered tier and moved there too
+              (Tern batch 68 A7). The one that remains is a two-metric field that no node registry grades. */
+        [[ER, 'Range (bpm)', 'renders min–max: two separately-registered metrics in one field']].forEach(function (c) {
           T.eq('2 · ' + JSON.stringify(c[1]) + ' still resolves to nothing — ' + c[2] + ' — so the surface stays bare', c[0].idForLabel(c[1]), null);
           T.ok(
             '2 · and its fallback would FABRICATE a tier, which is why no site passes it: ' + JSON.stringify(c[1]),
@@ -53615,6 +53615,9 @@
           [eApp, /_chartCardBadge\('valBody', 'Mean RR'\)/, 'A · and the card itself takes a disc'],
           [eApp, /<tr><td>\$\{evBadge\('Mean HR'\)\}Mean HR<\/td>/, 'B · ecgdex hrBody badges the Mean HR row'],
           [eApp, /_chartCardBadge\('hrBody', 'Mean HR'\)/, 'B · and the HR card takes a disc'],
+          [eApp, /<tr data-metric-id="\$\{HR_CMP_ID\['Mean abs error'\]\}"><td>\$\{evBadge\('Mean abs error'\)\}Mean abs error<\/td>/, 'B · ecgdex hrBody badges the Mean abs error row'],
+          [eApp, /<tr data-metric-id="\$\{HR_CMP_ID\['Correlation r'\]\}"><td>\$\{evBadge\('Correlation r'\)\}Correlation r<\/td>/, 'B · ecgdex hrBody badges the Correlation r row'],
+          [eApp, /<tr><td>Range \(bpm\)<\/td>/, 'B · and the Range row stays bare'],
           [hApp, /_hrvBadge\('rMSSD'\)/, 'C · hrvdex per-measurement table badges the rMSSD column'],
           [hApp, /_hrvBadge\('SDNN'\)/, 'C · …and the SDNN column'],
           [
@@ -81988,6 +81991,376 @@
         T.ok('median beat · and no QT key (nothing to grade)', noQt.indexOf('QT</span>') < 0);
         T.eq('median beat · exactly the QT bar left: three line elements fewer', (withQt.match(/<line /g) || []).length - (noQt.match(/<line /g) || []).length, 3);
         T.ok('median beat · the QRS bar and the PR bar stay', noQt.indexOf('QRS 96ms') >= 0 && noQt.indexOf('PR 160ms') >= 0);
+      }
+    );
+
+    group(
+      'ECGDex device cross-check cards — a one-interval device series refuses, a null comparison takes no pill, two rows take a disc (Tern batch 68, EC-R2)',
+      'ecgdex-app · ecgdex-registry · absence · §∅ · §🎫',
+      function (T) {
+        var E = env.ECGDSP || env.EcgDsp,
+          EU = env.ECGUI;
+        if (!E || typeof E.validateRR !== 'function' || typeof E.validateHR !== 'function' || !EU) {
+          T.skip('ECGDSP.validateRR + validateHR + ECGUI available', 'not loaded');
+          return;
+        }
+        var EP = Object.create(E);
+        var src = String((env.sources || {})['ecgdex-app.js'] || '');
+        var body = src.replace(/^import .*$/gm, '');
+        var MARK = "  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);";
+        T.ok('ANTI-VACUITY · the IIFE tail this group hooks is where it was', body.indexOf(MARK) >= 0);
+        if (body.indexOf(MARK) < 0) return;
+        body = body.replace(MARK, '  __cap.renderValidation = renderValidation; __cap.renderHRValidation = renderHRValidation; __cap._blandAltman = _blandAltman;\n' + MARK);
+        var noop = function () {};
+        var els = {};
+        var mkEl = function () {
+          return {
+            innerHTML: '',
+            textContent: '',
+            style: {},
+            dataset: {},
+            children: [],
+            classList: {
+              add: noop,
+              remove: noop,
+              toggle: noop,
+              contains: function () {
+                return false;
+              }
+            },
+            querySelectorAll: function () {
+              return [];
+            },
+            querySelector: function () {
+              return null;
+            },
+            append: function () {
+              for (var i = 0; i < arguments.length; i++) this.children.push(arguments[i]);
+            },
+            appendChild: noop,
+            insertBefore: noop,
+            closest: function () {
+              return null;
+            },
+            addEventListener: noop,
+            setAttribute: noop,
+            getAttribute: function () {
+              return null;
+            }
+          };
+        };
+        var el = function (id) {
+          return els[id] || (els[id] = mkEl());
+        };
+        var docStub = {
+          getElementById: el,
+          querySelector: function () {
+            return null;
+          },
+          querySelectorAll: function () {
+            return [];
+          },
+          createElement: mkEl,
+          body: mkEl(),
+          head: mkEl(),
+          documentElement: mkEl(),
+          readyState: 'loading',
+          addEventListener: noop
+        };
+        var Ing = { ecgKind: noop, deviceKey: noop, planIngest: noop, sniffFirstLine: noop, stampMs: noop, pickNearestByStamp: noop };
+        var win = {
+          DexIngest: Ing,
+          ECGDSP: EP,
+          ECGUI: EU,
+          matchMedia: function () {
+            return { addEventListener: noop };
+          },
+          addEventListener: noop,
+          localStorage: {
+            getItem: function () {
+              return null;
+            },
+            setItem: noop
+          },
+          alert: noop,
+          requestAnimationFrame: noop
+        };
+        win.window = win;
+        var cap = {};
+        try {
+          new Function(
+            'window',
+            'document',
+            'ECGDSP',
+            'ECGUI',
+            'DexIngest',
+            'evBadge',
+            'DexClock',
+            'DexActions',
+            'DexKernel',
+            'localStorage',
+            'IntersectionObserver',
+            'FileReader',
+            'Worker',
+            'Blob',
+            'URL',
+            'matchMedia',
+            'addEventListener',
+            'setTimeout',
+            'clearTimeout',
+            'setInterval',
+            'navigator',
+            '__cap',
+            body
+          )(
+            win,
+            docStub,
+            EP,
+            EU,
+            Ing,
+            function () {
+              return '<span class="ev">b</span>';
+            },
+            {
+              sortEventsByClock: function (a) {
+                return a;
+              }
+            },
+            { registerAll: noop },
+            { K: { Z_BAD: 2, Z_WARN: 1, Z_HEADLINE: 2 } },
+            win.localStorage,
+            function () {
+              this.observe = noop;
+            },
+            noop,
+            noop,
+            noop,
+            {
+              createObjectURL: function () {
+                return '';
+              },
+              revokeObjectURL: noop
+            },
+            win.matchMedia,
+            noop,
+            function () {
+              return 0;
+            },
+            noop,
+            function () {
+              return 0;
+            },
+            {},
+            cap
+          );
+        } catch (_appErr) {
+          T.ok('the app module evaluates in the isolated realm', false, String(_appErr && _appErr.stack).slice(0, 300));
+          return;
+        }
+        T.ok(
+          'ANTI-VACUITY · the two cards and the plot were captured',
+          typeof cap.renderValidation === 'function' && typeof cap.renderHRValidation === 'function' && typeof cap._blandAltman === 'function'
+        );
+        if (typeof cap.renderValidation !== 'function') return;
+        /* The text of a DOM-built panel: each appended string, and each element's textContent. */
+        var textOf = function (node) {
+          return (node.children || [])
+            .map(function (c) {
+              return typeof c === 'string' ? c : (c.textContent || '') + textOf(c);
+            })
+            .join('');
+        };
+        var card = function (r) {
+          Object.keys(els).forEach(function (k) {
+            delete els[k];
+          });
+          cap.renderValidation(r);
+          return { html: el('valBody').innerHTML, text: textOf(el('valBody')), display: el('valCard').style.display };
+        };
+        /* One table row by its label: [the Δ cell class, the Δ cell text, the verdict cell]. */
+        var row = function (html, label) {
+          var m = new RegExp('</span>' + label + '</td><td class="mono">[^<]*</td><td class="mono">[^<]*</td><td class="mono (\\w+)">([^<]*)</td><td>(.*?)</td></tr>').exec(html);
+          return m ? [m[1], m[2], m[3]] : null;
+        };
+        var NN = [];
+        for (var i = 0; i < 960; i++) NN.push(800 + 40 * Math.sin(i / 7) + (i % 2 ? 9 : -9));
+        var asDev = function (a) {
+          return a.map(function (v) {
+            return { rr: v };
+          });
+        };
+
+        // ── 1 · A1 · the measured shape, on the real validateRR ──
+        var vOne = E.validateRR(NN, asDev([812]));
+        T.eq(
+          'DSP · one finite device interval: nDev 1, no devReason, and both HRV comparisons null',
+          JSON.stringify([vOne.nDev, 'devReason' in vOne, vOne.devRMSSD, vOne.dRMSSD, vOne.dSDNN]),
+          '[1,false,null,null,null]'
+        );
+        var one = card({ nn: NN, deviceRR: asDev([812]), source: 'h10' });
+        T.eq('one interval · the card shows', one.display, 'block');
+        T.eq('one interval · it draws no table (was two green pills over null%)', one.html, '');
+        T.ok('one interval · the panel names the refusal', /No device-RR comparison\. no-successive-pairs /.test(one.text), one.text);
+        T.ok('one interval · …and counts the one interval it holds', /holds 1 finite interval, and RMSSD and SDNN need two\./.test(one.text), one.text);
+        T.ok('one interval · …and does not borrow the all-absent sentence', !/none of them finite/.test(one.text), one.text);
+        T.ok('one interval · no validation claim', !/validated/.test(one.text + one.html));
+        var none = card({ nn: NN, deviceRR: asDev([null, null, null]), source: 'h10' });
+        T.ok('CONTROL · an all-absent series keeps its own reason and count', /nothing to validate against/.test(none.text) && /carried 3 intervals, none of them finite/.test(none.text), none.text);
+        T.ok('CONTROL · …and never the new reason', !/no-successive-pairs/.test(none.text), none.text);
+        var two = card({ nn: NN, deviceRR: asDev([812, 790]), source: 'h10' });
+        T.ok('BOUNDARY · two finite intervals draw the table, not the refusal', two.text === '' && /<table>/.test(two.html), two.text);
+        var good = card({ nn: NN, deviceRR: asDev(NN), source: 'h10' });
+        T.eq(
+          'CONTROL · an identical series grades each difference ok',
+          JSON.stringify(
+            [row(good.html, 'Mean RR'), row(good.html, 'RMSSD'), row(good.html, 'SDNN')].map(function (x) {
+              return x && x[0] + ' ' + x[1];
+            })
+          ),
+          '["ok 0%","ok 0%","ok 0%"]'
+        );
+        T.ok(
+          'CONTROL · …with its three pills and the validation claim',
+          (good.html.match(/pill-green/g) || []).length === 4 && /✓ Self-RR validated/.test(good.html),
+          String((good.html.match(/pill-green/g) || []).length)
+        );
+        T.ok('CONTROL · …and no em dash stands in a verdict cell', good.html.indexOf('class="neutral"') < 0);
+
+        // ── 2 · A1 · one null comparison at a time, planted in the comparison result ──
+        var base = {
+          nSelf: 960,
+          nDev: 955,
+          devEctopyCorrected: 0,
+          devRawRMSSD: 20,
+          selfRMSSD: 21,
+          devRMSSD: 20.5,
+          dRMSSD: 2.4,
+          selfSDNN: 80,
+          devSDNN: 79,
+          dSDNN: 1.3,
+          selfMean: 800,
+          devMean: 801,
+          dMean: 0.1
+        };
+        var withV = function (over) {
+          var v = Object.assign({}, base, over);
+          EP.validateRR = function () {
+            return v;
+          };
+          var c = card({ nn: NN, deviceRR: asDev(NN), source: 'h10' });
+          delete EP.validateRR;
+          return c;
+        };
+        var full = withV({});
+        T.ok('planted CONTROL · every comparison measured: the claim stands', /✓ Self-RR validated/.test(full.html) && !/validates nothing/.test(full.html));
+        var noRm = withV({ devRMSSD: null, dRMSSD: null });
+        T.eq(
+          'null RMSSD difference · an em dash in the neutral class, and no pill',
+          JSON.stringify(row(noRm.html, 'RMSSD')),
+          JSON.stringify(['neutral', '—', '<span class="neutral" style="color:var(--text3)">—</span>'])
+        );
+        T.ok('null RMSSD difference · the device cell is an em dash, never the word null', noRm.html.indexOf('null') < 0, noRm.html.slice(0, 200));
+        T.ok('null RMSSD difference · no validation claim, and the note says why', !/validated/.test(noRm.html) && /A comparison is unmeasured, so this card validates nothing\./.test(noRm.html));
+        T.eq('null RMSSD difference · the SDNN row keeps its grade and pill', JSON.stringify(row(noRm.html, 'SDNN')), JSON.stringify(['ok', '1.3%', '<span class="pill pill-green">within %</span>']));
+        var noSd = withV({ devSDNN: null, dSDNN: null });
+        T.eq(
+          'null SDNN difference · an em dash in the neutral class, and no pill',
+          JSON.stringify(row(noSd.html, 'SDNN')),
+          JSON.stringify(['neutral', '—', '<span class="neutral" style="color:var(--text3)">—</span>'])
+        );
+        T.ok('null SDNN difference · no validation claim either (the note needs BOTH)', !/validated/.test(noSd.html) && /validates nothing/.test(noSd.html));
+        var noMean = withV({ devMean: null, dMean: null });
+        T.eq(
+          'null mean difference · an em dash in the neutral class, and no pill',
+          JSON.stringify(row(noMean.html, 'Mean RR')),
+          JSON.stringify(['neutral', '—', '<span class="neutral" style="color:var(--text3)">—</span>'])
+        );
+        var mid = withV({ dRMSSD: 7, dSDNN: 14, dMean: 3 });
+        T.eq(
+          'CONTROL · measured differences keep the three grades and their pills',
+          JSON.stringify([row(mid.html, 'Mean RR'), row(mid.html, 'RMSSD'), row(mid.html, 'SDNN')]),
+          JSON.stringify([
+            ['ok', '3%', '<span class="pill pill-yellow">drift</span>'],
+            ['warn', '7%', '<span class="pill pill-yellow">close</span>'],
+            ['bad', '14%', '<span class="pill pill-red">off</span>']
+          ])
+        );
+        T.ok('CONTROL · …and the note takes the Plan-B arm, not the refusal', /Plan-B fallback/.test(mid.html) && !/validates nothing/.test(mid.html));
+
+        // ── 3 · A7 · the HR card badges the two agreement rows ──
+        EP.validateHR = function () {
+          return {
+            overlay: [
+              { t: 0, ecg: 60, dev: 61 },
+              { t: 60, ecg: 64, dev: 63 }
+            ],
+            rMeaningful: true,
+            r: 0.97,
+            ecgMean: 62,
+            devMean: 62,
+            dMean: 0,
+            ecgMin: 60,
+            ecgMax: 64,
+            devMin: 61,
+            devMax: 63,
+            mae: 1,
+            maxErr: 1,
+            coverage: null,
+            n: 2,
+            comparableSec: 2,
+            spreadE: 4,
+            spreadD: 2
+          };
+        };
+        Object.keys(els).forEach(function (k) {
+          delete els[k];
+        });
+        cap.renderHRValidation({ cvhr: { hrSeries: [60, 64] }, deviceHR: [{ hr: 61 }], t0Ms: 0, source: 'h10' });
+        delete EP.validateHR;
+        var hr = el('hrBody').innerHTML;
+        T.ok('HR card · the Mean abs error row carries a disc', hr.indexOf('<tr data-metric-id="hrCmpMae"><td><span class="ev">b</span>Mean abs error</td>') >= 0);
+        T.ok('HR card · the Correlation r row carries a disc', hr.indexOf('<tr data-metric-id="hrCmpCorr"><td><span class="ev">b</span>Correlation r</td>') >= 0);
+        T.ok('HR card · the Range row stays bare (two metrics in one field)', hr.indexOf('<tr><td>Range (bpm)</td>') >= 0);
+        var REG = env.ECG_REGISTRY,
+          ER = env.EcgRegistry;
+        if (!REG || !ER) T.skip('ECG_REGISTRY + EcgRegistry available', 'not loaded');
+        else {
+          T.eq(
+            'registry · Mean abs error resolves to a measured entry',
+            JSON.stringify([ER.idForLabel('Mean abs error'), REG.hrCmpMae && REG.hrCmpMae.evidence, REG.hrCmpMae && REG.hrCmpMae.unit]),
+            '["hrCmpMae","measured","bpm"]'
+          );
+          T.eq('registry · Correlation r resolves to a measured entry', JSON.stringify([ER.idForLabel('Correlation r'), REG.hrCmpCorr && REG.hrCmpCorr.evidence]), '["hrCmpCorr","measured"]');
+          T.ok(
+            'registry · each disc carries that grade and a cite',
+            ['Mean abs error', 'Correlation r'].every(function (l) {
+              return (ER.badgeForLabel(l, true) || '').indexOf('ev-measured') >= 0;
+            }) &&
+              /direct/.test(REG.hrCmpMae.cite) &&
+              /direct/.test(REG.hrCmpCorr.cite)
+          );
+        }
+
+        // ── 4 · A12 · the Bland–Altman plot has a null arm ──
+        var BA = [
+          { mean: 14, diff: 1 },
+          { mean: 16, diff: -2 }
+        ];
+        var plot = cap._blandAltman({ ba: BA, loa: [-3, 4], meanDelta: 0.5 });
+        T.ok('Bland–Altman CONTROL · a measured agreement draws two dots and no NaN', (plot.match(/<circle/g) || []).length === 2 && plot.indexOf('NaN') < 0);
+        var arm = function (label, ag) {
+          var out;
+          try {
+            out = cap._blandAltman(ag);
+          } catch (e) {
+            out = 'THREW ' + e.message;
+          }
+          T.eq('Bland–Altman · ' + label + ' draws nothing', out, '');
+        };
+        arm('null limits (was a TypeError)', { ba: BA, loa: null, meanDelta: 0.5 });
+        arm('no pairs (was NaN coordinates)', { ba: [], loa: [-3, 4], meanDelta: 0.5 });
+        arm('an absent pair list', { loa: [-3, 4], meanDelta: 0.5 });
+        arm('no agreement object', null);
       }
     );
 
