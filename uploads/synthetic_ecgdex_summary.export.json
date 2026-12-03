@@ -29,6 +29,7 @@
   "recording": {
     "source": "file",
     "sampleRateHz": 129.9999998982617,
+    "sampleRateSource": "ns-counter",
     "durationSec": 59.4,
     "durationMin": 1,
     "tier": "insufficient",
@@ -66,6 +67,9 @@
     "coveragePct": 100,
     "activeMin": 1,
     "spanMin": 1,
+    "fileSpanMin": 1,
+    "uncoveredEdgeMin": 0,
+    "fileCoveragePct": 99,
     "gapMin": 0,
     "gaps": 0,
     "shortGaps": 0,
@@ -78,7 +82,7 @@
     "meanSQI": 0.959,
     "sqiNote": "kSQI · bSQI(±50ms) · RR-plausibility · flatline/rail · amplitude. Per-surge SQI rides on each Ganglior event as `sqi` (separate from `conf`, which now scales to CVHR surge magnitude).",
     "meanSQICaveat": null,
-    "coverageNote": "analyzablePct = cleanBeatPct × coverage. coverage = active(beat-covered) time ÷ raw span; stray beats after strap-off do not inflate duration."
+    "coverageNote": "analyzablePct = cleanBeatPct × coveragePct. coveragePct = active(beat-covered) time ÷ the BEAT span (spanMin), so a file edge with no beat leaves it at 100. fileCoveragePct divides the same active time by the file span (fileSpanMin), and uncoveredEdgeMin names the minutes the beats never reached. Stray beats after strap-off do not inflate either one."
   },
   "hrv": {
     "time": {
@@ -239,6 +243,7 @@
       {
         "tMin": 0,
         "beats": 60,
+        "coveredSec": 59.4,
         "hr": 59.6,
         "meanRR": 1006.7,
         "rmssd": 35.9,
