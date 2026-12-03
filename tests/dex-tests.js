@@ -37496,14 +37496,19 @@
            mutant    [ (undated) → 99, 2026-05-02 → 10 ]   series[0].values.v = 99
          The engine-facing series is captured as well as the published one, because the shift the
          mutation causes is an ENGINE input before it is an export row. */
-      var seen = null;
+      /* A4 (Tern batch 76): the envelope calls the engine twice when the last item is undated. The
+         FIRST call feeds the central statistics and the trend in sorted order, and E5 pins it. The
+         SECOND call feeds the z, with the undated items first, so the newest dated item is last. */
+      var seen = null,
+        seenZ = null;
       var envU = mk(
         [
           { t0Ms: U(2026, 4, 2), v: 10 },
           { t0Ms: null, v: 99 }
         ],
         function (series) {
-          seen = (series || []).slice();
+          if (!seen) seen = (series || []).slice();
+          else seenZ = (series || []).slice();
           return { n: series.length, trendLabel: 'stable' };
         }
       );
@@ -37515,6 +37520,8 @@
       T.eq('E5 · the ENGINE receives the dated value at x = 0', ((seen || [])[0] || {}).v, 10);
       T.eq('E5 · …and the undated value last', ((seen || [])[1] || {}).v, 99);
       T.eq('E5 · the undated point carries t null, never a 1970 stamp', ((seen || [])[1] || {}).t, null);
+      T.eq('A4 · the z call puts the undated value first', ((seenZ || [])[0] || {}).v, 99);
+      T.eq('A4 · …and the newest dated value last, as the z subject', ((seenZ || [])[1] || {}).v, 10);
 
       /* ── E6 · `:193` — THE −2σ CUT IS INCLUSIVE ────────────────────────────────────────────
          The one assertion in this area pins that −1.70σ reads `below-1sigma`, never that −2.00
@@ -53378,7 +53385,8 @@
           T.eq(fname + ' prints the inequality at the cell AND the headline', txt.split(_cnZ).length - 1, 2);
         });
         var _env = _cnSrc['crossnight-envelope.js'] || '';
-        T.ok('the export projection names the flag beside the number', _env.indexOf('zSaturated: !!st.zSaturated') !== -1);
+        /* A4 (Tern batch 76): the flag reads `zs`, the z statistics of the newest dated item, beside the z it qualifies. */
+        T.ok('the export projection names the flag beside the number', _env.indexOf('zSaturated: !!zs.zSaturated') !== -1);
         T.ok('the headline callout reads the flag from the baseline block', _env.indexOf('M.baseline.zSaturated') !== -1);
       }
       if (typeof P === 'function') {
