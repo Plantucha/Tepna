@@ -1277,14 +1277,25 @@
     // GAP_S is declared above, where the same cut decides which intervals are absences.
     let activeSec = 0,
       gapSec = 0,
-      nGaps = 0;
+      nGaps = 0,
+      shortGapSec = 0,
+      nShortGaps = 0;
     for (let k = 1; k < n; k++) {
       const d = tt[k] - tt[k - 1];
       if (d <= 0) continue;
       if (d > GAP_S) {
         gapSec += d;
         nGaps++;
-      } else activeSec += d;
+      } else {
+        activeSec += d;
+        /* ANNOTATION ONLY — the second the line above already counted, named. `activeSec` keeps it,
+           `coveragePct` keeps its value and `lowCoverage` keeps its meaning. A reader that sees
+           100 % coverage beside 54 s over 6 short gaps can tell the dead time was there. */
+        if (d > SHORT_GAP_S) {
+          shortGapSec += d;
+          nShortGaps++;
+        }
+      }
     }
     const spanSec = n > 1 ? tt[n - 1] - tt[0] : 0;
     /* §∅ — A COVERAGE OVER A ZERO SPAN IS UNMEASURED, NOT COMPLETE ────────────────────────────────
@@ -1334,7 +1345,13 @@
       activeSec,
       spanSec,
       gapSec,
-      nGaps
+      nGaps,
+      /* Dead time INSIDE `activeSec`: the seconds of intervals over `SHORT_GAP_S` that stayed under
+         `GAP_S`, and their count. `0` is a MEASURED answer here, not an absence — the loop examined
+         every interval, so a contiguous record really did carry no short gap. The population is
+         `nGaps + nShortGaps` over `n - 1` intervals. */
+      shortGapSec: +shortGapSec.toFixed(1),
+      nShortGaps
     };
   }
 
@@ -2520,6 +2537,15 @@
   // sibling guard added after 2026-08-23's +2792-day sensor rebase OOM-killed the fold there).
   // 48 h — over twice any real recording, so a gappy night still fits.
   const GAP_S = 10; // any inter-beat interval longer than this is a coverage gap, not a missed beat
+  /* SHORT-GAP ANNOTATION CUT (EC-2). An interval over 2 s is 30 bpm or slower, so `buildNN`'s repair
+     gate already calls it out of physiological range (`nn[k] > 2000`) and writes the local median
+     over it. Below `GAP_S` it is NOT a coverage gap, so its real seconds still land in `activeSec`
+     and the record reads full coverage over dead time: six 9 s lead-offs read 100 %. This cut names
+     that time; it does NOT move it. Per the 2026-09-17 ruling, reduced COVERAGE ANNOTATES, and only
+     a discontinuity refuses — a 9 s lead-off is one continuous stretch of signal with a hole in it.
+     The value tracks the repair gate's own 2000 ms ceiling, so the two cannot disagree about which
+     intervals are not heart-beat intervals. A test pins the pair. */
+  const SHORT_GAP_S = 2;
   /* HOISTED TO MODULE SCOPE 2026-09-19. It was `buildNN`-local, and `cardiorespCoupling` needed the
      same cut to say which interpolated grid cells were drawn across an absence. Copying the literal
      would have been the second constant for one question that this cut's own comment warns about —
@@ -4301,6 +4327,11 @@
       spanMin: spanSec == null ? null : +(spanSec / 60).toFixed(1),
       gapMin: +(nnRes.gapSec / 60).toFixed(1),
       activeMin: +(nnRes.activeSec / 60).toFixed(1),
+      /* SECONDS, not minutes, beside two minute fields — deliberately. The spans this names are 2 to
+         10 s each, and `+(9 / 60).toFixed(1)` reads 0.2 min, which hides exactly what the field
+         exists to show. The unit is in the name. */
+      shortGapSec: nnRes.shortGapSec,
+      nShortGaps: nnRes.nShortGaps,
       lowCoverage,
       nBeats: N,
       meanSQI: +mean(Array.from(sqi)).toFixed(3),
@@ -6095,6 +6126,8 @@
         spanMin: r.spanMin,
         gapMin: r.gapMin,
         gaps: r.nGaps,
+        shortGaps: r.nShortGaps,
+        shortGapSec: r.shortGapSec,
         lowCoverage: !!r.lowCoverage,
         correctionRatePct: r.correctionRate,
         beatsCorrected: r.nCorrected,
