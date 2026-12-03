@@ -622,7 +622,8 @@
       "hrReconciled": "export-only",
       "qc": "card",
       "note": "card",
-      "divergenceReason": "export-only"
+      "divergenceReason": "export-only",
+      "windowMs": "export-only"
      },
      "notes": {
       "hrStats": "the per-node HR statistics of the HR hat, null when no HR hat ran. The export carries it and no realm reads it off an element",
@@ -646,7 +647,8 @@
       "hrReconciled": "integrator-render.js:1229 READS it, and the cell still says export-only. See exportOnlyWhy: the read sits inside tchBars",
       "qc": "picks the card colour at integrator-render.js:1103, and the warn class at overdex-app.js:857",
       "note": "the card body sentence at integrator-render.js:1105, and the OverDex line at overdex-app.js:863",
-      "divergenceReason": "ID-1. Why the block publishes no divergence percentage, `zero-median` when a shared metric has a median of 0. Null when a percentage exists, so a consumer reading a null divergence can ask why. The prose in `note` states the same reason, and no realm reads the key."
+      "divergenceReason": "ID-1. Why the block publishes no divergence percentage, `zero-median` when a shared metric has a median of 0. Null when a percentage exists, so a consumer reading a null divergence can ask why. The prose in `note` states the same reason, and no realm reads the key.",
+      "windowMs": "IM-1: the bounds behind the `window` label, which names a day and carries no span. The motion gate scores each block over this window, so the block must state it. Null when the block's sources share no window, and null when one of them leaves a bound unknown. No realm reads it; it exists so a consumer can re-derive the span the gate used."
      }
     }
    }
