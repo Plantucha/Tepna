@@ -209,6 +209,19 @@
   function rateOrNull(v) {
     return typeof v === 'number' && isFinite(v) && v > 0 ? v : null;
   }
+  /* ∅ — A ZERO MEAN INTERVAL IS AN ABSENT MEAN INTERVAL. A mean RR of 0 ms says the window held no
+     beat, and a negative mean interval says nothing a clock can produce. Like a rate, an interval
+     between consecutive beats has no legal reading at or below zero, so this guard never competes
+     with a real measurement for the same value. SDNN and rMSSD keep their `0`, because a dispersion
+     of 0 ms is a reachable reading on a perfectly regular record.
+     Measured before this guard: a summary row whose `Mean RR` cell reads `0` kept that 0 as a
+     measured mean at both ingests, and the export published `meanRR: 0` in `measurements[]`. Two such
+     rows also took `crossNight.rmssd.central.mean` and `crossNight.sdnn.central.mean` to 0. Every
+     derived column that reads `_meanRR` already gates on `> 0`, so no derived number went wrong —
+     the absence reached the export, not the arithmetic. Tern batch 106 A1. */
+  function intervalOrNull(v) {
+    return typeof v === 'number' && isFinite(v) && v > 0 ? v : null;
+  }
   /* First PRESENT alias wins; absent everywhere ⇒ null (never a real-looking 0). The `a || b || 0`
    idiom this replaces conflated three different things — "not in this file", "blank cell", and "the
    vendor really scored 0" — and stored the last one for all three. DEEP-AUDIT-FOLLOWUPS §B3. */
@@ -280,7 +293,7 @@
       // TRANSPARENT (objective) HRV columns → numOrNull: a blank/absent core cell stays null, so a
       // partial Welltory row never fabricates a 0 that would pollute a rolling baseline (Finding 1).
       r._hr = rateOrNull(numOrNull(r['Measurement HR'] || r['HR'])); // §∅ — see rateOrNull: 0 bpm is absence
-      r._meanRR = numOrNull(r['Mean RR']);
+      r._meanRR = intervalOrNull(numOrNull(r['Mean RR'])); // §∅ — see intervalOrNull: 0 ms is absence
       r._sdnn = numOrNull(r['SDNN']);
       r._rmssd = numOrNull(r['rMSSD']);
       r._mxdmn = numOrNull(r['MxDMn']);
@@ -739,7 +752,7 @@
       _upValidity: upV,
       _upReason: upV ? null : 'upstream-emitted-no-validity',
       _hr: rateOrNull(n(tm.hr)), // §∅ — see rateOrNull: an upstream 0 bpm is absence, not a rate
-      _meanRR: n(tm.meanRR),
+      _meanRR: intervalOrNull(n(tm.meanRR)), // §∅ — see intervalOrNull: an upstream 0 ms is absence
       _sdnn: sdnn,
       _rmssd: rmssd,
       _mxdmn: n(tm.mxDMn),
