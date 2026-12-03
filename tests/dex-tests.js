@@ -40559,12 +40559,58 @@
       );
       T.ok('…over a population that is not empty', (art.population || {}).checked > 0, 'checked: ' + (art.population || {}).checked);
       T.eq('checked + excluded = eligible', art.population.checked + art.population.excluded, art.population.eligible);
+      /* THE FLOOR (batch 102 A2). A run that accepts no night publishes a corpus of 0, and the status
+         for that is UNKNOWN. So a PASS here with an empty list would be the examined-nothing shape
+         wearing the artifact's own green. */
+      T.ok('…and the accepted list is not empty, which a PASS requires', art.result.accepted > 0, 'accepted: ' + art.result.accepted);
 
       // ── THE COUNT IS ITS LIST, both ways round ────────────────────────────────────────────────
       T.eq('the window count equals the length of the window list', w.count, (w.nights || []).length);
       T.eq('the corpus count equals the length of the corpus list', corp.count, (corp.nights || []).length);
       T.eq('result.accepted is the corpus list too', art.result.accepted, (corp.nights || []).length);
       T.eq('accepted + rejected = the population checked', art.result.accepted + art.result.rejected, art.population.checked);
+      /* EVERY REJECTION IS NAMED (batch 102 A1). The count was a subtraction before, so a reader
+         could see how many folders fell out and never which ones, or why. */
+      T.eq('the rejected count is the length of the rejected list', art.result.rejected, (art.result.rejectedNights || []).length);
+      T.ok(
+        'every rejected night carries at least one reason from the published vocabulary',
+        (art.result.rejectedNights || []).every(function (r) {
+          return (
+            (r.reasons || []).length > 0 &&
+            (r.reasons || []).every(function (why) {
+              return mod.REJECT_REASONS.indexOf(why) >= 0 || why === 'fold-unreadable';
+            })
+          );
+        }),
+        JSON.stringify((art.result.rejectedNights || []).slice(0, 3))
+      );
+      T.eq(
+        'the per-reason tally carries the published vocabulary, every key of it',
+        Object.keys(art.result.rejectedByReason || {})
+          .sort()
+          .join(' '),
+        mod.REJECT_REASONS.slice().sort().join(' ')
+      );
+      /* EVERY DROPPED FILE IS COUNTED (batch 102 A2). Three silent `continue`s dropped a tracked file
+         with no counter, so a corpus file nobody matched left no trace at all. */
+      T.eq(
+        'the dropped-file total is the sum of its own reasons',
+        (art.result.droppedFiles || {}).total,
+        mod.DROP_REASONS.reduce(function (sum, k) {
+          return sum + ((art.result.droppedFiles || {})[k] || 0);
+        }, 0)
+      );
+      T.eq(
+        '…and the vocabulary is the one the producer publishes',
+        Object.keys(art.result.droppedFiles || {})
+          .filter(function (k) {
+            return k !== 'total';
+          })
+          .sort()
+          .join(' '),
+        mod.DROP_REASONS.slice().sort().join(' ')
+      );
+      T.eq('a night the fold could not speak for is excluded, by name', (art.result.unjudged || []).length, art.population.excluded);
       T.ok(
         'every window night sits inside the window the criterion names',
         (w.nights || []).every(function (n) {
@@ -40595,7 +40641,23 @@
       // ── CURRENCY: the producer's own classifier over the tracked tree, now ─────────────────────
       T.eq('the committed window list IS the tracked corpus measured today', (w.nights || []).join(' '), live.window.join(' '));
       T.eq('the committed corpus list IS the tracked corpus measured today', (corp.nights || []).join(' '), live.accepted.join(' '));
-      T.eq('the committed population is the tracked night-folder count', art.population.checked, live.nights.length);
+      /* `checked` is the night folders the tool could JUDGE. A night whose stamp did not parse is
+         excluded from it, so the comparison carries that term rather than the raw folder count. */
+      T.eq('the committed population is the tracked night-folder count it could judge', art.population.checked, live.nights.length - live.unjudged.length);
+      T.eq('…and the tracked tree leaves no stamp unreadable', live.unjudged.join(' '), '');
+      T.eq(
+        'the committed drop counts are the live ones',
+        JSON.stringify(
+          mod.DROP_REASONS.map(function (k) {
+            return (art.result.droppedFiles || {})[k];
+          })
+        ),
+        JSON.stringify(
+          mod.DROP_REASONS.map(function (k) {
+            return live.dropped[k];
+          })
+        )
+      );
       T.eq('no tracked night-export is dated to another night', live.misdated.join(' '), '');
       T.eq(
         'the fold stamp and the tracked exports agree on every night',

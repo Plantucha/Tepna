@@ -17,6 +17,674 @@
   "result": {
     "accepted": 127,
     "rejected": 58,
+    "rejectedNights": [
+      {
+        "night": "2026-05-03",
+        "reasons": [
+          "fold-absent",
+          "tree-nodes-short"
+        ],
+        "nodes": [
+          "OxyDex"
+        ],
+        "stampNodes": null
+      },
+      {
+        "night": "2026-05-04",
+        "reasons": [
+          "fold-absent",
+          "tree-nodes-short"
+        ],
+        "nodes": [
+          "OxyDex"
+        ],
+        "stampNodes": null
+      },
+      {
+        "night": "2026-05-05",
+        "reasons": [
+          "fold-absent",
+          "tree-nodes-short"
+        ],
+        "nodes": [
+          "OxyDex"
+        ],
+        "stampNodes": null
+      },
+      {
+        "night": "2026-05-06",
+        "reasons": [
+          "fold-absent",
+          "tree-nodes-short"
+        ],
+        "nodes": [
+          "OxyDex"
+        ],
+        "stampNodes": null
+      },
+      {
+        "night": "2026-05-07",
+        "reasons": [
+          "fold-absent",
+          "tree-nodes-short"
+        ],
+        "nodes": [
+          "OxyDex"
+        ],
+        "stampNodes": null
+      },
+      {
+        "night": "2026-05-08",
+        "reasons": [
+          "fold-absent",
+          "tree-nodes-short"
+        ],
+        "nodes": [
+          "OxyDex"
+        ],
+        "stampNodes": null
+      },
+      {
+        "night": "2026-05-09",
+        "reasons": [
+          "fold-absent",
+          "tree-nodes-short"
+        ],
+        "nodes": [
+          "OxyDex"
+        ],
+        "stampNodes": null
+      },
+      {
+        "night": "2026-05-10",
+        "reasons": [
+          "fold-absent",
+          "tree-nodes-short"
+        ],
+        "nodes": [
+          "OxyDex"
+        ],
+        "stampNodes": null
+      },
+      {
+        "night": "2026-05-11",
+        "reasons": [
+          "fold-absent",
+          "tree-nodes-short"
+        ],
+        "nodes": [
+          "OxyDex"
+        ],
+        "stampNodes": null
+      },
+      {
+        "night": "2026-05-12",
+        "reasons": [
+          "fold-absent",
+          "tree-nodes-short"
+        ],
+        "nodes": [
+          "OxyDex"
+        ],
+        "stampNodes": null
+      },
+      {
+        "night": "2026-05-13",
+        "reasons": [
+          "fold-absent",
+          "tree-nodes-short"
+        ],
+        "nodes": [
+          "OxyDex"
+        ],
+        "stampNodes": null
+      },
+      {
+        "night": "2026-05-14",
+        "reasons": [
+          "fold-absent",
+          "tree-nodes-short"
+        ],
+        "nodes": [
+          "OxyDex"
+        ],
+        "stampNodes": null
+      },
+      {
+        "night": "2026-05-15",
+        "reasons": [
+          "fold-absent",
+          "tree-nodes-short"
+        ],
+        "nodes": [
+          "OxyDex"
+        ],
+        "stampNodes": null
+      },
+      {
+        "night": "2026-05-16",
+        "reasons": [
+          "fold-absent",
+          "tree-nodes-short"
+        ],
+        "nodes": [
+          "OxyDex"
+        ],
+        "stampNodes": null
+      },
+      {
+        "night": "2026-05-17",
+        "reasons": [
+          "fold-absent",
+          "tree-nodes-short"
+        ],
+        "nodes": [
+          "OxyDex"
+        ],
+        "stampNodes": null
+      },
+      {
+        "night": "2026-05-18",
+        "reasons": [
+          "fold-absent",
+          "tree-nodes-short"
+        ],
+        "nodes": [
+          "OxyDex"
+        ],
+        "stampNodes": null
+      },
+      {
+        "night": "2026-05-19",
+        "reasons": [
+          "fold-absent",
+          "tree-nodes-short"
+        ],
+        "nodes": [
+          "OxyDex"
+        ],
+        "stampNodes": null
+      },
+      {
+        "night": "2026-05-20",
+        "reasons": [
+          "fold-absent",
+          "tree-nodes-short"
+        ],
+        "nodes": [
+          "OxyDex"
+        ],
+        "stampNodes": null
+      },
+      {
+        "night": "2026-05-21",
+        "reasons": [
+          "fold-absent",
+          "tree-nodes-short"
+        ],
+        "nodes": [
+          "OxyDex"
+        ],
+        "stampNodes": null
+      },
+      {
+        "night": "2026-05-22",
+        "reasons": [
+          "fold-absent",
+          "tree-nodes-short"
+        ],
+        "nodes": [
+          "OxyDex"
+        ],
+        "stampNodes": null
+      },
+      {
+        "night": "2026-05-23",
+        "reasons": [
+          "fold-absent",
+          "tree-nodes-short"
+        ],
+        "nodes": [
+          "OxyDex"
+        ],
+        "stampNodes": null
+      },
+      {
+        "night": "2026-05-24",
+        "reasons": [
+          "fold-absent",
+          "tree-nodes-short"
+        ],
+        "nodes": [
+          "OxyDex"
+        ],
+        "stampNodes": null
+      },
+      {
+        "night": "2026-05-25",
+        "reasons": [
+          "fold-absent",
+          "tree-nodes-short"
+        ],
+        "nodes": [
+          "OxyDex"
+        ],
+        "stampNodes": null
+      },
+      {
+        "night": "2026-05-26",
+        "reasons": [
+          "fold-absent",
+          "tree-nodes-short"
+        ],
+        "nodes": [
+          "OxyDex"
+        ],
+        "stampNodes": null
+      },
+      {
+        "night": "2026-05-27",
+        "reasons": [
+          "fold-absent",
+          "tree-nodes-short"
+        ],
+        "nodes": [
+          "OxyDex"
+        ],
+        "stampNodes": null
+      },
+      {
+        "night": "2026-05-28",
+        "reasons": [
+          "fold-absent",
+          "tree-nodes-short"
+        ],
+        "nodes": [
+          "OxyDex"
+        ],
+        "stampNodes": null
+      },
+      {
+        "night": "2026-05-29",
+        "reasons": [
+          "fold-absent",
+          "tree-nodes-short"
+        ],
+        "nodes": [
+          "OxyDex"
+        ],
+        "stampNodes": null
+      },
+      {
+        "night": "2026-05-30",
+        "reasons": [
+          "fold-absent",
+          "tree-nodes-short"
+        ],
+        "nodes": [
+          "OxyDex"
+        ],
+        "stampNodes": null
+      },
+      {
+        "night": "2026-05-31",
+        "reasons": [
+          "fold-absent",
+          "tree-nodes-short"
+        ],
+        "nodes": [
+          "OxyDex"
+        ],
+        "stampNodes": null
+      },
+      {
+        "night": "2026-06-01",
+        "reasons": [
+          "fold-absent",
+          "tree-nodes-short"
+        ],
+        "nodes": [
+          "OxyDex"
+        ],
+        "stampNodes": null
+      },
+      {
+        "night": "2026-06-02",
+        "reasons": [
+          "fold-absent",
+          "tree-nodes-short"
+        ],
+        "nodes": [
+          "OxyDex"
+        ],
+        "stampNodes": null
+      },
+      {
+        "night": "2026-06-03",
+        "reasons": [
+          "fold-absent",
+          "tree-nodes-short"
+        ],
+        "nodes": [
+          "OxyDex"
+        ],
+        "stampNodes": null
+      },
+      {
+        "night": "2026-06-04",
+        "reasons": [
+          "fold-absent",
+          "tree-nodes-short"
+        ],
+        "nodes": [
+          "OxyDex"
+        ],
+        "stampNodes": null
+      },
+      {
+        "night": "2026-06-05",
+        "reasons": [
+          "fold-absent",
+          "tree-nodes-short"
+        ],
+        "nodes": [
+          "OxyDex"
+        ],
+        "stampNodes": null
+      },
+      {
+        "night": "2026-06-06",
+        "reasons": [
+          "fold-absent",
+          "tree-nodes-short"
+        ],
+        "nodes": [
+          "ECGDex",
+          "OxyDex"
+        ],
+        "stampNodes": null
+      },
+      {
+        "night": "2026-06-07",
+        "reasons": [
+          "fold-absent",
+          "tree-nodes-short"
+        ],
+        "nodes": [
+          "ECGDex",
+          "OxyDex"
+        ],
+        "stampNodes": null
+      },
+      {
+        "night": "2026-06-08",
+        "reasons": [
+          "fold-absent",
+          "tree-nodes-short"
+        ],
+        "nodes": [
+          "OxyDex"
+        ],
+        "stampNodes": null
+      },
+      {
+        "night": "2026-06-09",
+        "reasons": [
+          "fold-absent",
+          "tree-nodes-short"
+        ],
+        "nodes": [
+          "OxyDex"
+        ],
+        "stampNodes": null
+      },
+      {
+        "night": "2026-06-13",
+        "reasons": [
+          "fold-absent",
+          "tree-nodes-short"
+        ],
+        "nodes": [
+          "OxyDex",
+          "PpgDex"
+        ],
+        "stampNodes": null
+      },
+      {
+        "night": "2026-06-17",
+        "reasons": [
+          "fold-absent",
+          "tree-nodes-short"
+        ],
+        "nodes": [
+          "ECGDex",
+          "OxyDex"
+        ],
+        "stampNodes": null
+      },
+      {
+        "night": "2026-06-18",
+        "reasons": [
+          "fold-absent",
+          "tree-nodes-short"
+        ],
+        "nodes": [
+          "OxyDex"
+        ],
+        "stampNodes": null
+      },
+      {
+        "night": "2026-06-19",
+        "reasons": [
+          "fold-absent",
+          "tree-nodes-short"
+        ],
+        "nodes": [
+          "OxyDex",
+          "PpgDex"
+        ],
+        "stampNodes": null
+      },
+      {
+        "night": "2026-06-21",
+        "reasons": [
+          "fold-absent",
+          "tree-nodes-short"
+        ],
+        "nodes": [
+          "OxyDex"
+        ],
+        "stampNodes": null
+      },
+      {
+        "night": "2026-06-22",
+        "reasons": [
+          "fold-absent",
+          "tree-nodes-short"
+        ],
+        "nodes": [
+          "OxyDex"
+        ],
+        "stampNodes": null
+      },
+      {
+        "night": "2026-06-23",
+        "reasons": [
+          "fold-absent",
+          "tree-nodes-short"
+        ],
+        "nodes": [
+          "OxyDex"
+        ],
+        "stampNodes": null
+      },
+      {
+        "night": "2026-06-26",
+        "reasons": [
+          "fold-absent",
+          "tree-nodes-short"
+        ],
+        "nodes": [
+          "OxyDex"
+        ],
+        "stampNodes": null
+      },
+      {
+        "night": "2026-07-03",
+        "reasons": [
+          "fold-absent",
+          "tree-nodes-short"
+        ],
+        "nodes": [
+          "OxyDex"
+        ],
+        "stampNodes": null
+      },
+      {
+        "night": "2026-07-10",
+        "reasons": [
+          "fold-absent",
+          "tree-nodes-short"
+        ],
+        "nodes": [
+          "OxyDex"
+        ],
+        "stampNodes": null
+      },
+      {
+        "night": "2026-07-31",
+        "reasons": [
+          "fold-absent",
+          "tree-nodes-short"
+        ],
+        "nodes": [
+          "ECGDex",
+          "OxyDex"
+        ],
+        "stampNodes": null
+      },
+      {
+        "night": "2026-08-04",
+        "reasons": [
+          "fold-absent",
+          "tree-nodes-short"
+        ],
+        "nodes": [
+          "OxyDex",
+          "PpgDex"
+        ],
+        "stampNodes": null
+      },
+      {
+        "night": "2026-08-22",
+        "reasons": [
+          "fold-absent",
+          "tree-nodes-short"
+        ],
+        "nodes": [
+          "ECGDex",
+          "OxyDex"
+        ],
+        "stampNodes": null
+      },
+      {
+        "night": "2026-08-29",
+        "reasons": [
+          "fold-absent",
+          "tree-nodes-short"
+        ],
+        "nodes": [
+          "OxyDex",
+          "PpgDex"
+        ],
+        "stampNodes": null
+      },
+      {
+        "night": "2026-08-30",
+        "reasons": [
+          "fold-absent",
+          "tree-nodes-short"
+        ],
+        "nodes": [
+          "OxyDex",
+          "PpgDex"
+        ],
+        "stampNodes": null
+      },
+      {
+        "night": "2026-09-01",
+        "reasons": [
+          "fold-absent",
+          "tree-nodes-short"
+        ],
+        "nodes": [
+          "OxyDex",
+          "PpgDex"
+        ],
+        "stampNodes": null
+      },
+      {
+        "night": "2026-09-02",
+        "reasons": [
+          "fold-absent",
+          "tree-nodes-short"
+        ],
+        "nodes": [
+          "OxyDex",
+          "PpgDex"
+        ],
+        "stampNodes": null
+      },
+      {
+        "night": "2026-09-11",
+        "reasons": [
+          "fold-absent",
+          "tree-nodes-short"
+        ],
+        "nodes": [
+          "OxyDex",
+          "PpgDex"
+        ],
+        "stampNodes": null
+      },
+      {
+        "night": "2026-09-18",
+        "reasons": [
+          "fold-absent",
+          "tree-nodes-short"
+        ],
+        "nodes": [
+          "OxyDex",
+          "PpgDex"
+        ],
+        "stampNodes": null
+      },
+      {
+        "night": "2026-09-19",
+        "reasons": [
+          "fold-absent",
+          "tree-nodes-short"
+        ],
+        "nodes": [
+          "OxyDex",
+          "PpgDex"
+        ],
+        "stampNodes": null
+      }
+    ],
+    "rejectedByReason": {
+      "fold-absent": 58,
+      "fold-nodes-short": 0,
+      "tree-nodes-short": 58
+    },
+    "unjudged": [],
+    "droppedFiles": {
+      "path-not-a-night": 1,
+      "export-name-unmatched": 229,
+      "node-not-trio": 112,
+      "node-duplicate": 0,
+      "total": 342
+    },
     "window": {
       "from": "2026-06-10",
       "to": "2026-07-05",
@@ -184,7 +852,7 @@
   "reason": null,
   "producedBy": {
     "tool": "tools/trio-eligible-nights.mjs",
-    "commit": "151a929a9"
+    "commit": "703f373d0"
   },
-  "at": "2026-11-26T15:47:34.407Z"
+  "at": "2026-12-03T14:38:10.048Z"
 }
