@@ -1909,6 +1909,7 @@
         "intersectionMin": 480,
         "intersectionSegments": 1,
         "nEventsInWindow": 92,
+        "nodesEndUnknown": [],
         "nodesExcluded": [],
         "overlapMin": 480,
         "overlapUnionMin": 480,
@@ -2922,6 +2923,7 @@
         "intersectionMin": 480,
         "intersectionSegments": 1,
         "nEventsInWindow": 92,
+        "nodesEndUnknown": [],
         "nodesExcluded": [],
         "overlapMin": 480,
         "overlapUnionMin": 480,
@@ -2987,6 +2989,7 @@
             "crossWindowExcluded": false,
             "divergenceMetric": "RMSSD",
             "divergencePct": 10,
+            "divergenceReason": null,
             "hrReconciled": 58.4,
             "hrStatMixed": true,
             "hrStats": [
@@ -3005,6 +3008,7 @@
             "qc": "agreement",
             "rmssd": {
               "divergencePct": 10,
+              "divergenceReason": null,
               "max": 42,
               "median": 40,
               "min": 38,
@@ -3021,6 +3025,7 @@
             },
             "sdnn": {
               "divergencePct": 5,
+              "divergenceReason": null,
               "max": 60,
               "median": 58.5,
               "min": 57,
@@ -3280,6 +3285,7 @@
         "intersectionMin": 110,
         "intersectionSegments": 1,
         "nEventsInWindow": 0,
+        "nodesEndUnknown": [],
         "nodesExcluded": [],
         "overlapMin": 120,
         "overlapUnionMin": 120,

@@ -105,15 +105,24 @@
    "inner": {
     "matched": {
      "readAs": "Two keys, one per channel of the pairing. integrator-render.js reads both through the parent, and the `matched` note below names the lines, so this layer judges the key set alone.",
-     "surfaces": { "desat": "export-only", "surge": "export-only" }
+     "surfaces": {
+      "desat": "export-only",
+      "surge": "export-only"
+     }
     },
     "total": {
      "readAs": "Two keys, the denominators of that same pairing. The render file reads both through the parent, as the `total` note below records.",
-     "surfaces": { "desat": "export-only", "surge": "export-only" }
+     "surfaces": {
+      "desat": "export-only",
+      "surge": "export-only"
+     }
     },
     "unmatched": {
      "readAs": "Two arrays, the desat and the surge pool that paired with nothing. The render file reads their lengths through the parent, as the `unmatched` note below records.",
-     "surfaces": { "desat": "export-only", "surge": "export-only" }
+     "surfaces": {
+      "desat": "export-only",
+      "surge": "export-only"
+     }
     },
     "nullModel": {
      "readAs": "Eleven keys of the chance model. SIX of them sit on the fused route alone, because the no-overlap guard returns a five-key form of this literal — the same two-route split `enumeratedWith` records for the parent keys, one level down. The render file reads `belowChance` and `expectedConfirmed` through the parent.",
@@ -153,8 +162,15 @@
   },
   "apneaTyping": {
    "routes": [
-    { "returnVar": { "fn": "typeApneaByEffort", "via": "out" } },
-    { "guarded": "apneaTyping" }
+    {
+     "returnVar": {
+      "fn": "typeApneaByEffort",
+      "via": "out"
+     }
+    },
+    {
+     "guarded": "apneaTyping"
+    }
    ],
    "enumeratedWith": "TWO export routes of different source forms, read in blanked code on 2026-11-13. Route one is `var out = {` inside typeApneaByEffort at line 1858, which the function returns and the fusion object carries verbatim through `apneaTyping: apneaTyping` at line 7983 — twelve keys. Route two is the slim `var _exp = {` projection at line 8074, which enumerates eleven of them behind the guard `fusion.apneaTyping ? {`. The brief recorded 11, which is route two alone. `events` sits on route one only, so the union is twelve and `events` is partial.",
    "readAs": "No reader reads this subtree. `apneaTyping` appears in integrator-dsp.js and nowhere else in any realm: integrator-render.js, integrator-app.js and overdex-app.js name neither the subtree nor its alias, which `export-only` on every key states. The depth-1 cell has read `export-only` since the 2026-11-11 correction, and depth 2 agrees with it key by key.",
@@ -215,7 +231,7 @@
      "readAs": "an anchored ELEMENT read: a callback bound on `<alias-or-whole-path>.pairs.<iterator>(…)` in a declared realm, and a read of that callback's own parameter inside the call. integrator-render.js:1063 binds `p` on `(ag.pairs || []).filter`, and :1067 binds a second `p` on `.map`, where `ag` is the alias bound at :1060.",
      "seededFrom": "hand-checked line by line on 2026-11-15 over integrator-render.js:1062-1078. It reads `p.windowed` at :1063 and `p.coverage` at :1068, and it reads no other key off a pair. No second realm reads this subtree at all. The two bare-token traps that `seededFrom` names above both land on keys of THIS literal.",
      "exportOnlyWhy": "`coverage` is the one cell here that UNDERSTATES the key, and the gate measured it rather than me. integrator-render.js:1068 reads `p.coverage`, but the callback is bound on `wp`, the variable the filter at :1062 assigns, and not on `ag.pairs` itself. The element walk credits a callback bound on the PATH and refuses a filtered copy held in a variable, so the anchored test reaches this key 0 times and `card` reds the gate. The other five export-only cells here are read nowhere at all, which is why this one carries its own sentence. The remaining six keys of the pair are genuinely unread: `ecg`, `glu`, `overlapMin`, `slope`, `glucoseCV` and `dawnSurge`.",
-   "shapeNote": "a multi-line literal at a push site, read by `pushShapes`. `mapShapes` cannot reach it: the declaration statement is the bare `var pairs = [];` at :2842, which holds no `.map(` at all, and I measured `null` from that reader on 2026-11-15.",
+     "shapeNote": "a multi-line literal at a push site, read by `pushShapes`. `mapShapes` cannot reach it: the declaration statement is the bare `var pairs = [];` at :2842, which holds no `.map(` at all, and I measured `null` from that reader on 2026-11-15.",
      "surfaces": {
       "ecg": "export-only",
       "glu": "export-only",
@@ -241,7 +257,7 @@
   },
   "cvhrCorroboration": {
    "builtBy": "fuseCvhrCorroboration",
-   "enumeratedWith": "the depth-1 keys of EVERY `return {` inside fuseCvhrCorroboration(), unioned \u2014 11 on the refusal route at integrator-dsp.js:3667 and 10 on the measured path at :3703. Read from SOURCE in blanked code on 2026-11-15. The builder also holds two `.map` callback returns, at :3677 and :3695, and both sit in a callback scope that `nestedShapes` excludes from the builder's own shape. Both export routes carry the key: the full export writes `cvhrCorroboration: cvhrCorroboration` at :7991 and the slim `var _exp = {` projection attaches it at :8135, so depth 2 agrees with depth 1 here.",
+   "enumeratedWith": "the depth-1 keys of EVERY `return {` inside fuseCvhrCorroboration(), unioned — 11 on the refusal route at integrator-dsp.js:3667 and 10 on the measured path at :3703. Read from SOURCE in blanked code on 2026-11-15. The builder also holds two `.map` callback returns, at :3677 and :3695, and both sit in a callback scope that `nestedShapes` excludes from the builder's own shape. Both export routes carry the key: the full export writes `cvhrCorroboration: cvhrCorroboration` at :7991 and the slim `var _exp = {` projection attaches it at :8135, so depth 2 agrees with depth 1 here.",
    "readAs": "an anchored read: `<alias>.<key>` or `<alias>[\"<key>\"]` inside the enclosing function of a site that binds the whole path. No realm holds such a site. `cvhrCorroboration` is named 0 times in integrator-render.js, integrator-app.js and overdex-app.js, so the depth-2 walk finds no alias to anchor on, and no inner key earns a card.",
    "seededFrom": "Hand-checked on 2026-11-15 against the builder and all three reader realms, from the read sites and never from a token match. The bare-token trap is live in this subtree: `integrator-app.js:674` writes `apnea: { cvhrIndex: ... }`, which carries one of these 11 key names inside a DIFFERENT object, and `integrator-render.js:248` names CVHR in a `cite` string. A token reader would credit a card on either line. The seed is DERIVED from one reading of the builder, so this first green states the shape it read and nothing about a later edit.",
    "partialShape": {
@@ -285,12 +301,15 @@
     "agreeThresholdPerH": "export-only",
     "ahiPublished": "export-only",
     "ahiOwner": "export-only",
-    "note": "export-only"
+    "note": "export-only",
+    "overlapVerified": "export-only",
+    "overlapMin": "export-only",
+    "corroboratorsExcluded": "export-only"
    },
    "notes": {
     "reference": "Names which signal is the reference measure, `waveform` on both routes. No realm reads it.",
     "source": "The provenance sentence for the index, which names the finger PPI leg and the Hayano whole-record method. No realm reads it.",
-    "cvhrIndex": "The finger-PPI CVHR index in events per hour, or null on the refusal route. §\u2205 holds here already: the null travels with `reason` and never alone.",
+    "cvhrIndex": "The finger-PPI CVHR index in events per hour, or null on the refusal route. §∅ holds here already: the null travels with `reason` and never alone.",
     "reason": "Why no index exists, carried on the refusal route alone. This is the named reason that splits a refused metric from an absent node, which #3220 and the block comment at :3657 record.",
     "unit": "The unit string `events/h` for `cvhrIndex`. No realm reads it, and the metric registry carries the unit a surface would print.",
     "tier": "The evidence tier `emerging`, which the builder comment pins as NOT validated until a real-corpus comparison exists. A reader that surfaced this subtree would owe a badge from the registry rather than this string.",
@@ -298,34 +317,37 @@
     "agreeThresholdPerH": "The `CVHR_AGREE_PER_H` gap under which a corroborator counts as agreeing. It travels with the data so a consumer need not hold the constant.",
     "ahiPublished": "The §3.1 (b) marker, always false. It states that this fusion publishes no AHI of its own.",
     "ahiOwner": "Names `OxyDex.ahiEst` as the only AHI on the bus, so a consumer knows where the one AHI lives.",
-    "note": "The prose sentence a surface would print, built on both routes. It names the index or its absence, the corroborators and their gaps, and the AHI owner."
+    "note": "The prose sentence a surface would print, built on both routes. It names the index or its absence, the corroborators and their gaps, and the AHI owner.",
+    "overlapVerified": "ID-1. True when the chosen finger-and-ring pair has a measured overlap, false when `_mayOverlap` admitted it because one window is unknown. No realm reads it.",
+    "overlapMin": "ID-1. The measured overlap of that pair in minutes, and null when the pair rests on an unknown window. No realm reads it.",
+    "corroboratorsExcluded": "ID-1. Each candidate corroborator that overlaps the reference record nowhere, as `{ node, cvhrIndex, reason }` with reason `no-overlap`. Null means none was dropped, and the gate always runs. No realm reads it."
    },
    "nullWhen": "`fusion.cvhrCorroboration` is null when there is no finger-PPI index and no refusal to report: `integrator-dsp.js:3691` returns null when `wave` is absent or no O2Ring record is present, and the refusal route at :3667 needs both a reason and an O2Ring record. Both export routes attach the key only when the object is non-null, so a night with no finger PpgDex leg omits it entirely.",
-   "depthNote": "Depth 3 is judged for this subtree. `corroborators` is an array of objects built by two `.map` callbacks, at integrator-dsp.js:3677 and :3695, and the `elements` block above declares the five keys of the measured route. No realm iterates the array, so every element key is `export-only` and no element read is credited. ONE KEY STAYS IN THE GATE\u2019S OWN DIAGNOSTIC, AND IT OWES NOTHING: `literalKeysNoLayerReadsWhere` names `cvhrCorroboration.note`, because `builderCandidates` counts a key whose value text holds a brace anywhere, and this note is a STRING concatenation that embeds a `.map(function (c) {` callback. The brace belongs to that callback and not to an object the subtree carries, so the diagnostic names a key that can never own a shape layer. The count is non-blocking and it moved from 0 to 1 with this declaration, which is the honest place to record it rather than silence it here."
+   "depthNote": "Depth 3 is judged for this subtree. `corroborators` is an array of objects built by two `.map` callbacks, at integrator-dsp.js:3677 and :3695, and the `elements` block above declares the five keys of the measured route. No realm iterates the array, so every element key is `export-only` and no element read is credited. ONE KEY STAYS IN THE GATE’S OWN DIAGNOSTIC, AND IT OWES NOTHING: `literalKeysNoLayerReadsWhere` names `cvhrCorroboration.note`, because `builderCandidates` counts a key whose value text holds a brace anywhere, and this note is a STRING concatenation that embeds a `.map(function (c) {` callback. The brace belongs to that callback and not to an object the subtree carries, so the diagnostic names a key that can never own a shape layer. The count is non-blocking and it moved from 0 to 1 with this declaration, which is the honest place to record it rather than silence it here."
   },
   "clockAlignment": {
-  "inline": true,
-  "readerFile": "integrator-app.js",
-  "aliasPath": "FUSION.clockAlignment",
-  "enumeratedWith": "The inline `clockAlignment: {` literal at the fusion publish site in integrator-dsp.js, read in blanked code by `inlineShape`. No builder function, so the one literal is the whole key list.",
-  "readAs": "integrator-app.js passes `FUSION && FUSION.clockAlignment` to `clockAlignmentLines(al)`, which reads `al.<key>`. overdex-app.js does the same with `fusion.clockAlignment`.",
-  "seededFrom": "Hand-checked key by key against integrator-app.js and overdex-app.js on 2026-12-02 (CPAP-CLOCK-CONSUMER unit 3).",
-  "nullWhen": "Never. The block ships on every fusion. `applied` and `refused` are empty when no rec declared a measured rung, and `disagreementFlag` is then null: nothing was checked.",
-  "surfaces": {
-   "applied": "card",
-   "refused": "card",
-   "pairwiseFindings": "export-only",
-   "flagSec": "card",
-   "disagreementFlag": "export-only"
+   "inline": true,
+   "readerFile": "integrator-app.js",
+   "aliasPath": "FUSION.clockAlignment",
+   "enumeratedWith": "The inline `clockAlignment: {` literal at the fusion publish site in integrator-dsp.js, read in blanked code by `inlineShape`. No builder function, so the one literal is the whole key list.",
+   "readAs": "integrator-app.js passes `FUSION && FUSION.clockAlignment` to `clockAlignmentLines(al)`, which reads `al.<key>`. overdex-app.js does the same with `fusion.clockAlignment`.",
+   "seededFrom": "Hand-checked key by key against integrator-app.js and overdex-app.js on 2026-12-02 (CPAP-CLOCK-CONSUMER unit 3).",
+   "nullWhen": "Never. The block ships on every fusion. `applied` and `refused` are empty when no rec declared a measured rung, and `disagreementFlag` is then null: nothing was checked.",
+   "surfaces": {
+    "applied": "card",
+    "refused": "card",
+    "pairwiseFindings": "export-only",
+    "flagSec": "card",
+    "disagreementFlag": "export-only"
+   },
+   "notes": {
+    "applied": "card — `clockAlignmentLines` prints one line per rec a measured rung moved, with the shift, the rung, the pooled residual and the rung-3 equivalent, and a ⚠ line when `disagreementFlag` on the element is true.",
+    "refused": "card — one line per measured rung the fusion did not apply, with its reason.",
+    "pairwiseFindings": "export-only — the pairwise finding on a measured node, moved out of `clockSkew.findings` because the banner there says the events were realigned. The ⚠ line already states the size.",
+    "flagSec": "card — the threshold the ⚠ line quotes.",
+    "disagreementFlag": "export-only — the output-level flag the brief names; each element carries its own, and the page reads that."
+   }
   },
-  "notes": {
-   "applied": "card — `clockAlignmentLines` prints one line per rec a measured rung moved, with the shift, the rung, the pooled residual and the rung-3 equivalent, and a ⚠ line when `disagreementFlag` on the element is true.",
-   "refused": "card — one line per measured rung the fusion did not apply, with its reason.",
-   "pairwiseFindings": "export-only — the pairwise finding on a measured node, moved out of `clockSkew.findings` because the banner there says the events were realigned. The ⚠ line already states the size.",
-   "flagSec": "card — the threshold the ⚠ line quotes.",
-   "disagreementFlag": "export-only — the output-level flag the brief names; each element carries its own, and the page reads that."
-  }
- },
   "clockSkew": {
    "inline": true,
    "readerFile": "integrator-app.js",
@@ -449,19 +471,30 @@
    "exportMapped": "findings",
    "aliasPath": "fusion",
    "readerFiles": [
-    { "file": "integrator-render.js" },
-    { "file": "integrator-app.js", "aliasPath": "FUSION" },
-    { "file": "overdex-app.js" }
+    {
+     "file": "integrator-render.js"
+    },
+    {
+     "file": "integrator-app.js",
+     "aliasPath": "FUSION"
+    },
+    {
+     "file": "overdex-app.js"
+    }
    ],
    "enumeratedWith": "The `findings:` entry of the `var _exp = {` slim-export literal in integrator-dsp.js (line 8101 on 2026-11-13), read by `exportMapShape`. The entry is `fusion.findings.map(function (f) { return { … } })`, so the 11 keys are the keys of that return literal and not the keys of the internal finding object the fusion builds. The internal object carries more, and a consumer never sees them.",
    "readAs": "This subtree IS an array, so `arrayOf:true` gives it one depth-2 key — the array name on the holder — and its real surface is one level down, in the keys of one element. All three realms read the array off the holder directly (`fusion.findings`, `FUSION.findings`), so no alias hop is involved.",
    "seededFrom": "Hand-checked key by key against integrator-render.js, integrator-app.js and overdex-app.js on 2026-11-13, from five element-binding sites: render:723 and render:929, app:391, overdex:761 and overdex:805. The gate's own walk then found two sites the hand-check had missed, at render:803 and render:814, both `.some(` — so the tool judges a larger read set than the hand-check seeded, which is the direction a seed should be wrong in.",
    "nullWhen": "Never null, and never absent. The entry maps an array that the fusion always builds, so an empty night exports `[]` and a consumer can tell \"no finding\" from \"never fused\".",
-   "surfaces": { "findings": "card" },
+   "surfaces": {
+    "findings": "card"
+   },
    "depthNote": "Depth 3 for this subtree is the ELEMENT, because `arrayOf` collapses depth 2 to the array name. Two keys ship a ternary onto `undefined` rather than onto null — `belowChance: f.belowChance != null ? f.belowChance : undefined` and the same for `pSpurious` — so a reader holds an element that may lack either key. That is NOT what `partial` means here: `partial` names a key some BUILD ROUTE omits, and this literal has one route. A reader testing either key for absence is reading a legal element.",
    "elements": {
     "finding": {
-     "servesKeys": ["findings"],
+     "servesKeys": [
+      "findings"
+     ],
      "exportMapped": "findings",
      "readAs": "Every realm meets these keys on a callback parameter, never on an object alias. Three of the five hand-checked sites wrap the member as `(fusion.findings || [])` and one chains `.slice(0, 12)` before `.forEach`, which the element reader's walk crosses.",
      "seededFrom": "tMs at render:724, render:930, app:393 and overdex:812. type at render:724 and app:394. conf at app:395 and overdex:806. belowChance at app:398, overdex:762 and overdex:816. pSpurious at app:399. durSec at app:396. nodes at app:397. note at app:400 and overdex:818. The three export-only keys have zero property-access reads in all three realms, held against a positive control on the same scan: note 12, tMs 14 and conf 6 whole-file hits.",
@@ -545,7 +578,7 @@
      "aliasPath": "fusion.hrv"
     }
    ],
-   "enumeratedWith": "the depth-1 keys of the ONE own-scope return of fuseHRVConsensus(), the guarded `return blocks.length ? { blocks: blocks } : null;` at integrator-dsp.js:4286. Read from SOURCE in blanked code on 2026-11-17. The builder holds two other `return {` literals and NEITHER is its shape: the `spread()` helper returns at :4095 and the block literal returns at :4258, both inside nested callbacks. One export route carries the key, the full return writing `hrv: hrv` at :8134. The slim `var _exp = {` projection at :8157 RENAMES it, writing `hrvConsensus: fusion.hrv || null` at :8239, so `hrvConsensus` stays its own depth-1 cell. The pass-through census now reads that key as SERVED by this subtree (`hrvConsensus \u2192 hrv`), where it read shape-blind before, because its value IS `fusion.hrv`: the remedy there is a pointer and never a second shape.",
+   "enumeratedWith": "the depth-1 keys of the ONE own-scope return of fuseHRVConsensus(), the guarded `return blocks.length ? { blocks: blocks } : null;` at integrator-dsp.js:4286. Read from SOURCE in blanked code on 2026-11-17. The builder holds two other `return {` literals and NEITHER is its shape: the `spread()` helper returns at :4095 and the block literal returns at :4258, both inside nested callbacks. One export route carries the key, the full return writing `hrv: hrv` at :8134. The slim `var _exp = {` projection at :8157 RENAMES it, writing `hrvConsensus: fusion.hrv || null` at :8239, so `hrvConsensus` stays its own depth-1 cell. The pass-through census now reads that key as SERVED by this subtree (`hrvConsensus → hrv`), where it read shape-blind before, because its value IS `fusion.hrv`: the remedy there is a pointer and never a second shape.",
    "readAs": "an anchored read: `<alias>.<key>` or `<alias>[\"<key>\"]` inside the enclosing function of a binding of this subtree's whole path. The render realm binds `var hv = fusion.hrv;` at integrator-render.js:1097, inside renderFindings() at :975. OverDex binds `hrv = fusion.hrv,` at overdex-app.js:725, inside renderFusion() at :717. A bare token credits nothing here, and the measurement below says why.",
    "seededFrom": "Hand-checked on 2026-11-17 against the builder and all three reader realms, from the read sites and never from a token match. `blocks` is read at integrator-render.js:1099 as `hv.blocks.forEach` and at overdex-app.js:840 and :842 as `hrv.blocks`. A BARE-TOKEN test would be wrong in both other directions. integrator-app.js names `hrv` six times and `blocks` twice, and not one of those eight is this subtree: `:543` binds a local `hrv` from `S.hrvMetrics(...)`, `:671`, `:689` and `:696` write an `hrv:` key into a synthetic fixture, and both `blocks` lines are prose the preparer deletes. integrator-render.js names `blocks` seven times, where `:529`, `:530`, `:1139` and `:1140` belong to `fusion.periodicBreathing` — a DIFFERENT subtree under the same key name — and two more are prose. The seed is DERIVED, so this first green proves nothing about today beyond the shape it read. What it catches from here is DRIFT: a key added to or dropped from the guarded return, a realm that stops reading `blocks`, or an export that renames the subtree again.",
    "nullWhen": "Null on two paths, and both are honest absences rather than empty objects. The builder returns `null` at :4286 when no window holds two comparable sources, and runFusion binds `var hrv = anyOverlap ? fuseHRVConsensus(recs, dtMs) : null;` at :7961, so a night whose nodes never overlap never calls the builder at all. Both realms guard the holder before they read it.",
@@ -588,7 +621,8 @@
       "tchHRStatus": "export-only",
       "hrReconciled": "export-only",
       "qc": "card",
-      "note": "card"
+      "note": "card",
+      "divergenceReason": "export-only"
      },
      "notes": {
       "hrStats": "the per-node HR statistics of the HR hat, null when no HR hat ran. The export carries it and no realm reads it off an element",
@@ -611,7 +645,8 @@
       "tchHRStatus": "the same three-valued outcome for the HR hat. No realm reads it off an element",
       "hrReconciled": "integrator-render.js:1229 READS it, and the cell still says export-only. See exportOnlyWhy: the read sits inside tchBars",
       "qc": "picks the card colour at integrator-render.js:1103, and the warn class at overdex-app.js:857",
-      "note": "the card body sentence at integrator-render.js:1105, and the OverDex line at overdex-app.js:863"
+      "note": "the card body sentence at integrator-render.js:1105, and the OverDex line at overdex-app.js:863",
+      "divergenceReason": "ID-1. Why the block publishes no divergence percentage, `zero-median` when a shared metric has a median of 0. Null when a percentage exists, so a consumer reading a null divergence can ask why. The prose in `note` states the same reason, and no realm reads the key."
      }
     }
    }
@@ -630,7 +665,9 @@
     "supersedes": "export-only",
     "bridge": "export-only",
     "lowConfidence": "export-only",
-    "note": "export-only"
+    "note": "export-only",
+    "overlapVerified": "export-only",
+    "overlapMin": "export-only"
    },
    "inner": {
     "resourced": {
@@ -666,7 +703,9 @@
     "supersedes": "A sentence naming WHAT this subtree supersedes and why a smoothed rate series cannot resolve beat-to-beat intervals.",
     "bridge": "An approximate first-order cross-unit check, never a published value.",
     "lowConfidence": "Carried from the finger record's own HRV confidence flag.",
-    "note": "A reader sentence built by concatenation. It states that the units differ and that the two pairs travel side by side."
+    "note": "A reader sentence built by concatenation. It states that the units differ and that the two pairs travel side by side.",
+    "overlapVerified": "ID-1. True when the chosen pair of records has a measured overlap, false when `_mayOverlap` admitted the pair because one window is unknown. No realm reads it.",
+    "overlapMin": "ID-1. The measured overlap of the chosen pair in minutes, and null when the pair rests on an unknown window. The pair is the largest measured overlap, so load order cannot pick it. No realm reads it."
    },
    "depthNote": "Depth 3 is declared for the three inner literals, and a FOURTH layer exists under two of them. `resourced.rmssd`, `resourced.hrVarSd`, `proxy1Hz.rmssd` and `proxy1Hz.hrVarSd` each hold `{ value, unit, basis }` at integrator-dsp.js:3590, :3591, :3595 and :3596. The `inner` block of this format declares ONE layer under a parent key, so those four `{ value, unit, basis }` triples stay UNJUDGED rather than declared, and this note is where the gate's reader cannot follow. I state the bound instead of implying coverage: a key added to one of those four triples moves no counter today. `bridge` needs no fourth layer, because its five values are flat."
   },
@@ -746,17 +785,24 @@
   },
   "pairs": {
    "arrayOf": true,
-   "pushedBy": { "fn": "runFusion", "into": "pairs" },
+   "pushedBy": {
+    "fn": "runFusion",
+    "into": "pairs"
+   },
    "aliasPath": "fusion",
    "enumeratedWith": "ONE export route, read on 2026-11-15. `runFusion` binds `var pairs = [];` at integrator-dsp.js:7724, and its full return writes `pairs: pairs,` at :7981. The slim `var _exp = {` projection carries no `pairs` key, so a scan of lines 8090 to 8200 returns one prose comment at :8186 and no entry. `exportMapShape` reads null here, because the export ships the array by its bare NAME and projects nothing through a `.map(`. The fifth source form, `pushedBy`, anchors the subtree on that export line and reads the element shape from the single push at :7728. A bare-token trap sits ten lines above the anchor: `pairs: skew.pairs,` at :7971 carries clockSkew's own pairs array, a DIFFERENT object under the same key name, which is why the anchor matches the VALUE and not the key alone.",
    "readAs": "This subtree IS an array, so `arrayOf:true` gives it one depth-2 key — the array name on the holder — and its real surface sits one level down, in the keys of one element. Only the render realm reads it. integrator-app.js:560 and overdex-app.js:521 name `pairs` in a prose comment alone, and neither file reads the member. The render realm reads it off the holder directly at three sites, so no alias hop stands in front of those reads.",
    "seededFrom": "Hand-checked key by key against integrator-render.js on 2026-11-15, from the element-binding sites and not from a token match. Three sites anchor on the holder: `(fusion.pairs || []).forEach` at :629, `(fusion.pairs || []).some` at :642 and `(fusion.pairs || []).forEach` at :711. A fourth read site sits behind a variable hop at :1378, which the element walk does not cross, and `exportOnlyWhy` below names each read it holds. The seed is DERIVED, so this first green proves nothing about today beyond the shape it read. What it catches from here is DRIFT: a key added to or dropped from the push literal, a realm that starts to read one of the three unreachable keys through the holder, or an export that stops shipping the array by name.",
    "nullWhen": "Never null, and never absent. `runFusion` binds the array unconditionally at :7724 and exports it on every fusion, so a night with fewer than two dated nodes exports `[]`. A consumer can tell \"nothing to compare\" from \"never fused\".",
-   "surfaces": { "pairs": "card" },
+   "surfaces": {
+    "pairs": "card"
+   },
    "depthNote": "Depth 3 for this subtree is the ELEMENT, because `arrayOf` collapses depth 2 to the array name. The eight element keys come from ONE push literal at integrator-dsp.js:7728, so `partial` is empty and every reader holds all eight keys. `elementReadsUnjudged` reads 0 for this subtree, and that 0 means the walk judged every element read it FOUND. It does not mean the walk saw every read: the fourth read site sits past a variable hop, and the gate reports no absence there. That is the same limit the `autoGly.pair` declaration records, and a residue row owes the hop.",
    "elements": {
     "pair": {
-     "servesKeys": ["pairs"],
+     "servesKeys": [
+      "pairs"
+     ],
      "builtBy": "runFusion",
      "pushInto": "pairs",
      "readAs": "Every credited read meets these keys on a callback parameter, never on an object alias. All three anchored sites wrap the member as `(fusion.pairs || [])`, which the element reader's walk crosses. Two sites are `.forEach(` and one is `.some(`.",
@@ -840,9 +886,9 @@
   },
   "positional": {
    "builtBy": "labelPositionalApnea",
-   "enumeratedWith": "The depth-1 keys of EVERY `return {` inside labelPositionalApnea(), unioned \u2014 2 on the no-posture guard at integrator-dsp.js:2705 and 12 on the measured path at :2753. Read from SOURCE, like every other subtree. Two gate defects hid this subtree until 2026-11-15: `nestedShapes` read RAW source, so the one-line guard return carrying a string refused the whole builder, and the evaluator dropped a shadowed alias site whole, so the `note` read in front of the shadow died with it.",
+   "enumeratedWith": "The depth-1 keys of EVERY `return {` inside labelPositionalApnea(), unioned — 2 on the no-posture guard at integrator-dsp.js:2705 and 12 on the measured path at :2753. Read from SOURCE, like every other subtree. Two gate defects hid this subtree until 2026-11-15: `nestedShapes` read RAW source, so the one-line guard return carrying a string refused the whole builder, and the evaluator dropped a shadowed alias site whole, so the `note` read in front of the shadow died with it.",
    "readAs": "integrator-render.js alone reads this subtree, at two alias sites that both bind `p`. The KPI site at :510 reads `supineRate`, `supine`, `nonsupine`, `unknown`, `positional` and `positionalReason`, and it tests `fusion.positional.available` through the whole path at :509. The finding-card site at :1050 reads `positional`, `available` and `note`, and `note` carries the card body. No other realm reads any key: both matches in integrator-app.js sit in prose, and overdex-app.js names none.",
-   "seededFrom": "Hand-checked on 2026-11-15 against the builder and all three reader realms, from the read sites and never from a token match. A bare `grep -c \".note\"` over integrator-render.js reads 6 and every one of those lines belongs to another object, which is why the gate\u0027s anchored reader decides each label here. Six of the seven committed fusion fixtures carry these eight keys, and that corroboration sized the unit without entering the gate, because a fixture walk is absent in CI.",
+   "seededFrom": "Hand-checked on 2026-11-15 against the builder and all three reader realms, from the read sites and never from a token match. A bare `grep -c \".note\"` over integrator-render.js reads 6 and every one of those lines belongs to another object, which is why the gate's anchored reader decides each label here. Six of the seven committed fusion fixtures carry these eight keys, and that corroboration sized the unit without entering the gate, because a fixture walk is absent in CI.",
    "partialShape": {
     "supine": "Absent on the no-posture route. `labelPositionalApnea:2705` returns `available: false` and the note alone when no node export carries an ACC or body-position series.",
     "nonsupine": "Absent on the no-posture route. `labelPositionalApnea:2705` returns `available: false` and the note alone when no node export carries an ACC or body-position series.",
@@ -881,7 +927,7 @@
     "positional": "The verdict, TRI-STATE from 2026-11-16: at least 3 supine events, a supine share of 0.7 and a supine-to-non-supine ratio of 2, or `null` when no confirmed event carries a measured body position. Read at integrator-render.js:518, :521 and :1056, where it picks the KPI subtitle, the KPI tone and the card colour, and all three hold a null arm.",
     "positionalReason": "Why `positional` refuses, with the three unmeasured counts in words, and null when the verdict is a real boolean. Read at integrator-render.js:519 as the KPI subtitle of the refusing state.",
     "postureSource": "Which series produced the position labels, one of `limb-acc`, `motion-acc` or a chest-ACC default. The note already states the source in prose, so no realm reads this key and it stays `export-only`.",
-    "note": "The provisional caveat, which names the posture source and the verdict in words. Read at integrator-render.js:1054 as the finding card\u0027s body, so the card prints this string and never a label of its own."
+    "note": "The provisional caveat, which names the posture source and the verdict in words. Read at integrator-render.js:1054 as the finding card's body, so the card prints this string and never a label of its own."
    },
    "nullWhen": "`fusion.positional` is null when the apnea pass produced no result, or when it produced no findings: `integrator-dsp.js:7815` writes `apnea ? labelPositionalApnea(recs, apnea) : null` and the builder returns null at :2611 on an empty finding list. Both render sites guard the subtree before they read it.",
    "depthNote": "This subtree holds twelve scalars and no object, so it needs no `inner` block and no element shape. It is the first subtree a gate defect hid rather than a reader gap: the declaration was writable on 2026-11-12 and the builder reader refused it, with a message that named the builder and blamed its shape."
@@ -1063,9 +1109,16 @@
    "inline": true,
    "aliasPath": "fusion.window",
    "readerFiles": [
-    { "file": "integrator-render.js" },
-    { "file": "integrator-app.js", "aliasPath": "FUSION.window" },
-    { "file": "overdex-app.js" }
+    {
+     "file": "integrator-render.js"
+    },
+    {
+     "file": "integrator-app.js",
+     "aliasPath": "FUSION.window"
+    },
+    {
+     "file": "overdex-app.js"
+    }
    ],
    "enumeratedWith": "BOTH inline `window: {` literals in integrator-dsp.js, read in blanked code by `inlineShape`: the full export of `runFusion` at line 7943, and the slim `var _exp = {` projection at line 8039 (lines on 2026-11-13). This is the FIRST nested subtree that exists on both export routes, and the two key lists differ. The union is 13 keys; the full route carries 11 of them. Magpie read the projection literal independently at board #6095 and counted the same 12, then corrected its own count at #6097 after reading the second anchor.",
    "readAs": "integrator-render.js binds `var w = fusion.window` at :415 and reads `w.<key>` inside that function. overdex-app.js binds `w = fusion.window` at :717 and reads `w.<key>` in its own scope. integrator-app.js takes no alias and reads the whole path, `FUSION.window.startMs` at :364 and :405. overdex-app.js reads the same path at :898 while ALSO holding the alias, which is why its declared holder stays `fusion`.",
@@ -1088,7 +1141,8 @@
     "intersectionSegments": "card",
     "pairwiseSumMin": "export-only",
     "samePairsExcluded": "export-only",
-    "nodesExcluded": "card"
+    "nodesExcluded": "card",
+    "nodesEndUnknown": "card"
    },
    "notes": {
     "startMs": "card — integrator-app.js:364 and :405 anchor the export filename to the fusion window start through `exportName()`, and overdex-app.js:898 does the same. A missing start yields `undated` rather than a fabricated date.",
@@ -1103,7 +1157,8 @@
     "intersectionSegments": "card — integrator-render.js:427 prints the number of stretches beside those minutes. The publish-site comment states why: 301 minutes either side of a gap is not 301 continuous minutes.",
     "pairwiseSumMin": "export-only — the pre-merge sum, kept beside the union so an offline reader can see how much double counting the merge removed. No realm draws it.",
     "samePairsExcluded": "export-only — the count of same-node pairs the overlap arithmetic dropped. It qualifies the number for an auditor and reaches no surface.",
-    "nodesExcluded": "card — integrator-render.js:430 and overdex-app.js:826 both name the excluded nodes, so a node with no temporal overlap is reported and not silently dropped."
+    "nodesExcluded": "card — integrator-render.js:430 and overdex-app.js:826 both name the excluded nodes, so a node with no temporal overlap is reported and not silently dropped. ID-1: a record whose only cross-node partner has an unknown window is no longer listed here, because nobody measured that overlap either.",
+    "nodesEndUnknown": "card — ID-1. Each dated record whose end is undeclared, as `{ node, reason }` with reason `end-unknown`. integrator-render.js reads `w.nodesEndUnknown` in both hero arms, so the reader states the unknown window instead of calling it a measured absence of overlap. Empty array when every dated record has a window, and such a record never appears in `nodesExcluded`."
    },
    "depthNote": "The two routes are the reason this subtree needed a reader change. `inlineShape` took a second anchor as ambiguity and returned null, so a real export difference sat behind a tool limit. Every anchor is now a shape, the union is the surface, and `partialKind: 'export-route'` names the mechanism — the same meaning `partial` already carried over several element build routes. `start` and `end` are the only partial keys, and both are projection-computed."
   }

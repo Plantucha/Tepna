@@ -35,7 +35,8 @@
           "min": 38,
           "max": 42,
           "median": 40,
-          "divergencePct": 10
+          "divergencePct": 10,
+          "divergenceReason": null
         },
         "sdnn": {
           "values": [
@@ -51,7 +52,8 @@
           "min": 57,
           "max": 60,
           "median": 58.5,
-          "divergencePct": 5
+          "divergencePct": 5,
+          "divergenceReason": null
         },
         "lfhf": null,
         "divergencePct": 10,
@@ -180,6 +182,7 @@
         "tchHRStatus": "ok",
         "hrReconciled": 58.4,
         "qc": "agreement",
+        "divergenceReason": null,
         "note": "Sources agree within 10% on wholeRecord HRV — reconciled autonomic state is reliable. Per metric: RMSSD 10%, SDNN 5%. HR-hat: OxyDex is the noisiest HR estimator (σ≈3.6 bpm, correlated-external, ρ=0.381); reconciled HR 58.4 bpm. ⚠ Its legs do NOT share one epoch statistic (ECGDex=undeclared, PpgDex=undeclared, OxyDex=undeclared), so part of this spread is the choice of statistic, not the sensors: median-rate sits ≈0.3 bpm below rate-of-mean on real RR. Do not read a per-device bias off it."
       }
     ]

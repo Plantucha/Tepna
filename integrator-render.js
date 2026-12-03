@@ -489,6 +489,14 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
         w.nodesExcluded && w.nodesExcluded.length
           ? '<div class="hero-sub" style="opacity:.7">Excluded (no temporal overlap): ' + esc(w.nodesExcluded.join(', ')) + ' — reported separately, not fused.</div>'
           : '';
+      /* M1 (Tern #11745) — a record whose end the input never declared was measured against nothing,
+         so the hero names the reason instead of listing it beside the records that WERE measured. */
+      var unkNames = (w.nodesEndUnknown || []).map(function (u) {
+        return u.node;
+      });
+      excl += unkNames.length
+        ? '<div class="hero-sub" style="opacity:.7">Overlap unknown (end-unknown): ' + esc(unkNames.join(', ')) + ' — the input declared no end, so no overlap was measured either way.</div>'
+        : '';
       box.innerHTML =
         '<div class="hero-card hero-ok">' +
         '<div class="hero-eyebrow">Shared timeline established</div>' +
@@ -506,24 +514,44 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
         '</span>' +
         '</div>';
     } else {
-      // build the explicit "no overlap" message from the two widest-apart nodes
-      var lines = dated.map(function (n) {
-        return esc(n.node) + ' (' + (n.window ? D.fmtDayShort(n.window.startMs) + ', ' + D.fmtClock(n.window.startMs) + '–' + D.fmtClock(n.window.endMs) : '?') + ')';
+      /* ∅ M1 (Tern #11745) — "do not overlap" is a MEASUREMENT, so only the records that carry a
+         window may appear in that sentence. A record with no declared end was compared with nothing;
+         it rides its own clause under the reason the fusion gave it, and the eyebrow stops asserting
+         a non-overlap the page never measured. */
+      var windowed = dated.filter(function (n) {
+        return !!n.window;
       });
+      var endUnknown = dated.filter(function (n) {
+        return !n.window && n.windowReason === 'end-unknown';
+      });
+      // build the explicit "no overlap" message from the two widest-apart nodes
+      var lines = windowed.map(function (n) {
+        return esc(n.node) + ' (' + D.fmtDayShort(n.window.startMs) + ', ' + D.fmtClock(n.window.startMs) + '–' + D.fmtClock(n.window.endMs) + ')';
+      });
+      var unkLines = endUnknown.map(function (n) {
+        return esc(n.node) + ' (' + (n.date ? esc(n.date) : '?') + ')';
+      });
+      var unkSentence = unkLines.length
+        ? ' ' + unkLines.join(' and ') + (unkLines.length > 1 ? ' declare no end' : ' declares no end') + ', so the overlap there is UNKNOWN (end-unknown), never absent.'
+        : '';
       /* ∅ A5 (Tern batch 73) — A SENTENCE ABOUT A PAIR NEEDS TWO SUBJECTS. `lines.join(' and ')`
          ran over an empty list and published " do not overlap on the shared clock", a claim with no
          subject at all. Over one dated recording it published "X do not overlap", a plural verb
          about a pair that does not exist. Below two dated recordings the hero names what it does
          hold and sends the reader to the node chips. */
       var noOv =
-        lines.length > 1
+        (lines.length > 1
           ? lines.join(' and ') + " do not overlap on the shared clock. Showing each node's own events on a common axis — load overlapping nights to enable fusion. No correlations are asserted."
           : lines.length === 1
-            ? lines[0] + ' is the only dated recording, so no pair can overlap. The node chips name every file this view read. No correlations are asserted.'
-            : 'No recording carries a date, so no pair reaches the shared clock. The node chips name every file this view read. No correlations are asserted.';
+            ? lines[0] + ' is the only recording with a known window, so no pair could be compared. The node chips name every file this view read. No correlations are asserted.'
+            : unkLines.length
+              ? 'No dated recording declares an end, so no pair could be compared. The node chips name every file this view read. No correlations are asserted.'
+              : 'No recording carries a date, so no pair reaches the shared clock. The node chips name every file this view read. No correlations are asserted.') + unkSentence;
       box.innerHTML =
         '<div class="hero-card hero-amber">' +
-        '<div class="hero-eyebrow">⚠ No overlapping recordings</div>' +
+        '<div class="hero-eyebrow">' +
+        (lines.length > 1 ? '⚠ No overlapping recordings' : unkLines.length ? '⚠ Overlap unknown' : '⚠ No overlapping recordings') +
+        '</div>' +
         '<div class="hero-h1">Cross-validation unavailable</div>' +
         '<div class="hero-sub">' +
         noOv +
@@ -781,11 +809,19 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     });
     /* §2.6 — never fall back to now. `Date.now()` stood here and drew every lane against the hour the
        page happened to open, which is a fabricated axis that no reader can tell from a measured one.
-       The `!r.dateUnknown` filter above makes this unreachable today (`dateUnknown` is `t0Ms == null`,
-       and `D.recWindow` is null only then), so this refusal is the answer for the adapter that sets
-       `dateUnknown` from anything else. */
+       M1 (Tern #11745) MADE THIS ARM REACHABLE: `D.recWindow` is now null for a dated record whose end
+       the input never declared, so a bus of nothing but such records has a start and no span. A start
+       cannot be stretched into an axis without inventing the end, so the refusal stands and the
+       sentence names which half is missing. Those records are listed by the hero under the reason
+       `end-unknown`, and by the node chips, so an absent lane is a stated absence. */
     if (t0 == null || t1 == null) {
-      box.innerHTML = emptyState('▦', 'No timeline yet', 'The dated exports carry no readable start or end, so there is no shared wall-clock to draw them on.');
+      var _noEnd = dated.some(function (r) {
+        return r.t0Ms != null && !D.recWindow(r);
+      });
+      var _sub = _noEnd
+        ? 'The dated exports declare a start and no end, so there is no span to draw them across. The hero names each one under the reason end-unknown.'
+        : 'The dated exports carry no readable start or end, so there is no shared wall-clock to draw them on.';
+      box.innerHTML = emptyState('▦', 'No timeline yet', _sub);
       return;
     }
     if (t1 <= t0) t1 = t0 + 3600000;
@@ -1565,8 +1601,12 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     box.innerHTML = ps
       .map(function (p) {
         var ov = p.overlap;
-        var aw = p.aWin ? D.fmtDayShort(p.aWin.startMs) + ' ' + D.fmtClock(p.aWin.startMs) + '–' + D.fmtClock(p.aWin.endMs) : '?';
-        var bw = p.bWin ? D.fmtDayShort(p.bWin.startMs) + ' ' + D.fmtClock(p.bWin.startMs) + '–' + D.fmtClock(p.bWin.endMs) : '?';
+        /* M1 — a pair is built from DATED records only, so a null window here means one thing: the
+           input declared no end. The card says that, and the overlap row reads "unknown" rather than
+           "none", which would claim a measurement nobody made. */
+        var aw = p.aWin ? D.fmtDayShort(p.aWin.startMs) + ' ' + D.fmtClock(p.aWin.startMs) + '–' + D.fmtClock(p.aWin.endMs) : 'end unknown';
+        var bw = p.bWin ? D.fmtDayShort(p.bWin.startMs) + ' ' + D.fmtClock(p.bWin.startMs) + '–' + D.fmtClock(p.bWin.endMs) : 'end unknown';
+        var ovUnknown = !p.aWin || !p.bWin;
         return (
           '<div class="pair-card chart-card" style="--card-accent:' +
           (ov ? '#3DE0D0' : '#FFB84D') +
@@ -1595,7 +1635,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
           '"><span>' +
           mrBadge('measured', "Overlap of the two recordings' windows on the shared clock — a counted quantity.") +
           'Overlap</span><b class="mono">' +
-          (ov ? _fmtMin(ov.overlapMin) + (p.sameNode ? ' · one node, two files' : '') + (ov.basis === 'utc-instant' ? ' · UTC-aligned' : '') : 'none') +
+          (ov ? _fmtMin(ov.overlapMin) + (p.sameNode ? ' · one node, two files' : '') + (ov.basis === 'utc-instant' ? ' · UTC-aligned' : '') : ovUnknown ? 'unknown' : 'none') +
           '</b></div></div>' +
           '</div>'
         );
