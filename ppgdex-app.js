@@ -822,14 +822,19 @@ import { PPGUI } from './ppgdex-render.js';
       .join('');
     // per-window AI / PI drift
     if (m.perWindow && m.perWindow.length >= 3) {
-      const aiPts = m.perWindow.filter((w) => w.ai != null).map((w) => ({ x: w.tMin, y: w.ai }));
-      const piPts = m.perWindow.filter((w) => w.pi != null).map((w) => ({ x: w.tMin, y: w.pi }));
+      /* ∅ EVERY WINDOW GOES TO THE CHART, WITH ITS NULL (Tern batch 72 A3). A filter here removed each
+         refused window first, so `lineChart` never saw the hole and ruled one line across it.
+         `lineChart` breaks the path at a non-finite point. The three-point floor counts measured
+         windows only. */
+      const aiPts = m.perWindow.map((w) => ({ x: w.tMin, y: w.ai != null ? w.ai : null }));
+      const piPts = m.perWindow.map((w) => ({ x: w.tMin, y: w.pi != null ? w.pi : null }));
+      const nMeasured = (pts) => pts.filter((p) => Number.isFinite(p.y)).length;
       let html = '';
-      if (aiPts.length >= 3)
+      if (nMeasured(aiPts) >= 3)
         html +=
           `<div class="mini-h">${evBadge('Augmentation index')}Augmentation index drift <span class="mini-sub">vascular tone</span></div>` +
           UI.lineChart(aiPts, UI.COLORS.amber, { W: 680, H: 130, xfmt: (x) => x.toFixed(0) + 'm' });
-      if (piPts.length >= 3)
+      if (nMeasured(piPts) >= 3)
         html +=
           `<div class="mini-h" style="margin-top:10px">${evBadge('Perfusion index')}Perfusion index drift <span class="mini-sub">AC/DC %</span></div>` +
           UI.lineChart(piPts, UI.COLORS.green, { W: 680, H: 130, xfmt: (x) => x.toFixed(0) + 'm' });
