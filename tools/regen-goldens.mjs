@@ -26,6 +26,7 @@ const NODES = {
   PpgDex: './regen-ppgdex-goldens.mjs',
   HRVDex: './regen-hrvdex-goldens.mjs',
   ECGDex: './regen-ecgdex-goldens.mjs',
+  EEGDex: './regen-eegdex-goldens.mjs',
   // §F1.5 — the Integrator is a consumer-on-top rather than a node, which is why it was missed; but it
   // carries a code-gated fixture with a live equiv leg, so it needs a sanctioned regen path like any node.
   Integrator: './regen-integrator-goldens.mjs'
@@ -51,6 +52,34 @@ if (process.argv.includes('--selftest') && isCliEntry(import.meta.url)) {
     if (!cond) fail.push(label);
   };
   const call = (o) => regenExitCode(o);
+
+  /* EVERY NODE RECIPE ON DISK IS IN THE TABLE. `--all` walks `NODES` and nothing else, so a recipe
+     the table omits is never regenerated, and the combined summary still reads `N/N node(s)`.
+     EEGDex had its own recipe and was absent from the table until 2026-12-02; its goldens then went
+     stale under every `--all` run, and only the equivalence gate caught them later. The set is read
+     from the directory, so a new `regen-<node>-goldens.mjs` reds this leg until the table names it. */
+  {
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    const { fileURLToPath } = await import('node:url');
+    const here = path.dirname(fileURLToPath(import.meta.url));
+    const onDisk = fs
+      .readdirSync(here)
+      .filter((f) => /^regen-[a-z0-9]+-goldens\.mjs$/.test(f))
+      .map((f) => './' + f)
+      .sort();
+    const inTable = Object.values(NODES).slice().sort();
+    T('the recipe set on disk is not empty', onDisk.length > 0);
+    T(
+      'every regen-<node>-goldens.mjs recipe on disk is in NODES: ' + onDisk.filter((f) => !inTable.includes(f)).join(', '),
+      onDisk.every((f) => inTable.includes(f))
+    );
+    T(
+      'every NODES entry is a recipe on disk: ' + inTable.filter((f) => !onDisk.includes(f)).join(', '),
+      inTable.every((f) => onDisk.includes(f))
+    );
+    T('EEGDex is in NODES', NODES.EEGDex === './regen-eegdex-goldens.mjs');
+  }
 
   /* Regen mode exists to WRITE, so drift and a mint are its ordinary success. A BUILD THAT THREW is
      not: the fixture it owed still carries its stale output, so that run cannot report it
