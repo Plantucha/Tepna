@@ -32,7 +32,7 @@
       "kernel-constants.js": "0050ad3f9dc7",
       "clock.js": "e6efbc5a6dea",
       "clock-seam.js": "2f0de1c7c5c7",
-      "pulsedex-dsp.js": "539ed5e142a3"
+      "pulsedex-dsp.js": "8ebb25916822"
     }
   },
   "yield": {
@@ -578,11 +578,18 @@
       "old": "c1fbbe7c1198",
       "new": "539ed5e142a3",
       "reason": "Tern batch 55, PU-3 (board #11487): `windowAnalysis` now puts `measuredSec` on each window row and lists each window under the 20-beat gate in a new `shortWins` array, and the result and the export publish that list and the two removal counts `nBlocked` and `nAbsent`. THE COUNTS DID NOT CHANGE: the paper-scale re-cut on this tree, rebased over PU-2 (`analysis-rerun.mjs --only treatment-response-analysis.html --paper-scale`, 581 s), reports 233 tx / 239 flat over the same 900/900 selection from 18291 seeds, target FILLED, the counts the pin already held. The re-cut is the evidence. Each added statement writes a new key or a new list; the beat gate and the window metrics are the same statements."
+    },
+    {
+      "date": "2026-12-03",
+      "file": "pulsedex-dsp.js",
+      "old": "539ed5e142a3",
+      "new": "8ebb25916822",
+      "reason": "Tern #11556, PU-4 (Kestrel #11557), on top of PU-3: `artifactClean` lists each flag run of `ART_MED_WIN` beats or more as `refusedRuns`, `windowAnalysis` drops a window that holds a beat of a listed run and lists it in `runWins` under the reason `ectopic-run`, and the result and the export publish that list as `ectopicRunWindows`. THE COUNTS DID NOT CHANGE: the paper-scale re-cut on this tree (`analysis-rerun.mjs --only treatment-response-analysis.html --paper-scale`) reports 233 tx / 239 flat over the same 900/900 selection from 18291 seeds, target FILLED, the counts the pin already held. The re-cut is the evidence."
     }
   ],
-  "measuredAt": "2026-12-03T04:13:36.557Z",
+  "measuredAt": "2026-12-03T04:38:54.130Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "f7dcdc8c3"
+    "commit": "5768a3b3d"
   }
 }

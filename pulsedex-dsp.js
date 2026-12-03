@@ -1484,9 +1484,16 @@
        threshold from `runMax`: one rule, one place. */
     let runMax = 0,
       run = 0;
+    /* …AND WHERE EACH REFUSING RUN SITS (Tern #11556, PU-4). `runRefuses` says the record holds one;
+       `windowAnalysis` needs to know WHICH beats, to drop the windows over them. A run enters the
+       list on the same test as `runRefuses` — `ART_MED_WIN`, no second constant — so a shorter run,
+       which the cleaner corrects from clean neighbours, is never listed. `i0`..`i1` are inclusive
+       beat indices into `clean`. */
+    const refusedRuns = [];
     for (let i = 0; i < n; i++) {
       run = flags[i] ? run + 1 : 0;
       if (run > runMax) runMax = run;
+      if (run >= ART_MED_WIN && (i + 1 === n || !flags[i + 1])) refusedRuns.push({ i0: i - run + 1, i1: i, beats: run });
     }
     return {
       clean: out,
@@ -1495,7 +1502,8 @@
       pct: +((nArt / n) * 100).toFixed(2),
       runMax,
       medWinBeats: ART_MED_WIN,
-      runRefuses: runMax >= ART_MED_WIN
+      runRefuses: runMax >= ART_MED_WIN,
+      refusedRuns
     };
   }
 
@@ -1581,16 +1589,19 @@
     const wins = [],
       segs = [],
       seamWins = [],
-      shortWins = [];
+      shortWins = [],
+      runWins = [];
+    const _runs = opts && Array.isArray(opts.runs) && opts.runs.length ? opts.runs : null;
     let nUntimed = 0;
     /* NO FINITE STAMP AT ALL is not a grid with zero windows — it is a grid the node could not place.
        It reports every beat as untimed rather than an empty `wins` a reader would read as "measured". */
-    if (tEnd == null) return { wins, segs, seamWins, shortWins, nUntimed: N };
+    if (tEnd == null) return { wins, segs, seamWins, shortWins, runWins, nUntimed: N };
     const _scan = opts && opts.scan && opts.scan.ok && opts.scan.seams && opts.scan.seams.length ? opts.scan : null;
     const _t0 = opts && opts.t0Ms != null && isFinite(opts.t0Ms) ? +opts.t0Ms : null;
     for (let w0 = 0; w0 <= tEnd; w0 += winSec) {
       const w1 = w0 + winSec,
-        seg = [];
+        seg = [],
+        _i0 = i;
       while (i < N && (!isFinite(t[i]) || t[i] < w1)) {
         if (!isFinite(t[i])) nUntimed++;
         seg.push(a[i]);
@@ -1603,6 +1614,21 @@
         const _wv = seamWindowVerdict(_scan, _t0 + w0 * 1000, _t0 + w1 * 1000);
         if (_wv.continuous === false) {
           seamWins.push({ tMin: +(w0 / 60).toFixed(1), reason: 'clock-seam', seams: _wv.seams.length, beats: seg.length });
+          continue;
+        }
+      }
+      /* A WINDOW THAT HOLDS ANY BEAT OF A REFUSED RUN PUBLISHES NO METRICS (Tern #11556). Inside a
+         run of `ART_MED_WIN` flagged beats the cleaner replaced each beat with the run's own median,
+         so those intervals are ours and not the heart's (§∅). The window refuses for the reason the
+         whole record refuses, under the same token. One beat of the run is enough, so a run that
+         crosses a window edge drops both windows. The test sits AFTER the seam test: a window that
+         holds a seam and a run reads `clock-seam`, the order `hrvReason` uses. The row carries its
+         beat count and the longest run it touches, as a seam row carries its seams. */
+      if (_runs && seg.length) {
+        let _rb = 0;
+        for (const r of _runs) if (r.i0 < i && r.i1 >= _i0 && r.beats > _rb) _rb = r.beats;
+        if (_rb > 0) {
+          runWins.push({ tMin: +(w0 / 60).toFixed(1), reason: 'ectopic-run', beats: seg.length, runBeats: _rb });
           continue;
         }
       }
@@ -1631,7 +1657,7 @@
         shortWins.push({ tMin: +(w0 / 60).toFixed(1), reason: seg.length ? 'short-window' : 'no-beats', beats: seg.length });
       }
     }
-    return { wins, segs, seamWins, shortWins, nUntimed };
+    return { wins, segs, seamWins, shortWins, runWins, nUntimed };
   }
 
   // ─── SIMPLE SVG LINE CHART (no external libs, x in minutes) ──────────────────
@@ -2095,7 +2121,7 @@
        array has no stamps at all, and the scan then refuses rather than reporting a clean file. */
     const _seamScan = seamScan(Array.isArray(f.tsMs) ? f.tsMs : [], { label: 'pulsedex' });
     if (longRec) {
-      win = windowAnalysis(a, times, 300, { scan: _pdSeamScanWith(_seamScan, _pdSeam.seamIdx, f.tsMs), t0Ms: f.t0Ms });
+      win = windowAnalysis(a, times, 300, { scan: _pdSeamScanWith(_seamScan, _pdSeam.seamIdx, f.tsMs), t0Ms: f.t0Ms, runs: cleanR.refusedRuns });
       if (win.wins.length >= 3) {
         const rmA = win.wins.map((w) => w.rmssd),
           sdA = win.wins.map((w) => w.sdnn),
@@ -2169,18 +2195,14 @@
       cPn = longRec ? dispPn : pn;
     /* §2e: the composites refuse on the SAME refusal, and `cRm == null` is the test because the
        window medians above can put a number back where the whole-record statistic refused. Two of the
-       three refusal reasons carry into those medians and one deliberately does not:
+       three refusal reasons carry into those medians and the third drops its own windows:
          · `clock-seam` and `record-discontinuous` — `windowAnalysis` runs under the seam scan, which
            drops the windows the seam falls in, so `dispRm`/`dispSd` follow the whole-record null (when
            every window drops, fewer than 3 remain and the initialiser `dispRm = rm` stands).
-         · `ectopic-run` — nothing drops the run's OWN windows, so on a long record the composites
-           still compute from the median over windows. That is a decision, not an oversight: the
-           stream is CONTINUOUS here (owner ruling 2026-09-17 — a discontinuity refuses, reduced
-           coverage annotates), one run occupies at most `ceil(runSec/300) + 1` of the 300 s windows,
-           and a median moves only once the contaminated windows are more than half of them. The run
-           is ANNOTATED instead, on `ectopicRuns` and in the export, so a reader of a composite can
-           see it. Dropping the run's own windows is the better answer and it belongs to
-           `windowAnalysis`, which this unit does not own.
+         · `ectopic-run` — `windowAnalysis` drops each window that holds a beat of a refused run
+           (Tern #11556, PU-4) and lists it on `ectopicRunWindows`, so on a long record the
+           composites compute from the median over the windows the run did not touch. The earlier
+           form kept those windows, and a median over them held intervals this file manufactured.
        Feeding null into the estimators fabricates: stressEst → 100 (the
        1.2295*null term vanishes into the clamp), hrvEst → 0, energyEst → 1, focusEst → 0,
        cohEst → NaN, lnR → −Infinity. The composite is null; the named hrvReason (exported
@@ -2227,6 +2249,7 @@
       clockSeamScan: seamSummary(_seamScan),
       clockSeamWindows: win && win.seamWins && win.seamWins.length ? win.seamWins : null,
       shortWindows: win && win.shortWins && win.shortWins.length ? win.shortWins : null,
+      ectopicRunWindows: win && win.runWins && win.runWins.length ? win.runWins : null,
       contentId: _cid,
       mode,
       modeLabel: MODE_LABEL[mode] || mode,
@@ -2449,6 +2472,7 @@
         nAbsent: r.nAbsentIn ?? null,
         ...(r.clockSeamWindows ? { clockSeamWindows: r.clockSeamWindows } : {}),
         ...(r.shortWindows ? { shortWindows: r.shortWindows } : {}),
+        ...(r.ectopicRunWindows ? { ectopicRunWindows: r.ectopicRunWindows } : {}),
         /* FOLLOWUPS-II §1 — `durationMin` is kept for the envelope consumers that already read it
            (`adaptEnvelopeNode`), and these three say what it actually IS. `spanMin` null ⇒ the stream
            carries no wall clock, so it has no envelope and `coveragePct` is null too: absent, not 100. */
