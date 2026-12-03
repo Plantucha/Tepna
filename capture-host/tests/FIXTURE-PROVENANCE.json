@@ -884,6 +884,12 @@
       "source": "TESTBOX0 seal vectors, test keys and plants",
       "sha256": null
     },
+    "vectors/tepna-seal-1/plants/plant-bag_holds_no_stream.tepna": {
+      "class": "synthetic",
+      "kind": "test-box-vectors",
+      "source": "TESTBOX0 seal vectors, test keys and plants",
+      "sha256": null
+    },
     "vectors/tepna-seal-1/plants/plant-consent_absent.tepna": {
       "class": "synthetic",
       "kind": "test-box-vectors",
@@ -896,7 +902,19 @@
       "source": "TESTBOX0 seal vectors, test keys and plants",
       "sha256": null
     },
+    "vectors/tepna-seal-1/plants/plant-consent_outside_the_two_tokens.tepna": {
+      "class": "synthetic",
+      "kind": "test-box-vectors",
+      "source": "TESTBOX0 seal vectors, test keys and plants",
+      "sha256": null
+    },
     "vectors/tepna-seal-1/plants/plant-flipped_byte_in_one_stream.tepna": {
+      "class": "synthetic",
+      "kind": "test-box-vectors",
+      "source": "TESTBOX0 seal vectors, test keys and plants",
+      "sha256": null
+    },
+    "vectors/tepna-seal-1/plants/plant-tagmanifest_omits_the_manifest.tepna": {
       "class": "synthetic",
       "kind": "test-box-vectors",
       "source": "TESTBOX0 seal vectors, test keys and plants",
@@ -909,6 +927,12 @@
       "sha256": null
     },
     "vectors/tepna-seal-1/plants/plant-unknown_signing_key.tepna": {
+      "class": "synthetic",
+      "kind": "test-box-vectors",
+      "source": "TESTBOX0 seal vectors, test keys and plants",
+      "sha256": null
+    },
+    "vectors/tepna-seal-1/plants/plant-unlisted_stream_with_a_flipped_byte.tepna": {
       "class": "synthetic",
       "kind": "test-box-vectors",
       "source": "TESTBOX0 seal vectors, test keys and plants",

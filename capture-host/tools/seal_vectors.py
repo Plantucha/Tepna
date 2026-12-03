@@ -74,17 +74,19 @@ def seal_kwargs(signing_key, **over):
     return kw
 
 
-# ── the eight plants (§6) — built HERE so the committed plant vectors and the test build the same bytes ──
+# ── the twelve plants (§6) — built HERE so the committed plant vectors and the test build the same bytes ──
 # Each plant is a hook between construction and signing (`mutate_bag` / `mutate_header`), a different
 # key, a post-hoc header forgery, or a reader-side condition. `expect` is the refusal kind BOTH readers
 # must name; None means "not a refusal — reads null". The committed `plants/` directory carries the four
 # that need the sealer (a browser reader cannot re-seal); the other three a reader builds from the base
-# vector at run time (a different card key, a different pin, a known revision).
+# vector at run time (a different card key, a different pin, a known revision). Nine are sealed and
+# three are built at run time.
 # The streams the plants touch, named through NIGHT_INPUTS (the vector's own input list) rather than
 # as literals: the capture-filename suffix-parity gate reads a bare lowercase `_<tag>.<ext>` literal
 # in a capture-host source as a reader comparing against the wrong case, and these are not readers.
 FLIPPED_STREAM = "data/" + NIGHT_INPUTS[1]  # the O2Ring CSV
 TRUNCATED_STREAM = "data/" + NIGHT_INPUTS[2]  # the MotionDex ACC
+UNLISTED_STREAM = "data/" + NIGHT_INPUTS[0]  # the ECG txt
 
 
 def _flip_one_byte_in_one_stream(bag):
@@ -99,6 +101,59 @@ def _truncate_payload(bag):
         :-4096
     ]  # Oxum was computed on the full bytes: caught BEFORE any hashing
     return bag
+
+
+def _retag(bag):
+    """Re-derive the tagmanifest over the bag's own tag files, by the sealer's recipe."""
+    bag["tagmanifest-sha256.txt"] = seal._tagmanifest_bytes(
+        bag["bagit.txt"], bag["bag-info.txt"], bag["manifest-sha256.txt"]
+    )
+    return bag
+
+
+def _set_oxum(info: bytes, value: str) -> bytes:
+    lines = [
+        "Payload-Oxum: " + value if ln.startswith("Payload-Oxum: ") else ln for ln in info.decode("utf-8").split("\n")
+    ]
+    return "\n".join(lines).encode("utf-8")
+
+
+def _unlist_one_stream_and_flip_a_byte(bag):
+    """A stream the manifest omits, with one flipped byte: the SIZES still satisfy the Oxum, so a reader
+    that walks the manifest hashes every line it finds and never looks at this stream (Tern, #11826)."""
+    b = bytearray(bag[UNLISTED_STREAM])
+    b[1000] ^= 0x01
+    bag[UNLISTED_STREAM] = bytes(b)
+    keep = [
+        ln for ln in bag["manifest-sha256.txt"].decode("utf-8").split("\n") if ln.split("  ")[-1] != UNLISTED_STREAM
+    ]
+    bag["manifest-sha256.txt"] = "\n".join(keep).encode("utf-8")
+    return _retag(bag)
+
+
+def _drop_every_stream(bag):
+    """A bag with no stream at all, and an Oxum that says so: "0.0" equals "0.0", so the arithmetic
+    passes and a reader that counts nothing verifies nothing."""
+    out = {k: v for k, v in bag.items() if not k.startswith("data/")}
+    out["bag-info.txt"] = _set_oxum(out["bag-info.txt"], "0.0")
+    out["manifest-sha256.txt"] = b""
+    return _retag(out)
+
+
+def _untag_the_manifest(bag):
+    """A tagmanifest that omits `manifest-sha256.txt`: the manifest then carries no hash of its own, so
+    a reader walking the tagmanifest's keys never checks the manifest it trusts."""
+    keep = [
+        ln
+        for ln in bag["tagmanifest-sha256.txt"].decode("utf-8").split("\n")
+        if ln.split("  ")[-1] != "manifest-sha256.txt"
+    ]
+    bag["tagmanifest-sha256.txt"] = "\n".join(keep).encode("utf-8")
+    return bag
+
+
+def _consent_outside_the_two_tokens(header):
+    return {**header, "consent": "YES"}  # the format defines "yes" and "no"; a case variant is neither
 
 
 def _drop_consent(header):
@@ -122,6 +177,14 @@ PLANTS: dict[str, dict[str, Any]] = {
     "stale revision": dict(known_revision=2, expect="revision"),
     "consent absent": dict(mutate_header=_drop_consent, expect=None, sealed=True),  # NOT a refusal: reads null
     "consent disagrees": dict(mutate_header=_disagree_consent, expect="consent", sealed=True),
+    "unlisted stream with a flipped byte": dict(
+        mutate_bag=_unlist_one_stream_and_flip_a_byte, expect="manifest:" + UNLISTED_STREAM, sealed=True
+    ),
+    "bag holds no stream": dict(mutate_bag=_drop_every_stream, expect="payload", sealed=True),
+    "tagmanifest omits the manifest": dict(mutate_bag=_untag_the_manifest, expect="manifest", sealed=True),
+    "consent outside the two tokens": dict(
+        mutate_header=_consent_outside_the_two_tokens, expect="consent", sealed=True
+    ),
 }
 OTHER_KEY_PEM = (
     "test-signing-key-other.pem"  # the SECOND committed test key — "unknown signing key" must be deterministic too
