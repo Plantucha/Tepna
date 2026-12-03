@@ -1,336 +1,449 @@
 {
-  "schema": "tepna.study/1",
-  "study": "cpap-no-host-clock",
-  "unit": "1 and 2",
-  "at": "2026-12-02",
-  "question": "With no capture host, can the O2Ring and the CPAP alone recover the AS11 device-minus-host clock offset?",
-  "truth": {
-    "source": "Tepna_CPAPCLOCK.json (tepna.cpap-clock/1) under /mnt/nas/vigil-archive/captures/cpap/DATALOG",
-    "sign": "offsetSec = deviceEpochS - hostEpochS",
-    "companionNights": 323,
-    "nightsWithOffset": 90,
-    "stratum1": 57,
-    "hostRelative": 33,
-    "window": [
-      "2026-08-25",
-      "2026-11-30"
-    ],
-    "offsetRangeSec": [
-      1276,
-      1306.9
-    ],
-    "theilSen": {
-      "interceptSec": 1275.3,
-      "slopeSecPerDay": 0.311,
-      "residualSdSec": 0.73,
-      "residualMaxAbsSec": 1.59,
-      "totalDriftSecOverWindow": 30.2,
-      "stepDetected": false
-    }
-  },
-  "cpapSide": {
-    "tool": "tools/cpap-corpus.mjs",
-    "dayFolders": 323,
-    "events": 6809,
-    "problems": 0,
-    "clockAlignmentRung": "none for all 323 exports, so no method saw a corrected clock"
-  },
-  "ringSide": {
-    "sessions": 136,
-    "note": "real OxyDex over the night SPO2.csv files of the truth nights",
-    "sessionsWith5Desats": 29
-  },
-  "methods": {
-    "sa2VsRingSpo2": {
-      "status": "UNAVAILABLE",
-      "lockCoverage": [
-        0,
-        87
-      ],
-      "errorSec": null,
-      "reason": "no-wired-oximeter-in-window",
-      "sa2FilesScanned": 386,
-      "sa2FilesWithRealSpo2": 1,
-      "onlyRealFile": "one file, dated before the truth window; its name sits in the local table file",
-      "onlyRealHours": 2.5,
-      "note": "every other SA2 channel is the constant -1 no-sensor fill; tools/cpap-sa2-agreement.mjs:172 documents this"
-    },
-    "eventsVsDesats": {
-      "status": "PARTIAL",
-      "instrument": "IntegratorDSP.estimateEventLag",
-      "lockFloor": {
-        "peakOverFloor": 3,
-        "hits": 5
-      },
-      "maxLagSec": 3600,
-      "stepSec": 5,
-      "matchSec": 60,
-      "lockCoverage": [
-        14,
-        90
-      ],
-      "error": {
-        "n": 14,
-        "signedMedianSec": -47.5,
-        "absMedianSec": 60.5,
-        "absMaxSec": 1775,
-        "within60": 7,
-        "within120": 9
-      },
-      "tightenedFloor8": {
-        "lockCoverage": [
-          9,
-          90
-        ],
-        "error": {
-          "n": 9,
-          "signedMedianSec": -44.5,
-          "absMedianSec": 44.5,
-          "absMaxSec": 243.4,
-          "within60": 5,
-          "within120": 7
-        }
-      }
-    },
-    "maskVsWear": {
-      "status": "PARTIAL",
-      "premise": "the therapy span is contained in the ring wear span",
-      "boundCoverage": [
-        59,
-        90
-      ],
-      "noBound": 30,
-      "widthSec": {
-        "median": 96,
-        "p10": 30,
-        "max": 3042
-      },
-      "containsTruth": [
-        32,
-        59
-      ],
-      "midpointError": {
-        "n": 59,
-        "signedMedianSec": -19.9,
-        "absMedianSec": 55.2,
-        "absMaxSec": 1468.8,
-        "within60": 31,
-        "within120": 37
-      },
-      "tight120": {
-        "n": 32,
-        "midpointError": {
-          "n": 32,
-          "signedMedianSec": -24.7,
-          "absMedianSec": 33.8,
-          "absMaxSec": 244.8,
-          "within60": 27,
-          "within120": 31
-        },
-        "containsTruth": 13
-      },
-      "tight40": {
-        "n": 13,
-        "midpointError": {
-          "n": 13,
-          "signedMedianSec": -33.6,
-          "absMedianSec": 34.9,
-          "absMaxSec": 80.8,
-          "within60": 12,
-          "within120": 13
-        }
-      },
-      "zoneTerm": "deviceZoneMin and hostZoneMin come from the companion, so the integer-hour term is NOT blind"
-    },
-    "pooledFit": {
-      "status": "PARTIAL",
-      "unit": 2,
-      "instrument": "IntegratorDSP.fitClockOffsetPooled",
-      "opts": "the shipped defaults: maxLagSec 5400, stepSec 5, matchSec 30, minEvents 5, nullIters 30, separateSec 180",
-      "priorFromBetweenNightAgreement": "POOLED-CLOCK-FIT-FOLLOWUPS 5: 22 confident of 36 nights, 15 s support, 17 s cross-night MAD, named there as the only accuracy measure available with no reference clock",
-      "ranOnReason": "the fit needs 5 anchor events and 5 desat onsets; 63 of 90 nights fail on the ring side alone",
-      "armA": {
-        "orientation": "shipped (tools/trio-batch.mjs:4916): anchor = CPAP apnea and hypopnea, channels = the ring responder kinds",
-        "signConvention": "the fit returns the shift added to the anchor, so armA estimates -(device - host)",
-        "ranOn": [
-          27,
-          90
-        ],
-        "confidentCoverage": [
-          5,
-          27
-        ],
-        "error": {
-          "n": 27,
-          "signedMedianSec": 6.96,
-          "absMedianSec": 195.92,
-          "absMaxSec": 3952.25,
-          "within60": 10,
-          "madSec": 202.88
-        },
-        "confidentNights": {
-          "n": 5,
-          "signedMedianSec": -37.05,
-          "absMedianSec": 195.92,
-          "absMaxSec": 3637.39,
-          "within60": 2
-        },
-        "notConfidentNights": {
-          "n": 22,
-          "signedMedianSec": 21.77,
-          "absMedianSec": 156.04,
-          "absMaxSec": 3952.25,
-          "within60": 8
-        },
-        "confidentErrorsSec": [
-          -35.96,
-          -195.92,
-          -37.05,
-          -2810.8,
-          3637.39
-        ],
-        "hourAlias": {
-          "offByOneHour": 7,
-          "absMedianAfterRemovingIntegerHoursSec": 78.04,
-          "within60AfterAlias": 12
-        },
-        "ownResolution": {
-          "supportMedianSec": 15,
-          "channelsMedian": 1,
-          "usableMedian": 1,
-          "ambiguousNights": 7,
-          "underpoweredNights": 0
-        }
-      },
-      "armB": {
-        "orientation": "mirrored: anchor = ring desat onsets, channels = the four CPAP impulse kinds",
-        "signConvention": "the shift added to the host anchor estimates +(device - host) directly",
-        "ranOn": [
-          25,
-          90
-        ],
-        "confidentCoverage": [
-          1,
-          25
-        ],
-        "error": {
-          "n": 25,
-          "signedMedianSec": -35.82,
-          "absMedianSec": 228.42,
-          "absMaxSec": 4492.45,
-          "within60": 7,
-          "madSec": 192.6
-        },
-        "confidentNights": {
-          "n": 1,
-          "signedMedianSec": -228.42,
-          "absMedianSec": 228.42,
-          "absMaxSec": 228.42,
-          "within60": 0
-        },
-        "notConfidentNights": {
-          "n": 24,
-          "signedMedianSec": -35.18,
-          "absMedianSec": 205.18,
-          "absMaxSec": 4492.45,
-          "within60": 7
-        },
-        "confidentErrorsSec": [
-          -228.42
-        ],
-        "hourAlias": {
-          "offByOneHour": 3,
-          "absMedianAfterRemovingIntegerHoursSec": 102.99,
-          "within60AfterAlias": 8
-        },
-        "ownResolution": {
-          "supportMedianSec": 5,
-          "channelsMedian": 2,
-          "usableMedian": 2,
-          "ambiguousNights": 8,
-          "underpoweredNights": 0
-        }
-      }
-    }
-  },
-  "sharedBias": {
-    "eventsVsDesatsSignedMedianSec": -47.5,
-    "maskVsWearSignedMedianSec": -19.9,
-    "maskVsWearTight40SignedMedianSec": -33.6,
-    "afterRemovingOneConstant": {
-      "subset": "maskVsWear width<=40 s",
-      "absMedianSec": 13.7,
-      "sdSec": 27.3
-    },
-    "suspectedCause": "the host stamps the ring at BLE arrival; *_PMDARRIVAL.csv carries first_sensor_ns beside each Phone timestamp and *_RTCLOG.csv carries rtc_offset_s"
-  },
-  "perNightTables": {
-    "held": "local only",
-    "reason": "Per-night rows of the owner own recordings stay off the public repo (Kestrel, 2026-12-02).",
-    "path": [
-      "analysis/local/cpap_no_host_clock_2026-12-02.per-night.json",
-      "analysis/local/score_pooled.json"
-    ],
-    "rows": {
-      "eventsVsDesats": 90,
-      "maskVsWear": 90,
-      "pooledFit": 90
-    },
-    "rebuild": {
-      "inputs": [
-        "<archive>/cpap/DATALOG/<night>/Tepna_CPAPCLOCK.json (truth offsetSec, hostSync.stratumMax)",
-        "<archive>/cpap/DATALOG/<night>/*_EVE.edf (CPAP events, TAL annotations)",
-        "<archive>/cpap/DATALOG/<night>/*_BRP.edf or *_PLD.edf (mask-on span)",
-        "<archive>/<ring night>/*.csv (O2Ring, through OxyDex.compute in a vm realm)"
-      ],
-      "truth": "hostEpochS = deviceEpochS - offsetSec; the first EDF start on the device axis is windowDeviceEpochS[0] + 21600; zone term (hostZoneMin - deviceZoneMin) * 60.",
-      "pairing": "Pair each CPAP night with the ring session of maximum overlap, with +/- maxLagSec of slack. A night with no overlapping session scores nothing.",
-      "methodA": "tools/cpap-sa2-agreement.mjs over <stamp>_SA2.edf, deduplicated by basename. Scale digital samples by gain and offset before any validity test.",
-      "methodB": "IntegratorDSP.estimateEventLag(ringDesatTimes, cpapEventTimes, {maxLagSec: 3600, stepSec: 5, matchSec: 60, minEvents: 5}). A lock needs lagSec != null and hits >= 5 and peakOverFloor >= 3. The shift is ADDED TO THE FIRST argument, so with the ring first it estimates +(device - host).",
-      "methodC": "Bracket loSec/hiSec from the mask-on span against the ring wear span. A bound needs hi > lo.",
-      "statistics": "Signed median, absolute median, worst, and the coverage counts in methods{} above.",
-      "methodD": "IntegratorDSP.fitClockOffsetPooled(anchor, channels, {}) in a vm realm that loads kernel-constants, clock, clock-seam, oxydex-util, oxydex-dsp, event-coupling, integrator-tch and integrator-dsp. Arm A anchors on CPAP apnea and hypopnea and pools the ring kinds; arm B anchors on ring desat onsets and pools apnea, hypopnea, large_leak and periodic_breathing. Both need 5 anchor events and 5 desat onsets."
-    }
-  },
-  "findings": [
-    {
-      "n": 1,
-      "unit": 2,
-      "title": "The shipped pooled fit does not reach the companion, and it is worse here than the simpler legs",
-      "measured": "Arm A: absolute median error 196 s over the 27 nights it could run, against 60.5 s for estimateEventLag and 55.2 s for the mask-and-wear midpoint. 10 of 27 nights land within 60 s."
-    },
-    {
-      "n": 2,
-      "unit": 2,
-      "title": "Its own confidence flag does not predict its error",
-      "measured": "5 of 27 nights come back confident, with errors -36, -196, -37, -2811 and +3637 s. The 22 nights it refuses to call confident carry a SMALLER absolute median error, 156 s against 196 s."
-    },
-    {
-      "n": 3,
-      "unit": 2,
-      "title": "The published support width understates the measured error about thirteen times",
-      "measured": "The median support is 15 s, which reproduces the POOLED-CLOCK-FIT-FOLLOWUPS calibration exactly, against a 196 s absolute median error against truth. Between-night agreement did not bound the error."
-    },
-    {
-      "n": 4,
-      "unit": 2,
-      "title": "One night in four lands on an hour-sized alias, and removing the alias does not rescue the fit",
-      "measured": "7 of 27 arm-A nights sit about one hour from truth. After removing every integer hour the absolute median residual is still 78 s, and only 12 of 27 nights fall within 60 s."
-    },
-    {
-      "n": 5,
-      "unit": 2,
-      "title": "Coverage collapses without the trio",
-      "measured": "The fit ran on 27 of 90 nights. 63 nights fail because the paired ring session holds fewer than 5 desat onsets. The median night gives arm A one usable channel, so the pooling the instrument is named for has nothing to pool."
-    },
-    {
-      "n": 6,
-      "unit": 2,
-      "title": "Unit 1 record repair",
-      "measured": "The methodB rebuild line named maxLagSec 5400 and stepSec 30, which the aggregates above contradict. The scorer ran at 3600 and 5. This commit corrects the recipe and names the argument order that fixes its sign."
-    }
+ "schema": "tepna.study/1",
+ "study": "cpap-no-host-clock",
+ "unit": "1, 2 and 3",
+ "at": "2026-12-02",
+ "question": "With no capture host, can the O2Ring and the CPAP alone recover the AS11 device-minus-host clock offset?",
+ "truth": {
+  "source": "Tepna_CPAPCLOCK.json (tepna.cpap-clock/1) under /mnt/nas/vigil-archive/captures/cpap/DATALOG",
+  "sign": "offsetSec = deviceEpochS - hostEpochS",
+  "companionNights": 323,
+  "nightsWithOffset": 90,
+  "stratum1": 57,
+  "hostRelative": 33,
+  "window": [
+   "2026-08-25",
+   "2026-11-30"
   ],
-  "verdict": {
-    "unit2": "The pooled fit does not beat the 30 s drift, so nothing here replaces the companion. Unit 3 is the remaining lead."
+  "offsetRangeSec": [
+   1276,
+   1306.9
+  ],
+  "theilSen": {
+   "interceptSec": 1275.3,
+   "slopeSecPerDay": 0.311,
+   "residualSdSec": 0.73,
+   "residualMaxAbsSec": 1.59,
+   "totalDriftSecOverWindow": 30.2,
+   "stepDetected": false
   }
+ },
+ "cpapSide": {
+  "tool": "tools/cpap-corpus.mjs",
+  "dayFolders": 323,
+  "events": 6809,
+  "problems": 0,
+  "clockAlignmentRung": "none for all 323 exports, so no method saw a corrected clock"
+ },
+ "ringSide": {
+  "sessions": 136,
+  "note": "real OxyDex over the night SPO2.csv files of the truth nights",
+  "sessionsWith5Desats": 29
+ },
+ "methods": {
+  "sa2VsRingSpo2": {
+   "status": "UNAVAILABLE",
+   "lockCoverage": [
+    0,
+    87
+   ],
+   "errorSec": null,
+   "reason": "no-wired-oximeter-in-window",
+   "sa2FilesScanned": 386,
+   "sa2FilesWithRealSpo2": 1,
+   "onlyRealFile": "one file, dated before the truth window; its name sits in the local table file",
+   "onlyRealHours": 2.5,
+   "note": "every other SA2 channel is the constant -1 no-sensor fill; tools/cpap-sa2-agreement.mjs:172 documents this"
+  },
+  "eventsVsDesats": {
+   "status": "PARTIAL",
+   "instrument": "IntegratorDSP.estimateEventLag",
+   "lockFloor": {
+    "peakOverFloor": 3,
+    "hits": 5
+   },
+   "maxLagSec": 3600,
+   "stepSec": 5,
+   "matchSec": 60,
+   "lockCoverage": [
+    14,
+    90
+   ],
+   "error": {
+    "n": 14,
+    "signedMedianSec": -47.5,
+    "absMedianSec": 60.5,
+    "absMaxSec": 1775,
+    "within60": 7,
+    "within120": 9
+   },
+   "tightenedFloor8": {
+    "lockCoverage": [
+     9,
+     90
+    ],
+    "error": {
+     "n": 9,
+     "signedMedianSec": -44.5,
+     "absMedianSec": 44.5,
+     "absMaxSec": 243.4,
+     "within60": 5,
+     "within120": 7
+    }
+   }
+  },
+  "maskVsWear": {
+   "status": "PARTIAL",
+   "premise": "the therapy span is contained in the ring wear span",
+   "boundCoverage": [
+    59,
+    90
+   ],
+   "noBound": 30,
+   "widthSec": {
+    "median": 96,
+    "p10": 30,
+    "max": 3042
+   },
+   "containsTruth": [
+    32,
+    59
+   ],
+   "midpointError": {
+    "n": 59,
+    "signedMedianSec": -19.9,
+    "absMedianSec": 55.2,
+    "absMaxSec": 1468.8,
+    "within60": 31,
+    "within120": 37
+   },
+   "tight120": {
+    "n": 32,
+    "midpointError": {
+     "n": 32,
+     "signedMedianSec": -24.7,
+     "absMedianSec": 33.8,
+     "absMaxSec": 244.8,
+     "within60": 27,
+     "within120": 31
+    },
+    "containsTruth": 13
+   },
+   "tight40": {
+    "n": 13,
+    "midpointError": {
+     "n": 13,
+     "signedMedianSec": -33.6,
+     "absMedianSec": 34.9,
+     "absMaxSec": 80.8,
+     "within60": 12,
+     "within120": 13
+    }
+   },
+   "zoneTerm": "deviceZoneMin and hostZoneMin come from the companion, so the integer-hour term is NOT blind"
+  },
+  "pooledFit": {
+   "status": "PARTIAL",
+   "unit": 2,
+   "instrument": "IntegratorDSP.fitClockOffsetPooled",
+   "opts": "the shipped defaults: maxLagSec 5400, stepSec 5, matchSec 30, minEvents 5, nullIters 30, separateSec 180",
+   "priorFromBetweenNightAgreement": "POOLED-CLOCK-FIT-FOLLOWUPS 5: 22 confident of 36 nights, 15 s support, 17 s cross-night MAD, named there as the only accuracy measure available with no reference clock",
+   "ranOnReason": "the fit needs 5 anchor events and 5 desat onsets; 63 of 90 nights fail on the ring side alone",
+   "armA": {
+    "orientation": "shipped (tools/trio-batch.mjs:4916): anchor = CPAP apnea and hypopnea, channels = the ring responder kinds",
+    "signConvention": "the fit returns the shift added to the anchor, so armA estimates -(device - host)",
+    "ranOn": [
+     27,
+     90
+    ],
+    "confidentCoverage": [
+     5,
+     27
+    ],
+    "error": {
+     "n": 27,
+     "signedMedianSec": 6.96,
+     "absMedianSec": 195.92,
+     "absMaxSec": 3952.25,
+     "within60": 10,
+     "madSec": 202.88
+    },
+    "confidentNights": {
+     "n": 5,
+     "signedMedianSec": -37.05,
+     "absMedianSec": 195.92,
+     "absMaxSec": 3637.39,
+     "within60": 2
+    },
+    "notConfidentNights": {
+     "n": 22,
+     "signedMedianSec": 21.77,
+     "absMedianSec": 156.04,
+     "absMaxSec": 3952.25,
+     "within60": 8
+    },
+    "confidentErrorsSec": [
+     -35.96,
+     -195.92,
+     -37.05,
+     -2810.8,
+     3637.39
+    ],
+    "hourAlias": {
+     "offByOneHour": 7,
+     "absMedianAfterRemovingIntegerHoursSec": 78.04,
+     "within60AfterAlias": 12
+    },
+    "ownResolution": {
+     "supportMedianSec": 15,
+     "channelsMedian": 1,
+     "usableMedian": 1,
+     "ambiguousNights": 7,
+     "underpoweredNights": 0
+    }
+   },
+   "armB": {
+    "orientation": "mirrored: anchor = ring desat onsets, channels = the four CPAP impulse kinds",
+    "signConvention": "the shift added to the host anchor estimates +(device - host) directly",
+    "ranOn": [
+     25,
+     90
+    ],
+    "confidentCoverage": [
+     1,
+     25
+    ],
+    "error": {
+     "n": 25,
+     "signedMedianSec": -35.82,
+     "absMedianSec": 228.42,
+     "absMaxSec": 4492.45,
+     "within60": 7,
+     "madSec": 192.6
+    },
+    "confidentNights": {
+     "n": 1,
+     "signedMedianSec": -228.42,
+     "absMedianSec": 228.42,
+     "absMaxSec": 228.42,
+     "within60": 0
+    },
+    "notConfidentNights": {
+     "n": 24,
+     "signedMedianSec": -35.18,
+     "absMedianSec": 205.18,
+     "absMaxSec": 4492.45,
+     "within60": 7
+    },
+    "confidentErrorsSec": [
+     -228.42
+    ],
+    "hourAlias": {
+     "offByOneHour": 3,
+     "absMedianAfterRemovingIntegerHoursSec": 102.99,
+     "within60AfterAlias": 8
+    },
+    "ownResolution": {
+     "supportMedianSec": 5,
+     "channelsMedian": 2,
+     "usableMedian": 2,
+     "ambiguousNights": 8,
+     "underpoweredNights": 0
+    }
+   }
+  }
+ },
+ "sharedBias": {
+  "eventsVsDesatsSignedMedianSec": -47.5,
+  "maskVsWearSignedMedianSec": -19.9,
+  "maskVsWearTight40SignedMedianSec": -33.6,
+  "afterRemovingOneConstant": {
+   "subset": "maskVsWear width<=40 s",
+   "absMedianSec": 13.7,
+   "sdSec": 27.3
+  },
+  "suspectedCause": "the host stamps the ring at BLE arrival; *_PMDARRIVAL.csv carries first_sensor_ns beside each Phone timestamp and *_RTCLOG.csv carries rtc_offset_s"
+ },
+ "perNightTables": {
+  "held": "local only",
+  "reason": "Per-night rows of the owner own recordings stay off the public repo (Kestrel, 2026-12-02).",
+  "path": [
+   "analysis/local/cpap_no_host_clock_2026-12-02.per-night.json",
+   "analysis/local/score_pooled.json"
+  ],
+  "rows": {
+   "eventsVsDesats": 90,
+   "maskVsWear": 90,
+   "pooledFit": 90
+  },
+  "rebuild": {
+   "inputs": [
+    "<archive>/cpap/DATALOG/<night>/Tepna_CPAPCLOCK.json (truth offsetSec, hostSync.stratumMax)",
+    "<archive>/cpap/DATALOG/<night>/*_EVE.edf (CPAP events, TAL annotations)",
+    "<archive>/cpap/DATALOG/<night>/*_BRP.edf or *_PLD.edf (mask-on span)",
+    "<archive>/<ring night>/*.csv (O2Ring, through OxyDex.compute in a vm realm)"
+   ],
+   "truth": "hostEpochS = deviceEpochS - offsetSec; the first EDF start on the device axis is windowDeviceEpochS[0] + 21600; zone term (hostZoneMin - deviceZoneMin) * 60.",
+   "pairing": "Pair each CPAP night with the ring session of maximum overlap, with +/- maxLagSec of slack. A night with no overlapping session scores nothing.",
+   "methodA": "tools/cpap-sa2-agreement.mjs over <stamp>_SA2.edf, deduplicated by basename. Scale digital samples by gain and offset before any validity test.",
+   "methodB": "IntegratorDSP.estimateEventLag(ringDesatTimes, cpapEventTimes, {maxLagSec: 3600, stepSec: 5, matchSec: 60, minEvents: 5}). A lock needs lagSec != null and hits >= 5 and peakOverFloor >= 3. The shift is ADDED TO THE FIRST argument, so with the ring first it estimates +(device - host).",
+   "methodC": "Bracket loSec/hiSec from the mask-on span against the ring wear span. A bound needs hi > lo.",
+   "statistics": "Signed median, absolute median, worst, and the coverage counts in methods{} above.",
+   "methodD": "IntegratorDSP.fitClockOffsetPooled(anchor, channels, {}) in a vm realm that loads kernel-constants, clock, clock-seam, oxydex-util, oxydex-dsp, event-coupling, integrator-tch and integrator-dsp. Arm A anchors on CPAP apnea and hypopnea and pools the ring kinds; arm B anchors on ring desat onsets and pools apnea, hypopnea, large_leak and periodic_breathing. Both need 5 anchor events and 5 desat onsets."
+  }
+ },
+ "findings": [
+  {
+   "n": 1,
+   "unit": 2,
+   "title": "The shipped pooled fit does not reach the companion, and it is worse here than the simpler legs",
+   "measured": "Arm A: absolute median error 196 s over the 27 nights it could run, against 60.5 s for estimateEventLag and 55.2 s for the mask-and-wear midpoint. 10 of 27 nights land within 60 s."
+  },
+  {
+   "n": 2,
+   "unit": 2,
+   "title": "Its own confidence flag does not predict its error",
+   "measured": "5 of 27 nights come back confident, with errors -36, -196, -37, -2811 and +3637 s. The 22 nights it refuses to call confident carry a SMALLER absolute median error, 156 s against 196 s."
+  },
+  {
+   "n": 3,
+   "unit": 2,
+   "title": "The published support width understates the measured error about thirteen times",
+   "measured": "The median support is 15 s, which reproduces the POOLED-CLOCK-FIT-FOLLOWUPS calibration exactly, against a 196 s absolute median error against truth. Between-night agreement did not bound the error."
+  },
+  {
+   "n": 4,
+   "unit": 2,
+   "title": "One night in four lands on an hour-sized alias, and removing the alias does not rescue the fit",
+   "measured": "7 of 27 arm-A nights sit about one hour from truth. After removing every integer hour the absolute median residual is still 78 s, and only 12 of 27 nights fall within 60 s."
+  },
+  {
+   "n": 5,
+   "unit": 2,
+   "title": "Coverage collapses without the trio",
+   "measured": "The fit ran on 27 of 90 nights. 63 nights fail because the paired ring session holds fewer than 5 desat onsets. The median night gives arm A one usable channel, so the pooling the instrument is named for has nothing to pool."
+  },
+  {
+   "n": 6,
+   "unit": 2,
+   "title": "Unit 1 record repair",
+   "measured": "The methodB rebuild line named maxLagSec 5400 and stepSec 30, which the aggregates above contradict. The scorer ran at 3600 and 5. This commit corrects the recipe and names the argument order that fixes its sign."
+  }
+ ],
+ "verdict": {
+  "unit2": "The pooled fit does not beat the 30 s drift, so nothing here replaces the companion. Unit 3 is the remaining lead."
+ },
+ "unit3ArrivalLag": {
+  "question": "Does the O2Ring's BLE arrival lag carry the shared bias of unit 1 finding 1?",
+  "window": [
+   "2026-08-25",
+   "2026-11-30"
+  ],
+  "nightsScanned": 98,
+  "instrument": "DexClock.hostAxis over the ring's own *_PMDARRIVAL.csv anchors ({devMs, hostMs} from one row), plus capture-host/jitterfloor.py for the delivery floor",
+  "theFieldToRead": {
+   "independent": "TRUE on 119 of 119 well-sampled sessions that hostAxis accepted. It reports whether the HOST column carried information, never whether the device column is a clock (clock.js:742).",
+   "deviceDrawn": "TRUE on 117 of 119. This is the field the question needs, and clock.js:721 says so.",
+   "note": "The brief's unit-3 item 1 names `independent`. Read alone it waves a drawn axis through."
+  },
+  "population": {
+   "everyConnectSession": {
+    "sessions": 488,
+    "accepted": 302,
+    "refusedImplausibleRate": 185,
+    "refusedDeviceEpochChange": 1
+   },
+   "wellSampled": {
+    "criterion": "anchors >= 600",
+    "sessions": 125,
+    "accepted": 119,
+    "independentTrue": 119,
+    "deviceDrawnTrue": 117,
+    "drawnShare": {
+     "min": 0.627,
+     "p50": 0.987,
+     "p95": 1,
+     "max": 1
+    },
+    "anchors": {
+     "min": 690,
+     "p50": 22777,
+     "max": 42274
+    },
+    "spanH": {
+     "min": 0.19,
+     "p50": 6.4,
+     "max": 10
+    },
+    "ppm": {
+     "p50": 103.5,
+     "p95": 3393.9,
+     "note": "a near-zero ppm that \u00a77 forbids reading as a measurement; the drawn axis is why"
+    }
+   },
+   "fragments": {
+    "criterion": "anchors < 600",
+    "sessions": 363,
+    "accepted": 183,
+    "refusedImplausibleRate": 180,
+    "spanH": {
+     "p50": 0.01,
+     "max": 0.16
+    },
+    "note": "one sidecar per BLE connect session, so most files are seconds long"
+   }
+  },
+  "deliveryFloor": {
+   "instrument": "jitterfloor.py, folded estimator, host stamps alone",
+   "ringStreamsScored": 97,
+   "deviceAxisDrawn": 97,
+   "jitterMs": {
+    "min": 0.0,
+    "p50": 15.5,
+    "p95": 27.5,
+    "max": 56.5
+   },
+   "baseMs": {
+    "p50": 1000.0,
+    "max": 1019.0
+   },
+   "caveat": "jitter is the SPREAD of the lag, never its constant part",
+   "guard": "the shipped night_floor raises ZeroDivisionError on 16 of these 98 nights; these numbers come from a LOCAL guard that drops the zero-ms host deltas, and Heron owns the landed fix (board #11454, #11456)"
+  },
+  "ringClockReadback": {
+   "source": "*_RTCLOG.csv, RingClockLogWriter, rtc_offset_s at 0.1 s resolution",
+   "nightsWithRows": 750,
+   "reads": 7418,
+   "pushes": 945,
+   "resetSuspects": 20,
+   "perNightMedianOffsetS": {
+    "min": -23.6,
+    "p50": -0.9,
+    "p95": 0.2,
+    "max": 1.0
+   }
+  },
+  "verdict": {
+   "item1": "ANSWERED. The ring's device column is drawn on 117 of 119 well-sampled sessions, so hostAxis carries no rate off it.",
+   "item2": "REFUSED, not skipped. There is no corrected host axis to re-run methods B and C on, because the axis the correction would come from is not a clock.",
+   "item3": "The shared bias does NOT fall away, and the suspected carrier cannot reach it. The bias is -47.5 s (events vs desats) and -19.9 s (mask vs wear). The lag's spread is 15.5 ms at the median and 56.5 ms at the worst night. The ring clock's own offset is -0.9 s at the per-night median, with one -23.6 s excursion over 750 nights.",
+   "whatThisDoesNotSay": "A constant arrival lag would not show in a jitter spread. The bound on the constant part is the readback above, not the jitter."
+  },
+  "perSessionTables": {
+   "held": "local only",
+   "reason": "Per-night rows of the owner's own recordings stay off the public repo (Kestrel, 2026-12-02).",
+   "paths": [
+    "analysis/local/cpap_no_host_clock_unit3_2026-12-02.per-session.json",
+    "analysis/local/cpap_no_host_clock_unit3_2026-12-02.jitter-rtc.json"
+   ],
+   "rebuild": {
+    "inputs": [
+     "<archive>/<night>/Wellue*_PMDARRIVAL.csv (host stamp + first_sensor_ns per frame)",
+     "<archive>/<night>/Wellue*_RTCLOG.csv (rtc_offset_s, event, battery)"
+    ],
+    "axis": "feed each session's rows to DexClock.hostAxis as {devMs: first_sensor_ns/1e6, hostMs: Date.UTC of the regexed Phone timestamp}; read deviceDrawn, never independent alone",
+    "floor": "jitterfloor.night_floor over the night directory, with the zero-ms host deltas dropped until the landed guard arrives"
+   }
+  }
+ }
 }
