@@ -148,6 +148,8 @@ body.light .mobile-nav { background:rgba(255,255,255,.97); border-top-color:rgba
 .cov-grid{ border-collapse:collapse; font-size:11px; }
 .cov-grid th.cg-date-h{ padding:4px 0; width:18px; }
 .cov-grid th.cg-date-h span{ writing-mode:vertical-rl; transform:rotate(180deg); color:var(--text4); font-weight:600; font-family:'IBM Plex Mono',monospace; font-size:10px; white-space:nowrap; }
+/* a date the time axis cannot place: it keeps its column, and the column says so */
+.cov-grid th.cg-date-offaxis span{ color:var(--amber); }
 .cov-grid td.cg-node, .cov-grid td.cg-node-h{ position:sticky; left:0; background:var(--bg,#0B0F14); padding:5px 14px 5px 12px; font-weight:700; font-size:12px; white-space:nowrap; z-index:1; }
 .cov-grid td.cg-cell{ width:18px; height:22px; border:1px solid rgba(255,255,255,.03); }
 .cov-grid td.cg-on{ background:var(--c); opacity:.85; border-radius:3px; }
@@ -172,6 +174,8 @@ body.light .cov-grid td.cg-node{ background:#fff; }
 .ltc-metric{ font-size:12px; color:var(--text2); font-weight:600; }
 .ltc-foot{ display:flex; justify-content:space-between; align-items:baseline; gap:8px; margin-top:5px; font-size:11px; }
 .ltc-foot .ltc-dir{ color:var(--text4); }
+.ltc-foot .ltc-offaxis{ color:var(--amber); font-size:10px; white-space:nowrap; }
+.long-trend-sup{ margin:12px 0 0; font-size:12px; }
 .hdr-note{ font-size:11px; font-weight:500; color:var(--text4); letter-spacing:0; text-transform:none; margin-left:8px; }
 </style>
 <link rel="canonical" href="https://tepna.net/Integrator.html">

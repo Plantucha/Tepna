@@ -368,12 +368,19 @@
     });
     return Object.keys(s).sort();
   }
+  /* ∅ The strip orders its columns on the SAME key as the series, so an unplaceable date lands
+     last in both. A plain string sort put `2026-13-45` after `2026-12-31` and before nothing, while
+     the series read it as the start. One row answers for its date column: two rows sharing a date
+     string share a civil day. A date no row can place keeps its column, and `_coverageGrid` marks
+     it. */
   function datesSorted(includeSynthetic) {
     var s = {};
     _allRows(includeSynthetic).forEach(function (r) {
-      s[r.date] = 1;
+      if (!s[r.date] || (!_placed(s[r.date]) && _placed(r))) s[r.date] = r;
     });
-    return Object.keys(s).sort();
+    return Object.keys(s).sort(function (a, b) {
+      return _byKey(s[a], s[b]);
+    });
   }
 
   // every (node, metric) that has ≥1 value
@@ -404,15 +411,36 @@
     // into 2026-03-02, sorting a row by a date no capture ever had. `parseTimestamp` REQUIRES a
     // time component (a bare `YYYY-MM-DD` returns null), so a date-only field is anchored at
     // midnight explicitly, which is what the `Date.UTC(y, m, d)` here already meant.
+    /* ∅ A STAMP THIS KEY CANNOT PLACE IS null, NEVER 0. A 0 key reads as 1970-01-01, so
+       `2026-13-45` sorted ahead of every real night and became the series START, and the trend
+       delta read its value as the first one. Every STORED row carries a date string (`ingest`
+       drops an item with neither stamp), so the two arms below say one thing: no placeable
+       instant. A caller sorts a null key LAST, and leaves such a row out of a delta. */
     var d = String(r.date || '');
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return 0;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return null;
     var p = DexClock.parseTimestamp(d + ' 00:00:00');
-    return p ? p.tMs : 0;
+    return p ? p.tMs : null;
+  }
+  /* One comparator for every ordering here, so the strip and the trend agree. An unplaceable row
+     sorts last, and two of them keep the order they arrived in. */
+  function _byKey(a, b) {
+    var ka = _sortKey(a),
+      kb = _sortKey(b);
+    if (ka == null) return kb == null ? 0 : 1;
+    if (kb == null) return -1;
+    return ka - kb;
+  }
+  function _placed(r) {
+    return _sortKey(r) != null;
   }
   function seriesFor(node, mid, includeSynthetic) {
     return _allRows(includeSynthetic)
       .filter(function (r) {
-        return r.node === node && r.values && r.values[mid] != null;
+        /* ∅ A CELL THAT IS NOT A FINITE NUMBER IS NOT A VALUE. A foreign
+           `ganglior.crossnight` carries whatever `values` it holds, and a string cell reached the
+           trend arithmetic: the min/max read it, the spark drew NaN coordinates and the delta
+           printed NaN. The cell is ABSENT here, and the count under the grid states it. */
+        return r.node === node && r.values && typeof r.values[mid] === 'number' && isFinite(r.values[mid]);
       })
       .map(function (r) {
         /* §∅ — `weightAbsent` RIDES ALONG for the reason §9.3 gives one screen down: this
@@ -421,9 +449,7 @@
            an unmeasured night was given from a coverage somebody measured at 5 %. */
         return { date: r.date, t0Ms: r.t0Ms, v: r.values[mid], w: r.weight, weightAbsent: !!r.weightAbsent, lowQuality: r.lowQuality, synthetic: !!r.synthetic };
       })
-      .sort(function (a, b) {
-        return _sortKey(a) - _sortKey(b);
-      });
+      .sort(_byKey);
   }
   /* DEEP-AUDIT-II §8.4 — the footer rendered the RECORDING COUNT with a `d` (days) suffix, so a
      12-recording series spanning 90 days read "over 12d". Always in the alarming direction: the same
@@ -721,6 +747,7 @@
 
     // ── 3 · per-node metric trends (sparklines) ──
     html += '<div class="section-block"><h3>Per-node trends</h3><div class="long-trend-grid">';
+    var sup = { one: 0, unplaced: 0, nonNumeric: 0 };
     st.nodes.forEach(function (node) {
       var mids = {};
       _allRows(inc).forEach(function (r) {
@@ -731,17 +758,37 @@
       });
       Object.keys(mids).forEach(function (mid) {
         var ser = seriesFor(node, mid, inc);
-        if (ser.length < 2) return;
+        /* ∅ A TREND THIS VIEW CANNOT DRAW IS COUNTED, NEVER DROPPED IN SILENCE. Each `return`
+           below had one shape before: the metric left the grid, and the reader counted the cells
+           against the metric list to learn that. Three reasons reach here. `seriesFor` keeps
+           finite numbers alone, so every cell of a string-valued metric is absent. A row the axis
+           cannot place holds no position, so it joins no delta. One placed night states a value
+           and no direction. `_trendSupLine` prints each count under the grid. */
+        var placed = ser.filter(_placed);
+        if (!ser.length) {
+          sup.nonNumeric++;
+          return;
+        }
+        if (!placed.length) {
+          sup.unplaced++;
+          return;
+        }
+        if (placed.length < 2) {
+          sup.one++;
+          return;
+        }
+        /* The delta reads PLACED rows alone, and the count of the rest rides the foot. */
+        var offAxis = ser.length - placed.length;
         var def = defOf(node, mid),
           col = nodeColor(node);
-        var vals = ser.map(function (p) {
+        var vals = placed.map(function (p) {
           return p.v;
         });
         var first = vals[0],
           last = vals[vals.length - 1];
         var delta = last - first;
         var dir = Math.abs(delta) < 1e-9 ? '→' : delta > 0 ? '↑' : '↓';
-        var synChip = ser.some(function (p) {
+        var synChip = placed.some(function (p) {
           return p.synthetic;
         })
           ? '<span class="ltc-synth" title="includes synthetic (generated) days">synthetic</span>'
@@ -767,11 +814,15 @@
           (delta > 0 ? '+' : '') +
           +delta.toFixed(2) +
           ' over ' +
-          _spanLabel(ser) +
-          '</span></div></div>';
+          _spanLabel(placed) +
+          '</span>' +
+          (offAxis
+            ? '<span class="ltc-offaxis" title="' + _esc(offAxis + ' recording(s) carry a date the axis cannot place, so the delta leaves them out') + '">' + offAxis + ' off-axis</span>'
+            : '') +
+          '</div></div>';
       });
     });
-    html += '</div></div>';
+    html += '</div>' + _trendSupLine(sup) + '</div>';
 
     host.innerHTML = html;
     var cb = document.getElementById('longClearBtn');
@@ -807,20 +858,50 @@
     return { dates: all.slice(total - 60), total: total, note: 'showing the last 60 of ' + total + ' dates — older dates are outside the strip' };
   }
 
+  /* ∅ The trend grid draws a cell per metric it CAN draw. This line names the rest, one clause
+     per reason, so a reader never counts cells to find an absence. Pure, so tests/dex-tests.js pins
+     each phrase. */
+  function _trendSupLine(sup) {
+    var parts = [];
+    function phrase(n, tail) {
+      return n + (n === 1 ? ' metric ' : ' metrics ') + tail;
+    }
+    if (sup.one) parts.push(phrase(sup.one, 'with one night, no trend'));
+    if (sup.unplaced) parts.push(phrase(sup.unplaced, 'with no date the axis can place'));
+    if (sup.nonNumeric) parts.push(phrase(sup.nonNumeric, 'with no numeric value'));
+    if (!parts.length) return '';
+    return '<p class="long-sub long-trend-sup">' + _esc(parts.join(' · ')) + '</p>';
+  }
+
   function _coverageGrid(st, includeSynthetic) {
     var cap = _covCap(st.dates),
       dates = cap.dates,
       nodesL = st.nodes;
     var rows = _allRows(includeSynthetic);
     var has = {};
+    var onAxis = {};
     rows.forEach(function (r) {
       has[r.node + '|' + r.date] = r;
+      if (_placed(r)) onAxis[r.date] = 1;
     });
     var head =
       '<th class="cg-node-h"></th>' +
       dates
         .map(function (d) {
-          return '<th class="cg-date-h"><span>' + _esc(d.slice(5)) + '</span></th>';
+          /* ∅ A COLUMN THE AXIS CANNOT PLACE SAYS SO. `datesSorted` sorts such a date last and
+             the trend delta skips its rows, so the reader who sees the column needs the reason
+             beside it. The `?` carries the mark; the title names it. */
+          var off = !onAxis[d];
+          return (
+            '<th class="cg-date-h' +
+            (off ? ' cg-date-offaxis' : '') +
+            '" title="' +
+            _esc(off ? d + ' · not placeable on the time axis — left out of every trend' : d) +
+            '"><span>' +
+            _esc(d.slice(5)) +
+            (off ? ' ?' : '') +
+            '</span></th>'
+          );
         })
         .join('');
     var body = nodesL
@@ -915,6 +996,8 @@
     _covCap: _covCap, // §∅ — pure, exposed so the silent date cap is gateable
     _spanLabel: _spanLabel, // §8.4 — pure, exposed so the span/count distinction is gateable
     _sortKey: _sortKey, // §2.7 — pure, exposed so the out-of-range refusal is gateable
+    _byKey: _byKey, // ∅ pure, exposed so the nulls-last order is gateable
+    _trendSupLine: _trendSupLine, // ∅ pure, exposed so each stated absence is gateable
     open: open,
     ingest: ingest,
     render: render,
