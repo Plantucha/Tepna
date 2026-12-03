@@ -323,6 +323,38 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
   }
 
   /* ── loaded-node chips ───────────────────────────────────────────────── */
+  /* ∅ A1 (Tern batch 73) — ONE place decides what the confirmed apnea index may print, so the KPI,
+     the finding card and the device reconciliation cannot drift. A REPORTABLE index prints its number.
+     Anything else prints a dash with the reason the fusion gave, and a dash is never a 0. */
+  function _ahiText(a) {
+    if (a && a.confirmedAHIReportable && a.confirmedAHI != null) return { value: a.confirmedAHI, why: null };
+    var r = a ? a.confirmedAHIReason : null;
+    var why =
+      r === 'no-overlap'
+        ? 'no recorded overlap to score'
+        : r === 'no-surge-population'
+          ? 'no autonomic surge in the overlap'
+          : a && a.total && a.total.desat === 0
+            ? 'no desaturation in the overlap'
+            : 'below the chance null';
+    return { value: '—', why: why };
+  }
+
+  /* ∅ A3 — the chip carries the event count, so it carries what the count LEFT OUT. A positive
+     drop count prints beside it. A `null` count means no adapter counted on that path, and branch 2
+     of the OxyDex adapter publishes its own `summary.undatedEvents`, which prints here too. */
+  function _chipDrops(r) {
+    var out = '';
+    var d = r && r.nEventsDropped;
+    if (d && typeof d.total === 'number' && isFinite(d.total) && d.total > 0) {
+      out += ' <span class="chip-warn">· ' + d.total + ' unstamped' + (d.perFile ? ' in this file' : '') + '</span>';
+    }
+    var u = r && r.summary && r.summary.undatedEvents;
+    if (typeof u === 'number' && isFinite(u) && u > 0) {
+      out += ' <span class="chip-warn">· ' + u + ' undated</span>';
+    }
+    return out;
+  }
   function renderChips(recs, onRemove, onClear) {
     var box = $('chips');
     if (!box) return;
@@ -351,7 +383,9 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
             win +
             ' · ' +
             r.nEvents +
-            ' events</div></div>' +
+            ' events' +
+            _chipDrops(r) +
+            '</div></div>' +
             provStamp(r) +
             '<button class="chip-x" data-rm="' +
             i +
@@ -487,9 +521,14 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       k = [];
     if (a) {
       var below = a.nullModel && a.nullModel.belowChance;
-      var ahiShown = a.confirmedAHIReportable && a.confirmedAHI != null ? a.confirmedAHI : '—';
-      var ahiSub = below ? 'below chance · expected ' + (a.nullModel ? a.nullModel.expectedConfirmed : '?') + '/night' : 'events/h · desat⟷surge';
-      k.push(kpi('Confirmed apnea index', ahiShown, ahiSub, below ? 'neutral' : a.confirmedAHI > 5 ? 'warn' : 'good', 'confirmed_apnea'));
+      /* ∅ A1 — the tile read "below chance" over an EMPTY POOL, where the chance null scored nothing
+         at all, and it graded a refused index by `> 5`, which reads false for a null and printed
+         "good". The reason decides both the subtitle and the grade now. */
+      var _at = _ahiText(a);
+      var ahiShown = _at.value;
+      var ahiSub =
+        _at.why == null ? 'events/h · desat⟷surge' : _at.why === 'below the chance null' ? 'below chance · expected ' + (a.nullModel ? a.nullModel.expectedConfirmed : '?') + '/night' : _at.why;
+      k.push(kpi('Confirmed apnea index', ahiShown, ahiSub, _at.why != null ? 'neutral' : a.confirmedAHI > 5 ? 'warn' : 'good', 'confirmed_apnea'));
       if (a.apneaAuthority) {
         var aa = a.apneaAuthority;
         var aaSub = aa.confirmedIndex != null ? 'reference · confirmed ' + aa.confirmedIndex + '/h, +' + aa.residualGap + ' central/non-desat' : aa.node + ' firmware-scored';
@@ -1022,7 +1061,13 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
         findingCard(
           'Confirmed apnea events',
           '#FF6B7A',
-          '<div class="fc-big">' + a.findings.length + '<span class="fc-unit"> events · index ' + (a.confirmedAHI != null ? a.confirmedAHI : '—') + '/h</span></div>',
+          '<div class="fc-big">' +
+            a.findings.length +
+            '<span class="fc-unit"> events · index ' +
+            // ∅ A1 — the card printed the index with no reportability check, so a withheld figure read
+            // as a measurement. It now prints the dash and the reason, from the same reader as the KPI.
+            (_ahiText(a).why == null ? a.confirmedAHI + '/h' : '— · ' + _ahiText(a).why) +
+            '</span></div>',
           'Each is an OxyDex O₂ desaturation matched to an ECGDex/PpgDex autonomic surge inside a directional window (surge −' +
             fusion.matchWindow.leadMaxSec +
             's…+' +
@@ -1063,7 +1108,14 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
               (aa.agreement === 'consistent'
                 ? 'expected, since firmware AHI also counts central and non-desaturating events that carry no desat→surge signature.'
                 : 'the confirmed index EXCEEDS device scoring — review for a scoring conflict or clock offset.')
-            : 'No desat⟷surge confirmation overlapped this night; the device figure stands alone as the apnea reference.';
+            : /* ∅ A1 — three different answers wore one sentence. A null confirmed index now means one of
+                 three things, and the reader is told which: nothing overlapped, nothing could confirm,
+                 or the figure did not clear the chance null and is withheld from the reconciliation. */
+              a.confirmedAHIReason === 'no-surge-population'
+              ? 'The overlap held no autonomic surge, so no desaturation could be confirmed and there is nothing to reconcile; the device figure stands alone.'
+              : a.confirmedAHI != null
+                ? 'The confirmed index (' + a.confirmedAHI + '/h) did not clear the chance null, so it is withheld from this reconciliation; the device figure stands alone.'
+                : 'No desat⟷surge confirmation overlapped this night; the device figure stands alone as the apnea reference.';
         cards.push(
           findingCard(
             'Device-scored AHI (reference)',
