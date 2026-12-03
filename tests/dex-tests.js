@@ -108054,9 +108054,12 @@
         //    fabricated 0); the rolling SDNN baseline drops null/≤0 symmetrically with its rMSSD
         //    twin so a blank core cell never biases meanSDNN7/stdSDNN7/d_sdnn_z. ──
         T.ok('hrvdex-dsp.js has a numOrNull helper (absent/blank → null)', /function\s+numOrNull\b/.test(dsp));
+        /* MeanRR reads through `intervalOrNull(numOrNull(...))` since Tern batch 106 A1: the blank
+           cell still parses to null, and a 0 ms mean interval now joins it, because a window with no
+           beat is absence. SDNN and rMSSD keep the bare helper — a dispersion of 0 ms is reachable. */
         T.ok(
           'transparent SDNN/rMSSD/MeanRR parse via numOrNull (absent → null, not 0)',
-          /_sdnn\s*=\s*numOrNull\(/.test(dsp) && /_rmssd\s*=\s*numOrNull\(/.test(dsp) && /_meanRR\s*=\s*numOrNull\(/.test(dsp)
+          /_sdnn\s*=\s*numOrNull\(/.test(dsp) && /_rmssd\s*=\s*numOrNull\(/.test(dsp) && /_meanRR\s*=\s*intervalOrNull\(numOrNull\(/.test(dsp)
         );
         /* ⚠️ REVERSED DELIBERATELY (DEEP-AUDIT-FOLLOWUPS §B3). This assertion used to REQUIRE the
            subjective columns to keep `|| 0`, on the stated grounds that "the _hasSubj presence gate
@@ -115911,6 +115914,59 @@
       var dsp = (env.sources || {})['hrvdex-dsp.js'] || '';
       T.ok('the clamp is gone from the export road', !/Math\.max\(0,\s*2 \* r\._sdnn/.test(dsp));
       T.ok('…and the road states the same negative-radicand refusal as computeDerived', /2 \* r\._sdnn \* r\._sdnn - sd1 \* sd1/.test(dsp) && /sd2sq >= 0/.test(dsp));
+    });
+
+    group('HRVDex Mean RR — a 0 ms mean interval is absence at both ingests (Tern batch 106 A1)', 'hrvdex-dsp · fabricated-absence · ingest', function (T) {
+      var B = (env.HRVDex && env.HRVDex._bare) || env.HRVDex || null;
+      if (!B || typeof B._hrvParseSummaryRows !== 'function' || typeof B._envToSeed !== 'function' || typeof B._rowFromSeed !== 'function' || typeof B.hrvBuildNodeExport !== 'function') {
+        T.skip('HRVDex ingest + export helpers available', 'HRVDex not co-loaded in this runner');
+        return;
+      }
+      /* A mean RR of 0 ms says the window held no beat. Until this guard both ingests kept that 0 as
+         a measured mean and the export published `meanRR: 0` in `measurements[]`. The line above each
+         ingest already nulls a 0 heart rate through `rateOrNull`; the mean interval lacked the twin.
+         SDNN and rMSSD keep their 0 on purpose — a dispersion of 0 ms is reachable on a regular record. */
+      var HEAD = 'Date,Time,Measurement HR,Mean RR,SDNN,rMSSD,pNN50\n';
+      var zero = B._hrvParseSummaryRows(HEAD + '2026-06-10,07:00:00,58,0,0,0,28\n');
+      T.eq('the summary ingest parses the 0 ms row rather than dropping it', zero.length, 1);
+      T.eq('…and writes null for its mean interval, so no consumer has to recognise 0 as absence', JSON.stringify(zero[0]._meanRR), 'null');
+      T.eq('…while a 0 on SDNN and rMSSD stays a measurement, because a flat record reaches it', JSON.stringify([zero[0]._sdnn, zero[0]._rmssd]), '[0,0]');
+      T.eq('…and the heart rate on that same row survives untouched', JSON.stringify(zero[0]._hr), '58');
+      var neg = B._hrvParseSummaryRows(HEAD + '2026-06-10,07:00:00,58,-12,62,45,28\n');
+      T.eq('a negative mean interval reads as absence too — no clock produces one', JSON.stringify(neg[0]._meanRR), 'null');
+      var live = B._hrvParseSummaryRows(HEAD + '2026-06-10,07:00:00,58,1030,62,45,28\n');
+      T.eq('(control) a real mean interval passes through unchanged', JSON.stringify(live[0]._meanRR), '1030');
+      var blank = B._hrvParseSummaryRows(HEAD + '2026-06-10,07:00:00,58,,62,45,28\n');
+      T.eq('(control) a blank cell was already null, and still is', JSON.stringify(blank[0]._meanRR), 'null');
+
+      /* THE SECOND INGEST: a foreign node-export whose hrv.time.meanRR reads 0. */
+      function envOf(meanRR) {
+        return {
+          schema: { name: 'ganglior.node-export', node: 'ECGDex' },
+          recording: { startEpochMs: Date.UTC(2026, 5, 10, 22, 0, 0), offsetMin: null, durationMin: 480 },
+          hrv: { time: { hr: 55, meanRR: meanRR, sdnn: 0, rmssd: 0, pnn50: 12 }, frequency: { totalPower: 2000, hf: 500, lf: 900, vlf: 600 } }
+        };
+      }
+      var seeded = B._envToSeed(envOf(0));
+      T.eq('the node-export ingest nulls an upstream 0 ms mean interval', JSON.stringify(seeded._meanRR), 'null');
+      T.eq('…and keeps the upstream 0 on SDNN and rMSSD', JSON.stringify([seeded._sdnn, seeded._rmssd]), '[0,0]');
+      T.eq('(control) a real upstream mean interval survives the seed', JSON.stringify(B._envToSeed(envOf(1090))._meanRR), '1090');
+
+      /* THE EXPORT, which is where the 0 was published. */
+      var out = B.hrvBuildNodeExport([B._rowFromSeed(B._envToSeed(envOf(0)))], { generated: 'fixed' });
+      var ms = (out && out.measurements) || [];
+      T.eq('the export carries the one measurement', ms.length, 1);
+      T.eq('…and publishes meanRR as null, never the 0 a consumer would read as a mean', JSON.stringify(ms[0].meanRR), 'null');
+
+      /* ANTI-VACUITY: the guard reads the source, so a re-indented copy cannot pass this group. */
+      var dsp = (env.sources || {})['hrvdex-dsp.js'] || '';
+      var _ivCalls = (dsp.match(/intervalOrNull\(/g) || []).length;
+      T.ok('the mean interval runs through intervalOrNull at BOTH ingests', _ivCalls >= 3, 'found ' + _ivCalls + ' intervalOrNull call(s), the definition included');
+      T.ok(
+        '…and the guard refuses at or below zero, the shape rateOrNull already uses',
+        /function intervalOrNull\(v\) \{\s*return typeof v === 'number' && isFinite\(v\) && v > 0 \? v : null;/.test(dsp),
+        'intervalOrNull no longer demands v > 0'
+      );
     });
 
     group('HRVDex publishes its own recording.validity and carries the upstream block through', 'hrvdex-dsp · clock-contract · fabricated-absence', function (T) {
