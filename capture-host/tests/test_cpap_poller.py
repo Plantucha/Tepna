@@ -948,3 +948,54 @@ def test_the_window_STILL_RUNS_when_the_completed_job_answered_a_DIFFERENT_night
     _run(capture.cpap_poller(CFG, str(tmp_path)))
     assert spy.up == 1, "a new night is owed a harvest even after a successful previous one"
     assert capture.STATUS["cpap"]["state"] == "ok"
+
+
+# ── the destination guard reaches the nightly harvest ───────────────────────────────────────────────
+def test_the_nightly_harvest_requires_no_mount_on_an_ordinary_destination(tmp_path, monkeypatch):
+    """Off by default, the same as the manual pull. The poller forwards the answer positionally, so a
+    forward that drops it looks identical to one that works."""
+    seen = []
+
+    def _harvest(*a, **k):
+        seen.append(a)
+        return _res()
+
+    _Spy().install(monkeypatch, harvest=_harvest)
+    monkeypatch.setattr(capture._dt, "datetime", _at())
+    _stop_after(monkeypatch, 2)
+    _run(capture.cpap_poller(CFG, str(tmp_path)))
+    assert seen and seen[0][7] is False
+
+
+def test_the_nightly_harvest_requires_a_mount_when_the_destination_leaves_the_box_root(tmp_path, monkeypatch):
+    """THE DEFECT this guards: a nightly walk over an unmounted mountpoint fills the boot disk and
+    reports a normal harvest. The destination here leaves the box root, so a mount is required."""
+    seen = []
+
+    def _harvest(*a, **k):
+        seen.append(a)
+        return _res()
+
+    cfg = {"cpap": {**CFG["cpap"], "dest_subdir": "/mnt/nas-export/cpap"}}
+    _Spy().install(monkeypatch, harvest=_harvest)
+    monkeypatch.setattr(capture._dt, "datetime", _at())
+    _stop_after(monkeypatch, 2)
+    _run(capture.cpap_poller(cfg, str(tmp_path)))
+    assert seen and seen[0][0] == "/mnt/nas-export/cpap"
+    assert seen[0][7] is True
+
+
+def test_the_nightly_harvest_carries_the_configured_mount_requirement(tmp_path, monkeypatch):
+    """The opt-in key, on a destination that stays inside the box root."""
+    seen = []
+
+    def _harvest(*a, **k):
+        seen.append(a)
+        return _res()
+
+    cfg = {"cpap": {**CFG["cpap"], "dest_requires_mount": True}}
+    _Spy().install(monkeypatch, harvest=_harvest)
+    monkeypatch.setattr(capture._dt, "datetime", _at())
+    _stop_after(monkeypatch, 2)
+    _run(capture.cpap_poller(cfg, str(tmp_path)))
+    assert seen and seen[0][7] is True

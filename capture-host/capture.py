@@ -12984,6 +12984,9 @@ async def cpap_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None" =
     wifi_iface = str(ccfg.get("wifi_iface") or cpap_harvest.default_wifi_iface())
     base = str(ccfg.get("base_url", cpap_harvest.DEFAULT_BASE))
     dest = os.path.join(root, str(ccfg.get("dest_subdir", "captures/cpap")))
+    # Same rule as the manual pull in `webmon.py`: a destination off the box root is the mounted-share
+    # case, and `dest_requires_mount` states that expectation for a share mounted inside the root.
+    require_mount = bool(ccfg.get("dest_requires_mount")) or cpap_harvest.escapes_root(root, dest)
     max_run = float(ccfg.get("max_run_sec", 5400))
     timeout = float(ccfg.get("timeout_sec", 20))
     retries = int(ccfg.get("retries", 5))
@@ -13025,6 +13028,7 @@ async def cpap_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None" =
             # does not read. See `cpap_live.harvest_due` — kept as insurance, not as a
             # response to an observed flap.
             end_debounce_s=float(ccfg.get("therapy_end_debounce_sec", 600.0)),
+            require_mount=require_mount,
             # WHAT DID THE CARD HOLD THAT WE NEVER CAPTURED? The harvest reports what it
             # MOVED; only a reconciliation against the card's own inventory can report
             # what it MISSED, and a missed night is invisible in every other surface —
@@ -13249,6 +13253,7 @@ async def _cpap_loop(
     *,
     end_debounce_s,
     on_complete=None,
+    require_mount: bool = False,
 ):
     """The daily loop, split out so `cpap_poller` can wrap it in a teardown-guaranteeing `finally`."""
     import cpap_harvest
@@ -13460,7 +13465,15 @@ async def _cpap_loop(
                 continue
         try:
             res = await asyncio.to_thread(
-                cpap_harvest.harvest, dest, base, None, started + max_run, cpap_harvest.DEFAULT_IGNORE, timeout, retries
+                cpap_harvest.harvest,
+                dest,
+                base,
+                None,
+                started + max_run,
+                cpap_harvest.DEFAULT_IGNORE,
+                timeout,
+                retries,
+                require_mount,
             )
         except Exception as e:  # noqa: BLE001 — a harvest must never kill the task
             _st(state="error", detail=repr(e)[:200])

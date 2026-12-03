@@ -1151,3 +1151,185 @@ def test_listing_page_applies_the_client_ignore_list(monkeypatch):
     _serve(monkeypatch, {"dir?dir=A:": ROOT.encode()})
     rows = ch.EzShare(ignore=("STR.EDF",)).listing_page()
     assert [r["name"] for r in rows] == ["SETTINGS", "DATALOG"]
+
+
+# ── the destination guard ───────────────────────────────────────────────────────────────────────────
+def test_escapes_root_reads_the_root_itself_as_inside(tmp_path):
+    """`dest == root` is the degenerate case, and a plain prefix test gets it wrong in both
+    directions depending on the trailing slash. It is inside."""
+    assert ch.escapes_root(str(tmp_path), str(tmp_path)) is False
+
+
+def test_escapes_root_reads_a_subdir_as_inside(tmp_path):
+    assert ch.escapes_root(str(tmp_path), str(tmp_path / "captures" / "cpap")) is False
+
+
+def test_escapes_root_reads_an_absolute_dest_subdir_as_outside(tmp_path):
+    """`os.path.join(root, "/mnt/x")` DISCARDS the root, so an absolute `dest_subdir` silently aims
+    the walk off the box tree. That is the case the config key cannot be trusted to declare."""
+    assert ch.escapes_root(str(tmp_path), "/mnt/nas-export/cpap") is True
+
+
+def test_escapes_root_does_not_read_a_name_prefix_as_inside(tmp_path):
+    """`/srv/tepna-old` starts with `/srv/tepna` and is a different tree. The separator is the test."""
+    sibling = tmp_path.parent / (tmp_path.name + "-old")
+    sibling.mkdir()
+    assert ch.escapes_root(str(tmp_path), str(sibling)) is True
+
+
+def test_escapes_root_resolves_a_symlink_that_leaves_the_root(tmp_path):
+    """A `captures` symlink onto a share reads as an escape, because that is what it is. Resolution
+    first, comparison second — the other order calls every symlinked destination local."""
+    elsewhere = tmp_path.parent / (tmp_path.name + "-elsewhere")
+    elsewhere.mkdir()
+    (tmp_path / "captures").symlink_to(elsewhere)
+    assert ch.escapes_root(str(tmp_path), str(tmp_path / "captures" / "cpap")) is True
+
+
+def test_dest_refusal_permits_the_walk_when_no_mount_is_required(tmp_path):
+    """The box root itself is an ordinary directory on most installs, so the guard is opt-in."""
+    assert ch.dest_refusal(str(tmp_path / "absent"), False) is None
+
+
+def test_dest_refusal_permits_the_walk_on_a_real_mountpoint():
+    """`/` is a mountpoint on every host that runs this suite, so this arm needs no double."""
+    assert ch.dest_refusal("/", True) is None
+
+
+def test_dest_refusal_names_a_present_directory_with_nothing_mounted(tmp_path):
+    """THE DEFECT: an unmounted mountpoint is a present, empty, writable directory on the boot disk.
+    `os.path.isdir` calls it ready; only `os.path.ismount` separates the two."""
+    msg = ch.dest_refusal(str(tmp_path), True)
+    assert msg is not None
+    assert str(tmp_path) in msg and "boot disk" in msg
+
+
+def test_dest_refusal_names_an_absent_directory_differently(tmp_path):
+    """Absent and present-but-unmounted need different sentences: the operator fixes them
+    differently, and a borrowed reason sends them to the wrong place."""
+    msg = ch.dest_refusal(str(tmp_path / "absent"), True)
+    assert msg is not None
+    assert "is absent" in msg and "boot disk" not in msg
+
+
+def test_harvest_refuses_an_unmounted_destination_before_it_writes(tmp_path, monkeypatch):
+    """`fetch` creates its tree with `makedirs(..., exist_ok=True)`, so the walk cannot be allowed to
+    start. The card is never consulted, nothing is written, and `answered` stays None because no page
+    was read (row `2026-12-02-cpap-harvest-creates-an-unmounted-destination`)."""
+
+    def consulted(*_a, **_k):
+        raise AssertionError("the card was consulted over an unmounted destination")
+
+    monkeypatch.setattr(ch.urllib.request, "urlopen", consulted)
+    dest = tmp_path / "captures" / "cpap"
+    st = ch.harvest(str(dest), require_mount=True)
+    assert st["refused"] is not None and str(dest) in st["refused"]
+    assert st["errors"] == ["dest: " + st["refused"]]
+    assert st["answered"] is None
+    assert st["files"] == 0 and st["nights"] == 0
+    assert not dest.exists(), "a refusal that still created the tree is the defect"
+    assert ch.outcome(st) == "error", "both readings of the blob must call a refusal a failure"
+
+
+def test_should_fetch_refetches_a_0_byte_file_on_a_size_less_listing(tmp_path):
+    """The one judgement a size-less listing supports: a 0-byte file holds no capture. Before this
+    arm such a file was kept forever, because every later run read it as present and unjudgeable."""
+    p = tmp_path / "x.edf"
+    p.write_bytes(b"")
+    assert ch.should_fetch({"name": "x.edf", "size": ""}, str(p)) is True
+
+
+def test_short_read_reads_0_bytes_as_short_with_nothing_declared():
+    """No Content-Length and no listed size leaves one fact: an empty body is not a file."""
+    assert ch.short_read({"name": "x.edf", "size": ""}, 0) is True
+    assert ch.short_read({"name": "x.edf", "size": ""}, 1024) is False
+
+
+# ── the size window's own edges ─────────────────────────────────────────────────────────────────────
+# Each test below was written against a named mutation survivor from the diff-scoped gate on #6735.
+def test_should_fetch_refetches_a_4_kb_file_a_1_kb_row_described(tmp_path):
+    """4 KB on disk is not the file a `1KB` row described, and the window is tight on the high
+    side, so the next run fetches it again. The `want <= 0` guard asks whether a size was LISTED,
+    never how big the file is: widened to `want <= 1` it sends every 1 KB row down the 0-byte arm,
+    where any non-empty file reads as present and the wrong bytes stay forever."""
+    p = tmp_path / "x.edf"
+    p.write_bytes(b"x" * 4096)
+    assert ch.should_fetch({"name": "x.edf", "size": "1KB"}, str(p)) is True
+
+
+def test_short_read_refuses_a_4_kb_body_a_1_kb_row_described():
+    """The same guard on the body: 4 KB is not the file the row described, so it is not complete.
+    The smallest size a card can print must still reach the window comparison."""
+    assert ch.short_read({"name": "x.edf", "size": "1KB"}, 4096) is True
+    assert ch.short_read({"name": "x.edf", "size": "1KB"}, 1024) is False
+
+
+# THE TOP EDGE IS `(low, high]`, and `size_window_kb` adds a `+1e-6` KB epsilon to its high edge.
+# That epsilon is below one float step once the printed size passes about 1.7e10 KB, so it vanishes
+# there and `high` becomes the printed size exactly. Only at that scale do `<= high` and `< high`
+# disagree, which is why the row below prints a size no card will ever serve. `32768GB` is 2**35 KB,
+# a power of two, so the window edge and the byte count are both exact.
+_TOP_ROW = {"name": "x.edf", "size": "32768GB"}
+_TOP_KB = 2.0**35
+_TOP_BYTES = 2**45
+
+
+def test_the_window_top_is_a_reachable_value_at_this_scale():
+    """The premise the two tests below stand on, stated rather than assumed."""
+    lo, hi = ch.size_window_kb(str(_TOP_ROW["size"]))
+    assert hi == _TOP_KB, "the epsilon must vanish here, or the top edge cannot be reached at all"
+    assert lo < _TOP_KB
+    assert _TOP_BYTES / 1024.0 == _TOP_KB
+
+
+def test_short_read_accepts_a_body_exactly_at_the_window_top():
+    """A body at the top edge is complete, because the window includes it. `< high` there calls a
+    whole file short and re-fetches it forever."""
+    assert ch.short_read(_TOP_ROW, _TOP_BYTES) is False
+
+
+def test_should_fetch_keeps_a_file_exactly_at_the_window_top(tmp_path, monkeypatch):
+    """The same edge on the skip test, which reads the size off the filesystem. A double supplies
+    the size, because no filesystem under this suite holds 32 TB."""
+    p = tmp_path / "x.edf"
+    p.write_bytes(b"x")
+    monkeypatch.setattr(ch.os.path, "getsize", lambda _p: _TOP_BYTES)
+    assert ch.should_fetch(_TOP_ROW, str(p)) is False
+
+
+def test_the_size_helpers_tolerate_an_absent_listing_value():
+    """`should_fetch` and `short_read` read `entry.get("size")` with NO default, so an absent key
+    arrives as None. Each helper reads its argument as `(s or "")`, and this pins that tolerance.
+    The call site passes an untyped `dict.get`, so the double below is typed the same way."""
+    absent: object = None
+    assert ch.size_kb(absent) == 0.0  # type: ignore[arg-type]
+    assert ch.size_tolerance_kb(absent) == 0.0  # type: ignore[arg-type]
+    assert ch.size_window_kb(absent) == (0.0, 0.0)  # type: ignore[arg-type]
+
+
+def test_should_fetch_refetches_a_0_byte_file_on_a_row_with_no_size_key_at_all(tmp_path):
+    """A row the listing never gave a size reaches the same arm as a row whose size is empty."""
+    p = tmp_path / "x.edf"
+    p.write_bytes(b"")
+    assert ch.should_fetch({"name": "x.edf"}, str(p)) is True
+
+
+def test_short_read_reads_0_bytes_as_short_on_a_row_with_no_size_key_at_all():
+    """The body half of the same absence."""
+    assert ch.short_read({"name": "x.edf"}, 0) is True
+    assert ch.short_read({"name": "x.edf"}, 1024) is False
+
+
+def test_escapes_root_reads_a_box_root_of_slash_as_containing_everything():
+    """`/` is the one root whose own realpath ends in the separator, so the prefix is built by
+    stripping that separator and adding one back. A strip that reads WHITESPACE instead builds `//`
+    and then calls every path on the box an escape."""
+    assert ch.escapes_root("/", "/tmp/cpap") is False
+
+
+def test_escapes_root_strips_only_the_separator_from_the_root(tmp_path):
+    """The strip takes the separator and nothing else. A root whose own last character also sits in
+    a wider strip set loses it, and then its own subdirectory reads as outside."""
+    root = tmp_path / "rootX"
+    (root / "cpap").mkdir(parents=True)
+    assert ch.escapes_root(str(root), str(root / "cpap")) is False
