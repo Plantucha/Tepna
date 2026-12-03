@@ -408,7 +408,7 @@
             }
             if (x && x.skipped) {
               // the worker named which half was absent; count it under that reason
-              NOCT_SKIPPED[x.skipped] = (NOCT_SKIPPED[x.skipped] || 0) + 1;
+              NOCT_SKIPPED[x.skipped] = (NOCT_SKIPPED[x.skipped] || 0) + 1; // absence-ok: a tally of skipped nights starts at a legal zero
               return;
             }
             nocB[x.n] = x.score;
