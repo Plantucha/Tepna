@@ -2066,9 +2066,19 @@ self.onmessage = async (e) => {
         '—',
         '0.9–1.2',
         r.dfa1 == null ? 'neutral' : r.dfa1 >= 0.9 && r.dfa1 <= 1.2 ? 'ok' : r.dfa1 < 0.75 || r.dfa1 > 1.5 ? 'bad' : 'warn',
-        'Short-term fractal scaling'
+        /* §∅ — the dash in the value cell says the figure is absent. This cell says WHY, exactly as
+           the resp-rate row above it does, so a dropout-shortened window reads as a named refusal
+           rather than as a metric the node silently skipped. */
+        r.dfa1 == null ? r.dfa1Reason || 'Short-term fractal scaling' : 'Short-term fractal scaling'
       ],
-      ['SampEn', r.sampen == null ? '—' : r.sampen, '—', '1.0–2.2', r.sampen == null ? 'neutral' : r.sampen >= 1.0 ? 'ok' : r.sampen >= 0.6 ? 'warn' : 'bad', 'Sample entropy (m=2)'],
+      [
+        'SampEn',
+        r.sampen == null ? '—' : r.sampen,
+        '—',
+        '1.0–2.2',
+        r.sampen == null ? 'neutral' : r.sampen >= 1.0 ? 'ok' : r.sampen >= 0.6 ? 'warn' : 'bad',
+        r.sampen == null ? r.sampenReason || 'Sample entropy (m=2)' : 'Sample entropy (m=2)'
+      ],
       ['Decel cap', r.dc == null ? '—' : r.dc, 'ms', '>4.5', r.dc == null ? 'neutral' : r.dc >= 4.5 ? 'ok' : r.dc >= 2.5 ? 'warn' : 'bad', 'PRSA vagal (mortality marker)'],
       ['Accel cap', r.ac == null ? '—' : r.ac, 'ms', '<−4.5', 'neutral', 'PRSA sympathetic'],
       ['PIP', r.pip == null ? '—' : r.pip, '%', '<55', r.pip == null ? 'neutral' : r.pip < 55 ? 'ok' : r.pip < 69 ? 'warn' : 'bad', 'Fragmentation: % inflection pts'],
