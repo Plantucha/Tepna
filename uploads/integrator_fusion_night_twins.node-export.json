@@ -1803,6 +1803,8 @@
         "minBrpm": 13.8,
         "n": 3,
         "note": "3 independent estimates (ECGDex + PpgDex + MotionDex); spread 0.4 br/min — agreement within the ±2 br/min chest-ACC validation band (Ryser 2022).",
+        "overlapPairs": 3,
+        "overlapPairsVerified": 3,
         "overlapVerified": true,
         "sources": [
           {
@@ -1821,7 +1823,8 @@
             "node": "MotionDex"
           }
         ],
-        "spreadBrpm": 0.4
+        "spreadBrpm": 0.4,
+        "windowUnknownSources": []
       },
       "schema": {
         "doc": "Integrator (Ganglior fusion layer) cross-signal findings. Times are floating wall-clock ms (tMs); string fields via fmtDateTime (UTC getters).",
@@ -2431,6 +2434,8 @@
         "minBrpm": 13.8,
         "n": 3,
         "note": "3 independent estimates (ECGDex + PpgDex + MotionDex); spread 0.4 br/min — agreement within the ±2 br/min chest-ACC validation band (Ryser 2022).",
+        "overlapPairs": 3,
+        "overlapPairsVerified": 3,
         "overlapVerified": true,
         "sources": [
           {
@@ -2449,7 +2454,8 @@
             "node": "MotionDex"
           }
         ],
-        "spreadBrpm": 0.4
+        "spreadBrpm": 0.4,
+        "windowUnknownSources": []
       },
       "schema": {
         "doc": "Integrator (Ganglior fusion layer) cross-signal findings. Times are floating wall-clock ms (tMs); string fields via fmtDateTime (UTC getters).",
