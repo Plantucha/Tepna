@@ -155,8 +155,9 @@
         "dominant": null,
         "inputs": [
           {
-            "delta": 5,
+            "delta": null,
             "key": "node.ECGDex",
+            "reason": "reduced-bus-no-surge-population",
             "share": null
           },
           {
@@ -2075,8 +2076,9 @@
         "dominant": null,
         "inputs": [
           {
-            "delta": 0.63,
+            "delta": null,
             "key": "node.ECGDex",
+            "reason": "reduced-bus-no-surge-population",
             "share": null
           },
           {

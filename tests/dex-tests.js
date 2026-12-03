@@ -8260,6 +8260,82 @@
       T.eq('REM · …beside the unchanged deepFraction 0.1, from the sibling /100', rec.summary.deepFraction, 0.1);
     });
 
+    /* IR-1 (Tern batch 73, items A1 and A3) — TWO absences that used to read as measurements.
+       A1: with desaturations but NO autonomic surge in the overlap, `confirmedAHI` was
+       `+(0 / totHrs).toFixed(2)` = 0, and a 0 events/h index is the healthiest answer the card can
+       print. The empty pool is now a REFUSAL that names itself. A3: an event whose stamp no parser
+       could read was dropped inside `_eventsFromEnvelope` with no count anywhere, so a node that
+       carried 300 events could publish 0 and look like a quiet night. */
+    group('IR-1 · a refused apnea index names its empty pool, and an unstamped event is counted', 'integrator-dsp · ir1-absence-legs', function (T) {
+      var I = env.IntegratorDSP;
+      var RF = env.runFusion || (I && I.runFusion);
+      if (!I || typeof I.normalizeFile !== 'function' || typeof RF !== 'function') {
+        T.skip('IntegratorDSP.normalizeFile + runFusion reachable', 'not co-loaded in this runner');
+        return;
+      }
+      var t0 = Date.UTC(2026, 5, 12, 22, 0, 0),
+        H = 3600000,
+        i;
+      function envOf(stamps) {
+        return {
+          schema: { name: 'ganglior.node-export', node: 'ECGDex' },
+          recording: { startEpochMs: t0 },
+          ganglior_events: stamps.map(function (sv) {
+            return { t: sv, impulse: 'autonomic_surge', node: 'ECGDex', conf: 0.9 };
+          })
+        };
+      }
+      function dropsIn(out) {
+        return (out.warnings || []).filter(function (w) {
+          return /no-stamp/.test(w);
+        }).length;
+      }
+      var mixed = I.normalizeFile(envOf(['22:00:10', 'not-a-stamp', '22:00:30']), 'ecgdex_unstamped_night.json');
+      var mRec = mixed.recs[0];
+      T.eq('A3 · the two readable stamps become events', mRec && mRec.nEvents, 2);
+      T.eq('A3 · …and the unreadable one is COUNTED, never silently gone', mRec && mRec.nEventsDropped && mRec.nEventsDropped.total, 1);
+      T.eq('A3 · …under its own named reason', mRec && mRec.nEventsDropped && mRec.nEventsDropped.reason, 'no-stamp');
+      T.eq('A3 · the file raises exactly one warning for the drop', dropsIn(mixed), 1);
+      // A clean file publishes the key as 0, so no reader branches on its presence.
+      var clean = I.normalizeFile(envOf(['22:00:10', '22:00:30']), 'ecgdex_clean_night.json');
+      T.eq('A3 · a clean file counts 0 drops, and the key is still there', clean.recs[0] && clean.recs[0].nEventsDropped && clean.recs[0].nEventsDropped.total, 0);
+      T.eq('A3 · …and it raises no drop warning', dropsIn(clean), 0);
+
+      function rec(node, evs, summary) {
+        return { node: node, t0Ms: t0, endMs: t0 + 8 * H, dateUnknown: false, offsetMin: null, events: evs, nEvents: evs.length, summary: summary || {}, series: {} };
+      }
+      function desat(t) {
+        return { tMs: t, t: 'x', impulse: 'spo2_desaturation', node: 'OxyDex', conf: 0.9, meta: { depth: 5, durSec: 20 } };
+      }
+      function surge(t) {
+        return { tMs: t, t: 'x', impulse: 'autonomic_surge', node: 'ECGDex', conf: 0.9 };
+      }
+      var ds = [],
+        sg = [];
+      for (i = 0; i < 12; i++) {
+        ds.push(desat(t0 + i * 600000));
+        sg.push(surge(t0 + i * 600000 + 3000));
+      }
+      // An ECGDex record that watched the SAME night and found no surge at all.
+      var noSurge = RF([rec('OxyDex', ds), rec('ECGDex', [])], {}).apnea;
+      T.eq('A1 · 12 desats beside 0 surges refuse the index — null, never 0/h', noSurge.confirmedAHI, null);
+      T.eq('A1 · …and the refusal names the pool that was empty', noSurge.confirmedAHIReason, 'no-surge-population');
+      T.eq('A1 · …so the card may not report it', noSurge.confirmedAHIReportable, false);
+      // The device reconciliation keeps the device figure and refuses to reconcile against a refusal.
+      var withCpap = RF([rec('OxyDex', ds), rec('ECGDex', []), rec('CPAPDex', [], { residualAHI: 4.2, therapyHours: 8 })], {}).apnea;
+      var aa = withCpap.apneaAuthority;
+      T.eq('A1 · the device figure still stands on its own', aa && aa.ahi, 4.2);
+      T.eq('A1 · …but a refused index leaves the gap null', aa && aa.residualGap, null);
+      T.eq('A1 · …and the agreement verdict null, never "consistent"', aa && aa.agreement, null);
+      // THE CONTROL — a real population still publishes a number, so this is a fix and not a mute.
+      var fused = RF([rec('OxyDex', ds), rec('ECGDex', sg)], {}).apnea;
+      T.ok(
+        'A1 · a real desat\u27f7surge population still publishes a number with no reason',
+        fused.confirmedAHI != null && fused.confirmedAHIReason == null,
+        JSON.stringify({ ahi: fused.confirmedAHI, why: fused.confirmedAHIReason })
+      );
+    });
+
     group('round-2 survivors · MotionDex epoch count, scan budget, zero-rate fallback and the window floor', 'motiondex-dsp · round2-kill-legs', function (T) {
       var M = env.MOTIONDSP || env.MotionDex;
       if (!M || typeof M.actigraphy !== 'function' || typeof M.bodyPosition !== 'function') {

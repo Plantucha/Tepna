@@ -298,10 +298,18 @@ function _eventsFromEnvelope(json, node) {
     if (abs.length) t0Ms = Math.min.apply(null, abs);
   }
   var events = [];
+  /* ∅ A3 (Tern batch 73) — a stampless event left this loop with no record of the drop, so a file
+     carrying three desats read as a node with 0 events and no surface said why. Count the drops here
+     and carry the count onto the record. The count is a MEASUREMENT: 0 says this path read every
+     event in the envelope, and an ABSENT count says no adapter counted, which is not the same claim. */
+  var nDropped = 0;
   for (var i = 0; i < raw.length; i++) {
     var e = raw[i] || {};
     var tMs = reconstructEventTMs(e, t0Ms);
-    if (tMs == null) continue;
+    if (tMs == null) {
+      nDropped++;
+      continue;
+    }
     events.push({
       tMs: tMs,
       t: e.t || fmtClockS(tMs),
@@ -315,7 +323,7 @@ function _eventsFromEnvelope(json, node) {
   events.sort(function (a, b) {
     return a.tMs - b.tMs;
   });
-  return { t0Ms: t0Ms, events: events };
+  return { t0Ms: t0Ms, events: events, nDropped: nDropped };
 }
 
 /* ── THE NODE'S RECORDED-SEAM CHANNEL, READ AT THE FUSION BOUNDARY (board finding #3933, brief
@@ -901,6 +909,10 @@ function adaptEnvelopeNode(json, node, filename) {
       series: seriesOut,
       summary: summary,
       nEvents: events.length,
+      /* ∅ A3 — the stampless drops this adapter MEASURED, with the only cause this path has.
+         `total: 0` says the adapter read every event in the envelope. A record from an adapter that
+         never counted publishes `null` here, and an unknown count is not a zero. */
+      nEventsDropped: { total: r.nDropped, reason: 'no-stamp' },
       // P8/kernel: carry the source build's physiology-kernel stamp so the fusion can
       // detect a node built against a DIFFERENT rulebook (cross-deployment drift).
       kernelHash: _kernelHash(json.kernel),
@@ -1218,10 +1230,14 @@ function adaptOxyDex(json, filename) {
   // ONCE, then bucket each event to exactly one night (the latest-starting night whose [t0Ms,endMs]
   // window contains its tMs) so a multi-night export can't double-count an event across nights.
   var _topT0 = json && !Array.isArray(json) && json.recording && json.recording.startEpochMs != null ? json.recording.startEpochMs : null;
-  var _topEvents =
+  /* ∅ A3 — keep the whole envelope read, not just its events. The drops on this path belong to the
+     FILE, because the per-night buckets below slice an already-parsed list and no night owns them. */
+  var _topEnv =
     json && !Array.isArray(json) && Array.isArray(json.ganglior_events) && json.ganglior_events.length
-      ? _eventsFromEnvelope({ ganglior_events: json.ganglior_events, startEpochMs: _topT0 }, 'OxyDex').events
+      ? _eventsFromEnvelope({ ganglior_events: json.ganglior_events, startEpochMs: _topT0 }, 'OxyDex')
       : null;
+  var _topEvents = _topEnv ? _topEnv.events : null;
+  var _topDropped = _topEnv ? _topEnv.nDropped : null;
   var _eventBuckets = null;
   if (_topEvents) {
     var _wins = nights.map(function (nn) {
@@ -1278,6 +1294,10 @@ function adaptOxyDex(json, filename) {
     var endMs = t0Ms != null && durMs != null ? t0Ms + durMs : null;
     var events = [];
     var _undated = 0;
+    /* ∅ A3 — `null` until a path that counts runs. The bucketed top-level path below slices an
+       already-parsed list, so this night cannot own that file's drops, and the honest answer there
+       stays unknown. */
+    var _nDropped = null;
     // 0) v2.0 envelope: this night's slice of the authoritative top-level ganglior_events[]
     if (_topEvents) {
       events = (_eventBuckets[ni] || []).slice();
@@ -1285,6 +1305,7 @@ function adaptOxyDex(json, filename) {
     } else if (Array.isArray(n.ganglior_events) && n.ganglior_events.length) {
       var rr = _eventsFromEnvelope({ ganglior_events: n.ganglior_events, startEpochMs: t0Ms }, 'OxyDex');
       events = rr.events;
+      _nDropped = rr.nDropped;
     } else {
       // 2) synthesize desaturation events from the desat profile
       var dp = n.desatProfile || n.desat || null;
@@ -1444,6 +1465,11 @@ function adaptOxyDex(json, filename) {
          (oxydex-app.js `_aCov`), so the top-level read is single-night only. */
       coverage: n.coverage || (nights.length === 1 && json && !Array.isArray(json) && json.recording && json.recording.coverage) || null,
       nEvents: events.length,
+      /* ∅ A3 — the per-night envelope count first, then the file-level count the bucketed path
+         measured. `perFile: true` says the number describes the FILE, so a reader and the warning
+         builder count it once. `null` says no path here counted, and branch 2 publishes its own
+         `summary.undatedEvents` instead. */
+      nEventsDropped: _nDropped != null ? { total: _nDropped, reason: 'no-stamp' } : _topDropped != null ? { total: _topDropped, reason: 'no-stamp', perFile: true } : null,
       raw: n,
       _src: filename
     });
@@ -1468,6 +1494,24 @@ var MULTI_CARRIERS = [
   { key: 'recordings', flag: 'multiRecording' },
   { key: 'sessions', flag: 'multiSession' }
 ];
+
+/* ∅ A3 — ONE WARNING PER FILE, from the counts the adapters measured. A reader who sees a node with
+   0 events must also see that the file HELD events this path could not place. A `null` count is an
+   adapter that never counted, and it raises no warning: an unknown count is not a zero. */
+function _dropWarnings(recs, filename) {
+  var tot = 0,
+    perFile = 0;
+  for (var i = 0; i < (recs || []).length; i++) {
+    var d = recs[i] && recs[i].nEventsDropped;
+    if (!d || typeof d.total !== 'number' || !isFinite(d.total)) continue;
+    // a perFile count describes the whole file and rides on every record of it, so take it once
+    if (d.perFile) perFile = Math.max(perFile, d.total);
+    else tot += d.total;
+  }
+  tot += perFile;
+  if (!tot) return [];
+  return ['"' + (filename || 'file') + '" — ' + tot + ' event' + (tot === 1 ? '' : 's') + ' carried no usable stamp, so the fusion never saw ' + (tot === 1 ? 'it' : 'them') + ' (no-stamp)'];
+}
 
 /* ── Top-level normalize: returns { recs:[NodeRec], warnings:[] } ──────────── */
 function normalizeFile(json, filename) {
@@ -1519,7 +1563,8 @@ function normalizeFile(json, filename) {
   }
   try {
     if (node === 'OxyDex' && (Array.isArray(json) || json.desatProfile || json.hr_spikes || json.nights)) {
-      return { recs: adaptOxyDex(json, filename), warnings: warnings };
+      var _oxyRecs = adaptOxyDex(json, filename);
+      return { recs: _oxyRecs, warnings: warnings.concat(_dropWarnings(_oxyRecs, filename)) };
     }
     // §2 (DEEP-AUDIT-2026-07-14): a MULTI-NIGHT wrapper carries its per-night node-exports under
     // nights[] and NO top-level recording / ganglior_events / metrics. Only OxyDex (above) unwrapped
@@ -1563,12 +1608,13 @@ function normalizeFile(json, filename) {
           warnings: warnings.concat(['"' + (filename || 'file') + '" — ' + node + ' multi-record export (' + _carrier.key + '[' + _list.length + ']) yielded no usable records'])
         };
       }
-      return { recs: mnRecs, warnings: warnings };
+      return { recs: mnRecs, warnings: warnings.concat(_dropWarnings(mnRecs, filename)) };
     }
     if (node === 'Unknown' && !json.ganglior_events && !json.events && !json.fascia_events) {
       return { recs: [], warnings: warnings.concat(['"' + (filename || 'file') + '" — unrecognized format, no events found; skipped']) };
     }
-    return { recs: adaptEnvelopeNode(json, node, filename), warnings: warnings };
+    var _envOut = adaptEnvelopeNode(json, node, filename);
+    return { recs: _envOut, warnings: warnings.concat(_dropWarnings(_envOut, filename)) };
   } catch (err) {
     return { recs: [], warnings: warnings.concat(['"' + (filename || 'file') + '" — parse error: ' + err.message]) };
   }
@@ -2245,6 +2291,9 @@ function fuseApneaEvents(recs, dtMs, gate) {
     return {
       findings: [],
       confirmedAHI: null,
+      /* ∅ A1 (Tern batch 73) — a null index says WHY on every path, so the card and the KPI can
+         explain the dash instead of printing a 0 or inventing a verdict. */
+      confirmedAHIReason: 'no-overlap',
       confirmedAHIReportable: false,
       // Same key on this path as on the fused one, so a reader never branches on its presence.
       contributions: null,
@@ -2525,7 +2574,17 @@ function fuseApneaEvents(recs, dtMs, gate) {
   }
 
   // AHI over the *union* hours; keep 2 decimals so a real but low index isn't rounded to 0.
-  var ahi = totHrs > 0 ? +(nConf / totHrs).toFixed(2) : null;
+  /* ∅ A1 — a 0 over an EMPTY SURGE POOL is not a measured index. With no surge in the union nothing
+     could confirm a desat, so the matcher examined no candidate pair at all, and the honest answer is
+     `null` with the reason. A 0 over a REAL pool stays a measured zero: the pairs existed and none
+     held. The desat side is deliberately NOT a refusal reason here, because a night with surges and
+     no desat measured an index of 0 against a real population. */
+  var _ahiReason = !(totHrs > 0) ? 'no-overlap' : surges.length === 0 ? 'no-surge-population' : null;
+  var ahi = _ahiReason == null ? +(nConf / totHrs).toFixed(2) : null;
+  /* ∅ A1 — one reportability answer, read by the return field below AND by the device
+     reconciliation. An index that does not clear the chance null is not a figure to reconcile
+     against a device, so the reconciliation takes `null` and its gap and verdict go with it. */
+  var _ahiReportable = !belowChance && nConf > 0;
   /* VERDICT-CONTRIBUTIONS §1 — attribution rides WITH the figure rather than at one call site, so
      the golden builder, the suite and `runFusion` cannot drift on whether it was attached.
      `_noAttribution` is set only by the reduced runs below; it suppresses the recursion and nothing
@@ -2534,7 +2593,8 @@ function fuseApneaEvents(recs, dtMs, gate) {
   return {
     findings: findings,
     confirmedAHI: ahi,
-    confirmedAHIReportable: !belowChance && nConf > 0,
+    confirmedAHIReason: _ahiReason,
+    confirmedAHIReportable: _ahiReportable,
     contributions: contributions,
     overlapHours: +totHrs.toFixed(2),
     /* WHAT THAT DENOMINATOR IS (INTEGRATOR-GAP-AWARE-OVERLAP §6 — "the fusion export publishes the
@@ -2544,7 +2604,7 @@ function fuseApneaEvents(recs, dtMs, gate) {
        moved it, and count the segments. `basis:'envelope'` means no node declared coverage — the two
        hours figures are then equal by construction, which is itself the honest statement. */
     overlapCoverage: _overlapCoverage(oxy, cardiac, _u, totHrs),
-    apneaAuthority: _deviceScoredAuthority(recs, ahi),
+    apneaAuthority: _deviceScoredAuthority(recs, _ahiReportable ? ahi : null),
     desatObserver: desatObserver,
     matched: { desat: nConf, surge: nConf },
     total: { desat: desats.length, surge: surges.length },
@@ -2643,7 +2703,11 @@ function apneaIndexContributions(recs, dtMs, gate, confirmedIndex) {
         key: 'node.' + n,
         share: null,
         delta: null,
-        reason: red ? 'reduced-bus-no-overlap' : 'reduced-bus-unfusable'
+        /* ∅ (IR-1) — THE REDUCED RUN SAYS WHY IT REFUSED, and this block may not borrow a reason
+           it never measured. Until A1 the only null here came from a bus with no overlap, so the
+           flat label read true by accident. A bus that still overlaps and holds no surge refuses
+           too, and `reduced-bus-no-overlap` would have named the wrong cause for it. */
+        reason: red ? 'reduced-bus-' + (red.confirmedAHIReason || 'refused') : 'reduced-bus-unfusable'
       };
     // Both operands carry 2 decimals, so this is the exact difference, not a display rounding.
     return { key: 'node.' + n, share: null, delta: +(confirmedIndex - val).toFixed(2) };
