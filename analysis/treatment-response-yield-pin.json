@@ -32,7 +32,7 @@
       "kernel-constants.js": "0050ad3f9dc7",
       "clock.js": "e6efbc5a6dea",
       "clock-seam.js": "2f0de1c7c5c7",
-      "pulsedex-dsp.js": "6cac449289f9"
+      "pulsedex-dsp.js": "fec9defe55cc"
     }
   },
   "yield": {
@@ -557,11 +557,18 @@
       "old": "b8aa5028bb86",
       "new": "8dab31b50487",
       "reason": "Tern batch 56 B6 (Kestrel #11476): buildFlags pushes NOT_FULLY_ASSESSED with the measured share when fewer than half of the rows hold a finite SpO2, and buildImpression replaces \"Clean night\" with \"Not fully assessed\" and names the share. THE COUNTS DID NOT CHANGE: the paper-scale re-cut (`analysis-rerun.mjs --only treatment-response-analysis.html --paper-scale`, 560.9 s) reports 233 tx / 239 flat over the same 900/900 selection from 18291 seeds. No detector reads buildFlags or buildImpression."
+    },
+    {
+      "date": "2026-12-02",
+      "file": "pulsedex-dsp.js",
+      "old": "6cac449289f9",
+      "new": "fec9defe55cc",
+      "reason": "Tern batch 57 row B1 (unit PU-1): `artifactClean` now measures its longest run of flagged beats and reports it beside the width of its own median pool, and `pdComputeResult` refuses `sdnn`, `rmssd`, `pnn50` and the Poincare pair under the reason `ectopic-run` when one run fills that pool. THE COUNTS DID NOT CHANGE: the paper-scale re-cut on the REBASED tree, which already carries main's oxydex-dsp.js move of the note above (`analysis-rerun.mjs --only treatment-response-analysis.html --paper-scale`, 464.6 s), reports 233 tx / 239 flat over the same 900/900 selection from 18291 seeds, target FILLED. Those are the counts the pin held before either move. Expected, and this re-cut is what proves it rather than the argument: the refusal is reachable only when 11 consecutive intervals are flagged, and the synthetic cohort the detector reads carries no such run. The largest run in the shipped PulseDex goldens measures 2 beats, which refuses nothing."
     }
   ],
-  "measuredAt": "2026-12-02T18:46:54.569Z",
+  "measuredAt": "2026-12-03T00:37:45.628Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "e2d5f2eb4"
+    "commit": "b812ae759"
   }
 }
