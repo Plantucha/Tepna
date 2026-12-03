@@ -146118,7 +146118,10 @@
             ['clock.js', 'dex-escape.js', 'kernel-constants.js', 'metric-registry.js', 'integrator-dsp.js', 'integrator-render.js'],
             {},
             {
-              'integrator-render.js': ['window.IntegratorRender = {', 'window.__IR_T = { renderKPIs: renderKPIs, renderTimeline: renderTimeline, tchBars: tchBars }; window.IntegratorRender = {']
+              'integrator-render.js': [
+                'window.IntegratorRender = {',
+                'window.__IR_T = { renderKPIs: renderKPIs, renderTimeline: renderTimeline, tchBars: tchBars, renderFindings: renderFindings, renderTable: renderTable }; window.IntegratorRender = {'
+              ]
             }
           );
         } catch (e) {
@@ -146200,6 +146203,190 @@
           T.eq('integrator R8 · the zoom reaches 8x and stops there', zval.textContent, '8.0×');
           var tb = I.sb.__IR_T.tchBars({ tch: { sigma2: { a: 4, b: 9 } } }, 'x');
           T.ok('integrator R7 · a variance with no published SD is drawn as its square root (3.0 above 2.0, not 9.0 and 4.0)', /3\.0<\/span>[^]*2\.0<\/span>/.test(tb), tb.replace(/<[^>]+>/g, '|'));
+
+          /* ── IR-4 · Tern batch 127 F1/F2/F3 + Tern batch 93 F1/F2/F3/F4/N1 ────────────────
+             Eight absence defects in one render file. Each leg below drives the real function in
+             the DOM-stub realm and reads the markup, so a future edit that re-prints an absence as
+             a figure reds here rather than on the page. */
+
+          // F1 (batch 127) — a rate needs BOTH of its counts, and 0 % is a real measurement.
+          var dmTile = function (apnea) {
+            kpis(apnea);
+            var m = /Desat match rate<\/div><div class="kpi-val">([^<]*)<\/div><div class="kpi-sub">([^<]*)</.exec(I.doc.els.kpiStrip.innerHTML);
+            return m ? { val: m[1], sub: m[2] } : null;
+          };
+          var dmNum = dmTile({ matched: { desat: null }, total: { desat: 2 } });
+          T.eq('integrator F1 · a desat match rate whose NUMERATOR is absent prints a dash, not 0 %', dmNum && dmNum.val, '\u2014');
+          T.ok('integrator F1 · …and the sub-line names the count that is absent', !!dmNum && /unmeasured \u2014 matched count absent/.test(dmNum.sub), dmNum && dmNum.sub);
+          var dmDen = dmTile({ matched: { desat: 1 }, total: { desat: null } });
+          T.eq('integrator F1 · an absent DENOMINATOR prints the same dash', dmDen && dmDen.val, '\u2014');
+          T.ok('integrator F1 · …and names the total instead', !!dmDen && /total count absent/.test(dmDen.sub), dmDen && dmDen.sub);
+          var dmZero = dmTile({ matched: { desat: 0 }, total: { desat: 2 } });
+          T.eq('integrator F1 control · a MEASURED 0 of 2 is a real rate and keeps its figure', dmZero && dmZero.val, '0%');
+          T.eq('integrator F1 control · …over the counted sub-line', dmZero && dmZero.sub, '0/2 desats paired');
+
+          // F3 (batch 127) — a declared window is drawn, however short.
+          var winBar = function (rec) {
+            I.sb.__IR_T.renderTimeline([rec], {});
+            var m = /<line x1="([\d.]+)" y1="[\d.]+" x2="([\d.]+)" y2="[\d.]+" stroke="[^"]*" stroke-opacity="\.18"/.exec(I.doc.els.timeline.innerHTML);
+            return m ? [parseFloat(m[1]), parseFloat(m[2])] : null;
+          };
+          var wb0 = winBar(rec0);
+          T.ok('integrator F3 · a window declared with zero length still draws a bar, floored at one unit', !!wb0 && wb0[1] > wb0[0], JSON.stringify(wb0));
+          var wbT = winBar(recTick);
+          T.ok('integrator F3 control · a one-hour window draws the full lane, not the floor', !!wbT && wbT[1] - wbT[0] > 50, JSON.stringify(wbT));
+
+          // F2 (batch 127) — the legend and the hint name only what the chart drew.
+          var tlFind = function (fs) {
+            I.sb.__IR_T.renderTimeline([recTick], { findings: fs });
+            return I.doc.els.timeline.innerHTML;
+          };
+          var tlNoStamp = tlFind([{ type: 'confirmed_apnea_event', tMs: null }]);
+          T.ok(
+            'integrator F2 · a STAMPLESS confirmed event draws no band, so the legend names no key',
+            tlNoStamp.indexOf('confirmed apnea</span>') < 0,
+            (tlNoStamp.match(/tl-band/g) || []).length + ' band element(s)'
+          );
+          T.ok(
+            'integrator F2 · …and the hint sends nobody to click a marker the axis never carried',
+            tlNoStamp.indexOf('click a red apnea marker') < 0,
+            tlNoStamp.indexOf('tl-zoom-hint') >= 0 ? 'hint present' : 'no hint at all'
+          );
+          var tlStamped = tlFind([{ type: 'confirmed_apnea_event', tMs: Date.UTC(2026, 0, 1, 22, 30, 0) }]);
+          T.ok(
+            'integrator F2 control · a stamped event draws the band, the key and the hint together',
+            tlStamped.indexOf('confirmed apnea</span>') >= 0 && tlStamped.indexOf('click a red apnea marker') >= 0,
+            (tlStamped.match(/tl-band/g) || []).length + ' band element(s)'
+          );
+
+          // F4 (batch 93) — an uncounted corroboration is not zero and not the word null.
+          var pbTile = function (n) {
+            I.sb.__IR_T.renderKPIs({ anyOverlap: true, periodicBreathing: { blocks: [{ nObservers: n, observerNodes: ['OxyDex', 'ECGDex'] }] } });
+            var m = /Periodic breathing<\/div><div class="kpi-val">([^<]*)</.exec(I.doc.els.kpiStrip.innerHTML);
+            return m ? m[1] : 'no-tile';
+          };
+          T.eq('integrator batch93 F4 · an UNCOUNTED corroboration prints a dash, never the word null', pbTile(null), '\u2014');
+          T.eq('integrator batch93 F4 control · a counted pair prints its figure', pbTile(2), '2');
+
+          // F3 (batch 93) — Math.sqrt(null) is 0, and 0 is a legal sigma.
+          var tchRows = function (html) {
+            return html
+              .split('<div class="tch-row')
+              .slice(1)
+              .map(function (r) {
+                var n = /class="tch-node"[^>]*>([^<]*)</.exec(r);
+                var w = /width:(\d+)%/.exec(r);
+                var v = /class="tch-val mono">([^<]*)</.exec(r);
+                return { node: n ? n[1] : null, pct: w ? Number(w[1]) : null, val: v ? v[1] : null };
+              });
+          };
+          var trN = tchRows(I.sb.__IR_T.tchBars({ tch: { sigma2: { a: null, b: 9 } } }, 'x'));
+          T.eq(
+            'integrator batch93 F3 · a variance the hat could not solve sorts LAST, behind every solved sensor',
+            trN.map(function (r) {
+              return r.node;
+            }),
+            ['b', 'a']
+          );
+          T.eq('integrator batch93 F3 · …and draws no bar at all, rather than a floored 4 %', trN[1] && trN[1].pct, 0);
+          T.ok(
+            'integrator batch93 F3 · …and its value cell reads a dash, never 0.0',
+            !!trN[1] && trN[1].val.indexOf('0.0') < 0 && trN[1].val.indexOf('\u2014') >= 0,
+            trN[1] && JSON.stringify(trN[1].val)
+          );
+          T.eq('integrator batch93 F3 · …so the SOLVED sensor owns the scale and sqrt(9) fills the bar', trN[0] && trN[0].pct, 100);
+          var trC = tchRows(I.sb.__IR_T.tchBars({ tch: { sigma2: { a: 4, b: 9 } } }, 'x'));
+          T.eq('integrator batch93 F3 control · two solved variances scale against each other', [trC[0].pct, trC[1].pct], [100, 67]);
+
+          // F2 (batch 93) — the fifth column holds the note, so it is headed Note.
+          I.sb.__IR_T.renderTable({ findings: [{ tMs: Date.UTC(2026, 0, 1, 23, 0, 0), type: 'staging_disagreement', conf: null, nodes: ['ECGDex'], note: 'REM differs' }] });
+          var thead = I.doc.els.findTable.innerHTML;
+          T.ok(
+            'integrator batch93 F2 · the fifth column is headed Note, because the cell it labels holds the note',
+            thead.indexOf('<th>Note</th>') >= 0 && thead.indexOf('<th>Evidence</th>') < 0,
+            (thead.match(/<th>[^<]*<\/th>/g) || []).join(' ')
+          );
+          T.ok(
+            'integrator batch93 F2 control · the graded disc still leads the Type cell',
+            /<td>(<span class="ev |<span class="ev-)/.test(thead) || thead.indexOf('class="ev ev-') >= 0,
+            thead.slice(thead.indexOf('<tbody>'), thead.indexOf('<tbody>') + 220)
+          );
+
+          // F1 + N1 (batch 93) — every graded finding earns a card, and a tag names the node that answered.
+          var fnd = function (fusion) {
+            I.sb.__IR_T.renderFindings(fusion);
+            return I.doc.els.findings.innerHTML;
+          };
+          var hStag = fnd({ anyOverlap: true, findings: [{ type: 'staging_disagreement', tMs: Date.UTC(2026, 0, 1, 23, 0, 0), nodes: ['ECGDex', 'EEGDex'], note: 'REM differs by 41 %' }] });
+          T.ok('integrator batch93 F1 · a staging disagreement earns a card of its own', hStag.indexOf('Staging disagreement') >= 0, hStag.replace(/<[^>]+>/g, '|').slice(0, 200));
+          T.ok(
+            'integrator batch93 F1 · …so the empty state no longer declares no findings over a fusion that holds one',
+            hStag.indexOf('No findings') < 0 && hStag.indexOf('No events to fuse') < 0,
+            hStag.replace(/<[^>]+>/g, '|').slice(0, 200)
+          );
+          T.ok(
+            'integrator batch93 F1 · …and the card carries the graded disc the table already printed',
+            hStag.indexOf('class="fc-ev"') >= 0 && /class="ev ev-[a-z]+/.test(hStag),
+            (hStag.match(/ev-[a-z]+/g) || []).join(' ')
+          );
+          var hWake = fnd({ anyOverlap: true, findings: [{ type: 'sleep_wake_unreconciled', tMs: null, nodes: ['OxyDex'], note: 'no comparable window' }] });
+          T.ok(
+            'integrator batch93 F1 · a STAMPLESS row earns a card whose clock states no stamp',
+            hWake.indexOf('Sleep and wake unreconciled') >= 0 && hWake.indexOf('no stamp') >= 0,
+            hWake.replace(/<[^>]+>/g, '|').slice(0, 200)
+          );
+          var hBlock = fnd({ anyOverlap: true, findings: [{ type: 'confirmed_apnea_event', tMs: 1 }] });
+          T.ok('integrator batch93 F1 control · a type the blocks above already draw earns NO second card', hBlock.indexOf('finding-card') < 0, hBlock.replace(/<[^>]+>/g, '|').slice(0, 160));
+
+          var cardTags = function (html, title) {
+            var i = html.indexOf(title);
+            if (i < 0) return 'no-card:' + title;
+            var m = /<div class="fc-tags">([\s\S]*?)<\/div>/.exec(html.slice(i));
+            if (!m) return 'no-tags';
+            return (m[1].match(/class="fc-tag"[^>]*>([^<]*)</g) || []).map(function (t) {
+              return t.replace(/.*>/, '').replace(/<$/, '');
+            });
+          };
+          var apFus = function (findings) {
+            return {
+              anyOverlap: true,
+              findings: [],
+              matchWindow: { leadMaxSec: 30, trailMaxSec: 30 },
+              apnea: {
+                findings: findings,
+                overlapHours: 4,
+                confirmedAHI: 5,
+                confirmedAHIReportable: true,
+                matched: { desat: 1, surge: 1 },
+                total: { desat: 2, surge: 2 },
+                unmatched: { desat: [], surge: [] }
+              }
+            };
+          };
+          T.eq(
+            'integrator N1 · the apnea card tags the nodes its OWN findings name, never a literal pair',
+            cardTags(fnd(apFus([{ nodes: ['OxyDex', 'PpgDex'] }, { nodes: ['OxyDex', 'PpgDex'] }])), 'Confirmed apnea events'),
+            ['OxyDex', 'PpgDex']
+          );
+          T.eq('integrator N1 control · an ECGDex night still reads the pair it measured', cardTags(fnd(apFus([{ nodes: ['OxyDex', 'ECGDex'] }])), 'Confirmed apnea events'), ['OxyDex', 'ECGDex']);
+          T.eq('integrator N1 · a card over NO finding names nobody', cardTags(fnd(apFus([])), 'Confirmed apnea events'), []);
+
+          /* N1 · `labelPositionalApnea` falls through THREE posture sources, so the card's tag
+             follows `postureSource` rather than a literal. The last leg pins the source vocabulary
+             against the DSP, so a fourth source reds here instead of drawing a wrong node. */
+          var posFus = function (src) {
+            return { anyOverlap: true, findings: [], positional: { available: true, positional: true, supineRate: 0.8, postureSource: src, note: 'provisional' } };
+          };
+          T.eq('integrator N1 · a chest-strap placement tags ECGDex', cardTags(fnd(posFus('chest-acc')), 'Positional apnea'), ['ECGDex (ACC)']);
+          T.eq('integrator N1 · a MotionDex placement tags MotionDex, not the chest strap', cardTags(fnd(posFus('motion-acc')), 'Positional apnea'), ['MotionDex (IMU)']);
+          T.eq('integrator N1 · a limb-worn placement tags PpgDex', cardTags(fnd(posFus('limb-acc')), 'Positional apnea'), ['PpgDex (ACC)']);
+          T.eq(
+            'integrator N1 · a block with no posture source names nobody',
+            cardTags(fnd({ anyOverlap: true, findings: [], positional: { available: false, positional: null, note: 'none' } }), 'Positional apnea'),
+            []
+          );
+          var iDsp = fs.readFileSync(require('path').resolve('integrator-dsp.js'), 'utf8');
+          T.eq('integrator N1 · the DSP publishes exactly the three posture sources the tag map holds', (iDsp.match(/src = '(?:chest|motion|limb)-acc'/g) || []).length, 3);
         }
       }
     );
