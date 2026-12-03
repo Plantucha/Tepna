@@ -38,306 +38,428 @@
     "epochSec": 30,
     "hypnogram": [
       {
+        "epoch": 0,
         "tMs": 1767308400000,
         "stage": "wake",
-        "deepScore": 0
+        "deepScore": 0,
+        "absentReason": null
       },
       {
+        "epoch": 1,
         "tMs": 1767308430000,
         "stage": "wake",
-        "deepScore": 0
+        "deepScore": 0,
+        "absentReason": null
       },
       {
+        "epoch": 2,
         "tMs": 1767308460000,
         "stage": "wake",
-        "deepScore": 0
+        "deepScore": 0,
+        "absentReason": null
       },
       {
+        "epoch": 3,
         "tMs": 1767308490000,
         "stage": "wake",
-        "deepScore": 0
+        "deepScore": 0,
+        "absentReason": null
       },
       {
+        "epoch": 4,
         "tMs": 1767308520000,
         "stage": "wake",
-        "deepScore": 0
+        "deepScore": 0,
+        "absentReason": null
       },
       {
+        "epoch": 5,
         "tMs": 1767308550000,
         "stage": "wake",
-        "deepScore": 0
+        "deepScore": 0,
+        "absentReason": null
       },
       {
+        "epoch": 6,
         "tMs": 1767308580000,
         "stage": "wake",
-        "deepScore": 0
+        "deepScore": 0,
+        "absentReason": null
       },
       {
+        "epoch": 7,
         "tMs": 1767308610000,
         "stage": "wake",
-        "deepScore": 0
+        "deepScore": 0,
+        "absentReason": null
       },
       {
+        "epoch": 8,
         "tMs": 1767308640000,
         "stage": "wake",
-        "deepScore": 0
+        "deepScore": 0,
+        "absentReason": null
       },
       {
+        "epoch": 9,
         "tMs": 1767308670000,
         "stage": "wake",
-        "deepScore": 0
+        "deepScore": 0,
+        "absentReason": null
       },
       {
+        "epoch": 10,
         "tMs": 1767308700000,
         "stage": "wake",
-        "deepScore": 0
+        "deepScore": 0,
+        "absentReason": null
       },
       {
+        "epoch": 11,
         "tMs": 1767308730000,
         "stage": "wake",
-        "deepScore": 0
+        "deepScore": 0,
+        "absentReason": null
       },
       {
+        "epoch": 12,
         "tMs": 1767308760000,
         "stage": "REM",
-        "deepScore": 0
+        "deepScore": 0,
+        "absentReason": null
       },
       {
+        "epoch": 13,
         "tMs": 1767308790000,
         "stage": "REM",
-        "deepScore": 0.0005
+        "deepScore": 0.0005,
+        "absentReason": null
       },
       {
+        "epoch": 14,
         "tMs": 1767308820000,
         "stage": "wake",
-        "deepScore": 0.0072
+        "deepScore": 0.0072,
+        "absentReason": null
       },
       {
+        "epoch": 15,
         "tMs": 1767308850000,
         "stage": "wake",
-        "deepScore": 0.005
+        "deepScore": 0.005,
+        "absentReason": null
       },
       {
+        "epoch": 16,
         "tMs": 1767308880000,
         "stage": "wake",
-        "deepScore": 0.0037
+        "deepScore": 0.0037,
+        "absentReason": null
       },
       {
+        "epoch": 17,
         "tMs": 1767308910000,
         "stage": "wake",
-        "deepScore": 0.0043
+        "deepScore": 0.0043,
+        "absentReason": null
       },
       {
+        "epoch": 18,
         "tMs": 1767308940000,
         "stage": "wake",
-        "deepScore": 0.005
+        "deepScore": 0.005,
+        "absentReason": null
       },
       {
+        "epoch": 19,
         "tMs": 1767308970000,
         "stage": "wake",
-        "deepScore": 0.0042
+        "deepScore": 0.0042,
+        "absentReason": null
       },
       {
+        "epoch": 20,
         "tMs": 1767309000000,
         "stage": "wake",
-        "deepScore": 0.0045
+        "deepScore": 0.0045,
+        "absentReason": null
       },
       {
+        "epoch": 21,
         "tMs": 1767309030000,
         "stage": "wake",
-        "deepScore": 0.003
+        "deepScore": 0.003,
+        "absentReason": null
       },
       {
+        "epoch": 22,
         "tMs": 1767309060000,
         "stage": "wake",
-        "deepScore": 0
+        "deepScore": 0,
+        "absentReason": null
       },
       {
+        "epoch": 23,
         "tMs": 1767309090000,
         "stage": "light",
-        "deepScore": 0
+        "deepScore": 0,
+        "absentReason": null
       },
       {
+        "epoch": 24,
         "tMs": 1767309120000,
         "stage": "light",
-        "deepScore": 0
+        "deepScore": 0,
+        "absentReason": null
       },
       {
+        "epoch": 25,
         "tMs": 1767309150000,
         "stage": "REM",
-        "deepScore": 0
+        "deepScore": 0,
+        "absentReason": null
       },
       {
+        "epoch": 26,
         "tMs": 1767309180000,
         "stage": "REM",
-        "deepScore": 0
+        "deepScore": 0,
+        "absentReason": null
       },
       {
+        "epoch": 27,
         "tMs": 1767309210000,
         "stage": "REM",
-        "deepScore": 0
+        "deepScore": 0,
+        "absentReason": null
       },
       {
+        "epoch": 28,
         "tMs": 1767309240000,
         "stage": "REM",
-        "deepScore": 0
+        "deepScore": 0,
+        "absentReason": null
       },
       {
+        "epoch": 29,
         "tMs": 1767309270000,
         "stage": "REM",
-        "deepScore": 0
+        "deepScore": 0,
+        "absentReason": null
       },
       {
+        "epoch": 30,
         "tMs": 1767309300000,
         "stage": "REM",
-        "deepScore": 0
+        "deepScore": 0,
+        "absentReason": null
       },
       {
+        "epoch": 31,
         "tMs": 1767309330000,
         "stage": "REM",
-        "deepScore": 0
+        "deepScore": 0,
+        "absentReason": null
       },
       {
+        "epoch": 32,
         "tMs": 1767309360000,
         "stage": "REM",
-        "deepScore": 0
+        "deepScore": 0,
+        "absentReason": null
       },
       {
+        "epoch": 33,
         "tMs": 1767309390000,
         "stage": "REM",
-        "deepScore": 0
+        "deepScore": 0,
+        "absentReason": null
       },
       {
+        "epoch": 34,
         "tMs": 1767309420000,
         "stage": "REM",
-        "deepScore": 0
+        "deepScore": 0,
+        "absentReason": null
       },
       {
+        "epoch": 35,
         "tMs": 1767309450000,
         "stage": "REM",
-        "deepScore": 0.477
+        "deepScore": 0.477,
+        "absentReason": null
       },
       {
+        "epoch": 36,
         "tMs": 1767309480000,
         "stage": "wake",
-        "deepScore": 0.0229
+        "deepScore": 0.0229,
+        "absentReason": null
       },
       {
+        "epoch": 37,
         "tMs": 1767309510000,
         "stage": "wake",
-        "deepScore": 0
+        "deepScore": 0,
+        "absentReason": null
       },
       {
+        "epoch": 38,
         "tMs": 1767309540000,
         "stage": "wake",
-        "deepScore": 0
+        "deepScore": 0,
+        "absentReason": null
       },
       {
+        "epoch": 39,
         "tMs": 1767309570000,
         "stage": "wake",
-        "deepScore": 0
+        "deepScore": 0,
+        "absentReason": null
       },
       {
+        "epoch": 40,
         "tMs": 1767309600000,
         "stage": "wake",
-        "deepScore": 0
+        "deepScore": 0,
+        "absentReason": null
       },
       {
+        "epoch": 41,
         "tMs": 1767309630000,
         "stage": "wake",
-        "deepScore": 0
+        "deepScore": 0,
+        "absentReason": null
       },
       {
+        "epoch": 42,
         "tMs": 1767309660000,
         "stage": "wake",
-        "deepScore": 0
+        "deepScore": 0,
+        "absentReason": null
       },
       {
+        "epoch": 43,
         "tMs": 1767309690000,
         "stage": "wake",
-        "deepScore": 0
+        "deepScore": 0,
+        "absentReason": null
       },
       {
+        "epoch": 44,
         "tMs": 1767309720000,
         "stage": "wake",
-        "deepScore": 0
+        "deepScore": 0,
+        "absentReason": null
       },
       {
+        "epoch": 45,
         "tMs": 1767309750000,
         "stage": "wake",
-        "deepScore": 0
+        "deepScore": 0,
+        "absentReason": null
       },
       {
+        "epoch": 46,
         "tMs": 1767309780000,
         "stage": "wake",
-        "deepScore": 0
+        "deepScore": 0,
+        "absentReason": null
       },
       {
+        "epoch": 47,
         "tMs": 1767309810000,
         "stage": "wake",
-        "deepScore": 0
+        "deepScore": 0,
+        "absentReason": null
       },
       {
+        "epoch": 48,
         "tMs": 1767309840000,
         "stage": "REM",
-        "deepScore": 0.0002
+        "deepScore": 0.0002,
+        "absentReason": null
       },
       {
+        "epoch": 49,
         "tMs": 1767309870000,
         "stage": "REM",
-        "deepScore": 0
+        "deepScore": 0,
+        "absentReason": null
       },
       {
+        "epoch": 50,
         "tMs": 1767309900000,
         "stage": "REM",
-        "deepScore": 0
+        "deepScore": 0,
+        "absentReason": null
       },
       {
+        "epoch": 51,
         "tMs": 1767309930000,
         "stage": "REM",
-        "deepScore": 0
+        "deepScore": 0,
+        "absentReason": null
       },
       {
+        "epoch": 52,
         "tMs": 1767309960000,
         "stage": "REM",
-        "deepScore": 0
+        "deepScore": 0,
+        "absentReason": null
       },
       {
+        "epoch": 53,
         "tMs": 1767309990000,
         "stage": "REM",
-        "deepScore": 0
+        "deepScore": 0,
+        "absentReason": null
       },
       {
+        "epoch": 54,
         "tMs": 1767310020000,
         "stage": "REM",
-        "deepScore": 0
+        "deepScore": 0,
+        "absentReason": null
       },
       {
+        "epoch": 55,
         "tMs": 1767310050000,
         "stage": "REM",
-        "deepScore": 0
+        "deepScore": 0,
+        "absentReason": null
       },
       {
+        "epoch": 56,
         "tMs": 1767310080000,
         "stage": "REM",
-        "deepScore": 0
+        "deepScore": 0,
+        "absentReason": null
       },
       {
+        "epoch": 57,
         "tMs": 1767310110000,
         "stage": "REM",
-        "deepScore": 0
+        "deepScore": 0,
+        "absentReason": null
       },
       {
+        "epoch": 58,
         "tMs": 1767310140000,
         "stage": "REM",
-        "deepScore": 0
+        "deepScore": 0,
+        "absentReason": null
       },
       {
+        "epoch": 59,
         "tMs": 1767310170000,
         "stage": "REM",
-        "deepScore": 0
+        "deepScore": 0,
+        "absentReason": null
       }
     ],
+    "absentReasons": {},
+    "scoredEpochs": 60,
     "stageCounts": {
       "wake": 33,
       "light": 2,
@@ -415,6 +537,10 @@
     "analyzablePct": 100,
     "nUnscorable": 0,
     "nEpochs": 60,
+    "tailSec": 0,
+    "truncated": false,
+    "recordsRead": 1800,
+    "numRecords": 1800,
     "t0Reason": null,
     "channelRule": "first-eeg-label-in-header-order",
     "channelCandidates": [
