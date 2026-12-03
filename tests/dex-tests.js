@@ -37246,6 +37246,65 @@
       T.eq('B7 §∅ · a night with no motion column publishes null and names the reason', [nc.reason, nc.below90MovingPct, nc.nadirMoving], ['motion-column-absent', null, null]);
     });
 
+    /* OX-2 (Tern #11983 A1, A2) — `selfGateDesat` judged the ABSENT rows of a gap as evidence.
+       A1: `97 - null` read as a 97 %/s fall and dropped the event as `nonphysiologic-kinetics`.
+       A2: an absent row counted in the pulse window, so a 60 s gap dropped the event as `perfusion-collapse`.
+       Series: 97 % for 100 s, a 1 %/s glide to 92 %, back to 97 %, pulse 60 bpm throughout. */
+    group('OxyDex selfGateDesat — an absent SpO2 row is no fall and no dead pulse', 'oxydex-dsp · selfgate · absence', function (T) {
+      var _od5 = env.OxyDex || env.OxyDSP || env.OXYDSP;
+      var OB = (_od5 && _od5._bare) || _od5;
+      var sg = OB && OB.selfGateDesat;
+      if (typeof sg !== 'function') {
+        T.ok('OxyDex.selfGateDesat is reachable', false, 'not loaded — this group cannot run and must not read as a pass');
+        return;
+      }
+      var mk = function (gapFrom, gapTo) {
+        var s = [],
+          p = [];
+        for (var i = 0; i < 200; i++) {
+          var v = 97;
+          if (i >= 100 && i < 105) v = 97 - (i - 99);
+          else if (i >= 105 && i < 115) v = 92;
+          else if (i >= 115 && i < 120) v = 92 + (i - 114);
+          if (gapFrom != null && i >= gapFrom && i < gapTo) v = null;
+          s.push(v);
+          p.push(v == null && gapFrom != null ? null : 60);
+        }
+        return { s: s, p: p };
+      };
+      var ev = function () {
+        return { onset: 100, nadirIdx: 105, endIdx: 115, depth: 5, duration: 15 };
+      };
+      var ctl = mk(null, null);
+      var c = sg(ev(), ctl.p, ctl.s);
+      T.eq('control · a gentle glide with a valid pulse is not an artifact', c.artifact, false);
+      T.eq('control · no absent row, so no absent count is published', c.pulseWindowSpo2Absent, undefined);
+      /* A1 — one absent row on the leading edge. */
+      var a1 = mk(101, 102);
+      var r1 = sg(ev(), a1.p, a1.s);
+      T.eq('A1 · one absent row on the leading edge is not a 97 %/s cliff', r1.artifact, false);
+      T.ok('A1 · the fall rate stays at the measured 1 %/s', r1.fallRate <= 1.5, String(r1.fallRate));
+      /* A2 — a 60 s gap in the pulse window (the pulse is valid on the rows that exist). */
+      var a2 = mk(106, 168);
+      var r2 = sg(ev(), a2.p, a2.s);
+      T.eq('A2 · a 60 s gap is not perfusion collapse', r2.artifact, false);
+      T.eq('A2 · the absent rows are counted beside the window', r2.pulseWindowSpo2Absent > 0, true);
+      /* A real collapse still fires: the pulse is dead on the MEASURED rows. */
+      var dead = mk(null, null);
+      for (var i = 90; i <= 125; i++) dead.p[i] = null;
+      T.eq('CONTROL · a dead pulse on measured rows is still perfusion collapse', sg(ev(), dead.p, dead.s).reason, 'perfusion-collapse');
+      /* A real cliff still fires: measured rows, 97 → 80 in one second. */
+      var cliff = mk(null, null);
+      for (var j = 100; j < 115; j++) cliff.s[j] = 80;
+      T.eq('CONTROL · a measured 17 %/s cliff is still nonphysiologic', sg(ev(), cliff.p, cliff.s).reason, 'nonphysiologic-kinetics');
+      /* No measured row in the window: no verdict, never a collapse. */
+      var none = mk(null, null);
+      for (var q = 0; q < 200; q++) none.s[q] = null;
+      var rn = sg(ev(), none.p, none.s);
+      T.eq('§∅ · a window with no measured SpO2 has no pulse share', rn.pulseValid, null);
+      T.eq('§∅ · …and no perfusion verdict', rn.artifact, false);
+    });
+
     group('OxyDex CT — seconds derive from the stamps, and the 1 Hz case is unchanged', 'oxydex-dsp · math-correctness · clock · absence', function (T) {
       var B = (env.OxyDex && env.OxyDex._bare) || null;
       if (!B || typeof B.computeCTprecise !== 'function') {
