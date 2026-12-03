@@ -44559,7 +44559,7 @@
          setter: nothing can stub it there. The node lane runs this leg. */
       var dsc = Object.getOwnPropertyDescriptor(g, 'document');
       if (dsc && !dsc.writable && !dsc.set) {
-        T.skip('the render reads a stubbed document', 'the lane runs the render in a window whose document cannot be replaced');
+        T.skip('the render reads a stubbed document', 'Node lane only — the browser runs the render in a window whose document accepts no stub');
         return;
       }
       var els = {};
