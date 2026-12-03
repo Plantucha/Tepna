@@ -2982,7 +2982,9 @@
       T.eq('a 20-minute dip is too brief to be a compression low', dip(4, 200).compMin, 0);
       T.eq('a dip of exactly 150 minutes is still a compression low', dip(30, 200).compMin, 150);
 
-      /* G22 — a gap counts from two GAP cells. A single-cadence hole (one cell) is not a gap. */
+      /* G22 — a two-cell hole is one gap. Since GX-1 a hole of ONE cell is a gap too (the
+         single-cell leg is in the warmup-per-wear group); what this leg pins is that a run of
+         two is not counted twice. */
       var g22vals = flat(30, 120),
         g22t = [],
         t22 = Date.UTC(2026, 0, 1, 0, 0, 0);
@@ -58531,6 +58533,134 @@
        nearly the same level, the offsets come out [1, 0, -1], and at that size an operand swap, a
        dropped `Math.round` and a broken subtraction all look alike. At 90/110/130 the offsets are
        [+20, 0, -20] — signed, exact, and each one a different number from its negation. */
+    /* ════ ∅ · GX-1 · WARM-UP IS PER WEAR, AND A SUPPRESSED HOUR IS PUBLISHED, NOT ERASED ════
+       (unit GX-1, rows G1/G3/G5/G6 + A1/A2/A4/I1 from the GlucoDex absence report.)
+       The warm-up rule ran once, over the FIRST hour of the FILE, over numeric cells only. A
+       multi-wear export therefore tested one wear and trusted the rest: the second sensor's
+       opening hour was published as measured glucose, and a sensor whose opening hour reads
+       `Low` was never a candidate at all, because a censored cell carries no number to average.
+       Suppression also erased what it suppressed — the file's own `Low` census lived nowhere
+       after the pass, so "did the sensor report out-of-range readings?" answered 0 over a file
+       that held six. §∅: the suppressed cells are a measurement about the sensor, so they are
+       counted (`warmedOver`) beside the flags the grid carries (`outOfRange`). */
+    group('GlucoDex ∅ — warm-up per wear, the suppressed census, and the mean of nothing', 'glucodex-dsp · absence · warmup-per-wear', function (T) {
+      var G = env.GLUDSP || (env.GlucoDex && env.GlucoDex._bare) || env.GlucoDex;
+      if (!G || typeof G.analyze !== 'function') {
+        T.skip('GLUDSP.analyze available', 'GlucoDex not co-loaded in this runner');
+        return;
+      }
+      var M = 60000,
+        T0 = Date.UTC(2026, 0, 1, 0, 0, 0);
+      function flat(n, v) {
+        var a = [];
+        for (var i = 0; i < n; i++) a.push(v);
+        return a;
+      }
+      function frame(vals, cadMin) {
+        var tMs = [];
+        for (var i = 0; i < vals.length; i++) tMs.push(T0 + i * cadMin * M);
+        return { tMs: tMs, vMgdl: vals.slice(), unit: 'mg/dL', t0Ms: tMs[0] };
+      }
+      function csv(rows) {
+        return G.parseCSV(['Timestamp,Glucose'].concat(rows).join('\n'));
+      }
+      function row(min, cell) {
+        return new Date(T0 + min * M).toISOString().slice(0, 19) + ',' + cell;
+      }
+
+      /* A1 — the bound a warm-up hour has to fall under IS the hypoglycemia threshold (70), not
+         55. A sensor opening at 60 mg/dL and settling at 120 is the textbook warm-up artefact,
+         and the old bound published it as an hour of measured Level-1 hypoglycemia. */
+      var a1 = G.analyze(frame(flat(12, 60).concat(flat(36, 120)), 5), null, {});
+      T.eq('an opening hour at 60 mg/dL against a 120 plateau is warm-up', a1.warmupMin, 60);
+      T.eq('…suppressed on exactly one wear', a1.warmupWears, 1);
+      T.approx('…so none of the record reads as Level-1 hypoglycemia', a1.tir.tbr1, 0, 1e-9);
+
+      /* …and the climb test is what keeps a REAL opening-hour low: 60 → 70 is a 10 mg/dL settle,
+         far under the 25 the rule demands, so the hour stays measured. This leg is the one that
+         stops A1 from becoming a licence to erase every low first hour. */
+      var a1b = G.analyze(frame(flat(12, 60).concat(flat(36, 70)), 5), null, {});
+      T.eq('a 10 mg/dL settle is not warm-up, whatever the opening value', a1b.warmupMin, 0);
+      T.approx('…so the opening hour keeps its time-below share', a1b.tir.tbr1, 25, 1e-9);
+
+      /* G1 — the second wear. Wear 1 is a clean 120 plateau, a 2-hour hole ends it, and wear 2
+         opens at 50 and settles at 120. The file's first hour is wear 1's, so a file-first-hour
+         rule looks at a plateau, finds no artefact, and publishes wear 2's warm-up as glucose. */
+      var g1v = flat(36, 120).concat(flat(12, 50)).concat(flat(36, 120)),
+        g1t = [];
+      for (var i1 = 0; i1 < g1v.length; i1++) g1t.push(T0 + (i1 < 36 ? i1 * 5 : 175 + 120 + (i1 - 36) * 5) * M);
+      var g1 = G.analyze({ tMs: g1t, vMgdl: g1v, unit: 'mg/dL', t0Ms: g1t[0] }, null, {});
+      T.eq('the opening hour of the second wear is tested too', g1.warmupMin, 60);
+      T.eq('…and the pass reports which wear it fired on', g1.warmupWears, 1);
+      // 23 bridgeless cells lie between the two wears: the 120-min hole, less the cadence that carries
+      // the first cell of wear 2, is what the grid can count as missing.
+      T.eq('…and the hole between the wears is still gap time', g1.gapMin, 115);
+
+      /* A2 — a censored opening half-hour plus six 45 mg/dL cells IS warm-up, and the six `Low`
+         cells it overwrote are a fact about the sensor. `outOfRange` counts the flags the grid
+         carries after the pass, so it reads 0; `warmedOver` is where the file's census survives. */
+      var a2rows = [];
+      for (var k2 = 0; k2 < 6; k2++) a2rows.push(row(k2 * 5, 'Low'));
+      for (var k2b = 0; k2b < 6; k2b++) a2rows.push(row(30 + k2b * 5, '45'));
+      for (var k2c = 0; k2c < 36; k2c++) a2rows.push(row(60 + k2c * 5, '120'));
+      var a2 = G.analyze(csv(a2rows), null, {});
+      T.eq('a censored-then-45 opening hour is warm-up', a2.warmupMin, 60);
+      T.eq('…the grid carries no out-of-range cell afterwards', a2.outOfRange.below, 0);
+      T.eq('…and the six Low cells the pass overwrote are counted', a2.warmedOver.below, 6);
+      T.eq('…in minutes as well', a2.warmedOver.belowMin, 30);
+
+      /* G1 (censored arm) / I1 — a wear whose whole opening hour reads `Low` has no numeric cell
+         to average. The old pass needed a mean, so it either skipped the hour or (with the 999
+         sentinel) invented a glucose no sensor can report. The absence of a number is itself the
+         evidence: twelve censored cells and a 120 plateau after them is a warm-up hour. */
+      var g1crows = [];
+      for (var k3 = 0; k3 < 12; k3++) g1crows.push(row(k3 * 5, 'Low'));
+      for (var k3b = 0; k3b < 36; k3b++) g1crows.push(row(60 + k3b * 5, '120'));
+      var g1c = G.analyze(csv(g1crows), null, {});
+      T.eq('an all-censored opening hour is warm-up with no mean to compute', g1c.warmupMin, 60);
+      T.eq('…on one wear', g1c.warmupWears, 1);
+      T.eq('…and all twelve censored cells are published', g1c.warmedOver.below, 12);
+      T.eq('…leaving no out-of-range flag on the grid', g1c.outOfRange.below, 0);
+
+      /* A4 — the compression run is collected by VALUE, so a cell the grid bridged sits inside it.
+         Converting `FLAG.OK` alone left the bridged cell a gap, and `_ana` admits a bridged cell,
+         so the rejected artefact's own nadir survived into `min` and into the time-below share.
+         The record: a 120 plateau, a 30-min night dip to 50 with one missing row inside it. */
+      var a4v = flat(24, 120).concat(flat(6, 50)).concat(flat(24, 120)),
+        a4t = [],
+        a4vals = [];
+      for (var i4 = 0; i4 < a4v.length; i4++) {
+        if (i4 === 26) continue; // the row the sensor never sent; the grid bridges its cell
+        a4t.push(Date.UTC(2026, 0, 1, 1, 30, 0) + i4 * 5 * M);
+        a4vals.push(a4v[i4]);
+      }
+      var a4 = G.analyze({ tMs: a4t, vMgdl: a4vals, unit: 'mg/dL', t0Ms: a4t[0] }, null, {});
+      T.eq('the bridged cell inside the run is reclassified with it', a4.compMin, 30);
+      T.eq('…so it is no longer gap time', a4.gapMin, 0);
+      T.eq('…and the artefact nadir does not become the record minimum', a4.min, 120);
+      T.approx('…while a compression low is still ACTIVE time, which is what the note claims (G5)', a4.pctActive, 100, 1e-9);
+
+      /* G3 — a hole of ONE cell counted in `gapMin` and not in `gaps`, so a record of twelve
+         single-cell holes published `gaps: 0` beside an hour of gap minutes. The two fields
+         answer the same population now. */
+      var g3v = flat(30, 120),
+        g3t = [],
+        t3 = T0;
+      for (var i3 = 0; i3 < 30; i3++) {
+        g3t.push(t3);
+        t3 += (i3 === 14 ? 10 : 5) * M;
+      }
+      var g3 = G.analyze({ tMs: g3t, vMgdl: g3v, unit: 'mg/dL', t0Ms: g3t[0] }, null, {});
+      T.eq('a one-cell hole is one gap', g3.nGaps, 1);
+      T.eq('…and the same hole in minutes', g3.gapMin, 5);
+
+      /* G6 — the mean of no finite member is null. `0` is a glucose no sensor can report, and
+         `isFinite(0)` cannot tell it from a measured reading anywhere downstream. */
+      T.eq('the mean of an empty list is null, not 0 mg/dL', G._mean([]), null);
+      T.eq('…and a list with no finite member is the same absence', G._mean([NaN, Infinity]), null);
+      T.approx('…while a real list is unchanged', G._mean([120, 130]), 125, 1e-9);
+    });
+
     /* ════ ∅ · A WEAR'S LENGTH IS `cells × cadence`, AND THE CADENCE CAN BE NULL ════
        `clean` publishes `cadence: null` beside its reason when no inter-sample delta lands in
        (0,240) min. `detectSessions` then computed the wear's day count as `(e - s) * c.cadence`:
@@ -92816,8 +92946,15 @@
         })
       });
       T.eq('a record that opens on a Low starts at that Low', edge.recording.startEpochMs, T0);
-      T.eq('12 + 12 Low cells at the two ends are all on the grid', cellsOf(edge, 5).length, 24);
-      T.eq('…and 24/288 = 8.3 % is below 54', edge.glucose.tir.tbr2, 8.3);
+      /* GX-1 (A2 / G1) — the OPENING run is a wear warm-up now. A sensor whose first hour reads
+         `Low` with no numeric cell is the censored-opening artefact, and that hour used to reach
+         the panel as an hour of measured Level-2 hypoglycemia. The closing run is untouched: it
+         is not a wear boundary. Both ends are still on the grid, which is what this leg has
+         always been about, and the suppressed cells are counted rather than erased (§∅). */
+      T.eq('the closing Low run stays 12 out-of-range cells on the grid', cellsOf(edge, 5).length, 12);
+      T.eq('…and the published out-of-range census counts those 12 alone', edge.recording.outOfRange.below, 12);
+      T.eq('…and the census of what the suppression overwrote is published', edge.recording.warmedOver.below, 12);
+      T.eq('…so the time below 54 is 12/276 = 4.3 %, over the hours that remain', edge.glucose.tir.tbr2, 4.3);
 
       // ── a dip that leaves the range has no nadir, so the compression test must not run on its descent
       var dip = G.compute({
