@@ -758,6 +758,11 @@ function readSources() {
        entries or the scan reads nothing there — exactly the motiondex-dsp.js hole noted in that file. */
     'cohort-regression.js',
     'cohort-runner.html',
+    /* CR-1 F2 — the headless driver's gate is read as TEXT, because the driver needs `playwright`
+       and this checkout does not carry it. Listed in BOTH lanes; the browser lane's SOURCE_FILES
+       carries the same entry, or the F2 legs there read nothing and the group reds on its own
+       readability assertion instead of passing by silence. */
+    'tools/cohort-runner-headless.mjs',
     'clock.js',
     'sq-table.js',
     'clock-seam.js',

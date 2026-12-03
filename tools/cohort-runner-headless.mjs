@@ -51,7 +51,9 @@
  * ── ABSENCE IS NULL ─────────────────────────────────────────────────────────────────
  * A run that does not reach `N` scored patients writes no aggregate: the tool exits 1
  * and says what it reached. A partial cohort is a different population, never a
- * smaller one of the same.
+ * smaller one of the same. `RESULTS.length` counts RECORDS, and a refused patient has a
+ * record, so the gate reads `aggregate().counts.patients` as well. An all-fatal cohort
+ * holds N records and zero patients, and it writes no aggregate either.
  *
  * Usage:
  *   node tools/cohort-runner-headless.mjs --out <file.json> [--n 20000] [--lane fast]
@@ -194,6 +196,21 @@ if (state.scored !== N) {
 }
 
 const agg = await page.evaluate('aggregate()');
+
+/* ∅ Row CR-1 F2: gate on the aggregate this arm is about to carry. `state.scored` counts
+   every record the page produced, refusals included, so it reaches N on a cohort that
+   scored nobody. The population is the scored patients. */
+const scoredPatients = agg && agg.counts && typeof agg.counts.patients === 'number' ? agg.counts.patients : null;
+const refusedPatients = agg && agg.counts && typeof agg.counts.fatal === 'number' ? agg.counts.fatal : null;
+if (scoredPatients !== N || refusedPatients !== 0) {
+  console.error(
+    `the run holds ${state.scored} record(s) and scored ${scoredPatients} of ${N} patient(s), with ${refusedPatients} refused — a partial cohort is a different population, so no aggregate is written.`
+  );
+  if (consoleErrors.length) console.error(`page errors: ${consoleErrors.slice(0, 5).join(' | ')}`);
+  await browser.close();
+  process.exit(1);
+}
+
 await browser.close();
 
 const record = {
@@ -207,4 +224,6 @@ const record = {
   aggregate: agg
 };
 writeFileSync(OUT, `${JSON.stringify(record, null, 2)}\n`);
-console.log(`wrote ${OUT} · ${state.scored} patients · ${(record.wallMs / 60000).toFixed(1)} min · ${consoleErrors.length} page error(s)`);
+console.log(
+  `wrote ${OUT} · ${scoredPatients} scored patient(s) of ${state.scored} record(s) · ${refusedPatients} refused · ${(record.wallMs / 60000).toFixed(1)} min · ${consoleErrors.length} page error(s)`
+);

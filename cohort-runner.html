@@ -138,7 +138,7 @@
       <h2>Run progress <span class="tag" id="dexTag">dex —</span></h2>
       <div class="progress"><div id="progBar"></div></div>
       <div class="stat-row" style="margin-top:14px">
-        <div class="stat"><span class="v" id="sDone">0</span><span class="l">done / N</span></div>
+        <div class="stat"><span class="v" id="sDone">0</span><span class="l">scored / N</span></div>
         <div class="stat"><span class="v" id="sRate">0</span><span class="l">patients/s</span></div>
         <div class="stat"><span class="v" id="sEta">—</span><span class="l">eta</span></div>
         <div class="stat"><span class="v" id="sElapsed">0s</span><span class="l">elapsed</span></div>
@@ -618,6 +618,12 @@ async function runConcurrent(N, have){
 /* ══════════════ aggregation → summary.json ══════════════ */
 function aggregate(){
   const R=RESULTS.filter(r=>!r.fatal);
+  /* ∅ Row CR-1 F1: a fatal record is a REFUSED patient, never a scored one. The card at
+     `renderFailures` lists it, so the ledger counts it too, and names it with its reason.
+     `fatalSample` is a sample, like `sample`: the count beside it is the whole population. */
+  const nFatal=RESULTS.length-R.length;
+  const fatalSample=RESULTS.filter(r=>r.fatal)
+    .map(r=>({ seed:r.seed, pid:r.pid!=null?r.pid:null, reason:String(r.fatal) })).slice(0,500);
   const odi=[], rmssd=[], minSpo2=[], cv=[]; const calibX=[], calibY=[], calibSev=[];
   const sevByArc={}; const flagCounts={}; const nodeThrew={OxyDex:0,PulseDex:0,GlucoDex:0,ECGDex:0,PpgDex:0,CPAPDex:0,Integrator:0};
   const timingArr={oxydex:[],pulsedex:[],glucodex:[],cpap:[],ecg:[],ppg:[],total:[]};
@@ -646,10 +652,26 @@ function aggregate(){
     for(const k in timingArr){ if(r.timing && r.timing[k]!=null) timingArr[k].push(r.timing[k]); }
   }
   const fit=ols(calibX,calibY);
-  const fitBySev={}; for(const s in calibBySev){ if(calibBySev[s].length>=3) fitBySev[s]=ols(calibBySev[s].map(p=>p[0]),calibBySev[s].map(p=>p[1])); }
+  /* ∅ Row CR-1 F3: a stratum under the fit floor used to leave no key at all, so a reader
+     could not tell "two severe nights, too few to fit" from "no severe patient here". Every
+     stratum now keeps a key with its point count, and a skipped one carries a named reason.
+     A FITTED stratum keeps the flat ols fields, because `tools/robustness-rerun-ab.mjs`
+     reads `bySeverity[s].slope`, `.bias`, `.r2` and `.n` directly. */
+  const SEV_FIT_FLOOR=3;
+  const fitBySev={}; const strataSkipped=[];
+  for(const s in calibBySev){
+    const pts=calibBySev[s];
+    const f=pts.length>=SEV_FIT_FLOOR? ols(pts.map(p=>p[0]),pts.map(p=>p[1])) : null;
+    if(f){ fitBySev[s]=Object.assign({ points:pts.length }, f); continue; }
+    // ols also refuses a stratum with no variance on either axis; that is a different reason
+    const reason= !pts.length? 'no-points' : pts.length<SEV_FIT_FLOOR? 'under-fit-floor' : 'degenerate-stratum';
+    fitBySev[s]={ fit:null, points:pts.length, floor:SEV_FIT_FLOOR, reason };
+    strataSkipped.push({ sev:s, points:pts.length, reason });
+  }
   const tStat={}; for(const k in timingArr) tStat[k]=quantiles(timingArr[k]);
   // failure ledger (seed-reproducible)
-  const ledger=R.filter(r=>(r.flags&&r.flags.length)||Object.keys(r.errors||{}).length)
+  const flaggedRecs=R.filter(r=>(r.flags&&r.flags.length)||Object.keys(r.errors||{}).length);
+  const ledger=flaggedRecs
     .map(r=>({ seed:r.seed, pid:r.pid, sev:r.profile.osaSeverity, arc:r.profile.arc,
       flags:r.flags, errors:r.errors })).slice(0,500);
   return {
@@ -674,7 +696,7 @@ function aggregate(){
                           : ['OxyDex','PulseDex','GlucoDex','HRVDex','CPAPDex','Integrator'],
       excluded: MODE==='full'? [] : ['ECGDex(raw int16 lane)','PpgDex(176Hz Full lane)'] },
     counts:{ patients:R.length, fullLanePatients:fullN, cpapPatients:cpapN, fusionRuns, withOverlap:anyOverlapN, kernelMismatch, fatal:RESULTS.length-R.length },
-    calibration:{ odiVsTruthAHI:fit, bySeverity:fitBySev,
+    calibration:{ odiVsTruthAHI:fit, bySeverity:fitBySev, strataSkipped,
       desatRecall:quantiles(recallArr), rmssdAbsErr:quantiles(rmssdErrArr), glucoHypoRecall:quantiles(hypoRecallArr),
       cpapResidualAhiAbsErr:quantiles(cpapAhiErrArr) },
     distributions:{ oxyODI:quantiles(odi), pulseRMSSD:quantiles(rmssd), minSpO2:quantiles(minSpo2), glucoCV:quantiles(cv),
@@ -684,7 +706,8 @@ function aggregate(){
     coverage:{ severityByArc:sevByArc },
     timingMsPerPatient:tStat,
     fusion:{ meanOverlapMin: fusionRuns? +(fusionOverlap/fusionRuns).toFixed(1):null, anyOverlapRate: fusionRuns? +(anyOverlapN/fusionRuns).toFixed(3):null },
-    failureLedger:{ count: R.filter(r=>(r.flags&&r.flags.length)||Object.keys(r.errors||{}).length).length, flagCounts, nodeThrew, sample:ledger },
+    failureLedger:{ count: flaggedRecs.length+nFatal, flagged: flaggedRecs.length, fatal: nFatal,
+      flagCounts, nodeThrew, sample:ledger, fatalSample },
   };
 }
 
@@ -692,7 +715,11 @@ function aggregate(){
 function render(){
   const done=RESULTS.length, pct=N?Math.min(100,done/N*100):0;
   document.getElementById('progBar').style.width=pct+'%';
-  document.getElementById('sDone').textContent=done+' / '+N;
+  /* ∅ Row CR-1 F1: the bar tracks the records the run processed, and the stat tracks the
+     patients it SCORED. A refused seed is never retried (the generator is seed-deterministic,
+     so a retry reproduces the throw), so it is named refused here, never counted as done. */
+  const refused=RESULTS.filter(r=>r.fatal).length;
+  document.getElementById('sDone').textContent=(done-refused)+' / '+N+(refused?' · '+refused+' refused':'');
   const elapsed=(performance.now()-startTime)/1000;
   const ranNow=done-doneAtStart;
   const rate= elapsed>0 && ranNow>0 ? ranNow/elapsed : 0;
@@ -776,7 +803,9 @@ function renderCoverage(m){
 function renderHealth(agg){
   const c=agg.calibration, d=agg.distributions, f=agg.fusion;
   const rows=[
-    ['patients scored', agg.counts.patients],
+    ['patients scored', agg.counts.patients+' of '+(agg.counts.patients+agg.counts.fatal)],
+    ['patients refused (fatal)', agg.counts.fatal],
+    ['severity strata fitted', (4-(c.strataSkipped||[]).length)+' of 4'+((c.strataSkipped||[]).length? ' · '+c.strataSkipped.map(x=>x.sev+' '+x.points+'pt').join(', '):'')],
     ['fusion runs w/ overlap', agg.counts.withOverlap+' / '+agg.counts.fusionRuns],
     ['mean fusion overlap', (f.meanOverlapMin!=null?f.meanOverlapMin+' min':'—')],
     ['ODI↔truthAHI R²', c.odiVsTruthAHI? c.odiVsTruthAHI.r2:'—'],

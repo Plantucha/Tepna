@@ -121203,6 +121203,180 @@
       }
     });
 
+    /* ════ CR-1 · THE COHORT RUNNER NAMES A REFUSED PATIENT AND A STRATUM IT COULD NOT FIT ════
+       `ABS-cohort-runner-harness.md` section 10, rows F1/F2/F3. Three absences printed as a zero
+       or as nothing at all:
+         F1 — `failureLedger.count` filtered the FATAL records out before counting the flagged ones,
+              so ten refused patients printed `flagged 0` beside a card listing ten entries, and
+              `done / N` counted a refused seed as done.
+         F2 — `tools/cohort-runner-headless.mjs` gated on `RESULTS.length`, which counts records.
+              An all-fatal cohort reached N records, wrote the arm and exited 0.
+         F3 — a stratum under the 3-point fit floor left NO key in `calibration.bySeverity`, so
+              "two severe nights, too few to fit" read the same as "no severe patient here".
+       The page is a tool page with no bundle, so this leg EXECUTES its shipped `aggregate()` in a
+       realm built from `env.sources`, with crafted `RESULTS` and stubbed `document`/`window`. The
+       driver is read by source: it needs `playwright`, which this checkout does not carry. */
+    group('CR-1 · a refused patient and an unfittable stratum are named, never zeroed (§∅)', 'absence-as-value · §∅ · cohort · cohort-runner · headless · coverage', function (T) {
+      var SRC = (env.sources || {})['cohort-runner.html'];
+      var DRV = (env.sources || {})['tools/cohort-runner-headless.mjs'];
+      T.ok('cohort-runner.html is in env.sources (both lanes) — else this group reads nothing', !!SRC, 'env.sources["cohort-runner.html"] missing');
+      if (!SRC) return;
+
+      function slice(src, from, to) {
+        var a = src.indexOf(from);
+        if (a < 0) return null;
+        var b = src.indexOf(to, a + from.length);
+        return b < 0 ? null : src.slice(a, b);
+      }
+      var olsSrc = slice(SRC, 'function ols(xs,ys){', 'function quantiles(arr){');
+      var quantSrc = slice(SRC, 'function quantiles(arr){', 'const SEV_COLOR=');
+      var aggSrc = slice(SRC, 'function aggregate(){', '/* ══════════════ rendering');
+      T.ok('the three shipped kernels were extracted by anchor (ols, quantiles, aggregate)', !!(olsSrc && quantSrc && aggSrc), 'an anchor moved — re-read cohort-runner.html');
+      if (!olsSrc || !quantSrc || !aggSrc) return;
+
+      var runAgg;
+      try {
+        // biome-ignore lint/security/noGlobalEval: the shipped page script is the subject under test
+        // `window.DexKernel ? DexKernel.VERSION : null` reads the BARE global after the guard
+        runAgg = new Function('RESULTS', 'N', 'MODE', 'document', 'window', 'CohortGen', 'poolReady', 'poolSize', 'CORES', 'DexKernel', olsSrc + quantSrc + aggSrc + '\nreturn aggregate();');
+      } catch (e) {
+        T.ok('the extracted kernels evaluate', false, String(e && e.message));
+        return;
+      }
+      var DOC = {
+        getElementById: function () {
+          return { value: 'workers' };
+        }
+      };
+      var WIN = { DexKernel: { VERSION: 'test', HASH: 'test-hash' }, SYNTH: null };
+      function agg(RESULTS, N) {
+        return runAgg(
+          RESULTS,
+          N,
+          'fast',
+          DOC,
+          WIN,
+          { VERSION: 'cohort-gen/test' },
+          true,
+          function () {
+            return 1;
+          },
+          1,
+          WIN.DexKernel
+        );
+      }
+      function fatalRec(seed) {
+        return { seed: seed, fatal: 'gen threw: boom', flags: ['gen_threw'] };
+      }
+      function scoredRec(seed, sev, calib, flags) {
+        return {
+          seed: seed,
+          pid: 'P' + seed,
+          profile: { osaSeverity: sev, arc: 'flat' },
+          oxy: { odi: [12], minSpo2: [88], calib: calib || [], desatRecall: null },
+          flags: flags || [],
+          errors: {},
+          timing: {}
+        };
+      }
+
+      /* ── F1 · ten refused patients ───────────────────────────────────────────────────────── */
+      var allFatal = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(fatalRec);
+      var a1 = agg(allFatal, 10);
+      T.eq('F1 · an all-fatal cohort scored nobody', a1.counts.patients, 0);
+      T.eq('F1 · and says so: counts.fatal is the refused population', a1.counts.fatal, 10);
+      T.eq('F1 · the ledger COUNT now holds the refused patients the card lists', a1.failureLedger.count, 10);
+      T.eq('F1 · the two populations are separable: flagged among the scored', a1.failureLedger.flagged, 0);
+      T.eq('F1 · and the refused count beside it', a1.failureLedger.fatal, 10);
+      T.eq('F1 · each refused seed carries its reason', (a1.failureLedger.fatalSample || []).length, 10);
+      T.eq('F1 · the reason is the generator throw, never an empty string', ((a1.failureLedger.fatalSample || [])[0] || {}).reason, 'gen threw: boom');
+      T.eq('F1 · a refused record has no pid, and that is null, never 0', ((a1.failureLedger.fatalSample || [])[0] || {}).pid, null);
+      T.eq('F1 · the seed is preserved, so the refusal is reproducible', ((a1.failureLedger.fatalSample || [])[3] || {}).seed, 3);
+      T.eq('F1 · `sample` still holds the FLAGGED scored records only (none here)', a1.failureLedger.sample.length, 0);
+
+      /* a mixed cohort: the two counts add up, and neither hides the other */
+      var mixed = [fatalRec(0), fatalRec(1), scoredRec(2, 'mild', [], ['oxy_flat']), scoredRec(3, 'mild', [])];
+      var a2 = agg(mixed, 4);
+      T.eq('F1 · mixed cohort · scored patients', a2.counts.patients, 2);
+      T.eq('F1 · mixed cohort · refused patients', a2.counts.fatal, 2);
+      T.eq('F1 · mixed cohort · the ledger counts flagged + refused', a2.failureLedger.count, 3);
+      T.eq('F1 · mixed cohort · flagged among the scored', a2.failureLedger.flagged, 1);
+      T.eq('F1 · mixed cohort · the flagged sample names the scored record', (a2.failureLedger.sample[0] || {}).seed, 2);
+      T.eq('F1 · mixed cohort · the refused sample names only the refused', (a2.failureLedger.fatalSample || []).length, 2);
+
+      /* a clean cohort keeps a zero that IS a measurement: nothing was refused */
+      var a3 = agg([scoredRec(0, 'mild', []), scoredRec(1, 'mild', [])], 2);
+      T.eq('F1 · a clean cohort · no refusal, and the zero is measured', a3.counts.fatal, 0);
+      T.eq('F1 · a clean cohort · the ledger count is a measured zero', a3.failureLedger.count, 0);
+      T.eq('F1 · a clean cohort · the refused sample is empty, not absent', (a3.failureLedger.fatalSample || []).length, 0);
+
+      /* ── F3 · every stratum keeps a key, and a skipped one says why ──────────────────────── */
+      function pt(sev, ahi, odi) {
+        return { truthAHI: ahi, odi: odi, sev: sev };
+      }
+      var strata = [
+        scoredRec(0, 'severe', [pt('severe', 40, 22)]),
+        scoredRec(1, 'severe', [pt('severe', 45, 24)]),
+        scoredRec(2, 'mild', [pt('mild', 8, 5)]),
+        scoredRec(3, 'mild', [pt('mild', 9, 6)]),
+        scoredRec(4, 'mild', [pt('mild', 10, 7)])
+      ];
+      var a4 = agg(strata, 5);
+      var bs = a4.calibration.bySeverity;
+      T.eq(
+        'F3 · all four strata keep a key',
+        ['none', 'mild', 'mod', 'severe'].filter(function (k) {
+          return bs[k] != null;
+        }).length,
+        4
+      );
+      T.eq('F3 · two severe points: the fit is null, never a fabricated line', (bs.severe || {}).fit, null);
+      T.eq('F3 · and the two points are counted', (bs.severe || {}).points, 2);
+      T.eq('F3 · the floor that excluded them is published', (bs.severe || {}).floor, 3);
+      T.eq('F3 · the reason names the floor, never a borrowed one', (bs.severe || {}).reason, 'under-fit-floor');
+      T.eq('F3 · a stratum with no point says that instead', (bs.mod || {}).reason, 'no-points');
+      T.eq('F3 · and counts zero points', (bs.mod || {}).points, 0);
+      T.eq('F3 · three mild points DO fit', typeof (bs.mild || {}).slope, 'number');
+      T.eq('F3 · a fitted stratum carries its point count too', (bs.mild || {}).points, 3);
+      T.eq('F3 · a fitted stratum carries no null fit marker', (bs.mild || {}).fit, undefined);
+      /* `tools/robustness-rerun-ab.mjs:214` reads slope/bias/r2/n FLAT off each stratum. A nested
+         `{fit}` for a fitted stratum would null every reported A/B value, so the flat shape stays. */
+      T.ok(
+        'F3 · the A/B consumer still reads slope, bias, r2 and n flat',
+        ['slope', 'bias', 'r2', 'n'].every(function (k) {
+          return typeof (bs.mild || {})[k] === 'number';
+        }),
+        'bySeverity.mild lost a flat ols field'
+      );
+      T.eq('F3 · strataSkipped lists every stratum with no fit', (a4.calibration.strataSkipped || []).length, 3);
+      T.eq(
+        'F3 · and names the severe one with its count',
+        (
+          (a4.calibration.strataSkipped || []).filter(function (x) {
+            return x.sev === 'severe';
+          })[0] || {}
+        ).points,
+        2
+      );
+      T.eq('F3 · a cohort-wide fit over the five points still exists', a4.calibration.odiVsTruthAHI.n, 5);
+
+      /* ── F1/F3 · the surfaces that print them ────────────────────────────────────────────── */
+      T.ok('F1 · the health table prints both populations (`patients scored X of Y`)', /patients scored', agg\.counts\.patients\+' of '/.test(SRC), 'the health row lost the refused denominator');
+      T.ok('F1 · the health table carries a refused row', /'patients refused \(fatal\)'/.test(SRC), 'no refused row in renderHealth');
+      T.ok('F1 · the progress stat subtracts the refused seeds', /\(done-refused\)\+' \/ '\+N/.test(SRC), 'sDone counts a refused seed as done again');
+      T.ok('F1 · and the stat label says scored, not done', /<span class="l">scored \/ N<\/span>/.test(SRC), 'the sDone label still reads done / N');
+      T.ok('F3 · the health table carries a strata row', /'severity strata fitted'/.test(SRC), 'no strata row in renderHealth');
+
+      /* ── F2 · the driver gates on the aggregate, not on the record count ─────────────────── */
+      T.ok('tools/cohort-runner-headless.mjs is in env.sources', !!DRV, 'env.sources["tools/cohort-runner-headless.mjs"] missing');
+      if (DRV) {
+        T.ok('F2 · the gate reads the scored patients', /agg\.counts\.patients/.test(DRV), 'the driver still gates on the record count alone');
+        T.ok('F2 · and refuses a cohort with any refused patient', /scoredPatients !== N \|\| refusedPatients !== 0/.test(DRV), 'the aggregate gate moved or softened');
+        T.ok('F2 · the gate sits BEFORE the arm is written', DRV.indexOf('scoredPatients !== N') < DRV.indexOf('writeFileSync(OUT'), 'the gate runs after the write');
+        T.ok('F2 · the final line prints both numbers', /scored patient\(s\) of \$\{state\.scored\} record\(s\)/.test(DRV), 'the console line still labels records as patients');
+      }
+    });
+
     /* ════ 21f · HRVDex PROFILE PERSONALIZATION — known-answer (TEST-COVERAGE-FOLLOWUPS-II §1b) ════
      hrvdex-profile.js carries cited VO₂/age-norm physiology that shipped unasserted. Unlike the DOM-only
      assumption in the brief, it already leaks its PURE kernels as bare globals (Object.assign(window,{…}))
