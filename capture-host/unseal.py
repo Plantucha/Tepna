@@ -22,10 +22,17 @@ they cannot drift unseen. Order of checks, and the plant each one is the guard f
                       in one stream reds THAT stream's name (plant 1); tag files likewise via
                       `tagmanifest-sha256.txt`
     consent           the clear header and `bag-info.txt` answer the consent question differently — the
-                      header MIRRORS the bag (format §2), and a reader must not pick either (plant 8)
+                      header MIRRORS the bag (format §2), and a reader must not pick either (plant 8);
+                      or one of the two fields holds a value outside `yes` and `no`
+    manifest          a tag file this reader trusts is absent from `tagmanifest-sha256.txt`, so it
+                      carries no hash; `manifest:data/<name>` likewise names a stream in `data/` that
+                      `manifest-sha256.txt` does not list
+    payload           also a bag whose `data/` holds no stream — "0.0" satisfies the Oxum arithmetic,
+                      and a reader that opened it verified nothing
 
-`consent` is never a refusal: absent from the header it reads `None` — not asked — and NEVER "no" (plant
-7 asserts exactly that). `read_header` needs no key at all (§2: the clear header is deliberately readable).
+An ABSENT consent field reads `None` — not asked — and NEVER "no" (plant 7 asserts exactly that). A
+PRESENT value outside the two tokens is a refusal, never an absence. `read_header` needs no key at all
+(§2: the clear header is deliberately readable).
 """
 
 from __future__ import annotations
@@ -136,11 +143,19 @@ def _verify_signature(header: dict, header_bytes: bytes, sig: bytes, payload: by
         )
 
 
-def _consent(header: dict) -> str | None:
-    """Tri-state, and absence is `None`. A reader that defaulted a missing field to "no" would be
-    answering a question nobody asked (§∅ applies to consent)."""
-    c = header.get("consent")
-    return c if c in ("yes", "no") else None
+def _consent(raw: str | None, where: str) -> str | None:
+    """`yes`, `no`, or an absence. A reader that defaulted a missing field to "no" would be answering a
+    question nobody asked (§∅ applies to consent). Every OTHER value is a refusal, never a fold to
+    `None`: `maybe` is an answer, and it is no token, so two different non-token answers used to mirror
+    each other and read as "not asked". `seal.py` writes the two tokens only, and `bag-info.txt` spells
+    an absence as the literal `null` (§∅ applies to consent), which this reader maps back to `None`."""
+    if raw is None:
+        return None
+    if raw == "null":
+        return None  # the `bag-info.txt` spelling of an absence
+    if raw in ("yes", "no"):
+        return raw
+    raise SealRefused("consent", '%s says %r, and the format defines "yes" and "no" only' % (where, raw))
 
 
 def unseal(path: str, *, card_key: bytes, pinned_fingerprint: str, known_revision: int | None = None) -> dict:
@@ -197,6 +212,15 @@ def unseal(path: str, *, card_key: bytes, pinned_fingerprint: str, known_revisio
     except (zipfile.BadZipFile, KeyError) as e:
         raise SealRefused("zip", "payload is not the sealer's zip: %r" % (e,))
 
+    # ∅ A TAG FILE THE TAGMANIFEST DOES NOT LIST CARRIES NO HASH. `_check_manifest` walks the
+    # tagmanifest's own keys, so a tagmanifest that omits `manifest-sha256.txt` left the manifest
+    # unhashed and this reader still printed ok. The listing check hashes nothing, so the Oxum
+    # arithmetic below is still the first completeness test the format asks for.
+    tags = _manifest_paths(entries, "tagmanifest-sha256.txt")
+    for tag_file in ("bag-info.txt", "manifest-sha256.txt"):
+        if tag_file not in tags:
+            raise SealRefused("manifest", "%s is not listed in tagmanifest-sha256.txt" % tag_file)
+
     info = _bag_info(entries)
     data = {k[5:]: v for k, v in entries.items() if k.startswith("data/")}
     oxum = info.get("Payload-Oxum", "")
@@ -207,11 +231,22 @@ def unseal(path: str, *, card_key: bytes, pinned_fingerprint: str, known_revisio
             "Payload-Oxum says %s, data/ holds %s (bytes.files) — the bag is not "
             "complete, checked before any hashing" % (oxum, got),
         )
+    # ∅ A BAG WITH NO STREAM VERIFIED NOTHING. "0.0" equals "0.0", so the Oxum check above passes a
+    # payload that holds no data file, and this reader printed ok over 0 streams.
+    if not data:
+        raise SealRefused("payload", "the bag holds no stream")
     _check_manifest(entries, "tagmanifest-sha256.txt")
+    # ∅ AN UNLISTED STREAM OPENS UNHASHED. `_check_manifest` walks the keys of the UNTRUSTED manifest,
+    # so a file in `data/` with no manifest line was never hashed and the CLI exited 0 with ok. The key
+    # sets must agree in BOTH directions: `_check_manifest` names a listed path absent from the bag,
+    # and the loop below names a present path the manifest omits.
+    want = _manifest_paths(entries, "manifest-sha256.txt")
+    for name in data:
+        if "data/" + name not in want:
+            raise SealRefused("manifest:data/" + name, "present in data/ and not listed in manifest-sha256.txt")
     _check_manifest(entries, "manifest-sha256.txt")
-    consent = _consent(header)
-    in_bag = info.get("Tepna-Research-Consent")
-    in_bag = in_bag if in_bag in ("yes", "no") else None
+    consent = _consent(header.get("consent"), "the clear header")
+    in_bag = _consent(info.get("Tepna-Research-Consent"), "bag-info.txt")
     if in_bag != consent:
         raise SealRefused("consent", "clear header says %r but bag-info.txt says %r" % (consent, in_bag))
     return {"header": header, "consent": consent, "bag_info": info, "files": data}
@@ -230,11 +265,15 @@ def _bag_info(entries: dict[str, bytes]) -> dict[str, str]:
     return info
 
 
-def _check_manifest(entries: dict[str, bytes], manifest_name: str) -> None:
+def _manifest_paths(entries: dict[str, bytes], manifest_name: str) -> dict[str, str]:
+    """The manifest as `{path: want}`, parsed and not yet hashed. One parser serves the hash walk and
+    the listing checks, so a tagmanifest line reads the same way in both. It hashes nothing, which is
+    what lets a listing check run before the Payload-Oxum arithmetic."""
     try:
         lines = entries[manifest_name].decode("utf-8").splitlines()
     except (KeyError, UnicodeDecodeError):
         raise SealRefused("zip", "%s missing or not UTF-8" % manifest_name)
+    out: dict[str, str] = {}
     for line in lines:
         if not line.strip():
             continue
@@ -242,6 +281,12 @@ def _check_manifest(entries: dict[str, bytes], manifest_name: str) -> None:
             want, name = line.split("  ", 1)
         except ValueError:
             raise SealRefused("zip", "%s: unparseable line %r" % (manifest_name, line))
+        out[name] = want
+    return out
+
+
+def _check_manifest(entries: dict[str, bytes], manifest_name: str) -> None:
+    for name, want in _manifest_paths(entries, manifest_name).items():
         if name not in entries:
             raise SealRefused("manifest:" + name, "listed in %s but absent from the bag" % manifest_name)
         got = hashlib.sha256(entries[name]).hexdigest()

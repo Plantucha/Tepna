@@ -25,7 +25,7 @@
  * revision, key unwrap, GCM tag, zip structure, Payload-Oxum and the tagmanifest — everything that is
  * cheap and global — and returns each `data/` file with a `verify()` that checks THAT file's
  * manifest-sha256 line on demand. A 4 GB night is not hashed to open one stream. `verifyAll()` is the
- * Node twin's behaviour (every listed file, in manifest order).
+ * Node twin's behaviour: every STREAM by name, and then every path the manifest lists.
  *
  * RESULT IS A PROVENANCE BADGE, NOT A GATE. The night opens on a tampered stream — that stream reds by
  * name (`TAMPERED: <stream>`) and the others open; nothing refuses silently and nothing fabricates
@@ -281,6 +281,15 @@
     });
     return want;
   }
+  /* ∅ ONE READER FOR A CONSENT FIELD — `yes`, `no`, or an absence. Every other value is a refusal,
+     never a fold to null: `yes` and `maybe` are different answers, and one of the two is no token.
+     `capture-host/seal.py` writes the two tokens only, so a third value says the bag is not its work. */
+  function consentToken(raw, where) {
+    if (raw == null) return null;
+    if (raw === 'null') return null; // the `bag-info.txt` spelling of an absence (§∅)
+    if (raw === 'yes' || raw === 'no') return raw;
+    throw SealRefused('consent', where + ' says ' + JSON.stringify(raw) + ', and the format defines "yes" and "no" only');
+  }
   function checkOne(entries, path, want, listedIn) {
     if (!entries[path]) return Promise.reject(SealRefused('manifest:' + path, 'listed in ' + listedIn + ' but absent from the bag'));
     return sha256(entries[path]).then(function (d) {
@@ -366,6 +375,15 @@
         return unzip(new Uint8Array(plainAb));
       })
       .then(function (entries) {
+        /* ∅ A TAG FILE THE TAGMANIFEST DOES NOT LIST CARRIES NO HASH. `checkManifest` walks the
+           tagmanifest's own keys, so a tagmanifest that omits `manifest-sha256.txt` left the manifest
+           unhashed, and all three readers still printed PASS. This listing check runs first, before
+           the reader trusts one byte of either tag file. It hashes nothing, so the Payload-Oxum
+           arithmetic below is still the first digest-free check the format asks for. */
+        var tags = parseManifest(entries, 'tagmanifest-sha256.txt');
+        ['bag-info.txt', 'manifest-sha256.txt'].forEach(function (f) {
+          if (!(f in tags)) throw SealRefused('manifest', f + ' is not listed in tagmanifest-sha256.txt');
+        });
         var info = bagInfo(entries);
         var files = {};
         var bytes = 0,
@@ -380,12 +398,27 @@
         var got = bytes + '.' + n;
         // Payload-Oxum BEFORE any hashing — a truncated payload is caught by arithmetic, not by a digest.
         if ((info['Payload-Oxum'] || '') !== got) throw SealRefused('oxum', 'Payload-Oxum says ' + info['Payload-Oxum'] + ', data/ holds ' + got + ' — checked before any hashing');
+        /* ∅ A BAG WITH NO STREAM VERIFIED NOTHING. `0.0` equals `0.0`, so the arithmetic above passes
+           a payload that holds no data file at all, and the page then read "verified" over 0 of 0
+           streams. The bag is the unit a reader judges, so an empty one is a refusal here, in every
+           reader, rather than a guard on one page. */
+        if (n === 0) throw SealRefused('payload', 'the bag holds no stream');
         return checkManifest(entries, 'tagmanifest-sha256.txt').then(function () {
           var want = parseManifest(entries, 'manifest-sha256.txt');
-          var consent = header.consent === 'yes' || header.consent === 'no' ? header.consent : null; // absent ⇒ null, never "no"
+          /* ∅ AN UNLISTED STREAM OPENS UNHASHED. `checkManifest` walks the keys of the UNTRUSTED
+             manifest, so a file in `data/` with no manifest line was never hashed, and the CLI exited
+             0 with "ok". The two key sets must agree in BOTH directions: `checkOne` names a listed
+             path absent from the bag, and the loop below names a present path the manifest omits. */
+          Object.keys(files).forEach(function (name) {
+            if (!('data/' + name in want)) throw SealRefused('manifest:data/' + name, 'present in data/ and not listed in manifest-sha256.txt');
+          });
+          /* ∅ A CONSENT VALUE OUTSIDE THE TWO TOKENS IS NOT "NOT ASKED". Both fields folded every
+             other value to null, so `maybe` read as an unasked question, and two different non-token
+             answers mirrored each other. */
+          var consent = consentToken(header.consent, 'the clear header');
+          var inBag = consentToken(info['Tepna-Research-Consent'], 'bag-info.txt');
           // The header MIRRORS bag-info's consent (format §2). Two answers to one question is a seal
           // that was not written by the sealer — refused by name, never resolved in either direction.
-          var inBag = info['Tepna-Research-Consent'] === 'yes' || info['Tepna-Research-Consent'] === 'no' ? info['Tepna-Research-Consent'] : null;
           if (inBag !== consent) throw SealRefused('consent', 'clear header says ' + JSON.stringify(consent) + ' but bag-info.txt says ' + JSON.stringify(inBag));
           var out = {
             header: header,
@@ -399,9 +432,19 @@
               if (!(path in want)) return Promise.reject(SealRefused('manifest:' + path, 'not listed in manifest-sha256.txt'));
               return checkOne(entries, path, want[path], 'manifest-sha256.txt');
             },
-            /** Every listed file, manifest order — the Node twin's behaviour. */
+            /** Every STREAM by name, then every listed path — the Node twin's behaviour.
+                ∅ The manifest is the untrusted side, so the walk starts from `data/`. A listed path
+                absent from the bag is the other direction, and `checkOne` names it. */
             verifyAll: function () {
-              return checkManifest(entries, 'manifest-sha256.txt');
+              var chain = Promise.resolve();
+              Object.keys(files).forEach(function (name) {
+                chain = chain.then(function () {
+                  return out.verify(name);
+                });
+              });
+              return chain.then(function () {
+                return checkManifest(entries, 'manifest-sha256.txt');
+              });
             }
           };
           return out;
@@ -459,7 +502,17 @@
     if (!outcome || outcome.status === 'NOT_RUN' || outcome.legacy) return { cls: 'seal-unknown', text: 'unsealed folder — provenance unknown' };
     if (outcome.status === 'FAIL') {
       if (outcome.kind === 'fingerprint') return { cls: 'seal-bad', text: 'signature: unknown key — not on card' };
-      if (outcome.kind && outcome.kind.indexOf('manifest:') === 0) return { cls: 'seal-bad', text: 'TAMPERED: ' + outcome.kind.slice('manifest:data/'.length) };
+      if (outcome.kind && outcome.kind.indexOf('manifest:') === 0) {
+        /* ∅ A STREAM THE READER NEVER OPENED IS NOT "TAMPERED". Two refusals carry a `manifest:` kind:
+           a hash MISMATCH the per-file verify measured (the night opened, so `streams.opened` is above
+           0), and a bag-level disagreement between the `data/` key set and the manifest keys, which
+           refuses before any stream opens. The second one hashed nothing, so the badge gives the reason
+           the reader stated instead of a tamper claim it never measured. */
+        var who = outcome.kind.slice('manifest:'.length).replace(/^data\//, '');
+        var st = outcome.streams || {};
+        if (!st.opened) return { cls: 'seal-bad', text: 'REFUSED: ' + who + (outcome.detail ? ' — ' + outcome.detail : '') };
+        return { cls: 'seal-bad', text: 'TAMPERED: ' + who };
+      }
       return { cls: 'seal-bad', text: 'REFUSED: ' + outcome.kind + (outcome.detail ? ' — ' + outcome.detail : '') };
     }
     var t = (outcome.streams && outcome.streams.tampered) || [];
