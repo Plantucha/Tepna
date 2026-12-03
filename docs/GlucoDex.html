@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="29888313a4de" data-compute-hash="827c74cae90e">
+<html lang="en" data-manifest-hash="e212e9da7a49" data-compute-hash="389967068436">
 <head>
 <!--
   GlucoDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-Cv0u2I9YwZm5jvAom4gFQfIMWPy64JRPiXEm2o7elJ4=' 'sha256-JNIWn0QEHDgqHWwenYnAbGPATbTZzsiIfGbFsp8mn7k=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-e3lYbSaQ1c4d3RrcThac0ONV7kOgx7c985GJvMrRvAI=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-hZvaM2vhQtbDhHuSBujpp7tRxz3qNdaap+Ow8SpAY+M=' 'sha256-kbfSG5AxsWZZ3nUevlrC42KIeFI+t3HaR24CrL0dQ6Q=' 'sha256-odWNP3A45HPWdNK0jGlUE+XW4BEm7zHqjx3iczKPBW8=' 'sha256-pSrsAFUVUQ5GIhZ0zOzpnsuSJ3I3YxzEEsdlsUtXvEA=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-zxZGfeI+TZrfyflI7HDXfyq10hCWVjPCxcE2kCjze5A='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/Qad8vH+X7gN4Pa2IDGbnbECUamLVwxbp/cxcAF56nA=' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-Cv0u2I9YwZm5jvAom4gFQfIMWPy64JRPiXEm2o7elJ4=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-e3lYbSaQ1c4d3RrcThac0ONV7kOgx7c985GJvMrRvAI=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-hZvaM2vhQtbDhHuSBujpp7tRxz3qNdaap+Ow8SpAY+M=' 'sha256-kbfSG5AxsWZZ3nUevlrC42KIeFI+t3HaR24CrL0dQ6Q=' 'sha256-odWNP3A45HPWdNK0jGlUE+XW4BEm7zHqjx3iczKPBW8=' 'sha256-pSrsAFUVUQ5GIhZ0zOzpnsuSJ3I3YxzEEsdlsUtXvEA=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-zxZGfeI+TZrfyflI7HDXfyq10hCWVjPCxcE2kCjze5A='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>GlucoDex — Continuous Glucose Analyzer · v3.4.0</title>
@@ -8666,6 +8666,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       let dateHits = 0,
         numHits = 0,
         intHits = 0,
+        atFloor = 0,
         inBand = 0,
         censHits = 0,
         total = 0;
@@ -8692,6 +8693,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
         if (isFinite(num)) {
           numHits++;
           if ((num >= 2 && num <= 30) || (num >= 30 && num <= 600)) inBand++;
+          if (num >= 2) atFloor++;
           if (Number.isInteger(num)) intHits++;
           if (prevNum !== null) {
             const st = num - prevNum;
@@ -8718,7 +8720,14 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
          alert words is never a series. */
       const readHits = numHits + censHits;
       const sc = (inBand + censHits) / total - dateHits / total + (gHead ? 1 : 0);
-      if (numHits >= 3 && readHits / total > 0.6 && sc > gScore) {
+      /* A column with no cell at the band floor (2) and no censored cell holds no glucose reading. A Libre
+         export with a blank glucose column left only the all-zero `Record Type` column, and it won on
+         sc 0 > -1. The parser then refused each 0 and named zero readings, not the absent column (Tern
+         batch 100 F3). The floor is the low edge of the band, not the band itself: the band ranks the
+         columns and never vetoes one, so an all-high column stays a candidate. A glucose header still
+         claims the column, because the vendor declared it. */
+      const anyReading = atFloor + censHits > 0 || gHead;
+      if (numHits >= 3 && readHits / total > 0.6 && anyReading && sc > gScore) {
         gScore = sc;
         gCol = c;
       }
