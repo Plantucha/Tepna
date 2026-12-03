@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="379736c38a29" data-compute-hash="4554ca9aed2c">
+<html lang="en" data-manifest-hash="14e514c53fb7" data-compute-hash="512dd9407a34">
 <head>
 <!--
   MotionDex.src.html — Tepna
@@ -12,7 +12,7 @@
 <!-- CSP: browser-enforces the no-network invariant. connect-src 'none' blocks every outbound request;
      script-src is STRICT ('self' + per-inline-script sha256, NO 'unsafe-inline'). MotionDex ships zero
      inline scripts (all init lives in motiondex-app.js), so the hash list is empty by construction. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eT2g4kGB+h49Xs4A5ZSVW3x7q1Np+KR3n4sWSMbA4Jg=' 'sha256-fNB9QKcT9+endtWuJP5JfY9qXpvKfStAA1pG/y5geGg=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-hy7Fipv/9+q3vmApVK/TMa/MMqSC2g7iX6y/i0Of9FM=' 'sha256-odWNP3A45HPWdNK0jGlUE+XW4BEm7zHqjx3iczKPBW8=' 'sha256-q3b8zzNg/3BqPdDWp/+1c6L5v3pyTcy37ZfJ1aQKsKI=' 'sha256-r0Pgup+rb8bic6TuP/hONbG9l91VUa9ang6aWZrcvA4=' 'sha256-y69LponRqaqJ2+G/xvG6q2X7Xo483ae16eWXkE0WLsw='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-HpOhkY6OqQnGijJYgmWCWtbmKNen6FzhlU1Z4v2bEMA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eT2g4kGB+h49Xs4A5ZSVW3x7q1Np+KR3n4sWSMbA4Jg=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-hy7Fipv/9+q3vmApVK/TMa/MMqSC2g7iX6y/i0Of9FM=' 'sha256-oI3TPO0THmY7rdfyfZHJQ2NhveTVnTmjUhOeKM7jHro=' 'sha256-odWNP3A45HPWdNK0jGlUE+XW4BEm7zHqjx3iczKPBW8=' 'sha256-r0Pgup+rb8bic6TuP/hONbG9l91VUa9ang6aWZrcvA4=' 'sha256-y69LponRqaqJ2+G/xvG6q2X7Xo483ae16eWXkE0WLsw='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>MotionDex — Motion / IMU Analyzer · v3.4.0</title>
@@ -7764,6 +7764,22 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
     }
     return idx.x >= 0 && idx.y >= 0 && idx.z >= 0 ? idx : null;
   }
+  /* HOW MANY OF THE THREE AXES A HEADER NAMES. One or two is a header that WROTE a column map and
+     left it incomplete, which is a refusal and not a headerless file: the tail map would read the
+     wrong columns under a header that said otherwise (Tern batch 51, C3). */
+  function xyzAxesNamed(headerLine) {
+    var p = String(headerLine || '').split(';'),
+      n = 0,
+      seen = { x: 0, y: 0, z: 0 };
+    for (var i = 0; i < p.length; i++) {
+      var m = /^([xyz])(\s|\[|$)/.exec(p[i].trim().toLowerCase());
+      if (m && !seen[m[1]]) {
+        seen[m[1]] = 1;
+        n++;
+      }
+    }
+    return n;
+  }
   // Fallback for a headerless/unknown file: the LAST THREE numeric columns. Correct for BOTH the 5-
   // and 6-column layouts and for any future LEADING column, because XYZ is always the tail.
   function xyzColsByTail(p) {
@@ -8544,23 +8560,33 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
     var tailCols = xyzColsPinnedFromPrefix(lines);
     var nImplausible = 0;
     var nUnmapped = 0;
+    var nShort = 0,
+      nBlankX = 0,
+      axisRefusal = null;
     for (var li = 0; li < lines.length; li++) {
       var t = lines[li].trim();
       if (!t) continue;
       if (headerKind === null && /timestamp/i.test(t)) {
         headerKind = streamKindFromHeader(t);
         cols = xyzColsFromHeader(t) || cols;
+        if (!cols && xyzAxesNamed(t) > 0) axisRefusal = 'missing-axis';
         continue;
       }
       var p = t.split(';');
-      if (p.length < 5) continue;
-      var c = cols || tailCols;
+      if (p.length < 5) {
+        nShort++;
+        continue;
+      }
+      var c = axisRefusal ? null : cols || tailCols;
       if (!c) {
         nUnmapped++;
         continue;
       }
       var x = parseFloat(p[c.x]);
-      if (!isFinite(x)) continue; // skips a stray header row too
+      if (!isFinite(x)) {
+        if (!/timestamp/i.test(t)) nBlankX++; // a stray header row is not a dropped sample
+        continue;
+      }
       var y = parseFloat(p[c.y]),
         z = parseFloat(p[c.z]);
       /* PHYSICAL PLAUSIBILITY (DEEP-AUDIT-III §4.3). Only X was finite-checked and NOTHING was
@@ -8656,6 +8682,9 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
     /* Unconditional, like `_nonFiniteDropped`: a reader must tell "every row had a column map" from
        "nobody counted". A row counted here reached the parser with no usable column map at all. */
     out._unmappedDropped = nUnmapped;
+    out._unmappedReason = nUnmapped ? axisRefusal || 'no-column-map' : null;
+    out._shortDropped = nShort;
+    out._blankXDropped = nBlankX;
     /* Present only when it happened, so every clean stream keeps today's bytes (§1.1). Each entry:
        { idx, deviceStepMs, phoneDeltaMs (null when the seam stamps did not parse) }. */
     if (resyncs.length) out._clockResyncs = resyncs;
@@ -8767,7 +8796,13 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
     /* §∅ — a stream whose rows carry no host stamp was never disciplined. That is an absence with a
        name, never a zero correction silently applied. */
     if (base == null) {
-      rows._hostAxis = { ok: false, n: 0, applied: false, timingSource: 'device-only', reason: 'no row carried a host stamp — nothing to discipline the device counter with' };
+      rows._hostAxis = {
+        ok: false,
+        n: 0,
+        applied: false,
+        timingSource: 'device-only',
+        reason: rows.length ? 'no row carried a host stamp — nothing to discipline the device counter with' : 'no row was kept — nothing to discipline'
+      };
       return;
     }
     var lastResyncRow = resyncs && resyncs.length ? resyncs[resyncs.length - 1].idx : null;
@@ -10065,6 +10100,17 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
     return null;
   }
 
+  function _mdIngestCounts(rows) {
+    if (!rows || rows._implausibleDropped == null) return null;
+    return {
+      implausible: rows._implausibleDropped,
+      unmapped: rows._unmappedDropped == null ? null : rows._unmappedDropped,
+      unmappedReason: rows._unmappedReason || null,
+      short: rows._shortDropped == null ? null : rows._shortDropped,
+      blankX: rows._blankXDropped == null ? null : rows._blankXDropped
+    };
+  }
+
   function compute(input) {
     input = input || {};
     var acc = asRows(input.acc, input.accRuns, input.accSeams),
@@ -10153,6 +10199,15 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
         gyro: gyro ? gyro.length : 0,
         mag: mag ? mag.length : 0,
         chestAcc: chest ? chest.length : 0
+      },
+      /* THE ROWS THE PARSER DROPPED, per stream, beside the rows it kept. A stream the parser never saw
+         (an array built by a caller) carries no counters, and that is `null`, never a zero: a zero would
+         claim "nothing was dropped" about rows nobody counted (Tern batch 51, C3). */
+      ingest: {
+        acc: _mdIngestCounts(input.acc),
+        gyro: _mdIngestCounts(input.gyro),
+        mag: _mdIngestCounts(input.mag),
+        chestAcc: _mdIngestCounts(input.chestAcc)
       },
       position: position,
       activity: activity,
@@ -10461,6 +10516,7 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
       },
       motion: {
         streams: summary.streams,
+        ingest: summary.ingest,
         supineFrac: summary.position ? summary.position.supineFrac : null,
         dwellFrac: summary.position ? summary.position.dwellFrac : null,
         /* THE REASON THE DISTRIBUTION IS ABSENT, beside the absence itself (row
@@ -10899,11 +10955,34 @@ __exports.MotionDex = window.MotionDex;
     return out;
   }
 
+  /* THE EMPTY STATE NAMES WHAT WAS READ AND WHAT WAS DROPPED. The page used to gate on ACC alone, so a
+     GYRO-only drop read "No IMU samples parsed" over rows the parser had read (Tern batch 62, A4). */
+  function emptyNote(summary) {
+    var st = (summary && summary.streams) || {},
+      ing = (summary && summary.ingest) || {},
+      read = [],
+      lost = [],
+      k,
+      names = { acc: 'ACC', gyro: 'GYRO', mag: 'MAGN', chestAcc: 'chest ACC' };
+    for (k in names) {
+      if (st[k]) read.push(names[k] + ' ' + st[k] + ' rows');
+      var c = ing[k];
+      if (c) {
+        var n = 0,
+          f;
+        for (f of ['implausible', 'unmapped', 'short', 'blankX']) if (typeof c[f] === 'number' && c[f] > 0) n += c[f];
+        if (n) lost.push(names[k] + ' ' + n + (c.unmappedReason ? ' (' + c.unmappedReason + ')' : ''));
+      }
+    }
+    var head = read.length ? 'No ACC stream parsed (read: ' + read.join(', ') + '), so position, activity and effort have nothing to read.' : 'No IMU samples parsed.';
+    return head + (lost.length ? ' Rows dropped by the parser: ' + lost.join(', ') + '.' : '');
+  }
+
   // renderSummary(summary) → paints every section of the shared scaffold
   function renderSummary(summary) {
     var grid = $('mxKpiGrid');
     if (!summary || !summary.streams || (!summary.streams.acc && !summary.streams.chestAcc)) {
-      if (grid) grid.innerHTML = '<div class="mx-empty">No IMU samples parsed. Drop Polar Sensor Logger <code>_ACC / _GYRO / _MAGN</code> files (Verity or H10).</div>';
+      if (grid) grid.innerHTML = '<div class="mx-empty">' + esc(emptyNote(summary)) + ' Drop Polar Sensor Logger <code>_ACC / _GYRO / _MAGN</code> files (Verity or H10).</div>';
       return;
     }
     var pos = summary.position || {},

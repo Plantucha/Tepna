@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="dcf23cc19aa4" data-compute-hash="c5fdecea3a62">
+<html lang="en" data-manifest-hash="f9ae2361f73e" data-compute-hash="417c772b6a68">
 <head>
 <!--
   HRVDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-3xTMUI9v7mNyi0t3WJ6aGc4GP9SIivjSOo9CzGve0C0=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8PRBTa79fUaN2zhWDMHlkkyA9S3dSTeqfWILOdsEo0k=' 'sha256-8uGkzHbQAd3I80hXGNPa1aYxZwhmEZKxkoCNC87gEQc=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-G0kfNitFLlMsL3MDcLvKMJPAbV6WS4lrjt0VZCWvxGQ=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-hy7Fipv/9+q3vmApVK/TMa/MMqSC2g7iX6y/i0Of9FM=' 'sha256-odWNP3A45HPWdNK0jGlUE+XW4BEm7zHqjx3iczKPBW8=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-psKU5Xncf5PDOrQ2S1m0uF/GHcUZvR5xUlGVQ7dIxjA=' 'sha256-sXS+F5AgpDYCMfplVFt9gWL4+aAE6RDiXruikDilhhM=' 'sha256-tclHkNwg+2dKpRyJIzSZ7fW91m+OM+yo33xZjagY4Yc=' 'sha256-vl6tow0L7WsGiN4dVUarolrMpkD739GxIfw/7QK+aBs='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-3xTMUI9v7mNyi0t3WJ6aGc4GP9SIivjSOo9CzGve0C0=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8PRBTa79fUaN2zhWDMHlkkyA9S3dSTeqfWILOdsEo0k=' 'sha256-8uGkzHbQAd3I80hXGNPa1aYxZwhmEZKxkoCNC87gEQc=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-WLtiwHyLf4e/Ac+EyC5LULMgv5szI2f61EKyW/dorzM=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-hy7Fipv/9+q3vmApVK/TMa/MMqSC2g7iX6y/i0Of9FM=' 'sha256-odWNP3A45HPWdNK0jGlUE+XW4BEm7zHqjx3iczKPBW8=' 'sha256-pA0YzNa10RWukDkd4FvKIIBjDLaFnlI9lJCJ3Hlh38A=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-sXS+F5AgpDYCMfplVFt9gWL4+aAE6RDiXruikDilhhM=' 'sha256-tclHkNwg+2dKpRyJIzSZ7fW91m+OM+yo33xZjagY4Yc=' 'sha256-vl6tow0L7WsGiN4dVUarolrMpkD739GxIfw/7QK+aBs='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>HRVDex — Heart Rate Variability Analyzer · v3.4.0</title>
@@ -11352,24 +11352,43 @@ body.light .topbar::after{ opacity:.25; }
      inline walks produced. An undated row (`_tMs` not finite) can anchor no span, so its
      window is EMPTY and every rolling metric on that row reports absent. A dated row skips
      undated neighbours exactly as the day-key test did. The array is ascending by `_tMs`,
-     so the first row older than the floor ends the walk. */
-  function _dayWindow(arr, i, days) {
+     so the first row older than the floor ends the walk.
+
+     `carries` (optional) names the reading the caller will take from the window. A day with two
+     sessions kept its LATEST row whatever that row measured, so a blank evening session removed
+     the morning reading of the same day: the same two readings gave a different 7-day mean when
+     only their time of day changed. With `carries`, a day keeps its latest row that carries the
+     reading, and falls back to its latest row when none does. So the DAY count is the same with
+     or without it, and a window read with no `carries` is unchanged. */
+  function _dayWindow(arr, i, days, carries) {
     const out = [];
     const anchor = arr[i] && isFinite(arr[i]._tMs) ? Math.floor(arr[i]._tMs / 86400000) : null;
     if (anchor == null) return out;
-    const seen = new Set();
+    const kept = new Map();
     for (let j = i; j >= 0; j--) {
       const t = arr[j]._tMs;
       if (!isFinite(t)) continue;
       if (anchor - Math.floor(t / 86400000) > days - 1) break;
       const k = utcDayKey(t);
-      if (!seen.has(k)) {
-        seen.add(k);
-        out.unshift(arr[j]);
+      const slot = kept.get(k);
+      if (!slot) {
+        const fresh = { row: arr[j], has: !carries || !!carries(arr[j]) };
+        kept.set(k, fresh);
+        out.unshift(fresh);
+      } else if (!slot.has && carries(arr[j])) {
+        slot.row = arr[j];
+        slot.has = true;
       }
     }
-    return out;
+    return out.map((slot) => slot.row);
   }
+  /* The readings the rolling pass takes, each stated ONCE: the window's tie-break and the filter
+     that follows it must agree on what "carries a reading" means. */
+  const _hasRmssd = (x) => x._rmssd > 0;
+  const _hasSdnn = (x) => x._sdnn > 0;
+  const _hasStress = (x) => Number.isFinite(x._stress);
+  const _hasPnn50 = (x) => Number.isFinite(x._pnn50);
+  const _hasAri = (x) => Number.isFinite(x.d_ari);
 
   // PURE summary-CSV parser (Phase-9, SIGNAL-ADAPTER-FOLLOWUPS §4): READING split from
   // COMMITTING. Returns the parsed per-measurement rows ({_tMs, _rmssd, _sdnn, …}) with
@@ -12312,9 +12331,12 @@ body.light .topbar::after{ opacity:.25; }
     // Rolling windows  (`_rows`, not `allRows` — see the note on the pass above)
     _rows.forEach((r, i, arr) => {
       // v2.9 date-keyed, SPAN-BOUNDED since the row cited in `_dayWindow`
-      const window7 = _dayWindow(arr, i, 7);
-      const rmssd7 = window7.map((x) => x._rmssd).filter((v) => !isNaN(v) && v > 0);
-      const sdnn7 = window7.map((x) => x._sdnn).filter((v) => !isNaN(v) && v > 0); // Finding 1: symmetric w/ rmssd7 — drop null/≤0 (absent SDNN) so a fabricated 0 never biases meanSDNN7/stdSDNN7
+      const rmssd7 = _dayWindow(arr, i, 7, _hasRmssd)
+        .map((x) => x._rmssd)
+        .filter((v) => !isNaN(v) && v > 0);
+      const sdnn7 = _dayWindow(arr, i, 7, _hasSdnn)
+        .map((x) => x._sdnn)
+        .filter((v) => !isNaN(v) && v > 0); // Finding 1: symmetric w/ rmssd7 — drop null/≤0 (absent SDNN) so a fabricated 0 never biases meanSDNN7/stdSDNN7
       /* §∅ — `!isNaN(null)` is TRUE (null coerces to 0), so an ABSENT subjective Stress survived this
          filter and entered the window as a real 0. The sibling one line below was repaired for
          exactly this and names the mechanism — "§2 (FOLLOWUPS): drop absent (null), KEEP a real 0 …
@@ -12326,17 +12348,26 @@ body.light .topbar::after{ opacity:.25; }
          at all. Every ECGDex/Ganglior-ingested row lacks that column, so this is the COMMON case,
          not an edge. `Number.isFinite` drops absent and keeps a real 0, which is a legitimate
          Stress reading. */
-      const stress7 = window7.map((x) => x._stress).filter((v) => Number.isFinite(v));
-      const pnn507 = window7.map((x) => x._pnn50).filter((v) => Number.isFinite(v)); // §2 (FOLLOWUPS): drop absent (null), KEEP a real 0 (pNN50=0 is physiological); !isNaN(null) was true → a blank pNN50 polluted the slope as 0
+      const stress7 = _dayWindow(arr, i, 7, _hasStress)
+        .map((x) => x._stress)
+        .filter((v) => Number.isFinite(v));
+      const pnn50rows7 = _dayWindow(arr, i, 7, _hasPnn50).filter(_hasPnn50);
+      const pnn507 = pnn50rows7.map((x) => x._pnn50); // §2 (FOLLOWUPS): drop absent (null), KEEP a real 0 (pNN50=0 is physiological); !isNaN(null) was true → a blank pNN50 polluted the slope as 0
 
       const mean7rmssd = rmssd7.length ? rmssd7.reduce((a, b) => a + b, 0) / rmssd7.length : NaN;
       const mean7lnrmssd = rmssd7.length ? rmssd7.map((v) => Math.log(v)).reduce((a, b) => a + b, 0) / rmssd7.length : NaN;
-      r.d_ari = r._rmssd > 0 && mean7rmssd > 0 && window7.length >= 4 ? r._rmssd / mean7rmssd : NaN; // Finding 5: guard the row's OWN rMSSD (mirror d_sdnn_z) — a null numerator coerces to 0, rendering d_ari=0 RED and firing a false d_ari<0.85 "recovery collapse" alert on a no-reading night
+      /* ∅ — the coverage gate counts MEASURED READINGS. It counted day-rows (`window7.length`), so
+         four rows with one reading passed it: the 7-day mean WAS that one reading, the ratio was
+         exactly 1.00, and the hero read a green light from a baseline of one. `d_rmssd7_n` is the
+         count behind this ratio and behind the two rolling columns below; it is null when the
+         window holds no reading, never a 0 that stands for a covered window. */
+      r.d_rmssd7_n = rmssd7.length ? rmssd7.length : null;
+      r.d_ari = r._rmssd > 0 && mean7rmssd > 0 && rmssd7.length >= 4 ? r._rmssd / mean7rmssd : NaN; // Finding 5: guard the row's OWN rMSSD (mirror d_sdnn_z) — a null numerator coerces to 0, rendering d_ari=0 RED and firing a false d_ari<0.85 "recovery collapse" alert on a no-reading night
       r.d_rmssd_rolling_ln = mean7lnrmssd;
       /* ∅ — A 7-DAY SUM OVER A PARTIAL WINDOW IS REDUCED COVERAGE, NOT A DISCONTINUITY, so the
          owner ruling of 2026-09-17 annotates here instead of refusing. One measured reading used to
          publish a full-magnitude "Stress AUC 7d" with nothing beside it, while BOTH siblings gate
-         their own coverage — `d_ari` needs `window7.length >= 4` and `d_rmssd_cv7` needs `length > 1`.
+         their own coverage — `d_ari` needs `rmssd7.length >= 4` and `d_rmssd_cv7` needs `length > 1`.
          A sum stays defined over one reading, so the value travels with the count that produced it
          and the table prints that count (hrvdex-render.js TABLE_COLS). `_dayWindow` is span-bounded
          and holds no fixed row-per-day, so the count is CONTRIBUTING READINGS, never days. It is
@@ -12352,7 +12383,7 @@ body.light .topbar::after{ opacity:.25; }
 
       // Stress autocorrelation lag-1 (14-day window)
       // v2.9 date-keyed, SPAN-BOUNDED since the row cited in `_dayWindow`
-      const _win14ac = _dayWindow(arr, i, 14);
+      const _win14ac = _dayWindow(arr, i, 14, _hasStress);
       const ac_raw = _win14ac.map((x) => x._stress);
       const ac_pairs = [];
       for (let j = 0; j < ac_raw.length - 1; j++) {
@@ -12371,16 +12402,15 @@ body.light .topbar::after{ opacity:.25; }
 
       // pNN50 rolling slope (7d linear regression slope)
       if (pnn507.length > 2) {
-        const win_dates = window7.filter((x) => Number.isFinite(x._pnn50)).map((x) => x._tMs / 86400000);
-        const win_pnn = window7.filter((x) => Number.isFinite(x._pnn50)).map((x) => x._pnn50);
-        r.d_pnn50_slope = linRegSlope(win_dates, win_pnn);
+        const win_dates = pnn50rows7.map((x) => x._tMs / 86400000);
+        r.d_pnn50_slope = linRegSlope(win_dates, pnn507);
       } else r.d_pnn50_slope = NaN;
 
       // v2.9 date-keyed, SPAN-BOUNDED since the row cited in `_dayWindow`
-      const window14 = _dayWindow(arr, i, 14);
-      const lnrmssd14 = window14.filter((x) => x._rmssd > 0).map((x) => Math.log(x._rmssd));
+      const rmssdRows14 = _dayWindow(arr, i, 14, _hasRmssd).filter(_hasRmssd);
+      const lnrmssd14 = rmssdRows14.map((x) => Math.log(x._rmssd));
       if (lnrmssd14.length >= 5) {
-        const dates14 = window14.filter((x) => x._rmssd > 0).map((x) => x._tMs / 86400000);
+        const dates14 = rmssdRows14.map((x) => x._tMs / 86400000);
         r.d_hrv_momentum = linRegSlope(dates14, lnrmssd14);
       } else r.d_hrv_momentum = NaN;
 
@@ -12388,8 +12418,15 @@ body.light .topbar::after{ opacity:.25; }
       /* A window with NO measured ARI day is absent, not a debt of 0 (§∅). The old line published
          `.length` over an empty list, so a fortnight of unmeasured days read as a clean, green "0" —
          the same answer as a fully measured healthy fortnight. Same shape as `d_stress_auc` above. */
-      const ari14 = window14.map((x) => x.d_ari).filter((v) => !isNaN(v));
+      /* ∅ — and a window with ONE measured ARI day is reduced coverage, so the count travels with
+         its denominator. A debt of 0 over 1 day and a debt of 0 over 14 days were the same green
+         "0/14d"; `d_recovery_debt_n` is the number of measured ARI days the debt was counted over,
+         null exactly when the debt refuses. */
+      const ari14 = _dayWindow(arr, i, 14, _hasAri)
+        .map((x) => x.d_ari)
+        .filter((v) => Number.isFinite(v));
       r.d_recovery_debt = ari14.length ? ari14.filter((v) => v < 0.9).length : NaN;
+      r.d_recovery_debt_n = ari14.length ? ari14.length : null;
     });
   }
 
@@ -13367,7 +13404,11 @@ function renderHero(r, prev) {
   const debt = num(r.d_recovery_debt);
   if (debt != null) {
     const c = debt < 3 ? 'ok' : debt < 7 ? 'warn' : 'bad';
-    chips += `<div class="readiness-zone-chip ${c}">${evBadge('Recov Debt')}Recovery debt ${debt}/14d</div>`;
+    /* ∅ — the denominator is the count of MEASURED Recovery Index days in the 14-day window, not
+       the window's name. A debt of 0 over one measured day printed the same green "0/14d" as a
+       measured fortnight. An older row that carries no count prints the bare debt. */
+    const debtN = num(r.d_recovery_debt_n);
+    chips += `<div class="readiness-zone-chip ${c}">${evBadge('Recov Debt')}Recovery debt ${debt}${debtN != null ? '/' + debtN + ' measured days (14d window)' : ''}</div>`;
   }
 
   const dateStr = r._date ? r._date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }) : '';
@@ -13861,6 +13902,13 @@ function _hrvProvenanceAlerts(rows) {
    ('Optimal Coherence + Energy'), because the two numbers under it each carry one. `VLF%` is the
    label the metrics table already uses for this quantity (:1572), so the alert shows the same badge
    the table head shows and this file invents no grade. */
+/* ∅ — a Recovery Index alert names the baseline it compared against: the count of measured rMSSD
+   days in the 7-day window (`d_rmssd7_n`). Reduced coverage annotates, so the alert keeps its
+   verdict and states its population. A row with no count adds nothing. */
+function _ariCoverage(r) {
+  const n = r && Number.isFinite(r.d_rmssd7_n) ? r.d_rmssd7_n : null;
+  return n == null ? '' : ' (' + n + ' measured day' + (n === 1 ? '' : 's') + ' of 7)';
+}
 function renderAlerts(rows) {
   // v2.9: use the chronologically latest measurement for alerts,
   // not the last of the morning-filtered kpiRows (which may be days old).
@@ -13902,7 +13950,7 @@ function renderAlerts(rows) {
     alerts.push({
       type: 'yellow',
       icon: '📉',
-      msg: `<strong>${evBadge('Recov Index')}Recovery Index ${r.d_ari != null ? r.d_ari.toFixed(2) : undefined}</strong> — rMSSD significantly below 7-day baseline. Rest day indicated.`
+      msg: `<strong>${evBadge('Recov Index')}Recovery Index ${r.d_ari != null ? r.d_ari.toFixed(2) : undefined}</strong> — rMSSD significantly below 7-day baseline${_ariCoverage(r)}. Rest day indicated.`
     });
   if (r.d_sdnn_z < -1.5)
     alerts.push({
@@ -13920,7 +13968,7 @@ function renderAlerts(rows) {
     alerts.push({
       type: 'green',
       icon: '🔋',
-      msg: `<strong>Recovery above baseline</strong> — ${evBadge('rMSSD')}rMSSD ${(r.d_ari * 100 - 100).toFixed(0)}% above 7-day mean. Good day for higher intensity training.`
+      msg: `<strong>Recovery above baseline</strong> — ${evBadge('rMSSD')}rMSSD ${(r.d_ari * 100 - 100).toFixed(0)}% above 7-day mean${_ariCoverage(r)}. Good day for higher intensity training.`
     });
 
   /* D17 — the node's own refusals and unexamined channels lead, because they qualify every
@@ -14758,6 +14806,7 @@ const TABLE_COLS = [
   // ∅ the AUC sums the window's MEASURED readings, so its coverage count travels beside it
   // through this table and through the CSV/JSONL keys (row hrvdex-dsp.js:886).
   { key: 'd_stress_auc_n', label: 'Stress AUC n', fmt: (v) => fmt0(v) },
+  { key: 'd_rmssd7_n', label: 'rMSSD 7d n', fmt: (v) => fmt0(v) },
   { key: 'd_rmssd_cv7', label: 'rMSSD CV%', fmt: (v) => fmt1(v) + '%' },
   { key: 'd_bap', label: 'BAP (full)', fmt: (v) => fmt2(v), color: (v) => (v < 2.1 ? 'green' : v < 2.6 ? 'yellow' : 'red') },
   { key: 'd_hile', label: '⚑ Hi-Stress', fmt: (v) => _hileCell(v), noColor: true },
@@ -14795,7 +14844,8 @@ const TABLE_COLS = [
   { key: 'd_welfare', label: 'Welfare Idx', fmt: (v) => fmt1(v), color: (v) => (v > 40 ? 'green' : v > 20 ? 'yellow' : 'red') },
   { key: 'd_rmssd_delta_pct', label: 'rMSSD Δ% ¹', fmt: (v) => (isNaN(v) ? '—' : (v > 0 ? '+' : '') + fmt1(v) + '%'), color: (v) => (v > 5 ? 'green' : v < -10 ? 'red' : '') },
   { key: 'd_hrv_momentum', label: 'HRV Momentum', fmt: (v) => (isNaN(v) ? '—' : fmt4(v)), color: (v) => (v > 0 ? 'green' : v > -0.01 ? 'yellow' : 'red') },
-  { key: 'd_recovery_debt', label: 'Recov Debt 14d', fmt: (v) => (isNaN(v) ? '—' : fmt0(v)), color: (v) => (v < 3 ? 'green' : v < 7 ? 'yellow' : 'red') }
+  { key: 'd_recovery_debt', label: 'Recov Debt 14d', fmt: (v) => (isNaN(v) ? '—' : fmt0(v)), color: (v) => (v < 3 ? 'green' : v < 7 ? 'yellow' : 'red') },
+  { key: 'd_recovery_debt_n', label: 'Recov Debt n', fmt: (v) => fmt0(v) }
 ];
 // FOLLOWUPS-II §1: guard null explicitly. A nullable transparent field (_sdnn/_rmssd, numOrNull) reaches
 // these via renderTable's fmt; isNaN(null)===false would fall through to null.toFixed() and THROW (a crash

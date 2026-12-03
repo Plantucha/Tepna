@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="c777f3f538e1" data-compute-hash="f17a0a2fffc4">
+<html lang="en" data-manifest-hash="837ddd3b179b" data-compute-hash="b630ef34db66">
 <head>
 <!--
   GlucoDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-1yq0o/X9ZTvX1xawfCvjN3x1ibBczUdWmwD+8VwLQ7A=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-Cv0u2I9YwZm5jvAom4gFQfIMWPy64JRPiXEm2o7elJ4=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-SFj5wC68ZQmkS155ukbhQj+8TsDIC1KmFS4L8GwoRwo=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-e3lYbSaQ1c4d3RrcThac0ONV7kOgx7c985GJvMrRvAI=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-hZvaM2vhQtbDhHuSBujpp7tRxz3qNdaap+Ow8SpAY+M=' 'sha256-hy7Fipv/9+q3vmApVK/TMa/MMqSC2g7iX6y/i0Of9FM=' 'sha256-odWNP3A45HPWdNK0jGlUE+XW4BEm7zHqjx3iczKPBW8=' 'sha256-pSrsAFUVUQ5GIhZ0zOzpnsuSJ3I3YxzEEsdlsUtXvEA=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-0uqN6HcQ2cQ8AjBTiykXCEPSanJYEH+KqW86otw2F5g=' 'sha256-1yq0o/X9ZTvX1xawfCvjN3x1ibBczUdWmwD+8VwLQ7A=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-Cv0u2I9YwZm5jvAom4gFQfIMWPy64JRPiXEm2o7elJ4=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-e3lYbSaQ1c4d3RrcThac0ONV7kOgx7c985GJvMrRvAI=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-hZvaM2vhQtbDhHuSBujpp7tRxz3qNdaap+Ow8SpAY+M=' 'sha256-hy7Fipv/9+q3vmApVK/TMa/MMqSC2g7iX6y/i0Of9FM=' 'sha256-odWNP3A45HPWdNK0jGlUE+XW4BEm7zHqjx3iczKPBW8=' 'sha256-pSrsAFUVUQ5GIhZ0zOzpnsuSJ3I3YxzEEsdlsUtXvEA=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>GlucoDex — Continuous Glucose Analyzer · v3.4.0</title>
@@ -8335,6 +8335,11 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
   const MGDL_PER_MMOL = 18.018;
 
   // ─── small stats helpers (avoid spread on large arrays) ───────────────────────
+  /* §∅ (GX-1, G6) — the mean of no finite member is NOT 0. A caller that passed an empty list
+     used to read a glucose of 0 mg/dL, which is a reading no sensor can report, and `isFinite(0)`
+     cannot tell it from a measured one downstream. Every call site in this file guards on length
+     before it spends the value (`std` tolerates the null: its own loop never runs over an empty
+     list, so it returns 0 for a spread it could not measure, as before). */
   function mean(a) {
     let s = 0,
       n = 0;
@@ -8344,7 +8349,13 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
         n++;
       }
     }
-    return n ? s / n : 0;
+    return n ? s / n : null;
+  }
+  /* The mean of a list the caller has already proved non-empty. Every call site below guards on
+     `length` one line above, and `mean` now answers an empty list with null (G6), so this states
+     the guard the type checker cannot see instead of spreading a cast over ten call sites. */
+  function meanOf(a) {
+    return /** @type {number} */ (mean(a));
   }
   function std(a, m) {
     if (m == null) m = mean(a);
@@ -8835,6 +8846,31 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     return true; // sustained + deep + ≥1 gradual edge ⇒ genuine hypo
   }
 
+  /* The first grid cell of every WEAR (GX-1, G1). A run of absent cells at or over
+     `WEAR_BOUNDARY_MIN` is a sensor change, which is the same rule `detectSessions` applies
+     (`boundaryGapMin`); only the run's LENGTH decides, never the gap's flag class, because a
+     short-GAP run cannot reach 90 min by construction.
+     This reads the gap flags alone and never `FLAG.WARMUP`. `detectSessions` also splits on a
+     warm-up block, and the warm-up pass is what writes those flags, so a boundary scan that read
+     them from inside that pass would be circular.
+     No minimum wear length: a wear of two hours still opens with a warm-up hour, while
+     `detectSessions` needs 6 h before it will PUBLISH a session row. The two counts answer
+     different questions and are not meant to agree. */
+  const WEAR_BOUNDARY_MIN = 90;
+  function _wearStarts(gF, N, stepMin) {
+    const starts = N ? [0] : [];
+    let i = 0;
+    while (i < N) {
+      if (gF[i] === FLAG.GAP || gF[i] === FLAG.GAP_LONG) {
+        let j = i;
+        while (j < N && (gF[j] === FLAG.GAP || gF[j] === FLAG.GAP_LONG)) j++;
+        if ((j - i) * stepMin >= WEAR_BOUNDARY_MIN && j < N) starts.push(j);
+        i = j;
+      } else i++;
+    }
+    return starts;
+  }
+
   function clean(parsed, progress) {
     const { tMs, vMgdl, unit, t0Ms } = parsed;
     const cens = /** @type {{ tMs: number, side: string }[]} */ (Array.isArray(parsed.censored) ? parsed.censored : []);
@@ -8932,24 +8968,59 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       }
     }
 
-    // warm-up suppression: first ~60 min reads low/erratic on a fresh sensor.
-    // Heuristic — only suppress if the opening hour is physiologically implausible
-    // (very low mean or steep monotonic climb out of the weeds).
+    /* ── warm-up suppression, ONE PASS PER WEAR (GX-1: G1, A1, A2, I1) ─────────────────────
+       A fresh sensor reads low or erratic for its first ~60 min. The pass is a heuristic and
+       suppresses only an opening hour that is physiologically implausible: a low mean with a
+       steep climb out of the weeds behind it.
+
+       G1 — it used to read the FILE's first hour and nothing else, so the opening hour of every
+       LATER wear was published as measured. It also read `FLAG.OK` cells only, so an opening
+       hour the vendor censored as `Low` never met the test at all: `warmMean` was the mean of
+       the numeric cells beside the censored ones, or the sentinel below.
+
+       A1 — the bound IS the hypoglycaemia cut (`TIR_CUT.low`), not a second number. At 55 an
+       opening hour of 60 mg/dL was published as a measured hypo (TBR1 and a `nocturnal_hypo`
+       event) while the same hour at 54 was suppressed: one input, two bounds, no reader able to
+       see which one fired. The steep-climb test is what separates a warm-up from a real low and
+       is unchanged, so raising the bound widens the suppressed band only where the hour is also
+       25 mg/dL under the two hours that follow it.
+
+       Nothing is dropped silently. `warmupMin` publishes the suppressed minutes, `warmupWears`
+       how many wears fired, and `warmedOver` the censored cells this flag overwrote (A2). */
     const warmCells = Math.min(N, Math.round(60 / step));
-    let warmMean = 0,
-      wc = 0;
-    for (let i = 0; i < warmCells; i++) {
-      if (gF[i] === FLAG.OK) {
-        warmMean += gV[i];
-        wc++;
+    let warmedOverBelow = 0,
+      warmedOverAbove = 0,
+      warmupWears = 0;
+    for (const s of _wearStarts(gF, N, step)) {
+      const end = Math.min(N, s + warmCells);
+      let sum = 0,
+        wc = 0,
+        censLow = 0;
+      for (let i = s; i < end; i++) {
+        if (gF[i] === FLAG.OK) {
+          sum += gV[i];
+          wc++;
+        } else if (gF[i] === FLAG.BELOW) censLow++;
       }
-    }
-    warmMean = wc ? warmMean / wc : 999;
-    const post = [];
-    for (let i = warmCells; i < Math.min(N, warmCells * 3); i++) if (gF[i] === FLAG.OK) post.push(gV[i]);
-    const postMean = post.length ? mean(post) : warmMean;
-    if (wc > 4 && warmMean < 55 && warmMean < postMean - 25) {
-      for (let i = 0; i < warmCells; i++) gF[i] = FLAG.WARMUP;
+      /* I1 — an opening hour with no numeric cell has NO mean. The sentinel 999 was a fabricated
+         glucose inside a cleaner that refuses fabrication everywhere else; it reached no output,
+         because `999 < 55` is false, but every later reader of this variable had to know that. */
+      const warmMean = wc ? sum / wc : null;
+      const post = [];
+      for (let i = end; i < Math.min(N, s + warmCells * 3); i++) if (gF[i] === FLAG.OK) post.push(gV[i]);
+      const postMean = post.length ? mean(post) : warmMean;
+      /* A censored opening block IS an implausible opening hour: the sensor reported under its own
+         measuring range for most of the window, so there is no numeric mean to test and the climb
+         test has nothing to read. The census keeps those cells (`warmedOver`). */
+      const censoredOpening = wc === 0 && censLow > 4 && censLow * 2 > end - s;
+      const numericOpening = wc > 4 && warmMean != null && postMean != null && warmMean < TIR_CUT.low && warmMean < postMean - 25;
+      if (!censoredOpening && !numericOpening) continue;
+      for (let i = s; i < end; i++) {
+        if (gF[i] === FLAG.BELOW) warmedOverBelow++;
+        else if (gF[i] === FLAG.ABOVE) warmedOverAbove++;
+        gF[i] = FLAG.WARMUP;
+      }
+      warmupWears++;
     }
 
     // ── compression lows (positional artifact: sleeping on the sensor) ──
@@ -9011,7 +9082,12 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
             // both shoulders solidly above baseline and the dip deep & fast-recovering on BOTH sides…
             // …but DON'T eat a genuine sharp insulin hypo (sustained sub-70, real nadir, gradual edges).
             if (before != null && after != null && before > shoulderFloor && after > shoulderFloor && before - lo > 30 && after - lo > 26 && !_looksLikeGenuineHypo(gV, gF, N, i, j, lo, cadence)) {
-              for (let k = i; k < j; k++) if (gF[k] === FLAG.OK) gF[k] = FLAG.COMPRESSION;
+              /* A4 (GX-1) — the run is collected BY VALUE, so a cell the grid bridged
+                 (`FLAG.GAP`) can be a member of it. The old test converted `FLAG.OK` alone, and
+                 `_ana` admits `GAP`, so the rejected artefact's own nadir survived into `min`
+                 and into the time-below share. A long-gap interpolation keeps its own class:
+                 `_ana` already rejects it, and `GAP_LONG` names a hole the sensor never saw. */
+              for (let k = i; k < j; k++) if (gF[k] === FLAG.OK || gF[k] === FLAG.GAP) gF[k] = FLAG.COMPRESSION;
             }
           }
           i = j;
@@ -9019,8 +9095,11 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       }
     }
 
-    // count gaps (runs of GAP cells longer than one cadence) — BOTH gap classes count as gap/inactive time,
-    // so pctActive / gapMin keep their previous meaning exactly (only analyzability changes below).
+    /* count gaps — BOTH gap classes count as gap/inactive time, so pctActive / gapMin keep their
+       previous meaning exactly (only analyzability changes below).
+       G3 (GX-1): a run of ONE cell used to count in `gapMin` and not in `gaps`, so a record of
+       twelve single-cell holes published `gaps: 0` beside an hour of gap minutes. Every run of one
+       or more cells is one gap now, and the two fields answer the same population. */
     let nGaps = 0,
       gapCells = 0,
       run = 0;
@@ -9030,11 +9109,11 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
         run++;
         gapCells++;
       } else {
-        if (run >= 2) nGaps++;
+        if (run >= 1) nGaps++;
         run = 0;
       }
     }
-    if (run >= 2) nGaps++;
+    if (run >= 1) nGaps++;
 
     let warmupCells = 0,
       compCells = 0,
@@ -9074,6 +9153,11 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       // null when the producer of this frame never looked for Low/High cells; 0 when it looked and found none
       belowCells: Array.isArray(parsed.censored) ? belowCells : null,
       aboveCells: Array.isArray(parsed.censored) ? aboveCells : null,
+      // A2 — the censored cells the warm-up flag overwrote. null under the same condition as
+      // `belowCells`: a producer that never looked for censored cells counted none of them either.
+      warmedOverBelow: Array.isArray(parsed.censored) ? warmedOverBelow : null,
+      warmedOverAbove: Array.isArray(parsed.censored) ? warmedOverAbove : null,
+      warmupWears,
       nGaps,
       pctActive,
       nRaw: n,
@@ -9198,7 +9282,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
         ys.push(c.gV[p]);
       }
       if (ys.length < 10) return { idx: k + 1, s, e, startMs: c.gT[s], endMs: c.gT[e - 1], days: sessionDays(c, e - s), n: ys.length, mean: null, median: null, driftPerDay: null };
-      const m = mean(ys),
+      const m = meanOf(ys),
         md = quantile(
           ys.slice().sort((a, b) => a - b),
           0.5
@@ -9215,7 +9299,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       let slope = null;
       if (xRange >= 0.5) {
         // need ≥½-day span before a per-day drift slope is meaningful
-        const mx = mean(xs);
+        const mx = meanOf(xs);
         let num = 0,
           den = 0;
         for (let q = 0; q < xs.length; q++) {
@@ -9333,7 +9417,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       };
     }
     vals = meas;
-    const m = mean(vals),
+    const m = meanOf(vals),
       sd = vals.length >= 2 ? std(vals, m) : null;
     const cv = sd == null ? null : m > 0 ? (sd / m) * 100 : 0;
     const gmi = 3.31 + 0.02392 * m; // GMI % (lab-A1c proxy, NOT A1c)
@@ -9442,7 +9526,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       diffs.push(Math.abs(c.gV[i] - c.gV[i - lag]));
     }
     if (diffs.length < 5) return null;
-    return round(mean(diffs), 0);
+    return round(meanOf(diffs), 0);
   }
 
   // GVP: glucose variability percentage = trace path length vs flat line, %
@@ -9598,7 +9682,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
         }
         if (seq.length < 6 || base.length < 2) continue;
         seq.sort((a, b) => a.rel - b.rel);
-        const baseline = mean(base);
+        const baseline = meanOf(base);
         let peak = -1,
           ttp = 0;
         for (const s of seq) {
@@ -9632,11 +9716,11 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
         label: pm.label,
         category: pm.category,
         nDays: pm.peaks.length,
-        baseline: pm.baselines.length ? round(mean(pm.baselines), 0) : null,
-        peakDelta: pm.peaks.length ? round(mean(pm.peaks), 0) : null,
-        timeToPeakMin: pm.ttp.length ? round(mean(pm.ttp), 0) : null,
-        delta2h: pm.d2h.length ? round(mean(pm.d2h), 0) : null,
-        returnedPct: pm.ret.length ? round(mean(pm.ret) * 100, 0) : null
+        baseline: pm.baselines.length ? round(meanOf(pm.baselines), 0) : null,
+        peakDelta: pm.peaks.length ? round(meanOf(pm.peaks), 0) : null,
+        timeToPeakMin: pm.ttp.length ? round(meanOf(pm.ttp), 0) : null,
+        delta2h: pm.d2h.length ? round(meanOf(pm.d2h), 0) : null,
+        returnedPct: pm.ret.length ? round(meanOf(pm.ret) * 100, 0) : null
       }))
       .filter((s) => s.nDays > 0);
     return out.length ? out : null;
@@ -9688,7 +9772,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
         else if (h >= 6 && h < 8) pre.push(c.gV[i]);
       }
       if (isFinite(nadir) && pre.length >= 2) {
-        const preMean = mean(pre);
+        const preMean = meanOf(pre);
         deltas.push({
           day: k,
           nadir: sawLow ? null : Math.round(nadir), // the nadir is below every reading when one was Low
@@ -9816,7 +9900,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     }
     const stat = (a) => {
       if (a.length < 5) return { cv: null, mean: null, n: a.length };
-      const m = mean(a);
+      const m = meanOf(a);
       return { cv: round((std(a, m) / m) * 100, 1), mean: round(m, 0), n: a.length };
     };
     return {
@@ -10275,6 +10359,22 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
               belowMin: c.cadence == null ? null : Math.round(c.belowCells * c.cadence),
               aboveMin: c.cadence == null ? null : Math.round(c.aboveCells * c.cadence)
             },
+      /* A2 (GX-1) — the censored cells a warm-up suppression overwrote. `outOfRange` counts the
+         flags the grid CARRIES, and dropping a suppressed hour out of the time-below share is the
+         behaviour the panel wants; the file's own `Low` census then lived nowhere, and a reader
+         asking "did the sensor report out-of-range readings" got a 0 over a file that held six.
+         The two facts are two fields. `null` under the same condition as `outOfRange`. */
+      warmedOver:
+        c.warmedOverBelow == null || c.warmedOverAbove == null
+          ? null
+          : {
+              below: c.warmedOverBelow,
+              above: c.warmedOverAbove,
+              belowMin: c.cadence == null ? null : Math.round(c.warmedOverBelow * c.cadence),
+              aboveMin: c.cadence == null ? null : Math.round(c.warmedOverAbove * c.cadence)
+            },
+      // how many wears the warm-up pass fired on; 0 means it looked at every wear and suppressed none
+      warmupWears: c.warmupWears,
       clampSat,
       tier: t.tier,
       tierLabel: t.label,
@@ -10783,9 +10883,11 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
         compressionLowMin: r.compMin,
         // the same two facts `glucoBuildNodeExport` carries on `recording`; null = the producer never looked
         outOfRange: r.outOfRange || null,
+        warmedOver: r.warmedOver || null,
+        warmupWears: r.warmupWears,
         rowsDropped: r.rowsDropped || null,
         outOfRangeNote:
-          'Low / High cells, where the sensor reported a glucose outside its measuring range. They count as active time and as time below 54 / above 250 mg/dL, and they carry no value: min is null under a Low and max is null under a High, and mean, SD, CV and GMI are over the numeric readings alone. LBGI, HBGI, ADRR and the dawn rise are floors when a Low or a High sits in their window.',
+          'Low / High cells, where the sensor reported a glucose outside its measuring range. They count as active time and as time below 54 / above 250 mg/dL, and they carry no value: min is null under a Low and max is null under a High, and mean, SD, CV and GMI are over the numeric readings alone. LBGI, HBGI, ADRR and the dawn rise are floors when a Low or a High sits in their window. A cell inside a suppressed warm-up hour is counted in warmedOver instead of here: it is out of the time-below share on purpose, and the file still held it.',
         dataQualityConfidence: r.dataQualityConf,
         dataQualityLabel: r.dqLabel,
         sensorSessions: (r.sessions || []).map((s) => ({ idx: s.idx, startEpochMs: s.startMs, days: s.days, median: s.median, mean: s.mean, driftMgdlPerDay: s.driftPerDay })),
@@ -10797,8 +10899,9 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
           globalMedian: r.sessionCorr ? r.sessionCorr.globalMedian : null,
           note: 'leveling aligns each wear median to the global median (between-sensor step removal); de-drift removes the within-wear linear trend (experimental). Both reference-free, off unless enabled.'
         },
-        note: 'sensorActivePct = analyzable cells ÷ timeline. Warm-up suppressed; gaps interpolated+greyed; compression lows (sustained nocturnal dip with bracketing recovery — positional artifact) flagged & held out of TBR/LBGI/hypo so they do not inflate them. AGP needs ≥70%. dataQualityConfidence scales the stability-score interpretation.',
-        compressionDetector: 'night-hours sustained low ≥25 min, both 2-h shoulders euglycemic (>95/>92) and dip >32 mg/dL below them with fast bilateral recovery',
+        note: 'sensorActivePct = cells that are neither a gap nor a suppressed warm-up ÷ timeline. It is NOT the analysable share: a compression low and a censored Low/High cell count as active time here, while the analysis mask drops them (G5). Warm-up suppressed per wear; gaps interpolated+greyed; compression lows (sustained nocturnal dip with bracketing recovery — positional artifact) flagged & held out of TBR/LBGI/hypo so they do not inflate them. AGP needs ≥70%. dataQualityConfidence scales the stability-score interpretation.',
+        compressionDetector:
+          'night-hours (23:00-08:00) sustained low ≥25 min and ≤150 min, with a nadir under min(80, 0.78 × the record median) and both 2-h shoulder medians over a RELATIVE floor, max(72, 0.86 × that median); the nadir must sit 30 mg/dL under the shoulder before it and 26 mg/dL under the one after it, and a run that leaves the sensor range has no nadir and is never judged. The bounds follow the baseline of the record itself, so a low-set-point record does not escape the test and a high-set-point one does not over-trigger it.',
         agpValid: r.pctActive >= 70
       },
       glycemic: {
@@ -11130,6 +11233,8 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
         rowsDropped: r.rowsDropped || null,
         // Low / High cells: below / above the sensor range, with no value. null = the producer never looked.
         outOfRange: r.outOfRange || null,
+        // the censored cells a warm-up suppression overwrote (A2); null = the producer never looked
+        warmedOver: r.warmedOver || null,
         /* §F1.1 — CONTINUOUS coverage, the sibling of HRVDex's sparse block (§6.2). GlucoDex declared no
            duration key `adaptEnvelopeNode` reads, so a well-controlled ZERO-EVENT CGM record collapsed to
            a point at t0Ms — the healthiest record was the one that dropped out of fusion.
