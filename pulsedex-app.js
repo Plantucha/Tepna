@@ -732,6 +732,15 @@ function calculate() {
      zero span is the same absence: it is not a measured envelope either. */
   const times = beatTimes(a, parsed.tsMs);
   const durSec = times[N - 1] || (N * mean(a)) / 1000;
+  /* ∅ the beats this road could not place on the clock, counted over EVERY stamp and not the two
+     ends. One absent member inside the column leaves the envelope measurable, so `coverage` below
+     keeps its two-end guard; the count is what tells a reader the axis is not whole. `pulsedex-dsp.js`
+     publishes the same two keys, so a reader who compares the two roads reads one number twice. */
+  let _nUntimedStamps = null;
+  if (parsed.tsMs && parsed.tsMs.length >= N) {
+    _nUntimedStamps = 0;
+    for (let i = 0; i < N; i++) if (!isFinite(parsed.tsMs[i])) _nUntimedStamps++;
+  }
   let coverage = null;
   if (parsed.tsMs && isFinite(parsed.tsMs[0]) && isFinite(parsed.tsMs[N - 1])) {
     const wall = (parsed.tsMs[N - 1] - parsed.tsMs[0]) / 1000;
@@ -996,6 +1005,8 @@ altitude factor then sat at 1 without saying whether a height was entered at all
     longRec,
     durMin: +(durSec / 60).toFixed(1),
     coverage,
+    untimedBeats: _nUntimedStamps,
+    untimedWindowBeats: win ? win.nUntimed : null,
     artifactPct: clean.pct,
     nArtifact: clean.nArt,
     health,
