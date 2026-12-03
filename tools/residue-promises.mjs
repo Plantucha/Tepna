@@ -336,7 +336,9 @@ function selftest() {
 
   /* The drift guard: the window this tool judges by IS the number the walker queries with. */
   const walkerSrc = readFileSync(path.join(REPO, 'tools', 'pr-walker.mjs'), 'utf8');
-  check('the walker queries its merges with the constant, not a literal', /'--limit', String\(MERGED_WINDOW\)/.test(walkerSrc));
+  /* WK-1: the walker reads MERGED_SCAN rows and keeps the MERGED_WINDOW newest BY MERGE TIME, as judge() does. */
+  check('the walker scans its merges with the constant, not a literal', /'--limit', String\(MERGED_SCAN\)/.test(walkerSrc));
+  check('the walker keeps the window by merge time', /newestMerges\(all, MERGED_WINDOW\)/.test(walkerSrc));
   check('the imported window is a positive integer', Number.isInteger(MERGED_WINDOW) && MERGED_WINDOW > 0);
 
   /* The premise above, held rather than trusted: every plant key must sort before the ledger's
