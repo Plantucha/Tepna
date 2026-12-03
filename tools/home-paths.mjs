@@ -145,8 +145,27 @@ function selftest() {
 
   /* 🔴 THE TRIPWIRE THIS MODULE EXISTS TO KEEP: no function here may return a path holding a
      literal user name. The home is read, never stored. */
-  const SRC_HAS_LITERAL = /\/home\/[a-z_][a-z0-9_-]{0,31}\//.test([PRIMARY_CHECKOUT_REL, CAPTURES_REL, ...Object.values(AGENT_PATHS_REL)].join('\n'));
-  ok('no stored part holds an absolute path under a named home directory', SRC_HAS_LITERAL === false);
+  /* 🔴 PROBE THE TRIPWIRE, NOT ONLY THE TREE (Tern batch 19, C1). Every stored part is relative, so
+     the line below reads `false` under any pattern that is near enough. Two probes pin the pattern
+     itself: one path the tripwire must catch, and one it must not. The trailing slash is what makes
+     the second probe distinguishing — the rule reads "a path UNDER a named home", and the bare home
+     is a separate shape the next pattern catches. */
+  const UNDER_NAMED_HOME = /\/home\/[a-z_][a-z0-9_-]{0,31}\//;
+  /* The two probe paths are ASSEMBLED, never written out: `tools/secret-scan.mjs` reads the
+     `home-path` rule over this source, and a literal home path here reds the scan. */
+  const NAMED_HOME = ['', 'home', 'ab'].join('/');
+  ok('the tripwire catches a path under a named home directory', UNDER_NAMED_HOME.test(`${NAMED_HOME}/Tepna/x`) === true);
+  ok('and it needs the slash, so the bare home is not a path under one', UNDER_NAMED_HOME.test(NAMED_HOME) === false);
+  /* The shape the pattern above cannot see, pinned beside it rather than folded into it: a stored
+     part that ENDS at the named home. */
+  const AT_NAMED_HOME = /\/home\/[a-z_][a-z0-9_-]{0,31}$/;
+  ok('the second tripwire catches a stored part that ends at the named home', AT_NAMED_HOME.test(NAMED_HOME) === true);
+  const STORED = [PRIMARY_CHECKOUT_REL, CAPTURES_REL, ...Object.values(AGENT_PATHS_REL)].join('\n');
+  ok('no stored part holds an absolute path under a named home directory', UNDER_NAMED_HOME.test(STORED) === false);
+  ok(
+    'and none ends at a named home directory either',
+    STORED.split('\n').every((part) => AT_NAMED_HOME.test(part) === false)
+  );
 
   console.log(fails ? `\n${fails} selftest(s) FAILED` : `\nall ${ran} selftests passed`);
   process.exit(fails ? 1 : 0);

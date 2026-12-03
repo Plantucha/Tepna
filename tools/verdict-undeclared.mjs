@@ -133,6 +133,16 @@ function selftest() {
   const nr = undeclaredVerdict({ tool: 'tools/x.mjs', stat: { value: 1 }, population: { checked: 0, eligible: 5 }, commit: 'abc1234', at: '2026-09-22T00:00:00Z' });
   ok('nothing contributed → NOT_RUN with result null, even when a stat object is passed', nr.status === 'NOT_RUN' && nr.result === null && val(nr) === true, String(val(nr)));
   ok('the gate defaults to the tool basename', nr.gate === 'x');
+  /* 🔴 THE STAMP IS THE CALLER'S, AND IT IS SECOND-RESOLUTION (Tern batch 19, C6 and C7). A builder
+     that stamps `new Date()` over a caller's `at` re-dates a replay to the hour it ran, which is how
+     a re-emitted verdict reads as fresh evidence. The trim is the second half: `verdict.js` compares
+     these stamps as strings, so a millisecond field on one emitter and none on the next is a
+     difference in the text over no difference in the measurement. */
+  ok('a caller-supplied `at` is carried verbatim, never re-stamped with the clock', nr.at === '2026-09-22T00:00:00Z', nr.at);
+  const ms = undeclaredVerdict({ tool: 'tools/x.mjs', stat: { value: 1 }, population: { checked: 1, eligible: 1 }, commit: 'abc1234', at: '2026-09-22T00:00:00.123Z' });
+  ok('…and its milliseconds are trimmed, so every stamp compares as one shape', ms.at === '2026-09-22T00:00:00Z', ms.at);
+  const own = undeclaredVerdict({ tool: 'tools/x.mjs', stat: { value: 1 }, population: { checked: 1, eligible: 1 }, commit: 'abc1234' });
+  ok('a stamp the builder makes itself reads the same second-resolution shape', /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(own.at), own.at);
   let threw = null;
   try {
     undeclaredVerdict({ tool: 'tools/x.mjs', stat: { value: 1 }, population: { checked: 6, eligible: 5 } });
