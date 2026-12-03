@@ -12,7 +12,7 @@
 // ESM-MIGRATION Phase 4: explicit DSP-helper imports — destructured from the namespace's
 // _bare surface (the app shell sets __DEX_NAMESPACED__, so the bare-global spray no longer
 // runs on this page; every DSP helper this module uses is named here, import-style).
-const { fmtClock, vo2Adj, altitudeVO2, lineChartSVG, triIdxGrade } = window.PulseDex._bare;
+const { fmtClock, vo2Adj, altitudeVO2, lineChartSVG, pdTrendSeries, triIdxGrade } = window.PulseDex._bare;
 
 // ── evidence badge hook (System-Cohesion) — resolves a badge from a rendered
 // label via PulseRegistry (pulsedex-registry.js). Zero-touch; safe no-op if the
@@ -157,6 +157,17 @@ function renderContext(r) {
 }
 
 // ─── RENDER NIGHT-TREND GRAPHS ─────────────────────────────────────────────────
+/* The window count of the trend caption. With no refused window it reads "36 × 5-min windows", the
+   text it always had. With one it reads "34 of 36 × 5-min windows · 2 refused (1 clock-seam,
+   1 ectopic-run)", so a reader sees that the line has gaps and why. */
+function pdTrendCaption(tr) {
+  if (!tr.refused) return tr.published + ' × 5-min windows';
+  const why = Object.keys(tr.byReason)
+    .map((k) => tr.byReason[k] + ' ' + escapeHTML(k))
+    .join(', ');
+  return tr.published + ' of ' + tr.total + ' × 5-min windows · ' + tr.refused + ' refused (' + why + ')';
+}
+
 function renderGraphs(r) {
   const wrap = document.getElementById('graphWrap'),
     sl = document.getElementById('slGraph');
@@ -166,11 +177,14 @@ function renderGraphs(r) {
     sl.style.display = 'none';
     return;
   }
-  const rmPts = r.windows.map((w) => ({ x: w.tMin, y: w.rmssd }));
-  const hrPts = r.windows.map((w) => ({ x: w.tMin, y: w.hr }));
+  /* A4: a refused window stays on the axis as a point with no value, so the line breaks there, and
+     the caption states the published windows against all of them and names each refusal. */
+  const tr = pdTrendSeries(r);
+  const rmPts = tr.rows.map((w) => ({ x: w.tMin, y: w.rmssd }));
+  const hrPts = tr.rows.map((w) => ({ x: w.tMin, y: w.hr }));
   wrap.innerHTML = `
     <div class="graph-card">
-      <h4>${evBadge('rMSSD')}rMSSD across the night <span class="gc-sub">median ${r.dispRm} ms · ${r.windows.length} × 5-min windows</span></h4>
+      <h4>${evBadge('rMSSD')}rMSSD across the night <span class="gc-sub">median ${r.dispRm} ms · ${pdTrendCaption(tr)}</span></h4>
       ${lineChartSVG(rmPts, '#3DE0D0', r.dispRm)}
     </div>
     <div class="graph-card">
@@ -786,6 +800,7 @@ try {
     window.PulseDex.reviewView = pulseReviewView;
     window.PulseDex.renderReview = pulseRenderReview;
     window.PulseDex.tanakaHRmax = tanakaHRmax; // §RN render-harness: testable Tanaka HRmax
+    window.PulseDex.trendCaption = pdTrendCaption; // §RN render-harness: the trend's window count
   }
 } catch (_rvx) {}
 
@@ -798,6 +813,7 @@ Object.assign(window, {
   reRender,
   renderContext,
   renderGraphs,
+  pdTrendCaption,
   renderANS,
   renderTable,
   wtRowObj,
