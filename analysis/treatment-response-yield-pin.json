@@ -24,7 +24,7 @@
       "dex-escape.js": "f0d38619047a",
       "oxydex-util.js": "312c7e81689a",
       "oxydex-profile.js": "75945b3093b7",
-      "oxydex-dsp.js": "f334db787599"
+      "oxydex-dsp.js": "769f652c20be"
     },
     "pulse": {
       "synth-gen.js": "a653cf5afb78",
@@ -606,11 +606,18 @@
       "old": "8dab31b50487",
       "new": "f334db787599",
       "reason": "OX-1 (Tern B2/B3/B4): computeODI1 divides by the measured seconds, computeCTprecise moves absent-row dwell from covered to uncovered seconds, and detectODI publishes ceilingUnjudgedSec and ceilingUnjudgedReason. THE COUNTS DID NOT CHANGE: the paper-scale re-cut (analysis-rerun.mjs --only treatment-response-analysis.html --paper-scale) left every pinned yield as it was, and only the two digests moved."
+    },
+    {
+      "date": "2026-12-03",
+      "file": "oxydex-dsp.js",
+      "old": "f334db787599",
+      "new": "769f652c20be",
+      "reason": "OX-4 (Tern B7, Kestrel decision #11476): processNight publishes stats.motionOverlap, the share of below-90 rows and the nadir that fall on a moving sample, as an annotation beside T90, CT90 and the nadir. No metric drops a moving sample. THE COUNTS DID NOT CHANGE: the paper-scale re-cut left every pinned yield as it was, and only the digest moved."
     }
   ],
-  "measuredAt": "2026-12-03T05:33:18.466Z",
+  "measuredAt": "2026-12-03T14:41:00.753Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "74937f8a5"
+    "commit": "e0daa7843"
   }
 }
