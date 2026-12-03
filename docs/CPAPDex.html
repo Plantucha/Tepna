@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="e1c10e89c9c1" data-compute-hash="818f9879e53d">
+<html lang="en" data-manifest-hash="e905eb04570b" data-compute-hash="519ed089f1eb">
 <head>
 <!--
   CPAPDex.src.html — Tepna
@@ -10,10 +10,10 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-AvMOJ1Lm+SgHTukyXiiAcEVElHrwctovBcETglIBL8M=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-DXH4+UoVJTH45g4x89sgbP67eoYKL38CwM0YtW6AVTk=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-OhpJ0jDjZiBYM4xw0laT8Hxxv3b6uluQLKCkUMD6MUA=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-TSthM/EukKDymbzxsi/YGTKA3BRk5nq+BR4pb6toUc4=' 'sha256-X9Q2hIp8FMLJ5pcQR+zJbMcBcRdkxZ+oVDcP6xxd+bU=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-kbfSG5AxsWZZ3nUevlrC42KIeFI+t3HaR24CrL0dQ6Q=' 'sha256-n6cUNZw7eVBiHZwzXTCtOMkkYUPDJhL0mdJpFGn6W7M=' 'sha256-q+9Pi8P82VAsmuUsUZSYpk/lZhxNb3pOE67DCzZzKTA=' 'sha256-tNA+Z0bcxEDDSAtStUUWR6iaE5gbxxPZMmCJPSWoD0o='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-AvMOJ1Lm+SgHTukyXiiAcEVElHrwctovBcETglIBL8M=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-DXH4+UoVJTH45g4x89sgbP67eoYKL38CwM0YtW6AVTk=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-OhpJ0jDjZiBYM4xw0laT8Hxxv3b6uluQLKCkUMD6MUA=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-TSthM/EukKDymbzxsi/YGTKA3BRk5nq+BR4pb6toUc4=' 'sha256-X9Q2hIp8FMLJ5pcQR+zJbMcBcRdkxZ+oVDcP6xxd+bU=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-kbfSG5AxsWZZ3nUevlrC42KIeFI+t3HaR24CrL0dQ6Q=' 'sha256-mRHuPYy6acpEV/0YqPpSoZj6P8ELEeNnwrp2H1cStYE=' 'sha256-n6cUNZw7eVBiHZwzXTCtOMkkYUPDJhL0mdJpFGn6W7M=' 'sha256-tNA+Z0bcxEDDSAtStUUWR6iaE5gbxxPZMmCJPSWoD0o='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
-<title>CPAPDex — PAP Therapy Analyzer · v3.4.0</title>
+<title>CPAPDex — PAP Therapy Analyzer · v3.5.0</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22tg%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%22100%22%20y2%3D%22100%22%20gradientUnits%3D%22userSpaceOnUse%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%233DE0D0%22%2F%3E%3Cstop%20offset%3D%22.62%22%20stop-color%3D%22%2358A6FF%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23A78BFA%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20rx%3D%2224%22%20fill%3D%22url(%23tg)%22%2F%3E%3Cg%20transform%3D%22translate(50%2050)%20scale(.72)%20translate(-50%20-50)%22%20fill%3D%22none%22%20stroke%3D%22%2306121A%22%20stroke-width%3D%229%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpolyline%20points%3D%2215%2C33%2052%2C33%2060%2C15%2066%2C49%2071%2C33%2086%2C33%22%2F%3E%3Cline%20x1%3D%2249%22%20y1%3D%2233%22%20x2%3D%2249%22%20y2%3D%2286%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
 <style data-inline-src="licensing/dex-license.css">/*
  * dex-license.css — reusable Tepna license / attribution stamp styles
@@ -6690,13 +6690,31 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     }, 0);
     var bytesPerRecord = samplesPerRecTotal * 2; // int16
     var dataStart = headerBytes;
-    if (numRecords == null || numRecords < 0) {
-      // -1 ⇒ compute from file size
-      numRecords = Math.floor((total - dataStart) / bytesPerRecord);
-    }
+    /* ∅ A RECORD OF ZERO BYTES IS NOT A RECORD, AND IT IS THE ONE DIVISOR THIS BLOCK CANNOT TAKE.
+       Every signal declaring 0 samples per record makes `bytesPerRecord` 0. A `-1` count then reads
+       `Math.floor(payload / 0)` as Infinity, `recordsRead` as Infinity, and the decode loop below
+       has no terminator, because a zero-sample signal never advances its pointer: the read does not
+       return and no `try` catches it. Measured: the probe hung under `timeout 5` (exit 124) while
+       the same bytes with a positive count returned in 0 ms.
+       The refusal is narrow on purpose. A 0 record DURATION stays legal, because two real ResMed
+       event nights declare it — the paragraph above measures that. A single lane at 0 samples per
+       record also stays legal, and publishes `fs: null` below. Only a file whose EVERY lane declares
+       0 carries no sample bytes at all, so it has no geometry to read and nothing to decode.
+       No file in the 25-file EDF corpus declares it. */
+    if (bytesPerRecord === 0) throw new Error('EDF: every signal declares 0 samples per record — the record carries no bytes, so the record count and the decode stride are both unreadable');
+    var payloadBytes = total - dataStart;
     // truncated final record (power-loss): clamp to whole records actually present
-    var maxWhole = Math.floor((total - dataStart) / bytesPerRecord);
-    var truncated = maxWhole < numRecords;
+    var maxWhole = Math.floor(payloadBytes / bytesPerRecord);
+    /* ∅ TRUNCATION IS A PROPERTY OF THE BYTES, AND A `-1` HEADER DECLARES NO COUNT TO COMPARE.
+       This block used to overwrite `numRecords` from the file size and then compare `maxWhole`
+       against that same number, so `truncated` was false BY CONSTRUCTION for every `-1` header and
+       the partial-record pill in `cpapdex-render.js` could never draw. The declared count is read
+       FIRST, and the `-1` case answers from the bytes instead: a payload that does not divide into
+       whole records ends in a partial one, which is the power-loss shape the flag exists to name. */
+    var declaredRecords = numRecords == null || numRecords < 0 ? null : numRecords;
+    var partialTail = payloadBytes % bytesPerRecord !== 0;
+    var truncated = declaredRecords == null ? partialTail : maxWhole < declaredRecords;
+    if (declaredRecords == null) numRecords = maxWhole; // -1 ⇒ compute from file size
     var recordsRead = Math.min(numRecords, maxWhole);
 
     // ── identify annotation signals (EDF+) ──
@@ -6725,11 +6743,20 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       // calibration header used to fall back on `|| 1`, which silently rescales the signal by a
       // factor of (digMax-digMin) — and `NaN || 1` is 1, so an ABSENT range took that path too.
       // An uncalibrated signal cannot be converted to physical units, so it is null, not rescaled.
+      /* ∅ A PHYSICAL RANGE OF ZERO WIDTH CALIBRATES NOTHING. `_cal` tested the DIGITAL range only,
+         so a header writing `physMin == physMax` gave `_scale: 0` with `calibrated: true`, and every
+         sample decoded to `physMin`: a flat lane that published full usage hours and a constant
+         median pressure under no refusal. A zero physical width is the same absence as a zero
+         digital one, so it takes the same uncalibrated arm. No file in the 25-file EDF corpus
+         declares it. Tern batch 118 L3. */
       var _dr = digMax[s2] - digMin[s2];
-      var _cal = digMin[s2] != null && digMax[s2] != null && physMin[s2] != null && physMax[s2] != null && _dr !== 0;
+      var _cal = digMin[s2] != null && digMax[s2] != null && physMin[s2] != null && physMax[s2] != null && _dr !== 0 && physMax[s2] !== physMin[s2];
       signals[key] = {
         data: new Float32Array(spr * recordsRead),
-        fs: recDurSec > 0 ? spr / recDurSec : null, // 0 ⇒ no periodic sampling: absent, not zero
+        /* ∅ 0 SAMPLES PER RECORD IS NO RATE, THE WAY A 0 DURATION IS NO RATE. The expression read
+           `spr / recDurSec`, which answers a measured 0 Hz for a lane declaring no samples — the
+           very reading the duration comment two screens up forbids. Both absences now answer null. */
+        fs: recDurSec > 0 && spr > 0 ? spr / recDurSec : null, // 0 ⇒ no periodic sampling: absent, not zero
         calibrated: _cal,
         _scale: _cal ? (physMax[s2] - physMin[s2]) / _dr : null,
         dim: dims[s2],
@@ -15779,6 +15806,6 @@ const { CpapRender } = __require('cpapdex-render.js');
 </script>
 <script data-inline-src="inline:script:0">try{ if(window.DexForget) DexForget.ensureControl(document.getElementById('dexForgetSlot')); }catch(e){}</script>
 
-<div data-tepna-ver style="position:fixed;right:8px;bottom:8px;z-index:2147483000;font:600 11px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#dbeafe;background:rgba(15,23,34,.82);border:1px solid rgba(120,170,220,.4);border-radius:999px;padding:2px 9px;letter-spacing:.03em;box-shadow:0 1px 4px rgba(0,0,0,.3);pointer-events:none;user-select:none" title="Tepna suite version">v3.4.0</div>
+<div data-tepna-ver style="position:fixed;right:8px;bottom:8px;z-index:2147483000;font:600 11px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#dbeafe;background:rgba(15,23,34,.82);border:1px solid rgba(120,170,220,.4);border-radius:999px;padding:2px 9px;letter-spacing:.03em;box-shadow:0 1px 4px rgba(0,0,0,.3);pointer-events:none;user-select:none" title="Tepna suite version">v3.5.0</div>
 </body>
 </html>

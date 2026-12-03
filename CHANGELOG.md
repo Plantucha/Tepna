@@ -30,6 +30,105 @@ changesets.)
 
 ---
 
+## [3.5.0] — 2026-12-03
+
+### Added
+- Answer unit 3 of the no-host clock study, as a refusal with its bound. The O2Ring writes the arrival (`CPAP-CLOCK-NO-HOST-2026-12-02-BRIEF.md`)
+- ECGDex: the record names the dead time that sits inside its own active seconds.
+- The EEGDex export now states when the EDF file is cut. Its `quality` block carries `truncated`, `recordsRead` and `numRecords`, and a frame that declares no flag reads `null`. The `quality` block also carries `tailSec`, the span after the last whole epoch.
+- `tools/pr-preflight.mjs` runs the three gates a local `npm run check` cannot see, before the push.
+- OxyDex publishes how much of T90, CT90 and the nadir falls on a moving sample (Tern B7).
+
+### Changed
+- The nightly CPAP loop in capture.py now reads `cpap_harvest.outcome` for its state.
+- Tests kill eight surviving mutants in `status_union.py`, `blind_spots.py`, `mutation_triage.py`, `probe_oxyii_0x03.py` and `sdnotify.py` (Tern batch 48, M11). Each test reads a value. Only a test file changed.
+- Hold the open-PR cap in one constant, and read it in `pr-open.mjs` and the queue skill.
+
+### Fixed
+- A run sidecar's `first_index` named a row position in a file nobody held. On a resumed stream file the column counted from 0 again (CLAUDE.md §∅, Tern batch 29 row ABS-3 part 1, board #11104).
+- A sample row the disk refused still reached the capture-host sidecars. They described spans and counter steps of samples that are in no file (CLAUDE.md §∅, Tern batch 29 rows ABS-2 and ABS-4, board #11104).
+- `tools/absence-regression.mjs` now reads the branch against its merge base with `origin/main`. Before this change, the gate compared the branch with the tip of `main`. A line that `main` removed after the branch point then read as an addition of the branch. When #6717 removed a `|| 0` line, every branch behind it failed this gate for a line it never wrote.
+- `tools/cpap-corpus.mjs` now names each file that it drops. A file name outside the stock ResMed layout gets a problem row. A day reads "empty folder" only when its folder is empty. The therapy-hours total states the number of nights that it sums, and it prints "–" when no night carries a value. A computed day with a failed EDF read is now reduced coverage in the population verdict. `docs/CORPUS-LOCATIONS.md` now gives the correct exit code for a wrong-layout run.
+- Refuse a CPAP harvest over a mountpoint with nothing mounted, and re-fetch a 0-byte file listed without a size.
+- CPAPDex no longer reports a residual-event index for a night nobody scored. A session whose device wrote no EVE lane publishes `null` for `residualAHI`, `obstructiveIndex`, `centralIndex` and `hypopneaIndex`, with `eveObserved: false` and the reason `no-eve-lane`. An EVE file that scored nothing keeps its real 0, because the discriminator is file presence. The night divides by the scored hours. A two-session night with one EVE file reads the real rate, and no longer half of it. `eveObservedHours` and `eveObservedSessions` publish that population.
+- The cross-night envelope now names the item that its z describes. A headline callout fires only when that item is the newest item, and it counts the baseline as the prior items, not all items. The ECGDex and PulseDex headlines count the prior items too.
+- The cross-night envelope no longer labels a trend `stable` over 3 items. At n = 3 the Mann–Kendall test cannot reach significance, so the label is now `insufficient` below n = 4. A metric definition can also carry an optional `reason` getter, and the envelope then counts the absent items by reason in a new `refused` block. ECGDex states why it refuses the CVHR index: `short-record`, `ambulatory`, or the reason of the detector.
+- ECGDex: the device-RR card refuses a device series that holds one finite interval. It names the reason `no-successive-pairs`. The card printed `null%` with two green pills and the line "Self-RR validated" over that series. A null difference now prints an em dash in the neutral class and takes no pill. The validation line needs both the RMSSD and the SDNN difference.
+- ECGDex gives DFA alpha1 and sample entropy the dropout mask. The short record no longer reads a dropout as a heartbeat interval (Tern batch 67, EC-7 and EC-7b).
+- ECGDex: the published order statistics and pair counts now exclude a dropout.
+- ECGDex: the RRacc chart starts a new line segment after each excluded epoch. The line joined the two high-confidence epochs on each side of the gap. The review sentence badges its four numbers, as the KPI cards below it do.
+- ECGDex gives the Poincaré axes and the PRSA capacities the gap mask. SD1 and the two capacities are
+- ECGDex: a record whose beats all carry one stamp spans no time, and the node now refuses its HRV statistics. `analyze` gave `rmssd 0`, `sdnn 0`, `hr 60` and one 5-min epoch for that record, each a statistic of a 1000 ms interval that the node supplied. Those figures are now null, the result names the cause in `hrvAbsentReason: 'zero-span'`, and the epoch moves to `epochsRefused` under the same name. The two exports carry `hrv.absentReason` for that record only, and the Baevsky geometry refuses with the other figures.
+- The EEGDex band-power-over-time chart printed each epoch's band share as a fraction with a percent sign, so a 50 % delta share read `0.5 %`. The chart now scales the share to a percentage, as the band table does. An absent share stays absent and never draws as 0 %.
+- EEGDex now uses one flat-run and rail-run rule for the epoch walk and for the signal-quality census (Tern batch 52 C1 and C3). Before this change, an epoch refused only when every sample was identical. The census counted a constant run of 0.5 s. Fifteen seconds of a disconnected electrode inside one epoch therefore showed as a flat run in the table. The hypnogram scored the same epoch. The step edge also lifted that epoch's sigma share from 0.1 % to 32 %.
+- EEGDex says what it knows where it printed a bare dash or an invented word (Tern batch 65 A3, A6 to A10).
+- EEGDex no longer leaves the previous night on screen after a refused or unreadable file (Tern batch 65 A1, A2).
+- EEGDex now keeps two status lines that a later write erased (Tern batch 65 A4, A5).
+- An evidence badge no longer accepts a grade outside the five published tiers. A grade called `toString` or `constructor` used to pass, and the badge label read "undefined". An array grade such as `["measured"]` used to read as `measured` and drew the highest tier. Now each of these draws the experimental disc. The registry report names the declared grade, and it shows an array as an array.
+- GlucoDex tests the warm-up hour of every wear, and publishes what a suppression overwrites (GX-1).
+- Grade an absent HRVDex score, and clear every surface a scope with no measurement leaves stale.
+- HRVDex: a commit of rows no longer stops when the page lacks the upload zone, the empty state or the main panel. The commit skips each absent panel. Before, the commit stored the rows and then threw, and the export bar and the sidebar card did not update.
+- HRVDex: the Recovery Index now needs four measured rMSSD days in its 7-day window. Before, it counted rows, so four rows with one measured value gave an index of 1.00. A day with two sessions now keeps its latest session that has the value. Before, a blank later session removed the value of that day. The rows carry two new counts: `d_rmssd7_n` for the 7-day rMSSD columns and `d_recovery_debt_n` for the recovery debt. The debt chip shows the count of measured days, and the two Recovery Index alerts show the count of measured days in their baseline.
+- HRVDex: an ECGDex import no longer joins the whole-record rMSSD to the epoch-median pNN50 in one row. The pNN50 is null there, and `pnn50Reason` gives the cause. A short record keeps its pNN50. Each row and each exported measurement now carries `analyzablePct`, the share of the record that the ECGDex artefact gate kept.
+- Grade every number the HRVDex review card, the correlation matrix and the metrics table surface, and keep an absent point transparent.
+- `localstamp.fold_candidates_ms` now refuses an aware datetime with a `ValueError` (Tern batch 48 unit K6, findings L2b and L4). An aware stamp ignores `fold`, so both candidates were equal and the stamp read as unambiguous with no count. Each reader treats a `ValueError` as an unusable row. Two new tests compare the full date of a `CivilFrame` stamp on each side of midnight.
+- MotionDex no longer reads a dropout as stillness (Tern batch 51 C1, batch 62 A3).
+- MotionDex publishes the rows its parser dropped, and a two-axis header refuses (Tern batch 51 C3, C4, C5; batch 62 A4).
+- OxyDex no longer counts absent seconds as measured ones (Tern B2, B3, B4).
+- OxyDex no longer calls a night "Clean night" or flags it `OK` when less than half of its rows hold a measured SpO₂. Below that 50 % floor the flags carry `NOT_FULLY_ASSESSED` with the measured share, and the impression line names the share. A burden that OxyDex finds on such a night keeps its severity word.
+- Both PAT pages dressed an unknown badge key in the lag's grade. `evb()` read `EV[k] || EV.lag`, so a
+- The PpgDex scope now places each sample at its time on the axis, not at its index. The trace stops at each lost span, the scope shades the hole and names its length, and the mini-map marks it. The scope reads the holes from the coverage that the DSP already publishes, so the page adds no second gap rule.
+- PulseDex refuses the HRV family when one run of flagged beats fills the artifact cleaner's own median
+- PulseDex keeps its 5-minute epoch grid when one beat has no stamp. The window cursor advanced on
+- PulseDex: each 5-min window row now states `measuredSec`, the seconds of signal that the window holds. The export epoch rows carry it. A window with 20 beats at 900 ms publishes `measuredSec 18`, and no floor in seconds applies.
+- `tools/regen-goldens.mjs --all` now runs the EEGDex recipe. Before this change, the `NODES` table did not name `regen-eegdex-goldens.mjs`, so `--all` regenerated nine nodes and left the EEGDex fixtures stale.
+- `tools/trio-batch.mjs` now publishes the ring-clock roll-up on every night that has a ring sidecar (Tern batch 46 T-2). `writeArrival` now reads the `*_RTCLOG.csv` roll-up before its PMD-arrival gates. A ring night with no PMD row thus still writes its `ringClock`. A matched sidecar with no row in the night now gives a refusal with `rowsSeen` and a reason. `null` now means only that no sidecar file matched.
+- The trio fold no longer reports a ring-clock drift of 0 s when the ring sidecar holds only one offset read. `readRingClockLog` in `tools/trio-batch.mjs` now gives `driftS: null` and `spanH: null` when fewer than 2 reads carry an offset. The new `driftSReason` and `spanHReason` fields name the cause: `single-read` for one read, `no-offset-read` for none. These names match `nightqc.rtc_drift_summary`.
+- The export scrub no longer passes a string or an array through where it expects a block. A filename string in `provenance.inputs[]` used to survive the scrub. Now such an element becomes `null` and keeps its position, and the scrub drops a child block of the wrong shape. `schema.scrubDropped` names each one. The drop report also names a key called `constructor`, `toString` or `__proto__`, which it used to skip.
+- The ECGDex summary export now carries `nBeats` in `morphology.intervals`. It is the count of beats behind the median template. A template of 8 beats no longer looks like one of 808. An absent count is null (Tern batch 55, B3).
+- Five verdict tools now report the right population, result and bar (Tern batch 22, F1 to F5).
+- A skipped CGM day, a skipped coupling night and an inadmissible subject now carry a count. Tern batch 92 rows F4, F5 and F6, and batch 97 row F1.
+- `tools/commit-shape.mjs` no longer reports a clean scan over a population that it did not read (Tern batch 109 CS-2).
+- Every cross-night engine now reads a series value only when it is a number (Tern batch 76 XC-1, batch 77 A2, A3, A6 and A7). The global `isFinite` converts its argument. An empty string, an array or `false` therefore entered a series as 0, and `true` entered as 1. The six shared engine copies, the OxyDex engine and the CPAPDex engine carry the same type test. The row readers `_v` in HRVDex, GlucoDex and MotionDex use it too, so a numeric string also reads as absent. The CPAPDex metric getters read their fields the same way, so an empty string no longer reaches the export.
+- The crossnight z now describes the newest dated item, never an undated one (Tern batch 76, A4).
+- The share scrub now keeps the PpgDex carrier flag and a top-level node name. It also removes identity keys inside a metric bag (ES-1, Tern batch 89).
+- GlucoDex refuses a CGM file with a blank glucose column, and names the absent column (Tern batch 100 F3, unit GC-1).
+- GlucoDex measures the warm-up window in time from each wear start (GW-1, Tern batch 116 B3). An off-grid `Low` or `High` row keeps its out-of-range time (B1).
+- GlucoDex refuses a glucose of 0 mg/dL and counts it (GL-2, row A5).
+- # The Integrator reports an unknown end, keeps a fused pair to one night, and compares a measured zero (ID-1)
+- The Integrator's fusion inputs now state what they measured (Tern batch 113, rows A1, A2 and A3).
+- Sort an Integrator longitudinal row the time axis cannot place LAST, and count every trend the grid cannot draw.
+- The Integrator's motion gate now scores each HRV night over that night's own window. It also states the denominator behind its coverage (Tern batch 110, rows A1 and A2).
+- Count the events the Integrator overlap holds, print a sub-minute overlap as "<1 min", and refuse an export of zero recordings.
+- Refuse the Integrator confirmed apnea index over an empty surge pool, and count every event the fusion drops for an unreadable stamp.
+- Give the Integrator tick height and event readout the measured disc, with the height rule in the legend.
+- `tools/name-lease.mjs` refuses a scan that read 0 refs. Before, it emitted PASS over `refsScanned: 0`, so it called a name free and examined no branch (Tern batch 108 A4). A scan with no `origin/main` ref refuses too, because the first rail examined nothing.
+- The ODI-bias page refuses a pair whose night is below 95 % measured SpO2 (Tern batch 101 F1 and F3, unit OB-1).
+- The SHHS ODI-4 tools report the Table 3 bias twice, each with its n (Tern batch 101 F2, unit OB-2).
+- - Name what an OverDex capped list cut, a seal that opened no stream and an empty pick.
+- Name each file or folder the browser refuses, and list it in the OverDex manifest.
+- OxyDex: three nights with no stability score no longer replace the page with a Render Error. The Multi-Night Summary omits the fit cards and states that fewer than two nights carry a stability score. Best Night and Worst Night read the scored nights only. An unscored newest night took both cards before.
+- When PpgDex refuses a dropped file, a refusal line now names the file and its reason. The line stays above the cards until a drop refuses nothing. Before this change, the only notice was an alert that went away after 9 s. The cards of the earlier session stayed with no mark.
+- Count only the LED columns with a plausible cadence as voters in the PpgDex 3-LED beat vote.
+- `tools/pr-compliance.mjs` reads the changeset text at the PR head. Before, it accepted a changeset by its name only, so a 0-byte file passed (Tern batch 109 A1). A changeset now counts only when text follows its front matter. A changeset that the head does not carry does not count.
+- The PulseDex night trend breaks its line at a refused window. The window pass refuses a window over
+- PulseDex drops a 5-minute window that holds a beat of a refused flag run. A run of 11 flagged beats
+- Refuse a seal whose stream carries no manifest line, whose bag holds no stream, or whose consent is no token.
+- The trio-eligible population names every night it rejects and counts every file it drops. The status is UNKNOWN when the tool could not judge (Tern batch 102, rows A1 and A2).
+- The ECGDex parsers now read a value from the column its header names. A cell the file did not carry is a counted drop. It is never a number from the column beside it (Tern batch 105, rows A2 to A4).
+- The EDF reader refuses a record of zero bytes. It reads truncation from the bytes when the header declares no count. An absent rate and an absent calibration both read null.
+- GlucoDex now draws a hole as a hole (Tern batch 71, GR-1). The AGP breaks its paths at an absent column and states the populated column count. The scope draws a bridged cell thin, dashed and faint. The minimap shades each long gap. The overlay lifts its pen at a gap and counts the drawn days.
+- HRVDex review mode is now one mode. Three surfaces read it: the print rule, the export buttons and the next import (Tern batch 80, rows A1 to A3).
+- Four HRVDex outputs said the wrong thing over an absence (Tern batch 80, rows A4 to A8).
+- The CPAPDex co-import reads the node-export shape the fleet writes, and states each absence it meets (Tern batch 94, rows F1 to F4).
+- The PR walker now keeps its merged window by merge time, not by creation order (WK-1).
+- The walker runs the regen and the provenance gate before it restores the bundles. WK-2 ran them after, so a PR that moved a spine source always read GATE A drift.
+- The PR walker now regenerates a node after a rebase that touched its provenance fragment (WK-2), and it reports four absences from Tern batch 104.
+- `wt-done` measures the tree it would remove, whatever the local git config says (WD-1, Tern batch 108).
+- Eight mutants of the tools mutation sweep 2 now die (Tern batch 19, unit C). Each new assertion reds on a hand plant of the mutation it answers, and the source behaviour is unchanged.
+
+---
+
 ## [3.4.0] — 2026-12-02
 
 ### Added
@@ -5209,7 +5308,8 @@ and establishes the release-governance layer over it.
 - **The shared test suite** (`Dex-Test-Suite.html` + `tests/dex-tests.js`) and the build/provenance
   manifests.
 
-[Unreleased]: https://github.com/Plantucha/Tepna/compare/v3.4.0...HEAD
+[Unreleased]: https://github.com/Plantucha/Tepna/compare/v3.5.0...HEAD
+[3.5.0]: https://github.com/Plantucha/Tepna/compare/v3.4.0...v3.5.0
 [3.4.0]: https://github.com/Plantucha/Tepna/compare/v3.3.0...v3.4.0
 [3.3.0]: https://github.com/Plantucha/Tepna/compare/v3.2.0...v3.3.0
 [3.2.0]: https://github.com/Plantucha/Tepna/compare/v3.1.0...v3.2.0

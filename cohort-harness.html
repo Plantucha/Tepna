@@ -6319,6 +6319,10 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
       stats.minSpo2 = _gatedNadir.min;
       stats.nadirArtifactExcluded = _gatedNadir.excluded;
     }
+    /* B7 (Tern batch 56; Kestrel decision #11476) — NO SpO2 metric drops a motion-flagged sample: a moving
+       body can still desaturate, so an exclusion would turn a measurement into absence. The overlap is
+       published BESIDE T90, CT90 and the nadir as an annotation. */
+    stats.motionOverlap = computeMotionOverlap(rows, stats.minSpo2, _motionAbsent ? 'motion-column-absent' : _motionStuck === true ? 'motion-column-stuck' : null);
     var hrProf = computeHRProfile(rows);
     var motSleep = computeMotionSleep(rows);
     /* MULTINIGHT-CORPUS-FINDINGS §3 — a motion column that is NEVER zero is a sensor/writer fault,
@@ -11611,6 +11615,46 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
       uncovered += dt - d;
     }
     return { dwellMs: dwell, cadenceMs: cad, coveredMs: covered, uncoveredMs: uncovered, source: 'stamps' };
+  }
+
+  /* B7 — how much of the time T90 and CT90 count (SpO2 below 90) and the nadir fall on a MOVING sample.
+     Both T90 and CT90 read the same below-90 population, so one pair of counts annotates both. A row
+     with no motion reading is counted apart (`below90MotionAbsentN`) and never read as stillness; the
+     share divides by the rows that carry a motion reading. A night whose whole motion column is absent
+     or stuck publishes null and names the reason. Annotation only: no metric changes. */
+  function computeMotionOverlap(rows, nadir, unusableReason) {
+    if (unusableReason) {
+      return { reason: unusableReason, below90N: null, below90MovingN: null, below90MotionAbsentN: null, below90MovingPct: null, nadirMoving: null };
+    }
+    var below = 0,
+      moving = 0,
+      absent = 0,
+      nadirRows = 0,
+      nadirMoving = 0;
+    for (var i = 0; rows && i < rows.length; i++) {
+      var v = rows[i].spo2;
+      if (v == null || !isFinite(v)) continue;
+      var m = rows[i].motion;
+      var has = m != null && isFinite(m);
+      if (v < 90) {
+        below++;
+        if (!has) absent++;
+        else if (m > 0) moving++;
+      }
+      if (nadir != null && v === nadir && has) {
+        nadirRows++;
+        if (m > 0) nadirMoving++;
+      }
+    }
+    var measured = below - absent;
+    return {
+      reason: null,
+      below90N: below,
+      below90MovingN: moving,
+      below90MotionAbsentN: absent,
+      below90MovingPct: measured > 0 ? +((100 * moving) / measured).toFixed(1) : null,
+      nadirMoving: nadirRows > 0 ? nadirMoving > 0 : null
+    };
   }
 
   function computeCTprecise(rows) {
@@ -17159,6 +17203,17 @@ const PulseDex = window.PulseDex;
      `detectSessions` needs 6 h before it will PUBLISH a session row. The two counts answer
      different questions and are not meant to agree. */
   const WEAR_BOUNDARY_MIN = 90;
+  /* B3 (Tern batch 116) — the warm-up pass reads TIME on the grid's own clock, never a cell count.
+     WARMUP_DEFAULT_MIN is the block the pass tests when no producer declared the device's warm-up
+     length (`warmupMin` on the frame or `opts.warmupMin`); an undeclared wear may extend one block at
+     a time to WARMUP_MAX_MIN, the longest warm-up a current CGM declares (2 h). WARMUP_POST_MIN is
+     the climb baseline after a block, and WARMUP_FLOOR_MIN the coverage a block needs before its
+     mean means anything: the old `> 4` cells at a 5-min cadence, which a 15-min export (4 cells an
+     hour) could never clear. */
+  const WARMUP_DEFAULT_MIN = 60;
+  const WARMUP_MAX_MIN = 120;
+  const WARMUP_POST_MIN = 120;
+  const WARMUP_FLOOR_MIN = 20;
   function _wearStarts(gF, N, stepMin) {
     const starts = N ? [0] : [];
     let i = 0;
@@ -17231,6 +17286,7 @@ const PulseDex = window.PulseDex;
     // pointer walk through raw samples
     let j = 0,
       cj = 0;
+    const censOwns = new Uint8Array(cens.length);
     for (let i = 0; i < N; i++) {
       const t = gridT0 + i * stepMs;
       gT[i] = t;
@@ -17259,15 +17315,37 @@ const PulseDex = window.PulseDex;
         gV[i] = tR > tL ? vL + (vR - vL) * f : vL;
         gF[i] = FLAG.GAP_LONG;
       }
-      // a censored reading that is nearer to this cell than every numeric one owns the cell
+      /* a censored reading at least as near to this cell as every numeric one owns the cell. B1 —
+         the censor wins a TIE: a `Low` row at the same stamp as a numeric one owned nothing under
+         the strict `<`, and the file's own `Low` vanished from the census and the share. */
       if (cens.length) {
         while (cj < cens.length - 1 && Math.abs(cens[cj + 1].tMs - t) <= Math.abs(cens[cj].tMs - t)) cj++;
         const dC = Math.abs(cens[cj].tMs - t) / 60000;
-        if (dC <= step * 0.75 && dC < Math.min(gapL, gapR)) {
+        if (dC <= step * 0.75 && dC <= Math.min(gapL, gapR)) {
           gV[i] = NaN;
           gF[i] = cens[cj].side === 'low' ? FLAG.BELOW : FLAG.ABOVE;
+          censOwns[cj] = 1;
         }
       }
+    }
+    /* B1 (Tern batch 116) — A CENSORED ROW THAT OWNS NO CELL STILL HOLDS OUT-OF-RANGE TIME. A `Low`
+       row stamped between two grid cells loses both cells to the numeric readings stamped on them.
+       The old pass then dropped the row: no flag, no count, and a file whose parser saw a `Low`
+       published `outOfRange.below` 0 and TBR 0, the direction that hides hypoglycaemia. The row is a
+       measurement (the sensor read under its range at that time), so it is not dropped, and it does
+       not overwrite the measured value beside it either. It rides on its nearest cell as one
+       censored span of one cell (`offBelow` / `offAbove`), and every count of censored time reads it
+       there (`_censoredIn`, `belowCells`). A cell that already carries a censored flag holds that
+       time already, so a second row on it adds nothing. A row past the truncation cap is part of
+       `truncated`, as every other reading there is. */
+    const offBelow = new Uint8Array(N),
+      offAbove = new Uint8Array(N);
+    for (let q = 0; q < cens.length; q++) {
+      if (censOwns[q]) continue;
+      const k = Math.round((cens[q].tMs - gridT0) / stepMs);
+      if (k < 0 || k >= N || gF[k] === FLAG.BELOW || gF[k] === FLAG.ABOVE) continue;
+      if (cens[q].side === 'low') offBelow[k] = 1;
+      else offAbove[k] = 1;
     }
 
     /* ── warm-up suppression, ONE PASS PER WEAR (GX-1: G1, A1, A2, I1) ─────────────────────
@@ -17288,38 +17366,75 @@ const PulseDex = window.PulseDex;
        25 mg/dL under the two hours that follow it.
 
        Nothing is dropped silently. `warmupMin` publishes the suppressed minutes, `warmupWears`
-       how many wears fired, and `warmedOver` the censored cells this flag overwrote (A2). */
-    const warmCells = Math.min(N, Math.round(60 / step));
-    let warmedOverBelow = 0,
-      warmedOverAbove = 0,
-      warmupWears = 0;
-    for (const s of _wearStarts(gF, N, step)) {
-      const end = Math.min(N, s + warmCells);
+       how many wears fired, and `warmedOver` the censored cells this flag overwrote (A2).
+
+       B3 (Tern batch 116) — the window was `Math.round(60 / step)` cells with a `> 4` cell floor. A
+       2-h warm-up therefore published its second hour (a `nocturnal_hypo` event at conf 0.97), and a
+       15-min export could never fire at all. The window is now time from the wear start: the
+       declared warm-up length when a producer knows the device, else the first hour plus each next
+       hour that still reads as warm-up, to WARMUP_MAX_MIN. `warmupWindow` publishes which ran. */
+    const _wd = parsed.warmupMin == null || parsed.warmupMin === '' ? null : +parsed.warmupMin;
+    const warmupDeclared = _wd != null && isFinite(_wd) && _wd > 0 ? _wd : null;
+    const hourMs = WARMUP_DEFAULT_MIN * 60000,
+      postMs = WARMUP_POST_MIN * 60000;
+    // first cell at or after `ms` from cell `s`, read on the grid's own clock
+    const cellAt = (s, ms) => {
+      let k = s;
+      while (k < N && gT[k] - gT[s] < ms) k++;
+      return k;
+    };
+    /* One block [a, b) is a warm-up block when it is implausible as glucose: censored `Low` over
+       most of it, or a numeric mean under the hypoglycaemia cut and 25 mg/dL under the 2 h after
+       it. Both floors are TIME (> WARMUP_FLOOR_MIN of cells), never a cell count. */
+    const blockFires = (a, b) => {
       let sum = 0,
         wc = 0,
         censLow = 0;
-      for (let i = s; i < end; i++) {
+      for (let i = a; i < b; i++) {
         if (gF[i] === FLAG.OK) {
           sum += gV[i];
           wc++;
         } else if (gF[i] === FLAG.BELOW) censLow++;
       }
-      /* I1 — an opening hour with no numeric cell has NO mean. The sentinel 999 was a fabricated
-         glucose inside a cleaner that refuses fabrication everywhere else; it reached no output,
-         because `999 < 55` is false, but every later reader of this variable had to know that. */
+      /* I1 — a block with no numeric cell has NO mean. The sentinel 999 was a fabricated glucose
+         inside a cleaner that refuses fabrication everywhere else. */
       const warmMean = wc ? sum / wc : null;
       const post = [];
-      for (let i = end; i < Math.min(N, s + warmCells * 3); i++) if (gF[i] === FLAG.OK) post.push(gV[i]);
+      for (let i = b; i < N && gT[i] - gT[b] < postMs; i++) if (gF[i] === FLAG.OK) post.push(gV[i]);
       const postMean = post.length ? mean(post) : warmMean;
       /* A censored opening block IS an implausible opening hour: the sensor reported under its own
          measuring range for most of the window, so there is no numeric mean to test and the climb
          test has nothing to read. The census keeps those cells (`warmedOver`). */
-      const censoredOpening = wc === 0 && censLow > 4 && censLow * 2 > end - s;
-      const numericOpening = wc > 4 && warmMean != null && postMean != null && warmMean < TIR_CUT.low && warmMean < postMean - 25;
-      if (!censoredOpening && !numericOpening) continue;
+      const censoredOpening = wc === 0 && censLow * step > WARMUP_FLOOR_MIN && censLow * 2 > b - a;
+      const numericOpening = wc * step > WARMUP_FLOOR_MIN && warmMean != null && postMean != null && warmMean < TIR_CUT.low && warmMean < postMean - 25;
+      return censoredOpening || numericOpening;
+    };
+    let warmedOverBelow = 0,
+      warmedOverAbove = 0,
+      warmupWears = 0;
+    for (const s of _wearStarts(gF, N, step)) {
+      let end;
+      if (warmupDeclared != null) {
+        // the device's own warm-up length, tested as one block
+        end = cellAt(s, warmupDeclared * 60000);
+        if (!blockFires(s, end)) continue;
+      } else {
+        // undeclared: the first hour, then each next hour that still reads as warm-up, to the cap
+        end = cellAt(s, hourMs);
+        if (!blockFires(s, end)) continue;
+        while (end < N && gT[end] - gT[s] < WARMUP_MAX_MIN * 60000) {
+          const next = cellAt(s, Math.min(WARMUP_MAX_MIN * 60000, gT[end] - gT[s] + hourMs));
+          if (next <= end || !blockFires(end, next)) break;
+          end = next;
+        }
+      }
       for (let i = s; i < end; i++) {
         if (gF[i] === FLAG.BELOW) warmedOverBelow++;
         else if (gF[i] === FLAG.ABOVE) warmedOverAbove++;
+        warmedOverBelow += offBelow[i];
+        warmedOverAbove += offAbove[i];
+        offBelow[i] = 0;
+        offAbove[i] = 0;
         gF[i] = FLAG.WARMUP;
       }
       warmupWears++;
@@ -17420,12 +17535,16 @@ const PulseDex = window.PulseDex;
     let warmupCells = 0,
       compCells = 0,
       belowCells = 0,
-      aboveCells = 0;
+      aboveCells = 0,
+      offGridBelow = 0,
+      offGridAbove = 0;
     for (let i = 0; i < N; i++) {
       if (gF[i] === FLAG.WARMUP) warmupCells++;
       else if (gF[i] === FLAG.COMPRESSION) compCells++;
       else if (gF[i] === FLAG.BELOW) belowCells++;
       else if (gF[i] === FLAG.ABOVE) aboveCells++;
+      offGridBelow += offBelow[i];
+      offGridAbove += offAbove[i];
     }
 
     const activeCells = N - gapCells - warmupCells;
@@ -17453,13 +17572,24 @@ const PulseDex = window.PulseDex;
       warmupMin: cadence == null ? null : Math.round(warmupCells * cadence),
       compMin: cadence == null ? null : Math.round(compCells * cadence),
       // null when the producer of this frame never looked for Low/High cells; 0 when it looked and found none
-      belowCells: Array.isArray(parsed.censored) ? belowCells : null,
-      aboveCells: Array.isArray(parsed.censored) ? aboveCells : null,
+      // B1 — the off-grid censored spans count here too; `offGridBelow` / `offGridAbove` name them
+      belowCells: Array.isArray(parsed.censored) ? belowCells + offGridBelow : null,
+      aboveCells: Array.isArray(parsed.censored) ? aboveCells + offGridAbove : null,
+      offGridBelow: Array.isArray(parsed.censored) ? offGridBelow : null,
+      offGridAbove: Array.isArray(parsed.censored) ? offGridAbove : null,
+      offBelow,
+      offAbove,
       // A2 — the censored cells the warm-up flag overwrote. null under the same condition as
       // `belowCells`: a producer that never looked for censored cells counted none of them either.
       warmedOverBelow: Array.isArray(parsed.censored) ? warmedOverBelow : null,
       warmedOverAbove: Array.isArray(parsed.censored) ? warmedOverAbove : null,
       warmupWears,
+      // B3 — the warm-up block the pass tested: the device's declared length, or the 60-min default
+      warmupWindow: {
+        min: warmupDeclared != null ? warmupDeclared : WARMUP_DEFAULT_MIN,
+        maxMin: warmupDeclared != null ? warmupDeclared : WARMUP_MAX_MIN,
+        source: warmupDeclared != null ? 'declared' : 'default'
+      },
       nGaps,
       pctActive,
       nRaw: n,
@@ -17490,9 +17620,13 @@ const PulseDex = window.PulseDex;
       above = 0;
     const n = cells ? cells.length : c.N;
     for (let k = 0; k < n; k++) {
-      const f = c.gF[cells ? cells[k] : k];
+      const i = cells ? cells[k] : k;
+      const f = c.gF[i];
       if (f === c.FLAG.BELOW) below++;
       else if (f === c.FLAG.ABOVE) above++;
+      // B1 — an off-grid censored row rides beside its cell as one censored span
+      if (c.offBelow) below += c.offBelow[i];
+      if (c.offAbove) above += c.offAbove[i];
     }
     return { below, above };
   }
@@ -18616,7 +18750,10 @@ const PulseDex = window.PulseDex;
     // above). `frame` is the same object when nothing was absent, so a clean record is untouched.
     const _ab = _gdDropAbsent(parsed);
     const frame = _ab.frame;
-    const c = clean(frame, progress);
+    /* B3 — a caller that knows the device declares its warm-up length here; the frame's own value
+       (an adapter's) stands when the caller passes none. */
+    const _ow = opts.warmupMin == null || opts.warmupMin === '' ? null : +opts.warmupMin;
+    const c = clean(_ow != null && isFinite(_ow) && _ow > 0 ? Object.assign({}, frame, { warmupMin: _ow }) : frame, progress);
     // sensor-bias calibration: shift the whole series by a lab-A1c-derived offset (mg/dL)
     if (biasOffset) {
       for (let i = 0; i < c.N; i++) c.gV[i] = Math.max(20, c.gV[i] + biasOffset);
@@ -18696,7 +18833,9 @@ const PulseDex = window.PulseDex;
               below: c.belowCells,
               above: c.aboveCells,
               belowMin: c.cadence == null ? null : Math.round(c.belowCells * c.cadence),
-              aboveMin: c.cadence == null ? null : Math.round(c.aboveCells * c.cadence)
+              aboveMin: c.cadence == null ? null : Math.round(c.aboveCells * c.cadence),
+              // B1 — of those, the censored rows that owned no cell and ride beside one as a span
+              offGrid: { below: c.offGridBelow, above: c.offGridAbove }
             },
       /* A2 (GX-1) — the censored cells a warm-up suppression overwrote. `outOfRange` counts the
          flags the grid CARRIES, and dropping a suppressed hour out of the time-below share is the
@@ -18714,6 +18853,8 @@ const PulseDex = window.PulseDex;
             },
       // how many wears the warm-up pass fired on; 0 means it looked at every wear and suppressed none
       warmupWears: c.warmupWears,
+      // B3 — the warm-up block the pass tested, and whether a producer declared it or the default ran
+      warmupWindow: c.warmupWindow,
       clampSat,
       tier: t.tier,
       tierLabel: t.label,
@@ -19224,11 +19365,12 @@ const PulseDex = window.PulseDex;
         outOfRange: r.outOfRange || null,
         warmedOver: r.warmedOver || null,
         warmupWears: r.warmupWears,
+        warmupWindow: r.warmupWindow || null,
         // §∅ A5 — readings of 0 or less, dropped at the absence gate. null = the producer never looked.
         nNonPositiveIn: r.nNonPositiveIn != null ? r.nNonPositiveIn : null,
         rowsDropped: r.rowsDropped || null,
         outOfRangeNote:
-          'Low / High cells, where the sensor reported a glucose outside its measuring range. They count as active time and as time below 54 / above 250 mg/dL, and they carry no value: min is null under a Low and max is null under a High, and mean, SD, CV and GMI are over the numeric readings alone. LBGI, HBGI, ADRR and the dawn rise are floors when a Low or a High sits in their window. A cell inside a suppressed warm-up hour is counted in warmedOver instead of here: it is out of the time-below share on purpose, and the file still held it.',
+          'Low / High cells, where the sensor reported a glucose outside its measuring range. They count as active time and as time below 54 / above 250 mg/dL, and they carry no value: min is null under a Low and max is null under a High, and mean, SD, CV and GMI are over the numeric readings alone. LBGI, HBGI, ADRR and the dawn rise are floors when a Low or a High sits in their window. A cell inside a suppressed warm-up hour is counted in warmedOver instead of here: it is out of the time-below share on purpose, and the file still held it. A Low or High row that owns no grid cell (a numeric reading sits on it) rides beside its nearest cell as one censored cell of time and is named in outOfRange.offGrid.',
         dataQualityConfidence: r.dataQualityConf,
         dataQualityLabel: r.dqLabel,
         sensorSessions: (r.sessions || []).map((s) => ({ idx: s.idx, startEpochMs: s.startMs, days: s.days, median: s.median, mean: s.mean, driftMgdlPerDay: s.driftPerDay })),
@@ -19578,6 +19720,8 @@ const PulseDex = window.PulseDex;
         outOfRange: r.outOfRange || null,
         // the censored cells a warm-up suppression overwrote (A2); null = the producer never looked
         warmedOver: r.warmedOver || null,
+        // B3 — the warm-up block the pass tested: { min, maxMin, source: 'declared' | 'default' }
+        warmupWindow: r.warmupWindow || null,
         /* §F1.1 — CONTINUOUS coverage, the sibling of HRVDex's sparse block (§6.2). GlucoDex declared no
            duration key `adaptEnvelopeNode` reads, so a well-controlled ZERO-EVENT CGM record collapsed to
            a point at t0Ms — the healthiest record was the one that dropped out of fusion.
@@ -19782,7 +19926,9 @@ const PulseDex = window.PulseDex;
         t0Ms: input.t0Ms != null ? input.t0Ms : _t0,
         // §∅ — the Low/High readings and the drop counts travel beside the samples (libre-cgm adapter)
         censored: Array.isArray(input.censored) ? input.censored : undefined,
-        rowsDropped: input.rowsDropped || undefined
+        rowsDropped: input.rowsDropped || undefined,
+        // B3 — the device's declared warm-up length, when the producer knows it
+        warmupMin: input.warmupMin != null ? input.warmupMin : undefined
       };
     } else {
       const text =

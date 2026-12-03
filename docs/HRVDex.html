@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="8f56774ed72d" data-compute-hash="17efaf94201c">
+<html lang="en" data-manifest-hash="66405a0dd442" data-compute-hash="17efaf94201c">
 <head>
 <!--
   HRVDex.src.html — Tepna
@@ -10,10 +10,10 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-25xf3IdS1Flc9d6XLnt/O6BMl1u2/V1x/dgFC/FLt14=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8PRBTa79fUaN2zhWDMHlkkyA9S3dSTeqfWILOdsEo0k=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-E91bY8pAEZbbQIkZe81fWze+6f6n68a1c3K+6iiD0f8=' 'sha256-Ek9XwYfR95ZmnmKXfs9XwFDS+wD3KtfLvBM0iA3HVIM=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-jPx8Accg0YKQg0ukLjksFYKmwitPlubYrOwSsxLs9ZU=' 'sha256-k1n1ORCVLKwVnR/TpdllaeS0FzY5Xmp/fdIFYlUeG7I=' 'sha256-kbfSG5AxsWZZ3nUevlrC42KIeFI+t3HaR24CrL0dQ6Q=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-tclHkNwg+2dKpRyJIzSZ7fW91m+OM+yo33xZjagY4Yc=' 'sha256-vl6tow0L7WsGiN4dVUarolrMpkD739GxIfw/7QK+aBs='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-25xf3IdS1Flc9d6XLnt/O6BMl1u2/V1x/dgFC/FLt14=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8PRBTa79fUaN2zhWDMHlkkyA9S3dSTeqfWILOdsEo0k=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-E91bY8pAEZbbQIkZe81fWze+6f6n68a1c3K+6iiD0f8=' 'sha256-Ek9XwYfR95ZmnmKXfs9XwFDS+wD3KtfLvBM0iA3HVIM=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-ZlYaM9cclv5zE90AGKOfKXgbReHQI+VGbGKDwI7D+XI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-jPx8Accg0YKQg0ukLjksFYKmwitPlubYrOwSsxLs9ZU=' 'sha256-kbfSG5AxsWZZ3nUevlrC42KIeFI+t3HaR24CrL0dQ6Q=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-tclHkNwg+2dKpRyJIzSZ7fW91m+OM+yo33xZjagY4Yc=' 'sha256-vl6tow0L7WsGiN4dVUarolrMpkD739GxIfw/7QK+aBs='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
-<title>HRVDex — Heart Rate Variability Analyzer · v3.4.0</title>
+<title>HRVDex — Heart Rate Variability Analyzer · v3.5.0</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22tg%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%22100%22%20y2%3D%22100%22%20gradientUnits%3D%22userSpaceOnUse%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%233DE0D0%22%2F%3E%3Cstop%20offset%3D%22.62%22%20stop-color%3D%22%2358A6FF%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23A78BFA%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20rx%3D%2224%22%20fill%3D%22url(%23tg)%22%2F%3E%3Cg%20transform%3D%22translate(50%2050)%20scale(.72)%20translate(-50%20-50)%22%20fill%3D%22none%22%20stroke%3D%22%2306121A%22%20stroke-width%3D%229%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpolyline%20points%3D%2215%2C33%2052%2C33%2060%2C15%2066%2C49%2071%2C33%2086%2C33%22%2F%3E%3Cline%20x1%3D%2249%22%20y1%3D%2233%22%20x2%3D%2249%22%20y2%3D%2286%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
 <style data-inline-src="licensing/dex-license.css">/*
  * dex-license.css — reusable Tepna license / attribution stamp styles
@@ -3357,7 +3357,7 @@ body.light .topbar::after{ opacity:.25; }
       <div class="logo-badge"><svg viewBox="0 0 100 100" aria-hidden="true" style="width:23px;height:23px" fill="none" stroke="#06121A" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"><polyline points="15,33 52,33 60,15 66,49 71,33 86,33"/><line x1="49" y1="33" x2="49" y2="86"/></svg></div>
       <div>
         <div class="logo-title">HRVDex</div>
-        <div class="logo-sub">v3.4.0 · Tepna</div>
+        <div class="logo-sub">v3.5.0 · Tepna</div>
       </div>
     </div>
     <hr class="sidebar-logo-rule">
@@ -3411,7 +3411,7 @@ body.light .topbar::after{ opacity:.25; }
   <main class="main-content">
     <div class="topbar">
       <div>
-        <div class="topbar-title">HRVDex <span class="version-badge">v3.4.0</span></div>
+        <div class="topbar-title">HRVDex <span class="version-badge">v3.5.0</span></div>
         <div class="page-sub">ANS Analysis Engine &middot; 85+ Derived Metrics &middot; All processing local &middot; No data leaves your device</div>
       </div>
       <div class="topbar-actions">
@@ -17562,10 +17562,20 @@ uploadZone.addEventListener('drop', (e) => {
   if (fs && fs.length) Array.from(fs).forEach(processFile);
 });
 
+/* ∅ Shrike A5 — `setProgress(10)` ran before the file was read, and only the SUCCESSFUL road
+   reached `setProgress(100)`. A file with no parseable row, a picker the reader closed, and a read
+   error each left the bar standing at 10 %, which reads as a load still in flight. Every load now
+   ends the bar, on every road. */
+function _hrvProgressEnd() {
+  if (typeof setProgress === 'function') setProgress(100);
+}
 function loadFile(e) {
   setProgress(10);
   const fs = e.target.files;
-  if (!fs || !fs.length) return;
+  if (!fs || !fs.length) {
+    _hrvProgressEnd(); // A5 — a picker that handed over no file is a load that ended
+    return;
+  }
   Array.from(fs).forEach(processFile);
 }
 function loadPasted() {
@@ -17578,6 +17588,7 @@ function loadPasted() {
   // Paste is an import too → additive (a leading { or [ means a pasted ECGDex/Ganglior JSON).
   const head = text.replace(/^\uFEFF/, '').trimStart();
   if ((head[0] === '{' || head[0] === '[') && _hrvMaybeReview(text)) return; // SELF-INGEST: HRVDex-own export → review
+  _hrvLeaveReviewMode(); // A3 — a pasted non-review import clears the card too
   if ((head[0] === '{' || head[0] === '[') && typeof ingestGangliorJSON === 'function') ingestGangliorJSON(text, {});
   else parseCSV(text, {});
 }
@@ -17605,6 +17616,12 @@ function genSyntheticPatient() {
 function processFile(file) {
   if (!file) return;
   const reader = new FileReader();
+  /* ∅ A5 — a read failure had no arm at all: no status, and the bar left at 10 %. The reason is
+     named, because "nothing happened" is what the page said before. */
+  reader.onerror = function () {
+    _hrvProgressEnd();
+    if (typeof setStatus === 'function') setStatus('\u26a0 Could not read ' + (file.name ? String(file.name) : 'that file') + ' \u2014 the browser refused the read. Nothing was imported.');
+  };
   const name = (file.name || '').toLowerCase();
   reader.onload = (ev) => {
     const text = ev.target.result || '';
@@ -17617,8 +17634,13 @@ function processFile(file) {
       } catch (_r) {}
       return;
     } // SELF-INGEST review
+    /* ∅ Shrike A3 — a drop that is NOT an HRVDex export used to render its rows UNDER the review
+       card of the previous file, so a reader read one file's table beside another file's review.
+       The import leaves review mode first, as GlucoDex does. */
+    _hrvLeaveReviewMode();
     if (looksJSON && typeof ingestGangliorJSON === 'function') ingestGangliorJSON(text, {});
     else parseCSV(text, {});
+    _hrvProgressEnd(); // A5 — the import road ended, whether it committed a row or warned
     try {
       var fi = document.getElementById('fileInput');
       if (fi) fi.value = '';
@@ -17659,6 +17681,23 @@ function _hrvesc(s) {
    registry-resolved disc; it never assigns a tier. */
 function _hrvBadge(label) {
   return typeof evBadge === 'function' ? evBadge(label) : '';
+}
+/* 🎫 Shrike A7 — the event timeline printed `conf 0.71` beside an impulse and carried no disc,
+   while the KPI grid above it graded every number it showed. The tier is a fact of the EVENT, not
+   of a label: `hrvEventsFromRows` writes `meta.evidence` ('measured' for the rMSSD rule,
+   'heuristic' for the Welltory composite). So the disc comes from `MetricRegistry.badge(tier)`, and
+   never from a label lookup — `idForLabel('stress_high')` answers null.
+   ∅ — an event that names no tier, or names one outside the published ladder, gets NO disc. A
+   fabricated tier is the worse answer, and `badge()` coerces an unknown grade to `experimental`. */
+function _hrvEvDisc(e) {
+  var tier = e && e.meta && typeof e.meta.evidence === 'string' ? e.meta.evidence : null;
+  try {
+    var R = typeof window !== 'undefined' ? window.MetricRegistry : null;
+    if (!tier || !R || typeof R.badge !== 'function' || !R.EVIDENCE_ORDER || R.EVIDENCE_ORDER.indexOf(tier) < 0) return '';
+    return R.badge(tier, 'ganglior event meta.evidence');
+  } catch {
+    return '';
+  }
 }
 function _hrvD(tMs) {
   if (tMs == null) return '\u2014';
@@ -17707,14 +17746,28 @@ function _hrvInjectReviewCSS() {
     '.hrvrv-none{font-size:13px;color:var(--text3,#5E7187);font-style:italic;padding:6px 2px}' +
     '.hrvrv-disc{margin-top:20px;padding-top:14px;border-top:1px solid var(--border,#1f2e45);font-size:11px;line-height:1.55;color:var(--text3,#5E7187)}' +
     '.hrvrv-disc .dxl{font-weight:700;color:var(--text2,#9FB0C3)}' +
-    '@media print{body > *:not(#hrvReviewCard){display:none !important} #hrvReviewCard .hrvrv-print{display:none !important}}';
+    /* ∅ Shrike A1 — the old rule was `body > *:not(#hrvReviewCard)`, and the card is not a child of
+       `body`: the chain is body > .app-shell > main > #hrvReviewCard. So the selector matched
+       `.app-shell` and printed a blank page, the card included. The rule now hides the non-keepers at
+       EVERY level of that chain: `_hrvMarkPrintChain` marks each ancestor up to (not including) body
+       as `.hrvrv-print-keep` and the card itself as `.hrvrv-print-card`. The card is deliberately NOT
+       a keeper, so the second selector never reaches inside it. */
+    '@media print{' +
+    'body.hrvrv-reviewing > *:not(.hrvrv-print-keep){display:none !important}' +
+    'body.hrvrv-reviewing .hrvrv-print-keep > *:not(.hrvrv-print-keep):not(.hrvrv-print-card){display:none !important}' +
+    '#hrvReviewCard .hrvrv-print{display:none !important}}';
   var st = document.createElement('style');
   st.id = 'hrv-selfingest-css';
   st.textContent = css;
   (document.head || document.documentElement).appendChild(st);
 }
 function hrvReviewView(review) {
-  var ms = Array.isArray(review.measurements) ? review.measurements : [],
+  /* ∅ Shrike A8 — `hrvLoadOwnExport` answers `measurements: null` for an export that carries no
+     table, and this view read `ms.length`. A null table became `[]`, so the header read
+     "0 measurements" over three scored events that came FROM measurements. An absent table is
+     named, and the KPI prints a dash. */
+  var msAbsent = !Array.isArray(review.measurements);
+  var ms = msAbsent ? [] : review.measurements,
     rec = review.recording || {};
   var prov = review.provenance || {},
     bh = prov.buildHash || (review.derivedFrom && review.derivedFrom.buildHash) || null,
@@ -17759,9 +17812,9 @@ function hrvReviewView(review) {
   h +=
     '<div class="hrvrv-head"><span class="hrvrv-title">HRVDex \u2014 HRV ledger review</span>' +
     '<span class="hrvrv-sub">' +
-    ms.length +
-    ' measurement' +
-    (ms.length === 1 ? '' : 's') +
+    (msAbsent
+      ? 'no measurement table in this export \u00b7 ' + (review.events || []).length + ' scored event' + ((review.events || []).length === 1 ? '' : 's')
+      : ms.length + ' measurement' + (ms.length === 1 ? '' : 's')) +
     (rec.spanDays != null ? ' \u00b7 ' + _hrvesc(rec.spanDays) + ' days' : '') +
     ' \u00b7 ' +
     _hrvD(rec.firstTMs) +
@@ -17796,7 +17849,7 @@ function hrvReviewView(review) {
     ['SD1', nv(last.sd1), 'ms'],
     ['SD2', nv(last.sd2), 'ms'],
     ['Mean rMSSD', nv(meanRm), 'ms (window)'],
-    ['Measurements', ms.length, 'count']
+    ['Measurements', msAbsent ? nv(null) : ms.length, msAbsent ? 'table absent' : 'count']
   ];
   h +=
     '<div class="hrvrv-sec">Key metrics</div><div class="hrvrv-kpis">' +
@@ -17869,6 +17922,7 @@ function hrvReviewView(review) {
             '<div class="hrvrv-tlrow"><span class="tl-t">' +
             _hrvesc(_hrvD(e.tMs) + ' ' + (e.t || '')) +
             '</span><span>' +
+            _hrvEvDisc(e) +
             _hrvesc(e.impulse || 'event') +
             '</span><span class="tl-t">conf ' +
             _hrvesc(e.conf != null ? e.conf : '\u2014') +
@@ -17885,6 +17939,68 @@ function hrvReviewView(review) {
     '</div></div>';
   return h;
 }
+/* Review mode is a MODE, and three surfaces read it: the print rule (A1), the export buttons (A2)
+   and the next import (A3). It lives in one flag so no surface can disagree with another. */
+var _hrvReviewing = false;
+var _hrvBarBeforeReview = null;
+function _hrvMarkPrintChain(host) {
+  if (!host || typeof document === 'undefined') return 0;
+  _hrvClearPrintChain();
+  host.classList.add('hrvrv-print-card');
+  var n = host.parentNode;
+  var marked = 0;
+  while (n && n.nodeType === 1 && n !== document.body) {
+    n.classList.add('hrvrv-print-keep');
+    marked += 1;
+    n = n.parentNode;
+  }
+  if (document.body) document.body.classList.add('hrvrv-reviewing');
+  return marked;
+}
+function _hrvClearPrintChain() {
+  if (typeof document === 'undefined') return 0;
+  var k = document.querySelectorAll ? document.querySelectorAll('.hrvrv-print-keep,.hrvrv-print-card') : [];
+  for (var i = 0; i < k.length; i += 1) {
+    k[i].classList.remove('hrvrv-print-keep');
+    k[i].classList.remove('hrvrv-print-card');
+  }
+  if (document.body) document.body.classList.remove('hrvrv-reviewing');
+  return k.length;
+}
+/* ∅ Shrike A2 — the export buttons stayed live under the review card and wrote the OLD ledger, which
+   a reader read as the export of the file on screen. The bar goes away while the card shows, and its
+   prior state is remembered so a later import or Clear restores exactly what was there. */
+function _hrvEnterReviewMode(host) {
+  _hrvReviewing = true;
+  _hrvMarkPrintChain(host);
+  if (typeof document === 'undefined') return false;
+  var eb = document.getElementById('exportBar');
+  if (!eb) return false;
+  if (!_hrvBarBeforeReview) _hrvBarBeforeReview = { show: eb.classList.contains('show'), display: eb.style.display };
+  eb.classList.remove('show');
+  eb.style.display = 'none';
+  return true;
+}
+function _hrvLeaveReviewMode() {
+  _hrvReviewing = false;
+  _hrvClearPrintChain();
+  if (typeof document === 'undefined') return false;
+  if (typeof hrvClearReviewCard === 'function') hrvClearReviewCard(document.getElementById('hrvReviewCard'));
+  var eb = document.getElementById('exportBar');
+  if (eb && _hrvBarBeforeReview) {
+    eb.style.display = _hrvBarBeforeReview.display;
+    if (_hrvBarBeforeReview.show) eb.classList.add('show');
+  }
+  _hrvBarBeforeReview = null;
+  return true;
+}
+/* The bar is gone in review mode, so this covers the route the bar does not: a console call or a
+   keyboard action. It REFUSES and names the reason — it never writes a file of the wrong ledger. */
+function _hrvExportRefusedInReview(what) {
+  if (!_hrvReviewing) return false;
+  if (typeof setStatus === 'function') setStatus('Refused ' + what + ' \u2014 review mode: the page shows a loaded export, not this browser\u2019s measurement ledger. Clear the review first.');
+  return true;
+}
 function hrvRenderReview(review) {
   if (typeof document === 'undefined' || !review) return;
   _hrvInjectReviewCSS();
@@ -17897,6 +18013,7 @@ function hrvRenderReview(review) {
   }
   host.innerHTML = hrvReviewView(review);
   host.style.display = '';
+  _hrvEnterReviewMode(host);
   try {
     window.scrollTo(0, 0);
   } catch {}
@@ -17924,9 +18041,35 @@ function csvDoc(rows) {
   return '\uFEFF' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
 }
 
+/* ∅ Shrike A4 — both view exports wrote a file over no row. An empty scope wrote a 55-column
+   header and no data row, or a bare `[]`, under an `undated` name, and the status line kept reading
+   the last successful import. An EMPTY STORE was worse: `getFilteredRows` reads the last row's
+   stamp before any length test, so the click threw a TypeError and the page said nothing. This arm
+   tests the store and then the view, names which one is empty, and writes no file. The guard inside
+   `getFilteredRows` belongs to the next HRVDex DSP unit (Tern #11710). */
+function _hrvViewRowsOrRefuse(what) {
+  var store = typeof allRows !== 'undefined' && Array.isArray(allRows) ? allRows : [];
+  if (!store.length) {
+    if (typeof setStatus === 'function') setStatus('Refused ' + what + ' \u2014 no measurement is loaded.');
+    return null;
+  }
+  var rows = getFilteredRows();
+  if (!rows || !rows.length) {
+    /* The hero says the same thing in the same words, so a reader meets ONE sentence for this
+       state. `HRV_EMPTY_SCOPE_MSG` lives in `hrvdex-render.js`; a realm without it gets the
+       fallback rather than a ReferenceError. */
+    var why = typeof HRV_EMPTY_SCOPE_MSG === 'string' ? HRV_EMPTY_SCOPE_MSG : 'No measurement in this scope. Widen the window, or turn the morning-only filter off.';
+    if (typeof setStatus === 'function') setStatus('Refused ' + what + ' \u2014 ' + why);
+    return null;
+  }
+  return rows;
+}
+
 /* ===== EXPORT CSV ===== */
 function exportCSV() {
-  const rows = getFilteredRows();
+  if (_hrvExportRefusedInReview('the CSV export')) return;
+  const rows = _hrvViewRowsOrRefuse('the CSV export');
+  if (!rows) return;
   const keys = TABLE_COLS.filter((c) => c.key !== '_date').map((c) => c.key);
   const out = [['Date', ...TABLE_COLS.filter((c) => c.key !== '_date').map((c) => c.label)]];
   rows.forEach((r) => {
@@ -17965,7 +18108,9 @@ function _hrvClickAndRevoke(a) {
 
 // JSONL export — one JSON object per measurement (AI-friendly, like OxyDex)
 function exportJSONL() {
-  const rows = getFilteredRows();
+  if (_hrvExportRefusedInReview('the JSONL export')) return;
+  const rows = _hrvViewRowsOrRefuse('the JSONL export');
+  if (!rows) return;
   const keys = TABLE_COLS.filter((c) => c.key !== '_date').map((c) => c.key);
   const lines = rows.map(function (r) {
     const o = { date: r._date instanceof Date ? r._date.toISOString().split('T')[0] : null };
@@ -17992,6 +18137,7 @@ function exportJSONL() {
 // are now built by the SHARED hrvBuildNodeExport (hrvdex-dsp.js) that HRVDex.compute
 // ALSO uses — so a Unifier/OverDex summary export is byte-identical to this one.
 function exportGanglior() {
+  if (_hrvExportRefusedInReview('the Ganglior bus export')) return;
   // SIGNAL-ADAPTER-FOLLOWUPS-IX §1: the Ganglior BUS export carries the FULL ingested recording
   // (every accumulated measurement, full precision) — NOT the dashboard's getFilteredRows() VIEW,
   // which defaults to the last windowDays (7) + optional morning-only. The window is a HUMAN view
@@ -18027,8 +18173,22 @@ function exportGanglior() {
     const _rd = out.recording.rowsDropped;
     const _lost =
       _rd && typeof _rd.total === 'number' ? (_rd.total > 0 ? ' · ' + _rd.total + ' row' + (_rd.total === 1 ? '' : 's') + ' the reader could not use' : '') : ' · drop count unknown for this session';
+    /* ∅ Shrike A6 — a healthy ledger scores no event, and the line still read ✅ with "Drop into
+       Integrator to fuse". The glyph and the instruction overstated what the Integrator would find.
+       The file is not empty, so it is kept; the line now names the two rules that found no row.
+       The thresholds are the ones `hrvEventsFromRows` applies (`hrvdex-dsp.js`), and a suite leg
+       holds this sentence against them. */
+    const _nEv = out.ganglior_events.length;
     if (typeof setStatus === 'function')
-      setStatus('✅ Ganglior bus export — ' + out.ganglior_events.length + ' events from ' + out.recording.measurements + ' measurements' + _lost + '. Drop into Integrator to fuse.');
+      setStatus(
+        _nEv
+          ? '✅ Ganglior bus export — ' + _nEv + ' events from ' + out.recording.measurements + ' measurements' + _lost + '. Drop into Integrator to fuse.'
+          : 'ℹ Ganglior bus export — no event from ' +
+              out.recording.measurements +
+              ' measurements' +
+              _lost +
+              '. An event needs an rMSSD under 20 ms, or a stress score of 70 or more. The file carries the measurement table and the recording block, so the Integrator still reads the node.'
+      );
   }
 }
 
@@ -18055,6 +18215,7 @@ function clearAll() {
   // A12: empty the surfaces a hidden `mainUI` does not cover — the review card, the hero, the KPI
   // strip, the alerts, the table and every live chart.
   if (typeof hrvClearReviewCard === 'function') hrvClearReviewCard(document.getElementById('hrvReviewCard'));
+  _hrvLeaveReviewMode(); // A1/A2 — the print chain and the export bar belong to the card, so they go with it
   if (typeof hrvClearSurfaces === 'function') hrvClearSurfaces();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -18483,6 +18644,6 @@ if (window.HRVDex && window.HRVDex.setHooks) window.HRVDex.setHooks({ setProgres
   </div>
 </nav>
 
-<div data-tepna-ver style="position:fixed;right:8px;bottom:8px;z-index:2147483000;font:600 11px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#dbeafe;background:rgba(15,23,34,.82);border:1px solid rgba(120,170,220,.4);border-radius:999px;padding:2px 9px;letter-spacing:.03em;box-shadow:0 1px 4px rgba(0,0,0,.3);pointer-events:none;user-select:none" title="Tepna suite version">v3.4.0</div>
+<div data-tepna-ver style="position:fixed;right:8px;bottom:8px;z-index:2147483000;font:600 11px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#dbeafe;background:rgba(15,23,34,.82);border:1px solid rgba(120,170,220,.4);border-radius:999px;padding:2px 9px;letter-spacing:.03em;box-shadow:0 1px 4px rgba(0,0,0,.3);pointer-events:none;user-select:none" title="Tepna suite version">v3.5.0</div>
 </body>
 </html>

@@ -10,7 +10,7 @@ another name.
 ⚠️ This index helps by being SCANNABLE, not by matching your vocabulary. Read it end to end when
 you are about to build; a grep of it only finds the words its author happened to use.
 
-**384 tools** · 383 with a purpose line · **1 without**
+**385 tools** · 384 with a purpose line · **1 without**
 
 | tool | purpose |
 |---|---|
@@ -258,6 +258,7 @@ you are about to build; a grep of it only finds the words its author happened to
 | [`ppg2w-spo2-fit.mjs`](../tools/ppg2w-spo2-fit.mjs) | DOES THE 0x05 TWO-CHANNEL RATIO TRACK THE DEVICE'S OWN SpO₂? |
 | [`ppi-jitter-vs-ecg.mjs`](../tools/ppi-jitter-vs-ecg.mjs) | O2RING-FINGER-HRV-VALIDATION §3, the PRIMARY endpoint PPI-jitter sd for the O2Ring FINGER pleth against paired H10 chest ECG, reported as median + IQR across nights so it is directly… |
 | [`ppi-match.mjs`](../tools/ppi-match.mjs) | PPG-beat ↔ ECG-beat alignment and jitter, shared by the §3 apparatus |
+| [`pr-caps.mjs`](../tools/pr-caps.mjs) | THE OPEN-PR CAP, IN ONE PLACE — every reader imports the number from here. |
 | [`pr-compliance.mjs`](../tools/pr-compliance.mjs) | Enforces the standing PR rules from the fleet workflow: 1. Body starts with a "Rule 0:" line (the git-grep evidence line). |
 | [`pr-open.mjs`](../tools/pr-open.mjs) | one command that gates the body, pushes, opens the draft PR and posts the note. |
 | [`pr-preflight.mjs`](../tools/pr-preflight.mjs) | the three gates a local `npm run check` cannot see, before the push. |

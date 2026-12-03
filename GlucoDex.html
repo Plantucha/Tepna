@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="375a85273391" data-compute-hash="e2283bfacc71">
+<html lang="en" data-manifest-hash="1f5630f95350" data-compute-hash="5604364c7c79">
 <head>
 <!--
   GlucoDex.src.html — Tepna
@@ -10,10 +10,10 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/Qad8vH+X7gN4Pa2IDGbnbECUamLVwxbp/cxcAF56nA=' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-Cv0u2I9YwZm5jvAom4gFQfIMWPy64JRPiXEm2o7elJ4=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-VzC9IAIvP9bhIxe9tN1w9xBzq+PJVFtpJH/Bo8iUuHo=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-e3lYbSaQ1c4d3RrcThac0ONV7kOgx7c985GJvMrRvAI=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-kbfSG5AxsWZZ3nUevlrC42KIeFI+t3HaR24CrL0dQ6Q=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-tSeCVQx6oJfKtMgFXQLRhGxe0ZPmW6Hyhu3C5XTWfBc=' 'sha256-zxZGfeI+TZrfyflI7HDXfyq10hCWVjPCxcE2kCjze5A='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-Cv0u2I9YwZm5jvAom4gFQfIMWPy64JRPiXEm2o7elJ4=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-VzC9IAIvP9bhIxe9tN1w9xBzq+PJVFtpJH/Bo8iUuHo=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cR2uY1R5xD8y4qob4sQzICNo3uoyRhmYMSMZUQ/g5CQ=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-e3lYbSaQ1c4d3RrcThac0ONV7kOgx7c985GJvMrRvAI=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-kbfSG5AxsWZZ3nUevlrC42KIeFI+t3HaR24CrL0dQ6Q=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-tSeCVQx6oJfKtMgFXQLRhGxe0ZPmW6Hyhu3C5XTWfBc=' 'sha256-zxZGfeI+TZrfyflI7HDXfyq10hCWVjPCxcE2kCjze5A='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
-<title>GlucoDex — Continuous Glucose Analyzer · v3.4.0</title>
+<title>GlucoDex — Continuous Glucose Analyzer · v3.5.0</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22tg%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%22100%22%20y2%3D%22100%22%20gradientUnits%3D%22userSpaceOnUse%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%233DE0D0%22%2F%3E%3Cstop%20offset%3D%22.62%22%20stop-color%3D%22%2358A6FF%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23A78BFA%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20rx%3D%2224%22%20fill%3D%22url(%23tg)%22%2F%3E%3Cg%20transform%3D%22translate(50%2050)%20scale(.72)%20translate(-50%20-50)%22%20fill%3D%22none%22%20stroke%3D%22%2306121A%22%20stroke-width%3D%229%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpolyline%20points%3D%2215%2C33%2052%2C33%2060%2C15%2066%2C49%2071%2C33%2086%2C33%22%2F%3E%3Cline%20x1%3D%2249%22%20y1%3D%2233%22%20x2%3D%2249%22%20y2%3D%2286%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
 <style data-inline-src="licensing/dex-license.css">/*
  * dex-license.css — reusable Tepna license / attribution stamp styles
@@ -2940,7 +2940,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       <div class="logo-badge"><svg viewBox="0 0 100 100" aria-hidden="true" style="width:23px;height:23px" fill="none" stroke="#06121A" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"><polyline points="15,33 52,33 60,15 66,49 71,33 86,33"/><line x1="49" y1="33" x2="49" y2="86"/></svg></div>
       <div>
         <div class="logo-title">GlucoDex</div>
-        <div class="logo-sub">v3.4.0 · Glycemic Intelligence</div>
+        <div class="logo-sub">v3.5.0 · Glycemic Intelligence</div>
       </div>
     </div>
     <hr class="sidebar-logo-rule">
@@ -3029,7 +3029,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
   <main class="main-content">
     <div class="topbar">
       <div>
-        <div class="topbar-title">GlucoDex <span class="version-badge">v3.4.0</span></div>
+        <div class="topbar-title">GlucoDex <span class="version-badge">v3.5.0</span></div>
         <div class="page-sub">Continuous glucose (CGM) → TIR · GMI · variability suite · dawn &amp; hypo patterns &middot; one signal, computed end-to-end, all local</div>
       </div>
       <div class="topbar-actions">
@@ -8991,6 +8991,17 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
      `detectSessions` needs 6 h before it will PUBLISH a session row. The two counts answer
      different questions and are not meant to agree. */
   const WEAR_BOUNDARY_MIN = 90;
+  /* B3 (Tern batch 116) — the warm-up pass reads TIME on the grid's own clock, never a cell count.
+     WARMUP_DEFAULT_MIN is the block the pass tests when no producer declared the device's warm-up
+     length (`warmupMin` on the frame or `opts.warmupMin`); an undeclared wear may extend one block at
+     a time to WARMUP_MAX_MIN, the longest warm-up a current CGM declares (2 h). WARMUP_POST_MIN is
+     the climb baseline after a block, and WARMUP_FLOOR_MIN the coverage a block needs before its
+     mean means anything: the old `> 4` cells at a 5-min cadence, which a 15-min export (4 cells an
+     hour) could never clear. */
+  const WARMUP_DEFAULT_MIN = 60;
+  const WARMUP_MAX_MIN = 120;
+  const WARMUP_POST_MIN = 120;
+  const WARMUP_FLOOR_MIN = 20;
   function _wearStarts(gF, N, stepMin) {
     const starts = N ? [0] : [];
     let i = 0;
@@ -9063,6 +9074,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     // pointer walk through raw samples
     let j = 0,
       cj = 0;
+    const censOwns = new Uint8Array(cens.length);
     for (let i = 0; i < N; i++) {
       const t = gridT0 + i * stepMs;
       gT[i] = t;
@@ -9091,15 +9103,37 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
         gV[i] = tR > tL ? vL + (vR - vL) * f : vL;
         gF[i] = FLAG.GAP_LONG;
       }
-      // a censored reading that is nearer to this cell than every numeric one owns the cell
+      /* a censored reading at least as near to this cell as every numeric one owns the cell. B1 —
+         the censor wins a TIE: a `Low` row at the same stamp as a numeric one owned nothing under
+         the strict `<`, and the file's own `Low` vanished from the census and the share. */
       if (cens.length) {
         while (cj < cens.length - 1 && Math.abs(cens[cj + 1].tMs - t) <= Math.abs(cens[cj].tMs - t)) cj++;
         const dC = Math.abs(cens[cj].tMs - t) / 60000;
-        if (dC <= step * 0.75 && dC < Math.min(gapL, gapR)) {
+        if (dC <= step * 0.75 && dC <= Math.min(gapL, gapR)) {
           gV[i] = NaN;
           gF[i] = cens[cj].side === 'low' ? FLAG.BELOW : FLAG.ABOVE;
+          censOwns[cj] = 1;
         }
       }
+    }
+    /* B1 (Tern batch 116) — A CENSORED ROW THAT OWNS NO CELL STILL HOLDS OUT-OF-RANGE TIME. A `Low`
+       row stamped between two grid cells loses both cells to the numeric readings stamped on them.
+       The old pass then dropped the row: no flag, no count, and a file whose parser saw a `Low`
+       published `outOfRange.below` 0 and TBR 0, the direction that hides hypoglycaemia. The row is a
+       measurement (the sensor read under its range at that time), so it is not dropped, and it does
+       not overwrite the measured value beside it either. It rides on its nearest cell as one
+       censored span of one cell (`offBelow` / `offAbove`), and every count of censored time reads it
+       there (`_censoredIn`, `belowCells`). A cell that already carries a censored flag holds that
+       time already, so a second row on it adds nothing. A row past the truncation cap is part of
+       `truncated`, as every other reading there is. */
+    const offBelow = new Uint8Array(N),
+      offAbove = new Uint8Array(N);
+    for (let q = 0; q < cens.length; q++) {
+      if (censOwns[q]) continue;
+      const k = Math.round((cens[q].tMs - gridT0) / stepMs);
+      if (k < 0 || k >= N || gF[k] === FLAG.BELOW || gF[k] === FLAG.ABOVE) continue;
+      if (cens[q].side === 'low') offBelow[k] = 1;
+      else offAbove[k] = 1;
     }
 
     /* ── warm-up suppression, ONE PASS PER WEAR (GX-1: G1, A1, A2, I1) ─────────────────────
@@ -9120,38 +9154,75 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
        25 mg/dL under the two hours that follow it.
 
        Nothing is dropped silently. `warmupMin` publishes the suppressed minutes, `warmupWears`
-       how many wears fired, and `warmedOver` the censored cells this flag overwrote (A2). */
-    const warmCells = Math.min(N, Math.round(60 / step));
-    let warmedOverBelow = 0,
-      warmedOverAbove = 0,
-      warmupWears = 0;
-    for (const s of _wearStarts(gF, N, step)) {
-      const end = Math.min(N, s + warmCells);
+       how many wears fired, and `warmedOver` the censored cells this flag overwrote (A2).
+
+       B3 (Tern batch 116) — the window was `Math.round(60 / step)` cells with a `> 4` cell floor. A
+       2-h warm-up therefore published its second hour (a `nocturnal_hypo` event at conf 0.97), and a
+       15-min export could never fire at all. The window is now time from the wear start: the
+       declared warm-up length when a producer knows the device, else the first hour plus each next
+       hour that still reads as warm-up, to WARMUP_MAX_MIN. `warmupWindow` publishes which ran. */
+    const _wd = parsed.warmupMin == null || parsed.warmupMin === '' ? null : +parsed.warmupMin;
+    const warmupDeclared = _wd != null && isFinite(_wd) && _wd > 0 ? _wd : null;
+    const hourMs = WARMUP_DEFAULT_MIN * 60000,
+      postMs = WARMUP_POST_MIN * 60000;
+    // first cell at or after `ms` from cell `s`, read on the grid's own clock
+    const cellAt = (s, ms) => {
+      let k = s;
+      while (k < N && gT[k] - gT[s] < ms) k++;
+      return k;
+    };
+    /* One block [a, b) is a warm-up block when it is implausible as glucose: censored `Low` over
+       most of it, or a numeric mean under the hypoglycaemia cut and 25 mg/dL under the 2 h after
+       it. Both floors are TIME (> WARMUP_FLOOR_MIN of cells), never a cell count. */
+    const blockFires = (a, b) => {
       let sum = 0,
         wc = 0,
         censLow = 0;
-      for (let i = s; i < end; i++) {
+      for (let i = a; i < b; i++) {
         if (gF[i] === FLAG.OK) {
           sum += gV[i];
           wc++;
         } else if (gF[i] === FLAG.BELOW) censLow++;
       }
-      /* I1 — an opening hour with no numeric cell has NO mean. The sentinel 999 was a fabricated
-         glucose inside a cleaner that refuses fabrication everywhere else; it reached no output,
-         because `999 < 55` is false, but every later reader of this variable had to know that. */
+      /* I1 — a block with no numeric cell has NO mean. The sentinel 999 was a fabricated glucose
+         inside a cleaner that refuses fabrication everywhere else. */
       const warmMean = wc ? sum / wc : null;
       const post = [];
-      for (let i = end; i < Math.min(N, s + warmCells * 3); i++) if (gF[i] === FLAG.OK) post.push(gV[i]);
+      for (let i = b; i < N && gT[i] - gT[b] < postMs; i++) if (gF[i] === FLAG.OK) post.push(gV[i]);
       const postMean = post.length ? mean(post) : warmMean;
       /* A censored opening block IS an implausible opening hour: the sensor reported under its own
          measuring range for most of the window, so there is no numeric mean to test and the climb
          test has nothing to read. The census keeps those cells (`warmedOver`). */
-      const censoredOpening = wc === 0 && censLow > 4 && censLow * 2 > end - s;
-      const numericOpening = wc > 4 && warmMean != null && postMean != null && warmMean < TIR_CUT.low && warmMean < postMean - 25;
-      if (!censoredOpening && !numericOpening) continue;
+      const censoredOpening = wc === 0 && censLow * step > WARMUP_FLOOR_MIN && censLow * 2 > b - a;
+      const numericOpening = wc * step > WARMUP_FLOOR_MIN && warmMean != null && postMean != null && warmMean < TIR_CUT.low && warmMean < postMean - 25;
+      return censoredOpening || numericOpening;
+    };
+    let warmedOverBelow = 0,
+      warmedOverAbove = 0,
+      warmupWears = 0;
+    for (const s of _wearStarts(gF, N, step)) {
+      let end;
+      if (warmupDeclared != null) {
+        // the device's own warm-up length, tested as one block
+        end = cellAt(s, warmupDeclared * 60000);
+        if (!blockFires(s, end)) continue;
+      } else {
+        // undeclared: the first hour, then each next hour that still reads as warm-up, to the cap
+        end = cellAt(s, hourMs);
+        if (!blockFires(s, end)) continue;
+        while (end < N && gT[end] - gT[s] < WARMUP_MAX_MIN * 60000) {
+          const next = cellAt(s, Math.min(WARMUP_MAX_MIN * 60000, gT[end] - gT[s] + hourMs));
+          if (next <= end || !blockFires(end, next)) break;
+          end = next;
+        }
+      }
       for (let i = s; i < end; i++) {
         if (gF[i] === FLAG.BELOW) warmedOverBelow++;
         else if (gF[i] === FLAG.ABOVE) warmedOverAbove++;
+        warmedOverBelow += offBelow[i];
+        warmedOverAbove += offAbove[i];
+        offBelow[i] = 0;
+        offAbove[i] = 0;
         gF[i] = FLAG.WARMUP;
       }
       warmupWears++;
@@ -9252,12 +9323,16 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     let warmupCells = 0,
       compCells = 0,
       belowCells = 0,
-      aboveCells = 0;
+      aboveCells = 0,
+      offGridBelow = 0,
+      offGridAbove = 0;
     for (let i = 0; i < N; i++) {
       if (gF[i] === FLAG.WARMUP) warmupCells++;
       else if (gF[i] === FLAG.COMPRESSION) compCells++;
       else if (gF[i] === FLAG.BELOW) belowCells++;
       else if (gF[i] === FLAG.ABOVE) aboveCells++;
+      offGridBelow += offBelow[i];
+      offGridAbove += offAbove[i];
     }
 
     const activeCells = N - gapCells - warmupCells;
@@ -9285,13 +9360,24 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       warmupMin: cadence == null ? null : Math.round(warmupCells * cadence),
       compMin: cadence == null ? null : Math.round(compCells * cadence),
       // null when the producer of this frame never looked for Low/High cells; 0 when it looked and found none
-      belowCells: Array.isArray(parsed.censored) ? belowCells : null,
-      aboveCells: Array.isArray(parsed.censored) ? aboveCells : null,
+      // B1 — the off-grid censored spans count here too; `offGridBelow` / `offGridAbove` name them
+      belowCells: Array.isArray(parsed.censored) ? belowCells + offGridBelow : null,
+      aboveCells: Array.isArray(parsed.censored) ? aboveCells + offGridAbove : null,
+      offGridBelow: Array.isArray(parsed.censored) ? offGridBelow : null,
+      offGridAbove: Array.isArray(parsed.censored) ? offGridAbove : null,
+      offBelow,
+      offAbove,
       // A2 — the censored cells the warm-up flag overwrote. null under the same condition as
       // `belowCells`: a producer that never looked for censored cells counted none of them either.
       warmedOverBelow: Array.isArray(parsed.censored) ? warmedOverBelow : null,
       warmedOverAbove: Array.isArray(parsed.censored) ? warmedOverAbove : null,
       warmupWears,
+      // B3 — the warm-up block the pass tested: the device's declared length, or the 60-min default
+      warmupWindow: {
+        min: warmupDeclared != null ? warmupDeclared : WARMUP_DEFAULT_MIN,
+        maxMin: warmupDeclared != null ? warmupDeclared : WARMUP_MAX_MIN,
+        source: warmupDeclared != null ? 'declared' : 'default'
+      },
       nGaps,
       pctActive,
       nRaw: n,
@@ -9322,9 +9408,13 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       above = 0;
     const n = cells ? cells.length : c.N;
     for (let k = 0; k < n; k++) {
-      const f = c.gF[cells ? cells[k] : k];
+      const i = cells ? cells[k] : k;
+      const f = c.gF[i];
       if (f === c.FLAG.BELOW) below++;
       else if (f === c.FLAG.ABOVE) above++;
+      // B1 — an off-grid censored row rides beside its cell as one censored span
+      if (c.offBelow) below += c.offBelow[i];
+      if (c.offAbove) above += c.offAbove[i];
     }
     return { below, above };
   }
@@ -10448,7 +10538,10 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     // above). `frame` is the same object when nothing was absent, so a clean record is untouched.
     const _ab = _gdDropAbsent(parsed);
     const frame = _ab.frame;
-    const c = clean(frame, progress);
+    /* B3 — a caller that knows the device declares its warm-up length here; the frame's own value
+       (an adapter's) stands when the caller passes none. */
+    const _ow = opts.warmupMin == null || opts.warmupMin === '' ? null : +opts.warmupMin;
+    const c = clean(_ow != null && isFinite(_ow) && _ow > 0 ? Object.assign({}, frame, { warmupMin: _ow }) : frame, progress);
     // sensor-bias calibration: shift the whole series by a lab-A1c-derived offset (mg/dL)
     if (biasOffset) {
       for (let i = 0; i < c.N; i++) c.gV[i] = Math.max(20, c.gV[i] + biasOffset);
@@ -10528,7 +10621,9 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
               below: c.belowCells,
               above: c.aboveCells,
               belowMin: c.cadence == null ? null : Math.round(c.belowCells * c.cadence),
-              aboveMin: c.cadence == null ? null : Math.round(c.aboveCells * c.cadence)
+              aboveMin: c.cadence == null ? null : Math.round(c.aboveCells * c.cadence),
+              // B1 — of those, the censored rows that owned no cell and ride beside one as a span
+              offGrid: { below: c.offGridBelow, above: c.offGridAbove }
             },
       /* A2 (GX-1) — the censored cells a warm-up suppression overwrote. `outOfRange` counts the
          flags the grid CARRIES, and dropping a suppressed hour out of the time-below share is the
@@ -10546,6 +10641,8 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
             },
       // how many wears the warm-up pass fired on; 0 means it looked at every wear and suppressed none
       warmupWears: c.warmupWears,
+      // B3 — the warm-up block the pass tested, and whether a producer declared it or the default ran
+      warmupWindow: c.warmupWindow,
       clampSat,
       tier: t.tier,
       tierLabel: t.label,
@@ -11056,11 +11153,12 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
         outOfRange: r.outOfRange || null,
         warmedOver: r.warmedOver || null,
         warmupWears: r.warmupWears,
+        warmupWindow: r.warmupWindow || null,
         // §∅ A5 — readings of 0 or less, dropped at the absence gate. null = the producer never looked.
         nNonPositiveIn: r.nNonPositiveIn != null ? r.nNonPositiveIn : null,
         rowsDropped: r.rowsDropped || null,
         outOfRangeNote:
-          'Low / High cells, where the sensor reported a glucose outside its measuring range. They count as active time and as time below 54 / above 250 mg/dL, and they carry no value: min is null under a Low and max is null under a High, and mean, SD, CV and GMI are over the numeric readings alone. LBGI, HBGI, ADRR and the dawn rise are floors when a Low or a High sits in their window. A cell inside a suppressed warm-up hour is counted in warmedOver instead of here: it is out of the time-below share on purpose, and the file still held it.',
+          'Low / High cells, where the sensor reported a glucose outside its measuring range. They count as active time and as time below 54 / above 250 mg/dL, and they carry no value: min is null under a Low and max is null under a High, and mean, SD, CV and GMI are over the numeric readings alone. LBGI, HBGI, ADRR and the dawn rise are floors when a Low or a High sits in their window. A cell inside a suppressed warm-up hour is counted in warmedOver instead of here: it is out of the time-below share on purpose, and the file still held it. A Low or High row that owns no grid cell (a numeric reading sits on it) rides beside its nearest cell as one censored cell of time and is named in outOfRange.offGrid.',
         dataQualityConfidence: r.dataQualityConf,
         dataQualityLabel: r.dqLabel,
         sensorSessions: (r.sessions || []).map((s) => ({ idx: s.idx, startEpochMs: s.startMs, days: s.days, median: s.median, mean: s.mean, driftMgdlPerDay: s.driftPerDay })),
@@ -11410,6 +11508,8 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
         outOfRange: r.outOfRange || null,
         // the censored cells a warm-up suppression overwrote (A2); null = the producer never looked
         warmedOver: r.warmedOver || null,
+        // B3 — the warm-up block the pass tested: { min, maxMin, source: 'declared' | 'default' }
+        warmupWindow: r.warmupWindow || null,
         /* §F1.1 — CONTINUOUS coverage, the sibling of HRVDex's sparse block (§6.2). GlucoDex declared no
            duration key `adaptEnvelopeNode` reads, so a well-controlled ZERO-EVENT CGM record collapsed to
            a point at t0Ms — the healthiest record was the one that dropped out of fusion.
@@ -11614,7 +11714,9 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
         t0Ms: input.t0Ms != null ? input.t0Ms : _t0,
         // §∅ — the Low/High readings and the drop counts travel beside the samples (libre-cgm adapter)
         censored: Array.isArray(input.censored) ? input.censored : undefined,
-        rowsDropped: input.rowsDropped || undefined
+        rowsDropped: input.rowsDropped || undefined,
+        // B3 — the device's declared warm-up length, when the producer knows it
+        warmupMin: input.warmupMin != null ? input.warmupMin : undefined
       };
     } else {
       const text =

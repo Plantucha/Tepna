@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="ba0cea9f4a0f" data-compute-hash="1aae7dd5162d">
+<html lang="en" data-manifest-hash="4dad508eeb4a" data-compute-hash="b109bfcd9c1e">
 <head>
 <!--
   ECGDex.src.html — Tepna
@@ -10,10 +10,10 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/YluzYSzOnZQemAhPOl4Gcj+PuiKDTc2xbW+i4bhHww=' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-0vla6gScXJ7zEOcP/a5b4+eFFTz9Hy/7mOaxbnCB1Jw=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-Tm/2IgfxZbWk6w+yIGtxAEq3vB+fiS+Z3tWezuN7fT0=' 'sha256-VslHjT3sgRLYkOlKVmk10M8AbpkMvDEzGghht7iozU0=' 'sha256-X8zUs0XMvO8neK98Wb8LRLo/f80DisUg4i8wa3yNOFc=' 'sha256-Z6usTyBc2vmm67RGP2CVMzynSCyTsNgljqXK/qIS2Z0=' 'sha256-bDNdB+kBtaGCcXFQQyfCZV7zgWPOvECHPJD5DS8CW8U=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-g6tp7fxCd0NbF14ZM2WUkj7dbpfStP2YduvKYlXzkfU=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-kbfSG5AxsWZZ3nUevlrC42KIeFI+t3HaR24CrL0dQ6Q=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-tdR2/OclYfy6veOqw+K1om2JMWw+Rl17zfDnWOpuvC8=' 'sha256-w+K4SClv2KqkqS1q3YkYrs1abMotyr4n5k3ifd3W5es=' 'sha256-w3bOWyLU17SvzIIUZcYV7sI9k/BNDM8hQvgemwvXb3I='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/YluzYSzOnZQemAhPOl4Gcj+PuiKDTc2xbW+i4bhHww=' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-9lK0aCaxbbwkqfmcHjTHSnAuL1I2TcpeQll78B9IIy0=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-BQOnQb8C9nqTYszzVgRMHn689Dxqh9jchN+G1fIxOuc=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-D4aBRCBH3m+maFzlZWnK0WcnGUUCdd60ngnkPAWTIqI=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-Tm/2IgfxZbWk6w+yIGtxAEq3vB+fiS+Z3tWezuN7fT0=' 'sha256-X8zUs0XMvO8neK98Wb8LRLo/f80DisUg4i8wa3yNOFc=' 'sha256-Z6usTyBc2vmm67RGP2CVMzynSCyTsNgljqXK/qIS2Z0=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-g6tp7fxCd0NbF14ZM2WUkj7dbpfStP2YduvKYlXzkfU=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-kbfSG5AxsWZZ3nUevlrC42KIeFI+t3HaR24CrL0dQ6Q=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-pqwx40qXyhhj1mvyIFwnxpTtGCn5l2QIBFjmX9kx1W4=' 'sha256-tdR2/OclYfy6veOqw+K1om2JMWw+Rl17zfDnWOpuvC8=' 'sha256-w+K4SClv2KqkqS1q3YkYrs1abMotyr4n5k3ifd3W5es='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
-<title>ECGDex — Raw ECG Analyzer · v3.4.0</title>
+<title>ECGDex — Raw ECG Analyzer · v3.5.0</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22tg%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%22100%22%20y2%3D%22100%22%20gradientUnits%3D%22userSpaceOnUse%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%233DE0D0%22%2F%3E%3Cstop%20offset%3D%22.62%22%20stop-color%3D%22%2358A6FF%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23A78BFA%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20rx%3D%2224%22%20fill%3D%22url(%23tg)%22%2F%3E%3Cg%20transform%3D%22translate(50%2050)%20scale(.72)%20translate(-50%20-50)%22%20fill%3D%22none%22%20stroke%3D%22%2306121A%22%20stroke-width%3D%229%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpolyline%20points%3D%2215%2C33%2052%2C33%2060%2C15%2066%2C49%2071%2C33%2086%2C33%22%2F%3E%3Cline%20x1%3D%2249%22%20y1%3D%2233%22%20x2%3D%2249%22%20y2%3D%2286%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
 <style data-inline-src="licensing/dex-license.css">/*
  * dex-license.css — reusable Tepna license / attribution stamp styles
@@ -3056,7 +3056,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       <div class="logo-badge"><svg viewBox="0 0 100 100" aria-hidden="true" style="width:23px;height:23px" fill="none" stroke="#06121A" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"><polyline points="15,33 52,33 60,15 66,49 71,33 86,33"/><line x1="49" y1="33" x2="49" y2="86"/></svg></div>
       <div>
         <div class="logo-title">ECGDex</div>
-        <div class="logo-sub">v3.4.0 · Tepna</div>
+        <div class="logo-sub">v3.5.0 · Tepna</div>
       </div>
     </div>
     <hr class="sidebar-logo-rule">
@@ -3147,7 +3147,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
   <main class="main-content">
     <div class="topbar">
       <div>
-        <div class="topbar-title">ECGDex <span class="version-badge">v3.4.0</span></div>
+        <div class="topbar-title">ECGDex <span class="version-badge">v3.5.0</span></div>
         <div class="page-sub">Raw ECG (130 Hz µV) → R-peaks → HRV · CVHR · sleep staging &middot; one signal, computed end-to-end, all local</div>
       </div>
       <div class="topbar-actions">
@@ -7722,6 +7722,26 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       depth: 'advanced',
       evidence: 'experimental',
       cite: 'Respiration from chest-axis accelerometer FFT (0.15–0.45 Hz) — device-dependent surrogate. Against EDR over 45 real nights: median r 0.07, MAE 2.5 br/min, LoA −4…+7.5 br/min (docs/ECGDEX-RRACC-EDR-AGREEMENT-2026-09-01.md) — not cross-validated by the ECG'
+    },
+    /* ── Device-HR cross-check card (ecgdex-app.js renderHRValidation) — tiers added 2026-12-02,
+       Tern batch 68 A7. These two labels resolved to nothing, so the rows stayed bare (#6481). Each
+       inherits its PulseDex sibling's tier verbatim (decision #10743): the node computes both
+       directly from the two paired HR series. */
+    hrCmpMae: {
+      label: 'Mean abs error',
+      unit: 'bpm',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Mean absolute difference of ECG-derived HR and device HR over the paired seconds — direct (sibling: pulsedex-registry cmpMad)'
+    },
+    hrCmpCorr: {
+      label: 'Correlation r',
+      unit: 'r',
+      goodDirection: 'up',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Pearson r of ECG-derived HR and device HR over the paired seconds — direct (sibling: pulsedex-registry cmpCorr)'
     },
     edrAgreement: {
       label: 'RRacc–EDR Agreement',
@@ -19968,7 +19988,16 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     var AXIS_EVERY = 500; // ≈3.8 s at 130 Hz → ~4000 anchors on a 434 min file
     var SAMPLE_MAX_MS = 50; // above this a delta is a dropout candidate, never a sample interval
     var nsCol = null,
+      ecgCol = null,
       sawFirstRow = false;
+    /* ∅ THE DROP COUNTER AND THE STEP IT MUST NOT BE SPENT AS. A data row the sample column refuses
+       is skipped, and before this counter a file that lost rows published the same shape as a file
+       that lost none. `brokeAfter` carries the skip one row forward: the next accepted row's device
+       step spans TWO sample intervals, and at 130 Hz that is 15.4 ms — under the 50 ms dropout
+       threshold, so both rate chains below folded it in as ONE period and DEFLATED the published
+       rate. `rateStepsAfterDrop` is the population that answers how often that happened. */
+    var brokeAfter = false,
+      rowsDropped = { sample: 0, short: 0, total: 0, rateStepsAfterDrop: 0 };
     var prevMs = null,
       msStep = null,
       stepSum = 0,
@@ -19991,6 +20020,34 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
          wrong on a layout it was not written for. */
       header: function (cols) {
         for (var hc = 0; hc < cols.length; hc++) if (/sensor\s*timestamp/i.test(cols[hc])) nsCol = hc;
+        /* THE SAMPLE COLUMN BY HEADER NAME, the same rule the HR column follows one screen down and
+           for the same measured reason. Both parse bodies read `p[p.length - 1]`, and on the one real
+           layout (`Phone timestamp;sensor timestamp [ns];timestamp [ms];ecg [uV]`) that is the sample
+           column only while every row carries four fields. A row truncated after the `[ms]` column
+           hands the LAST field, and the last field is then a MILLISECOND COUNTER read as microvolts:
+           a ~2.8e6 value clamped to the +32767 rail, a full-scale sample the device never emitted.
+           A named column cannot slide, and a row too short to hold it is a drop with a reason.
+           Returned rather than only remembered, because the caller owns the cell read. */
+        for (var ec = 0; ec < cols.length; ec++) {
+          var eh = String(cols[ec] == null ? '' : cols[ec])
+            .trim()
+            .toLowerCase();
+          if (/\becg\b/.test(eh) || /\[(u|\u00b5|\u03bc)v\]/.test(eh)) {
+            ecgCol = ec;
+            break;
+          }
+        }
+        return ecgCol;
+      },
+      /* Called for a DATA row the caller could not read a sample from. `kind` is `'short'` when the
+         row cannot hold the named sample column at all and `'sample'` when the cell is there and
+         refuses — two different file defects, counted apart (the §∅ shape `_hrvParseSummaryRows`
+         already publishes). */
+      dropped: function (kind) {
+        if (kind === 'short') rowsDropped.short++;
+        else rowsDropped.sample++;
+        rowsDropped.total++;
+        brokeAfter = true;
       },
       /* One DATA row. `sampleIdx` is the caller's post-push sample count (1 for the first row), so
          `sampleIdx - 1` is the index of this row's sample — the `gaps[].idx` first-after-the-hole
@@ -20015,6 +20072,14 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
            outside its declared window on 11 of 11 nights, by +8 min to +326 min. */
         lastStamp = p[0];
         sawFirstRow = true;
+        /* This row follows a dropped one, so every device delta it opens spans the hole. The two rate
+           chains below exclude it; the dropout CANDIDATE test does not, because the samples really
+           are discontinuous here and that is the gap walk's business. */
+        var spansDrop = brokeAfter;
+        if (brokeAfter) {
+          brokeAfter = false;
+          rowsDropped.rateStepsAfterDrop++;
+        }
         // Device counter for THIS row, in ms, RAW. `Number('')` is 0, not NaN, so the empty-string
         // case is excluded explicitly rather than by a sign test — and `> 0` would be WRONG: a
         // counter legitimately STARTS at 0, and rejecting row 0 anchors `firstNsMs` one sample late,
@@ -20031,7 +20096,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
               var dn = nsMs - prevNsMs;
               // The ns column carries no float noise, so it needs no `msStep * 2.5` slack — the same
               // `< 50` guard the `[ms]` path uses excludes dropout rows from the rate.
-              if (dn > 0 && dn < SAMPLE_MAX_MS) {
+              if (dn > 0 && dn < SAMPLE_MAX_MS && !spansDrop) {
                 nsStepSum += dn;
                 nsStepN++;
               }
@@ -20051,13 +20116,13 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
             if (prevMs !== null) {
               var d = ms - prevMs;
               if (d > 0) {
-                if (msStep === null && d < SAMPLE_MAX_MS) msStep = d; // provisional step — anchors the gap threshold
+                if (msStep === null && d < SAMPLE_MAX_MS && !spansDrop) msStep = d; // provisional step — anchors the gap threshold
                 if (msStep && d > msStep * 2.5) {
                   /* A CANDIDATE, not a verdict. Which clock says so is `ecgTimingResolve`'s
                      question, and answering it needs the phone stamps parsed — so both stamps
                      travel out and nothing here decides. */
                   candidates.push({ idx: sampleIdx - 1, d: d, rawMs: ms, prevRawMs: prevMs, rawNsMs: nsMs, prevRawNsMs: prevNsOfRow, stamp: stamp, prevStamp: prevStamp });
-                } else if (d < SAMPLE_MAX_MS) {
+                } else if (d < SAMPLE_MAX_MS && !spansDrop) {
                   stepSum += d;
                   stepN++;
                 }
@@ -20081,6 +20146,8 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       done: function () {
         return {
           nsCol: nsCol,
+          ecgCol: ecgCol,
+          rowsDropped: rowsDropped,
           sawFirstRow: sawFirstRow,
           msStep: msStep,
           stepSum: stepSum,
@@ -20667,6 +20734,11 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
          whether the division happened and `hostAxis.reason` names the gate that refused it, so the
          shared timing block can publish the rate and its provenance together. */
       fsRaw: fsDevice,
+      /* ∅ `null`, never a zeroed object, when the scan carries no counter: the app's Worker ships a
+         PLAIN object across `postMessage`, and one an earlier build produced holds no `rowsDropped`
+         key at all. A fabricated 0 there would read as "this file lost nothing", which is the one
+         thing an absent counter cannot say. */
+      rowsDropped: scan.rowsDropped != null ? scan.rowsDropped : null,
       /* §∅ — the rate's PROVENANCE travels with the rate. 'ns-counter' | 'ms-step' | 'ms-delta' are
          measured from the file; 'assumed' means no counter was usable and `fs` is the H10's nominal
          130 with nothing behind it. A consumer that spends `fs` as a timebase can now tell the two
@@ -21322,6 +21394,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       n = 0;
     var scan = ecgTimingScan();
     var sawHeaderRow = false;
+    var ecgCol = null;
     function push(v) {
       if (n >= cap) {
         cap *= 2;
@@ -21335,13 +21408,18 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       var line = String(line0).trim();
       if (!line) continue;
       var p = line.split(/[;\t,]/);
-      var v = parseFloat(p[p.length - 1]);
+      /* The header NAMES the sample column; a headerless file keeps the last-field read, which is the
+         only thing such a file offers. `scan.header` resolves the column, so this body and the app's
+         Worker read the same rule out of one text. */
+      var tooShort = ecgCol !== null && p.length <= ecgCol;
+      var cell = tooShort ? '' : ecgCol !== null ? p[ecgCol] : p[p.length - 1];
+      var v = parseFloat(cell == null ? '' : cell);
       if (!isFinite(v)) {
-        // header / junk row (non-numeric last column) — only the FIRST one is read for the layout
+        // header / junk row (non-numeric sample column) — only the FIRST one is read for the layout
         if (!sawHeaderRow && n === 0) {
           sawHeaderRow = true;
-          scan.header(p);
-        }
+          ecgCol = scan.header(p);
+        } else scan.dropped(tooShort ? 'short' : 'sample');
         continue;
       }
       push(Math.max(-32768, Math.min(32767, Math.round(v))));
@@ -21353,6 +21431,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       fs: t.fs,
       fsRaw: t.fsRaw,
       fsSource: t.fsSource,
+      rowsDropped: t.rowsDropped,
       /* ⚠️ THIS IS A RESHAPE AND IT DROPS WHATEVER IT DOES NOT NAME. `ecgTimingResolve` returns the
          node's whole timing product; this literal copies a fixed list out of it, so a field added
          there is INERT until it is added here too — silently, with no error and no failing test.
@@ -21656,16 +21735,65 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     var lines = String(text == null ? '' : text).split(/\r?\n/),
       out = [],
       ns0 = null;
+    /* ∅ THE AXES BY HEADER NAME, AND A BLANK ONE IS A DROP — NEVER THE COLUMN BESIDE IT. This loop
+       used to collect every FINITE field of the row and read the last three as X, Y, Z. The
+       collection COMPACTS, so a row whose Z cell is blank handed back the three fields before it, and
+       on the shipped layout (`Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]`) that puts
+       the device NS COUNTER into X: a ~6e17 value published as milli-g, with Y and Z each one axis
+       out of place, and no counter anywhere saying a cell was missing. A named column cannot slide,
+       and a row the named cells refuse is counted as the drop it is.
+         short  the row cannot hold the three axis columns at all
+         axis   the cells are there and at least one carries no number
+       The headerless file keeps the trailing-three read — it offers nothing else — but it reads the
+       RAW cells in place, so a blank there is also a drop rather than a shift. */
+    var axCols = null,
+      sawAccHeader = false,
+      rowsDropped = { short: 0, axis: 0, total: 0 };
     for (var i = 0; i < lines.length; i++) {
       var t = lines[i].trim();
       if (!t) continue;
       var p = t.split(/[;\t,]/);
-      var nums = [];
-      for (var k = 0; k < p.length; k++) {
-        var v = parseFloat(p[k]);
-        if (isFinite(v)) nums.push(v);
+      if (!sawAccHeader) {
+        sawAccHeader = true;
+        var cnd = { x: -1, y: -1, z: -1 };
+        for (var hk = 0; hk < p.length; hk++) {
+          var hh = String(p[hk] == null ? '' : p[hk])
+            .trim()
+            .toLowerCase();
+          if (cnd.x < 0 && /^x\b/.test(hh)) cnd.x = hk;
+          else if (cnd.y < 0 && /^y\b/.test(hh)) cnd.y = hk;
+          else if (cnd.z < 0 && /^z\b/.test(hh)) cnd.z = hk;
+        }
+        if (cnd.x >= 0 && cnd.y >= 0 && cnd.z >= 0) {
+          axCols = cnd;
+          continue; // the header line is not data
+        }
       }
-      if (nums.length < 3) continue;
+      var ax, ay, az;
+      if (axCols) {
+        if (p.length <= axCols.x || p.length <= axCols.y || p.length <= axCols.z) {
+          rowsDropped.short++;
+          rowsDropped.total++;
+          continue;
+        }
+        ax = parseFloat(p[axCols.x]);
+        ay = parseFloat(p[axCols.y]);
+        az = parseFloat(p[axCols.z]);
+      } else {
+        if (p.length < 3) {
+          rowsDropped.short++;
+          rowsDropped.total++;
+          continue;
+        }
+        ax = parseFloat(p[p.length - 3]);
+        ay = parseFloat(p[p.length - 2]);
+        az = parseFloat(p[p.length - 1]);
+      }
+      if (!(Number.isFinite(ax) && Number.isFinite(ay) && Number.isFinite(az))) {
+        rowsDropped.axis++;
+        rowsDropped.total++;
+        continue;
+      }
       // Column 1 is `sensor timestamp [ns]` (ns since 2000-01-01) on EVERY PSL stream variant —
       // verified across 104 real Polar Sensor Logger ACC files and both of our own capture-host
       // layouts (the transitional 6-col one that carried `timestamp [ms]`, and the current 5-col).
@@ -21684,9 +21812,12 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
         } catch {}
       }
       var ts = parseTimestamp(p[0]);
-      out.push({ tsMs: ts && ts.tMs != null ? ts.tMs : null, relNs: relNs, x: nums[nums.length - 3], y: nums[nums.length - 2], z: nums[nums.length - 1] });
+      out.push({ tsMs: ts && ts.tMs != null ? ts.tMs : null, relNs: relNs, x: ax, y: ay, z: az });
     }
-    if (out.length < 30) return { acc: null, accFs: null };
+    /* The counter travels even where the stream does not: a file this floor refuses may be refused
+       BECAUSE its rows dropped, and a caller that reads `acc: null` with no count cannot tell a short
+       file from a damaged one. */
+    if (out.length < 30) return { acc: null, accFs: null, rowsDropped: rowsDropped };
     // ── Per-sample time comes from the DEVICE clock, anchored ONCE on the phone stamp ──────────────
     // The phone column is a host ARRIVAL stamp: decode_frame back-times each BLE frame from its own
     // notification arrival, and arrival jitters (bursty delivery) while the device clock does not. So
@@ -22087,9 +22218,13 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     /** @type {any} */ (out)._accFsSource = accFsSource;
     /** @type {any} */ (out)._accTiming = accTiming;
     /** @type {any} */ (out)._accQuality = accQuality;
+    /* On the STREAM as well as in the return, the reason the three fields above state: the app keeps
+       the array across a companion graft and the return object does not survive it. */
+    /** @type {any} */ (out).rowsDropped = rowsDropped;
     return {
       acc: out,
       accFs: fs,
+      rowsDropped: rowsDropped,
       accFsSource: accFsSource,
       accClockSteps: accClockSteps,
       accMaxStepMs: accClockSteps ? Math.round(accMaxStepMs) : null,
@@ -24687,7 +24822,7 @@ window.evBadge = evBadge;
     ${dot(m.R, C.teal)}${dot(m.Tpk, C.amber)}
     <path d="${path}" fill="none" stroke="${C.teal}" stroke-width="1.8" stroke-linejoin="round"/>
     ${del.pr != null ? span(m.Pon, m.Qon, C.purple, 'PR ' + del.pr + 'ms', 14) : ''}
-    ${span(m.Qon, m.Joff, C.blue, 'QRS ' + del.qrsDur + 'ms', 26)}
+    ${span(m.Qon, m.Joff, C.blue, 'QRS ' + del.qrsDur + 'ms' + (del.qrsSaturated ? ' (saturated)' : ''), 26)}
     ${del.qt != null ? span(m.Qon, m.Tend, C.amber, 'QT ' + del.qt + 'ms', 38) : ''}
   </svg><div class="mb-key" style="display:flex;flex-wrap:wrap;gap:12px;font-size:11px;color:var(--text2);margin-top:4px">${del.pr != null ? `<span>${evBadge('PR interval')}PR interval</span>` : ''}<span>${evBadge('QRS duration')}QRS duration</span>${del.qt != null ? `<span>${evBadge('QT')}QT</span>` : ''}</div>`;
   }
@@ -28019,7 +28154,7 @@ const { ECGUI } = __require('ecgdex-render.js');
 self.onmessage = async (e) => {
   const files = e.data.files || (e.data.file ? [e.data.file] : []);
   let cap = 1<<20, arr = new Int16Array(cap), n = 0;
-  let scan = ecgTimingScan(), sawHeader = false;
+  let scan = ecgTimingScan(), sawHeader = false, ecgCol = null;
   const push = v => { if(n>=cap){ cap*=2; const na=new Int16Array(cap); na.set(arr); arr=na; } arr[n++]=v; };
   // CLOCK-UNIFY: THE WORKER DOES NOT PARSE TIMESTAMPS. It used to carry '_ckPF', an inline copy of
   // the Clock Contract parser, because "workers can't see page scope" — true, but the conclusion was
@@ -28031,12 +28166,19 @@ self.onmessage = async (e) => {
   // spine, which re-stamps all 8 provenance fragments for a bug that lives in one app.
   // So the worker ships the raw stamp STRINGS back (inside the scan) and the main thread resolves
   // them once, with DexClock. Three parsers become one, and the one is the gated one.
+  // THE SAMPLE COLUMN IS THE ONE THE HEADER NAMES. 'scan.header' resolves it, so this body and the
+  // DSP's own 'parseECGLines' read one rule out of one text: a row truncated after the '[ms]' column
+  // used to hand its millisecond counter over as a microvolt sample, clamped to the +32767 rail.
+  // A row the named column refuses is reported through 'scan.dropped', which carries the count home
+  // inside 'scan.done()' — the same channel the rate and the seam candidates already travel on.
   const handle = (line) => {
     line = line.trim(); if(!line) return;
     const p = line.split(/[;\\t,]/);
-    const v = parseFloat(p[p.length-1]);
+    const tooShort = ecgCol !== null && p.length <= ecgCol;
+    const v = parseFloat(tooShort ? '' : ecgCol !== null ? p[ecgCol] : p[p.length-1]);
     if(!isFinite(v)){                              // header / junk row
-      if(!sawHeader && n===0){ sawHeader = true; scan.header(p); }
+      if(!sawHeader && n===0){ sawHeader = true; ecgCol = scan.header(p); }
+      else scan.dropped(tooShort ? 'short' : 'sample');
       return;
     }
     push(Math.max(-32768, Math.min(32767, Math.round(v))));
@@ -28070,7 +28212,7 @@ self.onmessage = async (e) => {
     // It fails silently — the output is a plausible, longer ECG — which is why nothing caught it.
     // The fallback re-reads from byte zero, so it must start from zero state — INCLUDING the scan,
     // whose sums and seam candidates are per-recording accumulations exactly like \`arr\`.
-    n = 0; scan = ecgTimingScan(); sawHeader = false;
+    n = 0; scan = ecgTimingScan(); sawHeader = false; ecgCol = null;
     for(const file of files){
       const txt = await file.text();
       for(const line of txt.split(/\\r?\\n/)) handle(line);
@@ -28969,6 +29111,10 @@ self.onmessage = async (e) => {
     _chartCardBadge('crcBody', 'CRC PLV');
   }
 
+  /* ∅ A SATURATED QRS WIDTH SAYS SO (Tern batch 68, A11). `delineate` sets `qrsSaturated` when the
+     return-to-baseline walk reaches its window edge. The export publishes the flag; the page printed
+     the width beside a grade with no word about it. */
+  const qrsSatNote = (d) => (d && d.qrsSaturated ? ' · saturated: the baseline walk reached its window edge' : '');
   function renderMorph(r) {
     const m = r.morph;
     if (!m) {
@@ -29012,7 +29158,7 @@ self.onmessage = async (e) => {
     const afLabel = { 'no-af': 'No AF pattern', 'occasional-irregular': 'Occasional irregularity', 'possible-af': '⚠ Possible AF — confirm 12-lead', insufficient: 'Insufficient' }[af.verdict];
     const intervalsRows = delinOK
       ? `
-      ${cell('QRS duration', d.qrsDur, 'ms', '&lt;110', qrsSev, 'Ventricular depolarisation width')}
+      ${cell('QRS duration', d.qrsDur, 'ms', '&lt;110', qrsSev, 'Ventricular depolarisation width' + qrsSatNote(d))}
       ${cell('QT', d.qt, 'ms', '—', 'neutral', 'Q-onset → T-end (tangent)')}
       ${cell('QTc (Bazett)', d.qtcBazett, 'ms', '&lt;450 M / &lt;460 F', qtcSev, 'Rate-corrected QT')}
       ${cell('QTc (Fridericia)', d.qtcFrid, 'ms', '&lt;450', !delinOK || d.qtcFrid == null ? 'neutral' : d.qtcFrid > 460 ? 'warn' : 'ok', 'Less rate-biased')}
@@ -29353,34 +29499,50 @@ self.onmessage = async (e) => {
        `devReason` when no device interval was finite. Every cell below would then print the string
        "null", `null < 5` is false, so each verdict graded `bad` — a red judgement over a comparison
        that never ran. CLAUDE.md §∅: an output over absent input reports the absence. */
-    if (v.devReason) {
+    /* ∅ ONE FINITE DEVICE INTERVAL IS NO COMPARISON EITHER (Tern batch 68, A1). `validateRR` keeps
+       `devOK` true for it, so `devRMSSD`, `devSDNN` and both differences answer null: a successive
+       difference needs two intervals. The card read each null as a small number and drew two green
+       pills and "Self-RR validated" over a truncated export. The card is the surface that grades,
+       so the card names the refusal. */
+    const devReason = v.devReason || (v.nDev < 2 ? 'no-successive-pairs' : null);
+    if (devReason) {
       /* 🔒 THIS PANEL BUILDS DOM, SO IT OPENS NO HTML SINK AT ALL. Gate `verify:xss-sink`
          assembles the whole statement when `innerHTML =` ends a line, and its string pattern skips
          any template that carries a `${`. So every literal word in such a template reads as an
          untracked identifier, and a new sink there costs an ALLOW row plus a trust claim about
          today's producer. `textContent` needs neither. It cannot execute markup, whatever string
          `devReason` carries on the day someone feeds it a capture byte. */
-      const absent = v.nDevAbsent ? ` The series carried ${v.nDevAbsent} interval${v.nDevAbsent > 1 ? 's' : ''}, none of them finite.` : '';
+      const absent = !v.devReason
+        ? ` The device series holds ${v.nDev} finite interval, and RMSSD and SDNN need two.`
+        : v.nDevAbsent
+          ? ` The series carried ${v.nDevAbsent} interval${v.nDevAbsent > 1 ? 's' : ''}, none of them finite.`
+          : '';
       const note = document.createElement('div');
       note.className = 'q-note';
       const lead = document.createElement('b');
       lead.textContent = 'No device-RR comparison.';
-      note.append(lead, ` ${v.devReason}${absent} The self-computed RR (${v.nSelf.toLocaleString()} beats) stands on its own; this card compares nothing.`);
+      note.append(lead, ` ${devReason}${absent} The self-computed RR (${v.nSelf.toLocaleString()} beats) stands on its own; this card compares nothing.`);
       const panel = $('valBody');
       panel.textContent = '';
       panel.append(note);
       $('valCard').style.display = 'block';
       return;
     }
-    const cell = (a, b, d, unit) => `<td class="mono">${a}</td><td class="mono">${b}</td><td class="mono ${d < 5 ? 'ok' : d < 12 ? 'warn' : 'bad'}">${d}%</td>`;
+    /* ∅ A NULL COMPARISON IS AN EM DASH IN THE NEUTRAL CLASS, NEVER A PILL. `null < 5` is true, so
+       each bare comparison below graded an unmeasured difference as the best one. */
+    const cell = (a, b, d) => `<td class="mono">${pv(a)}</td><td class="mono">${pv(b)}</td><td class="mono ${d == null ? 'neutral' : d < 5 ? 'ok' : d < 12 ? 'warn' : 'bad'}">${pv(d, '%')}</td>`;
+    const NOPILL = '<span class="neutral" style="color:var(--text3)">—</span>';
+    const pct = (d) =>
+      d == null ? NOPILL : d < 5 ? '<span class="pill pill-green">within %</span>' : d < 12 ? '<span class="pill pill-yellow">close</span>' : '<span class="pill pill-red">off</span>';
+    const bothMeasured = v.dRMSSD != null && v.dSDNN != null;
     $('valBody').innerHTML = `
     <div class="tbl-scroll"><table><thead><tr><th>Metric</th><th>Self (ECG)</th><th>Device RR</th><th>Δ</th><th>Verdict</th></tr></thead><tbody>
     <tr><td>${evBadge('Beats')}Beats</td><td class="mono">${v.nSelf.toLocaleString()}</td><td class="mono">${v.nDev.toLocaleString()}</td><td class="mono">${Math.abs(v.nSelf - v.nDev)}</td><td>${Math.abs(v.nSelf - v.nDev) / v.nDev < 0.03 ? '<span class="pill pill-green">match</span>' : '<span class="pill pill-yellow">check</span>'}</td></tr>
-    <tr><td>${evBadge('Mean RR')}Mean RR</td>${cell(v.selfMean, v.devMean, v.dMean)}<td>${v.dMean < 2 ? '<span class="pill pill-green">match</span>' : '<span class="pill pill-yellow">drift</span>'}</td></tr>
-    <tr><td>${evBadge('RMSSD')}RMSSD</td>${cell(v.selfRMSSD, v.devRMSSD, v.dRMSSD)}<td>${v.dRMSSD < 5 ? '<span class="pill pill-green">within %</span>' : v.dRMSSD < 12 ? '<span class="pill pill-yellow">close</span>' : '<span class="pill pill-red">off</span>'}</td></tr>
-    <tr><td>${evBadge('SDNN')}SDNN</td>${cell(v.selfSDNN, v.devSDNN, v.dSDNN)}<td>${v.dSDNN < 5 ? '<span class="pill pill-green">within %</span>' : v.dSDNN < 12 ? '<span class="pill pill-yellow">close</span>' : '<span class="pill pill-red">off</span>'}</td></tr>
+    <tr><td>${evBadge('Mean RR')}Mean RR</td>${cell(v.selfMean, v.devMean, v.dMean)}<td>${v.dMean == null ? NOPILL : v.dMean < 2 ? '<span class="pill pill-green">match</span>' : '<span class="pill pill-yellow">drift</span>'}</td></tr>
+    <tr><td>${evBadge('RMSSD')}RMSSD</td>${cell(v.selfRMSSD, v.devRMSSD, v.dRMSSD)}<td>${pct(v.dRMSSD)}</td></tr>
+    <tr><td>${evBadge('SDNN')}SDNN</td>${cell(v.selfSDNN, v.devSDNN, v.dSDNN)}<td>${pct(v.dSDNN)}</td></tr>
     </tbody></table></div>
-    <div class="q-note">One-time offline check (§3a): self-computed RR (sub-sample-refined Pan-Tompkins R-peaks) vs the device's firmware RR — <b>both Malik-corrected</b> so the comparison is artifact-free on each side. Clean signal should agree within a few %. ${r.source === 'synthetic' ? '<b>Device RR here is the synthetic ground truth.</b>' : ''} ${v.dRMSSD < 5 && v.dSDNN < 8 ? '<b style="color:var(--green)">✓ Self-RR validated — Plan A (full HRV from ECG) is sound.</b>' : 'Larger gaps would trigger the Plan-B fallback: export computed RR for PulseDex.'}${v.devEctopyCorrected ? ` <span style="opacity:.8">· ${v.devEctopyCorrected} ectopic/artifact beat${v.devEctopyCorrected > 1 ? 's' : ''} corrected in the device RR (raw device rMSSD ${v.devRawRMSSD} → ${v.devRMSSD} ms; ectopy, or a strap-missed beat, inflates the uncorrected value).</span>` : ''}</div>`;
+    <div class="q-note">One-time offline check (§3a): self-computed RR (sub-sample-refined Pan-Tompkins R-peaks) vs the device's firmware RR — <b>both Malik-corrected</b> so the comparison is artifact-free on each side. Clean signal should agree within a few %. ${r.source === 'synthetic' ? '<b>Device RR here is the synthetic ground truth.</b>' : ''} ${!bothMeasured ? '<b>A comparison is unmeasured, so this card validates nothing.</b>' : v.dRMSSD < 5 && v.dSDNN < 8 ? '<b style="color:var(--green)">✓ Self-RR validated — Plan A (full HRV from ECG) is sound.</b>' : 'Larger gaps would trigger the Plan-B fallback: export computed RR for PulseDex.'}${v.devEctopyCorrected ? ` <span style="opacity:.8">· ${v.devEctopyCorrected} ectopic/artifact beat${v.devEctopyCorrected > 1 ? 's' : ''} corrected in the device RR (raw device rMSSD ${v.devRawRMSSD} → ${v.devRMSSD} ms; ectopy, or a strap-missed beat, inflates the uncorrected value).</span>` : ''}</div>`;
     _chartCardBadge('valBody', 'Mean RR');
     $('valCard').style.display = 'block';
   }
@@ -29442,6 +29604,10 @@ self.onmessage = async (e) => {
   </svg>`;
   }
 
+  /* Registry id behind each agreement row of the device-HR card (Tern batch 68, A7). `evBadge`
+     resolves by label; the row also carries the id as `data-metric-id`, so the binding is readable
+     and the id-to-emission gate finds it (the PulseDex comparison card does the same, #10743). */
+  const HR_CMP_ID = { 'Mean abs error': 'hrCmpMae', 'Correlation r': 'hrCmpCorr' };
   function renderHRValidation(r) {
     const v = DSP.validateHR(r.cvhr && r.cvhr.hrSeries, r.deviceHR, r.t0Ms);
     if (!v) {
@@ -29465,8 +29631,8 @@ self.onmessage = async (e) => {
     <div class="tbl-scroll"><table><thead><tr><th>Metric</th><th>ECG-derived</th><th>Device HR</th><th>Δ / verdict</th></tr></thead><tbody>
     <tr><td>${evBadge('Mean HR')}Mean HR</td><td class="mono">${v.ecgMean}</td><td class="mono">${v.devMean}</td><td class="mono ${v.dMean < 2 ? 'ok' : v.dMean < 5 ? 'warn' : 'bad'}">Δ ${v.dMean} bpm</td></tr>
     <tr><td>Range (bpm)</td><td class="mono">${v.ecgMin}–${v.ecgMax}</td><td class="mono">${v.devMin}–${v.devMax}</td><td>—</td></tr>
-    <tr><td>Mean abs error</td><td class="mono" colspan="2" style="text-align:center">${v.mae} bpm <span style="color:var(--text3)">(max ${v.maxErr}${v.coverage != null ? ` · over ${v.n} of ${v.comparableSec}s` : ''})</span></td><td>${v.mae < 2 ? '<span class="pill pill-green">tight</span>' : v.mae < 5 ? '<span class="pill pill-yellow">close</span>' : '<span class="pill pill-red">off</span>'}</td></tr>
-    <tr><td>Correlation r</td><td class="mono" colspan="2" style="text-align:center">${v.rMeaningful ? v.r : '—'}</td><td>${rPill}</td></tr>
+    <tr data-metric-id="${HR_CMP_ID['Mean abs error']}"><td>${evBadge('Mean abs error')}Mean abs error</td><td class="mono" colspan="2" style="text-align:center">${v.mae} bpm <span style="color:var(--text3)">(max ${v.maxErr}${v.coverage != null ? ` · over ${v.n} of ${v.comparableSec}s` : ''})</span></td><td>${v.mae < 2 ? '<span class="pill pill-green">tight</span>' : v.mae < 5 ? '<span class="pill pill-yellow">close</span>' : '<span class="pill pill-red">off</span>'}</td></tr>
+    <tr data-metric-id="${HR_CMP_ID['Correlation r']}"><td>${evBadge('Correlation r')}Correlation r</td><td class="mono" colspan="2" style="text-align:center">${v.rMeaningful ? v.r : '—'}</td><td>${rPill}</td></tr>
     </tbody></table></div>
     <div class="mini-h" style="margin-top:12px">HR across the recording <span class="mini-sub"><span style="color:${UI.COLORS.teal}">●</span> ECG-derived&nbsp;&nbsp;<span style="color:${UI.COLORS.amber}">●</span> device</span></div>
     ${dualLineSVG(overlay, { ca: UI.COLORS.teal, cb: UI.COLORS.amber, xfmt })}
@@ -29638,8 +29804,20 @@ self.onmessage = async (e) => {
       ymx = 30;
     const sx = (x) => P.l + ((x - xmn) / (xmx - xmn || 1)) * (W - P.l - P.r);
     const sy = (y) => H - P.b - ((Math.max(ymn, Math.min(ymx, y)) - ymn) / (ymx - ymn)) * (H - P.t - P.b);
-    const hiPts = pts.filter((p) => p.conf === 'high');
-    const line = hiPts.length ? hiPts.map((p, k) => (k ? 'L' : 'M') + sx(p.tStartMin).toFixed(1) + ' ' + sy(p.rr).toFixed(1)).join(' ') : '';
+    /* ∅ AN EXCLUDED EPOCH BREAKS THE LINE (Tern batch 68, A6). The path joined every `high` epoch to
+       the next one, so it drew a measured slope across each epoch the motion gate had excluded.
+       `_rrNightChart` below already lifts the pen at an absent epoch; this chart now does too. */
+    const segs = [];
+    let pen = false;
+    for (const p of pts) {
+      if (p.conf !== 'high') {
+        pen = false;
+        continue;
+      }
+      segs.push((pen ? 'L' : 'M') + sx(p.tStartMin).toFixed(1) + ' ' + sy(p.rr).toFixed(1));
+      pen = true;
+    }
+    const line = segs.join(' ');
     const dots = pts
       .map(
         (p) =>
@@ -29767,6 +29945,9 @@ self.onmessage = async (e) => {
   </svg>`;
   }
   function _blandAltman(ag) {
+    /* ∅ NO LIMITS, NO PLOT (Tern batch 68, A12). `ag.loa[0]` threw on a null `loa`, and
+       `Math.min.apply(null, [])` is Infinity, which drew every coordinate as NaN. */
+    if (!ag || !Array.isArray(ag.loa) || !Array.isArray(ag.ba) || !ag.ba.length) return '';
     const C = UI.COLORS,
       W = 420,
       H = 190,
@@ -29879,6 +30060,11 @@ self.onmessage = async (e) => {
     const ev = r.events;
     $('gangCount').textContent = ev.length;
     const surges = ev.filter((e) => e.impulse === 'autonomic_surge');
+    /* ∅ THE SAMPLE LINE SHOWS A REAL EVENT OR NOTHING (Tern batch 68, A10). With no event the card
+       printed the literals `02:14:31` and `0.82`, a stamp and a confidence that no recording made.
+       It also took `t` from the first event and `conf` from the first surge, so one sample could
+       mix two events. */
+    const sample = surges[0] || ev[0] || null;
     $('gangBody').innerHTML = `
     <div class="gang-summary">
       <div class="gang-pill"><b>${surges.length}</b> autonomic_surge</div>
@@ -29889,10 +30075,10 @@ self.onmessage = async (e) => {
       .slice(0, 160)
       .map((e) => {
         const isS = e.impulse === 'autonomic_surge';
-        return `<div class="gang-ev ${isS ? 'surge' : ''}"><span class="ge-t">${e.t}</span><span class="ge-imp">${e.impulse}</span><span class="ge-meta">${e.meta && e.meta.ampBpm ? 'Δ' + e.meta.ampBpm + ' bpm / ' + e.meta.periodSec + 's' + (e.meta.position && e.meta.position !== 'unknown' ? ' · ' + e.meta.position : '') : ''}</span><span class="ge-conf" title="signal quality">conf ${e.conf}</span></div>`;
+        return `<div class="gang-ev ${isS ? 'surge' : ''}"><span class="ge-t">${e.t}</span><span class="ge-imp">${e.impulse}</span><span class="ge-meta">${e.meta && e.meta.ampBpm ? 'Δ' + e.meta.ampBpm + ' bpm / ' + e.meta.periodSec + 's' + (e.meta.position && e.meta.position !== 'unknown' ? ' · ' + e.meta.position : '') : ''}</span><span class="ge-conf" title="signal quality">conf ${e.conf == null ? '—' : e.conf}</span></div>`;
       })
       .join('')}${ev.length > 160 ? `<div class="gang-more">+ ${ev.length - 160} more in JSON export</div>` : ''}</div>
-    <div class="q-note">Canonical bus shape: <code>{ "t":"${ev[0] ? ev[0].t : '02:14:31'}", "impulse":"autonomic_surge", "node":"ECGDex", "conf":${surges[0] ? surges[0].conf : 0.82} }</code>. The fusion layer (Ganglior) correlates these against OxyDex desaturation events on the shared timeline to confirm sleep-apnea — neither node can claim it alone.</div>`;
+    <div class="q-note">${sample ? `Canonical bus shape: <code>{ "t":"${sample.t}", "impulse":"${sample.impulse}", "node":"ECGDex", "conf":${sample.conf == null ? 'null' : sample.conf} }</code>.` : ''} The fusion layer (Ganglior) correlates these against OxyDex desaturation events on the shared timeline to confirm sleep-apnea — neither node can claim it alone.</div>`;
     $('gangSection').style.display = 'block';
   }
 
@@ -29970,7 +30156,7 @@ self.onmessage = async (e) => {
             ['Bigeminy', r.morph.bigeminyCycles, 'cycles', '—', 'neutral', 'N-V alternation'],
             ...(D.valid
               ? [
-                  ['QRS duration', D.qrsDur, 'ms', '<110', D.qrsDur > 120 ? 'bad' : D.qrsDur > 110 ? 'warn' : 'ok', 'Ventricular depolarisation width'],
+                  ['QRS duration', D.qrsDur, 'ms', '<110', D.qrsDur > 120 ? 'bad' : D.qrsDur > 110 ? 'warn' : 'ok', 'Ventricular depolarisation width' + qrsSatNote(D)],
                   ['QT', D.qt, 'ms', '—', 'neutral', 'Q-onset → T-end (tangent)'],
                   [
                     'QTc (Bazett)',
@@ -30596,15 +30782,26 @@ self.onmessage = async (e) => {
       (rec.beats != null ? ' \u00b7 ' + _eesc(rec.beats) + ' beats' : '') +
       '</span></div>';
     h += '<div class="erv-sec">Impression</div>';
+    /* 🎫 EACH NUMBER IN THE SENTENCE TAKES ITS DISC (Tern batch 68, A8). The eight KPI labels below
+       were badged and this sentence, the line a clinician prints, stated the same figures bare. */
+    var impB = function (label) {
+      return typeof evBadge === 'function' ? evBadge(label) : '';
+    };
     h +=
-      '<div class="erv-imp">Mean HR ' +
+      '<div class="erv-imp">' +
+      impB('Mean HR') +
+      'Mean HR ' +
       _eesc(nv(t.hr)) +
-      ' bpm \u00b7 SDNN ' +
+      ' bpm \u00b7 ' +
+      impB('SDNN') +
+      'SDNN ' +
       _eesc(nv(t.sdnn)) +
-      ' ms \u00b7 rMSSD ' +
+      ' ms \u00b7 ' +
+      impB('rMSSD') +
+      'rMSSD ' +
       _eesc(nv(t.rmssd)) +
       ' ms' +
-      (q.analyzablePct != null ? ' \u00b7 analyzable ' + _eesc(q.analyzablePct) + '%' : '') +
+      (q.analyzablePct != null ? ' \u00b7 ' + impB('Analyzable') + 'analyzable ' + _eesc(q.analyzablePct) + '%' : '') +
       '. Rendered from the export\u2019s stored values \u2014 no waveform recomputation.</div>';
     var kpis = [
       ['Mean HR', nv(t.hr), 'bpm'],
@@ -31293,6 +31490,6 @@ self.onmessage = async (e) => {
 function showChip(name){ document.getElementById('ecgChipName').textContent = name; document.getElementById('ecgChip').classList.add('show'); }
 </script>
 
-<div data-tepna-ver style="position:fixed;right:8px;bottom:8px;z-index:2147483000;font:600 11px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#dbeafe;background:rgba(15,23,34,.82);border:1px solid rgba(120,170,220,.4);border-radius:999px;padding:2px 9px;letter-spacing:.03em;box-shadow:0 1px 4px rgba(0,0,0,.3);pointer-events:none;user-select:none" title="Tepna suite version">v3.4.0</div>
+<div data-tepna-ver style="position:fixed;right:8px;bottom:8px;z-index:2147483000;font:600 11px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#dbeafe;background:rgba(15,23,34,.82);border:1px solid rgba(120,170,220,.4);border-radius:999px;padding:2px 9px;letter-spacing:.03em;box-shadow:0 1px 4px rgba(0,0,0,.3);pointer-events:none;user-select:none" title="Tepna suite version">v3.5.0</div>
 </body>
 </html>
