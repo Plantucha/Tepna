@@ -1671,17 +1671,44 @@
       ymx = -Infinity,
       xmn = Infinity,
       xmx = -Infinity;
+    /* A POINT WITH `y: null` IS A REFUSED WINDOW (Tern batch 69, A4). It keeps its place on the x
+       axis, so the gap has the width of the window, and it takes no part in the y scale. */
     for (const p of pts) {
-      if (p.y < ymn) ymn = p.y;
-      if (p.y > ymx) ymx = p.y;
       if (p.x < xmn) xmn = p.x;
       if (p.x > xmx) xmx = p.x;
+      if (p.y == null) continue;
+      if (p.y < ymn) ymn = p.y;
+      if (p.y > ymx) ymx = p.y;
     }
     if (ymx === ymn) ymx = ymn + 1;
     if (xmx === xmn) xmx = xmn + 1;
     const sx = (x) => P.l + ((x - xmn) / (xmx - xmn)) * (W - P.l - P.r);
     const sy = (y) => H - P.b - ((y - ymn) / (ymx - ymn)) * (H - P.t - P.b);
-    const line = pts.map((p, k) => (k ? 'L' : 'M') + sx(p.x).toFixed(1) + ' ' + sy(p.y).toFixed(1)).join(' ');
+    /* THE LINE BREAKS AT A REFUSED WINDOW. A join across it would draw a value for a stretch the
+       DSP refused to describe (§∅). Each run of published windows is its own subpath, and a run of
+       one window is drawn as a dot, because a subpath of one point has no stroke. */
+    const segs = [];
+    let dots = '',
+      pen = false,
+      runLen = 0,
+      last = null;
+    const flush = () => {
+      if (runLen === 1 && last) dots += `<circle cx="${sx(last.x).toFixed(1)}" cy="${sy(last.y).toFixed(1)}" r="1.8" fill="${color}"/>`;
+      runLen = 0;
+    };
+    for (const p of pts) {
+      if (p.y == null) {
+        flush();
+        pen = false;
+        continue;
+      }
+      segs.push((pen ? 'L' : 'M') + sx(p.x).toFixed(1) + ' ' + sy(p.y).toFixed(1));
+      pen = true;
+      runLen++;
+      last = p;
+    }
+    flush();
+    const line = segs.join(' ');
     const my = sy(medVal).toFixed(1);
     const xt = [];
     for (let h = Math.ceil(xmn / 60) * 60; h <= xmx; h += 60) xt.push(h);
@@ -1692,8 +1719,34 @@
     <text x="${P.l - 6}" y="${(sy(ymx) + 4).toFixed(1)}" fill="#6F8096" font-size="9" text-anchor="end" font-family="IBM Plex Mono,monospace">${ymx.toFixed(0)}</text>
     <text x="${P.l - 6}" y="${(sy(ymn) + 4).toFixed(1)}" fill="#6F8096" font-size="9" text-anchor="end" font-family="IBM Plex Mono,monospace">${ymn.toFixed(0)}</text>
     ${xt.map((h) => `<text x="${sx(h).toFixed(1)}" y="${H - 8}" fill="#6F8096" font-size="9" text-anchor="middle" font-family="IBM Plex Mono,monospace">${(h / 60).toFixed(0)}h</text>`).join('')}
-    <path d="${line}" fill="none" stroke="${color}" stroke-width="1.6" stroke-linejoin="round"/>
+    <path d="${line}" fill="none" stroke="${color}" stroke-width="1.6" stroke-linejoin="round"/>${dots}
   </svg>`;
+  }
+
+  /* THE NIGHT TREND, WITH ITS REFUSED WINDOWS IN PLACE (Tern batch 69, A4). The window pass lists a
+     refused window on one of three lists — `clockSeamWindows`, `shortWindows`, `ectopicRunWindows` —
+     and `windows` holds the published rows only. A chart drawn from `windows` alone joins the two
+     neighbours of a refused window, and its caption counts the published rows as the whole night.
+     This merges the four lists on `tMin`. A refused window is a row with `reason` set and null
+     metrics; a published one has `reason: null`. `byReason` counts the refused rows per token, in
+     the order `hrvReason` uses. No list at all is `null` — an absent trend, not an empty one. */
+  function pdTrendSeries(r) {
+    if (!r || !Array.isArray(r.windows)) return null;
+    const rows = [];
+    for (const w of r.windows) rows.push({ tMin: w.tMin, reason: null, rmssd: w.rmssd, hr: w.hr });
+    const byReason = {};
+    let refused = 0;
+    for (const k of ['clockSeamWindows', 'ectopicRunWindows', 'shortWindows']) {
+      const list = Array.isArray(r[k]) ? r[k] : [];
+      for (const w of list) {
+        if (!w || w.tMin == null || !isFinite(w.tMin) || !w.reason) continue;
+        rows.push({ tMin: w.tMin, reason: String(w.reason), rmssd: null, hr: null });
+        byReason[w.reason] = (byReason[w.reason] || 0) + 1; // absence-ok: a tally starts at zero
+        refused++;
+      }
+    }
+    rows.sort((a, b) => a.tMin - b.tMin);
+    return { rows, published: r.windows.length, refused, total: r.windows.length + refused, byReason };
   }
 
   // ═══════════════════════════════════════════════════════════════════════════
@@ -2760,6 +2813,7 @@
     classifyRecording,
     windowAnalysis,
     lineChartSVG,
+    pdTrendSeries,
     _pdPearson,
     _pdSeriesStats,
     compareIntervalSeries,

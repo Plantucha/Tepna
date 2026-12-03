@@ -80456,6 +80456,157 @@
       } else T.skip('pulsedex-app.js source unavailable');
     });
 
+    group('PulseDex trend — the line breaks at a refused window and the caption counts it (Tern batch 69 A4, PR-4)', 'pulsedex-dsp · pulsedex-render · pulsedex-app · absence · §∅', function (T) {
+      var P = env.PulseDex;
+      var B = (P && P._bare) || {};
+      var pdTrendSeries = B.pdTrendSeries,
+        lineChartSVG = B.lineChartSVG,
+        caption = P && P.trendCaption;
+      if (typeof pdTrendSeries !== 'function' || typeof lineChartSVG !== 'function') {
+        T.ok('PulseDex._bare.pdTrendSeries / lineChartSVG available', false, 'not wired');
+        return;
+      }
+      // `trendCaption` is published by pulsedex-render.js. The browser lane runs that file in iframe
+      // rigs only, so there the caption assertions SKIP by name; the Node lane executes it headless.
+      var capEq = function (name, tr, want) {
+        if (typeof caption === 'function') T.eq(name, caption(tr), want);
+        else T.skip(name, 'Node-lane only (run-tests.mjs executes pulsedex-render.js headless); the browser lane runs it in iframe rigs');
+      };
+      var win = function (tMin, rmssd, hr) {
+        return { tMin: tMin, rmssd: rmssd, hr: hr };
+      };
+      var dOf = function (svg) {
+        return (svg.match(/<path d="([^"]*)"/) || ['', '@none'])[1];
+      };
+      var count = function (str, re) {
+        return (str.match(re) || []).length;
+      };
+
+      // ── ANTI-VACUITY · a night with no refused window is one line and the caption it always had
+      var clean = { windows: [win(0, 40, 60), win(5, 42, 61), win(10, 44, 62), win(15, 46, 63)], clockSeamWindows: null, shortWindows: null, ectopicRunWindows: null };
+      var tClean = pdTrendSeries(clean);
+      T.eq('a clean night counts 4 published of 4, and no refusal', [tClean.published, tClean.total, tClean.refused, JSON.stringify(tClean.byReason)].join('/'), '4/4/0/{}');
+      capEq('a clean night keeps the caption it had', tClean, '4 × 5-min windows');
+      var dClean = dOf(
+        lineChartSVG(
+          tClean.rows.map(function (w) {
+            return { x: w.tMin, y: w.rmssd };
+          }),
+          '#3DE0D0',
+          43
+        )
+      );
+      T.eq('a clean night draws one subpath with three joins', count(dClean, /M/g) + '/' + count(dClean, /L/g), '1/3');
+
+      // ── the three lists merge into the series in time order
+      var night = {
+        windows: [win(0, 40, 60), win(5, 42, 61), win(15, 46, 63), win(20, 48, 64), win(35, 50, 65)],
+        clockSeamWindows: [{ tMin: 10, reason: 'clock-seam', seams: 1, beats: 300 }],
+        ectopicRunWindows: [{ tMin: 25, reason: 'ectopic-run', beats: 300, runBeats: 11 }],
+        shortWindows: [
+          { tMin: 30, reason: 'short-window', beats: 12 },
+          { tMin: 40, reason: 'no-beats', beats: 0 }
+        ]
+      };
+      var tr = pdTrendSeries(night);
+      T.eq(
+        'each refused window sits at its own minute, with its reason and no value',
+        JSON.stringify(
+          tr.rows.map(function (w) {
+            return [w.tMin, w.reason, w.rmssd, w.hr];
+          })
+        ),
+        JSON.stringify([
+          [0, null, 40, 60],
+          [5, null, 42, 61],
+          [10, 'clock-seam', null, null],
+          [15, null, 46, 63],
+          [20, null, 48, 64],
+          [25, 'ectopic-run', null, null],
+          [30, 'short-window', null, null],
+          [35, null, 50, 65],
+          [40, 'no-beats', null, null]
+        ])
+      );
+      T.eq('the series counts 5 published of 9 windows, 4 refused', [tr.published, tr.total, tr.refused].join('/'), '5/9/4');
+      T.eq('each reason has its own count', JSON.stringify(tr.byReason), JSON.stringify({ 'clock-seam': 1, 'ectopic-run': 1, 'short-window': 1, 'no-beats': 1 }));
+      capEq(
+        '🔴 the caption states the published windows against all of them and names each refusal',
+        tr,
+        '5 of 9 × 5-min windows · 4 refused (1 clock-seam, 1 ectopic-run, 1 short-window, 1 no-beats)'
+      );
+      var two = pdTrendSeries({
+        windows: clean.windows,
+        clockSeamWindows: [
+          { tMin: 20, reason: 'clock-seam', seams: 1, beats: 300 },
+          { tMin: 25, reason: 'clock-seam', seams: 2, beats: 300 }
+        ]
+      });
+      capEq('two windows with one reason are one count of 2', two, '4 of 6 × 5-min windows · 2 refused (2 clock-seam)');
+
+      // ── a row that names no minute or no reason is not drawn as a window
+      var odd = pdTrendSeries({ windows: clean.windows, shortWindows: [{ tMin: null, reason: 'short-window', beats: 3 }, { tMin: 20, beats: 3 }, null] });
+      T.eq('a list row with no minute or no reason adds no window', odd.total + '/' + odd.refused, '4/0');
+      T.ok('a result with no window list has no trend', pdTrendSeries({ windows: null }) === null && pdTrendSeries(null) === null);
+
+      // ── the line breaks at each refused window
+      var pts = tr.rows.map(function (w) {
+        return { x: w.tMin, y: w.rmssd };
+      });
+      var svg = lineChartSVG(pts, '#3DE0D0', 46);
+      var d = dOf(svg);
+      T.eq('🔴 the line is three subpaths: two runs of two windows and one lone window', count(d, /M/g) + '/' + count(d, /L/g), '3/2');
+      T.ok('no coordinate of the line is NaN', !/NaN/.test(svg));
+      T.eq('the lone window between two refusals is drawn as one dot', count(svg, /<circle /g), 1);
+      /* x runs 0..40 over 46..666, so minute 35 sits at 46 + 35/40 * 620 = 588.5. */
+      T.ok('the dot sits at the minute of the lone window', /<circle cx="588\.5" /.test(svg), (svg.match(/<circle [^>]*>/) || ['no circle'])[0]);
+      T.ok('the x axis still spans the refused last window', /M46\.0 /.test(d) && !/666\.0/.test(d), d);
+      /* y scale reads published values only: 40..50 over 124..14. */
+      T.ok('the y scale reads the published values only', />50<\/text>/.test(svg) && />40<\/text>/.test(svg));
+      var joined = lineChartSVG(
+        night.windows.map(function (w) {
+          return { x: w.tMin, y: w.rmssd };
+        }),
+        '#3DE0D0',
+        46
+      );
+      T.eq('CONTROL · the same published rows with no refused point join into one subpath', count(dOf(joined), /M/g) + '/' + count(dOf(joined), /L/g) + '/' + count(joined, /<circle /g), '1/4/0');
+      var lead = lineChartSVG(
+        [
+          { x: 0, y: null },
+          { x: 5, y: 40 },
+          { x: 10, y: 44 }
+        ],
+        '#3DE0D0',
+        42
+      );
+      T.eq('a refused first window starts the line at the second', count(dOf(lead), /M/g) + '/' + count(dOf(lead), /L/g) + '/' + count(lead, /<circle /g), '1/1/0');
+
+      var trail = lineChartSVG(
+        [
+          { x: 0, y: 40 },
+          { x: 5, y: 44 },
+          { x: 10, y: null },
+          { x: 15, y: 42 }
+        ],
+        '#3DE0D0',
+        42
+      );
+      T.eq('a lone last window after a refusal is one dot', count(dOf(trail), /M/g) + '/' + count(dOf(trail), /L/g) + '/' + count(trail, /<circle /g), '2/1/1');
+
+      // ── the render and the app road
+      var rnd = env.sources && env.sources['pulsedex-render.js'],
+        app = env.sources && env.sources['pulsedex-app.js'];
+      if (rnd && app) {
+        T.ok(
+          'the trend points come from the merged series, not from the published rows alone',
+          /const tr = pdTrendSeries\(r\);[\s\S]{0,200}tr\.rows\.map\(\(w\) => \(\{ x: w\.tMin, y: w\.rmssd \}\)\)[\s\S]{0,120}tr\.rows\.map\(\(w\) => \(\{ x: w\.tMin, y: w\.hr \}\)\)/.test(rnd)
+        );
+        T.ok('the caption of the trend card is the counted one', /\$\{pdTrendCaption\(tr\)\}/.test(rnd) && !/r\.windows\.length\} × 5-min windows/.test(rnd));
+        T.ok('the app road lists its seam windows on the result', /clockSeamWindows: win && win\.seamWins && win\.seamWins\.length \? win\.seamWins : null,/.test(app));
+      } else T.skip('pulsedex-render.js / pulsedex-app.js source unavailable');
+    });
+
     group('SEAM-SIDECAR-NODE-COVERAGE §6.1 — the OxyDex export states its seam-sidecar channel as UNKNOWN', 'oxydex-dsp · clock-contract · absence · §∅', function (T) {
       var O = env.OxyDex;
       T.ok('OxyDex namespace co-loaded (env.OxyDex.compute)', !!(O && typeof O.compute === 'function'));
