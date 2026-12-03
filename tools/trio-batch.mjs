@@ -2213,6 +2213,53 @@ if (flag('--selftest')) {
     }
   }
 
+  /* ── A SIDECAR WITH NO ROW IN THE NIGHT IS A REFUSAL, NOT AN ABSENCE (Tern batch 46 T-2) ──────
+     Before the fix a matched sidecar whose rows all fell outside the window returned null, the same
+     value as a night with no sidecar. The fold printed nothing either way. */
+  {
+    const tmp = mkdtempSync(join(os.tmpdir(), 'trio-rtclog2-'));
+    const stub = {
+      parseTimestamp: (raw) => {
+        const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})$/.exec(String(raw).trim());
+        return m ? { tMs: Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]), offsetMin: null } : null;
+      }
+    };
+    const head = 'Phone timestamp;event;rtc_offset_s\n';
+    const lo = Date.UTC(2026, 6, 25, 22),
+      hi = Date.UTC(2026, 6, 26, 7);
+    const night = (t) => t >= lo && t <= hi;
+    try {
+      const out = join(tmp, 'out');
+      const hdr = join(tmp, 'hdr');
+      const in2 = join(tmp, 'in2');
+      const bare = join(tmp, 'bare');
+      for (const d of [out, hdr, in2, bare]) mkdirSync(d);
+      writeFileSync(join(out, 'X_RTCLOG.csv'), head + '2026-07-27 12:00:00;read;-4.0\n2026-07-27 13:00:00;read;-4.5\n');
+      writeFileSync(join(hdr, 'X_RTCLOG.csv'), head);
+      writeFileSync(join(in2, 'A_RTCLOG.csv'), head + '2026-07-25 23:00:00;read;-4.0\n2026-07-27 12:00:00;read;-9.0\n');
+      writeFileSync(join(in2, 'b_rtclog.CSV'), head + '2026-07-26 05:00:00;read;-5.5\n');
+      eq('ring clock · no sidecar file stays null — the phone night is unchanged', readRingClockLog([bare], night, stub), null);
+      const ro = readRingClockLog([out], night, stub);
+      eq('∅ ring clock · every row outside the night REFUSES, never null', ro && ro.refused, 'no-row-in-window');
+      eq('∅ ring clock · …and says what it saw', `${ro.filesMatched}|${ro.filesRead}|${ro.rowsSeen}|${ro.rows.length}`, '1|1|2|0');
+      eq('∅ ring clock · …with no drift and the refusal as the reason', `${ro.driftS}|${ro.driftSReason}|${ro.spanH}`, 'null|no-row-in-window|null');
+      eq('∅ ring clock · a header-only sidecar names its own reason', readRingClockLog([hdr], night, stub).refused, 'no-stamped-row');
+      const ri = readRingClockLog([in2], night, stub);
+      eq('ring clock · filesRead travels beside filesMatched (nightqc `files`)', `${ri.refused}|${ri.filesMatched}|${ri.filesRead}|${ri.rowsSeen}`, 'null|2|2|3');
+      eq('ring clock · the out-of-window row is seen but not rolled up', `${ri.reads}|${ri.driftS}`, '2|-1.5');
+      eq('ring clock · the arrival fragment of a refusal names it', ringClockLine(ro), 'ring-rtc: refused (no-row-in-window, 2 row(s) seen in 1/1 file(s))');
+      eq('ring clock · the arrival fragment of a roll-up is unchanged', ringClockLine(ri), 'ring-rtc: 2r/0p/0x  drift -1.5s');
+      eq('ring-clock fold · nothing examined still prints a line', ringClockFoldLine([]), 'ring-clock     : 0 night(s) carried an RTC roll-up, 0 disagreement(s)');
+      eq(
+        'ring-clock fold · roll-ups, disagreements and refusals each count',
+        ringClockFoldLine([{ ringClock: ri, datTimefit: { disagrees: true } }, { ringClock: ri, datTimefit: { disagrees: null } }, { ringClock: ro }, { packets: 3 }]),
+        'ring-clock     : 2 night(s) carried an RTC roll-up, 1 disagreement(s); 1 sidecar(s) refused (no row in the night)'
+      );
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  }
+
   console.log(fail ? `\n  ${fail} FAILED` : '\n  all green');
   process.exit(fail ? 1 : 0);
 }
@@ -4422,6 +4469,22 @@ function cpapApneaTimes(dayDir) {
    NULL when there is no readback to compare against — "the two measurements agree" and "there is only
    one measurement" are different facts. Only an explicit `true` is a finding here; null must never be
    counted as agreement, and `=== true` is what keeps that honest. */
+/* THE EXAMINED COUNT, PRINTED EVERY RUN (Tern batch 46 F4). The ⚠ line below prints only on a
+   disagreement, so a clean run and a run that examined nothing printed the same silence. PURE over
+   the parsed artefacts: a roll-up is a `ringClock` that is not a refusal; a refusal is counted apart. */
+function ringClockFoldLine(arts) {
+  let rolled = 0,
+    refused = 0,
+    dis = 0;
+  for (const a of arts) {
+    const rc = a && a.ringClock;
+    if (rc && rc.refused) refused++;
+    else if (rc) rolled++;
+    if (arrivalDisagrees(a)) dis++;
+  }
+  return `ring-clock     : ${rolled} night(s) carried an RTC roll-up, ${dis} disagreement(s)` + (refused ? `; ${refused} sidecar(s) refused (no row in the night)` : '');
+}
+
 function arrivalDisagrees(a) {
   return !!(a && a.datTimefit && a.datTimefit.disagrees === true);
 }
@@ -4439,7 +4502,11 @@ function writeArrival(dir, key, p) {
       /* unreadable dir → simply no sidecar from it */
     }
   }
-  if (!files.length) return null; // NO BOX, NO SIDECAR — the ordinary case, silently unchanged
+  /* THE RING-CLOCK SIDECAR NEEDS NO PMD ARRIVAL FILE (Tern batch 46 F2). The roll-up reads only
+     `dirs` and the window, but it sat below the two PMD gates, so a night with a ring sidecar and no
+     PMD arrival row carried no `ringClock`. The gate now asks for either sidecar. */
+  const rtcFiles = rtclogFilesIn(dirs);
+  if (!files.length && !rtcFiles.length) return null; // NO BOX, NO SIDECAR — the ordinary case, silently unchanged
   loadDsps();
   const DexClock = ctx.DexClock;
   if (!DexClock || typeof DexClock.hostAxis !== 'function') return null;
@@ -4467,6 +4534,7 @@ function writeArrival(dir, key, p) {
   }
   const PAD_MS = 3600000;
   const inWindow = (t) => !isFinite(winLo) || (t >= winLo - PAD_MS && t <= winHi + PAD_MS);
+  const ringClock = rtcFiles.length ? readRingClockLog(dirs, inWindow, DexClock) : null;
 
   const byDev = new Map();
   let rows = 0;
@@ -4491,7 +4559,14 @@ function writeArrival(dir, key, p) {
       rows++;
     }
   }
-  if (!rows) return null; // header-only files ⇒ treated as absent
+  if (!rows) {
+    // No PMD row: no device axis to fit. A ring sidecar still has its own roll-up to publish.
+    if (!ringClock) return null; // header-only files ⇒ treated as absent
+    const packetsReason = files.length ? 'no-pmd-row-in-window' : 'no-pmd-arrival-sidecar';
+    console.log(`    ⇄ arrival sidecar: no PMD packet (${packetsReason})  ${ringClockLine(ringClock)}`);
+    writeFileSync(join(dir, `arrival_${key}.json`), JSON.stringify({ night: key, packets: null, packetsReason, files: files.length, devices: [], ringClock }, null, 2) + '\n');
+    return null;
+  }
 
   const medOf = (a) => {
     const v = a.slice().sort((x, y) => x - y);
@@ -4560,13 +4635,12 @@ function writeArrival(dir, key, p) {
      downstream fold consumers can read the ring's RTC history off disk instead of the box's live
      status. A push is a CLAIM until the next read confirms it; a reset-suspect ruins the stored
      .dat's timebase, and finding one after the fold is the point of persisting the rows. */
-  const ringClock = readRingClockLog(dirs, inWindow, DexClock);
   const datTimefit = readDatTimefit(dirs, winLo, winHi, ringClock);
   console.log(
     `    ⇄ arrival sidecar: ${devices.length} device(s), ${rows} packet(s)` +
       `  usable-clock: ${indep}/${devices.length}` +
       devices.map((d) => `  ${d.device.split(' ')[1] || d.device}:${d.ppm == null ? '—' : d.ppm + 'ppm'}/${d.spreadMs == null ? '—' : d.spreadMs + 'ms'}`).join('') +
-      (ringClock ? `  ring-rtc: ${ringClock.reads}r/${ringClock.pushes}p/${ringClock.resets}x  drift ${ringClock.driftS == null ? `— (${ringClock.driftSReason})` : ringClock.driftS + 's'}` : '') +
+      (ringClock ? `  ${ringClockLine(ringClock)}` : '') +
       (datTimefit
         ? `  dat-timefit: ${datTimefit.converged ? datTimefit.lagS + 's' : 'unconverged'}${datTimefit.disagrees ? ' ⚠DISAGREES' : ''}${datTimefit.driftAllowanceReason && datTimefit.reportedOffsetS != null ? ` ${datTimefit.driftAllowanceReason}` : ''}`
         : '')
@@ -4738,7 +4812,15 @@ function ringCrossCheck(lagS, ringClock) {
        spanH under the same rule, as `span_h_reason` does.
      • rows — the raw window-scoped rows so the fold consumer can re-derive anything else without
        reaching back to the sidecar (the point of persisting them beside the arrival JSON). */
-function readRingClockLog(dirs, inWindow, DexClock) {
+/* The arrival line's ring-clock fragment, PURE. A refusal prints its reason and what it saw. */
+function ringClockLine(rc) {
+  if (rc.refused) return `ring-rtc: refused (${rc.refused}, ${rc.rowsSeen} row(s) seen in ${rc.filesRead}/${rc.filesMatched} file(s))`;
+  return `ring-rtc: ${rc.reads}r/${rc.pushes}p/${rc.resets}x  drift ${rc.driftS == null ? `— (${rc.driftSReason})` : rc.driftS + 's'}`;
+}
+
+/* The `*_RTCLOG.csv` sidecars in the arrival scope. Split out of `readRingClockLog` so `writeArrival`
+   can ask whether a ring sidecar exists BEFORE its PMD-arrival gates (Tern batch 46 F2). */
+function rtclogFilesIn(dirs) {
   const files = [];
   for (const d of dirs) {
     try {
@@ -4753,8 +4835,15 @@ function readRingClockLog(dirs, inWindow, DexClock) {
       /* unreadable dir → simply no sidecar from it */
     }
   }
+  return files;
+}
+
+function readRingClockLog(dirs, inWindow, DexClock) {
+  const files = rtclogFilesIn(dirs);
   if (!files.length) return null; // NO SIDECAR — the ordinary phone-captured case, silently unchanged
   const rows = [];
+  let filesRead = 0,
+    rowsSeen = 0;
   let reads = 0,
     pushes = 0,
     resets = 0,
@@ -4771,12 +4860,14 @@ function readRingClockLog(dirs, inWindow, DexClock) {
     } catch {
       continue;
     }
+    filesRead++;
     const lines = txt.split('\n');
     for (let i = 1; i < lines.length; i++) {
       const c = lines[i].split(';');
       if (c.length < 3) continue;
       const t = DexClock.parseTimestamp(c[0], {});
       if (!t || !isFinite(t.tMs)) continue;
+      rowsSeen++;
       if (!inWindow(t.tMs)) continue; // a row from the next day is not this night's clock
       const event = c[1];
       const offRaw = c[2] === '' || c[2] == null ? null : Number(c[2]);
@@ -4797,7 +4888,32 @@ function readRingClockLog(dirs, inWindow, DexClock) {
       rows.push({ tMs: t.tMs, event, offsetS: offS });
     }
   }
-  if (!rows.length) return null; // header-only sidecars ⇒ treated as absent, same as `writeArrival`
+  /* A SIDECAR WITH NO ROW IN THE WINDOW IS NOT AN ABSENT SIDECAR (Tern batch 46 F2). This returned
+     null here, so a sidecar whose every row fell outside the night read exactly like a phone night
+     with no ring at all. Files matched, so the answer is a refusal that says what it saw: `rowsSeen`
+     stamped rows, none of them in the window. `null` stays for the case with no sidecar file. */
+  if (!rows.length) {
+    const refused = filesRead === 0 ? 'no-file-read' : rowsSeen === 0 ? 'no-stamped-row' : 'no-row-in-window';
+    return {
+      refused,
+      filesMatched: files.length,
+      filesRead,
+      rowsSeen,
+      reads: 0,
+      pushes: 0,
+      resets: 0,
+      batteries: 0,
+      firstOffsetS: null,
+      lastOffsetS: null,
+      driftS: null,
+      driftSReason: refused,
+      firstReadMs: null,
+      lastReadMs: null,
+      spanH: null,
+      spanHReason: refused,
+      rows: []
+    };
+  }
   /* ONE READBACK MEASURES THE OFFSET, NEVER ITS CHANGE. `lastOffsetS - firstOffsetS` over one read
      subtracts the read from itself and gives 0, the same value two agreeing reads give, so a night
      that never measured the free run printed `drift 0s` (Tern batch 38 T-1). Fewer than 2 offset
@@ -4806,7 +4922,12 @@ function readRingClockLog(dirs, inWindow, DexClock) {
   const driftS = fewReason ? null : Math.round((lastOffsetS - firstOffsetS) * 10) / 10;
   const spanH = !fewReason && lastReadMs > firstReadMs ? Math.round(((lastReadMs - firstReadMs) / 3.6e6) * 10) / 10 : null;
   return {
-    files: files.length,
+    refused: null,
+    /* `filesMatched` names what the scan found and `filesRead` what it opened; the Python mirror
+       `nightqc.rtc_drift_summary` counts the second as `files` (Tern batch 46 F3). */
+    filesMatched: files.length,
+    filesRead,
+    rowsSeen,
     reads,
     pushes,
     resets,
@@ -5366,15 +5487,19 @@ console.log(`complete trios : ${complete.length}  (all three node-exports)`);
    one layer down, since "no disagreements" and "nothing was examined" would print identically. */
 const clockDisagree = [];
 const arrivalUnreadable = [];
+const arrivalRead = [];
 for (const r of summary) {
   const ap = join(OUT, r.key, `arrival_${r.key}.json`);
   if (!existsSync(ap)) continue; // no ring sidecar that night — the ordinary phone-captured case
   try {
-    if (arrivalDisagrees(JSON.parse(readFileSync(ap, 'utf8')))) clockDisagree.push(r.key);
+    const a = JSON.parse(readFileSync(ap, 'utf8'));
+    arrivalRead.push(a);
+    if (arrivalDisagrees(a)) clockDisagree.push(r.key);
   } catch {
     arrivalUnreadable.push(r.key);
   }
 }
+console.log(ringClockFoldLine(arrivalRead)); // printed EVERY run: "0 disagreements" alone cannot say what was examined
 if (clockDisagree.length)
   console.log(
     `ring-clock ⚠   : ${clockDisagree.length} night(s) where the .dat time-fit DISAGREES with the RTC\n` +
