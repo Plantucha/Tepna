@@ -858,13 +858,13 @@ function landedElsewhereFor(wtPath, base = 'origin/main') {
 }
 /* One spelling of "this is the primary checkout", read by the list and by the removal path.
    WD-1 A3 (Tern batch 108): the branch name alone missed a DETACHED primary, which read REMOVABLE.
-   The primary is now known by its PATH too: git lists it first in `worktree list`, and REPO_ROOT is
-   the checkout this tool runs from. The branch test stays, so no tree the old rule kept goes. */
+   The primary is now the FIRST tree in `git worktree list`: git always lists the main working tree
+   first, also on a detached HEAD. REPO_ROOT is not the test, because it is the location of the tool
+   that runs, so a copy run from a linked tree would call that tree the primary (decision #11940).
+   The branch test stays, so no tree the old rule kept goes. */
 export function isMainWt(w, wts) {
   if (w.branch === 'main' || w.branch === 'master') return true;
-  const p = path.resolve(w.path);
-  if (p === path.resolve(REPO_ROOT)) return true;
-  return !!(wts && wts.length && p === path.resolve(wts[0].path));
+  return !!(wts && wts.length && path.resolve(w.path) === path.resolve(wts[0].path));
 }
 /* WD-1 A1: `--untracked-files=all`, because `status.showUntrackedFiles=no` in a peer's config hid an
    untracked only-copy file from a bare `--porcelain`, and the removal then ran. The flag overrides
@@ -1123,6 +1123,16 @@ if (process.argv.includes('--selftest') && isCliEntry(import.meta.url)) {
   }
   const wts = parseWorktrees('worktree /a\nHEAD abc\nbranch refs/heads/x\n\nworktree /b\nHEAD def\ndetached\n');
   assert(wts.length === 2 && wts[0].branch === 'x' && wts[1].branch === null, 'porcelain parse');
+  assert(isMainWt(wts[0], wts) && !isMainWt(wts[1], wts), 'the first listed tree is the primary on any branch, and a detached linked tree is not');
+  assert(
+    !isMainWt({ path: REPO_ROOT, branch: null }, [
+      { path: '/elsewhere', branch: null },
+      { path: REPO_ROOT, branch: null }
+    ]),
+    'the tree this tool runs from is not the primary unless git lists it first'
+  );
+  assert(treeState('/no/such/tree-wd1').state === 'absent', 'a registered tree with no directory is ABSENT, never a clean count');
+  assert(/absent/.test(treeStateWhy({ state: 'absent' })), 'and the refusal names the absent directory');
   /* ── the UNLANDED leg (row 2026-09-22-wt-done-merged-is-not-landed) ───────────────────────────
      MERGED + clean + idle was the whole verdict, and it is satisfied by a branch whose PR merged
      and which then kept committing. Asserted directly, including the back-compat case: a caller

@@ -97953,7 +97953,7 @@
       ];
       T.eq('A3 · a DETACHED primary (listed first) is the primary', W.isMainWt(wts[0], wts), true);
       T.eq('A3 control · a detached linked tree is not', W.isMainWt(wts[1], wts), false);
-      T.eq('A3 · the checkout this tool runs from is the primary, detached or not', W.isMainWt({ path: W.REPO_ROOT, branch: null }, []), true);
+      T.eq('A3 control · the checkout this tool runs from is not the primary unless git lists it first', W.isMainWt({ path: W.REPO_ROOT, branch: null }, wts), false);
       T.eq('A3 control · a tree on main is still the primary by name', W.isMainWt({ path: '/elsewhere', branch: 'main' }, wts), true);
       fs.rmSync(repo, { recursive: true, force: true });
       fs.rmSync(notRepo, { recursive: true, force: true });
