@@ -32,6 +32,13 @@
     /* ── VALIDATED — established HRV ────────────────────────────────────────── */
     rmssd: { label: 'rMSSD', unit: 'ms', goodDirection: 'up', depth: 'basic', evidence: 'validated', cite: 'RMSSD — short-term parasympathetic HRV (Task Force 1996)' },
     sdnn: { label: 'SDNN', unit: 'ms', goodDirection: 'up', depth: 'basic', evidence: 'validated', cite: 'SDNN — overall HRV (Task Force 1996)' },
+    /* pNN50 REACHED THE REVIEW CARD WITH NO ENTRY, so `badgeForLabel`'s fallback drew a FABRICATED
+       `experimental` disc over a number three sibling nodes grade `validated` (Shrike A3, escalated
+       on 2026-12-01 as board #10741). The grade is not mine to invent: `pulsedex-registry.js:53`,
+       `ppgdex-registry.js:198` and `ecgdex-registry.js:306` each carry pNN50 at `validated` /
+       `advanced` under Task Force 1996, and HRVDex reads the same quantity from the daily RR
+       summary. This is the `vlfPct` precedent below — a sibling-cited grade, never a new claim. */
+    pnn50: { label: 'pNN50', unit: '%', goodDirection: 'up', depth: 'advanced', evidence: 'validated', cite: 'pNN50 — % successive RR > 50 ms (Task Force 1996)' },
     lfhf: { label: 'LF/HF', unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'validated', cite: 'LF:HF — sympatho-vagal balance (Task Force 1996)' },
     hfnu: { label: 'HF n.u.', unit: '%', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'Normalised HF power — parasympathetic (Task Force 1996)' },
     /* THE BAND WAS GRADED EVERYWHERE BUT HERE. `d_vlf_pct` reaches the reader in the metrics table
@@ -339,6 +346,9 @@
     'sdnn (latest)': 'sdnn',
     'mean rmssd': 'rmssd',
     'mean hr': 'hrRest',
+    /* The review table heads that column `HR`, so the head's own text is the label the badge site
+       passes. The quantity is the same `hrRest` the two spellings above resolve to. */
+    hr: 'hrRest',
     'sd1 (ms)': 'sd1',
     'sd2 (ms)': 'sd2',
     'rmssd (ms)': 'rmssd',

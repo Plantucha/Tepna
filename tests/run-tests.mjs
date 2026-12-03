@@ -3940,8 +3940,6 @@ async function main() {
     /* §RN — the five HRVDex surface decisions Shrike named next (A3, A4, A7, A8, A10). Each one
        is a hoisted pure function, and `HrvRegistry` rides along so a leg can read the tier the page
        paints rather than the tier a label was expected to resolve to. */
-    HrvReviewBadge: ctx.hrvReviewBadge,
-    HrvNoTierLabels: ctx.HRV_NO_TIER_LABELS,
     HrvTableCountText: ctx.hrvTableCountText,
     HrvTableCap: ctx.HRV_TABLE_CAP,
     HrvFillFor: ctx.hrvFillFor,

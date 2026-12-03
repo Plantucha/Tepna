@@ -52368,7 +52368,12 @@
          grows its own literal is caught by the retired-literal legs below. */
       var sites = [
         { name: 'the KPI strip tile', re: /\n\s*color: kgrade\(r\.d_otr,[^\n]*\n/ },
-        { name: "the chart's band fill", re: /\n\s*backgroundColor: rows\.map\(\(r\) => \([^\n]*d_otr[^\n]*\n/ },
+        /* The arrow body is no longer parenthesised: Shrike A10 wrapped every per-point fill in
+           `hrvFillFor(value, pick)` on 2026-12-02, so an absent night takes a transparent fill
+           instead of the ELSE hue. The locator stays keyed on the content — `d_otr` on a
+           `backgroundColor: rows.map((r) =>` line — and the ladder leg below still reads `otrRank(`
+           out of the matched text. */
+        { name: "the chart's band fill", re: /\n\s*backgroundColor: rows\.map\(\(r\) => [^\n]*d_otr[^\n]*\n/ },
         { name: 'the metrics-table column', re: /\n\s*\{ key: 'd_otr',[^\n]*\n/ }
       ];
       var found = sites.filter(function (x) {
@@ -52415,14 +52420,17 @@
         .trim()
         .replace(/^backgroundColor: /, '')
         .replace(/,$/, '');
-      var bgFill = new Function('otrRank', 'rows', 'rgba', 'return (' + bgExpr + ');');
+      /* `hrvFillFor` joined this realm on 2026-12-02 (Shrike A10): the fill is now wrapped, so the
+         extracted expression needs the helper the render file publishes. */
+      var bgFill = new Function('otrRank', 'rows', 'rgba', 'hrvFillFor', 'return (' + bgExpr + ');');
       var rgbaStub = function (c, a) {
         return c + ':' + a;
       };
-      var fills = bgFill(otrRank, [{ d_otr: 7 }, { d_otr: 15 }, { d_otr: 20 }], rgbaStub);
+      var fills = bgFill(otrRank, [{ d_otr: 7 }, { d_otr: 15 }, { d_otr: 20 }], rgbaStub, env.HrvFillFor);
       T.eq('the chart fills a 7 orange', fills[0], 'orange:0.1');
       T.eq('the chart fills the high threshold itself red, where the bare `> 15` left it orange', fills[1], 'red:0.2');
       T.eq('the chart fills a 20 red', fills[2], 'red:0.2');
+      T.eq('an unmeasured night takes the transparent fill, never the low-band hue', bgFill(otrRank, [{ d_otr: Number.NaN }], rgbaStub, env.HrvFillFor)[0], env.HrvAbsentFill);
 
       var colExpr = sites[2].hit[0].trim().replace(/,$/, '');
       var otrCol = new Function('otrRank', 'fmt1', 'return (' + colExpr + ');')(otrRank, function (v) {
@@ -52441,7 +52449,7 @@
          other two sites at exactly that reading and nowhere else. */
       [4, 7, 15, 20].forEach(function (v) {
         var want = ['good', 'warn', 'bad'][otrRank(v)];
-        var chartHigh = bgFill(otrRank, [{ d_otr: v }], rgbaStub)[0] === 'red:0.2';
+        var chartHigh = bgFill(otrRank, [{ d_otr: v }], rgbaStub, env.HrvFillFor)[0] === 'red:0.2';
         var tableWord = ['good', 'warn', 'bad'][['green', 'yellow', 'red'].indexOf(otrCol.color(v))];
         T.eq(
           'a reading of ' + v + ' wears ONE rank at all three sites',
@@ -52959,6 +52967,11 @@
           ['ECGDex', ER, env.ECG_REGISTRY, 'Mean HR', 'hr'],
           ['HRVDex', HR, env.HRV_REGISTRY, 'rMSSD', 'rmssd'],
           ['HRVDex', HR, env.HRV_REGISTRY, 'SDNN', 'sdnn'],
+          /* `HR` and `pNN50` sat in the BARE set below until 2026-12-02 (Shrike A3). `HR` took the
+             `hrRest` alias, and `pNN50` took a registry entry at the grade three sibling nodes
+             already carry. Leg 2's own note asked for exactly this move. */
+          ['HRVDex', HR, env.HRV_REGISTRY, 'HR', 'hrRest'],
+          ['HRVDex', HR, env.HRV_REGISTRY, 'pNN50', 'pnn50'],
           ['PulseDex', PR, env.PULSE_REGISTRY, 'Mean interval', 'meanRR'],
           ['PulseDex', PR, env.PULSE_REGISTRY, 'Rate', 'hr'],
           ['PulseDex', PR, env.PULSE_REGISTRY, 'SDNN', 'sdnn'],
@@ -52977,14 +52990,14 @@
           );
         });
 
-        /* ── 2 · THE BARE SEVEN. Each resolves to NOTHING, which is the whole reason it stays bare.
-              If a later change registers one, this leg reds and says to badge that surface too. */
+        /* ── 2 · THE BARE SET. Each resolves to NOTHING, which is the whole reason it stays bare.
+              If a later change registers one, this leg reds and says to badge that surface too.
+              It did: the two HRVDex labels moved up to leg 1 on 2026-12-02, and the three that
+              remain are agreement statistics and a two-metric field that no node registry grades. */
         [
           [ER, 'Range (bpm)', 'renders min–max: two separately-registered metrics in one field'],
           [ER, 'Mean abs error', 'an agreement statistic no node registry grades'],
-          [ER, 'Correlation r', 'an agreement statistic no node registry grades'],
-          [HR, 'HR', 'HRV_REGISTRY holds no hr entry'],
-          [HR, 'pNN50', 'HRV_REGISTRY holds no pnn50 entry']
+          [ER, 'Correlation r', 'an agreement statistic no node registry grades']
         ].forEach(function (c) {
           T.eq('2 · ' + JSON.stringify(c[1]) + ' still resolves to nothing — ' + c[2] + ' — so the surface stays bare', c[0].idForLabel(c[1]), null);
           T.ok(
@@ -53017,14 +53030,20 @@
           T.ok('3 · ' + c[2], c[1].test(c[0]), 'the anchor stopped matching — this assertion tested nothing');
         });
 
-        /* ── 4 · THE BADGE IS ON THE COLUMN, NOT THE CELL. The HRVDex table head carries the two
-              discs and the body rows carry none; a per-cell disc would repeat 16 times per column. */
+        /* ── 4 · THE BADGE IS ON THE COLUMN, NOT THE CELL. The HRVDex table head carries four
+              discs and the body rows carry none; a per-cell disc would repeat 16 times per column.
+              The count was two until 2026-12-02: `HR` and `pNN50` joined when they took a cited
+              grade (Shrike A3). `Date` stays bare, because it is a `_META_DENY` key. */
         var thead = hApp.match(/'<table class="hrvrv-tbl"><thead>[\s\S]{0,600}?<\/thead><tbody>' \+/);
         T.ok('4 · the review table head is extractable', !!thead, 'the thead anchor stopped matching — legs 4 tested nothing');
         if (thead) {
-          T.eq('4 · exactly two column discs in the head', (thead[0].match(/_hrvBadge\(/g) || []).length, 2);
+          T.eq('4 · exactly four column discs in the head', (thead[0].match(/_hrvBadge\(/g) || []).length, 4);
           T.ok('4 · the Date column stays bare in the head (a _META_DENY key)', /<th>Date<\/th>/.test(thead[0]), 'Date took a disc');
-          T.ok('4 · HR and pNN50 stay bare in the head', /<th>HR<\/th><th>pNN50<\/th>/.test(thead[0]), 'a bare column took a fabricated disc');
+          T.ok(
+            '4 · the HR and pNN50 columns lead with a disc under their own head text',
+            /_hrvBadge\('HR'\) \+\s*'HR<\/th>/.test(thead[0]) && /_hrvBadge\('pNN50'\) \+\s*'pNN50<\/th>/.test(thead[0]),
+            'a graded column reads bare, or a badge sits under another label'
+          );
         }
         var body = hApp.match(/'<tr><td>' \+ _hrvD\(m\.tMs\)[\s\S]{0,400}?<\/tr>'/);
         T.ok('4 · the review table body row is extractable', !!body, 'the body anchor stopped matching');
@@ -110657,16 +110676,24 @@
           );
           T.ok('A3 · the mean HR reads measured', env.HrvRegistry.badgeForLabel('Mean HR', true).indexOf('ev-measured') >= 0, env.HrvRegistry.badgeForLabel('Mean HR', true));
           T.eq('A3 · a measurement COUNT wears no tier at all', env.HrvRegistry.badgeForLabel('Measurements', true), '');
-          T.eq('A3 · pNN50 has no registry entry, so nothing may grade it', env.HrvRegistry.idForLabel('pNN50'), null);
-          T.eq('A3 · the review path keeps it BARE rather than fabricating a tier', env.HrvReviewBadge('pNN50'), '');
-          T.eq('A3 · the bare list is case-insensitive', env.HrvReviewBadge('PNN50'), '');
-          T.ok(
-            'A3 · CONTROL: the fallback WOULD have fabricated an experimental disc',
-            env.HrvRegistry.badgeForLabel('pNN50', true).indexOf('ev-experimental') >= 0,
-            env.HrvRegistry.badgeForLabel('pNN50', true)
+          T.eq('A3 · pNN50 now resolves in the HRVDex registry', env.HrvRegistry.idForLabel('pNN50'), 'pnn50');
+          T.ok('A3 · and its disc carries the cited validated tier', env.HrvRegistry.badgeForLabel('pNN50', false).indexOf('ev-validated') >= 0, env.HrvRegistry.badgeForLabel('pNN50', false));
+          T.eq(
+            'A3 · the entry takes the grade three sibling nodes already carry',
+            [env.ECG_REGISTRY, env.PPG_REGISTRY, env.PULSE_REGISTRY]
+              .map(function (t) {
+                return (t && t.pnn50 && t.pnn50.evidence) || 'none';
+              })
+              .join(' + '),
+            'validated + validated + validated'
           );
-          T.ok('A3 · one label only is held bare, and it is that one', env.HrvNoTierLabels.pnn50 === 1 && Object.keys(env.HrvNoTierLabels).length === 1, Object.keys(env.HrvNoTierLabels).join(','));
-          T.ok('A3 · every other review label still badges', env.HrvReviewBadge('rMSSD (latest)').indexOf('class="ev') >= 0, env.HrvReviewBadge('rMSSD (latest)'));
+          T.ok('A3 · the entry carries its own cite', /Task Force 1996/.test((env.HRV_REGISTRY.pnn50 || {}).cite || ''), (env.HRV_REGISTRY.pnn50 || {}).cite);
+          T.ok(
+            'A3 · CONTROL · an unregistered label still falls to the fabricated floor, so the fallback is live',
+            env.HrvRegistry.badgeForLabel('No Such Metric', true).indexOf('ev-experimental') >= 0,
+            env.HrvRegistry.badgeForLabel('No Such Metric', true)
+          );
+          T.ok('A3 · every review label badges', env.HrvRegistry.badgeForLabel('rMSSD (latest)', false).indexOf('class="ev') >= 0, env.HrvRegistry.badgeForLabel('rMSSD (latest)', false));
           var reviewLabels = ['rMSSD (latest)', 'SDNN (latest)', 'Mean HR', 'SD1', 'SD2', 'Mean rMSSD'];
           var floored = reviewLabels.filter(function (l) {
             return !env.HrvRegistry.idForLabel(l);
@@ -110710,10 +110737,16 @@
             asrc.indexOf("_hrvBadge('SDNN (latest)')") >= 0 && asrc.indexOf("_hrvBadge('Mean HR')") >= 0 && asrc.indexOf("_hrvBadge('Mean rMSSD')") >= 0
           );
           T.ok('A3 · ANTI-VACUITY: the unbadged Impression opening is gone', asrc.indexOf('<div class="hrvrv-imp">Latest rMSSD ') < 0);
-          T.ok('A3 · the KPI grid takes the one guarded badge path', asrc.indexOf('_hrvBadge(k[0])') >= 0 && asrc.indexOf("typeof evBadge === 'function' ? evBadge(k[0])") < 0);
-          T.ok('A3 · the review table head badges the HR column', asrc.indexOf("_hrvBadge('Mean HR')") >= 0 && asrc.indexOf("'HR</th><th>'") >= 0);
-          T.ok('A3 · and routes pNN50 through the same path, which holds it bare', asrc.indexOf("_hrvBadge('pNN50')") >= 0);
-          T.ok('A3 · the app delegates to the render-side review badge', asrc.indexOf("if (typeof hrvReviewBadge === 'function') return hrvReviewBadge(label);") >= 0);
+          T.ok(
+            'A3 · the KPI grid keeps the sanctioned inline evBadge guard, so the badge-coverage guard reads no bare tile',
+            asrc.indexOf("(typeof evBadge === 'function' ? evBadge(k[0]) : '')") >= 0
+          );
+          T.ok("A3 · the review table head badges the HR column under the head's own text", asrc.indexOf("_hrvBadge('HR')") >= 0 && asrc.indexOf("'HR</th><th>'") >= 0);
+          T.ok('A3 · and badges the pNN50 column beside it', asrc.indexOf("_hrvBadge('pNN50')") >= 0);
+          T.ok(
+            'A3 · the app badge alias stays the guarded one-liner the fleet legs anchor on',
+            /function _hrvBadge\(label\) \{\s*return typeof evBadge === 'function' \? evBadge\(label\) : '';\s*\}/.test(asrc)
+          );
         }
       }
     );
@@ -118138,7 +118171,14 @@
         }
       }
       T.ok('every heatmap cell routes its title through the helper', /_patCellTitle\(_patShort\(keys\[i\]\)/.test(src), 'a cell builds its own title again');
-      T.ok('the diagonal carries its own measured count', /n: series\[i\]\.filter/.test(src), 'the diagonal reports no count');
+      /* The count moved into `_patDiagonal` on 2026-12-02 (Shrike A7), which also refuses a diagonal
+         under `PAT_MIN_PAIRS`. The leg reads the call site AND the helper's own count. */
+      T.ok(
+        'the diagonal carries its own measured count',
+        /_patDiagonal\(series\[i\]\)/.test(src) && /const n = vals\.filter\(\(v\) => Number\.isFinite\(v\)\)\.length;/.test(src),
+        'the diagonal reports no count'
+      );
+      T.eq('…and that count reaches the caller', (env.HrvPatDiagonal([1, 2, Number.NaN, 4]) || {}).n, 3);
 
       var shell = (env.srcHtml || {})['HRVDex.src.html'] || '';
       T.ok('ANTI-VACUITY · the HRVDex shell is readable in this lane', shell.length > 1000, String(shell.length));

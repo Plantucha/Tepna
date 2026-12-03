@@ -1014,17 +1014,6 @@ function debtColor(v, a) {
    `Number.isFinite` first and hands an absent value the transparent fill `debtColor` above already
    uses. A real 0 is a measurement and still reaches the band. Shrike ABS-hrvdex-render-app A10. */
 const HRV_ABSENT_FILL = 'rgba(0,0,0,0)';
-/* 🎫 A3 — `pNN50` HAS NO REGISTRY ENTRY, SO A FALLBACK DISC WOULD INVENT ITS TIER. Every other
-   review label resolves to a cited grade (measured 2026-12-02), and this one resolved to nothing,
-   so `badgeForLabel`'s fallback painted a FABRICATED `experimental` disc with no cite over a number
-   HRVDex measures. Registering it is a tier decision, which is a node fact: escalated 2026-12-01
-   (board #10741) and still open. Until that answer lands the label stays BARE on every review
-   surface, which is the position `hrvdex-app.js` already ratified for its table head. */
-const HRV_NO_TIER_LABELS = { pnn50: 1 };
-function hrvReviewBadge(label) {
-  if (HRV_NO_TIER_LABELS[String(label == null ? '' : label).toLowerCase()]) return '';
-  return evBadge(label);
-}
 function hrvFillFor(v, pick) {
   return Number.isFinite(v) ? pick(v) : HRV_ABSENT_FILL;
 }
@@ -2102,8 +2091,6 @@ Object.assign(window, {
   hrvPaintEmptyScope,
   hrvFillFor, // Shrike A10
   HRV_ABSENT_FILL,
-  hrvReviewBadge, // Shrike A3
-  HRV_NO_TIER_LABELS,
   _patDiagonal, // Shrike A7
   _patHeatHeader, // Shrike A8
   _patLabel,
