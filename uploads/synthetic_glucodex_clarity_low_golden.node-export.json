@@ -16,6 +16,7 @@
     "startEpochMs": 1778371200000,
     "events": 3,
     "nAbsentIn": 0,
+    "nNonPositiveIn": 0,
     "rowsDropped": {
       "value": 0,
       "stamp": 0
