@@ -24,7 +24,7 @@
       "dex-escape.js": "f0d38619047a",
       "oxydex-util.js": "312c7e81689a",
       "oxydex-profile.js": "75945b3093b7",
-      "oxydex-dsp.js": "769f652c20be"
+      "oxydex-dsp.js": "e2e9b13238d6"
     },
     "pulse": {
       "synth-gen.js": "a653cf5afb78",
@@ -613,11 +613,18 @@
       "old": "f334db787599",
       "new": "769f652c20be",
       "reason": "OX-4 (Tern B7, Kestrel decision #11476): processNight publishes stats.motionOverlap, the share of below-90 rows and the nadir that fall on a moving sample, as an annotation beside T90, CT90 and the nadir. No metric drops a moving sample. THE COUNTS DID NOT CHANGE: the paper-scale re-cut left every pinned yield as it was, and only the digest moved."
+    },
+    {
+      "date": "2026-12-03",
+      "file": "oxydex-dsp.js",
+      "old": "769f652c20be",
+      "new": "e2e9b13238d6",
+      "reason": "OX-2 (Tern #11983 A1, A2): selfGateDesat skips an SPO2 pair with an absent side when it measures the fall, and counts only rows with a present SPO2 in the pulse window. It publishes pulseWindowSpo2Absent beside the window. THE COUNTS DID NOT CHANGE: the paper-scale re-cut left every pinned yield as it was, and only the digest moved."
     }
   ],
-  "measuredAt": "2026-12-03T14:41:00.753Z",
+  "measuredAt": "2026-12-03T19:02:31.168Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "e0daa7843"
+    "commit": "e28f104fa"
   }
 }
