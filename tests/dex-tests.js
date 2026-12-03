@@ -53991,6 +53991,149 @@
       T.eq('different contentId at the same stamp is KEPT (not merged by the ±30 s rule)', DD([mkCid('abc123abc123', 0, 'c.json')], [mkCid('dddddddddddd', 0, 'd.json')]).kept.length, 1);
     });
 
+    /* ════ ID-2 (Tern batch 113, rows A1, A2, A3) — THE FUSION'S INPUTS SAY WHAT THEY MEASURED ═════
+       A1. `fuseRespirationRate` asked `_overlapVerified` about the first two records of the group and
+       published the answer as `overlapVerified` beside `n: 3`. Three files — one of them with a start
+       and no end — read `n 3, overlapVerified true` while nobody had measured the third window. The
+       flag also moved with load order: `_mayOverlap` admits an unknown window, so every seed grows a
+       group of the same size and the first seed survives. The fold below covers every pair of the
+       sources the block names, and `windowUnknownSources` names the records that left it unverified.
+       A2. `_recSig` held the node, the site, the event count, the first and last event stamp and the
+       RMSSD/SDNN pair. A metrics-only export carries none of them, so two ECGDex files of 1000 and
+       9000 beats signed alike, the dedupe kept the first and the warning called the second a
+       duplicate. The signature now also reads the comparable content of the envelope.
+       A3. An absent `ganglior_events` key became `[]`, so the record published `nEvents: 0` and a
+       drop count of 0 — two measurements of a channel nobody wrote. The record now carries
+       `eventsChannel`, and both counts refuse under the reason `no-event-channel`. */
+    group('Integrator fusion inputs state what they measured — ID-2 (A1, A2, A3)', 'integrator-dsp · absence · dedup', function (T) {
+      var I = env.IntegratorDSP;
+      var A = env.adaptEnvelopeNode,
+        DD = env.dedupeRecs;
+      T.ok('adaptEnvelopeNode, dedupeRecs and fuseRespirationRate available', typeof A === 'function' && typeof DD === 'function' && !!I && typeof I.fuseRespirationRate === 'function');
+      if (typeof A !== 'function' || typeof DD !== 'function' || !I || typeof I.fuseRespirationRate !== 'function') return;
+
+      /* ── A3 · the event channel ────────────────────────────────────────────────────────────── */
+      var T0 = U(2026, 5, 7, 22, 0, 0);
+      function envel(extra) {
+        var j = { schema: { node: 'ECGDex' }, recording: { startEpochMs: T0, durationMin: 480 }, hrv: { time: { rmssd: 40, sdnn: 58 } } };
+        for (var k in extra) j[k] = extra[k];
+        return A(j, 'ECGDex', 'e.json')[0];
+      }
+      var noCh = envel({});
+      T.ok('no event channel ⇒ nEvents null, the channel named absent', noCh.nEvents === null && noCh.eventsChannel === 'absent', 'nEvents=' + noCh.nEvents + ' channel=' + noCh.eventsChannel);
+      T.ok(
+        '…and the drop count refuses under its own cause, never "read every event"',
+        noCh.nEventsDropped && noCh.nEventsDropped.total === null && noCh.nEventsDropped.reason === 'no-event-channel',
+        JSON.stringify(noCh.nEventsDropped)
+      );
+      var emptyCh = envel({ ganglior_events: [] });
+      T.ok(
+        'an EMPTY channel is a measured zero, and says so',
+        emptyCh.nEvents === 0 && emptyCh.eventsChannel === 'empty' && emptyCh.nEventsDropped.total === 0 && emptyCh.nEventsDropped.reason === 'no-stamp',
+        'nEvents=' + emptyCh.nEvents + ' channel=' + emptyCh.eventsChannel
+      );
+      var oneCh = envel({ ganglior_events: [{ t: '22:00:10', tMs: T0 + 10000, impulse: 's', node: 'ECGDex', conf: 0.8 }] });
+      T.ok('a populated channel counts its events', oneCh.nEvents === 1 && oneCh.eventsChannel === 'present', 'nEvents=' + oneCh.nEvents + ' channel=' + oneCh.eventsChannel);
+      /* The export's node card names the absence, and a card from a channel-carrying envelope keeps
+         its bytes — no `eventsReason` key appears on it at all. */
+      var xpAbs = I.buildFusionExport([noCh], I.runFusion([noCh], {}));
+      var xpOne = I.buildFusionExport([oneCh], I.runFusion([oneCh], {}));
+      var cardOf = function (xp) {
+        return (xp && xp.nodes && xp.nodes[0]) || {};
+      };
+      T.ok(
+        'the export card names the absent channel',
+        cardOf(xpAbs).nEvents === null && cardOf(xpAbs).eventsReason === 'no-event-channel',
+        JSON.stringify({ n: cardOf(xpAbs).nEvents, why: cardOf(xpAbs).eventsReason })
+      );
+      T.ok('…and a card with a channel carries no reason key', cardOf(xpOne).nEvents === 1 && !('eventsReason' in cardOf(xpOne)), JSON.stringify(Object.keys(cardOf(xpOne))));
+
+      /* ── A2 · two distinct stampless recordings, one signature ─────────────────────────────── */
+      function metricsOnly(beats, fname) {
+        return A({ schema: { node: 'ECGDex' }, recording: {}, metrics: { beats: beats } }, 'ECGDex', fname)[0];
+      }
+      var m1 = metricsOnly(1000, 'a.json'),
+        m2 = metricsOnly(9000, 'b.json');
+      T.ok('precondition · both metrics-only records are stampless', m1.t0Ms == null && m2.t0Ms == null);
+      T.ok(
+        'precondition · and neither carries an event or an HRV channel',
+        m1.nEvents === null && (m1.summary.rmssd == null || m1.summary.rmssd === undefined),
+        'nEvents=' + m1.nEvents + ' rmssd=' + m1.summary.rmssd
+      );
+      var mm = DD([m1], [m2]);
+      T.ok('two metrics-only exports of 1000 and 9000 beats both survive', mm.kept.length === 1 && mm.warns.length === 0, 'kept=' + mm.kept.length + ' warns=' + JSON.stringify(mm.warns));
+      T.ok('…and the same the other way round, so load order cannot decide it', DD([m2], [m1]).kept.length === 1 && DD([m2], [m1]).warns.length === 0);
+      T.ok('a RE-LOAD of one metrics-only export still collapses', DD([m1], [metricsOnly(1000, 'a (1).json')]).kept.length === 0);
+      /* The second node the audit measured: a motion block, no metrics. */
+      function motionOnly(idx, fname) {
+        return A({ schema: { node: 'PpgDex' }, recording: {}, motion: { movementIndex: idx } }, 'PpgDex', fname)[0];
+      }
+      T.ok('two motion-only exports of 1.2 and 9.9 both survive', DD([motionOnly(1.2, 'p.json')], [motionOnly(9.9, 'q.json')]).kept.length === 1);
+      T.ok('…and a re-load of one of them still collapses', DD([motionOnly(1.2, 'p.json')], [motionOnly(1.2, 'p (1).json')]).kept.length === 0);
+      /* THE BOUND, pinned deliberately: an envelope carrying NO comparable scalar yields the same
+         empty digest on both sides, so two such files still collapse. The signature cannot separate
+         what the files never stated. */
+      var hollow = function (f) {
+        return A({ schema: { node: 'HRVDex' }, recording: {} }, 'HRVDex', f)[0];
+      };
+      T.ok('two content-less envelopes still collapse — the digest cannot read what is not there', DD([hollow('h.json')], [hollow('h (1).json')]).kept.length === 0);
+      /* CONTROL · `contentId` already overrules the stampless signature, for stampless records too. */
+      var cid = function (id, beats) {
+        return A({ schema: { node: 'ECGDex' }, recording: { contentId: id }, metrics: { beats: beats } }, 'ECGDex', id + '.json')[0];
+      };
+      T.ok('two stampless exports with different contentId are kept', DD([cid('aaaaaaaaaaaa', 10)], [cid('bbbbbbbbbbbb', 10)]).kept.length === 1);
+      T.ok('…and one contentId twice still collapses', DD([cid('aaaaaaaaaaaa', 10)], [cid('aaaaaaaaaaaa', 99)]).kept.length === 0);
+
+      /* ── A1 · the verification flag covers every source it prints for ──────────────────────── */
+      function rr(node, block, declareEnd) {
+        var j = { schema: { node: node }, recording: declareEnd ? { startEpochMs: T0, durationMin: 480 } : { startEpochMs: T0 }, ganglior_events: [] };
+        for (var k in block) j[k] = block[k];
+        return A(j, node, node + '.json')[0];
+      }
+      var ecg = rr('ECGDex', { hrv: { frequency: { respRate: 14 } } }, true),
+        mot = rr('MotionDex', { motion: { respRateBrpm: 12 } }, true),
+        ppg = rr('PpgDex', { hrv: { frequency: { respRate: 17 } } }, false);
+      T.ok(
+        'precondition · all three declare a respiration rate',
+        ecg.summary.respRateBrpm === 14 && mot.summary.respRateBrpm === 12 && ppg.summary.respRateBrpm === 17,
+        [ecg.summary.respRateBrpm, mot.summary.respRateBrpm, ppg.summary.respRateBrpm].join('/')
+      );
+      T.ok('precondition · and the third declares no window', I.recWindow(ppg) == null && I.recWindow(ecg) != null, 'ppg=' + JSON.stringify(I.recWindow(ppg)));
+      var three = I.fuseRespirationRate([ecg, mot, ppg]);
+      T.ok(
+        'three sources, one window unknown ⇒ the flag is false, never true beside n 3',
+        !!three && three.n === 3 && three.overlapVerified === false,
+        three ? 'n=' + three.n + ' verified=' + three.overlapVerified : 'null'
+      );
+      T.ok(
+        '…and the block NAMES the source whose window nobody measured',
+        !!three && three.windowUnknownSources.length === 1 && three.windowUnknownSources[0] === 'PpgDex',
+        three ? JSON.stringify(three.windowUnknownSources) : 'null'
+      );
+      T.ok(
+        '…and counts the pairs it proved, over the pairs it holds',
+        !!three && three.overlapPairs === 3 && three.overlapPairsVerified === 1,
+        three ? three.overlapPairsVerified + '/' + three.overlapPairs : 'null'
+      );
+      T.ok('…and the prose says the simultaneity is unverified, naming the source', !!three && /UNVERIFIED/.test(three.note) && /PpgDex/.test(three.note), three ? three.note.slice(-170) : 'null');
+      /* THE ORDER DEPENDENCE WAS THE TELL. The same three files published `true` or `false` by array
+         position, because the flag read `best[0]` and `best[1]`. */
+      var flipped = I.fuseRespirationRate([ppg, ecg, mot]);
+      T.ok(
+        'the unknown-window file FIRST gives the same answer — the flag is no longer order-dependent',
+        !!flipped && flipped.overlapVerified === false && flipped.n === 3 && flipped.consensusBrpm === three.consensusBrpm,
+        flipped ? 'verified=' + flipped.overlapVerified + ' consensus=' + flipped.consensusBrpm : 'null'
+      );
+      /* CONTROL · two records that both declare a window still read verified, with nothing named. */
+      var two = I.fuseRespirationRate([ecg, mot]);
+      T.ok(
+        'two declared windows ⇒ verified true, no source named',
+        !!two && two.overlapVerified === true && two.windowUnknownSources.length === 0 && two.overlapPairs === 1,
+        two ? 'verified=' + two.overlapVerified + ' named=' + JSON.stringify(two.windowUnknownSources) : 'null'
+      );
+      T.ok('…and that note claims no unverified simultaneity', !!two && !/UNVERIFIED/.test(two.note), two ? two.note.slice(0, 80) : 'null');
+    });
+
     /* ════ 11 · NUMERICAL SAFETY — zero-variance & DST-immune (P2/P3/P11) ════ */
     group('Numerical safety — zero-variance & DST-immune (P2/P3/P11)', 'ecgdex-cross · integrator-dsp', function (T) {
       var CC = env.ECGCross,

@@ -395,8 +395,10 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
             ' · ' +
             win +
             ' · ' +
-            r.nEvents +
-            ' events' +
+            /* ∅ ID-2 A3 — a record whose envelope carried no event channel has no count to print.
+               `0 events` read as a measurement of a channel nobody wrote, and `null events` would
+               read as a defect, so the chip names the absence. */
+            (r.nEvents == null ? 'no event channel' : r.nEvents + ' events') +
             _chipDrops(r) +
             '</div></div>' +
             provStamp(r) +
@@ -777,7 +779,9 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
           return inOverlap.indexOf(r) < 0;
         })
         .sort(function (a, b) {
-          return b.nEvents - a.nEvents;
+          // ∅ ID-2 A3: an absent count sorts last and never NaN, which would leave the order of
+          // every lane beside it to the sort's own implementation.
+          return (b.nEvents != null ? b.nEvents : -1) - (a.nEvents != null ? a.nEvents : -1);
         });
       dated = inOverlap.concat(rest).slice(0, MAX_LANES);
       capped = allDated.length - dated.length;

@@ -955,7 +955,16 @@
     html += '<div class="block"><div class="bt">Nodes on the bus</div><div class="chips">';
     nodes.forEach(function (n) {
       var col = D.nodeColor(n.node);
-      html += '<span class="chip" style="--c:' + col + '"><span class="cdot"></span>' + esc(n.node) + '<span class="cmeta">' + esc(cardDate(n)) + ' · ' + n.nEvents + ' ev</span></span>';
+      html +=
+        '<span class="chip" style="--c:' +
+        col +
+        '"><span class="cdot"></span>' +
+        esc(n.node) +
+        '<span class="cmeta">' +
+        esc(cardDate(n)) +
+        ' · ' +
+        (n.nEvents == null ? 'no event channel' : n.nEvents + ' ev') +
+        '</span></span>';
     });
     html += '</div></div>';
 
