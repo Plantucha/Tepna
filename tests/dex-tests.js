@@ -77778,6 +77778,228 @@
        licensed as a second observer by `dex-export.js:296-303`; `recording.validity.seams` is the
        box sidecar's placed count. A consumer reading one for the other reads the box's silence as a
        scan result that ran. */
+    group(
+      'OxyDex page — a refused stability fit omits its cards, Best and Worst read scored nights, an absent night breaks a trend line, HR Range is badged and graded on both ends (Tern batch 75, OX-R1)',
+      'oxydex-render · absence · badges',
+      function (T) {
+        var src = String((env.sources || {})['oxydex-render.js'] || '');
+        var bare = (env.OxyDex && env.OxyDex._bare) || null;
+        var OR = env.OxyRegistry || null;
+        T.ok('ANTI-VACUITY · the render source, the DSP `_bare` surface and the OxyDex registry reach this lane', src.length > 100000 && !!(bare && bare.linReg) && !!(OR && OR.badgeForLabel));
+        if (!src || !bare || !OR) return;
+        var ESC = null;
+        try {
+          var escMod = { exports: {} };
+          new Function('module', String((env.sources || {})['dex-escape.js'] || ''))(escMod);
+          ESC = escMod.exports && escMod.exports.escapeHTML;
+        } catch (_e) {}
+        function el() {
+          return { appendChild: function () {}, setAttribute: function () {}, addEventListener: function () {} };
+        }
+        var docStub = {
+          head: el(),
+          documentElement: el(),
+          body: el(),
+          getElementById: function () {
+            return null;
+          },
+          querySelector: function () {
+            return null;
+          },
+          querySelectorAll: function () {
+            return [];
+          },
+          createElement: el,
+          addEventListener: function () {}
+        };
+        var M = null;
+        try {
+          M = new Function(
+            'window',
+            'document',
+            'escHTML',
+            'DexClock',
+            '_gcSmooth',
+            '_gcWindow',
+            '_lineChartCache',
+            'smoothVals',
+            'sanitizeFname',
+            src + '\nreturn { lineChart: lineChart, oxyMnsOverview: oxyMnsOverview, nightDetail: nightDetail };'
+          )(
+            { OxyDex: { _bare: bare, setHooks: function () {} }, OxyRegistry: OR },
+            docStub,
+            ESC,
+            {
+              sortEventsByClock: function (a) {
+                return a.slice();
+              }
+            },
+            0,
+            0,
+            {},
+            function (v) {
+              return v.slice();
+            },
+            function (v) {
+              return String(v == null ? '' : v);
+            }
+          );
+        } catch (realmErr) {
+          T.ok('the render module loads in this realm', false, realmErr && realmErr.message);
+        }
+        if (!M) return;
+
+        // ── A1 · a refused fit ──
+        function night(date, score) {
+          return { date: date, stab: score === undefined ? null : { score: score } };
+        }
+        function cards(html) {
+          return (html.match(/<div class="m-label">(?:<span[^>]*><\/span>)?([^<]*)</g) || []).map(function (m) {
+            return m.replace(/^.*>/, '').replace(/<$/, '');
+          });
+        }
+        function unitOf(html, label) {
+          var i = html.indexOf(label + '</div>');
+          return i < 0 ? null : (/m-unit">([^<]*)</.exec(html.slice(i)) || [])[1];
+        }
+        function valOf(html, label) {
+          var i = html.indexOf(label + '</div>');
+          return i < 0 ? null : (/m-val[^>]*>([^<]*)</.exec(html.slice(i)) || [])[1];
+        }
+        var none = null,
+          noneErr = null;
+        try {
+          none = M.oxyMnsOverview([night('2026-11-03'), night('2026-11-02'), night('2026-11-01')]);
+        } catch (e1) {
+          noneErr = e1.message;
+        }
+        T.eq('fit · three nights with no stability score do not throw', noneErr, null);
+        none = none || '';
+        T.eq('fit · …and no card is drawn: no fit, no Best, no Worst', JSON.stringify(cards(none)), '[]');
+        T.ok(
+          'fit · …and the block says why the trend is absent',
+          none.indexOf('fewer than two nights carry a stability score') >= 0 && none.indexOf('data-refused="too-few-scored-nights"') >= 0,
+          none.slice(-220)
+        );
+        T.ok('fit · …with no direction glyph and no slope', !/📈|📉|➡|\/night/.test(none), none.slice(-220));
+        T.ok('fit · …and the block still opens its card for the rows that need no fit', none.indexOf('<div class="mns-card">') >= 0);
+
+        var one = M.oxyMnsOverview([night('2026-11-03'), night('2026-11-02', 71), night('2026-11-01')]);
+        T.eq('one score · the fit cards stay out, Best and Worst stay in', JSON.stringify(cards(one)), '["Best Night","Worst Night"]');
+        T.eq('one score · Best is the scored night', valOf(one, 'Best Night'), '2026-11-02');
+        T.eq('one score · Worst is the same night', valOf(one, 'Worst Night'), '2026-11-02');
+        T.eq('one score · Best says the population', unitOf(one, 'Best Night'), 'score 71 · one scored night');
+        T.eq('one score · Worst says the population', unitOf(one, 'Worst Night'), 'score 71 · one scored night');
+        T.ok('one score · no trend from one score', one.indexOf('data-refused="too-few-scored-nights"') >= 0);
+
+        // ── A2 · the extremes read the scored nights ──
+        var mixed = M.oxyMnsOverview([night('2026-11-04'), night('2026-11-03', 60), night('2026-11-02', 88), night('2026-11-01', 42)]);
+        T.eq('extremes · an unscored newest night is not Best', valOf(mixed, 'Best Night'), '2026-11-02');
+        T.eq('extremes · …and is not Worst', valOf(mixed, 'Worst Night'), '2026-11-01');
+        T.eq('extremes · Best prints its score with no population note', unitOf(mixed, 'Best Night'), 'score 88');
+        T.eq('extremes · Worst prints its score', unitOf(mixed, 'Worst Night'), 'score 42');
+        T.ok('extremes · no em dash score on either card', mixed.indexOf('score —') < 0);
+        T.eq('CONTROL · three scores draw all four cards', JSON.stringify(cards(mixed)), '["Best Night","Worst Night","Stability R²","Trend"]');
+        var fit = bare.linReg([60, 88, 42]);
+        T.eq('CONTROL · the Trend card prints the slope of the scored nights only', valOf(mixed, 'Trend'), String(fit.slope > 0 ? '+' + fit.slope : fit.slope));
+        T.eq('CONTROL · the R² card prints that fit', valOf(mixed, 'Stability R²'), String(fit.r2));
+        T.ok('CONTROL · a fitted block prints its trend line and no refusal', /mns-trend-icon/.test(mixed) && mixed.indexOf('data-refused') < 0);
+        var nonFinite = M.oxyMnsOverview([night('2026-11-03', NaN), night('2026-11-02', 50), night('2026-11-01', 70)]);
+        T.eq('extremes · a NaN score is not a scored night', JSON.stringify([valOf(nonFinite, 'Best Night'), valOf(nonFinite, 'Worst Night')]), '["2026-11-01","2026-11-02"]');
+
+        // ── A3 · an absent night breaks the line ──
+        function strokes(svg) {
+          return (svg.match(/<path d="[^"]*" fill="none"/g) || []).map(function (p) {
+            return /d="([^"]*)"/.exec(p)[1];
+          });
+        }
+        function fills(svg) {
+          return (svg.match(/<path d="[^"]*" fill="url/g) || []).map(function (p) {
+            return /d="([^"]*)"/.exec(p)[1];
+          });
+        }
+        function xs(d) {
+          // the anchor x of each `M`/`L`/curve end point
+          return (d.match(/(?:M|L|, )\s*(-?[\d.]+) (-?[\d.]+)(?= C| L| Z|$)/g) || []).map(function (m) {
+            return +/(-?[\d.]+) -?[\d.]+$/.exec(m)[1];
+          });
+        }
+        var D5 = ['2026-11-01', '2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05'];
+        var X = function (i) {
+          return 38 + (i / 4) * 404;
+        };
+        var gap = M.lineChart([{ label: 'S', color: '#0af', fill: true, values: [90, 91, null, 93, 94] }], D5, { noReverse: true, yMin: 80, yMax: 100 });
+        var gs = strokes(gap);
+        T.eq('gap · one absent night gives two strokes', gs.length, 2);
+        T.eq('gap · the first stroke ends at the night before the gap', JSON.stringify([xs(gs[0] || '')[0], xs(gs[0] || '').pop()]), JSON.stringify([X(0), X(1)]));
+        T.eq('gap · the second stroke starts at the night after it', JSON.stringify([xs(gs[1] || '')[0], xs(gs[1] || '').pop()]), JSON.stringify([X(3), X(4)]));
+        var gf = fills(gap);
+        T.eq('gap · the fill follows the same two runs', gf.length, 2);
+        // each fill closes down to the baseline at its own run's last night and back to its first
+        var closes = gf.map(function (d) {
+          var m = / L (-?[\d.]+) -?[\d.]+ L (-?[\d.]+) -?[\d.]+ Z$/.exec(d);
+          return m ? [+m[1], +m[2]] : null;
+        });
+        T.eq(
+          'gap · each fill closes at the ends of its own run, never across the absent night',
+          JSON.stringify(closes),
+          JSON.stringify([
+            [X(1), X(0)],
+            [X(4), X(3)]
+          ])
+        );
+        T.ok('gap · no dot at the absent night', gap.indexOf('cx="' + X(2) + '"') < 0);
+        T.ok('gap · the axis keeps the date of the absent night', gap.indexOf('>' + bare.shortDate('2026-11-03') + '<') >= 0, bare.shortDate('2026-11-03'));
+        var full = M.lineChart([{ label: 'S', color: '#0af', fill: true, values: [90, 91, 92, 93, 94] }], D5, { noReverse: true, yMin: 80, yMax: 100 });
+        T.eq('CONTROL · five measured nights give one stroke and one fill', JSON.stringify([strokes(full).length, fills(full).length]), '[1,1]');
+        var lone = M.lineChart([{ label: 'S', color: '#0af', fill: true, values: [90, null, 92, null, 94] }], D5, { noReverse: true, yMin: 80, yMax: 100 });
+        T.eq('gap · three isolated nights draw no stroke and no fill', JSON.stringify([strokes(lone).length, fills(lone).length]), '[0,0]');
+        T.eq('gap · …and one dot each', (lone.match(/<circle/g) || []).length, 3);
+        var D16 = [],
+          V16 = [];
+        for (var di = 0; di < 16; di++) {
+          D16.push('2026-11-' + (di < 9 ? '0' : '') + (di + 1));
+          V16.push(di === 1 || di === 3 ? null : 90);
+        }
+        var crowded = M.lineChart([{ label: 'S', color: '#0af', values: V16 }], D16, { noReverse: true, yMin: 80, yMax: 100 });
+        var x2 = 38 + (2 / 15) * 404;
+        T.ok('gap · on a crowded chart an isolated night still gets its dot', crowded.indexOf('cx="' + x2 + '"') >= 0, 'x ' + x2);
+        var dashed = M.lineChart([{ label: 'S', color: '#0af', dashed: true, values: [90, 91, null, 93, 94] }], D5, { noReverse: true, yMin: 80, yMax: 100 });
+        T.eq('gap · a dashed series breaks too', strokes(dashed).length, 2);
+
+        // ── A5 · HR Range ──
+        function hrCard(stats) {
+          var h = M.nightDetail({ date: '2026-11-01', stats: stats, spikes: [] }, 0);
+          var i = h.indexOf('HR Range</div>');
+          if (i < 0) return null;
+          var open = h.lastIndexOf('<div class="metric ', i);
+          return h.slice(open, h.indexOf('m-unit', i));
+        }
+        var base = { durationMin: 421, meanSpo2: 96, minSpo2: 91, maxSpo2: 99, t95pct: 2, t90pct: 0.4, meanHr: 58, spo2Std: 1.2 };
+        function st(minHr, maxHr) {
+          var o = {};
+          for (var k in base) o[k] = base[k];
+          o.minHr = minHr;
+          o.maxHr = maxHr;
+          return o;
+        }
+        var both = hrCard(st(48, 102)) || '';
+        var want = OR.badgeForLabel('Max HR', false);
+        T.ok('ANTI-VACUITY · the registry grades Max HR, and holds no badge for the label HR Range', /ev-measured/.test(want) && OR.badgeForLabel('HR Range', true) === '');
+        T.ok('HR Range · the card carries the disc of its two ends', both.indexOf('<div class="m-label">' + want + 'HR Range</div>') >= 0, both.slice(0, 260));
+        T.eq('HR Range · both ends measured, max above 95, is warn', (/^<div class="metric metric-primary ([a-z]*)"/.exec(both) || [])[1], 'warn');
+        T.ok('HR Range · …and prints both ends', both.indexOf('>48–102<') >= 0);
+        var calm = hrCard(st(48, 90)) || '';
+        T.eq('CONTROL · a max of 90 is neutral', (/^<div class="metric metric-primary ([a-z]*)"/.exec(calm) || [])[1], '');
+        var noMin = hrCard(st(null, 102)) || '';
+        T.ok('HR Range · with the low end absent the value is an em dash', noMin.indexOf('>—<') >= 0, noMin.slice(-120));
+        T.eq('HR Range · …and the em dash takes no warn class', (/^<div class="metric metric-primary ([a-z]*)"/.exec(noMin) || [])[1], '');
+        T.ok('HR Range · …on the value cell too', /class="m-val "/.test(noMin), noMin.slice(-120));
+        var noMax = hrCard(st(48, undefined)) || '';
+        T.eq('HR Range · with the high end absent the card is neutral', (/^<div class="metric metric-primary ([a-z]*)"/.exec(noMax) || [])[1], '');
+      }
+    );
+
     group('SEAM-SIDECAR-NODE-COVERAGE §6.1 — the OxyDex export states its seam-sidecar channel as UNKNOWN', 'oxydex-dsp · clock-contract · absence · §∅', function (T) {
       var O = env.OxyDex;
       T.ok('OxyDex namespace co-loaded (env.OxyDex.compute)', !!(O && typeof O.compute === 'function'));

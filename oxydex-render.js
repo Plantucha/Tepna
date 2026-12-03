@@ -596,13 +596,22 @@ function lineChart(series, xLabels, opts) {
     });
     if (!validPts.length) return;
 
-    var linePath = _smoothPath(validPts);
-
-    // gradient area fill
-    if (s.fill) {
-      var apath = linePath + ' L ' + validPts[validPts.length - 1][0] + ' ' + (PT + cH) + ' L ' + validPts[0][0] + ' ' + (PT + cH) + ' Z';
-      svg += '<path d="' + apath + '" fill="url(#lg' + uid + '-' + si + ')"/>';
-    }
+    /* §∅ — AN ABSENT NIGHT BREAKS THE LINE. This drew ONE path and ONE fill through `validPts`, so a
+       night with no value sat under a stroke that joined its two neighbours, and the chart read as a
+       measured trend across it. The points now split into runs at each absent value, as
+       `nightTraceSvg` splits its trace, and the fill follows the same runs. The x axis is built from
+       `xLabels`, so the absent night keeps its date. */
+    var runs = [];
+    var run = [];
+    pts.forEach(function (p) {
+      if (p === null) {
+        if (run.length) runs.push(run);
+        run = [];
+      } else {
+        run.push(p);
+      }
+    });
+    if (run.length) runs.push(run);
 
     // line stroke with draw-in animation.
     // pathLength="1" normalizes the dash math to the path's own length, so the
@@ -614,11 +623,24 @@ function lineChart(series, xLabels, opts) {
       : ' pathLength="1" stroke-dasharray="1" stroke-dashoffset="1">' +
         '<animate attributeName="stroke-dashoffset" from="1" to="0" dur="0.8s" calcMode="spline" keySplines="0.4 0 0.2 1" fill="freeze"/>' +
         '</path>';
-    if (s.dashed) {
-      svg += '<path d="' + linePath + '" fill="none" stroke="' + s.color + '" stroke-width="2" ' + dash + ' stroke-linejoin="round" stroke-linecap="round"/>';
-    } else {
-      svg += '<path d="' + linePath + '" fill="none" stroke="' + s.color + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"' + drawAnim;
-    }
+    runs.forEach(function (rp) {
+      // A run of one night has no segment to stroke. Its dot below is its whole mark.
+      if (rp.length < 2) {
+        if (n > 14) svg += '<circle cx="' + rp[0][0] + '" cy="' + rp[0][1] + '" r="2.5" fill="' + C.bg + '" stroke="' + s.color + '" stroke-width="1.5"/>';
+        return;
+      }
+      var linePath = _smoothPath(rp);
+      // gradient area fill
+      if (s.fill) {
+        var apath = linePath + ' L ' + rp[rp.length - 1][0] + ' ' + (PT + cH) + ' L ' + rp[0][0] + ' ' + (PT + cH) + ' Z';
+        svg += '<path d="' + apath + '" fill="url(#lg' + uid + '-' + si + ')"/>';
+      }
+      if (s.dashed) {
+        svg += '<path d="' + linePath + '" fill="none" stroke="' + s.color + '" stroke-width="2" ' + dash + ' stroke-linejoin="round" stroke-linecap="round"/>';
+      } else {
+        svg += '<path d="' + linePath + '" fill="none" stroke="' + s.color + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"' + drawAnim;
+      }
+    });
 
     // endpoint dot + last-value annotation (HRV signature "96.2" style)
     var last = validPts[validPts.length - 1];
@@ -921,6 +943,62 @@ function spikeTimeline(nights) {
 // always-good) shipped green.
 function oxySpo2NightCV(sd, mean) {
   return +((sd / mean) * 100).toFixed(2);
+}
+
+/* The stability overview of the Multi-Night Summary: Best, Worst, the fit and the trend line.
+   HOISTED out of `renderAll` so a test calls it with a night list and reads the string. `nights` is
+   the page's list, newest first. Returns the opening of the `.mns-card` block; `renderAll` closes it. */
+function oxyMnsOverview(nights) {
+  var h = '';
+  /* §∅ — THE FIT AND THE TWO EXTREMES READ THE SCORED NIGHTS ONLY. `linReg` refuses under two
+     scores and returns `null`; this block read `lr.slope` with no guard, so three nights with no
+     stability score replaced the whole page with a Render Error. Each reduction also kept its
+     first operand unless BOTH nights carried a score, so an unscored newest night became Best
+     (green) and Worst (red). A refused fit now omits the two fit cards and says why. With no
+     scored night the page omits Best and Worst, and with one it says so. */
+  var mnsScored = nights.filter(function (n) {
+    return n.stab && n.stab.score != null && isFinite(n.stab.score);
+  });
+  var stabs = mnsScored.map(function (n) {
+    return n.stab.score;
+  });
+  var lr = linReg(stabs);
+  var bestNight = mnsScored.length
+    ? mnsScored.reduce(function (a, b) {
+        return b.stab.score > a.stab.score ? b : a;
+      })
+    : null;
+  var worstNight = mnsScored.length
+    ? mnsScored.reduce(function (a, b) {
+        return b.stab.score < a.stab.score ? b : a;
+      })
+    : null;
+  var mnsOne = mnsScored.length === 1 ? ' · one scored night' : '';
+  h += '<div class="sec-label">Multi-Night Summary</div>';
+  h += '<div class="mns-card">';
+  // ── Row 1: Best/Worst/R²/Trend ──────────────────────────────
+  h += '<div class="mns-row-label">Stability overview</div>';
+  h +=
+    '<div class="grid">' +
+    (bestNight ? metric('Best Night', bestNight.date, 'score ' + bestNight.stab.score + mnsOne, 'good') : '') +
+    (worstNight ? metric('Worst Night', worstNight.date, 'score ' + worstNight.stab.score + mnsOne, 'bad') : '') +
+    (lr ? metric('Stability R²', lr.r2, 'regression fit', '') + metric('Trend', lr.slope > 0 ? '+' + lr.slope : lr.slope, 'pts/night', lr.slope > 0 ? 'good' : lr.slope > -1 ? 'warn' : 'bad') : '') +
+    '</div>';
+  if (lr) {
+    var trend = lr.slope > 0.5 ? '📈 Improving (+' + lr.slope + '/night)' : lr.slope < -0.5 ? '📉 Declining (' + lr.slope + '/night)' : '➡ Stable (' + lr.slope + '/night)';
+    h +=
+      '<div class="mns-trend-pill">' +
+      '<span class="mns-trend-icon">' +
+      (lr.slope > 0.5 ? '📈' : lr.slope < -0.5 ? '📉' : '➡') +
+      '</span>' +
+      '<span class="mns-trend-txt">' +
+      trend +
+      '</span>' +
+      '</div>';
+  } else {
+    h += '<div class="mns-trend-pill mns-trend-refused" data-refused="too-few-scored-nights"><span class="mns-trend-txt">No trend: fewer than two nights carry a stability score</span></div>';
+  }
+  return h;
 }
 
 function renderAll() {
@@ -1728,47 +1806,7 @@ function renderAll() {
       // Built here but rendered AFTER Spike Timeline (per user request) — captured into a variable.
       var _mnsHtml = '';
       if (nights.length >= 3) {
-        var stabs = nights
-          .map(function (n) {
-            return n.stab ? n.stab.score : null;
-          })
-          .filter(function (v) {
-            return v !== null;
-          });
-        var lr = linReg(stabs);
-        var bestNight =
-          nights.length > 1
-            ? nights.reduce(function (a, b) {
-                return b.stab && a.stab && b.stab.score != null && a.stab.score != null && b.stab.score > a.stab.score ? b : a;
-              })
-            : nights[0];
-        var worstNight =
-          nights.length > 1
-            ? nights.reduce(function (a, b) {
-                return b.stab && a.stab && b.stab.score != null && a.stab.score != null && b.stab.score < a.stab.score ? b : a;
-              })
-            : nights[0];
-        var trend = lr.slope > 0.5 ? '📈 Improving (+' + lr.slope + '/night)' : lr.slope < -0.5 ? '📉 Declining (' + lr.slope + '/night)' : '➡ Stable (' + lr.slope + '/night)';
-        _mnsHtml += '<div class="sec-label">Multi-Night Summary</div>';
-        _mnsHtml += '<div class="mns-card">';
-        // ── Row 1: Best/Worst/R²/Trend ──────────────────────────────
-        _mnsHtml += '<div class="mns-row-label">Stability overview</div>';
-        _mnsHtml +=
-          '<div class="grid">' +
-          metric('Best Night', bestNight.date, 'score ' + (bestNight.stab && bestNight.stab.score != null ? bestNight.stab.score : '—'), 'good') +
-          metric('Worst Night', worstNight.date, 'score ' + (worstNight.stab && worstNight.stab.score != null ? worstNight.stab.score : '—'), 'bad') +
-          metric('Stability R²', lr.r2, 'regression fit', '') +
-          metric('Trend', lr.slope > 0 ? '+' + lr.slope : lr.slope, 'pts/night', lr.slope > 0 ? 'good' : lr.slope > -1 ? 'warn' : 'bad') +
-          '</div>';
-        _mnsHtml +=
-          '<div class="mns-trend-pill">' +
-          '<span class="mns-trend-icon">' +
-          (lr.slope > 0.5 ? '📈' : lr.slope < -0.5 ? '📉' : '➡') +
-          '</span>' +
-          '<span class="mns-trend-txt">' +
-          trend +
-          '</span>' +
-          '</div>';
+        _mnsHtml += oxyMnsOverview(nights);
 
         // v20.3 Tier 4 longitudinal metrics — always runs since we're inside nights.length>=3
         {
@@ -1835,7 +1873,8 @@ function renderAll() {
                 return v.y;
               })
             );
-            t4html += metric('PB Trend', pbLr.slope > 0 ? '+' + pbLr.slope : pbLr.slope, 'episodes/night', pbLr.slope < 0 ? 'good' : pbLr.slope < 1 ? 'warn' : 'bad');
+            // §∅ — an absent episode count makes `linReg` refuse; no fit, no card.
+            if (pbLr) t4html += metric('PB Trend', pbLr.slope > 0 ? '+' + pbLr.slope : pbLr.slope, 'episodes/night', pbLr.slope < 0 ? 'good' : pbLr.slope < 1 ? 'warn' : 'bad');
           }
           // Worst-night recurrence
           /* §∅ — the NUMERATOR excluded nights with no stability score and the DENOMINATOR kept
@@ -1886,7 +1925,7 @@ function renderAll() {
                 return v.y;
               })
             );
-            t4html += metric('SOL Trend', solLr.slope > 0 ? '+' + solLr.slope : solLr.slope, 'min/night', solLr.slope < 0 ? 'good' : solLr.slope < 2 ? 'warn' : 'bad');
+            if (solLr) t4html += metric('SOL Trend', solLr.slope > 0 ? '+' + solLr.slope : solLr.slope, 'min/night', solLr.slope < 0 ? 'good' : solLr.slope < 2 ? 'warn' : 'bad');
           }
           if (t4html) {
             _mnsHtml += '<div class="mns-divider"></div>';
@@ -4117,9 +4156,14 @@ function nightDetail(n, idx) {
       'HR Range',
       s.minHr == null || s.maxHr == null ? '—' : s.minHr + '–' + s.maxHr,
       'bpm',
-      sev(s.maxHr, function (v) {
-        return v > 95 ? 'warn' : '';
-      })
+      // §∅ — the class needs BOTH ends: with one end absent the value is an em dash, and a warn
+      // class on an em dash grades a range nobody measured.
+      s.minHr == null || s.maxHr == null ? '' : s.maxHr > 95 ? 'warn' : '',
+      undefined,
+      undefined,
+      // §🎫 — `HR Range` is a recording-fact label to the registry (`_META_DENY`), so it drew no disc
+      // over two measured readings. It wears the disc of its ends, `minHr`/`maxHr`: both `measured`.
+      'Max HR'
     ) +
     '</div>';
 
@@ -4482,7 +4526,7 @@ function nzv(v, suffix) {
 function sev(v, fn) {
   return v == null ? '' : fn(v); // '' → ssKPI/metric fall back to their neutral class
 }
-function metric(label, value, unit, cls, tier, extraAttr) {
+function metric(label, value, unit, cls, tier, extraAttr, badgeLabel) {
   var tc = tier || 'primary';
   var wc = tc === 'hero' ? 'metric-hero' : tc === 'secondary' ? 'metric-secondary' : tc === 'research' ? 'metric-research' : 'metric-primary';
   return (
@@ -4494,7 +4538,7 @@ function metric(label, value, unit, cls, tier, extraAttr) {
     tc +
     '">' +
     '<div class="m-label">' +
-    evBadge(label) +
+    evBadge(badgeLabel || label) +
     label +
     '</div>' +
     '<div class="m-val ' +
