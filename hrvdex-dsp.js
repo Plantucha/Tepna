@@ -162,6 +162,7 @@
   const _hasStress = (x) => Number.isFinite(x._stress);
   const _hasPnn50 = (x) => Number.isFinite(x._pnn50);
   const _hasAri = (x) => Number.isFinite(x.d_ari);
+  const _hasVo2 = (x) => x.d_vo2_hrv > 0;
 
   // PURE summary-CSV parser (Phase-9, SIGNAL-ADAPTER-FOLLOWUPS §4): READING split from
   // COMMITTING. Returns the parsed per-measurement rows ({_tMs, _rmssd, _sdnn, …}) with
@@ -1059,9 +1060,14 @@
       r.d_vo2_hrv = !isNaN(r.d_vo2_base) ? r.d_vo2_base * rmssd_adj : NaN;
       // 7-day rolling VO2max mean
       // v2.9 date-keyed, SPAN-BOUNDED since the row cited in `_dayWindow`
-      const _vo2win7 = _dayWindow(arr, i, 7);
+      /* L2 (Tern batch 119) — the one `_dayWindow` caller with no `carries` test. The window keeps
+         the LATEST row of each day, so a blank later session on a day hid that day's measured VO2.
+         `_hasVo2` makes the window keep the row that carries a reading, as every sibling does, and
+         `d_vo2_roll7_n` publishes the count of readings behind the mean (null when none). */
+      const _vo2win7 = _dayWindow(arr, i, 7, _hasVo2);
       const vo2_win = _vo2win7.map((x) => x.d_vo2_hrv).filter((v) => !isNaN(v) && v > 0);
       r.d_vo2_roll7 = vo2_win.length >= 3 ? vo2_win.reduce((a, b) => a + b, 0) / vo2_win.length : NaN;
+      r.d_vo2_roll7_n = vo2_win.length ? vo2_win.length : null;
       // VO2max fitness category for age 49 male
       // <35 Poor, 35-40 Fair, 41-44 Good, 45-49 Excellent, ≥50 Superior
       r.d_vo2_cat = isNaN(r.d_vo2_hrv) ? '—' : _ui.calcVo2Cat(r.d_vo2_hrv, _p.age, _p.sex);
@@ -1190,18 +1196,29 @@
       const meanSDNN7 = sdnn7.length ? sdnn7.reduce((a, b) => a + b, 0) / sdnn7.length : NaN;
       const stdSDNN7 = sdnn7.length > 1 ? std(sdnn7) : NaN;
       r.d_sdnn_z = r._sdnn > 0 && stdSDNN7 > 0 ? (r._sdnn - meanSDNN7) / stdSDNN7 : NaN; // Finding 1: an absent-SDNN row has no z (guard the row's OWN value, not just the baseline)
+      // L3 (Tern batch 119) — the count of measured SDNN days behind the z, in the shape of `d_rmssd7_n`
+      r.d_sdnn7_n = sdnn7.length ? sdnn7.length : null;
 
       // Stress autocorrelation lag-1 (14-day window)
       // v2.9 date-keyed, SPAN-BOUNDED since the row cited in `_dayWindow`
       const _win14ac = _dayWindow(arr, i, 14, _hasStress);
       const ac_raw = _win14ac.map((x) => x._stress);
+      /* L1 (Tern batch 119) — LAG-1 IS ONE CALENDAR DAY, NOT ONE LIST POSITION. `_dayWindow` keeps
+         no placeholder for a day with no row, so a table with a gap paired Monday with Wednesday and
+         published a lag-2 value under the lag-1 name. A pair now needs two rows whose UTC days are
+         exactly one apart; `d_stress_ac_n` publishes the pairs behind the coefficient (null when none). */
+      const ac_day = _win14ac.map((x) => (isFinite(x._tMs) ? Math.floor(x._tMs / 86400000) : null));
       const ac_pairs = [];
       for (let j = 0; j < ac_raw.length - 1; j++) {
         /* §∅ — the same coercion in the 14-day autocorrelation: `!isNaN(null)` admitted absent days
            as 0, so a run of them correlated fabricated zeros against each other. A pair is used
            only when BOTH days actually carry a reading. */
+        const d0 = ac_day[j];
+        const d1 = ac_day[j + 1];
+        if (d0 == null || d1 == null || d1 - d0 !== 1) continue;
         if (Number.isFinite(ac_raw[j]) && Number.isFinite(ac_raw[j + 1])) ac_pairs.push([ac_raw[j], ac_raw[j + 1]]);
       }
+      r.d_stress_ac_n = ac_pairs.length ? ac_pairs.length : null;
       r.d_stress_ac =
         ac_pairs.length > 3
           ? pearsonCorr(
@@ -1215,6 +1232,8 @@
         const win_dates = pnn50rows7.map((x) => x._tMs / 86400000);
         r.d_pnn50_slope = linRegSlope(win_dates, pnn507);
       } else r.d_pnn50_slope = NaN;
+      // L3 (Tern batch 119) — the count of measured pNN50 days behind the slope
+      r.d_pnn50_7_n = pnn507.length ? pnn507.length : null;
 
       // v2.9 date-keyed, SPAN-BOUNDED since the row cited in `_dayWindow`
       const rmssdRows14 = _dayWindow(arr, i, 14, _hasRmssd).filter(_hasRmssd);

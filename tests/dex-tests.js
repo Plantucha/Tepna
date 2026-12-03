@@ -69201,6 +69201,105 @@
       T.ok('the debt coverage count is a TABLE_COLS column', /key: 'd_recovery_debt_n'/.test(rnd));
     });
 
+    group('HRVDex trend windows — lag-1 is one calendar day, and every trend carries its count (Tern batch 119, HT-1)', 'hrvdex-dsp · absence · coverage · trend', function (T) {
+      var M = env.HRVDex;
+      var D = (M && M._bare) || M;
+      if (!D || typeof D.computeDerived !== 'function') {
+        T.skip('computeDerived available', 'HRVDex not co-loaded');
+        return;
+      }
+      /* Shrike `ABS-hrvdex-trend-baseline` L1–L3. L1: the Stress autocorrelation paired list
+         neighbours, and `_dayWindow` keeps no placeholder for a missing day, so a gap published a
+         lag-2 value as lag-1. L2: the VO2 window had no `carries` test, so a blank later session hid
+         the day's measured VO2. L3: the SDNN z and the pNN50 slope published with no count. */
+      var DAY = 86400000;
+      var D0 = Date.UTC(2026, 0, 1, 8, 0, 0);
+      var rows = function (specs) {
+        return specs.map(function (s) {
+          var r = { _hr: 62, _meanRR: 968, _sdnn: 54, _rmssd: 50, _pnn50: 18, _stress: 3, _tMs: D0 + s.d * DAY + (s.h || 0) * 3600000 };
+          ['rmssd', 'sdnn', 'pnn50', 'stress'].forEach(function (k) {
+            if (s[k] != null) r['_' + k] = s[k];
+          });
+          (s.blank || '').split(' ').forEach(function (k) {
+            if (k) r['_' + k] = null;
+          });
+          return r;
+        });
+      };
+      var derive = function (arr) {
+        var saved = M.allRows;
+        try {
+          M.allRows = arr;
+          D.computeDerived();
+        } finally {
+          M.allRows = saved;
+        }
+        return arr;
+      };
+      var pearson = function (a, b) {
+        var n = a.length,
+          ma = 0,
+          mb = 0;
+        for (var i = 0; i < n; i++) {
+          ma += a[i] / n;
+          mb += b[i] / n;
+        }
+        var sab = 0,
+          saa = 0,
+          sbb = 0;
+        for (var j = 0; j < n; j++) {
+          sab += (a[j] - ma) * (b[j] - mb);
+          saa += (a[j] - ma) * (a[j] - ma);
+          sbb += (b[j] - mb) * (b[j] - mb);
+        }
+        return sab / Math.sqrt(saa * sbb);
+      };
+
+      /* ── L1 · a pair is two rows ONE calendar day apart ─────────────────────────────────────── */
+      var sv = [1, 3, 2, 5, null, 4, 6, 2, 7];
+      var specs = [];
+      for (var d = 0; d < sv.length; d++) if (sv[d] != null) specs.push({ d: d, stress: sv[d] });
+      var gap = derive(rows(specs));
+      var last = gap[gap.length - 1];
+      T.eq('L1: a table with a missing day pairs only adjacent days (6 pairs, not 7)', last.d_stress_ac_n, 6);
+      var a = [1, 3, 2, 4, 6, 2],
+        b = [3, 2, 5, 6, 2, 7];
+      T.ok('…and the coefficient is the lag-1 one over those pairs', Math.abs(last.d_stress_ac - pearson(a, b)) < 1e-9, 'got ' + last.d_stress_ac + ' want ' + pearson(a, b));
+      var full = [];
+      for (var e = 0; e < 9; e++) full.push({ d: e, stress: [1, 3, 2, 5, 4, 4, 6, 2, 7][e] });
+      T.eq('CONTROL · nine adjacent days give eight pairs', derive(rows(full))[8].d_stress_ac_n, 8);
+      var none = derive(
+        rows([
+          { d: 0, blank: 'stress' },
+          { d: 1, blank: 'stress' }
+        ])
+      );
+      T.eq('a window with no pair has a null count, never 0', none[1].d_stress_ac_n, null);
+
+      /* ── L2 · the VO2 window keeps the row of a day that carries a VO2 ───────────────────────── */
+      var vo = derive(rows([{ d: 0 }, { d: 1 }, { d: 2 }, { d: 2, h: 1, blank: 'hr rmssd' }]));
+      T.ok('CONTROL · the blank evening row has no VO2 of its own', !(vo[3].d_vo2_hrv > 0), 'got ' + vo[3].d_vo2_hrv);
+      T.eq('L2: the 7-day VO2 mean keeps the morning reading under a blank evening session', vo[3].d_vo2_roll7_n, 3);
+      T.ok('…so the mean publishes over three readings', isFinite(vo[3].d_vo2_roll7), 'got ' + vo[3].d_vo2_roll7);
+      var vo0 = derive(rows([{ d: 0, blank: 'hr rmssd' }]));
+      T.eq('a VO2 window with no reading has a null count', vo0[0].d_vo2_roll7_n, null);
+
+      /* ── L3 · the SDNN z and the pNN50 slope carry their counts ─────────────────────────────── */
+      var c3 = derive(
+        rows([
+          { d: 0, sdnn: 40 },
+          { d: 1, blank: 'sdnn pnn50' },
+          { d: 2, sdnn: 60, pnn50: 10 },
+          { d: 3, sdnn: 50, pnn50: 30 }
+        ])
+      );
+      T.eq('L3: the SDNN z names its three measured days', c3[3].d_sdnn7_n, 3);
+      T.eq('…and the pNN50 slope names its three measured days', c3[3].d_pnn50_7_n, 3);
+      var c0 = derive(rows([{ d: 0, blank: 'sdnn pnn50' }]));
+      T.eq('a window with no SDNN has a null count', c0[0].d_sdnn7_n, null);
+      T.eq('…and so does one with no pNN50', c0[0].d_pnn50_7_n, null);
+    });
+
     /* ════ ∅ THE BAEVSKY AP RESTED ON FIVE NUMBERS NOBODY ENTERED ════════════════════════════
        Residue row 2026-11-28-hrvdex-baevsky-ap-from-population-defaults. Two of the seven terms are
        measured — heart rate from the recording, and that is all. The other five come from the
@@ -69492,8 +69591,10 @@
          reproduced its old literal, so the new column is the whole delta and n is 4 in all 21.
          65 → 67 (Tern batch 54, HV-1): d_rmssd7_n and d_recovery_debt_n, the counts of measured
          readings behind the Recovery Index with its two rolling rMSSD columns, and behind the
-         recovery debt. Each digest that holds a finite count gained it and nothing else. */
-      T.eq('computeDerived still produces 67 derived columns', produced.length, 67);
+         recovery debt. Each digest that holds a finite count gained it and nothing else.
+         67 → 71 (Tern batch 119, HT-1): d_sdnn7_n, d_pnn50_7_n, d_stress_ac_n and d_vo2_roll7_n,
+         the counts behind the SDNN z, the pNN50 slope, the Stress lag-1 and the VO2 7-day mean. */
+      T.eq('computeDerived still produces 71 derived columns', produced.length, 71);
     });
 
     group('HRVDex recovery debt — a window with no measured ARI day is absent, not 0 (residue 2026-11-08)', 'hrvdex-dsp · absence · known-answer', function (T) {
@@ -70157,28 +70258,31 @@
         }
         return n2 + '/' + Math.round(s * 1e6) / 1e6;
       };
+      /* HT-1 (Tern batch 119): every digest gained the new counts d_sdnn7_n, d_pnn50_7_n,
+         d_stress_ac_n and d_vo2_roll7_n where they are finite, and nothing else. With those four
+         columns excluded, all 21 digests reproduce their old literals. */
       var DIGESTS = [
-        ['_hr', '50/1542.61639'], // ∅ 49 → 48: d_ortho now refuses a 0 bpm HR; the checksum is unchanged, so nothing else moved
-        ['_meanRR', '49/648.082438'],
-        ['_sdnn', '47/1548.039731'], // d_sd2 was a finite 0, so the sum holds and the count drops by one
-        ['_rmssd', '43/1456.605837'], // §∅ unit shrabs: an absent rMSSD now drops d_vo2_hrv and d_vo2_roll7 too
-        ['_mxdmn', '54/1625.09515'],
-        ['_pnn50', '54/2111.436466'],
-        ['_amo50', '54/1625.756307'],
-        ['_mode', '54/1625.756307'],
-        ['_totalPow', '51/1547.899399'],
-        ['_hf', '46/670.657608'],
-        ['_lf', '48/1610.406149'],
-        ['_vlf', '52/1618.49236'],
-        ['_stress', '47/1574.956881'],
-        ['_energy', '46/1668.635281'],
-        ['_focus', '48/1672.970349'],
-        ['_sns', '48/1670.314502'],
-        ['_psns', '47/1668.363304'],
-        ['_coherence', '46/1571.211306'],
-        ['_hrv', '55/1676.743149'],
-        ['_cv', '55/1676.743149'],
-        ['_spanMin', '55/1676.743149']
+        ['_hr', '53/1553.61639'], // ∅ 49 → 48: d_ortho now refuses a 0 bpm HR; the checksum is unchanged, so nothing else moved
+        ['_meanRR', '53/663.082438'],
+        ['_sdnn', '50/1559.039731'], // d_sd2 was a finite 0, so the sum holds and the count drops by one
+        ['_rmssd', '46/1467.605837'], // §∅ unit shrabs: an absent rMSSD now drops d_vo2_hrv and d_vo2_roll7 too
+        ['_mxdmn', '58/1640.09515'],
+        ['_pnn50', '58/2126.436466'],
+        ['_amo50', '58/1640.756307'],
+        ['_mode', '58/1640.756307'],
+        ['_totalPow', '55/1562.899399'],
+        ['_hf', '50/685.657608'],
+        ['_lf', '52/1625.406149'],
+        ['_vlf', '56/1633.49236'],
+        ['_stress', '51/1589.956881'],
+        ['_energy', '50/1683.635281'],
+        ['_focus', '52/1687.970349'],
+        ['_sns', '52/1685.314502'],
+        ['_psns', '51/1683.363304'],
+        ['_coherence', '50/1586.211306'],
+        ['_hrv', '59/1691.743149'],
+        ['_cv', '59/1691.743149'],
+        ['_spanMin', '59/1691.743149']
       ];
       for (var q = 0; q < DIGESTS.length; q++) {
         T.eq('absent ' + DIGESTS[q][0] + ' → the surviving columns still compute the same values', digest(DIGESTS[q][0]), DIGESTS[q][1]);
