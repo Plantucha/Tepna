@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="aa076868d9a1" data-compute-hash="7cc96acdc275"><head>
+<html lang="en" data-manifest-hash="6bee17b0a7e8" data-compute-hash="bbc398f16672"><head>
 <!--
   Data Unifier.html — Tepna
   Copyright 2026 Michal Planicka
@@ -14,7 +14,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+XfsGHrBOQosgl6jE5ToCMsBQqgR7li7I6SY0UybCEE=' 'sha256-+jd72VP7peyVEoVKj6AiEwpX2oDQdhT0ibPAcHotGo8=' 'sha256-/SfKtxqOiP/aaDoMhGp8WPctCfHqaXlHjf0y8vZHOAw=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-1nkKWh1+leJ08pzVWA7c34groozFTLEMW/WiJhXffM0=' 'sha256-1yq0o/X9ZTvX1xawfCvjN3x1ibBczUdWmwD+8VwLQ7A=' 'sha256-2c3velFfSLNAC5jrCyn6cBTvi048ZOdXnJBmosvpvTE=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6vRsd8wVQoTSJKZCJmwjUOk0mO0dhv4yfkPzZA204MI=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-FUVU7Y1r3+KOeE96M26NSxydq1r+PINO6+V5WF1ciiM=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-GxKS1kDdGS9ahv8SnzOBcd7Jp7r6MuvRZajqVM3eZIc=' 'sha256-Hr7rLm558RP+rv1vT2DNajF+JCcsdVixUT5GJ5B5ot0=' 'sha256-IUiWAG/urJxXLAvi4o8p6WyIGtD2O8NmPGBBP1KiGI8=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-Rvr0MbtRxWaeEoFxtupMNSDrKLW+P5I8Lccx3cYaV1c=' 'sha256-SFj5wC68ZQmkS155ukbhQj+8TsDIC1KmFS4L8GwoRwo=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-VwGqHWLSbaEDNL4p+AGh+MW4SneiHEn07RjprPzHgDU=' 'sha256-XhoVrB9BEhIhXlJd1jwCh7RHO4FOkVbzNeegg72RUoo=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-cumr3An7W+Q6iJlTfa/0x/W0WcDr47x/lyahofIzqPo=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lcm1xhl0+Lp5IehOhQQZBhxLp95vDFjIR865XoXVAzQ=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-q+9Pi8P82VAsmuUsUZSYpk/lZhxNb3pOE67DCzZzKTA=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-sXS+F5AgpDYCMfplVFt9gWL4+aAE6RDiXruikDilhhM=' 'sha256-voG5FOxK9EscA+uaXp7M2jU1JtX/IItWxJB4xuUEhEg=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-y69LponRqaqJ2+G/xvG6q2X7Xo483ae16eWXkE0WLsw=' 'sha256-yhnfNUt+wYT4FTwZpxZGKOrkEDCRpPpXVZQwABg4wB0='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+XfsGHrBOQosgl6jE5ToCMsBQqgR7li7I6SY0UybCEE=' 'sha256-/SfKtxqOiP/aaDoMhGp8WPctCfHqaXlHjf0y8vZHOAw=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-/pkHuM9hRMRMvVtxCx01ksyFJtfqrQ4Q7xGmVXeYjv8=' 'sha256-1nkKWh1+leJ08pzVWA7c34groozFTLEMW/WiJhXffM0=' 'sha256-1yq0o/X9ZTvX1xawfCvjN3x1ibBczUdWmwD+8VwLQ7A=' 'sha256-2c3velFfSLNAC5jrCyn6cBTvi048ZOdXnJBmosvpvTE=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6vRsd8wVQoTSJKZCJmwjUOk0mO0dhv4yfkPzZA204MI=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-FUVU7Y1r3+KOeE96M26NSxydq1r+PINO6+V5WF1ciiM=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-GxKS1kDdGS9ahv8SnzOBcd7Jp7r6MuvRZajqVM3eZIc=' 'sha256-Hr7rLm558RP+rv1vT2DNajF+JCcsdVixUT5GJ5B5ot0=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-Rvr0MbtRxWaeEoFxtupMNSDrKLW+P5I8Lccx3cYaV1c=' 'sha256-SFj5wC68ZQmkS155ukbhQj+8TsDIC1KmFS4L8GwoRwo=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-VwGqHWLSbaEDNL4p+AGh+MW4SneiHEn07RjprPzHgDU=' 'sha256-XhoVrB9BEhIhXlJd1jwCh7RHO4FOkVbzNeegg72RUoo=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-cumr3An7W+Q6iJlTfa/0x/W0WcDr47x/lyahofIzqPo=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-hy7Fipv/9+q3vmApVK/TMa/MMqSC2g7iX6y/i0Of9FM=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lcm1xhl0+Lp5IehOhQQZBhxLp95vDFjIR865XoXVAzQ=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-q+9Pi8P82VAsmuUsUZSYpk/lZhxNb3pOE67DCzZzKTA=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-sXS+F5AgpDYCMfplVFt9gWL4+aAE6RDiXruikDilhhM=' 'sha256-voG5FOxK9EscA+uaXp7M2jU1JtX/IItWxJB4xuUEhEg=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-y69LponRqaqJ2+G/xvG6q2X7Xo483ae16eWXkE0WLsw=' 'sha256-yhnfNUt+wYT4FTwZpxZGKOrkEDCRpPpXVZQwABg4wB0='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Data Unifier — Tepna universal ingest front-door</title>
 <style data-inline-src="inline:style:0">
@@ -10245,6 +10245,10 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
     else if (avgScore < 3 && worstScore < 10) severity = 'Mild disruption';
     else if (avgScore < 4.5) severity = 'Moderate burden';
     else severity = 'Significant burden';
+    // B6: below the measured-share floor a night is never called clean; a burden found stays found.
+    var shareN = measuredShare(n.stats);
+    var lowShare = shareN != null && shareN < MEASURED_SHARE_FLOOR;
+    if (lowShare && severity === 'Clean night') severity = 'Not fully assessed';
     var isolatedSevere = avgScore < 4 && worstScore >= 6; // mostly-clean night, one red finding
 
     // Lead finding
@@ -10351,7 +10355,8 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
     else if (n.osc && n.osc.episodeCount >= 10) context = '; high PB burden';
 
     parts.push(severity + ': ' + leadTxt);
-    if (isolatedSevere && !supportTxt) parts.push('otherwise an isolated finding on a quiet night');
+    if (lowShare && shareN != null) parts.push('SpO₂ measured on ' + Math.round(shareN * 1000) / 10 + '% of the recording');
+    if (isolatedSevere && !supportTxt && !lowShare) parts.push('otherwise an isolated finding on a quiet night');
     if (supportTxt) parts.push(supportTxt);
 
     return parts.join(', ') + context + '.';
@@ -11887,6 +11892,18 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
     for (var _j = 0; _j < WARN.length; _j++) if (f.indexOf(WARN[_j]) >= 0) return 'warn';
     return 'info';
   }
+  /* ∅ REDUCED COVERAGE ANNOTATES (owner ruling 2026-09-17; Tern batch 56 B6, Kestrel #11476).
+     A night whose probe read SpO₂ on 12.5 % of its rows published `OK` and "Clean night": every presence
+     guard passed on the one measured island. The share is `nSpo2 / n` (`computeStats`: `n` counts rows,
+     `nSpo2` the rows with a finite SpO₂). Below MEASURED_SHARE_FLOOR the verdict names the night as not
+     fully assessed and the severity line carries the share; every value keeps its number. The floor is
+     a stated engineering floor, not a literature value. An unreadable share (no `n`, no `nSpo2`) is
+     `null` and changes nothing, so a caller that passes no counts reads as before. */
+  var MEASURED_SHARE_FLOOR = 0.5;
+  function measuredShare(stats) {
+    if (!stats || !(stats.n > 0) || stats.nSpo2 == null || !isFinite(stats.nSpo2)) return null;
+    return Math.min(1, Math.max(0, stats.nSpo2 / stats.n));
+  }
   function buildFlags(stats, spikes, period, osc, odi4, odi3, hrv, motion, stab, hrProf, cross, spo2Adv, comp, sbii, pred3p) {
     var f = [];
     if (stats.t90pct > 1) f.push({ code: 'T90_ELEVATED', sev: 'bad' });
@@ -11935,6 +11952,8 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
        measured fell through to OK, a positive verdict over unmeasured input (the shape #3283 fixed for the CPAP
        acquisition's COMPLETE). OK now needs the core statistics measured; otherwise the night is named as not
        fully assessed. */
+    var share = measuredShare(stats);
+    if (share != null && share < MEASURED_SHARE_FLOOR) f.push({ code: 'NOT_FULLY_ASSESSED', sev: 'info', measuredShare: Math.round(share * 1000) / 1000 });
     if (!f.length) {
       var coreMeasured = stats.t90pct != null && stats.minSpo2 != null && stats.maxHr != null;
       f.push(coreMeasured ? { code: 'OK', sev: 'ok' } : { code: 'NOT_FULLY_ASSESSED', sev: 'info' });
@@ -17945,6 +17964,13 @@ __exports.OxyDex = window.OxyDex;
   /* The weight a MEASURED near-zero coverage takes through the clamp below, and the weight the math
      takes for an UNMEASURED one. One absence, one number, and the row states which it took. */
   const W_FLOOR = 0.05;
+  /* The smallest n at which the Mann–Kendall test can reach significance at all (Tern batch 58
+     IN-6). The local engines test `p < SIGNIF_P` (0.1) with the continuity-corrected normal
+     approximation. At n = 3 the most extreme ordering gives S = 3, var S = 3.67, z = 1.04,
+     p = 0.30, so no series of 3 can pass and the label `stable` would assert a measured absence
+     of trend that the test cannot measure. At n = 4 the extreme gives S = 6, z = 1.70, p = 0.089,
+     which can pass. Below this n the trend label is `insufficient`. */
+  const MK_MIN_N = 4;
 
   // ── Clock Contract — floating tMs rendered via getUTC* ──────────────────────
   function _p2(x) {
@@ -17972,7 +17998,8 @@ __exports.OxyDex = window.OxyDex;
                                         Omit the function entirely to declare uniform weighting),
      qualityFloorPct,                    // default 50 — below ⇒ lowQuality flag
      coverageWeighted,                   // default true (informational flag in window{})
-     metrics: [ { id, label, unit, goodDirection:'up'|'down', get(item)→number|null } ],
+     metrics: [ { id, label, unit, goodDirection:'up'|'down', get(item)→number|null,
+                  reason(item)→string|null   (OPTIONAL — see `refused` in _shapeMetric) } ],
      crossNight,                         // the caller's LOCAL crossNight(series,opts) fn (math)
      engineVersion                       // optional override of the local engine's version
    }
@@ -17983,6 +18010,10 @@ __exports.OxyDex = window.OxyDex;
     if (typeof CN !== 'function') throw new Error('CrossNightEnvelope.build: opts.crossNight (local engine fn) is required');
     const t0Of = opts.t0Of || ((it) => (it && it.t0Ms != null ? it.t0Ms : null));
     const weightOf = opts.weightOf || (() => 1);
+    /* A6 (Tern batch 63) — the flag defaulted to true, so a node that passed no `weightOf` said its
+       aggregates were coverage-weighted while every item weighed 1. The default now reads whether
+       the caller passed a weight function. An explicit `coverageWeighted` still wins. */
+    const coverageWeighted = opts.coverageWeighted != null ? opts.coverageWeighted !== false : typeof opts.weightOf === 'function';
     const floor = opts.qualityFloorPct != null ? opts.qualityFloorPct : 50;
     const metricsDef = opts.metrics || [];
 
@@ -17994,6 +18025,10 @@ __exports.OxyDex = window.OxyDex;
 
     const n = items.length;
     const t0s = items.map((x) => x.t0).filter((v) => v != null);
+    /* A3 (Tern batch 63) — an item with no stamp sorts last and sits outside first/last, so the
+       span described the dated items only and read 0 over one dated item among undated ones. The
+       span is null when any item is undated, and `undatedCount` says how many are. */
+    const undatedCount = n - t0s.length;
     const firstT0 = t0s.length ? t0s[0] : null,
       lastT0 = t0s.length ? t0s[t0s.length - 1] : null;
 
@@ -18017,7 +18052,11 @@ __exports.OxyDex = window.OxyDex;
        which is uniform weighting DECLARED, and such a node carries `coverageWeighted:false` to say
        which it is. */
     const wRaw = items.map((x) => weightOf(x.it));
-    const wAbsent = wRaw.map((w) => w == null || !isFinite(w));
+    /* A4 (Tern batch 63) — an item on which no metric measured anything (a refused session) took
+       the full weight its provider gave, and `lowQuality` read false. It measured nothing, so its
+       weight is absent like an unmeasured coverage: `weightAbsent` true and `lowQuality` null. */
+    const measuredAny = items.map((x) => !metricsDef.length || metricsDef.some((m) => _safe(m.get(x.it)) != null));
+    const wAbsent = wRaw.map((w, i) => w == null || !isFinite(w) || !measuredAny[i]);
     const weights = wRaw.map((w, i) => (wAbsent[i] ? W_FLOOR : Math.max(W_FLOOR, Math.min(1, w))));
     const lowQ = weights.map((w, i) => (wAbsent[i] ? null : w * 100 < floor));
 
@@ -18026,7 +18065,7 @@ __exports.OxyDex = window.OxyDex;
     metricsDef.forEach((m) => {
       const series = items.map((x, i) => ({ x: i, t: x.t0, v: _safe(m.get(x.it)), w: weights[i] })).filter((p) => p.v != null);
       const st = CN(series, { good: m.goodDirection || 'up' }); // ← local node math, untouched
-      metrics[m.id] = _shapeMetric(m, st);
+      metrics[m.id] = _shapeMetric(m, st, _refusals(m, items), series.length ? series[series.length - 1] : null);
     });
 
     // ── series block (raw provenance for the Integrator to re-align/re-derive) ──
@@ -18051,13 +18090,17 @@ __exports.OxyDex = window.OxyDex;
       const M = metrics[m.id];
       if (!M) return;
       const z = M.baseline && M.baseline.zLatest;
-      if (z != null && Math.abs(z) >= DexKernel.K.Z_HEADLINE) {
+      /* A1 (Tern batch 63) — the z describes the LAST item that holds this metric, which need not
+         be the newest item. The callout reads as the newest night, so it fires only when the z
+         item IS the newest item. An older z stays in `baseline` with its own `zItem`/`zT0Ms`. */
+      if (z != null && Math.abs(z) >= DexKernel.K.Z_HEADLINE && M.baseline.zItem === n - 1) {
         /* §∅ — AT the clamp bound the published z is a FLOOR on |z|, not the ratio (residue
            `2026-11-11-crossnight-z-prints-a-saturated-clamp`). A headline callout is the loudest
            surface in the envelope, so it carries the inequality rather than a bare sigma. */
         const zSat = !!(M.baseline && M.baseline.zSaturated);
         const zTxt = zSat ? (z > 0 ? '≥ +' : '≤ −') + Math.abs(z) : (z > 0 ? '+' : '') + z;
-        cand.push({ score: Math.abs(z), txt: `${m.label} ${zTxt}σ vs your ${M.n}-night baseline` });
+        /* A2 — the baseline holds the PRIOR items, `n − 1`, never `n` (`baseline.window` says so). */
+        cand.push({ score: Math.abs(z), txt: `${m.label} ${zTxt}σ vs your ${M.n - 1}-night baseline` });
       }
       if (M.change && M.change.significant)
         cand.push({
@@ -18085,8 +18128,9 @@ __exports.OxyDex = window.OxyDex;
         count: n,
         firstT0Ms: firstT0,
         lastT0Ms: lastT0,
-        spanDays: firstT0 != null && lastT0 != null ? _round((lastT0 - firstT0) / 86400000, 2) : null,
-        coverageWeighted: opts.coverageWeighted !== false,
+        spanDays: undatedCount === 0 && firstT0 != null && lastT0 != null ? _round((lastT0 - firstT0) / 86400000, 2) : null,
+        undatedCount,
+        coverageWeighted,
         qualityFloorPct: floor,
         lowQualityCount: lowQ.filter(Boolean).length,
         /* The population of items whose coverage nobody measured. `lowQualityCount` counts items
@@ -18103,8 +18147,34 @@ __exports.OxyDex = window.OxyDex;
     return v == null || (typeof v === 'number' && !isFinite(v)) ? null : v;
   }
 
+  /* §∅ — A REFUSAL AND A METRIC THE NODE NEVER COMPUTED READ THE SAME (Tern batch 58 IN-2). The
+     series filter above drops every item whose value is absent, so `n` shrinks and nothing says
+     why. A node that REFUSED a metric on purpose (ECGDex refuses the CVHR index on a short or an
+     ambulatory record) knows the reason, and the envelope threw it away.
+     A metric definition may now carry an optional `reason(item)`. The envelope calls it only for
+     an item whose value is absent, and counts each non-empty string it returns. An absent item
+     whose `reason` answers nothing is counted as `unexplained`, because the envelope cannot tell
+     a refusal from a value the node never computed there.
+     A definition with no `reason` gets no `refused` block, so every node that has not adopted the
+     getter publishes the bytes it published before (spec §4: an additive optional field). */
+  function _refusals(m, items) {
+    if (typeof m.reason !== 'function') return null;
+    const byReason = {};
+    let n = 0,
+      unexplained = 0;
+    items.forEach((x) => {
+      if (_safe(m.get(x.it)) != null) return;
+      const r = m.reason(x.it);
+      if (typeof r === 'string' && r !== '') {
+        byReason[r] = Object.prototype.hasOwnProperty.call(byReason, r) ? byReason[r] + 1 : 1;
+        n++;
+      } else unexplained++;
+    });
+    return { n, byReason, unexplained };
+  }
+
   // map a raw crossNight() stats object → the contract's nested metric shape
-  function _shapeMetric(m, st) {
+  function _shapeMetric(m, st, refused, last) {
     st = st || {};
     const zFlag = ((z) => {
       if (z == null) return null;
@@ -18114,16 +18184,18 @@ __exports.OxyDex = window.OxyDex;
       if (z >= 1) return 'above-1sigma';
       return null;
     })(st.zLatest);
-    const label = st.n != null && st.n < 3 ? 'insufficient' : st.trendLabel || 'stable';
+    /* A8 (Tern batch 63) — an engine answer with no `n` read `n: 0` and a `stable` trend. An absent
+       count is `null`, and a trend over an absent count is `insufficient`. */
+    const label = st.n == null || st.n < MK_MIN_N ? 'insufficient' : st.trendLabel || 'stable';
     const change =
       st.n != null && st.n >= 7 && st.deltaHalves != null ? { deltaFirstHalfToSecond: st.deltaHalves, ci95: st.ci || null, significant: !!(st.ci && (st.ci[0] > 0 || st.ci[1] < 0)) } : null;
-    return {
+    const out = {
       label: m.label,
       unit: m.unit || '',
       goodDirection: m.goodDirection || 'up',
       evidence: m.evidence || null,
       cite: m.cite || null,
-      n: st.n != null ? st.n : 0,
+      n: _safe(st.n),
       // §∅ — the n<2 early return of crossNight() omits median/iqr/min/max; `_safe` writes null, never a dropped key.
       central: { mean: st.mean, sd: st.sd, median: _safe(st.median), iqr: _safe(st.iqr), min: _safe(st.min), max: _safe(st.max), cv: st.cv },
       // §9.3 — dirDisagree rides along: this projection is HAND-PICKED, so a field added to the
@@ -18132,12 +18204,13 @@ __exports.OxyDex = window.OxyDex;
       // reading `slopePerDay: null` cannot otherwise tell "no trend" from "the series is undated, so
       // a per-day rate does not exist"; `slopePerRecording` carries the figure that DOES exist.
       trend: {
-        slopePerIndex: st.slope,
+        // A7 (Tern batch 63) — `_safe`, so an engine answer that omits a field publishes null, never a dropped key.
+        slopePerIndex: _safe(st.slope),
         slopePerDay: st.slopePerDay,
         slopePerRecording: st.slopePerRecording,
         slopeBasis: st.slopeBasis,
-        r2: st.r2,
-        r2date: st.r2date,
+        r2: _safe(st.r2),
+        r2date: _safe(st.r2date),
         mannKendall: { tau: st.tau, p: st.p },
         label,
         dirDisagree: !!st.trendDirDisagree
@@ -18148,12 +18221,19 @@ __exports.OxyDex = window.OxyDex;
         mean: _safe(st.baselineMean),
         sd: _safe(st.baselineSd),
         zLatest: st.zLatest != null ? st.zLatest : null,
+        /* A1 (Tern batch 63) — the item the z describes: the last item that holds this metric. It
+           is not always the newest item, so the z names its own item and stamp. */
+        zItem: st.zLatest != null && last ? last.x : null,
+        zT0Ms: st.zLatest != null && last ? _safe(last.t) : null,
         // §∅ — the projection above is HAND-PICKED, so the saturation flag is invisible to every
         // export consumer until it is named here beside the number it qualifies.
         zSaturated: !!st.zSaturated,
         flag: zFlag
       }
     };
+    // IN-2 — present only when the definition carries `reason`; see `_refusals`.
+    if (refused) out.refused = refused;
+    return out;
   }
 
   /* ────────────────────────────────────────────────────────────────────────
@@ -18187,8 +18267,21 @@ __exports.OxyDex = window.OxyDex;
       E(m.trend && m.trend.mannKendall, `metric "${id}" missing trend.mannKendall`);
       W(!(m.n >= 7) || m.change != null, `metric "${id}" n≥7 but change block is null`);
       W(!(m.n < 7) || m.change == null, `metric "${id}" n<7 but change block present (should be null)`);
-      if (m.n != null && m.n < 3) W(m.trend.label === 'insufficient', `metric "${id}" n<3 should label trend "insufficient"`);
+      if (m.n != null && m.n < MK_MIN_N) W(m.trend.label === 'insufficient', `metric "${id}" n<${MK_MIN_N} should label trend "insufficient"`);
     });
+    /* A5 (Tern batch 63) — CROSS-BLOCK checks. Each block above read alone, so a window that
+       disagreed with its own series, or an absent weight published at full weight, passed. */
+    const ser = Array.isArray(env.series) ? env.series : [];
+    if (env.window && Array.isArray(env.series)) E(env.window.count === ser.length, `window.count ${env.window.count} ≠ series.length ${ser.length}`);
+    Object.keys(env.metrics || {}).forEach((id) => {
+      const mn = env.metrics[id].n;
+      if (mn != null && env.window) E(mn <= env.window.count, `metric "${id}" n ${mn} > window.count ${env.window.count}`);
+    });
+    ser.forEach((it, i) => {
+      if (it.weightAbsent === true) E(it.weight === _round(W_FLOOR, 3), `series[${i}] weightAbsent but weight ${it.weight} ≠ W_FLOOR ${_round(W_FLOOR, 3)}`);
+    });
+    if (env.window && env.window.weightAbsentCount != null)
+      E(env.window.weightAbsentCount === ser.filter((it) => it.weightAbsent === true).length, 'window.weightAbsentCount ≠ the series rows marked weightAbsent');
     // floating-clock sanity: series dates must match a getUTC* render of t0Ms
     (env.series || []).forEach((it, i) => {
       if (it.t0Ms != null) W(it.date === fmtDateUTC(it.t0Ms), `series[${i}].date is not a getUTC* render of t0Ms (Clock Contract)`);
