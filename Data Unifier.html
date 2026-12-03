@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="bcd416ad3c3b" data-compute-hash="df1b684f684a"><head>
+<html lang="en" data-manifest-hash="2c4f98e78896" data-compute-hash="c8038971e00e"><head>
 <!--
   Data Unifier.html — Tepna
   Copyright 2026 Michal Planicka
@@ -14,7 +14,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+1KIIV3ufOgoGuHDDXfeDnVZp9Xoe115jo6nkyACY1A=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-17h4A9tWU026KxDYY3Ma1AIZ67qT/hk5fZ1x0WO2XZ0=' 'sha256-25xf3IdS1Flc9d6XLnt/O6BMl1u2/V1x/dgFC/FLt14=' 'sha256-2c3velFfSLNAC5jrCyn6cBTvi048ZOdXnJBmosvpvTE=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6vRsd8wVQoTSJKZCJmwjUOk0mO0dhv4yfkPzZA204MI=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-BQ2yU3Evsi10eKDlqNdjCZKV7gf50+Qu5e00R1euzs4=' 'sha256-BQOnQb8C9nqTYszzVgRMHn689Dxqh9jchN+G1fIxOuc=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-Ek9XwYfR95ZmnmKXfs9XwFDS+wD3KtfLvBM0iA3HVIM=' 'sha256-FUVU7Y1r3+KOeE96M26NSxydq1r+PINO6+V5WF1ciiM=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-GxKS1kDdGS9ahv8SnzOBcd7Jp7r6MuvRZajqVM3eZIc=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-MSx+gWiaD2b8QNRhFAIpCf/83jQNbFEuC7JUS2m+ELs=' 'sha256-OhpJ0jDjZiBYM4xw0laT8Hxxv3b6uluQLKCkUMD6MUA=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-cLBYFI3J5H02pAUopcJ9doIXJSTGsqu+eC/Iu4LbI+k=' 'sha256-cR2uY1R5xD8y4qob4sQzICNo3uoyRhmYMSMZUQ/g5CQ=' 'sha256-cumr3An7W+Q6iJlTfa/0x/W0WcDr47x/lyahofIzqPo=' 'sha256-diEPnnZL940DqJww+Wyv7Wolh9qLmpu1FFu9cXq1jsQ=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-kbfSG5AxsWZZ3nUevlrC42KIeFI+t3HaR24CrL0dQ6Q=' 'sha256-mRHuPYy6acpEV/0YqPpSoZj6P8ELEeNnwrp2H1cStYE=' 'sha256-oI3TPO0THmY7rdfyfZHJQ2NhveTVnTmjUhOeKM7jHro=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-rS+0lJmUELVmNC70dDEfvRbW27yGaH/v66gAQAc69Bc=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-yGiWN8RlPgsIc8wYmSD8pXkxnQJHE2qF99mEZ4jsgl8=' 'sha256-zxZGfeI+TZrfyflI7HDXfyq10hCWVjPCxcE2kCjze5A='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+1KIIV3ufOgoGuHDDXfeDnVZp9Xoe115jo6nkyACY1A=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-2c3velFfSLNAC5jrCyn6cBTvi048ZOdXnJBmosvpvTE=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6vRsd8wVQoTSJKZCJmwjUOk0mO0dhv4yfkPzZA204MI=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-BQ2yU3Evsi10eKDlqNdjCZKV7gf50+Qu5e00R1euzs4=' 'sha256-BQOnQb8C9nqTYszzVgRMHn689Dxqh9jchN+G1fIxOuc=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-Ek9XwYfR95ZmnmKXfs9XwFDS+wD3KtfLvBM0iA3HVIM=' 'sha256-FUVU7Y1r3+KOeE96M26NSxydq1r+PINO6+V5WF1ciiM=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-GxKS1kDdGS9ahv8SnzOBcd7Jp7r6MuvRZajqVM3eZIc=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-MSx+gWiaD2b8QNRhFAIpCf/83jQNbFEuC7JUS2m+ELs=' 'sha256-NpnFbKq6Q6fgUXnNOpXzKTG5gidVRYLHqmKZRBwIJUc=' 'sha256-OhpJ0jDjZiBYM4xw0laT8Hxxv3b6uluQLKCkUMD6MUA=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-cLBYFI3J5H02pAUopcJ9doIXJSTGsqu+eC/Iu4LbI+k=' 'sha256-cR2uY1R5xD8y4qob4sQzICNo3uoyRhmYMSMZUQ/g5CQ=' 'sha256-cumr3An7W+Q6iJlTfa/0x/W0WcDr47x/lyahofIzqPo=' 'sha256-diEPnnZL940DqJww+Wyv7Wolh9qLmpu1FFu9cXq1jsQ=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-kbfSG5AxsWZZ3nUevlrC42KIeFI+t3HaR24CrL0dQ6Q=' 'sha256-lFrVv/63w3lrdGcy1cnsR/dajSldoIzD3bwgeMm13yI=' 'sha256-mRHuPYy6acpEV/0YqPpSoZj6P8ELEeNnwrp2H1cStYE=' 'sha256-oI3TPO0THmY7rdfyfZHJQ2NhveTVnTmjUhOeKM7jHro=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-rS+0lJmUELVmNC70dDEfvRbW27yGaH/v66gAQAc69Bc=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-yGiWN8RlPgsIc8wYmSD8pXkxnQJHE2qF99mEZ4jsgl8=' 'sha256-zxZGfeI+TZrfyflI7HDXfyq10hCWVjPCxcE2kCjze5A='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Data Unifier — Tepna universal ingest front-door</title>
 <style data-inline-src="inline:style:0">
@@ -12296,21 +12296,39 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
     var lo = Math.max(0, onset - W),
       hi = Math.min(N - 1, (endIdx != null ? endIdx : nadir) + W);
     // (1) perfusion: fraction of the window with a present, in-band pulse
+    /* A2 (Tern #11983) — only a row whose SpO2 was MEASURED belongs to the pulse window. A row the oximeter
+       never wrote has no pulse verdict to judge, so a 60 s gap used to read as 60 s of dead pulse and
+       dropped the event as `perfusion-collapse`. The absent rows are counted beside the window. With no
+       measured row at all there is no verdict: `pulseValid` is null and the perfusion test does not fire. */
     var valid = 0,
-      tot = 0;
+      tot = 0,
+      spo2Absent = 0;
+    var haveS = !!(spo2Series && spo2Series.length);
     for (var i = lo; i <= hi; i++) {
+      if (haveS) {
+        var sv = spo2Series[i];
+        if (sv == null || !isFinite(sv)) {
+          spo2Absent++;
+          continue;
+        }
+      }
       tot++;
       var p = pulseSeries[i];
       if (p != null && isFinite(p) && p >= SELFGATE.PULSE_MIN && p <= SELFGATE.PULSE_MAX) valid++;
     }
-    var pulseValid = tot > 0 ? valid / tot : 0;
+    var pulseValid = tot > 0 ? valid / tot : null;
     // (2) kinetics: steepest 1-second SpO2 fall over the leading edge (%/s, 1 Hz)
     var fallRate = 0;
     if (spo2Series && spo2Series.length) {
       var a = Math.max(1, onset - 3),
         b = Math.min(spo2Series.length - 1, nadir);
       for (var k = a; k <= b; k++) {
-        var d = spo2Series[k - 1] - spo2Series[k];
+        /* A1 (Tern #11983) — a pair with an absent side has no fall. `97 - null` is 97 and read as a
+           97 %/s cliff, which dropped a real desaturation as `nonphysiologic-kinetics`. */
+        var s0 = spo2Series[k - 1],
+          s1 = spo2Series[k];
+        if (s0 == null || s1 == null || !isFinite(s0) || !isFinite(s1)) continue;
+        var d = s0 - s1;
         if (d > fallRate) fallRate = d;
       }
     } else if (desat.depth != null && desat.duration) {
@@ -12329,13 +12347,14 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
       desat.artifact = true;
       desat.reason = 'nonphysiologic-kinetics';
       desat.sqi = 0.2;
-    } else if (pulseValid < SELFGATE.PULSE_VALID_FLOOR || edgeCollapse) {
+    } else if ((pulseValid != null && pulseValid < SELFGATE.PULSE_VALID_FLOOR) || edgeCollapse) {
       desat.artifact = true;
       desat.reason = 'perfusion-collapse';
       desat.sqi = 0.2;
     }
     desat.fallRate = +fallRate.toFixed(3);
-    desat.pulseValid = +pulseValid.toFixed(2);
+    desat.pulseValid = pulseValid != null ? +pulseValid.toFixed(2) : null;
+    if (spo2Absent > 0) desat.pulseWindowSpo2Absent = spo2Absent;
     return desat;
   }
 
@@ -20045,6 +20064,19 @@ __exports.OxyDex = window.OxyDex;
   function rateOrNull(v) {
     return typeof v === 'number' && isFinite(v) && v > 0 ? v : null;
   }
+  /* ∅ — A ZERO MEAN INTERVAL IS AN ABSENT MEAN INTERVAL. A mean RR of 0 ms says the window held no
+     beat, and a negative mean interval says nothing a clock can produce. Like a rate, an interval
+     between consecutive beats has no legal reading at or below zero, so this guard never competes
+     with a real measurement for the same value. SDNN and rMSSD keep their `0`, because a dispersion
+     of 0 ms is a reachable reading on a perfectly regular record.
+     Measured before this guard: a summary row whose `Mean RR` cell reads `0` kept that 0 as a
+     measured mean at both ingests, and the export published `meanRR: 0` in `measurements[]`. Two such
+     rows also took `crossNight.rmssd.central.mean` and `crossNight.sdnn.central.mean` to 0. Every
+     derived column that reads `_meanRR` already gates on `> 0`, so no derived number went wrong —
+     the absence reached the export, not the arithmetic. Tern batch 106 A1. */
+  function intervalOrNull(v) {
+    return typeof v === 'number' && isFinite(v) && v > 0 ? v : null;
+  }
   /* First PRESENT alias wins; absent everywhere ⇒ null (never a real-looking 0). The `a || b || 0`
    idiom this replaces conflated three different things — "not in this file", "blank cell", and "the
    vendor really scored 0" — and stored the last one for all three. DEEP-AUDIT-FOLLOWUPS §B3. */
@@ -20116,7 +20148,7 @@ __exports.OxyDex = window.OxyDex;
       // TRANSPARENT (objective) HRV columns → numOrNull: a blank/absent core cell stays null, so a
       // partial Welltory row never fabricates a 0 that would pollute a rolling baseline (Finding 1).
       r._hr = rateOrNull(numOrNull(r['Measurement HR'] || r['HR'])); // §∅ — see rateOrNull: 0 bpm is absence
-      r._meanRR = numOrNull(r['Mean RR']);
+      r._meanRR = intervalOrNull(numOrNull(r['Mean RR'])); // §∅ — see intervalOrNull: 0 ms is absence
       r._sdnn = numOrNull(r['SDNN']);
       r._rmssd = numOrNull(r['rMSSD']);
       r._mxdmn = numOrNull(r['MxDMn']);
@@ -20575,7 +20607,7 @@ __exports.OxyDex = window.OxyDex;
       _upValidity: upV,
       _upReason: upV ? null : 'upstream-emitted-no-validity',
       _hr: rateOrNull(n(tm.hr)), // §∅ — see rateOrNull: an upstream 0 bpm is absence, not a rate
-      _meanRR: n(tm.meanRR),
+      _meanRR: intervalOrNull(n(tm.meanRR)), // §∅ — see intervalOrNull: an upstream 0 ms is absence
       _sdnn: sdnn,
       _rmssd: rmssd,
       _mxdmn: n(tm.mxDMn),
