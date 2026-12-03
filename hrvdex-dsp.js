@@ -1593,6 +1593,14 @@
       nodeVersion: '1.0',
       bus: BUS,
       generated: opts.generated || new Date().toISOString(),
+      /* ∅ THE KEY IS ALWAYS PRESENT, AND A NULL IS AN EXPLICIT ABSENCE. Every sibling builder
+         writes this key (`pulsedex-dsp.js`, `ppgdex-dsp.js`, `ecgdex-dsp.js`, `oxydex-dsp.js`,
+         `glucodex-dsp.js`, `motiondex-dsp.js`); HRVDex wrote no key at all, so a consumer could
+         not tell "this export names no build" from "this export predates the field". The reload
+         path at `hrvReviewExport` already reads `json.schema.provenance`, so it expected the key.
+         The orchestrator now passes the host's stamp (Tern batch 133 F1), and HRVDex.html passes
+         none yet, so that page still writes the explicit null. */
+      provenance: opts.provenance !== undefined ? opts.provenance : null,
       doc: 'HRVDex per-measurement HRV (Welltory-style) → Ganglior events. tMs = floating wall-clock ms (UTC getters). null = unknown, never fabricated. stress_high derives from a vendor black-box composite (meta.derived:true, heuristic tier). `crossNight` carries a ganglior.crossnight v1.0 envelope over the measurement series; null when hrvdex-cross.js is not in the realm.'
     };
     if (opts.ingest) schema.ingest = opts.ingest; // adapter provenance (unifier/OverDex path)

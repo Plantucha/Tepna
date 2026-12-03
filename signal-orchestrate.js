@@ -121,6 +121,29 @@
     return _hrvWin;
   }
 
+  /* ── THE HOST'S BUILD STAMP, OR A NAMED REASON ──────────────────────────────
+     ∅ Every emit below hands the computing node a `provenance` option, so the export names the
+     code that produced it. Before this helper the shared dispatcher passed none, and the DSP's
+     own default (`opts.provenance !== undefined ? opts.provenance : null`) wrote `null`. So a
+     number computed in this realm reached the fused export with no record of its own build,
+     while the SAME intervals exported from the node's own page carried one. Tern batch 133 F1.
+     `GangliorProvenance` lives on the page, never on a host shim, so the shim is read first only
+     for a test realm that stubs it. Where no module loads, the block is not a bare `null`: it
+     carries a NAMED reason, so a reader can tell "this page ships no provenance module" from
+     "the stamp was dropped". The keys stay present and null beside the reason, because a
+     consumer that reads `provenance.buildHash` must not see a dropped key (the
+     `pdBuildNodeExport` contract: "absent provenance is an explicit null, never a dropped key").
+     The scrub's allow-list does not carry `reason` yet, so a scrubbed export names it in
+     `schema.scrubDropped` rather than keeping it — the allow-list sits in a spine module. */
+  function hostProvenance(shim) {
+    /* The shim WINS when it declares the key, even as a null: the shim IS the realm the caller
+       handed us, so a host that states "no provenance module here" is believed. A shim that is
+       silent about it falls through to the page. */
+    var GP = shim && Object.prototype.hasOwnProperty.call(shim, 'GangliorProvenance') ? shim.GangliorProvenance : root.GangliorProvenance;
+    if (!GP || typeof GP.stamp !== 'function') return { buildHash: null, generated: null, inputs: null, reason: 'provenance-module-unloaded' };
+    return GP.stamp();
+  }
+
   // ── RR SignalFrame → ganglior.node-export via PulseDex's PUBLIC headless compute ──
   // Hand the normalized frame to PulseDex.compute() on the co-loaded host, which runs
   // PulseDex's real artifact-clean + windowed HRV + the full event windowing (hrv_drop
@@ -141,7 +164,7 @@
         nBlocked: frame && frame.counts && frame.counts.nBlocked != null ? frame.counts.nBlocked : null,
         seamsSidecar: (frame && frame.seamsSidecar) || null
       },
-      { kernel: pw.DexKernel || root.DexKernel || null, ingest: ingest }
+      { kernel: pw.DexKernel || root.DexKernel || null, ingest: ingest, provenance: hostProvenance(pw) }
     );
   }
 
@@ -156,6 +179,7 @@
     return ow.OxyDex.compute(frame, {
       kernel: ow.DexKernel || root.DexKernel || null,
       ingest: ingest,
+      provenance: hostProvenance(ow),
       fname: (frame.provenance.files && frame.provenance.files[0]) || null,
       offsetMin: frame.offsetMin != null ? frame.offsetMin : null
     });
@@ -177,7 +201,8 @@
     };
     return hw.HRVDex.compute(frame, {
       kernel: hw.DexKernel || root.DexKernel || null,
-      ingest: ingest
+      ingest: ingest,
+      provenance: hostProvenance(hw)
     });
   }
 
@@ -224,6 +249,7 @@
     return pw.PpgDex.compute(frame, {
       kernel: pw.DexKernel || root.DexKernel || null,
       ingest: ingest,
+      provenance: hostProvenance(pw),
       source: frame.provenance.adapter || 'signal-orchestrate',
       fname: (frame.provenance.files && frame.provenance.files[0]) || null,
       // rich: carry hrv.time/frequency + quality + timeseries.epochs[].position so a Unifier/OverDex-routed
@@ -264,6 +290,7 @@
     return ew.ECGDex.compute(frame, {
       kernel: ew.DexKernel || root.DexKernel || null,
       ingest: ingest,
+      provenance: hostProvenance(ew),
       source: frame.provenance.adapter || 'signal-orchestrate',
       fname: (frame.provenance.files && frame.provenance.files[0]) || null,
       // rich: carry the whole-record HRV axis + quality + timeseries.epochs[].position + sleep so a
@@ -285,7 +312,8 @@
     return gw.GlucoDex.compute(frame, {
       kernel: gw.DexKernel || root.DexKernel || null,
       ingest: ingest,
-      source: frame.provenance.adapter || 'signal-orchestrate'
+      source: frame.provenance.adapter || 'signal-orchestrate',
+      provenance: hostProvenance(gw)
     });
   }
 
@@ -317,6 +345,9 @@
     cw = cw || _cpapWin;
     if (!(cw && cw.CPAPDex && typeof cw.CPAPDex.compute === 'function')) throw new Error('signal-orchestrate: CPAPDex.compute unavailable (co-load the namespaced cpapdex-dsp.js + cpapdex-fusion.js)');
     var ingest = { adapter: frame.provenance.adapter, vendor: frame.provenance.vendor, device: frame.provenance.device, via: frame.provenance.via || 'signal-orchestrate' };
+    /* ∅ The CPAP emit passes NO `provenance` option, and that is deliberate. The shared builder
+       `CpapFusion.cpapBuildExport` reads `GangliorProvenance` out of its own realm, so the stamp
+       arrives once the page loads the module. An option here would be a key the builder drops. */
     return cw.CPAPDex.compute(frame, {
       kernel: cw.DexKernel || root.DexKernel || null,
       ingest: ingest,
@@ -372,7 +403,7 @@
       });
     });
     var summary = mw.MotionDex.compute(input);
-    var exp = mw.MotionDex.buildNodeExport(summary, { kernel: mw.DexKernel || root.DexKernel || null });
+    var exp = mw.MotionDex.buildNodeExport(summary, { kernel: mw.DexKernel || root.DexKernel || null, provenance: hostProvenance(mw) });
     if (exp && exp.schema && !exp.schema.ingest)
       exp.schema.ingest = { adapter: frame.provenance.adapter, vendor: frame.provenance.vendor, device: frame.provenance.device, via: frame.provenance.via || 'signal-orchestrate', files: files };
     return exp;
