@@ -144532,6 +144532,78 @@
        left 16 survivors; three are pinned here. These tests
        pin the correct behavior so the mutants stay dead. */
 
+    /* DW-1 (Tern batch 122 A2) — an open segment is a point, never a dropped row and never a guessed
+       end. Before DW-1 the writer dropped a segment with no `endMs` and counted nothing, so an open
+       tail at 9 h published `spanSec` for 6 h. It also could not read its own `{ startMs, durSec }`
+       output. Each leg below names the rule it holds. */
+    group('DW-1 — coverageFromSegments keeps an open segment as a counted point and reads its own output', 'dex-export · coverage · absence · DW-1', function (T) {
+      var DE = env.DexExport;
+      var C = DE && DE.coverageFromSegments;
+      T.ok('DexExport.coverageFromSegments available', typeof C === 'function');
+      if (typeof C !== 'function') return;
+      var t0 = U(2026, 6, 23, 22, 0, 0),
+        H = 3600000;
+
+      var tail = C([[t0, t0 + 3 * H], [t0 + 4 * H, t0 + 6 * H], { startMs: t0 + 9 * H }], { source: 'ble-dropout' });
+      T.ok('an open tail keeps the block sparse', !!tail && tail.kind === 'sparse', JSON.stringify(tail));
+      T.eq('…spanSec reaches the open start at 9 h, not the last closed end at 6 h', tail && tail.spanSec, 9 * 3600);
+      T.eq('…n counts the open segment', tail && tail.n, 3);
+      T.eq('…nWithDuration counts only the closed ones', tail && tail.nWithDuration, 2);
+      T.eq('…the open segment publishes durSec null, not a length', tail && (tail.segments[2] || {}).durSec, null);
+      T.eq('…and keeps its own start', tail && (tail.segments[2] || {}).startMs, t0 + 9 * H);
+      T.eq('…recordedSec sums the closed segments only', tail && tail.recordedSec, 5 * 3600);
+
+      var arr = C([
+        [t0, t0 + H],
+        [t0 + 5 * H, null]
+      ]);
+      T.eq('an array pair with a null end is an open point too: n', arr && arr.n, 2);
+      T.eq('…nWithDuration', arr && arr.nWithDuration, 1);
+      T.eq('…spanSec', arr && arr.spanSec, 5 * 3600);
+
+      var closed = C(
+        [
+          [t0, t0 + H],
+          [t0 + 5 * H, t0 + 6 * H]
+        ],
+        { source: 'x' }
+      );
+      T.eq('CONTROL: closed pairs keep nWithDuration equal to n', closed && closed.nWithDuration, closed && closed.n);
+      T.eq('CONTROL: closed pairs keep the envelope at the last end', closed && closed.spanSec, 6 * 3600);
+      T.eq('the writer reads its own { startMs, durSec } output back to the same block', JSON.stringify(C(closed.segments, { source: 'x' })), JSON.stringify(closed));
+      T.eq('…and the same holds for a block with an open point', JSON.stringify(C(tail.segments, { source: 'ble-dropout' })), JSON.stringify(tail));
+      T.eq(
+        'an object with endMs reads as a closed segment',
+        JSON.stringify(
+          C(
+            [
+              { startMs: t0, endMs: t0 + H },
+              { startMs: t0 + 5 * H, endMs: t0 + 6 * H }
+            ],
+            { source: 'x' }
+          )
+        ),
+        JSON.stringify(closed)
+      );
+
+      T.eq('an open start inside a closed segment opens no hole, so the block stays null', C([[t0, t0 + H], { startMs: t0 + H / 2 }]), null);
+      var dup = C([[t0, t0 + H], { startMs: t0 + 5 * H }, { startMs: t0 + 5 * H }]);
+      T.eq('two open segments at one start publish one point', dup && dup.n, 2);
+      var pts = C([{ startMs: t0 }, { startMs: t0 + 5 * H }]);
+      T.eq('two open points alone still declare coverage: nWithDuration', pts && pts.nWithDuration, 0);
+      T.eq('…and recordedSec is null, not 0, because no length is known', pts ? pts.recordedSec : 'no-block', null);
+
+      T.eq(
+        'a string start is not a number, so that segment drops (§∅)',
+        C([
+          [String(t0), t0 + H],
+          [t0 + 5 * H, t0 + 6 * H]
+        ]),
+        null
+      );
+      var sdur = C([[t0, t0 + H], { startMs: t0 + 5 * H, durSec: '3600' }]);
+      T.eq('a string durSec gives no end, so the segment stays an open point', sdur && (sdur.segments[1] || {}).durSec, null);
+    });
     group('ECG mutant survivors \u2014 the guards that must not weaken', 'ecgdex-dsp \u00b7 mutation \u00b7 regression', function (T) {
       var E = env.ECGDex;
 

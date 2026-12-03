@@ -148,48 +148,104 @@
      the segments). They are different fields with different names so neither can be read as the other
      — the same discipline §6.2 established for HRVDex.
 
-     segs: [[startMs, endMs], …] floating wall-clock ms. Unsorted / overlapping / zero-length input is
-     tolerated: it is sorted, merged and filtered here, because a caller deriving segments from a noisy
-     stream should not also have to own interval algebra. */
+     segs: [[startMs, endMs], …] or [{ startMs, endMs }, …] or [{ startMs, durSec }, …], floating
+     wall-clock ms. The last form is this function's own output, so a caller can feed a block back in.
+     Unsorted / overlapping / zero-length input is tolerated: it is sorted, merged and filtered here,
+     because a caller deriving segments from a noisy stream should not also have to own interval algebra.
+
+     AN OPEN SEGMENT IS A POINT, NEVER A GUESSED END (DW-1, Tern batch 122 A2). A segment with a start
+     and no end (`endMs` and `durSec` both absent or not finite) was recorded for an unknown length.
+     It used to be dropped with no count, so an open tail at 9 h published `spanSec` for 6 h. It is now
+     published as `{ startMs, durSec: null }`, the shape HRVDex writes and the shape the Integrator's
+     `recSegments` already reads as a point. `n` counts every published segment and `nWithDuration`
+     counts the closed ones, so `n - nWithDuration` is the count of open segments. `spanSec` reaches the
+     latest start or end. `recordedSec` sums the closed segments only, and is null when none is closed.
+     An open segment that starts inside a closed one opens no hole, so the closed one absorbs it.
+     Numbers are tested with `typeof`, never the global `isFinite`, which admits `'1234'` (§∅). */
   function coverageFromSegments(segs, opts) {
     if (!Array.isArray(segs) || !segs.length) return null;
     opts = opts || {};
-    var clean = [];
+    var _num = function (v) {
+      return typeof v === 'number' && isFinite(v);
+    };
+    var clean = [],
+      open = [];
     for (var i = 0; i < segs.length; i++) {
       var s = segs[i];
       if (!s) continue;
-      var a = Array.isArray(s) ? s[0] : s.startMs,
-        b = Array.isArray(s) ? s[1] : s.endMs;
-      // A segment with no start is not a segment. A zero/negative-length one is a POINT, and a point
-      // cannot create overlap — dropping it is the honest consequence, and matches recSegments' own
-      // treatment of `durSec:null`.
-      if (a == null || !isFinite(a) || b == null || !isFinite(b) || !(b > a)) continue;
+      var a, b;
+      if (Array.isArray(s)) {
+        a = s[0];
+        b = s[1];
+      } else {
+        a = s.startMs;
+        b = _num(s.endMs) ? s.endMs : _num(s.durSec) && _num(a) ? a + s.durSec * 1000 : null;
+      }
+      // A segment with no start is not a segment.
+      if (!_num(a)) continue;
+      // No end at all: the length is unknown. Keep the start as a point (see above).
+      if (!_num(b)) {
+        open.push(a);
+        continue;
+      }
+      // A zero/negative-length CLOSED segment is a point the caller measured as empty. It cannot
+      // create overlap, and dropping it matches recSegments' own treatment of a zero length.
+      if (!(b > a)) continue;
       clean.push([a, b]);
     }
-    if (clean.length < 2) return null; // no hole to declare ⇒ no claim to make (see above)
     clean.sort(function (x, y) {
       return x[0] - y[0];
     });
-    var merged = [clean[0].slice()];
+    var merged = clean.length ? [clean[0].slice()] : [];
     for (var j = 1; j < clean.length; j++) {
       var last = merged[merged.length - 1];
       if (clean[j][0] <= last[1]) last[1] = Math.max(last[1], clean[j][1]);
       else merged.push(clean[j].slice());
     }
-    if (merged.length < 2) return null; // the holes closed under merge — a contiguous recording
-    var recordedMs = 0;
-    for (var k = 0; k < merged.length; k++) recordedMs += merged[k][1] - merged[k][0];
+    // An open start inside a closed segment opens no hole. Repeated open starts are one point.
+    var points = [];
+    open.sort(function (x, y) {
+      return x - y;
+    });
+    for (var o = 0; o < open.length; o++) {
+      var inside = false;
+      for (var m = 0; m < merged.length; m++) {
+        if (open[o] >= merged[m][0] && open[o] <= merged[m][1]) {
+          inside = true;
+          break;
+        }
+      }
+      if (!inside && points[points.length - 1] !== open[o]) points.push(open[o]);
+    }
+    // No hole to declare ⇒ no claim to make (see above). One closed segment alone is contiguous.
+    if (merged.length + points.length < 2) return null;
+    /** @type {Array<{ startMs: number, durSec: (number|null), _end: number }>} */
+    var out = [];
+    for (var q = 0; q < merged.length; q++) {
+      out.push({ startMs: merged[q][0], durSec: +((merged[q][1] - merged[q][0]) / 1000).toFixed(3), _end: merged[q][1] });
+    }
+    for (var w = 0; w < points.length; w++) out.push({ startMs: points[w], durSec: null, _end: points[w] });
+    out.sort(function (x, y) {
+      return x.startMs - y.startMs;
+    });
+    var firstMs = out[0].startMs,
+      lastMs = -Infinity,
+      recordedMs = 0;
+    for (var k = 0; k < out.length; k++) {
+      if (out[k]._end > lastMs) lastMs = out[k]._end;
+    }
+    for (var r = 0; r < merged.length; r++) recordedMs += merged[r][1] - merged[r][0];
     return {
       kind: 'sparse',
-      spanSec: Math.round((merged[merged.length - 1][1] - merged[0][0]) / 1000),
-      segments: merged.map(function (m) {
-        return { startMs: m[0], durSec: +((m[1] - m[0]) / 1000).toFixed(3) };
+      spanSec: Math.round((lastMs - firstMs) / 1000),
+      segments: out.map(function (sg) {
+        return { startMs: sg.startMs, durSec: sg.durSec };
       }),
-      recordedSec: Math.round(recordedMs / 1000),
-      // Every segment built from a stream carries its own length, so `nWithDuration === n` here. Both
-      // are kept so the block is shape-identical to HRVDex's, where they genuinely differ.
+      recordedSec: merged.length ? Math.round(recordedMs / 1000) : null,
+      // `n - nWithDuration` counts the open segments. Both fields keep the block shape-identical
+      // to HRVDex's.
       nWithDuration: merged.length,
-      n: merged.length,
+      n: out.length,
       // What OPENED the holes, for a reader deciding whether to trust them. Free-form, node-supplied.
       source: opts.source != null ? opts.source : null
     };
