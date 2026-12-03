@@ -8554,21 +8554,39 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
     var lo = Math.max(0, onset - W),
       hi = Math.min(N - 1, (endIdx != null ? endIdx : nadir) + W);
     // (1) perfusion: fraction of the window with a present, in-band pulse
+    /* A2 (Tern #11983) — only a row whose SpO2 was MEASURED belongs to the pulse window. A row the oximeter
+       never wrote has no pulse verdict to judge, so a 60 s gap used to read as 60 s of dead pulse and
+       dropped the event as `perfusion-collapse`. The absent rows are counted beside the window. With no
+       measured row at all there is no verdict: `pulseValid` is null and the perfusion test does not fire. */
     var valid = 0,
-      tot = 0;
+      tot = 0,
+      spo2Absent = 0;
+    var haveS = !!(spo2Series && spo2Series.length);
     for (var i = lo; i <= hi; i++) {
+      if (haveS) {
+        var sv = spo2Series[i];
+        if (sv == null || !isFinite(sv)) {
+          spo2Absent++;
+          continue;
+        }
+      }
       tot++;
       var p = pulseSeries[i];
       if (p != null && isFinite(p) && p >= SELFGATE.PULSE_MIN && p <= SELFGATE.PULSE_MAX) valid++;
     }
-    var pulseValid = tot > 0 ? valid / tot : 0;
+    var pulseValid = tot > 0 ? valid / tot : null;
     // (2) kinetics: steepest 1-second SpO2 fall over the leading edge (%/s, 1 Hz)
     var fallRate = 0;
     if (spo2Series && spo2Series.length) {
       var a = Math.max(1, onset - 3),
         b = Math.min(spo2Series.length - 1, nadir);
       for (var k = a; k <= b; k++) {
-        var d = spo2Series[k - 1] - spo2Series[k];
+        /* A1 (Tern #11983) — a pair with an absent side has no fall. `97 - null` is 97 and read as a
+           97 %/s cliff, which dropped a real desaturation as `nonphysiologic-kinetics`. */
+        var s0 = spo2Series[k - 1],
+          s1 = spo2Series[k];
+        if (s0 == null || s1 == null || !isFinite(s0) || !isFinite(s1)) continue;
+        var d = s0 - s1;
         if (d > fallRate) fallRate = d;
       }
     } else if (desat.depth != null && desat.duration) {
@@ -8587,13 +8605,14 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
       desat.artifact = true;
       desat.reason = 'nonphysiologic-kinetics';
       desat.sqi = 0.2;
-    } else if (pulseValid < SELFGATE.PULSE_VALID_FLOOR || edgeCollapse) {
+    } else if ((pulseValid != null && pulseValid < SELFGATE.PULSE_VALID_FLOOR) || edgeCollapse) {
       desat.artifact = true;
       desat.reason = 'perfusion-collapse';
       desat.sqi = 0.2;
     }
     desat.fallRate = +fallRate.toFixed(3);
-    desat.pulseValid = +pulseValid.toFixed(2);
+    desat.pulseValid = pulseValid != null ? +pulseValid.toFixed(2) : null;
+    if (spo2Absent > 0) desat.pulseWindowSpo2Absent = spo2Absent;
     return desat;
   }
 
