@@ -83,6 +83,7 @@
       "Integrator — every emitted timingSource has an explicit timed decision :: emitter sources are not readable in the browser lane — the scan half is Node-only; the vocabulary decisions above and below still gate here",
       "Land-PR — BEHIND is the race, not a failure; a missing REQUIRED check is not pending :: land-pr decision core is wired into this lane",
       "ManifestGate — GATE A/B verdicts red on drift (provenance-meta) :: §78 · both hash entry points refuse a non-plain text",
+      "MotionDex render — the empty state names what was read and what the parser dropped :: env.MOTIONUI publishes renderSummary",
       "MotionDex supine row states the covered-epoch population, never the track span :: MOTIONUI available",
       "Mutation triage — survivors group by enclosing function (mutate-triage) :: MutTriage not in env (browser lane — .mjs tool)",
       "Night seal — the in-page reader opens the vector and reds all eight plants by name :: env.sealRun provided to the runner",
