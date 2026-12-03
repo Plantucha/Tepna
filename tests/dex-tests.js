@@ -117755,6 +117755,35 @@
       T.ok('the page reads the shared reader rather than keeping a second copy', /NSRR\.parseAhiCsv/.test(src) && !/var\s+NSRR_AHI_VARS/.test(src));
     });
 
+    /* ∅ Tern batch 101 F1 and F3 (OB-1). A pair above the DSP's 60-sample floor could rest on a night
+       with most of its SpO2 absent, and the page compared that partial ODI with a whole-night AHI. The
+       page cannot load headless, so this group evaluates the pure verdict from the shipped source and
+       checks that both measured sources pass their share to it. */
+    group('ODI-bias refuses a pair below the coverage floor and counts it (Tern batch 101 OB-1)', 'odi-bias · known-answer', function (T) {
+      var src = (env.sources || {})['odi-bias-analysis.js'];
+      T.ok('odi-bias-analysis.js source loaded', typeof src === 'string' && src.length > 2000, 'len=' + (typeof src === 'string' ? src.length : 'absent'));
+      if (typeof src !== 'string') return;
+      var a = src.indexOf('function pairCoverageVerdict('),
+        b = src.indexOf('} // end pairCoverageVerdict');
+      T.ok('the verdict is one delimited function', a > 0 && b > a, a + '..' + b);
+      if (!(a > 0 && b > a)) return;
+      var verdict = new Function(src.slice(a, b + 1) + '; return pairCoverageVerdict;')();
+      var fm = /var COVERAGE_FLOOR = ([0-9.]+);/.exec(src);
+      T.eq('the floor is 95 % (Kestrel #11877)', fm && +fm[1], 0.95);
+      T.eq('a night at 94.9 % is refused', verdict(0.949, 0.95).reason, 'coverage-below-floor');
+      T.eq('…and is not admitted', verdict(0.949, 0.95).admit, false);
+      T.eq('a night at the floor is admitted', verdict(0.95, 0.95).admit, true);
+      T.eq('a full night is admitted with no reason', verdict(1, 0.95).reason, null);
+      T.eq('an unmeasured share is kept and named, never read as full', verdict(null, 0.95).reason, 'coverage-not-measured');
+      T.eq('a share outside 0..1 is refused as unreadable', verdict(95, 0.95).reason, 'coverage-unreadable');
+      T.eq('…and NaN too', verdict(NaN, 0.95).admit, false);
+      T.ok('SubjectA passes nSpo2 / n as its share', /night\.stats\.nSpo2 \/ night\.stats\.n/.test(src));
+      T.ok('NSRR passes spo2CoveragePct / 100 as its share', /res\.spo2CoveragePct \/ 100/.test(src));
+      T.ok('the refused line counts each reason', /function renderRefused\(/.test(src) && /refusedLine/.test(src));
+      T.ok('the bias tile and the severe tile carry n', /' over ' \+ n \+ ' nights'/.test(src) && /' severe nights'/.test(src));
+      T.ok('the stats export carries the floor and the refused count, no night id', /coverageFloor: COVERAGE_FLOOR/.test(src) && /byReason: by/.test(src));
+    });
+
     /* ∅ A COLUMN PICK HAS NO SENSIBLE DEFAULT — the second site of the family Magpie met in GlucoDex
        (`locateColumns` ended `if (gCol < 0) gCol = 1;`). `parseAhiCsv` held TWO column picks under
        OPPOSITE policies: the AHI pick refused a header it could not name, and the ID pick took
