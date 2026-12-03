@@ -3735,25 +3735,101 @@ function _tchConsensus(like) {
    independent; the Integrator is optional; MotionDex is optional to the Integrator).
    EMERGING tier — a confidence annotation, not a correction: no HRV value is altered. */
 var HRV_QUIET_FRAC = 0.8; // ≥80% of recorded epochs immobile ⇒ motion-clean window
+/* IM-1 (Tern batch 110 A2) — the COVERAGE floor under the class. `coveredEpochs` counts the epochs the
+   accelerometer recorded, and `windowEpochs` counts the epochs the window HOLDS. One recorded epoch of
+   240 described a two-hour night, and `coverageAssumed: false` then stated that the gate assumed
+   nothing while it assumed exactly that. Half the window is the floor: it is the same half-coverage
+   bar the window's own sources face (`DexKernel.K.QFLOOR` is 50 %), and the pinned gap leg sits ON it
+   with 120 recorded epochs of 240. Below it the CLASS refuses and names the reason; the fraction, both
+   counts and the window still publish, because reduced coverage annotates and a discontinuity refuses. */
+var HRV_GATE_MIN_COV = 0.5;
 var HRV_SOURCE_NODES = ['ECGDex', 'PulseDex', 'HRVDex', 'PpgDex'];
 
-function gateHRVByMotion(recs) {
-  var motion = _byNode(recs, 'MotionDex').filter(function (r) {
+/* The MotionDex records that carry a movement track. Shared, because runFusion must know whether the
+   bus holds one BEFORE it decides to attach a gate to each HRV block (a bus with no MotionDex keeps a
+   byte-identical export). */
+function _motionTracks(recs) {
+  return _byNode(recs, 'MotionDex').filter(function (r) {
     return r.summary && Array.isArray(r.summary.activitySeries) && r.summary.activitySeries.length;
   });
-  if (!motion.length) return null;
-  var hrvSrc = recs.filter(function (r) {
-    return HRV_SOURCE_NODES.indexOf(r.node) >= 0 && !r.dateUnknown && r.summary && (r.summary.rmssd != null || r.summary.sdnn != null);
+}
+
+/* IM-1 (A1) — the window the HRV sources SHARE, which is the quantity the header above names: the
+   INTERSECTION of their windows, never the envelope of all of them. Two nights that do not overlap
+   share nothing, and the old `lo = min(start), hi = max(end)` answered a 26 h union over which it then
+   counted one night's epochs. A source whose window is unknown shares no window either (ID-1), so
+   `recWindow` decides each bound and a null refuses the whole intersection. */
+function _hrvSharedWindow(srcs) {
+  var lo = -Infinity,
+    hi = Infinity,
+    n = 0;
+  for (var i = 0; i < srcs.length; i++) {
+    var w = recWindow(srcs[i]);
+    if (!w) return null;
+    lo = Math.max(lo, w.startMs);
+    hi = Math.min(hi, w.endMs);
+    n++;
+  }
+  return n && isFinite(lo) && isFinite(hi) && hi > lo ? [lo, hi] : null;
+}
+
+/* The epoch cadence, for the window's own epoch total. The declared `activityCadenceSec` is
+   authoritative; without it the MEASURED median inter-epoch delta of the series stands in, and a
+   series too short to hold one delta yields null — never a default, because a wrong cadence would
+   manufacture a denominator and the floor would then rest on it. */
+function _motionCadenceMs(motion) {
+  for (var i = 0; i < motion.length; i++) {
+    var c = motion[i].summary.activityCadenceSec;
+    if (c != null && isFinite(c) && c > 0) return c * 1000;
+  }
+  var d = [];
+  for (var j = 0; j < motion.length; j++) {
+    var ser = motion[j].summary.activitySeries;
+    for (var k = 1; k < ser.length; k++) {
+      var a = ser[k - 1] && ser[k - 1].tMs,
+        b = ser[k] && ser[k].tMs;
+      if (a != null && b != null && b > a) d.push(b - a);
+    }
+  }
+  if (!d.length) return null;
+  d.sort(function (x, y) {
+    return x - y;
   });
-  if (!hrvSrc.length) return null;
-  var lo = Infinity,
-    hi = -Infinity;
-  hrvSrc.forEach(function (r) {
-    if (r.t0Ms != null) lo = Math.min(lo, r.t0Ms);
-    if (r.endMs != null) hi = Math.max(hi, r.endMs);
-  });
-  if (!isFinite(lo) || !isFinite(hi) || hi <= lo) return null;
-  var covered = 0,
+  return d[Math.floor(d.length / 2)];
+}
+
+function _motionGateRefusal(reason, win, windowEpochs) {
+  return {
+    immobileFrac: null,
+    movingEpochs: null,
+    coveredEpochs: 0,
+    windowEpochs: windowEpochs != null ? windowEpochs : null,
+    quiet: null,
+    quietReason: reason,
+    coverageAssumed: false,
+    windowMs: win || null
+  };
+}
+
+/* `winMs` scopes the gate to ONE window, which is how runFusion scores each HRV block against its own
+   night. Called with no window the gate answers for the window every HRV source shares. */
+function gateHRVByMotion(recs, winMs) {
+  var motion = _motionTracks(recs);
+  if (!motion.length) return null; // MotionDex absent — the silent no-op, unchanged
+  var win = winMs || null;
+  if (!win) {
+    var hrvSrc = recs.filter(function (r) {
+      return HRV_SOURCE_NODES.indexOf(r.node) >= 0 && !r.dateUnknown && r.summary && (r.summary.rmssd != null || r.summary.sdnn != null);
+    });
+    if (!hrvSrc.length) return null; // no HRV to annotate — unchanged
+    win = _hrvSharedWindow(hrvSrc);
+    /* The bus holds both halves and they overlap nowhere, so the answer is unmeasurable rather than
+       absent. It refuses under its own name instead of borrowing the no-MotionDex null. */
+    if (!win) return _motionGateRefusal('sources-share-no-window', null, null);
+  }
+  var lo = win[0],
+    hi = win[1],
+    covered = 0,
     moving = 0;
   motion.forEach(function (r) {
     r.summary.activitySeries.forEach(function (e) {
@@ -3763,13 +3839,26 @@ function gateHRVByMotion(recs) {
       if (e.moving) moving++;
     });
   });
-  if (!covered) return null; // motion track present but none of it overlaps the HRV window
+  var cadMs = _motionCadenceMs(motion);
+  var windowEpochs = cadMs ? Math.round((hi - lo) / cadMs) : null;
+  if (!covered) return _motionGateRefusal('no-recorded-epoch-in-window', win, windowEpochs);
   var immobileFrac = (covered - moving) / covered;
+  var quiet = /** @type {boolean|null} */ (immobileFrac >= HRV_QUIET_FRAC);
+  var quietReason = /** @type {string|null} */ (null);
+  if (windowEpochs == null) {
+    quiet = null;
+    quietReason = 'window-epochs-unknown'; // no cadence, so the floor has no denominator to test
+  } else if (covered / windowEpochs < HRV_GATE_MIN_COV) {
+    quiet = null;
+    quietReason = 'coverage-below-floor';
+  }
   return {
     immobileFrac: +immobileFrac.toFixed(2),
     movingEpochs: moving,
     coveredEpochs: covered,
-    quiet: immobileFrac >= HRV_QUIET_FRAC,
+    windowEpochs: windowEpochs,
+    quiet: quiet,
+    quietReason: quietReason,
     coverageAssumed: false,
     windowMs: [lo, hi]
   };
@@ -4587,6 +4676,11 @@ function fuseHRVConsensus(recs, dtMs) {
           return s.node;
         }),
         window: fmtDayShort(g[0].t0Ms),
+        /* IM-1 (Tern batch 110 A1) — the bounds behind the `window` LABEL above, which names a day and
+           carries no span. A per-block gate needs the block's own stretch of wall clock, so the block
+           publishes the window its own sources share. Null when they share none, and null when one
+           source leaves a bound unknown (ID-1). */
+        windowMs: _hrvSharedWindow(like),
         hrvWindow: win,
         units: 'ms',
         crossWindowExcluded: crossWindow,
@@ -8408,11 +8502,16 @@ function runFusion(recs, opts) {
   var pulseCrossCheck = fusePulseCrossCheck(recs);
   var hrvResource = fuseHrvResource(recs);
   var cvhrCorroboration = fuseCvhrCorroboration(recs);
-  if (hrv && hrv.blocks && hrvMotionGate)
+  /* IM-1 (A1) — one gate PER BLOCK, over that block's own window. The single top-level gate used to
+     ride on every block, so a second night read the first night's stillness: two nights a day apart
+     produced one 26-hour window, and whichever night held the motion epochs decided `quiet` for both.
+     The condition reads the bus for a motion track rather than that gate, so a bus with no MotionDex
+     still attaches nothing and keeps a byte-identical export. */
+  if (hrv && hrv.blocks && _motionTracks(recs).length)
     hrv.blocks.forEach(function (b) {
-      // Attach ONLY when a gate exists, so a night without MotionDex keeps a byte-identical export
-      // (no `motionGate: null` noise on every block). Cast because the block literal is inferred.
-      /** @type {any} */ (b).motionGate = hrvMotionGate;
+      /* A block whose sources share no window gets a refusal under its own name, never the gate of a
+         window nobody measured. Cast because the block literal is inferred. */
+      /** @type {any} */ (b).motionGate = b.windowMs ? gateHRVByMotion(recs, b.windowMs) : _motionGateRefusal('block-sources-share-no-window', null, null);
     });
   var staging = anyOverlap ? fuseStagingConsensus(recs) : null;
   var sleepWake = anyOverlap ? fuseSleepWakeReconciliation(recs) : null;

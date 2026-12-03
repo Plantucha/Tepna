@@ -3161,7 +3161,11 @@
             "tchHRStatus": "ok",
             "tchStatus": "need ≥3 nodes with a per-epoch rmssd series; have 2",
             "units": "ms",
-            "window": "Jun 15"
+            "window": "Jun 15",
+            "windowMs": [
+              1781564700000,
+              1781571600000
+            ]
           }
         ]
       },

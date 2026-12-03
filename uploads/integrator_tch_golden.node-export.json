@@ -18,6 +18,10 @@
           "PpgDex"
         ],
         "window": "Jun 15",
+        "windowMs": [
+          1781564700000,
+          1781571600000
+        ],
         "hrvWindow": "wholeRecord",
         "units": "ms",
         "crossWindowExcluded": false,

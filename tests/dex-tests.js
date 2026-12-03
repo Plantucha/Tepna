@@ -129089,6 +129089,149 @@
       }
     });
 
+    /* ════ IM-1 (Tern batch 110, rows A1 and A2) — THE MOTION GATE IS PER NIGHT, AND IT STATES ITS
+       OWN DENOMINATOR ═══════════════════════════════════════════════════════════════════════════
+       A1. The gate built its window as `min(start) … max(end)` over EVERY HRV source on the bus, and
+       `runFusion` then attached that one answer to every HRV block. Two nights a day apart therefore
+       shared a 26-hour window, the epochs of whichever night carried motion decided `quiet`, and the
+       other night read a verdict measured over a stretch of clock it never occupied. The header over
+       the gate always promised "the HRV sources' shared window", so the fix is the quantity the
+       header names: the INTERSECTION, and one gate scored per block over that block's own window.
+       A2. One recorded epoch of 240 published `quiet: true` with `coverageAssumed: false` beside it,
+       which stated that the gate assumed nothing while it assumed the other 239. So the result now
+       carries `windowEpochs` — the epochs the window HOLDS — and below a stated coverage floor the
+       CLASS refuses under a named reason. The fraction and both counts still publish, because
+       reduced coverage annotates where a discontinuity refuses (§∅). */
+    group('Integrator scores the motion gate per HRV night, over a stated denominator — §2.4 IM-1', 'integrator-dsp · motiondex · hrv-gate', function (T) {
+      var I = env.IntegratorDSP;
+      var GH = I && I.gateHRVByMotion;
+      T.ok('gateHRVByMotion available', typeof GH === 'function');
+      if (typeof GH !== 'function') return;
+      var n1 = U(2026, 5, 10, 22, 0, 0),
+        H = 3600000,
+        D = 24 * H;
+      /* `cad` null leaves `activityCadenceSec` off the summary, which is how a record that never
+         declared a cadence reaches the gate. */
+      function series(from, n, fn) {
+        var a = [];
+        for (var i = 0; i < n; i++) a.push({ tMs: from + i * 30000, count: fn(i) ? 5 : 0, moving: fn(i) });
+        return a;
+      }
+      function motion(ser, cad) {
+        var sum = { activitySeries: ser };
+        if (cad != null) sum.activityCadenceSec = cad;
+        return { node: 'MotionDex', t0Ms: ser[0].tMs, endMs: ser[ser.length - 1].tMs + 30000, dateUnknown: false, events: [], summary: sum, series: {} };
+      }
+      function hrv(node, from, span) {
+        return { node: node, t0Ms: from, endMs: from + span, dateUnknown: false, events: [], summary: { rmssd: 42, sdnn: 55 }, series: {} };
+      }
+      var still = function () {
+          return false;
+        },
+        movin = function () {
+          return true;
+        };
+
+      /* A1 · THE DEFECT, as two nights on one bus. Night one lies still for two hours and night two
+         moves for two hours, a day later. Each night's own block must read its own night. */
+      var n2 = n1 + D;
+      var fus = I.runFusion(
+        [hrv('ECGDex', n1, 2 * H), hrv('PulseDex', n1, 2 * H), hrv('ECGDex', n2, 2 * H), hrv('PulseDex', n2, 2 * H), motion(series(n1, 240, still), 30), motion(series(n2, 240, movin), 30)],
+        {}
+      );
+      var blocks = (fus.hrv && fus.hrv.blocks) || [];
+      T.ok('two nights of HRV give two consensus blocks', blocks.length === 2, 'blocks=' + blocks.length);
+      if (blocks.length === 2) {
+        var byStart = blocks.slice().sort(function (a, b) {
+          return (a.windowMs ? a.windowMs[0] : 0) - (b.windowMs ? b.windowMs[0] : 0);
+        });
+        var b1 = byStart[0],
+          b2 = byStart[1];
+        T.ok(
+          'each block publishes its OWN window bounds, two hours wide',
+          !!b1.windowMs && !!b2.windowMs && b1.windowMs[0] === n1 && b1.windowMs[1] === n1 + 2 * H && b2.windowMs[0] === n2,
+          'b1=' + JSON.stringify(b1.windowMs) + ' b2=' + JSON.stringify(b2.windowMs)
+        );
+        T.ok(
+          'the still night reads quiet and the moving night does NOT — one gate per block',
+          !!b1.motionGate && !!b2.motionGate && b1.motionGate.quiet === true && b2.motionGate.quiet === false,
+          'b1=' + (b1.motionGate && b1.motionGate.quiet) + ' b2=' + (b2.motionGate && b2.motionGate.quiet)
+        );
+        T.ok(
+          'neither block borrows the other night’s epochs',
+          b1.motionGate.coveredEpochs === 240 && b2.motionGate.coveredEpochs === 240 && b1.motionGate.immobileFrac === 1 && b2.motionGate.immobileFrac === 0,
+          'b1=' + b1.motionGate.coveredEpochs + '/' + b1.motionGate.immobileFrac + ' b2=' + b2.motionGate.coveredEpochs + '/' + b2.motionGate.immobileFrac
+        );
+        T.ok(
+          'each gate window is the block window, never the 26 h envelope',
+          b1.motionGate.windowMs[1] - b1.motionGate.windowMs[0] === 2 * H && b2.motionGate.windowMs[0] === n2,
+          'span=' + (b1.motionGate.windowMs[1] - b1.motionGate.windowMs[0])
+        );
+      }
+      /* A bus with no MotionDex attaches nothing, so those exports stay byte-identical. */
+      var bare = I.runFusion([hrv('ECGDex', n1, 2 * H), hrv('PulseDex', n1, 2 * H)], {});
+      var bareBlocks = (bare.hrv && bare.hrv.blocks) || [];
+      T.ok('no MotionDex ⇒ no motionGate key on the block at all', bareBlocks.length === 1 && !('motionGate' in bareBlocks[0]), 'keys=' + bareBlocks.length);
+
+      /* A1 · the top-level gate takes the INTERSECTION. Two sources that overlap nowhere share no
+         window, so it refuses under its own name rather than answering over their envelope. */
+      var apart = GH([motion(series(n1, 240, still), 30), hrv('ECGDex', n1, 2 * H), hrv('PulseDex', n2, 2 * H)]);
+      T.ok(
+        'HRV sources that overlap nowhere share no window ⇒ refusal, never the envelope',
+        !!apart && apart.quiet === null && apart.quietReason === 'sources-share-no-window' && apart.windowMs === null,
+        apart ? 'reason=' + apart.quietReason : 'null'
+      );
+
+      /* A2 · the denominator and the floor. 100 recorded epochs of a 240-epoch window is 42 %
+         coverage: the fraction publishes, the class refuses. */
+      var thin = GH([motion(series(n1, 100, still), 30), hrv('ECGDex', n1, 2 * H), hrv('PulseDex', n1, 2 * H)]);
+      T.ok(
+        'coverage under the floor ⇒ quiet refuses by name, counts still publish',
+        !!thin && thin.quiet === null && thin.quietReason === 'coverage-below-floor' && thin.coveredEpochs === 100 && thin.windowEpochs === 240 && thin.immobileFrac === 1,
+        thin ? thin.coveredEpochs + '/' + thin.windowEpochs + ' quiet=' + thin.quiet : 'null'
+      );
+      /* The floor is half the window, and it is INCLUSIVE — 120 of 240 publishes. The pinned gap leg
+         in the group above sits on exactly this boundary, so pin the boundary itself. */
+      var onFloor = GH([motion(series(n1, 120, still), 30), hrv('ECGDex', n1, 2 * H), hrv('PulseDex', n1, 2 * H)]);
+      T.ok(
+        'coverage exactly at the floor publishes the class',
+        !!onFloor && onFloor.quiet === true && onFloor.quietReason === null && onFloor.coveredEpochs === 120 && onFloor.windowEpochs === 240,
+        onFloor ? onFloor.coveredEpochs + '/' + onFloor.windowEpochs + ' quiet=' + onFloor.quiet : 'null'
+      );
+      /* No declared cadence: the MEASURED median inter-epoch delta stands in, so the denominator is
+         still known and the floor still applies. */
+      var derived = GH([motion(series(n1, 240, still), null), hrv('ECGDex', n1, 2 * H), hrv('PulseDex', n1, 2 * H)]);
+      T.ok(
+        'an undeclared cadence is measured from the series, not defaulted',
+        !!derived && derived.windowEpochs === 240 && derived.quiet === true,
+        derived ? 'windowEpochs=' + derived.windowEpochs : 'null'
+      );
+      /* One epoch and no declared cadence holds no delta to measure, so there is no denominator. The
+         floor cannot be tested, and the class says so rather than guessing a cadence. */
+      var lone = GH([motion(series(n1, 1, still), null), hrv('ECGDex', n1, 2 * H), hrv('PulseDex', n1, 2 * H)]);
+      T.ok(
+        'no cadence and no delta ⇒ windowEpochs null and the class refuses by name',
+        !!lone && lone.windowEpochs === null && lone.quiet === null && lone.quietReason === 'window-epochs-unknown' && lone.coveredEpochs === 1,
+        lone ? 'windowEpochs=' + lone.windowEpochs + ' reason=' + lone.quietReason : 'null'
+      );
+      /* A motion track two days away covers nothing in the window. The gate used to return the same
+         null as a bus with no MotionDex at all, which made "nobody measured it" and "nothing to
+         measure with" one answer. */
+      var far = GH([motion(series(n1 + 2 * D, 240, still), 30), hrv('ECGDex', n1, 2 * H), hrv('PulseDex', n1, 2 * H)]);
+      T.ok(
+        'motion outside the window ⇒ a named refusal, not the no-MotionDex null',
+        !!far && far.quiet === null && far.quietReason === 'no-recorded-epoch-in-window' && far.coveredEpochs === 0 && far.immobileFrac === null && far.windowEpochs === 240,
+        far ? 'reason=' + far.quietReason : 'null'
+      );
+      /* An explicit window scopes the gate, which is the call runFusion makes per block. */
+      var scoped = GH([motion(series(n1, 240, still), 30), hrv('ECGDex', n1, 4 * H), hrv('PulseDex', n1, 4 * H)], [n1, n1 + H]);
+      T.ok(
+        'an explicit window scopes the gate to that window only',
+        !!scoped && scoped.coveredEpochs === 120 && scoped.windowEpochs === 120 && scoped.windowMs[1] === n1 + H,
+        scoped ? scoped.coveredEpochs + '/' + scoped.windowEpochs : 'null'
+      );
+    });
+
     /* DEEP-AUDIT-III §4 — three MotionDex defects, one file, one edit.
        §4.1 `sampleHz` returned count ÷ SPAN — the average over the span, which any dropout depresses
             by exactly the coverage fraction (18.68 Hz on a real 52 Hz Verity file). Every consumer
