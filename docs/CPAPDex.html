@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="79da40bea206" data-compute-hash="761e0f12407d">
+<html lang="en" data-manifest-hash="8d8bc5301bc1" data-compute-hash="62055150ef9a">
 <head>
 <!--
   CPAPDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-DXH4+UoVJTH45g4x89sgbP67eoYKL38CwM0YtW6AVTk=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-OhpJ0jDjZiBYM4xw0laT8Hxxv3b6uluQLKCkUMD6MUA=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-TSthM/EukKDymbzxsi/YGTKA3BRk5nq+BR4pb6toUc4=' 'sha256-X9Q2hIp8FMLJ5pcQR+zJbMcBcRdkxZ+oVDcP6xxd+bU=' 'sha256-ZmbS45VAhtSwx4FsDl5bHNV5Wwx7pLEeXzgUTewwpR4=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-en+jxvZuIudKgHjNv7RA94JLmc65XqYpeCBz5jvCZuo=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-kbfSG5AxsWZZ3nUevlrC42KIeFI+t3HaR24CrL0dQ6Q=' 'sha256-odWNP3A45HPWdNK0jGlUE+XW4BEm7zHqjx3iczKPBW8=' 'sha256-q+9Pi8P82VAsmuUsUZSYpk/lZhxNb3pOE67DCzZzKTA=' 'sha256-tNA+Z0bcxEDDSAtStUUWR6iaE5gbxxPZMmCJPSWoD0o='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-AvMOJ1Lm+SgHTukyXiiAcEVElHrwctovBcETglIBL8M=' 'sha256-DXH4+UoVJTH45g4x89sgbP67eoYKL38CwM0YtW6AVTk=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-OhpJ0jDjZiBYM4xw0laT8Hxxv3b6uluQLKCkUMD6MUA=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-TSthM/EukKDymbzxsi/YGTKA3BRk5nq+BR4pb6toUc4=' 'sha256-X9Q2hIp8FMLJ5pcQR+zJbMcBcRdkxZ+oVDcP6xxd+bU=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-kbfSG5AxsWZZ3nUevlrC42KIeFI+t3HaR24CrL0dQ6Q=' 'sha256-n6cUNZw7eVBiHZwzXTCtOMkkYUPDJhL0mdJpFGn6W7M=' 'sha256-odWNP3A45HPWdNK0jGlUE+XW4BEm7zHqjx3iczKPBW8=' 'sha256-q+9Pi8P82VAsmuUsUZSYpk/lZhxNb3pOE67DCzZzKTA=' 'sha256-tNA+Z0bcxEDDSAtStUUWR6iaE5gbxxPZMmCJPSWoD0o='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>CPAPDex — PAP Therapy Analyzer · v3.4.0</title>
@@ -12174,6 +12174,21 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
   /* ════════════════════════════════════════════════════════════════════════
    ASSEMBLY + HYDRATION
    ════════════════════════════════════════════════════════════════════════ */
+  /* ∅ ONE SENTENCE PER REFUSAL. `oximetryLane` has three ways to decline, and only the first of them
+     means the AirSense wrote no oximetry lane. The card used to say that about all three. An unknown
+     token prints itself rather than being folded into a sentence it does not support. */
+  var SA2_OXI_REFUSAL = {
+    'no-spo2-channel': 'fills the gap — this night\u2019s device file carries no SpO\u2082 channel, so the AirSense wrote no oximetry lane',
+    'oximeter-not-connected': 'fills the gap — the on-device SA2 lane is present and not one sample is valid, so no oximeter was connected to it',
+    'low-coverage': 'fills the gap — the on-device SA2 lane fell under its coverage floor, so its own oximetry is not rateable',
+    'lane-refused-without-a-reason': 'fills the gap — the on-device SA2 lane published no oximetry and named no reason'
+  };
+  function sa2RefusalNote(reasons) {
+    if (!reasons || !reasons.length) return 'fills the gap — this night carries no on-device SA2 oximetry lane to compare against';
+    if (reasons.length === 1) return SA2_OXI_REFUSAL[reasons[0]] || 'fills the gap — the on-device SA2 lane refused its oximetry: ' + reasons[0];
+    return 'fills the gap — the sessions of this night refused their on-device SA2 oximetry for different reasons (' + reasons.join(', ') + ')';
+  }
+
   function crossNodeCard(night) {
     var CN = global.CpapCoimport;
     if (!CN) return '';
@@ -12184,7 +12199,7 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
     var body = '';
 
     if (oxi) {
-      var nativeNote = oxi.nativeAvailable ? 'corroborates the on-device SA2 lane' : 'fills the gap — no oximeter on the AirSense this night';
+      var nativeNote = oxi.nativeAvailable ? 'corroborates the on-device SA2 lane' : sa2RefusalNote(oxi.nativeReasons);
       body +=
         '<div class="xn-block"><div class="xn-src" style="color:#58A6FF">⊕ Borrowed oximetry · OxyDex' +
         '<span class="xn-ov">' +
@@ -12232,12 +12247,15 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
           '/' +
           aut.apneasInWindow +
           ').</div>';
+      else if (aut.corroboratedPctReason) body += '<div class="xn-note">No corroboration share: ' + esc(aut.corroboratedPctReason) + '.</div>';
       body +=
         '<div class="metric-grid" style="margin-top:8px">' +
         '<div class="metric"><div class="m-val">' +
         evBadge('cvhrIndex') +
         fnum(aut.cvhrIndex, 1) +
-        '</div><div class="m-label">CVHR Index <span class="xn-tag">ECG</span></div><div class="m-sub">cyclic-variation, not an apnea count</div></div>' +
+        '</div><div class="m-label">CVHR Index <span class="xn-tag">ECG</span></div><div class="m-sub">' +
+        (aut.cvhrIndex != null ? 'cyclic-variation, not an apnea count' : aut.cvhrReason ? esc('withheld: ' + aut.cvhrReason) : 'withheld, and the export named no reason') +
+        '</div></div>' +
         /* The "ECG est. AHI · independent estimate" tile that stood here is REMOVED (§10). It was the
            worst placement of the retired proxy in the whole suite: a CVHR index relabelled as an AHI,
            captioned "independent estimate", sitting directly beside CPAPDex's DEVICE-SCORED AHI — two
@@ -12246,7 +12264,9 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
         '<div class="metric"><div class="m-val">' +
         evBadge('respRateSd') +
         fnum(aut.respRateSd, 2) +
-        '</div><div class="m-label">Resp-rate SD <span class="xn-tag">ECG</span></div><div class="m-sub">ventilation instability</div></div>' +
+        '</div><div class="m-label">Resp-rate SD <span class="xn-tag">ECG</span></div><div class="m-sub">' +
+        (aut.respRateSd != null ? 'ventilation instability' : aut.respRateReason ? esc('withheld: ' + aut.respRateReason) : 'withheld, and the export named no reason') +
+        '</div></div>' +
         '<div class="metric"><div class="m-val">' +
         evBadge('rmssd') +
         fnum(aut.rmssd, 0) +
@@ -13875,7 +13895,12 @@ __exports.CpapRender = window.CpapRender;
           odiBasis: n.odi4 && n.odi4.rate != null ? 'ODI-4' : n.odi3 && n.odi3.rate != null ? 'ODI-3' : null,
           hypoxicBurden: n.hypoxicBurden && n.hypoxicBurden.rate != null ? n.hypoxicBurden.rate : null,
           meanHr: s.meanHr != null ? s.meanHr : null,
-          nsi: n.comp && n.comp.nsi != null ? n.comp.nsi : null,
+          /* The node-export writes the block as `composite` (oxydex-dsp.js, the export builder);
+             `comp` is the IN-MEMORY night's own name for it, which only an internally rehydrated
+             night carries. Reading `comp` alone nulled the NSI of every real OxyDex export file.
+             Read the export's key first, and keep the in-memory one so a night handed over
+             without a round-trip still answers. */
+          nsi: n.composite && n.composite.nsi != null ? n.composite.nsi : n.comp && n.comp.nsi != null ? n.comp.nsi : null,
           date: n.date || null
         };
       })
@@ -13884,7 +13909,25 @@ __exports.CpapRender = window.CpapRender;
       });
   }
 
-  /* ECGDex export = single node-export object. */
+  /* The `ganglior.node-export` measurement map: `measurement.<id>.value`. It is the 2.1 home of the
+     whole-record HRV summaries that the 2.0 shape published under `hrv.time`, and a 2.1 file carries
+     no `hrv` block at all unless the node also exported its rich sections. */
+  function _mv(json, id) {
+    var m = json && json.measurement && json.measurement[id];
+    return m && m.value != null ? m.value : null;
+  }
+  /* §∅ THE REASON IS WRITTEN WHERE THE ABSENCE IS MADE. A block the export never carried is not a
+     measurement that failed, and a block the NODE withheld states its own reason — so answer with
+     the node's `suppressedReason` when there is one, and with `not-in-node-export` when the block
+     itself is missing. A value that IS published answers `null`, so a reason that is present can
+     never come to mean "this was published". */
+  function _absenceReason(block, published) {
+    if (published) return null;
+    if (block == null) return 'not-in-node-export';
+    return block.suppressedReason != null ? block.suppressedReason : 'the block is present and the value is not';
+  }
+
+  /* ECGDex export = single node-export object, in either the 2.0 or the 2.1 shape. */
   function normalizeEcg(json) {
     if (!json || Array.isArray(json)) return [];
     var rec = json.recording || {},
@@ -13894,7 +13937,28 @@ __exports.CpapRender = window.CpapRender;
       freq = (json.hrv && json.hrv.frequency) || {};
     var t0 = rec.startEpochMs != null ? rec.startEpochMs : json.startEpochMs != null ? json.startEpochMs : null;
     if (t0 == null) return [];
-    var dur = rec.durationMin != null ? rec.durationMin : rec.durationSec != null ? rec.durationSec / 60 : null;
+    /* ∅ A DURATION THE FILE CARRIED UNDER ANOTHER KEY IS NOT AN ABSENT DURATION. The 2.1 export states
+       the span as `recording.durSec` and `recording.endEpochMs`; this line read only the 2.0
+       `durationMin` / `durationSec`, so EVERY 2.1 file answered `endMs: null`, `autonomicCorroboration`
+       refused the apnea window, and the refusal sentence said the export carried no duration while the
+       file stated both. Precedence: an END the file states beats a duration we derive from it, and both
+       beat nothing. `durKeys` records what the file actually carried, so the refusal can name it. */
+    var durKeys = [];
+    if (rec.endEpochMs != null) durKeys.push('recording.endEpochMs');
+    if (rec.durationMin != null) durKeys.push('recording.durationMin');
+    if (rec.durationSec != null) durKeys.push('recording.durationSec');
+    if (rec.durSec != null) durKeys.push('recording.durSec');
+    var endMs =
+      rec.endEpochMs != null && rec.endEpochMs > t0
+        ? rec.endEpochMs
+        : rec.durationMin > 0
+          ? t0 + rec.durationMin * 60000
+          : rec.durationSec > 0
+            ? t0 + rec.durationSec * 1000
+            : rec.durSec > 0
+              ? t0 + rec.durSec * 1000
+              : null;
+    var dur = endMs != null ? (endMs - t0) / 60000 : null;
     // autonomic-surge event times (absolute floating ms)
     var surges = [],
       prev = null;
@@ -13909,17 +13973,32 @@ __exports.CpapRender = window.CpapRender;
       });
     }
     var rrStats = freq.respRateEpochStats || (json.hrv && json.hrv.respRateEpochStats) || null;
+    /* ∅ A WITHHELD SCREEN IS NOT A SCREEN THAT FOUND NOTHING. An ambulatory recording publishes
+       `apnea: { reportable: false, suppressedReason: … , cvhrIndex: null }` and emits no
+       `autonomic_surge` event, and a lean 2.1 export carries no `apnea` block at all. Both arrived
+       here as zero surges, which `autonomicCorroboration` divided by the night's scored apneas and
+       published as "0 % of 6 scored apneas" — a confident corroboration failure for a screen that
+       never ran. The screen DEMONSTRABLY ran only when the file shows it: an `apnea` block that does
+       not say `reportable: false`, or at least one surge event. */
+    var surgeScreenRan = surges.length > 0 || (json.apnea != null && ap.reportable !== false);
+    var surgeScreenReason = surgeScreenRan ? null : ap.suppressedReason != null ? ap.suppressedReason : json.apnea == null ? 'not-in-node-export' : 'surge-screen-state-unknown';
     return [
       {
         node: 'ECGDex',
         t0Ms: t0,
-        endMs: dur != null ? t0 + dur * 60000 : null,
+        endMs: endMs,
         durMin: dur,
-        rmssd: t.rmssd != null ? t.rmssd : null,
-        sdnn: t.sdnn != null ? t.sdnn : null,
-        hr: t.hr != null ? t.hr : null,
+        durKeys: durKeys,
+        /* 2.0 `hrv.time` first, then the 2.1 `measurement` map — one value, two homes, never two
+           spellings of one fact in the record below. */
+        rmssd: t.rmssd != null ? t.rmssd : _mv(json, 'rmssd'),
+        sdnn: t.sdnn != null ? t.sdnn : _mv(json, 'sdnn'),
+        hr: t.hr != null ? t.hr : _mv(json, 'hr'),
         cvhrIndex: ap.cvhrIndex != null ? ap.cvhrIndex : null,
         cvhrEvents: ap.cvhrEvents != null ? ap.cvhrEvents : null,
+        cvhrReason: _absenceReason(json.apnea, ap.cvhrIndex != null),
+        surgeScreenRan: surgeScreenRan,
+        surgeScreenReason: surgeScreenReason,
         /* estAHI / estAHIband / riskCategory are pinned null: ECGDex's `estimatedAHI` + `riskCategory`
            are RETIRED (ECGDEX-CARDIOPULMONARY-COUPLING §10) — they were `cvhrIndex` under AHI's name
            and clinical bands, measured at r = −0.151 (p = 0.36) against device-scored residual AHI.
@@ -13932,9 +14011,11 @@ __exports.CpapRender = window.CpapRender;
         riskCategory: null,
         ansAge: json.personalization && json.personalization.ansAge && json.personalization.ansAge.composite != null ? json.personalization.ansAge.composite : null,
         respRateSd: rrStats && rrStats.sd != null ? rrStats.sd : null,
+        respRateReason: _absenceReason(json.hrv, !!(rrStats && rrStats.sd != null)),
         respRateMedian: rrStats && rrStats.median != null ? rrStats.median : freq.respRate != null ? freq.respRate : null,
         plvBaseline: cr.plvBaseline != null ? cr.plvBaseline : null,
         plvDuringSurges: cr.plvDuringSurges != null ? cr.plvDuringSurges : null,
+        plvReason: _absenceReason(json.cardiorespiratory, cr.plvBaseline != null && cr.plvDuringSurges != null),
         surges: surges
       }
     ];
@@ -14035,8 +14116,23 @@ __exports.CpapRender = window.CpapRender;
 
   /* ════════════════ BORROWED OXIMETRY (OxyDex) ════════════════ */
   function borrowedOximetry(night) {
-    var nativeOxi = (night.sessions || []).some(function (s) {
-      return s.oximetry && s.oximetry.available;
+    /* ∅ THREE REFUSALS ARE NOT ONE FACT. `oximetryLane` refuses with `no-spo2-channel` (the EDF
+       carries no SpO₂ channel at all), `oximeter-not-connected` (the lane exists and not one sample
+       is valid) or `low-coverage` (the lane fell under the coverage floor). All three collapsed into
+       `nativeAvailable: false`, and the card then said the AirSense has no oximeter — which is true
+       of the first reason and wrong about the other two. Carry the session's OWN token through.
+       `nativeReasons` holds the distinct tokens in session order, because a two-session night can
+       refuse twice for two different reasons and one of them is not the night's answer. */
+    var nativeOxi = false,
+      nativeReasons = [];
+    (night.sessions || []).forEach(function (s) {
+      if (!s || !s.oximetry) return;
+      if (s.oximetry.available) {
+        nativeOxi = true;
+        return;
+      }
+      var why = s.oximetry.reason != null ? s.oximetry.reason : 'lane-refused-without-a-reason';
+      if (nativeReasons.indexOf(why) < 0) nativeReasons.push(why);
     });
     var oxy = oxyForNight(night);
     if (!oxy) return null;
@@ -14045,6 +14141,7 @@ __exports.CpapRender = window.CpapRender;
       date: oxy.date,
       overlapPct: _overlapPct(_nightWindow(night), oxy),
       nativeAvailable: nativeOxi, // if true, native SA2 wins; this is corroboration
+      nativeReasons: nativeOxi ? [] : nativeReasons,
       odi: oxy.odi,
       odiBasis: oxy.odiBasis,
       t90: oxy.t90,
@@ -14111,22 +14208,40 @@ __exports.CpapRender = window.CpapRender;
           matched++;
         }
       });
-    var corroboratedPct = apneas.length ? +((matched / apneas.length) * 100).toFixed(0) : null;
+    /* ∅ A SHARE NEEDS A NUMERATOR THAT WAS MEASURED. `matched` counts surges, and a withheld or
+       absent surge screen supplies none — so the share is refused, with the node's own reason,
+       instead of being published as a zero. */
+    var screenRan = ecg.surgeScreenRan !== false;
+    var corroboratedPct = endUnmeasured || !screenRan ? null : apneas.length ? +((matched / apneas.length) * 100).toFixed(0) : null;
     var plvDrop = ecg.plvBaseline != null && ecg.plvDuringSurges != null ? +(ecg.plvBaseline - ecg.plvDuringSurges).toFixed(3) : null;
     return {
       source: 'ECGDex',
       overlapPct: _overlapPct(_nightWindow(night), ecg),
       apneasInWindow: endUnmeasured ? null : apneas.length,
-      surges: ecg.surges.length,
-      matched: endUnmeasured ? null : matched,
+      surges: screenRan ? ecg.surges.length : null,
+      surgesReason: screenRan ? null : ecg.surgeScreenReason,
+      matched: endUnmeasured || !screenRan ? null : matched,
       corroboratedPct: corroboratedPct,
+      corroboratedPctReason:
+        corroboratedPct != null
+          ? null
+          : !screenRan
+            ? 'the ECGDex autonomic-surge screen did not run, or the export does not state that it ran (' + ecg.surgeScreenReason + '), so a corroboration share has no numerator'
+            : endUnmeasured
+              ? 'the shared apnea window is not measurable, so no share can be rated over it'
+              : 'no device-scored apnea falls inside the shared window, so the share has no denominator',
       /* §∅ THE REASON IS WRITTEN WHERE THE ABSENCE IS MADE. `null` when the numbers above are
          published, so a key that is present can never come to mean "this failed". */
       apneasInWindowReason: endUnmeasured
-        ? 'apnea window not measurable: the ECGDex export carried no duration, so the peer span has no measured end — its overlap share is null for the same reason'
+        ? 'apnea window not measurable: the ECGDex export states no usable end for the recording — ' +
+          (ecg.durKeys && ecg.durKeys.length
+            ? 'the span keys it carried (' + ecg.durKeys.join(', ') + ') did not give one'
+            : 'it carried none of recording.endEpochMs, recording.durSec, recording.durationSec or recording.durationMin') +
+          ' — so the peer span has no measured end, and its overlap share is null for the same reason'
         : null,
       cvhrIndex: ecg.cvhrIndex,
       cvhrEvents: ecg.cvhrEvents,
+      cvhrReason: ecg.cvhrReason != null ? ecg.cvhrReason : null,
       estAHI: ecg.estAHI,
       estAHIband: ecg.estAHIband,
       riskCategory: ecg.riskCategory,
@@ -14135,10 +14250,12 @@ __exports.CpapRender = window.CpapRender;
       hr: ecg.hr,
       ansAge: ecg.ansAge,
       respRateSd: ecg.respRateSd,
+      respRateReason: ecg.respRateReason != null ? ecg.respRateReason : null,
       respRateMedian: ecg.respRateMedian,
       plvBaseline: ecg.plvBaseline,
       plvDuringSurges: ecg.plvDuringSurges,
-      plvDrop: plvDrop
+      plvDrop: plvDrop,
+      plvReason: plvDrop != null ? null : ecg.plvReason != null ? ecg.plvReason : null
     };
   }
 
