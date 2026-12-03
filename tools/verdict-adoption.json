@@ -3742,6 +3742,18 @@
     ]
    },
    "note": "MULTI-SENSOR-DERIVATIONS-FOLLOWUPS-2026-07-18 \u00a76's one remainder, the wrist leg. It runs the design frozen in briefs/WRIST-STAGER-AGREEMENT-2026-11-29-BRIEF.md \u00a74-\u00a75: the SHIPPED ECGDSP.stageSleep, in a vm realm, over the already-computed trio node-exports (it re-runs no DSP, so it moves no bundle and no manifestHash), under three pre-stated motion treatments - none, the PpgDex 0..1 motionIndex verbatim, and that index put on the stager's own night-normalised median->0/p95->100 convention. Epochs pair on ABSOLUTE floating wall-clock ms, because each node's tMin is relative to its own startEpochMs and a tMin-to-tMin join would shift the two hypnograms by the device start offset. Criterion pooled_cohens_kappa_chest_vs_wrist_normalised_motion gte 0.40 over the paired epochs; population = the three pre-stated hypotheses, checked + excluded = 3. The chest hypnogram is the COMPARATOR and never ground truth - there is no PSG in this corpus - so every number is concordance between two unvalidated stagers and none of it may be reported as wrist accuracy. A refused stage on either side LEAVES the agreement denominator and is counted, because scoring a refusal as a class would turn 'nothing could classify this epoch' into an agreement or a disagreement. A null motionIndex is absent from the map handed to the stager, never 0. UNDERPOWERED below 10 paired nights or 500 paired epochs, which is CI and every fresh clone, so the sample there examines nothing and says so."
+  },
+  "tools/pr-preflight.mjs": {
+   "bin": "decides",
+   "status": "adopted",
+   "emits": {
+    "cmd": [
+     "node",
+     "tools/pr-preflight.mjs",
+     "--verdict-sample"
+    ]
+   },
+   "note": "the pre-push pre-flight (board #11325): pr-compliance over the body, the writing rules over each added or changed changeset, commit-shape over the range. PASS = three steps clean; FAIL names the step and the finding; SHORTFALL when a step could not look; NOT_RUN with result null when none did."
   }
  }
 }
