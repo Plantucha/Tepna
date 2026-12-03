@@ -246,11 +246,34 @@
     return out;
   }
 
+  /* THE EMPTY STATE NAMES WHAT WAS READ AND WHAT WAS DROPPED. The page used to gate on ACC alone, so a
+     GYRO-only drop read "No IMU samples parsed" over rows the parser had read (Tern batch 62, A4). */
+  function emptyNote(summary) {
+    var st = (summary && summary.streams) || {},
+      ing = (summary && summary.ingest) || {},
+      read = [],
+      lost = [],
+      k,
+      names = { acc: 'ACC', gyro: 'GYRO', mag: 'MAGN', chestAcc: 'chest ACC' };
+    for (k in names) {
+      if (st[k]) read.push(names[k] + ' ' + st[k] + ' rows');
+      var c = ing[k];
+      if (c) {
+        var n = 0,
+          f;
+        for (f of ['implausible', 'unmapped', 'short', 'blankX']) if (typeof c[f] === 'number' && c[f] > 0) n += c[f];
+        if (n) lost.push(names[k] + ' ' + n + (c.unmappedReason ? ' (' + c.unmappedReason + ')' : ''));
+      }
+    }
+    var head = read.length ? 'No ACC stream parsed (read: ' + read.join(', ') + '), so position, activity and effort have nothing to read.' : 'No IMU samples parsed.';
+    return head + (lost.length ? ' Rows dropped by the parser: ' + lost.join(', ') + '.' : '');
+  }
+
   // renderSummary(summary) → paints every section of the shared scaffold
   function renderSummary(summary) {
     var grid = $('mxKpiGrid');
     if (!summary || !summary.streams || (!summary.streams.acc && !summary.streams.chestAcc)) {
-      if (grid) grid.innerHTML = '<div class="mx-empty">No IMU samples parsed. Drop Polar Sensor Logger <code>_ACC / _GYRO / _MAGN</code> files (Verity or H10).</div>';
+      if (grid) grid.innerHTML = '<div class="mx-empty">' + esc(emptyNote(summary)) + ' Drop Polar Sensor Logger <code>_ACC / _GYRO / _MAGN</code> files (Verity or H10).</div>';
       return;
     }
     var pos = summary.position || {},
