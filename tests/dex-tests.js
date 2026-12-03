@@ -60175,6 +60175,28 @@
         JSON.stringify(serialOnly.error || '').slice(0, 120)
       );
 
+      /* Tern batch 100 F3 (GC-1). A Libre export with a blank glucose column keeps its all-zero
+         `Record Type` column. That column is numeric on every row and has no in-band cell, and it used
+         to win on sc 0 > -1. The parser then refused sixty 0 mg/dL cells and named zero readings. The
+         file now refuses by the absent column. The twin with its glucose cells filled still reads 60. */
+      var libre = function (filled, code) {
+        var L = ['Device,Serial Number,Device Timestamp,Record Type,Historic Glucose mg/dL'];
+        for (var lb = 0; lb < 60; lb++) L.push('FreeStyle LibreLink,ABC,' + stamp(lb) + ',' + (code || 0) + ',' + (filled ? 100 + (lb % 40) : ''));
+        return L.join('\n');
+      };
+      var blankG = parse(libre(false));
+      T.ok(
+        'a Libre file with a blank glucose column refuses by the absent column (Tern batch 100 F3)',
+        /glucose-column-not-found/.test(blankG.error || ''),
+        JSON.stringify(blankG.error || '').slice(0, 160)
+      );
+      T.ok('…and it publishes no series of zeros', !('n' in blankG), Object.keys(blankG).join(','));
+      // A scan-only export codes every row 1. One is below the band floor of 2, so it is no reading either.
+      T.ok('…and a Record Type column of all 1 refuses the same way', /glucose-column-not-found/.test(parse(libre(false, 1)).error || ''), '');
+      var filledG = parse(libre(true));
+      T.eq('…while its twin with the glucose cells filled reads all 60 rows', filledG.tMs && filledG.tMs.length, 60);
+      T.eq('…from the glucose column, never the Record Type column', filledG.vMgdl && filledG.vMgdl[0], 100);
+
       /* ── TWO NUMERIC COLUMNS, WHICH IS THE ONLY CASE WHERE THE BAND SCORE HAS TO CHOOSE ──
          With one numeric column the scorer picks it whatever the band test says, so the
          `(2–30) || (30–600)` predicate is unexercised — it survived a first pass here for exactly
