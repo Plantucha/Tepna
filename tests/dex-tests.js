@@ -3104,7 +3104,7 @@
               return r;
             }),
             T0,
-            10,
+            3,
             'mg'
           ).epochs[0].moving,
           M.actigraphy(
@@ -3115,12 +3115,37 @@
               return r;
             }),
             T0,
-            10,
+            3,
             'mg'
           ).epochs[0].moving
         ].join(','),
         'true,false'
       );
+      /* MD-1 (Tern batch 51, C1 + A3) — ONE SAMPLE IS NOT COVERAGE. A 10 Hz stream whose second epoch kept
+         3 of 300 rows is a dropout, never stillness: the epoch is refused, and it leaves the denominator. */
+      var dense = mk(600, function (i) {
+        return acc(T0 + i * 100, i % 2 ? 900 : -900, 0, 0);
+      });
+      var dropout = dense.filter(function (r, i) {
+        return i < 300 || i === 300 || i === 450 || i === 599;
+      });
+      var gA = M.actigraphy(dropout, T0, 60, 'mg');
+      T.eq('a 3-sample epoch is refused as low-coverage, not scored', [gA.epochs[1].count, gA.epochs[1].moving, gA.epochs[1].reason].join(','), ',,low-coverage');
+      T.eq('and it leaves the covered set and is counted', [gA.coveredEpochs, gA.lowCoverageEpochs].join(','), '1,1');
+      T.eq('the intact epoch beside it is still scored', gA.epochs[0].count !== null && gA.epochs[0].moving !== null, true);
+      T.eq('CONTROL · the intact stream covers both epochs', M.actigraphy(dense, T0, 60, 'mg').coveredEpochs, 2);
+      T.eq('a last epoch is judged against its own shorter span', M.actigraphy(dense.slice(0, 450), T0, 45, 'mg').coveredEpochs, 2);
+      var none = M.actigraphy(
+        mk(200, function (i) {
+          return acc(T0 + i * 100, 0, 0, 0);
+        }).filter(function (r, i) {
+          return i % 20 === 0;
+        }),
+        T0,
+        60,
+        'mg'
+      );
+      T.eq('a Σ over no covered epoch is null with a named reason, never 0', [none.coveredEpochs, none.totalCounts, none.totalCountsReason].join(','), '0,,no-covered-epoch');
     });
     /* ══════════════════════════════════════════════════════════════════════════════════════════════
        CPAPDex dsp mutation-kill — the REAL survivors of the 2026-11-30 sweep
