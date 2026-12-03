@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="65b9d2ec3338" data-compute-hash="ef4017682da6"><head>
+<html lang="en" data-manifest-hash="6c2576d03fef" data-compute-hash="ef4017682da6"><head>
 <!--
   Integrator.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/lPOk+s2QoSg4i0C35KgxSY1+/L0Dmv/E7Vcntix5gA=' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-OB4ggprd6syVWtZotgE8dyvo1i+FXBpzZ90RbqT8ey8=' 'sha256-QVvwxsVoytNjGsfmJjJj0eyUSvBVEM2wPgnJk3oQviY=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-afOxyjej0wRTLOKq4xH7sUWEF55uV2oTrLkK9Y/RUnM=' 'sha256-dMXrvXuGrUuhv5p+nC5b0yYOuXxs9uygUoHsYzrku6U=' 'sha256-fGkqo1InzXusfon2RDMp9a98flNCFaw3TSbxCC/xJUA=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-hy7Fipv/9+q3vmApVK/TMa/MMqSC2g7iX6y/i0Of9FM=' 'sha256-odWNP3A45HPWdNK0jGlUE+XW4BEm7zHqjx3iczKPBW8=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/lPOk+s2QoSg4i0C35KgxSY1+/L0Dmv/E7Vcntix5gA=' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-OB4ggprd6syVWtZotgE8dyvo1i+FXBpzZ90RbqT8ey8=' 'sha256-QVvwxsVoytNjGsfmJjJj0eyUSvBVEM2wPgnJk3oQviY=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-afOxyjej0wRTLOKq4xH7sUWEF55uV2oTrLkK9Y/RUnM=' 'sha256-fGkqo1InzXusfon2RDMp9a98flNCFaw3TSbxCC/xJUA=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-hy7Fipv/9+q3vmApVK/TMa/MMqSC2g7iX6y/i0Of9FM=' 'sha256-odWNP3A45HPWdNK0jGlUE+XW4BEm7zHqjx3iczKPBW8=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-yktVIsNM3tgmk+du/Uvt/GPIYfO1Jb4/2qqJ7iYP46Y='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>Integrator · Fusion Layer · v3.4.0</title>
@@ -19223,6 +19223,9 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     }
     return out;
   }
+  /* ∅ A7 — THE CHIP COUNTS STAY WITHOUT A DISC BY DECISION (Tern batch 73). The event count,
+     the unstamped count and the undated count tally the rows of one input file. A tally of a file is
+     not a measurement, so the ladder holds no tier for it, and a disc here would claim one. */
   function renderChips(recs, onRemove, onClear) {
     var box = $('chips');
     if (!box) return;
@@ -19555,6 +19558,15 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
   function TL_EV_MEASURED() {
     return mrBadge('measured', 'Each tick is an event the node itself recorded, placed on the shared clock — an input event, not a model output.');
   }
+  /* ∅ A7 (Tern batch 73) — THE TICK HEIGHT AND THE READOUT ARE THE ONLY PLACES A PER-EVENT
+     CONFIDENCE REACHES A READER, and both were bare. `tickGeom` draws the height as `6 + conf*18`
+     and the opacity as `0.35 + conf*0.55`, so a reader takes the number in as a glyph before it is
+     a figure. The disc grades the stated confidence of the emitting node: that node recorded it, so
+     it is `measured`, and no fusion model derived it. The legend states the height rule beside the
+     same disc, because a reader cannot otherwise know what the height encodes. */
+  function TL_EV_CONF() {
+    return mrBadge('measured', 'The tick height and opacity read the stated confidence of the emitting node for that event, and never a fusion output.');
+  }
   function renderTimeline(recs, fusion) {
     var box = $('timeline');
     if (!box) return;
@@ -19667,6 +19679,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     // overlap shading (union of pairwise CROSS-NODE overlaps — one node's own two files share
     // no timeline with anything, so shading them would draw corroboration that is not there)
     var drewOverlap = false;
+    var drewTick = false;
     (fusion.pairs || []).forEach(function (p) {
       if (!p.overlap || p.sameNode) return;
       drewOverlap = true;
@@ -19726,6 +19739,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       }
       // event ticks
       r.events.forEach(function (e) {
+        drewTick = true;
         var ex = X(e.tMs);
         var g = tickGeom(e.conf);
         var hasConf = g.has;
@@ -19768,7 +19782,12 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       /* ∅ A8 (Tern batch 73) — A LEGEND NAMES ONLY WHAT THE CHART DREW. The overlap swatch
          printed on every night, and the shading loop above draws no rect when no cross-node pair
          overlaps, so the key pointed at a band that was not on the axis. */
-      (drewOverlap ? '<span class="tl-leg">' + TL_EV_MEASURED() + '<span class="tl-leg-ov"></span>overlap window</span>' : '');
+      (drewOverlap ? '<span class="tl-leg">' + TL_EV_MEASURED() + '<span class="tl-leg-ov"></span>overlap window</span>' : '') +
+      /* ∅ A7 — the entry rides `drewTick`, so a night that drew no tick states no height rule. */
+      (drewTick ? '<span class="tl-leg">' + TL_EV_CONF() + 'tick height and opacity = event conf</span>' : '');
+    /* ∅ A7 — THESE TWO NOTES STAY WITHOUT A DISC BY DECISION (Tern batch 73). Each one counts
+       input files this view did not draw: the lanes it capped for legibility, and the nodes with no
+       date. A tally of files is not a measurement, so the evidence ladder holds no tier for it. */
     var notes = '';
     if (capped > 0) notes += '<div class="tl-undated">' + capped + ' more recording(s) hidden for legibility — showing overlap-relevant + busiest lanes (' + MAX_LANES + ' max).</div>';
     if (undated.length) notes += '<div class="tl-undated">' + undated.length + ' node(s) excluded from the axis — date unknown, not fabricated.</div>';
@@ -19835,7 +19854,9 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       var frac = (vbX - meta.padL) / meta.innerW;
       var ms = meta.t0 + frac * meta.span;
       var tickTip = ev.target && ev.target.getAttribute && ev.target.getAttribute('data-tip');
-      tip.innerHTML = tickTip ? esc(tickTip) : '<b>' + esc(D.fmtClock(ms)) + '</b> · ' + esc(D.fmtDate(ms));
+      /* ∅ A7 — the tick readout carries the conf disc; the bare clock scrub is Clock-Contract
+         display metadata, so it owes none. */
+      tip.innerHTML = tickTip ? TL_EV_CONF() + esc(tickTip) : '<b>' + esc(D.fmtClock(ms)) + '</b> · ' + esc(D.fmtDate(ms));
       tip.style.display = 'block';
       tip.style.left = ev.clientX + 14 + 'px';
       tip.style.top = ev.clientY + 14 + 'px';
@@ -19860,7 +19881,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
         if (cross) cross.style.display = 'none';
         return;
       }
-      tip.innerHTML = esc(hit.tip);
+      tip.innerHTML = TL_EV_CONF() + esc(hit.tip);
       tip.style.display = 'block';
       var pos = tipAnchor(ev.clientX, ev.clientY, tip.offsetWidth, tip.offsetHeight, window.innerWidth || 0, window.innerHeight || 0);
       tip.style.left = pos.left + 'px';
