@@ -323,6 +323,16 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
   }
 
   /* ── loaded-node chips ───────────────────────────────────────────────── */
+  /* ∅ A4 (Tern batch 73) — A COUNTED OVERLAP MUST NOT ROUND TO ITS OWN ABSENCE. `toFixed(0)`
+     printed a 40 s overlap as "0 min" beside the words "of overlap", so a real measurement read as
+     none at all. Anything under a minute prints "<1 min", a true statement that is never a zero,
+     and an unmeasured figure prints a dash. */
+  function _fmtMin(m) {
+    if (m == null || !isFinite(m)) return '—';
+    if (m <= 0) return '0 min';
+    return m < 1 ? '<1 min' : m.toFixed(0) + ' min';
+  }
+
   /* ∅ A1 (Tern batch 73) — ONE place decides what the confirmed apnea index may print, so the KPI,
      the finding card and the device reconciliation cannot drift. A REPORTABLE index prints its number.
      Anything else prints a dash with the reason the fusion gave, and a dash is never a 0. */
@@ -470,7 +480,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       });
       var geom =
         w.intersectionMin > 0 && Object.keys(datedNodeSet).length > 2
-          ? ' · ' + w.intersectionMin.toFixed(0) + ' min all-node' + (w.intersectionSegments > 1 ? ' over ' + w.intersectionSegments + ' stretches' : '')
+          ? ' · ' + _fmtMin(w.intersectionMin) + ' all-node' + (w.intersectionSegments > 1 ? ' over ' + w.intersectionSegments + ' stretches' : '')
           : '';
       var excl =
         w.nodesExcluded && w.nodesExcluded.length
@@ -480,8 +490,8 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
         '<div class="hero-card hero-ok">' +
         '<div class="hero-eyebrow">Shared timeline established</div>' +
         '<div class="hero-h1">' +
-        ov.toFixed(0) +
-        ' min of overlap across ' +
+        _fmtMin(ov) +
+        ' of overlap across ' +
         dated.length +
         ' recordings' +
         geom +
@@ -497,13 +507,24 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       var lines = dated.map(function (n) {
         return esc(n.node) + ' (' + (n.window ? D.fmtDayShort(n.window.startMs) + ', ' + D.fmtClock(n.window.startMs) + '–' + D.fmtClock(n.window.endMs) : '?') + ')';
       });
+      /* ∅ A5 (Tern batch 73) — A SENTENCE ABOUT A PAIR NEEDS TWO SUBJECTS. `lines.join(' and ')`
+         ran over an empty list and published " do not overlap on the shared clock", a claim with no
+         subject at all. Over one dated recording it published "X do not overlap", a plural verb
+         about a pair that does not exist. Below two dated recordings the hero names what it does
+         hold and sends the reader to the node chips. */
+      var noOv =
+        lines.length > 1
+          ? lines.join(' and ') + " do not overlap on the shared clock. Showing each node's own events on a common axis — load overlapping nights to enable fusion. No correlations are asserted."
+          : lines.length === 1
+            ? lines[0] + ' is the only dated recording, so no pair can overlap. The node chips name every file this view read. No correlations are asserted.'
+            : 'No recording carries a date, so no pair reaches the shared clock. The node chips name every file this view read. No correlations are asserted.';
       box.innerHTML =
         '<div class="hero-card hero-amber">' +
         '<div class="hero-eyebrow">⚠ No overlapping recordings</div>' +
         '<div class="hero-h1">Cross-validation unavailable</div>' +
         '<div class="hero-sub">' +
-        lines.join(' and ') +
-        " do not overlap on the shared clock. Showing each node's own events on a common axis — load overlapping nights to enable fusion. No correlations are asserted.</div>" +
+        noOv +
+        '</div>' +
         '</div>';
     }
   }
@@ -534,7 +555,12 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
         var aaSub = aa.confirmedIndex != null ? 'reference · confirmed ' + aa.confirmedIndex + '/h, +' + aa.residualGap + ' central/non-desat' : aa.node + ' firmware-scored';
         k.push(kpi('Device-scored AHI', aa.ahi, aaSub, aa.ahi > 15 ? 'warn' : aa.ahi > 5 ? 'warn' : 'good', 'device_ahi'));
       }
-      var cSub = below ? 'p(spurious)=' + (a.findings[0] ? a.findings[0].pSpurious : '?') + ' · ' + a.overlapHours + ' h' : a.overlapHours + ' h overlap';
+      /* ∅ A4 (Tern batch 73) — THE CHANCE FIGURE BELONGS TO THE NULL MODEL, not to the first
+         finding. An empty findings list printed "p(spurious)=?", and a question mark is neither a
+         measurement nor an absence a reader can act on. `nullModel.pAtLeastObserved` is the night's
+         own p-value, and a dash stands where the model published none. */
+      var _pNull = a.nullModel && a.nullModel.pAtLeastObserved != null ? a.nullModel.pAtLeastObserved : null;
+      var cSub = below ? 'p(spurious)=' + (_pNull != null ? _pNull : '—') + ' · ' + a.overlapHours + ' h' : a.overlapHours + ' h overlap';
       k.push(kpi('Confirmed events', a.findings.length + (below ? ' (unconfirmed)' : ''), cSub, below ? 'neutral' : 'good', 'confirmed_apnea'));
       k.push(
         kpi('Desat match rate', a.total.desat ? Math.round((100 * a.matched.desat) / a.total.desat) + '%' : '—', a.matched.desat + '/' + a.total.desat + ' desats paired', 'neutral', 'desat_match')
@@ -782,8 +808,10 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
 
     // overlap shading (union of pairwise CROSS-NODE overlaps — one node's own two files share
     // no timeline with anything, so shading them would draw corroboration that is not there)
+    var drewOverlap = false;
     (fusion.pairs || []).forEach(function (p) {
       if (!p.overlap || p.sameNode) return;
+      drewOverlap = true;
       var ox = X(p.overlap.startMs),
         ow = X(p.overlap.endMs) - ox;
       svg += '<rect x="' + ox.toFixed(1) + '" y="' + padT + '" width="' + Math.max(ow, 1).toFixed(1) + '" height="' + (H - axisH - padT) + '" fill="rgba(61,224,208,.045)"/>';
@@ -879,9 +907,10 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       })
         ? '<span class="tl-leg">' + evBadge('confirmed_apnea') + '<span class="tl-leg-bar"></span>confirmed apnea</span>'
         : '') +
-      '<span class="tl-leg">' +
-      TL_EV_MEASURED() +
-      '<span class="tl-leg-ov"></span>overlap window</span>';
+      /* ∅ A8 (Tern batch 73) — A LEGEND NAMES ONLY WHAT THE CHART DREW. The overlap swatch
+         printed on every night, and the shading loop above draws no rect when no cross-node pair
+         overlaps, so the key pointed at a band that was not on the axis. */
+      (drewOverlap ? '<span class="tl-leg">' + TL_EV_MEASURED() + '<span class="tl-leg-ov"></span>overlap window</span>' : '');
     var notes = '';
     if (capped > 0) notes += '<div class="tl-undated">' + capped + ' more recording(s) hidden for legibility — showing overlap-relevant + busiest lanes (' + MAX_LANES + ' max).</div>';
     if (undated.length) notes += '<div class="tl-undated">' + undated.length + ' node(s) excluded from the axis — date unknown, not fabricated.</div>';
@@ -1237,7 +1266,25 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       });
     }
     if (!cards.length) {
-      box.innerHTML = emptyState('◈', 'No findings on these recordings', "The fusion rules ran across the overlap but nothing crossed threshold — a clean night, or signals that don't corroborate.");
+      /* ∅ A2 (Tern batch 73) — "A CLEAN NIGHT" IS A FINDING, and this branch had measured
+         nothing. An empty list over hundreds of events says the rules found nothing. Over zero
+         events it says nothing reached them, and the old copy offered a clean night as the first
+         reading of both. `window.nEventsInWindow` is the count the fusion examined. */
+      var nIn = fusion.window ? fusion.window.nEventsInWindow : null;
+      box.innerHTML =
+        nIn === 0
+          ? emptyState(
+              '◈',
+              'No events to fuse in the overlap',
+              'The overlap window holds 0 events, so the fusion rules scored nothing. Load a night whose nodes recorded events inside one shared window.'
+            )
+          : emptyState(
+              '◈',
+              'No findings across ' + (nIn == null ? 'the overlap' : nIn + ' events in the overlap'),
+              nIn == null
+                ? 'The fusion rules ran across the overlap and nothing crossed threshold. The window carries no bounds, so this view cannot count what it examined.'
+                : 'The fusion rules ran across the overlap and nothing crossed threshold, so these signals do not corroborate each other.'
+            );
       return;
     }
     var lg = window.MetricRegistry && MetricRegistry.legend ? '<div class="fc-legend">' + MetricRegistry.legend({}) + '</div>' : '';
@@ -1527,7 +1574,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
           '"><span>' +
           mrBadge('measured', "Overlap of the two recordings' windows on the shared clock — a counted quantity.") +
           'Overlap</span><b class="mono">' +
-          (ov ? ov.overlapMin.toFixed(0) + ' min' + (p.sameNode ? ' · one node, two files' : '') + (ov.basis === 'utc-instant' ? ' · UTC-aligned' : '') : 'none') +
+          (ov ? _fmtMin(ov.overlapMin) + (p.sameNode ? ' · one node, two files' : '') + (ov.basis === 'utc-instant' ? ' · UTC-aligned' : '') : 'none') +
           '</b></div></div>' +
           '</div>'
         );

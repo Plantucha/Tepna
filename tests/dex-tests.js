@@ -1598,6 +1598,9 @@
           warned = w;
         }
       };
+      /* IR-2 (A6) — the realm holds a LIVE record list, because the export paths now refuse over an
+         empty one. The A6 legs below empty it and refill it through this same array. */
+      var recsLive = [{ node: 'N1', events: [] }];
       var A = new Function(
         'D',
         'R',
@@ -1614,12 +1617,15 @@
         'removeAt',
         'clearAll',
         'var FUSION = null;\n' +
-          ['skewSilenceLines', 'skewAppliedLines', 'clockAlignmentLines', 'recompute', 'csvCell', 'csvDoc', 'exportFusion', 'exportCSV'].map(sl).join('\n') +
+          /* IR-2 (A6) — `recompute` now syncs the Export buttons, and the three export paths read
+             `_hasRecs`, so both helpers join the slice. Without them the sliced `recompute` throws
+             a ReferenceError that reads as a defect in this group. */
+          ['skewSilenceLines', 'skewAppliedLines', 'clockAlignmentLines', 'recompute', 'csvCell', 'csvDoc', 'exportFusion', 'exportCSV', '_hasRecs', '_syncExportButtons'].map(sl).join('\n') +
           '\nreturn {recompute:recompute,skew:skewSilenceLines,csvCell:csvCell,exportFusion:exportFusion,exportCSV:exportCSV};'
       )(
         D,
         R,
-        [],
+        recsLive,
         [],
         60,
         null,
@@ -1714,6 +1720,18 @@
       named.length = 0;
       A.exportCSV();
       T.eq('A8 control · the CSV path agrees on the same window', named[0] && named[0].spanDays, 2);
+
+      /* IR-2 A6 — `recompute()` runs `runFusion([])` after a Clear, so FUSION stays truthy. Both
+         export paths must refuse while the record list is empty, or they write a fusion of nothing. */
+      named.length = 0;
+      recsLive.length = 0;
+      A.exportFusion();
+      A.exportCSV();
+      T.eq('A6 · both export paths refuse while the record list is empty', named.length, 0);
+      recsLive.push({ node: 'N1', events: [] });
+      named.length = 0;
+      A.exportFusion();
+      T.eq('A6 control · one recording is enough to name the file', named.length, 1);
     });
     group('MotionDex app mutation-kill — A2–A8 of the 2026-12-01 app sweep', 'motiondex-app · mutation-kill · absence-clock', function (T) {
       var src = (env.sources || {})['motiondex-app.js'] || '';
@@ -8706,6 +8724,57 @@
         fused.confirmedAHI != null && fused.confirmedAHIReason == null,
         JSON.stringify({ ahi: fused.confirmedAHI, why: fused.confirmedAHIReason })
       );
+    });
+
+    group('IR-2 · the fusion window counts the events it examined', 'integrator-dsp · ir2-window-count', function (T) {
+      var I = env.IntegratorDSP;
+      var RF = env.runFusion || (I && I.runFusion);
+      var BX = (I && I.buildFusionExport) || env.buildFusionExport;
+      if (typeof RF !== 'function') {
+        T.skip('runFusion reachable', 'not co-loaded in this runner');
+        return;
+      }
+      var t0 = Date.UTC(2026, 5, 12, 22, 0, 0),
+        H = 3600000;
+      function ev(tMs, impulse) {
+        return { tMs: tMs, t: null, impulse: impulse, node: 'X', conf: 0.9 };
+      }
+      function rec(node, evs, opt) {
+        var r = {
+          node: node,
+          t0Ms: t0,
+          endMs: t0 + 8 * H,
+          dateUnknown: false,
+          offsetMin: null,
+          events: evs,
+          nEvents: evs.length,
+          summary: {},
+          series: {}
+        };
+        for (var k in opt || {}) r[k] = opt[k];
+        return r;
+      }
+      var inWin = [ev(t0 + H, 'desaturation'), ev(t0 + 2 * H, 'desaturation')];
+      var cardiac = [ev(t0 + H + 30000, 'autonomic_surge')];
+      var strayBefore = [ev(t0 - H, 'autonomic_surge')];
+      var f1 = RF([rec('OxyDex', inWin), rec('ECGDex', cardiac.concat(strayBefore))], {});
+      T.eq('A2 · the window counts every event inside it', f1.window.nEventsInWindow, 3);
+      T.ok('A2 · …and the stray outside the bounds is not one of them', f1.window.nEventsInWindow < 4, JSON.stringify(f1.window.nEventsInWindow));
+      // An undated node never reaches the shared clock, so its events are not a denominator here.
+      var f2 = RF([rec('OxyDex', inWin), rec('ECGDex', cardiac), rec('HRVDex', inWin, { dateUnknown: true, t0Ms: null, endMs: null })], {});
+      T.eq('A2 · an undated node adds nothing to the count', f2.window.nEventsInWindow, 3);
+      // No bounds means the count was never measurable. A 0 would be a measured answer.
+      var f3 = RF([rec('OxyDex', inWin, { dateUnknown: true, t0Ms: null, endMs: null })], {});
+      T.eq('A2 · a window with no bounds counts null, never 0', f3.window.nEventsInWindow, null);
+      // A real overlap holding zero events reports 0, which is the reading the empty state needs.
+      var f4 = RF([rec('OxyDex', []), rec('ECGDex', [])], {});
+      T.eq('A2 · a bounded window with no events counts 0', f4.window.nEventsInWindow, 0);
+      if (typeof BX === 'function') {
+        var ex = BX([rec('OxyDex', inWin), rec('ECGDex', cardiac)], f1);
+        T.eq('A2 · the slim export carries the same count', ex.window.nEventsInWindow, f1.window.nEventsInWindow);
+      } else {
+        T.skip('A2 · the slim export carries the same count', 'buildFusionExport not co-loaded');
+      }
     });
 
     group('round-2 survivors · MotionDex epoch count, scan budget, zero-rate fallback and the window floor', 'motiondex-dsp · round2-kill-legs', function (T) {
