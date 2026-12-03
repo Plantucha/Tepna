@@ -377,22 +377,35 @@ window.evBadge = evBadge;
           continue;
         }
         const col = colOf(this.gV[i]);
+        /* A2 · a bridged cell was never measured. GAP_LONG draws as a thin dashed line at low opacity and a
+           short GAP at reduced opacity, so the pen never reads a carried value as a reading. */
+        const f = this.gF[i];
+        const cls = f === this.FLAG.GAP_LONG ? 'long' : f === this.FLAG.GAP ? 'gap' : 'meas';
+        const key = col + '|' + cls;
+        const style = () => {
+          ctx.strokeStyle = col;
+          ctx.globalAlpha = cls === 'long' ? 0.35 : cls === 'gap' ? 0.6 : 1;
+          ctx.lineWidth = (cls === 'long' ? 1 : 1.8) * dpr;
+          ctx.setLineDash(cls === 'long' ? [4 * dpr, 4 * dpr] : []);
+        };
         if (!pen) {
           ctx.beginPath();
-          ctx.strokeStyle = col;
+          style();
           ctx.moveTo(x, y);
           pen = true;
-          prevCol = col;
-        } else if (col !== prevCol) {
+          prevCol = key;
+        } else if (key !== prevCol) {
           ctx.lineTo(x, y);
           ctx.stroke();
           ctx.beginPath();
-          ctx.strokeStyle = col;
+          style();
           ctx.moveTo(x, y);
-          prevCol = col;
+          prevCol = key;
         } else ctx.lineTo(x, y);
       }
       if (pen) ctx.stroke();
+      ctx.globalAlpha = 1;
+      ctx.setLineDash([]);
     }
     drawMini() {
       if (!this.mctx) return;
@@ -421,6 +434,17 @@ window.evBadge = evBadge;
         } else ctx.lineTo(px, y);
       }
       ctx.stroke();
+      // A2 · the minimap marks each GAP_LONG run, which the line above bridges.
+      ctx.fillStyle = 'rgba(150,160,175,.3)';
+      let gapS = null;
+      for (let px = 0; px <= W; px++) {
+        const longGap = px < W && this.gF[Math.floor((px / W) * this.N)] === this.FLAG.GAP_LONG;
+        if (longGap && gapS === null) gapS = px;
+        if (!longGap && gapS !== null) {
+          ctx.fillRect(gapS, 0, Math.max(1, px - gapS), H);
+          gapS = null;
+        }
+      }
       const x0 = (this.view.start / this.N) * W,
         x1 = ((this.view.start + this.view.span) / this.N) * W;
       ctx.fillStyle = 'rgba(88,166,255,.18)';
@@ -536,26 +560,55 @@ window.evBadge = evBadge;
       ymx = Math.max(260, Math.ceil((Math.max(...pts.map((b) => b.p90)) + 20) / 20) * 20);
     const sx = (h) => P.l + (h / 24) * (W - P.l - P.r);
     const sy = (v) => H - P.b - ((Math.min(ymx, Math.max(ymn, v)) - ymn) / (ymx - ymn)) * (H - P.t - P.b);
-    const band = (key0, key1) => {
-      const up = [],
-        dn = [];
-      for (const b of pts) {
-        up.push(sx(b.h).toFixed(1) + ' ' + sy(b[key1]).toFixed(1));
+    /* A1 · a column with no median is a HOLE in the 24-h clock, and a path never crosses it: the band and
+       the median break at each absent column, so no line is drawn through hours nobody measured. */
+    const runs = [];
+    let cur = [];
+    for (const b of hourly) {
+      if (b.p50 != null) cur.push(b);
+      else if (cur.length) {
+        runs.push(cur);
+        cur = [];
       }
-      for (let i = pts.length - 1; i >= 0; i--) {
-        dn.push(sx(pts[i].h).toFixed(1) + ' ' + sy(pts[i][key0]).toFixed(1));
-      }
-      return 'M' + up.join(' L') + ' L' + dn.join(' L') + ' Z';
-    };
-    const line = (key) => pts.map((b, k) => (k ? 'L' : 'M') + sx(b.h).toFixed(1) + ' ' + sy(b[key]).toFixed(1)).join(' ');
+    }
+    if (cur.length) runs.push(cur);
+    const band = (key0, key1) =>
+      runs
+        .map((run) => {
+          const up = run.map((b) => sx(b.h).toFixed(1) + ' ' + sy(b[key1]).toFixed(1));
+          const dn = run
+            .slice()
+            .reverse()
+            .map((b) => sx(b.h).toFixed(1) + ' ' + sy(b[key0]).toFixed(1));
+          return 'M' + up.join(' L') + ' L' + dn.join(' L') + ' Z';
+        })
+        .join(' ');
+    const line = (key) => runs.map((run) => run.map((b, k) => (k ? 'L' : 'M') + sx(b.h).toFixed(1) + ' ' + sy(b[key]).toFixed(1)).join(' ')).join(' ');
+    // A single measured column between two holes has no neighbour to join, so it gets a dot.
+    const dots = runs
+      .filter((run) => run.length === 1)
+      .map((run) => `<circle cx="${sx(run[0].h).toFixed(1)}" cy="${sy(run[0].p50).toFixed(1)}" r="2.4" fill="${C.teal}"/>`)
+      .join('');
+    // Each column states its own n; an absent column is shaded and says so.
+    const colW = (W - P.l - P.r) / hourly.length;
+    const clock = (h) => String(Math.floor(h)).padStart(2, '0') + ':' + (h % 1 ? '30' : '00');
+    const cols = hourly
+      .map((b) => {
+        const absent = b.p50 == null;
+        const tip = clock(b.h) + ' · ' + (absent ? 'no median (n=' + (b.n == null ? 0 : b.n) + ')' : 'median ' + b.p50 + ' · n=' + b.n);
+        return `<rect x="${sx(b.h).toFixed(1)}" y="${P.t}" width="${colW.toFixed(1)}" height="${H - P.t - P.b}" fill="${absent ? C.axis : 'transparent'}" opacity="${absent ? '.14' : '1'}"><title>${tip}</title></rect>`;
+      })
+      .join('');
     // target band shading 70-180
     return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:auto">
+    ${cols}
     <rect x="${P.l}" y="${sy(180).toFixed(1)}" width="${W - P.l - P.r}" height="${(sy(70) - sy(180)).toFixed(1)}" fill="${C.green}" opacity=".06"/>
     <line x1="${P.l}" y1="${sy(180).toFixed(1)}" x2="${W - P.r}" y2="${sy(180).toFixed(1)}" stroke="${C.green}" stroke-dasharray="4 4" opacity=".45"/>
     <line x1="${P.l}" y1="${sy(70).toFixed(1)}" x2="${W - P.r}" y2="${sy(70).toFixed(1)}" stroke="${C.green}" stroke-dasharray="4 4" opacity=".45"/>
     <path d="${band('p10', 'p90')}" fill="${C.blue}" opacity=".12"/>
     <path d="${band('p25', 'p75')}" fill="${C.blue}" opacity=".22"/>
     <path d="${line('p50')}" fill="none" stroke="${C.teal}" stroke-width="2.4" stroke-linejoin="round"/>
+    ${dots}
     <line x1="${P.l}" y1="${H - P.b}" x2="${W - P.r}" y2="${H - P.b}" stroke="${C.axis}"/>
     <line x1="${P.l}" y1="${P.t}" x2="${P.l}" y2="${H - P.b}" stroke="${C.axis}"/>
     ${[54, 70, 180, 250]
@@ -629,6 +682,9 @@ window.evBadge = evBadge;
   </svg>`;
   }
 
+  const dayOverlayMeasured = (d) => d.pts.filter((p) => !p.gap).length;
+  const dayOverlayDrawn = (daysCells) => daysCells.filter((d) => dayOverlayMeasured(d) >= 3).length;
+
   // daily small-multiple overlay — every day's 24h trace, faint, with median day bold
   function dayOverlay(daysCells, opts) {
     opts = opts || {};
@@ -639,10 +695,23 @@ window.evBadge = evBadge;
       ymx = opts.ymx || 300;
     const sx = (h) => P.l + (h / 24) * (W - P.l - P.r),
       sy = (v) => H - P.b - ((Math.min(ymx, Math.max(ymn, v)) - ymn) / (ymx - ymn)) * (H - P.t - P.b);
+    /* A3 · a gap marker (`gap: true`, no value) lifts the pen: the path breaks there and never joins the
+       cells on either side. A day with fewer than 3 measured points draws nothing, and dayOverlayDrawn
+       counts the days that did draw. */
     const traces = daysCells
       .map((d) => {
-        if (d.pts.length < 3) return '';
-        return `<path d="${d.pts.map((p, k) => (k ? 'L' : 'M') + sx(p.h).toFixed(1) + ' ' + sy(p.v).toFixed(1)).join(' ')}" fill="none" stroke="${C.teal}" stroke-width="1" opacity=".18"/>`;
+        if (dayOverlayMeasured(d) < 3) return '';
+        const segs = [];
+        let seg = [];
+        for (const p of d.pts) {
+          if (p.gap) {
+            if (seg.length) segs.push(seg);
+            seg = [];
+          } else seg.push(p);
+        }
+        if (seg.length) segs.push(seg);
+        const dpath = segs.map((sg) => sg.map((p, k) => (k ? 'L' : 'M') + sx(p.h).toFixed(1) + ' ' + sy(p.v).toFixed(1)).join(' ')).join(' ');
+        return `<path d="${dpath}" fill="none" stroke="${C.teal}" stroke-width="1" opacity=".18"/>`;
       })
       .join('');
     return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:auto">
@@ -734,6 +803,7 @@ window.evBadge = evBadge;
     tirBar,
     lineChart,
     dayOverlay,
+    dayOverlayDrawn,
     distribution,
     fusionScatter,
     riskGauge,
