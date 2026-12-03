@@ -461,8 +461,8 @@ def test_the_cpap_destination_falls_back_to_the_documented_defaults(tmp_path, mo
     seen = {}
     import cpap_harvest
 
-    def spy_harvest(dest, base, nights, deadline):
-        seen["dest"] = dest
+    def spy_harvest(dest, base, nights, deadline, require_mount=False):
+        seen["dest"], seen["require_mount"] = dest, require_mount
         return {
             "short": [],
             "errors": [],
@@ -494,6 +494,9 @@ def test_the_cpap_destination_falls_back_to_the_documented_defaults(tmp_path, mo
     import os as _os
 
     assert seen["dest"] == _os.path.join("/srv/tepna", "captures/cpap")
+    assert seen["require_mount"] is False, (
+        "the documented default destination sits inside the box root, so the mount guard stays off"
+    )
     assert seen["root"] == "/srv/tepna", (
         "root MUST reach wifi_up — omitting it falls through to /tmp, read-only under ProtectSystem=strict"
     )
@@ -748,7 +751,7 @@ def test_the_cpap_run_deadline_has_a_default(tmp_path, monkeypatch):
 
     seen = {}
 
-    def spy_harvest(dest, base, nights, deadline):
+    def spy_harvest(dest, base, nights, deadline, require_mount=False):
         seen["deadline"] = deadline
         return {
             "short": [],
