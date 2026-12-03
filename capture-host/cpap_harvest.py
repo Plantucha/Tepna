@@ -234,7 +234,13 @@ def should_fetch(entry: dict, dest_path: str) -> bool:
     lets an interrupted backfill resume. A file that is present but the WRONG size is re-fetched, not
     trusted — see `size_window_kb` for what "wrong" means, why it is not a percentage, and why it is
     not symmetric either."""
-    want = size_kb(entry.get("size", ""))
+    # ONE READ OF THE ROW'S SIZE, normalised here and used twice below. The earlier form passed
+    # `entry.get("size", "")` to each helper, and that `""` default is invisible to every input:
+    # `size_kb` and `size_tolerance_kb` each read their own argument as `(s or "")`. The gate
+    # reported eight survivors across this pair of functions for exactly that reason. `or ""`
+    # keeps one boolean operator a test can kill, and it hands mypy a `str` as the helpers declare.
+    sz = entry.get("size") or ""
+    want = size_kb(sz)
     if not os.path.exists(dest_path):
         return True
     if want <= 0:
@@ -244,7 +250,7 @@ def should_fetch(entry: dict, dest_path: str) -> bool:
         # unjudgeable (row `2026-12-02-cpap-harvest-trusts-a-size-less-listing-over-an-empty-file`).
         return os.path.getsize(dest_path) == 0
     have = os.path.getsize(dest_path) / 1024.0
-    lo, hi = size_window_kb(entry.get("size", ""))
+    lo, hi = size_window_kb(sz)
     return not (lo < have <= hi)
 
 
@@ -266,12 +272,13 @@ def short_read(entry: dict, got_bytes: int, content_length: int | None = None) -
     # length there is no rounding question to model — either we got it all, or it really is short.
     if content_length is not None and content_length > 0:
         return got_bytes < content_length
-    want = size_kb(entry.get("size", ""))
+    sz = entry.get("size") or ""  # one read, no hidden default — see `should_fetch`
+    want = size_kb(sz)
     if want <= 0:
         # The same exception as `should_fetch`, on the body this time. With no declared length and no
         # listed size, 0 bytes is the one read that needs neither number to read short.
         return got_bytes == 0
-    lo, hi = size_window_kb(entry.get("size", ""))
+    lo, hi = size_window_kb(sz)
     return not (lo < got_bytes / 1024.0 <= hi)
 
 
