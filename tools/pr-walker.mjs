@@ -775,8 +775,11 @@ const REGEN_COMMIT_MSG = (nodes) =>
   "rebase-safe resolved each fragment above to the base copy, which holds main's outputHash for every\n" +
   "fixture both sides carry. The node's own regenerator re-ran on the rebased tree, so the fragment and\n" +
   "the fixtures read the branch's code again.\n";
-/** Regenerate each node, commit what moved, and gate. Returns `regen-ok: …` or a `stopped:` reason. */
-export function regenAfterRebase(nodes, g, run, generated) {
+/** Regenerate each node over the REBUILT tree, then gate it. Returns `regen-ok: …`, `regen-skipped: …` or a
+ *  `stopped:` reason. It commits nothing and restores nothing: the gate reads the bundles and the ledger that
+ *  `rebase-safe` just rebuilt. WK-2 ran it after `commitRebuild` had restored the bundles to main's bytes, so
+ *  every PR that moved a spine source read GATE A drift and stopped (#6844, 2026-12-03; WK-3). */
+export function regenAndGate(nodes, run) {
   if (!nodes.length) return 'regen-skipped: the PR changed no provenance fragment';
   for (const n of nodes) {
     try {
@@ -785,14 +788,12 @@ export function regenAfterRebase(nodes, g, run, generated) {
       return stepResult(`regen:${n}`, e);
     }
   }
-  const rb = commitRebuild(g, generated, '', REGEN_COMMIT_MSG(nodes));
-  if (!rebuildMayPush(rb)) return `stopped:regen-commit: ${rb}`;
   try {
     run('node', ['tests/verify-manifest.mjs']);
   } catch (e) {
     return stepResult('regen-gate', e);
   }
-  return `regen-ok: ${nodes.join(', ')} — ${rb}`;
+  return `regen-ok: ${nodes.join(', ')}`;
 }
 
 function rebaseBranch(a, wt) {
@@ -813,14 +814,15 @@ function rebaseBranch(a, wt) {
     const own = g('diff', '--name-only', `origin/main...origin/${a.branch}`).split('\n');
     step = 'rebase-safe';
     sh('node', ['tools/rebase-safe.mjs', '--earn'], { cwd: wt });
-    step = 'rebuild-commit';
-    const rb = commitRebuild(g, generatedSet({ earn: true }), a.branch);
-    console.error(`pr-walker: the rebuild this rebase owed — ${rb}`);
-    if (!rebuildMayPush(rb)) return `stopped:rebuild-commit: ${rb}`;
     step = 'regen';
-    const rg = regenAfterRebase(regenNodesFor(own), g, (c, args) => sh(c, args, { cwd: wt }), generatedSet({ earn: true }));
+    const nodes = regenNodesFor(own);
+    const rg = regenAndGate(nodes, (c, args) => sh(c, args, { cwd: wt }));
     console.error(`pr-walker: the regen this rebase owed — ${rg}`);
     if (rg.startsWith('stopped:')) return rg;
+    step = 'rebuild-commit';
+    const rb = commitRebuild(g, generatedSet({ earn: true }), a.branch, nodes.length ? REGEN_COMMIT_MSG(nodes) : REBUILD_COMMIT_MSG);
+    console.error(`pr-walker: the rebuild this rebase owed — ${rb}`);
+    if (!rebuildMayPush(rb)) return `stopped:rebuild-commit: ${rb}`;
     step = 'push';
     g('push', '-q', `--force-with-lease=${a.branch}:${a.headSha}`, 'origin', `HEAD:refs/heads/${a.branch}`);
     return `pushed:${g('rev-parse', 'HEAD').trim()}`;
@@ -2018,37 +2020,21 @@ function selftest() {
   {
     const ran = [];
     const runOk = (c, a) => ran.push(`${c} ${a.join(' ')}`);
-    const gW = fakeGit([' M provenance/OxyDex.json', ' M uploads/synthetic_oxydex_golden.node-export.json'], []);
-    const GENW = new Set(['uploads/synthetic_oxydex_golden.node-export.json']);
-    const ok = regenAfterRebase(['OxyDex'], gW, runOk, GENW);
-    eq(ran.join(' | '), 'node tools/regen-goldens.mjs --node OxyDex | node tests/verify-manifest.mjs', 'WK-2 · the node is regenerated, then the provenance gate runs, in that order');
-    eq(ok.startsWith('regen-ok: OxyDex'), true, 'WK-2 · a green gate lets the push go');
-    eq(
-      gW.calls.some((c) => c.startsWith('commit -m regen: refresh OxyDex after the rebase')),
-      true,
-      'WK-2 · what the regen rewrote rides a commit that says so'
-    );
-    eq(regenAfterRebase([], gW, runOk, GENW), 'regen-skipped: the PR changed no provenance fragment', 'WK-2 · a PR with no fragment runs nothing');
-    eq(ran.length, 2, 'WK-2 · …and spawns nothing');
+    const ok = regenAndGate(['OxyDex'], runOk);
+    eq(ran.join(' | '), 'node tools/regen-goldens.mjs --node OxyDex | node tests/verify-manifest.mjs', 'WK-3 · the node is regenerated, then the provenance gate runs, in that order');
+    eq(ok, 'regen-ok: OxyDex', 'WK-3 · a green gate lets the push go');
+    eq(regenAndGate([], runOk), 'regen-skipped: the PR changed no provenance fragment', 'WK-3 · a PR with no fragment runs nothing');
+    eq(ran.length, 2, 'WK-3 · …and spawns nothing');
     const gate = (c, a) => {
       if (a[0] === 'tests/verify-manifest.mjs') throw Object.assign(new Error('x'), { stderr: '✕ PROVENANCE GATE FAILED — GATE B' });
     };
-    const red = regenAfterRebase(['OxyDex'], fakeGit([' M provenance/OxyDex.json'], []), gate, GENW);
-    eq(red, 'stopped:regen-gate: ✕ PROVENANCE GATE FAILED — GATE B', 'WK-2 · a red gate stops the push and names the gate');
-    eq(rebuildMayPush(red), false, 'WK-2 · …and no push reads it green');
+    const red = regenAndGate(['OxyDex'], gate);
+    eq(red, 'stopped:regen-gate: ✕ PROVENANCE GATE FAILED — GATE B', 'WK-3 · a red gate stops the push and names the gate');
+    eq(rebuildMayPush(red), false, 'WK-3 · …and no push reads it green');
     const boom = (c, a) => {
       if (a[0] === 'tools/regen-goldens.mjs') throw Object.assign(new Error('x'), { stderr: '✕ regenerator failed' });
     };
-    eq(
-      regenAfterRebase(['GlucoDex', 'OxyDex'], fakeGit([]), boom, GENW),
-      'stopped:regen:GlucoDex: ✕ regenerator failed',
-      'WK-2 · a regenerator that throws stops at its node, and the gate never runs'
-    );
-    eq(
-      regenAfterRebase(['OxyDex'], fakeGit([' M ecgdex-dsp.js']), runOk, GENW).startsWith('stopped:regen-commit: refused:'),
-      true,
-      'WK-2 · a regen that dirtied a source file stops, never commits it'
-    );
+    eq(regenAndGate(['GlucoDex', 'OxyDex'], boom), 'stopped:regen:GlucoDex: ✕ regenerator failed', 'WK-3 · a regenerator that throws stops at its node, and the gate never runs');
   }
   /* ── Tern batch 104 A1 · A3 · A4 ── */
   {
