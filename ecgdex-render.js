@@ -89,6 +89,14 @@ window.evBadge = evBadge;
     setData(rec) {
       this.data = rec;
       this.fs = rec.fs;
+      /* ── THE TIME AXIS RESTS ON THIS RATE, so the axis says where the rate came from (Tern batch
+         121 A2, batch 131 F1) ──────────────────────────────────────────────────────────────────────
+         `draw` converts samples to seconds at `start / this.fs` and the default window is
+         `10 * this.fs` samples wide. When no counter in the file is usable, `ecgTimingResolve`
+         falls back to 130 Hz and labels it `assumed`. Every tick on this axis then carries that
+         guess and nothing on the canvas said so: a 100 Hz file drew its seconds 30 % short.
+         ∅ `null` where the parser published no label — never a default of 'measured'. */
+      this.fsSource = rec.fsSource != null ? rec.fsSource : null;
       this.N = rec.int16.length;
       // pyramid factors
       const factors = [1, 8, 64, 512, 4096];
@@ -238,6 +246,15 @@ window.evBadge = evBadge;
         ctx.lineTo(x, padT + plotH);
         ctx.stroke();
         ctx.fillText(scopeAxisLabel(t, secSpan), x, H - 5 * dpr);
+      }
+      /* …and the axis names an assumed rate once, at its right edge. One marker, not one per tick:
+         the statement is about the whole axis. */
+      if (this.fsSource === 'assumed') {
+        ctx.textAlign = 'right';
+        ctx.fillStyle = C.amber;
+        ctx.fillText('⚠ seconds from an assumed ' + this.fs + ' Hz', padL + plotW, H - 5 * dpr);
+        ctx.textAlign = 'center';
+        ctx.fillStyle = C.dim;
       }
 
       // ── greyed SQI-excluded spans ──

@@ -56300,7 +56300,11 @@
         T.eq('one delegating definition plus the two render surfaces call the formatter', (APP.match(/_fsReadable\(/g) || []).length, 3);
         T.ok('the app delegates the formatter rather than rounding again', APP.indexOf('return DSP.fsReadable(fs);') !== -1);
         T.ok('the context banner goes through it', APP.indexOf('${_fsReadable(r.fs)} Hz') !== -1);
-        T.ok('the sample-rate table row goes through it', APP.indexOf("['Sample rate', _fsReadable(r.fs)") !== -1);
+        /* A REGEX, NOT A SUBSTRING: the row carries a second clause now (the rate's own source, Tern
+           batch 121 A2), so biome prints it as a multi-line array literal and the one-line text is
+           gone. The assertion still pins what it always pinned — that this row reaches the formatter
+           rather than printing `r.fs` raw — and survives either formatting. */
+        T.ok('the sample-rate table row goes through it', /'Sample rate',\s*_fsReadable\(r\.fs\)/.test(APP));
         var DSRC = String((env.sources || {})['ecgdex-dsp.js'] || '');
         T.ok('ANTI-VACUITY · the DSP source loaded', DSRC.length > 10000, DSRC.length + ' chars');
         T.ok('the reader-facing formatter rounds to two decimals', DSRC.indexOf('Number.isFinite(fs) ? +fs.toFixed(2)') !== -1);
@@ -56514,6 +56518,121 @@
       var rCaller = D.computeResult({ samples: fsamp, fs: 100, t0Ms: evT0 });
       T.eq('L10460 CONTROL · a caller-stated 100 Hz is honoured, so the 130 above is not a clamp', rCaller.fs, 100);
       T.eq('L10460 CONTROL · …and it is labelled the caller`s, not an assumption', rCaller.fsSource, 'caller');
+    });
+
+    /* ════ THE FILE HAS A LENGTH OF ITS OWN (Tern batch 121 A1, A2, A3 · batch 131 F1) ════════════
+       `analyze` measured duration and tier over the BEATS, so a lead-off at the head or the tail of a
+       file deleted its minutes from every published field and no counter saw them: a lead-off produces
+       no interval, so `nGaps` stayed 0 and `coveragePct` stayed 100. The audit measured a 60-min
+       record whose first 40 min carried no beat publishing `durationMin` 20 beside `timing.spanMs`
+       3 599 992 — one export, two lengths, no field naming the difference. The DEFECT DIRECTION is
+       asserted beside the fix, so a future simplification back to one length cannot pass. */
+    group('ECGDex file span, rate source and epoch coverage — the file has a length of its own (§∅)', 'ecgdex-dsp · absence · file-span', function (T) {
+      var D = env.ECGDSP;
+      if (
+        !(
+          D &&
+          typeof D.genSynthetic === 'function' &&
+          typeof D.analyze === 'function' &&
+          typeof D.epochEngine === 'function' &&
+          typeof D.buildSummaryExport === 'function' &&
+          typeof D.computeResult === 'function'
+        )
+      ) {
+        T.ok('ECGDSP.genSynthetic / analyze / epochEngine / buildSummaryExport / computeResult are co-loaded (this group cannot run and must not read as a pass)', false, 'not loaded');
+        return;
+      }
+
+      // ── A1 · a 20-min file whose first 12 min carry no beat ──────────────────────────────────
+      var FILE_SEC = 1200,
+        HEAD_SEC = 720;
+      var ctrl = D.genSynthetic({ durSec: FILE_SEC }),
+        head = D.genSynthetic({ durSec: FILE_SEC });
+      var cut = Math.round(HEAD_SEC * head.fs);
+      for (var zi = 0; zi < cut && zi < head.int16.length; zi++) head.int16[zi] = 0;
+      var rC = D.analyze(ctrl),
+        rH = D.analyze(head);
+      T.ok(
+        'ANTI-VACUITY · both records analyzed, and the head plant really removed beats',
+        !!rC && !!rH && rH.nBeats > 0 && rH.nBeats < rC.nBeats * 0.6,
+        'ctrl ' + (rC && rC.nBeats) + ' head ' + (rH && rH.nBeats)
+      );
+      T.eq('A1 · the control publishes the file`s own 20 min', rC.fileSpanMin, 20);
+      T.eq('A1 · …and so does the planted record, whose beats cover far less', rH.fileSpanMin, 20);
+      T.ok('A1 · the planted record`s beat span is the SHORT number, as before the fix', rH.spanMin != null && rH.spanMin < 10, String(rH.spanMin));
+      T.ok('A1 · the minutes with no beat are counted, and nothing else counted them', rH.uncoveredEdgeMin >= 10 && rH.nGaps === 0, 'edge ' + rH.uncoveredEdgeMin + ' gaps ' + rH.nGaps);
+      T.ok('A1 CONTROL · a gap-free record leaves the edge at or near zero', rC.uncoveredEdgeMin != null && rC.uncoveredEdgeMin <= 1, String(rC.uncoveredEdgeMin));
+      T.ok(
+        'A1 · THE DEFECT DIRECTION · `coveragePct` still reads near 100 over the beat span, and `fileCoveragePct` reads the file',
+        rH.coveragePct >= 95 && rH.fileCoveragePct != null && rH.fileCoveragePct < 50,
+        'beat ' + rH.coveragePct + ' file ' + rH.fileCoveragePct
+      );
+      T.ok('A1 · the flag fires on the file divisor, which it did not before', rH.lowCoverage === true, String(rH.lowCoverage));
+      T.ok('A1 CONTROL · the clean record trips neither divisor', rC.lowCoverage === false, 'cov ' + rC.coveragePct + ' file ' + rC.fileCoveragePct);
+      T.ok('A1 · the tier note names the file and the uncovered minutes', /carry no beat/.test(rH.tierMsg), String(rH.tierMsg).slice(-120));
+      T.ok('A1 CONTROL · …and says nothing of the kind on the clean record', !/carry no beat/.test(rC.tierMsg), String(rC.tierMsg).slice(-120));
+      T.ok('A1 · the mode sentence names the file it sits inside', /-min file/.test(rH.modeWhy), String(rH.modeWhy));
+      T.ok('A1 CONTROL · the clean record`s mode sentence is unchanged', !/-min file/.test(rC.modeWhy), String(rC.modeWhy));
+
+      // ── A1 · the export carries all three, and the note stops naming a divisor it does not use ─
+      var exH = D.buildSummaryExport(rH);
+      T.eq('A1 export · `quality.fileSpanMin`', exH.quality.fileSpanMin, 20);
+      T.ok(
+        'A1 export · `quality.uncoveredEdgeMin` and `quality.fileCoveragePct` travel',
+        exH.quality.uncoveredEdgeMin >= 10 && exH.quality.fileCoveragePct < 50,
+        JSON.stringify([exH.quality.uncoveredEdgeMin, exH.quality.fileCoveragePct])
+      );
+      T.ok(
+        'A1 export · `coverageNote` names the divisor each number uses',
+        /BEAT span/.test(exH.quality.coverageNote) && /fileCoveragePct/.test(exH.quality.coverageNote),
+        exH.quality.coverageNote.slice(0, 80)
+      );
+      T.ok('A1 export · the tier note reaches the consumer that reads `recording` alone', /carry no beat/.test(exH.recording.tierNote), String(exH.recording.tierNote).slice(-110));
+
+      // ── A2 · where the published rate came from ──────────────────────────────────────────────
+      var FN = 2600,
+        fsamp = new Float32Array(FN);
+      for (var ai = 0; ai < FN; ai++) {
+        var aph = ai % 130;
+        fsamp[ai] = aph === 0 ? 900 : aph === 1 ? -320 : aph === 2 ? 140 : Math.round(12 * Math.sin((2 * Math.PI * ai) / 65));
+      }
+      var aT0 = Date.UTC(2026, 5, 17, 4, 5, 0);
+      var exAssumed = D.buildSummaryExport(D.computeResult({ samples: fsamp, t0Ms: aT0 }));
+      var exCaller = D.buildSummaryExport(D.computeResult({ samples: fsamp, fs: 100, t0Ms: aT0 }));
+      T.eq('A2 · an assumed 130 Hz says so in the block that publishes it', exAssumed.recording.sampleRateSource, 'assumed');
+      T.eq('A2 · …beside the number it explains', exAssumed.recording.sampleRateHz, 130);
+      T.eq('A2 CONTROL · a caller-stated rate carries its own label, so the field is not a constant', exCaller.recording.sampleRateSource, 'caller');
+      T.eq('A2 CONTROL · …and the caller`s number with it', exCaller.recording.sampleRateHz, 100);
+      T.ok('A2 · the word `assumed` was absent from the whole summary before this field', JSON.stringify(exAssumed).indexOf('"sampleRateSource":"assumed"') > 0, 'not found');
+
+      // ── A3 · the seconds a 5-min window actually covers ──────────────────────────────────────
+      function beats(holeAt, holeSec, endSec) {
+        var nn = [],
+          tt = [],
+          mask = [],
+          t = 0,
+          prev = 0;
+        while (t < endSec) {
+          t += 1;
+          if (prev < holeAt && t >= holeAt) t += holeSec;
+          nn.push((t - prev) * 1000);
+          tt.push(t);
+          mask.push(t - prev > 10 ? 1 : 0);
+          prev = t;
+        }
+        return { nn: nn, tt: tt, mask: mask };
+      }
+      var island = beats(301, 279, 900);
+      var eI = D.epochEngine(island.nn, island.tt, 300, null, island.mask, [], []);
+      T.ok(
+        'ANTI-VACUITY · the island plant produced epochs, and exactly one interval straddles the hole',
+        eI.length >= 2 && island.mask.filter(Boolean).length === 1,
+        'epochs ' + eI.length + ' straddling ' + island.mask.filter(Boolean).length
+      );
+      T.ok('A3 · the window holding the hole reports the seconds it covers, not its width', eI[1].coveredSec != null && eI[1].coveredSec < 60, 'n ' + eI[1].n + ' coveredSec ' + eI[1].coveredSec);
+      T.ok('A3 · THE DEFECT DIRECTION · the beat count alone still reads like a full window', eI[1].n >= 20, String(eI[1].n));
+      T.ok('A3 CONTROL · a hole-free window covers close to its full width', eI[0].coveredSec != null && eI[0].coveredSec > 290, String(eI[0].coveredSec));
+      T.ok('A3 · the hole itself is excluded, not folded in', eI[1].coveredSec < 300 - 279 + 5, String(eI[1].coveredSec));
     });
 
     group('ECGDex fs — a DERIVED host column is not a second clock (Clock §7)', 'ecgdex-dsp · clock-contract', function (T) {
@@ -82932,7 +83051,9 @@
         T.eq(
           'quality card · CONTROL keeps the measured sentence',
           qsub(ctrl),
-          ctrl.activeMin + ' of ' + ctrl.spanMin + ' min span' + (ctrl.nGaps ? ' · ' + ctrl.nGaps + ' gap' + (ctrl.nGaps === 1 ? '' : 's') : '')
+          /* `beat span`, deliberately: the card now names which span it divided by, because the file
+             has a length of its own and this number is not it (Tern batch 121 A1). */
+          ctrl.activeMin + ' of ' + ctrl.spanMin + ' min beat span' + (ctrl.nGaps ? ' · ' + ctrl.nGaps + ' gap' + (ctrl.nGaps === 1 ? '' : 's') : '')
         );
         T.ok('quality card · prints no `null`', !/null|NaN|undefined/.test(String(el('qualityCard').innerHTML).replace(/<span class="ev">b<\/span>/g, '')) || (qsub(stuck), false));
 
