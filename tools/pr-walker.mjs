@@ -275,6 +275,9 @@ export function classify(pr, required, fallback = FALLBACK_REQUIRED) {
   if (reqPending.length) return { ...base, state: 'pending', why: `${reqPending.length} required running` };
   if (unreported.length && pending.length) return { ...base, state: 'pending', why: `required not yet reported: ${unreported.join(', ')}` };
   if (unreported.length) return { ...base, state: 'stuck', why: `required never reported: ${unreported.join(', ')}` };
+  /* An empty check list over an empty required set examined NOTHING, and `unreported` cannot see it: no
+     name is required, so none is missing (Tern batch 104 A3). */
+  if (checks.length === 0 && req.size === 0) return { ...base, state: 'stuck', why: 'no check reported and no required set — nothing was examined' };
   if (pr.mergeState === 'UNKNOWN') return { ...base, state: 'unknown', why: 'GitHub still computing mergeability' };
   return { ...base, state: 'green', why: base.behind ? 'green, behind main' : 'green, current' };
 }
@@ -711,7 +714,7 @@ const REBUILD_COMMIT_MSG =
    untracked one is removed because nothing restores it. A regeneration branch carries every path,
    because its whole content is build outputs. */
 export const rebuildMayPush = (r) => /^(nothing-to-commit|committed|restored)/.test(r);
-export function commitRebuild(g, generated, branch = '') {
+export function commitRebuild(g, generated, branch = '', msg = REBUILD_COMMIT_MSG) {
   const carryOutputs = String(branch).startsWith(REGEN_BRANCH_PREFIX);
   const dirty = () =>
     String(g('status', '--porcelain') || '')
@@ -740,13 +743,56 @@ export function commitRebuild(g, generated, branch = '') {
   if (added.length) g('clean', '-f', '-q', '--', ...added);
   if (carry.length) {
     g('add', '--', ...carry);
-    g('commit', '-m', REBUILD_COMMIT_MSG);
+    g('commit', '-m', msg);
   }
   const left = dirty();
   if (left.length) return `still-dirty: ${left.length} path(s) survived the commit`;
   const tail = outputs.length ? `${outputs.length} build output(s) left to the regeneration PR` : '';
   if (!carry.length) return `restored: ${tail}`;
   return `committed: ${carry.length} generated path(s)${tail ? `; ${tail}` : ''}`;
+}
+
+/* ── A FRAGMENT THE REBASE RESOLVED TO MAIN LOSES THE BRANCH'S OWN OUTPUT HASH ──────────────────
+   Measured 2026-12-03 (board #11879, #11883): `rebase-safe` resolves a conflict in
+   `provenance/<App>.json` to the base copy and keeps main's record for every fixture both sides hold,
+   leaving "the regen pass" to refresh it. The walker never ran that pass for a fragment, so the push
+   carried main's `outputHash` over the branch's regenerated golden: five GATE B reds in one day, and
+   #6812 lost its repair twice. WK-2 runs the node's own regenerator for every fragment the PR itself
+   changed, commits what it rewrote, and pushes only when the provenance gate reads green. */
+export const REGEN_NODES = ['CPAPDex', 'ECGDex', 'EEGDex', 'GlucoDex', 'HRVDex', 'Integrator', 'MotionDex', 'OxyDex', 'PpgDex', 'PulseDex'];
+/** The nodes whose `provenance/<App>.json` the PR's own diff touched, sorted. A path that is no fragment of a
+ *  node with a regenerator names nothing. */
+export function regenNodesFor(paths) {
+  const hit = new Set();
+  for (const p of paths || []) {
+    const m = /^provenance\/([^/]+)\.json$/.exec(String(p).trim());
+    if (m && REGEN_NODES.includes(m[1])) hit.add(m[1]);
+  }
+  return [...hit].sort();
+}
+const REGEN_COMMIT_MSG = (nodes) =>
+  `regen: refresh ${nodes.join(', ')} after the rebase kept main's provenance fragment\n\n` +
+  "rebase-safe resolved each fragment above to the base copy, which holds main's outputHash for every\n" +
+  "fixture both sides carry. The node's own regenerator re-ran on the rebased tree, so the fragment and\n" +
+  "the fixtures read the branch's code again.\n";
+/** Regenerate each node, commit what moved, and gate. Returns `regen-ok: …` or a `stopped:` reason. */
+export function regenAfterRebase(nodes, g, run, generated) {
+  if (!nodes.length) return 'regen-skipped: the PR changed no provenance fragment';
+  for (const n of nodes) {
+    try {
+      run('node', ['tools/regen-goldens.mjs', '--node', n]);
+    } catch (e) {
+      return stepResult(`regen:${n}`, e);
+    }
+  }
+  const rb = commitRebuild(g, generated, '', REGEN_COMMIT_MSG(nodes));
+  if (!rebuildMayPush(rb)) return `stopped:regen-commit: ${rb}`;
+  try {
+    run('node', ['tests/verify-manifest.mjs']);
+  } catch (e) {
+    return stepResult('regen-gate', e);
+  }
+  return `regen-ok: ${nodes.join(', ')} — ${rb}`;
 }
 
 function rebaseBranch(a, wt) {
@@ -764,12 +810,17 @@ function rebaseBranch(a, wt) {
     step = 'checkout';
     g('checkout', '-q', '--detach', `origin/${a.branch}`);
     if (g('rev-parse', 'HEAD').trim() !== a.headSha) return 'moved';
+    const own = g('diff', '--name-only', `origin/main...origin/${a.branch}`).split('\n');
     step = 'rebase-safe';
     sh('node', ['tools/rebase-safe.mjs', '--earn'], { cwd: wt });
     step = 'rebuild-commit';
     const rb = commitRebuild(g, generatedSet({ earn: true }), a.branch);
     console.error(`pr-walker: the rebuild this rebase owed — ${rb}`);
     if (!rebuildMayPush(rb)) return `stopped:rebuild-commit: ${rb}`;
+    step = 'regen';
+    const rg = regenAfterRebase(regenNodesFor(own), g, (c, args) => sh(c, args, { cwd: wt }), generatedSet({ earn: true }));
+    console.error(`pr-walker: the regen this rebase owed — ${rg}`);
+    if (rg.startsWith('stopped:')) return rg;
     step = 'push';
     g('push', '-q', `--force-with-lease=${a.branch}:${a.headSha}`, 'origin', `HEAD:refs/heads/${a.branch}`);
     return `pushed:${g('rev-parse', 'HEAD').trim()}`;
@@ -985,7 +1036,14 @@ function regenerate(wt, nowMs) {
 
 export function regenDecision({ mainSha, last, regenOpen, dryRun }) {
   if (!mainSha) return { run: false, line: 'REGEN not planned: origin/main unreadable in the walker checkout' };
-  if (last?.main === mainSha) return { run: false, line: null };
+  if (last?.main === mainSha) {
+    /* The sha stays recorded, so a stopped build does not re-run every pass. The outcome stays on the page
+       until a later main is rebuilt: a result that opened no PR and was not `current` is a standing alert
+       (Tern batch 104 A1). */
+    const res = last.result;
+    if (typeof res !== 'string' || /^(opened:|current$)/.test(res)) return { run: false, line: null };
+    return { run: false, line: `ALERT regen: main@${mainSha.slice(0, 9)} was not rebuilt — ${res} — standing until a later main builds` };
+  }
   if (regenOpen) return { run: false, line: `REGEN waits: walker regeneration PR #${regenOpen.number} is open` };
   if (dryRun) return { run: false, line: `REGEN would build main@${mainSha.slice(0, 9)}` };
   return { run: true, line: null };
@@ -1115,6 +1173,7 @@ export function landingPage(rows, planned, done, meta) {
     L.push(
       `DRIFT FALLBACK_REQUIRED vs the ruleset · protection also requires: ${d.missing.join(', ') || 'nothing'} · the mirror still names: ${d.extra.join(', ') || 'nothing'} — edit tools/pr-walker.mjs`
     );
+  if (!rows.length) L.push('READ 0 PR(s) from the open list — an empty read is not a quiet queue until the repo it named answers');
   for (const r of rows) L.push(`#${r.number} ${r.draft ? 'draft' : 'ready'} ${r.state.padEnd(8)} ${r.why}`);
   L.push(`actions: ${done.length ? done.map((d) => `${d.op} #${d.number} → ${d.result}${d.signed === false ? ' (signed: false)' : ''}`).join(' · ') : 'none'}`);
   for (const al of planned.alerts) L.push(`ALERT #${al.number} ${al.kind}: ${al.why}`);
@@ -1180,7 +1239,7 @@ export function journalText(page, fresh, prevBody) {
   if (standing) body.push(`(${standing} standing alert(s) unchanged — full list in landing.md)`);
   const bodyText = body.join('\n');
   const at = (/^pr-walker pass (\S+)/.exec(head) || [])[1] || '?';
-  if (prevBody != null && bodyText === prevBody) return { text: `pr-walker pass ${at} · unchanged\n`, body: bodyText };
+  if (prevBody != null && bodyText === prevBody) return { text: `pr-walker pass ${at} · unchanged${/ · open \d+/.exec(head) ? /( · open \d+)/.exec(head)[1] : ''}\n`, body: bodyText };
   return { text: `${[head, ...body].join('\n')}\n`, body: bodyText };
 }
 
@@ -1388,6 +1447,7 @@ export function pass(opts) {
     if (r === 'posted') for (const n of p.numbers) pw.next[n] = `posted@${now}`;
     resLines.push(`WAKE ${p.bird} ${p.numbers.map((n) => `#${n}`).join(', ')} → ${r}`);
   }
+  for (const n of pw.unreadable) resLines.push(`ALERT #${n} merged-stamp-unreadable: mergedAt did not parse, so the wake records nothing and waits`);
   if (!opts.dryRun) state.wakes = pw.next;
   const cancels = pruneCancels(state.cancels, now);
   for (const c of planOrphanCancels(...readQueueRuns(), cancels, now)) {
@@ -1445,9 +1505,10 @@ export function trailerBird(body) {
    answer; wakes: { number: 'old' | 'moved' | 'posted@<ms>' | { bird, seq, sinceMs } }.
    Returns the next state and one post per bird. A failed post keeps its record, so the caller retries. */
 export function planWakes(merged, birds, wakes, nowMs) {
-  if (!merged || !birds) return { next: wakes || {}, posts: [] };
+  if (!merged || !birds) return { next: wakes || {}, posts: [], unreadable: [] };
   const next = {};
   const due = {};
+  const unreadable = [];
   for (const pr of merged) {
     const name = prBird(pr.branch, pr.body);
     if (!RIG_BIRDS.includes(name)) continue;
@@ -1456,7 +1517,13 @@ export function planWakes(merged, birds, wakes, nowMs) {
       next[pr.number] = prior;
       continue;
     }
-    if (!prior && (pr.mergedAtMs === null || pr.mergedAtMs === undefined || nowMs - pr.mergedAtMs > WAKE_FRESH_MIN * 60000)) {
+    /* An unreadable merge stamp is NOT an old merge: 'old' is permanent, so it would bury a wake a later
+       read could post. Record nothing and name the PR (Tern batch 104 A2). */
+    if (!prior && (pr.mergedAtMs === null || pr.mergedAtMs === undefined)) {
+      unreadable.push(pr.number);
+      continue;
+    }
+    if (!prior && nowMs - pr.mergedAtMs > WAKE_FRESH_MIN * 60000) {
       next[pr.number] = 'old';
       continue;
     }
@@ -1474,7 +1541,7 @@ export function planWakes(merged, birds, wakes, nowMs) {
       }
     }
   }
-  return { next, posts: Object.entries(due).map(([bird, numbers]) => ({ bird, numbers: numbers.sort((x, y) => x - y) })) };
+  return { next, posts: Object.entries(due).map(([bird, numbers]) => ({ bird, numbers: numbers.sort((x, y) => x - y) })), unreadable: unreadable.sort((x, y) => x - y) };
 }
 /* Free-space tripwire on the rig root (Kestrel #11220). Worktrees of ~850 MB filled `/` twice in two
    days. Below DISK_LOW_BYTES the walker posts ONCE on the wake thread and names the trees `wt-done`
@@ -1933,6 +2000,85 @@ function selftest() {
   eq(cMix.calls.indexOf('checkout HEAD -- OxyDex.html') < cMix.calls.findIndex((c) => c.startsWith('commit')), true, 'the restore runs before the commit');
   const c3 = fakeGit(['?? docs/TOOLS-INDEX.md']);
   eq(commitRebuild(c3, GEN), 'restored: 1 build output(s) left to the regeneration PR', 'an untracked build output alone is removed, never committed');
+  /* ── WK-2: a fragment the rebase resolved to main is regenerated before the push ── */
+  eq(
+    regenNodesFor([
+      'provenance/OxyDex.json',
+      'provenance/ECGDex.json',
+      'provenance/OxyDex.json',
+      'ecgdex-dsp.js',
+      'provenance/index.json',
+      'provenance/_meta.json',
+      'provenance/sub/GlucoDex.json'
+    ]).join(),
+    'ECGDex,OxyDex',
+    'WK-2 · the nodes of the PR-changed fragments, once each, sorted; the index, the meta file, a nested path and source name none'
+  );
+  eq(regenNodesFor([]).length + regenNodesFor(null).length, 0, 'WK-2 · no path names no node');
+  {
+    const ran = [];
+    const runOk = (c, a) => ran.push(`${c} ${a.join(' ')}`);
+    const gW = fakeGit([' M provenance/OxyDex.json', ' M uploads/synthetic_oxydex_golden.node-export.json'], []);
+    const GENW = new Set(['uploads/synthetic_oxydex_golden.node-export.json']);
+    const ok = regenAfterRebase(['OxyDex'], gW, runOk, GENW);
+    eq(ran.join(' | '), 'node tools/regen-goldens.mjs --node OxyDex | node tests/verify-manifest.mjs', 'WK-2 · the node is regenerated, then the provenance gate runs, in that order');
+    eq(ok.startsWith('regen-ok: OxyDex'), true, 'WK-2 · a green gate lets the push go');
+    eq(
+      gW.calls.some((c) => c.startsWith('commit -m regen: refresh OxyDex after the rebase')),
+      true,
+      'WK-2 · what the regen rewrote rides a commit that says so'
+    );
+    eq(regenAfterRebase([], gW, runOk, GENW), 'regen-skipped: the PR changed no provenance fragment', 'WK-2 · a PR with no fragment runs nothing');
+    eq(ran.length, 2, 'WK-2 · …and spawns nothing');
+    const gate = (c, a) => {
+      if (a[0] === 'tests/verify-manifest.mjs') throw Object.assign(new Error('x'), { stderr: '✕ PROVENANCE GATE FAILED — GATE B' });
+    };
+    const red = regenAfterRebase(['OxyDex'], fakeGit([' M provenance/OxyDex.json'], []), gate, GENW);
+    eq(red, 'stopped:regen-gate: ✕ PROVENANCE GATE FAILED — GATE B', 'WK-2 · a red gate stops the push and names the gate');
+    eq(rebuildMayPush(red), false, 'WK-2 · …and no push reads it green');
+    const boom = (c, a) => {
+      if (a[0] === 'tools/regen-goldens.mjs') throw Object.assign(new Error('x'), { stderr: '✕ regenerator failed' });
+    };
+    eq(
+      regenAfterRebase(['GlucoDex', 'OxyDex'], fakeGit([]), boom, GENW),
+      'stopped:regen:GlucoDex: ✕ regenerator failed',
+      'WK-2 · a regenerator that throws stops at its node, and the gate never runs'
+    );
+    eq(
+      regenAfterRebase(['OxyDex'], fakeGit([' M ecgdex-dsp.js']), runOk, GENW).startsWith('stopped:regen-commit: refused:'),
+      true,
+      'WK-2 · a regen that dirtied a source file stops, never commits it'
+    );
+  }
+  /* ── Tern batch 104 A1 · A3 · A4 ── */
+  {
+    const rd = (res) => regenDecision({ mainSha: 'a'.repeat(40), last: { main: 'a'.repeat(40), result: res }, regenOpen: null, dryRun: false });
+    eq(rd('opened:123').line, null, 'A1 · a regen that opened a PR stays silent');
+    eq(rd('current').line, null, 'A1 · a current main stays silent');
+    eq(
+      rd('stopped:fetch: fatal: no origin').line,
+      'ALERT regen: main@aaaaaaaaa was not rebuilt — stopped:fetch: fatal: no origin — standing until a later main builds',
+      'A1 · a stopped build stays on the page'
+    );
+    for (const bad of ['no-worktree', 'dirty: the walker checkout was not clean', 'refused: x']) eq(/^ALERT regen: /.test(rd(bad).line), true, `A1 · "${bad}" holds an alert`);
+    eq(rd('stopped:fetch').run, false, 'A1 · …and still does not re-run the same sha every pass');
+    const e = classify(mk({ isDraft: false, checks: [] }), [], []);
+    eq(e.state, 'stuck', 'A3 · an empty check list over an empty required set is not green');
+    eq(e.why, 'no check reported and no required set — nothing was examined', 'A3 · …and says nothing was examined');
+    eq(classify(mk({ isDraft: false, checks: [G[1]] }), [], []).state, 'green', 'A3 · control: one reported green check still reads green');
+    const pg = (n) =>
+      landingPage(
+        Array.from({ length: n }, (_, i) => ({ number: i + 1, draft: false, state: 'green', why: 'w' })),
+        { nonDraft: 0, cap: 8, alerts: [] },
+        [],
+        { at: 'T', requiredSource: 'r' }
+      );
+    eq(/^READ 0 PR\(s\)/m.test(pg(0)), true, 'A4 · an empty read says so on the page');
+    eq(/^READ 0/m.test(pg(2)), false, 'A4 · control: a populated read adds no such line');
+    const page0 = pg(0);
+    const first = journalText(page0, [], null);
+    eq(journalText(page0, [], first.body).text, 'pr-walker pass T · unchanged · open 0\n', 'A4 · the journal keeps the population when the page repeats');
+  }
   const c4 = fakeGit([' M ecgdex-dsp.js']);
   eq(commitRebuild(c4, GEN), 'refused: 1 rebuilt path(s) outside the generated set: ecgdex-dsp.js', 'a dirty source file is refused by name');
   const cProv = fakeGit(['?? provenance/MotionDex.json']);
@@ -2080,7 +2226,14 @@ function selftest() {
     eq(planWakes(M, null, s1.next, min(60)).posts.length, 0, 'wake: an unread herdr wakes nobody');
     eq(planWakes(null, at('done', 5), s1.next, min(60)).next[7].seq, 5, 'wake: an unread merge list keeps the state');
     eq(planWakes(M, at('done', 5), {}, min(121)).next[7], 'old', 'wake: an old merge wakes nobody');
-    eq(planWakes([{ ...M[0], mergedAtMs: null }], at('done', 5), {}, min(1)).next[7], 'old', 'wake: an unread merge time wakes nobody');
+    {
+      const un = planWakes([{ ...M[0], mergedAtMs: null }], at('done', 5), {}, min(1));
+      eq(un.next[7], undefined, 'wake: an unread merge time is recorded as nothing, never the permanent old (A2)');
+      eq(un.unreadable.join(), '7', 'wake: …and the PR is named');
+      eq(un.posts.length, 0, 'wake: …and nobody is woken');
+      eq(planWakes([M[0]], at('done', 5), {}, min(121)).unreadable.length, 0, 'wake: a readable old stamp names nothing');
+      eq(planWakes([{ ...M[0], mergedAtMs: null }], at('done', 5), { 7: 'old' }, min(1)).next[7], 'old', 'wake: a record already stored stays');
+    }
     const other = (n) => [{ number: 8, body: `Fleet-Session: ${n}`, mergedAtMs: T }];
     for (const n of ['pr-walker', 'Finch', 'Wren', 'Shrike'])
       eq(Object.keys(planWakes(other(n), [{ name: n.toLowerCase(), status: 'done', seq: 1 }], {}, min(1)).next).length, 0, `wake: ${n} is outside the set`);
