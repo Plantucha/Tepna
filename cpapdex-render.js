@@ -970,6 +970,21 @@ import { CpapDsp } from './cpapdex-dsp.js';
   /* ════════════════════════════════════════════════════════════════════════
    ASSEMBLY + HYDRATION
    ════════════════════════════════════════════════════════════════════════ */
+  /* ∅ ONE SENTENCE PER REFUSAL. `oximetryLane` has three ways to decline, and only the first of them
+     means the AirSense wrote no oximetry lane. The card used to say that about all three. An unknown
+     token prints itself rather than being folded into a sentence it does not support. */
+  var SA2_OXI_REFUSAL = {
+    'no-spo2-channel': 'fills the gap — this night\u2019s device file carries no SpO\u2082 channel, so the AirSense wrote no oximetry lane',
+    'oximeter-not-connected': 'fills the gap — the on-device SA2 lane is present and not one sample is valid, so no oximeter was connected to it',
+    'low-coverage': 'fills the gap — the on-device SA2 lane fell under its coverage floor, so its own oximetry is not rateable',
+    'lane-refused-without-a-reason': 'fills the gap — the on-device SA2 lane published no oximetry and named no reason'
+  };
+  function sa2RefusalNote(reasons) {
+    if (!reasons || !reasons.length) return 'fills the gap — this night carries no on-device SA2 oximetry lane to compare against';
+    if (reasons.length === 1) return SA2_OXI_REFUSAL[reasons[0]] || 'fills the gap — the on-device SA2 lane refused its oximetry: ' + reasons[0];
+    return 'fills the gap — the sessions of this night refused their on-device SA2 oximetry for different reasons (' + reasons.join(', ') + ')';
+  }
+
   function crossNodeCard(night) {
     var CN = global.CpapCoimport;
     if (!CN) return '';
@@ -980,7 +995,7 @@ import { CpapDsp } from './cpapdex-dsp.js';
     var body = '';
 
     if (oxi) {
-      var nativeNote = oxi.nativeAvailable ? 'corroborates the on-device SA2 lane' : 'fills the gap — no oximeter on the AirSense this night';
+      var nativeNote = oxi.nativeAvailable ? 'corroborates the on-device SA2 lane' : sa2RefusalNote(oxi.nativeReasons);
       body +=
         '<div class="xn-block"><div class="xn-src" style="color:#58A6FF">⊕ Borrowed oximetry · OxyDex' +
         '<span class="xn-ov">' +
@@ -1028,12 +1043,15 @@ import { CpapDsp } from './cpapdex-dsp.js';
           '/' +
           aut.apneasInWindow +
           ').</div>';
+      else if (aut.corroboratedPctReason) body += '<div class="xn-note">No corroboration share: ' + esc(aut.corroboratedPctReason) + '.</div>';
       body +=
         '<div class="metric-grid" style="margin-top:8px">' +
         '<div class="metric"><div class="m-val">' +
         evBadge('cvhrIndex') +
         fnum(aut.cvhrIndex, 1) +
-        '</div><div class="m-label">CVHR Index <span class="xn-tag">ECG</span></div><div class="m-sub">cyclic-variation, not an apnea count</div></div>' +
+        '</div><div class="m-label">CVHR Index <span class="xn-tag">ECG</span></div><div class="m-sub">' +
+        (aut.cvhrIndex != null ? 'cyclic-variation, not an apnea count' : aut.cvhrReason ? esc('withheld: ' + aut.cvhrReason) : 'withheld, and the export named no reason') +
+        '</div></div>' +
         /* The "ECG est. AHI · independent estimate" tile that stood here is REMOVED (§10). It was the
            worst placement of the retired proxy in the whole suite: a CVHR index relabelled as an AHI,
            captioned "independent estimate", sitting directly beside CPAPDex's DEVICE-SCORED AHI — two
@@ -1042,7 +1060,9 @@ import { CpapDsp } from './cpapdex-dsp.js';
         '<div class="metric"><div class="m-val">' +
         evBadge('respRateSd') +
         fnum(aut.respRateSd, 2) +
-        '</div><div class="m-label">Resp-rate SD <span class="xn-tag">ECG</span></div><div class="m-sub">ventilation instability</div></div>' +
+        '</div><div class="m-label">Resp-rate SD <span class="xn-tag">ECG</span></div><div class="m-sub">' +
+        (aut.respRateSd != null ? 'ventilation instability' : aut.respRateReason ? esc('withheld: ' + aut.respRateReason) : 'withheld, and the export named no reason') +
+        '</div></div>' +
         '<div class="metric"><div class="m-val">' +
         evBadge('rmssd') +
         fnum(aut.rmssd, 0) +
