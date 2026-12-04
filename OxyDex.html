@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="b5c9dc1ce355" data-compute-hash="5fb19ed6e528">
+<html lang="en" data-manifest-hash="f36e4e4a284d" data-compute-hash="59d659cb4a16">
 <head>
 <!--
   OxyDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-1nTdCVMRHlMFVSPnzn09p9famVlON9V5JsEBw6Rc9JE=' 'sha256-25B5cY5XGQePv0IbyfGSkYDIY/aiGa5KPQulVTJti7I=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-9QRboSUSYzrbn51k+5VZpEvlzF9oodHxE9XXdVBdo94=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-ChnguPG96qXTfmS56SiB4mej8Wc0jm79fgqUIYQWG3s=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-E1IsN6aDCUvHb/53fIyPoB7AQMLdRp5olYowv/ZbZ6A=' 'sha256-E6UmnwsKY4l9n2lufoIrWQk1Bgnj3cSIYWWkfZimb6Q=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-MSx+gWiaD2b8QNRhFAIpCf/83jQNbFEuC7JUS2m+ELs=' 'sha256-Otx2BYaVOTwB+8eqt89wpJ5k+8Y2GSnXnvH5sP1iXLE=' 'sha256-Rhj1IYU7V3cp/IDYKuvSshMo9QENnuWNeGmLLUjzq0s=' 'sha256-RjJLw6Mx8HZ3QqdNf1/wdxjZJhBU41B6eu2cDwGTXzY=' 'sha256-SKnCWpFMR+rYvfX4evExdASrgXomu1XlZVj7u2DX0GU=' 'sha256-TqKhBDSOa/Re2esbe/S4NDqDyNmkgiHDOd9pZ7ojb/o=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-XSi5ybUq5RLnhDTTJprjkmbey7ZVlW5PARgLTgkSNNU=' 'sha256-XqyVux6nZ1GoEpXw5HlJF6/fUCrzC+aJ4dGKEuYCK0w=' 'sha256-Z6usTyBc2vmm67RGP2CVMzynSCyTsNgljqXK/qIS2Z0=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-cmOJ76Qbyjb4NAduCdbUsLiwYN+hDh6ZlCgWHNMx+Ww=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-w+K4SClv2KqkqS1q3YkYrs1abMotyr4n5k3ifd3W5es='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-1nTdCVMRHlMFVSPnzn09p9famVlON9V5JsEBw6Rc9JE=' 'sha256-25B5cY5XGQePv0IbyfGSkYDIY/aiGa5KPQulVTJti7I=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-9QRboSUSYzrbn51k+5VZpEvlzF9oodHxE9XXdVBdo94=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-ChnguPG96qXTfmS56SiB4mej8Wc0jm79fgqUIYQWG3s=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-E1IsN6aDCUvHb/53fIyPoB7AQMLdRp5olYowv/ZbZ6A=' 'sha256-E6UmnwsKY4l9n2lufoIrWQk1Bgnj3cSIYWWkfZimb6Q=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-MSx+gWiaD2b8QNRhFAIpCf/83jQNbFEuC7JUS2m+ELs=' 'sha256-Rhj1IYU7V3cp/IDYKuvSshMo9QENnuWNeGmLLUjzq0s=' 'sha256-RjJLw6Mx8HZ3QqdNf1/wdxjZJhBU41B6eu2cDwGTXzY=' 'sha256-TqKhBDSOa/Re2esbe/S4NDqDyNmkgiHDOd9pZ7ojb/o=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-XSi5ybUq5RLnhDTTJprjkmbey7ZVlW5PARgLTgkSNNU=' 'sha256-XqyVux6nZ1GoEpXw5HlJF6/fUCrzC+aJ4dGKEuYCK0w=' 'sha256-Z6usTyBc2vmm67RGP2CVMzynSCyTsNgljqXK/qIS2Z0=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-cmOJ76Qbyjb4NAduCdbUsLiwYN+hDh6ZlCgWHNMx+Ww=' 'sha256-dnp19/FpVzlH+zKZD3kxV6rlxkPtHd9fFhlbF+mJLZY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-kogxgAURoJjSdvjhma5g7v+DK+7n/TuvlnIb1fz6zBs=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-w+K4SClv2KqkqS1q3YkYrs1abMotyr4n5k3ifd3W5es='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>OxyDex — Nocturnal Oximetry Analyzer · v3.6.0</title>
@@ -16610,7 +16610,7 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
         _dropped.unreadable++;
         continue;
       }
-      if (_sv != null && (_sv < 50 || _sv > 100)) {
+      if (_sv != null && (_sv < OX_SPO2_MIN || _sv > OX_SPO2_MAX)) {
         _dropped.total++;
         _dropped.outOfRange++;
         continue; // sanity check
@@ -19266,10 +19266,26 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
        own interval distribution, and that distribution exists only here. The scan itself judges
        nothing about SpO₂; what it publishes is which windows no longer describe one continuous
        stretch of signal (owner ruling 2026-09-17). */
+    /* §∅ OX-6 S2 — an SpO2 the sensor cannot produce becomes an absent reading HERE, before any
+       consumer. `computeStats` alone was not enough: the desaturation detector and the gated nadir
+       walk the rows themselves, so one `spo2: 0` still gave a nadir of 0 %. The CSV parser refuses the
+       same cell, so a parsed night never reaches this branch. The row keeps its stamp: the second
+       was recorded, and its reading was not. */
+    var _oorSpo2In = 0;
+    for (var _oi = 0; _oi < rows.length; _oi++) {
+      var _ov = rows[_oi] ? rows[_oi].spo2 : null;
+      if (_ov != null && isFinite(_ov) && (_ov < OX_SPO2_MIN || _ov > OX_SPO2_MAX)) {
+        rows[_oi].spo2 = null;
+        _oorSpo2In++;
+      }
+    }
     var _seamStamps = [];
     for (var _ssi = 0; _ssi < rows.length; _ssi++) _seamStamps.push(rows[_ssi] ? rows[_ssi].tMs : null);
     var _seamScan = seamScan(_seamStamps, { label: 'oxydex' });
     var stats = computeStats(rows);
+    /* The loop above nulled every such reading before `computeStats` ran, so the stats pass counted
+       none of them and this count is the whole count. */
+    if (_oorSpo2In > 0) stats.spo2OutOfRange = _oorSpo2In;
     stats.artifactHrCleaned = artifactsCleaned;
     // EXPORT-INVARIANCE (OXYDEX-HR-ARTIFACT-RUNAWAY-FIX Fix 2): attach the trim counts ONLY when a trim
     // actually fired. `stats` is serialized WHOLESALE into the export (oxyBuildNightElement: stats:n.stats),
@@ -19802,7 +19818,19 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
             usable: true
           })
         : null;
+    _oxyRecordedMin(night_obj);
     return night_obj;
+  }
+
+  /* OX-6 S3 — `durationMin` is the ENVELOPE, first stamp to last. A 3 h hole in an 8 h wall printed
+     `Sleep 8h00m`. `recordedMin` is the time the segments of `coverage` hold. It is written only when
+     the night has a coverage block, so a contiguous night's stats are byte-identical. It does not
+     need `durationMin`: an inflated envelope is refused, and the recorded time is still measured. */
+  function _oxyRecordedMin(night) {
+    var cov = night && night.coverage,
+      st = night && night.stats;
+    if (!cov || !st || typeof cov.recordedSec !== 'number' || !isFinite(cov.recordedSec)) return;
+    st.recordedMin = +(cov.recordedSec / 60).toFixed(1);
   }
 
   function computeStats(rows) {
@@ -19819,12 +19847,25 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
        arithmetic below, and every rate below divides by the measured count, reporting null when there
        is none — same rule as `meanPi` a few lines down, which was written this way from the start. */
     var spo2 = [],
-      hr = [];
+      hr = [],
+      _oorSpo2 = 0,
+      _oorHr = 0;
     for (var _r = 0; _r < rows.length; _r++) {
       var _sv = rows[_r].spo2,
         _hv = rows[_r].hr;
-      if (_sv != null && isFinite(_sv)) spo2.push(_sv);
-      if (_hv != null && isFinite(_hv)) hr.push(_hv);
+      /* §∅ OX-6 S2 — the rows path holds the CSV parser's own range. `parseCSV` refuses a cell outside
+         50–100 % (SpO2) or 20–250 bpm (HR) as `outOfRange`; this loop admitted any finite number, so one
+         row with `spo2: 0` gave `minSpo2 0` and a critical-dip impulse. A value the sensor cannot
+         produce is an absent reading on both ingest paths. The count travels, and it is written only
+         when something was refused, so a clean night's stats are byte-identical. */
+      if (_sv != null && isFinite(_sv)) {
+        if (_sv < OX_SPO2_MIN || _sv > OX_SPO2_MAX) _oorSpo2++;
+        else spo2.push(_sv);
+      }
+      if (_hv != null && isFinite(_hv)) {
+        if (_hv < PULSE_PLAUSIBLE_MIN || _hv > PULSE_PLAUSIBLE_MAX) _oorHr++;
+        else hr.push(_hv);
+      }
     }
     var n = rows.length;
     var mSpo2 = spo2.length ? avg(spo2) : NaN,
@@ -19865,10 +19906,15 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
     var _durBad = !(rawDurMs >= 0) || _durInflated;
     return {
       durationMin: _durBad ? null : +(rawDurMs / 60000).toFixed(1),
-      clockNonMonotonic: _durBad || undefined,
+      /* OX-6 S3 — `clockNonMonotonic` is the NEGATIVE span only. It took `_durBad`, so an inflated span
+         on a clock that runs forward also read non-monotonic, and `_oxyLabelCoverage` then called the
+         night `discontinuous`. A long hole is reduced coverage (ruling 2026-09-17): it annotates. */
+      clockNonMonotonic: !(rawDurMs >= 0) || undefined,
       // §F1.4 — distinguish the two failures: a span that ran BACKWARDS vs one inflated far past what
       // the row count and cadence can support. Both null the duration; only one is non-monotonic.
       durationInflated: _durInflated || undefined,
+      spo2OutOfRange: _oorSpo2 || undefined,
+      hrOutOfRange: _oorHr || undefined,
       start: fmtTime(rows[0].t),
       end: fmtTime(rows[n - 1].t),
       /* §∅ — the PRIMARY builder's half of residue 2026-09-13-oxydex-stats-block-absence-to-number.
@@ -22832,6 +22878,11 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
   // because `computeDataGaps` (the QC lane) and `oxyCoverage` (the export block) must agree: a hole
   // one calls a gap and the other counts as recorded time is a contradiction the export would publish.
   var GAP_STEP_SEC = 2;
+  /* OX-6 S2 — the plausible range of an SpO2 reading, named once for the CSV parser, for
+     `processNight` and for `computeStats`. A pulse oximeter does not report SpO2 under 50 %. The
+     pulse twin is `PULSE_PLAUSIBLE_MIN`/`PULSE_PLAUSIBLE_MAX` (OX-3), which `computeStats` reads too. */
+  var OX_SPO2_MIN = 50,
+    OX_SPO2_MAX = 100;
   function computeDataGaps(rows) {
     var n = rows.length;
     if (n < 2) return null;
@@ -25473,7 +25524,11 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
       kernel: _kernel,
       stats: n.stats,
       summary: n.summary || null,
-      odi4: n.odi4 ? { rate: n.odi4.rate, count: n.odi4.count } : null,
+      /* OX-6 S1 — the struck count travels with the count it was subtracted from. `count` is the
+         desaturations that survived the perfusion self-gate; a reader of `{ rate, count }` alone
+         cannot tell 36 events from 48 events with 12 struck. The key is written only when the gate
+         struck one, which is the same condition under which the night object carries it. */
+      odi4: n.odi4 ? { rate: n.odi4.rate, count: n.odi4.count, ...(n.odi4.artifactExcluded > 0 ? { artifactExcluded: n.odi4.artifactExcluded } : {}) } : null,
       odi3: n.odi3 ? { rate: n.odi3.rate, count: n.odi3.count } : null,
       hrv: n.hrv,
       hypoxicBurden: n.hb,
@@ -27163,6 +27218,43 @@ function oxyEventTimeline(events, multiNight, t0Ms) {
 
 // §4 · the clinical "bring-to-doctor" summary. Findings → KPIs → event timeline (each badged) →
 // provenance + intended-use disclaimer + dxl- stamp. Faithfully renders the EXPORT's stored values.
+/* OX-6 S3 — `durationMin` is the envelope, first stamp to last. When the night holds less recorded
+   time than that (`stats.recordedMin`, written by the DSP beside a coverage block), every summary
+   site names it. Returns '' for a contiguous night, so a clean night's page does not change. */
+function oxyFmtHm(min) {
+  var m = Math.round(min);
+  return Math.floor(m / 60) + 'h' + (m % 60 < 10 ? '0' : '') + (m % 60) + 'm';
+}
+function oxyRecordedNote(s) {
+  if (!s || s.recordedMin == null || !isFinite(s.recordedMin)) return '';
+  if (s.durationMin != null && !(s.recordedMin < s.durationMin - 1)) return '';
+  return oxyFmtHm(s.recordedMin) + ' recorded';
+}
+
+/* OX-6 S1 — the desaturations the perfusion self-gate struck from ODI-4, named beside the rate
+   they were subtracted from. Empty when the gate struck none, so a clean night prints nothing new. */
+function oxyStruckNote(odi4) {
+  var k = odi4 ? odi4.artifactExcluded : null;
+  if (k == null || !isFinite(k) || !(k > 0)) return '';
+  return k + ' struck as artifact';
+}
+
+/* The trend twin: one legend line that names each night whose point sits below its raw count. */
+function oxyStruckLegend(nights) {
+  var parts = [];
+  for (var i = 0; i < nights.length; i++) {
+    var note = oxyStruckNote(nights[i] && nights[i].odi4);
+    if (note) parts.push(escHTML(String(nights[i].date || '—')) + ': ' + note);
+  }
+  return parts.length ? '<div class="legend-item">' + parts.join(' · ') + '</div>' : '';
+}
+
+/* OX-6 S3 — the minutes the Sleep tile grades: the recorded time when the envelope holds a hole,
+   and the envelope when the night is contiguous. A 3 h hole in an 8 h wall is 5 h of sleep data. */
+function oxySleepGradeMin(s) {
+  return oxyRecordedNote(s) ? s.recordedMin : s ? s.durationMin : null;
+}
+
 function oxyClinicalSummary(review, nights) {
   var asc = nights.slice().reverse(); // nights is DESC (newest first) → ascending for date range
   var first = asc[0],
@@ -27188,6 +27280,17 @@ function oxyClinicalSummary(review, nights) {
       (nights.length > 1 ? ' total' : '') +
       (timed.length < nights.length ? ' (' + timed.length + ' of ' + nights.length + ' nights timed)' : '')
     : '';
+  // OX-6 S3: the total is the sum of envelopes; name the recorded time when a timed night holds less.
+  var _recTot = 0,
+    _recLess = false;
+  nights.forEach(function (n) {
+    var st = n.stats;
+    if (!st || st.durationMin == null || !isFinite(st.durationMin)) return;
+    var note = oxyRecordedNote(st);
+    _recTot += note ? st.recordedMin : st.durationMin;
+    if (note) _recLess = true;
+  });
+  if (durTxt && _recLess) durTxt += ' (' + oxyFmtHm(_recTot) + ' recorded)';
   var recent = nights[0] || {}; // newest night for the headline KPIs
 
   var h = '<section class="oxy-clinical" aria-label="Clinical summary (from export · review mode)">';
@@ -27267,7 +27370,7 @@ function oxyClinicalSummary(review, nights) {
     h += kpi(
       'ODI-4',
       (recent.odi4.rate != null ? recent.odi4.rate : '—') + '/hr',
-      recent.odi4.count != null ? recent.odi4.count + ' events' : '',
+      (recent.odi4.count != null ? recent.odi4.count + ' events' : '') + (oxyStruckNote(recent.odi4) ? ' · ' + oxyStruckNote(recent.odi4) : ''),
       sev(recent.odi4.rate, function (v) {
         return v < 5 ? 'ok' : v < 15 ? 'warn' : 'bad';
       })
@@ -28005,10 +28108,23 @@ function renderAll() {
       if (s0.durationMin) {
         var dh = Math.floor(s0.durationMin / 60),
           dm = Math.round(s0.durationMin % 60);
-        var durCls = sev(s0.durationMin, function (v) {
+        // OX-6 S3: grade the recorded time when the envelope holds a hole, and name it in the label.
+        var recNote = oxyRecordedNote(s0);
+        var durCls = sev(oxySleepGradeMin(s0), function (v) {
           return v >= 360 ? 'ok' : v >= 300 ? 'warn' : 'bad';
         });
-        html += '<div class="readiness-subscore"><div class="rs-val ' + durCls + '">' + evBadge('Sleep') + dh + 'h' + (dm < 10 ? '0' : '') + dm + 'm</div><div class="rs-label">Sleep</div></div>';
+        html +=
+          '<div class="readiness-subscore"><div class="rs-val ' +
+          durCls +
+          '">' +
+          evBadge('Sleep') +
+          dh +
+          'h' +
+          (dm < 10 ? '0' : '') +
+          dm +
+          'm</div><div class="rs-label">Sleep' +
+          (recNote ? ' · ' + recNote : '') +
+          '</div></div>';
       }
       if (last.hrv && last.hrv.hrFloor != null) {
         var hrfCls = last.hrv.hrFloor <= 52 ? 'ok' : last.hrv.hrFloor <= 60 ? 'warn' : 'bad';
@@ -28169,6 +28285,7 @@ function renderAll() {
       );
       html += '<div class="chart-legend">';
       html += '<div class="legend-item"><div class="legend-line" style="background:' + C.amber + '"></div>ODI-4 events/hr</div>';
+      html += oxyStruckLegend(nights);
       html += '</div></div>';
 
       // Chart 5: HRV trend — pNN3 and HR floor
@@ -30347,7 +30464,8 @@ function nightDetail(n, idx) {
   var _dur = s.durationMin != null ? Math.floor(s.durationMin / 60) + 'h' + (Math.round(s.durationMin % 60) < 10 ? '0' : '') + Math.round(s.durationMin % 60) + 'm' : '';
   html += '<div class="night-detail-header">';
   html += '<div class="ndh-date">' + _dh + '</div>';
-  if (_dur) html += '<div class="ndh-dur">' + (typeof evBadge === 'function' ? evBadge('Duration') : '') + _dur + '</div>';
+  var _rec = oxyRecordedNote(s); // OX-6 S3
+  if (_dur) html += '<div class="ndh-dur">' + (typeof evBadge === 'function' ? evBadge('Duration') : '') + _dur + (_rec ? ' · ' + _rec : '') + '</div>';
   html += '<div class="ndh-file">📄 ' + sanitizeFname(n.fname) + '</div>';
   html += '</div>';
 
@@ -30579,7 +30697,7 @@ function nightDetail(n, idx) {
   html +=
     '<div class="grid grid-3">' +
     metric('Date', n.date, '', '', 'primary') +
-    metric('Duration', s.durationMin, 'min', '', 'primary') +
+    metric('Duration', s.durationMin, s.recordedMin != null && oxyRecordedNote(s) ? 'min · ' + s.recordedMin + ' min recorded' : 'min', '', 'primary') +
     metric('Start', (s.start || '').substr(0, 5), '→ ' + (s.end || '').substr(0, 5), '', 'primary') +
     '</div>';
   html += '<div class="sec-label">SpO₂</div>';
@@ -31061,7 +31179,7 @@ function nightDetail(n, idx) {
       ? metric(
           'ODI-4',
           nzv(n.odi4.rate),
-          'evt/hr · ' + nzv(n.odi4.count) + ' total',
+          'evt/hr · ' + nzv(n.odi4.count) + ' total' + (oxyStruckNote(n.odi4) ? ' · ' + oxyStruckNote(n.odi4) : ''),
           sev(n.odi4.rate, function (v) {
             return v < 5 ? 'good' : v < 15 ? 'warn' : 'bad';
           })

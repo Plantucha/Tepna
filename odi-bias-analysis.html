@@ -4185,7 +4185,7 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
         _dropped.unreadable++;
         continue;
       }
-      if (_sv != null && (_sv < 50 || _sv > 100)) {
+      if (_sv != null && (_sv < OX_SPO2_MIN || _sv > OX_SPO2_MAX)) {
         _dropped.total++;
         _dropped.outOfRange++;
         continue; // sanity check
@@ -6841,10 +6841,26 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
        own interval distribution, and that distribution exists only here. The scan itself judges
        nothing about SpO₂; what it publishes is which windows no longer describe one continuous
        stretch of signal (owner ruling 2026-09-17). */
+    /* §∅ OX-6 S2 — an SpO2 the sensor cannot produce becomes an absent reading HERE, before any
+       consumer. `computeStats` alone was not enough: the desaturation detector and the gated nadir
+       walk the rows themselves, so one `spo2: 0` still gave a nadir of 0 %. The CSV parser refuses the
+       same cell, so a parsed night never reaches this branch. The row keeps its stamp: the second
+       was recorded, and its reading was not. */
+    var _oorSpo2In = 0;
+    for (var _oi = 0; _oi < rows.length; _oi++) {
+      var _ov = rows[_oi] ? rows[_oi].spo2 : null;
+      if (_ov != null && isFinite(_ov) && (_ov < OX_SPO2_MIN || _ov > OX_SPO2_MAX)) {
+        rows[_oi].spo2 = null;
+        _oorSpo2In++;
+      }
+    }
     var _seamStamps = [];
     for (var _ssi = 0; _ssi < rows.length; _ssi++) _seamStamps.push(rows[_ssi] ? rows[_ssi].tMs : null);
     var _seamScan = seamScan(_seamStamps, { label: 'oxydex' });
     var stats = computeStats(rows);
+    /* The loop above nulled every such reading before `computeStats` ran, so the stats pass counted
+       none of them and this count is the whole count. */
+    if (_oorSpo2In > 0) stats.spo2OutOfRange = _oorSpo2In;
     stats.artifactHrCleaned = artifactsCleaned;
     // EXPORT-INVARIANCE (OXYDEX-HR-ARTIFACT-RUNAWAY-FIX Fix 2): attach the trim counts ONLY when a trim
     // actually fired. `stats` is serialized WHOLESALE into the export (oxyBuildNightElement: stats:n.stats),
@@ -7377,7 +7393,19 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
             usable: true
           })
         : null;
+    _oxyRecordedMin(night_obj);
     return night_obj;
+  }
+
+  /* OX-6 S3 — `durationMin` is the ENVELOPE, first stamp to last. A 3 h hole in an 8 h wall printed
+     `Sleep 8h00m`. `recordedMin` is the time the segments of `coverage` hold. It is written only when
+     the night has a coverage block, so a contiguous night's stats are byte-identical. It does not
+     need `durationMin`: an inflated envelope is refused, and the recorded time is still measured. */
+  function _oxyRecordedMin(night) {
+    var cov = night && night.coverage,
+      st = night && night.stats;
+    if (!cov || !st || typeof cov.recordedSec !== 'number' || !isFinite(cov.recordedSec)) return;
+    st.recordedMin = +(cov.recordedSec / 60).toFixed(1);
   }
 
   function computeStats(rows) {
@@ -7394,12 +7422,25 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
        arithmetic below, and every rate below divides by the measured count, reporting null when there
        is none — same rule as `meanPi` a few lines down, which was written this way from the start. */
     var spo2 = [],
-      hr = [];
+      hr = [],
+      _oorSpo2 = 0,
+      _oorHr = 0;
     for (var _r = 0; _r < rows.length; _r++) {
       var _sv = rows[_r].spo2,
         _hv = rows[_r].hr;
-      if (_sv != null && isFinite(_sv)) spo2.push(_sv);
-      if (_hv != null && isFinite(_hv)) hr.push(_hv);
+      /* §∅ OX-6 S2 — the rows path holds the CSV parser's own range. `parseCSV` refuses a cell outside
+         50–100 % (SpO2) or 20–250 bpm (HR) as `outOfRange`; this loop admitted any finite number, so one
+         row with `spo2: 0` gave `minSpo2 0` and a critical-dip impulse. A value the sensor cannot
+         produce is an absent reading on both ingest paths. The count travels, and it is written only
+         when something was refused, so a clean night's stats are byte-identical. */
+      if (_sv != null && isFinite(_sv)) {
+        if (_sv < OX_SPO2_MIN || _sv > OX_SPO2_MAX) _oorSpo2++;
+        else spo2.push(_sv);
+      }
+      if (_hv != null && isFinite(_hv)) {
+        if (_hv < PULSE_PLAUSIBLE_MIN || _hv > PULSE_PLAUSIBLE_MAX) _oorHr++;
+        else hr.push(_hv);
+      }
     }
     var n = rows.length;
     var mSpo2 = spo2.length ? avg(spo2) : NaN,
@@ -7440,10 +7481,15 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
     var _durBad = !(rawDurMs >= 0) || _durInflated;
     return {
       durationMin: _durBad ? null : +(rawDurMs / 60000).toFixed(1),
-      clockNonMonotonic: _durBad || undefined,
+      /* OX-6 S3 — `clockNonMonotonic` is the NEGATIVE span only. It took `_durBad`, so an inflated span
+         on a clock that runs forward also read non-monotonic, and `_oxyLabelCoverage` then called the
+         night `discontinuous`. A long hole is reduced coverage (ruling 2026-09-17): it annotates. */
+      clockNonMonotonic: !(rawDurMs >= 0) || undefined,
       // §F1.4 — distinguish the two failures: a span that ran BACKWARDS vs one inflated far past what
       // the row count and cadence can support. Both null the duration; only one is non-monotonic.
       durationInflated: _durInflated || undefined,
+      spo2OutOfRange: _oorSpo2 || undefined,
+      hrOutOfRange: _oorHr || undefined,
       start: fmtTime(rows[0].t),
       end: fmtTime(rows[n - 1].t),
       /* §∅ — the PRIMARY builder's half of residue 2026-09-13-oxydex-stats-block-absence-to-number.
@@ -10407,6 +10453,11 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
   // because `computeDataGaps` (the QC lane) and `oxyCoverage` (the export block) must agree: a hole
   // one calls a gap and the other counts as recorded time is a contradiction the export would publish.
   var GAP_STEP_SEC = 2;
+  /* OX-6 S2 — the plausible range of an SpO2 reading, named once for the CSV parser, for
+     `processNight` and for `computeStats`. A pulse oximeter does not report SpO2 under 50 %. The
+     pulse twin is `PULSE_PLAUSIBLE_MIN`/`PULSE_PLAUSIBLE_MAX` (OX-3), which `computeStats` reads too. */
+  var OX_SPO2_MIN = 50,
+    OX_SPO2_MAX = 100;
   function computeDataGaps(rows) {
     var n = rows.length;
     if (n < 2) return null;
@@ -13048,7 +13099,11 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
       kernel: _kernel,
       stats: n.stats,
       summary: n.summary || null,
-      odi4: n.odi4 ? { rate: n.odi4.rate, count: n.odi4.count } : null,
+      /* OX-6 S1 — the struck count travels with the count it was subtracted from. `count` is the
+         desaturations that survived the perfusion self-gate; a reader of `{ rate, count }` alone
+         cannot tell 36 events from 48 events with 12 struck. The key is written only when the gate
+         struck one, which is the same condition under which the night object carries it. */
+      odi4: n.odi4 ? { rate: n.odi4.rate, count: n.odi4.count, ...(n.odi4.artifactExcluded > 0 ? { artifactExcluded: n.odi4.artifactExcluded } : {}) } : null,
       odi3: n.odi3 ? { rate: n.odi3.rate, count: n.odi3.count } : null,
       hrv: n.hrv,
       hypoxicBurden: n.hb,
