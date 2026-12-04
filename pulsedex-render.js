@@ -64,6 +64,11 @@ const _ansPct = (v) => (v == null ? 0 : Math.min(100, v));
    Decision mine under CLAUDE.md §7, posted to the board. */
 function seamContextNote(r) {
   if (!r) return '';
+  /* A3 and A9 (Tern batch 69) — ONE BANNER, ONE LINE PER REFUSAL. A record can carry a clock seam
+     AND a stretch with no dispersion, so the two lines are independent and both print. The parts
+     join in a fixed order, and the UNKNOWN-sidecar line keeps its old precedence: it prints only
+     when no refusal already explains the em-dashes below. */
+  const parts = [];
   if (r.hrvReason) {
     /* THE SENTENCE MUST MATCH THE TOKEN (PU-1). The two clock reasons refuse because the record is not
        one continuous stretch. `ectopic-run` refuses for the opposite kind of fault: the stretch IS
@@ -71,25 +76,44 @@ function seamContextNote(r) {
        cleaner's own median pool. Printing the seam sentence under that token would explain the absence
        with a fault the record does not have, which is the half-refusal this note exists to close. */
     const _clockSeam = r.hrvReason !== 'ectopic-run';
-    return (
+    parts.push(
       (_clockSeam ? '⏱' : '∅') +
-      ' <b>Whole-record HRV refused</b> — <code>' +
-      escapeHTML(String(r.hrvReason)) +
-      '</code>. The figures below that read “—” are absent for that reason, not low. ' +
-      (_clockSeam
-        ? 'A record carrying a clock seam is not one continuous stretch of signal, so an average over it would span two.'
-        : 'One run of flagged beats filled the artifact window, so no beat in that run had a clean neighbour to be corrected from, and a whole-record average would read the run as real variability.')
+        ' <b>Whole-record HRV refused</b> — <code>' +
+        escapeHTML(String(r.hrvReason)) +
+        '</code>. The figures below that read “—” are absent for that reason, not low. ' +
+        (_clockSeam
+          ? 'A record carrying a clock seam is not one continuous stretch of signal, so an average over it would span two.'
+          : 'One run of flagged beats filled the artifact window, so no beat in that run had a clean neighbour to be corrected from, and a whole-record average would read the run as real variability.')
     );
+    /* A3 — THE REFUSAL COVERS THE RESEARCH ROWS, AND THE BANNER NAMES THE ONES THAT SURVIVE. The
+       fragmentation indices, the two PRSA capacities and the triangular index integrate over the
+       whole refused series, so they refuse with it. DFA α1 and SampEn read the representative 5-min
+       window, which the window pass published, so they stay — and when no window was adopted the
+       representative window IS the whole record and they refuse too. */
+    if (r.researchReason)
+      parts.push(
+        'The fragmentation indices, the two PRSA capacities and the triangular index read the whole series, so they refuse with it. ' +
+          (r.repSurvives
+            ? 'DFA α1 and SampEn stay: they read the representative 5-min window, which the window pass published.'
+            : 'DFA α1 and SampEn refuse too, because no 5-min window was adopted and the representative window IS the whole record.')
+      );
   }
+  /* A9 — a measured zero, named. The scale's endpoint is not a reading about the heart. */
+  if (r.scoreReason)
+    parts.push(
+      '∅ <b>The estimate scores refused</b> — <code>' +
+        escapeHTML(String(r.scoreReason)) +
+        '</code>. The series holds no dispersion, and every estimate reads the end of its own scale there: stress 100, HRV 0, energy 1, focus 0. The variability rows above keep the measured zero, which is a real answer about a real series.'
+    );
   const st = r.seamState;
-  if (st && (st.seams === null || st.seams === undefined) && st.reason && st.reason !== 'no-seam-sidecar') {
-    return (
+  if (!parts.length && st && (st.seams === null || st.seams === undefined) && st.reason && st.reason !== 'no-seam-sidecar') {
+    parts.push(
       '⏱ The recorded-seam channel reads <b>UNKNOWN</b> — <code>' +
-      escapeHTML(String(st.reason)) +
-      '</code>. The box wrote a seam sidecar for this stream and this reading could not place it, so an unexamined channel is not a clean one.'
+        escapeHTML(String(st.reason)) +
+        '</code>. The box wrote a seam sidecar for this stream and this reading could not place it, so an unexamined channel is not a clean one.'
     );
   }
-  return '';
+  return parts.join(' ');
 }
 
 // ─── RENDER CONTEXT BANNER ────────────────────────────────────────────────────
@@ -97,7 +121,9 @@ function renderContext(r) {
   const el = document.getElementById('ctxBanner');
   let note = '';
   if (r.mode === 'exercise') note = '⚠ Non-stationary recording — time- and frequency-domain averages are unreliable here; watch the trajectory, not the mean.';
-  else if ((r.mode === 'morning' || r.mode === 'spot') && r.durMin < 5) note = '⚠ Short reading — SDNN, VLF, DFA α1 and SampEn need ≥5 min; treat them as low-confidence below.';
+  else if ((r.mode === 'morning' || r.mode === 'spot') && r.durMin < 5)
+    note =
+      '⚠ Short reading — the published norms are stated for 5-min records, so no row below carries a grade except the duration, the coverage, the artifact load and the rate. SDNN, rMSSD, pNN50, the Poincaré pair (SD1/SD2), VLF, DFA α1, SampEn and every estimate score need ≥5 min; each one names the gate in its note.';
   else if (r.longRec) note = 'Per-window medians are the representative "daily" value; whole-night figures are shown too and feed the long-recording indices (SDANN, SDNN-index).';
   // ── altitude caveats ──
   /* M18 — THE BANNER SURFACES NUMBERS, SO THE BANNER CARRIES BADGES. The elevation and the
@@ -270,12 +296,16 @@ function renderTable(r) {
   const sc = (v, ok, warn) => (v == null ? 'neutral' : v >= ok ? 'ok' : v >= warn ? 'warn' : 'bad');
   const hrStat = (v) => (v < 35 ? 'bad' : v <= 80 ? 'ok' : v <= 95 ? 'warn' : 'bad'); // low resting/sleep HR is GOOD
   const short = (r.mode === 'morning' || r.mode === 'spot') && r.durMin < 5;
-  const insuf = (st) => (short ? 'neutral' : st);
   const sdnnRange = r.longRec ? 'long-rec' : '≥50';
+  /* F1 (Tern batch 151) — the window tally the trend caption prints, read here as well. The chart
+     section hides below three published windows, and the caption hid with it, so a 54 s reading
+     said `2 × 5-min windows` and named no refusal. The Duration row states the same tally whether
+     or not the chart draws. */
+  const _winTally = pdTrendSeries(r);
   const rows = [
     ['DateTime', r.datetime || '—', '—', '—', 'neutral', 'Measurement timestamp'],
     ['Recording', r.modeLabel, '—', '—', 'neutral', r.modeWhy + (r.overridden ? ' · manual override' : ' · auto ' + r.modeConf + '%')],
-    ['Duration', r.durMin, 'min', '—', 'neutral', r.nWindows ? r.nWindows + ' × 5-min windows' : 'single segment'],
+    ['Duration', r.durMin, 'min', '—', 'neutral', r.nWindows ? (_winTally ? pdTrendCaption(_winTally) : r.nWindows + ' × 5-min windows') : 'single segment'],
     // §∅ — an absent coverage gets no grade: a verdict about the recording may not come from a number that does not exist.
     [
       'Coverage',
@@ -290,14 +320,7 @@ function renderTable(r) {
     ['Mean RR', r.meanRR, 'ms', '700–1100', 'neutral', 'Average RR interval'],
     ['Median RR', r.median, 'ms', '700–1100', 'neutral', '50th percentile RR'],
     ['HR', r.hr, 'bpm', '40–80', hrStat(r.hr), 'Mean HR (lower at rest/sleep is better)'],
-    [
-      'SDNN',
-      r.sdnn,
-      'ms',
-      sdnnRange,
-      r.longRec ? 'neutral' : insuf(sc(r.sdnn, 50, 30)),
-      r.longRec ? 'Whole-night spread — use SDANN / SDNN-index instead' : 'Total HRV spread' + (short ? ' · needs ≥5 min' : '')
-    ],
+    ['SDNN', r.sdnn, 'ms', sdnnRange, r.longRec ? 'neutral' : sc(r.sdnn, 50, 30), r.longRec ? 'Whole-night spread — use SDANN / SDNN-index instead' : 'Total HRV spread'],
     ['rMSSD', r.rmssd, 'ms', '≥30', sc(r.rmssd, 30, 20), 'Parasympathetic HRV'],
     ['pNN50', r.pnn50, '%', '≥15', sc(r.pnn50, 15, 5), 'Beat-to-beat variability'],
     ['NN50', r.nn50, 'count', '—', 'neutral', 'Pairs with |diff|>50ms'],
@@ -329,7 +352,12 @@ function renderTable(r) {
     ['SD2', r.sd2, 'ms', '≥50', sc(r.sd2, 50, 30), 'Poincaré long-axis'],
     ['SD1/SD2', r.sd1sd2, 'ratio', '0.25–0.5', 'neutral', 'Short vs long-term balance'],
     ['Ellipse Area', r.ellArea, 'ms²', '—', 'neutral', 'π·SD1·SD2 complexity proxy'],
-    ['ln(rMSSD)', r.lnrmssd, '—', '≥3.5', r.lnrmssd == null ? 'neutral' : r.lnrmssd >= 3.5 ? 'ok' : r.lnrmssd >= 3.1 ? 'warn' : 'bad', 'Log-RMSSD readiness'],
+    /* A5 (Tern batch 69) — THE ROW IS NOT THE LOG OF THE rMSSD ROW ABOVE IT. `lnR` reads the
+       representative rMSSD (the window median on a long recording), while the rMSSD row prints the
+       whole-record value, so on a long recording the two differ and the reader had no way to see
+       why. The note names the source, as the Baevsky SI and DFA rows already do. A refused
+       representative rMSSD gives a null here, which is the refusal travelling with its source. */
+    ['ln(rMSSD)', r.lnrmssd, '—', '≥3.5', r.lnrmssd == null ? 'neutral' : r.lnrmssd >= 3.5 ? 'ok' : r.lnrmssd >= 3.1 ? 'warn' : 'bad', 'Log-RMSSD readiness' + (r.longRec ? ' · rep. window' : '')],
     [
       'Baevsky SI',
       r.si != null ? r.si : '—',
@@ -431,6 +459,22 @@ function renderTable(r) {
       'Real integrity = 100 − 2×artifact% (' + r.artifactPct + '% corrected, ' + (r.coverage == null ? 'coverage not measurable' : r.coverage + '% coverage') + ')'
     ]
   ];
+  /* A2 (Tern batch 69) — ONE GATE, NOT FIFTEEN CALL SITES. A 54 s spot reading published fourteen
+     concern grades: every variability row, every Welltory-style estimate and the two ANS bars read
+     their norm as if the record met it, and only SDNN carried the short-record gate. The norms below
+     are stated for 5-min records, so a shorter one earns NO grade — the value still prints, and the
+     note names the gate. The rows in the keep list grade honestly on any length: a timestamp, the
+     mode, the duration, the coverage, the artifact load, the beat count and the three rate figures
+     are properties of the series itself, not readings against a 5-min norm. One pass over the built
+     rows covers every row a later unit adds, which is why it is not fifteen `insuf` calls. */
+  const PX_SHORT_GRADES = ['DateTime', 'Recording', 'Duration', 'Coverage', 'Artifacts', 'N (beats)', 'Mean RR', 'Median RR', 'HR'];
+  if (short)
+    for (const row of rows) {
+      if (PX_SHORT_GRADES.indexOf(row[0]) !== -1) continue;
+      if (!row[4] || row[4] === 'neutral') continue;
+      row[4] = 'neutral';
+      row[5] = row[5] + ' · needs ≥5 min';
+    }
   window.__summaryRows = rows; // structured source for the tidy CSV export (not a DOM scrape)
   const body = document.getElementById('tblBody');
   body.innerHTML = rows
