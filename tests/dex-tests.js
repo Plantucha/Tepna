@@ -84748,6 +84748,196 @@
       }
     );
 
+    /* ════ XC-2 (Tern batch 78: A4, A5, A6) ═══════════════════════════════════════════════════
+       A4 — the fallback arm of `crossNightBlock` runs only where `CrossNightEnvelope` is absent. Its
+            `nights[]` rows carried 5 of 8 ECGDex metrics and 4 of 7 PPGDex metrics, and the PulseDex
+            fallback published no rows at all.
+       A5 — the PPGDex fallback date needed `window.PPGDSP`, so a dated row read `date: null`.
+       A6 — the `n < 2` return of `crossNight` carried 12 keys and the `n >= 2` return 24, so the
+            JSON of a one-item metric lost 12 keys.
+       A bare box is the only way into the fallback arm, as in the cpapdex-cross group above. */
+    group('XC-2 (Tern batch 78 A4-A6) — the fallback rows carry every metric, and one item keeps every key', 'crossnight · fallback · absence · §∅ · xc-2', function (T) {
+      var FILES = {
+        ECGDex: ['ecgdex-cross.js', 'ECGCross'],
+        PpgDex: ['ppgdex-cross.js', 'PPGCross'],
+        PulseDex: ['pulsedex-cross.js', 'PulseCross']
+      };
+      var ALL = {
+        'ecgdex-cross.js': 'ECGCross',
+        'ppgdex-cross.js': 'PPGCross',
+        'pulsedex-cross.js': 'PulseCross',
+        'hrvdex-cross.js': null,
+        'glucodex-cross.js': null,
+        'motiondex-cross.js': null,
+        'oxydex-cross.js': null,
+        'cpapdex-cross.js': 'CPAPCross'
+      };
+      var srcs = env.sources || {};
+      var bare = function (file) {
+        var box = {};
+        new Function('window', 'module', 'DexKernel', 'DexClock', srcs[file])(box, undefined, env.DexKernel, env.DexClock);
+        return box;
+      };
+      var modOf = function (file, name) {
+        var box = bare(file);
+        if (name) return box[name];
+        var ks = Object.keys(box).filter(function (k) {
+          return box[k] && typeof box[k].crossNight === 'function';
+        });
+        return ks.length === 1 ? box[ks[0]] : null;
+      };
+
+      /* ── A6 ── one item, no item and two items publish the SAME key list, in the same order. */
+      var D0 = Date.UTC(2026, 5, 10);
+      var pt = function (i, v) {
+        return { x: i, t: D0 + i * 86400000, v: v, w: 1 };
+      };
+      var KEYS = 'n mean sd median iqr min max cv slope slopePerDay slopePerRecording slopeBasis r2 r2date tau p trendDirDisagree zLatest zSaturated baselineMean baselineSd deltaHalves ci trendLabel';
+      var NULL_AT_ONE = 'sd median iqr min max cv slope slopePerDay slopePerRecording slopeBasis r2 r2date tau p trendDirDisagree zLatest baselineMean baselineSd deltaHalves ci'.split(' ');
+      Object.keys(ALL).forEach(function (file) {
+        if (!srcs[file]) {
+          T.skip(file + ' · n < 2 key list', file + ' source not available in this runner');
+          return;
+        }
+        var M = modOf(file, ALL[file]);
+        if (!(M && M.crossNight)) {
+          T.ok(file + ' · crossNight reachable in a bare box', false, 'no crossNight export');
+          return;
+        }
+        var two = M.crossNight([pt(0, 40), pt(1, 44)], { good: 'up' });
+        var one = M.crossNight([pt(0, 41.234)], { good: 'up' });
+        var none = M.crossNight([], { good: 'up' });
+        T.eq(file + ' · A6 two items publish the 24 keys', Object.keys(two).join(' '), KEYS);
+        T.eq(file + ' · A6 ONE item publishes the same 24 keys, in the same order', Object.keys(one).join(' '), KEYS);
+        T.eq(file + ' · A6 NO item publishes the same 24 keys too', Object.keys(none).join(' '), KEYS);
+        T.eq(file + ' · A6 every key survives the JSON of a one-item metric', Object.keys(JSON.parse(JSON.stringify(one))).join(' '), KEYS);
+        T.eq(file + ' · A6 one item states its count', one.n, 1);
+        T.eq(file + ' · A6 one item is its own mean', one.mean, 41.23);
+        var notNull = NULL_AT_ONE.filter(function (k) {
+          return one[k] !== null;
+        });
+        T.eq(file + ' · A6 one item gives no order statistic, no spread, no trend and no baseline: each is null', notNull.join(' '), '');
+        T.eq(file + ' · A6 one item claims no z clamp', one.zSaturated, false);
+        T.eq(file + ' · A6 one item has no trend label', one.trendLabel, '—');
+        T.eq(file + ' · A6 no item has a zero count', none.n, 0);
+        T.eq(file + ' · A6 no item has no mean: null, never 0', none.mean, null);
+        var noneNull = NULL_AT_ONE.filter(function (k) {
+          return none[k] !== null;
+        });
+        T.eq(file + ' · A6 no item gives null for each statistic', noneNull.join(' '), '');
+      });
+
+      /* ── A4 + A5 ── the fallback rows. */
+      var items = {
+        ECGDex: [
+          {
+            t0Ms: D0,
+            analyzablePct: 90,
+            dispRm: 41,
+            dispSd: 52,
+            lnrmssd: 3.71,
+            dispHr: 58,
+            dfa1: 0.92,
+            morph: { delin: { valid: true, qtcBazett: 412 } },
+            longRec: true,
+            ambulatory: false,
+            cvhr: { index: 3.2 },
+            dc: 7.4
+          },
+          { t0Ms: D0 + 86400000, analyzablePct: 80, dispRm: 44, dispHr: 57, longRec: false, ambulatory: false, cvhr: { index: 9 } },
+          { analyzablePct: 70, dispRm: 39, dispSd: NaN }
+        ],
+        PpgDex: [
+          { t0Ms: D0, analyzablePct: 90, rmssd: 38, sdnn: 49, lnRMSSD: 3.64, dispHr: 60, perfusionIndex: 2.1, morph: { augmentationIndexPct: 18 }, motionRejectedPct: 4 },
+          { t0Ms: D0 + 86400000, analyzablePct: 80, rmssd: 36, dispHr: 61 },
+          { analyzablePct: 70, rmssd: 35, sdnn: NaN }
+        ],
+        PulseDex: [
+          { t0Ms: D0, coverage: 90, dispRm: 40, dispSd: 50, lnrmssd: 3.69, dispHr: 59, stress: 31, hrv: 62, dfa1: 0.95, si: 88 },
+          { t0Ms: D0 + 86400000, coverage: 80, dispRm: 43, dispHr: 58 },
+          { coverage: 70, dispRm: 37, dispSd: NaN }
+        ]
+      };
+      var want = {
+        ECGDex: {
+          ids: 'rmssd sdnn lnRMSSD hr dfaAlpha1 qtc cvhrIndex decelCapacity',
+          full: { rmssd: 41, sdnn: 52, lnRMSSD: 3.71, hr: 58, dfaAlpha1: 0.92, qtc: 412, cvhrIndex: 3.2, decelCapacity: 7.4 },
+          part: { rmssd: 44, sdnn: null, lnRMSSD: null, hr: 57, dfaAlpha1: null, qtc: null, cvhrIndex: null, decelCapacity: null }
+        },
+        PpgDex: {
+          ids: 'rmssd sdnn lnRMSSD hr pi ai motionRejected',
+          full: { rmssd: 38, sdnn: 49, lnRMSSD: 3.64, hr: 60, pi: 2.1, ai: 18, motionRejected: 4 },
+          part: { rmssd: 36, sdnn: null, lnRMSSD: null, hr: 61, pi: null, ai: null, motionRejected: null }
+        },
+        PulseDex: {
+          ids: 'rmssd sdnn lnRMSSD hr stress hrvScore dfaAlpha1 si',
+          full: { rmssd: 40, sdnn: 50, lnRMSSD: 3.69, hr: 59, stress: 31, hrvScore: 62, dfaAlpha1: 0.95, si: 88 },
+          part: { rmssd: 43, sdnn: null, lnRMSSD: null, hr: 58, stress: null, hrvScore: null, dfaAlpha1: null, si: null }
+        }
+      };
+      Object.keys(FILES).forEach(function (n) {
+        var file = FILES[n][0];
+        if (!srcs[file]) {
+          T.skip(n + ' · fallback rows', file + ' source not available in this runner');
+          return;
+        }
+        var box = bare(file);
+        var M = box[FILES[n][1]];
+        T.ok(n + ' · the bare box holds no envelope and no DSP module', box.CrossNightEnvelope === undefined && box.PPGDSP === undefined);
+        var blk = M.crossNightBlock(items[n]);
+        T.ok(n + ' · A4 the block is the fallback shape', !!blk && blk.window === undefined && typeof blk.metrics === 'object');
+        var ids = want[n].ids.split(' ');
+        T.eq(n + ' · the metric block lists every metric', Object.keys(blk.metrics).join(' '), want[n].ids);
+        var rows = blk.nights;
+        T.ok(n + ' · A4 the fallback publishes a `nights` list', Array.isArray(rows), 'nights=' + typeof rows);
+        if (!Array.isArray(rows)) return;
+        T.eq(n + ' · A4 one row per item', rows.length, 3);
+        rows.forEach(function (row, i) {
+          var missing = ids.filter(function (k) {
+            return !(k in row);
+          });
+          T.eq(n + ' · A4 row ' + i + ' carries every metric id', missing.join(' '), '');
+          var js = JSON.parse(JSON.stringify(row));
+          var lost = ids.filter(function (k) {
+            return !(k in js);
+          });
+          T.eq(n + ' · A4 row ' + i + ' keeps every metric id through JSON', lost.join(' '), '');
+        });
+        ids.forEach(function (k) {
+          T.eq(n + ' · A4 the full row publishes `' + k + '`', rows[0][k], want[n].full[k]);
+          T.eq(n + ' · A4 the partial row publishes `' + k + '`, null when the item has none', rows[1][k], want[n].part[k]);
+        });
+        T.eq(n + ' · A4 a NaN metric is null on the row, never NaN', rows[2].sdnn, null);
+        T.eq(n + ' · A4 the undated row keeps its measured metric', rows[2].rmssd, items[n][2].dispRm != null ? items[n][2].dispRm : items[n][2].rmssd);
+        T.eq(n + ' · A5 a dated row reads its date with no DSP module in the box', rows[0].date, '2026-06-10');
+        T.eq(n + ' · A5 the next day reads the next date', rows[1].date, '2026-06-11');
+        T.eq(n + ' · A5 an undated row has a null date', rows[2].date, null);
+        T.ok(n + ' · the row keeps its stamp', rows[0].t0Ms === D0 && rows[2].t0Ms === undefined);
+        var shareKey = n === 'PulseDex' ? 'coverage' : 'analyzablePct';
+        T.eq(n + ' · the row keeps its measured share', rows[0][shareKey], 90);
+        T.ok(n + ' · a measured row carries no absence flag', !('weightAbsent' in rows[0]));
+        var noShare = M.crossNightBlock([items[n][0], Object.assign({}, items[n][1], n === 'PulseDex' ? { coverage: undefined } : { analyzablePct: undefined })]);
+        T.eq(n + ' · a row with no share carries the absence flag', noShare.nights[1].weightAbsent, true);
+        var nan = M.crossNightBlock([Object.assign({}, items[n][0], { t0Ms: NaN })]);
+        T.eq(n + ' · A5 a NaN stamp has a null date, never "NaN-NaN-NaN"', nan.nights[0].date, null);
+        var inf = M.crossNightBlock([Object.assign({}, items[n][0], { t0Ms: Infinity })]);
+        T.eq(n + ' · A5 an infinite stamp has a null date', inf.nights[0].date, null);
+        var late = M.crossNightBlock([Object.assign({}, items[n][0], { t0Ms: Date.UTC(2026, 10, 9, 23, 59, 59) })]);
+        T.eq(n + ' · A5 the date reads the floating stamp through getUTC, with zero padding', late.nights[0].date, '2026-11-09');
+        /* A one-item metric in the fallback block keeps the 24 keys (A6 through the block). */
+        T.eq(n + ' · A6 a one-item metric in the fallback block keeps 24 keys', Object.keys(JSON.parse(JSON.stringify(nan.metrics.rmssd))).length, 24);
+      });
+      /* ECGDex exports its date helpers, and they share the guard. */
+      if (srcs['ecgdex-cross.js']) {
+        var EC = bare('ecgdex-cross.js').ECGCross;
+        T.eq('ECGDex · A5 fmtDateUTC of NaN is null', EC.fmtDateUTC(NaN), null);
+        T.eq('ECGDex · A5 fmtDateUTC of null is null', EC.fmtDateUTC(null), null);
+        T.eq('ECGDex · A5 fmtDateUTC of a stamp is its date', EC.fmtDateUTC(D0), '2026-06-10');
+        T.eq('ECGDex · A5 fmtDateTimeUTC of NaN is the dash', EC.fmtDateTimeUTC(NaN), '—');
+        T.eq('ECGDex · A5 fmtDateTimeUTC of a stamp is its date and time', EC.fmtDateTimeUTC(D0 + 3900000), '2026-06-10 01:05');
+      }
+    });
+
     group('SEAM-SIDECAR-NODE-COVERAGE §6.1 — the OxyDex export states its seam-sidecar channel as UNKNOWN', 'oxydex-dsp · clock-contract · absence · §∅', function (T) {
       var O = env.OxyDex;
       T.ok('OxyDex namespace co-loaded (env.OxyDex.compute)', !!(O && typeof O.compute === 'function'));

@@ -206,14 +206,28 @@
         n,
         mean: n ? r2(pts[0].v) : null,
         sd: null,
+        // XC-2 (A6) — this return carries every key of the full return, so no key leaves the JSON.
+        // One item gives no order statistic, no spread, no trend and no baseline: each key is null.
+        median: null,
+        iqr: null,
+        min: null,
+        max: null,
         cv: null,
+        slope: null,
         slopePerDay: null,
         slopePerRecording: null,
         slopeBasis: null,
+        r2: null,
+        r2date: null,
         tau: null,
         p: null,
+        trendDirDisagree: null,
         zLatest: null,
         zSaturated: false,
+        baselineMean: null,
+        baselineSd: null,
+        deltaHalves: null,
+        ci: null,
         trendLabel: '—'
       };
     const vals = pts.map((p) => p.v),
@@ -363,12 +377,13 @@
     return (x < 10 ? '0' : '') + x;
   }
   function fmtDateUTC(ms) {
-    if (ms == null) return null;
+    // XC-2 (A5) — a stamp that is not finite has no date, as in the envelope.
+    if (ms == null || !isFinite(ms)) return null;
     const d = new Date(ms);
     return d.getUTCFullYear() + '-' + _p2(d.getUTCMonth() + 1) + '-' + _p2(d.getUTCDate());
   }
   function fmtDateTimeUTC(ms) {
-    if (ms == null) return '—';
+    if (ms == null || !isFinite(ms)) return '—';
     const d = new Date(ms);
     return fmtDateUTC(ms) + ' ' + _p2(d.getUTCHours()) + ':' + _p2(d.getUTCMinutes());
   }
@@ -448,17 +463,16 @@
       out.metrics[m.id] = crossNight(ser, { good: m.goodDirection });
     }
     out.weightAbsentCount = covAbsent.filter(Boolean).length;
-    out.nights = sorted.map((s, i) => ({
-      t0Ms: s.t0Ms,
-      date: fmtDateUTC(s.t0Ms),
-      analyzablePct: s.analyzablePct,
-      ...(covAbsent[i] ? { weightAbsent: true } : {}),
-      rmssd: s.dispRm,
-      sdnn: s.dispSd,
-      hr: s.dispHr,
-      dfaAlpha1: s.dfa1,
-      qtc: qtcOf(s)
-    }));
+    /* XC-2 (Tern batch 78, A4) — a fallback row carries EVERY metric of the list, under the metric id.
+       A metric with no finite value on the row is `null`, so the key stays in the JSON. */
+    out.nights = sorted.map((s, i) => {
+      const row = { t0Ms: s.t0Ms, date: fmtDateUTC(s.t0Ms), analyzablePct: s.analyzablePct, ...(covAbsent[i] ? { weightAbsent: true } : {}) };
+      for (const m of METRICS) {
+        const v = m.get(s);
+        row[m.id] = typeof v === 'number' && isFinite(v) ? v : null;
+      }
+      return row;
+    });
     return out;
   }
 
