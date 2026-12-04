@@ -490,12 +490,26 @@
   function _hrvNum(v) {
     return typeof v === 'number' && isFinite(v) ? Math.round(v * 1000) / 1000 : '';
   }
-  // Identity = floating tMs + the core metric tuple → distinct same-minute sessions both survive,
-  // only true value-duplicates collapse ("skip if the values of the measurement are duplicate").
+  // Identity = the floating stamp TO THE MINUTE + the span + the core metric tuple. Only true
+  // value-duplicates collapse ("skip if the values of the measurement are duplicate").
+  // HS-2 (Tern batch 155 D1, D3): a re-encoded copy of one morning (`09:00` against `09:00:07`) keyed
+  // on the full `_tMs` became a second row, and the baseline counted it twice. The minute key
+  // collapses it. `_spanMin` joins the key, so a spot row never hides a whole-night row that shares
+  // its minute and its values.
   function _hrvSig(r) {
-    return [Math.round(r._tMs), _hrvNum(r._hr), _hrvNum(r._meanRR), _hrvNum(r._sdnn), _hrvNum(r._rmssd), _hrvNum(r._pnn50), _hrvNum(r._hf), _hrvNum(r._lf), _hrvNum(r._vlf), _hrvNum(r._stress)].join(
-      '|'
-    );
+    return [
+      Math.floor(r._tMs / 60000),
+      _hrvNum(r._spanMin),
+      _hrvNum(r._hr),
+      _hrvNum(r._meanRR),
+      _hrvNum(r._sdnn),
+      _hrvNum(r._rmssd),
+      _hrvNum(r._pnn50),
+      _hrvNum(r._hf),
+      _hrvNum(r._lf),
+      _hrvNum(r._vlf),
+      _hrvNum(r._stress)
+    ].join('|');
   }
   function _seedFromRow(r) {
     const s = { tMs: r._tMs, offsetMin: r._offsetMin == null ? null : r._offsetMin };
@@ -852,12 +866,27 @@
     else if (data && Array.isArray(data.recordings))
       envs = data.recordings; // multiRecording payload
     else if (data && (data.recording || data.hrv)) envs = [data]; // single envelope
-    const seeds = envs.map(_envToSeed).filter(Boolean);
+    /* ∅ HS-2 (Tern batch 155 D2): an envelope that `_envToSeed` refuses leaves with a COUNT, in the
+       shape the summary reader publishes. `.filter(Boolean)` dropped it silently, and the export
+       then published `rowsDropped: null`. An envelope with no finite start stamp counts under
+       `stamp`; a member that is not an object counts in `total` only. */
+    const _dropped = { total: 0, short: 0, stamp: 0, fields: 0 };
+    const seeds = [];
+    envs.forEach((e) => {
+      const sd = _envToSeed(e);
+      if (sd) {
+        seeds.push(sd);
+        return;
+      }
+      _dropped.total++;
+      if (e && typeof e === 'object') _dropped.stamp++;
+    });
     if (!seeds.length) {
       _ui.setStatus('⚠ No ECGDex/Ganglior HRV recordings found in that JSON (need recording.startEpochMs + hrv.time).');
       return;
     }
     const rows = seeds.map(_rowFromSeed).filter((r) => isFinite(r._tMs));
+    /** @type {any} */ (rows).rowsDropped = _dropped;
     commitRows(rows, opts || {});
   }
 
