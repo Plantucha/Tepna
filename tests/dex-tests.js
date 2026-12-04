@@ -1205,6 +1205,13 @@
         },
         excursionCountHtml: function () {
           return 'excursion count';
+        },
+        /* GR-2: the app calls these two for an absent GMI; the stub mirrors their contract. */
+        pctText: function (v) {
+          return v == null ? '\u2014' : v + '%';
+        },
+        gradeOf: function (v, fn) {
+          return v == null ? 'neutral' : fn(v);
         }
       };
       box.GLUUI.GlucoScope.prototype = { setData: function () {}, draw: function () {}, drawMini: function () {}, zoom: function () {}, fitAll: function () {}, setSpanMin: function () {} };
@@ -150655,6 +150662,60 @@
       });
       T.eq('A2 · the minimap shades the GAP_LONG run once', shade.length, 1);
       T.eq('A2 · …from cell 10 to cell 20 of 40 across 400 px', [shade[0] && shade[0].x, shade[0] && shade[0].w], [100, 100]);
+    });
+
+    /* Tern batch 71 · GR-2 — an absent number is not drawn and not graded (A4, A5, A6, A7). The scatter
+       drops a point with an absent axis value, the TIR card prints its reading count, a null GMI prints a
+       dash and grades neutral, and an empty distribution is a refusal. */
+    group('Tern batch 71 · GR-2 — GlucoDex does not draw or grade an absent number', 'glucodex-render · render-harness · known-answer · absence', function (T) {
+      var GU = env.GLUUI;
+      if (!(GU && GU.fusionScatter && GU.distribution && GU.tirBar && GU.pctText && GU.gradeOf)) {
+        T.skip(
+          'env.GLUUI fusionScatter, distribution, tirBar, pctText and gradeOf wired',
+          'Node-lane only (run-tests.mjs executes *-render.js headless); the browser lane runs render in iframe rigs so it SKIPs'
+        );
+        return;
+      }
+      var circles = function (s) {
+        return (s.match(/<circle /g) || []).length;
+      };
+      /* A4 · a null x or a null y has no place on the plane: the point is not drawn, and the card says why. */
+      T.eq('A4 · a point with a measured x and y draws once', circles(GU.fusionScatter([{ x: 0.7, y: 0.4, label: 'n' }])), 1);
+      var noX = GU.fusionScatter([{ x: null, y: 0.4, label: 'n' }], { absentMsg: 'no x' });
+      T.eq('A4 · a null x draws no point', circles(noX), 0);
+      T.ok('A4 · …and the block names the absence', /no x/.test(noX), noX.slice(0, 80));
+      T.eq('A4 · a null y draws no point', circles(GU.fusionScatter([{ x: 0.5, y: null }])), 0);
+      T.eq(
+        'A4 · one absent point beside one measured point leaves one dot',
+        circles(
+          GU.fusionScatter([
+            { x: null, y: 0.4 },
+            { x: 0.2, y: 0.3 }
+          ])
+        ),
+        1
+      );
+
+      /* A5 · the TIR card prints the count its shares were taken over. */
+      var tir = { tar2: 5, tar1: 15, tir: 70, tbr1: 8, tbr2: 2 };
+      T.ok('A5 · the TIR card prints the reading count', /over <b>12,345<\/b> readings/.test(GU.tirBar(tir, 12345)), 'no count');
+      T.ok('A5 · an absent count prints a dash, never 0', /over <b>—<\/b> readings/.test(GU.tirBar(tir, null)), 'no dash');
+
+      /* A6 · an absent value prints a dash and grades neutral; `null < 6` is true in JS and read ok. */
+      T.eq('A6 · a null prints a dash', GU.pctText(null), '—');
+      T.eq('A6 · a measured value keeps its percent', GU.pctText(6.4), '6.4%');
+      T.eq('A6 · a measured zero is not absent', GU.pctText(0), '0%');
+      var grade = function (g) {
+        return g < 6 ? 'ok' : 'bad';
+      };
+      T.eq('A6 · a null grades neutral, not ok', GU.gradeOf(null, grade), 'neutral');
+      T.eq('A6 · a measured value grades by its rule', [GU.gradeOf(5, grade), GU.gradeOf(7, grade)], ['ok', 'bad']);
+
+      /* A7 · no readings is a refusal, never 28 empty bars. */
+      var empty = GU.distribution([]);
+      T.eq('A7 · an empty list draws no bar', (empty.match(/<rect /g) || []).length, 0);
+      T.ok('A7 · …and says so', /No glucose readings/.test(empty), empty.slice(0, 80));
+      T.ok('A7 · a list with one reading still draws bars', /<rect /.test(GU.distribution([110])), 'no bars');
     });
 
     group('Shrike MUT render survivors — ppgdex Poincaré draws nothing from fewer than three intervals', 'ppgdex-render · render-harness · known-answer · §∅', function (T) {
