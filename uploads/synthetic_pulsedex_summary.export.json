@@ -39,6 +39,8 @@
   "nArtifact": 0,
   "nAbsentIn": 0,
   "nBlocked": null,
+  "blockerColumnAbsent": null,
+  "nCellUnread": null,
   "windows": null,
   "meanRR": 1000.3,
   "hr": 60,

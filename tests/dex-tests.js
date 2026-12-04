@@ -57226,7 +57226,14 @@
         for (var z = 0; z < 12; z++) accRows.push('2026-08-09T22:01:24.' + String(z * 20).padStart(3, '0') + ';9' + (40 + z) + ';95' + (z % 10) + ';96' + (z % 10));
         var acc = PR('Phone timestamp;X [mg];Y [mg];Z [mg]\n' + accRows.join('\n')) || {};
         T.ok('a 50 Hz accelerometer file is REFUSED as an interval series', acc.usable === false, JSON.stringify({ usable: acc.usable, ratio: acc.timeRatio, n: acc.nUsable }));
-        T.ok('…and the refusal is the time-conservation ratio, stated not guessed', acc.timeRatio != null && acc.timeRatio > 2, 'timeRatio=' + acc.timeRatio);
+        /* RW-1 (Tern batch 135 F2): every column of this file DECLARES a foreign unit, so the column
+           pick qualifies none, and the parser no longer reads the last one in its place. The headed
+           file is refused at the pick. The conservation law stays the guard for the same rows with
+           no header, where no unit is declared and the ~950 values pass the range pick. */
+        T.ok('…and the refusal names the column pick: no [mg] column is read as RR', /^rr-column-unidentified — /.test(String(acc.reason)) && (acc.vals || []).length === 0, String(acc.reason));
+        var accBare = PR(accRows.join('\n')) || {};
+        T.ok('the same rows with no header are REFUSED as an interval series', accBare.usable === false, JSON.stringify({ usable: accBare.usable, ratio: accBare.timeRatio, n: accBare.nUsable }));
+        T.ok('…and the refusal is the time-conservation ratio, stated not guessed', accBare.timeRatio != null && accBare.timeRatio > 2, 'timeRatio=' + accBare.timeRatio);
         /* ANTI-VACUITY — genuine 1 Hz beats of the same magnitude ARE accepted, so the rejection
            above is the conservation law and not the fixture being unreadable. */
         var rrRows = [];
@@ -80845,6 +80852,13 @@
         }
         var acc = PD.parseRRInput(accLines.join('\n'));
         T.ok('§B1 · a Polar accelerometer file is NOT usable as an RR recording', acc.usable === false, 'usable=' + acc.usable + ' nUsable=' + acc.nUsable);
+        /* RW-1 (Tern batch 135 F2): each value column of this file DECLARES [mg], so the column pick
+           qualifies none and the parser reads no column. The headed file is refused at the pick.
+           The same rows with no header declare nothing, the ~973 values pass the range pick, and the
+           conservation law refuses them; `acc` below is that headerless twin. */
+        T.ok('§B1 · the headed file is refused at the column pick — no [mg] column is read', /^rr-column-unidentified — /.test(acc.reason || '') && acc.vals.length === 0, acc.reason);
+        acc = PD.parseRRInput(accLines.slice(1).join('\n'));
+        T.ok('§B1 · the same rows with no header are NOT usable as an RR recording', acc.usable === false, 'usable=' + acc.usable + ' nUsable=' + acc.nUsable);
         T.ok('§B1 · and it says WHY — the values do not conserve time', /conserve|elapsed time|interval series/i.test(acc.reason || ''), acc.reason);
         // the control: without the fix this file passes every OLD check — beat-sized values, plenty of them
         var accVals = accLines.slice(1).map(function (l) {
@@ -87660,6 +87674,309 @@
           T.eq('compute over 400 bare intervals publishes mode spot (was morning)', fr.mode, 'spot');
           T.eq('…with the spot label', fr.modeLabel, '⏱ Spot reading');
         }
+      }
+    );
+
+    group(
+      'PulseDex import — one unreadable stamp keeps the axis, the parser counts what it could not read, and no column is read unasked (Tern batch 120 A1 to A3, batch 135 F1 and F2, RW-1)',
+      'pulsedex-dsp · absence · §∅',
+      function (T) {
+        var P = env.PulseDex;
+        var B = (P && P._bare) || null;
+        if (!P || typeof P.parseRRInput !== 'function' || typeof P.compute !== 'function' || typeof P.computeResult !== 'function' || !B || typeof B.windowAnalysis !== 'function') {
+          T.skip('PulseDex.parseRRInput + compute + computeResult + _bare.windowAnalysis available', 'PulseDex not co-loaded in this runner');
+          return;
+        }
+        var pad = function (n) {
+          return String(n).padStart(2, '0');
+        };
+        // one row per second from 22:00:00, so a 1000 ms interval conserves time exactly
+        var stamp = function (i) {
+          return '2026-11-01 ' + pad(22 + Math.floor(i / 3600)) + ':' + pad(Math.floor(i / 60) % 60) + ':' + pad(i % 60);
+        };
+        var file = function (n, row, header) {
+          var rows = header ? [header] : [];
+          for (var i = 0; i < n; i++) rows.push(row(i));
+          return rows.join('\n');
+        };
+        var rr = function (i) {
+          return 1000 + (i % 7) * 4;
+        };
+        var HDR = 'Phone timestamp;RR-interval [ms]';
+
+        // ── A1 · CONTROL: every stamp reads
+        var full = P.parseRRInput(
+          file(
+            700,
+            function (i) {
+              return stamp(i) + ';' + rr(i);
+            },
+            HDR
+          )
+        );
+        T.eq('CONTROL · 700 stamped rows count no absent stamp', full.nStampAbsent, 0);
+        T.eq('CONTROL · and name no line', full.stampAbsentLine, null);
+        T.eq('CONTROL · the axis holds 700 stamps', full.tsMs && full.tsMs.length, 700);
+
+        // ── A1 · one blank stamp cell in the middle
+        var holed = P.parseRRInput(
+          file(
+            700,
+            function (i) {
+              return (i === 349 ? '' : stamp(i)) + ';' + rr(i);
+            },
+            HDR
+          )
+        );
+        T.eq('one blank stamp keeps the interval (700 values)', holed.vals.length, 700);
+        T.eq('…and keeps the axis (was null)', holed.tsMs && holed.tsMs.length, 700);
+        T.ok('…with NaN on the row that had no stamp', !!holed.tsMs && Number.isNaN(holed.tsMs[349]));
+        T.eq('…and the neighbours keep their stamps', holed.tsMs && [holed.tsMs[348], holed.tsMs[350]].join(), [full.tsMs[348], full.tsMs[350]].join());
+        T.eq('the start epoch stays (was null)', holed.t0Ms, full.t0Ms);
+        T.eq('the parser counts 1 absent stamp', holed.nStampAbsent, 1);
+        T.eq('…and names its file line (header is line 1, row 349 is line 351)', holed.stampAbsentLine, 351);
+        T.ok('the time ratio is still measured', typeof holed.timeRatio === 'number' && Math.abs(holed.timeRatio - full.timeRatio) < 0.01, String(holed.timeRatio));
+        var hr = P.computeResult(holed);
+        T.eq('the result measures the envelope, not the beat sum', hr && hr.durationBasis, 'envelope');
+        T.eq('…and reports 1 untimed beat', hr && hr.untimedBeats, 1);
+        T.eq('…on an axis it does not call fully timed', hr && hr.timedAxis, false);
+        var he = P.compute(holed);
+        T.eq('the export keeps its start epoch (was null)', he && he.recording && he.recording.startEpochMs, full.t0Ms);
+
+        // ── A1 · blank lines above the row move the named line
+        var gapped = P.parseRRInput(
+          HDR +
+            '\n\n\n' +
+            file(40, function (i) {
+              return (i === 5 ? 'n/a' : stamp(i)) + ';' + rr(i);
+            })
+        );
+        T.eq('the named line counts the blank lines of the file (1 header + 2 blank + 5 rows, then line 9)', gapped.stampAbsentLine, 9);
+        T.eq('a text stamp is one absent stamp', gapped.nStampAbsent, 1);
+
+        // ── A1 · an end without a stamp: the ratio spans the stamps that parsed
+        var ends = P.parseRRInput(
+          file(
+            60,
+            function (i) {
+              return (i === 0 || i === 59 ? '' : stamp(i)) + ';' + rr(i);
+            },
+            HDR
+          )
+        );
+        T.eq('two absent end stamps are counted', ends.nStampAbsent, 2);
+        T.eq('…the first on line 2', ends.stampAbsentLine, 2);
+        T.eq('the start epoch is the first stamp that parsed', ends.t0Ms, Date.UTC(2026, 10, 1, 22, 0, 1));
+        T.ok('the time ratio is measured between the two stamps that bound the axis', typeof ends.timeRatio === 'number' && ends.timeRatio > 0.95 && ends.timeRatio < 1.1, String(ends.timeRatio));
+
+        // ── A1 · the conservation check still refuses over a partial axis
+        var acc = P.parseRRInput(
+          file(
+            60,
+            function (i) {
+              return (i === 30 ? '' : '2026-11-01 22:00:' + pad(Math.floor(i / 4)) + '.' + ['000', '250', '500', '750'][i % 4]) + ';973';
+            },
+            HDR
+          )
+        );
+        T.eq('a column that does not conserve time is still refused with one stamp absent', acc.usable, false);
+        T.ok('…by the time-ratio reason', /sum to/.test(String(acc.reason)), String(acc.reason));
+
+        // ── A1 · no stamp parses at all: there is no axis
+        var none = P.parseRRInput(
+          file(
+            30,
+            function (i) {
+              return (i < 2 ? stamp(i) : 'x') + ';' + rr(i);
+            },
+            HDR
+          )
+        );
+        var noneAll = P.parseRRInput(
+          '22:00;a\n22:01;b\n' +
+            file(30, function (i) {
+              return 'x;' + rr(i);
+            })
+        );
+        T.eq('rows with no readable stamp at all carry no axis', noneAll.tsMs, null);
+        T.eq('…and no start epoch', noneAll.t0Ms, null);
+        T.eq('…and every kept row counts as an absent stamp', noneAll.nStampAbsent, noneAll.vals.length);
+        T.ok('CONTROL · two readable stamps among 30 rows keep an axis', !!none.tsMs && none.nStampAbsent === 28, JSON.stringify([none.tsMs && none.tsMs.length, none.nStampAbsent]));
+
+        // ── A1 · the bare-number road has no stamp column
+        var bare = P.parseRRInput('812\n820\n798\n805\n811\n822\n809\n801\n815\n799\n808\n');
+        T.eq('a bare-number file reports no absent-stamp count (null, not 0)', bare.nStampAbsent, null);
+        T.eq('…and no unread-cell count (null, not 0)', bare.nCellUnread, null);
+        T.eq('…and no blocker column', bare.blockerColumnAbsent, true);
+
+        // ── A2 · the unread interval cells are counted beside nRaw
+        var cells = P.parseRRInput(
+          file(
+            50,
+            function (i) {
+              return stamp(i) + ';' + (i === 3 || i === 17 || i === 40 ? '' : rr(i));
+            },
+            HDR
+          )
+        );
+        T.eq('three blank interval cells leave 47 values', cells.nRaw, 47);
+        T.eq('…and the parser counts the 3', cells.nCellUnread, 3);
+        T.eq('CONTROL · a file with every cell read counts 0', full.nCellUnread, 0);
+        var ce = P.compute(cells);
+        T.eq('the export carries the count under its own name', ce && ce.recording && ce.recording.nCellUnread, 3);
+        T.eq('…and nAbsent keeps its own meaning', ce && ce.recording && ce.recording.nAbsent, 0);
+        T.eq('CONTROL · the export of a clean file reads 0', P.compute(full).recording.nCellUnread, 0);
+        var listE = P.compute(cells.vals);
+        T.eq('a bare interval list never passed the parser, so its export reads null', listE && listE.recording && listE.recording.nCellUnread, null);
+        T.eq('…for the blocker flag too', listE && listE.recording && listE.recording.blockerColumnAbsent, null);
+        var cr = P.computeResult(cells);
+        T.eq('the result carries the count', cr && cr.nCellUnread, 3);
+        // a row too short to hold the interval column
+        var short3 = P.parseRRInput(
+          file(
+            40,
+            function (i) {
+              return i === 9 ? stamp(i) + ';7' : stamp(i) + ';7;' + rr(i);
+            },
+            'Phone timestamp;seq;RR-interval [ms]'
+          )
+        );
+        T.eq('a row too short for the interval column gives no value (its last field was read before)', short3.nRaw, 39);
+        T.eq('…and counts as one unread cell', short3.nCellUnread, 1);
+        T.ok('…and no value 7 entered the series', short3.vals.indexOf(7) < 0);
+
+        // ── A3 · a published window states its beat count
+        var wa = B.windowAnalysis(
+          full.vals,
+          full.vals.map(function (_v, i) {
+            return i;
+          }),
+          300
+        );
+        T.eq('CONTROL · 700 beats at 1 s fill three windows', wa.wins.length, 3);
+        T.eq('the first window states 300 beats', wa.wins[0].beats, 300);
+        T.eq('…and the last one its 100', wa.wins[2].beats, 100);
+        // 95 min at 1 s is an overnight record, so the export carries its epoch map
+        var longF = P.parseRRInput(
+          file(
+            5700,
+            function (i) {
+              return stamp(i) + ';' + rr(i);
+            },
+            HDR
+          )
+        );
+        var fe = P.compute(longF);
+        var eps = fe && fe.timeseries && fe.timeseries.epochs;
+        var epBeats =
+          eps &&
+          eps.map(function (e) {
+            return e.beats;
+          });
+        T.eq('CONTROL · a 95 min record exports 19 epochs', eps && eps.length, 19);
+        T.ok(
+          'the export epoch map carries the beat count on every row',
+          !!epBeats &&
+            epBeats.length > 0 &&
+            epBeats.every(function (n) {
+              return n === 300;
+            }),
+          JSON.stringify(epBeats)
+        );
+        var lr = P.computeResult(longF);
+        T.eq('…and the result windows carry it too', lr && lr.windows && lr.windows[0].beats, 300);
+
+        // ── F1 · a headerless PPI file reads no blocker column
+        var ppiHdr = 'Phone timestamp;sensor timestamp [ns];PP-interval [ms];error estimate [ms];blocker;contact;contact supported';
+        var ppiRow = function (i) {
+          return stamp(i) + ';' + i * 1e9 + ';' + rr(i) + ';5;' + (i % 10 === 0 ? 1 : 0) + ';1;1';
+        };
+        var ppi = P.parseRRInput(file(60, ppiRow, ppiHdr));
+        T.eq('CONTROL · a PPI file with its header drops the 6 blocked rows', JSON.stringify([ppi.nBlocked, ppi.nRaw]), JSON.stringify([6, 54]));
+        T.eq('CONTROL · and says that it read a blocker column', ppi.blockerColumnAbsent, false);
+        var ppiBare = P.parseRRInput(file(60, ppiRow));
+        T.eq('the same rows with no header keep all 60 and count 0 blocked', JSON.stringify([ppiBare.nBlocked, ppiBare.nRaw]), JSON.stringify([0, 60]));
+        T.eq('…and the flag says that no blocker column was read', ppiBare.blockerColumnAbsent, true);
+        T.eq('the result carries the flag', P.computeResult(ppiBare).blockerColumnAbsent, true);
+        T.eq('the export carries the flag beside nBlocked', JSON.stringify([P.compute(ppiBare).recording.nBlocked, P.compute(ppiBare).recording.blockerColumnAbsent]), JSON.stringify([0, true]));
+        T.eq('CONTROL · the export of the headed file reads false', P.compute(ppi).recording.blockerColumnAbsent, false);
+        T.eq('an RR file has no blocker column, and says so', full.blockerColumnAbsent, true);
+        var blk0 = P.parseRRInput(
+          file(
+            30,
+            function (i) {
+              return '0;' + stamp(i) + ';' + rr(i);
+            },
+            'blocker;Phone timestamp;PP-interval [ms]'
+          )
+        );
+        T.eq('a blocker column in the first position is a column that was read', blk0.blockerColumnAbsent, false);
+        var objE = P.compute({ vals: full.vals.slice() });
+        T.eq('an object with no flag exports null for it (not false)', objE && objE.recording && objE.recording.blockerColumnAbsent, null);
+
+        // ── F2 · a headerless slow record: the pick scores on 250–3000 ms
+        var slowRow = function (i) {
+          return stamp(i * 2) + ';' + (2100 + (i % 5) * 20) + ';' + (i % 3);
+        };
+        var slow = P.parseRRInput(file(40, slowRow));
+        T.eq('a headerless file with a 2100 ms median picks the interval column (was the last column)', slow.intervalCol, 1);
+        T.eq('…and reads 40 usable intervals (was 0)', slow.nUsable, 40);
+        T.eq('…with no reason', slow.reason, null);
+        var edge = P.parseRRInput(
+          file(40, function (i) {
+            return stamp(i * 3) + ';' + 3000 + ';' + (i % 3);
+          })
+        );
+        T.eq('a median of 3000 ms sits inside the band', edge.intervalCol, 1);
+        var fast = P.parseRRInput(
+          file(40, function (i) {
+            return stamp(i) + ';' + 250 + ';' + (i % 3);
+          })
+        );
+        T.eq('a median of 250 ms sits inside the band', fast.intervalCol, 1);
+        // the fraction scores on the same band: column 1 holds a mix, column 2 holds 2600 ms values
+        var two = P.parseRRInput(
+          file(40, function (i) {
+            return stamp(i * 3) + ';' + (i % 3 === 0 ? 5000 : 900) + ';' + (2600 + (i % 4));
+          })
+        );
+        T.eq('a column wholly inside 250–3000 ms outscores an earlier column with a third outside', two.intervalCol, 2);
+
+        // ── F2 · no column qualifies: refuse, read nothing
+        var noCol = P.parseRRInput(
+          file(40, function (i) {
+            return stamp(i) + ';' + (4000 + i) + ';' + (60 + (i % 3));
+          })
+        );
+        T.eq('no column inside the band builds no series (was the 40 values of the last column)', JSON.stringify([noCol.nRaw, noCol.vals.length, noCol.usable]), JSON.stringify([0, 0, false]));
+        T.eq('…and picks no column', noCol.intervalCol, -1);
+        T.ok('the reason carries the name rr-column-unidentified', /^rr-column-unidentified — /.test(String(noCol.reason)), String(noCol.reason));
+        T.ok(
+          '…and states the columns, the band and the rows',
+          /none of the 3 columns qualifies as one \(each declares a foreign unit, or holds no median inside 250–3000 ms\) over the 40 rows/.test(String(noCol.reason)),
+          String(noCol.reason)
+        );
+        T.ok('…and says that the last column is not read', /the last column is not read/.test(String(noCol.reason)), String(noCol.reason));
+        T.eq('no axis rides on a refused pick', noCol.tsMs, null);
+        T.eq('a refused pick counted no cell (null, not 0)', noCol.nCellUnread, null);
+        var zeros = P.parseRRInput(
+          file(40, function (i) {
+            return stamp(i) + ';0';
+          })
+        );
+        T.ok('a headerless all-zero column is refused by the same name', /^rr-column-unidentified — /.test(String(zeros.reason)) && zeros.vals.length === 0, String(zeros.reason));
+        var zerosH = P.parseRRInput(
+          file(
+            40,
+            function (i) {
+              return stamp(i) + ';0';
+            },
+            HDR
+          )
+        );
+        T.ok('CONTROL · a header that names the column keeps the all-zero reason', /outside the physiological range/.test(String(zerosH.reason)) && zerosH.nRaw === 40, String(zerosH.reason));
+        var hdrOnly = P.parseRRInput('2026-11-01 22:00:00;a\n2026-11-01 22:00:01;b\n');
+        T.ok('CONTROL · a file with no numeric row keeps the reason it had', /columns present but no interval rows/.test(String(hdrOnly.reason)), String(hdrOnly.reason));
       }
     );
 
