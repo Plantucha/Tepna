@@ -1807,6 +1807,62 @@
         }
       }
     });
+    group(
+      'HRVDex import identity — a re-encoded morning is one row, a whole-night row keeps its own, and a refused envelope is counted (HS-2)',
+      'hrvdex-dsp · identity · import · absence',
+      function (T) {
+        /* Tern batch 155 (Kestrel #12322). D1: `_hrvSig` keyed on the full `_tMs`, so one week written at
+         minute resolution and again with seconds read as 14 mornings. D3: the key omitted `_spanMin`, so
+         a spot row hid a whole-night row with the same minute and values. D2: the JSON road dropped an
+         undated envelope with no count. */
+        var H = env.HRVDex && env.HRVDex._bare;
+        if (!H || typeof H.commitRows !== 'function' || typeof H.ingestGangliorJSON !== 'function') {
+          T.skip('HRVDex internals reachable', 'env.HRVDex._bare is absent in this lane');
+          return;
+        }
+        var savedRows = env.HRVDex.allRows;
+        var savedHooks = env.HRVDex.getHooks();
+        try {
+          env.HRVDex.setHooks({ setStatus: function () {}, setProgress: function () {}, rerender: function () {}, inferFromData: function () {} });
+          var mk = function (day, sec, span) {
+            var t = Date.UTC(2026, 5, day, 7, 0, sec);
+            return { _tMs: t, _date: new Date(t), _offsetMin: null, _rmssd: 40 + day, _sdnn: 50 + day, _meanRR: 1000, _hr: 60, _spanMin: span };
+          };
+          var week = [],
+            weekSec = [];
+          for (var d = 1; d <= 7; d++) {
+            week.push(mk(d, 0, null));
+            weekSec.push(mk(d, 7, null));
+          }
+          H.commitRows(week, { replace: true });
+          H.commitRows(weekSec, {});
+          T.eq('a week at minute resolution plus the same week with seconds is 7 rows (D1)', (env.HRVDex.allRows || []).length, 7);
+          var spot = mk(10, 0, null),
+            whole = mk(10, 0, 480);
+          H.commitRows([spot, whole], { replace: true });
+          T.eq('a spot row and a 480 min row with one tuple both survive (D3)', (env.HRVDex.allRows || []).length, 2);
+          T.ok(
+            'two sessions one minute apart with equal values stay two rows (ANTI-VACUITY)',
+            H._hrvSig(mk(11, 0, null)) !== H._hrvSig({ _tMs: mk(11, 0, null)._tMs + 60000, _rmssd: 51, _sdnn: 61, _meanRR: 1000, _hr: 60, _spanMin: null })
+          );
+          var envs = JSON.stringify([
+            { recording: { startEpochMs: Date.UTC(2026, 5, 20, 23, 0), durationMin: 480 }, hrv: { time: { rmssd: 42, sdnn: 55 } } },
+            { recording: {}, hrv: { time: { rmssd: 40, sdnn: 50 } } }
+          ]);
+          H.ingestGangliorJSON(envs, { replace: true });
+          T.eq('the dated envelope enters', (env.HRVDex.allRows || []).length, 1);
+          T.eq(
+            '∅ the undated envelope is counted under stamp, never dropped silently (D2)',
+            JSON.stringify(env.HRVDex.allRows && env.HRVDex.allRows.rowsDropped),
+            JSON.stringify({ total: 1, short: 0, stamp: 1, fields: 0 })
+          );
+        } finally {
+          env.HRVDex.setHooks(savedHooks);
+          env.HRVDex.allRows = savedRows;
+        }
+      }
+    );
+
     /* ── §∅ · THE BUS EXPORT'S DROP COUNT SURVIVES THE APP'S OWN FILTER ─────────────────────────
        Shrike's `ABS-2026-12-01-hrvdex-app.md` read `hrvdex-app.js:473` as dropping an undatable
        measurement and reporting the filtered count as the total. The filter drops NOTHING: a probe
@@ -119363,7 +119419,7 @@
 
       // ── _hrvSig: dedup identity = floating tMs + the core metric tuple ──
       T.ok('_hrvSig defined', /function _hrvSig/.test(s));
-      T.ok('_hrvSig keys on the floating tMs (Math.round(r._tMs))', /Math\.round\(r\._tMs\)/.test(s));
+      T.ok('_hrvSig keys on the floating tMs to the minute (HS-2, Tern batch 155 D1)', /Math\.floor\(r\._tMs \/ 60000\)/.test(s));
       T.ok('_hrvSig includes the core metric tuple (rmssd+sdnn+meanRR)', /_hrvNum\(r\._rmssd\)/.test(s) && /_hrvNum\(r\._sdnn\)/.test(s) && /_hrvNum\(r\._meanRR\)/.test(s));
       T.ok("_hrvSig is a joined signature ('|')", /\.join\(\s*'\|'\s*\)/.test(s));
 
