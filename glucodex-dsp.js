@@ -328,6 +328,9 @@
     return isFinite(n) ? n : NaN;
   }
 
+  /* A vendor event row that states a new sensor went on (Dexcom Clarity `Sensor Change`, `Sensor Start`). */
+  const _SENSOR_CHANGE_RE = /sensor[\s_-]*(change|start|insert|replac)/i;
+
   // Find which column is the glucose value & which is the timestamp.
   function locateColumns(rows, delim) {
     // Scan up to ~40 rows; a glucose column is mostly numeric in a physiologic band,
@@ -468,6 +471,9 @@
        different row type (a meal or insulin event), so it is not counted, and neither is the text
        above the first reading, which is the header block. */
     const rowsDropped = { value: 0, stamp: 0 };
+    /* GS-1 · a sensor-change row has an empty glucose cell, like a meal row, so it used to vanish with them.
+       The file DECLARES that wear boundary, so the parser keeps its stamp and `detectSessions` splits there. */
+    const declaredChanges = [];
     let started = false;
     for (const line of nonEmpty) {
       const cells = line.split(delim);
@@ -477,6 +483,10 @@
       const side = _gCensorSide(gRaw);
       if (!isFinite(g) && !side) {
         if (started && gRaw) rowsDropped.value++;
+        if (!gRaw && _SENSOR_CHANGE_RE.test(line)) {
+          const dp = _ckParse((cells[tsCol] || '').trim(), tsOpts);
+          if (dp && isFinite(dp.tMs)) declaredChanges.push(dp.tMs);
+        }
         continue; // header / non-numeric / a cell that is not a number at all
       }
       const tRaw = (cells[tsCol] || '').trim();
@@ -511,7 +521,7 @@
       vals = Vs.map((v) => v * MGDL_PER_MMOL);
     } // normalise everything to mg/dL internally
 
-    return { tMs: Ts, vMgdl: vals, unit, t0Ms: censored.length ? Math.min(Ts[0], censored[0].tMs) : Ts[0], censored, rowsDropped };
+    return { tMs: Ts, vMgdl: vals, unit, t0Ms: censored.length ? Math.min(Ts[0], censored[0].tMs) : Ts[0], censored, rowsDropped, declaredChanges: declaredChanges.sort((a, b) => a - b) };
   }
 
   // ════════════════════════════════════════════════════════════════════════
@@ -931,6 +941,8 @@
     return {
       unit,
       t0Ms,
+      // GS-1 · wear boundaries the file declared, as floating wall-clock ms; [] when it declared none.
+      declaredChanges: Array.isArray(parsed.declaredChanges) ? parsed.declaredChanges : [],
       cadence,
       // null unless the cadence was unmeasurable; then the step the grid used, named as an assumption.
       cadenceAssumed,
@@ -1062,31 +1074,51 @@
     const boundaryGapMin = 90; // a ≥90-min gap ⇒ likely sensor change
     const minSessionCells = Math.round(360 / c.cadence); // ≥6 h to count
     const bounds = [];
-    let start = 0,
+    /* GS-1 · `boundarySource` is how the wear OPENED: `gap`, `warm-up` or `declared`. The first wear has no
+       opening boundary, so it reads null. A declared change splits at its first cell even inside the 90-min floor. */
+    const declared = [];
+    for (const dMs of c.declaredChanges || []) {
+      let d = 0;
+      while (d < c.N && c.gT[d] < dMs) d++;
+      if (d > 0 && d < c.N && declared[declared.length - 1] !== d) declared.push(d);
+    }
+    let nd = 0,
+      start = 0,
+      startSrc = null,
       i = 0;
     while (i < c.N) {
+      while (nd < declared.length && declared[nd] <= i) {
+        const d = declared[nd++];
+        if (d > start) {
+          if (d - start > minSessionCells) bounds.push([start, d, startSrc]);
+          start = d;
+          startSrc = 'declared';
+        }
+      }
       if (_absent(c, i)) {
         let j = i;
         while (j < c.N && _absent(c, j)) j++;
         if ((j - i) * c.cadence >= boundaryGapMin) {
-          if (i - start > minSessionCells) bounds.push([start, i]);
+          if (i - start > minSessionCells) bounds.push([start, i, startSrc]);
           start = j;
+          startSrc = 'gap';
         }
         i = j;
       } else if (c.gF[i] === c.FLAG.WARMUP && i > start + minSessionCells) {
         // a warm-up block mid-stream also marks a new sensor
-        bounds.push([start, i]);
+        bounds.push([start, i, startSrc]);
         start = i;
+        startSrc = 'warm-up';
         i++;
       } else i++;
     }
-    if (c.N - start > minSessionCells) bounds.push([start, c.N]);
-    if (!bounds.length) bounds.push([0, c.N]);
+    if (c.N - start > minSessionCells) bounds.push([start, c.N, startSrc]);
+    if (!bounds.length) bounds.push([0, c.N, null]);
     // Per-session stats + drift slope (mg/dL per day) via least squares on MEASURED cells.
     // _ana, not a WARMUP/COMPRESSION-only mask (DEEP-AUDIT-2026-07-14 §4 — the residue §1 left here):
     // the drawn GAP_LONG line was feeding this fit, so a sensor-change hole bent the drift slope and
     // pulled the session mean/median toward hours the sensor never saw. Interpolation is not evidence.
-    return bounds.map(([s, e], k) => {
+    return bounds.map(([s, e, boundarySource], k) => {
       const xs = [],
         ys = [];
       const dayMs = 86400000;
@@ -1095,7 +1127,7 @@
         xs.push((c.gT[p] - c.gT[s]) / dayMs);
         ys.push(c.gV[p]);
       }
-      if (ys.length < 10) return { idx: k + 1, s, e, startMs: c.gT[s], endMs: c.gT[e - 1], days: sessionDays(c, e - s), n: ys.length, mean: null, median: null, driftPerDay: null };
+      if (ys.length < 10) return { idx: k + 1, s, e, startMs: c.gT[s], endMs: c.gT[e - 1], days: sessionDays(c, e - s), n: ys.length, mean: null, median: null, driftPerDay: null, boundarySource };
       const m = meanOf(ys),
         md = quantile(
           ys.slice().sort((a, b) => a - b),
@@ -1135,7 +1167,8 @@
         n: ys.length,
         mean: Math.round(m),
         median: Math.round(md),
-        driftPerDay: slope == null ? null : +slope.toFixed(1)
+        driftPerDay: slope == null ? null : +slope.toFixed(1),
+        boundarySource
       };
     });
   }
@@ -2799,7 +2832,15 @@
           'Low / High cells, where the sensor reported a glucose outside its measuring range. They count as active time and as time below 54 / above 250 mg/dL, and they carry no value: min is null under a Low and max is null under a High, and mean, SD, CV and GMI are over the numeric readings alone. LBGI, HBGI, ADRR and the dawn rise are floors when a Low or a High sits in their window. A cell inside a suppressed warm-up hour is counted in warmedOver instead of here: it is out of the time-below share on purpose, and the file still held it. A Low or High row that owns no grid cell (a numeric reading sits on it) rides beside its nearest cell as one censored cell of time and is named in outOfRange.offGrid.',
         dataQualityConfidence: r.dataQualityConf,
         dataQualityLabel: r.dqLabel,
-        sensorSessions: (r.sessions || []).map((s) => ({ idx: s.idx, startEpochMs: s.startMs, days: s.days, median: s.median, mean: s.mean, driftMgdlPerDay: s.driftPerDay })),
+        sensorSessions: (r.sessions || []).map((s) => ({
+          idx: s.idx,
+          startEpochMs: s.startMs,
+          days: s.days,
+          median: s.median,
+          mean: s.mean,
+          driftMgdlPerDay: s.driftPerDay,
+          boundarySource: s.boundarySource == null ? null : s.boundarySource
+        })),
         sessionCount: r.nSessions,
         sessionCorrections: {
           leveled: r.sessionCorr && r.sessionCorr.leveled,
