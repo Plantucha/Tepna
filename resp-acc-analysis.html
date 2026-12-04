@@ -13558,10 +13558,19 @@ window.IntegratorDSP = {
         activitySeries:
           summary.activity && summary.activity.epochs
             ? summary.activity.epochs.map(function (e) {
-                return { tMs: e.tStartMs, count: e.count, moving: e.moving };
+                /* MX-2 (Tern batch 110 A3) — the epoch's refusal reason leaves the node with the epoch. The
+                   engine writes `low-coverage` or `blanking-run` on a null epoch, and this reshape kept
+                   only the count and the flag, so a null epoch read as an accelerometer that never
+                   recorded. `null` on a measured epoch, so a reader tells "no reason" from "key absent". */
+                return { tMs: e.tStartMs, count: e.count, moving: e.moving, reason: e.reason || null };
               })
             : null,
         activityCadenceSec: summary.activity ? summary.activity.epochSec : null,
+        /* The two refusal counts beside the series. `lowCoverageEpochs` was built at the engine and no
+           reader read it. The blanking count is a measured zero when activity ran and the sidecar
+           blanked nothing, and `null` when no activity ran. */
+        lowCoverageEpochs: summary.activity ? summary.activity.lowCoverageEpochs : null,
+        blankedEpochs: summary.activity ? (summary.activity.blankedEpochs != null ? summary.activity.blankedEpochs : 0) : null,
         respRateBrpm: summary.effort ? summary.effort.rateBrpm : null,
         /* THE METHOD THAT PRODUCED THE RATE (residue `2026-09-02-motiondex-respratemethod-unexported`).
            The estimator has set `respRateMethod` since it shipped — and this reshape never named it, so
