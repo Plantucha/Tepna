@@ -86607,6 +86607,119 @@
       }
     );
 
+    group(
+      'PulseDex import — a delimited file with an empty interval column builds no series, and a record with no stamp names no time of day (Tern batch 105 A1 and A5, RC-1)',
+      'pulsedex-dsp · absence · §∅',
+      function (T) {
+        var P = env.PulseDex;
+        var B = (P && P._bare) || null;
+        if (!P || typeof P.parseRRInput !== 'function' || typeof P.compute !== 'function' || !B || typeof B.classifyRecording !== 'function') {
+          T.skip('PulseDex.parseRRInput + compute + _bare.classifyRecording available', 'PulseDex not co-loaded in this runner');
+          return;
+        }
+        var stamp = function (i) {
+          var sec = i * 10;
+          return '2026-11-01 22:' + String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0');
+        };
+        var file = function (n, cell, header) {
+          var rows = header === false ? [] : ['Phone timestamp;RR-interval [ms]'];
+          for (var i = 0; i < n; i++) rows.push(stamp(i) + ';' + (typeof cell === 'function' ? cell(i) : cell));
+          return rows.join('\n');
+        };
+        var brief = function (r) {
+          return JSON.stringify({ nRaw: r.nRaw, nUsable: r.nUsable, usable: r.usable, vals: r.vals.length, t0: r.t0Ms == null ? null : 'set' });
+        };
+
+        // ── A1 · CONTROL: the same file with values is a beat series
+        var good = P.parseRRInput(
+          file(40, function (i) {
+            return 800 + i;
+          })
+        );
+        T.eq('CONTROL · 40 rows with values give 40 usable intervals and a start', brief(good), JSON.stringify({ nRaw: 40, nUsable: 40, usable: true, vals: 40, t0: 'set' }));
+        T.eq('CONTROL · a measured file carries no reason', good.reason, null);
+
+        // ── A1 · the blank column
+        var blank = P.parseRRInput(file(40, ''));
+        T.eq('40 rows with a blank interval cell build no series (was 240 values, 40 usable)', brief(blank), JSON.stringify({ nRaw: 0, nUsable: 0, usable: false, vals: 0, t0: null }));
+        T.ok('the reason carries the name rr-column-empty', /^rr-column-empty — /.test(String(blank.reason)), String(blank.reason));
+        T.ok('the reason states the row count', /none of the 40 rows holds/.test(String(blank.reason)), String(blank.reason));
+        T.eq('no timestamp axis rides on an empty series', blank.tsMs, null);
+        var na = P.parseRRInput(file(40, 'n/a'));
+        T.eq('a text cell on every row builds no series', brief(na), JSON.stringify({ nRaw: 0, nUsable: 0, usable: false, vals: 0, t0: null }));
+        T.ok('…and takes the same reason', /^rr-column-empty — /.test(String(na.reason)), String(na.reason));
+        var one = P.parseRRInput(file(2, ''));
+        T.ok('two blank rows state "2 rows"', /none of the 2 rows holds/.test(String(one.reason)), String(one.reason));
+        var tab = P.parseRRInput(file(12, '').replace(/;/g, '\t'));
+        T.eq('a tab-delimited file with a blank column builds no series', brief(tab), JSON.stringify({ nRaw: 0, nUsable: 0, usable: false, vals: 0, t0: null }));
+
+        // ── A1 · a headerless delimited file keeps the reason it had, and scrapes nothing
+        var bare = P.parseRRInput(file(40, '', false));
+        T.eq('a headerless delimited file with a blank column builds no series', brief(bare), JSON.stringify({ nRaw: 0, nUsable: 0, usable: false, vals: 0, t0: null }));
+        T.eq('…and keeps the columns-present reason', bare.reason, 'columns present but no interval rows — the device logged no usable beats');
+
+        // ── A1 · the neighbours that must not move
+        var part = P.parseRRInput(
+          file(40, function (i) {
+            return i % 2 ? '' : 800 + i;
+          })
+        );
+        T.eq('a half-blank column keeps its 20 measured intervals', brief(part), JSON.stringify({ nRaw: 20, nUsable: 20, usable: true, vals: 20, t0: 'set' }));
+        T.eq('…with no reason', part.reason, null);
+        var free = [];
+        for (var k = 0; k < 400; k++) free.push(800 + (k % 7));
+        var freeP = P.parseRRInput(free.join('\n'));
+        T.eq('a free-form number file still takes the bare-number road', brief(freeP), JSON.stringify({ nRaw: 400, nUsable: 400, usable: true, vals: 400, t0: null }));
+        T.eq('an empty file keeps its reason', P.parseRRInput('').reason, 'no numeric intervals found in the file');
+        var ppi = ['Phone timestamp;PP-interval [ms];error estimate [ms];blocker;contact;contact supported;hr [bpm]'];
+        for (var q = 0; q < 12; q++) ppi.push(stamp(q) + ';800;10;1;1;1;70');
+        var blocked = P.parseRRInput(ppi.join('\n'));
+        T.eq('an all-blocked PPI file builds no series and counts its blocked rows', JSON.stringify([blocked.vals.length, blocked.nBlocked]), '[0,12]');
+        T.eq('…and is not named rr-column-empty, because the column held values', blocked.reason, 'columns present but no interval rows — the device logged no usable beats');
+
+        var mixRows = ['Phone timestamp;PP-interval [ms];error estimate [ms];blocker;contact;contact supported;hr [bpm]'];
+        for (var w = 0; w < 12; w++) mixRows.push(stamp(w) + (w % 2 ? ';800;10;1;1;1;70' : ';;10;0;1;1;70'));
+        var mix = P.parseRRInput(mixRows.join('\n'));
+        T.eq('six blank rows beside six blocked rows build no series', JSON.stringify([mix.vals.length, mix.nBlocked]), '[0,6]');
+        T.eq('…and the column is not named empty, because six rows held a value', mix.reason, 'columns present but no interval rows — the device logged no usable beats');
+        var single = P.parseRRInput(stamp(0) + ';800');
+        T.eq('UNCHANGED · a text with one delimited row is not a delimited file, and keeps the bare-number road', single.nRaw > 0, true);
+
+        // ── A1 · the compute road publishes nothing from the blank file
+        var CR = P.computeResult;
+        T.eq('ANTI-VACUITY · computeResult is exposed', typeof CR, 'function');
+        if (typeof CR !== 'function') return;
+        var goodR = CR(good);
+        T.ok('CONTROL · compute over the measured file gives a result with a mode', !!goodR && typeof goodR.mode === 'string', goodR ? String(goodR.mode) : 'null');
+        T.eq('compute over the blank file gives no result (was a 240-beat record)', CR(blank), null);
+        T.eq('the export road gives no envelope over the blank file', P.compute(blank, {}), null);
+
+        // ── A5 · the classifier
+        var C = B.classifyRecording;
+        var rr = [];
+        for (var j = 0; j < 400; j++) rr.push(1000);
+        var at = function (h) {
+          return Date.UTC(2026, 10, 1, h, 0, 0);
+        };
+        T.eq('CONTROL · five minutes at 09:00 is a morning spot', C(rr, at(9), 300).mode, 'morning');
+        T.eq('CONTROL · five minutes at 00:00 is a morning spot (a measured hour 0)', C(rr, at(0), 300).mode, 'morning');
+        T.eq('CONTROL · five minutes at 14:00 is a spot', C(rr, at(14), 300).mode, 'spot');
+        var noClock = C(rr, null, 300);
+        T.eq('five minutes with no start time is a spot (was morning)', noClock.mode, 'spot');
+        T.eq('…with a null hour', noClock.hour, null);
+        T.eq('…at the spot confidence', noClock.conf, 0.6);
+        T.eq('…and a reason with no hour', noClock.why, '5.0 min reading');
+        T.eq('an undefined start time is a spot too', C(rr, undefined, 300).mode, 'spot');
+        T.eq('a NaN start time is a spot too', C(rr, NaN, 300).mode, 'spot');
+        var fr = CR(freeP);
+        T.ok('ANTI-VACUITY · compute over the free-form file gives a mode', !!fr && typeof fr.mode === 'string', fr ? String(fr.mode) : 'no result');
+        if (fr && typeof fr.mode === 'string') {
+          T.eq('compute over 400 bare intervals publishes mode spot (was morning)', fr.mode, 'spot');
+          T.eq('…with the spot label', fr.modeLabel, '⏱ Spot reading');
+        }
+      }
+    );
+
     group('SEAM-SIDECAR-NODE-COVERAGE §6.1 — the OxyDex export states its seam-sidecar channel as UNKNOWN', 'oxydex-dsp · clock-contract · absence · §∅', function (T) {
       var O = env.OxyDex;
       T.ok('OxyDex namespace co-loaded (env.OxyDex.compute)', !!(O && typeof O.compute === 'function'));

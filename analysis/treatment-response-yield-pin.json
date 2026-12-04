@@ -32,7 +32,7 @@
       "kernel-constants.js": "0050ad3f9dc7",
       "clock.js": "ec45b7c6d1df",
       "clock-seam.js": "2f0de1c7c5c7",
-      "pulsedex-dsp.js": "d96aedc673cf"
+      "pulsedex-dsp.js": "0fe9c8289eb5"
     }
   },
   "yield": {
@@ -627,11 +627,18 @@
       "old": "e6efbc5a6dea",
       "new": "ec45b7c6d1df",
       "reason": "CK-1 (residue rows 2026-12-03-clock-hostaxis-casts-a-blank-host-stamp-to-zero, -reads-a-zero-device-stamp-as-time and -parsetimestamp-accepts-a-zero-date-anchor): hostAxis drops an anchor whose host or device field is absent instead of coercing it to 0, reads a REPEATED device stamp rather than a zero value, and parseTimestamp refuses an implausible dateAnchorMs. All three publish the counts they dropped. THE COUNTS DID NOT CHANGE: the paper-scale re-cut read 233 tx and 239 flat with 667 and 661 skipped, which the pin already held, and only the digest moved."
+    },
+    {
+      "date": "2026-12-04",
+      "file": "pulsedex-dsp.js",
+      "old": "d96aedc673cf",
+      "new": "0fe9c8289eb5",
+      "reason": "Tern batch 105 A1 and A5, RC-1 (Kestrel #11915): `parseRRInput` takes the bare-number road only for a text with fewer than two delimited rows, and names an empty interval column `rr-column-empty`; `classifyRecording` gives `spot`, not `morning`, for a null hour. The paper-scale re-cut left the counts as they were (233 tx / 239 flat from 900 / 900 candidates)."
     }
   ],
-  "measuredAt": "2026-12-04T07:15:45.078Z",
+  "measuredAt": "2026-12-04T09:49:32.701Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "51cbccd95"
+    "commit": "5c659f6e2"
   }
 }
