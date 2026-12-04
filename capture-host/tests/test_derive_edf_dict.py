@@ -12,6 +12,7 @@ a winner, because a majority vote turns a conditional layout into a wrong consta
 test agrees with.
 """
 
+import ast
 import os
 import sys
 
@@ -242,3 +243,95 @@ def test_an_unreadable_count_reaches_the_rendered_module(tmp_path):
     exec(compile(text, "generated", "exec"), ns)  # noqa: S102 — the point is that it runs
     assert ns["TYPES"]["SA2"]["unreadable"] == 2
     assert ns["TYPES"]["SA2"]["files"] == 1
+
+
+# ── `--check` compares the DATA, not the bytes (row 2026-12-02-derive-edf-dict-check-…) ─────────────
+#
+# `render` writes single-quoted reprs and two keys on one line. #3196 ran `ruff format` over the
+# checked-in module, so it now has double quotes and one key per line. A byte compare then read STALE
+# for every card, also for a card holding exactly this data, and nothing could make it pass. A
+# tripwire that cannot pass gives no information, so the compare reads the values.
+
+
+def _emit(tmp_path, monkeypatch, card):
+    """Emit the module this card yields, and hand back its path with the text."""
+    out = tmp_path / "gen.py"
+    monkeypatch.setattr(sys, "argv", ["x", card, "--emit", str(out)])
+    assert d.main() == 0
+    return out, out.read_text(encoding="utf-8")
+
+
+def test_a_reformatted_module_is_current_because_the_compare_reads_values(tmp_path, capsys, monkeypatch):
+    """`ast.unparse` rewrites every quote and drops every comment, which is what a formatter does to
+    this file. The bytes differ on nearly every line, and the data is the same card. This is the
+    plant the defect needs: under a byte compare the same file reads STALE."""
+    root = _card(tmp_path, {"20260830": [("20260830_230000_SA2.edf", _sa2())]})
+    out, text = _emit(tmp_path, monkeypatch, root)
+    formatted = ast.unparse(ast.parse(text)) + "\n"
+    assert formatted != text, "the plant must change the bytes, or it proves nothing"
+    out.write_text(formatted, encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", ["x", root, "--check", str(out)])
+    assert d.main() == 0
+    assert "is current" in capsys.readouterr().out
+
+
+def test_a_module_whose_count_lags_the_card_names_the_field_that_differs(tmp_path, capsys, monkeypatch):
+    """The 2026-12-02 card drifted in `files` and `records` only. A bare STALE sends a reader to a
+    diff of the whole table, so the line names the field with both values."""
+    root = _card(tmp_path, {"20260830": [("20260830_230000_SA2.edf", _sa2())]})
+    out, text = _emit(tmp_path, monkeypatch, root)
+    out.write_text(text.replace('"files": 1,', '"files": 294,'), encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", ["x", root, "--check", str(out)])
+    assert d.main() == 1
+    printed = capsys.readouterr().out
+    assert "SA2.files: card 1, module 294" in printed, printed
+
+
+def test_a_module_that_declares_no_readable_table_is_stale_and_says_so(tmp_path, capsys, monkeypatch):
+    """Two ways to be unreadable: the text does not parse, and the table holds a call. Both are the
+    same answer — the compare could not read a table — and neither may raise out of the tool."""
+    root = _card(tmp_path, {"20260830": [("20260830_230000_SA2.edf", _sa2())]})
+    out = tmp_path / "gen.py"
+    for body in ("def (\n", 'SOURCE_CARD = "c"\nTYPES = {"SA2": {"files": len([])}}\n'):
+        out.write_text(body, encoding="utf-8")
+        monkeypatch.setattr(sys, "argv", ["x", root, "--check", str(out)])
+        assert d.main() == 1
+        assert "declares no readable table" in capsys.readouterr().out
+
+
+def test_module_values_reads_the_two_names_and_nothing_else():
+    """A generated module holds only these two names. Anything else in the file is not the contract,
+    and an assignment that is not one plain name must not reach `literal_eval`."""
+    text = 'import os\nA = B = 1\nD["k"] = 2\nOTHER = 3\nSOURCE_CARD = "c"\nTYPES = {"SA2": {}}\n'
+    assert d.module_values(text) == {"SOURCE_CARD": "c", "TYPES": {"SA2": {}}}
+    assert d.module_values("") == {}
+
+
+def test_differences_names_the_card_the_absent_types_and_the_fields():
+    """Each arm says which side holds what. `differences` is what the tool prints, so a reader of the
+    output never has to guess whether the card or the module is the one that moved."""
+    want = {"SOURCE_CARD": "cardA", "TYPES": {"SA2": {"files": 2}, "BRP": {"files": 9}}}
+    have = {"SOURCE_CARD": "cardB", "TYPES": {"SA2": {"files": 3, "records": 7}, "PLD": {}}}
+    assert d.differences(want, have) == [
+        "SOURCE_CARD: card 'cardA', module 'cardB'",
+        "BRP: on the card, absent from the module",
+        "PLD: in the module, absent from the card",
+        "SA2.files: card 2, module 3",
+        "SA2.records: card None, module 7",
+    ]
+    assert d.differences(want, want) == [], "a card that matches its module reports nothing"
+
+
+def test_the_shipped_dictionary_is_readable_by_the_value_compare():
+    """The checked-in module is the one `ruff format` rewrote. The compare must read IT, not only
+    what `render` writes, or the repair holds for a file nobody ships. The imported module is the
+    truth here: an `ast` read that disagrees with it would make `--check` lie in the other direction."""
+    from _srcscan import module_source  # never a raw read of a mutatable module (test_mutation_hygiene)
+
+    import cpap_edf_dict
+
+    vals = d.module_values(module_source("cpap_edf_dict.py"))
+    assert set(vals) == {"SOURCE_CARD", "TYPES"}
+    assert vals["SOURCE_CARD"] == cpap_edf_dict.SOURCE_CARD
+    assert vals["TYPES"] == cpap_edf_dict.TYPES
+    assert len(vals["TYPES"]) == 6, "the card declares 6 types; a read that loses one must fail here"
