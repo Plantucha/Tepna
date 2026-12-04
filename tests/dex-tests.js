@@ -62477,6 +62477,122 @@
       T.eq('an absent n publishes null on the node road', glu(bare).n, null);
       T.eq('an absent nTir publishes null on the summary road', gly(bare).nTir, null);
     });
+    /* GR-3 — two GlucoDex residue rows. (1) `2026-12-02-glucodex-p10-stays-numeric-under-censored-lows`:
+       `min` refused under a censored Low, but the percentiles ranked only the numeric cells, so the
+       lower band hid the region the Low cells held. A censored cell now ranks at its end, and a
+       percentile whose rank lands on one reads null with `pctRefused`. (2)
+       `2026-12-03-glucodex-cross-window-has-no-count-of-refused-days`: `perDay` dropped a short day
+       and nothing counted it. `dailyRefused` and both exports now name each refused day. */
+    group('GlucoDex ∅ — censored cells rank in the percentiles, and the per-day floor counts what it refuses (GR-3)', 'glucodex-dsp · absence · percentiles', function (T) {
+      var G = env.GLUDSP || (env.GlucoDex && env.GlucoDex._bare) || env.GlucoDex;
+      var X = env.GlucoDex || G;
+      var buildNode = X && (X.buildNodeExport || X._build);
+      var buildSum = X && X.buildSummaryExport;
+      if (!G || typeof G.analyze !== 'function' || typeof buildNode !== 'function' || typeof buildSum !== 'function') {
+        T.skip('GlucoDex analyze and both export builders available', 'GlucoDex not co-loaded in this runner');
+        return;
+      }
+      var M = 60000,
+        T0 = Date.UTC(2026, 0, 1, 0, 0, 0);
+      function rec(n, lowIdx, extra) {
+        var tMs = [],
+          v = [],
+          cens = [];
+        for (var i = 0; i < n; i++) {
+          tMs.push(T0 + i * 5 * M);
+          v.push(80 + (i % 100));
+        }
+        (lowIdx || []).forEach(function (i) {
+          cens.push({ tMs: T0 + i * 5 * M, side: 'low' });
+        });
+        (extra || []).forEach(function (t) {
+          tMs.push(t);
+          v.push(120);
+        });
+        return { tMs: tMs, vMgdl: v, unit: 'mg/dL', t0Ms: tMs[0], censored: cens };
+      }
+      function range(a, b) {
+        var o = [];
+        for (var i = a; i < b; i++) o.push(i);
+        return o;
+      }
+      function safe(f) {
+        try {
+          return f() || {};
+        } catch (e) {
+          return { _err: String(e) };
+        }
+      }
+
+      // control — no censored cell: the percentiles are the numeric quantiles, and nothing is refused
+      var clean = G.analyze(rec(288), null, {});
+      T.ok('control: a clean record publishes p10', clean.p10 != null, 'p10 = ' + clean.p10);
+      T.eq('control: …and refuses no percentile', clean.pctRefused, null);
+
+      // 40 Low cells of 288 (13.9 %) — past the 10th-percentile rank
+      var deep = G.analyze(rec(288, range(100, 140)), null, {});
+      T.eq('the record carries the 40 Low cells', deep.outOfRange.below, 40);
+      T.eq('p10 lands on a Low cell, so it reads null', deep.p10, null);
+      T.ok('…and p25 still publishes a number', deep.p25 != null, 'p25 = ' + deep.p25);
+      T.eq('…and pctRefused names p10 under the low end', JSON.stringify((deep.pctRefused || {}).below), '["p10"]');
+      T.eq('…with its reason', (deep.pctRefused || {}).reason, 'censored-rank');
+      T.eq(
+        'the summary glycemic block carries the refusal',
+        JSON.stringify(
+          (
+            safe(function () {
+              return buildSum(deep, {}).glycemic;
+            }).pctRefused || {}
+          ).below
+        ),
+        '["p10"]'
+      );
+
+      // 20 Low cells of 288 (6.9 %) — under the rank, but they still sit beneath it
+      var thin = G.analyze(rec(288, range(100, 120)), null, {});
+      T.ok('20 Low cells leave p10 numeric', thin.p10 != null, 'p10 = ' + thin.p10);
+      var kept = [];
+      for (var q = 0; q < 288; q++) if (q < 100 || q >= 120) kept.push(80 + (q % 100));
+      kept.sort(function (a, b) {
+        return a - b;
+      });
+      function q7(arr, off, N, p) {
+        var i = (N - 1) * p,
+          lo = Math.floor(i),
+          hi = Math.ceil(i);
+        return arr[lo - off] + (arr[hi - off] - arr[lo - off]) * (i - lo);
+      }
+      var numericOnly = Math.round(q7(kept, 0, kept.length, 0.1));
+      var ranked = Math.round(q7(kept, 20, 288, 0.1));
+      T.eq('…at the rank over all 288 cells, with the 20 Low cells beneath it', thin.p10, ranked);
+      T.ok('…which is lower than the rank over the numeric cells alone', ranked < numericOnly, 'ranked ' + ranked + ' / numeric-only ' + numericOnly);
+
+      // AGP — a 30-min bin with 4 Low cells of 6 nulls its lower band, not its p90
+      var agpRec = G.analyze(rec(288, [36, 37, 38, 39]), null, {});
+      var bin = (agpRec.hourly || [])[6] || {};
+      T.eq('the 03:00 AGP bin counts its Low cells', bin.nBelow, 4);
+      T.eq('…its p10 reads null', bin.p10, null);
+      T.ok('…its p90 still publishes', bin.p90 != null, 'p90 = ' + bin.p90);
+      T.eq('…and the bin names its refused bands', JSON.stringify((bin.pctRefused || {}).below), '["p10","p25","p50","p75"]');
+      var cleanBin = (clean.hourly || [])[6] || {};
+      T.eq('control: a clean bin carries no censored keys', 'nBelow' in cleanBin || 'pctRefused' in cleanBin, false);
+
+      // the per-day floor: a 3-reading second day is refused and counted
+      var short = G.analyze(rec(288, [], [T0 + 1440 * M + 60 * M, T0 + 1440 * M + 65 * M, T0 + 1440 * M + 70 * M]), null, {});
+      var dr = short.dailyRefused || {};
+      T.eq('a 3-reading day is refused and counted', dr.count, 1);
+      T.eq('…with its measured count', ((dr.days || [])[0] || {}).n, 3);
+      T.eq('…and its reason', ((dr.days || [])[0] || {}).reason, 'under-6-readings');
+      T.eq('…while the kept window holds the full day', (short.daily || []).length, 1);
+      T.eq(
+        'the node export names it beside crossNight',
+        safe(function () {
+          return buildNode(short, {}).crossNightRefused;
+        }).count,
+        1
+      );
+      T.eq('control: a single full day refuses nothing', (clean.dailyRefused || {}).count, 0);
+    });
     /* ════ ∅ · A WEAR'S LENGTH IS `cells × cadence`, AND THE CADENCE CAN BE NULL ════
        `clean` publishes `cadence: null` beside its reason when no inter-sample delta lands in
        (0,240) min. `detectSessions` then computed the wear's day count as `(e - s) * c.cadence`:

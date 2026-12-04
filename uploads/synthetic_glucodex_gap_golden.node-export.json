@@ -4794,6 +4794,10 @@
       "CV +2.65σ vs your 2-night baseline"
     ]
   },
+  "crossNightRefused": {
+    "count": 0,
+    "days": []
+  },
   "ganglior_events": [
     {
       "t": "12:55:00",
