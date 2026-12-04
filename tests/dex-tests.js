@@ -64509,6 +64509,30 @@
       var remLater = D.sleepArchitecture([null, 'light', 'light', 'REM']);
       T.eq('control: REM after a light onset keeps its distance, unscored epoch or not', remLater.arch.latencyRemMin, 1);
     });
+    /* HR-3 F2, DSP leg (Tern batch 192, board #12641; Kestrel #12643). `DexUnits.asSecondsDispersion`
+       flags a null input, so a row with no Mode or MxDMn carried `d_si_flagged = true` and the render
+       raised a unit alert over a value that was never measured. The flag now needs both inputs. */
+    group('HRVDex · Baevsky unit flag needs a measured Mode and MxDMn (HR-3 F2)', 'hrvdex-dsp · absence-null · hr3', function (T) {
+      var H = (env.HRVDex && env.HRVDex._bare) || env.HRVDex;
+      if (!H || typeof H.computeDerived !== 'function') {
+        T.skip('HRVDex._bare available', 'HRVDex not co-loaded in this runner');
+        return;
+      }
+      var mk = function (extra) {
+        var r = { _tMs: Date.UTC(2026, 5, 10, 3, 0, 0), _rmssd: 40, _sdnn: 50, _hr: 62, _meanRR: 960, _pnn50: 18, _amo50: 31, _spanMin: null };
+        for (var k in extra) r[k] = extra[k];
+        H.computeDerived([r]);
+        return r;
+      };
+      var none = mk({});
+      T.eq('HR-3 F2 · no Mode and no MxDMn leaves d_si_flagged false', String(none.d_si_flagged), 'false');
+      T.ok('…and d_si is NaN, not a number', Number.isNaN(none.d_si));
+      T.eq('HR-3 F2 · Mode alone (no MxDMn) leaves it false', String(mk({ _mode: 0.95 }).d_si_flagged), 'false');
+      T.eq('HR-3 F2 · MxDMn alone (no Mode) leaves it false', String(mk({ _mxdmn: 0.32 }).d_si_flagged), 'false');
+      T.eq('CONTROL · a plausible Mode and MxDMn stay unflagged', String(mk({ _mode: 0.95, _mxdmn: 0.32 }).d_si_flagged), 'false');
+      T.eq('CONTROL · a measured but implausible pair is still flagged', String(mk({ _mode: 9e9, _mxdmn: 9e9 }).d_si_flagged), 'true');
+    });
+
     /* GR-3 — two GlucoDex residue rows. (1) `2026-12-02-glucodex-p10-stays-numeric-under-censored-lows`:
        `min` refused under a censored Low, but the percentiles ranked only the numeric cells, so the
        lower band hid the region the Low cells held. A censored cell now ranks at its end, and a
@@ -120457,9 +120481,9 @@
       if (!rsrc || !asrc) {
         T.skip('hrvdex-render.js and hrvdex-app.js readable as source', 'env.sources entry absent in this lane');
       } else {
-        T.ok('A1 · renderHero reads its band from the hoisted function', /const band = hrvHeroTier\(score\);/.test(rsrc));
+        T.ok('A1 · renderHero reads its band from the hoisted function', /const band = hrvHeroTier\(score, r\._valueReason\);/.test(rsrc));
         T.ok('A1 · and its hue from hrvHeroCss', /const cssColor = hrvHeroCss\(band\.color\);/.test(rsrc));
-        T.ok('A1 · and its note from hrvHeroNote', /const note = hrvHeroNote\(score, ari\);/.test(rsrc));
+        T.ok('A1 · and its note from hrvHeroNote', /const note = hrvHeroNote\(score, ari, r\._valueReason\);/.test(rsrc));
         T.ok('A1 · no code line still ASSIGNS the old upload headline (ANTI-VACUITY)', !/'Upload data to analyze'/.test(rsrc));
         T.ok('A6 · the Resting HR cell passes the class function', /st\('Resting HR'[^\n]*hrvRestingHrClass\(hr\)\)/.test(rsrc));
         T.ok('A6 · no Resting HR cell hardcodes the good class any more', !/st\('Resting HR'[^\n]*'good'\)/.test(rsrc));
@@ -152764,6 +152788,38 @@
           T.eq('hrvdex R5 · rMSSD at 60 % of the expected 30 ms is a bad projection (the warn cut is 70 %)', bench(18), 'proj-bad proj-val-bad');
           T.eq('hrvdex R5 · just below 70 % (20.9 ms) is still bad', bench(20.9), 'proj-bad proj-val-bad');
           T.eq('hrvdex R5 · at exactly 70 % (21 ms) it is a warning', bench(21), 'proj-warn proj-val-warn');
+          /* HR-3 F1 (Tern batch 192, board #12641). A row this node REFUSED (`_valueReason`) is not an
+             import short one column: its tier names the refusal, and its bench card takes no band class.
+             Controls: the same call with no reason keeps the Welltory sentence, and a measured rMSSD
+             keeps its band. */
+          var heroRef = hero({ _hrv: null, _valueReason: 'clock-seam', _date: d0 });
+          T.ok('HR-3 F1 · a clock-seam row names the refusal in its tier', heroRef.indexOf('clock-seam') >= 0 && heroRef.indexOf('No Welltory score in this import') < 0, heroRef.slice(0, 200));
+          T.ok('CONTROL · a null score with no reason keeps the Welltory sentence', hero({ _hrv: null, _date: d0 }).indexOf('No Welltory score in this import') >= 0);
+          T.eq('HR-3 F1 · hrvHeroTier names the reason', H.run("hrvHeroTier(null, 'too-few-beats').tier"), 'No value · this node refused (too-few-beats)');
+          T.eq('CONTROL · a measured score ignores a reason', H.run("hrvHeroTier(60, 'clock-seam').tier"), 'Primed · Peak readiness');
+          var benchCls = function (rec) {
+            H.sb.__rec = rec;
+            H.run('renderHrvBench(__rec)');
+            var m = /proj-card ([^"]*)"/.exec(H.doc.els.heroBenchHrv.innerHTML);
+            return m && m[1];
+          };
+          T.eq('HR-3 F1 · a refused row (null rMSSD) gets no band class on the bench card', benchCls({ _rmssd: null, _valueReason: 'clock-seam' }), '');
+          T.eq('CONTROL · a measured rMSSD of 40 keeps proj-good', benchCls({ _rmssd: 40, _sdnn: 50 }), 'proj-good');
+          /* HR-3 F2, render leg. An absent Baevsky SI with the flag set raises no unit alert and the tile reads —. */
+          var alertsFor = function (rec) {
+            H.sb.allRows = [rec];
+            H.doc.els.alertPanel = H.doc.els.alertPanel || { innerHTML: '', style: {}, classList: { add: function () {}, remove: function () {} } };
+            H.run('renderAlerts([])');
+            return H.doc.els.alertPanel.innerHTML;
+          };
+          T.ok('HR-3 F2 · a flagged row with no d_si raises no Baevsky unit alert', alertsFor({ d_si: NaN, d_si_flagged: true, _date: d0 }).indexOf('surfaced, not trusted') < 0);
+          T.ok('CONTROL · a flagged row WITH a finite d_si still raises it', alertsFor({ d_si: 300, d_si_flagged: true, _date: d0 }).indexOf('surfaced, not trusted') >= 0);
+          H.sb.__rec = { _rmssd: 40, _sdnn: 50, d_si: NaN, d_si_flagged: true };
+          H.run('renderHrvBench(__rec)');
+          var siTile = H.doc.els.heroBenchHrv.innerHTML.split('proj-stat ').filter(function (x) {
+            return x.indexOf('Baevsky SI') >= 0;
+          })[0];
+          T.ok('HR-3 F2 · the Baevsky tile reads — when d_si is absent', !!siTile && siTile.indexOf('class="ps-val">—<') >= 0, String(siTile).slice(0, 200));
           var kp = null;
           rows = [1, 2, 3, 4].map(function (i) {
             return { _date: new Date(Date.UTC(2026, 0, i, i === 4 ? 20 : 7, 0, 0)), id: i };
