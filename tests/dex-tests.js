@@ -1926,6 +1926,24 @@
         });
         T.eq('an upstream that names too-few-beats keeps that name', named && named._valueReason, 'too-few-beats');
         T.ok('…and the reason is in the closed vocabulary', (B.HRV_VALUE_REASONS || []).indexOf('too-few-beats') >= 0);
+        // Kestrel #12605: PulseDex (RX-1) names its refusal on hrv.frequency.reason, beside a null rMSSD.
+        var pdEnv = function (rm, reason) {
+          return {
+            schema: { name: 'ganglior.node-export', node: 'PulseDex' },
+            recording: { startEpochMs: Date.UTC(2026, 5, 14, 23, 0, 0) },
+            hrv: { time: { rmssd: rm, sdnn: rm }, frequency: { reason: reason } }
+          };
+        };
+        var flat = B._envToSeed(pdEnv(null, 'zero-variance'));
+        T.eq('∅ a PulseDex zero-variance refusal reaches the row as null, never 0', flat && flat._rmssd, null);
+        T.eq('…under its own name', flat && flat._valueReason, 'zero-variance');
+        T.ok('…and the name is in the closed vocabulary', (B.HRV_VALUE_REASONS || []).indexOf('zero-variance') >= 0);
+        var pdOther = B._envToSeed(pdEnv(null, 'ectopic-run'));
+        T.eq('a PulseDex term this node does not know refuses as upstream-refused', pdOther && pdOther._valueReason, 'upstream-refused');
+        var pdKept = B._envToSeed(pdEnv(38.5, 'zero-variance'));
+        T.eq('CONTROL · a reason beside a published rMSSD nulls nothing', pdKept && pdKept._rmssd + '/' + pdKept._valueReason, '38.5/null');
+        var mFlat = B.hrvBuildNodeExport([B._rowFromSeed(flat)], {}).measurements[0];
+        T.eq('∅ the export carries the zero-variance reason beside the null', mFlat.rmssd + '/' + mFlat.valueReason, 'null/zero-variance');
         var mFew = B.hrvBuildNodeExport([B._rowFromSeed(few)], {}).measurements[0];
         var mMany = B.hrvBuildNodeExport([B._rowFromSeed(many)], {}).measurements[0];
         var mNone = B.hrvBuildNodeExport([B._rowFromSeed(unstated)], {}).measurements[0];
@@ -1954,6 +1972,7 @@
           return;
         }
         T.ok('the refusal alert has its own sentence for the beat floor', /'too-few-beats':\s*'The upstream record holds fewer than 20 beats/.test(rsrc));
+        T.ok('…and its own sentence for a train of one value', /'zero-variance':\s*'Every upstream interval had one value/.test(rsrc));
       }
     );
     group(
@@ -120715,7 +120734,7 @@
       T.ok('…and the refused numbers do not come back', back._rmssd == null && back._sdnn == null);
 
       // ── The vocabulary is pre-stated and closed, like every other reason list in this node ──
-      T.eq('the value-reason vocabulary is pre-stated and closed', JSON.stringify(B.HRV_VALUE_REASONS || null), '["clock-seam","zero-span","too-few-beats","upstream-refused"]');
+      T.eq('the value-reason vocabulary is pre-stated and closed', JSON.stringify(B.HRV_VALUE_REASONS || null), '["clock-seam","zero-span","too-few-beats","zero-variance","upstream-refused"]');
       T.ok('…and the reason this node emits is in it', (B.HRV_VALUE_REASONS || []).indexOf(seamed._valueReason) >= 0);
 
       // ── Source mirror: the two edits a later change would silently undo ──

@@ -811,6 +811,7 @@ function _hrvRefusalWhy(refused) {
     'clock-seam': 'An upstream node recorded a clock seam inside the span, so this node published no value for that measurement.',
     'zero-span': 'The upstream beats span no time, so the upstream refused every statistic and this node published none.',
     'too-few-beats': 'The upstream record holds fewer than 20 beats, the floor its own HRV windows use, so this node published no value.',
+    'zero-variance': 'Every upstream interval had one value, so the upstream refused the variability statistics and this node published none.',
     'upstream-refused': 'The upstream named an absence in a term this node does not know, so this node published no value.'
   };
   var out = [];

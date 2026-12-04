@@ -458,8 +458,11 @@
      not know, so the row refuses without borrowing one of the two names above. HI-1 (Tern batch
      173 F2): the import dropped `hrv.absentReason`, so a zero-span envelope and a night with no HRV
      block wrote byte-identical exports. `too-few-beats` (HI-2): the envelope states fewer beats than
-     HRV_MIN_BEATS, or the upstream itself names that reason. */
-  const HRV_VALUE_REASONS = ['clock-seam', 'zero-span', 'too-few-beats', 'upstream-refused'];
+     HRV_MIN_BEATS, or the upstream itself names that reason. `zero-variance` (HI-2, Kestrel #12605):
+     PulseDex saw a train of one interval value, which was drawn and not measured, so it refused the
+     variability family. PulseDex names that reason on `hrv.frequency.reason`, not `hrv.absentReason`. */
+  const HRV_VALUE_REASONS = ['clock-seam', 'zero-span', 'too-few-beats', 'zero-variance', 'upstream-refused'];
+  const HRV_UPSTREAM_KEPT_REASONS = ['zero-span', 'zero-variance'];
 
   /* ── PROVENANCE FIELDS — NOT NUMBERS, SO NOT IN HRV_SEED_FIELDS (residue row
      `2026-11-06-hrvdex-drops-the-upstream-recording-validity-and-emits-none`) ──
@@ -868,6 +871,10 @@
       _beats: typeof rec.beats === 'number' && isFinite(rec.beats) && rec.beats >= 0 && Math.floor(rec.beats) === rec.beats ? rec.beats : null
     };
     const fewBeats = seed._beats != null && seed._beats < HRV_MIN_BEATS;
+    /* THE UPSTREAM'S NAMED REFUSAL. ECGDex names it on `hrv.absentReason`. PulseDex names it on
+       `hrv.frequency.reason`, the one reason its time and frequency families share. That second key
+       counts only when the time-domain rMSSD is absent, so a reason never nulls a published value. */
+    const upAbsent = typeof hrv.absentReason === 'string' && hrv.absentReason ? hrv.absentReason : rmssd == null && typeof fq.reason === 'string' && fq.reason ? fq.reason : null;
     if (seamRefused) {
       HRV_VALUE_FIELDS.forEach(function (k) {
         seed[k] = null;
@@ -875,7 +882,7 @@
       seed._valueReason = 'clock-seam';
       // The seam answers for every null on the row, the pNN50 included: one reason per absence.
       seed._pnn50Reason = null;
-    } else if (fewBeats || hrv.absentReason === 'too-few-beats') {
+    } else if (fewBeats || upAbsent === 'too-few-beats') {
       /* ∅ HI-2 (Tern batch 184 F1): FEWER INTERVALS THAN THE PRODUCER'S OWN FLOOR. The whole-record
          rMSSD of a 12-beat night reached the row as a validated figure. The row now refuses under its
          own name, and the count stays beside the nulls. */
@@ -884,14 +891,14 @@
       });
       seed._valueReason = 'too-few-beats';
       seed._pnn50Reason = null;
-    } else if (typeof hrv.absentReason === 'string' && hrv.absentReason) {
+    } else if (upAbsent) {
       /* ∅ HI-1 (Tern batch 173 F2): THE UPSTREAM NAMED WHY ITS STATISTICS ARE ABSENT. Keep that name
          beside the nulls, under the closed vocabulary. A term this node does not know refuses as
          `upstream-refused`, never as one of the two facts it can state. */
       HRV_VALUE_FIELDS.forEach(function (k) {
         seed[k] = null;
       });
-      seed._valueReason = hrv.absentReason === 'zero-span' ? 'zero-span' : 'upstream-refused';
+      seed._valueReason = HRV_UPSTREAM_KEPT_REASONS.indexOf(upAbsent) >= 0 ? upAbsent : 'upstream-refused';
       seed._pnn50Reason = null;
     }
     return seed;
