@@ -1891,6 +1891,72 @@
       }
     );
     group(
+      'HRVDex carries the upstream beat count, refuses a night under the 20-beat floor, and exports the SD1 and SD2 of a 0 ms reading (HI-2)',
+      'hrvdex-dsp · hrvdex-render · absence · import · export',
+      function (T) {
+        /* Tern batch 184 (Kestrel #12580). F1: `_envToSeed` never read `recording.beats`, so a 12-beat
+         night and a 9 000-beat night wrote byte-identical rows and exports. F2: a legal 0 ms rMSSD gave
+         `d_sd1 0` on the row and `sd1 null` in the export, with no reason. */
+        var B = (env.HRVDex && env.HRVDex._bare) || env.HRVDex || null;
+        if (!B || typeof B._envToSeed !== 'function' || typeof B._rowFromSeed !== 'function' || typeof B.hrvBuildNodeExport !== 'function') {
+          T.skip('HRVDex import and export helpers reachable', 'HRVDex not co-loaded in this runner');
+          return;
+        }
+        var envOf = function (beats) {
+          var rec = { startEpochMs: Date.UTC(2026, 5, 14, 23, 0, 0), offsetMin: null, durationMin: beats === 12 ? 0.2 : 480 };
+          if (beats !== undefined) rec.beats = beats;
+          return { schema: { name: 'ganglior.node-export', node: 'ECGDex' }, recording: rec, hrv: { time: { hr: 58, meanRR: 1034, sdnn: 57.3, wholeRecordRMSSD: 41.2, rmssd: 41.2 } } };
+        };
+        var few = B._envToSeed(envOf(12));
+        var many = B._envToSeed(envOf(9000));
+        var unstated = B._envToSeed(envOf(undefined));
+        T.eq('the seed carries the upstream beat count (P1-D)', many && many._beats, 9000);
+        T.eq('∅ an envelope that states no count carries null, never 0', unstated && unstated._beats, null);
+        T.eq('CONTROL · a 9 000-beat night keeps its rMSSD', many && many._rmssd + '/' + many._valueReason, '41.2/null');
+        T.eq('∅ a 12-beat night publishes no rMSSD (P1-A)', few && few._rmssd, null);
+        T.eq('…under its own reason', few && few._valueReason, 'too-few-beats');
+        T.eq('…and keeps its count beside the nulls', few && few._beats, 12);
+        T.eq('the floor is the producer window floor', B.HRV_MIN_BEATS, 20);
+        var at = B._envToSeed(envOf(20));
+        T.eq('CONTROL · exactly 20 beats keeps the rMSSD', at && at._rmssd, 41.2);
+        var named = B._envToSeed({
+          schema: { name: 'ganglior.node-export', node: 'ECGDex' },
+          recording: { startEpochMs: Date.UTC(2026, 5, 14, 23, 0, 0) },
+          hrv: { absentReason: 'too-few-beats', time: {} }
+        });
+        T.eq('an upstream that names too-few-beats keeps that name', named && named._valueReason, 'too-few-beats');
+        T.ok('…and the reason is in the closed vocabulary', (B.HRV_VALUE_REASONS || []).indexOf('too-few-beats') >= 0);
+        var mFew = B.hrvBuildNodeExport([B._rowFromSeed(few)], {}).measurements[0];
+        var mMany = B.hrvBuildNodeExport([B._rowFromSeed(many)], {}).measurements[0];
+        var mNone = B.hrvBuildNodeExport([B._rowFromSeed(unstated)], {}).measurements[0];
+        T.eq('the export publishes the count beside the measurement', mMany.beats + '/' + mFew.beats, '9000/12');
+        T.eq('∅ …and null when the source stated none', mNone.beats, null);
+        T.eq('∅ the 12-beat export names its refusal', mFew.rmssd + '/' + mFew.valueReason, 'null/too-few-beats');
+        if (typeof B._seedFromRow === 'function') {
+          var back = B._rowFromSeed(JSON.parse(JSON.stringify(B._seedFromRow(B._rowFromSeed(few)))));
+          T.eq('the count and the reason survive storage', back._beats + '/' + back._valueReason, '12/too-few-beats');
+        }
+
+        var zero = B._rowFromSeed({ tMs: Date.UTC(2026, 5, 15, 7, 0, 0), offsetMin: null, _hr: 60, _meanRR: 1000, _rmssd: 0, _sdnn: 0 });
+        var mz = B.hrvBuildNodeExport([zero], {}).measurements[0];
+        T.eq('∅ a 0 ms rMSSD exports SD1 0, the value the row derives (F2)', mz.sd1, 0);
+        T.eq('…and a 0 ms SDNN exports SD2 0', mz.sd2, 0);
+        var absent = B._rowFromSeed({ tMs: Date.UTC(2026, 5, 16, 7, 0, 0), offsetMin: null, _hr: 60, _meanRR: 1000, _rmssd: null, _sdnn: null });
+        var ma = B.hrvBuildNodeExport([absent], {}).measurements[0];
+        T.eq('CONTROL · an absent rMSSD and SDNN still export null', ma.sd1 + '/' + ma.sd2, 'null/null');
+        var real = B._rowFromSeed({ tMs: Date.UTC(2026, 5, 17, 7, 0, 0), offsetMin: null, _hr: 60, _meanRR: 1000, _rmssd: 40, _sdnn: 60 });
+        var mr = B.hrvBuildNodeExport([real], {}).measurements[0];
+        T.eq('CONTROL · a real pair keeps its Brennan values', mr.sd1 + '/' + mr.sd2, '28.28/80');
+
+        var rsrc = (env.sources || {})['hrvdex-render.js'];
+        if (rsrc == null) {
+          T.skip('hrvdex-render.js source readable', 'Node-lane only (run-tests.mjs reads env.sources); the browser lane has no source map so it SKIPs');
+          return;
+        }
+        T.ok('the refusal alert has its own sentence for the beat floor', /'too-few-beats':\s*'The upstream record holds fewer than 20 beats/.test(rsrc));
+      }
+    );
+    group(
       'HRVDex import identity — a re-encoded morning is one row, a whole-night row keeps its own, and a refused envelope is counted (HS-2)',
       'hrvdex-dsp · identity · import · absence',
       function (T) {
@@ -120597,7 +120663,7 @@
       var VALUE_FIELDS = Array.isArray(B.HRV_VALUE_FIELDS)
         ? B.HRV_VALUE_FIELDS
         : (B.HRV_SEED_FIELDS || []).filter(function (k) {
-            return k !== '_spanMin';
+            return k !== '_spanMin' && k !== '_beats';
           });
 
       // ── THE REFUSAL ──
@@ -120608,7 +120674,10 @@
       T.eq('…under the one spelling the fleet uses for this fact', seamed._valueReason, 'clock-seam');
       T.eq('the envelope LENGTH survives the refusal — it is not a value measured over the signal', seamed._spanMin, 480);
       T.ok('the upstream block itself survives, so the evidence outlives the refusal', JSON.stringify(seamed._upValidity) === JSON.stringify(vOf(2, 2, null)));
-      T.ok('the refusal list is the seed list minus that one length field', VALUE_FIELDS.length === B.HRV_SEED_FIELDS.length - 1 && VALUE_FIELDS.indexOf('_spanMin') < 0);
+      T.ok(
+        'the refusal list is the seed list minus the two record fields, its length and its beat count (HI-2)',
+        VALUE_FIELDS.length === B.HRV_SEED_FIELDS.length - 2 && VALUE_FIELDS.indexOf('_spanMin') < 0 && VALUE_FIELDS.indexOf('_beats') < 0
+      );
 
       // ── THE THREE NON-TRIGGERS: a refusal that fires here fabricates an absence ──
       T.ok('a MEASURED zero keeps the numbers, with no reason beside them', stood._rmssd === 40 && stood._sdnn === 62 && stood._hr === 55 && stood._valueReason === null);
@@ -120646,7 +120715,7 @@
       T.ok('…and the refused numbers do not come back', back._rmssd == null && back._sdnn == null);
 
       // ── The vocabulary is pre-stated and closed, like every other reason list in this node ──
-      T.eq('the value-reason vocabulary is pre-stated and closed', JSON.stringify(B.HRV_VALUE_REASONS || null), '["clock-seam","zero-span","upstream-refused"]');
+      T.eq('the value-reason vocabulary is pre-stated and closed', JSON.stringify(B.HRV_VALUE_REASONS || null), '["clock-seam","zero-span","too-few-beats","upstream-refused"]');
       T.ok('…and the reason this node emits is in it', (B.HRV_VALUE_REASONS || []).indexOf(seamed._valueReason) >= 0);
 
       // ── Source mirror: the two edits a later change would silently undo ──

@@ -422,7 +422,11 @@
     // never does). This is what separates a POINT SAMPLE of the circadian curve from an INTEGRAL
     // across it, which changes how the row may legitimately be adjusted and compared. See
     // ALL_NIGHT_MIN_MIN / _hrvIsAllNight.
-    '_spanMin'
+    '_spanMin',
+    /* ∅ HI-1 follow-up HI-2 (Tern batch 184 F1): THE INTERVAL POPULATION. The upstream's beat count
+       (`recording.beats`), null when the source states none. Without it a 12-beat night and a
+       9 000-beat night wrote byte-identical rows and exports. */
+    '_beats'
   ];
 
   /* ── A TRANSCRIBED SUMMARY OVER A SEAMED NIGHT REFUSES (owner ruling 2026-11-06, relayed to the
@@ -437,7 +441,13 @@
      is the envelope's LENGTH rather than a value measured over the signal (and which
      `_hrvIsAllNight` reads to classify the row). A metric added to the seed list above refuses with
      no second edit here. */
-  const HRV_SEAM_KEEP_FIELDS = ['_spanMin'];
+  /* `_beats` stays too (HI-2): it counts the record's intervals, so it describes the record that
+     refused rather than a value measured over it. */
+  const HRV_SEAM_KEEP_FIELDS = ['_spanMin', '_beats'];
+  /* THE BEAT FLOOR (HI-2). ECGDex refuses an HRV window with fewer than 20 scorable beats
+     (`ecgdex-dsp.js`, the epoch statistics), and its whole-record figure has no floor of its own. So
+     an envelope that states fewer beats than this refuses every value under `too-few-beats`. */
+  const HRV_MIN_BEATS = 20;
   const HRV_VALUE_FIELDS = HRV_SEED_FIELDS.filter(function (k) {
     return HRV_SEAM_KEEP_FIELDS.indexOf(k) < 0;
   });
@@ -447,8 +457,9 @@
      `hrv.absentReason`). `upstream-refused`: the upstream named an absence in a term this node does
      not know, so the row refuses without borrowing one of the two names above. HI-1 (Tern batch
      173 F2): the import dropped `hrv.absentReason`, so a zero-span envelope and a night with no HRV
-     block wrote byte-identical exports. */
-  const HRV_VALUE_REASONS = ['clock-seam', 'zero-span', 'upstream-refused'];
+     block wrote byte-identical exports. `too-few-beats` (HI-2): the envelope states fewer beats than
+     HRV_MIN_BEATS, or the upstream itself names that reason. */
+  const HRV_VALUE_REASONS = ['clock-seam', 'zero-span', 'too-few-beats', 'upstream-refused'];
 
   /* ── PROVENANCE FIELDS — NOT NUMBERS, SO NOT IN HRV_SEED_FIELDS (residue row
      `2026-11-06-hrvdex-drops-the-upstream-recording-validity-and-emits-none`) ──
@@ -852,14 +863,26 @@
          reading a null never has to ask which absence it is. */
       _valueReason: /** @type {string | null} */ (null),
       _pnn50Reason: /** @type {string | null} */ (pnn50Mixed ? HRV_PNN50_REASONS[0] : null),
-      _analyzablePct: upQ ? n(upQ.analyzablePct) : null
+      _analyzablePct: upQ ? n(upQ.analyzablePct) : null,
+      // HI-2: a count is a whole number from 0 up; anything else is an unstated count.
+      _beats: typeof rec.beats === 'number' && isFinite(rec.beats) && rec.beats >= 0 && Math.floor(rec.beats) === rec.beats ? rec.beats : null
     };
+    const fewBeats = seed._beats != null && seed._beats < HRV_MIN_BEATS;
     if (seamRefused) {
       HRV_VALUE_FIELDS.forEach(function (k) {
         seed[k] = null;
       });
       seed._valueReason = 'clock-seam';
       // The seam answers for every null on the row, the pNN50 included: one reason per absence.
+      seed._pnn50Reason = null;
+    } else if (fewBeats || hrv.absentReason === 'too-few-beats') {
+      /* ∅ HI-2 (Tern batch 184 F1): FEWER INTERVALS THAN THE PRODUCER'S OWN FLOOR. The whole-record
+         rMSSD of a 12-beat night reached the row as a validated figure. The row now refuses under its
+         own name, and the count stays beside the nulls. */
+      HRV_VALUE_FIELDS.forEach(function (k) {
+        seed[k] = null;
+      });
+      seed._valueReason = 'too-few-beats';
       seed._pnn50Reason = null;
     } else if (typeof hrv.absentReason === 'string' && hrv.absentReason) {
       /* ∅ HI-1 (Tern batch 173 F2): THE UPSTREAM NAMED WHY ITS STATISTICS ARE ABSENT. Keep that name
@@ -1789,14 +1812,17 @@
       // absent; SD1/SD2 derived from rMSSD/SDNN (same formula as computeDerived); vendor black-box composites
       // ride under composites.meta{derived,tier:'heuristic'} ONLY when present (>0) — NO tier upgrade on reload.
       measurements: dated.map(function (r) {
-        var sd1 = r._rmssd > 0 ? r._rmssd / Math.SQRT2 : null;
+        /* ∅ HI-2 (Tern batch 184 F2): ONE ANSWER ON BOTH SURFACES. A 0 ms rMSSD or SDNN is a legal
+           reading (report 194), and the row derives SD1 and SD2 from it. The export required a
+           positive value, so it wrote null with no reason beside the row's 0. */
+        var sd1 = typeof r._rmssd === 'number' && isFinite(r._rmssd) && r._rmssd >= 0 ? r._rmssd / Math.SQRT2 : null;
         /* §∅ — THE CLAMP IN THE OTHER HALF OF THIS NODE IS A REFUSAL. `computeDerived` derives the
            same Brennan 2001 quantity and lets `Math.sqrt` answer NaN for a negative radicand, because
            no RR series gives one: a pair that does is inconsistent input. `Math.max(0, …)` here
            published a measured SD2 of 0.00 for that pair, beside a real SD1 — the impossible pair
            (SD2 < SD1) the DSP refuses to print, on the bus the Integrator and a reloaded export
            read. A negative radicand is this road's absence, never a measured zero. */
-        var sd2sq = sd1 != null && r._sdnn > 0 ? 2 * r._sdnn * r._sdnn - sd1 * sd1 : null;
+        var sd2sq = sd1 != null && typeof r._sdnn === 'number' && isFinite(r._sdnn) && r._sdnn >= 0 ? 2 * r._sdnn * r._sdnn - sd1 * sd1 : null;
         var sd2 = sd2sq != null && sd2sq >= 0 ? Math.sqrt(sd2sq) : null;
         var m = {
           tMs: r._tMs,
@@ -1809,6 +1835,8 @@
           mxdmn: r._mxdmn,
           sd1: sd1 == null ? null : +sd1.toFixed(2),
           sd2: sd2 == null ? null : +sd2.toFixed(2),
+          // HI-2: the interval population behind the numbers, null when the source stated none.
+          beats: typeof r._beats === 'number' && isFinite(r._beats) ? r._beats : null,
           /* THE ROLLUP ABOVE CANNOT SAY WHICH NIGHT. One HRVDex export folds many recordings from
              many nodes, so the aggregate answers "how many" and this answers "which one" — the
              upstream's block verbatim, under the node that wrote it, or the named reason there is
@@ -1979,6 +2007,7 @@
     HRV_PROV_FIELDS,
     HRV_VALUE_FIELDS,
     HRV_VALUE_REASONS,
+    HRV_MIN_BEATS,
     HRV_PNN50_REASONS,
     HRV_PROV_REASONS,
     _hrvValidityBlock,
