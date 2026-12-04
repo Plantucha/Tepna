@@ -94,25 +94,31 @@
       {
         "tMs": 1781128800000,
         "count": 0,
-        "moving": false
+        "moving": false,
+        "reason": null
       },
       {
         "tMs": 1781128830000,
         "count": 0,
-        "moving": false
+        "moving": false,
+        "reason": null
       },
       {
         "tMs": 1781128860000,
         "count": 0,
-        "moving": false
+        "moving": false,
+        "reason": null
       },
       {
         "tMs": 1781128890000,
         "count": 0,
-        "moving": false
+        "moving": false,
+        "reason": null
       }
     ],
     "activityCadenceSec": 30,
+    "lowCoverageEpochs": 0,
+    "blankedEpochs": 0,
     "respRateBrpm": 15.1,
     "respRateMethod": "acc-spectral-viterbi",
     "respRateReason": null,
