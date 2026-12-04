@@ -377,25 +377,31 @@
           {
             "tMs": 1781128800000,
             "count": 0,
-            "moving": false
+            "moving": false,
+            "reason": null
           },
           {
             "tMs": 1781128830000,
             "count": 0,
-            "moving": false
+            "moving": false,
+            "reason": null
           },
           {
             "tMs": 1781128860000,
             "count": 0,
-            "moving": false
+            "moving": false,
+            "reason": null
           },
           {
             "tMs": 1781128890000,
             "count": 0,
-            "moving": false
+            "moving": false,
+            "reason": null
           }
         ],
         "activityCadenceSec": 30,
+        "lowCoverageEpochs": 0,
+        "blankedEpochs": 0,
         "respRateBrpm": 15.1,
         "respRateMethod": "acc-spectral-viterbi",
         "respRateReason": null,
@@ -579,25 +585,31 @@
           {
             "tMs": 1781215200000,
             "count": 0,
-            "moving": false
+            "moving": false,
+            "reason": null
           },
           {
             "tMs": 1781215230000,
             "count": 0,
-            "moving": false
+            "moving": false,
+            "reason": null
           },
           {
             "tMs": 1781215260000,
             "count": 0,
-            "moving": false
+            "moving": false,
+            "reason": null
           },
           {
             "tMs": 1781215290000,
             "count": 0,
-            "moving": false
+            "moving": false,
+            "reason": null
           }
         ],
         "activityCadenceSec": 30,
+        "lowCoverageEpochs": 0,
+        "blankedEpochs": 0,
         "respRateBrpm": 10.5,
         "respRateMethod": "acc-zero-crossing",
         "respRateReason": null,
