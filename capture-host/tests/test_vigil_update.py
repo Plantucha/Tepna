@@ -33,6 +33,48 @@ def _git(d, *a):
     )
 
 
+@pytest.fixture(autouse=True)
+def _no_live_version_fetch(monkeypatch):
+    """🔴 NO TEST IN THIS FILE ASKS THE HOST WHAT IS RUNNING ON IT.
+
+    `_run` above states the version answer. This guard is the proof of it, never the fix: it refuses any
+    invocation of `tepna-update.sh` whose environment would fall through to the `curl` default. A new
+    helper, or a hand-built `subprocess.run`, therefore cannot reintroduce the leak quietly.
+
+    The check reads the CALL, because the leak is a call the script makes and not a value it returns."""
+    real = subprocess.run
+
+    def guarded(cmd, **kw):
+        if isinstance(cmd, (list, tuple)) and UPD in cmd:
+            got = (kw.get("env") or {}).get("TEPNA_VERSION_FETCH")
+            assert got is not None, (
+                "this run of tepna-update.sh carries no TEPNA_VERSION_FETCH, so the script would curl "
+                "the monitor on the host that runs the suite"
+            )
+            assert "curl" not in got and "http" not in got, (
+                f"TEPNA_VERSION_FETCH={got!r} reaches the network. A test states the daemon's answer; "
+                "it never asks the box for one"
+            )
+        return real(cmd, **kw)
+
+    monkeypatch.setattr(subprocess, "run", guarded)
+
+
+def test_no_test_in_this_file_can_reach_the_default_version_fetch():
+    """THE PLANT for the guard above. Both shapes that would read the live box are refused before `bash`
+    starts: an environment with no `TEPNA_VERSION_FETCH` at all, and one that sets it to a `curl`."""
+    bare = {"PATH": os.environ["PATH"]}
+    with pytest.raises(AssertionError, match="carries no TEPNA_VERSION_FETCH"):
+        subprocess.run(["bash", UPD], capture_output=True, text=True, env=bare)
+    with pytest.raises(AssertionError, match="reaches the network"):
+        subprocess.run(
+            ["bash", UPD],
+            capture_output=True,
+            text=True,
+            env={**bare, "TEPNA_VERSION_FETCH": "curl -fsS http://127.0.0.1:8760/api/version"},
+        )
+
+
 @pytest.fixture
 def box(tmp_path):
     """An upstream repo, a checkout of it, a status.json, and a fake restart helper that records calls."""
@@ -138,6 +180,17 @@ def _run(box, *mode, **env):
         "TEPNA_BLE_SEEN_MARK": str(box["ble_seen"]),
         "TEPNA_PYTHON": str(box["alert_py"]),
         "TEPNA_CONFIG": str(box["alert_cfg"]),
+        # 🔴 THE DAEMON'S ANSWER IS STATED BY THE TEST, NEVER FETCHED. `tepna-update.sh:85` defaults
+        # `VERSION_FETCH` to a `curl` at the monitor on 127.0.0.1:8760, and this helper hands the script
+        # the ambient environment. On vigil the monitor answers, so the LIVE box decided the gate for every
+        # test that states no value of its own. Measured by deleting this line again: 97 of the 109 tests
+        # this file collects then fail on the guard below, and the 11 that state their own value pass.
+        # Shrike logged 87 runs reaching the fetch (Tern batch 36 row I-1).
+        #
+        # `false` prints nothing and exits non-zero, which is exactly the "daemon not answering" case the
+        # marker fallback at :660 exists for — the same case a rig with no monitor already produced. The
+        # version-gate tests pass their own command, and `**env` lands AFTER this line, so theirs wins.
+        "TEPNA_VERSION_FETCH": "false",
         **env,
     }
     return subprocess.run(["bash", UPD, *mode], capture_output=True, text=True, env=e)
