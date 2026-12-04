@@ -83965,13 +83965,20 @@
       ].join('\n');
       var a = M.compute({ acc: acc }).activity,
         b = M.compute({ acc: acc, accRuns: SC }).activity;
-      T.ok('without the sidecar the held stretch scores IMMOBILE — fabricated stillness', a.immobileFrac > 0.15 && a.epochs[2].moving === false);
+      /* IM-2: with no sidecar the held stretch used to score IMMOBILE (immobileFrac 0.167). The engine now
+         reads the run itself, 780 identical rows in one epoch against a stream that carries noise
+         everywhere else, and refuses the epoch under its own reason. */
+      T.ok(
+        'without the sidecar the held stretch no longer scores IMMOBILE (IM-2 reads the run itself)',
+        a.epochs[2].moving === null && a.epochs[2].reason === 'constant-magnitude',
+        JSON.stringify(a.epochs[2])
+      );
       T.eq('the blanked epoch is not covered, and never "immobile"', b.epochs[2].moving, null);
       T.eq('…and it NAMES the state rather than borrowing "no coverage"', b.epochs[2].reason, 'blanking-run');
-      T.eq('the blanked epochs leave the denominator', a.coveredEpochs - b.coveredEpochs, 2);
+      T.eq('the sidecar refuses one epoch more than the run detector alone (the span touches epoch 3)', a.coveredEpochs - b.coveredEpochs, 1);
       T.eq('the night PUBLISHES how much it refused, so the denominator did not shrink silently', b.blankedEpochs, 2);
       T.eq('and the fabricated immobility is gone', b.immobileFrac, 0);
-      T.ok('no sidecar ⇒ no new keys at all (byte-identical shape)', !('blankedEpochs' in a) && !('reason' in a.epochs[2]));
+      T.ok('no sidecar ⇒ no sidecar keys: no blankedEpochs, and the refused epoch names the run, not a blanking run', !('blankedEpochs' in a) && a.epochs[2].reason === 'constant-magnitude');
       T.ok(
         'DECOY · a sidecar with NO rule line is not comparable, so it refuses nothing',
         !('blankedEpochs' in M.compute({ acc: acc, accRuns: 'Phone timestamp;stream;value;first_index;n_samples;dur_ms;closed;rule' }).activity)
@@ -84010,6 +84017,79 @@
         T.ok('motiondex-app · an unreadable file resolves `null`, so it never reports as an EMPTY one', /onerror[\s\S]{0,80}resolve\(null\)/.test(mxApp));
         T.ok('motiondex-app · two files for one slot place in DROP order, and the loser is set aside', /hasOwnProperty\.call\(input, r\.slot\)/.test(mxApp));
       }
+    });
+
+    /* IM-2 (Tern batch 149 F1) — a constant-magnitude epoch is unmeasured stillness. A device on a table
+       reports one value for every row; a worn still wrist still shows sensor noise. The detector reads the
+       longest run of identical rows against the stream's own median run share, never the value 1 g. */
+    group('MotionDex IM-2 — a constant-magnitude epoch leaves the covered set, and a worn still wrist stays in it', 'motiondex-dsp · absence · IM-2', function (T) {
+      var M = env.MOTIONDSP || env.MotionDSP;
+      if (!(M && typeof M.compute === 'function' && typeof M.buildNodeExport === 'function')) {
+        T.skip('MOTIONDSP compute + buildNodeExport available', 'MotionDex not co-loaded in this runner');
+        return;
+      }
+      var hz = 26,
+        sec = 180,
+        t0 = Date.UTC(2026, 8, 24, 1, 0, 0);
+      /* Epochs 0, 1 and 4, 5 move with sensor noise. Epochs 2 and 3 (60 s to 120 s) run `quiet(i)`. */
+      var build = function (quiet, noisyAll) {
+        var rows = ['Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]'];
+        for (var i = 0; i < hz * sec; i++) {
+          var t = t0 + Math.round((i * 1000) / hz),
+            iso = new Date(t).toISOString().replace('Z', ''),
+            ss = i / hz,
+            inQuiet = !noisyAll && ss >= 60 && ss < 120,
+            v = inQuiet ? quiet(i) : [900 + Math.round(40 * Math.sin(i / 3)), Math.round(30 * Math.cos(i / 5)), 400 + Math.round(10 * Math.sin(i / 7))];
+          rows.push(iso + ';' + i * Math.round(1e9 / hz) + ';' + v[0] + ';' + v[1] + ';' + v[2]);
+        }
+        return rows.join('\n');
+      };
+      var act = function (acc) {
+        return M.compute({ acc: acc }).activity;
+      };
+      var table = act(
+        build(function () {
+          return [0, 0, 1000];
+        })
+      );
+      T.eq('table · the two constant epochs are refused', [table.epochs[2].moving, table.epochs[3].moving], [null, null]);
+      T.eq('table · …under a named reason', [table.epochs[2].reason, table.epochs[3].reason], ['constant-magnitude', 'constant-magnitude']);
+      T.eq('table · the night counts the epochs it refused', table.constantMagnitudeEpochs, 2);
+      T.eq('table · and they leave the covered set', table.coveredEpochs, 4);
+      var table700 = act(
+        build(function () {
+          return [0, 0, 700];
+        })
+      );
+      T.eq('decoy · a constant at 0.7 g is refused too, so the test never keys on 1 g', table700.constantMagnitudeEpochs, 2);
+      /* A worn still wrist: one LSB of jitter on every row, which no table produces. */
+      var sleeper = act(
+        build(function (i) {
+          return [0, i % 2, 1000 + ((i >> 1) % 2)];
+        })
+      );
+      T.eq('sleeper · a still wrist with sensor noise keeps both epochs covered', sleeper.coveredEpochs, 6);
+      T.eq('sleeper · …scored still, not refused', [sleeper.epochs[2].moving, sleeper.epochs[3].moving], [false, false]);
+      T.eq('sleeper · …and the night refuses none', sleeper.constantMagnitudeEpochs, 0);
+      /* A stream flat in every epoch has no noise floor to compare against: it flags nothing. */
+      var flat = act(
+        build(function () {
+          return [0, 0, 1000];
+        }, false).replace(/;\d+;-?\d+;-?\d+;-?\d+\n/g, function (m) {
+          return m.replace(/;-?\d+;-?\d+;-?\d+\n/, ';0;0;1000\n');
+        })
+      );
+      T.eq('flat stream · every epoch flat means no reference noise, so none is refused', flat.constantMagnitudeEpochs, 0);
+      var ex = M.buildNodeExport(
+        M.compute({
+          acc: build(function () {
+            return [0, 0, 1000];
+          })
+        }),
+        {}
+      ).motion;
+      T.eq('export · the node carries the refused-epoch count', ex.constantMagnitudeEpochs, 2);
+      T.eq('export · the epoch series carries the reason', ex.activitySeries[2].reason, 'constant-magnitude');
     });
     /* ════ SEAM-SIDECAR-CONSUMPTION §4 · THE PPG LEG (2026-11-06, residue row
        `2026-11-05-four-clock-carrying-nodes-still-read-no-seam-sidecar`) ════════════════════════
