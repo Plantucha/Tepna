@@ -5828,7 +5828,11 @@
       );
       T.ok(
         'the eight composites refuse together, because `stressEst(null, null)` returns 100 and `cohEst` returns NaN',
-        /_hrvRefused = cRm == null \|\| cSd == null/.test(app) && /_hrvRefused \? null : stressEst/.test(app) && /_hrvRefused \? null : cohEst/.test(app) && /_hrvRefused \? null : \+efcIdx/.test(app),
+        /_hrvRefused = cRm == null \|\| cSd == null/.test(app) &&
+          /_scoreRefused = _hrvRefused \|\| _constantTrain/.test(app) &&
+          /_scoreRefused \? null : stressEst/.test(app) &&
+          /_scoreRefused \? null : cohEst/.test(app) &&
+          /_scoreRefused \? null : \+efcIdx/.test(app),
         'a composite still reads a refused input'
       );
       T.ok(
@@ -5937,6 +5941,152 @@
         'windowScan seams: ' + JSON.stringify(side.windowScan && side.windowScan.seams)
       );
       T.eq('…while the exported scan still reports what the tripwire itself saw', side.scan.seams.length, 0);
+    });
+    /* ── TERN BATCH 69 A2 · A3 · A5 · A9 — THE REFUSAL COVERS EVERY ROW IT OWNS, AND SAYS SO ──────
+       Four findings of one shape. The whole-record trio already refused over a seam (A1 above), and
+       the rows BESIDE it did not: the eight estimate scores read a constant train as a reading, the
+       fragmentation indices, the two PRSA capacities and the triangular index read the whole series
+       over the seam, and the banner explained none of it. The split is the owner's 2026-09-17 ruling:
+       a figure over the REPRESENTATIVE 5-min window survives when the window pass published one, and
+       refuses when the representative window IS the whole record. These legs execute the shipped
+       banner (the `_liftDecl` idiom) and pin the app road in source, because the app road's
+       `calculate()` reads the DOM and the suite cannot drive it. */
+    group('∅ PulseDex — the refused record covers its research rows and its scores (Tern batch 69 A2/A3/A5/A9)', 'pulsedex-app · pulsedex-render · absence · clock-seam', function (T) {
+      var src = env.sources || {};
+      var app = src['pulsedex-app.js'] || '',
+        rnd = src['pulsedex-render.js'] || '';
+      if (!app.trim() || !rnd.trim()) {
+        T.skip('the PulseDex app and render sources', 'sources not provided in this runner');
+        return;
+      }
+
+      // ── A5 + A9 · the scores refuse on a constant train, and the variability rows keep the zero
+      T.ok(
+        'a series with no dispersion refuses the eight scores, and names its own token',
+        /const _constantTrain = !_hrvRefused && \(cSd === 0 \|\| cRm === 0\)/.test(app) &&
+          /const _scoreRefused = _hrvRefused \|\| _constantTrain/.test(app) &&
+          /scoreReason: _constantTrain \? 'constant-train' : null/.test(app),
+        'a constant train still scores, or it refuses with no reason the reader can read'
+      );
+      T.ok(
+        'and the measured zero itself still publishes — the refusal covers the ESTIMATES only',
+        !/sdnn = _scoreRefused/.test(app) && !/rm = _scoreRefused/.test(app) && !/pn = _scoreRefused/.test(app),
+        'the variability rows were refused too, which turns a real answer about a real series into an absence'
+      );
+
+      // ── A3 · the research rows, split on what the window pass published
+      T.ok(
+        'the whole-series research rows refuse with the record',
+        /const frag = \(!_pdRefuses && fragmentation\(a\)\) \|\|/.test(app) &&
+          /const dc = _pdRefuses \? null : prsaCapacity\(a, \+1\)/.test(app) &&
+          /triIdx = _pdRefuses \? null : triangularIndex\(a\)/.test(app),
+        'a fragmentation index, a PRSA capacity or the triangular index still reads across the seam'
+      );
+      T.ok(
+        'the two window-scale rows refuse only when the representative window IS the whole record',
+        /const _repIsWindow = !!\(longRec && win && win\.wins\.length >= 3\)/.test(app) &&
+          /const _repRefused = _pdRefuses && !_repIsWindow/.test(app) &&
+          /dfa1 = _repRefused \? null : dfaAlpha1\(repSeg\)/.test(app) &&
+          /sampen = _repRefused \? null : sampEn\(repSeg/.test(app),
+        'DFA α1 and SampEn either refuse over a published window or publish over the whole refused record'
+      );
+      T.ok(
+        'the result carries both halves of that split to the banner',
+        /researchReason: _pdRefuses \? _drop\.reason : null/.test(app) && /repSurvives: _pdRefuses \? _repIsWindow : null/.test(app),
+        'the banner cannot tell a surviving row from a refused one'
+      );
+
+      /* ── the banner itself, executed. A regex on its spelling passes over a planted `return ''`. */
+      var _liftDecl = function (text, name) {
+        var k = text.indexOf('function ' + name + '(');
+        if (k < 0) return null;
+        var b = text.indexOf('{', k),
+          d = 0;
+        for (var j = b; j < text.length; j++) {
+          if (text[j] === '{') d++;
+          else if (text[j] === '}' && --d === 0) return text.slice(k, j + 1);
+        }
+        return null;
+      };
+      var _noteSrc = _liftDecl(rnd, 'seamContextNote'),
+        _note = null;
+      if (_noteSrc) {
+        try {
+          _note = new Function('escapeHTML', 'return (' + _noteSrc + ');')(function (x) {
+            return String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+          });
+        } catch (_e) {
+          _note = null;
+        }
+      }
+      T.ok('`seamContextNote` lifts out of the shipped render source and builds', typeof _note === 'function', typeof _note);
+      if (typeof _note === 'function') {
+        var _surv = _note({ hrvReason: 'clock-seam', researchReason: 'clock-seam', repSurvives: true });
+        T.ok('A3 · a refused record names the research rows that refused with it', /fragmentation indices/.test(_surv) && /triangular index/.test(_surv), JSON.stringify(_surv).slice(0, 200));
+        T.ok('A3 · …and says DFA α1 and SampEn STAY when a 5-min window was published', /DFA α1 and SampEn stay/.test(_surv), JSON.stringify(_surv).slice(0, 240));
+        var _norep = _note({ hrvReason: 'clock-seam', researchReason: 'clock-seam', repSurvives: false });
+        T.ok('A3 · …and that they refuse too when no window was adopted, because the window IS the record', /DFA α1 and SampEn refuse too/.test(_norep), JSON.stringify(_norep).slice(0, 240));
+        T.ok('A3 control · a refused record with no research reason says nothing about those rows', !/fragmentation indices/.test(_note({ hrvReason: 'clock-seam' })));
+
+        var _score = _note({ scoreReason: 'constant-train' });
+        T.ok('A9 · the constant train reaches the reader as its own token', _score.indexOf('constant-train') >= 0, JSON.stringify(_score).slice(0, 200));
+        T.ok('A9 · …and the line says the scores refused, not that the heart was calm', /estimate scores refused/i.test(_score), JSON.stringify(_score).slice(0, 200));
+        T.ok('A9 · …and that the variability rows keep the measured zero', /measured zero/.test(_score), JSON.stringify(_score).slice(0, 240));
+        T.ok('A9 · a reason token reaches the markup escaped, never as live tags', _note({ scoreReason: '<b>x</b>' }).indexOf('<b>x</b>') < 0);
+
+        /* A record can hold a seam and a constant stretch at once. The two lines are independent, so
+           the banner prints BOTH — the earlier single-line shape dropped whichever lost. */
+        var _both = _note({ hrvReason: 'clock-seam', researchReason: 'clock-seam', repSurvives: true, scoreReason: 'constant-train' });
+        T.ok(
+          'two independent refusals both reach the reader',
+          _both.indexOf('clock-seam') >= 0 && _both.indexOf('constant-train') >= 0 && /DFA α1 and SampEn stay/.test(_both),
+          JSON.stringify(_both).slice(0, 320)
+        );
+        /* The UNKNOWN-sidecar line keeps its old precedence: it prints only when no refusal already
+           explains the em-dashes, and A9's line is such a refusal. */
+        var _sideOnly = _note({ seamState: { seams: null, reason: 'seam-rows-unplaced' } });
+        T.ok('the UNKNOWN-sidecar line still prints when nothing else explains the absences', _sideOnly.indexOf('seam-rows-unplaced') >= 0, JSON.stringify(_sideOnly).slice(0, 200));
+        T.ok(
+          '…and yields to a score refusal, which explains them',
+          _note({ scoreReason: 'constant-train', seamState: { seams: null, reason: 'seam-rows-unplaced' } }).indexOf('seam-rows-unplaced') < 0
+        );
+        T.eq('a record with nothing to report renders no banner text', _note({}), '');
+      }
+
+      /* ── F1 (Tern batch 151) · the window tally, on the REAL function, and its call site ──────────
+         The chart section hides below three published windows and the caption hid with it, so a
+         reading with two published windows and one refusal named no refusal anywhere. The Duration
+         row states the same tally whether or not the chart draws. */
+      var B = (env.PulseDex && env.PulseDex._bare) || {};
+      var series = B.pdTrendSeries,
+        caption = env.PulseDex && env.PulseDex.trendCaption;
+      if (typeof series !== 'function') {
+        T.ok('PulseDex._bare.pdTrendSeries available', false, 'not wired');
+      } else {
+        var r2 = {
+          windows: [
+            { tMin: 0, rmssd: 30, hr: 60 },
+            { tMin: 5, rmssd: 32, hr: 61 }
+          ],
+          clockSeamWindows: [{ tMin: 10, reason: 'clock-seam', beats: 180 }]
+        };
+        var tr2 = series(r2);
+        T.eq('F1 · two published windows and one refusal count as three', JSON.stringify([tr2.published, tr2.refused, tr2.total]), JSON.stringify([2, 1, 3]));
+        if (typeof caption === 'function') T.eq('F1 · …and the tally the Duration row prints names the refusal', caption(tr2), '2 of 3 × 5-min windows · 1 refused (1 clock-seam)');
+        else T.skip('F1 · the printed tally', 'Node-lane only (run-tests.mjs executes pulsedex-render.js headless); the browser lane runs it in iframe rigs');
+      }
+      T.ok(
+        'F1 · the Duration row reads the tally, and falls back to the plain count when there is no window list',
+        /const _winTally = pdTrendSeries\(r\);/.test(rnd) && /r\.nWindows \? \(_winTally \? pdTrendCaption\(_winTally\) : r\.nWindows \+ ' × 5-min windows'\) : 'single segment'/.test(rnd),
+        'the Duration row prints a count that cannot name a refusal'
+      );
+      /* A2 · the short-reading gate is ONE post-pass over the built rows, so a row a later unit adds
+         inherits it. The keep-list is the rows a 54 s reading can still answer. */
+      T.ok(
+        'A2 · the short-reading gate neutralises every graded row it does not keep, and names itself',
+        /PX_SHORT_GRADES/.test(rnd) && /row\[4\] = 'neutral';/.test(rnd) && /row\[5\] = row\[5\] \+ ' · needs ≥5 min'/.test(rnd),
+        'the gate was open-coded per row again, so the next row added to the table misses it'
+      );
     });
 
     /* ── THE REST OF THE SAME SWEEP ────────────────────────────────────────────────────────────────
@@ -152650,10 +152800,21 @@
           },
           triIdxGrade: function () {
             return null;
+          },
+          /* The real tally lives in `pulsedex-dsp.js`; this realm loads the render file alone. Every
+             graded-row record below carries no `windows`, which is the case where the real function
+             also answers null, so the Duration row takes its own fallback text here. */
+          pdTrendSeries: function (r) {
+            if (!r || !Array.isArray(r.windows)) return null;
+            var ref = Array.isArray(r.clockSeamWindows) ? r.clockSeamWindows.length : 0;
+            return { rows: [], published: r.windows.length, refused: ref, total: r.windows.length + ref, byReason: ref ? { 'clock-seam': ref } : {} };
           }
         };
         try {
-          P = realm(['pulsedex-render.js'], { PulseDex: { _bare: pbare } });
+          /* `pdTrendCaption` escapes each reason token it names, so this realm needs the one
+             canonical escaper. It loads from its own shipped file — a stub escaper here would make
+             the escaping legs beside it vacuous. */
+          P = realm(['dex-escape.js', 'pulsedex-render.js'], { PulseDex: { _bare: pbare } });
         } catch (e) {
           T.ok('pulsedex-render.js loads in a DOM-stub realm', false, String((e && e.stack) || e));
         }
@@ -152678,6 +152839,62 @@
           T.eq('pulsedex R6 · 84 % grades bad', rowOf({ coverage: 84 }, 'Coverage'), 'bad');
           T.eq('pulsedex R8 · a DFA α1 of 0.85 grades warn (the ok band starts at 0.9)', rowOf({ dfa1: 0.85 }, 'DFA α1'), 'warn');
           T.eq('pulsedex R8 · 0.9 grades ok', rowOf({ dfa1: 0.9 }, 'DFA α1'), 'ok');
+          /* ── F1 (Tern batch 151) · A2 (Tern batch 69) ── the short reading, and the Duration tally ──
+             `rowOf` reads the grade alone. These legs read the WHOLE row, because the defect was in
+             the note: a 54 s reading graded SDNN against the ≥50 band it cannot answer, and said
+             nothing about why. The `pdTrendSeries` above is a stub, so the leg here pins that the
+             Duration row routes its text through `pdTrendCaption`; the tally itself is measured on
+             the real function in the Node-lane drop-lane group. */
+          var rowIn = function (base, label) {
+            P.sb.__r = absent(base);
+            P.run('renderTable(__r)');
+            var all = P.sb.__summaryRows;
+            for (var i = 0; i < all.length; i++) if (all[i][0] === label) return all[i];
+            return null;
+          };
+          var SHORT = { mode: 'morning', durMin: 0.9, longRec: false, artifactPct: 1, sdnn: 55, rmssd: 40, pnn50: 20, hr: 81 };
+          var LONG = Object.assign({}, SHORT, { durMin: 8 });
+          var _sdShort = rowIn(SHORT, 'SDNN'),
+            _rmShort = rowIn(SHORT, 'rMSSD'),
+            _hrShort = rowIn(SHORT, 'HR'),
+            _sdLong = rowIn(LONG, 'SDNN');
+          T.eq('pulsedex F1 · a 54 s reading grades SDNN neutral rather than against a band it cannot answer', _sdShort && _sdShort[4], 'neutral');
+          T.ok('pulsedex F1 · …and the note names the gate that neutralised it', !!_sdShort && / · needs ≥5 min$/.test(_sdShort[5]), JSON.stringify(_sdShort));
+          T.eq('pulsedex F1 · rMSSD takes the same gate', _rmShort && _rmShort[4], 'neutral');
+          T.ok('pulsedex F1 · …with the same named reason', !!_rmShort && / · needs ≥5 min$/.test(_rmShort[5]), JSON.stringify(_rmShort));
+          T.eq('pulsedex F1 · HR keeps its grade on a short reading, because a mean HR over 54 s is a real reading', _hrShort && _hrShort[4], 'warn');
+          T.ok('pulsedex F1 · …and carries no gate note', !!_hrShort && !/needs ≥5 min/.test(_hrShort[5]), JSON.stringify(_hrShort));
+          T.eq('pulsedex F1 control · the same record at 8 min grades SDNN again', _sdLong && _sdLong[4], 'ok');
+          T.ok('pulsedex F1 control · …and says nothing about a gate', !!_sdLong && !/needs ≥5 min/.test(_sdLong[5]), JSON.stringify(_sdLong));
+          var _durRefused = rowIn(
+            Object.assign({}, SHORT, {
+              nWindows: 2,
+              windows: [
+                { tMin: 0, rmssd: 30, hr: 60 },
+                { tMin: 5, rmssd: 32, hr: 61 }
+              ],
+              clockSeamWindows: [{ tMin: 10, reason: 'clock-seam' }]
+            }),
+            'Duration'
+          );
+          T.eq(
+            'pulsedex F1 · the Duration row prints the refused tally, below the three windows the chart needs to draw',
+            _durRefused && _durRefused[5],
+            '2 of 3 × 5-min windows · 1 refused (1 clock-seam)'
+          );
+          var _durClean = rowIn(
+            Object.assign({}, SHORT, {
+              nWindows: 2,
+              windows: [
+                { tMin: 0, rmssd: 30, hr: 60 },
+                { tMin: 5, rmssd: 32, hr: 61 }
+              ]
+            }),
+            'Duration'
+          );
+          T.eq('pulsedex F1 control · with no refusal the row reads as it always did', _durClean && _durClean[5], '2 × 5-min windows');
+          var _durNoTally = rowIn(Object.assign({}, SHORT, { nWindows: 2 }), 'Duration');
+          T.eq('pulsedex F1 · an absent window list falls back to the plain count, never to an empty caption', _durNoTally && _durNoTally[5], '2 × 5-min windows');
           P.sb.renderProfileDerivedPx = P.sb.renderContext = P.sb.renderHeroPx = P.sb.renderKpiGridPx = function () {};
           P.sb.pxProfile = function () {
             return { age: 40, hrmax: 140, rhr: 100 };
