@@ -1001,6 +1001,33 @@ import './glucodex-profile.js';
     return +(slopePerMin * 60).toFixed(4); // per hour
   }
 
+  /* §∅ (Tern batch 134 F1) — the ECG span, read from the export and never invented. `endEpochMs` is
+     the clock position of the last sample; `durSec` (`durationSec` on the older shape) is the declared
+     length, which bounds the end when the clock end is absent. The basis travels with the number, so a
+     reader can tell a measured end from a derived one, and an absent span stays absent. */
+  function ecgNightSpan(rec, startMs) {
+    const none = { endMs: /** @type {number|null} */ (null), basis: /** @type {string|null} */ (null) };
+    if (startMs == null || !rec) return none;
+    const endClock = rec.endEpochMs;
+    if (typeof endClock === 'number' && isFinite(endClock) && endClock >= startMs) return { endMs: endClock, basis: 'end-clock' };
+    const durSec = rec.durSec != null ? rec.durSec : rec.durationSec;
+    if (typeof durSec === 'number' && isFinite(durSec) && durSec > 0) return { endMs: startMs + durSec * 1000, basis: 'declared-duration' };
+    return none;
+  }
+
+  /* §∅ (Tern batch 134 F2) — the nocturnal episodes that intersect the ECG span, with the count this
+     scoping dropped. A refusal states WHY: no episode list at all, no ECG start, or no ECG span. An
+     episode with no stamps cannot be placed either, so it is counted on its own line. */
+  function ecgNightHypos(hypos, startMs, endMs) {
+    const refuse = (reason) => ({ hypos: /** @type {any[]|null} */ (null), nInEcgNight: null, nOutsideEcgNight: null, nUnstamped: null, reason });
+    if (hypos == null) return refuse('hypo-cadence-unmeasured');
+    if (startMs == null) return refuse('ecg-start-absent');
+    if (endMs == null) return refuse('ecg-span-unknown');
+    const stamped = hypos.filter((h) => h && typeof h.startMs === 'number' && typeof h.endMs === 'number');
+    const kept = stamped.filter((h) => h.endMs >= startMs && h.startMs <= endMs);
+    return { hypos: kept, nInEcgNight: kept.length, nOutsideEcgNight: stamped.length - kept.length, nUnstamped: hypos.length - stamped.length, reason: null };
+  }
+
   function computeFusion(r, json) {
     const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
     // ── pull autonomic-risk inputs (priority order, defensive across schema versions) ──
@@ -1019,6 +1046,14 @@ import './glucodex-profile.js';
     const coupling = json.cardiorespiratory && json.cardiorespiratory.couplingStrength != null ? json.cardiorespiratory.couplingStrength : null;
     const cvhrIdx = json.apnea ? json.apnea.cvhrIndex : null;
     const ecgStartMs = (json.recording && json.recording.startEpochMs) || json.t0Ms || null;
+    /* §∅ (Tern batch 134 F1) — a night verdict needs a SPAN, so the end is read here, beside the
+       start, and every consumer below reads the same pair. `recording.endEpochMs` is the clock end the
+       producer read from the file; `durSec` is the declared LENGTH, which places a lower bound on the
+       end when the clock end is absent. With neither, the span is UNKNOWN: `null` and a named reason,
+       never a span this page invented. */
+    const ecgSpan = ecgNightSpan(json.recording, ecgStartMs);
+    const ecgEndMs = ecgSpan.endMs,
+      ecgSpanBasis = ecgSpan.basis;
 
     // ── ECG MORPHOLOGY (ECGDex 1.1+) — defensive across nestings ──
     const mInt = (json.morphology && json.morphology.intervals) || json.intervals || (json.nonlinear && json.nonlinear.intervals) || null;
@@ -1042,7 +1077,12 @@ import './glucodex-profile.js';
     //   Nocturnal hypoglycemia prolongs QTc (sympathoadrenal surge + hypokalemia) and is
     //   implicated in the "dead-in-bed" arrhythmia. GlucoDex sees the hypos; ECGDex now
     //   exports QTc. The same-night coincidence is a cross-node signal neither sees alone.
-    const { nNocturnalHypo, minNightGlucose, hypoQtcRisk, hypoQtcNote } = DSP.hypoQtcRead(r.nocturnalHypo, qtc, qtcBorderline, qtcLong, sex);
+    /* §∅ (Tern batch 134 F2) — the read took EVERY night low of the whole CGM record, so a low from
+       a night 34 hours away raised the same-night hypo⟷QTc flag. The episodes are scoped to the ECG
+       span first, the dropped count is published, and an unscopable span sends its own reason into the
+       reader so the note never borrows the cadence refusal. */
+    const hypoScope = ecgNightHypos(r.nocturnalHypo, ecgStartMs, ecgEndMs);
+    const { nNocturnalHypo, minNightGlucose, hypoQtcRisk, hypoQtcNote } = DSP.hypoQtcRead(hypoScope.hypos, qtc, qtcBorderline, qtcLong, sex, hypoScope);
     const morph = mInt
       ? {
           qtc,
@@ -1057,7 +1097,11 @@ import './glucodex-profile.js';
           hypoQtcRisk,
           hypoQtcNote,
           nNocturnalHypo,
-          minNightGlucose
+          minNightGlucose,
+          nHyposOutsideEcgNight: hypoScope.nOutsideEcgNight,
+          nHyposUnstamped: hypoScope.nUnstamped,
+          hypoScopeReason: hypoScope.reason,
+          hypoScopeBasis: hypoScope.reason == null ? ecgSpanBasis : null
         }
       : null;
 
@@ -1199,20 +1243,41 @@ import './glucodex-profile.js';
     let concordance = autoRisk == null ? 'autonomic-input-missing' : autoHigh === glyHigh ? (autoHigh ? 'concordant-elevated' : 'concordant-low') : 'discordant';
 
     // ── night alignment honesty ──
-    let nightOverlap = false,
-      alignNote;
+    let nightOverlap = /** @type {boolean|null} */ (null),
+      alignNote,
+      alignReason = /** @type {string|null} */ (null),
+      overlapMs = /** @type {number|null} */ (null);
     if (ecgStartMs) {
       /* §5 — NO local-clock midnight on this path. `new Date(ecgStartMs).setHours(0, 0, 0, 0)` stood
          here and was never read: on a floating `tMs` it means midnight in the VIEWER's zone, so the
          moment the next edit reached for it the "same calendar night?" verdict would differ by whole
          hours between two people opening one export, while the date printed below stays UTC. The
          overlap test needs no midnight — it bounds the CGM window against `ecgStartMs` in floating ms. */
-      // does GlucoDex cover that calendar night?
-      nightOverlap = r.series.gT[0] <= ecgStartMs + 86400000 && r.series.gT[r.series.N - 1] >= ecgStartMs - 43200000;
-      alignNote = nightOverlap
-        ? 'ECG night (' + new Date(ecgStartMs).toLocaleDateString(undefined, { timeZone: 'UTC' }) + ') overlaps the CGM window — aligned by shared wall-clock.'
-        : 'ECG and CGM appear to be different nights — comparing typical-night profiles, not the same night (directional).';
-    } else alignNote = 'ECG export carries no start timestamp — comparing typical-night profiles.';
+      /* §∅ F1 — `gT[0] <= ecgStartMs + 24 h && gT[N-1] >= ecgStartMs − 12 h` was a 60-hour BAND, not an
+         overlap: a CGM window that ENDS twelve hours before the ECG begins satisfies both halves, and
+         the page printed "Aligned night" over two records that share no second. The verdict is now the
+         intersection of the two spans, and it refuses when the ECG span is unknown. */
+      if (ecgEndMs == null) {
+        alignReason = 'ecg-span-unknown';
+        alignNote = 'ECG export declares neither an end timestamp nor a duration, so its overlap with the CGM window is not measured — comparing typical-night profiles (directional).';
+      } else {
+        const cgmStartMs = r.series.gT[0],
+          cgmEndMs = r.series.gT[r.series.N - 1];
+        overlapMs = Math.min(cgmEndMs, ecgEndMs) - Math.max(cgmStartMs, ecgStartMs);
+        nightOverlap = overlapMs > 0;
+        alignNote = nightOverlap
+          ? 'ECG night (' +
+            new Date(ecgStartMs).toLocaleDateString(undefined, { timeZone: 'UTC' }) +
+            ') overlaps the CGM window by ' +
+            Math.round(overlapMs / 60000) +
+            ' min — aligned by shared wall-clock' +
+            (ecgSpanBasis === 'declared-duration' ? ', the ECG end read from its declared duration.' : '.')
+          : 'ECG and CGM appear to be different nights — comparing typical-night profiles, not the same night (directional).';
+      }
+    } else {
+      alignReason = 'ecg-start-absent';
+      alignNote = 'ECG export carries no start timestamp — comparing typical-night profiles.';
+    }
 
     // overnight glucose variability (00:00–06:00) as the GlucoDex-measured night signal.
     // DEEP-AUDIT §5: long-gap cells are interpolation — an overnight dropout must not be read as "measured".
@@ -1248,14 +1313,25 @@ import './glucodex-profile.js';
     if (nocturnalGlucoseRisk != null) {
       events.push({ t: t0, tMs: t0ms, impulse: 'nocturnal_glucose_risk', node: 'GlucoDex', conf, meta: { value: nocturnalGlucoseRisk, nightCV } });
     }
-    if (morph && morph.hypoQtcRisk === 'elevated') {
+    /* §∅ (Tern batch 134 F3) — the impulse shipped at conf 0.95 beside `nightOverlap: false`, and it
+       carried no overlap field of its own, so a consumer read a same-night arrhythmic coincidence off
+       two records from different nights. The pattern IS a same-night claim: it is raised only when the
+       two spans intersect, and the event states the overlap it rests on. */
+    if (morph && morph.hypoQtcRisk === 'elevated' && nightOverlap === true) {
       events.push({
         t: t0,
         tMs: t0ms,
         impulse: 'hypo_qtc_arrhythmia_risk',
         node: 'GlucoDex',
         conf: +Math.min(0.95, conf + 0.05).toFixed(2),
-        meta: { qtcMs: morph.qtc, nocturnalHypos: morph.nNocturnalHypo, nadirMgdl: morph.minNightGlucose }
+        meta: {
+          qtcMs: morph.qtc,
+          nocturnalHypos: morph.nNocturnalHypo,
+          nadirMgdl: morph.minNightGlucose,
+          nightOverlap: nightOverlap,
+          overlapMin: overlapMs == null ? null : Math.round(overlapMs / 60000),
+          ecgSpanBasis: ecgSpanBasis
+        }
       });
     }
 
@@ -1276,6 +1352,11 @@ import './glucodex-profile.js';
       concordance,
       nightOverlap,
       alignNote,
+      alignReason,
+      overlapMs,
+      ecgEndMs,
+      ecgSpanBasis,
+      hypoScope,
       nightCV,
       nocturnalGlucoseRisk,
       glucoseAutonomicCorrelation,
@@ -1324,7 +1405,7 @@ import './glucodex-profile.js';
     }[f.concordance];
 
     $('fusionBody').innerHTML = `
-    ${!f.nightOverlap ? `<div class="q-note" style="color:var(--amber);border:1px solid rgba(255,184,77,.28);background:rgba(255,184,77,.06);border-radius:8px;padding:10px 13px;margin-bottom:12px">⚠ <b>Different nights.</b> This ECG export and the CGM window don't share a calendar night, so the readout compares <i>typical-night</i> autonomic profile against <i>average</i> glycemic variability — not the same night. Until a Ganglior <b>Integrator</b> timestamp-aligns the two nodes to one night, treat the IR-risk band as directional. It's the single biggest thing to solve for clinical value, and it's a known v1 limitation — not a modelling error.</div>` : `<div class="q-note" style="color:var(--green);border:1px solid rgba(57,217,138,.25);background:rgba(57,217,138,.06);border-radius:8px;padding:10px 13px;margin-bottom:12px">✓ <b>Aligned night.</b> The ECG recording falls inside the CGM window — this compares the same night's autonomic and glycemic signals.</div>`}
+    ${f.nightOverlap !== true ? `<div class="q-note" style="color:var(--amber);border:1px solid rgba(255,184,77,.28);background:rgba(255,184,77,.06);border-radius:8px;padding:10px 13px;margin-bottom:12px">${f.nightOverlap == null ? '⚠ <b>Overlap not measured.</b> ' + f.alignNote + ' The page states no night alignment it did not measure,' : "⚠ <b>Different nights.</b> This ECG export and the CGM window don't share a calendar night,"} so the readout compares <i>typical-night</i> autonomic profile against <i>average</i> glycemic variability — not the same night. Until a Ganglior <b>Integrator</b> timestamp-aligns the two nodes to one night, treat the IR-risk band as directional. It's the single biggest thing to solve for clinical value, and it's a known v1 limitation — not a modelling error.</div>` : `<div class="q-note" style="color:var(--green);border:1px solid rgba(57,217,138,.25);background:rgba(57,217,138,.06);border-radius:8px;padding:10px 13px;margin-bottom:12px">✓ <b>Aligned night.</b> The ECG recording falls inside the CGM window — this compares the same night's autonomic and glycemic signals.</div>`}
     <div class="ch-grid">
       <div>
         <div class="mini-h">${evBadge('IR-risk band')}Autonomic ⟷ Glycemic <span class="mini-sub">ECGDex-predicted instability vs GlucoDex-measured variability</span></div>
