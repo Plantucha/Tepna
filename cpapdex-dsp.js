@@ -483,7 +483,9 @@
       /* An absent LANE and a lane whose mask never came on are different facts, and the sibling
          names both. A mask-on sample proves a lane, so a caller that hands this function a
          hand-built `leakMaskOn` without the channel still reads the mask reason. */
-      leakReason: nLeakOn ? null : d.leak != null ? 'no-mask-on-leak-sample' : 'no-leak-lane'
+      /* ∅ (Tern batch 111 A3) — a lane the caller hands over EMPTY takes its own token, so the
+         mask is not blamed for the lane. A caller with no array-like lane keeps the mask reason. */
+      leakReason: nLeakOn ? null : d.leak == null ? 'no-leak-lane' : d.leak.length === 0 ? 'leak-lane-empty' : 'no-mask-on-leak-sample'
     };
   }
 
@@ -761,9 +763,27 @@
     }
     return null;
   }
+  /* ∅ A BLANK UNIT IS NOT L/min (Tern batch 111 A2). `ch.dim || ''` failed the `/\/s/` test for an
+     ABSENT unit, so the lane fell through to the L/min arm: a 0.5 L/s lane published `medianLeak
+     0.5` where the stated lane publishes `30`, `largeLeakPct 0` where it publishes `100`, and the
+     fusion sentence read "leak within validity threshold — AHI is trustworthy" over a leak of 30
+     L/min. The unit is the whole conversion, so an unstated or unrecognised one refuses and names
+     which it was. The caller publishes that token, so the lane's own refusal never borrows the
+     mask's. The reader already marks such a channel `calibrated:false`; it states no unit, and this
+     guesses none. */
+  var _CP_LEAK_PER_S = /^l\s*\/\s*s(ec(ond)?s?)?$/i;
+  var _CP_LEAK_PER_MIN = /^l\s*\/\s*m(in(ute)?s?)?$/i;
+  function leakUnitReason(ch) {
+    if (!ch || !ch.data) return null; // no lane at all — the caller names that itself
+    var dim = String(ch.dim == null ? '' : ch.dim).trim();
+    if (!dim) return 'leak-unit-unstated';
+    if (_CP_LEAK_PER_S.test(dim) || _CP_LEAK_PER_MIN.test(dim)) return null;
+    return 'leak-unit-unrecognised';
+  }
   function leakToLpm(ch) {
     if (!ch || !ch.data) return null;
-    var k = /\/\s*s/i.test(ch.dim || '') ? 60 : 1; // L/s → L/min (dim is authoritative)
+    if (leakUnitReason(ch)) return null;
+    var k = _CP_LEAK_PER_S.test(String(ch.dim).trim()) ? 60 : 1; // L/s → L/min (dim is authoritative)
     if (k === 1) return ch.data;
     var out = new Float32Array(ch.data.length);
     for (var i = 0; i < ch.data.length; i++) out[i] = ch.data[i] * k;
@@ -1105,12 +1125,31 @@
       lastSign = 0,
       inspSamp = 0,
       expSamp = 0;
+    /* ∅ A LANE'S LENGTH IS NOT A SAMPLE (Tern batch 111 A1). The guard above tests `data.length`,
+       and the floor below averaged EVERY cell, so a lane whose cells are all NaN — what `readEDF`
+       writes for an uncalibrated signal — gave a NaN floor, every comparison read false, and the
+       night published `breathCount 0` at `breathRate 0.0` with `sqi 1`: a measured zero over a lane
+       that measured nothing. One non-finite cell in 15000 did the same, because the floor and the
+       detrend baseline both carried the NaN through. The floor and the baseline now read the finite
+       cells, a non-finite cell takes part in no crossing, and a lane with no finite cell refuses. */
+    var nFinite = 0;
+    for (var fi = 0; fi < n; fi++) if (isFinite(flow[fi])) nFinite++;
+    if (!nFinite) {
+      // The covered share is 0 here and MEASURED — zero finite cells out of n, not a stand-in.
+      return { breathCount: null, breathRate: null, ieRatio: null, breathMaskOnSec: null, breathFiniteShare: 0, breathRateReason: 'flow lane holds no finite sample' };
+    }
     var noise = 0;
-    for (var s = 0; s < n; s++) noise += Math.abs(flow[s]);
-    noise = (noise / n) * 0.15; // 15% of mean |flow|
-    // prefix sum for O(n) centered-ish trailing mean
+    for (var s = 0; s < n; s++) if (isFinite(flow[s])) noise += Math.abs(flow[s]);
+    noise = (noise / nFinite) * 0.15; // 15% of mean |flow| over the finite cells
+    // prefix sum for O(n) centered-ish trailing mean, with the parallel COUNT of finite cells: a
+    // sum over a window that holds one NaN is a NaN baseline for every sample in that window.
     var ps = new Float64Array(n + 1);
-    for (var a = 0; a < n; a++) ps[a + 1] = ps[a] + flow[a];
+    var pc = new Float64Array(n + 1);
+    for (var a = 0; a < n; a++) {
+      var aFin = isFinite(flow[a]);
+      ps[a + 1] = ps[a] + (aFin ? flow[a] : 0);
+      pc[a + 1] = pc[a] + (aFin ? 1 : 0);
+    }
     var lastCrossIdx = -1,
       minBreathSamp = Math.round(fs * 1.2); // ≥1.2 s/breath (≤50 brpm ceiling)
     // mask index for sample i: the flow grid (25 Hz) and the pressure grid (0.5 Hz) differ, so map
@@ -1131,9 +1170,18 @@
           continue;
         }
       }
+      if (!isFinite(flow[i])) {
+        lastSign = 0;
+        continue;
+      }
       var lo = Math.max(0, i - W),
         hi = Math.min(n, i + W);
-      var base = (ps[hi] - ps[lo]) / (hi - lo);
+      var nBase = pc[hi] - pc[lo];
+      if (!nBase) {
+        lastSign = 0;
+        continue;
+      }
+      var base = (ps[hi] - ps[lo]) / nBase;
       var d = flow[i] - base;
       if (d > noise) {
         inspSamp++;
@@ -1173,7 +1221,17 @@
           ? null
           : 'mask never on — no measured time to divide by';
     var ieRatio = expSamp > 0 ? +(inspSamp / expSamp).toFixed(2) : null;
-    return { breathCount: breaths, breathRate: breathRate, ieRatio: ieRatio, breathMaskOnSec: onSec, ...(breathRateReason ? { breathRateReason: breathRateReason } : {}) };
+    /* ∅ A DROPOUT ANNOTATES, IT DOES NOT REFUSE (the coverage ruling). A lane that holds finite
+       cells still describes one stretch of flow, so the count stands and the covered share travels
+       beside it. A fully finite lane carries no share, so its export does not move. */
+    return {
+      breathCount: breaths,
+      breathRate: breathRate,
+      ieRatio: ieRatio,
+      breathMaskOnSec: onSec,
+      ...(breathRateReason ? { breathRateReason: breathRateReason } : {}),
+      ...(nFinite < n ? { breathFiniteShare: +(nFinite / n).toFixed(3) } : {})
+    };
   }
 
   /* ════════════════════════════════════════════════════════════════════════
@@ -1357,7 +1415,9 @@
     // if the device writes one, else the AirSense EPR-relieved expiratory pressure.
     // On a fixed-CPAP machine with no EPR this equals delivered pressure (epap95≈p95).
     var epapCh = chan(set.PLD, 'EPAP') || eprCh;
-    var leak = leakToLpm(chan(set.PLD, 'Leak'));
+    var leakCh = chan(set.PLD, 'Leak');
+    var leak = leakToLpm(leakCh);
+    var leakUnitWhy = leakUnitReason(leakCh);
     var rrCh = chan(set.PLD, 'RespRate');
     var tvCh = chan(set.PLD, 'TidVol');
     var mvCh = chan(set.PLD, 'MinVent');
@@ -1601,7 +1661,11 @@
           ).toFixed(2)
         : null,
       leakCV: leak ? _leakCV(leakMaskOn) : null,
-      leakReason: !leak ? 'no-leak-lane' : leakMaskOn.length ? null : 'no-mask-on-leak-sample',
+      /* ∅ FOUR FACTS, FOUR TOKENS (Tern batch 111 A2, A3). A refused unit is not an absent lane,
+         and a lane that holds no sample is not a mask that never came on — 300 mask-on pressure
+         samples beside an empty leak lane read `no-mask-on-leak-sample`, which blames the mask for
+         the lane's absence. */
+      leakReason: !leak ? leakUnitWhy || 'no-leak-lane' : !leak.length ? 'leak-lane-empty' : leakMaskOn.length ? null : 'no-mask-on-leak-sample',
       // Ventilation
       respRateMedian: rrMaskOn.length ? +_p(rrMaskOn, 50).toFixed(1) : null,
       respRateRange: rrMaskOn.length ? +_iqr(rrMaskOn).toFixed(1) : null,
@@ -1639,6 +1703,13 @@
       breathMaskOnSec: breath ? breath.breathMaskOnSec : null,
       ieRatio: breath ? breath.ieRatio : null
     };
+    /* ∅ THE DETECTOR'S REASON REACHED NO READER (Tern batch 111 A1). `detectBreaths` has written
+       `breathRateReason` since the rate guard landed, and this block copied the four numbers and
+       dropped it, so the tile that reads `metrics.breathRateReason` drew the same em dash for a
+       refusal and for a session with no flow channel. Both keys are conditional, like `usageReason`
+       above, so a measured session's export does not move. */
+    if (breath && breath.breathRateReason) metrics.breathRateReason = breath.breathRateReason;
+    if (breath && breath.breathFiniteShare != null) metrics.breathFiniteShare = breath.breathFiniteShare;
     // F8 — say WHERE the pressure lane came from only when it is not the usual one, and WHY usage is
     // unknown only when it is: a PLD-backed session's export is byte-identical to before.
     if (pressureSource === 'BRP') metrics.pressureSource = 'BRP';
@@ -2455,6 +2526,17 @@
     // ── leak L/s → L/min conversion (dim-driven) ──
     ok('leakToLpm: L/s ×60', leakToLpm({ data: Float32Array.from([0.5]), dim: 'L/s' })[0] === 30);
     ok('leakToLpm: L/min unchanged', leakToLpm({ data: Float32Array.from([12]), dim: 'L/min' })[0] === 12);
+    /* One assertion, one claim — a compound `ok` here asserts less than it reads as. */
+    var _lkBlank = { data: Float32Array.from([0.5]), dim: '' };
+    var _lkOdd = { data: Float32Array.from([0.5]), dim: 'kg' };
+    ok('leakToLpm: a blank unit converts nothing', leakToLpm(_lkBlank) === null);
+    ok('leakUnitReason: a blank unit is unstated', leakUnitReason(_lkBlank) === 'leak-unit-unstated');
+    ok('leakToLpm: an unrecognised unit converts nothing', leakToLpm(_lkOdd) === null);
+    ok('leakUnitReason: an unrecognised unit says so', leakUnitReason(_lkOdd) === 'leak-unit-unrecognised');
+    /* A lane of only non-finite cells counted 0 breaths at rate 0 before batch 111 A1. */
+    var _brNaN = detectBreaths({ data: Float64Array.from([NaN, NaN, NaN, NaN]), fs: 25 }, 1, {}) || { breathCount: 0, breathRateReason: 'the detector refused the call itself' };
+    ok('detectBreaths: an all-NaN lane counts no breath', _brNaN.breathCount === null);
+    ok('detectBreaths: an all-NaN lane names the empty lane', _brNaN.breathRateReason === 'flow lane holds no finite sample');
 
     // ── EVE/CSL mapping ──
     var evMap = eveEvents(
@@ -3169,6 +3251,7 @@
     // Step 2 — real-signal adapter + flow/oximetry DSP
     chan: chan,
     leakToLpm: leakToLpm,
+    leakUnitReason: leakUnitReason,
     classifyMode: classifyMode,
     pressureEnvelope: pressureEnvelope, // §F2 — gated in dex-tests.js
     classifyModeLongitudinal: classifyModeLongitudinal, // FOLLOWUPS §1 — the ONLY mode call
