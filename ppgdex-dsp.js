@@ -5974,17 +5974,32 @@
       err = -1,
       blocker = -1,
       contact = -1,
+      contactSupported = -1,
       hr = -1;
     for (let i = 0; i < p.length; i++) {
       const h = p[i].trim().toLowerCase();
       if (/^pp-?\s*interval/.test(h)) ppi = i;
       else if (/error\s*estimate/.test(h)) err = i;
       else if (/^blocker$/.test(h)) blocker = i;
-      else if (/contact/.test(h)) contact = i;
-      else if (/^hr\b|heart\s*rate/.test(h)) hr = i;
+      /* ∅ THE TWO `contact` COLUMNS ARE DIFFERENT QUANTITIES, and a last-match-wins loop stored the
+         WRONG ONE. The Polar PPI flag byte is `bit0 blocker, bit1 skinContact, bit2
+         skinContactSupported` (`capture-host/telemetry.py:84`, `capture-host/polar_pmd.py:743`), and
+         PSL spells both of the last two `contact`, so the SELF/PSL header reads
+         `…;blocker;contact;contact;hr [bpm]`. The old `else if (/contact/)` branch overwrote the
+         first index with the second, so every header-read file stored CONTACT SUPPORTED — a
+         capability flag the device sets once — under the name `contact`. The box layout writes one
+         `skin contact` column and was always read correctly, which is why no number moved: the
+         capture-host contract test pins every real row at `0;1;1`
+         (`capture-host/tests/test_rec_to_psl.py:276`), so a capability of 1 and a contact of 1 are
+         the same byte in this corpus. A detached sensor is where they differ, and that is exactly
+         the row C6 is about. */
+      else if (/contact/.test(h)) {
+        if (/support/.test(h) || contact >= 0) contactSupported = i;
+        else contact = i;
+      } else if (/^hr\b|heart\s*rate/.test(h)) hr = i;
     }
     // A header that names NO interval column is not this file; saying so beats guessing a position.
-    return ppi >= 0 ? { ppi, err, blocker, contact, hr } : null;
+    return ppi >= 0 ? { ppi, err, blocker, contact, contactSupported, hr } : null;
   }
   function parseDevicePPI(text) {
     const lines = text.split(/\r?\n/);
@@ -6012,6 +6027,12 @@
       const err = cols ? at(cols.err) : parseFloat(p[2]);
       const blocker = cols ? at(cols.blocker) : parseFloat(p[3]);
       const contact = cols ? at(cols.contact) : parseFloat(p[4]);
+      /* ∅ A DEVICE THAT DOES NOT OFFER THE BIT MEASURED NO CONTACT. `skinContactSupported = 0` is
+         the device saying it cannot report contact, so the status byte beside it carries no reading
+         and enters as `null`, never as a 0 that reads like "no skin". `capture-host/telemetry.py:109`
+         takes the same road for the same byte, and returns `None` there. */
+      const contactSupported = cols && cols.contactSupported >= 0 ? at(cols.contactSupported) : NaN;
+      const _contactMeasured = isFinite(contactSupported) && contactSupported === 0 ? null : isFinite(contact) ? contact : null;
       /* ∅ AND THE HR COLUMN IS A SCALAR LIKE ANY OTHER. Reading the box layout correctly surfaces a
          column this parser never saw before, and the Verity writes 0 into it for whole nights — the
          documented all-zero device HR. 0 bpm is not a measurement, so it takes the same
@@ -6025,7 +6046,8 @@
         ppi,
         err: isFinite(err) ? err : null,
         blocker: isFinite(blocker) ? blocker : null,
-        contact: isFinite(contact) ? contact : null,
+        contact: _contactMeasured,
+        contactSupported: isFinite(contactSupported) ? contactSupported : null,
         hr
       });
     }
@@ -6654,8 +6676,29 @@
        while `o2ring-marker` is the finger ring's inserted `156` beat rows. A reader who cannot tell
        them apart cannot judge the result — different sensor, different site, different detector. */
     const source = (opts && opts.source) || 'device-ppi';
-    const dev = devicePPI.filter((d) => d.ppi > 300 && d.ppi < 2000 && (d.blocker == null || d.blocker === 0)).map((d) => d.ppi);
-    if (dev.length < 3 || selfNN.length < 3) return { hasData: true, filePresent: true, usable: false, source, nDevice: dev.length };
+    /* ∅ THE STORED `contact` BIT NOW REACHES THE FILTER (C6). The parser kept it and nothing read it,
+       so a row the device wrote while it touched no skin entered the comparison as a measurement, and
+       a `contact 0` series published the same device rMSSD, SDNN and agreement as a worn one. A 0 here
+       is the device reporting NO skin contact, which is absence of a reading and not a reading of
+       zero, so those rows leave the series the way a blocker-flagged row already does.
+       `contact == null` STAYS: the O2Ring marker road writes no contact field at all, and the PSL
+       writer leaves the column empty where it measured nothing (`buildSelfPPIText` above), so an
+       absent bit is no accusation. `nDeviceContactZero` publishes the count whenever it fires, and
+       stays off the object otherwise, which keeps every clean fixture's bytes. */
+    const _devKept = devicePPI.filter((d) => d.ppi > 300 && d.ppi < 2000 && (d.blocker == null || d.blocker === 0));
+    const _contactZero = _devKept.reduce((n, d) => n + (d.contact === 0 ? 1 : 0), 0);
+    const dev = _devKept.filter((d) => d.contact !== 0).map((d) => d.ppi);
+    /* A window the device says it never touched refuses with ITS OWN reason, because "too sparse"
+       and "the sensor was off the skin" ask the reader for different actions. The app's unusable
+       branch reads this field (§∅: a new refusal reason makes every explaining surface wrong). */
+    if (dev.length < 3 || selfNN.length < 3) {
+      const _out = { hasData: true, filePresent: true, usable: false, source, nDevice: dev.length };
+      if (_contactZero > 0) {
+        _out.nDeviceContactZero = _contactZero;
+        if (dev.length < 3) _out.reason = 'device-reports-no-skin-contact';
+      }
+      return _out;
+    }
     const devRaw = rmssdOf(dev);
     /* `selfNN` arrives ALREADY Malik-corrected — it is the export's `nn`. Passing it through
        `_ppiCorrect` again was a SECOND pass, and correctRR is not idempotent: measured 2026-09-21 on a
@@ -6669,7 +6712,8 @@
       dC = _ppiCorrect(dev);
     const self = sC.out,
       devc = dC.out;
-    if (self.length < 3 || devc.length < 3) return { hasData: true, filePresent: true, usable: false, source, nDevice: dev.length };
+    if (self.length < 3 || devc.length < 3)
+      return { hasData: true, filePresent: true, usable: false, source, nDevice: dev.length, ...(_contactZero > 0 ? { nDeviceContactZero: _contactZero } : {}) };
     const sM = mean(self),
       dM = mean(devc);
     const sR = rmssdOf(self),
@@ -6700,7 +6744,10 @@
       selfEctopyCorrected: sC.nc,
       devEctopyCorrected: dC.nc,
       devRawRMSSD: r1(devRaw),
-      deviceAgreementPct: r1(agree)
+      deviceAgreementPct: r1(agree),
+      /* The denominator a reader needs beside `nDevice`: how many device rows the contact bit took
+         out. Conditional, so a night with a worn sensor the whole time keeps its export bytes. */
+      ...(_contactZero > 0 ? { nDeviceContactZero: _contactZero } : {})
     };
   }
   function rmssdOf(rr) {
