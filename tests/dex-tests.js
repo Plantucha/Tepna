@@ -67916,6 +67916,134 @@
        and applies `correctionAt` to `relNs` at the parse boundary. These legs pin the four outcomes
        the node can have — corrected, inert host, refused, and seamed — because each one is a
        different published claim and three of them are claims of ABSENCE. */
+    group('MotionDex MZ-1 — a stuck axis that hides gravity refuses posture, activity and quality', 'motiondex-dsp · absence · run-length · MZ-1', function (T) {
+      var M = env.MOTIONDSP || (env.MotionDex && env.MotionDex._bare);
+      if (!M || typeof M.compute !== 'function' || typeof M.buildNodeExport !== 'function') {
+        T.skip('MOTIONDSP available', 'MotionDex not co-loaded in this runner');
+        return;
+      }
+      T.ok('ANTI-VACUITY · the detector and the refusal are on the export surface', typeof M.stuckAxes === 'function' && typeof M.axisStuckRefusal === 'function');
+      if (typeof M.stuckAxes !== 'function' || typeof M.axisStuckRefusal !== 'function') return;
+      /* 26 Hz in mg, a deterministic ±4 mg jitter on each live axis. `zf` draws Z. The probe of the
+         residue row is X and Y at 600 mg with Z dead: a propped-supine wearer whose Z is lost. */
+      var mk = function (n, xf, yf, zf) {
+        var seed = 1;
+        var jit = function () {
+          seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+          return Math.round((seed / 0x7fffffff - 0.5) * 8);
+        };
+        var r = [];
+        for (var i = 0; i < n; i++) r.push({ tMs: Date.UTC(2026, 5, 10, 22, 0, 0) + Math.round((i * 1000) / 26), x: xf(jit, i), y: yf(jit, i), z: zf(jit, i) });
+        r._unit = 'mg';
+        return r;
+      };
+      var live = function (c) {
+        return function (jit) {
+          return c + jit();
+        };
+      };
+      var dead = function (c) {
+        return function () {
+          return c;
+        };
+      };
+      var N = 4680;
+      var alive = mk(N, live(600), live(600), live(980));
+      var zDead = mk(N, live(600), live(600), dead(0));
+      var zFrozen = mk(N, live(600), live(600), dead(512));
+      var across = mk(N, live(1000), dead(0), dead(0));
+      var flat = mk(N, dead(600), dead(600), dead(0));
+
+      // ── the run-length detector ──
+      T.eq('a live stream has no stuck axis', JSON.stringify(M.stuckAxes(alive)), '[]');
+      T.eq('Z at a constant 0 beside two live axes is stuck', JSON.stringify(M.stuckAxes(zDead)), '["z"]');
+      T.eq('the test is the run, not the value: Z frozen at 512 is stuck too', JSON.stringify(M.stuckAxes(zFrozen)), '["z"]');
+      T.eq('two stuck axes beside one live axis are both named', JSON.stringify(M.stuckAxes(across)), '["y","z"]');
+      T.eq('CONTROL · three stuck axes are a flatline, which is not this defect', JSON.stringify(M.stuckAxes(flat)), '[]');
+      T.eq('under 60 rows the question has no answer', M.stuckAxes(mk(59, live(600), live(600), dead(0))), null);
+      T.eq('…and at 60 rows it has one', JSON.stringify(M.stuckAxes(mk(60, live(600), live(600), dead(0)))), '["z"]');
+      T.eq('no rows is no answer', [M.stuckAxes([]), M.stuckAxes(null)].join(','), ',');
+      /* 100 rows: Z holds one value for the first `k` rows, then counts up. The bar is 90 % of the rows. */
+      var runOf = function (k) {
+        return mk(100, live(600), live(600), function (jit, i) {
+          return i < k ? 7 : 1000 + i;
+        });
+      };
+      T.eq('a run of exactly 90 % of the rows is stuck', JSON.stringify(M.stuckAxes(runOf(90))), '["z"]');
+      T.eq('…and a run one row under it is not', JSON.stringify(M.stuckAxes(runOf(89))), '[]');
+      /* A run is UNBROKEN: 95 rows of one value, split in two by other rows, is not stuck. */
+      var split = mk(100, live(600), live(600), function (jit, i) {
+        return i >= 45 && i < 50 ? 1000 + i : 7;
+      });
+      T.eq('95 rows of one value in two runs are not one run', JSON.stringify(M.stuckAxes(split)), '[]');
+      /* An absent cell breaks no run and is not a sample. */
+      var holed = mk(100, live(600), live(600), function (jit, i) {
+        return i % 10 === 0 ? null : 7;
+      });
+      T.eq('an absent cell does not break the run', JSON.stringify(M.stuckAxes(holed)), '["z"]');
+
+      // ── the refusal needs the second witness: gravity under the floor ──
+      T.eq('the probe refuses and names the axis and the magnitude', JSON.stringify(M.axisStuckRefusal(zDead, 'mg')), '{"reason":"axis-stuck","stuckAxes":["z"],"medianG":0.849}');
+      T.eq('CONTROL · a live stream is not refused', M.axisStuckRefusal(alive, 'mg'), null);
+      T.eq('CONTROL · stuck axes that lie across a full 1 g are not refused', M.axisStuckRefusal(across, 'mg'), null);
+      /* The same probe written in g. With no unit the rows would read as g, so the guard decides. */
+      var zDeadG = mk(N, live(600), live(600), dead(0)).map(function (r) {
+        return { tMs: r.tMs, x: r.x / 1000, y: r.y / 1000, z: r.z / 1000 };
+      });
+      T.eq('no unit gives no magnitude, so this refusal does not answer', [M.axisStuckRefusal(zDead, null), M.axisStuckRefusal(zDeadG, null), M.axisStuckRefusal(zDeadG, '')].join(','), ',,');
+      T.eq('CONTROL · the same rows with the unit g refuse', JSON.stringify(M.axisStuckRefusal(zDeadG, 'g')), '{"reason":"axis-stuck","stuckAxes":["z"],"medianG":0.849}');
+      /* The floor is 0.9 g and strict. X steps 899, 900, 901 so its median is 900 mg; then 898, 899, 900. */
+      var atFloor = mk(
+        300,
+        function (jit, i) {
+          return 899 + (i % 3);
+        },
+        dead(0),
+        dead(0)
+      );
+      var underFloor = mk(
+        300,
+        function (jit, i) {
+          return 898 + (i % 3);
+        },
+        dead(0),
+        dead(0)
+      );
+      T.eq('a median of exactly 0.9 g is not under the floor', M.axisStuckRefusal(atFloor, 'mg'), null);
+      T.eq('…and 0.899 g is', JSON.stringify(M.axisStuckRefusal(underFloor, 'mg')), '{"reason":"axis-stuck","stuckAxes":["y","z"],"medianG":0.899}');
+
+      // ── the three consumers ──
+      var durSec = N / 26;
+      var T0 = zDead[0].tMs;
+      var pDead = M.bodyPosition(zDead, T0, durSec, 'mg');
+      T.eq('posture is refused with the reason and the axis', JSON.stringify([pDead.hasData, pDead.reason, pDead.stuckAxes, pDead.medianG, pDead.supineFrac]), '[false,"axis-stuck",["z"],0.849,null]');
+      var pLive = M.bodyPosition(alive, T0, durSec, 'mg');
+      T.eq('CONTROL · the live stream reads supine', [pLive.hasData, pLive.supineFrac, pLive.reason].join(','), 'true,1,');
+      var aDead = M.actigraphy(zDead, T0, durSec, 'mg');
+      T.eq('activity is refused the same way', JSON.stringify([aDead.hasData, aDead.reason, aDead.stuckAxes]), '[false,"axis-stuck",["z"]]');
+      T.eq('CONTROL · the live stream has activity epochs', M.actigraphy(alive, T0, durSec, 'mg').hasData, true);
+      var qDead = M.motionSQI(zDead, 'mg');
+      T.eq('quality is absent and the flag names why', JSON.stringify([qDead.conf, qDead.flags, qDead.stuckAxes]), '[null,["axis-stuck"],["z"]]');
+      T.ok('CONTROL · the live stream keeps a measured quality', M.motionSQI(alive, 'mg').conf > 0.9);
+
+      // ── end to end: the row's own witness was an `upright` event at full quality ──
+      var exDead = M.buildNodeExport(M.compute({ acc: zDead }), {});
+      var exLive = M.buildNodeExport(M.compute({ acc: alive }), {});
+      var postures = function (ex) {
+        return (ex.ganglior_events || [])
+          .filter(function (e) {
+            return e.impulse === 'posture_change';
+          })
+          .map(function (e) {
+            return e.meta && e.meta.position;
+          })
+          .join(',');
+      };
+      T.eq('the dead-axis night exports no posture event', postures(exDead), '');
+      T.eq('CONTROL · the live night exports its supine event', postures(exLive), 'supine');
+      T.eq('the exported quality is null with its reason', JSON.stringify([exDead.motion.sqi, exDead.motion.sqiReason]), '[null,"axis-stuck"]');
+    });
+
     group('MotionDex §7 — the device counter is disciplined by the host column, or it says why not', 'motiondex-dsp · clock · host-axis · absence', function (T) {
       var M = env.MOTIONDSP || (env.MotionDex && env.MotionDex._bare);
       var X = env.MotionDex;
