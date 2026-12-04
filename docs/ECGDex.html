@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="49cc19355b79" data-compute-hash="ecaff8596fa1">
+<html lang="en" data-manifest-hash="b926b047f36a" data-compute-hash="65a47a27ba54">
 <head>
 <!--
   ECGDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/YluzYSzOnZQemAhPOl4Gcj+PuiKDTc2xbW+i4bhHww=' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-2met35VZCYs0cawqzNgSb3ZWPozcTXllJUXxyINdYss=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7OT1do7dU5XXXgclGkJq90s3OxOyAIGLAGY0cSOc8S0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-D4aBRCBH3m+maFzlZWnK0WcnGUUCdd60ngnkPAWTIqI=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-Nr8XJDw+KFnbvGGqNWStEROIF2fCREq7WTXra1J+pWk=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-Rhj1IYU7V3cp/IDYKuvSshMo9QENnuWNeGmLLUjzq0s=' 'sha256-Tm/2IgfxZbWk6w+yIGtxAEq3vB+fiS+Z3tWezuN7fT0=' 'sha256-X8zUs0XMvO8neK98Wb8LRLo/f80DisUg4i8wa3yNOFc=' 'sha256-Z6usTyBc2vmm67RGP2CVMzynSCyTsNgljqXK/qIS2Z0=' 'sha256-amIv2heRHWP6vDXHbnvwLIyuiTh+wW5eEYgJkuAfpzM=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-g6tp7fxCd0NbF14ZM2WUkj7dbpfStP2YduvKYlXzkfU=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-w+K4SClv2KqkqS1q3YkYrs1abMotyr4n5k3ifd3W5es='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/IQqHi0smNNfl1X/Wr9Yw782sTA6bjHyU1bLu+WBeIk=' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7OT1do7dU5XXXgclGkJq90s3OxOyAIGLAGY0cSOc8S0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-D4aBRCBH3m+maFzlZWnK0WcnGUUCdd60ngnkPAWTIqI=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-Rhj1IYU7V3cp/IDYKuvSshMo9QENnuWNeGmLLUjzq0s=' 'sha256-Tm/2IgfxZbWk6w+yIGtxAEq3vB+fiS+Z3tWezuN7fT0=' 'sha256-X8zUs0XMvO8neK98Wb8LRLo/f80DisUg4i8wa3yNOFc=' 'sha256-Z6usTyBc2vmm67RGP2CVMzynSCyTsNgljqXK/qIS2Z0=' 'sha256-amIv2heRHWP6vDXHbnvwLIyuiTh+wW5eEYgJkuAfpzM=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-g6tp7fxCd0NbF14ZM2WUkj7dbpfStP2YduvKYlXzkfU=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-ie/vo/BYAzhZcHmcpCXzo85q+SVEY45IqcdKKLjLeIg=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-qH/dpSLcXgExEcDIMOEgTkPMXTU2KQpn8zoFZ40RvpQ=' 'sha256-w+K4SClv2KqkqS1q3YkYrs1abMotyr4n5k3ifd3W5es='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>ECGDex — Raw ECG Analyzer · v3.5.0</title>
@@ -19669,6 +19669,9 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
             ectopy: {
               pvc: r.morph.nPVC,
               pac: r.morph.nPAC,
+              // The two counts above are null when nothing was assessable, so the denominator travels.
+              beatsAssessed: r.morph.beatsAssessed,
+              beatsUnassessed: r.morph.beatsUnassessed,
               pvcBurdenPct: r.morph.pvcBurden,
               pacBurdenPct: r.morph.pacBurden,
               couplets: r.morph.couplets,
@@ -19700,6 +19703,10 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
                     qt: r.morph.delin.qt,
                     qtcBazett: r.morph.delin.qtcBazett,
                     qtcFridericia: r.morph.delin.qtcFrid,
+                    // Why the three above read null: 't-wave-absent', 't-end-saturated',
+                    // 'qrs-implausible' or 'no-median-beat'. Null when they stand.
+                    qtWithheldReason: r.morph.delin.qtReason,
+                    tWaveResolved: r.morph.delin.tPresent,
                     // The beats the median template was built from: a QT off 8 beats reads like one off 808 otherwise.
                     nBeats: r.morph.medianBeat && r.morph.medianBeat.nUsed != null ? r.morph.medianBeat.nUsed : null,
                     pr: r.morph.delin.pr,
@@ -25477,8 +25484,10 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
       medW: medW != null ? +medW.toFixed(0) : null,
       widthsPlausible: wPlausible.length,
       corrMeasured: corr.reduce((c, v) => c + (v != null ? 1 : 0), 0),
-      nPVC: nV,
-      nPAC: nS,
+      /* ∅ A count over nothing assessed is not 0. The burdens below already refuse, and these
+         two raw counts travelled past that refusal into the export and onto three tiles. */
+      nPVC: nAssessed > 0 ? nV : null,
+      nPAC: nAssessed > 0 ? nS : null,
       /* ∅ A burden is a rate over the beats that were ASSESSED. Dividing by every beat counted the
          unclassifiable ones in the denominator while they could never appear in the numerator, so
          each one strictly diluted the burden — and these figures drive severity bands at 0.5 % and
@@ -25709,6 +25718,8 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
         baseline: null,
         qrsDur: null,
         qrsSaturated: false,
+        tPresent: false, // never searched — no median beat to delineate
+        qtReason: 'no-median-beat',
         prSaturated: false, // never searched — no median beat to delineate
         qt: null,
         qtcBazett: null,
@@ -25787,6 +25798,8 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
         qrsDur: null,
         qrsSaturated: qrsSaturated,
         qtSaturated: null, // never assessed — we withhold before reaching T-end delineation
+        tPresent: null, // never assessed — the T window is never searched
+        qtReason: 'qrs-implausible',
         prSaturated: null, // never assessed — we withhold before reaching the P window
         qt: null,
         qtcBazett: null,
@@ -25814,6 +25827,22 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
       }
     }
     const Tamp = beat[Tpk] - B;
+    /* ∅ — THE T SEARCH ALWAYS RETURNS A PEAK, SO A FLAT ST-T PUBLISHED A QT.
+       The loop above takes the largest absolute deviation from baseline inside a fixed window, so a
+       dead or saturated repolarisation stretch still yields a `Tpk` and a `Tamp` of a few µV.
+       `qtSaturated` asks three questions about the TANGENT and none about the WAVE, so a median beat
+       with no T wave published a QT and a Bazett QTc, and the tile graded it `ok` under 450 ms.
+       The P path beside this one already carries the test this one lacked: `pPresent` holds the
+       amplitude against a floor and against a share of the QRS peak. T gets the same two halves.
+       The floor is the median beat's OWN baseline noise, over the same early window the baseline
+       came from, so no outside number enters here: a deviation under 3 sd of that noise is noise.
+       The share is the 4 % the P test uses. A T wave stands taller than a P wave, so the P share is
+       a FLOOR for T and not a threshold tuned to any corpus. */
+    const _bN = Math.round(0.05 * fs);
+    let _bVar = 0;
+    for (let i = 0; i < _bN; i++) _bVar += (beat[i] - B) * (beat[i] - B);
+    const bNoise = Math.sqrt(_bVar / Math.max(1, _bN));
+    const tPresent = Math.abs(Tamp) > 3 * bNoise && Math.abs(Tamp) > 0.04 * qrsPk;
     // T-end via tangent method: steepest slope after Tpk, extrapolate to baseline
     let Tend = Tpk,
       steep = 0,
@@ -25842,6 +25871,8 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
       steep === 0 || // no repolarisation downslope inside the search window at all
       _tRaw >= _tEdge || // tangent extrapolates past the window → clamped to the edge
       Tpk >= te; // T peak itself sits on the truncated search boundary
+    // One named reason for every withheld QT, so each explaining surface prints the same cause.
+    const qtReason = qtSaturated ? 't-end-saturated' : tPresent ? null : 't-wave-absent';
     const qt = ms(Tend - Qon);
     const rrS = mb.medRR / 1000;
     const qtcB = rrS > 0 ? qt / Math.sqrt(rrS) : null; // Bazett
@@ -25898,10 +25929,12 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
       qrsDur: +qrsDur.toFixed(0),
       qrsSaturated: qrsSaturated,
       qtSaturated: qtSaturated,
+      tPresent, // did the T clear the beat's own noise and the P-wave share of the QRS peak?
+      qtReason, // why QT and QTc read null, and null when they stand
       prSaturated: prSaturated, // the P-onset walk reached the window edge — PR withheld
-      qt: qtSaturated ? null : +qt.toFixed(0),
-      qtcBazett: qtSaturated || qtcB == null ? null : +qtcB.toFixed(0),
-      qtcFrid: qtSaturated || qtcF == null ? null : +qtcF.toFixed(0),
+      qt: qtReason != null ? null : +qt.toFixed(0),
+      qtcBazett: qtReason != null || qtcB == null ? null : +qtcB.toFixed(0),
+      qtcFrid: qtReason != null || qtcF == null ? null : +qtcF.toFixed(0),
       pr: pPresent && !prSaturated ? +pr.toFixed(0) : null,
       st: +st.toFixed(0),
       Ramp: +Ramp.toFixed(0),
@@ -28947,13 +28980,19 @@ self.onmessage = async (e) => {
     if (r.morph) {
       personalized.push({
         l: 'Ectopy',
-        v: r.morph.nPVC + r.morph.nPAC,
-        /* ∅ a null burden printed `null%` and graded `ok`, because `null < 0.5` is true */
-        sub: pv(r.morph.ectopyBurden, '%') + ' · ' + r.morph.nPVC + 'V/' + r.morph.nPAC + 'S',
+        /* ∅ a null burden printed `null%` and graded `ok`, because `null < 0.5` is true. Each count
+           is null over zero assessed beats, and `null + null` reads 0, so the sum asks first. */
+        v: r.morph.nPVC == null || r.morph.nPAC == null ? '—' : r.morph.nPVC + r.morph.nPAC,
+        sub: pv(r.morph.ectopyBurden, '%') + ' · ' + pv(r.morph.nPVC) + 'V/' + pv(r.morph.nPAC) + 'S · ' + pv(r.morph.beatsAssessed) + ' assessed',
         s: scLo(r.morph.ectopyBurden, 0.5, 3)
       });
       const qtc = r.morph.delin.valid ? r.morph.delin.qtcBazett : null;
-      personalized.push({ l: 'QTc', v: qtc == null ? '—' : qtc, sub: r.morph.delin.valid ? 'ms · Bazett' : 'withheld', s: qtc == null ? 'neutral' : qtc > 470 ? 'bad' : qtc > 450 ? 'warn' : 'ok' });
+      personalized.push({
+        l: 'QTc',
+        v: qtc == null ? '—' : qtc,
+        sub: qtc == null ? (qtWhy(r.morph.delin) ? 'withheld: ' + qtWhy(r.morph.delin) : 'withheld') : 'ms · Bazett',
+        s: qtc == null ? 'neutral' : qtc > 470 ? 'bad' : qtc > 450 ? 'warn' : 'ok'
+      });
       const af = r.morph.af.verdict;
       personalized.push({
         l: 'AF Screen',
@@ -29311,6 +29350,16 @@ self.onmessage = async (e) => {
      return-to-baseline walk reaches its window edge. The export publishes the flag; the page printed
      the width beside a grade with no word about it. */
   const qrsSatNote = (d) => (d && d.qrsSaturated ? ' · saturated: the baseline walk reached its window edge' : '');
+  /* One table for the four reasons `delineate` gives for a null QT, so each surface that explains the
+     refusal prints the same cause. A reason this table does not know prints its own key. */
+  const QT_WHY = {
+    't-wave-absent': 'no T wave cleared the beat noise and the QRS share',
+    't-end-saturated': 'the T-end tangent reached its window edge',
+    'qrs-implausible': 'the QRS width was implausible, so the T window went unsearched',
+    'no-median-beat': 'no median beat was built'
+  };
+  const qtWhy = (d) => (d && d.qtReason ? QT_WHY[d.qtReason] || d.qtReason : '');
+  const qtWhyNote = (d) => (qtWhy(d) ? ' · withheld: ' + qtWhy(d) : '');
   function renderMorph(r) {
     const m = r.morph;
     if (!m) {
@@ -29324,7 +29373,7 @@ self.onmessage = async (e) => {
     if (delinOK && m.medianBeat && m.medianBeat.valid) {
       $('medianBeatBody').innerHTML = UI.medianBeatChart(m.medianBeat, d);
       $('medianBeatStats').innerHTML =
-        `median of <b>${m.medianBeat.nUsed}</b> normal beats · R <b>${d.Ramp}</b>µV · T <b>${d.Tamp}</b>µV${d.pPresent ? ` · P <b>${d.Pamp}</b>µV` : ' · P not resolved'}`;
+        `median of <b>${m.medianBeat.nUsed}</b> normal beats · R <b>${d.Ramp}</b>µV${d.tPresent ? ` · T <b>${d.Tamp}</b>µV` : ' · T not resolved'}${d.pPresent ? ` · P <b>${d.Pamp}</b>µV` : ' · P not resolved'}`;
     } else {
       $('medianBeatBody').innerHTML =
         `<div class="q-note" style="padding:24px 8px;text-align:center">⚠ Median beat could not be built — too few clean, well-aligned normal beats in this recording. Interval delineation (QRS/QT/QTc/PR/ST) is withheld rather than reported as unreliable values.</div>`;
@@ -29334,11 +29383,12 @@ self.onmessage = async (e) => {
     // ectopy / rhythm summary cards
     const eb = (label, val, sub, sev) =>
       `<div class="q-stat">${typeof evBadge === 'function' ? evBadge(label) : ''}<div class="q-val ${sev}">${val}</div><div class="q-lbl">${label}</div><div class="q-sub">${sub}</div></div>`;
-    const pvcSev = m.pvcBurden < 0.5 ? 'ok' : m.pvcBurden < 3 ? 'warn' : 'bad';
-    const pacSev = m.pacBurden < 0.5 ? 'ok' : m.pacBurden < 3 ? 'warn' : 'bad';
+    const pvcSev = scLo(m.pvcBurden, 0.5, 3);
+    const pacSev = scLo(m.pacBurden, 0.5, 3);
+    const assessedSub = ' · ' + pv(m.beatsAssessed) + ' of ' + pv(m.beatsAssessed + m.beatsUnassessed) + ' beats assessed';
     $('ectopyBody').innerHTML = `<div class="q-grid">
-      ${eb('PVCs (V)', m.nPVC, m.pvcBurden + '% burden', pvcSev)}
-      ${eb('PACs (S)', m.nPAC, m.pacBurden + '% burden', pacSev)}
+      ${eb('PVCs (V)', pv(m.nPVC), pv(m.pvcBurden, '% burden') + assessedSub, pvcSev)}
+      ${eb('PACs (S)', pv(m.nPAC), pv(m.pacBurden, '% burden') + assessedSub, pacSev)}
       ${eb('Couplets', m.couplets, m.runsGE3 + ' run(s) ≥3', m.runsGE3 > 0 ? 'bad' : m.couplets > 0 ? 'warn' : 'ok')}
       ${eb('Bigeminy', m.bigeminyCycles, 'N-V cycles', m.bigeminyCycles > 3 ? 'warn' : 'ok')}
     </div>
@@ -29355,9 +29405,9 @@ self.onmessage = async (e) => {
     const intervalsRows = delinOK
       ? `
       ${cell('QRS duration', d.qrsDur, 'ms', '&lt;110', qrsSev, 'Ventricular depolarisation width' + qrsSatNote(d))}
-      ${cell('QT', d.qt, 'ms', '—', 'neutral', 'Q-onset → T-end (tangent)')}
-      ${cell('QTc (Bazett)', d.qtcBazett, 'ms', '&lt;450 M / &lt;460 F', qtcSev, 'Rate-corrected QT')}
-      ${cell('QTc (Fridericia)', d.qtcFrid, 'ms', '&lt;450', !delinOK || d.qtcFrid == null ? 'neutral' : d.qtcFrid > 460 ? 'warn' : 'ok', 'Less rate-biased')}
+      ${cell('QT', d.qt, 'ms', '—', 'neutral', 'Q-onset → T-end (tangent)' + qtWhyNote(d))}
+      ${cell('QTc (Bazett)', d.qtcBazett, 'ms', '&lt;450 M / &lt;460 F', qtcSev, 'Rate-corrected QT' + qtWhyNote(d))}
+      ${cell('QTc (Fridericia)', d.qtcFrid, 'ms', '&lt;450', !delinOK || d.qtcFrid == null ? 'neutral' : d.qtcFrid > 460 ? 'warn' : 'ok', 'Less rate-biased' + qtWhyNote(d))}
       ${cell('PR', d.pr, 'ms', '120–200', prSev, d.pPresent ? 'P-onset → QRS-onset' : 'P-wave not resolved @130 Hz')}
       ${cell('ST level', d.st, 'µV', '±100', 'neutral', 'At J+60 ms vs baseline')}`
       : `<tr><td colspan="5" style="color:var(--text3);font-family:Inter,sans-serif;padding:14px">Intervals withheld — no valid median beat (insufficient clean, aligned normal beats).</td></tr>`;
@@ -30374,24 +30424,31 @@ self.onmessage = async (e) => {
       ...(r.morph
         ? [
             ['— Morphology / Rhythm —', '', '', '', 'neutral', 'single lead @130 Hz · directional trends, not 12-lead'],
-            ['PVCs (V)', r.morph.nPVC, 'beats', '—', r.morph.pvcBurden < 0.5 ? 'ok' : r.morph.pvcBurden < 3 ? 'warn' : 'bad', r.morph.pvcBurden + '% burden · wide/early + compensatory pause'],
-            ['PACs (S)', r.morph.nPAC, 'beats', '—', r.morph.pacBurden < 0.5 ? 'ok' : r.morph.pacBurden < 3 ? 'warn' : 'bad', r.morph.pacBurden + '% burden · narrow/early'],
+            [
+              'PVCs (V)',
+              r.morph.nPVC,
+              'beats',
+              '—',
+              scLo(r.morph.pvcBurden, 0.5, 3),
+              pv(r.morph.pvcBurden, '% burden') + ' over ' + pv(r.morph.beatsAssessed) + ' assessed beats · wide/early + compensatory pause'
+            ],
+            ['PACs (S)', r.morph.nPAC, 'beats', '—', scLo(r.morph.pacBurden, 0.5, 3), pv(r.morph.pacBurden, '% burden') + ' over ' + pv(r.morph.beatsAssessed) + ' assessed beats · narrow/early'],
             ['Couplets', r.morph.couplets, 'count', '0', r.morph.couplets > 0 ? 'warn' : 'ok', 'Consecutive PVC pairs'],
             ['Ventr. runs ≥3', r.morph.runsGE3, 'count', '0', r.morph.runsGE3 > 0 ? 'bad' : 'ok', 'NSVT flag — review if >0'],
             ['Bigeminy', r.morph.bigeminyCycles, 'cycles', '—', 'neutral', 'N-V alternation'],
             ...(D.valid
               ? [
                   ['QRS duration', D.qrsDur, 'ms', '<110', D.qrsDur > 120 ? 'bad' : D.qrsDur > 110 ? 'warn' : 'ok', 'Ventricular depolarisation width' + qrsSatNote(D)],
-                  ['QT', D.qt, 'ms', '—', 'neutral', 'Q-onset → T-end (tangent)'],
+                  ['QT', D.qt, 'ms', '—', 'neutral', 'Q-onset → T-end (tangent)' + qtWhyNote(D)],
                   [
                     'QTc (Bazett)',
                     D.qtcBazett == null ? '—' : D.qtcBazett,
                     'ms',
                     '<450M/460F',
                     D.qtcBazett == null ? 'neutral' : D.qtcBazett > 470 ? 'bad' : D.qtcBazett > 450 ? 'warn' : 'ok',
-                    'Rate-corrected QT'
+                    'Rate-corrected QT' + qtWhyNote(D)
                   ],
-                  ['QTc (Fridericia)', D.qtcFrid == null ? '—' : D.qtcFrid, 'ms', '<450', D.qtcFrid == null ? 'neutral' : D.qtcFrid > 460 ? 'warn' : 'ok', 'Less rate-biased'],
+                  ['QTc (Fridericia)', D.qtcFrid == null ? '—' : D.qtcFrid, 'ms', '<450', D.qtcFrid == null ? 'neutral' : D.qtcFrid > 460 ? 'warn' : 'ok', 'Less rate-biased' + qtWhyNote(D)],
                   [
                     'PR interval',
                     D.pr == null ? '—' : D.pr,

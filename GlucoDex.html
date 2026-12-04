@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="f25db247d708" data-compute-hash="0251e8fa56bd">
+<html lang="en" data-manifest-hash="dfabcd3f68eb" data-compute-hash="4dbf7fd342d7">
 <head>
 <!--
   GlucoDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-6RZ3ZzRqw4wX4SvqBR5gDc2OhqAgAqHtJGO0ZqpzmUQ=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-Cv0u2I9YwZm5jvAom4gFQfIMWPy64JRPiXEm2o7elJ4=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-Rhj1IYU7V3cp/IDYKuvSshMo9QENnuWNeGmLLUjzq0s=' 'sha256-VzC9IAIvP9bhIxe9tN1w9xBzq+PJVFtpJH/Bo8iUuHo=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-e3lYbSaQ1c4d3RrcThac0ONV7kOgx7c985GJvMrRvAI=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-lVuAqN73Yf2GxGbC5Lsk1x8xQiRwpPAvjppKPhhEgJw=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-tSeCVQx6oJfKtMgFXQLRhGxe0ZPmW6Hyhu3C5XTWfBc='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-Cv0u2I9YwZm5jvAom4gFQfIMWPy64JRPiXEm2o7elJ4=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-Rhj1IYU7V3cp/IDYKuvSshMo9QENnuWNeGmLLUjzq0s=' 'sha256-WrCxR/5DoMcuF2FoBr12iDeI89gbMX6tu/1xduUjFuc=' 'sha256-WsI2um4NVW951qRn4DcRgBn1UhZ2TJOu5qaf3xgHhc0=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-e3lYbSaQ1c4d3RrcThac0ONV7kOgx7c985GJvMrRvAI=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-lVuAqN73Yf2GxGbC5Lsk1x8xQiRwpPAvjppKPhhEgJw=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-tSeCVQx6oJfKtMgFXQLRhGxe0ZPmW6Hyhu3C5XTWfBc='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>GlucoDex — Continuous Glucose Analyzer · v3.5.0</title>
@@ -8553,6 +8553,38 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     if (lo === hi) return sorted[lo];
     return sorted[lo] + (sorted[hi] - sorted[lo]) * (i - lo);
   }
+  /* §∅ — a percentile over a population that holds censored cells (Residue
+     `2026-12-02-glucodex-p10-stays-numeric-under-censored-lows`). A `Low` cell lies below every
+     numeric reading and a `High` cell above every one, so they rank at the two ends of the
+     population even though they carry no value. The rank runs over all of them; a percentile
+     whose interpolation touches a censored cell is unknowable and reads `null`. With no censored
+     cell this is `quantile` exactly. */
+  function censoredQuantile(sorted, nBelow, nAbove, q) {
+    if (!nBelow && !nAbove) return quantile(sorted, q);
+    if (!sorted.length) return null;
+    const N = nBelow + sorted.length + nAbove;
+    const i = (N - 1) * q,
+      lo = Math.floor(i),
+      hi = Math.ceil(i);
+    if (lo < nBelow || hi > nBelow + sorted.length - 1) return null;
+    const a = sorted[lo - nBelow],
+      b = sorted[hi - nBelow];
+    return lo === hi ? a : a + (b - a) * (i - lo);
+  }
+  /* The keys of a percentile set that the censored ends refused, each under the end that refused
+     it. `qs` maps a key to its quantile. `null` when no censored cell exists or none reached a rank. */
+  function _pctRefused(qs, nNum, nBelow, nAbove) {
+    if ((!nBelow && !nAbove) || !nNum) return null;
+    const N = nBelow + nNum + nAbove;
+    const below = [],
+      above = [];
+    for (const k of Object.keys(qs)) {
+      const i = (N - 1) * qs[k];
+      if (Math.floor(i) < nBelow) below.push(k);
+      else if (Math.ceil(i) > nBelow + nNum - 1) above.push(k);
+    }
+    return below.length || above.length ? { below, above, reason: 'censored-rank' } : null;
+  }
   function median(a) {
     const s = [...a].filter(isFinite).sort((x, y) => x - y);
     return quantile(s, 0.5);
@@ -9698,6 +9730,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
         median: null,
         p75: null,
         p90: null,
+        pctRefused: null,
         tir: { tbr2: null, tbr1: null, tir: null, tar1: null, tar2: null },
         tirN: { tbr2: 0, tbr1: 0, tir: 0, tar1: 0, tar2: 0 },
         n: 0,
@@ -9739,6 +9772,9 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       nTir = n + nBelow + nAbove;
     const pct = (x) => +((x / nTir) * 100).toFixed(1);
     const sorted = [...vals].sort((a, b) => a - b);
+    const PQ = { p10: 0.1, p25: 0.25, median: 0.5, p75: 0.75, p90: 0.9 };
+    const pcts = {};
+    for (const k of Object.keys(PQ)) pcts[k] = round(censoredQuantile(sorted, nBelow, nAbove, PQ[k]), 0);
     return {
       mean: round(m, 0),
       sd: round(sd, 0),
@@ -9748,11 +9784,8 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       titr: pct(tight),
       min: nBelow ? null : round(sorted[0], 0),
       max: nAbove ? null : round(sorted[sorted.length - 1], 0),
-      p10: round(quantile(sorted, 0.1), 0),
-      p25: round(quantile(sorted, 0.25), 0),
-      median: round(quantile(sorted, 0.5), 0),
-      p75: round(quantile(sorted, 0.75), 0),
-      p90: round(quantile(sorted, 0.9), 0),
+      ...pcts,
+      pctRefused: _pctRefused(PQ, sorted.length, nBelow, nAbove),
       tir: { tbr2: pct(tbr2), tbr1: pct(tbr1), tir: pct(tir), tar1: pct(tar1), tar2: pct(tar2) },
       tirN: { tbr2, tbr1, tir, tar1, tar2 },
       n,
@@ -10140,7 +10173,20 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
 
   // ─── hypo⟷QTc: the app reads a prolonged QTc beside the night's lows ───
   //     `hypos` is null when the rate was refused: no episode was looked for, so nothing is clear.
-  function hypoQtcRead(hypos, qtc, qtcBorderline, qtcLong, sex) {
+  /* §∅ (Tern batch 134 F2) — `scope` is optional and last, so a caller that passes nothing keeps the
+     earlier text byte for byte. It carries WHY the caller holds no episode list, and whether the list
+     it does hold was scoped to the ECG night. Without it every refusal printed the cadence reason, so
+     an ECG export with no duration read as "no measured cadence" — a reason that was not the one. */
+  function hypoQtcRead(hypos, qtc, qtcBorderline, qtcLong, sex, scope) {
+    const scopeReason = (scope && scope.reason) || null;
+    const noCount =
+      scopeReason === 'ecg-span-unknown'
+        ? 'the nocturnal hypos could not be scoped to the ECG night (the ECG export declares no duration)'
+        : scopeReason === 'ecg-start-absent'
+          ? 'the nocturnal hypos could not be scoped to the ECG night (the ECG export carries no start timestamp)'
+          : 'the nocturnal hypos could not be counted (no measured cadence)';
+    const scoped = !!scope && scopeReason == null;
+    const window_ = scoped ? 'on the ECG night' : 'this period';
     const qtcProlonged = qtc != null && qtc > qtcBorderline;
     const nNocturnalHypo = hypos ? hypos.length : null;
     // an episode that left the sensor range has no nadir, so the night has no minimum either
@@ -10170,17 +10216,20 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
           qtcBorderline +
           ' ms for ' +
           (sex === 'F' ? 'F' : 'M') +
-          (nNocturnalHypo == null ? ') and the nocturnal hypos could not be counted (no measured cadence)' : ') but no nocturnal hypos were measured this period') +
+          (nNocturnalHypo == null ? ') and ' + noCount : ') but no nocturnal hypos were measured ' + window_) +
           ' — repolarisation watch, not a glucose-linked flag.';
       } else if (nNocturnalHypo > 0) {
         hypoQtcRisk = 'hypo-only';
         hypoQtcNote =
-          'Nocturnal hypos present but QTc (' + qtc + ' ms) is within range — no repolarisation amplification seen on this (possibly different) night. Keep aligned-night data to watch the pair.';
+          'Nocturnal hypos present but QTc (' +
+          qtc +
+          ' ms) is within range — no repolarisation amplification seen ' +
+          (scoped ? 'on the ECG night. The pair is watched on the same night.' : 'on this (possibly different) night. Keep aligned-night data to watch the pair.');
       } else if (nNocturnalHypo == null) {
-        hypoQtcNote = 'QTc ' + qtc + ' ms within range. The nocturnal hypos could not be counted (no measured cadence), so the hypo⟷QTc pattern is not assessed.';
+        hypoQtcNote = 'QTc ' + qtc + ' ms within range. ' + noCount.charAt(0).toUpperCase() + noCount.slice(1) + ', so the hypo⟷QTc pattern is not assessed.';
       } else {
         hypoQtcRisk = 'clear';
-        hypoQtcNote = 'QTc ' + qtc + ' ms within range and no nocturnal hypos — the hypo⟷QTc arrhythmic pattern is absent.';
+        hypoQtcNote = 'QTc ' + qtc + ' ms within range and no nocturnal hypos ' + (scoped ? 'on the ECG night' : 'this period') + ' — the hypo⟷QTc arrhythmic pattern is absent.';
       }
     }
     return { nNocturnalHypo, minNightGlucose, hypoQtcRisk, hypoQtcNote };
@@ -10303,29 +10352,39 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     // 48 half-hour bins across the 24h clock
     const NB = 48;
     const bins = /** @type {number[][]} */ (Array.from({ length: NB }, () => []));
+    /* §∅ — the censored cells of each bin rank at its ends (`censoredQuantile`), so a `Low` run at
+       03:00 nulls that bin's lower band instead of leaving the band on the numeric survivors. */
+    const cBelow = new Array(NB).fill(0),
+      cAbove = new Array(NB).fill(0);
     for (let i = 0; i < c.N; i++) {
-      if (!_ana(c, i)) continue;
       const h = hourOf(c.gT[i]);
       const b = Math.min(NB - 1, Math.floor(h * 2));
+      const cen = _censoredIn(c, [i]);
+      cBelow[b] += cen.below;
+      cAbove[b] += cen.above;
+      if (!_ana(c, i)) continue;
       bins[b].push(c.gV[i]);
     }
+    const AQ = { p10: 0.1, p25: 0.25, p50: 0.5, p75: 0.75, p90: 0.9 };
     const hourly = bins.map((arr, b) => {
-      if (arr.length < 2) return { h: b / 2, n: arr.length, p10: null, p25: null, p50: null, p75: null, p90: null };
+      const nB = cBelow[b],
+        nA = cAbove[b];
+      const cen = nB || nA ? { nBelow: nB, nAbove: nA } : {};
+      if (arr.length < 2) return { h: b / 2, n: arr.length, ...cen, p10: null, p25: null, p50: null, p75: null, p90: null };
       const s = arr.sort((a, b) => a - b);
-      return {
-        h: b / 2,
-        n: arr.length,
-        p10: round(quantile(s, 0.1), 0),
-        p25: round(quantile(s, 0.25), 0),
-        p50: round(quantile(s, 0.5), 0),
-        p75: round(quantile(s, 0.75), 0),
-        p90: round(quantile(s, 0.9), 0)
-      };
+      const row = /** @type {Record<string, any>} */ ({ h: b / 2, n: arr.length, ...cen });
+      for (const k of Object.keys(AQ)) row[k] = round(censoredQuantile(s, nB, nA, AQ[k]), 0);
+      const ref = _pctRefused(AQ, s.length, nB, nA);
+      if (ref) row.pctRefused = ref;
+      return row;
     });
     return hourly;
   }
 
-  function perDay(c) {
+  /* §∅ — `refused` (optional) collects each day the floor drops, with its measured count and the
+     reason (Residue `2026-12-03-glucodex-cross-window-has-no-count-of-refused-days`). Reduced
+     coverage annotates: the window keeps the days it can describe, and names the ones it cannot. */
+  function perDay(c, refused) {
     const days = byDay(c);
     const out = [];
     for (const [k, cells] of days) {
@@ -10333,11 +10392,17 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       for (const i of cells) {
         if (_ana(c, i)) vals.push(c.gV[i]);
       }
-      if (vals.length < 6) continue;
+      if (vals.length < 6) {
+        if (refused) refused.push({ day: k, n: vals.length, reason: 'under-6-readings' });
+        continue;
+      }
       const cm = coreMetrics(vals, _censoredIn(c, cells));
       // §∅ — the day's count is its MEASURED readings; a day of fewer than 6 is skipped as before.
       const { tbr1, tbr2, tar1, tar2 } = cm.tir;
-      if (cm.n < 6 || tbr1 == null || tbr2 == null || tar1 == null || tar2 == null) continue;
+      if (cm.n < 6 || tbr1 == null || tbr2 == null || tar1 == null || tar2 == null) {
+        if (refused) refused.push({ day: k, n: cm.n, reason: cm.n < 6 ? 'under-6-readings' : 'no-tir' });
+        continue;
+      }
       out.push({
         day: k,
         startMs: c.gT[cells[0]],
@@ -10625,7 +10690,9 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     }
     progress && progress(84, 'AGP aggregation…');
     const hourly = agp(c);
-    const daily = perDay(c);
+    const dailyRefusedDays = [];
+    const daily = perDay(c, dailyRefusedDays);
+    const dailyRefused = { count: dailyRefusedDays.length, days: dailyRefusedDays };
     // §∅ — a rate we never measured yields no day count either; NaN would read as a number downstream.
     const activeDays = c.activeMin == null ? null : c.activeMin / 1440;
     const t = tierOf(activeDays, c.pctActive);
@@ -10722,6 +10789,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       excursions: exc,
       hourly,
       daily,
+      dailyRefused,
       TIR_CUT
     };
     /** @type {any} */ (r).events = buildEvents(r);
@@ -11242,6 +11310,8 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
         p25: r.p25,
         p75: r.p75,
         p90: r.p90,
+        // §∅ — the percentiles a censored Low/High end refused (null when none), so a null p10 names its cause.
+        pctRefused: r.pctRefused || null,
         min: r.min,
         max: r.max,
         timeInRanges: { tbr2_under54: r.tir.tbr2, tbr1_54to69: r.tir.tbr1, tir_70to180: r.tir.tir, tar1_181to250: r.tir.tar1, tar2_over250: r.tir.tar2 },
@@ -11419,6 +11489,12 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
                   hypoQtcRisk: f.morph.hypoQtcRisk,
                   nocturnalHypos: f.morph.nNocturnalHypo,
                   nadirMgdl: f.morph.minNightGlucose,
+                  /* §∅ F2 — `nocturnalHypos` above counts the ECG night only. The two lines below say what
+                     the scoping dropped and what it scoped by, so a consumer never reads the count as
+                     the whole record. A null is "not scoped", never "nothing dropped". */
+                  nocturnalHyposOutsideEcgNight: f.morph.nHyposOutsideEcgNight,
+                  nocturnalHyposUnstamped: f.morph.nHyposUnstamped,
+                  hypoScope: f.morph.hypoScopeReason == null ? f.morph.hypoScopeBasis : f.morph.hypoScopeReason,
                   qtcGlucoseTrend: f.morph.qtcTrend ? { nEpochs: f.morph.qtcTrend.n, pearsonR: f.morph.qtcTrend.r, qtcRangeMs: f.morph.qtcTrend.qtcRange, note: f.morph.qtcTrend.note } : null,
                   tWaveAlternans: f.morph.twa ? { uv: f.morph.twa.uv, abnormal: f.morph.twa.abnormal, note: f.morph.twa.note } : null,
                   trendAvailable: !!f.morph.trendAvailable,
@@ -11434,8 +11510,13 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
               note: 'directional insulin-resistance-risk band, recalibrated bands — NOT a diagnosis, no dosing advice'
             },
             concordance: f.concordance,
+            /* §∅ F1 — `nightOverlap` is the intersection of the CGM window and the ECG span; it is
+               `null`, with `alignmentReason`, when the ECG export declares no span to intersect. */
             nightOverlap: f.nightOverlap,
+            overlapMin: f.overlapMs == null ? null : Math.round(f.overlapMs / 60000),
+            ecgSpan: { startEpochMs: f.ecgStartMs, endEpochMs: f.ecgEndMs, basis: f.ecgSpanBasis },
             alignment: f.alignNote,
+            alignmentReason: f.alignReason,
             nightCV: f.nightCV,
             producerSide: {
               nocturnalGlucoseRisk: f.nocturnalGlucoseRisk,
@@ -11460,7 +11541,9 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
         cellsNote:
           'ONE entry per cell in time order; WARMUP cells dropped. tMs = absolute floating wall-clock ms (NOT reconstructed from a string); v = mg/dL; f = clean flag (0 OK · 2 gap-interp SHORT · 3 compression-low · 4 gap-interp LONG · 5 Low, below the sensor range · 6 High, above it). A consumer computing glucose statistics MUST exclude 3 and 4: flag 4 is a long gap (sensor change / dropout) where the value is straight-line interpolation the sensor never saw, and counting it inflates TIR/CV and any coverage figure derived from the cell count. Flags 5 and 6 carry v null: the time is measured and the value is not. Native cadence — no downsampling.',
         agpHourly: r.hourly,
-        perDay: r.daily
+        perDay: r.daily,
+        // §∅ — the days the per-day floor refused, with their count and reason; the window above omits them.
+        perDayRefused: r.dailyRefused || null
       },
       nutrition: r.nutrition
         ? {
@@ -11713,6 +11796,9 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
          `tools/regen-glucodex-goldens.mjs` carries both files for that reason, because a truthful
          `null` in a committed fixture still reds GATE C against the suite realm, which has them. */
       crossNight: r.daily && r.daily.length && global && global.GluCross && global.CrossNightEnvelope ? global.GluCross.crossNightBlock(r.daily) : null,
+      /* §∅ — reduced coverage annotates (owner ruling 2026-09-17). The envelope above sees only the
+         days that passed `perDay`'s floor; this names each day it refused, with its count and reason. */
+      crossNightRefused: r.dailyRefused || null,
       ganglior_events: events,
       reserved: { doc: 'Awaiting other fleet nodes; null until available.' }
     };
@@ -15475,6 +15561,33 @@ __require('glucodex-profile.js');
     return +(slopePerMin * 60).toFixed(4); // per hour
   }
 
+  /* §∅ (Tern batch 134 F1) — the ECG span, read from the export and never invented. `endEpochMs` is
+     the clock position of the last sample; `durSec` (`durationSec` on the older shape) is the declared
+     length, which bounds the end when the clock end is absent. The basis travels with the number, so a
+     reader can tell a measured end from a derived one, and an absent span stays absent. */
+  function ecgNightSpan(rec, startMs) {
+    const none = { endMs: /** @type {number|null} */ (null), basis: /** @type {string|null} */ (null) };
+    if (startMs == null || !rec) return none;
+    const endClock = rec.endEpochMs;
+    if (typeof endClock === 'number' && isFinite(endClock) && endClock >= startMs) return { endMs: endClock, basis: 'end-clock' };
+    const durSec = rec.durSec != null ? rec.durSec : rec.durationSec;
+    if (typeof durSec === 'number' && isFinite(durSec) && durSec > 0) return { endMs: startMs + durSec * 1000, basis: 'declared-duration' };
+    return none;
+  }
+
+  /* §∅ (Tern batch 134 F2) — the nocturnal episodes that intersect the ECG span, with the count this
+     scoping dropped. A refusal states WHY: no episode list at all, no ECG start, or no ECG span. An
+     episode with no stamps cannot be placed either, so it is counted on its own line. */
+  function ecgNightHypos(hypos, startMs, endMs) {
+    const refuse = (reason) => ({ hypos: /** @type {any[]|null} */ (null), nInEcgNight: null, nOutsideEcgNight: null, nUnstamped: null, reason });
+    if (hypos == null) return refuse('hypo-cadence-unmeasured');
+    if (startMs == null) return refuse('ecg-start-absent');
+    if (endMs == null) return refuse('ecg-span-unknown');
+    const stamped = hypos.filter((h) => h && typeof h.startMs === 'number' && typeof h.endMs === 'number');
+    const kept = stamped.filter((h) => h.endMs >= startMs && h.startMs <= endMs);
+    return { hypos: kept, nInEcgNight: kept.length, nOutsideEcgNight: stamped.length - kept.length, nUnstamped: hypos.length - stamped.length, reason: null };
+  }
+
   function computeFusion(r, json) {
     const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
     // ── pull autonomic-risk inputs (priority order, defensive across schema versions) ──
@@ -15493,6 +15606,14 @@ __require('glucodex-profile.js');
     const coupling = json.cardiorespiratory && json.cardiorespiratory.couplingStrength != null ? json.cardiorespiratory.couplingStrength : null;
     const cvhrIdx = json.apnea ? json.apnea.cvhrIndex : null;
     const ecgStartMs = (json.recording && json.recording.startEpochMs) || json.t0Ms || null;
+    /* §∅ (Tern batch 134 F1) — a night verdict needs a SPAN, so the end is read here, beside the
+       start, and every consumer below reads the same pair. `recording.endEpochMs` is the clock end the
+       producer read from the file; `durSec` is the declared LENGTH, which places a lower bound on the
+       end when the clock end is absent. With neither, the span is UNKNOWN: `null` and a named reason,
+       never a span this page invented. */
+    const ecgSpan = ecgNightSpan(json.recording, ecgStartMs);
+    const ecgEndMs = ecgSpan.endMs,
+      ecgSpanBasis = ecgSpan.basis;
 
     // ── ECG MORPHOLOGY (ECGDex 1.1+) — defensive across nestings ──
     const mInt = (json.morphology && json.morphology.intervals) || json.intervals || (json.nonlinear && json.nonlinear.intervals) || null;
@@ -15516,7 +15637,12 @@ __require('glucodex-profile.js');
     //   Nocturnal hypoglycemia prolongs QTc (sympathoadrenal surge + hypokalemia) and is
     //   implicated in the "dead-in-bed" arrhythmia. GlucoDex sees the hypos; ECGDex now
     //   exports QTc. The same-night coincidence is a cross-node signal neither sees alone.
-    const { nNocturnalHypo, minNightGlucose, hypoQtcRisk, hypoQtcNote } = DSP.hypoQtcRead(r.nocturnalHypo, qtc, qtcBorderline, qtcLong, sex);
+    /* §∅ (Tern batch 134 F2) — the read took EVERY night low of the whole CGM record, so a low from
+       a night 34 hours away raised the same-night hypo⟷QTc flag. The episodes are scoped to the ECG
+       span first, the dropped count is published, and an unscopable span sends its own reason into the
+       reader so the note never borrows the cadence refusal. */
+    const hypoScope = ecgNightHypos(r.nocturnalHypo, ecgStartMs, ecgEndMs);
+    const { nNocturnalHypo, minNightGlucose, hypoQtcRisk, hypoQtcNote } = DSP.hypoQtcRead(hypoScope.hypos, qtc, qtcBorderline, qtcLong, sex, hypoScope);
     const morph = mInt
       ? {
           qtc,
@@ -15531,7 +15657,11 @@ __require('glucodex-profile.js');
           hypoQtcRisk,
           hypoQtcNote,
           nNocturnalHypo,
-          minNightGlucose
+          minNightGlucose,
+          nHyposOutsideEcgNight: hypoScope.nOutsideEcgNight,
+          nHyposUnstamped: hypoScope.nUnstamped,
+          hypoScopeReason: hypoScope.reason,
+          hypoScopeBasis: hypoScope.reason == null ? ecgSpanBasis : null
         }
       : null;
 
@@ -15673,20 +15803,41 @@ __require('glucodex-profile.js');
     let concordance = autoRisk == null ? 'autonomic-input-missing' : autoHigh === glyHigh ? (autoHigh ? 'concordant-elevated' : 'concordant-low') : 'discordant';
 
     // ── night alignment honesty ──
-    let nightOverlap = false,
-      alignNote;
+    let nightOverlap = /** @type {boolean|null} */ (null),
+      alignNote,
+      alignReason = /** @type {string|null} */ (null),
+      overlapMs = /** @type {number|null} */ (null);
     if (ecgStartMs) {
       /* §5 — NO local-clock midnight on this path. `new Date(ecgStartMs).setHours(0, 0, 0, 0)` stood
          here and was never read: on a floating `tMs` it means midnight in the VIEWER's zone, so the
          moment the next edit reached for it the "same calendar night?" verdict would differ by whole
          hours between two people opening one export, while the date printed below stays UTC. The
          overlap test needs no midnight — it bounds the CGM window against `ecgStartMs` in floating ms. */
-      // does GlucoDex cover that calendar night?
-      nightOverlap = r.series.gT[0] <= ecgStartMs + 86400000 && r.series.gT[r.series.N - 1] >= ecgStartMs - 43200000;
-      alignNote = nightOverlap
-        ? 'ECG night (' + new Date(ecgStartMs).toLocaleDateString(undefined, { timeZone: 'UTC' }) + ') overlaps the CGM window — aligned by shared wall-clock.'
-        : 'ECG and CGM appear to be different nights — comparing typical-night profiles, not the same night (directional).';
-    } else alignNote = 'ECG export carries no start timestamp — comparing typical-night profiles.';
+      /* §∅ F1 — `gT[0] <= ecgStartMs + 24 h && gT[N-1] >= ecgStartMs − 12 h` was a 60-hour BAND, not an
+         overlap: a CGM window that ENDS twelve hours before the ECG begins satisfies both halves, and
+         the page printed "Aligned night" over two records that share no second. The verdict is now the
+         intersection of the two spans, and it refuses when the ECG span is unknown. */
+      if (ecgEndMs == null) {
+        alignReason = 'ecg-span-unknown';
+        alignNote = 'ECG export declares neither an end timestamp nor a duration, so its overlap with the CGM window is not measured — comparing typical-night profiles (directional).';
+      } else {
+        const cgmStartMs = r.series.gT[0],
+          cgmEndMs = r.series.gT[r.series.N - 1];
+        overlapMs = Math.min(cgmEndMs, ecgEndMs) - Math.max(cgmStartMs, ecgStartMs);
+        nightOverlap = overlapMs > 0;
+        alignNote = nightOverlap
+          ? 'ECG night (' +
+            new Date(ecgStartMs).toLocaleDateString(undefined, { timeZone: 'UTC' }) +
+            ') overlaps the CGM window by ' +
+            Math.round(overlapMs / 60000) +
+            ' min — aligned by shared wall-clock' +
+            (ecgSpanBasis === 'declared-duration' ? ', the ECG end read from its declared duration.' : '.')
+          : 'ECG and CGM appear to be different nights — comparing typical-night profiles, not the same night (directional).';
+      }
+    } else {
+      alignReason = 'ecg-start-absent';
+      alignNote = 'ECG export carries no start timestamp — comparing typical-night profiles.';
+    }
 
     // overnight glucose variability (00:00–06:00) as the GlucoDex-measured night signal.
     // DEEP-AUDIT §5: long-gap cells are interpolation — an overnight dropout must not be read as "measured".
@@ -15722,14 +15873,25 @@ __require('glucodex-profile.js');
     if (nocturnalGlucoseRisk != null) {
       events.push({ t: t0, tMs: t0ms, impulse: 'nocturnal_glucose_risk', node: 'GlucoDex', conf, meta: { value: nocturnalGlucoseRisk, nightCV } });
     }
-    if (morph && morph.hypoQtcRisk === 'elevated') {
+    /* §∅ (Tern batch 134 F3) — the impulse shipped at conf 0.95 beside `nightOverlap: false`, and it
+       carried no overlap field of its own, so a consumer read a same-night arrhythmic coincidence off
+       two records from different nights. The pattern IS a same-night claim: it is raised only when the
+       two spans intersect, and the event states the overlap it rests on. */
+    if (morph && morph.hypoQtcRisk === 'elevated' && nightOverlap === true) {
       events.push({
         t: t0,
         tMs: t0ms,
         impulse: 'hypo_qtc_arrhythmia_risk',
         node: 'GlucoDex',
         conf: +Math.min(0.95, conf + 0.05).toFixed(2),
-        meta: { qtcMs: morph.qtc, nocturnalHypos: morph.nNocturnalHypo, nadirMgdl: morph.minNightGlucose }
+        meta: {
+          qtcMs: morph.qtc,
+          nocturnalHypos: morph.nNocturnalHypo,
+          nadirMgdl: morph.minNightGlucose,
+          nightOverlap: nightOverlap,
+          overlapMin: overlapMs == null ? null : Math.round(overlapMs / 60000),
+          ecgSpanBasis: ecgSpanBasis
+        }
       });
     }
 
@@ -15750,6 +15912,11 @@ __require('glucodex-profile.js');
       concordance,
       nightOverlap,
       alignNote,
+      alignReason,
+      overlapMs,
+      ecgEndMs,
+      ecgSpanBasis,
+      hypoScope,
       nightCV,
       nocturnalGlucoseRisk,
       glucoseAutonomicCorrelation,
@@ -15798,7 +15965,7 @@ __require('glucodex-profile.js');
     }[f.concordance];
 
     $('fusionBody').innerHTML = `
-    ${!f.nightOverlap ? `<div class="q-note" style="color:var(--amber);border:1px solid rgba(255,184,77,.28);background:rgba(255,184,77,.06);border-radius:8px;padding:10px 13px;margin-bottom:12px">⚠ <b>Different nights.</b> This ECG export and the CGM window don't share a calendar night, so the readout compares <i>typical-night</i> autonomic profile against <i>average</i> glycemic variability — not the same night. Until a Ganglior <b>Integrator</b> timestamp-aligns the two nodes to one night, treat the IR-risk band as directional. It's the single biggest thing to solve for clinical value, and it's a known v1 limitation — not a modelling error.</div>` : `<div class="q-note" style="color:var(--green);border:1px solid rgba(57,217,138,.25);background:rgba(57,217,138,.06);border-radius:8px;padding:10px 13px;margin-bottom:12px">✓ <b>Aligned night.</b> The ECG recording falls inside the CGM window — this compares the same night's autonomic and glycemic signals.</div>`}
+    ${f.nightOverlap !== true ? `<div class="q-note" style="color:var(--amber);border:1px solid rgba(255,184,77,.28);background:rgba(255,184,77,.06);border-radius:8px;padding:10px 13px;margin-bottom:12px">${f.nightOverlap == null ? '⚠ <b>Overlap not measured.</b> ' + f.alignNote + ' The page states no night alignment it did not measure,' : "⚠ <b>Different nights.</b> This ECG export and the CGM window don't share a calendar night,"} so the readout compares <i>typical-night</i> autonomic profile against <i>average</i> glycemic variability — not the same night. Until a Ganglior <b>Integrator</b> timestamp-aligns the two nodes to one night, treat the IR-risk band as directional. It's the single biggest thing to solve for clinical value, and it's a known v1 limitation — not a modelling error.</div>` : `<div class="q-note" style="color:var(--green);border:1px solid rgba(57,217,138,.25);background:rgba(57,217,138,.06);border-radius:8px;padding:10px 13px;margin-bottom:12px">✓ <b>Aligned night.</b> The ECG recording falls inside the CGM window — this compares the same night's autonomic and glycemic signals.</div>`}
     <div class="ch-grid">
       <div>
         <div class="mini-h">${evBadge('IR-risk band')}Autonomic ⟷ Glycemic <span class="mini-sub">ECGDex-predicted instability vs GlucoDex-measured variability</span></div>
