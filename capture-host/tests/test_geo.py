@@ -388,3 +388,53 @@ def test_the_failure_warning_names_the_PORT_and_the_exception_CLASS(caplog):
     said = [r.getMessage() for r in caplog.records if "no usable GNSS" in r.getMessage()]
     assert said, [r.getMessage() for r in caplog.records]
     assert "/dev/ttyUSB7" in said[0] and "PermissionError" in said[0], said[0]
+
+
+# ── a non-finite field is an ABSENCE, never a number ────────────────────────────────────────────────
+def test_f_reads_every_non_finite_word_as_absent():
+    """`float` accepts three words and any literal that overflows. All four are absences, and only
+    `math.isfinite` covers all four — `math.isnan` and the `v != v` trick let the infinities past."""
+    for word in ("nan", "NaN", "inf", "-inf", "Infinity", "1e999"):
+        assert geo._f(word) is None, word
+    assert geo._f("619.7") == 619.7
+
+
+@pytest.mark.parametrize("word", ["nan", "inf", "-inf", "1e999"])
+def test_a_non_finite_quality_field_reads_as_no_fix(word):
+    """THE DEFECT (crane, board #11374): `int(q)` raised ValueError on a nan and OverflowError on an
+    infinity, out of a function whose whole contract is `None`. The read loop catches neither."""
+    line = GGA_GOOD.replace(",W,2,12,", f",W,{word},12,")
+    assert geo.parse_gga(line) is None
+
+
+@pytest.mark.parametrize("word", ["nan", "inf", "1e999"])
+def test_a_non_finite_satellite_count_leaves_the_fix_unusable(word):
+    """`int(sats)` raised on the same two inputs, one field later. The count reads absent now, and
+    `usable()` refuses a fix whose count it cannot read."""
+    line = GGA_GOOD.replace(",2,12,", f",2,{word},")
+    fx = geo.parse_gga(line)
+    assert fx is not None and fx["sats"] is None
+    assert geo.usable(fx) is False
+
+
+@pytest.mark.parametrize("word", ["nan", "inf", "-inf"])
+def test_a_non_finite_altitude_reads_as_absent(word):
+    """The altitude is the measurement this module exists for, so an absent one costs the whole fix."""
+    line = GGA_GOOD.replace(",619.7,M,", f",{word},M,")
+    assert geo.parse_gga(line) is None
+
+
+@pytest.mark.parametrize("word", ["nan", "inf", "-inf"])
+def test_a_non_finite_hdop_leaves_the_fix_unusable(word):
+    line = GGA_GOOD.replace(",0.62,", f",{word},")
+    fx = geo.parse_gga(line)
+    assert fx is not None and fx["hdop"] is None
+    assert geo.usable(fx) is False
+
+
+def test_an_infinite_latitude_never_reaches_a_consumer():
+    """`_dm_to_deg` splits the field, so `00inf` read 0.0 degrees and infinite minutes. The fix then
+    carried `lat: inf` past `usable()`, which judges the count and the HDOP and never the position."""
+    line = GGA_GOOD.replace(",3535.05074,N,", ",00inf,N,")
+    fx = geo.parse_gga(line)
+    assert fx is not None and fx["lat"] is None

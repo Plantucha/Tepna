@@ -36,6 +36,7 @@ changes, no resets. A receiver shared with something else (a GPSDO, a radio) kee
 from __future__ import annotations
 
 import logging
+import math
 
 log = logging.getLogger("tepna-capture")
 
@@ -51,11 +52,19 @@ MIN_SATS = 4
 
 
 def _f(v):
-    """float(v) or None — an unparseable field is ABSENT, never 0.0."""
+    """float(v) or None — an unparseable field is ABSENT, never 0.0.
+
+    A NON-FINITE field is absent as well. `float` accepts three words and any overflowing literal,
+    so a corrupt `1e999` in field 7 reached `int(q)` and raised OverflowError out of a function whose
+    whole contract is None. `math.isfinite` covers all three words, where `math.isnan` and the
+    `v != v` identity trick let both infinities through. An infinity also survived into `lat`, which
+    `usable()` cannot catch: it judges the satellite count and the HDOP, never the position.
+    """
     try:
-        return float(v)
+        val = float(v)
     except (TypeError, ValueError):
         return None
+    return val if math.isfinite(val) else None
 
 
 def _dm_to_deg(raw, hemi, deg_digits):
