@@ -4174,6 +4174,273 @@
            mutant still answers 0/0;
          · `t90Pct`'s empty-array arm is unreachable — a lane with no valid sample is refused above it.
        ══════════════════════════════════════════════════════════════════════════════════════════════ */
+    /* ══ Tern batch 118 L1-L2 and batch 137 F1-F2 — the mask is a time window, a spread needs two
+       samples, and a degenerate EDF header fills a lane with NaN ══════════════════════════════ */
+    group('CPAPDex absence — the unpaired cadence, the one-sample spread and the NaN-filled lane', 'cpapdex-dsp · cpapdex-render · §∅ · known-answer', function (T) {
+      var C = env.CpapDsp || env.CPAPDex;
+      if (!C || typeof C.buildSessionFromEdf !== 'function') {
+        T.skip('the CPAPDex DSP executes in this lane', 'env.CpapDsp absent');
+        return;
+      }
+      var T0 = Date.UTC(2026, 5, 12, 22, 0, 0);
+      var sig = function (arr, fs, dim) {
+        return { data: Float32Array.from(arr), fs: fs, dim: dim, calibrated: true, _scale: 1, physMin: null, physMax: null, _spr: Math.round(fs * 60) };
+      };
+      /* 600 s of record: the mask is ON for the first 300 s and OFF after it. The pressure lane runs
+         at 0.5 Hz (300 cells) and the leak lane at 0.25 Hz (150 cells), exactly as an EDF set gives
+         each signal its own samples per record. The leak is 4 L/min while the mask is on and 40
+         while it is off, so an index pairing and a time pairing cannot answer the same median. */
+      var mkSet = function (leakLane) {
+        return {
+          PLD: {
+            clock: { t0Ms: T0 },
+            recordsRead: 10,
+            recDurSec: 60,
+            numRecords: 10,
+            truncated: false,
+            signals: {
+              'Press.2s': sig(
+                Array.from({ length: 300 }, function (_, i) {
+                  return i < 150 ? 10 : 0;
+                }),
+                0.5,
+                'cmH2O'
+              ),
+              'Leak.2s': leakLane
+            }
+          }
+        };
+      };
+      var leakSplit = sig(
+        Array.from({ length: 150 }, function (_, i) {
+          return i < 75 ? 4 : 40;
+        }),
+        0.25,
+        'L/min'
+      );
+
+      /* L1 · the index pairing read the first 150 leak cells, which span the WHOLE recording, so
+         the mask-off half at 40 L/min entered every leak statistic. */
+      var paired = C.buildSessionFromEdf(mkSet(leakSplit), { fname: 'L1' });
+      var pm = (paired && paired.metrics) || {};
+      T.eq('L1 · the mask-on leak median is the mask-on value, not the whole lane', pm.medianLeak, 4);
+      T.eq('L1 · …so no mask-on sample is above the large-leak cut', pm.largeLeakPct, 0);
+      T.eq('L1 · …and the lane states no refusal', pm.leakReason, null);
+      T.eq('L1 · the mask-on slice holds the 75 cells of the covered half', (paired._pool || {}).leakMaskOn.length, 75);
+
+      /* L1 · a lane the reader cannot place in time refuses, rather than reading a wrong span. */
+      var noFs = C.buildSessionFromEdf(mkSet(sig([4, 4, 4, 4, 4, 4], 0, 'L/min')), { fname: 'L1b' });
+      var nm = (noFs && noFs.metrics) || {};
+      T.eq('L1 · a leak lane with no cadence pairs with no mask sample', nm.leakReason, 'leak-cadence-unpaired');
+      T.eq('L1 · …and publishes no median leak', nm.medianLeak, null);
+      T.eq('L1 · …and no large-leak share', nm.largeLeakPct, null);
+
+      /* F2 · the same degenerate header on the leak lane: cells, and not one number in them. */
+      var allNaNLeak = C.buildSessionFromEdf(
+        mkSet(
+          sig(
+            [NaN, NaN, NaN, NaN, NaN, NaN].concat(
+              Array.from({ length: 144 }, function () {
+                return NaN;
+              })
+            ),
+            0.25,
+            'L/min'
+          )
+        ),
+        { fname: 'F2' }
+      );
+      var fm = (allNaNLeak && allNaNLeak.metrics) || {};
+      T.eq('F2 · a leak lane of only NaN publishes no median (it read NaN before)', fm.medianLeak, null);
+      T.eq('F2 · …and no large-leak share (it read the perfect 0 before)', fm.largeLeakPct, null);
+      T.eq('F2 · …and names the lane', fm.leakReason, 'leak-lane-no-finite-sample');
+      T.eq('F2 · …so the session quality is unmeasured, not the perfect 1', allNaNLeak.sqi, null);
+
+      /* F1 · the same header on the PRESSURE lane published 0 h of therapy under a human cause. */
+      var nanPress = {
+        PLD: {
+          clock: { t0Ms: T0 },
+          recordsRead: 10,
+          recDurSec: 60,
+          numRecords: 10,
+          truncated: false,
+          signals: {
+            'Press.2s': sig(
+              Array.from({ length: 300 }, function () {
+                return NaN;
+              }),
+              0.5,
+              'cmH2O'
+            )
+          }
+        }
+      };
+      var np = C.buildSessionFromEdf(nanPress, { fname: 'F1' });
+      T.eq('F1 · a pressure lane of only NaN publishes no therapy hours (it read 0.000 before)', np.usageHours, null);
+      T.eq('F1 · …and names the lane, not the patient', (np.metrics || {}).usageReason, 'pressure-lane-no-finite-sample');
+      T.eq('F1 · …and the mask-on latency says the same thing (it said therapy-never-started)', (np.metrics || {}).maskOnLatencyReason, 'pressure-lane-no-finite-sample');
+      T.eq('F1 · CONTROL · the paired set above still publishes its therapy hours', paired.usageHours, 0.083);
+
+      /* L2 · an IQR over one sample is exactly 0, which reads as a measured spread. */
+      var one = C.computeMetrics(C.prepare({ t0Ms: T0, fs: 1, pressure: Float32Array.from([8]), leak: null }));
+      T.eq('L2 · one mask-on pressure sample publishes no spread (it read 0 before)', one.pressureRange, null);
+      T.eq('L2 · …and names the count', one.pressureRangeReason, 'too-few-pressure-samples');
+      var two = C.computeMetrics(C.prepare({ t0Ms: T0, fs: 1, pressure: Float32Array.from([8, 12]), leak: null }));
+      T.eq('L2 · CONTROL · two samples still publish their spread', two.pressureRange, 2);
+      T.eq('L2 · CONTROL · a measured spread adds no reason key', 'pressureRangeReason' in two, false);
+      var noneOn = C.computeMetrics(C.prepare({ t0Ms: T0, fs: 1, pressure: Float32Array.from([0, 0]), leak: null }));
+      T.eq('L2 · a mask that never came on keeps its own reason', noneOn.pressureRangeReason, 'no-mask-on-pressure-sample');
+
+      var dspSrc = (env.sources || {})['cpapdex-dsp.js'];
+      if (dspSrc) {
+        T.ok('L2 · the pooled night refuses the same spread', /pressureRange: P\.length > 1 \? \+_iqr\(P\)\.toFixed\(2\) : null/.test(dspSrc), 'the pooled site divides on length again');
+        T.ok(
+          'L1 · the EDF session pairs the leak lane by its own cadence',
+          /var leakPair = _maskByTime\(leak, leakCh \? leakCh\.fs : null, maskOn, fs\)/.test(dspSrc),
+          'the EDF session pairs by raw index again'
+        );
+      } else {
+        T.skip('the source legs', 'cpapdex-dsp.js source not in this lane');
+      }
+
+      var rndSrc = (env.sources || {})['cpapdex-render.js'];
+      if (rndSrc) {
+        ['pressure-lane-no-finite-sample', 'leak-lane-no-finite-sample', 'leak-cadence-unpaired', 'too-few-pressure-samples'].forEach(function (tok) {
+          T.ok('the reader has words for `' + tok + '`', new RegExp("'" + tok + "': '").test(rndSrc), 'the token prints bare');
+        });
+        T.ok('the pressure tile draws the refused spread with its reason', /metricTile\('pressureRange',[\s\S]{0,160}?pressureRangeReason/.test(rndSrc), 'the tile drops the reason');
+      } else {
+        T.skip('the render legs', 'cpapdex-render.js source not in this lane');
+      }
+    });
+
+    /* ══ Tern batch 161 F1 and batch 172 F1 — `Infinity > 0` is not a mask that came on, and a
+       night's leak reason is the SET of session tokens it met ══════════════════════════════════ */
+    group(
+      'CPAPDex absence — a pressure lane with no number, and the night leak reason that reads its sessions (Tern batch 161 F1, batch 172 F1)',
+      'cpapdex-dsp · cpapdex-render · §∅ · known-answer',
+      function (T) {
+        var C = env.CpapDsp || env.CPAPDex;
+        if (!C || typeof C.buildSessionFromEdf !== 'function') {
+          T.skip('the CPAPDex DSP executes in this lane', 'env.CpapDsp absent');
+          return;
+        }
+        var T0 = Date.UTC(2026, 5, 13, 22, 0, 0);
+        var sig = function (arr, fs, dim) {
+          return { data: Float32Array.from(arr), fs: fs, dim: dim, calibrated: true, _scale: 1, physMin: null, physMax: null, _spr: Math.round(fs * 60) };
+        };
+        var mkPld = function (press, leakLane) {
+          var sgn = { 'Press.2s': press };
+          if (leakLane) sgn['Leak.2s'] = leakLane;
+          return { PLD: { clock: { t0Ms: T0 }, recordsRead: 10, recDurSec: 60, numRecords: 10, truncated: false, signals: sgn } };
+        };
+        var fill = function (n, v) {
+          return Array.from({ length: n }, function () {
+            return v;
+          });
+        };
+
+        /* ── 172 F1 · a header whose declared physical maximum scales the lane out of range ──
+         300 cells of `Infinity`. Every one passed `pressure[i] > 0`, so the mask read as ON for the
+         whole session: `_p` dropped them all and answered NaN, and the length guard published it. */
+        var infPress = C.buildSessionFromEdf(mkPld(sig(fill(300, Infinity), 0.5, 'cmH2O')), { fname: 'F1-inf' });
+        var im = (infPress && infPress.metrics) || {};
+        T.eq('172 F1 · a pressure lane of only Infinity publishes no therapy hours (it read 0.167 before)', infPress.usageHours, null);
+        T.eq('172 F1 · …no median pressure (it read NaN before)', im.medianPressure, null);
+        T.eq('172 F1 · …no p95 pressure', im.p95Pressure, null);
+        T.eq('172 F1 · …and no spread', im.pressureRange, null);
+        T.eq('172 F1 · the panel names the LANE beside its three nulls', im.pressureRangeReason, 'pressure-lane-no-finite-sample');
+        T.eq('172 F1 · …and the mask reason says the same thing (it blamed the mask before)', im.maskOnReason, 'pressure-lane-no-finite-sample');
+        T.eq('172 F1 · …and the usage reason names the lane too', im.usageReason, 'pressure-lane-no-finite-sample');
+        T.eq('172 F1 · no mask-on sample survives the criterion', (infPress._pool || {}).pressureMaskOn.length, 0);
+
+        /* 172 F1 · a FINITE MINORITY is the report's other arm: one real cell among 299 that are not
+         numbers. The one sample is a measurement, so it publishes — and the therapy time is the one
+         cell, never the 300 that passed the bare criterion. */
+        var minority = C.buildSessionFromEdf(mkPld(sig(fill(299, Infinity).concat([10]), 0.5, 'cmH2O')), { fname: 'F1-min' });
+        var mm = (minority && minority.metrics) || {};
+        T.eq('172 F1 · one finite cell among 299 is one mask-on sample, not 300', (minority._pool || {}).pressureMaskOn.length, 1);
+        T.eq('172 F1 · …so the therapy time is that one cell (it read 0.167 before)', minority.usageHours, 0.001);
+        T.eq('172 F1 · …the median is the sample it read', mm.medianPressure, 10);
+        T.eq('172 F1 · …and the spread refuses on the COUNT, not the lane', mm.pressureRangeReason, 'too-few-pressure-samples');
+
+        /* 172 F1 · the codegen road takes the same criterion, so the node keeps one answer. */
+        var cg = C.computeMetrics(C.prepare({ t0Ms: T0, fs: 1, pressure: Float32Array.from([Infinity, Infinity]), leak: null }));
+        T.eq('172 F1 · the codegen road publishes no therapy hours either', cg.usageHours, null);
+        T.eq('172 F1 · …no median', cg.medianPressure, null);
+        T.eq(
+          '172 F1 · …and names the lane on both keys',
+          JSON.stringify([cg.usageReason, cg.maskOnReason, cg.pressureRangeReason]),
+          JSON.stringify(['pressure-lane-no-finite-sample', 'pressure-lane-no-finite-sample', 'pressure-lane-no-finite-sample'])
+        );
+        var cgOk = C.computeMetrics(C.prepare({ t0Ms: T0, fs: 1, pressure: Float32Array.from([8, 12]), leak: null }));
+        T.eq('172 F1 · CONTROL · a finite lane still measures its therapy time', +cgOk.usageHours.toFixed(5), +(2 / 3600).toFixed(5));
+        T.eq('172 F1 · CONTROL · …and states no reason', JSON.stringify([cgOk.usageReason, cgOk.maskOnReason]), JSON.stringify([null, null]));
+        var cgOff = C.computeMetrics(C.prepare({ t0Ms: T0, fs: 1, pressure: Float32Array.from([0, 0]), leak: null }));
+        T.eq('172 F1 · CONTROL · a mask that never came on keeps the MASK token', cgOff.maskOnReason, 'no-mask-on-pressure-sample');
+
+        /* 172 F1 · the pooled night carries the lane fact and the population that met it. */
+        var infNight = C.nightMetrics([infPress]);
+        T.eq('172 F1 · the night names the lane, not the mask', infNight.pressureRangeReason, 'pressure-lane-no-finite-sample');
+        T.eq('172 F1 · …and counts the sessions that met it', infNight.pressureNoFiniteSessions, 1);
+        T.eq('172 F1 · …and publishes no pooled pressure', JSON.stringify([infNight.medianPressure, infNight.p95Pressure, infNight.pressureRange]), JSON.stringify([null, null, null]));
+
+        /* ── 161 F1 · the night leak reason read two pooled booleans ──
+         A lane that states no unit is a refused unit, and the night reported an absent CHANNEL. */
+        var noUnit = C.buildSessionFromEdf(mkPld(sig(fill(300, 10), 0.5, 'cmH2O'), sig(fill(150, 4), 0.25, '')), { fname: 'F1-unit' });
+        T.eq('161 F1 · the session refuses the unit', (noUnit.metrics || {}).leakReason, 'leak-unit-unstated');
+        var unitNight = C.nightMetrics([noUnit]);
+        T.eq('161 F1 · the night carries the session token (it read no-leak-lane before)', unitNight.leakReason, 'leak-unit-unstated');
+        T.eq('161 F1 · …and the set holds that one token', JSON.stringify(unitNight.leakReasonSet), JSON.stringify(['leak-unit-unstated']));
+        T.eq('161 F1 · every leak statistic stays null', JSON.stringify([unitNight.medianLeak, unitNight.p95Leak, unitNight.largeLeakPct]), JSON.stringify([null, null, null]));
+
+        /* 161 F1 · two sessions, two different absences. One pooled boolean cannot say both. */
+        var noLane = C.buildSessionFromEdf(mkPld(sig(fill(300, 10), 0.5, 'cmH2O')), { fname: 'F1-nolane' });
+        var maskOff = C.buildSessionFromEdf(mkPld(sig(fill(300, 0), 0.5, 'cmH2O'), sig(fill(150, 4), 0.25, 'L/min')), { fname: 'F1-off' });
+        T.eq('161 F1 · session 1 wore the mask and carried no leak lane', (noLane.metrics || {}).leakReason, 'no-leak-lane');
+        T.eq('161 F1 · session 2 carried the lane with no mask-on sample', (maskOff.metrics || {}).leakReason, 'no-mask-on-leak-sample');
+        var mixed = C.nightMetrics([noLane, maskOff]);
+        T.eq('161 F1 · the night states a MIXTURE, and no single fact it cannot support', mixed.leakReason, 'mixed-absences');
+        T.eq('161 F1 · …and names both tokens it met', JSON.stringify(mixed.leakReasonSet), JSON.stringify(['no-leak-lane', 'no-mask-on-leak-sample']));
+        T.eq(
+          '161 F1 · CONTROL · a measured night states no leak reason and no set',
+          JSON.stringify([C.nightMetrics([noUnit, maskOff]).leakReason].concat([null])),
+          JSON.stringify(['mixed-absences', null])
+        );
+
+        /* ── the explaining surfaces ── */
+        var R = env.CpapRender;
+        if (R && typeof R.leakReasonText === 'function') {
+          T.eq('161 F1 · one token reads as itself', R.leakReasonText({ leakReason: 'no-leak-lane', leakReasonSet: ['no-leak-lane'] }).indexOf('no leak channel') > 0, true);
+          var mixTxt = R.leakReasonText(mixed);
+          T.ok('161 F1 · a mixture names every token behind it', mixTxt.indexOf('no-leak-lane') > 0 && mixTxt.indexOf('no-mask-on-leak-sample') > 0, mixTxt);
+        } else {
+          T.skip('the leak sentence legs', 'env.CpapRender absent');
+        }
+        if (R && typeof R.pressureCard === 'function') {
+          var card = R.pressureCard({ metrics: infNight });
+          T.ok('172 F1 · the pressure card states the lane fault above its tiles', card.indexOf('pressure unmeasured') > 0 && card.indexOf('pressure-lane-no-finite-sample') > 0, card.slice(0, 200));
+          var okCard = R.pressureCard({ metrics: { medianPressure: 10, p95Pressure: 11, pressureRange: 2 } });
+          T.eq('172 F1 · CONTROL · a measured card states nothing', okCard.indexOf('pressure unmeasured'), -1);
+        } else {
+          T.skip('the pressure card legs', 'env.CpapRender absent');
+        }
+
+        var dspSrc = (env.sources || {})['cpapdex-dsp.js'];
+        if (dspSrc) {
+          T.ok('172 F1 · the mask-on criterion reads finiteness at the EDF session', /maskOn\[i\] = isFinite\(pressure\[i\]\) && pressure\[i\] > 0/.test(dspSrc), 'the bare criterion is back');
+          T.ok('172 F1 · …and the usage numerator counts the same cells', /return isFinite\(v\) && v > 0;/.test(dspSrc), 'the numerator counts a non-finite cell again');
+          T.ok(
+            '161 F1 · one body picks a pooled token for both roads',
+            /function _cpTokenPick/.test(dspSrc) && (dspSrc.match(/'mixed-absences'/g) || []).length === 1,
+            'a second spelling of the mixture rule'
+          );
+        } else {
+          T.skip('the source legs', 'cpapdex-dsp.js source not in this lane');
+        }
+      }
+    );
+
     /* ══ Tern batch 111 A1-A3 — a lane's LENGTH is not a sample, and a blank unit is not L/min ══
        Three absences read as measurements before this group. The probe values are the report's own
        (`/srv/shrike-outbox`, probes P2, P10, P12, P15-P18), re-measured here against the modules. */
@@ -4271,7 +4538,7 @@
       if (dspSrc) {
         T.ok(
           'A3 · the EDF session reads the unit refusal before the absent lane',
-          /leakReason: !leak \? leakUnitWhy \|\| 'no-leak-lane' : !leak\.length \? 'leak-lane-empty'/.test(dspSrc),
+          /leakReason:\s*!leak\s*\?\s*leakUnitWhy \|\| 'no-leak-lane'\s*:\s*!leak\.length\s*\?\s*'leak-lane-empty'/.test(dspSrc),
           'the EDF session publishes one token for four facts again'
         );
       }

@@ -117,6 +117,7 @@
     "p95Leak": 4.8,
     "leakObservedSessions": 1,
     "leakReason": null,
+    "leakReasonSet": null,
     "maxLeak": 4.8,
     "largeLeakPct": 0,
     "leakCV": 0,
