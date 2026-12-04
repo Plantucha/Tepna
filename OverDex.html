@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="f598a51035dd" data-compute-hash="573bc06f22ff"><head>
+<html lang="en" data-manifest-hash="6aac47e252ac" data-compute-hash="ea1240aced9f"><head>
 <!--
   OverDex.html — Tepna
   Copyright 2026 Michal Planicka
@@ -20,7 +20,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+ZlBLLIjx7RVmm9oKaUShGwdjCebsXWR8LCpWKFpKZs=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-/lPOk+s2QoSg4i0C35KgxSY1+/L0Dmv/E7Vcntix5gA=' 'sha256-2+7LrAgqBlxaGe/MvP2QQzanC2V04tCSLzul6bPqE5I=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-3VcE3VwZAghBRISUu2DVALN5nBJf6F2LKW8O50tD1OE=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-6lQLqoCKEPQb6G8uShnVkIgiehVmO3aKC3Jf4n7nz6w=' 'sha256-6vRsd8wVQoTSJKZCJmwjUOk0mO0dhv4yfkPzZA204MI=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-9SrxaqZgjloljnbZmgHr4AVICfqAtUJwGM6f3wQYAbw=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-DGHVI0GZZ/tWdQzROkg+3tyNZq2TKDYuj04JRof/UGw=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MSx+gWiaD2b8QNRhFAIpCf/83jQNbFEuC7JUS2m+ELs=' 'sha256-NX3pmGQEW/oWBmo22FaUpbBPy9rmztttK1Mn80Wii40=' 'sha256-Nqrih8VG/hkrp8ajCAZaj5JJnIBC+Lc/IB19eclC8VU=' 'sha256-PPTQ1EQS65w3TLkC6vv039EJQZPCGJDyliqPzkXRI+8=' 'sha256-Rhj1IYU7V3cp/IDYKuvSshMo9QENnuWNeGmLLUjzq0s=' 'sha256-RjJLw6Mx8HZ3QqdNf1/wdxjZJhBU41B6eu2cDwGTXzY=' 'sha256-SKnCWpFMR+rYvfX4evExdASrgXomu1XlZVj7u2DX0GU=' 'sha256-Tjdfo5t9CyGQGDL6gFpdXepIBtgCWcAiyB8XHfO4IUU=' 'sha256-Ty5sbmjrYDif1HD/obwEp7p6XtZVUcgPeg5bshSHXHk=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-VPLmbXRWx0tuTXmvLND4BCLRWPvBtel33EATR8PrCLk=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-l8E0SV2xaB69t6im4xpisyAk4L+xGD7avKit5/nJZeI=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-lVagqtKcJJ5/MjP4PPMIYEwCDgxGDHwTWALh6hhw0Ac=' 'sha256-lVuAqN73Yf2GxGbC5Lsk1x8xQiRwpPAvjppKPhhEgJw=' 'sha256-nUnQxo/NgTljhFKzIozKYyIZtBYuRDaF0cUwhwlkLEo=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-plM1EjGSSfEORYXpu3XIRtT3mSDc/tpIIqMRUZYN4KQ=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-yZNtQUheTY/1l7BTAe7IP5YqQfPq3ruFxm9l0d/9Uwk=' 'sha256-zgLSwy8rJBHjBdi8yQ8uNJrWqllwUX3X2Fu2TLSQ9dk='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+ZlBLLIjx7RVmm9oKaUShGwdjCebsXWR8LCpWKFpKZs=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-/lPOk+s2QoSg4i0C35KgxSY1+/L0Dmv/E7Vcntix5gA=' 'sha256-2+7LrAgqBlxaGe/MvP2QQzanC2V04tCSLzul6bPqE5I=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-3VcE3VwZAghBRISUu2DVALN5nBJf6F2LKW8O50tD1OE=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-6lQLqoCKEPQb6G8uShnVkIgiehVmO3aKC3Jf4n7nz6w=' 'sha256-6vRsd8wVQoTSJKZCJmwjUOk0mO0dhv4yfkPzZA204MI=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-DGHVI0GZZ/tWdQzROkg+3tyNZq2TKDYuj04JRof/UGw=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-IdIBsJeGoiGukRSALcd6YNUTBFlDjh1j2yuyHAqvlPw=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MSx+gWiaD2b8QNRhFAIpCf/83jQNbFEuC7JUS2m+ELs=' 'sha256-NX3pmGQEW/oWBmo22FaUpbBPy9rmztttK1Mn80Wii40=' 'sha256-PPTQ1EQS65w3TLkC6vv039EJQZPCGJDyliqPzkXRI+8=' 'sha256-RNPO6TSw+CFiP/a8YzI6njkK/3G5V4MWWPudHFz5MXg=' 'sha256-Rhj1IYU7V3cp/IDYKuvSshMo9QENnuWNeGmLLUjzq0s=' 'sha256-RjJLw6Mx8HZ3QqdNf1/wdxjZJhBU41B6eu2cDwGTXzY=' 'sha256-Tjdfo5t9CyGQGDL6gFpdXepIBtgCWcAiyB8XHfO4IUU=' 'sha256-Ty5sbmjrYDif1HD/obwEp7p6XtZVUcgPeg5bshSHXHk=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-VPLmbXRWx0tuTXmvLND4BCLRWPvBtel33EATR8PrCLk=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-YmDl8FWZiHGdNSVhWvjq6hR9ZAp8QTSlYSVMH6wKQzg=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-dnp19/FpVzlH+zKZD3kxV6rlxkPtHd9fFhlbF+mJLZY=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-l8E0SV2xaB69t6im4xpisyAk4L+xGD7avKit5/nJZeI=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-lVagqtKcJJ5/MjP4PPMIYEwCDgxGDHwTWALh6hhw0Ac=' 'sha256-nUnQxo/NgTljhFKzIozKYyIZtBYuRDaF0cUwhwlkLEo=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-plM1EjGSSfEORYXpu3XIRtT3mSDc/tpIIqMRUZYN4KQ=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-yZNtQUheTY/1l7BTAe7IP5YqQfPq3ruFxm9l0d/9Uwk=' 'sha256-zgLSwy8rJBHjBdi8yQ8uNJrWqllwUX3X2Fu2TLSQ9dk='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>OverDex — one-drop folder → fused result</title>
 <style data-inline-src="inline:style:0">
@@ -19929,7 +19929,7 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
         _dropped.unreadable++;
         continue;
       }
-      if (_sv != null && (_sv < 50 || _sv > 100)) {
+      if (_sv != null && (_sv < OX_SPO2_MIN || _sv > OX_SPO2_MAX)) {
         _dropped.total++;
         _dropped.outOfRange++;
         continue; // sanity check
@@ -22585,10 +22585,26 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
        own interval distribution, and that distribution exists only here. The scan itself judges
        nothing about SpO₂; what it publishes is which windows no longer describe one continuous
        stretch of signal (owner ruling 2026-09-17). */
+    /* §∅ OX-6 S2 — an SpO2 the sensor cannot produce becomes an absent reading HERE, before any
+       consumer. `computeStats` alone was not enough: the desaturation detector and the gated nadir
+       walk the rows themselves, so one `spo2: 0` still gave a nadir of 0 %. The CSV parser refuses the
+       same cell, so a parsed night never reaches this branch. The row keeps its stamp: the second
+       was recorded, and its reading was not. */
+    var _oorSpo2In = 0;
+    for (var _oi = 0; _oi < rows.length; _oi++) {
+      var _ov = rows[_oi] ? rows[_oi].spo2 : null;
+      if (_ov != null && isFinite(_ov) && (_ov < OX_SPO2_MIN || _ov > OX_SPO2_MAX)) {
+        rows[_oi].spo2 = null;
+        _oorSpo2In++;
+      }
+    }
     var _seamStamps = [];
     for (var _ssi = 0; _ssi < rows.length; _ssi++) _seamStamps.push(rows[_ssi] ? rows[_ssi].tMs : null);
     var _seamScan = seamScan(_seamStamps, { label: 'oxydex' });
     var stats = computeStats(rows);
+    /* The loop above nulled every such reading before `computeStats` ran, so the stats pass counted
+       none of them and this count is the whole count. */
+    if (_oorSpo2In > 0) stats.spo2OutOfRange = _oorSpo2In;
     stats.artifactHrCleaned = artifactsCleaned;
     // EXPORT-INVARIANCE (OXYDEX-HR-ARTIFACT-RUNAWAY-FIX Fix 2): attach the trim counts ONLY when a trim
     // actually fired. `stats` is serialized WHOLESALE into the export (oxyBuildNightElement: stats:n.stats),
@@ -23121,7 +23137,19 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
             usable: true
           })
         : null;
+    _oxyRecordedMin(night_obj);
     return night_obj;
+  }
+
+  /* OX-6 S3 — `durationMin` is the ENVELOPE, first stamp to last. A 3 h hole in an 8 h wall printed
+     `Sleep 8h00m`. `recordedMin` is the time the segments of `coverage` hold. It is written only when
+     the night has a coverage block, so a contiguous night's stats are byte-identical. It does not
+     need `durationMin`: an inflated envelope is refused, and the recorded time is still measured. */
+  function _oxyRecordedMin(night) {
+    var cov = night && night.coverage,
+      st = night && night.stats;
+    if (!cov || !st || typeof cov.recordedSec !== 'number' || !isFinite(cov.recordedSec)) return;
+    st.recordedMin = +(cov.recordedSec / 60).toFixed(1);
   }
 
   function computeStats(rows) {
@@ -23138,12 +23166,25 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
        arithmetic below, and every rate below divides by the measured count, reporting null when there
        is none — same rule as `meanPi` a few lines down, which was written this way from the start. */
     var spo2 = [],
-      hr = [];
+      hr = [],
+      _oorSpo2 = 0,
+      _oorHr = 0;
     for (var _r = 0; _r < rows.length; _r++) {
       var _sv = rows[_r].spo2,
         _hv = rows[_r].hr;
-      if (_sv != null && isFinite(_sv)) spo2.push(_sv);
-      if (_hv != null && isFinite(_hv)) hr.push(_hv);
+      /* §∅ OX-6 S2 — the rows path holds the CSV parser's own range. `parseCSV` refuses a cell outside
+         50–100 % (SpO2) or 20–250 bpm (HR) as `outOfRange`; this loop admitted any finite number, so one
+         row with `spo2: 0` gave `minSpo2 0` and a critical-dip impulse. A value the sensor cannot
+         produce is an absent reading on both ingest paths. The count travels, and it is written only
+         when something was refused, so a clean night's stats are byte-identical. */
+      if (_sv != null && isFinite(_sv)) {
+        if (_sv < OX_SPO2_MIN || _sv > OX_SPO2_MAX) _oorSpo2++;
+        else spo2.push(_sv);
+      }
+      if (_hv != null && isFinite(_hv)) {
+        if (_hv < PULSE_PLAUSIBLE_MIN || _hv > PULSE_PLAUSIBLE_MAX) _oorHr++;
+        else hr.push(_hv);
+      }
     }
     var n = rows.length;
     var mSpo2 = spo2.length ? avg(spo2) : NaN,
@@ -23184,10 +23225,15 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
     var _durBad = !(rawDurMs >= 0) || _durInflated;
     return {
       durationMin: _durBad ? null : +(rawDurMs / 60000).toFixed(1),
-      clockNonMonotonic: _durBad || undefined,
+      /* OX-6 S3 — `clockNonMonotonic` is the NEGATIVE span only. It took `_durBad`, so an inflated span
+         on a clock that runs forward also read non-monotonic, and `_oxyLabelCoverage` then called the
+         night `discontinuous`. A long hole is reduced coverage (ruling 2026-09-17): it annotates. */
+      clockNonMonotonic: !(rawDurMs >= 0) || undefined,
       // §F1.4 — distinguish the two failures: a span that ran BACKWARDS vs one inflated far past what
       // the row count and cadence can support. Both null the duration; only one is non-monotonic.
       durationInflated: _durInflated || undefined,
+      spo2OutOfRange: _oorSpo2 || undefined,
+      hrOutOfRange: _oorHr || undefined,
       start: fmtTime(rows[0].t),
       end: fmtTime(rows[n - 1].t),
       /* §∅ — the PRIMARY builder's half of residue 2026-09-13-oxydex-stats-block-absence-to-number.
@@ -26151,6 +26197,11 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
   // because `computeDataGaps` (the QC lane) and `oxyCoverage` (the export block) must agree: a hole
   // one calls a gap and the other counts as recorded time is a contradiction the export would publish.
   var GAP_STEP_SEC = 2;
+  /* OX-6 S2 — the plausible range of an SpO2 reading, named once for the CSV parser, for
+     `processNight` and for `computeStats`. A pulse oximeter does not report SpO2 under 50 %. The
+     pulse twin is `PULSE_PLAUSIBLE_MIN`/`PULSE_PLAUSIBLE_MAX` (OX-3), which `computeStats` reads too. */
+  var OX_SPO2_MIN = 50,
+    OX_SPO2_MAX = 100;
   function computeDataGaps(rows) {
     var n = rows.length;
     if (n < 2) return null;
@@ -28792,7 +28843,11 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
       kernel: _kernel,
       stats: n.stats,
       summary: n.summary || null,
-      odi4: n.odi4 ? { rate: n.odi4.rate, count: n.odi4.count } : null,
+      /* OX-6 S1 — the struck count travels with the count it was subtracted from. `count` is the
+         desaturations that survived the perfusion self-gate; a reader of `{ rate, count }` alone
+         cannot tell 36 events from 48 events with 12 struck. The key is written only when the gate
+         struck one, which is the same condition under which the night object carries it. */
+      odi4: n.odi4 ? { rate: n.odi4.rate, count: n.odi4.count, ...(n.odi4.artifactExcluded > 0 ? { artifactExcluded: n.odi4.artifactExcluded } : {}) } : null,
       odi3: n.odi3 ? { rate: n.odi3.rate, count: n.odi3.count } : null,
       hrv: n.hrv,
       hypoxicBurden: n.hb,
@@ -31557,7 +31612,23 @@ __exports.OxyDex = window.OxyDex;
      `unit:'day'` — a GlucoDex item is one calendar day of a continuous wear. It is not a `session`,
      because a GlucoDex wear SESSION spans many days and the registry grades it with its own metrics
      (`sessionSpread`, `sessionDrift`). */
+  /* GH-1 S1 (Tern batch 195) · the GMI trend carries the days of wear behind each record and the short-record label
+     under 14 days. The value and its registry grade stay (`validated`): the tier is a node fact, so it never moves
+     with the window. The label rides beside the number. */
+  const GMI_FULL_DAYS = 14;
+  function _withGmiDays(block, list) {
+    if (!block || !block.metrics || !block.metrics.gmi) return block;
+    const days = (list || []).map((r) => _v(r && r.gmiDays));
+    const short = days.filter((d) => d != null && d < GMI_FULL_DAYS).length;
+    block.metrics.gmi.gmiDays = days;
+    block.metrics.gmi.gmiShortRecords = short;
+    block.metrics.gmi.gmiLabel = short > 0 ? 'GMI (under 14 d)' : 'GMI';
+    return block;
+  }
   function crossNightBlock(list) {
+    return _withGmiDays(_crossNightBlock(list), list);
+  }
+  function _crossNightBlock(list) {
     if (global.CrossNightEnvelope) {
       return global.CrossNightEnvelope.build({
         node: 'GlucoDex',
@@ -38928,6 +38999,25 @@ __exports.PulseDex = window.PulseDex;
     return eps;
   }
 
+  /* GH-1 S3 (Tern batch 195) · the nights that hold a night reading. A night is a calendar date with at least
+     `minCells` readings in 00:00–06:00 that are analyzable or below range. A record with no such night never
+     looked for a nocturnal low, so its episode list reads null with a reason and never a measured `[]`. */
+  function nocturnalNightsCovered(c) {
+    if (c.cadence == null) return null;
+    const minCells = Math.max(2, Math.round(15 / c.cadence));
+    const per = {};
+    for (let i = 0; i < c.N; i++) {
+      if (!(hourOf(c.gT[i]) < 6)) continue;
+      if (c.gF[i] === c.FLAG.BELOW || _ana(c, i)) {
+        const k = dayKey(c.gT[i]);
+        per[k] = per[k] === undefined ? 1 : per[k] + 1;
+      }
+    }
+    return Object.keys(per)
+      .filter((k) => per[k] >= minCells)
+      .sort();
+  }
+
   // ─── hypo⟷QTc: the app reads a prolonged QTc beside the night's lows ───
   //     `hypos` is null when the rate was refused: no episode was looked for, so nothing is clear.
   /* §∅ (Tern batch 134 F2) — `scope` is optional and last, so a caller that passes nothing keeps the
@@ -39446,7 +39536,9 @@ __exports.PulseDex = window.PulseDex;
     const daypart = daypartVariability(c, core.cv);
     progress && progress(72, 'Pattern detection…');
     const dawn = dawnPhenomenon(c);
-    const noct = nocturnalHypo(c);
+    const noctNights = nocturnalNightsCovered(c);
+    const noctReason = noctNights != null && noctNights.length === 0 ? 'no-night-covered' : null;
+    const noct = noctReason ? null : nocturnalHypo(c);
     const exc = excursions(c, meals);
     const ppgr = postprandial(c, meals);
     // optional nutrition correlation (Cronometer daily summary date-matched to per-day glycemia)
@@ -39555,6 +39647,9 @@ __exports.PulseDex = window.PulseDex;
       nSessions: sessionsOut.length,
       dawn,
       nocturnalHypo: noct,
+      nocturnalHypoReason: noctReason,
+      nocturnalNightsCovered: noctNights == null ? null : noctNights.length,
+      nocturnalNightDates: noctNights,
       excursions: exc,
       hourly,
       daily,
@@ -40153,6 +40248,8 @@ __exports.PulseDex = window.PulseDex;
           note: 'nadir(03–06h)→pre-breakfast(06–08h)'
         },
         nocturnalHypos: r.nocturnalHypo,
+        nocturnalHypoReason: r.nocturnalHypoReason == null ? null : r.nocturnalHypoReason,
+        nocturnalNightsCovered: r.nocturnalNightsCovered == null ? null : r.nocturnalNightsCovered,
         excursions: r.excursions,
         mealMarkers:
           r.mealMarkers && r.mealMarkers.length
@@ -67079,6 +67176,22 @@ __exports.MotionDex = window.MotionDex;
     for (var i = 0; i < f.length; i++) s += (f[i] - m) * (f[i] - m);
     return Math.sqrt(s / (f.length - 1));
   }
+  /* ∅ ONE BODY FOR THE WEIGHTED RATE MEAN AND ITS DISPERSION (Tern batch 180, 219 T1). Each datum
+     is `{ v, w }`: a rate and the exposure it was measured over. The caller filters the absent
+     weights out and hands over their sum, so neither body decides what an absent weight means. */
+  function _wmean(d, wSum) {
+    var s = 0;
+    for (var i = 0; i < d.length; i++) s += d[i].v * d[i].w;
+    return s / wSum;
+  }
+  /* The frequency-weight dispersion, with the same n-1 correction `_sd` applies: the effective
+     count is the weighed night count, so one night still answers NaN and the caller refuses. */
+  function _wsd(d, wSum, m) {
+    if (d.length < 2) return NaN;
+    var s = 0;
+    for (var i = 0; i < d.length; i++) s += d[i].w * (d[i].v - m) * (d[i].v - m);
+    return Math.sqrt((s / wSum) * (d.length / (d.length - 1)));
+  }
   function _cov(a) {
     var m = _mean(a);
     return m === 0 || isNaN(m) ? NaN : (_sd(a) / Math.abs(m)) * 100;
@@ -67484,6 +67597,32 @@ __exports.MotionDex = window.MotionDex;
     return Math.max(0, Math.min(1, 1 - ll / 100));
   }
 
+  /* ∅ Tern batch 180 (189 A2) — ONE BODY FOR THE MASK-ON RUNS OF A SESSION. The EDF road's
+     `durMin` is the WALL span of the record, so a mask-off stretch INSIDE one session sat inside a
+     covered span: `offMaskGaps` models only the gaps BETWEEN sessions, and every consumer that
+     read the span read that stretch as therapy. The runs below are the mask-on sample runs of the
+     same `maskOn` series the metrics pool, carried as wall-clock ms so a consumer needs no rate.
+
+     A run is CLOSED at the last mask-on sample, so a session that ends with the mask on gives a
+     run that ends one sample short of its own `endMs`; that is the measurement, not a rounding
+     choice. An absent anchor or an unusable rate yields `null`, never a run over a fabricated
+     stamp (Clock Contract §4). */
+  function _cpMaskOnSpans(maskOn, fs, t0Ms) {
+    if (!maskOn || !maskOn.length || !(fs > 0) || !(typeof t0Ms === 'number' && isFinite(t0Ms))) return null;
+    var out = [],
+      run = -1;
+    for (var i = 0; i < maskOn.length; i++) {
+      if (maskOn[i]) {
+        if (run === -1) run = i;
+      } else if (run !== -1) {
+        out.push({ a: t0Ms + (run / fs) * 1000, b: t0Ms + ((i - 1) / fs) * 1000 });
+        run = -1;
+      }
+    }
+    if (run !== -1) out.push({ a: t0Ms + (run / fs) * 1000, b: t0Ms + ((maskOn.length - 1) / fs) * 1000 });
+    return out;
+  }
+
   /* ════════════════════════════════════════════════════════════════════════
    SESSION + NIGHT  (Clock Contract §2/§4)
    A "session" is one mask-on file-set (its own t0Ms). A "night" is N sessions
@@ -67671,12 +67810,33 @@ __exports.MotionDex = window.MotionDex;
     var usageTrend7d = _olsSlope(winUsage, winDays);
     var usageTrend7dSpanDays = fitDays.length ? Math.max.apply(null, fitDays) - Math.min.apply(null, fitDays) + 1 : null;
     var usageTrend7dReason = usageTrend7d != null ? null : fitDays.length < 2 ? 'fewer-than-two-fitted-nights' : 'one-calendar-day';
+    /* ∅ Tern batch 180 (219 T1) — THE MONTH'S AHI IS A RATE, SO ITS MEAN CARRIES THE EXPOSURE.
+       Each night's `residualAHI` is already events per mask-on hour, and the trailing-30 block gave
+       every night the weight 1. One 3-min night therefore moved the mean from 2.00 to 4.60 and the
+       SD from 0.00 to 14.24: a reading the subject never lived. The weight is the mask-on hours
+       themselves, so the mean below equals the pooled events over the pooled hours — the figure
+       "the month's AHI" names. `nightWeight` in `cpapdex-cross.js` caps its own weight at six hours
+       on purpose, because a regression slope must not let one long night carry the fit; a rate mean
+       has the opposite need, and the two weights answer different questions.
+
+       A night that states no mask-on hours carries no exposure, so it leaves the weighted mean, as
+       it already leaves the adherence denominator. `usageH` above is the one reader of that figure
+       on both roads, and `nAbsentWeight` publishes how many nights it could not weigh. */
     var last30 = chrono
       .slice(-30)
-      .map(ahiOf)
-      .filter(function (v) {
-        return v != null && isFinite(v);
+      .map(function (n) {
+        return { v: ahiOf(n), w: usageH(n) };
+      })
+      .filter(function (d) {
+        return d.v != null && isFinite(d.v);
       });
+    var weighed = last30.filter(function (d) {
+      return d.w != null && isFinite(d.w) && d.w > 0;
+    });
+    var wSum = 0;
+    for (var wi2 = 0; wi2 < weighed.length; wi2++) wSum += weighed[wi2].w;
+    var wMean = wSum > 0 ? _wmean(weighed, wSum) : null;
+    var wSd = weighed.length > 1 && wSum > 0 ? _wsd(weighed, wSum, wMean) : null;
     /* ∅ A DISPERSION OVER ONE NIGHT WAS NEVER MEASURED. The SD read `0` at `n: 1`, which is the
        value a perfectly stable month earns, so a single loaded night reported ideal night-to-night
        consistency. Reduced coverage ANNOTATES (CLAUDE.md §∅): the mean and `n` still publish over
@@ -67684,10 +67844,21 @@ __exports.MotionDex = window.MotionDex;
        `2026-11-15-cpapdex-longitudinal-sd-zero-over-one-night`. */
     var ahiTrend30d = last30.length
       ? {
-          mean: +_mean(last30).toFixed(2),
-          sd: last30.length > 1 ? +_sd(last30).toFixed(2) : null,
-          sdReason: last30.length > 1 ? null : 'single-night',
-          n: last30.length
+          mean: wMean == null ? null : +wMean.toFixed(2),
+          /* ∅ The mean refuses when NO night of the window states its mask-on hours: an
+             equal-weight mean over rates is not the month's AHI, and this file may not publish one
+             number under the name of another. */
+          meanReason: wMean == null ? 'no-mask-on-hours' : null,
+          sd: wSd == null ? null : +wSd.toFixed(2),
+          /* ∅ A DISPERSION OVER ONE WEIGHED NIGHT WAS NEVER MEASURED (the row below), and a window
+             with no weight at all cannot disperse either. Each absence keeps its own token. */
+          sdReason: wSd != null ? null : wSum > 0 ? 'single-night' : 'no-mask-on-hours',
+          n: last30.length,
+          /* The basis every consumer must print beside the mean, and the population it covers. */
+          basis: wMean == null ? null : 'mask-on-hours',
+          weightHours: wSum > 0 ? +wSum.toFixed(2) : null,
+          nWeighed: weighed.length,
+          nAbsentWeight: last30.length - weighed.length
         }
       : null;
     // CPAPCross resolution mirrors the EDF dep at the top of this file: browser global
@@ -68771,6 +68942,12 @@ __exports.MotionDex = window.MotionDex;
          and `+(null / 60).toFixed(1)` is `0`, so both fields would publish a zero-length session. */
       endMs: durSec == null ? null : t0Ms + durSec * 1000, // WALL duration (for off-mask gap math)
       durMin: durSec == null ? null : +(durSec / 60).toFixed(1),
+      /* ∅ Tern batch 180 (189 A2) — THE MASK-ON RUNS INSIDE THE WALL SPAN, and the minutes of that
+         span the mask was off. Every consumer that drew coverage from `endMs − t0Ms` painted an
+         in-session mask-off stretch as therapy. `maskOffMin` is the span minus the pooled mask-on
+         time, so it is a measured figure and it is null whenever either side is absent. */
+      maskOnSpans: _cpMaskOnSpans(maskOn, fs, t0Ms),
+      maskOffMin: durSec == null || usageHours == null ? null : +Math.max(0, durSec / 60 - usageHours * 60).toFixed(1),
       usageHours: usageHours == null ? null : +usageHours.toFixed(3),
       mode: mode,
       fname: meta.fname || null,
