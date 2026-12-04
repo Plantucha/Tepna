@@ -98,7 +98,7 @@ export const REGISTRY = [
         file: 'motiondex-dsp.js',
         anchor: 'function parseAccRuns(',
         onAbsent: 'null; no _runsSidecar and no blankedEpochs',
-        test: 'tests/dex-tests.js::no sidecar ⇒ no new keys at all (byte-identical shape)'
+        test: 'tests/dex-tests.js::no sidecar ⇒ no sidecar keys: no blankedEpochs, and the refused epoch names the run, not a blanking run'
       },
       {
         kind: 'node',
