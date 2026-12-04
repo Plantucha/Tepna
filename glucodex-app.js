@@ -1028,9 +1028,9 @@ import './glucodex-profile.js';
   /* §∅ (Tern batch 134 F2) — the nocturnal episodes that intersect the ECG span, with the count this
      scoping dropped. A refusal states WHY: no episode list at all, no ECG start, or no ECG span. An
      episode with no stamps cannot be placed either, so it is counted on its own line. */
-  function ecgNightHypos(hypos, startMs, endMs) {
+  function ecgNightHypos(hypos, startMs, endMs, nullReason) {
     const refuse = (reason) => ({ hypos: /** @type {any[]|null} */ (null), nInEcgNight: null, nOutsideEcgNight: null, nUnstamped: null, reason });
-    if (hypos == null) return refuse('hypo-cadence-unmeasured');
+    if (hypos == null) return refuse(nullReason || 'hypo-cadence-unmeasured');
     if (startMs == null) return refuse('ecg-start-absent');
     if (endMs == null) return refuse('ecg-span-unknown');
     const stamped = hypos.filter((h) => h && typeof h.startMs === 'number' && typeof h.endMs === 'number');
@@ -1091,7 +1091,7 @@ import './glucodex-profile.js';
        a night 34 hours away raised the same-night hypo⟷QTc flag. The episodes are scoped to the ECG
        span first, the dropped count is published, and an unscopable span sends its own reason into the
        reader so the note never borrows the cadence refusal. */
-    const hypoScope = ecgNightHypos(r.nocturnalHypo, ecgStartMs, ecgEndMs);
+    const hypoScope = ecgNightHypos(r.nocturnalHypo, ecgStartMs, ecgEndMs, r.nocturnalHypoReason);
     const { nNocturnalHypo, minNightGlucose, hypoQtcRisk, hypoQtcNote } = DSP.hypoQtcRead(hypoScope.hypos, qtc, qtcBorderline, qtcLong, sex, hypoScope);
     const morph = mInt
       ? {
@@ -1597,7 +1597,14 @@ import './glucodex-profile.js';
         r.dawn.present == null ? 'neutral' : r.dawn.present ? 'warn' : 'ok',
         'Nadir(03–06h)→pre-breakfast rise'
       ],
-      ['Nocturnal hypos', r.nocturnalHypo ? r.nocturnalHypo.length : '—', 'episodes', '0', !r.nocturnalHypo ? 'neutral' : r.nocturnalHypo.length ? 'bad' : 'ok', '00:00–06:00 ≥15 min <70'],
+      [
+        'Nocturnal hypos',
+        r.nocturnalHypo ? r.nocturnalHypo.length : r.nocturnalHypoReason === 'no-night-covered' ? 'no night covered' : '—',
+        'episodes',
+        '0',
+        !r.nocturnalHypo ? 'neutral' : r.nocturnalHypo.length ? 'bad' : 'ok',
+        '00:00–06:00 ≥15 min <70'
+      ],
       ['Excursions', r.excursions ? r.excursions.length : '—', 'events', '—', 'neutral', 'Slope-detected · unannotated'],
       [
         '— Personalised —',

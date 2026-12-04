@@ -1711,6 +1711,25 @@
     return eps;
   }
 
+  /* GH-1 S3 (Tern batch 195) · the nights that hold a night reading. A night is a calendar date with at least
+     `minCells` readings in 00:00–06:00 that are analyzable or below range. A record with no such night never
+     looked for a nocturnal low, so its episode list reads null with a reason and never a measured `[]`. */
+  function nocturnalNightsCovered(c) {
+    if (c.cadence == null) return null;
+    const minCells = Math.max(2, Math.round(15 / c.cadence));
+    const per = {};
+    for (let i = 0; i < c.N; i++) {
+      if (!(hourOf(c.gT[i]) < 6)) continue;
+      if (c.gF[i] === c.FLAG.BELOW || _ana(c, i)) {
+        const k = dayKey(c.gT[i]);
+        per[k] = per[k] === undefined ? 1 : per[k] + 1;
+      }
+    }
+    return Object.keys(per)
+      .filter((k) => per[k] >= minCells)
+      .sort();
+  }
+
   // ─── hypo⟷QTc: the app reads a prolonged QTc beside the night's lows ───
   //     `hypos` is null when the rate was refused: no episode was looked for, so nothing is clear.
   /* §∅ (Tern batch 134 F2) — `scope` is optional and last, so a caller that passes nothing keeps the
@@ -2229,7 +2248,9 @@
     const daypart = daypartVariability(c, core.cv);
     progress && progress(72, 'Pattern detection…');
     const dawn = dawnPhenomenon(c);
-    const noct = nocturnalHypo(c);
+    const noctNights = nocturnalNightsCovered(c);
+    const noctReason = noctNights != null && noctNights.length === 0 ? 'no-night-covered' : null;
+    const noct = noctReason ? null : nocturnalHypo(c);
     const exc = excursions(c, meals);
     const ppgr = postprandial(c, meals);
     // optional nutrition correlation (Cronometer daily summary date-matched to per-day glycemia)
@@ -2338,6 +2359,9 @@
       nSessions: sessionsOut.length,
       dawn,
       nocturnalHypo: noct,
+      nocturnalHypoReason: noctReason,
+      nocturnalNightsCovered: noctNights == null ? null : noctNights.length,
+      nocturnalNightDates: noctNights,
       excursions: exc,
       hourly,
       daily,
@@ -2936,6 +2960,8 @@
           note: 'nadir(03–06h)→pre-breakfast(06–08h)'
         },
         nocturnalHypos: r.nocturnalHypo,
+        nocturnalHypoReason: r.nocturnalHypoReason == null ? null : r.nocturnalHypoReason,
+        nocturnalNightsCovered: r.nocturnalNightsCovered == null ? null : r.nocturnalNightsCovered,
         excursions: r.excursions,
         mealMarkers:
           r.mealMarkers && r.mealMarkers.length

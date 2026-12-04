@@ -229,6 +229,8 @@
       "note": "nadir(03–06h)→pre-breakfast(06–08h)"
     },
     "nocturnalHypos": [],
+    "nocturnalHypoReason": null,
+    "nocturnalNightsCovered": 3,
     "excursions": [
       {
         "startMs": 1777812900000,

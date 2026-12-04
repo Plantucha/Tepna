@@ -65437,6 +65437,77 @@
       T.eq('CONTROL · the nadir is the lowest episode', q([{ min: 60 }, { min: 52 }], 480, 450, 470, 'M').minNightGlucose, 52);
     });
 
+    group('GlucoDex GH-1 — a record with no night reading withholds the night lows, and the cross GMI carries its days of wear', 'glucodex-dsp · cross · absence', function (T) {
+      var G = env.GLUDSP;
+      var X = env.GluCross;
+      var U = env.GlucoUI || env.GLUUI || env.GluUI;
+      if (!G || typeof G.analyze !== 'function' || !X) {
+        T.ok('GLUDSP.analyze and GluCross are available', false, 'not loaded');
+        return;
+      }
+      var M5 = 300000;
+      function rec(startH, n, f) {
+        var t0 = Date.UTC(2026, 4, 10, startH, 0, 0),
+          t = [],
+          v = [];
+        for (var i = 0; i < n; i++) {
+          t.push(t0 + i * M5);
+          v.push(f(i));
+        }
+        return G.analyze({ tMs: t, vMgdl: v, unit: 'mg/dL', t0Ms: t0 }, null, {});
+      }
+      // 08:00 to 20:00 at 5 min: the record holds no reading in 00:00–06:00
+      var day = rec(8, 144, function () {
+        return 120;
+      });
+      T.eq('ANTI-VACUITY · the rate is measured', day.cadence, 5);
+      T.eq('the night-low list is null when no night is covered', JSON.stringify(day.nocturnalHypo), 'null');
+      T.eq('…with the reason no-night-covered', day.nocturnalHypoReason, 'no-night-covered');
+      T.eq('…and the covered-night count is 0, not absent', day.nocturnalNightsCovered, 0);
+      var exp = G.glucoBuildSummaryExport(day, {});
+      T.eq(
+        'the export publishes the null, the reason and the count',
+        JSON.stringify([exp.patterns.nocturnalHypos, exp.patterns.nocturnalHypoReason, exp.patterns.nocturnalNightsCovered]),
+        '[null,"no-night-covered",0]'
+      );
+      if (U && U.hypoCountHtml) {
+        T.ok('the pill names the reason and no green zero', /no night covered/.test(U.hypoCountHtml(day)) && !/<b>0<\/b>/.test(U.hypoCountHtml(day)), U.hypoCountHtml(day));
+      }
+      // CONTROL: a full day from 00:00 covers one night, and a flat night reads a measured empty list
+      var full = rec(0, 288, function () {
+        return 120;
+      });
+      T.eq('CONTROL · a covered flat night reads [] and not null', JSON.stringify([full.nocturnalHypo, full.nocturnalHypoReason, full.nocturnalNightsCovered]), '[[],null,1]');
+      // PARTIAL: a day plus 10 min of the next night, which is under the covered floor: the list stays and the count names one night
+      var part = rec(0, 288 + 2, function (i) {
+        return i < 48 ? 120 - 72 * Math.sin((Math.PI * i) / 48) : 120;
+      });
+      T.eq('PARTIAL · the planted low stays counted', Array.isArray(part.nocturnalHypo) && part.nocturnalHypo.length, 1);
+      T.eq('PARTIAL · the count names the covered nights', part.nocturnalNightsCovered, 1);
+      if (U && U.hypoCountHtml) T.ok('PARTIAL · the pill states the covered nights', /over 1 covered night/.test(U.hypoCountHtml(part)), U.hypoCountHtml(part));
+
+      // S1: the cross GMI block
+      function item(gmi, days, ms) {
+        return { startMs: ms, gmi: gmi, gmiDays: days, mean: 120 };
+      }
+      var blk = X.crossNightBlock([item(6.0, 3, 1e12), item(6.2, 5, 2e12), item(6.1, 9, 3e12)]);
+      var g = blk.metrics.gmi;
+      T.eq('the short records are counted', g.gmiShortRecords, 3);
+      T.eq('the days of wear travel beside the trend', JSON.stringify(g.gmiDays), '[3,5,9]');
+      T.eq('the short-record label prints under 14 days', g.gmiLabel, 'GMI (under 14 d)');
+      T.eq(
+        'CONTROL · the grade stays validated',
+        X.METRICS.filter(function (m) {
+          return m.id === 'gmi';
+        })[0].evidence,
+        'validated'
+      );
+      var long = X.crossNightBlock([item(6.0, 14, 1e12), item(6.2, 20, 2e12)]).metrics.gmi;
+      T.eq('CONTROL · 14 days and over reads the plain label', [long.gmiShortRecords, long.gmiLabel].join('|'), '0|GMI');
+      var absent = X.crossNightBlock([item(6.0, null, 1e12), item(6.2, null, 2e12)]).metrics.gmi;
+      T.eq('an absent day count is null, not 0, and no short label', JSON.stringify([absent.gmiDays, absent.gmiLabel]), '[[null,null],"GMI"]');
+    });
+
     group('GlucoDex ∅ — an unmeasured cadence leaves the session span null, and de-drift never pivots on a zero', 'glucodex-dsp · absence · session-span', function (T) {
       var G = env.GLUDSP;
       if (!G || typeof G.analyze !== 'function') {
@@ -65830,7 +65901,8 @@
         T.eq('the pill prints the token over an unsearched night', U.hypoCountHtml(ref), 'nocturnal hypos withheld \u2014 <b>cadence-unmeasurable</b>');
         T.eq('…and the excursion pill does too', U.excursionCountHtml(ref), 'excursions withheld \u2014 <b>cadence-unmeasurable</b>');
         T.eq('an unsearched record with no reason says UNKNOWN', U.hypoCountHtml({ nocturnalHypo: null }), 'nocturnal hypos withheld \u2014 <b>UNKNOWN</b>');
-        T.eq('CONTROL · a measured zero prints 0', U.hypoCountHtml(meas), '<b>0</b> nocturnal hypos');
+        T.eq('CONTROL · a measured zero prints 0 and its covered nights', U.hypoCountHtml(meas), '<b>0</b> nocturnal hypos over 1 covered night');
+        T.eq('CONTROL · a bare empty list with no count still prints 0', U.hypoCountHtml({ nocturnalHypo: [] }), '<b>0</b> nocturnal hypos');
         T.eq('CONTROL · one low is singular', U.hypoCountHtml({ nocturnalHypo: [{ min: 52 }] }), '<b>1</b> nocturnal hypo');
         T.eq('CONTROL · a measured zero of excursions prints 0', U.excursionCountHtml(meas), '<b>0</b> unannotated excursions');
         T.eq(

@@ -157,8 +157,11 @@ window.evBadge = evBadge;
      for. The pill prints the token; a 0 here would say that the nights were searched. */
   function hypoCountHtml(r) {
     const l = r && r.nocturnalHypo;
+    /* GH-1 S3 · a record with no night reading answers with its reason, never a green 0 or the cadence token. */
+    if (!l && r && r.nocturnalHypoReason === 'no-night-covered') return 'nocturnal hypos withheld \u2014 <b>no night covered</b> (0 nights read)';
     if (!l) return 'nocturnal hypos withheld \u2014 <b>' + (cadToken(r) || CAD_UNKNOWN) + '</b>';
-    return '<b>' + l.length + '</b> nocturnal hypo' + (l.length === 1 ? '' : 's');
+    const nn = r.nocturnalNightsCovered;
+    return '<b>' + l.length + '</b> nocturnal hypo' + (l.length === 1 ? '' : 's') + (typeof nn === 'number' ? ' over ' + nn + ' covered night' + (nn === 1 ? '' : 's') : '');
   }
   function excursionCountHtml(r) {
     const l = r && r.excursions;
