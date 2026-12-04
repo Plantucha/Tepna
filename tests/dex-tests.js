@@ -3499,6 +3499,226 @@
       }
     );
 
+    /* ══ Tern batch 191 (S2 · S3) — A SHARE NEEDS A FINITE CELL, AND AN INDEX NEEDS AN EVENT THE MASK WAS ON FOR ══
+       Two defects with one root: a lane or an event set that was never held against the mask-on runs.
+       S2 — `flowLimitedPct` and `snorePct` divided by the mask-on slice of their channel, and a slice
+       of only non-finite cells answered 0 of 0, so a lane that measured nothing published a
+       measured-looking share. S3 — the four event indices divided the whole EVE set by the mask-on
+       hours, so an event the device scored after the mask came off counted against therapy time it
+       never sat inside. Each absence now names itself, and the counts the partition moved out travel
+       beside the value so a reader can tell a quiet night from a night whose events all fell off the
+       runs. The night layer takes the same two arms, and a session of exactly 0 measured hours adds
+       neither events nor hours to it. */
+    group(
+      'CPAPDex lanes and event placement — a share with no finite cell, and an index over events the mask was on for (Tern batch 191 S2/S3)',
+      'cpapdex-dsp · cpapdex-render · cpapdex-fusion · §∅ · known-answer',
+      function (T) {
+        var C = env.CpapDsp || env.CPAPDex;
+        if (!C || typeof C.buildSessionFromEdf !== 'function' || typeof C.nightMetrics !== 'function') {
+          T.skip('the CPAPDex DSP executes in this lane', 'env.CpapDsp absent');
+          return;
+        }
+        var T0 = Date.UTC(2026, 5, 12, 22, 0, 0);
+        var sig = function (arr, dim) {
+          return { data: Float32Array.from(arr), fs: 0.5, dim: dim || '', calibrated: true, _scale: 1, physMin: null, physMax: null, _spr: 30 };
+        };
+        /* The same 300-cell 0.5 Hz record batch 180 pins: the mask on for cells 0–99 and 200–299, so
+           two mask-on runs of 198 s each and 0.111 mask-on hours, inside a 600 s wall span. The gap
+           between the runs is what every leg below places a lane cell or an event against. */
+        var pressOn = Array.from({ length: 300 }, function (_z, i) {
+          return i < 100 || i >= 200 ? 10 : 0;
+        });
+        var pressOff = Array.from({ length: 300 }, function () {
+          return 0;
+        });
+        var mk = function (extra, eve, press) {
+          var signals = { 'Press.2s': sig(press || pressOn, 'cmH2O') };
+          for (var k in extra) signals[k] = extra[k];
+          var set = { PLD: { clock: { t0Ms: T0 }, recordsRead: 10, recDurSec: 60, numRecords: 10, truncated: false, signals: signals } };
+          if (eve) set.EVE = { annotations: eve };
+          return C.buildSessionFromEdf(set, { fname: 'CQ1' });
+        };
+        var nan300 = Array.from({ length: 300 }, function () {
+          return NaN;
+        });
+
+        /* ── S2 · a lane of cells and no number ─────────────────────────────────────────────────────
+         300 cells of NaN is a channel the device WROTE and never filled. The mask-on slice holds 200
+         of them and no finite value, so the share refuses and names the lane rather than the mask. */
+        var flNaN = mk({ 'FlowLim.2s': sig(nan300) });
+        T.eq('S2 · a flow-limitation lane of only non-finite cells publishes no share', JSON.stringify(flNaN.metrics.flowLimitedPct), 'null');
+        T.eq('S2 · …and names the lane, not the mask', flNaN.metrics.flowLimReason, 'flow-limitation-lane-no-finite-sample');
+        var snNaN = mk({ 'Snore.2s': sig(nan300) });
+        T.eq('S2 · the snore twin refuses the same way', JSON.stringify(snNaN.metrics.snorePct), 'null');
+        T.eq('S2 · …with its own token', snNaN.metrics.snoreReason, 'snore-lane-no-finite-sample');
+
+        /* a lane that holds SOME numbers is measured over those, and the non-finite cells leave the
+         denominator — the share is 100 cells over 0.3 out of the 150 finite mask-on cells, never 200. */
+        var mixedFl = Array.from({ length: 300 }, function (_z, i) {
+          return i < 100 ? 0.5 : i >= 250 ? NaN : i >= 200 ? 0.1 : 0;
+        });
+        var flMixed = mk({ 'FlowLim.2s': sig(mixedFl) });
+        T.eq('S2 · a lane with 150 finite mask-on cells divides by 150, not by 200', flMixed.metrics.flowLimitedPct, 66.67);
+        T.eq('S2 · a measured share carries no reason', JSON.stringify(flMixed.metrics.flowLimReason), 'null');
+
+        /* the four facts stay apart: no lane · a lane of no cells · a lane of no number (above) · a
+         mask that was never on while the lane ran. */
+        T.eq('S2 · an absent snore channel says the channel is absent', snNaN.metrics.flowLimReason == null ? 'null' : snNaN.metrics.flowLimReason, 'no-flow-limitation-lane');
+        T.eq('S2 · a snore channel of no cells says it holds none', mk({ 'Snore.2s': sig([]) }).metrics.snoreReason, 'snore-lane-empty');
+        var neverOn = mk(
+          {
+            'Snore.2s': sig(
+              Array.from({ length: 300 }, function () {
+                return 0.5;
+              })
+            )
+          },
+          null,
+          pressOff
+        );
+        T.eq('S2 · a lane full of numbers the mask was never on for names the MASK', neverOn.metrics.snoreReason, 'no-mask-on-snore-sample');
+        T.eq('S2 · …and that session measured 0 mask-on hours', neverOn.usageHours, 0);
+
+        /* ── S3 · an index reads the events the mask was on for ─────────────────────────────────────
+         One apnea 20 s in (inside the first run), one hypopnea at 250 s (in the mask-off gap). The
+         obstructive index reads the one event over 0.111 h; the hypopnea index reads 0, because the
+         device scored that hypopnea over time the mask was off. The dropped count travels. */
+        var inside = { class: 'Obstructive Apnea', tMs: T0 + 20000, durSec: 12 };
+        var outside = { class: 'Hypopnea', tMs: T0 + 250000, durSec: 11 };
+        var unplaced = { class: 'Central Apnea', durSec: 13 };
+        var evMixed = mk({}, [inside, outside]);
+        T.eq('S3 · the AHI reads the one event inside a mask-on run over 0.111 h', evMixed.metrics.residualAHI, 9);
+        T.eq('S3 · …so does the obstructive index', evMixed.metrics.obstructiveIndex, 9);
+        T.eq('S3 · the hypopnea in the mask-off gap scores no index', evMixed.metrics.hypopneaIndex, 0);
+        T.eq('S3 · the count the partition moved out travels beside the value', evMixed.metrics.nEventsOffMaskOn, 1);
+        T.eq('S3 · and nothing was unplaceable', evMixed.metrics.nEventsUnplaced, 0);
+        /* the partition moves the DENOMINATOR, never the record: an off-run event is still an
+         observation, so it stays in the exported list and in the full count. A reader who sees
+         `nEvents` 1 here would read the mask-off hypopnea as a scoring that never happened. */
+        T.eq('S3 · the record keeps both events the device scored', evMixed.nEvents, 2);
+        T.eq(
+          'S3 · …so the off-run hypopnea is still in the exported list',
+          JSON.stringify(
+            evMixed.events.map(function (x) {
+              return x.type;
+            })
+          ),
+          '["OA","H"]'
+        );
+
+        /* every event off the runs is a DISCONTINUITY between what the scorer read and what the mask
+         covered, so the four indices refuse and name it. `0.00` here would read as a clean night. */
+        var evAllOff = mk({}, [outside]);
+        T.eq('S3 · a set whose every event falls off the runs publishes no AHI', JSON.stringify(evAllOff.metrics.residualAHI), 'null');
+        T.eq('S3 · …nor any of the other three indices', JSON.stringify([evAllOff.metrics.obstructiveIndex, evAllOff.metrics.centralIndex, evAllOff.metrics.hypopneaIndex]), '[null,null,null]');
+        T.eq('S3 · …and names that fact rather than the absent lane or the absent hours', evAllOff.metrics.residualAHIReason, 'events-outside-mask-on');
+        T.eq('S3 · the off-run count states how many were scored', evAllOff.metrics.nEventsOffMaskOn, 1);
+        T.eq('S3 · and the refused index still records the event it refused', evAllOff.nEvents, 1);
+
+        /* an event with no stamp of any kind decides nothing: it is neither inside nor outside, and
+         it never withholds an index the inside events earned. */
+        var evUnplaced = mk({}, [inside, unplaced]);
+        T.eq('S3 · an unplaceable event leaves the index the placed events earned', evUnplaced.metrics.residualAHI, 9);
+        T.eq('S3 · …and is counted as unplaced, not as off-run', JSON.stringify([evUnplaced.metrics.nEventsOffMaskOn, evUnplaced.metrics.nEventsUnplaced]), '[0,1]');
+
+        /* ── S3 · the night layer takes the same two arms ───────────────────────────────────────────
+         The pooled night divides the inside events by the EVE-scored mask-on hours, and it carries
+         the pooled off-run count with the number of sessions that could state one. */
+        var nmMixed = C.nightMetrics([evMixed]);
+        T.eq('S3 · the night AHI pools the inside events only', nmMixed.residualAHI, 9);
+        T.eq('S3 · the night hypopnea index reads 0, as the session does', nmMixed.hypopneaIndex, 0);
+        T.eq('S3 · the night carries the pooled off-run count and its population', JSON.stringify([nmMixed.nEventsOffMaskOn, nmMixed.nEventsOffMaskOnSessions]), '[1,1]');
+        var nmAllOff = C.nightMetrics([evAllOff]);
+        T.eq('S3 · a night whose every event fell off the runs refuses its AHI', JSON.stringify(nmAllOff.residualAHI), 'null');
+        T.eq('S3 · …with the same token the session wrote', nmAllOff.residualAHIReason, 'events-outside-mask-on');
+
+        /* a session that measured EXACTLY 0 mask-on hours adds neither side. Its one apnea divided by
+         the OTHER session's hours would double this night's AHI — the same inflation an unscored
+         session caused at #11412 row 3. */
+        var zeroHours = mk({}, [inside], pressOff);
+        T.eq('S3 · the 0-hour session measured no hours', zeroHours.usageHours, 0);
+        T.eq('S3 · …so it publishes no index of its own', JSON.stringify(zeroHours.metrics.residualAHI), 'null');
+        T.eq('S3 · …and names the denominator, the most basic of the three absences', zeroHours.metrics.residualAHIReason, 'no-usage-hours');
+        var nmTwo = C.nightMetrics([evMixed, zeroHours]);
+        T.eq('S3 · two sessions, and the 0-hour one adds neither events nor hours', nmTwo.residualAHI, 9);
+        T.eq('S3 · …the EVE-scored population names the one session that carried hours', JSON.stringify([nmTwo.eveObservedHours, nmTwo.eveObservedSessions]), '[0.111,1]');
+        T.eq('S3 · …and the off-run count sums both sessions, which both could state one', nmTwo.nEventsOffMaskOn, 2);
+
+        /* ── S2 · the night states the SET of lane absences it met ──────────────────────────────────
+         Two sessions, each missing a different lane, is not one story. The pooled share refuses, the
+         population reads 0 sessions, and the set lists both tokens rather than picking one. */
+        var nmLanes = C.nightMetrics([flNaN, snNaN]);
+        T.eq('S2 · a night of two different lane absences refuses both shares', JSON.stringify([nmLanes.flowLimitedPct, nmLanes.snorePct]), '[null,null]');
+        T.eq('S2 · …names the mixture rather than one of the two', JSON.stringify([nmLanes.flowLimReason, nmLanes.snoreReason]), '["mixed-absences","mixed-absences"]');
+        T.eq(
+          'S2 · …and lists the set it met',
+          JSON.stringify(nmLanes.flowLimReasonSet) + ' ' + JSON.stringify(nmLanes.snoreReasonSet),
+          '["flow-limitation-lane-no-finite-sample","no-flow-limitation-lane"] ["no-snore-lane","snore-lane-no-finite-sample"]'
+        );
+        T.eq('S2 · …with 0 observing sessions on each lane', JSON.stringify([nmLanes.flowLimObservedSessions, nmLanes.snoreObservedSessions]), '[0,0]');
+        var nmFlOk = C.nightMetrics([flMixed]);
+        T.eq(
+          'S2 · a night whose lane held numbers keeps the share, with no reason and one session',
+          JSON.stringify([nmFlOk.flowLimitedPct, nmFlOk.flowLimReason, nmFlOk.flowLimObservedSessions]),
+          '[66.67,null,1]'
+        );
+
+        /* ── the surfaces that explain the refusals ─────────────────────────────────────────────────
+         A token the reader never sees is a refusal nobody can act on, so each new one is held against
+         the surface that draws it. */
+        var CR = env.CpapRender;
+        if (!CR || typeof CR.ventCard !== 'function' || typeof CR.renderKPIs !== 'function') {
+          T.skip('CpapRender ventCard + renderKPIs wired', 'Node-lane only (run-tests.mjs executes *-render.js headless); the browser lane runs render in iframe rigs so it SKIPs');
+        } else {
+          var vent = CR.ventCard({
+            t0Ms: T0,
+            metrics: { flowLimitedPct: null, flowLimReason: 'flow-limitation-lane-no-finite-sample', snorePct: null, snoreReason: 'no-mask-on-snore-sample' },
+            sessions: []
+          });
+          T.ok(
+            'S2 · the flow-limitation tile states the lane held cells and no number',
+            /the flow-limitation channel holds cells and no number, so no flow limitation was measured \(flow-limitation-lane-no-finite-sample\)/.test(vent),
+            vent.slice(0, 200)
+          );
+          T.ok(
+            'S2 · the snore tile states that the mask was never on while its channel ran',
+            /the mask was never on while the snore channel ran \(no-mask-on-snore-sample\)/.test(vent),
+            vent.slice(0, 200)
+          );
+          var ventOk = CR.ventCard({ t0Ms: T0, metrics: { flowLimitedPct: 66.67, snorePct: 1.5 }, sessions: [] });
+          T.ok('S2 · a measured share draws no reason line under either tile', !/no flow limitation was measured|snore channel ran/.test(ventOk));
+          var kpiSub = function (html) {
+            var m = /<div class="kpi-val [^"]*">[^<]*<span class="kpi-u">\/hr<\/span><\/div><div class="kpi-label">[^<]*<\/div><div class="kpi-sub">([^<]*)</.exec(html);
+            return m ? m[1] : 'NONE';
+          };
+          T.eq(
+            'S3 · the AHI tile explains the off-run refusal in words, not as a bare token',
+            kpiSub(CR.renderKPIs({ metrics: { residualAHI: null, residualAHIReason: 'events-outside-mask-on', usageHours: 0.111 }, therapyHours: 6, t0Ms: T0, sessions: [] })),
+            'every scored event falls outside the mask-on runs, so no event sits over the measured hours (events-outside-mask-on)'
+          );
+          T.eq(
+            'S3 · a token the dictionary does not hold still prints verbatim, never a borrowed story',
+            kpiSub(CR.renderKPIs({ metrics: { residualAHI: null, residualAHIReason: 'no-event-annotation-lane', usageHours: 8 }, therapyHours: 8, t0Ms: T0, sessions: [] })),
+            'no-event-annotation-lane'
+          );
+        }
+        var F = env.CpapFusion;
+        if (!F || typeof F.cpapFullMetricsTable !== 'function') {
+          T.skip('CpapFusion.cpapFullMetricsTable', 'cpapdex-fusion.js not co-loaded in this runner');
+        } else {
+          var tab = F.cpapFullMetricsTable({
+            t0Ms: T0,
+            nSessions: 1,
+            metrics: {},
+            sessions: [{ t0Ms: T0, metrics: { flowLimitedPct: null, flowLimReason: 'flow-limitation-lane-no-finite-sample', snorePct: null, snoreReason: 'snore-lane-empty' } }]
+          });
+          T.ok('S2 · the full table carries the node token instead of the threshold it did not measure', /no share: flow-limitation-lane-no-finite-sample/.test(tab));
+          T.ok('S2 · …on the snore row too', /no share: snore-lane-empty/.test(tab));
+          var tabOk = F.cpapFullMetricsTable({ t0Ms: T0, nSessions: 1, metrics: {}, sessions: [{ t0Ms: T0, metrics: { flowLimitedPct: 12.5, snorePct: 2 } }] });
+          T.ok('S2 · a measured share keeps the note that states its threshold', /% therapy with flow-limitation &gt;0\.3/.test(tabOk) && !/no share:/.test(tabOk));
+        }
+      }
+    );
     /*@@NEWGROUPS@@*/
 
     /* ── §∅ · THE 2026-11-30 MUTATION SWEEP, PINNED ───────────────────────────────────────────────

@@ -159,6 +159,19 @@ import { CpapDsp } from './cpapdex-dsp.js';
     'leak-lane-no-finite-sample': 'the leak channel holds cells and no number, so no leak was measured',
     'leak-cadence-unpaired': 'the leak channel runs at an unstated cadence, so no sample pairs with the mask',
     'too-few-pressure-samples': 'one mask-on sample, so the spread is not estimable',
+    /* The nine tokens the flow-limitation lane, the snore lane and the event partition can write
+       (Tern batch 191 S2 and S3). A lane's absence, its emptiness, a lane of only non-finite cells
+       and a mask that was never on while it ran are four facts, and an event the mask was off for
+       is a fifth. */
+    'no-flow-limitation-lane': 'the recording carries no flow-limitation channel',
+    'flow-limitation-lane-empty': 'the flow-limitation channel holds no sample, so no flow limitation was measured',
+    'flow-limitation-lane-no-finite-sample': 'the flow-limitation channel holds cells and no number, so no flow limitation was measured',
+    'no-mask-on-flow-limitation-sample': 'the mask was never on while the flow-limitation channel ran',
+    'no-snore-lane': 'the recording carries no snore channel',
+    'snore-lane-empty': 'the snore channel holds no sample, so no snore was measured',
+    'snore-lane-no-finite-sample': 'the snore channel holds cells and no number, so no snore was measured',
+    'no-mask-on-snore-sample': 'the mask was never on while the snore channel ran',
+    'events-outside-mask-on': 'every scored event falls outside the mask-on runs, so no event sits over the measured hours',
     unstated: 'the lane refused and stated no reason'
   };
   function _cpReason(token) {
@@ -252,7 +265,10 @@ import { CpapDsp } from './cpapdex-dsp.js';
    ANNOTATE rather than refuse, so the value stays and the span travels beside it. When the node
    refused the rate it already states its own token, and that token is the honest sub. */
   function _cpAhiSub(nm) {
-    if (nm.residualAHI == null || !isFinite(nm.residualAHI)) return nm.residualAHIReason || 'device-scored';
+    /* Tern batch 191 S3 — the token set this line explains gained `events-outside-mask-on`, and a
+       bare token does not tell a reader that the device kept scoring after the mask came off. The
+       dictionary above already holds the sentence for every token the node can write. */
+    if (nm.residualAHI == null || !isFinite(nm.residualAHI)) return nm.residualAHIReason ? _cpReason(nm.residualAHIReason) : 'device-scored';
     return nm.usageHours == null ? 'device-scored \u00b7 mask-on span unstated' : 'device-scored over ' + fnum(nm.usageHours, 2) + ' h mask-on';
   }
 
@@ -706,6 +722,12 @@ import { CpapDsp } from './cpapdex-dsp.js';
   function ventCard(night) {
     var m = night.metrics || {};
     var brReason = m.breathRate == null ? m.breathRateReason || _cpSessionReasons(night, 'breathRateReason') : null;
+    /* Tern batch 191 S2 — the two lanes now null a share they had no finite cell for and name the
+       lane beside it. Without these the tiles drew the same em-dash a recording with no PLD file
+       draws, and before the DSP fix they drew a measured-looking `0.0`. A measured share carries no
+       reason and stays silent. */
+    var flReason = m.flowLimitedPct == null ? _cpReason(m.flowLimReason || _cpSessionReasons(night, 'flowLimReason')) || null : null;
+    var snReason = m.snorePct == null ? _cpReason(m.snoreReason || _cpSessionReasons(night, 'snoreReason')) || null : null;
     return (
       '<div class="card">' +
       cardHead('Ventilation & Flow', '25 Hz flow + 0.5 Hz detail', 'respRateMedian') +
@@ -718,8 +740,8 @@ import { CpapDsp } from './cpapdex-dsp.js';
       metricTile('ieRatio', fnum(m.ieRatio, 2)) +
       metricTile('tidVolMedian', fnum(m.tidVolMedian, 2)) +
       metricTile('minVentMedian', fnum(m.minVentMedian, 1)) +
-      metricTile('flowLimitedPct', fnum(m.flowLimitedPct, 1), sev(10, 25, m.flowLimitedPct, true)) +
-      metricTile('snorePct', fnum(m.snorePct, 1), sev(5, 15, m.snorePct, true)) +
+      metricTile('flowLimitedPct', fnum(m.flowLimitedPct, 1), sev(10, 25, m.flowLimitedPct, true), flReason) +
+      metricTile('snorePct', fnum(m.snorePct, 1), sev(5, 15, m.snorePct, true), snReason) +
       '</div></div>'
     );
   }
