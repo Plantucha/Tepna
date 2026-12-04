@@ -4105,7 +4105,15 @@
       dispPn = _rmOrNull(pn, 1),
       sdann = null,
       sdnnIdx = null;
-    if (longRec && epochs.length >= 3) {
+    /* ∅ S1 (Tern batch 156) — THE LABEL IS PART OF THE NUMBER. The branch below publishes per-epoch
+       medians, and the tiles read `longRec` to add "(med)" to the label. The two are not the same
+       test: a long record whose epochs nearly all refused keeps the whole-record value and still
+       read "(med)", so the tile named a median of 5-min epochs over a number that is not one. The
+       value itself is honest either way — the whole-record path masks its gap-straddling pairs — so
+       this is a COVERAGE annotation and not a refusal: the basis travels with the number, and the
+       count of scored epochs beside it. */
+    const dispBasis = longRec && epochs.length >= 3 ? 'epoch-median' : 'whole-record';
+    if (dispBasis === 'epoch-median') {
       /* Absence does not VOTE. An epoch whose pairs were all gapped now reports `rmssd: null`, and
          median() over an array holding nulls sorts them as neither high nor low — so the measured
          epochs are selected first and the median is null only when NONE was measured. Before this,
@@ -4347,7 +4355,11 @@
             _maskedBeats++;
           }
         }
-        morph = global.ECGMorph.analyze(int16, bp, fs, refIdx, rr, _sqiMorph);
+        /* §∅ S2 (Tern batch 156) — the AF screen reads the same mask every other window engine
+           reads. `nnRes.spansGap` is rr-aligned and was already on hand here, exactly as it was at
+           the `detectCVHR` call above. Without it a 32-beat window that straddles a lead-off hole
+           scored the absence as an irregular beat, which is the pattern the screen flags. */
+        morph = global.ECGMorph.analyze(int16, bp, fs, refIdx, rr, _sqiMorph, nnRes.spansGap);
         /* ∅ A MASKED COUNT OF ZERO MUST MEAN THE GATE LOOKED — the same rule the export block
            below applies to `artifactSec`, at the second site that reads the same map. `_conf`
            answers trust 1 for every second when it could not calibrate (no per-beat SQI reached it,
@@ -4602,6 +4614,8 @@
       q25: _zs(+quant(_base, 0.25).toFixed(0)),
       q75: _zs(+quant(_base, 0.75).toFixed(0)),
       dispRm: _zs(dispRm),
+      dispBasis,
+      dispEpochsScored: epochs.length,
       dispSd: _zs(dispSd),
       dispHr: _zs(dispHr),
       dispPn: _zs(dispPn),
@@ -6689,7 +6703,15 @@
                   note: 'MTWA ≥47 µV flags repolarisation instability; co-travels with hypoglycemic QTc stress. Single-lead MMA screen, not the spectral clinical test.'
                 }
               : null,
-            afScreen: { verdict: r.morph.af.verdict, flaggedWindowsPct: r.morph.af.suspiciousPct, deltaRREntropy: r.morph.af.shannon, note: 'RR-irregularity screen only — P-wave weak at 130 Hz' }
+            afScreen: {
+              verdict: r.morph.af.verdict,
+              flaggedWindowsPct: r.morph.af.suspiciousPct,
+              deltaRREntropy: r.morph.af.shannon,
+              /* The denominator fact a reloaded export cannot otherwise reach: windows the screen
+                 refused because a dropout ran through them. `null` means the mask never arrived. */
+              windowsSpanningGap: r.morph.af.windowsSpanningGap == null ? null : r.morph.af.windowsSpanningGap,
+              note: 'RR-irregularity screen only — P-wave weak at 130 Hz'
+            }
           }
         : null,
       sleep: r.ambulatory

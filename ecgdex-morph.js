@@ -712,18 +712,40 @@
   //  AF SCREEN — RR-irregularity. Shannon entropy of ΔRR distribution + CV of RR
   //  over rolling 30-beat windows (normal beats). SCREEN ONLY (P-wave weak @130 Hz).
   // ════════════════════════════════════════════════════════════════════════
-  function afScreen(rr, sqi, types) {
+  /* §∅ — `spansGap` is the kept-frame mask `buildNN` already builds: 1 where interval k straddles a
+     >GAP_S dropout, and rr-aligned, so `spansGap[j]` describes `rr[j]`. A 32-beat window that holds
+     one of those intervals is not one continuous stretch of signal, and the owner ruling of
+     2026-09-17 refuses such a window rather than annotating it: the ΔRR entropy and the CV of that
+     window read a multi-second absence as a heartbeat, which is the irregularity the screen hunts
+     for. `detectCVHR` and `epochEngine` already take the same mask. It is OPTIONAL and LAST, so an
+     existing caller keeps working (§🧪); without it this function scores every window, as before. */
+  function afScreen(rr, sqi, types, spansGap) {
     // use windows of 30 beats; flag windows that are irregularly irregular but NOT just ectopy
     const W = 32,
       n = rr.length;
     /* §∅ — the metrics are null here too, for the same reason: this path has scored nothing, and a
        0 % that a consumer prints is a claim about windows that do not exist. */
-    if (n < W + 2) return { suspiciousPct: null, irregIndex: null, verdict: 'insufficient', shannon: null };
+    if (n < W + 2) return { suspiciousPct: null, irregIndex: null, verdict: 'insufficient', shannon: null, windowsSpanningGap: spansGap ? 0 : null };
     let flagged = 0,
       total = 0,
       shAcc = 0,
-      cvAcc = 0;
+      cvAcc = 0,
+      spanning = 0;
     for (let s = 0; s + W <= n; s += W) {
+      /* The refusal comes before the beats are read: one gap-straddling interval disqualifies the
+         whole window, and the count below is what lets a reader tell a sparse record from a
+         broken one. */
+      let _spans = false;
+      if (spansGap)
+        for (let j = s; j < s + W; j++)
+          if (spansGap[j]) {
+            _spans = true;
+            break;
+          }
+      if (_spans) {
+        spanning++;
+        continue;
+      }
       const seg = [],
         ect = [];
       for (let j = s; j < s + W; j++) {
@@ -768,7 +790,7 @@
        precondition handled twice, differently.
        The metrics go null with it. `0 % irregular` is a measurement claim about windows that were
        never scored, and `suspiciousPct` is rendered directly into the UI. */
-    if (!total) return { suspiciousPct: null, irregIndex: null, shannon: null, verdict: 'insufficient' };
+    if (!total) return { suspiciousPct: null, irregIndex: null, shannon: null, verdict: 'insufficient', windowsSpanningGap: spansGap ? spanning : null };
     const suspiciousPct = +((flagged / total) * 100).toFixed(1);
     const shannon = +(shAcc / total).toFixed(3);
     const irregIndex = +(cvAcc / total).toFixed(3);
@@ -776,19 +798,19 @@
     if (suspiciousPct >= 30) verdict = 'possible-af';
     else if (suspiciousPct >= 8) verdict = 'occasional-irregular';
     else verdict = 'no-af';
-    return { suspiciousPct, irregIndex, shannon, verdict };
+    return { suspiciousPct, irregIndex, shannon, verdict, windowsSpanningGap: spansGap ? spanning : null };
   }
 
   // ════════════════════════════════════════════════════════════════════════
   //  ORCHESTRATOR
   // ════════════════════════════════════════════════════════════════════════
-  function analyze(int16, bp, fs, refIdx, rr, sqi) {
+  function analyze(int16, bp, fs, refIdx, rr, sqi, spansGap) {
     const rrArr = Array.isArray(rr) ? rr : Array.from(rr);
     const cls = classifyBeats(int16, bp, fs, refIdx, rrArr, sqi);
     const mb = medianBeat(int16, fs, refIdx, rrArr, sqi, cls.types);
     mb.medW = cls.medW; // validated energy-median QRS width → delineate anchor
     const del = delineate(mb);
-    const af = afScreen(rrArr, sqi, cls.types);
+    const af = afScreen(rrArr, sqi, cls.types, spansGap);
     let qtcTr = null,
       twa = null;
     try {

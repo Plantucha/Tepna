@@ -329,12 +329,19 @@ window.evBadge = evBadge;
           ctx.beginPath();
           ctx.arc(x, yTop, (typ === 'N' ? 2.4 : 3.2) * dpr, 0, 2 * Math.PI);
           ctx.fill();
-          if (typ !== 'N') {
-            // label ectopic beats
+          /* ∅ S3 (Tern batch 156) — "NOT NORMAL" IS NOT A DIAGNOSIS. The classifier owns four
+             labels, and 'U' is the one it writes for a beat it could not assess at all — low SQI, no
+             plausible width, or a template it cannot match. The test here was `typ !== 'N'`, and the
+             label was "not V means PAC", so every unassessed beat was drawn on the strip as an
+             atrial ectopic. The marker now names only what the classifier named, and an unassessed
+             beat carries '?' — the strip states that nobody read it, which the colour alone (the
+             SQI gate) does not say. */
+          const _mark = beatMarkLabel(typ);
+          if (_mark) {
             ctx.fillStyle = col;
             ctx.font = 9 * dpr + 'px IBM Plex Mono, monospace';
             ctx.textAlign = 'center';
-            ctx.fillText(typ === 'V' ? 'PVC' : 'PAC', x, yTop - 5 * dpr);
+            ctx.fillText(_mark, x, yTop - 5 * dpr);
           }
         }
       }
@@ -486,6 +493,42 @@ window.evBadge = evBadge;
   // ════════════════════════════════════════════════════════════════════════
   //  SVG CHARTS  (template strings — PulseDex pattern)
   // ════════════════════════════════════════════════════════════════════════
+  /* ∅ S3 (Tern batch 156) — ONE BODY FOR THE MARKER. The strip tested `typ !== 'N'` and labelled
+     "not V means PAC", so a 'U' beat — the label the classifier writes for a beat it could not
+     assess at all — was drawn as an atrial ectopic. The marker names only what the classifier
+     named, and an unassessed beat carries '?'. `null` means no marker, which is the normal beat and
+     any label this function does not know. */
+  function beatMarkLabel(typ) {
+    if (typ === 'V') return 'PVC';
+    if (typ === 'S') return 'PAC';
+    if (typ === 'U') return '?';
+    return null;
+  }
+
+  /* ∅ S4 (Tern batch 156) — A REFUSED EPOCH IS A HOLE, NOT A MISSING ROW. The trend read
+     `r.epochs` alone, and a refused window is not in that array: it is in `epochsRefused`. The line
+     therefore ran straight across the refusal, which is a claim about a window the engine declined
+     to score. The refusals enter the series as null points at their own `tMin`, and `lineChart`
+     already lifts the path on a non-finite y, so the line breaks where the evidence does. The
+     by-reason tally is what lets the caption name the break. */
+  function epochSeries(epochs, refused) {
+    const ep = Array.isArray(epochs) ? epochs : [];
+    const ref = Array.isArray(refused) ? refused : [];
+    const merged = ep
+      .map((e) => ({ x: e.tMin, rm: e.rmssd, hr: e.hr }))
+      .concat(ref.map((e) => ({ x: e.tMin, rm: null, hr: null })))
+      .sort((a, b) => a.x - b.x);
+    const byReason = {};
+    for (const e of ref) byReason[e.reason] = (byReason[e.reason] || 0) + 1; // absence-ok: a tally starts at zero occurrences, and no reason key exists until one is counted
+    return {
+      rm: merged.map((p) => ({ x: p.x, y: p.rm })),
+      hr: merged.map((p) => ({ x: p.x, y: p.hr })),
+      published: ep.length,
+      refused: ref.length,
+      byReason
+    };
+  }
+
   function lineChart(pts, color, opts) {
     opts = opts || {};
     const W = opts.W || 680,
@@ -764,7 +807,24 @@ window.evBadge = evBadge;
     SQ_DRIFT_SERIES = SQTable.SQ_DRIFT_SERIES,
     SQ_LEDGER_ID = SQTable.SQ_LEDGER_ID;
 
-  global.ECGUI = { ECGScope, lineChart, poincare, hypnogram, medianBeatChart, buildEnvelope, scopeAxisTick, scopeAxisLabel, sqTable, sqDriftPanels, SQ_ROWS, SQ_DRIFT_SERIES, SQ_LEDGER_ID, COLORS: C };
+  global.ECGUI = {
+    ECGScope,
+    beatMarkLabel,
+    epochSeries,
+    lineChart,
+    poincare,
+    hypnogram,
+    medianBeatChart,
+    buildEnvelope,
+    scopeAxisTick,
+    scopeAxisLabel,
+    sqTable,
+    sqDriftPanels,
+    SQ_ROWS,
+    SQ_DRIFT_SERIES,
+    SQ_LEDGER_ID,
+    COLORS: C
+  };
 })(window);
 
 // ESM-MIGRATION: dual-mode re-export so ecgdex-app.js can `import { ECGUI }`; the IIFE still attaches
