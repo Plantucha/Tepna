@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="b76629001c83" data-compute-hash="ac64af9ac99c">
+<html lang="en" data-manifest-hash="a88c3301dd93" data-compute-hash="ac64af9ac99c">
 <head>
 <!--
   GlucoDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-Cv0u2I9YwZm5jvAom4gFQfIMWPy64JRPiXEm2o7elJ4=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-Rhj1IYU7V3cp/IDYKuvSshMo9QENnuWNeGmLLUjzq0s=' 'sha256-RjJLw6Mx8HZ3QqdNf1/wdxjZJhBU41B6eu2cDwGTXzY=' 'sha256-WrCxR/5DoMcuF2FoBr12iDeI89gbMX6tu/1xduUjFuc=' 'sha256-WsI2um4NVW951qRn4DcRgBn1UhZ2TJOu5qaf3xgHhc0=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-e3lYbSaQ1c4d3RrcThac0ONV7kOgx7c985GJvMrRvAI=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-lVuAqN73Yf2GxGbC5Lsk1x8xQiRwpPAvjppKPhhEgJw=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-tSeCVQx6oJfKtMgFXQLRhGxe0ZPmW6Hyhu3C5XTWfBc='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-Cv0u2I9YwZm5jvAom4gFQfIMWPy64JRPiXEm2o7elJ4=' 'sha256-FqK4l9gqomwSBK2CURf/FwJ8TOcL6iBji4dfjJrQIko=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-Rhj1IYU7V3cp/IDYKuvSshMo9QENnuWNeGmLLUjzq0s=' 'sha256-RjJLw6Mx8HZ3QqdNf1/wdxjZJhBU41B6eu2cDwGTXzY=' 'sha256-WrCxR/5DoMcuF2FoBr12iDeI89gbMX6tu/1xduUjFuc=' 'sha256-YTQjiJvU1e2SOA/JN1490qxFjwrLfTgVixow76y5jBY=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-e3lYbSaQ1c4d3RrcThac0ONV7kOgx7c985GJvMrRvAI=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-lVuAqN73Yf2GxGbC5Lsk1x8xQiRwpPAvjppKPhhEgJw=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>GlucoDex — Continuous Glucose Analyzer · v3.5.0</title>
@@ -12719,8 +12719,21 @@ window.evBadge = evBadge;
   </svg>`;
   }
 
+  /* A refusal states that nothing was drawn, and why. It is never an empty chart. */
+  function refusalBlock(msg) {
+    return '<div class="ctx-note" style="color:var(--amber)">\u26a0 ' + msg + '</div>';
+  }
+  /* A6 · a value that was not measured prints a dash and grades neutral. `null < 6` is true in JS, so an absent
+     number graded ok and printed `null%`. */
+  function pctText(v) {
+    return v == null || !Number.isFinite(v) ? '\u2014' : v + '%';
+  }
+  function gradeOf(v, fn) {
+    return v == null || !Number.isFinite(v) ? 'neutral' : fn(v);
+  }
+
   // TIR stacked horizontal bar (HTML — crisp text, easy legend)
-  function tirBar(tir) {
+  function tirBar(tir, nReadings) {
     const segs = [
       { k: 'tar2', reg: 'TAR >250', v: tir.tar2, col: BAND.vhigh, lbl: 'Very High', sub: GluDisp.cmp('>', 250) },
       { k: 'tar1', reg: 'TAR 181–250', v: tir.tar1, col: BAND.high, lbl: 'High', sub: GluDisp.range(181, 250) },
@@ -12735,7 +12748,9 @@ window.evBadge = evBadge;
           `<div class="tir-leg">${evBadge(s.reg)}<span class="tir-dot" style="background:${s.col}"></span><span class="tir-leg-l">${s.lbl}</span><span class="tir-leg-s">${s.sub} ${GluDisp.label()}</span><b>${s.v}%</b></div>`
       )
       .join('');
-    return `<div class="tir-bar">${bar}</div><div class="tir-legend">${legend}</div>`;
+    /* A5 · the share is only as good as the count behind it: print the readings it was taken over. */
+    const n = nReadings == null || !Number.isFinite(nReadings) ? '\u2014' : nReadings.toLocaleString();
+    return `<div class="tir-bar">${bar}</div><div class="q-note tir-n">over <b>${n}</b> readings</div><div class="tir-legend">${legend}</div>`;
   }
 
   // generic line chart (for daily trend / fusion overlays)
@@ -12827,6 +12842,8 @@ window.evBadge = evBadge;
   // glucose distribution histogram with TIR zones
   function distribution(vals, opts) {
     opts = opts || {};
+    /* A7 · no readings is no histogram. An empty list drew 28 empty bars, which read as a measured flat zero. */
+    if (!vals || !vals.length) return refusalBlock('No glucose readings to draw — the distribution needs at least one measured value.');
     const W = opts.W || 340,
       H = opts.H || 200,
       P = { l: 34, r: 10, t: 10, b: 24 };
@@ -12869,6 +12886,10 @@ window.evBadge = evBadge;
       H = opts.H || 300,
       P = 38;
     // items: {x,y,label,col}
+    /* A4 · a point with an absent coordinate is not drawn. A null y mapped to the axis floor and an app-written
+       0.5 stood in for a missing x; both read as measurements. */
+    items = (items || []).filter((i) => Number.isFinite(i.x) && Number.isFinite(i.y));
+    if (!items.length) return refusalBlock(opts.absentMsg || 'No point to draw — an axis value was not measured for this night.');
     const xs = items.map((i) => i.x),
       ys = items.map((i) => i.y);
     const xmn = Math.min(...xs, opts.xmn ?? 0),
@@ -12909,6 +12930,9 @@ window.evBadge = evBadge;
     riskGauge,
     cadToken,
     hypoCountHtml,
+    refusalBlock,
+    pctText,
+    gradeOf,
     excursionCountHtml,
     cadState,
     cadText,
@@ -14808,8 +14832,7 @@ __require('glucodex-profile.js');
           ' · ' +
           r.pctActive +
           '% sensor active · GMI ' +
-          r.gmi +
-          '%'
+          UI.pctText(r.gmi)
       );
       setTimeout(() => {
         $('prog').classList.remove('show');
@@ -15065,8 +15088,7 @@ __require('glucodex-profile.js');
       ' readings · ' +
       UI.cadText(r) +
       ' · GMI ' +
-      r.gmi +
-      '%' +
+      UI.pctText(r.gmi) +
       '<br>' +
       r.pctActive +
       '% sensor active';
@@ -15122,7 +15144,7 @@ __require('glucodex-profile.js');
     // Metabolic Age REMOVED 2026-06-21 (external-review WP-A)
     const personalized = [
       { l: 'Stability Score', v: r.stabilityScore, sub: 'TIR+CV+hypo · 0–100', s: r.stabilityScore >= 65 ? 'ok' : r.stabilityScore >= 50 ? 'warn' : 'bad' },
-      { l: 'GMI', v: r.gmi + '%', sub: 'lab-A1c proxy', s: r.gmi < 6 ? 'ok' : r.gmi < 6.5 ? 'warn' : 'bad' },
+      { l: 'GMI', v: UI.pctText(r.gmi), sub: 'lab-A1c proxy', s: UI.gradeOf(r.gmi, (g) => (g < 6 ? 'ok' : g < 6.5 ? 'warn' : 'bad')) },
       { l: 'Est. HbA1c', v: r.ea1c + '%', sub: 'ADAG · differs from GMI', s: r.ea1c < 6 ? 'ok' : r.ea1c < 6.5 ? 'warn' : 'bad' }
     ];
     if (r.gmiCheck)
@@ -15332,7 +15354,7 @@ __require('glucodex-profile.js');
 
   function renderAGP(r) {
     $('tirBody').innerHTML =
-      UI.tirBar(r.tir) +
+      UI.tirBar(r.tir, r.nReadings) +
       `<div class="q-note" style="margin-top:10px"><b>Time in Tight Range (70–140)</b>: <b style="color:${r.titr >= 50 ? 'var(--green)' : r.titr >= 30 ? 'var(--amber)' : 'var(--red)'}">${r.titr}%</b> — the stricter 2023-consensus target (vs ${r.tir.tir}% in the standard 70–180 range). A useful stretch goal once standard TIR is solid.</div>`;
     $('agpBody').innerHTML =
       `<div class="mini-h">${evBadge('Mean glucose')}Ambulatory Glucose Profile <span class="mini-sub">median (teal) · IQR 25–75 · 10–90 band · ${r.durDays == null ? UI.durText(r) + ',' : r.durDays.toFixed(1) + ' days'} stacked onto one 24-h clock${Array.isArray(r.hourly) ? ' · ' + r.hourly.filter((b) => b.p50 != null).length + ' of ' + r.hourly.length + ' half-hour columns hold data' : ''}</span></div>` +
@@ -16013,7 +16035,8 @@ __require('glucodex-profile.js');
     vec.push(`<div class="gang-pill" style="border-color:${col};color:${col}"><b>autonomic risk ${f.autoRisk != null ? f.autoRisk : '—'}</b></div>`);
 
     // 2D plane point (autonomic × glycemic)
-    const scatter = UI.fusionScatter([{ x: f.autoRisk != null ? f.autoRisk : 0.5, y: f.glyVar, label: 'this night', col }], {
+    const scatter = UI.fusionScatter([{ x: f.autoRisk, y: f.glyVar, label: 'this night', col }], {
+      absentMsg: 'No point drawn — the autonomic risk of this night was not measured, so it has no place on the x axis.',
       xmn: 0,
       xmx: 1,
       ymn: 0,
@@ -16137,7 +16160,7 @@ __require('glucodex-profile.js');
       ['Readings', r.nReadings, '—', '—', 'neutral', 'Raw CGM samples ingested'],
       ['— Core glycemic —', '', '', '', 'neutral', 'consensus 2019 ranges'],
       ['Mean glucose', window.GluDisp.val(r.mean), window.GluDisp.label(), window.GluDisp.cmp('<', 154), r.mean < 140 ? 'ok' : r.mean < 160 ? 'warn' : 'bad', 'Average sensor glucose'],
-      ['GMI', r.gmi, '%', '<6.0', r.gmi < 6 ? 'ok' : r.gmi < 6.5 ? 'warn' : 'bad', '3.31 + 0.02392·mean — lab-A1c PROXY, not A1c'],
+      ['GMI', r.gmi == null ? '\u2014' : r.gmi, r.gmi == null ? '' : '%', '<6.0', UI.gradeOf(r.gmi, (g) => (g < 6 ? 'ok' : g < 6.5 ? 'warn' : 'bad')), '3.31 + 0.02392·mean — lab-A1c PROXY, not A1c'],
       ['Est. HbA1c', r.ea1c, '%', '<6.0', r.ea1c < 6 ? 'ok' : r.ea1c < 6.5 ? 'warn' : 'bad', '(mean+46.7)/28.7 ADAG — differs from GMI'],
       ['SD', window.GluDisp.spread(r.sd), window.GluDisp.label(), '—', r.sd < 50 ? 'ok' : 'warn', 'Standard deviation'],
       ['CV', r.cv, '%', '<36', r.cv < 36 ? 'ok' : r.cv < 42 ? 'warn' : 'bad', 'SD/mean — stability threshold'],

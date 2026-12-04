@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="5032f55ff0f7" data-compute-hash="2f4b6645df72"><head>
+<html lang="en" data-manifest-hash="7262e8b8b6b9" data-compute-hash="aac003cc1290"><head>
 <!--
   Data Unifier.html — Tepna
   Copyright 2026 Michal Planicka
@@ -14,7 +14,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-2c3velFfSLNAC5jrCyn6cBTvi048ZOdXnJBmosvpvTE=' 'sha256-3IxiUhUnwJl4nhtyiH6FUa95ijTBXJwrqkzFWx0lSLc=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6vRsd8wVQoTSJKZCJmwjUOk0mO0dhv4yfkPzZA204MI=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-FUVU7Y1r3+KOeE96M26NSxydq1r+PINO6+V5WF1ciiM=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-GxKS1kDdGS9ahv8SnzOBcd7Jp7r6MuvRZajqVM3eZIc=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-MSx+gWiaD2b8QNRhFAIpCf/83jQNbFEuC7JUS2m+ELs=' 'sha256-OhpJ0jDjZiBYM4xw0laT8Hxxv3b6uluQLKCkUMD6MUA=' 'sha256-Rhj1IYU7V3cp/IDYKuvSshMo9QENnuWNeGmLLUjzq0s=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-WrCxR/5DoMcuF2FoBr12iDeI89gbMX6tu/1xduUjFuc=' 'sha256-Z9FhNOq6ME2+HBYy4cHlZv1NpgFfZGoYGSjOVy2HPvo=' 'sha256-aGnGQ5bgRNbXUce64RgIuTfniv+gbx1vCBwSJ2UASLU=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-cumr3An7W+Q6iJlTfa/0x/W0WcDr47x/lyahofIzqPo=' 'sha256-d4GJ9MxI/OTYDWqcqWOVYRG8PJTEeDUGZX7qtppaRsc=' 'sha256-diEPnnZL940DqJww+Wyv7Wolh9qLmpu1FFu9cXq1jsQ=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-iit5DTBKrdDDUpgOcvT3DP4P1Ux7wpFqdF2zKV/rnBc=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lFrVv/63w3lrdGcy1cnsR/dajSldoIzD3bwgeMm13yI=' 'sha256-lVuAqN73Yf2GxGbC5Lsk1x8xQiRwpPAvjppKPhhEgJw=' 'sha256-mRHuPYy6acpEV/0YqPpSoZj6P8ELEeNnwrp2H1cStYE=' 'sha256-n6CEvCr8lp5MoHk///iENRtJ7MUDKRYn7Y2O2tQ5FpQ=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-pI6mBG6lCfGJCkXbdwMXVUuvVjcFfQjCZpM0tSqYTu0=' 'sha256-plM1EjGSSfEORYXpu3XIRtT3mSDc/tpIIqMRUZYN4KQ=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-rS+0lJmUELVmNC70dDEfvRbW27yGaH/v66gAQAc69Bc=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+ZspdtfpRHZqJvxpHNcQlkB9DINur60NnfRF7gybVBY=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-2c3velFfSLNAC5jrCyn6cBTvi048ZOdXnJBmosvpvTE=' 'sha256-3IxiUhUnwJl4nhtyiH6FUa95ijTBXJwrqkzFWx0lSLc=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6vRsd8wVQoTSJKZCJmwjUOk0mO0dhv4yfkPzZA204MI=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-FUVU7Y1r3+KOeE96M26NSxydq1r+PINO6+V5WF1ciiM=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-GxKS1kDdGS9ahv8SnzOBcd7Jp7r6MuvRZajqVM3eZIc=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-MSx+gWiaD2b8QNRhFAIpCf/83jQNbFEuC7JUS2m+ELs=' 'sha256-MVNtvft3m4tovFD+l1wPxEsbxOtL3D5aVB60cAdeyEw=' 'sha256-OhpJ0jDjZiBYM4xw0laT8Hxxv3b6uluQLKCkUMD6MUA=' 'sha256-Rhj1IYU7V3cp/IDYKuvSshMo9QENnuWNeGmLLUjzq0s=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-WrCxR/5DoMcuF2FoBr12iDeI89gbMX6tu/1xduUjFuc=' 'sha256-Z9FhNOq6ME2+HBYy4cHlZv1NpgFfZGoYGSjOVy2HPvo=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-cumr3An7W+Q6iJlTfa/0x/W0WcDr47x/lyahofIzqPo=' 'sha256-d4GJ9MxI/OTYDWqcqWOVYRG8PJTEeDUGZX7qtppaRsc=' 'sha256-diEPnnZL940DqJww+Wyv7Wolh9qLmpu1FFu9cXq1jsQ=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-iit5DTBKrdDDUpgOcvT3DP4P1Ux7wpFqdF2zKV/rnBc=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lFrVv/63w3lrdGcy1cnsR/dajSldoIzD3bwgeMm13yI=' 'sha256-lVuAqN73Yf2GxGbC5Lsk1x8xQiRwpPAvjppKPhhEgJw=' 'sha256-mRHuPYy6acpEV/0YqPpSoZj6P8ELEeNnwrp2H1cStYE=' 'sha256-n6CEvCr8lp5MoHk///iENRtJ7MUDKRYn7Y2O2tQ5FpQ=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-plM1EjGSSfEORYXpu3XIRtT3mSDc/tpIIqMRUZYN4KQ=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-rS+0lJmUELVmNC70dDEfvRbW27yGaH/v66gAQAc69Bc=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Data Unifier — Tepna universal ingest front-door</title>
 <style data-inline-src="inline:style:0">
@@ -20232,8 +20232,8 @@ __exports.OxyDex = window.OxyDex;
      A `localStorage` restore replays seeds whose original parse counts are gone, so the sum is
      genuinely unknown from there on; an unknown total is `null`, never the partial sum of the
      imports that happened to carry a counter. */
-  /** @type {{ total: number, short: number, stamp: number } | null} */
-  let droppedAcc = { total: 0, short: 0, stamp: 0 };
+  /** @type {{ total: number, short: number, stamp: number, fields: number } | null} */
+  let droppedAcc = { total: 0, short: 0, stamp: 0, fields: 0 };
   let windowDays = 7;
   let charts = {};
   // AGE is read dynamically inside computeDerived via _ui.getProfile().age
@@ -20396,6 +20396,10 @@ __exports.OxyDex = window.OxyDex;
     if (cell == null) return null;
     var s = String(cell).trim();
     if (!s) return null;
+    /* ∅ — a cell that keeps a comma after the quote-aware split is a decimal comma (`12,5`) or a
+       thousands mark (`1,234`). `parseFloat` read the integer part, 12 or 1. Neither reading is
+       safe without the file's locale, so the cell refuses (Tern batch 139 F2, second arm). */
+    if (s.indexOf(',') >= 0) return null;
     var v = parseFloat(s);
     return isFinite(v) ? v : null;
   }
@@ -20437,9 +20441,44 @@ __exports.OxyDex = window.OxyDex;
     }
     return null;
   }
+  /* ∅ — A QUOTED CELL KEEPS ITS COMMA (Tern batch 139 F2, HS-1). A bare `split(',')` cut a quoted
+     note such as `"felt ok, tired"` in two, so every later cell moved one column right and a blank
+     rMSSD cell read the SDNN value. This split keeps a comma inside double quotes in its cell,
+     reads `""` as one quote, and drops the enclosing quotes. It is node-local on purpose: the
+     shipped `splitCsvLine` lives in `nsrr-adapter.js`, which the HRVDex bundle does not carry, and a
+     spine move would shift a shared hash for one reader (Kestrel #12191). */
+  function _hrvSplitCsv(line) {
+    const src = String(line),
+      out = [];
+    let cur = '',
+      inQ = false;
+    for (let i = 0; i < src.length; i++) {
+      const ch = src[i];
+      if (inQ) {
+        if (ch !== '"') cur += ch;
+        else if (src[i + 1] === '"') {
+          cur += '"'; // `""` inside a quoted cell is one quote
+          i++;
+        } else inQ = false;
+      } else if (ch === '"') inQ = true;
+      else if (ch === ',') {
+        out.push(cur);
+        cur = '';
+      } else cur += ch;
+    }
+    out.push(cur);
+    return out;
+  }
+  /* The cell count a row declares against a header of `n` names. Empty cells past the header are a
+     trailing comma, not a column, so they do not count. */
+  function _hrvFieldCount(cells, n) {
+    let k = cells.length;
+    for (; k > n && !String(cells[k - 1]).trim(); k--);
+    return k;
+  }
   function _hrvParseSummaryRows(text) {
     const lines = text.trim().split('\n');
-    const headers = lines[0].split(',').map((h) => h.trim().replace(/\r/g, ''));
+    const headers = _hrvSplitCsv(lines[0]).map((h) => h.trim().replace(/\r/g, ''));
     const rows = [];
     // CLOCK CONTRACT §3 — resolve the file's date order ONCE, up front (DEEP-AUDIT-II §1.10).
     // `{ preferDMY: true }` alone is a PREFERENCE, not the lock: it only breaks genuinely ambiguous
@@ -20451,8 +20490,8 @@ __exports.OxyDex = window.OxyDex;
       _tIdx = headers.indexOf('Time');
     const _stamps = [];
     for (let _si = 1; _si < lines.length; _si++) {
-      const _sc = lines[_si].split(',');
-      if (_sc.length < 5) continue;
+      const _sc = _hrvSplitCsv(lines[_si]);
+      if (_sc.length < 5 || _hrvFieldCount(_sc, headers.length) !== headers.length) continue;
       const _sd = _dIdx >= 0 && _sc[_dIdx] ? _sc[_dIdx].trim().replace(/\r/g, '') : '';
       const _st = _tIdx >= 0 && _sc[_tIdx] ? _sc[_tIdx].trim().replace(/\r/g, '') : '';
       _stamps.push(_st && !/\d{1,2}:\d{2}/.test(_sd) ? (_sd + ' ' + _st).trim() : _sd || _st);
@@ -20467,14 +20506,22 @@ __exports.OxyDex = window.OxyDex;
        ⚠ A BLANK LINE IS NOT A DROPPED ROW, so the short arm reads the raw line first.
        The counter rides the ARRAY this function returns. A `map`, `filter` or spread returns a plain
        array and loses it, so `hrvBuildNodeExport` reads it before its own filter. */
-    const _dropped = { total: 0, short: 0, stamp: 0 };
+    const _dropped = { total: 0, short: 0, stamp: 0, fields: 0 };
     for (let i = 1; i < lines.length; i++) {
-      const cells = lines[i].split(',');
+      const cells = _hrvSplitCsv(lines[i]);
       if (cells.length < 5) {
         if (lines[i].trim()) {
           _dropped.total++;
           _dropped.short++;
         }
+        continue;
+      }
+      /* ∅ — a row whose cell count differs from the header has lost its columns: an unquoted comma
+         adds a cell, so every cell right of it reads its neighbour's column. Refuse the row and count
+         it under `fields`, never shift it. Empty cells past the header do not count (a trailing comma). */
+      if (_hrvFieldCount(cells, headers.length) !== headers.length) {
+        _dropped.total++;
+        _dropped.fields++;
         continue;
       }
       const r = {};
@@ -20760,15 +20807,16 @@ __exports.OxyDex = window.OxyDex;
     newRows = (newRows || []).filter((r) => isFinite(r._tMs));
     if (opts.replace) {
       allRows = [];
-      droppedAcc = { total: 0, short: 0, stamp: 0 };
+      droppedAcc = { total: 0, short: 0, stamp: 0, fields: 0 };
     }
     /* A member that is not a NUMBER is not a zero: a contribution with no counter, or a foreign
        rider shape, makes the whole sum unknown. No `|| 0` here — that is the defect, not the fix. */
     if (droppedAcc) {
-      if (_rider && typeof _rider.total === 'number' && typeof _rider.short === 'number' && typeof _rider.stamp === 'number') {
+      if (_rider && typeof _rider.total === 'number' && typeof _rider.short === 'number' && typeof _rider.stamp === 'number' && typeof _rider.fields === 'number') {
         droppedAcc.total += _rider.total;
         droppedAcc.short += _rider.short;
         droppedAcc.stamp += _rider.stamp;
+        droppedAcc.fields += _rider.fields;
       } else {
         droppedAcc = null;
       }
@@ -21343,8 +21391,12 @@ __exports.OxyDex = window.OxyDex;
          downstream; it gives those guards back the absence they were written for.
          ⚠️ The day gap defaulted to 1 when either stamp was unparseable, so two undated rows were
          treated as CONSECUTIVE DAYS and got a day-to-day reactivity reading they had no basis for.
-         An unknown gap is null, and `null === 1` is false, so the column refuses. */
-      const dayGap = isFinite(r._tMs) && isFinite(prev._tMs) ? Math.round((r._tMs - prev._tMs) / 86400000) : null;
+         An unknown gap is null, and `null === 1` is false, so the column refuses.
+         ∅ — THE GAP COUNTS CALENDAR DAYS (Tern batch 139 F1, HS-1). `Math.round` of the elapsed
+         time gave 1 to every pair 12 h to 36 h apart, so a morning and an evening reading of one
+         date published a "day-to-day" delta that was the within-day difference. The gap now reads
+         the day keys of the floating `tMs`, as `_dayWindow` does: one date gives 0 and refuses. */
+      const dayGap = isFinite(r._tMs) && isFinite(prev._tMs) ? Math.floor(r._tMs / 86400000) - Math.floor(prev._tMs / 86400000) : null;
       r.d_rmssd_delta_pct = dayGap === 1 && prev._rmssd > 0 && r._rmssd > 0 ? ((r._rmssd - prev._rmssd) / prev._rmssd) * 100 : NaN;
     });
 
@@ -51806,6 +51858,11 @@ __exports.ECGDex = window.ECGDex;
       by[idx].push(toG(accRows[i].y, unit));
       bz[idx].push(toG(accRows[i].z, unit));
     }
+    /* MP-1 (Tern batch 117 M1) — the sample rate the coverage floor reads, measured the way
+       `actigraphy` measures it. */
+    var hzP = sampleHz(accRows, t0Ms);
+    if (!isFinite(hzP) || hzP <= 0) hzP = accRows.length / Math.max(1, durSec);
+    var nLowCovPos = 0;
     var track = [],
       covered = 0, // epochs that HAD accelerometer samples — the dwell-fraction denominator
       dwell = { supine: 0, prone: 0, left: 0, right: 0, upright: 0, unknown: 0 };
@@ -51817,6 +51874,17 @@ __exports.ECGDex = window.ECGDex;
         // the CLEAN mirror of the seen/covered fix `actigraphy` already carries (:298-323). The track
         // keeps 'unknown' so the timeline stays dense and the posture_change export skips it.
         track.push({ tStartMs: t0Ms != null ? t0Ms + e * epoch * 1000 : null, pos: 'unknown' });
+        continue;
+      }
+      /* MP-1 (Tern batch 117 M1) — ONE SAMPLE IS NOT COVERAGE HERE EITHER. The epoch counted as
+         covered on its first row and carried a posture for the full 30 s, so a dropout with one row
+         per epoch published `supineFrac 1` and a `posture_change` event. An epoch under
+         ACT_MIN_EPOCH_COVERAGE of the rows its own length should hold is refused at the epoch, with
+         the reason beside it, and counted at the night. `actigraphy` reads the same floor. */
+      var epLenP = Math.min(epoch, durSec - e * epoch);
+      if (epLenP > 0 && bx[e].length < ACT_MIN_EPOCH_COVERAGE * hzP * epLenP) {
+        nLowCovPos++;
+        track.push({ tStartMs: t0Ms != null ? t0Ms + e * epoch * 1000 : null, pos: 'unknown', reason: 'low-coverage' });
         continue;
       }
       covered++;
@@ -51841,6 +51909,7 @@ __exports.ECGDex = window.ECGDex;
       track: track,
       dwellEpochs: dwell,
       coveredEpochs: covered,
+      lowCoverageEpochs: nLowCovPos,
       dwellFrac: frac,
       supineFrac: supineFrac,
       dwellFracReason: noCover ? 'no-covered-epoch' : null
@@ -53317,6 +53386,10 @@ __exports.ECGDex = window.ECGDex;
         ingest: summary.ingest,
         supineFrac: summary.position ? summary.position.supineFrac : null,
         dwellFrac: summary.position ? summary.position.dwellFrac : null,
+        /* MP-1 (Tern batch 117 M3) — the epochs that carry both shares above, and the epochs the
+           coverage floor refused, so a reader sees the denominator beside the fraction. */
+        dwellCoveredEpochs: summary.position ? summary.position.coveredEpochs : null,
+        dwellLowCoverageEpochs: summary.position ? summary.position.lowCoverageEpochs : null,
         /* THE REASON THE DISTRIBUTION IS ABSENT, beside the absence itself (row
            `2026-11-15-motiondex-bodyposition-zero-distribution-over-no-epoch`). `bodyPosition` nulls
            every fraction when no epoch held a sample, and a null with no reason reads as "MotionDex
