@@ -6957,6 +6957,82 @@
       }
     });
 
+    group('PulseDex PX-3 — the cross-night card gates on measured pairs, and the momentum reads the stamp', 'pulsedex-app · pulsedex-overview · absence · PX-3', function (T) {
+      var src = (env.sources || {})['pulsedex-app.js'] || '';
+      var i = src.indexOf('function _pxCrossPlan(');
+      var j = i < 0 ? -1 : src.indexOf('\n}\n', i);
+      T.ok('PX-3 · the plan helper is present in pulsedex-app.js', i >= 0 && j > i, 'function _pxCrossPlan( not found');
+      if (i >= 0 && j > i) {
+        var plan = new Function(src.slice(i, j + 3) + '\nreturn _pxCrossPlan;')();
+        var ms = [{ get: (s) => s.a }, { get: (s) => s.b }];
+        var card = function (ns) {
+          return { metrics: ns.map((n) => ({ st: { n: n } })) };
+        };
+        /* Three recordings. Metric a holds one measured value, metric b none. The old gate drew the
+           card over three recordings and printed "a consistent stretch" over an empty table. */
+        var thin = plan(
+          card([1, null]),
+          [
+            { a: 40, b: null },
+            { a: null, b: null },
+            { a: NaN, b: null }
+          ],
+          ms
+        );
+        T.eq('PX-3 M1 · no metric draws a row, so the card has nothing to draw', thin.reached, 0);
+        T.eq('PX-3 M1 · two recordings measured no metric, and the note counts them', thin.refused, 2);
+        var two = plan(
+          card([2, 1]),
+          [
+            { a: 40, b: null },
+            { a: 42, b: 7 },
+            { a: null, b: null }
+          ],
+          ms
+        );
+        T.eq('PX-3 M1 control · one metric that draws a row draws the card', [two.reached, two.refused, two.of], [1, 1, 2]);
+        T.eq(
+          'PX-3 M1 control · a measured 0 is a value, not a refusal',
+          plan(
+            card([2, 0]),
+            [
+              { a: 0, b: null },
+              { a: 0, b: null }
+            ],
+            ms
+          ),
+          { reached: 1, refused: 0, of: 2 }
+        );
+        T.eq('PX-3 M1 control · an engine stat with no count draws no row', plan(card([undefined]), [{ a: 1 }], [ms[0]]).reached, 0);
+      }
+      T.ok('PX-3 M1 · the card hides when no metric draws a row', /if \(!plan\.reached\) \{\s*sec\.style\.display = 'none';/.test(src), 'no reached gate before the card draws');
+      T.ok('PX-3 M1 · the "consistent stretch" sentence is gone', src.indexOf('a consistent stretch') < 0, 'the sentence still renders');
+      T.ok('PX-3 L1 · the CV cell prints a dash for a null CV', src.indexOf("st.cv == null ? '—' : st.cv + '%'") >= 0, 'no null arm on the CV cell');
+      var K = env.PXKPI;
+      if (!K || typeof K.pxMomentum !== 'function') {
+        T.skip('env.PXKPI.pxMomentum wired', 'Node-lane only; the browser lane runs the overview in iframe rigs');
+        return;
+      }
+      var D = 86400000,
+        T0 = Date.UTC(2026, 5, 1, 7, 0, 0);
+      /* Five rows over 10 days. Four sit in the first day at a falling rMSSD, and one sits 10 days
+         later above their mean. Against the index the fit reads a fall; against the stamp it reads
+         the rise. */
+      var rows = [
+        { tMs: T0, rmssd: 60 },
+        { tMs: T0 + 3600000, rmssd: 50 },
+        { tMs: T0 + 7200000, rmssd: 40 },
+        { tMs: T0 + 10800000, rmssd: 30 },
+        { tMs: T0 + 10 * D, rmssd: 55 }
+      ];
+      var mo = K.pxMomentum(rows);
+      T.ok('PX-3 M2 · the stamp fit reads the 10-day rise', mo && mo.slopePerDay > 0.002, 'slope=' + (mo && mo.slopePerDay));
+      T.eq('PX-3 M2 · it states its count and span', mo && [mo.n, mo.spanDays], [5, 11]);
+      T.eq('PX-3 M2 · an unstamped row leaves the fit', K.pxMomentum(rows.concat([{ tMs: NaN, rmssd: 10 }])).n, 5);
+      T.eq('PX-3 M2 · four rows at one stamp have no slope', K.pxMomentum([0, 1, 2, 3].map((k) => ({ tMs: T0, rmssd: 40 + k }))), null);
+      T.eq('PX-3 M2 control · three placed rows are under the floor', K.pxMomentum(rows.slice(2)), null);
+    });
+
     /* ── §U3 THE MID-FILE SEAM ────────────────────────────────────────────────────────────────────
        DEVICE-TIME-HANDLING-2026-10-29 §U3 was sized as though OxyDex, PulseDex and HRVDex had no
        seam handling at all. They do, and it is the premise that was wrong, so this group pins the

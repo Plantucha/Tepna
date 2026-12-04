@@ -170,6 +170,30 @@ const pxMedian = (a) => {
   return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2;
 };
 
+/* PX-3 (Tern batch 197 M2) — THE MOMENTUM FITS lnRMSSD AGAINST THE STAMP. It fitted against the row
+   index after a filter, so the index stood for neither the night nor the day, and several rows in one
+   night counted as several days. The fit now reads each row's own `tMs` in days. A row with no stamp,
+   or with no finite lnRMSSD, leaves the fit. Under 4 placed rows, or over a span of 0, there is no
+   slope, so the answer is null. The chip prints the count and the span beside its arrow. */
+const pxMomentum = (rws) => {
+  const pts = [];
+  for (const r of rws || []) {
+    const y = r && r.rmssd > 0 ? Math.log(r.rmssd) : NaN;
+    if (r && isFinite(r.tMs) && isFinite(y)) pts.push({ x: r.tMs / 86400000, y, tMs: r.tMs });
+  }
+  if (pts.length < 4) return null;
+  const mx = pxMean(pts.map((p) => p.x)),
+    my = pxMean(pts.map((p) => p.y));
+  let nu = 0,
+    de = 0;
+  for (const p of pts) {
+    nu += (p.x - mx) * (p.y - my);
+    de += (p.x - mx) ** 2;
+  }
+  if (!(de > 0)) return null;
+  return { slopePerDay: nu / de, n: pts.length, spanDays: pxSpanDays(pts) };
+};
+
 // ── HERO: ANS Readiness ───────────────────────────────────────────────────────
 function renderHeroPx(r) {
   const wrap = document.getElementById('heroWrap');
@@ -240,25 +264,13 @@ function renderHeroPx(r) {
   // trend chips from history
   let chips = '';
   if (hist && hist.rows.length >= 4) {
-    const ln = hist.rows
-      .slice(-14)
-      .map((x) => Math.log(x.rmssd))
-      .filter(isFinite);
-    if (ln.length >= 4) {
-      const xs = ln.map((_, i) => i);
-      const mx = pxMean(xs),
-        my = pxMean(ln);
-      let nu = 0,
-        de = 0;
-      for (let i = 0; i < ln.length; i++) {
-        nu += (xs[i] - mx) * (ln[i] - my);
-        de += (xs[i] - mx) ** 2;
-      }
-      const mom = de ? nu / de : 0;
+    const mo = pxMomentum(hist.rows.slice(-14));
+    if (mo) {
+      const mom = mo.slopePerDay;
       const c = mom > 0.002 ? 'ok' : mom > -0.01 ? 'warn' : 'bad';
       const a = mom > 0.002 ? '↗' : mom > -0.01 ? '→' : '↘';
       const t = mom > 0.002 ? 'HRV trending up' : mom > -0.01 ? 'HRV holding steady' : 'HRV trending down';
-      chips += `<div class="readiness-zone-chip ${c}">${a} ${t}</div>`;
+      chips += `<div class="readiness-zone-chip ${c}">${a} ${t} · ${mo.n} meas/${mo.spanDays}d</div>`;
     }
     // recovery debt: measurements in the last 14 rows under baseline, over the span those rows cover
     const last14 = hist.rows.slice(-14);
@@ -765,7 +777,7 @@ function applyAgeNorms(ideal) {
 // expose for inline handlers + the cross-file surface (ESM-MIGRATION deep-3: overview is now an
 // ES module, so pulsedex-render / -app resolve these as bare globals through window at call time)
 Object.assign(window, {
-  PXKPI: { _kc, _kd, _kn },
+  PXKPI: { _kc, _kd, _kn, pxMomentum },
   onProfileInput,
   toggleProfilePanel,
   applyAgeNorms,
