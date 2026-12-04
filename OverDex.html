@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="8348040d6d51" data-compute-hash="a46e3ff777dd"><head>
+<html lang="en" data-manifest-hash="f598a51035dd" data-compute-hash="573bc06f22ff"><head>
 <!--
   OverDex.html — Tepna
   Copyright 2026 Michal Planicka
@@ -20,7 +20,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+ZlBLLIjx7RVmm9oKaUShGwdjCebsXWR8LCpWKFpKZs=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-/lPOk+s2QoSg4i0C35KgxSY1+/L0Dmv/E7Vcntix5gA=' 'sha256-2+7LrAgqBlxaGe/MvP2QQzanC2V04tCSLzul6bPqE5I=' 'sha256-2c3velFfSLNAC5jrCyn6cBTvi048ZOdXnJBmosvpvTE=' 'sha256-2orqO9ZlDdRw+c3f4wkbOhnUILogQG3vz1CZ2HX818Y=' 'sha256-3IxiUhUnwJl4nhtyiH6FUa95ijTBXJwrqkzFWx0lSLc=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-6vRsd8wVQoTSJKZCJmwjUOk0mO0dhv4yfkPzZA204MI=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-9SrxaqZgjloljnbZmgHr4AVICfqAtUJwGM6f3wQYAbw=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-FUVU7Y1r3+KOeE96M26NSxydq1r+PINO6+V5WF1ciiM=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-GxKS1kDdGS9ahv8SnzOBcd7Jp7r6MuvRZajqVM3eZIc=' 'sha256-I5Km/Fc+kVyLkGN1Eoa0L73ZbieSzi4pqgtpRGRiKTo=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MSx+gWiaD2b8QNRhFAIpCf/83jQNbFEuC7JUS2m+ELs=' 'sha256-NX3pmGQEW/oWBmo22FaUpbBPy9rmztttK1Mn80Wii40=' 'sha256-Nqrih8VG/hkrp8ajCAZaj5JJnIBC+Lc/IB19eclC8VU=' 'sha256-Rhj1IYU7V3cp/IDYKuvSshMo9QENnuWNeGmLLUjzq0s=' 'sha256-RjJLw6Mx8HZ3QqdNf1/wdxjZJhBU41B6eu2cDwGTXzY=' 'sha256-SKnCWpFMR+rYvfX4evExdASrgXomu1XlZVj7u2DX0GU=' 'sha256-Tjdfo5t9CyGQGDL6gFpdXepIBtgCWcAiyB8XHfO4IUU=' 'sha256-Ty5sbmjrYDif1HD/obwEp7p6XtZVUcgPeg5bshSHXHk=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-hNuVfbyFXCQSxQ7z1JUQ3xomfqLJcmAJZ9VeBKKi5Hs=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-l8E0SV2xaB69t6im4xpisyAk4L+xGD7avKit5/nJZeI=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-lVuAqN73Yf2GxGbC5Lsk1x8xQiRwpPAvjppKPhhEgJw=' 'sha256-mRHuPYy6acpEV/0YqPpSoZj6P8ELEeNnwrp2H1cStYE=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-plM1EjGSSfEORYXpu3XIRtT3mSDc/tpIIqMRUZYN4KQ=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-qGLN1Hllz9wMlul6YhomAtdg/qOQUIAEnKJffM/m3Og=' 'sha256-rS+0lJmUELVmNC70dDEfvRbW27yGaH/v66gAQAc69Bc=' 'sha256-wUYylC74smjLmYQWcAD7q/eMDGmODqo2k4HUQeBM2k4=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-zgLSwy8rJBHjBdi8yQ8uNJrWqllwUX3X2Fu2TLSQ9dk='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+ZlBLLIjx7RVmm9oKaUShGwdjCebsXWR8LCpWKFpKZs=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-/lPOk+s2QoSg4i0C35KgxSY1+/L0Dmv/E7Vcntix5gA=' 'sha256-2+7LrAgqBlxaGe/MvP2QQzanC2V04tCSLzul6bPqE5I=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-3VcE3VwZAghBRISUu2DVALN5nBJf6F2LKW8O50tD1OE=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-6lQLqoCKEPQb6G8uShnVkIgiehVmO3aKC3Jf4n7nz6w=' 'sha256-6vRsd8wVQoTSJKZCJmwjUOk0mO0dhv4yfkPzZA204MI=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-9SrxaqZgjloljnbZmgHr4AVICfqAtUJwGM6f3wQYAbw=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-DGHVI0GZZ/tWdQzROkg+3tyNZq2TKDYuj04JRof/UGw=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MSx+gWiaD2b8QNRhFAIpCf/83jQNbFEuC7JUS2m+ELs=' 'sha256-NX3pmGQEW/oWBmo22FaUpbBPy9rmztttK1Mn80Wii40=' 'sha256-Nqrih8VG/hkrp8ajCAZaj5JJnIBC+Lc/IB19eclC8VU=' 'sha256-PPTQ1EQS65w3TLkC6vv039EJQZPCGJDyliqPzkXRI+8=' 'sha256-Rhj1IYU7V3cp/IDYKuvSshMo9QENnuWNeGmLLUjzq0s=' 'sha256-RjJLw6Mx8HZ3QqdNf1/wdxjZJhBU41B6eu2cDwGTXzY=' 'sha256-SKnCWpFMR+rYvfX4evExdASrgXomu1XlZVj7u2DX0GU=' 'sha256-Tjdfo5t9CyGQGDL6gFpdXepIBtgCWcAiyB8XHfO4IUU=' 'sha256-Ty5sbmjrYDif1HD/obwEp7p6XtZVUcgPeg5bshSHXHk=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-VPLmbXRWx0tuTXmvLND4BCLRWPvBtel33EATR8PrCLk=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-l8E0SV2xaB69t6im4xpisyAk4L+xGD7avKit5/nJZeI=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-lVagqtKcJJ5/MjP4PPMIYEwCDgxGDHwTWALh6hhw0Ac=' 'sha256-lVuAqN73Yf2GxGbC5Lsk1x8xQiRwpPAvjppKPhhEgJw=' 'sha256-nUnQxo/NgTljhFKzIozKYyIZtBYuRDaF0cUwhwlkLEo=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-plM1EjGSSfEORYXpu3XIRtT3mSDc/tpIIqMRUZYN4KQ=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-yZNtQUheTY/1l7BTAe7IP5YqQfPq3ruFxm9l0d/9Uwk=' 'sha256-zgLSwy8rJBHjBdi8yQ8uNJrWqllwUX3X2Fu2TLSQ9dk='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>OverDex — one-drop folder → fused result</title>
 <style data-inline-src="inline:style:0">
@@ -16244,6 +16244,12 @@ window.IntegratorDSP = {
           { usable: false, reason: 'oxydex-spo2: no usable SpO₂ rows parsed (need time + SpO₂ + pulse columns)' },
           { adapter: 'oxydex-spo2', vendor: VENDOR, device: DEVICE, files: ctx.files || null }
         );
+      /* SO-1 F1 (Tern batch 100) — `usable` counts READINGS, not rows. 300 rows with a blank SpO₂ cell
+         were usable before. A row with a null cell stays in `samples`, so the DSP can still report the
+         coverage loss; only the count decides. */
+      var nSpo2 = rows.filter(function (r) {
+        return r && typeof r.spo2 === 'number' && isFinite(r.spo2);
+      }).length;
       var t0 = rows[0] && rows[0].tMs != null ? rows[0].tMs : null;
       var tsMs = rows.map(function (r) {
         return r.tMs;
@@ -16255,8 +16261,8 @@ window.IntegratorDSP = {
           fs: 1,
           t0Ms: t0,
           tsMs: tsMs,
-          usable: rows.length >= 10,
-          reason: rows.length >= 10 ? null : 'only ' + rows.length + ' usable SpO₂ sample' + (rows.length === 1 ? '' : 's') + ' (need ≥10)'
+          usable: nSpo2 >= 10,
+          reason: nSpo2 >= 10 ? null : 'only ' + nSpo2 + ' of ' + rows.length + ' row' + (rows.length === 1 ? '' : 's') + ' carry a SpO₂ reading (need ≥10)'
         },
         { adapter: 'oxydex-spo2', vendor: VENDOR, device: DEVICE, files: ctx.files || null, warnings: [] }
       );
@@ -16371,6 +16377,14 @@ window.IntegratorDSP = {
         if (ba.flagged) prov.warnings.push('Baevsky guard: ' + ba.flagged + '/' + ba.total + ' row(s) had Mode/MxDMn outside the plausible RR range — Stress Index surfaced, not silently scaled.');
       }
       // ── correctness item 2: Welltory subjective scores are black-box composites ──
+      /* SO-1 F1 (Tern batch 100) — `usable` counts rows that carry a MEASUREMENT. Three rows with every
+         metric blank were usable before. The parser writes each metric as an `_`-prefixed field and
+         nulls a blank cell, so a row counts when one such field is a finite number. The stamp fields
+         `_tMs` and `_offsetMin` are not metrics. Blank rows stay in `samples`. */
+      var nMeasured = rows.filter(function (r) {
+        for (var k in r) if (k.charAt(0) === '_' && k !== '_tMs' && k !== '_offsetMin' && typeof r[k] === 'number' && isFinite(r[k])) return true;
+        return false;
+      }).length;
       var t0 = rows[0]._tMs != null ? rows[0]._tMs : null;
       var tsMs = rows.map(function (r) {
         return r._tMs;
@@ -16382,8 +16396,8 @@ window.IntegratorDSP = {
           fs: null,
           t0Ms: t0,
           tsMs: tsMs,
-          usable: rows.length >= 1,
-          reason: rows.length >= 1 ? null : 'no measurement rows'
+          usable: nMeasured >= 1,
+          reason: nMeasured >= 1 ? null : 'none of ' + rows.length + ' row' + (rows.length === 1 ? '' : 's') + ' carry a finite HRV metric'
         },
         prov
       );
@@ -17182,6 +17196,11 @@ window.IntegratorDSP = {
          parsed and then thrown away, so an orchestrated night would read seams UNKNOWN although its drop
          carried the file. Present only when a sidecar parsed, so a drop without one builds a
          byte-identical frame. */
+      /* ∅ THE RATE'S PROVENANCE crosses the boundary too (Tern batch 162 F2). `compute()` labelled every
+         frame rate `caller`, so a file whose counters were blank published an ASSUMED 130 Hz as a
+         caller's measurement. The parser already said which counter it read; carry that label. */
+      if (rec.fsSource != null) frame.fsSource = rec.fsSource;
+
       if (rec.seamsSidecar) {
         frame.seamsSidecar = rec.seamsSidecar;
         frame.recordedSeams = rec.recordedSeams;
@@ -17578,6 +17597,10 @@ window.IntegratorDSP = {
     return M && typeof M.parseSensorXYZ === 'function' ? M.parseSensorXYZ : null;
   }
 
+  /* One MotionDex epoch (30 s). An ACC stream shorter than this holds no epoch, so the adapter
+     refuses it (SO-1, Tern batch 162 F1). */
+  var ACC_MIN_SPAN_SEC = 30;
+
   // rows → measured rate over the device span (relNs), else the stamped span; null when neither spans
   // two rows. Never a nominal rate: the delivered ACC rate runs 20.9–202.7 Hz across the corpus.
   function measuredFs(rows) {
@@ -17641,7 +17664,19 @@ window.IntegratorDSP = {
         }
       }
       var fs = measuredFs(rows);
-      var usable = rows.length > 10 && fs != null;
+      /* SO-1 (Tern batch 162 F1) — the frame carries its own span beside `fs`. Eleven stamped rows
+         gave a measured rate, so a 0.2 s stub was usable, took the arm slot and anchored the merged
+         recording. A stream shorter than one 30 s epoch holds no epoch of MotionDex output, so it
+         refuses here and takes no slot. `spanSec` is null when no two rows carry a stamp. */
+      var tLast = null;
+      for (var j = rows.length - 1; j >= 0; j--) {
+        if (rows[j] && rows[j].tMs != null) {
+          tLast = rows[j].tMs;
+          break;
+        }
+      }
+      var spanSec = t0 != null && tLast != null ? (tLast - t0) / 1000 : null;
+      var usable = rows.length > 10 && fs != null && spanSec != null && spanSec >= ACC_MIN_SPAN_SEC;
       var frame = root.SignalFrame.toSignalFrame(
         'acc',
         {
@@ -17649,11 +17684,18 @@ window.IntegratorDSP = {
           fs: fs,
           t0Ms: t0,
           usable: usable,
-          reason: usable ? null : rows.length > 10 ? 'ACC rows carry no stamped span (rate unmeasurable)' : 'only ' + rows.length + ' ACC row' + (rows.length === 1 ? '' : 's')
+          reason: usable
+            ? null
+            : rows.length <= 10
+              ? 'only ' + rows.length + ' ACC row' + (rows.length === 1 ? '' : 's')
+              : fs == null || spanSec == null
+                ? 'ACC rows carry no stamped span (rate unmeasurable)'
+                : 'ACC span ' + spanSec.toFixed(1) + ' s is shorter than one ' + ACC_MIN_SPAN_SEC + ' s epoch'
         },
         prov
       );
       frame.site = site;
+      frame.spanSec = spanSec;
       /* THE PARSED SIDECAR, CARRIED ACROSS THE FRAME BOUNDARY (§4). `emitAccNodeExport` rebuilds the
          compute input from this frame, so a key hung only on the row array would be a sidecar read
          and then discarded on the orchestrated road. */
@@ -33041,7 +33083,8 @@ __exports.OxyDex = window.OxyDex;
         var _si = r._amo50 && _baev.modeS && _baev.mxdmnS ? DexUnits.baevskySI(r._amo50, _baev.modeS, _baev.mxdmnS) : null;
         r.d_si = _si == null ? NaN : _si;
         r.d_si_ms = _baev.assumedMs; // ms-scale Mode/MxDMn detected → normalized to s
-        r.d_si_flagged = _baev.flagged; // post-conversion value implausible → surface, don't trust
+        // Flag only a value that exists: an absent Mode or MxDMn is an absence, not an implausible reading (HR-3 F2).
+        r.d_si_flagged = _baev.flagged && r._mode != null && r._mxdmn != null;
         r._baevskyS = { modeS: _baev.modeS, mxdmnS: _baev.mxdmnS }; // seconds-normalized, reused by CSI
       } else {
         r.d_si = r._amo50 && r._mode && r._mxdmn ? r._amo50 / (2 * r._mode * r._mxdmn) : NaN;
@@ -36846,6 +36889,13 @@ __exports.HRVDex = window.HRVDex;
         longRecording: r.longRec,
         windows: r.windows ? r.windows.length : 0,
         beats: r.N,
+        /* ∅ A7 (Tern batch 69) — THE REASON TRAVELS WITH THE ABSENCE. `hrv.time` below carries six
+           nulls on a refused record, and this block carried the seam COUNT alone, so a consumer had
+           to infer the refusal from `validity.seams` and the review card inferred nothing. The key
+           is UNCONDITIONAL, under the same ruling the seam channel takes: a key that appears only on
+           a refused record lets a reader count an absent key as a clean record. A published record
+           reads `null`, which is the honest shape of "nothing refused". */
+        hrvReason: r.hrvReason ?? null,
         coveragePct: r.coverage,
         /* ∅ `coveragePct` says how much of the envelope the beats filled. It cannot say that the
            envelope itself was measured over a stamp column with holes in it, so the count travels
@@ -46732,17 +46782,31 @@ __exports.GlucoDex = window.GlucoDex;
       err = -1,
       blocker = -1,
       contact = -1,
+      contactSupported = -1,
       hr = -1;
     for (let i = 0; i < p.length; i++) {
       const h = p[i].trim().toLowerCase();
       if (/^pp-?\s*interval/.test(h)) ppi = i;
       else if (/error\s*estimate/.test(h)) err = i;
       else if (/^blocker$/.test(h)) blocker = i;
-      else if (/contact/.test(h)) contact = i;
-      else if (/^hr\b|heart\s*rate/.test(h)) hr = i;
+      /* ∅ THE TWO `contact` COLUMNS ARE DIFFERENT QUANTITIES, and a last-match-wins loop stored the
+         WRONG ONE. The Polar PPI flag byte is `bit0 blocker, bit1 skinContact, bit2
+         skinContactSupported` (`capture-host/telemetry.py:84`, `capture-host/polar_pmd.py:743`), and
+         PSL spells both of the last two `contact`, so the SELF/PSL header reads
+         `…;blocker;contact;contact;hr [bpm]`. The old `else if (/contact/)` branch overwrote the
+         first index with the second, so every header-read file stored CONTACT SUPPORTED — a
+         capability flag the device sets once — under the name `contact`. The box layout writes one
+         `skin contact` column and was always read correctly, which is why no number moved: the
+         capture-host contract test pins every real row at `0;1;1`
+         (`capture-host/tests/test_rec_to_psl.py:276`), so a capability of 1 and a contact of 1 are
+         the same byte in this corpus. A detached sensor is where they differ, and that is exactly
+         the row C6 is about. */ else if (/contact/.test(h)) {
+        if (/support/.test(h) || contact >= 0) contactSupported = i;
+        else contact = i;
+      } else if (/^hr\b|heart\s*rate/.test(h)) hr = i;
     }
     // A header that names NO interval column is not this file; saying so beats guessing a position.
-    return ppi >= 0 ? { ppi, err, blocker, contact, hr } : null;
+    return ppi >= 0 ? { ppi, err, blocker, contact, contactSupported, hr } : null;
   }
   function parseDevicePPI(text) {
     const lines = text.split(/\r?\n/);
@@ -46770,6 +46834,12 @@ __exports.GlucoDex = window.GlucoDex;
       const err = cols ? at(cols.err) : parseFloat(p[2]);
       const blocker = cols ? at(cols.blocker) : parseFloat(p[3]);
       const contact = cols ? at(cols.contact) : parseFloat(p[4]);
+      /* ∅ A DEVICE THAT DOES NOT OFFER THE BIT MEASURED NO CONTACT. `skinContactSupported = 0` is
+         the device saying it cannot report contact, so the status byte beside it carries no reading
+         and enters as `null`, never as a 0 that reads like "no skin". `capture-host/telemetry.py:109`
+         takes the same road for the same byte, and returns `None` there. */
+      const contactSupported = cols && cols.contactSupported >= 0 ? at(cols.contactSupported) : NaN;
+      const _contactMeasured = isFinite(contactSupported) && contactSupported === 0 ? null : isFinite(contact) ? contact : null;
       /* ∅ AND THE HR COLUMN IS A SCALAR LIKE ANY OTHER. Reading the box layout correctly surfaces a
          column this parser never saw before, and the Verity writes 0 into it for whole nights — the
          documented all-zero device HR. 0 bpm is not a measurement, so it takes the same
@@ -46783,7 +46853,8 @@ __exports.GlucoDex = window.GlucoDex;
         ppi,
         err: isFinite(err) ? err : null,
         blocker: isFinite(blocker) ? blocker : null,
-        contact: isFinite(contact) ? contact : null,
+        contact: _contactMeasured,
+        contactSupported: isFinite(contactSupported) ? contactSupported : null,
         hr
       });
     }
@@ -47412,8 +47483,29 @@ __exports.GlucoDex = window.GlucoDex;
        while `o2ring-marker` is the finger ring's inserted `156` beat rows. A reader who cannot tell
        them apart cannot judge the result — different sensor, different site, different detector. */
     const source = (opts && opts.source) || 'device-ppi';
-    const dev = devicePPI.filter((d) => d.ppi > 300 && d.ppi < 2000 && (d.blocker == null || d.blocker === 0)).map((d) => d.ppi);
-    if (dev.length < 3 || selfNN.length < 3) return { hasData: true, filePresent: true, usable: false, source, nDevice: dev.length };
+    /* ∅ THE STORED `contact` BIT NOW REACHES THE FILTER (C6). The parser kept it and nothing read it,
+       so a row the device wrote while it touched no skin entered the comparison as a measurement, and
+       a `contact 0` series published the same device rMSSD, SDNN and agreement as a worn one. A 0 here
+       is the device reporting NO skin contact, which is absence of a reading and not a reading of
+       zero, so those rows leave the series the way a blocker-flagged row already does.
+       `contact == null` STAYS: the O2Ring marker road writes no contact field at all, and the PSL
+       writer leaves the column empty where it measured nothing (`buildSelfPPIText` above), so an
+       absent bit is no accusation. `nDeviceContactZero` publishes the count whenever it fires, and
+       stays off the object otherwise, which keeps every clean fixture's bytes. */
+    const _devKept = devicePPI.filter((d) => d.ppi > 300 && d.ppi < 2000 && (d.blocker == null || d.blocker === 0));
+    const _contactZero = _devKept.reduce((n, d) => n + (d.contact === 0 ? 1 : 0), 0);
+    const dev = _devKept.filter((d) => d.contact !== 0).map((d) => d.ppi);
+    /* A window the device says it never touched refuses with ITS OWN reason, because "too sparse"
+       and "the sensor was off the skin" ask the reader for different actions. The app's unusable
+       branch reads this field (§∅: a new refusal reason makes every explaining surface wrong). */
+    if (dev.length < 3 || selfNN.length < 3) {
+      const _out = { hasData: true, filePresent: true, usable: false, source, nDevice: dev.length };
+      if (_contactZero > 0) {
+        _out.nDeviceContactZero = _contactZero;
+        if (dev.length < 3) _out.reason = 'device-reports-no-skin-contact';
+      }
+      return _out;
+    }
     const devRaw = rmssdOf(dev);
     /* `selfNN` arrives ALREADY Malik-corrected — it is the export's `nn`. Passing it through
        `_ppiCorrect` again was a SECOND pass, and correctRR is not idempotent: measured 2026-09-21 on a
@@ -47427,7 +47519,7 @@ __exports.GlucoDex = window.GlucoDex;
       dC = _ppiCorrect(dev);
     const self = sC.out,
       devc = dC.out;
-    if (self.length < 3 || devc.length < 3) return { hasData: true, filePresent: true, usable: false, source, nDevice: dev.length };
+    if (self.length < 3 || devc.length < 3) return { hasData: true, filePresent: true, usable: false, source, nDevice: dev.length, ...(_contactZero > 0 ? { nDeviceContactZero: _contactZero } : {}) };
     const sM = mean(self),
       dM = mean(devc);
     const sR = rmssdOf(self),
@@ -47458,7 +47550,10 @@ __exports.GlucoDex = window.GlucoDex;
       selfEctopyCorrected: sC.nc,
       devEctopyCorrected: dC.nc,
       devRawRMSSD: r1(devRaw),
-      deviceAgreementPct: r1(agree)
+      deviceAgreementPct: r1(agree),
+      /* The denominator a reader needs beside `nDevice`: how many device rows the contact bit took
+         out. Conditional, so a night with a worn sensor the whole time keeps its export bytes. */
+      ...(_contactZero > 0 ? { nDeviceContactZero: _contactZero } : {})
     };
   }
   function rmssdOf(rr) {
@@ -62686,7 +62781,9 @@ __exports.PpgDex = window.PpgDex;
          `fs` gets the H10's nominal 130, which is a guess about a stream that may not be an H10 at
          all. Labelled rather than silently assumed, same vocabulary as the parser. */
       var fs = input.fs != null ? input.fs : 130;
-      var fsSource = input.fs != null ? 'caller' : 'assumed';
+      /* A frame that carries its parser's own label keeps it (Tern batch 162 F2): the H10 adapter
+         passes `assumed` for a file with blank counters, and the rate stays the same 130. */
+      var fsSource = input.fs != null ? (input.fsSource != null ? input.fsSource : 'caller') : 'assumed';
       rec = {
         int16: int16,
         fs: fs,
@@ -65414,14 +65511,23 @@ __exports.ECGDex = window.ECGDex;
     for (var i = 0; i < list.length; i++) if (list[i] != null && (best == null || list[i] > best)) best = list[i];
     return best;
   }
+  /* SO-1 (Tern batch 157 S2) — the start of the EARLIEST stream, never the first non-empty slot. A merged
+     recording whose arm file starts after its chest file took the arm's clock, so every chest epoch
+     before it fell off the axis and the export named no offset. Each stream contributes its own first
+     stamp; an epoch-0 stamp is a stamp (`!= null`), and no stamp in any stream stays null. */
   function firstTMs(rowsList) {
+    var best = null;
     for (var i = 0; i < rowsList.length; i++) {
       var r = rowsList[i];
-      if (r && r.length) {
-        for (var j = 0; j < r.length; j++) if (r[j].tMs != null) return r[j].tMs;
+      if (!(r && r.length)) continue;
+      for (var j = 0; j < r.length; j++) {
+        if (r[j].tMs != null) {
+          if (best === null || r[j].tMs < best) best = r[j].tMs;
+          break;
+        }
       }
     }
-    return null;
+    return best;
   }
 
   /* MX-3 (Tern batch 187 F1) — `blankedEpochs` read `: 0` for every stream with no counted blank, so a
@@ -66230,6 +66336,22 @@ __exports.MotionDex = window.MotionDex;
     return out;
   }
 
+  /* The onset of the FIRST TAL in an annotation lane's record bytes, which EDF+ makes the record's
+     timekeeping TAL: `+<onset>\x14\x14\x00`. Returns seconds, or `null` when the bytes hold no
+     signed decimal onset before the first 0x14 or 0x15. Never a guessed onset. */
+  function talRecordOnset(bytes) {
+    var t = '';
+    for (var i = 0; i < bytes.length && i < 64; i++) {
+      var b = bytes[i];
+      if (b === 0x14 || b === 0x15) break;
+      if (b === 0x00) return null;
+      t += String.fromCharCode(b);
+    }
+    if (!/^[+-]\d+(\.\d+)?$/.test(t)) return null;
+    var v = parseFloat(t);
+    return isFinite(v) ? v : null;
+  }
+
   /* Map vendor annotation text → canonical class (ResMed AirSense EVE/CSL). */
   function classifyAnnotation(text) {
     var s = String(text || '').toLowerCase();
@@ -66285,6 +66407,12 @@ __exports.MotionDex = window.MotionDex;
     var recDurSec = asciiNum(buf, 244, 8);
     var ns = asciiInt(buf, 252, 4);
     var edfPlus = /EDF\+/.test(reserved);
+    /* THE LETTER AFTER THE PLUS (Tern batch 190 F1, EF-1). `EDF+C` is continuous: the header stamp
+       places every record. `EDF+D` is discontinuous: each record states its own onset in the first
+       TAL of its annotation lane, and the time between two records can hold a gap. The test above
+       read the plus and not the letter, so both forms took one road. `null` for plain EDF, or for an
+       EDF+ header that names neither letter. */
+    var continuity = edfPlus ? (/EDF\+D/.test(reserved) ? 'D' : /EDF\+C/.test(reserved) ? 'C' : null) : null;
 
     if (!ns || ns < 1) throw new Error('EDF: bad signal count ns=' + ns);
     if (!headerBytes) headerBytes = 256 + ns * 256;
@@ -66442,12 +66570,19 @@ __exports.MotionDex = window.MotionDex;
     var annotations = [];
     var clock = parseEdfClock(startdate, starttime);
 
+    /* ∅ THE RECORD ONSETS OF AN EDF+D FILE, one per record read, in seconds after the header stamp.
+       `parseTAL` drops the timekeeping TAL because its text is empty, so this reads its onset here,
+       from the first annotation lane of each record. A record whose onset does not parse holds
+       `null`, never its index times the record duration. `null` for every other form. */
+    var recordOnsets = continuity === 'D' ? [] : null;
+
     for (var r = 0; r < recordsRead; r++) {
       var p = dataStart + r * bytesPerRecord;
       for (var sg = 0; sg < ns; sg++) {
         var spr2 = sampPerRec[sg]; // non-null by the geometry guard above
         if (annIdx[sg]) {
           var annBytes = new Uint8Array(buf, p, spr2 * 2);
+          if (recordOnsets && recordOnsets.length === r) recordOnsets.push(talRecordOnset(annBytes));
           var tals = parseTAL(annBytes);
           for (var k = 0; k < tals.length; k++) {
             var cls = classifyAnnotation(tals[k].text);
@@ -66480,6 +66615,7 @@ __exports.MotionDex = window.MotionDex;
           sig.data[sig._w++] = scale === null ? NaN : (dig - dMin) * scale + pMin;
         }
       }
+      if (recordOnsets && recordOnsets.length === r) recordOnsets.push(null); // no annotation lane: no onset
     }
 
     // drop the timekeeping-only empty annotations already handled (text-empty skipped in parseTAL)
@@ -66494,6 +66630,12 @@ __exports.MotionDex = window.MotionDex;
       numRecords: numRecords,
       recordsRead: recordsRead,
       truncated: truncated,
+      /* A payload that ends inside a record: the loss sits at the END of the file. When the payload
+         divides into whole records and still falls short of the declared count, the bytes do not say
+         where the absent records were (Tern batch 190 F1). */
+      partialTail: partialTail,
+      continuity: continuity,
+      recordOnsets: recordOnsets,
       recDurSec: recDurSec,
       ns: ns,
       signals: signals,
@@ -71831,11 +71973,23 @@ __exports.CPAPDex = window.CPAPDex;
     return GP.stamp();
   }
 
+  /* SO-1 F2 (Tern batch 100) — a frame the adapter refused reaches no DSP. Both hosts check
+     `usable` before they emit (data-unifier-app.js, overdex-app.js), but this module is the one
+     shared middle, and its emitters are public: a refused frame handed to one still computed
+     (`adapters/coospo-rr.js` records the shipped case). Each emitter now answers such a frame with
+     `{ refused: true, reason }` and calls nothing. The reason is the adapter's own (§∅). */
+  function _refusal(frame) {
+    if (frame && frame.usable === true) return null;
+    return { refused: true, reason: (frame && frame.reason) || (frame ? 'frame-not-usable' : 'no-frame') };
+  }
+
   // ── RR SignalFrame → ganglior.node-export via PulseDex's PUBLIC headless compute ──
   // Hand the normalized frame to PulseDex.compute() on the co-loaded host, which runs
   // PulseDex's real artifact-clean + windowed HRV + the full event windowing (hrv_drop
   // + stress_peak + short branch) — the SAME path PulseDex.html's exportGanglior uses.
   function emitRRNodeExport(frame, pw) {
+    var refused = _refusal(frame);
+    if (refused) return refused;
     pw = pw || _win;
     if (!(pw && pw.PulseDex && typeof pw.PulseDex.compute === 'function')) throw new Error('signal-orchestrate: PulseDex.compute unavailable (co-load the namespaced pulsedex-dsp.js)');
     var ingest = { adapter: frame.provenance.adapter, vendor: frame.provenance.vendor, device: frame.provenance.device, via: frame.provenance.via || 'signal-orchestrate' };
@@ -71860,6 +72014,8 @@ __exports.CPAPDex = window.CPAPDex;
   // night summary node-export (same shape OxyDex.html exportJSON emits; the Integrator's
   // adaptOxyDex synthesizes spo2_desaturation + autonomic_arousal from desatProfile/hr_spikes).
   function emitSpO2NodeExport(frame, ow) {
+    var refused = _refusal(frame);
+    if (refused) return refused;
     ow = ow || _oxyWin;
     if (!(ow && ow.OxyDex && typeof ow.OxyDex.compute === 'function')) throw new Error('signal-orchestrate: OxyDex.compute unavailable (co-load the namespaced oxydex-dsp.js)');
     var ingest = { adapter: frame.provenance.adapter, vendor: frame.provenance.vendor, device: frame.provenance.device, via: frame.provenance.via || 'signal-orchestrate' };
@@ -71877,6 +72033,8 @@ __exports.CPAPDex = window.CPAPDex;
   // (hrv_low measured + stress_high heuristic/derived). The welltory-summary adapter already
   // applied the Baevsky unit guard + stamped provenance.derived at ingest; that flag rides in.
   function emitSummaryNodeExport(frame, hw) {
+    var refused = _refusal(frame);
+    if (refused) return refused;
     hw = hw || _hrvWin;
     if (!(hw && hw.HRVDex && typeof hw.HRVDex.compute === 'function')) throw new Error('signal-orchestrate: HRVDex.compute unavailable (co-load the namespaced hrvdex-dsp.js)');
     var ingest = {
@@ -71930,6 +72088,8 @@ __exports.CPAPDex = window.CPAPDex;
   // frame's `samples` PACKS the multi-channel waveform (ch[3]+amb+relSec); compute() reads it
   // straight (the §1 compute()-shape contract — accept the canonical frame, not only {text}).
   function emitPpgNodeExport(frame, pw) {
+    var refused = _refusal(frame);
+    if (refused) return refused;
     pw = pw || _ppgWin;
     if (!(pw && pw.PpgDex && typeof pw.PpgDex.compute === 'function')) throw new Error('signal-orchestrate: PpgDex.compute unavailable (co-load the namespaced ppgdex-dsp.js)');
     var ingest = { adapter: frame.provenance.adapter, vendor: frame.provenance.vendor, device: frame.provenance.device, via: frame.provenance.via || 'signal-orchestrate' };
@@ -71971,6 +72131,8 @@ __exports.CPAPDex = window.CPAPDex;
   // multi-channel object — PPGDEX-FOLLOWUPS §8); compute() reads it straight (the §1 compute()-
   // shape contract — accept the canonical frame, not only {text}).
   function emitEcgNodeExport(frame, ew) {
+    var refused = _refusal(frame);
+    if (refused) return refused;
     ew = ew || _ecgWin;
     if (!(ew && ew.ECGDex && typeof ew.ECGDex.compute === 'function')) throw new Error('signal-orchestrate: ECGDex.compute unavailable (co-load the namespaced ecgdex-dsp.js)');
     var ingest = { adapter: frame.provenance.adapter, vendor: frame.provenance.vendor, device: frame.provenance.device, via: frame.provenance.via || 'signal-orchestrate' };
@@ -71993,6 +72155,8 @@ __exports.CPAPDex = window.CPAPDex;
   // node-export (recording + ganglior_events) — the SAME shape glucodex-app.js
   // exportGanglior emits, via the shared glucoBuildNodeExport builder (brief §1B parity).
   function emitCgmNodeExport(frame, gw) {
+    var refused = _refusal(frame);
+    if (refused) return refused;
     gw = gw || _glucoWin;
     if (!(gw && gw.GlucoDex && typeof gw.GlucoDex.compute === 'function')) throw new Error('signal-orchestrate: GlucoDex.compute unavailable (co-load the namespaced glucodex-dsp.js)');
     var ingest = { adapter: frame.provenance.adapter, vendor: frame.provenance.vendor, device: frame.provenance.device, via: frame.provenance.via || 'signal-orchestrate' };
@@ -72029,6 +72193,8 @@ __exports.CPAPDex = window.CPAPDex;
   // CPAPDex APP's job (the readAsText host boundary can't carry binary), so there is no
   // text-stream adapter; canEmit('cpap') + this emitter are the gated emit path (DRIVER 2).
   function emitCpapNodeExport(frame, cw) {
+    var refused = _refusal(frame);
+    if (refused) return refused;
     cw = cw || _cpapWin;
     if (!(cw && cw.CPAPDex && typeof cw.CPAPDex.compute === 'function')) throw new Error('signal-orchestrate: CPAPDex.compute unavailable (co-load the namespaced cpapdex-dsp.js + cpapdex-fusion.js)');
     var ingest = { adapter: frame.provenance.adapter, vendor: frame.provenance.vendor, device: frame.provenance.device, via: frame.provenance.via || 'signal-orchestrate' };
@@ -72065,11 +72231,15 @@ __exports.CPAPDex = window.CPAPDex;
      site. Two separate runs would publish two MotionDex records with one stamp, and the Integrator's
      ±30 s dedupe would drop the second as a duplicate. */
   function emitAccNodeExport(frame, mw) {
+    // SO-1 F2 — the pair computes when either frame is usable; with none usable, it refuses.
+    // Before, each refused frame was skipped and MotionDex.compute({}) ran on nothing.
+    if (_refusal(frame) && _refusal(frame && frame.partner)) return _refusal(frame);
     mw = mw || _motionWin;
     if (!(mw && mw.MotionDex && typeof mw.MotionDex.compute === 'function' && typeof mw.MotionDex.buildNodeExport === 'function'))
       throw new Error('signal-orchestrate: MotionDex.compute unavailable (co-load motiondex-dsp.js)');
     var input = {},
-      files = [];
+      files = [],
+      streams = [];
     [frame, frame.partner].forEach(function (f) {
       if (!f || !f.usable) return;
       var slot = f.site === 'chest' ? 'chestAcc' : 'acc';
@@ -72088,11 +72258,37 @@ __exports.CPAPDex = window.CPAPDex;
       ((f.provenance && f.provenance.files) || []).forEach(function (n) {
         files.push(n);
       });
+      /* SO-1 (Tern batch 157 S3) — one entry per merged file, with its own device and clock. */
+      var fp = f.provenance || {};
+      streams.push({
+        site: f.site === 'chest' ? 'chest' : 'arm',
+        slot: slot,
+        adapter: fp.adapter != null ? fp.adapter : null,
+        vendor: fp.vendor != null ? fp.vendor : null,
+        device: fp.device != null ? fp.device : null,
+        t0Ms: f.t0Ms != null ? f.t0Ms : null,
+        spanSec: f.spanSec != null ? f.spanSec : null,
+        files: (fp.files || []).slice()
+      });
     });
     var summary = mw.MotionDex.compute(input);
     var exp = mw.MotionDex.buildNodeExport(summary, { kernel: mw.DexKernel || root.DexKernel || null, provenance: hostProvenance(mw) });
     if (exp && exp.schema && !exp.schema.ingest)
       exp.schema.ingest = { adapter: frame.provenance.adapter, vendor: frame.provenance.vendor, device: frame.provenance.device, via: frame.provenance.via || 'signal-orchestrate', files: files };
+    /* SO-1 (Tern batch 157 S3) — the top-level `device` names the primary frame only, so a merged
+       recording named one file's device beside the other file's axis. `streams` names one device
+       and one clock for each file. `offsetMs` is arm t0 minus chest t0, and null unless both files
+       carry a t0. The top-level keys stay, for the readers that already read them. */
+    if (exp && exp.schema && exp.schema.ingest) {
+      exp.schema.ingest.streams = streams;
+      var chestS = streams.filter(function (x) {
+        return x.site === 'chest';
+      })[0];
+      var armS = streams.filter(function (x) {
+        return x.site === 'arm';
+      })[0];
+      exp.schema.ingest.offsetMs = chestS && armS && chestS.t0Ms != null && armS.t0Ms != null ? armS.t0Ms - chestS.t0Ms : null;
+    }
     return exp;
   }
 
