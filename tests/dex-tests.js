@@ -4415,7 +4415,7 @@
           var mixTxt = R.leakReasonText(mixed);
           T.ok('161 F1 · a mixture names every token behind it', mixTxt.indexOf('no-leak-lane') > 0 && mixTxt.indexOf('no-mask-on-leak-sample') > 0, mixTxt);
         } else {
-          T.skip('the leak sentence legs', 'env.CpapRender absent');
+          T.skip('the leak sentence legs', 'Node-lane only — the browser lane runs render in iframe rigs, so env.CpapRender is absent here');
         }
         if (R && typeof R.pressureCard === 'function') {
           var card = R.pressureCard({ metrics: infNight });
@@ -4423,7 +4423,7 @@
           var okCard = R.pressureCard({ metrics: { medianPressure: 10, p95Pressure: 11, pressureRange: 2 } });
           T.eq('172 F1 · CONTROL · a measured card states nothing', okCard.indexOf('pressure unmeasured'), -1);
         } else {
-          T.skip('the pressure card legs', 'env.CpapRender absent');
+          T.skip('the pressure card legs', 'Node-lane only — the browser lane runs render in iframe rigs, so env.CpapRender is absent here');
         }
 
         var dspSrc = (env.sources || {})['cpapdex-dsp.js'];
