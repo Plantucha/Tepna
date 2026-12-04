@@ -22,20 +22,74 @@
 # ⚠️ EVERY GATE RUNS EVEN AFTER ONE FAILS, and the verdict is computed from the collected exit codes —
 # never read off the tail of the output (CLAUDE.md §4b). Stopping at the first failure is how you fix
 # ruff, re-run, and only then discover the suite was red too.
-# ⚠️ RUN THIS FROM A WORKTREE AND THE COVERAGE FLOOR MAY NOT BE EVALUATED AT ALL. `PY` below prefers
-# `.venv/bin/python` and falls back to bare `python3`. A fresh `git worktree` has no `.venv`, and a
-# system interpreter without `pytest-cov` does not run the suite uncovered — it REFUSES the flags:
+# ⚠️ A WORKTREE CARRIES NO `.venv`, AND THE COVERAGE FLOOR WENT UNMEASURED BECAUSE OF IT. A system
+# interpreter without `pytest-cov` does not run the suite uncovered — it REFUSES the flags:
 # `error: unrecognized arguments: --cov --cov-branch --cov-fail-under=100`, exit 4. That reads as a code
-# failure and is an environment one, and the floor went unmeasured (measured 2026-09-27). Tell is exit 4
-# with no `TOTAL` row. So from a worktree, hand it an interpreter that has requirements-dev.txt:
-#     PYTHON=/path/to/primary/checkout/capture-host/.venv/bin/python ./check.sh
+# failure and is an environment one (measured 2026-09-27). Tell is exit 4 with no `TOTAL` row.
+# The preflight below turned that into a refusal, which is honest and still leaves the operator to
+# find an interpreter by hand. `resolve_interpreter` now finds it: this tree's `.venv`, then
+# `$DEX_PYTHON`, then the PRIMARY checkout's `.venv`, derived from git and never hardcoded — a
+# worktree's `--git-common-dir` points into the primary's `.git`, so its parent is that checkout.
+# Same search-and-print-what-you-looked-at shape as `.claude/hooks/guard-format.sh`, so "absent" is a
+# conclusion someone can check:
+#     ./check.sh --resolve-interpreter          # prints the choice and every candidate it read
 
 set -uo pipefail                    # NOT -e: a failing gate must not abort the run
 cd "$(dirname "$0")" || exit 2
 
+# ── THE INTERPRETER: one resolution, every worktree ──────────────────────────────────────────────
+# The candidates, in order, and why that order:
+#   1. `$PYTHON` — the explicit hand. It wins over every derivation, and the tests script it.
+#   2. this tree's `.venv/bin/python` — definitionally the right version for the tree being judged.
+#   3. `$DEX_PYTHON` — the named override, the shape `$DEX_BIOME` already has on the JS side.
+#   4. the PRIMARY checkout's `capture-host/.venv/bin/python`, derived from `--git-common-dir`.
+#   5. `python3` on PATH — the last resort, and the one the preflight below refuses.
+# ⚠️ A GUARD ANSWERS TWO QUESTIONS FROM ONE PATH: which tree am I judging, and where is the tool that
+# judges it. The tree is this one; the tool is wherever a pinned copy lives. Candidate 4 is the second
+# answer, and without it 27 of the rig's 28 trees reached no interpreter but `python3`.
+resolve_interpreter() {           # resolve_interpreter <tree> [primary-root] → sets PY, PY_SEARCHED
+  local tree="$1" primary="${2-}" cand
+  PY_SEARCHED=''
+  if [ -z "${primary:-}" ]; then
+    local root common
+    root="$(git -C "$tree" rev-parse --show-toplevel 2>/dev/null)"
+    if [ -n "$root" ]; then
+      common="$(cd "$root" && git rev-parse --git-common-dir 2>/dev/null)"
+      case "${common:-}" in
+        '') primary='' ;;
+        /*) primary="$(dirname "$common")" ;;
+        *)  primary="$(cd "$root" && cd "$(dirname "$common")" 2>/dev/null && pwd)" ;;
+      esac
+    fi
+  fi
+  PY=''
+  for cand in "$tree/.venv/bin/python" "${DEX_PYTHON:-}" "${primary:+$primary/capture-host/.venv/bin/python}"; do
+    [ -n "$cand" ] || continue
+    if [ -x "$cand" ]; then
+      PY="$cand"
+      PY_SEARCHED="$PY_SEARCHED    $cand  ← chosen"$'\n'
+      break
+    fi
+    PY_SEARCHED="$PY_SEARCHED    $cand  (absent)"$'\n'
+  done
+  [ -n "$PY" ] || PY=python3
+}
+
 PY="${PYTHON:-}"
+PY_SEARCHED=''
 if [ -z "$PY" ]; then
-  if [ -x .venv/bin/python ]; then PY=.venv/bin/python; else PY=python3; fi
+  resolve_interpreter "$PWD"
+fi
+
+# The probe form. It prints the choice and every candidate, runs no gate, and takes an explicit tree
+# and primary so a test can script both without a real checkout.
+if [ "${1-}" = "--resolve-interpreter" ]; then
+  if [ -n "${2-}" ]; then resolve_interpreter "$2" "${3-}"; fi
+  printf 'interpreter: %s\n' "$PY"
+  printf 'searched:\n'
+  printf '%s' "${PY_SEARCHED:-    (nothing: PYTHON was handed in)
+}"
+  exit 0
 fi
 
 # ── THE PREFLIGHT: the interpreter must carry the gate's own tools ───────────────────────────────────
@@ -60,8 +114,11 @@ if [ "${#preflight_missing[@]}" -ne 0 ]; then
   printf '  missing     : %s\n' "${preflight_missing[*]}"
   printf '  Running anyway would red ruff, pytest and format over a run that examined nothing, and\n'
   printf '  ruff'"'"'s absent-module exit 1 is the same code as a real finding. Nothing ran.\n'
-  printf '  From a worktree, hand it an interpreter that has requirements-dev.txt:\n'
-  printf '    PYTHON=%s/Tepna/capture-host/.venv/bin/python ./check.sh\n' "$HOME"
+  printf '  candidates read:\n'
+  printf '%s' "${PY_SEARCHED:-    (nothing: PYTHON was handed in)
+}"
+  printf '  Hand it an interpreter that has requirements-dev.txt, or name one in %s:\n' 'DEX_PYTHON'
+  printf '    PYTHON=<primary checkout>/capture-host/.venv/bin/python ./check.sh\n'
   printf '  Or install them here: %s -m pip install -r requirements-dev.txt\n' "$PY"
   "$PY" checkverdict.py --write "${CHECK_VERDICT_OUT:-.check-verdict.json}" \
     --refused "the interpreter carries none of: ${preflight_missing[*]} — nothing was examined" \
