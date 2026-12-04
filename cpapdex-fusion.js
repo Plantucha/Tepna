@@ -580,8 +580,19 @@
     r('ieRatio', 'I:E Ratio', _fmt(m.ieRatio, 2), '', '—', '', 'Inspiratory/expiratory flow-time ratio');
     r('tidVolMedian', 'Tidal Volume', _fmt(m.tidVolMedian, 2), 'L', '0.3–0.6', '', 'Device P50 tidal volume');
     r('minVentMedian', 'Minute Ventilation', _fmt(m.minVentMedian, 1), 'L/min', '4–8', '', 'Device P50 minute ventilation');
-    r('flowLimitedPct', 'Flow-Limited %', _fmt(m.flowLimitedPct, 1), '%', '<10', _sev(10, 25, m.flowLimitedPct, true), '% therapy with flow-limitation >0.3');
-    r('snorePct', 'Snore %', _fmt(m.snorePct, 1), '%', '<5', _sev(5, 15, m.snorePct, true), '% therapy with snore index >0.2');
+    /* Tern batch 191 S2 — the two lanes refuse a share they had no finite cell for, so the note
+       carries the node's own token rather than repeating a claim the row did not measure. A
+       measured share keeps the note that states its threshold. */
+    r(
+      'flowLimitedPct',
+      'Flow-Limited %',
+      _fmt(m.flowLimitedPct, 1),
+      '%',
+      '<10',
+      _sev(10, 25, m.flowLimitedPct, true),
+      m.flowLimitedPct == null && m.flowLimReason ? 'no share: ' + m.flowLimReason : '% therapy with flow-limitation >0.3'
+    );
+    r('snorePct', 'Snore %', _fmt(m.snorePct, 1), '%', '<5', _sev(5, 15, m.snorePct, true), m.snorePct == null && m.snoreReason ? 'no share: ' + m.snoreReason : '% therapy with snore index >0.2');
 
     // ── Oximetry QC lane (only when an oximeter was connected) ──
     if (cross && cross.oximetryAvailable) {
