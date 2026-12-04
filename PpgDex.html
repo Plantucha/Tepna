@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="b26e408e9434" data-compute-hash="b519e66d3c3e">
+<html lang="en" data-manifest-hash="68a104484944" data-compute-hash="b49086d4640c">
 <head>
 <!--
   PpgDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-J1SqP7sXXQKgoPL9gA6MDuSYckZ2Y33InfozVr02l/o=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-Rhj1IYU7V3cp/IDYKuvSshMo9QENnuWNeGmLLUjzq0s=' 'sha256-WLSf6RDbro32fr9V499zIXx05PeWHrSytiNLDT0boh4=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-onhkCZtGhmkbFqym+HLBpxb8dXzxx1QUtEYq6cKc2RE=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-pmIOjSa+sFHBMuGJiCutdvCG465JMIxUSVc/IXZFs0Y=' 'sha256-rAy3OLkT2VrScW5I6uVUekfDxTSIXXmvlIgYxZd96Q0=' 'sha256-wYDQbx7BnjeWBpxiSXeMr45U444dBQ1yup2hvhEudhU=' 'sha256-wf4RTSM7a/w0v70WYQZ955f96BmGr4O4fzzpEnQVXuA=' 'sha256-y+O32KEdXrck0Dshk/YDuyOtaVvY0vXUXERemDHBEpc='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-J1SqP7sXXQKgoPL9gA6MDuSYckZ2Y33InfozVr02l/o=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-Rhj1IYU7V3cp/IDYKuvSshMo9QENnuWNeGmLLUjzq0s=' 'sha256-WLSf6RDbro32fr9V499zIXx05PeWHrSytiNLDT0boh4=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-d4GJ9MxI/OTYDWqcqWOVYRG8PJTEeDUGZX7qtppaRsc=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-jjWz6SQ/RG/RlB5TkjHSszsIKPXmfNI0MMDxyPJyOl4=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-pmIOjSa+sFHBMuGJiCutdvCG465JMIxUSVc/IXZFs0Y=' 'sha256-rAy3OLkT2VrScW5I6uVUekfDxTSIXXmvlIgYxZd96Q0=' 'sha256-wYDQbx7BnjeWBpxiSXeMr45U444dBQ1yup2hvhEudhU=' 'sha256-wf4RTSM7a/w0v70WYQZ955f96BmGr4O4fzzpEnQVXuA='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PpgDex — Raw Optical-Pulse Analyzer · v3.5.0</title>
@@ -13598,6 +13598,41 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     return pick >= 0 ? pick : refIdx;
   }
 
+  // ── VOTER-HELD REFERENCE (Tern batch 132 F1) ──────────────────────────────────────────────────
+  // `pickChannel` ranks by pulse-band SNR, and the vote judges a column on the CADENCE its own
+  // detector placed. The two rules disagreed, and a stuck column won the pick: a constant column
+  // bandpasses to its own filter transient, which carries pulse-band energy and little 4-8 Hz
+  // noise, so it scored `snr 2.26` and became the reference. `_consVoterOk` then refused the same
+  // column, so the scope drew it at full scale beside an empty beat spine.
+  // ∅ A COLUMN THAT CERTIFIES NOTHING IS NO REFERENCE. This guard holds the pick to the voter
+  // test. The reference moves onto the highest-SNR column whose own detector placed a plausible
+  // cadence, and a record where no column placed one says so, because the rank then rests on
+  // nothing. The guard is INERT where the two rules already agree: a record whose picked column
+  // votes keeps that column and publishes no reason.
+  function voterRefIdx(refIdx, perChannel, fs, snr) {
+    const okAt = (i) => !!(perChannel && perChannel[i]) && _consVoterOk(perChannel[i].peaks, fs);
+    if (okAt(refIdx)) return { idx: refIdx, reason: null };
+    let pick = -1,
+      bestSnr = -Infinity;
+    for (let i = 0; i < perChannel.length; i++) {
+      if (!okAt(i)) continue;
+      const s = snr && Number.isFinite(snr[i]) ? snr[i] : -Infinity;
+      if (pick < 0 || s > bestSnr) {
+        bestSnr = s;
+        pick = i;
+      }
+    }
+    if (pick < 0)
+      return {
+        idx: refIdx,
+        reason: 'no channel placed a plausible cadence, so the rank names a position rather than a measured reference'
+      };
+    return {
+      idx: pick,
+      reason: 'the best-SNR channel placed no plausible cadence, so the reference moved onto the highest-SNR channel that did'
+    };
+  }
+
   /* ── POLARITY BY UPSTROKE DURATION (PPG-FOOT-PLACEMENT §0, 2026-08-13) ────────────────────────
      `orient` below decides polarity from the SKEWNESS OF THE FIRST DERIVATIVE. The reasoning is right
      — a fast upstroke and slow decay do give positive derivative skew — but it is a THIRD MOMENT on a
@@ -17275,7 +17310,12 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
      grids the moment the two numbers drift apart. */
   const _PPG_EPOCH_SEC = 300;
 
-  function buildEpochs(nn, tt, motion, perfWindow, cleanMask, agreeI, adj) {
+  /* `omit` is OPTIONAL and LAST (CLAUDE.md §🧪 back-compat): it marks kept intervals that are NOT
+     measurements, in the same frame as `nn`. Without it the epoch path passed a hardcoded `null`
+     to `timeDomain` and could not drop what the record path drops, so one blanked or gap-straddling
+     interval sat inside an epoch's `sdnn`, `meanRR` and `hr` while the record's own numbers excluded
+     it. Two grids, one record, and the pair never agreed (C9). */
+  function buildEpochs(nn, tt, motion, perfWindow, cleanMask, agreeI, adj, omit) {
     const epochs = [];
     if (nn.length < 2) return epochs;
     const epLen = _PPG_EPOCH_SEC; // sec
@@ -17290,7 +17330,8 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       const segMask = cleanMask ? idx.map((i) => cleanMask[i]) : null; // §4: per-epoch clean adjacency
       // `idx` is a contiguous run of `nn` (tt is monotone), so the record-level adjacency slices 1:1
       const segAdj = adj ? idx.map((i) => adj[i]) : null;
-      const td = timeDomain(seg, segMask, null, segAdj);
+      const segOmit = omit ? idx.map((i) => omit[i]) : null;
+      const td = timeDomain(seg, segMask, segOmit, segAdj);
       if (!td) continue;
       const ls = lombScargle(
         idx.map((i) => tt[i]),
@@ -17343,6 +17384,11 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
            only when a band refused, so a full-support epoch keeps a byte-stable shape. */
         spanSec: epSpanSec,
         ...(ls && ls.bandReason ? { bandReason: ls.bandReason } : {}),
+        /* ∅ `omit` opens a new null path on this epoch: an epoch whose kept intervals are mostly
+           blanking leaves under two measurements, and `meanRR`, `sdnn`, `hr` and `triIdx` refuse.
+           A null needs its reason, so the reason rides along — present only on a refusal, like
+           `bandReason` above, so a fully measured epoch keeps a byte-stable shape. */
+        ...(td.dispersionReason ? { dispersionReason: td.dispersionReason } : {}),
         // §1.6 link 2 — was a hardcoded `null` sitting among computed siblings, which is why the
         // modulation showed up as hf power on every epoch and never as a rate.
         respRate: ls ? ls.respRate : null,
@@ -17461,7 +17507,12 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     // the adaptive refractory de-doubles every channel on the real corpus, so this is defense-in-depth).
     const _chRates = perChannel.map((pc) => (pc && pc.peaks && pc.peaks.length > 10 && rec.durSec > 0 ? (pc.peaks.length / rec.durSec) * 60 : null));
     const _chSnr = keepIdx.map((c) => (sel.scores && sel.scores[c] ? sel.scores[c].snr : 0));
-    const refIdxUsed = harmonicOutlierRefIdx(refIdx, _chRates, _chSnr);
+    const refIdxSnr = harmonicOutlierRefIdx(refIdx, _chRates, _chSnr);
+    /* F1 — the rank and the vote must name one reference. `voterRefIdx` is inert on every record
+       whose picked column places a cadence, and on a record where the rank picked a column the vote
+       refuses it moves the reference onto a column that voted, or names the refusal. */
+    const _voted = voterRefIdx(refIdxSnr, perChannel, rec.fs, _chSnr);
+    const refIdxUsed = _voted.idx;
     const bp = perChannel[refIdxUsed].bp; // reference-channel band-passed waveform
     const cons = consensusBeats(perChannel, refIdxUsed, rec.fs);
     // A source whose 8 Hz foot is noisy (`rec.footHiHz`, set by the app per device) re-times the same
@@ -17797,8 +17848,19 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     for (let i = 0; i < nIn; i++) {
       let hit = false;
       if (pinRanges.length && pinFid && pinFid[i] != null && pinFid[i + 1] != null) {
-        const a = pinFid[i],
-          b = pinFid[i + 1];
+        /* ── §∅ C4: THE TWO SIDES OF THIS TEST LIVE ON DIFFERENT GRIDS ───────────────────────────
+           A pin range is a pair of INTEGER sample indices, and `hi0` names the LAST HELD sample. A
+           foot is FRACTIONAL — `det.feet` interpolates between samples — so an interval that starts
+           inside the last held sample has `a` in `(hi0, hi0 + 1)`, and the bare `hi0 >= a` read
+           false. That interval crosses blanking at one end and stayed in SDNN: 12.4 ms against a
+           clean 0.6 ms on the planted run below.
+
+           So each endpoint snaps OUTWARD onto the sample grid the ranges already use: the interval
+           `[a, b]` touches samples `floor(a)` through `ceil(b)`. The direction is deliberate. A
+           sample index covers a span of time, not an instant, so a foot anywhere inside sample
+           `hi0` read that sample, and the union rule above is conservative on purpose. */
+        const a = Math.floor(pinFid[i]),
+          b = Math.ceil(pinFid[i + 1]);
         for (const [lo0, hi0] of pinRanges) {
           if (lo0 > b) break; // sorted ⇒ nothing later can overlap
           if (hi0 >= a) {
@@ -18029,7 +18091,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     };
 
     P(80, 'Epochs…');
-    const epochs = buildEpochs(nn, corr.tt, motion, perfWindow, cleanMask, agreeI, adj);
+    const epochs = buildEpochs(nn, corr.tt, motion, perfWindow, cleanMask, agreeI, adj, spansOmit);
 
     // quality
     /* §∅ — A MEAN OVER AN EMPTY BEAT POPULATION IS UNMEASURED, NEVER 0. `sqi` carries one entry per
@@ -18257,7 +18319,12 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     if (!cons.singleChannel) {
       const kept = cons.agree.filter((a) => a != null);
       ledAgreementPct = kept.length ? Math.round(100 * mean(kept)) : null;
-      ledAgree3of3Pct = cons.kept33 + cons.kept22 > 0 ? Math.round((100 * cons.kept33) / (cons.kept33 + cons.kept22)) : null;
+      /* ∅ A SHARE OVER A POPULATION THE RECORD CANNOT HAVE IS ABSENT, NEVER 0 %. `kept33` counts
+         the kept beats that THREE channels placed, so a two-voter record raises none of them and the
+         share read a flat 0 %, which the cards printed as `0% all-3 LEDs`. Fewer than three voters
+         carry no all-3 population, so the share is null and the card labels the agreement by the
+         voter count instead. */
+      ledAgree3of3Pct = cons.nVoters >= 3 && cons.kept33 + cons.kept22 > 0 ? Math.round((100 * cons.kept33) / (cons.kept33 + cons.kept22)) : null;
       const epLen = 300,
         bins = {},
         relOf = (s) => rec.relSec[Math.max(0, Math.min(rec.n - 1, Math.round(s)))];
@@ -18508,7 +18575,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       footChannel: keepIdx[refIdxUsed] != null ? keepIdx[refIdxUsed] : null,
       footChannelReason: sel.scored ? null : 'no channel carried a scoreable window, so the feet rode the layout’s first channel',
       channelScores: sel.scores,
-      channelReason: sel.scored ? null : 'no channel carried a scoreable window — the analysis ran on the layout’s first channel, which is a position, not a measured best',
+      channelReason: sel.scored ? _voted.reason : 'no channel carried a scoreable window — the analysis ran on the layout’s first channel, which is a position, not a measured best',
       disp: bp,
       peakSamp: det.peaks,
       footSamp: det.feet,
@@ -19205,6 +19272,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     gapBeats,
     pickChannel,
     harmonicOutlierRefIdx,
+    voterRefIdx,
     cadenceSamples,
     beatRegularity,
     markO2BeatMarkers,
@@ -26604,7 +26672,7 @@ const { PPGUI } = __require('ppgdex-render.js');
       notes = '<div class="ctx-note">Overnight — per-epoch medians representative; CVHR apnea screen from the PPI bradycardia-rebound signature is unlocked at this length.</div>';
     $('ctxBanner').innerHTML = `<div class="ctx-main">
       <div><div class="ctx-mode">${{ ['ultra-short']: 'Spot / ultra-short', short: '5-min standard', overnight: 'Overnight' }[r.tier]} recording</div>
-      <div class="ctx-why">${r.durMin} min · ${r.nPulses.toLocaleString()} pulses · ${r.fs} Hz · ${r.channel == null ? 'reference channel unscored' : 'ch' + r.channel + ' (best SNR)'} · ${r.epochs.length} × 5-min epoch${r.epochs.length === 1 ? '' : 's'}</div></div>
+      <div class="ctx-why">${r.durMin} min · ${r.nPulses.toLocaleString()} pulses · ${r.fs} Hz · ${r.channel == null ? 'no reference channel' : 'ch' + r.channel + (r.channelReason ? ' (best SNR, refused by the vote)' : ' (best SNR)')} · ${r.epochs.length} × 5-min epoch${r.epochs.length === 1 ? '' : 's'}</div></div>
       <div class="ctx-conf ${tierColor}">${r.tierMsg}</div></div>${notes}${siteControlHtml(r)}`;
     $('ctxBanner').style.display = 'flex';
     const sel = $('siteDecl');
@@ -26699,9 +26767,9 @@ const { PPGUI } = __require('ppgdex-render.js');
       });
     if (r.ledAgreementPct != null)
       items.push({
-        l: '3-LED agree',
+        l: ledLabel(r) + ' agree',
         v: r.ledAgreementPct + '%',
-        sub: r.ledAgree3of3Pct != null ? r.ledAgree3of3Pct + '% all-3 LEDs' : 'optical bSQI',
+        sub: r.ledAgree3of3Pct != null ? r.ledAgree3of3Pct + '% all-3 LEDs' : ledSub(r, 'optical bSQI'),
         s: r.ledAgreementPct >= 90 ? 'ok' : r.ledAgreementPct >= 75 ? 'warn' : 'bad'
       });
     $('kpiGrid').innerHTML = items
@@ -26709,6 +26777,18 @@ const { PPGUI } = __require('ppgdex-render.js');
       .join('');
     $('kpiGrid').classList.add('show');
     $('slKPI').style.display = 'flex';
+  }
+
+  /* F2 — A CARD NAMES THE VOTERS IT COUNTED. `ledVoterCount` is the number of channels whose own
+     detector placed a plausible cadence, and it travelled in the export while no card read it. So a
+     two-voter session still read `3-LED agree` and `0% all-3 LEDs`, which claimed a third observer
+     the vote never had. An absent count claims no number: the label drops to `LED`. */
+  function ledLabel(r) {
+    return r.ledVoterCount != null ? r.ledVoterCount + '-LED' : 'LED';
+  }
+  function ledSub(r, fallback) {
+    if (r.ledVoterCount != null && r.ledVoterCount < 3) return r.ledVoterCount + ' of 3 LEDs voted, so no all-3 share exists';
+    return fallback;
   }
 
   function renderQuality(r) {
@@ -26719,10 +26799,10 @@ const { PPGUI } = __require('ppgdex-render.js');
       <div class="q-stat"><div class="q-val ${pctCls(r.cleanBeatPct, 85, 65)}">${pctTxt(r.cleanBeatPct)}</div><div class="q-lbl">Clean pulses${evBadge('Clean pulses')}</div><div class="q-sub">SQI ≥ 0.5</div></div>
       <div class="q-stat"><div class="q-val ${pctClsDown(r.motionRejectedPct, 10, 30)}">${pctTxt(r.motionRejectedPct)}</div><div class="q-lbl">Motion-rejected${evBadge('Motion-rejected')}</div><div class="q-sub">${r.motionRejectedPctReason ? 'the gate did not run' : 'ACC+GYRO'}</div></div>
       <div class="q-stat"><div class="q-val ${sqiCls(r, 0.7, 0.5)}">${sqiTxt(r)}</div><div class="q-lbl">Mean SQI${evBadge('Mean SQI')}</div><div class="q-sub">${sqiAbsent(r) ? 'no beats detected' : '→ Ganglior conf'}</div></div>
-      ${r.ledAgreementPct != null ? `<div class="q-stat"><div class="q-val ${r.ledAgreementPct >= 90 ? 'ok' : r.ledAgreementPct >= 75 ? 'warn' : 'bad'}">${r.ledAgreementPct}%</div><div class="q-lbl">3-LED agree${evBadge('LED agreement')}</div><div class="q-sub">${r.ledAgree3of3Pct != null ? r.ledAgree3of3Pct + '% all-3' : 'optical consensus'}</div></div>` : ''}
+      ${r.ledAgreementPct != null ? `<div class="q-stat"><div class="q-val ${r.ledAgreementPct >= 90 ? 'ok' : r.ledAgreementPct >= 75 ? 'warn' : 'bad'}">${r.ledAgreementPct}%</div><div class="q-lbl">${ledLabel(r)} agree${evBadge('LED agreement')}</div><div class="q-sub">${r.ledAgree3of3Pct != null ? r.ledAgree3of3Pct + '% all-3' : ledSub(r, 'optical consensus')}</div></div>` : ''}
     </div>
     <div class="q-note">Per-pulse SQI = template cross-correlation against the median pulse × the <b>ACC+GYRO motion gate</b>. PPIs &gt;20% off the local median (Malik) are corrected; ${MetricRegistry.badge('measured', 'Malik-corrected pulse intervals — a direct count over the detected pulses')}${r.nCorrected} of ${r.nPulses.toLocaleString()} fixed. ${m && m.hasData ? `Motion bursts (accel-magnitude variance + gyro magnitude, resampled to the PPG base) <b>down-weight</b> pulses — wrist PPG's signature quality channel that OxyDex/ECGDex don't have. Mean motion index ${m.meanMotionIndex != null ? evBadge('Mean motion idx') : ''}${m.meanMotionIndex != null ? m.meanMotionIndex : '— (no inertial coverage)'}.` : '<b>No ACC/GYRO loaded</b> — motion gating skipped; load the companion files for the full quality channel.'} SQI feeds the <b>conf</b> of every Ganglior event.</div>
-    ${r.ledSeries && r.ledSeries.length && UI.ledRibbon ? `<div class="mini-h" style="margin-top:14px">${evBadge('LED agreement')}3-LED agreement ribbon <span class="mini-sub">green 3/3 · amber 2/3 (kept) · red 1/3 (dropped) · ref ch${r.channel}</span></div>${UI.ledRibbon(r.ledSeries, { W: 680, H: 120 })}<div class="q-note" style="margin-top:4px">The Polar Sense streams 3 optical channels; a beat is kept only when <b>≥2 of 3</b> place a systolic peak within ±50 ms (optical bSQI) — single-LED beats are <b>dropped, not median-filled</b> (${r.nDroppedBeats || 0} dropped this session). Low-agreement spans line up with the motion / poor-perfusion windows.</div>` : ''}`;
+    ${r.ledSeries && r.ledSeries.length && UI.ledRibbon ? `<div class="mini-h" style="margin-top:14px">${evBadge('LED agreement')}${ledLabel(r)} agreement ribbon <span class="mini-sub">green 3/3 · amber 2/3 (kept) · red 1/3 (dropped) · ${r.channel == null ? 'no scored reference' : 'ref ch' + r.channel}</span></div>${UI.ledRibbon(r.ledSeries, { W: 680, H: 120 })}<div class="q-note" style="margin-top:4px">The Polar Sense streams 3 optical channels; a beat is kept only when <b>${r.ledVoterCount != null ? '≥2 of ' + r.ledVoterCount : '≥2 channels'}</b> place a systolic peak within ±50 ms (optical bSQI) — single-LED beats are <b>dropped, not median-filled</b> (${r.nDroppedBeats != null ? r.nDroppedBeats + ' dropped this session' : 'the dropped count is absent from this export'}). Low-agreement spans line up with the motion / poor-perfusion windows.</div>` : ''}`;
     const _sq = _sqObject(r);
     _sqSet('sqTableCard', UI.sqTable(_sq.sq, _sq.why));
     $('qualitySection').style.display = 'block';
@@ -27108,7 +27188,10 @@ const { PPGUI } = __require('ppgdex-render.js');
       ['Start (wall clock)', f.fmtDateTime(r.t0Ms), '', 'floating tMs · getUTC*'],
       ['Duration', r.durMin, 'min', r.tier, us ? 'warn' : 'ok'],
       ['Sample rate', r.fs, 'Hz', 'median ns delta'],
-      ['Channel used', r.channel == null ? '—' : 'ch' + r.channel, '', r.channel == null ? 'no channel scored; ran on the first channel' : 'best SNR of 3 green'],
+      /* F1 — THE REASON IS PUBLISHED, SO NO SURFACE INVENTS ITS OWN. `channelReason` now names a
+         second refusal beside the unscored one: a rank whose column the beat vote refuses. A row
+         that explained the null itself read the older cause onto the newer one. */
+      ['Channel used', r.channel == null ? '—' : 'ch' + r.channel, '', r.channelReason || (r.ledVoterCount != null ? 'best SNR of ' + r.ledVoterCount + ' green' : 'best SNR')],
       ['Pulses detected', r.nPulses, '', 'optical foot/peak']
     ]);
     html += sec('Time-domain HRV (PPI-derived)', [
