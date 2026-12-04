@@ -65786,6 +65786,48 @@
       var remLater = D.sleepArchitecture([null, 'light', 'light', 'REM']);
       T.eq('control: REM after a light onset keeps its distance, unscored epoch or not', remLater.arch.latencyRemMin, 1);
     });
+    group('EEGDex EN-1 — the flat and rail shares divide by the samples the census examined', 'eegdex-dsp · absence · census', function (T) {
+      var M = env.EEGDSP;
+      if (!M || typeof M.compute !== 'function') {
+        T.skip('EEGDSP.compute is available', 'env.EEGDSP absent');
+        return;
+      }
+      function sig(n, f) {
+        var a = new Float64Array(n);
+        for (var i = 0; i < n; i++) a[i] = f(i);
+        return a;
+      }
+      // 600 samples at 10 Hz: the first 300 are holes, the next 300 hold a 30-sample flat run and 20 alternating rail samples
+      var half = sig(600, function (i) {
+        if (i < 300) return NaN;
+        if (i >= 400 && i < 430) return 7;
+        if (i >= 500 && i < 520) return i % 2 ? 100 : -100;
+        return Math.sin(i);
+      });
+      var c = M.compute({ samples: half, fs: 10, physMin: -100, physMax: 100 }).sqCensus;
+      T.eq('ANTI-VACUITY · half the record is finite', [c.samples, c.finite].join('/'), '600/300');
+      T.eq('a half-hole record divides the flat run by the 300 examined samples', c.flatPct, 10);
+      T.eq('…and the rail run by the same 300', c.railPct, 6.67);
+      T.eq('…with no reason on either', [c.flatReason, c.railReason].join('|'), '|');
+      var none = sig(600, function () {
+        return NaN;
+      });
+      var z = M.compute({ samples: none, fs: 10, physMin: -100, physMax: 100 }).sqCensus;
+      T.eq('an all-hole record has no finite sample', z.finite, 0);
+      T.eq('…so both shares read null, never 0', [z.flatPct, z.railPct].join('|'), '|');
+      T.eq('…each with the named reason', [z.flatReason, z.railReason].join('|'), 'no-finite-sample|no-finite-sample');
+      var clean = M.compute({
+        samples: sig(600, function (i) {
+          return Math.sin(i);
+        }),
+        fs: 10,
+        physMin: -100,
+        physMax: 100
+      }).sqCensus;
+      T.eq('CONTROL · a hole-free clean record measures 0 and 0', [clean.flatPct, clean.railPct].join('|'), '0|0');
+      var sh = M.epochRunShares(none, 0, 600, 10, null);
+      T.eq('the epoch row of an all-hole span reads null shares', JSON.stringify(sh), JSON.stringify({ flatShare: null, railShare: null }));
+    });
     group('EEGDex EG-8 — a record that begins asleep publishes no latency over an onset nobody saw', 'eegdex-dsp · absence · latency', function (T) {
       var D = env.EEGDSP || env.EegDex || env.EEGDex;
       if (!D || typeof D.sleepArchitecture !== 'function') {

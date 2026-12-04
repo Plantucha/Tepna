@@ -292,7 +292,9 @@
   function epochRunShares(sig, from, to, fs, range) {
     if (!sig || !(fs > 0) || !(to > from)) return { flatShare: null, railShare: null };
     var rc = runCensus(sig, from, to, fs, range ? range.lo : null, range ? range.hi : null);
-    return { flatShare: +(rc.flatSamples / rc.n).toFixed(4), railShare: rc.railable ? +(rc.railSamples / rc.n).toFixed(4) : null };
+    // EN-1 · over the finite samples the census examined, null when it examined none
+    if (!(rc.finite > 0)) return { flatShare: null, railShare: null };
+    return { flatShare: +(rc.flatSamples / rc.finite).toFixed(4), railShare: rc.railable ? +(rc.railSamples / rc.finite).toFixed(4) : null };
   }
 
   function epochBands(sig, from, to, fs, opts) {
@@ -2450,11 +2452,15 @@
       samples: n,
       finite: finite,
       coveragePct: +((100 * finite) / n).toFixed(2),
-      flatPct: +((100 * flatSamples) / n).toFixed(2),
+      /* EN-1 (Tern batch 199 F1) · the runs break at a hole, so the numerator counts finite samples only. The
+         denominator is the finite count too. A record with no finite sample has no share: null with its reason. */
+      flatPct: finite > 0 ? +((100 * flatSamples) / finite).toFixed(2) : null,
+      flatReason: finite > 0 ? null : 'no-finite-sample',
       flatRuns: flatRuns,
       flatRunSec: EEG_FLAT_RUN_SEC,
       railable: railable,
-      railPct: railable ? +((100 * railSamples) / n).toFixed(2) : null,
+      railPct: railable && finite > 0 ? +((100 * railSamples) / finite).toFixed(2) : null,
+      railReason: railable && finite === 0 ? 'no-finite-sample' : null,
       railRuns: railable ? railRuns : null,
       railRunSec: EEG_RAIL_RUN_SEC,
       railBound: railable ? { physMin: lo, physMax: hi, unit: frame.unit || null } : null
@@ -2563,16 +2569,21 @@
         timing: timing,
         drift: _sqCell(NaN, 'ppm of the night rate against a named reference', EEG_NO_DRIFT, EEG_NA),
         reference: _sqCell(NaN, 'µV against a second instrument', EEG_NO_REF, EEG_NA),
-        flatline: _sqCell(q ? q.flatPct : NaN, '% of samples inside a constant run', 'no-census: no sample census ran over this channel, so a constant run cannot be counted', {
-          runs: q ? q.flatRuns : null,
-          runLimitSec: q ? q.flatRunSec : EEG_FLAT_RUN_SEC
-        }),
+        flatline: _sqCell(
+          q ? q.flatPct : NaN,
+          '% of samples inside a constant run',
+          q && q.flatReason ? q.flatReason : 'no-census: no sample census ran over this channel, so a constant run cannot be counted',
+          {
+            runs: q ? q.flatRuns : null,
+            runLimitSec: q ? q.flatRunSec : EEG_FLAT_RUN_SEC
+          }
+        ),
         /* THE ONE CELL WHOSE STATE DEPENDS ON THE ROAD. An EDF header declares `physMin`/`physMax`
            per signal, so the census counts the clip and the cell is MEASURED. The raw Muse frame
            road declares no range, so the same cell is `not-applicable` with the sentence above. */
         rail:
           q && q.railable
-            ? _sqCell(q.railPct, '% of samples at the declared rail', 'no-census: the declared range reached this node and no sample census ran', {
+            ? _sqCell(q.railPct, '% of samples at the declared rail', q.railReason ? q.railReason : 'no-census: the declared range reached this node and no sample census ran', {
                 runs: q.railRuns,
                 runLimitSec: q.railRunSec,
                 bound: q.railBound
