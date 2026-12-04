@@ -78446,6 +78446,22 @@
       var spikeHtml = M.nightDetail(spikeNight, 0);
       T.eq('L4086 · a rise above the ruler is CLAMPED to the 100 % track', (spikeHtml.match(/spike-fill" style="width:(\d+)%/) || [])[1], '100');
       T.eq('CONTROL · …and the badge still states the measured rise', (spikeHtml.match(/spike-badge">\+(\d+)</) || [])[1], '150');
+
+      /* RG-1 (Tern batch 141 F2 and F1, batch 125 A4) — absence prints as absence. */
+      var noDetail = M.nightDetail({ date: '2026-11-01', stats: spikeNight.stats, spikes: [{ time: '01:02:03', baseline: null, peak: null, duration: null, spo2: null }] }, 0);
+      T.ok('RG-1 F2 · an imported spike with no detail prints no `null`', noDetail.indexOf('null') < 0, (noDetail.match(/.{20}null.{20}/) || [''])[0]);
+      T.ok('RG-1 F2 · …and no `+0` rise', noDetail.indexOf('+0') < 0, 'a +0 rise survived');
+      T.ok('RG-1 F2 · …and no rise badge', noDetail.indexOf('spike-badge') < 0, 'a badge was drawn over no rise');
+      T.ok('RG-1 F2 control · the measured spike still draws its badge', spikeHtml.indexOf('spike-badge') >= 0, 'badge lost');
+      var noDur = M.nightDetail({ date: '2026-11-01', stats: { meanSpo2: 96 }, spikes: [] }, 0);
+      var durAt = noDur.indexOf('>Duration</div>');
+      var durCard = durAt < 0 ? '' : noDur.slice(durAt, durAt + 200);
+      T.ok('RG-1 F1 · a refused duration prints the em-dash and a coverage word, never `null min`', durAt >= 0 && durCard.indexOf('null') < 0 && durCard.indexOf('—') >= 0 && durCard.indexOf('not measured') >= 0, durCard);
+      var srcOx = String((env.sources || {})['oxydex-render.js'] || '').replace(/\s+/g, ' ');
+      T.ok('RG-1 A4 · the readiness hero names the stability score when no readiness block answered', srcOx.length > 1000 && /last\.karv \|\| !last\.stab \? 'Recovery Readiness' : 'Stability Score · no readiness block'/.test(srcOx), 'hero label lost its source switch');
+      var withDur = M.nightDetail({ date: '2026-11-01', stats: spikeNight.stats, spikes: [] }, 0);
+      var wAt = withDur.indexOf('>Duration</div>');
+      T.ok('RG-1 F1 control · a measured duration keeps its number and unit', wAt >= 0 && withDur.slice(wAt, wAt + 200).indexOf('421') >= 0 && withDur.slice(wAt, wAt + 200).indexOf('min') >= 0, withDur.slice(wAt, wAt + 200));
     });
 
     /* ── §∅ · AN AGGREGATE OVER AN ABSENT NIGHT (ABSENCE-SURVEY-2026-09-22, F5) ─────────────────
