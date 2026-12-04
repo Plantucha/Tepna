@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="a4e4bfd826a6" data-compute-hash="88b4e8ff1437">
+<html lang="en" data-manifest-hash="e419d8956fbe" data-compute-hash="2ff81ae1f60e">
 <head>
 <!--
   PpgDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-4HCne/rY80jzjv4MR2jKFKl4tjN+UPmWANLDLNly2CI=' 'sha256-6lQLqoCKEPQb6G8uShnVkIgiehVmO3aKC3Jf4n7nz6w=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-J1SqP7sXXQKgoPL9gA6MDuSYckZ2Y33InfozVr02l/o=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Rhj1IYU7V3cp/IDYKuvSshMo9QENnuWNeGmLLUjzq0s=' 'sha256-RjJLw6Mx8HZ3QqdNf1/wdxjZJhBU41B6eu2cDwGTXzY=' 'sha256-WLSf6RDbro32fr9V499zIXx05PeWHrSytiNLDT0boh4=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-pmIOjSa+sFHBMuGJiCutdvCG465JMIxUSVc/IXZFs0Y=' 'sha256-rAy3OLkT2VrScW5I6uVUekfDxTSIXXmvlIgYxZd96Q0=' 'sha256-wYDQbx7BnjeWBpxiSXeMr45U444dBQ1yup2hvhEudhU=' 'sha256-wf4RTSM7a/w0v70WYQZ955f96BmGr4O4fzzpEnQVXuA='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-4HCne/rY80jzjv4MR2jKFKl4tjN+UPmWANLDLNly2CI=' 'sha256-60r3rybtapP70MNAR56uXJnjO3FhwJDeeD7WBK+lNP8=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-J1SqP7sXXQKgoPL9gA6MDuSYckZ2Y33InfozVr02l/o=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Rhj1IYU7V3cp/IDYKuvSshMo9QENnuWNeGmLLUjzq0s=' 'sha256-RjJLw6Mx8HZ3QqdNf1/wdxjZJhBU41B6eu2cDwGTXzY=' 'sha256-WLSf6RDbro32fr9V499zIXx05PeWHrSytiNLDT0boh4=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-pmIOjSa+sFHBMuGJiCutdvCG465JMIxUSVc/IXZFs0Y=' 'sha256-rAy3OLkT2VrScW5I6uVUekfDxTSIXXmvlIgYxZd96Q0=' 'sha256-wYDQbx7BnjeWBpxiSXeMr45U444dBQ1yup2hvhEudhU=' 'sha256-wf4RTSM7a/w0v70WYQZ955f96BmGr4O4fzzpEnQVXuA='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PpgDex — Raw Optical-Pulse Analyzer · v3.6.0</title>
@@ -14701,7 +14701,16 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
   // `regular` (OPTIONAL, added LAST for back-compat per CLAUDE.md §🧪) is the single-channel
   // cadence axis — consulted ONLY where the LED agreement axis is unavailable, never in addition
   // to it, so a 3-LED session's SQI is byte-unchanged.
-  function beatSQI(bp, peaks, fs, motionAt, agree, regular) {
+  /* ∅ A BEAT NO INERTIAL SAMPLE REACHED IS NOT A STILL BEAT (PQ-1, Tern batch 176 S1). `motionAt`
+     answers a numeric 0 for a cell the gyro and the accelerometer never covered, and `motFactor`
+     then reads that 0 as PERFECT STILLNESS: a 600 s inertial blank gave every beat inside it the
+     full motion credit, so the record published `meanSQI 1`, `motionRejectedPct 0` and
+     `analyzablePct 100` — the same three numbers as full coverage. The motion axis is one of three
+     multiplicative axes of this score, so a beat whose axis was never measured HAS NO SCORE: it
+     answers `null`, and the record counts it. `motionCoveredAt` is OPTIONAL and comes last, so a
+     caller with no inertial stream (the O2Ring finger site) keeps today's numbers byte-for-byte —
+     the whole-record absence already refuses with its own reason at `motionRejectedPctReason`. */
+  function beatSQI(bp, peaks, fs, motionAt, agree, regular, motionCoveredAt) {
     const n = peaks.length;
     if (!n) return [];
     const pre = Math.round(fs * 0.2),
@@ -14748,6 +14757,11 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       let corr = 0;
       if (b) {
         corr = pearson(b, tmpl);
+      }
+      // The coverage question comes FIRST: `motionAt` cannot tell a measured 0 from an unreached cell.
+      if (motionCoveredAt && !motionCoveredAt(peaks[k])) {
+        sqi.push(null);
+        continue;
       }
       const mot = motionAt ? motionAt(peaks[k]) : 0; // 0..1 motion index at beat
       const motFactor = 1 - Math.min(1, mot); // high motion → low conf
@@ -15737,6 +15751,44 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
      residue as power: 300 intervals of 807.6923 ms published LF/HF 4.03 and a breath rate of 9.18 beside
      LF 0 and HF 0. The floor is 1 µs of SD, about a thousandth of the 1/1024 s interval step. */
   const RR_VAR_MIN_MS2 = 1e-6;
+  /* F1 · A BEATLESS STRETCH IS NOT SUPPORT. A series span is last-minus-first, which counts every
+     second between two beats as covered: a 300 s epoch holding 180 s of beatless rows published a
+     295 s span, and `respRate` plus the five band figures rest on that number. The threshold is a
+     RATE floor rather than a chosen epsilon — 5 s between two beats is 12 bpm, under any pulse this
+     node can detect, so no measured interval reaches it and no gap below it can hide a dropout. The
+     covered span subtracts those stretches and the largest one travels beside it, because a reader
+     cannot tell one 180 s gap from thirty 6 s gaps from the covered span alone. The value KEEPS its
+     bands: reduced coverage annotates, a discontinuity refuses (owner ruling 2026-09-17). */
+  const PPG_BEAT_GAP_SEC = 5;
+  function ppgSpanSupport(t) {
+    if (!t || t.length < 2) return { spanSec: null, coveredSpanSec: null, maxBeatGapSec: null, nBeatGaps: null };
+    const spanSec = t[t.length - 1] - t[0];
+    let gapSum = 0,
+      nBeatGaps = 0,
+      maxGap = 0;
+    for (let i = 1; i < t.length; i++) {
+      const d = t[i] - t[i - 1];
+      if (d > maxGap) maxGap = d;
+      if (d > PPG_BEAT_GAP_SEC) {
+        gapSum += d;
+        nBeatGaps++;
+      }
+    }
+    return { spanSec, coveredSpanSec: Math.max(0, spanSec - gapSum), maxBeatGapSec: maxGap, nBeatGaps };
+  }
+  /* PQ-1 · A SUB-1 ms² BAND IS A MEASUREMENT, AND `Math.round` PUBLISHED IT AS 0 (Heron, #12618).
+     A 0.498 ms² HF band reached every surface as `0`, and on this scale 0 reads as a band holding no
+     power: a reader cannot tell it from an absent band. PulseDex answers this under Tern batch 179 S2
+     with the rule below and the two peers take the same one — three significant figures under 1 ms²,
+     the nearest integer at or above it, and a refusal on exactly a non-finite input, which is the one
+     case where no number exists. An EXACT 0 stays 0, because the `RR_VAR_MIN_MS2` floor sets the three
+     bands to zero deliberately: a series with no variance carries no power, and that is a measurement.
+     Rejected: a `null` under 1 ms², which throws a real measurement away (#12616 decision 2). */
+  function ppgBandMs2(v) {
+    if (typeof v !== 'number' || !isFinite(v)) return null;
+    if (v === 0) return 0;
+    return Math.abs(v) >= 1 ? Math.round(v) : Number(v.toPrecision(3));
+  }
   function lombScargle(tt, nn) {
     if (nn.length < 8) return null;
     const t = tt.map((x) => x);
@@ -15769,6 +15821,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
        ANNOTATES (owner 2026-09-17) — so `spanSec` travels with the result and the band keeps its
        value. That is the VLF case at this window: 1/300 s = 0.0033 Hz against a 0.003 Hz lower edge,
        measured on 1098 of 1098 band-reporting epochs over the nine reference nights. */
+    const _support = ppgSpanSupport(t);
     const spanSec = t.length > 1 ? t[t.length - 1] - t[0] : 0;
     const resFloorHz = spanSec > 0 ? 1 / spanSec : Infinity;
     const bandRefused = (b) => resFloorHz >= bands[b][1];
@@ -15879,9 +15932,9 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
        vlf+lf+hf == totalPower holds EXACTLY rather than to within rounding — the same treatment
        ecgdex-dsp.js and pulsedex-dsp.js already apply. Rounding a separately-accumulated `total`
        could differ by 1 from the sum of the rounded parts, which is what it just did. */
-    const _v = bandRefused('vlf') ? null : Math.round(vlf),
-      _l = bandRefused('lf') ? null : Math.round(lf),
-      _h = bandRefused('hf') ? null : Math.round(hf);
+    const _v = bandRefused('vlf') ? null : ppgBandMs2(vlf),
+      _l = bandRefused('lf') ? null : ppgBandMs2(lf),
+      _h = bandRefused('hf') ? null : ppgBandMs2(hf);
     /* #11 — the Task-Force identity vlf+lf+hf == totalPower is what totalPower MEANS here, so a total
        over a subset of the bands would under-report by exactly the refused band. A refused band nulls
        the total with it, and every derived figure dies with its own inputs: lfhf/lfnu/hfnu need lf AND
@@ -15893,7 +15946,9 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       vlf: _v,
       lf: _l,
       hf: _h,
-      totalPower: _anyRefused ? null : _v + _l + _h,
+      /* The Task-Force identity still holds on the PUBLISHED parts, and the sum is cleaned of the
+         binary residue three decimal addends carry (0.498 + 0.231 + 12 lands at 12.728999…). */
+      totalPower: _anyRefused ? null : Number((_v + _l + _h).toPrecision(12)),
       lfhf: _ratioOK && lfhf != null ? r2(lfhf) : null,
       lfnu: _ratioOK && lfnu != null ? Math.round(lfnu) : null,
       hfnu: _ratioOK && hfnu != null ? Math.round(hfnu) : null,
@@ -15901,6 +15956,12 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
          infer it from the window. The reason rides along only when a band actually refused, so a
          series with full support keeps a byte-stable shape. */
       spanSec: r2(spanSec),
+      /* F1 · the support the beats actually cover, and the largest beatless stretch inside the span.
+         `spanSec` keeps its meaning for every existing consumer; these two say how much of it holds
+         beats. The resolution floor above still reads `spanSec`, because a band's lowest resolvable
+         frequency is set by the observed baseline, not by its filling. */
+      coveredSpanSec: _support.coveredSpanSec == null ? null : r2(_support.coveredSpanSec),
+      maxBeatGapSec: _support.maxBeatGapSec == null ? null : r2(_support.maxBeatGapSec),
       ...(_anyRefused ? { bandReason: spanReason } : {}),
       /* §1.6 link 1 — the HF peak as a RESPIRATION RATE, breaths/min. Same method and same name as
          ECGDex's (`RSA (HF-peak of RR spectrum)`), so the Integrator's existing
@@ -17827,9 +17888,15 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
         idx.map((i) => tt[i]),
         seg
       );
-      /* #11 — the span this epoch's beats actually cover. Measured here rather than read off `ls`,
-         because an epoch of 5 to 7 beats has a span too and `lombScargle` refuses below 8. */
+      /* #11 — the span this epoch's beats RUN ACROSS. Measured here rather than read off `ls`,
+         because an epoch of 5 to 7 beats has a span too and `lombScargle` refuses below 8.
+         F1 · this comment used to read "actually cover", and that is the one thing the number does
+         not say: it is last-minus-first, so a beatless stretch inside the epoch counts as support.
+         `epCoveredSec` and `epMaxGapSec` beside it hold the covered part and the largest gap. */
+      const _epSupport = ppgSpanSupport(idx.map((i) => tt[i]));
       const epSpanSec = r2(tt[idx[idx.length - 1]] - tt[idx[0]]);
+      const epCoveredSec = _epSupport.coveredSpanSec == null ? null : r2(_epSupport.coveredSpanSec);
+      const epMaxGapSec = _epSupport.maxBeatGapSec == null ? null : r2(_epSupport.maxBeatGapSec);
       /* §3a: average only over beats the inertial stream actually COVERED. `motion.hasData` is a
          SESSION-level fact, so without this an epoch past the end of a short ACC stream averaged a
          run of fabricated zeros into a confident "still" reading. No coverage in this epoch ⇒ null
@@ -17883,6 +17950,10 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
            can see the span it rests on instead of assuming the 300 s window. The reason rides along
            only when a band refused, so a full-support epoch keeps a byte-stable shape. */
         spanSec: epSpanSec,
+        /* F1 · the covered part of that span, and the largest beatless stretch in it. `respRate` and
+           the five band figures above keep their values: reduced coverage annotates. */
+        coveredSpanSec: epCoveredSec,
+        maxBeatGapSec: epMaxGapSec,
         ...(ls && ls.bandReason ? { bandReason: ls.bandReason } : {}),
         /* ∅ `omit` opens a new null path on this epoch: an epoch whose kept intervals are mostly
            blanking leaves under two measurements, and `meanRR`, `sdnn`, `hr` and `triIdx` refuse.
@@ -18128,7 +18199,10 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     // Single channel ⇒ no vote to fold in; cadence corroboration stands in for it (§4), and only
     // there — a 3-LED session passes `regular = null` and its SQI is byte-unchanged.
     const regular = cons.singleChannel ? beatRegularity(det.peaks, rec.fs) : null;
-    const sqi = beatSQI(bp, det.peaks, rec.fs, motionAt, cons.agree, regular);
+    /* The tri-state companion of `motionAt` (§3a): ask whether the cell was covered BEFORE reading
+       its value, and pass it only when an inertial stream exists at all. */
+    const motionCoveredAt = motion.hasData ? (samp) => /** @type {any} */ (motion).motionCoveredAtSec(rec.relSec[Math.max(0, Math.min(rec.n - 1, Math.round(samp)))]) : null;
+    const sqi = beatSQI(bp, det.peaks, rec.fs, motionAt, cons.agree, regular, motionCoveredAt);
 
     // foot times (sec, absolute rel) — interpolate relSec at fractional foot index
     const footSec = det.feet.map((f) => {
@@ -18379,8 +18453,17 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     for (let i = 0; i < nIn; i++) {
       spansGapIn[i] = !!spansTime[i] || !!(bridged && bridged[i]);
       if (spansGapIn[i]) nGapSpanIntervals++;
-      const q0 = sqi[i] != null ? sqi[i] : 1,
-        q1 = sqi[i + 1] != null ? sqi[i + 1] : 1;
+      /* PQ-1 · THE SUBSTITUTION STAYS, DELIBERATELY. `sqi` now holds `null` for a beat the inertial
+         lane never covered, and this mask decides which INTERVALS feed rMSSD and pNN50. Dropping an
+         interval because the motion axis of one of its two beats went unmeasured would subtract time
+         from a continuous stretch of pulse, and reduced coverage ANNOTATES rather than refusing
+         (owner ruling 2026-09-17): the beat is still a beat, and `nBeatsMotionUncovered` beside the
+         scores is what names the reduced coverage. The locals exist so the narrowing is visible to
+         the typechecker, which an element access on a variable index does not carry. */
+      const _q0 = sqi[i],
+        _q1 = sqi[i + 1];
+      const q0 = _q0 != null ? _q0 : 1,
+        q1 = _q1 != null ? _q1 : 1;
       cleanIn[i] = corr.flags[i] === 0 && q0 >= 0.5 && q1 >= 0.5 && !spansGapIn[i] && !spansPinIn[i];
     }
     // …projected onto the kept series: cleanMask[j] / spansGap[j] describe nn[j], not input interval j.
@@ -18464,6 +18547,10 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       lnRMSSD: null,
       triIdx: null,
       nDispersionIntervals: null,
+      /* S3 · the record publishes the population behind its rate, and this stand-in is the arm where
+         no interval series exists at all: `null` with the basis the two reasons below already name. */
+      nAcceptedIntervals: null,
+      hrBasis: null,
       nBeatPairs: null,
       nBeatPairsOmitted: null,
       dispersionReason: 'no-interval-series',
@@ -18602,17 +18689,40 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
        number — and the export and every cross-node consumer still read the 0 the page hides. The
        clean-beat share two lines below refuses with its own cause; the mean now answers the same way.
        A record whose beats ALL scored zero keeps its measured 0 and its grade. */
-    const meanSQI = sqi.length ? r2(mean(sqi)) : null;
+    /* ∅ PQ-1 · THE POPULATION IS THE SCORED BEATS, and `sqi` now holds a `null` for every beat whose
+       motion axis was never measured. A mean over the raw array would read those nulls as 0 through
+       `mean`, which is the opposite error of the one above, so the scored subset IS the population and
+       its size travels beside the value. `nBeatsScored` plus `nBeatsMotionUncovered` equals the
+       detected beat count, which is how a reader checks the arithmetic. */
+    const _sqiScored = sqi.filter((q) => q != null);
+    const nBeatsMotionUncovered = sqi.length - _sqiScored.length;
+    const nBeatsScored = _sqiScored.length;
+    const meanSQI = _sqiScored.length ? r2(mean(_sqiScored)) : null;
     /* A1 — TWO ABSENCES, TWO CAUSES. A record whose channels placed beats that the vote then
        dropped is NOT a record with no pulse population, and the old single reason said it was. The
        voter test above keeps a live LED beside dead columns, so the remaining case is a genuine
        disagreement between voters, which the count of dropped clusters measures. */
-    const meanSQIReason = sqi.length
+    /* S2 · THREE STATES REACHED ONE SENTENCE. A record arrives at `nBeats 0` three ways: no
+       optical column was usable, so no vote ran (`cons.nVoters === 0`); the usable columns placed
+       no beat; or the vote dropped every cluster. The consensus already carries the voter count and
+       the dropped-cluster count, so the cause is named ONCE here and every refusal below reads it.
+       The old sentence told a reader the DETECTOR found nothing on a record whose columns the
+       voter test had already declared unreadable, which is a different defect with a different fix.
+       The CAUSE is the phrase; each refusal below appends its own consequence, so the detector case
+       reproduces the sentence every consumer already reads and only the two new states differ. */
+    const noBeatCause = sqi.length
       ? null
-      : cons.nDropped > 0
-        ? 'no beat survived the 3-LED vote — ' + cons.nDropped + ' cluster(s) carried one voter only'
-        : 'no beats were detected — no pulse population to score';
-    const cleanBeats = sqi.filter((s) => s >= 0.5).length;
+      : cons.nVoters === 0
+        ? 'no optical channel was usable — no column carried a plausible pulse cadence, so no vote ran'
+        : cons.nDropped > 0
+          ? 'no beat survived the 3-LED vote — ' + cons.nDropped + ' cluster(s) carried one voter only'
+          : 'no beats were detected';
+    const meanSQIReason = _sqiScored.length
+      ? null
+      : sqi.length
+        ? 'every detected beat sits outside the inertial coverage — the motion axis of this score was never measured'
+        : noBeatCause + ' — no pulse population to score';
+    const cleanBeats = _sqiScored.filter((s) => s >= 0.5).length;
     /* §∅ — A SHARE OF NO BEATS IS UNMEASURED, NOT 0 %. `sqi` holds one entry per detected beat, so an
        empty array means the detector placed NO beats: a record with no pulse population, not a record
        that scored 0 % clean. The old `: 0` published a measured-looking zero, and `analyzablePct`
@@ -18621,20 +18731,32 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
        `ecgdex-dsp.js:1276-1281` with `null` plus a cause of its own; this follows that shape. The product
        refuses with its OWN reason rather than borrowing the clean-beat one: `cleanBeatPct × …` coerces
        `null` to 0, so a nulled clean-beat share alone would republish a fabricated 0 % analyzable. */
-    const cleanBeatPct = sqi.length ? Math.round((100 * cleanBeats) / sqi.length) : null;
-    const cleanBeatPctReason = sqi.length ? null : 'no beats were detected — no pulse population to score';
-    const motionRejected = motion.hasData ? det.peaks.filter((p, k) => /** @type {any} */ (motionAt)(p) > 0.5).length : null;
+    const cleanBeatPct = _sqiScored.length ? Math.round((100 * cleanBeats) / _sqiScored.length) : null;
+    const cleanBeatPctReason = _sqiScored.length
+      ? null
+      : sqi.length
+        ? 'every detected beat sits outside the inertial coverage — no beat carries a motion axis to score'
+        : noBeatCause + ' — no pulse population to score';
+    /* ∅ PQ-1 · THE DENOMINATOR IS THE COVERED BEATS. The filter below asks `motionAt(p) > 0.5`, and
+       an unreached cell answers 0, so every beat inside an inertial blank counted as EXAMINED AND
+       CLEAN: the 600 s blank of P1-A published `motionRejectedPct 0` over a gate that saw none of
+       those beats. The share is now the share of the beats the gate could read. */
+    const _motionExamined = motion.hasData ? det.peaks.filter((p) => /** @type {any} */ (motionCoveredAt)(p)) : null;
+    const motionRejected = _motionExamined ? _motionExamined.filter((p) => /** @type {any} */ (motionAt)(p) > 0.5).length : null;
+    const nBeatsMotionExamined = _motionExamined ? _motionExamined.length : null;
     /* §∅ — `0` is the BEST value on this scale, so a recording with no inertial stream
        published a perfect "no beat was rejected" over a gate that never ran. Four of the seven
        committed PpgDex goldens carried that fabricated 0. The rate refuses WITH A REASON instead.
        The reduced coverage it stands for ANNOTATES the analyzable share below, and does not refuse
        it (owner ruling 2026-09-17: a discontinuity refuses, reduced coverage annotates). */
-    const motionRejectedPct = motionRejected == null || !det.peaks.length ? null : r1((100 * motionRejected) / det.peaks.length);
+    const motionRejectedPct = motionRejected == null || !nBeatsMotionExamined ? null : r1((100 * motionRejected) / nBeatsMotionExamined);
     const motionRejectedPctReason = !motion.hasData
       ? 'no inertial stream was loaded — no beat was examined for motion'
-      : det.peaks.length
-        ? null
-        : 'no beats were detected — no pulse population to gate for motion';
+      : !det.peaks.length
+        ? noBeatCause + ' — no pulse population to gate for motion'
+        : nBeatsMotionExamined
+          ? null
+          : 'every detected beat sits outside the inertial coverage — the motion gate examined none of them';
     /* §∅ — the refusal ECGDex published at `ecgdex-dsp.js:1292-1293`: an interval series with
        nothing in it has no population to repair, so the rate is `null` WITH A REASON, never `0`.
        `0` is the BEST value on this scale — `correctionRate > 20` is one of the `hrvLowConfidence`
@@ -19033,6 +19155,21 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     const hrIsEpochMedian = longRec && epochs.length > 0;
     const dispHr = hrIsEpochMedian ? median(epochs.map((e) => e.hr)) : td.hr;
     const dispHrWindow = hrIsEpochMedian ? 'epochMedian5min' : 'wholeRecord';
+    /* S3 · THE POPULATION BEHIND THE DISPLAY RATE. Every epoch already discloses `acceptedBeats` and
+       `hrBasis` (F4), and the record dropped both, so a whole-record `dispHr` over an accepted
+       population of 0 read exactly like a rate over every beat of the night. The two arms hold two
+       populations: the epoch-median arm rests on the epochs that carried a rate, and the count is
+       the accepted beats those epochs summed. `null` where nothing scored, never 0 (§∅). */
+    const _hrEpochs = hrIsEpochMedian ? epochs.filter((e) => e.hr != null) : null;
+    const dispHrEpochs = _hrEpochs ? _hrEpochs.length : null;
+    const dispHrAcceptedBeats = _hrEpochs
+      ? _hrEpochs.some((e) => e.acceptedBeats != null)
+        ? _hrEpochs.reduce((n, e) => (e.acceptedBeats == null ? n : n + e.acceptedBeats), 0)
+        : null
+      : td.nAcceptedIntervals != null
+        ? td.nAcceptedIntervals
+        : null;
+    const dispHrBasis = dispHr == null ? null : hrIsEpochMedian ? 'median-of-epoch-rates' : td.hrBasis;
     const _siteFields = ppgSiteFields(rec);
 
     return {
@@ -19084,9 +19221,15 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       sqi,
       nPulses: det.peaks.length,
       nBeats: det.peaks.length,
+      /* S2 · the cause rides beside the count, so a consumer that reads `nBeats 0` can tell the
+         three states apart without the reason ladders above. It rides only where the count is 0. */
+      ...(noBeatCause ? { nBeatsReason: noBeatCause } : {}),
       hr: td.hr,
       dispHr,
       dispHrWindow,
+      dispHrBasis,
+      dispHrAcceptedBeats,
+      dispHrEpochs,
       dispRm: td.rmssd,
       dispSd: td.sdnn,
       dispPn: td.pnn50,
@@ -19156,6 +19299,11 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       epochs,
       meanSQI,
       meanSQIReason,
+      /* The three scores above share ONE population, and it is no longer the detected beat count.
+         A reader checks the arithmetic as `nBeatsScored + nBeatsMotionUncovered = nBeats`, and
+         `nBeatsMotionExamined` is the denominator of `motionRejectedPct` below. The keys ride only
+         when an inertial stream existed, so a finger-site record keeps its bytes. */
+      ...(motion.hasData ? { nBeatsScored, nBeatsMotionUncovered } : {}),
       cleanBeatPct,
       cleanBeatPctReason,
       analyzablePct,
@@ -19339,6 +19487,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       motion,
       motionRejectedPct,
       motionRejectedPctReason,
+      ...(nBeatsMotionExamined != null ? { nBeatsMotionExamined } : {}),
       magHasData: motion.hasMag,
       magInterferencePct,
       validation,
@@ -19805,6 +19954,11 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     runsFromMask,
     maskFromRuns,
     timeDomain,
+    /* ADDITIVE EXPORTS (PQ-1) — the span-support rule and the band precision rule become directly
+       assertable, which is the only way a test can pin "a beatless stretch is not support" and
+       "a 0.498 ms² band is not 0" without reconstructing a whole recording around them. */
+    ppgSpanSupport,
+    ppgBandMs2,
     poincare,
     lombScargle,
     dfaAlpha1,
@@ -20326,6 +20480,8 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
           inputNote: null,
           nodeSqi: _sqCell(typeof r.meanSQI === 'number' ? r.meanSQI : NaN, 'mean per-beat score, 0 to 1', r.meanSQIReason || 'this node published no mean score and named no reason', {
             beats: typeof r.nBeats === 'number' ? r.nBeats : null,
+            // S2 · the cause beside the count, where the count is 0 and a reader needs the state.
+            ...(r.nBeatsReason ? { beatsReason: r.nBeatsReason } : {}),
             channel: ch
           }),
           coverage: _sqCell(
@@ -21028,6 +21184,11 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
         /* Published only when the rate is ABSENT, for the reason the correction rate below
            records: an unconditional key would restamp every golden to say nothing. */
         ...(r.motionRejectedPctReason ? { motionRejectedPctReason: r.motionRejectedPctReason } : {}),
+        /* PQ-1 · the populations, on this road too. CONDITIONAL on an uncovered beat existing, so a
+           fully covered night and a finger-site night both keep their bytes. */
+        ...(r.nBeatsMotionUncovered ? { beatsScored: r.nBeatsScored, beatsMotionUncovered: r.nBeatsMotionUncovered, beatsMotionExamined: r.nBeatsMotionExamined } : {}),
+        // S2 · the no-beat cause, conditional: a record with beats carries none to publish.
+        ...(r.nBeatsReason ? { beatsReason: r.nBeatsReason } : {}),
         correctionRatePct: nz(r.correctionRate),
         /* Published only when the rate is ABSENT: the refusal is the part a reader cannot
            reconstruct, and an unconditional `null` key would restamp every golden to say nothing. */
@@ -21175,6 +21336,12 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
              itself. §∅ — an absent window reads null, never a borrowed label. */
           wholeRecordHR: nz(r.hr),
           hrWindow: r.dispHrWindow == null ? null : r.dispHrWindow,
+          /* S3 · the rate travels with the set it rests on: `hrBasis` names the arm and
+             `hrAcceptedBeats` counts the accepted intervals behind it, summed over the epochs that
+             carried a rate on the epoch-median arm. `hrEpochs` is that epoch count. */
+          hrBasis: r.dispHrBasis == null ? null : r.dispHrBasis,
+          hrAcceptedBeats: r.dispHrAcceptedBeats == null ? null : r.dispHrAcceptedBeats,
+          ...(r.dispHrEpochs != null ? { hrEpochs: r.dispHrEpochs } : {}),
           window: 'wholeRecord',
           units: 'ms',
           lowConfidence: !!r.hrvLowConfidence,
@@ -21231,7 +21398,14 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
                reports its `respRate` on, which is what makes the two comparable in the fusion. The
                epoch-scale values stay available per-epoch in `timeseries.epochs[].respRate`. */
             respRate: nz(fq.respRate),
-            respRateMethod: fq && fq.respRate != null ? 'RSA (HF-peak of RR spectrum)' : null
+            respRateMethod: fq && fq.respRate != null ? 'RSA (HF-peak of RR spectrum)' : null,
+            /* F1 · THE SUPPORT BEHIND THE WHOLE-RECORD RATE. `spanSec` runs first beat to last, so a
+               night whose beats stop for an hour published that hour as support. The covered span and
+               the largest beatless stretch travel beside the rate, which keeps its value because
+               reduced coverage annotates (owner ruling 2026-09-17). */
+            spanSec: nz(fq.spanSec),
+            coveredSpanSec: nz(fq.coveredSpanSec),
+            maxBeatGapSec: nz(fq.maxBeatGapSec)
           };
         })(),
         confidence: r.hrvConfidence || null
@@ -21292,6 +21466,10 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
                has to read the 5-min window as the support. A band with no resolvable bin in it is
                null and names why. */
             spanSec: nz(e.spanSec),
+            /* F1 · `spanSec` is last-minus-first, so these two say how much of it carries beats.
+               A consumer comparing two epochs' `lfhf` can now see which rests on a filled span. */
+            coveredSpanSec: nz(e.coveredSpanSec),
+            maxBeatGapSec: nz(e.maxBeatGapSec),
             ...(e.bandReason ? { bandReason: e.bandReason } : {}),
             motionIndex: nz(e.motionIndex),
             ledAgreementPct: nz(e.ledAgreementPct),
@@ -21597,8 +21775,15 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
         coveragePct: r.coveragePct,
         meanSQI: r.meanSQI,
         meanSQIReason: r.meanSQIReason != null ? r.meanSQIReason : null,
+        /* PQ-1 · the population of the three scores above, and the denominator of the share below.
+           A consumer that reads `meanSQI` without them cannot tell a scored night from one whose
+           inertial lane went blank under the beats. They ride only where they exist. */
+        ...(r.nBeatsScored != null ? { beatsScored: r.nBeatsScored, beatsMotionUncovered: r.nBeatsMotionUncovered } : {}),
+        // S2 · one of three states reaches a 0 beat count; the cause names which, where it is 0.
+        ...(r.nBeatsReason ? { beatsReason: r.nBeatsReason } : {}),
         motionRejectedPct: r.motionRejectedPct,
         motionRejectedPctReason: r.motionRejectedPctReason,
+        ...(r.nBeatsMotionExamined != null ? { beatsMotionExamined: r.nBeatsMotionExamined } : {}),
         correctionRatePct: r.correctionRate,
         ledAgreementPct: r.ledAgreementPct != null ? r.ledAgreementPct : null,
         ledAgree3of3Pct: r.ledAgree3of3Pct != null ? r.ledAgree3of3Pct : null,
@@ -21610,6 +21795,9 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
         time: {
           meanRR: r.meanRR,
           hr: r.dispHr,
+          // S3 · the population behind the rate, on this road too (the keys the record now carries).
+          hrBasis: r.dispHrBasis == null ? null : r.dispHrBasis,
+          hrAcceptedBeats: r.dispHrAcceptedBeats == null ? null : r.dispHrAcceptedBeats,
           sdnn: r.sdnn,
           rmssd: r.rmssd,
           pnn50: r.pnn50,
@@ -21636,6 +21824,10 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
           hfnu: fq.hfnu,
           totalPower: fq.totalPower,
           method: 'Lomb-Scargle',
+          /* F1 · the span the five figures above rest on, and how much of it carries beats. */
+          spanSec: fq.spanSec != null ? fq.spanSec : null,
+          coveredSpanSec: fq.coveredSpanSec != null ? fq.coveredSpanSec : null,
+          maxBeatGapSec: fq.maxBeatGapSec != null ? fq.maxBeatGapSec : null,
           lowConfidence: !!r.hrvLowConfidence,
           lfRobust: r.lfRobust != null ? r.lfRobust : null,
           hfRobust: r.hfRobust != null ? r.hfRobust : null,
