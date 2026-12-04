@@ -810,16 +810,38 @@
   function _ckP2(n) {
     return n < 10 ? '0' + n : '' + n;
   }
+  /* THE PLAUSIBLE FLOATING-EPOCH WINDOW, in ms: 1e11 is 1973-03-03 and 4e12 is 2096-10-02. A stamp
+     outside it is a serial, an id or a 1970 sentinel, and never a capture date. ONE source, read by
+     `_ckNumEpoch` below and by `_ckAnchorMs`, so the two readers cannot drift apart. */
+  var CK_EPOCH_MIN_MS = 1e11,
+    CK_EPOCH_MAX_MS = 4e12;
   function _ckNumEpoch(n) {
     if (!isFinite(n)) return null;
-    if (n < 1e11) n = n * 1000; // 10-digit (or smaller) → seconds → ms
-    if (n < 1e11 || n > 4e12) return null; // implausible epoch range
+    if (n < CK_EPOCH_MIN_MS) n = n * 1000; // 10-digit (or smaller) → seconds → ms
+    if (n < CK_EPOCH_MIN_MS || n > CK_EPOCH_MAX_MS) return null; // implausible epoch range
     var off = tzOffset(n);
     /* §1 grants `offsetMin` only when the INPUT states a zone, and a numeric epoch states none. Reading
        the parsing machine's own offset here made one stamp carry 840 in Kiritimati and -240 in New York,
        and that number reached the export. The floating conversion stays, because §2.1 names the local
        zone at parse time for the `tMs` half alone. */
     return { tMs: n - off, offsetMin: null };
+  }
+  /* ∅ A3 (Tern batch 123 · row `2026-12-03-clock-parsetimestamp-accepts-a-zero-date-anchor`) —
+     THE ANCHOR GUARD USED TO READ `!= null` PLUS `isFinite`, and 0, `false` and `new Date(0)` all
+     pass that pair. A time-only stamp then returned 1970-01-01T23:45, so a caller that writes 0 for
+     "no anchor" got a confident date where §4 promises null. The bound is the SAME plausibility
+     window a numeric epoch already answers null outside, so one rule covers both readers. A Date
+     object stays accepted, which `tests/dex-tests.js` pins as documented leniency; a 1970 Date does
+     not, because the leniency is about the UNIT and never about the instant. */
+  function _ckAnchorMs(v) {
+    /* A DATE IS READ BY ITS `getTime`, NEVER BY `instanceof`. The suite evaluates this module in a
+       `vm` realm, so a `Date` built by the caller fails `v instanceof Date` across the realm
+       boundary and the documented leniency would silently become a refusal. The old `isFinite(v)`
+       coerced through `valueOf` and was realm-blind for the same reason. */
+    var ms = v && typeof v === 'object' && typeof v.getTime === 'function' ? v.getTime() : v;
+    if (typeof ms !== 'number' || !isFinite(ms)) return null;
+    if (ms < CK_EPOCH_MIN_MS || ms > CK_EPOCH_MAX_MS) return null;
+    return ms;
   }
   function _ckZoneMin(z) {
     var zs = z.replace(':', '');
@@ -917,7 +939,7 @@
        file is not ambiguous and still parses. Punishing unambiguous rows for their neighbours' sins
        would be its own kind of dishonesty. */
     var dmyContradictory = opts.dmyContradictory === true;
-    var anchor = opts.dateAnchorMs != null && isFinite(opts.dateAnchorMs) ? opts.dateAnchorMs : null;
+    var anchor = _ckAnchorMs(opts.dateAnchorMs);
     if (raw == null) return null;
     if (typeof raw === 'number') return _ckNumEpoch(raw);
     var s = String(raw)
@@ -1314,22 +1336,102 @@
      ok:false ⇒ caller keeps the raw device axis (honest: no correction beats a fabricated one).
      A refusal on a device epoch change also carries { epochStepMs, epochAtDevMs, epochHostStepMs,
      ppmExEpoch }, so the caller can re-anchor on the seam. */
+  /* ∅ A1 (Tern batch 123 · row `2026-12-03-clock-hostaxis-casts-a-blank-host-stamp-to-zero`) —
+     THE LOOP BELOW READ BOTH ANCHOR FIELDS WITH `Number`, and `Number(null)`, `Number('')` and
+     `Number(false)` are each 0 and finite. A blank host cell therefore became an anchor at host
+     zero: over 11 anchors with the first host stamp blank the axis published `ppm:25000` and a
+     1000 ms correction at the origin, under the ±CK_AXIS_MAX_PPM refusal. `undefined` already
+     skipped the row, because `Number(undefined)` is NaN, so this gives every other spelling of
+     absence the one treatment. A numeric string still reads: a filled cell is a measurement, and
+     only an empty one is an absence. */
+  function _ckAxisMs(v) {
+    if (typeof v === 'number') return isFinite(v) ? v : null;
+    if (typeof v !== 'string') return null;
+    var t = v.trim();
+    if (!t) return null;
+    var num = Number(t);
+    return isFinite(num) ? num : null;
+  }
   function hostAxis(anchors, opts) {
     opts = opts || {};
     var win = opts.window > 0 ? opts.window | 0 : CK_AXIS_WIN;
     var pts = [];
+    var nAbsent = 0;
     for (var i = 0; i < (anchors ? anchors.length : 0); i++) {
       var a = anchors[i];
-      if (!a) continue;
-      var d = Number(a.devMs),
-        h = Number(a.hostMs);
-      if (!isFinite(d) || !isFinite(h)) continue;
+      if (!a) {
+        nAbsent++;
+        continue;
+      }
+      var d = _ckAxisMs(a.devMs),
+        h = _ckAxisMs(a.hostMs);
+      if (d == null || h == null) {
+        nAbsent++;
+        continue;
+      }
       pts.push({ d: d, r: h - d });
     }
-    if (pts.length < 3) return { ok: false, reason: 'need ≥3 host anchors, got ' + pts.length, n: pts.length };
+    if (pts.length < 3) return { ok: false, reason: 'need ≥3 host anchors, got ' + pts.length, n: pts.length, nAnchorsAbsent: nAbsent, nDeviceRepeats: 0, nDeviceContradictions: 0 };
     pts.sort(function (x, y) {
       return x.d - y.d;
     });
+    /* ∅ A2 (Tern batch 123 · row `2026-12-03-clock-hostaxis-reads-a-zero-device-stamp-as-time`) —
+       A PLACEHOLDER IN THE DEVICE COLUMN IS INDISTINGUISHABLE FROM A DEVICE TIME BY VALUE, and the
+       first anchor of a relative axis legitimately carries 0, so no value test belongs here. The
+       tell is a REPEATED device stamp: one stray 0 among 120 real stamps sorts to the front, takes
+       the origin from the true first row, and moved the published rate from −61.005 to −93.607 ppm
+       — a 53 % move. Two rows that name ONE device instant with TWO host instants contradict each
+       other, and nothing here can say which one is the clock, so both go and the count travels out.
+       A repeated row that AGREES with itself loses only its copy.
+
+       ⚠ THIS SCAN READS A ROW, AND THE ZERO-SPAN REFUSAL BELOW READS THE WHOLE COLUMN. A device
+       column that never ticks is one repeated stamp from end to end, and collapsing it here would
+       leave an anchor shortfall where the caller is owed `device axis has zero span` — the stuck
+       clock, named. So the scan steps aside when the sorted column holds ONE value, and the refusal
+       three blocks down keeps its own reason. Measured: without this guard 7 legs of the suite read
+       a borrowed reason, and `§∅ a column that never ticks` reported a `device` timebase. */
+    var nRepeat = 0,
+      nContradict = 0;
+    var oneValueColumn = pts[0].d === pts[pts.length - 1].d;
+    for (var g0 = 0; !oneValueColumn && g0 < pts.length; ) {
+      var g1 = g0 + 1;
+      while (g1 < pts.length && pts[g1].d === pts[g0].d) g1++;
+      if (g1 - g0 === 1) {
+        g0 = g1;
+        continue;
+      }
+      var agree = true;
+      for (var q = g0 + 1; q < g1; q++) {
+        if (pts[q].r !== pts[g0].r) agree = false;
+      }
+      if (agree) {
+        nRepeat += g1 - g0 - 1;
+        pts.splice(g0 + 1, g1 - g0 - 1);
+        g0++;
+        continue;
+      }
+      nContradict += g1 - g0;
+      pts.splice(g0, g1 - g0);
+    }
+    if (pts.length < 3) {
+      return {
+        ok: false,
+        reason:
+          'need ≥3 host anchors on distinct device stamps, got ' +
+          pts.length +
+          ' (' +
+          nAbsent +
+          ' row(s) with an absent field, ' +
+          nRepeat +
+          ' repeated row(s), ' +
+          nContradict +
+          ' contradicting row(s))',
+        n: pts.length,
+        nAnchorsAbsent: nAbsent,
+        nDeviceRepeats: nRepeat,
+        nDeviceContradictions: nContradict
+      };
+    }
     /* Divergence is measured RELATIVE to the first anchor: the node has already anchored t0Ms there,
        and an absolute offset here would double-count it.
        ⚠ This comment used to add "so the correction must be 0 at the start and grow". IT IS NOT 0 —
@@ -1603,6 +1705,14 @@
     return {
       ok: true,
       n: n,
+      /* WHAT THE READER ABOVE REFUSED, so a consumer can see that the axis is thinner than the rows
+         it was handed. `nAnchorsAbsent` counts the rows with an absent or non-numeric field;
+         `nDeviceRepeats` the copies of a row that agreed with itself; `nDeviceContradictions` the
+         rows of a device stamp that carried two host instants. Three zeros mean every row counted.
+         Additive — no existing field moves. */
+      nAnchorsAbsent: nAbsent,
+      nDeviceRepeats: nRepeat,
+      nDeviceContradictions: nContradict,
       maxStepMs: maxStep,
       totalMs: sm[n - 1],
       ppm: ppm,
