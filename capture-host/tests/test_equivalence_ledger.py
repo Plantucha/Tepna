@@ -231,6 +231,11 @@ LEDGER = os.path.join(str(HERE), "tools", "mutate-equivalence.json")
 # the EOF gap run, the undecided channel's release, the teardown error census, and the before-window's
 # own two edges. The 13 declared here are unreachable DEFAULTS and one dead declaration, each argued
 # from the code and hand-planted against the 746-case selection.
+# jitterfloor.py goes 5 -> 6 on 2026-12-03 (#6902, the zero host gap): ONE entry for the `-1.0`
+# that seeds `best_fit` in `_folded_base`. The diff-scoped gate reported 13 survivors over the four
+# lines that changed; twelve are killed by eight new cases in tests/test_jitterfloor.py and only this
+# sentinel is argued. `_lattice_fit` returns a share in [0, 1], so no candidate can lose to a
+# negative seed, whichever negative it is.
 RATCHET = {
     "acq_evidence_cpap.py": 1,
     "acq_evidence_o2ring.py": 1,
@@ -263,7 +268,7 @@ RATCHET = {
     "ecgdex-dsp.js": 1,
     "glucodex-dsp.js": 48,
     "hrvdex-dsp.js": 62,
-    "jitterfloor.py": 5,
+    "jitterfloor.py": 6,
     # localstamp.py ENTERS at 1 on 2026-12-02 (Tern batch 33 row LS1, #6603). Counting a guessed
     # fold put `resolve_ms` in diff scope, and the flag that carries the decision is read by ONE
     # truthiness test, so `undecided = False` -> `None` moves nothing. Probed over 6174 call
