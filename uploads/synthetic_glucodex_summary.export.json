@@ -96,7 +96,8 @@
         "days": 3,
         "median": 98,
         "mean": 102,
-        "driftMgdlPerDay": -0.3
+        "driftMgdlPerDay": -0.3,
+        "boundarySource": null
       }
     ],
     "sessionCount": 1,
