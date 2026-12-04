@@ -24,7 +24,7 @@
       "dex-escape.js": "f0d38619047a",
       "oxydex-util.js": "312c7e81689a",
       "oxydex-profile.js": "75945b3093b7",
-      "oxydex-dsp.js": "e2e9b13238d6"
+      "oxydex-dsp.js": "c5b2f65e47db"
     },
     "pulse": {
       "synth-gen.js": "a653cf5afb78",
@@ -648,11 +648,18 @@
       "old": "235748dced64",
       "new": "54ba4007027a",
       "reason": "RW-1 (Tern batch 120 A1 to A3, batch 135 F1 and F2): parseRRInput keeps a partial stamp axis, counts unread cells and absent stamps, and reads no column when the range pick qualifies none; a window row carries beats. The paper-scale re-cut gives the same counts, 233 tx and 239 flat from 900 and 900 candidates."
+    },
+    {
+      "date": "2026-12-04",
+      "file": "oxydex-dsp.js",
+      "old": "e2e9b13238d6",
+      "new": "c5b2f65e47db",
+      "reason": "OX-3 (Tern batch 168 F2): a row whose pulse was never measured leaves the self-gate pulse window, instead of entering the denominator as a dead pulse. An unwritten pulse at the nadir is no edge collapse. Both ingestion roads null a pulse outside 20 to 250 bpm and keep the row with its measured SpO2. THE COUNTS DID NOT CHANGE: the paper-scale re-cut holds 233 tx / 239 flat, and only the digest moved. The re-cut ran on 8c795d239, before the pulse realm digest moved again; each of those re-cuts holds the same 233 / 239."
     }
   ],
-  "measuredAt": "2026-12-04T10:38:19.246Z",
+  "measuredAt": "2026-12-04T10:23:53.301Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "7f20252f7"
+    "commit": "8c795d239"
   }
 }
