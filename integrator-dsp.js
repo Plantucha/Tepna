@@ -5086,6 +5086,20 @@ function _pbDissenter(rec) {
     coverage: w ? { startMs: w.startMs, endMs: w.endMs } : null
   };
 }
+/* ∅ · WHICH OF TWO OBSERVERS OF ONE NODE HOLDS MORE EVIDENCE (row
+   `2026-12-01-four-integrator-fusion-sites-weigh-an-absent-input-as-a-number`, site 4). The pick read
+   an absent episode count as 0, so two ECGDex recordings (which carry `episodes: null` and a
+   `cvhrIndex`) never compared on their evidence and the first one in file order won. A stated count
+   beats an absent one; two counts compare as numbers; two absent counts compare on `cvhrIndex`.
+   A tie, or no evidence on either side, keeps the one already held. */
+function _pbRicher(cand, held) {
+  var ce = typeof cand.episodes === 'number' && isFinite(cand.episodes) ? cand.episodes : null;
+  var he = typeof held.episodes === 'number' && isFinite(held.episodes) ? held.episodes : null;
+  if (ce != null || he != null) return he == null || (ce != null && ce > he);
+  var ci = typeof cand.cvhrIndex === 'number' && isFinite(cand.cvhrIndex) ? cand.cvhrIndex : null;
+  var hi = typeof held.cvhrIndex === 'number' && isFinite(held.cvhrIndex) ? held.cvhrIndex : null;
+  return ci != null && (hi == null || ci > hi);
+}
 function fusePeriodicBreathing(recs) {
   var pool = (recs || []).filter(function (r) {
     return !r.dateUnknown;
@@ -5119,7 +5133,7 @@ function fusePeriodicBreathing(recs) {
       var byNode = {};
       g.forEach(function (s) {
         var ex = byNode[s.obs.node];
-        if (!ex || (s.obs.episodes || 0) > (ex.episodes || 0)) byNode[s.obs.node] = s.obs;
+        if (!ex || _pbRicher(s.obs, ex)) byNode[s.obs.node] = s.obs;
       });
       var obs = Object.keys(byNode).map(function (k) {
         return byNode[k];
@@ -5175,7 +5189,15 @@ function fusePeriodicBreathing(recs) {
              skips a null for us. The 0 that stood here read as a stated zero: it set that
              function's `any` flag, so a group where no observer stated a confidence published a
              fused `conf: 0` instead of null. */
-          return o.conf != null ? o.conf * (PB_TIER_WEIGHT[o.tier] || 0.6) : null;
+          /* ∅ · AN UNGRADED TIER IS NOT `experimental` (Tern/Magpie row
+             `2026-12-01-four-integrator-fusion-sites-weigh-an-absent-input-as-a-number`, site 1). The
+             `|| 0.6` here graded a tier the table does not know as `experimental`, on a grade nobody
+             stated. Dead today, because the three observer constructors write only the three tiers in
+             `PB_TIER_WEIGHT`. A node or a renamed grade added later would have been weighed down
+             silently. An observer whose tier has no weight contributes NOTHING, as one with no
+             confidence does. */
+          var tw = Object.prototype.hasOwnProperty.call(PB_TIER_WEIGHT, o.tier) ? PB_TIER_WEIGHT[o.tier] : null;
+          return o.conf != null && tw != null ? o.conf * tw : null;
         })
       );
       var note =
