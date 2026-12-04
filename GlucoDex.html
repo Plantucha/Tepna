@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="85d310df2aa6" data-compute-hash="8c99c447895c">
+<html lang="en" data-manifest-hash="0c6f1a7136b5" data-compute-hash="d0906cce99aa">
 <head>
 <!--
   GlucoDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-9SrxaqZgjloljnbZmgHr4AVICfqAtUJwGM6f3wQYAbw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-JLBxpYuS8+B6BAq85WLrQFDFPD7fS/2OCC8yic8Rvgs=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Rhj1IYU7V3cp/IDYKuvSshMo9QENnuWNeGmLLUjzq0s=' 'sha256-RjJLw6Mx8HZ3QqdNf1/wdxjZJhBU41B6eu2cDwGTXzY=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-e3lYbSaQ1c4d3RrcThac0ONV7kOgx7c985GJvMrRvAI=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-jPh4GACn+8O+k84DIGVzwQHz8bC8YiZg0uk5nVjnm/8=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-lVuAqN73Yf2GxGbC5Lsk1x8xQiRwpPAvjppKPhhEgJw=' 'sha256-lsm4ImptJhr0VEXVcxp7B/92RhGPtByo/L9jQh5L3z8=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-IdIBsJeGoiGukRSALcd6YNUTBFlDjh1j2yuyHAqvlPw=' 'sha256-JLBxpYuS8+B6BAq85WLrQFDFPD7fS/2OCC8yic8Rvgs=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-RNPO6TSw+CFiP/a8YzI6njkK/3G5V4MWWPudHFz5MXg=' 'sha256-Rhj1IYU7V3cp/IDYKuvSshMo9QENnuWNeGmLLUjzq0s=' 'sha256-RjJLw6Mx8HZ3QqdNf1/wdxjZJhBU41B6eu2cDwGTXzY=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-btCKpN7qpdhHBAuaKHqx3LNqbCsPh9n4xWufgxAASuI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-e3lYbSaQ1c4d3RrcThac0ONV7kOgx7c985GJvMrRvAI=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-gr3st/MDyycmz5zChi1Q63GEKdd4FX7b5kUM0NyXvEU=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>GlucoDex — Continuous Glucose Analyzer · v3.6.0</title>
@@ -8601,7 +8601,23 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
      `unit:'day'` — a GlucoDex item is one calendar day of a continuous wear. It is not a `session`,
      because a GlucoDex wear SESSION spans many days and the registry grades it with its own metrics
      (`sessionSpread`, `sessionDrift`). */
+  /* GH-1 S1 (Tern batch 195) · the GMI trend carries the days of wear behind each record and the short-record label
+     under 14 days. The value and its registry grade stay (`validated`): the tier is a node fact, so it never moves
+     with the window. The label rides beside the number. */
+  const GMI_FULL_DAYS = 14;
+  function _withGmiDays(block, list) {
+    if (!block || !block.metrics || !block.metrics.gmi) return block;
+    const days = (list || []).map((r) => _v(r && r.gmiDays));
+    const short = days.filter((d) => d != null && d < GMI_FULL_DAYS).length;
+    block.metrics.gmi.gmiDays = days;
+    block.metrics.gmi.gmiShortRecords = short;
+    block.metrics.gmi.gmiLabel = short > 0 ? 'GMI (under 14 d)' : 'GMI';
+    return block;
+  }
   function crossNightBlock(list) {
+    return _withGmiDays(_crossNightBlock(list), list);
+  }
+  function _crossNightBlock(list) {
     if (global.CrossNightEnvelope) {
       return global.CrossNightEnvelope.build({
         node: 'GlucoDex',
@@ -10353,6 +10369,25 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     return eps;
   }
 
+  /* GH-1 S3 (Tern batch 195) · the nights that hold a night reading. A night is a calendar date with at least
+     `minCells` readings in 00:00–06:00 that are analyzable or below range. A record with no such night never
+     looked for a nocturnal low, so its episode list reads null with a reason and never a measured `[]`. */
+  function nocturnalNightsCovered(c) {
+    if (c.cadence == null) return null;
+    const minCells = Math.max(2, Math.round(15 / c.cadence));
+    const per = {};
+    for (let i = 0; i < c.N; i++) {
+      if (!(hourOf(c.gT[i]) < 6)) continue;
+      if (c.gF[i] === c.FLAG.BELOW || _ana(c, i)) {
+        const k = dayKey(c.gT[i]);
+        per[k] = per[k] === undefined ? 1 : per[k] + 1;
+      }
+    }
+    return Object.keys(per)
+      .filter((k) => per[k] >= minCells)
+      .sort();
+  }
+
   // ─── hypo⟷QTc: the app reads a prolonged QTc beside the night's lows ───
   //     `hypos` is null when the rate was refused: no episode was looked for, so nothing is clear.
   /* §∅ (Tern batch 134 F2) — `scope` is optional and last, so a caller that passes nothing keeps the
@@ -10871,7 +10906,9 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     const daypart = daypartVariability(c, core.cv);
     progress && progress(72, 'Pattern detection…');
     const dawn = dawnPhenomenon(c);
-    const noct = nocturnalHypo(c);
+    const noctNights = nocturnalNightsCovered(c);
+    const noctReason = noctNights != null && noctNights.length === 0 ? 'no-night-covered' : null;
+    const noct = noctReason ? null : nocturnalHypo(c);
     const exc = excursions(c, meals);
     const ppgr = postprandial(c, meals);
     // optional nutrition correlation (Cronometer daily summary date-matched to per-day glycemia)
@@ -10980,6 +11017,9 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       nSessions: sessionsOut.length,
       dawn,
       nocturnalHypo: noct,
+      nocturnalHypoReason: noctReason,
+      nocturnalNightsCovered: noctNights == null ? null : noctNights.length,
+      nocturnalNightDates: noctNights,
       excursions: exc,
       hourly,
       daily,
@@ -11578,6 +11618,8 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
           note: 'nadir(03–06h)→pre-breakfast(06–08h)'
         },
         nocturnalHypos: r.nocturnalHypo,
+        nocturnalHypoReason: r.nocturnalHypoReason == null ? null : r.nocturnalHypoReason,
+        nocturnalNightsCovered: r.nocturnalNightsCovered == null ? null : r.nocturnalNightsCovered,
         excursions: r.excursions,
         mealMarkers:
           r.mealMarkers && r.mealMarkers.length
@@ -12395,8 +12437,11 @@ window.evBadge = evBadge;
      for. The pill prints the token; a 0 here would say that the nights were searched. */
   function hypoCountHtml(r) {
     const l = r && r.nocturnalHypo;
+    /* GH-1 S3 · a record with no night reading answers with its reason, never a green 0 or the cadence token. */
+    if (!l && r && r.nocturnalHypoReason === 'no-night-covered') return 'nocturnal hypos withheld \u2014 <b>no night covered</b> (0 nights read)';
     if (!l) return 'nocturnal hypos withheld \u2014 <b>' + (cadToken(r) || CAD_UNKNOWN) + '</b>';
-    return '<b>' + l.length + '</b> nocturnal hypo' + (l.length === 1 ? '' : 's');
+    const nn = r.nocturnalNightsCovered;
+    return '<b>' + l.length + '</b> nocturnal hypo' + (l.length === 1 ? '' : 's') + (typeof nn === 'number' ? ' over ' + nn + ' covered night' + (nn === 1 ? '' : 's') : '');
   }
   function excursionCountHtml(r) {
     const l = r && r.excursions;
@@ -15848,9 +15893,9 @@ __require('glucodex-profile.js');
   /* §∅ (Tern batch 134 F2) — the nocturnal episodes that intersect the ECG span, with the count this
      scoping dropped. A refusal states WHY: no episode list at all, no ECG start, or no ECG span. An
      episode with no stamps cannot be placed either, so it is counted on its own line. */
-  function ecgNightHypos(hypos, startMs, endMs) {
+  function ecgNightHypos(hypos, startMs, endMs, nullReason) {
     const refuse = (reason) => ({ hypos: /** @type {any[]|null} */ (null), nInEcgNight: null, nOutsideEcgNight: null, nUnstamped: null, reason });
-    if (hypos == null) return refuse('hypo-cadence-unmeasured');
+    if (hypos == null) return refuse(nullReason || 'hypo-cadence-unmeasured');
     if (startMs == null) return refuse('ecg-start-absent');
     if (endMs == null) return refuse('ecg-span-unknown');
     const stamped = hypos.filter((h) => h && typeof h.startMs === 'number' && typeof h.endMs === 'number');
@@ -15911,7 +15956,7 @@ __require('glucodex-profile.js');
        a night 34 hours away raised the same-night hypo⟷QTc flag. The episodes are scoped to the ECG
        span first, the dropped count is published, and an unscopable span sends its own reason into the
        reader so the note never borrows the cadence refusal. */
-    const hypoScope = ecgNightHypos(r.nocturnalHypo, ecgStartMs, ecgEndMs);
+    const hypoScope = ecgNightHypos(r.nocturnalHypo, ecgStartMs, ecgEndMs, r.nocturnalHypoReason);
     const { nNocturnalHypo, minNightGlucose, hypoQtcRisk, hypoQtcNote } = DSP.hypoQtcRead(hypoScope.hypos, qtc, qtcBorderline, qtcLong, sex, hypoScope);
     const morph = mInt
       ? {
@@ -16417,7 +16462,14 @@ __require('glucodex-profile.js');
         r.dawn.present == null ? 'neutral' : r.dawn.present ? 'warn' : 'ok',
         'Nadir(03–06h)→pre-breakfast rise'
       ],
-      ['Nocturnal hypos', r.nocturnalHypo ? r.nocturnalHypo.length : '—', 'episodes', '0', !r.nocturnalHypo ? 'neutral' : r.nocturnalHypo.length ? 'bad' : 'ok', '00:00–06:00 ≥15 min <70'],
+      [
+        'Nocturnal hypos',
+        r.nocturnalHypo ? r.nocturnalHypo.length : r.nocturnalHypoReason === 'no-night-covered' ? 'no night covered' : '—',
+        'episodes',
+        '0',
+        !r.nocturnalHypo ? 'neutral' : r.nocturnalHypo.length ? 'bad' : 'ok',
+        '00:00–06:00 ≥15 min <70'
+      ],
       ['Excursions', r.excursions ? r.excursions.length : '—', 'events', '—', 'neutral', 'Slope-detected · unannotated'],
       [
         '— Personalised —',
