@@ -28,7 +28,8 @@ import polar_pmd
 import writers
 from collections.abc import Callable, Sequence
 from datetime import datetime, timedelta, timezone
-from localstamp import LocalStampResolver, fold_candidates_ms
+from zoneinfo import ZoneInfo
+from localstamp import LocalStampResolver, capture_zone, fold_candidates_ms
 
 log = logging.getLogger("tepna-capture")
 
@@ -1257,6 +1258,10 @@ def file_host_span_sec(path: str) -> float | None:
     O(1) by design — header, a bounded look for the first usable row, and one tail read; an ECG night is
     hundreds of MB and must never be read whole to state its span.
     """
+    # ONE read for the whole file: the zone that WROTE these stamps. It makes the ambiguity test
+    # below a property of the file rather than of the reader's own zone (residue
+    # 2026-12-02-localstamp-reads-the-fold-through-the-readers-zone).
+    zone = capture_zone()
     try:
         with open(path, "rb") as fh:
             # LEADING COMMENTS COME FIRST IN THESE FILES, and skipping them is not cosmetic: the ring's
@@ -1283,7 +1288,7 @@ def file_host_span_sec(path: str) -> float | None:
                 raw_row = fh.readline()
                 if not raw_row:
                     return None
-                first, amb = _host_ms_at(raw_row.decode("utf-8", "replace"), idx)
+                first, amb = _host_ms_at(raw_row.decode("utf-8", "replace"), idx, zone)
                 if amb:
                     return None
                 if first is not None:
@@ -1296,7 +1301,7 @@ def file_host_span_sec(path: str) -> float | None:
     except OSError:
         return None
     for text in reversed(tail):
-        last, amb = _host_ms_at(text, idx)
+        last, amb = _host_ms_at(text, idx, zone)
         if amb:
             return None  # see the docstring: shortening is worse than refusing
         if last is not None and last >= first:
@@ -1312,13 +1317,17 @@ def file_host_span_sec(path: str) -> float | None:
 _HOST_SPAN_SCAN_ROWS = 64
 
 
-def _host_ms_at(line: str, idx: int) -> tuple[float | None, bool]:
+def _host_ms_at(line: str, idx: int, zone: ZoneInfo | None = None) -> tuple[float | None, bool]:
     """`(epoch_ms, ambiguous)` for the host stamp in column `idx`.
 
     `(None, False)` is "this line has no readable stamp" — a comment, a header, a torn row — and the
     caller may walk past it. `(None, True)` is "this stamp names two instants": Clock Contract §3/§4,
     a naive local stamp inside a DST fall-back hour. `fold_candidates_ms` returns both candidates and
     equality means unambiguous. The two are separated because one is safe to skip and the other is not.
+
+    `zone` names the zone that WROTE the stamp, and without it `fold_candidates_ms` reads the process
+    zone. A reader outside the capture zone then sees equal candidates for a fall-back stamp and gets
+    `(value, False)` — a confident instant for a label naming two. Pass `capture_zone()`.
     """
     parts = line.rstrip("\r\n").split(";")
     if len(parts) <= idx:
@@ -1332,7 +1341,7 @@ def _host_ms_at(line: str, idx: int) -> tuple[float | None, bool]:
         return (None, False)
     if dt.tzinfo is not None:
         return (dt.timestamp() * 1000.0, False)  # a real zone was carried: nothing to resolve
-    a, b = fold_candidates_ms(dt)
+    a, b = fold_candidates_ms(dt, zone=zone)
     return (a, False) if a == b else (None, True)
 
 

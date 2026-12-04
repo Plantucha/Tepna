@@ -42,10 +42,33 @@ run writes.
 
 from __future__ import annotations
 
+import os
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 
-def fold_candidates_ms(dt: datetime) -> tuple[float, float]:
+_CAPTURE_TZ_ENV = "TEPNA_CAPTURE_TZ"
+
+
+def capture_zone() -> ZoneInfo | None:
+    """The zone that WROTE the stamps, named by `TEPNA_CAPTURE_TZ`, or `None` when nothing names it.
+
+    `None` is the honest answer for a reader that cannot show which zone wrote the stamps. Every
+    caller below then falls back to the PROCESS zone, which is the behaviour this module had before
+    this function existed, so an unset variable changes nothing.
+
+    An unknown name RAISES rather than falling back. A reader configured with a zone it cannot load
+    is the exact state this function exists to make loud: it believes it states the capture zone and
+    it reads the process zone (residue 2026-12-02-localstamp-reads-the-fold-through-the-readers-zone).
+    A blank or whitespace value is "unset", because a unit file that leaves the variable empty has
+    named no zone."""
+    name = os.environ.get(_CAPTURE_TZ_ENV, "").strip()
+    if not name:
+        return None
+    return ZoneInfo(name)
+
+
+def fold_candidates_ms(dt: datetime, *, zone: ZoneInfo | None = None) -> tuple[float, float]:
     """`(fold=0, fold=1)` epoch milliseconds for a naive local `dt`. Equal except inside a repeated
     hour, where they differ by exactly the offset change (3 600 000 ms for a one-hour fall-back).
 
@@ -53,10 +76,28 @@ def fold_candidates_ms(dt: datetime) -> tuple[float, float]:
     equal and the stamp reads as "unambiguous" with no count — an answer about a question that was
     never asked of it. A caller that holds a real zone already holds the instant (`dt.timestamp()`),
     as `nightqc._host_ms_at` does. `ValueError`, because every reader treats that as "this row is
-    unusable"."""
+    unusable".
+
+    `zone` names the zone the stamp was WRITTEN in, and it makes the answer independent of the zone
+    the READER runs in. Pass `capture_zone()` from a production reader. Leave it `None` only when
+    nothing names the capture zone, and read `LocalStampResolver.telemetry()["zone_stated"]` to find
+    out which of the two happened."""
     if dt.tzinfo is not None:
         raise ValueError(f"fold_candidates_ms needs a NAIVE local datetime; this one carries tzinfo={dt.tzinfo!r}")
-    return (dt.replace(fold=0).timestamp() * 1000.0, dt.replace(fold=1).timestamp() * 1000.0)
+    if zone is None:
+        # `.timestamp()` on a naive datetime reads the PROCESS zone. A reader outside the capture
+        # zone therefore gets two EQUAL candidates for a stamp that really is ambiguous, and the
+        # caller's `a == b` test then reports "unambiguous" about a question it could not ask.
+        # Measured on `2026-11-01T01:30`: 3 600 000 ms apart in `America/New_York`, and 0 ms apart
+        # in both `UTC` and `Europe/Prague`.
+        return (dt.replace(fold=0).timestamp() * 1000.0, dt.replace(fold=1).timestamp() * 1000.0)
+    # With the writer's zone attached the answer is the SAME in every process zone — the same
+    # measurement read 3 600 000 ms apart under all three. This is the path a production reader
+    # should take, and `capture_zone()` is where it gets the zone.
+    return (
+        dt.replace(tzinfo=zone, fold=0).timestamp() * 1000.0,
+        dt.replace(tzinfo=zone, fold=1).timestamp() * 1000.0,
+    )
 
 
 class LocalStampResolver:
@@ -70,15 +111,22 @@ class LocalStampResolver:
     hand, and a reader of one count must not read the other's stamps in it."""
 
     __slots__ = (
+        "zone",
         "prev_host_ms",
         "prev_offset_ms",
+        "unzoned",
         "ambiguous",
         "ambiguous_unresolved",
         "gap_labels",
         "gap_labels_unresolved",
     )
 
-    def __init__(self) -> None:
+    def __init__(self, zone: ZoneInfo | None = None) -> None:
+        # `None` means ASK, never "use the reader's zone": every construction site in the repo
+        # writes `LocalStampResolver()`, so the deployment names the zone once and no call site
+        # has to thread it. A caller that holds the zone itself passes it and skips the read.
+        self.zone = capture_zone() if zone is None else zone
+        self.unzoned = 0  # stamps resolved with no stated zone, so the counts below read the reader's
         self.prev_host_ms: float | None = None
         self.prev_offset_ms: float | None = None
         self.ambiguous = 0  # stamps that had two candidate instants
@@ -87,7 +135,12 @@ class LocalStampResolver:
         self.gap_labels_unresolved = 0  # ...of which nothing could decide, so fold=0 was taken
 
     def resolve_ms(self, dt: datetime, dev_ms: float | None = None) -> float:
-        a, b = fold_candidates_ms(dt)
+        if self.zone is None:
+            # Counted BEFORE the work, so the count holds every stamp this resolver answered rather
+            # than only the ones that reached a branch. A reader of `ambiguous` needs it: with no
+            # stated zone a 0 means "this reader saw no seam", never "the series crossed none".
+            self.unzoned += 1
+        a, b = fold_candidates_ms(dt, zone=self.zone)
         if a == b:
             host = a
         else:
@@ -151,8 +204,27 @@ class LocalStampResolver:
             self.prev_offset_ms = host - dev_ms
         return host
 
+    def telemetry(self) -> dict[str, float]:
+        """What a reader of this series needs in order to judge the fold counts.
 
-def _utcoffset_at(epoch_s: float) -> timedelta:
+        `zone_stated` is the field that changes how the rest reads. At 0 the counts came from the
+        PROCESS zone, so an `ambiguous` of 0 says this reader saw no seam and says nothing about the
+        series. At 1 the counts are a property of the stamps.
+
+        Floats throughout, so one reader handles this dict and `CivilFrame.telemetry` alike. It also
+        keeps every counter OBSERVABLE: an attribute nothing reads is dead weight, and the
+        diff-scoped mutation gate reports it as a survivor rather than guessing."""
+        return {
+            "zone_stated": float(self.zone is not None),
+            "unzoned": float(self.unzoned),
+            "ambiguous": float(self.ambiguous),
+            "ambiguous_unresolved": float(self.ambiguous_unresolved),
+            "gap_labels": float(self.gap_labels),
+            "gap_labels_unresolved": float(self.gap_labels_unresolved),
+        }
+
+
+def _utcoffset_at(epoch_s: float, zone: ZoneInfo | None = None) -> timedelta:
     """The local zone's UTC offset at an instant, as local civil MINUS UTC civil.
 
     Read from the instant, never from `now()`: a run that starts before a transition and a row that
@@ -161,7 +233,11 @@ def _utcoffset_at(epoch_s: float) -> timedelta:
     leave a branch no test can take under a 100 % floor. An INSTANT is never ambiguous — the repeated
     hour is a property of the civil label, so `fromtimestamp` resolves the second pass to the second
     offset by construction."""
-    return datetime.fromtimestamp(epoch_s) - datetime.fromtimestamp(epoch_s, tz=timezone.utc).replace(tzinfo=None)
+    # `zone` names the zone the file is WRITTEN in. Without it `fromtimestamp` reads the PROCESS
+    # zone, so a reader elsewhere computes a frame the capture box never used — the writer-side half
+    # of residue 2026-12-02-localstamp-reads-the-fold-through-the-readers-zone.
+    local = datetime.fromtimestamp(epoch_s) if zone is None else datetime.fromtimestamp(epoch_s, tz=zone)
+    return local.replace(tzinfo=None) - datetime.fromtimestamp(epoch_s, tz=timezone.utc).replace(tzinfo=None)
 
 
 class CivilFrame:
@@ -178,11 +254,12 @@ class CivilFrame:
     disagreed with the frame, so a night that went through a transition says so in the telemetry
     instead of being silently reframed."""
 
-    __slots__ = ("anchor_epoch_s", "offset", "shifted_rows")
+    __slots__ = ("anchor_epoch_s", "zone", "offset", "shifted_rows")
 
-    def __init__(self, anchor_epoch_s: float) -> None:
+    def __init__(self, anchor_epoch_s: float, zone: ZoneInfo | None = None) -> None:
         self.anchor_epoch_s = anchor_epoch_s
-        self.offset = _utcoffset_at(anchor_epoch_s)
+        self.zone = capture_zone() if zone is None else zone  # `None` means ASK, as above
+        self.offset = _utcoffset_at(anchor_epoch_s, self.zone)
         self.shifted_rows = 0
 
     def peek(self, epoch_s: float) -> datetime:
@@ -197,7 +274,7 @@ class CivilFrame:
 
     def civil(self, epoch_s: float) -> datetime:
         """The naive civil stamp for `epoch_s` in the anchored offset, counted as a written row."""
-        if _utcoffset_at(epoch_s) != self.offset:
+        if _utcoffset_at(epoch_s, self.zone) != self.offset:
             self.shifted_rows += 1
         return self.peek(epoch_s)
 
@@ -208,9 +285,14 @@ class CivilFrame:
         `anchor_epoch_s` rides along because the offset alone does not say WHICH instant chose it. A
         reader comparing two runs of one night needs the anchor to tell a frame set before the seam
         from one set after it. It also keeps the attribute OBSERVABLE: an attribute nothing reads is
-        dead weight, and the diff-scoped mutation gate reports it as a survivor rather than guessing."""
+        dead weight, and the diff-scoped mutation gate reports it as a survivor rather than guessing.
+
+        `zone_stated` says whether `offset_s` is a property of the FILE or of the process that read
+        it. At 0 a reader in another zone would have computed a different `offset_s` for the same
+        anchor, so the two are not comparable across readers."""
         return {
             "anchor_epoch_s": self.anchor_epoch_s,
+            "zone_stated": float(self.zone is not None),
             "offset_s": self.offset.total_seconds(),
             "shifted_rows": float(self.shifted_rows),
         }
