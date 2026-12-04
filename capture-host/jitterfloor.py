@@ -139,7 +139,7 @@ def _lattice_fit(deltas: list[float], c: float) -> float:
     return sum(1 for d in deltas if abs(d - round(d / c) * c) < c * FOLD_FIT_TOL) / len(deltas)
 
 
-def _folded_base(host_deltas: list[float]) -> float:
+def _folded_base(host_deltas: list[float]) -> float | None:
     """Base interval by candidate testing, scored by HOW MANY deltas fit the lattice — not by a
     residual average, and not normalised by the candidate.
 
@@ -161,7 +161,27 @@ def _folded_base(host_deltas: list[float]) -> float:
     Ties go to the LARGEST candidate, which happens for free because `m` ascends (so `c` descends) and
     only a STRICTLY better fit displaces the incumbent — a divisor of the true base fits equally well
     and must not win, or the fold reports a base that is a submultiple of the real schedule."""
-    med = statistics.median(host_deltas)
+    # ⛔ A ZERO GAP IS A REAL OBSERVATION AND NO LATTICE BASE. The host stamp carries milliseconds,
+    # so two frames can share one, and that gap is 0.0 ms. A bare `min` handed `_lattice_fit` a zero
+    # divisor: `night_floor` RAISED on 16 of the 98 archive nights in the 2026-08-25 → 2026-11-30
+    # window (measured 2026-12-02 over the archive; reported by Magpie, board #11454).
+    #
+    # 🔴 AND THE RAISE HID TWO MORE CONSEQUENCES, so a guard that merely caught it would have been
+    # wrong. First, `multiples_only` asks whether every gap is a whole multiple of the smallest, which
+    # says nothing at zero, and the subdivision test `c < smallest * 0.9` reads `c < 0` and never
+    # breaks. One zero would therefore also retire the guard that stops the fold from subdividing
+    # genuine irregularity. Second, the median below SEEDS every candidate, and a zero drags it down:
+    # measured 2026-12-03 over the same 98 nights, the base moves on 12 of the 32 affected streams
+    # once the zeros go, and `jitter_ms` on 14 of them. One stream of 850 gaps holds 13 zeros, and
+    # its median crosses a bimodal cliff from 90 ms to 4168 ms when they leave.
+    #
+    # So the whole estimate reads the MEASURED gaps: the seed, the bound and both fit calls.
+    positives = [d for d in host_deltas if d > 0]
+    if not positives:
+        # Every frame shares one host millisecond. The host clock shows no gap at all here, so it
+        # names no schedule and this stream claims no floor (§∅ — absence, never a 0 ms floor).
+        return None
+    med = statistics.median(positives)
     # ⛔ WHEN MAY A CANDIDATE GO FINER THAN THE SMALLEST OBSERVED DELTA? Only when the deltas are whole
     # multiples of it — i.e. when the short gaps are single frames and the long ones are drops. Then a
     # finer grid is finding a schedule the stream never got to show. When they are NOT (30×100 with
@@ -172,14 +192,14 @@ def _folded_base(host_deltas: list[float]) -> float:
     # dropped-frame stream, and it is the fit count below that prefers 500. Measured 2026-09-13 —
     # the discriminator is Wren's, the exception that killed a bare floor is the shipped 400/800
     # fixture, whose true base 200 lies BELOW every gap it ever emits.
-    smallest = min(host_deltas)
-    multiples_only = _lattice_fit(host_deltas, smallest) >= DRAWN_CONCENTRATION
+    smallest = min(positives)
+    multiples_only = _lattice_fit(positives, smallest) >= DRAWN_CONCENTRATION
     best_base, best_fit = max(med, 8.0), -1.0
     for m in (1, 2, 3, 4):
         c = med / m
         if c < 8.0 or (not multiples_only and c < smallest * 0.9):
             break
-        fit = _lattice_fit(host_deltas, c)
+        fit = _lattice_fit(positives, c)
         if fit > best_fit:
             best_base, best_fit = c, fit
     return max(best_base, 8.0)
@@ -196,16 +216,45 @@ def stream_jitter(rows: list[tuple[float, int]]) -> dict | None:
     dev_deltas_ns = [b[1] - a[1] for a, b in zip(rows, rows[1:])]
     dev_deltas = [d / 1e6 for d in dev_deltas_ns]
     drawn = _device_axis_is_drawn(dev_deltas_ns)
+    # ⛔ A NON-POSITIVE HOST GAP IS AN UNMEASURED INTERVAL, NEVER A 0 ms DELIVERY. The host stamp
+    # carries milliseconds, so two frames can share one: the first arrived late and the second
+    # arrived with it. The folded residual `d - round(d / base) * base` is exactly 0 for such a gap,
+    # which reads as one perfectly scheduled delivery and lowers the half-IQR. The same gap also
+    # drags the median that seeds the candidate base. Measured 2026-12-03 over 98 archive nights:
+    # 32 drawn-axis streams carry one, `jitter_ms` moves on 14 of them and the base on 12.
+    # So the fit, the base and the residual read the MEASURED gaps, and the record counts the rest.
+    measured = [d for d in host_deltas if d > 0]
+    coalesced = len(host_deltas) - len(measured)
     if drawn:
-        base = _folded_base(host_deltas)
-        resid = [d - round(d / base) * base for d in host_deltas]
+        folded = _folded_base(host_deltas)
+        if folded is None:
+            return None  # no positive host gap at all: see _folded_base
+        base = folded
+        resid = [d - round(d / base) * base for d in measured]
         method = "folded"
     else:
-        resid = [h - d for h, d in zip(host_deltas, dev_deltas)]
+        if not measured:
+            # ∅ The host stamps separate no pair at all, so a comparison against the device axis
+            # reads nothing. The answer is absence, never a 0 ms floor. The drawn arm refuses above.
+            return None
+        # ⛔ A ZERO GAP MISREADS ON THIS PATH TOO, AND ITS PARTNER STAYS. A batched delivery stamps
+        # two frames with one host millisecond. So the pair before the batch carries the whole wait,
+        # and the batched pair carries 0. The long pair is MEASURED and belongs in the spread. The
+        # zero pair says only that the host could not separate the two frames, and `h - d` scores it
+        # as a whole period early. Measured 2026-12-03 over 98 archive nights: 85 of 575 real-clock
+        # streams carry one, and `jitter_ms` moves on 60. It moves in BOTH directions, 15.1 -> 17.4 ms
+        # on one headband stream and 13.3 -> 11.5 ms on another, so no direction is the invariant.
+        # The BASE keeps every device delta: the device clock measured each gap, and only the host
+        # half of the pair went unmeasured.
+        resid = [h - d for h, d in zip(host_deltas, dev_deltas) if h > 0]
         base = statistics.median(dev_deltas)
         method = "vs-device"
     return {
         "n_frames": len(rows),
+        # The count is a fact about the host stamps on BOTH paths, so it travels on both. A reader
+        # that sees a large share knows the jitter describes the gaps the host could separate.
+        "n_coalesced": coalesced,
+        "coalesced_share": round(coalesced / len(host_deltas), 4),
         "method": method,
         "base_ms": round(base, 2),
         "jitter_ms": round(_jitter_scale(resid), 3),
@@ -241,7 +290,10 @@ def main(argv: list[str]) -> int:
         print(json.dumps(result, indent=1, sort_keys=True))
         return 0
     if result["floor"] is None:
-        print("no stream reached %d frames — no floor claimable for this night" % MIN_FRAMES)
+        print(
+            "no stream yielded a jitter record — under %d frames, or no positive host gap to "
+            "fold; no floor claimable for this night" % MIN_FRAMES
+        )
         return 1
     f = result["floor"]
     for key, r in sorted(result["streams"].items()):
