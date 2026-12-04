@@ -85977,6 +85977,421 @@
       }
     });
 
+    group(
+      'ECGDex and HRVDex pages — the cross-night spark lifts at a recording with no value, a caption and a table cell keep the unit in the measured arm (Tern batch 131 F2 to F4, EK-1)',
+      'ecgdex-app · ecgdex-render · hrvdex-render · absence · §∅',
+      function (T) {
+        var E = env.ECGDSP || env.EcgDsp,
+          EU = env.ECGUI;
+        if (!E || typeof E.analyze !== 'function' || typeof E.genSynthetic !== 'function' || !EU || typeof EU.lineChart !== 'function' || !env.ECGCross) {
+          T.skip('ECGDSP.analyze + genSynthetic + ECGUI.lineChart + ECGCross available', 'not loaded');
+          return;
+        }
+        var EP = Object.create(E);
+        var src = String((env.sources || {})['ecgdex-app.js'] || '');
+        var body = src.replace(/^import .*$/gm, '');
+        var MARK = "  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);";
+        T.ok('ANTI-VACUITY · the IIFE tail this group hooks is where it was', body.indexOf(MARK) >= 0);
+        if (body.indexOf(MARK) < 0) return;
+        body = body.replace(
+          MARK,
+          '  __cap.renderCharts = renderCharts; __cap.renderCrossNight = renderCrossNight; __cap.renderRecSwitcher = renderRecSwitcher; __cap.setRecs = function (o) { allRecordings = o; };\n' + MARK
+        );
+        var noop = function () {};
+        var els = {};
+        var mkEl = function () {
+          return {
+            innerHTML: '',
+            textContent: '',
+            style: {},
+            dataset: {},
+            children: [],
+            classList: {
+              add: noop,
+              remove: noop,
+              toggle: noop,
+              contains: function () {
+                return false;
+              }
+            },
+            querySelectorAll: function () {
+              return [];
+            },
+            querySelector: function () {
+              return null;
+            },
+            append: function () {
+              for (var i = 0; i < arguments.length; i++) this.children.push(arguments[i]);
+            },
+            appendChild: noop,
+            insertBefore: noop,
+            closest: function () {
+              return null;
+            },
+            addEventListener: noop,
+            setAttribute: noop,
+            getAttribute: function () {
+              return null;
+            }
+          };
+        };
+        var el = function (id) {
+          return els[id] || (els[id] = mkEl());
+        };
+        var docStub = {
+          getElementById: el,
+          querySelector: function () {
+            return null;
+          },
+          querySelectorAll: function () {
+            return [];
+          },
+          createElement: mkEl,
+          body: mkEl(),
+          head: mkEl(),
+          documentElement: mkEl(),
+          readyState: 'loading',
+          addEventListener: noop
+        };
+        var Ing = { ecgKind: noop, deviceKey: noop, planIngest: noop, sniffFirstLine: noop, stampMs: noop, pickNearestByStamp: noop };
+        var win = {
+          DexIngest: Ing,
+          ECGDSP: EP,
+          ECGUI: EU,
+          ECGCross: env.ECGCross,
+          matchMedia: function () {
+            return { addEventListener: noop };
+          },
+          addEventListener: noop,
+          localStorage: {
+            getItem: function () {
+              return null;
+            },
+            setItem: noop
+          },
+          alert: noop,
+          requestAnimationFrame: noop
+        };
+        win.window = win;
+        var cap = {};
+        try {
+          new Function(
+            'window',
+            'document',
+            'ECGDSP',
+            'ECGUI',
+            'DexIngest',
+            'evBadge',
+            'DexClock',
+            'DexActions',
+            'DexKernel',
+            'localStorage',
+            'IntersectionObserver',
+            'FileReader',
+            'Worker',
+            'Blob',
+            'URL',
+            'matchMedia',
+            'addEventListener',
+            'setTimeout',
+            'clearTimeout',
+            'setInterval',
+            'navigator',
+            '__cap',
+            body
+          )(
+            win,
+            docStub,
+            EP,
+            EU,
+            Ing,
+            function () {
+              return '<span class="ev">b</span>';
+            },
+            {
+              sortEventsByClock: function (a) {
+                return a;
+              }
+            },
+            { registerAll: noop },
+            { K: { Z_BAD: 2, Z_WARN: 1, Z_HEADLINE: 2 } },
+            win.localStorage,
+            function () {
+              this.observe = noop;
+            },
+            noop,
+            noop,
+            noop,
+            {
+              createObjectURL: function () {
+                return '';
+              },
+              revokeObjectURL: noop
+            },
+            win.matchMedia,
+            noop,
+            function () {
+              return 0;
+            },
+            noop,
+            function () {
+              return 0;
+            },
+            {},
+            cap
+          );
+        } catch (_appErr) {
+          T.ok('the app module evaluates in the isolated realm', false, String(_appErr && _appErr.stack).slice(0, 300));
+          return;
+        }
+        var NAMES = ['renderCharts', 'renderCrossNight', 'renderRecSwitcher', 'setRecs'];
+        T.eq(
+          'ANTI-VACUITY · the four functions were captured',
+          NAMES.filter(function (n) {
+            return typeof cap[n] === 'function';
+          }).join(' '),
+          NAMES.join(' ')
+        );
+        if (typeof cap.renderCrossNight !== 'function' || typeof cap.setRecs !== 'function') return;
+        var reset = function () {
+          Object.keys(els).forEach(function (k) {
+            delete els[k];
+          });
+        };
+
+        // ── the lineChart helper: a one-point run is a dot ──
+        var shape = function (svg) {
+          var m = /<path d="([^"]*)" fill="none"/.exec(svg || '');
+          var d = m ? m[1] : null;
+          return d == null ? null : [(d.match(/M/g) || []).length, (d.match(/L/g) || []).length, ((svg || '').match(/<circle/g) || []).length];
+        };
+        var lc = function (ys) {
+          return shape(
+            EU.lineChart(
+              ys.map(function (y, i) {
+                return { x: i, y: y };
+              }),
+              '#123456',
+              { W: 200, H: 52 }
+            )
+          );
+        };
+        T.eq('lineChart · CONTROL four measured points: one subpath, three segments, no dot', JSON.stringify(lc([1, 2, 3, 4])), '[1,3,0]');
+        T.eq('lineChart · a null in the middle lifts the line; the lone first point is a dot', JSON.stringify(lc([1, null, 3, 4])), '[2,1,1]');
+        T.eq('lineChart · every point alone: three dots and no segment', JSON.stringify(lc([1, null, 3, null, 5])), '[3,0,3]');
+        T.eq('lineChart · a two-point run is a segment, not a dot', JSON.stringify(lc([1, 2, null, 4, 5])), '[2,2,0]');
+        var dotSvg = EU.lineChart(
+          [
+            { x: 0, y: 10 },
+            { x: 1, y: null },
+            { x: 2, y: 20 },
+            { x: 3, y: 30 }
+          ],
+          '#123456',
+          { W: 200, H: 52 }
+        );
+        var dotM = /<circle class="lc-dot" cx="([^"]*)" cy="([^"]*)" r="([^"]*)" fill="([^"]*)"/.exec(dotSvg);
+        var pathM = /<path d="M([\d.]+) ([\d.]+) M/.exec(dotSvg);
+        T.ok('lineChart · ANTI-VACUITY the dot and the first subpath were found', !!dotM && !!pathM);
+        if (dotM && pathM) {
+          T.eq('lineChart · the dot sits on the lone point of the line', dotM[1] + ' ' + dotM[2], pathM[1] + ' ' + pathM[2]);
+          T.eq('lineChart · the dot takes the series colour', dotM[4], '#123456');
+          T.ok('lineChart · the dot has a visible radius', Number(dotM[3]) > 0);
+        }
+
+        // ── F2 · the cross-night spark ──
+        var mkRec = function (i, o) {
+          var r = {
+            _key: 'k' + i,
+            t0Ms: Date.UTC(2026, 6, 1 + i, 22, 0, 0),
+            analyzablePct: 95,
+            durSec: 7200,
+            dispRm: 30 + i,
+            dispSd: 50 + i,
+            dispHr: 60 + i,
+            dfa1: null,
+            morph: null,
+            longRec: false,
+            ambulatory: false,
+            cvhr: { index: null },
+            dc: 7 + i
+          };
+          Object.keys(o || {}).forEach(function (k) {
+            r[k] = o[k];
+          });
+          return r;
+        };
+        var cross = function (recs) {
+          reset();
+          var o = {};
+          recs.forEach(function (r) {
+            o[r._key] = r;
+          });
+          cap.setRecs(o);
+          cap.renderCrossNight();
+          var html = String((els.crossNightTable || {}).innerHTML || '');
+          var out = {};
+          html.split('<tr>').forEach(function (row) {
+            var m = /<\/span>([^<]+)<span style="opacity:\.5">/.exec(row);
+            if (m) out[m[1]] = shape(row);
+          });
+          return out;
+        };
+        var full = cross([mkRec(0), mkRec(1), mkRec(2), mkRec(3)]);
+        T.eq('spark · ANTI-VACUITY the control table has its measured rows', Object.keys(full).sort().join(' '), 'Decel. cap. Mean HR SDNN rMSSD');
+        T.eq('spark · CONTROL four measured recordings: one subpath, three segments, no dot', JSON.stringify(full.rMSSD), '[1,3,0]');
+        var gap = cross([mkRec(0), mkRec(1, { dispRm: null }), mkRec(2), mkRec(3)]);
+        T.eq('spark · a recording with no rMSSD lifts the rMSSD line (was one line across it)', JSON.stringify(gap.rMSSD), '[2,1,1]');
+        T.eq('spark · the other metrics of that table keep one line', JSON.stringify([gap.SDNN, gap['Mean HR']]), '[[1,3,0],[1,3,0]]');
+        var nan = cross([mkRec(0), mkRec(1), mkRec(2, { dispHr: NaN }), mkRec(3), mkRec(4)]);
+        T.eq('spark · a NaN value lifts the line as a null does', JSON.stringify(nan['Mean HR']), '[2,2,0]');
+        var lone = cross([mkRec(0), mkRec(1, { dispSd: null }), mkRec(2), mkRec(3, { dispSd: null }), mkRec(4)]);
+        T.eq('spark · a lone measured recording between two with no value joins nothing and is a dot', JSON.stringify(lone.SDNN), '[3,0,3]');
+        var edge = cross([mkRec(0, { dc: null }), mkRec(1), mkRec(2), mkRec(3, { dc: null })]);
+        T.eq('spark · a recording with no value at each end starts and ends no line', JSON.stringify(edge['Decel. cap.']), '[1,1,0]');
+        var few = cross([mkRec(0), mkRec(1, { dispRm: null }), mkRec(2, { dispRm: null })]);
+        T.ok('spark · one measured recording gives no rMSSD row', !('rMSSD' in few) && 'SDNN' in few);
+        // the x axis: the gap keeps its slot, so the measured neighbours do not move
+        reset();
+        cap.setRecs({ a: mkRec(0), b: mkRec(1, { dispRm: null }), c: mkRec(2), d: mkRec(3) });
+        cap.renderCrossNight();
+        var rmRow = String(els.crossNightTable.innerHTML)
+          .split('<tr>')
+          .filter(function (row) {
+            return row.indexOf('</span>rMSSD<span') >= 0;
+          })[0];
+        var rmPath = /<path d="([^"]*)" fill="none"/.exec(rmRow || '');
+        T.eq(
+          'spark · the three measured recordings sit at slots 0, 2 and 3 of four',
+          rmPath
+            ? rmPath[1]
+                .split(/\s*[ML]/)
+                .filter(Boolean)
+                .map(function (xy) {
+                  return xy.split(' ')[0];
+                })
+                .join(' ')
+            : null,
+          '46.0 139.3 186.0'
+        );
+
+        // ── the recording switcher ──
+        var sw = function (recs) {
+          reset();
+          var o = {};
+          recs.forEach(function (r) {
+            o[r._key] = r;
+          });
+          cap.setRecs(o);
+          cap.renderRecSwitcher();
+          return String((els.recSwitcher || {}).innerHTML || '')
+            .split('<div class="ri-sub">')
+            .slice(1)
+            .map(function (x) {
+              return x.split('</div>')[0];
+            });
+        };
+        T.eq('switcher · CONTROL two measured recordings print value and unit', JSON.stringify(sw([mkRec(0), mkRec(1)])), JSON.stringify(['2.0 h · 60 bpm · rMSSD 30', '2.0 h · 61 bpm · rMSSD 31']));
+        T.eq(
+          'switcher · a recording with no medians prints a dash and no unit (was "null bpm · rMSSD null")',
+          JSON.stringify(sw([mkRec(0), mkRec(1, { dispHr: null, dispRm: null })])),
+          JSON.stringify(['2.0 h · 60 bpm · rMSSD 30', '2.0 h · — · rMSSD —'])
+        );
+        T.eq('switcher · a NaN median reads as an absent one', JSON.stringify(sw([mkRec(0, { dispHr: NaN, dispRm: NaN }), mkRec(1)])[0]), JSON.stringify('2.0 h · — · rMSSD —'));
+        T.eq('switcher · a measured zero keeps its unit', JSON.stringify(sw([mkRec(0, { dispHr: 0, dispRm: 0 }), mkRec(1)])[0]), JSON.stringify('2.0 h · 0 bpm · rMSSD 0'));
+
+        // ── F3 · the trend captions ──
+        var SYN = E.genSynthetic({ durSec: 60, fs: 130, scenario: 'overnight' });
+        var ctrl = E.analyze({ int16: SYN.int16, fs: 130, source: 'synthetic', t0Ms: Date.UTC(2026, 6, 31, 0, 0, 0) });
+        var caps = function (over) {
+          var r = Object.create(ctrl);
+          r.epochs = [
+            { tMin: 0, rmssd: 30, hr: 60 },
+            { tMin: 5, rmssd: 32, hr: 61 },
+            { tMin: 10, rmssd: 31, hr: 62 }
+          ];
+          Object.keys(over).forEach(function (k) {
+            r[k] = over[k];
+          });
+          reset();
+          try {
+            cap.renderCharts(r);
+          } catch (_e) {
+            /* a later chart may need a part this synthetic record lacks; the trend card is already written */
+          }
+          var html = String((els.trendBody || {}).innerHTML || '');
+          var out = [];
+          html.replace(/<span class="mini-sub">([^<]*)<\/span>/g, function (_m, t) {
+            out.push(t);
+            return _m;
+          });
+          return out;
+        };
+        T.eq('caption · CONTROL measured medians print value and unit', JSON.stringify(caps({ dispRm: 31, dispHr: 61 })), JSON.stringify(['median 31 ms', 'median 61 bpm']));
+        T.eq('caption · an absent rMSSD median prints a dash and no unit (was "median null ms")', JSON.stringify(caps({ dispRm: null, dispHr: 61 })), JSON.stringify(['median —', 'median 61 bpm']));
+        T.eq('caption · an absent HR median prints a dash and no unit (was "median null bpm")', JSON.stringify(caps({ dispRm: 31, dispHr: null })), JSON.stringify(['median 31 ms', 'median —']));
+        T.eq('caption · a NaN median reads as an absent one', JSON.stringify(caps({ dispRm: NaN, dispHr: NaN })), JSON.stringify(['median —', 'median —']));
+        T.eq('caption · a measured zero keeps its unit', JSON.stringify(caps({ dispRm: 0, dispHr: 0 })), JSON.stringify(['median 0 ms', 'median 0 bpm']));
+
+        // ── F4 · the HRVDex table cells ──
+        var rnd = String((env.sources || {})['hrvdex-render.js'] || '');
+        var colsStart = rnd.indexOf('const TABLE_COLS = [');
+        var colsEnd = colsStart === -1 ? -1 : rnd.indexOf('\n];', colsStart);
+        var ladderSrc = /\nconst OTR_CAUTION = [\s\S]*?\nconst otrRank = [^\n]*\n/.exec(rnd);
+        var fmtSrc = /\nconst fmt0 = [\s\S]*?\nconst fmtU = [\s\S]*?\n\};\n/.exec(rnd);
+        var hileSrc = /\nfunction _hileCell\(v\) \{[\s\S]*?\n\}\n/.exec(rnd);
+        T.ok('table · ANTI-VACUITY the TABLE_COLS block, the ladder, the formatters and the flag cell are visible', colsStart !== -1 && colsEnd > colsStart && !!ladderSrc && !!fmtSrc && !!hileSrc);
+        if (colsStart === -1 || colsEnd <= colsStart || !ladderSrc || !fmtSrc || !hileSrc) return;
+        var cols = new Function(ladderSrc[0] + fmtSrc[0] + hileSrc[0] + ' return ' + rnd.slice(colsStart + 'const TABLE_COLS = '.length, colsEnd) + '\n];')();
+        var byKey = {};
+        cols.forEach(function (c) {
+          byKey[c.key] = c;
+        });
+        var UNIT = { d_cv_calc: '%', _sdnn: 'ms', _rmssd: 'ms', d_hfnu: '%', d_lfnu: '%', d_vlf_pct: '%', d_rmssd_cv7: '%', d_rmssd_circ: 'ms', d_rmssd_delta_pct: '%' };
+        var UK = Object.keys(UNIT);
+        T.eq(
+          'table · ANTI-VACUITY the nine unit columns exist with a formatter',
+          UK.filter(function (k) {
+            return byKey[k] && typeof byKey[k].fmt === 'function';
+          }).length,
+          9
+        );
+        var cellOf = function (v) {
+          return UK.map(function (k) {
+            try {
+              return String(byKey[k].fmt(v));
+            } catch (_e) {
+              return 'THROW';
+            }
+          }).join(' ');
+        };
+        T.eq('table · CONTROL a measured value prints its unit', cellOf(12.34), '12.3% 12.3ms 12.3ms 12.3% 12.3% 12.3% 12.3% 12.3ms +12.3%');
+        T.eq('table · a measured zero keeps its unit', cellOf(0), '0.0% 0.0ms 0.0ms 0.0% 0.0% 0.0% 0.0% 0.0ms 0.0%');
+        T.eq('table · a negative value keeps its unit', cellOf(-4.56), '-4.6% -4.6ms -4.6ms -4.6% -4.6% -4.6% -4.6% -4.6ms -4.6%');
+        T.eq('table · a null cell is a bare dash (was "—ms" and "—%")', cellOf(null), '— — — — — — — — —');
+        T.eq('table · a NaN cell is a bare dash', cellOf(NaN), '— — — — — — — — —');
+        T.eq('table · an undefined cell is a bare dash', cellOf(undefined), '— — — — — — — — —');
+        // THE CENSUS · no column of the whole table prints a dash with text after it.
+        var dashPlus = [];
+        var census = 0;
+        cols.forEach(function (c) {
+          if (typeof c.fmt !== 'function') return;
+          [null, NaN, undefined].forEach(function (v) {
+            var t;
+            try {
+              t = String(c.fmt(v));
+            } catch (_e) {
+              return;
+            }
+            census++;
+            if (/^—./.test(t)) dashPlus.push(c.key + '=' + t);
+          });
+        });
+        T.ok('table · ANTI-VACUITY the census read at least 40 columns', census >= 120, String(census));
+        T.eq('table · CENSUS no column prints a dash and then more text for an absent value', dashPlus.join(' '), '');
+      }
+    );
+
     group('SEAM-SIDECAR-NODE-COVERAGE §6.1 — the OxyDex export states its seam-sidecar channel as UNKNOWN', 'oxydex-dsp · clock-contract · absence · §∅', function (T) {
       var O = env.OxyDex;
       T.ok('OxyDex namespace co-loaded (env.OxyDex.compute)', !!(O && typeof O.compute === 'function'));
