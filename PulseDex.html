@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="f768e75ea2ee" data-compute-hash="ae47405ce5bd"><head>
+<html lang="en" data-manifest-hash="197d779b824b" data-compute-hash="f3a1aecf9bb9"><head>
 <!--
   PulseDex.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+Of3T016PpK7HJeo9ETYuU9m1lAjaAbFf81CJCLiaz8=' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6YANY+MsJpTxdGuAR5SON7eQjiBGY7bbKMKM/Bwg/k0=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-Neb9Ao2fQtw7fSYWHVewqYoeTXN8kk2UZU1P1gbePQQ=' 'sha256-Rhj1IYU7V3cp/IDYKuvSshMo9QENnuWNeGmLLUjzq0s=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Uh5382E++cpj6yleTAC5NlVxoP0AXl/385iBbTIw3T0=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-diEPnnZL940DqJww+Wyv7Wolh9qLmpu1FFu9cXq1jsQ=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-o0vYxk4h0HWtUTH/TB25uKJqWx/bZ57xuSM5DKbFeH4=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+Of3T016PpK7HJeo9ETYuU9m1lAjaAbFf81CJCLiaz8=' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6YANY+MsJpTxdGuAR5SON7eQjiBGY7bbKMKM/Bwg/k0=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-Rhj1IYU7V3cp/IDYKuvSshMo9QENnuWNeGmLLUjzq0s=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Uh5382E++cpj6yleTAC5NlVxoP0AXl/385iBbTIw3T0=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-diEPnnZL940DqJww+Wyv7Wolh9qLmpu1FFu9cXq1jsQ=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-o0vYxk4h0HWtUTH/TB25uKJqWx/bZ57xuSM5DKbFeH4=' 'sha256-obiZ5mFIw5+mLYRYmafO24I//x3bJfaSwfgEra0qP1k=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PulseDex — Raw RR Analyzer · v3.5.0</title>
@@ -13085,14 +13085,28 @@ Object.assign(window, {
         n,
         mean: n ? r2(pts[0].v) : null,
         sd: null,
+        // XC-2 (A6) — this return carries every key of the full return, so no key leaves the JSON.
+        // One item gives no order statistic, no spread, no trend and no baseline: each key is null.
+        median: null,
+        iqr: null,
+        min: null,
+        max: null,
         cv: null,
+        slope: null,
         slopePerDay: null,
         slopePerRecording: null,
         slopeBasis: null,
+        r2: null,
+        r2date: null,
         tau: null,
         p: null,
+        trendDirDisagree: null,
         zLatest: null,
         zSaturated: false,
+        baselineMean: null,
+        baselineSd: null,
+        deltaHalves: null,
+        ci: null,
         trendLabel: '—'
       };
     const vals = pts.map((p) => p.v),
@@ -13266,6 +13280,15 @@ Object.assign(window, {
   // (shape only) — MATH is PulseDex's local crossNight(). Falls back to a legacy
   // shape if the shared builder isn't bundled. `unit:'recording'` (PulseDex sessions
   // are daily readings / overnight files, not strictly nights).
+  /* XC-2 (Tern batch 78, A4) — the fallback row date comes from this local helper. It reads the floating
+     stamp through getUTC* (Clock Contract §5) and needs no other module. A stamp that is absent or
+     not finite has no date, as in the envelope. */
+  function _fmtDateUTC(ms) {
+    if (typeof ms !== 'number' || !isFinite(ms)) return null;
+    const d = new Date(ms),
+      p2 = (x) => (x < 10 ? '0' : '') + x;
+    return d.getUTCFullYear() + '-' + p2(d.getUTCMonth() + 1) + '-' + p2(d.getUTCDate());
+  }
   function crossNightBlock(list) {
     if (window.CrossNightEnvelope) {
       return window.CrossNightEnvelope.build({
@@ -13299,6 +13322,17 @@ Object.assign(window, {
       out.metrics[m.id] = crossNight(ser, { good: m.goodDirection });
     }
     out.weightAbsentCount = covAbsent.filter(Boolean).length;
+    /* XC-2 (Tern batch 78, A4) — the fallback publishes its rows, as the ECGDex and PPGDex fallbacks
+       do. A row carries EVERY metric of the list, under the metric id. A metric with no finite value
+       on the row is `null`, so the key stays in the JSON. */
+    out.nights = sorted.map((s, i) => {
+      const row = { t0Ms: s.t0Ms, date: _fmtDateUTC(s.t0Ms), coverage: s.coverage, ...(covAbsent[i] ? { weightAbsent: true } : {}) };
+      for (const m of METRICS) {
+        const v = m.get(s);
+        row[m.id] = typeof v === 'number' && isFinite(v) ? v : null;
+      }
+      return row;
+    });
     return out;
   }
 
