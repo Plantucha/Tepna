@@ -1808,6 +1808,89 @@
       }
     });
     group(
+      'HRVDex rebuilds a stored row under the ingest rate rule, and keeps the upstream reason for an absent HRV block (HI-1)',
+      'hrvdex-dsp · hrvdex-render · absence · row contract · import',
+      function (T) {
+        /* Tern batch 173 (Kestrel #12501). F1: `_rowFromSeed` tested finiteness only, so a seed stored
+         before the 0 bpm guard came back with `_hr: 0` and the export wrote `hr: 0`. F2: `_envToSeed`
+         dropped `hrv.absentReason`, so a zero-span envelope and an envelope with no HRV block wrote
+         byte-identical measurements. */
+        var B = (env.HRVDex && env.HRVDex._bare) || env.HRVDex || null;
+        if (!B || typeof B._rowFromSeed !== 'function' || typeof B._envToSeed !== 'function' || typeof B.hrvBuildNodeExport !== 'function') {
+          T.skip('HRVDex row and import helpers reachable', 'HRVDex not co-loaded in this runner');
+          return;
+        }
+        var t0 = Date.UTC(2026, 5, 12, 7, 0, 0);
+        var old = B._rowFromSeed({ tMs: t0, offsetMin: null, _hr: 0, _meanRR: 0, _rmssd: 40, _sdnn: 60 });
+        T.eq('∅ a stored seed with a 0 bpm rate comes back with no rate', old._hr, null);
+        T.eq('∅ …and a stored 0 ms mean interval comes back with no interval', old._meanRR, null);
+        T.eq('…while its rMSSD and SDNN stand', old._rmssd + '/' + old._sdnn, '40/60');
+        var kept = B._rowFromSeed({ tMs: t0, offsetMin: null, _hr: 58, _meanRR: 1034, _rmssd: 40, _sdnn: 60 });
+        T.eq('CONTROL · a stored real rate and interval stand', kept._hr + '/' + kept._meanRR, '58/1034');
+        var ex = B.hrvBuildNodeExport([old], {});
+        var m0 = ex && ex.measurements && ex.measurements[0];
+        T.eq('∅ the export writes no 0 bpm for that row', m0 ? m0.hr : '@no-measurement', null);
+        if (typeof B._seedFromRow === 'function') {
+          var back = B._rowFromSeed(JSON.parse(JSON.stringify(B._seedFromRow({ _tMs: t0, _offsetMin: null, _hr: 0, _rmssd: 40 }))));
+          T.eq('∅ a 0 bpm row that goes through storage comes back with no rate', back._hr, null);
+        }
+
+        var recOf = function (span) {
+          return { startEpochMs: Date.UTC(2026, 5, 12, 23, 0, 0), offsetMin: null, durationMin: span };
+        };
+        var zs = B._envToSeed({ schema: { name: 'ganglior.node-export', node: 'ECGDex' }, recording: recOf(0), hrv: { absentReason: 'zero-span', time: { hr: null, rmssd: null, sdnn: null } } });
+        var nb = B._envToSeed({ schema: { name: 'ganglior.node-export', node: 'ECGDex' }, recording: recOf(0) });
+        var odd = B._envToSeed({ schema: { name: 'ganglior.node-export', node: 'ECGDex' }, recording: recOf(480), hrv: { absentReason: 'beats-unreadable', time: { hr: 55, rmssd: 40, sdnn: 62 } } });
+        T.eq('∅ a zero-span envelope keeps its reason beside the nulls', zs && zs._valueReason, 'zero-span');
+        T.eq('CONTROL · an envelope with no HRV block states no value reason', nb && nb._valueReason, null);
+        var exZ = B.hrvBuildNodeExport([B._rowFromSeed(zs)], {}).measurements[0];
+        var exN = B.hrvBuildNodeExport([B._rowFromSeed(nb)], {}).measurements[0];
+        T.eq('∅ the export names the zero span', exZ.valueReason, 'zero-span');
+        T.ok('…so the two measurements are no longer byte-identical', JSON.stringify(exZ) !== JSON.stringify(exN), JSON.stringify(exZ));
+        T.eq('∅ a term this node does not know refuses under its own name', odd && odd._valueReason + '/' + odd._rmssd + '/' + odd._hr, 'upstream-refused/null/null');
+        T.ok(
+          '…and every term the import writes is in the closed vocabulary',
+          ['zero-span', 'upstream-refused'].every(function (k) {
+            return (B.HRV_VALUE_REASONS || []).indexOf(k) >= 0;
+          })
+        );
+        var seamZs = B._envToSeed({
+          schema: { name: 'ganglior.node-export', node: 'ECGDex' },
+          recording: Object.assign(recOf(480), { validity: { seams: 2, seamsExamined: 50000, seamsPlaced: 2, seamsUnplaced: 0, seamsBoundMs: 60000, seamsReason: null } }),
+          hrv: { absentReason: 'zero-span', time: { hr: 55, rmssd: 40, sdnn: 62 } }
+        });
+        T.eq('a recorded seam still answers first: one reason per absence', seamZs && seamZs._valueReason, 'clock-seam');
+        if (typeof B._seedFromRow === 'function') {
+          var zsBack = B._rowFromSeed(JSON.parse(JSON.stringify(B._seedFromRow(B._rowFromSeed(zs)))));
+          T.eq('the zero-span reason survives storage', zsBack._valueReason, 'zero-span');
+        }
+
+        var rsrc = (env.sources || {})['hrvdex-render.js'];
+        if (rsrc == null) {
+          T.skip('hrvdex-render.js source readable', 'Node-lane only (run-tests.mjs reads env.sources); the browser lane has no source map so it SKIPs');
+          return;
+        }
+        var k = rsrc.indexOf('function _hrvRefusalWhy(');
+        var fn = null;
+        if (k >= 0) {
+          var d = 0;
+          for (var j = rsrc.indexOf('{', k); j < rsrc.length; j++) {
+            if (rsrc[j] === '{') d++;
+            else if (rsrc[j] === '}' && --d === 0) {
+              fn = new Function(rsrc.slice(k, j + 1) + '\nreturn _hrvRefusalWhy;')();
+              break;
+            }
+          }
+        }
+        T.ok('the refusal alert reads one explanation per reason', typeof fn === 'function', 'no _hrvRefusalWhy in hrvdex-render.js');
+        if (typeof fn === 'function') {
+          T.ok('∅ a zero-span refusal never reads as a clock seam', !/clock seam/.test(fn({ 'zero-span': 1 })) && /span no time/.test(fn({ 'zero-span': 1 })), fn({ 'zero-span': 1 }));
+          T.ok('CONTROL · a seam refusal still names the seam', /clock seam/.test(fn({ 'clock-seam': 2 })));
+          T.ok('a term outside the list is named, never given a cause', /under the reason x-new/.test(fn({ 'x-new': 1 })) && !/clock seam/.test(fn({ 'x-new': 1 })));
+        }
+      }
+    );
+    group(
       'HRVDex import identity — a re-encoded morning is one row, a whole-night row keeps its own, and a refused envelope is counted (HS-2)',
       'hrvdex-dsp · identity · import · absence',
       function (T) {
@@ -117402,16 +117485,16 @@
             }
             return null;
           };
-          var _hvParts = ['_hrvEsc', '_hrvTallyLine', '_hrvProvenanceAlerts'].map(function (nm) {
+          var _hvParts = ['_hrvEsc', '_hrvTallyLine', '_hrvRefusalWhy', '_hrvProvenanceAlerts'].map(function (nm) {
             return _hvLift(_hvSrc, nm);
           });
-          var _hvAbsent = ['_hrvEsc', '_hrvTallyLine', '_hrvProvenanceAlerts'].filter(function (nm, i) {
+          var _hvAbsent = ['_hrvEsc', '_hrvTallyLine', '_hrvRefusalWhy', '_hrvProvenanceAlerts'].filter(function (nm, i) {
             return _hvParts[i] == null;
           });
           T.ok(
-            'D17 §HRV · the three provenance functions are present in the shipped render source',
+            'D17 §HRV · the four provenance functions are present in the shipped render source',
             _hvAbsent.length === 0,
-            _hvAbsent.length ? 'not found: ' + _hvAbsent.join(', ') : 'all three lifted'
+            _hvAbsent.length ? 'not found: ' + _hvAbsent.join(', ') : 'all four lifted'
           );
           var _hvProv = null;
           if (!_hvAbsent.length) {
@@ -120563,7 +120646,7 @@
       T.ok('…and the refused numbers do not come back', back._rmssd == null && back._sdnn == null);
 
       // ── The vocabulary is pre-stated and closed, like every other reason list in this node ──
-      T.eq('the value-reason vocabulary is pre-stated and closed', JSON.stringify(B.HRV_VALUE_REASONS || null), '["clock-seam"]');
+      T.eq('the value-reason vocabulary is pre-stated and closed', JSON.stringify(B.HRV_VALUE_REASONS || null), '["clock-seam","zero-span","upstream-refused"]');
       T.ok('…and the reason this node emits is in it', (B.HRV_VALUE_REASONS || []).indexOf(seamed._valueReason) >= 0);
 
       // ── Source mirror: the two edits a later change would silently undo ──

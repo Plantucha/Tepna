@@ -441,9 +441,14 @@
   const HRV_VALUE_FIELDS = HRV_SEED_FIELDS.filter(function (k) {
     return HRV_SEAM_KEEP_FIELDS.indexOf(k) < 0;
   });
-  /* PRE-STATED AND CLOSED, like `HRV_PROV_REASONS` below: one term, because one fact refuses a
-     transcribed value. `null` is the other state and means the numbers stand. */
-  const HRV_VALUE_REASONS = ['clock-seam'];
+  /* PRE-STATED AND CLOSED, like `HRV_PROV_REASONS` below. `null` is the other state and means the
+     numbers stand. `clock-seam`: an upstream node recorded a seam inside the span. `zero-span`: the
+     upstream says its beats span no time, so its whole statistic family refused (ECGDex
+     `hrv.absentReason`). `upstream-refused`: the upstream named an absence in a term this node does
+     not know, so the row refuses without borrowing one of the two names above. HI-1 (Tern batch
+     173 F2): the import dropped `hrv.absentReason`, so a zero-span envelope and a night with no HRV
+     block wrote byte-identical exports. */
+  const HRV_VALUE_REASONS = ['clock-seam', 'zero-span', 'upstream-refused'];
 
   /* ── PROVENANCE FIELDS — NOT NUMBERS, SO NOT IN HRV_SEED_FIELDS (residue row
      `2026-11-06-hrvdex-drops-the-upstream-recording-validity-and-emits-none`) ──
@@ -544,6 +549,13 @@
     HRV_SEED_FIELDS.forEach((k) => {
       r[k] = typeof s[k] === 'number' && isFinite(s[k]) ? s[k] : null;
     });
+    /* ∅ HI-1 (Tern batch 173 F1): THE ROW CONTRACT MEETS THE INGEST RULE. Both ingests run the rate
+       through `rateOrNull` and the mean interval through `intervalOrNull`, but a seed stored before
+       those guards came back with `_hr: 0`. Measured: the bench printed "Resting HR 0 bpm" in the
+       good band, the export wrote `hr: 0`, and the `hrRest` baseline read a mean of 30 over [0, 60].
+       Every producer now meets one rule here, where each row is rebuilt. */
+    r._hr = rateOrNull(r._hr);
+    r._meanRR = intervalOrNull(r._meanRR);
     HRV_PROV_FIELDS.forEach((k) => {
       r[k] = s[k] == null ? null : s[k];
     });
@@ -848,6 +860,15 @@
       });
       seed._valueReason = 'clock-seam';
       // The seam answers for every null on the row, the pNN50 included: one reason per absence.
+      seed._pnn50Reason = null;
+    } else if (typeof hrv.absentReason === 'string' && hrv.absentReason) {
+      /* ∅ HI-1 (Tern batch 173 F2): THE UPSTREAM NAMED WHY ITS STATISTICS ARE ABSENT. Keep that name
+         beside the nulls, under the closed vocabulary. A term this node does not know refuses as
+         `upstream-refused`, never as one of the two facts it can state. */
+      HRV_VALUE_FIELDS.forEach(function (k) {
+        seed[k] = null;
+      });
+      seed._valueReason = hrv.absentReason === 'zero-span' ? 'zero-span' : 'upstream-refused';
       seed._pnn50Reason = null;
     }
     return seed;
