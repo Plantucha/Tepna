@@ -14,8 +14,11 @@ Each sidecar row is one PMD frame: host arrival stamp + the frame's device-clock
 - vs-device: jitter = half-IQR of (host inter-arrival − device inter-frame). The device clock supplies
   the schedule, so no base-interval estimation at all — but it is only honest when the device axis
   is REAL. A drawn axis (sample_index × assumed rate — the O2Ring shape) has near-constant deltas
-  and would launder host jitter into "agreement"; detected exactly as `clock.js` does (modal-delta
-  concentration ≥ 99 %), and refused.
+  and would launder host jitter into "agreement", so `_device_axis_is_drawn` refuses it. That test
+  reads the share of POSITIVE deltas that sit exactly on an integer-nanosecond lattice, against
+  `DRAWN_CONCENTRATION` (0.99). It is NOT the test `clock.js` runs: that one keys on a MODAL delta
+  share against `CK_AXIS_DRAWN_SHARE` (0.67), and the modal test missed the ring here, which is why
+  the lattice test replaced it. Both verdicts agree on every stream measured so far.
 - folded: base interval from candidate testing (median/m, RELATIVE residual score — an absolute
   argmin always hands the win to the smallest base), then jitter = half-IQR of the residual after
   removing k× multiples (missed frames). Works on host stamps alone.

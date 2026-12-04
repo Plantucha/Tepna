@@ -42,15 +42,22 @@ def expected_instances(cfg: dict | None) -> list:
 
 
 def read_instance(root: str, instance: str | None) -> dict | None:
-    """One instance's published status, or None when it has never written / is unreadable.
+    """One instance's published status, or None when it has never written, is unreadable, or holds a
+    top level that is not an object.
 
     None is a real answer here, not an error to swallow: it is what `merge()` turns into a DEAD row."""
     path = os.path.join(root, "captures", "status.json" if instance is None else f"status.{instance}.json")
     try:
         with open(path) as f:
-            return json.load(f)
+            doc = json.load(f)
     except Exception:
         return None
+    # A top level that is not an object is not a status document. JSON accepts `[1]`, `"x"` and `3`,
+    # and every reader below asks the doc for keys, so a non-empty list or a string reached
+    # `(doc or {}).get` in `merge` and raised AttributeError rather than reading as DEAD. An empty
+    # list and `null` escaped only because `or {}` replaces a falsy value. The annotation above says
+    # `dict | None`, and this line is what makes that true.
+    return doc if isinstance(doc, dict) else None
 
 
 def instance_health(doc: dict | None, now_ms: int | None = None, stale_after_ms: int = STALE_AFTER_MS) -> dict:
