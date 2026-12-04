@@ -59013,6 +59013,15 @@
       T.eq('a strap-loss run moves neither N nor meanRR nor hr', JSON.stringify([_pdStrapR.N, _pdStrapR.meanRR, _pdStrapR.hr]), JSON.stringify([_pdCleanR.N, _pdCleanR.meanRR, _pdCleanR.hr]));
       T.eq('…and the result reports the zeros it refused, apart from the absences', JSON.stringify([_pdStrapR.nZeroIn, _pdStrapR.nAbsentIn]), '[3,0]');
       T.eq('…while the clean twin reports a measured 0 zeros', _pdCleanR.nZeroIn, 0);
+      /* 169 F2 · §∅ — `|| 0` COLLAPSED TWO DIFFERENT ABSENCES ONTO ONE NUMBER, and
+         `absence-regression` named the line. A caller that carries no `nZeroIn` key passed no
+         parser, so no upstream stage dropped a zero and this boundary's own count is the whole
+         tally. A key that IS there and holds no count is an upstream tally nobody measured, so the
+         sum is unknown. The three legs below read the three answers apart. */
+      var _pdZv = [800, 0, 0].concat(_pdKept.slice(1));
+      T.eq('a caller with no upstream tally counts this boundary alone', B.pdComputeResult({ vals: _pdZv }).nZeroIn, 2);
+      T.eq('…and an upstream tally nobody measured leaves the sum null', B.pdComputeResult({ vals: _pdZv, nZeroIn: null }).nZeroIn, null);
+      T.eq('CONTROL · a measured upstream tally adds to this boundary', B.pdComputeResult({ vals: _pdZv, nZeroIn: 5 }).nZeroIn, 7);
       /* 142 F2 · A COUNT CANNOT SAY HOW LONG A HOLE WAS. Both records below carry exactly ONE
          flagged beat, so `nArtifact` and `artifactPct` are identical on each. One is a 36 s strap
          hole and the other a single 1.9 s beat, and `repairedSec` is the only published figure that
@@ -147879,6 +147888,21 @@
             '…and it holds no second metric list, so neither population can drift',
             !/\{ label: 'rMSSD', unit: 'ms'/.test(appSrc) && !/CN\.crossNight\(ser/.test(appSrc),
             'no second list and no second engine call in pulsedex-app.js'
+          );
+          /* §∅ — THE PROJECTION PUBLISHES THE COUNT THE BLOCK GAVE IT. `|| 0` read a block that
+             counted nothing as a card reading 0 absent, which is the measured answer for a fully
+             covered set. Both producers publish a number today, so the null arm is defensive, and
+             these two legs pin the spelling that keeps it reachable. */
+          var crsSrc = (env.sources && env.sources['pulsedex-cross.js']) || '';
+          T.ok(
+            'the card count carries the block count, with no zero substitution',
+            /weightAbsentCount: \(envelope \? block\.window\.weightAbsentCount : block\.weightAbsentCount\) \?\? null/.test(crsSrc),
+            'pulsedex-cross.js spells the projection with ?? null'
+          );
+          T.ok(
+            '…and the section note reads an uncounted absence apart from a measured 0',
+            /covAbsentPx == null/.test(appSrc) && /count of recordings without coverage is absent/.test(appSrc),
+            'pulsedex-app.js prints a named absence for a null count'
           );
         }
       }

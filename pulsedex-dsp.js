@@ -2366,6 +2366,18 @@
     return typeof v === 'number' && isFinite(v) && v >= 0 ? v : null;
   }
 
+  /* 169 F2 · §∅ — THE TWO ROADS DROP ZEROS AT DIFFERENT BOUNDARIES, so the published tally is the
+     sum. `|| 0` collapsed two different absences onto one number, and `absence-regression` named it:
+     a caller that carries NO `nZeroIn` key passed no parser, so no upstream stage dropped a zero and
+     this boundary's own count is the whole tally. A key that IS there and holds no count is an
+     upstream tally nobody measured, so the sum is unknown and the node publishes null. */
+  /** @param {*} up @param {number} here @returns {number|null} */
+  function _pdZeroTally(up, here) {
+    if (up === undefined) return here;
+    const n = _pdCount(up);
+    return n === null ? null : n + here;
+  }
+
   function _pdNormalizeRRInput(input) {
     if (Array.isArray(input)) {
       const d = _pdDropAbsent(input, null);
@@ -2386,9 +2398,9 @@
             nAbsentIn: _d.nAbsent,
             /* 169 F2 — the zeros this boundary dropped, PLUS the zeros the parser already dropped
                on the way in. The two roads see different members, so one count alone understates
-               the loss: a parse result arrives with its zeros gone and its tally on `nZeroIn`. This
-               road always measured something, so it reads a number rather than null. */
-            nZeroIn: (_pdCount(input.nZeroIn) || 0) + _d.nZero,
+               the loss: a parse result arrives with its zeros gone and its tally on `nZeroIn`.
+               `_pdZeroTally` keeps an absent key apart from an unmeasured one. */
+            nZeroIn: _pdZeroTally(input.nZeroIn, _d.nZero),
             /* The parser's device-blocked count (B5). null when the caller carried none: a bare
                interval list never passed the parser, so nothing measured a count for it (§∅). */
             nBlocked: _pdCount(input.nBlocked),

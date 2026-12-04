@@ -513,7 +513,7 @@
         }, []);
     return {
       count: envelope ? block.window.count : rows.length,
-      weightAbsentCount: (envelope ? block.window.weightAbsentCount : block.weightAbsentCount) || 0,
+      weightAbsentCount: (envelope ? block.window.weightAbsentCount : block.weightAbsentCount) ?? null,
       metrics: metrics,
       headline: headline
     };

@@ -1550,7 +1550,9 @@ function renderCrossNightPx() {
     list.length +
     ' recordings over ' +
     _pxNightSpan(list) +
-    (covAbsentPx ? ' · ' + covAbsentPx + ' without coverage (weighted at the floor)' : '') +
+    /* ∅ — a null count is an absence nobody counted, and a measured 0 means every recording
+       carried its coverage. The old string printed nothing for both. */
+    (covAbsentPx == null ? ' · the count of recordings without coverage is absent' : covAbsentPx ? ' · ' + covAbsentPx + ' without coverage (weighted at the floor)' : '') +
     ' · OLS slope vs date + non-parametric <b>Mann–Kendall</b> (τ, p) · personal-baseline <b>z-scores</b> · coverage-weighted. Same <code>crossNight()</code> engine as PpgDex/ECGDex/OxyDex.';
 }
 
