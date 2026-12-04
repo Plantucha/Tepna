@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="83afd2c9d2a9" data-compute-hash="b65810950dbe"><head>
+<html lang="en" data-manifest-hash="01eae25832c8" data-compute-hash="f3d37806578b"><head>
 <!--
   Data Unifier.html — Tepna
   Copyright 2026 Michal Planicka
@@ -14,7 +14,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+ZspdtfpRHZqJvxpHNcQlkB9DINur60NnfRF7gybVBY=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-2c3velFfSLNAC5jrCyn6cBTvi048ZOdXnJBmosvpvTE=' 'sha256-3IxiUhUnwJl4nhtyiH6FUa95ijTBXJwrqkzFWx0lSLc=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-6vRsd8wVQoTSJKZCJmwjUOk0mO0dhv4yfkPzZA204MI=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-FUVU7Y1r3+KOeE96M26NSxydq1r+PINO6+V5WF1ciiM=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-GxKS1kDdGS9ahv8SnzOBcd7Jp7r6MuvRZajqVM3eZIc=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-MSx+gWiaD2b8QNRhFAIpCf/83jQNbFEuC7JUS2m+ELs=' 'sha256-MVNtvft3m4tovFD+l1wPxEsbxOtL3D5aVB60cAdeyEw=' 'sha256-Rhj1IYU7V3cp/IDYKuvSshMo9QENnuWNeGmLLUjzq0s=' 'sha256-Tjdfo5t9CyGQGDL6gFpdXepIBtgCWcAiyB8XHfO4IUU=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-WrCxR/5DoMcuF2FoBr12iDeI89gbMX6tu/1xduUjFuc=' 'sha256-a6eZPEPpzhbYN9/SnoiRk63E8aUp6UmvQgyM0PS2c5o=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-cumr3An7W+Q6iJlTfa/0x/W0WcDr47x/lyahofIzqPo=' 'sha256-d4GJ9MxI/OTYDWqcqWOVYRG8PJTEeDUGZX7qtppaRsc=' 'sha256-diEPnnZL940DqJww+Wyv7Wolh9qLmpu1FFu9cXq1jsQ=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-iit5DTBKrdDDUpgOcvT3DP4P1Ux7wpFqdF2zKV/rnBc=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lFrVv/63w3lrdGcy1cnsR/dajSldoIzD3bwgeMm13yI=' 'sha256-lVuAqN73Yf2GxGbC5Lsk1x8xQiRwpPAvjppKPhhEgJw=' 'sha256-mRHuPYy6acpEV/0YqPpSoZj6P8ELEeNnwrp2H1cStYE=' 'sha256-n6CEvCr8lp5MoHk///iENRtJ7MUDKRYn7Y2O2tQ5FpQ=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-plM1EjGSSfEORYXpu3XIRtT3mSDc/tpIIqMRUZYN4KQ=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-rS+0lJmUELVmNC70dDEfvRbW27yGaH/v66gAQAc69Bc=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+ZspdtfpRHZqJvxpHNcQlkB9DINur60NnfRF7gybVBY=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-2c3velFfSLNAC5jrCyn6cBTvi048ZOdXnJBmosvpvTE=' 'sha256-3IxiUhUnwJl4nhtyiH6FUa95ijTBXJwrqkzFWx0lSLc=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-6vRsd8wVQoTSJKZCJmwjUOk0mO0dhv4yfkPzZA204MI=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-FUVU7Y1r3+KOeE96M26NSxydq1r+PINO6+V5WF1ciiM=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-GxKS1kDdGS9ahv8SnzOBcd7Jp7r6MuvRZajqVM3eZIc=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-MSx+gWiaD2b8QNRhFAIpCf/83jQNbFEuC7JUS2m+ELs=' 'sha256-MVNtvft3m4tovFD+l1wPxEsbxOtL3D5aVB60cAdeyEw=' 'sha256-Rhj1IYU7V3cp/IDYKuvSshMo9QENnuWNeGmLLUjzq0s=' 'sha256-Tjdfo5t9CyGQGDL6gFpdXepIBtgCWcAiyB8XHfO4IUU=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-a6eZPEPpzhbYN9/SnoiRk63E8aUp6UmvQgyM0PS2c5o=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-cumr3An7W+Q6iJlTfa/0x/W0WcDr47x/lyahofIzqPo=' 'sha256-d4GJ9MxI/OTYDWqcqWOVYRG8PJTEeDUGZX7qtppaRsc=' 'sha256-diEPnnZL940DqJww+Wyv7Wolh9qLmpu1FFu9cXq1jsQ=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-iit5DTBKrdDDUpgOcvT3DP4P1Ux7wpFqdF2zKV/rnBc=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lFrVv/63w3lrdGcy1cnsR/dajSldoIzD3bwgeMm13yI=' 'sha256-lVuAqN73Yf2GxGbC5Lsk1x8xQiRwpPAvjppKPhhEgJw=' 'sha256-mRHuPYy6acpEV/0YqPpSoZj6P8ELEeNnwrp2H1cStYE=' 'sha256-mt1QxysOHRSxMq0DDdgCZ6fCSVivfOU6XCAZa2sOog0=' 'sha256-n6CEvCr8lp5MoHk///iENRtJ7MUDKRYn7Y2O2tQ5FpQ=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-plM1EjGSSfEORYXpu3XIRtT3mSDc/tpIIqMRUZYN4KQ=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-rS+0lJmUELVmNC70dDEfvRbW27yGaH/v66gAQAc69Bc=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Data Unifier — Tepna universal ingest front-door</title>
 <style data-inline-src="inline:style:0">
@@ -25981,9 +25981,10 @@ __exports.PulseDex = window.PulseDex;
     for (const s of _wearStarts(gF, N, step)) {
       let end;
       if (warmupDeclared != null) {
-        // the device's own warm-up length, tested as one block
+        /* the device's own warm-up length. GD-1 D3: the device DECLARED this block, so it is warm-up whatever
+           its mean. The old `blockFires` test let a 120-min block with 60 min at 50 and 60 min at 120 stay in
+           `nTir`, because the block mean (85) cleared 70, and so its 50 mg/dL cells counted as time below range. */
         end = cellAt(s, warmupDeclared * 60000);
-        if (!blockFires(s, end)) continue;
       } else {
         // undeclared: the first hour, then each next hour that still reads as warm-up, to the cap
         end = cellAt(s, hourMs);
@@ -27084,11 +27085,18 @@ __exports.PulseDex = window.PulseDex;
     const out = [];
     for (const [k, cells] of days) {
       const vals = [];
+      let nMeasured = 0;
       for (const i of cells) {
-        if (_ana(c, i)) vals.push(c.gV[i]);
+        if (_ana(c, i)) {
+          vals.push(c.gV[i]);
+          /* GD-1 D1 · a bridged `FLAG.GAP` cell is analysable (it carries an interpolated value) but it is not a
+             reading. The day floor counts the readings the sensor made, so 4 measured readings plus 3 bridged
+             cells take no row. `nMeasured` is published beside `n`. */
+          if (c.gF[i] !== c.FLAG.GAP) nMeasured++;
+        }
       }
-      if (vals.length < 6) {
-        if (refused) refused.push({ day: k, n: vals.length, reason: 'under-6-readings' });
+      if (nMeasured < 6) {
+        if (refused) refused.push({ day: k, n: nMeasured, reason: 'under-6-readings' });
         continue;
       }
       const cm = coreMetrics(vals, _censoredIn(c, cells));
@@ -27102,6 +27110,7 @@ __exports.PulseDex = window.PulseDex;
         day: k,
         startMs: c.gT[cells[0]],
         n: cm.n,
+        nMeasured,
         nBelow: cm.nBelow,
         nAbove: cm.nAbove,
         mean: cm.mean,
@@ -27122,7 +27131,8 @@ __exports.PulseDex = window.PulseDex;
     // §∅ — an unmeasured span has no tier. `null < 1` is true, so the old first line graded it 'Partial day'.
     if (activeDays == null || !Number.isFinite(activeDays))
       return { tier: 'unknown', label: 'Unknown span', msg: 'The active duration was not measured, so no length tier applies — read each metric with its own n' };
-    if (activeDays < 1) return { tier: 'partial', label: 'Partial day', msg: '< 24 h · mean glucose · GMI · SD · CV · basic TIR valid — MODD & AGP bands need more days' };
+    if (activeDays < 1)
+      return { tier: 'partial', label: 'Partial day', msg: '< 24 h · mean glucose · SD · CV · basic TIR valid — GMI is a short-record estimate (read gmiDays); MODD & AGP bands need more days' };
     if (activeDays < 14)
       return {
         tier: 'multi-day',
@@ -27408,6 +27418,9 @@ __exports.PulseDex = window.PulseDex;
       // itself null when the cadence was never measured. `+null.toFixed()` is a THROW, which is how
       // the typechecker found this line before the runtime did.
       durDays: activeDays == null ? null : +activeDays.toFixed(2),
+      /* GD-1 D2 · the days of wear behind `gmi`. Reduced coverage annotates (owner ruling 2026-09-17): the
+         number stays, and a consumer reads the span beside it. Consensus ties a robust GMI to 14 d. */
+      gmiDays: activeDays == null ? null : +activeDays.toFixed(2),
       spanMin: c.spanMin,
       activeMin: c.activeMin,
       gapMin: c.gapMin,
@@ -27992,6 +28005,7 @@ __exports.PulseDex = window.PulseDex;
       glycemic: {
         mean: r.mean,
         gmi: r.gmi,
+        gmiDays: r.gmiDays == null ? null : r.gmiDays,
         /* §∅ — the count behind the mean and the GMI (Tern batch 116 B2). Without it a consumer
            that reads `gmi` alone cannot tell ten readings over 50 min from a 14-day wear.
            `nTir` is the TIR denominator: the analysable readings plus the censored Low/High rows. */
@@ -28422,6 +28436,7 @@ __exports.PulseDex = window.PulseDex;
       glucose: {
         mean: r.mean,
         gmi: r.gmi,
+        gmiDays: r.gmiDays == null ? null : r.gmiDays,
         // §∅ — the count behind the mean and the GMI, as in the summary `glycemic` block (Tern batch 116 B2).
         n: r.n == null ? null : r.n,
         nTir: r.nTir == null ? null : r.nTir,
