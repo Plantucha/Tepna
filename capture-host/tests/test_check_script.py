@@ -1052,6 +1052,123 @@ def test_a_COMPLETE_interpreter_is_not_refused(tmp_path):
     assert "REFUSED" not in p.stdout + p.stderr
 
 
+# ── THE INTERPRETER: one resolution for every worktree (CI-2) ─────────────────────────────────────
+# The preflight above refuses an interpreter without the gate's own tools, which is honest and leaves
+# the operator to find one by hand. 27 of the rig's 28 trees are worktrees, and a worktree carries no
+# `.venv`, so the hand was the common case rather than the exception. `--resolve-interpreter` takes a
+# tree and a primary root, so every candidate is scriptable without a real checkout.
+
+
+def _resolve(tmp_path, tree, primary=None, **env_over):
+    env = dict(os.environ)
+    env.pop("PYTHON", None)
+    env.pop("DEX_PYTHON", None)
+    env.update({k: str(v) for k, v in env_over.items()})
+    args = [CHECK, "--resolve-interpreter", str(tree)]
+    if primary is not None:
+        args.append(str(primary))
+    p = subprocess.run(args, env=env, capture_output=True, text=True, timeout=60)
+    assert p.returncode == 0, p.stdout + p.stderr
+    chosen = re.search(r"^interpreter: (.*)$", p.stdout, re.M).group(1)
+    return chosen, p.stdout
+
+
+def _fake_venv(root, name="capture-host"):
+    """An EXECUTABLE file at the venv path. The resolver tests `-x`, never that it is an interpreter —
+    a resolver that ran each candidate would run three unknown binaries to pick one."""
+    d = pathlib.Path(root) / name / ".venv" / "bin" if name else pathlib.Path(root) / ".venv" / "bin"
+    d.mkdir(parents=True, exist_ok=True)
+    _write_exec(str(d / "python"), "#!/bin/sh\nexit 0\n")
+    return d / "python"
+
+
+def test_the_tree_s_OWN_venv_wins_over_every_derivation(tmp_path):
+    """Candidate 1. A tree that carries a venv is judged by its own version of the tools."""
+    tree = tmp_path / "tree"
+    tree.mkdir()
+    mine = _fake_venv(tree, name="")
+    other = _fake_venv(tmp_path / "primary")
+    chosen, out = _resolve(tmp_path, tree, tmp_path / "primary")
+    assert chosen == str(mine), out
+    assert str(other) not in out, "the primary was read even though this tree answered"
+
+
+def test_DEX_PYTHON_is_read_when_the_tree_carries_no_venv(tmp_path):
+    """Candidate 3, the named override. Same shape as $DEX_BIOME on the JS side."""
+    tree = tmp_path / "tree"
+    tree.mkdir()
+    named = _fake_venv(tmp_path / "named", name="")
+    chosen, out = _resolve(tmp_path, tree, tmp_path / "primary", DEX_PYTHON=str(named))
+    assert chosen == str(named), out
+
+
+def test_a_WORKTREE_reaches_the_PRIMARY_checkout_s_venv_with_no_env_var(tmp_path):
+    """🔴 THE DEFECT CI-2 CLOSES. This is the state of 27 of the rig's 28 trees: no `.venv`, no
+    override, and before this the interpreter was `python3`, which carries none of the gate's tools."""
+    tree = tmp_path / "wt-something-hrn"
+    tree.mkdir()
+    primary = tmp_path / "primary"
+    pinned = _fake_venv(primary)
+    chosen, out = _resolve(tmp_path, tree, primary)
+    assert chosen == str(pinned), out
+    assert "python3" not in chosen
+
+
+def test_an_UNRESOLVED_search_falls_back_to_python3_and_says_what_it_read(tmp_path):
+    """∅ — the resolver never invents a path. With no candidate executable the answer is the PATH
+    interpreter, and the preflight refuses it; the searched list is what makes that checkable."""
+    tree = tmp_path / "tree"
+    tree.mkdir()
+    chosen, out = _resolve(tmp_path, tree, tmp_path / "nowhere")
+    assert chosen == "python3", out
+    assert str(tree / ".venv" / "bin" / "python") in out and "(absent)" in out
+    assert str(tmp_path / "nowhere" / "capture-host" / ".venv" / "bin" / "python") in out
+
+
+def test_a_NON_EXECUTABLE_venv_path_is_absent_not_chosen(tmp_path):
+    """A file at the path is not an interpreter. `-x`, never `-e`: a venv half-created by an
+    interrupted `python -m venv` leaves the file and no exec bit."""
+    tree = tmp_path / "tree"
+    bins = tree / ".venv" / "bin"
+    bins.mkdir(parents=True)
+    (bins / "python").write_text("not executable")
+    chosen, out = _resolve(tmp_path, tree, tmp_path / "nowhere")
+    assert chosen == "python3", out
+    assert "(absent)" in out
+
+
+def test_PYTHON_handed_in_SKIPS_the_search_entirely(tmp_path):
+    """Candidate 0. The explicit hand wins, and the search must not run — reading three paths to
+    discard them is how a derivation quietly overrides an operator."""
+    env = dict(os.environ)
+    env["PYTHON"] = "/usr/bin/python3"
+    p = subprocess.run([CHECK, "--resolve-interpreter"], env=env, capture_output=True, text=True, timeout=60)
+    assert p.returncode == 0, p.stdout + p.stderr
+    assert "interpreter: /usr/bin/python3" in p.stdout
+    assert "PYTHON was handed in" in p.stdout
+
+
+def test_the_probe_runs_NO_GATE(tmp_path):
+    """The flag exists for the tests and for an operator reading a refusal. A probe that ran a gate
+    would be an eleven-minute question."""
+    env, log = _sandbox(tmp_path)
+    p = subprocess.run([CHECK, "--resolve-interpreter"], env=env, capture_output=True, text=True, timeout=60)
+    assert p.returncode == 0, p.stdout + p.stderr
+    assert not log.exists() or log.read_text().strip() == "", log.read_text()
+
+
+def test_the_REFUSAL_names_every_candidate_it_read(tmp_path):
+    """The refusal used to print one hardcoded suggestion under $HOME. An operator could not tell
+    whether the resolver had looked at the primary checkout at all."""
+    env, _ = _sandbox(tmp_path, ruff_mod=False)
+    env["DEX_PYTHON"] = env.pop("PYTHON")  # the same stub, reached by the named override
+    p = subprocess.run([CHECK], env=env, capture_output=True, text=True, timeout=120)
+    assert p.returncode == 2, p.stdout + p.stderr
+    assert "candidates read:" in p.stdout
+    assert env["DEX_PYTHON"] in p.stdout, "the refusal hid the candidate it chose"
+    assert "← chosen" in p.stdout
+
+
 # ── CI PARITY: every blocking leg of check.sh has a step in the workflow ───────────────────────────
 # CI does not run check.sh — it replicates each leg as its own step, and the pytest step's own note
 # says why the bound is therefore written twice. What nothing watched is the SET. `run_gate` is the one
