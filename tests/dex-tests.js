@@ -80800,6 +80800,67 @@
       T.eq('control — a night of one absence still reports that one token', nMixed.usageReason, 'no-pressure-channel');
     });
 
+    /* CX-R · row `2026-12-02-cpapdex-export-claims-a-usable-frame-for-a-night-with-no-record`
+       (Shrike ABS-cpapdex-export A4, A5; Kestrel #12396). The export hashed a frame it called usable
+       for a night whose only session read 0 records, counted that session, and called its file whole. */
+    group(
+      'CPAPDex export — a night with no record read has no content identity, and its empty session counts as nothing (CX-R)',
+      'cpapdex-dsp · cpapdex-fusion · absence · export identity',
+      function (T) {
+        var D = env.CpapDsp;
+        var F = env.CpapFusion;
+        if (!D || typeof D.buildSessionFromEdf !== 'function' || typeof D._synthEdfSet !== 'function' || !F || typeof F.cpapBuildExport !== 'function') {
+          T.skip('CpapDsp + CpapFusion.cpapBuildExport', 'CPAPDex not co-loaded in this runner');
+          return;
+        }
+        var noRecord = function () {
+          var set = D._synthEdfSet({});
+          Object.keys(set).forEach(function (f) {
+            var file = set[f];
+            if (!file || !file.signals) return;
+            Object.keys(file.signals).forEach(function (k) {
+              file.signals[k].data = new Float32Array(0);
+            });
+            file.recordsRead = 0;
+            file.numRecords = 0;
+            file.truncated = false;
+          });
+          return set;
+        };
+        var sFull = D.buildSessionFromEdf(D._synthEdfSet({}), {});
+        var sEmpty = D.buildSessionFromEdf(noRecord(), {});
+        T.ok('the zero-record fixture builds a session that read 0 records', !!sEmpty && sEmpty.recordsRead === 0, sEmpty ? 'recordsRead=' + sEmpty.recordsRead : 'no session');
+        T.eq('∅ a file that carried no record is neither partial nor whole', sEmpty.truncated, null);
+        T.eq('CONTROL · a file that read its records keeps a boolean flag', sFull.truncated, false);
+
+        var exEmpty = F.cpapBuildExport(D.buildNight([sEmpty]));
+        T.eq('∅ a night whose only session read 0 records exports no content identity', exEmpty.recording.contentId, null);
+        T.eq('∅ …and counts no session that read a record', exEmpty.recording.sessionCount, 0);
+        T.eq('…while the session list still shows the empty session', exEmpty.recording.sessions.length, 1);
+        T.eq('∅ …and its row states the null flag, never false', exEmpty.recording.sessions[0].truncated, null);
+        T.eq('∅ the truncated-session tally does not count the null flag', exEmpty.quality.truncatedSessions, 0);
+
+        var exFull = F.cpapBuildExport(D.buildNight([sFull]));
+        var exMixed = F.cpapBuildExport(D.buildNight([sFull, sEmpty]));
+        T.ok(
+          'CONTROL · a night that read its records keeps a content identity',
+          typeof exFull.recording.contentId === 'string' && exFull.recording.contentId.length > 0,
+          String(exFull.recording.contentId)
+        );
+        T.eq('CONTROL · …and counts its one session', exFull.recording.sessionCount, 1);
+        T.ok(
+          'a night with one read and one empty session keeps an identity',
+          typeof exMixed.recording.contentId === 'string' && exMixed.recording.contentId.length > 0,
+          String(exMixed.recording.contentId)
+        );
+        T.eq('∅ …and counts only the session that read a record', exMixed.recording.sessionCount, 1);
+        T.eq('…while its session list holds both', exMixed.recording.sessions.length, 2);
+
+        var exStub = F.cpapBuildExport({ t0Ms: Date.UTC(2026, 5, 10, 22, 0), therapyHours: 6, sessions: [{ t0Ms: Date.UTC(2026, 5, 10, 22, 0), durMin: 360 }], nSessions: 1 });
+        T.eq('CONTROL · a session with no stated record count still counts, because an absent field is not 0', exStub.recording.sessionCount, 1);
+      }
+    );
+
     /* ════ A bare device-scored "Apnea" TEXT must reach residualAHI (DEEP-AUDIT-2026-07-22 §CPAPDex)
        ResMed AirSense writes a bare "Apnea"/"Apnoea" for an apnea its firmware could not type, and its
        own AHI counts these. `classifyAnnotation` mapped that text to a DISTINCT class 'Apnea', but
