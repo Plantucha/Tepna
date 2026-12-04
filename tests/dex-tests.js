@@ -4395,6 +4395,19 @@
       var zero0 = unit([acc(0, 1000, 0, 0), acc(1000, 1000, 0, 0), acc(2000, 1000, 0, 0)], 'mg');
       T.eq('a first stamp of 0 is a measured t0, not an absence', M.compute({ acc: zero0 }).t0Ms, 0);
 
+      /* 11b · SO-1 (Tern batch 157 S2) — a merged recording starts at its EARLIEST stream, in either slot. */
+      var lateRows = function (startMs) {
+        return unit(
+          mk(10, function (i) {
+            return acc(startMs + i * 1000, 1000, 0, 0);
+          }),
+          'mg'
+        );
+      };
+      T.eq('an arm file 60 s after the chest file leaves t0 on the chest start (batch 157 S2)', M.compute({ acc: lateRows(60000), chestAcc: lateRows(0) }).t0Ms, 0);
+      T.eq('CONTROL · an arm file that starts first keeps t0 on the arm start', M.compute({ acc: lateRows(0), chestAcc: lateRows(60000) }).t0Ms, 0);
+      T.eq('a lone chest stream anchors on its own start', M.compute({ chestAcc: lateRows(5000) }).t0Ms, 5000);
+
       /* 12 · streamBaseMs:901 — the device counter is anchored on the stream's FIRST stamp, including 0. */
       var anchored = unit(
         mk(20, function (i) {
@@ -132683,6 +132696,30 @@
               T.ok('ECGDex.compute(adapter frame) threw: ' + e.message, false);
             }
             if (eafe) T.ok('adapter ecg frame → ECGDex.compute → schema-valid ECGDex export', !!(eafe.schema && eafe.schema.node === 'ECGDex' && Array.isArray(eafe.ganglior_events)));
+            /* ∅ Tern batch 162 F2 — the rate's label crosses the adapter. A file whose [ns] and [ms]
+               counters are both blank gets the nominal 130 Hz from the parser, labelled `assumed`. The
+               frame branch of compute() used to relabel it `caller`, a claim nobody made. */
+            var blankLines = elines.map(function (l, k) {
+              if (!k) return l;
+              var c = l.split(';');
+              return c[0] + ';0;0;' + c[3];
+            });
+            var bfr = SA.runAdapter(ecgAd, blankLines.join('\n'), {});
+            T.ok('ANTI-VACUITY · the blank-counter H10 file still builds a usable frame', !!(bfr && bfr.usable), bfr && bfr.reason);
+            T.eq('the frame carries the parser label for a blank-counter file (batch 162 F2)', bfr && bfr.fsSource, 'assumed');
+            var bfe = null;
+            try {
+              bfe = bfr && bfr.usable ? ED2.compute(bfr) : null;
+            } catch (e) {
+              T.ok('ECGDex.compute(blank-counter frame) threw: ' + e.message, false);
+            }
+            T.eq('the export says the 130 Hz was ASSUMED, never `caller` (batch 162 F2)', bfe && bfe.recording && bfe.recording.timing && bfe.recording.timing.fsSource, 'assumed');
+            T.eq('…and keeps the rate it assumed', bfr && bfr.fs, 130);
+            T.ok(
+              'CONTROL · a file with a counter publishes a measured label',
+              !!(eafe && eafe.recording && /^(ns-counter|ms-step|ms-delta)$/.test(eafe.recording.timing && eafe.recording.timing.fsSource)),
+              JSON.stringify(eafe && eafe.recording && eafe.recording.timing && eafe.recording.timing.fsSource)
+            );
             // ── §9-style ROUTE-PRECEDENCE LOCK (PPGDEX-FOLLOWUPS §9 pattern): a *_ECG.txt header carries
             //   the same Phone/sensor-timestamp columns polar-rr matches at 0.6, so the ecg adapter MUST
             //   outrank it; and the device *_RR.txt must still go to an rr adapter (no ecg hijack). ──
