@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="c43c58e64fcb" data-compute-hash="84c09c381bb7">
+<html lang="en" data-manifest-hash="6db225ba00fe" data-compute-hash="3ac1a5f762f2">
 <head>
 <!--
   MotionDex.src.html — Tepna
@@ -12,7 +12,7 @@
 <!-- CSP: browser-enforces the no-network invariant. connect-src 'none' blocks every outbound request;
      script-src is STRICT ('self' + per-inline-script sha256, NO 'unsafe-inline'). MotionDex ships zero
      inline scripts (all init lives in motiondex-app.js), so the hash list is empty by construction. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+ZspdtfpRHZqJvxpHNcQlkB9DINur60NnfRF7gybVBY=' 'sha256-1Ix7ae98wayCQQabz5w/OhcBA2ljc7WD6lWvWNlmklY=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Rhj1IYU7V3cp/IDYKuvSshMo9QENnuWNeGmLLUjzq0s=' 'sha256-RjJLw6Mx8HZ3QqdNf1/wdxjZJhBU41B6eu2cDwGTXzY=' 'sha256-bgRDCcuPh7DwQ/r9URyYXMb2AXw4sRIULRDodNFlIko=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eT2g4kGB+h49Xs4A5ZSVW3x7q1Np+KR3n4sWSMbA4Jg=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-iit5DTBKrdDDUpgOcvT3DP4P1Ux7wpFqdF2zKV/rnBc=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-1Ix7ae98wayCQQabz5w/OhcBA2ljc7WD6lWvWNlmklY=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-Am0SIZ2feQxHD6Pq8WobtSWK4hqCSBMYEniMKNXqnXc=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Rhj1IYU7V3cp/IDYKuvSshMo9QENnuWNeGmLLUjzq0s=' 'sha256-RjJLw6Mx8HZ3QqdNf1/wdxjZJhBU41B6eu2cDwGTXzY=' 'sha256-bgRDCcuPh7DwQ/r9URyYXMb2AXw4sRIULRDodNFlIko=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eT2g4kGB+h49Xs4A5ZSVW3x7q1Np+KR3n4sWSMbA4Jg=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-iit5DTBKrdDDUpgOcvT3DP4P1Ux7wpFqdF2zKV/rnBc=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>MotionDex — Motion / IMU Analyzer · v3.5.0</title>
@@ -9547,12 +9547,30 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
     // fabricates stillness. `moving` is therefore TRI-STATE (true / false / null-for-no-coverage) and
     // uncovered epochs leave the immobileFrac denominator entirely.
     var seen = new Uint32Array(nE);
+    /* ∅ IM-2 · a constant-magnitude epoch. A device lying on a table reports one value for every row, so
+       its dynamic-g is ~0 and the epoch scored `moving:false`, immobile, from a span nobody wore it. A
+       WORN still wrist still shows sensor noise, so the test is the longest run of identical (x, y, z)
+       rows as a share of the epoch's rows, never the value 1 g. `runLen[e]` is the longest run so far
+       and `curRun` the run in progress. */
+    var runLen = new Uint32Array(nE);
+    var curRun = 0,
+      curIdx = -1,
+      px = null,
+      py = null,
+      pz = null;
     var MOVE_G = 0.02; // ~20 mg dynamic threshold
     for (i = 0; i < accRows.length; i++) {
       var s = relSecOf(accRows[i], t0Ms, baseMs);
       if (s == null || s < 0) continue;
       var idx = Math.min(nE - 1, Math.floor(s / epoch));
       seen[idx]++;
+      if (idx === curIdx && accRows[i].x === px && accRows[i].y === py && accRows[i].z === pz) curRun++;
+      else curRun = 1;
+      curIdx = idx;
+      px = accRows[i].x;
+      py = accRows[i].y;
+      pz = accRows[i].z;
+      if (curRun > runLen[idx]) runLen[idx] = curRun;
       var dyn = Math.abs(mags[i] - base[i]);
       if (dyn > MOVE_G) counts[idx] += dyn;
     }
@@ -9590,10 +9608,24 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
         for (var ee = Math.max(0, be0); ee <= Math.min(nE - 1, be1); ee++) blanked[ee] = 1;
       }
     }
+    /* The stream's own noise floor: the median, over the epochs that hold rows, of the longest-run share.
+       A stream whose epochs normally carry noise has a low median, and an epoch at or above
+       CONST_RUN_SHARE then stands out as the odd one. A stream that is flat in most epochs has no noise
+       to compare against (a coarse sensor, or a night off the wrist), so it flags nothing. */
+    var CONST_RUN_SHARE = 0.9,
+      CONST_REF_MAX = 0.5;
+    var runShare = [];
+    for (var re = 0; re < nE; re++) if (seen[re]) runShare.push(runLen[re] / seen[re]);
+    runShare.sort(function (a, b) {
+      return a - b;
+    });
+    var refShare = runShare.length ? runShare[Math.floor(runShare.length / 2)] : 1;
+    var constRefOk = refShare < CONST_REF_MAX;
     var epochs = [],
       immobile = 0,
       covered = 0,
       nLowCovEpochs = 0,
+      nConstEpochs = 0,
       total = 0;
     for (var e = 0; e < nE; e++) {
       var tEp = t0Ms != null ? t0Ms + e * epoch * 1000 : null;
@@ -9619,6 +9651,12 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
         epochs.push({ tStartMs: tEp, count: null, moving: null, reason: 'blanking-run' });
         continue;
       }
+      if (constRefOk && runLen[e] / seen[e] >= CONST_RUN_SHARE) {
+        // WORN-LOOKING noise is absent here: the device reported one value, so stillness is unmeasured.
+        nConstEpochs++;
+        epochs.push({ tStartMs: tEp, count: null, moving: null, reason: 'constant-magnitude' });
+        continue;
+      }
       covered++;
       var moving = counts[e] > 1.0; // counts are Σ dynamic-g in the 30 s epoch
       if (!moving) immobile++;
@@ -9636,6 +9674,7 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
       totalCounts: covered ? total : null,
       totalCountsReason: covered ? null : 'no-covered-epoch',
       lowCoverageEpochs: nLowCovEpochs,
+      constantMagnitudeEpochs: nConstEpochs,
       /* ── §∅ REFUSE-VS-ANNOTATE (CLAUDE.md §∅, owner ruling 2026-09-17) ──────────────────────
          "A DISCONTINUITY refuses; reduced COVERAGE annotates. The line is whether the window still
          describes ONE continuous stretch of signal."
@@ -11028,6 +11067,7 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
            blanked nothing, and `null` when no activity ran. */
         lowCoverageEpochs: summary.activity ? summary.activity.lowCoverageEpochs : null,
         blankedEpochs: summary.activity ? (summary.activity.blankedEpochs != null ? summary.activity.blankedEpochs : 0) : null,
+        constantMagnitudeEpochs: summary.activity ? summary.activity.constantMagnitudeEpochs : null,
         respRateBrpm: summary.effort ? summary.effort.rateBrpm : null,
         /* THE METHOD THAT PRODUCED THE RATE (residue `2026-09-02-motiondex-respratemethod-unexported`).
            The estimator has set `respRateMethod` since it shipped — and this reshape never named it, so

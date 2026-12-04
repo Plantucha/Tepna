@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="07edc4ac7137" data-compute-hash="bc109a011426">
+<html lang="en" data-manifest-hash="7e6957b6f82e" data-compute-hash="e49ad0a53f0e">
 <head>
 <!--
   HRVDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8PRBTa79fUaN2zhWDMHlkkyA9S3dSTeqfWILOdsEo0k=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-Pgh7FjRTAa6CkSumQLya2Xnx09XWNMlKf/0rGgRLUyA=' 'sha256-Rhj1IYU7V3cp/IDYKuvSshMo9QENnuWNeGmLLUjzq0s=' 'sha256-RjJLw6Mx8HZ3QqdNf1/wdxjZJhBU41B6eu2cDwGTXzY=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-ZlYaM9cclv5zE90AGKOfKXgbReHQI+VGbGKDwI7D+XI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-gHf8u9hxxJr9dtHBEPnnoNoGA5rwz9L14f7cEx2LAW0=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-jPx8Accg0YKQg0ukLjksFYKmwitPlubYrOwSsxLs9ZU=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-plM1EjGSSfEORYXpu3XIRtT3mSDc/tpIIqMRUZYN4KQ=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-tclHkNwg+2dKpRyJIzSZ7fW91m+OM+yo33xZjagY4Yc=' 'sha256-vl6tow0L7WsGiN4dVUarolrMpkD739GxIfw/7QK+aBs='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8PRBTa79fUaN2zhWDMHlkkyA9S3dSTeqfWILOdsEo0k=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-Rhj1IYU7V3cp/IDYKuvSshMo9QENnuWNeGmLLUjzq0s=' 'sha256-RjJLw6Mx8HZ3QqdNf1/wdxjZJhBU41B6eu2cDwGTXzY=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-ZlYaM9cclv5zE90AGKOfKXgbReHQI+VGbGKDwI7D+XI=' 'sha256-b2G3kvm7hg8fMRjcYEmqdDMghO86Eu4Ed+NUlW9kYRQ=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-jPx8Accg0YKQg0ukLjksFYKmwitPlubYrOwSsxLs9ZU=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-plM1EjGSSfEORYXpu3XIRtT3mSDc/tpIIqMRUZYN4KQ=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-tclHkNwg+2dKpRyJIzSZ7fW91m+OM+yo33xZjagY4Yc=' 'sha256-vl6tow0L7WsGiN4dVUarolrMpkD739GxIfw/7QK+aBs=' 'sha256-yTxmDqWZfXU6XS0SoOJ4IUdyEPQrO3jKfN/GWEFS+SM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>HRVDex — Heart Rate Variability Analyzer · v3.5.0</title>
@@ -12117,9 +12117,14 @@ body.light .topbar::after{ opacity:.25; }
   const HRV_VALUE_FIELDS = HRV_SEED_FIELDS.filter(function (k) {
     return HRV_SEAM_KEEP_FIELDS.indexOf(k) < 0;
   });
-  /* PRE-STATED AND CLOSED, like `HRV_PROV_REASONS` below: one term, because one fact refuses a
-     transcribed value. `null` is the other state and means the numbers stand. */
-  const HRV_VALUE_REASONS = ['clock-seam'];
+  /* PRE-STATED AND CLOSED, like `HRV_PROV_REASONS` below. `null` is the other state and means the
+     numbers stand. `clock-seam`: an upstream node recorded a seam inside the span. `zero-span`: the
+     upstream says its beats span no time, so its whole statistic family refused (ECGDex
+     `hrv.absentReason`). `upstream-refused`: the upstream named an absence in a term this node does
+     not know, so the row refuses without borrowing one of the two names above. HI-1 (Tern batch
+     173 F2): the import dropped `hrv.absentReason`, so a zero-span envelope and a night with no HRV
+     block wrote byte-identical exports. */
+  const HRV_VALUE_REASONS = ['clock-seam', 'zero-span', 'upstream-refused'];
 
   /* ── PROVENANCE FIELDS — NOT NUMBERS, SO NOT IN HRV_SEED_FIELDS (residue row
      `2026-11-06-hrvdex-drops-the-upstream-recording-validity-and-emits-none`) ──
@@ -12220,6 +12225,13 @@ body.light .topbar::after{ opacity:.25; }
     HRV_SEED_FIELDS.forEach((k) => {
       r[k] = typeof s[k] === 'number' && isFinite(s[k]) ? s[k] : null;
     });
+    /* ∅ HI-1 (Tern batch 173 F1): THE ROW CONTRACT MEETS THE INGEST RULE. Both ingests run the rate
+       through `rateOrNull` and the mean interval through `intervalOrNull`, but a seed stored before
+       those guards came back with `_hr: 0`. Measured: the bench printed "Resting HR 0 bpm" in the
+       good band, the export wrote `hr: 0`, and the `hrRest` baseline read a mean of 30 over [0, 60].
+       Every producer now meets one rule here, where each row is rebuilt. */
+    r._hr = rateOrNull(r._hr);
+    r._meanRR = intervalOrNull(r._meanRR);
     HRV_PROV_FIELDS.forEach((k) => {
       r[k] = s[k] == null ? null : s[k];
     });
@@ -12524,6 +12536,15 @@ body.light .topbar::after{ opacity:.25; }
       });
       seed._valueReason = 'clock-seam';
       // The seam answers for every null on the row, the pNN50 included: one reason per absence.
+      seed._pnn50Reason = null;
+    } else if (typeof hrv.absentReason === 'string' && hrv.absentReason) {
+      /* ∅ HI-1 (Tern batch 173 F2): THE UPSTREAM NAMED WHY ITS STATISTICS ARE ABSENT. Keep that name
+         beside the nulls, under the closed vocabulary. A term this node does not know refuses as
+         `upstream-refused`, never as one of the two facts it can state. */
+      HRV_VALUE_FIELDS.forEach(function (k) {
+        seed[k] = null;
+      });
+      seed._valueReason = hrv.absentReason === 'zero-span' ? 'zero-span' : 'upstream-refused';
       seed._pnn50Reason = null;
     }
     return seed;
@@ -14527,6 +14548,22 @@ function _hrvTallyLine(tally) {
     .join(', ');
 }
 
+/* ONE EXPLANATION PER REFUSAL REASON (HI-1). The alert said "a clock seam" for every refused row,
+   so a zero-span row would read as a seam. Each reason in the DSP's HRV_VALUE_REASONS gets its own
+   sentence, and a term outside the list gets a sentence that names no cause. */
+function _hrvRefusalWhy(refused) {
+  var why = {
+    'clock-seam': 'An upstream node recorded a clock seam inside the span, so this node published no value for that measurement.',
+    'zero-span': 'The upstream beats span no time, so the upstream refused every statistic and this node published none.',
+    'upstream-refused': 'The upstream named an absence in a term this node does not know, so this node published no value.'
+  };
+  var out = [];
+  Object.keys(refused || {}).forEach(function (k) {
+    var line = why[k] || 'This node refused the measurement under the reason ' + k + '.';
+    if (out.indexOf(line) < 0) out.push(line);
+  });
+  return out.join(' ');
+}
 function _hrvProvenanceAlerts(rows) {
   var all = Array.isArray(rows)
     ? rows.filter(function (r) {
@@ -14574,7 +14611,9 @@ function _hrvProvenanceAlerts(rows) {
         all.length +
         ' measurements refused</strong> — ' +
         _hrvTallyLine(refused) +
-        '. An upstream node recorded a clock seam inside the span, so this node published no value for that measurement. The blanks below are refusals, not an absent column.'
+        '. ' +
+        _hrvRefusalWhy(refused) +
+        ' The blanks below are refusals, not an absent column.'
     });
   if (nUnex)
     out.push({
