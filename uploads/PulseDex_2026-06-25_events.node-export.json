@@ -18,6 +18,7 @@
     "contentId": "e8350499a680",
     "startEpochMs": 1781128800000,
     "offsetMin": null,
+    "t0Source": null,
     "durationMin": 92,
     "clockSeamScan": {
       "scanned": true,
@@ -39,10 +40,20 @@
     },
     "artifactPct": 0,
     "nArtifact": 0,
+    "flatRuns": {
+      "minRun": 4,
+      "maxRun": 1,
+      "nRuns": 0,
+      "beats": 0,
+      "pct": 0
+    },
+    "repairedSec": 0,
+    "repairedMaxSec": 0,
     "nBlocked": null,
     "blockerColumnAbsent": null,
     "nCellUnread": null,
     "nAbsent": 0,
+    "nZero": 0,
     "spanMin": 92,
     "recordedMin": 92,
     "durationBasis": "envelope",
@@ -95,10 +106,14 @@
       "windowNote": "rmssd/sdnn/pnn50/hr/meanRR are WHOLE-RECORD. lnRMSSD is the representative 5-min epoch median on overnight recordings (short recs: whole-record) — the value HRV interpretation uses, so it is deliberately NOT ln(rmssd) above. DEEP-AUDIT-II §3.5. (ECGDex mirrors the opposite convention — its rmssd/sdnn/pnn50 are the epoch medians and it exports wholeRecordRMSSD alongside.)"
     },
     "frequency": {
-      "lf": 0,
-      "hf": 1,
-      "vlf": 0,
-      "lfhf": 0.207
+      "lf": 0.158,
+      "hf": 0.764,
+      "vlf": 0.0511,
+      "lfhf": 0.207,
+      "windows": 19,
+      "basis": "window-median",
+      "spanSec": 299.7,
+      "reason": null
     },
     "poincare": {
       "sd1": 30.27,
@@ -116,7 +131,9 @@
         "pnn50": 0,
         "meanRR": 900,
         "measuredSec": 300.6,
-        "beats": 334
+        "beats": 334,
+        "nReplaced": 0,
+        "replacedPct": 0
       },
       {
         "tMin": 5,
@@ -127,7 +144,9 @@
         "pnn50": 0,
         "meanRR": 899.9,
         "measuredSec": 299.7,
-        "beats": 333
+        "beats": 333,
+        "nReplaced": 0,
+        "replacedPct": 0
       },
       {
         "tMin": 10,
@@ -138,7 +157,9 @@
         "pnn50": 0,
         "meanRR": 900.1,
         "measuredSec": 299.7,
-        "beats": 333
+        "beats": 333,
+        "nReplaced": 0,
+        "replacedPct": 0
       },
       {
         "tMin": 15,
@@ -149,7 +170,9 @@
         "pnn50": 0,
         "meanRR": 900,
         "measuredSec": 300.6,
-        "beats": 334
+        "beats": 334,
+        "nReplaced": 0,
+        "replacedPct": 0
       },
       {
         "tMin": 20,
@@ -160,7 +183,9 @@
         "pnn50": 0,
         "meanRR": 899.9,
         "measuredSec": 299.7,
-        "beats": 333
+        "beats": 333,
+        "nReplaced": 0,
+        "replacedPct": 0
       },
       {
         "tMin": 25,
@@ -171,7 +196,9 @@
         "pnn50": 0,
         "meanRR": 900.1,
         "measuredSec": 299.7,
-        "beats": 333
+        "beats": 333,
+        "nReplaced": 0,
+        "replacedPct": 0
       },
       {
         "tMin": 30,
@@ -182,7 +209,9 @@
         "pnn50": 0,
         "meanRR": 850,
         "measuredSec": 300,
-        "beats": 353
+        "beats": 353,
+        "nReplaced": 0,
+        "replacedPct": 0
       },
       {
         "tMin": 35,
@@ -193,7 +222,9 @@
         "pnn50": 0,
         "meanRR": 900,
         "measuredSec": 300.6,
-        "beats": 334
+        "beats": 334,
+        "nReplaced": 0,
+        "replacedPct": 0
       },
       {
         "tMin": 40,
@@ -204,7 +235,9 @@
         "pnn50": 0,
         "meanRR": 900.1,
         "measuredSec": 299.7,
-        "beats": 333
+        "beats": 333,
+        "nReplaced": 0,
+        "replacedPct": 0
       },
       {
         "tMin": 45,
@@ -215,7 +248,9 @@
         "pnn50": 0,
         "meanRR": 899.9,
         "measuredSec": 299.7,
-        "beats": 333
+        "beats": 333,
+        "nReplaced": 0,
+        "replacedPct": 0
       },
       {
         "tMin": 50,
@@ -226,7 +261,9 @@
         "pnn50": 0,
         "meanRR": 900,
         "measuredSec": 300.6,
-        "beats": 334
+        "beats": 334,
+        "nReplaced": 0,
+        "replacedPct": 0
       },
       {
         "tMin": 55,
@@ -237,7 +274,9 @@
         "pnn50": 0,
         "meanRR": 900.1,
         "measuredSec": 299.7,
-        "beats": 333
+        "beats": 333,
+        "nReplaced": 0,
+        "replacedPct": 0
       },
       {
         "tMin": 60,
@@ -248,7 +287,9 @@
         "pnn50": 0,
         "meanRR": 899.9,
         "measuredSec": 299.7,
-        "beats": 333
+        "beats": 333,
+        "nReplaced": 0,
+        "replacedPct": 0
       },
       {
         "tMin": 65,
@@ -259,7 +300,9 @@
         "pnn50": 0,
         "meanRR": 900,
         "measuredSec": 300.6,
-        "beats": 334
+        "beats": 334,
+        "nReplaced": 0,
+        "replacedPct": 0
       },
       {
         "tMin": 70,
@@ -270,7 +313,9 @@
         "pnn50": 0,
         "meanRR": 900.1,
         "measuredSec": 299.7,
-        "beats": 333
+        "beats": 333,
+        "nReplaced": 0,
+        "replacedPct": 0
       },
       {
         "tMin": 75,
@@ -281,7 +326,9 @@
         "pnn50": 0,
         "meanRR": 899.9,
         "measuredSec": 299.7,
-        "beats": 333
+        "beats": 333,
+        "nReplaced": 0,
+        "replacedPct": 0
       },
       {
         "tMin": 80,
@@ -292,7 +339,9 @@
         "pnn50": 0,
         "meanRR": 900,
         "measuredSec": 300.6,
-        "beats": 334
+        "beats": 334,
+        "nReplaced": 0,
+        "replacedPct": 0
       },
       {
         "tMin": 85,
@@ -303,7 +352,9 @@
         "pnn50": 0,
         "meanRR": 900.1,
         "measuredSec": 299.7,
-        "beats": 333
+        "beats": 333,
+        "nReplaced": 0,
+        "replacedPct": 0
       },
       {
         "tMin": 90,
@@ -314,7 +365,9 @@
         "pnn50": 0,
         "meanRR": 899.8,
         "measuredSec": 119.7,
-        "beats": 133
+        "beats": 133,
+        "nReplaced": 0,
+        "replacedPct": 0
       }
     ]
   },
@@ -323,8 +376,8 @@
     "hrvScore": 52,
     "energy": 32,
     "focus": 31,
-    "snsBal": 0,
-    "psnsBal": null
+    "snsBal": 0.207,
+    "psnsBal": 4.835
   },
   "ganglior_events": [
     {

@@ -15,6 +15,7 @@
     "contentId": "a1610b5737c2",
     "startEpochMs": 1781383489944,
     "offsetMin": null,
+    "t0Source": null,
     "durationMin": 7.3,
     "clockSeamScan": {
       "scanned": true,
@@ -41,10 +42,20 @@
     },
     "artifactPct": 0.37,
     "nArtifact": 2,
+    "flatRuns": {
+      "minRun": 4,
+      "maxRun": 2,
+      "nRuns": 0,
+      "beats": 0,
+      "pct": 0
+    },
+    "repairedSec": 1.5,
+    "repairedMaxSec": 1,
     "nBlocked": null,
     "blockerColumnAbsent": null,
     "nCellUnread": null,
     "nAbsent": 0,
+    "nZero": 0,
     "spanMin": 7.3,
     "recordedMin": 7.3,
     "durationBasis": "envelope",
@@ -100,7 +111,11 @@
       "lf": 601,
       "hf": 328,
       "vlf": 3362,
-      "lfhf": 1.832
+      "lfhf": 1.832,
+      "windows": 1,
+      "basis": "whole-record",
+      "spanSec": 439,
+      "reason": null
     },
     "poincare": {
       "sd1": 18.75,
