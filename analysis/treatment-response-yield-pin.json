@@ -32,7 +32,7 @@
       "kernel-constants.js": "0050ad3f9dc7",
       "clock.js": "ec45b7c6d1df",
       "clock-seam.js": "2f0de1c7c5c7",
-      "pulsedex-dsp.js": "0fe9c8289eb5"
+      "pulsedex-dsp.js": "235748dced64"
     }
   },
   "yield": {
@@ -634,11 +634,18 @@
       "old": "d96aedc673cf",
       "new": "0fe9c8289eb5",
       "reason": "Tern batch 105 A1 and A5, RC-1 (Kestrel #11915): `parseRRInput` takes the bare-number road only for a text with fewer than two delimited rows, and names an empty interval column `rr-column-empty`; `classifyRecording` gives `spot`, not `morning`, for a null hour. The paper-scale re-cut left the counts as they were (233 tx / 239 flat from 900 / 900 candidates)."
+    },
+    {
+      "date": "2026-12-04",
+      "file": "pulsedex-dsp.js",
+      "old": "0fe9c8289eb5",
+      "new": "235748dced64",
+      "reason": "PR-1 (Tern batch 69 A1): pdClockCross and pdDropVerdict hold the three drop-lane detectors, and pdComputeResult reads one verdict from them instead of deriving the same three results inline. The export road computes exactly what it computed before. THE COUNTS DID NOT CHANGE: the paper-scale re-cut (analysis-rerun.mjs --only treatment-response-analysis.html --paper-scale) left every pinned yield as it was, and only the digest moved. Re-cut after the rebase over RC-1: 233 tx / 239 flat from 900 / 900 candidates, as before."
     }
   ],
-  "measuredAt": "2026-12-04T09:49:32.701Z",
+  "measuredAt": "2026-12-04T10:10:46.650Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "5c659f6e2"
+    "commit": "ee1c28bb6"
   }
 }

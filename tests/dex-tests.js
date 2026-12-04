@@ -5042,10 +5042,20 @@
         return;
       }
 
+      /* Tern batch 69 A1 moved all three instruments — the distribution scan, the two-clock
+         cross-check and the recorded-sidecar read — into `pdDropVerdict` in `pulsedex-dsp.js`, and
+         both roads call that one body. So the pin is no longer "the app reads the same field": it is
+         that the app road builds NO verdict of its own. The bound lives with the body that uses it,
+         which is why `PD_RESYNC_BOUND_MS` must stay absent from the app source. */
       T.ok(
-        'the app road reads the `refuses` field of the verdict it already builds, rather than a second detector',
-        /_pdSeam\.refuses/.test(app) && /_pdSeam\.refuses/.test(dsp) && !/PD_RESYNC_BOUND_MS/.test(app),
-        'the app road either ignores the field or invented its own bound'
+        'the app road takes its refusal from the one verdict body, and keeps no detector of its own',
+        /const _drop = pdDropVerdict\(/.test(app) &&
+          /const _drop = pdDropVerdict\(/.test(dsp) &&
+          /_pdRefuses = _drop\.refuses/.test(app) &&
+          /_pdRefuses = _drop\.refuses/.test(dsp) &&
+          !/PD_RESYNC_BOUND_MS/.test(app) &&
+          !/seamScan\(/.test(app),
+        'the app road either ignores the verdict or invented a second detector'
       );
       T.ok(
         'the whole-record trio refuses on that read',
@@ -5059,13 +5069,23 @@
          the compute math, so a refusal wired on one side only is the shape this group exists to catch
          (residue `2026-11-06-the-pulsedex-app-road-publishes-whole-record-variability-over-a-seam`). */
       T.ok(
-        'and names the SAME reasons the export road names',
-        /hrvReason: _pdSeam\.refuses \? 'clock-seam' : _ectopicRun \? 'ectopic-run' : null/.test(app) && /'clock-seam'/.test(dsp) && /'ectopic-run'/.test(dsp),
-        'the two roads disagree on the reason string'
+        'and names the SAME reasons the export road names, because one body writes the name',
+        /hrvReason: _drop\.reason/.test(app) &&
+          /hrvReason: _drop\.reason/.test(dsp) &&
+          /'clock-seam'/.test(dsp) &&
+          /'record-discontinuous'/.test(dsp) &&
+          /'ectopic-run'/.test(dsp) &&
+          !/'clock-seam'/.test(app),
+        'a road names a reason of its own rather than reading the verdict'
       );
       T.ok(
         'the ectopic-run refusal is wired on BOTH roads, not only the export one',
-        /_ectopicRun = !!clean\.runRefuses/.test(app) && /_ectopicRun = !!cleanR\.runRefuses/.test(dsp) && /\|\| _ectopicRun/.test(app) && /\|\| _ectopicRun/.test(dsp),
+        /runRefuses: clean\.runRefuses/.test(app) &&
+          /runRefuses: cleanR\.runRefuses/.test(dsp) &&
+          /_ectopicRun = _drop\.ectopicRun/.test(app) &&
+          /_ectopicRun = _drop\.ectopicRun/.test(dsp) &&
+          /ectopicRun = !!opts\.runRefuses/.test(dsp) &&
+          /ectopicRun \? 'ectopic-run'/.test(dsp),
         'one road still publishes whole-record variability over a run that filled the median pool'
       );
       /* PU-2. The epoch grid is built by ONE function, which both roads call, so the window fix needs
@@ -5114,6 +5134,94 @@
         /_noScore/.test(ovw) && /not one continuous stretch/.test(ovw),
         'the readiness hero still renders a score over a refused record'
       );
+    });
+    /* ── TERN BATCH 69 A1 · THE DROP LANE RUNS EVERY DETECTOR, ON BOTH ROADS ─────────────────────
+       The defect: `pulsedex-app.js` read the recorded-seam sidecar ALONE. It ran no distribution
+       scan over the stamp column and no two-clock cross-check, and it handed `windowAnalysis` a null
+       scan, so a planted step or a hole the export road refused published whole-record variability
+       on the browser road. The decision (Tern) was that the drop lane uses the DSP's own detectors
+       and the app keeps no second copy, so all three instruments now compose in `pdDropVerdict` and
+       both roads call that body. The group above pins the WIRING in source, because `calculate()`
+       reads the DOM and the suite cannot drive it. THIS group drives the shared body directly, so
+       the refusal both roads now take is a measured known answer rather than a regex. */
+    group('∅ PulseDex drop lane — one verdict from three detectors (Tern batch 69 A1)', 'pulsedex-dsp · absence · clock-seam', function (T) {
+      var P = (env.PulseDex && env.PulseDex._bare) || null;
+      if (!P || typeof P.pdDropVerdict !== 'function') {
+        T.skip('PulseDex._bare.pdDropVerdict exposed', 'PulseDex not co-loaded in this runner');
+        return;
+      }
+      /* A physiological record whose RR values never leave range, so every refusal below comes from
+         the CLOCK and not from the values — the form the seam group above names as the only one
+         `artifactClean` cannot smooth away. */
+      var rr = [];
+      for (var i = 0; i < 120; i++) rr.push(900 + 40 * Math.sin(i / 5));
+      var t0 = Date.UTC(2026, 5, 10, 22, 0, 0);
+      // `stepMs` is signed and applied at beat 60: negative is a back-step, positive is a hole.
+      var stamps = function (stepMs) {
+        var ts = [t0];
+        for (var j = 0; j < rr.length - 1; j++) ts.push(ts[j] + rr[j] + (j === 59 ? stepMs || 0 : 0));
+        return ts;
+      };
+
+      // ── CONTROL: one continuous stretch, two clocks that agree ──
+      var ok = P.pdDropVerdict(rr, stamps(0), {}, {});
+      T.eq('CONTROL · a continuous record refuses nothing', ok.refuses, false);
+      T.eq('CONTROL · …and names no reason', ok.reason, null);
+      T.eq('CONTROL · the two-clock cross-check RAN (there is a second clock to read)', ok.cross.examined, true);
+      T.eq('CONTROL · …and found no step', ok.cross.seamN, 0);
+      T.eq('CONTROL · …and no hole', ok.cross.gapN, 0);
+      T.eq('CONTROL · the distribution scan ran too, and says so', ok.summary.scanned, true);
+      T.eq('CONTROL · the window scan is the scan itself when nothing was placed', ok.windowScan === ok.scan, true);
+
+      // ── THE STEP: the host clock goes BACKWARD five minutes mid-record ──
+      var back = P.pdDropVerdict(rr, stamps(-300000), {}, {});
+      T.eq('a 5-min back-step is counted by the cross-check', back.cross.seamN, 1);
+      T.eq('…the verdict calls it a clock seam', back.clockSeam, true);
+      T.eq('…and REFUSES the whole-record family', back.refuses, true);
+      T.eq('…under the seam name, the one the export road published before this change', back.reason, 'clock-seam');
+
+      // ── THE HOLE: 21 h forward, past the 20 h limit ──
+      var split = P.pdDropVerdict(rr, stamps(21 * 3600 * 1000), {}, {});
+      T.eq('a 21 h forward hole is counted as a hole, not a seam', split.cross.gapN, 1);
+      T.eq('…and it is not attributed to a step', split.clockSeam, false);
+      T.eq('…the record is no longer one stretch of signal', split.recordSplit, true);
+      T.eq('…so it refuses under its OWN name', split.reason, 'record-discontinuous');
+      T.ok('…and the limit it failed travels with the verdict', split.cross.limitMs === 20 * 3600 * 1000, 'limitMs reads ' + split.cross.limitMs);
+
+      // ── REDUCED COVERAGE, NOT A DISCONTINUITY (owner ruling 2026-09-17) ──
+      var dropout = P.pdDropVerdict(rr, stamps(300000), {}, {});
+      T.eq('a 5-min dropout is counted', dropout.cross.gapN, 1);
+      T.eq('…but a dropout does not split the record', dropout.recordSplit, false);
+      T.eq('…so the metrics survive it', dropout.refuses, false);
+      T.eq('…and no reason is invented for a record that kept its signal', dropout.reason, null);
+
+      // ── NO SECOND CLOCK: the cross-check cannot look, and says so instead of passing ──
+      var bare = P.pdDropVerdict(rr, [], {}, {});
+      T.eq('with no stamp column the cross-check did not examine anything', bare.cross.examined, false);
+      T.eq('…it counts no steps, because it read none', bare.cross.seamN, 0);
+      T.eq('…the scan reports that it did not scan', bare.summary.scanned, false);
+      T.ok('…and NAMES why rather than leaving the reason null', typeof bare.summary.reason === 'string' && bare.summary.reason.length > 0, 'reason reads ' + bare.summary.reason);
+      T.eq('…and an unexamined record is not a refused one', bare.refuses, false);
+
+      // ── THE THIRD INSTRUMENT: the run the cleaner could not repair ──
+      var run = P.pdDropVerdict(rr, stamps(0), {}, { runRefuses: true });
+      T.eq('a contaminated correction refuses on this road too', run.refuses, true);
+      T.eq('…under the run name', run.reason, 'ectopic-run');
+      var both = P.pdDropVerdict(rr, stamps(-300000), {}, { runRefuses: true });
+      T.eq('a seam and a run together read as the SEAM — one order, both roads', both.reason, 'clock-seam');
+
+      // ── THE SIDECAR: the seam the box recorded, which neither detector above can see ──
+      var sideTs = stamps(0);
+      var side = P.pdDropVerdict(rr, sideTs, { _recordedSeams: [{ tMs: sideTs[60] }] }, {});
+      T.eq('a placed recorded seam is read', side.seam.placed, 1);
+      T.eq('…it refuses, exactly as a detected step does', side.refuses, true);
+      T.eq('…under the same name', side.reason, 'clock-seam');
+      T.ok(
+        '…and it reaches the 5-min windows, which is what the app road handed a null scan before',
+        side.windowScan !== side.scan && side.windowScan.seams.length === 1,
+        'windowScan seams: ' + JSON.stringify(side.windowScan && side.windowScan.seams)
+      );
+      T.eq('…while the exported scan still reports what the tripwire itself saw', side.scan.seams.length, 0);
     });
 
     /* ── THE REST OF THE SAME SWEEP ────────────────────────────────────────────────────────────────
