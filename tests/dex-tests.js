@@ -3300,6 +3300,205 @@
       }
     );
 
+    /* ══ Tern batch 180 (189 A1 · 189 A2) — COVERAGE IS MASK-ON TIME, AND A TIER NEEDS EXPOSURE ══
+       Two defects with one root: a span that nobody stated, or that was stated as the WALL span of the
+       record. 189 A2 — `ahiByHourBuckets` read coverage from each session's `t0Ms`/`endMs`, so a
+       mask-off stretch INSIDE one session drew as a covered therapy hour, and the session row printed
+       nothing about it. 189 A1 — the hero graded a rate with no exposure beside it: four events over
+       ten mask-on minutes read "Poorly controlled", and the same four over eight hours read
+       "Well-controlled". The number stays in both folds, because reduced coverage ANNOTATES (owner
+       ruling 2026-09-17); what moves is that the span is now stated, and the TIER is withheld below
+       the same 4 h adherence floor the card already applies to usage. */
+    group(
+      'CPAPDex coverage and the withheld tier — mask-on runs, a session mask-off stretch and the 4 h floor (Tern batch 180, 189 A1/A2)',
+      'cpapdex-dsp · cpapdex-render · §∅ · known-answer',
+      function (T) {
+        var CR = env.CpapRender;
+        var C = env.CpapDsp || env.CPAPDex;
+        if (!CR || typeof CR.ahiByHourBuckets !== 'function' || typeof CR.renderNight !== 'function' || typeof CR.sessionsCard !== 'function') {
+          T.skip(
+            'CpapRender ahiByHourBuckets + renderNight + sessionsCard wired',
+            'Node-lane only (run-tests.mjs executes *-render.js headless); the browser lane runs render in iframe rigs so it SKIPs'
+          );
+          return;
+        }
+        var H = 3600000;
+        var T0 = Date.UTC(2026, 5, 12, 22, 0, 0);
+
+        /* ── 189 A2 · the hourly coverage ───────────────────────────────────────────────────────────
+         ONE session, four wall hours, and the mask on for the first hour and the last one only. The
+         night did run four hours, so the AXIS must stay at four — an hour with no therapy has to
+         exist to be drawn as unmeasured. What moves is `coveredMin`: the two middle hours carried no
+         mask-on sample, and before this fold they read as 60 covered minutes each. */
+        var nightRuns = {
+          t0Ms: T0,
+          therapyHours: 4,
+          nSessions: 1,
+          metrics: {},
+          sessions: [
+            {
+              t0Ms: T0,
+              endMs: T0 + 4 * H,
+              maskOnSpans: [
+                { a: T0, b: T0 + H },
+                { a: T0 + 3 * H, b: T0 + 4 * H }
+              ],
+              events: []
+            }
+          ]
+        };
+        var BR = CR.ahiByHourBuckets(nightRuns);
+        T.eq('189 A2 · the covered minutes follow the mask-on runs, so the two mask-off hours read 0', JSON.stringify(BR.coveredMin), '[60,0,0,60]');
+        T.eq('189 A2 · …and the basis names the runs as the source', BR.coverageBasis, 'mask-on-runs');
+        T.eq('189 A2 · the AXIS keeps the wall span — 4 hours, two of them uncovered', BR.hours, 4);
+        T.eq('189 A2 · …and the axis basis is unchanged by the coverage fold', BR.axisBasis, 'session-span');
+
+        /* the same night with no runs stated: the session span answers, as it did before. The codegen
+         road's span IS its mask-on time (`durMin` comes from `usageHours`), so this arm is that
+         road's own measurement and not a fallback guess. */
+        var noRuns = { t0Ms: T0, therapyHours: 4, nSessions: 1, metrics: {}, sessions: [{ t0Ms: T0, endMs: T0 + 4 * H, events: [] }] };
+        var BN = CR.ahiByHourBuckets(noRuns);
+        T.eq('189 A2 · a session that states no runs keeps the span as its coverage', JSON.stringify(BN.coveredMin), '[60,60,60,60]');
+        T.eq('189 A2 · …and the basis says so', BN.coverageBasis, 'session-span');
+        /* an EMPTY run list is not a stated run list: a session whose mask never came on falls to the
+         span arm, exactly as an absent key does. `runs.length` is the guard, not `runs != null`. */
+        var emptyRuns = { t0Ms: T0, therapyHours: 4, nSessions: 1, metrics: {}, sessions: [{ t0Ms: T0, endMs: T0 + 4 * H, maskOnSpans: [], events: [] }] };
+        T.eq('189 A2 · an empty run list falls to the session span rather than painting the night uncovered', CR.ahiByHourBuckets(emptyRuns).coverageBasis, 'session-span');
+        /* ∅ no anchor and no stated end ⇒ coverage is UNKNOWN, and the basis is null rather than a
+         name for a measurement nobody made. */
+        T.eq(
+          '189 A2 · a night with no stated end names no coverage basis at all',
+          CR.ahiByHourBuckets({ t0Ms: T0, therapyHours: 2, metrics: {}, sessions: [{ t0Ms: T0, events: [] }] }).coverageBasis,
+          null
+        );
+        T.eq(
+          '189 A2 · …and its covered minutes stay absent, never zero-filled',
+          CR.ahiByHourBuckets({ t0Ms: T0, therapyHours: 2, metrics: {}, sessions: [{ t0Ms: T0, events: [] }] }).coveredMin,
+          null
+        );
+
+        /* ── 189 A2 · the session row states its own mask-off minutes ───────────────────────────────
+         `offMaskGaps` models the gaps BETWEEN sessions only, so a four-hour session with one hour of
+         mask-off time printed nothing at all about it. */
+        var rowHtml = CR.sessionsCard({ t0Ms: T0, sessions: [{ t0Ms: T0, endMs: T0 + 4 * H, durMin: 240, maskOffMin: 62.5, metrics: {} }], offMaskGaps: [] });
+        T.ok('189 A2 · the session row names the mask-off minutes inside its own span', /⟂ mask off 62\.5 min inside this session/.test(rowHtml));
+        var quietHtml = CR.sessionsCard({ t0Ms: T0, sessions: [{ t0Ms: T0, endMs: T0 + 4 * H, durMin: 240, maskOffMin: null, metrics: {} }], offMaskGaps: [] });
+        T.ok('189 A2 · …and a session with no measured mask-off time draws no such line', !/mask off/.test(quietHtml));
+
+        /* ── 189 A1 · the tile names the span the rate was measured over ────────────────────────────── */
+        var kpiSub = function (html) {
+          var m = /<div class="kpi-val [^"]*">[^<]*<span class="kpi-u">\/hr<\/span><\/div><div class="kpi-label">[^<]*<\/div><div class="kpi-sub">([^<]*)</.exec(html);
+          return m ? m[1] : 'NONE';
+        };
+        T.eq(
+          '189 A1 · the AHI tile sub states the mask-on hours the rate was divided by',
+          kpiSub(CR.renderKPIs({ metrics: { residualAHI: 24, usageHours: 0.17 }, therapyHours: 6, t0Ms: T0, sessions: [] })),
+          'device-scored over 0.17 h mask-on'
+        );
+        T.eq(
+          '189 A1 · …the same four events over eight hours read a different span, not the same sub',
+          kpiSub(CR.renderKPIs({ metrics: { residualAHI: 0.5, usageHours: 8 }, therapyHours: 8, t0Ms: T0, sessions: [] })),
+          'device-scored over 8.00 h mask-on'
+        );
+        T.eq(
+          '189 A1 · an unstated mask-on span says so rather than printing a bare label',
+          kpiSub(CR.renderKPIs({ metrics: { residualAHI: 24, usageHours: null }, therapyHours: 6, t0Ms: T0, sessions: [] })),
+          'device-scored · mask-on span unstated'
+        );
+        /* when the NODE refused the rate it already states its own token, and that token is the honest
+         sub — a span sentence under an absent number would explain the wrong absence. */
+        T.eq(
+          '189 A1 · a refused rate keeps the node token as the sub',
+          kpiSub(CR.renderKPIs({ metrics: { residualAHI: null, residualAHIReason: 'no-event-annotation-lane', usageHours: 8 }, therapyHours: 8, t0Ms: T0, sessions: [] })),
+          'no-event-annotation-lane'
+        );
+
+        /* ── 189 A1 · the hero withholds the TIER below the 4 h floor ───────────────────────────────
+         The P1 span table: one AHI of 20, five mask-on spans. The floor is the same inclusive `>= 4`
+         the compliance chip and the clinical summary each apply, so 4 h scores and 3.99 h does not. */
+        var heroH = function (hours) {
+          return CR.renderNight({ metrics: { residualAHI: 20, usageHours: hours }, therapyHours: 6, nSessions: 1, t0Ms: 0 });
+        };
+        var tierOf = function (html) {
+          var m = /<div class="readiness-tier">([^·<]*)/.exec(html);
+          return m ? m[1].trim() : 'NONE';
+        };
+        T.eq('189 A1 · 0.17 h of mask-on time scores no control tier', tierOf(heroH(0.17)), 'Control not scored');
+        T.eq('189 A1 · 2 h scores none either', tierOf(heroH(2)), 'Control not scored');
+        T.eq('189 A1 · 3.99 h is still below the floor', tierOf(heroH(3.99)), 'Control not scored');
+        T.eq('189 A1 · exactly 4 h scores — the floor is inclusive, as the compliance chip is', tierOf(heroH(4)), 'Poorly controlled');
+        T.eq('189 A1 · 8 h scores unchanged', tierOf(heroH(8)), 'Poorly controlled');
+        T.eq('189 A1 · an unstated span scores no tier', tierOf(heroH(null)), 'Control not scored');
+        /* the NUMBER stays — reduced coverage annotates. A withheld tier that also dropped the rate
+         would answer the coverage question by deleting the measurement. */
+        T.ok('189 A1 · the withheld tier still prints the rate and the span it was measured over', /Residual AHI reads 20\.0\/hr over 0\.17 h of mask-on time/.test(heroH(0.17)));
+        T.ok('189 A1 · …and an unstated span says that in words rather than printing a number', /over a mask-on span this night never stated/.test(heroH(null)));
+        T.ok('189 A1 · the withheld tier never claims the controlled range or asks for a pressure review', !/controlled range/.test(heroH(2)) && !/pressure\/fit review is warranted/.test(heroH(2)));
+        /* an ABSENT AHI keeps its own verdict: the span arm sits BELOW it, so a night with no events
+         parsed does not read as a coverage problem. */
+        T.eq(
+          '189 A1 · an absent rate still reads "AHI unavailable", not "Control not scored"',
+          tierOf(CR.renderNight({ metrics: { residualAHI: null, usageHours: 0.1 }, therapyHours: 6, nSessions: 1, t0Ms: 0 })),
+          'AHI unavailable'
+        );
+
+        /* ── 189 A2 · the DSP writes the runs and the mask-off minutes ───────────────────────────────
+         A 600 s record at 0.5 Hz with the pressure lane on for cells 0–99, OFF for 100–199 and on
+         again for 200–299: one mask-off stretch in the MIDDLE, which is the shape the wall span hid.
+         A run is CLOSED at its last mask-on sample, so the first run ends at cell 99 (198 s) and not
+         at cell 100 — that is the measurement, not a rounding choice. */
+        if (!C || typeof C.buildSessionFromEdf !== 'function') {
+          T.skip('the CPAPDex DSP executes in this lane', 'env.CpapDsp absent');
+          return;
+        }
+        var press = Array.from({ length: 300 }, function (_z, i) {
+          return i < 100 || i >= 200 ? 10 : 0;
+        });
+        var sess = C.buildSessionFromEdf(
+          {
+            PLD: {
+              clock: { t0Ms: T0 },
+              recordsRead: 10,
+              recDurSec: 60,
+              numRecords: 10,
+              truncated: false,
+              signals: {
+                'Press.2s': { data: Float32Array.from(press), fs: 0.5, dim: 'cmH2O', calibrated: true, _scale: 1, physMin: null, physMax: null, _spr: 30 }
+              }
+            }
+          },
+          { fname: 'A2' }
+        );
+        T.eq('189 A2 · the session states two mask-on runs, not one covered span', (sess.maskOnSpans || []).length, 2);
+        T.eq('189 A2 · the first run spans cells 0–99 at 0.5 Hz — 198 s, closed at its last mask-on sample', JSON.stringify(sess.maskOnSpans[0]), JSON.stringify({ a: T0, b: T0 + 198000 }));
+        T.eq('189 A2 · the second run starts at cell 200 and ends at cell 299', JSON.stringify(sess.maskOnSpans[1]), JSON.stringify({ a: T0 + 400000, b: T0 + 598000 }));
+        T.eq('189 A2 · the wall span is the whole 600 s record, as it was', sess.durMin, 10);
+        T.eq('189 A2 · the mask-on hours pool the 200 on-cells only', sess.usageHours, 0.111);
+        T.eq('189 A2 · …so the session states 3.3 min of mask-off time inside its own span', sess.maskOffMin, 3.3);
+        /* ∅ either side absent ⇒ the figure is absent. A record with no readable duration cannot state
+         a mask-off share of it, and `null - x` would publish a confident 0. */
+        var noDur = C.buildSessionFromEdf(
+          {
+            PLD: {
+              clock: { t0Ms: T0 },
+              recordsRead: 0,
+              recDurSec: null,
+              numRecords: 0,
+              truncated: false,
+              signals: {
+                'Press.2s': { data: Float32Array.from([10, 10]), fs: 0.5, dim: 'cmH2O', calibrated: true, _scale: 1, physMin: null, physMax: null, _spr: 30 }
+              }
+            }
+          },
+          { fname: 'A2b' }
+        );
+        T.eq('189 A2 · a record with no readable duration states no mask-off minutes', noDur.maskOffMin, null);
+        /* the runs survive a session the night then places: `ahiByHourBuckets` reads the same key the
+         DSP writes, which is the join these two folds share. */
+        T.eq('189 A2 · the DSP runs drive the render coverage end to end', CR.ahiByHourBuckets({ t0Ms: T0, therapyHours: 1, metrics: {}, sessions: [sess] }).coverageBasis, 'mask-on-runs');
+      }
+    );
+
     /*@@NEWGROUPS@@*/
 
     /* ── §∅ · THE 2026-11-30 MUTATION SWEEP, PINNED ───────────────────────────────────────────────
@@ -69258,17 +69457,58 @@
       T.eq(
         '∅ one night carries a mean and NO dispersion, with the reason beside it',
         JSON.stringify(C.buildLongitudinal([night(T0, 4)]).ahiTrend30d),
-        '{"mean":4,"sd":null,"sdReason":"single-night","n":1}'
+        '{"mean":4,"meanReason":null,"sd":null,"sdReason":"single-night","n":1,"basis":"mask-on-hours","weightHours":7,"nWeighed":1,"nAbsentWeight":0}'
       );
       T.eq(
         'CONTROL · two nights that differ report the dispersion',
         JSON.stringify(C.buildLongitudinal([night(T0, 4), night(T0 + 86400000, 6)]).ahiTrend30d),
-        '{"mean":5,"sd":1.41,"sdReason":null,"n":2}'
+        '{"mean":5,"meanReason":null,"sd":1.41,"sdReason":null,"n":2,"basis":"mask-on-hours","weightHours":14,"nWeighed":2,"nAbsentWeight":0}'
+      );
+
+      /* ── 2b · Tern batch 180 (219 T1) — THE MEAN OF A RATE CARRIES ITS EXPOSURE ──────────────
+         Each night's `residualAHI` is events per mask-on hour, and the block gave every night the
+         weight 1. The pin is five clean nights of 7 h at AHI 2 and one 3-min night at AHI 60.
+         Equal weight: mean (2×5 + 60)/6 = 11.67, sample SD 23.68 — a month the subject never had.
+         By mask-on hours: (2×35 + 60×0.05)/35.05 = 2.08, and the dispersion falls with it. */
+      var nightW = function (t0, ahi, hours) {
+        return { t0Ms: t0, metrics: { usageHours: hours, residualAHI: ahi }, sessions: [{}] };
+      };
+      var month = [];
+      for (var mi = 0; mi < 5; mi++) month.push(nightW(T0 + mi * 86400000, 2, 7));
+      month.push(nightW(T0 + 5 * 86400000, 60, 0.05));
+      var mTrend = C.buildLongitudinal(month).ahiTrend30d;
+      T.eq('∅ T1 · a 3-min night carries 3 min of weight, not one night of it', JSON.stringify([mTrend.mean, mTrend.sd]), '[2.08,2.4]');
+      T.eq(
+        '∅ T1 · …and the block publishes the basis and the hours it pooled',
+        JSON.stringify([mTrend.basis, mTrend.weightHours, mTrend.n, mTrend.nWeighed, mTrend.nAbsentWeight]),
+        '["mask-on-hours",35.05,6,6,0]'
+      );
+      T.ok('∅ T1 · CONTROL · the equal-weight mean of the same month is 11.67, so the two bases differ', Math.abs(11.67 - (2 * 5 + 60) / 6) < 0.01);
+      /* A night that states no mask-on hours carries no exposure. The mean refuses rather than
+         publish an equal-weight figure under the name of the month's AHI, and each absence keeps
+         its own token. The back-compat `{residualAHI}` stub is the road that reaches this. */
+      var noHours = C.buildLongitudinal([
+        { t0Ms: T0, residualAHI: 4, sessions: [{}] },
+        { t0Ms: T0 + 86400000, residualAHI: 6, sessions: [{}] }
+      ]).ahiTrend30d;
+      T.eq(
+        '∅ T1 · a window with NO mask-on hours refuses the mean and the dispersion, and names why',
+        JSON.stringify(noHours),
+        '{"mean":null,"meanReason":"no-mask-on-hours","sd":null,"sdReason":"no-mask-on-hours","n":2,"basis":null,"weightHours":null,"nWeighed":0,"nAbsentWeight":2}'
+      );
+      var oneHours = C.buildLongitudinal([
+        { t0Ms: T0, residualAHI: 4, therapyHours: 7, sessions: [{}] },
+        { t0Ms: T0 + 86400000, residualAHI: 6, sessions: [{}] }
+      ]).ahiTrend30d;
+      T.eq(
+        '∅ T1 · CONTROL · one weighed night of two publishes its mean, and counts the night it could not weigh',
+        JSON.stringify([oneHours.mean, oneHours.sd, oneHours.sdReason, oneHours.n, oneHours.nWeighed, oneHours.nAbsentWeight]),
+        '[4,null,"single-night",2,1,1]'
       );
       T.eq(
         'CONTROL · a MEASURED zero dispersion over two equal nights is still 0',
         JSON.stringify(C.buildLongitudinal([night(T0, 4), night(T0 + 86400000, 4)]).ahiTrend30d),
-        '{"mean":4,"sd":0,"sdReason":null,"n":2}'
+        '{"mean":4,"meanReason":null,"sd":0,"sdReason":null,"n":2,"basis":"mask-on-hours","weightHours":14,"nWeighed":2,"nAbsentWeight":0}'
       );
 
       /* ── 3 · buildSessionFromEdf and the night it pools ── the production path. The F8 note in
@@ -120876,11 +121116,37 @@
       );
 
       /* the AHI block reports mean ± sd over the window and the night COUNT it used */
-      // AHI [2,3,4]: mean 3, SAMPLE sd = sqrt(2/2) = 1.0 (÷ n−1, not ÷ n — ÷n would give 0.82)
+      /* AHI [2,3,4] over 7, 6.5 and 3 mask-on hours (Tern batch 180, 219 T1): the mean carries the
+         exposure, so it is (2×7 + 3×6.5 + 4×3) / 16.5 = 2.76, and NOT the equal-weight 3.0. The
+         dispersion keeps the n−1 correction over the weighed night count: 0.91, and not the ÷n
+         0.74. The short night pulls both figures, which is the whole point of the weight. */
       T.ok(
-        'renderHistory · the AHI block reports mean ± SAMPLE sd (÷ n−1) and the n it was computed over',
-        /3\.0<span class="kpi-u">±1\.0<\/span>/.test(html) && /AHI 3-night/.test(html),
+        'renderHistory · the AHI block reports the HOUR-WEIGHTED mean ± sd (n−1 over the weighed nights)',
+        /2\.8<span class="kpi-u">±0\.9<\/span>/.test(html) && /AHI 3-night/.test(html),
         (/[\d.]+<span class="kpi-u">±[\d.]+/.exec(html) || [''])[0] + ' / ' + (/AHI \d+-night/.exec(html) || [''])[0]
+      );
+      T.ok(
+        'renderHistory · …and the tile names the basis and the hours it pooled, so the figure reads as a rate',
+        /over 16\.5 mask-on hours/.test(html),
+        (/kpi-sub">[^<]*mask-on[^<]*/.exec(html) || [''])[0]
+      );
+      /* A night the node could not weigh is named on the tile, never silently dropped. */
+      T.ok(
+        'renderHistory · a night with no mask-on figure is counted on the tile as unweighed',
+        /1 night unweighed/.test(
+          CR.renderHistory([
+            mkNight(0, 7, 2, 1),
+            mkNight(1, 6, 3, 1),
+            { t0Ms: Date.UTC(2026, 0, 4, 22, 0, 0), nSessions: 1, metrics: { residualAHI: 5, largeLeakPct: 1, usageHours: null }, sessions: [{}] }
+          ])
+        ),
+        (/kpi-sub">[^<]*unweighed[^<]*/.exec(
+          CR.renderHistory([
+            mkNight(0, 7, 2, 1),
+            mkNight(1, 6, 3, 1),
+            { t0Ms: Date.UTC(2026, 0, 4, 22, 0, 0), nSessions: 1, metrics: { residualAHI: 5, largeLeakPct: 1, usageHours: null }, sessions: [{}] }
+          ])
+        ) || [''])[0]
       );
       T.ok('renderHistory · with no AHI on any night the block is omitted, not printed as 0 ± 0', !/±/.test(CR.renderHistory([mkNight(0, 7, null, 1), mkNight(1, 7, null, 1)])));
 
