@@ -47,6 +47,8 @@
       "Biome actually reads every file it claims to check (no silent maxSize skip) :: env.biomeCoverage provided to the runner",
       "CLAUDE.md claims match the tree (CLAIM markers) :: env.claudeMdClaims provided to the runner",
       "CLAUDE.md §👥.4 — the EXIT= sentinel carries a liveness guard :: env.claudeMdClaims provided to the runner",
+      "CPAPDex absence — a pressure lane with no number, and the night leak reason that reads its sessions (Tern batch 161 F1, batch 172 F1) :: the leak sentence legs",
+      "CPAPDex absence — a pressure lane with no number, and the night leak reason that reads its sessions (Tern batch 161 F1, batch 172 F1) :: the pressure card legs",
       "CPAPDex card surface II — hero, oximetry, sessions, stream (CLOCK-MUTATION-AUDIT §7.4) :: CpapRender.renderNight + oximetryCard wired",
       "CPAPDex card surface — exported builders known-answer (CLOCK-MUTATION-AUDIT §6.4) :: CpapRender card builders wired (env.CpapRender.residualCard)",
       "CPAPDex live-vs-SD comparator — scale/Bland-Altman, refusal-first, offset-as-finding :: CpapRender.acqEvidencePanel",
