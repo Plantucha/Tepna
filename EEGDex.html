@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="fc7728b9728e" data-compute-hash="91679dc00887">
+<html lang="en" data-manifest-hash="e0113d7daad6" data-compute-hash="d640bc6eab1b">
 <head>
 <!--
   EEGDex.src.html — Tepna
@@ -12,7 +12,7 @@
 <!-- CSP: browser-enforces the no-network invariant. connect-src 'none' blocks every outbound request;
      script-src is STRICT ('self' + per-inline-script sha256, NO 'unsafe-inline'). EEGDex ships zero
      inline scripts (all init lives in eegdex-app.js), so the hash list is empty by construction. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-6WekU4pX9TggO/HE1XKlUwkQKYTu7pA55Br40TAHmiU=' 'sha256-6yO7Zr7SYdmbKn34xvzsEpbq6KNoQdnY+bU6DJDzhVE=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-RjJLw6Mx8HZ3QqdNf1/wdxjZJhBU41B6eu2cDwGTXzY=' 'sha256-TQ0YT845jGGtigItPtnqydlfEL2apmNomGxLLz4xckc=' 'sha256-UA8acfbKPhhV3JBlmiNVsFnpxvYMPSgnVdL/vRk9zb4=' 'sha256-Y5G/u9QJRbfPpbh5bcWeVqbUxOImB0C7cD76nSA29yI=' 'sha256-Z6usTyBc2vmm67RGP2CVMzynSCyTsNgljqXK/qIS2Z0=' 'sha256-ZEPRtIQDL6Wm/z8Coh9cv/tGQKMk/RPFqlg0RPOmnmw=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-l/1nEFDBijmAGlGhex+306liT8MpQA5SjIpFYZAoE6A=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-m5NYnAPwv9HAtAPj4nXMIAMwr28mAapuwxKXeuPfpJU=' 'sha256-mRHuPYy6acpEV/0YqPpSoZj6P8ELEeNnwrp2H1cStYE=' 'sha256-wYDQbx7BnjeWBpxiSXeMr45U444dBQ1yup2hvhEudhU=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-6WekU4pX9TggO/HE1XKlUwkQKYTu7pA55Br40TAHmiU=' 'sha256-6yO7Zr7SYdmbKn34xvzsEpbq6KNoQdnY+bU6DJDzhVE=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-GOxkPx6OH/rcBDlF06TPck7uO5bbw8MIAM9n3lIKLhA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-RjJLw6Mx8HZ3QqdNf1/wdxjZJhBU41B6eu2cDwGTXzY=' 'sha256-TQ0YT845jGGtigItPtnqydlfEL2apmNomGxLLz4xckc=' 'sha256-UA8acfbKPhhV3JBlmiNVsFnpxvYMPSgnVdL/vRk9zb4=' 'sha256-Z6usTyBc2vmm67RGP2CVMzynSCyTsNgljqXK/qIS2Z0=' 'sha256-ZEPRtIQDL6Wm/z8Coh9cv/tGQKMk/RPFqlg0RPOmnmw=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-g1vPcu2QwlNjgBKZpg6r/6NUjgL1YyRwPqj6wtQO+lg=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-l/1nEFDBijmAGlGhex+306liT8MpQA5SjIpFYZAoE6A=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-mRHuPYy6acpEV/0YqPpSoZj6P8ELEeNnwrp2H1cStYE=' 'sha256-wYDQbx7BnjeWBpxiSXeMr45U444dBQ1yup2hvhEudhU=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>EEGDex — Sleep EEG Analyzer · v3.5.0</title>
@@ -10212,6 +10212,15 @@ global.EegRegistry = {
     if (!Array.isArray(model.classes) || model.classes.length !== NCLASS) {
       throw new Error('the model file names ' + (model.classes || []).length + ' classes, ' + NCLASS + ' expected');
     }
+    /* EG-7 · the COUNT is not the NAMES. A file that names `N3` in place of `deep` still has four classes, and
+       `sleepArchitecture` tallies only the four keys it knows, so every epoch the model called `N3` left the
+       totals with no reason. The stager refuses a file whose class list is not the set it stages into. */
+    const want = ['wake', 'light', 'deep', 'REM'];
+    for (const w of want) {
+      if (model.classes.indexOf(w) < 0) {
+        throw new Error('the model file names classes ' + JSON.stringify(model.classes) + ', and the stager reads exactly wake, light, deep and REM');
+      }
+    }
     return H;
   }
 
@@ -12091,14 +12100,20 @@ global.EegRegistry = {
     for (i = 0; i < ARCH_KEYS.length; i++) arch[ARCH_KEYS[i]] = null;
     var tally = { wake: 0, light: 0, deep: 0, REM: 0 },
       scored = 0,
+      unkeyed = 0,
+      nullBeforeOnset = false,
       first = -1,
       last = -1,
       firstRem = -1;
     for (i = 0; i < stages.length; i++) {
       st = stages[i];
-      if (st == null) continue;
+      if (st == null) {
+        if (first < 0) nullBeforeOnset = true;
+        continue;
+      }
       scored++;
       if (tally[st] != null) tally[st]++;
+      else unkeyed++;
       if (isSleepStage(st)) {
         if (first < 0) first = i;
         last = i;
@@ -12112,8 +12127,16 @@ global.EegRegistry = {
       tally: tally,
       scored: scored,
       sleepEpochs: asleep,
-      onsetEpoch: first < 0 ? null : first
+      onsetEpoch: first < 0 ? null : first,
+      unkeyedEpochs: unkeyed
     };
+    /* EG-7 · a scored epoch whose name is none of the four keys is in `scored` and in no tally, so TST, SE and
+       every share would read over a population that lost it, and nothing would say so. Refuse the numbers and
+       name the cause, the same refusal the stager applies to a model file that names a class it does not know. */
+    if (unkeyed) {
+      for (i = 0; i < ARCH_KEYS.length; i++) absence[ARCH_KEYS[i]] = 'unknown-stage-name';
+      return out;
+    }
     if (!scored) {
       for (i = 0; i < ARCH_KEYS.length; i++) absence[ARCH_KEYS[i]] = 'no-scored-epoch';
       return out;
@@ -12140,6 +12163,8 @@ global.EegRegistry = {
          the time it occupied. A latency is a clock fact rather than a scoring fact. */
       arch.latencySleepMin = +(first * minPerEp).toFixed(1);
       if (firstRem < 0) absence.latencyRemMin = 'no-rem-epoch';
+      /* EG-7 (report 199 S3) · onset and first REM are one epoch, and an unscored epoch lies before it. The 0 is
+         the distance to an onset that no scored epoch witnessed, so it is not a measured REM-at-onset. */ else if (firstRem === first && nullBeforeOnset) absence.latencyRemMin = 'onset-unobserved';
       else arch.latencyRemMin = +((firstRem - first) * minPerEp).toFixed(1);
       var waso = 0;
       for (i = first + 1; i < last; i++) if (stages[i] === 'wake') waso++;
