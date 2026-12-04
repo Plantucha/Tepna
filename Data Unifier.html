@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="b024964c78e7" data-compute-hash="19e377dcd1f5"><head>
+<html lang="en" data-manifest-hash="c0da08716dea" data-compute-hash="c8645c09750f"><head>
 <!--
   Data Unifier.html — Tepna
   Copyright 2026 Michal Planicka
@@ -14,7 +14,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-1aFMLHsXcZrbgNRkDQtR6KTARdIYHZFuRc2wvZumgIo=' 'sha256-2c3velFfSLNAC5jrCyn6cBTvi048ZOdXnJBmosvpvTE=' 'sha256-2orqO9ZlDdRw+c3f4wkbOhnUILogQG3vz1CZ2HX818Y=' 'sha256-3IxiUhUnwJl4nhtyiH6FUa95ijTBXJwrqkzFWx0lSLc=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-6vRsd8wVQoTSJKZCJmwjUOk0mO0dhv4yfkPzZA204MI=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-9SrxaqZgjloljnbZmgHr4AVICfqAtUJwGM6f3wQYAbw=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-Am0SIZ2feQxHD6Pq8WobtSWK4hqCSBMYEniMKNXqnXc=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-FUVU7Y1r3+KOeE96M26NSxydq1r+PINO6+V5WF1ciiM=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-GxKS1kDdGS9ahv8SnzOBcd7Jp7r6MuvRZajqVM3eZIc=' 'sha256-I5Km/Fc+kVyLkGN1Eoa0L73ZbieSzi4pqgtpRGRiKTo=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MSx+gWiaD2b8QNRhFAIpCf/83jQNbFEuC7JUS2m+ELs=' 'sha256-Nqrih8VG/hkrp8ajCAZaj5JJnIBC+Lc/IB19eclC8VU=' 'sha256-Rhj1IYU7V3cp/IDYKuvSshMo9QENnuWNeGmLLUjzq0s=' 'sha256-SKnCWpFMR+rYvfX4evExdASrgXomu1XlZVj7u2DX0GU=' 'sha256-Tjdfo5t9CyGQGDL6gFpdXepIBtgCWcAiyB8XHfO4IUU=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-iit5DTBKrdDDUpgOcvT3DP4P1Ux7wpFqdF2zKV/rnBc=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-lVuAqN73Yf2GxGbC5Lsk1x8xQiRwpPAvjppKPhhEgJw=' 'sha256-mRHuPYy6acpEV/0YqPpSoZj6P8ELEeNnwrp2H1cStYE=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-plM1EjGSSfEORYXpu3XIRtT3mSDc/tpIIqMRUZYN4KQ=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-qGLN1Hllz9wMlul6YhomAtdg/qOQUIAEnKJffM/m3Og=' 'sha256-rS+0lJmUELVmNC70dDEfvRbW27yGaH/v66gAQAc69Bc=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-yTxmDqWZfXU6XS0SoOJ4IUdyEPQrO3jKfN/GWEFS+SM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-1aFMLHsXcZrbgNRkDQtR6KTARdIYHZFuRc2wvZumgIo=' 'sha256-2c3velFfSLNAC5jrCyn6cBTvi048ZOdXnJBmosvpvTE=' 'sha256-2orqO9ZlDdRw+c3f4wkbOhnUILogQG3vz1CZ2HX818Y=' 'sha256-3IxiUhUnwJl4nhtyiH6FUa95ijTBXJwrqkzFWx0lSLc=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-6vRsd8wVQoTSJKZCJmwjUOk0mO0dhv4yfkPzZA204MI=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-9SrxaqZgjloljnbZmgHr4AVICfqAtUJwGM6f3wQYAbw=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-FUVU7Y1r3+KOeE96M26NSxydq1r+PINO6+V5WF1ciiM=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-GxKS1kDdGS9ahv8SnzOBcd7Jp7r6MuvRZajqVM3eZIc=' 'sha256-I5Km/Fc+kVyLkGN1Eoa0L73ZbieSzi4pqgtpRGRiKTo=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MSx+gWiaD2b8QNRhFAIpCf/83jQNbFEuC7JUS2m+ELs=' 'sha256-Nqrih8VG/hkrp8ajCAZaj5JJnIBC+Lc/IB19eclC8VU=' 'sha256-Rhj1IYU7V3cp/IDYKuvSshMo9QENnuWNeGmLLUjzq0s=' 'sha256-SKnCWpFMR+rYvfX4evExdASrgXomu1XlZVj7u2DX0GU=' 'sha256-Tjdfo5t9CyGQGDL6gFpdXepIBtgCWcAiyB8XHfO4IUU=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-hNuVfbyFXCQSxQ7z1JUQ3xomfqLJcmAJZ9VeBKKi5Hs=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-lVuAqN73Yf2GxGbC5Lsk1x8xQiRwpPAvjppKPhhEgJw=' 'sha256-mRHuPYy6acpEV/0YqPpSoZj6P8ELEeNnwrp2H1cStYE=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-plM1EjGSSfEORYXpu3XIRtT3mSDc/tpIIqMRUZYN4KQ=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-qGLN1Hllz9wMlul6YhomAtdg/qOQUIAEnKJffM/m3Og=' 'sha256-rS+0lJmUELVmNC70dDEfvRbW27yGaH/v66gAQAc69Bc=' 'sha256-wUYylC74smjLmYQWcAD7q/eMDGmODqo2k4HUQeBM2k4=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-zgLSwy8rJBHjBdi8yQ8uNJrWqllwUX3X2Fu2TLSQ9dk='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Data Unifier — Tepna universal ingest front-door</title>
 <style data-inline-src="inline:style:0">
@@ -20426,8 +20426,14 @@ __exports.OxyDex = window.OxyDex;
         unit: 'session',
         items: list,
         t0Of: _t0,
-        weightOf: () => 1,
-        coverageWeighted: false,
+        /* MX-3 (Tern batch 175 F2) — a night enters the fold at the share of its epochs the floors kept.
+           A 2 % night no longer weighs what a 100 % night weighs. The 0.05 floor matches the ECGDex
+           and PulseDex folds; an export with no `coveredFrac` answers null (unmeasured), never 1. */
+        weightOf: (s) => {
+          const f = s && s.motion ? s.motion.coveredFrac : null;
+          return typeof f === 'number' && isFinite(f) ? Math.max(0.05, Math.min(1, f)) : null;
+        },
+        coverageWeighted: true,
         crossNight: crossNight,
         metrics: METRICS
       });
@@ -20870,7 +20876,11 @@ __exports.OxyDex = window.OxyDex;
     // never does). This is what separates a POINT SAMPLE of the circadian curve from an INTEGRAL
     // across it, which changes how the row may legitimately be adjusted and compared. See
     // ALL_NIGHT_MIN_MIN / _hrvIsAllNight.
-    '_spanMin'
+    '_spanMin',
+    /* ∅ HI-1 follow-up HI-2 (Tern batch 184 F1): THE INTERVAL POPULATION. The upstream's beat count
+       (`recording.beats`), null when the source states none. Without it a 12-beat night and a
+       9 000-beat night wrote byte-identical rows and exports. */
+    '_beats'
   ];
 
   /* ── A TRANSCRIBED SUMMARY OVER A SEAMED NIGHT REFUSES (owner ruling 2026-11-06, relayed to the
@@ -20885,7 +20895,13 @@ __exports.OxyDex = window.OxyDex;
      is the envelope's LENGTH rather than a value measured over the signal (and which
      `_hrvIsAllNight` reads to classify the row). A metric added to the seed list above refuses with
      no second edit here. */
-  const HRV_SEAM_KEEP_FIELDS = ['_spanMin'];
+  /* `_beats` stays too (HI-2): it counts the record's intervals, so it describes the record that
+     refused rather than a value measured over it. */
+  const HRV_SEAM_KEEP_FIELDS = ['_spanMin', '_beats'];
+  /* THE BEAT FLOOR (HI-2). ECGDex refuses an HRV window with fewer than 20 scorable beats
+     (`ecgdex-dsp.js`, the epoch statistics), and its whole-record figure has no floor of its own. So
+     an envelope that states fewer beats than this refuses every value under `too-few-beats`. */
+  const HRV_MIN_BEATS = 20;
   const HRV_VALUE_FIELDS = HRV_SEED_FIELDS.filter(function (k) {
     return HRV_SEAM_KEEP_FIELDS.indexOf(k) < 0;
   });
@@ -20895,8 +20911,12 @@ __exports.OxyDex = window.OxyDex;
      `hrv.absentReason`). `upstream-refused`: the upstream named an absence in a term this node does
      not know, so the row refuses without borrowing one of the two names above. HI-1 (Tern batch
      173 F2): the import dropped `hrv.absentReason`, so a zero-span envelope and a night with no HRV
-     block wrote byte-identical exports. */
-  const HRV_VALUE_REASONS = ['clock-seam', 'zero-span', 'upstream-refused'];
+     block wrote byte-identical exports. `too-few-beats` (HI-2): the envelope states fewer beats than
+     HRV_MIN_BEATS, or the upstream itself names that reason. `zero-variance` (HI-2, Kestrel #12605):
+     PulseDex saw a train of one interval value, which was drawn and not measured, so it refused the
+     variability family. PulseDex names that reason on `hrv.frequency.reason`, not `hrv.absentReason`. */
+  const HRV_VALUE_REASONS = ['clock-seam', 'zero-span', 'too-few-beats', 'zero-variance', 'upstream-refused'];
+  const HRV_UPSTREAM_KEPT_REASONS = ['zero-span', 'zero-variance'];
 
   /* ── PROVENANCE FIELDS — NOT NUMBERS, SO NOT IN HRV_SEED_FIELDS (residue row
      `2026-11-06-hrvdex-drops-the-upstream-recording-validity-and-emits-none`) ──
@@ -21300,8 +21320,15 @@ __exports.OxyDex = window.OxyDex;
          reading a null never has to ask which absence it is. */
       _valueReason: /** @type {string | null} */ (null),
       _pnn50Reason: /** @type {string | null} */ (pnn50Mixed ? HRV_PNN50_REASONS[0] : null),
-      _analyzablePct: upQ ? n(upQ.analyzablePct) : null
+      _analyzablePct: upQ ? n(upQ.analyzablePct) : null,
+      // HI-2: a count is a whole number from 0 up; anything else is an unstated count.
+      _beats: typeof rec.beats === 'number' && isFinite(rec.beats) && rec.beats >= 0 && Math.floor(rec.beats) === rec.beats ? rec.beats : null
     };
+    const fewBeats = seed._beats != null && seed._beats < HRV_MIN_BEATS;
+    /* THE UPSTREAM'S NAMED REFUSAL. ECGDex names it on `hrv.absentReason`. PulseDex names it on
+       `hrv.frequency.reason`, the one reason its time and frequency families share. That second key
+       counts only when the time-domain rMSSD is absent, so a reason never nulls a published value. */
+    const upAbsent = typeof hrv.absentReason === 'string' && hrv.absentReason ? hrv.absentReason : rmssd == null && typeof fq.reason === 'string' && fq.reason ? fq.reason : null;
     if (seamRefused) {
       HRV_VALUE_FIELDS.forEach(function (k) {
         seed[k] = null;
@@ -21309,14 +21336,23 @@ __exports.OxyDex = window.OxyDex;
       seed._valueReason = 'clock-seam';
       // The seam answers for every null on the row, the pNN50 included: one reason per absence.
       seed._pnn50Reason = null;
-    } else if (typeof hrv.absentReason === 'string' && hrv.absentReason) {
+    } else if (fewBeats || upAbsent === 'too-few-beats') {
+      /* ∅ HI-2 (Tern batch 184 F1): FEWER INTERVALS THAN THE PRODUCER'S OWN FLOOR. The whole-record
+         rMSSD of a 12-beat night reached the row as a validated figure. The row now refuses under its
+         own name, and the count stays beside the nulls. */
+      HRV_VALUE_FIELDS.forEach(function (k) {
+        seed[k] = null;
+      });
+      seed._valueReason = 'too-few-beats';
+      seed._pnn50Reason = null;
+    } else if (upAbsent) {
       /* ∅ HI-1 (Tern batch 173 F2): THE UPSTREAM NAMED WHY ITS STATISTICS ARE ABSENT. Keep that name
          beside the nulls, under the closed vocabulary. A term this node does not know refuses as
          `upstream-refused`, never as one of the two facts it can state. */
       HRV_VALUE_FIELDS.forEach(function (k) {
         seed[k] = null;
       });
-      seed._valueReason = hrv.absentReason === 'zero-span' ? 'zero-span' : 'upstream-refused';
+      seed._valueReason = HRV_UPSTREAM_KEPT_REASONS.indexOf(upAbsent) >= 0 ? upAbsent : 'upstream-refused';
       seed._pnn50Reason = null;
     }
     return seed;
@@ -22237,14 +22273,17 @@ __exports.OxyDex = window.OxyDex;
       // absent; SD1/SD2 derived from rMSSD/SDNN (same formula as computeDerived); vendor black-box composites
       // ride under composites.meta{derived,tier:'heuristic'} ONLY when present (>0) — NO tier upgrade on reload.
       measurements: dated.map(function (r) {
-        var sd1 = r._rmssd > 0 ? r._rmssd / Math.SQRT2 : null;
+        /* ∅ HI-2 (Tern batch 184 F2): ONE ANSWER ON BOTH SURFACES. A 0 ms rMSSD or SDNN is a legal
+           reading (report 194), and the row derives SD1 and SD2 from it. The export required a
+           positive value, so it wrote null with no reason beside the row's 0. */
+        var sd1 = typeof r._rmssd === 'number' && isFinite(r._rmssd) && r._rmssd >= 0 ? r._rmssd / Math.SQRT2 : null;
         /* §∅ — THE CLAMP IN THE OTHER HALF OF THIS NODE IS A REFUSAL. `computeDerived` derives the
            same Brennan 2001 quantity and lets `Math.sqrt` answer NaN for a negative radicand, because
            no RR series gives one: a pair that does is inconsistent input. `Math.max(0, …)` here
            published a measured SD2 of 0.00 for that pair, beside a real SD1 — the impossible pair
            (SD2 < SD1) the DSP refuses to print, on the bus the Integrator and a reloaded export
            read. A negative radicand is this road's absence, never a measured zero. */
-        var sd2sq = sd1 != null && r._sdnn > 0 ? 2 * r._sdnn * r._sdnn - sd1 * sd1 : null;
+        var sd2sq = sd1 != null && typeof r._sdnn === 'number' && isFinite(r._sdnn) && r._sdnn >= 0 ? 2 * r._sdnn * r._sdnn - sd1 * sd1 : null;
         var sd2 = sd2sq != null && sd2sq >= 0 ? Math.sqrt(sd2sq) : null;
         var m = {
           tMs: r._tMs,
@@ -22257,6 +22296,8 @@ __exports.OxyDex = window.OxyDex;
           mxdmn: r._mxdmn,
           sd1: sd1 == null ? null : +sd1.toFixed(2),
           sd2: sd2 == null ? null : +sd2.toFixed(2),
+          // HI-2: the interval population behind the numbers, null when the source stated none.
+          beats: typeof r._beats === 'number' && isFinite(r._beats) ? r._beats : null,
           /* THE ROLLUP ABOVE CANNOT SAY WHICH NIGHT. One HRVDex export folds many recordings from
              many nodes, so the aggregate answers "how many" and this answers "which one" — the
              upstream's block verbatim, under the node that wrote it, or the named reason there is
@@ -22427,6 +22468,7 @@ __exports.OxyDex = window.OxyDex;
     HRV_PROV_FIELDS,
     HRV_VALUE_FIELDS,
     HRV_VALUE_REASONS,
+    HRV_MIN_BEATS,
     HRV_PNN50_REASONS,
     HRV_PROV_REASONS,
     _hrvValidityBlock,
@@ -52483,6 +52525,15 @@ __exports.ECGDex = window.ECGDex;
     if (isFinite(r.relNs)) return r.relNs / 1e9; // no wall-clock anchor available — stream-relative fallback
     return null;
   }
+  /* MX-3 (Tern batch 175 F1) — A ROW COUNT IS NOT A SPAN. A burst of rows that share one stamp passes
+     the row-count floor, because the floor counts rows and never asks where they sit. Twenty such
+     epochs published `supineFrac 0.5`. An epoch whose stamps cover under `frac` of its own length
+     (one sample interval of slack, so a window cut at the edge still passes) did not observe that
+     window, whatever its count. `lo` and `hi` are the first and last stamp, in seconds. */
+  function stampSpanShort(lo, hi, epLen, hz, frac) {
+    if (!(epLen > 0) || lo === Infinity || hi === -Infinity) return false;
+    return hi - lo + 1 / hz < frac * epLen;
+  }
   // convert an ACC row's XYZ to g (gravity units) given its unit
   function toG(v, unit) {
     // DEEP-AUDIT-II §7.9 — mg is matched CASE-INSENSITIVELY (a `[mG]` header is still milli-g; the old
@@ -52605,6 +52656,8 @@ __exports.ECGDex = window.ECGDex;
     var bx = [],
       by = [],
       bz = [];
+    var pLo = new Float64Array(nE).fill(Infinity),
+      pHi = new Float64Array(nE).fill(-Infinity);
     for (var e = 0; e < nE; e++) {
       bx.push([]);
       by.push([]);
@@ -52614,6 +52667,8 @@ __exports.ECGDex = window.ECGDex;
       var s = relSecOf(accRows[i], t0Ms, baseMs);
       if (s == null || s < 0) continue;
       var idx = Math.min(nE - 1, Math.floor(s / epoch));
+      if (s < pLo[idx]) pLo[idx] = s;
+      if (s > pHi[idx]) pHi[idx] = s;
       bx[idx].push(toG(accRows[i].x, unit));
       by[idx].push(toG(accRows[i].y, unit));
       bz[idx].push(toG(accRows[i].z, unit));
@@ -52642,7 +52697,7 @@ __exports.ECGDex = window.ECGDex;
          ACT_MIN_EPOCH_COVERAGE of the rows its own length should hold is refused at the epoch, with
          the reason beside it, and counted at the night. `actigraphy` reads the same floor. */
       var epLenP = Math.min(epoch, durSec - e * epoch);
-      if (epLenP > 0 && bx[e].length < ACT_MIN_EPOCH_COVERAGE * hzP * epLenP) {
+      if (epLenP > 0 && (bx[e].length < ACT_MIN_EPOCH_COVERAGE * hzP * epLenP || stampSpanShort(pLo[e], pHi[e], epLenP, hzP, ACT_MIN_EPOCH_COVERAGE))) {
         nLowCovPos++;
         track.push({ tStartMs: t0Ms != null ? t0Ms + e * epoch * 1000 : null, pos: 'unknown', reason: 'low-coverage' });
         continue;
@@ -52722,6 +52777,8 @@ __exports.ECGDex = window.ECGDex;
       px = null,
       py = null,
       pz = null;
+    var aLo = new Float64Array(nE).fill(Infinity),
+      aHi = new Float64Array(nE).fill(-Infinity);
     var MOVE_G = 0.02; // ~20 mg dynamic threshold
     for (i = 0; i < accRows.length; i++) {
       var s = relSecOf(accRows[i], t0Ms, baseMs);
@@ -52735,6 +52792,8 @@ __exports.ECGDex = window.ECGDex;
       py = accRows[i].y;
       pz = accRows[i].z;
       if (curRun > runLen[idx]) runLen[idx] = curRun;
+      if (s < aLo[idx]) aLo[idx] = s;
+      if (s > aHi[idx]) aHi[idx] = s;
       var dyn = Math.abs(mags[i] - base[i]);
       if (dyn > MOVE_G) counts[idx] += dyn;
     }
@@ -52804,7 +52863,7 @@ __exports.ECGDex = window.ECGDex;
          refused at the EPOCH and annotated at the NIGHT, by the RR_MIN_WIN_COVERAGE precedent. The
          last epoch is judged against its own, shorter span. */
       var epLen = Math.min(epoch, durSec - e * epoch);
-      if (epLen > 0 && seen[e] < ACT_MIN_EPOCH_COVERAGE * hz * epLen) {
+      if (epLen > 0 && (seen[e] < ACT_MIN_EPOCH_COVERAGE * hz * epLen || stampSpanShort(aLo[e], aHi[e], epLen, hz, ACT_MIN_EPOCH_COVERAGE))) {
         nLowCovEpochs++;
         epochs.push({ tStartMs: tEp, count: null, moving: null, reason: 'low-coverage' });
         continue;
@@ -53716,7 +53775,9 @@ __exports.ECGDex = window.ECGDex;
     // it, this is the exact single-argument call as before and no stream's bytes move.
     // `seams` is the `…_ACCSEAMS.txt` clock-seam sidecar on the same footing — bytes on the text road,
     // an already-parsed sidecar on the frame road, and `attachAccSeams` reads both (§4).
-    if (typeof v === 'string') return runsText || seams ? parseSensorXYZ(v, { runsText: runsText, seamsText: seams }) : parseSensorXYZ(v);
+    /* MX-3 (Tern batch 187 F1): a 0-byte sidecar is the EMPTY STRING, which `runsText ||` read as no
+       sidecar, so `parseAccRuns`'s named refusal for it never ran. Test the type, not the truth. */
+    if (typeof v === 'string') return typeof runsText === 'string' || seams ? parseSensorXYZ(v, { runsText: runsText, seamsText: seams }) : parseSensorXYZ(v);
     /* A PRE-PARSED stream arrives from the orchestrated road, where the adapter already ran the
        parser — so the sidecar attaches HERE for that road rather than being lost at the boundary. */
     if (Array.isArray(v)) return seams ? attachAccSeams(v, seams) : v;
@@ -53764,6 +53825,18 @@ __exports.ECGDex = window.ECGDex;
       }
     }
     return null;
+  }
+
+  /* MX-3 (Tern batch 187 F1) — `blankedEpochs` read `: 0` for every stream with no counted blank, so a
+     night that never met an ACCRUNS sidecar published "no epoch blanked" as a measurement. Three
+     inputs, kept apart: no sidecar (`no-runs-sidecar`), an empty or rule-less one (`sidecar-empty`),
+     and a sidecar that states its rule, where zero blanks IS a count. `usable` is true only for the
+     last. */
+  function _mdRunsSidecarState(rows) {
+    var rs = rows && rows._runsSidecar;
+    if (rs && rs.comparable) return { usable: true, reason: null };
+    if (rs || (rows && rows._runsSidecarReason)) return { usable: false, reason: 'sidecar-empty' };
+    return { usable: false, reason: 'no-runs-sidecar' };
   }
 
   function _mdIngestCounts(rows) {
@@ -53860,6 +53933,9 @@ __exports.ECGDex = window.ECGDex;
       hostAxis: _mdDomAx ? _mdPubAxis(_mdDomAx.rows._hostAxis) : null,
       exportAxis: _mdExportAxis(_mdDomAx),
       durSec: durMeasured == null ? null : Math.round(durMeasured),
+      /* MX-3 (Tern batch 187 F1) — whether the activity stream arrived with a USABLE run sidecar. The
+         export reads it to tell a counted zero from a count nobody could make. */
+      runsSidecar: _mdRunsSidecarState(actiSrc),
       streams: {
         acc: acc ? acc.length : 0,
         gyro: gyro ? gyro.length : 0,
@@ -54195,6 +54271,10 @@ __exports.ECGDex = window.ECGDex;
            had no wrist ACC". The stream arrived; no epoch of it carried a readable stamp. The
            `immobileFracReason` discipline five keys up: unconditional, and null on a measured night. */
         dwellFracReason: summary.position ? summary.position.dwellFracReason || null : null,
+        /* MX-3 (Tern batch 175 F2) — the share of the night's 30 s epochs the actigraphy floor kept, so
+           the cross-session fold can weight a night by what it measured. Null when no epoch grid
+           exists (no activity block, or a refused duration): an absent grid is not a covered 0. */
+        coveredFrac: summary.activity && summary.activity.epochs && summary.activity.epochs.length ? summary.activity.coveredEpochs / summary.activity.epochs.length : null,
         immobileFrac: summary.activity ? summary.activity.immobileFrac : null,
         /* THE REASON BESIDE THE REFUSAL (row
            `2026-11-08-the-motiondex-clock-seam-reason-is-lost-in-the-export`). `:1089` nulls
@@ -54230,7 +54310,10 @@ __exports.ECGDex = window.ECGDex;
            reader read it. The blanking count is a measured zero when activity ran and the sidecar
            blanked nothing, and `null` when no activity ran. */
         lowCoverageEpochs: summary.activity ? summary.activity.lowCoverageEpochs : null,
-        blankedEpochs: summary.activity ? (summary.activity.blankedEpochs != null ? summary.activity.blankedEpochs : 0) : null,
+        blankedEpochs: summary.activity ? (summary.activity.blankedEpochs != null ? summary.activity.blankedEpochs : summary.runsSidecar && summary.runsSidecar.usable ? 0 : null) : null,
+        /* MX-3 (Tern batch 187 F1) — why `blankedEpochs` is null: no usable sidecar arrived. Null on a
+           night that has a count, and on a night with no activity block. */
+        blankedEpochsReason: summary.activity && summary.activity.blankedEpochs == null && summary.runsSidecar && !summary.runsSidecar.usable ? summary.runsSidecar.reason : null,
         constantMagnitudeEpochs: summary.activity ? summary.activity.constantMagnitudeEpochs : null,
         respRateBrpm: summary.effort ? summary.effort.rateBrpm : null,
         /* THE METHOD THAT PRODUCED THE RATE (residue `2026-09-02-motiondex-respratemethod-unexported`).

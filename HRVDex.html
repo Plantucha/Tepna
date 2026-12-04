@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="7e6957b6f82e" data-compute-hash="e49ad0a53f0e">
+<html lang="en" data-manifest-hash="0eff400de878" data-compute-hash="a687e88c10eb">
 <head>
 <!--
   HRVDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8PRBTa79fUaN2zhWDMHlkkyA9S3dSTeqfWILOdsEo0k=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-Rhj1IYU7V3cp/IDYKuvSshMo9QENnuWNeGmLLUjzq0s=' 'sha256-RjJLw6Mx8HZ3QqdNf1/wdxjZJhBU41B6eu2cDwGTXzY=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-ZlYaM9cclv5zE90AGKOfKXgbReHQI+VGbGKDwI7D+XI=' 'sha256-b2G3kvm7hg8fMRjcYEmqdDMghO86Eu4Ed+NUlW9kYRQ=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-jPx8Accg0YKQg0ukLjksFYKmwitPlubYrOwSsxLs9ZU=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-plM1EjGSSfEORYXpu3XIRtT3mSDc/tpIIqMRUZYN4KQ=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-tclHkNwg+2dKpRyJIzSZ7fW91m+OM+yo33xZjagY4Yc=' 'sha256-vl6tow0L7WsGiN4dVUarolrMpkD739GxIfw/7QK+aBs=' 'sha256-yTxmDqWZfXU6XS0SoOJ4IUdyEPQrO3jKfN/GWEFS+SM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8PRBTa79fUaN2zhWDMHlkkyA9S3dSTeqfWILOdsEo0k=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-Rhj1IYU7V3cp/IDYKuvSshMo9QENnuWNeGmLLUjzq0s=' 'sha256-RjJLw6Mx8HZ3QqdNf1/wdxjZJhBU41B6eu2cDwGTXzY=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-ZlYaM9cclv5zE90AGKOfKXgbReHQI+VGbGKDwI7D+XI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-d4Stgyqv91cSmkXNaniu3EHvBiz5VU70RQ4uboedrMI=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-hNuVfbyFXCQSxQ7z1JUQ3xomfqLJcmAJZ9VeBKKi5Hs=' 'sha256-jPx8Accg0YKQg0ukLjksFYKmwitPlubYrOwSsxLs9ZU=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-plM1EjGSSfEORYXpu3XIRtT3mSDc/tpIIqMRUZYN4KQ=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-tclHkNwg+2dKpRyJIzSZ7fW91m+OM+yo33xZjagY4Yc=' 'sha256-vl6tow0L7WsGiN4dVUarolrMpkD739GxIfw/7QK+aBs='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>HRVDex — Heart Rate Variability Analyzer · v3.5.0</title>
@@ -12098,7 +12098,11 @@ body.light .topbar::after{ opacity:.25; }
     // never does). This is what separates a POINT SAMPLE of the circadian curve from an INTEGRAL
     // across it, which changes how the row may legitimately be adjusted and compared. See
     // ALL_NIGHT_MIN_MIN / _hrvIsAllNight.
-    '_spanMin'
+    '_spanMin',
+    /* ∅ HI-1 follow-up HI-2 (Tern batch 184 F1): THE INTERVAL POPULATION. The upstream's beat count
+       (`recording.beats`), null when the source states none. Without it a 12-beat night and a
+       9 000-beat night wrote byte-identical rows and exports. */
+    '_beats'
   ];
 
   /* ── A TRANSCRIBED SUMMARY OVER A SEAMED NIGHT REFUSES (owner ruling 2026-11-06, relayed to the
@@ -12113,7 +12117,13 @@ body.light .topbar::after{ opacity:.25; }
      is the envelope's LENGTH rather than a value measured over the signal (and which
      `_hrvIsAllNight` reads to classify the row). A metric added to the seed list above refuses with
      no second edit here. */
-  const HRV_SEAM_KEEP_FIELDS = ['_spanMin'];
+  /* `_beats` stays too (HI-2): it counts the record's intervals, so it describes the record that
+     refused rather than a value measured over it. */
+  const HRV_SEAM_KEEP_FIELDS = ['_spanMin', '_beats'];
+  /* THE BEAT FLOOR (HI-2). ECGDex refuses an HRV window with fewer than 20 scorable beats
+     (`ecgdex-dsp.js`, the epoch statistics), and its whole-record figure has no floor of its own. So
+     an envelope that states fewer beats than this refuses every value under `too-few-beats`. */
+  const HRV_MIN_BEATS = 20;
   const HRV_VALUE_FIELDS = HRV_SEED_FIELDS.filter(function (k) {
     return HRV_SEAM_KEEP_FIELDS.indexOf(k) < 0;
   });
@@ -12123,8 +12133,12 @@ body.light .topbar::after{ opacity:.25; }
      `hrv.absentReason`). `upstream-refused`: the upstream named an absence in a term this node does
      not know, so the row refuses without borrowing one of the two names above. HI-1 (Tern batch
      173 F2): the import dropped `hrv.absentReason`, so a zero-span envelope and a night with no HRV
-     block wrote byte-identical exports. */
-  const HRV_VALUE_REASONS = ['clock-seam', 'zero-span', 'upstream-refused'];
+     block wrote byte-identical exports. `too-few-beats` (HI-2): the envelope states fewer beats than
+     HRV_MIN_BEATS, or the upstream itself names that reason. `zero-variance` (HI-2, Kestrel #12605):
+     PulseDex saw a train of one interval value, which was drawn and not measured, so it refused the
+     variability family. PulseDex names that reason on `hrv.frequency.reason`, not `hrv.absentReason`. */
+  const HRV_VALUE_REASONS = ['clock-seam', 'zero-span', 'too-few-beats', 'zero-variance', 'upstream-refused'];
+  const HRV_UPSTREAM_KEPT_REASONS = ['zero-span', 'zero-variance'];
 
   /* ── PROVENANCE FIELDS — NOT NUMBERS, SO NOT IN HRV_SEED_FIELDS (residue row
      `2026-11-06-hrvdex-drops-the-upstream-recording-validity-and-emits-none`) ──
@@ -12528,8 +12542,15 @@ body.light .topbar::after{ opacity:.25; }
          reading a null never has to ask which absence it is. */
       _valueReason: /** @type {string | null} */ (null),
       _pnn50Reason: /** @type {string | null} */ (pnn50Mixed ? HRV_PNN50_REASONS[0] : null),
-      _analyzablePct: upQ ? n(upQ.analyzablePct) : null
+      _analyzablePct: upQ ? n(upQ.analyzablePct) : null,
+      // HI-2: a count is a whole number from 0 up; anything else is an unstated count.
+      _beats: typeof rec.beats === 'number' && isFinite(rec.beats) && rec.beats >= 0 && Math.floor(rec.beats) === rec.beats ? rec.beats : null
     };
+    const fewBeats = seed._beats != null && seed._beats < HRV_MIN_BEATS;
+    /* THE UPSTREAM'S NAMED REFUSAL. ECGDex names it on `hrv.absentReason`. PulseDex names it on
+       `hrv.frequency.reason`, the one reason its time and frequency families share. That second key
+       counts only when the time-domain rMSSD is absent, so a reason never nulls a published value. */
+    const upAbsent = typeof hrv.absentReason === 'string' && hrv.absentReason ? hrv.absentReason : rmssd == null && typeof fq.reason === 'string' && fq.reason ? fq.reason : null;
     if (seamRefused) {
       HRV_VALUE_FIELDS.forEach(function (k) {
         seed[k] = null;
@@ -12537,14 +12558,23 @@ body.light .topbar::after{ opacity:.25; }
       seed._valueReason = 'clock-seam';
       // The seam answers for every null on the row, the pNN50 included: one reason per absence.
       seed._pnn50Reason = null;
-    } else if (typeof hrv.absentReason === 'string' && hrv.absentReason) {
+    } else if (fewBeats || upAbsent === 'too-few-beats') {
+      /* ∅ HI-2 (Tern batch 184 F1): FEWER INTERVALS THAN THE PRODUCER'S OWN FLOOR. The whole-record
+         rMSSD of a 12-beat night reached the row as a validated figure. The row now refuses under its
+         own name, and the count stays beside the nulls. */
+      HRV_VALUE_FIELDS.forEach(function (k) {
+        seed[k] = null;
+      });
+      seed._valueReason = 'too-few-beats';
+      seed._pnn50Reason = null;
+    } else if (upAbsent) {
       /* ∅ HI-1 (Tern batch 173 F2): THE UPSTREAM NAMED WHY ITS STATISTICS ARE ABSENT. Keep that name
          beside the nulls, under the closed vocabulary. A term this node does not know refuses as
          `upstream-refused`, never as one of the two facts it can state. */
       HRV_VALUE_FIELDS.forEach(function (k) {
         seed[k] = null;
       });
-      seed._valueReason = hrv.absentReason === 'zero-span' ? 'zero-span' : 'upstream-refused';
+      seed._valueReason = HRV_UPSTREAM_KEPT_REASONS.indexOf(upAbsent) >= 0 ? upAbsent : 'upstream-refused';
       seed._pnn50Reason = null;
     }
     return seed;
@@ -13465,14 +13495,17 @@ body.light .topbar::after{ opacity:.25; }
       // absent; SD1/SD2 derived from rMSSD/SDNN (same formula as computeDerived); vendor black-box composites
       // ride under composites.meta{derived,tier:'heuristic'} ONLY when present (>0) — NO tier upgrade on reload.
       measurements: dated.map(function (r) {
-        var sd1 = r._rmssd > 0 ? r._rmssd / Math.SQRT2 : null;
+        /* ∅ HI-2 (Tern batch 184 F2): ONE ANSWER ON BOTH SURFACES. A 0 ms rMSSD or SDNN is a legal
+           reading (report 194), and the row derives SD1 and SD2 from it. The export required a
+           positive value, so it wrote null with no reason beside the row's 0. */
+        var sd1 = typeof r._rmssd === 'number' && isFinite(r._rmssd) && r._rmssd >= 0 ? r._rmssd / Math.SQRT2 : null;
         /* §∅ — THE CLAMP IN THE OTHER HALF OF THIS NODE IS A REFUSAL. `computeDerived` derives the
            same Brennan 2001 quantity and lets `Math.sqrt` answer NaN for a negative radicand, because
            no RR series gives one: a pair that does is inconsistent input. `Math.max(0, …)` here
            published a measured SD2 of 0.00 for that pair, beside a real SD1 — the impossible pair
            (SD2 < SD1) the DSP refuses to print, on the bus the Integrator and a reloaded export
            read. A negative radicand is this road's absence, never a measured zero. */
-        var sd2sq = sd1 != null && r._sdnn > 0 ? 2 * r._sdnn * r._sdnn - sd1 * sd1 : null;
+        var sd2sq = sd1 != null && typeof r._sdnn === 'number' && isFinite(r._sdnn) && r._sdnn >= 0 ? 2 * r._sdnn * r._sdnn - sd1 * sd1 : null;
         var sd2 = sd2sq != null && sd2sq >= 0 ? Math.sqrt(sd2sq) : null;
         var m = {
           tMs: r._tMs,
@@ -13485,6 +13518,8 @@ body.light .topbar::after{ opacity:.25; }
           mxdmn: r._mxdmn,
           sd1: sd1 == null ? null : +sd1.toFixed(2),
           sd2: sd2 == null ? null : +sd2.toFixed(2),
+          // HI-2: the interval population behind the numbers, null when the source stated none.
+          beats: typeof r._beats === 'number' && isFinite(r._beats) ? r._beats : null,
           /* THE ROLLUP ABOVE CANNOT SAY WHICH NIGHT. One HRVDex export folds many recordings from
              many nodes, so the aggregate answers "how many" and this answers "which one" — the
              upstream's block verbatim, under the node that wrote it, or the named reason there is
@@ -13655,6 +13690,7 @@ body.light .topbar::after{ opacity:.25; }
     HRV_PROV_FIELDS,
     HRV_VALUE_FIELDS,
     HRV_VALUE_REASONS,
+    HRV_MIN_BEATS,
     HRV_PNN50_REASONS,
     HRV_PROV_REASONS,
     _hrvValidityBlock,
@@ -14555,6 +14591,8 @@ function _hrvRefusalWhy(refused) {
   var why = {
     'clock-seam': 'An upstream node recorded a clock seam inside the span, so this node published no value for that measurement.',
     'zero-span': 'The upstream beats span no time, so the upstream refused every statistic and this node published none.',
+    'too-few-beats': 'The upstream record holds fewer than 20 beats, the floor its own HRV windows use, so this node published no value.',
+    'zero-variance': 'Every upstream interval had one value, so the upstream refused the variability statistics and this node published none.',
     'upstream-refused': 'The upstream named an absence in a term this node does not know, so this node published no value.'
   };
   var out = [];
