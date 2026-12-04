@@ -1705,6 +1705,79 @@
       T.eq('a trailing comma is not a column, so that row stays', byDay[28] ? byDay[28]._rmssd : null, 47);
       T.eq('∅ a decimal comma in a quoted number cell refuses, never its integer part', byDay[29] ? byDay[29]._meanRR : 'row lost', null);
       T.eq('the reader counts the refused row under its own reason', JSON.stringify(rows.rowsDropped), '{"total":1,"short":0,"stamp":0,"fields":1}');
+
+      /* Tern batch 144, joined to HS-1 (Kestrel #12226). F1: the CAMQ legend names three bands and
+         the chart drew none. R2: the SDNN tile printed `vs 7d baseline` with no count. */
+      if (typeof env.HrvBandRects !== 'function' || typeof env.HrvBaselineSub !== 'function') {
+        T.skip('HRVDex render helpers reachable', 'hrvdex-render.js is not executed by this lane');
+      } else {
+        var camqBands = [
+          { from: 60, to: 100, color: 'g' },
+          { from: 30, to: 60, color: 'a' },
+          { from: 0, to: 30, color: 'r' }
+        ];
+        // a stub scale: 0 → pixel 200, 100 → pixel 0, plot area 10..110 wide and 0..200 high
+        var rects = env.HrvBandRects(
+          camqBands,
+          function (v) {
+            return 200 - 2 * v;
+          },
+          { left: 10, right: 110, top: 0, bottom: 200 }
+        );
+        T.eq('the CAMQ chart paints one fill per band', rects.length, 3);
+        T.eq(
+          '…each across the plot, at its own rows',
+          JSON.stringify(
+            rects.map(function (r) {
+              return [r.color, r.x, r.w, r.y, r.h];
+            })
+          ),
+          JSON.stringify([
+            ['g', 10, 100, 0, 80],
+            ['a', 10, 100, 80, 60],
+            ['r', 10, 100, 140, 60]
+          ])
+        );
+        var zoomed = env.HrvBandRects(
+          camqBands,
+          function (v) {
+            return 200 - 4 * (v - 40);
+          },
+          { left: 0, right: 50, top: 0, bottom: 200 }
+        );
+        T.eq(
+          'a band outside the y range paints nothing, and a split band clips to the plot',
+          JSON.stringify(
+            zoomed.map(function (r) {
+              return [r.color, r.y, r.h];
+            })
+          ),
+          JSON.stringify([
+            ['g', 0, 120],
+            ['a', 120, 80]
+          ])
+        );
+        T.eq(
+          'no band list paints nothing',
+          env.HrvBandRects(
+            undefined,
+            function () {
+              return 0;
+            },
+            { left: 0, right: 1, top: 0, bottom: 1 }
+          ).length,
+          0
+        );
+        T.eq('the SDNN tile prints the count behind its baseline', env.HrvBaselineSub(5), 'vs 7d baseline · n=5');
+        T.eq('∅ …and says so when the window holds no count, never a bare label', env.HrvBaselineSub(null), 'vs 7d baseline · no count');
+      }
+      var rsrcHs = (env.sources && env.sources['hrvdex-render.js']) || '';
+      if (!rsrcHs) T.skip('hrvdex-render.js readable as source', 'env.sources entry absent in this lane');
+      else {
+        T.ok('drawSimpleLine paints the bands through hrvBandRects before the series', /beforeDatasetsDraw: function \(chart\) \{[\s\S]{0,120}hrvBandRects\(\s*opts\.bands/.test(rsrcHs));
+        T.ok('the SDNN tile reads its caption from hrvBaselineSub(r.d_sdnn7_n)', /sub: hrvBaselineSub\(r\.d_sdnn7_n\)/.test(rsrcHs));
+        T.ok('no tile still prints the bare baseline label (ANTI-VACUITY)', !/sub: 'vs 7d baseline'/.test(rsrcHs));
+      }
     });
     /* ── §∅ · THE BUS EXPORT'S DROP COUNT SURVIVES THE APP'S OWN FILTER ─────────────────────────
        Shrike's `ABS-2026-12-01-hrvdex-app.md` read `hrvdex-app.js:473` as dropping an undatable

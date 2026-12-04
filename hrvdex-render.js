@@ -508,6 +508,13 @@ const OTR_CAUTION = 5;
 const OTR_HIGH = 15;
 const otrRank = (v) => (v == null || isNaN(v) ? null : v < OTR_CAUTION ? 0 : v < OTR_HIGH ? 1 : 2);
 
+/* ∅ HS-1 (Tern batch 144 R2) — the SDNN tile printed `vs 7d baseline` and no count, so a z-score
+   over two readings read like one over seven. The count is `d_sdnn7_n` (HT-1). With no count, the
+   caption says so, never a bare label that implies a full week. */
+function hrvBaselineSub(n) {
+  return Number.isFinite(n) ? 'vs 7d baseline · n=' + n : 'vs 7d baseline · no count';
+}
+
 function renderKPIs(rows) {
   const r = rows[rows.length - 1];
   const prev = rows.length > 1 ? rows[rows.length - 2] : null;
@@ -606,7 +613,7 @@ function renderKPIs(rows) {
     {
       label: 'SDNN Z-score',
       val: r.d_sdnn_z != null ? r.d_sdnn_z.toFixed(2) : undefined,
-      sub: 'vs 7d baseline',
+      sub: hrvBaselineSub(r.d_sdnn7_n),
       color: kgrade(r.d_sdnn_z, (x) => (x > -0.5 ? 'good' : x > -1.5 ? 'warn' : 'bad')),
       delta: null,
       unit: ''
@@ -2005,6 +2012,22 @@ function renderCardiovascularResearch(rows) {
   // ch_map_est (HRV→MAP regression) REMOVED 2026-06-23 (DEX-METRIC-REMOVAL-AUDIT 🔴).
 }
 
+/* HS-1 (Tern batch 144 F1) — the CAMQ card names three bands in its legend, and the chart drew
+   none: `drawSimpleLine` never read `opts.bands`. This gives one rectangle per band, clipped to the
+   plot area. `yPix` maps a value to a pixel row, so the suite reads the geometry with a stub scale. */
+function hrvBandRects(bands, yPix, area) {
+  if (!Array.isArray(bands) || typeof yPix !== 'function' || !area) return [];
+  const out = [];
+  bands.forEach((b) => {
+    if (!b || !Number.isFinite(b.from) || !Number.isFinite(b.to)) return;
+    const y0 = Math.max(area.top, Math.min(area.bottom, yPix(Math.max(b.from, b.to))));
+    const y1 = Math.max(area.top, Math.min(area.bottom, yPix(Math.min(b.from, b.to))));
+    if (!(y1 > y0)) return;
+    out.push({ x: area.left, y: y0, w: area.right - area.left, h: y1 - y0, color: b.color });
+  });
+  return out;
+}
+
 // Minimal Chart.js-compatible line renderer (uses existing Chart.js if loaded)
 function drawSimpleLine(canvasId, dates, values, opts) {
   var canvas = document.getElementById(canvasId);
@@ -2042,6 +2065,29 @@ function drawSimpleLine(canvasId, dates, values, opts) {
         }
       ]
     },
+    // The band fills paint before the series, so the line and its points sit on top of them.
+    plugins: opts.bands
+      ? [
+          {
+            id: 'hrvBands',
+            beforeDatasetsDraw: function (chart) {
+              const c = chart.ctx;
+              c.save();
+              hrvBandRects(
+                opts.bands,
+                function (v) {
+                  return chart.scales.y.getPixelForValue(v);
+                },
+                chart.chartArea
+              ).forEach(function (rc) {
+                c.fillStyle = rc.color;
+                c.fillRect(rc.x, rc.y, rc.w, rc.h);
+              });
+              c.restore();
+            }
+          }
+        ]
+      : [],
     options: {
       responsive: true,
       maintainAspectRatio: false,
@@ -2085,6 +2131,8 @@ Object.assign(window, {
   hrvHeroNote,
   hrvRestingHrClass, // Shrike A6
   hrvKpiRows, // Shrike A9
+  hrvBaselineSub, // HS-1, Tern batch 144 R2
+  hrvBandRects, // HS-1, Tern batch 144 F1
   hrvClearSurfaces, // Shrike A2
   hrvClearReviewCard, // Shrike A12
   hrvDestroyCharts,
