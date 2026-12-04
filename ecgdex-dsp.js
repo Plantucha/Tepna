@@ -1214,8 +1214,13 @@
   //  the tachogram stays time-aligned (Kubios/Malik style). Surfaces correction
   //  rate + % analyzable.
   // ════════════════════════════════════════════════════════════════════════
+  /* THE PER-BEAT QUALITY FLOOR, named once. `buildNN` replaces a beat below it with the local median,
+     and the epoch engine refuses a window whose mean quality is below it (Tern batch 170 F1, EP-1):
+     in such a window the typical beat was replaced, so its rate and variability describe the
+     interpolation and not the heart. */
+  const EC_SQI_FLOOR = 0.3;
   function buildNN(times, rr, sqi, sqiThr, ectopyThr) {
-    sqiThr = sqiThr == null ? 0.3 : sqiThr;
+    sqiThr = sqiThr == null ? EC_SQI_FLOOR : sqiThr;
     ectopyThr = ectopyThr == null ? 0.2 : ectopyThr; // Malik 20% rule (Task Force 1996 / Kubios)
     const n = rr.length;
     const nn = new Float64Array(n);
@@ -2015,6 +2020,13 @@
        · clock seam inside the window ⇒ the window does not describe ONE stretch of signal: refused,
          `reason: 'clock-seam'`, the epoch is absent from the series and present in `refusedOut`.
        · fewer than 20 scorable beats  ⇒ refused, `reason: 'too-few-beats'` (was a silent skip).
+       · mean beat quality below `sqiFloor` ⇒ refused, `reason: 'low-sqi'`, and the row carries the
+         `sqi` that convicted it (Tern batch 170 F1, EP-1). Measured on a 5-min rail span: every beat
+         flagged, epoch `sqi` 0.068, and the row still published `hr` 60.1, `rmssd` 90.4 and `sdnn`
+         45.8 with an empty refusal list. `buildNN` had replaced those beats with the local median,
+         so the three numbers summarised the filler. `sqiFloor` is LAST and optional: a caller that
+         passes none keeps the engine it had. A window with no per-beat quality has a null `sqi`,
+         which is an absent measurement and convicts nothing.
      A window with no beats at all is a dropout hole, already counted in gapSec, and stays silent. */
   /* ── THE SECONDS A 5-MIN WINDOW ACTUALLY COVERS (Tern batch 121 A3) ─────────────────────────────
      Sum of the within-window intervals that do not straddle an absence. `segSkip[k] === 1` marks the
@@ -2032,7 +2044,7 @@
     return n ? +s.toFixed(1) : null;
   }
 
-  function epochEngine(nn, tt, winSec, sqiPerBeat, spansGap, seamSec, refusedOut, blankSec) {
+  function epochEngine(nn, tt, winSec, sqiPerBeat, spansGap, seamSec, refusedOut, blankSec, sqiFloor) {
     winSec = winSec || 300;
     const N = nn.length,
       tEnd = tt[N - 1];
@@ -2078,13 +2090,19 @@
          discontinuity, a blanking run the next, and `too-few-beats` must never be borrowed to report
          either — a borrowed reason that happens to fire is the defect that ruling exists to prevent. */
       const blankHere = _blanks.some((b) => b.t0 < w1 && w0 < b.t1);
-      if (seamHere || blankHere || seg.length < 20) {
-        if (refusedOut && nAll > 0)
-          refusedOut.push({
-            tMin: +(w0 / 60).toFixed(1),
-            n: nAll,
-            reason: seamHere ? 'clock-seam' : blankHere ? 'blanking-run' : 'too-few-beats'
-          });
+      /* Rounded ONCE, to the three decimals the row publishes, and the refusal reads that number:
+         a sum of equal 0.3 values divides to 0.29999999999999993, so the raw mean would convict a
+         window whose printed quality sits at the floor. */
+      const epSqi = segQ.length ? +(segQ.reduce((a, b) => a + b, 0) / segQ.length).toFixed(3) : null;
+      const lowSqi = Number.isFinite(sqiFloor) && epSqi != null && epSqi < sqiFloor;
+      if (seamHere || blankHere || seg.length < 20 || lowSqi) {
+        if (refusedOut && nAll > 0) {
+          const reason = seamHere ? 'clock-seam' : blankHere ? 'blanking-run' : seg.length < 20 ? 'too-few-beats' : 'low-sqi';
+          const row = { tMin: +(w0 / 60).toFixed(1), n: nAll, reason };
+          // present only on the row it convicted, so every other refusal keeps its bytes
+          if (reason === 'low-sqi') Object.assign(row, { sqi: epSqi });
+          refusedOut.push(row);
+        }
         continue;
       }
       {
@@ -2108,7 +2126,7 @@
           /* EPOCH-LEVEL SIGNAL QUALITY (TRIO-ARTIFACT-GATE §1). `null` when no per-beat SQI reached
              this epoch — an absent measurement, never a default 1, which would read as "clean" and be
              exactly the fabricated-absence the Clock Contract §2.6 forbids one signal over. */
-          sqi: segQ.length ? +(segQ.reduce((a, b) => a + b, 0) / segQ.length).toFixed(3) : null,
+          sqi: epSqi,
           hr: +(60000 / m).toFixed(1),
           /* WHICH STATISTIC THIS IS (R5-HR-TRIPLET-FOLLOWUPS). The three hat corners summarise an
              epoch differently — OxyDex publishes median(1 Hz rate), which sits 0.299 bpm below this
@@ -3959,7 +3977,7 @@
     const _recSeamPlaced = _rsPlaced.placed,
       _recSeamUnplaced = _rsPlaced.unplaced;
     const epochsRefused = [];
-    const epochs = epochEngine(nn, tt, 300, nnSqi, nnSpansGap, _seamSec, epochsRefused, _blankSec);
+    const epochs = epochEngine(nn, tt, 300, nnSqi, nnSpansGap, _seamSec, epochsRefused, _blankSec, EC_SQI_FLOOR);
     if (zeroSpan) for (const e of epochs.splice(0)) epochsRefused.push({ tMin: e.tMin, n: e.n, reason: 'zero-span' });
     /* THE SIDECAR EFFECT ON THE EPOCH POPULATION — §6 asks every fact a sidecar changes to show its
        value before and after the sidecar applies. MEASURED FIRST, over one synthetic 20-minute 130 Hz
@@ -3981,7 +3999,7 @@
     let sidecarEpochEffect;
     if (_blankSec.length > 0 || _recSeamPlaced > 0) {
       const _refusedBefore = [];
-      const _epochsBefore = epochEngine(nn, tt, 300, nnSqi, nnSpansGap, _seamSecNode, _refusedBefore, []);
+      const _epochsBefore = epochEngine(nn, tt, 300, nnSqi, nnSpansGap, _seamSecNode, _refusedBefore, [], EC_SQI_FLOOR);
       /* THE WINDOWS THE SIDECARS TOOK, named by the window's own minute rather than by a difference of
          counts: a count cannot say WHICH window moved, and two refusals of different reasons can
          cancel inside one. */
@@ -6833,6 +6851,10 @@
             /* The seconds those beats cover — see the node export's own projection (Tern batch
                121 A3). The two lists move together by the SHARED-SHAPE mandate. */
             coveredSec: e.coveredSec == null ? null : e.coveredSec,
+            /* The window's mean beat quality, as the node export's row carries it (EP-1). A reader
+               of this export could not see how clean a published window was. Null is an epoch
+               that no per-beat quality reached. */
+            sqi: e.sqi == null ? null : e.sqi,
             hr: e.hr,
             meanRR: e.meanRR,
             rmssd: e.rmssd,
@@ -10555,13 +10577,16 @@
         if (c.hostOffsetMs != null) rs.hostOffsetMs = c.hostOffsetMs;
         return rs;
       });
-    /* §∅ — 5-min windows the epoch engine REFUSED to score (a clock seam inside the window, or too
-       few scorable beats). Attached only when one exists, same no-null-key discipline, so clean
+    /* §∅ — 5-min windows the epoch engine REFUSED to score (a clock seam or a blanking run inside
+       the window, too few scorable beats, or a mean beat quality below the floor; the last row
+       carries its `sqi`). Attached only when one exists, same no-null-key discipline, so clean
        fixtures keep today's bytes. A consumer counting `timeseries.epochs` against the span now has
        the holes named rather than inferred. */
     if (Array.isArray(r.epochsRefused) && r.epochsRefused.length)
       out.recording.epochsRefused = r.epochsRefused.map(function (e) {
-        return { tMin: e.tMin, n: e.n, reason: e.reason };
+        const row = { tMin: e.tMin, n: e.n, reason: e.reason };
+        if (e.sqi != null) Object.assign(row, { sqi: e.sqi });
+        return row;
       });
     if (r.deviceRR && r.deviceRR.length) {
       /* AN OUTPUT COMPUTED OVER ABSENT INPUT REPORTS THE ABSENCE (§∅). The self train handed to the
