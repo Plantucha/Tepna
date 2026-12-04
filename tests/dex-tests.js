@@ -64562,6 +64562,45 @@
       T.eq('MX-2 · the export counts the low-coverage epochs, the same number as the reasons', el.lowCoverageEpochs, lowReasons);
     });
 
+    group('MotionDex MP-1 — bodyPosition applies the coverage floor and the export carries the denominator', 'motiondex-dsp · absence · posture · MP-1', function (T) {
+      var M = env.MOTIONDSP || (env.MotionDex && env.MotionDex._bare);
+      if (!M || typeof M.compute !== 'function' || typeof M.buildNodeExport !== 'function') {
+        T.skip('MOTIONDSP compute + buildNodeExport available', 'MotionDex not co-loaded in this runner');
+        return;
+      }
+      /* 1200 s at 1 Hz, lying supine (z = +1). With `thin`, epochs 10 to 19 keep ONE row each and
+         that row reads prone (z = -1), so a floor-less count lets ten prone epochs into the shares. */
+      var rows = function (thin) {
+        var r = [];
+        for (var i = 0; i < 1200; i++) {
+          var ep = Math.floor(i / 30);
+          if (thin && ep >= 10 && ep < 20) {
+            if (i % 30 !== 0) continue;
+            r.push({ tMs: i * 1000, x: 0, y: 0, z: -1 });
+            continue;
+          }
+          r.push({ tMs: i * 1000, x: 0, y: 0, z: 1 });
+        }
+        r._unit = 'g';
+        return r;
+      };
+      var exOf = function (acc) {
+        var sum = M.compute({ acc: acc });
+        return { sum: sum, motion: M.buildNodeExport(sum, {}).motion };
+      };
+      var clean = exOf(rows(false)),
+        thin = exOf(rows(true));
+      T.eq('MP-1 control · a full stream covers all 40 epochs and refuses none', [clean.motion.dwellCoveredEpochs, clean.motion.dwellLowCoverageEpochs], [40, 0]);
+      T.eq('MP-1 control · and reads supine for all of them', clean.motion.supineFrac, 1);
+      T.eq('MP-1 · ten one-row epochs are refused at the floor', thin.motion.dwellLowCoverageEpochs, 10);
+      T.eq('MP-1 · the denominator is the 30 epochs that held rows', thin.motion.dwellCoveredEpochs, 30);
+      T.eq('MP-1 · the prone single rows do not enter the shares', thin.motion.supineFrac, 1);
+      var refused = thin.sum.position.track.filter(function (t) {
+        return t.reason === 'low-coverage' && t.pos === 'unknown';
+      }).length;
+      T.eq('MP-1 · each refused epoch is unknown with a named reason', refused, 10);
+    });
+
     /* ════ MotionDex host-disciplined axis — DEVICE-TIME-HANDLING U4, Clock Contract §7 ═══════════
        MotionDex detected a device-counter step and corrected nothing, so every position it publishes
        rode the device crystal. It now builds `DexClock.hostAxis` from anchors AFTER the last resync
@@ -137602,7 +137641,10 @@
 
       // CONTROL — the same gravity, stamped, still publishes its distribution.
       var stamped = [];
-      for (i = 0; i < 300; i++) stamped.push({ relNs: i * (1e9 / 26), tMs: t0P + (i * 1000) / 26, x: 20, y: -30, z: 1000 });
+      /* MP-1 — a stamped stream now has to HOLD its epochs. 300 rows at 26 Hz span 11.5 s of the 300 s
+         declared, and the coverage floor correctly refuses them, so the control runs the real 26 Hz
+         for the whole 300 s. */
+      for (i = 0; i < 7800; i++) stamped.push({ relNs: i * (1e9 / 26), tMs: t0P + (i * 1000) / 26, x: 20, y: -30, z: 1000 });
       var posC = MD.bodyPosition(stamped, t0P, 300, 'mg') || {};
       T.ok('CONTROL · a stamped stream covers its epochs', posC.coveredEpochs > 0, 'covered=' + posC.coveredEpochs);
       T.ok('CONTROL · and publishes a real supine fraction', posC.supineFrac != null && posC.supineFrac > 0.99, 'supineFrac=' + posC.supineFrac);
