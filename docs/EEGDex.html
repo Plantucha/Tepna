@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="8bbfab56e9db" data-compute-hash="21f60f9ae9ef">
+<html lang="en" data-manifest-hash="7a3e64030907" data-compute-hash="552b1ced36fb">
 <head>
 <!--
   EEGDex.src.html — Tepna
@@ -12,7 +12,7 @@
 <!-- CSP: browser-enforces the no-network invariant. connect-src 'none' blocks every outbound request;
      script-src is STRICT ('self' + per-inline-script sha256, NO 'unsafe-inline'). EEGDex ships zero
      inline scripts (all init lives in eegdex-app.js), so the hash list is empty by construction. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6WekU4pX9TggO/HE1XKlUwkQKYTu7pA55Br40TAHmiU=' 'sha256-6yO7Zr7SYdmbKn34xvzsEpbq6KNoQdnY+bU6DJDzhVE=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-TQ0YT845jGGtigItPtnqydlfEL2apmNomGxLLz4xckc=' 'sha256-UA8acfbKPhhV3JBlmiNVsFnpxvYMPSgnVdL/vRk9zb4=' 'sha256-Z6usTyBc2vmm67RGP2CVMzynSCyTsNgljqXK/qIS2Z0=' 'sha256-ZEPRtIQDL6Wm/z8Coh9cv/tGQKMk/RPFqlg0RPOmnmw=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-ihM5jTN4kvm/WXAwi+BZxdfDvKJHKqvx3rjPC+4keeU=' 'sha256-m5NYnAPwv9HAtAPj4nXMIAMwr28mAapuwxKXeuPfpJU=' 'sha256-mRHuPYy6acpEV/0YqPpSoZj6P8ELEeNnwrp2H1cStYE=' 'sha256-wYDQbx7BnjeWBpxiSXeMr45U444dBQ1yup2hvhEudhU=' 'sha256-ynTJtpa64wiamQfkPulfxG/Sc+qfphaXdq71EdPJ18E=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6WekU4pX9TggO/HE1XKlUwkQKYTu7pA55Br40TAHmiU=' 'sha256-6yO7Zr7SYdmbKn34xvzsEpbq6KNoQdnY+bU6DJDzhVE=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-MgK1oh+BBf0lR7YSwApCoRYEoO36fymuKnKCarkdrAw=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-TQ0YT845jGGtigItPtnqydlfEL2apmNomGxLLz4xckc=' 'sha256-UA8acfbKPhhV3JBlmiNVsFnpxvYMPSgnVdL/vRk9zb4=' 'sha256-Z6usTyBc2vmm67RGP2CVMzynSCyTsNgljqXK/qIS2Z0=' 'sha256-ZEPRtIQDL6Wm/z8Coh9cv/tGQKMk/RPFqlg0RPOmnmw=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-ihM5jTN4kvm/WXAwi+BZxdfDvKJHKqvx3rjPC+4keeU=' 'sha256-m5NYnAPwv9HAtAPj4nXMIAMwr28mAapuwxKXeuPfpJU=' 'sha256-mRHuPYy6acpEV/0YqPpSoZj6P8ELEeNnwrp2H1cStYE=' 'sha256-wYDQbx7BnjeWBpxiSXeMr45U444dBQ1yup2hvhEudhU=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>EEGDex — Sleep EEG Analyzer · v3.5.0</title>
@@ -3208,7 +3208,14 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
   function buildHash() {
     if (_buildHash) return Promise.resolve(_buildHash);
     if (_buildPromise) return _buildPromise;
-    _buildPromise = sha256(buildSource()).then(function (h) {
+    // An empty source is an unreadable one: SHA-256 of '' is a real digest (e3b0c44298fc), and it would stamp
+    // every empty read as one build (Tern batch 85 I1). Absent stays null.
+    var src = buildSource();
+    if (!src) {
+      _buildPromise = Promise.resolve(null);
+      return _buildPromise;
+    }
+    _buildPromise = sha256(src).then(function (h) {
       _buildHash = h ? h.slice(0, 12) : null;
       return _buildHash;
     });
@@ -3271,20 +3278,33 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
     return ext ? stem + '.' + ext : stem;
   }
 
-  function noteInput(file, content) {
+  // content absent → the record says WHY the digest is null (`not-hashed`; the File is not read a second
+  // time). opts.origin 'generated' marks a File the app built itself: its mtime is the build time, so it is
+  // written as null beside `origin` (Tern batch 85 L1, I3).
+  function noteInput(file, content, opts) {
     try {
       if (!file) return;
       var key = (file.name || '?') + '|' + (file.size || 0) + '|' + (file.lastModified || 0); // RAW name — internal dedupe only, never exported
       if (_inputs[key]) return;
+      var generated = !!opts && opts.origin === 'generated';
       var rec = {
         name: scrubFilename(file.name), // §2: PHI-scrubbed before it can reach an export
         bytes: file.size != null ? file.size : null,
-        lastModifiedMs: file.lastModified ? floatMs(file.lastModified) : null,
+        lastModifiedMs: !generated && file.lastModified ? floatMs(file.lastModified) : null,
         sha256: null
       };
+      if (generated) rec.origin = 'generated';
       _inputs[key] = rec;
+      if (content == null) {
+        rec.sha256Reason = 'not-hashed';
+        return;
+      }
+      rec.sha256Reason = 'pending';
       sha256(content).then(function (h) {
-        if (h) rec.sha256 = h.slice(0, 16);
+        if (h) {
+          rec.sha256 = h.slice(0, 16);
+          delete rec.sha256Reason;
+        } else rec.sha256Reason = 'unavailable';
       });
     } catch {}
   }
@@ -3348,8 +3368,10 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
     // resolved well before any user-triggered export (it runs at load), and
     // input hashes resolve during analysis — both ready by export time.
     stamp: function () {
+      // COPIES: a record still being digested must not change under an export that already holds it, and a
+      // digest in flight reads `sha256Reason: 'pending'`, never a bare null (Tern batch 85 L2).
       var ins = Object.keys(_inputs).map(function (k) {
-        return _inputs[k];
+        return Object.assign({}, _inputs[k]);
       });
       return { buildHash: _buildHash, generated: new Date().toISOString(), inputs: ins };
     },
@@ -11377,6 +11399,32 @@ global.EegRegistry = {
      epoch row carries `flatShare` so a reader sees the share the counted runs held. */
   var EEG_FLAT_RUN_SEC = 0.5;
   var EEG_RAIL_RUN_SEC = 0.1;
+  /* ONE COUNT (Tern batch 138 F1, EG-5). An electrode that keeps its least significant bit writes
+     samples that differ by one count, so an exact-equality test counted no run and a dead epoch
+     staged `wake`. The count is the record's own smallest non-zero step between two finite
+     neighbours: an EDF road stores integers times one scale, and the Muse road stores raw counts,
+     so that step is the quantum on both roads with nothing declared. A run is a stretch whose
+     spread stays within one count either side of a centre (max − min ≤ 2 counts). A spread, not a
+     chain of neighbours: a chain admits a 1-count-per-sample ramp, which is signal. A rail run is
+     a sample within one count of the declared bound. A constant record has no step, so its count
+     is 0 and the test is exact equality. */
+  var _countCache = typeof WeakMap === 'function' ? new WeakMap() : null;
+  function countOf(sig) {
+    if (!sig || typeof sig !== 'object') return 0;
+    if (_countCache && _countCache.has(sig)) return _countCache.get(sig);
+    var q = Infinity,
+      i;
+    for (i = 1; i < sig.length; i++) {
+      var a = sig[i - 1],
+        b = sig[i];
+      if (!isFinite(a) || !isFinite(b)) continue;
+      var d = Math.abs(b - a);
+      if (d > 0 && d < q) q = d;
+    }
+    if (!isFinite(q)) q = 0;
+    if (_countCache) _countCache.set(sig, q);
+    return q;
+  }
   function runCensus(sig, from, to, fs, lo, hi) {
     var flatLimit = Math.max(2, Math.round(EEG_FLAT_RUN_SEC * fs)),
       railLimit = Math.max(1, Math.round(EEG_RAIL_RUN_SEC * fs)),
@@ -11388,6 +11436,10 @@ global.EegRegistry = {
       railRuns = 0,
       run = 1,
       railRun = 0,
+      q = countOf(sig),
+      span = 2 * q,
+      rMin = NaN,
+      rMax = NaN,
       i;
     /* A2 (Tern batch 112) — a flat run is counted at its FULL length, across the window edge. A 0.6 s
        run split 0.3 s and 0.3 s by an epoch edge fell under the 0.5 s limit on both sides and read as
@@ -11396,25 +11448,31 @@ global.EegRegistry = {
        stop at the limit, so a long run costs no more than one limit's worth of samples. */
     var lead = 0,
       trail = 0;
-    if (from > 0 && from < to && isFinite(sig[from])) {
-      for (i = from - 1; i >= 0 && lead < flatLimit && sig[i] === sig[from]; i--) lead++;
-    }
-    if (to < sig.length && to > from && isFinite(sig[to - 1])) {
-      for (i = to; i < sig.length && trail < flatLimit && sig[i] === sig[to - 1]; i++) trail++;
+    if (from < to && isFinite(sig[from])) {
+      rMin = rMax = sig[from];
+      for (i = from - 1; i >= 0 && lead < flatLimit && isFinite(sig[i]) && Math.max(rMax, sig[i]) - Math.min(rMin, sig[i]) <= span; i--) {
+        rMin = Math.min(rMin, sig[i]);
+        rMax = Math.max(rMax, sig[i]);
+        lead++;
+      }
     }
     for (i = from; i < to; i++) {
       var v = sig[i],
         ok = isFinite(v);
       if (ok) finite++;
-      if (i > from && ok && v === sig[i - 1]) run++;
-      else {
+      if (i > from && ok && isFinite(sig[i - 1]) && Math.max(rMax, v) - Math.min(rMin, v) <= span) {
+        run++;
+        rMin = Math.min(rMin, v);
+        rMax = Math.max(rMax, v);
+      } else {
         if (run + (i - run === from ? lead : 0) >= flatLimit) {
           flatSamples += run;
           flatRuns++;
         }
         run = 1;
+        if (i > from) rMin = rMax = ok ? v : NaN; // at `from` the span keeps the look-behind
       }
-      if (railable && ok && (v <= lo || v >= hi)) railRun++;
+      if (railable && ok && (v <= lo + q || v >= hi - q)) railRun++;
       else {
         if (railRun >= railLimit) {
           railSamples += railRun;
@@ -11423,7 +11481,14 @@ global.EegRegistry = {
         railRun = 0;
       }
     }
-    if (run + (to - run === from ? lead : 0) + (isFinite(sig[to - 1]) ? trail : 0) >= flatLimit) {
+    if (to < sig.length && to > from && isFinite(sig[to - 1])) {
+      for (i = to; i < sig.length && trail < flatLimit && isFinite(sig[i]) && Math.max(rMax, sig[i]) - Math.min(rMin, sig[i]) <= span; i++) {
+        rMin = Math.min(rMin, sig[i]);
+        rMax = Math.max(rMax, sig[i]);
+        trail++;
+      }
+    }
+    if (run + (to - run === from ? lead : 0) + trail >= flatLimit) {
       flatSamples += run;
       flatRuns++;
     }
