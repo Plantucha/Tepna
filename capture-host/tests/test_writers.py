@@ -882,3 +882,42 @@ def test_the_voltage_argument_is_LAST_and_defaults_to_absent(tmp_path):
     params = list(inspect.signature(writers.LinkLogWriter.write).parameters)
     assert params[-1] == "battery_mv"
     assert inspect.signature(writers.LinkLogWriter.write).parameters["battery_mv"].default is None
+
+
+# ── W4 · ONE phone-stamp formatter, not three (Tern batch 48, board #11397) ──────────────────────
+
+
+def test_the_oxy_frame_stamp_is_the_shared_formatters_output(tmp_path):
+    """`_phone_ts` carries the rule that the stamp is local civil time, zone-free, to the millisecond.
+    Two writers held a copy of its body, so a later correction there would have fixed one reader of
+    the corpus and left two files in an older format. The column must equal the one formatter."""
+    when = _dt.datetime(2026, 12, 2, 23, 59, 59, 999_600)
+    p = tmp_path / "frame_OXY.csv"
+    w = writers.OxyFrameLogWriter(str(p), fsync=False)
+    w.write(when, {"spo2": 96})
+    w.close()
+    stamp = p.read_text().splitlines()[-1].split(";")[0]
+    assert stamp == writers._phone_ts(when)
+    assert stamp.endswith(".999"), "the millisecond field truncates to three digits, never rounds to 1000"
+
+
+def test_the_host_clock_stamp_is_the_shared_formatters_output(tmp_path):
+    """The same contract on the clock sidecar. 999600 microseconds is the boundary that tells a
+    truncating formatter from a rounding one: floor writes 999, and a round writes a four-digit 1000."""
+    when = _dt.datetime(2026, 12, 2, 23, 59, 59, 999_600)
+    p = tmp_path / "frame_CLOCK.csv"
+    w = writers.HostClockLogWriter(str(p), fsync=False)
+    w.write(when, {"trust": "ntp", "synchronized": True})
+    w.close()
+    stamp = p.read_text().splitlines()[-1].split(";")[0]
+    assert stamp == writers._phone_ts(when)
+    assert stamp.endswith(".999"), "the millisecond field truncates to three digits, never rounds to 1000"
+
+
+def test_only_one_site_in_writers_formats_a_phone_stamp():
+    """The tripwire for the defect itself. A second copy of the body passes both tests above on the
+    day it lands, and diverges on the day somebody corrects only one of them."""
+    from _srcscan import module_source  # never a raw read of a mutatable module (test_mutation_hygiene)
+
+    src = module_source("writers.py")
+    assert src.count('strftime("%Y-%m-%dT%H:%M:%S.")') == 1, "every phone stamp goes through _phone_ts"
