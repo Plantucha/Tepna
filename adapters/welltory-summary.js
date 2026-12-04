@@ -105,6 +105,14 @@
         if (ba.flagged) prov.warnings.push('Baevsky guard: ' + ba.flagged + '/' + ba.total + ' row(s) had Mode/MxDMn outside the plausible RR range — Stress Index surfaced, not silently scaled.');
       }
       // ── correctness item 2: Welltory subjective scores are black-box composites ──
+      /* SO-1 F1 (Tern batch 100) — `usable` counts rows that carry a MEASUREMENT. Three rows with every
+         metric blank were usable before. The parser writes each metric as an `_`-prefixed field and
+         nulls a blank cell, so a row counts when one such field is a finite number. The stamp fields
+         `_tMs` and `_offsetMin` are not metrics. Blank rows stay in `samples`. */
+      var nMeasured = rows.filter(function (r) {
+        for (var k in r) if (k.charAt(0) === '_' && k !== '_tMs' && k !== '_offsetMin' && typeof r[k] === 'number' && isFinite(r[k])) return true;
+        return false;
+      }).length;
       var t0 = rows[0]._tMs != null ? rows[0]._tMs : null;
       var tsMs = rows.map(function (r) {
         return r._tMs;
@@ -116,8 +124,8 @@
           fs: null,
           t0Ms: t0,
           tsMs: tsMs,
-          usable: rows.length >= 1,
-          reason: rows.length >= 1 ? null : 'no measurement rows'
+          usable: nMeasured >= 1,
+          reason: nMeasured >= 1 ? null : 'none of ' + rows.length + ' row' + (rows.length === 1 ? '' : 's') + ' carry a finite HRV metric'
         },
         prov
       );

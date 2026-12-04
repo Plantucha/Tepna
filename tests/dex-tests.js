@@ -4395,6 +4395,19 @@
       var zero0 = unit([acc(0, 1000, 0, 0), acc(1000, 1000, 0, 0), acc(2000, 1000, 0, 0)], 'mg');
       T.eq('a first stamp of 0 is a measured t0, not an absence', M.compute({ acc: zero0 }).t0Ms, 0);
 
+      /* 11b · SO-1 (Tern batch 157 S2) — a merged recording starts at its EARLIEST stream, in either slot. */
+      var lateRows = function (startMs) {
+        return unit(
+          mk(10, function (i) {
+            return acc(startMs + i * 1000, 1000, 0, 0);
+          }),
+          'mg'
+        );
+      };
+      T.eq('an arm file 60 s after the chest file leaves t0 on the chest start (batch 157 S2)', M.compute({ acc: lateRows(60000), chestAcc: lateRows(0) }).t0Ms, 0);
+      T.eq('CONTROL · an arm file that starts first keeps t0 on the arm start', M.compute({ acc: lateRows(0), chestAcc: lateRows(60000) }).t0Ms, 0);
+      T.eq('a lone chest stream anchors on its own start', M.compute({ chestAcc: lateRows(5000) }).t0Ms, 5000);
+
       /* 12 · streamBaseMs:901 — the device counter is anchored on the stream's FIRST stamp, including 0. */
       var anchored = unit(
         mk(20, function (i) {
@@ -83430,6 +83443,59 @@
       T.ok('  an arm frame alone still runs (no chest stream)', lone && lone.motion && lone.motion.streams && lone.motion.streams.acc > 0 && !lone.motion.streams.chestAcc);
     });
 
+    /* SO-1 (Tern batch 157 S3, batch 162 F1) — an ACC stream shorter than one 30 s epoch refuses at the
+       adapter, so it takes no slot and anchors no merge. A merged chest + arm recording names one device
+       and one clock for each file, and the offset between the two files. */
+    group('SO-1 — a sub-epoch ACC stream takes no slot, and a merged recording names each file (Tern batch 157 S3, batch 162 F1)', 'polar-acc · signal-orchestrate · motiondex-dsp', function (T) {
+      var SA = env.SignalAdapters,
+        ORCH = env.SignalOrchestrate,
+        MD = env.MotionDex;
+      if (!(SA && ORCH && MD && typeof ORCH.emitAccNodeExport === 'function' && typeof SA.byId === 'function')) {
+        T.ok('SignalAdapters + SignalOrchestrate.emitAccNodeExport + MotionDex co-loaded', false, 'load adapters/polar-acc.js and motiondex-dsp.js into both runners');
+        return;
+      }
+      var ad = SA.byId('polar-acc');
+      var chestN = 'Polar_H10_AAAA_20260617_010000_ACC.txt',
+        armN = 'Polar_VeritySense_BBBB_20260617_010100_ACC.txt';
+      var run = function (text, name) {
+        return SA.runAdapter(ad, text, { files: [name], parseSensorXYZ: MD.parseSensorXYZ });
+      };
+      var stub = run(MD.genSynthetic({ sec: 0.5, hz: 26, brpm: 15, seed: 7 }), armN);
+      T.ok('F1 · a 13-row arm stub carries more than 10 rows and a measured rate', stub && stub.samples && stub.samples.length > 10 && stub.fs != null, stub && stub.samples && stub.samples.length);
+      T.eq('F1 · the stub is not usable', stub && stub.usable, false);
+      T.ok('F1 · the refusal names the span and the 30 s epoch', stub && /span [0-9.]+ s is shorter than one 30 s epoch/.test(stub.reason || ''), stub && stub.reason);
+      T.ok('F1 · the frame carries its own span', stub && typeof stub.spanSec === 'number' && stub.spanSec < 30, stub && stub.spanSec);
+      var edge = run(MD.genSynthetic({ sec: 31, hz: 26, brpm: 15, seed: 7 }), armN);
+      T.eq('F1 CONTROL · a 31 s arm stream stays usable', edge && edge.usable, true);
+      T.ok('F1 CONTROL · and carries its span', edge && edge.spanSec >= 30, edge && edge.spanSec);
+      var chest = run(MD.genSynthetic({ sec: 300, hz: 26, brpm: 15, seed: 21 }), chestN);
+      chest.partner = stub;
+      var exp1 = ORCH.emitAccNodeExport(chest, { MotionDex: MD, DexKernel: null });
+      var st1 = exp1 && exp1.schema && exp1.schema.ingest && exp1.schema.ingest.streams;
+      T.ok('F1 · a 13-row arm beside a 300 s chest merges the chest alone', Array.isArray(st1) && st1.length === 1 && st1[0].site === 'chest', JSON.stringify(st1));
+      T.ok('F1 · the stub takes no arm slot', exp1 && exp1.motion && exp1.motion.streams && !exp1.motion.streams.acc, exp1 && exp1.motion && JSON.stringify(exp1.motion.streams));
+      T.eq('F1 · no arm file, so no offset', exp1 && exp1.schema.ingest.offsetMs, null);
+      var chest2 = run(MD.genSynthetic({ sec: 300, hz: 26, brpm: 15, seed: 21 }), chestN),
+        arm2 = run(MD.genSynthetic({ sec: 300, hz: 26, brpm: 15, seed: 7 }), armN);
+      arm2.provenance.device = 'VERITY-01';
+      chest2.provenance.device = 'H10-01';
+      arm2.t0Ms = chest2.t0Ms + 60000;
+      chest2.partner = arm2;
+      var exp2 = ORCH.emitAccNodeExport(chest2, { MotionDex: MD, DexKernel: null });
+      var st2 = (exp2 && exp2.schema && exp2.schema.ingest && exp2.schema.ingest.streams) || [];
+      var bySite = {};
+      st2.forEach(function (x) {
+        bySite[x.site] = x;
+      });
+      T.eq('S3 · a merged recording names two files', st2.length, 2);
+      T.eq('S3 · the chest file names its own device', bySite.chest && bySite.chest.device, 'H10-01');
+      T.eq('S3 · the arm file names its own device', bySite.arm && bySite.arm.device, 'VERITY-01');
+      T.eq('S3 · each file names its own clock', bySite.arm && bySite.chest && bySite.arm.t0Ms - bySite.chest.t0Ms, 60000);
+      T.eq('S3 · offsetMs is arm t0 minus chest t0', exp2 && exp2.schema.ingest.offsetMs, 60000);
+      T.eq('S3 · each stream names its own files', bySite.arm && JSON.stringify(bySite.arm.files), JSON.stringify(arm2.provenance.files || []));
+      T.eq('S3 CONTROL · the top-level adapter key stays', exp2 && exp2.schema.ingest.adapter, 'polar-acc');
+    });
+
     group(
       'Companion-bundle ingest — ECG/PPG sidecars reach compute() via ctx.companions (HANDOFF §2(b))',
       'polar-h10-ecg · polar-sense-ppg · signal-orchestrate · pat-gate · signal-adapters',
@@ -86819,6 +86885,7 @@
           }
         };
         var frame = {
+          usable: true, // SO-1 F2 — an emitter refuses a frame that is not usable, so the probe frame says so
           intervals: [1000, 1000],
           tsMs: null,
           t0Ms: null,
@@ -115968,6 +116035,166 @@
       T.eq('control · and its ODI is that one session own rate (6/h), pooling a no-op', F.cpapCrossMetrics(one).odi, 6);
     });
 
+    /* ════ SO-1 · a usable frame counts readings, and a refused frame reaches no DSP (Tern batch 100) ════
+       F1. `oxydex-spo2` and `welltory-summary` set `usable` from the ROW count, so 300 rows with a blank
+       SpO₂ cell, or three Welltory rows with every metric blank, were usable and both hosts emitted a
+       record. Now SpO₂ needs 10 rows with a finite reading, and Welltory needs one row with a finite
+       metric. Blank rows stay in `samples`, so the DSP can still report the coverage loss.
+       F2. No emitter read `frame.usable`, so a refused frame handed to the public API still computed,
+       and the ACC emitter called MotionDex.compute({}) on nothing. Each emitter now returns
+       `{ refused: true, reason }` and calls no DSP. The hosts are recording stubs: a call is a failure. */
+    group(
+      'SO-1 — a usable frame counts readings, not rows, and a refused frame reaches no DSP (Tern batch 100)',
+      'signal-orchestrate · signal-adapters · oxydex-spo2 · welltory-summary · regression',
+      function (T) {
+        var SA = env.SignalAdapters,
+          SO = env.SignalOrchestrate;
+        if (!(SA && typeof SA.byId === 'function' && SO && typeof SO.emitNodeExport === 'function')) {
+          T.ok('env.SignalAdapters + env.SignalOrchestrate available', false, 'not wired');
+          return;
+        }
+        var T0 = Date.UTC(2026, 5, 17, 22, 0, 0);
+
+        // ── F1 · oxydex-spo2 ──
+        var OX = SA.byId('oxydex-spo2');
+        function oxRows(nFinite, nTotal) {
+          var rows = [];
+          for (var i = 0; i < nTotal; i++) rows.push({ tMs: T0 + i * 1000, spo2: i < nFinite ? 96 : null, hr: 60, motion: 0 });
+          return rows;
+        }
+        function ox(nFinite, nTotal) {
+          return OX.parse('stub', {
+            parseCSV: function () {
+              return oxRows(nFinite, nTotal);
+            }
+          });
+        }
+        function sum(fr) {
+          return fr.usable + '|' + (fr.reason || '') + '|' + (fr.samples ? fr.samples.length : 'none');
+        }
+        T.eq('F1 · 300 rows with a blank SpO₂ cell are NOT usable, and the reason counts the readings', sum(ox(0, 300)), 'false|only 0 of 300 rows carry a SpO₂ reading (need ≥10)|300');
+        T.eq('F1 · nine readings among 300 rows are not usable', sum(ox(9, 300)), 'false|only 9 of 300 rows carry a SpO₂ reading (need ≥10)|300');
+        T.eq('F1 control · ten readings among 300 rows are usable, and the blank rows stay in samples', sum(ox(10, 300)), 'true||300');
+        T.eq('F1 control · 300 readings are usable', sum(ox(300, 300)), 'true||300');
+        var nanRows = oxRows(300, 300).map(function (r, i) {
+          if (i >= 5) r.spo2 = NaN;
+          return r;
+        });
+        T.eq(
+          'F1 · a NaN reading does not count',
+          sum(
+            OX.parse('stub', {
+              parseCSV: function () {
+                return nanRows;
+              }
+            })
+          ).split('|')[0],
+          'false'
+        );
+
+        // ── F1 · welltory-summary ──
+        var WT = SA.byId('welltory-summary');
+        function wtRow(i, metrics) {
+          var r = { _tMs: T0 + i * 3600000, _offsetMin: 120, _rmssd: null, _sdnn: null, _meanRR: null, _hr: null, _stress: null };
+          for (var k in metrics || {}) r[k] = metrics[k];
+          return r;
+        }
+        function wt(rows) {
+          return WT.parse('stub', {
+            parseRows: function () {
+              return rows;
+            }
+          });
+        }
+        T.eq('F1 · three Welltory rows with every metric blank are NOT usable', sum(wt([wtRow(0), wtRow(1), wtRow(2)])), 'false|none of 3 rows carry a finite HRV metric|3');
+        T.eq('F1 · the stamp and its offset are not metrics (a finite _offsetMin counts nothing)', sum(wt([wtRow(0)])).split('|')[0], 'false');
+        T.eq('F1 control · one finite rMSSD among three rows is usable, and the blank rows stay', sum(wt([wtRow(0), wtRow(1, { _rmssd: 42 }), wtRow(2)])), 'true||3');
+        T.eq('F1 control · a vendor score alone counts as a measured row', sum(wt([wtRow(0, { _stress: 31 })])).split('|')[0], 'true');
+
+        // ── F2 · every emitter refuses a refused frame and calls nothing ──
+        function recHost(log) {
+          return new Proxy(
+            {},
+            {
+              get: function (_t, ns) {
+                if (ns === 'DexKernel') return null;
+                return new Proxy(
+                  {},
+                  {
+                    get: function (_u, fn) {
+                      return function () {
+                        log.push(String(ns) + '.' + String(fn));
+                        return { schema: {} };
+                      };
+                    }
+                  }
+                );
+              }
+            }
+          );
+        }
+        var EMIT = {
+          rr: 'emitRRNodeExport',
+          spo2: 'emitSpO2NodeExport',
+          hrv: 'emitSummaryNodeExport',
+          ppg: 'emitPpgNodeExport',
+          ecg: 'emitEcgNodeExport',
+          cgm: 'emitCgmNodeExport',
+          cpap: 'emitCpapNodeExport',
+          acc: 'emitAccNodeExport'
+        };
+        Object.keys(EMIT).forEach(function (st) {
+          var fn = SO[EMIT[st]];
+          if (typeof fn !== 'function') {
+            T.ok('F2 · SignalOrchestrate.' + EMIT[st] + ' is public', false);
+            return;
+          }
+          var refusedFrame = { signalType: st, kind: 'samples', usable: false, reason: 'planted-' + st, provenance: { adapter: 'so1-test' } };
+          var log = [];
+          var got = fn(refusedFrame, recHost(log));
+          T.eq(
+            'F2 · ' + EMIT[st] + ' answers a refused frame with its reason and calls no DSP',
+            JSON.stringify(got) + ' calls=' + log.length,
+            '{"refused":true,"reason":"planted-' + st + '"} calls=0'
+          );
+          var log2 = [];
+          var got2 = SO.emitNodeExport(refusedFrame, recHost(log2));
+          T.eq('F2 · emitNodeExport routes a refused ' + st + ' frame to the same refusal', JSON.stringify(got2) + ' calls=' + log2.length, '{"refused":true,"reason":"planted-' + st + '"} calls=0');
+        });
+        var logN = [];
+        T.eq('F2 · a null frame refuses with "no-frame"', JSON.stringify(SO.emitRRNodeExport(null, recHost(logN))) + ' calls=' + logN.length, '{"refused":true,"reason":"no-frame"} calls=0');
+        var logR = [];
+        T.eq(
+          'F2 · a refused frame with no reason names the state, never a borrowed reason',
+          JSON.stringify(SO.emitRRNodeExport({ signalType: 'rr', usable: false, provenance: {} }, recHost(logR))),
+          '{"refused":true,"reason":"frame-not-usable"}'
+        );
+        // control · a usable frame still reaches the DSP
+        var logU = [];
+        SO.emitRRNodeExport({ signalType: 'rr', kind: 'intervals', usable: true, intervals: [800, 810], tsMs: null, t0Ms: null, provenance: { adapter: 'so1-test' } }, recHost(logU));
+        T.eq('F2 control · a usable RR frame still reaches PulseDex.compute', logU.join(','), 'PulseDex.compute');
+        // ACC · the pair computes when either frame is usable
+        var accRef = { signalType: 'acc', usable: false, reason: 'planted-arm', site: 'arm', provenance: {} };
+        var accOk = { signalType: 'acc', usable: true, site: 'chest', samples: [{ x: 1 }], provenance: { adapter: 'so1-test', files: [] } };
+        var logA = [];
+        var gotA = SO.emitAccNodeExport({ signalType: 'acc', usable: false, reason: 'planted-chest', site: 'chest', provenance: {}, partner: accRef }, recHost(logA));
+        T.eq(
+          'F2 · ACC with no usable frame refuses with the frame reason and never calls MotionDex.compute({})',
+          JSON.stringify(gotA) + ' calls=' + logA.length,
+          '{"refused":true,"reason":"planted-chest"} calls=0'
+        );
+        var logB = [];
+        accRef.partner = null;
+        var arm = { signalType: 'acc', usable: false, reason: 'planted-arm', site: 'arm', provenance: { adapter: 'so1-test' }, partner: accOk };
+        try {
+          SO.emitAccNodeExport(arm, recHost(logB));
+        } catch (_e) {
+          /* the stub export is not a real one; only the call list matters */
+        }
+        T.eq('F2 control · ACC computes when the partner is usable', logB.join(','), 'MotionDex.compute,MotionDex.buildNodeExport');
+      }
+    );
+
     /* ════ Phase-9 GENERIC adapter → emit → schema-valid export — every signalType (PPGDEX-FOLLOWUPS §10) ════
      The recurring Phase-9 trap (brief §1 / §4 #2): each node's signal-orchestrate emit hands
      compute() a CANONICAL SignalFrame, not the node's ad-hoc parser shape — and a too-small {text}/
@@ -132737,6 +132964,30 @@
               T.ok('ECGDex.compute(adapter frame) threw: ' + e.message, false);
             }
             if (eafe) T.ok('adapter ecg frame → ECGDex.compute → schema-valid ECGDex export', !!(eafe.schema && eafe.schema.node === 'ECGDex' && Array.isArray(eafe.ganglior_events)));
+            /* ∅ Tern batch 162 F2 — the rate's label crosses the adapter. A file whose [ns] and [ms]
+               counters are both blank gets the nominal 130 Hz from the parser, labelled `assumed`. The
+               frame branch of compute() used to relabel it `caller`, a claim nobody made. */
+            var blankLines = elines.map(function (l, k) {
+              if (!k) return l;
+              var c = l.split(';');
+              return c[0] + ';0;0;' + c[3];
+            });
+            var bfr = SA.runAdapter(ecgAd, blankLines.join('\n'), {});
+            T.ok('ANTI-VACUITY · the blank-counter H10 file still builds a usable frame', !!(bfr && bfr.usable), bfr && bfr.reason);
+            T.eq('the frame carries the parser label for a blank-counter file (batch 162 F2)', bfr && bfr.fsSource, 'assumed');
+            var bfe = null;
+            try {
+              bfe = bfr && bfr.usable ? ED2.compute(bfr) : null;
+            } catch (e) {
+              T.ok('ECGDex.compute(blank-counter frame) threw: ' + e.message, false);
+            }
+            T.eq('the export says the 130 Hz was ASSUMED, never `caller` (batch 162 F2)', bfe && bfe.recording && bfe.recording.timing && bfe.recording.timing.fsSource, 'assumed');
+            T.eq('…and keeps the rate it assumed', bfr && bfr.fs, 130);
+            T.ok(
+              'CONTROL · a file with a counter publishes a measured label',
+              !!(eafe && eafe.recording && /^(ns-counter|ms-step|ms-delta)$/.test(eafe.recording.timing && eafe.recording.timing.fsSource)),
+              JSON.stringify(eafe && eafe.recording && eafe.recording.timing && eafe.recording.timing.fsSource)
+            );
             // ── §9-style ROUTE-PRECEDENCE LOCK (PPGDEX-FOLLOWUPS §9 pattern): a *_ECG.txt header carries
             //   the same Phone/sensor-timestamp columns polar-rr matches at 0.6, so the ecg adapter MUST
             //   outrank it; and the device *_RR.txt must still go to an rr adapter (no ecg hijack). ──

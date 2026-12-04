@@ -11039,7 +11039,9 @@
          `fs` gets the H10's nominal 130, which is a guess about a stream that may not be an H10 at
          all. Labelled rather than silently assumed, same vocabulary as the parser. */
       var fs = input.fs != null ? input.fs : 130;
-      var fsSource = input.fs != null ? 'caller' : 'assumed';
+      /* A frame that carries its parser's own label keeps it (Tern batch 162 F2): the H10 adapter
+         passes `assumed` for a file with blank counters, and the rate stays the same 130. */
+      var fsSource = input.fs != null ? (input.fsSource != null ? input.fsSource : 'caller') : 'assumed';
       rec = {
         int16: int16,
         fs: fs,
