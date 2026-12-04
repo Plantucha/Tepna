@@ -725,3 +725,119 @@ def test_a_RESUMED_sidecar_SAYS_which_axis_the_rows_it_appends_sit_on(tmp_path):
     # `stream=` plus `bound_ms=`, so neither token may appear here.
     (note,) = [ln for ln in read.split("\n") if "rows=appended-at-resume" in ln]
     assert "stream=" not in note and "bound_ms=" not in note, note
+
+
+# ── THE SEED READER, WHOLE ──────────────────────────────────────────────────────────────────────
+# `_last_row_clocks` is the resume path's only reader of a written file, and it hands a clock to a
+# sidecar that cannot check it. Each leg below holds ONE of its decisions: the tail bound, the lines
+# it skips, the column shape it accepts, and the fields it refuses.
+_SEED_STAMP = "2026-09-21T21:20:35.988"
+_SEED_WHEN = dt.datetime(2026, 9, 21, 21, 20, 35, 988000)
+_SEED_NS = 599616098054140718
+_HEADER = "Phone timestamp;sensor timestamp [ns];x"
+
+
+def _seed_row(ns=_SEED_NS, tail="1"):
+    return f"{_SEED_STAMP};{ns};{tail}"
+
+
+def _seed_is(got, ns=_SEED_NS):
+    """The pair the seed owes: the device clock verbatim, and the host clock through ONE producer."""
+    assert got is not None, "the seed refused a row it can read"
+    assert got[0] == ns, got
+    assert abs(got[1] - writers._phone_ms(_SEED_WHEN)) < 0.001, got
+    return True
+
+
+def test_the_seed_reads_4096_BYTES_of_tail_and_a_row_PAST_that_window_cannot_seed(tmp_path):
+    """The bound is a real bound, and a row longer than it is unreadable rather than half-read.
+
+    A tail read that starts INSIDE a row sees a stamp with its first character gone. Nothing in the
+    bytes says so, so the refusal has to come from the column parse — which is why the far side of
+    this boundary is asserted too, and why neither side is the whole-file read."""
+    f = tmp_path / "s.txt"
+    head = _HEADER + "\n" + _seed_row(ns=1) + "\n"
+
+    for total, expect_seed in ((4096, True), (4097, False)):
+        row = _seed_row() + ";"
+        row = row + "x" * (total - len(row) - 1) + "\n"
+        assert len(row) == total, len(row)
+        f.write_text(head + row)
+        got = writers._last_row_clocks(str(f))
+        if expect_seed:
+            _seed_is(got)  # the row that fits the window is read in full
+        else:
+            assert got is None, f"a {total}-byte row sits past the 4096-byte window: {got}"
+
+
+def test_a_single_row_file_with_NO_HEADER_seeds_from_its_FIRST_byte(tmp_path):
+    """The rows are the file: a stream file carries no header before its first flush is appended to.
+
+    The tail window starts at byte 0 here, so a window that starts one byte in loses the stamp's
+    leading digit and the seed refuses a file it can read."""
+    f = tmp_path / "s.txt"
+    f.write_text(_seed_row() + "\n")
+    _seed_is(writers._last_row_clocks(str(f)))
+
+
+def test_an_UNDECODABLE_byte_in_the_tail_does_not_stop_the_seed(tmp_path):
+    """A torn resume can leave a part-written byte in the tail, and it is not the row's business.
+
+    The decode replaces what it cannot read. A strict decode raises instead, which no caller of this
+    reader catches: the refusal would arrive as a crash on the resume path."""
+    f = tmp_path / "s.txt"
+    f.write_bytes((_HEADER + "\n").encode() + b"# \xff\xfe torn\n" + (_seed_row() + "\n").encode())
+    _seed_is(writers._last_row_clocks(str(f)))
+
+
+def test_a_SPACE_in_a_later_column_does_not_change_the_seed(tmp_path):
+    """Only columns 0 and 1 are this reader's contract, so the rest of the row is opaque to it.
+
+    A row is split on its separator, never on whitespace: a marker column that carries a space would
+    otherwise cut the row into pieces and the seed would read the last piece."""
+    f = tmp_path / "s.txt"
+    f.write_text(_HEADER + "\n" + _seed_row(tail="marker set") + "\n")
+    _seed_is(writers._last_row_clocks(str(f)))
+
+
+def test_a_COMMENT_as_the_LAST_line_is_skipped_and_the_row_above_it_seeds(tmp_path):
+    """A `#` line can close a file, and the scan runs backwards, so it meets the comment first."""
+    f = tmp_path / "s.txt"
+    f.write_text(_HEADER + "\n" + _seed_row() + "\n# closed by the writer\n")
+    _seed_is(writers._last_row_clocks(str(f)))
+
+
+def test_a_SECOND_HEADER_with_no_rows_under_it_does_not_stop_the_scan(tmp_path):
+    """Two exports of one stream concatenate into header, rows, header, rows.
+
+    When the second block holds no row yet, the last line of the file is a column header. A header is
+    never a row, however row-shaped it looks, and the scan must walk past it to the last real row."""
+    f = tmp_path / "s.txt"
+    f.write_text(_HEADER + "\n" + _seed_row() + "\n" + _HEADER + "\n")
+    _seed_is(writers._last_row_clocks(str(f)))
+
+
+def test_a_row_of_EXACTLY_TWO_COLUMNS_still_seeds(tmp_path):
+    """Two columns are the whole contract: a phone stamp and a device clock, with nothing after."""
+    f = tmp_path / "s.txt"
+    f.write_text(_HEADER + "\n" + f"{_SEED_STAMP};{_SEED_NS}" + "\n")
+    _seed_is(writers._last_row_clocks(str(f)))
+
+
+def test_a_NEGATIVE_device_clock_seeds_AND_KEEPS_ITS_SIGN(tmp_path):
+    """A device counter read before its own epoch arrives negative, and it is still a clock.
+
+    The digit test strips a LEADING sign and nothing else, so the sign survives into the seed."""
+    f = tmp_path / "s.txt"
+    f.write_text(_HEADER + "\n" + _seed_row(ns=-5000) + "\n")
+    _seed_is(writers._last_row_clocks(str(f)), ns=-5000)
+
+
+def test_a_device_clock_that_merely_ENDS_in_digits_refuses(tmp_path):
+    """§∅: a field this reader cannot read is absence, never the digits inside it.
+
+    `X12` is not a clock. A digit test that strips the letter away would hand `int()` the whole field
+    and raise on the resume path, which is the same absence arriving as a crash."""
+    f = tmp_path / "s.txt"
+    f.write_text(_HEADER + "\n" + f"{_SEED_STAMP};X12;1" + "\n")
+    assert writers._last_row_clocks(str(f)) is None
