@@ -1508,3 +1508,183 @@ def test_a_lost_LINK_row_names_the_file_it_was_lost_from(tmp_path, caplog):
     assert said, caplog.records
     assert said[0].startswith(f"{path}: ROW LOST ("), said[0]
     assert "ValueError" in said[0], f"the errno or exception name, not a bare complaint: {said[0]}"
+
+
+# ── The ring's SpO2 stream carries its validity BESIDE it (decision, board #11414) ───────────────────
+
+
+def _gap_rows(text):
+    """Data rows of a RUNS file: `#` comment lines and the column header are not rows."""
+    return [
+        ln.split(";")
+        for ln in text.splitlines()
+        if ln and not ln.startswith("#") and not ln.startswith("Phone timestamp;")
+    ]
+
+
+def test_the_ring_spo2_csv_leaves_a_clock_gap_companion_beside_it(tmp_path):
+    """Every optical stream states its own validity in a `*RUNS` file. The ring's SpO2 column stated
+    none, so a reader could not tell a 10 s dropout from a sleeper holding 96 %. The companion judges
+    the stamps, because the census found no blank value cell to judge: the ring drops a ROW."""
+    p = tmp_path / "ring_SPO2.csv"
+    w = Spo2CsvWriter(str(p), fsync=False)
+    for i in (0, 1, 2, 12):
+        w.write(WHEN + dt.timedelta(seconds=i), 96, 58, 0)
+    w.close()
+    text = (tmp_path / "ring_SPO2RUNS.csv").read_text()
+    assert [(r[1], r[4], r[5], r[7]) for r in _gap_rows(text)] == [("spo2", "9", "10000.0", "clock-gap")]
+    assert "# final rule=clock-gap examined=3 rows=1 unexamined=1 backward=0 errors=0" in text
+
+
+def test_an_empty_spo2_stream_still_leaves_a_companion_that_says_it_looked(tmp_path):
+    """An absent RUNS file reads as "nobody looked". A night with no row must still say `rows=0`."""
+    p = tmp_path / "quiet_SPO2.csv"
+    w = Spo2CsvWriter(str(p), fsync=False)
+    w.close()
+    text = (tmp_path / "quiet_SPO2RUNS.csv").read_text()
+    assert _gap_rows(text) == []
+    assert "# final rule=clock-gap examined=0 rows=0 unexamined=0 backward=0 errors=0" in text
+
+
+def test_a_second_close_of_the_spo2_writer_writes_no_second_final_line(tmp_path):
+    """`close` is idempotent across every writer here, and the companion inherits that: a doubled
+    final line would make a reader count the file's verdict twice."""
+    p = tmp_path / "twice_SPO2.csv"
+    w = Spo2CsvWriter(str(p), fsync=False)
+    w.write(WHEN, 95, 50, 0)
+    w.close()
+    w.close()
+    assert (tmp_path / "twice_SPO2RUNS.csv").read_text().count("# final rule=clock-gap") == 1
+
+
+# ── The companion's own counters, each pinned by a SECOND event (mutation, PR #6943) ─────────────
+#
+# Every assertion below answers one surviving mutant. An accumulator that fires once in a test cannot
+# tell `+= 1` from `= 1`, and a resume guard tested only on a fresh path cannot tell `> 0` from `>= 0`
+# or `> 1`. Each test therefore drives the counter TWICE, or lands exactly on the boundary.
+
+
+def _final_line(text):
+    """The companion's final line, which states what the file examined."""
+    return [ln for ln in text.splitlines() if ln.startswith("# final rule=")][0]
+
+
+def test_two_backward_stamps_are_each_counted(tmp_path):
+    """A clock correction steps the stamp backward, and a night can hold more than one. A counter that
+    answers 1 for both a single correction and a run of them cannot support the follow-up question —
+    whether the host clock stepped once or kept stepping."""
+    p = tmp_path / "back_SPO2.csv"
+    w = Spo2CsvWriter(str(p), fsync=False)
+    for i in (0, -5, -10):
+        w.write(WHEN + dt.timedelta(seconds=i), 96, 58, 0)
+    w.close()
+    line = _final_line((tmp_path / "back_SPO2RUNS.csv").read_text())
+    assert "backward=2" in line, line
+    assert "examined=0" in line, f"a backward step is never a measured step: {line}"
+
+
+def test_two_clock_gaps_each_write_their_own_row(tmp_path):
+    """`runs` counts rows on the file. Two gaps write two rows, so a counter that latches at 1 would
+    make the final line disagree with the rows a reader can count."""
+    p = tmp_path / "twogaps_SPO2.csv"
+    w = Spo2CsvWriter(str(p), fsync=False)
+    for i in (0, 12, 24):
+        w.write(WHEN + dt.timedelta(seconds=i), 96, 58, 0)
+    w.close()
+    text = (tmp_path / "twogaps_SPO2RUNS.csv").read_text()
+    assert len(_gap_rows(text)) == 2, text
+    assert "rows=2" in _final_line(text), _final_line(text)
+
+
+def test_a_resumed_companion_appends_and_keeps_the_first_episode(tmp_path):
+    """A resume opens the same path again. Truncating it would delete the gaps of every earlier episode
+    of the night, which is the loss `resumed` exists to prevent."""
+    p = tmp_path / "resume_SPO2.csv"
+    runs = tmp_path / "resume_SPO2RUNS.csv"
+    first = Spo2CsvWriter(str(p), fsync=False)
+    for i in (0, 12):
+        first.write(WHEN + dt.timedelta(seconds=i), 96, 58, 0)
+    first.close()
+    second = Spo2CsvWriter(str(p), fsync=False)
+    for i in (100, 112):
+        second.write(WHEN + dt.timedelta(seconds=i), 95, 57, 0)
+    second.close()
+    text = runs.read_text()
+    assert len(_gap_rows(text)) == 2, text
+    assert text.count("Phone timestamp;") == 1, "the resumed file carries ONE column header, not one per episode"
+    assert text.count("# final rule=clock-gap") == 2, "each episode states what it examined"
+
+
+def test_a_zero_byte_companion_is_not_a_resume(tmp_path):
+    """The boundary from below. A file that exists and holds nothing has no header, so treating it as a
+    resume would leave a reader a row file with no columns named."""
+    p = tmp_path / "empty_SPO2.csv"
+    runs = tmp_path / "empty_SPO2RUNS.csv"
+    runs.write_bytes(b"")
+    w = Spo2CsvWriter(str(p), fsync=False)
+    w.write(WHEN, 96, 58, 0)
+    w.close()
+    text = runs.read_text()
+    assert "# stream=spo2 rule=clock-gap" in text, f"an empty file must be written fresh: {text!r}"
+    assert "Phone timestamp;" in text, text
+
+
+def test_a_one_byte_companion_counts_as_a_resume(tmp_path):
+    """The boundary from above, and the reason the guard reads SIZE rather than a byte count. Any file
+    with content is somebody's data, so the companion appends to it and never writes over it."""
+    p = tmp_path / "onebyte_SPO2.csv"
+    runs = tmp_path / "onebyte_SPO2RUNS.csv"
+    runs.write_bytes(b"x")
+    w = Spo2CsvWriter(str(p), fsync=False)
+    w.write(WHEN, 96, 58, 0)
+    w.close()
+    text = runs.read_text()
+    assert text.startswith("x"), f"the byte already on the file survives: {text!r}"
+    assert "# stream=spo2 rule=clock-gap" not in text, f"a resume writes no second header: {text!r}"
+
+
+def test_a_failed_close_names_the_errno_the_response_depends_on(tmp_path, caplog):
+    """`failed(exc)` carries the exception so the line can name ENOSPC, EIO or EROFS. Handed anything
+    else the line reads `NoneType`, which is the same 3am complaint for three different repairs."""
+
+    class _ClosesBadly:
+        def __init__(self, real):
+            self._real = real
+
+        def write(self, text):
+            return self._real.write(text)
+
+        def flush(self):
+            return self._real.flush()
+
+        def close(self):
+            raise OSError(28, "no space left on device")
+
+    p = tmp_path / "boom_SPO2.csv"
+    w = Spo2CsvWriter(str(p), fsync=False)
+    w.write(WHEN, 96, 58, 0)
+    real = w._fh
+    w._fh = _ClosesBadly(real)
+    w.close()
+    real.close()
+    said = [r.getMessage() for r in caplog.records if "WRITE FAILED" in r.getMessage()]
+    assert said, caplog.records
+    assert "ENOSPC" in said[0], f"the symbolic errno, not the type of a placeholder: {said[0]}"
+
+
+def test_a_doubled_close_does_not_retire_a_SIBLING_writer(tmp_path):
+    """`_counted` makes `close` idempotent against the open-writer registry. Without it a doubled close
+    decrements a count that another live writer still owns, so `live_loss_check` stops examining a file
+    the daemon is still appending to, and the idle epoch ends a session that never ended."""
+    import writers as _wr
+
+    a = Spo2CsvWriter(str(tmp_path / "a_SPO2.csv"), fsync=False)
+    b = Spo2CsvWriter(str(tmp_path / "b_SPO2.csv"), fsync=False)
+    opened = _wr.open_sample_writers()
+    a.close()
+    epoch = _wr.sample_writers_idle_epoch()
+    a.close()
+    assert _wr.open_sample_writers() == opened - 1, "the second close counts nothing"
+    assert _wr.sample_writers_idle_epoch() == epoch, "and it ends no session"
+    assert str(tmp_path / "b_SPO2.csv") in _wr.open_writer_paths(), "the sibling stays under examination"
+    b.close()
