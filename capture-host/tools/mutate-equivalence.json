@@ -1491,6 +1491,14 @@
       "key": "- undecided = False | + undecided = None",
       "probe": "Ran BOTH the original and the mutant over 6174 call sequences — every sequence of length 1 to 3 over 18 steps, each step a (stamp, device-counter) pair drawn from 6 stamps (two unambiguous, three inside the 2026-11-01 fall-back hour, one inside the 2027-11-07 one) and 3 device values (absent, 1000.0, 5000000.0) — comparing the resolved values, `ambiguous`, `ambiguous_unresolved`, `prev_host_ms` and `prev_offset_ms` after each one. 0 of 6174 differed. Run empirically 2026-12-02 (/tmp probe, named in PR #6603).",
       "why": "`undecided` is assigned in each of the three fold branches and read by ONE statement, `if undecided:`, which then routes the count to `gap_labels_unresolved` or to `ambiguous_unresolved` by the kind of seam. The probe above predates that routing, and it does not change the argument: both counters sit behind the same falsy test. None and False are both falsy, so the counter moves identically, and the name is read nowhere else. The sibling assignments are killable and are killed: `undecided = True` in the no-cadence branch, and the comparison in the cadence branch, each have their own test in tests/test_localstamp_dst.py. Surfaced because counting the guess put resolve_ms in diff scope."
+    },
+    {
+      "brief": "row 2026-12-02-a-spring-forward-label-counts-as-an-ambiguous-stamp (#6946) — the seam discriminator",
+      "class": "no-distinguishing-input",
+      "function": "LocalStampResolver.resolve_ms",
+      "key": "- gap = a > b | + gap = a >= b",
+      "probe": "The line sits inside the `else` of `if a == b`, so `a != b` holds wherever it runs, and the two comparisons agree over that whole space. Ran BOTH comparisons over 27930 call sequences — every sequence of length 1 to 3 over 30 steps, each step a (stamp, device-counter) pair drawn from 10 stamps (three inside the 2026-03-08 spring-forward hour, one inside the 2027-03-14 one, three inside the 2026-11-01 fall-back hour, one inside the 2027-11-07 one, two unambiguous) and 3 device values (absent, 1000.0, 5000000.0) — comparing the resolved values, `ambiguous`, `ambiguous_unresolved`, `gap_labels`, `gap_labels_unresolved`, `prev_host_ms` and `prev_offset_ms` after each one. 0 of 27930 differed. Run empirically 2026-12-04 (scratchpad probe, named in PR #6946). A hand plant of `a >= b` also reds 0 of 59 tests in tests/test_localstamp_dst.py.",
+      "why": "`fold_candidates_ms` answers ONE value for every civil label that names one instant, and the enclosing `if a == b: host = a` takes every such label. The discriminator therefore runs only where the two candidates differ by the fold, so the boundary this mutant moves is unreachable. The sibling statements are killable and are killed: `self.gap_labels += 1` and `self.gap_labels_unresolved += 1` each have their own accumulation test, and a `= 1` plant reds 2 and 1 of them."
     }
   ],
   "loss_audit.py": [

@@ -839,3 +839,31 @@ def test_the_repeated_hour_still_counts_as_ambiguous_with_no_gap_label(new_york)
     r.resolve_ms(datetime(2026, 11, 1, 1, 30, 1))
     assert (r.ambiguous, r.gap_labels) == (2, 0)
     assert (r.ambiguous_unresolved, r.gap_labels_unresolved) == (0, 0)
+
+
+def test_three_gap_labels_in_one_hour_ACCUMULATE(new_york):
+    """`gap_labels` is a running total, and a file can hold many 02:xx rows. Mutant
+    `resolve_ms__mutmut_7` writes `= 1` there, which reads 1 for every file that holds one or more.
+    One 02:xx hour cannot separate `gap_labels_unresolved`, because 59 min is under the fold, so the
+    cadence rule decides every row after the first."""
+    r = L.LocalStampResolver()
+    for minute in (5, 30, 55):
+        r.resolve_ms(datetime(2026, 3, 8, 2, minute, 0))
+    assert r.gap_labels == 3, "three 02:xx rows, three gap labels"
+    assert (r.ambiguous, r.ambiguous_unresolved) == (0, 0)
+    assert r.gap_labels_unresolved == 1, "only the first row has nothing before it"
+
+
+def test_two_UNDECIDED_gap_labels_ACCUMULATE_across_two_spring_forwards(new_york):
+    """`gap_labels_unresolved` is a running total too. Mutant `resolve_ms__mutmut_46` writes `= 1`
+    there. One gap hour per year holds 59 min, which is under the fold, so a second UNDECIDED gap
+    label needs the NEXT year's seam: the gap to the nearer candidate then far exceeds the fold, and
+    nothing in the cadence rule decides. The series is artificial and the arithmetic is not — a
+    resolver lives as long as its stream."""
+    r = L.LocalStampResolver()
+    first = r.resolve_ms(datetime(2026, 3, 8, 2, 30, 0))
+    assert first == L.fold_candidates_ms(datetime(2026, 3, 8, 2, 30, 0))[0]
+    second = r.resolve_ms(datetime(2027, 3, 14, 2, 30, 0))
+    assert second == L.fold_candidates_ms(datetime(2027, 3, 14, 2, 30, 0))[0]
+    assert (r.gap_labels, r.gap_labels_unresolved) == (2, 2)
+    assert (r.ambiguous, r.ambiguous_unresolved) == (0, 0)
