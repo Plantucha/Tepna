@@ -622,14 +622,20 @@
     for (i = 0; i < ARCH_KEYS.length; i++) arch[ARCH_KEYS[i]] = null;
     var tally = { wake: 0, light: 0, deep: 0, REM: 0 },
       scored = 0,
+      unkeyed = 0,
+      nullBeforeOnset = false,
       first = -1,
       last = -1,
       firstRem = -1;
     for (i = 0; i < stages.length; i++) {
       st = stages[i];
-      if (st == null) continue;
+      if (st == null) {
+        if (first < 0) nullBeforeOnset = true;
+        continue;
+      }
       scored++;
       if (tally[st] != null) tally[st]++;
+      else unkeyed++;
       if (isSleepStage(st)) {
         if (first < 0) first = i;
         last = i;
@@ -643,8 +649,16 @@
       tally: tally,
       scored: scored,
       sleepEpochs: asleep,
-      onsetEpoch: first < 0 ? null : first
+      onsetEpoch: first < 0 ? null : first,
+      unkeyedEpochs: unkeyed
     };
+    /* EG-7 · a scored epoch whose name is none of the four keys is in `scored` and in no tally, so TST, SE and
+       every share would read over a population that lost it, and nothing would say so. Refuse the numbers and
+       name the cause, the same refusal the stager applies to a model file that names a class it does not know. */
+    if (unkeyed) {
+      for (i = 0; i < ARCH_KEYS.length; i++) absence[ARCH_KEYS[i]] = 'unknown-stage-name';
+      return out;
+    }
     if (!scored) {
       for (i = 0; i < ARCH_KEYS.length; i++) absence[ARCH_KEYS[i]] = 'no-scored-epoch';
       return out;
@@ -671,6 +685,8 @@
          the time it occupied. A latency is a clock fact rather than a scoring fact. */
       arch.latencySleepMin = +(first * minPerEp).toFixed(1);
       if (firstRem < 0) absence.latencyRemMin = 'no-rem-epoch';
+      /* EG-7 (report 199 S3) · onset and first REM are one epoch, and an unscored epoch lies before it. The 0 is
+         the distance to an onset that no scored epoch witnessed, so it is not a measured REM-at-onset. */ else if (firstRem === first && nullBeforeOnset) absence.latencyRemMin = 'onset-unobserved';
       else arch.latencyRemMin = +((firstRem - first) * minPerEp).toFixed(1);
       var waso = 0;
       for (i = first + 1; i < last; i++) if (stages[i] === 'wake') waso++;
