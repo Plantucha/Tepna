@@ -409,7 +409,8 @@
     if (!(mw && mw.MotionDex && typeof mw.MotionDex.compute === 'function' && typeof mw.MotionDex.buildNodeExport === 'function'))
       throw new Error('signal-orchestrate: MotionDex.compute unavailable (co-load motiondex-dsp.js)');
     var input = {},
-      files = [];
+      files = [],
+      streams = [];
     [frame, frame.partner].forEach(function (f) {
       if (!f || !f.usable) return;
       var slot = f.site === 'chest' ? 'chestAcc' : 'acc';
@@ -428,11 +429,37 @@
       ((f.provenance && f.provenance.files) || []).forEach(function (n) {
         files.push(n);
       });
+      /* SO-1 (Tern batch 157 S3) — one entry per merged file, with its own device and clock. */
+      var fp = f.provenance || {};
+      streams.push({
+        site: f.site === 'chest' ? 'chest' : 'arm',
+        slot: slot,
+        adapter: fp.adapter != null ? fp.adapter : null,
+        vendor: fp.vendor != null ? fp.vendor : null,
+        device: fp.device != null ? fp.device : null,
+        t0Ms: f.t0Ms != null ? f.t0Ms : null,
+        spanSec: f.spanSec != null ? f.spanSec : null,
+        files: (fp.files || []).slice()
+      });
     });
     var summary = mw.MotionDex.compute(input);
     var exp = mw.MotionDex.buildNodeExport(summary, { kernel: mw.DexKernel || root.DexKernel || null, provenance: hostProvenance(mw) });
     if (exp && exp.schema && !exp.schema.ingest)
       exp.schema.ingest = { adapter: frame.provenance.adapter, vendor: frame.provenance.vendor, device: frame.provenance.device, via: frame.provenance.via || 'signal-orchestrate', files: files };
+    /* SO-1 (Tern batch 157 S3) — the top-level `device` names the primary frame only, so a merged
+       recording named one file's device beside the other file's axis. `streams` names one device
+       and one clock for each file. `offsetMs` is arm t0 minus chest t0, and null unless both files
+       carry a t0. The top-level keys stay, for the readers that already read them. */
+    if (exp && exp.schema && exp.schema.ingest) {
+      exp.schema.ingest.streams = streams;
+      var chestS = streams.filter(function (x) {
+        return x.site === 'chest';
+      })[0];
+      var armS = streams.filter(function (x) {
+        return x.site === 'arm';
+      })[0];
+      exp.schema.ingest.offsetMs = chestS && armS && chestS.t0Ms != null && armS.t0Ms != null ? armS.t0Ms - chestS.t0Ms : null;
+    }
     return exp;
   }
 

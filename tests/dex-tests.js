@@ -83162,6 +83162,59 @@
       T.ok('  an arm frame alone still runs (no chest stream)', lone && lone.motion && lone.motion.streams && lone.motion.streams.acc > 0 && !lone.motion.streams.chestAcc);
     });
 
+    /* SO-1 (Tern batch 157 S3, batch 162 F1) — an ACC stream shorter than one 30 s epoch refuses at the
+       adapter, so it takes no slot and anchors no merge. A merged chest + arm recording names one device
+       and one clock for each file, and the offset between the two files. */
+    group('SO-1 — a sub-epoch ACC stream takes no slot, and a merged recording names each file (Tern batch 157 S3, batch 162 F1)', 'polar-acc · signal-orchestrate · motiondex-dsp', function (T) {
+      var SA = env.SignalAdapters,
+        ORCH = env.SignalOrchestrate,
+        MD = env.MotionDex;
+      if (!(SA && ORCH && MD && typeof ORCH.emitAccNodeExport === 'function' && typeof SA.byId === 'function')) {
+        T.ok('SignalAdapters + SignalOrchestrate.emitAccNodeExport + MotionDex co-loaded', false, 'load adapters/polar-acc.js and motiondex-dsp.js into both runners');
+        return;
+      }
+      var ad = SA.byId('polar-acc');
+      var chestN = 'Polar_H10_AAAA_20260617_010000_ACC.txt',
+        armN = 'Polar_VeritySense_BBBB_20260617_010100_ACC.txt';
+      var run = function (text, name) {
+        return SA.runAdapter(ad, text, { files: [name], parseSensorXYZ: MD.parseSensorXYZ });
+      };
+      var stub = run(MD.genSynthetic({ sec: 0.5, hz: 26, brpm: 15, seed: 7 }), armN);
+      T.ok('F1 · a 13-row arm stub carries more than 10 rows and a measured rate', stub && stub.samples && stub.samples.length > 10 && stub.fs != null, stub && stub.samples && stub.samples.length);
+      T.eq('F1 · the stub is not usable', stub && stub.usable, false);
+      T.ok('F1 · the refusal names the span and the 30 s epoch', stub && /span [0-9.]+ s is shorter than one 30 s epoch/.test(stub.reason || ''), stub && stub.reason);
+      T.ok('F1 · the frame carries its own span', stub && typeof stub.spanSec === 'number' && stub.spanSec < 30, stub && stub.spanSec);
+      var edge = run(MD.genSynthetic({ sec: 31, hz: 26, brpm: 15, seed: 7 }), armN);
+      T.eq('F1 CONTROL · a 31 s arm stream stays usable', edge && edge.usable, true);
+      T.ok('F1 CONTROL · and carries its span', edge && edge.spanSec >= 30, edge && edge.spanSec);
+      var chest = run(MD.genSynthetic({ sec: 300, hz: 26, brpm: 15, seed: 21 }), chestN);
+      chest.partner = stub;
+      var exp1 = ORCH.emitAccNodeExport(chest, { MotionDex: MD, DexKernel: null });
+      var st1 = exp1 && exp1.schema && exp1.schema.ingest && exp1.schema.ingest.streams;
+      T.ok('F1 · a 13-row arm beside a 300 s chest merges the chest alone', Array.isArray(st1) && st1.length === 1 && st1[0].site === 'chest', JSON.stringify(st1));
+      T.ok('F1 · the stub takes no arm slot', exp1 && exp1.motion && exp1.motion.streams && !exp1.motion.streams.acc, exp1 && exp1.motion && JSON.stringify(exp1.motion.streams));
+      T.eq('F1 · no arm file, so no offset', exp1 && exp1.schema.ingest.offsetMs, null);
+      var chest2 = run(MD.genSynthetic({ sec: 300, hz: 26, brpm: 15, seed: 21 }), chestN),
+        arm2 = run(MD.genSynthetic({ sec: 300, hz: 26, brpm: 15, seed: 7 }), armN);
+      arm2.provenance.device = 'VERITY-01';
+      chest2.provenance.device = 'H10-01';
+      arm2.t0Ms = chest2.t0Ms + 60000;
+      chest2.partner = arm2;
+      var exp2 = ORCH.emitAccNodeExport(chest2, { MotionDex: MD, DexKernel: null });
+      var st2 = (exp2 && exp2.schema && exp2.schema.ingest && exp2.schema.ingest.streams) || [];
+      var bySite = {};
+      st2.forEach(function (x) {
+        bySite[x.site] = x;
+      });
+      T.eq('S3 · a merged recording names two files', st2.length, 2);
+      T.eq('S3 · the chest file names its own device', bySite.chest && bySite.chest.device, 'H10-01');
+      T.eq('S3 · the arm file names its own device', bySite.arm && bySite.arm.device, 'VERITY-01');
+      T.eq('S3 · each file names its own clock', bySite.arm && bySite.chest && bySite.arm.t0Ms - bySite.chest.t0Ms, 60000);
+      T.eq('S3 · offsetMs is arm t0 minus chest t0', exp2 && exp2.schema.ingest.offsetMs, 60000);
+      T.eq('S3 · each stream names its own files', bySite.arm && JSON.stringify(bySite.arm.files), JSON.stringify(arm2.provenance.files || []));
+      T.eq('S3 CONTROL · the top-level adapter key stays', exp2 && exp2.schema.ingest.adapter, 'polar-acc');
+    });
+
     group(
       'Companion-bundle ingest — ECG/PPG sidecars reach compute() via ctx.companions (HANDOFF §2(b))',
       'polar-h10-ecg · polar-sense-ppg · signal-orchestrate · pat-gate · signal-adapters',

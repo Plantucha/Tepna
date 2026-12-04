@@ -1326,6 +1326,8 @@
     "Tern batch 26 · V5 · three ECG verdicts count what they did not measure (F4, F5, F6)": 271,
     "Shrike MUT render survivors — glucodex cadence note, day count and AGP name what they did not measure": 1,
     "Tern batch 71 · GR-1 — GlucoDex draws a hole as a hole": 2,
-    "Shrike MUT render survivors — ppgdex Poincaré draws nothing from fewer than three intervals": 0
+    "Shrike MUT render survivors — ppgdex Poincaré draws nothing from fewer than three intervals": 0,
+    "SO-1 — a usable frame counts readings, not rows, and a refused frame reaches no DSP (Tern batch 100)": 5,
+    "SO-1 — a sub-epoch ACC stream takes no slot, and a merged recording names each file (Tern batch 157 S3, batch 162 F1)": 400
   }
 }
