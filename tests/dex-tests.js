@@ -63483,6 +63483,83 @@
       T.ok('…and the 50 mg/dL cells leave nTir', warm.nTir <= full.nTir - 12, 'warm ' + warm.nTir + ' / full ' + full.nTir);
       T.eq('…so no time below 54 survives', warm.tir.tbr2, 0);
     });
+    /* GS-1 (Tern batch 171, #12470 F1) — a sensor change the file DECLARES splits the wear. The parser
+       dropped the declaration row because its glucose cell is empty, so a 60 mg/dL step at the change
+       read one session with `driftPerDay 40` and the card said "possible sensor aging". The parser now
+       keeps the stamp, `detectSessions` splits there even inside the 90-min floor, and each session
+       names how it opened in `boundarySource`: `gap`, `warm-up` or `declared`. */
+    group('GlucoDex ∅ — a declared sensor change splits the wear and the session names its boundary (GS-1)', 'glucodex-dsp · absence · sessions-declared', function (T) {
+      var G = env.GLUDSP || (env.GlucoDex && env.GlucoDex._bare) || env.GlucoDex;
+      if (!G || typeof G.analyze !== 'function' || typeof G.parseCSV !== 'function') {
+        T.skip('GlucoDex parseCSV and analyze available', 'GlucoDex not co-loaded in this runner');
+        return;
+      }
+      var M = 60000,
+        T0 = Date.UTC(2026, 0, 1, 0, 0, 0);
+      function iso(ms) {
+        return new Date(ms).toISOString().slice(0, 19);
+      }
+      /* 24 h at 5 min: 110 mg/dL before 12:00, 170 after. `opts.event` adds a row at 12:00 with an empty
+         glucose cell; `opts.holeMin` removes readings from 12:00 on. */
+      function csv(opts) {
+        var rows = ['Timestamp,Event Type,Glucose'];
+        for (var i = 0; i < 288; i++) {
+          var tMin = i * 5;
+          if (opts.holeMin && tMin >= 720 && tMin < 720 + opts.holeMin) continue;
+          rows.push(iso(T0 + tMin * M) + ',EGV,' + (tMin < 720 ? 110 : 170));
+        }
+        if (opts.event) rows.push(iso(T0 + 720 * M) + ',' + opts.event + ',');
+        return rows.join('\n');
+      }
+      function run(opts) {
+        var p = G.parseCSV(csv(opts));
+        return { p: p, r: G.analyze(p, null, {}) };
+      }
+      function sources(r) {
+        return (r.sessions || []).map(function (s) {
+          return s.boundarySource;
+        });
+      }
+
+      var decl = run({ event: 'Sensor Change' });
+      T.eq('GS-1: the parser keeps one declared change', decl.p.declaredChanges.length, 1);
+      T.eq('…at the stamp the row carries', decl.p.declaredChanges[0], T0 + 720 * M);
+      T.eq('a declared change with no hole reads two wears', decl.r.sessions.length, 2);
+      T.eq('…the first has no opening boundary, the second opened by the declaration', JSON.stringify(sources(decl.r)), '[null,"declared"]');
+      T.ok(
+        '…and no wear reports the 40 mg/dL/day clamp over the 60 mg/dL step',
+        decl.r.sessions.every(function (s) {
+          return s.driftPerDay == null || Math.abs(s.driftPerDay) < 5;
+        }),
+        JSON.stringify(
+          decl.r.sessions.map(function (s) {
+            return s.driftPerDay;
+          })
+        )
+      );
+
+      // the control: no declaration, the same readings, one wear
+      var none = run({});
+      T.eq('GS-1 control: with no declaration the record reads one wear', none.r.sessions.length, 1);
+      T.eq('…and it declares no change', none.p.declaredChanges.length, 0);
+      T.eq('…and its only wear opened by nothing', JSON.stringify(sources(none.r)), '[null]');
+
+      // a meal row has an empty glucose cell too, and it does not declare a sensor change
+      var meal = run({ event: 'Carbs' });
+      T.eq('a Carbs row is not a sensor change', meal.p.declaredChanges.length, 0);
+      T.eq('…so the wear stays whole', meal.r.sessions.length, 1);
+
+      // inside the 90-min floor: a 30-min hole alone does not split, the declaration does
+      var holeOnly = run({ holeMin: 30 });
+      T.eq('a 30-min hole alone reads one wear', holeOnly.r.sessions.length, 1);
+      var holeDecl = run({ holeMin: 30, event: 'Sensor Change' });
+      T.eq('GS-1: the same hole with a declaration reads two wears', holeDecl.r.sessions.length, 2);
+      T.eq('…and the second opened by the declaration', sources(holeDecl.r)[1], 'declared');
+
+      // a 120-min hole splits by itself and names the gap
+      var gap = run({ holeMin: 120 });
+      T.eq('a 120-min hole opens the second wear as a gap', JSON.stringify(sources(gap.r)), '[null,"gap"]');
+    });
     /* GR-3 — two GlucoDex residue rows. (1) `2026-12-02-glucodex-p10-stays-numeric-under-censored-lows`:
        `min` refused under a censored Low, but the percentiles ranked only the numeric cells, so the
        lower band hid the region the Low cells held. A censored cell now ranks at its end, and a
