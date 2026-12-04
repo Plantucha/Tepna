@@ -77,6 +77,8 @@
     "time": {
       "meanRR": 912,
       "hr": 66,
+      "hrBasis": "kept-intervals",
+      "hrAcceptedBeats": 42,
       "sdnn": 21.7,
       "rmssd": 3.8,
       "pnn50": 0,
@@ -107,6 +109,9 @@
       "hfnu": 21,
       "totalPower": 441,
       "method": "Lomb-Scargle",
+      "spanSec": 37.35,
+      "coveredSpanSec": 37.35,
+      "maxBeatGapSec": 0.95,
       "lowConfidence": false,
       "lfRobust": null,
       "hfRobust": null,
