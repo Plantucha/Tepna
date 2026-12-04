@@ -323,7 +323,11 @@ const SEV_COLOR={ none:'#39D98A', mild:'#3DE0D0', mod:'#FFB84D', severe:'#FF6B7A
 
 /* ══════════════ per-patient pipeline (engine A: iframe realms, single-thread) ══════════════ */
 async function runPatientIframe(seed){
-  const flags=[]; const errors={}; const timing={oxydex:0,pulsedex:0,glucodex:0,total:0};
+  /* ∅ Row OC-1 F4, the same shape in this engine: a key that no node wrote read 0 ms, which the
+     timing panel cannot tell from a detector that ran in under a millisecond. Each key opens as
+     null and takes its first number from the node that ran. */
+  const flags=[]; const errors={}; const timing={oxydex:null,pulsedex:null,glucodex:null,total:null};
+  const addMs=(k,ms)=>{ timing[k]=(timing[k]||0)+(typeof ms==='number'&&isFinite(ms)?ms:0); };
   let p; try{ p=CohortGen.patient(seed); }catch(e){ return { seed, fatal:String(e.message||e), flags:['gen_threw'] }; }
   const prof=p.profile;
   const envelopes=[]; // {env,name}
@@ -334,7 +338,7 @@ async function runPatientIframe(seed){
   let oxyScore=null;
   if(oxyNights.length){
     const res = await callNode('oxydex', { nights:oxyNights });
-    timing.oxydex += res.timingMs||0;
+    addMs('oxydex', res.timingMs);
     if(res.error){ errors.OxyDex=res.error; flags.push('oxy_threw'); }
     else { envelopes.push({env:res.envelope,name:'oxydex.json'}); oxyScore=res.score; }
   }
@@ -344,7 +348,7 @@ async function runPatientIframe(seed){
   for(const nt of p.nights){
     if(!(nt.present.PulseDex && nt.files.rrText)) continue;
     const res = await callNode('pulsedex', { rrText: nt.files.rrText });
-    timing.pulsedex += res.timingMs||0;
+    addMs('pulsedex', res.timingMs);
     if(res.error){ errors.PulseDex=res.error; flags.push('pulse_threw'); continue; }
     envelopes.push({env:res.envelope,name:'pulsedex_n'+nt.n+'.json'});
     pulsePerNight.push(Object.assign({n:nt.n, target:nt.cfg.rmssd}, res.score));
@@ -354,7 +358,7 @@ async function runPatientIframe(seed){
   let glucoScore=null;
   if(p.files.glucoCSV){
     const res = await callNode('glucodex', { cgmCSV: p.files.glucoCSV });
-    timing.glucodex += res.timingMs||0;
+    addMs('glucodex', res.timingMs);
     if(res.error){ errors.GlucoDex=res.error; flags.push('gluco_threw'); }
     else { envelopes.push({env:res.envelope,name:'glucodex.json'}); glucoScore=res.score; }
   }
@@ -436,7 +440,10 @@ function finishPatient(seed, meta, envelopes, oxyScore, pulsePerNight, glucoScor
     if(glucoScore.cv!=null && (glucoScore.cv<1||glucoScore.cv>120)) flags.push('cv_oob');
   }
 
-  timing.total=+((timing.oxydex||0)+(timing.pulsedex||0)+(timing.glucodex||0)+(timing.ecg||0)+(timing.ppg||0)).toFixed(2);
+  const _tKeys=['oxydex','pulsedex','glucodex','ecg','ppg'];
+  timing.total = _tKeys.some(k=>timing[k]!=null)
+    ? +_tKeys.reduce((a,k)=>a+(timing[k]||0),0).toFixed(2)
+    : null; // ∅ OC-1 F4: no node ran, so there is no total to report
   if(fusion && !fusion.anyOverlap && nRecs>=2) flags.push('no_overlap');
   if(!kernelOK) flags.push('kernel_mismatch');
 
@@ -482,21 +489,42 @@ function finishPatient(seed, meta, envelopes, oxyScore, pulsePerNight, glucoScor
     hrv: hrvPerNight.length? { rmssd:hrvPerNight.map(h=>h.rmssd) } : null,
     gluco: glucoScore? { cv:glucoScore.cv, gmi:glucoScore.gmi, nHypo:glucoScore.nHypo, dawnSurge:glucoScore.dawnSurge, hypoRecall } : null,
     ecg: ecgOut, ppg: ppgOut, ecgPpgRmssdDelta, cpap: cpapOut,
-    fusion: fusion? { nRecs, anyOverlap:fusion.anyOverlap, overlapMin:fusion.window.overlapMin,
-      nodesExcluded:(fusion.window.nodesExcluded||[]).length, nFindings:(fusion.findings||[]).length, kernelOK } : { nRecs, threw:true },
+    /* ∅ Row OC-1 F2: `runFusion([])` answers a DOCUMENT — `{findings:0, nodes:0, overlapMin:0,
+       anyOverlap:false}` — so a patient whose every node lost its envelope used to enter the
+       cohort's overlap mean as a measured 0 minutes. The fusion ran, and it measured no overlap
+       because it had no recording to measure one over. That is absence, and it travels as a null
+       with its own reason; `aggregate()` then divides over the runs that measured one. */
+    fusion: fusion
+      ? (nRecs > 0
+        ? { nRecs, anyOverlap:fusion.anyOverlap, overlapMin:fusion.window.overlapMin,
+            nodesExcluded:(fusion.window.nodesExcluded||[]).length, nFindings:(fusion.findings||[]).length, kernelOK }
+        : { nRecs, anyOverlap:null, overlapMin:null, overlapReason:'no recording reached the fusion',
+            nodesExcluded:(fusion.window.nodesExcluded||[]).length, nFindings:(fusion.findings||[]).length, kernelOK })
+      : { nRecs, threw:true },
     timing, warnings:warns, errors, flags:[...new Set(flags)],
+    nodesNotRun: Object.keys(extra.nodesNotRun||{}).length? extra.nodesNotRun : null,
   };
 }
 
 /* ══════════════ per-patient pipeline (engine B: Web-Worker pool) ══════════════ */
 async function runPatientWorkers(seed){
-  const flags=[], errors={}, timing={oxydex:0,pulsedex:0,glucodex:0,gen:0,ecg:0,ppg:0,cpap:0};
+  /* ∅ Rows OC-1 F3 + F4: this lane used to open every timing key at 0 and map a lane refusal
+     onto two keys the node-health row does not read. A FAST run then drew `ecg 0` and `ppg 0` for
+     nodes it never booted, and a 180 s `dispatchWorker` timeout printed `0 / 0 / 0 / 0` throws.
+     A key now opens as null and takes a number only from the lane that ran, and a refused lane
+     writes each of its nodes into `nodesNotRun` with the lane and the reason. */
+  const flags=[], errors={}, nodesNotRun={};
+  const timing={oxydex:null,pulsedex:null,glucodex:null,gen:0,ecg:null,ppg:null,cpap:null};
+  const msOrNull=v=>typeof v==='number'&&isFinite(v)?v:null;
+  const LANE_NODES={ oxy:['OxyDex'], rrgluco:['PulseDex','GlucoDex','HRVDex','CPAPDex'], full:['ECGDex','PpgDex'] };
+  const laneRefused=(kind,why)=>{ LANE_NODES[kind].forEach(n=>{ nodesNotRun[n]='lane '+kind+': '+why; }); };
   const jobs=[ dispatchWorker('oxy', seed), dispatchWorker('rrgluco', seed) ];
   if(MODE==='full') jobs.push(dispatchWorker('full', seed));
   const [oxyRes, rrRes, fullRes] = await Promise.all(jobs);
-  if(oxyRes && oxyRes.error){ errors.OxyDex=oxyRes.error; flags.push('oxy_threw'); }
-  if(rrRes && rrRes.error){ errors.RRGluco=rrRes.error; flags.push('rrgluco_threw'); }
-  if(fullRes && fullRes.error){ errors.Full=fullRes.error; flags.push('full_threw'); }
+  if(oxyRes && oxyRes.error){ errors.OxyDex=oxyRes.error; flags.push('oxy_threw'); laneRefused('oxy', oxyRes.error); }
+  if(rrRes && rrRes.error){ errors.RRGluco=rrRes.error; flags.push('rrgluco_threw'); laneRefused('rrgluco', rrRes.error); }
+  if(fullRes && fullRes.error){ errors.Full=fullRes.error; flags.push('full_threw'); laneRefused('full', fullRes.error); }
+  if(MODE!=='full') laneRefused('full', 'the FAST lane boots no waveform node');
   const oR=(oxyRes&&oxyRes.result)||null, rR=(rrRes&&rrRes.result)||null, fR=(fullRes&&fullRes.result)||null;
   const meta = (oR&&oR.meta) || (rR&&rR.meta) || (fR&&fR.meta);
   if(!meta) return { seed, fatal:(errors.OxyDex||errors.RRGluco||'no worker result'), flags:['gen_threw'] };
@@ -504,10 +532,12 @@ async function runPatientWorkers(seed){
 
   const envelopes=[];
   let oxyScore=null;
-  if(oR && oR.oxy){ envelopes.push({env:oR.oxy.envelope,name:'oxydex.json'}); oxyScore=oR.oxy.score; timing.oxydex=(oR.timing&&oR.timing.oxy)||0; }
+  if(oR && oR.oxy){ envelopes.push({env:oR.oxy.envelope,name:'oxydex.json'}); oxyScore=oR.oxy.score; timing.oxydex=msOrNull(oR.timing&&oR.timing.oxy); }
+  else if(oR && !oR.oxy && !errors.OxyDex) nodesNotRun.OxyDex='the patient carries no OxyDex night';
   const pulsePerNight=[];
   if(rR){
-    timing.pulsedex=(rR.timing&&rR.timing.pulse)||0; timing.glucodex=(rR.timing&&rR.timing.gluco)||0;
+    timing.pulsedex=msOrNull(rR.timing&&rR.timing.pulse); timing.glucodex=msOrNull(rR.timing&&rR.timing.gluco);
+    if(timing.glucodex==null && !errors.GlucoDex) nodesNotRun.GlucoDex='the patient carries no CGM stream';
     (rR.pulse||[]).forEach(x=>{ envelopes.push({env:x.envelope,name:'pulsedex_n'+x.score.n+'.json'}); pulsePerNight.push(x.score); });
   }
   let glucoScore=null;
@@ -525,7 +555,7 @@ async function runPatientWorkers(seed){
   // CPAPDex (FAST, headless)
   const cpapPerNight=[];
   if(rR && rR.cpap){
-    timing.cpap=(rR.timing&&rR.timing.cpap)||0;
+    timing.cpap=msOrNull(rR.timing&&rR.timing.cpap);
     rR.cpap.forEach(x=>{
       if(x.error){ errors.CPAPDex=x.error; flags.push('cpap_threw'); return; }
       envelopes.push({env:x.envelope,name:'cpapdex_n'+x.score.n+'.json'});
@@ -536,13 +566,15 @@ async function runPatientWorkers(seed){
   // FULL-lane waveform nodes
   let ecgScore=null, ppgScore=null;
   if(fR){
-    timing.ecg=(fR.timing&&fR.timing.ecg)||0; timing.ppg=(fR.timing&&fR.timing.ppg)||0;
+    timing.ecg=msOrNull(fR.timing&&fR.timing.ecg); timing.ppg=msOrNull(fR.timing&&fR.timing.ppg);
+    if(timing.ecg!=null) delete nodesNotRun.ECGDex; else nodesNotRun.ECGDex='the patient carries no ECG stream';
+    if(timing.ppg!=null) delete nodesNotRun.PpgDex; else nodesNotRun.PpgDex='the patient carries no PPG stream';
     for(const k in (fR.errors||{})){ errors[k]=fR.errors[k]; flags.push((k==='ECGDex'?'ecg':'ppg')+'_threw'); }
     if(fR.ecg){ envelopes.push({env:fR.ecg.envelope,name:'ecgdex.json'}); ecgScore=fR.ecg.score; }
     if(fR.ppg){ envelopes.push({env:fR.ppg.envelope,name:'ppgdex.json'}); ppgScore=fR.ppg.score; }
   }
 
-  return finishPatient(seed, meta, envelopes, oxyScore, pulsePerNight, glucoScore, hrvPerNight, timing, flags, errors, {ecgScore,ppgScore,cpapPerNight});
+  return finishPatient(seed, meta, envelopes, oxyScore, pulsePerNight, glucoScore, hrvPerNight, timing, flags, errors, {ecgScore,ppgScore,cpapPerNight,nodesNotRun});
 }
 
 function parseHRV(csv){
@@ -629,7 +661,12 @@ function aggregate(){
   const timingArr={oxydex:[],pulsedex:[],glucodex:[],cpap:[],ecg:[],ppg:[],total:[]};
   const ecgRmssd=[], ppgRmssd=[], ecgDetVsTrue=[], ecgPpgDelta=[]; let fullN=0;
   const cpapResidAHI=[], cpapAhiErrArr=[], cpapLeak=[]; let cpapN=0;
-  let fusionOverlap=0, fusionRuns=0, kernelMismatch=0, anyOverlapN=0;
+  let fusionOverlap=0, fusionRuns=0, kernelMismatch=0, anyOverlapN=0, overlapMeasured=0, fusionNoRecs=0;
+  /* ∅ Row OC-1 F3: a lane that refused writes every node it covers into the record's
+     `nodesNotRun`. The tally keeps that population APART from `nodeThrew`, because a node whose
+     lane timed out never ran, and a reader who sees it under "threw" reads a verdict the run
+     never reached. */
+  const nodeLaneFailed={OxyDex:0,PulseDex:0,GlucoDex:0,HRVDex:0,ECGDex:0,PpgDex:0,CPAPDex:0,Integrator:0};
   const recallArr=[], hypoRecallArr=[], rmssdErrArr=[];
   const kernelHashes=new Set();
   const calibBySev={none:[],mild:[],mod:[],severe:[]};
@@ -648,7 +685,11 @@ function aggregate(){
     if(r.ppg && r.ppg.rmssd!=null) ppgRmssd.push(r.ppg.rmssd);
     if(r.ecgPpgRmssdDelta!=null) ecgPpgDelta.push(r.ecgPpgRmssdDelta);
     if(r.cpap){ cpapN++; (r.cpap.residualAHI||[]).forEach(v=>v!=null&&cpapResidAHI.push(v)); (r.cpap.medianLeak||[]).forEach(v=>v!=null&&cpapLeak.push(v)); if(r.cpap.ahiErr!=null) cpapAhiErrArr.push(r.cpap.ahiErr); }
-    if(r.fusion && !r.fusion.threw){ fusionRuns++; if(r.fusion.overlapMin!=null) fusionOverlap+=r.fusion.overlapMin; if(r.fusion.anyOverlap) anyOverlapN++; if(r.fusion.kernelOK===false) kernelMismatch++; }
+    if(r.fusion && !r.fusion.threw){ fusionRuns++;
+      if(r.fusion.overlapMin!=null){ overlapMeasured++; fusionOverlap+=r.fusion.overlapMin; if(r.fusion.anyOverlap) anyOverlapN++; }
+      else fusionNoRecs++;   // ∅ OC-1 F2: the fusion ran over no recording, so it measured no overlap
+      if(r.fusion.kernelOK===false) kernelMismatch++; }
+    for(const k in (r.nodesNotRun||{})) if(nodeLaneFailed[k]!=null) nodeLaneFailed[k]++;
     for(const k in timingArr){ if(r.timing && r.timing[k]!=null) timingArr[k].push(r.timing[k]); }
   }
   const fit=ols(calibX,calibY);
@@ -705,9 +746,11 @@ function aggregate(){
       note:'ecgBeatRecovery = detected R-peaks / true beats (1.0 = perfect Pan-Tompkins recovery); ecgVsPpgRmssdDelta = ECG−PPG rMSSD on the same window' } : null,
     coverage:{ severityByArc:sevByArc },
     timingMsPerPatient:tStat,
-    fusion:{ meanOverlapMin: fusionRuns? +(fusionOverlap/fusionRuns).toFixed(1):null, anyOverlapRate: fusionRuns? +(anyOverlapN/fusionRuns).toFixed(3):null },
+    fusion:{ meanOverlapMin: overlapMeasured? +(fusionOverlap/overlapMeasured).toFixed(1):null,
+      anyOverlapRate: overlapMeasured? +(anyOverlapN/overlapMeasured).toFixed(3):null,
+      overlapMeasuredRuns: overlapMeasured, runsOverNoRecording: fusionNoRecs },
     failureLedger:{ count: flaggedRecs.length+nFatal, flagged: flaggedRecs.length, fatal: nFatal,
-      flagCounts, nodeThrew, sample:ledger, fatalSample },
+      flagCounts, nodeThrew, nodeLaneFailed, sample:ledger, fatalSample },
   };
 }
 
@@ -764,14 +807,20 @@ function hist(id, arr, lo, hi, color){
 }
 function renderTiming(t){
   const el=document.getElementById('timingHist');
-  const keys=['oxydex','pulsedex','glucodex','cpap','ecg','ppg','total'].filter(k=>t[k]&&t[k].n);
+  const ALL=['oxydex','pulsedex','glucodex','cpap','ecg','ppg','total'];
+  const keys=ALL.filter(k=>t[k]&&t[k].n);
+  /* ∅ Row OC-1 F4: a key whose lane never booted reached this panel as a 0 ms median and drew a
+     row beside the nodes that ran. The panel now draws a bar only for a key with a measurement,
+     and it NAMES the keys that have none rather than printing a zero for them. */
+  const unmeasured=ALL.filter(k=>k!=='total' && !(t[k]&&t[k].n));
   const have=keys.length>0;
   if(!have){ el.innerHTML='<div class="muted mono" style="font-size:11px">run to measure…</div>'; return; }
   const colors={oxydex:'var(--blue)',pulsedex:'var(--teal)',glucodex:'var(--gluco)',cpap:'var(--green)',ecg:'var(--red)',ppg:'var(--purple)',total:'var(--text2)'};
   const max=Math.max(...keys.map(k=>t[k]?t[k].median:0))||1;
   el.innerHTML=keys.map(k=>{ const q=t[k]; if(!q) return ''; 
     return `<div class="row"><span class="lbl">${k}</span><div class="bar"><div style="width:${q.median/max*100}%;background:${colors[k]}"></div></div><span class="cnt">${q.median}</span></div>`;
-  }).join('');
+  }).join('')
+    + (unmeasured.length? `<div class="muted mono" style="font-size:11px">no patient measured: ${unmeasured.join(', ')}</div>`:'');
 }
 function renderScatter(fit){
   const cv=document.getElementById('scatter'), ctx=cv.getContext('2d'); const W=cv.width,H=cv.height;
@@ -801,26 +850,31 @@ function renderCoverage(m){
   html+='</table>'; document.getElementById('coverage').innerHTML=html;
 }
 function renderHealth(agg){
-  const c=agg.calibration, d=agg.distributions, f=agg.fusion;
+  const c=agg.calibration, d=agg.distributions, f=agg.fusion, lf=agg.failureLedger.nodeLaneFailed;
   const rows=[
     ['patients scored', agg.counts.patients+' of '+(agg.counts.patients+agg.counts.fatal)],
     ['patients refused (fatal)', agg.counts.fatal],
     ['severity strata fitted', (4-(c.strataSkipped||[]).length)+' of 4'+((c.strataSkipped||[]).length? ' · '+c.strataSkipped.map(x=>x.sev+' '+x.points+'pt').join(', '):'')],
-    ['fusion runs w/ overlap', agg.counts.withOverlap+' / '+agg.counts.fusionRuns],
-    ['mean fusion overlap', (f.meanOverlapMin!=null?f.meanOverlapMin+' min':'—')],
+    ['fusion runs w/ overlap', agg.counts.withOverlap+' / '+f.overlapMeasuredRuns+' measured'],
+    ['mean fusion overlap', (f.meanOverlapMin!=null
+      ? f.meanOverlapMin+' min (n='+f.overlapMeasuredRuns+')'
+      : '— (no run measured one)')],
     ['ODI↔truthAHI R²', c.odiVsTruthAHI? c.odiVsTruthAHI.r2:'—'],
     ['desat recall (median)', c.desatRecall? c.desatRecall.median:'—'],
     ['rMSSD abs-err (median ms)', c.rmssdAbsErr? c.rmssdAbsErr.median:'—'],
     ['gluco hypo recall (median)', c.glucoHypoRecall? c.glucoHypoRecall.median:'—'],
     ['kernel mismatches', agg.counts.kernelMismatch],
     ['node threw (Oxy/Pulse/Gluco/Int)', [agg.failureLedger.nodeThrew.OxyDex,agg.failureLedger.nodeThrew.PulseDex,agg.failureLedger.nodeThrew.GlucoDex,agg.failureLedger.nodeThrew.Integrator].join(' / ')],
+    ['node never ran (Oxy/Pulse/Gluco/HRV)', [lf.OxyDex,lf.PulseDex,lf.GlucoDex,lf.HRVDex].join(' / ')],
   ];
+  if(f.runsOverNoRecording) rows.push(['fusion ran over no recording', f.runsOverNoRecording+' / '+agg.counts.fusionRuns]);
   if(agg.counts.cpapPatients){
     rows.push(['CPAP patients', agg.counts.cpapPatients]);
     rows.push(['CPAP residual-AHI (median)', d.cpapResidualAHI? d.cpapResidualAHI.median:'—']);
     rows.push(['CPAP AHI abs-err (median)', c.cpapResidualAhiAbsErr? c.cpapResidualAhiAbsErr.median:'—']);
     rows.push(['CPAP leak L/min (median)', d.cpapLeakLpm? d.cpapLeakLpm.median:'—']);
     rows.push(['CPAP threw', agg.failureLedger.nodeThrew.CPAPDex]);
+    rows.push(['CPAP never ran', lf.CPAPDex]);
   }
   if(agg.waveform){
     rows.push(['— FULL lane —', agg.counts.fullLanePatients+' patients']);
@@ -829,6 +883,7 @@ function renderHealth(agg){
     rows.push(['PPG rMSSD (median ms)', d.ppgRMSSD? d.ppgRMSSD.median:'—']);
     rows.push(['ECG−PPG rMSSD Δ (median ms)', agg.waveform.ecgVsPpgRmssdDelta? agg.waveform.ecgVsPpgRmssdDelta.median:'—']);
     rows.push(['ECG/PPG threw', [agg.failureLedger.nodeThrew.ECGDex,agg.failureLedger.nodeThrew.PpgDex].join(' / ')]);
+    rows.push(['ECG/PPG never ran', [lf.ECGDex,lf.PpgDex].join(' / ')]);
   }
   document.getElementById('health').innerHTML='<table>'+rows.map(r=>`<tr><td class="muted">${r[0]}</td><td class="mono" style="text-align:right">${r[1]}</td></tr>`).join('')+'</table>';
 }

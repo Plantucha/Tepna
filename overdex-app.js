@@ -563,6 +563,14 @@
     setStatus('routing → running nodes → fusing…', 'run');
 
     var exports = []; // { json, label, from }
+    /* ∅ Row OC-1 F1: `emitNodeExport()` answers NULL for a frame whose node compute measured
+       nothing (`HRVDex.compute` does so when no row carries a usable stamp). The two pushes below
+       used to take that null, the array guard tested LENGTH, and the Integrator answered each null
+       with an empty record list and one warning. Two raw files that both measured nothing then
+       printed `fused 0 recordings` in the DONE pill: a success sentence over a cohort that produced
+       no document. The push now takes an export that carries one, a refused file keeps its own run
+       note, and the status counts the refusals beside the recordings. */
+    var noExport = []; // relPaths whose node compute answered no export
     var _cpapRan = false; // one night = one EDF set, run once (see the cpap branch below)
     var _accRan = false; // every ACC of the drop is routed in ONE pass (see the acc branch below)
     for (var i = 0; i < ITEMS.length; i++) {
@@ -644,7 +652,12 @@
                 var aexp = ORCH.emitNodeExport(afr);
                 if (aexp && aexp.schema && aexp.schema.ingest) aexp.schema.ingest.via = 'OverDex';
                 afr.__item.computed = aexp;
-                exports.push({ json: aexp, label: afr.__item.relPath, from: 'computed ' + afr.provenance.adapter });
+                if (aexp) {
+                  exports.push({ json: aexp, label: afr.__item.relPath, from: 'computed ' + afr.provenance.adapter });
+                } else {
+                  afr.__item.runNote = 'the MotionDex compute answered no export — this file reached the fusion with no document';
+                  noExport.push(afr.__item.relPath);
+                }
                 if (afr.partner) afr.partner.__item.runNote = 'folded into the MotionDex run of ' + afr.__item.relPath + ' (the two ACC streams of one night are one recording)';
               } catch (ae) {
                 afr.__item.runNote = 'run error: ' + ae.message;
@@ -675,7 +688,12 @@
             var exp = ORCH.emitNodeExport(frame); // signalType-dispatched (rr/spo2/hrv) — §-II 4
             if (exp && exp.schema && exp.schema.ingest) exp.schema.ingest.via = 'OverDex';
             it.computed = exp;
-            exports.push({ json: exp, label: it.relPath, from: 'computed ' + frame.provenance.adapter });
+            if (exp) {
+              exports.push({ json: exp, label: it.relPath, from: 'computed ' + frame.provenance.adapter });
+            } else {
+              it.runNote = 'the ' + sigType + ' compute answered no export — this file reached the fusion with no document';
+              noExport.push(it.relPath);
+            }
           } else {
             it.runNote =
               frame && !frame.usable
@@ -693,7 +711,12 @@
     }
 
     if (!exports.length) {
-      setStatus('nothing fusible — drop raw RR / O2Ring files or node-export JSON', 'bad');
+      setStatus(
+        noExport.length
+          ? noExport.length + ' file(s) ran and their node compute answered no export — nothing fusible: ' + noExport.slice(0, 3).join(', ') + (noExport.length > 3 ? ', …' : '')
+          : 'nothing fusible — drop raw RR / O2Ring files or node-export JSON',
+        'bad'
+      );
       renderManifest();
       renderFusion(null, []);
       return;
@@ -722,7 +745,18 @@
 
     renderManifest();
     renderFusion(FUSION, exports, WARN, RECS);
-    setStatus('fused ' + RECS.length + ' recording' + (RECS.length === 1 ? '' : 's') + ' · ' + FUSION.findings.length + ' finding' + (FUSION.findings.length === 1 ? '' : 's'), 'done');
+    setStatus(
+      'fused ' +
+        RECS.length +
+        ' recording' +
+        (RECS.length === 1 ? '' : 's') +
+        ' · ' +
+        FUSION.findings.length +
+        ' finding' +
+        (FUSION.findings.length === 1 ? '' : 's') +
+        (noExport.length ? ' · ' + noExport.length + ' file(s) measured nothing' : ''),
+      'done'
+    );
   }
 
   // ════════════════════════════════════════════════════════════════════════
