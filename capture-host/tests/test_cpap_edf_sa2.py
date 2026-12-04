@@ -4,7 +4,8 @@
 
 The AS11 writes SA2.edf every therapy night whether or not the optional wired oximeter is attached;
 with none attached it is the -1 sentinel end to end. That makes the CONTAINER exceptionally well
-evidenced — 294 files on the reference card, one declaration set — and leaves the channel empty,
+evidenced — 386 files on the reference card at the 2026-12-02 read, one declaration set — and
+leaves the channel empty,
 which is the opening: the O2Ring can fill it.
 
 ⚠️ The fixture rule. Every constant asserted below came out of `tools/derive_edf_dict.py` reading a
@@ -200,12 +201,12 @@ _DECLARED = {
 
 # `files` · `records` · `variants` · `record_seconds` · `header_bytes` · `reserved`, per type.
 _CARD = {
-    "BRP": (294, 96920, 1, "60.00", "1024", "EDF"),
-    "CSL": (303, 343, 1, "0.00", "768", "EDF+D"),
-    "EVE": (303, 5581, 1, "0.00", "768", "EDF+D"),
-    "PLD": (294, 96931, 1, "60.00", "2816", "EDF"),
-    "SA2": (294, 96928, 1, "60.00", "1024", "EDF"),
-    "STR": (1, 37, 1, "86400.00", "20224", "EDF"),
+    "BRP": (386, 132849, 1, "60.00", "1024", "EDF"),
+    "CSL": (395, 443, 1, "0.00", "768", "EDF+D"),
+    "EVE": (395, 7180, 1, "0.00", "768", "EDF+D"),
+    "PLD": (386, 132858, 1, "60.00", "2816", "EDF"),
+    "SA2": (386, 132848, 1, "60.00", "1024", "EDF"),
+    "STR": (1, 125, 1, "86400.00", "20224", "EDF"),
 }
 
 # The counts-per-unit the card declares for each quantity. A gain outside this set is not a channel
@@ -314,8 +315,11 @@ def test_every_channel_of_a_RECORDING_type_declares_what_the_card_declared(kind)
 
 @pytest.mark.parametrize("kind", sorted(_CARD))
 def test_every_type_declares_the_FILE_and_RECORD_counts_of_the_card_it_came_from(kind):
-    """The counts are the evidence behind every claim about this container. 294 SA2 files is why the
-    channel is known empty. A changed count is a changed claim, and nothing read them."""
+    """The counts are the evidence behind every claim about this container. 386 SA2 files is why the
+    channel is known empty. A changed count is a changed claim, and nothing read them.
+
+    THE CARD IS LIVE, so these counts grow. The card wrote 92 more nights between the first read and
+    2026-12-02, and this pin is what makes a refresh of the module a deliberate edit here as well."""
     spec = cpap_edf_dict.TYPES[kind]
     got = (
         spec["files"],
@@ -329,7 +333,7 @@ def test_every_type_declares_the_FILE_and_RECORD_counts_of_the_card_it_came_from
     assert spec["header_const"]["version"] == "0"
     if kind == "STR":
         # One file on the card, so its patient and recording lines are CONSTANT and recorded.
-        assert spec["header_const"]["patient"] == "X X X X 0DF4 D197"
+        assert spec["header_const"]["patient"] == "X X X X 02FB D197"
         assert spec["header_const"]["recording"] == ("Startdate 29-JUL-2026 X X X SRN=23221590541 MID=46 VID=3")
         assert "header_varies" not in spec, "one file varies from nothing"
     else:
