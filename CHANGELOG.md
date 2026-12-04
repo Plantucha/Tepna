@@ -30,6 +30,92 @@ changesets.)
 
 ---
 
+## [3.6.0] — 2026-12-04
+
+### Added
+- Write a `_SPO2RUNS.csv` beside the ring's SpO2 stream, so a reader can tell a dropout from a steady sleeper.
+- `tools/ci-flake-census.mjs` tells a flaky CI failure from a deterministic one (FL-1, decision #12579).
+
+### Changed
+- Retire the expert cortical arousal index as a validation reference for the AAI.
+- - Regenerate `cpap_edf_dict.py` from the card, which wrote 92 more nights.
+- Resolve the capture-host gate's interpreter from the primary checkout, so every worktree reaches the pinned tools with no environment variable.
+- The walker opens one regeneration PR per 180 min, not one per source merge (RB-1, owner decision via Kestrel #12492).
+
+### Fixed
+- Compare the card's data against the module's data in `derive_edf_dict.py --check`, never the bytes.
+- - Hold the trio fold inside the window its own timer promises.
+- Read a non-finite NMEA field as absent, so a corrupt GGA no longer raises or leaks an infinity.
+- - Bound the folded jitter base on the smallest positive host gap, so a zero gap claims no floor.
+- Count a spring-forward label apart from an ambiguous stamp in `LocalStampResolver`.
+- Clear every MotionDex panel on each render, floor a measured activity zero, name a blanked epoch's cause,
+- `tests/test_vigil_update.py` now states the daemon's version answer instead of fetching it. The `_run` helper handed `tepna-update.sh` the ambient environment and set no `TEPNA_VERSION_FETCH`. The script then fell through to its `curl` default against the monitor on 127.0.0.1:8760. On vigil that monitor answers, so the live box could decide a test. `_run` defaults the variable to `false`, which is the "daemon not answering" case the deploy-marker fallback exists for. An autouse guard refuses any run of the script whose environment still reaches the network.
+- Send every phone stamp in `writers.py` through one formatter, so two sidecars cannot drift apart.
+- The cohort runner names a refused patient and a stratum it could not fit. Tern batch 98 rows F1, F2 and F3.
+- `DexExport.coverageFromSegments` keeps a segment with no end as a point with `durSec: null`. Before, it dropped the segment and counted nothing, so an open tail shortened `spanSec`. `n` minus `nWithDuration` now counts the open segments. The writer also reads its own `{ startMs, durSec }` output. No caller passes an open segment today, so no fixture output changes (DW-1, Tern batch 122 A2).
+- The cross-night fallback rows now carry every metric, and a one-item metric keeps every key (Tern batch 78, unit XC-2).
+- A crossnight trend over an undated order now refuses, and a baseline window needs three items (CN-F, Tern batch 81).
+- ECGDex publishes the file's own length beside the beat-covered length. It names the source of an assumed sample rate, and reports the seconds each 5-min epoch covers.
+- EEGDex no longer counts a refused epoch as a scored one (Tern batch 112 A1, A2; batch 128 F1, F2, F3).
+- EEGDex counts a run within one count of its centre. An electrode that keeps its least significant bit now refuses its epoch (EG-5, Tern batch 138 F1).
+- GlucoDex ranks censored `Low` and `High` cells in its percentiles, and the per-day floor counts the days it refuses (GR-3).
+- GlucoDex publishes the count behind the GMI on both export roads (GW-2, Tern batch 116 B2).
+- The HRVDex summary reader keeps a quoted comma in its cell, and the day-to-day delta counts calendar days (HS-1, Tern batch 139 F1 and F2).
+- HRVDex pairs the Stress lag-1 autocorrelation by calendar day, and each trend publishes its count (HT-1, Tern batch 119 L1 to L3).
+- Print absence as a dash on the Integrator desat, periodic-breathing and per-sensor tiles. Draw a bar for a zero-length window. Name only the bands the chart drew. Give every graded finding a card. Tag each card with the node that answered.
+- The MotionDex node-export keeps the reason of each refused epoch (Tern batch 110 A3).
+- MotionDex `bodyPosition` no longer counts an epoch as covered on its first sample (Tern batch 117 M1, M3).
+- Four counts over absent input now name the absence (Tern batch 129, rows F1 to F4).
+- The OxyDex trend card no longer gives a night with no stated coverage a full weight (Tern batch 58 IN-3).
+- The OxyDex self-gate no longer drops a real desaturation because of an absent SpO2 row (Tern A1, A2).
+- A pinned bound and a beat foot now meet on one grid, and an epoch drops what the record drops. Tern batch 53 rows C4 and C9.
+- Remove each PpgDex beat whose reference channel carried no pulse, and bridge its interval.
+- Grade a PpgDex saturation refusal as low confidence, and name the omitted intervals as the cause.
+- - Hold the PpgDex channel rank to the beat vote, so a stuck column is no reference.
+- `validateFrame` now inspects the payload members, the stamp axis and `fs` (SF-1, Tern batch 95).
+- A frame counts readings for `usable`, and a refused frame reaches no DSP (SO-1, Tern batch 100).
+- A `Mean RR` cell of `0` now reads as absence at both HRVDex summary ingests. A mean interval of 0 ms
+- # CPAPDex names an absent lane, an empty lane and an unstated unit
+- # CPAPDex pairs the leak lane by time, refuses a lane with no number in it, and names every absence it met
+- The CPAPDex hour axis spans the night. The leak card states its population and its refusal. A night trend breaks at an absent night.
+- Every emit of the shared signal path names the build that computed the number, or names why it cannot.
+- GlucoDex reads the ECG night alignment as a real span intersection, and it scopes the nocturnal lows
+- GlucoDex no longer draws or grades a number it did not measure (GR-2, Tern batch 71 A4–A7).
+- Each provenance input now says why its digest is null (Tern batch 85 PV-2).
+- Drop a host-axis anchor whose stamp is absent, read a repeated device stamp rather than a zero, and refuse an implausible date anchor.
+- CPAPDex exports no content identity for a night whose sessions read no record. Its session count holds only the sessions that read a record. A file that carried no record gets a null partial-file flag.
+- # ECGDex scores no 5-min window whose beats were replaced
+- Refuse a QT over a median beat with no T wave, and null an ectopy count over nothing assessed.
+- The ECGDex cross-night spark stops at a recording with no value. An absent value prints no unit (Tern batch 131 F2 to F4, unit EK-1).
+- The EEGDex band note now counts the epochs behind its five medians (EB-1, Tern batch 150 F1).
+- An EDF+D record sits at its own onset, and a truncated EDF file states where it lost records (EF-1, Tern batch 190 F1).
+- EEGDex refuses a sample rate its feature block cannot window, and names the rate on every epoch. The α/θ ratio leaves out an epoch whose theta share prints as 0.0 %.
+- EEGDex refuses a stage-net file whose class names are not wake, light, deep and REM.
+- GlucoDex counts only measured cells toward the per-day floor and publishes `nMeasured` beside `n`.
+- GlucoDex keeps a sensor change that the CSV declares and splits the wear there.
+- HRVDex carries the upstream beat count (HI-2, Tern batch 184 F1 and F2). Its row and its export give one SD1 and SD2 answer.
+- HRVDex fixes three import defects (HS-2, Tern batch 155 D1 to D3). It reads a re-encoded morning as one row. It keeps a whole-night row beside a spot row. It counts a refused JSON envelope.
+- HRVDex names a refused row in its hero tier and raises the Baevsky unit flag only for a row with Mode and MxDMn.
+- HRVDex fixes two absence defects in its import and row contract (HI-1, Tern batch 173 F1 and F2).
+- - Let a reader state the zone that wrote a civil stamp, so the fold guard works off the box.
+- MotionDex no longer scores a constant-magnitude epoch as still (Tern batch 149 F1, IM-2).
+- MotionDex no longer counts a burst of rows at one stamp as coverage (Tern batch 175, F1 and F2, MX-3). The cross fold weighs a night by what it measured.
+- An absent pulse no longer reads as a dead pulse, so a night with no pulse column keeps its desaturations (OX-3, Tern batch 168 F2).
+- The OxyDex and GlucoDex cards print an absent value as absence (Tern batches 125, 141 and 146).
+- Read the device skin-contact bit in the PPI comparison, and null a bit the device does not support.
+- Publish the row census, the rate basis and the accepted-beat count behind every PpgDex import.
+- PulseDex builds no beat series from an empty interval column. A record with no stamp names no time of day (Tern batch 105 A1 and A5, unit RC-1).
+- PulseDex keeps the time axis when one stamp does not parse, and the parser counts what it could not read. The unit is RW-1 (Tern batch 120 A1 to A3, batch 135 F1 and F2).
+- - Read a status file whose top level is not an object as DEAD, rather than raising.
+- # The ECGDex window engines read one dropout mask, and each reader names what it drew
+- # The PulseDex drop lane runs every detector, on both roads
+- # The refused PulseDex record covers its research rows and its scores
+- # A reloaded PulseDex export states its refusal, and a review row states its own tier
+- # The Data Unifier card names every absence it meets
+- - Hold the zone-isolation test to the box's own zone, so a gate run under `TZ=UTC` reds nothing.
+
+---
+
 ## [3.5.0] — 2026-12-03
 
 ### Added
@@ -5308,7 +5394,8 @@ and establishes the release-governance layer over it.
 - **The shared test suite** (`Dex-Test-Suite.html` + `tests/dex-tests.js`) and the build/provenance
   manifests.
 
-[Unreleased]: https://github.com/Plantucha/Tepna/compare/v3.5.0...HEAD
+[Unreleased]: https://github.com/Plantucha/Tepna/compare/v3.6.0...HEAD
+[3.6.0]: https://github.com/Plantucha/Tepna/compare/v3.5.0...v3.6.0
 [3.5.0]: https://github.com/Plantucha/Tepna/compare/v3.4.0...v3.5.0
 [3.4.0]: https://github.com/Plantucha/Tepna/compare/v3.3.0...v3.4.0
 [3.3.0]: https://github.com/Plantucha/Tepna/compare/v3.2.0...v3.3.0

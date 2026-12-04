@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="e09abbbc1cda" data-compute-hash="59f7a429d03c">
+<html lang="en" data-manifest-hash="a4e4bfd826a6" data-compute-hash="88b4e8ff1437">
 <head>
 <!--
   PpgDex.src.html — Tepna
@@ -10,10 +10,10 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-J1SqP7sXXQKgoPL9gA6MDuSYckZ2Y33InfozVr02l/o=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Rhj1IYU7V3cp/IDYKuvSshMo9QENnuWNeGmLLUjzq0s=' 'sha256-RjJLw6Mx8HZ3QqdNf1/wdxjZJhBU41B6eu2cDwGTXzY=' 'sha256-WLSf6RDbro32fr9V499zIXx05PeWHrSytiNLDT0boh4=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-jjWz6SQ/RG/RlB5TkjHSszsIKPXmfNI0MMDxyPJyOl4=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-pmIOjSa+sFHBMuGJiCutdvCG465JMIxUSVc/IXZFs0Y=' 'sha256-qGLN1Hllz9wMlul6YhomAtdg/qOQUIAEnKJffM/m3Og=' 'sha256-rAy3OLkT2VrScW5I6uVUekfDxTSIXXmvlIgYxZd96Q0=' 'sha256-wYDQbx7BnjeWBpxiSXeMr45U444dBQ1yup2hvhEudhU=' 'sha256-wf4RTSM7a/w0v70WYQZ955f96BmGr4O4fzzpEnQVXuA='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-4HCne/rY80jzjv4MR2jKFKl4tjN+UPmWANLDLNly2CI=' 'sha256-6lQLqoCKEPQb6G8uShnVkIgiehVmO3aKC3Jf4n7nz6w=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-J1SqP7sXXQKgoPL9gA6MDuSYckZ2Y33InfozVr02l/o=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Rhj1IYU7V3cp/IDYKuvSshMo9QENnuWNeGmLLUjzq0s=' 'sha256-RjJLw6Mx8HZ3QqdNf1/wdxjZJhBU41B6eu2cDwGTXzY=' 'sha256-WLSf6RDbro32fr9V499zIXx05PeWHrSytiNLDT0boh4=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-pmIOjSa+sFHBMuGJiCutdvCG465JMIxUSVc/IXZFs0Y=' 'sha256-rAy3OLkT2VrScW5I6uVUekfDxTSIXXmvlIgYxZd96Q0=' 'sha256-wYDQbx7BnjeWBpxiSXeMr45U444dBQ1yup2hvhEudhU=' 'sha256-wf4RTSM7a/w0v70WYQZ955f96BmGr4O4fzzpEnQVXuA='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
-<title>PpgDex — Raw Optical-Pulse Analyzer · v3.5.0</title>
+<title>PpgDex — Raw Optical-Pulse Analyzer · v3.6.0</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22tg%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%22100%22%20y2%3D%22100%22%20gradientUnits%3D%22userSpaceOnUse%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%233DE0D0%22%2F%3E%3Cstop%20offset%3D%22.62%22%20stop-color%3D%22%2358A6FF%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23A78BFA%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20rx%3D%2224%22%20fill%3D%22url(%23tg)%22%2F%3E%3Cg%20transform%3D%22translate(50%2050)%20scale(.72)%20translate(-50%20-50)%22%20fill%3D%22none%22%20stroke%3D%22%2306121A%22%20stroke-width%3D%229%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpolyline%20points%3D%2215%2C33%2052%2C33%2060%2C15%2066%2C49%2071%2C33%2086%2C33%22%2F%3E%3Cline%20x1%3D%2249%22%20y1%3D%2233%22%20x2%3D%2249%22%20y2%3D%2286%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
 <style data-inline-src="licensing/dex-license.css">/*
  * dex-license.css — reusable Tepna license / attribution stamp styles
@@ -2939,7 +2939,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       <div class="logo-badge"><svg viewBox="0 0 100 100" aria-hidden="true" style="width:23px;height:23px" fill="none" stroke="#06121A" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"><polyline points="15,33 52,33 60,15 66,49 71,33 86,33"/><line x1="49" y1="33" x2="49" y2="86"/></svg></div>
       <div>
         <div class="logo-title">PpgDex</div>
-        <div class="logo-sub">v3.5.0 · Tepna</div>
+        <div class="logo-sub">v3.6.0 · Tepna</div>
       </div>
     </div>
     <hr class="sidebar-logo-rule">
@@ -3025,7 +3025,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
   <main class="main-content">
     <div class="topbar">
       <div>
-        <div class="topbar-title">PpgDex <span class="version-badge">v3.5.0</span></div>
+        <div class="topbar-title">PpgDex <span class="version-badge">v3.6.0</span></div>
         <div class="page-sub">Raw wrist PPG (~176 Hz optical) → systolic feet → PP-intervals → HRV · morphology · motion gate &middot; one signal, computed end-to-end, all local</div>
       </div>
       <div class="topbar-actions">
@@ -17007,17 +17007,31 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       err = -1,
       blocker = -1,
       contact = -1,
+      contactSupported = -1,
       hr = -1;
     for (let i = 0; i < p.length; i++) {
       const h = p[i].trim().toLowerCase();
       if (/^pp-?\s*interval/.test(h)) ppi = i;
       else if (/error\s*estimate/.test(h)) err = i;
       else if (/^blocker$/.test(h)) blocker = i;
-      else if (/contact/.test(h)) contact = i;
-      else if (/^hr\b|heart\s*rate/.test(h)) hr = i;
+      /* ∅ THE TWO `contact` COLUMNS ARE DIFFERENT QUANTITIES, and a last-match-wins loop stored the
+         WRONG ONE. The Polar PPI flag byte is `bit0 blocker, bit1 skinContact, bit2
+         skinContactSupported` (`capture-host/telemetry.py:84`, `capture-host/polar_pmd.py:743`), and
+         PSL spells both of the last two `contact`, so the SELF/PSL header reads
+         `…;blocker;contact;contact;hr [bpm]`. The old `else if (/contact/)` branch overwrote the
+         first index with the second, so every header-read file stored CONTACT SUPPORTED — a
+         capability flag the device sets once — under the name `contact`. The box layout writes one
+         `skin contact` column and was always read correctly, which is why no number moved: the
+         capture-host contract test pins every real row at `0;1;1`
+         (`capture-host/tests/test_rec_to_psl.py:276`), so a capability of 1 and a contact of 1 are
+         the same byte in this corpus. A detached sensor is where they differ, and that is exactly
+         the row C6 is about. */ else if (/contact/.test(h)) {
+        if (/support/.test(h) || contact >= 0) contactSupported = i;
+        else contact = i;
+      } else if (/^hr\b|heart\s*rate/.test(h)) hr = i;
     }
     // A header that names NO interval column is not this file; saying so beats guessing a position.
-    return ppi >= 0 ? { ppi, err, blocker, contact, hr } : null;
+    return ppi >= 0 ? { ppi, err, blocker, contact, contactSupported, hr } : null;
   }
   function parseDevicePPI(text) {
     const lines = text.split(/\r?\n/);
@@ -17045,6 +17059,12 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       const err = cols ? at(cols.err) : parseFloat(p[2]);
       const blocker = cols ? at(cols.blocker) : parseFloat(p[3]);
       const contact = cols ? at(cols.contact) : parseFloat(p[4]);
+      /* ∅ A DEVICE THAT DOES NOT OFFER THE BIT MEASURED NO CONTACT. `skinContactSupported = 0` is
+         the device saying it cannot report contact, so the status byte beside it carries no reading
+         and enters as `null`, never as a 0 that reads like "no skin". `capture-host/telemetry.py:109`
+         takes the same road for the same byte, and returns `None` there. */
+      const contactSupported = cols && cols.contactSupported >= 0 ? at(cols.contactSupported) : NaN;
+      const _contactMeasured = isFinite(contactSupported) && contactSupported === 0 ? null : isFinite(contact) ? contact : null;
       /* ∅ AND THE HR COLUMN IS A SCALAR LIKE ANY OTHER. Reading the box layout correctly surfaces a
          column this parser never saw before, and the Verity writes 0 into it for whole nights — the
          documented all-zero device HR. 0 bpm is not a measurement, so it takes the same
@@ -17058,7 +17078,8 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
         ppi,
         err: isFinite(err) ? err : null,
         blocker: isFinite(blocker) ? blocker : null,
-        contact: isFinite(contact) ? contact : null,
+        contact: _contactMeasured,
+        contactSupported: isFinite(contactSupported) ? contactSupported : null,
         hr
       });
     }
@@ -17687,8 +17708,29 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
        while `o2ring-marker` is the finger ring's inserted `156` beat rows. A reader who cannot tell
        them apart cannot judge the result — different sensor, different site, different detector. */
     const source = (opts && opts.source) || 'device-ppi';
-    const dev = devicePPI.filter((d) => d.ppi > 300 && d.ppi < 2000 && (d.blocker == null || d.blocker === 0)).map((d) => d.ppi);
-    if (dev.length < 3 || selfNN.length < 3) return { hasData: true, filePresent: true, usable: false, source, nDevice: dev.length };
+    /* ∅ THE STORED `contact` BIT NOW REACHES THE FILTER (C6). The parser kept it and nothing read it,
+       so a row the device wrote while it touched no skin entered the comparison as a measurement, and
+       a `contact 0` series published the same device rMSSD, SDNN and agreement as a worn one. A 0 here
+       is the device reporting NO skin contact, which is absence of a reading and not a reading of
+       zero, so those rows leave the series the way a blocker-flagged row already does.
+       `contact == null` STAYS: the O2Ring marker road writes no contact field at all, and the PSL
+       writer leaves the column empty where it measured nothing (`buildSelfPPIText` above), so an
+       absent bit is no accusation. `nDeviceContactZero` publishes the count whenever it fires, and
+       stays off the object otherwise, which keeps every clean fixture's bytes. */
+    const _devKept = devicePPI.filter((d) => d.ppi > 300 && d.ppi < 2000 && (d.blocker == null || d.blocker === 0));
+    const _contactZero = _devKept.reduce((n, d) => n + (d.contact === 0 ? 1 : 0), 0);
+    const dev = _devKept.filter((d) => d.contact !== 0).map((d) => d.ppi);
+    /* A window the device says it never touched refuses with ITS OWN reason, because "too sparse"
+       and "the sensor was off the skin" ask the reader for different actions. The app's unusable
+       branch reads this field (§∅: a new refusal reason makes every explaining surface wrong). */
+    if (dev.length < 3 || selfNN.length < 3) {
+      const _out = { hasData: true, filePresent: true, usable: false, source, nDevice: dev.length };
+      if (_contactZero > 0) {
+        _out.nDeviceContactZero = _contactZero;
+        if (dev.length < 3) _out.reason = 'device-reports-no-skin-contact';
+      }
+      return _out;
+    }
     const devRaw = rmssdOf(dev);
     /* `selfNN` arrives ALREADY Malik-corrected — it is the export's `nn`. Passing it through
        `_ppiCorrect` again was a SECOND pass, and correctRR is not idempotent: measured 2026-09-21 on a
@@ -17702,7 +17744,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       dC = _ppiCorrect(dev);
     const self = sC.out,
       devc = dC.out;
-    if (self.length < 3 || devc.length < 3) return { hasData: true, filePresent: true, usable: false, source, nDevice: dev.length };
+    if (self.length < 3 || devc.length < 3) return { hasData: true, filePresent: true, usable: false, source, nDevice: dev.length, ...(_contactZero > 0 ? { nDeviceContactZero: _contactZero } : {}) };
     const sM = mean(self),
       dM = mean(devc);
     const sR = rmssdOf(self),
@@ -17733,7 +17775,10 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       selfEctopyCorrected: sC.nc,
       devEctopyCorrected: dC.nc,
       devRawRMSSD: r1(devRaw),
-      deviceAgreementPct: r1(agree)
+      deviceAgreementPct: r1(agree),
+      /* The denominator a reader needs beside `nDevice`: how many device rows the contact bit took
+         out. Conditional, so a night with a worn sensor the whole time keeps its export bytes. */
+      ...(_contactZero > 0 ? { nDeviceContactZero: _contactZero } : {})
     };
   }
   function rmssdOf(rr) {
@@ -27551,7 +27596,14 @@ const { PPGUI } = __require('ppgdex-render.js');
           ? `<div class="q-note" style="padding:20px 8px">A device <code>*_PPI.txt</code> was loaded and is <b>empty</b> — the Polar Sense wrote a header and no intervals. Nothing to cross-validate against. <b>This is a capture-mode fact, not a hardware limit:</b> in this corpus every header-only file is phone-captured, while box captures do carry intervals. PpgDex's <b>self-PPI</b> from the raw waveform stands alone here. <span class="dim">Its two fiducials (foot vs peak) still cross-check each other — see PPI fiducials above.</span></div>`
           : `<div class="q-note" style="padding:20px 8px">No firmware interval series available. PpgDex's <b>self-PPI</b> from the raw waveform stands alone; load a device <code>*_PPI.txt</code> to cross-validate. <span class="dim">An O2Ring finger recording needs no companion file — its <code>156</code> beat markers are read from the PPG file itself. This is a validation lane only — self-PPI is never replaced by firmware PPI, and PPI is never handed to PulseDex.</span></div>`;
     } else if (!v.usable) {
-      body = `<div class="q-note" style="padding:20px 8px">Firmware intervals present (${v.nDevice}) but too sparse / blocker-flagged to validate against. Showing self-PPI only.</div>`;
+      /* ∅ THE CONTACT REFUSAL NAMES ITSELF. "Too sparse" told a reader to find more data, while the
+         device had reported that it touched no skin — a different fact with a different action. The
+         DSP publishes `reason: 'device-reports-no-skin-contact'` and `nDeviceContactZero`, and this
+         branch is the surface that explains them (PG-2, Tern batch 53 C6). */
+      body =
+        v.reason === 'device-reports-no-skin-contact'
+          ? `<div class="q-note" style="padding:20px 8px">Firmware intervals present, and the device reported <b>no skin contact</b> on ${v.nDeviceContactZero} of them. Those rows measured nothing, so they are out of the comparison and ${v.nDevice} remain — too few to validate against. Showing self-PPI only.</div>`
+          : `<div class="q-note" style="padding:20px 8px">Firmware intervals present (${v.nDevice}) but too sparse / blocker-flagged to validate against${v.nDeviceContactZero ? `, after ${v.nDeviceContactZero} row(s) the device reported off-skin` : ''}. Showing self-PPI only.</div>`;
     } else {
       /* The ECGDex `valCard` shape (Metric · Self · Firmware · Δ · Verdict), because a per-metric Δ is
          the thing a reader can act on and a single blended "agreement %" is not — that number is
@@ -28498,6 +28550,6 @@ const { PPGUI } = __require('ppgdex-render.js');
 })();
 </script>
 
-<div data-tepna-ver style="position:fixed;right:8px;bottom:8px;z-index:2147483000;font:600 11px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#dbeafe;background:rgba(15,23,34,.82);border:1px solid rgba(120,170,220,.4);border-radius:999px;padding:2px 9px;letter-spacing:.03em;box-shadow:0 1px 4px rgba(0,0,0,.3);pointer-events:none;user-select:none" title="Tepna suite version">v3.5.0</div>
+<div data-tepna-ver style="position:fixed;right:8px;bottom:8px;z-index:2147483000;font:600 11px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#dbeafe;background:rgba(15,23,34,.82);border:1px solid rgba(120,170,220,.4);border-radius:999px;padding:2px 9px;letter-spacing:.03em;box-shadow:0 1px 4px rgba(0,0,0,.3);pointer-events:none;user-select:none" title="Tepna suite version">v3.6.0</div>
 </body>
 </html>
