@@ -38758,8 +38758,12 @@
         return CNE.build({ node: 'TEST', unit: 'night', items: items, metrics: [VDEF], crossNight: cn });
       };
       /* A stub engine answering a fixed stats object. `_shapeMetric`'s PROJECTION is the unit
-         under test for E6 and E7, so the cross-night MATH is deliberately out of the picture. */
+         under test for E6 and E7, so the cross-night MATH is deliberately out of the picture.
+         CN-F (Tern batch 81) — every shipped engine declares `slopeBasis`, and a basis other than
+         `day` now refuses the label and the change. These legs test the count floors over one
+         dated item, so the stub declares the `day` basis unless a leg states another. */
       var stubOf = function (st) {
+        if (!('slopeBasis' in st)) st.slopeBasis = 'day';
         return function () {
           return st;
         };
@@ -39163,6 +39167,123 @@
           skip.metrics.v.baseline.zItem === 5 && skip.metrics.v.baseline.zLatest === ctl.metrics.v.baseline.zLatest,
           JSON.stringify(skip.metrics.v.baseline)
         );
+      });
+    });
+    /* ════ CN-F (Tern batch 81 C1, C2) — an engine that cannot place every point on a day reads the
+       points in sort order, and the envelope sorts an undated item last. A trend label and a
+       first-half-to-second-half change over that order describe the sort, not the nights, so both
+       refuse with the reason `undated-item`. C2: a baseline window at n 2 named a one-item baseline
+       that the block gives no mean or sd for. Run on all eight node engines. The controls are the
+       same values with every item dated, and an undated item that holds no value. ════ */
+    group('CN-F — an undated order labels no trend and writes no change, and a window needs n 3 (Tern batch 81)', 'crossnight-envelope · absence · plant', function (T) {
+      var CNE = env.CrossNightEnvelope;
+      var engines = { OXY: env.OXYCross, HRV: env.HRVCross, PPG: env.PPGCross, CPAP: env.CPAPCross, GLU: env.GluCross, ECG: env.ECGCross, PULSE: env.PulseCross, MOTION: env.MotionCross };
+      T.ok('the envelope reaches this lane', !!(CNE && CNE.build && CNE.validate), 'env.CrossNightEnvelope missing');
+      if (!(CNE && CNE.build && CNE.validate)) return;
+      var mk = function (good) {
+        return {
+          id: 'v',
+          label: 'V',
+          unit: '',
+          goodDirection: good,
+          get: function (it) {
+            return it.v;
+          }
+        };
+      };
+      var d = function (k) {
+        return U(2026, 4, k);
+      };
+      var changeWarn = function (e) {
+        return CNE.validate(e).warnings.filter(function (w) {
+          return /change block is null/.test(w);
+        });
+      };
+      Object.keys(engines).forEach(function (k) {
+        var E = engines[k];
+        if (!(E && E.crossNight)) {
+          T.ok(k + ' · engine reaches this lane', false, 'crossNight missing');
+          return;
+        }
+        var B = function (items, good) {
+          return CNE.build({ node: 'TEST', unit: 'night', items: items, metrics: [mk(good || 'up')], crossNight: E.crossNight });
+        };
+        // P19 — seven nights, none dated, falling 10 → 7 (a CPAP residual AHI, lower is better).
+        var p19 = B(
+          [10, 9.5, 9, 8.5, 8, 7.5, 7].map(function (v) {
+            return { t0Ms: null, v: v };
+          }),
+          'down'
+        ).metrics.v;
+        T.eq(
+          k + ' · P19 · seven undated nights label no trend, give the reason, and write no change',
+          [p19.n, p19.trend.slopeBasis, p19.trend.label, p19.trend.labelReason, p19.change].join('|'),
+          '7|recording|insufficient|undated-item|'
+        );
+        // P16 — six dated nights 40 → 45, plus one undated night reading 20.
+        var six = [40, 41, 42, 43, 44, 45].map(function (v, i) {
+          return { t0Ms: d(2 + i), v: v };
+        });
+        var p16env = B(six.concat([{ t0Ms: null, v: 20 }]));
+        var p16 = p16env.metrics.v;
+        T.eq(
+          k + ' · P16 · one undated night among six dated ones labels no trend and writes no change',
+          [p16.n, p16.trend.slopeBasis, p16.trend.label, p16.trend.labelReason, p16.change].join('|'),
+          '7|recording|insufficient|undated-item|'
+        );
+        T.ok(
+          k + ' · P16 · no headline ranks a shift over the undated order',
+          !p16env.headline.some(function (h) {
+            return /shifted/.test(h);
+          }),
+          JSON.stringify(p16env.headline)
+        );
+        T.eq(k + ' · P16 · the validator reads the refused change as intended, with no warning', changeWarn(p16env), []);
+        // CONTROL — the same seven values, every one dated (the odd night dated first).
+        var allDated = B([{ t0Ms: d(1), v: 20 }].concat(six)).metrics.v;
+        T.ok(
+          k + ' · CONTROL — every night dated keeps a measured label, no labelReason, and a change block',
+          allDated.trend.slopeBasis === 'day' && allDated.trend.label !== 'insufficient' && !('labelReason' in allDated.trend) && allDated.change != null,
+          JSON.stringify({ trend: allDated.trend, change: allDated.change })
+        );
+        // CONTROL — an undated night that holds no value leaves the metric on a dated order.
+        var noVal = B(six.concat([{ t0Ms: null, v: null }])).metrics.v;
+        T.ok(
+          k + ' · CONTROL — an undated night with no value leaves the trend on day basis, with no labelReason',
+          noVal.trend.slopeBasis === 'day' && noVal.trend.label !== 'insufficient' && !('labelReason' in noVal.trend),
+          JSON.stringify(noVal.trend)
+        );
+        // The validator exemption is keyed on the reason, not on the change being null.
+        var stripped = JSON.parse(JSON.stringify(p16env));
+        delete stripped.metrics.v.trend.labelReason;
+        T.eq(k + ' · CONTROL — without labelReason the validator warns on the null change', changeWarn(stripped).length, 1);
+        // An engine that declares no basis has not shown a dated order, so it refuses the same way.
+        var undeclared = CNE.build({
+          node: 'TEST',
+          unit: 'night',
+          items: [{ t0Ms: d(1), v: 1 }],
+          metrics: [mk('up')],
+          crossNight: function () {
+            return { n: 8, trendLabel: 'improving', deltaHalves: 3, ci: [1, 5] };
+          }
+        }).metrics.v;
+        T.eq(
+          k + ' · an engine answer with no slopeBasis refuses the label and the change',
+          [undeclared.trend.label, undeclared.trend.labelReason, undeclared.change].join('|'),
+          'insufficient|undated-item|'
+        );
+        // C2 — the window.
+        var two = B([
+          { t0Ms: d(1), v: 40 },
+          { t0Ms: d(2), v: 41 }
+        ]).metrics.v;
+        T.eq(k + ' · C2 · two nights name no baseline window', [two.n, two.baseline.window].join('|'), '2|');
+        var three = B([
+          { t0Ms: d(1), v: 40 },
+          { t0Ms: d(2), v: 41 },
+          { t0Ms: d(3), v: 42 }
+        ]).metrics.v;
+        T.eq(k + ' · C2 · CONTROL — three nights name a two-night window', three.baseline.window, 'prior-2');
       });
     });
     /* ════ 7b · NODE-EXPORT structural validator (validateNodeExport) ════ */
