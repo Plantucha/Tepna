@@ -330,7 +330,13 @@ RATCHET = {
     "telemetry.py": 1,
     "timeline.py": 1,
     "verity_sdk_config.py": 5,
-    "writers.py": 89,
+    # writers.py RISES to 92 on 2026-12-04 (#6943): the ring's SpO2 clock-gap companion added three
+    # sites whose mutants have no distinguishing input. `self.unexamined += 1` runs at most once per
+    # sidecar object, measured over 1554 stamp sequences. `int(gap_ms // 1000.0)` sits under a
+    # non-negative guard, where floor and truncation agree over 9236065 measured values. And
+    # `self._counted = None` is falsy where only truthiness is read, over all 9 lines that name it.
+    # Seven OTHER mutants on the same three functions are killed by new tests, each by a hand plant.
+    "writers.py": 92,
 }
 
 

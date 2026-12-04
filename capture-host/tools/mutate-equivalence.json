@@ -6195,6 +6195,27 @@
       "key": "- self._buf.setdefault(stream, {}).setdefault(-1 if window is None else window, []).append(line) | + self._buf.setdefault(stream, {}).setdefault(-2 if window is None else window, []).append(line)",
       "probe": "Planted BY HAND one mutant at a time in capture-host (2026-12-02, #6588) and run against the 746-case selection of the six test files that build a _RunSidecar — test_run_sidecar.py, test_seam_sidecar.py, test_nights_index.py, test_webmon_nights.py, test_solid_night_inputs.py, test_artifact_first_row_stamp.py: 746 passed pristine and 746 passed under each of the 13 mutants, and writers.py was restored and re-hashed after every plant. The same 13 survived the diff-scoped CI run on #6588, which selects the whole covering suite. The battery is NOT the claim: each `why` below is an argument about the code over the whole input domain, and the other 50 survivors of that run were killed with tests in the same commit.",
       "why": "A SENTINEL for 'this row names no window', and both readers treat the two values alike. `close` releases a channel's buckets in `sorted(waiting)` order, where -1 and -2 both sort before every real window number (`window = self._win.setdefault(channel, 0)` counts from 0 upward), and `_decide` pops `self._buf[channel]` by its own non-negative window, so it reaches neither. A row carries one sentinel or the other, never both, so there is no ordering between them to observe. `+1 if window is None` IS killable through the release order and was killed in this commit; the negative pair is not."
+    },
+    {
+      "brief": "row 2026-12-02-ring-spo2-stream-has-no-validity-companion (#6943) — the companion's first-row counter",
+      "class": "no-distinguishing-input",
+      "key": "- self.unexamined += 1 | + self.unexamined = 1",
+      "probe": "`stamp_step` reads `prev, self._prev_ms = self._prev_ms, now_ms` and increments `unexamined` only where `prev is None`. `_prev_ms` starts at `None` and takes `now_ms` on every call, including the first, so the branch runs at most once per instance and nothing else ever sets `_prev_ms` back. Ran the real `_ClockGapSidecar` over 1554 stamp sequences — every sequence of 1 to 4 rows over the offsets 0, 1, -1, 7, 12 and -12 seconds — and `unexamined` read 1 in 1554 of 1554 and 2 in none. Measured 2026-12-04 (scratchpad probe, named in PR #6943).",
+      "why": "The counter records ONE fact: that the first landed row of this file had no previous stamp to step from. A resume opens a new sidecar object, so it gets its own first row and its own 1. The two forms therefore agree over the whole reachable space. Its siblings on the same path ARE killable and are killed: `self.backward += 1` and `self.runs += 1` each carry a second-event test (`test_two_backward_stamps_are_each_counted`, `test_two_clock_gaps_each_write_their_own_row`), and a `= 1` plant reds each of them."
+    },
+    {
+      "brief": "row 2026-12-02-ring-spo2-stream-has-no-validity-companion (#6943) — the absent-row count inside a gap",
+      "class": "no-distinguishing-input",
+      "key": "- absent = int(gap_ms // 1000.0) - 1 # whole periods the gap holds, at the 1 Hz the header names | + absent = int(gap_ms / 1000.0) - 1 # whole periods the gap holds, at the 1 Hz the header names",
+      "probe": "The line sits below `if gap_ms < 0: self.backward += 1; return`, so `gap_ms >= 0` holds wherever it runs. Over a non-negative float, floor and truncation agree, so `int(x // 1000.0) == int(x / 1000.0)`. Compared both forms over 9236065 values: every integer millisecond from 0 to 7200000, the two nearest representable neighbours either side of all 4000 multiples of 1000 below 4000000, 64 decade points out to 1e15, and 2000000 uniform draws from 0 to 1e9. 0 of the non-negative values differed. The probe also generated 4 NEGATIVE denormals (-5e-324) where the two forms DO differ, and the guard above returns on every one of them. Measured 2026-12-04 (scratchpad probe, named in PR #6943).",
+      "why": "The mutant moves the rounding of a value the enclosing guard has already made non-negative, and over that half-line the two roundings are the same function. The distinguishing inputs exist and all of them are negative, which is the one case this method answers before reaching the line — a backward stamp is a clock correction and never a measurement of absence."
+    },
+    {
+      "brief": "row 2026-12-02-ring-spo2-stream-has-no-validity-companion (#6943) — the idempotent-close flag",
+      "class": "no-distinguishing-input",
+      "key": "- self._counted = False | + self._counted = None",
+      "probe": "Every line in writers.py that names `_counted` either assigns `True`, assigns `False`, or reads it as `if self._counted:` — 9 lines across 3 writers, listed by the probe. No comparison against `False`, no `is` test and no arithmetic, so only truthiness is observable, and `None` and `False` are both falsy. Measured 2026-12-04 (scratchpad probe, named in PR #6943).",
+      "why": "The flag exists to make `close` count the writer out exactly once, so the value it holds after the first close matters only in being falsy. Its killable twin is the OTHER mutant on the same line: `self._counted = True` lets a doubled close retire a sibling writer's slot, and `test_a_doubled_close_does_not_retire_a_SIBLING_writer` reds on it."
     }
   ],
   "solid_night.py": [
