@@ -27,6 +27,16 @@
   function isNum(v) {
     return typeof v === 'number' && isFinite(v);
   }
+  /* The calendar axis for a line chart: one whole day number per point, in order. Any other shape
+     returns null, and the chart keeps its categorical axis. */
+  function xDayAxis(xd, n) {
+    if (!Array.isArray(xd) || xd.length !== n || n < 1) return null;
+    for (var i = 0; i < n; i++) {
+      if (!isNum(xd[i]) || Math.floor(xd[i]) !== xd[i]) return null;
+      if (i > 0 && xd[i] < xd[i - 1]) return null;
+    }
+    return { d: xd, span: xd[n - 1] - xd[0] };
+  }
   function first(c) {
     return Array.isArray(c) ? c[0] || '#58A6FF' : c || '#58A6FF';
   }
@@ -327,8 +337,16 @@
     axisGrid(ctx, X, Y, W, H, lo, hi, gridC, tickC, 'left', yTitle);
     if (hasY2) axisGrid(ctx, X, Y, W, H, lo2, hi2, gridC, tickC, 'right', null);
 
+    /* HT-1 (residue row 2026-12-04-hrvdex-trend-chart-draws-through-a-day-with-no-session). With
+       `opts.xDay`, a point sits at its calendar day, not at its index. A day with no session then
+       keeps its width, and the stroke breaks across it. Without `xDay`, the axis stays categorical. */
+    var xDay = xDayAxis(opts.xDay, n);
     var xAt = function (i) {
+      if (xDay) return xDay.span > 0 ? X + ((xDay.d[i] - xDay.d[0]) / xDay.span) * W : X + W / 2;
       return n > 1 ? X + (i / (n - 1)) * W : X + W / 2;
+    };
+    var gapBefore = function (i) {
+      return !!xDay && i > 0 && xDay.d[i] - xDay.d[i - 1] > 1;
     };
     var yAt = function (v, y2) {
       var a = y2 ? lo2 : lo,
@@ -344,9 +362,20 @@
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
     var step = Math.max(1, Math.ceil(n / maxT));
-    for (var i = 0; i < n; i += step) {
-      if (labels[i] == null) continue;
-      ctx.fillText(String(labels[i]), xAt(i), Y + H + 6);
+    if (xDay) {
+      // On a calendar axis, an index step can stack labels, so a label needs W / maxT of room.
+      var lastX = -Infinity,
+        room = W / maxT;
+      for (var i2 = 0; i2 < n; i2++) {
+        if (labels[i2] == null || xAt(i2) - lastX < room) continue;
+        ctx.fillText(String(labels[i2]), xAt(i2), Y + H + 6);
+        lastX = xAt(i2);
+      }
+    } else {
+      for (var i = 0; i < n; i += step) {
+        if (labels[i] == null) continue;
+        ctx.fillText(String(labels[i]), xAt(i), Y + H + 6);
+      }
     }
     ctx.textBaseline = 'alphabetic';
     if (xTitle) {
@@ -391,6 +420,12 @@
           fx1 = null;
         for (var k = 0; k < p.length; k++) {
           if (!p[k]) continue;
+          if (s2 && gapBefore(k)) {
+            // A day with no session closes the area, so no fill spans it.
+            ctx.lineTo(fx1, Y + H);
+            ctx.closePath();
+            s2 = false;
+          }
           if (!s2) {
             ctx.moveTo(p[k].x, Y + H);
             ctx.lineTo(p[k].x, p[k].y);
@@ -416,7 +451,7 @@
           pen = false;
           continue;
         }
-        if (!pen) {
+        if (!pen || gapBefore(m)) {
           ctx.moveTo(p[m].x, p[m].y);
           pen = true;
         } else ctx.lineTo(p[m].x, p[m].y);
@@ -617,5 +652,6 @@
     Math.log10 = function (x) {
       return Math.log(x) / Math.LN10;
     };
+  Chart._xDayAxis = xDayAxis; // exposed for tests/dex-tests.js
   global.Chart = Chart;
 })(typeof window !== 'undefined' ? window : this);

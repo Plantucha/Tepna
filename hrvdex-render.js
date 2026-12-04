@@ -1018,14 +1018,30 @@ if (window.Chart) {
   Chart.defaults.animation = false;
 }
 
+/* HT-1 (residue row 2026-12-04-hrvdex-trend-chart-draws-through-a-day-with-no-session). The trend
+   charts placed one session per slot, so an 18-day hole drew as wide as a 1-day step, and the line
+   ran through it. Each session now carries its calendar day (floating tMs / 86 400 000). The chart
+   engine places it there and breaks the line across a day with no session. A row with no readable
+   date gives null, and the engine then keeps the categorical axis. Kept pure for the tests. */
+function hrvTrendDays(rows) {
+  return rows.map((r) => {
+    const t = r && r._date instanceof Date ? r._date.getTime() : NaN;
+    return Number.isFinite(t) ? Math.floor(t / 86400000) : null;
+  });
+}
+let _hrvTrendAxis = null;
+
 function mkChart(id, labels, datasets, opts = {}) {
   const canvas = document.getElementById(id);
   if (!canvas) return;
   if (charts[id]) charts[id].destroy();
+  // A line chart over the session labels takes the calendar axis. A bar chart keeps its slots.
+  const xDay = (opts.type || 'line') === 'line' && _hrvTrendAxis && labels === _hrvTrendAxis.labels ? _hrvTrendAxis.xDay : undefined;
   charts[id] = new Chart(canvas, {
     type: opts.type || 'line',
     data: { labels, datasets },
     options: {
+      ...(xDay ? { xDay } : {}),
       responsive: true,
       maintainAspectRatio: true,
       animation: { duration: 300 },
@@ -1121,6 +1137,7 @@ function hrvDayAxis(rows) {
 function renderAllCharts(sessionRows, sm) {
   const rows = hrvDayAxis(sessionRows);
   const labs = rows.map((r) => r._date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }));
+  _hrvTrendAxis = { labels: labs, xDay: hrvTrendDays(rows) };
   const S = (k) =>
     smooth(
       rows.map((r) => r[k]),

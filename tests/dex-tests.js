@@ -1975,6 +1975,180 @@
         T.ok('…and its own sentence for a train of one value', /'zero-variance':\s*'Every upstream interval had one value/.test(rsrc));
       }
     );
+    group('HRVDex trend charts place each session at its calendar day, and the line breaks across a day with no session (HT-1)', 'hrvdex-chart · hrvdex-render · absence · date axis', function (T) {
+      /* Residue row 2026-12-04-hrvdex-trend-chart-draws-through-a-day-with-no-session. The engine
+           text runs in a `new Function` realm with a canvas that records each path op, in both lanes. */
+      var csrc = (env.sources || {})['hrvdex-chart.js'] || '';
+      T.ok('hrvdex-chart.js source reaches this lane', !!csrc);
+      if (!csrc) return;
+      var win = { devicePixelRatio: 1, requestAnimationFrame: function () {} };
+      var ChartC = new Function('window', csrc + '\nreturn window.Chart;')(win);
+      function draw(labels, datasets, xDay) {
+        var path = [],
+          strokes = [],
+          fills = [],
+          texts = [];
+        var ctx = {
+          measureText: function (s) {
+            return { width: String(s).length * 5 };
+          },
+          beginPath: function () {
+            path = [];
+          },
+          moveTo: function (x, y) {
+            path.push(['M', x, y]);
+          },
+          lineTo: function (x, y) {
+            path.push(['L', x, y]);
+          },
+          closePath: function () {
+            path.push(['Z']);
+          },
+          stroke: function () {
+            if (ctx.strokeStyle === 'T-LINE') strokes.push(path.slice());
+          },
+          fill: function () {
+            if (ctx.fillStyle === 'T-FILL') fills.push(path.slice());
+          },
+          fillText: function (s, x) {
+            texts.push({ s: String(s), x: x });
+          }
+        };
+        ['save', 'restore', 'translate', 'rotate', 'setTransform', 'clearRect', 'fillRect', 'strokeRect', 'rect', 'arc', 'setLineDash', 'clip', 'scale'].forEach(function (k) {
+          ctx[k] = function () {};
+        });
+        var canvas = { clientWidth: 600, clientHeight: 300, style: {}, width: 0, height: 0, parentElement: { clientWidth: 600 } };
+        canvas.getContext = function () {
+          return ctx;
+        };
+        var options = { plugins: { legend: { display: false } } };
+        if (xDay !== undefined) options.xDay = xDay;
+        new ChartC(canvas, { type: 'line', data: { labels: labels, datasets: datasets }, options: options });
+        return { strokes: strokes, fills: fills, texts: texts };
+      }
+      function ops(p) {
+        return p
+          .map(function (o) {
+            return o[0];
+          })
+          .join('');
+      }
+      var line = function (data) {
+        return [{ label: 'r', data: data, borderColor: 'T-LINE' }];
+      };
+      var d0 = 20393; // 2025-11-01 as a floating day number
+      var labs3 = ['Nov 1', 'Nov 2', 'Nov 20'];
+
+      var cat = draw(labs3, line([40, 41, 42]));
+      T.eq('CONTROL · with no day axis the chart keeps its slots and one unbroken line', ops(cat.strokes[0] || []), 'MLL');
+      var cal = draw(labs3, line([40, 41, 42]), [d0, d0 + 1, d0 + 19]);
+      var p = cal.strokes[0] || [];
+      T.eq('∅ an 18-day hole breaks the line (Shrike R1)', ops(p), 'MLM');
+      T.ok('…and Nov 2 sits 1/19 of the way from Nov 1 to Nov 20', p.length === 3 && Math.abs((p[1][1] - p[0][1]) / (p[2][1] - p[0][1]) - 1 / 19) < 1e-9, JSON.stringify(p));
+      var next = draw(['Nov 1', 'Nov 2', 'Nov 3'], line([40, 41, 42]), [d0, d0 + 1, d0 + 2]);
+      T.eq('CONTROL · consecutive days keep one line at the slot positions', JSON.stringify(next.strokes[0]), JSON.stringify(draw(['Nov 1', 'Nov 2', 'Nov 3'], line([40, 41, 42])).strokes[0]));
+      var two = draw(['Nov 1', 'Nov 1', 'Nov 2'], line([40, 41, 42]), [d0, d0, d0 + 1]);
+      T.eq('CONTROL · two sessions on one day and the next day keep one line', ops(two.strokes[0] || []), 'MLL');
+      var nul = draw(['Nov 1', 'Nov 2', 'Nov 3'], line([40, null, 42]), [d0, d0 + 1, d0 + 2]);
+      T.eq('∅ a null value still breaks the line', ops(nul.strokes[0] || []), 'MM');
+
+      var area = [{ label: 'a', data: [40, 41, 42], borderColor: 'T-LINE', backgroundColor: 'T-FILL', fill: true }];
+      T.eq('∅ an area fill closes before the hole and starts again after it', (ops(draw(labs3, area, [d0, d0 + 1, d0 + 19]).fills[0] || []).match(/Z/g) || []).length, 2);
+      T.eq('CONTROL · …and stays one area with no day axis', (ops(draw(labs3, area).fills[0] || []).match(/Z/g) || []).length, 1);
+
+      var X = ChartC._xDayAxis;
+      T.ok('the engine exposes its day-axis check', typeof X === 'function');
+      if (typeof X === 'function') {
+        T.eq('a day list of the wrong length keeps the slot axis', X([d0, d0 + 1], 3), null);
+        T.eq('…and so does an unordered list', X([d0, d0 + 2, d0 + 1], 3), null);
+        T.eq('…and a fractional day', X([d0, d0 + 0.5, d0 + 1], 3), null);
+        T.eq('…and an absent day', X([d0, null, d0 + 1], 3), null);
+      }
+      T.eq('a refused day list draws the slot axis, unchanged', JSON.stringify(draw(labs3, line([40, 41, 42]), [d0, null, d0 + 19]).strokes[0]), JSON.stringify(cat.strokes[0]));
+
+      // Shrike R1 tick case: 5 sessions on Oct 1-5, a hole to Oct 26, then 15 more.
+      var days = [],
+        labs20 = [];
+      for (var i = 0; i < 20; i++) {
+        var dd = i < 5 ? i : 20 + i;
+        days.push(d0 - 31 + dd);
+        labs20.push('L' + dd);
+      }
+      var ticks = draw(
+        labs20,
+        line(
+          days.map(function () {
+            return 40;
+          })
+        ),
+        days
+      ).texts.filter(function (t) {
+        return /^L\d+$/.test(t.s);
+      });
+      var gapOk = ticks.every(function (t, k) {
+        return k === 0 || t.x - ticks[k - 1].x >= 600 / 8 - 60;
+      });
+      T.ok('no two date labels stack on the calendar axis', ticks.length >= 2 && gapOk, JSON.stringify(ticks));
+      T.ok(
+        'the first session after the hole has its label',
+        ticks.some(function (t) {
+          return t.s === 'L25';
+        }),
+        JSON.stringify(
+          ticks.map(function (t) {
+            return t.s;
+          })
+        )
+      );
+
+      var rsrc = (env.sources || {})['hrvdex-render.js'];
+      if (rsrc == null) {
+        T.skip('hrvdex-render.js source readable', 'Node-lane only (run-tests.mjs reads env.sources); the browser lane has no source map so it SKIPs');
+        return;
+      }
+      function lift(name, params) {
+        var k = rsrc.indexOf('function ' + name + '(');
+        if (k < 0) return null;
+        var dep = 0;
+        // The body opens at the first `) {`, after a default parameter such as `opts = {}`.
+        for (var j = rsrc.indexOf(') {', k) + 2; j < rsrc.length; j++) {
+          if (rsrc[j] === '{') dep++;
+          else if (rsrc[j] === '}' && --dep === 0) return { params: params, body: rsrc.slice(k, j + 1) + '\nreturn ' + name + ';' };
+        }
+        return null;
+      }
+      var ld = lift('hrvTrendDays', []);
+      var days2 = ld ? new Function(ld.body)() : null;
+      T.ok('the render module states each session day', typeof days2 === 'function');
+      if (typeof days2 !== 'function') return;
+      T.eq(
+        'each row gives its floating calendar day, and an unreadable date gives null',
+        JSON.stringify(days2([{ _date: new Date(Date.UTC(2025, 10, 1, 7, 0)) }, { _date: new Date(Date.UTC(2025, 10, 20, 23, 59)) }, { _date: new Date(NaN) }, {}])),
+        JSON.stringify([d0, d0 + 19, null, null])
+      );
+      var lm = lift('mkChart', ['document', 'Chart', 'charts', '_hrvTrendAxis']);
+      var seen = [];
+      var stubChart = function (c, cfg) {
+        seen.push(cfg);
+        this.destroy = function () {};
+      };
+      var doc = {
+        getElementById: function () {
+          return {};
+        }
+      };
+      var labsR = ['Nov 1', 'Nov 20'];
+      var mk = lm ? new Function(lm.params.join(','), lm.body)(doc, stubChart, {}, { labels: labsR, xDay: [d0, d0 + 19] }) : null;
+      T.ok('mkChart lifts', typeof mk === 'function');
+      if (typeof mk !== 'function') return;
+      mk('a', labsR, []);
+      mk('b', labsR, [], { type: 'bar' });
+      mk('c', ['Jan', 'Feb'], []);
+      T.eq('a line chart over the session labels takes the day axis', JSON.stringify(seen[0] && seen[0].options.xDay), JSON.stringify([d0, d0 + 19]));
+      T.eq('…a bar chart keeps its slots', seen[1] && seen[1].options.xDay, undefined);
+      T.eq('…and so does a line chart over other labels', seen[2] && seen[2].options.xDay, undefined);
+      T.ok('renderAllCharts sets the axis from its own labels', /_hrvTrendAxis = \{ labels: labs, xDay: hrvTrendDays\(rows\) \}/.test(rsrc));
+    });
     group(
       'HRVDex import identity — a re-encoded morning is one row, a whole-night row keeps its own, and a refused envelope is counted (HS-2)',
       'hrvdex-dsp · identity · import · absence',
