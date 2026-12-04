@@ -683,11 +683,19 @@
     } else {
       /* ELAPSED epochs to the first sleep epoch, so an unscorable epoch before onset still costs
          the time it occupied. A latency is a clock fact rather than a scoring fact. */
-      arch.latencySleepMin = +(first * minPerEp).toFixed(1);
-      if (firstRem < 0) absence.latencyRemMin = 'no-rem-epoch';
-      /* EG-7 (report 199 S3) · onset and first REM are one epoch, and an unscored epoch lies before it. The 0 is
-         the distance to an onset that no scored epoch witnessed, so it is not a measured REM-at-onset. */ else if (firstRem === first && nullBeforeOnset) absence.latencyRemMin = 'onset-unobserved';
-      else arch.latencyRemMin = +((firstRem - first) * minPerEp).toFixed(1);
+      /* EG-8 (residue 2026-12-04-eegdex-rem-latency-zero-over-an-unobserved-onset) · at `first === 0` the record began
+         asleep, so no epoch witnessed the onset and both latencies would measure from an instant nobody saw. Both read
+         null with the reason. A REM epoch after a witnessed onset keeps its distance, and so does REM at onset. */
+      if (first === 0) {
+        absence.latencySleepMin = 'record-began-asleep';
+        absence.latencyRemMin = firstRem < 0 ? 'no-rem-epoch' : 'record-began-asleep';
+      } else {
+        arch.latencySleepMin = +(first * minPerEp).toFixed(1);
+        if (firstRem < 0) absence.latencyRemMin = 'no-rem-epoch';
+        /* EG-7 (report 199 S3) · onset and first REM are one epoch, and an unscored epoch lies before it. The 0 is
+           the distance to an onset that no scored epoch witnessed, so it is not a measured REM-at-onset. */ else if (firstRem === first && nullBeforeOnset) absence.latencyRemMin = 'onset-unobserved';
+        else arch.latencyRemMin = +((firstRem - first) * minPerEp).toFixed(1);
+      }
       var waso = 0;
       for (i = first + 1; i < last; i++) if (stages[i] === 'wake') waso++;
       arch.wasoMin = +(waso * minPerEp).toFixed(1);

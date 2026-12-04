@@ -65448,6 +65448,29 @@
       var remLater = D.sleepArchitecture([null, 'light', 'light', 'REM']);
       T.eq('control: REM after a light onset keeps its distance, unscored epoch or not', remLater.arch.latencyRemMin, 1);
     });
+    group('EEGDex EG-8 — a record that begins asleep publishes no latency over an onset nobody saw', 'eegdex-dsp · absence · latency', function (T) {
+      var D = env.EEGDSP || env.EegDex || env.EEGDex;
+      if (!D || typeof D.sleepArchitecture !== 'function') {
+        T.ok('sleepArchitecture is available', false, 'not loaded');
+        return;
+      }
+      var lightFirst = D.sleepArchitecture(['light', 'light', 'REM', 'wake']);
+      T.eq('first epoch asleep: the sleep latency reads null', lightFirst.arch.latencySleepMin, null);
+      T.eq('…with the reason', lightFirst.absence.latencySleepMin, 'record-began-asleep');
+      T.eq('…and the REM latency reads null, not 1', lightFirst.arch.latencyRemMin, null);
+      T.eq('…with the same reason', lightFirst.absence.latencyRemMin, 'record-began-asleep');
+      var remAtZero = D.sleepArchitecture(['REM', 'light', 'wake']);
+      T.eq('REM at epoch 0 reads null, not a measured 0', [remAtZero.arch.latencyRemMin, remAtZero.absence.latencyRemMin].join('|'), '|record-began-asleep');
+      var noRem = D.sleepArchitecture(['light', 'deep', 'wake']);
+      T.eq('no REM names REM as the absent thing', noRem.absence.latencyRemMin, 'no-rem-epoch');
+      T.eq('the onset epoch stays published', lightFirst.onsetEpoch, 0);
+      // CONTROLS: a witnessed onset keeps its latencies
+      var wakeFirst = D.sleepArchitecture(['wake', 'light', 'REM', 'wake']);
+      T.eq('CONTROL · a wake epoch before onset keeps a measured sleep latency', wakeFirst.arch.latencySleepMin, 0.5);
+      T.eq('CONTROL · …and a measured REM latency', wakeFirst.arch.latencyRemMin, 0.5);
+      var remMeasured = D.sleepArchitecture(['wake', 'REM', 'light']);
+      T.eq('CONTROL · REM at a witnessed onset keeps its measured 0', remMeasured.arch.latencyRemMin, 0);
+    });
     /* HR-3 F2, DSP leg (Tern batch 192, board #12641; Kestrel #12643). `DexUnits.asSecondsDispersion`
        flags a null input, so a row with no Mode or MxDMn carried `d_si_flagged = true` and the render
        raised a unit alert over a value that was never measured. The flag now needs both inputs. */
