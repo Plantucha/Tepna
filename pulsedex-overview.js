@@ -182,10 +182,19 @@ function renderHeroPx(r) {
   let color, tier;
   if (_noScore) {
     color = 'neutral';
-    /* The tier NAMES the fault, and the two faults are different (PU-1): a clock reason means the
-       record is not one continuous stretch, and `ectopic-run` means it is, but one run of beats in it
-       could not be corrected. */
-    tier = r.hrvReason === 'ectopic-run' ? 'Not scored · a run of flagged beats filled the artifact window' : 'Not scored · the recording is not one continuous stretch';
+    /* The tier NAMES the fault, and the faults are different (PU-1): a clock reason means the
+       record is not one continuous stretch, `ectopic-run` means it is, but one run of beats in it
+       could not be corrected, and `zero-variance` (142 F1) means every interval is the same number.
+       A token this layer does not know falls through to the clock sentence no longer: the generic
+       line names the token and claims nothing about the record. */
+    tier =
+      r.hrvReason === 'ectopic-run'
+        ? 'Not scored · a run of flagged beats filled the artifact window'
+        : r.hrvReason === 'zero-variance'
+          ? 'Not scored · every interval in this reading is the same number'
+          : r.hrvReason === 'clock-seam' || r.hrvReason === 'record-discontinuous'
+            ? 'Not scored · the recording is not one continuous stretch'
+            : 'Not scored · ' + String(r.hrvReason || 'no score was published');
   } else if (score >= 55) {
     color = 'good';
     tier = 'Primed · Peak readiness';
