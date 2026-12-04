@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="67ebf0462852" data-compute-hash="51eba99fd91c"><head>
+<html lang="en" data-manifest-hash="8635763b8a96" data-compute-hash="44ac7ec7784b"><head>
 <!--
   OverDex.html — Tepna
   Copyright 2026 Michal Planicka
@@ -20,7 +20,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+ZlBLLIjx7RVmm9oKaUShGwdjCebsXWR8LCpWKFpKZs=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-/lPOk+s2QoSg4i0C35KgxSY1+/L0Dmv/E7Vcntix5gA=' 'sha256-2+7LrAgqBlxaGe/MvP2QQzanC2V04tCSLzul6bPqE5I=' 'sha256-2c3velFfSLNAC5jrCyn6cBTvi048ZOdXnJBmosvpvTE=' 'sha256-2met35VZCYs0cawqzNgSb3ZWPozcTXllJUXxyINdYss=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4RTx1Bal2p5n00IraAMAgrG1Zut5JveUXcGBKPsEiPM=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6vRsd8wVQoTSJKZCJmwjUOk0mO0dhv4yfkPzZA204MI=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-BQ2yU3Evsi10eKDlqNdjCZKV7gf50+Qu5e00R1euzs4=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-Ek9XwYfR95ZmnmKXfs9XwFDS+wD3KtfLvBM0iA3HVIM=' 'sha256-FUVU7Y1r3+KOeE96M26NSxydq1r+PINO6+V5WF1ciiM=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-GxKS1kDdGS9ahv8SnzOBcd7Jp7r6MuvRZajqVM3eZIc=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-MSx+gWiaD2b8QNRhFAIpCf/83jQNbFEuC7JUS2m+ELs=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-NX3pmGQEW/oWBmo22FaUpbBPy9rmztttK1Mn80Wii40=' 'sha256-OhpJ0jDjZiBYM4xw0laT8Hxxv3b6uluQLKCkUMD6MUA=' 'sha256-Tp5u4QEjaZ+9maotJQiQ3HcZ67w5q3koTuY6PDHDoRk=' 'sha256-Ty5sbmjrYDif1HD/obwEp7p6XtZVUcgPeg5bshSHXHk=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-cLBYFI3J5H02pAUopcJ9doIXJSTGsqu+eC/Iu4LbI+k=' 'sha256-cR2uY1R5xD8y4qob4sQzICNo3uoyRhmYMSMZUQ/g5CQ=' 'sha256-diEPnnZL940DqJww+Wyv7Wolh9qLmpu1FFu9cXq1jsQ=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-kbfSG5AxsWZZ3nUevlrC42KIeFI+t3HaR24CrL0dQ6Q=' 'sha256-lFrVv/63w3lrdGcy1cnsR/dajSldoIzD3bwgeMm13yI=' 'sha256-mRHuPYy6acpEV/0YqPpSoZj6P8ELEeNnwrp2H1cStYE=' 'sha256-oI3TPO0THmY7rdfyfZHJQ2NhveTVnTmjUhOeKM7jHro=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-rS+0lJmUELVmNC70dDEfvRbW27yGaH/v66gAQAc69Bc=' 'sha256-sny6HZKMfmJycJ/X6sqw9V8HV4gXpf78hh4PQLzr/Tk=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-yGiWN8RlPgsIc8wYmSD8pXkxnQJHE2qF99mEZ4jsgl8=' 'sha256-zxZGfeI+TZrfyflI7HDXfyq10hCWVjPCxcE2kCjze5A='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+ZlBLLIjx7RVmm9oKaUShGwdjCebsXWR8LCpWKFpKZs=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-/lPOk+s2QoSg4i0C35KgxSY1+/L0Dmv/E7Vcntix5gA=' 'sha256-2+7LrAgqBlxaGe/MvP2QQzanC2V04tCSLzul6bPqE5I=' 'sha256-2c3velFfSLNAC5jrCyn6cBTvi048ZOdXnJBmosvpvTE=' 'sha256-2met35VZCYs0cawqzNgSb3ZWPozcTXllJUXxyINdYss=' 'sha256-3IxiUhUnwJl4nhtyiH6FUa95ijTBXJwrqkzFWx0lSLc=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6RZ3ZzRqw4wX4SvqBR5gDc2OhqAgAqHtJGO0ZqpzmUQ=' 'sha256-6vRsd8wVQoTSJKZCJmwjUOk0mO0dhv4yfkPzZA204MI=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-Ek9XwYfR95ZmnmKXfs9XwFDS+wD3KtfLvBM0iA3HVIM=' 'sha256-FUVU7Y1r3+KOeE96M26NSxydq1r+PINO6+V5WF1ciiM=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-GxKS1kDdGS9ahv8SnzOBcd7Jp7r6MuvRZajqVM3eZIc=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-MSx+gWiaD2b8QNRhFAIpCf/83jQNbFEuC7JUS2m+ELs=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-NX3pmGQEW/oWBmo22FaUpbBPy9rmztttK1Mn80Wii40=' 'sha256-OhpJ0jDjZiBYM4xw0laT8Hxxv3b6uluQLKCkUMD6MUA=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-Tp5u4QEjaZ+9maotJQiQ3HcZ67w5q3koTuY6PDHDoRk=' 'sha256-Ty5sbmjrYDif1HD/obwEp7p6XtZVUcgPeg5bshSHXHk=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-cLBYFI3J5H02pAUopcJ9doIXJSTGsqu+eC/Iu4LbI+k=' 'sha256-diEPnnZL940DqJww+Wyv7Wolh9qLmpu1FFu9cXq1jsQ=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-kbfSG5AxsWZZ3nUevlrC42KIeFI+t3HaR24CrL0dQ6Q=' 'sha256-lFrVv/63w3lrdGcy1cnsR/dajSldoIzD3bwgeMm13yI=' 'sha256-mRHuPYy6acpEV/0YqPpSoZj6P8ELEeNnwrp2H1cStYE=' 'sha256-oI3TPO0THmY7rdfyfZHJQ2NhveTVnTmjUhOeKM7jHro=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-pI6mBG6lCfGJCkXbdwMXVUuvVjcFfQjCZpM0tSqYTu0=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-rS+0lJmUELVmNC70dDEfvRbW27yGaH/v66gAQAc69Bc=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-y+O32KEdXrck0Dshk/YDuyOtaVvY0vXUXERemDHBEpc=' 'sha256-yGiWN8RlPgsIc8wYmSD8pXkxnQJHE2qF99mEZ4jsgl8=' 'sha256-zxZGfeI+TZrfyflI7HDXfyq10hCWVjPCxcE2kCjze5A='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>OverDex — one-drop folder → fused result</title>
 <style data-inline-src="inline:style:0">
@@ -470,6 +470,276 @@
   root.DexEsc = { escapeHTML: escapeHTML };
   if (typeof module !== 'undefined' && module.exports) module.exports = { escapeHTML: escapeHTML };
 })(typeof globalThis !== 'undefined' ? globalThis : typeof self !== 'undefined' ? self : this);
+</script>
+<!-- Tern batch 133 F1: load the provenance module BEFORE any ingest, so the read hook
+     records the inputs and every emit of signal-orchestrate.js carries a build stamp. -->
+<script data-inline-src="ganglior-provenance.js">/* ═════════════════════════════════════════════════════════════════
+ * Copyright 2026 Michal Planicka
+ * SPDX-License-Identifier: Apache-2.0
+   Ganglior · EXPORT PROVENANCE  (ganglior-provenance.js)          [R1]
+   ─────────────────────────────────────────────────────────────────
+   Makes every export attributable to the exact CODE + INPUTS that
+   produced it — the root blocker the audit (R1) flagged: "code must
+   reproduce outputs."  100% local, no network, self-contained. Load
+   this FIRST in every Dex src.html (before the DSP/app scripts) so the
+   read-hook is installed before any file is ingested.
+
+   What it stamps (splice GangliorProvenance.stamp() into schema.provenance):
+     • buildHash — SHA-256[0:12] of the running bundle's source, INTENDED to be
+       the immutable `<script type="__bundler/template">` (the pristine pre-bundle
+       HTML). ⚠️ REALITY (verified June 2026): in a bundled app the inliner's
+       loader `document.documentElement.replaceWith()`s the whole DOM during
+       unpack, so by the time this module (eval'd from the manifest) computes the
+       hash, the template script is ALREADY GONE — querySelector returns null and
+       buildSource() falls through to the fallback (inline <script>/<style> text,
+       then outerHTML). The eval'd app code is NOT inline <script>, so at runtime
+       buildHash effectively fingerprints the tiny bundler BOOTSTRAP + whatever
+       <style> is in the DOM — a COARSE skeleton hash that does NOT move for
+       .src.html markup, app-JS, or shared-module changes. Do not read it as a
+       code fingerprint. It is internally consistent (verify-provenance loads each
+       bundle in an iframe and reads THIS same runtime value, and fixtures stamp
+       it), so the gate self-agrees — but it only proves "an export came from A
+       build of this app," nothing finer.
+       The real EXECUTED-CODE fingerprint is manifestHash (SHA-256[0:12] of the
+       bundle FILE's `__bundler/manifest`), computed STATICALLY at verification
+       time by verify-provenance.html (the runtime can't: the loader strips the
+       manifest too). It moves whenever any bundled module changes. Behavior is
+       gated separately by Dex-Test-Suite.html. See GENERATOR-FOLLOWUPS-BRIEF §1.
+     • inputs[] — { name, bytes, lastModifiedMs(floating), sha256[0:16] } for
+       every file FileReader touched this session, captured via a passive hook
+       that does NOT change read behaviour. Dedupes by name|size|mtime.
+       ⚠️ `name` is PHI-SCRUBBED (EXPORT-IDENTITY-FOLLOWUPS-2026-06-29 §2): only
+       the diagnostic vendor family + lane tag + ext survive (e.g.
+       "Jane_Smith_2026-06-12_RR.txt" → "RR.txt", "Polar_H10_AAAAAAAA_…_RR.txt"
+       → "polar_RR.txt"). The raw name never reaches an export; the dedupe KEY
+       still uses it (internal only). bytes/mtime/sha256 were already identity-free.
+     • generated — export wall-clock ISO (a real instant; fine for provenance).
+
+   Clock Contract note: lastModifiedMs is converted to FLOATING wall-clock ms
+   (subtract the local tz offset), consistent with the rest of the suite, so
+   provenance is viewer-timezone-independent too.
+   ═════════════════════════════════════════════════════════════════ */
+(function () {
+  if (window.GangliorProvenance) return;
+  var enc = typeof TextEncoder !== 'undefined' ? new TextEncoder() : null;
+  var _inputs = {}; // key → { name, bytes, lastModifiedMs, sha256 }
+  var _buildHash = null,
+    _buildPromise = null;
+
+  function hex(buf) {
+    var b = new Uint8Array(buf),
+      s = '';
+    for (var i = 0; i < b.length; i++) {
+      s += (b[i] < 16 ? '0' : '') + b[i].toString(16);
+    }
+    return s;
+  }
+
+  function sha256(data) {
+    try {
+      if (!(window.crypto && crypto.subtle && crypto.subtle.digest)) return Promise.resolve(null);
+      var bytes;
+      if (typeof data === 'string') bytes = enc ? enc.encode(data) : null;
+      else if (data instanceof ArrayBuffer) bytes = data;
+      else if (data && data.buffer)
+        bytes = data.buffer; // typed array
+      else if (data != null) bytes = enc ? enc.encode(String(data)) : null;
+      if (!bytes) return Promise.resolve(null);
+      return crypto.subtle.digest('SHA-256', bytes).then(hex, function () {
+        return null;
+      });
+    } catch {
+      return Promise.resolve(null);
+    }
+  }
+
+  // real instant → FLOATING wall-clock ms (Clock Contract)
+  function floatMs(inst) {
+    try {
+      return inst - new Date(inst).getTimezoneOffset() * 60000;
+    } catch {
+      return null;
+    }
+  }
+
+  // immutable build source: the bundler template IF present, else the code.
+  // ⚠️ At runtime in a bundled app the template script is gone (loader
+  // replaceWith's the DOM before this runs) → this returns the FALLBACK, which
+  // fingerprints the bootstrap, not the app. See module header. The intended
+  // template-hash + the executed-code manifestHash are computed statically by
+  // verify-provenance.html from the bundle FILE.
+  function buildSource() {
+    try {
+      var tpl = document.querySelector('script[type="__bundler/template"]');
+      if (tpl && tpl.textContent) return tpl.textContent;
+      var parts = [];
+      document.querySelectorAll('script').forEach(function (s) {
+        if (!s.src) parts.push(s.textContent || '');
+      });
+      document.querySelectorAll('style').forEach(function (s) {
+        parts.push(s.textContent || '');
+      });
+      if (parts.length) return parts.join('\n');
+    } catch {}
+    try {
+      return document.documentElement.outerHTML;
+    } catch {
+      return '';
+    }
+  }
+
+  function buildHash() {
+    if (_buildHash) return Promise.resolve(_buildHash);
+    if (_buildPromise) return _buildPromise;
+    _buildPromise = sha256(buildSource()).then(function (h) {
+      _buildHash = h ? h.slice(0, 12) : null;
+      return _buildHash;
+    });
+    return _buildPromise;
+  }
+  // compute once, early, off the pristine DOM
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', buildHash, { once: true });
+  else buildHash();
+
+  /* ──────────────────────────────────────────────────────────────────────
+   * EXPORT-IDENTITY-FOLLOWUPS-2026-06-29 §2 — PHI scrub on inputs[].name.
+   * The parent EXPORT-IDENTITY scrubbed SignalFrame.provenance.files at the
+   * adapter ingest boundary, but the FileReader/Blob read-hook below also
+   * captured file.name VERBATIM into schema.provenance.inputs[].name — a SECOND
+   * pipe carrying a PHI name ("Jane_Smith_…_RR.txt") or a device serial
+   * ("Polar_H10_AAAAAAAA_…") into every REAL app export. Decision: SCRUB (not
+   * drop, not hash) so the exported name keeps its DIAGNOSTIC value (vendor
+   * family + lane tag + ext) while shedding identity — a byte-FAITHFUL MIRROR of
+   * SignalFrame.scrubFilename. signal-frame.js is loose-loaded (Data Unifier /
+   * OverDex / test pages), NOT bundled into a node shell, so it can't be called
+   * here; mirror it like parseTimestamp (a Dex-Test-Suite source-mirror group
+   * pins the two copies byte-identical). The DEDUPE key still uses the RAW name
+   * (internal only, never exported), so dedup precision is unchanged.
+   * ────────────────────────────────────────────────────────────────────── */
+  var _VENDOR_SIG = [
+    [/polar/i, 'polar'],
+    [/o2ring|wellue|viatom/i, 'o2ring'],
+    [/welltory/i, 'welltory'],
+    [/lingo|libre|abbott/i, 'lingo'],
+    [/coospo/i, 'coospo'],
+    [/wahoo/i, 'wahoo'],
+    [/oura/i, 'oura'],
+    [/garmin/i, 'garmin']
+  ];
+  var _LANE_SIG = /(?:^|[_\-.\s])(RR|PPI|ECG|PPG|HR|ACC|GYRO|MAGN|TEMP|SA2|BRP|PLD|EVE|CSL|SPO2|SDB|MARKER)(?=$|[_\-.\s])/i;
+  function scrubFilename(name) {
+    var s = String(name == null ? '' : name).replace(/^.*[\\/]/, ''); // drop any path
+    var ext = '',
+      dot = s.lastIndexOf('.');
+    if (dot > 0 && dot > s.length - 8) {
+      ext = s
+        .slice(dot + 1)
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, '');
+      s = s.slice(0, dot);
+    }
+    var frag = [];
+    for (var i = 0; i < _VENDOR_SIG.length; i++) {
+      if (_VENDOR_SIG[i][0].test(s)) {
+        frag.push(_VENDOR_SIG[i][1]);
+        break;
+      }
+    }
+    var lane = s.match(_LANE_SIG);
+    if (lane) {
+      var L = lane[1].toUpperCase();
+      frag.push(L === 'SPO2' ? 'SpO2' : L);
+    }
+    var stem = frag.join('_') || '*'; // nothing diagnostic recognised → scrubbed marker
+    return ext ? stem + '.' + ext : stem;
+  }
+
+  function noteInput(file, content) {
+    try {
+      if (!file) return;
+      var key = (file.name || '?') + '|' + (file.size || 0) + '|' + (file.lastModified || 0); // RAW name — internal dedupe only, never exported
+      if (_inputs[key]) return;
+      var rec = {
+        name: scrubFilename(file.name), // §2: PHI-scrubbed before it can reach an export
+        bytes: file.size != null ? file.size : null,
+        lastModifiedMs: file.lastModified ? floatMs(file.lastModified) : null,
+        sha256: null
+      };
+      _inputs[key] = rec;
+      sha256(content).then(function (h) {
+        if (h) rec.sha256 = h.slice(0, 16);
+      });
+    } catch {}
+  }
+
+  // Passive FileReader hook — records the File + its decoded result as a side
+  // effect of the read the app already performs. Never alters behaviour.
+  try {
+    ['readAsText', 'readAsArrayBuffer'].forEach(function (m) {
+      var orig = FileReader.prototype[m];
+      if (!orig || orig._gpWrapped) return;
+      var wrapped = function (file) {
+        try {
+          var self = this;
+          self.addEventListener(
+            'load',
+            function () {
+              try {
+                noteInput(file, self.result);
+              } catch {}
+            },
+            { once: true }
+          );
+        } catch {}
+        return orig.apply(this, arguments);
+      };
+      wrapped._gpWrapped = true;
+      FileReader.prototype[m] = wrapped;
+    });
+  } catch {}
+
+  // Passive Blob hook — captures nodes that ingest via Blob.text() / Blob.arrayBuffer()
+  // instead of FileReader (PpgDex's f.text(), other large text reads). Only Files with
+  // a name are recorded; anonymous app-made blobs (e.g. export downloads) are skipped.
+  try {
+    ['text', 'arrayBuffer'].forEach(function (m) {
+      var orig = Blob.prototype[m];
+      if (!orig || orig._gpWrapped) return;
+      var wrapped = function () {
+        var p = orig.apply(this, arguments);
+        try {
+          var self = this;
+          if (self instanceof File && self.name)
+            p.then(
+              function (res) {
+                try {
+                  noteInput(self, res);
+                } catch {}
+              },
+              function () {}
+            );
+        } catch {}
+        return p;
+      };
+      wrapped._gpWrapped = true;
+      Blob.prototype[m] = wrapped;
+    });
+  } catch {}
+
+  window.GangliorProvenance = {
+    // Synchronous snapshot for splicing into an export's schema. buildHash is
+    // resolved well before any user-triggered export (it runs at load), and
+    // input hashes resolve during analysis — both ready by export time.
+    stamp: function () {
+      var ins = Object.keys(_inputs).map(function (k) {
+        return _inputs[k];
+      });
+      return { buildHash: _buildHash, generated: new Date().toISOString(), inputs: ins };
+    },
+    buildHash: buildHash, // async → resolves to the hash (for tests/CI)
+    noteInput: noteInput // manual hook if an app ingests outside FileReader
+  };
+})();
 </script>
 <!-- shared export naming (exportName → 'undated', never a fabricated now()) + the evidence-badge
      engine, which OverDex previously did not load at all while rendering a fused clinical KPI grid
@@ -32979,6 +33249,14 @@ __exports.OxyDex = window.OxyDex;
       nodeVersion: '1.0',
       bus: BUS,
       generated: opts.generated || new Date().toISOString(),
+      /* ∅ THE KEY IS ALWAYS PRESENT, AND A NULL IS AN EXPLICIT ABSENCE. Every sibling builder
+         writes this key (`pulsedex-dsp.js`, `ppgdex-dsp.js`, `ecgdex-dsp.js`, `oxydex-dsp.js`,
+         `glucodex-dsp.js`, `motiondex-dsp.js`); HRVDex wrote no key at all, so a consumer could
+         not tell "this export names no build" from "this export predates the field". The reload
+         path at `hrvReviewExport` already reads `json.schema.provenance`, so it expected the key.
+         The orchestrator now passes the host's stamp (Tern batch 133 F1), and HRVDex.html passes
+         none yet, so that page still writes the explicit null. */
+      provenance: opts.provenance !== undefined ? opts.provenance : null,
       doc: 'HRVDex per-measurement HRV (Welltory-style) → Ganglior events. tMs = floating wall-clock ms (UTC getters). null = unknown, never fabricated. stress_high derives from a vendor black-box composite (meta.derived:true, heuristic tier). `crossNight` carries a ganglior.crossnight v1.0 envelope over the measurement series; null when hrvdex-cross.js is not in the realm.'
     };
     if (opts.ingest) schema.ingest = opts.ingest; // adapter provenance (unifier/OverDex path)
@@ -38936,6 +39214,11 @@ __exports.PulseDex = window.PulseDex;
       glycemic: {
         mean: r.mean,
         gmi: r.gmi,
+        /* §∅ — the count behind the mean and the GMI (Tern batch 116 B2). Without it a consumer
+           that reads `gmi` alone cannot tell ten readings over 50 min from a 14-day wear.
+           `nTir` is the TIR denominator: the analysable readings plus the censored Low/High rows. */
+        n: r.n == null ? null : r.n,
+        nTir: r.nTir == null ? null : r.nTir,
         estA1c: r.ea1c,
         sd: r.sd,
         cv: r.cv,
@@ -39346,6 +39629,9 @@ __exports.PulseDex = window.PulseDex;
       glucose: {
         mean: r.mean,
         gmi: r.gmi,
+        // §∅ — the count behind the mean and the GMI, as in the summary `glycemic` block (Tern batch 116 B2).
+        n: r.n == null ? null : r.n,
+        nTir: r.nTir == null ? null : r.nTir,
         ea1c: r.ea1c,
         sd: r.sd,
         cv: r.cv,
@@ -46741,7 +47027,29 @@ __exports.GlucoDex = window.GlucoDex;
             a1 = cons.agree[i + 1];
           return a0 != null && a1 != null ? (a0 + a1) / 2 : a0 != null ? a0 : a1 != null ? a1 : null;
         });
-    const td = /** @type {any} */ (timeDomain(nn, cleanMask, spansOmit, adj) || {});
+    /* A6 — `|| {}` PUBLISHED `undefined`, AND `JSON.stringify` DROPS THE KEY (Tern batch 64 A6).
+       `timeDomain` returns null under two intervals, so the result object read `hr: td.hr` off an
+       empty object: the key existed with the value `undefined`. An in-realm reader testing
+       `r.hr === null` saw false, and a serializer that copies keys emitted no key at all. §∅ asks
+       for null, so the absent twin below carries one null per field the function would have
+       measured, and it names its own reason. The twin is NOT `timeDomain`'s return: the per-epoch
+       call at the epoch loop above tests `if (!td) continue`, and an object there would publish an
+       epoch the function refused. */
+    const TD_ABSENT = {
+      meanRR: null,
+      sdnn: null,
+      rmssd: null,
+      pnn50: null,
+      hr: null,
+      lnRMSSD: null,
+      triIdx: null,
+      nDispersionIntervals: null,
+      nBeatPairs: null,
+      nBeatPairsOmitted: null,
+      dispersionReason: 'no-interval-series',
+      beatPairReason: 'no-interval-series'
+    };
+    const td = /** @type {any} */ (timeDomain(nn, cleanMask, spansOmit, adj) || TD_ABSENT);
     const poin = poincare(nn, cleanMask, adj);
     /* ── #2 treatment (1): the frequency domain must not see correctRR's substitutes ──────────────
        A rejected interval is replaced by the local-median reference and pushed into `nn`, so at this
@@ -47143,7 +47451,26 @@ __exports.GlucoDex = window.GlucoDex;
        and the sentence below printed "analyzable 0 %" for a share that was never computed. The arms
        state the intent; they are behaviour-identical to the coercions they replace. The shape
        violation keeps the first arm, so a real finding still wins over an absence. */
-    const hrvLowConfidence = analyzablePct == null || analyzablePct < 60 || correctionRate == null || correctionRate > 20 || hrvShapeViolation;
+    /* A4 — A REFUSAL GRADED AS CONFIDENCE (Tern batch 64 A4). Saturation is a pinned RUN, not a
+       value, so every interval that touches one joins `spansOmit`, and `timeDomain` refuses the
+       whole-record base when the omission empties it. Nothing above could see that: `analyzablePct`
+       reads the epoch pool, and `correctionRate` divides by the INPUT interval count, so a clipped
+       LED published `analyzable 100 %` and `correction 0 %` beside `hr: null`. Shrike measured P9
+       clipping one LED and omitting all 299 intervals, with `lowConfidence: false` on the export.
+       The arm reads `td`'s OWN refusal reason rather than a share I choose, so no threshold enters:
+       either the base survived or it did not. The exclusion set itself does not move — whether
+       saturation should be excluded from a NARROWER set of statistics than absence went to the
+       owner and is DEFERRED (2026-09-18; the note at the `samplesUnmeasured` label below). */
+    const nOmitKept = spansOmit.reduce((n, o) => n + (o ? 1 : 0), 0);
+    const nPinKept = _spansPin.reduce((n, o) => n + (o ? 1 : 0), 0);
+    const nGapKept = _spansGap.reduce((n, o) => n + (o ? 1 : 0), 0);
+    /* NARROWED TO THE OMISSION, and a red assertion is why. `td.dispersionReason != null` also
+       covered the absent twin above, so a record with NO interval series took this arm and lost its
+       own sentence — the group `PpgDex answers an empty interval series with null` pins that the
+       reason names the unmeasured correction rate. A4 is the case where a base EXISTED and the
+       omission emptied it, so the arm reads that one reason by name. */
+    const hrvOmitRefusal = td.dispersionReason === 'omit-leaves-under-2-intervals';
+    const hrvLowConfidence = hrvOmitRefusal || analyzablePct == null || analyzablePct < 60 || correctionRate == null || correctionRate > 20 || hrvShapeViolation;
     const hrvLowConfidenceReason = hrvShapeViolation
       ? 'interval-shape violation — rMSSD ' +
         r1(td.rmssd) +
@@ -47158,11 +47485,23 @@ __exports.GlucoDex = window.GlucoDex;
             '%' +
             (correctionRate == null ? '' : ' / correction ' + correctionRate + '%') +
             ' → whole-record short-term HRV down-weighted; use per-5-min epochs[] + ledAgreementPct'
-          : correctionRate == null
-            ? 'no interval series — the correction rate is unmeasured, so nothing clears the whole-record short-term HRV on that axis; use per-5-min epochs[] and prefer a chest-ECG leg'
-            : hrvLowConfidence
-              ? 'heavy correction — ' + correctionRate + '% of intervals repaired → whole-record short-term HRV down-weighted; use per-5-min epochs[] + ledAgreementPct'
-              : null;
+          : hrvOmitRefusal
+            ? 'omitted intervals — ' +
+              nOmitKept +
+              ' of ' +
+              spansOmit.length +
+              ' kept intervals sit inside a pinned or blanked span (' +
+              nPinKept +
+              ' pinned, ' +
+              nGapKept +
+              ' gap), so the whole-record meanRR, hr, sdnn, rmssd and pnn50 refuse; analyzable ' +
+              analyzablePct +
+              '% describes the epoch pool rather than this base; use per-5-min epochs[], sdnnRobust and ledAgreementPct'
+            : correctionRate == null
+              ? 'no interval series — the correction rate is unmeasured, so nothing clears the whole-record short-term HRV on that axis; use per-5-min epochs[] and prefer a chest-ECG leg'
+              : hrvLowConfidence
+                ? 'heavy correction — ' + correctionRate + '% of intervals repaired → whole-record short-term HRV down-weighted; use per-5-min epochs[] + ledAgreementPct'
+                : null;
 
     // tier (mirror ECGDex)
     const durMin = rec.durSec / 60;
@@ -69929,6 +70268,29 @@ __exports.CPAPDex = window.CPAPDex;
     return _hrvWin;
   }
 
+  /* ── THE HOST'S BUILD STAMP, OR A NAMED REASON ──────────────────────────────
+     ∅ Every emit below hands the computing node a `provenance` option, so the export names the
+     code that produced it. Before this helper the shared dispatcher passed none, and the DSP's
+     own default (`opts.provenance !== undefined ? opts.provenance : null`) wrote `null`. So a
+     number computed in this realm reached the fused export with no record of its own build,
+     while the SAME intervals exported from the node's own page carried one. Tern batch 133 F1.
+     `GangliorProvenance` lives on the page, never on a host shim, so the shim is read first only
+     for a test realm that stubs it. Where no module loads, the block is not a bare `null`: it
+     carries a NAMED reason, so a reader can tell "this page ships no provenance module" from
+     "the stamp was dropped". The keys stay present and null beside the reason, because a
+     consumer that reads `provenance.buildHash` must not see a dropped key (the
+     `pdBuildNodeExport` contract: "absent provenance is an explicit null, never a dropped key").
+     The scrub's allow-list does not carry `reason` yet, so a scrubbed export names it in
+     `schema.scrubDropped` rather than keeping it — the allow-list sits in a spine module. */
+  function hostProvenance(shim) {
+    /* The shim WINS when it declares the key, even as a null: the shim IS the realm the caller
+       handed us, so a host that states "no provenance module here" is believed. A shim that is
+       silent about it falls through to the page. */
+    var GP = shim && Object.prototype.hasOwnProperty.call(shim, 'GangliorProvenance') ? shim.GangliorProvenance : root.GangliorProvenance;
+    if (!GP || typeof GP.stamp !== 'function') return { buildHash: null, generated: null, inputs: null, reason: 'provenance-module-unloaded' };
+    return GP.stamp();
+  }
+
   // ── RR SignalFrame → ganglior.node-export via PulseDex's PUBLIC headless compute ──
   // Hand the normalized frame to PulseDex.compute() on the co-loaded host, which runs
   // PulseDex's real artifact-clean + windowed HRV + the full event windowing (hrv_drop
@@ -69949,7 +70311,7 @@ __exports.CPAPDex = window.CPAPDex;
         nBlocked: frame && frame.counts && frame.counts.nBlocked != null ? frame.counts.nBlocked : null,
         seamsSidecar: (frame && frame.seamsSidecar) || null
       },
-      { kernel: pw.DexKernel || root.DexKernel || null, ingest: ingest }
+      { kernel: pw.DexKernel || root.DexKernel || null, ingest: ingest, provenance: hostProvenance(pw) }
     );
   }
 
@@ -69964,6 +70326,7 @@ __exports.CPAPDex = window.CPAPDex;
     return ow.OxyDex.compute(frame, {
       kernel: ow.DexKernel || root.DexKernel || null,
       ingest: ingest,
+      provenance: hostProvenance(ow),
       fname: (frame.provenance.files && frame.provenance.files[0]) || null,
       offsetMin: frame.offsetMin != null ? frame.offsetMin : null
     });
@@ -69985,7 +70348,8 @@ __exports.CPAPDex = window.CPAPDex;
     };
     return hw.HRVDex.compute(frame, {
       kernel: hw.DexKernel || root.DexKernel || null,
-      ingest: ingest
+      ingest: ingest,
+      provenance: hostProvenance(hw)
     });
   }
 
@@ -70032,6 +70396,7 @@ __exports.CPAPDex = window.CPAPDex;
     return pw.PpgDex.compute(frame, {
       kernel: pw.DexKernel || root.DexKernel || null,
       ingest: ingest,
+      provenance: hostProvenance(pw),
       source: frame.provenance.adapter || 'signal-orchestrate',
       fname: (frame.provenance.files && frame.provenance.files[0]) || null,
       // rich: carry hrv.time/frequency + quality + timeseries.epochs[].position so a Unifier/OverDex-routed
@@ -70072,6 +70437,7 @@ __exports.CPAPDex = window.CPAPDex;
     return ew.ECGDex.compute(frame, {
       kernel: ew.DexKernel || root.DexKernel || null,
       ingest: ingest,
+      provenance: hostProvenance(ew),
       source: frame.provenance.adapter || 'signal-orchestrate',
       fname: (frame.provenance.files && frame.provenance.files[0]) || null,
       // rich: carry the whole-record HRV axis + quality + timeseries.epochs[].position + sleep so a
@@ -70093,7 +70459,8 @@ __exports.CPAPDex = window.CPAPDex;
     return gw.GlucoDex.compute(frame, {
       kernel: gw.DexKernel || root.DexKernel || null,
       ingest: ingest,
-      source: frame.provenance.adapter || 'signal-orchestrate'
+      source: frame.provenance.adapter || 'signal-orchestrate',
+      provenance: hostProvenance(gw)
     });
   }
 
@@ -70125,6 +70492,9 @@ __exports.CPAPDex = window.CPAPDex;
     cw = cw || _cpapWin;
     if (!(cw && cw.CPAPDex && typeof cw.CPAPDex.compute === 'function')) throw new Error('signal-orchestrate: CPAPDex.compute unavailable (co-load the namespaced cpapdex-dsp.js + cpapdex-fusion.js)');
     var ingest = { adapter: frame.provenance.adapter, vendor: frame.provenance.vendor, device: frame.provenance.device, via: frame.provenance.via || 'signal-orchestrate' };
+    /* ∅ The CPAP emit passes NO `provenance` option, and that is deliberate. The shared builder
+       `CpapFusion.cpapBuildExport` reads `GangliorProvenance` out of its own realm, so the stamp
+       arrives once the page loads the module. An option here would be a key the builder drops. */
     return cw.CPAPDex.compute(frame, {
       kernel: cw.DexKernel || root.DexKernel || null,
       ingest: ingest,
@@ -70180,7 +70550,7 @@ __exports.CPAPDex = window.CPAPDex;
       });
     });
     var summary = mw.MotionDex.compute(input);
-    var exp = mw.MotionDex.buildNodeExport(summary, { kernel: mw.DexKernel || root.DexKernel || null });
+    var exp = mw.MotionDex.buildNodeExport(summary, { kernel: mw.DexKernel || root.DexKernel || null, provenance: hostProvenance(mw) });
     if (exp && exp.schema && !exp.schema.ingest)
       exp.schema.ingest = { adapter: frame.provenance.adapter, vendor: frame.provenance.vendor, device: frame.provenance.device, via: frame.provenance.via || 'signal-orchestrate', files: files };
     return exp;

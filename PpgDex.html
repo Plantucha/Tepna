@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="410e4df19a80" data-compute-hash="bb9ea68e67c4">
+<html lang="en" data-manifest-hash="98c21e361827" data-compute-hash="9d4718e5d187">
 <head>
 <!--
   PpgDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-4RTx1Bal2p5n00IraAMAgrG1Zut5JveUXcGBKPsEiPM=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-WLSf6RDbro32fr9V499zIXx05PeWHrSytiNLDT0boh4=' 'sha256-WmgrS5PvpQ+djhotGWl7ShclkQeQrAjtDLs1GVUy53I=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-kbfSG5AxsWZZ3nUevlrC42KIeFI+t3HaR24CrL0dQ6Q=' 'sha256-p/BhvPqjmXfYyQBVR5l4r2p6w9gzaz9ZBDz5yLwSzWM=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-pmIOjSa+sFHBMuGJiCutdvCG465JMIxUSVc/IXZFs0Y=' 'sha256-rAy3OLkT2VrScW5I6uVUekfDxTSIXXmvlIgYxZd96Q0=' 'sha256-wYDQbx7BnjeWBpxiSXeMr45U444dBQ1yup2hvhEudhU=' 'sha256-wf4RTSM7a/w0v70WYQZ955f96BmGr4O4fzzpEnQVXuA='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-WLSf6RDbro32fr9V499zIXx05PeWHrSytiNLDT0boh4=' 'sha256-WmgrS5PvpQ+djhotGWl7ShclkQeQrAjtDLs1GVUy53I=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-kbfSG5AxsWZZ3nUevlrC42KIeFI+t3HaR24CrL0dQ6Q=' 'sha256-p/BhvPqjmXfYyQBVR5l4r2p6w9gzaz9ZBDz5yLwSzWM=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-pmIOjSa+sFHBMuGJiCutdvCG465JMIxUSVc/IXZFs0Y=' 'sha256-rAy3OLkT2VrScW5I6uVUekfDxTSIXXmvlIgYxZd96Q0=' 'sha256-wYDQbx7BnjeWBpxiSXeMr45U444dBQ1yup2hvhEudhU=' 'sha256-wf4RTSM7a/w0v70WYQZ955f96BmGr4O4fzzpEnQVXuA=' 'sha256-y+O32KEdXrck0Dshk/YDuyOtaVvY0vXUXERemDHBEpc='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PpgDex — Raw Optical-Pulse Analyzer · v3.5.0</title>
@@ -17863,7 +17863,29 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
             a1 = cons.agree[i + 1];
           return a0 != null && a1 != null ? (a0 + a1) / 2 : a0 != null ? a0 : a1 != null ? a1 : null;
         });
-    const td = /** @type {any} */ (timeDomain(nn, cleanMask, spansOmit, adj) || {});
+    /* A6 — `|| {}` PUBLISHED `undefined`, AND `JSON.stringify` DROPS THE KEY (Tern batch 64 A6).
+       `timeDomain` returns null under two intervals, so the result object read `hr: td.hr` off an
+       empty object: the key existed with the value `undefined`. An in-realm reader testing
+       `r.hr === null` saw false, and a serializer that copies keys emitted no key at all. §∅ asks
+       for null, so the absent twin below carries one null per field the function would have
+       measured, and it names its own reason. The twin is NOT `timeDomain`'s return: the per-epoch
+       call at the epoch loop above tests `if (!td) continue`, and an object there would publish an
+       epoch the function refused. */
+    const TD_ABSENT = {
+      meanRR: null,
+      sdnn: null,
+      rmssd: null,
+      pnn50: null,
+      hr: null,
+      lnRMSSD: null,
+      triIdx: null,
+      nDispersionIntervals: null,
+      nBeatPairs: null,
+      nBeatPairsOmitted: null,
+      dispersionReason: 'no-interval-series',
+      beatPairReason: 'no-interval-series'
+    };
+    const td = /** @type {any} */ (timeDomain(nn, cleanMask, spansOmit, adj) || TD_ABSENT);
     const poin = poincare(nn, cleanMask, adj);
     /* ── #2 treatment (1): the frequency domain must not see correctRR's substitutes ──────────────
        A rejected interval is replaced by the local-median reference and pushed into `nn`, so at this
@@ -18265,7 +18287,26 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
        and the sentence below printed "analyzable 0 %" for a share that was never computed. The arms
        state the intent; they are behaviour-identical to the coercions they replace. The shape
        violation keeps the first arm, so a real finding still wins over an absence. */
-    const hrvLowConfidence = analyzablePct == null || analyzablePct < 60 || correctionRate == null || correctionRate > 20 || hrvShapeViolation;
+    /* A4 — A REFUSAL GRADED AS CONFIDENCE (Tern batch 64 A4). Saturation is a pinned RUN, not a
+       value, so every interval that touches one joins `spansOmit`, and `timeDomain` refuses the
+       whole-record base when the omission empties it. Nothing above could see that: `analyzablePct`
+       reads the epoch pool, and `correctionRate` divides by the INPUT interval count, so a clipped
+       LED published `analyzable 100 %` and `correction 0 %` beside `hr: null`. Shrike measured P9
+       clipping one LED and omitting all 299 intervals, with `lowConfidence: false` on the export.
+       The arm reads `td`'s OWN refusal reason rather than a share I choose, so no threshold enters:
+       either the base survived or it did not. The exclusion set itself does not move — whether
+       saturation should be excluded from a NARROWER set of statistics than absence went to the
+       owner and is DEFERRED (2026-09-18; the note at the `samplesUnmeasured` label below). */
+    const nOmitKept = spansOmit.reduce((n, o) => n + (o ? 1 : 0), 0);
+    const nPinKept = _spansPin.reduce((n, o) => n + (o ? 1 : 0), 0);
+    const nGapKept = _spansGap.reduce((n, o) => n + (o ? 1 : 0), 0);
+    /* NARROWED TO THE OMISSION, and a red assertion is why. `td.dispersionReason != null` also
+       covered the absent twin above, so a record with NO interval series took this arm and lost its
+       own sentence — the group `PpgDex answers an empty interval series with null` pins that the
+       reason names the unmeasured correction rate. A4 is the case where a base EXISTED and the
+       omission emptied it, so the arm reads that one reason by name. */
+    const hrvOmitRefusal = td.dispersionReason === 'omit-leaves-under-2-intervals';
+    const hrvLowConfidence = hrvOmitRefusal || analyzablePct == null || analyzablePct < 60 || correctionRate == null || correctionRate > 20 || hrvShapeViolation;
     const hrvLowConfidenceReason = hrvShapeViolation
       ? 'interval-shape violation — rMSSD ' +
         r1(td.rmssd) +
@@ -18280,11 +18321,23 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
             '%' +
             (correctionRate == null ? '' : ' / correction ' + correctionRate + '%') +
             ' → whole-record short-term HRV down-weighted; use per-5-min epochs[] + ledAgreementPct'
-          : correctionRate == null
-            ? 'no interval series — the correction rate is unmeasured, so nothing clears the whole-record short-term HRV on that axis; use per-5-min epochs[] and prefer a chest-ECG leg'
-            : hrvLowConfidence
-              ? 'heavy correction — ' + correctionRate + '% of intervals repaired → whole-record short-term HRV down-weighted; use per-5-min epochs[] + ledAgreementPct'
-              : null;
+          : hrvOmitRefusal
+            ? 'omitted intervals — ' +
+              nOmitKept +
+              ' of ' +
+              spansOmit.length +
+              ' kept intervals sit inside a pinned or blanked span (' +
+              nPinKept +
+              ' pinned, ' +
+              nGapKept +
+              ' gap), so the whole-record meanRR, hr, sdnn, rmssd and pnn50 refuse; analyzable ' +
+              analyzablePct +
+              '% describes the epoch pool rather than this base; use per-5-min epochs[], sdnnRobust and ledAgreementPct'
+            : correctionRate == null
+              ? 'no interval series — the correction rate is unmeasured, so nothing clears the whole-record short-term HRV on that axis; use per-5-min epochs[] and prefer a chest-ECG leg'
+              : hrvLowConfidence
+                ? 'heavy correction — ' + correctionRate + '% of intervals repaired → whole-record short-term HRV down-weighted; use per-5-min epochs[] + ledAgreementPct'
+                : null;
 
     // tier (mirror ECGDex)
     const durMin = rec.durSec / 60;
