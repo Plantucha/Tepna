@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="e0113d7daad6" data-compute-hash="d640bc6eab1b">
+<html lang="en" data-manifest-hash="977180f66aad" data-compute-hash="c2f615fa8988">
 <head>
 <!--
   EEGDex.src.html — Tepna
@@ -12,10 +12,10 @@
 <!-- CSP: browser-enforces the no-network invariant. connect-src 'none' blocks every outbound request;
      script-src is STRICT ('self' + per-inline-script sha256, NO 'unsafe-inline'). EEGDex ships zero
      inline scripts (all init lives in eegdex-app.js), so the hash list is empty by construction. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-6WekU4pX9TggO/HE1XKlUwkQKYTu7pA55Br40TAHmiU=' 'sha256-6yO7Zr7SYdmbKn34xvzsEpbq6KNoQdnY+bU6DJDzhVE=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-GOxkPx6OH/rcBDlF06TPck7uO5bbw8MIAM9n3lIKLhA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-RjJLw6Mx8HZ3QqdNf1/wdxjZJhBU41B6eu2cDwGTXzY=' 'sha256-TQ0YT845jGGtigItPtnqydlfEL2apmNomGxLLz4xckc=' 'sha256-UA8acfbKPhhV3JBlmiNVsFnpxvYMPSgnVdL/vRk9zb4=' 'sha256-Z6usTyBc2vmm67RGP2CVMzynSCyTsNgljqXK/qIS2Z0=' 'sha256-ZEPRtIQDL6Wm/z8Coh9cv/tGQKMk/RPFqlg0RPOmnmw=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-g1vPcu2QwlNjgBKZpg6r/6NUjgL1YyRwPqj6wtQO+lg=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-l/1nEFDBijmAGlGhex+306liT8MpQA5SjIpFYZAoE6A=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-mRHuPYy6acpEV/0YqPpSoZj6P8ELEeNnwrp2H1cStYE=' 'sha256-wYDQbx7BnjeWBpxiSXeMr45U444dBQ1yup2hvhEudhU=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-1ca7HQJ0kV6iIuOA6hgSToBLtLbwyFQnjOu1AhjErys=' 'sha256-6yO7Zr7SYdmbKn34xvzsEpbq6KNoQdnY+bU6DJDzhVE=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-C8v8yaEGuGOhxKMlI5bAvPvv398ihsGg9btc+vFfWxs=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-LVfv9tqxcd59X5suw6hPOyriWctdaMNJyKPX4+Ymxec=' 'sha256-RjJLw6Mx8HZ3QqdNf1/wdxjZJhBU41B6eu2cDwGTXzY=' 'sha256-TQ0YT845jGGtigItPtnqydlfEL2apmNomGxLLz4xckc=' 'sha256-UA8acfbKPhhV3JBlmiNVsFnpxvYMPSgnVdL/vRk9zb4=' 'sha256-Z6usTyBc2vmm67RGP2CVMzynSCyTsNgljqXK/qIS2Z0=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-g1vPcu2QwlNjgBKZpg6r/6NUjgL1YyRwPqj6wtQO+lg=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-l/1nEFDBijmAGlGhex+306liT8MpQA5SjIpFYZAoE6A=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-lVagqtKcJJ5/MjP4PPMIYEwCDgxGDHwTWALh6hhw0Ac=' 'sha256-wYDQbx7BnjeWBpxiSXeMr45U444dBQ1yup2hvhEudhU=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
-<title>EEGDex — Sleep EEG Analyzer · v3.5.0</title>
+<title>EEGDex — Sleep EEG Analyzer · v3.6.0</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22tg%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%22100%22%20y2%3D%22100%22%20gradientUnits%3D%22userSpaceOnUse%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%233DE0D0%22%2F%3E%3Cstop%20offset%3D%22.62%22%20stop-color%3D%22%2358A6FF%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23A78BFA%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20rx%3D%2224%22%20fill%3D%22url(%23tg)%22%2F%3E%3Cg%20transform%3D%22translate(50%2050)%20scale(.72)%20translate(-50%20-50)%22%20fill%3D%22none%22%20stroke%3D%22%2306121A%22%20stroke-width%3D%229%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M14%2050%20C22%2026%2030%2074%2038%2050%20C44%2034%2050%2066%2056%2050%20C64%2030%2072%2070%2086%2050%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
 <style data-inline-src="licensing/dex-license.css">/*
  * dex-license.css — reusable Tepna license / attribution stamp styles
@@ -6032,6 +6032,22 @@ global.EegRegistry = {
     return out;
   }
 
+  /* The onset of the FIRST TAL in an annotation lane's record bytes, which EDF+ makes the record's
+     timekeeping TAL: `+<onset>\x14\x14\x00`. Returns seconds, or `null` when the bytes hold no
+     signed decimal onset before the first 0x14 or 0x15. Never a guessed onset. */
+  function talRecordOnset(bytes) {
+    var t = '';
+    for (var i = 0; i < bytes.length && i < 64; i++) {
+      var b = bytes[i];
+      if (b === 0x14 || b === 0x15) break;
+      if (b === 0x00) return null;
+      t += String.fromCharCode(b);
+    }
+    if (!/^[+-]\d+(\.\d+)?$/.test(t)) return null;
+    var v = parseFloat(t);
+    return isFinite(v) ? v : null;
+  }
+
   /* Map vendor annotation text → canonical class (ResMed AirSense EVE/CSL). */
   function classifyAnnotation(text) {
     var s = String(text || '').toLowerCase();
@@ -6087,6 +6103,12 @@ global.EegRegistry = {
     var recDurSec = asciiNum(buf, 244, 8);
     var ns = asciiInt(buf, 252, 4);
     var edfPlus = /EDF\+/.test(reserved);
+    /* THE LETTER AFTER THE PLUS (Tern batch 190 F1, EF-1). `EDF+C` is continuous: the header stamp
+       places every record. `EDF+D` is discontinuous: each record states its own onset in the first
+       TAL of its annotation lane, and the time between two records can hold a gap. The test above
+       read the plus and not the letter, so both forms took one road. `null` for plain EDF, or for an
+       EDF+ header that names neither letter. */
+    var continuity = edfPlus ? (/EDF\+D/.test(reserved) ? 'D' : /EDF\+C/.test(reserved) ? 'C' : null) : null;
 
     if (!ns || ns < 1) throw new Error('EDF: bad signal count ns=' + ns);
     if (!headerBytes) headerBytes = 256 + ns * 256;
@@ -6244,12 +6266,19 @@ global.EegRegistry = {
     var annotations = [];
     var clock = parseEdfClock(startdate, starttime);
 
+    /* ∅ THE RECORD ONSETS OF AN EDF+D FILE, one per record read, in seconds after the header stamp.
+       `parseTAL` drops the timekeeping TAL because its text is empty, so this reads its onset here,
+       from the first annotation lane of each record. A record whose onset does not parse holds
+       `null`, never its index times the record duration. `null` for every other form. */
+    var recordOnsets = continuity === 'D' ? [] : null;
+
     for (var r = 0; r < recordsRead; r++) {
       var p = dataStart + r * bytesPerRecord;
       for (var sg = 0; sg < ns; sg++) {
         var spr2 = sampPerRec[sg]; // non-null by the geometry guard above
         if (annIdx[sg]) {
           var annBytes = new Uint8Array(buf, p, spr2 * 2);
+          if (recordOnsets && recordOnsets.length === r) recordOnsets.push(talRecordOnset(annBytes));
           var tals = parseTAL(annBytes);
           for (var k = 0; k < tals.length; k++) {
             var cls = classifyAnnotation(tals[k].text);
@@ -6282,6 +6311,7 @@ global.EegRegistry = {
           sig.data[sig._w++] = scale === null ? NaN : (dig - dMin) * scale + pMin;
         }
       }
+      if (recordOnsets && recordOnsets.length === r) recordOnsets.push(null); // no annotation lane: no onset
     }
 
     // drop the timekeeping-only empty annotations already handled (text-empty skipped in parseTAL)
@@ -6296,6 +6326,12 @@ global.EegRegistry = {
       numRecords: numRecords,
       recordsRead: recordsRead,
       truncated: truncated,
+      /* A payload that ends inside a record: the loss sits at the END of the file. When the payload
+         divides into whole records and still falls short of the declared count, the bytes do not say
+         where the absent records were (Tern batch 190 F1). */
+      partialTail: partialTail,
+      continuity: continuity,
+      recordOnsets: recordOnsets,
       recDurSec: recDurSec,
       ns: ns,
       signals: signals,
@@ -12838,6 +12874,81 @@ global.EegRegistry = {
      file has no EEG", which is the same class of lie one layer up. */
   var EEG_LABEL_RE = /\b(EEG|C3|C4|O1|O2|F3|F4|F7|F8|Fp1|Fp2|Fpz|Cz|Pz|AF7|AF8|TP9|TP10)\b/i;
 
+  /* ── EDF+D: EACH RECORD AT ITS OWN ONSET (Tern batch 190 F1, EF-1) ──────────────────────────
+     An `EDF+D` file states the onset of every data record, and the reader decodes the records end to
+     end. Placed by index, a 637 s gap the file declares became four adjacent epochs and a 120 s night.
+     This places each record at its onset and writes NaN over the declared gap, as `ingestMuseRaw`
+     does for a lost record. `epochAbsence` then names an epoch over the gap `partial-hole` or
+     `signal-absent`, and the band and spectrogram paths refuse it through the rules they carry.
+     A discontinuity refuses and reduced coverage annotates (owner ruling 2026-09-17).
+     The repair is the NARROW one Kestrel accepted (#12634). An onset list that does not parse,
+     overlaps or spans more than `EDF_ONSET_SPAN_MAX_SEC` keeps the records end to end and names the
+     reason in `recordTime.reason`. It does not refuse the file. An `EDF+D` file with no gap keeps
+     every sample. */
+  var EDF_ONSET_SPAN_MAX_SEC = 72 * 3600;
+  function edfPlaceRecords(edf, ch) {
+    var cont = edf.continuity == null ? null : edf.continuity;
+    var out = { samples: ch.data, shiftSec: 0, time: { continuity: cont, placed: 'end-to-end', reason: null, gapCount: 0, gapSec: 0, gaps: [] } };
+    if (cont !== 'D') return out;
+    var on = edf.recordOnsets,
+      nRec = edf.recordsRead,
+      spr = ch._spr,
+      dur = edf.recDurSec,
+      fs = ch.fs,
+      r;
+    if (!Array.isArray(on) || !(nRec > 0) || on.length !== nRec || !(spr > 0) || !(dur > 0) || !(fs > 0)) {
+      out.time.reason = 'record-onsets-unreadable';
+      return out;
+    }
+    var half = 0.5 / fs;
+    for (r = 0; r < nRec; r++) {
+      if (on[r] == null || !isFinite(on[r])) {
+        out.time.reason = 'record-onset-unreadable';
+        return out;
+      }
+      if (r > 0 && on[r] < on[r - 1] + dur - half) {
+        out.time.reason = 'record-onsets-overlap';
+        return out;
+      }
+    }
+    var span = on[nRec - 1] - on[0] + dur;
+    if (span > EDF_ONSET_SPAN_MAX_SEC) {
+      out.time.reason = 'record-onset-span-implausible';
+      return out;
+    }
+    out.time.placed = 'onsets';
+    out.shiftSec = on[0];
+    var gaps = [],
+      gapCount = 0,
+      gapSec = 0;
+    for (r = 1; r < nRec; r++) {
+      var g = on[r] - (on[r - 1] + dur);
+      if (g <= half) continue;
+      gapCount++;
+      gapSec += g;
+      if (gaps.length < 64) gaps.push({ afterRecord: r - 1, firstSample: Math.round((on[r - 1] + dur - on[0]) * fs), samples: Math.round(g * fs), sec: +g.toFixed(6) });
+    }
+    out.time.gapCount = gapCount;
+    out.time.gapSec = +gapSec.toFixed(6);
+    out.time.gaps = gaps;
+    if (!gapCount) return out;
+    var placed = new Float32Array(Math.round((on[nRec - 1] - on[0]) * fs) + spr);
+    placed.fill(NaN);
+    for (r = 0; r < nRec; r++) placed.set(ch.data.subarray(r * spr, (r + 1) * spr), Math.round((on[r] - on[0]) * fs));
+    out.samples = placed;
+    return out;
+  }
+
+  /* WHERE A TRUNCATED FILE LOST ITS RECORDS (Tern batch 190 F1). A payload that ends inside a
+     record lost its end, so the position is `end`, the case the power-loss flag exists for. A payload of whole
+     records that falls short of the declared count does not say where the absent records sat:
+     the position is `null` and the reason says the bytes did not measure it. */
+  function edfLossPosition(edf) {
+    if (edf.truncated !== true) return { position: null, reason: null };
+    if (edf.partialTail === true) return { position: 'end', reason: null };
+    return { position: null, reason: 'record-loss-position-unmeasured' };
+  }
+
   function ingestEDF(arrayBuffer, opts) {
     opts = opts || {};
     var lib = opts.edf || (typeof global !== 'undefined' && global ? global.CpapEdf : null);
@@ -12874,15 +12985,20 @@ global.EegRegistry = {
     if (!ch || !(ch.fs > 0)) return { ok: false, reason: 'no-sample-rate', channel: pick, channels: labels };
     if (!ch.data || !ch.data.length) return { ok: false, reason: 'channel-empty', channel: pick, channels: labels };
     var clk = typeof lib.parseEdfClock === 'function' ? lib.parseEdfClock(edf.startDate, edf.startTime) : null;
+    var place = edfPlaceRecords(edf, ch),
+      loss = edfLossPosition(edf);
     return {
       ok: true,
-      samples: ch.data,
+      samples: place.samples,
       fs: ch.fs,
       /* §🔒.6 — an unparseable header stamp is `null`, never now() and never a date invented from the
          file. Each epoch's `tMs` is then null too, and the export says so rather than guessing. */
-      t0Ms: clk ? clk.t0Ms : null,
+      t0Ms: clk ? clk.t0Ms + Math.round(place.shiftSec * 1000) : null,
       offsetMin: clk ? clk.offsetMin : null,
       t0Reason: clk ? null : 'edf-header-stamp-unparseable',
+      recordTime: place.time,
+      lossPosition: loss.position,
+      lossReason: loss.reason,
       channel: pick,
       channels: labels,
       channelRule: rule,
@@ -13278,6 +13394,11 @@ global.EegRegistry = {
     res.truncated = typeof frame.truncated === 'boolean' ? frame.truncated : null;
     res.recordsRead = frame.recordsRead == null ? null : frame.recordsRead;
     res.numRecords = frame.numRecords == null ? null : frame.numRecords;
+    /* EF-1: where a truncated file lost its records, and how the reader placed the records in time.
+       `null` on a frame that states neither. */
+    res.lossPosition = frame.lossPosition == null ? null : frame.lossPosition;
+    res.lossReason = frame.lossReason == null ? null : frame.lossReason;
+    res.recordTime = frame.recordTime && typeof frame.recordTime === 'object' ? frame.recordTime : null;
     res.source = frame.source || null;
     /* EVERY LABEL THE FILE CARRIES, not only the one this node staged. The signal-quality table
        draws a column per channel, and a label this node did not read is a fact about the file that
@@ -14126,6 +14247,17 @@ global.EegRegistry = {
        stream a reader downloads does not move a byte, so the bus contract is untouched and the
        object is built where a surface asks for it (SIGNAL-QUALITY-TABLE §7, board #9464). */
     if (opts.rich) out.signalQuality = eegSignalQuality(summary);
+    /* EF-1. A truncated night states where it lost its records, or that the bytes did not say.
+       An EDF+D night states how the reader placed its records and the gaps it declared. Each key is
+       present only where it applies, so the export of a whole EDF+C night keeps its bytes. */
+    if (summary.truncated === true) {
+      out.quality.lossPosition = summary.lossPosition == null ? null : summary.lossPosition;
+      out.quality.lossReason = summary.lossReason || null;
+    }
+    if (summary.recordTime && summary.recordTime.continuity === 'D') {
+      var rt = summary.recordTime;
+      out.quality.recordTime = { placed: rt.placed, reason: rt.reason, gapCount: rt.gapCount, gapSec: rt.gapSec };
+    }
     return out;
   }
 
@@ -14801,6 +14933,12 @@ __exports.EEGDSP = window.EEGDSP;
     if (!b.rel && b.relReason) return '<p class="eg-empty">' + esc('No band shares — ' + b.relReason + ': the five bands hold none of this night’s power') + '</p>';
     var rel = b.rel || {},
       pop = b.population || {},
+      /* ∅ · the five medians rest on `shareEpochs`, never on `withBands`. An epoch with a spectrum but
+         too little power in the five bands gives no share, so the note names how many there are. */
+      noBandNote =
+        pop.noBandPowerEpochs > 0
+          ? pop.noBandPowerEpochs + ' of the ' + (pop.withBands == null ? '—' : pop.withBands) + ' epochs with a spectrum hold too little power in the five bands, so they give no share. '
+          : '',
       bar = '',
       rows = '',
       i,
@@ -14826,10 +14964,12 @@ __exports.EEGDSP = window.EEGDSP;
       '<div class="eg-bar">' +
       bar +
       '</div><p class="chart-note">Each width is that band’s own median share of (0, 45] Hz power, over ' +
-      (pop.withBands == null ? '—' : pop.withBands) +
+      (pop.shareEpochs == null ? '—' : pop.shareEpochs) +
       ' of ' +
       (pop.epochs == null ? '—' : pop.epochs) +
-      ' epochs. The five medians are independent, and the bands stop at 30 Hz. They sum to ' +
+      ' epochs. ' +
+      noBandNote +
+      'The five medians are independent, and the bands stop at 30 Hz. They sum to ' +
       num(b.relSum, 1) +
       ' %, not 100 %. The unfilled part of the bar is the share that no band claims.</p>' +
       rows
@@ -16065,8 +16205,28 @@ const { EEGUI } = __require('eegdex-render.js');
       } catch (e) {
         frame = { ok: false, reason: 'edf-header-refused — ' + ((e && e.message) || String(e)) };
       }
-      showFrame(frame, file.name, 'edf-unreadable', frame && frame.truncated ? ' · the last data record is truncated' : '', ignored);
+      showFrame(frame, file.name, 'edf-unreadable', edfNote(frame), ignored);
     });
+  }
+
+  /* THE STATUS NOTE NAMES ONLY A POSITION THE READER MEASURED (Tern batch 190 F1). A payload that
+     ends inside a record lost its end. A payload of whole records that falls short of the declared
+     count says nothing about where the absent records sat, so the note says the position is unknown.
+     An EDF+D file with declared gaps names their count and length. */
+  function edfNote(frame) {
+    if (!frame) return '';
+    var note = '';
+    if (frame.truncated) {
+      if (frame.lossPosition === 'end') note += ' · the last data record is truncated';
+      else {
+        var absent = frame.numRecords != null && frame.recordsRead != null ? frame.numRecords - frame.recordsRead : null;
+        note += ' · ' + (absent != null ? absent + ' of ' + frame.numRecords + ' records absent' : 'records absent') + ', position not measured';
+      }
+    }
+    var rt = frame.recordTime;
+    if (rt && rt.gapCount) note += ' · ' + rt.gapCount + ' declared gap(s), ' + Math.round(rt.gapSec) + ' s without signal';
+    if (rt && rt.reason) note += ' · record onsets not used (' + rt.reason + ')';
+    return note;
   }
 
   /* One path from a frame to the screen, for the EDF and the Muse reader alike. A refusal names the
@@ -16331,6 +16491,6 @@ const { EEGUI } = __require('eegdex-render.js');
 
 });__M.require("eegdex-app.js");})();</script>
 
-<div data-tepna-ver style="position:fixed;right:8px;bottom:8px;z-index:2147483000;font:600 11px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#dbeafe;background:rgba(15,23,34,.82);border:1px solid rgba(120,170,220,.4);border-radius:999px;padding:2px 9px;letter-spacing:.03em;box-shadow:0 1px 4px rgba(0,0,0,.3);pointer-events:none;user-select:none" title="Tepna suite version">v3.5.0</div>
+<div data-tepna-ver style="position:fixed;right:8px;bottom:8px;z-index:2147483000;font:600 11px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#dbeafe;background:rgba(15,23,34,.82);border:1px solid rgba(120,170,220,.4);border-radius:999px;padding:2px 9px;letter-spacing:.03em;box-shadow:0 1px 4px rgba(0,0,0,.3);pointer-events:none;user-select:none" title="Tepna suite version">v3.6.0</div>
 </body>
 </html>
