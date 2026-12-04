@@ -803,6 +803,22 @@ function _hrvTallyLine(tally) {
     .join(', ');
 }
 
+/* ONE EXPLANATION PER REFUSAL REASON (HI-1). The alert said "a clock seam" for every refused row,
+   so a zero-span row would read as a seam. Each reason in the DSP's HRV_VALUE_REASONS gets its own
+   sentence, and a term outside the list gets a sentence that names no cause. */
+function _hrvRefusalWhy(refused) {
+  var why = {
+    'clock-seam': 'An upstream node recorded a clock seam inside the span, so this node published no value for that measurement.',
+    'zero-span': 'The upstream beats span no time, so the upstream refused every statistic and this node published none.',
+    'upstream-refused': 'The upstream named an absence in a term this node does not know, so this node published no value.'
+  };
+  var out = [];
+  Object.keys(refused || {}).forEach(function (k) {
+    var line = why[k] || 'This node refused the measurement under the reason ' + k + '.';
+    if (out.indexOf(line) < 0) out.push(line);
+  });
+  return out.join(' ');
+}
 function _hrvProvenanceAlerts(rows) {
   var all = Array.isArray(rows)
     ? rows.filter(function (r) {
@@ -850,7 +866,9 @@ function _hrvProvenanceAlerts(rows) {
         all.length +
         ' measurements refused</strong> — ' +
         _hrvTallyLine(refused) +
-        '. An upstream node recorded a clock seam inside the span, so this node published no value for that measurement. The blanks below are refusals, not an absent column.'
+        '. ' +
+        _hrvRefusalWhy(refused) +
+        ' The blanks below are refusals, not an absent column.'
     });
   if (nUnex)
     out.push({
