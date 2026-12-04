@@ -12743,6 +12743,164 @@
       T.eq('…and carries no absence reason', an1.channelReason, null);
     });
 
+    /* ── PI-1 · Tern batch 143 (`ABS-ppgdex-verity-import-paths` F1 to F4) ────────────────────────
+       Four absences the import path answered with a number.
+       F1 · The row validation is row-atomic BY DESIGN, so one blank cell removes that row from every
+            channel — and a parse that SUCCEEDED published no count of what it lost, while `rowsSeen`
+            and `rowsShaped` rode the refusal alone. A 60 s blank on ch1 took 3300 rows out of a
+            Verity night and the record still read `coveragePct 100`.
+       F2 · `BigInt('')` answers `0n`, the value a live counter would mean, so a blank counter column
+            read as the counter value zero: every delta 0, every `relNs` 0, and the rate fell to the
+            host span with `relSec[i] = i/fs` drawn evenly across it. Measured on a 600 s plant
+            missing 120 s: `fs 44` against 55 and `durSec 599.98` against 479.98.
+       F3 · A header naming no `sensor timestamp` cell fell back to field 1 — `channel 0` — and
+            published `fs 66666666.67` into the export.
+       F4 · An epoch publishes `hr` over `keep`, never over the accepted mask, so a window whose every
+            beat was capped at `sqi <= 0.4` still published a rate. The rule stays (the dispersion arm
+            keeps its own population, which this suite pins); the POPULATION now travels with it. */
+    group('PpgDex ∅ — the import path counts what it dropped, and a dead counter cannot draw an axis', 'ppgdex-dsp · absence · sample-rate · row-census · PI-1', function (T) {
+      var P = env.PPGDSP || env.PpgDex;
+      if (!P || typeof P.parsePPG !== 'function' || typeof P.timeDomain !== 'function') {
+        T.skip('PpgDex.parsePPG + timeDomain available', 'PPGDSP not co-loaded in this runner');
+        return;
+      }
+      var HDR3 = 'Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient';
+      var HDR1 = 'Phone timestamp;sensor timestamp [ns];channel 0';
+      var stampAt = function (ms) {
+        return new Date(Date.UTC(2026, 10, 17, 3, 0, 0) + ms).toISOString().replace('Z', '');
+      };
+
+      /* F1 · 400 shaped rows at 100 Hz: ten carry a blank ch1, three carry a blank ambient, and two
+         are short of the Verity floor. Known answer by construction — the test chooses the blanks. */
+      var FS1 = 100,
+        N1 = 400,
+        rows3 = [HDR3];
+      for (var i = 0; i < N1; i++) {
+        var c1 = i >= 100 && i < 110 ? '' : String(2000 + i),
+          ab = i >= 200 && i < 203 ? '' : '50';
+        rows3.push(stampAt((i * 1000) / FS1) + ';' + String(i * (1e9 / FS1)) + ';' + String(1000 + i) + ';' + c1 + ';' + String(3000 + i) + ';' + ab);
+      }
+      rows3.push(stampAt(9e6) + ';1;2'); // three fields, under the layout's floor of six
+      rows3.push(stampAt(9e6 + 10) + ';1;2');
+      var r3 = P.parsePPG(rows3.join('\n'), {});
+      T.eq('a parse that SUCCEEDS publishes the rows it read and the rows it shaped', JSON.stringify([r3.rowsSeen, r3.rowsShaped]), JSON.stringify([N1 + 2, N1]));
+      T.eq(
+        '…and the thirteen rows it dropped, by cause and by column',
+        JSON.stringify([r3.rowsDropped, r3.rowsDroppedBy.ch1, r3.rowsDroppedBy.ambient, r3.rowsDroppedBy.short]),
+        JSON.stringify([15, 10, 3, 2])
+      );
+      T.eq('…so the sample count is short by exactly the rows the columns cost', r3.n, N1 - 13);
+      T.eq('…and a live counter is no absence', JSON.stringify([r3.counterAbsentRows, r3.counterBadRows]), JSON.stringify([0, 0]));
+      T.eq('…while the rate still names the estimator that produced it', r3.fsBasis, 'device-delta-median');
+
+      var rows1 = [HDR1];
+      for (var j = 0; j < 60; j++) rows1.push(stampAt(j * 10) + ';' + String(j * (1e9 / FS1)) + ';' + String(1000 + j));
+      var r1 = P.parsePPG(rows1.join('\n'), {});
+      T.eq(
+        '§∅ · a layout with no ch1, ch2 or ambient column publishes null for them, never 0',
+        JSON.stringify([r1.rowsDroppedBy.ch1, r1.rowsDroppedBy.ch2, r1.rowsDroppedBy.ambient]),
+        '[null,null,null]'
+      );
+      T.eq('…and 0 where the column exists and cost nothing', r1.rowsDroppedBy.ch0, 0);
+
+      /* F2 · the same rows with an EMPTY counter cell. 50 Hz, 600 rows, one variant continuous, one
+         missing 2 s in the middle and one missing 120 s. The hole is the only difference between the
+         three, and it decides which of them keeps a rate (§∅: a DISCONTINUITY refuses, reduced
+         COVERAGE annotates). */
+      var blank = function (n, gapAt, gapMs) {
+        var L = [HDR1],
+          t = 0;
+        for (var k = 0; k < n; k++) {
+          L.push(stampAt(t) + ';;' + String(1000 + k));
+          t += k === gapAt ? gapMs : 20; // 50 Hz
+        }
+        return L.join('\n');
+      };
+      var cont = P.parsePPG(blank(600, -1, 0), {});
+      T.eq('a blank counter is an ABSENCE on every row, counted as one', JSON.stringify([cont.counterAbsentRows, cont.counterBadRows]), JSON.stringify([600, 0]));
+      T.approx('…and the rate is the one those rows own host stamps measure', cont.fs, 50, 1e-9);
+      T.eq('…which the record NAMES, rather than leaving the app to print "median ns delta"', cont.fsBasis, 'host-span-rows');
+      T.ok(
+        '…with the largest host gap, its row and the share of the span it takes published beside it',
+        !!cont.hostSpan && cont.hostSpan.rows === 600 && cont.hostSpan.maxGapMs === 20 && cont.hostSpan.drawMaxMs < 1,
+        JSON.stringify(cont.hostSpan)
+      );
+      var dip = P.parsePPG(blank(600, 300, 2000), {});
+      T.eq(
+        'a 2 s hole leaves one stretch, so the rate survives it and the hole is published beside it',
+        JSON.stringify([Math.round(dip.fs * 1e6) / 1e6, dip.hostSpan.spanSec, dip.hostSpan.rows, dip.hostSpan.maxGapMs, dip.hostSpan.gapAtRow, dip.hostSpan.gapShare]),
+        JSON.stringify([42.91, 13.96, 600, 2000, 301, 0.1433])
+      );
+      var holed;
+      try {
+        P.parsePPG(blank(600, 300, 120000), {});
+        holed = { ok: true };
+      } catch (e) {
+        holed = { ok: false, reason: e.reason, gap: e.maxGapMs, msg: String(e.message) };
+      }
+      T.eq('a 120 s hole outweighs the rest of the span, so these rows are two recordings and REFUSE a rate', JSON.stringify([holed.ok, holed.reason]), '[false,"host-span-split"]');
+      T.ok('…and the refusal quotes the gap it measured, not the bound it hit', holed.gap === 120000, String(holed.gap));
+      T.ok('…and says the counter was absent rather than blaming the columns', /no device counter/.test(holed.msg) && !/column layout/.test(holed.msg), holed.msg);
+
+      /* F3 · six fields clear the Verity floor and no header cell names a counter. Field 1 is
+         `channel 0`, whose counts rise by 1 per row, so the old fallback measured a 1 ns period. */
+      var noNs = ['Phone timestamp;channel 0;channel 1;channel 2;ambient;extra'];
+      for (var m = 0; m < 400; m++) noNs.push(stampAt(m * 20) + ';' + (1000 + m) + ';' + (2000 + m) + ';' + (3000 + m) + ';50;0');
+      var rn = P.parsePPG(noNs.join('\n'), {});
+      T.ok('a layout that names no counter column never reads channel 0 as the counter', rn.fs < 1000, 'fs ' + rn.fs);
+      T.approx('…and its rate is the one its own host stamps measure', rn.fs, 50, 1e-9);
+      T.eq('…with every shaped row counted as an absent counter', JSON.stringify([rn.counterAbsentRows, rn.rowsShaped]), JSON.stringify([400, 400]));
+
+      /* F4 · the rate's own population, at the function that computes it. The dispersion arm keeps
+         `keep` on purpose, so `hr` stays a number here and the COUNT is what travels. */
+      var nn = [];
+      for (var q = 0; q < 20; q++) nn.push(1000);
+      var none = new Array(20);
+      for (var z = 0; z < 20; z++) none[z] = false;
+      var tdNone = P.timeDomain(nn, none, null, null);
+      T.eq('an interval set with no accepted beat still answers a rate, as the dispersion arm requires', tdNone.hr, 60);
+      T.eq('…and publishes the accepted population behind it, which is zero', tdNone.nAcceptedIntervals, 0);
+      T.eq('…and names the basis so a consumer reads the rate against its own population', tdNone.hrBasis, 'kept-intervals-no-accepted-beat');
+      var all = new Array(20);
+      for (var y = 0; y < 20; y++) all[y] = true;
+      var tdAll = P.timeDomain(nn, all, null, null);
+      T.eq('CONTROL — an accepted set names the plain basis and its own count', JSON.stringify([tdAll.hrBasis, tdAll.nAcceptedIntervals]), JSON.stringify(['kept-intervals', 20]));
+      T.eq('§∅ · with no mask nothing was scored, so the accepted count is null and never the kept count', P.timeDomain(nn, null, null, null).nAcceptedIntervals, null);
+
+      /* The epoch PROJECTION, through the real parse and the real pipeline: 600 s at 100 Hz with a
+         1 Hz pulse builds the two epochs this file's own perfusion leg uses. A zero-accepted epoch is
+         not constructed here — the mask comes from `cleanIn`, whose SQI the report drives with an ACC
+         motion window this realm does not carry. So every epoch of this record accepts no beat, and
+         the leg below measures exactly what the surface then publishes. */
+      var FS4 = 100,
+        DUR4 = 600,
+        rows4 = HDR3 + '\n';
+      for (var w = 0; w < DUR4 * FS4; w++) {
+        var tt = w / FS4,
+          vv = -500000 + Math.exp(-Math.pow(((tt % 1) - 0.15) / 0.07, 2)) * 1500 - 300;
+        rows4 += '2026-06-27T23:00:00.000;' + Math.round((w * 1e9) / FS4) + ';' + Math.round(vv) + ';' + Math.round(vv * 0.98) + ';' + Math.round(vv * 1.02) + ';-650000\n';
+      }
+      var ep = (P.analyze(P.parsePPG(rows4)) || {}).epochs || [];
+      T.ok('the record yields the epochs the pulse was built to fill', ep.length >= 2, 'epochs ' + ep.length);
+      var withBoth = ep.filter(function (e) {
+        return 'acceptedBeats' in e && 'hrBasis' in e;
+      });
+      T.eq('every epoch row carries the population behind its rate and the basis it rests on', withBoth.length, ep.length);
+      /* This record's epochs hold no adjacent interval, so the epoch REFUSES its rate (`hr` null) and
+         carries no basis. The accepted count still travels, because the SQI did run and accepted
+         none. Measured on 2026-12-04 against `origin/main` as well, which answers `hr` null here
+         with no basis field at all, so the refusal is the pipeline's and not this unit's. */
+      T.eq(
+        '…and an epoch that refuses its rate carries no basis, beside the accepted count it did measure',
+        JSON.stringify([ep[0].hr, ep[0].hrBasis, ep[0].acceptedBeats, ep[0].beats > 0]),
+        JSON.stringify([null, null, 0, true])
+      );
+      var coupled = ep.filter(function (e) {
+        return (e.hr == null) === (e.hrBasis == null);
+      });
+      T.eq('…and a basis travels with a rate on every epoch, so neither row shows one without the other', coupled.length, ep.length);
+    });
+
     group('the reference channel is scored over the whole night, so a clean midpoint cannot win it', 'ppgdex-dsp · PPGDEX-ALGORITHM-DEEP-DIVE-item-6 · known-answer', function (T) {
       var P = env.PPGDSP || env.PpgDSP;
       if (!P || typeof P.pickChannel !== 'function' || typeof P.bandpass !== 'function' || typeof P.std !== 'function') {
