@@ -2098,6 +2098,19 @@ self.onmessage = async (e) => {
       '|'
     )
   );
+  /* ∅ S3 — THE BASIS AND THE POPULATION TRAVEL WITH EVERY BAND THE SPECTRUM DREW. A night whose
+     windows nearly all refused printed the same static note as a full night, so a median over two
+     windows read as a median over a night. An absent band names its own refusal here, exactly as the
+     resp-rate row does. A family refusal still wins, inside `renderTable`'s own mapper below. */
+  function _specNote(r, v, stat) {
+    if (v == null) return r.bandsAbsentReason || stat;
+    if (r.specWindows == null) return stat;
+    const ref = r.specRefusedWindows ? ', ' + r.specRefusedWindows + ' refused' : '';
+    if (r.specBasis === 'epoch-median') return stat + ' · median over ' + r.specWindows + ' scored 5-min window' + (r.specWindows === 1 ? '' : 's') + ref;
+    if (r.specBasis === 'representative-window') return stat + ' · one representative 5-min window' + ref;
+    if (r.specBasis === 'whole-record') return stat + ' · whole-record transform, no 5-min window adopted' + ref;
+    return stat;
+  }
   function renderTable(r) {
     const insuf = (st) => (r.tier === 'ultra-short' ? 'neutral' : st);
     const D = r.morph ? r.morph.delin : null;
@@ -2236,11 +2249,21 @@ self.onmessage = async (e) => {
       ['SD2', r.sd2, 'ms', '≥50', sc(r.sd2, 50, 30), 'Poincaré long axis'],
       ['SD1/SD2', r.sd1sd2, 'ratio', '0.25–0.5', 'neutral', 'Short vs long balance'],
       ['Ellipse area', r.ellArea, 'ms²', '—', 'neutral', 'π·SD1·SD2'],
-      ['Total power', r.tp, 'ms²', '—', 'neutral', 'Lomb–Scargle ∫PSD'],
-      ['HF power', r.hf, 'ms²', '≥100', r.tier === 'ultra-short' ? 'neutral' : sc(r.hf, 100, 50), 'Parasympathetic band'],
-      ['LF power', r.lf, 'ms²', r.tier === 'ultra-short' ? '≥5min' : '—', r.tier === 'ultra-short' ? 'neutral' : 'neutral', r.tier === 'ultra-short' ? 'Needs ≥5 min' : '0.04–0.15 Hz'],
-      ['VLF power', r.vlf, 'ms²', r.longRec ? '—' : '≥5min', 'neutral', r.longRec ? 'Resolvable overnight' : 'Needs long record'],
-      ['LF/HF', r.lfhf, 'ratio', '0.5–2.0', 'neutral', 'Sympathovagal balance'],
+      /* ∅ S2 — the band rows read `bandsAbsentReason` the way the resp-rate row above reads its own.
+         A refused band kept a static note that described the band it had not measured. The family
+         refusal still wins over this cell, inside `renderTable`'s own mapper below. */
+      ['Total power', r.tp, 'ms²', '—', 'neutral', _specNote(r, r.tp, 'Lomb–Scargle ∫PSD')],
+      ['HF power', r.hf, 'ms²', '≥100', r.tier === 'ultra-short' ? 'neutral' : sc(r.hf, 100, 50), _specNote(r, r.hf, 'Parasympathetic band')],
+      [
+        'LF power',
+        r.lf,
+        'ms²',
+        r.tier === 'ultra-short' ? '≥5min' : '—',
+        r.tier === 'ultra-short' ? 'neutral' : 'neutral',
+        _specNote(r, r.lf, r.tier === 'ultra-short' ? 'Needs ≥5 min' : '0.04–0.15 Hz')
+      ],
+      ['VLF power', r.vlf, 'ms²', r.longRec ? '—' : '≥5min', 'neutral', _specNote(r, r.vlf, r.longRec ? 'Resolvable overnight' : 'Needs long record')],
+      ['LF/HF', r.lfhf, 'ratio', '0.5–2.0', 'neutral', _specNote(r, r.lfhf, 'Sympathovagal balance')],
       ['HF nu', r.hfnu, 'nu', '40–60', 'neutral', 'HF normalized'],
       ['LF nu', r.lfnu, 'nu', '40–60', 'neutral', 'LF normalized'],
       ['Resp rate', r.respRate != null ? r.respRate : 'no estimate', 'br/min', '12–20', r.respRate >= 10 && r.respRate <= 22 ? 'ok' : 'neutral', r.respRateReason || 'EDR — HF spectral peak'],
