@@ -1071,7 +1071,10 @@ function renderAll() {
       var _ecg = typeof oxyEcgForNight === 'function' ? oxyEcgForNight(last) : null;
       html += '<div id="heroTop">';
       html += '<div class="readiness-hero" id="sec-readiness" style="--readiness-color:' + rCls + '"' + (rColor === 'good' ? ' data-pulse="true"' : '') + '>';
-      html += '<div class="readiness-hero-label">Recovery Readiness · Last Night</div>';
+      /* A4 · with no `karv` block the number is the sleep-stability score, not a readiness. The label and the
+         badge name the source that answered, so a stability score never reads as Recovery Readiness. */
+      var rFromStab = !last.karv && !!last.stab;
+      html += '<div class="readiness-hero-label">' + (rFromStab ? 'Sleep stability (no readiness block) · Last Night' : 'Recovery Readiness · Last Night') + '</div>';
       html += '<div class="readiness-date-badge">' + escHTML(last.date) + '</div>';
       html += '<div class="readiness-score">' + (rScore != null ? rScore + '<span class="rs-unit">%</span>' : '—') + '</div>';
       html += '<div class="readiness-tier">' + (rTier || 'Upload overnight data') + '</div>';
@@ -1116,7 +1119,7 @@ function renderAll() {
 
       // DEEP-AUDIT §21 — the hero (Recovery Readiness) was unbadged while every mini-metric beneath it
       // was badged. Registry: `readiness` → experimental (alias 'Recovery Readiness' already resolves).
-      html += '<span class="ev-corner">' + evBadge('Recovery Readiness') + '</span>';
+      html += '<span class="ev-corner">' + evBadge(rFromStab ? 'Sleep stability' : 'Recovery Readiness') + '</span>';
       html += '</div>'; // .readiness-hero
       try {
         if (typeof oxyHeroBenchCard === 'function') html += oxyHeroBenchCard(last, _ecg);

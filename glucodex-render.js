@@ -634,6 +634,9 @@ window.evBadge = evBadge;
 
   // TIR stacked horizontal bar (HTML — crisp text, easy legend)
   function tirBar(tir, nReadings) {
+    /* A3 · a share that was not measured is not a 0 % segment and not the text `null%`: the card refuses. */
+    if (!tir || ['tar2', 'tar1', 'tir', 'tbr1', 'tbr2'].some((k) => tir[k] == null || !Number.isFinite(tir[k])))
+      return refusalBlock('Time in range was not measured for this record, so the bar is not drawn.');
     const segs = [
       { k: 'tar2', reg: 'TAR >250', v: tir.tar2, col: BAND.vhigh, lbl: 'Very High', sub: GluDisp.cmp('>', 250) },
       { k: 'tar1', reg: 'TAR 181–250', v: tir.tar1, col: BAND.high, lbl: 'High', sub: GluDisp.range(181, 250) },
@@ -661,11 +664,25 @@ window.evBadge = evBadge;
       P = { l: 46, r: 14, t: 14, b: 24 },
       n = pts.length;
     if (!n) return '';
+    /* A1 · a point with an absent coordinate is a HOLE: it sets no extent, and the line and the area break
+       there, so no stroke joins its neighbours. A null y drew at 0 mg/dL when ymn was 0, or threw in toFixed. */
+    const ok = (p) => p && Number.isFinite(p.x) && Number.isFinite(p.y);
+    const runs = [];
+    let cur = [];
+    for (const p of pts) {
+      if (ok(p)) cur.push(p);
+      else if (cur.length) {
+        runs.push(cur);
+        cur = [];
+      }
+    }
+    if (cur.length) runs.push(cur);
+    if (!runs.length) return refusalBlock('No measured point to draw — every value of this series is absent.');
     let ymn = opts.ymn != null ? opts.ymn : Infinity,
       ymx = opts.ymx != null ? opts.ymx : -Infinity,
       xmn = Infinity,
       xmx = -Infinity;
-    for (const p of pts) {
+    for (const p of pts.filter(ok)) {
       if (opts.ymn == null && p.y < ymn) ymn = p.y;
       if (opts.ymx == null && p.y > ymx) ymx = p.y;
       if (p.x < xmn) xmn = p.x;
@@ -675,8 +692,17 @@ window.evBadge = evBadge;
     if (xmx === xmn) xmx = xmn + 1;
     const sx = (x) => P.l + ((x - xmn) / (xmx - xmn)) * (W - P.l - P.r),
       sy = (y) => H - P.b - ((y - ymn) / (ymx - ymn)) * (H - P.t - P.b);
-    const line = pts.map((p, k) => (k ? 'L' : 'M') + sx(p.x).toFixed(1) + ' ' + sy(p.y).toFixed(1)).join(' ');
-    const area = `M${sx(pts[0].x).toFixed(1)} ${H - P.b} ` + pts.map((p) => 'L' + sx(p.x).toFixed(1) + ' ' + sy(p.y).toFixed(1)).join(' ') + ` L${sx(pts[n - 1].x).toFixed(1)} ${H - P.b} Z`;
+    const line = runs.map((run) => run.map((p, k) => (k ? 'L' : 'M') + sx(p.x).toFixed(1) + ' ' + sy(p.y).toFixed(1)).join(' ')).join(' ');
+    const area = runs
+      .map(
+        (run) => `M${sx(run[0].x).toFixed(1)} ${H - P.b} ` + run.map((p) => 'L' + sx(p.x).toFixed(1) + ' ' + sy(p.y).toFixed(1)).join(' ') + ` L${sx(run[run.length - 1].x).toFixed(1)} ${H - P.b} Z`
+      )
+      .join(' ');
+    // A measured point between two holes has no neighbour to join, so it gets a dot.
+    const lone = runs
+      .filter((run) => run.length === 1)
+      .map((run) => `<circle cx="${sx(run[0].x).toFixed(1)}" cy="${sy(run[0].y).toFixed(1)}" r="2.4" fill="${color}"/>`)
+      .join('');
     const xt = [];
     for (let i = 0; i <= 5; i++) xt.push(xmn + (i * (xmx - xmn)) / 5);
     const gid = 'g' + Math.random().toString(36).slice(2, 7);
@@ -694,6 +720,7 @@ window.evBadge = evBadge;
     ${xt.map((x) => `<text x="${sx(x).toFixed(1)}" y="${H - 7}" fill="${C.dim}" font-size="9" text-anchor="middle" font-family="IBM Plex Mono,monospace">${opts.xfmt ? opts.xfmt(x) : x.toFixed(0)}</text>`).join('')}
     <path d="${area}" fill="url(#${gid})"/>
     <path d="${line}" fill="none" stroke="${color}" stroke-width="1.8" stroke-linejoin="round"/>
+    ${lone}
   </svg>`;
   }
 
@@ -752,6 +779,9 @@ window.evBadge = evBadge;
     const nb = 28,
       bins = new Array(nb).fill(0);
     for (const v of vals) {
+      /* A2 · an absent reading is in no bin. `Math.max(0, NaN)` is NaN and `bins[NaN]++` is a no-op only by luck;
+         a null coerces to 0, which lands in the lowest bin and reads as a very-low glucose. */
+      if (v == null || !Number.isFinite(v)) continue;
       const b = Math.min(nb - 1, Math.max(0, Math.floor(((v - lo) / (hi - lo)) * nb)));
       bins[b]++;
     }
@@ -815,6 +845,8 @@ window.evBadge = evBadge;
 
   // risk gauge bar (directional IR-risk band)
   function riskGauge(pct, band, col) {
+    /* A3 · a null score is not a 0 % marker: the gauge refuses. */
+    if (pct == null || !Number.isFinite(pct)) return refusalBlock('The risk score was not measured, so the gauge is not drawn.');
     return `<div class="rg-track"><div class="rg-fill" style="width:${Math.max(3, Math.min(100, pct))}%;background:${col}"></div><div class="rg-marker" style="left:${Math.max(0, Math.min(100, pct))}%"></div></div>`;
   }
 

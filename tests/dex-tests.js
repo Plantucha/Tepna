@@ -151331,6 +151331,65 @@
       T.ok('A7 · a list with one reading still draws bars', /<rect /.test(GU.distribution([110])), 'no bars');
     });
 
+    /* Tern batch 125 · RG-1 — a hole in a series, a null share and a null score are not drawn as a value (A1,
+       A2, A3), and the OxyDex hero names the score that answered (A4). A4 is a source assertion: the render
+       layer is held as text, and the browser gate draws it. */
+    group('Tern batch 125 · RG-1 — GlucoDex and OxyDex cards do not draw an absent value as a value', 'glucodex-render · oxydex-render · render-harness · known-answer · absence', function (T) {
+      var GU = env.GLUUI;
+      if (!(GU && GU.lineChart && GU.distribution && GU.tirBar && GU.riskGauge)) {
+        T.skip(
+          'env.GLUUI lineChart, distribution, tirBar and riskGauge wired for RG-1',
+          'Node-lane only (run-tests.mjs executes *-render.js headless); the browser lane runs render in iframe rigs so it SKIPs'
+        );
+        return;
+      }
+      var count = function (re, s) {
+        return (s.match(re) || []).length;
+      };
+      var line = function (svg) {
+        return /<path d="([^"]*)" fill="none" stroke="[^"]*" stroke-width="1.8"/.exec(svg)[1];
+      };
+      var P = function (x, y) {
+        return { x: x, y: y };
+      };
+      /* A1 · a null y breaks the path: two runs, two pen-downs, no stroke across the hole, no throw. */
+      var svg = GU.lineChart([P(0, 100), P(1, 110), P(2, null), P(3, 120), P(4, 130)], '#0f0', { ymn: 0 });
+      T.eq('A1 · the line breaks at the hole: two runs, two pen-downs', count(/M/g, line(svg)), 2);
+      T.eq('A1 · …and the four measured points are all still on it', count(/[ML]/g, line(svg)), 4);
+      T.eq('A1 · the area breaks there too', count(/M/g, /<path d="([^"]*)" fill="url/.exec(svg)[1]), 2);
+      T.eq('A1 · the axis floor is the caller ymn, not a drawn zero', /<text[^>]*>0<\/text>/.test(svg), true);
+      T.eq('A1 · a measured point between two holes is a dot', count(/<circle /g, GU.lineChart([P(0, 100), P(1, null), P(2, 110), P(3, null), P(4, 120)], '#0f0')), 3);
+      T.ok('A1 · a series with no measured point is a refusal, not a chart', /No measured point/.test(GU.lineChart([P(0, null), P(1, null)], '#0f0')), 'a chart was drawn');
+      T.eq('A1 · a clean series keeps one path', count(/M/g, line(GU.lineChart([P(0, 100), P(1, 110), P(2, 120)], '#0f0'))), 1);
+
+      /* A2 · an absent reading is in no bin: 3 absent values leave the same bars as none. */
+      var heights = function (vals) {
+        return (GU.distribution(vals).match(/height="[^"]*"/g) || []).join();
+      };
+      T.eq('A2 · null, NaN and undefined add no count to any bin', heights([100, 110, null, NaN, undefined]), heights([100, 110]));
+
+      /* A3 · a null share refuses the card; a null score refuses the gauge; a measured 0 stays a 0. */
+      var tir = { tar2: 5, tar1: 15, tir: 70, tbr1: 8, tbr2: 2 };
+      var nullTir = GU.tirBar({ tar2: 5, tar1: 15, tir: null, tbr1: 8, tbr2: 2 }, 100);
+      T.ok('A3 · a null share refuses the TIR card', /not measured/.test(nullTir) && !/null%/.test(nullTir), nullTir.slice(0, 80));
+      T.ok('A3 · …and a measured share set draws the bar', /tir-seg/.test(GU.tirBar(tir, 100)), 'no bar');
+      T.ok('A3 · a measured zero share is a segment, not a refusal', /tir-seg/.test(GU.tirBar({ tar2: 0, tar1: 0, tir: 100, tbr1: 0, tbr2: 0 }, 100)), 'refused a zero');
+      var nullGauge = GU.riskGauge(null, 'low', '#0f0');
+      T.ok('A3 · a null score refuses the gauge', /not measured/.test(nullGauge) && !/rg-marker/.test(nullGauge), nullGauge.slice(0, 80));
+      T.ok('A3 · a measured zero score still draws the gauge', /rg-marker" style="left:0%/.test(GU.riskGauge(0, 'low', '#0f0')), 'no marker at 0');
+
+      /* A4 · the hero names its source: the stability branch carries its own label and badge key. */
+      var rnd = (env.sources || {})['oxydex-render.js'];
+      if (typeof rnd !== 'string' || !rnd.length) {
+        T.ok('oxydex-render.js source provided', false, 'runner passed no oxydex-render.js — the A4 legs cannot run and must not read as a pass');
+      } else {
+        var flat = rnd.replace(/\s+/g, ' ');
+        T.ok('A4 · the hero label has a stability branch', /rFromStab \? 'Sleep stability \(no readiness block\) · Last Night' : 'Recovery Readiness · Last Night'/.test(flat), 'no stability label');
+        T.ok('A4 · the hero badge follows the same branch', /evBadge\( ?rFromStab \? 'Sleep stability' : 'Recovery Readiness' ?\)/.test(flat), 'badge still Recovery Readiness');
+        T.ok('A4 · the branch is the no-karv-with-stab case', /rFromStab = !last\.karv && !!last\.stab/.test(flat), 'wrong condition');
+      }
+    });
+
     group('Shrike MUT render survivors — ppgdex Poincaré draws nothing from fewer than three intervals', 'ppgdex-render · render-harness · known-answer · §∅', function (T) {
       var PU = env.PPGUI;
       if (!(PU && PU.poincare)) {
