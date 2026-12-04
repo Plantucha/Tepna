@@ -6303,7 +6303,9 @@
       rate: r.fs,
       rateRaw: r.fsRaw,
       rateApplied: r.hostAxis ? r.hostAxis.applied : null,
-      rateReason: r.hostAxis ? r.hostAxis.reason : null
+      rateReason: r.hostAxis ? r.hostAxis.reason : null,
+      // Where `rate` came from (Tern batch 121 A2, DW-1). `null` where the node holds no label.
+      fsSource: r.fsSource != null ? r.fsSource : null
     });
   }
 
@@ -6354,8 +6356,8 @@
            beat per second and no stamp column: a 100 Hz file published `hr 78.0` and `durMin 15.4`,
            a 250 Hz file published `hr 31.2` and `durMin 38.4`, and the word `assumed` appeared zero
            times in either summary. ∅ `null`, never a guess, where the node holds no label.
-           The SHARED timing block below carries no `fsSource` yet: that key lands in `dex-export.js`,
-           a spine module in 11 bundles, and the fleet serializes it behind DW-1 (board #12142). */
+           The SHARED timing block carries the same label as `fsSource` since DW-1: `ecgTimingBlock`
+           passes it to `dex-export.js` `timingBlock` (board #12142, #12144). */
         sampleRateSource: r.fsSource != null ? r.fsSource : null,
         durationSec: round(r.durSec, 1),
         durationMin: r.durMin,

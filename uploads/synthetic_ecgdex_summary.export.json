@@ -58,6 +58,7 @@
       "rate": 129.9999998982617,
       "rateRaw": 129.9999998982617,
       "rateApplied": false,
+      "fsSource": "ns-counter",
       "reason": "host ≡ device — residual spread 0.92 ms ≤ 2 ms (one stamp quantum); this host column is not an independent clock; the rate correction did not reach the published rate: host column is not a second clock (residual spread 0.92 ms, within one stamp quantum — the host stamp is the device stamp rounded), fs left on the device clock; nothing here sizes the published ppm: the spine measured no sigma-y curve on this axis, so the rate travels without its spread"
     }
   },
