@@ -44505,6 +44505,64 @@
       T.eq('epochAbsence names a whole flat epoch flat-signal, as before', D.epochAbsence(new Float64Array(step), 0, step, fs), 'flat-signal');
       T.eq('epochBands refuses the epoch with the flat span', D.epochBands(x, 3 * step, 4 * step, fs), null);
     });
+    group('An EEGDex electrode that keeps its least significant bit counts as a run, and its epoch refuses (EG-5)', 'eegdex · epoch · one-count run', function (T) {
+      var D = env.EEGDSP;
+      if (!D) {
+        T.skip('env.EEGDSP available', 'eegdex-dsp.js is not executed by this lane');
+        return;
+      }
+      /* Tern batch 138 F1. Six epochs in integer counts, the way an EDF or a Muse road stores them.
+         Epoch 2 is white dither of one count about an offset of 100: every sample differs from its
+         neighbour, so an exact-equality test counted no run and the epoch staged `wake`. Epoch 4 holds 10 s
+         that alternate between the declared bound and one count under it. Epoch 1 holds a 0.6 s
+         ramp of one count a sample: a chain of 1-count steps, which is signal, not a run. */
+      var fs = 100,
+        step = D.EPOCH_SEC * fs,
+        nE = 6,
+        x = new Float64Array(nE * step),
+        seed = 11,
+        j;
+      for (j = 0; j < x.length; j++) {
+        seed = (seed * 1103515245 + 12345) % 2147483648;
+        x[j] = Math.round(40 * Math.sin((2 * Math.PI * 10 * j) / fs) + 25 * Math.sin((2 * Math.PI * 2.3 * j) / fs) + 4 * (seed / 2147483648 - 0.5));
+      }
+      for (j = 2 * step; j < 3 * step; j++) {
+        seed = (seed * 1103515245 + 12345) % 2147483648;
+        x[j] = 100 + Math.floor((3 * seed) / 2147483648) - 1;
+      }
+      for (j = 4 * step; j < 4 * step + 10 * fs; j++) x[j] = j % 2 ? 200 : 199;
+      for (j = 0; j < 60; j++) x[step + 1000 + j] = j - 30;
+      var r = D.compute({ samples: x, fs: fs, physMin: -200, physMax: 200 });
+      T.ok('compute returns a night', r && !r.err, JSON.stringify(r && r.err));
+      var h = r.hypnogram;
+      /* This lane carries no stage model, so every stage reads null here: the absence REASON is the
+         discriminator. Before EG-5 the dither epoch read `no-spectrum`, the reason of a healthy epoch. */
+      T.eq('∅ a whole epoch of one-count dither is a run, so it gives no stage', h[2].stage, null);
+      T.ok('…and it names a run reason, never a default wake', h[2].absentReason === 'flat-signal' || h[2].absentReason === 'flat-run', String(h[2].absentReason));
+      T.eq('…and its row carries the full flat share', h[2].flatShare, 1);
+      T.eq('∅ 10 s within one count of the declared bound refuses as a rail run', JSON.stringify([h[4].stage, h[4].absentReason]), JSON.stringify([null, 'rail-run']));
+      T.ok('…and its row carries the rail share', Math.abs(h[4].railShare - 1 / 3) < 0.001, String(h[4].railShare));
+      T.eq('a 0.6 s ramp of one count a sample is signal: its spread is 60 counts, not 2', JSON.stringify([h[1].absentReason === 'flat-run', h[1].flatShare]), '[false,0]');
+      T.ok(
+        '…and the clean epochs carry no run: no run reason and a flat share of 0',
+        [0, 3, 5].every(function (k) {
+          return h[k].absentReason !== 'flat-run' && h[k].absentReason !== 'flat-signal' && h[k].absentReason !== 'rail-run' && h[k].flatShare === 0;
+        }),
+        JSON.stringify(
+          h.map(function (e) {
+            return [e.stage, e.absentReason, e.flatShare];
+          })
+        )
+      );
+      var q = r.sqCensus;
+      T.ok('the census counts the dither epoch and the rail span as runs', q && q.flatRuns >= 2 && q.railRuns >= 1, JSON.stringify(q && [q.flatRuns, q.railRuns]));
+      T.ok('…so its flat share holds at least the dither epoch', q && q.flatPct >= 100 / nE, String(q && q.flatPct));
+      // A float record has a sub-count step, so the one-count band collapses to the exact test.
+      var y = new Float64Array(nE * step);
+      for (j = 0; j < y.length; j++) y[j] = 40 * Math.sin((2 * Math.PI * 10 * j) / fs) + 25 * Math.sin((2 * Math.PI * 2.3 * j) / fs) + 0.37;
+      var ry = D.compute({ samples: y, fs: fs, physMin: -200, physMax: 200 });
+      T.eq('a float record with no constant stretch counts no run', ry && ry.sqCensus ? ry.sqCensus.flatRuns : null, 0);
+    });
 
     /* ── THE OVERNIGHT SIMULATOR (owner order 2026-11-14, board #6256 items 1–4 and 8) ─────────
        THE CRITERION IS STATED HERE, BEFORE ANY NUMBER BELOW, because a threshold read off the data it
