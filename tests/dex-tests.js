@@ -139652,6 +139652,7 @@
            returns null for every id, so an unexported helper is one no gate can judge. */
         if (
           typeof MXU.actigraphyPop !== 'function' ||
+          typeof MXU.refusedPop !== 'function' ||
           typeof MXU.mxSpan !== 'function' ||
           typeof MXU.mxRows !== 'function' ||
           typeof MXU.absentEpochWhy !== 'function' ||
@@ -139673,6 +139674,32 @@
         T.ok('A7 · ∅ …and that line carries NO number from the span', /\d/.test(MXU.actigraphyPop({ epochs: new Array(20) })) === false, MXU.actigraphyPop({ epochs: new Array(20) }));
         T.eq('A7 · ∅ a non-finite count is absent too, never printed', MXU.actigraphyPop({ coveredEpochs: NaN, epochs: new Array(4) }), 'recorded epoch count absent');
         T.eq('A7 · an absent activity object is absent, not a crash', MXU.actigraphyPop(null), 'recorded epoch count absent');
+
+        /* ── F1 (Tern batch 154) · the REFUSED count annotates the population beside it ──────── */
+        var mxLow = { coveredEpochs: 120, epochs: new Array(480), lowCoverageEpochs: 360 };
+        T.eq(
+          'F1 · 🔴 a 4 h span with one hour of rows states the covered count and the span',
+          MXU.actigraphyPop({ coveredEpochs: 120, epochs: new Array(480) }),
+          '120 recorded epochs of 480 in the span'
+        );
+        T.eq('F1 · 🔴 …and the epochs the engine refused for coverage travel beside that population', MXU.actigraphyPop(mxLow), '120 recorded epochs of 480 in the span, 360 refused for low coverage');
+        T.eq(
+          'F1 · the posture half answers alike, so one reader reads both cards the same way',
+          MXU.positionPop({ coveredEpochs: 120, track: new Array(480), lowCoverageEpochs: 360 }),
+          '120 recorded epochs of 480 in the span, 360 refused for low coverage'
+        );
+        T.ok('F1 · 🔴 the pre-fix row carried no refusal count at all', MXU.actigraphyPop(mxLow).indexOf('refused') > -1, MXU.actigraphyPop(mxLow));
+        /* ∅ — a measured 0 and an absent count read differently at the engine, and neither is noise
+           on the row: the covered count and the span already state the population. */
+        T.eq('F1 · ∅ a measured 0 refusal adds no clause', MXU.refusedPop(0), '');
+        T.eq('F1 · ∅ a count the producer never made adds no clause', MXU.refusedPop(undefined), '');
+        T.eq('F1 · ∅ a non-finite refusal count adds no clause', MXU.refusedPop(NaN), '');
+        T.eq('F1 · one refused epoch still reaches the reader', MXU.refusedPop(1), ', 1 refused for low coverage');
+        T.eq(
+          'F1 · ∅ an absent covered count keeps its own name, with the refusal beside it',
+          MXU.actigraphyPop({ epochs: new Array(480), lowCoverageEpochs: 7 }),
+          'recorded epoch count absent, 7 refused for low coverage'
+        );
 
         /* ── A5 · the recording span under a minute ────────────────────────────────────────────── */
         T.eq('A5 · 🔴 a 24 s recording prints seconds, never the old "0 min"', MXU.mxSpan(24), '24 s');

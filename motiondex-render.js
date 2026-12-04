@@ -92,6 +92,16 @@
     return '<div class="mx-row"><span>' + evBadge(label) + ' ' + esc(label) + '</span><b>' + esc(val) + (sub ? '</b> <span class="kpi-sub">' + esc(sub) + '</span>' : '</b>') + '</div>';
   }
 
+  /* ∅ F1 (Tern batch 154) — THE REFUSED COUNT NOBODY READ. `activity()` and `bodyPosition()` have
+     published `lowCoverageEpochs` since they shipped (motiondex-dsp.js:1570, :1440), and the export
+     carries it (:2961), but no render surface read it. A reader saw 120 epochs of a 480-epoch span and
+     could not tell a short recording from one whose epochs the engine REFUSED for coverage. The count
+     annotates the population beside it, under the owner ruling that reduced coverage annotates. A count
+     the producer never made prints nothing: a 0 refusal is a measured fact, and an absent one is not. */
+  function refusedPop(n) {
+    return typeof n === 'number' && isFinite(n) && n > 0 ? ', ' + n + ' refused for low coverage' : '';
+  }
+
   /* ∅ — THE STATED POPULATION IS THE DENOMINATOR THAT WAS USED, NEVER THE TRACK LENGTH.
      `bodyPosition()` divides every dwell fraction by COVERED epochs (motiondex-dsp.js:1008), and its
      track keeps a dense `unknown` entry for each NON-RECORDING epoch, so `track.length` is the SPAN.
@@ -101,10 +111,11 @@
      still worth the reader's attention, so it stays BESIDE the population, never as it. An absent
      `coveredEpochs` is NAMED here, because a substituted span is a population nobody measured. */
   function positionPop(pos) {
+    var ref = refusedPop(pos && pos.lowCoverageEpochs);
     var cov = pos && pos.coveredEpochs;
-    if (typeof cov !== 'number' || !isFinite(cov)) return 'recorded epoch count absent';
+    if (typeof cov !== 'number' || !isFinite(cov)) return 'recorded epoch count absent' + ref;
     var span = pos.track ? pos.track.length : null;
-    return cov + ' recorded epochs' + (typeof span === 'number' && span > cov ? ' of ' + span + ' in the span' : '');
+    return cov + ' recorded epochs' + (typeof span === 'number' && span > cov ? ' of ' + span + ' in the span' : '') + ref;
   }
 
   /* ∅ A7 (Tern batch 62) — the immobile row divided by `coveredEpochs` and, where that was absent,
@@ -114,10 +125,11 @@
      is why it must NAME the absence rather than fill it. `positionPop` above answers the same
      question for the posture half, and this reads its shape deliberately. */
   function actigraphyPop(act) {
+    var ref = refusedPop(act && act.lowCoverageEpochs);
     var cov = act && act.coveredEpochs;
-    if (typeof cov !== 'number' || !isFinite(cov)) return 'recorded epoch count absent';
+    if (typeof cov !== 'number' || !isFinite(cov)) return 'recorded epoch count absent' + ref;
     var span = act && act.epochs ? act.epochs.length : null;
-    return cov + ' recorded epochs' + (typeof span === 'number' && span > cov ? ' of ' + span + ' in the span' : '');
+    return cov + ' recorded epochs' + (typeof span === 'number' && span > cov ? ' of ' + span + ' in the span' : '') + ref;
   }
 
   /* A5 (Tern batch 62) — the span printed `(durSec / 60).toFixed(0) + ' min'`, so a 24 s recording
@@ -431,6 +443,7 @@
     effortPresentPct: effortPresentPct,
     positionPop: positionPop,
     actigraphyPop: actigraphyPop,
+    refusedPop: refusedPop,
     mxSpan: mxSpan,
     mxRows: mxRows,
     absentEpochWhy: absentEpochWhy,
