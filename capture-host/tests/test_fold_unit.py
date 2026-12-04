@@ -112,12 +112,13 @@ def test_the_time_span_reader_handles_every_form_these_units_write():
     assert (_seconds("10min"), _seconds("600"), _seconds("30s")) == (600, 600, 30)
 
 
-def test_the_cap_ENDS_the_fold_before_the_SD_harvest_it_shares_a_radio_with():
-    """THREE FILES, ONE DECISION: the timer's firing, this cap, and `cpap.at_hour`. The box has one
-    radio, and the harvest is the protected job, so the fold's whole budget is the gap between the
-    latest firing and that hour. At the old 10800 s cap the folds of 2026-11-30 and 2026-12-01 ended
-    13:09:56 and 13:02:22, inside the harvest hour tepna-fold.timer's header says the fold stays well
-    before. A cap read as a round number cannot carry that, so this reads the window."""
+def test_the_cap_ENDS_the_fold_inside_the_window_its_own_timer_promises():
+    """THREE FILES, ONE DECISION: the timer's firing, this cap, and `cpap.at_hour`. The timer's own
+    header promises the fold stays well before the harvest hour, so the fold's whole budget is the
+    gap between the latest firing and that hour. At the old 10800 s cap the folds of 2026-11-30 and
+    2026-12-01 ended 13:09:56 and 13:02:22, inside that hour. A cap read as a round number cannot
+    carry the promise, so this reads the window. The unit's own comment states why no radio argument
+    belongs here: the fold touches no radio, so an overlap is a scheduling decision."""
     hours = _harvest_hours()
     assert hours == [13], f"one uncommented cpap.at_hour, read {hours}"
     timer = _directives(FOLD_TIMER)

@@ -4,4 +4,4 @@ type: fixed
 brief: none
 ---
 
-- End the trio fold before the SD harvest hour it shares a radio with.
+- Hold the trio fold inside the window its own timer promises.
