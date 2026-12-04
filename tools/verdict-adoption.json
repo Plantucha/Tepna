@@ -1149,6 +1149,18 @@
    },
    "note": "says what blocks a fast-forward of a long-lived checkout, path by path. Residue 2026-10-27-the-board-renders-from-a-checkout-nobody-advances: git lists every untracked file that would be overwritten and ranks none of them, so a byte-identical no-op reads exactly like a handoff holding work nobody else has (measured on a two-clone fixture in the selftest). `population` is the untracked paths examined, a path whose comparison did not complete is `unreadable` and EXCLUDED rather than defaulted into `identical`, an AHEAD checkout is FAIL because no value of the criterion can fast-forward it, and a checkout with no untracked path at all is NOT_APPLICABLE rather than a PASS over zero examined paths."
   },
+  "tools/ci-flake-census.mjs": {
+   "bin": "decides",
+   "status": "adopted",
+   "emits": {
+    "cmd": [
+     "node",
+     "tools/ci-flake-census.mjs",
+     "--verdict-sample"
+    ]
+   },
+   "note": "is a red CI run a flake (unit FL-1, decision #12579). A failed attempt counts as a flake only when a later attempt or another run on the same commit passed WITH THE GATE JOB RUN, because a draft run skips the gate job and still concludes success. The criterion is stated before the run: flakes over failed attempts at most 0.10, the share below which an automatic retry re-runs nine deterministic failures per rescue. Fewer than 20 failed attempts is UNDERPOWERED, an attempt whose jobs did not come back is EXCLUDED, and a failed gh read is NOT_RUN. The live census needs the network, so `emits` runs the built-in fixture."
+  },
   "tools/ci-step-parity.mjs": {
    "bin": "decides",
    "status": "adopted",
