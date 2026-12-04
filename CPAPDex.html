@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="e6e5103b7a13" data-compute-hash="a09be4683e18">
+<html lang="en" data-manifest-hash="cebf039afcd1" data-compute-hash="5e9d23530491">
 <head>
 <!--
   CPAPDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-AvMOJ1Lm+SgHTukyXiiAcEVElHrwctovBcETglIBL8M=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-NjDi8+s5tL8/Teqd4IXf9eyiWHEmpN89ATgFtmW/IA8=' 'sha256-OhpJ0jDjZiBYM4xw0laT8Hxxv3b6uluQLKCkUMD6MUA=' 'sha256-Rhj1IYU7V3cp/IDYKuvSshMo9QENnuWNeGmLLUjzq0s=' 'sha256-RjJLw6Mx8HZ3QqdNf1/wdxjZJhBU41B6eu2cDwGTXzY=' 'sha256-X9Q2hIp8FMLJ5pcQR+zJbMcBcRdkxZ+oVDcP6xxd+bU=' 'sha256-axyxeEInHhtdJrF8uAKHsd7CSOcANaKEl/qtFWEdXzs=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-mRHuPYy6acpEV/0YqPpSoZj6P8ELEeNnwrp2H1cStYE=' 'sha256-nll+2A8TkACrTMDQs8wCNLX2pRKuhebyt57qeXoE6WE=' 'sha256-tNA+Z0bcxEDDSAtStUUWR6iaE5gbxxPZMmCJPSWoD0o='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-AvMOJ1Lm+SgHTukyXiiAcEVElHrwctovBcETglIBL8M=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-NjDi8+s5tL8/Teqd4IXf9eyiWHEmpN89ATgFtmW/IA8=' 'sha256-Rhj1IYU7V3cp/IDYKuvSshMo9QENnuWNeGmLLUjzq0s=' 'sha256-RjJLw6Mx8HZ3QqdNf1/wdxjZJhBU41B6eu2cDwGTXzY=' 'sha256-Tjdfo5t9CyGQGDL6gFpdXepIBtgCWcAiyB8XHfO4IUU=' 'sha256-X21Hak8dABla6AKP2/WBcS9GGR1bZ5Lc6y1e9cBqZ0c=' 'sha256-X9Q2hIp8FMLJ5pcQR+zJbMcBcRdkxZ+oVDcP6xxd+bU=' 'sha256-axyxeEInHhtdJrF8uAKHsd7CSOcANaKEl/qtFWEdXzs=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-mRHuPYy6acpEV/0YqPpSoZj6P8ELEeNnwrp2H1cStYE=' 'sha256-tNA+Z0bcxEDDSAtStUUWR6iaE5gbxxPZMmCJPSWoD0o='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>CPAPDex — PAP Therapy Analyzer · v3.5.0</title>
@@ -8930,7 +8930,8 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       usageHours: usageHours == null ? null : +usageHours.toFixed(3),
       mode: mode,
       fname: meta.fname || null,
-      truncated: !!therapy.truncated,
+      /* ∅ A file that carried no record has no tail to call partial or whole, so the flag is null. */
+      truncated: hasRecords ? !!therapy.truncated : null,
       recordsRead: therapy.recordsRead,
       numRecords: therapy.numRecords,
       metrics: metrics,
@@ -13774,6 +13775,14 @@ __exports.CpapRender = window.CpapRender;
     return n.therapyHours != null ? n.therapyHours : null;
   }
 
+  /* A session read a record when its `recordsRead` is above 0. A session with no stated count
+     (a back-compat stub) counts as read, because absence of the field is not a count of 0. */
+  function _readSessionCount(night) {
+    return (night.sessions || []).filter(function (s) {
+      return !s || s.recordsRead == null || s.recordsRead > 0;
+    }).length;
+  }
+
   function cpapBuildExport(night) {
     if (!night) return null;
     var events = cpapEvents(night);
@@ -13802,6 +13811,11 @@ __exports.CpapRender = window.CpapRender;
         // deterministic, identity-free (source is a generic device family, no serial), single-sourced here
         // (both cpapdex-app.js exportNight + headless CPAPDex.compute reach this builder; the multi-night
         // wrapper maps it per night, so each night element carries its own contentId).
+        /* ∅ A frame is usable only when a session read a record. A session that read 0 records
+           measured nothing, so a night of such sessions has no frame to identify, and
+           `computeContentId` answers null over `usable: false`. A session that does not state its
+           record count (a back-compat stub) keeps the old frame. Row
+           `2026-12-02-cpapdex-export-claims-a-usable-frame-for-a-night-with-no-record`. */
         contentId:
           typeof SignalFrame !== 'undefined' && SignalFrame && SignalFrame.computeContentId && (night.sessions || []).length
             ? SignalFrame.computeContentId({
@@ -13811,7 +13825,8 @@ __exports.CpapRender = window.CpapRender;
                   return { t: s.t0Ms, dur: s.durMin, usage: s.usageHours, rec: s.recordsRead, num: s.numRecords, mode: s.mode };
                 }),
                 t0Ms: night.t0Ms != null ? night.t0Ms : null,
-                usable: true
+                usable: _readSessionCount(night) > 0,
+                reason: _readSessionCount(night) > 0 ? null : 'no session read a record'
               })
             : null,
         startEpochMs: night.t0Ms, // floating t0Ms (first session)
@@ -13841,7 +13856,9 @@ __exports.CpapRender = window.CpapRender;
         dateAnchorMs: night.dateAnchorMs,
         offsetMin: null, // EDF carries no zone
         therapyHours: night.therapyHours,
-        sessionCount: night.nSessions,
+        /* ∅ Counts the sessions that read a record. `sessions` below still lists every session,
+           and an empty one shows `recordsRead: 0` there. */
+        sessionCount: (night.sessions || []).length ? _readSessionCount(night) : night.nSessions,
         sessions: (night.sessions || []).map(function (s, i) {
           return {
             idx: i,
