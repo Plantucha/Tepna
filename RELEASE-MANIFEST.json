@@ -2211,6 +2211,26 @@
         "CPAP-CLOCK-NO-HOST-2026-12-02-BRIEF.md"
       ],
       "notes": ""
+    },
+    {
+      "version": "3.6.0",
+      "date": "2026-12-04",
+      "bump": "minor",
+      "name": "",
+      "manifestHashes": {
+        "ECGDex": "4fa009763446",
+        "OxyDex": "b5c9dc1ce355",
+        "PulseDex": "d8db8be8e47c",
+        "GlucoDex": "85d310df2aa6",
+        "PpgDex": "a4e4bfd826a6",
+        "HRVDex": "d5705d0f246f",
+        "CPAPDex": "01f17091af03",
+        "Integrator": "9c7ae30cb941",
+        "MotionDex": "ad295a9b5610",
+        "EEGDex": "977180f66aad"
+      },
+      "briefs": [],
+      "notes": ""
     }
   ]
 }
