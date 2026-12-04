@@ -664,6 +664,9 @@ function _pulseInjectReviewCSS() {
     '.prv-sub{font-size:13px;color:var(--text3,#5E7187)}' +
     '.prv-sec{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--text3,#5E7187);margin:18px 0 9px}' +
     '.prv-imp{font-size:14px;line-height:1.55;color:var(--text2,#9FB0C3)}' +
+    /* A7 — the refusal note on a reloaded export. It reads as a caveat, not as a metric card. */
+    '.prv-refused{margin:10px 0 0;padding:11px 15px;border-radius:10px;background:rgba(245,158,11,.07);border:1px solid rgba(245,158,11,.26);font-size:12.5px;line-height:1.55;color:var(--text2,#9FB0C3)}' +
+    '.prv-refused code{font-family:ui-monospace,monospace;color:var(--amber,#F59E0B)}' +
     '.prv-kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}' +
     '.prv-kpi{padding:12px 14px;border-radius:10px;background:var(--surface2,#0C0F15);border:1px solid var(--border,#1f2e45)}' +
     '.prv-kpi .k-lab{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--text3,#5E7187);margin-bottom:5px}' +
@@ -697,6 +700,17 @@ function pulseReviewTimeline(events, t0Ms) {
   var name = function (e) {
     return e.impulse === 'stress_peak' ? 'Stress peak' : e.impulse === 'hrv_drop' ? 'HRV drop' : e.impulse || 'event';
   };
+  /* 🎫 A8 (Tern batch 69) — THE DISC STATES THE TIER OF THE THING THE ROW REPORTS. Every row used to
+     carry `evBadge('rMSSD')`, so a stress peak wore the tier of a metric it does not report, and the
+     card's own KPI tiles disagreed with its timeline about what the same glyph means. Each impulse
+     names the metric its detector read: `hrv_drop` falls on a window rMSSD, `stress_peak` on the
+     composite stress estimate. An impulse this map does not know states NO tier, rather than
+     borrowing one — the same discipline a refusal reason takes. */
+  var evKey = { hrv_drop: 'rMSSD', stress_peak: 'Stress' };
+  var rowBadge = function (e) {
+    var k = evKey[e.impulse];
+    return k && typeof evBadge === 'function' ? evBadge(k) : '';
+  };
   var h =
     '<div class="prv-tl">' +
     shown
@@ -706,7 +720,7 @@ function pulseReviewTimeline(events, t0Ms) {
           '<div class="prv-tlrow"><span class="tl-t">' +
           escapeHTML(when) +
           '</span><span>' +
-          (typeof evBadge === 'function' ? evBadge('rMSSD') : '') +
+          rowBadge(e) +
           escapeHTML(name(e)) +
           '</span><span class="tl-conf">conf ' +
           (e.conf != null ? escapeHTML(e.conf) : '—') +
@@ -717,6 +731,30 @@ function pulseReviewTimeline(events, t0Ms) {
     '</div>';
   if (evs.length > CAP) h += '<div class="prv-none">+ ' + (evs.length - CAP) + ' more events</div>';
   return h;
+}
+/* ∅ A7 (Tern batch 69) — THE RELOADED CARD STATES THE REASON IT READS. `hrv.time` carries six nulls
+   on a refused record, and the card printed six em dashes and named nothing, so a reader could not
+   tell a refusal from a reading the device never took. The export now carries `recording.hrvReason`,
+   and this note says what that token means. The sentence MUST match the token, the same split the
+   live banner takes: the two clock reasons refuse because the record is not one continuous stretch,
+   and `ectopic-run` refuses because one run of flagged beats could not be corrected. An export
+   written before the key existed carries `undefined` and gets no note — this layer never infers a
+   reason the writer did not state. */
+function pulseReviewRefusal(rec) {
+  var why = rec && rec.hrvReason;
+  if (!why) return '';
+  var clockSeam = why !== 'ectopic-run';
+  return (
+    '<div class="prv-refused">' +
+    (clockSeam ? '⏱' : '∅') +
+    ' <b>Whole-record HRV refused</b> — <code>' +
+    escapeHTML(String(why)) +
+    '</code>. The figures that read “—” on this card are absent for that reason, not low. ' +
+    (clockSeam
+      ? 'A record carrying a clock seam is not one continuous stretch of signal, so an average over it would span two.'
+      : 'One run of flagged beats filled the artifact window, so no beat in that run had a clean neighbour to be corrected from.') +
+    '</div>'
+  );
 }
 function pulseReviewView(review) {
   var rec = review.recording || {},
@@ -766,6 +804,7 @@ function pulseReviewView(review) {
     ' bpm' +
     (rec.coveragePct != null ? ' · ' + evBadge('Coverage') + 'coverage ' + escapeHTML(rec.coveragePct) + '%' : '') +
     '. Rendered from the export\u2019s stored values — no waveform recomputation.</div>';
+  h += pulseReviewRefusal(rec);
   var kpis = [
     ['rMSSD', nv(t.rmssd), 'ms'],
     ['SDNN', nv(t.sdnn), 'ms'],
@@ -845,6 +884,7 @@ try {
     window.PulseDex.renderReview = pulseRenderReview;
     window.PulseDex.tanakaHRmax = tanakaHRmax; // §RN render-harness: testable Tanaka HRmax
     window.PulseDex.trendCaption = pdTrendCaption; // §RN render-harness: the trend's window count
+    window.PulseDex.reviewRefusal = pulseReviewRefusal; // §RN render-harness: A7's reloaded-card note
   }
 } catch (_rvx) {}
 

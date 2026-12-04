@@ -6088,6 +6088,107 @@
         'the gate was open-coded per row again, so the next row added to the table misses it'
       );
     });
+    /* ── TERN BATCH 69 A7 · A8 — THE RELOADED CARD SAYS WHY, AND A ROW BADGES WHAT IT REPORTS ─────
+       A7: `pdBuildNodeExport` copied the seam COUNT into `recording` and copied the REASON nowhere,
+       so a reloaded export drew six em dashes on the review card and named nothing. A consumer had
+       to infer a refusal from `validity.seams`, and the card inferred nothing. The export now
+       carries `recording.hrvReason` unconditionally, and the card states what the token means.
+       A8: every row of the review timeline carried `evBadge('rMSSD')`, so a stress peak wore the
+       tier of a metric it does not report, and the card's own KPI tiles disagreed with its timeline
+       about the same glyph. Each impulse now names the metric its own detector read. */
+    group(
+      '∅ PulseDex review card — the reload states its refusal, and a row states its own tier (Tern batch 69 A7/A8)',
+      'pulsedex-dsp · pulsedex-render · absence · badges · render-harness',
+      function (T) {
+        var B = (env.PulseDex && env.PulseDex._bare) || null;
+        if (!B || typeof B.pdComputeResult !== 'function' || typeof B.pdBuildNodeExport !== 'function') {
+          T.skip('PulseDex._bare.pdComputeResult + pdBuildNodeExport exposed', 'PulseDex not co-loaded in this runner');
+          return;
+        }
+        /* The same in-range record the drop-lane group uses, so every refusal below comes from the
+         CLOCK and never from an RR value the cleaner could smooth. */
+        var rr = [];
+        for (var i = 0; i < 120; i++) rr.push(900 + 40 * Math.sin(i / 5));
+        var t0 = Date.UTC(2026, 5, 10, 22, 0, 0);
+        var stamps = function (stepMs) {
+          var ts = [t0];
+          for (var j = 0; j < rr.length - 1; j++) ts.push(ts[j] + rr[j] + (j === 59 ? stepMs || 0 : 0));
+          return ts;
+        };
+        var expOf = function (stepMs) {
+          var r = B.pdComputeResult({ vals: rr, tsMs: stamps(stepMs), t0Ms: t0 });
+          return { r: r, x: B.pdBuildNodeExport(r, { provenance: null, kernel: null }) };
+        };
+
+        // ── A7 · the reason travels with the absence
+        var seam = expOf(-300000);
+        T.eq('A7 · a planted back-step refuses the whole-record family', seam.r.hrvReason, 'clock-seam');
+        T.eq('A7 · …and the export carries that reason, not only the seam count', seam.x.recording.hrvReason, 'clock-seam');
+        T.ok('A7 · …beside the six nulls it explains', seam.x.hrv.time.rmssd === null && seam.x.hrv.time.sdnn === null, JSON.stringify(seam.x.hrv.time).slice(0, 120));
+        var clean = expOf(0);
+        T.eq('A7 CONTROL · a published record refuses nothing', clean.r.hrvReason, null);
+        T.ok('A7 CONTROL · …and the key is PRESENT and null, never dropped', 'hrvReason' in clean.x.recording && clean.x.recording.hrvReason === null, JSON.stringify(clean.x.recording.hrvReason));
+        T.ok('A7 CONTROL · …with the metrics it did measure beside it', clean.x.hrv.time.rmssd != null && clean.x.hrv.time.sdnn != null, JSON.stringify(clean.x.hrv.time).slice(0, 120));
+
+        // ── A7 · the reader. `reviewRefusal` is the shipped note, published for this harness.
+        var PD = env.PulseDex;
+        var note = PD && PD.reviewRefusal;
+        if (typeof note !== 'function') {
+          T.skip('PulseDex.reviewRefusal executed', 'Node-lane only (run-tests.mjs executes pulsedex-render.js headless); the browser lane runs it in iframe rigs');
+        } else {
+          var nSeam = note({ hrvReason: 'clock-seam' });
+          T.ok('A7 · the card names the export’s own token', nSeam.indexOf('clock-seam') >= 0, JSON.stringify(nSeam).slice(0, 200));
+          T.ok('A7 · …and says the figures refused rather than measured low', /refused/i.test(nSeam) && /not low/.test(nSeam), JSON.stringify(nSeam).slice(0, 200));
+          T.ok('A7 · the clock reasons explain themselves as a record of two stretches', /one continuous stretch/.test(nSeam), JSON.stringify(nSeam).slice(0, 240));
+          var nRun = note({ hrvReason: 'ectopic-run' });
+          T.ok('A7 · a run refusal takes its OWN sentence, never the seam one', /artifact window/.test(nRun) && !/continuous stretch/.test(nRun), JSON.stringify(nRun).slice(0, 240));
+          T.eq('A7 · an export written before the key existed gets no note, because this layer infers nothing', note({ durationMin: 30 }), '');
+          T.eq('A7 · and neither does an absent recording', note(null), '');
+          T.ok('A7 · the token reaches the markup escaped, never as live tags', note({ hrvReason: '<b>x</b>' }).indexOf('<b>x</b>') < 0, JSON.stringify(note({ hrvReason: '<b>x</b>' })).slice(0, 160));
+        }
+
+        // ── A7 + A8 · the whole card, executed
+        if (!(PD && typeof PD.reviewView === 'function')) {
+          T.skip('PulseDex.reviewView executed', 'Node-lane only (run-tests.mjs executes pulsedex-render.js headless); the browser lane runs it in iframe rigs');
+        } else {
+          var discBefore = function (html, label) {
+            var k = html.indexOf(label);
+            if (k < 0) return 'LABEL-ABSENT';
+            var m = /<span class="ev ev-([a-z]+)"[^>]*><\/span>(?:<[^>]*>)*$/.exec(html.slice(0, k));
+            return m ? m[1] : '';
+          };
+          var cardOf = function (rec, events) {
+            return PD.reviewView({ recording: rec, hrv: { time: { rmssd: 41, sdnn: 52, hr: 61 } }, events: events || [] });
+          };
+          var refused = cardOf({ durationMin: 30, beats: 2000, coveragePct: 97, hrvReason: 'clock-seam', startEpochMs: t0 });
+          T.ok('A7 · the rendered card carries the note, so the reason reaches a reader', refused.indexOf('clock-seam') >= 0 && /prv-refused/.test(refused), refused.slice(-240));
+          var published = cardOf({ durationMin: 30, beats: 2000, coveragePct: 97, hrvReason: null, startEpochMs: t0 });
+          T.ok('A7 CONTROL · a published record renders no refusal note', !/prv-refused/.test(published), published.slice(-200));
+
+          var evs = [
+            { t: '22:05:00', tMs: t0 + 300000, impulse: 'hrv_drop', node: 'PulseDex', conf: 0.6 },
+            { t: '22:10:00', tMs: t0 + 600000, impulse: 'stress_peak', node: 'PulseDex', conf: 0.7 },
+            { t: '22:15:00', tMs: t0 + 900000, impulse: 'unknown_impulse', node: 'PulseDex', conf: 0.5 }
+          ];
+          var tl = cardOf({ durationMin: 30, beats: 2000, coveragePct: 97, hrvReason: null, startEpochMs: t0 }, evs);
+          T.ok('A8 · an HRV drop carries the tier of the rMSSD its detector read', /^[a-z]+$/.test(discBefore(tl, 'HRV drop')), discBefore(tl, 'HRV drop'));
+          T.ok('A8 · a stress peak carries the tier of the stress estimate, not the rMSSD one', /^[a-z]+$/.test(discBefore(tl, 'Stress peak')), discBefore(tl, 'Stress peak'));
+          T.ok(
+            'A8 · …and the two discs differ, because the two metrics sit on different rungs',
+            discBefore(tl, 'HRV drop') !== discBefore(tl, 'Stress peak'),
+            JSON.stringify({ drop: discBefore(tl, 'HRV drop'), peak: discBefore(tl, 'Stress peak') })
+          );
+          T.eq('A8 · an impulse the map does not know states NO tier, rather than borrowing one', discBefore(tl, 'unknown_impulse'), '');
+          T.eq('A8 · the timeline of an export with no events says so', discBefore(cardOf({ durationMin: 30 }), 'No scored events'), '');
+        }
+        var rnd = (env.sources || {})['pulsedex-render.js'] || '';
+        T.ok(
+          'A8 · the timeline keeps no blanket disc of its own',
+          !/evBadge\('rMSSD'\) : ''\) \+\n\s*escapeHTML\(name\(e\)\)/.test(rnd) && /var evKey = \{ hrv_drop: 'rMSSD', stress_peak: 'Stress' \}/.test(rnd),
+          'the event row badges every impulse with one metric again'
+        );
+      }
+    );
 
     /* ── THE REST OF THE SAME SWEEP ────────────────────────────────────────────────────────────────
        The group above added `_kc` and `_kn` to `renderKpiGridPx` and its comment said one grader and
